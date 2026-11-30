@@ -199,11 +199,12 @@ export function pararSincronizacaoGoogle(host: string): void { const i = agendad
 
 /**
  * Guarda a conversa no Google Drive (só `drive.file`): meu-bot / <máquina> / WhatsApp / <contato> / conversa-….md.
- * null = o Google não está conectado neste Mac (o Drive não foi configurado: a limpeza segue só com o CRM). Conectado
+ * null = nem o Google Contatos nem a Conta Google estão conectados neste Mac (a limpeza segue só com o CRM). Conectado
  * sem a permissão do Drive, ou falha da API, é erro: quem chama não limpa.
  */
-export async function guardarNoDrive(maquina: string, nome: string, numero: string, conteudo: string, ultimaEm: number): Promise<{ link: string; caminho: string } | null> {
-  const s = await sessaoDrive();
+export async function guardarNoDrive(maquina: string, nome: string, numero: string, conteudo: string, ultimaEm: number, reserva?: () => Promise<SessaoDrive | null>): Promise<{ link: string; caminho: string } | null> {
+  // Sem o Google Contatos do CRM, vale a Conta Google do app (`reserva`): é ela que o botão do aviso conecta.
+  const s = (await sessaoDrive()) ?? (reserva ? await reserva() : null);
   if (s === null) return null;
   const { pastas, arquivo } = caminhoNoDrive(maquina, nome, numero, ultimaEm);
   const pai = await s.pasta(pastas);

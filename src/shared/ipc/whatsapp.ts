@@ -228,7 +228,7 @@ export interface WhatsappArchive {
   mensagens: number;
   resumo: boolean;
   aviso: string | null;
-  /** Cópia no Google Drive: o caminho (meu-bot / máquina / WhatsApp / contato / arquivo); null = Google não conectado. */
+  /** Cópia no Google Drive: o caminho (meu-bot / máquina / WhatsApp / contato / arquivo); null = nem o Google Contatos (CRM) nem a Conta Google conectados. */
   drive: string | null;
 }
 /** Caixa do CRM oferecida na escolha ao limpar um grupo pela primeira vez (as mais ativas primeiro). */
