@@ -104,7 +104,8 @@ export function syncRest(): void {
     const aberta = [...ctx.pages.values()].filter((p) => p.tabEl !== null && !ctx.ehVazia(p)).at(-1);
     if (aberta !== undefined) { ctx.activatePage(aberta); return; }
   }
-  const show = ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && document.getElementById("tour-welcome")?.hidden !== false;
+  // App de página única: a cobrinha nunca aparece (a página única está sempre na frente).
+  const show = ctx.caps.paginaUnica === null && ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && document.getElementById("tour-welcome")?.hidden !== false;
   restEl.hidden = !show;
   ctx.newBtn.classList.toggle("shine", show);
   if (show) rest.start(); else rest.stop();
@@ -144,6 +145,7 @@ const twStart = $<HTMLButtonElement>("tw-start");
 let twMode: "tour" | "ia" | "nenhuma" = "tour";
 let aiChoice: AiChoice | null = null;
 export function showTourWelcome(): void {
+  if (ctx.caps.paginaUnica !== null) return; // app de página única: sem tour (ele ensina a lateral e as conversas)
   twMode = "tour"; twChoice.hidden = true; twChoice.replaceChildren(); tourWelcomeEl.classList.remove("tw-escolha");
   twTitle.textContent = TOUR_INVITE.title; twText.textContent = TOUR_INVITE.text; twStart.textContent = "Iniciar tour"; twStart.disabled = false;
   tourWelcomeEl.hidden = false; syncRest(); twStart.focus();
@@ -160,6 +162,7 @@ const aiChoiceKey = (): string => `escolhaIa:${ctx.windowHost}`;
  * já está logada; com o Claude Code Global do admin a conta já existe e segue direto para o convite do tour.
  */
 export async function showAiChoice(): Promise<void> {
+  if (ctx.caps.paginaUnica !== null) return;
   await Promise.allSettled([ctx.refreshClaudeLine(), ctx.refreshOllamaLine()]);
   const g = ctx.guideCtx();
   if (pularEscolhaIa(g)) { showTourWelcome(); return; }
@@ -230,6 +233,7 @@ function twPrimary(): void {
 }
 /** Começar/rever o tour a partir de Tutoriais ou da paleta: marca pendente e começa já. */
 export async function restartTour(): Promise<void> {
+  if (ctx.caps.paginaUnica !== null) return;
   try { ctx.applySettings(await window.meuBot.setSettings({ onboarding: "pending" })); } catch { /* segue mesmo assim */ }
   tourWelcomeEl.hidden = true;
   startOnboarding();

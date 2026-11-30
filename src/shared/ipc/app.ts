@@ -205,6 +205,13 @@ export interface Capabilities {
   addon: string | null;
   /** Página que fica na frente quando a janela abre ("inspector", "modulos", "extensao"); null = as abas de conversa. */
   abreEm: string | null;
+  /**
+   * App de uma página só ("inspector", "modulos", "extensao"): a janela mostra só ela, sem lateral, abas de conversa nem
+   * compositor, e não cria conversa nem mostra o tour. null = o app inteiro. Vem da ficha de um derivado.
+   */
+  paginaUnica: string | null;
+  /** Sem lista de máquinas: abrir o app vai direto à janela de Este Mac (ou só ao login). Vem da ficha de um derivado. */
+  soEsteMac: boolean;
   /** Catálogo de add-ons (nome e rótulo para ler), para as telas não escreverem nomes à mão. */
   /** `modulos`: o add-on chega como módulos (página Módulos) quando está na licença da máquina. */
   addons: { nome: string; rotulo: string; modulos: boolean; semLicenca: boolean }[];

@@ -21,6 +21,7 @@ import { portaParaInstalar } from "./porta-backend-core";
 import { isSupportAlias } from "../suporte/support-code";
 import { LOCAL_HOST } from "./localBackend";
 import { hostPadrao } from "./host-padrao-core";
+import { aberturaSoEsteMac } from "./so-este-mac-core";
 import { runSsh } from "../whatsapp/whatsapp";
 import { showRelief } from "../app/relief";
 import { openGrokbotReset } from "../app/grokbot";
@@ -41,7 +42,7 @@ import { removeHostFromSshConfig, syncSshConfig } from "./sshSync";
 import {
   createReliefShortcut, createShortcut, hasReliefShortcut, hasShortcut, removeReliefShortcut, removeShortcut, shortcutEmoji,
 } from "../app/shortcuts";
-import { backgroundColor, broadcast, MIN_WINDOW_WIDTH, openMainWindow, sendWhenLoaded, windowForHost } from "../app/windows";
+import { backgroundColor, broadcast, MIN_WINDOW_WIDTH, openMainWindow, sendWhenLoaded, windowForHost, type OpenOrigin } from "../app/windows";
 import { posicaoNoCanto } from "../app/janela-core";
 import { seletorPodeAbrir, seletorRecemAberto, suprimirSeletorAte } from "./seletor-notificacao-core";
 import { hostIsLocalAddr } from "../app/net";
@@ -602,6 +603,28 @@ export function showPicker(opts: { error?: string; preselect?: string } = {}): v
   win.on("focus", () => { if (JSON.stringify(current().hosts()) !== lastHostsKey) refreshPickerIfOpen(); });
   win.on("closed", () => { if (pickerWin === win) pickerWin = null; });
   void win.loadFile(path.join(__dirname, "..", "..", "renderer", "picker.html"));
+}
+
+/**
+ * App sem lista de máquinas (caps.soEsteMac): abre (ou foca) a janela de Este Mac e fecha o seletor, que nesse app só
+ * existe para o login. Abrir antes de fechar: fora do macOS, fechar a última janela encerraria o app.
+ */
+export function abrirEsteMac(origem: OpenOrigin = "picker"): void {
+  setLastHost(LOCAL_HOST);
+  lastError = null;
+  preselectOverride = null;
+  openMainWindow(LOCAL_HOST, origem);
+  pickerWin?.close();
+}
+/**
+ * Abertura sem máquina escolhida (Dock, menu, segunda instância, o "seletor" pedido pela janela): o seletor de
+ * sempre; num app soEsteMac, direto a janela de Este Mac com a conta entrada, ou o seletor, que sem sessão só mostra o
+ * cartão de login (a lista nunca aparece: quando o login conclui, o main chama abrirEsteMac).
+ */
+export function mostrarSeletorOuEsteMac(opts: { error?: string; preselect?: string } = {}): void {
+  const a = aberturaSoEsteMac({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, contaEntrada: podeAbrirMaquina(), host: null, hostLocalNome: LOCAL_HOST });
+  if (a.destino === "este-mac") { abrirEsteMac(); return; }
+  showPicker(opts);
 }
 
 /**

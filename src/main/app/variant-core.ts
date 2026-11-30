@@ -52,12 +52,23 @@ export interface Produto {
   /** Página que fica na frente quando a janela abre (de PAGINAS_INICIAIS); null = as abas de conversa, como sempre. */
   abreEm: PaginaInicial | null;
   /**
+   * App de uma página só (de PAGINAS_INICIAIS); null = o app inteiro, como sempre. Com ela, a janela mostra só essa
+   * página: sem a lateral (Agente, Páginas, conversas, busca), sem abas de conversa nem compositor, e não cria
+   * conversa nem mostra o convite do tour. `abreEm` é a própria página. Só um derivado pede (`paginaUnica` da ficha).
+   */
+  paginaUnica: PaginaInicial | null;
+  /**
+   * Sem lista de máquinas: abrir o app vai direto à janela de Este Mac (com a conta entrada) ou mostra só o login,
+   * que ao concluir abre Este Mac. Só onde o host local existe (caps.hostLocal). Só um derivado pede (`soEsteMac`).
+   */
+  soEsteMac: boolean;
+  /**
    * Repositório do GitHub ("dono/nome") onde saem as releases deste app; null = o do core (UPDATE_REPO). Um derivado
    * publica no repositório dele, e é lá que o atualizador dele procura (updater-core.ts `releasesUrl`). A confiança
    * não muda: o que se baixa passa pela mesma assinatura Ed25519, pelo mesmo bundle id e pelo Developer ID do time.
    */
   repoReleases: string | null;
-  caps: Omit<Capabilities, "variant" | "produto" | "canal" | "nome" | "titulo" | "addon" | "abreEm" | "addons" | CapDePlataforma>;
+  caps: Omit<Capabilities, "variant" | "produto" | "canal" | "nome" | "titulo" | "addon" | "abreEm" | "paginaUnica" | "soEsteMac" | "addons" | CapDePlataforma>;
 }
 /**
  * Capacidades que saem da plataforma por cima das do produto (capsFor): o que hoje só existe no macOS (backend local,
@@ -115,7 +126,7 @@ const ADMIN: Produto["caps"] = {
 
 // meu-bot: o app da pessoa. Traz as duas extensões; o CRM próprio no Gmail abre pela licença da máquina (Pro ou superior,
 // ou o produto meu-bot-crm contratado), nunca por variante. Funde a pasta do antigo meu-bot-crm na primeira abertura.
-const CLIENT: Produto = { variant: "client", nome: "meu-bot", bundleId: "local.meu-bot", icone: "assets/icon.icns", userData: null, extensoes: ["extensao-crm", "extensao-autenticador"], canal: "estavel", licenca: "meu-bot", herdaDe: null, portaLocal: 8790, portaWsl: 2290, portaMcp: 7830, fundeDe: "meu-bot-crm", addon: null, instalador: true, windows: false, abreEm: null, repoReleases: null, caps: PESSOA,
+const CLIENT: Produto = { variant: "client", nome: "meu-bot", bundleId: "local.meu-bot", icone: "assets/icon.icns", userData: null, extensoes: ["extensao-crm", "extensao-autenticador"], canal: "estavel", licenca: "meu-bot", herdaDe: null, portaLocal: 8790, portaWsl: 2290, portaMcp: 7830, fundeDe: "meu-bot-crm", addon: null, instalador: true, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, repoReleases: null, caps: PESSOA,
   descricao: "O app da pessoa: chat e WhatsApp no plano Free; Navegador e CRM próprio no Pro; add-ons por cima, com ou sem o Pro." };
 
 /** A cópia staging de um app estável: "<nome>-staging", ícone com a faixa, dados próprios herdados dele, porta própria. */
@@ -128,13 +139,13 @@ export const PRODUTOS: readonly Produto[] = [
   CLIENT,
   // Até 4 nov chamava-se meu-bot-admin: a pasta de dados antiga é trazida na primeira abertura (admin/user-data.ts). A licença
   // continua "meu-bot-admin" (é o nome contratado, não o do app).
-  { variant: "admin", nome: "meu-bot-admin-gestao", bundleId: "local.meu-bot-admin-gestao", icone: "assets/icon-admin.icns", userData: "meu-bot-admin-gestao", extensoes: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2292, portaMcp: 7833, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, repoReleases: null, caps: ADMIN,
+  { variant: "admin", nome: "meu-bot-admin-gestao", bundleId: "local.meu-bot-admin-gestao", icone: "assets/icon-admin.icns", userData: "meu-bot-admin-gestao", extensoes: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2292, portaMcp: 7833, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, repoReleases: null, caps: ADMIN,
     descricao: "Este app: suporte, licenças, espelho das máquinas, auditoria e o registro de produtos (MVPs)." },
   // O primeiro a sair para Windows: só no canal de teste, até o instalador ter assinatura Authenticode.
   { ...staging(CLIENT, "client-staging", 8791, 2291, 7831), windows: true },
   // meu-bot-admin-mac: só as contas deste Mac (quem abre o meu-bot aqui; o bot de cada um roda numa VM, assunto do
   // meu-bot-admin). Sem seletor, sem chat; cria contas administrador com o meu-bot na mesa, muda o apelido e apaga.
-  { variant: "admin-mac", nome: "meu-bot-admin-mac", bundleId: "local.meu-bot-admin-mac", icone: "assets/icon-admin-mac.icns", userData: "meu-bot-admin-mac", extensoes: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2295, portaMcp: 7834, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, repoReleases: null, caps: { ...ADMIN, supportAdmin: false, usuariosMac: true },
+  { variant: "admin-mac", nome: "meu-bot-admin-mac", bundleId: "local.meu-bot-admin-mac", icone: "assets/icon-admin-mac.icns", userData: "meu-bot-admin-mac", extensoes: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2295, portaMcp: 7834, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, repoReleases: null, caps: { ...ADMIN, supportAdmin: false, usuariosMac: true },
     descricao: "As contas deste Mac: cria (administrador, senha mostrada uma vez, meu-bot na mesa), muda o apelido e apaga. O bot de cada pessoa roda numa VM." },
   // meu-bot-inspector-staging: o meu-bot em teste com o MCP Inspector na frente (abre na página Inspector, que sobe a
   // interface oficial do @modelcontextprotocol/inspector já ligada ao controle externo deste app). Nome, ícone, dados e portas próprios; nasce como cópia dos dados do meu-bot-staging. Só staging.
@@ -178,7 +189,7 @@ const ehDerivadoDaTabela = (p: Produto): boolean => p.herdaDe === "meu-bot-stagi
 export const produtosDoCore = (): readonly Produto[] => PRODUTOS.filter((p) => !ehDerivadoDaTabela(p));
 
 /** Campos que a ficha de um derivado aceita; qualquer outro é erro (um nome trocado não pode passar calado). */
-const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "modulos", "inspector", "extensao", "addon", "descricao", "releases"] as const;
+const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "modulos", "inspector", "extensao", "addon", "descricao", "releases"] as const;
 /**
  * O nome é também a pasta de dados, o esquema do deep link e o nome do app no servidor de contas, que só aceita
  * `meu-bot` mais até 6 pedaços de letras e dígitos, com no máximo 30 caracteres depois de "meu-bot-"
@@ -238,7 +249,8 @@ export type FichaExterna = { ok: true; produto: Produto } | { ok: false; erro: s
  * A ficha de um derivado (o `produto.json` do repositório dele) vira um Produto, ou o motivo da recusa. Um derivado é
  * sempre um app da pessoa (as capacidades do meu-bot): a ficha escolhe o nome, o bundle id, o canal, as portas, de
  * quem herda os dados na primeira abertura, a página que abre na frente, o produto de módulos fixo e se o app traz uma
- * página própria (`extensao`; o código dela mora na pasta `codigo/` do repositório do derivado). O resto vem do
+ * página própria (`extensao`; o código dela mora na pasta `codigo/` do repositório do derivado); e, para um app enxuto,
+ * se ele é de uma página só (`paginaUnica`) e se dispensa a lista de máquinas (`soEsteMac`). O resto vem do
  * meu-bot (extensões, licença "meu-bot") e não é da ficha. Não pode repetir nome, bundle id nem porta de um app do core.
  */
 export function parseFichaExterna(raw: unknown): FichaExterna {
@@ -266,13 +278,23 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   if (herdaDe !== null && !core.some((p) => p.nome === herdaDe && p.caps.chat)) return nao(`herdaDe: null ou um destes: ${core.filter((p) => p.caps.chat).map((p) => p.nome).join(", ")}`);
   const ext = parseExtensao(o.extensao);
   if (!ext.ok) return nao(ext.erro);
-  const abreEm = o.abreEm ?? null;
-  if (abreEm !== null && !(PAGINAS_INICIAIS as readonly unknown[]).includes(abreEm)) return nao(`abreEm: null ou uma destas: ${PAGINAS_INICIAIS.join(", ")}`);
-  if (abreEm === "extensao" && ext.extensao === null) return nao('abreEm: "extensao" só vale numa ficha que tem o campo extensao');
+  const abreEmFicha = o.abreEm ?? null;
+  if (abreEmFicha !== null && !(PAGINAS_INICIAIS as readonly unknown[]).includes(abreEmFicha)) return nao(`abreEm: null ou uma destas: ${PAGINAS_INICIAIS.join(", ")}`);
+  if (abreEmFicha === "extensao" && ext.extensao === null) return nao('abreEm: "extensao" só vale numa ficha que tem o campo extensao');
+  const paginaUnica = o.paginaUnica ?? null;
+  if (paginaUnica !== null && !(PAGINAS_INICIAIS as readonly unknown[]).includes(paginaUnica)) return nao(`paginaUnica: null ou uma destas: ${PAGINAS_INICIAIS.join(", ")}`);
+  if (paginaUnica === "extensao" && ext.extensao === null) return nao('paginaUnica: "extensao" só vale numa ficha que tem o campo extensao');
+  // A página única é a que abre: repetir no abreEm pode; pedir outra é contradição, e a ficha não escolhe por ela.
+  if (paginaUnica !== null && abreEmFicha !== null && abreEmFicha !== paginaUnica) return nao(`abreEm: "${String(abreEmFicha)}" contradiz paginaUnica "${String(paginaUnica)}" (o app de página única abre nela; tire o abreEm ou use o mesmo valor)`);
+  const abreEm = paginaUnica ?? abreEmFicha;
+  const soEsteMac = o.soEsteMac ?? false;
+  if (typeof soEsteMac !== "boolean") return nao("soEsteMac: true ou false");
   const modulos = o.modulos ?? null;
   if (modulos !== null && (typeof modulos !== "string" || !PRODUTO_MODULOS_RE.test(modulos))) return nao("modulos: null ou o nome do produto de módulos (meu-bot-<nome>)");
   const inspector = o.inspector ?? false;
   if (typeof inspector !== "boolean") return nao("inspector: true ou false");
+  // A página Inspector só é montada com a capacidade: um app só dela sem ela abriria em branco.
+  if (paginaUnica === "inspector" && !inspector) return nao('paginaUnica: "inspector" só vale numa ficha com "inspector": true');
   const addon = o.addon ?? null;
   if (addon !== null && !ADDONS.some((a) => a.nome === addon)) return nao(`addon: null ou um destes: ${ADDONS.map((a) => a.nome).join(", ")}`);
   const releases = o.releases ?? null;
@@ -281,7 +303,7 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   if (typeof descricao !== "string" || descricao.length > 300) return nao("descricao: um texto de até 300 caracteres");
   return { ok: true, produto: {
     ...CLIENT, variant: "derivado", nome, bundleId, icone: "assets/icon.icns", userData: nome, canal, herdaDe: herdaDe as string | null, portaLocal: portaLocal as number, portaWsl: portaWsl as number, portaMcp: portaMcp as number,
-    fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows: false, abreEm: abreEm as PaginaInicial | null, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
+    fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows: false, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
   } };
 }
 /** Nome do arquivo da ficha embutida, ao lado do variant-core.js compilado (dentro do asar). */
@@ -336,7 +358,7 @@ export const userDataNameFor = (v: AppVariant): string | null => produtoDe(v).us
 export function capsFor(variant: AppVariant, versao?: string, plataforma: NodeJS.Platform = "darwin"): Capabilities {
   const p = produtoDe(variant);
   const tem = plataforma !== "win32";
-  return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
+  return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, paginaUnica: p.paginaUnica, soEsteMac: p.soEsteMac, addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
     hostLocal: tem, terminalLocal: tem, atalhosMesa: tem, agenteNavegador: tem && p.caps.navegador, controleRemoto: tem, telaComputador: tem && p.caps.chat, semaforoNaBarra: tem, teclaCmd: tem,
     hostWsl: !tem && p.caps.install };
 }
