@@ -19,6 +19,232 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 30 de novembro de 2026 · v1.2.3
+
+### Admin: a box criada por outro Mac entra sozinha nos seletores
+#### Corrigido
+- Uma box criada pelo admin de outro Mac não aparecia nos seletores deste, e o "Atualizar todas" a pulava. Agora, ao abrir a página Usuários, o admin autoriza a chave deste Mac em cada box da máquina e a põe nos seletores, sem clique; o "Atualizar todas" faz o mesmo antes de atualizar.
+- O botão "Nos seletores" não aparecia nas boxes já preparadas (com o meu-bot instalado), justo as que precisavam dele. Agora aparece em toda conta comum.
+- "Nos seletores" falhava com "não consegui pôr a chave deste Mac" quando a conta já tinha essa chave. Agora segue normalmente.
+
+### Admin: aviso de boxes com a concordância certa
+#### Corrigido
+- O aviso ao criar um box dizia "mais que as 1 que cabem na RAM"; agora diz "mais que o 1 que cabe" (ou "os N que cabem").
+
+### Admin: "Nos seletores" põe a chave deste Mac na conta
+#### Corrigido
+- Uma box sem a chave deste Mac ficava fora dos seletores e o "Atualizar todas" a pulava ("sem alias neste Mac"), sem botão para resolver. Agora "Nos seletores" aparece na linha dela, autoriza a chave deste Mac na conta e a põe nos seletores.
+
+### Admin: sem a linha "E-mail" na barra lateral
+#### Corrigido
+- O meu-bot-admin-gestao mostrava "E-mail" na barra lateral, que não abria nada no admin (a página é do app da pessoa). A linha saiu, como a Conta Google já tinha saído.
+
+### WhatsApp (Hermes): o agente sabe que responde em áudio
+#### Corrigido
+- Com "Responder em áudio" ligado, o agente dizia que só respondia em texto ou que não conseguia mandar áudio, numa mensagem que chegava em áudio. Agora ele sabe que as respostas a mensagens de voz saem em áudio e responde de acordo.
+
+### Telas que diziam uma coisa e mostravam outra
+#### Corrigido
+- O E-mail continuava dizendo "a conta Google desconectou" depois de você entrar de novo. Agora as páginas se atualizam sozinhas quando o login termina, e o aviso some.
+- Em Tutoriais, com tudo feito ou pulado, aparecia "Nenhum tutorial ainda." em cima da lista. Agora a página diz que não há nada pendente e quantos foram pulados.
+- Em Módulos, o aviso "O CRM funciona nas máquinas por SSH." aparecia em vermelho, como se fosse um erro. É só uma informação e passou a ter cor de texto comum.
+- No backup da Conta Google, digitar uma senha com menos de 8 caracteres não dava resposta nenhuma. Agora a página avisa o tamanho mínimo.
+#### Melhorado
+- A página Computador, aberta neste Mac, ganhou o botão "Abrir uma máquina", que leva ao seletor de máquinas.
+- "Desligar a cópia diária" pede um segundo clique antes de desligar, como "Apagar a senha" já fazia.
+
+### Admin: apagar um usuário de primeira
+#### Corrigido
+- Na aba Usuários, apagar um box podia falhar na primeira tentativa ("não consegui apagar"), porque o próprio admin mantinha uma conexão aberta como aquele usuário. Agora o admin fecha essa conexão antes de apagar.
+
+### Arrastar um arquivo ou pasta para a conversa escreve o endereço dele
+#### Adicionado
+- Arraste um arquivo ou uma pasta do Finder (ou da Mesa) para a caixa da conversa: o endereço dele entra no texto, onde o cursor está, como acontece no terminal. Vale para vários de uma vez; endereço com espaço vai entre aspas.
+
+### Atualização: o app esbarra menos no limite de consultas do GitHub
+#### Corrigido
+- "Não consegui verificar atualizações: o GitHub limitou as consultas deste IP" aparecia quando vários apps eram abertos e reabertos na mesma rede. Agora reabrir o app pouco depois de uma verificação não consulta de novo, e, se o limite for atingido numa verificação automática, o app usa a lista da última consulta em vez de mostrar o erro. Quem clica em verificar continua vendo o aviso do limite.
+
+### Avisos do agente com um × para tirar da tela
+#### Adicionado
+- Cada aviso do que o agente está fazendo (no canto de baixo, à direita, com o modo instagramável ligado) ganhou um ×: clicou, o aviso sai na hora, sem esperar ele sumir sozinho.
+
+### Avisos do agente: limpar tudo e desativar
+#### Adicionado
+- Embaixo dos avisos do que o agente está fazendo (canto de baixo, à direita, com o modo instagramável ligado), dois botões: "limpar tudo" tira todos de uma vez e "desativar" desliga o modo instagramável (volta pelo ✨ do seletor ou pela paleta).
+
+### Lateral, abas e caixa de mensagem mais limpas
+#### Mudou
+- As linhas da lateral deixaram de ser caixas com borda: são texto, com um realce só ao passar o mouse e na página que está aberta.
+- A lateral ganhou dois grupos com título. "Agente" resume o WhatsApp, o Claude Code e o Ollama em uma linha ("2 de 3 prontos", ponto verde quando tudo está pronto e âmbar quando falta algo); um clique abre as três linhas com os botões de sempre. "Páginas" reúne Tutoriais, Acervo, Conta Google, E-mail, Computador, Navegador e as demais.
+- Cada aba de página mostra o mesmo ícone da sua linha na lateral (G na Conta Google, @ no E-mail e assim por diante), e a barra de rolagem das abas não aparece mais (rolar continua funcionando).
+- O texto de exemplo da caixa de mensagem fala da janela em que você está: "neste Mac" na janela deste Mac, "na máquina" nas outras.
+#### Corrigido
+- A etiqueta "Pro" na lateral (Conta Google, E-mail e Navegador) aparecia também para quem já é Pro. Agora só aparece para quem ainda não tem o plano.
+- Os botões redondos ao lado da caixa de mensagem (modo do agente e lista do WhatsApp) passam a ter nome para leitores de tela.
+
+### Controle pelo Claude Code: o comando copiado funciona mesmo com o app já registrado
+#### Corrigido
+- O comando de "Copiar comando" falhava com "already exists" quando o app já estava registrado no Claude Code. Agora ele substitui o registro anterior, então pode ser colado de novo depois de trocar a chave ou a porta.
+
+### Grok (xAI) vira um complemento com módulo próprio
+#### Novo
+- O Grok da xAI passa a existir como complemento à parte, o "Grok (xAI)". Com ele liberado na máquina, o módulo aparece na página Módulos: ligado, o Grok vira mais um modelo do agente, com o login da sua conta xAI e sem chave de API. Usar o Grok como reserva do Claude é uma opção do módulo, desligada de início.
+
+### Aviso de limite de devices sem "Mac" no Windows
+#### Corrigido
+- O aviso de limite de devices do plano dizia "Este Mac" mesmo no Windows; agora diz "Este computador".
+
+### meu-bot-diego-staging: passa a se atualizar sozinho, do repositório dele
+#### Mudou
+- O meu-bot-diego-staging deixou de ser empacotado à mão: a cada versão de teste do meu-bot sai uma dele em github.com/diegofornalha/meu-bot-diego-app, e o app instalado de lá se atualiza sozinho. Nome, dados e configurações continuam os mesmos.
+
+### Este Windows em PC com processador ARM
+#### Corrigido
+- Num Windows com processador ARM, "Preparar este Windows" baixava o Linux de PC Intel/AMD e parava com "Exec format error". Agora baixa o certo para o processador, e quem já tinha a distro errada ganha a certa ao preparar de novo.
+### Seletor: botão "Copiar erro"
+#### Novo
+- Quando uma máquina do seletor mostra um erro (por exemplo, ao preparar o "Este Windows" ou instalar o backend), aparece o botão "Copiar erro", que copia a mensagem, o registro do que foi feito e a versão do app para colar numa conversa de suporte.
+
+### Este Windows num PC sem virtualização
+#### Corrigido
+- "Preparar este Windows" agora também liga o WSL1, que é o que roda num PC sem virtualização (uma máquina virtual, ou o recurso desligado na BIOS); antes o preparo parava no import do Linux.
+- No Linux do "Este Windows", o agente volta sozinho quando o app abre depois de o Windows reiniciar.
+- Em máquinas sem systemd, instalar ou atualizar o agente não deixa mais a instalação pendurada no fim.
+
+### Este Windows
+#### Novo
+- No Windows, o seletor ganhou o cartão "Este Windows": o botão "Preparar este Windows" instala o WSL (se faltar, com a permissão de administrador e um reinício), baixa o Ubuntu numa distro só do app e deixa o agente rodando no próprio PC, como uma máquina qualquer da lista.
+#### Corrigido
+- No Windows, o aviso de chave SSH faltando dizia "neste Mac: copie do outro Mac"; agora fala do Windows.
+
+### Claude Code Global: aperto passageiro da Anthropic não tira mais as contas do rodízio
+#### Corrigido
+- Quando a Anthropic recusava um pedido por sobrecarga passageira (e não pelo limite da assinatura), o Claude Code Global marcava as contas do root como esgotadas por uma hora e os agentes da máquina paravam de responder. Agora só o limite de verdade tira a conta do rodízio. Para valer numa máquina que já tem o Global, reinstale-o pelo admin.
+
+### Claude Code Global: queda de rede não bloqueia mais a conta
+#### Corrigido
+- Uma falha de rede passageira ao falar com a Anthropic era gravada como problema no login do root, e a conta ficava bloqueada até alguém desbloqueá-la no admin; os agentes da máquina ficavam sem responder. Agora só um login recusado de verdade bloqueia a conta. Para valer numa máquina que já tem o Global, reinstale-o pelo admin.
+
+### O Grok (xAI) sai do app e fica só no módulo
+#### Mudou
+- O app não traz mais o Grok. Saíram a linha "xAI (Grok)" da lateral, a janela "Entrar na xAI", o tutorial 4 ("Entrar na xAI") e a opção "Tenho Grok" da primeira abertura. Quem quer o Grok usa o módulo "Grok (xAI)", na página Módulos: é ele que instala o Grok na máquina e faz o login na conta da xAI.
+- Entrar, sair ou trocar a conta da xAI passa a ser pelo módulo "Grok (xAI)"; o app não faz mais esse login.
+- Em "Este Mac" o Grok deixa de responder: o app não liga mais o Grok do próprio Mac (o módulo vale para as máquinas por SSH), e ele some da lista de modelos, inclusive o "grok-4" que vinha de fábrica e nunca respondia sem chave (quem configurou a própria chave da xAI continua com ele). Uma conversa que estava no Grok volta sozinha para o modelo padrão.
+- O tutorial 5 agora se chama "Fallback: primário e reserva" e não depende mais do Grok: aparece quando a máquina tem outro modelo além do Claude (o modo grátis ou o de um módulo) e é nele que se escolhe quem responde primeiro. Os outros tutoriais continuam com os mesmos números; o 4 ficou vago.
+- No admin, a saúde da máquina não mostra mais a linha da xAI.
+#### Corrigido
+- Os tutoriais 11 (Conectar contas na máquina) e 12 (Seu link público) sumiam em máquinas onde o Grok não podia ser preparado. Agora só dependem do tutorial 1.
+
+### Máquinas: só o Claude responde no produto base; o Grok passa a ser um módulo à parte
+#### Mudado
+- Numa máquina nova, quem responde é só o Claude. O Grok deixa de vir junto e de assumir sozinho quando o Claude falha: ele passa a ser um módulo opcional, ligado por máquina.
+- Máquina que já tinha o Grok preparado e não tem o módulo: na próxima atualização o Grok sai da lista de modelos e o serviço dele é parado. O login da xAI, o Hermes e o modo grátis continuam como estavam, e a lista anterior fica guardada na máquina.
+- WhatsApp pelo OpenClaw: o app não grava mais o Grok como reserva do agente. Uma reserva que já existe na máquina continua valendo.
+
+### Modelos: o menu de modos mostra o que a máquina oferece
+#### Mudou
+- O menu "Modos do agente" e a paleta de comandos passam a listar os modelos que a máquina informa, inclusive os que um módulo traz, com o nome que o módulo dá a eles. Quem já usa o Grok continua com ele na lista.
+- A escolha de primário e reserva (Configurações › Fallback) lista os provedores da máquina; um modelo que só responde quando escolhido não aparece como reserva dos outros.
+#### Corrigido
+- Se o modelo de uma conversa deixa de existir na máquina (um módulo desligado, por exemplo), a conversa volta para o modelo padrão, avisa uma vez e responde a mesma mensagem, em vez de parar com erro.
+
+### Módulos no Windows: o aviso do git certo
+#### Corrigido
+- No Windows, a página de módulos (Finanças e outras) dizia "Este Mac não tem o git… `xcode-select --install`". Agora ensina a instalar o Git for Windows, e o app passa a achar o git que já está instalado no Windows.
+
+### Nome da máquina ao lado da seta dos atalhos
+#### Alterado
+- O nome da máquina aberta na janela saiu da barra de cima e fica ao lado da seta que recolhe os atalhos, na lateral. Com a lista escondida, ele continua aparecendo na barra de cima.
+
+### Modo grátis para todos: um Ollama na máquina, sem download em cada conta
+#### Novo
+- Admin, "Preparar máquina": o item "Modo grátis para todos" instala um Ollama só na máquina, com o modelo já baixado. A partir daí, ligar o modo grátis numa conta leva segundos e não baixa nada (antes eram ~3,4 GB por conta).
+#### Corrigido
+- Numa box com teto de RAM, o Ollama da própria conta mal cabia ao lado do agente. O da máquina roda fora desse teto, e as contas dividem o mesmo modelo na memória.
+
+### Páginas com o mesmo cabeçalho
+#### Melhorado
+- Módulos, E-mail, Computador, Acervo e Tutoriais passaram a ter o mesmo cabeçalho da Conta Google: o título e uma frase, sem a etiqueta verde que repetia o nome da página.
+- Em Módulos, "Ver o Marketplace" deixou de ocupar a largura toda da página e fica do tamanho do texto, ao lado de "Atualizar módulos".
+#### Corrigido
+- Botões de ação que apagam ou desligam algo (como "Desconectar") continuam vermelhos depois que o pedido de confirmação expira.
+
+### Módulos podem trazer um motor de IA
+#### Novo
+- Um módulo ligado passa a poder acrescentar um motor de IA à máquina (por exemplo, um modelo de outro fornecedor). Ele aparece como modelo que a pessoa escolhe e só é usado como reserva do Claude se o módulo pedir. Nada muda para quem não tem módulo com motor.
+
+### Atualização: versão nova não sai mais sem a assinatura da Apple
+#### Corrigido
+- Uma versão de teste (1.2.3-staging.6) foi publicada sem a assinatura Developer ID e sem a conferência da Apple, e o macOS a rejeitava. Agora a publicação é recusada quando o certificado não está no Mac que publica.
+
+### Conta Google mais limpa: o resumo em uma linha, o detalhe a um clique
+#### Melhorado
+- A página Conta Google ficou mais curta. "Sua conta" e "Backup no Drive" aparecem como uma linha de resumo cada (o e-mail conectado; quando foi a última cópia) e abrem ao clicar. Nada saiu: desconectar, abrir a pasta, restaurar uma cópia, a senha das credenciais e desligar a cópia diária estão dentro da seção.
+- "Guardar agora" fica sempre à vista na linha do backup, mesmo com a seção fechada.
+- A seção do backup abre sozinha quando precisa de você: erro na última cópia, senha das credenciais ainda não definida, cópia ou restauração em andamento.
+- Ações que apagam ou desligam algo (Desconectar, Apagar a senha, Desligar a cópia diária) aparecem em vermelho e continuam pedindo o segundo clique.
+- Os botões de entrar, reconectar e pedir o plano deixaram de ocupar a largura toda da página.
+
+### WhatsApp (Hermes): sem Claude, o contato não recebe mais mensagem de erro
+#### Corrigido
+- Quando o Claude da máquina ficava fora do ar (limite da assinatura, conta bloqueada, queda), cada contato que escrevia recebia em inglês "Your request was not processed. Send it again…". Agora, depois da primeira falha, o agente fica em silêncio: as mensagens que chegam ficam guardadas, o dono é avisado no WhatsApp quando o Claude cai e quando volta, e o agente recebe o que ficou guardado assim que a pessoa escreve de novo. A primeira mensagem de cada queda ainda pode receber o aviso em inglês, que é do Hermes.
+
+### Site: quem chega de Windows vai para o download da versão de teste
+#### Mudado
+- Na página inicial, na de agradecimento e no botão fixo, o visitante de Windows agora vê "Baixar para Windows (versão de teste)", que leva à página do instalador. Antes só havia o pedido de contato para ser avisado; ele continua lá, como segunda opção, para quem quer a versão que roda no próprio computador.
+- As perguntas frequentes e a página de download do Mac passam a dizer que existe a versão de teste para Windows e o que ela faz.
+
+### Importar skill: o link do GitHub vale do jeito que foi colado
+#### Corrigido
+- Colar o endereço do repositório com `http://` ou sem `https://` na frente (`github.com/dono/repositorio`) dava "isso não parece o link de um repositório". Agora esses jeitos são aceitos.
+
+### Máquinas
+
+#### Mudado
+
+- "Sincronizar ssh" avisa que é uma função avançada: as máquinas por SSH só funcionam com o aplicativo Cursor instalado (baixe em cursor.com). O aviso aparece na dica do botão e no resultado do clique.
+
+### Máquinas
+
+#### Corrigido
+
+- "Sincronizar ssh" não escreve mais nada no `~/.ssh/config` de quem instala o app: o modelo que vinha junto trazia máquinas internas (e uma linha do Colima) que não serviam a ninguém. Agora ele vai vazio, no Mac e no Windows, e o botão só avisa que não há o que trazer.
+
+### Sem a janela "A JavaScript error occurred" (write EPIPE)
+#### Corrigido
+- O app podia mostrar a janela de erro "Uncaught Exception: Error: write EPIPE" quando uma conexão SSH caía antes de receber o que o app mandava (por exemplo, a central de auditoria fora do ar). Agora o erro fica só no registro.
+
+### Super admin: devices sem limite também na máquina
+#### Corrigido
+- O super admin tem devices ilimitados, mas a máquina dele ainda contava o limite do plano e deixava o 3º computador esperando vaga. Agora a licença da conta gravada na máquina leva o limite sem teto para o super admin; o computador que esperava entra ao tocar em "Já adicionei: conferir".
+
+### Agente: trabalho longo não é mais cortado aos 10 minutos
+#### Corrigido
+- Um pedido demorado ao agente (vários vídeos, várias tarefas em paralelo) parava no meio com "[erro agente: CLI excedeu 600000 ms]", e o que estava em andamento se perdia. Agora o agente segue enquanto estiver trabalhando: só é encerrado se ficar 15 minutos sem dar sinal ou se uma única mensagem passar de 2 horas, e o aviso diz isso em português e como continuar.
+
+### Tutoriais: página mais curta, com detalhes que abrem
+#### Melhorado
+- Os tutoriais concluídos e pulados viraram linhas compactas: o título, o estado ("Tutorial 3 · concluído") e o botão "Rever" ou "Retomar". Clicar na linha abre a descrição e, nos concluídos, o "Refazer do zero".
+- Os pulados ganharam um grupo próprio, "Pulados", sempre à vista: pular é adiar, e eles não ficam mais escondidos junto dos concluídos.
+- O interruptor "arquivados" passou a se chamar "concluídos", porque agora mostra só os tutoriais já feitos.
+- O cartão do próximo tutorial ficou menor e o texto do topo da página encolheu para a contagem.
+
+### Voz para todos: a voz natural instala em segundos em cada conta
+#### Novo
+- "Preparar máquina" ganhou o item opcional "Voz para todos (Kokoro da máquina)": o admin instala a voz natural (dora e alex) uma vez, e cada conta passa a usá-la sem baixar os ~600 MB dela nem gastar a cota de disco. Numa máquina em que alguma conta já tinha a voz, a instalação aproveita o que está lá e leva segundos. Reinstalar a voz numa conta que já a tinha troca a cópia dela pela da máquina.
+
+### Voz dora/alex: não é mais recusada depois de um download grande
+#### Corrigido
+- Numa box com teto de RAM, a voz natural (dora/alex) podia ser recusada com "precisa de ~700 MB livres" logo depois de um download grande, mesmo com bastante memória sobrando. Agora o cache de arquivos que o sistema libera sozinho conta como livre.
+
+### WhatsApp (Hermes): responder sempre em áudio e mandar só o áudio
+#### Novo
+- "Responder em áudio" ganhou a opção "Sempre" também no Hermes: toda resposta vira nota de voz, não só quando a pessoa manda áudio.
+- Nova escolha "Texto junto do áudio": "Áudio com o texto embaixo" (como era) ou "Só o áudio". Com "Só o áudio", o agente não manda o texto depois da nota de voz nem repete por escrito o que a pessoa falou.
+
+---
+
 ## 22 de novembro de 2026 · v1.2.0
 
 ### Console de staging: assinar o Módulos do Diego
