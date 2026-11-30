@@ -130,7 +130,7 @@ test("produto de módulos fixo: nenhum app do core tem (é de app derivado, pela
   assert.ok(ADDONS.some((a) => a.nome === "meu-bot-diego"));
   // Add-ons com módulos por licença: o Financeiro, do repositório público meu-bot-finance (issue #312), e o Grok (xAI),
   // do repositório privado meu-bot-grok (o Grok saiu do produto base e virou módulo opcional).
-  assert.deepEqual(ADDONS.filter((a) => a.modulos).map((a) => a.nome), ["meu-bot-finance", "meu-bot-grok"]);
+  assert.deepEqual(ADDONS.filter((a) => a.modulos).map((a) => a.nome), ["meu-bot-finance", "meu-bot-grok", "meu-bot-video"]);
   for (const v of ["client", "client-staging"]) assert.deepEqual(capsFor(v).addons.map((a) => [a.nome, a.modulos]), ADDONS.map((a) => [a.nome, a.modulos]), v);
   assert.ok(require("../../backend-colima/licenca.js").produtoOk({ plan: "free", status: "active", produtos: ["meu-bot-diego"] }, "meu-bot-diego"));
 });
@@ -242,6 +242,9 @@ test("módulos sem licença: o meu-bot-diego vale sem o add-on (a trava é o rep
   // O Grok (xAI) é módulo com licença: sem o add-on meu-bot-grok, o modelo dele não entra (turno e provedores).
   assert.equal(lic.moduloOk(vazia, "meu-bot-grok"), false);
   assert.equal(lic.moduloOk({ ...vazia, produtos: ["meu-bot-grok"] }, "meu-bot-grok"), true);
+  // Vídeos (meu-bot-video): módulo com licença, como o Grok; é o produto do app derivado meu-bot-video-staging.
+  assert.equal(lic.moduloOk(vazia, "meu-bot-video"), false);
+  assert.equal(lic.moduloOk({ ...vazia, produtos: ["meu-bot-video"] }, "meu-bot-video"), true);
   // No turno do agente: o módulo do Diego entra sem o add-on na licença; um módulo de produto pago, não.
   const base = mkdtempSync(join(tmpdir(), "mod-sem-lic-"));
   for (const [id, produto] of [["sendfy-mcp", "meu-bot-diego"], ["financas", "meu-bot-finance"]]) {
