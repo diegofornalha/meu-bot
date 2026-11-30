@@ -204,7 +204,8 @@ function mostrarConsole(c) {
   $("menu-janelas").hidden = !(admin && c.admin === "super");
   $("menu-audit").hidden = !(admin && c.admin === "super");
   for (const id of ["ad-overview", "ad-plan", "ad-devices", "ad-support"]) $(id).hidden = !admin;
-  for (const d of document.querySelectorAll("details.pessoal")) d.open = !admin;
+  // Visão de admin recolhe o pessoal em "Minha conta"; o Marketplace não tem visão de admin (só o pessoal), então fica aberto.
+  for (const d of document.querySelectorAll("details.pessoal")) d.open = !admin || d.closest("section")?.dataset.secao === "marketplace";
   if ((secao === "access" || secao === "sales" || secao === "orgs" || secao === "janelas" || secao === "audit") && !(admin && c.admin === "super")) { history.replaceState(null, "", "/account/overview"); mostrarConsole(c); return; }
   if (secao === "org-nova") { pintarOrgNova(); return; }
   if (secao === "janelas") { void pintarJanelas(); return; }
