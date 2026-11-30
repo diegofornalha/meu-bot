@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { paginaPermitida, paginaFecha, produtoSoDoApp, listasDoApp } from "../../dist/renderer/lib/pagina-unica.js";
-const { aberturaSoEsteMac } = createRequire(import.meta.url)("../../dist/main/maquina/so-este-mac-core.js");
+const { aberturaSoEsteMac, hostsDoSeletor } = createRequire(import.meta.url)("../../dist/main/maquina/so-este-mac-core.js");
 
 const abertura = (o) => aberturaSoEsteMac({ soEsteMac: true, hostLocal: true, contaEntrada: true, host: null, hostLocalNome: "local", ...o });
 
@@ -53,4 +53,11 @@ test("Módulos de um app de página única com produto fixo: só os módulos del
   assert.deepEqual(listasDoApp(listas, null), listas);
   assert.notEqual(listasDoApp(listas, null), listas, "devolve uma cópia: quem desenha não mexe na lista guardada");
   assert.deepEqual(listasDoApp(listas, "meu-bot-outro"), [], "o produto ainda não chegou à máquina: nenhum bloco de outro produto no lugar");
+});
+
+test("seletor de um app soEsteMac: só Este Mac, nenhuma máquina do ~/.ssh/config para sondar; nos outros apps, a lista toda", () => {
+  const hosts = ["local", "vps-1", "rota-root"];
+  assert.deepEqual(hostsDoSeletor(hosts, { soEsteMac: true, hostLocal: true, hostLocalNome: "local" }), ["local"]);
+  assert.deepEqual(hostsDoSeletor(hosts, { soEsteMac: false, hostLocal: true, hostLocalNome: "local" }), hosts);
+  assert.deepEqual(hostsDoSeletor(["vps-1"], { soEsteMac: true, hostLocal: false, hostLocalNome: "local" }), ["vps-1"], "sem Este Mac (Windows): o seletor de sempre");
 });

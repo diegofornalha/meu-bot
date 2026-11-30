@@ -21,7 +21,7 @@ import { portaParaInstalar } from "./porta-backend-core";
 import { isSupportAlias } from "../suporte/support-code";
 import { LOCAL_HOST } from "./localBackend";
 import { hostPadrao } from "./host-padrao-core";
-import { aberturaSoEsteMac } from "./so-este-mac-core";
+import { aberturaSoEsteMac, hostsDoSeletor as hostsSoEsteMac } from "./so-este-mac-core";
 import { runSsh } from "../whatsapp/whatsapp";
 import { showRelief } from "../app/relief";
 import { openGrokbotReset } from "../app/grokbot";
@@ -252,10 +252,15 @@ let arrivalShown = false;
 /** A lista de máquinas do último init enviado: o foco só reenvia (e o seletor só sonda de novo) se ela mudou. */
 let lastHostsKey = "";
 /** Máquina de quem não escolheu nenhuma: "local" onde ele é oferecido; senão a primeira da lista; null = lista vazia. */
-export const hostPadraoAtual = (): string | null => hostPadrao(caps().hostLocal ? LOCAL_HOST : null, current().hosts());
+/**
+ * As máquinas que o seletor conhece. Num app sem lista (caps.soEsteMac), só Este Mac: o seletor desse app só existe
+ * para o login, e não pode sondar nem instalar nada (guarda, CRM, pausa) nas máquinas do ~/.ssh/config enquanto isso.
+ */
+const hostsDoSeletor = (): string[] => hostsSoEsteMac(current().hosts(), { soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, hostLocalNome: LOCAL_HOST });
+export const hostPadraoAtual = (): string | null => hostPadrao(caps().hostLocal ? LOCAL_HOST : null, hostsDoSeletor());
 function initPayload(): PickerInit {
   const arrival = !arrivalShown; arrivalShown = true;
-  const hosts = current().hosts();
+  const hosts = hostsDoSeletor();
   lastHostsKey = JSON.stringify(hosts);
   const padrao = hostPadrao(caps().hostLocal ? LOCAL_HOST : null, hosts);
   const wanted = preselectOverride ?? getLastHost() ?? padrao;
@@ -476,14 +481,14 @@ export function initPicker(src: PickerSource): void {
   // Quais máquinas são este próprio Mac por SSH (Colima): `ssh -G` local, sem rede, cacheado por alias.
   handleShared("picker:locais", async (event) => {
     if (!fromPicker(event)) throw new Error("origem inválida");
-    const hosts = current().hosts().filter((h) => h !== LOCAL_HOST && isValidHost(h));
+    const hosts = hostsDoSeletor().filter((h) => h !== LOCAL_HOST && isValidHost(h));
     const sim = await Promise.all(hosts.map(async (h) => ((await hostIsLocalAddr(h)) ? h : null)));
     return sim.filter((h): h is string => h !== null);
   });
   handleShared("picker:plans", async (event, payload: unknown) => {
     if (!fromPicker(event)) throw new Error("origem inválida");
     const so = (payload as { host?: unknown } | null)?.host;
-    const hosts = current().hosts().filter((h) => h !== LOCAL_HOST && isValidHost(h) && (typeof so !== "string" || h === so));
+    const hosts = hostsDoSeletor().filter((h) => h !== LOCAL_HOST && isValidHost(h) && (typeof so !== "string" || h === so));
     const out: Record<string, PlanName> = {};
     await Promise.all(hosts.map(async (h) => {
       // A licença em vigor (admin + conta da pessoa), não só o licenca.json: o Pro assinado pelo site também acende o selo.
@@ -600,7 +605,7 @@ export function showPicker(opts: { error?: string; preselect?: string } = {}): v
   win.on("page-title-updated", (e) => e.preventDefault());
   win.webContents.once("did-finish-load", () => { if (!win.isDestroyed()) win.webContents.send("picker:init", initPayload()); });
   // Ao voltar o foco, se a lista mudou (~/.ssh/config, pessoas: outro app gravou enquanto isso), reenvia; igual, nada.
-  win.on("focus", () => { if (JSON.stringify(current().hosts()) !== lastHostsKey) refreshPickerIfOpen(); });
+  win.on("focus", () => { if (JSON.stringify(hostsDoSeletor()) !== lastHostsKey) refreshPickerIfOpen(); });
   win.on("closed", () => { if (pickerWin === win) pickerWin = null; });
   void win.loadFile(path.join(__dirname, "..", "..", "renderer", "picker.html"));
 }

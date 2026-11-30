@@ -29,3 +29,11 @@ export function aberturaSoEsteMac(i: EntradaSoEsteMac): AberturaSoEsteMac {
   if (!i.contaEntrada) return { destino: "login" };
   return { destino: "este-mac", ignorado: i.host !== null && i.host !== i.hostLocalNome ? i.host : null };
 }
+
+/**
+ * As máquinas que o seletor conhece: num app soEsteMac (com Este Mac), só a local. O seletor desse app existe só para
+ * o login e não pode sondar as máquinas do ~/.ssh/config (a sondagem instala guarda, CRM e pausa nelas sozinha).
+ */
+export function hostsDoSeletor(hosts: readonly string[], i: { soEsteMac: boolean; hostLocal: boolean; hostLocalNome: string }): string[] {
+  return i.soEsteMac && i.hostLocal ? hosts.filter((h) => h === i.hostLocalNome) : [...hosts];
+}
