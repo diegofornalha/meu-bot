@@ -284,8 +284,11 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname === "/baixar") return comCabecalhos(Response.redirect(`${env.SITE_ORIGIN}/meu-bot${url.search}`, 301), {});
   const appDaPagina = appDoSite(url.pathname.slice(1));
   if (appDaPagina !== null && temPaginaDoApp(appDaPagina.slug)) {
-    const modelo = await env.ASSETS.fetch(new Request(new URL("/site/app.html", url.origin).toString())).then((r) => r.text());
-    return comCabecalhos(new Response(paginaDoApp(modelo, appDaPagina) ?? "", { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", ...(env.CANAL === "staging" ? { "x-robots-tag": "noindex, nofollow" } : {}) });
+    // Sem o modelo (assets fora): 503, em vez de responder 200 com o corpo de uma página de erro no lugar da página do app.
+    const rm = await env.ASSETS.fetch(new Request(new URL("/site/app.html", url.origin).toString()));
+    const pagina = rm.ok ? paginaDoApp(await rm.text(), appDaPagina) : null;
+    if (pagina === null) return comCabecalhos(new Response("Página temporariamente indisponível.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } }), { "cache-control": "no-store" });
+    return comCabecalhos(new Response(pagina, { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", ...(env.CANAL === "staging" ? { "x-robots-tag": "noindex, nofollow" } : {}) });
   }
   // /sitemap.xml é montado aqui: a home, /meu-bot e /novidades levam a data da release mais nova; as outras, a de REVISAO_PAGINAS.
   if (url.pathname === "/sitemap.xml") {

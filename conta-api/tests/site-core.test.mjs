@@ -357,3 +357,33 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   // O evento do botão é próprio: não conta como download do meu-bot.
   assert.match(readFileSync(new URL("../public/site/site.js", import.meta.url), "utf8"), /a\.dataset\.ev === "baixar_app"\) ga\.evento\("baixar_app"/);
 });
+
+test("site: /download/<app> manda ao arquivo da release mais nova do app, o .json diz a versão; sem release, 503 e a página de releases do repositório dele", async () => {
+  const { pedir } = await siteDosDoisCanais();
+  const real = globalThis.fetch; const pedidos = [];
+  const comGitHub = async (resposta, fn) => { globalThis.fetch = async (u) => { pedidos.push(String(u)); return resposta(); }; try { return await fn(); } finally { globalThis.fetch = real; } };
+  const releases = [{ published_at: "2026-12-01T00:00:00Z", assets: [{ name: "meu-bot-video-staging-1.3.0-staging.6-arm64.dmg", browser_download_url: "https://github.com/diegofornalha/meu-bot-video-app/releases/download/v1.3.0-staging.6/meu-bot-video-staging-1.3.0-staging.6-arm64.dmg", size: 135000000 }] }];
+  for (const canal of ["producao", "staging"]) {
+    await comGitHub(() => new Response(JSON.stringify(releases), { status: 200 }), async () => {
+      const j = await pedir(canal, "/download/meu-bot-video-staging.json");
+      assert.equal(j.status, 200); assert.equal(JSON.parse(j.corpo).versao, "1.3.0-staging.6");
+      const r = await pedir(canal, "/download/meu-bot-video-staging");
+      assert.equal(r.status, 302); assert.match(r.cabecalhos.location, /meu-bot-video-app\/releases\/download\/v1\.3\.0-staging\.6\/meu-bot-video-staging-1\.3\.0-staging\.6-arm64\.dmg$/);
+    });
+    await comGitHub(() => new Response("{}", { status: 404 }), async () => {
+      const j = await pedir(canal, "/download/meu-bot-video-staging.json");
+      assert.equal(j.status, 503); assert.match(JSON.parse(j.corpo).erro, /ainda não tem versão publicada/);
+      const r = await pedir(canal, "/download/meu-bot-video-staging");
+      assert.equal(r.status, 302); assert.equal(r.cabecalhos.location, "https://github.com/diegofornalha/meu-bot-video-app/releases");
+    });
+  }
+  // O canal vem do nome do app, não do site: o pedido ao GitHub é o do repositório daquele app, igual nos dois sites.
+  assert.ok(pedidos.length > 0 && pedidos.every((u) => u === "https://api.github.com/repos/diegofornalha/meu-bot-video-app/releases?per_page=30"), pedidos.join(" "));
+});
+
+test("site: sem o modelo da página do app (assets fora), /<app> responde 503 em vez de 200 com HTML quebrado", async () => {
+  const { pedir } = await siteDosDoisCanais();
+  const r = await pedir("producao", "/meu-bot-staging", { ASSETS: { fetch: async () => new Response("erro", { status: 500 }) } });
+  assert.equal(r.status, 503);
+  assert.ok(!r.corpo.includes("<html"));
+});
