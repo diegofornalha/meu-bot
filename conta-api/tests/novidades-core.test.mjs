@@ -35,14 +35,14 @@ test("novidadesHtml: um artigo por release com data em pt-BR; sem releases, o li
   assert.match(novidadesHtml([]), /github\.com\/diegofornalha\/meu-bot\/releases/);
 });
 
-test("sitemapXml: dezesseis URLs, lastmod da release na home, /baixar e /novidades, a data própria de cada página, sem changefreq/priority/hreflang", () => {
+test("sitemapXml: dezesseis URLs, lastmod da release na home, /meu-bot e /novidades, a data própria de cada página, sem changefreq/priority/hreflang", () => {
   const revisoes = { "/grok-no-whatsapp": "2026-11-10", "/perguntas": "2026-11-11", "/termos": "2026-11-05", "/guias/ia-que-le-seu-gmail": "2026-11-08" };
   const xml = sitemapXml("https://agentesgrok.com", "2026-11-09T10:00:00Z", revisoes);
   assert.equal((xml.match(/<url>/g) || []).length, 16);
   assert.equal((xml.match(/<loc>/g) || []).length, 16);
   assert.doesNotMatch(xml, /changefreq|priority|xhtml|hreflang/);
   assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/<\/loc>\s*<lastmod>2026-11-09<\/lastmod>/);
-  assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/baixar<\/loc>\s*<lastmod>2026-11-09<\/lastmod>/);
+  assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/meu-bot<\/loc>\s*<lastmod>2026-11-09<\/lastmod>/);
   assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/novidades<\/loc>\s*<lastmod>2026-11-09<\/lastmod>/);
   assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/grok-no-whatsapp<\/loc>\s*<lastmod>2026-11-10<\/lastmod>/);
   assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/perguntas<\/loc>\s*<lastmod>2026-11-11<\/lastmod>/);
