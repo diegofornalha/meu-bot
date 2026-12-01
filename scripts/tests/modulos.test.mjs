@@ -255,3 +255,18 @@ test("módulos sem licença: o meu-bot-diego vale sem o add-on (a trava é o rep
   const r = mb.paraPerfil("agente", (p) => lic.moduloOk(vazia, p), { base, conf: base });
   assert.deepEqual(r.ids, ["sendfy-mcp"]);
 });
+
+test("passoLocalSh: neste Mac o passo roda na pasta do módulo, entre aspas, e recusa pasta relativa ou com quebra", () => {
+  const raiz = mkdtempSync(join(tmpdir(), "modulo local "));
+  const pasta = join(raiz, "fonte d'o produto", "modulo");
+  mkdirSync(pasta, { recursive: true });
+  writeFileSync(join(pasta, "instalar.sh"), 'echo "dir=$(pwd)"; echo "id=$MODULO_ID"; echo erro >&2\n');
+  const cmd = core.passoLocalSh(pasta, `${core.ambienteSh("video-cartoon", "meu-bot-video", "0.1.0")} && bash ./instalar.sh`);
+  const r = spawnSync("/bin/bash", ["-c", cmd], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^dir=.*fonte d'o produto\/modulo$/m, "roda dentro da pasta, mesmo com espaço e aspas no caminho");
+  assert.match(r.stdout, /^id=video-cartoon$/m, "recebe o ambiente do contrato");
+  assert.match(r.stdout, /^erro$/m, "a saída de erro vem junto, como no SSH");
+  assert.throws(() => core.passoLocalSh("relativa/modulo", "true"), /pasta do módulo inválida/);
+  assert.throws(() => core.passoLocalSh("/tmp/a\n; rm -rf ~", "true"), /pasta do módulo inválida/);
+});
