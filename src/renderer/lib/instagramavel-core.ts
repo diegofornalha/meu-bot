@@ -83,3 +83,30 @@ export function marcasNaTela(m: { vw: number; vh: number; itens: readonly { n: n
   }
   return { itens, fora };
 }
+
+/** O voo de cada marca até o lugar dela: rápido no começo, suave na chegada (VOO_CURVA), uma depois da outra. */
+export const VOO_MS = 520;
+/** Quanto cada marca espera a anterior sair, na ordem dos números: a leitura parece uma varredura. */
+export const VOO_INTERVALO_MS = 45;
+/** Curva do voo: arranca rápido e desacelera devagar até parar no lugar (ease-out exponencial). */
+export const VOO_CURVA = "cubic-bezier(.16, 1, .3, 1)";
+/**
+ * De onde sai cada marca: a que já estava na tela (mesmo número, leitura anterior) sai de onde estava; as novas saem
+ * do lugar da marca anterior na ordem dos números, como um olho que percorre a página; a primeira nova sai de `inicio`.
+ */
+export function partidaDasMarcas(itens: readonly { n: number; x: number; y: number }[], antes: ReadonlyMap<number, { x: number; y: number }>, inicio: { x: number; y: number }): { x: number; y: number }[] {
+  let anterior = inicio;
+  return itens.map((i) => {
+    const p = antes.get(i.n) ?? anterior;
+    anterior = { x: i.x, y: i.y };
+    return { x: p.x, y: p.y };
+  });
+}
+/** Quanto cada marca fica na tela depois de chegar, no mínimo; a saída de cada uma cai em algum ponto de SAIDA_ESPALHA_MS depois. */
+export const PERMANENCIA_MS = 10_000;
+/** Janela em que as marcas vão saindo, cada uma num instante sorteado: parece que coisas estão acontecendo, não que a tela apagou. */
+export const SAIDA_ESPALHA_MS = 5_000;
+/** Em quantos ms, contados do desenho, sai cada uma de `qtd` marcas: PERMANENCIA_MS mais um sorteio na janela de saída. */
+export function saidasDasMarcas(qtd: number, sorteio: () => number = Math.random): number[] {
+  return Array.from({ length: qtd }, () => PERMANENCIA_MS + Math.round(sorteio() * SAIDA_ESPALHA_MS));
+}

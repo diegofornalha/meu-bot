@@ -13,7 +13,7 @@
  */
 import type { EventoDepuracao, MarcasDepuracao, SettingsView } from "../../shared/ipc";
 import { byId as $ } from "../lib/dom.js";
-import { LISTA_MAX, MARCAS_MS, MAX_CURSORES, SAIDA_MS, SILENCIO_MS, corDaMarca, marcasNaTela, rotuloDoDono, textoDoBalao } from "../lib/instagramavel-core.js";
+import { LISTA_MAX, MARCAS_MS, MAX_CURSORES, SAIDA_MS, SILENCIO_MS, VOO_CURVA, VOO_INTERVALO_MS, VOO_MS, corDaMarca, marcasNaTela, partidaDasMarcas, saidasDasMarcas, rotuloDoDono, textoDoBalao } from "../lib/instagramavel-core.js";
 import { faixaLigada } from "./faixa.js";
 import { aoMudarCena, pontoReal, realEmCena, retanguloDaAba, urlDaAba } from "./cursor-agente.js";
 import { ctx } from "../app/ctx.js";
@@ -45,11 +45,26 @@ let vigia: ReturnType<typeof setInterval> | null = null;
 let silencio: ReturnType<typeof setTimeout> | null = null;
 /** A saída gradual da lista em curso (um balão por SAIDA_MS); null = parada. */
 let saindo: ReturnType<typeof setInterval> | null = null;
+/** Onde está cada marca desenhada (número → ponto na janela): a próxima leitura voa a partir daqui. */
+let posicoes = new Map<number, { x: number; y: number }>();
+/** As saídas agendadas das marcas desenhadas (uma por marca); somem quando o desenho é trocado ou apagado. */
+let saidas: ReturnType<typeof setTimeout>[] = [];
+function cancelarSaidas(): void { for (const t of saidas) clearTimeout(t); saidas = []; }
+const semMovimento = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const instagramavelLigado = (): boolean => ligado;
 const chaveDe = (r: { left: number; top: number; width: number; height: number }): string => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
 
-function apagarDesenho(): void { marcasEl.replaceChildren(); desenhadas = null; }
+/** Uma marca sai encolhendo para a ponta da seta, em vez de sumir de uma vez. */
+function sair(el: HTMLElement): void {
+  if (semMovimento()) { el.remove(); return; }
+  const base = el.style.transform;
+  el.animate([{ transform: `${base} scale(1)`, opacity: 1 }, { transform: `${base} scale(.4)`, opacity: 0 }], { duration: 260, easing: "ease-in", fill: "forwards" }).onfinish = () => el.remove();
+}
+function apagarDesenho(): void {
+  cancelarSaidas(); desenhadas = null; posicoes = new Map();
+  for (const el of [...marcasEl.children] as HTMLElement[]) sair(el);
+}
 /** Esquece as marcas de uma aba (a página dela mudou) ou de todas (não se sabe qual mudou, ou o modo desligou). */
 function esquecer(aba: number | null): void {
   if (aba === null) guardadas.clear(); else guardadas.delete(aba);
@@ -70,14 +85,36 @@ function aplicar(on: boolean): void {
 /** Desenha as marcas de uma leitura sobre o retângulo da aba dela; devolve se pôs alguma. */
 function desenhar(m: MarcasDepuracao, r: DOMRect): boolean {
   const { itens, fora } = marcasNaTela(m, r, MAX_CURSORES);
-  marcasEl.replaceChildren();
-  for (const i of itens) {
+  cancelarSaidas(); marcasEl.replaceChildren();
+  // Cada seta voa até o seu lugar: a que já estava na tela sai de onde estava, as novas saem da anterior (a primeira, do topo da página).
+  const partidas = partidaDasMarcas(itens, posicoes, { x: r.left + r.width / 2, y: r.top });
+  const mover = !semMovimento();
+  itens.forEach((i, k) => {
     const cor = corDaMarca(i.n);
     const el = document.createElement("div"); el.className = "insta-marca"; el.style.color = cor; el.style.transform = `translate(${i.x}px, ${i.y}px)`;
     el.innerHTML = SETA;
     const rotulo = document.createElement("span"); rotulo.className = "insta-rotulo"; rotulo.textContent = i.rotulo; rotulo.style.background = cor;
     el.append(rotulo); marcasEl.append(el);
-  }
+    const p = partidas[k];
+    if (mover && p !== undefined) {
+      const ja = posicoes.has(i.n);
+      el.animate([{ transform: `translate(${p.x}px, ${p.y}px)`, opacity: ja ? 1 : 0 }, { opacity: 1, offset: 0.25 }, { transform: el.style.transform, opacity: 1 }],
+        { duration: VOO_MS, delay: k * VOO_INTERVALO_MS, easing: VOO_CURVA, fill: "backwards" });
+    }
+  });
+  posicoes = new Map(itens.map((i) => [i.n, { x: i.x, y: i.y }]));
+  // Uns 10 s depois, cada seta sai num instante sorteado, uma aqui, outra ali; com a última, sai o "+N" e a leitura
+  // não volta mais à tela (trocar de aba e voltar não a faz voar de novo).
+  const setas = [...marcasEl.children] as HTMLElement[];
+  let restam = setas.length;
+  saidasDasMarcas(setas.length).forEach((ms, k) => {
+    saidas.push(setTimeout(() => {
+      const el = setas[k]; if (el !== undefined) { sair(el); posicoes.delete(itens[k]?.n ?? -1); }
+      if (--restam > 0) return;
+      for (const resto of [...marcasEl.children] as HTMLElement[]) if (!setas.includes(resto)) sair(resto);
+      guardadas.delete(m.aba); desenhadas = null; saidas = [];
+    }, ms));
+  });
   if (fora > 0) {
     const mais = document.createElement("span"); mais.className = "insta-mais"; mais.textContent = `+${fora} elementos à vista`;
     mais.style.left = `${Math.round(r.left + 12)}px`; mais.style.top = `${Math.round(r.top + 8)}px`;

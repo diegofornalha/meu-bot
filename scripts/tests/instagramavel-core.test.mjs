@@ -68,3 +68,18 @@ test("marcasNaTela: converte com o zoom da aba, tira o que cai fora do webview, 
   assert.deepEqual(marcasNaTela(muitas, r, 2).itens.map((i) => i.n), [1, 2]);
   assert.deepEqual(marcasNaTela({ vw: 0, vh: 0, itens: m.itens }, r), { itens: [], fora: 0 });
 });
+
+test("partidaDasMarcas: a que já estava sai de onde estava; as novas saem da anterior; a primeira, do início", async () => {
+  const { partidaDasMarcas } = await import("../../dist/renderer/lib/instagramavel-core.js");
+  const itens = [{ n: 1, x: 10, y: 10 }, { n: 2, x: 20, y: 30 }, { n: 5, x: 50, y: 60 }];
+  assert.deepEqual(partidaDasMarcas(itens, new Map(), { x: 0, y: 0 }), [{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 20, y: 30 }]);
+  assert.deepEqual(partidaDasMarcas(itens, new Map([[2, { x: 99, y: 98 }]]), { x: 0, y: 0 }), [{ x: 0, y: 0 }, { x: 99, y: 98 }, { x: 20, y: 30 }]);
+});
+
+test("saidasDasMarcas: cada marca fica PERMANENCIA_MS e sai num instante sorteado da janela de saída", async () => {
+  const { saidasDasMarcas, PERMANENCIA_MS, SAIDA_ESPALHA_MS } = await import("../../dist/renderer/lib/instagramavel-core.js");
+  const sorteios = [0, 0.5, 1]; let k = 0;
+  assert.deepEqual(saidasDasMarcas(3, () => sorteios[k++]), [PERMANENCIA_MS, PERMANENCIA_MS + SAIDA_ESPALHA_MS / 2, PERMANENCIA_MS + SAIDA_ESPALHA_MS]);
+  assert.equal(PERMANENCIA_MS, 10_000);
+  for (const ms of saidasDasMarcas(50)) assert.ok(ms >= PERMANENCIA_MS && ms <= PERMANENCIA_MS + SAIDA_ESPALHA_MS);
+});

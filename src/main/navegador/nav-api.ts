@@ -63,7 +63,10 @@ const READ_SCRIPT = `(() => {
     const kind = tag === "a" ? "link" : tag === "input" ? (type === "checkbox" || type === "radio" ? type : type === "submit" || type === "button" ? "botão" : "campo") : tag === "textarea" || e.getAttribute("contenteditable") === "true" || e.getAttribute("role") === "textbox" ? "campo" : tag === "select" ? "seleção" : "botão";
     const n = window.__meuBotEls.push(e);
     const r = e.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    if (marcas.length < 60 && cx >= 0 && cy >= 0 && cx <= innerWidth && cy <= innerHeight) marcas.push({ n, x: cx, y: cy, rotulo: label.slice(0, 40) });
+    // Marca só o que se vê de fato: item de submenu recolhido (cortado pelo overflow) ou coberto por outro elemento fica sem seta.
+    const topo = cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? document.elementFromPoint(cx, cy) : null;
+    const visto = topo !== null && (e === topo || e.contains(topo) || (e.labels && [...e.labels].some((l) => l === topo || l.contains(topo))));
+    if (marcas.length < 60 && visto) marcas.push({ n, x: cx, y: cy, rotulo: label.slice(0, 40) });
     items.push(n + ". [" + kind + "] " + label + (tag === "a" && e.href ? "  → " + e.href.slice(0, 100) : "") + (kind === "campo" && e.value ? "  (valor: " + String(e.value).slice(0, 40) + ")" : ""));
   }
   const text = (document.body ? document.body.innerText : "").replace(/\\n{3,}/g, "\\n\\n").trim();
