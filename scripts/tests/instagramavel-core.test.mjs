@@ -80,7 +80,7 @@ test("saidasDasMarcas: cada marca fica PERMANENCIA_MS e sai num instante sortead
   const { saidasDasMarcas, PERMANENCIA_MS, SAIDA_ESPALHA_MS } = await import("../../dist/renderer/lib/instagramavel-core.js");
   const sorteios = [0, 0.5, 1]; let k = 0;
   assert.deepEqual(saidasDasMarcas(3, () => sorteios[k++]), [PERMANENCIA_MS, PERMANENCIA_MS + SAIDA_ESPALHA_MS / 2, PERMANENCIA_MS + SAIDA_ESPALHA_MS]);
-  assert.equal(PERMANENCIA_MS, 10_000);
+  assert.equal(PERMANENCIA_MS, 2_000);
   for (const ms of saidasDasMarcas(50)) assert.ok(ms >= PERMANENCIA_MS && ms <= PERMANENCIA_MS + SAIDA_ESPALHA_MS);
 });
 

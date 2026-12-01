@@ -103,9 +103,9 @@ export function partidaDasMarcas(itens: readonly { n: number; x: number; y: numb
   });
 }
 /** Quanto cada marca fica na tela depois de chegar, no mínimo; a saída de cada uma cai em algum ponto de SAIDA_ESPALHA_MS depois. */
-export const PERMANENCIA_MS = 10_000;
+export const PERMANENCIA_MS = 2_000;
 /** Janela em que as marcas vão saindo, cada uma num instante sorteado: parece que coisas estão acontecendo, não que a tela apagou. */
-export const SAIDA_ESPALHA_MS = 5_000;
+export const SAIDA_ESPALHA_MS = 2_500;
 /** Em quantos ms, contados do desenho, sai cada uma de `qtd` marcas: PERMANENCIA_MS mais um sorteio na janela de saída. */
 export function saidasDasMarcas(qtd: number, sorteio: () => number = Math.random): number[] {
   return Array.from({ length: qtd }, () => PERMANENCIA_MS + Math.round(sorteio() * SAIDA_ESPALHA_MS));
