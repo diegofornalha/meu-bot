@@ -53,6 +53,8 @@ export interface PickerClientApi {
   installGuarda(host: string): Promise<InstallBackendResult>;
   /** Instala o Claude Code na conta do alias (instalador oficial, ~/.local/bin); depois vêm o login e o backend. */
   installClaude(host: string): Promise<InstallBackendResult>;
+  /** Este Mac sem o Node ou sem o Claude Code: instala o que falta na pasta da pessoa (sem senha de administrador); mesmo log de progresso, com o host "local". */
+  instalarPrerequisitosMac(): Promise<InstallBackendResult>;
   /** Tira a máquina do seletor e do ~/.ssh/config (backup em `backup`). */
   removeHost(host: string): Promise<{ backup: string }>;
   /** Apelido da máquina no app (vazio tira); a chave SSH não muda. */

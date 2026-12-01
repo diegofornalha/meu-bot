@@ -177,7 +177,8 @@ test("este Mac sem o Claude Code: o modo grátis abre a máquina ou é oferecido
 
   // Modo grátis possível e ainda não instalado: não abre, e o botão "Usar o modo grátis" aparece.
   const possivel = describeProbe({ ...mac, modoGratis: "possivel" });
-  assert.deepEqual(pick(possivel), { kind: "bad", install: null, canOpen: false });
+  assert.deepEqual(pick(possivel), { kind: "bad", install: "mac", canOpen: false });
+  assert.equal(possivel.rotulo, "Instalar Claude Code", "quem tem assinatura instala o Claude Code no mesmo cartão");
   assert.equal(possivel.gratis, true);
   assert.equal(possivel.login, false, "sem Claude Code não há o que logar");
   assert.match(possivel.text, /Claude Code não encontrado.*Usar o modo grátis/);
@@ -185,6 +186,7 @@ test("este Mac sem o Claude Code: o modo grátis abre a máquina ou é oferecido
   const deslogado = describeProbe({ ...mac, claudePath: comClaude, modoGratis: "possivel" });
   assert.equal(deslogado.gratis, true);
   assert.equal(deslogado.login, true);
+  assert.equal(deslogado.install, null, "Claude Code instalado: nada a instalar, só o login");
   assert.match(deslogado.text, /Claude Code não está logado/);
 
   // Modo grátis instalado: este Mac abre sem o Claude Code, e o botão de instalar some.
@@ -197,17 +199,27 @@ test("este Mac sem o Claude Code: o modo grátis abre a máquina ou é oferecido
   // Onde o modo grátis não é oferecido (estável, Mac Intel): exatamente como antes.
   for (const p of [mac, { ...mac, modoGratis: null }]) {
     const t = describeProbe(p);
-    assert.deepEqual(pick(t), { kind: "bad", install: null, canOpen: false });
+    assert.deepEqual(pick(t), { kind: "bad", install: "mac", canOpen: false });
     assert.equal(t.gratis, undefined);
-    assert.equal(t.text, "✗ este Mac · Claude Code não encontrado");
+    assert.equal(t.text, '✗ este Mac · Claude Code não encontrado. "Instalar Claude Code" instala em ~/.local/bin, sem senha de administrador.');
   }
+  assert.equal(describeProbe({ ...mac, claudePath: comClaude }).text, "✗ este Mac · Claude Code não está logado", "deslogado: como antes");
   // Sem Node o backend local não sobe: o modo grátis não resolve, nem instalado.
   const semNode = describeProbe({ ...mac, error: "Node.js não encontrado neste Mac", modoGratis: "instalado" });
   assert.equal(semNode.canOpen, false);
   assert.equal(semNode.gratis, undefined);
+  // Sem Node a pessoa não fica presa: um botão instala o que falta (o Node e, se também faltar, o Claude Code).
+  assert.equal(semNode.install, "mac");
+  assert.equal(semNode.rotulo, "Instalar Node e Claude Code");
+  assert.match(semNode.text, /faltam o Node\.js e o Claude Code.*sem senha de administrador/);
+  const soNode = describeProbe({ ...mac, claudePath: comClaude, claudeLoggedIn: true, error: "Node.js não encontrado neste Mac" });
+  assert.deepEqual(pick(soNode), { kind: "bad", install: "mac", canOpen: false });
+  assert.equal(soNode.rotulo, "Instalar Node");
+  assert.match(soNode.text, /^✗ este Mac · falta o Node\.js\. "Instalar Node" baixa o Node para a sua pasta/);
   // Claude Code logado: nada muda.
   const logado = describeProbe({ ...mac, claudePath: comClaude, claudeLoggedIn: true, modoGratis: "possivel" });
   assert.equal(logado.canOpen, true);
+  assert.equal(logado.install, null);
   assert.equal(logado.gratis, undefined);
   assert.match(logado.text, /Claude Code logado/);
   // Máquina por SSH deslogada: o modo grátis é só deste Mac.

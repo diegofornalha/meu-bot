@@ -5,9 +5,11 @@ export type ProbeKind = "ok" | "warn" | "bad";
 export interface ProbeText {
   kind: ProbeKind;
   text: string;
-  /** O que o botão de ação faz; "porta" = "Usar porta N" (o backend da máquina está em outra porta); "wsl" = "Preparar este Windows". */
-  install: "install" | "reinstall" | "statusline" | "transcricao" | "guarda" | "claude" | "porta" | "wsl" | null;
+  /** O que o botão de ação faz; "porta" = "Usar porta N" (o backend da máquina está em outra porta); "wsl" = "Preparar este Windows"; "mac" = instalar o Node e/ou o Claude Code em este Mac (o rótulo vem em `rotulo`). */
+  install: "install" | "reinstall" | "statusline" | "transcricao" | "guarda" | "claude" | "porta" | "wsl" | "mac" | null;
   canOpen: boolean;
+  /** Rótulo do botão de "mac": diz o que vai ser instalado. */
+  rotulo?: string;
   /** Oferecer o botão "Entrar no Claude Code". */
   login?: boolean;
   /** Oferecer o botão "Usar o modo grátis": este Mac sem o Claude Code, onde o modo grátis (Ollama) pode ser instalado. */
@@ -62,8 +64,14 @@ export function describeProbe(p: HostProbe): ProbeText {
       const login = p.claudePath !== null && !p.claudeLoggedIn;
       // Sem o Claude Code a pessoa não fica presa: o backend local sobe só com o modo grátis (Ollama, tutorial 16).
       if (p.error === null && p.modoGratis === "instalado") return { kind: "ok", text: `✓ ${who} · Node ${p.node ?? "?"} · modo grátis instalado (Ollama): quem responde é o modelo deste Mac · ${why} · backend sobe com a janela${p.backendListening ? " (no ar agora)" : ""}`, install: null, canOpen: true, login };
-      if (p.error === null && p.modoGratis === "possivel") return { kind: "bad", text: `✗ este Mac · ${why}. Sem assinatura de IA? "Usar o modo grátis" instala um modelo que roda neste Mac.`, install: null, canOpen: false, login, gratis: true };
-      return { kind: "bad", text: `✗ este Mac · ${why}`, install: null, canOpen: false, login };
+      // Falta o Node (o único erro da sondagem local) ou o Claude Code: um clique instala na pasta da pessoa, sem Terminal.
+      const semNode = p.error !== null; const semClaude = p.claudePath === null;
+      const rotulo = semNode && semClaude ? "Instalar Node e Claude Code" : semNode ? "Instalar Node" : "Instalar Claude Code";
+      const instalar = semNode || semClaude ? { install: "mac" as const, rotulo } : { install: null };
+      const comoInstala = semNode && semClaude ? ` "${rotulo}" baixa os dois para a sua pasta, sem senha de administrador.` : semNode ? ` "${rotulo}" baixa o Node para a sua pasta, sem senha de administrador.` : semClaude ? ` "${rotulo}" instala em ~/.local/bin, sem senha de administrador.` : "";
+      const oQue = semNode && semClaude ? "faltam o Node.js e o Claude Code." : semNode ? `falta o Node.js${login ? " (e o Claude Code não está logado)" : ""}.` : semClaude ? `${why}.` : why;
+      if (p.error === null && p.modoGratis === "possivel") return { kind: "bad", text: `✗ este Mac · ${why}.${comoInstala} Sem assinatura de IA? "Usar o modo grátis" instala um modelo que roda neste Mac.`, ...instalar, canOpen: false, login, gratis: true };
+      return { kind: "bad", text: `✗ este Mac · ${oQue}${comoInstala}`, ...instalar, canOpen: false, login };
     }
     return { kind: "ok", text: `✓ ${who} · Node ${p.node ?? "?"} · Claude Code logado · backend sobe com a janela${p.backendListening ? " (no ar agora)" : ""}${slNote(p)}`, install: slInstall(p), canOpen: true };
   }
