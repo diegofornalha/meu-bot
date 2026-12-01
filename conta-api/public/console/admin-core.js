@@ -71,3 +71,6 @@ export const ROTULO_ALVO = { pro: "Pro", addon: "Add-on", extra: "Unidade extra"
 export const fimDoDia = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(dia) ? `${dia}T23:59:59.000Z` : null);
 /** O dia (AAAA-MM-DD) daqui a `dias` dias: o padrão do "até" de uma cortesia nova (30) e o limite (365). */
 export const diaDaqui = (dias, agoraMs = Date.now()) => new Date(agoraMs + dias * 86400000).toISOString().slice(0, 10);
+
+/** Na visão de admin o pessoal de cada página fica recolhido em "Minha conta"; o Marketplace não tem visão de admin, então fica aberto. */
+export const pessoalAberto = (admin, secao) => !admin || secao === "marketplace";

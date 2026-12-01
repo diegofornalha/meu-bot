@@ -1,7 +1,7 @@
 // Painel do admin no console (public/console/admin-core.js): quando a lista é relida e o que o aviso diz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VISAO_VELHA_MS, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha } from "../public/console/admin-core.js";
+import { VISAO_VELHA_MS, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha } from "../public/console/admin-core.js";
 
 test("só o 404 de uma ação do admin pede a releitura da lista", () => {
   assert.equal(pedeReleitura(404), true);
@@ -52,4 +52,10 @@ test("ficha da conta: selo do plano pela origem, o que a cortesia dá, situaçã
   assert.equal(fimDoDia("2026-12-01"), "2026-12-01T23:59:59.000Z"); assert.equal(fimDoDia(""), null);
   assert.equal(diaDaqui(30, agora), "2026-12-20");
   assert.equal(rotuloMotivo("reembolso"), "Reembolso pedido pela pessoa"); assert.equal(rotuloMotivo("x"), "x");
+});
+
+test("visão de admin recolhe o pessoal em Minha conta, menos no Marketplace (que não tem visão de admin)", () => {
+  for (const secao of ["overview", "profile", "devices", "plan", "support"]) assert.equal(pessoalAberto(true, secao), false, secao);
+  assert.equal(pessoalAberto(true, "marketplace"), true);
+  for (const secao of ["overview", "plan", "marketplace", undefined]) assert.equal(pessoalAberto(false, secao), true, String(secao));
 });
