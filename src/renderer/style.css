@@ -1355,10 +1355,15 @@ table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: #757575; }
 .modulo-pagina-aviso { padding: 12px 16px; }
 .modulo-pagina-tela { flex: 1; min-height: 0; display: flex; }
 /* Modo instagramável (depuracao/instagramavel.ts): marcas numeradas em cima dos elementos que o agente leu na página
-   e a lista dos logs sem lugar nela. Nada se mexe sozinho: aparecem, ficam paradas e saem. */
+   e a lista dos logs sem lugar nela. As setas voam até o lugar e saem aos poucos (animadas em instagramavel.ts) e
+   respiram enquanto esperam; a lista aparece, fica parada e sai. */
 .insta-palco { position: fixed; inset: 0; pointer-events: none; z-index: 9000; overflow: hidden; }
 .insta-marca { position: absolute; left: 0; top: 0; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .35)); }
-.insta-marca svg { display: block; }
+.insta-marca svg { display: block; animation: insta-respira 2.6s ease-in-out var(--fase, 0s) infinite; }
+@keyframes insta-respira { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(3px, 3px); } }
+/* Rótulo que taparia outro muda de lado (ladosDosRotulos, em instagramavel-core.ts): 1 = em cima, 2 = à esquerda, 3 = à esquerda em cima. */
+.insta-rotulo.lado-1, .insta-rotulo.lado-3 { top: -18px; }
+.insta-rotulo.lado-2, .insta-rotulo.lado-3 { left: auto; right: 100%; }
 .insta-rotulo { position: absolute; left: 13px; top: 14px; padding: 1px 6px; border-radius: 6px; color: #fff; font: 600 11px/1.4 -apple-system, system-ui, sans-serif; white-space: nowrap; text-shadow: 0 1px 1px rgb(0 0 0 / .35); }
 .insta-mais { position: absolute; padding: 2px 8px; border-radius: 6px; background: #111; color: #fff; font: 600 11px/1.4 -apple-system, system-ui, sans-serif; }
 .insta-lista { position: absolute; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 360px; }
@@ -1377,7 +1382,7 @@ table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: #757575; }
 .insta-acao { pointer-events: auto; padding: 2px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--muted); font: 500 11px/1.4 -apple-system, system-ui, sans-serif; cursor: pointer; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }
 .insta-acao:hover { color: var(--fg); border-color: var(--accent); }
 @keyframes insta-entra { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .insta-item { animation: none; } .insta-item { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .insta-item, .insta-marca svg { animation: none; } .insta-item { transition: none; } }
 
 .agente-cursor { position: fixed; left: 0; top: 0; z-index: 9001; pointer-events: none; color: #111; will-change: transform; filter: drop-shadow(0 2px 5px rgb(0 0 0 / .4)); transition: opacity .4s; }
 .agente-cursor svg { display: block; }

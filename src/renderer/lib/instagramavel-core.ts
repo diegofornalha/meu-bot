@@ -110,3 +110,30 @@ export const SAIDA_ESPALHA_MS = 5_000;
 export function saidasDasMarcas(qtd: number, sorteio: () => number = Math.random): number[] {
   return Array.from({ length: qtd }, () => PERMANENCIA_MS + Math.round(sorteio() * SAIDA_ESPALHA_MS));
 }
+
+/** Onde o rótulo fica em relação à ponta da seta: 0 = direita embaixo (o normal), 1 = direita em cima, 2 = esquerda embaixo, 3 = esquerda em cima. */
+export type LadoDoRotulo = 0 | 1 | 2 | 3;
+/** Tamanho da seta e deslocamentos do rótulo, iguais aos do style.css (.insta-marca svg, .insta-rotulo e .lado-N). */
+const SETA_PX = 18, ROTULO_ALTURA = 18, ROTULO_DX = 13, ROTULO_DY = 14;
+const caixaDoRotulo = (x: number, y: number, w: number, lado: LadoDoRotulo): { x0: number; y0: number; x1: number; y1: number } => {
+  const x0 = lado < 2 ? x + ROTULO_DX : x - w, y0 = lado % 2 === 0 ? y + ROTULO_DY : y - ROTULO_ALTURA;
+  return { x0, y0, x1: x0 + w, y1: y0 + ROTULO_ALTURA };
+};
+/**
+ * O lado do rótulo de cada marca, para um não tapar o outro nem a seta de outra marca: na ordem, cada rótulo fica no
+ * primeiro lado livre (direita embaixo, direita em cima, esquerda embaixo, esquerda em cima); sem lado livre, no normal.
+ * `w` é a largura do rótulo já desenhado.
+ */
+export function ladosDosRotulos(itens: readonly { x: number; y: number; w: number }[]): LadoDoRotulo[] {
+  const bate = (a: { x0: number; y0: number; x1: number; y1: number }, b: { x0: number; y0: number; x1: number; y1: number }): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const setas = itens.map((i) => ({ x0: i.x, y0: i.y, x1: i.x + SETA_PX, y1: i.y + SETA_PX }));
+  const postos: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  return itens.map((i, k) => {
+    const livre = ([0, 1, 2, 3] as const).find((lado) => {
+      const c = caixaDoRotulo(i.x, i.y, i.w, lado);
+      return !postos.some((o) => bate(c, o)) && !setas.some((o, j) => j !== k && bate(c, o));
+    }) ?? 0;
+    postos.push(caixaDoRotulo(i.x, i.y, i.w, livre));
+    return livre;
+  });
+}
