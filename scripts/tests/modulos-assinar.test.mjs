@@ -112,3 +112,15 @@ test("licença dos módulos: em Este Mac vale a da conta (o add-on pago libera s
   // O resto do app (CRM, app que exige o add-on) segue a regra antiga em Este Mac.
   assert.equal(acessoAddon(lic({ produtos: [P] }), "local", P), "unknown");
 });
+
+test("GET /conta recusado: o log diz qual campo, sem valores (antes a cópia velha da conta ficava em silêncio)", () => {
+  const { motivoContaRecusada, parseContaInfo } = req("../../dist/main/conta/conta-core.js");
+  const ok = { id: "0b0f6c1e-6d1f-4b7e-9c55-0d6a3f1c2e11", email: "a@exemplo.com", licenca: { plan: "pro", status: "active", produtos: ["meu-bot-diego", "meu-bot-finance", "meu-bot-video"], semPrazo: true }, admin: "super" };
+  assert.equal(motivoContaRecusada(ok), null);
+  assert.deepEqual(parseContaInfo(ok).licenca.produtos, ["meu-bot-diego", "meu-bot-finance", "meu-bot-video"], "o add-on novo do catálogo passa pelo parse");
+  assert.equal(motivoContaRecusada(null), "o corpo não é um objeto");
+  assert.equal(motivoContaRecusada({ ...ok, id: undefined }), "sem o campo id");
+  assert.equal(motivoContaRecusada({ ...ok, id: "123" }), "id fora do formato uuid v4");
+  assert.equal(motivoContaRecusada({ ...ok, email: "x" }), "email fora do formato");
+  for (const r of [null, { ...ok, id: "123" }, { ...ok, email: "x" }]) assert.equal(parseContaInfo(r), null, "o motivo só existe quando o parse recusa");
+});

@@ -19,7 +19,7 @@ import { log } from "../maquina/tunnel";
 import { refreshPickerIfOpen, sendToPicker } from "../maquina/picker";
 import { parseRetornoAuth } from "./deep-link-core";
 import { deviceIdentidade, devicePedido } from "./device";
-import { FOTO_MAX, URLS, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin, type ContaPrefs, type LoginPendente, type SessaoGuardada, acessoGestao, parseAtribuicao, parseContaDoAdmin, rotaDaContaAdmin, type PistasDaConta } from "./conta-core";
+import { FOTO_MAX, URLS, motivoContaRecusada, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin, type ContaPrefs, type LoginPendente, type SessaoGuardada, acessoGestao, parseAtribuicao, parseContaDoAdmin, rotaDaContaAdmin, type PistasDaConta } from "./conta-core";
 
 const ARQ = (): string => path.join(app.getPath("userData"), "conta.bin");
 const ARQ_LOGIN = (): string => path.join(app.getPath("userData"), "conta-login.json");
@@ -223,9 +223,17 @@ async function renovar(s: SessaoGuardada): Promise<SessaoGuardada | null> {
 export async function atualizarConta(): Promise<ContaView> {
   const tok = await tokenDeAcesso();
   const s = lerSessao();
-  if (tok === null || s === null) return contaView();
+  if (tok === null || s === null) { if (s !== null) log("[conta] GET /conta não foi: sem token de acesso (a renovação falhou)"); return contaView(); }
   const resp = await api("GET", "/conta", null, tok);
-  if (resp.status === 200) { const c = parseContaInfo(resp.corpo); if (c !== null) { gravarSessao({ ...s, conta: c, fotoLocal: c.foto === s.conta.foto ? s.fotoLocal : null }); erro = null; } }
+  if (resp.status === 200) {
+    const c = parseContaInfo(resp.corpo);
+    if (c === null) log(`[conta] GET /conta: resposta recusada (${motivoContaRecusada(resp.corpo) ?? "motivo desconhecido"}); fica a cópia anterior da conta`);
+    else {
+      const antes = s.conta.licenca.produtos.join(","), depois = c.licenca.produtos.join(",");
+      if (antes !== depois) log(`[conta] add-ons da conta: ${antes || "nenhum"} → ${depois || "nenhum"}`);
+      gravarSessao({ ...s, conta: c, fotoLocal: c.foto === s.conta.foto ? s.fotoLocal : null }); erro = null;
+    }
+  }
   else if (sessaoAcabou(resp.status)) { apagarSessao(); erro = erroDaApi(resp.status, resp.corpo); log(`[conta] sessão acabou: ${erro}`); avisar(); saiu(); }
   else log(`[conta] GET /conta falhou (${resp.status}): ${erroDaApi(resp.status, resp.corpo)}`);
   return avisar();
@@ -273,7 +281,7 @@ export async function papelConfirmado(): Promise<{ email: string; admin: "super"
   const resp = await api("GET", "/conta", null, tok);
   if (resp.status !== 200) return null;
   const c = parseContaInfo(resp.corpo);
-  if (c === null) return null;
+  if (c === null) { log(`[conta] GET /conta: resposta recusada (${motivoContaRecusada(resp.corpo) ?? "motivo desconhecido"})`); return null; }
   gravarSessao({ ...s, conta: c, fotoLocal: c.foto === s.conta.foto ? s.fotoLocal : null }); avisar();
   return { email: c.email, admin: c.admin };
 }
