@@ -113,7 +113,7 @@ function desenhar(m: MarcasDepuracao, r: DOMRect, saem: ReadonlyMap<number, numb
   // Rótulo que taparia outro (ou a seta de outra marca) muda de lado. offsetWidth é do layout: o voo não o altera.
   const rotulos = [...marcasEl.querySelectorAll<HTMLElement>(".insta-rotulo")];
   ladosDosRotulos(itens.map((i, k) => ({ x: i.x, y: i.y, w: rotulos[k]?.offsetWidth ?? 0 }))).forEach((lado, k) => { if (lado !== 0) rotulos[k]?.classList.add(`lado-${lado}`); });
-  // Cada seta sai na hora sorteada para ela na leitura (uns 10 s depois, uma aqui, outra ali); com a última, sai o
+  // Cada seta sai na hora sorteada para ela na leitura (uns 2 s depois de chegar, uma aqui, outra ali); com a última, sai o
   // "+N" e a leitura não volta mais à tela.
   const setas = [...marcasEl.children] as HTMLElement[];
   let restam = setas.length;
