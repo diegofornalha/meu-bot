@@ -27,6 +27,8 @@ test("o que falta em este Mac: o Node vem antes do Claude Code", () => {
 
 test("o Claude Code vem do instalador oficial e o script não reinstala o que já existe", () => {
   assert.match(CLAUDE_INSTALAR_SH, /curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash/);
+  // O curl que falha tem de derrubar o script com o próprio erro, não cair em "não achei o claude".
+  assert.match(CLAUDE_INSTALAR_SH, /set -o pipefail; curl [^;]*\|\| \{ echo "não deu para baixar[^}]*exit 4; \}/);
   assert.match(CLAUDE_INSTALAR_SH, /command -v claude .*já instalado.*exit 0/);
   assert.doesNotMatch(CLAUDE_INSTALAR_SH, /sudo (?!apt install curl)/);
 });

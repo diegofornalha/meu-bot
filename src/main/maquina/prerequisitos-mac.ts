@@ -29,15 +29,28 @@ async function instalarNode(say: (l: string) => void): Promise<void> {
   if (!r.ok || r.body === null) throw new Error(`o download do Node.js falhou (HTTP ${r.status})`);
   const hash = crypto.createHash("sha256");
   const out = fs.createWriteStream(tgz);
+  // Disco cheio ou pasta sem permissão: o erro do stream vira mensagem para a pessoa, não exceção solta no main.
+  let erroEscrita: Error | null = null;
+  out.on("error", (e) => { erroEscrita = e; });
+  const falhou = (): Error | null => erroEscrita;
   let feito = 0; let ultima = 0;
   try {
-    for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) {
-      hash.update(chunk); feito += chunk.byteLength;
-      if (!out.write(chunk)) await new Promise<void>((res) => { out.once("drain", () => res()); });
-      const pct = Math.floor((feito / pacote.bytes) * 100);
-      if (pct >= ultima + 20 && pct < 100) { ultima = pct; say(`baixando o Node.js: ${pct}%`); }
-    }
-  } finally { await new Promise<void>((res) => { out.end(() => res()); }); }
+    try {
+      for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) {
+        if (falhou() !== null) break;
+        hash.update(chunk); feito += chunk.byteLength;
+        if (!out.write(chunk)) await new Promise<void>((res) => { out.once("drain", () => res()); out.once("error", () => res()); });
+        const pct = Math.floor((feito / pacote.bytes) * 100);
+        if (pct >= ultima + 20 && pct < 100) { ultima = pct; say(`baixando o Node.js: ${pct}%`); }
+      }
+    } finally { await new Promise<void>((res) => { if (out.destroyed) res(); else { out.once("error", () => res()); out.end(() => res()); } }); }
+    const erro = falhou();
+    if (erro !== null) throw new Error(`não deu para gravar o Node.js em ~/.local (${erro.message}); confira o espaço em disco`);
+  } catch (err) {
+    // Download ou gravação interrompidos: o pedaço baixado não fica no disco.
+    fs.rmSync(tgz, { force: true });
+    throw err;
+  }
   const digest = hash.digest("hex");
   if (digest !== pacote.sha256) { fs.rmSync(tgz, { force: true }); throw new Error(`o pacote do Node.js não confere (sha256 ${digest.slice(0, 12)}…); nada foi instalado`); }
   say("pacote conferido (sha256); extraindo…");

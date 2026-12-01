@@ -40,7 +40,9 @@ export const CLAUDE_INSTALAR_SH = [
   `if command -v claude >/dev/null 2>&1; then echo "Claude Code já instalado: $(claude --version 2>/dev/null | head -1)"; exit 0; fi`,
   `command -v curl >/dev/null 2>&1 || { echo "esta máquina não tem curl; instale com: sudo apt install curl"; exit 2; }`,
   `echo "baixando o instalador oficial do Claude Code…"`,
-  `curl -fsSL https://claude.ai/install.sh | bash 2>&1`,
+  // pipefail: sem ele, um curl que falha (sem rede, HTTP 4xx/5xx) deixava o bash sair com 0 e o erro real se perdia.
+  `set -o pipefail`,
+  `curl -fsSL https://claude.ai/install.sh | bash 2>&1 || { echo "não deu para baixar ou rodar o instalador do Claude Code; confira a internet e tente de novo"; exit 4; }`,
   `command -v claude >/dev/null 2>&1 || [ -x "$HOME/.local/bin/claude" ] || { echo "o instalador terminou, mas não achei o claude em ~/.local/bin"; exit 3; }`,
   `echo "pronto: Claude Code instalado em ~/.local/bin; agora é Entrar no Claude Code"`,
 ].join("; ");
