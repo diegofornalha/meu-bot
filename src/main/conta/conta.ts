@@ -296,6 +296,16 @@ export async function abrirConsole(caminho: string): Promise<void> {
   await shell.openExternal(base);
 }
 
+/**
+ * `POST /conta/assinatura` com `{produto}`: o checkout do add-on amarrado a esta conta (a página Módulos, em Este Mac).
+ * Devolve a resposta crua; quem a lê é `respostaDoCheckout` (modulos-assinar-core.ts). Sem sessão: 401, sem pedir nada.
+ */
+export async function pedirCheckoutDoAddon(produto: string): Promise<{ status: number; corpo: unknown }> {
+  const tok = await tokenDeAcesso();
+  if (tok === null) return { status: 401, corpo: null };
+  return api("POST", "/conta/assinatura", { produto }, tok);
+}
+
 /** "Sair": encerra a família de sessões na API (melhor esforço) e apaga a cópia local. */
 export async function sair(): Promise<ContaView> {
   const s = lerSessao();

@@ -9,7 +9,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { MeuBotApi, ModuloPasso, ModuloVista, ModulosLista } from "../../shared/ipc";
+import type { MeuBotApi, ModuloAssinarResultado, ModuloOferta, ModuloPasso, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { cabecalho } from "../lib/pagina.js";
 import { carregando } from "../lib/carregando.js";
@@ -19,13 +19,14 @@ import { CAMINHO_MARKETPLACE } from "../lib/pro.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
+import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 
 export interface ModulosPageDeps {
   panelsEl: HTMLElement;
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
   armConfirm(btn: HTMLButtonElement, label: string, run: () => void): void;
-  api: Pick<MeuBotApi, "modulosAbrirPagina" | "modulosPlanilha" | "modulosAtualizarFonte" | "modulosListar" | "modulosLigar" | "modulosDesligar" | "modulosTestar" | "modulosCredenciais" | "modulosOpcoes" | "openExternal" | "contaAbrirConsole" | "on">;
+  api: Pick<MeuBotApi, "modulosAbrirPagina" | "modulosPlanilha" | "modulosAtualizarFonte" | "modulosListar" | "modulosLigar" | "modulosDesligar" | "modulosTestar" | "modulosCredenciais" | "modulosOpcoes" | "modulosOferta" | "modulosAssinar" | "modulosConferirCompra" | "openExternal" | "contaAbrirConsole" | "on">;
   /** Leva uma pergunta pronta ao chat do agente (o mesmo caminho dos tutoriais). */
   goToChat(message: string, hint: string): Promise<void>;
   /** Máquina desta janela (as marcações dos primeiros passos são por máquina); lida na hora, não na montagem. */
@@ -48,7 +49,8 @@ export interface ModulosPageDeps {
 }
 
 type Aba = "geral" | "ferramentas" | "guia" | "passos";
-const MSG_LICENCA = (rotulo: string): string => `Os módulos ainda não estão liberados nesta máquina. Se você ainda não contratou o "${rotulo}", ele está no Marketplace do site; se já contratou, peça ao admin para incluir o add-on na licença dela (no meu-bot-admin, Suporte › Conta e licença).`;
+/** A compra de um produto não liberado (Este Mac): o que está em andamento, a espera do pagamento e o último recado. */
+interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
 export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
@@ -67,6 +69,12 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const logs = new Map<string, { linhas: string[]; ruim: boolean }>();
   const rascunhoCred = new Map<string, Record<string, string>>();
   const rascunhoOpc = new Map<string, Record<string, string | number | boolean>>();
+
+  /** Oferta de cada produto não liberado (lida uma vez por abertura da página) e a compra em andamento. */
+  const ofertas = new Map<string, ModuloOferta>();
+  const lendoOferta = new Set<string>();
+  const compras = new Map<string, Compra>();
+  const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
   deps.api.on("modulos:progress", ({ id, line }) => {
     const l = logs.get(id) ?? { linhas: [], ruim: false };
@@ -178,6 +186,90 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     caixa.append(acoes);
     p.aviso.querySelectorAll(".modulo-pedido").forEach((x) => x.remove());
     p.aviso.append(caixa);
+  }
+
+  /* ---------- comprar o add-on de um produto ainda não liberado (Este Mac) ---------- */
+  const compraDe = (produto: string): Compra => compras.get(produto) ?? { ocupado: null, espera: null, erro: null, info: null };
+  const mudarCompra = (produto: string, c: Partial<Compra>): void => { compras.set(produto, { ...compraDe(produto), ...c }); render(); };
+  async function pedirOferta(produto: string): Promise<void> {
+    if (lendoOferta.has(produto)) return;
+    lendoOferta.add(produto);
+    // Sem resposta do main: sem oferta (a página não inventa preço); o aviso ainda leva ao Marketplace.
+    try { ofertas.set(produto, await deps.api.modulosOferta(produto)); } catch { ofertas.set(produto, { local: deps.host() === "local", aVenda: null }); }
+    lendoOferta.delete(produto);
+    render();
+  }
+  function pararEspera(produto: string): void { const t = timers.get(produto); if (t !== undefined) clearTimeout(t); timers.delete(produto); }
+  /**
+   * Relê a licença da conta (o main faz GET /conta). Liberou: a página relê os módulos e o Ligar habilita, sem reiniciar.
+   * `automatico`: a espera depois do "Assinar"; ela não escreve recado a cada volta.
+   */
+  async function conferir(produto: string, automatico: boolean, seNao: string | null = null): Promise<boolean> {
+    if (!automatico) mudarCompra(produto, { ocupado: "conferindo", erro: null, info: null });
+    let liberou = false;
+    try { liberou = (await deps.api.modulosConferirCompra(produto)).liberado; }
+    catch (e) { if (!automatico) mudarCompra(produto, { ocupado: null, erro: `Não consegui conferir a sua conta: ${ipcErrorText(e)}` }); return false; }
+    if (liberou) { pararEspera(produto); compras.delete(produto); ofertas.delete(produto); await ler(); return true; }
+    if (!automatico) mudarCompra(produto, { ocupado: null, info: seNao ?? "Ainda não apareceu na sua conta. A confirmação do pagamento pode levar alguns minutos; confira de novo daqui a pouco." });
+    return false;
+  }
+  function agendar(produto: string): void {
+    pararEspera(produto);
+    const e = compraDe(produto).espera;
+    if (e === null || e.fase !== "aguardando") return;
+    const ms = proximaConferencia(e.desde, Date.now());
+    if (ms === null) { mudarCompra(produto, { espera: { fase: "esgotada" } }); return; }
+    timers.set(produto, setTimeout(() => {
+      timers.delete(produto);
+      void conferir(produto, true).then((ok) => { if (!ok && compras.has(produto)) agendar(produto); });
+    }, ms));
+  }
+  async function assinar(produto: string): Promise<void> {
+    mudarCompra(produto, { ocupado: "assinando", erro: null, info: null });
+    let r: ModuloAssinarResultado;
+    try { r = await deps.api.modulosAssinar(produto); } catch (e) { r = { ok: false, motivo: "outro", erro: ipcErrorText(e) }; }
+    if (r.ok) { mudarCompra(produto, { ocupado: null, espera: { fase: "aguardando", desde: Date.now() } }); agendar(produto); return; }
+    mudarCompra(produto, { ocupado: null });
+    // A conta já tem o add-on (409): confere na hora; liberou, a página atualiza sozinha.
+    if (r.motivo === "ja-tem") { await conferir(produto, false, `${r.erro.charAt(0).toUpperCase()}${r.erro.slice(1)}.`); return; }
+    mudarCompra(produto, { erro: `Não deu para abrir o pagamento: ${r.erro}.` });
+  }
+  function abrirMarketplace(b: HTMLButtonElement, slug: string | null | undefined): void {
+    b.parentElement?.parentElement?.querySelector(".mk-erro")?.remove();
+    void deps.api.contaAbrirConsole(caminhoDoMarketplace(slug)).catch((e: unknown) => { b.parentElement?.after(el("p", "hint bad-hint mk-erro", `Não consegui abrir o Marketplace: ${ipcErrorText(e)}`)); });
+  }
+  /** O lugar do antigo aviso de licença: a oferta (Este Mac, à venda), a espera do pagamento, ou o aviso. */
+  function blocoOferta(l: ModulosLista): HTMLElement {
+    const box = el("div", "modulos-oferta");
+    const o = ofertas.get(l.produto);
+    if (o === undefined) { void pedirOferta(l.produto); box.append(carregando("Vendo como liberar estes módulos…")); return box; }
+    const v = vistaDaOferta({ local: o.local, liberado: l.liberado, rotulo: l.rotulo, aVenda: o.aVenda });
+    if (v.tipo === "nada") return box;
+    if (v.tipo === "lendo") { box.append(carregando("Vendo como liberar estes módulos…")); return box; }
+    const c = compraDe(l.produto);
+    const acoes = el("div", "admin-actions");
+    const botao = (rotulo: string, cls: string, run: () => void): HTMLButtonElement => { const b = el("button", `btn ${cls} btn-small`, rotulo); b.type = "button"; b.disabled = c.ocupado !== null; b.addEventListener("click", run); return b; };
+    const mk = botao(v.marketplace, "btn-ghost", () => abrirMarketplace(mk, o.aVenda?.slug));
+    const rotulo = o.aVenda?.rotulo ?? l.rotulo;
+    if (c.espera !== null) {
+      box.append(el("p", "hint", textoDaEspera(c.espera, rotulo)));
+      if (c.espera.fase === "aguardando") box.append(carregando("Conferindo a sua conta a cada 5 s…"));
+      acoes.append(botao(c.ocupado === "conferindo" ? "Conferindo…" : "Já paguei, conferir", "btn-primary", () => { void conferir(l.produto, false); }));
+      acoes.append(botao("Voltar à oferta", "btn-ghost", () => { pararEspera(l.produto); mudarCompra(l.produto, { espera: null, info: null, erro: null }); }));
+    } else if (v.tipo === "oferta") {
+      box.classList.add("modulos-oferta-venda");
+      box.append(el("p", "", v.texto));
+      acoes.append(botao(c.ocupado === "assinando" ? "Abrindo o pagamento…" : v.assinar, "btn-primary", () => { void assinar(l.produto); }), mk);
+    } else {
+      // Máquina por SSH: o aviso vermelho de sempre. Este Mac: sem vermelho, não há nada errado, só não está à venda.
+      box.append(el("p", o.local ? "hint" : "hint guide-pair-note", v.texto));
+      if (v.conferir !== null) acoes.append(botao(c.ocupado === "conferindo" ? "Conferindo…" : v.conferir, "btn-ghost", () => { ofertas.delete(l.produto); void conferir(l.produto, false); }));
+      acoes.append(mk);
+    }
+    box.append(acoes);
+    if (c.erro !== null) box.append(el("p", "hint bad-hint", c.erro));
+    if (c.info !== null) box.append(el("p", "hint", c.info));
+    return box;
   }
 
   /* ---------- peças ---------- */
@@ -412,7 +504,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const f = l.fonte;
     if (f.mensagem !== "" && f.estado !== "atualizado" && f.estado !== "em-dia") box.append(el("p", `hint ${f.estado === "sem-rede" && f.baixados ? "guide-pair-note" : "bad-hint"}`, f.mensagem));
     if (!f.visiveis) return box;
-    if (!l.liberado) box.append(el("p", "hint guide-pair-note", MSG_LICENCA(l.rotulo)));
+    if (!l.liberado) box.append(blocoOferta(l));
     for (const a of l.avisos) box.append(el("p", "hint bad-hint", a));
     const grade = el("div", "modulo-cartoes");
     for (const x of l.modulos) grade.append(cartaoDaLista(x));
