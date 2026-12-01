@@ -25,7 +25,8 @@ import { postCortesia, postEncerrarCortesia, postRenovarCortesia } from "./rotas
 import { deleteConta, getConta, patchConta, postSenha } from "./rotas/conta.js";
 import { getSuporteResumos, postSuporteResumo } from "./rotas/suporte.js";
 import { deleteAdminConta, deleteDevice, deletePerfil, getAdminAuditoria, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
-import { downloadMac, downloadWindows, REPO } from "./release-github.js";
+import { appDoSite, downloadDoApp, downloadMac, downloadWindows, REPO } from "./release-github.js";
+import { paginaDoApp, temPaginaDoApp } from "./apps-pagina.js";
 import { GUIAS, lerReleases, novidadesHtml, sitemapXml } from "./novidades-core.js";
 import { CSP_ADS, CSP_GA, gaIds } from "./analytics-core.js";
 import { caminhoCanonico, llmsPorPagamentos, paginaDaPromoDesligada, redirecionamentoInicial, paginaForaDoAr } from "./site-core.js";
@@ -269,7 +270,24 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
     if (url.pathname.endsWith(".json")) return comCabecalhos(json(d ?? { erro: "nenhuma versão de teste trouxe o instalador do Windows ainda" }, d === null ? 503 : 200, { "cache-control": "public, max-age=300" }), {});
     return comCabecalhos(Response.redirect(d?.url ?? `https://github.com/${REPO}/releases`, 302), { "cache-control": "no-store" });
   }
-  // /sitemap.xml é montado aqui: a home, /baixar e /novidades levam a data da release mais nova; as outras, a de REVISAO_PAGINAS.
+  // Um endereço por app (APPS_DO_SITE): /download/<app> manda ao arquivo da release mais nova daquele app, e o .json
+  // diz a versão. Vale igual nos dois sites: quem escolhe o canal é o nome do app (meu-bot ou meu-bot-staging), não o
+  // site. /download/mac continua sendo o do botão da home (estável na produção, de teste no site de staging).
+  const baixa = /^\/download\/([a-z0-9-]{1,60})(\.json)?$/.exec(url.pathname);
+  const appBaixado = baixa === null ? null : appDoSite(baixa[1]!);
+  if (appBaixado !== null) {
+    const d = await downloadDoApp(appBaixado);
+    if (baixa![2] !== undefined) return comCabecalhos(json(d ?? { erro: "este app ainda não tem versão publicada" }, d === null ? 503 : 200, { "cache-control": "public, max-age=300" }), {});
+    return comCabecalhos(Response.redirect(d?.url ?? `https://github.com/${appBaixado.repo}/releases`, 302), { "cache-control": "no-store" });
+  }
+  // A página do app: agentesgrok.com/<app>. /baixar era o endereço da página do meu-bot e segue valendo, com 301.
+  if (url.pathname === "/baixar") return comCabecalhos(Response.redirect(`${env.SITE_ORIGIN}/meu-bot${url.search}`, 301), {});
+  const appDaPagina = appDoSite(url.pathname.slice(1));
+  if (appDaPagina !== null && temPaginaDoApp(appDaPagina.slug)) {
+    const modelo = await env.ASSETS.fetch(new Request(new URL("/site/app.html", url.origin).toString())).then((r) => r.text());
+    return comCabecalhos(new Response(paginaDoApp(modelo, appDaPagina) ?? "", { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", ...(env.CANAL === "staging" ? { "x-robots-tag": "noindex, nofollow" } : {}) });
+  }
+  // /sitemap.xml é montado aqui: a home, /meu-bot e /novidades levam a data da release mais nova; as outras, a de REVISAO_PAGINAS.
   if (url.pathname === "/sitemap.xml") {
     const d = await downloadMac();
     return comCabecalhos(new Response(sitemapXml(env.SITE_ORIGIN, d?.publicadoEm ?? null, undefined, { slugs: (await marketplaceDoEnv(env)).map((i) => i.slug), revisao: REVISAO_MARKETPLACE }), { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } }), {});
@@ -296,7 +314,7 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
     return comCabecalhos(new Response(llmsPorPagamentos(t, pagamentosLigados(env)) + llmsDoMarketplace(await marketplaceDoEnv(env)), { headers: { "content-type": "text/plain; charset=utf-8" } }), { "cache-control": "no-cache" });
   }
   // robots.txt e llms.txt vivem em public/site/ e saem na raiz do host; privacidade e termos também.
-  const raiz: Record<string, string> = { "/robots.txt": "/site/robots.txt", "/llms.txt": "/site/llms.txt", "/privacidade": "/site/privacidade.html", "/termos": "/site/termos.html", "/grok-no-whatsapp": "/site/grok-no-whatsapp.html", "/parceria-xai": "/site/parceria-xai.html", "/baixar": "/site/baixar.html", "/perguntas": "/site/perguntas.html", "/grok-bot-e-meu-bot": "/site/grok-bot-e-meu-bot.html", "/guias": "/site/guias/index.html" };
+  const raiz: Record<string, string> = { "/robots.txt": "/site/robots.txt", "/llms.txt": "/site/llms.txt", "/privacidade": "/site/privacidade.html", "/termos": "/site/termos.html", "/grok-no-whatsapp": "/site/grok-no-whatsapp.html", "/parceria-xai": "/site/parceria-xai.html", "/meu-bot": "/site/baixar.html", "/perguntas": "/site/perguntas.html", "/grok-bot-e-meu-bot": "/site/grok-bot-e-meu-bot.html", "/guias": "/site/guias/index.html" };
   // Guias: só os da lista GUIAS (o resto cai na 404 do site).
   // A página do Windows (versão de teste, noindex): nos dois sites, fora do sitemap.
   raiz["/baixar-windows"] = "/site/baixar-windows.html";

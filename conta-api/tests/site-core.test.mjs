@@ -57,8 +57,8 @@ test("llmsPorPagamentos: a linha marcada sai sem a marca com pagamentos ligados 
   assert.equal(llmsPorPagamentos(t, false), "- Plano: R$ 97.\n- Outro");
 });
 
-test("paginaForaDoAr: o rascunho dos planos não sai em nenhum ambiente, em nenhuma forma do caminho do arquivo", () => {
-  for (const c of ["/site/suporte.html", "/site/suporte", "/site/suporte/"]) assert.equal(paginaForaDoAr(c), true, c);
+test("paginaForaDoAr: o rascunho dos planos e o modelo das páginas de app não saem em nenhum ambiente, em nenhuma forma do caminho do arquivo", () => {
+  for (const c of ["/site/suporte.html", "/site/suporte", "/site/suporte/", "/site/app.html", "/site/app"]) assert.equal(paginaForaDoAr(c), true, c);
   // A página do Windows (versão de teste) e as outras saem nos dois ambientes.
   for (const c of ["/site/baixar-windows.html", "/site/perguntas.html", "/site/index.html", "/site/suporte.css"]) assert.equal(paginaForaDoAr(c), false, c);
   // /suporte não está no mapa de páginas: o caminho segue cru, não é um arquivo do site e cai na 404.
@@ -321,4 +321,39 @@ test("acessibilidade da home e dos planos: uma região principal, logo fora do n
   const css = ler("home.css");
   assert.match(css, /\.bolinhas button \{[^}]*min-width: 24px; height: 24px;/, "área de toque de 24 px");
   assert.match(css, /\.feito-por strong \{[^}]*color: var\(--ok-tx\)/, "rótulo dos pedidos no verde de contraste 4,5+");
+});
+
+// Um endereço por app: agentesgrok.com/<app> é a página e /download/<app> o arquivo, iguais nos dois sites.
+test("site: /meu-bot é a página de download do meu-bot; /baixar leva a ela com 301, guardando a query", async () => {
+  const { pedir } = await siteDosDoisCanais();
+  for (const canal of ["producao", "staging"]) {
+    const p = await pedir(canal, "/meu-bot");
+    assert.equal(p.status, 200);
+    assert.equal(p.corpo, readFileSync(new URL("../public/site/baixar.html", import.meta.url), "utf8"), "é o arquivo do repositório, sem reescrita");
+    assert.ok(p.corpo.includes('<link rel="canonical" href="https://agentesgrok.com/meu-bot">'));
+    const velho = await pedir(canal, "/baixar?utm_source=celular");
+    assert.equal(velho.status, 301);
+    assert.match(velho.cabecalhos.location, /\/meu-bot\?utm_source=celular$/);
+  }
+  // Nenhuma página do site linka mais o endereço antigo.
+  for (const u of arquivosDoSite()) assert.ok(!/href="\/baixar"/.test(readFileSync(u, "utf8")), `${u.pathname} ainda linka /baixar`);
+});
+
+test("site: a página de cada app de teste sai igual nos dois sites, fora do Google, com o botão e a versão daquele app", async () => {
+  const { pedir } = await siteDosDoisCanais();
+  for (const app of ["meu-bot-staging", "meu-bot-video-staging"]) {
+    const p = await pedir("producao", `/${app}`), s = await pedir("staging", `/${app}`);
+    assert.deepEqual([p.status, s.status], [200, 200], app);
+    assert.equal(s.corpo, p.corpo, `${app}: o HTML do staging é o da produção`);
+    assert.ok(p.corpo.includes('<meta name="robots" content="noindex, nofollow">'), `${app}: fora do Google também na produção`);
+    assert.ok(p.corpo.includes(`href="/download/${app}" data-ev="baixar_app" data-app="${app}"`), `${app}: o botão baixa este app`);
+    assert.ok(p.corpo.includes(`data-download="/download/${app}.json"`), `${app}: a versão vem deste app`);
+    assert.ok(!/<!--APP_/.test(p.corpo) && !p.corpo.includes("NÃO É SERVIDA"), `${app}: sem marcador nem aviso do modelo sobrando`);
+    assert.ok(!/R\$/.test(p.corpo), `${app}: sem preço (isso é do Marketplace de cada ambiente)`);
+    assert.equal(p.cabecalhos["content-security-policy"] !== undefined, true);
+  }
+  // O modelo sozinho não é página, e app que não está na lista cai na 404 do site.
+  for (const c of ["/site/app.html", "/meu-bot-inexistente"]) assert.equal((await pedir("producao", c)).status, 404, c);
+  // O evento do botão é próprio: não conta como download do meu-bot.
+  assert.match(readFileSync(new URL("../public/site/site.js", import.meta.url), "utf8"), /a\.dataset\.ev === "baixar_app"\) ga\.evento\("baixar_app"/);
 });
