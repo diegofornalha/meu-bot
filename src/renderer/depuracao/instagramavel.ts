@@ -9,11 +9,11 @@
  *    agiu e o que fez; saem aos poucos depois de SILENCIO_MS, ou na hora, um a um, pelo × de cada aviso.
  *    Embaixo deles, uma linha com "limpar tudo" e "desativar" (desliga o modo).
  * O cursor do agente (cursor-agente.ts, o modo "real") tem a cena: enquanto ele está nela, marcas e lista saem.
- * Nada aqui se mexe sozinho. Liga no seletor (o ✨ colado no Intro) ou na paleta; gravado em `instagramavel`.
+ * As marcas voam até o lugar, respiram enquanto esperam e saem uma a uma (tempos em instagramavel-core.ts); a lista não se mexe. Liga no seletor (o ✨ colado no Intro) ou na paleta; gravado em `instagramavel`.
  */
 import type { EventoDepuracao, MarcasDepuracao, SettingsView } from "../../shared/ipc";
 import { byId as $ } from "../lib/dom.js";
-import { LISTA_MAX, MARCAS_MS, MAX_CURSORES, SAIDA_MS, SILENCIO_MS, corDaMarca, marcasNaTela, rotuloDoDono, textoDoBalao } from "../lib/instagramavel-core.js";
+import { LISTA_MAX, MARCAS_MS, MAX_CURSORES, SAIDA_MS, SILENCIO_MS, VOO_CURVA, VOO_INTERVALO_MS, VOO_MS, corDaMarca, ladosDosRotulos, marcasNaTela, partidaDasMarcas, saidasDasMarcas, rotuloDoDono, textoDoBalao } from "../lib/instagramavel-core.js";
 import { faixaLigada } from "./faixa.js";
 import { aoMudarCena, pontoReal, realEmCena, retanguloDaAba, urlDaAba } from "./cursor-agente.js";
 import { ctx } from "../app/ctx.js";
@@ -38,18 +38,35 @@ acoesEl.append(
 );
 listaEl.append(acoesEl);
 /** A última leitura de cada aba (id do webContents): as marcas, o endereço da página naquela hora e até quando valem. */
-const guardadas = new Map<number, { m: MarcasDepuracao; url: string; ate: number }>();
+/** `saem`: a hora em que cada marca (pelo número) sai de cena, sorteada uma vez na leitura: redesenhar não recomeça a contagem. */
+/** `tam`: o tamanho da página (largura × altura do webview) quando as marcas foram desenhadas pela primeira vez. */
+const guardadas = new Map<number, { m: MarcasDepuracao; url: string; ate: number; saem: Map<number, number>; tam?: string }>();
 /** O que está desenhado agora: de que aba, de que leitura e com que retângulo (mudou qualquer um → redesenha). */
 let desenhadas: { aba: number; m: MarcasDepuracao; chave: string } | null = null;
 let vigia: ReturnType<typeof setInterval> | null = null;
 let silencio: ReturnType<typeof setTimeout> | null = null;
 /** A saída gradual da lista em curso (um balão por SAIDA_MS); null = parada. */
 let saindo: ReturnType<typeof setInterval> | null = null;
+/** Onde está cada marca desenhada (número → ponto na janela): a próxima leitura voa a partir daqui. */
+let posicoes = new Map<number, { x: number; y: number }>();
+/** As saídas agendadas das marcas desenhadas (uma por marca); somem quando o desenho é trocado ou apagado. */
+let saidas: ReturnType<typeof setTimeout>[] = [];
+function cancelarSaidas(): void { for (const t of saidas) clearTimeout(t); saidas = []; }
+const semMovimento = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const instagramavelLigado = (): boolean => ligado;
 const chaveDe = (r: { left: number; top: number; width: number; height: number }): string => `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
 
-function apagarDesenho(): void { marcasEl.replaceChildren(); desenhadas = null; }
+/** Uma marca sai de cena ao contrário de como chegou: recua devagar pela cauda da seta, acelera e some encolhendo. */
+function sair(el: HTMLElement): void {
+  if (semMovimento()) { el.remove(); return; }
+  const base = el.style.transform;
+  el.animate([{ transform: `${base} scale(1)`, opacity: 1 }, { transform: `${base} translate(26px, 26px) scale(.5)`, opacity: 0 }], { duration: 320, easing: "cubic-bezier(.7, 0, .84, 0)", fill: "forwards" }).onfinish = () => el.remove();
+}
+function apagarDesenho(): void {
+  cancelarSaidas(); desenhadas = null; posicoes = new Map();
+  for (const el of [...marcasEl.children] as HTMLElement[]) sair(el);
+}
 /** Esquece as marcas de uma aba (a página dela mudou) ou de todas (não se sabe qual mudou, ou o modo desligou). */
 function esquecer(aba: number | null): void {
   if (aba === null) guardadas.clear(); else guardadas.delete(aba);
@@ -68,16 +85,47 @@ function aplicar(on: boolean): void {
   if (silencio !== null) { clearTimeout(silencio); silencio = null; }
 }
 /** Desenha as marcas de uma leitura sobre o retângulo da aba dela; devolve se pôs alguma. */
-function desenhar(m: MarcasDepuracao, r: DOMRect): boolean {
-  const { itens, fora } = marcasNaTela(m, r, MAX_CURSORES);
-  marcasEl.replaceChildren();
-  for (const i of itens) {
+function desenhar(m: MarcasDepuracao, r: DOMRect, saem: ReadonlyMap<number, number>): boolean {
+  const agora = Date.now();
+  const naTela = marcasNaTela(m, r, MAX_CURSORES), fora = naTela.fora;
+  // As que já saíram de cena não voltam num redesenho (janela redimensionada, troca de aba e volta).
+  const itens = naTela.itens.filter((i) => (saem.get(i.n) ?? 0) > agora);
+  cancelarSaidas(); marcasEl.replaceChildren();
+  if (itens.length === 0) { guardadas.delete(m.aba); return false; }
+  // Cada seta voa até o seu lugar: a que já estava na tela sai de onde estava, as novas saem da anterior (a primeira, do topo da página).
+  const partidas = partidaDasMarcas(itens, posicoes, { x: r.left + r.width / 2, y: r.top });
+  const mover = !semMovimento();
+  itens.forEach((i, k) => {
     const cor = corDaMarca(i.n);
     const el = document.createElement("div"); el.className = "insta-marca"; el.style.color = cor; el.style.transform = `translate(${i.x}px, ${i.y}px)`;
     el.innerHTML = SETA;
+    el.style.setProperty("--fase", `${-((i.n * 370) % 2600)}ms`); // cada seta respira fora de compasso com as vizinhas
     const rotulo = document.createElement("span"); rotulo.className = "insta-rotulo"; rotulo.textContent = i.rotulo; rotulo.style.background = cor;
     el.append(rotulo); marcasEl.append(el);
-  }
+    const p = partidas[k];
+    if (mover && p !== undefined) {
+      const ja = posicoes.has(i.n);
+      el.animate([{ transform: `translate(${p.x}px, ${p.y}px)`, opacity: ja ? 1 : 0 }, { opacity: 1, offset: 0.25 }, { transform: el.style.transform, opacity: 1 }],
+        { duration: VOO_MS, delay: k * VOO_INTERVALO_MS, easing: VOO_CURVA, fill: "backwards" });
+    }
+  });
+  posicoes = new Map(itens.map((i) => [i.n, { x: i.x, y: i.y }]));
+  // Rótulo que taparia outro (ou a seta de outra marca) muda de lado. offsetWidth é do layout: o voo não o altera.
+  const rotulos = [...marcasEl.querySelectorAll<HTMLElement>(".insta-rotulo")];
+  ladosDosRotulos(itens.map((i, k) => ({ x: i.x, y: i.y, w: rotulos[k]?.offsetWidth ?? 0 }))).forEach((lado, k) => { if (lado !== 0) rotulos[k]?.classList.add(`lado-${lado}`); });
+  // Cada seta sai na hora sorteada para ela na leitura (uns 10 s depois, uma aqui, outra ali); com a última, sai o
+  // "+N" e a leitura não volta mais à tela.
+  const setas = [...marcasEl.children] as HTMLElement[];
+  let restam = setas.length;
+  itens.forEach((i, k) => {
+    saidas.push(setTimeout(() => {
+      const el = setas[k]; if (el !== undefined) sair(el);
+      posicoes.delete(i.n);
+      if (--restam > 0) return;
+      for (const resto of [...marcasEl.children] as HTMLElement[]) if (!setas.includes(resto)) sair(resto);
+      guardadas.delete(m.aba); desenhadas = null; saidas = [];
+    }, (saem.get(i.n) ?? agora) - agora));
+  });
   if (fora > 0) {
     const mais = document.createElement("span"); mais.className = "insta-mais"; mais.textContent = `+${fora} elementos à vista`;
     mais.style.left = `${Math.round(r.left + 12)}px`; mais.style.top = `${Math.round(r.top + 8)}px`;
@@ -87,27 +135,34 @@ function desenhar(m: MarcasDepuracao, r: DOMRect): boolean {
 }
 /**
  * Põe na tela as marcas da aba que está à vista (e só dela): joga fora as vencidas e as de página que já mudou de
- * endereço, e redesenha quando a aba, a leitura ou o retângulo dela mudam. Com o real em cena, nenhuma. O vigia chama
+ * endereço ou de tamanho, e redesenha quando a aba, a leitura ou o lugar dela na janela mudam. Com o real em cena, nenhuma. O vigia chama
  * a cada 400 ms enquanto há marca guardada: é ele que vê a troca de aba e de tela.
  */
 function atualizar(): void {
   const agora = Date.now();
-  let visivel: { aba: number; m: MarcasDepuracao; r: DOMRect } | null = null;
+  let visivel: { aba: number; m: MarcasDepuracao; r: DOMRect; saem: Map<number, number> } | null = null;
   for (const [aba, g] of guardadas) {
     if (agora > g.ate || urlDaAba(aba) !== g.url) { guardadas.delete(aba); continue; }
     const r = retanguloDaAba(aba);
-    if (r !== null) visivel = { aba, m: g.m, r };
+    if (r === null) continue;
+    // A página mudou de tamanho (janela redimensionada, painel aberto): ela se reorganiza e as marcas já não apontam
+    // para os elementos; mudar só de lugar na janela não invalida nada.
+    const tam = `${Math.round(r.width)}x${Math.round(r.height)}`;
+    if (g.tam !== undefined && g.tam !== tam) { guardadas.delete(aba); continue; }
+    g.tam = tam;
+    visivel = { aba, m: g.m, r, saem: g.saem };
   }
   if (guardadas.size === 0 && vigia !== null) { clearInterval(vigia); vigia = null; }
   if (guardadas.size > 0) vigia ??= setInterval(atualizar, 400);
   if (visivel === null || realEmCena() || !ligado) { if (desenhadas !== null) apagarDesenho(); return; }
   const chave = chaveDe(visivel.r);
   if (desenhadas !== null && desenhadas.aba === visivel.aba && desenhadas.m === visivel.m && desenhadas.chave === chave) return;
-  desenhadas = desenhar(visivel.m, visivel.r) ? { aba: visivel.aba, m: visivel.m, chave } : null;
+  desenhadas = desenhar(visivel.m, visivel.r, visivel.saem) ? { aba: visivel.aba, m: visivel.m, chave } : null;
 }
 /** Guarda a leitura da aba e atualiza a tela; devolve se as marcas dela estão desenhadas agora (aba à vista). */
 function marcar(m: MarcasDepuracao): boolean {
-  guardadas.set(m.aba, { m, url: urlDaAba(m.aba), ate: Date.now() + MARCAS_MS });
+  const agora = Date.now(), prazos = saidasDasMarcas(m.itens.length);
+  guardadas.set(m.aba, { m, url: urlDaAba(m.aba), ate: agora + MARCAS_MS, saem: new Map(m.itens.map((i, k) => [i.n, agora + (prazos[k] ?? 0)])) });
   atualizar();
   return desenhadas?.m === m;
 }
