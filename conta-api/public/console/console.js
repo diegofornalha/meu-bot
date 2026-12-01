@@ -1,4 +1,4 @@
-import { MOTIVOS_ENCERRAR, ROTULO_ALVO, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha } from "./admin-core.js";
+import { MOTIVOS_ENCERRAR, ROTULO_ALVO, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
 import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
@@ -204,7 +204,7 @@ function mostrarConsole(c) {
   $("menu-janelas").hidden = !(admin && c.admin === "super");
   $("menu-audit").hidden = !(admin && c.admin === "super");
   for (const id of ["ad-overview", "ad-plan", "ad-devices", "ad-support"]) $(id).hidden = !admin;
-  for (const d of document.querySelectorAll("details.pessoal")) d.open = !admin;
+  for (const d of document.querySelectorAll("details.pessoal")) d.open = pessoalAberto(admin, d.closest("section")?.dataset.secao);
   if ((secao === "access" || secao === "sales" || secao === "orgs" || secao === "janelas" || secao === "audit") && !(admin && c.admin === "super")) { history.replaceState(null, "", "/account/overview"); mostrarConsole(c); return; }
   if (secao === "org-nova") { pintarOrgNova(); return; }
   if (secao === "janelas") { void pintarJanelas(); return; }
