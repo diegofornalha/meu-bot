@@ -28,6 +28,7 @@ import { openGrokbotReset } from "../app/grokbot";
 import { clearTailscaleCredential, saveTailscaleCredential, tailscaleCredentialState } from "../app/secrets";
 import { disableSshCheck } from "./tailscale";
 import { exigeCap, handleClient, handleShared, onShared } from "../ipc/registry";
+import { instalarPrerequisitosMac } from "./prerequisitos-mac";
 import { SEM_CAPACIDADE_MSG } from "../ipc/ipc-policy";
 import { log } from "./backend";
 import { resumoDoInstalador } from "./backend-bundle-core";
@@ -369,6 +370,13 @@ export const clientPickerSource: PickerSource = {
       forgetProbe(host);
       return r;
     });
+    // "Instalar o que falta" em este Mac: o Node e o Claude Code, sem Terminal nem senha de administrador.
+    handleClient("picker:instalar-prerequisitos-mac", exigeCap("hostLocal", async (event) => {
+      if (!fromPicker(event)) throw new Error("origem inválida");
+      const r = await instalarPrerequisitosMac((line) => progress(LOCAL_HOST, line));
+      forgetProbe(LOCAL_HOST);
+      return r;
+    }));
     handleClient("picker:install-guarda", async (event, payload: unknown) => {
       if (!fromPicker(event)) throw new Error("origem inválida");
       const host = hostArg(payload);

@@ -30,6 +30,12 @@ function log(line: string): void {
   try { fs.appendFileSync(path.join(app.getPath("userData"), "meu-bot.log"), `${new Date().toISOString()} [local] ${line}\n`); } catch { /* cortesia */ }
 }
 
+/**
+ * Falta algo neste Mac que tentar de novo não resolve (Node, Claude Code, login): o túnel falha na hora com a mensagem,
+ * em vez de insistir 75 s como numa queda de rede.
+ */
+export class PrerequisitoLocalError extends Error {}
+
 /** Apps de GUI no macOS têm PATH mínimo: procura em lugares conhecidos e, por fim, num zsh de login. */
 function findBinary(name: string, candidates: string[]): string | null {
   for (const c of candidates) { try { fs.accessSync(c, fs.constants.X_OK); return c; } catch { /* próximo */ } }
@@ -46,9 +52,16 @@ function nvmNodes(): string[] {
   try { return fs.readdirSync(base).sort().reverse().map((v) => path.join(base, v, "bin", "node")); } catch { return []; }
 }
 
-export const findNode = (): string | null => findBinary("node", [
-  "/opt/homebrew/bin/node", "/usr/local/bin/node", path.join(HOME, ".local", "bin", "node"), path.join(HOME, ".local", "node", "bin", "node"), ...nvmNodes(),
-]);
+const NODE_DO_APP = path.join(HOME, ".local", "node", "bin", "node");
+/**
+ * Só para provar na tela o "Instalar Node" num Mac que tem Node: com MEU_BOT_SIMULAR_SEM_NODE=1 o app só enxerga o
+ * Node que ele mesmo instala (~/.local/node), como num Mac sem Node nenhum.
+ */
+const simularSemNode = (): boolean => process.env["MEU_BOT_SIMULAR_SEM_NODE"] === "1";
+export const findNode = (): string | null => {
+  if (simularSemNode()) { try { fs.accessSync(NODE_DO_APP, fs.constants.X_OK); return NODE_DO_APP; } catch { return null; } }
+  return findBinary("node", ["/opt/homebrew/bin/node", "/usr/local/bin/node", path.join(HOME, ".local", "bin", "node"), NODE_DO_APP, ...nvmNodes()]);
+};
 export const findClaude = (): string | null => findBinary("claude", [
   path.join(HOME, ".local", "bin", "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
 ]);
@@ -155,14 +168,14 @@ export function ensureLocalBackend(onStatus?: (detail: string) => void): Promise
     try {
       if (localBackendAlive() && (await portOpen(localPort()))) return { localPort: localPort(), apiKey: state!.apiKey };
       const node = findNode();
-      if (node === null) throw new Error("Node.js não encontrado neste Mac (procurei em Homebrew, /usr/local, ~/.local e nvm). Instale o Node 18+ para usar a máquina \"local\".");
+      if (node === null) throw new PrerequisitoLocalError("Node.js não encontrado neste Mac (procurei em Homebrew, /usr/local, ~/.local e nvm). \"Instalar o que falta\", aqui ou no seletor de máquinas, baixa o Node para a sua pasta.");
       const d = dir();
       // Sem o Claude Code logado, o backend só sobe com o modo grátis (Ollama, tutorial 16) no providers.json: aí o chat
       // usa o ollama-local, e o agente (Claude) só falha se alguém pedir por ele.
       const achado = findClaude();
       const gratis = temOllamaNoProviders(lerProvidersLocal(d));
-      if (achado === null && !gratis) throw new Error("Claude Code não encontrado neste Mac (~/.local/bin/claude). Instale e faça login para usar a máquina \"local\", ou faça o tutorial 16 (modo grátis).");
-      if (achado !== null && !claudeLoggedIn() && !gratis) throw new Error("O Claude Code deste Mac não está logado: rode `claude` no Terminal e use /login, ou faça o tutorial 16 (modo grátis).");
+      if (achado === null && !gratis) throw new PrerequisitoLocalError("Claude Code não encontrado neste Mac (~/.local/bin/claude). \"Instalar o que falta\", aqui ou no seletor de máquinas, instala o Claude Code; depois é fazer o login. Sem assinatura de IA, faça o tutorial 16 (modo grátis).");
+      if (achado !== null && !claudeLoggedIn() && !gratis) throw new PrerequisitoLocalError("O Claude Code deste Mac não está logado: rode `claude` no Terminal e use /login, ou faça o tutorial 16 (modo grátis).");
       const claude = achado ?? path.join(HOME, ".local", "bin", "claude");
       fs.mkdirSync(path.join(d, "data"), { recursive: true });
       const bundle = backendBundleDir();
