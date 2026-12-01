@@ -251,12 +251,12 @@ let arrivalShown = false;
 
 /** A lista de máquinas do último init enviado: o foco só reenvia (e o seletor só sonda de novo) se ela mudou. */
 let lastHostsKey = "";
-/** Máquina de quem não escolheu nenhuma: "local" onde ele é oferecido; senão a primeira da lista; null = lista vazia. */
 /**
  * As máquinas que o seletor conhece. Num app sem lista (caps.soEsteMac), só Este Mac: o seletor desse app só existe
  * para o login, e não pode sondar nem instalar nada (guarda, CRM, pausa) nas máquinas do ~/.ssh/config enquanto isso.
  */
 const hostsDoSeletor = (): string[] => hostsSoEsteMac(current().hosts(), { soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, hostLocalNome: LOCAL_HOST });
+/** Máquina de quem não escolheu nenhuma: "local" onde ele é oferecido; senão a primeira da lista; null = lista vazia. */
 export const hostPadraoAtual = (): string | null => hostPadrao(caps().hostLocal ? LOCAL_HOST : null, hostsDoSeletor());
 function initPayload(): PickerInit {
   const arrival = !arrivalShown; arrivalShown = true;

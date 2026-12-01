@@ -1,7 +1,7 @@
 /**
  * App sem lista de máquinas (`caps.soEsteMac`, ficha de um derivado): para onde vai uma abertura (primeira instância,
  * Dock/Finder, segunda instância, atalho da mesa, menu). Puro: testável com node --test; quem abre janela é o main.ts
- * (openFromArgs) e o picker.ts (abrirSemLista).
+ * (openFromArgs) e o picker.ts (mostrarSeletorOuEsteMac).
  *
  * - "seletor": a regra de sempre (o app não é soEsteMac, ou não tem Este Mac, como no Windows): quem decide é o resto
  *   do openFromArgs.
