@@ -32,6 +32,7 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  */
 const TEMPORARIAS = [
   { addon: "meu-bot-diego", so: "staging", ate: "2026-12-15", motivo: "o produto de produção dos Módulos do Diego ainda não foi criado na AbacatePay", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" },
+  { addon: "meu-bot-video", so: "staging", ate: "2026-12-31", motivo: "o Vídeos (app meu-bot-video-staging) está em teste; o produto de produção ainda não foi criado na AbacatePay", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" },
 ];
 
 const OUTRO = { staging: "producao", producao: "staging" };
