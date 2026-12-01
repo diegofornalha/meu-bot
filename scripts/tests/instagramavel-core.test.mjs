@@ -76,12 +76,16 @@ test("partidaDasMarcas: a que já estava sai de onde estava; as novas saem da an
   assert.deepEqual(partidaDasMarcas(itens, new Map([[2, { x: 99, y: 98 }]]), { x: 0, y: 0 }), [{ x: 0, y: 0 }, { x: 99, y: 98 }, { x: 20, y: 30 }]);
 });
 
-test("saidasDasMarcas: cada marca fica PERMANENCIA_MS e sai num instante sorteado da janela de saída", async () => {
-  const { saidasDasMarcas, PERMANENCIA_MS, SAIDA_ESPALHA_MS } = await import("../../dist/renderer/lib/instagramavel-core.js");
+test("saidasDasMarcas: cada marca fica PERMANENCIA_MS parada depois de chegar e sai num instante sorteado da janela de saída", async () => {
+  const { saidasDasMarcas, chegadaDaMarca, PERMANENCIA_MS, SAIDA_ESPALHA_MS, VOO_MS, VOO_INTERVALO_MS } = await import("../../dist/renderer/lib/instagramavel-core.js");
+  assert.equal(PERMANENCIA_MS, 2_000); assert.equal(SAIDA_ESPALHA_MS, 2_500);
+  assert.equal(chegadaDaMarca(0), VOO_MS); assert.equal(chegadaDaMarca(3), VOO_MS + 3 * VOO_INTERVALO_MS);
+  assert.equal(chegadaDaMarca(59), chegadaDaMarca(MAX_CURSORES - 1)); // além do teto de marcas, ninguém espera mais que a última
   const sorteios = [0, 0.5, 1]; let k = 0;
-  assert.deepEqual(saidasDasMarcas(3, () => sorteios[k++]), [PERMANENCIA_MS, PERMANENCIA_MS + SAIDA_ESPALHA_MS / 2, PERMANENCIA_MS + SAIDA_ESPALHA_MS]);
-  assert.equal(PERMANENCIA_MS, 10_000);
-  for (const ms of saidasDasMarcas(50)) assert.ok(ms >= PERMANENCIA_MS && ms <= PERMANENCIA_MS + SAIDA_ESPALHA_MS);
+  assert.deepEqual(saidasDasMarcas(3, () => sorteios[k++]), [chegadaDaMarca(0) + PERMANENCIA_MS, chegadaDaMarca(1) + PERMANENCIA_MS + SAIDA_ESPALHA_MS / 2, chegadaDaMarca(2) + PERMANENCIA_MS + SAIDA_ESPALHA_MS]);
+  // Com muitas marcas e o pior sorteio (0), a última ainda fica parada o tempo todo depois de chegar.
+  saidasDasMarcas(60, () => 0).forEach((ms, i) => assert.ok(ms - chegadaDaMarca(i) >= PERMANENCIA_MS));
+  saidasDasMarcas(60).forEach((ms, i) => assert.ok(ms >= chegadaDaMarca(i) + PERMANENCIA_MS && ms <= chegadaDaMarca(i) + PERMANENCIA_MS + SAIDA_ESPALHA_MS));
 });
 
 test("ladosDosRotulos: o rótulo que taparia outro (ou a seta de outra marca) muda de lado; sozinho, fica no normal", async () => {

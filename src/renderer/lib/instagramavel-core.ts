@@ -103,12 +103,17 @@ export function partidaDasMarcas(itens: readonly { n: number; x: number; y: numb
   });
 }
 /** Quanto cada marca fica na tela depois de chegar, no mínimo; a saída de cada uma cai em algum ponto de SAIDA_ESPALHA_MS depois. */
-export const PERMANENCIA_MS = 10_000;
+export const PERMANENCIA_MS = 2_000;
 /** Janela em que as marcas vão saindo, cada uma num instante sorteado: parece que coisas estão acontecendo, não que a tela apagou. */
-export const SAIDA_ESPALHA_MS = 5_000;
-/** Em quantos ms, contados do desenho, sai cada uma de `qtd` marcas: PERMANENCIA_MS mais um sorteio na janela de saída. */
+export const SAIDA_ESPALHA_MS = 2_500;
+/** Quando a marca de ordem `k` termina o voo, em ms contados do desenho (as além do teto de marcas não esperam mais que a última). */
+export const chegadaDaMarca = (k: number): number => Math.min(k, MAX_CURSORES - 1) * VOO_INTERVALO_MS + VOO_MS;
+/**
+ * Em quantos ms, contados do desenho, sai cada uma de `qtd` marcas: a chegada dela (as últimas voam depois), mais
+ * PERMANENCIA_MS parada, mais um sorteio na janela de saída. Assim nenhuma sai antes de ficar parada o tempo todo.
+ */
 export function saidasDasMarcas(qtd: number, sorteio: () => number = Math.random): number[] {
-  return Array.from({ length: qtd }, () => PERMANENCIA_MS + Math.round(sorteio() * SAIDA_ESPALHA_MS));
+  return Array.from({ length: qtd }, (_, k) => chegadaDaMarca(k) + PERMANENCIA_MS + Math.round(sorteio() * SAIDA_ESPALHA_MS));
 }
 
 /** Onde o rótulo fica em relação à ponta da seta: 0 = direita embaixo (o normal), 1 = direita em cima, 2 = esquerda embaixo, 3 = esquerda em cima. */
