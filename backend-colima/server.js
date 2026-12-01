@@ -527,12 +527,13 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
       contas.marcar(contaId, 'bloqueada', contaId === 'global' ? 'o Claude Code Global recusou: o admin precisa conferir' : 'login vencido: entre de novo nesta conta');
       fail('auth', conta && conta.home ? `Claude Code deslogado na conta "${conta.rotulo}": entre de novo` : 'Claude Code deslogado nesta máquina: rode `claude /login`');
     }
-    function fail(code, msg) {
+    function fail(code, msg, extra) {
       if (finished) return; finished = true; vigia.parar();
       try { child.kill('SIGTERM'); } catch (_) {}
       setTimeout(() => { try { child.kill('SIGKILL'); } catch (_) {} }, 3000).unref();
       const e = new Error(msg); e.code = code; e.stderr = stderr.slice(-2000);
       if (code === 'conta_limite' && limiteVisto && limiteVisto.resets) e.resets = limiteVisto.resets;
+      if (extra) Object.assign(e, extra);
       reject(e);
     }
     // As primeiras letras ficam retidas: se forem o aviso de limite do modelo, o turno falha sem nada ter saído.
@@ -596,6 +597,17 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
         if (ev.subtype === 'error_max_turns' && text) emit(`\n\n_(Parei aqui: cheguei ao limite de ${maxTurns} passos desta mensagem. Mande "continua" que eu sigo de onde parei.)_`);
         if (ev.is_error && !text) {
           if (contasClaude.pareceDeslogado(`${resultText.slice(0, 300)}\n${stderr.slice(-500)}`)) { deslogada(); return; }
+          // O global recusou (sem login ou todas as contas do root no limite) e a CLI não emitiu o evento de limite:
+          // vale como limite desta conta, para o turno seguir na conta própria da pessoa em vez de cair de provedor.
+          const doGlobal = contaId === 'global' ? contasClaude.analisarErroGlobal(resultText) : null;
+          if (doGlobal !== null) {
+            const semLogin = doGlobal.tipo === 'sem_login';
+            fail('conta_limite', semLogin ? 'o Claude Code Global está sem login: o admin precisa entrar de novo' : String(resultText).split(' · ').pop().slice(0, 200), {
+              ...(doGlobal.resets ? { resets: doGlobal.resets } : {}), semReserva: true,
+              aviso: semLogin ? 'o Claude Code Global está sem login (avise o admin); a conversa continua na próxima conta' : 'o Claude Code Global está no limite; a conversa continua na próxima conta',
+            });
+            return;
+          }
           fail(looksLikeResumeFailure(ev, stderr) ? 'resume_failed' : 'cli_failed', resultText || ev.subtype || 'erro da CLI');
         }
       }
@@ -836,12 +848,13 @@ async function chatCompletions(req, res) {
             if (proxima !== null) {
               contas.marcar(conta.id, 'esgotada', e.code === 'conta_limite' ? e.message : `limite do modelo: ${e.message}`, e.code === 'conta_limite' ? e.resets : Math.floor((Date.now() + LIMIT_HOLD_MS) / 1000));
               log(`conta ${conta.id} (${conta.rotulo}) no limite (${e.message}); continuando na conta ${proxima.id} (${proxima.rotulo})`);
-              avisar(conta.rotulo, proxima.rotulo, 'limite de uso da conta; a conversa continua na próxima conta', 'conta');
+              avisar(conta.rotulo, proxima.rotulo, e.aviso || 'limite de uso da conta; a conversa continua na próxima conta', 'conta');
               conta = proxima; model = limiteModeloAtivo(conta.id) ? MODEL_FALLBACK : undefined;
               continue;
             }
-            // 2) Sem outra conta: o reserva (Opus) nesta mesma conta, como antes.
-            if (model === undefined) {
+            // 2) Sem outra conta: o reserva (Opus) nesta mesma conta, como antes. O global recusando não tem reserva:
+            //    o outro modelo passaria pelo mesmo intermediário.
+            if (model === undefined && !e.semReserva) {
               limiteModelo.set(conta.id, { until: Date.now() + LIMIT_HOLD_MS, what: e.message });
               log(`limite (${e.message}) e nenhuma outra conta; refazendo com ${MODEL_FALLBACK} e mantendo por ${Math.round(LIMIT_HOLD_MS / 60000)} min`);
               model = MODEL_FALLBACK;

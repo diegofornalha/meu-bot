@@ -167,9 +167,45 @@ test("laço das contas: o erro do login bloqueia a conta; o 429 de verdade vence
   assert.deepEqual(semLogin.marcadas, [{ id: "a", estado: "bloqueada", motivo: "login do root: conta do root sem login" }]);
   assert.equal(semLogin.res.status, 429, "sem conta e sem falha de rede, a resposta é a de limite");
   assert.equal(semLogin.res.headers["anthropic-ratelimit-unified-status"], "rejected");
+  // Sem login não é limite (28 nov a 1 dez 2026: 62 h dizendo "no limite até <agora + 1 h>"): a mensagem diz o que houve.
+  const msg = JSON.parse(semLogin.res.corpo).error.message;
+  assert.match(msg, /está sem login: o admin precisa entrar de novo/);
+  assert.doesNotMatch(msg, /no limite/);
+  const reset = Number(semLogin.res.headers["anthropic-ratelimit-unified-reset"]) - Math.floor(Date.now() / 1000);
+  assert.ok(reset > 500 && reset <= 600, "reset curto: o global é tentado de novo logo depois de o admin entrar");
   // Uma conta no limite da assinatura e a outra com a rede caída: passa o 429 da Anthropic, intacto.
   let n = 0;
   const limiteERede = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; if (n === 1) return resposta(429, { "anthropic-ratelimit-unified-status": "rejected" }); throw quedaDeRede(); } });
   assert.equal(limiteERede.res.status, 429); assert.equal(limiteERede.res.corpo, "da Anthropic");
   assert.deepEqual(limiteERede.marcadas.map((m) => [m.id, m.estado]), [["a", "esgotada"]]);
+});
+
+test("laço das contas: conta do root esgotada com hora para voltar → \"no limite até\", com a hora dela", async () => {
+  const ate = Math.floor(Date.now() / 1000) + 1800;
+  const contas = { escolher: () => null, marcar: () => {}, proximaDisponivelEm: () => ate };
+  const res = { status: null, headers: null, corpo: "", writeHead(st, h) { this.status = st; this.headers = h; }, end(t) { this.corpo += t ?? ""; } };
+  await relay.atender({ headers: {}, url: "/v1/messages", method: "POST" }, res, Buffer.from("{}"), "box-1", { contas });
+  assert.equal(res.status, 429);
+  assert.equal(res.headers["anthropic-ratelimit-unified-reset"], String(ate));
+  assert.match(JSON.parse(res.corpo).error.message, /no limite até \d{2}:\d{2}/);
+});
+
+test("backend do usuário: reconhece a recusa do global no erro da CLI (sem login ou limite) e nada além dela", () => {
+  const cc = require("../../backend-colima/contas-claude.js");
+  const agora = new Date(2026, 11, 1, 12, 34, 20).getTime();
+  const corpoDe = (fn, ...a) => { let c = ""; fn({ writeHead() {}, end(b) { c = b; } }, ...a); return JSON.parse(c).error.message; };
+  // O que a pessoa viu em 1 dez 2026, com o prefixo do Claude Code 2.1.312.
+  const cli = (m) => `API Error: Server is temporarily limiting requests (not your usage limit) · ${m}`;
+  const semLogin = cc.analisarErroGlobal(cli(corpoDe(relay.respostaSemLogin)), agora);
+  assert.deepEqual(semLogin, { tipo: "sem_login", resets: Math.floor(agora / 1000) + cc.GLOBAL_SEM_LOGIN_ESPERA_S });
+  // "até 13:34" é hoje; uma hora que já passou é a de amanhã; o minuto corrente ainda vale.
+  const as = (h, m, s, dia = 1) => Math.floor(new Date(2026, 11, dia, h, m, s).getTime() / 1000);
+  assert.deepEqual(cc.analisarErroGlobal(cli("o Claude Code Global está no limite até 13:34; quem tem conta própria segue por ela"), agora), { tipo: "limite", resets: as(13, 34, 59) });
+  assert.deepEqual(cc.analisarErroGlobal("o Claude Code Global está no limite até 02:00", agora), { tipo: "limite", resets: as(2, 0, 59, 2) });
+  assert.deepEqual(cc.analisarErroGlobal("o Claude Code Global está no limite até 12:34", agora), { tipo: "limite", resets: as(12, 34, 59) });
+  // A mensagem que o intermediário escreve hoje é lida pelo backend (as duas pontas não se afastam).
+  const limite = cc.analisarErroGlobal(corpoDe(relay.respostaEsgotado, Math.floor(Date.now() / 1000) + 1800));
+  assert.equal(limite.tipo, "limite"); assert.ok(limite.resets > Math.floor(Date.now() / 1000));
+  // O passageiro da Anthropic sozinho e os outros erros não são do global.
+  for (const t of ["API Error: Server is temporarily limiting requests (not your usage limit)", "Not logged in · Please run /login", "", null]) assert.equal(cc.analisarErroGlobal(t, agora), null);
 });
