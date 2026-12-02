@@ -29,7 +29,7 @@ import { ativarExtensao, encerrarExtensao } from "./extensao/extensao";
 import { getBackendPort, getControleRemoto, guardarAntesDeVoltar } from "./app/settings";
 import { installAppMenu, refreshAppMenu } from "./app/menu";
 import { changeWindowZoom } from "./app/zoom";
-import { abrirEsteMac, clientPickerSource, hostPadraoAtual, initPicker, mostrarSeletorOuEsteMac, podeAbrirMaquina, seletorPodeAbrirAgora, showPicker } from "./maquina/picker";
+import { abrirAppOuSeletor, abrirEsteMac, clientPickerSource, hostPadraoAtual, initPicker, mostrarSeletorOuEsteMac, podeAbrirMaquina, seletorPodeAbrirAgora, showPicker } from "./maquina/picker";
 import { aberturaSoEsteMac } from "./maquina/so-este-mac-core";
 import { registerUsuariosMacIpc, showUsuariosMac } from "./usuarios-mac/usuarios-mac-janela";
 import { hostFromArgv, reliefHostFromArgv } from "./app/shortcuts";
@@ -95,7 +95,7 @@ function openFromArgs(argv: readonly string[]): void {
     abrirEsteMac(host === null ? "startup" : "shortcut");
     return;
   }
-  if (host === null) { showPicker(); return; }
+  if (host === null) { abrirAppOuSeletor(); return; }
   // Portão da conta: sem sessão neste Mac, o atalho da mesa cai no seletor (que abre no cartão de login).
   if (!contaEntrada()) { showPicker({ preselect: host }); return; }
   // Gestão: conta sem papel de admin não abre máquina nem pelo atalho; o seletor diz por quê.
@@ -227,9 +227,9 @@ app.whenReady().then(() => {
   tratarArgv(process.argv, ESQUEMA);
   // Modo de depuração: o tique de 1 s do main para a faixa da janela (ligado no staging, pela paleta ou --depuracao).
   ligarDepuracao(broadcast);
-  // Clicar no app (Dock, Finder) abre sempre o seletor; para ir direto a uma máquina existe o atalho dela. O clique numa
+  // Clicar no app (Dock, Finder) abre o seletor, ou a conversa de quem tem um bot só; para ir direto a uma máquina existe o atalho dela. O clique numa
   // notificação também dispara `activate` no macOS: aí não (ele abre a janela da máquina e foca a conversa).
-  app.on("activate", () => { if (!seletorPodeAbrirAgora()) return; if (caps().usuariosMac) showUsuariosMac(); else mostrarSeletorOuEsteMac(); });
+  app.on("activate", () => { if (!seletorPodeAbrirAgora()) return; if (caps().usuariosMac) showUsuariosMac(); else abrirAppOuSeletor(); });
 
   // Estado do túnel de cada máquina vai para a janela dela.
   onTunnelState((host, state, detail) => {

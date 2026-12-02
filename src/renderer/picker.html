@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
-  <title>meu-bot · escolher máquina</title>
+  <title>meu-bot · escolher o bot</title>
   <link rel="stylesheet" href="tokens.css" />
   <link rel="stylesheet" href="picker.css" />
   <link rel="stylesheet" href="conta.css" />
@@ -15,10 +15,10 @@
     <div class="head-title">
       <!-- A bolha do ícone do app. Na primeira abertura da sessão nasce grande no centro e vem parar aqui. -->
       <svg id="pk-logo" class="logo" viewBox="140 260 760 520" aria-hidden="true"><defs><linearGradient id="pk-bubble" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7aa2ff"/><stop offset="1" stop-color="#2f6fed"/></linearGradient></defs><path d="M232 300h560a72 72 0 0 1 72 72v300a72 72 0 0 1-72 72H492l-150 120V744H232a72 72 0 0 1-72-72V372a72 72 0 0 1 72-72z" fill="url(#pk-bubble)"/><path d="M330 420l90 76-90 76" fill="none" stroke="#0d1322" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><rect x="470" y="548" width="200" height="44" rx="22" fill="#0d1322"/></svg>
-      <h1>Abrir o meu-bot em…</h1>
+      <h1>Escolha o seu bot</h1>
       <span id="pk-version" class="app-version"></span>
     </div>
-    <p class="sub">Cada máquina é uma janela. ↑↓ escolhe · Enter abre · Esc fecha</p>
+    <p class="sub">Cada bot abre na sua própria janela.<span class="so-avancado"> ↑↓ escolhe · Enter abre · Esc fecha</span></p>
     <p id="pk-error" class="error" hidden></p>
   </header>
   <div id="pk-tipos" class="pk-tipos" role="tablist" aria-label="Tipo de máquina" hidden>
@@ -27,24 +27,30 @@
     <button type="button" data-tipo="grok" role="tab">Grok Bot</button>
     <button type="button" data-tipo="mac" role="tab">Este Mac</button>
   </div>
-  <input id="pk-filter" type="search" placeholder="filtrar máquinas…" autocomplete="off" />
+  <input id="pk-filter" type="search" placeholder="Buscar…" autocomplete="off" />
   <ul id="pk-list" class="list" role="listbox"></ul>
   <section id="pk-detail" class="detail" hidden>
     <p id="pk-status" class="status"></p>
     <div class="actions">
       <button type="button" id="pk-install" class="btn btn-ghost" hidden>Instalar backend</button>
       <button type="button" id="pk-copiar-erro" class="btn btn-ghost" hidden title="Copia a mensagem de erro (e o registro do que foi feito) para colar numa conversa de suporte">Copiar erro</button>
-      <button type="button" id="pk-relief-shortcut" class="btn btn-ghost" hidden>🧯 Botão de alívio na mesa</button>
       <button type="button" id="pk-claude-login" class="btn btn-ghost" hidden title="Abre a janela desta máquina já no login do Claude Code: o link abre no navegador e você cola o código no app">Entrar no Claude Code</button>
       <button type="button" id="pk-modo-gratis" class="btn btn-ghost" hidden title="Sem assinatura de IA: abre este Mac no tutorial que instala o modo grátis, um modelo que roda aqui mesmo pelo Ollama">Usar o modo grátis</button>
-      <button type="button" id="pk-tailscale" class="btn btn-ghost" hidden title="Abre um ssh paciente, leva o link de verificação ao navegador e espera você aprovar">Aprovar verificação do Tailscale</button>
-      <button type="button" id="pk-tailscale-off" class="btn btn-ghost" hidden title="Edita a política do seu tailnet pela API do Tailscale: a regra ssh passa de check para accept, com backup antes. Precisa de um OAuth client, guardado no Keychain deste Mac.">Desligar a verificação de vez</button>
-      <button type="button" id="pk-rename" class="btn btn-ghost" hidden title="Apelido desta máquina no app (seletor, título da janela). A chave SSH não muda.">Renomear</button>
-      <button type="button" id="pk-archive" class="btn btn-ghost" hidden title="Tira esta pessoa da lista (o suporte dela continua ligado; o interruptor &quot;arquivadas&quot; mostra de volta)">Arquivar</button>
-      <button type="button" id="pk-remove-person" class="btn btn-ghost btn-danger" hidden title="Limpa todo o histórico do WhatsApp nesta máquina (VM), desliga o suporte e tira a máquina desta lista">Excluir máquina</button>
-      <button type="button" id="pk-remove" class="btn btn-ghost btn-danger" hidden title="Tira esta máquina do seletor e do ~/.ssh/config deste Mac (com backup). O Cursor e o ssh também deixam de vê-la.">Remover do seletor</button>
-      <button type="button" id="pk-grokbot-reset" class="btn btn-ghost btn-danger" hidden title="Pod congelado pelo host: só o reset pelo app do Grok Bot resolve. Abre o app no card certo; o reset é o seu clique lá.">Abrir o reset no app do Grok Bot</button>
     </div>
+    <!-- Manutenção (renomear, remover, Tailscale, alívio): a um clique, fora da frente. Some quando não há nenhuma. -->
+    <details id="pk-mais" class="pk-mais" hidden>
+      <summary>Mais opções</summary>
+      <div class="actions">
+        <button type="button" id="pk-relief-shortcut" class="btn btn-ghost" hidden>🧯 Botão de alívio na mesa</button>
+        <button type="button" id="pk-tailscale" class="btn btn-ghost" hidden title="Abre um ssh paciente, leva o link de verificação ao navegador e espera você aprovar">Aprovar verificação do Tailscale</button>
+        <button type="button" id="pk-tailscale-off" class="btn btn-ghost" hidden title="Edita a política do seu tailnet pela API do Tailscale: a regra ssh passa de check para accept, com backup antes. Precisa de um OAuth client, guardado no Keychain deste Mac.">Desligar a verificação de vez</button>
+        <button type="button" id="pk-rename" class="btn btn-ghost" hidden title="Apelido desta máquina no app (seletor, título da janela). A chave SSH não muda.">Renomear</button>
+        <button type="button" id="pk-archive" class="btn btn-ghost" hidden title="Tira esta pessoa da lista (o suporte dela continua ligado; o interruptor &quot;arquivadas&quot; mostra de volta)">Arquivar</button>
+        <button type="button" id="pk-remove-person" class="btn btn-ghost btn-danger" hidden title="Limpa todo o histórico do WhatsApp nesta máquina (VM), desliga o suporte e tira a máquina desta lista">Excluir máquina</button>
+        <button type="button" id="pk-remove" class="btn btn-ghost btn-danger" hidden title="Tira esta máquina do seletor e do ~/.ssh/config deste Mac (com backup). O Cursor e o ssh também deixam de vê-la.">Remover do seletor</button>
+        <button type="button" id="pk-grokbot-reset" class="btn btn-ghost btn-danger" hidden title="Pod congelado pelo host: só o reset pelo app do Grok Bot resolve. Abre o app no card certo; o reset é o seu clique lá.">Abrir o reset no app do Grok Bot</button>
+      </div>
+    </details>
     <div id="pk-ts-form" class="ts-form" hidden>
       <p class="ts-hint">Precisa de um OAuth client do Tailscale com o escopo <strong>Policy File</strong> (leitura e escrita). Crie em Settings › Keys › Generate OAuth client. O secret aparece uma só vez lá; aqui ele vai para o Keychain deste Mac e nunca sai do app.</p>
       <div class="actions"><button type="button" id="pk-ts-open" class="btn btn-ghost btn-small">abrir Settings › Keys no navegador</button></div>
@@ -71,17 +77,17 @@
         <button type="button" class="btn btn-ghost" id="pk-portao-reabrir" hidden>Reabrir o navegador</button>
         <button type="button" class="btn btn-ghost btn-small" id="pk-portao-cancelar" hidden>Cancelar</button>
       </div>
-      <p class="portao-nota">Conta nova começa com 3 dias de teste do Pro. Quem já tem máquina continua vendo tudo depois de entrar.</p>
+      <p class="portao-nota">Conta nova começa com 3 dias de teste do Pro. Quem já tem um bot continua vendo tudo depois de entrar.</p>
     </div>
   </section>
   <footer class="foot">
     <button type="button" id="pk-avatar" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <span class="foot-conta" id="pk-conta-texto" hidden></span>
-    <span class="foot-caption">sincronizar ssh</span>
-    <button type="button" id="pk-sync" class="shortcut" title="Função avançada: só funciona com o aplicativo Cursor instalado (baixe em cursor.com). Acrescenta ao ~/.ssh/config as máquinas que ainda faltam; o Cursor lê o mesmo arquivo.">⇅</button>
+    <span class="foot-caption so-avancado">sincronizar ssh</span>
+    <button type="button" id="pk-sync" class="shortcut so-avancado" title="Função avançada: só funciona com o aplicativo Cursor instalado (baixe em cursor.com). Acrescenta ao ~/.ssh/config as máquinas que ainda faltam; o Cursor lê o mesmo arquivo.">⇅</button>
     <!-- Ligado = tem: Intro ligado mostra a abertura animada; Onboarding ligado faz o guia na próxima janela. (No settings.json ficam openDirect e onboarding, invertidos.) -->
-    <label class="switch" title="Ligado: a abertura animada aparece ao abrir a janela. Desligado: a janela abre direto."><input type="checkbox" id="pk-direct" /><span class="track"></span><span class="switch-label">Intro</span></label><button type="button" id="pk-insta" class="insta-selo" aria-pressed="false" title="Modo instagramável: com a depuração ligada, cada elemento que o agente lê numa página do Navegador ganha uma marca colorida com o número dele, e os outros logs ficam numa lista ao lado. Clique para ligar ou desligar." aria-label="Modo instagramável">✨</button>
-    <label class="switch" title="Ligado: a próxima janela abre com o onboarding guiado. Desligado: sem onboarding."><input type="checkbox" id="pk-onboarded" /><span class="track"></span><span class="switch-label">Onboarding</span></label>
+    <label class="switch so-avancado" title="Ligado: a abertura animada aparece ao abrir a janela. Desligado: a janela abre direto."><input type="checkbox" id="pk-direct" /><span class="track"></span><span class="switch-label">Intro</span></label><button type="button" id="pk-insta" class="insta-selo so-avancado" aria-pressed="false" title="Modo instagramável: com a depuração ligada, cada elemento que o agente lê numa página do Navegador ganha uma marca colorida com o número dele, e os outros logs ficam numa lista ao lado. Clique para ligar ou desligar." aria-label="Modo instagramável">✨</button>
+    <label class="switch so-avancado" title="Ligado: a próxima janela abre com o onboarding guiado. Desligado: sem onboarding."><input type="checkbox" id="pk-onboarded" /><span class="track"></span><span class="switch-label">Onboarding</span></label>
     <span class="spacer"></span>
     <button type="button" id="pk-cancel" class="btn btn-ghost">Cancelar</button>
     <button type="button" id="pk-open" class="btn btn-primary" disabled><span>Abrir</span></button>

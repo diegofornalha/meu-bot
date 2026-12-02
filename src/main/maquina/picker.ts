@@ -22,6 +22,7 @@ import { isSupportAlias } from "../suporte/support-code";
 import { LOCAL_HOST } from "./localBackend";
 import { hostPadrao } from "./host-padrao-core";
 import { aberturaSoEsteMac, hostsDoSeletor as hostsSoEsteMac } from "./so-este-mac-core";
+import { aberturaDireta } from "./abertura-direta-core";
 import { runSsh } from "../whatsapp/whatsapp";
 import { showRelief } from "../app/relief";
 import { openGrokbotReset } from "../app/grokbot";
@@ -277,6 +278,7 @@ function initPayload(): PickerInit {
     caps: { atalhosMesa: caps().atalhosMesa, semaforoNaBarra: caps().semaforoNaBarra },
     wsl: aliasWsl(),
     openDirect: getOpenDirect(),
+    simples: current().support() === null && !settingsView().recursosAvancados,
     instagramavel: getInstagramavel(),
     names: getHostNames(),
     onboardingDone: isOnboardingDone(),
@@ -334,7 +336,7 @@ const { fromPicker, hostArg } = ctx;
  */
 export const clientPickerSource: PickerSource = {
   // Nome do app (meu-bot-staging inclusive, com a versão): diz qual build está aberto.
-  get title() { return `${caps().titulo} · escolher máquina`; },
+  get title() { return `${caps().titulo} · escolher o bot`; },
   // "Este Windows" no topo (antes do preparo ele ainda não está no ~/.ssh/config, e não sai da lista).
   hosts: () => { const wsl = aliasWsl(); return [...(wsl !== null ? [wsl] : []), ...(caps().hostLocal ? [LOCAL_HOST] : []), ...listSshHosts().filter((h) => !isSupportAlias(h) && h !== wsl)]; },
   support: () => null,
@@ -638,6 +640,21 @@ export function mostrarSeletorOuEsteMac(opts: { error?: string; preselect?: stri
   const a = aberturaSoEsteMac({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, contaEntrada: podeAbrirMaquina(), host: null, hostLocalNome: LOCAL_HOST });
   if (a.destino === "este-mac") { abrirEsteMac(); return; }
   showPicker(opts);
+}
+
+/**
+ * Abertura do app sem máquina escolhida (partida, clique no Dock, segunda instância): quem tem sessão e um bot só vai
+ * direto para a conversa (abertura-direta-core.ts); o resto vê o seletor de sempre. O menu Arquivo não passa por aqui:
+ * ele abre o seletor mesmo com um bot só.
+ */
+export function abrirAppOuSeletor(origem: OpenOrigin = "startup"): void {
+  const unica = aberturaDireta({ podeAbrir: podeAbrirMaquina(), admin: caps().usuariosMac || current().support() !== null, hosts: hostsDoSeletor(), wsl: aliasWsl() });
+  if (unica === null || (unica !== LOCAL_HOST && !isValidHost(unica))) { mostrarSeletorOuEsteMac(); return; }
+  log(`[abertura] um bot só (${unica}): abre direto, sem o seletor`);
+  setLastHost(unica);
+  lastError = null;
+  preselectOverride = null;
+  openMainWindow(unica, origem);
 }
 
 /**

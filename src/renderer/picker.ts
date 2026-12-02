@@ -341,7 +341,11 @@ function paintDetail(): void {
     return;
   }
   statusEl.className = `status ${t.kind}`;
-  statusEl.textContent = t.text;
+  // Vista simples: com tudo certo basta "pronto"; o detalhe técnico (sistema, versões, modelos) fica na dica. Aviso e
+  // erro continuam por extenso: é o texto que a pessoa copia para o suporte.
+  const resumido = t.kind === "ok" && document.body.classList.contains("simples");
+  statusEl.textContent = resumido ? "✓ Pronto para abrir" : t.text;
+  statusEl.title = resumido ? t.text : "";
   copiarErroBtn.hidden = t.kind !== "bad" || installing;
   copiarErroBtn.textContent = "Copiar erro";
   openBtn.disabled = !t.canOpen || installing;
@@ -675,6 +679,7 @@ function init(payload: PickerInit, keepSelected: string | null = null): void {
   reliefShortcuts = new Set(payload.reliefShortcuts);
   atalhosMesa = payload.caps.atalhosMesa;
   document.body.classList.toggle("sem-semaforo", !payload.caps.semaforoNaBarra);
+  document.body.classList.toggle("simples", payload.simples);
   pods = new Set(payload.pods);
   // Interruptores "Intro" e "Onboarding": ligado = tem. O settings.json guarda o contrário (openDirect, onboarding done).
   directCheck.checked = !payload.openDirect;
@@ -746,6 +751,19 @@ window.picker.on("picker:install-progress", (p) => {
 });
 
 filterEl.addEventListener("input", () => applyFilter());
+// "Mais opções" só existe quando há alguma: cada botão de lá aparece e some por conta própria (paintDetail e afins).
+const maisEl = $<HTMLDetailsElement>("pk-mais");
+const botoesMais = [...maisEl.querySelectorAll<HTMLButtonElement>(".actions > button")];
+function pintarMais(): void {
+  const vazio = !botoesMais.some((b) => !b.hidden);
+  // Só escreve quando muda: regravar `hidden` com o mesmo valor ainda conta como mutação.
+  if (maisEl.hidden !== vazio) maisEl.hidden = vazio;
+  if (vazio && maisEl.open) maisEl.open = false;
+}
+// Um observador por botão (e não na caixa): o `hidden` da própria caixa, escrito acima, não volta para cá.
+const olhoMais = new MutationObserver(pintarMais);
+for (const b of botoesMais) olhoMais.observe(b, { attributes: true, attributeFilter: ["hidden"] });
+pintarMais();
 installBtn.addEventListener("click", () => { void install(); });
 reliefShortcutBtn.addEventListener("click", () => { void toggleReliefShortcut(); });
 /** "Renomear": campo inline com o apelido; Enter ou Salvar grava (vazio tira o apelido). */
