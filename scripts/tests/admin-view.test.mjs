@@ -78,6 +78,9 @@ test("timeAgo e personSuffix", () => {
   assert.equal(personSuffix(p, now), " · 203.0.113.7:2222 · visto há 30 min");
   assert.equal(personSuffix({ ...p, port: 22, local: true, seenAt: "" }, now), " · 203.0.113.7 · só alcançável deste Mac");
   assert.equal(personSuffix({ ...p, machine: "colima", port: 22, seenAt: "" }, now), " · colima · 203.0.113.7");
+  // A conta que a página Suporte achou para a máquina (cache): o e-mail entra antes do "visto há".
+  assert.equal(personSuffix({ ...p, conta: "bia@exemplo.com" }, now), " · 203.0.113.7:2222 · bia@exemplo.com · visto há 30 min");
+  assert.equal(personSuffix({ ...p, conta: null, port: 22, seenAt: "" }, now), " · 203.0.113.7");
 });
 
 test("agoText: segundos viram 'agora'", () => {

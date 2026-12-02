@@ -101,6 +101,7 @@ body.contas-janela .pk-tipos { -webkit-app-region: no-drag; }
 body.contas-janela .produtos-box { padding-top: 10px; }
 .contas-tabela td { padding: 6px; }
 .contas-tabela .btn { white-space: nowrap; }
+.contas-tabela td:nth-child(4) .btn { display: block; margin-bottom: 4px; }
 .contas-tabela td:nth-child(2), .contas-tabela td:nth-child(4) { white-space: nowrap; }
 /* "Mais detalhes" do formulário de MVP (produtos-page.ts): fechado por padrão. */
 .produtos-mais { display: flex; flex-direction: column; gap: 8px; }

@@ -8,7 +8,8 @@ import { BrowserWindow, screen } from "electron";
 import path from "node:path";
 import { handleAdmin } from "../ipc/registry";
 import { caps } from "../app/variant";
-import { backgroundColor, MIN_WINDOW_WIDTH } from "../app/windows";
+import { backgroundColor, MIN_WINDOW_WIDTH, openMainWindow } from "../app/windows";
+import { pessoasParaContas } from "./support-admin";
 import { pickerBounds } from "../maquina/picker";
 import { posicaoNoCanto } from "../app/janela-core";
 import { abrirConsole, abrirDevicesDeStaging, lerVisaoDoAdmin } from "../conta/conta";
@@ -21,7 +22,17 @@ const soDaJanela = (event: Electron.IpcMainInvokeEvent): void => {
 
 /** Canais da janela (só ela chama). Uma vez, junto dos canais do seletor do admin. */
 export function registerContasIpc(): void {
-  handleAdmin("contas:listar", (event) => { soDaJanela(event); return lerVisaoDoAdmin(); });
+  // As pessoas da lista de suporte vão junto, com o vínculo em cache (sem SSH): a tela casa cada conta com a pessoa.
+  handleAdmin("contas:listar", async (event) => { soDaJanela(event); const v = await lerVisaoDoAdmin(); return v.estado === "ok" ? { ...v, pessoas: pessoasParaContas() } : v; });
+  handleAdmin("contas:maquina", (event, payload: unknown) => {
+    soDaJanela(event);
+    const alias = (payload as { alias?: unknown } | null)?.alias;
+    // Só quem está na lista com o suporte ligado: o mesmo que o seletor deixa abrir.
+    const pessoa = pessoasParaContas().find((p) => p.alias === alias);
+    if (pessoa === undefined) throw new Error("esta pessoa não está mais na lista de suporte");
+    if (!pessoa.on) throw new Error(`${pessoa.nome} desligou o suporte`);
+    openMainWindow(pessoa.alias, "picker");
+  });
   handleAdmin("contas:console", async (event, payload: unknown) => {
     soDaJanela(event);
     const caminho = caminhoDaFicha((payload as { contaId?: unknown } | null)?.contaId);

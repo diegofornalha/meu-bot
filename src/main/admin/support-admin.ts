@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { app } from "electron";
-import type { Abertura, AdminAction, AdminHealth, AtribuirMaquinaResultado, BotChat, BotMessage, LicensePatch, LicenseView, SupportPerson, SupportProgress, SupportShare, PlanName } from "../../shared/ipc";
+import type { Abertura, AdminAction, AdminHealth, AtribuirMaquinaResultado, BotChat, BotMessage, LicensePatch, LicenseView, PessoaDoSuporte, SupportPerson, SupportProgress, SupportShare, PlanName } from "../../shared/ipc";
 import { applyLicensePatch, parseLicense } from "../licenca/licenca";
 import { LICENSE_PATH, MACHINES_PATH, readLicencaComPistasSsh, readLicenseViewSsh as readLicenseView, readPlanoEmVigorSsh } from "../licenca/licenca-maquina";
 import { BACKEND_DIR_SH } from "../maquina/backend-dir-core";
@@ -36,11 +36,12 @@ import { ABERTURAS_ARQUIVO_SH, ZERAR_ABERTURAS_SH, parseAberturas } from "./aber
 import { resumoDaSaude } from "./suporte-resumo-core";
 import { atribuirMaquinaNaConta, enviarResumoSuporte, gestaoLiberada, lerContaDoAdmin } from "../conta/conta";
 import { emailDeConta } from "../conta/conta-core";
+import { juntarVinculo, parseVinculo, type VinculoDaPessoa } from "./vinculo-core";
 import { idDaMaquina } from "../licenca/licenca-conta";
 
 /** `superAdmin`: este app lê a central de auditoria (página Auditoria). `backupDestinatario`: chave age pública do super admin (backups). */
 interface AdminConfig { admin: string; superAdmin: boolean; backupDestinatario: string; inbox: { alias: string } }
-interface Stored { code: SupportCode; seenAt: string; source: "caixa" | "colado"; archived: boolean; /** Apelido que o admin deu (vence o nome do código; vazio = nenhum). */ nickname: string; /** Último plano visto da conta (cache para o selo do seletor, sem SSH); ausente = desconhecido. */ plan?: PlanName; /** Entrou por "ssh <host>" (conta do admin, sem o meu-bot dela): o admin prepara Claude Code, login e backend. */ adotada?: true; /** Usuário de login criado/visto na aba "Usuários" da máquina com este id (a raiz): só aparece, ninguém o prepara. */ usuarioDe?: string }
+interface Stored { code: SupportCode; seenAt: string; source: "caixa" | "colado"; archived: boolean; /** Apelido que o admin deu (vence o nome do código; vazio = nenhum). */ nickname: string; /** Último plano visto da conta (cache para o selo do seletor, sem SSH); ausente = desconhecido. */ plan?: PlanName; /** A última ligação vista entre esta máquina e uma conta (página Suporte): o uuid do maquina.json dela, o id e o e-mail da conta. Cache, sem SSH: é por ele que a janela Contas casa a conta com a pessoa. */ vinculo?: VinculoDaPessoa; /** Entrou por "ssh <host>" (conta do admin, sem o meu-bot dela): o admin prepara Claude Code, login e backend. */ adotada?: true; /** Usuário de login criado/visto na aba "Usuários" da máquina com este id (a raiz): só aparece, ninguém o prepara. */ usuarioDe?: string }
 
 const configPath = (): string => (app.isPackaged ? path.join(process.resourcesPath, "config", "suporte.json") : path.join(app.getAppPath(), "build", "suporte", "suporte.json"));
 /** A caixa de entrada deste admin (alias no ~/.ssh/config; "" = sem caixa) e o nome dele, para o recado do "Nova VPS". */
@@ -79,7 +80,7 @@ export function pessoasPorMaquina(): Map<string, { nome: string; alias: string; 
 }
 function load(): Map<string, Stored> {
   try {
-    const raw = JSON.parse(fs.readFileSync(storePath(), "utf8")) as Record<string, { code?: unknown; seenAt?: unknown; source?: unknown; archived?: unknown; nickname?: unknown; plan?: unknown; adotada?: unknown; usuarioDe?: unknown }>;
+    const raw = JSON.parse(fs.readFileSync(storePath(), "utf8")) as Record<string, { code?: unknown; seenAt?: unknown; source?: unknown; archived?: unknown; nickname?: unknown; plan?: unknown; adotada?: unknown; usuarioDe?: unknown; vinculo?: unknown }>;
     const m = new Map<string, Stored>();
     for (const [id, v] of Object.entries(raw)) {
       const d = typeof v.code === "string" ? decodeSupportCode(v.code) : null;
@@ -88,7 +89,7 @@ function load(): Map<string, Stored> {
       const key = machineId(d.code);
       const prev = m.get(key);
       if (prev !== undefined && prev.seenAt >= (typeof v.seenAt === "string" ? v.seenAt : "")) continue;
-      m.set(key, { code: d.code, seenAt: typeof v.seenAt === "string" ? v.seenAt : "", source: v.source === "colado" ? "colado" : "caixa", archived: v.archived === true, nickname: typeof v.nickname === "string" ? v.nickname.slice(0, 40) : "", ...(v.plan === "pro" || v.plan === "free" ? { plan: v.plan } : {}), ...(v.adotada === true ? { adotada: true as const } : {}), ...(typeof v.usuarioDe === "string" && /^[0-9a-f]{12}$/.test(v.usuarioDe) ? { usuarioDe: v.usuarioDe } : {}) });
+      m.set(key, { code: d.code, seenAt: typeof v.seenAt === "string" ? v.seenAt : "", source: v.source === "colado" ? "colado" : "caixa", archived: v.archived === true, nickname: typeof v.nickname === "string" ? v.nickname.slice(0, 40) : "", ...(v.plan === "pro" || v.plan === "free" ? { plan: v.plan } : {}), ...(v.adotada === true ? { adotada: true as const } : {}), ...(typeof v.usuarioDe === "string" && /^[0-9a-f]{12}$/.test(v.usuarioDe) ? { usuarioDe: v.usuarioDe } : {}), ...(parseVinculo(v.vinculo) === null ? {} : { vinculo: parseVinculo(v.vinculo)! }) });
     }
     return m;
   } catch {
@@ -96,8 +97,8 @@ function load(): Map<string, Stored> {
   }
 }
 function save(m: Map<string, Stored>): void {
-  const out: Record<string, { code: string; seenAt: string; source: string; archived: boolean; nickname: string; plan?: PlanName; adotada?: true; usuarioDe?: string }> = {};
-  for (const [id, s] of m) out[id] = { code: encode(s.code), seenAt: s.seenAt, source: s.source, archived: s.archived, nickname: s.nickname, ...(s.plan === undefined ? {} : { plan: s.plan }), ...(s.adotada === true ? { adotada: true as const } : {}), ...(s.usuarioDe === undefined ? {} : { usuarioDe: s.usuarioDe }) };
+  const out: Record<string, { code: string; seenAt: string; source: string; archived: boolean; nickname: string; plan?: PlanName; adotada?: true; usuarioDe?: string; vinculo?: VinculoDaPessoa }> = {};
+  for (const [id, s] of m) out[id] = { code: encode(s.code), seenAt: s.seenAt, source: s.source, archived: s.archived, nickname: s.nickname, ...(s.plan === undefined ? {} : { plan: s.plan }), ...(s.adotada === true ? { adotada: true as const } : {}), ...(s.usuarioDe === undefined ? {} : { usuarioDe: s.usuarioDe }), ...(s.vinculo === undefined ? {} : { vinculo: s.vinculo }) };
   fs.writeFileSync(storePath(), JSON.stringify(out, null, 2), { mode: 0o600 });
 }
 const encode = (c: SupportCode): string => `MBS1.${Buffer.from(JSON.stringify(c), "utf8").toString("base64url")}`;
@@ -161,7 +162,7 @@ function juntarCaixa(m: Map<string, Stored>, lidos: { key: string; code: Support
 }
 
 const isLocalAddr = (h: string): boolean => /^(localhost|127\.|::1$)/.test(h);
-const toPerson = (s: Stored): SupportPerson => ({ alias: supportAlias(s.code), name: s.nickname !== "" ? s.nickname : s.code.name, machine: s.code.machine ?? null, hostname: s.code.hostname, port: s.code.port, local: isLocalAddr(s.code.hostname), on: s.code.state === "on", seenAt: s.seenAt, source: s.source, archived: s.archived, plan: s.plan ?? null });
+const toPerson = (s: Stored): SupportPerson => ({ alias: supportAlias(s.code), name: s.nickname !== "" ? s.nickname : s.code.name, machine: s.code.machine ?? null, hostname: s.code.hostname, port: s.code.port, local: isLocalAddr(s.code.hostname), on: s.code.state === "on", seenAt: s.seenAt, source: s.source, archived: s.archived, plan: s.plan ?? null, conta: s.vinculo?.email ?? null });
 
 /** Guarda o último plano visto da pessoa (pelo alias) para o selo do seletor; só grava se mudou. */
 function rememberPlan(alias: string, plan: PlanName): void {
@@ -170,6 +171,20 @@ function rememberPlan(alias: string, plan: PlanName): void {
   for (const s of m.values()) if (supportAlias(s.code) === alias && s.plan !== plan) { s.plan = plan; changed = true; }
   if (changed) save(m);
 }
+
+/** Guarda a ligação máquina × conta que a página Suporte acabou de ler (pelo alias); só grava se mudou. Nada lido não apaga o que se sabia. */
+function rememberVinculo(alias: string, visto: VinculoDaPessoa): void {
+  const m = load();
+  let changed = false;
+  for (const s of m.values()) {
+    if (supportAlias(s.code) !== alias) continue;
+    const novo = juntarVinculo(s.vinculo ?? null, visto);
+    if (novo !== null && JSON.stringify(novo) !== JSON.stringify(s.vinculo ?? null)) { s.vinculo = novo; changed = true; }
+  }
+  if (changed) save(m);
+}
+/** As pessoas do suporte como a janela Contas as casa com as contas: o alias (a janela dela), o nome e o vínculo em cache. */
+export const pessoasParaContas = (): PessoaDoSuporte[] => [...load().values()].filter((s) => !s.archived).map((s) => ({ alias: supportAlias(s.code), nome: s.nickname !== "" ? s.nickname : s.code.name, on: s.code.state === "on", maquinaId: s.vinculo?.maquinaId ?? null, contaId: s.vinculo?.contaId ?? null })).sort((a, b) => a.nome.localeCompare(b.nome));
 
 /** Pessoas do suporte (atualiza pela caixa de entrada); `warning` explica se a caixa não respondeu. */
 export async function supportPeople(): Promise<{ people: SupportPerson[]; warning: string | null }> {
@@ -458,6 +473,7 @@ export async function adminHealth(host: string): Promise<AdminHealth> {
   ]);
   const license = lida?.view ?? null;
   if (license !== null) rememberPlan(host, license.license.plan);
+  rememberVinculo(host, { maquinaId: lida?.pistas.maquina ?? null, contaId: conta.estado === "ok" ? conta.conta.id : lida?.pistas.contaId ?? null, email: conta.estado === "ok" ? conta.conta.email : null });
   const h: AdminHealth = { probe, whatsapp: wa, progress, share, license, aberturas, conta, ...(host === aliasDoEsteMac() ? { appsDoMac: await appsDoMac() } : {}) };
   void enviarResumo(host, h);
   return h;

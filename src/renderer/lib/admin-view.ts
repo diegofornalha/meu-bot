@@ -251,7 +251,7 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
 
 /** O que vai depois do nome da pessoa na lista do seletor: endereço, alcance e "visto há". */
 export const personSuffix = (p: SupportPerson, now: number = Date.now()): string =>
-  ` · ${p.machine !== null ? `${p.machine} · ` : ""}${p.hostname}${p.port !== 22 ? `:${p.port}` : ""}${p.local ? " · só alcançável deste Mac" : ""}${p.seenAt !== "" ? ` · ${timeAgo(p.seenAt, now)}` : ""}`;
+  ` · ${p.machine !== null ? `${p.machine} · ` : ""}${p.hostname}${p.port !== 22 ? `:${p.port}` : ""}${p.local ? " · só alcançável deste Mac" : ""}${p.conta ? ` · ${p.conta}` : ""}${p.seenAt !== "" ? ` · ${timeAgo(p.seenAt, now)}` : ""}`;
 
 export const EMPTY_PEOPLE_TEXT = "Ninguém ainda. Clique em ⇅ para trazer as máquinas do seu ~/.ssh/config, ou use Adicionar pessoa com o código dela ou um host (ssh agente-box). Com a caixa de entrada configurada (scripts/suporte-setup.mjs), quem ligar \"Permitir suporte\" no meu-bot aparece aqui sozinho.";
 /**

@@ -5,11 +5,11 @@
  * cortesia ou device continua no console: "Console ↗" leva à ficha da conta. Fábrica com dependências
  * explícitas, como produtos-page.ts; as regras ficam em lib/contas-admin-view.ts.
  */
-import type { ContaAdminResumo, ContasJanelaApi, VisaoContasAdmin } from "../../shared/ipc";
+import type { ContaAdminResumo, ContasJanelaApi, PessoaDoSuporte, VisaoContasAdmin } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { agoText, timeAgo } from "../lib/admin-view.js";
-import { ABAS_CONTAS, contarContas, deviceTexto, filtrarContas, quantasMaquinas, semMaquina, usoDeDevices, type AbaContas } from "../lib/contas-admin-view.js";
+import { ABAS_CONTAS, contarContas, deviceTexto, filtrarContas, maquinasSemPessoa, pessoasDaConta, semMaquinaNoSuporte, usoDeDevices, type AbaContas } from "../lib/contas-admin-view.js";
 
 export interface ContasViewDeps {
   /** Onde a tabela é pintada. */
@@ -29,8 +29,8 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   let lendo = false;
   let aviso: string | null = null;
 
-  function pintarAbas(contas: readonly ContaAdminResumo[]): void {
-    const n = contarContas(contas);
+  function pintarAbas(contas: readonly ContaAdminResumo[], pessoas: readonly PessoaDoSuporte[]): void {
+    const n = contarContas(contas, pessoas);
     deps.abasEl.replaceChildren();
     for (const [id, rotulo] of ABAS_CONTAS) {
       const b = el("button", id === aba ? "on" : "", rotulo); b.type = "button"; b.setAttribute("role", "tab"); b.dataset["aba"] = id;
@@ -40,7 +40,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
       deps.abasEl.append(b);
     }
   }
-  function linha(c: ContaAdminResumo): HTMLTableRowElement {
+  function linha(c: ContaAdminResumo, pessoas: readonly PessoaDoSuporte[]): HTMLTableRowElement {
     const tr = el("tr");
     // A janela é estreita (a largura da de uma máquina): plano, papel e pedidos vão sob o nome, não em colunas próprias.
     const quem = el("td"); quem.append(el("strong", "", c.nome ?? c.email)); if (c.nome !== null) quem.append(el("br"), el("span", "hint", c.email));
@@ -53,8 +53,26 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
       p.append(el("span", "hint", `${d.status === "pending" ? " · pendente" : ""}${visto !== "" ? ` · ${visto}` : ""}`));
       devices.append(p);
     }
-    const maq = el("td", "", semMaquina(c) ? "sem máquina" : String(quantasMaquinas(c)));
-    if (semMaquina(c)) { maq.className = "hint"; maq.title = "Tem conta e nenhuma máquina do agente: não aparece na lista de suporte. Ela entra lá quando ligar o suporte numa máquina alcançável, ou quando você criar uma box e atribuir a esta conta (página Suporte da box)."; }
+    // Máquinas: quem da lista de suporte é desta conta (um botão por pessoa, que abre a janela dela) e as que ainda
+    // não casaram com ninguém. O vínculo vem do cache da página Suporte: sem abrir a pessoa lá uma vez, não casa.
+    const donas = pessoasDaConta(c, pessoas);
+    const maq = el("td");
+    for (const p of donas) {
+      const b = el("button", "btn btn-ghost btn-small", `${p.nome} ↗`); b.type = "button"; b.disabled = !p.on;
+      b.title = p.on ? `Abre a janela de suporte de ${p.nome}` : `${p.nome} desligou o suporte`;
+      b.addEventListener("click", () => { aviso = null; b.disabled = true; void deps.api.abrirMaquina(p.alias).catch((e: unknown) => { aviso = `Não abri a máquina: ${ipcErrorText(e)}`; pintar(); }).finally(() => { b.disabled = !p.on; }); });
+      maq.append(b);
+    }
+    const soltas = maquinasSemPessoa(c, pessoas);
+    if (semMaquinaNoSuporte(c, pessoas)) {
+      const sm = el("span", "hint", "sem máquina");
+      sm.title = "Tem conta e nenhuma máquina do agente: não aparece na lista de suporte. Ela entra lá quando ligar o suporte numa máquina alcançável, ou quando você criar uma box e atribuir a esta conta (página Suporte da box).";
+      maq.append(sm);
+    } else if (soltas > 0) {
+      const ns = el("span", "hint", donas.length === 0 ? `${soltas} · ainda não vista${soltas === 1 ? "" : "s"} no suporte` : `+${soltas} não vista${soltas === 1 ? "" : "s"}`);
+      ns.title = "Máquina desta conta que ainda não casou com ninguém da sua lista: a pessoa não ligou o suporte, ou você ainda não abriu a página Suporte dela depois desta versão (é lá que o vínculo é lido).";
+      maq.append(ns);
+    }
     const acoes = el("td");
     const abrir = el("button", "btn btn-ghost btn-small", "Console ↗"); abrir.type = "button";
     abrir.title = "Abre o console na ficha desta conta: plano, limites, cortesias e devices";
@@ -70,7 +88,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     const box = deps.container; box.replaceChildren();
     if (visao === null) { deps.statusEl.textContent = "Lendo as contas…"; return; }
     if (visao.estado !== "ok") { deps.abasEl.replaceChildren(); deps.statusEl.textContent = ""; box.append(el("p", "hint bad-hint", `Não deu para ler as contas: ${visao.motivo}.`)); return; }
-    pintarAbas(visao.contas);
+    pintarAbas(visao.contas, visao.pessoas);
     deps.statusEl.textContent = `${visao.ambiente === "staging" ? "Staging" : "Produção"} · ${lendo ? "relendo… · " : ""}lido ${agoText(visao.lidaEm)}${visao.contas.length >= 500 ? " · só as 500 contas mais novas" : ""}`;
     if (aviso !== null) box.append(el("p", "hint bad-hint", aviso));
     // Produção e staging têm contas separadas. O admin estável só lê a produção: quem usa um app de staging (hoje, todo
@@ -81,11 +99,11 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
       st.addEventListener("click", () => { aviso = null; void deps.api.abrirStaging().catch((e: unknown) => { aviso = `Não abri o console de staging: ${ipcErrorText(e)}`; pintar(); }); });
       p.append(st); box.append(p);
     }
-    const contas = filtrarContas(visao.contas, aba, deps.buscaEl.value);
+    const contas = filtrarContas(visao.contas, aba, deps.buscaEl.value, visao.pessoas);
     if (contas.length === 0) { box.append(el("p", "hint", visao.contas.length === 0 ? "Ninguém entrou ainda." : "Nenhuma conta nesta aba com essa busca.")); return; }
     const t = el("table", "auditoria-tabela contas-tabela");
     const cab = el("tr"); for (const h of ["Conta", "Devices", "Computadores", "Máquinas", ""]) cab.append(el("th", "", h)); t.append(cab);
-    for (const c of contas) t.append(linha(c));
+    for (const c of contas) t.append(linha(c, visao.pessoas));
     box.append(t);
   }
   async function refresh(): Promise<void> {
