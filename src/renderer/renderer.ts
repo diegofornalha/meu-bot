@@ -31,7 +31,7 @@ import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
-import { etiquetaPro, placeholderDaCaixa, resumoAgente } from "./lib/casca.js";
+import { SEM_MODO, SEM_MODO_RE, etiquetaPro, placeholderDaCaixa, resumoAgente, textoNovaConversa } from "./lib/casca.js";
 import { nesteComputador } from "./lib/plataforma.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
@@ -512,8 +512,8 @@ function syncComposer(): void {
   sendBtn.classList.toggle("shine", tab !== null && phase === "idle" && inputEl.value.trim().length >= 2);
   modelSelect.disabled = tab === null;
   syncModelos();
-  keyPill.textContent = tab === null ? "backend" : `backend · ${tab.model}`;
-  hostPill.textContent = `máquina: ${hostLabel(windowHost)}`;
+  keyPill.textContent = tab === null ? "modo" : `modo · ${tab.model}`;
+  hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
   paintStatus(windowHost);
   paintContext(tab);
   if (!busy) inputEl.focus();
@@ -585,7 +585,7 @@ function checkEspacoThreshold(): void {
   warnedEspaco = t;
   const tab = active();
   if (tab === null) return;
-  addNotice(tab, `⚠ Espaço da sua conta na máquina em ${c.pct}% (${tamEspaco(c.usadoKb)} de ${tamEspaco(c.limiteKb)}). Em Configurações › Espaço dá para liberar ou aumentar.`, "warn");
+  addNotice(tab, `⚠ O espaço da sua conta está em ${c.pct}% (${tamEspaco(c.usadoKb)} de ${tamEspaco(c.limiteKb)}). Em Configurações › Espaço dá para liberar ou aumentar.`, "warn");
 }
 /** A cota relida (depois de "Liberar espaço"): rodapé, aviso e o bloco Espaço acompanham. */
 function atualizarCota(c: CotaInfo | null): void {
@@ -698,7 +698,7 @@ function setTabModel(tab: Tab, model: BackendModel): void {
 function refreshTabBadges(): void {
   for (const t of tabs.values()) {
     t.modelEl.textContent = t.model;
-    t.tabEl.title = `Máquina: ${hostLabel(t.host)} · modelo: ${t.model}`;
+    t.tabEl.title = `Bot: ${hostLabel(t.host)} · modo: ${t.model}`;
   }
 }
 
@@ -717,7 +717,7 @@ function syncProviderOptions(select: HTMLSelectElement, host: string | null): vo
     let o = [...select.options].find((x) => x.value === m.nome);
     if (o === undefined) { o = document.createElement("option"); o.value = m.nome; o.dataset["provedor"] = "1"; select.insertBefore(o, depois); }
     o.disabled = !m.disponivel;
-    o.textContent = `${m.rotulo !== m.nome ? `${m.rotulo} · ${m.nome}` : m.nome}${m.disponivel ? "" : " · não existe nesta máquina"}`;
+    o.textContent = `${m.rotulo !== m.nome ? `${m.rotulo} · ${m.nome}` : m.nome}${m.disponivel ? "" : SEM_MODO}`;
   }
 }
 /** A lista de modelos e o botão de modo acompanham a conversa ativa e a conta (os provedores chegam com o /status), sem mexer no foco. */
@@ -737,12 +737,12 @@ function applyModelAvailability(select: HTMLSelectElement, host: string | null):
     if (opt.value === "ollama-local") {
       const o = ollamaNoMenu(active()?.model === "ollama-local");
       opt.hidden = !o.mostrar; opt.disabled = !o.disponivel;
-      opt.textContent = `${o.texto}${o.disponivel ? "" : " · não existe nesta máquina"}`;
+      opt.textContent = `${o.texto}${o.disponivel ? "" : SEM_MODO}`;
       continue;
     }
     const off = avail !== undefined && avail.length > 0 && !avail.includes(opt.value);
     opt.disabled = off;
-    opt.textContent = `${opt.textContent?.replace(/ · não existe nesta máquina$/, "") ?? opt.value}${off ? " · não existe nesta máquina" : ""}`;
+    opt.textContent = `${opt.textContent?.replace(SEM_MODO_RE, "") ?? opt.value}${off ? SEM_MODO : ""}`;
   }
 }
 
@@ -755,7 +755,7 @@ function paintStatus(host: string | null): void {
   const st = host === null ? undefined : hostStatus.get(host);
   if (st === undefined) { statusPill.hidden = true; sidebarStatus.hidden = true; return; }
   statusPill.hidden = false;
-  statusPill.textContent = st.state === "degraded" ? `túnel instável: ${st.detail}` : st.detail;
+  statusPill.textContent = st.state === "degraded" ? `conexão instável: ${st.detail}` : st.detail;
   statusPill.className = `pill ${st.state === "ready" ? "pill-on" : st.state === "error" ? "pill-off" : "pill-neutral"}`;
   // Verde não precisa aparecer: o bloco na base da lista só abre quando há algo a resolver.
   sidebarStatus.hidden = !(st.state === "error" || st.state === "degraded");
@@ -1136,7 +1136,7 @@ function paintMini(): void {
 /** Botão e menu "Modos do agente", espelhando o <select> escondido (que continua sendo a fonte do valor). */
 function paintModeButton(): void {
   const cur = modelSelect.selectedOptions[0];
-  const text = cur?.textContent?.replace(/ · não existe nesta máquina$/, "") ?? modelSelect.value;
+  const text = cur?.textContent?.replace(SEM_MODO_RE, "") ?? modelSelect.value;
   // O botão é só o mascote na cor do modo (o mesmo ícone e a mesma cor do toast de troca).
   const tpl = $<HTMLTemplateElement>("intro-mascot-tpl");
   const icon = (tpl.content.firstElementChild as SVGSVGElement).cloneNode(true) as SVGSVGElement;
@@ -1144,7 +1144,7 @@ function paintModeButton(): void {
   modeIcon.replaceChildren(icon);
   // A cor do modo vive no anel do botão; o mascote fica na cor do texto, para contrastar no escuro.
   modeBtn.style.setProperty("--hue", String(matizDoModelo(modelSelect.value)));
-  modeBtn.title = `Modo do agente nesta conversa: ${text}`;
+  modeBtn.title = `Como o seu bot trabalha nesta conversa: ${text}`;
   modeBtn.setAttribute("aria-label", modeBtn.title); // o botão é só o mascote: sem isto o leitor de tela diz "botão"
   modeBtn.disabled = modelSelect.disabled;
 }
@@ -1152,10 +1152,11 @@ function paintModeMenu(): void {
   modeList.replaceChildren();
   for (const opt of modelSelect.options) {
     if (opt.hidden) continue;
-    const label = (opt.textContent ?? opt.value).replace(/ · não existe nesta máquina$/, "");
+    const label = (opt.textContent ?? opt.value).replace(SEM_MODO_RE, "");
     const [name, ...rest] = label.split(" · ");
     const li = el("li", `mode-item${opt.disabled ? " off" : ""}${opt.value === modelSelect.value ? " current" : ""}`);
     li.setAttribute("role", "option");
+    li.dataset["modo"] = opt.value;
     li.append(el("span", "tick", opt.value === modelSelect.value ? "✓" : ""), el("span", "name", name ?? opt.value), el("span", "desc", rest.join(" · ")));
     if (!opt.disabled) li.addEventListener("click", () => { modelSelect.value = opt.value; modelSelect.dispatchEvent(new Event("change")); modeMenu.hidden = true; paintModeButton(); });
     modeList.appendChild(li);
@@ -1169,7 +1170,7 @@ let modeToastTimer: ReturnType<typeof setTimeout> | null = null;
 /** Toast de modo (shot "telegram-copy-link-toast"): sobe acima da caixa com mola, o mascote-ícone nasce girando na cor do modo e pisca, e sai descendo 2 s depois. */
 function showModeToast(model: string): void {
   const opt = [...modelSelect.options].find((o) => o.value === model);
-  const label = (opt?.textContent ?? model).replace(/ · não existe nesta máquina$/, "");
+  const label = (opt?.textContent ?? model).replace(SEM_MODO_RE, "");
   const [name, ...rest] = label.split(" · ");
   const tpl = $<HTMLTemplateElement>("intro-mascot-tpl");
   const icon = (tpl.content.firstElementChild as SVGSVGElement).cloneNode(true) as SVGSVGElement;
@@ -1284,9 +1285,9 @@ function buildPaletteItems(): PaletteItem[] {
   const cur = active();
   add({ id: "a:new", kind: "action", label: "Nova conversa", detail: "Cmd+N" }, async () => { await newTab(); });
   add({ id: "a:settings", kind: "action", label: "Configurações" }, () => settingsBtn.click());
-  add({ id: "a:acervo", kind: "action", label: "Acervo: biblioteca de skills", detail: ACERVO_SKILLS.length === 0 ? "vazio por enquanto" : `${ACERVO_SKILLS.length} skills; instalar é pedir ao agente`, keywords: ["acervo", "skills", "biblioteca", "instalar"] }, () => openPage(acervoPage));
-  if (gmailPage !== null) { const g = gmailPage; add({ id: "a:gmail", kind: "action", label: "E-mail", detail: `seus e-mails da Conta Google da máquina, dentro do meu-bot: ler, buscar e mandar para a lixeira${caps.planoExigido === "free" ? " (Pro)" : ""}`, keywords: ["e-mail", "email", "correio", "gmail", "caixa", "mensagens", "google"] }, () => g.open()); }
-  add({ id: "a:atividade", kind: "action", label: "Atividade do agente", detail: "o que o modo agente roda nesta máquina, ao vivo", keywords: ["atividade", "agente", "ferramentas", "comandos", "log"] }, () => { openPage(activityPage(), true); });
+  add({ id: "a:acervo", kind: "action", label: "Acervo: o que o seu bot sabe fazer", detail: ACERVO_SKILLS.length === 0 ? "vazio por enquanto" : `${ACERVO_SKILLS.length} skills; instalar é pedir a ele`, keywords: ["acervo", "skills", "biblioteca", "instalar"] }, () => openPage(acervoPage));
+  if (gmailPage !== null) { const g = gmailPage; add({ id: "a:gmail", kind: "action", label: "E-mail", detail: `os e-mails da sua Conta Google, dentro do meu-bot: ler, buscar e mandar para a lixeira${caps.planoExigido === "free" ? " (Pro)" : ""}`, keywords: ["e-mail", "email", "correio", "gmail", "caixa", "mensagens", "google"] }, () => g.open()); }
+  add({ id: "a:atividade", kind: "action", label: "Atividade do agente", detail: "o que o seu bot está fazendo, ao vivo", keywords: ["atividade", "agente", "ferramentas", "comandos", "log"] }, () => { openPage(activityPage(), true); });
   add({ id: "a:split-vazia", kind: "action", label: "Nova coluna vazia", detail: "a próxima página que você abrir entra nela", keywords: ["coluna", "dividir", "vazia", "split", "tela"] }, () => splitColunaVazia());
   add({ id: "a:split", kind: "action", label: splitLabel(splitPages.at(-1)?.title ?? null, (pageActive ?? [...pages.values()].filter((p) => p.tabEl !== null).at(-1))?.title ?? null), detail: "Cmd+\\ · conversa à esquerda, página à direita", keywords: ["dividir", "split", "lado a lado", "tela"] }, () => toggleSplit());
   if (navPage !== null && navAccess === "ok") add({ id: "a:favs", kind: "action", label: navFavsShown ? "Navegador: esconder a barra de favoritos" : "Navegador: mostrar a barra de favoritos", detail: "Cmd+Shift+F", keywords: ["favoritos", "barra", "bookmarks", "navegador"] }, () => toggleFavsBar());
@@ -1303,7 +1304,7 @@ function buildPaletteItems(): PaletteItem[] {
   add({ id: "a:zoom-in", kind: "action", label: "Aumentar zoom da janela", detail: "Cmd+= (fora da página do Navegador)", keywords: ["zoom", "ampliar", "maior", "aumentar", "fonte"] }, () => zoomWindow({ action: "step", delta: 1 }));
   add({ id: "a:zoom-out", kind: "action", label: "Diminuir zoom da janela", detail: "Cmd+-", keywords: ["zoom", "reduzir", "menor", "diminuir", "fonte"] }, () => zoomWindow({ action: "step", delta: -1 }));
   add({ id: "a:zoom-reset", kind: "action", label: "Restaurar zoom da janela (100%)", detail: "Cmd+0", keywords: ["zoom", "restaurar", "100", "tamanho real"] }, () => zoomWindow({ action: "reset" }));
-  add({ id: "a:claude-login", kind: "action", label: "Entrar no Claude Code nesta máquina", detail: "tutorial 1: link no navegador + código", keywords: ["login", "claude", "deslogado", "entrar"] }, () => enterClaude());
+  add({ id: "a:claude-login", kind: "action", label: "Entrar no Claude Code", detail: "tutorial 1: link no navegador + código", keywords: ["login", "claude", "deslogado", "entrar"] }, () => enterClaude());
   add({ id: "a:whatsapp", kind: "action", label: "WhatsApp: estado e pareamento por QR", detail: waStatus?.present ? (waStatus.connected ? `conectado · ${fmtPhone(waStatus.number)}` : "desconectado") : "só em máquinas com Hermes, OpenClaw ou PicoClaw", keywords: ["whatsapp", "qr", "parear", "hermes", "openclaw", "picoclaw"] }, async () => { await refreshWhatsapp(); if (waStatus?.present) openWhatsapp(); else { const tab = active(); if (tab !== null) addNotice(tab, "Esta máquina não tem agente com WhatsApp (Hermes, OpenClaw ou PicoClaw).", "warn"); } });
   add({ id: "a:tailscale-off", kind: "action", label: "Tailscale: desligar verificação do SSH", detail: "edita a política do tailnet: check → accept", keywords: ["tailscale", "ssh", "check", "verificação"] }, async () => {
     const r = await window.meuBot.disableTailscaleCheck();
@@ -1566,7 +1567,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
     const first = restored.messages.find((m) => m.role === "user");
     if (first !== undefined) setTitle(tab, first.content);
   } else if (restored?.fromWhatsapp === undefined) {
-    addNotice(tab, host === "local" ? "Nova conversa neste Mac. Suas mensagens vão pro backend local, que roda o Claude Code daqui por baixo." : `Nova conversa na máquina ${hostLabel(host)}. Suas mensagens vão pro backend dela, que roda o Claude Code por baixo.`);
+    addNotice(tab, textoNovaConversa(host === "local" ? null : hostLabel(host), nesteComputador()));
   }
   if (restored?.title !== undefined && restored.title !== "") applyCustomTitle(tab, restored.title);
   return tab;
@@ -1663,7 +1664,7 @@ const acervoPage = definePage("acervo", "Acervo", $<HTMLElement>("acervo-panel")
   }
   if (objectiveState?.available === true) {
     acervoList.append(el("div", "tut-group", `Skills do agente do WhatsApp em ${hostLabel(windowHost)}`));
-    if (machine.length === 0) acervoList.append(el("div", "acervo-empty", "O agente desta máquina ainda não tem skills no workspace. O tutorial 7 cria a primeira: o objetivo dele no WhatsApp."));
+    if (machine.length === 0) acervoList.append(el("div", "acervo-empty", "O agente do WhatsApp ainda não tem skills próprias. O tutorial 7 cria a primeira: o objetivo dele no WhatsApp."));
     for (const sk of machine) {
       const info = el("div", "grow");
       info.append(el("strong", "", sk.objective ? `${sk.name} · objetivo do WhatsApp` : sk.name), el("span", "", sk.description !== "" ? sk.description : "sem descrição"));
@@ -1678,7 +1679,7 @@ const acervoPage = definePage("acervo", "Acervo", $<HTMLElement>("acervo-panel")
     }
   }
   if (ACERVO_SKILLS.length === 0 && machine.length === 0 && objectiveState?.available !== true) {
-    acervoList.append(el("div", "acervo-empty", "Nenhuma skill no acervo ainda. As mais usadas vão entrar aqui, cada uma com instalação pelo agente da máquina."));
+    acervoList.append(el("div", "acervo-empty", "Nenhuma skill no acervo ainda. As mais usadas vão entrar aqui; para instalar, é só pedir ao seu bot."));
   }
   if (ACERVO_SKILLS.length > 0) {
     const head = el("div", "tut-group", "Biblioteca do meu-bot ");

@@ -53,13 +53,24 @@ export const etiquetaPro = (planoExigido: string, acesso: string | null): string
 /** O que a linha do Navegador mostra à direita: as abas abertas; sem nenhuma, a etiqueta do plano (ou nada). */
 export const contagemNavegador = (abas: number, etiqueta: string): string => (abas <= 0 ? etiqueta : abas === 1 ? "1 aba" : `${abas} abas`);
 
-const TECLAS = "(Enter envia, Shift+Enter quebra linha)";
 /**
- * Texto de exemplo da caixa de mensagem, conforme a janela: "na VM" era mentira na janela deste computador. `host`
- * vazio = a janela ainda não disse de quem é (antes do window:info): fica o texto neutro, o mesmo do HTML.
- * `neste` é "neste Mac" ou "neste Windows" (lib/plataforma.ts).
+ * Texto de exemplo da caixa de mensagem, em língua de quem conversa: sem "rodar um comando na máquina" e sem a lista
+ * de teclas (Enter envia, como em todo app de mensagem; a folha de atalhos tem o resto). `host` vazio = a janela ainda
+ * não disse de quem é (antes do window:info): fica o texto neutro, o mesmo do HTML. `neste` é "neste Mac" ou
+ * "neste Windows" (lib/plataforma.ts): só na janela do próprio computador vale dizer onde a tarefa acontece.
  */
 export function placeholderDaCaixa(host: string, neste: string = "neste Mac"): string {
-  const onde = host === "" ? "" : host === "local" ? ` ${neste}` : " na máquina";
-  return `Pergunte algo ou peça pra rodar um comando${onde}… ${TECLAS}`;
+  return `Pergunte algo ou peça uma tarefa${host === "local" ? ` ${neste}` : ""}…`;
+}
+
+/** Sufixo do modo que o bot desta janela não oferece, na lista de modos (e a expressão que o tira de volta). */
+export const SEM_MODO = " · não disponível aqui";
+export const SEM_MODO_RE = / · não disponível aqui$/;
+
+/**
+ * O aviso que abre uma conversa nova: com quem a pessoa está falando, sem "backend" nem "Claude Code por baixo".
+ * `bot` null = a janela é do próprio computador (`neste` = "neste Mac" / "neste Windows").
+ */
+export function textoNovaConversa(bot: string | null, neste: string = "neste Mac"): string {
+  return bot === null ? `Nova conversa. O seu bot responde daqui, ${neste}.` : `Nova conversa com o seu bot (${bot}).`;
 }

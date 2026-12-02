@@ -27,5 +27,5 @@ export function rotuloDoModelo(modelo: string | null): string {
  */
 export function modoOllama(e: ModoOllamaEntrada): ModoOllama {
   const disponivel = e.oferecido && e.instalado && e.modelo !== null;
-  return { mostrar: e.oferecido || e.emUso, disponivel, texto: `ollama-local · ${rotuloDoModelo(e.modelo)} no Ollama ${e.remoto === true ? "desta máquina, grátis" : "deste Mac, grátis e sem internet"}` };
+  return { mostrar: e.oferecido || e.emUso, disponivel, texto: `Modo grátis · ${rotuloDoModelo(e.modelo)} no Ollama ${e.remoto === true ? "do computador do bot" : "deste Mac, sem internet"}` };
 }

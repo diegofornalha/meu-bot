@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resumoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa } from "../../dist/renderer/lib/casca.js";
+import { resumoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
 
 const ler = (arquivo) => readFileSync(new URL(`../../src/renderer/${arquivo}`, import.meta.url), "utf8");
 const l = (visivel, pronto) => ({ visivel, pronto });
@@ -55,10 +55,10 @@ test("linha do Navegador: abas abertas; sem nenhuma, a etiqueta do plano", () =>
 });
 
 test("texto de exemplo da caixa segue a janela", () => {
-  assert.match(placeholderDaCaixa("local"), /comando neste Mac… \(Enter envia/);
-  assert.match(placeholderDaCaixa("local", "neste Windows"), /comando neste Windows…/);
-  assert.match(placeholderDaCaixa("grokbot-1"), /comando na máquina…/);
-  assert.doesNotMatch(placeholderDaCaixa("local"), /VM/);
+  assert.equal(placeholderDaCaixa("local"), "Pergunte algo ou peça uma tarefa neste Mac…");
+  assert.equal(placeholderDaCaixa("local", "neste Windows"), "Pergunte algo ou peça uma tarefa neste Windows…");
+  assert.equal(placeholderDaCaixa("grokbot-1"), "Pergunte algo ou peça uma tarefa…");
+  assert.doesNotMatch(placeholderDaCaixa("grokbot-1"), /VM|máquina|comando|Enter/);
   // Antes de a janela dizer de quem é: o mesmo texto neutro que o HTML traz.
   assert.ok(ler("index.html").includes(`placeholder="${placeholderDaCaixa("")}"`));
 });
@@ -78,4 +78,19 @@ test("o grupo Agente guarda as três linhas de estado, com os ids de sempre, den
 test("os dois botões redondos da caixa têm nome para leitor de tela", () => {
   const html = ler("index.html");
   for (const id of ["mode-btn", "list-mode-btn"]) assert.match(html, new RegExp(`<button[^>]*id="${id}"[^>]*aria-label="[^"]+"`));
+});
+
+test("a janela fala a língua de quem conversa: sem jargão nos textos fixos nem nos avisos da conversa", () => {
+  const html = ler("index.html");
+  // Fora das Configurações (onde "Avançado" e "Controle externo" guardam os termos de quem dá suporte ou programa).
+  const casca = html.slice(0, html.indexOf('id="settings-dialog"')) + html.slice(html.indexOf("</dialog>", html.indexOf('id="settings-dialog"')));
+  const visivel = [...casca.matchAll(/(?:title|placeholder|aria-label)="([^"]*)"|>([^<>{}]+)</g)].map((m) => m[1] ?? m[2] ?? "").join("\n");
+  for (const termo of [/bypass/i, /chat puro/i, /\bbackend\b/i, /\bSSH\b/, /\bVM\b/, /\bdevices?\b/i]) assert.doesNotMatch(visivel, termo);
+  // Dica de tecla só onde a linha já é de quem programa (o Terminal); o resto está na folha de atalhos.
+  const comTecla = [...casca.matchAll(/<[^>]*title="[^"]*\b(?:Cmd|Ctrl)\+[^"]*"[^>]*>/g)].map((m) => m[0]).filter((t) => !t.includes('id="terminal-line"'));
+  assert.deepEqual(comTecla, []);
+  assert.equal(textoNovaConversa(null), "Nova conversa. O seu bot responde daqui, neste Mac.");
+  assert.equal(textoNovaConversa(null, "neste Windows"), "Nova conversa. O seu bot responde daqui, neste Windows.");
+  assert.equal(textoNovaConversa("box-1"), "Nova conversa com o seu bot (box-1).");
+  assert.equal(`Agente${SEM_MODO}`.replace(SEM_MODO_RE, ""), "Agente");
 });

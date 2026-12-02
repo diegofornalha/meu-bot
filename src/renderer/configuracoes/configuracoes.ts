@@ -99,15 +99,15 @@ async function loadLicensePanel(): Promise<void> {
   const bloco = blocoConta();
   if (ctx.windowHost === "local") { licenseSum.textContent = contaTxt; licenseBody.replaceChildren(bloco); return; }
   const view = await ctx.refreshLicense();
-  if (view === null) { licenseSum.textContent = `${contaTxt} · plano e devices`; licenseBody.replaceChildren(bloco, el("p", "hint strong-hint", "Licença desta máquina"), el("p", "hint", "A máquina ainda não tem o backend novo: reinstale o backend para ver o plano e os devices.")); return; }
+  if (view === null) { licenseSum.textContent = `${contaTxt} · plano e aparelhos`; licenseBody.replaceChildren(bloco, el("p", "hint strong-hint", "Licença deste bot"), el("p", "hint", "A máquina ainda não tem o backend novo: reinstale o backend para ver o plano e os devices.")); return; }
   const l = view.license;
-  licenseSum.textContent = `${contaTxt} · ${l.plan === "pro" ? "Pro" : "Free"} · ${view.devices.length} device${view.devices.length === 1 ? "" : "s"}`;
+  licenseSum.textContent = `${contaTxt} · ${l.plan === "pro" ? "Pro" : "Free"} · ${view.devices.length} aparelho${view.devices.length === 1 ? "" : "s"}`;
   const ul = el("ul", "admin-health");
   for (const line of licenseSummary(view, Date.now(), ctx.caps.addons)) ul.append(el("li", line.ok === null ? "" : line.ok ? "ok" : "bad", line.text));
   const devs = el("ul", "admin-health");
   for (const d of view.devices) { const dl = deviceLine(d); devs.append(el("li", d.status === "pending" ? "bad" : "ok", d.status === "pending" ? `${dl.text} · pedido enviado ao admin` : dl.text)); }
-  if (view.devices.length === 0) devs.append(el("li", "", "Nenhum device ainda."));
-  licenseBody.replaceChildren(bloco, el("p", "hint strong-hint", "Licença desta máquina"), ul, el("p", "hint strong-hint", "Seus devices"), devs);
+  if (view.devices.length === 0) devs.append(el("li", "", "Nenhum aparelho ainda."));
+  licenseBody.replaceChildren(bloco, el("p", "hint strong-hint", "Licença deste bot"), ul, el("p", "hint strong-hint", "Seus aparelhos"), devs);
 }
 async function loadAlertPrefs(): Promise<void> {
   void loadLicensePanel();

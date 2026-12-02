@@ -29,14 +29,14 @@ export const ONBOARD_STEPS: readonly OnboardStep[] = [
  * `loggedIn` null = não deu para saber (ex.: este Mac): segue como logado.
  */
 export function welcomeMessage(machine: string, loggedIn: boolean | null): string {
-  const head = `**Bem-vindo ao meu-bot.** Esta conversa roda na máquina **${machine}**: o agente de lá lê, escreve e executa por você.`;
+  const head = `**Bem-vindo ao meu-bot.** Você está falando com o seu bot (**${machine}**): ele lê, escreve e faz as tarefas por você.`;
   if (loggedIn === false) {
-    return `${head}\n\nPara o agente responder, falta **entrar no Claude Code** desta máquina: é o **tutorial 1**. O link abre no navegador e você cola o código no passo 1; leva um minuto.`;
+    return `${head}\n\nPara ele responder, falta **entrar no Claude Code**: é o **tutorial 1**. O link abre no navegador e você cola o código no passo 1; leva um minuto.`;
   }
   return [
     head, "",
     "Algumas ideias para começar:",
-    "- \"O que tem nesta máquina?\"",
+    "- \"O que você consegue fazer por mim?\"",
     "- \"Resuma o que mudou no projeto hoje.\"",
     "- Conectar o WhatsApp: **Tutoriais**, na lateral.",
     "",
@@ -108,7 +108,7 @@ export const AI_NONE_INFO = {
 } as const;
 
 /** "Não tenho nenhuma" quando o modo grátis (tutorial 16) existe nesta janela: leva direto à instalação. */
-export const AI_NONE_GRATIS: AiChoiceOption = { id: "nenhuma", title: "Não tenho nenhuma", text: "Comece de graça: eu instalo um modelo que roda na própria máquina. Dá para assinar o Claude depois." };
+export const AI_NONE_GRATIS: AiChoiceOption = { id: "nenhuma", title: "Não tenho nenhuma", text: "Comece de graça: eu instalo um modelo que roda no próprio computador. Dá para assinar o Claude depois." };
 
 /** As opções com o texto certo do "Não tenho nenhuma" (com o modo grátis, ele instala; sem, mostra como assinar). */
 export const comModoGratis = (opcoes: readonly AiChoiceOption[], gratis: boolean): readonly AiChoiceOption[] =>

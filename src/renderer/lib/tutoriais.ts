@@ -677,7 +677,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "resposta", title: "Ver o modo grátis responder", target: "chat",
-        text: "Vá para a conversa: ela muda para o ollama-local e manda uma mensagem. A resposta vem do modelo instalado na máquina, e a pill do túnel mostra \"respondeu ollama-local\".",
+        text: "Vá para a conversa: ela muda para o Modo grátis (ollama-local) e manda uma mensagem. A resposta vem do modelo instalado na máquina, e a pill do túnel mostra \"respondeu ollama-local\".",
         done: (_st, f, c) => c.ollama.status?.pronto === true && f.ollamaReplied,
       },
     ],
