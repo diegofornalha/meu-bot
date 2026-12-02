@@ -102,6 +102,32 @@ os.makedirs(os.path.dirname(f), exist_ok=True)
 tmp = f + ".tmp"; json.dump(c, open(tmp, "w"), indent=2); os.replace(tmp, f)
 PY
 
+# OpenClaw de antes (2026.6 e anteriores) guarda a voz em `messages.tts` e recusa a chave `tts` na raiz ("Config
+# validation failed: <root>: Unrecognized key: tts"). Com uma voz já configurada lá, por quem montou a máquina, só o modo
+# muda (off, inbound, always), direto no arquivo, que o gateway relê sozinho; a voz dela fica como está.
+ANTIGA=$(python3 - <<'PY' 2>/dev/null || true
+import json, os
+try: c = json.load(open(os.path.expanduser("~/.openclaw/openclaw.json")))
+except Exception: raise SystemExit
+t = (c.get("messages") or {}).get("tts")
+if not c.get("tts") and isinstance(t, dict) and t.get("provider"): print(t.get("provider"))
+PY
+)
+if [ -n "$ANTIGA" ]; then
+  python3 - "$MODE" <<'PY'
+import json, os, sys
+f = os.path.realpath(os.path.expanduser("~/.openclaw/openclaw.json")); c = json.load(open(f))
+c["messages"]["tts"]["auto"] = sys.argv[1]
+tmp = f + ".tmp"; json.dump(c, open(tmp, "w"), ensure_ascii=False, indent=2); os.chmod(tmp, 0o600); os.replace(tmp, f)
+PY
+  case "$MODE" in
+    off) echo "pronto: o agente responde só em texto" ;;
+    inbound) echo "pronto: o agente responde em áudio quando recebe áudio, com a voz que já estava configurada no OpenClaw desta máquina ($ANTIGA)" ;;
+    *) echo "pronto: toda resposta do agente vira áudio, com a voz que já estava configurada no OpenClaw desta máquina ($ANTIGA)" ;;
+  esac
+  exit 0
+fi
+
 if [ "$MODE" = off ]; then
   if openclaw config get tts.provider 2>/dev/null | grep -q tts-local-cli; then
     openclaw config set tts.auto '"off"' --strict-json >/dev/null
