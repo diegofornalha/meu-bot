@@ -1,0 +1,11 @@
+/** Preload da janela Contas do meu-bot-admin (main/admin/contas-janela.ts): só os canais dela. */
+import { contextBridge, ipcRenderer } from "electron";
+import type { ContasJanelaApi } from "../shared/ipc";
+
+const api: ContasJanelaApi = {
+  listar: () => ipcRenderer.invoke("contas:listar", {}),
+  abrirConsole: (contaId: string) => ipcRenderer.invoke("contas:console", { contaId }),
+  abrirStaging: () => ipcRenderer.invoke("contas:staging", {}),
+};
+
+contextBridge.exposeInMainWorld("contasAdmin", api);

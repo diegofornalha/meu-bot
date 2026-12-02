@@ -218,5 +218,22 @@ export interface ProdutosJanelaApi {
   exportar(nome: string): Promise<{ json: string; checklist: string[] }>;
   catalogo(): Promise<ProdutosCatalogo>;
 }
+/** Um computador onde a pessoa abre o app com a conta, como a janela Contas do admin o mostra. `apps`: "meu-bot 1.3.0, …". */
+export interface ContaAdminDevice { id: string; name: string; platform: string; user: string; status: "active" | "pending"; lastSeen: string | null; apps: string }
+/**
+ * Uma conta na janela Contas do meu-bot-admin-gestao (GET /admin/visao, reduzida ao que a tela usa). `maquinas`: quantas
+ * máquinas do agente usam a licença dela; `maquinasIds`: os uuids das vinculadas e das vistas/atribuídas (vazio numa API
+ * publicada antes deles); `deviceLimit` null = sem limite (super admin).
+ */
+export interface ContaAdminResumo { id: string; email: string; nome: string | null; plano: string; admin: "super" | "admin" | null; criadaEm: string; devices: ContaAdminDevice[]; deviceLimit: number | null; maquinas: number; maquinasIds: string[]; pedidos: number }
+/** `ambiente`: de qual API a lista veio. O admin estável lê a produção; as contas de quem usa um app de staging ficam na de teste. */
+export type VisaoContasAdmin = { estado: "ok"; contas: ContaAdminResumo[]; lidaEm: string; ambiente: "estavel" | "staging" } | { estado: "sem-resposta"; motivo: string };
+/** A janela Contas do meu-bot-admin (window.contasAdmin): lê a lista e abre a ficha de uma conta no console. */
+export interface ContasJanelaApi {
+  listar(): Promise<VisaoContasAdmin>;
+  abrirConsole(contaId: string): Promise<void>;
+  /** Abre no navegador os devices do console de staging (as contas de teste não vêm na lista do admin estável). */
+  abrirStaging(): Promise<void>;
+}
 /** Resultado de atribuir (ou desfazer) uma máquina a uma conta pela gestão. `conta`: a conta que a API achou pelo e-mail. */
 export type AtribuirMaquinaResultado = { ok: true; conta: { email: string; nome: string | null } | null } | { ok: false; erro: string };

@@ -98,6 +98,8 @@ export interface PickerAdminApi {
   supportRemove(alias: string, force: boolean): Promise<{ people: SupportPerson[]; cleared: number; detail: string }>;
   /** meu-bot-admin: abre (ou traz para a frente) a janela Produtos, onde um MVP nasce. */
   produtosAbrir(): Promise<void>;
+  /** Abre a janela Contas do admin (toda conta, com ou sem máquina, por sistema). */
+  contasAbrir(): Promise<void>;
   /**
    * meu-bot-admin: "Nova VPS": leva uma VPS recém-criada (chave deste Mac já cadastrada no painel) ao fluxo: alias root
    * no ~/.ssh/config, pessoa na lista, Preparar máquina, primeiro usuário. Progresso em `picker:vps-nova-progresso`.

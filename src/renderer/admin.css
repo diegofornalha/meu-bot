@@ -95,6 +95,13 @@ body.produtos-janela { display: flex; flex-direction: column; height: 100%; }
    mouse ali; sem isto a lista não rolava. O cabeçalho continua arrastando a janela. */
 body.produtos-janela .produtos-box { flex: 1; min-height: 0; max-height: none; overflow: auto; display: flex; flex-direction: column; padding: 4px 20px 20px; -webkit-app-region: no-drag; }
 body.produtos-janela .head .add-actions { margin-top: 8px; }
+/* Janela Contas (contas.html): a mesma moldura da Produtos; as abas e a busca ficam fixas acima da tabela, que rola. */
+body.contas-janela #ct-busca { margin: 8px 20px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; -webkit-app-region: no-drag; }
+body.contas-janela .pk-tipos { -webkit-app-region: no-drag; }
+body.contas-janela .produtos-box { padding-top: 10px; }
+.contas-tabela td { padding: 6px; }
+.contas-tabela .btn { white-space: nowrap; }
+.contas-tabela td:nth-child(2), .contas-tabela td:nth-child(4) { white-space: nowrap; }
 /* "Mais detalhes" do formulário de MVP (produtos-page.ts): fechado por padrão. */
 .produtos-mais { display: flex; flex-direction: column; gap: 8px; }
 .produtos-mais > summary { cursor: pointer; color: var(--muted); font-size: 13px; }

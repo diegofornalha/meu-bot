@@ -1,0 +1,101 @@
+/**
+ * Variante: admin. A vista da janela Contas do meu-bot-admin-gestao: toda conta que a API conhece, com ou sem máquina
+ * do agente, separada por sistema do computador onde a pessoa abre o app. É onde aparece quem só tem o app (por
+ * exemplo no Windows) e nunca entrou na lista de suporte, que é de máquinas alcançáveis por SSH. Liberar plano,
+ * cortesia ou device continua no console: "Console ↗" leva à ficha da conta. Fábrica com dependências
+ * explícitas, como produtos-page.ts; as regras ficam em lib/contas-admin-view.ts.
+ */
+import type { ContaAdminResumo, ContasJanelaApi, VisaoContasAdmin } from "../../shared/ipc";
+import { el } from "../lib/dom.js";
+import { ipcErrorText } from "../lib/ipc-error.js";
+import { agoText, timeAgo } from "../lib/admin-view.js";
+import { ABAS_CONTAS, contarContas, deviceTexto, filtrarContas, quantasMaquinas, semMaquina, usoDeDevices, type AbaContas } from "../lib/contas-admin-view.js";
+
+export interface ContasViewDeps {
+  /** Onde a tabela é pintada. */
+  container: HTMLElement;
+  abasEl: HTMLElement;
+  buscaEl: HTMLInputElement;
+  /** "lido há 2 min", ou o que impediu a leitura. */
+  statusEl: HTMLElement;
+  api: ContasJanelaApi;
+}
+/** De quanto em quanto a lista é relida com a janela visível (o mesmo passo da caixa de entrada do suporte). */
+const RELER_MS = 60_000;
+
+export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<void> } {
+  let visao: VisaoContasAdmin | null = null;
+  let aba: AbaContas = "todos";
+  let lendo = false;
+  let aviso: string | null = null;
+
+  function pintarAbas(contas: readonly ContaAdminResumo[]): void {
+    const n = contarContas(contas);
+    deps.abasEl.replaceChildren();
+    for (const [id, rotulo] of ABAS_CONTAS) {
+      const b = el("button", id === aba ? "on" : "", rotulo); b.type = "button"; b.setAttribute("role", "tab"); b.dataset["aba"] = id;
+      b.setAttribute("aria-selected", String(id === aba));
+      b.append(el("span", "n", String(n[id])));
+      b.addEventListener("click", () => { aba = id; pintar(); });
+      deps.abasEl.append(b);
+    }
+  }
+  function linha(c: ContaAdminResumo): HTMLTableRowElement {
+    const tr = el("tr");
+    // A janela é estreita (a largura da de uma máquina): plano, papel e pedidos vão sob o nome, não em colunas próprias.
+    const quem = el("td"); quem.append(el("strong", "", c.nome ?? c.email)); if (c.nome !== null) quem.append(el("br"), el("span", "hint", c.email));
+    quem.append(el("br"), el("span", "hint", [c.plano, c.admin === "super" ? "super admin" : c.admin === "admin" ? "admin" : "", c.pedidos === 0 ? "" : c.pedidos === 1 ? "1 pedido aberto" : `${c.pedidos} pedidos abertos`].filter((x) => x !== "").join(" · ")));
+    const devices = el("td");
+    if (c.devices.length === 0) devices.append(el("span", "hint", "nenhum computador entrou ainda"));
+    for (const d of c.devices) {
+      const p = el("div", d.status === "pending" ? "notice-warn" : "", deviceTexto(d));
+      const visto = d.lastSeen === null ? "" : timeAgo(d.lastSeen);
+      p.append(el("span", "hint", `${d.status === "pending" ? " · pendente" : ""}${visto !== "" ? ` · ${visto}` : ""}`));
+      devices.append(p);
+    }
+    const maq = el("td", "", semMaquina(c) ? "sem máquina" : String(quantasMaquinas(c)));
+    if (semMaquina(c)) { maq.className = "hint"; maq.title = "Tem conta e nenhuma máquina do agente: não aparece na lista de suporte. Ela entra lá quando ligar o suporte numa máquina alcançável, ou quando você criar uma box e atribuir a esta conta (página Suporte da box)."; }
+    const acoes = el("td");
+    const abrir = el("button", "btn btn-ghost btn-small", "Console ↗"); abrir.type = "button";
+    abrir.title = "Abre o console na ficha desta conta: plano, limites, cortesias e devices";
+    abrir.addEventListener("click", () => {
+      abrir.disabled = true;
+      void deps.api.abrirConsole(c.id).catch((e: unknown) => { aviso = `Não abri o console: ${ipcErrorText(e)}`; pintar(); }).finally(() => { abrir.disabled = false; });
+    });
+    acoes.append(abrir);
+    tr.append(quem, el("td", "", usoDeDevices(c)), devices, maq, acoes);
+    return tr;
+  }
+  function pintar(): void {
+    const box = deps.container; box.replaceChildren();
+    if (visao === null) { deps.statusEl.textContent = "Lendo as contas…"; return; }
+    if (visao.estado !== "ok") { deps.abasEl.replaceChildren(); deps.statusEl.textContent = ""; box.append(el("p", "hint bad-hint", `Não deu para ler as contas: ${visao.motivo}.`)); return; }
+    pintarAbas(visao.contas);
+    deps.statusEl.textContent = `${visao.ambiente === "staging" ? "Staging" : "Produção"} · ${lendo ? "relendo… · " : ""}lido ${agoText(visao.lidaEm)}${visao.contas.length >= 500 ? " · só as 500 contas mais novas" : ""}`;
+    if (aviso !== null) box.append(el("p", "hint bad-hint", aviso));
+    // Produção e staging têm contas separadas. O admin estável só lê a produção: quem usa um app de staging (hoje, todo
+    // o Windows) tem a conta e o computador no ambiente de teste, que se vê no console de staging.
+    if (visao.ambiente === "estavel") {
+      const p = el("p", "hint", "Esta lista é a de produção. Quem usa um app de staging (hoje, todo o Windows) tem a conta no ambiente de teste, que não aparece aqui. ");
+      const st = el("button", "btn btn-ghost btn-small", "Devices no console de staging ↗"); st.type = "button";
+      st.addEventListener("click", () => { void deps.api.abrirStaging().catch((e: unknown) => { aviso = `Não abri o console de staging: ${ipcErrorText(e)}`; pintar(); }); });
+      p.append(st); box.append(p);
+    }
+    const contas = filtrarContas(visao.contas, aba, deps.buscaEl.value);
+    if (contas.length === 0) { box.append(el("p", "hint", visao.contas.length === 0 ? "Ninguém entrou ainda." : "Nenhuma conta nesta aba com essa busca.")); return; }
+    const t = el("table", "auditoria-tabela contas-tabela");
+    const cab = el("tr"); for (const h of ["Conta", "Devices", "Computadores", "Máquinas", ""]) cab.append(el("th", "", h)); t.append(cab);
+    for (const c of contas) t.append(linha(c));
+    box.append(t);
+  }
+  async function refresh(): Promise<void> {
+    if (lendo) return;
+    lendo = true; pintar();
+    try { visao = await deps.api.listar(); }
+    catch (e) { visao = { estado: "sem-resposta", motivo: ipcErrorText(e) }; }
+    finally { lendo = false; pintar(); }
+  }
+  deps.buscaEl.addEventListener("input", () => pintar());
+  setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, RELER_MS);
+  return { refresh };
+}

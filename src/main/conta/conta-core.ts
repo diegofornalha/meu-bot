@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import type { Canal } from "../app/variant-core";
-import type { ContaAddonPago, ContaDaPessoa, ContaDevice, ContaInfo, ContaMaquina, ContaOrg, ContaPerfil, AtribuirMaquinaResultado } from "../../shared/ipc";
+import type { ContaAddonPago, ContaAdminDevice, ContaAdminResumo, ContaDaPessoa, VisaoContasAdmin, ContaDevice, ContaInfo, ContaMaquina, ContaOrg, ContaPerfil, AtribuirMaquinaResultado } from "../../shared/ipc";
 import { DEVICE_ID_RE, parseLicense, UUID_RE } from "../licenca/licenca";
 
 /** Página de login e API, por canal: o staging nunca fala com a produção (conta e D1 separados). */
@@ -218,4 +218,49 @@ export function parseAtribuicao(status: number, corpo: unknown): AtribuirMaquina
   // 404 sem texto de erro, ou "rota desconhecida", é a rota que ainda não existe na API publicada.
   if (status === 404 && (typeof r?.erro !== "string" || r.erro === "rota desconhecida")) return { ok: false, erro: "a API da conta ainda não tem a atribuição de máquina (aguarda publicação)" };
   return { ok: false, erro: erroDaApi(status, corpo) };
+}
+
+// ---- Janela Contas do meu-bot-admin-gestao: a lista do admin (GET /admin/visao) reduzida ao que a tela usa.
+
+/** O selo do plano pela origem do Pro (`origemDoPro` da visão), como o console mostra (ROTULO_ORIGEM_PRO, admin-core.js). */
+const ROTULO_ORIGEM_PRO: Record<string, string> = { pago: "Pro pago", cortesia: "Pro cortesia", teste: "Pro em teste", organizacao: "Pro pela organização", super: "Pro", admin: "Pro (ajuste do admin)" };
+const ID_CONTA_RE = /^[A-Za-z0-9-]{1,40}$/;
+/** O caminho do console que abre a ficha de uma conta (`/account/plan/<id>`); null se o id não tem o formato. */
+export function caminhoDaFicha(contaId: unknown): string | null {
+  return typeof contaId === "string" && ID_CONTA_RE.test(contaId) ? `/account/plan/${contaId}` : null;
+}
+function parseDeviceDoAdmin(raw: unknown): ContaAdminDevice | null {
+  if (raw === null || typeof raw !== "object") return null;
+  const d = raw as Record<string, unknown>;
+  if (typeof d.id !== "string" || d.id === "") return null;
+  const texto = (v: unknown): string => (typeof v === "string" ? v.slice(0, 120) : "");
+  const apps = d.apps !== null && typeof d.apps === "object" ? Object.entries(d.apps as Record<string, unknown>).flatMap(([nome, x]) => { const v = x !== null && typeof x === "object" ? (x as Record<string, unknown>).version : null; return typeof v === "string" ? [`${nome.slice(0, 60)} ${v.slice(0, 40)}`] : []; }).join(", ") : "";
+  return { id: d.id.slice(0, 40), name: texto(d.name), platform: texto(d.platform), user: texto(d.user), status: d.status === "pending" ? "pending" : "active", lastSeen: iso(d.lastSeen), apps };
+}
+/**
+ * A resposta de `GET /admin/visao` para a janela Contas. Dado, nunca comando: conta sem id ou e-mail é pulada, texto é
+ * cortado, e `maquinasIds` só aceita uuid (API de antes deles: lista vazia, e a janela segue sem casar com o suporte).
+ */
+export function parseVisaoAdmin(status: number, corpo: unknown, ambiente: Canal, agora: number = Date.now()): VisaoContasAdmin {
+  const r = corpo !== null && typeof corpo === "object" ? (corpo as Record<string, unknown>) : null;
+  if (status !== 200) return { estado: "sem-resposta", motivo: status === 403 ? "esta conta não é de admin" : erroDaApi(status, corpo) };
+  if (r === null || !Array.isArray(r.contas)) return { estado: "sem-resposta", motivo: "a API da conta respondeu fora do formato" };
+  const contas = r.contas.flatMap((x: unknown): ContaAdminResumo[] => {
+    if (x === null || typeof x !== "object") return [];
+    const c = x as Record<string, unknown>;
+    if (typeof c.id !== "string" || !ID_CONTA_RE.test(c.id) || typeof c.email !== "string" || c.email === "") return [];
+    const lic = c.licenca !== null && typeof c.licenca === "object" ? (c.licenca as Record<string, unknown>) : {};
+    const origem = typeof c.origemDoPro === "string" ? ROTULO_ORIGEM_PRO[c.origemDoPro] : undefined;
+    const admin = c.admin === "super" ? "super" : c.admin === "admin" ? "admin" : null;
+    const numero = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+    return [{
+      id: c.id, email: c.email.slice(0, 200), nome: typeof c.nome === "string" && c.nome.trim() !== "" ? c.nome.trim().slice(0, 120) : null,
+      plano: origem ?? (lic.plan === "pro" ? "Pro" : "Free"), admin, criadaEm: iso(c.criadaEm) ?? "",
+      devices: (Array.isArray(c.devices) ? c.devices : []).flatMap((d: unknown) => { const p = parseDeviceDoAdmin(d); return p === null ? [] : [p]; }),
+      // O super admin não tem limite de devices (Pro sem prazo): o número gravado não diz nada.
+      deviceLimit: admin === "super" || typeof lic.deviceLimit !== "number" ? null : numero(lic.deviceLimit),
+      maquinas: numero(c.maquinas), maquinasIds: (Array.isArray(c.maquinasIds) ? c.maquinasIds : []).filter((m: unknown): m is string => typeof m === "string" && UUID_RE.test(m)), pedidos: numero(c.pedidos),
+    }];
+  });
+  return { estado: "ok", contas, lidaEm: new Date(agora).toISOString(), ambiente };
 }

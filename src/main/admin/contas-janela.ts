@@ -1,0 +1,57 @@
+/**
+ * Variante: admin. Janela Contas: toda conta que a API da conta conhece (GET /admin/visao), com ou sem máquina do
+ * agente. A lista do seletor é de máquinas alcançáveis por SSH; quem só tem o app num computador (um Windows sem VPS,
+ * por exemplo) não aparecia em lugar nenhum do admin. Abre pelo "◉ Contas" do seletor; uma janela só, no molde da
+ * Produtos (produtos-janela.ts). Só lê: liberar plano, cortesia ou device é no console, na ficha da conta.
+ */
+import { BrowserWindow, screen } from "electron";
+import path from "node:path";
+import { handleAdmin } from "../ipc/registry";
+import { caps } from "../app/variant";
+import { backgroundColor, MIN_WINDOW_WIDTH } from "../app/windows";
+import { pickerBounds } from "../maquina/picker";
+import { posicaoNoCanto } from "../app/janela-core";
+import { abrirConsole, abrirDevicesDeStaging, lerVisaoDoAdmin } from "../conta/conta";
+import { caminhoDaFicha } from "../conta/conta-core";
+
+let contasWin: BrowserWindow | null = null;
+const soDaJanela = (event: Electron.IpcMainInvokeEvent): void => {
+  if (contasWin === null || contasWin.isDestroyed() || event.sender !== contasWin.webContents) throw new Error("origem inválida");
+};
+
+/** Canais da janela (só ela chama). Uma vez, junto dos canais do seletor do admin. */
+export function registerContasIpc(): void {
+  handleAdmin("contas:listar", (event) => { soDaJanela(event); return lerVisaoDoAdmin(); });
+  handleAdmin("contas:console", async (event, payload: unknown) => {
+    soDaJanela(event);
+    const caminho = caminhoDaFicha((payload as { contaId?: unknown } | null)?.contaId);
+    if (caminho === null) throw new Error("conta fora do formato");
+    await abrirConsole(caminho);
+  });
+  handleAdmin("contas:staging", async (event) => { soDaJanela(event); await abrirDevicesDeStaging(); });
+}
+
+/** Abre a janela Contas, ou traz para a frente a que já está aberta. */
+export function showContas(): void {
+  if (contasWin !== null && !contasWin.isDestroyed()) { contasWin.show(); contasWin.focus(); return; }
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const seletor = pickerBounds();
+  const win = new BrowserWindow({
+    ...posicaoNoCanto(area, MIN_WINDOW_WIDTH, seletor === null ? [] : [seletor]), minWidth: 560, minHeight: 420, resizable: true,
+    title: `${caps().nome} · Contas`,
+    titleBarStyle: "hiddenInset",
+    backgroundColor: backgroundColor(),
+    webPreferences: {
+      preload: path.join(__dirname, "..", "..", "preload", "contas-preload.js"),
+      contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false,
+    },
+  });
+  // Zoom isolado em 100%, como a Produtos: o zoom da janela de uma pessoa (Cmd+=) não vaza para cá.
+  win.webContents.setZoomMode("isolated"); win.webContents.setZoomLevel(0);
+  contasWin = win;
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.on("page-title-updated", (e) => e.preventDefault());
+  win.on("closed", () => { if (contasWin === win) contasWin = null; });
+  void win.loadFile(path.join(__dirname, "..", "..", "renderer", "contas.html"));
+}
