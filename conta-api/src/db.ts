@@ -571,11 +571,14 @@ interface PedidoLinha { id: string; conta_id: string; tipo: string; detalhe: str
 export async function visaoAdmin(db: D1Database, busca: string, adminInicial: string, catalogo: readonly string[], comVendas = false, agora = agoraIso()): Promise<AdminVisao> {
   const like = `%${busca.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
   const contas = (await db.prepare("SELECT * FROM contas WHERE apagada_em IS NULL AND (?1 = '' OR email LIKE ?2 ESCAPE '\\' OR nome LIKE ?2 ESCAPE '\\' OR nome_proprio LIKE ?2 ESCAPE '\\' OR sobrenome LIKE ?2 ESCAPE '\\') ORDER BY criada_em DESC LIMIT 500").bind(busca, like).all<ContaLinha>()).results;
-  const [licencas, devices, maquinas, pedidosN, admins, pedidos, orgsLinhas] = await Promise.all([
+  const [licencas, devices, maquinas, pedidosN, maquinasIdsLinhas, admins, pedidos, orgsLinhas] = await Promise.all([
     db.prepare("SELECT * FROM licencas").all<LicencaLinha>(),
     db.prepare("SELECT * FROM devices ORDER BY last_seen DESC").all<DeviceLinha>(),
     db.prepare("SELECT conta_id, COUNT(*) AS n FROM maquinas WHERE conta_id IS NOT NULL GROUP BY conta_id").all<{ conta_id: string; n: number }>(),
     db.prepare("SELECT conta_id, COUNT(*) AS n FROM pedidos WHERE atendido_em IS NULL GROUP BY conta_id").all<{ conta_id: string; n: number }>(),
+    // Os uuids das máquinas de cada conta: as vinculadas (usam a licença dela) e as que ela abre pelo app ou que o admin
+    // atribuiu (maquinas_vistas). É por eles que o meu-bot-admin-gestao casa a conta com a pessoa do suporte.
+    db.prepare("SELECT conta_id, id FROM maquinas WHERE conta_id IS NOT NULL UNION SELECT conta_id, id FROM maquinas_vistas ORDER BY 1, 2").all<{ conta_id: string; id: string }>(),
     db.prepare("SELECT email, papel, criado_em FROM admins ORDER BY criado_em").all<{ email: string; papel: string; criado_em: string }>(),
     db.prepare("SELECT p.*, c.email, c.nome FROM pedidos p JOIN contas c ON c.id = p.conta_id WHERE p.atendido_em IS NULL ORDER BY p.criado_em DESC LIMIT 500").all<PedidoLinha>(),
     db.prepare("SELECT o.id, o.slug, o.nome, o.assentos, o.criada_em, c.email AS dona, (SELECT COUNT(*) FROM membros m WHERE m.org_id = o.id) AS membros FROM organizacoes o JOIN contas c ON c.id = o.dona_conta_id WHERE o.apagada_em IS NULL ORDER BY o.criada_em DESC LIMIT 500").all<{ id: string; slug: string; nome: string; assentos: number; criada_em: string; dona: string; membros: number }>(),
@@ -600,6 +603,8 @@ export async function visaoAdmin(db: D1Database, busca: string, adminInicial: st
   const devs = new Map<string, DeviceApi[]>();
   for (const d of devices.results) { const lista = devs.get(d.conta_id) ?? []; lista.push(deviceApi(d)); devs.set(d.conta_id, lista); }
   const maq = new Map(maquinas.results.map((m) => [m.conta_id, m.n]));
+  const maqIds = new Map<string, string[]>();
+  for (const m of maquinasIdsLinhas.results) { const lista = maqIds.get(m.conta_id) ?? []; lista.push(m.id); maqIds.set(m.conta_id, lista); }
   const ped = new Map(pedidosN.results.map((m) => [m.conta_id, m.n]));
   const adm = new Map(admins.results.map((a) => [a.email, a.papel === "super" ? "super" as const : "admin" as const]));
   // A licença de cada conta com a regra do super admin (licencaDoSuper), a mesma do app e do console; os add-ons pagos
@@ -614,7 +619,7 @@ export async function visaoAdmin(db: D1Database, busca: string, adminInicial: st
     const comCortesia = comProDeCortesia(gravada, cortesiasDe.get(c.id) ?? [], Date.parse(agora));
     return origemDoPro({ papel: adm.get(c.email) ?? null, licenca: comCortesia, pelaOrg: false, porCortesia: comCortesia !== gravada, pagou: pagaramPro.has(c.id), agoraMs: Date.parse(agora) });
   };
-  const resumo: AdminContaResumo[] = contas.map((c) => ({ id: c.id, email: c.email, nome: nomeExibicao(c), foto: c.foto, admin: adm.get(c.email) ?? null, criadaEm: c.criada_em, ...licencasDe(c), addonsPagos: pagos.get(c.id) ?? [], extrasPagos: extrasDe.get(c.id) ?? [], devices: devs.get(c.id) ?? [], maquinas: maq.get(c.id) ?? 0, maquinaLimite: limiteValido(lic.get(c.id)?.maquina_limit), orgLimite: limiteValido(lic.get(c.id)?.org_limit), pedidos: ped.get(c.id) ?? 0, cortesias: cortesiasDe.get(c.id) ?? [], encerramentos: encerramentosDe.get(c.id) ?? [], origemDoPro: origemNaVisao(c) }));
+  const resumo: AdminContaResumo[] = contas.map((c) => ({ id: c.id, email: c.email, nome: nomeExibicao(c), foto: c.foto, admin: adm.get(c.email) ?? null, criadaEm: c.criada_em, ...licencasDe(c), addonsPagos: pagos.get(c.id) ?? [], extrasPagos: extrasDe.get(c.id) ?? [], devices: devs.get(c.id) ?? [], maquinas: maq.get(c.id) ?? 0, maquinasIds: maqIds.get(c.id) ?? [], maquinaLimite: limiteValido(lic.get(c.id)?.maquina_limit), orgLimite: limiteValido(lic.get(c.id)?.org_limit), pedidos: ped.get(c.id) ?? 0, cortesias: cortesiasDe.get(c.id) ?? [], encerramentos: encerramentosDe.get(c.id) ?? [], origemDoPro: origemNaVisao(c) }));
   const todas = busca === "" ? resumo : (await db.prepare("SELECT id, email, criada_em FROM contas WHERE apagada_em IS NULL").all<{ id: string; email: string; criada_em: string }>()).results.map((c) => ({ id: c.id, licenca: licencasDe(c).licenca, devices: devs.get(c.id) ?? [] }));
   const totais = { contas: todas.length, pro: todas.filter((c) => c.licenca.plan === "pro").length, devicesPendentes: devices.results.filter((d) => d.status === "pending").length, pedidosAbertos: pedidos.results.length, orgs: orgs.length };
   const emails = new Set((await db.prepare("SELECT email FROM contas WHERE apagada_em IS NULL").all<{ email: string }>()).results.map((c) => c.email));
