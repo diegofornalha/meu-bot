@@ -221,7 +221,17 @@ export interface ProdutosJanelaApi {
   catalogo(): Promise<ProdutosCatalogo>;
 }
 /** Um computador onde a pessoa abre o app com a conta, como a janela Contas do admin o mostra. `apps`: "meu-bot 1.3.0, …". */
-export interface ContaAdminDevice { id: string; name: string; platform: string; user: string; status: "active" | "pending"; lastSeen: string | null; apps: string }
+/** O resumo do último diagnóstico que o app de um computador mandou à conta (o que a lista mostra sem abrir o conteúdo). */
+export interface DiagnosticoResumo { em: string | null; app: string; versao: string; /** Estado do "Este Windows"; null fora do Windows. */ wsl: string | null; /** O último preparo terminou bem; null = nunca rodou. */ preparoOk: boolean | null; erros: number }
+/** O conteúdo de um diagnóstico (GET /admin/contas/:id/devices/:device/diagnostico), já reduzido a texto curto. */
+export interface DiagnosticoLido {
+  app: string; em: string | null; versao: string; commit: string; origem: string; plataforma: string; arch: string; so: string; empacotado: boolean;
+  wsl: { estado: string; texto: string; preparo: { ok: boolean; estado: string; erro: string | null; log: string[] } | null } | null;
+  atualizacao: string | null; erros: string[];
+}
+export type DiagnosticosDoDevice = { estado: "ok"; diagnosticos: DiagnosticoLido[] } | { estado: "sem-resposta"; motivo: string };
+/** `diagnostico`: null = o app daquele computador nunca mandou (versão antiga, dados de uso desligados, ou API de antes dele). */
+export interface ContaAdminDevice { id: string; name: string; platform: string; user: string; status: "active" | "pending"; lastSeen: string | null; apps: string; diagnostico: DiagnosticoResumo | null }
 /**
  * Uma conta na janela Contas do meu-bot-admin-gestao (GET /admin/visao, reduzida ao que a tela usa). `maquinas`: quantas
  * máquinas do agente usam a licença dela; `maquinasIds`: os uuids das vinculadas e das vistas/atribuídas (vazio numa API
@@ -240,6 +250,8 @@ export interface ContasJanelaApi {
   abrirStaging(): Promise<void>;
   /** Abre a janela de suporte de uma pessoa da lista (pelo alias), como o "Abrir" do seletor. */
   abrirMaquina(alias: string): Promise<void>;
+  /** O que o app de um computador da conta contou por último (versão, sistema, "Este Windows", erros). */
+  lerDiagnostico(contaId: string, deviceId: string): Promise<DiagnosticosDoDevice>;
 }
 /** Resultado de atribuir (ou desfazer) uma máquina a uma conta pela gestão. `conta`: a conta que a API achou pelo e-mail. */
 export type AtribuirMaquinaResultado = { ok: true; conta: { email: string; nome: string | null } | null } | { ok: false; erro: string };

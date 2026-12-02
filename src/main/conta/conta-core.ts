@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import type { Canal } from "../app/variant-core";
-import type { ContaAddonPago, ContaAdminDevice, ContaAdminResumo, ContaDaPessoa, VisaoContasAdmin, ContaDevice, ContaInfo, ContaMaquina, ContaOrg, ContaPerfil, AtribuirMaquinaResultado } from "../../shared/ipc";
+import type { ContaAddonPago, ContaAdminDevice, ContaAdminResumo, ContaDaPessoa, VisaoContasAdmin, ContaDevice, ContaInfo, ContaMaquina, ContaOrg, ContaPerfil, AtribuirMaquinaResultado, DiagnosticoLido, DiagnosticoResumo, DiagnosticosDoDevice } from "../../shared/ipc";
 import { DEVICE_ID_RE, parseLicense, UUID_RE } from "../licenca/licenca";
 
 /** Página de login e API, por canal: o staging nunca fala com a produção (conta e D1 separados). */
@@ -235,7 +235,45 @@ function parseDeviceDoAdmin(raw: unknown): ContaAdminDevice | null {
   if (typeof d.id !== "string" || d.id === "") return null;
   const texto = (v: unknown): string => (typeof v === "string" ? v.slice(0, 120) : "");
   const apps = d.apps !== null && typeof d.apps === "object" ? Object.entries(d.apps as Record<string, unknown>).flatMap(([nome, x]) => { const v = x !== null && typeof x === "object" ? (x as Record<string, unknown>).version : null; return typeof v === "string" ? [`${nome.slice(0, 60)} ${v.slice(0, 40)}`] : []; }).join(", ") : "";
-  return { id: d.id.slice(0, 40), name: texto(d.name), platform: texto(d.platform), user: texto(d.user), status: d.status === "pending" ? "pending" : "active", lastSeen: iso(d.lastSeen), apps };
+  return { id: d.id.slice(0, 40), name: texto(d.name), platform: texto(d.platform), user: texto(d.user), status: d.status === "pending" ? "pending" : "active", lastSeen: iso(d.lastSeen), apps, diagnostico: parseResumoDiagnostico(d.diagnostico) };
+}
+const curto = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
+/** O resumo do diagnóstico de um device na visão; API de antes dele (sem o campo) ou device que nunca mandou: null. */
+function parseResumoDiagnostico(raw: unknown): DiagnosticoResumo | null {
+  if (raw === null || typeof raw !== "object") return null;
+  const d = raw as Record<string, unknown>;
+  return { em: iso(d.em), app: curto(d.app, 40), versao: curto(d.versao, 40), wsl: typeof d.wsl === "string" && d.wsl !== "" ? d.wsl.slice(0, 40) : null, preparoOk: typeof d.preparoOk === "boolean" ? d.preparoOk : null, erros: typeof d.erros === "number" && Number.isFinite(d.erros) && d.erros > 0 ? Math.floor(d.erros) : 0 };
+}
+/** O caminho da API que lê o diagnóstico de um device de uma conta; null se algum id não tem o formato. */
+export function rotaDoDiagnostico(contaId: unknown, deviceId: unknown): string | null {
+  if (typeof contaId !== "string" || !ID_CONTA_RE.test(contaId) || typeof deviceId !== "string" || !DEVICE_ID_RE.test(deviceId)) return null;
+  return `/admin/contas/${contaId}/devices/${deviceId}/diagnostico`;
+}
+const LINHAS_DIAG = 40, LINHA_DIAG = 300;
+const linhasDiag = (v: unknown): string[] => (Array.isArray(v) ? v.filter((l): l is string => typeof l === "string" && l !== "").slice(-LINHAS_DIAG).map((l) => l.slice(0, LINHA_DIAG)) : []);
+/**
+ * A resposta de `GET /admin/contas/:id/devices/:device/diagnostico` para a janela Contas. O Worker já saneou o que o
+ * app mandou; aqui o conteúdo é tratado de novo como dado de fora: só texto curto e listas cortadas chegam à tela.
+ */
+export function parseDiagnosticosDoAdmin(status: number, corpo: unknown): DiagnosticosDoDevice {
+  if (status === 404) return { estado: "sem-resposta", motivo: "a API da conta ainda não tem o diagnóstico (site de antes dele)" };
+  if (status !== 200) return { estado: "sem-resposta", motivo: status === 403 ? "esta conta não é de admin" : erroDaApi(status, corpo) };
+  const r = corpo !== null && typeof corpo === "object" ? (corpo as Record<string, unknown>) : null;
+  if (r === null || !Array.isArray(r.diagnosticos)) return { estado: "sem-resposta", motivo: "a API da conta respondeu fora do formato" };
+  const diagnosticos = r.diagnosticos.flatMap((x: unknown): DiagnosticoLido[] => {
+    if (x === null || typeof x !== "object") return [];
+    const l = x as Record<string, unknown>;
+    const c = l.corpo !== null && typeof l.corpo === "object" ? (l.corpo as Record<string, unknown>) : {};
+    const w = c.wsl !== null && typeof c.wsl === "object" ? (c.wsl as Record<string, unknown>) : null;
+    const p = w !== null && w.preparo !== null && typeof w.preparo === "object" ? (w.preparo as Record<string, unknown>) : null;
+    const erro = p === null ? "" : curto(p.erro, LINHA_DIAG), atualizacao = curto(c.atualizacao, LINHA_DIAG);
+    return [{
+      app: curto(l.app, 40), em: iso(l.em), versao: curto(c.versao, 40), commit: curto(c.commit, 40), origem: curto(c.origem, 40), plataforma: curto(c.plataforma, 20), arch: curto(c.arch, 20), so: curto(c.so, 80), empacotado: c.empacotado !== false,
+      wsl: w === null || typeof w.estado !== "string" ? null : { estado: w.estado.slice(0, 40), texto: curto(w.texto, LINHA_DIAG), preparo: p === null || typeof p.ok !== "boolean" ? null : { ok: p.ok, estado: curto(p.estado, 40), erro: erro === "" ? null : erro, log: linhasDiag(p.log) } },
+      atualizacao: atualizacao === "" ? null : atualizacao, erros: linhasDiag(c.erros),
+    }];
+  });
+  return { estado: "ok", diagnosticos };
 }
 /**
  * A resposta de `GET /admin/visao` para a janela Contas. Dado, nunca comando: conta sem id ou e-mail é pulada, texto é
