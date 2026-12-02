@@ -1,6 +1,19 @@
 /** Quem o agente responde no WhatsApp: os cartões (só eu / todo mundo / lista), a leitura da política gravada e os números da lista. Puro, com teste. */
 import type { WhatsappStatus } from "../../shared/ipc";
 
+/** Nome de vitrine dos provedores mais comuns; os outros saem como estão no openclaw.json. */
+const PROVEDORES: Readonly<Record<string, string>> = { anthropic: "Anthropic", openai: "OpenAI", xai: "xAI", grok: "Grok", google: "Google", minimax: "MiniMax", openrouter: "OpenRouter" };
+/**
+ * O aviso da janela do WhatsApp quando o número está conectado e o agente não responde (WhatsappStatus.agenteParado):
+ * o que aconteceu e o que fazer, sem jargão. Sem isso a pessoa lê o QR, manda "oi" e recebe um erro em inglês ou nada.
+ */
+export function agenteParadoTexto(p: NonNullable<WhatsappStatus["agenteParado"]>): string {
+  const nome = PROVEDORES[p.provedor] ?? p.provedor;
+  if (p.motivo === "creditos") return `⚠ O agente não está respondendo: a conta da ${nome} que ele usa ficou sem créditos. Ponha créditos nessa conta, ou troque o modelo do agente por outro que esteja funcionando.`;
+  if (p.motivo === "login") return `⚠ O agente não está respondendo: a ${nome} recusou a chave ou o login que ele usa. Entre de novo nessa conta, ou troque o modelo do agente.`;
+  return `⚠ O agente não está respondendo: o modelo dele (${nome}) está fora do ar para esta conta. Tente de novo mais tarde, ou troque o modelo do agente.`;
+}
+
 /** Quem o agente responde, como o guia e o modal oferecem (os mesmos dois cartões). */
 export interface ReplyOption { id: "self" | "open" | "list"; title: string; text: string; isDefault: boolean }
 export const REPLY_OPTIONS: readonly ReplyOption[] = [

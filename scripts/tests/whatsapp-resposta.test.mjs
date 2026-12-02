@@ -38,3 +38,11 @@ test("linha Dono e textos dos cartões com dono de fora", () => {
   assert.equal(replySelfTextoDono("+5521923670743"), "O agente só responde ao dono (+5521923670743). Ninguém mais recebe resposta nem código de pareamento.");
   assert.match(REPLY_AVISO_SELF_CHAT, /número dedicado/); assert.match(DONO_HINT, /nunca é pausado/);
 });
+
+test("agente parado: o aviso diz o que houve e o que fazer, com o nome do provedor", async () => {
+  const { agenteParadoTexto } = await import("../../dist/renderer/lib/whatsapp-resposta.js");
+  const t = agenteParadoTexto({ motivo: "creditos", provedor: "anthropic", ate: 1 });
+  assert.match(t, /não está respondendo/); assert.match(t, /Anthropic/); assert.match(t, /sem créditos/); assert.match(t, /troque o modelo/);
+  assert.match(agenteParadoTexto({ motivo: "login", provedor: "openai", ate: 1 }), /OpenAI recusou a chave ou o login/);
+  assert.match(agenteParadoTexto({ motivo: "outro", provedor: "meu-provedor", ate: 1 }), /meu-provedor/);
+});

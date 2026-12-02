@@ -92,7 +92,16 @@ export interface WhatsappStatus {
   dono?: { numero: string; nome: string | null; souEu: boolean };
   /** Onde vive o WhatsApp desta máquina (OpenClaw): conta e agente no gateway, e de quem é o gateway. Ausente = o padrão (próprio). */
   alvo?: WhatsappAlvoResolvido;
+  /** OpenClaw: o WhatsApp pode estar conectado, mas o agente não responde (todos os provedores do modelo suspensos). Ausente = respondendo, ou não se sabe. */
+  agenteParado?: WhatsappAgenteParado;
 }
+
+/**
+ * Por que o agente do OpenClaw não responde: o OpenClaw suspendeu todos os provedores do modelo dele (auth-state.json).
+ * `creditos` = a conta do provedor ficou sem créditos; `login` = a chave ou o login foi recusado. `ate` (ms) é quando o
+ * OpenClaw tenta de novo sozinho.
+ */
+export interface WhatsappAgenteParado { motivo: "creditos" | "login" | "outro"; provedor: string; ate: number }
 
 /**
  * Onde vive o WhatsApp de uma máquina com OpenClaw: a conta (`channels.whatsapp.accounts.<id>`) e o agente
