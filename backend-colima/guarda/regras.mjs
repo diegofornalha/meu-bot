@@ -29,6 +29,25 @@ export function isOperationalNotice(text) {
   return OPERATIONAL_PATTERNS.some((re) => re.test(t));
 }
 
+/**
+ * O aviso de erro do OpenClaw, em português e sem jargão, para o dono do número (a conversa dele consigo mesmo é
+ * onde ele testa o agente: silêncio ali parece "não funcionou" sem dizer por quê). null = não é um erro conhecido,
+ * e a nota continua sem sair. O contato nunca recebe nenhuma das duas versões.
+ */
+export const AVISOS_AO_DONO = [
+  [/\bbilling error\b|run out of credits|insufficient balance|credit balance is too low|\(billing\)/i, "⚠️ Não consegui responder: a conta do provedor de IA deste agente está sem créditos. Ponha créditos na conta do provedor (ou troque a chave ou o modelo do agente) e mande a mensagem de novo."],
+  [/\brate[- ]limit|\bat capacity\b|\boverloaded\b|usage limit/i, "⚠️ Não consegui responder agora: o provedor de IA está no limite de uso. Tente de novo em alguns minutos."],
+  [/context overflow|context is too large|prompt too large/i, "⚠️ Esta conversa ficou grande demais para o modelo. Mande /new para começar uma conversa nova."],
+  [/failed before reply|couldn't generate a response|LLM request failed|request failed\b|empty response|This turn ended before a reply|session expired/i, "⚠️ Não consegui responder agora por um problema técnico com o provedor de IA. Tente de novo em instantes."],
+];
+export function ownerNotice(text) {
+  if (!isOperationalNotice(text)) return null;
+  const t = text.trim();
+  if (t.startsWith("↪️") || t.startsWith("NO_REPLY")) return null;
+  const achado = AVISOS_AO_DONO.find(([re]) => re.test(t));
+  return achado === undefined ? null : achado[1];
+}
+
 /** Minúsculas, sem acento, sem pontuação, espaços únicos. */
 export const normalize = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 const wordSet = (s) => new Set(normalize(s).split(" ").filter((w) => w !== ""));
