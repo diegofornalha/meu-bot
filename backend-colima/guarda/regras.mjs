@@ -54,6 +54,27 @@ export function ownerNotice(text) {
   return achado === undefined ? null : achado[1];
 }
 
+/**
+ * Modo da voz das respostas no openclaw.json: "always", "inbound" ou "off" (sem provedor de voz também é "off"). O
+ * bloco mora em `tts` (OpenClaw atual) ou em `messages.tts` (os de antes).
+ */
+export function voiceMode(cfg) {
+  const t = (cfg && typeof cfg === "object" && ((cfg.tts && typeof cfg.tts === "object" && cfg.tts) || (cfg.messages && typeof cfg.messages === "object" && cfg.messages.tts))) || null;
+  if (!t || typeof t !== "object" || !t.provider) return "off";
+  return t.auto === "always" || t.auto === "inbound" ? t.auto : "off";
+}
+/**
+ * O que o agente precisa saber sobre mandar áudio, dito a cada turno do WhatsApp. Sem isto ele respondia "já te mando
+ * um áudio" a um pedido por texto com a voz em "inbound", e o áudio nunca chegava (Jarvis, 2 dez): o áudio é gerado
+ * pelo OpenClaw a partir do texto da resposta, conforme o modo, e o agente não tem como forçar.
+ */
+export const NOTAS_DE_VOZ = {
+  inbound: "[meu-bot · voz das respostas] Modo atual: você responde em áudio SOMENTE quando a mensagem recebida é um áudio (o áudio é gerado sozinho a partir do texto da sua resposta). A uma mensagem de texto, a sua resposta sai em texto: não prometa mandar áudio nem diga que mandou. Se pedirem áudio por texto, explique que basta a pessoa mandar um áudio que a resposta vem em áudio; o dono pode mudar para \"sempre em áudio\" no app meu-bot.",
+  always: "[meu-bot · voz das respostas] Modo atual: toda resposta sua já sai em áudio, gerado sozinho a partir do texto que você escreve. Não diga que vai mandar um áudio depois: escreva a resposta e ela vira o áudio.",
+  off: "[meu-bot · voz das respostas] Modo atual: desligada. As suas respostas saem só em texto e você não tem como mandar áudio: não prometa áudio nem diga que mandou. Se pedirem, diga que a voz está desligada e que o dono pode ligar no app meu-bot.",
+};
+export const voiceNote = (cfg) => NOTAS_DE_VOZ[voiceMode(cfg)];
+
 /** Minúsculas, sem acento, sem pontuação, espaços únicos. */
 export const normalize = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 const wordSet = (s) => new Set(normalize(s).split(" ").filter((w) => w !== ""));

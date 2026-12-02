@@ -191,3 +191,49 @@ test("gancho message_sending em duas passadas: o aviso reescrito chega ao dono e
     assert.equal(isOwnerNotice("⚠️ Não consegui"), false); assert.equal(isOwnerNotice(undefined), false);
   } finally { fs.rmSync(casa, { recursive: true, force: true }); }
 });
+
+test("modo de voz: tts na raiz ou em messages.tts; sem provedor é desligada; a nota diz a verdade de cada modo", async () => {
+  const { voiceMode, voiceNote } = await import("../../backend-colima/guarda/regras.mjs");
+  assert.equal(voiceMode({ tts: { auto: "always", provider: "tts-local-cli" } }), "always");
+  assert.equal(voiceMode({ messages: { tts: { auto: "inbound", provider: "openai" } } }), "inbound", "OpenClaw de antes: messages.tts");
+  assert.equal(voiceMode({ tts: { auto: "inbound" } }), "off", "sem provedor não há voz");
+  assert.equal(voiceMode({ tts: { auto: "off", provider: "x" } }), "off");
+  for (const c of [{}, null, undefined, { tts: "x" }, { messages: {} }]) assert.equal(voiceMode(c), "off");
+  assert.match(voiceNote({ messages: { tts: { auto: "inbound", provider: "openai" } } }), /SOMENTE quando a mensagem recebida é um áudio/);
+  assert.match(voiceNote({ messages: { tts: { auto: "inbound", provider: "openai" } } }), /não prometa mandar áudio/);
+  assert.match(voiceNote({ tts: { auto: "always", provider: "x" } }), /toda resposta sua já sai em áudio/);
+  assert.match(voiceNote({}), /desligada/);
+});
+
+test("gancho before_prompt_build: toda conversa do WhatsApp recebe o modo de voz; outros canais, nada", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const fs = await import("node:fs"); const os = await import("node:os"); const path = await import("node:path"); const { pathToFileURL } = await import("node:url");
+  const casa = fs.mkdtempSync(path.join(os.tmpdir(), "guarda-voz-"));
+  fs.mkdirSync(path.join(casa, ".openclaw"), { recursive: true });
+  const cfg = path.join(casa, ".openclaw/openclaw.json");
+  fs.writeFileSync(cfg, JSON.stringify({ messages: { tts: { auto: "inbound", provider: "openai" } } }));
+  const plugin = pathToFileURL(path.join(import.meta.dirname, "..", "..", "backend-colima", "guarda", "index.js")).href;
+  const roteiro = `
+    import fs from "node:fs";
+    const { default: guarda } = await import(${JSON.stringify(plugin)});
+    const ganchos = {}, log = () => {};
+    guarda.register({ logger: { info: log, warn: log, error: log }, pluginConfig: {}, on: (n, f) => { (ganchos[n] ??= []).push(f); } });
+    const prompt = (ctx) => ganchos.before_prompt_build[0]({}, ctx)?.prependContext ?? null;
+    const s = {};
+    s.contato = prompt({ channel: "whatsapp", sessionKey: "agent:main:whatsapp:direct:+5511988887777" });
+    s.grupo = prompt({ sessionKey: "agent:main:whatsapp:group:120363041234567890@g.us" });
+    s.telegram = prompt({ channel: "telegram", sessionKey: "agent:main:telegram:direct:123456" });
+    s.principal = prompt({ sessionKey: "agent:main:main" });
+    fs.writeFileSync(${JSON.stringify(cfg)}, JSON.stringify({ tts: { auto: "always", provider: "tts-local-cli" } }));
+    fs.utimesSync(${JSON.stringify(cfg)}, new Date(), new Date(Date.now() + 5000));
+    s.depois = prompt({ channel: "whatsapp", sessionKey: "agent:main:whatsapp:direct:+5511988887777" });
+    console.log(JSON.stringify(s));
+  `;
+  try {
+    const s = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", roteiro], { env: { ...process.env, HOME: casa }, encoding: "utf8" }).trim().split("\n").pop());
+    assert.match(s.contato, /SOMENTE quando a mensagem recebida é um áudio/);
+    assert.match(s.grupo, /voz das respostas/);
+    assert.equal(s.telegram, null); assert.equal(s.principal, null);
+    assert.match(s.depois, /toda resposta sua já sai em áudio/, "mudou o openclaw.json, muda a nota");
+  } finally { fs.rmSync(casa, { recursive: true, force: true }); }
+});
