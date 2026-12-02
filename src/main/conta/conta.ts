@@ -9,7 +9,7 @@
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import type { AtribuirMaquinaResultado, ContaDaPessoa, ContaView, VisaoContasAdmin } from "../../shared/ipc";
+import type { AtribuirMaquinaResultado, ContaDaPessoa, ContaView, DiagnosticosDoDevice, VisaoContasAdmin } from "../../shared/ipc";
 import { marcar } from "../app/depuracao";
 import { broadcast } from "../app/windows";
 import { caps, produto } from "../app/variant";
@@ -19,7 +19,7 @@ import { log } from "../maquina/tunnel";
 import { refreshPickerIfOpen, sendToPicker } from "../maquina/picker";
 import { parseRetornoAuth } from "./deep-link-core";
 import { deviceIdentidade, devicePedido } from "./device";
-import { FOTO_MAX, URLS, motivoContaRecusada, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin, type ContaPrefs, type LoginPendente, type SessaoGuardada, acessoGestao, parseAtribuicao, parseContaDoAdmin, parseVisaoAdmin, rotaDaContaAdmin, type PistasDaConta } from "./conta-core";
+import { FOTO_MAX, URLS, parseDiagnosticosDoAdmin, rotaDoDiagnostico, motivoContaRecusada, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin, type ContaPrefs, type LoginPendente, type SessaoGuardada, acessoGestao, parseAtribuicao, parseContaDoAdmin, parseVisaoAdmin, rotaDaContaAdmin, type PistasDaConta } from "./conta-core";
 
 const ARQ = (): string => path.join(app.getPath("userData"), "conta.bin");
 const ARQ_LOGIN = (): string => path.join(app.getPath("userData"), "conta-login.json");
@@ -164,6 +164,20 @@ export async function lerVisaoDoAdmin(): Promise<VisaoContasAdmin> {
   if (token === null) return { estado: "sem-resposta", motivo: "a sessão do admin não vale mais: entre de novo" };
   const r = await api("GET", "/admin/visao", null, token);
   return parseVisaoAdmin(r.status, r.corpo, produto().canal);
+}
+
+/**
+ * meu-bot-admin-gestao: o que o app de um computador da conta contou por último (GET /admin/contas/:id/devices/:device/
+ * diagnostico), para a janela Contas. Só com conta de admin. Nunca lança: o que deu errado vai no `estado`.
+ */
+export async function lerDiagnosticoDoAdmin(contaId: unknown, deviceId: unknown): Promise<DiagnosticosDoDevice> {
+  const rota = rotaDoDiagnostico(contaId, deviceId);
+  if (rota === null) return { estado: "sem-resposta", motivo: "conta ou device fora do formato" };
+  if (lerSessao()?.conta.admin == null) return { estado: "sem-resposta", motivo: "entre com a conta de admin" };
+  const token = await tokenDeAcesso();
+  if (token === null) return { estado: "sem-resposta", motivo: "a sessão do admin não vale mais: entre de novo" };
+  const r = await api("GET", rota, null, token);
+  return parseDiagnosticosDoAdmin(r.status, r.corpo);
 }
 
 /** meu-bot-admin-gestao: os devices do console de staging, no navegador (endereço fixo; quem entra lá é a pessoa). */

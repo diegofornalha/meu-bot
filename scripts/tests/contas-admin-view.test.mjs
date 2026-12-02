@@ -3,12 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { ABAS_CONTAS, contaCombina, contaNaAba, contarContas, deviceTexto, filtrarContas, maquinasSemPessoa, pessoasDaConta, quantasMaquinas, rotuloSistema, semMaquina, semMaquinaNoSuporte, sistemaDoDevice, usoDeDevices } from "../../dist/renderer/lib/contas-admin-view.js";
+import { ABAS_CONTAS, ROTULO_WSL, blocosDoDiagnostico, comProblema, seloDiagnostico, contaCombina, contaNaAba, contarContas, deviceTexto, filtrarContas, maquinasSemPessoa, pessoasDaConta, quantasMaquinas, rotuloSistema, semMaquina, semMaquinaNoSuporte, sistemaDoDevice, usoDeDevices } from "../../dist/renderer/lib/contas-admin-view.js";
 import { ABAS_SISTEMA, sistemaDoDevice as doConsole, rotuloSistema as rotuloDoConsole } from "../../conta-api/public/console/admin-core.js";
 
-const { caminhoDaFicha, parseVisaoAdmin } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+const { caminhoDaFicha, parseDiagnosticosDoAdmin, parseVisaoAdmin, rotaDoDiagnostico } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
 
-const dev = (platform, extra = {}) => ({ id: "d-" + platform, name: "", platform, user: "", status: "active", lastSeen: null, apps: "", ...extra });
+const dev = (platform, extra = {}) => ({ id: "d-" + platform, name: "", platform, user: "", status: "active", lastSeen: null, apps: "", diagnostico: null, ...extra });
 const conta = (email, devices, extra = {}) => ({ id: email, email, nome: null, plano: "Free", admin: null, criadaEm: "", devices, deviceLimit: 2, maquinas: 0, maquinasIds: [], pedidos: 0, ...extra });
 const jack = conta("jack@exemplo.com", [dev("win32", { name: "DESKTOP-F4H90AI", user: "Silver", apps: "meu-bot-staging 1.3.0-staging.8" })], { nome: "Jack" });
 const ana = conta("ana@exemplo.com", [dev("darwin"), dev("linux")], { maquinas: 1 });
@@ -19,12 +19,12 @@ test("sistema do device: o mesmo que o console decide, plataforma por plataforma
   for (const p of ["darwin", "win32", "linux", "WIN32", "", null, undefined, "freebsd"]) assert.equal(sistemaDoDevice(p), doConsole(p), String(p));
   for (const p of ["darwin", "win32", "linux", "freebsd"]) assert.equal(rotuloSistema(p), rotuloDoConsole(p), p);
   // As abas de sistema são as do console, mais a "Sem máquina" que só a janela do admin tem.
-  assert.deepEqual(ABAS_CONTAS.map(([id]) => id), [...ABAS_SISTEMA.map(([id]) => id), "sem-maquina"]);
+  assert.deepEqual(ABAS_CONTAS.map(([id]) => id), [...ABAS_SISTEMA.map(([id]) => id), "sem-maquina", "com-problema"]);
 });
 
 test("abas: a conta entra pelo sistema de qualquer device dela; sem máquina é quem não tem máquina do agente", () => {
   const todas = [jack, ana, leo, nova];
-  assert.deepEqual(contarContas(todas), { todos: 4, mac: 1, windows: 1, linux: 1, "sem-maquina": 2 });
+  assert.deepEqual(contarContas(todas), { todos: 4, mac: 1, windows: 1, linux: 1, "sem-maquina": 2, "com-problema": 0 });
   assert.deepEqual(filtrarContas(todas, "windows", "").map((c) => c.email), ["jack@exemplo.com"]);
   assert.deepEqual(filtrarContas(todas, "sem-maquina", "").map((c) => c.email), ["jack@exemplo.com", "nova@exemplo.com"]);
   assert.equal(contaNaAba(ana, "mac"), true); assert.equal(contaNaAba(ana, "linux"), true, "uma conta pode estar em duas abas");
@@ -67,7 +67,7 @@ test("parse da lista do admin: reduz ao que a tela usa e não confia no formato"
   const [j, d] = v.contas;
   assert.deepEqual([j.nome, j.plano, j.deviceLimit, j.maquinas, j.pedidos], ["Jack", "Pro cortesia", 2, 1, 2]);
   assert.deepEqual(j.maquinasIds, [M], "só uuid");
-  assert.deepEqual(j.devices, [{ id: "abc", name: "DESKTOP-F4H90AI", platform: "win32", user: "Silver", status: "active", lastSeen: "2026-12-01T21:00:00.000Z", apps: "meu-bot-staging 1.3.0-staging.8" }]);
+  assert.deepEqual(j.devices, [{ id: "abc", name: "DESKTOP-F4H90AI", platform: "win32", user: "Silver", status: "active", lastSeen: "2026-12-01T21:00:00.000Z", apps: "meu-bot-staging 1.3.0-staging.8", diagnostico: null }]);
   assert.deepEqual([d.nome, d.plano, d.admin, d.deviceLimit, d.maquinas, d.devices.length, d.maquinasIds.length], [null, "Pro", "super", null, 0, 0, 0], "API de antes dos uuids: lista vazia");
   assert.match(parseVisaoAdmin(403, { erro: "só admin" }, "estavel").motivo, /não é de admin/);
   assert.equal(parseVisaoAdmin(0, { erro: "sem resposta da API da conta (tempo esgotado)" }, "estavel").estado, "sem-resposta");
@@ -94,4 +94,69 @@ test("casar conta com a pessoa do suporte: pela conta da licença ou pelo uuid d
   assert.equal(semMaquinaNoSuporte(leo2, [pessoa("suporte-leo", { contaId: "conta-leo" })]), false);
   assert.equal(contarContas([leo2, jack], [pessoa("suporte-leo", { contaId: "conta-leo" })])["sem-maquina"], 1);
   assert.deepEqual(filtrarContas([leo2, jack], "sem-maquina", "", [pessoa("suporte-leo", { contaId: "conta-leo" })]).map((c) => c.email), ["jack@exemplo.com"]);
+});
+
+test("diagnóstico: o selo e a regra de problema são os do console (paridade com admin-core.js)", async () => {
+  const console_ = await import("../../conta-api/public/console/admin-core.js");
+  assert.deepEqual({ ...ROTULO_WSL }, console_.ROTULO_WSL);
+  const casos = [null, undefined, { wsl: "sem-sshd", preparoOk: false, erros: 3 }, { wsl: "estado-novo", preparoOk: null, erros: 0 }, { wsl: "pronto", preparoOk: false, erros: 0 }, { wsl: null, preparoOk: null, erros: 1 }, { wsl: "pronto", preparoOk: true, erros: 4 }, { wsl: null, preparoOk: null, erros: 0 }];
+  for (const c of casos) {
+    assert.deepEqual(seloDiagnostico(c), console_.seloDiagnostico(c), JSON.stringify(c));
+    assert.equal(comProblema(c), console_.comProblema(c), JSON.stringify(c));
+  }
+  assert.deepEqual(seloDiagnostico({ wsl: "sem-wsl", preparoOk: null, erros: 0 }), { texto: "Este Windows: falta instalar o WSL", tom: "mau" });
+});
+
+test("diagnóstico: a aba Com problema junta as contas com um computador parado no Este Windows", () => {
+  const dev = (id, diagnostico) => ({ id, name: id, platform: "win32", user: "", status: "active", lastSeen: null, apps: "", diagnostico });
+  const conta = (email, devices) => ({ id: email, email, nome: null, plano: "Free", admin: null, criadaEm: "", devices, deviceLimit: 2, maquinas: 0, maquinasIds: [], pedidos: 0 });
+  const jack = conta("jack@exemplo.com", [dev("pc", { em: null, app: "meu-bot-staging", versao: "1", wsl: "sem-sshd", preparoOk: false, erros: 2 })]);
+  const ana = conta("ana@exemplo.com", [dev("mac", { em: null, app: "meu-bot", versao: "1", wsl: null, preparoOk: null, erros: 9 })]);
+  const rui = conta("rui@exemplo.com", [dev("velho", null)]);
+  assert.equal(contarContas([jack, ana, rui])["com-problema"], 1);
+  assert.deepEqual(filtrarContas([jack, ana, rui], "com-problema", "").map((c) => c.email), ["jack@exemplo.com"]);
+});
+
+test("diagnóstico: o painel sai em blocos de texto, com o Este Windows só quando veio", () => {
+  const d = { app: "meu-bot-staging", em: null, versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: { estado: "sem-sshd", texto: "Falta preparar", preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", log: ["l1", "l2"] } }, atualizacao: "versão 1.3.0-staging.11 baixada, esperando para entrar", erros: ["e1"] };
+  assert.deepEqual(blocosDoDiagnostico(d, "há 2 min"), [
+    { titulo: "Computador", linhas: ["meu-bot-staging 1.3.0-staging.10 · commit abc1234 · release", "Windows 10.0.26100 · x64", "recebido há 2 min", "atualização: versão 1.3.0-staging.11 baixada, esperando para entrar"] },
+    { titulo: "Este Windows", linhas: ["falta preparar o Ubuntu · Falta preparar", 'último preparo: parou em "sem-sshd" · apt falhou', "l1", "l2"] },
+    { titulo: "Erros no log (1)", linhas: ["e1"] },
+  ]);
+  const mac = blocosDoDiagnostico({ ...d, plataforma: "darwin", wsl: null, atualizacao: null, erros: [], empacotado: false });
+  assert.deepEqual(mac.map((b) => b.titulo), ["Computador", "Erros no log"]);
+  assert.deepEqual(mac[0].linhas, ["meu-bot-staging 1.3.0-staging.10 · commit abc1234 · release · não empacotado", "Mac 10.0.26100 · x64"]);
+  assert.deepEqual(mac[1].linhas, ["nenhum nas últimas linhas"]);
+  assert.deepEqual(blocosDoDiagnostico({ ...d, wsl: { estado: "pronto", texto: "", preparo: null } })[1].linhas, ["pronto", "o preparo ainda não rodou neste computador"]);
+});
+
+test("diagnóstico: a visão traz o resumo de cada device, e a leitura do conteúdo trata tudo como dado de fora", () => {
+  const corpo = { contas: [{ id: "conta-jack", email: "jack@exemplo.com", licenca: { plan: "free", deviceLimit: 2 }, devices: [
+    { id: "a1b2c3d4e5f6", name: "PC", platform: "win32", status: "active", apps: {}, diagnostico: { em: "2026-12-02T03:10:00.000Z", app: "meu-bot-staging", versao: "1.3.0-staging.10", wsl: "sem-sshd", preparoOk: false, erros: 2, extra: "x" } },
+    { id: "b1b2c3d4e5f6", name: "velho", platform: "win32", status: "active", apps: {}, diagnostico: null },
+    { id: "c1b2c3d4e5f6", name: "api-antiga", platform: "darwin", status: "active", apps: {} },
+    { id: "d1b2c3d4e5f6", name: "torto", platform: "darwin", status: "active", apps: {}, diagnostico: { em: "ontem", wsl: "", preparoOk: "sim", erros: -3 } },
+  ] }] };
+  const ds = parseVisaoAdmin(200, corpo, "staging").contas[0].devices.map((d) => d.diagnostico);
+  assert.deepEqual(ds, [{ em: "2026-12-02T03:10:00.000Z", app: "meu-bot-staging", versao: "1.3.0-staging.10", wsl: "sem-sshd", preparoOk: false, erros: 2 }, null, null, { em: null, app: "", versao: "", wsl: null, preparoOk: null, erros: 0 }]);
+
+  assert.equal(rotaDoDiagnostico("conta-jack", "a1b2c3d4e5f6"), "/admin/contas/conta-jack/devices/a1b2c3d4e5f6/diagnostico");
+  assert.equal(rotaDoDiagnostico("conta-jack", "0b0f6c1e-6d1f-4b7e-9c55-0d6a3f1c2e11"), "/admin/contas/conta-jack/devices/0b0f6c1e-6d1f-4b7e-9c55-0d6a3f1c2e11/diagnostico");
+  for (const [c, d] of [["conta/../x", "a1b2c3d4e5f6"], ["conta-jack", "../visao"], [null, "a1b2c3d4e5f6"], ["conta-jack", 7]]) assert.equal(rotaDoDiagnostico(c, d), null);
+
+  const lido = parseDiagnosticosDoAdmin(200, { diagnosticos: [
+    { app: "meu-bot-staging", em: "2026-12-02T03:10:00.000Z", corpo: { v: 1, versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: { estado: "sem-sshd", texto: "Falta", preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", log: ["a", 7, "", "b"] } }, atualizacao: null, erros: Array.from({ length: 60 }, (_, i) => `e${i}`) } },
+    { app: "meu-bot", em: "x", corpo: null },
+    "lixo",
+  ] });
+  assert.equal(lido.estado, "ok");
+  assert.equal(lido.diagnosticos.length, 2);
+  assert.deepEqual(lido.diagnosticos[0].wsl, { estado: "sem-sshd", texto: "Falta", preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", log: ["a", "b"] } });
+  assert.equal(lido.diagnosticos[0].erros.length, 40);
+  assert.equal(lido.diagnosticos[0].erros[0], "e20");
+  assert.deepEqual(lido.diagnosticos[1], { app: "meu-bot", em: null, versao: "", commit: "", origem: "", plataforma: "", arch: "", so: "", empacotado: true, wsl: null, atualizacao: null, erros: [] });
+  assert.match(parseDiagnosticosDoAdmin(404, null).motivo, /ainda não tem o diagnóstico/);
+  assert.match(parseDiagnosticosDoAdmin(403, { erro: "só admin" }).motivo, /não é de admin/);
+  assert.match(parseDiagnosticosDoAdmin(200, { diagnosticos: "x" }).motivo, /fora do formato/);
 });

@@ -5,11 +5,11 @@
  * cortesia ou device continua no console: "Console ↗" leva à ficha da conta. Fábrica com dependências
  * explícitas, como produtos-page.ts; as regras ficam em lib/contas-admin-view.ts.
  */
-import type { ContaAdminResumo, ContasJanelaApi, PessoaDoSuporte, VisaoContasAdmin } from "../../shared/ipc";
+import type { ContaAdminDevice, ContaAdminResumo, ContasJanelaApi, DiagnosticosDoDevice, PessoaDoSuporte, VisaoContasAdmin } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { agoText, timeAgo } from "../lib/admin-view.js";
-import { ABAS_CONTAS, contarContas, deviceTexto, filtrarContas, maquinasSemPessoa, pessoasDaConta, semMaquinaNoSuporte, usoDeDevices, type AbaContas } from "../lib/contas-admin-view.js";
+import { ABAS_CONTAS, blocosDoDiagnostico, contarContas, deviceTexto, seloDiagnostico, filtrarContas, maquinasSemPessoa, pessoasDaConta, semMaquinaNoSuporte, usoDeDevices, type AbaContas } from "../lib/contas-admin-view.js";
 
 export interface ContasViewDeps {
   /** Onde a tabela é pintada. */
@@ -28,6 +28,37 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   let aba: AbaContas = "todos";
   let lendo = false;
   let aviso: string | null = null;
+  // Os diagnósticos abertos, por "conta/device": null = lendo. Ficam abertos enquanto a lista é relida.
+  const abertos = new Map<string, DiagnosticosDoDevice | null>();
+
+  /**
+   * O selo do computador e o botão do diagnóstico, na célula dele; `painel` é o conteúdo aberto (o que o app contou por
+   * último), que vai numa linha própria sob a conta, na largura inteira da tabela.
+   */
+  function diagnosticoDe(c: ContaAdminResumo, d: ContaAdminDevice): { linha: HTMLElement; painel: HTMLElement | null } {
+    const chave = `${c.id}/${d.id}`;
+    const s = seloDiagnostico(d.diagnostico);
+    const linha = el("div", "contas-diag");
+    linha.append(el("span", `contas-selo${s.tom !== "" ? ` ${s.tom}` : ""}`, s.texto));
+    if (d.diagnostico === null) return { linha, painel: null };
+    const b = el("button", "btn btn-ghost btn-small", abertos.has(chave) ? "Fechar" : "Diagnóstico"); b.type = "button";
+    b.title = "O que o app deste computador contou por último: versão, sistema, o preparo do Este Windows e os erros do log";
+    b.addEventListener("click", () => {
+      if (abertos.has(chave)) { abertos.delete(chave); pintar(); return; }
+      abertos.set(chave, null); pintar();
+      void deps.api.lerDiagnostico(c.id, d.id).catch((e: unknown): DiagnosticosDoDevice => ({ estado: "sem-resposta", motivo: ipcErrorText(e) })).then((r) => { if (abertos.has(chave)) { abertos.set(chave, r); pintar(); } });
+    });
+    linha.append(b);
+    if (!abertos.has(chave)) return { linha, painel: null };
+    const r = abertos.get(chave) ?? null;
+    const painel = el("div", "contas-diag-painel");
+    painel.append(el("p", "hint", `Diagnóstico de ${d.name !== "" ? d.name : d.id.slice(0, 8)}`));
+    if (r === null) painel.append(el("p", "hint", "Lendo o diagnóstico…"));
+    else if (r.estado !== "ok") painel.append(el("p", "hint bad-hint", `Não deu para ler o diagnóstico: ${r.motivo}.`));
+    else if (r.diagnosticos.length === 0) painel.append(el("p", "hint", "Este computador ainda não mandou diagnóstico."));
+    else for (const x of r.diagnosticos) for (const bl of blocosDoDiagnostico(x, x.em === null ? "" : agoText(x.em))) { painel.append(el("strong", "", bl.titulo), el("pre", "", bl.linhas.join("\n"))); }
+    return { linha, painel };
+  }
 
   function pintarAbas(contas: readonly ContaAdminResumo[], pessoas: readonly PessoaDoSuporte[]): void {
     const n = contarContas(contas, pessoas);
@@ -40,8 +71,9 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
       deps.abasEl.append(b);
     }
   }
-  function linha(c: ContaAdminResumo, pessoas: readonly PessoaDoSuporte[]): HTMLTableRowElement {
+  function linha(c: ContaAdminResumo, pessoas: readonly PessoaDoSuporte[]): HTMLTableRowElement[] {
     const tr = el("tr");
+    const paineis: HTMLElement[] = [];
     // A janela é estreita (a largura da de uma máquina): plano, papel e pedidos vão sob o nome, não em colunas próprias.
     const quem = el("td"); quem.append(el("strong", "", c.nome ?? c.email)); if (c.nome !== null) quem.append(el("br"), el("span", "hint", c.email));
     quem.append(el("br"), el("span", "hint", [c.plano, c.admin === "super" ? "super admin" : c.admin === "admin" ? "admin" : "", c.pedidos === 0 ? "" : c.pedidos === 1 ? "1 pedido aberto" : `${c.pedidos} pedidos abertos`].filter((x) => x !== "").join(" · ")));
@@ -51,7 +83,9 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
       const p = el("div", d.status === "pending" ? "notice-warn" : "", deviceTexto(d));
       const visto = d.lastSeen === null ? "" : timeAgo(d.lastSeen);
       p.append(el("span", "hint", `${d.status === "pending" ? " · pendente" : ""}${visto !== "" ? ` · ${visto}` : ""}`));
-      devices.append(p);
+      const dg = diagnosticoDe(c, d);
+      devices.append(p, dg.linha);
+      if (dg.painel !== null) paineis.push(dg.painel);
     }
     // Máquinas: quem da lista de suporte é desta conta (um botão por pessoa, que abre a janela dela) e as que ainda
     // não casaram com ninguém. O vínculo vem do cache da página Suporte: sem abrir a pessoa lá uma vez, não casa.
@@ -82,7 +116,9 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     });
     acoes.append(abrir);
     tr.append(quem, el("td", "", usoDeDevices(c)), devices, maq, acoes);
-    return tr;
+    if (paineis.length === 0) return [tr];
+    const sob = el("tr", "contas-diag-linha"); const td = el("td"); td.colSpan = 5; td.append(...paineis); sob.append(td);
+    return [tr, sob];
   }
   function pintar(): void {
     const box = deps.container; box.replaceChildren();
@@ -103,7 +139,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     if (contas.length === 0) { box.append(el("p", "hint", visao.contas.length === 0 ? "Ninguém entrou ainda." : "Nenhuma conta nesta aba com essa busca.")); return; }
     const t = el("table", "auditoria-tabela contas-tabela");
     const cab = el("tr"); for (const h of ["Conta", "Devices", "Computadores", "Máquinas", ""]) cab.append(el("th", "", h)); t.append(cab);
-    for (const c of contas) t.append(linha(c, visao.pessoas));
+    for (const c of contas) t.append(...linha(c, visao.pessoas));
     box.append(t);
   }
   async function refresh(): Promise<void> {

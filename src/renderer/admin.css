@@ -119,3 +119,13 @@ body.contas-janela .produtos-box { padding-top: 10px; }
 
 .usuarios-pressao { font-weight: 600; }
 .usuarios-pressao-dica { font-weight: 400; max-width: 22em; margin: 2px 0 4px; white-space: normal; }
+/* Janela Contas: o selo do diagnóstico de cada computador e o painel que o botão abre sob ele. */
+.contas-diag { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 6px; white-space: normal; }
+.contas-selo { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.contas-selo.ok { color: var(--ok); border-color: var(--ok); }
+.contas-selo.mau { color: var(--bad); border-color: var(--bad); }
+.contas-selo.aviso { color: var(--warn); border-color: var(--warn); }
+.contas-tabela tr.contas-diag-linha td { white-space: normal; padding-top: 0; }
+.contas-diag-painel { margin: 0 0 8px; white-space: normal; }
+.contas-diag-painel strong { display: block; margin-top: 6px; font-size: 12px; }
+.contas-diag-painel pre { margin: 2px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--card); border: 1px solid var(--line); font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; user-select: text; }

@@ -12,7 +12,7 @@ import { backgroundColor, MIN_WINDOW_WIDTH, openMainWindow } from "../app/window
 import { pessoasParaContas } from "./support-admin";
 import { pickerBounds } from "../maquina/picker";
 import { posicaoNoCanto } from "../app/janela-core";
-import { abrirConsole, abrirDevicesDeStaging, lerVisaoDoAdmin } from "../conta/conta";
+import { abrirConsole, abrirDevicesDeStaging, lerDiagnosticoDoAdmin, lerVisaoDoAdmin } from "../conta/conta";
 import { caminhoDaFicha } from "../conta/conta-core";
 
 let contasWin: BrowserWindow | null = null;
@@ -38,6 +38,11 @@ export function registerContasIpc(): void {
     const caminho = caminhoDaFicha((payload as { contaId?: unknown } | null)?.contaId);
     if (caminho === null) throw new Error("conta fora do formato");
     await abrirConsole(caminho);
+  });
+  handleAdmin("contas:diagnostico", async (event, payload: unknown) => {
+    soDaJanela(event);
+    const p = payload as { contaId?: unknown; deviceId?: unknown } | null;
+    return lerDiagnosticoDoAdmin(p?.contaId, p?.deviceId);
   });
   handleAdmin("contas:staging", async (event) => { soDaJanela(event); await abrirDevicesDeStaging(); });
 }

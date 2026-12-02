@@ -3,12 +3,13 @@
  * busca e os textos de uma linha. As regras de sistema são um porte de conta-api/public/console/admin-core.js
  * (`sistemaDoDevice`): os dois lados não se importam, e o teste confere a paridade.
  */
-import type { ContaAdminDevice, ContaAdminResumo, PessoaDoSuporte } from "../../shared/ipc";
+import type { ContaAdminDevice, ContaAdminResumo, DiagnosticoLido, DiagnosticoResumo, PessoaDoSuporte } from "../../shared/ipc";
 
 export type Sistema = "mac" | "windows" | "linux" | "outro";
-export type AbaContas = "todos" | "mac" | "windows" | "linux" | "sem-maquina";
+export type AbaContas = "todos" | "mac" | "windows" | "linux" | "sem-maquina" | "com-problema";
 /** As abas da janela, na ordem da tela. "Sem máquina": tem conta e nenhuma máquina do agente (só o app num computador). */
-export const ABAS_CONTAS: readonly (readonly [AbaContas, string])[] = [["todos", "Todos"], ["mac", "Mac"], ["windows", "Windows"], ["linux", "Linux"], ["sem-maquina", "Sem máquina"]];
+/** "Com problema": algum computador da conta contou que o "Este Windows" não ficou pronto (é quem precisa de ajuda primeiro). */
+export const ABAS_CONTAS: readonly (readonly [AbaContas, string])[] = [["todos", "Todos"], ["mac", "Mac"], ["windows", "Windows"], ["linux", "Linux"], ["sem-maquina", "Sem máquina"], ["com-problema", "Com problema"]];
 
 /** O sistema de um device pelo `process.platform` que o app manda. "linux" aqui é o Linux de mesa, nunca a VPS do agente. */
 export function sistemaDoDevice(platform: string | null | undefined): Sistema {
@@ -28,11 +29,12 @@ export const quantasMaquinas = (c: ContaAdminResumo): number => Math.max(c.maqui
 export function contaNaAba(c: ContaAdminResumo, aba: AbaContas, pessoas: readonly PessoaDoSuporte[] = []): boolean {
   if (aba === "todos") return true;
   if (aba === "sem-maquina") return semMaquinaNoSuporte(c, pessoas);
+  if (aba === "com-problema") return c.devices.some((d) => comProblema(d.diagnostico));
   return c.devices.some((d) => sistemaDoDevice(d.platform) === aba);
 }
 /** Quantas contas cada aba mostra. */
 export function contarContas(contas: readonly ContaAdminResumo[], pessoas: readonly PessoaDoSuporte[] = []): Record<AbaContas, number> {
-  const n: Record<AbaContas, number> = { todos: contas.length, mac: 0, windows: 0, linux: 0, "sem-maquina": 0 };
+  const n: Record<AbaContas, number> = { todos: contas.length, mac: 0, windows: 0, linux: 0, "sem-maquina": 0, "com-problema": 0 };
   for (const c of contas) for (const [aba] of ABAS_CONTAS) if (aba !== "todos" && contaNaAba(c, aba, pessoas)) n[aba] += 1;
   return n;
 }
@@ -66,3 +68,39 @@ export function pessoasDaConta(c: ContaAdminResumo, pessoas: readonly PessoaDoSu
 export const maquinasSemPessoa = (c: ContaAdminResumo, pessoas: readonly PessoaDoSuporte[]): number => Math.max(0, quantasMaquinas(c) - pessoasDaConta(c, pessoas).length);
 /** Conta tem máquina, ou alguém da lista de suporte é dela: não está "sem máquina". */
 export const semMaquinaNoSuporte = (c: ContaAdminResumo, pessoas: readonly PessoaDoSuporte[]): boolean => semMaquina(c) && pessoasDaConta(c, pessoas).length === 0;
+
+// ---- O diagnóstico que o app de um computador manda à conta. Selo e regra são um porte de
+// conta-api/public/console/admin-core.js (`seloDiagnostico`, `comProblema`, `ROTULO_WSL`); o teste confere a paridade.
+
+/** Os passos do preparo do "Este Windows", em palavras de quem dá suporte. */
+export const ROTULO_WSL: Readonly<Record<string, string>> = { "sem-suporte": "este Windows não roda o WSL", "sem-wsl": "falta instalar o WSL", "precisa-reiniciar": "falta reiniciar o Windows", "sem-distro": "falta baixar o Ubuntu", "sem-sshd": "falta preparar o Ubuntu", pronto: "pronto" };
+/** O "Este Windows" deste resumo pede ajuda: o preparo não chegou ao fim ou o último terminou em erro. */
+export const comProblema = (d: DiagnosticoResumo | null | undefined): boolean => d != null && ((d.wsl != null && d.wsl !== "pronto") || d.preparoOk === false);
+export type TomDoSelo = "ok" | "mau" | "aviso" | "";
+/** O selo do computador na lista: primeiro o que impede o "Este Windows", depois os erros do log. */
+export function seloDiagnostico(d: DiagnosticoResumo | null | undefined): { texto: string; tom: TomDoSelo } {
+  if (d == null) return { texto: "sem diagnóstico", tom: "" };
+  if (d.wsl != null && d.wsl !== "pronto") return { texto: `Este Windows: ${ROTULO_WSL[d.wsl] ?? d.wsl}`, tom: "mau" };
+  if (d.preparoOk === false) return { texto: "Este Windows: o preparo falhou", tom: "mau" };
+  if (d.erros > 0) return { texto: d.erros === 1 ? "1 erro no log" : `${d.erros} erros no log`, tom: "aviso" };
+  return { texto: "em ordem", tom: "ok" };
+}
+/** O conteúdo de um diagnóstico em blocos de texto puro (a tela só pinta). `quando`: "há 2 min", ou vazio. */
+export function blocosDoDiagnostico(d: DiagnosticoLido, quando = ""): { titulo: string; linhas: string[] }[] {
+  const sistema = d.plataforma === "" ? "?" : rotuloSistema(d.plataforma);
+  const blocos = [{ titulo: "Computador", linhas: [
+    `${d.app || "?"} ${d.versao || "?"}${d.commit !== "" ? ` · commit ${d.commit}` : ""}${d.origem !== "" ? ` · ${d.origem}` : ""}${d.empacotado ? "" : " · não empacotado"}`,
+    `${sistema}${d.so !== "" ? ` ${d.so}` : ""}${d.arch !== "" ? ` · ${d.arch}` : ""}`,
+    ...(quando !== "" ? [`recebido ${quando}`] : []),
+    ...(d.atualizacao !== null ? [`atualização: ${d.atualizacao}`] : []),
+  ] }];
+  if (d.wsl !== null) {
+    const p = d.wsl.preparo;
+    blocos.push({ titulo: "Este Windows", linhas: [
+      `${ROTULO_WSL[d.wsl.estado] ?? d.wsl.estado}${d.wsl.texto !== "" ? ` · ${d.wsl.texto}` : ""}`,
+      ...(p === null ? ["o preparo ainda não rodou neste computador"] : [`último preparo: ${p.ok ? "terminou bem" : `parou em "${p.estado}"`}${p.erro !== null ? ` · ${p.erro}` : ""}`, ...p.log]),
+    ] });
+  }
+  blocos.push({ titulo: d.erros.length === 0 ? "Erros no log" : `Erros no log (${d.erros.length})`, linhas: d.erros.length === 0 ? ["nenhum nas últimas linhas"] : d.erros });
+  return blocos;
+}
