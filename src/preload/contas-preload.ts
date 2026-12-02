@@ -6,6 +6,7 @@ const api: ContasJanelaApi = {
   listar: () => ipcRenderer.invoke("contas:listar", {}),
   abrirConsole: (contaId: string) => ipcRenderer.invoke("contas:console", { contaId }),
   abrirStaging: () => ipcRenderer.invoke("contas:staging", {}),
+  abrirMaquina: (alias: string) => ipcRenderer.invoke("contas:maquina", { alias }),
 };
 
 contextBridge.exposeInMainWorld("contasAdmin", api);

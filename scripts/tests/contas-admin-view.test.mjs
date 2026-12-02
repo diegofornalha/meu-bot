@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { ABAS_CONTAS, contaCombina, contaNaAba, contarContas, deviceTexto, filtrarContas, quantasMaquinas, rotuloSistema, semMaquina, sistemaDoDevice, usoDeDevices } from "../../dist/renderer/lib/contas-admin-view.js";
+import { ABAS_CONTAS, contaCombina, contaNaAba, contarContas, deviceTexto, filtrarContas, maquinasSemPessoa, pessoasDaConta, quantasMaquinas, rotuloSistema, semMaquina, semMaquinaNoSuporte, sistemaDoDevice, usoDeDevices } from "../../dist/renderer/lib/contas-admin-view.js";
 import { ABAS_SISTEMA, sistemaDoDevice as doConsole, rotuloSistema as rotuloDoConsole } from "../../conta-api/public/console/admin-core.js";
 
 const { caminhoDaFicha, parseVisaoAdmin } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
@@ -62,7 +62,7 @@ test("parse da lista do admin: reduz ao que a tela usa e não confia no formato"
     { id: "sem e-mail" }, null, { id: "com espaço", email: "x@exemplo.com" },
   ] };
   const v = parseVisaoAdmin(200, corpo, "estavel", Date.parse("2026-12-01T22:00:00.000Z"));
-  assert.equal(v.estado, "ok"); assert.equal(v.ambiente, "estavel"); assert.equal(parseVisaoAdmin(200, { contas: [] }, "staging").ambiente, "staging"); assert.equal(v.lidaEm, "2026-12-01T22:00:00.000Z");
+  assert.equal(v.estado, "ok"); assert.equal(v.ambiente, "estavel"); assert.deepEqual(v.pessoas, [], "as pessoas quem põe é a janela"); assert.equal(parseVisaoAdmin(200, { contas: [] }, "staging").ambiente, "staging"); assert.equal(v.lidaEm, "2026-12-01T22:00:00.000Z");
   assert.deepEqual(v.contas.map((c) => c.email), ["jack@exemplo.com", "dona@exemplo.com"]);
   const [j, d] = v.contas;
   assert.deepEqual([j.nome, j.plano, j.deviceLimit, j.maquinas, j.pedidos], ["Jack", "Pro cortesia", 2, 1, 2]);
@@ -77,4 +77,21 @@ test("parse da lista do admin: reduz ao que a tela usa e não confia no formato"
 test("ficha no console: só id de conta vira caminho", () => {
   assert.equal(caminhoDaFicha("1c1f7d2f-7e2f-4c8f-8d66-1e7b4f2d3f22"), "/account/plan/1c1f7d2f-7e2f-4c8f-8d66-1e7b4f2d3f22");
   for (const x of ["", "a/b", "a?b=1", "../x", "a".repeat(41), null, 7]) assert.equal(caminhoDaFicha(x), null, String(x));
+});
+
+test("casar conta com a pessoa do suporte: pela conta da licença ou pelo uuid da máquina", () => {
+  const M1 = "5d2c1c0a-3f1b-4a52-8b8e-1f2a3b4c5d6e", M2 = "7e3d2d1b-4a2c-4b63-9c9f-2a3b4c5d6e7f";
+  const pessoa = (alias, extra = {}) => ({ alias, nome: alias, on: true, maquinaId: null, contaId: null, ...extra });
+  const bia = conta("bia@exemplo.com", [], { id: "conta-bia", maquinas: 1, maquinasIds: [M1, M2] });
+  const pessoas = [pessoa("suporte-bia-1", { maquinaId: M1 }), pessoa("suporte-bia-2", { contaId: "conta-bia", maquinaId: "00000000-0000-4000-8000-000000000000" }), pessoa("suporte-outra", { maquinaId: "11111111-1111-4111-8111-111111111111" }), pessoa("suporte-nunca-aberta")];
+  assert.deepEqual(pessoasDaConta(bia, pessoas).map((p) => p.alias), ["suporte-bia-1", "suporte-bia-2"]);
+  assert.equal(maquinasSemPessoa(bia, pessoas), 0);
+  assert.equal(maquinasSemPessoa(bia, [pessoas[0]]), 1, "duas máquinas, uma pessoa: sobra uma não vista");
+  assert.deepEqual(pessoasDaConta(jack, pessoas), [], "pessoa sem vínculo em cache não casa com ninguém");
+  // Conta sem máquina na API, mas com alguém da lista usando a licença dela: não está "sem máquina".
+  const leo2 = conta("leo2@exemplo.com", [], { id: "conta-leo" });
+  assert.equal(semMaquina(leo2), true);
+  assert.equal(semMaquinaNoSuporte(leo2, [pessoa("suporte-leo", { contaId: "conta-leo" })]), false);
+  assert.equal(contarContas([leo2, jack], [pessoa("suporte-leo", { contaId: "conta-leo" })])["sem-maquina"], 1);
+  assert.deepEqual(filtrarContas([leo2, jack], "sem-maquina", "", [pessoa("suporte-leo", { contaId: "conta-leo" })]).map((c) => c.email), ["jack@exemplo.com"]);
 });

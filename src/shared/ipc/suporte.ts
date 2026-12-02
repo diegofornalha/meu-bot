@@ -57,6 +57,8 @@ export interface SupportPerson {
   archived: boolean;
   /** Último plano visto da conta (cache, para o selo no seletor); null = ainda desconhecido. */
   plan: PlanName | null;
+  /** O e-mail da conta que a página Suporte achou para esta máquina (cache); null = ainda não vista ou sem conta. */
+  conta: string | null;
 }
 /** Variante: admin. "Nova VPS" no seletor: o pedido do formulário (validado em vps-nova-core.ts). */
 export interface VpsNovaPedido { endereco: string; nome: string; usuario: string; porta: number; dominio: string; chromium: boolean; primeiroUsuario: boolean; reinstalada: boolean }
@@ -227,13 +229,17 @@ export interface ContaAdminDevice { id: string; name: string; platform: string; 
  */
 export interface ContaAdminResumo { id: string; email: string; nome: string | null; plano: string; admin: "super" | "admin" | null; criadaEm: string; devices: ContaAdminDevice[]; deviceLimit: number | null; maquinas: number; maquinasIds: string[]; pedidos: number }
 /** `ambiente`: de qual API a lista veio. O admin estável lê a produção; as contas de quem usa um app de staging ficam na de teste. */
-export type VisaoContasAdmin = { estado: "ok"; contas: ContaAdminResumo[]; lidaEm: string; ambiente: "estavel" | "staging" } | { estado: "sem-resposta"; motivo: string };
+/** Uma pessoa da lista de suporte, para a janela Contas casar com as contas: pelo id da conta ou pelo uuid da máquina. */
+export interface PessoaDoSuporte { alias: string; nome: string; on: boolean; maquinaId: string | null; contaId: string | null }
+export type VisaoContasAdmin = { estado: "ok"; contas: ContaAdminResumo[]; lidaEm: string; ambiente: "estavel" | "staging"; /** As pessoas da lista de suporte deste admin (não arquivadas), com o vínculo em cache. */ pessoas: PessoaDoSuporte[] } | { estado: "sem-resposta"; motivo: string };
 /** A janela Contas do meu-bot-admin (window.contasAdmin): lê a lista e abre a ficha de uma conta no console. */
 export interface ContasJanelaApi {
   listar(): Promise<VisaoContasAdmin>;
   abrirConsole(contaId: string): Promise<void>;
   /** Abre no navegador os devices do console de staging (as contas de teste não vêm na lista do admin estável). */
   abrirStaging(): Promise<void>;
+  /** Abre a janela de suporte de uma pessoa da lista (pelo alias), como o "Abrir" do seletor. */
+  abrirMaquina(alias: string): Promise<void>;
 }
 /** Resultado de atribuir (ou desfazer) uma máquina a uma conta pela gestão. `conta`: a conta que a API achou pelo e-mail. */
 export type AtribuirMaquinaResultado = { ok: true; conta: { email: string; nome: string | null } | null } | { ok: false; erro: string };

@@ -262,5 +262,5 @@ export function parseVisaoAdmin(status: number, corpo: unknown, ambiente: Canal,
       maquinas: numero(c.maquinas), maquinasIds: (Array.isArray(c.maquinasIds) ? c.maquinasIds : []).filter((m: unknown): m is string => typeof m === "string" && UUID_RE.test(m)), pedidos: numero(c.pedidos),
     }];
   });
-  return { estado: "ok", contas, lidaEm: new Date(agora).toISOString(), ambiente };
+  return { estado: "ok", contas, lidaEm: new Date(agora).toISOString(), ambiente, pessoas: [] };
 }
