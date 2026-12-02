@@ -71,3 +71,30 @@ export const ROTULO_ALVO = { pro: "Pro", addon: "Add-on", extra: "Unidade extra"
 export const fimDoDia = (dia) => (/^\d{4}-\d{2}-\d{2}$/.test(dia) ? `${dia}T23:59:59.000Z` : null);
 /** O dia (AAAA-MM-DD) daqui a `dias` dias: o padrão do "até" de uma cortesia nova (30) e o limite (365). */
 export const diaDaqui = (dias, agoraMs = Date.now()) => new Date(agoraMs + dias * 86400000).toISOString().slice(0, 10);
+
+/** Na visão de admin o pessoal de cada página fica recolhido em "Minha conta"; o Marketplace não tem visão de admin, então fica aberto. */
+export const pessoalAberto = (admin, secao) => !admin || secao === "marketplace";
+
+// ---- Devices de todas as contas: abas por sistema (o app roda em Mac, Windows e Linux).
+
+/** As abas da tabela de devices do admin, na ordem da tela. */
+export const ABAS_SISTEMA = [["todos", "Todos"], ["mac", "Mac"], ["windows", "Windows"], ["linux", "Linux"]];
+/**
+ * O sistema de um device pelo `platform` que o app manda (`process.platform`): darwin, win32, linux. Device é o
+ * computador onde o app abre, então "linux" aqui é o Linux de mesa de alguém, nunca a VPS do agente (essa é máquina,
+ * outra lista). Sem plataforma (conta que desligou os dados de uso) ou desconhecida: "outro", que só aparece em Todos.
+ */
+export function sistemaDoDevice(platform) {
+  const p = String(platform ?? "").toLowerCase();
+  return p === "darwin" ? "mac" : p === "win32" ? "windows" : p === "linux" ? "linux" : "outro";
+}
+/** Quantos devices cada aba mostra (`todos` conta também os sem sistema). */
+export function contarPorSistema(devices) {
+  const n = { todos: devices.length, mac: 0, windows: 0, linux: 0 };
+  for (const d of devices) { const s = sistemaDoDevice(d?.platform); if (s !== "outro") n[s] += 1; }
+  return n;
+}
+/** O device entra na aba? */
+export const naAba = (device, aba) => aba === "todos" || sistemaDoDevice(device?.platform) === aba;
+/** O nome do sistema na coluna Device ("Mac", "Windows", "Linux"); desconhecido: o que o app mandou. */
+export const rotuloSistema = (platform) => ({ mac: "Mac", windows: "Windows", linux: "Linux" })[sistemaDoDevice(platform)] ?? String(platform ?? "");

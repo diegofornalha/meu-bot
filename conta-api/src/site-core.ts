@@ -74,6 +74,7 @@ export const paginaDaPromoDesligada = (caminho: string, promoLigada: boolean): b
  * Não há página só do staging: o staging mostra o que o cliente vai ver na produção, então um rascunho ou sai nos
  * dois ou em nenhum.
  */
-export const PAGINAS_FORA_DO_AR: readonly string[] = ["/site/suporte.html"];
+/** app.html é só o modelo das páginas de download por app (apps-pagina.ts): sozinho, não é página. */
+export const PAGINAS_FORA_DO_AR: readonly string[] = ["/site/suporte.html", "/site/app.html"];
 /** O caminho pedido é de uma página fora do ar? Vale para todas as formas do caminho do arquivo (`ehUmDosArquivos`). */
 export const paginaForaDoAr = (caminho: string): boolean => ehUmDosArquivos(PAGINAS_FORA_DO_AR, caminho);

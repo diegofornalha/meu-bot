@@ -5,6 +5,8 @@ import { ctx } from "../app/ctx.js";
 /** Integração A: o trecho vai para o compositor da conversa (atual ou nova) em bloco de código; a pessoa escreve a pergunta e envia. */
 /** Volta à conversa: a que estava aberta antes da página, senão a última aba; sem nenhuma, cria uma. */
 async function backToChat(): Promise<Tab | null> {
+  // App de página única: não há conversa (nem se cria uma); o pedido de levar algo ao chat não faz nada.
+  if (ctx.caps.paginaUnica !== null) return null;
   const cur = ctx.active();
   if (cur !== null) return cur;
   const back = ctx.pagePrev !== null && ctx.tabs.has(ctx.pagePrev) ? ctx.pagePrev : [...ctx.tabs.keys()].at(-1);

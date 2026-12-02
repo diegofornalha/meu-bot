@@ -196,6 +196,25 @@ const hora = (epochS) => new Date(epochS * 1000).toLocaleTimeString('pt-BR', { h
 function respostaEsgotado(res, ate) {
   const agora = Math.floor(Date.now() / 1000);
   const reset = Number.isFinite(ate) && ate > agora ? Math.floor(ate) : agora + contasClaude.ESGOTADA_PADRAO_S;
+  cabecalhosDeLimite(res, reset, agora);
+  res.end(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: `o Claude Code Global está no limite até ${hora(reset)}; quem tem conta própria segue por ela` } }));
+  return reset;
+}
+/**
+ * Nenhuma conta do root em condição de atender e nenhuma volta sozinha: todas sem login (ou desligadas). Não é
+ * limite, e dizer "no limite até <agora + 1 h>" escondeu por 62 h que o login do root tinha caído (28 nov a 1 dez
+ * 2026): a hora andava com o relógio e ninguém foi entrar de novo. A resposta segue a de limite nos cabeçalhos (é o
+ * que faz o usuário cair para a conta própria dele), com um reset curto para o global ser tentado de novo logo
+ * depois de o admin entrar, e a mensagem diz o que houve e quem resolve.
+ */
+function respostaSemLogin(res) {
+  const agora = Math.floor(Date.now() / 1000);
+  const reset = agora + contasClaude.GLOBAL_SEM_LOGIN_ESPERA_S;
+  cabecalhosDeLimite(res, reset, agora);
+  res.end(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'o Claude Code Global está sem login: o admin precisa entrar de novo (aba Claude Code Global); quem tem conta própria segue por ela' } }));
+  return reset;
+}
+function cabecalhosDeLimite(res, reset, agora) {
   res.writeHead(429, {
     'content-type': 'application/json',
     'retry-after': String(Math.max(1, reset - agora)),
@@ -206,8 +225,6 @@ function respostaEsgotado(res, ate) {
     'anthropic-ratelimit-unified-5h-utilization': '1',
     'anthropic-ratelimit-unified-5h-reset': String(reset),
   });
-  res.end(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: `o Claude Code Global está no limite até ${hora(reset)}; quem tem conta própria segue por ela` } }));
-  return reset;
 }
 
 /**
@@ -230,7 +247,9 @@ async function atender(req, res, corpo, usuario, dep = {}) {
       if (semRede) { anotarUso(usuario, null, 502); return erro(res, 502, 'api_error', 'o Claude Code Global não conseguiu falar com a Anthropic'); }
       anotarUso(usuario, null, 429);
       let ate = null; try { ate = cs.proximaDisponivelEm(); } catch (_) { ate = null; }
-      log(`${usuario}: todas as contas do root no limite${ate ? ` (a primeira volta ${hora(ate)})` : ''}`);
+      // Nenhuma conta esgotada com hora para voltar: o que falta é login, não cota.
+      if (!ate) { log(`${usuario}: nenhuma conta do root com login (entre de novo na aba Claude Code Global do admin)`); return respostaSemLogin(res); }
+      log(`${usuario}: todas as contas do root no limite (a primeira volta ${hora(ate)})`);
       return respostaEsgotado(res, ate);
     }
     tentadas.push(c.id);
@@ -291,4 +310,4 @@ if (require.main === module) {
   servir(porta);
 }
 
-module.exports = { servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };
+module.exports = { servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };

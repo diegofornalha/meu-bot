@@ -6,6 +6,7 @@ import { linhaDaPagina } from "../lib/casca.js";
 import { splitPrefPageIds, maxColunas, clampSplitRatio, SPLIT_MIN_PX, minDireita, splitLayout, splitAdd, parseSplitPref } from "../lib/split.js";
 import { TUTORIAIS } from "../lib/tutoriais.js";
 import { mountSnake } from "../snake.js";
+import { paginaFecha, paginaPermitida } from "../lib/pagina-unica.js";
 import { ctx } from "./ctx.js";
 
 // ---- WhatsApp do agente da máquina (Hermes ou OpenClaw): linha no topo da lista de conversas e modal de pareamento por QR.
@@ -20,6 +21,8 @@ export let pagePrev: string | null = null;
 const FIXAVEIS = new Set(["tutoriais", "acervo", "conta-google", "gmail", "computador", "inspector", "modulos", "extensao", "navegador", "usuarios"]);
 /** A aba que abre na frente: a escolhida, ou a do produto enquanto a pessoa não escolheu (Tutoriais para quem chega). */
 export function abaFixaAtual(): string {
+  // App de página única: é sempre ela, qualquer que seja o 📌 herdado das configurações.
+  if (ctx.caps.paginaUnica !== null) return ctx.caps.paginaUnica;
   const v = ctx.settings?.abaFixa ?? "padrao";
   return v === "padrao" ? (ctx.caps.abreEm ?? "tutoriais") : v;
 }
@@ -62,7 +65,17 @@ export function definePage(id: string, title: string, panel: HTMLElement, render
   return page;
 }
 
+/**
+ * App de página única: a linha de abas só aparece quando a página abriu outra dela (a de um módulo), para a pessoa
+ * poder voltar; com só a página única, a janela é ela inteira.
+ */
+function pintarPaginaUnica(): void {
+  if (ctx.caps.paginaUnica === null) return;
+  document.body.classList.toggle("pagina-unica-abas", ctx.tabsEl.childElementCount > 1);
+}
+
 export function activatePage(page: PageTab): void {
+  if (!paginaPermitida(ctx.caps.paginaUnica, page.id)) return;
   if (splitOnAny() && !semRotaSplit && pageActive !== page) {
     // Janela estreita demais (direita recolhida): a página clicada não apareceria; sai da divisão e mostra a página.
     if (contentEl.classList.contains("split-collapsed")) splitOff();
@@ -101,6 +114,8 @@ export function deactivatePage(): void {
 }
 
 export function openPage(page: PageTab, activateIt = true): void {
+  // App de página única: outra página (terminal, Navegador, tutorial, pedida pela paleta ou pelo controle externo) não abre.
+  if (!paginaPermitida(ctx.caps.paginaUnica, page.id)) return;
   if (page.tabEl === null) {
     const tabEl = el("div", `tab tab-page tab-${page.id}`);
     const titleEl = el("span", "tab-title", page.title);
@@ -125,12 +140,15 @@ export function openPage(page: PageTab, activateIt = true): void {
     inserirAba(tabEl);
     page.tabEl = tabEl;
     pintarFixada();
+    pintarPaginaUnica();
   }
   if (activateIt) activatePage(page);
 }
 
 export function closePage(page: PageTab): void {
   if (page.tabEl === null) return;
+  // A página única não fecha (Cmd+W, ×): não há conversa nem outra página para onde voltar.
+  if (!paginaFecha(ctx.caps.paginaUnica, page.id)) return;
   if (splitPages.includes(page)) vaziaNoLugar(page);
   if (page.id.startsWith("tut-")) setTimeout(ctx.paintGuideTargets, 0); // a aba do guia saiu: nada mais pulsa
   if (page.id.startsWith("term-")) ctx.disposeTerminal(page.id);
@@ -139,7 +157,11 @@ export function closePage(page: PageTab): void {
   if (wasActive) deactivatePage();
   page.tabEl.remove();
   page.tabEl = null;
+  pintarPaginaUnica();
   if (!wasActive) return;
+  // App de página única: fechou a página de um módulo, a frente volta à página única.
+  const unica = ctx.caps.paginaUnica !== null ? pages.get(ctx.caps.paginaUnica) : undefined;
+  if (unica !== undefined && unica !== page && unica.tabEl !== null) { pagePrev = null; activatePage(unica); return; }
   const back = pagePrev !== null && ctx.tabs.has(pagePrev) ? pagePrev : [...ctx.tabs.keys()].at(-1);
   pagePrev = null;
   if (back !== undefined) { ctx.activate(back); return; }
@@ -247,6 +269,8 @@ function unpin(page: PageTab): void {
  * no lugar da coluna alvo (a vazia, senão a última clicada): clicar numa aba com a tela dividida.
  */
 export function splitOn(page: PageTab, modo: "coluna" | "trocar" = "coluna"): void {
+  // App de página única: sem tela dividida (a página ocupa a janela).
+  if (ctx.caps.paginaUnica !== null) return;
   if (splitPages.includes(page)) { focusSplit(page); return; }
   // A esquerda fica com o que está na frente. Se o que está na frente é a própria página que vai para o lado, entra a
   // conversa de antes, senão outra aba aberta; sem nada para pôr à esquerda, não divide (a página fica em tela cheia).
@@ -330,6 +354,7 @@ export function splitOff(keepPref = false, page?: PageTab): void {
 function focusSplit(page: PageTab | null = splitPages.at(-1) ?? null): void { const p = page; if (p === null) return; if (p.id === "navegador") ctx.navCurrent()?.wv.focus(); else (p.panel.querySelector<HTMLElement>("textarea, input, .xterm-helper-textarea") ?? p.panel).focus?.(); }
 /** Cmd+\: alterna. Sem página à vista, divide a última aberta; sem nenhuma, abre o Navegador (Pro) ou o Terminal. */
 export function toggleSplit(): void {
+  if (ctx.caps.paginaUnica !== null) return;
   if (splitOnAny()) { splitOff(); return; }
   const candidate = pageActive ?? [...pages.values()].filter((p) => p.tabEl !== null).at(-1) ?? null;
   if (candidate !== null) { splitOn(candidate); return; }
@@ -360,6 +385,7 @@ function pageDragStart(page: PageTab, tabEl: HTMLElement, ev: DragEvent): void {
 function pageDragEnd(tabEl: HTMLElement): void { tabEl.classList.remove("dragging"); esconderDrop(); }
 /** Ao abrir a janela: volta dividida com a página lembrada, se ela puder abrir. */
 export async function restoreSplit(): Promise<void> {
+  if (ctx.caps.paginaUnica !== null) return;
   let pref: ReturnType<typeof parseSplitPref> = null;
   try { pref = parseSplitPref(localStorage.getItem(splitKey())); } catch { /* opcional */ }
   if (pref === null) return;
