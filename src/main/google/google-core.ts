@@ -17,6 +17,22 @@ export const ESCOPO_ESCRITA = "https://www.googleapis.com/auth/contacts";
 export const ESCOPO_DRIVE = "https://www.googleapis.com/auth/drive.file";
 export const ESCOPOS = [ESCOPO_ESCRITA, ESCOPO_DRIVE] as const;
 export const temDrive = (escopo: unknown): boolean => typeof escopo === "string" && escopo.split(/\s+/).includes(ESCOPO_DRIVE);
+/** Uma autorização do Google vista pelo Drive: existe neste Mac? com que escopos (texto separado por espaço)? */
+export interface ContaDrive { conectado: boolean; escopo: unknown }
+export const ERRO_CONTATOS_SEM_DRIVE = "o Google deste Mac está conectado sem a permissão do Drive: clique em \"Reconectar\" na aba Pessoas do CRM (Gmail)";
+export const ERRO_CONTA_SEM_DRIVE = "a Conta Google está conectada sem a permissão do Drive: reconecte a Conta Google (\"Entrar com Google\") e aceite a permissão do Google Drive";
+/**
+ * De qual autorização sai a cópia no Drive: o Google Contatos do CRM primeiro; sem ele, a Conta Google do app
+ * (`conta`; null = quem chama não tem essa reserva). null = nenhuma das duas conectada (a limpeza segue só com o CRM).
+ * Conectada sem a permissão do Drive é erro, não silêncio: a pessoa precisa saber que falta a permissão, e não refazer
+ * o login achando que não conectou. O Contatos conectado decide sozinho: a Conta nem é olhada.
+ */
+export function origemDoDrive(contatos: ContaDrive, conta: ContaDrive | null): "contatos" | "conta" | null {
+  if (contatos.conectado) { if (!temDrive(contatos.escopo)) throw new Error(ERRO_CONTATOS_SEM_DRIVE); return "contatos"; }
+  if (conta === null || !conta.conectado) return null;
+  if (!temDrive(conta.escopo)) throw new Error(ERRO_CONTA_SEM_DRIVE);
+  return "conta";
+}
 /** A autorização guardada permite criar contatos? (a antiga, só leitura, pede "Reconectar"). */
 export const temEscrita = (escopo: unknown): boolean => temEscopo(escopo, ESCOPO_ESCRITA);
 /** `email`/`profile` voltam do Google como as URLs de userinfo; tratados como equivalentes ao pedir e ao conferir. */

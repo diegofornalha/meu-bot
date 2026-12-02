@@ -1,8 +1,9 @@
-import type { WhatsappChat, WaMarkPatch, WhatsappMenuAction, WhatsappArchive } from "../../shared/ipc";
+import type { WhatsappChat, WaMarkPatch, WhatsappMenuAction } from "../../shared/ipc";
 import { type CacheStore, type Cached, readCache, writeCache, dropCache } from "../lib/cache.js";
 import { byId as $, el } from "../lib/dom.js";
 import { carregando } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { archiveNoteText } from "../lib/aviso-arquivo-core.js";
 import { pausaAteTexto, pausaRestanteTexto } from "../lib/pausa-texto.js";
 import { acaoTerminou, segurarConexao } from "./agente-whatsapp.js";
 import { hostLabel } from "../lib/probe-text.js";
@@ -237,13 +238,37 @@ type WaClear = {
   /** meu-bot-crm: guardar no CRM falhou; o botão vira "Limpar sem guardar" e só limpa se a pessoa escolher. */ crmFalhou?: boolean; /** A pessoa escolheu limpar sem guardar. */ semCrm?: boolean;
 };
 let waClear: WaClear | null = null;
-/** Onde a conversa ficou no CRM, mostrado embaixo do contato por alguns segundos depois de limpar. */
-type WaArchiveNote = { number: string; text: string; bad: boolean };
+/**
+ * Onde a conversa ficou no CRM, mostrado embaixo do contato por alguns segundos depois de limpar. Sem o Drive
+ * conectado, o aviso fica até a pessoa fechar e traz o botão que abre o "Entrar com Google" (Conta Google do app).
+ */
+type WaArchiveNote = { number: string; text: string; bad: boolean; semDrive: boolean; /** Depois do clique em conectar: o que aconteceu. */ drive?: { ok: boolean; text: string } };
 let waArchiveNote: WaArchiveNote | null = null;
-function archiveNoteText(a: WhatsappArchive): { text: string; bad: boolean } {
-  const onde = a.box !== null ? `na caixa "${a.box.nome}"` : "no contato";
-  const drive = a.drive !== null ? ` Cópia no Google Drive: ${a.drive}.` : " Google Drive: não conectado neste Mac (só no CRM).";
-  return a.resumo ? { text: `Conversa guardada no CRM ${onde} (${a.mensagens} mensagens, com resumo).${drive}`, bad: false } : { text: `Transcrição guardada no CRM ${onde}; resumo não atualizado${a.aviso !== null ? ` (${a.aviso})` : ""}.${drive}`, bad: true };
+function waArchiveNoteBox(n: WaArchiveNote): HTMLElement {
+  const box = el("div", `wa-archive-note${n.bad ? " bad" : ""}`);
+  box.append(el("span", "", n.text));
+  if (n.drive !== undefined) box.append(el("span", `wa-archive-note-drive${n.drive.ok ? "" : " bad"}`, n.drive.text));
+  if (n.semDrive) {
+    const actions = el("div", "wa-clear-actions");
+    const fechar = el("button", "btn", "Fechar"); fechar.type = "button";
+    fechar.addEventListener("click", () => { waArchiveNote = null; ctx.renderSidebar(); });
+    actions.append(fechar);
+    if (n.drive?.ok !== true) {
+      const conectar = el("button", "btn btn-primary", "Conectar Google Drive"); conectar.type = "button";
+      conectar.title = "Abre o login do Google no navegador. Depois, toda conversa guardada no CRM também ganha uma cópia no seu Drive.";
+      conectar.addEventListener("click", () => {
+        conectar.disabled = true;
+        void window.meuBot.googleContaConectar().then(
+          () => { if (waArchiveNote === n) { waArchiveNote = { ...n, drive: { ok: true, text: "Login do Google aberto no navegador. Conclua lá: a partir da próxima conversa guardada, a cópia vai também para o Drive." } }; ctx.renderSidebar(); } },
+          (err: unknown) => { if (waArchiveNote === n) { waArchiveNote = { ...n, drive: { ok: false, text: `Não deu para abrir o login do Google: ${ipcErrorText(err)}` } }; ctx.renderSidebar(); } },
+        );
+      });
+      actions.append(conectar);
+    }
+    box.append(actions);
+  }
+  box.addEventListener("click", (ev) => ev.stopPropagation());
+  return box;
 }
 async function startWaClear(number: string): Promise<void> {
   waClear = { number, phase: "plan", shared: false, empty: false, err: null };
@@ -297,7 +322,7 @@ async function runWaClear(c: WaClear): Promise<void> {
     waClear = null;
     cacheDrop(`waThread:${c.number}`);
     const g = ctx.waChatPages.get(`wa-${c.number}`); if (g !== undefined && g.page.tabEl !== null) ctx.closePage(g.page);
-    if (note !== null) { waArchiveNote = note; setTimeout(() => { if (waArchiveNote === note) { waArchiveNote = null; ctx.renderSidebar(); } }, 10_000); }
+    if (note !== null) { waArchiveNote = note; if (!note.semDrive) setTimeout(() => { if (waArchiveNote === note) { waArchiveNote = null; ctx.renderSidebar(); } }, 10_000); }
     void refreshWaChats();
   } catch (err) { waClear = { ...c, phase: "confirm", err: ipcErrorText(err) }; }
   ctx.renderSidebar();
@@ -512,7 +537,7 @@ export function paintWaSidebar(query: string): void {
       item.addEventListener("click", (ev) => { if (waSelecao === null) { ctx.openWaChat(row, ev.altKey); return; } if (deleted) return; if (waSelecao.has(row.number)) waSelecao.delete(row.number); else waSelecao.add(row.number); ctx.renderSidebar(); });
       ctx.sidebarList.appendChild(item);
       if (waClear?.number === row.number) ctx.sidebarList.appendChild(waClearBox(waClear));
-      if (waArchiveNote?.number === row.number) ctx.sidebarList.appendChild(el("div", `wa-archive-note${waArchiveNote.bad ? " bad" : ""}`, waArchiveNote.text));
+      if (waArchiveNote?.number === row.number) ctx.sidebarList.appendChild(waArchiveNoteBox(waArchiveNote));
       if (waRename === row.number) ctx.sidebarList.appendChild(waRenameBox(row));
     }
   }

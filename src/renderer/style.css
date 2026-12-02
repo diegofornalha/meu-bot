@@ -953,8 +953,10 @@ body.topbar-hidden .topbar { display: none; }
 .wa-sel-count { font-size: 12px; color: var(--muted); margin-right: auto; }
 .wa-sel-check { margin: 0 6px 0 0; flex: none; }
 .sidebar-item.wa-sel-on { background: rgba(127,127,127,.14); }
-.wa-archive-note { margin: 2px 10px 6px; padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); background: rgba(127,127,127,.08); }
+.wa-archive-note { margin: 2px 10px 6px; padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); background: rgba(127,127,127,.08); display: flex; flex-direction: column; gap: 6px; }
 .wa-archive-note.bad { color: var(--bad); }
+.wa-archive-note-drive { color: inherit; font-weight: 500; }
+.wa-archive-note-drive.bad { color: var(--bad); }
 /* Modo "sugere e você aprova": a fila no topo da lista do WhatsApp. */
 .wa-sugestoes { display: flex; flex-direction: column; gap: 6px; margin: 4px 8px 8px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; font-size: 12px; cursor: default; }
 .wa-sugestoes.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, var(--card)); }

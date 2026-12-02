@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { achaSegredo, achaSegredoNoTar, ehPlaceholder, marcaBackupSh, MARCA_BACKUP, slugMaquina, chaveTelefone, emailDePessoaEu, faltantesNoGoogle, parseClienteOAuth, pessoaDoWhatsapp, temEscrita, pessoaParaContato, pkce, urlDeAutorizacao, parseIdToken, temEscopo, temTodosEscopos, ESCOPOS_CONTA, ESCOPOS_PEDIDOS, GMAIL_MODIFY, gmailMensagemDeRaw, agendaEventoDeRaw, planilhaValoresDeRaw , comandoPacoteSh, achaSegredoEmBuffer, CONJUNTOS_DADOS, caminhoDadosNoDrive, pacotesDadosAApagar, pacoteDadosRe, corpoUploadBinario, consultaFilhos } from "../../src/main/google/google-core.ts";
+import { achaSegredo, achaSegredoNoTar, ehPlaceholder, marcaBackupSh, MARCA_BACKUP, slugMaquina, chaveTelefone, emailDePessoaEu, faltantesNoGoogle, parseClienteOAuth, pessoaDoWhatsapp, temEscrita, pessoaParaContato, pkce, urlDeAutorizacao, parseIdToken, temEscopo, temTodosEscopos, ESCOPOS_CONTA, ESCOPOS_PEDIDOS, GMAIL_MODIFY, gmailMensagemDeRaw, agendaEventoDeRaw, planilhaValoresDeRaw , comandoPacoteSh, achaSegredoEmBuffer, CONJUNTOS_DADOS, caminhoDadosNoDrive, pacotesDadosAApagar, pacoteDadosRe, corpoUploadBinario, consultaFilhos, origemDoDrive, ERRO_CONTA_SEM_DRIVE, ERRO_CONTATOS_SEM_DRIVE, ESCOPO_DRIVE } from "../../src/main/google/google-core.ts";
 
 test("parseClienteOAuth: JSON baixado do Google Cloud (installed) ou simples; inválido → null", () => {
   assert.deepEqual(parseClienteOAuth({ installed: { client_id: "123-abc.apps.googleusercontent.com", client_secret: "GOCSPX-segredo1" } }), { clientId: "123-abc.apps.googleusercontent.com", clientSecret: "GOCSPX-segredo1" });
@@ -330,4 +330,29 @@ test("marcaBackupSh: registra o conjunto que subiu em backup-drive.json da conta
   assert.throws(() => marcaBackupSh({ conjunto: "agente", nome: "", arquivo: "", bytes: 1, quando: "ontem", caminho: "" }), /data/);
   // O nome do arquivo entra como dado (JSON), não como shell: uma aspa simples no caminho não fecha o printf.
   assert.ok(marcaBackupSh({ conjunto: "crm", nome: "CRM", arquivo: "a'b", bytes: 1, quando: "2026-11-05T00:00:00Z", caminho: "" }).includes("a'\\''b"));
+});
+
+test("origemDoDrive: o Google Contatos primeiro, depois a Conta Google; nenhum dos dois → null", () => {
+  const com = { conectado: true, escopo: `openid ${ESCOPO_DRIVE} email` }, fora = { conectado: false, escopo: undefined };
+  assert.equal(origemDoDrive(com, null), "contatos");
+  assert.equal(origemDoDrive(com, com), "contatos");
+  assert.equal(origemDoDrive(fora, com), "conta");
+  assert.equal(origemDoDrive(fora, fora), null);
+  // Sem a reserva (quem chama não passou a Conta Google), só o Contatos conta.
+  assert.equal(origemDoDrive(fora, null), null);
+  // Escopo guardado de uma conta desconectada não vale nada.
+  assert.equal(origemDoDrive(fora, { conectado: false, escopo: ESCOPO_DRIVE }), null);
+});
+
+test("origemDoDrive: conectado sem a permissão do Drive é erro que manda reconectar, não \"não conectado\"", () => {
+  const fora = { conectado: false, escopo: undefined }, comDrive = { conectado: true, escopo: ESCOPO_DRIVE };
+  const semDrive = { conectado: true, escopo: "openid email https://www.googleapis.com/auth/drive.metadata.readonly" };
+  assert.throws(() => origemDoDrive(fora, semDrive), { message: ERRO_CONTA_SEM_DRIVE });
+  assert.throws(() => origemDoDrive(fora, { conectado: true, escopo: "" }), { message: ERRO_CONTA_SEM_DRIVE });
+  assert.match(ERRO_CONTA_SEM_DRIVE, /Conta Google está conectada sem a permissão do Drive: reconecte/);
+  // O Contatos sem o Drive continua recusando, mesmo com a Conta pronta (como antes: a reserva nem é olhada).
+  assert.throws(() => origemDoDrive(semDrive, comDrive), { message: ERRO_CONTATOS_SEM_DRIVE });
+  assert.match(ERRO_CONTATOS_SEM_DRIVE, /Reconectar/);
+  // Contatos com o Drive: a Conta sem a permissão não atrapalha.
+  assert.equal(origemDoDrive(comDrive, semDrive), "contatos");
 });
