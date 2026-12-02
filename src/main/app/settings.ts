@@ -8,7 +8,7 @@ import { clampZoom } from "./zoom-core";
 import {
   defaultSettings, emptyWorkspaces, isAbaFixa, isBackendModel, isBudget, isEvery, isOnboarding, isPort, isTheme, isValidHost, normalizeNavWorkspaces, normalizeSettings,
   type SettingsFile,
- normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem } from "./settings-normalize";
+ normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem, ehDeAntesDaVistaSimples } from "./settings-normalize";
 import { compareVersions } from "../atualizacao/updater-core";
 
 export { isBackendModel, isValidHost } from "./settings-normalize";
@@ -48,7 +48,7 @@ export function loadSettings(): void {
     const restaurado = restaurarDepoisDeVoltar(raw);
     file = normalizeSettings(restaurado);
     // Arquivo de antes da vista simples é de quem já usava o app com tudo à vista: segue assim, e a escolha fica gravada.
-    const semChave = typeof restaurado === "object" && restaurado !== null && !("recursosAvancados" in restaurado);
+    const semChave = ehDeAntesDaVistaSimples(restaurado);
     if (semChave) file.recursosAvancados = true;
     if (restaurado !== raw || semChave) persist();
   } catch {

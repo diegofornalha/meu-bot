@@ -266,3 +266,12 @@ export function mesclarCamposPerdidos(atual: unknown, backup: unknown): Record<s
   for (const [k, v] of Object.entries(b)) if (!(k in out)) out[k] = v;
   return out;
 }
+
+/**
+ * O settings.json lido do disco é de antes da vista simples? (objeto sem a chave `recursosAvancados`.) Quem já usava
+ * o app via tudo à vista e continua assim: o `settings.ts` liga a chave e grava. Instalação nova não passa por aqui
+ * (não há arquivo) e nasce na vista simples; arquivo que já tem a chave, ligada ou não, vale como está.
+ */
+export function ehDeAntesDaVistaSimples(lido: unknown): boolean {
+  return typeof lido === "object" && lido !== null && !Array.isArray(lido) && !("recursosAvancados" in lido);
+}
