@@ -1,4 +1,4 @@
-import { MOTIVOS_ENCERRAR, ROTULO_ALVO, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
+import { ABAS_SISTEMA, MOTIVOS_ENCERRAR, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
 import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
@@ -921,17 +921,29 @@ function editorLicenca(tr, c) {
   });
   td.append(form); linha.append(td); tr.after(linha);
 }
+/** A aba de sistema aberta na tabela de devices do admin (Todos, Mac, Windows, Linux); vale até recarregar a página. */
+let adDevicesAba = "todos";
 function pintarAdminDevices(v) {
   const tb = $("ad-devices-tabela").querySelector("tbody"); tb.replaceChildren();
-  const linhas = v.contas.flatMap((c) => c.devices.map((d) => ({ c, d })));
-  if (linhas.length === 0) { const tr = el("tr"); const td = el("td", "", "Nenhum device em conta nenhuma."); td.colSpan = 8; tr.append(td); tb.append(tr); }
+  const todas = v.contas.flatMap((c) => c.devices.map((d) => ({ c, d })));
+  // Abas por sistema, com a contagem: o admin puxa só os de Windows, só os de Mac ou só os de Linux.
+  const n = contarPorSistema(todas.map((x) => x.d));
+  const abas = $("ad-devices-abas"); abas.replaceChildren();
+  for (const [id, rotulo] of ABAS_SISTEMA) {
+    const a = el("a", id === adDevicesAba ? "ativo" : "", `${rotulo} (${n[id]})`); a.href = "#"; a.dataset.sistema = id;
+    if (id === adDevicesAba) a.setAttribute("aria-current", "true");
+    a.addEventListener("click", (ev) => { ev.preventDefault(); adDevicesAba = id; pintarAdminDevices(v); });
+    abas.append(a);
+  }
+  const linhas = todas.filter((x) => naAba(x.d, adDevicesAba));
+  if (linhas.length === 0) { const tr = el("tr"); const td = el("td", "", todas.length === 0 ? "Nenhum device em conta nenhuma." : `Nenhum device de ${ABAS_SISTEMA.find(([id]) => id === adDevicesAba)?.[1] ?? adDevicesAba} em conta nenhuma.`); td.colSpan = 8; tr.append(td); tb.append(tr); }
   for (const { c, d } of linhas) {
     const tr = el("tr");
     // Uso da conta ao lado de cada Mac: ativos/limite, com aviso quando um Mac novo já cairia em Pendente.
     const ativos = c.devices.filter((x) => x.status !== "pending").length, limite = c.licenca.deviceLimit;
     const semLimite = semPrazo(c.licenca);
     const uso = el("td", "", semLimite ? `${ativos}/` : `${ativos}/${limite}`); if (semLimite) uso.append(infinito(SEM_LIMITE)); else if (ativos >= limite) uso.append(document.createTextNode(" "), selo("no limite", "mau"));
-    tr.append(contaCelula(c.email, c.nome), uso, el("td", "", `${d.name || d.id.slice(0, 8)}${d.platform ? ` · ${d.platform}` : ""}`), el("td", "", d.user || "-"), el("td", "", Object.entries(d.apps ?? {}).map(([a, x]) => `${a} ${x.version}`).join(", ") || "-"));
+    tr.append(contaCelula(c.email, c.nome), uso, el("td", "", `${d.name || d.id.slice(0, 8)}${d.platform ? ` · ${rotuloSistema(d.platform)}` : ""}`), el("td", "", d.user || "-"), el("td", "", Object.entries(d.apps ?? {}).map(([a, x]) => `${a} ${x.version}`).join(", ") || "-"));
     const st = el("td"); st.append(selo(d.status === "pending" ? "Pendente" : "Ativo", d.status === "pending" ? "mau" : "ok")); tr.append(st);
     tr.append(el("td", "", dataHora(d.lastSeen)));
     const acoes = el("td");
