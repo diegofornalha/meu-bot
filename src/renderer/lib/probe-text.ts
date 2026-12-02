@@ -33,7 +33,7 @@ let aliasWsl: string | null = null;
 /** O alias do "Este Windows" (PickerInit.wsl): sem apelido, a lista o chama assim, e não pelo nome SSH. */
 export const setAliasWsl = (alias: string | null): void => { aliasWsl = alias; };
 export const ROTULO_WSL = "Este Windows";
-export const hostLabel = (h: string): string => nicknames[h] ?? apelidosMaquina[h] ?? (h === "local" ? "este Mac (sem SSH)" : h === aliasWsl ? ROTULO_WSL : h);
+export const hostLabel = (h: string): string => nicknames[h] ?? apelidosMaquina[h] ?? (h === "local" ? "este Mac" : h === aliasWsl ? ROTULO_WSL : h);
 
 /**
  * O que falta de opcional numa máquina que abre: a status line do Claude (cache de limites) e, com OpenClaw, a

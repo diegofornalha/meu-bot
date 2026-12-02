@@ -25,7 +25,7 @@ test("estados do local", () => {
   const local = { ...base, host: "local" };
   assert.deepEqual(pick(describeProbe({ ...local, claudeLoggedIn: false })), { kind: "bad", install: null, canOpen: false });
   assert.deepEqual(pick(describeProbe({ ...local, backendInstalled: true })), { kind: "ok", install: null, canOpen: true });
-  assert.equal(hostLabel("local"), "este Mac (sem SSH)");
+  assert.equal(hostLabel("local"), "este Mac");
   assert.equal(hostLabel("colima"), "colima");
 });
 
