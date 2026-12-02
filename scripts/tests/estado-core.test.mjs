@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parte, resumoDaConversa, semSegredos, ultimasMensagens } from "../../dist/main/controle-remoto/estado-core.js";
+import { conversaPedida, exigirConversas, parte, resumoDaConversa, semSegredos, ultimasMensagens } from "../../dist/main/controle-remoto/estado-core.js";
 
 test("parte: o valor passa; erro e demora viram {erro}, sem derrubar o retrato", async () => {
   assert.equal(await parte(() => 7), 7);
@@ -14,6 +14,11 @@ test("semSegredos: campos com cara de segredo saem em qualquer profundidade; o r
   const entrada = { tema: "dark", mcpToken: "abc", google: { perfil: { email: "a@b.c" }, refresh: "r", escopos: ["x"] }, lista: [{ senha: "1", nome: "n" }], apiKey: "k", chaveLicenca: "z" };
   assert.deepEqual(semSegredos(entrada), { tema: "dark", google: { perfil: { email: "a@b.c" }, escopos: ["x"] }, lista: [{ nome: "n" }] });
   assert.equal(semSegredos(null), null); assert.equal(semSegredos("texto"), "texto");
+  // Os nomes que as fontes do retrato (configurações, login do Claude, Conta Google) podem trazer.
+  for (const k of ["openaiKey", "accessKey", "ANTHROPIC_API_KEY", "cookie", "Authorization", "credentials", "sessionKey", "passwd", "clientSecret", "refreshToken"]) {
+    assert.deepEqual(semSegredos({ nome: "n", dentro: { [k]: "segredo" } }), { nome: "n", dentro: {} }, k);
+  }
+  assert.deepEqual(semSegredos({ conectado: true, email: "a@b.c", modelo: "claude", porta: 7830 }), { conectado: true, email: "a@b.c", modelo: "claude", porta: 7830 });
 });
 
 const conversa = { id: "c1", host: "local", model: "claude", updatedAt: "2026-11-25T10:00:00Z", archived: false, openAsTab: true, messages: [{ role: "user", content: "  qual   a previsão\nde hoje?  " }, { role: "assistant", content: "sol" }] };
@@ -32,4 +37,22 @@ test("ultimasMensagens: as últimas N com a posição, de quem é, e o corte mar
   assert.equal(ultimasMensagens(ms, 9999).length, 30);
   const longa = ultimasMensagens([{ role: "assistant", content: "x".repeat(5000) }], 1)[0];
   assert.equal(longa.texto.length, 4000); assert.equal(longa.cortada, true);
+});
+
+test("conversas: app sem conversa com o agente recusa; a conversa pedida tem de ser da máquina da janela", () => {
+  assert.throws(() => exigirConversas(false), /não tem conversas/);
+  assert.doesNotThrow(() => exigirConversas(true));
+  const daMaquina = [{ id: "c1" }, { id: "c2" }];
+  assert.equal(conversaPedida(daMaquina, "c2"), daMaquina[1]);
+  for (const id of ["de-outra-maquina", undefined, 7, null]) assert.throws(() => conversaPedida(daMaquina, id), /conversa não encontrada nesta máquina/);
+});
+
+test("retrato: a parte que falha vem como {erro} e as outras chegam; segredo de qualquer parte sai", async () => {
+  // O mesmo desenho do estadoDaMaquina: partes em paralelo, cada uma por si, e o filtro por cima de tudo.
+  const [whatsapp, claude, google] = await Promise.all([
+    parte(() => ({ conectado: true })),
+    parte(() => { throw new Error("sem túnel"); }),
+    parte(async () => ({ email: "a@b.c", accessToken: "x", perfil: { cookie: "y" } })),
+  ]);
+  assert.deepEqual(semSegredos({ maquina: "local", whatsapp, claude, google }), { maquina: "local", whatsapp: { conectado: true }, claude: { erro: "sem túnel" }, google: { email: "a@b.c", perfil: {} } });
 });
