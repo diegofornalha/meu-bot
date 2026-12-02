@@ -22,7 +22,7 @@ import { isSupportAlias } from "../suporte/support-code";
 import { LOCAL_HOST } from "./localBackend";
 import { hostPadrao } from "./host-padrao-core";
 import { aberturaSoEsteMac, hostsDoSeletor as hostsSoEsteMac } from "./so-este-mac-core";
-import { aberturaDireta } from "./abertura-direta-core";
+import { aberturaDireta, sondagemPermiteAbrir, ESPERA_DA_SONDAGEM_MS } from "./abertura-direta-core";
 import { runSsh } from "../whatsapp/whatsapp";
 import { showRelief } from "../app/relief";
 import { openGrokbotReset } from "../app/grokbot";
@@ -650,11 +650,24 @@ export function mostrarSeletorOuEsteMac(opts: { error?: string; preselect?: stri
 export function abrirAppOuSeletor(origem: OpenOrigin = "startup"): void {
   const unica = aberturaDireta({ podeAbrir: podeAbrirMaquina(), admin: caps().usuariosMac || current().support() !== null, hosts: hostsDoSeletor(), wsl: aliasWsl() });
   if (unica === null || (unica !== LOCAL_HOST && !isValidHost(unica))) { mostrarSeletorOuEsteMac(); return; }
-  log(`[abertura] um bot só (${unica}): abre direto, sem o seletor`);
-  setLastHost(unica);
-  lastError = null;
-  preselectOverride = null;
-  openMainWindow(unica, origem);
+  const abrir = (): void => {
+    log(`[abertura] um bot só (${unica}): abre direto, sem o seletor`);
+    setLastHost(unica);
+    lastError = null;
+    preselectOverride = null;
+    openMainWindow(unica, origem);
+  };
+  // A sondagem é quem mantém backend, CRM e módulos em dia (probeCached): ela roda mesmo sem o seletor na tela.
+  const sondagem = probeCached(unica).catch(() => null);
+  // Este computador: a janela abre já; se faltar algo (Node, Claude Code), ela mesma diz e oferece instalar.
+  if (unica === LOCAL_HOST) { abrir(); return; }
+  // Bot remoto: só abre direto com a sondagem dizendo que a janela vai funcionar; senão o seletor mostra o estado.
+  const prazo = new Promise<null>((r) => setTimeout(() => r(null), ESPERA_DA_SONDAGEM_MS));
+  void Promise.race([sondagem, prazo]).then((p) => {
+    if (sondagemPermiteAbrir(p)) { abrir(); return; }
+    log(`[abertura] um bot só (${unica}), mas ${p === null ? "a sondagem não voltou a tempo" : "ele não está pronto"}: seletor`);
+    mostrarSeletorOuEsteMac({ preselect: unica });
+  });
 }
 
 /**

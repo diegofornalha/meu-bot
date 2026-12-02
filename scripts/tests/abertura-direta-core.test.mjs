@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { aberturaDireta } = createRequire(import.meta.url)("../../dist/main/maquina/abertura-direta-core.js");
+const { aberturaDireta, sondagemPermiteAbrir } = createRequire(import.meta.url)("../../dist/main/maquina/abertura-direta-core.js");
 const base = { podeAbrir: true, admin: false, hosts: ["local"], wsl: null };
 
 test("sessão e um bot só: abre direto nele", () => {
@@ -27,4 +27,15 @@ test("admin (lista de pessoas) nunca abre direto", () => {
 test("Este Windows sozinho passa pelo seletor: o preparo do WSL só existe lá", () => {
   assert.equal(aberturaDireta({ ...base, hosts: ["meu-bot-wsl"], wsl: "meu-bot-wsl" }), null);
   assert.equal(aberturaDireta({ ...base, hosts: ["box-1"], wsl: "meu-bot-wsl" }), "box-1");
+});
+
+test("bot remoto só abre direto se a janela vai funcionar; qualquer outro estado pede o seletor", () => {
+  const pronto = { reachable: true, backendInstalled: true, backendSumiu: false, backendPort: 8081, appPort: 8081 };
+  assert.equal(sondagemPermiteAbrir(pronto), true);
+  assert.equal(sondagemPermiteAbrir({ ...pronto, backendPort: null }), true, ".env sem PORT: vale a do app");
+  assert.equal(sondagemPermiteAbrir(null), false, "a sondagem não voltou a tempo");
+  assert.equal(sondagemPermiteAbrir({ ...pronto, reachable: false }), false, "inacessível");
+  assert.equal(sondagemPermiteAbrir({ ...pronto, backendInstalled: false }), false, "sem backend");
+  assert.equal(sondagemPermiteAbrir({ ...pronto, backendSumiu: true }), false, "arquivos sumiram");
+  assert.equal(sondagemPermiteAbrir({ ...pronto, backendPort: 8083 }), false, "porta diferente da do app");
 });

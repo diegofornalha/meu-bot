@@ -23,3 +23,25 @@ export function aberturaDireta(i: EntradaAberturaDireta): string | null {
   if (unica === undefined || unica === i.wsl) return null;
   return unica;
 }
+
+/** O que a abertura direta precisa saber da sondagem de uma máquina remota (um recorte de HostProbe). */
+export interface SondagemParaAbrir {
+  reachable: boolean;
+  backendInstalled: boolean;
+  backendSumiu: boolean;
+  backendPort: number | null;
+  appPort: number;
+}
+
+/** Quanto a abertura direta espera a sondagem de um bot remoto antes de desistir e mostrar o seletor (que mostra "verificando…"). */
+export const ESPERA_DA_SONDAGEM_MS = 4000;
+
+/**
+ * Um bot remoto só abre direto se a janela vai funcionar: alcançável, com o backend instalado, na porta que o app usa.
+ * Qualquer outro estado (inacessível, sem backend, arquivos sumidos, porta diferente) pede o seletor, que explica em
+ * texto e oferece o conserto. `null` = a sondagem não voltou a tempo: seletor também.
+ */
+export function sondagemPermiteAbrir(p: SondagemParaAbrir | null): boolean {
+  if (p === null || !p.reachable || !p.backendInstalled || p.backendSumiu) return false;
+  return p.backendPort === null || p.backendPort === p.appPort;
+}
