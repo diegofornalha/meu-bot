@@ -28,9 +28,13 @@ let sessao: SessaoGuardada | null | undefined; // undefined = ainda não lida ne
 let pendente: LoginPendente | null = null;
 let erro: string | null = null;
 let renovando: Promise<SessaoGuardada | null> | null = null;
-let aoMudar: () => void = () => { /* a janela Contas liga o dela */ };
-/** A janela Contas quer saber quando a sessão de staging muda (entrou, saiu, o login falhou) para reler a lista. */
-export const aoMudarStaging = (cb: () => void): void => { aoMudar = cb; };
+let aoMudar: (voltouDoNavegador: boolean) => void = () => { /* a janela Contas liga o dela */ };
+/**
+ * A janela Contas quer saber quando a sessão de staging muda (entrou, saiu, o login falhou) para reler a lista.
+ * `voltouDoNavegador` diz que a mudança é o retorno do login: só aí a janela vem para a frente (sessão que vence em
+ * segundo plano não rouba o foco de quem está em outra coisa).
+ */
+export const aoMudarStaging = (cb: (voltouDoNavegador: boolean) => void): void => { aoMudar = cb; };
 
 function lerSessao(): SessaoGuardada | null {
   if (sessao !== undefined) return sessao;
@@ -69,7 +73,7 @@ export async function entrarNoStaging(): Promise<StagingDoAdmin> {
   try { await shell.openExternal(url); } catch (e) { pendente = null; erro = `não abriu o navegador: ${e instanceof Error ? e.message : String(e)}`; }
   return stagingDoAdmin();
 }
-export function sairDoStaging(): StagingDoAdmin { apagarSessao(); pendente = null; erro = null; aoMudar(); return stagingDoAdmin(); }
+export function sairDoStaging(): StagingDoAdmin { apagarSessao(); pendente = null; erro = null; aoMudar(false); return stagingDoAdmin(); }
 
 /** O retorno do login que chegou pelo esquema do app é o do staging? (O `state` é o do login pendente daqui.) */
 export const retornoEhDoStaging = (state: string): boolean => destinoDoRetorno(state, pendenteValido()) === "staging";
@@ -81,10 +85,10 @@ export async function trocarRetornoDoStaging(code: string): Promise<void> {
   // O mesmo device deste Mac (device.json é um só para todos os apps): entra na conta de staging do admin.
   const resp = await api("POST", "/token", { grant: "code", code, verifier: p.verifier, device: devicePedido(true) });
   const s = resp.status === 200 ? parseSessao(resp.corpo) : null;
-  if (s === null) { erro = resp.status === 200 ? "a API de staging devolveu uma sessão fora do formato" : erroDaApi(resp.status, resp.corpo); log(`[conta-staging] POST /token falhou (${resp.status}): ${erro}`); aoMudar(); return; }
+  if (s === null) { erro = resp.status === 200 ? "a API de staging devolveu uma sessão fora do formato" : erroDaApi(resp.status, resp.corpo); log(`[conta-staging] POST /token falhou (${resp.status}): ${erro}`); aoMudar(true); return; }
   gravarSessao(s); erro = null;
   log(`[conta-staging] entrou: ${s.conta.email}${s.conta.admin == null ? " (sem papel de admin no staging)" : ""}`);
-  aoMudar();
+  aoMudar(true);
 }
 
 async function token(): Promise<string | null> {
@@ -98,7 +102,7 @@ async function renovar(s: SessaoGuardada): Promise<SessaoGuardada | null> {
   const resp = await api("POST", "/token", { grant: "refresh", refresh: s.refresh });
   const novo = resp.status === 200 ? parseSessao(resp.corpo) : null;
   if (novo !== null) { gravarSessao(novo); return novo; }
-  if (sessaoAcabou(resp.status)) { apagarSessao(); erro = "a sessão de staging acabou: entre de novo"; log(`[conta-staging] sessão acabou: ${erroDaApi(resp.status, resp.corpo)}`); aoMudar(); return null; }
+  if (sessaoAcabou(resp.status)) { apagarSessao(); erro = "a sessão de staging acabou: entre de novo"; log(`[conta-staging] sessão acabou: ${erroDaApi(resp.status, resp.corpo)}`); aoMudar(false); return null; }
   return s; // rede ou API fora: o acesso guardado ainda pode valer
 }
 

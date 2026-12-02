@@ -57,7 +57,11 @@ export function registerContasIpc(): void {
   handleAdmin("contas:staging-entrar", async (event) => { soDaJanela(event); return entrarNoStaging(); });
   handleAdmin("contas:staging-sair", (event) => { soDaJanela(event); return sairDoStaging(); });
   // O login de staging termina fora da janela (no navegador): quando a sessão muda, a janela relê.
-  aoMudarStaging(() => { if (contasWin !== null && !contasWin.isDestroyed()) { contasWin.show(); contasWin.focus(); contasWin.webContents.send("contas:staging-mudou"); } });
+  aoMudarStaging((voltouDoNavegador) => {
+    if (contasWin === null || contasWin.isDestroyed()) return;
+    if (voltouDoNavegador) { contasWin.show(); contasWin.focus(); }
+    contasWin.webContents.send("contas:staging-mudou");
+  });
 }
 
 /** Abre a janela Contas, ou traz para a frente a que já está aberta. */
