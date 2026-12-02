@@ -157,6 +157,7 @@ test("gancho message_sending em duas passadas: o aviso reescrito chega ao dono e
   fs.writeFileSync(path.join(casa, ".openclaw/credentials/whatsapp/default/creds.json"), JSON.stringify({ me: { id: "5516999990000:3@s.whatsapp.net" } }));
   const plugin = pathToFileURL(path.join(import.meta.dirname, "..", "..", "backend-colima", "guarda", "index.js")).href;
   const roteiro = `
+    import fs from "node:fs";
     const { default: guarda } = await import(${JSON.stringify(plugin)});
     const ganchos = {}, log = () => {};
     guarda.register({ logger: { info: log, warn: log, error: log }, pluginConfig: {}, on: (n, f) => { (ganchos[n] ??= []).push(f); } });
@@ -167,6 +168,13 @@ test("gancho message_sending em duas passadas: o aviso reescrito chega ao dono e
     s.p2 = await enviar("+5516999990000", s.p1.content) ?? null;
     s.contato1 = await enviar("5511988887777@s.whatsapp.net", erro) ?? null;
     s.contato2 = await enviar("5511988887777@s.whatsapp.net", s.p1.content) ?? null;
+    // Dono gravado pelo app em outro número (whatsapp-lista.json › dono): recebe o aviso como o número pareado.
+    fs.mkdirSync(${JSON.stringify(path.join(casa, ".local/share/meu-bot"))}, { recursive: true });
+    fs.writeFileSync(${JSON.stringify(path.join(casa, ".local/share/meu-bot/whatsapp-lista.json"))}, JSON.stringify({ dono: { numero: "5521977776666", desde: "2026-12-02T21:29:13Z" } }));
+    s.gravado1 = await enviar("5521977776666@s.whatsapp.net", erro) ?? null;
+    s.gravado2 = await enviar("5521977776666@s.whatsapp.net", s.gravado1.content) ?? null;
+    s.pareadoAinda = await enviar("+5516999990000", erro) ?? null;
+    s.contato3 = await enviar("5511988887777@s.whatsapp.net", erro) ?? null;
     console.log(JSON.stringify(s));
   `;
   try {
@@ -176,6 +184,10 @@ test("gancho message_sending em duas passadas: o aviso reescrito chega ao dono e
     assert.equal(s.p2, null, "2ª passada: o aviso já reescrito passa como está");
     assert.equal(s.contato1.cancel, true);
     assert.equal(s.contato2.cancel, true, "o aviso ao dono não vai a contato");
+    assert.match(s.gravado1.content, /sem créditos/, "o dono gravado em outro número recebe o aviso");
+    assert.equal(s.gravado2, null);
+    assert.match(s.pareadoAinda.content, /sem créditos/, "o número pareado continua recebendo");
+    assert.equal(s.contato3.cancel, true);
     assert.equal(isOwnerNotice("⚠️ Não consegui"), false); assert.equal(isOwnerNotice(undefined), false);
   } finally { fs.rmSync(casa, { recursive: true, force: true }); }
 });
