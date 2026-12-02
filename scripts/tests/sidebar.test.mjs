@@ -50,6 +50,10 @@ test("prévia da conversa: a última mensagem numa linha, sem marcação; 'Você
   const longa = previaDaConversa([{ role: "assistant", content: "palavra ".repeat(40) }], 30);
   assert.ok(longa.length <= 30 && longa.endsWith("…"), longa);
   assert.equal(previaDaConversa([{ role: "assistant", content: "  \n " }]), "");
+  // Só a marcação sai: sublinhado e asterisco no meio do texto ficam como a pessoa escreveu.
+  assert.equal(previaDaConversa([{ role: "assistant", content: "Salvei em meu_arquivo_final.txt e 2*3 = 6" }]), "Salvei em meu_arquivo_final.txt e 2*3 = 6");
+  assert.equal(previaDaConversa([{ role: "assistant", content: "## Resumo\n- **um** item\n> citação com `código` e _ênfase_" }]), "Resumo um item citação com código e ênfase");
+  assert.equal(previaDaConversa([{ role: "user", content: "a > b | c # d" }]), "Você: a > b | c # d");
 });
 
 test("inicial do círculo: primeira letra ou número do título, em maiúscula", () => {
