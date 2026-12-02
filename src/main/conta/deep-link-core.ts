@@ -33,12 +33,12 @@ export function parseRetornoAuth(url: string, esquema: string): ParseRetorno {
 }
 
 /** Seções das Configurações que um link pode abrir (`data-group` dos `<details class="group">` em index.html). */
-export const GRUPOS_CONFIG = ["seguranca", "espaco", "sobre", "texto", "mcp", "suporte", "conta"] as const;
+export const GRUPOS_CONFIG = ["seguranca", "espaco", "sobre", "texto", "mcp", "suporte", "conta", "aparencia", "notificacoes", "avancado"] as const;
 export type GrupoConfig = (typeof GRUPOS_CONFIG)[number];
 /** Ids no molde do Grok Bot (`grokbot://app/v1/settings?id=update-status`) e em inglês, para o mesmo link servir nos dois. */
 const APELIDOS_GRUPO: Record<string, GrupoConfig> = {
   "update-status": "sobre", "automatic-updates": "sobre", "update-channel": "sobre", about: "sobre", atualizacao: "sobre",
-  security: "seguranca", storage: "espaco", support: "suporte", account: "conta", text: "texto",
+  security: "seguranca", storage: "espaco", support: "suporte", account: "conta", text: "texto", appearance: "aparencia", notifications: "notificacoes", advanced: "avancado",
 };
 export interface LinkConfiguracoes { /** null = id desconhecido (abre as Configurações sem seção). */ grupo: GrupoConfig | null; id: string }
 /**

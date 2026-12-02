@@ -351,9 +351,25 @@
 
   <dialog id="settings-dialog">
     <form id="settings-form" method="dialog">
-      <h2>Configurações</h2>
-      <p class="hint">Esta janela é da máquina mostrada no topo. Para outra máquina: Arquivo › Nova janela em outra máquina (Cmd+Shift+N).</p>
-      <p id="last-host" class="hint"></p>
+      <!-- Página em duas colunas: a navegação (montada em configuracoes.ts, na ordem de lá) e um assunto por vez. Cada
+           assunto continua sendo um <details class="group">; só o aberto aparece, e quem abre é a navegação. -->
+      <div class="config-lado">
+        <h2>Configurações</h2>
+        <nav id="settings-nav" aria-label="Assuntos das Configurações"></nav>
+      </div>
+      <div class="config-conteudo">
+
+      <!-- Aparência: o tema já existia nas preferências (e no controle externo); aqui ganha o controle na tela. Vale na hora. -->
+      <details class="group" data-group="aparencia">
+        <summary>Aparência <span class="sum-hint">claro, escuro ou igual ao do computador</span></summary>
+        <p class="config-rotulo" id="tema-rotulo">Tema</p>
+        <div class="list-mode" id="tema-escolha" role="radiogroup" aria-labelledby="tema-rotulo">
+          <button type="button" role="radio" data-tema="system">Igual ao do computador</button>
+          <button type="button" role="radio" data-tema="light">Claro</button>
+          <button type="button" role="radio" data-tema="dark">Escuro</button>
+        </div>
+        <p class="hint">Vale na hora, em todas as janelas do app.</p>
+      </details>
 
       <!-- Segurança (do REA do Rambox: aviso de login numa máquina nova). Só no meu-bot; a máquina avisa. -->
       <details class="group" data-group="seguranca" id="alerts-group">
@@ -393,15 +409,11 @@
         </details>
       </details>
 
-      <!-- Texto e desempenho: o corretor vale para as janelas abertas daqui em diante; a aceleração, só ao reabrir o app. -->
+      <!-- Texto: o corretor vale para as janelas abertas daqui em diante. -->
       <details class="group" data-group="texto">
-        <summary>Texto e desempenho <span class="sum-hint" id="texto-sum">corretor ortográfico e aceleração por hardware</span></summary>
+        <summary>Texto <span class="sum-hint" id="texto-sum">correção da ortografia enquanto você digita</span></summary>
         <label class="switch switch-row"><input id="corretor-ortografico" type="checkbox" /><span class="track"></span><span class="switch-label">Corrigir a ortografia enquanto eu digito</span></label>
         <p class="hint">O erro fica sublinhado e o botão direito mostra as sugestões e "Adicionar ao dicionário". O idioma é o do seu Mac. Campos de endereço, código e chave continuam de fora. Vale nas janelas abertas a partir de agora.</p>
-        <label class="switch switch-row"><input id="recursos-avancados" type="checkbox" /><span class="track"></span><span class="switch-label">Mostrar recursos avançados</span></label>
-        <p class="hint">Ligado, a janela mostra também a versão do app, o modelo de cada conversa e a linha de uso embaixo. Desligado, fica só o essencial; avisos de limite continuam aparecendo.</p>
-        <label class="switch switch-row"><input id="aceleracao-hardware" type="checkbox" /><span class="track"></span><span class="switch-label">Usar aceleração por hardware</span></label>
-        <p class="hint">Deixe ligada. Desligue só se a janela piscar, rasgar ou ficar preta neste Mac: sem aceleração o app fica menos fluido e gasta mais bateria. <strong>Só vale depois de fechar e abrir o app.</strong></p>
       </details>
 
       <!-- Notificações: avisar quando o agente responde com a janela fora de foco, com ou sem o som do sistema. -->
@@ -412,6 +424,19 @@
         <label class="switch switch-row"><input id="notificacao-som" type="checkbox" /><span class="track"></span><span class="switch-label">Tocar o som da notificação</span></label>
         <p class="hint">Desligado, o aviso aparece em silêncio.</p>
         <p><button type="button" id="notificacao-testar" class="btn btn-ghost btn-small">Testar</button> <span class="hint" id="notificacao-teste-linha" role="status"></span></p>
+      </details>
+
+      <!-- Avançado: o que só interessa a quem dá suporte ou programa. A aceleração só vale ao reabrir o app. -->
+      <details class="group" data-group="avancado">
+        <summary>Avançado <span class="sum-hint">para quem dá suporte ou programa</span></summary>
+        <div id="recursos-avancados-linha" class="config-bloco">
+        <label class="switch switch-row"><input id="recursos-avancados" type="checkbox" /><span class="track"></span><span class="switch-label">Mostrar recursos avançados</span></label>
+        <p class="hint">Ligado, a janela mostra também a versão do app, o modelo de cada conversa e a linha de uso embaixo. Desligado, fica só o essencial; avisos de limite continuam aparecendo.</p>
+        </div>
+        <label class="switch switch-row"><input id="aceleracao-hardware" type="checkbox" /><span class="track"></span><span class="switch-label">Usar aceleração por hardware</span></label>
+        <p class="hint">Deixe ligada. Desligue só se a janela piscar, rasgar ou ficar preta neste Mac: sem aceleração o app fica menos fluido e gasta mais bateria. <strong>Só vale depois de fechar e abrir o app.</strong></p>
+        <p class="hint">Esta janela é da máquina mostrada no topo. Para outra máquina: Arquivo › Nova janela em outra máquina (Cmd+Shift+N).</p>
+        <p id="last-host" class="hint"></p>
       </details>
 
       <!-- Controle externo (MCP), no desenho do Remote Control do Rambox: um servidor em 127.0.0.1 para um cliente MCP deste
@@ -469,10 +494,12 @@
       </details>
 
       <p id="settings-error" class="error" hidden></p>
+      </div>
+      <!-- Tudo aqui vale na hora: não há o que cancelar, só fechar. O "Cancelar" segue no HTML (fecha igual) e fora da vista. -->
       <div class="dialog-actions">
         <div class="spacer"></div>
-        <button id="btn-cancel" class="btn btn-ghost" type="button">Cancelar</button>
-        <button id="btn-save" class="btn btn-primary" type="submit">Salvar</button>
+        <button id="btn-cancel" class="btn btn-ghost" type="button" hidden>Cancelar</button>
+        <button id="btn-save" class="btn btn-primary" type="submit">Concluir</button>
       </div>
     </form>
   </dialog>

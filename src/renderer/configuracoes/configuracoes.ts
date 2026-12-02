@@ -1,6 +1,8 @@
 import { licenseSummary, deviceLine } from "../lib/admin-view.js";
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { icone, type NomeIcone } from "../lib/icones.js";
+import { ordemDaNavegacao, primeiroAssunto } from "../lib/config-nav.js";
 import { ctx } from "../app/ctx.js";
 import { paintEspaco } from "./espaco.js";
 import { carregarControleRemoto, ligarControleRemoto } from "./controle-remoto.js";
@@ -11,8 +13,60 @@ function openSettings(): void {
   ctx.paintSupport(); void ctx.refreshSupportState(); void loadAlertPrefs(); paintEspaco(ctx.account?.cota); if (ctx.caps.controleRemoto) carregarControleRemoto();
   void window.meuBot.updateState().then(ctx.paintUpdateState).catch(() => undefined);
   ctx.settingsError.hidden = true;
-  for (const g of ctx.settingsGroups) g.open = false;
+  mostrarAssunto(null);
   ctx.dialog.showModal();
+}
+
+/* ---------- Navegação: um assunto por vez (a ordem e os nomes vêm de lib/config-nav.ts) ---------- */
+const navEl = $<HTMLElement>("settings-nav");
+const botoesNav = new Map<string, HTMLButtonElement>();
+const tituloAvancado = el("p", "config-nav-titulo", "Avançado");
+const grupoDe = (id: string): HTMLDetailsElement | undefined => ctx.settingsGroups.find((g) => g.dataset["group"] === id);
+const visiveis = (): string[] => ctx.settingsGroups.filter((g) => !g.hidden).map((g) => g.dataset["group"] ?? "");
+/** Abre o assunto pedido; `null`, escondido nesta janela ou desconhecido = o primeiro da lista que esta janela tem. */
+function mostrarAssunto(id: string | null): void {
+  const alvo = primeiroAssunto(visiveis(), id);
+  for (const g of ctx.settingsGroups) g.open = g.dataset["group"] === alvo;
+  pintarNav();
+  $<HTMLElement>("settings-form").querySelector<HTMLElement>(".config-conteudo")?.scrollTo({ top: 0 });
+}
+/** Acompanha o que a janela tem: assunto que aparece ou some (espaço, suporte, conta) entra ou sai da navegação. */
+function pintarNav(): void {
+  const tem = new Set(visiveis());
+  let algumAvancado = false;
+  for (const [id, b] of botoesNav) {
+    b.hidden = !tem.has(id);
+    if (!b.hidden && b.dataset["avancado"] === "1") algumAvancado = true;
+    if (grupoDe(id)?.open === true) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  }
+  tituloAvancado.hidden = !algumAvancado;
+}
+function montarNav(): void {
+  let pusTitulo = false;
+  for (const item of ordemDaNavegacao(ctx.settingsGroups.map((g) => g.dataset["group"] ?? ""))) {
+    if (item.avancado && !pusTitulo) { navEl.append(tituloAvancado); pusTitulo = true; }
+    const b = el("button", "config-nav-item");
+    b.type = "button";
+    if (item.avancado) b.dataset["avancado"] = "1";
+    b.append(icone(item.icone as NomeIcone), el("span", "", item.nome));
+    b.addEventListener("click", () => mostrarAssunto(item.id));
+    botoesNav.set(item.id, b);
+    navEl.append(b);
+  }
+  for (const g of ctx.settingsGroups) {
+    // O título do assunto não abre nem fecha nada: é só o cabeçalho da página.
+    const sum = g.querySelector<HTMLElement>(":scope > summary");
+    if (sum !== null) { sum.tabIndex = -1; sum.addEventListener("click", (ev) => ev.preventDefault()); }
+    // Assunto que some com a página aberta nele (a cota deixou de vir, o suporte saiu): volta ao primeiro.
+    new MutationObserver(() => { if (g.hidden && g.open) mostrarAssunto(null); else pintarNav(); }).observe(g, { attributes: true, attributeFilter: ["hidden"] });
+  }
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#tema-escolha button")) {
+    b.addEventListener("click", () => {
+      const tema = b.dataset["tema"];
+      if (tema !== "system" && tema !== "light" && tema !== "dark") return;
+      window.meuBot.setSettings({ theme: tema }).then(ctx.applySettings, (err: unknown) => { ctx.settingsError.textContent = ipcErrorText(err); ctx.settingsError.hidden = false; });
+    });
+  }
 }
 
 /* ---------- Primeira notificação no momento certo (o botão "Enviar uma notificação de teste" saiu das Configurações em 30 out 2026) ---------- */
@@ -80,6 +134,7 @@ async function saveAlertPrefs(): Promise<void> {
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
 export function ligarConfiguracoes(): void {
   ligarControleRemoto();
+  montarNav();
   // Entrou ou saiu com o painel aberto: o resumo da linha "Sua conta" acompanha (o bloco em si se repinta sozinho).
   aoMudarConta(() => { if (ctx.dialog.open && !licensePanel.hidden) void loadLicensePanel(); });
   ctx.settingsBtn.addEventListener("click", () => openSettings());
@@ -88,10 +143,7 @@ export function ligarConfiguracoes(): void {
   // janela (sem cota, sem suporte, sem licença) ou id desconhecido = só as Configurações.
   window.meuBot.on("ui:settings", ({ grupo }) => {
     openSettings();
-    const g = grupo === null ? undefined : ctx.settingsGroups.find((d) => d.dataset["group"] === grupo);
-    if (g === undefined || g.hidden) return;
-    for (const other of ctx.settingsGroups) other.open = other === g;
-    g.scrollIntoView({ block: "start" });
+    mostrarAssunto(grupo);
   });
   window.meuBot.on("chat:notice", ({ conversationId, text }) => { const tab = ctx.tabs.get(conversationId); if (tab !== undefined) { ctx.addNotice(tab, text, "warn"); ctx.offerClaudeLogin(tab, text); } });
   window.meuBot.on("chat:account", ({ host, status }) => {
