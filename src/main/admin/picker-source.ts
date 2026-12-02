@@ -14,6 +14,7 @@ import { windowForHost } from "../app/windows";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { addSupportCode, adminKeyExists, aliasDoEsteMac, esteMacComoPessoa, archivePerson, knownPeople, removePerson, renamePerson, supportPeople } from "./support-admin";
 import { registerProdutosIpc, showProdutos } from "./produtos-janela";
+import { registerContasIpc, showContas } from "./contas-janela";
 import { vpsNova } from "./vps-nova-admin";
 
 export const adminPickerSource: PickerSource = {
@@ -25,6 +26,9 @@ export const adminPickerSource: PickerSource = {
     // Produtos (MVPs de bots verticais) moram numa janela própria; o seletor só a abre.
     registerProdutosIpc();
     handleAdmin("picker:produtos-abrir", (event) => { if (!fromPicker(event)) throw new Error("origem inválida"); showProdutos(); });
+    // Contas (quem tem conta, com ou sem máquina) também: janela própria, o seletor só a abre.
+    registerContasIpc();
+    handleAdmin("picker:contas-abrir", (event) => { if (!fromPicker(event)) throw new Error("origem inválida"); showContas(); });
     handleAdmin("picker:support-refresh", async (event) => {
       if (!fromPicker(event)) throw new Error("origem inválida");
       return supportPeople();

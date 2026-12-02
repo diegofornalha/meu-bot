@@ -1,0 +1,80 @@
+// Janela Contas do meu-bot-admin-gestao: as abas por sistema, a busca, os textos (renderer/lib/contas-admin-view.ts)
+// e o parse da lista do admin (main/conta/conta-core.ts). A regra de sistema é um porte da do console: confere a paridade.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { ABAS_CONTAS, contaCombina, contaNaAba, contarContas, deviceTexto, filtrarContas, quantasMaquinas, rotuloSistema, semMaquina, sistemaDoDevice, usoDeDevices } from "../../dist/renderer/lib/contas-admin-view.js";
+import { ABAS_SISTEMA, sistemaDoDevice as doConsole, rotuloSistema as rotuloDoConsole } from "../../conta-api/public/console/admin-core.js";
+
+const { caminhoDaFicha, parseVisaoAdmin } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+
+const dev = (platform, extra = {}) => ({ id: "d-" + platform, name: "", platform, user: "", status: "active", lastSeen: null, apps: "", ...extra });
+const conta = (email, devices, extra = {}) => ({ id: email, email, nome: null, plano: "Free", admin: null, criadaEm: "", devices, deviceLimit: 2, maquinas: 0, maquinasIds: [], pedidos: 0, ...extra });
+const jack = conta("jack@exemplo.com", [dev("win32", { name: "DESKTOP-F4H90AI", user: "Silver", apps: "meu-bot-staging 1.3.0-staging.8" })], { nome: "Jack" });
+const ana = conta("ana@exemplo.com", [dev("darwin"), dev("linux")], { maquinas: 1 });
+const leo = conta("leo@exemplo.com", [dev("")], { maquinas: 2 });
+const nova = conta("nova@exemplo.com", []);
+
+test("sistema do device: o mesmo que o console decide, plataforma por plataforma", () => {
+  for (const p of ["darwin", "win32", "linux", "WIN32", "", null, undefined, "freebsd"]) assert.equal(sistemaDoDevice(p), doConsole(p), String(p));
+  for (const p of ["darwin", "win32", "linux", "freebsd"]) assert.equal(rotuloSistema(p), rotuloDoConsole(p), p);
+  // As abas de sistema são as do console, mais a "Sem máquina" que só a janela do admin tem.
+  assert.deepEqual(ABAS_CONTAS.map(([id]) => id), [...ABAS_SISTEMA.map(([id]) => id), "sem-maquina"]);
+});
+
+test("abas: a conta entra pelo sistema de qualquer device dela; sem máquina é quem não tem máquina do agente", () => {
+  const todas = [jack, ana, leo, nova];
+  assert.deepEqual(contarContas(todas), { todos: 4, mac: 1, windows: 1, linux: 1, "sem-maquina": 2 });
+  assert.deepEqual(filtrarContas(todas, "windows", "").map((c) => c.email), ["jack@exemplo.com"]);
+  assert.deepEqual(filtrarContas(todas, "sem-maquina", "").map((c) => c.email), ["jack@exemplo.com", "nova@exemplo.com"]);
+  assert.equal(contaNaAba(ana, "mac"), true); assert.equal(contaNaAba(ana, "linux"), true, "uma conta pode estar em duas abas");
+  assert.equal(contaNaAba(leo, "mac"), false, "device sem sistema só em Todos");
+  // Box atribuída pelo admin não usa a licença da conta (maquinas 0), mas é máquina: a conta não está "sem máquina".
+  const comBox = conta("box@exemplo.com", [], { maquinasIds: ["5d2c1c0a-3f1b-4a52-8b8e-1f2a3b4c5d6e"] });
+  assert.equal(semMaquina(comBox), false); assert.equal(quantasMaquinas(comBox), 1);
+  assert.equal(semMaquina(jack), true); assert.equal(quantasMaquinas(ana), 1, "API de antes dos uuids: vale a contagem");
+});
+
+test("busca: e-mail, nome, computador e usuário do computador, sem acento e em qualquer ordem", () => {
+  assert.equal(contaCombina(jack, "desktop jack"), true);
+  assert.equal(contaCombina(jack, "SILVER"), true);
+  assert.equal(contaCombina(jack, "ana"), false);
+  assert.equal(contaCombina(conta("jo@exemplo.com", [], { nome: "João" }), "joao"), true);
+  assert.equal(filtrarContas([jack, ana], "todos", "  ").length, 2, "busca vazia mostra tudo");
+  assert.equal(filtrarContas([jack, ana], "mac", "jack").length, 0, "aba e busca juntas");
+});
+
+test("linha: o computador por extenso e o uso de devices", () => {
+  assert.equal(deviceTexto(jack.devices[0]), "DESKTOP-F4H90AI · Windows · Silver · meu-bot-staging 1.3.0-staging.8");
+  assert.equal(deviceTexto({ ...dev(""), id: "0123456789abcdef" }), "01234567", "sem nome: o começo do id");
+  assert.equal(usoDeDevices(jack), "1/2");
+  assert.equal(usoDeDevices(conta("p@exemplo.com", [dev("darwin"), dev("win32", { status: "pending" })])), "1/2", "pendente não conta");
+  assert.equal(usoDeDevices(conta("s@exemplo.com", [dev("darwin")], { deviceLimit: null })), "1", "sem limite");
+});
+
+test("parse da lista do admin: reduz ao que a tela usa e não confia no formato", () => {
+  const M = "5d2c1c0a-3f1b-4a52-8b8e-1f2a3b4c5d6e";
+  const corpo = { contas: [
+    { id: "1c1f7d2f-7e2f-4c8f-8d66-1e7b4f2d3f22", email: "jack@exemplo.com", nome: " Jack ", admin: null, criadaEm: "2026-11-30T10:00:00.000Z", origemDoPro: "cortesia", licenca: { plan: "pro", deviceLimit: 2 },
+      devices: [{ id: "abc", name: "DESKTOP-F4H90AI", platform: "win32", user: "Silver", status: "active", lastSeen: "2026-12-01T21:00:00.000Z", apps: { "meu-bot-staging": { version: "1.3.0-staging.8" }, lixo: 3 } }, null, { name: "sem id" }],
+      maquinas: 1, maquinasIds: [M, "rm -rf", 7], pedidos: 2 },
+    { id: "a", email: "dona@exemplo.com", nome: "", admin: "super", licenca: { plan: "pro", deviceLimit: 2 }, devices: "x", maquinas: -3 },
+    { id: "sem e-mail" }, null, { id: "com espaço", email: "x@exemplo.com" },
+  ] };
+  const v = parseVisaoAdmin(200, corpo, "estavel", Date.parse("2026-12-01T22:00:00.000Z"));
+  assert.equal(v.estado, "ok"); assert.equal(v.ambiente, "estavel"); assert.equal(parseVisaoAdmin(200, { contas: [] }, "staging").ambiente, "staging"); assert.equal(v.lidaEm, "2026-12-01T22:00:00.000Z");
+  assert.deepEqual(v.contas.map((c) => c.email), ["jack@exemplo.com", "dona@exemplo.com"]);
+  const [j, d] = v.contas;
+  assert.deepEqual([j.nome, j.plano, j.deviceLimit, j.maquinas, j.pedidos], ["Jack", "Pro cortesia", 2, 1, 2]);
+  assert.deepEqual(j.maquinasIds, [M], "só uuid");
+  assert.deepEqual(j.devices, [{ id: "abc", name: "DESKTOP-F4H90AI", platform: "win32", user: "Silver", status: "active", lastSeen: "2026-12-01T21:00:00.000Z", apps: "meu-bot-staging 1.3.0-staging.8" }]);
+  assert.deepEqual([d.nome, d.plano, d.admin, d.deviceLimit, d.maquinas, d.devices.length, d.maquinasIds.length], [null, "Pro", "super", null, 0, 0, 0], "API de antes dos uuids: lista vazia");
+  assert.match(parseVisaoAdmin(403, { erro: "só admin" }, "estavel").motivo, /não é de admin/);
+  assert.equal(parseVisaoAdmin(0, { erro: "sem resposta da API da conta (tempo esgotado)" }, "estavel").estado, "sem-resposta");
+  assert.match(parseVisaoAdmin(200, { contas: "x" }, "estavel").motivo, /fora do formato/);
+});
+
+test("ficha no console: só id de conta vira caminho", () => {
+  assert.equal(caminhoDaFicha("1c1f7d2f-7e2f-4c8f-8d66-1e7b4f2d3f22"), "/account/plan/1c1f7d2f-7e2f-4c8f-8d66-1e7b4f2d3f22");
+  for (const x of ["", "a/b", "a?b=1", "../x", "a".repeat(41), null, 7]) assert.equal(caminhoDaFicha(x), null, String(x));
+});

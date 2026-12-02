@@ -13,7 +13,7 @@ export interface AdminPickerChromeDeps {
   listEl: HTMLElement;
   filterEl: HTMLInputElement;
   noteEl: HTMLElement;
-  api: Pick<PickerApi, "supportAdd" | "supportRefresh" | "list" | "produtosAbrir" | "vpsNova" | "on">;
+  api: Pick<PickerApi, "supportAdd" | "supportRefresh" | "list" | "produtosAbrir" | "contasAbrir" | "vpsNova" | "on">;
   /** O ⇅ do meu-bot (picker.ts): enche o ~/.ssh/config com as máquinas do projeto e, no admin, põe cada uma na lista. */
   syncSsh(): Promise<void>;
   /** Interruptor "arquivadas": mostrar ou não as pessoas arquivadas na lista. */
@@ -130,7 +130,11 @@ export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPicker
       // Produtos (MVPs de bots verticais) moram numa janela própria (main/admin/produtos-janela.ts); daqui só se abre.
       const prodBtn = el("button", "btn btn-ghost btn-small", "◆ Produtos ↗"); prodBtn.type = "button"; prodBtn.title = "Abre a janela Produtos: registrar um novo bot personalizado (MVP) e ver o que já sai deste código";
       prodBtn.addEventListener("click", () => { void deps.api.produtosAbrir().catch((err: unknown) => deps.showError("produtos", err)); });
-      const row = el("div", "add-actions"); row.append(open, vpsBtn, el("span", "foot-caption", "sincronizar ssh"), syncBtn, prodBtn);
+      // Contas: quem tem conta e não tem máquina alcançável (só o app num Windows, por exemplo) não entra nesta lista;
+      // a janela Contas (main/admin/contas-janela.ts) mostra todos, por sistema.
+      const contasBtn = el("button", "btn btn-ghost btn-small", "◉ Contas ↗"); contasBtn.type = "button"; contasBtn.title = "Abre a janela Contas: toda conta, com ou sem máquina, separada por Mac, Windows e Linux";
+      contasBtn.addEventListener("click", () => { void deps.api.contasAbrir().catch((err: unknown) => deps.showError("contas", err)); });
+      const row = el("div", "add-actions"); row.append(open, vpsBtn, el("span", "foot-caption", "sincronizar ssh"), syncBtn, prodBtn, contasBtn);
       addBox.append(row, form, msg, vpsForm, archivedSwitch);
       deps.listEl.after(addBox);
     },

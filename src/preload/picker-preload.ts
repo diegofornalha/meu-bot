@@ -65,6 +65,7 @@ const adminApi: PickerAdminApi = {
   supportRename: (alias: string, name: string) => ipcRenderer.invoke("picker:support-rename", { alias, name }),
   supportRemove: (alias: string, force: boolean) => ipcRenderer.invoke("picker:support-remove", { alias, force }),
   produtosAbrir: () => ipcRenderer.invoke("picker:produtos-abrir", {}),
+  contasAbrir: () => ipcRenderer.invoke("picker:contas-abrir", {}),
   vpsNova: (pedido: unknown) => ipcRenderer.invoke("picker:vps-nova", { pedido }),
 };
 
