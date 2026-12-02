@@ -17,7 +17,7 @@ import { randomBytes } from "node:crypto";
 import { ensureTunnel, log } from "../maquina/tunnel";
 import { getBackendPort } from "../app/settings";
 import { browserAsk, browserWebContents, reservarRetornoLocal } from "../navegador/browser";
-import { CAMPOS_PESSOA, URL_TOKEN, caminhoNoDrive, consultaPasta, corpoUpload, temDrive, emailDePessoaEu, faltantesNoGoogle, parseClienteOAuth, pessoaDoWhatsapp, pessoaParaContato, pkce, temEscrita, urlDeAutorizacao, type ClienteOAuth, type ContatoGoogle, type ContatoWhatsapp } from "./google-core";
+import { CAMPOS_PESSOA, URL_TOKEN, caminhoNoDrive, consultaPasta, corpoUpload, temDrive, origemDoDrive, emailDePessoaEu, faltantesNoGoogle, parseClienteOAuth, pessoaDoWhatsapp, pessoaParaContato, pkce, temEscrita, urlDeAutorizacao, type ClienteOAuth, type ContaDrive, type ContatoGoogle, type ContatoWhatsapp } from "./google-core";
 /** Texto da query na página do callback: nunca vira HTML. */
 const escHtml = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -202,9 +202,11 @@ export function pararSincronizacaoGoogle(host: string): void { const i = agendad
  * null = nem o Google Contatos nem a Conta Google estão conectados neste Mac (a limpeza segue só com o CRM). Conectado
  * sem a permissão do Drive, ou falha da API, é erro: quem chama não limpa.
  */
-export async function guardarNoDrive(maquina: string, nome: string, numero: string, conteudo: string, ultimaEm: number, reserva?: () => Promise<SessaoDrive | null>): Promise<{ link: string; caminho: string } | null> {
+export async function guardarNoDrive(maquina: string, nome: string, numero: string, conteudo: string, ultimaEm: number, reserva?: ReservaDrive): Promise<{ link: string; caminho: string } | null> {
   // Sem o Google Contatos do CRM, vale a Conta Google do app (`reserva`): é ela que o botão do aviso conecta.
-  const s = (await sessaoDrive()) ?? (reserva ? await reserva() : null);
+  const contatos = contatosDrive();
+  const origem = origemDoDrive(contatos, !contatos.conectado && reserva ? reserva.conta() : null);
+  const s = origem === "contatos" ? await sessaoDrive() : origem === "conta" && reserva ? await reserva.sessao() : null;
   if (s === null) return null;
   const { pastas, arquivo } = caminhoNoDrive(maquina, nome, numero, ultimaEm);
   const pai = await s.pasta(pastas);
@@ -226,6 +228,13 @@ export interface SessaoDrive {
   baixar: (id: string, max: number) => Promise<Buffer>;
 }
 /**
+ * A Conta Google do app como reserva da cópia no Drive: `conta` diz se está conectada e com que escopos (só é
+ * consultada sem o Google Contatos); `sessao` abre o Drive com ela (null = o Google recusou o token: desconectada).
+ */
+export interface ReservaDrive { conta: () => ContaDrive; sessao: () => Promise<SessaoDrive | null> }
+/** O Google Contatos do CRM visto pelo Drive (para `origemDoDrive`). */
+const contatosDrive = (): ContaDrive => { const t = lerToken(); return { conectado: cliente() !== null && t !== null, escopo: t?.escopo }; };
+/**
  * Sessão autenticada no Drive com o token de Contatos do CRM (escopo `drive.file`: o app só enxerga o que ele
  * mesmo criou). Dono de tudo o que grava no Drive: as conversas do WhatsApp e a cópia do CRM usam esta função,
  * para o token e o tratamento de erro ficarem num lugar só.
@@ -235,7 +244,7 @@ export interface SessaoDrive {
 export async function sessaoDrive(): Promise<SessaoDrive | null> {
   const c = cliente(); const t = lerToken();
   if (c === null || t === null) return null;
-  if (!temDrive(t.escopo)) throw new Error("o Google deste Mac está conectado sem a permissão do Drive: clique em \"Reconectar\" na aba Pessoas do CRM (Gmail)");
+  origemDoDrive({ conectado: true, escopo: t.escopo }, null); // sem a permissão do Drive: lança
   const tok = await postForm(URL_TOKEN, { refresh_token: t.refresh, client_id: c.clientId, client_secret: c.clientSecret, grant_type: "refresh_token" });
   return sessaoDriveCom(String(tok["access_token"]));
 }

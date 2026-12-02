@@ -8,21 +8,22 @@ import type { WhatsappArchive, WhatsappGroupArchive } from "../../shared/ipc";
 import { whatsappExportBody, whatsappGroupExportBody } from "../whatsapp/whatsapp";
 import { ensureTunnel } from "../maquina/tunnel";
 import { getBackendPort } from "../app/settings";
-import { guardarNoDrive, sessaoDriveCom, type SessaoDrive } from "../google/google";
+import { guardarNoDrive, sessaoDriveCom, type ReservaDrive } from "../google/google";
 import { acessoValido, contaStatus } from "../google/conta-google";
-import { temDrive } from "../google/google-core";
 import { log } from "../maquina/backend";
 
 /**
  * O Drive da Conta Google desta máquina (o "Entrar com Google" do app, o mesmo da cópia diária), para quem não
- * conectou o Google Contatos pelo CRM no Gmail. Sem conta, sem permissão do Drive ou com o token recusado = null.
+ * conectou o Google Contatos pelo CRM no Gmail. Sem conta ou com o token recusado = sem Drive (null); conectada sem
+ * a permissão do Drive é erro (`origemDoDrive`), que chega à tela dizendo para reconectar.
  */
-async function driveDaConta(host: string): Promise<SessaoDrive | null> {
-  const st = contaStatus(host);
-  if (!st.conectado || !temDrive(st.escopos.join(" "))) return null;
-  try { return sessaoDriveCom(await acessoValido(host)); }
-  catch (e) { if (e instanceof Error && e.message === "GOOGLE_CONTA_DESCONECTADA") return null; throw e; }
-}
+const driveDaConta = (host: string): ReservaDrive => ({
+  conta: () => { const st = contaStatus(host); return { conectado: st.conectado, escopo: st.escopos.join(" ") }; },
+  sessao: async () => {
+    try { return sessaoDriveCom(await acessoValido(host)); }
+    catch (e) { if (e instanceof Error && e.message === "GOOGLE_CONTA_DESCONECTADA") return null; throw e; }
+  },
+});
 
 /** Mensagens lidas por sessão para arquivar (o máximo de uma página do chat.history). */
 const LIMITE = 1000;
@@ -67,7 +68,7 @@ export async function whatsappArchiveToCrm(host: string, number: string): Promis
   // Cópia no Google Drive, na pasta desta máquina (uma por máquina: projetos não se misturam). Falhou = nada é limpo;
   // tentar de novo não duplica no CRM (mesmo conteúdo) e cria só a cópia que faltou no Drive.
   let drive: string | null;
-  try { drive = (await guardarNoDrive(host, name, number, body, Date.parse(messages.at(-1)!.at) || 0, () => driveDaConta(host)))?.caminho ?? null; }
+  try { drive = (await guardarNoDrive(host, name, number, body, Date.parse(messages.at(-1)!.at) || 0, driveDaConta(host)))?.caminho ?? null; }
   catch (e) { throw new Error(`guardada no CRM, mas não no Google Drive (${e instanceof Error ? e.message : String(e)}); nada foi limpo`); }
   return { vazio: false, contato: j.contato ?? null, box: j.box ?? null, arquivo: j.arquivo?.nome ?? null, mensagens: messages.length, resumo: j.resumo === true, aviso: j.aviso ?? null, drive };
 }

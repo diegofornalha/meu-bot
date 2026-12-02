@@ -1,8 +1,9 @@
-import type { WhatsappChat, WaMarkPatch, WhatsappMenuAction, WhatsappArchive } from "../../shared/ipc";
+import type { WhatsappChat, WaMarkPatch, WhatsappMenuAction } from "../../shared/ipc";
 import { type CacheStore, type Cached, readCache, writeCache, dropCache } from "../lib/cache.js";
 import { byId as $, el } from "../lib/dom.js";
 import { carregando } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { archiveNoteText } from "../lib/aviso-arquivo-core.js";
 import { pausaAteTexto, pausaRestanteTexto } from "../lib/pausa-texto.js";
 import { acaoTerminou, segurarConexao } from "./agente-whatsapp.js";
 import { hostLabel } from "../lib/probe-text.js";
@@ -243,16 +244,6 @@ let waClear: WaClear | null = null;
  */
 type WaArchiveNote = { number: string; text: string; bad: boolean; semDrive: boolean; /** Depois do clique em conectar: o que aconteceu. */ drive?: { ok: boolean; text: string } };
 let waArchiveNote: WaArchiveNote | null = null;
-function archiveNoteText(a: WhatsappArchive): { text: string; bad: boolean; semDrive: boolean } {
-  const onde = a.box !== null ? `na caixa "${a.box.nome}"` : "no contato";
-  const semDrive = a.drive === null;
-  const drive = semDrive ? " Google Drive não conectado: a cópia ficou só no CRM." : ` Cópia no Google Drive: ${a.drive}.`;
-  // O backend já começa o aviso com "resumo não atualizado:"; sem tirar, a frase saía repetida.
-  const aviso = a.aviso?.replace(/^resumo não atualizado:\s*/i, "") ?? null;
-  return a.resumo
-    ? { text: `Conversa guardada no CRM ${onde} (${a.mensagens} mensagens, com resumo).${drive}`, bad: false, semDrive }
-    : { text: `Transcrição guardada no CRM ${onde}; resumo não atualizado${aviso ? ` (${aviso})` : ""}.${drive}`, bad: true, semDrive };
-}
 function waArchiveNoteBox(n: WaArchiveNote): HTMLElement {
   const box = el("div", `wa-archive-note${n.bad ? " bad" : ""}`);
   box.append(el("span", "", n.text));
