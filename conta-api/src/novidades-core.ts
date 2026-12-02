@@ -71,7 +71,7 @@ export const GUIAS = ["ia-para-pequena-empresa", "responder-clientes-whatsapp-fo
 /**
  * Data da última mudança de cada página de texto, para o lastmod do sitemap: o Google ignora lastmod que muda junto em
  * todas as URLs. Vem de `git log -1 --format=%cs -- conta-api/public/site/<arquivo>.html`; quem mexer no conteúdo de uma
- * página atualiza a data dela aqui. A home, /baixar e /novidades não estão no mapa: levam a data da release mais nova.
+ * página atualiza a data dela aqui. A home, /meu-bot e /novidades não estão no mapa: levam a data da release mais nova.
  */
 export const REVISAO_PAGINAS: Readonly<Record<string, string>> = {
   "/grok-no-whatsapp": "2026-11-12",
@@ -90,7 +90,7 @@ export const REVISAO_PAGINAS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Sitemap com lastmod por URL: a home, /baixar e /novidades mudam a cada release; as outras têm a data de `revisoes`.
+ * Sitemap com lastmod por URL: a home, /meu-bot e /novidades mudam a cada release; as outras têm a data de `revisoes`.
  * `marketplace`: os itens à venda no ambiente (a lista e uma página por slug); null ou vazio = sem Marketplace.
  */
 export function sitemapXml(origem: string, ultimaRelease: string | null, revisoes: Readonly<Record<string, string>> = REVISAO_PAGINAS, marketplace: { slugs: readonly string[]; revisao: string } | null = null): string {
@@ -102,7 +102,7 @@ export function sitemapXml(origem: string, ultimaRelease: string | null, revisoe
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${url("/", ultimaRelease)}
-${url("/baixar", ultimaRelease)}
+${url("/meu-bot", ultimaRelease)}
 ${url("/novidades", ultimaRelease)}
 ${pagina("/grok-no-whatsapp")}
 ${pagina("/parceria-xai")}

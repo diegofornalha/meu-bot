@@ -42,6 +42,7 @@ import {
 import { APAGADAS_FILE, conversasApagadas, parseApagadas } from "../conversa/apagadas-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { backendPresente, instalarBackendDaMaquina, notificacaoClicada } from "../maquina/picker";
+import { instalarPrerequisitosMac } from "../maquina/prerequisitos-mac";
 
 /** Depois de um turno, guarda a sessão do Claude Code desta conversa (o .jsonl): a referência vale mesmo depois do TTL do backend. */
 async function rememberClaudeSession(conv: { id: string; host: string; claude?: ClaudeSessionRef }): Promise<ClaudeSessionRef | null> {
@@ -221,7 +222,9 @@ export function registerClientIpc(): void {
   handleClient("backend:install", (event) => {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");
-    if (h.host === LOCAL_HOST) throw new Error("este Mac não usa backend por SSH");
+    const progresso = (line: string): void => { if (!h.win.isDestroyed()) (h.win.webContents.send("backend:install-progress", { line }), eventoHook("backend:install-progress", line)); };
+    // Este Mac não tem backend por SSH: o que pode faltar é o Node ou o Claude Code, e o mesmo botão os instala.
+    if (h.host === LOCAL_HOST) return instalarPrerequisitosMac(progresso);
     return instalarBackendDaMaquina(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("backend:install-progress", { line }), eventoHook("backend:install-progress", line)); });
   });
   handleClient("statusline:install", (event) => {

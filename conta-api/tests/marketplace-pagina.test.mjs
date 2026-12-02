@@ -121,3 +121,13 @@ test("página de uma ferramenta: o que dá para pedir, como conectar e o preço"
   assert.match(html, /href="\/account\/marketplace\/ferramenta-gmail"/);
   assert.doesNotMatch(corpoItemF(itens[0]), /O que dá para pedir/, "o Pro não ganha a seção");
 });
+
+test("corpoDoItem: o item que tem app próprio linka a página de download dele; os outros não", async () => {
+  const { paginaDoAppDoItem, corpoDoItem } = await import("../dist/marketplace-pagina.js");
+  const base = { slug: "x", tipo: "app", nome: "X", resumo: "r", descricao: "d", inclui: [], exige: null, centavos: 19700 };
+  // O Vídeos ainda só tem a versão de teste: o link vai para ela; quando houver a estável (app "meu-bot-video"), vai para a estável.
+  assert.equal(paginaDoAppDoItem({ ...base, id: "meu-bot-video" }), "/meu-bot-video-staging");
+  assert.ok(corpoDoItem({ ...base, id: "meu-bot-video" }).includes('<a class="btn btn-ghost" href="/meu-bot-video-staging">Baixar o app</a>'));
+  assert.equal(paginaDoAppDoItem({ ...base, id: "financas" }), null);
+  assert.ok(!corpoDoItem({ ...base, id: "financas" }).includes("Baixar o app"));
+});

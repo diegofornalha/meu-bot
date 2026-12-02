@@ -15,6 +15,7 @@ import { hermesPausaPluginSh, lerPausaPlugin, versaoDoPluginYaml, type PausaPlug
 import { HERMES_PIPER_VOICE, HERMES_PY_SH, HERMES_RESTART_SH, HERMES_VENV_PY_SH, HERMES_VOZ_ID_SH, hermesAudioPatch, hermesAudioMarcaSh, hermesConfigSetSh, hermesPmExtraSh, hermesSttLigarSh, hermesVozLocalSh } from "../whatsapp/whatsapp-hermes-core";
 import { sshHostInfo } from "./sshConfig";
 import { scriptLocal } from "../whatsapp/whatsapp-local-core";
+import { passoLocalSh } from "../modulos/modulos-core";
 import { STATUSLINE_SH } from "./statusline-probe-core";
 import { memDisponivelMb, swapMb } from "./medidas-local-core";
 import { spawn, spawnSync } from "node:child_process";
@@ -29,6 +30,8 @@ import { modoGratisLocal } from "../agente/ollamaLocal";
 import { OLLAMA_STATUS_SH, envDoInstalador, lerStatusRemoto, ollamaLigarSh } from "../agente/ollamaRemoto-core";
 
 import { BACKEND_DIR_SH } from "./backend-dir-core";
+import { CLAUDE_INSTALAR_SH } from "./prerequisitos-mac-core";
+import { instalarPrerequisitosMac } from "./prerequisitos-mac";
 const REMOTE_STAGE = "~/.meu-bot-install";
 /**
  * Cada instalador vai para a própria subpasta (`~/.meu-bot-install/<componente>/`), junto com os arquivos que ele lê
@@ -299,21 +302,30 @@ function probeLocal(port: number): HostProbe {
 
 /** Pasta com server.js, session-map.js, a unidade systemd e install.sh (Resources/ no .app; raiz no dev). */
 /**
- * Módulos de produto (src/main/modulos/modulos.ts): manda a pasta local de um módulo para o stage da máquina
- * (`~/.meu-bot-install/modulo-<id>/`) e roda `comando` lá dentro (o instalador ou o desinstalador), com o progresso
- * linha a linha. Mesmo molde de installCrm; o stage do módulo é limpo antes.
+ * Módulos de produto (src/main/modulos/modulos.ts): roda `comando` (o instalador, o desinstalador ou o teste) dentro
+ * da pasta do módulo na máquina, com o progresso linha a linha. Por SSH, manda antes a pasta local do módulo para o
+ * stage da máquina (`~/.meu-bot-install/modulo-<id>/`, limpo antes; mesmo molde de installCrm). Neste Mac não há o que
+ * copiar: o mesmo comando roda em `bash` aqui, na pasta do módulo da cópia baixada (passoLocalSh), com o prelúdio do
+ * macOS (PATH do Homebrew; app de GUI tem PATH mínimo). Só no macOS: os scripts dos módulos são de shell.
  */
 export async function enviarModulo(host: string, id: string, pastaLocal: string, comando: string, onLine?: (line: string) => void): Promise<InstallBackendResult> {
-  if (host === LOCAL_HOST) return { ok: false, log: ["os módulos moram numa máquina por SSH"] };
   if (!/^[a-z][a-z0-9-]{1,40}$/.test(id)) return { ok: false, log: ["módulo inválido"] };
   const lines: string[] = [];
   const say = (l: string): void => { lines.push(l); onLine?.(l); };
-  const stage = stageDe(`modulo-${id}`);
-  const mk = await run("ssh", [...sshBase(host), "--", host, `rm -rf ${stage} && mkdir -p ${stage}`], 20_000);
-  if (mk.code !== 0) return { ok: false, log: [...lines, `falha ao preparar a pasta remota: ${lastLine(mk.stderr)}`] };
-  const scp = await run("scp", ["-q", "-r", ...sshBase(host), "--", `${pastaLocal}/.`, `${host}:${stage}/`], 120_000);
-  if (scp.code !== 0) return { ok: false, log: [...lines, `scp falhou: ${lastLine(scp.stderr)}`] };
-  const r = await run("ssh", [...sshBase(host), "--", host, `cd ${stage} && ${comando} 2>&1`], 15 * 60_000, say);
+  let r: RunResult;
+  if (host === LOCAL_HOST) {
+    if (process.platform === "win32") return { ok: false, log: ["neste computador os módulos ainda não rodam: só numa máquina por SSH ou no Mac"] };
+    let script: string;
+    try { script = passoLocalSh(pastaLocal, comando); } catch (e) { return { ok: false, log: [e instanceof Error ? e.message : String(e)] }; }
+    r = await run("/bin/bash", ["-c", scriptLocal(script)], 15 * 60_000, say);
+  } else {
+    const stage = stageDe(`modulo-${id}`);
+    const mk = await run("ssh", [...sshBase(host), "--", host, `rm -rf ${stage} && mkdir -p ${stage}`], 20_000);
+    if (mk.code !== 0) return { ok: false, log: [...lines, `falha ao preparar a pasta remota: ${lastLine(mk.stderr)}`] };
+    const scp = await run("scp", ["-q", "-r", ...sshBase(host), "--", `${pastaLocal}/.`, `${host}:${stage}/`], 120_000);
+    if (scp.code !== 0) return { ok: false, log: [...lines, `scp falhou: ${lastLine(scp.stderr)}`] };
+    r = await run("ssh", [...sshBase(host), "--", host, `cd ${stage} && ${comando} 2>&1`], 15 * 60_000, say);
+  }
   if (r.code !== 0) return { ok: false, log: [...lines, r.code === null ? "o instalador do módulo não terminou em 15 min" : `o instalador do módulo saiu com código ${r.code}`] };
   return { ok: true, log: lines };
 }
@@ -343,22 +355,14 @@ export async function installBackend(host: string, port: number, onLine?: (line:
 
 /**
  * Claude Code na conta do alias (outro usuário da mesma máquina, por exemplo): o instalador oficial
- * (claude.ai/install.sh) põe o binário em ~/.local/bin sem precisar de Node nem de root; idempotente (se já
- * existe, só confere a versão). O login e o backend vêm depois, pelos botões de sempre do seletor.
+ * (CLAUDE_INSTALAR_SH). O login e o backend vêm depois, pelos botões de sempre do seletor. Em este Mac, o mesmo
+ * script roda aqui (prerequisitos-mac.ts), junto com o Node se faltar.
  */
 export async function installClaudeCode(host: string, onLine?: (line: string) => void): Promise<InstallBackendResult> {
-  if (host === LOCAL_HOST) return { ok: false, log: ["neste Mac, instale o Claude Code pelo site: https://claude.ai/code"] };
+  if (host === LOCAL_HOST) return instalarPrerequisitosMac(onLine);
   const lines: string[] = [];
   const say = (l: string): void => { if (l.trim() !== "") { lines.push(l); onLine?.(l); } };
-  const script = [
-    `export PATH="$HOME/.local/bin:$PATH"`,
-    `if command -v claude >/dev/null 2>&1; then echo "Claude Code já instalado: $(claude --version 2>/dev/null | head -1)"; exit 0; fi`,
-    `command -v curl >/dev/null 2>&1 || { echo "esta máquina não tem curl; instale com: sudo apt install curl"; exit 2; }`,
-    `echo "baixando o instalador oficial do Claude Code…"`,
-    `curl -fsSL https://claude.ai/install.sh | bash 2>&1`,
-    `command -v claude >/dev/null 2>&1 || [ -x "$HOME/.local/bin/claude" ] || { echo "o instalador terminou, mas não achei o claude em ~/.local/bin"; exit 3; }`,
-    `echo "pronto: Claude Code instalado em ~/.local/bin; agora é Entrar no Claude Code"`,
-  ].join("; ");
+  const script = CLAUDE_INSTALAR_SH;
   say(`instalando o Claude Code em ${host} (conta do alias)…`);
   const r = await run("ssh", [...sshBase(host), "--", host, `bash -c ${JSON.stringify(script)}`], 5 * 60_000, say);
   if (r.code !== 0) return { ok: false, log: [...lines, r.code === null ? "o instalador não terminou em 5 min" : lastLine(r.stderr) || `instalador saiu com código ${r.code}`] };

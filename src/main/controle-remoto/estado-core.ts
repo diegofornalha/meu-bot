@@ -14,7 +14,9 @@ export async function parte<T>(f: () => T | Promise<T>, ms = 8000): Promise<T | 
   finally { if (timer !== undefined) clearTimeout(timer); }
 }
 
-const SEGREDO = /token|secret|senha|password|chave|apikey|api_key|refresh/i;
+// Largo de propósito: o retrato junta settingsView, claudeAuthInfo, contaStatus… e um campo novo com segredo não pode
+// depender de alguém lembrar deste filtro. Campo legítimo que cair aqui (um "keybinding") se libera caso a caso.
+const SEGREDO = /token|secret|senha|password|passwd|chave|key|cookie|authorization|credential|session|refresh/i;
 /** Tira do retrato qualquer campo com cara de segredo, em qualquer profundidade: o estado é para ler, não para autenticar. */
 export function semSegredos(v: unknown, fundo = 0): unknown {
   if (v === null || typeof v !== "object" || fundo > 8) return v;
@@ -29,6 +31,15 @@ interface Guardada { id: string; title?: string; host: string; model: string; me
 export function resumoDaConversa(c: Guardada, ocupada: boolean): Record<string, unknown> {
   const primeira = c.messages.find((m) => m.role === "user")?.content ?? "";
   return { id: c.id, titulo: c.title ?? (primeira.replace(/\s+/g, " ").trim().slice(0, 60) || "(sem mensagens)"), maquina: c.host, modelo: c.model, mensagens: c.messages.length, atualizadaEm: c.updatedAt, arquivada: c.archived, aberta: c.openAsTab, ocupada };
+}
+
+/** App sem conversa com o agente (um dedicado só de módulos, por exemplo) recusa as três leituras de conversa. */
+export function exigirConversas(temChat: boolean): void { if (!temChat) throw new Error("este app não tem conversas com o agente"); }
+/** A conversa pedida, entre as da máquina da janela: id de outra máquina ou inventado não acha nada. */
+export function conversaPedida<T extends { id: string }>(daMaquina: readonly T[], id: unknown): T {
+  const c = typeof id === "string" ? daMaquina.find((x) => x.id === id) : undefined;
+  if (c === undefined) throw new Error("conversa não encontrada nesta máquina: veja os ids em conversas_listar");
+  return c;
 }
 
 /** As últimas mensagens (padrão 20, teto 100), cada uma cortada em 4000 caracteres, com a posição dela na conversa. */

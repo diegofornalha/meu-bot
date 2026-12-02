@@ -6,7 +6,11 @@
 import type { WebContents } from "electron";
 import { literalJs } from "./nav-donos-core";
 
-/** Texto e elementos interativos da página, numerados; o número é o que o agente usa em clicar/digitar. */
+/**
+ * Texto e elementos interativos da página, numerados; o número é o que o agente usa em clicar/digitar. A leitura não
+ * depende de "Executar comandos e código", então o valor de um campo de senha (chave de módulo, senha de backup) sai
+ * como "•••": quem só lê fica sabendo que o campo está preenchido, não o que há nele.
+ */
 export const readScript = (ignorar = ""): string => `(() => {
   const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && (!e.checkVisibility || e.checkVisibility()); };
   const items = []; const marcas = []; window.__meuBotEls = [];
@@ -19,8 +23,11 @@ export const readScript = (ignorar = ""): string => `(() => {
     const kind = tag === "a" ? "link" : tag === "input" ? (type === "checkbox" || type === "radio" ? type : type === "submit" || type === "button" ? "botão" : "campo") : tag === "textarea" || e.getAttribute("contenteditable") === "true" || e.getAttribute("role") === "textbox" ? "campo" : tag === "select" ? "seleção" : "botão";
     const n = window.__meuBotEls.push(e);
     const r = e.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    if (marcas.length < 60 && cx >= 0 && cy >= 0 && cx <= innerWidth && cy <= innerHeight) marcas.push({ n, x: cx, y: cy, rotulo: label.slice(0, 40) });
-    items.push(n + ". [" + kind + "] " + label + (tag === "a" && e.href ? "  → " + e.href.slice(0, 100) : "") + (kind === "campo" && e.value ? "  (valor: " + String(e.value).slice(0, 40) + ")" : ""));
+    // Marca só o que se vê de fato: item de submenu recolhido (cortado pelo overflow) ou coberto por outro elemento fica sem seta.
+    const topo = cx >= 0 && cy >= 0 && cx < innerWidth && cy < innerHeight ? document.elementFromPoint(cx, cy) : null;
+    const visto = topo !== null && (e === topo || e.contains(topo) || (e.labels && [...e.labels].some((l) => l === topo || l.contains(topo))));
+    if (marcas.length < 60 && visto) marcas.push({ n, x: cx, y: cy, rotulo: label.slice(0, 40) });
+    items.push(n + ". [" + kind + "] " + label + (tag === "a" && e.href ? "  → " + e.href.slice(0, 100) : "") + (kind === "campo" && e.value ? "  (valor: " + (type.toLowerCase() === "password" ? "•••" : String(e.value).slice(0, 40)) + ")" : ""));
   }
   const text = (document.body ? document.body.innerText : "").replace(/\\n{3,}/g, "\\n\\n").trim();
   return { title: document.title, url: location.href, text: text.slice(0, 12000), truncated: text.length > 12000, elements: items, marcas: { vw: innerWidth, vh: innerHeight, itens: marcas } };

@@ -138,7 +138,8 @@ ABACATEPAY_PRECO_CENTAVOS = "9700"
 ABACATEPAY_METODOS = "CARD,PIX"
 # Apps vendidos à parte, cada um com produto mensal e preço próprios (lerAddons, src/pagamento-core.ts). App novo: criar
 # o produto de assinatura mensal na AbacatePay e acrescentar aqui; o nome é o do add-on da licença (meu-bot-<app>).
-ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_PLmaXSs2SJ4Zf1hY6ugwNx4H","centavos":99700,"rotulo":"Finanças"},"meu-bot-diego":{"produto":"prod_tranFZhgAaERduCZGsa3wgEB","centavos":99700,"rotulo":"Módulos do Diego"}}'
+# Vídeos (meu-bot-video, o app meu-bot-video-staging): "meu-bot Vídeos mensal", R$ 197, criado no Modo Teste em 30 nov 2026.
+ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_PLmaXSs2SJ4Zf1hY6ugwNx4H","centavos":99700,"rotulo":"Finanças"},"meu-bot-diego":{"produto":"prod_tranFZhgAaERduCZGsa3wgEB","centavos":99700,"rotulo":"Módulos do Diego"},"meu-bot-video":{"produto":"prod_SzW4msCSkmASJAHyqfaCzDu0","centavos":19700,"rotulo":"Vídeos"}}'
 # Unidades extras vendidas à parte, uma por assinatura (lerExtras): hoje a máquina extra, que soma 1 ao limite de
 # máquinas da conta enquanto está paga. Formato: '{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}'.
 # VAZIO = não se vende (o console não mostra o painel "Máquinas"). Produto "meu-bot Máquina extra mensal" (R$ 97,

@@ -120,3 +120,41 @@ test("contrato da ficha: a ficha do modelo público e a de um derivado publicado
     assert.deepEqual([r.produto.portaLocal, r.produto.portaWsl, r.produto.portaMcp], [ficha.portaLocal, ficha.portaWsl, ficha.portaMcp]);
   }
 });
+
+test("página única e só Este Mac: a ficha aceita, recusa o que não é do contrato e leva até as capacidades", () => {
+  // Padrão em todo app da tabela e em toda ficha que não pede: nenhum app existente muda de comportamento.
+  for (const p of PRODUTOS) assert.deepEqual([p.paginaUnica, p.soEsteMac], [null, false], p.nome);
+  for (const v of ["client", "client-staging", "admin", "admin-mac", "inspector-staging"]) { const c = capsFor(v, "1.0.0", "darwin"); assert.deepEqual([c.paginaUnica, c.soEsteMac], [null, false], v); }
+  assert.deepEqual([parseFichaExterna(FICHA).produto.paginaUnica, parseFichaExterna(FICHA).produto.soEsteMac], [null, false]);
+
+  // O pedido do meu-bot-video-staging: só a página Módulos, e sem a lista de máquinas.
+  const video = parseFichaExterna({ ...FICHA, paginaUnica: "modulos", soEsteMac: true });
+  assert.equal(video.ok, true, video.erro);
+  assert.deepEqual([video.produto.paginaUnica, video.produto.soEsteMac, video.produto.abreEm], ["modulos", true, "modulos"]);
+  // Sem abreEm, a página única é a que abre; repetir o mesmo valor também vale.
+  const { abreEm: _a, ...semAbreEm } = FICHA;
+  const so = parseFichaExterna({ ...semAbreEm, paginaUnica: "modulos" });
+  assert.equal(so.ok, true, so.erro);
+  assert.equal(so.produto.abreEm, "modulos");
+  // Inspector como página única pede a capacidade; com ela, vale.
+  assert.match(erro({ ...semAbreEm, paginaUnica: "inspector" }), /^paginaUnica: "inspector" só vale numa ficha com "inspector": true$/);
+  assert.equal(parseFichaExterna({ ...semAbreEm, paginaUnica: "inspector", inspector: true }).ok, true);
+  // Recusas, cada uma dizendo o campo.
+  for (const ruim of ["conversa", "tutoriais", "", 1, true, {}]) assert.match(erro({ ...FICHA, paginaUnica: ruim }), /^paginaUnica: null ou uma destas: inspector, modulos, extensao$/, String(ruim));
+  assert.match(erro({ ...semAbreEm, paginaUnica: "extensao" }), /^paginaUnica: "extensao" só vale numa ficha que tem o campo extensao$/);
+  assert.match(erro({ ...FICHA, abreEm: "inspector", inspector: true, paginaUnica: "modulos" }), /^abreEm: "inspector" contradiz paginaUnica "modulos"/, "dois valores diferentes: recusa com o motivo");
+  for (const ruim of ["sim", 1, "true", {}]) assert.match(erro({ ...FICHA, soEsteMac: ruim }), /^soEsteMac: true ou false$/, String(ruim));
+  assert.equal(parseFichaExterna({ ...FICHA, soEsteMac: false }).produto.soEsteMac, false);
+  assert.equal(parseFichaExterna({ ...FICHA, paginaUnica: null }).produto.paginaUnica, null);
+
+  // Até as capacidades: só esses dois campos (e o que a ficha já mudava) diferem do meu-bot-staging.
+  try {
+    registrarDerivado(video.produto);
+    const c = capsFor("derivado", "1.2.3-staging.4", "darwin");
+    assert.deepEqual([c.paginaUnica, c.soEsteMac, c.abreEm, c.hostLocal], ["modulos", true, "modulos", true]);
+    const base = capsFor("client-staging", "1.2.3-staging.4", "darwin");
+    for (const k of Object.keys(base)) if (!["variant", "nome", "titulo", "abreEm", "modulos", "addon", "paginaUnica", "soEsteMac"].includes(k)) assert.deepEqual(c[k], base[k], k);
+    // No Windows não há Este Mac: o soEsteMac fica na ficha, mas a abertura cai no seletor (so-este-mac-core).
+    assert.equal(capsFor("derivado", "1.2.3-staging.4", "win32").hostLocal, false);
+  } finally { registrarDerivado(null); }
+});

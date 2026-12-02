@@ -189,6 +189,19 @@ export function ambienteSh(id: string, produto: string, versao: string): string 
 }
 
 /**
+ * Um passo do módulo (instalar, desinstalar, testar) neste Mac: o mesmo `comando` que vai por SSH, rodando dentro da
+ * pasta do módulo. Por SSH o app copia a pasta para o stage da máquina (~/.meu-bot-install/modulo-<id>/) e roda lá;
+ * neste Mac não há o que copiar, e o passo roda na própria pasta do módulo da cópia baixada do repositório (um módulo
+ * feito para este Mac, como o do Vídeos, acha o resto do repositório em `..`). A pasta vem do app (userData + `pasta`
+ * do manifesto, já validada), nunca de texto livre: tem de ser absoluta e de uma linha, e vai entre aspas simples
+ * (o "Application Support" tem espaço). A saída de erro vem junto, como no SSH.
+ */
+export function passoLocalSh(pasta: string, comando: string): string {
+  if (!pasta.startsWith("/") || /[\u0000-\u001f\u007f]/.test(pasta)) throw new Error("pasta do módulo inválida");
+  return `cd '${pasta.replace(/'/g, "'\\''")}' && ${comando} 2>&1`;
+}
+
+/**
  * Saída do testar.sh de um módulo: uma linha por ferramenta (`ferramenta\t<nome>\t<descrição>`) e, no fim,
  * `teste=ok` ou `teste=erro <motivo>`. Sem a linha final (o script caiu ou o SSH cortou), conta como erro.
  */

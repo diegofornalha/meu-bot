@@ -14,7 +14,7 @@ import { lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { listarModulos } from "../modulos/modulos";
 import { whatsappStatus } from "../whatsapp/whatsapp";
-import { parte, resumoDaConversa, semSegredos, ultimasMensagens } from "./estado-core";
+import { conversaPedida, exigirConversas, parte, resumoDaConversa, semSegredos, ultimasMensagens } from "./estado-core";
 
 /** O retrato da máquina da janela. Cada parte responde por si: a que falha ou demora vem como `{ erro }`. */
 export async function estadoDaMaquina(host: string): Promise<Record<string, unknown>> {
@@ -31,7 +31,7 @@ export async function estadoDaMaquina(host: string): Promise<Record<string, unkn
   return semSegredos({ maquina: host, configuracoes, whatsapp, claude, ollama, google, backup, licenca, modulos }) as Record<string, unknown>;
 }
 
-const exigeConversa = (): void => { if (!caps().chat) throw new Error("este app não tem conversas com o agente"); };
+const exigeConversa = (): void => exigirConversas(caps().chat);
 
 export function conversasDaMaquina(host: string): Record<string, unknown>[] {
   exigeConversa();
@@ -40,8 +40,7 @@ export function conversasDaMaquina(host: string): Record<string, unknown>[] {
 
 export function lerConversa(host: string, id: unknown, ultimas: unknown): Record<string, unknown> {
   exigeConversa();
-  const c = typeof id === "string" ? listConversationsForHost(host).find((x) => x.id === id) : undefined;
-  if (c === undefined) throw new Error("conversa não encontrada nesta máquina: veja os ids em conversas_listar");
+  const c = conversaPedida(listConversationsForHost(host), id);
   return { ...resumoDaConversa(c, getConversation(c.id)?.busy === true), ultimas: ultimasMensagens(c.messages, ultimas) };
 }
 

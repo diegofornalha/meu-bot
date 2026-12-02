@@ -59,6 +59,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Módulos ligados um a um, cada um com tutorial", "Uso pelo WhatsApp, pelo chat e pelo app"],
     exige: "Depois do pagamento, o suporte libera os módulos na sua máquina.",
   },
+  "meu-bot-video": {
+    slug: "videos", tipo: "app", nome: "Vídeos",
+    resumo: "Vídeos cartoon de divulgação feitos pelo agente, a partir de uma frase sua.",
+    descricao: "Você conta a ideia numa frase e escolhe o estilo; o agente escreve a história, monta o vídeo cartoon e pede o seu OK em cada etapa, no app meu-bot-video para Mac. É uma assinatura à parte do plano do agente.",
+    inclui: ["App meu-bot-video para Mac", "Estilos à escolha, com história e roteiro", "Vídeo pronto com o seu OK em cada etapa"],
+    exige: "Depois do pagamento, o módulo Vídeos libera no app.",
+  },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

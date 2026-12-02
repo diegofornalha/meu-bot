@@ -27,6 +27,9 @@ export function claude(): string | null {
   return claudeCache.caminho;
 }
 
+/** O app acabou de instalar (ou tentar instalar) o Claude Code: a próxima leitura procura de novo. */
+export const esquecerClaude = (): void => { claudeCache = null; };
+
 /** O `claude` instalado pelo npm é um script `#!/usr/bin/env node`: o PATH do app de GUI não acha o node sozinho. `cwd`: a pasta de uma entrada local. */
 export function rodarClaude(cli: string, args: string[], cwd?: string): Promise<unknown> {
   const PATH = [path.dirname(cli), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", process.env["PATH"] ?? ""].join(":");

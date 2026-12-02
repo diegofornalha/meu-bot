@@ -53,3 +53,23 @@ test("erro lançado na página chega com a mensagem dele, não como 'Script fail
   assert.throws(() => valorOuErro(rodar('(() => { throw new Error("nada com o seletor"); })()')), /nada com o seletor/);
   assert.throws(() => valorOuErro(rodar('(() => { throw "texto solto"; })()')), /texto solto/);
 });
+
+test("leitura: campo de senha diz que está preenchido, sem o valor", () => {
+  // O trecho roda de verdade, com um documento de mentira: um campo de texto e um de senha.
+  const campo = (type, value) => ({
+    tagName: "INPUT", value, href: "", labels: null, innerText: "",
+    getAttribute: (a) => (a === "type" ? type : a === "aria-label" ? "campo " + type : null),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 10, height: 10 }),
+    contains: () => false, closest: () => null,
+  });
+  const els = [campo("text", "visível"), campo("password", "sk-segredo-123"), campo("PASSWORD", "outro-segredo")];
+  const document = { querySelectorAll: () => els, elementFromPoint: () => null, body: { innerText: "" }, title: "t" };
+  const window = {};
+  const lido = new Function("document", "window", "getComputedStyle", "innerWidth", "innerHeight", "location", `return ${READ_SCRIPT}`)(
+    document, window, () => ({ visibility: "visible", display: "block" }), 100, 100, { href: "app://x" });
+  assert.equal(lido.elements.length, 3);
+  assert.match(lido.elements[0], /\(valor: visível\)/);
+  assert.match(lido.elements[1], /\(valor: •••\)/);
+  assert.match(lido.elements[2], /\(valor: •••\)/);
+  assert.ok(!JSON.stringify(lido).includes("segredo"), "o valor da senha não sai na leitura");
+});

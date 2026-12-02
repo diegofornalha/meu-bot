@@ -31,7 +31,7 @@ import { anyConversationBusy } from "../conversa/conversation";
 import { getBackendPort, getQuickEntry, settingsView, updateSettings } from "../app/settings";
 import { applyQuickEntryShortcut } from "../app/quickEntry";
 import { getMemory, NOTAS_MAX, PERFIL_MAX, setMemory } from "../conversa/memory";
-import { knownModels, showPicker } from "../maquina/picker";
+import { knownModels, mostrarSeletorOuEsteMac } from "../maquina/picker";
 import { broadcast, sendToHost } from "../app/windows";
 import { adotarContaDoMac, contaConectar, contaDesconectar, contaStatus, garantirFotoPerfil, onContaDesconectada, onContaLoginTerminou } from "../google/conta-google";
 import { garantirClientesGoogle } from "../google/cliente-release";
@@ -105,7 +105,7 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
     const a = parseZoomAction(action);
     return a === null ? currentZoom() : changeWindowZoom(a);
   });
-  handleShared("ui:open-picker", () => showPicker());
+  handleShared("ui:open-picker", () => mostrarSeletorOuEsteMac());
   // Modo de depuração (faixa no topo): estado com os últimos eventos, e ligar/desligar para todas as janelas.
   handleShared("depuracao:estado", () => estadoDepuracao());
   // Conta meu-bot deste Mac (não é da máquina da janela): entrar abre o navegador; a sessão volta pelo deep link.

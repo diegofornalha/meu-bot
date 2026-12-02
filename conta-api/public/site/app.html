@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- MODELO das páginas de download por app (agentesgrok.com/<app>, montadas em src/apps-pagina.ts). Sozinha NÃO É SERVIDA: o caminho deste arquivo responde a 404 do site. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title><!--APP_TITULO--></title>
+  <meta name="description" content="<!--APP_DESCRICAO-->">
+  <!--APP_CABECA-->
+  <link rel="icon" href="/site/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site/site.css">
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="/"><span class="logo" aria-hidden="true">mb</span><span>meu-bot</span></a>
+    <nav class="links">
+      <a href="/meu-bot">Baixar</a>
+      <a href="/grok-no-whatsapp">Grok no WhatsApp</a>
+      <a href="/perguntas">Perguntas</a>
+      <a href="/novidades">Novidades</a>
+      <a id="link-console" href="/console">Console da conta</a>
+    </nav>
+  </header>
+
+  <main class="legal">
+    <!--APP_CORPO-->
+  </main>
+
+  <footer class="rodape">
+    <span>meu-bot é um produto da Coflow · CNPJ 41.490.672/0001-00</span>
+    <span><a href="/guias">Guias</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a> · <a href="https://github.com/diegofornalha/meu-bot" rel="noopener">GitHub</a></span>
+    <span class="privacidade">Grok e xAI são marcas da xAI. WhatsApp é marca da Meta. O meu-bot é um produto independente da Coflow.</span>
+  </footer>
+  <script src="/config.js"></script>
+  <script src="/analytics.js"></script>
+  <script src="/site/site.js"></script>
+</body>
+</html>

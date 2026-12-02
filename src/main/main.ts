@@ -29,7 +29,8 @@ import { ativarExtensao, encerrarExtensao } from "./extensao/extensao";
 import { getBackendPort, getControleRemoto, guardarAntesDeVoltar } from "./app/settings";
 import { installAppMenu, refreshAppMenu } from "./app/menu";
 import { changeWindowZoom } from "./app/zoom";
-import { clientPickerSource, hostPadraoAtual, initPicker, podeAbrirMaquina, seletorPodeAbrirAgora, showPicker } from "./maquina/picker";
+import { abrirEsteMac, clientPickerSource, hostPadraoAtual, initPicker, mostrarSeletorOuEsteMac, podeAbrirMaquina, seletorPodeAbrirAgora, showPicker } from "./maquina/picker";
+import { aberturaSoEsteMac } from "./maquina/so-este-mac-core";
 import { registerUsuariosMacIpc, showUsuariosMac } from "./usuarios-mac/usuarios-mac-janela";
 import { hostFromArgv, reliefHostFromArgv } from "./app/shortcuts";
 import { initRelief, showRelief } from "./app/relief";
@@ -39,7 +40,7 @@ import { allMainWindows, broadcast, disposeWindows, getLastFocusedHost, hostOfWi
 import { esquemaDe } from "./app/variant-core";
 import { aoReceberUrl, instalarOpenUrl, registrarEsquema, tratarArgv } from "./conta/deep-link";
 import { parseLinkConfiguracoes } from "./conta/deep-link-core";
-import { aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirmado } from "./conta/conta";
+import { aoEntrar, aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirmado } from "./conta/conta";
 
 // Modo de fumaça (MEU_BOT_FUMACA=<arquivo>, a prova automática do app empacotado): sem a variável não faz nada. Antes
 // de tudo, para um erro do arranque já entrar no relatório.
@@ -76,13 +77,23 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", (_event, argv) => { if (!tratarArgv(argv, ESQUEMA)) openFromArgs(argv); });
 }
 
-/** `--host=<x>` abre a janela da máquina direto (atalho da mesa); qualquer outra coisa abre o seletor. */
+/**
+ * `--host=<x>` abre a janela da máquina direto (atalho da mesa); qualquer outra coisa abre o seletor. Num app sem lista
+ * de máquinas (caps.soEsteMac), tudo vai para Este Mac, ou só para o login sem a conta (so-este-mac-core.ts).
+ */
 function openFromArgs(argv: readonly string[]): void {
   // meu-bot-admin-mac: o app é só a janela das contas deste Mac.
   if (caps().usuariosMac) { showUsuariosMac(); return; }
   const relief = reliefHostFromArgv(argv);
   if (relief !== null) { showRelief(relief); return; }
   const host = hostFromArgv(argv);
+  const so = aberturaSoEsteMac({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, contaEntrada: podeAbrirMaquina(), host, hostLocalNome: LOCAL_HOST });
+  if (so.destino === "login") { showPicker(); return; }
+  if (so.destino === "este-mac") {
+    if (so.ignorado !== null) log(`[abertura] app só de Este Mac: o atalho para "${so.ignorado}" abre Este Mac`);
+    abrirEsteMac(host === null ? "startup" : "shortcut");
+    return;
+  }
   if (host === null) { showPicker(); return; }
   // Portão da conta: sem sessão neste Mac, o atalho da mesa cai no seletor (que abre no cartão de login).
   if (!contaEntrada()) { showPicker({ preselect: host }); return; }
@@ -109,7 +120,8 @@ app.whenReady().then(() => {
     void dialog.showMessageBox({ type: "info", title: "meu-bot", message: `Trouxe o que você tinha no ${r.origem}.`, detail: `${r.conversas} ${r.conversas === 1 ? "conversa veio" : "conversas vieram"} junto, com favoritos, memória e preferências. O CRM no Gmail abre com o seu plano. Só o login do Google (tutorial 14) e os logins do Navegador precisam ser refeitos uma vez. A pasta do ${r.origem} ficou intacta, como cópia de segurança.`, buttons: ["Entendi"] });
   }
   installAppMenu({
-    openPicker: () => { if (caps().usuariosMac) showUsuariosMac(); else showPicker(); },
+    openPicker: () => { if (caps().usuariosMac) showUsuariosMac(); else mostrarSeletorOuEsteMac(); },
+    soEsteMac: caps().soEsteMac && caps().hostLocal,
     toggleSettings: () => {
       // Só as janelas de máquina têm Configurações; seletor e alívio ignoram.
       const win = BrowserWindow.getFocusedWindow() ?? lastFocusedWindow();
@@ -167,12 +179,13 @@ app.whenReady().then(() => {
     if (caps().tunnel) for (const h of hosts) void ensureTunnel(h, getBackendPort(h)).catch(() => { /* a próxima mensagem tenta de novo */ });
     if (lastUpdateErrorWasNetwork()) void checkUpdateNow("rede-voltou");
   });
-  // A entrada rápida é do chat: o meu-bot-admin não a sobe nem registra o atalho global.
-  if (caps().chat) {
+  // A entrada rápida é do chat: o meu-bot-admin não a sobe nem registra o atalho global; nem o app de página única,
+  // que não tem conversa onde a pergunta cairia.
+  if (caps().chat && caps().paginaUnica === null) {
     setQuickEntryStatusProvider(quickEntryStatus);
     initQuickEntry({
       // Sem janela e sem máquina nenhuma (só onde o host "local" não é oferecido): o seletor abre no lugar.
-      mainWindow: () => { const w = lastFocusedWindow(); if (w !== null) return w; const host = getLastFocusedHost() ?? getLastHost() ?? hostPadraoAtual(); if (host === null) { showPicker(); return null; } return openMainWindow(host, "quick"); },
+      mainWindow: () => { const w = lastFocusedWindow(); if (w !== null) return w; const host = getLastFocusedHost() ?? getLastHost() ?? hostPadraoAtual(); if (host === null) { mostrarSeletorOuEsteMac(); return null; } return openMainWindow(host, "quick"); },
       hostLabel: (win) => { const h = hostOfWindow(win) ?? "?"; return h === LOCAL_HOST ? "este Mac" : h; },
     });
     const qe = getQuickEntry();
@@ -190,18 +203,20 @@ app.whenReady().then(() => {
     const focada = BrowserWindow.getFocusedWindow() ?? lastFocusedWindow();
     const ultimo = getLastFocusedHost();
     const win = focada !== null && !focada.isDestroyed() && hostOfWindow(focada) !== undefined ? focada : ultimo !== null ? openMainWindow(ultimo, "shortcut") : null;
-    if (win === null) { showPicker(); return; }
+    if (win === null) { mostrarSeletorOuEsteMac(); return; }
     if (win.isMinimized()) win.restore();
     win.show(); win.focus(); app.focus({ steal: true });
     sendWhenLoaded(win, "ui:settings", { grupo: cfg.grupo });
   });
   // Saiu da conta (ou a API derrubou a sessão): as janelas de máquina fecham e o seletor volta, no cartão de login.
   aoSair(() => { if (caps().usuariosMac) return; for (const w of allMainWindows()) w.close(); showPicker(); });
+  // App sem lista de máquinas: o login concluiu no cartão do seletor; a janela de Este Mac abre e o seletor fecha.
+  aoEntrar(() => { if (caps().soEsteMac && caps().hostLocal && podeAbrirMaquina()) abrirEsteMac(); });
   // A pessoa estava no navegador e clicou em "Abrir o meu-bot" (ou o login concluiu): o app vem para a frente, na
   // janela que estava em uso; sem janela de máquina, o seletor.
   aoRetorno(() => {
     const w = lastFocusedWindow();
-    if (w !== null && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } else showPicker();
+    if (w !== null && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } else mostrarSeletorOuEsteMac();
     app.focus({ steal: true });
   });
   // Abertura: pelo seletor (Enter reabre a última máquina), ou direto na máquina de um atalho; no Windows/Linux a
@@ -212,7 +227,7 @@ app.whenReady().then(() => {
   ligarDepuracao(broadcast);
   // Clicar no app (Dock, Finder) abre sempre o seletor; para ir direto a uma máquina existe o atalho dela. O clique numa
   // notificação também dispara `activate` no macOS: aí não (ele abre a janela da máquina e foca a conversa).
-  app.on("activate", () => { if (!seletorPodeAbrirAgora()) return; if (caps().usuariosMac) showUsuariosMac(); else showPicker(); });
+  app.on("activate", () => { if (!seletorPodeAbrirAgora()) return; if (caps().usuariosMac) showUsuariosMac(); else mostrarSeletorOuEsteMac(); });
 
   // Estado do túnel de cada máquina vai para a janela dela.
   onTunnelState((host, state, detail) => {
