@@ -348,7 +348,7 @@ function paintDetail(): void {
   claudeLoginBtn.hidden = t.login !== true;
   modoGratisBtn.hidden = t.gratis !== true;
   if (t.install !== null && !installing) {
-    installBtn.textContent = t.install === "wsl" ? "Preparar este Windows" : t.install === "reinstall" ? "Reinstalar backend" : t.install === "statusline" ? "Instalar status line" : t.install === "transcricao" ? "Ativar transcrição de áudio" : t.install === "guarda" ? "Ativar guarda do WhatsApp" : t.install === "claude" ? "Instalar Claude Code" : t.install === "porta" ? `Usar porta ${t.port ?? "?"}` : t.port !== undefined ? `Instalar backend na porta ${t.port}` : "Instalar backend";
+    installBtn.textContent = t.install === "wsl" ? "Preparar este Windows" : t.install === "reinstall" ? "Reinstalar backend" : t.install === "statusline" ? "Instalar status line" : t.install === "transcricao" ? "Ativar transcrição de áudio" : t.install === "guarda" ? "Ativar guarda do WhatsApp" : t.install === "claude" ? "Instalar Claude Code" : t.install === "mac" ? t.rotulo ?? "Instalar o que falta" : t.install === "porta" ? `Usar porta ${t.port ?? "?"}` : t.port !== undefined ? `Instalar backend na porta ${t.port}` : "Instalar backend";
     installBtn.hidden = false;
   }
 }
@@ -486,6 +486,7 @@ async function install(): Promise<void> {
     : what === "transcricao" ? `ativando a transcrição de áudio em ${hostLabel(host)}… (na primeira vez baixa ~500 MB)`
     : what === "guarda" ? `ativando a guarda do WhatsApp em ${hostLabel(host)}… (plugin no OpenClaw; sem reiniciar)`
     : what === "claude" ? `instalando o Claude Code em ${hostLabel(host)}… (instalador oficial, em ~/.local/bin)`
+    : what === "mac" ? "instalando o que falta neste Mac… (baixa da internet para a sua pasta; leva alguns minutos e não pede senha)"
     : what === "porta" ? `ajustando ${hostLabel(host)} para a porta ${port ?? "?"}…`
     : `instalando o backend em ${hostLabel(host)}${port !== undefined ? ` na porta ${port}` : ""}… (pode levar alguns minutos)`;
   openBtn.disabled = true;
@@ -498,6 +499,7 @@ async function install(): Promise<void> {
       const r = what === "statusline" ? await window.picker.installStatusLine(host)
         : what === "transcricao" ? await window.picker.installTranscription(host)
         : what === "claude" ? await window.picker.installClaude(host)
+        : what === "mac" ? await window.picker.instalarPrerequisitosMac()
         : what === "guarda" ? await window.picker.installGuarda(host)
         : await window.picker.install(host);
       if (!r.ok) { failed(r.log.at(-1) ?? "sem detalhes"); return; }

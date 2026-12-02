@@ -587,6 +587,7 @@ function paintNavMenu(): void {
 /** Abre a aba Navegador (ou traz para a frente). Sem Pro, abre bloqueada com a explicação e o pedido ao admin. */
 export async function openNavTab(url?: string, frente = true, rotulo?: string): Promise<void> {
   if (!ctx.caps.chat) return; // só o meu-bot da pessoa (o admin não tem conversas nem licença própria)
+  if (ctx.caps.paginaUnica !== null) return; // app de página única: sem Navegador
   navMarcarAberto(true);
   if (navPage === null) {
     const panel = el("section", "nav-panel"); panel.hidden = true;

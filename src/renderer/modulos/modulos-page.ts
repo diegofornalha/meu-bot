@@ -18,6 +18,7 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { CAMINHO_MARKETPLACE } from "../lib/pro.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
+import { listasDoApp } from "../lib/pagina-unica.js";
 
 export interface ModulosPageDeps {
   panelsEl: HTMLElement;
@@ -39,6 +40,11 @@ export interface ModulosPageDeps {
    */
   temProdutos(): boolean;
   crm: { estado(): CrmCartaoEstado; atualizar(): Promise<void>; instalar(): Promise<void>; abrirNoGmail(): void; configurar(): void } | null;
+  /**
+   * App de página única com produto de módulos fixo (lib/pagina-unica.ts, produtoSoDoApp): a página mostra só os
+   * módulos dele (quem monta passa `crm: null`, sem o "Já incluído"). null = todos os produtos da máquina.
+   */
+  soDoProduto: string | null;
 }
 
 type Aba = "geral" | "ferramentas" | "guia" | "passos";
@@ -456,7 +462,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // O SSH é um só para todos os produtos: o erro da máquina aparece uma vez, em cima.
     const erroMaquina = listas.find((x) => x.erroMaquina !== null)?.erroMaquina ?? null;
     if (erroMaquina !== null) panel.append(el("p", "hint bad-hint", erroMaquina));
-    for (const x of listas) panel.append(blocoDoProduto(x));
+    for (const x of listasDoApp(listas, deps.soDoProduto)) panel.append(blocoDoProduto(x));
   }
   /** O estado do CRM mudou (consulta, instalação, progresso): repinta a lista se ela está na tela; a ficha não mostra o CRM. */
   function repintarLista(): void {

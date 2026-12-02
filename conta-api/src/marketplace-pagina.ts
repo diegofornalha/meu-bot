@@ -4,6 +4,7 @@
  * da lista com dois marcadores (`<!--JSONLD-->` e `<!--CORPO-->`); para um item, o título, a descrição e o endereço
  * canônico do modelo são trocados pelos do item. Nada aqui toca rede nem banco.
  */
+import { appDoSite } from "./release-github.js";
 import { ITEM_PRO, rotuloDoGrupo, type ItemMarketplace } from "./marketplace-core.js";
 import { textoDeBusca } from "./ferramentas-core.js";
 
@@ -48,7 +49,11 @@ ${itens.map(cartao).join("\n")}
     </div>`;
 }
 
+/** A página de download do app de um item (agentesgrok.com/<app>): a do estável quando existe, senão a de teste; null = item sem app próprio. */
+export const paginaDoAppDoItem = (i: ItemMarketplace): string | null => { const a = appDoSite(i.id) ?? appDoSite(`${i.id}-staging`); return a === null ? null : `/${a.slug}`; };
 export function corpoDoItem(i: ItemMarketplace): string {
+  const app = paginaDoAppDoItem(i);
+  const baixar = app === null ? "" : ` <a class="btn btn-ghost" href="${app}">Baixar o app</a>`;
   const inclui = i.inclui.length === 0 ? "" : `\n    <h2>O que você passa a ter</h2>\n    <ul>\n${i.inclui.map((x) => `      <li>${esc(x)}</li>`).join("\n")}\n    </ul>`;
   const exige = i.exige === null ? "" : `\n    <h2>O que é preciso</h2>\n    <p>${esc(i.exige)}</p>`;
   const pedir = i.exemplo === undefined ? "" : `\n    <h2>O que dá para pedir</h2>\n    <p>Por exemplo: “${esc(i.exemplo)}”</p>`;
@@ -56,7 +61,7 @@ export function corpoDoItem(i: ItemMarketplace): string {
     <h1>${esc(i.nome)}</h1>
     <p>${esc(i.resumo)}</p>
     <p class="mk-preco">${precoHtml(i)}</p>
-    <p><a class="btn btn-primary" href="${caminhoDeContratar(i)}" data-mk="contratar" data-item="${esc(i.id)}" data-nome="${esc(i.nome)}" data-tipo="${i.tipo}" data-valor="${(i.centavos / 100).toFixed(2)}">Contratar pelo console</a></p>
+    <p><a class="btn btn-primary" href="${caminhoDeContratar(i)}" data-mk="contratar" data-item="${esc(i.id)}" data-nome="${esc(i.nome)}" data-tipo="${i.tipo}" data-valor="${(i.centavos / 100).toFixed(2)}">Contratar pelo console</a>${baixar}</p>
     <h2>Como funciona</h2>
     <p>${esc(i.descricao)}</p>${pedir}${inclui}${exige}
     <p class="meta">Assinatura mensal, paga na página segura da AbacatePay. Você cancela quando quiser, pelo console da conta, e o acesso continua até o fim do mês pago.</p>`;

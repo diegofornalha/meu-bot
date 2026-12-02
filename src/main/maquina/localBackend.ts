@@ -30,6 +30,12 @@ function log(line: string): void {
   try { fs.appendFileSync(path.join(app.getPath("userData"), "meu-bot.log"), `${new Date().toISOString()} [local] ${line}\n`); } catch { /* cortesia */ }
 }
 
+/**
+ * Falta algo neste Mac que tentar de novo não resolve (Node, Claude Code, login): o túnel falha na hora com a mensagem,
+ * em vez de insistir 75 s como numa queda de rede.
+ */
+export class PrerequisitoLocalError extends Error {}
+
 /** Apps de GUI no macOS têm PATH mínimo: procura em lugares conhecidos e, por fim, num zsh de login. */
 function findBinary(name: string, candidates: string[]): string | null {
   for (const c of candidates) { try { fs.accessSync(c, fs.constants.X_OK); return c; } catch { /* próximo */ } }
@@ -46,9 +52,16 @@ function nvmNodes(): string[] {
   try { return fs.readdirSync(base).sort().reverse().map((v) => path.join(base, v, "bin", "node")); } catch { return []; }
 }
 
-export const findNode = (): string | null => findBinary("node", [
-  "/opt/homebrew/bin/node", "/usr/local/bin/node", path.join(HOME, ".local", "bin", "node"), path.join(HOME, ".local", "node", "bin", "node"), ...nvmNodes(),
-]);
+const NODE_DO_APP = path.join(HOME, ".local", "node", "bin", "node");
+/**
+ * Só para provar na tela o "Instalar Node" num Mac que tem Node: com MEU_BOT_SIMULAR_SEM_NODE=1 o app só enxerga o
+ * Node que ele mesmo instala (~/.local/node), como num Mac sem Node nenhum.
+ */
+const simularSemNode = (): boolean => process.env["MEU_BOT_SIMULAR_SEM_NODE"] === "1";
+export const findNode = (): string | null => {
+  if (simularSemNode()) { try { fs.accessSync(NODE_DO_APP, fs.constants.X_OK); return NODE_DO_APP; } catch { return null; } }
+  return findBinary("node", ["/opt/homebrew/bin/node", "/usr/local/bin/node", path.join(HOME, ".local", "bin", "node"), NODE_DO_APP, ...nvmNodes()]);
+};
 export const findClaude = (): string | null => findBinary("claude", [
   path.join(HOME, ".local", "bin", "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
 ]);
@@ -151,56 +164,58 @@ export const localBackendAlive = (): boolean => state !== undefined && state.chi
 /** Garante o backend local no ar e devolve porta + chave. Reinicia se o processo morreu. */
 export function ensureLocalBackend(onStatus?: (detail: string) => void): Promise<{ localPort: number; apiKey: string }> {
   if (starting !== undefined) return starting;
-  starting = (async () => {
-    try {
-      if (localBackendAlive() && (await portOpen(localPort()))) return { localPort: localPort(), apiKey: state!.apiKey };
-      const node = findNode();
-      if (node === null) throw new Error("Node.js não encontrado neste Mac (procurei em Homebrew, /usr/local, ~/.local e nvm). Instale o Node 18+ para usar a máquina \"local\".");
-      const d = dir();
-      // Sem o Claude Code logado, o backend só sobe com o modo grátis (Ollama, tutorial 16) no providers.json: aí o chat
-      // usa o ollama-local, e o agente (Claude) só falha se alguém pedir por ele.
-      const achado = findClaude();
-      const gratis = temOllamaNoProviders(lerProvidersLocal(d));
-      if (achado === null && !gratis) throw new Error("Claude Code não encontrado neste Mac (~/.local/bin/claude). Instale e faça login para usar a máquina \"local\", ou faça o tutorial 16 (modo grátis).");
-      if (achado !== null && !claudeLoggedIn() && !gratis) throw new Error("O Claude Code deste Mac não está logado: rode `claude` no Terminal e use /login, ou faça o tutorial 16 (modo grátis).");
-      const claude = achado ?? path.join(HOME, ".local", "bin", "claude");
-      fs.mkdirSync(path.join(d, "data"), { recursive: true });
-      const bundle = backendBundleDir();
-      // Tudo que o server.js exige ao lado (a lista única de backend-bundle-core.ts): sem um deles o require falha na
-      // subida. providers.json é configuração: só na primeira vez.
-      for (const f of BACKEND_RUNTIME_FILES) if (f !== "providers.json") fs.copyFileSync(path.join(bundle, f), path.join(d, f));
-      if (!fs.existsSync(path.join(d, "providers.json"))) fs.copyFileSync(path.join(bundle, "providers.json"), path.join(d, "providers.json"));
-      limparGrokHerdado(d);
-      const apiKey = readOrCreateEnv(d, claude);
-      if (state !== undefined) { try { state.child.kill("SIGTERM"); } catch { /* já morto */ } state = undefined; }
-      if (await portOpen(localPort()) && !(await liberarOrfao(localPort(), path.join(d, "server.js")))) throw new Error(`A porta ${localPort()} já está em uso neste Mac por outro programa.`);
-      onStatus?.("subindo o backend neste Mac…");
-      const logFd = fs.openSync(path.join(app.getPath("userData"), "backend-local.log"), "a");
-      const extraPath = [path.dirname(node), path.dirname(claude), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].join(":");
-      const child = spawn(node, [path.join(d, "server.js")], {
-        cwd: d, stdio: ["ignore", logFd, logFd],
-        env: { ...process.env, HOME, PATH: `${extraPath}:${process.env["PATH"] ?? ""}`, OPENAI_COMPAT_SESSIONS_PATH: path.join(d, "data", "openai-compat-sessions.json") },
-      });
-      fs.closeSync(logFd);
-      const mine: LocalState = { child, apiKey, startedAt: Date.now() };
-      state = mine;
-      child.on("exit", (code, signal) => {
-        log(`backend local pid ${child.pid ?? "?"} saiu após ${Date.now() - mine.startedAt} ms: code=${code} signal=${signal}`);
-        if (state === mine) { state = undefined; onExit?.(`backend local saiu (${code ?? signal ?? "?"})`); }
-      });
-      const deadline = Date.now() + 12_000;
-      while (Date.now() < deadline) {
-        if (child.exitCode !== null) throw new Error(`O backend local morreu ao iniciar (código ${child.exitCode}). Veja backend-local.log em ${app.getPath("userData")}.`);
-        if (await portOpen(localPort())) { log(`backend local pid ${child.pid ?? "?"} pronto em ${Date.now() - mine.startedAt} ms (node=${node} claude=${claude})`); return { localPort: localPort(), apiKey }; }
-        await new Promise((r) => setTimeout(r, 200));
-      }
-      try { child.kill("SIGKILL"); } catch { /* ok */ }
-      throw new Error("O backend local não abriu a porta em 12 s.");
-    } finally {
-      starting = undefined;
+  // A vaga só é solta depois que a promessa assenta (como em pendente-core.ts): com um `finally` aqui dentro, a falha
+  // sem nenhum await antes (falta o Node) rodava o finally antes da atribuição, e o erro ficava preso em `starting`
+  // até fechar o app, mesmo depois de a pessoa instalar o que faltava.
+  const p = (async () => {
+    if (localBackendAlive() && (await portOpen(localPort()))) return { localPort: localPort(), apiKey: state!.apiKey };
+    const node = findNode();
+    if (node === null) throw new PrerequisitoLocalError("Node.js não encontrado neste Mac (procurei em Homebrew, /usr/local, ~/.local e nvm). \"Instalar o que falta\", aqui ou no seletor de máquinas, baixa o Node para a sua pasta.");
+    const d = dir();
+    // Sem o Claude Code logado, o backend só sobe com o modo grátis (Ollama, tutorial 16) no providers.json: aí o chat
+    // usa o ollama-local, e o agente (Claude) só falha se alguém pedir por ele.
+    const achado = findClaude();
+    const gratis = temOllamaNoProviders(lerProvidersLocal(d));
+    if (achado === null && !gratis) throw new PrerequisitoLocalError("Claude Code não encontrado neste Mac (~/.local/bin/claude). \"Instalar o que falta\", aqui ou no seletor de máquinas, instala o Claude Code; depois é fazer o login. Sem assinatura de IA, faça o tutorial 16 (modo grátis).");
+    if (achado !== null && !claudeLoggedIn() && !gratis) throw new PrerequisitoLocalError("O Claude Code deste Mac não está logado: rode `claude` no Terminal e use /login, ou faça o tutorial 16 (modo grátis).");
+    const claude = achado ?? path.join(HOME, ".local", "bin", "claude");
+    fs.mkdirSync(path.join(d, "data"), { recursive: true });
+    const bundle = backendBundleDir();
+    // Tudo que o server.js exige ao lado (a lista única de backend-bundle-core.ts): sem um deles o require falha na
+    // subida. providers.json é configuração: só na primeira vez.
+    for (const f of BACKEND_RUNTIME_FILES) if (f !== "providers.json") fs.copyFileSync(path.join(bundle, f), path.join(d, f));
+    if (!fs.existsSync(path.join(d, "providers.json"))) fs.copyFileSync(path.join(bundle, "providers.json"), path.join(d, "providers.json"));
+    limparGrokHerdado(d);
+    const apiKey = readOrCreateEnv(d, claude);
+    if (state !== undefined) { try { state.child.kill("SIGTERM"); } catch { /* já morto */ } state = undefined; }
+    if (await portOpen(localPort()) && !(await liberarOrfao(localPort(), path.join(d, "server.js")))) throw new Error(`A porta ${localPort()} já está em uso neste Mac por outro programa.`);
+    onStatus?.("subindo o backend neste Mac…");
+    const logFd = fs.openSync(path.join(app.getPath("userData"), "backend-local.log"), "a");
+    const extraPath = [path.dirname(node), path.dirname(claude), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"].join(":");
+    const child = spawn(node, [path.join(d, "server.js")], {
+      cwd: d, stdio: ["ignore", logFd, logFd],
+      env: { ...process.env, HOME, PATH: `${extraPath}:${process.env["PATH"] ?? ""}`, OPENAI_COMPAT_SESSIONS_PATH: path.join(d, "data", "openai-compat-sessions.json") },
+    });
+    fs.closeSync(logFd);
+    const mine: LocalState = { child, apiKey, startedAt: Date.now() };
+    state = mine;
+    child.on("exit", (code, signal) => {
+      log(`backend local pid ${child.pid ?? "?"} saiu após ${Date.now() - mine.startedAt} ms: code=${code} signal=${signal}`);
+      if (state === mine) { state = undefined; onExit?.(`backend local saiu (${code ?? signal ?? "?"})`); }
+    });
+    const deadline = Date.now() + 12_000;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) throw new Error(`O backend local morreu ao iniciar (código ${child.exitCode}). Veja backend-local.log em ${app.getPath("userData")}.`);
+      if (await portOpen(localPort())) { log(`backend local pid ${child.pid ?? "?"} pronto em ${Date.now() - mine.startedAt} ms (node=${node} claude=${claude})`); return { localPort: localPort(), apiKey }; }
+      await new Promise((r) => setTimeout(r, 200));
     }
+    try { child.kill("SIGKILL"); } catch { /* ok */ }
+    throw new Error("O backend local não abriu a porta em 12 s.");
   })();
-  return starting;
+  starting = p;
+  const soltar = (): void => { if (starting === p) starting = undefined; };
+  p.then(soltar, soltar);
+  return p;
 }
 
 export function stopLocalBackend(): void {

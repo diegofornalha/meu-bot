@@ -17,7 +17,12 @@ const ASSET_RE: Record<CanalSite, RegExp> = {
 const GH = { headers: { accept: "application/vnd.github+json", "user-agent": "meu-bot-site (conta-api)" }, cf: { cacheTtl: 600, cacheEverything: true } } as RequestInit;
 
 /** Escolhe o asset do app da pessoa numa release: o .dmg se houver, senão o .zip (nunca o admin nem o .sig); null se não há. */
-export function escolherAsset(release: unknown, canal: CanalSite = "producao"): DownloadMac | null {
+export function escolherAsset(release: unknown, canal: CanalSite = "producao"): DownloadMac | null { return assetDe(release, ASSET_RE[canal]); }
+/**
+ * O asset de um app numa release, pela regra do nome do arquivo: `re` captura a versão no grupo 1 e a extensão (dmg ou
+ * zip) no grupo 2. O .dmg (instalador) vem antes; o .zip é a reserva. null se a release não traz o app.
+ */
+export function assetDe(release: unknown, re: RegExp): DownloadMac | null {
   if (release === null || typeof release !== "object") return null;
   const r = release as { tag_name?: unknown; published_at?: unknown; assets?: unknown };
   if (!Array.isArray(r.assets)) return null;
@@ -26,7 +31,7 @@ export function escolherAsset(release: unknown, canal: CanalSite = "producao"): 
     if (a === null || typeof a !== "object") continue;
     const x = a as { name?: unknown; browser_download_url?: unknown; size?: unknown };
     if (typeof x.name !== "string" || typeof x.browser_download_url !== "string") continue;
-    const m = ASSET_RE[canal].exec(x.name);
+    const m = re.exec(x.name);
     if (m === null) continue;
     const d = { versao: m[1]!, url: x.browser_download_url, tamanho: typeof x.size === "number" ? x.size : 0, publicadoEm: typeof r.published_at === "string" ? r.published_at : "", nome: x.name };
     if (m[2] === "dmg") return d;
@@ -36,14 +41,44 @@ export function escolherAsset(release: unknown, canal: CanalSite = "producao"): 
 }
 
 /** Numa resposta de /releases (mais nova primeiro), o asset de staging da primeira release que o tiver; rascunho fica fora. */
-export function escolherStaging(releases: unknown): DownloadMac | null {
+export function escolherStaging(releases: unknown): DownloadMac | null { return primeiroAsset(releases, ASSET_RE.staging); }
+/** Numa resposta de /releases (mais nova primeiro), o asset do app na primeira release que o tiver; rascunho fica fora. */
+export function primeiroAsset(releases: unknown, re: RegExp): DownloadMac | null {
   if (!Array.isArray(releases)) return null;
   for (const r of releases) {
     if (r === null || typeof r !== "object" || (r as { draft?: unknown }).draft === true) continue;
-    const d = escolherAsset(r, "staging");
+    const d = assetDe(r, re);
     if (d !== null) return d;
   }
   return null;
+}
+
+/**
+ * Os apps com página de download no site, no mesmo padrão de endereço: agentesgrok.com/<nome do app> é a página, e
+ * /download/<nome do app> manda ao arquivo da release mais nova (o .json diz a versão). O app estável e o de teste são
+ * dois apps: agentesgrok.com/meu-bot e agentesgrok.com/meu-bot-staging. Um app novo entra aqui (e ganha o texto da
+ * página em apps-pagina.ts): não há rota nem HTML por app.
+ *  - `repo`: onde saem as releases. Tem de ser público: o site consulta o GitHub sem credencial e manda a pessoa ao arquivo.
+ *  - `re`: o nome do arquivo (grupo 1 = versão, grupo 2 = dmg ou zip). A do estável exige número logo depois do nome,
+ *    para "meu-bot-1.2.3" não casar com "meu-bot-staging-…" nem com "meu-bot-video-…".
+ *  - `canal`: o estável lê /releases/latest; o de teste sai como pre-release e é procurado em /releases.
+ */
+export interface AppDoSite { slug: string; repo: string; re: RegExp; canal: "estavel" | "staging" }
+const reDoApp = (nome: string, canal: AppDoSite["canal"]): RegExp => new RegExp(`^${nome}-(\\d+\\.\\d+\\.\\d+${canal === "staging" ? "-staging\\.\\d+" : ""})-arm64\\.(dmg|zip)$`);
+const app = (slug: string, repo: string, canal: AppDoSite["canal"]): AppDoSite => ({ slug, repo, re: reDoApp(slug, canal), canal });
+export const APPS_DO_SITE: readonly AppDoSite[] = [
+  app("meu-bot", REPO, "estavel"),
+  app("meu-bot-staging", REPO, "staging"),
+  app("meu-bot-video-staging", "diegofornalha/meu-bot-video-app", "staging"),
+];
+export const appDoSite = (slug: string): AppDoSite | null => APPS_DO_SITE.find((a) => a.slug === slug) ?? null;
+/** A release mais nova de um app do site. null = GitHub fora, repositório sem release ou nenhuma trouxe o app ainda. */
+export async function downloadDoApp(a: AppDoSite, buscar: typeof fetch = fetch): Promise<DownloadMac | null> {
+  try {
+    const r = await buscar(`https://api.github.com/repos/${a.repo}/releases${a.canal === "estavel" ? "/latest" : "?per_page=30"}`, GH);
+    if (!r.ok) return null;
+    return a.canal === "estavel" ? assetDe(await r.json(), a.re) : primeiroAsset(await r.json(), a.re);
+  } catch { return null; }
 }
 
 /** Busca a release mais nova do canal. Produção: /releases/latest (pre-releases ficam de fora). Staging: a pre-release de

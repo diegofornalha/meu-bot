@@ -17,7 +17,7 @@ import path from "node:path";
 import { isValidHost } from "../app/settings";
 import { marcar } from "../app/depuracao";
 import { ensureLocalOllama, stopLocalOllama } from "../agente/ollamaLocal";
-import { checkLocalBackend, ensureLocalBackend, LOCAL_HOST, localBackendAlive, onLocalBackendExit, stopLocalBackend } from "./localBackend";
+import { checkLocalBackend, ensureLocalBackend, LOCAL_HOST, localBackendAlive, onLocalBackendExit, PrerequisitoLocalError, stopLocalBackend } from "./localBackend";
 
 export type TunnelState = "idle" | "connecting" | "ready" | "degraded" | "error";
 
@@ -352,7 +352,7 @@ function ensureLocal(h: HostTunnel, onStatus?: (detail: string) => void): Promis
       return info;
     } catch (err) {
       setState(h, "error", err instanceof Error ? err.message : String(err));
-      throw err;
+      throw err instanceof PrerequisitoLocalError ? new TunnelFatalError(err.message) : err;
     }
   });
 }
