@@ -1029,7 +1029,6 @@ function pintarAdminPedidos(v) {
     tb.append(tr);
   }
 }
-/** Vai para Plano › contas, busca a conta pelo e-mail e abre a ficha dela (o editor), para encerrar com o motivo. */
 /**
  * Depois da carga: o endereço /account/plan/<id> abre a ficha daquela conta na lista do admin (é como o
  * meu-bot-admin-gestao chega a "liberar coisa" para uma pessoa). O endereço volta a /account/plan, para uma releitura
@@ -1045,6 +1044,7 @@ function abrirFichaDoEndereco() {
   if (i < 0 || linha === undefined) { mostrarErro("Esta conta não está na lista (foi removida, ou há mais de 500 contas: busque pelo e-mail)."); return; }
   editorLicenca(linha, visao.contas[i]); linha.scrollIntoView({ block: "center" });
 }
+/** Vai para Plano › contas, busca a conta pelo e-mail e abre a ficha dela (o editor), para encerrar com o motivo. */
 async function abrirFichaDaConta(email, botao) {
   botao.disabled = true;
   history.pushState(null, "", "/account/plan");
