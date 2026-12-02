@@ -1,19 +1,4 @@
-:root {
-  --bg: #f5f6f8; --fg: #1c1f23; --muted: #6a737d; --card: #ffffff; --line: #dfe3e8;
-  --accent: #2f6fed; --accent-fg: #ffffff; --ok: #1f8a4c; --bad: #c62828; --warn: #b26a00;
-  --user: #e8f0ff; --assistant: #ffffff; --code: #f0f2f5; --mono: ui-monospace, Menlo, monospace;
-  --chat-font: 14px;
-  /* Controles nativos (data, número, seleção, barras de rolagem) no esquema do tema; no escuro deixam de ser brancos. */
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #111317; --fg: #e8eaed; --muted: #9aa3ad; --card: #1a1d23; --line: #2a2f37;
-    --accent: #6c9cff; --accent-fg: #0b1020; --ok: #4ccb7f; --bad: #ff6b6b; --warn: #f0b24a;
-    --user: #1f2a44; --assistant: #1a1d23; --code: #0f1115;
-  }
-}
+/* A paleta e as escalas vêm de tokens.css (carregado antes desta folha). */
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -168,7 +153,7 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 @media (prefers-reduced-motion: reduce) { .typing-dot { animation: none; opacity: .7; } }
 .msg-provider { display: block; margin-top: 6px; font-size: 11px; color: var(--muted); }
 .msg-provider.fallback { color: var(--warn); }
-.msg-actions { position: absolute; top: -12px; right: 8px; display: none; align-items: center; gap: 2px; width: max-content; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.msg-actions { position: absolute; top: -12px; right: 8px; display: none; align-items: center; gap: 2px; width: max-content; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); box-shadow: var(--sombra-1); }
 .msg:hover .msg-actions { display: flex; }
 .msg-actions .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: none; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
 .msg-actions .icon-btn:hover { background: var(--line); color: var(--fg); }
@@ -177,9 +162,9 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 .branch-note { align-self: center; font-size: 12px; color: var(--muted); }
 
 /* Paleta de comandos */
-.palette { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; z-index: 50; }
+.palette { position: fixed; inset: 0; background: var(--veu); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; z-index: 50; }
 .palette[hidden] { display: none; }
-.palette-card { width: min(560px, 92vw); background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.palette-card { width: min(560px, 92vw); background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: var(--sombra-3); }
 .palette-card input { width: 100%; font: inherit; font-size: 15px; padding: 12px 14px; border: none; border-bottom: 1px solid var(--line); background: var(--card); color: var(--fg); outline: none; }
 .palette-card ul { list-style: none; margin: 0; padding: 6px 0; max-height: 50vh; overflow-y: auto; }
 .palette-card li { display: flex; align-items: center; gap: 8px; padding: 7px 14px; cursor: pointer; font-size: 13px; }
@@ -239,7 +224,7 @@ body.composer-hidden .composer { display: none; }
 /* Atalho da lista: o mesmo círculo, com o balão apagado no meu-bot e verde no WhatsApp. */
 .list-mode-btn { border-color: var(--line); }
 .list-mode-btn .mode-icon { font-size: 16px; line-height: 1; filter: grayscale(1); opacity: .55; }
-.list-mode-btn.on { border-color: #25d366; }
+.list-mode-btn.on { border-color: var(--whatsapp); }
 .list-mode-btn.on .mode-icon { filter: none; opacity: 1; }
 /* Enviar e Novo empilhados numa coluna só, do tamanho da caixa de texto. */
 .composer-acoes { display: flex; flex-direction: column; gap: 8px; flex: none; }
@@ -273,12 +258,12 @@ body.composer-hidden .composer { display: none; }
 #btn-send.is-sending::after, #btn-send.is-done::after { content: ""; position: absolute; left: 50%; top: 50%; }
 #btn-send.is-sending::after { width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--accent-fg); animation: send-dot .9s ease-in-out infinite; }
 #btn-send.is-done { background: var(--ok); border-color: var(--ok); }
-#btn-send.is-done::after { width: 6px; height: 11px; margin: -8px 0 0 -3px; border: solid #fff; border-width: 0 2.5px 2.5px 0; animation: send-tick .36s cubic-bezier(.34, 1.56, .64, 1) both; }
+#btn-send.is-done::after { width: 6px; height: 11px; margin: -8px 0 0 -3px; border: solid var(--on-solid); border-width: 0 2.5px 2.5px 0; animation: send-tick .36s cubic-bezier(.34, 1.56, .64, 1) both; }
 /* Parar: quadradinho de stop que respira enquanto a resposta chega, fundo vermelho suave; no hover, sólido. */
 #btn-send.btn-bad { background: color-mix(in srgb, var(--bad) 12%, var(--card)); border-color: color-mix(in srgb, var(--bad) 55%, transparent); color: var(--bad); padding-left: 27px; }
 #btn-send.btn-bad::before { content: ""; position: absolute; left: 11px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 2px; background: var(--bad); animation: stop-breathe 1.6s ease-in-out infinite; }
-#btn-send.btn-bad:hover { background: var(--bad); border-color: var(--bad); color: #fff; }
-#btn-send.btn-bad:hover::before { background: #fff; animation: none; }
+#btn-send.btn-bad:hover { background: var(--bad); border-color: var(--bad); color: var(--on-solid); }
+#btn-send.btn-bad:hover::before { background: var(--on-solid); animation: none; }
 @keyframes stop-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 45%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--bad) 0%, transparent); } }
 @media (prefers-reduced-motion: reduce) { #btn-send.btn-bad::before, #btn-send.is-sending::after { animation: none; } }
 @keyframes send-dot { 0%, 100% { transform: scale(.7); opacity: .55; } 50% { transform: scale(1.15); opacity: 1; } }
@@ -286,7 +271,7 @@ body.composer-hidden .composer { display: none; }
 .model-select { font: inherit; font-size: 12px; max-width: 170px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
 
 dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); padding: 0; width: min(560px, 92vw); }
-dialog::backdrop { background: rgba(0,0,0,.35); }
+dialog::backdrop { background: var(--veu); }
 dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
 dialog h2 { margin: 0 0 6px; font-size: 16px; }
 dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; flex: 1; }
@@ -318,7 +303,7 @@ dialog details.group label > .row { align-items: center; }
 .rest { position: absolute; inset: 0; background: var(--bg); }
 .rest[hidden] { display: none; }
 .rest-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.onboard { position: absolute; left: 50%; top: calc(50% + 24px); transform: translate(-50%, -50%); width: min(480px, calc(100% - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18); z-index: 5; display: flex; flex-direction: column; gap: 6px; }
+.onboard { position: absolute; left: 50%; top: calc(50% + 24px); transform: translate(-50%, -50%); width: min(480px, calc(100% - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 14px; box-shadow: var(--sombra-2); z-index: 5; display: flex; flex-direction: column; gap: 6px; }
 .onboard[hidden] { display: none; }
 .onboard-top { display: flex; align-items: center; gap: 8px; }
 .onboard-count { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
@@ -413,24 +398,24 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 /* Status line (modelo do statusline.sh da box): modelo amarelo, contexto ciano, conta verde, sessão ciano, semanal magenta. */
 .ctx-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font: 11px var(--mono); }
 .ctx-line .seg-sep { color: var(--line); }
-.ctx-line .seg-model { color: #c9a227; font-weight: 600; }
-.ctx-line .seg-ctx, .ctx-line .seg-session { color: #1f9fb0; }
+.ctx-line .seg-model { color: var(--seg-model); font-weight: 600; }
+.ctx-line .seg-ctx, .ctx-line .seg-session { color: var(--seg-ctx); }
 .ctx-line .seg-account { color: var(--ok); }
-.ctx-line .seg-weekly { color: #a85fc9; }
+.ctx-line .seg-weekly { color: var(--seg-weekly); }
 .ctx-line .seg-turn, .ctx-line .seg-age { color: var(--muted); }
 .ctx-line .seg-espaco { color: var(--muted); }
-.ctx-line .seg-warn { color: var(--warn, #c9a227); font-weight: 600; }
-.ctx-line .seg-bad { color: var(--bad, #d64545); font-weight: 600; }
+.ctx-line .seg-warn { color: var(--warn); font-weight: 600; }
+.ctx-line .seg-bad { color: var(--bad); font-weight: 600; }
 /* Configurações › Espaço: barra do medidor e a lista do que ocupa / do que dá para apagar. */
 .espaco-barra { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 6px 0; }
 .espaco-barra i { display: block; height: 100%; border-radius: 4px; background: var(--ok); }
-.espaco-barra.warn i { background: var(--warn, #c9a227); }
-.espaco-barra.bad i { background: var(--bad, #d64545); }
+.espaco-barra.warn i { background: var(--warn); }
+.espaco-barra.bad i { background: var(--bad); }
 .espaco-itens, .espaco-liberar { list-style: none; padding: 0; margin: 6px 0; font-size: 13px; }
 .espaco-itens li, .espaco-linha { display: flex; gap: 8px; align-items: center; padding: 2px 0; }
 .espaco-tam { min-width: 64px; color: var(--muted); font: 12px var(--mono); }
 .espaco-caminho { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.btn-danger { color: var(--bad, #d64545); border-color: var(--bad, #d64545); }
+.btn-danger { color: var(--bad); border-color: var(--bad); }
 .ctx-line .seg-zoom { color: var(--accent); cursor: pointer; }
 /* Configurações › Zoom da janela: − 100% + Restaurar. */
 dialog .zoom-row { align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
@@ -499,11 +484,12 @@ dialog .zoom-pct { min-width: 44px; text-align: center; font-variant-numeric: ta
 .atalhos-dot[hidden] { display: none; }
 /* Caixa de pergunta (substitui window.prompt, que o Electron não tem). */
 dialog.perguntar { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); padding: 16px; min-width: 320px; }
-dialog.perguntar::backdrop { background: rgba(0, 0, 0, .35); }
+dialog.perguntar::backdrop { background: var(--veu); }
 dialog.perguntar form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 dialog.perguntar label { display: flex; flex-direction: column; gap: 6px; flex: 1 1 100%; font-size: 13px; }
 dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
-.acervo-icon { color: var(--accent); font-size: 12px; }
+/* Largura fixa: o desenho (16 px) e o glifo de texto da página de um derivado ficam na mesma coluna. */
+.acervo-icon { color: var(--accent); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; width: 16px; flex: none; }
 .acervo-count { font-size: 11px; color: var(--muted); }
 /* Aviso de tutoriais na lateral: número num selo, como notificação; some quando não falta nada ou quando a pessoa desliga. */
 .acervo-count.tut-badge-n { min-width: 18px; height: 18px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: var(--accent-fg); font-weight: 700; }
@@ -524,23 +510,12 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 .acervo-panel h2 { margin: 0; font-size: 16px; }
 .acervo-panel .hint { max-width: 640px; }
 .tab-page .tab-title::before { content: "▤ "; color: var(--accent); }
-/* Cada página leva na aba o mesmo glifo da sua linha na lateral (.acervo-icon, index.html); as demais (guias de
-   tutorial, coluna vazia) ficam com o ▤. A aba é `tab-${page.id}` (app/paginas.ts); terminais são `tab-term-N`. */
-.tab-page.tab-conta-google .tab-title::before { content: "G "; font-weight: 700; }
-.tab-page.tab-gmail .tab-title::before { content: "@ "; }
-.tab-page.tab-computador .tab-title::before { content: "▣ "; }
-.tab-page.tab-inspector .tab-title::before { content: "🔎 "; }
-.tab-page.tab-modulos .tab-title::before { content: "⧉ "; }
+/* Cada página leva na aba o mesmo desenho da sua linha na lateral (`data-icone`, index.html; app/paginas.ts põe o
+   `.tab-icone`); as que não têm linha (coluna vazia) ficam com o ▤. */
+.tab-page.tab-com-icone .tab-title::before { content: none; }
+.tab-icone { display: inline-flex; flex: none; color: var(--accent); }
 /* Página própria de um derivado: o glifo vem da ficha (`extensao.icone`, posto em --extensao-icone pelo renderer.ts); sem ele, o ✦ do botão. */
 .tab-page.tab-extensao .tab-title::before { content: var(--extensao-icone, "✦ "); }
-.tab-page[class*="tab-term-"] .tab-title::before { content: ">_ "; font-family: var(--mono); }
-.tab-page.tab-navegador .tab-title::before { content: "🌐 "; }
-.tab-page.tab-suporte .tab-title::before { content: "⛨ "; }
-.tab-page.tab-auditoria .tab-title::before { content: "🛡 "; }
-.tab-page.tab-preparar .tab-title::before { content: "🧰 "; }
-.tab-page.tab-usuarios .tab-title::before { content: "👤 "; }
-.tab-page.tab-claude-global .tab-title::before { content: "✳ "; }
-.tab-page.tab-link-publico .tab-title::before { content: "🔗 "; }
 /* Tutoriais: cartão com borda verde, ícone-alvo, selo em caixa alta (COMECE POR AQUI · 5 PASSOS · 3 MIN), título,
    resumo e Começar à direita. Os passos abrem no próprio cartão, numerados. */
 .tut-card { border: 1px solid color-mix(in srgb, var(--ok) 55%, var(--line)); border-radius: 16px; background: color-mix(in srgb, var(--ok) 4%, var(--card)); padding: 22px 24px; }
@@ -552,14 +527,14 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 .tut-badge { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ok); }
 .tut-body h3 { margin: 0; font-size: 19px; font-weight: 700; }
 .tut-body p { margin: 0; font-size: 14px; color: var(--muted); }
-.tut-start { flex: none; background: color-mix(in srgb, var(--ok) 70%, #fff); border-color: transparent; color: #0d1f14; font-weight: 700; padding: 12px 22px; border-radius: 10px; }
-.tut-start:hover { background: var(--ok); color: #fff; }
+.tut-start { flex: none; background: color-mix(in srgb, var(--ok) 70%, #fff); border-color: transparent; color: var(--accent-fg); font-weight: 700; padding: 12px 22px; border-radius: 10px; }
+.tut-start:hover { background: var(--ok); color: var(--on-solid); }
 .tut-skip { flex: none; }
 .tut-steps { list-style: none; margin: 18px 0 0; padding: 18px 0 0; border-top: 1px solid color-mix(in srgb, var(--ok) 30%, var(--line)); display: flex; flex-direction: column; gap: 14px; }
 .tut-steps[hidden] { display: none; }
 .tut-steps li { display: flex; gap: 14px; align-items: flex-start; }
 .tut-steps li.pending { opacity: .5; }
-.tut-steps li.done .tut-num { background: var(--ok); color: #fff; }
+.tut-steps li.done .tut-num { background: var(--ok); color: var(--on-solid); }
 .tut-steps li.done .tut-step p { color: var(--ok); }
 .tut-steps li.current .tut-num { background: color-mix(in srgb, var(--ok) 15%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
 .tut-finished { margin: 4px 0 0 40px; font-size: 14px; font-weight: 600; color: var(--ok); }
@@ -629,11 +604,11 @@ body.topbar-hidden .topbar { display: none; }
 /* Modos do agente: botão na caixa + menu próprio (o <select> nativo fica escondido e guarda o valor). */
 /* Toast de modo (shot "telegram-copy-link-toast"): ao escolher um modo do agente, um toast escuro sobe acima da caixa com
    mola e sai descendo 2 s depois; o mascote-ícone nasce girando na cor do modo e dá uma piscada. Não bloqueia a caixa. */
-.mode-toast { position: absolute; left: 50%; bottom: 12px; z-index: 7; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px; border-radius: 999px; background: #1a1d23; color: #e8eaed; font-size: 12px; white-space: nowrap; max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transform: translate(-50%, 24px); opacity: 0; transition: transform .22s ease-in, opacity .2s ease-in; }
+.mode-toast { position: absolute; left: 50%; bottom: 12px; z-index: 7; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 7px 14px 7px 10px; border-radius: 999px; background: var(--balao); color: var(--balao-fg); font-size: 12px; white-space: nowrap; max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transform: translate(-50%, 24px); opacity: 0; transition: transform .22s ease-in, opacity .2s ease-in; }
 .mode-toast[hidden] { display: none; }
 .mode-toast.in { transform: translate(-50%, 0); opacity: 1; transition: transform .42s cubic-bezier(.34, 1.56, .64, 1), opacity .2s ease-out; }
 .mode-toast .mt-name { font-weight: 600; }
-.mode-toast .mt-desc { color: #9aa3ad; overflow: hidden; text-overflow: ellipsis; }
+.mode-toast .mt-desc { color: var(--balao-muted); overflow: hidden; text-overflow: ellipsis; }
 .mode-toast .mt-icon { width: 20px; height: 20px; display: inline-flex; flex: none; }
 .mode-toast .mt-icon svg { width: 20px; height: 20px; overflow: visible; }
 .mode-toast.in .mt-icon svg { animation: mt-pop .55s cubic-bezier(.34, 1.56, .64, 1) both; }
@@ -674,14 +649,14 @@ body.topbar-hidden .topbar { display: none; }
 .wa-success strong { font-size: 15px; color: var(--ok); animation: wa-rise .5s ease .45s both; }
 .wa-check { width: 96px; height: 96px; overflow: visible; animation: wa-pop .55s cubic-bezier(.34, 1.56, .64, 1) both; }
 .wa-check circle { fill: var(--ok); }
-.wa-check path { fill: none; stroke: #fff; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; stroke-dashoffset: 40; animation: wa-draw .4s ease-out .3s forwards; }
+.wa-check path { fill: none; stroke: var(--on-solid); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 40; stroke-dashoffset: 40; animation: wa-draw .4s ease-out .3s forwards; }
 .wa-wave { position: absolute; left: 50%; top: 36%; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 3px solid var(--ok); opacity: 0; animation: wa-wave 1.1s ease-out .2s; }
 @keyframes wa-pop { 0% { scale: .2; opacity: 0; } 100% { scale: 1; opacity: 1; } }
 @keyframes wa-draw { to { stroke-dashoffset: 0; } }
 @keyframes wa-wave { 0% { scale: 1; opacity: .7; } 100% { scale: 2.6; opacity: 0; } }
 @keyframes wa-rise { 0% { translate: 0 6px; opacity: 0; } 100% { translate: 0 0; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .wa-check, .wa-success strong { animation: none; } .wa-check path { animation: none; stroke-dashoffset: 0; } .wa-wave { display: none; } }
-.btn.btn-done { background: var(--ok); border-color: var(--ok); color: #fff; }
+.btn.btn-done { background: var(--ok); border-color: var(--ok); color: var(--on-solid); }
 /* Quem o agente responde (OpenClaw): dois cartões de rádio, o escolhido fica verde (mesmos no modal e no guia). */
 .wa-policy { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
 .wa-policy[hidden] { display: none; }
@@ -715,7 +690,7 @@ body.topbar-hidden .topbar { display: none; }
 /* Guia: cabeçalho do tutorial (ícone, selo, título, resumo) e a lista dos passos abaixo, numerados. */
 .guide-head { display: flex; align-items: center; gap: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .guide-head h2 { margin: 0; font-size: 22px; font-weight: 700; }
-.tut-icon.ok { background: var(--ok); color: #fff; }
+.tut-icon.ok { background: var(--ok); color: var(--on-solid); }
 .guide-panel .tut-steps { margin: 0; padding: 4px 0 0; border-top: none; gap: 18px; }
 .guide-panel .tut-step { gap: 8px; max-width: 760px; }
 .guide-panel .tut-step > p { font-size: 14px; }
@@ -952,8 +927,8 @@ body.topbar-hidden .topbar { display: none; }
 .wa-sel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 10px 6px; }
 .wa-sel-count { font-size: 12px; color: var(--muted); margin-right: auto; }
 .wa-sel-check { margin: 0 6px 0 0; flex: none; }
-.sidebar-item.wa-sel-on { background: rgba(127,127,127,.14); }
-.wa-archive-note { margin: 2px 10px 6px; padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); background: rgba(127,127,127,.08); display: flex; flex-direction: column; gap: 6px; }
+.sidebar-item.wa-sel-on { background: var(--tint); }
+.wa-archive-note { margin: 2px 10px 6px; padding: 6px 8px; border-radius: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); background: var(--tint-fraco); display: flex; flex-direction: column; gap: 6px; }
 .wa-archive-note.bad { color: var(--bad); }
 .wa-archive-note-drive { color: inherit; font-weight: 500; }
 .wa-archive-note-drive.bad { color: var(--bad); }
@@ -973,7 +948,7 @@ body.topbar-hidden .topbar { display: none; }
 .wa-sugestao-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .wa-clear-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
 .wa-clear-actions .btn { padding: 4px 12px; font-size: 12px; }
-.wa-clear .btn-bad:hover { background: var(--bad); color: #fff; }
+.wa-clear .btn-bad:hover { background: var(--bad); color: var(--on-solid); }
 /* "Renomear": mesma caixa inline, sem o tom de alerta; o campo ocupa a largura. */
 .wa-rename { border-color: var(--line); background: var(--card); }
 .wa-rename input { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; font-size: 12px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
@@ -1000,7 +975,7 @@ body.topbar-hidden .topbar { display: none; }
 .tw-dot { fill: var(--ok); }
 .tw-ring { fill: none; stroke: var(--ok); stroke-width: 3; }
 @keyframes tw-walk { to { stroke-dashoffset: -20; } }
-.tw-close { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%; border: none; background: rgba(0,0,0,.35); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.tw-close { position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--veu); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
 .tw-close:hover { background: rgba(0,0,0,.55); }
 .tw-body { padding: 22px 26px 24px; display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; }
 .tw-body h2 { margin: 0; font-size: 22px; font-weight: 700; }
@@ -1126,11 +1101,11 @@ body.topbar-hidden .topbar { display: none; }
 
 /* Selo "PRO" no canto superior direito quando a conta é Pro. */
 .app-version { font-size: 11px; color: var(--muted); align-self: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.badge.pro { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 999px; background: var(--accent, hsl(248 70% 60%)); color: #fff; align-self: center; }
+.badge.pro { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); align-self: center; }
 /* Selo do modo de depuração (1 nov): discreto apagado, aceso quando o modo está ligado; o clique alterna. */
 .badge.dep { font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); opacity: .6; cursor: pointer; align-self: center; }
 .badge.dep:hover { opacity: 1; }
-.badge.dep.on { opacity: 1; color: var(--accent, hsl(248 70% 60%)); border-color: var(--accent, hsl(248 70% 60%)); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.badge.dep.on { opacity: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .badge.dep[hidden] { display: none; }
 /* Recortes do Navegador (partes do site ocultas): botão aceso = visível, apagado = oculto. */
 .nav-cut { font-size: 14px; }
@@ -1146,10 +1121,10 @@ body.topbar-hidden .topbar { display: none; }
 .nav-fav:hover .nav-fav-x { visibility: visible; }
 .nav-fav-x:hover { color: var(--fg); background: var(--line); }
 .nav-favs-hint { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.nav-star.on { color: #e8b400; }
+.nav-star.on { color: var(--estrela); }
 
 /* Balão de informação (ⓘ): explicação curta por cima da tela; "Entendi", Esc ou clique fora fecha. */
-.info-veil { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); }
+.info-veil { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: var(--veu); }
 .info-balloon { width: min(440px, calc(100vw - 32px)); padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--fg); box-shadow: 0 12px 40px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 10px; }
 .info-balloon-title { font-weight: 600; font-size: 14px; }
 .info-balloon p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--fg); }
@@ -1192,9 +1167,9 @@ body.topbar-hidden .topbar { display: none; }
 /* Tutorial 18: editor do primeiro pipeline do CRM. */
 .crm-pipe-editor input, .crm-pipe-editor textarea { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); resize: vertical; }
 /* Tutorial 11: código de dispositivo do login (GitHub; Cloudflare sem o Navegador). */
-.conta-codigo { font: 600 18px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 6px; background: var(--panel-2, rgba(127,127,127,0.12)); user-select: all; }
+.conta-codigo { font: 600 18px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 6px; background: var(--tint); user-select: all; }
 /* Selo do Claude Code (Navegador e terminal). */
-.nav-tab-id.dono.claude-code { color: #d97757; border-color: #d97757; }
+.nav-tab-id.dono.claude-code { color: var(--claude-code); border-color: var(--claude-code); }
 .nav-tab-id.dono.tutorial { color: var(--accent); border-color: var(--accent); }
 .term-head .nav-tab-id { margin-left: 6px; }
 .tab-page .nav-tab-id { margin-left: 4px; font-size: 9px; }
@@ -1257,18 +1232,18 @@ body.topbar-hidden .topbar { display: none; }
 /* Finanças › Curva ABC (submódulo) */
 .fin-abas { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
 .fin-abc-classes { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
-.fin-abc-classe { flex: 1 1 140px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border, #ddd); }
-.fin-abc-classe.fin-abc-A { border-color: #2e7d32; }
-.fin-abc-classe.fin-abc-B { border-color: #f9a825; }
-.fin-abc-classe.fin-abc-C { border-color: #9e9e9e; }
+.fin-abc-classe { flex: 1 1 140px; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.fin-abc-classe.fin-abc-A { border-color: var(--ok); }
+.fin-abc-classe.fin-abc-B { border-color: var(--warn); }
+.fin-abc-classe.fin-abc-C { border-color: var(--muted); }
 .fin-abc-wrap { overflow-x: auto; }
 table.fin-abc { width: 100%; border-collapse: collapse; font-size: 13px; }
-table.fin-abc th, table.fin-abc td { padding: 4px 8px; border-bottom: 1px solid var(--border, #e5e5e5); text-align: left; white-space: nowrap; }
+table.fin-abc th, table.fin-abc td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 table.fin-abc td.num { text-align: right; font-variant-numeric: tabular-nums; }
 table.fin-abc td.fin-abc-tag { font-weight: 700; text-align: center; }
-table.fin-abc tr.fin-abc-A td.fin-abc-tag { color: #2e7d32; }
-table.fin-abc tr.fin-abc-B td.fin-abc-tag { color: #c17900; }
-table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: #757575; }
+table.fin-abc tr.fin-abc-A td.fin-abc-tag { color: var(--ok); }
+table.fin-abc tr.fin-abc-B td.fin-abc-tag { color: var(--warn); }
+table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: var(--muted); }
 /* Indicador de espera (lib/carregando.ts): ponto pulsando, tempo e aviso de demora. */
 .carregando { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; color: var(--muted); }
 .carregando-linha { display: flex; align-items: center; gap: 8px; font-size: 13px; }

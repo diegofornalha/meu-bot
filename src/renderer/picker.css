@@ -1,13 +1,5 @@
 /* `hidden` sempre vence: regras com display (flex, grid) não podem reexibir o que o código escondeu. */
 [hidden] { display: none !important; }
-:root {
-  --bg: #f5f6f8; --card: #ffffff; --fg: #1b1f27; --muted: #6b7280; --line: #e3e6ec;
-  --accent: #3b6ef5; --accent-fg: #ffffff; --ok: #1f9d55; --bad: #d64545; --warn: #b7791f;
-  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #111317; --card: #1a1d23; --fg: #e6e8ee; --muted: #9aa3b2; --line: #2a2f3a; --accent: #6b8cff; --accent-fg: #0b0e14; --ok: #3ccf6c; --bad: #ff6b6b; --warn: #e2a33a; }
-}
 /* Cores do brilho registradas para transicionarem (trocar a máquina selecionada muda a cor suavemente). */
 @property --g1 { syntax: "<color>"; inherits: false; initial-value: transparent; }
 @property --g2 { syntax: "<color>"; inherits: false; initial-value: transparent; }

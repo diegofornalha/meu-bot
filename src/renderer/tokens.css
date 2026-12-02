@@ -1,0 +1,43 @@
+/* Tokens de todas as janelas do app (principal, seletor, alívio, entrada rápida, Produtos, contas deste Mac). Cada
+   janela carrega este arquivo antes da sua folha; nenhuma outra folha declara paleta. O tema segue o
+   prefers-color-scheme, que o processo principal comanda pelo nativeTheme (Configurações › tema). */
+:root {
+  /* Controles nativos (data, número, seleção, barras de rolagem) no esquema do tema; no escuro deixam de ser brancos. */
+  color-scheme: light;
+
+  /* Fundos, do mais fundo ao mais alto: moldura da janela, tela, cartão, controle. */
+  --frame: #e9ecf0; --bg: #f5f6f8; --card: #ffffff; --control: #ffffff; --control-hover: #eef0f3;
+  /* Texto em três níveis e linhas em dois. */
+  --fg: #1c1f23; --fg-2: #3d444d; --muted: #6a737d; --line: #dfe3e8; --line-strong: #c9cfd6;
+  /* Ação principal e estados. --on-solid é o texto sobre um fundo cheio de estado (ok, erro), nos dois temas. */
+  --accent: #2f6fed; --accent-fg: #ffffff; --ok: #1f8a4c; --bad: #c62828; --warn: #b26a00; --on-solid: #ffffff;
+  /* Conversa. */
+  --user: #e8f0ff; --assistant: #ffffff; --code: #f0f2f5; --chat-font: 14px;
+  /* Cores com dono: a marca do WhatsApp, a do Claude Code e os segmentos da linha de status. */
+  --whatsapp: #25d366; --claude-code: #d97757; --seg-model: #c9a227; --seg-ctx: #1f9fb0; --seg-weekly: #a85fc9; --estrela: #e8b400;
+  /* Véu neutro (realce que serve aos dois temas), balão escuro (toast de modo), fundo atrás de diálogo, sombras. */
+  --tint: rgba(127, 127, 127, .12); --tint-fraco: rgba(127, 127, 127, .08);
+  --balao: #1a1d23; --balao-fg: #e8eaed; --balao-muted: #9aa3ad;
+  --veu: rgba(0, 0, 0, .35);
+  --sombra-1: 0 1px 3px rgba(0, 0, 0, .12); --sombra-2: 0 10px 30px rgba(0, 0, 0, .18); --sombra-3: 0 12px 40px rgba(0, 0, 0, .3);
+
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Escalas: raio, espaço, altura de controle (apoio, padrão, ação importante), texto e duração. */
+  --r-1: 6px; --r-2: 8px; --r-3: 12px; --r-4: 14px; --r-pill: 999px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --h-1: 28px; --h-2: 32px; --h-3: 36px;
+  --t-1: 12px; --t-2: 13px; --t-3: 14px; --t-4: 16px; --t-5: 20px;
+  --d-1: 120ms; --d-2: 160ms; --d-3: 240ms;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --frame: #0b0d10; --bg: #111317; --card: #1a1d23; --control: #20242b; --control-hover: #272c34;
+    --fg: #e8eaed; --fg-2: #c4c9d0; --muted: #9aa3ad; --line: #2a2f37; --line-strong: #3a414b;
+    --accent: #6c9cff; --accent-fg: #0b1020; --ok: #4ccb7f; --bad: #ff6b6b; --warn: #f0b24a;
+    --user: #1f2a44; --assistant: #1a1d23; --code: #0f1115;
+    --balao: #2a2f37;
+  }
+}

@@ -1,6 +1,7 @@
 import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, TabMenuAction, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el } from "./lib/dom.js";
+import { pintarIcones } from "./lib/icones.js";
 import { deviceLine, licenseSummary } from "./lib/admin-view.js";
 import type { PageTab } from "./lib/pages-types.js";
 import { produtoSoDoApp } from "./lib/pagina-unica.js";
@@ -1777,6 +1778,8 @@ for (const g of settingsGroups) {
 paletteBtn.addEventListener("click", () => openPalette());
 topbarHideBtn.addEventListener("click", () => setTopbarHidden(true));
 topbarShowBtn.addEventListener("click", () => setTopbarHidden(false));
+// Antes de qualquer página abrir: a aba de cada página copia o desenho da sua linha na lateral.
+pintarIcones(document);
 ligarAtalhos();
 ligarAgente();
 paletteInput.addEventListener("input", () => { paletteSelected = 0; paintPalette(); });
