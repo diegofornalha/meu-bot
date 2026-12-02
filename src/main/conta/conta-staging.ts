@@ -6,7 +6,8 @@
  * retorno pelo esquema do app), e a sessão fica em userData/conta-staging.bin.
  *
  * De propósito este módulo não toca no singleton de conta.ts: não emite `conta:changed`, não libera nem fecha a
- * gestão, não guarda preferências nem foto. Só serve para ler a visão do admin e o diagnóstico de um device.
+ * gestão, não guarda preferências nem foto. Só serve para ler a visão do admin e o diagnóstico de um device. "Só de
+ * leitura" vale para as contas dos outros: o login em si registra este Mac como device na conta de staging do admin.
  */
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
@@ -41,7 +42,9 @@ function lerSessao(): SessaoGuardada | null {
   const f = ARQ();
   if (!fs.existsSync(f)) { sessao = null; return null; }
   try { sessao = parseSessao(JSON.parse(safeStorage.decryptString(fs.readFileSync(f)))); }
-  catch (e) { log(`[conta-staging] não decifrou conta-staging.bin: ${e instanceof Error ? e.message : String(e)}`); return null; }
+  // Arquivo que não decifra (chaveiro trocado, corrompido) não serve mais: apaga, para não reler e repetir o log a cada
+  // releitura da janela, e diz na tela por que o login é pedido de novo.
+  catch (e) { log(`[conta-staging] não decifrou conta-staging.bin: ${e instanceof Error ? e.message : String(e)}`); apagarSessao(); erro = "a sessão de staging guardada não pôde ser lida: entre de novo"; return null; }
   return sessao;
 }
 function gravarSessao(s: SessaoGuardada): void { sessao = { ...s, fotoLocal: null }; gravar(ARQ(), safeStorage.encryptString(JSON.stringify(sessao))); }
@@ -82,7 +85,10 @@ export async function trocarRetornoDoStaging(code: string): Promise<void> {
   const p = pendenteValido();
   if (p === null) return;
   pendente = null;
-  // O mesmo device deste Mac (device.json é um só para todos os apps): entra na conta de staging do admin.
+  // O `POST /token` do app exige o device. Vai o mesmo deste Mac (device.json é um só para todos os apps), que passa a
+  // constar na conta de staging do admin: é a única coisa que este módulo grava lá. Super admin não tem limite de
+  // devices; num admin comum ele ocupa uma vaga da conta de teste dele (sem vaga fica pendente, e a leitura do admin
+  // funciona do mesmo jeito, porque as rotas /admin só olham o papel).
   const resp = await api("POST", "/token", { grant: "code", code, verifier: p.verifier, device: devicePedido(true) });
   const s = resp.status === 200 ? parseSessao(resp.corpo) : null;
   if (s === null) { erro = resp.status === 200 ? "a API de staging devolveu uma sessão fora do formato" : erroDaApi(resp.status, resp.corpo); log(`[conta-staging] POST /token falhou (${resp.status}): ${erro}`); aoMudar(true); return; }
