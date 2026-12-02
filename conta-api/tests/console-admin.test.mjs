@@ -1,7 +1,7 @@
 // Painel do admin no console (public/console/admin-core.js): quando a lista é relida e o que o aviso diz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VISAO_VELHA_MS, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha } from "../public/console/admin-core.js";
+import { ABAS_SISTEMA, VISAO_VELHA_MS, contarPorSistema, naAba, rotuloSistema, sistemaDoDevice, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha } from "../public/console/admin-core.js";
 
 test("só o 404 de uma ação do admin pede a releitura da lista", () => {
   assert.equal(pedeReleitura(404), true);
@@ -58,4 +58,21 @@ test("visão de admin recolhe o pessoal em Minha conta, menos no Marketplace (qu
   for (const secao of ["overview", "profile", "devices", "plan", "support"]) assert.equal(pessoalAberto(true, secao), false, secao);
   assert.equal(pessoalAberto(true, "marketplace"), true);
   for (const secao of ["overview", "plan", "marketplace", undefined]) assert.equal(pessoalAberto(false, secao), true, String(secao));
+});
+
+test("devices do admin: as abas separam Mac, Windows e Linux pelo platform que o app manda", () => {
+  assert.deepEqual(ABAS_SISTEMA.map(([id]) => id), ["todos", "mac", "windows", "linux"]);
+  assert.equal(sistemaDoDevice("darwin"), "mac");
+  assert.equal(sistemaDoDevice("win32"), "windows");
+  assert.equal(sistemaDoDevice("linux"), "linux");
+  for (const p of ["", null, undefined, "freebsd"]) assert.equal(sistemaDoDevice(p), "outro", String(p));
+  const ds = [{ platform: "darwin" }, { platform: "darwin" }, { platform: "win32" }, { platform: "linux" }, { platform: "" }];
+  // O device sem sistema (conta que desligou os dados de uso) conta só em Todos e não some da tabela.
+  assert.deepEqual(contarPorSistema(ds), { todos: 5, mac: 2, windows: 1, linux: 1 });
+  assert.deepEqual(ds.filter((d) => naAba(d, "windows")), [{ platform: "win32" }]);
+  assert.equal(ds.filter((d) => naAba(d, "todos")).length, 5);
+  assert.equal(naAba({ platform: "" }, "mac"), false);
+  assert.equal(rotuloSistema("win32"), "Windows");
+  assert.equal(rotuloSistema("darwin"), "Mac");
+  assert.equal(rotuloSistema("freebsd"), "freebsd");
 });
