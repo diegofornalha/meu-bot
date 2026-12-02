@@ -142,3 +142,17 @@ test("toda tela .html do renderer é copiada no build (senão só quebra no app 
   const build = JSON.parse(fonte("package.json")).scripts["build:renderer"];
   for (const f of readdirSync(join(root, "src/renderer")).filter((x) => x.endsWith(".html"))) assert.ok(build.includes(`src/renderer/${f}`), `build:renderer não copia ${f}`);
 });
+
+test("toda folha .css do renderer é copiada no build e a paleta vive só em tokens.css", async () => {
+  const { readdirSync } = await import("node:fs");
+  const build = JSON.parse(fonte("package.json")).scripts["build:renderer"];
+  const folhas = readdirSync(join(root, "src/renderer")).filter((x) => x.endsWith(".css"));
+  for (const f of folhas) assert.ok(build.includes(`src/renderer/${f}`), `build:renderer não copia ${f}`);
+  // Uma paleta só: folha que declara `:root` volta a ter cores que divergem das outras janelas.
+  for (const f of folhas.filter((x) => x !== "tokens.css")) assert.doesNotMatch(fonte(`src/renderer/${f}`), /(^|[\s}]):root\s*\{/, `${f} declara :root; os tokens ficam em tokens.css`);
+  // Toda janela carrega os tokens antes da sua folha.
+  for (const h of readdirSync(join(root, "src/renderer")).filter((x) => x.endsWith(".html"))) {
+    const html = fonte(`src/renderer/${h}`), i = html.indexOf('href="tokens.css"'), j = html.search(/<link rel="stylesheet" href="(?!tokens\.css|vendor\/)/);
+    assert.ok(i !== -1 && i < j, `${h} não carrega tokens.css antes da sua folha`);
+  }
+});

@@ -3,6 +3,7 @@ import type { AbaFixa } from "../../shared/ipc";
 import type { PageTab } from "../lib/pages-types.js";
 import { browserAccess } from "../lib/pro.js";
 import { linhaDaPagina } from "../lib/casca.js";
+import { ehIcone, icone } from "../lib/icones.js";
 import { splitPrefPageIds, maxColunas, clampSplitRatio, SPLIT_MIN_PX, minDireita, splitLayout, splitAdd, parseSplitPref } from "../lib/split.js";
 import { TUTORIAIS } from "../lib/tutoriais.js";
 import { mountSnake } from "../snake.js";
@@ -126,6 +127,10 @@ export function openPage(page: PageTab, activateIt = true): void {
       pin.addEventListener("click", (ev) => { ev.stopPropagation(); alternarFixada(page); });
       tabEl.append(pin);
     }
+    // A aba leva o mesmo desenho da sua linha na lateral (`data-icone`, index.html); página sem linha ou sem desenho
+    // (a de um derivado, a coluna vazia) fica com o glifo do CSS.
+    const nomeIcone = document.getElementById(linhaDaPagina(page.id) ?? "")?.querySelector<HTMLElement>("[data-icone]")?.dataset["icone"];
+    if (ehIcone(nomeIcone)) { const ic = el("span", "tab-icone"); ic.append(icone(nomeIcone, 14)); tabEl.classList.add("tab-com-icone"); tabEl.append(ic); }
     tabEl.append(titleEl, closeBtn);
     tabEl.title = "Arraste para o lado para ver ao lado da conversa";
     tabEl.draggable = true;
