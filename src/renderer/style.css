@@ -147,6 +147,22 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 .sidebar-item .si-tab { font-size: 10px; color: var(--accent); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; flex: none; }
 .sidebar-item .si-menu { flex: none; border: none; background: transparent; color: var(--muted); cursor: pointer; font: 14px inherit; padding: 0 4px; border-radius: 6px; }
 .sidebar-item .si-menu:hover { background: var(--line); color: var(--fg); }
+/* Conversa do meu-bot: linha com rosto (renderer.ts, paintSidebar). As outras listas que usam .sidebar-item
+   (WhatsApp, grupos, espelho do admin) seguem em uma linha só. */
+.sidebar-item.si-rosto { gap: 10px; padding: 8px 6px 8px 10px; margin: 0 6px; border-radius: var(--r-2); min-height: 56px; }
+.si-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+.si-avatar.wa { color: var(--whatsapp); background: color-mix(in srgb, var(--whatsapp) 16%, var(--card)); }
+.si-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.si-linha1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.si-rosto .si-title { font-size: var(--t-3); font-weight: 500; }
+.si-previa { font-size: var(--t-1); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-previa:empty { display: none; }
+/* O "…" de ações flutua no canto de baixo e só aparece com o mouse em cima ou pelo teclado: não tira largura do título. */
+.sidebar-item.si-rosto { position: relative; }
+.si-rosto .si-menu { position: absolute; right: 6px; bottom: 6px; opacity: 0; background: var(--card); box-shadow: var(--sombra-1); }
+.si-rosto:hover .si-menu, .si-rosto .si-menu:focus-visible { opacity: 1; }
+/* "aba" (a conversa está aberta numa aba) é detalhe de quem usa muitas abas: fora da vista simples. */
+body.simples:not(.admin-mode) .si-rosto .si-tab { display: none; }
 .sidebar-empty { padding: 16px 12px; color: var(--muted); font-size: 13px; }
 .sidebar-notice { padding: 8px 12px; color: var(--ok, var(--muted)); font-size: 12px; }
 

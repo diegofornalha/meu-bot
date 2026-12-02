@@ -78,3 +78,30 @@ export function shortDate(iso: string, now: Date = new Date()): string {
   if (startOfDay(d) === startOfDay(now)) return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
+
+/**
+ * Uma linha de prévia para a lista de conversas: a última mensagem, sem marcação de Markdown e numa linha só.
+ * "Você: " na frente quando a última é da pessoa (como nos apps de mensagem); bloco de código vira "[código]".
+ */
+export function previaDaConversa(messages: readonly { role: "user" | "assistant"; content: string }[], max = 90): string {
+  const ultima = messages[messages.length - 1];
+  if (ultima === undefined) return "";
+  const texto = ultima.content
+    .replace(/```[\s\S]*?(```|$)/g, " [código] ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    // Só a marcação sai: ênfase que abre e fecha fora de palavra, e o sinal do começo da linha (título, citação, item).
+    // `meu_arquivo_final.txt` e `2*3` continuam como a pessoa escreveu.
+    .replace(/(?<![\p{L}\p{N}])(\*\*|__|~~|\*|_)(?=\S)([^\n]*?\S)\1(?![\p{L}\p{N}])/gu, "$2")
+    .replace(/(^|\n)[ \t]*(?:#{1,6}|>+|[-*+])[ \t]+/g, "$1")
+    .replace(/`/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (texto === "") return "";
+  const linha = ultima.role === "user" ? `Você: ${texto}` : texto;
+  return linha.length > max ? `${linha.slice(0, max - 1).trimEnd()}…` : linha;
+}
+
+/** A letra (ou número) do círculo da conversa: o primeiro caractere de escrita do título, em maiúscula. */
+export function inicialDe(titulo: string): string {
+  return /[\p{L}\p{N}]/u.exec(titulo)?.[0].toLocaleUpperCase("pt-BR") ?? "•";
+}

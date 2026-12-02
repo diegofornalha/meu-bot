@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupByDate, matches, normalize } from "../../dist/renderer/lib/sidebar.js";
+import { groupByDate, inicialDe, matches, normalize, previaDaConversa } from "../../dist/renderer/lib/sidebar.js";
 
 test("normalize remove acento e caixa", () => {
   assert.equal(normalize("Configurações Ágil"), "configuracoes agil");
@@ -38,4 +38,28 @@ test("groupByDate: sem intervalo de 30 min não há cabeça; com intervalo, há"
   const at = (minAgo) => new Date(now.getTime() - minAgo * 60000).toISOString();
   assert.deepEqual(groupByDate([{ id: "a", updatedAt: at(1) }, { id: "b", updatedAt: at(20) }], now).map((g) => g.label), ["Hoje"]);
   assert.deepEqual(groupByDate([{ id: "a", updatedAt: at(1) }, { id: "b", updatedAt: at(40) }], now).map((g) => g.label), ["Recentes", "Hoje"]);
+});
+
+test("prévia da conversa: a última mensagem numa linha, sem marcação; 'Você: ' quando é da pessoa", () => {
+  assert.equal(previaDaConversa([]), "");
+  assert.equal(previaDaConversa([{ role: "user", content: "oi" }, { role: "assistant", content: "**Olá!**\n\nComo posso *ajudar*?" }]), "Olá! Como posso ajudar?");
+  assert.equal(previaDaConversa([{ role: "user", content: "resuma  o\nprojeto" }]), "Você: resuma o projeto");
+  assert.equal(previaDaConversa([{ role: "assistant", content: "Veja:\n```js\nconst a = 1;\n```\nPronto, [o guia](https://x.y/z)." }]), "Veja: [código] Pronto, o guia.");
+  // Bloco de código que não fechou (resposta interrompida) não vaza para a linha.
+  assert.equal(previaDaConversa([{ role: "assistant", content: "```sh\nrm -rf" }]), "[código]");
+  const longa = previaDaConversa([{ role: "assistant", content: "palavra ".repeat(40) }], 30);
+  assert.ok(longa.length <= 30 && longa.endsWith("…"), longa);
+  assert.equal(previaDaConversa([{ role: "assistant", content: "  \n " }]), "");
+  // Só a marcação sai: sublinhado e asterisco no meio do texto ficam como a pessoa escreveu.
+  assert.equal(previaDaConversa([{ role: "assistant", content: "Salvei em meu_arquivo_final.txt e 2*3 = 6" }]), "Salvei em meu_arquivo_final.txt e 2*3 = 6");
+  assert.equal(previaDaConversa([{ role: "assistant", content: "## Resumo\n- **um** item\n> citação com `código` e _ênfase_" }]), "Resumo um item citação com código e ênfase");
+  assert.equal(previaDaConversa([{ role: "user", content: "a > b | c # d" }]), "Você: a > b | c # d");
+});
+
+test("inicial do círculo: primeira letra ou número do título, em maiúscula", () => {
+  assert.equal(inicialDe("plano de férias"), "P");
+  assert.equal(inicialDe("  “élan” vital"), "É");
+  assert.equal(inicialDe("3 ideias"), "3");
+  assert.equal(inicialDe("🙂 …"), "•");
+  assert.equal(inicialDe(""), "•");
 });
