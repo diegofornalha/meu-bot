@@ -4,7 +4,7 @@ import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { estadoOuvir } from "../lib/audio-ouvir-core.js";
 import { TUTORIAIS } from "../lib/tutoriais.js";
-import { REPLY_NOTE, replyChoiceOf, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replySelfTextoDono, REPLY_AVISO_SELF_CHAT, donoLinhaTexto, DONO_HINT } from "../lib/whatsapp-resposta.js";
+import { agenteParadoTexto, REPLY_NOTE, replyChoiceOf, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replySelfTextoDono, REPLY_AVISO_SELF_CHAT, donoLinhaTexto, DONO_HINT } from "../lib/whatsapp-resposta.js";
 import { ctx } from "../app/ctx.js";
 import { abaDoPedido, umaPorVez } from "../lib/whatsapp-preparar.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
@@ -619,7 +619,8 @@ export function paintWhatsapp(): void {
   waLine.replaceChildren(el("span", "dot"), el("span", "", st.connected ? `${via} · ${who}${responde}${verificando ? " · verificando…" : ""}` : verificando ? `${via} · verificando…` : `${via} · desconectado`));
   // Conectado: só o número. Desconectado: nada (o QR e a linha de progresso dizem o resto). A ficha técnica fica no title.
   // O que o app consertou sozinho na consulta (gateway em porta própria) aparece uma vez, aqui, para a pessoa saber.
-  waStatusEl.textContent = `${st.connected ? `Conectado como ${who}.` : ""}${st.repaired !== undefined ? `${st.connected ? "\n" : ""}✓ Consertado sozinho: ${st.repaired}.` : ""}`;
+  // Conectado e o agente sem conseguir responder (provedor sem créditos, login recusado): dizer aqui, antes do primeiro "oi".
+  waStatusEl.textContent = [st.connected ? `Conectado como ${who}.` : "", st.repaired !== undefined ? `✓ Consertado sozinho: ${st.repaired}.` : "", st.agenteParado !== undefined ? agenteParadoTexto(st.agenteParado) : ""].filter((l) => l !== "").join("\n");
   waStatusEl.title = st.agent;
   waPairBtn.hidden = st.connected || waPairing;
   waPairBtn.textContent = st.number === null ? "Gerar QR" : "Tentar reconectar e gerar QR";
