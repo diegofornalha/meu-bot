@@ -45,6 +45,9 @@ test("parseLinkConfiguracoes: o formato do Grok Bot e o curto abrem a seção; a
   assert.deepEqual(parseLinkConfiguracoes("meu-bot://app/v1/settings?id=update-status", "meu-bot"), { grupo: "sobre", id: "update-status" });
   assert.deepEqual(parseLinkConfiguracoes("meu-bot://settings?id=MCP", "meu-bot"), { grupo: "mcp", id: "mcp" });
   assert.deepEqual(parseLinkConfiguracoes("meu-bot:///app/v1/settings/?id=security", "meu-bot"), { grupo: "seguranca", id: "security" });
+  for (const [apelido, grupo] of [["appearance", "aparencia"], ["notifications", "notificacoes"], ["advanced", "avancado"]]) {
+    assert.deepEqual(parseLinkConfiguracoes(`meu-bot://app/v1/settings?id=${apelido}`, "meu-bot"), { grupo, id: apelido });
+  }
   for (const g of GRUPOS_CONFIG) assert.equal(parseLinkConfiguracoes(`meu-bot-staging://app/v1/settings?id=${g}`, "meu-bot-staging").grupo, g);
   assert.deepEqual(parseLinkConfiguracoes("meu-bot://app/v1/settings?id=reset-computer", "meu-bot"), { grupo: null, id: "reset-computer" }, "card que não temos: abre sem seção");
   assert.deepEqual(parseLinkConfiguracoes("meu-bot://app/v1/settings", "meu-bot"), { grupo: null, id: "" });

@@ -1633,6 +1633,7 @@ function applySettings(view: SettingsView): void {
   notificacaoSomInput.disabled = !view.notifications;
   applyZoomState({ level: view.zoomLevel, factor: Math.pow(1.2, view.zoomLevel), percent: Math.round(Math.pow(1.2, view.zoomLevel) * 100) }, false);
   document.documentElement.dataset["theme"] = view.theme;
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#tema-escolha button")) { const on = b.dataset["tema"] === view.theme; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
   pintarFixada();
   syncComposer();
 }
@@ -1781,11 +1782,8 @@ $<HTMLButtonElement>("composer-toggle").addEventListener("click", () => setCompo
 $<HTMLButtonElement>("composer-show").addEventListener("click", () => setComposerHidden(false, { focar: true }));
 sidebarSearch.addEventListener("input", () => renderSidebar());
 sidebarArchived.addEventListener("change", () => renderSidebar());
-// Seções das Configurações: todas recolhidas sempre que o painel abre; abrir uma recolhe as outras. Nada é lembrado.
-const settingsGroups = [...document.querySelectorAll<HTMLDetailsElement>("details.group")];
-for (const g of settingsGroups) {
-  g.addEventListener("toggle", () => { if (g.open) for (const other of settingsGroups) if (other !== g) other.open = false; });
-}
+// Os assuntos das Configurações: um aberto por vez, escolhido na navegação (configuracoes/configuracoes.ts).
+const settingsGroups = [...document.querySelectorAll<HTMLDetailsElement>("#settings-dialog details.group")];
 paletteBtn.addEventListener("click", () => openPalette());
 topbarHideBtn.addEventListener("click", () => setTopbarHidden(true));
 topbarShowBtn.addEventListener("click", () => setTopbarHidden(false));
