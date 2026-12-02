@@ -1382,7 +1382,8 @@ document.addEventListener("meu-bot:comando", (ev) => {
   buildPaletteItems();
   const run = typeof d.id === "string" ? paletteActions.get(d.id) : undefined;
   d.achou = run !== undefined;
-  if (run !== undefined) { if (!paletteEl.hidden) closePalette(); void run(); }
+  // A resposta do comando_rodar sai antes de a ação terminar: a que falha depois cai no console, e erros_ler a mostra.
+  if (run !== undefined) { if (!paletteEl.hidden) closePalette(); void Promise.resolve().then(run).catch((e: unknown) => { console.error("comando da paleta falhou:", typeof d.id === "string" ? d.id : "", e); }); }
 });
 
 async function runPalette(id: string): Promise<void> {
