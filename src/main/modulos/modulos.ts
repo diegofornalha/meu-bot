@@ -2,7 +2,8 @@
  * Módulos de produto, lado do app (I/O): os produtos de módulos de uma máquina são o fixo do app (caps.modulos) e os
  * add-ons com módulos liberados na licença dela (`produtosDeModulos`). Baixa com git o repositório de cada um para
  * <userData>/modulos-fonte/<produto> (src/main/modulos/modulos-fonte-core.ts), lê o modulos.json dele e liga, desliga e
- * configura cada módulo na máquina da janela por SSH. O app não leva módulo nenhum dentro; quem não tem acesso ao repositório só vê "sem acesso aos
+ * configura cada módulo na máquina da janela: por SSH, ou neste Mac (LOCAL_HOST) com o mesmo contrato, em `bash` aqui
+ * (runSsh e enviarModulo já sabem rodar no host local). O app não leva módulo nenhum dentro; quem não tem acesso ao repositório só vê "sem acesso aos
  * módulos". O núcleo puro é o modulos-core.ts (manifesto, scripts) e o modulos-fonte-core.ts (URL, git, estados); o
  * contrato na máquina, backend-colima/modulos.js.
  */
@@ -324,9 +325,9 @@ export const particoesDaMaquina = (host: string): string[] => [...paginas].filte
 /**
  * Abre a página própria do módulo: confere a licença, lê na máquina o token e se o serviço responde, abre o forward
  * até a porta dele e registra a partição com a origem do forward (o windows.ts só deixa o <webview> carregar dali).
+ * Neste Mac o serviço já está em 127.0.0.1:<porta>: sem forward, a origem é a própria porta (mesmo token).
  */
 export async function abrirPaginaModulo(host: string, id: string): Promise<ModuloPaginaAberta> {
-  if (host === LOCAL_HOST) throw new Error("a página do módulo mora numa máquina por SSH");
   const { m } = await liberado(host, id);
   if (m.pagina === null) throw new Error(`${m.rotulo} não tem página própria`);
   const r = await runSsh(host, `${paginaStatusSh(id, m.pagina.porta)}\n`, 30_000);
@@ -334,7 +335,7 @@ export async function abrirPaginaModulo(host: string, id: string): Promise<Modul
   if (st === null) throw new Error(`não consegui ler a página de ${m.rotulo} na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`);
   if (st.token === null) throw new Error(`ligue ${m.rotulo} de novo nesta versão do app: a página ainda não tem a chave de acesso desta instalação`);
   if (!st.rodando) throw new Error(`a página de ${m.rotulo} não respondeu na máquina (o serviço do módulo parou). Desligue e ligue o módulo de novo.`);
-  const local = await ensureForwardExtra(host, m.pagina.porta);
+  const local = host === LOCAL_HOST ? m.pagina.porta : await ensureForwardExtra(host, m.pagina.porta);
   const particao = particaoModulo(id, host);
   paginas.set(particao, { host, origem: origemForward(local), id, rotulo: m.rotulo, token: st.token });
   return { url: urlPagina(local, m.pagina.caminho, st.token), particao };

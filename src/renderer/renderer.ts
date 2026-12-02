@@ -3,6 +3,7 @@ import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el } from "./lib/dom.js";
 import { deviceLine, licenseSummary } from "./lib/admin-view.js";
 import type { PageTab } from "./lib/pages-types.js";
+import { produtoSoDoApp } from "./lib/pagina-unica.js";
 import { mountSuportePage } from "./admin/suporte-page.js";
 import { mountAuditoriaPage } from "./admin/auditoria-page.js";
 import { mountUsuariosPage } from "./admin/usuarios-page.js";
@@ -88,6 +89,7 @@ import { ligarCursorAgente } from "./depuracao/cursor-agente.js";
 import { aceleracaoInput, atualizarOciosoInput, corretorInput, lastUpdate, ligarAtualizacao, notificacaoSomInput, notificacoesInput, paintUpdateState } from "./atualizacao/atualizacao.js";
 import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pararBusca, usarTeclaCmd, type AlvoWebview } from "./busca/busca.js";
 import { dicaTeclas, ehDoShell, rotuloTeclas, temTeclaDoApp } from "./lib/teclas-core.js";
+import { ligarSoltarCaminho } from "./lib/soltar-caminho.js";
 import { ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
 import { aoMudarConta, contaAtual, ligarConta } from "./conta/conta.js";
 import { ligarAvisoPlano } from "./lib/aviso-pagamento.js";
@@ -380,7 +382,7 @@ let usuariosAdmin: { open: () => void } | null = null;
 let appVersion = "";
 /** Build deste app (`WindowInfo.build`): o cache só devolve o que este mesmo build gravou. */
 let appBuild = "";
-let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false };
+let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false };
 const lastHostEl = $<HTMLParagraphElement>("last-host");
 const settingsError = $<HTMLParagraphElement>("settings-error");
 const cancelBtn = $<HTMLButtonElement>("btn-cancel");
@@ -597,6 +599,8 @@ function setBusy(tab: Tab, value: boolean): void {
 }
 
 function activate(id: string): void {
+  // App de página única: nenhuma conversa toma a frente (nem a de uma notificação).
+  if (caps.paginaUnica !== null) return;
   deactivatePage();
   const prev = active();
   if (prev !== null) prev.draft = inputEl.value;
@@ -827,6 +831,7 @@ async function archive(id: string, archived: boolean): Promise<void> {
 
 /** Abre (ou foca) a aba de uma conversa da lista. */
 async function openFromIndex(id: string): Promise<void> {
+  if (caps.paginaUnica !== null) return;
   if (tabs.has(id)) { activate(id); return; }
   const view = await window.meuBot.openConversation(id);
   if (view === null) return;
@@ -1558,6 +1563,8 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
 }
 
 async function newTab(): Promise<Tab> {
+  // App de página única: sem conversa nova. Recusa antes de criar qualquer coisa (no main ou na tela), para nada ficar pela metade.
+  if (caps.paginaUnica !== null) throw new Error("este app é de uma página só: não abre conversa");
   const { conversationId } = await window.meuBot.newConversation();
   const model = settings?.backendModelForHost ?? "agente";
   const host = windowHost;
@@ -1573,6 +1580,8 @@ async function newTab(): Promise<Tab> {
 /** true enquanto restoreTabs monta as abas salvas: aí elas vão em ordem, sem pular para a frente. */
 let restaurandoAbas = false;
 async function restoreTabs(): Promise<void> {
+  // App de página única: nem as conversas herdadas voltam, nem se cria a primeira, nem há convite do tour.
+  if (caps.paginaUnica !== null) { syncRest(); return; }
   const saved = await window.meuBot.listConversations();
   // Conversas vazias não voltam; são apagadas de vez.
   for (const c of saved) if (c.messages.length === 0) void window.meuBot.deleteConversation(c.id);
@@ -1844,6 +1853,8 @@ sendBtn.addEventListener("click", () => {
   void sendMessage();
 });
 inputEl.addEventListener("input", () => { cancelAutoSend(); const t = active(); sendBtn.classList.toggle("shine", t !== null && !t.busy && (sendPhase.get(t.id) ?? "idle") === "idle" && inputEl.value.trim().length >= 2); });
+// Arrastar um arquivo ou pasta do Finder para a caixa escreve o endereço dele no texto, como no terminal.
+ligarSoltarCaminho(inputEl, (f) => window.meuBot.caminhoDoArquivo(f));
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
   if (ev.key === "Enter" && !ev.shiftKey) {
@@ -1858,6 +1869,9 @@ document.addEventListener("keydown", (ev) => {
   // Sem a ⌘ (caps.teclaCmd falso), a tecla do app é a Ctrl, e no terminal Ctrl+Shift (teclas-core.ts).
   const inTerm = (ev.target as HTMLElement | null)?.closest?.(".term-panel") != null;
   if (inTerm && ehDoShell(ev, caps.teclaCmd)) return;
+  // App de página única: os atalhos que levariam para fora dela (terminal, paleta, conversa nova, lateral, tela
+  // dividida) não fazem nada. Zoom, Localizar, a folha de atalhos e Cmd+W (fecha a página de um módulo; a única fica) seguem.
+  if (caps.paginaUnica !== null && (ev.metaKey || ev.ctrlKey) && ["j", "k", "n", "b", "\\"].includes(ev.key.toLowerCase())) { ev.preventDefault(); return; }
   if (temTeclaDoApp(ev, caps.teclaCmd, inTerm) && (ev.key === "j" || ev.key === "J")) { ev.preventDefault(); void openTerminalTab(ev.shiftKey ? "new" : "focus"); return; }
   const mod = ev.metaKey || ev.ctrlKey;
   // Cmd+= / Cmd++ / Cmd+- / Cmd+0: com o foco na página do Navegador (webview, barra de endereço, botões dela) é o zoom
@@ -1881,7 +1895,7 @@ document.addEventListener("keydown", (ev) => {
   // Esc fecha a busca mesmo com o foco fora do campo dela.
   if (ev.key === "Escape" && buscaAberta() && paletteEl.hidden) { ev.preventDefault(); pararBusca(); return; }
   // Barra de escrever recolhida e a pessoa começou a digitar fora de um campo: a barra volta e a tecla cai nela.
-  if (composerHidden() && !mod && !ev.altKey && ev.key.length === 1 && (ev.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable], webview, dialog") == null) { setComposerHidden(false, { focar: true }); return; }
+  if (caps.paginaUnica === null && composerHidden() && !mod && !ev.altKey && ev.key.length === 1 && (ev.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable], webview, dialog") == null) { setComposerHidden(false, { focar: true }); return; }
   if (!paletteEl.hidden) return;
   if (mod && ev.key === "n" && !ev.shiftKey) { ev.preventDefault(); void newTab(); } // Cmd+Shift+N é a janela nova (menu)
   if (mod && ev.shiftKey && (ev.key === "b" || ev.key === "B")) { ev.preventDefault(); setInterfaceRecolhida(!interfaceRecolhida()); return; }
@@ -2025,6 +2039,8 @@ void (async () => {
   if (info === null) throw new Error("janela sem máquina registrada");
   windowHost = info.host;
   caps = info.caps;
+  // App de página única: o CSS tira a lateral, as abas de conversa, o compositor e a paleta (style.css, body.pagina-unica).
+  document.body.classList.toggle("pagina-unica", caps.paginaUnica !== null);
   $<HTMLElement>("mcp-group").hidden = !caps.controleRemoto;
   // Fora do macOS: a barra não guarda a folga dos semáforos, e os atalhos escritos na tela dizem Ctrl em vez de ⌘.
   document.body.classList.toggle("sem-semaforo", !caps.semaforoNaBarra);
@@ -2129,12 +2145,14 @@ void (async () => {
   // da máquina; e, nas máquinas por SSH, o CRM que já vem no meu-bot. A página é montada no app que pode ter módulos ou
   // instalar numa máquina; o botão segue a licença e a máquina da janela (paintModulosLine).
   if (caps.modulos !== null || caps.addons.some((a) => a.modulos) || caps.install) {
+    // App de página única com produto fixo: a página é o app, e só com os módulos dele (sem o CRM nem outros add-ons).
+    const soDoProduto = produtoSoDoApp(caps);
     modulosPage = mountModulosPage({
-      panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide,
+      panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide, soDoProduto,
       temProdutos: () => modulosAqui().temProdutos,
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
-      crm: !caps.install ? null : {
+      crm: !caps.install || soDoProduto !== null ? null : {
         estado: () => ({ remoto: ehRemoto(), acesso: navLicenseAsked ? browserAccess(license, windowHost, caps.planoExigido, caps.produto) : null, produto: caps.produto, info: crmState, local: crmLocalState, ...crmSituacao() }),
         atualizar: async () => { await refreshLicense(); await refreshCrm(); },
         instalar: instalarCrm,
@@ -2201,7 +2219,13 @@ void (async () => {
     if (extensaoPage !== null) {
       const linha = $<HTMLButtonElement>("extensao-line");
       $<HTMLElement>("extensao-rotulo").textContent = caps.extensao.rotulo;
-      linha.title = caps.extensao.rotulo;
+      linha.title = caps.extensao.dica ?? caps.extensao.rotulo;
+      // O glifo da ficha entra como texto no botão e como cadeia de CSS na aba (style.css, `.tab-extensao`), nunca como
+      // HTML. A ficha já recusa aspas e barra invertida, então o JSON.stringify devolve uma cadeia de CSS válida.
+      if (caps.extensao.icone !== null) {
+        $<HTMLElement>("extensao-icone").textContent = caps.extensao.icone;
+        document.documentElement.style.setProperty("--extensao-icone", JSON.stringify(`${caps.extensao.icone} `));
+      }
       linha.hidden = false;
       linha.addEventListener("click", () => extensaoPage?.open());
     }

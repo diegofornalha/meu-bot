@@ -42,6 +42,8 @@ function paintTerminalCount(): void {
 
 /** Abre um terminal novo ("new"), ou foca o último vivo ("focus"; abre um se não há). Devolve a aba. */
 export async function openTerminalTab(mode: "new" | "focus" = "new"): Promise<TermTab | null> {
+  // App de página única: sem terminal (Cmd+J, paleta, controle externo); nem o shell sobe.
+  if (ctx.caps.paginaUnica !== null) return null;
   if (mode === "focus") {
     const live = [...terminals.values()].filter((t) => t.exited === null && t.id !== null).at(-1);
     if (live !== undefined) { ctx.openPage(live.page); live.term?.focus(); return live; }

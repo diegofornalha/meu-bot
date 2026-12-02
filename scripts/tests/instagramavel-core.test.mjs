@@ -68,3 +68,35 @@ test("marcasNaTela: converte com o zoom da aba, tira o que cai fora do webview, 
   assert.deepEqual(marcasNaTela(muitas, r, 2).itens.map((i) => i.n), [1, 2]);
   assert.deepEqual(marcasNaTela({ vw: 0, vh: 0, itens: m.itens }, r), { itens: [], fora: 0 });
 });
+
+test("partidaDasMarcas: a que já estava sai de onde estava; as novas saem da anterior; a primeira, do início", async () => {
+  const { partidaDasMarcas } = await import("../../dist/renderer/lib/instagramavel-core.js");
+  const itens = [{ n: 1, x: 10, y: 10 }, { n: 2, x: 20, y: 30 }, { n: 5, x: 50, y: 60 }];
+  assert.deepEqual(partidaDasMarcas(itens, new Map(), { x: 0, y: 0 }), [{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 20, y: 30 }]);
+  assert.deepEqual(partidaDasMarcas(itens, new Map([[2, { x: 99, y: 98 }]]), { x: 0, y: 0 }), [{ x: 0, y: 0 }, { x: 99, y: 98 }, { x: 20, y: 30 }]);
+});
+
+test("saidasDasMarcas: cada marca fica PERMANENCIA_MS parada depois de chegar e sai num instante sorteado da janela de saída", async () => {
+  const { saidasDasMarcas, chegadaDaMarca, PERMANENCIA_MS, SAIDA_ESPALHA_MS, VOO_MS, VOO_INTERVALO_MS } = await import("../../dist/renderer/lib/instagramavel-core.js");
+  assert.equal(PERMANENCIA_MS, 2_000); assert.equal(SAIDA_ESPALHA_MS, 2_500);
+  assert.equal(chegadaDaMarca(0), VOO_MS); assert.equal(chegadaDaMarca(3), VOO_MS + 3 * VOO_INTERVALO_MS);
+  assert.equal(chegadaDaMarca(59), chegadaDaMarca(MAX_CURSORES - 1)); // além do teto de marcas, ninguém espera mais que a última
+  const sorteios = [0, 0.5, 1]; let k = 0;
+  assert.deepEqual(saidasDasMarcas(3, () => sorteios[k++]), [chegadaDaMarca(0) + PERMANENCIA_MS, chegadaDaMarca(1) + PERMANENCIA_MS + SAIDA_ESPALHA_MS / 2, chegadaDaMarca(2) + PERMANENCIA_MS + SAIDA_ESPALHA_MS]);
+  // Com muitas marcas e o pior sorteio (0), a última ainda fica parada o tempo todo depois de chegar.
+  saidasDasMarcas(60, () => 0).forEach((ms, i) => assert.ok(ms - chegadaDaMarca(i) >= PERMANENCIA_MS));
+  saidasDasMarcas(60).forEach((ms, i) => assert.ok(ms >= chegadaDaMarca(i) + PERMANENCIA_MS && ms <= chegadaDaMarca(i) + PERMANENCIA_MS + SAIDA_ESPALHA_MS));
+});
+
+test("ladosDosRotulos: o rótulo que taparia outro (ou a seta de outra marca) muda de lado; sozinho, fica no normal", async () => {
+  const { ladosDosRotulos } = await import("../../dist/renderer/lib/instagramavel-core.js");
+  assert.deepEqual(ladosDosRotulos([{ x: 100, y: 100, w: 80 }, { x: 400, y: 400, w: 80 }]), [0, 0]);
+  // Duas marcas quase no mesmo ponto: o rótulo da primeira taparia a seta da segunda, então sobe; o da segunda fica no normal.
+  assert.deepEqual(ladosDosRotulos([{ x: 100, y: 100, w: 80 }, { x: 104, y: 104, w: 80 }]), [1, 0]);
+  // Uma pilha no mesmo ponto: o lado normal taparia as outras setas; cada uma acha um lado livre e a que sobra fica no normal.
+  assert.deepEqual(ladosDosRotulos([0, 1, 2, 3].map(() => ({ x: 200, y: 200, w: 60 }))), [1, 2, 3, 0]);
+  // O rótulo normal da primeira passaria por cima da seta da segunda (à direita, logo abaixo): sobe.
+  assert.deepEqual(ladosDosRotulos([{ x: 100, y: 100, w: 80 }, { x: 150, y: 112, w: 20 }])[0], 1);
+  // Sem lado livre, fica no normal em vez de sumir.
+  assert.equal(ladosDosRotulos(Array.from({ length: 6 }, () => ({ x: 50, y: 50, w: 40 })))[5], 0);
+});

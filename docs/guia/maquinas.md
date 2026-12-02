@@ -352,6 +352,14 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     quebrariam as outras.
   - Rodízio do root: o mesmo `contas-claude.js`, na pasta do root. Uma conta do root no limite (429) passa para a
     próxima antes de responder ao usuário.
+  - **Sem login não é limite (1 dez).** Com todas as contas do root `bloqueada` por login, o intermediário respondia
+    "no limite até <agora + 1 h>" e o log dizia "todas as contas do root no limite": de 28 nov a 1 dez ninguém viu que
+    era para entrar de novo. Agora a mensagem e o log dizem "sem login" (`respostaSemLogin`, reset de 10 min), e "no
+    limite até" só sai com conta esgotada de verdade. Do lado do usuário, o Claude Code 2.1.312 não emite o
+    `rate_limit_event` rejeitado para o 429 do intermediário (mostra "Server is temporarily limiting requests (not
+    your usage limit) · <mensagem>"), e o turno caía como `cli_failed` no provedor de reserva: o `server.js` lê a
+    mensagem (`analisarErroGlobal`, em `contas-claude.js`) e segue na conta própria da pessoa no mesmo turno.
+    Para religar: aba "Claude Code Global" › entrar em cada conta do root; conferir tira o `bloqueada`.
   - Só passam `/v1/messages` e `/v1/models`. A API OAuth aceita criar chave de API com o mesmo token; com isso
     bloqueado, um usuário não consegue tirar uma credencial da conta do root pelo intermediário.
 - **Arquivos:**
