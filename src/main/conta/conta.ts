@@ -141,6 +141,18 @@ export async function enviarResumoSuporte(corpo: unknown): Promise<boolean> {
 }
 
 /**
+ * `POST /conta/devices/:id/diagnostico`: como este computador está (conta/diagnostico.ts), para o suporte ler quando
+ * não o alcança por SSH. Devolve o status da resposta; null = nem tentou (sem sessão, ou "Dados de uso do produto"
+ * desligado: aí o app não manda nada do computador).
+ */
+export async function enviarDiagnostico(corpo: unknown): Promise<number | null> {
+  if (lerSessao() === null || !lerPrefs().dadosUso) return null;
+  const token = await tokenDeAcesso();
+  if (token === null) return null;
+  return (await api("POST", `/conta/devices/${deviceIdentidade().id}/diagnostico`, corpo, token)).status;
+}
+
+/**
  * meu-bot-admin-gestao: a conta de uma pessoa como o console a mostra (GET /admin/conta), achada pelas pistas que a
  * máquina dela dá. Só com conta de admin. Nunca lança: o que deu errado vai no `estado`.
  */

@@ -64,14 +64,27 @@ function arquitetura(): Promise<ReturnType<typeof arquiteturaReal>> {
 }
 
 /** Marca do app (na pasta de dados): quando pediu a instalação do WSL e se há um preparo a retomar. */
-interface Marca { instalacaoPedidaEm: number | null; retomar: boolean }
+interface Marca { instalacaoPedidaEm: number | null; retomar: boolean; ultimoPreparo: PreparoGuardado | null }
+/** O fim do último preparo, guardado para o diagnóstico que o app manda à conta (conta/diagnostico.ts): sem isto o resultado sumia com a tela. */
+export interface PreparoGuardado { ok: boolean; estado: string; erro: string | null; em: string; log: string[] }
+function lerPreparo(v: unknown): PreparoGuardado | null {
+  if (v === null || typeof v !== "object") return null;
+  const p = v as Record<string, unknown>;
+  if (typeof p.ok !== "boolean" || typeof p.estado !== "string" || typeof p.em !== "string") return null;
+  return { ok: p.ok, estado: p.estado, erro: typeof p.erro === "string" ? p.erro : null, em: p.em, log: Array.isArray(p.log) ? p.log.filter((l): l is string => typeof l === "string") : [] };
+}
 const arquivoMarca = (): string => path.join(app.getPath("userData"), "wsl.json");
 function lerMarca(): Marca {
   try {
     const j = JSON.parse(fs.readFileSync(arquivoMarca(), "utf8")) as Partial<Marca>;
-    return { instalacaoPedidaEm: typeof j.instalacaoPedidaEm === "number" ? j.instalacaoPedidaEm : null, retomar: j.retomar === true };
-  } catch { return { instalacaoPedidaEm: null, retomar: false }; }
+    return { instalacaoPedidaEm: typeof j.instalacaoPedidaEm === "number" ? j.instalacaoPedidaEm : null, retomar: j.retomar === true, ultimoPreparo: lerPreparo(j.ultimoPreparo) };
+  } catch { return { instalacaoPedidaEm: null, retomar: false, ultimoPreparo: null }; }
 }
+/** O fim do último "Preparar este Windows" deste app; null se nunca rodou. */
+export const ultimoPreparo = (): PreparoGuardado | null => lerMarca().ultimoPreparo;
+const aoFim = new Set<() => void>();
+/** Quem quer saber quando um preparo termina, bem ou mal (o diagnóstico vai à conta na hora). */
+export function aoFimDoPreparoWsl(cb: () => void): void { aoFim.add(cb); }
 function gravarMarca(m: Partial<Marca>): void {
   try { fs.writeFileSync(arquivoMarca(), JSON.stringify({ ...lerMarca(), ...m }, null, 2)); } catch (e) { log(`[wsl] não gravei ${arquivoMarca()}: ${e instanceof Error ? e.message : String(e)}`); }
 }
@@ -174,7 +187,10 @@ async function executar(): Promise<ResultadoWsl> {
   const fim = (estado: EstadoWsl, erro: string | null): ResultadoWsl => {
     if (erro !== null) diz(`✗ ${erro}`);
     if (estado === "pronto") gravarMarca({ retomar: false });
-    return { ok: erro === null && estado === "pronto", estado, alias: n.alias, erro, log: linhas.slice(-40), ms: Date.now() - inicio };
+    const r: ResultadoWsl = { ok: erro === null && estado === "pronto", estado, alias: n.alias, erro, log: linhas.slice(-40), ms: Date.now() - inicio };
+    gravarMarca({ ultimoPreparo: { ok: r.ok, estado: r.estado, erro: r.erro, em: new Date().toISOString(), log: r.log } });
+    for (const cb of aoFim) { try { cb(); } catch { /* ouvinte que caiu */ } }
+    return r;
   };
   gravarMarca({ retomar: true });
   try {
