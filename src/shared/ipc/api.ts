@@ -10,7 +10,7 @@ import type { ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorE
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca";
-import type { ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
+import type { ModuloAssinarResultado, ModuloOferta, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
 import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWhatsappInfo, NavWorkspaces } from "./navegador";
 import type { MotorNovoUsuario, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
@@ -460,6 +460,14 @@ export interface MeuBotClientApi {
   modulosCredenciais(id: string, patch: Record<string, string>): Promise<ModulosLista[]>;
   /** Grava opções; com o módulo ligado, reinstala para valerem. */
   modulosOpcoes(id: string, patch: Record<string, string | number | boolean>): Promise<ModuloResultado>;
+  /**
+   * Comprar o add-on de um produto de módulos ainda não liberado (página Módulos). Oferta: em Este Mac, o add-on à
+   * venda no ambiente, com o preço do catálogo. Assinar: abre o checkout da AbacatePay no navegador (só Este Mac).
+   * Conferir: relê a conta na API e diz se o produto já libera aqui.
+   */
+  modulosOferta(produto: string): Promise<ModuloOferta>;
+  modulosAssinar(produto: string): Promise<ModuloAssinarResultado>;
+  modulosConferirCompra(produto: string): Promise<{ liberado: boolean }>;
   installCrm(): Promise<InstallBackendResult>;
   setCrm(patch: { apiKey?: string; pipelineKey?: string | null; pipelineName?: string; silencioMin?: number; criarSemPerguntar?: boolean }): Promise<CrmInfo>;
   crmTest(): Promise<CrmDiag>;

@@ -84,6 +84,7 @@ export const ACOES = {
   // de auditoria das máquinas guarda linhas antigas com eles, e sem o rótulo elas apareceriam só como o código da ação.
   "finance.instalar": () => "instalou o financeiro (WhatsApp e chat)",
   "modulo.ligar": (a: string) => `ligou o módulo ${a}`,
+  "modulo.assinar": (a: string) => `abriu o pagamento da assinatura de ${a}`,
   "modulo.pagina": (a: string) => `abriu a página do módulo ${a}`,
   "modulo.planilha-previa": (a: string) => `leu uma planilha do Google para a prévia do módulo ${a}`,
   "modulo.planilha": (a: string) => `importou uma planilha do Google no módulo ${a}`,

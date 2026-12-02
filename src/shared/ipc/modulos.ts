@@ -109,3 +109,20 @@ export interface FonteModulos {
 }
 
 export interface ModuloResultado { ok: boolean; log: string[] }
+
+/**
+ * Comprar o add-on de um produto de módulos direto na página Módulos (Este Mac, licença da conta). A oferta vem do
+ * catálogo do ambiente (o mesmo config.js que o console lê: src/main/modulos/modulos-assinar-core.ts); o preço nunca
+ * fica fixo no app.
+ */
+export interface ModuloOferta {
+  /** A janela é Este Mac: a licença é a da conta meu-bot, e a pessoa assina sozinha (sem admin). */
+  local: boolean;
+  /** O add-on à venda neste ambiente (preço e página do Marketplace); null = fora do catálogo, pagamentos desligados ou o catálogo não respondeu. */
+  aVenda: { rotulo: string; centavos: number; slug: string | null } | null;
+}
+/** "Assinar": o checkout foi aberto no navegador, ou o motivo de não ter aberto. */
+export type ModuloAssinarResultado =
+  | { ok: true }
+  /** `ja-tem`: a conta já tem o add-on (409): vale conferir a licença na hora. */
+  | { ok: false; motivo: "ja-tem" | "sem-sessao" | "desligado" | "outro"; erro: string };

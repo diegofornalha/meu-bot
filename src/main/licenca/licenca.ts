@@ -116,11 +116,23 @@ const vencida = (l: License, now: number): boolean => l.status === "expired" || 
  * "unknown" = este Mac ou backend antigo/fora do ar (null).
  */
 export function acessoAddon(view: LicenseView | null, host: string, produto: string, now: number = Date.now()): AcessoProduto {
-  if (host === "local" || view === null) return "unknown";
+  if (host === "local") return "unknown";
+  return acessoAddonNaLicenca(view, produto, now);
+}
+/** A mesma regra sem olhar a máquina: o add-on numa licença já lida (a da conta, em Este Mac); null = "unknown". */
+export function acessoAddonNaLicenca(view: LicenseView | null, produto: string, now: number = Date.now()): AcessoProduto {
+  if (view === null) return "unknown";
   const l = view.license;
   if (!(l.produtos ?? []).includes(produto)) return "ausente";
   return vencida(l, now) ? "expirada" : "ok";
 }
+/**
+ * Os módulos de um add-on nesta máquina. Em Este Mac a licença é a da conta meu-bot (`licencaDaConta`): o add-on que a
+ * pessoa assinou libera os módulos dela aqui, sem admin no meio. Antes, "local" era sempre "unknown" e a página Módulos
+ * de Este Mac nunca liberava, nem com o add-on pago. Nas máquinas por SSH, a regra de sempre (`acessoAddon`).
+ */
+export const acessoModulos = (view: LicenseView | null, host: string, produto: string, now: number = Date.now()): AcessoProduto =>
+  host === "local" ? acessoAddonNaLicenca(view, produto, now) : acessoAddon(view, host, produto, now);
 /** O app inteiro (caps.planoExigido): "free" nunca bloqueia (os módulos Pro têm o gate próprio); acima disso, o add-on `produto`. */
 export const acessoProduto = (view: LicenseView | null, host: string, exige: PlanName, produto: string, now: number = Date.now()): AcessoProduto =>
   exige === "free" ? "ok" : acessoAddon(view, host, produto, now);

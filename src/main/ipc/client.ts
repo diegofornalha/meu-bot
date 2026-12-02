@@ -65,6 +65,7 @@ import { SEM_CAPACIDADE_MSG } from "./ipc-policy";
 import { setObservadorStatus } from "./shared";
 import { browserAgent, browserAgentInfo, browserExtensions, browserOpen, browserRemoveExtension, browserSetActive, browserSincronizarCrm, browserFavoriteAdd, browserFavoriteRemove, browserWorkspacesSet } from "../navegador/browser";
 import { registrar } from "../auditoria/auditoria";
+import { assinarProduto, conferirCompra, ofertaDoProduto } from "../modulos/modulos-assinar";
 import { abrirPaginaModulo, atualizarFontes, planilhaParaModulo, desligarModulo, ligarModulo, listarModulos, salvarCredenciais, salvarOpcoes, temModulos, testarModulo } from "../modulos/modulos";
 
 /**
@@ -283,6 +284,11 @@ export function registerClientIpc(): void {
   });
   handleClient("modulos:testar", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); return testarModulo(h.host, id, progressoModulo(h, id)); });
   handleClient("modulos:listar", async (event) => { semModulos(); return listarModulos(ctxOf(event).host); });
+  // Comprar o add-on de um produto de módulos (página Módulos, só Este Mac assina): o produto tem de ser um add-on do catálogo do app.
+  const prodModulos = (p: unknown): string => { const n = (p as { produto?: unknown } | null)?.produto; if (typeof n !== "string" || !caps().addons.some((a) => a.nome === n)) throw new Error("produto de módulos desconhecido"); return n; };
+  handleClient("modulos:oferta", async (event, p: unknown) => { semModulos(); return ofertaDoProduto(ctxOf(event).host, prodModulos(p)); });
+  handleClient("modulos:assinar", async (event, p: unknown) => { semModulos(); const h = ctxOf(event); const n = prodModulos(p); const r = await assinarProduto(h.host, n); if (r.ok) void registrar(h.host, "modulo.assinar", n); return r; });
+  handleClient("modulos:conferir-compra", async (event, p: unknown) => { semModulos(); return conferirCompra(ctxOf(event).host, prodModulos(p)); });
   handleClient("modulos:ligar", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); const r = await ligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) void registrar(h.host, "modulo.ligar", id); return r; });
   handleClient("modulos:desligar", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); const r = await desligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) void registrar(h.host, "modulo.desligar", id); return r; });
   handleClient("modulos:credenciais", async (event, p: unknown) => {

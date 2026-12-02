@@ -86,6 +86,20 @@ export function parsePerfil(raw: unknown): ContaPerfil {
   return { nomeProprio: strOuNull(r.nomeProprio), sobrenome: strOuNull(r.sobrenome) };
 }
 /**
+ * Por que `parseContaInfo` recusou a resposta (para o log; nunca leva valores, só o nome do campo); null = aceita.
+ * Sem isto, um GET /conta recusado deixava a cópia antiga da conta em silêncio (licença velha na tela).
+ */
+export function motivoContaRecusada(raw: unknown): string | null {
+  if (raw === null || typeof raw !== "object") return "o corpo não é um objeto";
+  const r = raw as Record<string, unknown>;
+  const id = str(r.id), email = str(r.email);
+  if (id === null) return "sem o campo id";
+  if (!UUID_RE.test(id)) return "id fora do formato uuid v4";
+  if (email === null) return "sem o campo email";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "email fora do formato";
+  return null;
+}
+/**
  * A conta como a API devolve; null se faltar o essencial (id, e-mail). A licença passa pelo mesmo parse da máquina; o
  * `semPrazo` (Pro sem prazo do super admin) é só da licença da conta, então é lido aqui e não no parse da máquina.
  */

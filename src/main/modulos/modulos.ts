@@ -15,7 +15,7 @@ import type { EstadoFonte, FonteModulos, LicenseView, Modulo, ModuloEstado, Modu
 import { caps } from "../app/variant";
 import { getModulosRepo } from "../app/settings";
 import { lerLicenca } from "../licenca/licenca-maquina";
-import { acessoAddon } from "../licenca/licenca";
+import { acessoAddon, acessoModulos } from "../licenca/licenca";
 import { enviarModulo } from "../maquina/hostProbe";
 import { runSsh } from "../whatsapp/whatsapp";
 import { WA_MOTOR_SH } from "../whatsapp/whatsapp-capacidades";
@@ -38,8 +38,8 @@ const urlDe = (produto: string): string => (produto === caps().modulos ? repoEfe
 
 /** Os módulos do produto dispensam a licença (a trava é o acesso git ao repositório privado: `Addon.semLicenca`)? */
 const semLicenca = (produto: string): boolean => caps().addons.some((a) => a.nome === produto && a.semLicenca);
-/** O produto está liberado nesta máquina: sem licença por desenho, ou o add-on na licença em dia. */
-const produtoLiberado = (lic: LicenseView | null, host: string, produto: string): boolean => semLicenca(produto) || acessoAddon(lic, host, produto) === "ok";
+/** O produto está liberado nesta máquina: sem licença por desenho, ou o add-on na licença em dia (em Este Mac, a da conta). */
+export const produtoLiberado = (lic: LicenseView | null, host: string, produto: string): boolean => semLicenca(produto) || acessoModulos(lic, host, produto) === "ok";
 
 /** O app pode ter módulos em alguma máquina (produto fixo ou add-on com módulos no catálogo)? */
 export const temModulos = (): boolean => appTemModulos(caps().modulos, caps().addons);
@@ -242,7 +242,7 @@ async function liberado(host: string, id: string): Promise<{ produto: string; m:
   const lic = await lerLicenca(host);
   const achado = localizar(host, id, lic);
   if (semLicenca(achado.produto)) return achado;
-  const a = acessoAddon(lic, host, achado.produto);
+  const a = acessoModulos(lic, host, achado.produto);
   if (a === "ausente" || a === "expirada") throw new Error(`MODULOS_REQUIRED:${achado.produto}`);
   return achado;
 }
