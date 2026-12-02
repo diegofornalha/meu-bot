@@ -71,6 +71,8 @@ export interface SettingsFile {
   corretorOrtografico: boolean;
   /** A notificação toca o som do sistema; desligado, ela só aparece (silent). */
   notificacaoSom: boolean;
+  /** Recursos avançados à vista (versão na barra, modelo na aba, linha de uso). Nasce desligado; quem já tinha o app antes da chave é ligado na leitura (settings.ts). */
+  recursosAvancados: boolean;
   /** Aceleração por hardware do Chromium. Desligar ajuda em Mac com vídeo problemático; custa fluidez. */
   aceleracaoHardware: boolean;
   /** Modo de depuração: true/false gravado pela pessoa; null = o padrão da variante (ligado no staging). */
@@ -180,7 +182,7 @@ const validHost = (v: unknown): string | null => (typeof v === "string" && isVal
 export const defaultSettings = (): SettingsFile => ({
   version: 1, lastHost: null, backendModel: DEFAULT_MODEL, defaultModelByHost: {}, backendPort: DEFAULT_PORT, backendPortByHost: {}, zoomLevel: 0,
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
-  quickEntryEnabled: true, dadosNoDrive: true, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao",
+  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao",
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
   mcpLigado: false, mcpExecucao: true, mcpPorta: null, mcpToken: "", modulosRepo: "",
 });
@@ -227,6 +229,7 @@ export function normalizeSettings(input: unknown): SettingsFile {
     atualizarOcioso: typeof p["atualizarOcioso"] === "boolean" ? p["atualizarOcioso"] : true,
     corretorOrtografico: typeof p["corretorOrtografico"] === "boolean" ? p["corretorOrtografico"] : true,
     notificacaoSom: typeof p["notificacaoSom"] === "boolean" ? p["notificacaoSom"] : true,
+    recursosAvancados: p["recursosAvancados"] === true,
     aceleracaoHardware: typeof p["aceleracaoHardware"] === "boolean" ? p["aceleracaoHardware"] : true,
     depuracao: p["depuracao"] === true ? true : p["depuracao"] === false ? false : null,
     instagramavel: p["instagramavel"] === true,
@@ -262,4 +265,13 @@ export function mesclarCamposPerdidos(atual: unknown, backup: unknown): Record<s
   const out: Record<string, unknown> = { ...a };
   for (const [k, v] of Object.entries(b)) if (!(k in out)) out[k] = v;
   return out;
+}
+
+/**
+ * O settings.json lido do disco é de antes da vista simples? (objeto sem a chave `recursosAvancados`.) Quem já usava
+ * o app via tudo à vista e continua assim: o `settings.ts` liga a chave e grava. Instalação nova não passa por aqui
+ * (não há arquivo) e nasce na vista simples; arquivo que já tem a chave, ligada ou não, vale como está.
+ */
+export function ehDeAntesDaVistaSimples(lido: unknown): boolean {
+  return typeof lido === "object" && lido !== null && !Array.isArray(lido) && !("recursosAvancados" in lido);
 }

@@ -62,6 +62,8 @@ export interface SettingsView {
   corretorOrtografico: boolean;
   /** A notificação do app toca som (padrão) ou só aparece. */
   notificacaoSom: boolean;
+  /** Recursos avançados à vista: versão na barra, modelo na aba e linha de uso. Desligado é a vista simples. */
+  recursosAvancados: boolean;
   /** Aceleração por hardware do Chromium; mudar só vale depois de reabrir o app. */
   aceleracaoHardware: boolean;
   /** Modo de depuração gravado (null = o padrão da variante: ligado no staging). */
@@ -99,6 +101,7 @@ export interface SettingsUpdate {
   atualizarOcioso?: boolean;
   corretorOrtografico?: boolean;
   notificacaoSom?: boolean;
+  recursosAvancados?: boolean;
   aceleracaoHardware?: boolean;
   abaFixa?: AbaFixa;  /** Modo de depuração: true/false grava; null volta ao padrão da variante. */
   depuracao?: boolean | null;

@@ -44,7 +44,7 @@
     <span id="mini-plan" class="badge pro" title="Conta Pro" hidden>PRO</span>
     <button type="button" id="conta-btn-mini" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <button type="button" id="mini-dep" class="badge dep" title="Modo de depuração: clique para ligar ou desligar (faixa no topo com build, batimento do processo principal, túnel e o que chega de fora)" hidden>DEPURAÇÃO</button>
-    <button type="button" id="btn-topbar-show" class="mini-btn" title="Mostrar a barra (Cmd+Shift+B)">⌄</button>
+    <button type="button" id="btn-topbar-show" class="mini-btn" title="Mostrar a barra (Cmd+Shift+B)" aria-label="Mostrar a barra"><span data-icone="chevron-down" data-icone-tam="14"></span></button>
   </div>
   <!-- Internet deste Mac (como no Rambox): a pessoa vê que o problema é na conexão dela, não no app. -->
   <div id="offline-bar" class="update-bar offline-bar" hidden role="status">
@@ -97,9 +97,9 @@
     <!-- Conta meu-bot (molde Rambox): avatar com o menu da conta (perfil, plano, devices no console; configurações; sair). -->
     <button type="button" id="conta-btn" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <button type="button" id="dep-badge" class="badge dep" title="Modo de depuração: clique para ligar ou desligar (faixa no topo com build, batimento do processo principal, túnel e o que chega de fora)" hidden>DEPURAÇÃO</button>
-    <button id="btn-palette" class="btn btn-ghost" type="button" title="Paleta de comandos (Cmd+K)">⌘K</button>
-    <button id="btn-settings" class="btn btn-ghost" type="button">Configurações</button>
-    <button id="btn-topbar-hide" class="btn btn-ghost mini-btn" type="button" title="Recolher tudo: barra, atalhos e lista (Cmd+B)">⌃</button>
+    <button id="btn-palette" class="btn btn-ghost" type="button" title="Buscar conversas, ações e configurações (Cmd+K)"><span data-icone="search"></span><span>Buscar</span></button>
+    <button id="btn-settings" class="btn btn-ghost" type="button"><span data-icone="settings"></span><span>Configurações</span></button>
+    <button id="btn-topbar-hide" class="btn btn-ghost mini-btn" type="button" title="Recolher tudo: barra, atalhos e lista (Cmd+B)" aria-label="Recolher tudo"><span data-icone="chevron-up" data-icone-tam="14"></span></button>
   </header>
 
   <div class="body">
@@ -172,8 +172,8 @@
       <div class="tabs-row">
         <!-- ☰ e + são gêmeos (mesmo quadrado 26px, lado a lado); o + só aparece sem nenhuma aba de conversa. -->
         <div class="tabs-menu-cell">
-          <button id="btn-sidebar" class="btn btn-ghost tabs-menu" type="button" title="Mostrar ou ocultar a lista. Cmd+B recolhe tudo de uma vez: barra, atalhos e lista">☰</button>
-          <button id="tab-plus" class="btn btn-ghost tabs-menu tabs-plus" type="button" title="Nova conversa (Cmd+N)" hidden>+</button>
+          <button id="btn-sidebar" class="btn btn-ghost tabs-menu" type="button" title="Mostrar ou ocultar a lista. Cmd+B recolhe tudo de uma vez: barra, atalhos e lista" aria-label="Mostrar ou ocultar a lista"><span data-icone="panel-left"></span></button>
+          <button id="tab-plus" class="btn btn-ghost tabs-menu tabs-plus" type="button" title="Nova conversa (Cmd+N)" hidden aria-label="Nova conversa"><span data-icone="plus"></span></button>
         </div>
         <nav id="tabs" class="tabs" aria-label="Conversas"></nav>
       </div>
@@ -250,7 +250,7 @@
   <div id="ctx-line" class="ctx-line" hidden></div>
   <footer class="composer">
     <!-- Alça de gaveta: recolhe a barra de escrever (Cmd+B recolhe junto com a lateral e a barra de cima). -->
-    <button type="button" id="composer-toggle" class="composer-toggle" title="Recolher a barra de escrever (Cmd+B recolhe tudo)" aria-label="Recolher a barra de escrever">⌄</button>
+    <button type="button" id="composer-toggle" class="composer-toggle" title="Recolher a barra de escrever (Cmd+B recolhe tudo)" aria-label="Recolher a barra de escrever"><span data-icone="chevron-down" data-icone-tam="14"></span></button>
     <!-- Os dois círculos empilhados: modo do agente em cima, atalho da lista embaixo. -->
     <div class="composer-modos">
     <div class="mode-wrap">
@@ -279,7 +279,7 @@
     </div>
   </footer>
   <!-- A barra de escrever recolhida vira esta faixa fina (como a topbar-mini): clique, Cmd+B ou começar a digitar trazem-na de volta. -->
-  <div id="composer-mini" class="composer-mini" hidden><button type="button" id="composer-show" class="mini-btn" title="Mostrar a barra de escrever (Cmd+B mostra tudo)">⌃ Escrever</button></div>
+  <div id="composer-mini" class="composer-mini" hidden><button type="button" id="composer-show" class="mini-btn" title="Mostrar a barra de escrever (Cmd+B mostra tudo)"><span data-icone="chevron-up" data-icone-tam="14"></span><span>Escrever</span></button></div>
 
   <dialog id="cl-dialog">
     <div class="wa-box">
@@ -398,6 +398,8 @@
         <summary>Texto e desempenho <span class="sum-hint" id="texto-sum">corretor ortográfico e aceleração por hardware</span></summary>
         <label class="switch switch-row"><input id="corretor-ortografico" type="checkbox" /><span class="track"></span><span class="switch-label">Corrigir a ortografia enquanto eu digito</span></label>
         <p class="hint">O erro fica sublinhado e o botão direito mostra as sugestões e "Adicionar ao dicionário". O idioma é o do seu Mac. Campos de endereço, código e chave continuam de fora. Vale nas janelas abertas a partir de agora.</p>
+        <label class="switch switch-row"><input id="recursos-avancados" type="checkbox" /><span class="track"></span><span class="switch-label">Mostrar recursos avançados</span></label>
+        <p class="hint">Ligado, a janela mostra também a versão do app, o modelo de cada conversa e a linha de uso embaixo. Desligado, fica só o essencial; avisos de limite continuam aparecendo.</p>
         <label class="switch switch-row"><input id="aceleracao-hardware" type="checkbox" /><span class="track"></span><span class="switch-label">Usar aceleração por hardware</span></label>
         <p class="hint">Deixe ligada. Desligue só se a janela piscar, rasgar ou ficar preta neste Mac: sem aceleração o app fica menos fluido e gasta mais bateria. <strong>Só vale depois de fechar e abrir o app.</strong></p>
       </details>

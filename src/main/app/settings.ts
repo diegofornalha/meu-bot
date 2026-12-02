@@ -8,7 +8,7 @@ import { clampZoom } from "./zoom-core";
 import {
   defaultSettings, emptyWorkspaces, isAbaFixa, isBackendModel, isBudget, isEvery, isOnboarding, isPort, isTheme, isValidHost, normalizeNavWorkspaces, normalizeSettings,
   type SettingsFile,
- normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem } from "./settings-normalize";
+ normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem, ehDeAntesDaVistaSimples } from "./settings-normalize";
 import { compareVersions } from "../atualizacao/updater-core";
 
 export { isBackendModel, isValidHost } from "./settings-normalize";
@@ -47,7 +47,10 @@ export function loadSettings(): void {
     const raw: unknown = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
     const restaurado = restaurarDepoisDeVoltar(raw);
     file = normalizeSettings(restaurado);
-    if (restaurado !== raw) persist();
+    // Arquivo de antes da vista simples é de quem já usava o app com tudo à vista: segue assim, e a escolha fica gravada.
+    const semChave = ehDeAntesDaVistaSimples(restaurado);
+    if (semChave) file.recursosAvancados = true;
+    if (restaurado !== raw || semChave) persist();
   } catch {
     // Instalação nova (nem há settings.json): o controle externo (MCP) já nasce ligado, só em 127.0.0.1 e com token.
     // Quem já tinha o app (arquivo existe, com ou sem a chave) segue com o que está gravado, que é desligado.
@@ -250,6 +253,7 @@ export const settingsView = (host?: string): SettingsView => ({
   atualizarOcioso: file.atualizarOcioso,
   corretorOrtografico: file.corretorOrtografico,
   notificacaoSom: file.notificacaoSom,
+  recursosAvancados: file.recursosAvancados,
   aceleracaoHardware: file.aceleracaoHardware,
   depuracao: file.depuracao,
   instagramavel: file.instagramavel,
@@ -316,6 +320,7 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.atualizarOcioso !== undefined) file.atualizarOcioso = update.atualizarOcioso === true;
   if (update.corretorOrtografico !== undefined) file.corretorOrtografico = update.corretorOrtografico === true;
   if (update.notificacaoSom !== undefined) file.notificacaoSom = update.notificacaoSom === true;
+  if (update.recursosAvancados !== undefined) file.recursosAvancados = update.recursosAvancados === true;
   if (update.aceleracaoHardware !== undefined) file.aceleracaoHardware = update.aceleracaoHardware === true;
   if (update.modulosRepo !== undefined) {
     const url = typeof update.modulosRepo === "string" ? update.modulosRepo.trim() : "";

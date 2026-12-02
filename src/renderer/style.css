@@ -2,7 +2,9 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: var(--bg); color: var(--fg);
+  /* A janela é uma moldura (--frame) com o conteúdo num cartão embutido (.body); as faixas de cima e de baixo ficam
+     direto na moldura, sem linha de separação: quem separa é o degrau de fundo. */
+  background: var(--frame); color: var(--fg);
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   /* Linhas fixas por elemento: uma faixa escondida vira linha de altura zero, em vez de empurrar o 1fr para a
      faixa errada (com a barra recolhida e a update-bar visível, a update-bar ficava com o 1fr). */
@@ -25,12 +27,12 @@ body {
 .dep-feed { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .depuracao-bar.dep-travado { background: color-mix(in srgb, var(--bad) 22%, var(--card)); color: var(--fg); }
 .depuracao-bar.dep-travado .dep-saude { color: var(--bad); font-weight: 600; }
-.ctx-line { font-size: 11px; color: var(--muted); padding: 2px 16px 0; background: var(--card); border-top: 1px solid var(--line); }
+.ctx-line { font-size: 11px; color: var(--muted); padding: 4px 18px 0; }
 .ctx-line[hidden] { display: none; }
 dialog h3 { margin: 8px 0 0; font-size: 14px; }
 dialog textarea { font: inherit; font-size: 13px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); resize: vertical; }
 .count { font-size: 11px; color: var(--muted); float: right; }
-.body { display: flex; min-height: 0; position: relative; }
+.body { display: flex; min-height: 0; position: relative; margin: 0 var(--s-1); border: 1px solid var(--line); border-radius: var(--r-4); overflow: hidden; background: var(--bg); }
 /* Janela estreita: a lateral some sozinha (renderer) e Cmd+B a mostra por cima do conteúdo até o clique fora. */
 body.narrow .sidebar.peek:not([hidden]) { position: absolute; inset: 0 auto 0 0; z-index: 40; box-shadow: 6px 0 18px rgba(0, 0, 0, 0.18); }
 .content { flex: 1; min-width: 0; display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 0 0; min-height: 0; }
@@ -59,9 +61,13 @@ body.dragging webview, body.dragging .term-box, body.dragging iframe { pointer-e
   display: flex; align-items: center; gap: 10px;
   /* Os semáforos do macOS são nativos e não acompanham o zoom da janela: a folga à esquerda e a altura mínima são
      divididas pelo fator (--zoom-factor vem do renderer; 1 = 100%), como a barra de título do Cursor faz. */
-  padding: 10px 14px 10px calc(86px / var(--zoom-factor, 1)); min-height: calc(40px / var(--zoom-factor, 1));
-  border-bottom: 1px solid var(--line); background: var(--card); position: relative;
+  padding: 0 10px 0 calc(86px / var(--zoom-factor, 1)); height: max(40px, calc(40px / var(--zoom-factor, 1)));
+  position: relative;
 }
+/* Botões da barra: altura de apoio, sem moldura até o mouse chegar; ícone e nome lado a lado. */
+.topbar .btn { display: inline-flex; align-items: center; gap: 6px; height: var(--h-1); padding: 0 10px; border-color: transparent; border-radius: var(--r-2); color: var(--fg-2); font-size: var(--t-2); }
+.topbar .btn:hover { background: var(--control-hover); color: var(--fg); }
+.topbar .btn.mini-btn { padding: 0 6px; color: var(--muted); }
 /* Fora do macOS (caps.semaforoNaBarra falso) a janela usa a moldura do sistema: a barra não guarda a folga dos semáforos. */
 .sem-semaforo .topbar { padding-left: 14px; }
 .sem-semaforo .topbar-mini { padding-left: 10px; }
@@ -70,7 +76,6 @@ body.dragging webview, body.dragging .term-box, body.dragging iframe { pointer-e
 @media (max-width: 560px) { .topbar #btn-palette { display: none !important; } }
 .drag-region { position: absolute; inset: 0; -webkit-app-region: drag; }
 .topbar > *:not(.drag-region) { position: relative; -webkit-app-region: no-drag; }
-.topbar { border-top: 3px solid var(--host-accent, var(--accent)); }
 /* Nome da máquina da janela, com a bolinha na cor dela; continua servindo para arrastar a janela. */
 .topbar .topbar-host { -webkit-app-region: drag; font-size: 12px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 45%; }
 .topbar .topbar-host::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--host-accent, var(--accent)); }
@@ -93,21 +98,23 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 .btn-bad { border-color: var(--bad); color: var(--bad); }
 
 /* Altura fixa: com ou sem aba (e durante o renomear) a linha mede sempre o mesmo. */
-.tabs-row { display: flex; align-items: stretch; background: var(--card); min-width: 0; height: 40px; flex: none; }
-.tabs-menu-cell { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 8px; border-bottom: 1px solid var(--line); flex: none; }
-.tabs-menu { width: 26px; height: 26px; padding: 0; font-size: 14px; line-height: 1; border-radius: 7px; }
+.tabs-row { display: flex; align-items: stretch; min-width: 0; height: 40px; flex: none; }
+.tabs-menu-cell { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 8px; flex: none; }
+.tabs-menu { display: inline-grid; place-items: center; width: var(--h-1); height: var(--h-1); padding: 0; line-height: 1; border-radius: var(--r-2); border-color: transparent; color: var(--muted); }
+.tabs-menu:hover { background: var(--control-hover); color: var(--fg); }
 /* Sem nenhuma aba de conversa, o + fica ao lado do ☰, gêmeo dele: mesmo quadrado, só o glifo na cor de destaque. */
 .tabs-plus { font-size: 16px; font-weight: 600; color: var(--accent); }
 .tabs-plus:hover { background: var(--card); color: var(--fg); }
 .tabs-plus[hidden] { display: none; }
-.tabs { flex: 1; min-width: 0; display: flex; gap: 4px; padding: 6px 10px 0; border-bottom: 1px solid var(--line); background: var(--card); overflow-x: auto; scrollbar-width: none; }
+.tabs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 4px; overflow-x: auto; scrollbar-width: none; }
 .tab {
   display: flex; align-items: center; gap: 6px; max-width: 240px; padding: 0 8px 0 12px;
-  border: 1px solid var(--line); border-bottom: none; border-radius: 10px 10px 0 0; background: var(--bg);
+  height: var(--h-1); flex: none; border: 0; border-radius: var(--r-2); background: transparent;
   color: var(--muted); font-size: 13px; cursor: pointer; user-select: none; white-space: nowrap;
 }
 .tab.dragging { opacity: .4; }
-.tab.active { background: var(--card); color: var(--fg); margin-bottom: -1px; border-bottom: 1px solid var(--card); }
+.tab:hover { background: var(--control-hover); }
+.tab.active { background: var(--card); color: var(--fg); box-shadow: var(--sombra-1); }
 .tab-title { overflow: hidden; text-overflow: ellipsis; }
 .tab-model { font: 10px var(--mono); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); flex: none; }
 .tab-rename { font: inherit; width: 160px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--card); color: var(--fg); outline: none; }
@@ -123,9 +130,9 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 .panels { overflow: hidden; position: relative; }
 
 /* Lista lateral */
-.sidebar { width: 260px; flex: none; border-right: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; min-height: 0; }
+.sidebar { width: 260px; flex: none; background: var(--card); display: flex; flex-direction: column; min-height: 0; }
 .sidebar[hidden] { display: none; }
-.sidebar-head { padding: 8px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); }
+.sidebar-head { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
 .sidebar-head input[type="search"] { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
 /* Nas Configurações o interruptor fica numa linha própria, com o rótulo no tamanho do formulário. */
 .switch-row { display: flex; font-size: 12px; position: relative; }
@@ -208,17 +215,19 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 .code-block pre { margin: 0; padding: 10px 12px; overflow-x: auto; }
 .code-block pre code.hljs { padding: 0; background: transparent; }
 
-.composer { display: flex; gap: 10px; padding: 16px 14px 12px; border-top: 1px solid var(--line); background: var(--card); align-items: stretch; position: relative; }
+.composer { display: flex; gap: 10px; padding: 14px 12px 12px; align-items: stretch; position: relative; }
 /* Alça centralizada no alto da barra, como a de uma gaveta; discreta até o mouse chegar. */
 .composer-toggle { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font: 13px/1 inherit; padding: 0 14px; color: var(--muted); background: transparent; border: none; border-radius: 0 0 8px 8px; cursor: pointer; opacity: .55; }
 .composer-toggle:hover { opacity: 1; color: var(--fg); background: var(--bg); }
 body.composer-hidden .composer { display: none; }
-.composer-mini { display: flex; justify-content: center; padding: 1px 0; border-top: 1px solid var(--line); background: var(--card); }
+.composer-mini { display: flex; justify-content: center; padding: 2px 0 4px; }
+.composer-mini .mini-btn { display: inline-flex; align-items: center; gap: 4px; }
 .composer-mini[hidden] { display: none; }
 .composer textarea {
-  flex: 1; min-width: 0; resize: none; font: inherit; font-size: var(--chat-font); padding: 8px 10px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--bg); color: var(--fg);
+  flex: 1; min-width: 0; resize: none; font: inherit; font-size: var(--chat-font); padding: 10px 14px; border-radius: var(--r-4);
+  border: 1px solid var(--line); background: var(--card); color: var(--fg);
 }
+.composer textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* Modo do agente e atalho da lista, um sobre o outro, à esquerda da caixa. */
 .composer-modos { display: flex; flex-direction: column; align-items: center; gap: 8px; flex: none; }
 /* Atalho da lista: o mesmo círculo, com o balão apagado no meu-bot e verde no WhatsApp. */
@@ -479,6 +488,8 @@ dialog .zoom-pct { min-width: 44px; text-align: center; font-variant-numeric: ta
 /* O nome da máquina desta janela, ao lado da seta: antes ficava sozinho na barra de cima, uma linha acima. */
 .atalhos-host { font-size: 12px; font-weight: 600; line-height: 16px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .atalhos-host:empty { display: none; }
+/* A cor da máquina desta janela: a mesma bolinha do nome na barra de cima (a faixa colorida do topo saiu). */
+.atalhos-host::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--host-accent, var(--accent)); }
 /* Recolhido, pendencia la dentro vira um ponto; numero viraria ruido numa faixa de 16px. */
 .atalhos-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .atalhos-dot[hidden] { display: none; }
@@ -576,7 +587,7 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 .cl-line .btn-small { padding: 2px 8px; font-size: 11px; }
 
 /* Rodapé da lista: interruptor discreto das arquivadas (saiu do topo para a lista ficar limpa). */
-.sidebar-foot { padding: 8px 10px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
+.sidebar-foot { padding: 8px 10px; display: flex; justify-content: flex-end; }
 /* Base da lista: nome do app e as pílulas de máquina, backend e túnel, empilhadas. */
 .sidebar-status { padding: 10px 12px 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .sidebar-status[hidden] { display: none; }
@@ -594,7 +605,7 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 
 /* Barra recolhida: faixa fina arrastável com o nome da máquina e o estado do túnel. Cmd+Shift+B alterna. */
 body.topbar-hidden .topbar { display: none; }
-.topbar-mini { display: flex; align-items: center; gap: 8px; height: max(30px, calc(28px / var(--zoom-factor, 1))); padding: 0 10px 0 calc(86px / var(--zoom-factor, 1)); background: var(--card); border-bottom: 1px solid var(--line); border-top: 3px solid var(--host-accent, var(--accent)); position: relative; }
+.topbar-mini { display: flex; align-items: center; gap: 8px; height: max(30px, calc(28px / var(--zoom-factor, 1))); padding: 0 10px 0 calc(86px / var(--zoom-factor, 1)); position: relative; }
 .topbar-mini[hidden] { display: none; }
 .topbar-mini > *:not(.drag-region) { position: relative; -webkit-app-region: no-drag; }
 .mini-text { font-size: 11px; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1412,3 +1423,8 @@ body.pagina-unica #sidebar, body.pagina-unica .composer, body.pagina-unica #comp
 body.pagina-unica .tabs-menu-cell, body.pagina-unica .tab-pin, body.pagina-unica .tab.fixada .tab-close,
 body.pagina-unica #rest, body.pagina-unica #tour-welcome, body.pagina-unica #onboard { display: none !important; }
 body.pagina-unica:not(.pagina-unica-abas) .tabs-row { display: none; }
+
+/* Vista simples (Configurações › "Mostrar recursos avançados" desligado; instalação nova nasce assim): some o que só
+   serve a quem dá suporte ou programa. O admin nunca fica nela, e um aviso de limite na linha de uso continua aparecendo. */
+body.simples:not(.admin-mode) .app-version, body.simples:not(.admin-mode) #update-check-dot, body.simples:not(.admin-mode) .tab-model,
+body.simples:not(.admin-mode) .ctx-line:not(:has(.seg-warn, .seg-bad)) { display: none !important; }
