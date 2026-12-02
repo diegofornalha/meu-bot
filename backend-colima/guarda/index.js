@@ -2,6 +2,8 @@
  * meu-bot-guarda: plugin do OpenClaw que roda no gateway da máquina (24 h, sem depender do app).
  * 1. Notas operacionais do OpenClaw ("↪️ Model Fallback…", "↪️ Retried on…") nunca vão ao contato do WhatsApp:
  *    o hook `message_sending` cancela a entrega (o estado de fallback do OpenClaw continua; só a linha não sai).
+ *    Os avisos de erro ("⚠️ API provider returned a billing error…") saem só para o dono, na conversa dele consigo
+ *    mesmo, reescritos em português.
  * 2. Loop bot-com-bot: `message_received` abre um ciclo, `message_sending` fecha; no 3º ciclo suspeito
  *    (regras.mjs) cancela a resposta, aplica sendPolicy "deny" na sessão (a mesma pausa manual do meu-bot,
  *    que a lista do app mostra como "pausado") e injeta a nota ao agente, como a pausa manual faz.
@@ -17,7 +19,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { GroupBrake, GRUPO_PADRAO, LoopTracker, autoPauseNoteText, closureVerdict, isOperationalNotice, loopVerdict } from "./regras.mjs";
+import { GroupBrake, GRUPO_PADRAO, LoopTracker, autoPauseNoteText, closureVerdict, isOperationalNotice, loopVerdict, ownerNotice } from "./regras.mjs";
 import * as memoria from "./memoria.mjs";
 import * as sugestoes from "./sugestoes.mjs";
 
@@ -104,6 +106,12 @@ export default {
       if (ctx.channelId !== "whatsapp") return;
       const text = event.content ?? "";
       if (isOperationalNotice(text)) {
+        // O dono, na conversa consigo mesmo, recebe o erro em português (regras.mjs, ownerNotice); o contato, nada.
+        const aviso = ownerNotice(text), dono = donoDoNumero();
+        if (aviso !== null && dono !== null && telefone(event.to) === dono) {
+          logger.info(`${PLUGIN_ID}: aviso de erro reescrito para o dono: ${text.slice(0, 80)}`);
+          return { content: aviso };
+        }
         logger.info(`${PLUGIN_ID}: nota operacional não entregue a ${event.to}: ${text.slice(0, 80)}`);
         return { cancel: true, cancelReason: `${PLUGIN_ID}: nota operacional do OpenClaw` };
       }

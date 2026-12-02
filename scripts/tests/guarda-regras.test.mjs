@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GroupBrake, LoopTracker, autoPauseNoteText, closureVerdict, isFarewell, isOperationalNotice, loopVerdict, normalize, similarity, transcriptPairs } from "../../backend-colima/guarda/regras.mjs";
+import { GroupBrake, LoopTracker, autoPauseNoteText, closureVerdict, isFarewell, isOperationalNotice, loopVerdict, normalize, ownerNotice, similarity, transcriptPairs } from "../../backend-colima/guarda/regras.mjs";
 
 test("nota operacional: só as linhas do OpenClaw, não fala parecida do agente", () => {
   assert.equal(isOperationalNotice("↪️ Model Fallback: grok/grok-4.7 (selected anthropic/claude-opus-5-5; empty response)"), true);
@@ -132,4 +132,17 @@ test("GroupBrake: respostas espaçadas não freiam; repetição (despedidas) fre
   const c = new GroupBrake({ maxRespostas: 2, janelaMs: 60_000 });
   c.sending("g", "um assunto", 0); c.sending("g", "outro assunto bem diferente", 1);
   assert.equal(c.sending("g", "terceiro tema qualquer", 2).motivo, "mais de 2 respostas em 1 min");
+});
+
+test("aviso de erro ao dono: em português para os erros conhecidos, null para o resto", () => {
+  const cobranca = "⚠️ API provider returned a billing error — your API key has run out of credits or has an insufficient balance. Check your provider's billing dashboard and top up or switch to a different API key.";
+  assert.match(ownerNotice(cobranca), /sem créditos/);
+  assert.match(ownerNotice("⚠️ Anthropic returned a billing error — your API key has run out of credits or has an insufficient balance. Check your Anthropic billing dashboard and top up or switch to a different API key."), /sem créditos/);
+  assert.match(ownerNotice("⚠️ API rate limit reached. Please try again later."), /limite de uso/);
+  assert.match(ownerNotice("⚠️ All models are temporarily rate-limited. Please try again in a few minutes."), /limite de uso/);
+  assert.match(ownerNotice("⚠️ Agent failed before reply: All models failed (2): anthropic/claude-opus-4-8: Provider anthropic is in cooldown (suspending lanes) (billing).\nLogs: openclaw logs --follow"), /sem créditos/);
+  assert.match(ownerNotice("⚠️ Agent couldn't generate a response. Please try again."), /problema técnico/);
+  assert.match(ownerNotice("LLM request failed: network connection error."), /problema técnico/);
+  assert.match(ownerNotice("⚠️ Context is too large and auto-compaction could not recover this turn."), /\/new/);
+  for (const t of ["↪️ Model Fallback: grok/grok-4.7 (selected anthropic/claude-opus-5-5; rate limit)", "NO_REPLY", "⚠️ /allowlist add|remove requires scope dm or group.", "A fatura venceu e o cartão ficou sem créditos, Ana.", undefined]) assert.equal(ownerNotice(t), null, String(t));
 });
