@@ -6,7 +6,7 @@
  * para ela aparecer no console da pessoa como "licença do admin": não emite licença nem ocupa vaga. Tudo fica na auditoria.
  */
 import type { Env, TipoVenda } from "../tipos.js";
-import { apagarConta, atribuirMaquina, desatribuirMaquina, contaAtribuidaDaMaquina, limiteDeDevicesComExtras, contaPorEmail, maquinaPorId, montarContaApi, assinaturasOcultas, ativarDevice, atenderPedido, auditoriaAdmin, zerarAuditoria, marcarVendaOculta, papelAdmin,  auditar, contaPorId, contarSupers, devicesDaConta, gravarCortesia, gravarLicenca, licencaGravada, removerDevice, gravarPerfil, gravarProvedor, removerPerfil, revogarSessoesDaConta, visaoAdmin } from "../db.js";
+import { apagarConta, diagnosticosDoDevice, atribuirMaquina, desatribuirMaquina, contaAtribuidaDaMaquina, limiteDeDevicesComExtras, contaPorEmail, maquinaPorId, montarContaApi, assinaturasOcultas, ativarDevice, atenderPedido, auditoriaAdmin, zerarAuditoria, marcarVendaOculta, papelAdmin,  auditar, contaPorId, contarSupers, devicesDaConta, gravarCortesia, gravarLicenca, licencaGravada, removerDevice, gravarPerfil, gravarProvedor, removerPerfil, revogarSessoesDaConta, visaoAdmin } from "../db.js";
 import { consultarFirebase, definirSenhaFirebase } from "../firebase-admin.js";
 import { DEVICE_ID_RE, UUID_RE, decidirLiberarDevice, ehAdminInicial, validaBusca, validaEmail, validaPapel, validaPatchLicenca, validaSenhaNova, type PatchLicenca } from "../sessao-core.js";
 import { CORTESIA_DIAS_PADRAO, validaFimCortesia, validaMotivo } from "../cortesia-core.js";
@@ -121,6 +121,12 @@ export async function deleteDevice(auth: Autenticado, env: Env, id: string, devi
   if (!(await removerDevice(env.DB, id, deviceId))) return json({ erro: "device não existe nesta conta" }, 404);
   await auditar(env.DB, auth.conta.email, "device.removido", id, deviceId);
   return json({ ok: true });
+}
+/** `GET /admin/contas/:id/devices/:device/diagnostico`: o que o app daquele computador mandou por último, um por app. */
+export async function getDiagnosticoDoDevice(auth: Autenticado, env: Env, id: string, deviceId: string): Promise<Response> {
+  if (auth.claims.adm === null) return json({ erro: "só admin" }, 403);
+  if (!DEVICE_ID_RE.test(deviceId)) return json({ erro: "id do device fora do formato" }, 400);
+  return json({ diagnosticos: await diagnosticosDoDevice(env.DB, id, deviceId) });
 }
 /** `POST /admin/contas/:id/senha`: manda à pessoa o e-mail de criar/redefinir senha (o mesmo de "Esqueci a senha"). */
 export async function postAdminSenha(auth: Autenticado, env: Env, id: string): Promise<Response> {

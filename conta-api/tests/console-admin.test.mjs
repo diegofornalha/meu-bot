@@ -1,7 +1,7 @@
 // Painel do admin no console (public/console/admin-core.js): quando a lista é relida e o que o aviso diz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ABAS_SISTEMA, contaDoCaminho, VISAO_VELHA_MS, contarPorSistema, naAba, rotuloSistema, sistemaDoDevice, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha } from "../public/console/admin-core.js";
+import { ABAS_SISTEMA, contaDoCaminho, VISAO_VELHA_MS, contarPorSistema, naAba, rotuloSistema, sistemaDoDevice, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, ROTULO_WSL, blocosDoDiagnostico, comProblema, seloDiagnostico } from "../public/console/admin-core.js";
 
 test("só o 404 de uma ação do admin pede a releitura da lista", () => {
   assert.equal(pedeReleitura(404), true);
@@ -82,4 +82,33 @@ test("ficha pelo endereço: /account/plan/<id> dá o id da conta; o resto não",
   assert.equal(contaDoCaminho(`/account/plan/${id}`), id);
   assert.equal(contaDoCaminho(`/account/plan/${id}/`), id);
   for (const p of ["/account/plan", "/account/plan/", "/account/devices/" + id, `/account/plan/${id}/x`, "/account/plan/a?b", "/account/plan/" + "a".repeat(41), null]) assert.equal(contaDoCaminho(p), null, String(p));
+});
+
+test("diagnóstico do device: o selo diz primeiro o que impede o Este Windows, depois os erros", () => {
+  assert.deepEqual(seloDiagnostico(null), { texto: "sem diagnóstico", tom: "" });
+  assert.deepEqual(seloDiagnostico(undefined), { texto: "sem diagnóstico", tom: "" });
+  assert.deepEqual(seloDiagnostico({ wsl: "sem-sshd", preparoOk: false, erros: 3 }), { texto: "Este Windows: falta preparar o Ubuntu", tom: "mau" });
+  assert.deepEqual(seloDiagnostico({ wsl: "novo-estado", preparoOk: null, erros: 0 }), { texto: "Este Windows: novo-estado", tom: "mau" });
+  assert.deepEqual(seloDiagnostico({ wsl: "pronto", preparoOk: false, erros: 0 }), { texto: "Este Windows: o preparo falhou", tom: "mau" });
+  assert.deepEqual(seloDiagnostico({ wsl: null, preparoOk: null, erros: 1 }), { texto: "1 erro no log", tom: "aviso" });
+  assert.deepEqual(seloDiagnostico({ wsl: "pronto", preparoOk: true, erros: 4 }), { texto: "4 erros no log", tom: "aviso" });
+  assert.deepEqual(seloDiagnostico({ wsl: null, preparoOk: null, erros: 0 }), { texto: "em ordem", tom: "ok" });
+  // Erro no log sozinho não é "com problema": todo app tem linhas de erro; o que pede ajuda é o Este Windows parado.
+  assert.deepEqual([null, { wsl: null, erros: 9 }, { wsl: "pronto", preparoOk: true, erros: 0 }, { wsl: "sem-wsl", erros: 0 }, { wsl: "pronto", preparoOk: false, erros: 0 }].map(comProblema), [false, false, false, true, true]);
+  assert.equal(Object.keys(ROTULO_WSL).length, 6);
+});
+
+test("diagnóstico do device: o painel sai em blocos de texto, com o Este Windows só quando veio", () => {
+  const c = { v: 1, app: "meu-bot-staging", versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: { estado: "sem-sshd", texto: "Falta preparar", preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", em: null, log: ["l1", "l2"] } }, atualizacao: "1.3.0-staging.11 baixada", erros: ["e1"] };
+  assert.deepEqual(blocosDoDiagnostico(c, "02/12, 03:00"), [
+    { titulo: "Computador", linhas: ["meu-bot-staging 1.3.0-staging.10 · commit abc1234 · release", "Windows 10.0.26100 · x64", "recebido em 02/12, 03:00", "atualização: 1.3.0-staging.11 baixada"] },
+    { titulo: "Este Windows", linhas: ["falta preparar o Ubuntu · Falta preparar", 'último preparo: parou em "sem-sshd" · apt falhou', "l1", "l2"] },
+    { titulo: "Erros no log (1)", linhas: ["e1"] },
+  ]);
+  const mac = blocosDoDiagnostico({ ...c, plataforma: "darwin", wsl: null, atualizacao: null, erros: [], empacotado: false });
+  assert.deepEqual(mac.map((b) => b.titulo), ["Computador", "Erros no log"]);
+  assert.equal(mac[0].linhas[0].endsWith("· não empacotado"), true);
+  assert.deepEqual(mac[1].linhas, ["nenhum nas últimas linhas"]);
+  assert.deepEqual(blocosDoDiagnostico({ ...c, wsl: { estado: "pronto", texto: "", preparo: null } })[1].linhas, ["pronto", "o preparo ainda não rodou neste computador"]);
+  assert.equal(blocosDoDiagnostico(null).length, 1);
 });

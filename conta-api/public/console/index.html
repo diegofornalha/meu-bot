@@ -96,7 +96,7 @@
         <div class="painel">
           <details class="recolhido"><summary>Dados de uso do produto</summary>
           <label class="toggle"><input type="checkbox" id="pf-dados-uso"><span>Guardar na conta o nome, o usuário e a versão dos apps de cada Mac onde eu entro</span></label>
-          <p class="sub">Desligado, a conta guarda só o id e o status de cada device (nem o nome do Mac, nem quando foi visto): o admin vê "device" e o status, e a lista de Devices fica sem nome. O que já estava guardado é apagado na hora. Isso vale para o que a conta guarda sobre seus Macs; o que a máquina (VM) registra para funcionar não muda.</p>
+          <p class="sub">Desligado, a conta guarda só o id e o status de cada device (nem o nome do Mac, nem quando foi visto): o admin vê "device" e o status, e a lista de Devices fica sem nome. Ligado, o app também manda de tempos em tempos um diagnóstico do computador (versão do app e do sistema, como está o preparo do "Este Windows" e os últimos erros do log do app), que o suporte lê para ajudar você; desligado, ele não é enviado. O que já estava guardado é apagado na hora. Isso vale para o que a conta guarda sobre seus Macs; o que a máquina (VM) registra para funcionar não muda.</p>
           </details>
         </div>
 
@@ -122,7 +122,7 @@
         <div class="admin" id="ad-devices" hidden>
           <h2>Devices de todas as contas <span class="selo">admin</span></h2>
           <nav class="abas" id="ad-devices-abas" aria-label="Devices por sistema"></nav>
-          <div class="painel tabela-rolagem"><table class="tabela" id="ad-devices-tabela"><thead><tr><th>Conta</th><th title="Devices ativos da conta / limite do plano">Limite</th><th>Device</th><th>Usuário</th><th>Apps</th><th>Status</th><th>Visto</th><th></th></tr></thead><tbody></tbody></table></div>
+          <div class="painel tabela-rolagem"><table class="tabela" id="ad-devices-tabela"><thead><tr><th>Conta</th><th title="Devices ativos da conta / limite do plano">Limite</th><th>Device</th><th>Usuário</th><th>Apps</th><th>Status</th><th title="O que o app deste computador contou por último">Diagnóstico</th><th>Visto</th><th></th></tr></thead><tbody></tbody></table></div>
           <p class="sub">As abas separam os computadores por sistema (Mac, Windows e Linux de mesa; a VPS do agente é máquina, não device). "Liberar" ativa um device pendente; se a conta já está no limite, o botão oferece subir o limite junto. "Remover" tira o device da conta e abre a vaga: o app daquele computador precisa entrar de novo.</p>
         </div>
       </section>
