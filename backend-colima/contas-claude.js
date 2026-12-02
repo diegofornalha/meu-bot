@@ -450,4 +450,25 @@ function pareceDeslogado(texto) {
     || /authentication_failed|failed to authenticate|invalid.*(oauth|token)|login expired|oauth (session|token) (has )?expired|could not be refreshed/i.test(t);
 }
 
-module.exports = { abrir, analisarRateLimit, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, ESTRATEGIAS, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S };
+/** Global sem login: de quanto em quanto o backend do usuário tenta o global de novo (o admin pode ter entrado). */
+const GLOBAL_SEM_LOGIN_ESPERA_S = 10 * 60;
+/**
+ * O erro que a CLI devolveu é a recusa do Claude Code Global (claude-global.js)? O intermediário responde um 429 com
+ * os cabeçalhos de limite, mas o Claude Code 2.1.312 não emite mais o rate_limit_event rejeitado para ele: mostra
+ * "API Error: Server is temporarily limiting requests (not your usage limit) · <mensagem do intermediário>" e o turno
+ * caía como cli_failed, direto no provedor de reserva, com a conta própria da pessoa logada e sem uso (1 dez 2026).
+ * Reconhece pelo texto do intermediário: {tipo: 'sem_login' | 'limite', resets (epoch s) | null}; null se não é dele.
+ * O "até HH:MM" é a hora local desta máquina (o intermediário roda nela); já passada, é a de amanhã.
+ */
+function analisarErroGlobal(texto, agoraMs = Date.now()) {
+  const t = String(texto || '');
+  if (/Claude Code Global está sem login/i.test(t)) return { tipo: 'sem_login', resets: Math.floor(agoraMs / 1000) + GLOBAL_SEM_LOGIN_ESPERA_S };
+  const m = /Claude Code Global está no limite(?: até (\d{2}):(\d{2}))?/i.exec(t);
+  if (m === null) return null;
+  if (m[1] === undefined) return { tipo: 'limite', resets: null };
+  const d = new Date(agoraMs); d.setHours(Number(m[1]), Number(m[2]), 59, 0);
+  if (d.getTime() <= agoraMs) d.setDate(d.getDate() + 1);
+  return { tipo: 'limite', resets: Math.floor(d.getTime() / 1000) };
+}
+
+module.exports = { abrir, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, ESTRATEGIAS, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };

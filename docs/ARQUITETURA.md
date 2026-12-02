@@ -65,7 +65,8 @@ Regras do renderer:
 - `backend-colima/` — o backend que roda em cada máquina (Node puro): `server.js` (rotas), `crm-*`
   (modelo puro + API) e o plugin `crm/`. O Financeiro não mora mais aqui: é o módulo Finanças, no repositório
   `meu-bot-finance` (issue #312). O Grok (xAI) também é um módulo: add-on `meu-bot-grok`, repositório privado
-  `diegofornalha/meu-bot-grok`. Como um módulo traz um motor de IA (`provedores.json`, `modulos.js › provedores`):
+  `diegofornalha/meu-bot-grok`. Os Vídeos também: add-on `meu-bot-video`, repositório privado `diegofornalha/meu-bot-video`,
+  que é o produto que o app derivado meu-bot-video-staging abre. Como um módulo traz um motor de IA (`provedores.json`, `modulos.js › provedores`):
   `docs/guia/meu-bot-diego.md` › "Motor de IA trazido por módulo".
 - `scripts/tests/` — um teste por módulo puro, importando de `dist/`.
 - `docs/guia/` — o diário técnico por assunto (índice em `docs/GUIA.md`). Mudança nova: uma seção datada no fim do guia

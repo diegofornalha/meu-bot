@@ -108,6 +108,10 @@ const ouvintesSaida = new Set<() => void>();
 /** Quem quer saber quando a sessão acaba (Sair, ou a API a derrubou): o main fecha as janelas e volta ao seletor. */
 export function aoSair(cb: () => void): void { ouvintesSaida.add(cb); }
 const saiu = (): void => { for (const cb of ouvintesSaida) { try { cb(); } catch (e) { log(`[conta] ao sair: ${e instanceof Error ? e.message : String(e)}`); } } };
+const ouvintesEntrada = new Set<() => void>();
+/** Quem quer saber quando o login conclui (a sessão acabou de ser gravada): um app soEsteMac abre a janela de Este Mac. */
+export function aoEntrar(cb: () => void): void { ouvintesEntrada.add(cb); }
+const entrou = (): void => { for (const cb of ouvintesEntrada) { try { cb(); } catch (e) { log(`[conta] ao entrar: ${e instanceof Error ? e.message : String(e)}`); } } };
 const ouvintesRetorno = new Set<() => void>();
 /** Qualquer retorno pelo esquema do app (login concluído ou "Abrir o meu-bot" clicado de novo): o main traz o app para a frente. */
 export function aoRetorno(cb: () => void): void { ouvintesRetorno.add(cb); }
@@ -196,6 +200,7 @@ async function trocarRetorno(r: Exclude<ReturnType<typeof parseRetornoAuth>, nul
   gravarSessao(s); gravarPendente(null); erro = null;
   log(`[conta] entrou: ${s.conta.email} (${s.conta.licenca.plan}, ${s.conta.devices.length} device(s))`);
   avisar();
+  entrou();
 }
 
 /** Token de acesso válido (renova pelo refresh quando perto de vencer); null = sem sessão (a tela mostra "Entrar"). */

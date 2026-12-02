@@ -74,6 +74,8 @@
       else if (a.dataset.ev === "falar_whatsapp") ga.evento("falar_whatsapp", { origem: a.dataset.origem || "home" });
       else if (a.dataset.ev === "baixar_windows") ga.evento("baixar_windows", { origem: a.dataset.origem || "baixar-windows" });
       else if (a.dataset.ev === "pagina_windows") ga.evento("pagina_windows", { origem: a.dataset.origem || "home" });
+      // Download pela página de um app (agentesgrok.com/<app>): evento próprio, para não contar como download do meu-bot.
+      else if (a.dataset.ev === "baixar_app") ga.evento("baixar_app", { app: a.dataset.app || "", origem: a.dataset.origem || "pagina-do-app" });
       else ga.evento("baixar_mac", { origem: a.dataset.origem || "home" });
     });
   }
@@ -134,6 +136,13 @@
       if (ld) { try { const j = JSON.parse(ld.textContent); j.softwareVersion = d.versao; if (d.publicadoEm) j.datePublished = d.publicadoEm.slice(0, 10); if (d.tamanho > 0) j.fileSize = mb(d.tamanho); ld.textContent = JSON.stringify(j); } catch { /* fica como está */ } }
     })
     .catch(() => linhaVersao(""));
+  // Páginas de download por app: quem tem data-download recebe a versão mais nova daquele app (ou o texto de data-vazio).
+  for (const el of document.querySelectorAll("[data-download]")) {
+    fetch(el.dataset.download, { headers: { accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { el.textContent = d && typeof d.versao === "string" ? ["Versão " + d.versao, data(d.publicadoEm), mb(d.tamanho)].filter(Boolean).join(" · ") : el.dataset.vazio || ""; })
+      .catch(() => { el.textContent = ""; });
+  }
   // /baixar-windows: a versão de teste mais nova que trouxe o instalador.
   const vw = $("versao-windows");
   if (vw) {

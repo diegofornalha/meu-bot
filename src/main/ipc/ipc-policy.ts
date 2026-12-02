@@ -77,7 +77,7 @@ export const CLIENT_CHANNELS = [
   // suporte, lado da pessoa
   "support:info", "support:set", "support:progress", "support:name", "support:deliver", "support:code", "support:share", "support:reset",
   // seletor
-  "picker:install", "picker:install-statusline", "picker:install-transcricao", "picker:install-claude", "picker:install-guarda", "picker:remove-host", "picker:rename-host",
+  "picker:install", "picker:install-statusline", "picker:install-transcricao", "picker:install-claude", "picker:instalar-prerequisitos-mac", "picker:install-guarda", "picker:remove-host", "picker:rename-host",
   "picker:open-direct", "picker:instagramavel", "picker:onboarding-done", "picker:claude-login", "picker:modo-gratis",
   // "Este Windows" (caps.hostWsl): o estado e o preparo da máquina Linux (WSL) deste PC
   "picker:wsl-estado", "picker:wsl-preparar",

@@ -12,8 +12,12 @@ import { ctx } from "../app/ctx.js";
 /** Começo do erro "sem backend" (src/main/maquina/tunnel.ts, SEM_BACKEND_MSG). */
 const SEM_BACKEND_RE = /^Esta máquina ainda não tem o backend do meu-bot/;
 
-/** null = ainda não se sabe; true = falta o backend nesta máquina. */
+/** Começo dos erros "falta o Node" e "falta o Claude Code" de este Mac (src/main/maquina/localBackend.ts). */
+const FALTA_NO_MAC_RE = /^(Node\.js|Claude Code) não encontrado neste Mac/;
+
+/** null = ainda não se sabe; true = falta o backend nesta máquina (em este Mac: falta o Node ou o Claude Code). */
 let falta: boolean | null = null;
+const noMac = (): boolean => ctx.windowHost === "local";
 let ocupado = false;
 let linhas: string[] = [];
 let recado: { text: string; bad: boolean } | null = null;
@@ -43,7 +47,7 @@ export async function conferirBackend(): Promise<void> {
 export function backendStatusVisto(st: BackendStatusEvent): void {
   if (st.host !== ctx.windowHost || !ctx.caps.install) return;
   const antes = falta;
-  if (st.semBackend === true) falta = true;
+  if (st.semBackend === true || (noMac() && st.state === "error" && FALTA_NO_MAC_RE.test(st.detail))) falta = true;
   else if (st.state === "ready") falta = false;
   if (falta !== antes) repintar();
 }
@@ -55,9 +59,11 @@ function desenhar(box: HTMLElement): void {
     box.append(el("p", "hint audio-ok", recado.text));
     return;
   }
-  box.append(el("strong", "", "Esta máquina ainda não tem o backend do meu-bot"));
-  box.append(el("p", "hint", "É ele que roda o Claude Code aqui e responde às suas mensagens. A instalação leva alguns minutos; depois é só seguir de onde parou."));
-  const b = el("button", "btn btn-primary btn-small", ocupado ? "Instalando…" : recado?.bad === true ? "Tentar de novo" : "Instalar backend");
+  box.append(el("strong", "", noMac() ? "Falta um programa neste Mac para o meu-bot responder" : "Esta máquina ainda não tem o backend do meu-bot"));
+  box.append(el("p", "hint", noMac()
+    ? "O meu-bot precisa do Node.js e do Claude Code neste Mac. O botão baixa o que falta para a sua pasta: leva alguns minutos e não pede senha de administrador."
+    : "É ele que roda o Claude Code aqui e responde às suas mensagens. A instalação leva alguns minutos; depois é só seguir de onde parou."));
+  const b = el("button", "btn btn-primary btn-small", ocupado ? "Instalando…" : recado?.bad === true ? "Tentar de novo" : noMac() ? "Instalar o que falta" : "Instalar backend");
   b.type = "button"; b.disabled = ocupado;
   b.addEventListener("click", () => { void instalar(); });
   box.append(b);
@@ -70,7 +76,7 @@ async function instalar(): Promise<void> {
   ocupado = true; linhas = []; recado = null; repintar();
   try {
     const r = await window.meuBot.installBackend();
-    if (r.ok) { falta = false; recado = { text: "✓ Backend instalado. Pode seguir: mande a mensagem de novo.", bad: false }; }
+    if (r.ok) { falta = false; recado = { text: noMac() ? "✓ Instalado. Mande a mensagem de novo; se o Claude Code pedir o login, o tutorial 1 mostra como entrar." : "✓ Backend instalado. Pode seguir: mande a mensagem de novo.", bad: false }; }
     else recado = { text: r.log.at(-1) ?? "a instalação falhou", bad: true };
   } catch (err) {
     recado = { text: ipcErrorText(err), bad: true };
@@ -91,7 +97,7 @@ export function renderBackendInstall(container: HTMLElement): void {
 
 /** Na conversa: quando a mensagem falhou por falta do backend, o cartão com o botão vai logo abaixo do erro. */
 export function offerBackendInstall(tab: Tab, text: string): void {
-  if (!SEM_BACKEND_RE.test(text) || !ctx.caps.install) return;
+  if (!(SEM_BACKEND_RE.test(text) || (noMac() && FALTA_NO_MAC_RE.test(text))) || !ctx.caps.install) return;
   falta = true;
   const box = el("div", "notice notice-warn backend-falta");
   montados.add(box);

@@ -1,7 +1,7 @@
 // Home: o asset do app da pessoa na release mais nova (meu-bot-<v>-arm64.zip), nunca o admin nem o .sig.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { escolherAsset, escolherStaging, escolherWindows } from "../dist/release-github.js";
+import { APPS_DO_SITE, appDoSite, downloadDoApp, escolherAsset, escolherStaging, escolherWindows, primeiroAsset } from "../dist/release-github.js";
 
 test("escolherAsset: pega meu-bot-<v>-arm64.zip e ignora admin, .sig e json", () => {
   const rel = { tag_name: "v0.78.4", published_at: "2026-11-05T01:05:09Z", assets: [
@@ -65,4 +65,40 @@ test("escolherWindows: o instalador x64 do meu-bot-staging na release de staging
   assert.equal(escolherWindows(null), null);
   // As escolhas do Mac não pegam o instalador do Windows.
   assert.equal(escolherStaging([{ assets: [z(exe)] }]), null);
+});
+
+// Páginas de download por app: cada app de APPS_DO_SITE acha só os próprios arquivos, no repositório dele.
+const asset = (name) => ({ name, browser_download_url: `u/${name}`, size: 10 });
+test("APPS_DO_SITE: o nome do arquivo de um app não casa com o de outro (estável, staging e dedicado)", () => {
+  const nomes = { "meu-bot": "meu-bot-1.3.0-arm64.dmg", "meu-bot-staging": "meu-bot-staging-1.3.0-staging.5-arm64.dmg", "meu-bot-video-staging": "meu-bot-video-staging-1.3.0-staging.5-arm64.zip" };
+  assert.deepEqual(APPS_DO_SITE.map((a) => a.slug).sort(), Object.keys(nomes).sort());
+  for (const a of APPS_DO_SITE) for (const [slug, nome] of Object.entries(nomes)) assert.equal(a.re.test(nome), a.slug === slug, `${a.slug} × ${nome}`);
+  // Nem com o admin, a assinatura ou o instalador do Windows.
+  for (const a of APPS_DO_SITE) for (const n of ["meu-bot-admin-1.3.0-arm64.zip", "meu-bot-1.3.0-arm64.zip.sig", "meu-bot-staging-1.3.0-staging.5-x64-setup.exe", "meu-bot-video-1.3.0-arm64.zip.sig"]) assert.equal(a.re.test(n), false, `${a.slug} × ${n}`);
+  assert.equal(appDoSite("meu-bot-video-staging").repo, "diegofornalha/meu-bot-video-app");
+  assert.equal(appDoSite("mac"), null); assert.equal(appDoSite("windows"), null);
+});
+
+test("primeiroAsset: a primeira release que traz o app, o .dmg antes do .zip, rascunho fora", () => {
+  const re = appDoSite("meu-bot-video-staging").re;
+  const releases = [
+    { draft: true, published_at: "2026-12-03T00:00:00Z", assets: [asset("meu-bot-video-staging-1.3.0-staging.9-arm64.zip")] },
+    { published_at: "2026-12-02T00:00:00Z", assets: [asset("outro-app-1.0.0-arm64.zip")] },
+    { published_at: "2026-12-01T00:00:00Z", assets: [asset("meu-bot-video-staging-1.3.0-staging.6-arm64.zip"), asset("meu-bot-video-staging-1.3.0-staging.6-arm64.zip.sig"), asset("meu-bot-video-staging-1.3.0-staging.6-arm64.dmg")] },
+  ];
+  const d = primeiroAsset(releases, re);
+  assert.equal(d.versao, "1.3.0-staging.6"); assert.equal(d.nome, "meu-bot-video-staging-1.3.0-staging.6-arm64.dmg"); assert.equal(d.publicadoEm, "2026-12-01T00:00:00Z");
+  assert.equal(primeiroAsset([], re), null); assert.equal(primeiroAsset(null, re), null);
+});
+
+test("downloadDoApp: o estável lê /releases/latest e o de teste /releases, cada um no repositório do app; sem release, null", async () => {
+  const pedidos = [];
+  const buscar = (corpo, ok = true) => async (u) => { pedidos.push(u); return { ok, json: async () => corpo }; };
+  const estavel = await downloadDoApp(appDoSite("meu-bot"), buscar({ published_at: "2026-11-30T00:00:00Z", assets: [asset("meu-bot-1.3.0-arm64.dmg"), asset("meu-bot-staging-1.3.0-staging.5-arm64.dmg")] }));
+  assert.equal(estavel.nome, "meu-bot-1.3.0-arm64.dmg");
+  const teste = await downloadDoApp(appDoSite("meu-bot-video-staging"), buscar([{ published_at: "2026-12-01T00:00:00Z", assets: [asset("meu-bot-video-staging-1.3.0-staging.6-arm64.zip")] }]));
+  assert.equal(teste.versao, "1.3.0-staging.6");
+  assert.deepEqual(pedidos, ["https://api.github.com/repos/diegofornalha/meu-bot/releases/latest", "https://api.github.com/repos/diegofornalha/meu-bot-video-app/releases?per_page=30"]);
+  assert.equal(await downloadDoApp(appDoSite("meu-bot-video-staging"), buscar({ message: "Not Found" }, false)), null);
+  assert.equal(await downloadDoApp(appDoSite("meu-bot-staging"), async () => { throw new Error("rede"); }), null);
 });
