@@ -59,10 +59,10 @@ function desenhar(box: HTMLElement): void {
     box.append(el("p", "hint audio-ok", recado.text));
     return;
   }
-  box.append(el("strong", "", noMac() ? "Falta um programa neste Mac para o meu-bot responder" : "Esta máquina ainda não tem o backend do meu-bot"));
+  box.append(el("strong", "", noMac() ? "Falta um programa neste Mac para o meu-bot responder" : "O seu bot ainda não está pronto neste computador"));
   box.append(el("p", "hint", noMac()
     ? "O meu-bot precisa do Node.js e do Claude Code neste Mac. O botão baixa o que falta para a sua pasta: leva alguns minutos e não pede senha de administrador."
-    : "É ele que roda o Claude Code aqui e responde às suas mensagens. A instalação leva alguns minutos; depois é só seguir de onde parou."));
+    : "Falta instalar o programa que responde às suas mensagens (o backend do meu-bot). Leva alguns minutos; depois é só seguir de onde parou."));
   const b = el("button", "btn btn-primary btn-small", ocupado ? "Instalando…" : recado?.bad === true ? "Tentar de novo" : noMac() ? "Instalar o que falta" : "Instalar backend");
   b.type = "button"; b.disabled = ocupado;
   b.addEventListener("click", () => { void instalar(); });

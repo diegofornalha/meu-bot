@@ -714,7 +714,9 @@ body.topbar-hidden .topbar { display: none; }
 .mode-item .name { font-weight: 600; font-size: 13px; }
 .mode-item .desc { grid-column: 2; font-size: 11px; color: var(--muted); }
 .mode-item.off { opacity: .45; cursor: default; }
-.mode-item.off .desc::after { content: " · não existe nesta máquina"; }
+.mode-item.off .desc::after { content: " · não disponível aqui"; }
+/* Vista simples: modo que este bot não oferece nem aparece (o modo grátis fica: é um convite a instalar). */
+body.simples:not(.admin-mode) .mode-item.off:not([data-modo="ollama-local"]) { display: none; }
 .mode-item.current .name { color: var(--accent); }
 /* Estado do WhatsApp: o que falta vem em linhas (uma por item). */
 .wa-status { white-space: pre-line; }

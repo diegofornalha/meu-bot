@@ -41,7 +41,7 @@ function ligarMenuConta(): void {
 }
 
 /**
- * A licença da conta na máquina desta janela: ela já a usa ("Tirar o Pro desta máquina", em dois toques), a conta tem
+ * A licença da conta na máquina desta janela: ela já a usa ("Tirar o Pro deste bot", em dois toques), a conta tem
  * o que levar ("Usar o meu Pro nesta máquina"), ou nada disso (só o que o admin gravou).
  */
 function blocoMaquina(c: ContaView, repintar: () => void): HTMLElement {
@@ -61,17 +61,17 @@ function blocoMaquina(c: ContaView, repintar: () => void): HTMLElement {
   if (ctx.license?.origem === "conta") {
     const frase = fraseDaLicencaDaConta(onde, ctx.license.avisoRenovacao);
     box.append(el("p", "hint", `${frase.alerta ? "⚠ " : ""}${frase.texto}`));
-    const tirar = el("button", "btn btn-ghost btn-small", "Tirar o Pro desta máquina"); tirar.type = "button";
+    const tirar = el("button", "btn btn-ghost btn-small", "Tirar o Pro deste bot"); tirar.type = "button";
     tirar.addEventListener("click", () => {
-      if (tirar.dataset.confirma !== "1") { tirar.dataset.confirma = "1"; tirar.textContent = "Toque de novo para tirar"; setTimeout(() => { if (tirar.isConnected && !tirar.disabled) { delete tirar.dataset.confirma; tirar.textContent = "Tirar o Pro desta máquina"; } }, 5000); return; }
+      if (tirar.dataset.confirma !== "1") { tirar.dataset.confirma = "1"; tirar.textContent = "Toque de novo para tirar"; setTimeout(() => { if (tirar.isConnected && !tirar.disabled) { delete tirar.dataset.confirma; tirar.textContent = "Tirar o Pro deste bot"; } }, 5000); return; }
       rodar(tirar, "Tirando…", () => window.meuBot.planoTirarDaConta());
     });
     acoes.append(tirar);
   } else if (c.conta !== null && caminhoDoPlano({ remoto: true, conta: c.conta.licenca, maquinaLimite: c.conta.maquinaLimite, origem: ctx.license?.origem }) === "usar-da-conta") {
     const vagas = c.conta.maquinaLimite ?? 1;
-    box.append(el("p", "hint", `A sua conta tem uma licença que ${onde} ainda não usa. Ela vale em ${vagas === 1 ? "uma máquina por vez" : `${vagas} máquinas ao mesmo tempo`}.`));
-    const usar = el("button", "btn btn-primary btn-small", c.conta.licenca.plan === "pro" ? "Usar o meu Pro nesta máquina" : "Usar a minha assinatura nesta máquina"); usar.type = "button";
-    usar.addEventListener("click", () => rodar(usar, "Aplicando nesta máquina…", () => window.meuBot.planoUsarDaConta()));
+    box.append(el("p", "hint", `A sua conta tem uma licença que ${onde} ainda não usa. Ela vale em ${vagas === 1 ? "um bot por vez" : `${vagas} bots ao mesmo tempo`}.`));
+    const usar = el("button", "btn btn-primary btn-small", c.conta.licenca.plan === "pro" ? "Usar o meu Pro neste bot" : "Usar a minha assinatura neste bot"); usar.type = "button";
+    usar.addEventListener("click", () => rodar(usar, "Aplicando…", () => window.meuBot.planoUsarDaConta()));
     acoes.append(usar);
   } else return box;
   box.append(acoes, nota);
@@ -92,9 +92,9 @@ export function blocoConta(): HTMLElement {
       sair.addEventListener("click", () => { sair.disabled = true; void window.meuBot.contaSair().then(mudou).catch((err: unknown) => { sair.disabled = false; box.append(el("p", "error", `Não consegui sair: ${ipcErrorText(err)}`)); }); });
       const acoes = el("div", "actions"); acoes.append(sair);
       const este = c.conta.devices.find((d) => d.este);
-      box.append(linha, el("p", "hint", `Plano da conta: ${c.conta.licenca.plan === "pro" ? "Pro" : "Free"} · ${c.conta.devices.length} device${c.conta.devices.length === 1 ? "" : "s"}${c.conta.pedidos > 0 ? ` · ${c.conta.pedidos} pedido${c.conta.pedidos === 1 ? "" : "s"} aberto${c.conta.pedidos === 1 ? "" : "s"}` : ""}.${ehRemoto() ? "" : " Este Mac usa o plano da conta."}`));
+      box.append(linha, el("p", "hint", `Plano da conta: ${c.conta.licenca.plan === "pro" ? "Pro" : "Free"} · ${c.conta.devices.length} aparelho${c.conta.devices.length === 1 ? "" : "s"}${c.conta.pedidos > 0 ? ` · ${c.conta.pedidos} pedido${c.conta.pedidos === 1 ? "" : "s"} aberto${c.conta.pedidos === 1 ? "" : "s"}` : ""}.${ehRemoto() ? "" : " Este Mac usa o plano da conta."}`));
       if (ehRemoto()) box.append(blocoMaquina(c, pinta));
-      if (este !== undefined && este.status === "pending") box.append(el("p", "error", `Este Mac aguarda a liberação do admin: a conta já usa ${c.conta.licenca.deviceLimit} device${c.conta.licenca.deviceLimit === 1 ? "" : "s"}.`));
+      if (este !== undefined && este.status === "pending") box.append(el("p", "error", `Este Mac aguarda a liberação do admin: a conta já usa ${c.conta.licenca.deviceLimit} aparelho${c.conta.licenca.deviceLimit === 1 ? "" : "s"}.`));
       box.append(acoes);
       return;
     }

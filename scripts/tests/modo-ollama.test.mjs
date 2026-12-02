@@ -12,7 +12,7 @@ test("rótulo do modelo: o id do Ollama vira o nome que a pessoa lê", () => {
 
 test("ollama-local no menu de modos: aparece onde é oferecido e só se escolhe depois de instalado", () => {
   const instalado = modoOllama({ oferecido: true, instalado: true, modelo: "qwen2.5:7b", emUso: false });
-  assert.deepEqual(instalado, { mostrar: true, disponivel: true, texto: "ollama-local · Qwen 2.5 7B no Ollama deste Mac, grátis e sem internet" });
+  assert.deepEqual(instalado, { mostrar: true, disponivel: true, texto: "Modo grátis · Qwen 2.5 7B no Ollama deste Mac, sem internet" });
 
   // Oferecido e ainda não instalado: a linha aparece apagada.
   const semInstalar = modoOllama({ oferecido: true, instalado: false, modelo: null, emUso: false });
@@ -30,7 +30,7 @@ test("ollama-local no menu de modos: aparece onde é oferecido e só se escolhe 
 
 test("ollama-local na janela de uma máquina por SSH: a linha diz que o modelo é da máquina", () => {
   const remota = modoOllama({ oferecido: true, instalado: true, modelo: "qwen2.5:3b", emUso: false, remoto: true });
-  assert.deepEqual(remota, { mostrar: true, disponivel: true, texto: "ollama-local · Qwen 2.5 3B no Ollama desta máquina, grátis" });
+  assert.deepEqual(remota, { mostrar: true, disponivel: true, texto: "Modo grátis · Qwen 2.5 3B no Ollama do computador do bot" });
   // Máquina que não aguenta (ou canal que não oferece): a linha some, como antes.
   assert.equal(modoOllama({ oferecido: false, instalado: false, modelo: null, emUso: false, remoto: true }).mostrar, false);
 });

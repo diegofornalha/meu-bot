@@ -44,7 +44,7 @@
     <span id="mini-plan" class="badge pro" title="Conta Pro" hidden>PRO</span>
     <button type="button" id="conta-btn-mini" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <button type="button" id="mini-dep" class="badge dep" title="Modo de depuração: clique para ligar ou desligar (faixa no topo com build, batimento do processo principal, túnel e o que chega de fora)" hidden>DEPURAÇÃO</button>
-    <button type="button" id="btn-topbar-show" class="mini-btn" title="Mostrar a barra (Cmd+Shift+B)" aria-label="Mostrar a barra"><span data-icone="chevron-down" data-icone-tam="14"></span></button>
+    <button type="button" id="btn-topbar-show" class="mini-btn" title="Mostrar a barra" aria-label="Mostrar a barra"><span data-icone="chevron-down" data-icone-tam="14"></span></button>
   </div>
   <!-- Internet deste Mac (como no Rambox): a pessoa vê que o problema é na conexão dela, não no app. -->
   <div id="offline-bar" class="update-bar offline-bar" hidden role="status">
@@ -87,7 +87,7 @@
   <header class="topbar">
     <div class="drag-region"></div>
     <!-- A máquina desta janela, no canto esquerdo: com várias janelas abertas, dá para saber qual é qual de relance. -->
-    <span id="topbar-host" class="topbar-host" title="Máquina aberta nesta janela"></span>
+    <span id="topbar-host" class="topbar-host" title="De quem é esta janela"></span>
     <div class="spacer"></div>
     <!-- Verificação de atualização ao abrir (como no Rambox): some quando termina. -->
     <span id="update-check-dot" class="update-check" hidden>verificando atualizações…</span>
@@ -97,9 +97,9 @@
     <!-- Conta meu-bot (molde Rambox): avatar com o menu da conta (perfil, plano, devices no console; configurações; sair). -->
     <button type="button" id="conta-btn" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <button type="button" id="dep-badge" class="badge dep" title="Modo de depuração: clique para ligar ou desligar (faixa no topo com build, batimento do processo principal, túnel e o que chega de fora)" hidden>DEPURAÇÃO</button>
-    <button id="btn-palette" class="btn btn-ghost" type="button" title="Buscar conversas, ações e configurações (Cmd+K)"><span data-icone="search"></span><span>Buscar</span></button>
+    <button id="btn-palette" class="btn btn-ghost" type="button" title="Buscar conversas, ações e configurações"><span data-icone="search"></span><span>Buscar</span></button>
     <button id="btn-settings" class="btn btn-ghost" type="button"><span data-icone="settings"></span><span>Configurações</span></button>
-    <button id="btn-topbar-hide" class="btn btn-ghost mini-btn" type="button" title="Recolher tudo: barra, atalhos e lista (Cmd+B)" aria-label="Recolher tudo"><span data-icone="chevron-up" data-icone-tam="14"></span></button>
+    <button id="btn-topbar-hide" class="btn btn-ghost mini-btn" type="button" title="Recolher tudo: a barra e a lista" aria-label="Recolher tudo"><span data-icone="chevron-up" data-icone-tam="14"></span></button>
   </header>
 
   <div class="body">
@@ -115,28 +115,28 @@
                com uma só, ela aparece direto; sem nenhuma, o grupo some (pintarAgente, renderer.ts). -->
           <div id="agente-grupo" class="lateral-grupo" hidden>
             <div class="sidebar-group">Agente</div>
-            <button type="button" id="agente-resumo" class="wa-line agente-resumo" aria-expanded="false" aria-controls="agente-linhas" title="Mostrar ou recolher o WhatsApp, o Claude Code e o Ollama desta máquina" hidden><span class="dot"></span><span id="agente-resumo-texto" class="grow"></span><span class="agente-seta" aria-hidden="true">›</span></button>
+            <button type="button" id="agente-resumo" class="wa-line agente-resumo" aria-expanded="false" aria-controls="agente-linhas" title="Mostrar ou recolher o que o seu bot usa: WhatsApp, Claude Code e modo grátis" hidden><span class="dot"></span><span id="agente-resumo-texto" class="grow"></span><span class="agente-seta" aria-hidden="true">›</span></button>
             <div id="agente-linhas" class="agente-linhas">
-              <button type="button" id="wa-line" class="wa-line" hidden title="WhatsApp do agente desta máquina (Hermes ou OpenClaw): clique para ver o estado ou parear"></button>
-              <div id="cl-line" class="wa-line cl-line" hidden title="Conta do Claude Code nesta máquina"><span class="dot"></span><span id="cl-line-text" class="grow"></span><button type="button" id="cl-line-btn" class="btn btn-ghost btn-small">sair</button></div>
+              <button type="button" id="wa-line" class="wa-line" hidden title="WhatsApp do seu bot: clique para ver se está conectado ou conectar um número"></button>
+              <div id="cl-line" class="wa-line cl-line" hidden title="A conta do Claude Code que o seu bot usa"><span class="dot"></span><span id="cl-line-text" class="grow"></span><button type="button" id="cl-line-btn" class="btn btn-ghost btn-small">sair</button></div>
               <!-- Modo grátis (tutorial 16, staging): o Ollama do meu-bot neste Mac ou na máquina da janela, abaixo do Claude. -->
-              <div id="ollama-line" class="wa-line cl-line" hidden title="Modo grátis: o Ollama do meu-bot nesta máquina; é o que o modelo ollama-local usa"><span class="dot"></span><span id="ollama-line-text" class="grow"></span><button type="button" id="ollama-line-btn" class="btn btn-ghost btn-small">parar</button></div>
+              <div id="ollama-line" class="wa-line cl-line" hidden title="Modo grátis: o seu bot respondendo sem assinatura (pelo Ollama)"><span class="dot"></span><span id="ollama-line-text" class="grow"></span><button type="button" id="ollama-line-btn" class="btn btn-ghost btn-small">parar</button></div>
             </div>
           </div>
           <div class="sidebar-group">Páginas</div>
           <button type="button" id="tutoriais-line" class="wa-line acervo-line" title="Tutoriais: passo a passo do meu-bot, numa aba própria"><span class="acervo-icon" data-icone="book-open"></span><span class="grow">Tutoriais</span><span id="tutoriais-count" class="acervo-count" data-pendencia></span></button>
           <!-- Acervo: biblioteca de skills, acima da busca. Mesma dinâmica do WhatsApp: cada item vira um pedido pronto ao agente. -->
-          <button type="button" id="acervo-line" class="wa-line acervo-line" title="Acervo: biblioteca de skills desta máquina; instalar é pedir ao agente"><span class="acervo-icon" data-icone="library"></span><span class="grow">Acervo</span><span id="acervo-count" class="acervo-count">0 skills</span></button>
+          <button type="button" id="acervo-line" class="wa-line acervo-line" title="Acervo: o que o seu bot sabe fazer (skills); instalar é pedir a ele"><span class="acervo-icon" data-icone="library"></span><span class="grow">Acervo</span><span id="acervo-count" class="acervo-count">0 skills</span></button>
           <button type="button" id="conta-google-line" class="wa-line acervo-line" title="Conta Google: login, Gmail, Agenda, planilhas e backup no Drive (plano Pro)"><span class="acervo-icon" data-icone="circle-user-round"></span><span class="grow">Conta Google</span><span id="conta-google-count" class="acervo-count"></span></button>
-          <button type="button" id="gmail-line" class="wa-line acervo-line" title="E-mail: seus e-mails da Conta Google desta máquina, dentro do meu-bot; ler, buscar e mandar para a lixeira (plano Pro)"><span class="acervo-icon" data-icone="mail"></span><span class="grow">E-mail</span><span id="gmail-count" class="acervo-count"></span></button>
+          <button type="button" id="gmail-line" class="wa-line acervo-line" title="E-mail: os e-mails da sua Conta Google, dentro do meu-bot; ler, buscar e mandar para a lixeira (plano Pro)"><span class="acervo-icon" data-icone="mail"></span><span class="grow">E-mail</span><span id="gmail-count" class="acervo-count"></span></button>
           <!-- Computador: só aparece para quem tem o plano Pro (licenca.ts mostra quando a licença responde). -->
-          <button type="button" id="computador-line" class="wa-line acervo-line" hidden title="Computador: a tela da máquina do bot, ao vivo (plano Pro)"><span class="acervo-icon" data-icone="monitor"></span><span class="grow">Computador</span><span id="computador-count" class="acervo-count"></span></button>
+          <button type="button" id="computador-line" class="wa-line acervo-line" hidden title="Computador: a tela do computador do bot, ao vivo (plano Pro)"><span class="acervo-icon" data-icone="monitor"></span><span class="grow">Computador</span><span id="computador-count" class="acervo-count"></span></button>
           <button type="button" id="inspector-line" class="wa-line acervo-line" hidden title="Inspector: a interface oficial do MCP Inspector, já conectada ao controle externo (MCP) deste app"><span class="acervo-icon" data-icone="search"></span><span class="grow">Inspector</span><span id="inspector-count" class="acervo-count"></span></button>
           <!-- Página própria de um app derivado (caps.extensao): o rótulo, o ícone e a dica vêm da ficha; escondido nos outros apps. -->
           <button type="button" id="extensao-line" class="wa-line acervo-line" hidden><span id="extensao-icone" class="acervo-icon">✦</span><span id="extensao-rotulo" class="grow"></span><span id="extensao-count" class="acervo-count"></span></button>
           <button type="button" id="modulos-line" class="wa-line acervo-line" title="Módulos deste app: ligue um a um, com as chaves de cada serviço" hidden><span class="acervo-icon" data-icone="blocks"></span><span class="grow">Módulos</span><span id="modulos-count" class="acervo-count"></span></button>
           <!-- Terminal oculto para abstrair o app; continua no Cmd+J e na paleta. -->
-          <button type="button" id="terminal-line" class="wa-line acervo-line" hidden title="Terminal nesta máquina (Cmd+J; Option+clique ou Cmd+Shift+J abre mais um)"><span class="acervo-icon" data-icone="terminal"></span><span class="grow">Terminal</span><span id="terminal-count" class="acervo-count"></span></button>
+          <button type="button" id="terminal-line" class="wa-line acervo-line" hidden title="Terminal no computador do bot (Cmd+J; Option+clique ou Cmd+Shift+J abre mais um)"><span class="acervo-icon" data-icone="terminal"></span><span class="grow">Terminal</span><span id="terminal-count" class="acervo-count"></span></button>
           <button type="button" id="navegador-line" class="wa-line acervo-line" title="Navegador dentro do meu-bot, com extensões do Chrome; o agente pode navegar por você (plano Pro)"><span class="acervo-icon" data-icone="globe"></span><span class="grow">Navegador</span><span id="navegador-count" class="acervo-count"></span></button>
           <!-- meu-bot-admin: reabre a aba Suporte (saúde, plano, ações); escondido no meu-bot da pessoa (admin.css mostra). -->
           <button type="button" id="suporte-line" class="wa-line acervo-line" title="Suporte: saúde da máquina, plano e licença, ações e registros" hidden><span class="acervo-icon" data-icone="life-buoy"></span><span class="grow">Suporte</span></button>
@@ -162,7 +162,7 @@
       <!-- Quem/onde/como desta janela. Recolhido por padrão: verde não precisa aparecer; só abre quando o túnel está em erro ou instável. -->
       <div id="sidebar-status" class="sidebar-status" hidden>
         <h1>meu-bot</h1>
-        <span id="host-pill" class="pill pill-host">máquina: …</span>
+        <span id="host-pill" class="pill pill-host">bot: …</span>
         <span id="key-pill" class="pill pill-on">…</span>
         <span id="status-pill" class="pill pill-neutral" hidden></span>
       </div>
@@ -172,8 +172,8 @@
       <div class="tabs-row">
         <!-- ☰ e + são gêmeos (mesmo quadrado 26px, lado a lado); o + só aparece sem nenhuma aba de conversa. -->
         <div class="tabs-menu-cell">
-          <button id="btn-sidebar" class="btn btn-ghost tabs-menu" type="button" title="Mostrar ou ocultar a lista. Cmd+B recolhe tudo de uma vez: barra, atalhos e lista" aria-label="Mostrar ou ocultar a lista"><span data-icone="panel-left"></span></button>
-          <button id="tab-plus" class="btn btn-ghost tabs-menu tabs-plus" type="button" title="Nova conversa (Cmd+N)" hidden aria-label="Nova conversa"><span data-icone="plus"></span></button>
+          <button id="btn-sidebar" class="btn btn-ghost tabs-menu" type="button" title="Mostrar ou ocultar a lista" aria-label="Mostrar ou ocultar a lista"><span data-icone="panel-left"></span></button>
+          <button id="tab-plus" class="btn btn-ghost tabs-menu tabs-plus" type="button" title="Nova conversa" hidden aria-label="Nova conversa"><span data-icone="plus"></span></button>
         </div>
         <nav id="tabs" class="tabs" aria-label="Conversas"></nav>
       </div>
@@ -186,7 +186,7 @@
         <!-- Acervo: biblioteca de skills, numa aba própria (não é conversa). -->
         <section id="acervo-panel" class="acervo-panel" hidden>
           <h2>Acervo</h2>
-          <p class="hint">Biblioteca de skills da máquina. Em "Minhas skills" você importa a sua pelo link do repositório e vê o que vem antes de instalar. Nas da biblioteca do meu-bot, o botão pede ao agente desta máquina para instalar.</p>
+          <p class="hint">Skills são coisas que o seu bot aprende a fazer. Nas da biblioteca do meu-bot, o botão pede a ele para instalar. Em "Minhas skills" você traz a sua por um link e vê o que vem antes de instalar.</p>
           <div id="acervo-list" class="acervo-list"></div>
         </section>
         <section id="tutoriais-panel" class="acervo-panel" hidden>
@@ -250,36 +250,36 @@
   <div id="ctx-line" class="ctx-line" hidden></div>
   <footer class="composer">
     <!-- Alça de gaveta: recolhe a barra de escrever (Cmd+B recolhe junto com a lateral e a barra de cima). -->
-    <button type="button" id="composer-toggle" class="composer-toggle" title="Recolher a barra de escrever (Cmd+B recolhe tudo)" aria-label="Recolher a barra de escrever"><span data-icone="chevron-down" data-icone-tam="14"></span></button>
+    <button type="button" id="composer-toggle" class="composer-toggle" title="Recolher a barra de escrever" aria-label="Recolher a barra de escrever"><span data-icone="chevron-down" data-icone-tam="14"></span></button>
     <!-- Os dois círculos empilhados: modo do agente em cima, atalho da lista embaixo. -->
     <div class="composer-modos">
     <div class="mode-wrap">
       <!-- Só o mascote na cor do modo: o nome vive no title, no menu e no toast ao trocar. -->
-      <button type="button" id="mode-btn" class="mode-btn" title="Modo do agente nesta conversa" aria-label="Modo do agente nesta conversa"><span id="mode-icon" class="mode-icon"></span></button>
+      <button type="button" id="mode-btn" class="mode-btn" title="Como o seu bot trabalha nesta conversa" aria-label="Como o seu bot trabalha nesta conversa"><span id="mode-icon" class="mode-icon"></span></button>
       <div id="mode-menu" class="mode-menu" hidden>
-        <div class="mode-title">Modos do agente</div>
+        <div class="mode-title">Como o seu bot trabalha</div>
         <ul id="mode-list" class="mode-list" role="listbox"></ul>
       </div>
       <select id="model-select" class="model-select" title="Modelo desta conversa" hidden>
-        <option value="claudecode">claudecode · chat puro, sem ferramentas</option>
-        <option value="agente">agente · ferramentas sem pedir permissão (bypass)</option>
+        <option value="claudecode">Conversa · só responde, sem mexer em nada</option>
+        <option value="agente">Agente · faz as tarefas por você, sem pedir permissão a cada passo</option>
         <option value="rene-dm">rene-dm · René com ferramentas, só na grokbot-1</option>
         <option value="rene">rene · René com MCP completo, só na grokbot-1</option>
-        <option value="ollama-local">ollama-local · Qwen 2.5 no Ollama desta máquina, grátis</option>
+        <option value="ollama-local">Modo grátis · Qwen 2.5 no Ollama do computador do bot</option>
       </select>
     </div>
       <!-- Atalho da lista lateral, para não precisar subir o mouse até o alternador do topo. -->
       <button type="button" id="list-mode-btn" class="mode-btn list-mode-btn" aria-label="Trocar a lista entre o meu-bot e o WhatsApp" hidden><span class="mode-icon" aria-hidden="true">💬</span></button>
     </div>
-    <textarea id="input" rows="2" placeholder="Pergunte algo ou peça pra rodar um comando… (Enter envia, Shift+Enter quebra linha)"></textarea>
+    <textarea id="input" rows="2" placeholder="Pergunte algo ou peça uma tarefa…"></textarea>
     <!-- Enviar em cima, Novo embaixo: coluna estreita ao lado da caixa, em vez de dois botões lado a lado. -->
     <div class="composer-acoes">
       <button id="btn-send" class="btn btn-primary" type="button">Enviar</button>
-      <button id="btn-new" class="btn btn-ghost btn-new" type="button" title="Nova conversa (Cmd+N)">Novo</button>
+      <button id="btn-new" class="btn btn-ghost btn-new" type="button" title="Nova conversa">Novo</button>
     </div>
   </footer>
   <!-- A barra de escrever recolhida vira esta faixa fina (como a topbar-mini): clique, Cmd+B ou começar a digitar trazem-na de volta. -->
-  <div id="composer-mini" class="composer-mini" hidden><button type="button" id="composer-show" class="mini-btn" title="Mostrar a barra de escrever (Cmd+B mostra tudo)"><span data-icone="chevron-up" data-icone-tam="14"></span><span>Escrever</span></button></div>
+  <div id="composer-mini" class="composer-mini" hidden><button type="button" id="composer-show" class="mini-btn" title="Mostrar a barra de escrever"><span data-icone="chevron-up" data-icone-tam="14"></span><span>Escrever</span></button></div>
 
   <dialog id="cl-dialog">
     <div class="wa-box">
@@ -331,10 +331,10 @@
         <span id="wa-progress-meta" class="wa-progress-meta"></span>
       </div>
       <div class="dialog-actions">
-        <button type="button" id="wa-agent" class="btn btn-primary" hidden title="Abre uma conversa e pede ao agente desta máquina (bypass) para instalar e configurar o agente escolhido para o WhatsApp; clicar de novo volta à mesma conversa. O QR continua sendo pelo app">Pedir ao agente para preparar</button>
-        <button type="button" id="wa-refresh" class="btn btn-ghost" title="Consulta de novo o estado nesta máquina (sem fechar)">Atualizar</button>
+        <button type="button" id="wa-agent" class="btn btn-primary" hidden title="Abre uma conversa e pede ao seu bot para instalar e configurar o agente escolhido para o WhatsApp; clicar de novo volta à mesma conversa. O QR continua sendo pelo app">Pedir ao agente para preparar</button>
+        <button type="button" id="wa-refresh" class="btn btn-ghost" title="Consulta de novo, sem fechar">Atualizar</button>
         <button type="button" id="wa-pair" class="btn btn-primary">Gerar QR</button>
-        <button type="button" id="wa-reset" class="btn btn-ghost" hidden title="Apaga a sessão do WhatsApp nesta máquina e abre um QR novo para parear outro número">Desconectar</button>
+        <button type="button" id="wa-reset" class="btn btn-ghost" hidden title="Desconecta este número e abre um QR novo para conectar outro">Desconectar</button>
         <div class="spacer"></div>
         <button type="button" id="wa-close" class="btn btn-ghost">Fechar</button>
       </div>
@@ -373,15 +373,15 @@
 
       <!-- Segurança (do REA do Rambox: aviso de login numa máquina nova). Só no meu-bot; a máquina avisa. -->
       <details class="group" data-group="seguranca" id="alerts-group">
-        <summary>Segurança <span class="sum-hint">aviso quando um Mac novo usar o seu meu-bot</span></summary>
-        <p class="hint">Quando um Mac que esta máquina nunca viu abrir o meu-bot dela, você é avisada. Fica também no registro do suporte.</p>
+        <summary>Segurança <span class="sum-hint">aviso quando um computador novo usar o seu meu-bot</span></summary>
+        <p class="hint">Quando um computador que nunca usou o seu meu-bot abrir ele pela primeira vez, você recebe um aviso. Fica também no registro do suporte.</p>
         <label class="switch switch-row"><input id="alert-wa" type="checkbox" checked disabled title="Por enquanto, sempre ligado" /><span class="track"></span><span class="switch-label">Avisar pelo meu WhatsApp (mensagem para o meu próprio número)</span></label>
         <p id="alerts-hint" class="hint"></p>
       </details>
 
       <!-- Espaço da conta na máquina (cota de disco): o medidor, o que ocupa, Liberar espaço e Aumentar espaço. O backend dela lê e avisa no WhatsApp a 80/95%. -->
       <details class="group" data-group="espaco" id="espaco-group" hidden>
-        <summary>Espaço <span class="sum-hint" id="espaco-sum">quanto do seu espaço na máquina está usado</span></summary>
+        <summary>Espaço <span class="sum-hint" id="espaco-sum">quanto do seu espaço está usado</span></summary>
         <div id="espaco-body"></div>
       </details>
 
@@ -399,8 +399,8 @@
           <button type="button" id="update-apply-2" class="btn btn-primary btn-small" hidden>Reiniciar e atualizar</button>
         </div>
         <!-- Como no Grok Bot: a versão pronta entra sozinha com o Mac ocioso (10 min sem mexer ou tela bloqueada) e nada em andamento. -->
-        <label class="switch switch-row"><input id="atualizar-ocioso" type="checkbox" /><span class="track"></span><span class="switch-label">Atualizar sozinho quando o Mac estiver ocioso (sem resposta nem terminal em andamento)</span></label>
-        <p class="hint">A versão nova é baixada e conferida em segundo plano; a troca também acontece ao fechar o app. Com uma resposta em andamento, o app pergunta antes de interromper.</p>
+        <label class="switch switch-row"><input id="atualizar-ocioso" type="checkbox" /><span class="track"></span><span class="switch-label">Atualizar sozinho quando o computador estiver parado</span></label>
+        <p class="hint">A versão nova entra quando você não está usando o app, ou ao fechá-lo. Com uma resposta em andamento, o app pergunta antes de interromper.</p>
         <!-- Só para conta super admin (o main confere o papel no servidor a cada chamada): instalar qualquer release do canal, mais velha inclusive. -->
         <details id="releases-box" class="releases-box" hidden>
           <summary>Versões publicadas <span class="sum-hint">super admin</span></summary>
@@ -413,14 +413,14 @@
       <details class="group" data-group="texto">
         <summary>Texto <span class="sum-hint" id="texto-sum">correção da ortografia enquanto você digita</span></summary>
         <label class="switch switch-row"><input id="corretor-ortografico" type="checkbox" /><span class="track"></span><span class="switch-label">Corrigir a ortografia enquanto eu digito</span></label>
-        <p class="hint">O erro fica sublinhado e o botão direito mostra as sugestões e "Adicionar ao dicionário". O idioma é o do seu Mac. Campos de endereço, código e chave continuam de fora. Vale nas janelas abertas a partir de agora.</p>
+        <p class="hint">O erro fica sublinhado e o botão direito mostra as sugestões, no idioma do seu computador. Vale nas janelas abertas a partir de agora.</p>
       </details>
 
       <!-- Notificações: avisar quando o agente responde com a janela fora de foco, com ou sem o som do sistema. -->
       <details class="group" data-group="notificacoes">
         <summary>Notificações <span class="sum-hint" id="notificacoes-sum">aviso e som quando o agente responde</span></summary>
         <label class="switch switch-row"><input id="notificacoes-ligadas" type="checkbox" /><span class="track"></span><span class="switch-label">Avisar quando o agente responder</span></label>
-        <p class="hint">Aparece só com a janela fora de foco ou em outra aba; clicar no aviso abre a conversa. O macOS também precisa permitir as notificações deste app (Ajustes do Sistema › Notificações).</p>
+        <p class="hint">Só quando você não está olhando a conversa; clicar no aviso abre ela. Se não aparecer, permita as notificações deste app nos ajustes do computador.</p>
         <label class="switch switch-row"><input id="notificacao-som" type="checkbox" /><span class="track"></span><span class="switch-label">Tocar o som da notificação</span></label>
         <p class="hint">Desligado, o aviso aparece em silêncio.</p>
         <p><button type="button" id="notificacao-testar" class="btn btn-ghost btn-small">Testar</button> <span class="hint" id="notificacao-teste-linha" role="status"></span></p>
@@ -489,7 +489,7 @@
       </details>
       <!-- Último grupo: a conta (plano, status, devices), só leitura; o renderer preenche e mostra em máquinas com backend. -->
       <details class="group" data-group="conta" id="license-panel" hidden>
-        <summary>Sua conta <span class="sum-hint" id="license-sum">plano e devices</span></summary>
+        <summary>Sua conta <span class="sum-hint" id="license-sum">plano e aparelhos</span></summary>
         <div id="license-body"></div>
       </details>
 

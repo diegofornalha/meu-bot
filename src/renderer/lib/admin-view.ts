@@ -119,7 +119,7 @@ export function licenseSummary(view: LicenseView, now: number = Date.now(), addo
   ];
   if (l.status === "trialing" && l.trialEnd !== null) lines.push({ text: `Trial termina: ${fmtDate(l.trialEnd)}`, ok: null });
   if (l.expiresAt !== null) lines.push({ text: `Expira: ${fmtDate(l.expiresAt)}`, ok: Date.parse(l.expiresAt) < now ? false : null });
-  lines.push({ text: `Devices: ${view.activeCount}/${view.deviceLimit} ativos${view.pendingCount > 0 ? ` · ${view.pendingCount} pedido(s) de device` : ""}`, ok: view.pendingCount > 0 ? false : null });
+  lines.push({ text: `Aparelhos: ${view.activeCount}/${view.deviceLimit} ativos${view.pendingCount > 0 ? ` · ${view.pendingCount} pedido(s) de aparelho` : ""}`, ok: view.pendingCount > 0 ? false : null });
   return lines;
 }
 
