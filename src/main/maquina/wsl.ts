@@ -173,7 +173,9 @@ export async function estadoView(): Promise<EstadoWslView> {
 /** "Preparar este Windows": um preparo por vez; quem chama durante um em curso recebe o mesmo. */
 export function prepararWsl(aoLer?: (linha: string) => void): Promise<ResultadoWsl> {
   if (aoLer !== undefined) ouvintes.add(aoLer);
-  if (emCurso === null) emCurso = executar().finally(() => { emCurso = null; });
+  // Os ouvintes do fim rodam depois de `emCurso` voltar a null: quem lê o estado nessa hora (o diagnóstico) já não
+  // vê "preparando", e sim o estado em que o preparo parou.
+  if (emCurso === null) emCurso = executar().finally(() => { emCurso = null; for (const cb of aoFim) { try { cb(); } catch { /* ouvinte que caiu */ } } });
   const p = emCurso;
   if (aoLer !== undefined) void p.finally(() => ouvintes.delete(aoLer));
   return p;
@@ -189,7 +191,6 @@ async function executar(): Promise<ResultadoWsl> {
     if (estado === "pronto") gravarMarca({ retomar: false });
     const r: ResultadoWsl = { ok: erro === null && estado === "pronto", estado, alias: n.alias, erro, log: linhas.slice(-40), ms: Date.now() - inicio };
     gravarMarca({ ultimoPreparo: { ok: r.ok, estado: r.estado, erro: r.erro, em: new Date().toISOString(), log: r.log } });
-    for (const cb of aoFim) { try { cb(); } catch { /* ouvinte que caiu */ } }
     return r;
   };
   gravarMarca({ retomar: true });
