@@ -140,3 +140,32 @@ test("plugin desligado na config (ou fora do plugins.allow) não conta como inst
   const b = status(n); fs.rmSync(n.home, { recursive: true, force: true });
   assert.ok(b.chamadas.includes("plugins list --json"), "fora do allow: confirma pela CLI");
 });
+
+// O agente do Jarvis (2 dez): modelo e reserva na mesma chave da Anthropic, sem créditos. O OpenClaw grava a suspensão
+// no auth-state.json; o WhatsApp conectava e a pessoa recebia "⚠️ API provider returned a billing error…".
+test("agente parado: todos os provedores do modelo suspensos viram ocparado; um provedor de pé, ou a suspensão vencida, não", () => {
+  const perfis = { profiles: { "anthropic:manual": { type: "api_key", provider: "anthropic", key: "x" }, "grok:manual": { type: "api_key", provider: "grok", key: "y" } } };
+  const ate = Date.now() + 3_600_000;
+  const suspenso = (quando) => ({ version: 1, usageStats: { "anthropic:manual": { disabledUntil: quando, disabledReason: "billing", errorCount: 1 } } });
+  const roda = (config, estado) => {
+    const m = maquina({ config });
+    const dir = path.join(m.home, ".openclaw/agents/main/agent"); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "auth-profiles.json"), JSON.stringify(perfis));
+    if (estado !== null) fs.writeFileSync(path.join(dir, "auth-state.json"), JSON.stringify(estado));
+    const { kv } = status(m);
+    fs.rmSync(m.home, { recursive: true, force: true });
+    return kv;
+  };
+  const soAnthropic = { ...CONFIG_PRONTA, agents: { defaults: { model: { primary: "anthropic/claude-opus-4-8", fallbacks: ["anthropic/claude-sonnet-4-6"] } } } };
+  const kv = roda(soAnthropic, suspenso(ate));
+  assert.equal(kv.get("ocparado"), `billing|anthropic|${ate}`);
+  assert.deepEqual(core.agenteParadoDe(kv.get("ocparado")), { motivo: "creditos", provedor: "anthropic", ate });
+  assert.deepEqual(core.openclawStatus(kv).agenteParado, { motivo: "creditos", provedor: "anthropic", ate });
+  assert.equal(core.openclawStatus(kv).connected, true, "o WhatsApp continua conectado: quem parou foi o agente");
+  assert.equal(roda(CONFIG_PRONTA, suspenso(ate)).get("ocparado"), undefined, "a reserva é de outro provedor, que está de pé");
+  assert.equal(roda(soAnthropic, suspenso(Date.now() - 1000)).get("ocparado"), undefined, "suspensão vencida: o OpenClaw já tenta de novo");
+  assert.equal(roda(soAnthropic, null).get("ocparado"), undefined, "sem auth-state.json: nada a dizer");
+  assert.equal(core.agenteParadoDe("auth_permanent|openai|123")?.motivo, "login");
+  assert.equal(core.agenteParadoDe("|minimax|123")?.motivo, "outro");
+  for (const lixo of [undefined, "", "billing|anthropic", "billing|a b|1", "x"]) assert.equal(core.agenteParadoDe(lixo), null);
+});

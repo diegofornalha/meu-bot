@@ -89,7 +89,11 @@ export function previaDaConversa(messages: readonly { role: "user" | "assistant"
   const texto = ultima.content
     .replace(/```[\s\S]*?(```|$)/g, " [código] ")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*_`#>|]+/g, "")
+    // Só a marcação sai: ênfase que abre e fecha fora de palavra, e o sinal do começo da linha (título, citação, item).
+    // `meu_arquivo_final.txt` e `2*3` continuam como a pessoa escreveu.
+    .replace(/(?<![\p{L}\p{N}])(\*\*|__|~~|\*|_)(?=\S)([^\n]*?\S)\1(?![\p{L}\p{N}])/gu, "$2")
+    .replace(/(^|\n)[ \t]*(?:#{1,6}|>+|[-*+])[ \t]+/g, "$1")
+    .replace(/`/g, "")
     .replace(/\s+/g, " ")
     .trim();
   if (texto === "") return "";

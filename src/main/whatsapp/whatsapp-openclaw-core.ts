@@ -3,7 +3,7 @@
  * política, trava do dono) e o parse do que eles imprimem. Nada aqui fala com a máquina; whatsapp-openclaw.ts é o IO.
  */
 import { OC_LEVE_ENSURE_SH } from "../admin/openclaw-leve-core";
-import type { TypingMode, VoiceReplyMode, WhatsappAlvo, WhatsappDmPolicy, WhatsappStatus } from "../../shared/ipc";
+import type { TypingMode, VoiceReplyMode, WhatsappAgenteParado, WhatsappAlvo, WhatsappDmPolicy, WhatsappStatus } from "../../shared/ipc";
 import { TYPING_MODES } from "../../shared/ipc/whatsapp";
 import { DESCONHECIDO_DENY, NAV_DENY } from "../navegador/navegador-whatsapp-core";
 import { OPENCLAW_WA_PLUGIN_VERSAO } from "../maquina/motor-versoes";
@@ -162,11 +162,12 @@ oc_versao() {
 /**
  * Lê do openclaw.json, numa passada de Python, o que antes eram cinco chamadas da CLI por consulta (dmPolicy, o bloco do
  * canal, modelo do agente, plugin do WhatsApp, áudio e voz). Imprime \`chave=valor\` como a CLI imprimia e mais:
- * plugin (ligado na config e com a pasta instalada) e ocmodel=1 quando falta modelo. A CLI só é chamada quando o
- * arquivo não basta (plugin não achado, modelo a gravar).
+ * plugin (ligado na config e com a pasta instalada), ocmodel=1 quando falta modelo e ocparado=motivo|provedor|até
+ * quando todos os provedores do modelo estão suspensos (agenteParadoDe). A CLI só é chamada quando o arquivo não basta
+ * (plugin não achado, modelo a gravar).
  */
 export const ocConfigPy = (a: WhatsappAlvo): string => `python3 - '${a.accountId}' '${a.agentId}' <<'PY' 2>/dev/null
-import glob, json, os, sys
+import glob, json, os, re, sys, time
 aid, agid = sys.argv[1], sys.argv[2]
 ${CONTA_EFETIVA_PY}
 try:
@@ -186,6 +187,30 @@ d = ag.get("defaults") or {}
 e = (ag.get("entries") or {}).get(agid) or {}
 modelo = e.get("model") if agid != "main" and e.get("model") else d.get("model")
 print("ocmodel=%d" % (not modelo))
+# O agente tem modelo, mas todos os provedores dele estão suspensos pelo OpenClaw (sem créditos, login vencido): o
+# WhatsApp conecta e ninguém responde. O OpenClaw grava a suspensão no auth-state.json do agente (disabledUntil).
+cands = ([modelo.get("primary")] + list(modelo.get("fallbacks") or [])) if isinstance(modelo, dict) else [modelo]
+provs = []
+for x in cands:
+    pv = x.split("/")[0] if isinstance(x, str) and "/" in x else ""
+    if pv and pv not in provs: provs.append(pv)
+def lerj(nome):
+    try:
+        j = json.load(open(os.path.expanduser("~/.openclaw/agents/%s/agent/%s" % (agid, nome))))
+        return j if isinstance(j, dict) else {}
+    except Exception:
+        return {}
+pf = lerj("auth-profiles.json")
+perfis = pf.get("profiles") or {}
+uso = lerj("auth-state.json").get("usageStats") or pf.get("usageStats") or {}
+agora = time.time() * 1000
+def parado(pv):
+    est = [uso.get(k) or {} for k, v in perfis.items() if isinstance(v, dict) and v.get("provider") == pv]
+    if not est or not all(isinstance(x.get("disabledUntil"), (int, float)) and x["disabledUntil"] > agora for x in est): return None
+    return est[0]
+par = [parado(pv) for pv in provs]
+if provs and all(x is not None for x in par):
+    print("ocparado=%s|%s|%d" % (re.sub("[^a-z_]", "", str(par[0].get("disabledReason") or "")), re.sub("[^A-Za-z0-9._-]", "", provs[0]), par[0]["disabledUntil"]))
 m = (c.get("tools") or {}).get("media") or {}
 print("audioin=%d" % any("audio" in (x.get("capabilities") or []) and (x.get("type") != "cli" or os.access(str(x.get("command") or ""), os.X_OK)) for x in (m.get("models") or []) if isinstance(x, dict)))
 t = c.get("tts") or {}
@@ -193,6 +218,16 @@ print("voz=%s" % (t.get("auto") or "off" if t.get("provider") else ""))
 print("typing=%s" % (e.get("typingMode") or d.get("typingMode") or ""))
 PY`;
 export const OC_CONFIG_PY = ocConfigPy(ALVO_PADRAO);
+
+/**
+ * `ocparado=motivo|provedor|até` do ocConfigPy → por que o agente não responde. O motivo é o `disabledReason` do
+ * OpenClaw: "billing" = conta do provedor sem créditos; "auth…" = chave ou login recusado; o resto fica "outro".
+ */
+export function agenteParadoDe(v: string | undefined): WhatsappAgenteParado | null {
+  const m = /^([a-z_]*)\|([A-Za-z0-9._-]+)\|(\d+)$/.exec((v ?? "").trim());
+  if (m === null) return null;
+  return { motivo: m[1] === "billing" ? "creditos" : m[1]!.startsWith("auth") ? "login" : "outro", provedor: m[2]!, ate: Number(m[3]) };
+}
 
 /** O estado desta conta no `channels status --json`: a conta `default` pelo bloco do canal; uma nomeada pela sua entrada em channelAccounts. */
 export const ocStatusPy = (a: WhatsappAlvo): string => `python3 -c 'import json,sys
@@ -288,10 +323,11 @@ export function openclawStatus(kv: Map<string, string>): Omit<WhatsappStatus, "c
   const audioOut: VoiceReplyMode | null = voz === "inbound" || voz === "always" ? voz : voz === undefined || voz === "" ? null : "off";
   const vozid = (kv.get("vozid") ?? "").trim();
   const audioVoice = isVozId(vozid) ? vozid : null;
+  const agenteParado = agenteParadoDe(kv.get("ocparado"));
   const gwfix = kv.get("gwfix") ?? "";
   const repaired = /^\d+$/.test(gwfix) ? `o gateway do OpenClaw desta conta apontava para o gateway de outra conta da máquina (token diferente); ganhou a porta própria ${gwfix}` : null;
   const unrepaired = gwfix === "fail" ? "o gateway do OpenClaw desta conta aponta para o gateway de outra conta da máquina (token diferente) e não consegui dar a ele uma porta própria; na máquina: openclaw config set gateway.port <porta livre> && openclaw gateway install --force --port <porta livre>" : null;
-  return { present: true, gateway: "openclaw", agent, ready: true, missing: null, connected, state, number, loggedOut, detail: unrepaired ?? detail, dmPolicy, channelConfig, ...(allowFrom !== undefined ? { allowFrom } : {}), audioIn: kv.get("audioin") === "1", ...lerAudioEstado(kv), audioOut, audioVoice, typingMode: typingModeDe(kv.get("typing")), ...(repaired !== null ? { repaired } : {}) };
+  return { present: true, gateway: "openclaw", agent, ready: true, missing: null, connected, state, number, loggedOut, detail: unrepaired ?? detail, dmPolicy, channelConfig, ...(allowFrom !== undefined ? { allowFrom } : {}), audioIn: kv.get("audioin") === "1", ...lerAudioEstado(kv), audioOut, audioVoice, typingMode: typingModeDe(kv.get("typing")), ...(repaired !== null ? { repaired } : {}), ...(agenteParado !== null ? { agenteParado } : {}) };
 }
 
 /**

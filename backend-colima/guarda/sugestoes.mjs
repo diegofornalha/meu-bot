@@ -166,5 +166,7 @@ async function cli(argv) {
   } catch (e) { sai({ erro: e instanceof Error ? e.message : String(e) }, 1); }
 }
 // Só roda a CLI quando este arquivo é o programa; carregado pelo gateway (import do index.js), não faz nada.
+// Sem `await` aqui: o OpenClaw carrega o plugin pelo jiti, que recusa await no nível do módulo ("await is only valid
+// in async functions…") e derruba a guarda inteira. A cli() trata os próprios erros e encerra o processo.
 const ehPrograma = () => { try { return Boolean(process.argv[1]) && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href; } catch { return false; } };
-if (ehPrograma()) await cli(process.argv.slice(2));
+if (ehPrograma()) void cli(process.argv.slice(2));
