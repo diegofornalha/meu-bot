@@ -34,3 +34,13 @@ test("contaVoltou: o aviso de conta caída só some quando ele estava na tela e 
   // Sem o aviso de conta caída na tela, outra mensagem (um resultado de ação) não é apagada por um status que chega.
   assert.equal(contaVoltou(false, { conectado: true }), false);
 });
+
+test("loginGoogleVista: esperando oferece reabrir, falha mostra o motivo e 'Tentar de novo', sem tentativa é o botão de entrar", async () => {
+  const { loginGoogleVista } = await import("../../dist/renderer/lib/erro-google.js");
+  assert.deepEqual(loginGoogleVista({ conectando: false }), { botao: "Entrar com Google", texto: null, ruim: false });
+  assert.deepEqual(loginGoogleVista({ conectando: false, erroLogin: null }, "Reconectar"), { botao: "Reconectar", texto: null, ruim: false });
+  const esp = loginGoogleVista({ conectando: true, erroLogin: "erro velho" });
+  assert.equal(esp.botao, "Abrir o login de novo"); assert.match(esp.texto, /Esperando você concluir/); assert.equal(esp.ruim, false);
+  const f = loginGoogleVista({ conectando: false, erroLogin: "o login do Google não foi concluído em 5 minutos" });
+  assert.deepEqual(f, { botao: "Tentar de novo", texto: "O login não foi concluído: o login do Google não foi concluído em 5 minutos.", ruim: true });
+});

@@ -26,3 +26,15 @@ export function statusAposErro(status: GoogleContaStatus | null, e: unknown): Go
   if (status === null || !ehContaDesconectada(e)) return status;
   return { ...status, conectado: false, conectando: false, precisaReconectar: false, perfil: null, escopos: [] };
 }
+
+/**
+ * O que a página mostra no lugar de "Entrar com Google" conforme o login: esperando (com o botão que reabre a aba, para
+ * quem a fechou ou não a viu abrir), falhou (o motivo e "Tentar de novo") ou ainda não tentou. Antes, o clique mostrava
+ * só "login aberto no Navegador; conclua lá e volte", e clicar de novo não abria nada enquanto o login estava pendente.
+ */
+export function loginGoogleVista(st: Pick<GoogleContaStatus, "conectando" | "erroLogin">, entrar = "Entrar com Google"): { botao: string; texto: string | null; ruim: boolean } {
+  if (st.conectando) return { botao: "Abrir o login de novo", texto: "Esperando você concluir o login no Navegador. Se a aba fechou ou não apareceu, abra de novo.", ruim: false };
+  const erro = (st.erroLogin ?? "").trim();
+  if (erro !== "") return { botao: "Tentar de novo", texto: `O login não foi concluído: ${erro}.`, ruim: true };
+  return { botao: entrar, texto: null, ruim: false };
+}
