@@ -146,3 +146,10 @@ test("modelo gravado: vale qualquer nome de provedor bem formado (um módulo pod
   assert.deepEqual(s.defaultModelByHost, { colima: "motor-de-modulo" });
   for (const ruim of ["", "Maiúscula", "-comeca-com-hifen", "a".repeat(42), "com espaço", 7, null]) assert.equal(normalizeSettings({ backendModel: ruim }).backendModel, "agente");
 });
+
+test("recursos avançados: desligado por padrão (vista simples); só true liga", () => {
+  assert.equal(defaultSettings().recursosAvancados, false);
+  assert.equal(normalizeSettings({}).recursosAvancados, false);
+  assert.equal(normalizeSettings({ recursosAvancados: true }).recursosAvancados, true);
+  assert.equal(normalizeSettings({ recursosAvancados: "sim" }).recursosAvancados, false);
+});

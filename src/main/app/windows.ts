@@ -37,6 +37,8 @@ export const MIN_WINDOW_WIDTH = 640;
 
 /** Cor de fundo igual ao --bg do CSS, para não piscar branco antes do primeiro paint. */
 export const backgroundColor = (): string => (nativeTheme.shouldUseDarkColors ? "#111317" : "#f5f6f8");
+/** Fundo da janela de uma máquina antes de o CSS chegar: a moldura (`--frame`, tokens.css), para não piscar outra cor. */
+export const corDaMoldura = (): string => (nativeTheme.shouldUseDarkColors ? "#0b0d10" : "#e9ecf0");
 
 export const windowForHost = (host: string): BrowserWindow | undefined => {
   for (const e of byId.values()) if (e.host === host && !e.win.isDestroyed()) return e.win;
@@ -113,7 +115,7 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
     minHeight: 480,
     title: `${caps().titulo} · ${host}`,
     ...molduraDaJanela(caps().semaforoNaBarra),
-    backgroundColor: backgroundColor(),
+    backgroundColor: corDaMoldura(),
     webPreferences: {
       preload: path.join(__dirname, "..", "..", "preload", "preload.js"),
       contextIsolation: true,

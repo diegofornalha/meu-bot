@@ -26,6 +26,7 @@ const updateApply2 = $<HTMLButtonElement>("update-apply-2");
 const updateMoveBtn = $<HTMLButtonElement>("update-move-btn");
 export const atualizarOciosoInput = $<HTMLInputElement>("atualizar-ocioso");
 export const corretorInput = $<HTMLInputElement>("corretor-ortografico");
+export const avancadosInput = $<HTMLInputElement>("recursos-avancados");
 export const aceleracaoInput = $<HTMLInputElement>("aceleracao-hardware");
 export const notificacoesInput = $<HTMLInputElement>("notificacoes-ligadas");
 export const notificacaoSomInput = $<HTMLInputElement>("notificacao-som");
@@ -181,6 +182,7 @@ export function ligarAtualizacao(): void {
   atualizarOciosoInput.addEventListener("change", () => { void window.meuBot.setSettings({ atualizarOcioso: atualizarOciosoInput.checked }).then(ctx.applySettings).catch((err: unknown) => { atualizarOciosoInput.checked = !atualizarOciosoInput.checked; updateLine.textContent = `Não salvou: ${ipcErrorText(err)}`; }); });
   // Corretor e aceleração: o interruptor volta sozinho se o main recusar, para a tela nunca mostrar o que não valeu.
   ligarInterruptor(corretorInput, (v) => ({ corretorOrtografico: v }));
+  ligarInterruptor(avancadosInput, (v) => ({ recursosAvancados: v }));
   ligarInterruptor(aceleracaoInput, (v) => ({ aceleracaoHardware: v }));
   ligarInterruptor(notificacoesInput, (v) => ({ notifications: v }));
   ligarInterruptor(notificacaoSomInput, (v) => ({ notificacaoSom: v }));

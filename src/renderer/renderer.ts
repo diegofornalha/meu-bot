@@ -87,9 +87,9 @@ import { ligarRede, net, paintNet, setNet } from "./app/rede.js";
 import { alternarDepuracao, faixaLigada, ligarFaixaDepuracao } from "./depuracao/faixa.js";
 import { alternarInstagramavel, instagramavelLigado, ligarInstagramavel } from "./depuracao/instagramavel.js";
 import { ligarCursorAgente } from "./depuracao/cursor-agente.js";
-import { aceleracaoInput, atualizarOciosoInput, corretorInput, lastUpdate, ligarAtualizacao, notificacaoSomInput, notificacoesInput, paintUpdateState } from "./atualizacao/atualizacao.js";
+import { aceleracaoInput, atualizarOciosoInput, avancadosInput, corretorInput, lastUpdate, ligarAtualizacao, notificacaoSomInput, notificacoesInput, paintUpdateState } from "./atualizacao/atualizacao.js";
 import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pararBusca, usarTeclaCmd, type AlvoWebview } from "./busca/busca.js";
-import { dicaTeclas, ehDoShell, rotuloTeclas, temTeclaDoApp } from "./lib/teclas-core.js";
+import { dicaTeclas, ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
 import { ligarSoltarCaminho } from "./lib/soltar-caminho.js";
 import { ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
 import { aoMudarConta, contaAtual, ligarConta } from "./conta/conta.js";
@@ -1615,6 +1615,9 @@ function applySettings(view: SettingsView): void {
   lastHostEl.textContent = view.lastHost === null ? "" : `Última máquina aberta pelo seletor: ${hostLabel(view.lastHost)}.`;
   atualizarOciosoInput.checked = view.atualizarOcioso;
   corretorInput.checked = view.corretorOrtografico;
+  // Vista simples: some o que só serve a quem dá suporte ou programa (style.css, `body.simples`); o admin nunca fica nela.
+  avancadosInput.checked = view.recursosAvancados;
+  document.body.classList.toggle("simples", !view.recursosAvancados);
   aceleracaoInput.checked = view.aceleracaoHardware;
   notificacoesInput.checked = view.notifications;
   notificacaoSomInput.checked = view.notificacaoSom;
@@ -2051,7 +2054,6 @@ void (async () => {
   if (!caps.teclaCmd) {
     usarTeclaCmd(false);
     for (const e of document.querySelectorAll<HTMLElement>("[title]")) e.title = dicaTeclas(e.title, false);
-    paletteBtn.textContent = rotuloTeclas(paletteBtn.textContent ?? "", false);
   }
   if (caps.supportAdmin) sidebarArchived.parentElement?.setAttribute("title", "Mostrar também as conversas arquivadas e, no WhatsApp, as que a pessoa excluiu (nada foi apagado)");
   appVersion = info.version;

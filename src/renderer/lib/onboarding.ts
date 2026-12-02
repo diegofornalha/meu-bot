@@ -17,7 +17,7 @@ export interface OnboardStep {
 }
 
 export const ONBOARD_STEPS: readonly OnboardStep[] = [
-  { id: "sidebar", title: "Lista de conversas", text: "Ela fica recolhida por padrão. Abra com o botão ☰ no topo ou com Cmd + B.", completes: "sidebar" },
+  { id: "sidebar", title: "Lista de conversas", text: "Ela fica recolhida por padrão. Abra com o botão de lista, à esquerda das abas, ou com Cmd + B.", completes: "sidebar" },
   { id: "palette", title: "Paleta de comandos", text: "Aperte Cmd + K DUAS vezes: a primeira abre a paleta, que acha conversas e ações pelo nome; a segunda fecha. O passo só conclui quando ela fechar.", completes: "palette-close", after: "palette-open" },
   { id: "settings", title: "Configurações", text: "Aperte Cmd + vírgula (⌘ ,) DUAS vezes: a primeira abre as Configurações, o mesmo atalho de preferências de todo app do Mac; a segunda fecha. Entre uma e outra, espie as seções.", completes: "settings-closed" },
   { id: "new", title: "Primeira conversa", text: "Aperte Cmd + N, ou clique no botão Novo, para criar a primeira conversa. A primeira mensagem vai sozinha.", completes: "new-tab" },
