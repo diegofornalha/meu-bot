@@ -40,6 +40,12 @@ export const AVISOS_AO_DONO = [
   [/context overflow|context is too large|prompt too large/i, "⚠️ Esta conversa ficou grande demais para o modelo. Mande /new para começar uma conversa nova."],
   [/failed before reply|couldn't generate a response|LLM request failed|request failed\b|empty response|This turn ended before a reply|session expired/i, "⚠️ Não consegui responder agora por um problema técnico com o provedor de IA. Tente de novo em instantes."],
 ];
+/**
+ * O texto já é um aviso nosso ao dono? O gancho `message_sending` roda mais de uma vez por envio no gateway (o plugin
+ * é registrado duas vezes): a 2ª passada via o aviso reescrito, que começa com "⚠️ ", e o cancelava como nota do
+ * OpenClaw; o dono ficava sem resposta nenhuma (Jarvis, 2 dez, 17h22).
+ */
+export const isOwnerNotice = (text) => typeof text === "string" && AVISOS_AO_DONO.some(([, aviso]) => aviso === text.trim());
 export function ownerNotice(text) {
   if (!isOperationalNotice(text)) return null;
   const t = text.trim();

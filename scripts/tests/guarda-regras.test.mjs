@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GroupBrake, LoopTracker, autoPauseNoteText, closureVerdict, isFarewell, isOperationalNotice, loopVerdict, normalize, ownerNotice, similarity, transcriptPairs } from "../../backend-colima/guarda/regras.mjs";
+import { GroupBrake, LoopTracker, autoPauseNoteText, closureVerdict, isFarewell, isOperationalNotice, isOwnerNotice, loopVerdict, normalize, ownerNotice, similarity, transcriptPairs } from "../../backend-colima/guarda/regras.mjs";
 
 test("nota operacional: só as linhas do OpenClaw, não fala parecida do agente", () => {
   assert.equal(isOperationalNotice("↪️ Model Fallback: grok/grok-4.7 (selected anthropic/claude-opus-5-5; empty response)"), true);
@@ -145,4 +145,37 @@ test("aviso de erro ao dono: em português para os erros conhecidos, null para o
   assert.match(ownerNotice("LLM request failed: network connection error."), /problema técnico/);
   assert.match(ownerNotice("⚠️ Context is too large and auto-compaction could not recover this turn."), /\/new/);
   for (const t of ["↪️ Model Fallback: grok/grok-4.7 (selected anthropic/claude-opus-5-5; rate limit)", "NO_REPLY", "⚠️ /allowlist add|remove requires scope dm or group.", "A fatura venceu e o cartão ficou sem créditos, Ana.", undefined]) assert.equal(ownerNotice(t), null, String(t));
+});
+
+// Jarvis, 2 dez 17h22: o gateway chama o gancho duas vezes por envio. A 1ª passada reescreveu o erro; a 2ª recebeu o
+// texto reescrito e o cancelou como nota operacional. O gancho de verdade, com um dono de mentira no HOME.
+test("gancho message_sending em duas passadas: o aviso reescrito chega ao dono e nunca a um contato", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const fs = await import("node:fs"); const os = await import("node:os"); const path = await import("node:path"); const { pathToFileURL } = await import("node:url");
+  const casa = fs.mkdtempSync(path.join(os.tmpdir(), "guarda-dono-"));
+  fs.mkdirSync(path.join(casa, ".openclaw/credentials/whatsapp/default"), { recursive: true });
+  fs.writeFileSync(path.join(casa, ".openclaw/credentials/whatsapp/default/creds.json"), JSON.stringify({ me: { id: "5516999990000:3@s.whatsapp.net" } }));
+  const plugin = pathToFileURL(path.join(import.meta.dirname, "..", "..", "backend-colima", "guarda", "index.js")).href;
+  const roteiro = `
+    const { default: guarda } = await import(${JSON.stringify(plugin)});
+    const ganchos = {}, log = () => {};
+    guarda.register({ logger: { info: log, warn: log, error: log }, pluginConfig: {}, on: (n, f) => { (ganchos[n] ??= []).push(f); } });
+    const enviar = (to, content) => ganchos.message_sending[0]({ to, content }, { channelId: "whatsapp" });
+    const erro = "⚠️ API provider returned a billing error — your API key has run out of credits or has an insufficient balance.";
+    const s = {};
+    s.p1 = await enviar("+5516999990000", erro) ?? null;
+    s.p2 = await enviar("+5516999990000", s.p1.content) ?? null;
+    s.contato1 = await enviar("5511988887777@s.whatsapp.net", erro) ?? null;
+    s.contato2 = await enviar("5511988887777@s.whatsapp.net", s.p1.content) ?? null;
+    console.log(JSON.stringify(s));
+  `;
+  try {
+    const s = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", roteiro], { env: { ...process.env, HOME: casa }, encoding: "utf8" }).trim().split("\n").pop());
+    assert.match(s.p1.content, /sem créditos/);
+    assert.equal(isOwnerNotice(s.p1.content), true);
+    assert.equal(s.p2, null, "2ª passada: o aviso já reescrito passa como está");
+    assert.equal(s.contato1.cancel, true);
+    assert.equal(s.contato2.cancel, true, "o aviso ao dono não vai a contato");
+    assert.equal(isOwnerNotice("⚠️ Não consegui"), false); assert.equal(isOwnerNotice(undefined), false);
+  } finally { fs.rmSync(casa, { recursive: true, force: true }); }
 });

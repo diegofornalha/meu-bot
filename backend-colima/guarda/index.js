@@ -19,7 +19,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { GroupBrake, GRUPO_PADRAO, LoopTracker, autoPauseNoteText, closureVerdict, isOperationalNotice, loopVerdict, ownerNotice } from "./regras.mjs";
+import { GroupBrake, GRUPO_PADRAO, LoopTracker, autoPauseNoteText, closureVerdict, isOperationalNotice, isOwnerNotice, loopVerdict, ownerNotice } from "./regras.mjs";
 import * as memoria from "./memoria.mjs";
 import * as sugestoes from "./sugestoes.mjs";
 
@@ -105,6 +105,13 @@ export default {
     api.on("message_sending", async (event, ctx) => {
       if (ctx.channelId !== "whatsapp") return;
       const text = event.content ?? "";
+      // Aviso nosso já reescrito (o gancho roda de novo sobre o texto que devolvemos): ao dono passa como está; a
+      // mais ninguém vai.
+      if (isOwnerNotice(text)) {
+        const dono = donoDoNumero();
+        if (dono !== null && telefone(event.to) === dono) return;
+        return { cancel: true, cancelReason: `${PLUGIN_ID}: aviso ao dono não vai a contato` };
+      }
       if (isOperationalNotice(text)) {
         // O dono, na conversa consigo mesmo, recebe o erro em português (regras.mjs, ownerNotice); o contato, nada.
         const aviso = ownerNotice(text), dono = donoDoNumero();
