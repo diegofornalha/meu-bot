@@ -37,3 +37,8 @@ test("os assuntos do deep link existem na página", async () => {
   const { GRUPOS_CONFIG } = createRequire(import.meta.url)("../../dist/main/conta/deep-link-core.js");
   for (const g of GRUPOS_CONFIG) assert.ok(grupos.includes(g), g);
 });
+
+test("linha da navegação escondida some de verdade (o display da classe não vence o hidden)", () => {
+  const css = readFileSync(new URL("../../src/renderer/style.css", import.meta.url), "utf8");
+  assert.match(css, /\.config-nav-item\[hidden\][^{]*\{\s*display:\s*none;/);
+});

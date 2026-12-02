@@ -328,6 +328,8 @@ dialog details.group textarea, dialog details.group input, dialog details.group 
 #settings-dialog .config-lado h2 { margin: 0 var(--s-2) var(--s-1); font-size: var(--t-4); }
 #settings-nav { display: flex; flex-direction: column; gap: 2px; }
 .config-nav-item { display: flex; align-items: center; gap: var(--s-2); height: var(--h-2); padding: 0 var(--s-2); border: none; border-radius: var(--r-2); background: transparent; color: var(--fg-2); font: inherit; font-size: var(--t-2); text-align: left; cursor: pointer; }
+/* O `display: flex` acima venceria o atributo `hidden`: assunto que esta janela não tem (conta, espaço, suporte) apareceria na lista. */
+.config-nav-item[hidden], .config-nav-titulo[hidden] { display: none; }
 .config-nav-item .icone { flex: none; color: var(--muted); }
 .config-nav-item:hover { background: var(--tint-fraco); color: var(--fg); }
 .config-nav-item[aria-current="page"] { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: var(--sombra-1); }
