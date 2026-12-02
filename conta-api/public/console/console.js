@@ -1,4 +1,4 @@
-import { ABAS_SISTEMA, MOTIVOS_ENCERRAR, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
+import { ABAS_SISTEMA, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
 import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
@@ -152,6 +152,8 @@ async function sair() {
 function rota() {
   const mk = /^\/account\/marketplace\/([a-z0-9-]{1,60})\/?$/.exec(location.pathname);
   if (mk !== null) return { secao: "marketplace", slug: mk[1], aba: null };
+  // /account/plan/<id da conta>: a seção Plano, com a ficha daquela conta aberta (abrirFichaDoEndereco).
+  if (contaDoCaminho(location.pathname) !== null) return { secao: "plan", slug: null, aba: null };
   const m = /^\/account\/([a-z]+)\/?$/.exec(location.pathname);
   if (m !== null && SECOES.includes(m[1])) return { secao: m[1] === "organizations" ? "orgs" : m[1], slug: null, aba: null };
   if (/^\/organizations\/new\/?$/.test(location.pathname)) return { secao: "org-nova", slug: null, aba: null };
@@ -1028,6 +1030,21 @@ function pintarAdminPedidos(v) {
   }
 }
 /** Vai para Plano › contas, busca a conta pelo e-mail e abre a ficha dela (o editor), para encerrar com o motivo. */
+/**
+ * Depois da carga: o endereço /account/plan/<id> abre a ficha daquela conta na lista do admin (é como o
+ * meu-bot-admin-gestao chega a "liberar coisa" para uma pessoa). O endereço volta a /account/plan, para uma releitura
+ * da lista não reabrir a ficha. Quem não é admin, ou conta fora da lista, fica na seção Plano.
+ */
+function abrirFichaDoEndereco() {
+  const id = contaDoCaminho(location.pathname);
+  if (id === null) return;
+  history.replaceState(null, "", "/account/plan");
+  if (conta === null || conta.admin === null || visao === null) return;
+  const i = visao.contas.findIndex((x) => x.id === id);
+  const linha = $("ad-contas").querySelectorAll("tbody tr")[i];
+  if (i < 0 || linha === undefined) { mostrarErro("Esta conta não está na lista (foi removida, ou há mais de 500 contas: busque pelo e-mail)."); return; }
+  editorLicenca(linha, visao.contas[i]); linha.scrollIntoView({ block: "center" });
+}
 async function abrirFichaDaConta(email, botao) {
   botao.disabled = true;
   history.pushState(null, "", "/account/plan");
@@ -1698,13 +1715,13 @@ document.addEventListener("visibilitychange", () => {
       conta = await trocarCodigo(code, state ?? "", verifier);
       ga.evento("console_entrada", { via: verifier !== null ? "app" : "login", admin: conta.admin !== null });
       await carregarVisao("").catch((e) => mostrarErro(`Visão do admin: ${e?.message ?? e}`));
-      mostrarConsole(conta);
+      mostrarConsole(conta); abrirFichaDoEndereco();
       return;
     }
     const c = await lerConta();
     if (c === null) { mostrarEntrada(null); return; }
     conta = c;
     await carregarVisao("").catch((e) => mostrarErro(`Visão do admin: ${e?.message ?? e}`));
-    mostrarConsole(c);
+    mostrarConsole(c); abrirFichaDoEndereco();
   } catch (e) { mostrarEntrada(`Não deu para entrar: ${e?.message ?? e}`); }
 })();

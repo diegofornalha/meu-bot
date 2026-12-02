@@ -1,7 +1,7 @@
 // Painel do admin no console (public/console/admin-core.js): quando a lista é relida e o que o aviso diz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ABAS_SISTEMA, VISAO_VELHA_MS, contarPorSistema, naAba, rotuloSistema, sistemaDoDevice, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha } from "../public/console/admin-core.js";
+import { ABAS_SISTEMA, contaDoCaminho, VISAO_VELHA_MS, contarPorSistema, naAba, rotuloSistema, sistemaDoDevice, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha } from "../public/console/admin-core.js";
 
 test("só o 404 de uma ação do admin pede a releitura da lista", () => {
   assert.equal(pedeReleitura(404), true);
@@ -75,4 +75,11 @@ test("devices do admin: as abas separam Mac, Windows e Linux pelo platform que o
   assert.equal(rotuloSistema("win32"), "Windows");
   assert.equal(rotuloSistema("darwin"), "Mac");
   assert.equal(rotuloSistema("freebsd"), "freebsd");
+});
+
+test("ficha pelo endereço: /account/plan/<id> dá o id da conta; o resto não", () => {
+  const id = "1c1f7d2f-7e2f-4c8f-8d66-1e7b4f2d3f22";
+  assert.equal(contaDoCaminho(`/account/plan/${id}`), id);
+  assert.equal(contaDoCaminho(`/account/plan/${id}/`), id);
+  for (const p of ["/account/plan", "/account/plan/", "/account/devices/" + id, `/account/plan/${id}/x`, "/account/plan/a?b", "/account/plan/" + "a".repeat(41), null]) assert.equal(contaDoCaminho(p), null, String(p));
 });

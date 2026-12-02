@@ -61,6 +61,13 @@ test("máquina atribuída pelo admin: só admin, conta certa, não vence, não o
     r = await chamar("GET", `/admin/conta?maquina=${BOX}`, undefined, tadm);
     assert.equal(r.status, 200); assert.equal(r.corpo.conta.email, "bia@exemplo.com", "a gestão acha a conta pela máquina atribuída");
     assert.equal(r.corpo.atribuida, true);
+    // A lista do admin diz de quem é cada máquina (o meu-bot-admin-gestao casa a conta com a pessoa do suporte por aqui).
+    r = await chamar("GET", "/admin/visao", undefined, tadm);
+    assert.deepEqual(Object.fromEntries(r.corpo.contas.map((c) => [c.email, c.maquinasIds])), { "ana@exemplo.com": [], "bia@exemplo.com": [BOX] });
+    await DB.prepare("INSERT INTO maquinas (id, conta_id, criada_em) VALUES (?1, ?2, ?3)").bind(OUTRA, B, agora).run();
+    r = await chamar("GET", "/admin/visao", undefined, tadm);
+    assert.deepEqual(r.corpo.contas.find((c) => c.email === "bia@exemplo.com").maquinasIds, [BOX, OUTRA], "vinculada e atribuída, sem repetir");
+    await DB.prepare("DELETE FROM maquinas WHERE id = ?1").bind(OUTRA).run();
     const aud = await DB.prepare("SELECT quem AS autor, conta_id FROM auditoria WHERE acao = 'maquina.atribuida'").first();
     assert.deepEqual([aud.autor, aud.conta_id], ["ana@exemplo.com", B]);
 

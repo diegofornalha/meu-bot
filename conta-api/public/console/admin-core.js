@@ -98,3 +98,10 @@ export function contarPorSistema(devices) {
 export const naAba = (device, aba) => aba === "todos" || sistemaDoDevice(device?.platform) === aba;
 /** O nome do sistema na coluna Device ("Mac", "Windows", "Linux"); desconhecido: o que o app mandou. */
 export const rotuloSistema = (platform) => ({ mac: "Mac", windows: "Windows", linux: "Linux" })[sistemaDoDevice(platform)] ?? String(platform ?? "");
+
+// ---- A ficha de uma conta pelo endereço: /account/plan/<id da conta> (o meu-bot-admin-gestao abre o console assim).
+
+/** O id da conta que o caminho pede, ou null. Só o formato dos ids de conta (letras, dígitos e hífen, até 40). */
+export function contaDoCaminho(pathname) {
+  return /^\/account\/plan\/([A-Za-z0-9-]{1,40})\/?$/.exec(String(pathname ?? ""))?.[1] ?? null;
+}
