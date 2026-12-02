@@ -2,7 +2,9 @@
  * O diagnóstico que o app de um computador envia à conta (`POST /conta/devices/:id/diagnostico`): o que o admin lê
  * quando não alcança o computador por SSH (o app no Windows, com o agente no "Este Windows"). Puro: validação e corte
  * do corpo. Tudo aqui é texto para ler, nada é comando; o que não está no formato é descartado, não gravado.
- * Os limites são os mesmos de `src/main/conta/diagnostico-core.ts` no app (um teste confere a paridade).
+ * O lado do app (`src/main/conta/diagnostico-core.ts`, que monta e envia) entra na PR seguinte, junto com o teste de
+ * paridade (`scripts/tests/diagnostico-core.test.mjs`), que lê deste arquivo `DIAG_MAX_LINHAS`, `DIAG_MAX_LINHA` e
+ * `ESTADOS_WSL`: mantenha as três declarações numa linha só, como estão.
  */
 export const DIAG_MAX_LINHAS = 40;
 export const DIAG_MAX_LINHA = 300;
