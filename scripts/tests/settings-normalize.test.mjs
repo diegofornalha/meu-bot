@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { normalizeSettings, defaultSettings } = createRequire(import.meta.url)("../../dist/main/app/settings-normalize.js");
+const { normalizeSettings, defaultSettings, ehDeAntesDaVistaSimples } = createRequire(import.meta.url)("../../dist/main/app/settings-normalize.js");
 
 test("arquivo v2 migra sshHost para lastHost e descarta sshHost", () => {
   const s = normalizeSettings({ version: 1, sshHost: "colima", backendModel: "rene-dm", backendPort: 8080 });
@@ -152,4 +152,15 @@ test("recursos avançados: desligado por padrão (vista simples); só true liga"
   assert.equal(normalizeSettings({}).recursosAvancados, false);
   assert.equal(normalizeSettings({ recursosAvancados: true }).recursosAvancados, true);
   assert.equal(normalizeSettings({ recursosAvancados: "sim" }).recursosAvancados, false);
+});
+
+test("recursos avançados: arquivo de antes da chave é de quem já usava o app e segue com tudo à vista", () => {
+  // Sem a chave: usuário antigo. É o que o settings.ts usa para ligar e gravar na leitura.
+  assert.equal(ehDeAntesDaVistaSimples({ version: 1, lastHost: "local" }), true);
+  assert.equal(ehDeAntesDaVistaSimples({}), true);
+  // Com a chave, ligada ou não, a escolha gravada vale: quem desligou não é religado a cada abertura.
+  assert.equal(ehDeAntesDaVistaSimples({ recursosAvancados: false }), false);
+  assert.equal(ehDeAntesDaVistaSimples({ recursosAvancados: true }), false);
+  // Arquivo que não é um objeto cai nos padrões (vista simples), não na regra de usuário antigo.
+  for (const lixo of [null, undefined, "x", 3, []]) assert.equal(ehDeAntesDaVistaSimples(lixo), false);
 });
