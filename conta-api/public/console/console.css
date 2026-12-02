@@ -98,6 +98,9 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--codigo); border: 
 .tabela .conta { display: flex; flex-direction: column; } .tabela .conta span { color: var(--sub); font-size: 12px; }
 .editor td { background: var(--ghost); }
 .editor-form { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; padding: 6px 2px; }
+/* contain: a linha que abre embaixo (colspan) não entra na conta da largura das colunas: sem isso, abrir o editor
+   redistribuía a tabela inteira e as outras linhas pulavam de lugar. */
+.editor .editor-form { contain: inline-size; }
 .editor-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--sub); }
 .editor-form input, .editor-form select { padding: 7px 9px; border-radius: 8px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); font: inherit; font-size: 14px; min-width: 120px; }
 .editor-form .acoes { display: flex; gap: 8px; }
@@ -207,4 +210,4 @@ div.mk-cartao:hover { border-color: var(--borda); }
 .ficha-conta .historico { margin: 0 0 4px; padding-left: 18px; color: var(--sub); font-size: 13px; }
 /* Diagnóstico de um device (admin): o que o app daquele computador contou, em blocos de texto sob a linha dele. */
 .diagnostico-linha h3 { margin: 10px 0 4px; font-size: 13px; }
-pre.diagnostico { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--ghost); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+pre.diagnostico { contain: inline-size; margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--ghost); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
