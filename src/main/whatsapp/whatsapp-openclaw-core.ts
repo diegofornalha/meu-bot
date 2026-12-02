@@ -213,7 +213,8 @@ if provs and all(x is not None for x in par):
     print("ocparado=%s|%s|%d" % (re.sub("[^a-z_]", "", str(par[0].get("disabledReason") or "")), re.sub("[^A-Za-z0-9._-]", "", provs[0]), par[0]["disabledUntil"]))
 m = (c.get("tools") or {}).get("media") or {}
 print("audioin=%d" % any("audio" in (x.get("capabilities") or []) and (x.get("type") != "cli" or os.access(str(x.get("command") or ""), os.X_OK)) for x in (m.get("models") or []) if isinstance(x, dict)))
-t = c.get("tts") or {}
+# OpenClaw de antes (2026.6 e anteriores): a voz mora em messages.tts.
+t = c.get("tts") or (c.get("messages") or {}).get("tts") or {}
 print("voz=%s" % (t.get("auto") or "off" if t.get("provider") else ""))
 print("typing=%s" % (e.get("typingMode") or d.get("typingMode") or ""))
 PY`;

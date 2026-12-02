@@ -169,3 +169,11 @@ test("agente parado: todos os provedores do modelo suspensos viram ocparado; um 
   assert.equal(core.agenteParadoDe("|minimax|123")?.motivo, "outro");
   for (const lixo of [undefined, "", "billing|anthropic", "billing|a b|1", "x"]) assert.equal(core.agenteParadoDe(lixo), null);
 });
+
+test("voz em messages.tts (OpenClaw de antes): o status lê o modo de lá", () => {
+  const { tts: _t, ...semTts } = CONFIG_PRONTA;
+  const m = maquina({ config: { ...semTts, messages: { tts: { auto: "always", provider: "openai" } } } });
+  const { kv } = status(m);
+  fs.rmSync(m.home, { recursive: true, force: true });
+  assert.equal(kv.get("voz"), "always");
+});
