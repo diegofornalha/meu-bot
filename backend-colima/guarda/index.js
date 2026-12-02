@@ -12,10 +12,10 @@
  *    a mesma coisa num grupo (vaivém com outro agente); solta sozinho. Config: grupoMaxRespostas, grupoJanelaMin.
  * 4. Memória do dono (memoria.mjs): no chat do dono consigo mesmo, "lembre que …", "esquece que …" e "o que você
  *    lembra?" gravam/leem ~/.local/share/meu-bot/memoria-dono.md; a memória entra no prompt dos turnos do dono.
- * 6. Voz das respostas: em toda conversa do WhatsApp o agente recebe, no prompt, o modo de voz em vigor (sempre, só
- *    quando recebe áudio, desligada), para não prometer áudio que não vai sair.
  * 5. Modo "sugere e você aprova" (sugestoes.mjs): com o modo ligado, a resposta do agente não sai; vira sugestão na
  *    fila (~/.local/share/meu-bot/whatsapp-sugestoes.jsonl) e a pessoa aprova ou descarta pelo app.
+ * 6. Voz das respostas: em toda conversa do WhatsApp o agente recebe, no prompt, o modo de voz em vigor (sempre, só
+ *    quando recebe áudio, desligada), para não prometer áudio que não vai sair.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
