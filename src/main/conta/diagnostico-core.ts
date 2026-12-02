@@ -45,6 +45,20 @@ export function limparLinha(l: string, home: string): string {
   return s.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ").trim().slice(0, DIAG_MAX_LINHA);
 }
 const linhas = (ls: readonly string[], home: string): string[] => ls.map((l) => limparLinha(l, home)).filter((l) => l !== "").slice(-DIAG_MAX_LINHAS);
+const DATA_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\s+/;
+/**
+ * A mesma falha repetida (um erro a cada tentativa) vira uma linha só: a ocorrência mais nova, com "(×N)" no fim.
+ * Compara sem a data do começo; a ordem é a da última vez de cada uma. Senão 40 repetições esconderiam o resto.
+ */
+export function juntarRepetidas(ls: readonly string[]): string[] {
+  const vistas = new Map<string, { linha: string; n: number }>();
+  for (const l of ls) {
+    const chave = l.replace(DATA_RE, "");
+    const n = (vistas.get(chave)?.n ?? 0) + 1;
+    vistas.delete(chave); vistas.set(chave, { linha: l, n });
+  }
+  return [...vistas.values()].map((v) => (v.n === 1 ? v.linha : `${v.linha.slice(0, DIAG_MAX_LINHA - 8)} (×${v.n})`));
+}
 
 export function montarDiagnostico(e: EntradaDiagnostico): Diagnostico {
   const wsl = e.wsl === null ? null : {
@@ -53,7 +67,7 @@ export function montarDiagnostico(e: EntradaDiagnostico): Diagnostico {
   };
   return {
     v: 1, app: e.app, versao: e.versao, commit: e.commit.slice(0, 40), origem: e.origem.slice(0, 40), plataforma: e.plataforma, arch: e.arch.slice(0, 20), so: e.so.slice(0, 80), empacotado: e.empacotado,
-    wsl, atualizacao: e.atualizacao === null ? null : limparLinha(e.atualizacao, e.home) || null, erros: linhas(e.log.filter(ehLinhaDeErro), e.home),
+    wsl, atualizacao: e.atualizacao === null ? null : limparLinha(e.atualizacao, e.home) || null, erros: juntarRepetidas(e.log.filter(ehLinhaDeErro).map((l) => limparLinha(l, e.home)).filter((l) => l !== "")).slice(-DIAG_MAX_LINHAS),
   };
 }
 

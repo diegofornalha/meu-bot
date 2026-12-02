@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { DIAG_MAX_LINHA, DIAG_MAX_LINHAS, desisteDoEnvio, ehLinhaDeErro, limparLinha, montarDiagnostico, textoDaAtualizacao } = require("../../dist/main/conta/diagnostico-core.js");
+const { DIAG_MAX_LINHA, DIAG_MAX_LINHAS, desisteDoEnvio, ehLinhaDeErro, juntarRepetidas, limparLinha, montarDiagnostico, textoDaAtualizacao } = require("../../dist/main/conta/diagnostico-core.js");
 const { ESTADOS_WSL } = require("../../dist/main/maquina/wsl-core.js");
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -61,4 +61,14 @@ test("paridade com o Worker: os mesmos limites, e os estados do Este Windows que
   assert.equal(num("DIAG_MAX_LINHA"), DIAG_MAX_LINHA);
   const estados = JSON.parse(/export const ESTADOS_WSL = (\[[^\]]*\])/.exec(worker)[1]);
   assert.deepEqual(estados, [...ESTADOS_WSL]);
+});
+
+test("a mesma falha repetida vira uma linha, a mais nova, com a contagem", () => {
+  const ls = ["2026-12-02T02:05:32.805Z [guarda] box: instalação falhou", "2026-12-02T02:06:00.000Z [backend] erro: porta ocupada", "2026-12-02T03:22:23.326Z [guarda] box: instalação falhou", "2026-12-02T16:08:41.771Z [guarda] box: instalação falhou"];
+  assert.deepEqual(juntarRepetidas(ls), ["2026-12-02T02:06:00.000Z [backend] erro: porta ocupada", "2026-12-02T16:08:41.771Z [guarda] box: instalação falhou (×3)"]);
+  assert.deepEqual(juntarRepetidas([]), []);
+  const longa = "2026-12-02T02:05:32.805Z erro " + "x".repeat(400);
+  assert.ok(juntarRepetidas([longa.slice(0, DIAG_MAX_LINHA), longa.slice(0, DIAG_MAX_LINHA)])[0].length <= DIAG_MAX_LINHA);
+  const d = montarDiagnostico({ ...base, log: ls });
+  assert.deepEqual(d.erros, juntarRepetidas(ls));
 });
