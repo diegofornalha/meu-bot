@@ -59,7 +59,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     const abrir = el("button", "btn btn-ghost btn-small", "Console ↗"); abrir.type = "button";
     abrir.title = "Abre o console na ficha desta conta: plano, limites, cortesias e devices";
     abrir.addEventListener("click", () => {
-      abrir.disabled = true;
+      abrir.disabled = true; aviso = null;
       void deps.api.abrirConsole(c.id).catch((e: unknown) => { aviso = `Não abri o console: ${ipcErrorText(e)}`; pintar(); }).finally(() => { abrir.disabled = false; });
     });
     acoes.append(abrir);
@@ -78,7 +78,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     if (visao.ambiente === "estavel") {
       const p = el("p", "hint", "Esta lista é a de produção. Quem usa um app de staging (hoje, todo o Windows) tem a conta no ambiente de teste, que não aparece aqui. ");
       const st = el("button", "btn btn-ghost btn-small", "Devices no console de staging ↗"); st.type = "button";
-      st.addEventListener("click", () => { void deps.api.abrirStaging().catch((e: unknown) => { aviso = `Não abri o console de staging: ${ipcErrorText(e)}`; pintar(); }); });
+      st.addEventListener("click", () => { aviso = null; void deps.api.abrirStaging().catch((e: unknown) => { aviso = `Não abri o console de staging: ${ipcErrorText(e)}`; pintar(); }); });
       p.append(st); box.append(p);
     }
     const contas = filtrarContas(visao.contas, aba, deps.buscaEl.value);
@@ -90,7 +90,8 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   }
   async function refresh(): Promise<void> {
     if (lendo) return;
-    lendo = true; pintar();
+    // Um aviso de clique que falhou vale até a próxima ação: a releitura não o repete para sempre.
+    aviso = null; lendo = true; pintar();
     try { visao = await deps.api.listar(); }
     catch (e) { visao = { estado: "sem-resposta", motivo: ipcErrorText(e) }; }
     finally { lendo = false; pintar(); }
