@@ -5,7 +5,7 @@
  * cortesia ou device continua no console: "Console ↗" leva à ficha da conta. Fábrica com dependências
  * explícitas, como produtos-page.ts; as regras ficam em lib/contas-admin-view.ts.
  */
-import type { ContaAdminDevice, ContaAdminResumo, ContasJanelaApi, DiagnosticosDoDevice, PessoaDoSuporte, VisaoContasAdmin } from "../../shared/ipc";
+import type { AmbienteContas, ContaAdminDevice, ContaAdminResumo, ContasJanelaApi, DiagnosticosDoDevice, PessoaDoSuporte, StagingDoAdmin, VisaoContasAdmin } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { agoText, timeAgo } from "../lib/admin-view.js";
@@ -18,6 +18,8 @@ export interface ContasViewDeps {
   buscaEl: HTMLInputElement;
   /** "lido há 2 min", ou o que impediu a leitura. */
   statusEl: HTMLElement;
+  /** Onde ficam os botões Produção | Staging. */
+  ambienteEl: HTMLElement;
   api: ContasJanelaApi;
 }
 /** De quanto em quanto a lista é relida com a janela visível (o mesmo passo da caixa de entrada do suporte). */
@@ -28,6 +30,38 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   let aba: AbaContas = "todos";
   let lendo = false;
   let aviso: string | null = null;
+  // De qual API a lista vem. Produção é a sessão do próprio app; staging é uma segunda sessão, só de leitura, onde
+  // ficam as contas de quem usa um app de staging (hoje, todo o Windows).
+  let ambiente: AmbienteContas = "estavel";
+  let stg: StagingDoAdmin | null = null;
+
+  function pintarAmbiente(): void {
+    deps.ambienteEl.replaceChildren();
+    for (const [id, rotulo, dica] of [["estavel", "Produção", "As contas de quem usa os apps estáveis"], ["staging", "Staging", "As contas de quem usa um app de staging: hoje, todo o Windows"]] as const) {
+      const b = el("button", `btn btn-ghost btn-small${id === ambiente ? " on" : ""}`, rotulo); b.type = "button"; b.title = dica;
+      b.setAttribute("aria-pressed", String(id === ambiente));
+      b.addEventListener("click", () => { if (ambiente === id) return; ambiente = id; visao = null; abertos.clear(); aba = "todos"; void refresh(); });
+      deps.ambienteEl.append(b);
+    }
+  }
+  /** No staging sem sessão (ou com uma conta que não é admin lá): o que falta e o botão que resolve. */
+  function portaoDoStaging(box: HTMLElement): boolean {
+    if (ambiente !== "staging" || stg === null) return false;
+    const acao = (rotulo: string, fazer: () => Promise<StagingDoAdmin>): HTMLButtonElement => {
+      const b = el("button", "btn btn-small", rotulo); b.type = "button";
+      b.addEventListener("click", () => { b.disabled = true; void fazer().then((r) => { stg = r; }).catch((e: unknown) => { aviso = ipcErrorText(e); }).finally(() => { if (stg?.situacao === "dentro") void refresh(); else pintar(); }); });
+      return b;
+    };
+    if (stg.erro !== null) box.append(el("p", "hint bad-hint", `Staging: ${stg.erro}.`));
+    if (stg.situacao === "dentro") {
+      const p = el("p", "hint", `Staging · você entrou como ${stg.email ?? "?"}${stg.admin ? "" : ", que não é admin no ambiente de teste"}. `);
+      p.append(acao("Sair do staging", () => deps.api.sairDoStaging())); box.append(p);
+      return !stg.admin;
+    }
+    const p = el("p", "hint", stg.situacao === "entrando" ? "Esperando o login no navegador… Ao terminar lá, a lista aparece aqui. " : "As contas de quem usa um app de staging (hoje, todo o Windows) ficam no ambiente de teste, que tem login próprio. Entre com a sua conta de admin de lá: é só leitura, e a gestão continua na produção. ");
+    p.append(acao(stg.situacao === "entrando" ? "Reabrir o navegador" : "Entrar no staging", () => deps.api.entrarNoStaging())); box.append(p);
+    return true;
+  }
   // Os diagnósticos abertos, por "conta/device": null = lendo. Ficam abertos enquanto a lista é relida.
   const abertos = new Map<string, DiagnosticosDoDevice | null>();
 
@@ -46,7 +80,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     b.addEventListener("click", () => {
       if (abertos.has(chave)) { abertos.delete(chave); pintar(); return; }
       abertos.set(chave, null); pintar();
-      void deps.api.lerDiagnostico(c.id, d.id).catch((e: unknown): DiagnosticosDoDevice => ({ estado: "sem-resposta", motivo: ipcErrorText(e) })).then((r) => { if (abertos.has(chave)) { abertos.set(chave, r); pintar(); } });
+      void deps.api.lerDiagnostico(c.id, d.id, ambiente).catch((e: unknown): DiagnosticosDoDevice => ({ estado: "sem-resposta", motivo: ipcErrorText(e) })).then((r) => { if (abertos.has(chave)) { abertos.set(chave, r); pintar(); } });
     });
     linha.append(b);
     if (!abertos.has(chave)) return { linha, painel: null };
@@ -112,7 +146,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     abrir.title = "Abre o console na ficha desta conta: plano, limites, cortesias e devices";
     abrir.addEventListener("click", () => {
       abrir.disabled = true; aviso = null;
-      void deps.api.abrirConsole(c.id).catch((e: unknown) => { aviso = `Não abri o console: ${ipcErrorText(e)}`; pintar(); }).finally(() => { abrir.disabled = false; });
+      void deps.api.abrirConsole(c.id, ambiente).catch((e: unknown) => { aviso = `Não abri o console: ${ipcErrorText(e)}`; pintar(); }).finally(() => { abrir.disabled = false; });
     });
     acoes.append(abrir);
     tr.append(quem, el("td", "", usoDeDevices(c)), devices, maq, acoes);
@@ -122,19 +156,15 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   }
   function pintar(): void {
     const box = deps.container; box.replaceChildren();
+    pintarAmbiente();
     if (visao === null) { deps.statusEl.textContent = "Lendo as contas…"; return; }
+    if (aviso !== null && visao.estado !== "ok") box.append(el("p", "hint bad-hint", aviso));
+    // Staging sem sessão: em vez do erro da leitura, o que falta para ler.
+    if (portaoDoStaging(box)) { deps.abasEl.replaceChildren(); deps.statusEl.textContent = "Staging"; return; }
     if (visao.estado !== "ok") { deps.abasEl.replaceChildren(); deps.statusEl.textContent = ""; box.append(el("p", "hint bad-hint", `Não deu para ler as contas: ${visao.motivo}.`)); return; }
     pintarAbas(visao.contas, visao.pessoas);
     deps.statusEl.textContent = `${visao.ambiente === "staging" ? "Staging" : "Produção"} · ${lendo ? "relendo… · " : ""}lido ${agoText(visao.lidaEm)}${visao.contas.length >= 500 ? " · só as 500 contas mais novas" : ""}`;
     if (aviso !== null) box.append(el("p", "hint bad-hint", aviso));
-    // Produção e staging têm contas separadas. O admin estável só lê a produção: quem usa um app de staging (hoje, todo
-    // o Windows) tem a conta e o computador no ambiente de teste, que se vê no console de staging.
-    if (visao.ambiente === "estavel") {
-      const p = el("p", "hint", "Esta lista é a de produção. Quem usa um app de staging (hoje, todo o Windows) tem a conta no ambiente de teste, que não aparece aqui. ");
-      const st = el("button", "btn btn-ghost btn-small", "Devices no console de staging ↗"); st.type = "button";
-      st.addEventListener("click", () => { aviso = null; void deps.api.abrirStaging().catch((e: unknown) => { aviso = `Não abri o console de staging: ${ipcErrorText(e)}`; pintar(); }); });
-      p.append(st); box.append(p);
-    }
     const contas = filtrarContas(visao.contas, aba, deps.buscaEl.value, visao.pessoas);
     if (contas.length === 0) { box.append(el("p", "hint", visao.contas.length === 0 ? "Ninguém entrou ainda." : "Nenhuma conta nesta aba com essa busca.")); return; }
     const t = el("table", "auditoria-tabela contas-tabela");
@@ -146,11 +176,19 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     if (lendo) return;
     // Um aviso de clique que falhou vale até a próxima ação: a releitura não o repete para sempre.
     aviso = null; lendo = true; pintar();
-    try { visao = await deps.api.listar(); }
+    const pedido = ambiente;
+    try {
+      const [v, st] = await Promise.all([deps.api.listar(pedido), pedido === "staging" ? deps.api.staging() : Promise.resolve(null)]);
+      if (pedido !== ambiente) return; // trocou de ambiente no meio: a leitura que vale é a outra
+      visao = v; stg = st;
+    }
     catch (e) { visao = { estado: "sem-resposta", motivo: ipcErrorText(e) }; }
-    finally { lendo = false; pintar(); }
+    // Trocou de ambiente durante a leitura: lê o outro agora (o clique não pôde, havia uma leitura em curso).
+    finally { lendo = false; if (pedido !== ambiente) void refresh(); else pintar(); }
   }
   deps.buscaEl.addEventListener("input", () => pintar());
+  // O login de staging termina no navegador: o main avisa quando a sessão muda.
+  deps.api.aoMudarStaging(() => { if (ambiente === "staging") void refresh(); });
   setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, RELER_MS);
   return { refresh };
 }

@@ -17,6 +17,7 @@ import { esquemaDe } from "../app/variant-core";
 import { gravar, temKeychain } from "../google/comum";
 import { log } from "../maquina/tunnel";
 import { refreshPickerIfOpen, sendToPicker } from "../maquina/picker";
+import { retornoEhDoStaging, trocarRetornoDoStaging } from "./conta-staging";
 import { parseRetornoAuth } from "./deep-link-core";
 import { deviceIdentidade, devicePedido } from "./device";
 import { FOTO_MAX, URLS, parseDiagnosticosDoAdmin, rotaDoDiagnostico, motivoContaRecusada, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin, type ContaPrefs, type LoginPendente, type SessaoGuardada, acessoGestao, parseAtribuicao, parseContaDoAdmin, parseVisaoAdmin, rotaDaContaAdmin, type PistasDaConta } from "./conta-core";
@@ -180,9 +181,6 @@ export async function lerDiagnosticoDoAdmin(contaId: unknown, deviceId: unknown)
   return parseDiagnosticosDoAdmin(r.status, r.corpo);
 }
 
-/** meu-bot-admin-gestao: os devices do console de staging, no navegador (endereço fixo; quem entra lá é a pessoa). */
-export async function abrirDevicesDeStaging(): Promise<void> { await shell.openExternal(`${URLS.staging.console}/account/devices`); }
-
 /**
  * meu-bot-admin-gestao: atribui a máquina (uuid do maquina.json dela) à conta desse e-mail, ou desfaz
  * (`POST|DELETE /admin/maquinas/:id/conta`). Só exibição no console da pessoa; não emite licença. Nunca lança.
@@ -220,6 +218,8 @@ export async function aoRetornarAuth(url: string): Promise<void> {
   try { await trocarRetorno(r); } finally { trocando = false; }
 }
 async function trocarRetorno(r: Exclude<ReturnType<typeof parseRetornoAuth>, null>): Promise<void> {
+  // O login de staging do gestão admin (conta-staging.ts) volta pelo mesmo esquema: o `state` diz de quem é.
+  if (r.ok && retornoEhDoStaging(r.retorno.state)) { await trocarRetornoDoStaging(r.retorno.code); return; }
   if (!r.ok) { erro = r.erro; log(`[conta] retorno do login recusado: ${r.erro}`); avisar(); return; }
   const p = lerPendente();
   if (!retornoConfere(p, r.retorno.state)) { erro = p === null ? "o login demorou mais de 10 min ou não foi pedido por este app; clique em Entrar de novo" : "o retorno não é deste login (state diferente); clique em Entrar de novo"; log(`[conta] retorno do login: ${erro}`); avisar(); return; }

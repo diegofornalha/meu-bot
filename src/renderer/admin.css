@@ -129,3 +129,6 @@ body.contas-janela .produtos-box { padding-top: 10px; }
 .contas-diag-painel { margin: 0 0 8px; white-space: normal; }
 .contas-diag-painel strong { display: block; margin-top: 6px; font-size: 12px; }
 .contas-diag-painel pre { margin: 2px 0 0; padding: 6px 8px; border-radius: 6px; background: var(--card); border: 1px solid var(--line); font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; user-select: text; }
+/* Janela Contas: Produção | Staging, ao lado do Atualizar. */
+#ct-ambiente { display: inline-flex; gap: 4px; margin-right: 8px; }
+#ct-ambiente .btn.on { color: var(--accent); border-color: var(--accent); }

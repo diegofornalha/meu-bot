@@ -2,6 +2,6 @@
 import { byId } from "./lib/dom.js";
 import { mountContasView } from "./admin/contas-page.js";
 
-const vista = mountContasView({ container: byId<HTMLElement>("ct-lista"), abasEl: byId<HTMLElement>("ct-abas"), buscaEl: byId<HTMLInputElement>("ct-busca"), statusEl: byId<HTMLElement>("ct-status"), api: window.contasAdmin });
+const vista = mountContasView({ container: byId<HTMLElement>("ct-lista"), abasEl: byId<HTMLElement>("ct-abas"), buscaEl: byId<HTMLInputElement>("ct-busca"), statusEl: byId<HTMLElement>("ct-status"), ambienteEl: byId<HTMLElement>("ct-ambiente"), api: window.contasAdmin });
 byId<HTMLButtonElement>("ct-atualizar").addEventListener("click", () => { void vista.refresh(); });
 void vista.refresh();

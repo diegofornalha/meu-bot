@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { ABAS_CONTAS, ROTULO_WSL, blocosDoDiagnostico, comProblema, seloDiagnostico, contaCombina, contaNaAba, contarContas, deviceTexto, filtrarContas, maquinasSemPessoa, pessoasDaConta, quantasMaquinas, rotuloSistema, semMaquina, semMaquinaNoSuporte, sistemaDoDevice, usoDeDevices } from "../../dist/renderer/lib/contas-admin-view.js";
 import { ABAS_SISTEMA, sistemaDoDevice as doConsole, rotuloSistema as rotuloDoConsole } from "../../conta-api/public/console/admin-core.js";
 
-const { caminhoDaFicha, parseDiagnosticosDoAdmin, parseVisaoAdmin, rotaDoDiagnostico } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+const { caminhoDaFicha, destinoDoRetorno, novoLogin, parseDiagnosticosDoAdmin, parseVisaoAdmin, rotaDoDiagnostico } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
 
 const dev = (platform, extra = {}) => ({ id: "d-" + platform, name: "", platform, user: "", status: "active", lastSeen: null, apps: "", diagnostico: null, ...extra });
 const conta = (email, devices, extra = {}) => ({ id: email, email, nome: null, plano: "Free", admin: null, criadaEm: "", devices, deviceLimit: 2, maquinas: 0, maquinasIds: [], pedidos: 0, ...extra });
@@ -159,4 +159,16 @@ test("diagnóstico: a visão traz o resumo de cada device, e a leitura do conte�
   assert.match(parseDiagnosticosDoAdmin(404, null).motivo, /ainda não tem o diagnóstico/);
   assert.match(parseDiagnosticosDoAdmin(403, { erro: "só admin" }).motivo, /não é de admin/);
   assert.match(parseDiagnosticosDoAdmin(200, { diagnosticos: "x" }).motivo, /fora do formato/);
+});
+
+test("staging do admin: o retorno do login vai para quem pediu, pelo state", () => {
+  const stg = novoLogin(), conta = novoLogin();
+  assert.equal(destinoDoRetorno(stg.state, stg), "staging");
+  // O login da conta (produção) com um de staging pendente: segue o caminho de sempre.
+  assert.equal(destinoDoRetorno(conta.state, stg), "conta");
+  // Sem login de staging em curso, nada vai para lá, nem um state qualquer.
+  assert.equal(destinoDoRetorno(stg.state, null), "conta");
+  assert.equal(destinoDoRetorno("", stg), "conta");
+  // A lista de staging diz de onde veio, para a tela não misturar os ambientes.
+  assert.equal(parseVisaoAdmin(200, { contas: [] }, "staging").ambiente, "staging");
 });
