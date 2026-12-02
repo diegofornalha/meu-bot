@@ -182,6 +182,12 @@ export function parseContaDoAdmin(status: number, corpo: unknown, now: number = 
 export const sessaoAcabou = (status: number): boolean => status === 401;
 /** Retorno do deep link confere com o login pendente? (state igual: o code é de outro login ou de outro app senão.) */
 export const retornoConfere = (pendente: LoginPendente | null, state: string): boolean => pendente !== null && pendente.state === state;
+/**
+ * Para onde vai um retorno de login que chegou pelo esquema do app. O meu-bot-admin-gestao pode ter dois logins em
+ * curso, o da conta (produção) e o do staging (conta-staging.ts), e o link de retorno não diz de qual ambiente veio:
+ * quem decide é o `state`. Sem casar com o do staging, segue o caminho de sempre (que recusa o que não é dele).
+ */
+export const destinoDoRetorno = (state: string, pendenteStaging: LoginPendente | null): "staging" | "conta" => (retornoConfere(pendenteStaging, state) ? "staging" : "conta");
 
 /**
  * Quem abre o meu-bot-admin-gestao: só conta com papel de admin ou super admin. "sem-conta": ninguém entrou (o seletor

@@ -242,16 +242,25 @@ export interface ContaAdminResumo { id: string; email: string; nome: string | nu
 /** Uma pessoa da lista de suporte, para a janela Contas casar com as contas: pelo id da conta ou pelo uuid da máquina. */
 export interface PessoaDoSuporte { alias: string; nome: string; on: boolean; maquinaId: string | null; contaId: string | null }
 export type VisaoContasAdmin = { estado: "ok"; contas: ContaAdminResumo[]; lidaEm: string; ambiente: "estavel" | "staging"; /** As pessoas da lista de suporte deste admin (não arquivadas), com o vínculo em cache. */ pessoas: PessoaDoSuporte[] } | { estado: "sem-resposta"; motivo: string };
+/** De qual API a janela Contas lê: a de produção (a sessão do próprio app) ou a de staging (uma segunda sessão, só de leitura). */
+export type AmbienteContas = "estavel" | "staging";
+/** A sessão de staging do admin (conta-staging.ts): `admin` false = entrou com uma conta que não é admin no ambiente de teste. */
+export interface StagingDoAdmin { situacao: "dentro" | "entrando" | "fora"; email: string | null; admin: boolean; erro: string | null }
 /** A janela Contas do meu-bot-admin (window.contasAdmin): lê a lista e abre a ficha de uma conta no console. */
 export interface ContasJanelaApi {
-  listar(): Promise<VisaoContasAdmin>;
-  abrirConsole(contaId: string): Promise<void>;
-  /** Abre no navegador os devices do console de staging (as contas de teste não vêm na lista do admin estável). */
-  abrirStaging(): Promise<void>;
+  listar(ambiente: AmbienteContas): Promise<VisaoContasAdmin>;
+  abrirConsole(contaId: string, ambiente: AmbienteContas): Promise<void>;
   /** Abre a janela de suporte de uma pessoa da lista (pelo alias), como o "Abrir" do seletor. */
   abrirMaquina(alias: string): Promise<void>;
   /** O que o app de um computador da conta contou por último (versão, sistema, "Este Windows", erros). */
-  lerDiagnostico(contaId: string, deviceId: string): Promise<DiagnosticosDoDevice>;
+  lerDiagnostico(contaId: string, deviceId: string, ambiente: AmbienteContas): Promise<DiagnosticosDoDevice>;
+  /** A sessão de staging deste admin: as contas de quem usa um app de staging (hoje, todo o Windows) ficam lá. */
+  staging(): Promise<StagingDoAdmin>;
+  /** Abre o login do ambiente de teste no navegador; a sessão chega pelo retorno ao app. */
+  entrarNoStaging(): Promise<StagingDoAdmin>;
+  sairDoStaging(): Promise<StagingDoAdmin>;
+  /** O main avisa quando a sessão de staging muda (o login termina no navegador, fora da janela). */
+  aoMudarStaging(cb: () => void): void;
 }
 /** Resultado de atribuir (ou desfazer) uma máquina a uma conta pela gestão. `conta`: a conta que a API achou pelo e-mail. */
 export type AtribuirMaquinaResultado = { ok: true; conta: { email: string; nome: string | null } | null } | { ok: false; erro: string };

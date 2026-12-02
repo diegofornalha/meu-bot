@@ -12,7 +12,8 @@ import { backgroundColor, MIN_WINDOW_WIDTH, openMainWindow } from "../app/window
 import { pessoasParaContas } from "./support-admin";
 import { pickerBounds } from "../maquina/picker";
 import { posicaoNoCanto } from "../app/janela-core";
-import { abrirConsole, abrirDevicesDeStaging, lerDiagnosticoDoAdmin, lerVisaoDoAdmin } from "../conta/conta";
+import { abrirConsole, lerDiagnosticoDoAdmin, lerVisaoDoAdmin } from "../conta/conta";
+import { abrirFichaNoStaging, aoMudarStaging, entrarNoStaging, lerDiagnosticoDoStaging, lerVisaoDoStaging, sairDoStaging, stagingDoAdmin } from "../conta/conta-staging";
 import { caminhoDaFicha } from "../conta/conta-core";
 
 let contasWin: BrowserWindow | null = null;
@@ -22,8 +23,14 @@ const soDaJanela = (event: Electron.IpcMainInvokeEvent): void => {
 
 /** Canais da janela (só ela chama). Uma vez, junto dos canais do seletor do admin. */
 export function registerContasIpc(): void {
+  const ehStaging = (payload: unknown): boolean => (payload as { ambiente?: unknown } | null)?.ambiente === "staging";
   // As pessoas da lista de suporte vão junto, com o vínculo em cache (sem SSH): a tela casa cada conta com a pessoa.
-  handleAdmin("contas:listar", async (event) => { soDaJanela(event); const v = await lerVisaoDoAdmin(); return v.estado === "ok" ? { ...v, pessoas: pessoasParaContas() } : v; });
+  // No staging não: a lista de suporte é das máquinas de produção.
+  handleAdmin("contas:listar", async (event, payload: unknown) => {
+    soDaJanela(event);
+    if (ehStaging(payload)) return lerVisaoDoStaging();
+    const v = await lerVisaoDoAdmin(); return v.estado === "ok" ? { ...v, pessoas: pessoasParaContas() } : v;
+  });
   handleAdmin("contas:maquina", (event, payload: unknown) => {
     soDaJanela(event);
     const alias = (payload as { alias?: unknown } | null)?.alias;
@@ -35,16 +42,26 @@ export function registerContasIpc(): void {
   });
   handleAdmin("contas:console", async (event, payload: unknown) => {
     soDaJanela(event);
-    const caminho = caminhoDaFicha((payload as { contaId?: unknown } | null)?.contaId);
+    const contaId = (payload as { contaId?: unknown } | null)?.contaId;
+    if (ehStaging(payload)) { await abrirFichaNoStaging(contaId); return; }
+    const caminho = caminhoDaFicha(contaId);
     if (caminho === null) throw new Error("conta fora do formato");
     await abrirConsole(caminho);
   });
   handleAdmin("contas:diagnostico", async (event, payload: unknown) => {
     soDaJanela(event);
     const p = payload as { contaId?: unknown; deviceId?: unknown } | null;
-    return lerDiagnosticoDoAdmin(p?.contaId, p?.deviceId);
+    return ehStaging(payload) ? lerDiagnosticoDoStaging(p?.contaId, p?.deviceId) : lerDiagnosticoDoAdmin(p?.contaId, p?.deviceId);
   });
-  handleAdmin("contas:staging", async (event) => { soDaJanela(event); await abrirDevicesDeStaging(); });
+  handleAdmin("contas:staging", (event) => { soDaJanela(event); return stagingDoAdmin(); });
+  handleAdmin("contas:staging-entrar", async (event) => { soDaJanela(event); return entrarNoStaging(); });
+  handleAdmin("contas:staging-sair", (event) => { soDaJanela(event); return sairDoStaging(); });
+  // O login de staging termina fora da janela (no navegador): quando a sessão muda, a janela relê.
+  aoMudarStaging((voltouDoNavegador) => {
+    if (contasWin === null || contasWin.isDestroyed()) return;
+    if (voltouDoNavegador) { contasWin.show(); contasWin.focus(); }
+    contasWin.webContents.send("contas:staging-mudou");
+  });
 }
 
 /** Abre a janela Contas, ou traz para a frente a que já está aberta. */
