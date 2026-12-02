@@ -19,7 +19,7 @@ import { browserAsk, browserWebContents, reservarRetornoLocal } from "../navegad
 import { ESCOPOS_CONTA, ESCOPOS_PEDIDOS, GMAIL_MODIFY, URL_TOKEN, parseIdToken, refreshRecusadoDeVez, temEscopo, temTodosEscopos, urlDeAutorizacao, type PerfilGoogle } from "./google-core";
 import { acessoDeRefresh, clienteConta, clienteContaOrigem, gravar, postForm, temKeychain } from "./comum";
 
-export interface GoogleContaStatus { configurado: boolean; conectado: boolean; conectando: boolean; /** Máquina a que esta conta pertence (cada VM tem a sua). */ maquina: string; /** E-mail da conta antiga, única do Mac, que pode ser adotada nesta máquina; null = não há. */ contaDoMac: string | null; precisaReconectar: boolean; /** A autorização inclui gmail.modify (lixeira do Gmail). */ gmailEscreve: boolean; perfil: PerfilGoogle | null; escopos: string[]; cliente: { projeto: string; origem: string } | null; busca?: string | null }
+export interface GoogleContaStatus { configurado: boolean; conectado: boolean; conectando: boolean; /** Máquina a que esta conta pertence (cada VM tem a sua). */ maquina: string; /** E-mail da conta antiga, única do Mac, que pode ser adotada nesta máquina; null = não há. */ contaDoMac: string | null; precisaReconectar: boolean; /** A autorização inclui gmail.modify (lixeira do Gmail). */ gmailEscreve: boolean; perfil: PerfilGoogle | null; escopos: string[]; cliente: { projeto: string; origem: string } | null; busca?: string | null; /** Por que o último login desta máquina não foi concluído; null = não houve falha. */ erroLogin?: string | null }
 const sanitHost = (h: string): string => (h || "sem-maquina").replace(/[^A-Za-z0-9_.-]/g, "_").slice(0, 100);
 const DIR = (): string => path.join(app.getPath("userData"), "google-conta");
 const ARQ = (host: string): string => path.join(DIR(), `${sanitHost(host)}.bin`);
@@ -105,17 +105,30 @@ export function contaStatus(host: string): GoogleContaStatus {
   const t = lerToken(host);
   const doMac = t === null ? lerArq(ARQ_DO_MAC()) : null;
   const c = clienteContaOrigem();
-  return { configurado: c !== null, conectado: t !== null, conectando: conectando.has(host), maquina: host, contaDoMac: doMac?.perfil?.email ?? (doMac !== null ? "(conta sem e-mail)" : null), precisaReconectar: t !== null && !temTodosEscopos(t.escopo, ESCOPOS_CONTA), gmailEscreve: t !== null && temEscopo(t.escopo, GMAIL_MODIFY), perfil: t?.perfil ?? null, escopos: t ? t.escopo.split(/\s+/).filter(Boolean) : [], cliente: c === null ? null : { projeto: c.projeto, origem: c.origem } };
+  return { configurado: c !== null, conectado: t !== null, conectando: conectando.has(host), erroLogin: erroLogin.get(host) ?? null, maquina: host, contaDoMac: doMac?.perfil?.email ?? (doMac !== null ? "(conta sem e-mail)" : null), precisaReconectar: t !== null && !temTodosEscopos(t.escopo, ESCOPOS_CONTA), gmailEscreve: t !== null && temEscopo(t.escopo, GMAIL_MODIFY), perfil: t?.perfil ?? null, escopos: t ? t.escopo.split(/\s+/).filter(Boolean) : [], cliente: c === null ? null : { projeto: c.projeto, origem: c.origem } };
 }
 
 export async function contaConectar(host: string): Promise<GoogleContaStatus> {
   const c = clienteConta(); if (c === null) throw new Error("o app ainda não tem o client OAuth do Google (google-conta-oauth.json ou google-oauth.json)");
   if (!temKeychain()) throw new Error("este Mac não tem o Keychain disponível para guardar a autorização");
   if (!conectando.has(host)) {
-    conectando.add(host);
-    void fluxo(host, c).catch((e: unknown) => log(`[google conta] login não concluído: ${e instanceof Error ? e.message : String(e)}`)).finally(() => { conectando.delete(host); for (const cb of loginTerminouListeners) { try { cb(host); } catch { /* ouvinte não derruba o login */ } } });
+    conectando.add(host); erroLogin.delete(host);
+    void fluxo(host, c).then(() => { erroLogin.delete(host); }, (e: unknown) => { const m = e instanceof Error ? e.message : String(e); erroLogin.set(host, m); log(`[google conta] login não concluído: ${m}`); }).finally(() => { conectando.delete(host); loginUrl.delete(host); for (const cb of loginTerminouListeners) { try { cb(host); } catch { /* ouvinte não derruba o login */ } } });
+  } else {
+    // Login já pendente (até 5 min) e a pessoa clicou de novo: a aba foi fechada ou nunca apareceu. Reabre o mesmo
+    // endereço (o retorno e o `state` continuam valendo); antes o clique não fazia nada e a página dizia "login aberto".
+    const u = loginUrl.get(host);
+    if (u !== undefined) { abrirLogin(host, u); log(`[google conta] ${host}: login reaberto a pedido`); }
   }
   return contaStatus(host);
+}
+/** O endereço de autorização do login pendente de cada máquina (para reabrir) e por que o último não foi concluído. */
+const loginUrl = new Map<string, string>();
+const erroLogin = new Map<string, string>();
+/** Abre o login numa aba do Navegador da máquina, se ele está aberto; senão, no navegador do Mac. */
+function abrirLogin(host: string, url: string): void {
+  const navAberto = browserWebContents(host).some((w) => { try { return w.getURL().startsWith("http"); } catch { return false; } });
+  if (!navAberto || !browserAsk(host, { kind: "new-tab", url })) void shell.openExternal(url);
 }
 /**
  * Quem quer saber que o login de uma máquina terminou, com ou sem conta (registrado em ipc/shared.ts). Sem este aviso
@@ -148,8 +161,7 @@ async function fluxo(host: string, c: { clientId: string; clientSecret: string }
       srv.on("close", reservarRetornoLocal(port)); // o retorno deste loopback é local (Mac), não entrega por SSH
       redirect = `http://127.0.0.1:${port}/oauth`;
       const url = urlDeAutorizacao({ clientId: c.clientId, redirect, challenge, state, scope: ESCOPOS_PEDIDOS.join(" ") });
-      const navAberto = browserWebContents(host).some((w) => { try { return w.getURL().startsWith("http"); } catch { return false; } });
-      if (!navAberto || !browserAsk(host, { kind: "new-tab", url })) void shell.openExternal(url);
+      loginUrl.set(host, url); abrirLogin(host, url);
     });
   });
   const tok = await postForm(URL_TOKEN, { code: codigo.code, client_id: c.clientId, client_secret: c.clientSecret, redirect_uri: codigo.redirect, grant_type: "authorization_code", code_verifier: verifier });

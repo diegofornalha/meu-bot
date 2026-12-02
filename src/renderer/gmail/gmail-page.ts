@@ -15,7 +15,7 @@ import { cabecalho } from "../lib/pagina.js";
 import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { contaVoltou, ehContaDesconectada, erroGoogleTexto, statusAposErro } from "../lib/erro-google.js";
+import { contaVoltou, ehContaDesconectada, erroGoogleTexto, loginGoogleVista, statusAposErro } from "../lib/erro-google.js";
 import { blocosDoCorpo } from "../lib/email-texto-core.js";
 
 /** O que a página conta ao guia (tutorial 14): a pessoa leu uma mensagem, buscou, mandou para a lixeira, desfez. */
@@ -111,7 +111,7 @@ export function mountGmail(deps: GmailDeps): { open: () => void; refresh: () => 
   function fechar(): void { detalhe = null; detalheErro = null; abrindo = null; render(); }
   async function agir(run: () => Promise<unknown>, ok: string): Promise<void> {
     if (busy) return; busy = true; msg = null; render();
-    try { await run(); msg = { text: ok, bad: false }; } catch (e) { if (!contaCaiu(e)) msg = { text: erroGoogleTexto(e), bad: true }; }
+    try { await run(); if (ok !== "") msg = { text: ok, bad: false }; } catch (e) { if (!contaCaiu(e)) msg = { text: erroGoogleTexto(e), bad: true }; }
     busy = false; render();
   }
   /** Lixeira: tira a mensagem da lista na hora e guarda o "Desfazer"; a lista inteira só recarrega na próxima busca. */
@@ -153,7 +153,11 @@ export function mountGmail(deps: GmailDeps): { open: () => void; refresh: () => 
       c.append(el("p", "hint", !status.configurado ? "Este build veio sem o client OAuth do Google. A página Conta Google explica e busca sozinha na release." : !status.conectado ? "O E-mail usa a conta conectada na página Conta Google. Entre lá uma vez e volte aqui." : "Faltam permissões na autorização atual. Reconecte na página Conta Google e volte aqui."));
       const a = el("div", "admin-actions");
       a.append(btn("Abrir a Conta Google", "btn-primary", deps.openContaGoogle));
-      if (status.configurado && !status.conectado) a.append(btn("Entrar com Google", "btn-ghost", () => { void agir(() => deps.api.googleContaConectar(), "login aberto no Navegador desta máquina; conclua lá e volte"); }));
+      if (status.configurado && !status.conectado) {
+        const lv = loginGoogleVista(status);
+        if (lv.texto !== null) c.append(el("p", `hint ${lv.ruim ? "bad-hint" : ""}`, lv.texto));
+        a.append(btn(lv.botao, "btn-ghost", () => { void agir(async () => { status = await deps.api.googleContaConectar(); }, ""); }));
+      }
       c.append(a); panel.append(c);
       if (msg) panel.append(el("p", `hint ${msg.bad ? "bad-hint" : "audio-ok"}`, msg.text));
       return;
@@ -253,7 +257,7 @@ export function mountGmail(deps: GmailDeps): { open: () => void; refresh: () => 
     acoes.append(btn("Abrir no Gmail", "btn-ghost", () => { void deps.api.openExternal(d.link); }));
     // Sem confirmação (pedido de 31 out): a lixeira é reversível e o "Desfazer" aparece logo em seguida.
     if (status?.gmailEscreve) acoes.append(btn("Mover para a lixeira", "btn-ghost", () => { void apagar(d); }));
-    else acoes.append(btn("Reconectar para poder apagar", "btn-ghost", () => { void agir(() => deps.api.googleContaConectar(), "reautorização aberta no Navegador; conclua lá e volte"); }));
+    else acoes.append(btn(status?.conectando ? "Abrir o login de novo" : "Reconectar para poder apagar", "btn-ghost", () => { void agir(async () => { status = await deps.api.googleContaConectar(); }, ""); }));
     dc.append(acoes);
     panel.append(dc);
   }
