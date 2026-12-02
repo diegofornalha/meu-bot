@@ -1782,7 +1782,6 @@ $<HTMLButtonElement>("composer-toggle").addEventListener("click", () => setCompo
 $<HTMLButtonElement>("composer-show").addEventListener("click", () => setComposerHidden(false, { focar: true }));
 sidebarSearch.addEventListener("input", () => renderSidebar());
 sidebarArchived.addEventListener("change", () => renderSidebar());
-// Seções das Configurações: todas recolhidas sempre que o painel abre; abrir uma recolhe as outras. Nada é lembrado.
 // Os assuntos das Configurações: um aberto por vez, escolhido na navegação (configuracoes/configuracoes.ts).
 const settingsGroups = [...document.querySelectorAll<HTMLDetailsElement>("#settings-dialog details.group")];
 paletteBtn.addEventListener("click", () => openPalette());
