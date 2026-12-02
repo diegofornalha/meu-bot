@@ -2,8 +2,8 @@
  * meu-bot-guarda: plugin do OpenClaw que roda no gateway da máquina (24 h, sem depender do app).
  * 1. Notas operacionais do OpenClaw ("↪️ Model Fallback…", "↪️ Retried on…") nunca vão ao contato do WhatsApp:
  *    o hook `message_sending` cancela a entrega (o estado de fallback do OpenClaw continua; só a linha não sai).
- *    Os avisos de erro ("⚠️ API provider returned a billing error…") saem só para o dono, na conversa dele consigo
- *    mesmo, reescritos em português.
+ *    Os avisos de erro ("⚠️ API provider returned a billing error…") saem só para o dono (o número pareado, na
+ *    conversa consigo mesmo, e o dono gravado pelo app em whatsapp-lista.json), reescritos em português.
  * 2. Loop bot-com-bot: `message_received` abre um ciclo, `message_sending` fecha; no 3º ciclo suspeito
  *    (regras.mjs) cancela a resposta, aplica sendPolicy "deny" na sessão (a mesma pausa manual do meu-bot,
  *    que a lista do app mostra como "pausado") e injeta a nota ao agente, como a pausa manual faz.
@@ -34,6 +34,16 @@ function donoDoNumero() {
   } catch { return null; }
 }
 const telefone = (v) => { const d = String(v ?? "").replace(/@.*$/, "").replace(/:.*$/, "").replace(/\D/g, ""); return d === "" ? null : `+${d}`; };
+/**
+ * Dono gravado pelo app (whatsapp-lista.json › dono: quem manda no agente de outro celular); null sem dono gravado.
+ * Os avisos de erro vão a ele e ao número pareado: com o dono em outro número, é ele quem escreve ao agente e ficava
+ * sem resposta nenhuma (Jarvis, 2 dez, 18h36).
+ */
+function donoGravado() {
+  try { return telefone(JSON.parse(fs.readFileSync(path.join(os.homedir(), ".local", "share", "meu-bot", "whatsapp-lista.json"), "utf8"))?.dono?.numero); }
+  catch { return null; }
+}
+const ehDono = (to) => { const t = telefone(to); return t !== null && (t === donoDoNumero() || t === donoGravado()); };
 const tracker = new LoopTracker();
 /** Sessões que a guarda pausou e ainda não viu retomadas (evita pausar duas vezes e deixa o tracker quieto). */
 const pausedByUs = new Set();
@@ -108,14 +118,13 @@ export default {
       // Aviso nosso já reescrito (o gancho roda de novo sobre o texto que devolvemos): ao dono passa como está; a
       // mais ninguém vai.
       if (isOwnerNotice(text)) {
-        const dono = donoDoNumero();
-        if (dono !== null && telefone(event.to) === dono) return;
+        if (ehDono(event.to)) return;
         return { cancel: true, cancelReason: `${PLUGIN_ID}: aviso ao dono não vai a contato` };
       }
       if (isOperationalNotice(text)) {
         // O dono, na conversa consigo mesmo, recebe o erro em português (regras.mjs, ownerNotice); o contato, nada.
-        const aviso = ownerNotice(text), dono = donoDoNumero();
-        if (aviso !== null && dono !== null && telefone(event.to) === dono) {
+        const aviso = ownerNotice(text);
+        if (aviso !== null && ehDono(event.to)) {
           logger.info(`${PLUGIN_ID}: aviso de erro reescrito para o dono: ${text.slice(0, 80)}`);
           return { content: aviso };
         }
