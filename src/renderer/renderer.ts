@@ -1,7 +1,7 @@
 import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, TabMenuAction, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el } from "./lib/dom.js";
-import { pintarIcones } from "./lib/icones.js";
+import { icone, pintarIcones } from "./lib/icones.js";
 import { deviceLine, licenseSummary } from "./lib/admin-view.js";
 import type { PageTab } from "./lib/pages-types.js";
 import { produtoSoDoApp } from "./lib/pagina-unica.js";
@@ -27,7 +27,7 @@ import { matizDoModelo, modelosDaMaquina, rotuloDoModelo } from "../shared/model
 import { LEVEL_OPTIONS, OBJECTIVE_OPTIONS } from "./lib/objetivo.js";
 import { renderMarkdown } from "./lib/markdown.js";
 import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-modelos.js";
-import { groupByDate, matches, normalize, shortDate, type SidebarConversation } from "./lib/sidebar.js";
+import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
@@ -944,9 +944,17 @@ function paintSidebar(): void {
     for (const row of group.items) {
       const item = el("div", `sidebar-item${row.id === activeId ? " active" : ""}${row.archived ? " archived" : ""}`);
       item.dataset["id"] = row.id;
-      item.appendChild(el("span", "si-title", row.title));
-      if (tabs.has(row.id)) item.appendChild(el("span", "si-tab", "aba"));
-      item.appendChild(el("span", "si-date", shortDate(row.updatedAt)));
+      // Linha com rosto, como num app de mensagens: círculo, título com a data na ponta e uma linha de prévia embaixo.
+      item.classList.add("si-rosto");
+      const avatar = el("span", "si-avatar");
+      if (row.view.fromWhatsapp !== undefined) { avatar.classList.add("wa"); avatar.append(icone("message-circle")); } else avatar.textContent = inicialDe(row.title ?? "");
+      avatar.setAttribute("aria-hidden", "true");
+      const corpo = el("div", "si-corpo"), linha1 = el("div", "si-linha1");
+      linha1.appendChild(el("span", "si-title", row.title));
+      if (tabs.has(row.id)) linha1.appendChild(el("span", "si-tab", "aba"));
+      linha1.appendChild(el("span", "si-date", shortDate(row.updatedAt)));
+      corpo.append(linha1, el("div", "si-previa", previaDaConversa(row.view.messages)));
+      item.append(avatar, corpo);
       const menu = el("button", "si-menu", "…");
       menu.type = "button";
       menu.title = "Ações";
