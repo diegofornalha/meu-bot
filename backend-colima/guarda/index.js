@@ -14,12 +14,14 @@
  *    lembra?" gravam/leem ~/.local/share/meu-bot/memoria-dono.md; a memória entra no prompt dos turnos do dono.
  * 5. Modo "sugere e você aprova" (sugestoes.mjs): com o modo ligado, a resposta do agente não sai; vira sugestão na
  *    fila (~/.local/share/meu-bot/whatsapp-sugestoes.jsonl) e a pessoa aprova ou descarta pelo app.
+ * 6. Voz das respostas: em toda conversa do WhatsApp o agente recebe, no prompt, o modo de voz em vigor (sempre, só
+ *    quando recebe áudio, desligada), para não prometer áudio que não vai sair.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { GroupBrake, GRUPO_PADRAO, LoopTracker, autoPauseNoteText, closureVerdict, isOperationalNotice, isOwnerNotice, loopVerdict, ownerNotice } from "./regras.mjs";
+import { GroupBrake, GRUPO_PADRAO, LoopTracker, autoPauseNoteText, closureVerdict, isOperationalNotice, isOwnerNotice, loopVerdict, ownerNotice, voiceNote } from "./regras.mjs";
 import * as memoria from "./memoria.mjs";
 import * as sugestoes from "./sugestoes.mjs";
 
@@ -44,6 +46,16 @@ function donoGravado() {
   catch { return null; }
 }
 const ehDono = (to) => { const t = telefone(to); return t !== null && (t === donoDoNumero() || t === donoGravado()); };
+/** A nota do modo de voz (regras.mjs › voiceNote), relida só quando o openclaw.json muda; null se ele não abre. */
+const vozCache = { mtime: -1, nota: null };
+function notaDeVoz() {
+  const f = path.join(os.homedir(), ".openclaw", "openclaw.json");
+  try {
+    const mt = fs.statSync(f).mtimeMs;
+    if (mt !== vozCache.mtime) { vozCache.nota = voiceNote(JSON.parse(fs.readFileSync(f, "utf8"))); vozCache.mtime = mt; }
+    return vozCache.nota;
+  } catch { return null; }
+}
 const tracker = new LoopTracker();
 /** Sessões que a guarda pausou e ainda não viu retomadas (evita pausar duas vezes e deixa o tracker quieto). */
 const pausedByUs = new Set();
@@ -195,12 +207,17 @@ export default {
     api.on("before_prompt_build", (_event, ctx) => {
       const canal = ctx?.channel ?? ctx?.messageProvider;
       if (typeof canal === "string" && canal !== "" && canal !== "whatsapp") return undefined;
-      const m = /:direct:(\+?\d{6,20})$/.exec(String(ctx?.sessionKey ?? ""));
+      const chave = String(ctx?.sessionKey ?? "");
+      if (!chave.includes(":whatsapp:")) return undefined;
+      // Toda conversa do WhatsApp: o modo de voz de verdade, para o agente não prometer áudio que não sai (regras.mjs).
+      const partes = [notaDeVoz()];
+      const m = /:direct:(\+?\d{6,20})$/.exec(chave);
       const dono = donoDoNumero();
-      if (m === null || dono === null || telefone(m[1]) !== dono) return undefined;
-      const partes = [memoria.contexto(MEMORIA_DONO)];
-      if (notaDono.texto !== null && Date.now() - notaDono.em < 120_000) partes.push(notaDono.texto);
-      notaDono.texto = null;
+      if (m !== null && dono !== null && telefone(m[1]) === dono) {
+        partes.push(memoria.contexto(MEMORIA_DONO));
+        if (notaDono.texto !== null && Date.now() - notaDono.em < 120_000) partes.push(notaDono.texto);
+        notaDono.texto = null;
+      }
       const texto = partes.filter((x) => x !== null).join("\n\n");
       return texto === "" ? undefined : { prependContext: texto };
     }, { timeoutMs: 2000 });
