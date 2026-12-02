@@ -124,6 +124,8 @@ export interface DeviceApi {
   requestedAt: string | null; firstSeen: string; lastSeen: string; apps: Record<string, { version: string; lastSeen: string }>;
   /** É o device desta sessão. */
   este: boolean;
+  /** Só na visão do admin: o resumo do último diagnóstico que o app deste device mandou; null = nunca mandou. */
+  diagnostico?: import("./diagnostico-core.js").ResumoDiagnostico | null;
 }
 /** Uma máquina da conta. `desvinculadaEm` preenchido = a pessoa tirou a licença pelo console e a vaga abre em `proAte`. */
 export interface MaquinaApi { id: string; apelido: string | null; vinculadaPor: string; proAte: string | null; desvinculadaEm: string | null }

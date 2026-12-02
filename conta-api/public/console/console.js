@@ -1,4 +1,4 @@
-import { ABAS_SISTEMA, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
+import { ABAS_SISTEMA, blocosDoDiagnostico, seloDiagnostico, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
 import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
@@ -938,7 +938,7 @@ function pintarAdminDevices(v) {
     abas.append(a);
   }
   const linhas = todas.filter((x) => naAba(x.d, adDevicesAba));
-  if (linhas.length === 0) { const tr = el("tr"); const td = el("td", "", todas.length === 0 ? "Nenhum device em conta nenhuma." : `Nenhum device de ${ABAS_SISTEMA.find(([id]) => id === adDevicesAba)?.[1] ?? adDevicesAba} em conta nenhuma.`); td.colSpan = 8; tr.append(td); tb.append(tr); }
+  if (linhas.length === 0) { const tr = el("tr"); const td = el("td", "", todas.length === 0 ? "Nenhum device em conta nenhuma." : `Nenhum device de ${ABAS_SISTEMA.find(([id]) => id === adDevicesAba)?.[1] ?? adDevicesAba} em conta nenhuma.`); td.colSpan = 9; tr.append(td); tb.append(tr); }
   for (const { c, d } of linhas) {
     const tr = el("tr");
     // Uso da conta ao lado de cada Mac: ativos/limite, com aviso quando um Mac novo já cairia em Pendente.
@@ -947,6 +947,11 @@ function pintarAdminDevices(v) {
     const uso = el("td", "", semLimite ? `${ativos}/` : `${ativos}/${limite}`); if (semLimite) uso.append(infinito(SEM_LIMITE)); else if (ativos >= limite) uso.append(document.createTextNode(" "), selo("no limite", "mau"));
     tr.append(contaCelula(c.email, c.nome), uso, el("td", "", `${d.name || d.id.slice(0, 8)}${d.platform ? ` · ${rotuloSistema(d.platform)}` : ""}`), el("td", "", d.user || "-"), el("td", "", Object.entries(d.apps ?? {}).map(([a, x]) => `${a} ${x.version}`).join(", ") || "-"));
     const st = el("td"); st.append(selo(d.status === "pending" ? "Pendente" : "Ativo", d.status === "pending" ? "mau" : "ok")); tr.append(st);
+    // O que o app daquele computador contou por último (versão, "Este Windows", erros): é o que há para ler de um
+    // computador que o suporte não alcança por SSH. O botão abre o conteúdo numa linha logo abaixo.
+    const dg = el("td"); const sd = seloDiagnostico(d.diagnostico ?? null); dg.append(selo(sd.texto, sd.tom));
+    if (d.diagnostico != null) { const b = el("button", "btn btn-ghost", "Diagnóstico"); b.type = "button"; b.addEventListener("click", () => { void abrirDiagnostico(c, d, tr, b); }); dg.append(document.createTextNode(" "), b); }
+    tr.append(dg);
     tr.append(el("td", "", dataHora(d.lastSeen)));
     const acoes = el("td");
     if (d.status === "pending") { const b = el("button", "btn btn-primary", "Liberar"); b.type = "button"; b.addEventListener("click", () => { void liberarDevice(c, d, b); }); acoes.append(b, document.createTextNode(" ")); }
@@ -954,6 +959,22 @@ function pintarAdminDevices(v) {
     tr.append(acoes);
     tb.append(tr);
   }
+}
+/** Abre (ou fecha) sob a linha do device o diagnóstico que o app dele mandou, um bloco por app. */
+async function abrirDiagnostico(c, d, tr, botao) {
+  const aberta = tr.nextElementSibling;
+  if (aberta !== null && aberta.classList.contains("diagnostico-linha")) { aberta.remove(); return; }
+  const s = sessaoGuardada(); if (s === null) return;
+  botao.disabled = true; mostrarErro(null);
+  const r = await api("GET", `/admin/contas/${encodeURIComponent(c.id)}/devices/${encodeURIComponent(d.id)}/diagnostico`, undefined, s.acesso);
+  botao.disabled = false;
+  if (r.status !== 200 || !Array.isArray(r.corpo?.diagnosticos)) { mostrarErro(r.corpo?.erro ?? "não deu para ler o diagnóstico deste device"); return; }
+  const linha = el("tr", "diagnostico-linha"); const td = el("td"); td.colSpan = 9;
+  if (r.corpo.diagnosticos.length === 0) td.append(el("p", "", "Este device ainda não mandou diagnóstico."));
+  for (const x of r.corpo.diagnosticos) {
+    for (const b of blocosDoDiagnostico(x.corpo, dataHora(x.em))) { td.append(el("h3", "", b.titulo)); td.append(el("pre", "diagnostico", b.linhas.join("\n"))); }
+  }
+  linha.append(td); tr.after(linha);
 }
 /**
  * Encerrar o Pro (`pro`), um add-on pago (`addons/<produto>`) ou uma unidade extra paga (`extras/<assinatura>`): o botão

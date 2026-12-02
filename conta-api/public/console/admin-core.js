@@ -99,6 +99,45 @@ export const naAba = (device, aba) => aba === "todos" || sistemaDoDevice(device?
 /** O nome do sistema na coluna Device ("Mac", "Windows", "Linux"); desconhecido: o que o app mandou. */
 export const rotuloSistema = (platform) => ({ mac: "Mac", windows: "Windows", linux: "Linux" })[sistemaDoDevice(platform)] ?? String(platform ?? "");
 
+// ---- O diagnóstico que o app de um computador manda (o que o admin lê quando não alcança o computador por SSH).
+
+/** Os passos do preparo do "Este Windows", em palavras de quem dá suporte. */
+export const ROTULO_WSL = { "sem-suporte": "este Windows não roda o WSL", "sem-wsl": "falta instalar o WSL", "precisa-reiniciar": "falta reiniciar o Windows", "sem-distro": "falta baixar o Ubuntu", "sem-sshd": "falta preparar o Ubuntu", pronto: "pronto" };
+/** O "Este Windows" deste resumo pede ajuda: o preparo não chegou ao fim ou o último terminou em erro. */
+export const comProblema = (d) => d != null && ((d.wsl != null && d.wsl !== "pronto") || d.preparoOk === false);
+/** O selo da linha do device: `{ texto, tom }` com tom "ok", "mau", "aviso" ou "" (sem diagnóstico). */
+export function seloDiagnostico(d) {
+  if (d == null) return { texto: "sem diagnóstico", tom: "" };
+  if (d.wsl != null && d.wsl !== "pronto") return { texto: `Este Windows: ${ROTULO_WSL[d.wsl] ?? d.wsl}`, tom: "mau" };
+  if (d.preparoOk === false) return { texto: "Este Windows: o preparo falhou", tom: "mau" };
+  if (d.erros > 0) return { texto: d.erros === 1 ? "1 erro no log" : `${d.erros} erros no log`, tom: "aviso" };
+  return { texto: "em ordem", tom: "ok" };
+}
+/**
+ * O painel de um diagnóstico, em blocos `{ titulo, linhas }` de texto puro (a tela só pinta). `c` é o corpo que o app
+ * mandou, já saneado pelo Worker; corpo que não é objeto vira um bloco só, dizendo isso.
+ */
+export function blocosDoDiagnostico(c, quando = "") {
+  if (c === null || typeof c !== "object") return [{ titulo: "Diagnóstico", linhas: ["o conteúdo guardado não pôde ser lido"] }];
+  const sistema = { darwin: "macOS", win32: "Windows", linux: "Linux" }[c.plataforma] ?? String(c.plataforma ?? "?");
+  const blocos = [{ titulo: "Computador", linhas: [
+    `${c.app ?? "?"} ${c.versao ?? "?"}${c.commit ? ` · commit ${c.commit}` : ""}${c.origem ? ` · ${c.origem}` : ""}${c.empacotado === false ? " · não empacotado" : ""}`,
+    `${sistema}${c.so ? ` ${c.so}` : ""}${c.arch ? ` · ${c.arch}` : ""}`,
+    ...(quando ? [`recebido em ${quando}`] : []),
+    ...(c.atualizacao ? [`atualização: ${c.atualizacao}`] : []),
+  ] }];
+  if (c.wsl != null) {
+    const p = c.wsl.preparo;
+    blocos.push({ titulo: "Este Windows", linhas: [
+      `${ROTULO_WSL[c.wsl.estado] ?? c.wsl.estado}${c.wsl.texto ? ` · ${c.wsl.texto}` : ""}`,
+      ...(p == null ? ["o preparo ainda não rodou neste computador"] : [`último preparo: ${p.ok ? "terminou bem" : `parou em "${p.estado}"`}${p.erro ? ` · ${p.erro}` : ""}`, ...(p.log ?? [])]),
+    ] });
+  }
+  const erros = Array.isArray(c.erros) ? c.erros : [];
+  blocos.push({ titulo: erros.length === 0 ? "Erros no log" : `Erros no log (${erros.length})`, linhas: erros.length === 0 ? ["nenhum nas últimas linhas"] : erros });
+  return blocos;
+}
+
 // ---- A ficha de uma conta pelo endereço: /account/plan/<id da conta> (o meu-bot-admin-gestao abre o console assim).
 
 /** O id da conta que o caminho pede, ou null. Só o formato dos ids de conta (letras, dígitos e hífen, até 40). */
