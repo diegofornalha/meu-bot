@@ -205,3 +205,6 @@ div.mk-cartao:hover { border-color: var(--borda); }
 .dar-cortesia input[type="text"] { min-width: 0; width: min(280px, 100%); }
 .dar-cortesia .qtd { width: 64px; }
 .ficha-conta .historico { margin: 0 0 4px; padding-left: 18px; color: var(--sub); font-size: 13px; }
+/* Diagnóstico de um device (admin): o que o app daquele computador contou, em blocos de texto sob a linha dele. */
+.diagnostico-linha h3 { margin: 10px 0 4px; font-size: 13px; }
+pre.diagnostico { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--ghost); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }

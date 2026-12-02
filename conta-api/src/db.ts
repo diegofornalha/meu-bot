@@ -2,6 +2,7 @@
 import type { AdminEncerramento, CortesiaDaConta, AdminAssinatura, AdminAuditoria, AdminContaResumo, AdminVendaOculta, TipoVenda, AdminListaEspera, ContaAssinatura, AdminOrg, MaquinaApi, MaquinaVistaApi, AdminPagamento, AdminVendas, AdminPedido, AdminPerfil, AdminVisao, CodigoLinha, ContaApi, ContaLinha, DeviceApi, DeviceLinha, License, LicencaLinha, MaquinaLinha, MembroApi, MembroLinha, OrgApi, OrgLinha, OrgResumo, PapelOrg, PerfilApi, PromoApi, SessaoLinha } from "./tipos.js";
 import { ASSENTOS_INCLUSOS, ASSENTOS_MAX, podeCriarOrg, DEVICE_LIMITE_MAX, agoraIso, ehAdminInicial, nomeExibicao, parseProvedores, provedoresDoLogin, unirProvedores, uuid, type MetodoLogin, type PatchLicenca, type PatchOrg, type PatchPerfil } from "./sessao-core.js";
 import type { UsuarioFirebase } from "./firebase.js";
+import { resumoParaGravar, type Diagnostico, type ResumoDiagnostico } from "./diagnostico-core.js";
 import { licencaComProAte, licencaComProDaOrg, melhorCobertura, type CoberturaOrg, direitoPromo, liberacoesPorAddon, licencaDoSuper, licencaEmVigor, tipoDoExtra, umaPorContaEProduto, type Liberacao, type Papel, type Promo } from "./pagamento-core.js";
 import { DEVICES_INCLUSOS, LICENCA_VALIDADE_MS, limiteComExtras, valeAte } from "./licenca-core.js";
 import { addonsDeCortesia, cortesiaValida, ehTipoCortesia, fimDoProDeCortesia, origemDoPro, unidadesDeCortesia, type Cortesia, type TipoCortesia } from "./cortesia-core.js";
@@ -52,6 +53,7 @@ export async function limparDadosDeUso(db: D1Database, contaId: string): Promise
   await db.batch([
     db.prepare("UPDATE devices SET name = NULL, user = NULL, platform = NULL, apps = '{}', last_seen = first_seen WHERE conta_id = ?1").bind(contaId),
     db.prepare("UPDATE sessoes SET app = NULL, versao_app = NULL WHERE conta_id = ?1").bind(contaId),
+    db.prepare("DELETE FROM devices_diagnostico WHERE conta_id = ?1").bind(contaId),
   ]);
 }
 /**
@@ -65,6 +67,7 @@ export async function apagarConta(db: D1Database, conta: ContaLinha, agora = ago
       .bind(conta.id, agora, `apagada:${conta.id}:${conta.email}`, `apagada:${conta.id}:${conta.firebase_uid}`),
     db.prepare("UPDATE sessoes SET revogada_em = ?2 WHERE conta_id = ?1 AND revogada_em IS NULL").bind(conta.id, agora),
     db.prepare("UPDATE devices SET name = NULL, user = NULL, platform = NULL, apps = '{}' WHERE conta_id = ?1").bind(conta.id),
+    db.prepare("DELETE FROM devices_diagnostico WHERE conta_id = ?1").bind(conta.id),
     db.prepare("DELETE FROM membros WHERE conta_id = ?1").bind(conta.id),
     db.prepare("DELETE FROM passkeys WHERE conta_id = ?1").bind(conta.id),
     db.prepare("DELETE FROM passkey_desafios WHERE conta_id = ?1").bind(conta.id),
@@ -571,7 +574,7 @@ interface PedidoLinha { id: string; conta_id: string; tipo: string; detalhe: str
 export async function visaoAdmin(db: D1Database, busca: string, adminInicial: string, catalogo: readonly string[], comVendas = false, agora = agoraIso()): Promise<AdminVisao> {
   const like = `%${busca.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
   const contas = (await db.prepare("SELECT * FROM contas WHERE apagada_em IS NULL AND (?1 = '' OR email LIKE ?2 ESCAPE '\\' OR nome LIKE ?2 ESCAPE '\\' OR nome_proprio LIKE ?2 ESCAPE '\\' OR sobrenome LIKE ?2 ESCAPE '\\') ORDER BY criada_em DESC LIMIT 500").bind(busca, like).all<ContaLinha>()).results;
-  const [licencas, devices, maquinas, pedidosN, maquinasIdsLinhas, admins, pedidos, orgsLinhas] = await Promise.all([
+  const [licencas, devices, maquinas, pedidosN, maquinasIdsLinhas, admins, pedidos, orgsLinhas, diagLinhas] = await Promise.all([
     db.prepare("SELECT * FROM licencas").all<LicencaLinha>(),
     db.prepare("SELECT * FROM devices ORDER BY last_seen DESC").all<DeviceLinha>(),
     db.prepare("SELECT conta_id, COUNT(*) AS n FROM maquinas WHERE conta_id IS NOT NULL GROUP BY conta_id").all<{ conta_id: string; n: number }>(),
@@ -582,7 +585,11 @@ export async function visaoAdmin(db: D1Database, busca: string, adminInicial: st
     db.prepare("SELECT email, papel, criado_em FROM admins ORDER BY criado_em").all<{ email: string; papel: string; criado_em: string }>(),
     db.prepare("SELECT p.*, c.email, c.nome FROM pedidos p JOIN contas c ON c.id = p.conta_id WHERE p.atendido_em IS NULL ORDER BY p.criado_em DESC LIMIT 500").all<PedidoLinha>(),
     db.prepare("SELECT o.id, o.slug, o.nome, o.assentos, o.criada_em, c.email AS dona, (SELECT COUNT(*) FROM membros m WHERE m.org_id = o.id) AS membros FROM organizacoes o JOIN contas c ON c.id = o.dona_conta_id WHERE o.apagada_em IS NULL ORDER BY o.criada_em DESC LIMIT 500").all<{ id: string; slug: string; nome: string; assentos: number; criada_em: string; dona: string; membros: number }>(),
+    // O resumo do último diagnóstico de cada device (sem o corpo): o mais novo primeiro, então o primeiro de cada device vale.
+    db.prepare("SELECT conta_id, device_id, app, recebido_em, versao, wsl_estado, preparo_ok, erros FROM devices_diagnostico ORDER BY recebido_em DESC").all<{ conta_id: string; device_id: string; app: string; recebido_em: string; versao: string; wsl_estado: string | null; preparo_ok: number | null; erros: number }>(),
   ]);
+  const diag = new Map<string, ResumoDiagnostico>();
+  for (const x of diagLinhas.results) { const k = `${x.conta_id}\n${x.device_id}`; if (!diag.has(k)) diag.set(k, { em: x.recebido_em, app: x.app, versao: x.versao, wsl: x.wsl_estado, preparoOk: x.preparo_ok === null ? null : x.preparo_ok === 1, erros: x.erros }); }
   // Os usuários pagos em dia de cada organização (extras_pagos de tipo "assento"); `assentos` é a parte inclusa, a que o super admin edita.
   const pagosOrg = new Map((await db.prepare("SELECT org_id, COUNT(*) AS n FROM extras_pagos WHERE tipo = 'assento' AND org_id IS NOT NULL AND expires_at > ?1 GROUP BY org_id").bind(agoraIso()).all<{ org_id: string; n: number }>()).results.map((x) => [x.org_id, x.n]));
   // Os usuários de cortesia em dia de cada organização (cortesias de tipo "assento"), somando as quantidades.
@@ -601,7 +608,7 @@ export async function visaoAdmin(db: D1Database, busca: string, adminInicial: st
   const encerramentosDe = new Map<string, AdminEncerramento[]>();
   for (const e of (await db.prepare("SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY conta_id ORDER BY quando DESC) AS n FROM encerramentos) WHERE n <= 20 ORDER BY quando DESC").all<{ conta_id: string; alvo: string; ref: string; motivo: string; detalhe: string | null; cobranca: string | null; por: string; quando: string }>()).results) { const lista = encerramentosDe.get(e.conta_id) ?? []; lista.push({ alvo: e.alvo, ref: e.ref, motivo: e.motivo, detalhe: e.detalhe, cobranca: e.cobranca, por: e.por, quando: e.quando }); encerramentosDe.set(e.conta_id, lista); }
   const devs = new Map<string, DeviceApi[]>();
-  for (const d of devices.results) { const lista = devs.get(d.conta_id) ?? []; lista.push(deviceApi(d)); devs.set(d.conta_id, lista); }
+  for (const d of devices.results) { const lista = devs.get(d.conta_id) ?? []; lista.push({ ...deviceApi(d), diagnostico: diag.get(`${d.conta_id}\n${d.id}`) ?? null }); devs.set(d.conta_id, lista); }
   const maq = new Map(maquinas.results.map((m) => [m.conta_id, m.n]));
   const maqIds = new Map<string, string[]>();
   for (const m of maquinasIdsLinhas.results) { const lista = maqIds.get(m.conta_id) ?? []; lista.push(m.id); maqIds.set(m.conta_id, lista); }
@@ -688,8 +695,29 @@ export async function removerDevice(db: D1Database, contaId: string, deviceId: s
   const [del] = await db.batch([
     db.prepare("DELETE FROM devices WHERE conta_id = ?1 AND id = ?2").bind(contaId, deviceId),
     db.prepare("UPDATE sessoes SET revogada_em = ?3 WHERE conta_id = ?1 AND device_id = ?2 AND revogada_em IS NULL").bind(contaId, deviceId, agora),
+    db.prepare("DELETE FROM devices_diagnostico WHERE conta_id = ?1 AND device_id = ?2").bind(contaId, deviceId),
   ]);
   return (del?.meta.changes ?? 0) > 0;
+}
+/**
+ * Grava o diagnóstico que o app deste device mandou (só o último de cada app) e, na mesma transação, marca o device
+ * como visto agora com a versão do app: sem isto "visto por último" ficava parado na data do login.
+ */
+export async function gravarDiagnostico(db: D1Database, device: DeviceLinha, d: Diagnostico, agora = agoraIso()): Promise<void> {
+  let apps: Record<string, { version: string; lastSeen: string }> = {};
+  try { const a: unknown = JSON.parse(device.apps); if (a !== null && typeof a === "object") apps = a as typeof apps; } catch { apps = {}; }
+  apps[d.app] = { version: d.versao, lastSeen: agora };
+  const r = resumoParaGravar(d);
+  await db.batch([
+    db.prepare("INSERT INTO devices_diagnostico (conta_id, device_id, app, recebido_em, versao, wsl_estado, preparo_ok, erros, corpo) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT(conta_id, device_id, app) DO UPDATE SET recebido_em = ?4, versao = ?5, wsl_estado = ?6, preparo_ok = ?7, erros = ?8, corpo = ?9")
+      .bind(device.conta_id, device.id, d.app, agora, d.versao, r.wslEstado, r.preparoOk, r.erros, JSON.stringify(d)),
+    db.prepare("UPDATE devices SET last_seen = ?3, apps = ?4, platform = COALESCE(platform, ?5) WHERE conta_id = ?1 AND id = ?2").bind(device.conta_id, device.id, agora, JSON.stringify(apps), d.plataforma),
+  ]);
+}
+/** Os diagnósticos de um device (um por app, o mais novo primeiro), com o corpo: o que o admin abre. */
+export async function diagnosticosDoDevice(db: D1Database, contaId: string, deviceId: string): Promise<{ app: string; em: string; corpo: unknown }[]> {
+  const linhas = (await db.prepare("SELECT app, recebido_em, corpo FROM devices_diagnostico WHERE conta_id = ?1 AND device_id = ?2 ORDER BY recebido_em DESC").bind(contaId, deviceId).all<{ app: string; recebido_em: string; corpo: string }>()).results;
+  return linhas.map((l) => { let corpo: unknown = null; try { corpo = JSON.parse(l.corpo); } catch { corpo = null; } return { app: l.app, em: l.recebido_em, corpo }; });
 }
 /** Marca um pedido como atendido; false se não existe ou já estava atendido. */
 export async function atenderPedido(db: D1Database, id: string, quem: string, agora = agoraIso()): Promise<boolean> {

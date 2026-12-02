@@ -24,7 +24,7 @@ import { postEncerrarAddon, postEncerrarExtra, postEncerrarPro } from "./rotas/e
 import { postCortesia, postEncerrarCortesia, postRenovarCortesia } from "./rotas/cortesias.js";
 import { deleteConta, getConta, patchConta, postSenha } from "./rotas/conta.js";
 import { getSuporteResumos, postSuporteResumo } from "./rotas/suporte.js";
-import { deleteAdminConta, deleteDevice, deletePerfil, getAdminAuditoria, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
+import { deleteAdminConta, deleteDevice, getDiagnosticoDoDevice, deletePerfil, getAdminAuditoria, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
 import { appDoSite, downloadDoApp, downloadMac, downloadWindows, REPO } from "./release-github.js";
 import { paginaDoApp, temPaginaDoApp } from "./apps-pagina.js";
 import { GUIAS, lerReleases, novidadesHtml, sitemapXml } from "./novidades-core.js";
@@ -32,7 +32,7 @@ import { CSP_ADS, CSP_GA, gaIds } from "./analytics-core.js";
 import { caminhoCanonico, llmsPorPagamentos, paginaDaPromoDesligada, redirecionamentoInicial, paginaForaDoAr } from "./site-core.js";
 import { postListaEspera } from "./rotas/lista.js";
 import { postLeadRef, rotaLeads } from "./rotas/leads.js";
-import { deleteDeviceDaConta } from "./rotas/devices.js";
+import { deleteDeviceDaConta, postDiagnostico } from "./rotas/devices.js";
 import { deleteMaquina, deleteMaquinaVista, postMaquina, postMaquinaVista, postRenovarLicenca } from "./rotas/maquinas.js";
 import { marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
 import { itemPorSlug } from "./marketplace-core.js";
@@ -136,7 +136,7 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
   else if (rota.startsWith("GET /leads/") || rota.startsWith("POST /leads/")) return comCabecalhos((await rotaLeads(rota, req, env)) ?? json({ erro: "rota desconhecida" }, 404), {});
   // Webhook da AbacatePay: sem login (prova a origem pelo secret e o corpo pela assinatura) e sem CORS.
   else if (rota === "POST /pagamentos/abacatepay") return comCabecalhos(await postWebhookAbacate(req, env, url, espera), {});
-  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
+  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^POST \/conta\/devices\//.test(rota) || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
     const auth = await autenticar(req, env);
     const atender = /^POST \/admin\/pedidos\/([A-Za-z0-9-]{1,40})\/atender$/.exec(rota);
     const licenca = /^PATCH \/admin\/contas\/([A-Za-z0-9-]{1,40})\/licenca$/.exec(rota);
@@ -156,6 +156,8 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     const tirarMaquina = /^DELETE \/conta\/maquinas\/([a-f0-9-]{36})$/.exec(rota);
     const tirarPasskey = /^DELETE \/conta\/passkeys\/([A-Za-z0-9_-]{1,1400})$/.exec(rota);
     const tirarDevice = /^DELETE \/conta\/devices\/([a-f0-9-]{12,36})$/.exec(rota);
+    const diagnostico = /^POST \/conta\/devices\/([a-f0-9-]{12,36})\/diagnostico$/.exec(rota);
+    const diagnosticoAdmin = /^GET \/admin\/contas\/([A-Za-z0-9-]{1,40})\/devices\/([a-f0-9-]{12,36})\/diagnostico$/.exec(rota);
     const atribuirMaquina = /^(POST|DELETE) \/admin\/maquinas\/([a-f0-9-]{36})\/conta$/.exec(rota);
     const maquinaVista = /^(POST|DELETE) \/conta\/maquinas\/([a-f0-9-]{36})\/visto$/.exec(rota);
     const perfil = /^(PUT|DELETE) \/admin\/perfis\/([^/]{3,200})$/.exec(rota);
@@ -181,6 +183,8 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     else if (renovarLicenca !== null) res = await postRenovarLicenca(auth, env, renovarLicenca[1]!);
     else if (tirarMaquina !== null) res = await deleteMaquina(auth, env, tirarMaquina[1]!, req);
     else if (tirarDevice !== null) res = await deleteDeviceDaConta(auth, env, tirarDevice[1]!);
+    else if (diagnostico !== null) res = await postDiagnostico(auth, env, diagnostico[1]!, req);
+    else if (diagnosticoAdmin !== null) res = await getDiagnosticoDoDevice(auth, env, diagnosticoAdmin[1]!, diagnosticoAdmin[2]!);
     else if (maquinaVista !== null) res = maquinaVista[1] === "POST" ? await postMaquinaVista(auth, env, maquinaVista[2]!, req) : await deleteMaquinaVista(auth, env, maquinaVista[2]!);
     else if (rota === "GET /conta/passkeys") res = await getPasskeys(auth, env);
     else if (rota === "POST /conta/passkeys/opcoes") res = await postPasskeyOpcoes(auth, env);
