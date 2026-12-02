@@ -13,7 +13,7 @@ import { el } from "../lib/dom.js";
 import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { erroGoogleTexto } from "../lib/erro-google.js";
+import { erroGoogleTexto, loginGoogleVista } from "../lib/erro-google.js";
 import { aplicarProgresso, aplicarRestauro, fmtBytes, terminou, textoAndamento, textoRestauro } from "./backup-andamento.js";
 import { atencaoBackup, resumoBackup } from "./backup-resumo.js";
 import { cabecalho, secao } from "../lib/pagina.js";
@@ -93,7 +93,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
   };
   async function agir(run: () => Promise<unknown>, ok: string): Promise<void> {
     if (busy) return; busy = true; msg = null; render();
-    try { await run(); msg = { text: ok, bad: false }; } catch (e) { msg = { text: erroGoogleTexto(e), bad: true }; }
+    try { await run(); if (ok !== "") msg = { text: ok, bad: false }; } catch (e) { msg = { text: erroGoogleTexto(e), bad: true }; }
     busy = false; await refresh();
   }
   const btn = (label: string, cls: string, run: () => void): HTMLButtonElement => { const b = el("button", `btn ${cls} btn-small`, label); b.type = "button"; b.disabled = busy; b.addEventListener("click", run); return b; };
@@ -147,7 +147,10 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
       // Procedência do client: um arquivo velho vencendo em silêncio já custou uma caçada longa, e
       // o Google só diz "access_denied" no navegador, longe daqui. Aqui a origem fica à vista.
       if (status.cliente !== null) pc.append(el("p", "hint", `Entrando pelo projeto ${status.cliente.projeto} do Google Cloud (client vindo do ${status.cliente.origem}). Se o Google recusar dizendo que o app não foi verificado, é este projeto que precisa liberar o seu e-mail.`));
-      pc.append(acoes(btn("Entrar com Google", "btn-primary", () => { void agir(() => deps.api.googleContaConectar(), "login aberto no Navegador desta máquina; conclua lá e volte"); })));
+      // Esperando, falhou ou ainda não tentou (loginGoogleVista): o botão sempre abre o login, mesmo com um pendente.
+      const lv = loginGoogleVista(status);
+      if (lv.texto !== null) pc.append(el("p", `hint ${lv.ruim ? "bad-hint" : ""}`, lv.texto));
+      pc.append(acoes(btn(lv.botao, "btn-primary", () => { void agir(() => deps.api.googleContaConectar(), ""); })));
       // A conta que estava conectada no Mac antes de a conta ser por máquina: só vale aqui por escolha explícita.
       if (status.contaDoMac !== null) {
         pc.append(el("p", "hint", `Antes, este Mac tinha uma conta só para todas as máquinas: ${status.contaDoMac}. Se ela é a certa para ${status.maquina}, use-a aqui sem entrar de novo.`));
@@ -157,12 +160,13 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
     } else if (status.precisaReconectar) {
       const rc = el("div", "admin-card");
       rc.append(el("p", "hint bad-hint", "Faltam permissões (Gmail, Agenda, Sheets ou Drive). Quem conectou antes do backup no Drive precisa reconectar uma vez para a cópia diária funcionar."));
-      rc.append(acoes(btn("Reconectar", "btn-primary", () => { void agir(() => deps.api.googleContaConectar(), "reautorização aberta no Navegador"); })));
+      const lv = loginGoogleVista(status, "Reconectar");
+      if (lv.texto !== null) rc.append(el("p", `hint ${lv.ruim ? "bad-hint" : ""}`, lv.texto));
+      rc.append(acoes(btn(lv.botao, "btn-primary", () => { void agir(() => deps.api.googleContaConectar(), ""); })));
       panel.append(rc);
     }
     // O resultado da ação e a espera do login ficam fora das seções: valem para a página, não para um detalhe.
     if (msg) panel.append(el("p", `hint ${msg.bad ? "bad-hint" : "audio-ok"}`, msg.text));
-    if (status.conectando) panel.append(el("p", "hint", "Esperando você concluir o login no Navegador…"));
     if (!status.conectado) return;
 
     // Sua conta: fechada é "e-mail · conectada"; aberta, o perfil, a explicação que saiu do cabeçalho e "Desconectar".
