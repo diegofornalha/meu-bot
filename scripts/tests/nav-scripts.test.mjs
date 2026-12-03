@@ -91,3 +91,16 @@ test("clique direito: também devolve o ponto, e o menu recebe as coordenadas de
   assert.deepEqual(ponto, { x: 25, y: 110, vw: 640, vh: 829 });
   assert.equal(ev.type, "contextmenu"); assert.equal(ev.button, 2); assert.equal(ev.clientX, 25); assert.equal(ev.clientY, 110);
 });
+
+test("clique por texto: só acerta o que está na tela; homônimo escondido vira erro que diz o que há", () => {
+  const bot = (txt, largura) => ({ innerText: txt, value: "", getAttribute: () => null, getBoundingClientRect: () => ({ width: largura, height: largura ? 20 : 0 }) });
+  const achar = (els) => new Function("document", `return ${alvoDeClique({ texto: "Buscar" })}`)({ querySelectorAll: () => els });
+  const escondido = bot("Buscar", 0), visivel = bot("Buscar", 80), outro = bot("Configurações", 80);
+  // O escondido vem antes no documento (a barra recolhida): antes era ele que levava o clique.
+  assert.equal(achar([escondido, visivel, outro]), visivel);
+  assert.throws(() => achar([escondido, outro]), /"Buscar" existe, mas está escondido agora; na tela: "Configurações"/);
+  assert.throws(() => achar([outro]), /nenhum botão\/link com o texto "Buscar"; na tela: "Configurações"/);
+  assert.throws(() => achar([]), /nenhum botão na tela/);
+  // "contém" continua valendo, e espaços a mais no rótulo não atrapalham.
+  assert.equal(achar([bot("  Buscar   conversas ", 50)]).innerText, "  Buscar   conversas ");
+});

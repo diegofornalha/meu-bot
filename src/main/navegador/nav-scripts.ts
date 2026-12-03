@@ -58,11 +58,20 @@ export const MARCAR_SCRIPT = `(() => {
 export const DESMARCAR_SCRIPT = `(() => { const m = document.getElementById("__meu-bot-marcas"); if (m) m.remove(); })()`;
 export const pick = (n: number): string => `(() => { const e = (window.__meuBotEls || [])[${n - 1}]; if (!e) throw new Error("elemento ${n} não existe: use 'ler' de novo"); return e; })()`;
 
+/**
+ * O botão/link pelo texto (igual primeiro, depois "contém"), só entre os que estão na tela: um homônimo escondido
+ * (o "Buscar" da barra recolhida, o de outra página) recebia o clique sem nada acontecer à vista, e quem grava a tela
+ * ganhava o ponto (0, 0). Sem nenhum visível, o erro diz se o texto existe escondido e quais botões estão na tela.
+ */
+function porTexto(texto: string): string {
+  const t = literalJs(texto);
+  return `(() => { const q = ${t}.toLowerCase().trim(); const all = [...document.querySelectorAll("a, button, [role=button], [role=link], [role=tab], [role=menuitem], input[type=submit], input[type=button], summary, label")]; const rot = (x) => (x.innerText || x.value || x.getAttribute("aria-label") || "").replace(/\\s+/g, " ").toLowerCase().trim(); const vis = (x) => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (!x.checkVisibility || x.checkVisibility()); }; const pega = (l) => l.find((x) => rot(x) === q) || l.find((x) => rot(x).includes(q)); const visiveis = all.filter(vis); const e = pega(visiveis); if (e) return e; const na = [...new Set(visiveis.map((x) => (x.innerText || x.value || x.getAttribute("aria-label") || "").replace(/\\s+/g, " ").trim()).filter(Boolean))].slice(0, 20).map((s) => JSON.stringify(s.slice(0, 40))); throw new Error((pega(all) ? "o botão/link " + JSON.stringify(${t}) + " existe, mas está escondido agora" : "nenhum botão/link com o texto " + JSON.stringify(${t})) + (na.length ? "; na tela: " + na.join(", ") : "; nenhum botão na tela")); })()`;
+}
 /** O elemento pedido: pelo número da última leitura, por seletor CSS ou pelo texto do botão/link. */
 export function alvoDeClique(b: { n?: unknown; seletor?: unknown; texto?: unknown }): string {
   const target = typeof b.n === "number" ? pick(b.n)
     : typeof b.seletor === "string" ? `(() => { const e = document.querySelector(${literalJs(b.seletor)}); if (!e) throw new Error("nada com o seletor"); return e; })()`
-      : typeof b.texto === "string" ? `(() => { const q = ${literalJs(b.texto)}.toLowerCase(); const all = [...document.querySelectorAll("a, button, [role=button], [role=link], [role=tab], [role=menuitem], input[type=submit], input[type=button], summary, label")]; const e = all.find((x) => (x.innerText || x.value || x.getAttribute("aria-label") || "").toLowerCase().trim() === q) || all.find((x) => (x.innerText || x.value || x.getAttribute("aria-label") || "").toLowerCase().includes(q)); if (!e) throw new Error("nenhum botão/link com esse texto"); return e; })()`
+      : typeof b.texto === "string" ? porTexto(b.texto)
         : null;
   if (target === null) throw new Error("diga n (número do 'ler'), texto ou seletor");
   return target;
