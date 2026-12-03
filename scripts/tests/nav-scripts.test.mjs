@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MARCAR_SCRIPT, READ_SCRIPT, alvoDeClique, clicarScript, alvoDeDigitacao, codigoDaTecla, comErro, digitarValorScript, readScript, valorOuErro } from "../../dist/main/navegador/nav-scripts.js";
+import { MARCAR_SCRIPT, READ_SCRIPT, alvoDeClique, clicarScript, cliqueDireitoScript, alvoDeDigitacao, codigoDaTecla, comErro, digitarValorScript, readScript, valorOuErro } from "../../dist/main/navegador/nav-scripts.js";
 
 test("leitura: a do Navegador lê a página inteira; a da interface do app pula webviews e terminais", () => {
   assert.equal(READ_SCRIPT, readScript());
@@ -80,4 +80,14 @@ test("clique: devolve o ponto clicado (centro do elemento, em pixels da página)
   const ponto = new Function("document", "innerWidth", "innerHeight", `return ${corpo};`)({ body: e }, 640, 829);
   assert.deepEqual(ponto, { x: 60, y: 40, vw: 640, vh: 829 });
   assert.equal(e.clicou, true);
+});
+
+test("clique direito: também devolve o ponto, e o menu recebe as coordenadas dele", () => {
+  let ev = null;
+  const e = { scrollIntoView() {}, getBoundingClientRect: () => ({ left: 0, top: 100, width: 50, height: 20 }), dispatchEvent(x) { ev = x; } };
+  globalThis.MouseEvent = class { constructor(t, o) { this.type = t; Object.assign(this, o); } };
+  const ponto = new Function("document", "innerWidth", "innerHeight", `return ${cliqueDireitoScript("document.body")};`)({ body: e }, 640, 829);
+  delete globalThis.MouseEvent;
+  assert.deepEqual(ponto, { x: 25, y: 110, vw: 640, vh: 829 });
+  assert.equal(ev.type, "contextmenu"); assert.equal(ev.button, 2); assert.equal(ev.clientX, 25); assert.equal(ev.clientY, 110);
 });
