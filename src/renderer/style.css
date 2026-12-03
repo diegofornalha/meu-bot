@@ -476,6 +476,10 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 .ctx-line .seg-model { color: var(--seg-model); font-weight: 600; }
 .ctx-line .seg-ctx, .ctx-line .seg-session { color: var(--seg-ctx); }
 .ctx-line .seg-account { color: var(--ok); }
+/* Modo gravação (controle remoto ui_gravacao): o vídeo sai sem o e-mail da conta nem a prévia das conversas. */
+/* O "|" vem antes de cada segmento: some o de antes do e-mail; se o e-mail abre a linha, some o de depois. */
+body.gravando .ctx-line .seg-account, body.gravando .ctx-line .seg-sep:has(+ .seg-account), body.gravando .ctx-line .seg-account:first-child + .seg-sep { display: none; }
+body.gravando .si-previa { visibility: hidden; }
 .ctx-line .seg-weekly { color: var(--seg-weekly); }
 .ctx-line .seg-turn, .ctx-line .seg-age { color: var(--muted); }
 .ctx-line .seg-espaco { color: var(--muted); }
