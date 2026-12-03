@@ -6,7 +6,7 @@ import { BrowserWindow, screen } from "electron";
 import path from "node:path";
 import { handleMac } from "../ipc/registry";
 import { caps } from "../app/variant";
-import { backgroundColor, MIN_WINDOW_WIDTH } from "../app/windows";
+import { backgroundColor, LARGURA_PADRAO_JANELA } from "../app/windows";
 import { posicaoNoCanto } from "../app/janela-core";
 import { apagarUsuarioMac, apelidoUsuarioMac, criarUsuarioMac, listarUsuariosMac } from "./usuarios-mac";
 
@@ -27,7 +27,7 @@ export function showUsuariosMac(): void {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   // No padrão dos outros apps: colada à direita, altura toda, largura de uma janela de máquina.
   const w = new BrowserWindow({
-    ...posicaoNoCanto(area, MIN_WINDOW_WIDTH, []), minWidth: 460, minHeight: 420, resizable: true, title: caps().nome, titleBarStyle: "hiddenInset", backgroundColor: backgroundColor(),
+    ...posicaoNoCanto(area, LARGURA_PADRAO_JANELA, []), minWidth: 460, minHeight: 420, resizable: true, title: caps().nome, titleBarStyle: "hiddenInset", backgroundColor: backgroundColor(),
     webPreferences: { preload: path.join(__dirname, "..", "..", "preload", "usuarios-mac-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false },
   });
   w.webContents.setZoomMode("isolated"); w.webContents.setZoomLevel(0);
