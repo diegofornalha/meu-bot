@@ -16,31 +16,31 @@ export const EMAIL_RE = /[^\s@<>()"'·|]+@[^\s@<>()"'·|]{2,}/;
 const PESSOAL = "gravando-pessoal";
 
 /** O pedaço do DOM que o marcador usa (o processo principal não tem os tipos do DOM; o teste passa um DOM de mentira). */
-interface NoP { nodeType: number; nodeValue?: string | null; parentElement?: ElP | null; childNodes?: ArrayLike<NoP> }
+interface NoP { nodeType: number; nodeValue?: string | null; parentElement?: ElP | null; childNodes?: ArrayLike<NoP>; splitText?(i: number): NoP }
 interface ElP extends NoP {
-  tagName: string; value?: string; placeholder?: string; textContent: string | null; children: { length: number };
-  classList: { add(c: string): void; remove(c: string): void; contains(c: string): boolean };
+  tagName: string; value?: string; placeholder?: string; textContent: string | null;
+  classList: { add(c: string): void; remove(c: string): void };
   hasAttribute(a: string): boolean; setAttribute(a: string, v: string): void;
-  replaceChild(novo: NoP, velho: NoP): void; appendChild(n: NoP): void; querySelectorAll(s: string): ArrayLike<ElP>;
+  replaceChild(novo: NoP, velho: NoP): void; appendChild(n: NoP): void; normalize(): void;
 }
 interface DocP { createElement(t: string): ElP; querySelectorAll(s: string): ArrayLike<ElP> }
 
 /**
- * Esconde na gravação o que mostra e-mail. Texto sozinho no elemento: o elemento ganha a classe. Texto ao lado de
- * outros elementos: só ele vai para um span marcado (o resto do contêiner fica à vista). Campo (input, textarea) com
- * e-mail no valor ou no placeholder: o campo. Texto que perde o e-mail volta a aparecer. `limpa` desfaz tudo.
+ * Esconde na gravação só o e-mail: o trecho do texto com ele vai para um span marcado e o resto fica à vista
+ * ("Claude Code · " continua, o "m7@datab…" some). Campo (input, textarea) com e-mail no valor ou no placeholder: o
+ * campo. Span cujo texto perde o e-mail volta a aparecer. `limpa` desfaz tudo e junta os textos de novo.
  * Roda na página (vai para o script por toString): nada de fora desta função.
  */
 export function marcadorPessoal(doc: DocP, re: RegExp, cls: string): { marca(n: NoP | null): void; limpa(): void } {
   const ENVOLTO = "data-gravando-envolto";
   const texto = (n: NoP): void => {
     const p = n.parentElement; if (!p) return;
-    const tem = re.test(n.nodeValue || "");
-    if (p.hasAttribute(ENVOLTO) || p.children.length === 0) {
-      if (tem) p.classList.add(cls); else if (p.classList.contains(cls) && !re.test(p.textContent || "")) p.classList.remove(cls);
-    } else if (tem) {
-      const s = doc.createElement("span"); s.setAttribute(ENVOLTO, ""); s.classList.add(cls); p.replaceChild(s, n); s.appendChild(n);
-    }
+    if (p.hasAttribute(ENVOLTO)) { if (re.test(p.textContent || "")) p.classList.add(cls); else p.classList.remove(cls); return; }
+    const v = n.nodeValue || "", m = re.exec(v); if (!m || !n.splitText) return;
+    const alvo = m.index > 0 ? n.splitText(m.index) : n;
+    const resto = (alvo.nodeValue || "").length > m[0].length && alvo.splitText ? alvo.splitText(m[0].length) : null;
+    const s = doc.createElement("span"); s.setAttribute(ENVOLTO, ""); s.classList.add(cls); p.replaceChild(s, alvo); s.appendChild(alvo);
+    if (resto) texto(resto);   // pode haver outro e-mail no resto da linha
   };
   const campo = (e: ElP): void => {
     if (!/^(INPUT|TEXTAREA)$/.test(e.tagName)) return;
@@ -51,11 +51,10 @@ export function marcadorPessoal(doc: DocP, re: RegExp, cls: string): { marca(n: 
     if (raiz.nodeType === 3) { texto(raiz); return; }
     if (raiz.nodeType !== 1) return;
     campo(raiz as ElP);
-    const filhos = Array.from(raiz.childNodes || []);
-    for (const f of filhos) marca(f);
+    for (const f of Array.from(raiz.childNodes || [])) marca(f);
   };
   const limpa = (): void => {
-    for (const s of Array.from(doc.querySelectorAll(`[${ENVOLTO}]`))) { const p = s.parentElement, t = s.childNodes?.[0]; if (p && t) p.replaceChild(t, s); }
+    for (const s of Array.from(doc.querySelectorAll(`[${ENVOLTO}]`))) { const p = s.parentElement, t = s.childNodes?.[0]; if (p && t) { p.replaceChild(t, s); p.normalize(); } }
     for (const e of Array.from(doc.querySelectorAll(`.${cls}`))) e.classList.remove(cls);
   };
   return { marca, limpa };
