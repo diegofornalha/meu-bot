@@ -110,7 +110,7 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 .tab {
   display: flex; align-items: center; gap: 6px; max-width: 240px; padding: 0 8px 0 12px;
   height: var(--h-1); flex: none; border: 0; border-radius: var(--r-2); background: transparent;
-  color: var(--muted); font-size: 13px; cursor: pointer; user-select: none; white-space: nowrap;
+  --tab-fs: 13px; color: var(--muted); font-size: var(--tab-fs); cursor: pointer; user-select: none; white-space: nowrap;
 }
 .tab.dragging { opacity: .4; }
 .tab:hover { background: var(--control-hover); }
@@ -483,6 +483,10 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 body.gravando .ctx-line .seg-account, body.gravando .ctx-line .seg-sep:has(+ .seg-account), body.gravando .ctx-line .seg-account:first-child + .seg-sep { display: none; }
 body.gravando .si-previa { visibility: hidden; }
 body.gravando .gravando-pessoal { visibility: hidden !important; }
+/* O trecho do e-mail cortado do texto some sem deixar o espaço (senão a linha termina em "· …"). */
+body.gravando [data-gravando-envolto].gravando-pessoal { display: none; }
+/* Sua conta: quem é (e-mail, nome, admin) sai do vídeo; o plano e o Sair ficam. */
+body.gravando .conta-quem { display: none; }
 /* Gravando, o título de cada conversa da lista lateral (só ela: as listas do WhatsApp e do admin usam as mesmas classes)
    vira "Conversa" e a inicial, "C": o que a pessoa conversou não entra no vídeo. */
 #sidebar-list { --si-avatar-fs: 15px; }
@@ -490,6 +494,9 @@ body.gravando #sidebar-list .si-rosto .si-title { font-size: 0; }
 body.gravando #sidebar-list .si-rosto .si-title::after { content: "Conversa"; font-size: var(--t-3); }
 body.gravando #sidebar-list .si-avatar:not(.wa) { font-size: 0; }
 body.gravando #sidebar-list .si-avatar:not(.wa)::after { content: "C"; font-size: var(--si-avatar-fs); }
+/* A aba de conversa (as de página não têm .tab-model) também: o título que o agente deu à conversa vira "Conversa". */
+body.gravando .tab:has(.tab-model) .tab-title { font-size: 0; }
+body.gravando .tab:has(.tab-model) .tab-title::after { content: "Conversa"; font-size: var(--tab-fs); }
 .ctx-line .seg-weekly { color: var(--seg-weekly); }
 .ctx-line .seg-turn, .ctx-line .seg-age { color: var(--muted); }
 .ctx-line .seg-espaco { color: var(--muted); }
