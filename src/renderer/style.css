@@ -150,7 +150,7 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 /* Conversa do meu-bot: linha com rosto (renderer.ts, paintSidebar). As outras listas que usam .sidebar-item
    (WhatsApp, grupos, espelho do admin) seguem em uma linha só. */
 .sidebar-item.si-rosto { gap: 10px; padding: 8px 6px 8px 10px; margin: 0 6px; border-radius: var(--r-2); min-height: 56px; }
-.si-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+.si-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: var(--si-avatar-fs, 15px); font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
 .si-avatar.wa { color: var(--whatsapp); background: color-mix(in srgb, var(--whatsapp) 16%, var(--card)); }
 .si-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .si-linha1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -483,6 +483,13 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 body.gravando .ctx-line .seg-account, body.gravando .ctx-line .seg-sep:has(+ .seg-account), body.gravando .ctx-line .seg-account:first-child + .seg-sep { display: none; }
 body.gravando .si-previa { visibility: hidden; }
 body.gravando .gravando-pessoal { visibility: hidden !important; }
+/* Gravando, o título de cada conversa da lista lateral (só ela: as listas do WhatsApp e do admin usam as mesmas classes)
+   vira "Conversa" e a inicial, "C": o que a pessoa conversou não entra no vídeo. */
+#sidebar-list { --si-avatar-fs: 15px; }
+body.gravando #sidebar-list .si-rosto .si-title { font-size: 0; }
+body.gravando #sidebar-list .si-rosto .si-title::after { content: "Conversa"; font-size: var(--t-3); }
+body.gravando #sidebar-list .si-avatar:not(.wa) { font-size: 0; }
+body.gravando #sidebar-list .si-avatar:not(.wa)::after { content: "C"; font-size: var(--si-avatar-fs); }
 .ctx-line .seg-weekly { color: var(--seg-weekly); }
 .ctx-line .seg-turn, .ctx-line .seg-age { color: var(--muted); }
 .ctx-line .seg-espaco { color: var(--muted); }
