@@ -255,9 +255,11 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     case "/ui/clicar": {
       const { w, wc } = await alvoDaUi(b);
       // O clique direito abre os menus nativos (o da aba, o do WhatsApp), que se leem e escolhem por /menu.
-      await naPagina(wc, (b.direito === true ? cliqueDireitoScript : clicarScript)(alvoDeClique(b)));
+      // O ponto clicado (centro do elemento, em pixels da página, com a largura e a altura dela) volta para quem grava a
+      // tela saber onde mirar o zoom e por onde passar o cursor (o Estúdio de tela do meu-bot-video).
+      const ponto = await naPagina(wc, (b.direito === true ? cliqueDireitoScript : clicarScript)(alvoDeClique(b)));
       await assentar(300); // a tela repinta antes da próxima leitura
-      return { ok: true, maquina: hostOfWindow(w) };
+      return { ok: true, maquina: hostOfWindow(w), ...(ponto !== null && typeof ponto === "object" ? { ponto } : {}) };
     }
     case "/ui/digitar": {
       if (typeof b.texto !== "string") throw new Error("falta texto");
