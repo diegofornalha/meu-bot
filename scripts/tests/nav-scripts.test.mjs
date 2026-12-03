@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MARCAR_SCRIPT, READ_SCRIPT, alvoDeClique, alvoDeDigitacao, codigoDaTecla, comErro, digitarValorScript, readScript, valorOuErro } from "../../dist/main/navegador/nav-scripts.js";
+import { MARCAR_SCRIPT, READ_SCRIPT, alvoDeClique, clicarScript, alvoDeDigitacao, codigoDaTecla, comErro, digitarValorScript, readScript, valorOuErro } from "../../dist/main/navegador/nav-scripts.js";
 
 test("leitura: a do Navegador lê a página inteira; a da interface do app pula webviews e terminais", () => {
   assert.equal(READ_SCRIPT, readScript());
@@ -72,4 +72,12 @@ test("leitura: campo de senha diz que está preenchido, sem o valor", () => {
   assert.match(lido.elements[1], /\(valor: •••\)/);
   assert.match(lido.elements[2], /\(valor: •••\)/);
   assert.ok(!JSON.stringify(lido).includes("segredo"), "o valor da senha não sai na leitura");
+});
+
+test("clique: devolve o ponto clicado (centro do elemento, em pixels da página) para quem grava a tela", () => {
+  const corpo = clicarScript("document.body");
+  const e = { scrollIntoView() {}, getBoundingClientRect: () => ({ left: 10, top: 20, width: 100, height: 40 }), click() { this.clicou = true; } };
+  const ponto = new Function("document", "innerWidth", "innerHeight", `return ${corpo};`)({ body: e }, 640, 829);
+  assert.deepEqual(ponto, { x: 60, y: 40, vw: 640, vh: 829 });
+  assert.equal(e.clicou, true);
 });
