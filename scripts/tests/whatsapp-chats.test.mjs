@@ -171,6 +171,31 @@ test("resposta em voz (ferramenta tts do OpenClaw) aparece como fala do agente c
   assert.deepEqual(t.messages.map((m) => [m.role, m.text]), [["contact", "Eu decidi vou usar o kommo crm"], ["agent", "🎙️ Boa decisão, faz sentido ficar no Kommo."], ["contact", "Sim"]]);
 });
 
+test("OpenClaw 2026.6.1: mensagem do contato sem senderId e resposta do claude-cli sem runId aparecem (só a última do turno)", () => {
+  // Formato real (números e textos trocados): a do contato é gravada pelo OpenClaw (id/seq, sem senderId); a nota do meu-bot,
+  // o thinking e as respostas vêm importados do CLI, nenhum com runId. A entregue (log web-auto-reply) é a última com texto.
+  const key = "agent:main:whatsapp:direct:+5521900000006";
+  const nativa = (content, ts) => ({ role: "user", content, timestamp: ts, __openclaw: { id: `n${ts}`, recordTimestampMs: ts, seq: ts } });
+  const cli = (role, content, ts, extra = {}) => ({ role, content, timestamp: ts, ...extra, __openclaw: { importedFrom: "claude-cli", cliSessionId: "c1", externalId: `e${ts}` } });
+  const history = { messages: [
+    nativa("?", 1),
+    cli("user", "[meu-bot · voz das respostas] Modo atual: toda resposta sua já sai em áudio", 2),
+    cli("assistant", [{ type: "thinking", thinking: "pensando" }], 3, { stopReason: "end_turn" }),
+    cli("assistant", [{ type: "text", text: "Oi! Mandou um ? sem pergunta." }], 4, { stopReason: "end_turn" }),
+    nativa("Vai hoje?", 5),
+    cli("user", "[meu-bot · voz das respostas] Modo atual: toda resposta sua já sai em áudio", 6),
+    cli("assistant", [{ type: "toolcall", name: "Read", arguments: {} }], 7, { stopReason: "tool_use" }),
+    cli("assistant", [{ type: "text", text: "rascunho do meio" }], 8, { stopReason: "end_turn" }),
+    cli("assistant", [{ type: "text", text: "Não sei a agenda dele." }], 9, { stopReason: "end_turn" }),
+  ] };
+  const t = threadFor("5521900000006", [{ sessionKey: key, history }]);
+  assert.deepEqual(t.messages.map((m) => [m.role, m.text]), [
+    ["contact", "?"], ["agent", "Oi! Mandou um ? sem pergunta."], ["contact", "Vai hoje?"], ["agent", "Não sei a agenda dele."],
+  ]);
+  // Na sessão principal, sem senderId continua sendo aviso de sistema (não é do contato).
+  assert.deepEqual(threadFor("5521900000006", [{ sessionKey: "agent:main:main", history }]).messages, []);
+});
+
 test("pausa: envio negado na sessão do contato marca paused; a principal não conta", () => {
   const P = "+5521900000005";
   const sessions = { sessions: [

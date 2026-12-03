@@ -147,6 +147,10 @@ export interface Thread { messages: WhatsappThreadMessage[]; name: string | null
  * Histórico de um contato. Na sessão por contato, tudo é dele; na principal, só as mensagens com
  * `senderId` = número e as respostas do agente que vêm logo depois (até outro remetente ou um aviso de
  * sistema). Descarta avisos de sistema (sem `senderId`), `NO_REPLY` e respostas vazias (`tool_use`).
+ *
+ * OpenClaw 2026.6.1: na sessão por contato a mensagem dele vem sem `senderId` (gravada pelo próprio OpenClaw, sem
+ * `importedFrom`), e a resposta entregue do claude-cli vem sem `runId`. Então: mensagem nativa sem remetente na sessão
+ * por contato é dele; e num turno em que nenhuma resposta tem `runId` (nem saiu em voz), a entregue é a última com texto.
  */
 export function threadFor(number: string, histories: readonly SessionHistory[]): Thread {
   const want = digits(number);
@@ -156,14 +160,20 @@ export function threadFor(number: string, histories: readonly SessionHistory[]):
     const perPeer = peerOfSessionKey(sessionKey) === want;
     const messages = isObj(history) && Array.isArray(history.messages) ? history.messages : [];
     let current: string | null = perPeer ? want : null; // remetente da vez, para atribuir as respostas
+    // Turno do contato: já saiu resposta reconhecida (runId, voz)? Senão, a última do CLI sem runId é a entregue.
+    let delivered = false;
+    let fallback: WhatsappThreadMessage | null = null;
+    const endTurn = (): void => { if (!delivered && fallback !== null) out.push(fallback); delivered = false; fallback = null; };
     for (const m of messages) {
       if (!isObj(m)) continue;
       const at = typeof m.timestamp === "number" ? new Date(m.timestamp).toISOString() : "";
       const text = textOf(m.content).trim();
       if (m.role === "user") {
         const meta = isObj(m.__openclaw) ? m.__openclaw : {};
-        const sender = typeof meta.senderId === "string" ? digits(meta.senderId) : "";
-        if (sender === "") { current = perPeer ? want : null; continue; } // aviso de sistema
+        let sender = typeof meta.senderId === "string" ? digits(meta.senderId) : "";
+        if (sender === "" && perPeer && meta.importedFrom === undefined && text !== "") sender = want; // nativa, sem senderId
+        if (sender === "") { if (perPeer) current = want; else { endTurn(); current = null; } continue; } // aviso de sistema
+        endTurn();
         current = sender;
         if (sender !== want || text === "") continue;
         if (typeof meta.senderName === "string" && meta.senderName !== "") name = meta.senderName;
@@ -171,11 +181,13 @@ export function threadFor(number: string, histories: readonly SessionHistory[]):
       } else if (m.role === "assistant") {
         if (current !== want) continue;
         const spoken = spokenText(m.content);
-        if (spoken !== null) { out.push({ role: "agent", text: `🎙️ ${spoken}`, at }); continue; }
-        if (text === "" || text === "NO_REPLY" || !isDelivered(m)) continue;
-        out.push({ role: "agent", text, at });
+        if (spoken !== null) { out.push({ role: "agent", text: `🎙️ ${spoken}`, at }); delivered = true; continue; }
+        if (text === "" || text === "NO_REPLY" || m.stopReason === "tool_use") continue;
+        if (isDelivered(m)) { out.push({ role: "agent", text, at }); delivered = true; continue; }
+        fallback = { role: "agent", text, at };
       }
     }
+    endTurn();
   }
   // Mesma mensagem não pode vir duas vezes (sessões sobrepostas): chave = papel + hora + texto.
   const seen = new Set<string>();
