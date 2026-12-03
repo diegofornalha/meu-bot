@@ -380,6 +380,8 @@ dialog details.group label > .row { align-items: center; }
 .rest-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .onboard { position: absolute; left: 50%; top: calc(50% + 24px); transform: translate(-50%, -50%); width: min(480px, calc(100% - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 14px; box-shadow: var(--sombra-2); z-index: 5; display: flex; flex-direction: column; gap: 6px; }
 .onboard[hidden] { display: none; }
+/* Janela estreita (o Duo fechado, o vídeo 9:16): a lista abre por cima (z-index 40) e cobria o balão; ele vai para o lado dela. */
+body.narrow:has(.sidebar.peek:not([hidden])) .onboard { left: 276px; transform: translateY(-50%); width: max(200px, calc(100% - 292px)); z-index: 41; }
 .onboard-top { display: flex; align-items: center; gap: 8px; }
 .onboard-count { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .onboard h3 { margin: 0; font-size: 15px; }
@@ -480,6 +482,7 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 /* O "|" vem antes de cada segmento: some o de antes do e-mail; se o e-mail abre a linha, some o de depois. */
 body.gravando .ctx-line .seg-account, body.gravando .ctx-line .seg-sep:has(+ .seg-account), body.gravando .ctx-line .seg-account:first-child + .seg-sep { display: none; }
 body.gravando .si-previa { visibility: hidden; }
+body.gravando .gravando-pessoal { visibility: hidden !important; }
 .ctx-line .seg-weekly { color: var(--seg-weekly); }
 .ctx-line .seg-turn, .ctx-line .seg-age { color: var(--muted); }
 .ctx-line .seg-espaco { color: var(--muted); }

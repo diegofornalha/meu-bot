@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR, respostaGravacao } from "../../dist/main/terminal/gravacao-scripts.js";
+import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR, EMAIL_RE, respostaGravacao } from "../../dist/main/terminal/gravacao-scripts.js";
 
 /** Uma janela de mentira: ouvintes, body com classes e um relógio que a gente adianta. */
 function janela() {
@@ -44,4 +44,9 @@ test("rota do modo gravação: página que não responde vira erro, não ok sem 
   assert.throws(() => respostaGravacao(undefined), /não respondeu/);
   assert.throws(() => respostaGravacao("x"), /não respondeu/);
   assert.deepEqual(respostaGravacao({ gravando: true }), { gravando: true });
+});
+
+test("modo gravação: o que conta como e-mail na tela (inteiro ou cortado)", () => {
+  for (const t of ["diegofornalha@gmail.com", "Claude Code · m7@datab…", "conta: a.b+c@empresa.com.br"]) assert.ok(EMAIL_RE.test(t), t);
+  for (const t of ["Sua conta", "Plano da conta: Pro · 4 aparelhos", "@ sozinho", "Sessão: 46% · now"]) assert.ok(!EMAIL_RE.test(t), t);
 });
