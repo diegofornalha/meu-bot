@@ -86,7 +86,7 @@ export function blocoConta(): HTMLElement {
     const c = view;
     if (c === null) { box.append(el("p", "hint", "Lendo a conta…")); return; }
     if (c.situacao === "dentro" && c.conta !== null) {
-      const linha = el("p", "", "");
+      const linha = el("p", "conta-quem", "");   // e-mail · nome · admin: some no modo gravação (style.css)
       linha.append(el("strong", "", c.conta.email), document.createTextNode(c.conta.nome !== null ? ` · ${c.conta.nome}` : ""), document.createTextNode(c.conta.admin !== null ? " · admin" : ""));
       const sair = el("button", "btn btn-ghost", "Sair"); sair.type = "button";
       sair.addEventListener("click", () => { sair.disabled = true; void window.meuBot.contaSair().then(mudou).catch((err: unknown) => { sair.disabled = false; box.append(el("p", "error", `Não consegui sair: ${ipcErrorText(err)}`)); }); });
