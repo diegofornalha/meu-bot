@@ -51,7 +51,7 @@ import { PAGINAS_APP } from "../controle-remoto/controle-remoto-core";
 import { closeTerminal, liveTerminals, replayTerminal, terminalById, waitNewTerminal, writeTerminal } from "./terminal";
 import { entradaDigitar, textoDoTerminal } from "./term-api-core";
 import { parseDono, type Dono } from "../navegador/nav-donos-core";
-import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR } from "./gravacao-scripts";
+import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR, respostaGravacao } from "./gravacao-scripts";
 import { alvoDeClique, alvoDeDigitacao, apertar, clicarScript, cliqueDireitoScript, codigoDaTecla, comErro, DESMARCAR_SCRIPT, digitarValorScript, focarScript, MARCAR_SCRIPT, readScript, valorOuErro } from "../navegador/nav-scripts";
 import { log } from "../maquina/backend";
 import { errosDaJanela, lerLog } from "../app/erros-janela";
@@ -275,7 +275,7 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     case "/ui/gravacao": {
       const { w, wc } = await alvoDaUi(b);
       const r = await naPagina(wc, b.on === true ? GRAVACAO_LIGAR : b.on === false ? GRAVACAO_DESLIGAR : GRAVACAO_ESTADO);
-      return { ok: true, maquina: hostOfWindow(w), ...(r !== null && typeof r === "object" ? r : {}) };
+      return { ok: true, maquina: hostOfWindow(w), ...respostaGravacao(r) };
     }
     case "/ui/tecla": {
       const { w, wc } = await alvoDaUi(b);

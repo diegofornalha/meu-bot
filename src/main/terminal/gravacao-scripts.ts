@@ -39,3 +39,9 @@ export const GRAVACAO_ESTADO = `(() => { const g = ${G}; return { gravando: !!(g
 
 /** Antes de uma tecla ou digitação do controle: as teclas de verdade dos próximos 800 ms são dele, não de fora. */
 export const GRAVACAO_CONTROLE = `(() => { const g = ${G}; if (g && g.ligado) g.controleAte = Date.now() + 800; return true; })()`;
+
+/** Resposta da rota /ui/gravacao: o script devolve um objeto; qualquer outra coisa é a página que não respondeu. */
+export function respostaGravacao(r: unknown): Record<string, unknown> {
+  if (r === null || typeof r !== "object" || Array.isArray(r)) throw new Error("a janela não respondeu ao modo gravação (o e-mail pode estar à mostra)");
+  return r as Record<string, unknown>;
+}

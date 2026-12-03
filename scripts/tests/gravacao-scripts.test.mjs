@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR } from "../../dist/main/terminal/gravacao-scripts.js";
+import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR, respostaGravacao } from "../../dist/main/terminal/gravacao-scripts.js";
 
 /** Uma janela de mentira: ouvintes, body com classes e um relógio que a gente adianta. */
 function janela() {
@@ -37,4 +37,11 @@ test("modo gravação: ligar de novo recomeça a contagem", () => {
   j.rodar(GRAVACAO_LIGAR); j.disparar("wheel"); j.rodar(GRAVACAO_DESLIGAR);
   j.rodar(GRAVACAO_LIGAR);
   assert.deepEqual(j.rodar(GRAVACAO_ESTADO), { gravando: true, fora: [] });
+});
+
+test("rota do modo gravação: página que não responde vira erro, não ok sem gravando", () => {
+  assert.throws(() => respostaGravacao(null), /não respondeu/);
+  assert.throws(() => respostaGravacao(undefined), /não respondeu/);
+  assert.throws(() => respostaGravacao("x"), /não respondeu/);
+  assert.deepEqual(respostaGravacao({ gravando: true }), { gravando: true });
 });
