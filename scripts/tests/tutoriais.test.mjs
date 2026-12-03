@@ -492,3 +492,14 @@ test("lista sem pendentes: aponta os pulados (que ficam à vista), não manda li
   assert.equal(listaVaziaTexto({ pulados: 0, concluidos: 8, mostraConcluidos: false }), 'Tudo feito por aqui. Ligue "concluídos" para rever um tutorial.');
   for (const c of [{ pulados: 2, concluidos: 1, mostraConcluidos: true }, { pulados: 0, concluidos: 4, mostraConcluidos: false }]) assert.doesNotMatch(listaVaziaTexto(c), /Nenhum tutorial|arquivados/);
 });
+
+test("resetar tutoriais: só concluídos com reset, o login do Claude por último", async () => {
+  const { planoResetTotal } = await import("../../dist/renderer/lib/tutoriais.js");
+  const todos = planoResetTotal(TUTORIAIS, () => true).map((x) => x.id);
+  assert.equal(todos.at(-1), "claude-login");
+  assert.ok(todos.includes("whatsapp-openclaw") && todos.includes("statusline"));
+  for (const id of todos) assert.ok(byId(id).reset !== undefined);
+  assert.ok(!todos.includes("contas-claude"), "sem reset não entra");
+  const so = planoResetTotal(TUTORIAIS, (x) => x.id === "guarda-whatsapp").map((x) => x.id);
+  assert.deepEqual(so, ["guarda-whatsapp"]);
+});
