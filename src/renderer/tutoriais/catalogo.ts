@@ -5,7 +5,7 @@ import { ONBOARD_STEPS, TOUR_CARD } from "../lib/onboarding.js";
 import { type TutArquivo, estadoCurto, guideView, listaVaziaTexto, separarArquivados, tutorialBadge, tutorialKnown } from "../lib/tutoriais.js";
 import { ctx } from "../app/ctx.js";
 import { restartTour } from "../inicio/inicio.js";
-import { TUT_ICONS, TUT_VISIVEIS, loadGuideFlags, loadTutPulados, loadTutSeen, markTutSeen, openGuide, paintTutCount, reportProgress, resetTutorial, setTutPulado, tourDone, tutArchivedEl, tutCounts, tutList, tutNovoLabels, tutResetMsg, tutResetting, tutState, visibleNow } from "./tutoriais.js";
+import { TUT_ICONS, TUT_VISIVEIS, loadGuideFlags, loadTutPulados, loadTutSeen, markTutSeen, openGuide, paintTutCount, reportProgress, resetTutorial, setTutPulado, tourDone, tutArchivedEl, tutCounts, tutList, tutNovoLabels, tutResetMsg, tutResetTodosMsg, tutResetting, tutState, visibleNow } from "./tutoriais.js";
 
 /** Acabou de concluir o tour: Tutoriais destaca o próximo (o primeiro pendente) até a pessoa começar algum. */
 export let tutNext = false;
@@ -141,6 +141,15 @@ export function ligarCatalogo(): void {
       ...(c.checking > 0 ? [`verificando ${c.checking} na máquina…`] : []),
     ].join(" · ");
     paintTutCount();
+    // "Resetar tutoriais": desligado enquanto algum desfazer roda; o recado do último fica abaixo do resumo.
+    const resetTodos = $<HTMLButtonElement>("tut-reset-todos");
+    resetTodos.disabled = tutResetting !== null;
+    if (tutResetting === "*") resetTodos.textContent = "Resetando…";
+    else if (resetTodos.dataset.armed !== "1") resetTodos.textContent = "Resetar tutoriais";
+    const resetMsg = $<HTMLElement>("tut-reset-todos-msg");
+    resetMsg.hidden = tutResetTodosMsg === null;
+    resetMsg.textContent = tutResetTodosMsg?.text ?? "";
+    resetMsg.className = `hint ${tutResetTodosMsg?.bad === true ? "guide-pair-note" : "audio-ok"}`;
     const { pulados: linhasPuladas, concluidos: linhasFeitas } = separarArquivados(archived);
     // Nada pendente não é "nenhum tutorial": os pulados estão logo abaixo (pulado não é feito) e a frase aponta para eles.
     if (active.length === 0) tutList.append(el("div", "acervo-empty", listaVaziaTexto({ pulados: linhasPuladas.length, concluidos: linhasFeitas.length, mostraConcluidos })));

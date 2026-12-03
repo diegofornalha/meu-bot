@@ -232,6 +232,14 @@ const WHATSAPP_STEPS: GuideStep[] = [
 export const contaConectada = (c: GuideContext, id: ContaEstado["id"]): boolean => c.contas?.some((x) => x.id === id && x.conectado) === true;
 
 /** Os tutoriais, na ordem em que aparecem (e dos números). */
+/**
+ * "Resetar tutoriais" (como numa conta nova): quais tutoriais desfazer na máquina, em ordem. Só os concluídos que têm
+ * `reset`; o login do Claude Code por último, para os outros desfazeres não dependerem de uma sessão que já saiu.
+ */
+export function planoResetTotal(tuts: readonly Tutorial[], feito: (t: Tutorial) => boolean): Tutorial[] {
+  const lista = tuts.filter((t) => t.reset !== undefined && t.comingSoon !== true && feito(t));
+  return [...lista.filter((t) => t.id !== "claude-login"), ...lista.filter((t) => t.id === "claude-login")];
+}
 export const TUTORIAIS: readonly Tutorial[] = [
   {
     id: "claude-login",
