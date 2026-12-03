@@ -104,3 +104,11 @@ test("clique por texto: só acerta o que está na tela; homônimo escondido vira
   // "contém" continua valendo, e espaços a mais no rótulo não atrapalham.
   assert.equal(achar([bot("  Buscar   conversas ", 50)]).innerText, "  Buscar   conversas ");
 });
+
+test("clique por texto: item da paleta (role=option) também é clicável", () => {
+  let seletor = "";
+  const item = { innerText: "ação Tour do meu-bot (rever onboarding) começa agora nesta janela", value: "", getAttribute: () => null, getBoundingClientRect: () => ({ width: 300, height: 30 }) };
+  const e = new Function("document", `return ${alvoDeClique({ texto: "Tour do meu-bot (rever onboarding)" })}`)({ querySelectorAll: (s) => { seletor = s; return [item]; } });
+  assert.equal(e, item);
+  assert.match(seletor, /\[role=option\]/, "a busca inclui os itens de lista que agem no clique");
+});
