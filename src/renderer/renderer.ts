@@ -2,6 +2,7 @@ import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, Na
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el } from "./lib/dom.js";
 import { icone, pintarIcones } from "./lib/icones.js";
+import { CLASSE_DUO_FECHADO, CLASSE_LISTA_NA_TELA, mediaDuoFechado } from "./lib/dobra.js";
 import { deviceLine, licenseSummary } from "./lib/admin-view.js";
 import type { PageTab } from "./lib/pages-types.js";
 import { produtoSoDoApp } from "./lib/pagina-unica.js";
@@ -156,6 +157,7 @@ const ctxImpl = {
   get firstReplyOnHost() { return firstReplyOnHost; },
   get flushRender() { return flushRender; },
   get fmtPhone() { return fmtPhone; },
+  get fecharListaNoDuo() { return fecharListaNoDuo; },
   get form() { return form; },
   get getListMode() { return getListMode; },
   get gmailPage() { return gmailPage; },
@@ -619,6 +621,7 @@ function activate(id: string): void {
   syncComposer();
   renderSidebar();
   syncRest();
+  fecharListaNoDuo();
 }
 
 const shorten = (text: string): string => {
@@ -1229,39 +1232,49 @@ function applyZoomState(st: ZoomState, announce: boolean): void {
 }
 window.meuBot.on("window:zoom-changed", (st) => applyZoomState(st, true));
 
-/* Janela estreita (em CSS px, então o zoom entra na conta): a lateral recolhe sozinha e volta quando cabe de novo, sem
- * mexer na preferência (localStorage). Cmd+B / ☰ nesse estado mostram a lateral por cima do conteúdo até o próximo
- * clique fora, como a barra lateral do Cursor em modo compacto. 760 ≈ 260 da lateral + 300 do mínimo da conversa + folga. */
-const narrowMq = window.matchMedia("(max-width: 760px)");
+/* Duo fechado ("iPhone Duo first", lib/dobra.ts): janela até 760 px CSS (o zoom entra na conta) é o iPhone Duo fechado,
+ * uma coluna só. A lista de conversas vira uma tela inteira no lugar da conversa: tocar numa conversa (ou em qualquer
+ * página) troca de tela, e o ‹ (o mesmo #btn-sidebar) ou Cmd+B volta para a lista. A preferência da lista
+ * (localStorage) fica como estava: ao alargar, a janela volta ao Duo aberto, lista ao lado se ela estava visível. */
+const duoFechadoMq = window.matchMedia(mediaDuoFechado);
 let sidebarAutoHidden = false;
-let sidebarPeek = false;
+const duoFechado = (): boolean => document.body.classList.contains(CLASSE_DUO_FECHADO);
+const nadaNaFrente = (): boolean => activeId === null && pageActive === null;
 function applyNarrow(): void {
-  const narrow = narrowMq.matches;
-  document.body.classList.toggle("narrow", narrow);
-  if (narrow) {
-    if (!sidebarEl.hidden && !sidebarPeek) { sidebarEl.hidden = true; sidebarAutoHidden = true; }
+  const fechado = duoFechadoMq.matches;
+  if (fechado === duoFechado()) return;
+  document.body.classList.toggle(CLASSE_DUO_FECHADO, fechado);
+  const rotulo = fechado ? "Voltar para a lista" : "Mostrar ou ocultar a lista";
+  sidebarBtn.title = rotulo; sidebarBtn.setAttribute("aria-label", rotulo);
+  if (fechado) {
+    if (!sidebarEl.hidden) sidebarAutoHidden = true;
+    // Uma coluna: com nada na frente, a tela é a lista; com uma conversa ou página, é ela.
+    mostrarListaNoDuo(nadaNaFrente());
   } else {
-    if (sidebarPeek) { sidebarPeek = false; sidebarEl.classList.remove("peek"); }
-    if (sidebarAutoHidden) { sidebarAutoHidden = false; sidebarEl.hidden = false; }
+    // Abriu o Duo: a lista fica ao lado se estava visível antes de fechar ou se era ela que estava na tela.
+    const listaNaTela = document.body.classList.contains(CLASSE_LISTA_NA_TELA);
+    document.body.classList.remove(CLASSE_LISTA_NA_TELA);
+    sidebarEl.classList.remove("peek");
+    sidebarEl.hidden = !(sidebarAutoHidden || listaNaTela);
+    sidebarAutoHidden = false;
   }
 }
-narrowMq.addEventListener("change", applyNarrow);
-document.addEventListener("pointerdown", (ev) => {
-  if (!sidebarPeek) return;
-  const t = ev.target as HTMLElement | null;
-  if (t?.closest("#sidebar, #btn-sidebar") != null) return;
-  toggleSidebar(false);
-});
+duoFechadoMq.addEventListener("change", applyNarrow);
+/** No Duo fechado: a lista na tela (true) ou a conversa/página (false). Não grava preferência. */
+function mostrarListaNoDuo(lista: boolean): void {
+  sidebarEl.hidden = !lista;
+  sidebarEl.classList.toggle("peek", lista);
+  document.body.classList.toggle(CLASSE_LISTA_NA_TELA, lista);
+  if (lista) onboardEvent("sidebar");
+}
+/** Uma conversa ou página tomou a frente: no Duo fechado a lista sai da tela (no aberto, nada muda). */
+function fecharListaNoDuo(): void {
+  if (duoFechado() && !sidebarEl.hidden) mostrarListaNoDuo(false);
+}
 function toggleSidebar(force?: boolean): void {
+  if (duoFechado()) { mostrarListaNoDuo(force ?? sidebarEl.hidden !== false); return; }
   const hidden = force === undefined ? !sidebarEl.hidden : !force;
   sidebarEl.hidden = hidden;
-  if (document.body.classList.contains("narrow")) {
-    // Estreita: é só uma espiada por cima; a preferência fica como estava.
-    sidebarPeek = !hidden;
-    sidebarEl.classList.toggle("peek", !hidden);
-    if (!hidden) onboardEvent("sidebar");
-    return;
-  }
   if (!hidden) {
     // Entra deslizando com um brilho curto: quem apertou Cmd+B olhando o teclado percebe que ela apareceu.
     sidebarEl.classList.remove("reveal");
@@ -1914,7 +1927,7 @@ document.addEventListener("keydown", (ev) => {
   if (mod && ev.key === "n" && !ev.shiftKey) { ev.preventDefault(); void newTab(); } // Cmd+Shift+N é a janela nova (menu)
   if (mod && ev.shiftKey && (ev.key === "b" || ev.key === "B")) { ev.preventDefault(); setInterfaceRecolhida(!interfaceRecolhida()); return; }
   // Cmd+B é o padrão único: recolhe tudo. Cmd+Shift+B (acima) continua valendo como atalho antigo, para a mesma coisa.
-  if (mod && ev.key === "b") { ev.preventDefault(); setInterfaceRecolhida(!interfaceRecolhida()); }
+  if (mod && ev.key === "b") { ev.preventDefault(); if (duoFechado()) toggleSidebar(); else setInterfaceRecolhida(!interfaceRecolhida()); }
   if (mod && ev.key === "\\") { ev.preventDefault(); toggleSplit(); return; }
   if (mod && ev.shiftKey && (ev.key === "f" || ev.key === "F") && navPage !== null && pageShown(navPage)) { ev.preventDefault(); toggleFavsBar(); return; }
   if (mod && ev.key === "w" && pageActive !== null) { ev.preventDefault(); closePage(pageActive); return; }

@@ -44,7 +44,7 @@ import { removeHostFromSshConfig, syncSshConfig } from "./sshSync";
 import {
   createReliefShortcut, createShortcut, hasReliefShortcut, hasShortcut, removeReliefShortcut, removeShortcut, shortcutEmoji,
 } from "../app/shortcuts";
-import { backgroundColor, broadcast, MIN_WINDOW_WIDTH, openMainWindow, sendWhenLoaded, windowForHost, type OpenOrigin } from "../app/windows";
+import { backgroundColor, broadcast, LARGURA_PADRAO_JANELA, openMainWindow, sendWhenLoaded, windowForHost, type OpenOrigin } from "../app/windows";
 import { posicaoNoCanto } from "../app/janela-core";
 import { seletorPodeAbrir, seletorRecemAberto, suprimirSeletorAte } from "./seletor-notificacao-core";
 import { hostIsLocalAddr } from "../app/net";
@@ -596,7 +596,7 @@ export function showPicker(opts: { error?: string; preselect?: string } = {}): v
   // uma máquina: o seletor e a janela que ele abre têm a mesma largura.
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const win = new BrowserWindow({
-    ...posicaoNoCanto(area, MIN_WINDOW_WIDTH),
+    ...posicaoNoCanto(area, LARGURA_PADRAO_JANELA),
     minWidth: 460, minHeight: 420, resizable: true,
     title: current().title,
     ...molduraDaJanela(caps().semaforoNaBarra),
