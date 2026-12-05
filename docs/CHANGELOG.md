@@ -19,6 +19,255 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 5 de dezembro de 2026 · v1.3.0
+
+### Vídeos vira um complemento
+#### Novo
+- O complemento "Vídeos" entra no catálogo: com ele liberado na máquina, a página Módulos mostra o módulo de vídeos cartoon de divulgação (você conta a ideia numa frase, escolhe o estilo, e o agente escreve a história, monta o vídeo e pede o seu OK em cada etapa). É também o que o app meu-bot-video-staging abre.
+
+### Vídeos à venda no Marketplace (staging)
+#### Novo
+- O complemento "Vídeos" aparece no Marketplace do console de teste, a R$ 197 por mês: assinado ou dado como cortesia, ele libera o módulo de vídeos no app meu-bot-video.
+
+### Gestão admin: o diagnóstico de cada computador na janela Contas
+#### Novo
+- Na janela Contas, cada computador da pessoa mostra um selo com o que o app dele contou por último ("em ordem", quantos erros no log, ou em que passo o preparo do "Este Windows" parou), e o botão Diagnóstico abre o conteúdo ali mesmo: versão do app e do sistema, o último preparo e os erros recentes. A aba nova "Com problema" junta as contas com um computador parado no "Este Windows", para ver primeiro quem precisa de ajuda.
+
+### Gestão admin: a janela Contas lê também o ambiente de teste
+#### Novo
+- A janela Contas ganhou os botões Produção e Staging. Em Staging aparecem as contas de quem usa um app de staging, que hoje inclui todo mundo no Windows, com os computadores, o selo e o diagnóstico de cada um. O ambiente de teste tem login próprio: "Entrar no staging" abre o navegador uma vez, e a sessão fica guardada só para leitura das contas (o login registra este Mac como device na sua conta do ambiente de teste, como qualquer app). "Console ↗" abre a ficha da conta no console do mesmo ambiente.
+
+### Gestão admin: janela Contas
+#### Novo
+- O seletor do meu-bot-admin-gestao ganhou o botão "◉ Contas", que abre uma janela com toda conta, com ou sem máquina do agente: quem só usa o app num computador (por exemplo no Windows) passa a aparecer. As abas separam por Mac, Windows, Linux e "Sem máquina", há busca por e-mail, nome ou computador, a lista se atualiza sozinha a cada minuto e "Console" leva à ficha da conta para liberar plano, cortesia ou device.
+- A janela diz de qual ambiente a lista vem (Produção ou Staging) e, no admin estável, traz o atalho para os devices do console de staging, onde ficam as contas de quem usa um app de teste.
+
+### O app conta ao suporte como o computador está
+#### Novo
+- Com "Dados de uso do produto" ligado na sua conta, o app manda de tempos em tempos um diagnóstico do computador: a versão do app e do sistema, em que passo o preparo do "Este Windows" parou e os últimos erros do log do app. O suporte lê isso para ajudar quem usa o app num computador que ele não alcança, como o PC com Windows. A pasta pessoal e códigos longos são tirados das linhas antes de sair, e com a chave desligada nada é enviado.
+#### Corrigido
+- "Visto por último" e a versão do app de cada computador, no console, deixaram de ficar parados na data do login: acompanham o uso.
+
+### Guardar conversa no CRM: botão para conectar o Google Drive
+#### Adicionado
+- Quando a conversa guardada no CRM fica sem cópia no Drive, o aviso agora tem o botão "Conectar Google Drive", que abre o login do Google e fica na tela até você fechar.
+#### Corrigido
+- A cópia da conversa no Drive passa a usar também a Conta Google do app (o "Entrar com Google"), e não só o Google Contatos conectado pelo CRM no Gmail.
+- O aviso não repete mais "resumo não atualizado" duas vezes.
+- Conta Google conectada sem a permissão do Drive: em vez de "Google Drive não conectado", o app diz que falta a permissão e pede para reconectar (e não limpa a conversa enquanto a cópia não sobe).
+
+### Configurações: só os assuntos que a janela tem
+
+#### Corrigido
+
+- A lista de assuntos das Configurações mostrava também os que a janela não tem (por exemplo "Sua conta" e "Espaço" no app de gestão); clicar neles levava a outro assunto. Agora eles não aparecem.
+
+### Console do admin: abrir o "Editar" de uma conta não mexe mais na tabela
+#### Corrigido
+- Em Plano, clicar em "Editar" numa conta (e em "Diagnóstico" num device) redistribuía a largura das colunas: as outras linhas encolhiam e pulavam de lugar. Agora a tabela fica como estava e a ficha abre embaixo da linha.
+
+### Console: o Marketplace aparece aberto para quem é admin
+#### Corrigido
+- Com uma conta de admin, a página Marketplace do console abria vazia e a vitrine só aparecia depois de clicar em "Minha conta". Agora ela já abre à mostra.
+
+### Gestão admin: a conta e a pessoa do suporte lado a lado
+#### Novo
+- Na janela Contas, cada conta mostra quem da lista de suporte é dela, com um botão que abre a janela da pessoa; máquina da conta que ainda não apareceu no suporte fica marcada como "não vista". O vínculo é lido quando você abre a página Suporte da pessoa.
+- No seletor, a linha da pessoa passa a mostrar o e-mail da conta dela, quando já é conhecido.
+
+### Console do admin: a ficha de uma conta abre pelo endereço
+#### Novo
+- O endereço `/account/plan/<id da conta>` do console abre a seção Plano já com a ficha daquela conta aberta (plano, limites, cortesias). É por ele que o meu-bot-admin-gestao vai levar o admin direto à conta de uma pessoa.
+
+### Controle externo (MCP): comandos e conversa pelo nome
+#### Novo
+- `comando_listar` mostra tudo o que a paleta de comandos oferece (ações, conversas, tutoriais) e `comando_rodar` executa um item pelo nome, sem depender de onde está o botão na tela.
+- `conversa_enviar` manda uma mensagem ao agente na conversa aberta, do mesmo jeito que você faria: a mensagem aparece na tela. Se o agente ainda está respondendo, a ferramenta recusa em vez de interromper.
+#### Segurança
+- Rodar um comando e mandar mensagem ao agente só ficam disponíveis com "Executar comandos e código" ligado.
+
+### Controle externo (MCP): ler os erros do app
+#### Novo
+- Duas ferramentas de leitura para depurar pelo controle externo: `erros_ler` mostra os erros e avisos da interface do app (e se a janela caiu ou travou), e `log_ler` mostra as últimas linhas do registro do app, com filtro por texto e por horário.
+
+### Controle externo (MCP): o estado do app sem depender da tela
+#### Novo
+- `estado` devolve um retrato da máquina da janela: configurações, WhatsApp, Claude Code, Ollama, Conta Google, backup, licença e módulos. Chaves e senhas nunca entram no retrato.
+- `conversas_listar` e `conversa_ler` mostram as conversas com o agente e as últimas mensagens de cada uma, e dizem se o agente ainda está respondendo.
+
+### Controle externo (MCP): menus, exportação e páginas embutidas
+#### Novo
+- `ui_clicar` aceita `direito`, o clique direito que abre o menu da aba de uma conversa ou de um contato do WhatsApp; `menu_ler` mostra os itens desse menu e `menu_escolher` escolhe um.
+- `conversa_exportar` devolve o texto de uma conversa em Markdown ou JSON, sem abrir a janela de salvar.
+- As ferramentas `ui_*` aceitam `alvo: "pagina"` para ler e agir na página embutida que está à vista (o Inspector, a página de um módulo).
+
+### Controle externo (MCP): ver e agir em qualquer tela do app
+#### Novo
+- O controle externo ganhou quatro ferramentas para a interface do próprio app, além das que já existiam para o Navegador e os terminais: `ui_ler` (o texto e os botões da janela), `ui_clicar`, `ui_digitar` e `ui_tecla`. Com elas dá para conferir e operar Configurações, Conta Google, Tutoriais, conversa e WhatsApp sem reabrir o app em modo de teste.
+- `print_janela` aceita `marcas`, que desenha na imagem o número de cada botão da última leitura.
+#### Segurança
+- Clicar, digitar e teclar na interface só ficam disponíveis com "Executar comandos e código" ligado, em Configurações › Controle externo (MCP). Ler a tela continua liberado. Essas ferramentas valem só neste Mac: o agente da máquina não alcança a interface do app.
+
+### Console do admin: devices separados por sistema
+#### Novo
+- Em Devices, a tabela "Devices de todas as contas" ganhou as abas Todos, Mac, Windows e Linux, cada uma com a contagem: dá para puxar só quem usa o app no Windows, só no Mac ou só no Linux de mesa. A coluna passou a se chamar Device e mostra o sistema pelo nome (Windows, não win32).
+
+### Console do admin: o diagnóstico de cada computador
+#### Novo
+- A página Devices do admin ganhou a coluna Diagnóstico: um selo diz se o computador está em ordem, quantos erros o app registrou ou em que passo o preparo do "Este Windows" parou, e o botão Diagnóstico abre o que o app daquele computador contou por último (versão, sistema, o preparo e os últimos erros). Serve para ajudar quem usa o app num computador que o suporte não alcança por SSH. Quem desligou "Dados de uso do produto" não tem diagnóstico guardado.
+
+### Apps derivados: app de uma página só e sem lista de máquinas
+#### Adicionado
+- A ficha de um app derivado ganha `paginaUnica`: o app mostra só aquela página (por exemplo, Módulos), sem a lateral, sem abas de conversa e sem a caixa de escrever, e não abre conversa nem o tour sozinho. Quando o app tem um produto de módulos próprio, a página Módulos mostra só os módulos dele, sem o CRM do meu-bot e sem outros add-ons.
+- A ficha ganha também `soEsteMac`: abrir o app vai direto para a janela de Este Mac; sem a conta entrada aparece só o login, e ao terminar o login a janela de Este Mac abre sozinha, sem a lista de máquinas.
+
+### Claude Code Global sem login: a conversa segue pela conta própria e o aviso diz o que houve
+#### Corrigido
+- Quando o login do Claude Code Global caía, o chat mostrava "Backend indisponível… o Claude Code Global está no limite até" uma hora que nunca chegava, e a resposta vinha do modo grátis mesmo com conta própria logada. Agora a conversa continua na sua conta, e o aviso diz que o Global está sem login e que o admin precisa entrar de novo.
+
+### Conta Google: dá para reabrir o login, e a página diz por que ele não foi concluído
+#### Corrigido
+- Depois de clicar em "Entrar com Google", se a aba do login fechava ou não aparecia, clicar de novo não abria nada por até 5 minutos e a página só repetia "login aberto no Navegador; conclua lá e volte". Agora o botão vira "Abrir o login de novo" e reabre a aba; se o login falhar, a página mostra o motivo e o botão "Tentar de novo". Vale na página Conta Google e na página E-mail.
+
+### Vídeos sem o seu nome
+#### Corrigido
+- Enquanto o Estúdio de tela grava, Configurações › Sua conta não mostra mais quem é você (e-mail, nome, admin), as abas de conversa aparecem como "Conversa", e o lugar do e-mail escondido não deixa mais um "…" no fim da linha.
+
+### Vídeos sem e-mail e balão do tour à vista
+#### Corrigido
+- Enquanto o Estúdio de tela grava, some todo texto com e-mail, não só o da barra de baixo: o de Configurações › Sua conta e o da linha do Claude Code na lateral também.
+- Com a janela estreita, abrir a lista de conversas cobria o balão do tour; agora o balão vai para o lado da lista.
+
+### Vídeos sem os títulos das suas conversas
+#### Corrigido
+- Enquanto o Estúdio de tela grava, cada conversa da lista aparece como "Conversa", e só o e-mail some das linhas (a linha do Claude Code continua dizendo "Claude Code"). O vídeo sai sem nenhum desfoque.
+
+### WhatsApp: o agente sabe se pode mandar áudio e não promete o que não vai sair
+#### Corrigido
+- Com a voz em "só quando recebe áudio" (ou desligada), o agente respondia "já te mando um áudio" a um pedido feito por texto, e o áudio nunca chegava. Agora ele sabe o modo de voz em vigor e explica: basta mandar um áudio para a resposta vir em áudio, ou o dono muda o modo no app.
+
+### Guarda do WhatsApp: o aviso de erro em português chega mesmo ao dono
+#### Corrigido
+- O aviso em português de quando o agente não consegue responder (provedor sem créditos, limite de uso) era reescrito e, logo em seguida, barrado pela própria guarda: você ficava sem resposta nenhuma. Agora ele chega na conversa consigo mesmo.
+
+### Guarda do WhatsApp: o aviso de erro chega ao dono que fala de outro número
+#### Corrigido
+- Com o dono do agente definido em outro celular, o aviso em português de quando o agente não consegue responder (provedor sem créditos, limite de uso) não chegava a ele: a guarda só reconhecia como dono o número pareado. Agora chega aos dois.
+
+### Guarda do WhatsApp: volta a carregar no OpenClaw, e o erro do provedor chega em português
+#### Corrigido
+- A guarda do WhatsApp (pausa de loop, freio de grupo, modo "sugere e você aprova" e o bloqueio das notas técnicas) não carregava no gateway do OpenClaw desde a versão 1.7.0 e ficava desligada sem avisar. Agora carrega.
+#### Melhorado
+- Quando o agente não consegue responder (conta do provedor de IA sem créditos, limite de uso, falha técnica), você recebe na conversa consigo mesmo um aviso curto em português dizendo o que fazer, em vez do texto técnico em inglês. Os seus contatos continuam sem receber esses avisos.
+
+### Este Mac sem Node ou sem Claude Code: um botão instala o que falta
+#### Novo
+- No seletor, "este Mac" sem o Node.js ou sem o Claude Code ganhou o botão "Instalar Node e Claude Code" (ou só o que faltar): um clique baixa para a sua pasta, mostra o progresso e não pede Terminal nem senha de administrador. Antes aparecia só "Node.js não encontrado" e a pessoa ficava presa.
+- Quem abre a janela direto (atalho, última máquina) vê o mesmo botão na conversa, "Instalar o que falta".
+#### Corrigido
+- Em este Mac, a falta do Node, do Claude Code ou do login aparece na hora, com a mensagem certa; antes o app insistia 75 s e dizia que "a VM não respondeu".
+
+### Modo gravação para os vídeos do Estúdio de tela
+#### Novo
+- Enquanto o Estúdio de tela (meu-bot-video) grava o app, o e-mail da conta some da linha de status e as prévias das conversas somem da lateral, então o vídeo sai sem dado pessoal e sem desfoque. O app também anota se alguém mexeu na janela com o mouse ou o teclado durante a gravação, para o Estúdio gravar de novo.
+
+### Módulos: assinar o add-on direto no app, em Este Mac
+#### Novo
+- Em Este Mac, quando os módulos de um produto ainda não estão na sua conta e ele está à venda, a página Módulos mostra "Assinar <produto> · R$ <preço>/mês": o pagamento abre no navegador e, assim que ele é confirmado, os módulos liberam ali mesmo, sem reiniciar o app (a página confere sozinha por 10 min, e "Já paguei, conferir" confere na hora).
+- "Ver no Marketplace" abre a página do item no console da sua conta.
+#### Corrigido
+- Em Este Mac, os módulos de um add-on que já está na sua conta não liberavam (o botão Ligar ficava desligado). Agora a página usa a licença da conta.
+- O aviso de Este Mac não manda mais pedir ao admin: lá a licença é a da sua conta, e quem assina é você.
+
+### Módulos em "Este Mac": ligar, testar, desligar e abrir a página
+#### Novo
+- Os módulos de produto feitos para rodar no seu Mac (como o Vídeo cartoon do meu-bot-video) agora ligam, testam, desligam e abrem a página própria em "Este Mac", sem precisar de uma máquina por SSH. A página abre direto do seu Mac, com a mesma chave de acesso da instalação.
+
+### Site: uma página de download por app, no mesmo padrão de endereço
+#### Novo
+- Cada app tem a sua página em agentesgrok.com/<nome do app>: agentesgrok.com/meu-bot (a versão estável), agentesgrok.com/meu-bot-staging (a de teste) e agentesgrok.com/meu-bot-video-staging (a de teste do app de vídeos). As páginas de versão de teste ficam fora do Google.
+- Na página do Vídeos no Marketplace, o botão "Baixar o app" leva à página de download dele.
+#### Mudou
+- A página "Baixar o meu-bot" mudou de agentesgrok.com/baixar para agentesgrok.com/meu-bot. O endereço antigo continua funcionando e leva ao novo.
+
+### Paleta de comandos: o nome de cada item sempre aparece
+#### Corrigido
+- Itens com descrição longa (como "Mostrar ou ocultar faixa de depuração") apareciam na paleta como "Mo…" ou sem nome. Agora a descrição cede espaço e termina em reticências.
+
+### Modo instagramável: as setas voam até o lugar e saem aos poucos
+#### Mudou
+- As setas numeradas não aparecem mais todas de uma vez: cada uma voa até o elemento dela, rápido no começo e suave na chegada, uma depois da outra na ordem dos números.
+- Enquanto esperam, as setas se mexem de leve, cada uma no seu ritmo.
+- Elas ficam uns 2 segundos paradas e saem uma a uma, em instantes sorteados, recuando e encolhendo, em vez de sumirem todas juntas.
+#### Corrigido
+- Itens de submenu fechado ou cobertos por outro elemento não ganham mais seta, e as marcas deixaram de se amontoar umas sobre as outras.
+- O rótulo que taparia outro muda de lado (para cima ou para a esquerda da seta).
+- Redimensionar a janela não deixa mais as setas apontando para o lugar errado: elas saem até a próxima leitura.
+
+### Controle remoto: o clique na interface diz onde clicou
+#### Novo
+- A ferramenta `ui_clicar` devolve o ponto clicado (x, y e o tamanho da página). É o que o Estúdio de tela do meu-bot-video usa para mirar o zoom e desenhar o cursor nos vídeos de passo a passo.
+
+### Visual: a janela ganha moldura, o conteúdo fica num cartão e a barra de cima fica enxuta
+#### Alterado
+- A janela passou a ter uma moldura discreta com a conversa e a lista num cartão de cantos arredondados; as faixas e linhas que separavam barra de cima, abas e caixa de escrever saíram.
+- Na barra de cima, "⌘K" virou "Buscar" e os botões ganharam ícone. A faixa colorida do topo saiu: a cor de cada máquina fica na bolinha ao lado do nome.
+- As abas viraram pílulas, e a caixa de escrever ficou mais arredondada, com destaque azul quando está em foco.
+#### Adicionado
+- Configurações › Texto e desempenho › "Mostrar recursos avançados". Desligado, a janela esconde a versão do app, o modelo de cada conversa e a linha de uso (avisos de limite continuam aparecendo). Instalações novas começam assim; quem já usava o app continua vendo tudo.
+
+### Configurações em página
+
+#### Alterado
+
+- As Configurações deixaram de ser uma pilha de sanfonas: agora há uma lista de assuntos à esquerda (Sua conta, Aparência, Notificações, Texto…) e um assunto por vez à direita, com cada ajuste numa linha e o interruptor ao lado.
+- O que só interessa a quem dá suporte ou programa (recursos avançados, aceleração por hardware, controle externo) fica junto, no fim da lista, sob "Avançado".
+- O botão do rodapé passou a se chamar "Concluir": tudo ali já vale na hora, não havia o que salvar nem cancelar.
+
+#### Adicionado
+
+- Aparência: escolha o tema do app (claro, escuro ou igual ao do computador) direto nas Configurações.
+
+### Visual: a lista de conversas ganha rosto
+#### Alterado
+- Cada conversa da lista agora mostra um círculo com a inicial (ou o ícone do WhatsApp, quando veio de lá), o título, a data e uma linha com o começo da última mensagem, como num aplicativo de mensagens. O botão "…" de ações aparece ao passar o mouse.
+
+### Visual: ícones de verdade na lateral e as mesmas cores em todas as janelas
+#### Alterado
+- As páginas da lateral (Tutoriais, Acervo, Conta Google, E-mail, Computador, Módulos, Navegador e as demais) ganharam ícones de traço, todos da mesma família, no lugar dos símbolos e emojis; a aba de cada página leva o mesmo ícone.
+- O seletor, a entrada rápida e as outras janelas pequenas passam a usar exatamente as mesmas cores da janela principal (o azul e os tons de fundo tinham pequenas diferenças entre elas).
+
+### Palavras de quem conversa
+
+#### Alterado
+
+- A janela fala menos em "máquina", "backend" e "túnel": os textos passam a dizer "o seu bot" e "o computador do bot", e "devices" virou "aparelhos".
+- Os modos da conversa ganharam nome: "Conversa" (só responde), "Agente" (faz as tarefas por você) e "Modo grátis".
+- A caixa de mensagem diz só "Pergunte algo ou peça uma tarefa…", e as dicas dos botões não trazem mais atalhos de teclado (eles continuam na folha de atalhos, em Ajuda).
+- As explicações das Configurações ficaram mais curtas.
+
+### Primeira tela: direto na conversa
+
+#### Alterado
+
+- Quem tem um bot só não vê mais a lista de escolha ao abrir o app: ele abre direto na conversa. A lista continua em Arquivo › Nova janela em outra máquina, e aparece sozinha para quem tem mais de um.
+- A tela de escolha ficou mais simples: "Escolha o seu bot", sem endereços nem lista de teclas, e as ações de manutenção (renomear, remover, Tailscale) ficam em "Mais opções".
+- "este Mac (sem SSH)" passou a se chamar só "este Mac".
+
+### Voz das respostas: funciona em máquinas com um OpenClaw mais antigo que já tinha voz
+#### Corrigido
+- Numa máquina com OpenClaw de antes (2026.6) e voz já configurada, trocar o modo da voz pelo app dava "Config validation failed: <root>: Unrecognized key: tts" e nada mudava. Agora o app troca só o modo (sempre em áudio, só quando recebe áudio, ou só texto), mantém a voz que a máquina já usava e mostra o modo certo na tela.
+
+### WhatsApp: a janela avisa quando o número conectou mas o agente não consegue responder
+#### Melhorado
+- Se a conta do provedor de IA do agente (OpenClaw) ficou sem créditos ou teve o login recusado, a janela do WhatsApp diz isso logo abaixo de "Conectado como…", com o que fazer. Antes você só descobria ao mandar a primeira mensagem e receber um erro em inglês.
+
+### WhatsApp: a conversa do contato volta a aparecer no OpenClaw 2026.6.1
+#### Corrigido
+- Nas máquinas com OpenClaw 2026.6.1, a conversa de um contato aparecia como "Sem mensagens ainda" mesmo com o agente respondendo. Agora aparecem as mensagens do contato e as respostas que foram para o WhatsApp.
+
+---
+
 ## 30 de novembro de 2026 · v1.2.3
 
 ### Admin: a box criada por outro Mac entra sozinha nos seletores
