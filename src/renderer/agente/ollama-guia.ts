@@ -38,7 +38,10 @@ function paintOllamaLine(): void {
   if (!oferecido() || s === null || !s.instalado || s.modelo === null) { ollamaLine.hidden = true; return; }
   ollamaLine.hidden = false;
   ollamaLine.className = `wa-line cl-line ${s.pronto ? "on" : "off"}`;
-  ollamaLineText.textContent = s.pronto ? `Ollama · ${s.modelo} (${aqui()})` : `Ollama · ${s.modelo} · parado · o ollama-local não responde`;
+  // A linha diz o papel dele, não o nome do modelo: é o modelo simples de reserva, para quando o principal falha.
+  // O modelo e onde ele roda ficam na dica.
+  ollamaLineText.textContent = s.pronto ? "Ollama · fallback" : "Ollama · fallback · parado";
+  ollamaLine.title = s.pronto ? `Modelo simples de reserva, para quando o principal falha: ${s.modelo} (${aqui()})` : `O ollama-local não responde: ${s.modelo} (${aqui()}) está parado`;
   ollamaLineBtn.textContent = st.toggling ? "…" : s.rodando ? "parar" : "ligar";
   // Modo grátis para todos: o serviço é da máquina; quem administra é que liga e para.
   ollamaLineBtn.hidden = s.global === true;

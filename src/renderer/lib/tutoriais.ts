@@ -300,25 +300,15 @@ export const TUTORIAIS: readonly Tutorial[] = [
     title: "Mais contas do Claude",
     short: "Contas",
     summary: "Gerencie as suas contas e a ordem de preferência. Quando uma bate o limite, a próxima assume sozinha (no app, no WhatsApp e no Terminal); com o Claude Code Global do admin, as suas contas são a reserva dele.",
-    minutes: 3,
+    minutes: 2,
     icon: "chat",
+    // Um passo só: a lista, a ordem (↑ ↓) e as "Últimas trocas" já estão nele. Os antigos passos 2 e 3 eram só leitura
+    // ("Entendi"), sem nada para fazer, e pediam para arrastar uma lista que não aparecia neles.
     steps: [
       {
         id: "adicionar", title: "Adicionar outra conta do Claude", target: "none", body: "contas-claude",
-        text: "Clique em \"Adicionar conta\" e entre nela como no tutorial 1. Cada conta fica no próprio cantinho desta máquina; o histórico das conversas é um só, então a conversa continua de onde parou em qualquer uma.",
+        text: "Clique em \"Adicionar conta\" e entre nela como no tutorial 1. Cada conta fica no próprio cantinho desta máquina, e o histórico das conversas é um só. Com mais de uma, as setas ↑ e ↓ dizem quem atende primeiro, e cada troca aparece aqui em \"Últimas trocas\".",
         done: (_st, _f, c) => c.claude.contasExtras > 0,
-      },
-      {
-        id: "ordem", title: "Ordem de preferência", target: "none",
-        text: "A primeira da lista atende; quando ela bate o limite, a próxima assume. O login desta máquina é a base: fica por último e volta quando o limite dele renova. Arraste para mudar a ordem.",
-        done: (_st, f, c) => c.claude.contasExtras > 0 && f.contasOrdemVista,
-        manual: { label: "Entendi a ordem", flag: "contasOrdemVista" },
-      },
-      {
-        id: "troca", title: "Ver a troca acontecer", target: "none",
-        text: "Nada a fazer agora. Na primeira vez que uma conta bater o limite, a próxima assume sem você mexer, e aqui aparece \"Últimas trocas\" dizendo onde foi (app, WhatsApp ou Terminal). Este passo se marca sozinho na primeira troca.",
-        done: (_st, f, c) => c.claude.trocas > 0 || f.contasTrocaVista,
-        manual: { label: "Entendi como funciona", flag: "contasTrocaVista" },
       },
     ],
   },
