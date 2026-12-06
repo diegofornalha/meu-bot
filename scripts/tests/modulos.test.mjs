@@ -130,7 +130,7 @@ test("produto de módulos fixo: nenhum app do core tem (é de app derivado, pela
   assert.ok(ADDONS.some((a) => a.nome === "meu-bot-diego"));
   // Add-ons com módulos por licença: o Financeiro, do repositório público meu-bot-finance (issue #312), e o Grok (xAI),
   // do repositório privado meu-bot-grok (o Grok saiu do produto base e virou módulo opcional).
-  assert.deepEqual(ADDONS.filter((a) => a.modulos).map((a) => a.nome), ["meu-bot-finance", "meu-bot-grok", "meu-bot-video"]);
+  assert.deepEqual(ADDONS.filter((a) => a.modulos).map((a) => a.nome), ["meu-bot-finance", "meu-bot-grok", "meu-bot-video", "meu-bot-compartilhado"]);
   for (const v of ["client", "client-staging"]) assert.deepEqual(capsFor(v).addons.map((a) => [a.nome, a.modulos]), ADDONS.map((a) => [a.nome, a.modulos]), v);
   assert.ok(require("../../backend-colima/licenca.js").produtoOk({ plan: "free", status: "active", produtos: ["meu-bot-diego"] }, "meu-bot-diego"));
 });
@@ -245,6 +245,10 @@ test("módulos sem licença: o meu-bot-diego vale sem o add-on (a trava é o rep
   // Vídeos (meu-bot-video): módulo com licença, como o Grok; é o produto do app derivado meu-bot-video-staging.
   assert.equal(lic.moduloOk(vazia, "meu-bot-video"), false);
   assert.equal(lic.moduloOk({ ...vazia, produtos: ["meu-bot-video"] }, "meu-bot-video"), true);
+  // Claude Code Compartilhado (meu-bot-compartilhado): pago, com licença; é o produto do app meu-bot-compartilhado-staging.
+  assert.equal(lic.moduloOk(vazia, "meu-bot-compartilhado"), false);
+  assert.equal(lic.moduloOk({ ...vazia, plan: "pro", status: "active" }, "meu-bot-compartilhado"), false, "o Pro sozinho não libera");
+  assert.equal(lic.moduloOk({ ...vazia, produtos: ["meu-bot-compartilhado"] }, "meu-bot-compartilhado"), true);
   // No turno do agente: o módulo do Diego entra sem o add-on na licença; um módulo de produto pago, não.
   const base = mkdtempSync(join(tmpdir(), "mod-sem-lic-"));
   for (const [id, produto] of [["sendfy-mcp", "meu-bot-diego"], ["financas", "meu-bot-finance"]]) {
