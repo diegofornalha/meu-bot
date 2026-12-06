@@ -37,6 +37,11 @@ export interface GuideContext {
    * tutorial e a linha; null = não consultado); `status` = o Ollama do meu-bot nesta máquina (null = não consultado).
    */
   ollama: { possible: boolean | null; status: OllamaStatus | null };
+  /**
+   * Tutorial 19 · Este computador (ponte local): `possivel` = a ficha do app pede a ponte e este computador é um Mac
+   * (false esconde o tutorial; null = não consultado); `pasta` = a pasta escolhida; `ligada` = o Claude a alcança agora.
+   */
+  ponte: { possivel: boolean | null; pasta: string | null; ligada: boolean };
   /** Tutorial 7: objetivo e nível gravados na máquina e a skill salva (null = ainda não consultado). */
   objective: ObjectiveInfo | null;
   /** Tutorial 17 (Pro): acesso pela licença (como o Navegador) e o estado na máquina (null = não consultado). */
@@ -72,14 +77,15 @@ export interface GuideContext {
   known: Record<GuideSource, boolean>;
 }
 /** De onde vêm os fatos que concluem passos; cada tutorial declara as suas em `needs`. */
-export type GuideSource = "whatsapp" | "claude" | "statusline" | "fallback" | "support" | "objective" | "guarda" | "navegador" | "crm" | "grupos" | "contas" | "linkpublico" | "quickentry" | "google" | "ollama";
-export const GUIDE_SOURCES: readonly GuideSource[] = ["whatsapp", "claude", "statusline", "fallback", "support", "objective", "guarda", "navegador", "crm", "grupos", "contas", "linkpublico", "quickentry", "google", "ollama"];
-const noneKnown = (): Record<GuideSource, boolean> => ({ whatsapp: false, claude: false, statusline: false, fallback: false, support: false, objective: false, guarda: false, navegador: false, crm: false, grupos: false, contas: false, linkpublico: false, quickentry: false, google: false, ollama: false });
+export type GuideSource = "whatsapp" | "claude" | "statusline" | "fallback" | "support" | "objective" | "guarda" | "navegador" | "crm" | "grupos" | "contas" | "linkpublico" | "quickentry" | "google" | "ollama" | "ponte";
+export const GUIDE_SOURCES: readonly GuideSource[] = ["whatsapp", "claude", "statusline", "fallback", "support", "objective", "guarda", "navegador", "crm", "grupos", "contas", "linkpublico", "quickentry", "google", "ollama", "ponte"];
+const noneKnown = (): Record<GuideSource, boolean> => ({ whatsapp: false, claude: false, statusline: false, fallback: false, support: false, objective: false, guarda: false, navegador: false, crm: false, grupos: false, contas: false, linkpublico: false, quickentry: false, google: false, ollama: false, ponte: false });
 export const emptyContext = (): GuideContext => ({
   support: null,
   statusLine: { installed: null, limits: false, segments: null },
   claude: { loggedIn: null, email: null, global: false, firstReply: false, contasExtras: 0, trocas: 0 },
   ollama: { possible: null, status: null },
+  ponte: { possivel: null, pasta: null, ligada: false },
   guarda: { installed: null, possible: null },
   digitando: { possible: null },
   navegador: { access: null, installed: null, tabs: 0, extensions: 0, agentOn: false, servicos: 0, extensaoEmbutida: false },
@@ -101,13 +107,13 @@ export const emptyContext = (): GuideContext => ({
 export type GuideTarget = "wa-line" | "wa-agent" | "wa-pair" | "wa-policy" | "chat" | "none";
 
 /** O que a pessoa marcou à mão (o app não tem como ver uma mensagem de teste chegar). */
-export interface GuideFlags { policyChosen: boolean; tested: boolean; statusTested: boolean; claudeSeen: boolean; fallbackChosen: boolean; fallbackSeen: boolean; guardaSeen: boolean; navAgentUsed: boolean; crmSeen: boolean; crmImportSeen: boolean; claudeReplied: boolean; gruposTested: boolean; githubPulado: boolean; cloudflareLogado: boolean; contasOrdemVista: boolean; contasTrocaVista: boolean; linkNomeVisto: boolean; quickUsado: boolean; digitandoVisto: boolean; gmailLido: boolean; gmailBuscou: boolean; gmailLixeira: boolean; ollamaReplied: boolean; /** Passos `lembrar` já vistos concluídos (fato que não se desfaz: abas fechadas não reabrem o tutorial). */ feitos?: string[]; number: string | null }
-export const emptyFlags = (): GuideFlags => ({ policyChosen: false, tested: false, statusTested: false, claudeSeen: false, fallbackChosen: false, fallbackSeen: false, guardaSeen: false, navAgentUsed: false, crmSeen: false, crmImportSeen: false, claudeReplied: false, gruposTested: false, githubPulado: false, cloudflareLogado: false, contasOrdemVista: false, contasTrocaVista: false, linkNomeVisto: false, quickUsado: false, digitandoVisto: false, gmailLido: false, gmailBuscou: false, gmailLixeira: false, ollamaReplied: false, number: null });
+export interface GuideFlags { policyChosen: boolean; tested: boolean; statusTested: boolean; claudeSeen: boolean; fallbackChosen: boolean; fallbackSeen: boolean; guardaSeen: boolean; navAgentUsed: boolean; crmSeen: boolean; crmImportSeen: boolean; claudeReplied: boolean; gruposTested: boolean; githubPulado: boolean; cloudflareLogado: boolean; contasOrdemVista: boolean; contasTrocaVista: boolean; linkNomeVisto: boolean; quickUsado: boolean; digitandoVisto: boolean; gmailLido: boolean; gmailBuscou: boolean; gmailLixeira: boolean; ollamaReplied: boolean; ponteEntendi: boolean; pontePedido: boolean; ponteVisto: boolean; /** Passos `lembrar` já vistos concluídos (fato que não se desfaz: abas fechadas não reabrem o tutorial). */ feitos?: string[]; number: string | null }
+export const emptyFlags = (): GuideFlags => ({ policyChosen: false, tested: false, statusTested: false, claudeSeen: false, fallbackChosen: false, fallbackSeen: false, guardaSeen: false, navAgentUsed: false, crmSeen: false, crmImportSeen: false, claudeReplied: false, gruposTested: false, githubPulado: false, cloudflareLogado: false, contasOrdemVista: false, contasTrocaVista: false, linkNomeVisto: false, quickUsado: false, digitandoVisto: false, gmailLido: false, gmailBuscou: false, gmailLixeira: false, ollamaReplied: false, ponteEntendi: false, pontePedido: false, ponteVisto: false, number: null });
 /**
  * Marcações que um passo pode pedir ("Testei, funcionou") ou que o app grava sozinho (`ollamaReplied`: resposta com
  * X-Provider ollama-local; `fallbackChosen`: a pessoa escolheu o primário; `fallbackSeen`: uma resposta veio da reserva).
  */
-export type GuideFlagName = "policyChosen" | "tested" | "statusTested" | "claudeSeen" | "fallbackChosen" | "fallbackSeen" | "guardaSeen" | "navAgentUsed" | "crmSeen" | "crmImportSeen" | "claudeReplied" | "gruposTested" | "githubPulado" | "cloudflareLogado" | "contasOrdemVista" | "contasTrocaVista" | "linkNomeVisto" | "quickUsado" | "digitandoVisto" | "gmailLido" | "gmailBuscou" | "gmailLixeira" | "ollamaReplied";
+export type GuideFlagName = "policyChosen" | "tested" | "statusTested" | "claudeSeen" | "fallbackChosen" | "fallbackSeen" | "guardaSeen" | "navAgentUsed" | "crmSeen" | "crmImportSeen" | "claudeReplied" | "gruposTested" | "githubPulado" | "cloudflareLogado" | "contasOrdemVista" | "contasTrocaVista" | "linkNomeVisto" | "quickUsado" | "digitandoVisto" | "gmailLido" | "gmailBuscou" | "gmailLixeira" | "ollamaReplied" | "ponteEntendi" | "pontePedido" | "ponteVisto";
 
 export interface GuideStep {
   id: string;
@@ -116,7 +122,7 @@ export interface GuideStep {
   text: string;
   target: GuideTarget;
   /** Corpo especial do passo no guia: cartões de quem responder, áudio, suporte ou a status line. */
-  body?: "contas-claude" | "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare";
+  body?: "contas-claude" | "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar";
   /** Concluído pelo estado real; `null` de status = ainda não consultado. */
   done: (status: WhatsappStatus | null, flags: GuideFlags, ctx: GuideContext) => boolean;
   /** Passo que a pessoa conclui com um botão no próprio cartão ("Testei, funcionou"). */
@@ -143,7 +149,7 @@ export interface Tutorial {
   id: string;
   /**
    * Número fixo do tutorial (o mesmo no app da pessoa, no admin e no GUIA), na ordem da trilha: o array é a ordem da
-   * lista, então os números sobem; os `oculto` ficam no fim (17, 18). Renumerados em 31 out e em 3 nov 2026 (mapas
+   * lista, então os números sobem; os `oculto` (17, 18) ficam antes do 19, que entrou depois deles. Renumerados em 31 out e em 3 nov 2026 (mapas
    * antigo → novo em docs/guia/app.md). O 4 ficou vago em nov 2026, quando o Grok saiu do app e virou módulo: os
    * outros não foram renumerados, porque textos do app, da máquina e do guia citam os números.
    */
@@ -179,6 +185,8 @@ export interface Tutorial {
   needsDigitando?: true;
   /** Só onde o modo grátis existe (Mac com chip Apple ou máquina Linux x86_64), no canal que já o oferece (tutorial 16); null (não consultado) esconde. */
   needsOllama?: true;
+  /** Só no app que tem a ponte local (ficha `ponteLocal`) e num Mac (tutorial 19); null (não consultado) esconde. */
+  needsPonte?: true;
   /** Trilha em ordem: só aparece depois que este tutorial (id) foi concluído. */
   after?: string;
   /** Fontes do contexto que os passos consultam; enquanto alguma não chegou, o tutorial está "verificando". */
@@ -813,6 +821,52 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
     ],
   },
+  {
+    // Ponte local (ficha `ponteLocal`, o app Claude Code Compartilhado): o Claude roda na máquina compartilhada e cria os
+    // arquivos no computador da pessoa. Entrou em dez 2026, depois dos ocultos: leva o número seguinte (19) para não
+    // renumerar ninguém. Os passos 2 e 3 seguem o estado da ponte e ficam lembrados: desligar depois não reabre o tutorial.
+    id: "este-computador",
+    number: 19,
+    needs: ["ponte"],
+    needsPonte: true,
+    after: "claude-login",
+    title: "O Claude trabalhando no seu computador",
+    short: "Este computador",
+    summary: "O Claude pensa na máquina compartilhada e cria os arquivos aqui, no seu computador, dentro de uma pasta que você escolhe. Você faz um pedido e vê o arquivo aparecer.",
+    minutes: 3,
+    icon: "target",
+    steps: [
+      {
+        id: "entender", title: "O que é \"Este computador\"", target: "none",
+        text: "O Claude deste app não roda no seu computador: ele roda na máquina compartilhada. Com \"Este computador\" ligado, ele passa a criar, ler e alterar arquivos aqui, no seu computador, mas só dentro de uma pasta que você escolhe. O resto do seu computador fica fora do alcance dele.",
+        done: (_st, f) => f.ponteEntendi,
+        manual: { label: "Entendi", flag: "ponteEntendi" },
+      },
+      {
+        id: "pasta", title: "Escolher a pasta", target: "none", body: "ponte-pasta", lembrar: true,
+        text: "Use uma pasta só para isso, por exemplo uma pasta nova na Mesa (a janela de escolha tem o botão \"Nova Pasta\"). Na lateral, na linha \"Este computador\", clique em \"escolher…\"; o botão abaixo faz o mesmo. Não escolha uma pasta que tenha senhas ou documentos pessoais.",
+        done: (_st, _f, c) => c.ponte.pasta !== null,
+        resumo: (c) => (c.ponte.pasta === null ? null : `Pasta: ${c.ponte.pasta}`),
+      },
+      {
+        id: "ligar", title: "Ligar", target: "none", body: "ponte-ligar", lembrar: true,
+        text: "Na linha \"Este computador\", clique em \"ligar\"; o botão abaixo faz o mesmo. Em alguns segundos a linha passa a mostrar \"Este computador · o nome da pasta · ligado\". Se o macOS perguntar se o app pode acessar a pasta, permita.",
+        done: (_st, _f, c) => c.ponte.pasta !== null && c.ponte.ligada,
+      },
+      {
+        id: "pedido", title: "Fazer o primeiro pedido", target: "chat", lembrar: true,
+        text: "Vá para a conversa, no modo Agente, e peça: \"Crie uma pasta chamada teste com um arquivo ola.txt de boas-vindas\". O botão abaixo leva o pedido pronto. Quando o Claude responder que criou, marque este passo.",
+        done: (_st, f) => f.pontePedido,
+        manual: { label: "O Claude criou a pasta", flag: "pontePedido" },
+      },
+      {
+        id: "ver", title: "Ver o arquivo no seu computador", target: "none",
+        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado.",
+        done: (_st, f) => f.ponteVisto,
+        manual: { label: "Vi o arquivo", flag: "ponteVisto" },
+      },
+    ],
+  },
 ];
 
 /** Selo do cartão: "TUTORIAL 3 · 4 PASSOS · 3 MIN" (o renderer põe em caixa alta); sem número, só passos e minutos. */
@@ -904,6 +958,7 @@ export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => b
     if (t.needsGuarda === true && ctx.guarda.possible !== true) return false;
     if (t.needsDigitando === true && ctx.digitando.possible !== true) return false;
     if (t.needsOllama === true && ctx.ollama.possible !== true) return false;
+    if (t.needsPonte === true && ctx.ponte.possivel !== true) return false;
     if (t.after === undefined) return true;
     const prev = TUTORIAIS.find((x) => x.id === t.after);
     if (prev !== undefined && !doApp.includes(prev)) return true;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { TUTORIAIS, estadoCurto, listaVaziaTexto, separarArquivados, contagemDoTour, emptyContext, emptyFlags, guideTabTitle, guideView, parseTutMemory, parseTutPulados, sidebarBadge, tutorialKnown, tutorialState, GUIDE_SOURCES, tutorialBadge, tutorialNumber, visibleTutorials, tutoriaisDoApp, tutoriaisDesconhecidos, dicaResetTotal, planoResetTotal } from "../../dist/renderer/lib/tutoriais.js";
 import { quemEscolhido } from "../../dist/renderer/lib/whatsapp-grupos.js";
 
@@ -29,12 +30,12 @@ test("trilha numerada: números 1..N únicos na ordem; `after` aponta para um tu
   // Streak no resto, nunca juntas).
   // O 4 (entrar na xAI) saiu em nov 2026, quando o Grok virou módulo. Os outros NÃO foram renumerados: textos do app, da
   // máquina (nivel-ferramentas.js cita o tutorial 7) e do guia citam os números. Fica o buraco no 4.
-  assert.deepEqual(TUTORIAIS.map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 18]);
-  assert.deepEqual(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], "a lista sai em ordem; só o 4 ficou vago");
+  assert.deepEqual(TUTORIAIS.map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 18, 19]);
+  assert.deepEqual(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19], "a lista sai em ordem; o 4 ficou vago e o 19 (Este computador, dez 2026) entrou depois dos ocultos");
   // Nenhum tutorial que ficou mudou de id nem de número (o que a pessoa já concluiu, pulou ou viu é guardado pelo id).
   assert.deepEqual(Object.fromEntries(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => [x.id, x.number])), {
     "claude-login": 1, "contas-claude": 2, "whatsapp-openclaw": 3, "fallback-contas": 5, suporte: 6, "whatsapp-objetivo": 7, "guarda-whatsapp": 8, navegador: 9,
-    "whatsapp-grupos": 10, "contas-cli": 11, "link-publico": 12, "entrada-rapida": 13, gmail: 14, "digitando-whatsapp": 15, "ollama-local": 16,
+    "whatsapp-grupos": 10, "contas-cli": 11, "link-publico": 12, "entrada-rapida": 13, gmail: 14, "digitando-whatsapp": 15, "ollama-local": 16, "este-computador": 19,
   });
   assert.equal(TUTORIAIS.some((x) => x.id === "xai-login"), false); assert.equal(tutorialNumber("xai-login"), null);
   for (let i = 1; i < TUTORIAIS.length; i++) assert.ok(TUTORIAIS[i - 1].number <= TUTORIAIS[i].number, `${TUTORIAIS[i].id} fora da ordem dos números`);
@@ -556,4 +557,58 @@ test("resetar tutoriais: um desfazer que falha não para os outros, fica de fora
   assert.ok(recado.text.includes(quebra.short) && recado.text.includes("logout falhou"));
   const ok = recadoResetTotal((await desfazerTodos(plano, async () => {}, String)).falhas);
   assert.equal(ok.bad, false);
+});
+
+// Tutorial 19 · Este computador (ponte local, o app Claude Code Compartilhado): a ficha publicada lista os três.
+const DO_COMPARTILHADO_COM_PONTE = ["claude-login", "contas-claude", "este-computador"];
+test("tutorial 19 · Este computador: entender → escolher a pasta → ligar → pedir no chat → ver o arquivo; só no app com a ponte", () => {
+  const t19 = byId("este-computador");
+  assert.equal(t19.number, 19); assert.equal(t19.needsPonte, true); assert.equal(t19.after, "claude-login"); assert.deepEqual(t19.needs, ["ponte"]);
+  assert.equal(t19.reset, undefined, "\"Resetar tutoriais\" não desliga a ponte nem esquece a pasta");
+  assert.deepEqual(t19.steps.map((s) => [s.id, s.body, s.target]), [["entender", undefined, "none"], ["pasta", "ponte-pasta", "none"], ["ligar", "ponte-ligar", "none"], ["pedido", undefined, "chat"], ["ver", undefined, "none"]]);
+  assert.equal(tutorialBadge(t19), "Tutorial 19 · 5 passos · 3 min");
+  const c = (ponte) => ({ ...emptyContext(), ponte: { possivel: true, pasta: null, ligada: false, ...ponte } });
+  const f = (over = {}) => ({ ...emptyFlags(), ...over });
+  assert.equal(guideView(t19, null, f(), c({})).current, 0);
+  assert.equal(guideView(t19, null, f({ ponteEntendi: true }), c({})).current, 1, "sem pasta: escolher");
+  assert.equal(guideView(t19, null, f({ ponteEntendi: true }), c({ pasta: "/Users/ana/Desktop/claude" })).current, 2, "pasta escolhida: ligar");
+  assert.equal(t19.steps[1].resumo(c({ pasta: "/Users/ana/Desktop/claude" })), "Pasta: /Users/ana/Desktop/claude");
+  assert.equal(t19.steps[1].resumo(c({})), null);
+  assert.equal(guideView(t19, null, f({ ponteEntendi: true }), c({ pasta: "/p", ligada: true })).current, 3, "ligada: pedir no chat");
+  assert.equal(guideView(t19, null, f({ ponteEntendi: true }), c({ pasta: null, ligada: true })).current, 1, "ligada sem pasta não existe: fica no escolher");
+  assert.equal(guideView(t19, null, f({ ponteEntendi: true, pontePedido: true }), c({ pasta: "/p", ligada: true })).current, 4);
+  assert.equal(guideView(t19, null, f({ ponteEntendi: true, pontePedido: true, ponteVisto: true }), c({ pasta: "/p", ligada: true })).finished, true);
+  // Sequencial: marcar "vi" sem ter ligado não conclui.
+  assert.equal(guideView(t19, null, f({ ponteEntendi: true, pontePedido: true, ponteVisto: true }), c({ pasta: "/p" })).current, 2);
+  // Escolher e ligar ficam lembrados: desligar a ponte depois não reabre o tutorial.
+  assert.deepEqual(t19.steps.map((s) => s.lembrar === true), [false, true, true, true, false]);
+  assert.equal(guideView(t19, null, f({ ponteEntendi: true, pontePedido: true, ponteVisto: true, feitos: ["pasta", "ligar", "pedido"] }), c({ pasta: "/p", ligada: false })).finished, true);
+  assert.equal(guideTabTitle(t19, guideView(t19, null, f({ ponteEntendi: true }), c({ pasta: "/p" }))), "19 · Este computador 2/5");
+  // O pedido do passo 4 é o que o botão leva ao chat, no modo Agente; sem a ponte ligada o botão avisa em vez de mandar.
+  const guia = readFileSync(new URL("../../src/renderer/tutoriais/tutoriais.ts", import.meta.url), "utf8");
+  assert.match(guia, /if \(t\.id === "este-computador"\) \{\n[^\n]*\n\s+if \(!ctx\.guideCtx\(\)\.ponte\.ligada\) \{[^\n]*return; \}\n\s+void ctx\.goToChatFromGuide\("Crie uma pasta chamada teste com um arquivo ola\.txt de boas-vindas\.", "[^"]+", "agente"\);/);
+  assert.match(t19.steps[3].text, /Crie uma pasta chamada teste com um arquivo ola\.txt de boas-vindas/);
+  // Os limites, em uma frase, no último passo.
+  assert.match(t19.steps[4].text, /só alcança essa pasta, "desligar" corta o acesso na hora, e quem administra a máquina compartilhada alcança/);
+  // Linguagem de leigo: sem jargão.
+  assert.doesNotMatch(JSON.stringify([t19.title, t19.summary, t19.steps.map((s) => [s.title, s.text])]), /VPS|SSH|sshd|sandbox|ponte|túnel|backend|servidor/i);
+  // Visível só onde a ponte existe (ficha `ponteLocal`, num Mac), depois do tutorial 1.
+  const ids = (possivel, filtro = null) => visibleTutorials({ ...emptyContext(), ponte: { possivel, pasta: null, ligada: false } }, (x) => x.id === "claude-login", filtro).map((x) => x.id);
+  assert.ok(ids(true).includes("este-computador"));
+  assert.ok(!ids(false).includes("este-computador"), "meu-bot comum, ou o app no Windows: some");
+  assert.ok(!ids(null).includes("este-computador"), "não consultado: esconde (não pisca)");
+  assert.ok(!visibleTutorials({ ...emptyContext(), ponte: { possivel: true, pasta: null, ligada: false } }, () => false).map((x) => x.id).includes("este-computador"), "só depois de entrar no Claude Code");
+  // A ficha do Claude Code Compartilhado com o tutorial novo.
+  assert.deepEqual(tutoriaisDesconhecidos(DO_COMPARTILHADO_COM_PONTE), []);
+  assert.deepEqual(ids(true, DO_COMPARTILHADO_COM_PONTE), ["claude-login", "contas-claude", "este-computador"]);
+  assert.deepEqual(ids(false, DO_COMPARTILHADO_COM_PONTE), ["claude-login", "contas-claude"]);
+  assert.deepEqual(planoResetTotal(tutoriaisDoApp(DO_COMPARTILHADO_COM_PONTE), () => true).map((x) => x.id), ["claude-login"]);
+  const numeros = new Set(tutoriaisDoApp(DO_COMPARTILHADO_COM_PONTE).map((x) => x.number));
+  for (const texto of [t19.summary, ...t19.steps.map((s) => s.text)]) for (const m of texto.matchAll(/tutorial (\d+)/gi)) assert.ok(numeros.has(Number(m[1])), m[0]);
+  // Os corpos dos passos 2 e 3 e a fonte `ponte` são registrados pelo dono da linha da lateral, na montagem da janela.
+  const dono = readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8");
+  assert.match(dono, /registrarFonte\("ponte", \(\) => \(\{\n\s+known: !ctx\.caps\.ponteLocalPedida \|\| consultado,/);
+  assert.match(dono, /possivel: !ctx\.caps\.ponteLocalPedida \? false : consultado \? estado\.disponivel : null, pasta: estado\.pasta, ligada: estado\.fase === "ligada"/);
+  assert.match(dono, /registrarPassos\(\{\n\s+"ponte-pasta":[^\n]*\n\s+"ponte-ligar":/);
+  assert.match(readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8"), /\nligarOllama\(\);\nligarPonteLocal\(\);\n/);
 });

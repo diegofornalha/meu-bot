@@ -1,0 +1,60 @@
+/**
+ * Túnel de volta (`ssh -R`), a parte pura: para onde ele aponta neste computador e como a máquina prova que o caminho
+ * inteiro está de pé. Dois destinos: um socket Unix com um serviço HTTP atrás (Navegador e Gmail do agente, sonda
+ * por uma rota) e uma porta TCP local (a ponte local, src/main/ponte-local: um sshd do usuário; sonda pela saudação).
+ * Sem Electron: testável com node --test.
+ */
+
+/** O que alguém pede a `setReverseWanted`: o caminho de um socket Unix, ou uma porta TCP de 127.0.0.1 deste computador. */
+export type AlvoReverso = string | { porta: number };
+
+/**
+ * Como saber que o `-R` chegou ao destino. "http": uma rota que responde 200/404/400. "tcp": a porta remota aceita a
+ * conexão e o serviço do outro lado se apresenta com `saudacao` (ex.: "SSH-"). Só "a porta abriu" não serve: a escuta
+ * do `-R` existe na máquina mesmo com o destino local fora do ar, e a conexão fecha logo depois de aceita.
+ */
+export type SondaReversa = { tipo: "http"; rota: string } | { tipo: "tcp"; saudacao: string };
+
+export interface ReversoPedido { destino: string; sonda: SondaReversa }
+
+const SAUDACAO_RE = /^[A-Za-z0-9._-]{1,16}$/;
+const portaValida = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1024 && n <= 65535;
+
+/**
+ * Normaliza o pedido: `sonda` em texto é a rota HTTP de sempre (padrão "/abas", a do Navegador); para porta TCP o
+ * padrão é a saudação do SSH. O socket e a rota passam como vieram (quem pede é o próprio app); a porta e a saudação,
+ * novas, são conferidas, porque entram no comando que a máquina roda.
+ */
+export function pedidoReverso(alvo: AlvoReverso, sonda?: string | SondaReversa): ReversoPedido {
+  if (typeof alvo === "string") {
+    const s: SondaReversa = sonda === undefined ? { tipo: "http", rota: "/abas" } : typeof sonda === "string" ? { tipo: "http", rota: sonda } : sonda;
+    if (s.tipo !== "http") throw new Error("túnel de volta: socket Unix pede sonda por rota HTTP");
+    return { destino: alvo, sonda: s };
+  }
+  if (!portaValida(alvo.porta)) throw new Error(`túnel de volta: porta local inválida (${String(alvo.porta)})`);
+  const s: SondaReversa = sonda === undefined ? { tipo: "tcp", saudacao: "SSH-" } : typeof sonda === "string" ? { tipo: "tcp", saudacao: sonda } : sonda;
+  if (s.tipo !== "tcp") throw new Error("túnel de volta: porta TCP pede sonda pela saudação");
+  if (!SAUDACAO_RE.test(s.saudacao)) throw new Error(`túnel de volta: saudação de sonda inválida (${JSON.stringify(s.saudacao)})`);
+  return { destino: `127.0.0.1:${alvo.porta}`, sonda: s };
+}
+
+/** O argumento do `-R` (e do `-O cancel -R`): a máquina escuta em 127.0.0.1:<remota> e entrega no destino local. */
+export const especReversa = (portaRemota: number, destino: string): string => `127.0.0.1:${portaRemota}:${destino}`;
+
+/** O comando que a máquina roda para provar o caminho, e como ler a resposta dele. */
+export function sondaReversa(portaRemota: number, sonda: SondaReversa): { comando: string; pronto: (stdout: string) => boolean } {
+  if (!portaValida(portaRemota)) throw new Error(`túnel de volta: porta remota inválida (${String(portaRemota)})`);
+  if (sonda.tipo === "http") {
+    const url = `http://127.0.0.1:${portaRemota}${sonda.rota}`;
+    return {
+      comando: `curl -s -m 2 -o /dev/null -w '%{http_code}' ${url} 2>/dev/null || python3 -c 'import urllib.request;print(urllib.request.urlopen("${url}",timeout=2).status)' 2>/dev/null`,
+      pronto: (stdout) => /^(200|404|400)$/.test(stdout.trim()),
+    };
+  }
+  // /dev/tcp é do bash (o shell de login da máquina pode ser outro): lê só o começo do que o serviço diz ao conectar.
+  const n = sonda.saudacao.length;
+  return {
+    comando: `timeout 4 bash -c 'exec 3<>/dev/tcp/127.0.0.1/${portaRemota} && head -c ${n} <&3' 2>/dev/null`,
+    pronto: (stdout) => stdout.startsWith(sonda.saudacao),
+  };
+}

@@ -6,6 +6,7 @@ import { ctx } from "../app/ctx.js";
 import { modoOllama, type ModoOllama } from "../lib/modo-ollama.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
+import { temModoGratis } from "../../shared/sem-paginas.js";
 
 // ---- Modo grátis (tutorial 16): o Ollama do meu-bot neste Mac (ollamaLocal.ts no main) ou na máquina por SSH desta
 // janela (install-ollama.sh). Linha na lateral abaixo do Claude, os passos "Conferir a máquina" e "Instalar" e a fonte
@@ -22,8 +23,10 @@ export let ollamaStatus: OllamaStatus | null = null;
 let consultado = false;
 const st = { preparing: false, removing: false, toggling: false, status: "", log: [] as string[], result: null as "ok" | "fail" | null };
 
-/** O modo grátis é oferecido nesta janela: a máquina aguenta (o status diz) e, por enquanto, só no canal de staging. */
-const oferecido = (): boolean => ctx.caps.canal === "staging" && ollamaStatus?.possivel === true;
+/** O app tem o modo grátis (a ficha de um derivado pode tirá-lo: `semPaginas`) e ele já é oferecido no canal do app (por enquanto, só no staging). */
+const doApp = (): boolean => ctx.caps.canal === "staging" && temModoGratis(ctx.caps.semPaginas);
+/** O modo grátis é oferecido nesta janela: o app o tem e a máquina aguenta (o status diz). */
+const oferecido = (): boolean => doApp() && ollamaStatus?.possivel === true;
 const remoto = (): boolean => ollamaStatus?.remoto === true;
 /** "neste Mac" / "nesta máquina": o Ollama pode ser o deste Mac ou o da máquina por SSH da janela. */
 const aqui = (): string => (remoto() ? "nesta máquina" : "neste Mac");
@@ -50,7 +53,9 @@ function paintOllamaLine(): void {
 
 /** Consulta o Ollama desta máquina; a lateral, o tutorial 16 e a primeira abertura seguem o resultado. */
 export async function refreshOllamaLine(): Promise<void> {
-  try { ollamaStatus = await window.meuBot.ollamaStatus(); } catch { ollamaStatus = null; }
+  // App sem o modo grátis (ficha, `semPaginas`): nada é consultado na máquina, e a janela fica como a de uma que não o aguenta.
+  if (!temModoGratis(ctx.caps.semPaginas)) ollamaStatus = null;
+  else try { ollamaStatus = await window.meuBot.ollamaStatus(); } catch { ollamaStatus = null; }
   consultado = true;
   paintOllamaLine();
   // O menu de modos acompanha: o ollama-local aparece, fica escolhível ou some conforme o estado.
@@ -59,7 +64,7 @@ export async function refreshOllamaLine(): Promise<void> {
 }
 
 /** Porta única para o modo grátis: abre o tutorial 16 (a primeira abertura e o clique na linha). */
-export function enterOllama(): void { ctx.tutNext = false; ctx.openGuide(OLLAMA_TUTORIAL); }
+export function enterOllama(): void { if (!temModoGratis(ctx.caps.semPaginas)) return; ctx.tutNext = false; ctx.openGuide(OLLAMA_TUTORIAL); }
 
 // ---- passos do tutorial 16 ----
 const check = (() => {
@@ -157,8 +162,8 @@ export function ligarOllama(): void {
   // "Usar o modo grátis" do seletor: a janela abre já no tutorial 16.
   window.meuBot.on("ui:modo-gratis", () => enterOllama());
   registrarFonte("ollama", () => ({
-    known: ctx.caps.canal !== "staging" || consultado,
-    dados: { ollama: { possible: ctx.caps.canal !== "staging" ? false : ollamaStatus !== null ? ollamaStatus.possivel : consultado ? false : null, status: ollamaStatus } },
+    known: !doApp() || consultado,
+    dados: { ollama: { possible: !doApp() ? false : ollamaStatus !== null ? ollamaStatus.possivel : consultado ? false : null, status: ollamaStatus } },
   }));
   registrarPassos({
     "ollama-check": (txt) => { txt.append(check.box); paintOllamaGuide(); },

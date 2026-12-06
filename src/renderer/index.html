@@ -120,13 +120,17 @@
                vira UMA linha de resumo ("2 de 3 prontos", ponto verde ou âmbar) e o clique abre as linhas com seus botões;
                com uma só, ela aparece direto; sem nenhuma, o grupo some (pintarAgente, renderer.ts). -->
           <div id="agente-grupo" class="lateral-grupo" hidden>
-            <div class="sidebar-group">Agente</div>
+            <!-- O título e a dica do resumo seguem o que o app tem (grupoAgente, lib/casca.ts): "Claude Code" no app da ponte local. -->
+            <div id="agente-titulo" class="sidebar-group">Agente</div>
             <button type="button" id="agente-resumo" class="wa-line agente-resumo" aria-expanded="false" aria-controls="agente-linhas" title="Mostrar ou recolher o que o seu bot usa: WhatsApp, Claude Code e modo grátis" hidden><span class="dot"></span><span id="agente-resumo-texto" class="grow"></span><span class="agente-seta" aria-hidden="true">›</span></button>
             <div id="agente-linhas" class="agente-linhas">
               <button type="button" id="wa-line" class="wa-line" hidden title="WhatsApp do seu bot: clique para ver se está conectado ou conectar um número"></button>
               <div id="cl-line" class="wa-line cl-line" hidden title="A conta do Claude Code que o seu bot usa"><span class="dot"></span><span id="cl-line-text" class="grow"></span><button type="button" id="cl-line-btn" class="btn btn-ghost btn-small">sair</button></div>
               <!-- Modo grátis (tutorial 16, staging): o Ollama do meu-bot neste Mac ou na máquina da janela, abaixo do Claude. -->
               <div id="ollama-line" class="wa-line cl-line" hidden title="Modo grátis: o seu bot respondendo sem assinatura (pelo Ollama)"><span class="dot"></span><span id="ollama-line-text" class="grow"></span><button type="button" id="ollama-line-btn" class="btn btn-ghost btn-small">parar</button></div>
+              <!-- Ponte local (ficha ponteLocal): o Claude da máquina remota trabalhando numa pasta deste computador, e só nela. -->
+              <div id="ponte-line" class="wa-line cl-line ponte-line" hidden><span class="dot"></span><span id="ponte-line-text" class="grow"></span><button type="button" id="ponte-line-pasta" class="btn btn-ghost btn-small" title="Trocar a pasta em que o Claude trabalha (desliga a ponte)" hidden>pasta…</button><button type="button" id="ponte-line-btn" class="btn btn-ghost btn-small"></button></div>
+              <div id="ponte-line-nota" class="ponte-nota" hidden><span id="ponte-line-nota-texto"></span><button type="button" id="ponte-line-ajustes" class="btn btn-ghost btn-small" hidden>abrir os Ajustes</button></div>
             </div>
           </div>
           <div class="sidebar-group">Páginas</div>

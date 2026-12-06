@@ -57,12 +57,14 @@ import { crmInfo, crmTest, resetCrm, setCrm } from "../crm/crm";
 import { toggleQuickEntry } from "../app/quickEntry";
 import { gmailInstalled, guardaInstalled, installAudio, installCrm, installGmail, installGuarda, installHermesPausa, installNavegador, installStatusLine, installTela, navegadorInstalled, ollamaStatusRemoto, prepareOllamaRemoto, removerOllamaRemoto, setOllamaLigadoRemoto, statusLineInstalled, uninstallCrm, uninstallGuarda, uninstallStatusLine } from "../maquina/hostProbe";
 import { gmailAgente, gmailAgenteInfo, gmailAgenteReligar } from "../google/gmail-api";
+import { ponteAbrirAjustes, ponteDesligar, ponteEscolherPasta, ponteEstado, ponteLigar } from "../ponte-local/ponte";
 import { readSegments, writeSegments } from "../agente/statusLine";
 import { deliverNow, reportSupportProgress, resetSupport, setSupport, setSupportNameOnly, setSupportShare, supportCodeText, supportInfo } from "../client/support";
 import { openMainWindow, sendWhenLoaded } from "../app/windows";
 import { hostFromEvent, ownedConversation, waNumber } from "./context";
 import { exigeCap, handleClient, onClient } from "./registry";
 import { SEM_CAPACIDADE_MSG } from "./ipc-policy";
+import { SEM_MODO_GRATIS_MSG, modeloDoApp, temModoGratis } from "../../shared/sem-paginas";
 import { setObservadorStatus } from "./shared";
 import { browserAgent, browserAgentInfo, browserExtensions, browserOpen, browserRemoveExtension, browserSetActive, browserSincronizarCrm, browserFavoriteAdd, browserFavoriteRemove, browserWorkspacesSet } from "../navegador/browser";
 import { registrar } from "../auditoria/auditoria";
@@ -377,6 +379,14 @@ export function registerClientIpc(): void {
     if (on) await assertAcesso(h.host);
     return gmailAgente(h.host, on);
   }));
+  // Ponte local (ficha `ponteLocal`): o agente da máquina remota trabalhando numa pasta deste computador. Cada função
+  // recusa fora da máquina fixa do app e sem a capacidade (ponte.ts).
+  // O portão do add-on vale aqui como na conversa e no terminal: sem a assinatura liberada a ponte não sobe.
+  handleClient("ponte:estado", async (event) => { const h = ctxOf(event); const liberado = await assertAddonDoApp(h.host).then(() => true, () => false); return ponteEstado(h.host, liberado); });
+  handleClient("ponte:escolher-pasta", (event) => { const h = ctxOf(event); return ponteEscolherPasta(h.win, h.host); });
+  handleClient("ponte:ligar", async (event) => { const h = ctxOf(event); await assertAddonDoApp(h.host).catch(() => { throw new Error(ADDON_REQUIRED_MSG); }); return ponteLigar(h.host); });
+  handleClient("ponte:desligar", (event) => ponteDesligar(ctxOf(event).host));
+  handleClient("ponte:abrir-ajustes", () => { if (!caps().ponteLocal) throw new Error(SEM_CAPACIDADE_MSG); return ponteAbrirAjustes(); });
   handleClient("gmail:status", (event) => gmailInstalled(ctxOf(event).host));
   handleClient("gmail:install", (event) => { const h = ctxOf(event); return installGmail(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("gmail:progress", { line }), eventoHook("gmail:progress", line)); }); });
   handleClient("navegador:install", (event) => { const h = ctxOf(event); return installNavegador(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("navegador:progress", { line }), eventoHook("navegador:progress", line)); }); });
@@ -567,15 +577,19 @@ export function registerClientIpc(): void {
     if (h === null) throw new Error("origem inválida");
     return h;
   };
+  // App sem o modo grátis (ficha, `semPaginas`): a janela nem pergunta; pedido que chegue assim mesmo é recusado aqui.
+  const exigeModoGratis = (): void => { if (!temModoGratis(caps().semPaginas)) throw new Error(SEM_MODO_GRATIS_MSG); };
   const exigeRemotoOferecido = (): void => { if (caps().canal !== "staging") throw new Error("o modo grátis numa máquina por SSH ainda não é oferecido nesta versão"); };
   const eventoOllama = (win: Electron.BrowserWindow) => (line: string): void => { if (!win.isDestroyed()) win.webContents.send("ollama:event", { text: line }); };
   handleClient("ollama:status", (event) => {
     const h = hostOllama(event);
+    if (!temModoGratis(caps().semPaginas)) return null;
     if (h.host === LOCAL_HOST) return ollamaStatusLocal();
     return caps().canal === "staging" ? ollamaStatusRemoto(h.host) : null;
   });
   handleClient("ollama:prepare", (event) => {
     const h = hostOllama(event);
+    exigeModoGratis();
     if (h.host === LOCAL_HOST) return prepareOllamaLocal(eventoOllama(h.win));
     exigeRemotoOferecido();
     return prepareOllamaRemoto(h.host, eventoOllama(h.win));
@@ -583,12 +597,14 @@ export function registerClientIpc(): void {
   handleClient("ollama:ligar", (event, payload) => {
     const h = hostOllama(event);
     const ligado = (payload as { ligado?: unknown } | undefined)?.ligado === true;
+    exigeModoGratis();
     if (h.host === LOCAL_HOST) return setOllamaLigadoLocal(ligado);
     exigeRemotoOferecido();
     return setOllamaLigadoRemoto(h.host, ligado);
   });
   handleClient("ollama:remover", (event) => {
     const h = hostOllama(event);
+    exigeModoGratis();
     if (h.host === LOCAL_HOST) return removerOllamaLocal(eventoOllama(h.win));
     exigeRemotoOferecido();
     return removerOllamaRemoto(h.host, eventoOllama(h.win));
@@ -633,6 +649,8 @@ export function registerClientIpc(): void {
       ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: "Espere a resposta atual terminar." });
       return;
     }
+    // App sem o modo grátis (ficha, `semPaginas`): a conversa que ficou nesse modelo não roda; a pessoa troca o modo.
+    if (!modeloDoApp(caps().semPaginas, conv.model)) { ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: SEM_MODO_GRATIS_MSG }); return; }
     conv.busy = true;
     try {
       // Portão do add-on (app de produto pago com máquina fixa): sem a assinatura liberada na máquina, não há conversa.
@@ -680,7 +698,7 @@ export function registerClientIpc(): void {
   handleClient("chat:set-model", (event, payload: unknown) => {
     const p = payload as { conversationId?: unknown; model?: unknown };
     const owned = ownedConversation(event, payload);
-    if (owned !== null && isBackendModel(p?.model)) setConversationModel(owned.conv.id, p.model);
+    if (owned !== null && isBackendModel(p?.model) && modeloDoApp(caps().semPaginas, p.model)) setConversationModel(owned.conv.id, p.model);
   });
   handleClient("chat:reorder", (event, payload: unknown) => {
     const ctx = hostFromEvent(event);

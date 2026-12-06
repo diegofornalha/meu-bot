@@ -8,6 +8,7 @@ import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaWslLigada, ligarFum
 import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron";
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
+import { ponteArranque, ponteEncerrar } from "./ponte-local/ponte";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
 import { loadConversations } from "./conversa/conversation";
 import { getAceleracaoHardware, getLastHost, getQuickEntry, getTheme, loadSettings, setLastHost, setQuickEntryStatusProvider } from "./app/settings";
@@ -155,7 +156,9 @@ app.whenReady().then(() => {
   iniciarDiagnostico();
   // A troca sai por app.exit (sem will-quit): o backend local e o Ollama do modo grátis deste Mac fecham antes, senão ficam
   // órfãos segurando a porta e o app reaberto não sobe os dele.
-  onAntesDeRelancar(() => { closeTunnel(); });
+  onAntesDeRelancar(() => { ponteEncerrar(); closeTunnel(); });
+  // Ponte local: sshd ou processo que sobrou de uma abertura anterior (queda brusca) cai antes de qualquer janela.
+  ponteArranque();
   // Escolher a versão (super admin): o papel vem do servidor na hora; voltar guarda as configurações que a velha apagaria.
   onExigeSuper(async () => {
     const p = await papelConfirmado();
@@ -259,7 +262,7 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-const encerrar = (): void => { pararWsl(); pararInspector(); encerrarExtensao(); stopControleRemoto(); disposeNet(); disposeUpdater(); disposeQuickEntry(); disposeWindows(); closeTunnel(); };
+const encerrar = (): void => { ponteEncerrar(); pararWsl(); pararInspector(); encerrarExtensao(); stopControleRemoto(); disposeNet(); disposeUpdater(); disposeQuickEntry(); disposeWindows(); closeTunnel(); };
 app.on("will-quit", () => { encerrar(); applyStagedOnQuit(); });
 // A fumaça sai por app.exit (sem will-quit): a mesma limpeza, menos aplicar a atualização preparada.
 aoConcluirFumaca(encerrar);
