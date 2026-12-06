@@ -28,6 +28,18 @@ test("instalador: por usuário, x64, com a versão pedida e sem regravar o execu
   assert.equal(c.win.icon, "assets/icon-staging.ico");
 });
 
+test("instalador de um derivado: pasta de instalação com o nome dele, para não cair por cima do app do core", () => {
+  // A pasta (%LOCALAPPDATA%\\Programs\\<nome>) sai do nome do pacote: o do core é "meu-bot" para todo app da tabela.
+  assert.equal(configDoInstalador(staging, "1.0.0-staging.1", "out/x").extraMetadata.name, undefined, "app da tabela: a pasta de sempre");
+  const derivado = { ...staging, variant: "derivado", nome: "meu-bot-exemplo-staging", bundleId: "local.meu-bot-exemplo.staging", icone: "/tmp/derivado/assets/icon.icns" };
+  const c = configDoInstalador(derivado, "1.0.0-staging.1", "out/x");
+  assert.equal(c.extraMetadata.name, "meu-bot-exemplo-staging");
+  assert.equal(c.extraMetadata.version, "1.0.0-staging.1");
+  assert.equal(c.appId, "local.meu-bot-exemplo.staging");
+  assert.equal(c.win.icon, "/tmp/derivado/assets/icon.ico", "o .ico do repositório do derivado, ao lado do .icns");
+  assert.equal(c.nsis.artifactName, "meu-bot-exemplo-staging-1.0.0-staging.1-x64-setup.exe");
+});
+
 test("ico: cabeçalho, uma entrada por imagem e os PNGs nos offsets declarados", () => {
   const imagens = [{ tamanho: 16, png: Buffer.from("pequeno") }, { tamanho: 256, png: Buffer.from("o-maior-de-todos") }];
   const ico = montarIco(imagens);

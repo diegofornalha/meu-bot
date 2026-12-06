@@ -33,6 +33,8 @@ export function derivadoFromArgv(argv = process.argv) {
   if (!r.ok) { console.error(`✗ ficha recusada (${arquivo}): ${r.erro}`); process.exit(64); }
   const icone = join(pasta, r.produto.icone);
   if (!existsSync(icone)) { console.error(`✗ falta o ícone do derivado: ${icone}`); process.exit(64); }
+  // Derivado que sai para Windows traz o .ico ao lado do .icns (o instalador e o .exe o usam).
+  if (r.produto.windows && !existsSync(icone.replace(/\.icns$/, ".ico"))) { console.error(`✗ a ficha diz "windows": true, mas falta o ícone do Windows: ${icone.replace(/\.icns$/, ".ico")}`); process.exit(64); }
   const codigo = conferirCodigo(pasta, r.produto.caps.extensao !== null);
   if (codigo.erro !== undefined) { console.error(`✗ derivado recusado (${pasta}): ${codigo.erro}`); process.exit(64); }
   return { ...r.produto, icone, ficha, pasta, temCodigo: codigo.tem };
@@ -70,10 +72,11 @@ export function empacotado(p, plataforma) {
   const app = join(pasta, `${p.nome}.app`);
   return { pasta, app, recursos: join(app, "Contents", "Resources") };
 }
-/** Produto pedido para Windows sem estar marcado `windows` na tabela sai com 64: falta ícone .ico e prova na tela. */
+/** Produto pedido para Windows sem estar marcado `windows` (na tabela, ou na ficha do derivado) sai com 64: falta ícone .ico e prova na tela. */
 export function exigeWindows(p, plataforma) {
   if (plataforma !== "win32" || p.windows) return;
-  console.error(`✗ ${p.nome} não sai para Windows (campo \`windows\` em src/main/app/variant-core.ts). Saem: ${PRODUTOS.filter((x) => x.windows).map((x) => x.variant).join(", ")}`);
+  if (p.variant === "derivado") console.error(`✗ ${p.nome} não sai para Windows: ponha "windows": true na ficha (produto.json) e o assets/icon.ico no repositório do derivado`);
+  else console.error(`✗ ${p.nome} não sai para Windows (campo \`windows\` em src/main/app/variant-core.ts). Saem: ${PRODUTOS.filter((x) => x.windows).map((x) => x.variant).join(", ")}`);
   process.exit(64);
 }
 /** `--versao <x>` (o release staging passa "0.2.0-staging.3"); sem ela, a do package.json. */

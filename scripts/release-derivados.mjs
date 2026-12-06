@@ -98,10 +98,25 @@ function publicar({ repo, pasta, produto, commitDerivado }, chave) {
   const { verificaAssinatura } = createRequire(import.meta.url)("../dist/main/atualizacao/updater-core.js");
   if (!verificaAssinatura(readFileSync(zip), sig)) throw new Error("a assinatura do zip não confere com nenhuma chave de UPDATE_PUBLIC_KEYS");
   writeFileSync(`${zip}.sig`, `${sig}\n`);
+  const arquivos = [zip, `${zip}.sig`];
+  // Windows (ficha com "windows": true): o instalador sai na mesma release, com a mesma versão e a mesma chave. Uma
+  // falha aqui recusa o derivado inteiro, antes de publicar: Mac e Windows nunca saem em versões diferentes.
+  if (produto.windows) {
+    step(`instalador Windows de ${produto.nome}`);
+    if (!rodar("node", ["scripts/package.mjs", "--produto", pasta, "--versao", versao, "--plataforma", "win32"]) || !rodar("node", ["scripts/fuses.mjs", "--produto", pasta, "--plataforma", "win32"]) || !rodar("node", ["scripts/instalador-win.mjs", "--produto", pasta, "--versao", versao])) throw new Error("o instalador do Windows falhou");
+    const { assetName } = createRequire(import.meta.url)("../dist/main/atualizacao/updater-core.js");
+    // O nome é o que o atualizador do Windows procura (assetName): se o instalador sair com outro, não publica.
+    const exe = join("out", assetName(produto.nome, versao, "x64", "win32"));
+    if (!existsSync(exe)) throw new Error(`não achei ${exe}`);
+    const sigExe = sign(null, readFileSync(exe), chave).toString("base64");
+    if (!verificaAssinatura(readFileSync(exe), sigExe)) throw new Error("a assinatura do instalador Windows não confere com nenhuma chave de UPDATE_PUBLIC_KEYS");
+    writeFileSync(`${exe}.sig`, `${sigExe}\n`);
+    arquivos.push(exe, `${exe}.sig`);
+  }
   const notasArquivo = join("out", `notas-${produto.nome}-${tag}.md`);
   writeFileSync(notasArquivo, notasDoDerivado({ nome: produto.nome, versao, commitCore, commitDerivado: commitDerivado.slice(0, 12) }));
   step(`publicando ${tag} em ${repo}`);
-  execFileSync("gh", argsReleaseDerivado({ tag, repo, arquivos: [zip, `${zip}.sig`], titulo: `${produto.nome} ${versao}`, notasArquivo, commitDerivado }), { stdio: "inherit" });
+  execFileSync("gh", argsReleaseDerivado({ tag, repo, arquivos, titulo: `${produto.nome} ${versao}`, notasArquivo, commitDerivado }), { stdio: "inherit" });
   console.log(`✓ ${produto.nome} ${versao} publicado em ${repo}`);
 }
 

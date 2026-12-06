@@ -24,7 +24,7 @@ const alvo = [...alvoDe(produto), "--plataforma", plataforma];
 if (produto.extensoes.length > 0) passo("npm", ["run", "build:extensao"]);
 passo("node", ["scripts/package.mjs", ...alvo, ...(process.argv.includes("--sem-google") ? ["--sem-google"] : [])]);
 passo("node", ["scripts/fuses.mjs", ...alvo]);
-if (plataforma === "win32") { passo("node", ["scripts/instalador-win.mjs", "--variant", produto.variant]); process.exit(0); }
+if (plataforma === "win32") { passo("node", ["scripts/instalador-win.mjs", ...alvoDe(produto)]); process.exit(0); }
 // Notarização (Developer ID) fica para a release (scripts/release.mjs, no .app e no .dmg) e para o `npm run dmg`:
 // o build local instala neste Mac, sem quarentena, e não precisa esperar a Apple.
 const { ehDeveloperId } = await import("./assinatura.mjs");

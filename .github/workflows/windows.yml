@@ -10,6 +10,9 @@
 #     baixa o Ubuntu, importa a distro, sshd em 127.0.0.1, chave e alias), a conferência exige "pronto" (--wsl) e,
 #     com o app aberto de novo, `ssh <app>-wsl true` de fora prova que a abertura sobe a distro e o sshd. O runner
 #     já tem o WSL: o caminho "instalar o WSL → reiniciar" fica só nos testes (scripts/tests/wsl-core.test.mjs).
+#   - app derivado (`gh workflow run windows.yml --ref <branch> -f derivado=true`, só do código): empacota um derivado
+#     de teste com "windows": true na ficha, instala ao lado do meu-bot-staging e confere que cada um fica na sua
+#     pasta (o derivado em Programs\<nome dele>) e que o derivado abre no modo de fumaça.
 # Sempre sobe o artefato `windows-fumaca`: relatório, meu-bot.log, print da tela com o app aberto e as janelas.
 # Não usa segredos (funciona em PR de fork) e NÃO é check obrigatório da main: é informativo. Como o Claude usa:
 # skill `windows` (.claude/skills/windows/SKILL.md).
@@ -30,12 +33,17 @@ on:
         type: boolean
         required: false
         default: false
+      derivado:
+        description: "Também empacota um app derivado de teste (ficha com \"windows\": true), instala ao lado do meu-bot-staging e confere que os dois ficam, cada um na sua pasta (só do código)."
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}-${{ inputs.release || 'codigo' }}-${{ inputs.wsl && 'wsl' || 'fumaca' }}
+  group: windows-${{ github.ref }}-${{ inputs.release || 'codigo' }}-${{ inputs.wsl && 'wsl' || 'fumaca' }}${{ inputs.derivado && '-derivado' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -284,6 +292,55 @@ jobs:
           $log = Join-Path $env:DADOS "meu-bot.log"
           if (Test-Path $log) { Copy-Item $log (Join-Path $env:SAIDA "meu-bot-wsl.log") }
           if (-not $ok) { Write-Error "o alias $env:ALIAS_WSL não respondeu por SSH com o app aberto"; exit 1 }
+
+      # ── App derivado (-f derivado=true): o instalador de um derivado não pode cair por cima do app do core ──
+      # A ficha de teste nasce aqui (o core não guarda derivado nenhum); o .ico é o do meu-bot-staging.
+      - name: Derivado, empacotar e instalar ao lado
+        id: derivado
+        if: always() && inputs.derivado && steps.prep.outputs.modo == 'codigo' && steps.instalar.outcome == 'success'
+        env:
+          npm_config_script_shell: C:\Program Files\Git\bin\bash.exe
+          DERIVADO: meu-bot-exemplo-staging
+        run: |
+          Get-Process -Name $env:APP -ErrorAction SilentlyContinue | Stop-Process -Force
+          $d = Join-Path $env:RUNNER_TEMP "derivado"
+          New-Item -ItemType Directory -Force -Path (Join-Path $d "assets") | Out-Null
+          Copy-Item scripts\tests\fixtures\derivado-exemplo\assets\icon.icns (Join-Path $d "assets\icon.icns")
+          Copy-Item assets\icon-staging.ico (Join-Path $d "assets\icon.ico")
+          '{ "nome": "meu-bot-exemplo-staging", "bundleId": "local.meu-bot-exemplo.staging", "canal": "staging", "portaLocal": 8840, "portaWsl": 2340, "portaMcp": 7840, "windows": true, "descricao": "Derivado de teste do instalador do Windows." }' | Set-Content -Encoding utf8 (Join-Path $d "produto.json")
+          node scripts/dist.mjs --produto $d --plataforma win32
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $inst = Join-Path (Get-Location) "out\$env:DERIVADO-$env:VERSAO-x64-setup.exe"
+          if (-not (Test-Path $inst)) { Write-Error "falta o instalador do derivado: $inst"; exit 1 }
+          $p = Start-Process -FilePath $inst -ArgumentList "/S" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); Write-Error "o instalador do derivado não terminou em 5 min"; exit 1 }
+          if ($p.ExitCode -ne 0) { Write-Error "o instalador do derivado saiu com $($p.ExitCode)"; exit 1 }
+          $exeD = "$env:LOCALAPPDATA\Programs\$env:DERIVADO\$env:DERIVADO.exe"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $exeD); $i++) { Start-Sleep -Seconds 2 }
+          Get-ChildItem "$env:LOCALAPPDATA\Programs" | Format-Table Name, LastWriteTime | Out-String | Write-Host
+          Get-Process -Name $env:DERIVADO -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not (Test-Path $exeD)) { "- Derivado: **o ``$env:DERIVADO.exe`` não ficou em** ``$exeD``" >> $env:GITHUB_STEP_SUMMARY; Write-Error "o derivado não instalou na pasta dele ($exeD)"; exit 1 }
+          if (-not (Test-Path $env:EXE)) { "- Derivado: **instalou por cima do $env:APP** (``$env:EXE`` sumiu)" >> $env:GITHUB_STEP_SUMMARY; Write-Error "instalar o derivado apagou o $env:APP ($env:EXE)"; exit 1 }
+          "- Derivado: ``$env:DERIVADO`` instalado em ``$exeD``; o ``$env:APP`` continua em ``$env:EXE``" >> $env:GITHUB_STEP_SUMMARY
+          "EXE_DERIVADO=$exeD" >> $env:GITHUB_ENV
+      - name: Derivado, abrir no modo de fumaça e conferir
+        if: always() && steps.derivado.outcome == 'success'
+        env:
+          DERIVADO: meu-bot-exemplo-staging
+        run: |
+          $rel = Join-Path $env:SAIDA "relatorio-derivado.json"
+          $env:MEU_BOT_FUMACA = $rel
+          $p = Start-Process -FilePath $env:EXE_DERIVADO -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(90000)) { taskkill /IM "$env:DERIVADO.exe" /F /T | Out-Null; "- Derivado: o app **não saiu em 90 s**" >> $env:GITHUB_STEP_SUMMARY }
+          $log = Join-Path "$env:APPDATA\$env:DERIVADO" "meu-bot.log"
+          if (Test-Path $log) { Copy-Item $log (Join-Path $env:SAIDA "meu-bot-derivado.log") }
+          if (-not (Test-Path $rel)) { Write-Error "o derivado não gravou o relatório da fumaça"; exit 1 }
+          Get-Content $rel
+          $erro = node -e "const r=JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8').replace(/^\uFEFF/,''));const p=[];if(r.variante!=='derivado')p.push('variante '+r.variante);if(r.versao!==process.argv[2])p.push('versão '+r.versao);if(r.empacotado!==true)p.push('não empacotado');if(!(r.janela&&r.janela.carregou===true))p.push('a janela não carregou');for(const e of (Array.isArray(r.erros)?r.erros:['sem lista de erros']))p.push('erro: '+String(e).split('\n')[0]);process.stdout.write(p.join('; '))" $rel $env:VERSAO
+          if ($erro) { "- Derivado, fumaça: **$erro**" >> $env:GITHUB_STEP_SUMMARY; Write-Error "fumaça do derivado: $erro"; exit 1 }
+          "- Derivado, fumaça: abriu como ``derivado`` $env:VERSAO, a janela carregou, sem erros" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Subir relatório, log e print
         if: always()

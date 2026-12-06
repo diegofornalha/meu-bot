@@ -189,7 +189,7 @@ const ehDerivadoDaTabela = (p: Produto): boolean => p.herdaDe === "meu-bot-stagi
 export const produtosDoCore = (): readonly Produto[] => PRODUTOS.filter((p) => !ehDerivadoDaTabela(p));
 
 /** Campos que a ficha de um derivado aceita; qualquer outro é erro (um nome trocado não pode passar calado). */
-const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "modulos", "inspector", "extensao", "addon", "descricao", "releases"] as const;
+const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "modulos", "inspector", "extensao", "addon", "descricao", "releases", "windows"] as const;
 /**
  * O nome é também a pasta de dados, o esquema do deep link e o nome do app no servidor de contas, que só aceita
  * `meu-bot` mais até 6 pedaços de letras e dígitos, com no máximo 30 caracteres depois de "meu-bot-"
@@ -301,9 +301,13 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   if (releases !== null && !repoGithubValido(releases)) return nao('releases: null ou "dono/repositório" do GitHub, o repositório público onde saem as releases do app');
   const descricao = o.descricao ?? "";
   if (typeof descricao !== "string" || descricao.length > 300) return nao("descricao: um texto de até 300 caracteres");
+  // O app também sai para Windows (instalador x64 na mesma release): o repositório do derivado traz o assets/icon.ico,
+  // que o empacotamento exige (scripts/produtos.mjs). Lá o app é o cliente de uma máquina remota, como o do core.
+  const windows = o.windows ?? false;
+  if (typeof windows !== "boolean") return nao("windows: true ou false");
   return { ok: true, produto: {
     ...CLIENT, variant: "derivado", nome, bundleId, icone: "assets/icon.icns", userData: nome, canal, herdaDe: herdaDe as string | null, portaLocal: portaLocal as number, portaWsl: portaWsl as number, portaMcp: portaMcp as number,
-    fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows: false, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
+    fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
   } };
 }
 /** Nome do arquivo da ficha embutida, ao lado do variant-core.js compilado (dentro do asar). */

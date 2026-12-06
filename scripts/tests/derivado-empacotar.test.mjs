@@ -58,3 +58,30 @@ test("--produto: cada recusa sai com 64 e diz o que falta", () => {
     try { const r = semSair(() => derivadoFromArgv(["node", "x", "--produto", d])); assert.equal(r.codigo, 64, JSON.stringify(opcoes)); assert.match(r.dito, frase); } finally { rmSync(d, { recursive: true, force: true }); }
   }
 });
+
+test("--produto com \"windows\": true: exige o assets/icon.ico ao lado do .icns; com ele, o produto sai para Windows", () => {
+  const semIco = pasta({ ficha: { ...FICHA, windows: true } });
+  try {
+    const r = semSair(() => derivadoFromArgv(["node", "x", "--produto", semIco]));
+    assert.equal(r.codigo, 64); assert.match(r.dito, /"windows": true, mas falta o ícone do Windows: .*icon\.ico/);
+    writeFileSync(join(semIco, "assets", "icon.ico"), "ico");
+    const ok = semSair(() => derivadoFromArgv(["node", "x", "--produto", semIco]));
+    assert.equal(ok.valor.windows, true);
+  } finally { rmSync(semIco, { recursive: true, force: true }); }
+  // Sem o campo, o derivado não sai para Windows, e pedir --plataforma win32 diz o que pôr na ficha.
+  const d = pasta();
+  try {
+    assert.equal(derivadoFromArgv(["node", "x", "--produto", d]).windows, false);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test("exigeWindows: derivado sem \"windows\" na ficha é recusado com o que pôr nela", async () => {
+  const { exigeWindows } = await import("../produtos.mjs");
+  const d = pasta();
+  try {
+    const p = derivadoFromArgv(["node", "x", "--produto", d]);
+    const r = semSair(() => exigeWindows(p, "win32"));
+    assert.equal(r.codigo, 64); assert.match(r.dito, /ponha "windows": true na ficha \(produto\.json\) e o assets\/icon\.ico/);
+    assert.equal(semSair(() => exigeWindows(p, "darwin")).codigo, undefined);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
