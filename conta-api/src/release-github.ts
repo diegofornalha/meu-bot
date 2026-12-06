@@ -73,7 +73,9 @@ const app = (slug: string, repo: string, canal: AppDoSite["canal"], windows = fa
 export const APPS_DO_SITE: readonly AppDoSite[] = [
   app("meu-bot", REPO, "estavel"),
   app("meu-bot-staging", REPO, "staging", true),
-  app("meu-bot-video-staging", "diegofornalha/meu-bot-video-app", "staging"),
+  // Um app derivado tem os dois, como o meu-bot: o estável (o nome do add-on) e o de teste, no repositório dele.
+  app("meu-bot-video", "diegofornalha/meu-bot-video-app", "estavel"),
+  app("meu-bot-video-staging", "diegofornalha/meu-bot-video-app", "staging", true),
 ];
 export const appDoSite = (slug: string): AppDoSite | null => APPS_DO_SITE.find((a) => a.slug === slug) ?? null;
 /** A release mais nova de um app do site. null = GitHub fora, repositório sem release ou nenhuma trouxe o app ainda. */
