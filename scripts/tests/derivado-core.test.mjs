@@ -158,3 +158,11 @@ test("página única e só Este Mac: a ficha aceita, recusa o que não é do con
     assert.equal(capsFor("derivado", "1.2.3-staging.4", "win32").hostLocal, false);
   } finally { registrarDerivado(null); }
 });
+
+test("ficha: \"windows\" liga o instalador do Windows do derivado; só true ou false", () => {
+  const base = { nome: "meu-bot-vendas-staging", bundleId: "local.meu-bot-vendas.staging", canal: "staging", portaLocal: 8840, portaWsl: 2340, portaMcp: 7840 };
+  assert.equal(parseFichaExterna(base).produto.windows, false, "sem o campo: só Mac");
+  assert.equal(parseFichaExterna({ ...base, windows: true }).produto.windows, true);
+  const r = parseFichaExterna({ ...base, windows: "sim" });
+  assert.equal(r.ok, false); assert.match(r.erro, /windows: true ou false/);
+});

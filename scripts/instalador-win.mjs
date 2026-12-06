@@ -1,5 +1,6 @@
 // Gera o instalador Windows (`out/<nome>-<versão>-x64-setup.exe`) da pasta que o package.mjs e o fuses.mjs deixaram
 // em out/<nome>-win32-x64. Uso: node scripts/instalador-win.mjs --variant client-staging [--versao 0.2.0-staging.3]
+// (ou --produto <pasta>, para um app derivado cuja ficha diz "windows": true)
 //
 // O instalador é NSIS, feito pelo electron-builder só nesta etapa (`prepackaged`: ele não reempacota nem toca no .exe,
 // que já leva os fuses e a integridade do asar). Instala por usuário em %LOCALAPPDATA%\Programs\meu-bot (o nome do
@@ -21,7 +22,9 @@ export function configDoInstalador(produto, versao, saida) {
   return {
     appId: produto.bundleId,
     productName: produto.nome,
-    extraMetadata: { version: versao },
+    // A pasta de instalação (%LOCALAPPDATA%\Programs\<nome>) sai do nome do PACOTE, que é "meu-bot" para todo app da
+    // tabela. Um derivado leva o nome dele, para não instalar por cima do app do core nem de outro derivado.
+    extraMetadata: { version: versao, ...(produto.variant === "derivado" ? { name: produto.nome } : {}) },
     directories: { output: saida },
     toolsets: { nsis: "1.2.1" },
     publish: null,

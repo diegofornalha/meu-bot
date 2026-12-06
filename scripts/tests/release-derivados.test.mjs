@@ -95,3 +95,24 @@ test("derivado com código só sai do commit aprovado na lista deste Mac; só de
   assert.match(recusaCommitDoDerivado({ repo: "a/b", temCodigo: true, commitAprovado: a, commitAtual: b }), /está em 0123456789ab, e o commit aprovado é e370fa82f45e/);
   assert.match(recusaCommitDoDerivado({ repo: "a/b", temCodigo: false, commitAprovado: a, commitAtual: b }), /commit aprovado/);
 });
+
+test("arquivos da release de um derivado: zip e .sig; com windows, o instalador que o atualizador procura e o .sig dele", async () => {
+  const { arquivosDoDerivado, passosWindowsDoDerivado } = await import("../release-core.mjs");
+  const { createRequire } = await import("node:module");
+  const { assetName } = createRequire(import.meta.url)("../../dist/main/atualizacao/updater-core.js");
+  const { nomeDoInstalador } = await import("../instalador-win.mjs");
+  const base = { nome: "meu-bot-vendas-staging", versao: "1.2.3-staging.9", arch: "arm64" };
+  assert.deepEqual(arquivosDoDerivado({ ...base, windows: false }), { zip: "meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip", exe: null, lista: ["meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip", "meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip.sig"] });
+  const w = arquivosDoDerivado({ ...base, windows: true });
+  assert.equal(w.exe, "meu-bot-vendas-staging-1.2.3-staging.9-x64-setup.exe");
+  assert.equal(w.exe, assetName(base.nome, base.versao, "x64", "win32"), "o nome que o atualizador do Windows procura");
+  assert.equal(w.exe, nomeDoInstalador(base.nome, base.versao), "o nome que o instalador-win.mjs grava");
+  assert.equal(w.zip, assetName(base.nome, base.versao, "arm64", "darwin"), "o nome que o atualizador do Mac procura");
+  assert.deepEqual(w.lista, [w.zip, `${w.zip}.sig`, w.exe, `${w.exe}.sig`]);
+  // O instalador: empacotar, fuses e instalador, os três para o mesmo derivado, na versão da release, em win32.
+  const passos = passosWindowsDoDerivado({ pasta: "/tmp/d", versao: base.versao });
+  assert.deepEqual(passos.map((p) => p[0]), ["scripts/package.mjs", "scripts/fuses.mjs", "scripts/instalador-win.mjs"]);
+  for (const p of passos) assert.deepEqual(p.slice(1, 3), ["--produto", "/tmp/d"]);
+  assert.ok(passos[0].includes("win32") && passos[1].includes("win32"));
+  for (const i of [0, 2]) assert.equal(passos[i][passos[i].indexOf("--versao") + 1], base.versao);
+});

@@ -28,7 +28,7 @@ import { join } from "node:path";
 import { identidadeDeveloperId } from "./assinatura.mjs";
 import { lerChavePrincipal } from "./chave-release.mjs";
 import { notarizar } from "./notarizar.mjs";
-import { argsReleaseDerivado, notasDoDerivado, parseDerivados, PASTA_DE_CODIGO, precisaDaChave, recusaCommitDoDerivado, recusaDerivado, recusaSemDeveloperId, versaoDasTags, versaoStagingValida } from "./release-core.mjs";
+import { argsReleaseDerivado, arquivosDoDerivado, passosWindowsDoDerivado, notasDoDerivado, parseDerivados, PASTA_DE_CODIGO, precisaDaChave, recusaCommitDoDerivado, recusaDerivado, recusaSemDeveloperId, versaoDasTags, versaoStagingValida } from "./release-core.mjs";
 
 const arg = (nome) => { const i = process.argv.indexOf(nome); return i >= 0 ? process.argv[i + 1] : undefined; };
 const conferir = process.argv.includes("--conferir");
@@ -83,25 +83,39 @@ function preparar({ repo, pasta, commit }) {
 }
 
 function publicar({ repo, pasta, produto, commitDerivado }, chave) {
+  const nomes = arquivosDoDerivado({ nome: produto.nome, versao, arch, windows: produto.windows });
+  const { verificaAssinatura } = createRequire(import.meta.url)("../dist/main/atualizacao/updater-core.js");
+  /** Assina o arquivo com a chave da release e grava o .sig ao lado. Nunca publicar o que o app recusaria: a assinatura tem de conferir com UPDATE_PUBLIC_KEYS deste build do core. */
+  const assinar = (arquivo, oQue) => {
+    const sig = sign(null, readFileSync(arquivo), chave).toString("base64");
+    if (!verificaAssinatura(readFileSync(arquivo), sig)) throw new Error(`a assinatura ${oQue} não confere com nenhuma chave de UPDATE_PUBLIC_KEYS`);
+    writeFileSync(`${arquivo}.sig`, `${sig}\n`);
+  };
   step(`empacotando ${produto.nome} ${versao}`);
   if (!rodar("npm", ["run", "build"]) || !rodar("npm", ["run", "build:extensao"])) throw new Error("o build do core falhou");
   if (!rodar("node", ["scripts/package.mjs", "--produto", pasta, "--versao", versao]) || !rodar("node", ["scripts/fuses.mjs", "--produto", pasta, "--no-install"])) throw new Error("o empacotamento falhou");
   const app = join("out", `${produto.nome}-darwin-${arch}`, `${produto.nome}.app`);
   if (!existsSync(app)) throw new Error(`não achei ${app}`);
+  // Windows (ficha com "windows": true): o instalador sai na mesma release, com a mesma versão e a mesma chave. Vem
+  // antes da notarização do Mac, que é a etapa lenta: uma falha aqui recusa o derivado inteiro sem gastar a espera da
+  // Apple, e Mac e Windows nunca saem em versões diferentes.
+  if (nomes.exe !== null) {
+    step(`instalador Windows de ${produto.nome}`);
+    for (const passo of passosWindowsDoDerivado({ pasta, versao })) if (!rodar("node", passo)) throw new Error("o instalador do Windows falhou");
+    if (!existsSync(join("out", nomes.exe))) throw new Error(`não achei out/${nomes.exe}`);
+    assinar(join("out", nomes.exe), "do instalador Windows");
+  }
   step(`notarizando ${produto.nome}`);
   if (!notarizar(app)) throw new Error(`${produto.nome}.app não saiu notarizado`);
-  const zip = join("out", `${produto.nome}-${versao}-${arch}.zip`);
+  const zip = join("out", nomes.zip);
   rmSync(zip, { force: true });
   execFileSync("ditto", ["-c", "-k", "--keepParent", app, zip]);
-  const sig = sign(null, readFileSync(zip), chave).toString("base64");
-  // Nunca publicar o que o app recusaria: a assinatura tem de conferir com UPDATE_PUBLIC_KEYS deste build do core.
-  const { verificaAssinatura } = createRequire(import.meta.url)("../dist/main/atualizacao/updater-core.js");
-  if (!verificaAssinatura(readFileSync(zip), sig)) throw new Error("a assinatura do zip não confere com nenhuma chave de UPDATE_PUBLIC_KEYS");
-  writeFileSync(`${zip}.sig`, `${sig}\n`);
+  assinar(zip, "do zip");
+  const arquivos = nomes.lista.map((n) => join("out", n));
   const notasArquivo = join("out", `notas-${produto.nome}-${tag}.md`);
   writeFileSync(notasArquivo, notasDoDerivado({ nome: produto.nome, versao, commitCore, commitDerivado: commitDerivado.slice(0, 12) }));
   step(`publicando ${tag} em ${repo}`);
-  execFileSync("gh", argsReleaseDerivado({ tag, repo, arquivos: [zip, `${zip}.sig`], titulo: `${produto.nome} ${versao}`, notasArquivo, commitDerivado }), { stdio: "inherit" });
+  execFileSync("gh", argsReleaseDerivado({ tag, repo, arquivos, titulo: `${produto.nome} ${versao}`, notasArquivo, commitDerivado }), { stdio: "inherit" });
   console.log(`✓ ${produto.nome} ${versao} publicado em ${repo}`);
 }
 

@@ -43,6 +43,7 @@ codigo/…            os arquivos que esses dois importam (opcional)
 | `modulos` | não | o produto de módulos fixo do app (`meu-bot-<nome>`): a página Módulos baixa o repositório dele |
 | `addon` | não | o add-on do catálogo que é a razão do app |
 | `releases` | não | `"dono/repositório"` do GitHub, público, onde saem as releases do app; é lá que o atualizador dele procura. Sem o campo, procura no repositório do core |
+| `windows` | não | `true`: o app **também sai para Windows** (instalador x64, `<nome>-<versão>-x64-setup.exe`, na mesma release do Mac). Exige o `assets/icon.ico` no repositório do derivado, ao lado do `.icns`. No Windows o app é o cliente de uma máquina remota, como o do core, e instala em `%LOCALAPPDATA%\Programs\<nome>`, ao lado dos outros |
 | `descricao` | não | uma frase, até 300 caracteres |
 
 Campo que não está na tabela é recusado, para um nome trocado não passar calado. Um derivado é sempre um app da pessoa:
@@ -65,6 +66,10 @@ integridade do asar a cobre. Ao abrir, o app a lê, registra o produto e passa a
 (`src/main/app/variant.ts`); o `variant.json` de um derivado só diz `{"variant":"derivado"}`.
 
 Em desenvolvimento: `MEU_BOT_PRODUTO=<pasta do derivado> npm start`.
+
+Para Windows (ficha com `"windows": true`): `npm run dist -- --produto <pasta> --plataforma win32` deixa o instalador
+em `out/<nome>-<versão>-x64-setup.exe`, feito neste Mac. A prova num Windows de verdade é o workflow "Windows" com
+`-f derivado=true` (skill `windows`).
 
 ## Página própria (extensão)
 
@@ -238,7 +243,10 @@ Chaveiro dele). Depois de cada release staging do core, o agente (`scripts/relea
 2. confere que a ficha manda procurar as releases no mesmo repositório onde vai publicar (`releases`);
 3. empacota contra o core recém-publicado, com a **mesma versão** dele (`X.Y.Z-staging.N`), assina, notariza, zipa e
    assina o zip com a chave da release;
-4. publica com `gh release create -R <repositório do derivado>`: `<nome>-<versão>-<arch>.zip` e o `.sig`.
+4. com `"windows": true` na ficha, gera também o instalador do Windows e o assina com a mesma chave; se ele falhar,
+   o derivado não sai nessa rodada (Mac e Windows nunca ficam em versões diferentes);
+5. publica com `gh release create -R <repositório do derivado>`: `<nome>-<versão>-<arch>.zip`, o instalador do
+   Windows quando houver, e os `.sig`.
 
 A lista fica **fora do repositório do core**, em `~/Library/Application Support/meu-bot-release/derivados.json`:
 
