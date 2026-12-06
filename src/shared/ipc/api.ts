@@ -9,6 +9,7 @@ import type { InspectorAbrir } from "./inspector";
 import type { ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, TabMenuAction, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
+import type { PonteEstado } from "./ponte";
 import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca";
 import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
@@ -64,6 +65,8 @@ export interface MainEvents {
   "gmail:progress": { line: string };
   /** Gmail: estado do "o agente pode usar" (socket + túnel reverso). */
   "gmail:agent": GmailAgenteState;
+  /** Ponte local (ficha `ponteLocal`): o estado da linha "Este computador" mudou. */
+  "ponte:estado": PonteEstado;
   /** Instalação do CRM pelo WhatsApp (tutorial 16): uma linha de progresso. */
   "crm:progress": { line: string };
   /** Módulos de produto (meu-bot-diego): uma linha do instalador do módulo `id`. */
@@ -434,6 +437,16 @@ export interface MeuBotClientApi {
   installNavegador(): Promise<InstallBackendResult>;
   /** Gmail para o agente (Pro): liga/desliga (socket + túnel reverso) ou só consulta, sem `on` (religa se a chave estiver lembrada); estado em gmail:agent. */
   gmailAgente(on?: boolean): Promise<GmailAgenteState>;
+  /** Ponte local: o estado agora (e religa, se a pessoa a deixou ligada); as mudanças chegam em ponte:estado. */
+  ponteEstado(): Promise<PonteEstado>;
+  /** Abre a escolha de pasta do sistema; recusa as pastas perigosas com o motivo em `recusa`. Trocar a pasta desliga a ponte. */
+  ponteEscolherPasta(): Promise<{ estado: PonteEstado; recusa: string | null }>;
+  /** Testa o isolamento, sobe o serviço e o túnel. O resultado chega em ponte:estado. */
+  ponteLigar(): Promise<PonteEstado>;
+  /** Derruba o serviço e o túnel na hora e encerra o que estiver rodando. */
+  ponteDesligar(): Promise<PonteEstado>;
+  /** Abre os Ajustes do Sistema em Privacidade e Segurança › Arquivos e Pastas. */
+  ponteAbrirAjustes(): Promise<void>;
   /** O lado da máquina do Gmail (MCP + regra) está instalado? e instalar (progresso em gmail:progress). */
   gmailInstalado(): Promise<boolean | null>;
   instalarGmail(): Promise<InstallBackendResult>;

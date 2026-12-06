@@ -680,6 +680,10 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 .cl-line { cursor: pointer; }
 .cl-line .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cl-line .btn-small { padding: 2px 8px; font-size: 11px; }
+/* Ponte local: a explicação, a recusa de uma pasta ou o que não ligou ficam escritos abaixo da linha "Este computador". */
+.ponte-line .btn-small + .btn-small { margin-left: 4px; }
+.ponte-nota { margin: 2px 10px 6px 26px; font-size: 11px; line-height: 1.4; color: var(--muted, #8a8f98); white-space: pre-line; }
+.ponte-nota .btn-small { display: block; margin-top: 4px; padding: 2px 8px; font-size: 11px; }
 
 /* Rodapé da lista: interruptor discreto das arquivadas (saiu do topo para a lista ficar limpa). */
 .sidebar-foot { padding: 8px 10px; display: flex; justify-content: flex-end; }

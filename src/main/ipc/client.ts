@@ -57,6 +57,7 @@ import { crmInfo, crmTest, resetCrm, setCrm } from "../crm/crm";
 import { toggleQuickEntry } from "../app/quickEntry";
 import { gmailInstalled, guardaInstalled, installAudio, installCrm, installGmail, installGuarda, installHermesPausa, installNavegador, installStatusLine, installTela, navegadorInstalled, ollamaStatusRemoto, prepareOllamaRemoto, removerOllamaRemoto, setOllamaLigadoRemoto, statusLineInstalled, uninstallCrm, uninstallGuarda, uninstallStatusLine } from "../maquina/hostProbe";
 import { gmailAgente, gmailAgenteInfo, gmailAgenteReligar } from "../google/gmail-api";
+import { ponteAbrirAjustes, ponteDesligar, ponteEscolherPasta, ponteEstado, ponteLigar } from "../ponte-local/ponte";
 import { readSegments, writeSegments } from "../agente/statusLine";
 import { deliverNow, reportSupportProgress, resetSupport, setSupport, setSupportNameOnly, setSupportShare, supportCodeText, supportInfo } from "../client/support";
 import { openMainWindow, sendWhenLoaded } from "../app/windows";
@@ -377,6 +378,14 @@ export function registerClientIpc(): void {
     if (on) await assertAcesso(h.host);
     return gmailAgente(h.host, on);
   }));
+  // Ponte local (ficha `ponteLocal`): o agente da máquina remota trabalhando numa pasta deste computador. Cada função
+  // recusa fora da máquina fixa do app e sem a capacidade (ponte.ts).
+  // O portão do add-on vale aqui como na conversa e no terminal: sem a assinatura liberada a ponte não sobe.
+  handleClient("ponte:estado", async (event) => { const h = ctxOf(event); const liberado = await assertAddonDoApp(h.host).then(() => true, () => false); return ponteEstado(h.host, liberado); });
+  handleClient("ponte:escolher-pasta", (event) => { const h = ctxOf(event); return ponteEscolherPasta(h.win, h.host); });
+  handleClient("ponte:ligar", async (event) => { const h = ctxOf(event); await assertAddonDoApp(h.host).catch(() => { throw new Error(ADDON_REQUIRED_MSG); }); return ponteLigar(h.host); });
+  handleClient("ponte:desligar", (event) => ponteDesligar(ctxOf(event).host));
+  handleClient("ponte:abrir-ajustes", () => { if (!caps().ponteLocal) throw new Error(SEM_CAPACIDADE_MSG); return ponteAbrirAjustes(); });
   handleClient("gmail:status", (event) => gmailInstalled(ctxOf(event).host));
   handleClient("gmail:install", (event) => { const h = ctxOf(event); return installGmail(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("gmail:progress", { line }), eventoHook("gmail:progress", line)); }); });
   handleClient("navegador:install", (event) => { const h = ctxOf(event); return installNavegador(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("navegador:progress", { line }), eventoHook("navegador:progress", line)); }); });

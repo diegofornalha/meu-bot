@@ -63,6 +63,7 @@ import { chooseReply, comPareamento, disconnectWhatsapp, fmtPhone, ligarAgenteWh
 import { cacheDrop, cacheRead, cacheWrite, getListMode, ligarConversas, paintArquivadas, paintListMode, paintWaSidebar, setListMode, waChatTitle } from "./whatsapp/conversas.js";
 import { TUT_GRUPOS, ligarGrupos, loadGrupoAlvo, refreshWaGroups, waGroupReplied, waGroupTitle, waGroups, waGroupsAt, waGroupsInflight, waGroupsSection } from "./whatsapp/grupos.js";
 import { ligarChat, openWaBranch, openWaChat, paintWaChatTab, renderWaChat, renderWaQuote, waBubble, waChatPages, waCopy, waMsgKey, waSkeleton } from "./whatsapp/chat.js";
+import { iniciarPonteLocal } from "./agente/ponte-local.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
 import { ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
@@ -1071,7 +1072,7 @@ function ligarAtalhos(): void {
  * padrão; a escolha fica no localStorage da janela, como a do grupo de atalhos. "Pronta" é a linha com a classe `on`,
  * que cada dono pinta (paintWhatsapp, paintClaudeLine, paintOllamaLine).
  */
-const LINHAS_AGENTE = ["wa-line", "cl-line", "ollama-line"];
+const LINHAS_AGENTE = ["wa-line", "cl-line", "ollama-line", "ponte-line"];
 function agenteAberto(): boolean {
   try { return localStorage.getItem("agenteAberto") === "1"; } catch { return false; }
 }
@@ -2236,6 +2237,7 @@ void (async () => {
   void refreshClaudeLine();
   void conferirBackend();
   void refreshOllamaLine();
+  iniciarPonteLocal();
   // O que a lista de Tutoriais e o selo precisam saber vem todo na abertura, em paralelo: guarda, licença (Pro),
   // Navegador e CRM antes só eram consultados ao abrir o guia, e até lá os cartões ficavam "pendentes" por engano.
   void refreshGuarda();

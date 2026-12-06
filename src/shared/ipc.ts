@@ -19,4 +19,5 @@ export type * from "./ipc/derivado";
 export type * from "./ipc/seletor";
 export type * from "./ipc/depuracao";
 export type * from "./ipc/conta";
+export type * from "./ipc/ponte";
 export type * from "./ipc/api";
