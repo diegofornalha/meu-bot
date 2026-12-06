@@ -122,7 +122,7 @@ export interface GuideStep {
   text: string;
   target: GuideTarget;
   /** Corpo especial do passo no guia: cartões de quem responder, áudio, suporte ou a status line. */
-  body?: "contas-claude" | "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar";
+  body?: "contas-claude" | "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo";
   /** Concluído pelo estado real; `null` de status = ainda não consultado. */
   done: (status: WhatsappStatus | null, flags: GuideFlags, ctx: GuideContext) => boolean;
   /** Passo que a pessoa conclui com um botão no próprio cartão ("Testei, funcionou"). */
@@ -844,7 +844,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "pasta", title: "Escolher a pasta", target: "none", body: "ponte-pasta", lembrar: true,
-        text: "Use uma pasta só para isso, por exemplo uma pasta nova na Mesa (a janela de escolha tem o botão \"Nova Pasta\"). Na lateral, na linha \"Este computador\", clique em \"escolher…\"; o botão abaixo faz o mesmo. Não escolha uma pasta que tenha senhas ou documentos pessoais.",
+        text: "Use uma pasta só para isso, por exemplo uma pasta nova na Mesa (a janela de escolha tem o botão \"Nova Pasta\"). Na lateral, na linha \"Este computador\", clique em \"Escolher pasta\"; o botão abaixo faz o mesmo. Não escolha uma pasta que tenha senhas ou documentos pessoais.",
         done: (_st, _f, c) => c.ponte.pasta !== null,
         resumo: (c) => (c.ponte.pasta === null ? null : `Pasta: ${c.ponte.pasta}`),
       },
@@ -861,7 +861,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "ver", title: "Ver o arquivo no seu computador", target: "none",
-        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado. Abaixo da linha, o botão com o nome da pasta troca a pasta. Quando um pedido não couber na pasta (abrir um aplicativo, por exemplo), o tutorial 20 mostra o acesso completo.",
+        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado. Abaixo da linha, \"Escolher pasta\" troca a pasta. Quando um pedido não couber na pasta (abrir um aplicativo, por exemplo), o tutorial 20 mostra o acesso completo.",
         done: (_st, f) => f.ponteVisto,
         manual: { label: "Vi o arquivo", flag: "ponteVisto" },
       },
@@ -888,8 +888,8 @@ export const TUTORIAIS: readonly Tutorial[] = [
         manual: { label: "Entendi", flag: "completoEntendi" },
       },
       {
-        id: "ligar", title: "Ligar o acesso completo", target: "none", lembrar: true,
-        text: "Na lateral, logo abaixo da linha \"Este computador\", clique em \"acesso completo…\" e confirme na janela que abre. A conexão cai e volta em alguns segundos, e a linha fica azul enquanto o acesso completo vale. O macOS pode pedir permissão na primeira vez que o Claude mexer na Mesa, em Documentos ou em outro aplicativo.",
+        id: "ligar", title: "Ligar o acesso completo", target: "none", body: "ponte-completo", lembrar: true,
+        text: "Clique no botão abaixo e confirme na janela que abre. A conexão cai e volta em alguns segundos, e a linha \"Este computador\" fica azul, com \"acesso completo\" escrito abaixo, enquanto ele vale. O macOS pode pedir permissão na primeira vez que o Claude mexer na Mesa, em Documentos ou em outro aplicativo.",
         done: (_st, _f, c) => c.ponte.completo && c.ponte.ligada,
       },
       {

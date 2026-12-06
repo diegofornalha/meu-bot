@@ -35,7 +35,8 @@ function pintar(): void {
   if (l.acesso !== null) {
     acessoLinha.className = `ponte-acesso${l.acesso.alerta ? " alerta" : ""}`;
     acessoTexto.textContent = l.acesso.texto; acessoLinha.title = l.acesso.dica;
-    acessoBtn.textContent = l.acesso.botao.rotulo; acessoBtn.title = l.acesso.botao.dica; acessoBtn.dataset.para = l.acesso.botao.para; acessoBtn.disabled = pedindo;
+    acessoBtn.hidden = l.acesso.botao === null;
+    if (l.acesso.botao !== null) { acessoBtn.textContent = l.acesso.botao.rotulo; acessoBtn.title = l.acesso.botao.dica; acessoBtn.disabled = pedindo; }
   }
   if (!l.visivel) { nota.hidden = true; return; }
   // "alerta" (acesso completo ligado) conta como pronta no resumo do grupo (classe `on`) e ganha o azul de destaque.
@@ -44,7 +45,7 @@ function pintar(): void {
   texto.textContent = l.texto;
   btn.hidden = l.botao === null;
   if (l.botao !== null) { btn.textContent = pedindo ? "…" : l.botao.rotulo; btn.dataset.acao = l.botao.acao; btn.disabled = pedindo || l.botao.desligado; }
-  btnPasta.hidden = !l.trocarPasta; btnPasta.textContent = l.pastaRotulo;
+  btnPasta.hidden = !l.trocarPasta;
   btnPasta.disabled = pedindo;
   // O que não ligou (e o que a pessoa faz) e a recusa de uma pasta ficam escritos abaixo da linha, não só na dica.
   const dito = recado ?? (estado.erro !== null ? `${estado.erro.motivo} ${estado.erro.oQueFazer}` : null);
@@ -57,7 +58,7 @@ function pintar(): void {
 const guiaPasta = (() => {
   const box = el("div", "guide-login");
   const status = el("p", "hint");
-  const escolherBtn = el("button", "btn btn-primary btn-small", "Escolher a pasta…"); escolherBtn.type = "button";
+  const escolherBtn = el("button", "btn btn-primary btn-small", "Escolher pasta"); escolherBtn.type = "button";
   const actions = el("div", "actions"); actions.append(escolherBtn);
   box.append(status, actions);
   escolherBtn.addEventListener("click", () => { void escolher(); });
@@ -74,10 +75,24 @@ const guiaLigar = (() => {
   ajustesBtn.addEventListener("click", () => { void window.meuBot.ponteAbrirAjustes().catch(() => undefined); });
   return { box, status, ligarBtn, ajustesBtn };
 })();
+// ---- passo 2 do tutorial 20 ("Acesso completo"): o único lugar que liga o acesso completo (pede confirmação no main) ----
+const guiaCompleto = (() => {
+  const box = el("div", "guide-login");
+  const status = el("p", "hint");
+  const ligarBtn = el("button", "btn btn-primary btn-small", "Ligar o acesso completo"); ligarBtn.type = "button";
+  const actions = el("div", "actions"); actions.append(ligarBtn);
+  box.append(status, actions);
+  ligarBtn.addEventListener("click", () => { void pedir(() => window.meuBot.ponteDefinirAcesso("completo")); });
+  return { box, status, ligarBtn };
+})();
 function pintarGuia(): void {
+  const completo = estado.acesso === "completo";
+  guiaCompleto.status.textContent = recado ?? (estado.pasta === null ? "Escolha a pasta primeiro (tutorial 19)." : estado.fase === "subindo" ? "Ligando…" : completo && estado.fase === "ligada" ? "O acesso completo está ligado." : completo ? "O acesso completo está escolhido, mas \"Este computador\" está desligado: ligue na lateral." : "O Claude alcança só a pasta.");
+  guiaCompleto.ligarBtn.hidden = completo || estado.pasta === null;
+  guiaCompleto.ligarBtn.disabled = pedindo;
   const l = linhaDaPonte(estado);
   guiaPasta.status.textContent = recado ?? (estado.pasta === null ? "Nenhuma pasta escolhida ainda." : `Pasta escolhida: ${estado.pasta}`);
-  guiaPasta.escolherBtn.textContent = estado.pasta === null ? "Escolher a pasta…" : "Escolher outra pasta…";
+  guiaPasta.escolherBtn.textContent = estado.pasta === null ? "Escolher pasta" : "Escolher outra pasta";
   guiaPasta.escolherBtn.disabled = pedindo;
   guiaPasta.escolherBtn.classList.toggle("pulse", estado.pasta === null && !pedindo);
   const podeLigar = estado.pasta !== null && (estado.fase === "desligada" || estado.fase === "erro");
@@ -106,6 +121,7 @@ export function ligarPonteLocal(): void {
   registrarPassos({
     "ponte-pasta": (txt) => { txt.append(guiaPasta.box); pintarGuia(); },
     "ponte-ligar": (txt) => { txt.append(guiaLigar.box); pintarGuia(); },
+    "ponte-completo": (txt) => { txt.append(guiaCompleto.box); pintarGuia(); },
   });
 }
 
@@ -129,8 +145,8 @@ export function iniciarPonteLocal(): void {
     else if (acao === "desligar") void pedir(() => window.meuBot.ponteDesligar());
   });
   btnPasta.addEventListener("click", (ev) => { ev.stopPropagation(); void escolher(); });
-  // "acesso completo…" pede confirmação numa janela do sistema (main); "voltar para só a pasta" vale no clique.
-  acessoBtn.addEventListener("click", () => { const para = acessoBtn.dataset.para === "completo" ? "completo" : "pasta"; void pedir(() => window.meuBot.ponteDefinirAcesso(para)); });
+  // Na lateral só a volta ("só a pasta", vale no clique); o acesso completo se liga pelo passo 2 do tutorial 20.
+  acessoBtn.addEventListener("click", () => { void pedir(() => window.meuBot.ponteDefinirAcesso("pasta")); });
   btnAjustes.addEventListener("click", (ev) => { ev.stopPropagation(); void window.meuBot.ponteAbrirAjustes().catch(() => undefined); });
   // A explicação mora nos tutoriais 19 ("Este computador") e 20 ("Acesso completo"): o clique na linha abre o guia, em vez de despejar o texto na lateral.
   linha.addEventListener("click", () => { recado = null; pintar(); const t = TUTORIAIS.find((x) => x.id === (estado.acesso === "completo" ? "acesso-completo" : "este-computador")); if (t !== undefined) { ctx.tutNext = false; ctx.openGuide(t); } });

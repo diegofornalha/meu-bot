@@ -687,8 +687,6 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 .ponte-acesso[hidden], .ponte-acesso [hidden], .ponte-nota [hidden] { display: none; }
 .ponte-acesso .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ponte-acesso .btn-small { flex-shrink: 0; padding: 1px 6px; font-size: 11px; }
-/* O botão da pasta leva o nome dela: é ele que encolhe (com reticências) quando o nome é comprido. */
-.ponte-acesso #ponte-line-pasta { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ponte-acesso.alerta { color: var(--accent); font-weight: 600; }
 .wa-line.ponte-line.alerta .dot { background: var(--accent); }
 .wa-line.ponte-line.alerta { color: var(--accent); font-weight: 600; }

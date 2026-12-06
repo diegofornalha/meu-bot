@@ -628,6 +628,7 @@ test("tutorial 20 · Acesso completo: entender → ligar → pedir fora da pasta
   const t20 = byId("acesso-completo");
   assert.deepEqual([t20.number, t20.needsPonte, t20.after, t20.needs], [20, true, "este-computador", ["ponte"]]);
   assert.deepEqual(t20.steps.map((s) => [s.id, s.target, s.lembrar === true]), [["entender", "none", false], ["ligar", "none", true], ["pedido", "chat", true], ["voltar", "none", false]]);
+  assert.equal(t20.steps[1].body, "ponte-completo", "o botão que liga o acesso completo mora no passo 2, não na lateral");
   assert.equal(tutorialBadge(t20), "Tutorial 20 · 4 passos · 2 min");
   const c = (ponte) => ({ ...emptyContext(), ponte: { possivel: true, pasta: "/p", ligada: false, completo: false, ...ponte } });
   const f = (x = {}) => ({ ...emptyFlags(), ...x });
@@ -640,11 +641,15 @@ test("tutorial 20 · Acesso completo: entender → ligar → pedir fora da pasta
   assert.equal(guideView(t20, null, f({ completoEntendi: true, completoPedido: true, completoVolta: true, feitos: ["ligar", "pedido"] }), c({ ligada: true })).finished, true);
   // O que a lateral deixou de dizer está aqui, em palavras de quem usa.
   const texto = t20.steps.map((s) => s.text).join("\n");
-  for (const dito of [/qualquer comando no seu computador, com os seus poderes/, /Quem administra a máquina compartilhada também alcança/, /confirme na janela/, /a linha fica azul/, /"só a pasta"/, /"desligar" corta todo o acesso na hora/, /Abra a Calculadora/]) assert.match(texto, dito);
+  for (const dito of [/qualquer comando no seu computador, com os seus poderes/, /Quem administra a máquina compartilhada também alcança/, /confirme na janela que abre/, /a linha "Este computador" fica azul/, /"só a pasta"/, /"desligar" corta todo o acesso na hora/, /Abra a Calculadora/]) assert.match(texto, dito);
   assert.doesNotMatch(JSON.stringify([t20.title, t20.summary, texto]), /VPS|SSH|sshd|sandbox|ponte|túnel|backend|servidor/i);
   // O botão do passo 3 leva o pedido ao chat, e avisa em vez de mandar se o acesso completo não está ligado.
   const guia = readFileSync(new URL("../../src/renderer/tutoriais/tutoriais.ts", import.meta.url), "utf8");
   assert.match(guia, /if \(t\.id === "acesso-completo"\) \{\n[^\n]*\n\s+if \(!p\.ligada \|\| !p\.completo\) \{[^\n]*return; \}\n\s+void ctx\.goToChatFromGuide\("Abra a Calculadora\."/);
+  const dono = readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8");
+  assert.match(dono, /"ponte-completo": \(txt\) => \{ txt\.append\(guiaCompleto\.box\)/);
+  assert.match(dono, /"Ligar o acesso completo"\); ligarBtn\.type = "button";/);
+  assert.match(dono, /ponteDefinirAcesso\("completo"\)/);
   // Na trilha do Claude Code Compartilhado: aparece quando o 19 termina.
   const feito = (ids) => (x) => ids.includes(x.id);
   const vis = (ids) => visibleTutorials(c({}), feito(ids), DO_COMPARTILHADO_COM_PONTE).map((x) => x.id);
