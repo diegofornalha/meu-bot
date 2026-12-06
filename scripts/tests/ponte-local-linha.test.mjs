@@ -100,3 +100,31 @@ test("a confirmação do acesso completo diz o que libera, quem mais alcança, o
   assert.match(ipc, /handleClient\("ponte:acesso", async \(event, p: unknown\) => \{ const h = ctxOf\(event\); await assertAddonDoApp\(h\.host\)/);
   assert.match(ipc, /\.nivel === "completo" \? "completo" : "pasta"/);
 });
+
+test("link do chat que troca o nível de acesso: só o endereço exato vale, e o clique pede a troca no app", async () => {
+  const { acessoDoLink, LINK_ACESSO_COMPLETO, LINK_SO_A_PASTA } = await import("../../dist/shared/ponte-local.js");
+  assert.equal(acessoDoLink(LINK_ACESSO_COMPLETO), "completo"); assert.equal(acessoDoLink(LINK_SO_A_PASTA), "pasta");
+  assert.equal(acessoDoLink("https://agentesgrok.com/app/este-computador/?acesso=completo"), "completo", "barra no fim não muda");
+  for (const outro of ["https://agentesgrok.com/app/este-computador", "https://agentesgrok.com/app/este-computador?acesso=tudo", "https://agentesgrok.com/app/este-computador?acesso=completo&x=1",
+    "http://agentesgrok.com/app/este-computador?acesso=completo", "https://agentesgrok.com.evil.io/app/este-computador?acesso=completo", "https://x@agentesgrok.com/app/este-computador?acesso=completo",
+    "https://agentesgrok.com:8443/app/este-computador?acesso=completo", "https://agentesgrok.com/app/este-computador?acesso=completo#x", "https://agentesgrok.com/outra?acesso=completo", "não é url", ""]) assert.equal(acessoDoLink(outro), null, outro);
+  // O texto do agente só vira link com http(s): por isso o link é https, e o markdown do chat o aceita.
+  assert.match(readFileSync(new URL("../../src/renderer/lib/markdown.ts", import.meta.url), "utf8"), /const SAFE_HREF = \/\^https\?:\\\/\\\/\/i;/);
+  // O clique no chat passa primeiro por aqui; só age no app que tem a ponte, e a troca é a mesma do tutorial 20
+  // (o main pede a confirmação do sistema para o acesso completo).
+  assert.match(readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8"), /if \(trocarAcessoPeloLink\(link\.href\)\) return;\n\s+void abrirLinkDoChat\(/);
+  const dono = readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8");
+  assert.match(dono, /if \(nivel === null \|\| !ctx\.caps\.ponteLocalPedida\) return false;/);
+  assert.match(dono, /void pedir\(\(\) => window\.meuBot\.ponteDefinirAcesso\(nivel\)\)/);
+});
+
+test("aviso depois do clique no link: diz o que ficou valendo, nunca o contrário do pedido", async () => {
+  const { avisoDaTrocaDeAcesso } = await import("../../dist/shared/ponte-local.js");
+  assert.deepEqual(avisoDaTrocaDeAcesso("completo", "completo").tom, "info"); assert.match(avisoDaTrocaDeAcesso("completo", "completo").texto, /^Acesso completo escolhido/);
+  assert.deepEqual(avisoDaTrocaDeAcesso("pasta", "pasta"), { texto: "Acesso de volta para só a pasta.", tom: "info" });
+  // Cancelou a confirmação (ou o main recusou): continua em só a pasta.
+  assert.deepEqual(avisoDaTrocaDeAcesso("completo", "pasta"), { texto: "O acesso continua em só a pasta.", tom: "warn" });
+  // Pediu só a pasta e a troca não aconteceu: o aviso não pode dizer "Acesso completo escolhido".
+  assert.deepEqual(avisoDaTrocaDeAcesso("pasta", "completo"), { texto: "O acesso continua em acesso completo.", tom: "warn" });
+  assert.match(readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8"), /avisoDaTrocaDeAcesso\(nivel, estado\.acesso\)/);
+});

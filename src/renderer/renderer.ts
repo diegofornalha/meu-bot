@@ -63,7 +63,7 @@ import { chooseReply, comPareamento, disconnectWhatsapp, fmtPhone, ligarAgenteWh
 import { cacheDrop, cacheRead, cacheWrite, getListMode, ligarConversas, paintArquivadas, paintListMode, paintWaSidebar, setListMode, waChatTitle } from "./whatsapp/conversas.js";
 import { TUT_GRUPOS, ligarGrupos, loadGrupoAlvo, refreshWaGroups, waGroupReplied, waGroupTitle, waGroups, waGroupsAt, waGroupsInflight, waGroupsSection } from "./whatsapp/grupos.js";
 import { ligarChat, openWaBranch, openWaChat, paintWaChatTab, renderWaChat, renderWaQuote, waBubble, waChatPages, waCopy, waMsgKey, waSkeleton } from "./whatsapp/chat.js";
-import { iniciarPonteLocal, ligarPonteLocal } from "./agente/ponte-local.js";
+import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agente/ponte-local.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
 import { ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
@@ -1783,6 +1783,8 @@ panelsEl.addEventListener("click", (ev) => {
   const link = target.closest<HTMLAnchorElement>("a[href]");
   if (link !== null) {
     ev.preventDefault();
+    // O link de trocar o nível de acesso de "Este computador" (o Claude o oferece no chat) age no app, não abre página.
+    if (trocarAcessoPeloLink(link.href)) return;
     void abrirLinkDoChat(link.href, ev.metaKey || ev.ctrlKey);
     return;
   }

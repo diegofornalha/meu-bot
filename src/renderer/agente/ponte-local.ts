@@ -1,6 +1,6 @@
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { linhaDaPonte, PONTE_INDISPONIVEL, type PonteEstado } from "../../shared/ponte-local.js";
+import { acessoDoLink, avisoDaTrocaDeAcesso, linhaDaPonte, PONTE_INDISPONIVEL, type PonteEstado } from "../../shared/ponte-local.js";
 import { ctx } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
@@ -132,6 +132,24 @@ async function pedir(fn: () => Promise<PonteEstado>): Promise<void> {
 }
 
 const escolher = (): Promise<void> => pedir(async () => { const r = await window.meuBot.ponteEscolherPasta(); recado = r.recusa; return r.estado; });
+
+/**
+ * Clique num link do chat: se é o link de trocar o nível de acesso (o Claude o oferece quando a pessoa pede) e este
+ * app tem a ponte, pede a troca e devolve true (o link não abre). O acesso completo passa pela confirmação do sistema,
+ * como pelo tutorial 20; sem pasta escolhida o main não troca nada, e o aviso diz o que falta.
+ */
+export function trocarAcessoPeloLink(url: string): boolean {
+  const nivel = acessoDoLink(url);
+  if (nivel === null || !ctx.caps.ponteLocalPedida) return false;
+  const tab = ctx.active();
+  if (estado.pasta === null) { if (tab !== null) ctx.addNotice(tab, "Escolha primeiro a pasta em \"Este computador\", na lateral.", "warn"); return true; }
+  void pedir(() => window.meuBot.ponteDefinirAcesso(nivel)).then(() => {
+    const t = ctx.active(); if (t === null) return;
+    if (recado !== null) ctx.addNotice(t, recado, "warn");
+    else { const a = avisoDaTrocaDeAcesso(nivel, estado.acesso); ctx.addNotice(t, a.texto, a.tom); }
+  });
+  return true;
+}
 
 /** Liga os botões e pede o estado; chamado quando as capacidades da janela chegam. Sem a ponte na ficha não faz nada. */
 export function iniciarPonteLocal(): void {
