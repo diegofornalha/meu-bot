@@ -4,4 +4,4 @@
 
 ### Lateral: "Ollama · fallback"
 #### Mudou
-- A linha do Ollama na lateral diz "Ollama · fallback": ele é o modelo simples de reserva, para quando o principal falha. O nome do modelo e onde ele roda aparecem ao passar o mouse.
+- A linha do Ollama na lateral diz "Ollama · fallback": ele é o modelo simples de reserva, para quando o principal falha. O nome do modelo e onde ele roda aparecem ao passar o mouse. Parado, a linha continua dizendo o motivo ("o ollama-local não responde").

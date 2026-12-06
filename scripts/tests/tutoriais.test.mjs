@@ -130,6 +130,17 @@ test("tutorial 1 · Entrar no Claude Code: login → e-mail (ou \"Vi minha conta
   assert.equal(guideTabTitle(t1, guideView(t1, null, emptyFlags(), c({ loggedIn: true, email: "a@b" }))), "1 · Claude 2/3");
 });
 
+test("tutorial 2 · Mais contas do Claude: um passo só, que se marca com a primeira conta a mais", () => {
+  const t2 = byId("contas-claude");
+  assert.equal(t2.number, 2); assert.equal(t2.minutes, 2);
+  assert.deepEqual(t2.steps.map((x) => x.id), ["adicionar"], "saíram \"ordem\" e \"troca\", que eram só leitura");
+  assert.equal(t2.steps[0].manual, undefined, "sem botão \"Entendi\": o passo se marca pelo fato");
+  const c = emptyContext();
+  assert.equal(t2.steps[0].done(null, emptyFlags(), c), false);
+  assert.equal(t2.steps[0].done(null, emptyFlags(), { ...c, claude: { ...c.claude, contasExtras: 1 } }), true);
+  assert.ok(!("contasOrdemVista" in emptyFlags()) && !("contasTrocaVista" in emptyFlags()), "as flags dos passos que saíram não ficam no progresso");
+});
+
 test("tutorial 5 · Fallback: outro modelo pronto → escolher primário → ver a reserva assumir (ou \"Entendi\"); sem depender de conta de fora", () => {
   const t5 = byId("fallback-contas");
   assert.equal(t5.number, 5); assert.equal(t5.after, undefined, "não vem depois de nenhum outro: o modo grátis chega aqui sem o Claude");
