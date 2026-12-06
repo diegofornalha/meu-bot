@@ -888,7 +888,10 @@ export const TUTORIAIS: readonly Tutorial[] = [
         manual: { label: "Entendi", flag: "completoEntendi" },
       },
       {
-        id: "ligar", title: "Ligar o acesso completo", target: "none", body: "ponte-completo", lembrar: true,
+        // `refazer`: concluído, o passo mostra o nível que vale agora e "Trocar" reabre o botão. Sem isso, quem já fez o
+        // tutorial e voltou para só a pasta não tinha mais onde ligar o acesso completo (o botão saiu da lateral).
+        id: "ligar", title: "Ligar o acesso completo", target: "none", body: "ponte-completo", lembrar: true, refazer: true,
+        resumo: (c) => (c.ponte.completo ? "Acesso completo escolhido" : "Agora: só a pasta"),
         text: "Clique no botão abaixo e confirme na janela que abre. A conexão cai e volta em alguns segundos, e a linha \"Este computador\" fica azul, com \"acesso completo\" escrito abaixo, enquanto ele vale. O macOS pode pedir permissão na primeira vez que o Claude mexer na Mesa, em Documentos ou em outro aplicativo.",
         done: (_st, _f, c) => c.ponte.completo && c.ponte.ligada,
       },

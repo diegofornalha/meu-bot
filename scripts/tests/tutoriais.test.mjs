@@ -629,6 +629,10 @@ test("tutorial 20 · Acesso completo: entender → ligar → pedir fora da pasta
   assert.deepEqual([t20.number, t20.needsPonte, t20.after, t20.needs], [20, true, "este-computador", ["ponte"]]);
   assert.deepEqual(t20.steps.map((s) => [s.id, s.target, s.lembrar === true]), [["entender", "none", false], ["ligar", "none", true], ["pedido", "chat", true], ["voltar", "none", false]]);
   assert.equal(t20.steps[1].body, "ponte-completo", "o botão que liga o acesso completo mora no passo 2, não na lateral");
+  // Tutorial concluído e de volta em só a pasta: o passo 2 diz o nível de agora e "Trocar" reabre o botão (senão não haveria onde ligar de novo).
+  assert.equal(t20.steps[1].refazer, true);
+  assert.equal(t20.steps[1].resumo({ ponte: { completo: false } }), "Agora: só a pasta");
+  assert.equal(t20.steps[1].resumo({ ponte: { completo: true } }), "Acesso completo escolhido");
   assert.equal(tutorialBadge(t20), "Tutorial 20 · 4 passos · 2 min");
   const c = (ponte) => ({ ...emptyContext(), ponte: { possivel: true, pasta: "/p", ligada: false, completo: false, ...ponte } });
   const f = (x = {}) => ({ ...emptyFlags(), ...x });
