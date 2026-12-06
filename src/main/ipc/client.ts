@@ -57,7 +57,7 @@ import { crmInfo, crmTest, resetCrm, setCrm } from "../crm/crm";
 import { toggleQuickEntry } from "../app/quickEntry";
 import { gmailInstalled, guardaInstalled, installAudio, installCrm, installGmail, installGuarda, installHermesPausa, installNavegador, installStatusLine, installTela, navegadorInstalled, ollamaStatusRemoto, prepareOllamaRemoto, removerOllamaRemoto, setOllamaLigadoRemoto, statusLineInstalled, uninstallCrm, uninstallGuarda, uninstallStatusLine } from "../maquina/hostProbe";
 import { gmailAgente, gmailAgenteInfo, gmailAgenteReligar } from "../google/gmail-api";
-import { ponteAbrirAjustes, ponteDesligar, ponteEscolherPasta, ponteEstado, ponteLigar } from "../ponte-local/ponte";
+import { ponteAbrirAjustes, ponteDefinirAcesso, ponteDesligar, ponteEscolherPasta, ponteEstado, ponteLigar } from "../ponte-local/ponte";
 import { readSegments, writeSegments } from "../agente/statusLine";
 import { deliverNow, reportSupportProgress, resetSupport, setSupport, setSupportNameOnly, setSupportShare, supportCodeText, supportInfo } from "../client/support";
 import { openMainWindow, sendWhenLoaded } from "../app/windows";
@@ -386,6 +386,8 @@ export function registerClientIpc(): void {
   handleClient("ponte:escolher-pasta", (event) => { const h = ctxOf(event); return ponteEscolherPasta(h.win, h.host); });
   handleClient("ponte:ligar", async (event) => { const h = ctxOf(event); await assertAddonDoApp(h.host).catch(() => { throw new Error(ADDON_REQUIRED_MSG); }); return ponteLigar(h.host); });
   handleClient("ponte:desligar", (event) => ponteDesligar(ctxOf(event).host));
+  // Trocar o nível religa a ponte: passa pelo mesmo portão do ligar. Só "completo" escrito sobe o nível; o resto é "pasta".
+  handleClient("ponte:acesso", async (event, p: unknown) => { const h = ctxOf(event); await assertAddonDoApp(h.host).catch(() => { throw new Error(ADDON_REQUIRED_MSG); }); return ponteDefinirAcesso(h.win, h.host, typeof p === "object" && p !== null && (p as { nivel?: unknown }).nivel === "completo" ? "completo" : "pasta"); });
   handleClient("ponte:abrir-ajustes", () => { if (!caps().ponteLocal) throw new Error(SEM_CAPACIDADE_MSG); return ponteAbrirAjustes(); });
   handleClient("gmail:status", (event) => gmailInstalled(ctxOf(event).host));
   handleClient("gmail:install", (event) => { const h = ctxOf(event); return installGmail(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("gmail:progress", { line }), eventoHook("gmail:progress", line)); }); });

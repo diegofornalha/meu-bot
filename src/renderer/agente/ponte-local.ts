@@ -16,6 +16,9 @@ const btn = $<HTMLButtonElement>("ponte-line-btn");
 const nota = $<HTMLDivElement>("ponte-line-nota");
 const notaTexto = $<HTMLSpanElement>("ponte-line-nota-texto");
 const btnAjustes = $<HTMLButtonElement>("ponte-line-ajustes");
+const acessoLinha = $<HTMLDivElement>("ponte-acesso");
+const acessoTexto = $<HTMLSpanElement>("ponte-acesso-texto");
+const acessoBtn = $<HTMLButtonElement>("ponte-acesso-btn");
 
 let estado: PonteEstado = PONTE_INDISPONIVEL;
 /** O main já disse o estado uma vez: antes disso o guia não sabe se a ponte existe aqui (tutorial 19 "verificando"). */
@@ -29,8 +32,15 @@ let aberta = false;
 function pintar(): void {
   const l = linhaDaPonte(estado);
   linha.hidden = !l.visivel;
+  acessoLinha.hidden = !l.visivel || l.acesso === null;
+  if (l.acesso !== null) {
+    acessoLinha.className = `ponte-acesso${l.acesso.alerta ? " alerta" : ""}`;
+    acessoTexto.textContent = l.acesso.texto;
+    acessoBtn.textContent = l.acesso.botao.rotulo; acessoBtn.title = l.acesso.botao.dica; acessoBtn.dataset.para = l.acesso.botao.para; acessoBtn.disabled = pedindo;
+  }
   if (!l.visivel) { nota.hidden = true; return; }
-  linha.className = `wa-line cl-line ponte-line ${l.tom}`;
+  // "alerta" (acesso completo ligado) conta como pronta no resumo do grupo (classe `on`) e ganha a cor de alerta.
+  linha.className = `wa-line cl-line ponte-line ${l.tom === "alerta" ? "on alerta" : l.tom}`;
   linha.title = l.dica;
   texto.textContent = l.texto;
   btn.hidden = l.botao === null;
@@ -110,7 +120,7 @@ const escolher = (): Promise<void> => pedir(async () => { const r = await window
 
 /** Liga os botões e pede o estado; chamado quando as capacidades da janela chegam. Sem a ponte na ficha não faz nada. */
 export function iniciarPonteLocal(): void {
-  if (!ctx.caps.ponteLocalPedida) { linha.hidden = true; nota.hidden = true; return; }
+  if (!ctx.caps.ponteLocalPedida) { linha.hidden = true; nota.hidden = true; acessoLinha.hidden = true; return; }
   window.meuBot.on("ponte:estado", (e) => { estado = e; consultado = true; pintarTudo(); });
   btn.addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -120,6 +130,8 @@ export function iniciarPonteLocal(): void {
     else if (acao === "desligar") void pedir(() => window.meuBot.ponteDesligar());
   });
   btnPasta.addEventListener("click", (ev) => { ev.stopPropagation(); void escolher(); });
+  // "acesso completo…" pede confirmação numa janela do sistema (main); "voltar para só a pasta" vale no clique.
+  acessoBtn.addEventListener("click", () => { const para = acessoBtn.dataset.para === "completo" ? "completo" : "pasta"; void pedir(() => window.meuBot.ponteDefinirAcesso(para)); });
   btnAjustes.addEventListener("click", (ev) => { ev.stopPropagation(); void window.meuBot.ponteAbrirAjustes().catch(() => undefined); });
   linha.addEventListener("click", () => { aberta = !aberta; recado = null; pintar(); });
   // A licença chegou ou mudou (o portão do add-on abriu): pergunta de novo, que é quando o main religa a ponte lembrada.

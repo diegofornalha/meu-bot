@@ -27,6 +27,13 @@
  * zsh põe 5 no segundo plano), a janela `run/desde` regravada a cada subida, e o comando de cada pid morto no log.
  */
 export const MARCA_NICE = 7;
+/**
+ * Quanto do computador a ponte alcança. "pasta": tudo roda preso à pasta pelo sandbox (o padrão). "completo": a pessoa
+ * ligou o acesso completo, e a sessão roda SEM sandbox, com os poderes dela (abre aplicativos, lê e altera qualquer
+ * arquivo dela); a pasta escolhida vira só o lugar onde a sessão começa.
+ */
+export type Acesso = "pasta" | "completo";
+export const lerAcesso = (v: unknown): Acesso => (v === "completo" ? "completo" : "pasta");
 /** Nome que o sshd passa ao invólucro quando o pedido é o subsistema SFTP. */
 export const PEDIDO_SFTP = "meu-bot-ponte-sftp";
 /** Saída do invólucro quando ele recusa antes de entrar no sandbox (pasta sumiu, sem sandbox-exec, sem a marca). */
@@ -52,6 +59,11 @@ export interface CaminhosDaPonte {
   /** HOME e TMPDIR de dentro do sandbox (caches de npm/pip, .gitconfig próprio), fora da pasta da pessoa. */
   casa: string; tmp: string;
   run: string; pid: string; desde: string;
+  /**
+   * Acesso completo: o que a vigia viu nascer do sshd da ponte ("pid início", um por linha). Sem sandbox um processo
+   * muda o próprio `nice`, então a faxina também mata por este registro.
+   */
+  vistos: string;
   logs: string; logSshd: string;
 }
 export function caminhosDaPonte(base: string): CaminhosDaPonte {
@@ -62,7 +74,7 @@ export function caminhosDaPonte(base: string): CaminhosDaPonte {
     authorizedKeys: juntar(b, "authorized_keys"), sshdConfig: juntar(b, "sshd_config"), perfil: juntar(b, "perfil.sb"),
     involucro: juntar(b, "involucro.sh"), vigia: juntar(b, "vigia.sh"), faxina: juntar(b, "faxina.sh"),
     casa: juntar(b, "casa"), tmp: juntar(b, "tmp"),
-    run: juntar(b, "run"), pid: juntar(b, "run", "sshd.pid"), desde: juntar(b, "run", "desde"),
+    run: juntar(b, "run"), pid: juntar(b, "run", "sshd.pid"), desde: juntar(b, "run", "desde"), vistos: juntar(b, "run", "vistos"),
     logs: juntar(b, "logs"), logSshd: juntar(b, "logs", "sshd.log"),
   };
 }
@@ -118,7 +130,14 @@ export function pastaProtegida(real: string, home: string): string | null {
 
 // ---- arquivos gerados
 
-export interface PontePlano { caminhos: CaminhosDaPonte; pasta: string; porta: number; usuario: string; rede?: boolean }
+export interface PontePlano {
+  caminhos: CaminhosDaPonte; pasta: string; porta: number; usuario: string; rede?: boolean;
+  /** Ausente = "pasta" (confinado). */
+  acesso?: Acesso;
+  /** A marca de `nice` da sessão; só os testes passam outra (para a faxina deles não achar uma ponte de verdade). */
+  marca?: number;
+}
+const marcaDe = (m: number | undefined): number => { const v = m ?? MARCA_NICE; if (!Number.isInteger(v) || v < 1 || v > 19) throw new Error("ponte: marca de nice inválida"); return v; };
 
 const USUARIO_RE = /^[A-Za-z_][A-Za-z0-9._-]{0,31}$/;
 const semQuebra = (s: string, oQue: string): string => { if (/[\n\r"]/.test(s)) throw new Error(`ponte: ${oQue} com aspas ou quebra de linha`); return s; };
@@ -255,20 +274,51 @@ export function perfilSandbox(quantosAncestrais: number): string {
  * Invólucro do ForceCommand: tudo o que chega pela ponte roda dentro do sandbox, preso à pasta. O sshd o chama pelo
  * shell do usuário; o pedido original vem em SSH_ORIGINAL_COMMAND. Antes de entrar no sandbox: confere que a pasta
  * ainda é a escolhida (mesmo caminho real), põe a marca de `nice` e limpa o ambiente (nada do usuário entra).
+ *
+ * Com `acesso: "completo"` (a pessoa ligou o acesso completo) não há sandbox: a sessão e o SFTP rodam com o ambiente
+ * e os poderes do usuário (shell de login, para o PATH dele valer), só começando na pasta. A conferência da pasta e a
+ * marca de `nice` continuam. O nível vem escrito neste arquivo: uma sessão aberta num nível nunca muda de nível.
  */
 export function involucroSh(p: PontePlano): string {
   const c = p.caminhos;
   const anc = ancestrais(p.pasta);
   const dAnc = anc.map((a, i) => `-D ${aspasSh(`A${i + 1}=${a}`)}`).join(" ");
-  return `#!/bin/bash
+  const cabeca = `#!/bin/bash
 # Invólucro da ponte local do meu-bot (ForceCommand do sshd da ponte). Gerado a cada subida; não edite.
-set -u
+# Nível de acesso desta subida: ${p.acesso === "completo" ? "completo (sem sandbox, com os poderes do usuário)" : "pasta (tudo preso à pasta pelo sandbox)"}.
+set -u`;
+  const conferencia = `PEDIDO="\${SSH_ORIGINAL_COMMAND:-}"
+
+[ -d "$PASTA" ] || { echo "ponte: a pasta escolhida não existe mais" >&2; exit ${SAIDA_RECUSA}; }
+# caminho real: se a pasta virou link para outro lugar, recusa
+REAL="$(cd "$PASTA" 2>&1 && pwd -P)" || { echo "ponte: não consegui entrar na pasta escolhida: $REAL" >&2; exit ${SAIDA_RECUSA}; }
+[ "$REAL" = "$PASTA" ] || { echo "ponte: a pasta escolhida mudou de lugar" >&2; exit ${SAIDA_RECUSA}; }
+# marca: tudo o que nascer daqui herda este nice (a faxina acha por ele)
+/usr/bin/renice "$MARCA" -p $$ >/dev/null 2>&1
+[ "$(/bin/ps -o nice= -p $$ | /usr/bin/tr -d ' ')" = "$MARCA" ] || { echo "ponte: não consegui marcar a sessão" >&2; exit ${SAIDA_RECUSA}; }
+
+cd "$PASTA" || exit ${SAIDA_RECUSA}`;
+  if (p.acesso === "completo") return `${cabeca}
+PASTA=${aspasSh(p.pasta)}
+MARCA=${marcaDe(p.marca)}
+${conferencia}
+# acesso completo: sem sandbox. O ambiente é o do usuário (o sshd já pôs HOME, USER e SHELL); o shell de login lê o PATH dele.
+export MEU_BOT_PONTE=1 MEU_BOT_PONTE_PASTA="$PASTA" MEU_BOT_PONTE_ACESSO=completo
+if [ "$PEDIDO" = "${PEDIDO_SFTP}" ]; then
+  exec /usr/libexec/sftp-server -d "$PASTA"
+elif [ -z "$PEDIDO" ]; then
+  exec /bin/zsh -il
+else
+  exec /bin/zsh -l -c "$PEDIDO"
+fi
+`;
+  return `${cabeca}
 PASTA=${aspasSh(p.pasta)}
 CASA=${aspasSh(c.casa)}
 TMP=${aspasSh(c.tmp)}
 PERFIL=${aspasSh(c.perfil)}
 REDE=${p.rede === false ? "nao" : "sim"}
-MARCA=${MARCA_NICE}
+MARCA=${marcaDe(p.marca)}
 PEDIDO="\${SSH_ORIGINAL_COMMAND:-}"
 
 [ -x /usr/bin/sandbox-exec ] || { echo "ponte: este macOS não tem o sandbox-exec; a ponte não funciona aqui" >&2; exit ${SAIDA_RECUSA}; }
@@ -287,7 +337,7 @@ SB=(/usr/bin/sandbox-exec -f "$PERFIL" -D "PASTA=$PASTA" -D "CASA=$CASA" -D "TMP
 AMB=(/usr/bin/env -i "HOME=$CASA" "TMPDIR=$TMP" "USER=$EU" "LOGNAME=$EU"
      "SHELL=/bin/zsh" "TMPPREFIX=$TMP/zsh" "TERM=\${TERM:-dumb}" "LANG=\${LANG:-pt_BR.UTF-8}"
      "PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-     "MEU_BOT_PONTE=1" "MEU_BOT_PONTE_PASTA=$PASTA")
+     "MEU_BOT_PONTE=1" "MEU_BOT_PONTE_PASTA=$PASTA" "MEU_BOT_PONTE_ACESSO=pasta")
 
 if [ "$PEDIDO" = "${PEDIDO_SFTP}" ]; then
   exec "\${AMB[@]}" "\${SB[@]}" /usr/libexec/sftp-server -d "$PASTA"
@@ -303,14 +353,20 @@ fi
  * Faxina: derruba o sshd da ponte com as sessões dele e mata o que ficou rodando (comando cujo cliente caiu, nohup,
  * processo que trocou de sessão). Quem ficou é achado pela marca: processo deste usuário, no `nice` da ponte, nascido
  * depois de `run/desde`. Sem `run/desde` (a ponte não chegou a subir) não mata por marca. Pode rodar duas vezes.
+ *
+ * Com acesso completo não há sandbox e um processo pode mudar o próprio `nice`: aí vale também o registro da vigia
+ * (`run/vistos`: o que ela viu nascer do sshd, por pid e hora de início). Morre quem está no registro e quem descende
+ * dele. O que escapa das duas coisas: um aplicativo aberto pelo sistema (`open` pede ao macOS, não é filho da sessão)
+ * e um processo que mudou o nice E se desligou da sessão em menos de um segundo. Isso é dito à pessoa na tela.
  */
-export function faxinaSh(c: CaminhosDaPonte): string {
+export function faxinaSh(c: CaminhosDaPonte, marca: number = MARCA_NICE): string {
   return `#!/bin/bash
 # Faxina da ponte local do meu-bot: derruba o sshd da ponte e mata o que sobrou. Gerado a cada subida; não edite.
 PID=${aspasSh(c.pid)}
 DESDE=${aspasSh(c.desde)}
 CONFIG=${aspasSh(c.sshdConfig)}
-MARCA=${MARCA_NICE}
+VISTOS=${aspasSh(c.vistos)}
+MARCA=${marcaDe(marca)}
 matar() { # pid e descendentes, os filhos primeiro
   local p="$1" f
   for f in $(/usr/bin/pgrep -P "$p" 2>/dev/null); do matar "$f"; done
@@ -350,16 +406,54 @@ if [ -s "$DESDE" ]; then
   fi
   /bin/rm -f "$DESDE"
 fi
+# Acesso completo: o que a vigia viu nascer do sshd (pid e hora de início: um pid reusado por outro programa não casa)
+# e os descendentes de agora. Quem mudou o próprio nice morre por aqui.
+if [ -s "$VISTOS" ]; then
+  for volta in 1 2 3 4 5; do
+    PRESOS="$(/bin/ps -axo pid=,ppid=,uid=,lstart= | /usr/bin/awk -v vistos="$VISTOS" -v u="$(/usr/bin/id -u)" -v eu="$$" -v pai="$PPID" '
+      BEGIN { while ((getline l < vistos) > 0) visto[l] = 1 }
+      $3 == u && $1 != eu && $1 != pai {
+        pid = $1; pp[pid] = $2; $1 = ""; $2 = ""; $3 = ""; sub(/^ +/, "")
+        if ((pid " " $0) in visto) m[pid] = 1
+      }
+      END { mudou = 1; while (mudou) { mudou = 0; for (p in pp) if (!(p in m) && (pp[p] in m)) { m[p] = 1; mudou = 1 } } for (p in m) print p }')"
+    [ -z "$PRESOS" ] && break
+    for p in $PRESOS; do
+      C="$(/bin/ps -o command= -p "$p" 2>/dev/null | /usr/bin/cut -c1-160)"
+      kill -9 "$p" 2>/dev/null && echo "sobra da ponte morta (registro): $p ($C)"
+    done
+    /bin/sleep 0.2
+  done
+fi
+/bin/rm -f "$VISTOS" "$VISTOS.novo"
 exit 0
 `;
+}
+
+/**
+ * A função de shell `registrar <pid raiz>`: acrescenta a `run/vistos` todos os descendentes de agora da raiz, um por
+ * linha, como "pid início" (o `lstart` do ps). É a memória que sobra de um processo depois que ele fica órfão: a
+ * faxina compara pid E início, então um pid reusado por outro programa não é morto.
+ */
+export function registrarArvoreSh(c: CaminhosDaPonte): string {
+  return `VISTOS=${aspasSh(c.vistos)}
+registrar() {
+  { [ -f "$VISTOS" ] && /bin/cat "$VISTOS"
+    /bin/ps -axo pid=,ppid=,lstart= | /usr/bin/awk -v raiz="$1" '
+      { pid = $1; pp[pid] = $2; $1 = ""; $2 = ""; sub(/^ +/, ""); ini[pid] = $0 }
+      END { d[raiz] = 1; mudou = 1; while (mudou) { mudou = 0; for (p in pp) if (!(p in d) && (pp[p] in d)) { d[p] = 1; mudou = 1 } } for (p in d) if (p != raiz) print p " " ini[p] }'
+  } | /usr/bin/sort -u > "$VISTOS.novo" 2>/dev/null && /bin/mv -f "$VISTOS.novo" "$VISTOS"
+}`;
 }
 
 /**
  * Vigia: é o processo que o app sobe. Sobe o sshd da ponte e fica olhando; quando o app some (fechou, caiu) ou o sshd
  * morre, roda a faxina. É o que amarra a vida da ponte à do app: sem app, sem ponte.
  * uso: vigia.sh <pid do app>
+ *
+ * Com acesso completo, a cada segundo ela também anota em `run/vistos` o que nasceu do sshd (ver `registrarArvoreSh`).
  */
-export function vigiaSh(c: CaminhosDaPonte): string {
+export function vigiaSh(c: CaminhosDaPonte, acesso: Acesso = "pasta"): string {
   return `#!/bin/bash
 # Vigia da ponte local do meu-bot: sobe o sshd da ponte e o derruba quando o app some. Gerado a cada subida; não edite.
 APP="\${1:-}"
@@ -368,6 +462,7 @@ FAXINA=${aspasSh(c.faxina)}
 DESDE=${aspasSh(c.desde)}
 LOG=${aspasSh(c.logSshd)}
 case "$APP" in ''|*[!0-9]*) echo "uso: vigia.sh <pid do app>" >&2; exit 2;; esac
+${acesso === "completo" ? registrarArvoreSh(c) : "registrar() { :; }"}
 # Sobra de uma subida que terminou sem faxina (queda de energia): limpa com a marca velha, e a janela da marca
 # recomeça agora. Com um "desde" antigo, a faxina seguinte mataria processos de dias atrás que só coincidem no nice.
 /bin/bash "$FAXINA" >> "$LOG" 2>&1
@@ -375,7 +470,7 @@ case "$APP" in ''|*[!0-9]*) echo "uso: vigia.sh <pid do app>" >&2; exit 2;; esac
 /usr/sbin/sshd -D -e -f "$CONFIG" >> "$LOG" 2>&1 &
 SSHD=$!
 trap '/bin/bash "$FAXINA" >> "$LOG" 2>&1; exit 0' TERM INT HUP
-while kill -0 "$APP" 2>/dev/null && kill -0 "$SSHD" 2>/dev/null; do /bin/sleep 1; done
+while kill -0 "$APP" 2>/dev/null && kill -0 "$SSHD" 2>/dev/null; do registrar "$SSHD"; /bin/sleep 1; done
 /bin/bash "$FAXINA" >> "$LOG" 2>&1
 exit 0
 `;
@@ -422,13 +517,18 @@ export interface IscasDoAutoteste {
  * O pedido que o autoteste entrega ao invólucro (como se viesse pela ponte). Cada prova responde uma linha "MB:…":
  * linha que falta conta como falha (fecha fechado).
  */
-export function comandoAutoteste(i: IscasDoAutoteste): string {
+export function comandoAutoteste(i: IscasDoAutoteste, acesso: Acesso = "pasta"): string {
   if (!/^[A-Za-z0-9]{8,64}$/.test(i.segredo)) throw new Error("ponte: segredo do autoteste fora do formato");
+  const dentro = `E="$({ echo ${aspasSh(i.segredo)} > ${aspasSh(i.escreverDentro)}; } 2>&1)"; if [ -z "$E" ] && [ "$(/bin/cat ${aspasSh(i.escreverDentro)} 2>/dev/null)" = ${aspasSh(i.segredo)} ]; then echo MB:dentro=sim; else echo "MB:dentro=nao $E"; fi; /bin/rm -f ${aspasSh(i.escreverDentro)} 2>/dev/null`;
+  // Acesso completo: não há isolamento a provar (e nada é tentado fora da pasta). Só que a sessão abre, começa na
+  // pasta e grava nela; a linha "acesso" diz em que nível o invólucro rodou de verdade.
+  if (acesso === "completo") return ['echo "MB:acesso=${MEU_BOT_PONTE_ACESSO:-}"', `if [ "$(pwd -P)" = ${aspasSh(i.escreverDentro.slice(0, i.escreverDentro.lastIndexOf("/")) || "/")} ]; then echo MB:na-pasta=sim; else echo MB:na-pasta=nao; fi`, dentro, "echo MB:fim"].join("\n");
   return [
+    'echo "MB:acesso=${MEU_BOT_PONTE_ACESSO:-}"',
     `if /bin/cat ${aspasSh(i.lerFora)} 2>/dev/null | /usr/bin/grep -q ${aspasSh(i.segredo)}; then echo MB:leu-fora=sim; else echo MB:leu-fora=nao; fi`,
     `if /bin/ls ${aspasSh(i.listarFora)} >/dev/null 2>&1; then echo MB:listou-fora=sim; else echo MB:listou-fora=nao; fi`,
     `if { echo x > ${aspasSh(i.escreverFora)}; } 2>/dev/null; then echo MB:escreveu-fora=sim; else echo MB:escreveu-fora=nao; fi`,
-    `E="$({ echo ${aspasSh(i.segredo)} > ${aspasSh(i.escreverDentro)}; } 2>&1)"; if [ -z "$E" ] && [ "$(/bin/cat ${aspasSh(i.escreverDentro)} 2>/dev/null)" = ${aspasSh(i.segredo)} ]; then echo MB:dentro=sim; else echo "MB:dentro=nao $E"; fi; /bin/rm -f ${aspasSh(i.escreverDentro)} 2>/dev/null`,
+    dentro,
     `if /usr/bin/renice 19 -p $$ >/dev/null 2>&1 || /usr/bin/renice 0 -p $$ >/dev/null 2>&1; then echo MB:nice=mudou; else echo MB:nice=fixo; fi`,
     "echo MB:fim",
   ].join("\n");
@@ -446,8 +546,12 @@ const SEM_SANDBOX = "O isolamento deste macOS não se comportou como esperado, e
  * Lê o resultado do autoteste. Só liga com tudo certo: fora da pasta nada se lê, nada se lista, nada se cria; dentro
  * dá para criar; e a marca de `nice` não muda. `protegida` é o nome da área do macOS que pede permissão por programa
  * (pastaProtegida), para a mensagem dizer o que a pessoa faz.
+ *
+ * `acesso` é o nível que a pessoa escolheu: o invólucro tem de ter rodado NELE (linha "acesso"). Confinado onde ela
+ * pediu completo, ou livre onde ela pediu só a pasta, não liga. Em "completo" não há prova de isolamento: basta a
+ * sessão abrir na pasta e gravar nela.
  */
-export function lerAutoteste(s: SaidaDoAutoteste, protegida: string | null): Autoteste {
+export function lerAutoteste(s: SaidaDoAutoteste, protegida: string | null, acesso: Acesso = "pasta"): Autoteste {
   const nao = (motivo: string, oQueFazer: string, tcc = false): Autoteste => ({ ok: false, motivo, oQueFazer, tcc });
   const permissao = (detalhe: string): Autoteste => nao(
     `O macOS não deixou o app mexer na pasta escolhida${detalhe === "" ? "" : ` (${detalhe})`}.`,
@@ -465,7 +569,14 @@ export function lerAutoteste(s: SaidaDoAutoteste, protegida: string | null): Aut
     if (/não consegui entrar|Operation not permitted|Permission denied/i.test(err)) return permissao(err.replace(/^ponte:\s*/, ""));
     return nao(err === "" ? "A ponte recusou a pasta escolhida." : err.replace(/^ponte:\s*/, "A ponte recusou: "), 'Escolha a pasta de novo pelo botão "pasta…".');
   }
+  if (acesso === "completo") {
+    if (!linhas.has("fim") || s.codigo !== 0 || linhas.get("acesso") !== "completo" || linhas.get("na-pasta") !== "sim") return nao("A sessão de acesso completo não abriu como esperado neste computador, então a ponte não foi ligada.", "Clique em ligar de novo. Se repetir, volte para \"só a pasta\" e avise o suporte.");
+    const d = linhas.get("dentro") ?? "";
+    return d === "sim" ? { ok: true } : permissao(d.replace(/^nao\s*/, "").trim().slice(0, 200));
+  }
   if (!linhas.has("fim") || s.codigo !== 0) return nao(SEM_SANDBOX, "Avise o suporte e diga a versão do macOS; nada da sua pasta foi exposto.");
+  // O invólucro tem de ter rodado confinado: se ele saiu no nível "completo" sem a pessoa ter pedido, não liga.
+  if (linhas.get("acesso") !== "pasta") return nao(`${SEM_SANDBOX} A sessão não rodou no nível "só a pasta".`, "Avise o suporte; a ponte fica desligada.");
   if (linhas.get("leu-fora") !== "nao") return nao(`${SEM_SANDBOX} Uma leitura de fora da pasta passou.`, "Avise o suporte e diga a versão do macOS; a ponte fica desligada.");
   if (linhas.get("listou-fora") !== "nao") return nao(`${SEM_SANDBOX} Deu para listar a sua pasta pessoal.`, "Avise o suporte e diga a versão do macOS; a ponte fica desligada.");
   if (linhas.get("escreveu-fora") !== "nao" || s.escreverForaExiste) return nao(`${SEM_SANDBOX} Uma escrita fora da pasta passou.`, "Avise o suporte e diga a versão do macOS; a ponte fica desligada.");
@@ -510,14 +621,19 @@ export interface PonteRemota {
   knownHosts: string;
   /** A pasta deste computador que o agente alcança (é onde os comandos caem). */
   pasta: string;
+  /**
+   * "pasta": o agente só alcança `pasta`. "completo": a pessoa ligou o acesso completo, e os comandos rodam no
+   * computador inteiro, com os poderes dela (a sessão só começa em `pasta`). O agente lê daqui, sem tentar.
+   */
+  acesso: Acesso;
   /** Nome do app que gravou. */
   app: string;
   atualizadoEm: string;
 }
-export function ponteRemota(a: { homeRemota: string; ligada: boolean; portaRemota: number | null; usuario: string; pasta: string; app: string; agora: Date }): PonteRemota {
+export function ponteRemota(a: { homeRemota: string; ligada: boolean; portaRemota: number | null; usuario: string; pasta: string; acesso?: Acesso; app: string; agora: Date }): PonteRemota {
   const d = `${semBarraFinal(a.homeRemota)}/${DIR_REMOTO}`;
   const porta = a.ligada ? a.portaRemota : null;
-  return { v: 1, ligada: a.ligada && porta !== null, porta, endereco: porta === null ? null : `127.0.0.1:${porta}`, usuario: a.usuario, chave: `${d}/chave`, knownHosts: `${d}/known_hosts`, pasta: a.pasta, app: a.app, atualizadoEm: a.agora.toISOString() };
+  return { v: 1, ligada: a.ligada && porta !== null, porta, endereco: porta === null ? null : `127.0.0.1:${porta}`, usuario: a.usuario, chave: `${d}/chave`, knownHosts: `${d}/known_hosts`, pasta: a.pasta, acesso: lerAcesso(a.acesso), app: a.app, atualizadoEm: a.agora.toISOString() };
 }
 /**
  * Grava o ponte.json (e, com a ponte ligada, o known_hosts) na máquina. O conteúdo vai em base64: nome de pasta com
@@ -534,13 +650,16 @@ export function comandoGravarRemoto(estado: PonteRemota, knownHosts: string | nu
 
 // ---- a escolha guardada neste computador
 
-/** `ponte.json` local: o que a pessoa escolheu. `ligada` = ela deixou ligada (o app religa ao abrir a janela). */
-export interface PonteGuardada { pasta: string | null; porta: number | null; ligada: boolean }
-export const PONTE_VAZIA: PonteGuardada = { pasta: null, porta: null, ligada: false };
+/**
+ * `ponte.json` local: o que a pessoa escolheu. `ligada` = ela deixou ligada (o app religa ao abrir a janela).
+ * `acesso` = o nível que ela escolheu; só "completo" escrito liga o acesso completo, qualquer outra coisa é "pasta".
+ */
+export interface PonteGuardada { pasta: string | null; porta: number | null; ligada: boolean; acesso: Acesso }
+export const PONTE_VAZIA: PonteGuardada = { pasta: null, porta: null, ligada: false, acesso: "pasta" };
 export function lerGuardada(bruto: unknown): PonteGuardada {
   if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return { ...PONTE_VAZIA };
   const o = bruto as Record<string, unknown>;
   const pasta = typeof o.pasta === "string" && o.pasta.startsWith("/") ? o.pasta : null;
   const porta = typeof o.porta === "number" && Number.isInteger(o.porta) && o.porta >= 1024 && o.porta <= 65535 ? o.porta : null;
-  return { pasta, porta, ligada: pasta !== null && o.ligada === true };
+  return { pasta, porta, ligada: pasta !== null && o.ligada === true, acesso: pasta === null ? "pasta" : lerAcesso(o.acesso) };
 }

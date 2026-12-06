@@ -257,6 +257,7 @@ const clientApi: MeuBotClientApi = {
   ponteEscolherPasta: () => ipcRenderer.invoke("ponte:escolher-pasta", {}),
   ponteLigar: () => ipcRenderer.invoke("ponte:ligar", {}),
   ponteDesligar: () => ipcRenderer.invoke("ponte:desligar", {}),
+  ponteDefinirAcesso: (nivel: "pasta" | "completo") => ipcRenderer.invoke("ponte:acesso", { nivel }),
   ponteAbrirAjustes: () => ipcRenderer.invoke("ponte:abrir-ajustes", {}),
   gmailInstalado: () => ipcRenderer.invoke("gmail:status", {}),
   instalarGmail: () => ipcRenderer.invoke("gmail:install", {}),

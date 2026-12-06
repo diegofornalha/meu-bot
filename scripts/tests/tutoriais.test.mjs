@@ -600,7 +600,7 @@ test("tutorial 19 · Este computador: entender → escolher a pasta → ligar �
   assert.match(guia, /if \(t\.id === "este-computador"\) \{\n[^\n]*\n\s+if \(!ctx\.guideCtx\(\)\.ponte\.ligada\) \{[^\n]*return; \}\n\s+void ctx\.goToChatFromGuide\("Crie uma pasta chamada teste com um arquivo ola\.txt de boas-vindas\.", "[^"]+", "agente"\);/);
   assert.match(t19.steps[3].text, /Crie uma pasta chamada teste com um arquivo ola\.txt de boas-vindas/);
   // Os limites, em uma frase, no último passo.
-  assert.match(t19.steps[4].text, /só alcança essa pasta, "desligar" corta o acesso na hora, e quem administra a máquina compartilhada alcança/);
+  assert.match(t19.steps[4].text, /só alcança essa pasta \(a não ser que você ligue o acesso completo, na mesma linha\), "desligar" corta o acesso na hora, e quem administra a máquina compartilhada alcança/);
   // Linguagem de leigo: sem jargão.
   assert.doesNotMatch(JSON.stringify([t19.title, t19.summary, t19.steps.map((s) => [s.title, s.text])]), /VPS|SSH|sshd|sandbox|ponte|túnel|backend|servidor/i);
   // Visível só onde a ponte existe (ficha `ponteLocal`, num Mac), depois do tutorial 1.

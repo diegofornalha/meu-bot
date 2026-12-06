@@ -445,6 +445,11 @@ export interface MeuBotClientApi {
   ponteLigar(): Promise<PonteEstado>;
   /** Derruba o serviço e o túnel na hora e encerra o que estiver rodando. */
   ponteDesligar(): Promise<PonteEstado>;
+  /**
+   * Troca o nível de acesso: "pasta" (o Claude só alcança a pasta) ou "completo" (roda qualquer comando neste
+   * computador; pede confirmação numa janela do sistema). Com a ponte ligada, ela cai e sobe de novo no nível novo.
+   */
+  ponteDefinirAcesso(nivel: "pasta" | "completo"): Promise<PonteEstado>;
   /** Abre os Ajustes do Sistema em Privacidade e Segurança › Arquivos e Pastas. */
   ponteAbrirAjustes(): Promise<void>;
   /** O lado da máquina do Gmail (MCP + regra) está instalado? e instalar (progresso em gmail:progress). */

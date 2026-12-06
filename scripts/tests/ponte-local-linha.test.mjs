@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { linhaDaPonte, nomeDaPasta, AVISO_DA_PONTE, PONTE_INDISPONIVEL } from "../../dist/shared/ponte-local.js";
+import { linhaDaPonte, nomeDaPasta, AVISO_DA_PONTE, AVISO_ACESSO_COMPLETO, TITULO_ACESSO_COMPLETO, NOTA_ACESSO_COMPLETO, NOTA_SO_A_PASTA, PONTE_INDISPONIVEL } from "../../dist/shared/ponte-local.js";
 
-const BASE = { disponivel: true, soNoMac: false, pasta: "/Users/ana/Projetos/site", fase: "desligada", detalhe: "", erro: null, linksDuros: null };
+const BASE = { disponivel: true, soNoMac: false, pasta: "/Users/ana/Projetos/site", fase: "desligada", detalhe: "", erro: null, linksDuros: null, acesso: "pasta" };
 
 test("sem a ponte na ficha a linha não existe; no Windows ela só avisa", () => {
   assert.equal(linhaDaPonte(PONTE_INDISPONIVEL).visivel, false);
@@ -46,6 +46,48 @@ test("nome da pasta e o aviso de antes de escolher (o que a pessoa precisa saber
 test("a lateral tem a linha no grupo Agente, com os dois botões e a nota", () => {
   const html = readFileSync(new URL("../../src/renderer/index.html", import.meta.url), "utf8");
   const grupo = html.slice(html.indexOf('id="agente-linhas"'), html.indexOf('<div class="sidebar-group">Páginas</div>'));
-  for (const id of ["ponte-line", "ponte-line-text", "ponte-line-pasta", "ponte-line-btn", "ponte-line-nota", "ponte-line-ajustes"]) assert.ok(grupo.includes(`id="${id}"`), id);
+  for (const id of ["ponte-line", "ponte-line-text", "ponte-line-pasta", "ponte-line-btn", "ponte-line-nota", "ponte-line-ajustes", "ponte-acesso", "ponte-acesso-texto", "ponte-acesso-btn"]) assert.ok(grupo.includes(`id="${id}"`), id);
   assert.match(readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8"), /LINHAS_AGENTE = \[[^\]]*"ponte-line"/);
+});
+
+test("nível de acesso: o padrão é só a pasta; com acesso completo a linha nunca diz \"só nela\" e fica em destaque", () => {
+  assert.equal(PONTE_INDISPONIVEL.acesso, "pasta");
+  // Sem a linha, ou sem pasta escolhida, não há o que trocar.
+  for (const e of [PONTE_INDISPONIVEL, { ...PONTE_INDISPONIVEL, soNoMac: true }, { ...BASE, pasta: null }, { ...BASE, pasta: null, acesso: "completo" }]) assert.equal(linhaDaPonte(e).acesso, null);
+  // Só a pasta: a faixa é discreta e o botão oferece o acesso completo (com reticências: abre a confirmação).
+  for (const fase of ["desligada", "subindo", "ligada"]) {
+    const l = linhaDaPonte({ ...BASE, fase });
+    assert.deepEqual([l.acesso.texto, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], [NOTA_SO_A_PASTA, false, "acesso completo…", "completo"], fase);
+  }
+  // Acesso completo: em destaque em todos os estados, com a volta para "só a pasta" a um clique.
+  const C = { ...BASE, acesso: "completo" };
+  const lig = linhaDaPonte({ ...C, fase: "ligada" });
+  assert.equal(lig.texto, "Este computador · acesso completo · ligado"); assert.equal(lig.tom, "alerta");
+  assert.deepEqual(lig.botao, { rotulo: "desligar", acao: "desligar", desligado: false }); assert.equal(lig.trocarPasta, true);
+  assert.match(lig.dica, /qualquer comando neste computador, com os seus poderes/); assert.match(lig.dica, /Quem administra a máquina compartilhada também alcança/);
+  assert.match(lig.dica, /Começa na pasta: \/Users\/ana\/Projetos\/site/);
+  assert.equal(linhaDaPonte(C).texto, "Este computador · acesso completo · desligado");
+  assert.equal(linhaDaPonte({ ...C, fase: "subindo" }).texto, "Este computador · acesso completo · ligando…");
+  assert.equal(linhaDaPonte({ ...C, fase: "erro", erro: { motivo: "m", oQueFazer: "f", tcc: false } }).texto, "Este computador · acesso completo · não ligou");
+  for (const e of [C, { ...C, fase: "subindo" }, { ...C, fase: "ligada" }, { ...C, fase: "erro", erro: { motivo: "m", oQueFazer: "f", tcc: false } }]) {
+    const l = linhaDaPonte(e);
+    assert.deepEqual([l.acesso.texto, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], [NOTA_ACESSO_COMPLETO, true, "voltar para só a pasta", "pasta"], e.fase);
+    assert.doesNotMatch(`${l.texto}\n${l.dica}\n${l.acesso.texto}`, /só nela|só nesta pasta|só alcança essa pasta/, `${e.fase}: nada promete o limite da pasta`);
+  }
+  // Valor estranho no estado não vira acesso completo na tela.
+  assert.equal(linhaDaPonte({ ...BASE, fase: "ligada", acesso: "tudo" }).texto, "Este computador · site · ligado");
+});
+
+test("a confirmação do acesso completo diz o que libera, quem mais alcança, o macOS e o limite de desligar", () => {
+  assert.match(TITULO_ACESSO_COMPLETO, /acesso completo a este computador\?/);
+  for (const dito of [/rodar qualquer comando neste computador, com os seus poderes: abrir aplicativos, ler e alterar qualquer arquivo seu/, /Quem administra a máquina compartilhada também alcança/, /Desligue quando não precisar/, /"só a pasta" deixa de valer/, /O macOS pode pedir permissão/, /aplicativo que ele abriu continua aberto/, /desligado da sessão de propósito pode continuar rodando/]) assert.match(AVISO_ACESSO_COMPLETO, dito);
+  assert.match(NOTA_ACESSO_COMPLETO, /qualquer comando neste computador/);
+  // O main pede a confirmação com Cancelar como padrão, recusa por fora do portão do add-on, e a troca religa a ponte.
+  const ponte = readFileSync(new URL("../../src/main/ponte-local/ponte.ts", import.meta.url), "utf8");
+  assert.match(ponte, /buttons: \["Dar acesso completo", "Cancelar"\], defaultId: 1, cancelId: 1, message: TITULO_ACESSO_COMPLETO, detail: AVISO_ACESSO_COMPLETO/);
+  assert.match(ponte, /derrubar\("o nível de acesso mudou"\);\n\s+await emFila\(\(\) => ligar\(host\)\);/);
+  assert.match(ponte, /guardar\(\{ pasta: real, porta: g\.porta, ligada: false, acesso: "pasta" \}\)/, "pasta nova volta para só a pasta");
+  const ipc = readFileSync(new URL("../../src/main/ipc/client.ts", import.meta.url), "utf8");
+  assert.match(ipc, /handleClient\("ponte:acesso", async \(event, p: unknown\) => \{ const h = ctxOf\(event\); await assertAddonDoApp\(h\.host\)/);
+  assert.match(ipc, /\.nivel === "completo" \? "completo" : "pasta"/);
 });
