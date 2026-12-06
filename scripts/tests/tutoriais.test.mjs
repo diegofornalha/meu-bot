@@ -30,12 +30,12 @@ test("trilha numerada: números 1..N únicos na ordem; `after` aponta para um tu
   // Streak no resto, nunca juntas).
   // O 4 (entrar na xAI) saiu em nov 2026, quando o Grok virou módulo. Os outros NÃO foram renumerados: textos do app, da
   // máquina (nivel-ferramentas.js cita o tutorial 7) e do guia citam os números. Fica o buraco no 4.
-  assert.deepEqual(TUTORIAIS.map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 18, 19]);
-  assert.deepEqual(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19], "a lista sai em ordem; o 4 ficou vago e o 19 (Este computador, dez 2026) entrou depois dos ocultos");
+  assert.deepEqual(TUTORIAIS.map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 18, 19, 20]);
+  assert.deepEqual(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20], "a lista sai em ordem; o 4 ficou vago e o 19 (Este computador, dez 2026) entrou depois dos ocultos");
   // Nenhum tutorial que ficou mudou de id nem de número (o que a pessoa já concluiu, pulou ou viu é guardado pelo id).
   assert.deepEqual(Object.fromEntries(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => [x.id, x.number])), {
     "claude-login": 1, "contas-claude": 2, "whatsapp-openclaw": 3, "fallback-contas": 5, suporte: 6, "whatsapp-objetivo": 7, "guarda-whatsapp": 8, navegador: 9,
-    "whatsapp-grupos": 10, "contas-cli": 11, "link-publico": 12, "entrada-rapida": 13, gmail: 14, "digitando-whatsapp": 15, "ollama-local": 16, "este-computador": 19,
+    "whatsapp-grupos": 10, "contas-cli": 11, "link-publico": 12, "entrada-rapida": 13, gmail: 14, "digitando-whatsapp": 15, "ollama-local": 16, "este-computador": 19, "acesso-completo": 20,
   });
   assert.equal(TUTORIAIS.some((x) => x.id === "xai-login"), false); assert.equal(tutorialNumber("xai-login"), null);
   for (let i = 1; i < TUTORIAIS.length; i++) assert.ok(TUTORIAIS[i - 1].number <= TUTORIAIS[i].number, `${TUTORIAIS[i].id} fora da ordem dos números`);
@@ -571,7 +571,7 @@ test("resetar tutoriais: um desfazer que falha não para os outros, fica de fora
 });
 
 // Tutorial 19 · Este computador (ponte local, o app Claude Code Compartilhado): a ficha publicada lista os três.
-const DO_COMPARTILHADO_COM_PONTE = ["claude-login", "contas-claude", "este-computador"];
+const DO_COMPARTILHADO_COM_PONTE = ["claude-login", "contas-claude", "este-computador", "acesso-completo"];
 test("tutorial 19 · Este computador: entender → escolher a pasta → ligar → pedir no chat → ver o arquivo; só no app com a ponte", () => {
   const t19 = byId("este-computador");
   assert.equal(t19.number, 19); assert.equal(t19.needsPonte, true); assert.equal(t19.after, "claude-login"); assert.deepEqual(t19.needs, ["ponte"]);
@@ -600,7 +600,7 @@ test("tutorial 19 · Este computador: entender → escolher a pasta → ligar �
   assert.match(guia, /if \(t\.id === "este-computador"\) \{\n[^\n]*\n\s+if \(!ctx\.guideCtx\(\)\.ponte\.ligada\) \{[^\n]*return; \}\n\s+void ctx\.goToChatFromGuide\("Crie uma pasta chamada teste com um arquivo ola\.txt de boas-vindas\.", "[^"]+", "agente"\);/);
   assert.match(t19.steps[3].text, /Crie uma pasta chamada teste com um arquivo ola\.txt de boas-vindas/);
   // Os limites, em uma frase, no último passo.
-  assert.match(t19.steps[4].text, /só alcança essa pasta \(a não ser que você ligue o acesso completo, na mesma linha\), "desligar" corta o acesso na hora, e quem administra a máquina compartilhada alcança/);
+  assert.match(t19.steps[4].text, /só alcança essa pasta, "desligar" corta o acesso na hora, e quem administra a máquina compartilhada alcança/); assert.match(t19.steps[4].text, /o tutorial 20 mostra o acesso completo/);
   // Linguagem de leigo: sem jargão.
   assert.doesNotMatch(JSON.stringify([t19.title, t19.summary, t19.steps.map((s) => [s.title, s.text])]), /VPS|SSH|sshd|sandbox|ponte|túnel|backend|servidor/i);
   // Visível só onde a ponte existe (ficha `ponteLocal`, num Mac), depois do tutorial 1.
@@ -611,7 +611,7 @@ test("tutorial 19 · Este computador: entender → escolher a pasta → ligar �
   assert.ok(!visibleTutorials({ ...emptyContext(), ponte: { possivel: true, pasta: null, ligada: false } }, () => false).map((x) => x.id).includes("este-computador"), "só depois de entrar no Claude Code");
   // A ficha do Claude Code Compartilhado com o tutorial novo.
   assert.deepEqual(tutoriaisDesconhecidos(DO_COMPARTILHADO_COM_PONTE), []);
-  assert.deepEqual(ids(true, DO_COMPARTILHADO_COM_PONTE), ["claude-login", "contas-claude", "este-computador"]);
+  assert.deepEqual(ids(true, DO_COMPARTILHADO_COM_PONTE), ["claude-login", "contas-claude", "este-computador"], "o 20 só depois de concluir o 19");
   assert.deepEqual(ids(false, DO_COMPARTILHADO_COM_PONTE), ["claude-login", "contas-claude"]);
   assert.deepEqual(planoResetTotal(tutoriaisDoApp(DO_COMPARTILHADO_COM_PONTE), () => true).map((x) => x.id), ["claude-login"]);
   const numeros = new Set(tutoriaisDoApp(DO_COMPARTILHADO_COM_PONTE).map((x) => x.number));
@@ -622,4 +622,32 @@ test("tutorial 19 · Este computador: entender → escolher a pasta → ligar �
   assert.match(dono, /possivel: !ctx\.caps\.ponteLocalPedida \? false : consultado \? estado\.disponivel : null, pasta: estado\.pasta, ligada: estado\.fase === "ligada"/);
   assert.match(dono, /registrarPassos\(\{\n\s+"ponte-pasta":[^\n]*\n\s+"ponte-ligar":/);
   assert.match(readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8"), /\nligarOllama\(\);\nligarPonteLocal\(\);\n/);
+});
+
+test("tutorial 20 · Acesso completo: entender → ligar → pedir fora da pasta → voltar; depois do 19, só no app com a ponte", () => {
+  const t20 = byId("acesso-completo");
+  assert.deepEqual([t20.number, t20.needsPonte, t20.after, t20.needs], [20, true, "este-computador", ["ponte"]]);
+  assert.deepEqual(t20.steps.map((s) => [s.id, s.target, s.lembrar === true]), [["entender", "none", false], ["ligar", "none", true], ["pedido", "chat", true], ["voltar", "none", false]]);
+  assert.equal(tutorialBadge(t20), "Tutorial 20 · 4 passos · 2 min");
+  const c = (ponte) => ({ ...emptyContext(), ponte: { possivel: true, pasta: "/p", ligada: false, completo: false, ...ponte } });
+  const f = (x = {}) => ({ ...emptyFlags(), ...x });
+  assert.equal(guideView(t20, null, f(), c({})).current, 0);
+  assert.equal(guideView(t20, null, f({ completoEntendi: true }), c({ ligada: true })).current, 1, "ligado só na pasta: falta o acesso completo");
+  assert.equal(guideView(t20, null, f({ completoEntendi: true }), c({ completo: true })).current, 1, "acesso completo escolhido mas desligado");
+  assert.equal(guideView(t20, null, f({ completoEntendi: true }), c({ ligada: true, completo: true })).current, 2);
+  assert.equal(guideView(t20, null, f({ completoEntendi: true, completoPedido: true }), c({ ligada: true, completo: true })).current, 3);
+  // Voltar para "só a pasta" não reabre o tutorial: o passo 2 fica lembrado.
+  assert.equal(guideView(t20, null, f({ completoEntendi: true, completoPedido: true, completoVolta: true, feitos: ["ligar", "pedido"] }), c({ ligada: true })).finished, true);
+  // O que a lateral deixou de dizer está aqui, em palavras de quem usa.
+  const texto = t20.steps.map((s) => s.text).join("\n");
+  for (const dito of [/qualquer comando no seu computador, com os seus poderes/, /Quem administra a máquina compartilhada também alcança/, /confirme na janela/, /cor de alerta/, /"só a pasta"/, /"desligar" corta todo o acesso na hora/, /Abra a Calculadora/]) assert.match(texto, dito);
+  assert.doesNotMatch(JSON.stringify([t20.title, t20.summary, texto]), /VPS|SSH|sshd|sandbox|ponte|túnel|backend|servidor/i);
+  // O botão do passo 3 leva o pedido ao chat, e avisa em vez de mandar se o acesso completo não está ligado.
+  const guia = readFileSync(new URL("../../src/renderer/tutoriais/tutoriais.ts", import.meta.url), "utf8");
+  assert.match(guia, /if \(t\.id === "acesso-completo"\) \{\n[^\n]*\n\s+if \(!p\.ligada \|\| !p\.completo\) \{[^\n]*return; \}\n\s+void ctx\.goToChatFromGuide\("Abra a Calculadora\."/);
+  // Na trilha do Claude Code Compartilhado: aparece quando o 19 termina.
+  const feito = (ids) => (x) => ids.includes(x.id);
+  const vis = (ids) => visibleTutorials(c({}), feito(ids), DO_COMPARTILHADO_COM_PONTE).map((x) => x.id);
+  assert.ok(!vis(["claude-login"]).includes("acesso-completo"));
+  assert.ok(vis(["claude-login", "este-computador"]).includes("acesso-completo"));
 });

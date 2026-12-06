@@ -41,7 +41,7 @@ export interface GuideContext {
    * Tutorial 19 · Este computador (ponte local): `possivel` = a ficha do app pede a ponte e este computador é um Mac
    * (false esconde o tutorial; null = não consultado); `pasta` = a pasta escolhida; `ligada` = o Claude a alcança agora.
    */
-  ponte: { possivel: boolean | null; pasta: string | null; ligada: boolean };
+  ponte: { possivel: boolean | null; pasta: string | null; ligada: boolean; /** Tutorial 20: o nível "acesso completo" está escolhido. */ completo: boolean };
   /** Tutorial 7: objetivo e nível gravados na máquina e a skill salva (null = ainda não consultado). */
   objective: ObjectiveInfo | null;
   /** Tutorial 17 (Pro): acesso pela licença (como o Navegador) e o estado na máquina (null = não consultado). */
@@ -85,7 +85,7 @@ export const emptyContext = (): GuideContext => ({
   statusLine: { installed: null, limits: false, segments: null },
   claude: { loggedIn: null, email: null, global: false, firstReply: false, contasExtras: 0, trocas: 0 },
   ollama: { possible: null, status: null },
-  ponte: { possivel: null, pasta: null, ligada: false },
+  ponte: { possivel: null, pasta: null, ligada: false, completo: false },
   guarda: { installed: null, possible: null },
   digitando: { possible: null },
   navegador: { access: null, installed: null, tabs: 0, extensions: 0, agentOn: false, servicos: 0, extensaoEmbutida: false },
@@ -107,13 +107,13 @@ export const emptyContext = (): GuideContext => ({
 export type GuideTarget = "wa-line" | "wa-agent" | "wa-pair" | "wa-policy" | "chat" | "none";
 
 /** O que a pessoa marcou à mão (o app não tem como ver uma mensagem de teste chegar). */
-export interface GuideFlags { policyChosen: boolean; tested: boolean; statusTested: boolean; claudeSeen: boolean; fallbackChosen: boolean; fallbackSeen: boolean; guardaSeen: boolean; navAgentUsed: boolean; crmSeen: boolean; crmImportSeen: boolean; claudeReplied: boolean; gruposTested: boolean; githubPulado: boolean; cloudflareLogado: boolean; linkNomeVisto: boolean; quickUsado: boolean; digitandoVisto: boolean; gmailLido: boolean; gmailBuscou: boolean; gmailLixeira: boolean; ollamaReplied: boolean; ponteEntendi: boolean; pontePedido: boolean; ponteVisto: boolean; /** Passos `lembrar` já vistos concluídos (fato que não se desfaz: abas fechadas não reabrem o tutorial). */ feitos?: string[]; number: string | null }
-export const emptyFlags = (): GuideFlags => ({ policyChosen: false, tested: false, statusTested: false, claudeSeen: false, fallbackChosen: false, fallbackSeen: false, guardaSeen: false, navAgentUsed: false, crmSeen: false, crmImportSeen: false, claudeReplied: false, gruposTested: false, githubPulado: false, cloudflareLogado: false, linkNomeVisto: false, quickUsado: false, digitandoVisto: false, gmailLido: false, gmailBuscou: false, gmailLixeira: false, ollamaReplied: false, ponteEntendi: false, pontePedido: false, ponteVisto: false, number: null });
+export interface GuideFlags { policyChosen: boolean; tested: boolean; statusTested: boolean; claudeSeen: boolean; fallbackChosen: boolean; fallbackSeen: boolean; guardaSeen: boolean; navAgentUsed: boolean; crmSeen: boolean; crmImportSeen: boolean; claudeReplied: boolean; gruposTested: boolean; githubPulado: boolean; cloudflareLogado: boolean; linkNomeVisto: boolean; quickUsado: boolean; digitandoVisto: boolean; gmailLido: boolean; gmailBuscou: boolean; gmailLixeira: boolean; ollamaReplied: boolean; ponteEntendi: boolean; completoEntendi: boolean; completoPedido: boolean; completoVolta: boolean; pontePedido: boolean; ponteVisto: boolean; /** Passos `lembrar` já vistos concluídos (fato que não se desfaz: abas fechadas não reabrem o tutorial). */ feitos?: string[]; number: string | null }
+export const emptyFlags = (): GuideFlags => ({ policyChosen: false, tested: false, statusTested: false, claudeSeen: false, fallbackChosen: false, fallbackSeen: false, guardaSeen: false, navAgentUsed: false, crmSeen: false, crmImportSeen: false, claudeReplied: false, gruposTested: false, githubPulado: false, cloudflareLogado: false, linkNomeVisto: false, quickUsado: false, digitandoVisto: false, gmailLido: false, gmailBuscou: false, gmailLixeira: false, ollamaReplied: false, ponteEntendi: false, completoEntendi: false, completoPedido: false, completoVolta: false, pontePedido: false, ponteVisto: false, number: null });
 /**
  * Marcações que um passo pode pedir ("Testei, funcionou") ou que o app grava sozinho (`ollamaReplied`: resposta com
  * X-Provider ollama-local; `fallbackChosen`: a pessoa escolheu o primário; `fallbackSeen`: uma resposta veio da reserva).
  */
-export type GuideFlagName = "policyChosen" | "tested" | "statusTested" | "claudeSeen" | "fallbackChosen" | "fallbackSeen" | "guardaSeen" | "navAgentUsed" | "crmSeen" | "crmImportSeen" | "claudeReplied" | "gruposTested" | "githubPulado" | "cloudflareLogado" | "linkNomeVisto" | "quickUsado" | "digitandoVisto" | "gmailLido" | "gmailBuscou" | "gmailLixeira" | "ollamaReplied" | "ponteEntendi" | "pontePedido" | "ponteVisto";
+export type GuideFlagName = "policyChosen" | "tested" | "statusTested" | "claudeSeen" | "fallbackChosen" | "fallbackSeen" | "guardaSeen" | "navAgentUsed" | "crmSeen" | "crmImportSeen" | "claudeReplied" | "gruposTested" | "githubPulado" | "cloudflareLogado" | "linkNomeVisto" | "quickUsado" | "digitandoVisto" | "gmailLido" | "gmailBuscou" | "gmailLixeira" | "ollamaReplied" | "ponteEntendi" | "completoEntendi" | "completoPedido" | "completoVolta" | "pontePedido" | "ponteVisto";
 
 export interface GuideStep {
   id: string;
@@ -850,7 +850,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "ligar", title: "Ligar", target: "none", body: "ponte-ligar", lembrar: true,
-        text: "Na linha \"Este computador\", clique em \"ligar\"; o botão abaixo faz o mesmo. Em alguns segundos a linha passa a mostrar \"Este computador · o nome da pasta · ligado\". Se o macOS perguntar se o app pode acessar a pasta, permita.",
+        text: "Na linha \"Este computador\", clique em \"ligar\"; o botão abaixo faz o mesmo. Em alguns segundos a bolinha da linha fica verde e o botão vira \"desligar\", com o nome da pasta logo abaixo. Se o macOS perguntar se o app pode acessar a pasta, permita.",
         done: (_st, _f, c) => c.ponte.pasta !== null && c.ponte.ligada,
       },
       {
@@ -861,9 +861,48 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "ver", title: "Ver o arquivo no seu computador", target: "none",
-        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta (a não ser que você ligue o acesso completo, na mesma linha), \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado.",
+        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado. Abaixo da linha, \"pasta…\" troca a pasta. Quando um pedido não couber na pasta (abrir um aplicativo, por exemplo), o tutorial 20 mostra o acesso completo.",
         done: (_st, f) => f.ponteVisto,
         manual: { label: "Vi o arquivo", flag: "ponteVisto" },
+      },
+    ],
+  },
+  {
+    // O nível "acesso completo" da ponte local (dez 2026): a explicação saiu da lateral, que ficou só com o estado e os
+    // botões, e mora aqui. O passo 2 segue o estado e fica lembrado: voltar para "só a pasta" não reabre o tutorial.
+    id: "acesso-completo",
+    number: 20,
+    needs: ["ponte"],
+    needsPonte: true,
+    after: "este-computador",
+    title: "Acesso completo ao seu computador",
+    short: "Acesso completo",
+    summary: "Para quando o pedido não cabe numa pasta: o Claude passa a rodar qualquer comando no seu computador, como abrir um aplicativo. Você liga, usa e volta para só a pasta.",
+    minutes: 2,
+    icon: "target",
+    steps: [
+      {
+        id: "entender", title: "Os dois níveis de acesso", target: "none",
+        text: "\"Este computador\" tem dois níveis. No padrão, \"só a pasta\", o Claude não sai da pasta que você escolheu. No \"acesso completo\" ele roda qualquer comando no seu computador, com os seus poderes: abre aplicativos, lê e altera qualquer arquivo seu. Quem administra a máquina compartilhada também alcança o que ele alcança. Ligue só quando o pedido precisar e volte depois.",
+        done: (_st, f) => f.completoEntendi,
+        manual: { label: "Entendi", flag: "completoEntendi" },
+      },
+      {
+        id: "ligar", title: "Ligar o acesso completo", target: "none", lembrar: true,
+        text: "Na lateral, logo abaixo da linha \"Este computador\", clique em \"acesso completo…\" e confirme na janela que abre. A conexão cai e volta em alguns segundos, e a linha fica na cor de alerta enquanto o acesso completo vale. O macOS pode pedir permissão na primeira vez que o Claude mexer na Mesa, em Documentos ou em outro aplicativo.",
+        done: (_st, _f, c) => c.ponte.completo && c.ponte.ligada,
+      },
+      {
+        id: "pedido", title: "Pedir algo fora da pasta", target: "chat", lembrar: true,
+        text: "Vá para a conversa, no modo Agente, e peça: \"Abra a Calculadora\". O botão abaixo leva o pedido pronto. Quando a Calculadora abrir no seu computador, marque este passo.",
+        done: (_st, f) => f.completoPedido,
+        manual: { label: "A Calculadora abriu", flag: "completoPedido" },
+      },
+      {
+        id: "voltar", title: "Voltar para só a pasta", target: "none",
+        text: "Terminou? Clique em \"só a pasta\", abaixo da linha: o Claude volta a alcançar só a pasta escolhida e o que ele deixou rodando é encerrado (um aplicativo que ele abriu continua aberto). \"desligar\" corta todo o acesso na hora.",
+        done: (_st, f) => f.completoVolta,
+        manual: { label: "Entendi", flag: "completoVolta" },
       },
     ],
   },

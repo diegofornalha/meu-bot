@@ -129,10 +129,10 @@
               <!-- Modo grátis (tutorial 16, staging): o Ollama do meu-bot neste Mac ou na máquina da janela, abaixo do Claude. -->
               <div id="ollama-line" class="wa-line cl-line" hidden title="Modo grátis: o seu bot respondendo sem assinatura (pelo Ollama)"><span class="dot"></span><span id="ollama-line-text" class="grow"></span><button type="button" id="ollama-line-btn" class="btn btn-ghost btn-small">parar</button></div>
               <!-- Ponte local (ficha ponteLocal): o Claude da máquina remota trabalhando numa pasta deste computador, e só nela. -->
-              <div id="ponte-line" class="wa-line cl-line ponte-line" hidden><span class="dot"></span><span id="ponte-line-text" class="grow"></span><button type="button" id="ponte-line-pasta" class="btn btn-ghost btn-small" title="Trocar a pasta em que o Claude trabalha (desliga a ponte)" hidden>pasta…</button><button type="button" id="ponte-line-btn" class="btn btn-ghost btn-small"></button></div>
+              <div id="ponte-line" class="wa-line cl-line ponte-line" hidden><span class="dot"></span><span id="ponte-line-text" class="grow"></span><button type="button" id="ponte-line-btn" class="btn btn-ghost btn-small"></button></div>
               <div id="ponte-line-nota" class="ponte-nota" hidden><span id="ponte-line-nota-texto"></span><button type="button" id="ponte-line-ajustes" class="btn btn-ghost btn-small" hidden>abrir os Ajustes</button></div>
-              <!-- Nível de acesso: "só a pasta" (o padrão) ou "acesso completo" (o Claude roda qualquer comando neste computador; pede confirmação e fica em destaque). -->
-              <div id="ponte-acesso" class="ponte-acesso" hidden><span id="ponte-acesso-texto"></span><button type="button" id="ponte-acesso-btn" class="btn btn-ghost btn-small"></button></div>
+              <!-- Nível de acesso, numa linha: o nome da pasta (o padrão, só a pasta) ou "acesso completo" (pede confirmação e fica na cor de alerta), com "pasta…" e o botão que troca o nível. -->
+              <div id="ponte-acesso" class="ponte-acesso" hidden><span id="ponte-acesso-texto" class="grow"></span><button type="button" id="ponte-line-pasta" class="btn btn-ghost btn-small" title="Trocar a pasta em que o Claude trabalha (desliga a ponte)" hidden>pasta…</button><button type="button" id="ponte-acesso-btn" class="btn btn-ghost btn-small"></button></div>
             </div>
           </div>
           <div class="sidebar-group">Páginas</div>
