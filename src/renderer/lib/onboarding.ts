@@ -52,6 +52,19 @@ export const TOUR_CARD = { title: "Tour do meu-bot", summary: "A lateral, a pale
 /** Transição de encerramento, mostrada no cartão por alguns segundos. */
 export const FINAL_MESSAGE = { title: "Isso é tudo", text: "Fim do tour. Agora te levo aos Tutoriais para o próximo passo; a conversa fica na aba dela." };
 
+/**
+ * O que do tour fica na tela: o cartão (passo atual ou despedida), os mascotes e o convite ("Vamos fazer um tour", ou a
+ * pergunta da assinatura de IA). Com uma página na frente (Tutoriais, Módulos, Navegador…) nenhum deles aparece: moram
+ * na tela inicial e voltam quando a página sai da frente.
+ */
+export interface TourNaTela { cartao: boolean; mascotes: boolean; convite: boolean }
+export function tourNaTela(e: { cartao: boolean; mascotes: number; convite: boolean; paginaNaFrente: boolean }): TourNaTela {
+  const livre = !e.paginaNaFrente;
+  return { cartao: e.cartao && livre, mascotes: e.mascotes > 0 && livre, convite: e.convite && livre };
+}
+/** Sem conversa nenhuma, a última página aberta toma a frente, menos com o tour ou o convite abertos: a tela inicial é deles. */
+export const telaInicialDoTour = (e: { cartao: boolean; convite: boolean }): boolean => e.cartao || e.convite;
+
 export interface OnboardState { step: number; armed: boolean }
 export const initialOnboardState = (): OnboardState => ({ step: 0, armed: false });
 

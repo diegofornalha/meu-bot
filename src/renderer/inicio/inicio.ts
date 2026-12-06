@@ -1,6 +1,6 @@
 import { byId as $, el } from "../lib/dom.js";
 import { planMascots } from "../lib/intro-mascots.js";
-import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
+import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, tourNaTela, telaInicialDoTour, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { mountSnake } from "../snake.js";
 import type { Tab } from "../renderer.js";
@@ -65,10 +65,10 @@ let obMascots: SVGSVGElement[] = [];
 let obCartao = false; // há o que mostrar no cartão
 let twAberto = false; // o convite do tour (ou a pergunta da assinatura de IA) está aberto
 function pintarCartao(): void {
-  const coberto = ctx.pageActive !== null;
-  onboardEl.hidden = !obCartao || coberto;
-  obStage.hidden = obMascots.length === 0 || coberto;
-  $<HTMLElement>("tour-welcome").hidden = !twAberto || coberto;
+  const v = tourNaTela({ cartao: obCartao, mascotes: obMascots.length, convite: twAberto, paginaNaFrente: ctx.pageActive !== null });
+  onboardEl.hidden = !v.cartao;
+  obStage.hidden = !v.mascotes;
+  $<HTMLElement>("tour-welcome").hidden = !v.convite;
 }
 
 /**
@@ -117,7 +117,7 @@ export function syncRest(): void {
   tabPlus.hidden = ctx.tabs.size > 0; // a aba "+" só existe quando não há aba de conversa
   // Com alguma aba de página aberta (Navegador, Tutoriais…) a cobrinha não aparece: a última página vem para a frente.
   // Com o tour ou o convite abertos, não: a tela inicial é onde eles aparecem.
-  if (ctx.tabs.size === 0 && ctx.pageActive === null && !ctx.splitOnAny() && !obCartao && !twAberto) {
+  if (ctx.tabs.size === 0 && ctx.pageActive === null && !ctx.splitOnAny() && !telaInicialDoTour({ cartao: obCartao, convite: twAberto })) {
     const aberta = [...ctx.pages.values()].filter((p) => p.tabEl !== null && !ctx.ehVazia(p)).at(-1);
     if (aberta !== undefined) { ctx.activatePage(aberta); return; }
   }
