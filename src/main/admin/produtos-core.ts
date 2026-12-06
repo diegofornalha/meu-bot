@@ -1,8 +1,8 @@
 /**
  * Variante: admin. Registro de produtos derivados do meu-bot (MVPs de bots verticais: meu-bot-fit, meu-bot-vendas…),
  * parte pura: formato do produtos.json do admin, validação do que a tela manda, a definição exportável
- * (produto.json) e o checklist do que falta para virar uma variante de verdade (linha em variant-core.ts,
- * ícone, extensão/templates). Testado.
+ * (produto.json) e o checklist do que falta para virar um produto de verdade (add-on no catálogo, repositório de
+ * módulos, app derivado, páginas no site: a ordem da skill novo-modulo). Testado.
  */
 import type { ProdutoMvp, ProdutoMvpPatch, ProdutoStatus } from "../../shared/ipc";
 import { nomesReservados } from "../app/variant-core";
@@ -82,16 +82,15 @@ export function definicao(p: ProdutoMvp): Record<string, unknown> {
 export const definicaoJson = (p: ProdutoMvp): string => `${JSON.stringify(definicao(p), null, 2)}\n`;
 /** O que falta para o MVP virar um app de verdade, na ordem. */
 export function checklist(p: ProdutoMvp): string[] {
-  const variant = p.nome.replace(/^meu-bot-/, "");
   return [
     p.pitch === "" ? "Escrever a ideia em uma frase (para quem e o que a pessoa ganha)" : "",
     p.modulos.crm && p.pipeline.etapas.length === 0 ? "Definir as etapas do pipeline modelo" : "",
-    `Adicionar "${variant}" em AppVariant (src/shared/ipc/app.ts) e a linha em PRODUTOS (src/main/app/variant-core.ts), com addon e abreEm`,
     `Registrar o add-on ${p.nome} em ADDONS (src/main/app/variant-core.ts) e em backend-colima/licenca.js`,
-    `Desenhar assets/icon-${variant}.svg e rodar npm run icons`,
     p.modulos.crm ? "Templates do pipeline em produtos/" + p.nome + "/ (etapas e campos iniciais)" : "",
-    "Módulo em repositório próprio, no molde do meu-bot-finance: modulos.json, instalar.sh, desinstalar.sh, testar.sh e a página servida pelo próprio módulo",
+    `Repositório de módulos ${p.nome}, criado do modelo meu-bot-modulos-modelo: modulos.json, instalar.sh, desinstalar.sh, testar.sh e a página servida pelo próprio módulo`,
+    `App derivado em repositório próprio (${p.nome}-app), criado do modelo meu-bot-derivado-modelo: ficha com "windows" e o bloco "estavel", ícones de teste e estável`,
+    `Páginas de download no site: ${p.nome}-staging e ${p.nome} em APPS_DO_SITE e TEXTOS_DOS_APPS (conta-api)`,
     `Liberar pela licença: o add-on ${p.nome} em Suporte › Conta e licença (com ou sem o Pro)`,
-    `Empacotar: npm run dist -- --variant ${variant}`,
+    `Release automática: o clone do ${p.nome}-app na lista de derivados do Mac da release (skill novo-modulo, passo 5)`,
   ].filter((x) => x !== "");
 }
