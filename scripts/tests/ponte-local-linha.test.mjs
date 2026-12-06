@@ -15,20 +15,20 @@ test("sem a ponte na ficha a linha não existe; no Windows ela só avisa", () =>
 
 test("sem pasta: pede a escolha; com pasta: diz a pasta e se está ligado", () => {
   const sem = linhaDaPonte({ ...BASE, pasta: null });
-  assert.equal(sem.texto, "Este computador · escolha uma pasta"); assert.deepEqual(sem.botao, { rotulo: "escolher…", acao: "escolher", desligado: false }); assert.equal(sem.trocarPasta, false);
+  assert.equal(sem.texto, "Este computador"); assert.deepEqual(sem.botao, { rotulo: "Escolher pasta", acao: "escolher", desligado: false }); assert.equal(sem.trocarPasta, false);
   const desl = linhaDaPonte(BASE);
-  assert.equal(desl.texto, "Este computador · site · desligado"); assert.equal(desl.tom, "off"); assert.equal(desl.botao.acao, "ligar"); assert.equal(desl.trocarPasta, true);
+  assert.equal(desl.texto, "Este computador", "a bolinha e o botão dizem o estado"); assert.deepEqual([desl.acesso.texto, desl.acesso.botao], ["site", null], "a pasta fica na faixa de baixo; o acesso completo não se liga pela lateral"); assert.equal(desl.tom, "off"); assert.equal(desl.botao.acao, "ligar"); assert.equal(desl.trocarPasta, true);
   assert.match(desl.dica, /Pasta: \/Users\/ana\/Projetos\/site/);
   const lig = linhaDaPonte({ ...BASE, fase: "ligada" });
-  assert.equal(lig.texto, "Este computador · site · ligado"); assert.equal(lig.tom, "on"); assert.equal(lig.botao.acao, "desligar");
+  assert.equal(lig.texto, "Este computador"); assert.equal(lig.tom, "on"); assert.equal(lig.botao.acao, "desligar");
   assert.match(lig.dica, /só nela/); assert.match(lig.dica, /Quem administra a máquina compartilhada também alcança/);
   const sub = linhaDaPonte({ ...BASE, fase: "subindo", detalhe: "Testando o isolamento da pasta…" });
-  assert.equal(sub.texto, "Este computador · site · ligando…"); assert.equal(sub.botao.acao, "desligar", "dá para desistir no meio"); assert.match(sub.dica, /Testando o isolamento/);
+  assert.equal(sub.texto, "Este computador · ligando…"); assert.equal(sub.botao.acao, "desligar", "dá para desistir no meio"); assert.match(sub.dica, /Testando o isolamento/);
 });
 
 test("não ligou: o motivo e o que fazer vão na dica, e o botão tenta de novo", () => {
   const e = linhaDaPonte({ ...BASE, fase: "erro", erro: { motivo: "O macOS não deixou o app mexer na pasta escolhida.", oQueFazer: "Abra Ajustes do Sistema.", tcc: true } });
-  assert.equal(e.texto, "Este computador · site · não ligou"); assert.equal(e.tom, "warn"); assert.equal(e.botao.acao, "ligar"); assert.equal(e.trocarPasta, true);
+  assert.equal(e.texto, "Este computador · não ligou"); assert.equal(e.tom, "warn"); assert.equal(e.botao.acao, "ligar"); assert.equal(e.trocarPasta, true);
   assert.match(e.dica, /não deixou o app mexer/); assert.match(e.dica, /Abra Ajustes do Sistema/);
 });
 
@@ -48,34 +48,43 @@ test("a lateral tem a linha no grupo Agente, com os dois botões e a nota", () =
   const grupo = html.slice(html.indexOf('id="agente-linhas"'), html.indexOf('<div class="sidebar-group">Páginas</div>'));
   for (const id of ["ponte-line", "ponte-line-text", "ponte-line-pasta", "ponte-line-btn", "ponte-line-nota", "ponte-line-ajustes", "ponte-acesso", "ponte-acesso-texto", "ponte-acesso-btn"]) assert.ok(grupo.includes(`id="${id}"`), id);
   assert.match(readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8"), /LINHAS_AGENTE = \[[^\]]*"ponte-line"/);
+  // Lateral enxuta: na linha só o estado e ligar/desligar; "pasta…" e o nível de acesso ficam juntos na faixa de baixo,
+  // e botão escondido some mesmo (o `display` dos botões não pode vencer o `hidden`).
+  assert.match(html, /id="ponte-line-text" class="grow"><\/span><button type="button" id="ponte-line-btn"/);
+  assert.match(html, /id="ponte-acesso"[^>]*><span id="ponte-acesso-texto" class="grow"><\/span><button type="button" id="ponte-line-pasta"/);
+  assert.match(readFileSync(new URL("../../src/renderer/style.css", import.meta.url), "utf8"), /\.ponte-acesso \[hidden\], \.ponte-nota \[hidden\] \{ display: none; \}/);
+  // O clique na linha abre o tutorial (19, ou 20 com o acesso completo) em vez de despejar a explicação na lateral.
+  assert.match(readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8"), /estado\.acesso === "completo" \? "acesso-completo" : "este-computador"/);
 });
 
 test("nível de acesso: o padrão é só a pasta; com acesso completo a linha nunca diz \"só nela\" e fica em destaque", () => {
   assert.equal(PONTE_INDISPONIVEL.acesso, "pasta");
   // Sem a linha, ou sem pasta escolhida, não há o que trocar.
   for (const e of [PONTE_INDISPONIVEL, { ...PONTE_INDISPONIVEL, soNoMac: true }, { ...BASE, pasta: null }, { ...BASE, pasta: null, acesso: "completo" }]) assert.equal(linhaDaPonte(e).acesso, null);
-  // Só a pasta: a faixa é discreta e o botão oferece o acesso completo (com reticências: abre a confirmação).
+  // Só a pasta: a faixa é discreta, com o nome da pasta; o acesso completo se liga pelo tutorial 20.
   for (const fase of ["desligada", "subindo", "ligada"]) {
     const l = linhaDaPonte({ ...BASE, fase });
-    assert.deepEqual([l.acesso.texto, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], [NOTA_SO_A_PASTA, false, "acesso completo…", "completo"], fase);
+    assert.deepEqual([l.acesso.texto, l.acesso.alerta, l.acesso.botao], ["site", false, null], fase);
+    assert.equal(l.acesso.dica, `${NOTA_SO_A_PASTA}\n\nPasta: /Users/ana/Projetos/site`, "a explicação fica na dica, não na lateral");
   }
   // Acesso completo: em destaque em todos os estados, com a volta para "só a pasta" a um clique.
   const C = { ...BASE, acesso: "completo" };
   const lig = linhaDaPonte({ ...C, fase: "ligada" });
-  assert.equal(lig.texto, "Este computador · acesso completo · ligado"); assert.equal(lig.tom, "alerta");
-  assert.deepEqual(lig.botao, { rotulo: "desligar", acao: "desligar", desligado: false }); assert.equal(lig.trocarPasta, true);
+  assert.equal(lig.texto, "Este computador"); assert.equal(lig.tom, "alerta");
+  assert.deepEqual(lig.botao, { rotulo: "desligar", acao: "desligar", desligado: false }); assert.equal(lig.trocarPasta, false, "com acesso completo a faixa leva só o aviso e a volta");
   assert.match(lig.dica, /qualquer comando neste computador, com os seus poderes/); assert.match(lig.dica, /Quem administra a máquina compartilhada também alcança/);
   assert.match(lig.dica, /Começa na pasta: \/Users\/ana\/Projetos\/site/);
-  assert.equal(linhaDaPonte(C).texto, "Este computador · acesso completo · desligado");
-  assert.equal(linhaDaPonte({ ...C, fase: "subindo" }).texto, "Este computador · acesso completo · ligando…");
-  assert.equal(linhaDaPonte({ ...C, fase: "erro", erro: { motivo: "m", oQueFazer: "f", tcc: false } }).texto, "Este computador · acesso completo · não ligou");
+  assert.equal(linhaDaPonte(C).texto, "Este computador"); assert.equal(linhaDaPonte(C).tom, "off");
+  assert.equal(linhaDaPonte({ ...C, fase: "subindo" }).texto, "Este computador · ligando…");
+  assert.equal(linhaDaPonte({ ...C, fase: "erro", erro: { motivo: "m", oQueFazer: "f", tcc: false } }).texto, "Este computador · não ligou");
   for (const e of [C, { ...C, fase: "subindo" }, { ...C, fase: "ligada" }, { ...C, fase: "erro", erro: { motivo: "m", oQueFazer: "f", tcc: false } }]) {
     const l = linhaDaPonte(e);
-    assert.deepEqual([l.acesso.texto, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], [NOTA_ACESSO_COMPLETO, true, "voltar para só a pasta", "pasta"], e.fase);
-    assert.doesNotMatch(`${l.texto}\n${l.dica}\n${l.acesso.texto}`, /só nela|só nesta pasta|só alcança essa pasta/, `${e.fase}: nada promete o limite da pasta`);
+    assert.deepEqual([l.acesso.texto, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], ["acesso completo", true, "só a pasta", "pasta"], e.fase);
+    assert.equal(l.acesso.dica, `${NOTA_ACESSO_COMPLETO}\n\nComeça na pasta: /Users/ana/Projetos/site`);
+    assert.doesNotMatch(`${l.texto}\n${l.dica}\n${l.acesso.texto}\n${l.acesso.dica}`, /só nela|só nesta pasta|só alcança essa pasta/, `${e.fase}: nada promete o limite da pasta`);
   }
   // Valor estranho no estado não vira acesso completo na tela.
-  assert.equal(linhaDaPonte({ ...BASE, fase: "ligada", acesso: "tudo" }).texto, "Este computador · site · ligado");
+  const estranho = linhaDaPonte({ ...BASE, fase: "ligada", acesso: "tudo" }); assert.deepEqual([estranho.tom, estranho.acesso.texto, estranho.acesso.alerta], ["on", "site", false]);
 });
 
 test("a confirmação do acesso completo diz o que libera, quem mais alcança, o macOS e o limite de desligar", () => {

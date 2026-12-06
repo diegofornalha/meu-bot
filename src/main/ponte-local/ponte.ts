@@ -201,9 +201,9 @@ async function ligar(host: string): Promise<void> {
   erro = null;
   passo("Conferindo a pasta…");
   let real: string;
-  try { real = fs.realpathSync(g.pasta); } catch { falhar({ motivo: "A pasta escolhida não existe mais (ou o macOS não deixou o app chegar até ela).", oQueFazer: 'Escolha a pasta de novo pelo botão "pasta…".', tcc: pastaProtegida(g.pasta, os.homedir()) !== null }); return; }
+  try { real = fs.realpathSync(g.pasta); } catch { falhar({ motivo: "A pasta escolhida não existe mais (ou o macOS não deixou o app chegar até ela).", oQueFazer: 'Escolha a pasta de novo pelo botão "Escolher pasta".', tcc: pastaProtegida(g.pasta, os.homedir()) !== null }); return; }
   const conf = real !== g.pasta ? { ok: false as const, motivo: "A pasta escolhida mudou de lugar desde que você a escolheu." } : conferirPasta(real, { home: os.homedir(), dadosDoApp: dadosDoApp() });
-  if (!conf.ok) { falhar({ motivo: conf.motivo, oQueFazer: 'Escolha a pasta de novo pelo botão "pasta…".', tcc: false }); return; }
+  if (!conf.ok) { falhar({ motivo: conf.motivo, oQueFazer: 'Escolha a pasta de novo pelo botão "Escolher pasta".', tcc: false }); return; }
   try {
     faxinar(); // sobra de outra vida do app (queda brusca): limpa antes de subir de novo
     await chaveDeHost(c);

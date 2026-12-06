@@ -4,6 +4,7 @@ import { linhaDaPonte, PONTE_INDISPONIVEL, type PonteEstado } from "../../shared
 import { ctx } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
+import { TUTORIAIS } from "../lib/tutoriais.js";
 
 // ---- Ponte local (ficha `ponteLocal`): a linha "Este computador" do grupo Agente. O Claude roda na máquina remota do
 // app e, com a ponte ligada, trabalha numa pasta deste computador, e só nela. Aqui: escolher a pasta, ligar e desligar.
@@ -26,8 +27,6 @@ let consultado = false;
 let pedindo = false;
 /** Recusa da última escolha de pasta (ou erro de um pedido): fica à vista até a próxima ação. */
 let recado: string | null = null;
-/** A pessoa abriu a explicação da linha (clique nela). */
-let aberta = false;
 
 function pintar(): void {
   const l = linhaDaPonte(estado);
@@ -35,11 +34,12 @@ function pintar(): void {
   acessoLinha.hidden = !l.visivel || l.acesso === null;
   if (l.acesso !== null) {
     acessoLinha.className = `ponte-acesso${l.acesso.alerta ? " alerta" : ""}`;
-    acessoTexto.textContent = l.acesso.texto;
-    acessoBtn.textContent = l.acesso.botao.rotulo; acessoBtn.title = l.acesso.botao.dica; acessoBtn.dataset.para = l.acesso.botao.para; acessoBtn.disabled = pedindo;
+    acessoTexto.textContent = l.acesso.texto; acessoLinha.title = l.acesso.dica;
+    acessoBtn.hidden = l.acesso.botao === null;
+    if (l.acesso.botao !== null) { acessoBtn.textContent = l.acesso.botao.rotulo; acessoBtn.title = l.acesso.botao.dica; acessoBtn.disabled = pedindo; }
   }
   if (!l.visivel) { nota.hidden = true; return; }
-  // "alerta" (acesso completo ligado) conta como pronta no resumo do grupo (classe `on`) e ganha a cor de alerta.
+  // "alerta" (acesso completo ligado) conta como pronta no resumo do grupo (classe `on`) e ganha o azul de destaque.
   linha.className = `wa-line cl-line ponte-line ${l.tom === "alerta" ? "on alerta" : l.tom}`;
   linha.title = l.dica;
   texto.textContent = l.texto;
@@ -48,7 +48,7 @@ function pintar(): void {
   btnPasta.hidden = !l.trocarPasta;
   btnPasta.disabled = pedindo;
   // O que não ligou (e o que a pessoa faz) e a recusa de uma pasta ficam escritos abaixo da linha, não só na dica.
-  const dito = recado ?? (estado.erro !== null ? `${estado.erro.motivo} ${estado.erro.oQueFazer}` : aberta ? l.dica : null);
+  const dito = recado ?? (estado.erro !== null ? `${estado.erro.motivo} ${estado.erro.oQueFazer}` : null);
   nota.hidden = dito === null;
   notaTexto.textContent = dito ?? "";
   btnAjustes.hidden = !(recado === null && estado.erro !== null && estado.erro.tcc);
@@ -58,7 +58,7 @@ function pintar(): void {
 const guiaPasta = (() => {
   const box = el("div", "guide-login");
   const status = el("p", "hint");
-  const escolherBtn = el("button", "btn btn-primary btn-small", "Escolher a pasta…"); escolherBtn.type = "button";
+  const escolherBtn = el("button", "btn btn-primary btn-small", "Escolher pasta"); escolherBtn.type = "button";
   const actions = el("div", "actions"); actions.append(escolherBtn);
   box.append(status, actions);
   escolherBtn.addEventListener("click", () => { void escolher(); });
@@ -75,14 +75,28 @@ const guiaLigar = (() => {
   ajustesBtn.addEventListener("click", () => { void window.meuBot.ponteAbrirAjustes().catch(() => undefined); });
   return { box, status, ligarBtn, ajustesBtn };
 })();
+// ---- passo 2 do tutorial 20 ("Acesso completo"): o único lugar que liga o acesso completo (pede confirmação no main) ----
+const guiaCompleto = (() => {
+  const box = el("div", "guide-login");
+  const status = el("p", "hint");
+  const ligarBtn = el("button", "btn btn-primary btn-small", "Ligar o acesso completo"); ligarBtn.type = "button";
+  const actions = el("div", "actions"); actions.append(ligarBtn);
+  box.append(status, actions);
+  ligarBtn.addEventListener("click", () => { void pedir(() => window.meuBot.ponteDefinirAcesso("completo")); });
+  return { box, status, ligarBtn };
+})();
 function pintarGuia(): void {
+  const completo = estado.acesso === "completo";
+  guiaCompleto.status.textContent = recado ?? (estado.pasta === null ? "Escolha a pasta primeiro (tutorial 19)." : estado.fase === "subindo" ? "Ligando…" : completo && estado.fase === "ligada" ? "O acesso completo está ligado." : completo ? "O acesso completo está escolhido, mas \"Este computador\" está desligado: ligue na lateral." : "O Claude alcança só a pasta.");
+  guiaCompleto.ligarBtn.hidden = completo || estado.pasta === null;
+  guiaCompleto.ligarBtn.disabled = pedindo;
   const l = linhaDaPonte(estado);
   guiaPasta.status.textContent = recado ?? (estado.pasta === null ? "Nenhuma pasta escolhida ainda." : `Pasta escolhida: ${estado.pasta}`);
-  guiaPasta.escolherBtn.textContent = estado.pasta === null ? "Escolher a pasta…" : "Escolher outra pasta…";
+  guiaPasta.escolherBtn.textContent = estado.pasta === null ? "Escolher pasta" : "Escolher outra pasta";
   guiaPasta.escolherBtn.disabled = pedindo;
   guiaPasta.escolherBtn.classList.toggle("pulse", estado.pasta === null && !pedindo);
   const podeLigar = estado.pasta !== null && (estado.fase === "desligada" || estado.fase === "erro");
-  guiaLigar.status.textContent = recado ?? (estado.erro !== null ? `${estado.erro.motivo} ${estado.erro.oQueFazer}` : estado.fase === "subindo" && estado.detalhe !== "" ? `${l.texto} · ${estado.detalhe}` : l.texto);
+  guiaLigar.status.textContent = recado ?? (estado.erro !== null ? `${estado.erro.motivo} ${estado.erro.oQueFazer}` : estado.fase === "subindo" && estado.detalhe !== "" ? `${l.texto} · ${estado.detalhe}` : estado.fase === "ligada" ? "Este computador está ligado." : estado.fase === "desligada" ? "Este computador está desligado." : l.texto);
   guiaLigar.ligarBtn.hidden = !podeLigar;
   guiaLigar.ligarBtn.textContent = pedindo ? "…" : estado.fase === "erro" ? "Tentar de novo" : "Ligar";
   guiaLigar.ligarBtn.disabled = pedindo;
@@ -102,11 +116,12 @@ function pintarTudo(): void {
 export function ligarPonteLocal(): void {
   registrarFonte("ponte", () => ({
     known: !ctx.caps.ponteLocalPedida || consultado,
-    dados: { ponte: { possivel: !ctx.caps.ponteLocalPedida ? false : consultado ? estado.disponivel : null, pasta: estado.pasta, ligada: estado.fase === "ligada" } },
+    dados: { ponte: { possivel: !ctx.caps.ponteLocalPedida ? false : consultado ? estado.disponivel : null, pasta: estado.pasta, ligada: estado.fase === "ligada", completo: estado.acesso === "completo" } },
   }));
   registrarPassos({
     "ponte-pasta": (txt) => { txt.append(guiaPasta.box); pintarGuia(); },
     "ponte-ligar": (txt) => { txt.append(guiaLigar.box); pintarGuia(); },
+    "ponte-completo": (txt) => { txt.append(guiaCompleto.box); pintarGuia(); },
   });
 }
 
@@ -130,10 +145,11 @@ export function iniciarPonteLocal(): void {
     else if (acao === "desligar") void pedir(() => window.meuBot.ponteDesligar());
   });
   btnPasta.addEventListener("click", (ev) => { ev.stopPropagation(); void escolher(); });
-  // "acesso completo…" pede confirmação numa janela do sistema (main); "voltar para só a pasta" vale no clique.
-  acessoBtn.addEventListener("click", () => { const para = acessoBtn.dataset.para === "completo" ? "completo" : "pasta"; void pedir(() => window.meuBot.ponteDefinirAcesso(para)); });
+  // Na lateral só a volta ("só a pasta", vale no clique); o acesso completo se liga pelo passo 2 do tutorial 20.
+  acessoBtn.addEventListener("click", () => { void pedir(() => window.meuBot.ponteDefinirAcesso("pasta")); });
   btnAjustes.addEventListener("click", (ev) => { ev.stopPropagation(); void window.meuBot.ponteAbrirAjustes().catch(() => undefined); });
-  linha.addEventListener("click", () => { aberta = !aberta; recado = null; pintar(); });
+  // A explicação mora nos tutoriais 19 ("Este computador") e 20 ("Acesso completo"): o clique na linha abre o guia, em vez de despejar o texto na lateral.
+  linha.addEventListener("click", () => { recado = null; pintar(); const t = TUTORIAIS.find((x) => x.id === (estado.acesso === "completo" ? "acesso-completo" : "este-computador")); if (t !== undefined) { ctx.tutNext = false; ctx.openGuide(t); } });
   // A licença chegou ou mudou (o portão do add-on abriu): pergunta de novo, que é quando o main religa a ponte lembrada.
   window.meuBot.on("license:changed", () => { void window.meuBot.ponteEstado().then((e) => { estado = e; consultado = true; pintarTudo(); }).catch(() => undefined); });
   void pedir(() => window.meuBot.ponteEstado());

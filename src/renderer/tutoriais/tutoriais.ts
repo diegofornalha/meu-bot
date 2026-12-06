@@ -166,6 +166,12 @@ function runGuideAction(target: GuideTarget, t: Tutorial): void {
       void ctx.goToChatFromGuide("Crie uma pasta chamada teste com um arquivo ola.txt de boas-vindas.", "O Claude roda na máquina compartilhada e cria a pasta no seu computador, dentro da pasta que você escolheu. Quando ele responder que criou, volte ao tutorial e marque o passo.", "agente");
       return;
     }
+    if (t.id === "acesso-completo") {
+      const p = ctx.guideCtx().ponte;
+      if (!p.ligada || !p.completo) { const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, "O acesso completo não está ligado: ligue na lateral (passo 2 do tutorial) antes de pedir.", "warn"); return; }
+      void ctx.goToChatFromGuide("Abra a Calculadora.", "O Claude roda na máquina compartilhada e abre o aplicativo no seu computador. Quando a Calculadora abrir, volte ao tutorial e marque o passo.", "agente");
+      return;
+    }
     if (t.id === "ollama-local") {
       if (ctx.guideCtx().ollama.status?.pronto !== true) { const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, "O modo grátis ainda não está pronto nesta máquina; faça o passo 2 do tutorial.", "warn"); return; }
       void ctx.goToChatFromGuide("Oi! Me responde em uma linha: quem é você?", "A conversa muda para o ollama-local. Quando a resposta do modelo instalado na máquina chegar, a pill do túnel mostra \"respondeu ollama-local\" e o tutorial se conclui sozinho.", "ollama-local");
