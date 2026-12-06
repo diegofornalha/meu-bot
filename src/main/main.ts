@@ -29,8 +29,8 @@ import { ativarExtensao, encerrarExtensao } from "./extensao/extensao";
 import { getBackendPort, getControleRemoto, guardarAntesDeVoltar } from "./app/settings";
 import { installAppMenu, refreshAppMenu } from "./app/menu";
 import { changeWindowZoom } from "./app/zoom";
-import { abrirAppOuSeletor, abrirEsteMac, clientPickerSource, hostPadraoAtual, initPicker, mostrarSeletorOuEsteMac, podeAbrirMaquina, seletorPodeAbrirAgora, showPicker } from "./maquina/picker";
-import { aberturaSoEsteMac } from "./maquina/so-este-mac-core";
+import { aberturaDoApp, abrirAppOuSeletor, abrirEsteMac, abrirMaquinaUnica, clientPickerSource, erroSemMaquinaFixa, hostPadraoAtual, initPicker, mostrarSeletorOuEsteMac, podeAbrirMaquina, seletorPodeAbrirAgora, showPicker } from "./maquina/picker";
+import { rotuloDaMaquinaUnica } from "./maquina/so-este-mac-core";
 import { registerUsuariosMacIpc, showUsuariosMac } from "./usuarios-mac/usuarios-mac-janela";
 import { hostFromArgv, reliefHostFromArgv } from "./app/shortcuts";
 import { initRelief, showRelief } from "./app/relief";
@@ -88,8 +88,14 @@ function openFromArgs(argv: readonly string[]): void {
   const relief = reliefHostFromArgv(argv);
   if (relief !== null) { showRelief(relief); return; }
   const host = hostFromArgv(argv);
-  const so = aberturaSoEsteMac({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, contaEntrada: podeAbrirMaquina(), host, hostLocalNome: LOCAL_HOST });
+  const so = aberturaDoApp(host);
   if (so.destino === "login") { showPicker(); return; }
+  if (so.destino === "sem-maquina-fixa") { showPicker({ error: erroSemMaquinaFixa(so.host) }); return; }
+  if (so.destino === "maquina-fixa") {
+    if (so.ignorado !== null) log(`[abertura] app de máquina fixa: o atalho para "${so.ignorado}" abre "${so.host}"`);
+    abrirMaquinaUnica(so.host, host === null ? "startup" : "shortcut");
+    return;
+  }
   if (so.destino === "este-mac") {
     if (so.ignorado !== null) log(`[abertura] app só de Este Mac: o atalho para "${so.ignorado}" abre Este Mac`);
     abrirEsteMac(host === null ? "startup" : "shortcut");
@@ -122,7 +128,7 @@ app.whenReady().then(() => {
   }
   installAppMenu({
     openPicker: () => { if (caps().usuariosMac) showUsuariosMac(); else mostrarSeletorOuEsteMac(); },
-    soEsteMac: caps().soEsteMac && caps().hostLocal,
+    rotuloMaquinaUnica: rotuloDaMaquinaUnica({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, maquinaFixa: caps().maquinaFixa }),
     toggleSettings: () => {
       // Só as janelas de máquina têm Configurações; seletor e alívio ignoram.
       const win = BrowserWindow.getFocusedWindow() ?? lastFocusedWindow();
@@ -213,7 +219,7 @@ app.whenReady().then(() => {
   // Saiu da conta (ou a API derrubou a sessão): as janelas de máquina fecham e o seletor volta, no cartão de login.
   aoSair(() => { if (caps().usuariosMac) return; for (const w of allMainWindows()) w.close(); showPicker(); });
   // App sem lista de máquinas: o login concluiu no cartão do seletor; a janela de Este Mac abre e o seletor fecha.
-  aoEntrar(() => { if (caps().soEsteMac && caps().hostLocal && podeAbrirMaquina()) abrirEsteMac(); });
+  aoEntrar(() => { if (rotuloDaMaquinaUnica({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, maquinaFixa: caps().maquinaFixa }) !== null && podeAbrirMaquina()) mostrarSeletorOuEsteMac(); });
   // A pessoa estava no navegador e clicou em "Abrir o meu-bot" (ou o login concluiu): o app vem para a frente, na
   // janela que estava em uso; sem janela de máquina, o seletor.
   aoRetorno(() => {

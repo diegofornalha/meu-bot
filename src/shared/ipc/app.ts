@@ -215,6 +215,11 @@ export interface Capabilities {
   paginaUnica: string | null;
   /** Sem lista de máquinas: abrir o app vai direto à janela de Este Mac (ou só ao login). Vem da ficha de um derivado. */
   soEsteMac: boolean;
+  /**
+   * Sem lista de máquinas: abrir o app vai direto à janela desta máquina remota (o alias dela no ~/.ssh/config), no Mac
+   * e no Windows. null = o app não tem máquina fixa. Vem da ficha de um derivado.
+   */
+  maquinaFixa: string | null;
   /** Catálogo de add-ons (nome e rótulo para ler), para as telas não escreverem nomes à mão. */
   /** `modulos`: o add-on chega como módulos (página Módulos) quando está na licença da máquina. */
   addons: { nome: string; rotulo: string; modulos: boolean; semLicenca: boolean }[];

@@ -21,7 +21,7 @@ import { portaParaInstalar } from "./porta-backend-core";
 import { isSupportAlias } from "../suporte/support-code";
 import { LOCAL_HOST } from "./localBackend";
 import { hostPadrao } from "./host-padrao-core";
-import { aberturaSoEsteMac, hostsDoSeletor as hostsSoEsteMac } from "./so-este-mac-core";
+import { aberturaSoEsteMac, hostsDoSeletor as hostsSoEsteMac, type AberturaSoEsteMac } from "./so-este-mac-core";
 import { aberturaDireta, sondagemPermiteAbrir, ESPERA_DA_SONDAGEM_MS } from "./abertura-direta-core";
 import { runSsh } from "../whatsapp/whatsapp";
 import { showRelief } from "../app/relief";
@@ -257,7 +257,14 @@ let lastHostsKey = "";
  * As máquinas que o seletor conhece. Num app sem lista (caps.soEsteMac), só Este Mac: o seletor desse app só existe
  * para o login, e não pode sondar nem instalar nada (guarda, CRM, pausa) nas máquinas do ~/.ssh/config enquanto isso.
  */
-const hostsDoSeletor = (): string[] => hostsSoEsteMac(current().hosts(), { soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, hostLocalNome: LOCAL_HOST });
+const hostsDoSeletor = (): string[] => hostsSoEsteMac(current().hosts(), { soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, hostLocalNome: LOCAL_HOST, maquinaFixa: caps().maquinaFixa });
+/** Para onde vai uma abertura neste app (so-este-mac-core.ts), com o que só o processo principal sabe. */
+export function aberturaDoApp(host: string | null): AberturaSoEsteMac {
+  const fixa = caps().maquinaFixa;
+  return aberturaSoEsteMac({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, contaEntrada: podeAbrirMaquina(), host, hostLocalNome: LOCAL_HOST, maquinaFixa: fixa, maquinaFixaExiste: fixa !== null && listSshHosts().includes(fixa) });
+}
+/** O que o seletor diz no computador que ainda não tem o acesso à máquina fixa do app. */
+export const erroSemMaquinaFixa = (host: string): string => `Este app abre direto na máquina "${host}", e este computador ainda não tem o acesso a ela (o alias não está no ~/.ssh/config).`;
 /** Máquina de quem não escolheu nenhuma: "local" onde ele é oferecido; senão a primeira da lista; null = lista vazia. */
 export const hostPadraoAtual = (): string | null => hostPadrao(caps().hostLocal ? LOCAL_HOST : null, hostsDoSeletor());
 function initPayload(): PickerInit {
@@ -621,24 +628,29 @@ export function showPicker(opts: { error?: string; preselect?: string } = {}): v
 }
 
 /**
- * App sem lista de máquinas (caps.soEsteMac): abre (ou foca) a janela de Este Mac e fecha o seletor, que nesse app só
- * existe para o login. Abrir antes de fechar: fora do macOS, fechar a última janela encerraria o app.
+ * App sem lista de máquinas (caps.soEsteMac ou caps.maquinaFixa): abre (ou foca) a janela da máquina dele e fecha o
+ * seletor, que nesse app só existe para o login. Abrir antes de fechar: fora do macOS, fechar a última janela
+ * encerraria o app. `abrirEsteMac` é o atalho para a máquina local.
  */
-export function abrirEsteMac(origem: OpenOrigin = "picker"): void {
-  setLastHost(LOCAL_HOST);
+export function abrirEsteMac(origem: OpenOrigin = "picker"): void { abrirMaquinaUnica(LOCAL_HOST, origem); }
+export function abrirMaquinaUnica(host: string, origem: OpenOrigin = "picker"): void {
+  setLastHost(host);
   lastError = null;
   preselectOverride = null;
-  openMainWindow(LOCAL_HOST, origem);
+  openMainWindow(host, origem);
   pickerWin?.close();
 }
 /**
  * Abertura sem máquina escolhida (Dock, menu, segunda instância, o "seletor" pedido pela janela): o seletor de
- * sempre; num app soEsteMac, direto a janela de Este Mac com a conta entrada, ou o seletor, que sem sessão só mostra o
- * cartão de login (a lista nunca aparece: quando o login conclui, o main chama abrirEsteMac).
+ * sempre; num app de uma máquina só (soEsteMac ou maquinaFixa), direto a janela dela com a conta entrada, ou o
+ * seletor, que sem sessão só mostra o cartão de login (a lista nunca aparece: quando o login conclui, o main volta
+ * aqui). No computador sem o acesso à máquina fixa, o seletor abre só com o aviso.
  */
 export function mostrarSeletorOuEsteMac(opts: { error?: string; preselect?: string } = {}): void {
-  const a = aberturaSoEsteMac({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, contaEntrada: podeAbrirMaquina(), host: null, hostLocalNome: LOCAL_HOST });
+  const a = aberturaDoApp(null);
   if (a.destino === "este-mac") { abrirEsteMac(); return; }
+  if (a.destino === "maquina-fixa") { abrirMaquinaUnica(a.host); return; }
+  if (a.destino === "sem-maquina-fixa") { showPicker({ ...opts, error: erroSemMaquinaFixa(a.host) }); return; }
   showPicker(opts);
 }
 

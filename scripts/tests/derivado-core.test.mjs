@@ -232,3 +232,22 @@ test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a d
   assert.deepEqual([s.nome, s.bundleId, s.canal, s.portaLocal, s.portaWsl, s.portaMcp], ["meu-bot-compartilhado", "local.meu-bot-compartilhado", "estavel", 8871, 2371, 7871]);
   assert.deepEqual([s.paginaUnica, s.abreEm, s.soEsteMac, s.caps.modulos, s.addon], ["modulos", "modulos", false, "meu-bot-compartilhado", null]);
 });
+
+test("ficha de derivado: maquinaFixa é o alias da máquina em que o app abre direto, e não combina com soEsteMac", () => {
+  assert.equal(parseFichaExterna(FICHA).produto.maquinaFixa, null);
+  for (const p of PRODUTOS) assert.equal(p.maquinaFixa, null, p.nome);
+  const r = parseFichaExterna({ ...FICHA, paginaUnica: "modulos", maquinaFixa: "meu-box-compartilhado" });
+  assert.equal(r.ok, true, r.erro);
+  assert.deepEqual([r.produto.maquinaFixa, r.produto.soEsteMac, r.produto.paginaUnica], ["meu-box-compartilhado", false, "modulos"]);
+  try {
+    registrarDerivado(r.produto);
+    for (const plataforma of ["darwin", "win32"]) assert.equal(capsFor("derivado", "1.0.0", plataforma).maquinaFixa, "meu-box-compartilhado", plataforma);
+  } finally { registrarDerivado(null); }
+  assert.equal(capsFor("client", "1.0.0", "darwin").maquinaFixa, null);
+  for (const ruim of ["", "local", "com espaço", "-comeca-com-hifen", "a".repeat(64), "curinga*", "suporte-maria-a1b2", 7, true, {}]) assert.match(erro({ ...FICHA, maquinaFixa: ruim }), /^maquinaFixa: null ou o alias/, String(ruim));
+  assert.match(erro({ ...FICHA, maquinaFixa: "meu-box-compartilhado", soEsteMac: true }), /^maquinaFixa: não combina com soEsteMac/);
+  // O app estável do mesmo produto abre na mesma máquina.
+  const { fichaEstavelDe } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+  const est = parseFichaExterna(fichaEstavelDe({ ...FICHA, maquinaFixa: "meu-box-compartilhado", estavel: { portaLocal: 8841, portaWsl: 2341, portaMcp: 7841 } }));
+  assert.equal(est.ok, true, est.erro); assert.equal(est.produto.maquinaFixa, "meu-box-compartilhado");
+});
