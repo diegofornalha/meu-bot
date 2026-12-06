@@ -189,7 +189,7 @@ const ehDerivadoDaTabela = (p: Produto): boolean => p.herdaDe === "meu-bot-stagi
 export const produtosDoCore = (): readonly Produto[] => PRODUTOS.filter((p) => !ehDerivadoDaTabela(p));
 
 /** Campos que a ficha de um derivado aceita; qualquer outro é erro (um nome trocado não pode passar calado). */
-const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "modulos", "inspector", "extensao", "addon", "descricao", "releases", "windows"] as const;
+const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "modulos", "inspector", "extensao", "addon", "descricao", "releases", "windows", "estavel"] as const;
 /**
  * O nome é também a pasta de dados, o esquema do deep link e o nome do app no servidor de contas, que só aceita
  * `meu-bot` mais até 6 pedaços de letras e dígitos, com no máximo 30 caracteres depois de "meu-bot-"
@@ -264,11 +264,19 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   if (typeof nome !== "string" || !NOME_DERIVADO_RE.test(nome) || nome.length > NOME_DERIVADO_MAX) return nao("nome: use meu-bot-<nome>, só minúsculas, dígitos e hífen (até 6 pedaços e 30 caracteres depois de meu-bot-)");
   const reservados = new Set<string>([...ADDONS.map((a) => a.nome), ...NAO_ADDON]);
   for (const p of core) for (const n of [p.nome, p.licenca, p.fundeDe]) if (n !== null) reservados.add(n);
-  if (reservados.has(nome)) return nao(`nome: "${nome}" já é de um app do core, de uma licença ou de um add-on`);
+  // O app estável de um produto leva o nome do add-on que ele abre (meu-bot-video: o app, o add-on e a página do site).
+  const ehOAddonDele = canal === "estavel" && nome === o.addon && ADDONS.some((a) => a.nome === nome);
+  if (reservados.has(nome) && !ehOAddonDele) return nao(`nome: "${nome}" já é de um app do core, de uma licença ou de um add-on`);
   if (typeof bundleId !== "string" || !BUNDLE_RE.test(bundleId)) return nao("bundleId: use o formato local.meu-bot-<nome>");
   if (core.some((p) => p.bundleId === bundleId)) return nao(`bundleId: "${bundleId}" já é de um app do core`);
-  // Só o canal de teste por enquanto: a promoção para estável (24 h, prova de saúde) é uma esteira do core.
-  if (canal !== "staging") return nao('canal: por enquanto só "staging"');
+  // O repositório do derivado guarda UMA ficha, a do app de teste. A do estável é gerada dela (fichaEstavelDe, pelo
+  // bloco `estavel`) na hora de empacotar: é essa ficha gerada que chega aqui com canal "estavel".
+  if (canal !== "staging" && canal !== "estavel") return nao('canal: "staging" (a ficha do repositório) ou "estavel" (a ficha gerada dela pelo bloco estavel)');
+  if (canal === "estavel") {
+    if (nome.endsWith("-staging") || bundleId.endsWith(".staging")) return nao("canal estavel: o nome e o bundleId do app estável não levam staging");
+    if (o.estavel !== undefined && o.estavel !== null) return nao("estavel: o bloco é da ficha de teste; a do estável é gerada dela");
+    if ((o.windows ?? false) !== false) return nao("windows: o app estável ainda não sai para Windows (o instalador só existe no canal de teste)");
+  }
   for (const [campo, v] of [["portaLocal", portaLocal], ["portaWsl", portaWsl], ["portaMcp", portaMcp]] as const) {
     if (!ehPorta(v)) return nao(`${campo}: um número inteiro de 1024 a 65535`);
     if (core.some((p) => p[campo] === v)) return nao(`${campo}: ${v} já é de um app do core (dois apps abertos juntos não podem dividir a porta)`);
@@ -301,14 +309,44 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   if (releases !== null && !repoGithubValido(releases)) return nao('releases: null ou "dono/repositório" do GitHub, o repositório público onde saem as releases do app');
   const descricao = o.descricao ?? "";
   if (typeof descricao !== "string" || descricao.length > 300) return nao("descricao: um texto de até 300 caracteres");
+  // Bloco `estavel` (só na ficha de teste): o produto também tem o app ESTÁVEL, com as portas dele. O resto do estável
+  // é gerado desta ficha (fichaEstavelDe) e tem de passar pelas mesmas regras.
+  const estavel = o.estavel ?? null;
+  if (estavel !== null) {
+    if (typeof estavel !== "object" || Array.isArray(estavel)) return nao("estavel: null ou { portaLocal, portaWsl, portaMcp }, as portas do app estável");
+    const e = estavel as Record<string, unknown>;
+    const sobra = Object.keys(e).find((k) => !["portaLocal", "portaWsl", "portaMcp"].includes(k));
+    if (sobra !== undefined) return nao(`estavel: campo desconhecido "${sobra}" (aceitos: portaLocal, portaWsl, portaMcp)`);
+    if (!nome.endsWith("-staging") || !bundleId.endsWith(".staging")) return nao("estavel: o app de teste tem de se chamar <nome>-staging, com o bundleId terminado em .staging (o estável é o mesmo nome sem isso)");
+    for (const campo of ["portaLocal", "portaWsl", "portaMcp"] as const) if (e[campo] === o[campo]) return nao(`estavel: ${campo} ${String(e[campo])} é a do app de teste (os dois ficam abertos ao mesmo tempo: portas diferentes)`);
+    const doEstavel = parseFichaExterna(fichaEstavelDe(o));
+    if (!doEstavel.ok) return nao(`estavel: ${doEstavel.erro}`);
+  }
   // O app também sai para Windows (instalador x64 na mesma release): o repositório do derivado traz o assets/icon.ico,
   // que o empacotamento exige (scripts/produtos.mjs). Lá o app é o cliente de uma máquina remota, como o do core.
   const windows = o.windows ?? false;
   if (typeof windows !== "boolean") return nao("windows: true ou false");
   return { ok: true, produto: {
-    ...CLIENT, variant: "derivado", nome, bundleId, icone: "assets/icon.icns", userData: nome, canal, herdaDe: herdaDe as string | null, portaLocal: portaLocal as number, portaWsl: portaWsl as number, portaMcp: portaMcp as number,
+    ...CLIENT, variant: "derivado", nome, bundleId, icone: canal === "estavel" ? ICONE_DO_ESTAVEL : "assets/icon.icns", userData: nome, canal, herdaDe: herdaDe as string | null, portaLocal: portaLocal as number, portaWsl: portaWsl as number, portaMcp: portaMcp as number,
     fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
   } };
+}
+/** O ícone do app estável no repositório do derivado (o `assets/icon.icns` é o do app de teste, com a faixa). */
+export const ICONE_DO_ESTAVEL = "assets/icon-estavel.icns";
+/**
+ * A ficha do app ESTÁVEL de um derivado, gerada da ficha de teste do repositório dele (como `staging()` gera o de teste
+ * do meu-bot): o mesmo produto sem "-staging" no nome e ".staging" no bundle id, canal estável, as portas do bloco
+ * `estavel`, sem Windows (o instalador só existe no canal de teste), e herdando do meu-bot estável quando o de teste
+ * herda do meu-bot-staging. null = a ficha não tem o bloco (o produto só tem o app de teste). O resultado ainda passa
+ * pelo parseFichaExterna, como qualquer ficha.
+ */
+export function fichaEstavelDe(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const { estavel, windows: _windows, ...resto } = raw as Record<string, unknown>;
+  if (typeof estavel !== "object" || estavel === null || Array.isArray(estavel)) return null;
+  const e = estavel as Record<string, unknown>;
+  const sem = (v: unknown, fim: string): unknown => (typeof v === "string" && v.endsWith(fim) ? v.slice(0, -fim.length) : v);
+  return { ...resto, nome: sem(resto.nome, "-staging"), bundleId: sem(resto.bundleId, ".staging"), canal: "estavel", portaLocal: e.portaLocal, portaWsl: e.portaWsl, portaMcp: e.portaMcp, herdaDe: resto.herdaDe === "meu-bot-staging" ? "meu-bot" : null };
 }
 /** Nome do arquivo da ficha embutida, ao lado do variant-core.js compilado (dentro do asar). */
 export const FICHA_EMBUTIDA = "produto-embutido.json";

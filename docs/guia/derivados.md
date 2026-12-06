@@ -33,7 +33,7 @@ codigo/…            os arquivos que esses dois importam (opcional)
 |---|---|---|
 | `nome` | sim | `meu-bot-<nome>`: minúsculas, dígitos e hífen, até 6 pedaços e 30 caracteres depois de `meu-bot-`. É o nome do `.app`, a pasta de dados, o esquema do deep link e o nome no servidor de contas |
 | `bundleId` | sim | `local.meu-bot-<nome>` (ou com `.staging`); não muda depois de alguém instalar |
-| `canal` | sim | por enquanto só `"staging"` |
+| `canal` | sim | `"staging"`: a ficha do repositório é sempre a do app de teste. O app estável não tem ficha escrita: sai dela, pelo bloco `estavel` |
 | `portaLocal`, `portaWsl`, `portaMcp` | sim | 1024 a 65535, diferentes das dos apps do core e das dos outros derivados instalados no mesmo Mac |
 | `herdaDe` | não | `null`, `"meu-bot"` ou `"meu-bot-staging"`: de onde a primeira abertura copia configurações, conversas e memória, uma vez só |
 | `abreEm` | não | a página que fica na frente ao abrir: `"modulos"`, ou `"extensao"` (a página própria; só com o campo `extensao`), ou `null` para as conversas |
@@ -44,11 +44,35 @@ codigo/…            os arquivos que esses dois importam (opcional)
 | `addon` | não | o add-on do catálogo que é a razão do app |
 | `releases` | não | `"dono/repositório"` do GitHub, público, onde saem as releases do app; é lá que o atualizador dele procura. Sem o campo, procura no repositório do core |
 | `windows` | não | `true`: o app **também sai para Windows** (instalador x64, `<nome>-<versão>-x64-setup.exe`, na mesma release do Mac). Exige o `assets/icon.ico` no repositório do derivado, ao lado do `.icns`. No Windows o app é o cliente de uma máquina remota, como o do core, e instala em `%LOCALAPPDATA%\Programs\<nome>`, ao lado dos outros |
+| `estavel` | não | o produto **também tem o app estável**: `{ "portaLocal": …, "portaWsl": …, "portaMcp": … }`, as três portas dele (diferentes das do app de teste, para os dois abrirem juntos). Exige que o app de teste se chame `<nome>-staging` com bundle id `….staging`, e o ícone `assets/icon-estavel.icns` ao lado do `icon.icns`. Ver [App estável](#app-estável) |
 | `descricao` | não | uma frase, até 300 caracteres |
 
 Campo que não está na tabela é recusado, para um nome trocado não passar calado. Um derivado é sempre um app da pessoa:
 as capacidades são as do meu-bot, e a ficha não liga nada de administração. A validação é `parseFichaExterna`
 (`src/main/app/variant-core.ts`); o teste do contrato é `scripts/tests/derivado-core.test.mjs`.
+
+## App estável
+
+Um produto tem dois apps, como o meu-bot: o de teste (`meu-bot-<nome>-staging`) e o estável (`meu-bot-<nome>`). Os dois
+saem **de uma ficha só**, a do app de teste. Com o bloco `estavel`, o core gera a ficha do estável (`fichaEstavelDe`,
+em `src/main/app/variant-core.ts`), do mesmo jeito que o meu-bot-staging sai do meu-bot:
+
+| | app de teste | app estável |
+|---|---|---|
+| nome, pasta de dados, deep link | `meu-bot-<nome>-staging` | `meu-bot-<nome>` |
+| bundle id | `local.meu-bot-<nome>.staging` | `local.meu-bot-<nome>` |
+| portas | as da ficha | as do bloco `estavel` |
+| ícone | `assets/icon.icns` | `assets/icon-estavel.icns` |
+| `herdaDe` | o da ficha | `"meu-bot"` se o de teste herda do `meu-bot-staging`; senão `null` |
+| conta e licença | servidor de contas de teste | servidor de contas de produção |
+| atualização | releases de teste (`vX.Y.Z-staging.N`) | a release estável mais nova (`vX.Y.Z`) |
+| Windows | com `"windows": true` | ainda não (o meu-bot estável também não tem) |
+
+As páginas (`abreEm`, `paginaUnica`, `soEsteMac`, `extensao`, `modulos`, `addon`) e o repositório das releases são os
+mesmos. O nome do estável só pode ser o de um add-on do catálogo quando é o add-on **dele** (o campo `addon` da ficha):
+o app `meu-bot-video` é o app do add-on `meu-bot-video`.
+
+Empacotar o estável à mão, para ver: `npm run dist -- --produto <pasta> --canal estavel`.
 
 ## Empacotar
 
@@ -269,6 +293,22 @@ A lista fica **fora do repositório do core**, em `~/Library/Application Support
   `node scripts/release-derivados.mjs --versao <versão staging já publicada do core>` não republica a mesma tag, então
   espere a próxima.
 - `node scripts/release-derivados.mjs --conferir` diz o que publicaria, sem empacotar, sem pedir a chave e sem publicar.
+
+### Release estável
+
+O app estável de um derivado sai **junto com a estável do core**, pela mesma regra (24 h de staging e a saúde
+conferida, ou o "aprovado" do usuário): quando o agente promove o core, chama
+`node scripts/release-derivados.mjs --estavel`, que para cada derivado da lista com o bloco `estavel` empacota o app
+estável no commit promovido, com a versão `X.Y.Z` do core, assina, notariza e publica a tag `vX.Y.Z` no repositório do
+derivado como a release mais nova (`--latest`; as de teste continuam `--prerelease`, e o atualizador de cada app só vê
+as do canal dele). Derivado sem o bloco é pulado.
+
+- Só roda com o worktree da release no commit que tem a tag `vX.Y.Z`; fora dele, recusa (à mão, `--versao X.Y.Z`).
+- A falha não desfaz a estável do core: o Mac avisa uma vez por versão, com o comando para repetir, e o agente tenta
+  de novo a cada rodada enquanto o worktree estiver nesse commit.
+- `node scripts/release-derivados.mjs --estavel --conferir --versao X.Y.Z` diz o que publicaria, sem publicar.
+- O estável fala com o servidor de contas de produção: o add-on dele precisa estar à venda (ou liberado) lá antes de
+  alguém de fora usar.
 
 ### Commit aprovado
 
