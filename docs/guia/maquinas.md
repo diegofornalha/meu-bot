@@ -339,7 +339,7 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
 
 - **O que é:** o login de assinatura do root (`/root/.claude/.credentials.json`) responde pelos usuários da máquina.
   A gestão é só do admin (aba "Claude Code Global", abaixo de Usuários). Cada usuário vê no meu-bot dele
-  "Claude Code · global (e-mail)", sem botão de sair. A fila tem duas fontes: o global primeiro e as contas próprias
+  "Claude Code · global" (sem e-mail: o global pode ter várias contas), sem botão de sair. A fila tem duas fontes: o global primeiro e as contas próprias
   do usuário (tutorial 2) como reserva. Sem nenhuma das duas, o turno segue a corrente de provedores da
   máquina; no produto base ela só tem o `agente`, e o erro vai à conversa.
 - **Intermediário do root** (`backend-colima/claude-global.js`, serviço `meu-bot-claude-global`, `127.0.0.1:18780`):
