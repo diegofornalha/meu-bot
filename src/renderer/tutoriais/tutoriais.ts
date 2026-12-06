@@ -1,7 +1,7 @@
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { PageTab } from "../lib/pages-types.js";
-import { contagemDoTour, parseTutMemory, type TutorialState, TUTORIAIS, tutorialKnown, type Tutorial, tutorialState, visibleTutorials, parseTutPulados, sidebarBadge, type GuideFlags, emptyFlags, type GuideFlagName, type GuideTarget, guideView, guideTabTitle, GUIDE_ACTION_LABEL, type GuideContext } from "../lib/tutoriais.js";
+import { contagemDoTour, parseTutMemory, type TutorialState, TUTORIAIS, tutorialKnown, type Tutorial, tutorialState, visibleTutorials, parseTutPulados, sidebarBadge, type GuideFlags, emptyFlags, type GuideFlagName, type GuideTarget, guideView, guideTabTitle, GUIDE_ACTION_LABEL, type GuideContext, planoResetTotal, desfazerTodos, recadoResetTotal } from "../lib/tutoriais.js";
 import { grupoAlvo } from "../lib/whatsapp-grupos.js";
 import { ctx } from "../app/ctx.js";
 import { renderPasso } from "./passos.js";
@@ -420,45 +420,86 @@ export function openGuide(t: Tutorial): void {
 /** "Refazer do zero" em andamento (id do tutorial) e o último recado por tutorial. */
 export let tutResetting: string | null = null;
 export let tutResetMsg: { id: string; text: string; bad: boolean } | null = null;
+/** Desfaz na máquina o que o tutorial fez (status line: desinstala; suporte: desliga e esquece o nome; WhatsApp: desconecta). */
+async function desfazerNaMaquina(t: Tutorial): Promise<void> {
+  if (t.id === "statusline") {
+    const r = await window.meuBot.uninstallStatusLine();
+    if (!r.ok) throw new Error(r.log.at(-1) ?? "não deu para desinstalar");
+    ctx.statusLineSegs = null;
+    await ctx.refreshStatusLine();
+  } else if (t.id === "guarda-whatsapp") {
+    const r = await window.meuBot.uninstallGuarda();
+    if (!r.ok) throw new Error(r.log.at(-1) ?? "não deu para tirar a guarda");
+    ctx.guardaMsg = null;
+    await ctx.refreshGuarda();
+  } else if (t.id === "suporte") {
+    ctx.supportState = await window.meuBot.resetSupport();
+    ctx.repaintSupport();
+  } else if (t.id === "whatsapp-openclaw") {
+    if (ctx.waStatus?.connected === true) await window.meuBot.whatsappLogout();
+    await ctx.refreshWhatsapp();
+  } else if (t.id === "claude-login") {
+    await ctx.logoutClaude(false);
+  } else if (t.id === "ollama-local") {
+    await ctx.removerOllama(false);
+  } else if (t.id === "whatsapp-objetivo") {
+    ctx.objectiveState = await window.meuBot.resetObjective(); ctx.objectiveDraft = null; ctx.objectiveMsg = null; ctx.paintAcervoCount();
+  }
+}
+/** Esquece as marcações manuais e a lembrança de "concluído" (é ela que segura o tutorial como feito) e fecha o guia. */
+function esquecerTutorial(t: Tutorial): void {
+  try { localStorage.removeItem(guideFlagsKey(t)); } catch { /* opcional */ }
+  try { const mem = loadTutMemory(); delete mem[t.id]; localStorage.setItem(tutMemoryKey(), JSON.stringify(mem)); } catch { /* opcional */ }
+  const g = guidePages.get(`tut-${t.id}`); if (g !== undefined && g.page.tabEl !== null) ctx.closePage(g.page);
+}
 /**
- * Desfaz na máquina o que o tutorial fez (status line: desinstala; suporte: desliga e esquece o nome;
- * WhatsApp: desconecta), esquece as marcações manuais e volta ao passo 1. É o "excluir" do CRUD dos tutoriais.
+ * Desfaz na máquina o que o tutorial fez, esquece as marcações manuais e volta ao passo 1. É o "excluir" do CRUD dos tutoriais.
  */
 export async function resetTutorial(t: Tutorial): Promise<void> {
   if (tutResetting !== null) return;
   tutResetting = t.id; tutResetMsg = null; ctx.tutoriaisPage.render();
   try {
-    if (t.id === "statusline") {
-      const r = await window.meuBot.uninstallStatusLine();
-      if (!r.ok) throw new Error(r.log.at(-1) ?? "não deu para desinstalar");
-      ctx.statusLineSegs = null;
-      await ctx.refreshStatusLine();
-    } else if (t.id === "guarda-whatsapp") {
-      const r = await window.meuBot.uninstallGuarda();
-      if (!r.ok) throw new Error(r.log.at(-1) ?? "não deu para tirar a guarda");
-      ctx.guardaMsg = null;
-      await ctx.refreshGuarda();
-    } else if (t.id === "suporte") {
-      ctx.supportState = await window.meuBot.resetSupport();
-      ctx.repaintSupport();
-    } else if (t.id === "whatsapp-openclaw") {
-      if (ctx.waStatus?.connected === true) await window.meuBot.whatsappLogout();
-      await ctx.refreshWhatsapp();
-    } else if (t.id === "claude-login") {
-      await ctx.logoutClaude(false);
-    } else if (t.id === "ollama-local") {
-      await ctx.removerOllama(false);
-    } else if (t.id === "whatsapp-objetivo") {
-      ctx.objectiveState = await window.meuBot.resetObjective(); ctx.objectiveDraft = null; ctx.objectiveMsg = null; ctx.paintAcervoCount();
-    }
-    try { localStorage.removeItem(guideFlagsKey(t)); } catch { /* opcional */ }
-    // A lembrança de "concluído" sai junto: é ela que segura o tutorial como feito.
-    try { const mem = loadTutMemory(); delete mem[t.id]; localStorage.setItem(tutMemoryKey(), JSON.stringify(mem)); } catch { /* opcional */ }
-    const g = guidePages.get(`tut-${t.id}`); if (g !== undefined && g.page.tabEl !== null) ctx.closePage(g.page);
+    await desfazerNaMaquina(t);
+    esquecerTutorial(t);
     tutResetMsg = { id: t.id, text: "Desfeito. O tutorial voltou ao passo 1.", bad: false };
   } catch (err) {
     tutResetMsg = { id: t.id, text: ipcErrorText(err), bad: true };
   } finally { tutResetting = null; paintGuide(); ctx.tutoriaisPage.render(); }
+}
+
+/** Recado do "Resetar tutoriais" (fica no topo da página até a próxima vez). */
+export let tutResetTodosMsg: { text: string; bad: boolean } | null = null;
+/**
+ * "Resetar tutoriais": deixa os tutoriais desta máquina como numa conta nova. Desfaz na máquina cada concluído que tem
+ * reset (o login do Claude por último), esquece marcações, lembranças, pulados e vistos de todos, e volta o tour para
+ * "Começar". Um desfazer que falha não para os outros: o recado diz qual ficou. Nada é apagado além do que cada
+ * "Refazer do zero" já apagaria, e tudo volta pelos próprios tutoriais.
+ */
+export async function resetTodosTutoriais(): Promise<void> {
+  if (tutResetting !== null) return;
+  tutResetting = "*"; tutResetTodosMsg = null; ctx.tutoriaisPage.render();
+  const falhas: string[] = [];
+  try {
+    let falharam = new Set<string>();
+    if (ctx.caps.install) {
+      const r = await desfazerTodos(planoResetTotal(TUTORIAIS, tutorialDone), desfazerNaMaquina, ipcErrorText);
+      falharam = r.falharam; falhas.push(...r.falhas);
+    }
+    // O que não deu para desfazer continua feito na máquina: não esquece (segue concluído, com o "Refazer do zero").
+    for (const t of TUTORIAIS) if (!falharam.has(t.id)) esquecerTutorial(t);
+    // A lembrança de "concluído" fica só para os que não deu para desfazer; o resto (e pulados e vistos) sai inteiro.
+    try {
+      const mem = loadTutMemory(); const fica: Record<string, boolean> = {};
+      for (const id of falharam) if (mem[id] === true) fica[id] = true;
+      if (Object.keys(fica).length === 0) localStorage.removeItem(tutMemoryKey()); else localStorage.setItem(tutMemoryKey(), JSON.stringify(fica));
+    } catch { /* opcional */ }
+    for (const k of [tutPuladoKey(), tutSeenKey()]) { try { localStorage.removeItem(k); } catch { /* opcional */ } }
+    tutNovoLabels = new Set();
+    if (ctx.caps.paginaUnica === null) {
+      try { ctx.applySettings(await window.meuBot.setSettings({ onboarding: "pending" })); } catch (err) { falhas.push(`tour: ${ipcErrorText(err)}`); }
+    }
+    tutResetTodosMsg = recadoResetTotal(falhas);
+  } finally { tutResetting = null; paintGuide(); paintTutCount(); ctx.tutoriaisPage.render(); }
 }
 
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
@@ -475,4 +516,6 @@ export function ligarTutoriais(): void {
     paintTutCount();
   });
   $<HTMLButtonElement>("tutoriais-line").addEventListener("click", () => ctx.openPage(ctx.tutoriaisPage));
+  const resetTodos = $<HTMLButtonElement>("tut-reset-todos");
+  resetTodos.addEventListener("click", () => ctx.armConfirm(resetTodos, "Confirmar? desfaz tudo na máquina", () => { void resetTodosTutoriais(); }));
 }

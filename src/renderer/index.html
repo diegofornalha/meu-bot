@@ -197,8 +197,11 @@
             <!-- O número ao lado de "Tutoriais" na lateral (só os que faltam fazer); a pessoa desliga aqui. -->
             <label class="switch" title="Mostrar na lateral quantos tutoriais faltam fazer"><input id="tut-badge" type="checkbox" checked /><span class="track"></span><span class="switch-label">avisar na lateral</span></label>
             <label class="switch" title="Mostrar também os tutoriais já concluídos"><input id="tut-archived" type="checkbox" /><span class="track"></span><span class="switch-label">concluídos</span></label>
+            <!-- Resetar tutoriais: como numa conta nova; desfaz na máquina o que cada "Refazer do zero" desfaria (dois cliques). -->
+            <button id="tut-reset-todos" class="btn btn-ghost btn-small" type="button" title="Como numa conta nova: sai do Claude Code, desconecta o WhatsApp, tira a guarda, o objetivo, o Ollama e a status line, esquece o que foi marcado e volta o tour para o começo. O agente fica fora do ar até você refazer os tutoriais.">Resetar tutoriais</button>
           </div>
           <p class="hint"><span id="tutoriais-summary"></span></p>
+          <p id="tut-reset-todos-msg" class="hint" hidden></p>
           <div id="tutoriais-list" class="acervo-list"></div>
         </section>
         <!-- Tela vazia (nenhuma aba): a cobrinha anda sozinha; setas viram, Novo ou Cmd+N abrem uma conversa. -->

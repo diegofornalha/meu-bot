@@ -492,3 +492,32 @@ test("lista sem pendentes: aponta os pulados (que ficam à vista), não manda li
   assert.equal(listaVaziaTexto({ pulados: 0, concluidos: 8, mostraConcluidos: false }), 'Tudo feito por aqui. Ligue "concluídos" para rever um tutorial.');
   for (const c of [{ pulados: 2, concluidos: 1, mostraConcluidos: true }, { pulados: 0, concluidos: 4, mostraConcluidos: false }]) assert.doesNotMatch(listaVaziaTexto(c), /Nenhum tutorial|arquivados/);
 });
+
+test("resetar tutoriais: só concluídos com reset, o login do Claude por último", async () => {
+  const { planoResetTotal } = await import("../../dist/renderer/lib/tutoriais.js");
+  const todos = planoResetTotal(TUTORIAIS, () => true).map((x) => x.id);
+  assert.equal(todos.at(-1), "claude-login");
+  assert.ok(todos.includes("whatsapp-openclaw") && todos.includes("statusline"));
+  for (const id of todos) assert.ok(byId(id).reset !== undefined);
+  assert.ok(!todos.includes("contas-claude"), "sem reset não entra");
+  const so = planoResetTotal(TUTORIAIS, (x) => x.id === "guarda-whatsapp").map((x) => x.id);
+  assert.deepEqual(so, ["guarda-whatsapp"]);
+});
+
+test("resetar tutoriais: um desfazer que falha não para os outros, fica de fora do esquecer e aparece no recado", async () => {
+  const { planoResetTotal, desfazerTodos, recadoResetTotal } = await import("../../dist/renderer/lib/tutoriais.js");
+  const plano = planoResetTotal(TUTORIAIS, () => true);
+  assert.ok(plano.length >= 3);
+  const quebra = plano[0];
+  const chamados = [];
+  const r = await desfazerTodos(plano, async (t) => { chamados.push(t.id); if (t.id === quebra.id) throw new Error("logout falhou"); }, (e) => e.message);
+  assert.deepEqual(chamados, plano.map((t) => t.id), "todos foram tentados, na ordem");
+  assert.deepEqual([...r.falharam], [quebra.id]);
+  assert.equal(r.falhas.length, 1);
+  assert.match(r.falhas[0], /logout falhou/);
+  const recado = recadoResetTotal(r.falhas);
+  assert.equal(recado.bad, true);
+  assert.ok(recado.text.includes(quebra.short) && recado.text.includes("logout falhou"));
+  const ok = recadoResetTotal((await desfazerTodos(plano, async () => {}, String)).falhas);
+  assert.equal(ok.bad, false);
+});
