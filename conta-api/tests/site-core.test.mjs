@@ -348,15 +348,21 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
     assert.ok(p.corpo.includes('<meta name="robots" content="noindex, nofollow">'), `${app}: fora do Google também na produção`);
     assert.ok(p.corpo.includes(`href="/download/${app}" data-ev="baixar_app" data-app="${app}"`), `${app}: o botão baixa este app`);
     assert.ok(p.corpo.includes(`data-download="/download/${app}.json"`), `${app}: a versão vem deste app`);
-    // Mac ou Windows: o botão do Windows só aparece no app cuja release traz o instalador, e baixa o deste app.
-    const temWindows = app === "meu-bot-staging";
-    assert.equal(p.corpo.includes(`href="/download/${app}/windows" data-ev="baixar_app" data-app="${app}" data-plataforma="windows"`), temWindows, `${app}: botão do Windows`);
-    assert.equal(p.corpo.includes(`data-download="/download/${app}/windows.json"`), temWindows, `${app}: versão do Windows`);
-    assert.equal(p.corpo.includes('href="/baixar-windows"'), temWindows, `${app}: o que o Windows faz e não faz`);
+    // Mac ou Windows: todo app do site oferece Windows, e o botão baixa o instalador deste app.
+    assert.ok(p.corpo.includes(`href="/download/${app}/windows" data-ev="baixar_app" data-app="${app}" data-plataforma="windows"`), `${app}: botão do Windows`);
+    assert.ok(p.corpo.includes(`data-download="/download/${app}/windows.json"`), `${app}: versão do Windows`);
+    assert.ok(p.corpo.includes('href="/baixar-windows"'), `${app}: o que o Windows faz e não faz`);
     assert.ok(!/<!--APP_/.test(p.corpo) && !p.corpo.includes("NÃO É SERVIDA"), `${app}: sem marcador nem aviso do modelo sobrando`);
     assert.ok(!/R\$/.test(p.corpo), `${app}: sem preço (isso é do Marketplace de cada ambiente)`);
     assert.equal(p.cabecalhos["content-security-policy"] !== undefined, true);
   }
+  // O estável de um derivado ainda de uso interno: a página existe, com os dois botões, e fica fora do Google.
+  const v = await pedir("producao", "/meu-bot-video");
+  assert.equal(v.status, 200);
+  assert.ok(v.corpo.includes('<meta name="robots" content="noindex, nofollow">') && !v.corpo.includes('rel="canonical"'), "estável de uso interno: fora do Google");
+  assert.ok(v.corpo.includes('href="/download/meu-bot-video" data-ev="baixar_app" data-app="meu-bot-video" data-plataforma="mac"'));
+  assert.ok(v.corpo.includes('href="/download/meu-bot-video/windows" data-ev="baixar_app" data-app="meu-bot-video-staging" data-plataforma="windows"'), "no Windows, o estável oferece a versão de teste do próprio app");
+  assert.ok(v.corpo.includes("o que existe hoje é a <strong>versão de teste</strong>, o meu-bot-video-staging") && v.corpo.includes('href="/meu-bot-video-staging"'));
   // O modelo sozinho não é página, e app que não está na lista cai na 404 do site.
   for (const c of ["/site/app.html", "/meu-bot-inexistente"]) assert.equal((await pedir("producao", c)).status, 404, c);
   // O evento do botão é próprio: não conta como download do meu-bot.
@@ -405,9 +411,9 @@ test("site: /download/<app>/windows manda ao instalador do Windows daquele app; 
       assert.equal((await pedir(canal, "/download/meu-bot-staging/windows.json")).status, 503);
       assert.equal((await pedir(canal, "/download/meu-bot-staging/windows")).cabecalhos.location, "https://github.com/diegofornalha/meu-bot/releases");
     });
-    // App cuja release não traz o instalador, e app que não existe: 404, sem perguntar nada ao GitHub.
+    // App que não existe: 404, sem perguntar nada ao GitHub.
     const antes = pedidos.length;
-    for (const c of ["/download/meu-bot-video-staging/windows", "/download/meu-bot-video-staging/windows.json", "/download/meu-bot-inexistente/windows"]) assert.equal((await pedir(canal, c)).status, 404, c);
+    for (const c of ["/download/meu-bot-inexistente/windows", "/download/meu-bot-inexistente/windows.json"]) assert.equal((await pedir(canal, c)).status, 404, c);
     assert.equal(pedidos.length, antes);
   }
 });

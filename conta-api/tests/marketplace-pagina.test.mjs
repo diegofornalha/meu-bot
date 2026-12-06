@@ -125,9 +125,9 @@ test("página de uma ferramenta: o que dá para pedir, como conectar e o preço"
 test("corpoDoItem: o item que tem app próprio linka a página de download dele; os outros não", async () => {
   const { paginaDoAppDoItem, corpoDoItem } = await import("../dist/marketplace-pagina.js");
   const base = { slug: "x", tipo: "app", nome: "X", resumo: "r", descricao: "d", inclui: [], exige: null, centavos: 19700 };
-  // O Vídeos ainda só tem a versão de teste: o link vai para ela; quando houver a estável (app "meu-bot-video"), vai para a estável.
-  assert.equal(paginaDoAppDoItem({ ...base, id: "meu-bot-video" }), "/meu-bot-video-staging");
-  assert.ok(corpoDoItem({ ...base, id: "meu-bot-video" }).includes('<a class="btn btn-ghost" href="/meu-bot-video-staging">Baixar o app</a>'));
+  // O Vídeos tem o app estável (meu-bot-video): o link do item vai para a página dele, não para a de teste.
+  assert.equal(paginaDoAppDoItem({ ...base, id: "meu-bot-video" }), "/meu-bot-video");
+  assert.ok(corpoDoItem({ ...base, id: "meu-bot-video" }).includes('<a class="btn btn-ghost" href="/meu-bot-video">Baixar o app</a>'));
   assert.equal(paginaDoAppDoItem({ ...base, id: "financas" }), null);
   assert.ok(!corpoDoItem({ ...base, id: "financas" }).includes("Baixar o app"));
 });
