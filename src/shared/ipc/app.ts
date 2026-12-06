@@ -230,6 +230,13 @@ export interface Capabilities {
    * da lateral, da paleta e do controle externo, e não abre por caminho nenhum. Vem da ficha de um derivado.
    */
   semPaginas: string[];
+  /**
+   * Ponte local ligável neste computador: o agente da máquina remota age aqui, só dentro de uma pasta que a pessoa
+   * escolhe (linha "Este computador" do grupo Agente). Vale quando a ficha pede e a plataforma é o macOS.
+   */
+  ponteLocal: boolean;
+  /** A ficha pede a ponte local. Sem `ponteLocal` (Windows), a lateral só avisa que ela ainda existe só no Mac. */
+  ponteLocalPedida: boolean;
   /** Catálogo de add-ons (nome e rótulo para ler), para as telas não escreverem nomes à mão. */
   /** `modulos`: o add-on chega como módulos (página Módulos) quando está na licença da máquina. */
   addons: { nome: string; rotulo: string; modulos: boolean; semLicenca: boolean }[];

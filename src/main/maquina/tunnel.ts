@@ -31,6 +31,7 @@ import { BACKEND_DIR_CANONICAL, BACKEND_DIR_SH } from "./backend-dir-core";
 import { pendenteUnico } from "./pendente-core";
 import { compartilhaConexao, opcoesDoTunel } from "./ssh-opcoes-core";
 import { backendResponde } from "./backend-responde";
+import { especReversa, pedidoReverso, sondaReversa, type AlvoReverso, type ReversoPedido, type SondaReversa } from "./tunel-reverso-core";
 const BACKEND_KEY_NAME = "OPENAI_COMPAT_KEY";
 const CONTROL_PERSIST_S = 600;
 const FORWARD_RESTART_BUDGET = 5;
@@ -44,12 +45,13 @@ export const SEM_BACKEND_MSG = "Esta máquina ainda não tem o backend do meu-bo
 export const ehSemBackend = (detail: string): boolean => detail.startsWith(SEM_BACKEND_MSG);
 
 /**
- * Túnel reverso (-R): a máquina alcança um socket Unix deste Mac em 127.0.0.1:<remotePort>. Um por chave e por host
- * (31 out): "nav" leva as ações do agente no Navegador, "gmail" as do Gmail; cada um com a própria rota de sonda.
+ * Túnel reverso (-R): a máquina alcança um socket Unix (ou uma porta TCP local) deste Mac em 127.0.0.1:<remotePort>.
+ * Um por chave e por host (31 out): "nav" leva as ações do agente no Navegador, "gmail" as do Gmail, cada um com a
+ * própria rota de sonda; "ponte" leva o sshd da ponte local (porta TCP, sonda pela saudação do SSH).
  */
-interface Reverse { chave: string; child: ChildProcess; remotePort: number; localSocket: string; sonda: string; restarts: number; since: number }
-/** O que alguém pediu por -R: o socket local e a rota que prova que o caminho inteiro está de pé (ex.: /abas). */
-interface ReverseWanted { localSocket: string; sonda: string }
+interface Reverse { chave: string; child: ChildProcess; remotePort: number; localSocket: string; sonda: SondaReversa; restarts: number; since: number }
+/** O que alguém pediu por -R: o destino local (`destino`) e a sonda que prova que o caminho inteiro está de pé. */
+type ReverseWanted = ReversoPedido;
 interface Live {
   remotePort: number;
   localPort: number;
@@ -412,15 +414,16 @@ export const reversePort = (host: string, chave = "nav"): number | null => hosts
 /**
  * Quer (ou não) o -R para este socket; abre já se o túnel estiver pronto, senão na próxima vez que ficar.
  * `chave` separa os pedidos (o Navegador é "nav", com sonda em /abas); `sonda` é a rota que responde 200/404/400
- * quando o caminho inteiro está de pé.
+ * quando o caminho inteiro está de pé. Com `{ porta }` no lugar do socket, o -R aponta para 127.0.0.1:<porta> deste
+ * Mac e a sonda é a saudação do serviço (padrão "SSH-": a ponte local, tunel-reverso-core.ts).
  */
-export function setReverseWanted(host: string, localSocket: string | null, opts: { chave?: string; sonda?: string } = {}): void {
+export function setReverseWanted(host: string, localSocket: AlvoReverso | null, opts: { chave?: string; sonda?: string | SondaReversa } = {}): void {
   const h = entry(host);
   const chave = opts.chave ?? "nav";
   // Sem master não há `-R` para socket Unix (nem socket Unix): o pedido fica sem efeito, e quem pediu vê "down".
   if (!COMPARTILHA) { if (localSocket !== null) { log(`[${host}] reverso ${chave}: não existe nesta plataforma`); tellReverse(host, chave, "down", null); } return; }
   if (localSocket === null) h.reverseWanted.delete(chave);
-  else { h.reverseWanted.set(chave, { localSocket, sonda: opts.sonda ?? "/abas" }); startReverseKeeper(); }
+  else { h.reverseWanted.set(chave, pedidoReverso(localSocket, opts.sonda)); startReverseKeeper(); }
   void reconcileReverse(h);
 }
 /**
@@ -452,7 +455,7 @@ async function reconcileReverse(h: HostTunnel): Promise<void> {
     // O que ninguém quer mais cai, mesmo com o túnel principal fora.
     if (live !== undefined) for (const [chave, r] of [...live.reverses]) {
       const q = h.reverseWanted.get(chave);
-      if (q === undefined || (r.child.exitCode === null && r.localSocket !== q.localSocket)) { await stopReverse(h.host, live, chave); if (q === undefined) tellReverse(h.host, chave, "down", null); }
+      if (q === undefined || (r.child.exitCode === null && r.localSocket !== q.destino)) { await stopReverse(h.host, live, chave); if (q === undefined) tellReverse(h.host, chave, "down", null); }
     }
     if (live === undefined || h.state !== "ready") return;
     for (const [chave, q] of [...h.reverseWanted]) {
@@ -479,25 +482,24 @@ async function remoteFreePort(host: string, chave: string): Promise<number> {
 }
 function startReverse(h: HostTunnel, chave: string, q: ReverseWanted, restarts: number): Promise<Reverse> {
   const { host } = h;
-  const { localSocket, sonda } = q;
+  const { destino: localSocket, sonda } = q;
   return new Promise((resolve, reject) => {
     void (async () => {
       const remotePort = await remoteFreePort(host, chave);
       marcar(`ssh -R ${host} (${chave}): ${remotePort}`);
-      const child = spawn("ssh", ["-N", "-o", "ControlMaster=no", "-o", "ExitOnForwardFailure=yes", "-R", `127.0.0.1:${remotePort}:${localSocket}`, ...muxOpts(host)], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+      const child = spawn("ssh", ["-N", "-o", "ControlMaster=no", "-o", "ExitOnForwardFailure=yes", "-R", especReversa(remotePort, localSocket), ...muxOpts(host)], { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
       child.stdin?.on("error", () => { /* fechou antes */ });
       let err = ""; let done = false; const t0 = Date.now();
       child.stderr?.on("data", (d: Buffer) => { err += d.toString("utf8"); });
       const rev: Reverse = { chave, child, remotePort, localSocket, sonda, restarts, since: Date.now() };
       const finish = (ok: boolean, why: string): void => { if (done) return; done = true; if (ok) resolve(rev); else { child.kill(); reject(new Error(why)); } };
-      // Pronto quando a máquina alcança o socket pelo -R (prova o caminho inteiro).
-      const url = `http://127.0.0.1:${remotePort}${sonda}`;
-      const probe = `curl -s -m 2 -o /dev/null -w '%{http_code}' ${url} 2>/dev/null || python3 -c 'import urllib.request;print(urllib.request.urlopen("${url}",timeout=2).status)' 2>/dev/null`;
+      // Pronto quando a máquina alcança o destino pelo -R (prova o caminho inteiro).
+      const { comando: probe, pronto } = sondaReversa(remotePort, sonda);
       const poll = async (): Promise<void> => {
         while (!done && Date.now() - t0 < 20_000) {
           if (child.exitCode !== null) break;
           const r = await execViaMux(host, probe, 6_000);
-          if (/^(200|404|400)$/.test(r.stdout.trim())) { log(`[${host}] reverso ${chave} pronto: 127.0.0.1:${remotePort} → ${localSocket} em ${Date.now() - t0} ms`); finish(true, ""); return; }
+          if (pronto(r.stdout)) { log(`[${host}] reverso ${chave} pronto: 127.0.0.1:${remotePort} → ${localSocket} em ${Date.now() - t0} ms`); finish(true, ""); return; }
           await new Promise((r2) => setTimeout(r2, 500));
         }
         finish(false, child.exitCode !== null ? `o ssh -R saiu (${child.exitCode}): ${lastLine(err) || "sem detalhes"}` : "o túnel reverso não respondeu em 20 s");
@@ -532,7 +534,7 @@ async function stopReverse(host: string, l: Live, chave: string): Promise<void> 
   const r = l.reverses.get(chave); if (r === undefined) return;
   l.reverses.delete(chave);
   r.child.stdin?.end(); r.child.kill();
-  if (COMPARTILHA) await runSsh(["-O", "cancel", "-R", `127.0.0.1:${r.remotePort}:${r.localSocket}`, ...muxOpts(host)], 5000);
+  if (COMPARTILHA) await runSsh(["-O", "cancel", "-R", especReversa(r.remotePort, r.localSocket), ...muxOpts(host)], 5000);
   log(`[${host}] reverso ${chave} cancelado (127.0.0.1:${r.remotePort})`);
 }
 
