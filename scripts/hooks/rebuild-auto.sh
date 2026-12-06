@@ -159,7 +159,15 @@ case "$modo" in
         fi
       fi
       log "npm run $script"
-      if npm run "$script" >> "$LOG" 2>&1; then feitos+=("$app"); else falhas+=("$app"); log "FALHOU: $script"; fi
+      npm run "$script" >> "$LOG" 2>&1; rc=$?
+      if [ $rc -eq 0 ]; then feitos+=("$app")
+      elif [ $rc -eq 2 ] && aberto "$app"; then
+        # A pessoa abriu (ou reabriu) o app enquanto o ciclo testava ou empacotava: o dist/fuses recusou instalar por cima (código 2).
+        # É o mesmo caso de "em uso", não uma falha: fica adiado, sem reabrir nada.
+        adiados+=("$app"); log "$app foi aberto no meio do ciclo: a instalação foi recusada; fica para o próximo ciclo"
+        [ -n "$pendentes" ] || avisar "esperando" "$app novo esperando você parar de usar"
+        continue
+      else falhas+=("$app"); log "FALHOU: $script"; fi
       if [ "$acao" = reabrir ]; then
         # passo 4 da skill testar-no-app: abre, espera, confere que ficou de pé e que não há erro novo no log do app
         applog="$HOME/Library/Application Support/$app/meu-bot.log"; linhas=$( [ -f "$applog" ] && wc -l < "$applog" || echo 0 )

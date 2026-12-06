@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
@@ -19,7 +19,7 @@ function maquina() {
   const calls = join(d, "calls");
   const sh = (nome, corpo) => { writeFileSync(join(bin, nome), `#!/bin/sh\n${corpo}\n`); chmodSync(join(bin, nome), 0o755); };
   // npm: anota a chamada; `npm test` falha se existir o arquivo "falhar" na pasta de estado
-  sh("npm", `echo "npm $* em $(basename "$PWD")" >> "${calls}"\n[ "$1" = test ] && [ -f "${d}/falhar" ] && exit 1\nexit 0`);
+  sh("npm", `echo "npm $* em $(basename "$PWD")" >> "${calls}"\n[ "$1" = test ] && [ -f "${d}/falhar" ] && exit 1\n[ "$1" = run ] && [ -f "${d}/abre-no-meio" ] && case "$2" in dist*) touch "${d}/aberto"; exit 2;; esac\nexit 0`);
   // O app "está aberto" enquanto existe o arquivo `aberto`: o quit (osascript) e o pkill o apagam, o `open` o recria.
   // Avisos do Mac e pedidos de fechar vão para `avisos`, fora da lista de chamadas que os testes antigos contam.
   const avisos = join(d, "avisos"); const abertoF = join(d, "aberto");
@@ -53,7 +53,7 @@ function maquina() {
   };
   const lerAvisos = () => (existsSync(avisos) ? readFileSync(avisos, "utf8").trim().split("\n") : []);
   const log = () => (existsSync(env.MEU_BOT_REBUILD_LOG) ? readFileSync(env.MEU_BOT_REBUILD_LOG, "utf8") : "");
-  return { d, home, seed, origin, principal, build: join(d, "meu-bot-build-main"), hook, chamadas, instalado, env, abrirApp, avisos: lerAvisos, log, appAberto: () => existsSync(abertoF), fim: () => filhos.forEach((f) => f.kill()) };
+  return { d, bin, home, seed, origin, principal, build: join(d, "meu-bot-build-main"), hook, chamadas, instalado, env, abrirApp, avisos: lerAvisos, log, appAberto: () => existsSync(abertoF), fim: () => filhos.forEach((f) => f.kill()) };
 }
 const sha = (dir, ref) => git(dir, "rev-parse", "--short=12", ref);
 
@@ -229,5 +229,32 @@ test("app adiado e o main anda de novo → ciclo inteiro; ao instalar, mostra tu
     m.hook(m.principal, "--run");
     assert.equal(m.instalado(), `${para} ok`);
     assert.match(JSON.parse(m.hook(m.principal).stdout).reason, /#8 Site: botão do Windows; #7 Lateral: nome novo/);
+  } finally { m.fim(); }
+});
+
+test("app fechado no plano, aberto pela pessoa no meio do ciclo → a instalação recusada (código 2) vira adiado, não falha", { skip: process.platform === "win32" }, async () => {
+  const m = maquina();
+  try {
+    m.hook(m.principal, "--run");
+    const de = sha(m.origin, "main");
+    entra(m, 7, "Lateral: nome novo");
+    const para = sha(m.origin, "main");
+    // O `npm run dist:admin` de mentira faz o que o dist.mjs faz com o app aberto: recusa com código 2 (e o app aparece aberto).
+    writeFileSync(join(m.d, "abre-no-meio"), "");
+    assert.equal(m.hook(m.principal, "--run").status, 0);
+    assert.equal(m.instalado(), `${para} adiado ${de} meu-bot-admin-gestao`, "recusa por app aberto não é falha: o hook volta a tentar");
+    assert.equal(m.avisos().filter((a) => a.includes("meu-bot-admin-gestao novo esperando você parar de usar")).length, 1);
+    assert.ok(!m.chamadas().some((c) => c.startsWith("open ")), "não reabre o que não fechou");
+    assert.match(m.log(), /foi aberto no meio do ciclo/);
+    // Código 2 sem o app aberto é falha de verdade, como qualquer outro erro do empacotamento.
+    const f = maquina();
+    f.hook(f.principal, "--run"); entra(f, 8, "Outra");
+    writeFileSync(join(f.d, "abre-no-meio"), ""); writeFileSync(join(f.bin, "pgrep"), "#!/bin/sh\nexit 1\n");
+    f.hook(f.principal, "--run");
+    assert.equal(f.instalado(), `${sha(f.origin, "main")} falhou`);
+    // A pessoa parou: o ciclo seguinte fecha e instala o adiado.
+    rmSync(join(m.d, "abre-no-meio")); await m.abrirApp(PARADO);
+    m.hook(m.principal, "--run");
+    assert.equal(m.instalado(), `${para} ok`);
   } finally { m.fim(); }
 });
