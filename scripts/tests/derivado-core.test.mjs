@@ -217,8 +217,9 @@ test("app estável de um derivado: o que a ficha recusa", () => {
 // tutoriais, conversa; sem paginaUnica) que abre direto na máquina compartilhada (maquinaFixa) e mostra só os tutoriais
 // 1 e 2 (tutoriais). O produto é pago: o add-on meu-bot-compartilhado, que dá o nome ao app estável (como o
 // meu-bot-video) e, com a máquina fixa, fecha a janela no portão até a assinatura estar liberada (temPortaoDoAddon).
-test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a do estável", () => {
+test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a do estável", async () => {
   const { fichaEstavelDe, ADDONS, temPortaoDoAddon } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+  const { produtoSoDoApp } = await import("../../dist/renderer/lib/pagina-unica.js");
   const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, maquinaFixa: "meu-box-compartilhado", tutoriais: ["claude-login", "contas-claude"], modulos: "meu-bot-compartilhado", addon: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot na máquina compartilhada, com a conta padrão do administrador e as suas contas do Claude." };
   const t = parseFichaExterna(ficha);
   assert.equal(t.ok, true, t.erro);
@@ -236,6 +237,8 @@ test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a d
       const c = capsFor("derivado", "1.0.0", plataforma);
       assert.deepEqual([c.tutoriais, c.addon, c.maquinaFixa, c.paginaUnica], [["claude-login", "contas-claude"], "meu-bot-compartilhado", "meu-box-compartilhado", null], plataforma);
       assert.equal(temPortaoDoAddon(c), true, plataforma);
+      // Página Módulos: só os módulos do produto do app, sem o "Já incluído" (CRM) nem add-ons de outros produtos.
+      assert.equal(produtoSoDoApp(c), "meu-bot-compartilhado", plataforma);
     }
   } finally { registrarDerivado(null); }
   const doCatalogo = ADDONS.find((a) => a.nome === p.addon);

@@ -2186,7 +2186,7 @@ void (async () => {
   // da máquina; e, nas máquinas por SSH, o CRM que já vem no meu-bot. A página é montada no app que pode ter módulos ou
   // instalar numa máquina; o botão segue a licença e a máquina da janela (paintModulosLine).
   if (caps.modulos !== null || caps.addons.some((a) => a.modulos) || caps.install) {
-    // App de página única com produto fixo: a página é o app, e só com os módulos dele (sem o CRM nem outros add-ons).
+    // App de página única ou de máquina fixa, com produto fixo: a página só tem os módulos dele (sem o CRM nem outros add-ons).
     const soDoProduto = produtoSoDoApp(caps);
     modulosPage = mountModulosPage({
       panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide, soDoProduto,
