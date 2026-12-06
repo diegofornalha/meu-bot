@@ -570,6 +570,8 @@ dialog .zoom-pct { min-width: 44px; text-align: center; font-variant-numeric: ta
 #wa-dialog .log { max-height: 120px; }
 /* Acervo (biblioteca de skills), acima da busca: mesma linha neutra, com ícone e contagem à direita. */
 .acervo-line .grow { flex: 1; }
+/* Página que a ficha do app tirou (caps.semPaginas): a linha some de vez, qualquer que seja o `hidden` que a licença pinte. */
+#atalhos [data-sem-pagina] { display: none !important; }
 /* Contas e atalhos da lateral num grupo recolhivel: faixa fina com um chevron, sem rotulo e sem contador. */
 .atalhos { display: flex; flex-direction: column; gap: 2px; }
 /* `display: flex` vence o `[hidden]` do navegador; sem esta linha o grupo nunca some (mesmo caso de .sidebar). */

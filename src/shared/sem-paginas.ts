@@ -1,0 +1,97 @@
+/**
+ * Páginas que um app derivado não tem (`semPaginas` da ficha → `caps.semPaginas`): a lista dos ids que podem sair, a
+ * conferência da ficha e a decisão "esta página existe neste app?". Puro, com teste (scripts/tests/sem-paginas.test.mjs):
+ * o main usa para conferir a ficha e recusar o `pagina_abrir`; o renderer, para a lateral, as abas e a paleta.
+ *
+ * O ponto único é `paginaDoApp`: quem abre uma página (openPage, activatePage e splitOn do paginas.ts, por onde passam
+ * a lateral, a aba fixada, a tela dividida lembrada, a paleta, os atalhos e o controle externo) pergunta a ela. O
+ * WhatsApp não é uma página de aba, mas sai pelo mesmo campo: `temWhatsapp` é o ponto único dele.
+ */
+
+/**
+ * Uma página que a ficha pode tirar do app. `linha` é o id do botão dela na lateral (index.html, `#atalhos`).
+ * `tipo`: "pagina" é uma linha do grupo Páginas, que abre uma aba; "agente" é uma linha de estado do grupo Agente (o
+ * WhatsApp), que sai com tudo o que é dela: a contagem "N de N prontos", o espelho das conversas e a consulta à máquina.
+ */
+export interface PaginaEscondivel { id: string; rotulo: string; linha: string; oQueE: string; tipo: "pagina" | "agente" }
+
+/**
+ * As páginas que podem entrar em `semPaginas`. Ficam de fora, de propósito: a conversa e as Configurações (o app não
+ * funciona sem elas, e nem são páginas de aba), o Terminal e os guias de tutorial (o login do Claude Code passa por
+ * eles), e as páginas que só existem quando a ficha as pede (`inspector`, `extensao`: basta não pedir).
+ */
+export const PAGINAS_ESCONDIVEIS: readonly PaginaEscondivel[] = [
+  { id: "tutoriais", rotulo: "Tutoriais", linha: "tutoriais-line", oQueE: "a lista dos passo a passo", tipo: "pagina" },
+  { id: "acervo", rotulo: "Acervo", linha: "acervo-line", oQueE: "as skills do bot", tipo: "pagina" },
+  { id: "conta-google", rotulo: "Conta Google", linha: "conta-google-line", oQueE: "a Conta Google da máquina (Gmail, Agenda, planilhas, backup)", tipo: "pagina" },
+  { id: "gmail", rotulo: "E-mail", linha: "gmail-line", oQueE: "os e-mails da Conta Google da máquina", tipo: "pagina" },
+  { id: "computador", rotulo: "Computador", linha: "computador-line", oQueE: "a tela do computador do bot, ao vivo", tipo: "pagina" },
+  { id: "modulos", rotulo: "Módulos", linha: "modulos-line", oQueE: "os módulos de produto e o CRM da máquina", tipo: "pagina" },
+  { id: "navegador", rotulo: "Navegador", linha: "navegador-line", oQueE: "o navegador dentro do app", tipo: "pagina" },
+  { id: "whatsapp", rotulo: "WhatsApp", linha: "wa-line", oQueE: "o WhatsApp do agente da máquina: estado, pareamento e o espelho das conversas", tipo: "agente" },
+];
+const IDS = PAGINAS_ESCONDIVEIS.map((p) => p.id);
+
+/** O que a conferência precisa saber do resto da ficha. */
+export interface FichaParaSemPaginas { tutoriais: unknown; paginaUnica: unknown; abreEm: unknown; modulos: unknown }
+
+/**
+ * Confere o `semPaginas` de uma ficha (já sabido diferente de null): devolve o motivo da recusa, ou null quando vale.
+ * Lista não vazia de ids conhecidos, sem repetir; nada que contradiga o resto da ficha; e nenhuma página que deixaria
+ * outra, ainda à mostra, apontando para o vazio.
+ */
+export function conferirSemPaginas(lista: unknown, ficha: FichaParaSemPaginas): string | null {
+  const aceitos = `aceitos: ${IDS.join(", ")}`;
+  if (!Array.isArray(lista) || lista.length === 0 || lista.some((p) => typeof p !== "string")) return `semPaginas: null (todas as páginas) ou a lista dos ids das páginas que o app não tem (${aceitos})`;
+  const ids = lista as string[];
+  const estranho = ids.find((p) => !IDS.includes(p));
+  if (estranho !== undefined) return `semPaginas: "${estranho}" não é uma página que pode sair (${aceitos}; a conversa, as Configurações e o Terminal ficam sempre)`;
+  if (new Set(ids).size !== ids.length) return "semPaginas: não repita o id de uma página";
+  if (ficha.paginaUnica !== null) return "semPaginas: não combina com paginaUnica (o app de uma página só já não tem as outras)";
+  if (ids.includes("tutoriais") && ficha.tutoriais !== null) return 'semPaginas: "tutoriais" contradiz o campo tutoriais (a ficha escolhe os tutoriais do app; tire um dos dois)';
+  if (ids.includes("modulos") && ficha.modulos !== null) return 'semPaginas: "modulos" contradiz o campo modulos (os módulos do produto do app moram nessa página; tire um dos dois)';
+  if (typeof ficha.abreEm === "string" && ids.includes(ficha.abreEm)) return `semPaginas: "${ficha.abreEm}" é a página em que o app abre (abreEm); tire um dos dois`;
+  // A página E-mail manda a pessoa para a Conta Google quando ainda não há conta: sem a Conta Google, o E-mail sai junto.
+  if (ids.includes("conta-google") && !ids.includes("gmail")) return 'semPaginas: "conta-google" pede "gmail" junto (a página E-mail depende da Conta Google da máquina)';
+  return null;
+}
+
+/**
+ * A página `pageId` existe neste app? As filhas seguem a mãe: a página de um módulo (`modulo-<id>`) sai com a Módulos.
+ * Os guias de tutorial (`tut-<id>`) não saem com a página Tutoriais: é por eles que o app pede o login do Claude Code.
+ */
+export function paginaDoApp(semPaginas: readonly string[], pageId: string): boolean {
+  if (semPaginas.length === 0) return true;
+  if (semPaginas.includes(pageId)) return false;
+  if (pageId.startsWith("modulo-")) return !semPaginas.includes("modulos");
+  // Conversa (`wa-<número>`) e grupo (`wag-<jid>`) do WhatsApp.
+  if (pageId.startsWith("wa-") || pageId.startsWith("wag-")) return temWhatsapp(semPaginas);
+  return true;
+}
+
+/**
+ * O app tem o WhatsApp do agente? Sem ele (`"whatsapp"` em semPaginas), a janela se comporta como a de uma máquina sem
+ * agente de WhatsApp: não consulta o estado na máquina (refreshWhatsapp), e daí não há linha no grupo Agente, nem
+ * espelho das conversas, nem o botão de alternar a lista ao lado da caixa de mensagem.
+ */
+export const temWhatsapp = (semPaginas: readonly string[]): boolean => !semPaginas.includes("whatsapp");
+
+/** Os ids dos botões da lateral que este app não mostra. */
+export function linhasEscondidas(semPaginas: readonly string[]): string[] {
+  return PAGINAS_ESCONDIVEIS.filter((p) => semPaginas.includes(p.id)).map((p) => p.linha);
+}
+
+/** A página a que um item da paleta de comandos leva (pelo id do item); null = o item não é de uma página que pode sair. */
+export function paginaDoComando(itemId: string): string | null {
+  if (itemId === "a:acervo") return "acervo";
+  if (itemId === "a:gmail") return "gmail";
+  if (itemId === "a:navegador" || itemId === "a:favs") return "navegador";
+  if (itemId === "a:tutoriais" || itemId.startsWith("a:tut:")) return "tutoriais";
+  if (itemId === "a:whatsapp") return "whatsapp";
+  return null;
+}
+/** O item da paleta aparece neste app? */
+export function comandoDoApp(semPaginas: readonly string[], itemId: string): boolean {
+  const pagina = paginaDoComando(itemId);
+  return pagina === null || !semPaginas.includes(pagina);
+}

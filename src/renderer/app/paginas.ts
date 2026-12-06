@@ -8,6 +8,7 @@ import { splitPrefPageIds, maxColunas, clampSplitRatio, SPLIT_MIN_PX, minDireita
 import { TUTORIAIS } from "../lib/tutoriais.js";
 import { mountSnake } from "../snake.js";
 import { paginaFecha, paginaPermitida } from "../lib/pagina-unica.js";
+import { paginaDoApp } from "../../shared/sem-paginas.js";
 import { ctx } from "./ctx.js";
 
 // ---- WhatsApp do agente da máquina (Hermes ou OpenClaw): linha no topo da lista de conversas e modal de pareamento por QR.
@@ -18,6 +19,12 @@ export let pageActive: PageTab | null = null;
 /** Conversa que estava ativa quando a página tomou a frente; volta a ela ao fechar. */
 export let pagePrev: string | null = null;
 
+/**
+ * Esta página abre neste app? O ponto único de quem abre, ativa ou põe ao lado uma página: o app de página única só
+ * tem a dele (caps.paginaUnica), e a ficha de um derivado pode tirar páginas (caps.semPaginas, shared/sem-paginas.ts).
+ */
+export const paginaAbre = (id: string): boolean => paginaPermitida(ctx.caps.paginaUnica, id) && paginaDoApp(ctx.caps.semPaginas, id);
+
 /** Páginas que aceitam o 📌 (abrir na frente quando a janela abre); terminal, guias e WhatsApp não. */
 const FIXAVEIS = new Set(["tutoriais", "acervo", "conta-google", "gmail", "computador", "inspector", "modulos", "extensao", "navegador", "usuarios"]);
 /** A aba que abre na frente: a escolhida, ou a do produto enquanto a pessoa não escolheu (Tutoriais para quem chega). */
@@ -25,7 +32,9 @@ export function abaFixaAtual(): string {
   // App de página única: é sempre ela, qualquer que seja o 📌 herdado das configurações.
   if (ctx.caps.paginaUnica !== null) return ctx.caps.paginaUnica;
   const v = ctx.settings?.abaFixa ?? "padrao";
-  return v === "padrao" ? (ctx.caps.abreEm ?? "tutoriais") : v;
+  const fixa = v === "padrao" ? (ctx.caps.abreEm ?? "tutoriais") : v;
+  // O 📌 herdado (ou o padrão) numa página que este app não tem: abre na conversa.
+  return paginaDoApp(ctx.caps.semPaginas, fixa) ? fixa : "conversa";
 }
 /** Marca a aba fixada e a põe no começo da barra, como aba fixada de navegador. */
 export function pintarFixada(): void {
@@ -76,7 +85,7 @@ function pintarPaginaUnica(): void {
 }
 
 export function activatePage(page: PageTab): void {
-  if (!paginaPermitida(ctx.caps.paginaUnica, page.id)) return;
+  if (!paginaAbre(page.id)) return;
   if (splitOnAny() && !semRotaSplit && pageActive !== page) {
     // Janela estreita demais (direita recolhida): a página clicada não apareceria; sai da divisão e mostra a página.
     if (contentEl.classList.contains("split-collapsed")) splitOff();
@@ -117,7 +126,8 @@ export function deactivatePage(): void {
 
 export function openPage(page: PageTab, activateIt = true): void {
   // App de página única: outra página (terminal, Navegador, tutorial, pedida pela paleta ou pelo controle externo) não abre.
-  if (!paginaPermitida(ctx.caps.paginaUnica, page.id)) return;
+  // Página que a ficha tirou do app (semPaginas): também não, venha de onde vier.
+  if (!paginaAbre(page.id)) return;
   if (page.tabEl === null) {
     const tabEl = el("div", `tab tab-page tab-${page.id}`);
     const titleEl = el("span", "tab-title", page.title);
@@ -277,6 +287,7 @@ function unpin(page: PageTab): void {
 export function splitOn(page: PageTab, modo: "coluna" | "trocar" = "coluna"): void {
   // App de página única: sem tela dividida (a página ocupa a janela).
   if (ctx.caps.paginaUnica !== null) return;
+  if (!paginaAbre(page.id)) return;
   if (splitPages.includes(page)) { focusSplit(page); return; }
   // A esquerda fica com o que está na frente. Se o que está na frente é a própria página que vai para o lado, entra a
   // conversa de antes, senão outra aba aberta; sem nada para pôr à esquerda, não divide (a página fica em tela cheia).

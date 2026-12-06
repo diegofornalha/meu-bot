@@ -220,13 +220,17 @@ test("app estável de um derivado: o que a ficha recusa", () => {
 test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a do estável", async () => {
   const { fichaEstavelDe, ADDONS, temPortaoDoAddon } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
   const { produtoSoDoApp } = await import("../../dist/renderer/lib/pagina-unica.js");
-  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, maquinaFixa: "meu-box-compartilhado", tutoriais: ["claude-login", "contas-claude"], modulos: "meu-bot-compartilhado", addon: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot na máquina compartilhada, com a conta padrão do administrador e as suas contas do Claude." };
+  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, maquinaFixa: "meu-box-compartilhado", tutoriais: ["claude-login", "contas-claude"], semPaginas: ["computador", "gmail", "conta-google", "acervo", "whatsapp"], modulos: "meu-bot-compartilhado", addon: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot na máquina compartilhada, com a conta padrão do administrador e as suas contas do Claude." };
   const t = parseFichaExterna(ficha);
   assert.equal(t.ok, true, t.erro);
   const p = t.produto;
   assert.deepEqual([p.nome, p.bundleId, p.canal, p.portaLocal, p.portaWsl, p.portaMcp], ["meu-bot-compartilhado-staging", "local.meu-bot-compartilhado.staging", "staging", 8870, 2370, 7870]);
   assert.deepEqual([p.paginaUnica, p.abreEm, p.soEsteMac, p.maquinaFixa, p.windows, p.caps.modulos, p.addon], [null, null, false, "meu-box-compartilhado", true, "meu-bot-compartilhado", "meu-bot-compartilhado"]);
   assert.deepEqual(p.tutoriais, ["claude-login", "contas-claude"]);
+  // As páginas que o dono tirou da lateral do app: Computador, E-mail, Conta Google (da máquina), Acervo e o WhatsApp do agente.
+  assert.deepEqual(p.semPaginas, ["computador", "gmail", "conta-google", "acervo", "whatsapp"]);
+  const { semPaginas: _s, ...comTodas } = ficha;
+  assert.deepEqual(parseFichaExterna(comTodas).produto.semPaginas, [], "sem o campo, o app tem todas as páginas");
   // Sem a lista (a ficha como está publicada até o app ganhar o campo), o app mostra todos os tutoriais.
   const { tutoriais: _t, ...semLista } = ficha;
   assert.equal(parseFichaExterna(semLista).produto.tutoriais, null);
@@ -239,6 +243,7 @@ test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a d
       assert.equal(temPortaoDoAddon(c), true, plataforma);
       // Página Módulos: só os módulos do produto do app, sem o "Já incluído" (CRM) nem add-ons de outros produtos.
       assert.equal(produtoSoDoApp(c), "meu-bot-compartilhado", plataforma);
+      assert.deepEqual(c.semPaginas, ["computador", "gmail", "conta-google", "acervo", "whatsapp"], plataforma);
     }
   } finally { registrarDerivado(null); }
   const doCatalogo = ADDONS.find((a) => a.nome === p.addon);
@@ -252,6 +257,7 @@ test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a d
   assert.deepEqual([s.nome, s.bundleId, s.canal, s.portaLocal, s.portaWsl, s.portaMcp], ["meu-bot-compartilhado", "local.meu-bot-compartilhado", "estavel", 8871, 2371, 7871]);
   assert.deepEqual([s.paginaUnica, s.abreEm, s.soEsteMac, s.maquinaFixa, s.caps.modulos, s.addon], [null, null, false, "meu-box-compartilhado", "meu-bot-compartilhado", "meu-bot-compartilhado"]);
   assert.deepEqual(s.tutoriais, ["claude-login", "contas-claude"], "o estável mostra os mesmos tutoriais");
+  assert.deepEqual(s.semPaginas, ["computador", "gmail", "conta-google", "acervo", "whatsapp"], "o estável não tem as mesmas páginas");
   // O nome do estável é o do add-on, que é reservado: só passa na ficha que declara esse add-on. Sem o campo `addon`
   // (a ficha como era antes de o produto entrar no catálogo), o estável é recusado, e a de teste com ele (pelo bloco).
   const { addon: _a, ...semAddon } = ficha;

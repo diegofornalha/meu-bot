@@ -14,6 +14,7 @@ import { barraCompacta } from "../lib/nav-barra-core.js";
 import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
+import { paginaDoApp } from "../../shared/sem-paginas.js";
 
 /* ---------- Navegador (módulo Pro), como no Rambox: abas internas são <webview> na partição da máquina ---------- */
 /** O <webview> do Electron: só o que usamos (o renderer não tem os tipos do Electron). */
@@ -588,6 +589,7 @@ function paintNavMenu(): void {
 export async function openNavTab(url?: string, frente = true, rotulo?: string): Promise<void> {
   if (!ctx.caps.chat) return; // só o meu-bot da pessoa (o admin não tem conversas nem licença própria)
   if (ctx.caps.paginaUnica !== null) return; // app de página única: sem Navegador
+  if (!paginaDoApp(ctx.caps.semPaginas, "navegador")) return; // a ficha tirou o Navegador do app: nem o painel é criado
   navMarcarAberto(true);
   if (navPage === null) {
     const panel = el("section", "nav-panel"); panel.hidden = true;
