@@ -25,7 +25,7 @@ import { postCortesia, postEncerrarCortesia, postRenovarCortesia } from "./rotas
 import { deleteConta, getConta, patchConta, postSenha } from "./rotas/conta.js";
 import { getSuporteResumos, postSuporteResumo } from "./rotas/suporte.js";
 import { deleteAdminConta, deleteDevice, getDiagnosticoDoDevice, deletePerfil, getAdminAuditoria, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
-import { appDoSite, downloadDoApp, downloadMac, downloadWindows, REPO } from "./release-github.js";
+import { appDoSite, appDoWindows, downloadDoApp, downloadMac, downloadWindows, downloadWindowsDoApp, REPO } from "./release-github.js";
 import { paginaDoApp, temPaginaDoApp } from "./apps-pagina.js";
 import { GUIAS, lerReleases, novidadesHtml, sitemapXml } from "./novidades-core.js";
 import { CSP_ADS, CSP_GA, gaIds } from "./analytics-core.js";
@@ -277,6 +277,15 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   // Um endereço por app (APPS_DO_SITE): /download/<app> manda ao arquivo da release mais nova daquele app, e o .json
   // diz a versão. Vale igual nos dois sites: quem escolhe o canal é o nome do app (meu-bot ou meu-bot-staging), não o
   // site. /download/mac continua sendo o do botão da home (estável na produção, de teste no site de staging).
+  // /download/<app>/windows é o instalador do Windows oferecido na página daquele app (appDoWindows); app sem Windows cai na 404.
+  const baixaWin = /^\/download\/([a-z0-9-]{1,60})\/windows(\.json)?$/.exec(url.pathname);
+  const appWin = baixaWin === null ? null : appDoSite(baixaWin[1]!);
+  const doWindows = appWin === null ? null : appDoWindows(appWin);
+  if (doWindows !== null) {
+    const d = await downloadWindowsDoApp(appWin!);
+    if (baixaWin![2] !== undefined) return comCabecalhos(json(d ?? { erro: "nenhuma versão deste app trouxe o instalador do Windows ainda" }, d === null ? 503 : 200, { "cache-control": "public, max-age=300" }), {});
+    return comCabecalhos(Response.redirect(d?.url ?? `https://github.com/${doWindows.repo}/releases`, 302), { "cache-control": "no-store" });
+  }
   const baixa = /^\/download\/([a-z0-9-]{1,60})(\.json)?$/.exec(url.pathname);
   const appBaixado = baixa === null ? null : appDoSite(baixa[1]!);
   if (appBaixado !== null) {

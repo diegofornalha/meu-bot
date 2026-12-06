@@ -348,6 +348,11 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
     assert.ok(p.corpo.includes('<meta name="robots" content="noindex, nofollow">'), `${app}: fora do Google também na produção`);
     assert.ok(p.corpo.includes(`href="/download/${app}" data-ev="baixar_app" data-app="${app}"`), `${app}: o botão baixa este app`);
     assert.ok(p.corpo.includes(`data-download="/download/${app}.json"`), `${app}: a versão vem deste app`);
+    // Mac ou Windows: o botão do Windows só aparece no app cuja release traz o instalador, e baixa o deste app.
+    const temWindows = app === "meu-bot-staging";
+    assert.equal(p.corpo.includes(`href="/download/${app}/windows" data-ev="baixar_app" data-app="${app}" data-plataforma="windows"`), temWindows, `${app}: botão do Windows`);
+    assert.equal(p.corpo.includes(`data-download="/download/${app}/windows.json"`), temWindows, `${app}: versão do Windows`);
+    assert.equal(p.corpo.includes('href="/baixar-windows"'), temWindows, `${app}: o que o Windows faz e não faz`);
     assert.ok(!/<!--APP_/.test(p.corpo) && !p.corpo.includes("NÃO É SERVIDA"), `${app}: sem marcador nem aviso do modelo sobrando`);
     assert.ok(!/R\$/.test(p.corpo), `${app}: sem preço (isso é do Marketplace de cada ambiente)`);
     assert.equal(p.cabecalhos["content-security-policy"] !== undefined, true);
@@ -379,6 +384,32 @@ test("site: /download/<app> manda ao arquivo da release mais nova do app, o .jso
   }
   // O canal vem do nome do app, não do site: o pedido ao GitHub é o do repositório daquele app, igual nos dois sites.
   assert.ok(pedidos.length > 0 && pedidos.every((u) => u === "https://api.github.com/repos/diegofornalha/meu-bot-video-app/releases?per_page=30"), pedidos.join(" "));
+});
+
+test("site: /download/<app>/windows manda ao instalador do Windows daquele app; app sem Windows cai na 404", async () => {
+  const { pedir } = await siteDosDoisCanais();
+  const real = globalThis.fetch; const pedidos = [];
+  const comGitHub = async (resposta, fn) => { globalThis.fetch = async (u) => { pedidos.push(String(u)); return resposta(); }; try { return await fn(); } finally { globalThis.fetch = real; } };
+  const exe = "meu-bot-staging-1.3.0-staging.6-x64-setup.exe", url = `https://github.com/diegofornalha/meu-bot/releases/download/v1.3.0-staging.6/${exe}`;
+  const releases = [{ published_at: "2026-12-01T00:00:00Z", assets: [{ name: "meu-bot-staging-1.3.0-staging.6-arm64.dmg", browser_download_url: "https://x/mac.dmg", size: 1 }, { name: exe, browser_download_url: url, size: 98000000, digest: `sha256:${"a".repeat(64)}` }] }];
+  for (const canal of ["producao", "staging"]) {
+    await comGitHub(() => new Response(JSON.stringify(releases), { status: 200 }), async () => {
+      const j = await pedir(canal, "/download/meu-bot-staging/windows.json");
+      assert.equal(j.status, 200); assert.equal(JSON.parse(j.corpo).versao, "1.3.0-staging.6"); assert.equal(JSON.parse(j.corpo).sha256, "a".repeat(64));
+      const r = await pedir(canal, "/download/meu-bot-staging/windows");
+      assert.equal(r.status, 302); assert.equal(r.cabecalhos.location, url);
+      // O estável ainda não tem Windows: o endereço dele entrega o instalador do app de teste.
+      assert.equal((await pedir(canal, "/download/meu-bot/windows")).cabecalhos.location, url);
+    });
+    await comGitHub(() => new Response("{}", { status: 404 }), async () => {
+      assert.equal((await pedir(canal, "/download/meu-bot-staging/windows.json")).status, 503);
+      assert.equal((await pedir(canal, "/download/meu-bot-staging/windows")).cabecalhos.location, "https://github.com/diegofornalha/meu-bot/releases");
+    });
+    // App cuja release não traz o instalador, e app que não existe: 404, sem perguntar nada ao GitHub.
+    const antes = pedidos.length;
+    for (const c of ["/download/meu-bot-video-staging/windows", "/download/meu-bot-video-staging/windows.json", "/download/meu-bot-inexistente/windows"]) assert.equal((await pedir(canal, c)).status, 404, c);
+    assert.equal(pedidos.length, antes);
+  }
 });
 
 test("site: sem o modelo da página do app (assets fora), /<app> responde 503 em vez de 200 com HTML quebrado", async () => {
