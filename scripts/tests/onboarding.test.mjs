@@ -101,3 +101,24 @@ test("escolha de IA: com o modo grátis, \"Não tenho nenhuma\" promete instalar
   assert.match(sem.text, /como assinar/);
   assert.equal(comModoGratis(AI_CHOICES, true).length, AI_CHOICES.length);
 });
+
+// ---- O tour não fica por cima de uma página aberta (cartão, mascotes e convite moram na tela inicial).
+import { tourNaTela, telaInicialDoTour } from "../../dist/renderer/lib/onboarding.js";
+
+test("tour na tela inicial: cartão, mascotes e convite aparecem quando há o que mostrar", () => {
+  assert.deepEqual(tourNaTela({ cartao: true, mascotes: 5, convite: false, paginaNaFrente: false }), { cartao: true, mascotes: true, convite: false });
+  assert.deepEqual(tourNaTela({ cartao: false, mascotes: 0, convite: true, paginaNaFrente: false }), { cartao: false, mascotes: false, convite: true });
+  assert.deepEqual(tourNaTela({ cartao: false, mascotes: 0, convite: false, paginaNaFrente: false }), { cartao: false, mascotes: false, convite: false });
+});
+
+test("página na frente (Tutoriais, Módulos…): nada do tour aparece por cima dela, e volta quando ela sai", () => {
+  const aberto = { cartao: true, mascotes: 5, convite: true };
+  assert.deepEqual(tourNaTela({ ...aberto, paginaNaFrente: true }), { cartao: false, mascotes: false, convite: false });
+  assert.deepEqual(tourNaTela({ ...aberto, paginaNaFrente: false }), { cartao: true, mascotes: true, convite: true });
+});
+
+test("sem conversa, a última página só toma a frente quando o tour e o convite estão fechados", () => {
+  assert.equal(telaInicialDoTour({ cartao: false, convite: false }), false);
+  assert.equal(telaInicialDoTour({ cartao: true, convite: false }), true);
+  assert.equal(telaInicialDoTour({ cartao: false, convite: true }), true);
+});

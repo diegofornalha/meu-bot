@@ -1,10 +1,11 @@
 import { byId as $, el } from "../lib/dom.js";
 import { planMascots } from "../lib/intro-mascots.js";
-import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
+import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, tourNaTela, telaInicialDoTour, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { mountSnake } from "../snake.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
+import { deactivatePage } from "../app/paginas.js";
 
 // ---- Abertura (opcional, interruptor "Intro" do seletor): o topo se materializa em etapas e o túnel acende como clímax.
 const introEl = $<HTMLElement>("intro");
@@ -56,6 +57,19 @@ const obStage = $<HTMLElement>("ob-mascots");
 const obRipple = $<HTMLElement>("ob-ripple");
 export const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let obMascots: SVGSVGElement[] = [];
+/**
+ * O cartão do onboarding (o passo atual ou a despedida), os mascotes e o convite do tour ("Vamos fazer um tour") moram
+ * na tela inicial: com uma página na frente (Tutoriais, Módulos, Navegador…) saem da tela, e voltam quando ela fecha.
+ * Antes ficavam por cima da página.
+ */
+let obCartao = false; // há o que mostrar no cartão
+let twAberto = false; // o convite do tour (ou a pergunta da assinatura de IA) está aberto
+function pintarCartao(): void {
+  const v = tourNaTela({ cartao: obCartao, mascotes: obMascots.length, convite: twAberto, paginaNaFrente: ctx.pageActive !== null });
+  onboardEl.hidden = !v.cartao;
+  obStage.hidden = !v.mascotes;
+  $<HTMLElement>("tour-welcome").hidden = !v.convite;
+}
 
 /**
  * Entrada do onboarding (shot "capwords-splash"): o cartão chega com mola, os mascotes (os da abertura) deslizam das
@@ -66,7 +80,7 @@ function onboardEnter(): void {
   onboardEl.classList.remove("enter", "shrink"); void onboardEl.offsetWidth; onboardEl.classList.add("enter");
   setTimeout(() => onboardEl.classList.remove("enter"), 800);
   const tpl = $<HTMLTemplateElement>("intro-mascot-tpl");
-  obStage.replaceChildren(); obStage.hidden = false; obMascots = [];
+  obStage.replaceChildren(); obMascots = [];
   for (const m of planMascots(5, Math.random, 310, 150)) {
     const el = (tpl.content.firstElementChild as SVGSVGElement).cloneNode(true) as SVGSVGElement;
     el.classList.add("from-edge");
@@ -76,6 +90,7 @@ function onboardEnter(): void {
     obStage.append(el); obMascots.push(el);
     setTimeout(() => el.classList.add("in"), 30 + m.delayMs);
   }
+  pintarCartao();
 }
 
 /** Saída. "done": o cartão se dissolve encolhendo de leve, os mascotes se despedem junto e uma onda verde se abre do centro do cartão e se dissolve. "skipped": só dispensa os mascotes. */
@@ -98,14 +113,16 @@ export const restEl = $<HTMLElement>("rest");
 const rest = mountSnake($<HTMLCanvasElement>("rest-canvas"));
 const tabPlus = $<HTMLButtonElement>("tab-plus");
 export function syncRest(): void {
+  pintarCartao(); // toda troca de página passa por aqui
   tabPlus.hidden = ctx.tabs.size > 0; // a aba "+" só existe quando não há aba de conversa
   // Com alguma aba de página aberta (Navegador, Tutoriais…) a cobrinha não aparece: a última página vem para a frente.
-  if (ctx.tabs.size === 0 && ctx.pageActive === null && !ctx.splitOnAny()) {
+  // Com o tour ou o convite abertos, não: a tela inicial é onde eles aparecem.
+  if (ctx.tabs.size === 0 && ctx.pageActive === null && !ctx.splitOnAny() && !telaInicialDoTour({ cartao: obCartao, convite: twAberto })) {
     const aberta = [...ctx.pages.values()].filter((p) => p.tabEl !== null && !ctx.ehVazia(p)).at(-1);
     if (aberta !== undefined) { ctx.activatePage(aberta); return; }
   }
   // App de página única: a cobrinha nunca aparece (a página única está sempre na frente).
-  const show = ctx.caps.paginaUnica === null && ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && document.getElementById("tour-welcome")?.hidden !== false;
+  const show = ctx.caps.paginaUnica === null && ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && !twAberto;
   restEl.hidden = !show;
   ctx.newBtn.classList.toggle("shine", show);
   if (show) rest.start(); else rest.stop();
@@ -119,8 +136,8 @@ function paintOnboard(feedback?: Feedback): void {
   // O botão do passo atual pulsa em azul (e pode ser clicado); os outros ficam normais.
   const targets: Record<string, HTMLButtonElement> = { sidebar: ctx.sidebarBtn, palette: ctx.paletteBtn, settings: ctx.settingsBtn, new: ctx.newBtn };
   for (const [id, btn] of Object.entries(targets)) btn.classList.toggle("attention", step?.id === id);
-  if (onboard === null || step === undefined) { onboardEl.hidden = true; return; }
-  onboardEl.hidden = false;
+  if (onboard === null || step === undefined) { obCartao = false; pintarCartao(); return; }
+  obCartao = true; pintarCartao();
   // Número do passo em negrito e azul, para a mudança de passo ser percebida.
   obCount.replaceChildren(el("strong", "n", String(onboard.step + 1)), document.createTextNode(` de ${ONBOARD_STEPS.length}`));
   obLead.hidden = onboard.step !== 0; // o aviso de "leia e siga" só no primeiro passo
@@ -148,10 +165,10 @@ export function showTourWelcome(): void {
   if (ctx.caps.paginaUnica !== null) return; // app de página única: sem tour (ele ensina a lateral e as conversas)
   twMode = "tour"; twChoice.hidden = true; twChoice.replaceChildren(); tourWelcomeEl.classList.remove("tw-escolha");
   twTitle.textContent = TOUR_INVITE.title; twText.textContent = TOUR_INVITE.text; twStart.textContent = "Iniciar tour"; twStart.disabled = false;
-  tourWelcomeEl.hidden = false; syncRest(); twStart.focus();
+  twAberto = true; pintarCartao(); syncRest(); twStart.focus();
 }
 function closeTourWelcome(start: boolean): void {
-  tourWelcomeEl.hidden = true;
+  twAberto = false; pintarCartao();
   if (start) startOnboarding(); else void finishOnboarding("skipped");
   syncRest();
 }
@@ -189,12 +206,12 @@ export async function showAiChoice(): Promise<void> {
     twStart.disabled = aiChoice === null;
   };
   paint();
-  twChoice.hidden = false; tourWelcomeEl.hidden = false; syncRest();
+  twChoice.hidden = false; twAberto = true; pintarCartao(); syncRest();
 }
 
 /** Encerra a primeira abertura sem o tour (ele continua em Tutoriais) e sem o cartão de "Tour pulado". */
 async function closeAiChoice(): Promise<void> {
-  tourWelcomeEl.hidden = true; twChoice.hidden = true; twChoice.replaceChildren(); twMode = "tour"; tourWelcomeEl.classList.remove("tw-escolha");
+  twAberto = false; pintarCartao(); twChoice.hidden = true; twChoice.replaceChildren(); twMode = "tour"; tourWelcomeEl.classList.remove("tw-escolha");
   syncRest();
   try { ctx.applySettings(await window.meuBot.setSettings({ onboarding: "skipped" })); } catch { /* fica pendente; volta na próxima vez */ }
   ctx.reportProgress();
@@ -234,8 +251,16 @@ function twPrimary(): void {
 /** Começar/rever o tour a partir de Tutoriais ou da paleta: marca pendente e começa já. */
 export async function restartTour(): Promise<void> {
   if (ctx.caps.paginaUnica !== null) return;
+  // O tour acontece fora das páginas: a que estiver na frente (pedido pela paleta com o Navegador aberto; os Tutoriais
+  // já se fecham sozinhos no "Começar") vai para trás, a aba continua aberta, e a frente fica com a última conversa ou,
+  // sem conversa nenhuma, com a tela inicial.
+  if (ctx.pageActive !== null) {
+    const conversa = [...ctx.tabs.keys()].at(-1);
+    if (conversa !== undefined) ctx.activate(conversa); else { deactivatePage(); ctx.syncComposer(); ctx.renderSidebar(); }
+  }
+  // O convite (ou a pergunta da assinatura de IA, no staging) estava atrás da página: é ele que volta, não um tour novo.
+  if (twAberto) { syncRest(); twStart.focus(); return; }
   try { ctx.applySettings(await window.meuBot.setSettings({ onboarding: "pending" })); } catch { /* segue mesmo assim */ }
-  tourWelcomeEl.hidden = true;
   startOnboarding();
   syncRest();
 }
@@ -252,7 +277,7 @@ async function finishOnboarding(how: "done" | "skipped"): Promise<void> {
   paintOnboard(); // tira o pulso dos botões
   // Transição final (concluído ou pulado): o cartão fica mais alguns segundos deixando claro que acabou.
   const msg = how === "done" ? FINAL_MESSAGE : SKIPPED_MESSAGE;
-  onboardEl.hidden = false;
+  obCartao = true; pintarCartao();
   obCount.textContent = how === "done" ? "pronto" : "ignorado";
   obLead.hidden = true;
   obSkip.hidden = true;
@@ -263,7 +288,7 @@ async function finishOnboarding(how: "done" | "skipped"): Promise<void> {
     if (onboard !== null) return;
     void onboardLeave(how).then(() => {
       if (onboard !== null) return;
-      onboardEl.hidden = true; obSkip.hidden = false;
+      obCartao = false; pintarCartao(); obSkip.hidden = false;
       // Concluiu: volta aos Tutoriais com o próximo (o WhatsApp, para quem começa do zero) em destaque.
       if (how === "done") { ctx.tutNext = true; ctx.openPage(ctx.tutoriaisPage); }
     });
