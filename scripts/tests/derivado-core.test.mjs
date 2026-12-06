@@ -211,3 +211,24 @@ test("app estável de um derivado: o que a ficha recusa", () => {
   assert.match(erro({ ...est, windows: true }), /windows: o app estável ainda não sai para Windows/);
   assert.match(erro({ ...est, canal: "beta" }), /canal: "staging" \(a ficha do repositório\) ou "estavel"/);
 });
+
+// A ficha publicada do meu-bot-compartilhado-staging (Claude Code Compartilhado), como está no produto.json do
+// repositório dele: uma mudança no core não pode passar a recusá-la calada. É a primeira ficha de página única COM a
+// lista de máquinas (sem soEsteMac) e sem add-on.
+test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a do estável", () => {
+  const { fichaEstavelDe } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, paginaUnica: "modulos", modulos: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot numa página só, a de Módulos." };
+  const t = parseFichaExterna(ficha);
+  assert.equal(t.ok, true, t.erro);
+  const p = t.produto;
+  assert.deepEqual([p.nome, p.bundleId, p.canal, p.portaLocal, p.portaWsl, p.portaMcp], ["meu-bot-compartilhado-staging", "local.meu-bot-compartilhado.staging", "staging", 8870, 2370, 7870]);
+  assert.deepEqual([p.paginaUnica, p.abreEm, p.soEsteMac, p.windows, p.caps.modulos, p.addon], ["modulos", "modulos", false, true, "meu-bot-compartilhado", null]);
+  assert.equal(p.repoReleases, "diegofornalha/meu-bot-compartilhado-app");
+  assert.match(esquemaDe(p), ESQUEMA_RE);
+  // O estável sai da mesma ficha: o nome sem -staging, as portas do bloco, as mesmas páginas.
+  const e = parseFichaExterna(fichaEstavelDe(ficha));
+  assert.equal(e.ok, true, e.erro);
+  const s = e.produto;
+  assert.deepEqual([s.nome, s.bundleId, s.canal, s.portaLocal, s.portaWsl, s.portaMcp], ["meu-bot-compartilhado", "local.meu-bot-compartilhado", "estavel", 8871, 2371, 7871]);
+  assert.deepEqual([s.paginaUnica, s.abreEm, s.soEsteMac, s.caps.modulos, s.addon], ["modulos", "modulos", false, "meu-bot-compartilhado", null]);
+});

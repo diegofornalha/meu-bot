@@ -70,7 +70,7 @@ test("escolherWindows: o instalador x64 do meu-bot-staging na release de staging
 // Páginas de download por app: cada app de APPS_DO_SITE acha só os próprios arquivos, no repositório dele.
 const asset = (name) => ({ name, browser_download_url: `u/${name}`, size: 10 });
 test("APPS_DO_SITE: o nome do arquivo de um app não casa com o de outro (estável, staging e dedicado)", () => {
-  const nomes = { "meu-bot": "meu-bot-1.3.0-arm64.dmg", "meu-bot-staging": "meu-bot-staging-1.3.0-staging.5-arm64.dmg", "meu-bot-video": "meu-bot-video-1.3.0-arm64.zip", "meu-bot-video-staging": "meu-bot-video-staging-1.3.0-staging.5-arm64.zip" };
+  const nomes = { "meu-bot": "meu-bot-1.3.0-arm64.dmg", "meu-bot-staging": "meu-bot-staging-1.3.0-staging.5-arm64.dmg", "meu-bot-video": "meu-bot-video-1.3.0-arm64.zip", "meu-bot-video-staging": "meu-bot-video-staging-1.3.0-staging.5-arm64.zip", "meu-bot-compartilhado": "meu-bot-compartilhado-1.3.0-arm64.zip", "meu-bot-compartilhado-staging": "meu-bot-compartilhado-staging-1.3.0-staging.5-arm64.zip" };
   assert.deepEqual(APPS_DO_SITE.map((a) => a.slug).sort(), Object.keys(nomes).sort());
   for (const a of APPS_DO_SITE) for (const [slug, nome] of Object.entries(nomes)) assert.equal(a.re.test(nome), a.slug === slug, `${a.slug} × ${nome}`);
   // Nem com o admin, a assinatura ou o instalador do Windows.
@@ -78,6 +78,8 @@ test("APPS_DO_SITE: o nome do arquivo de um app não casa com o de outro (estáv
   // O derivado tem os dois apps, como o meu-bot, no repositório dele; o estável lê /releases/latest de lá.
   for (const s of ["meu-bot-video", "meu-bot-video-staging"]) assert.equal(appDoSite(s).repo, "diegofornalha/meu-bot-video-app");
   assert.deepEqual([appDoSite("meu-bot-video").canal, appDoSite("meu-bot-video-staging").canal], ["estavel", "staging"]);
+  for (const s of ["meu-bot-compartilhado", "meu-bot-compartilhado-staging"]) assert.equal(appDoSite(s).repo, "diegofornalha/meu-bot-compartilhado-app");
+  assert.deepEqual([appDoSite("meu-bot-compartilhado").canal, appDoSite("meu-bot-compartilhado-staging").canal], ["estavel", "staging"]);
   assert.equal(appDoSite("mac"), null); assert.equal(appDoSite("windows"), null);
 });
 

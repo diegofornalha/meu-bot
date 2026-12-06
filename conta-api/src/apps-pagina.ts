@@ -75,6 +75,39 @@ export const TEXTOS_DOS_APPS: Readonly<Record<string, TextoDoApp>> = {
       "<strong>Ligue o módulo Vídeos.</strong> O app abre na página Módulos; ligue o Vídeos e abra o Estúdio.",
     ],
   },
+  "meu-bot-compartilhado": {
+    titulo: "Baixar o meu-bot-compartilhado para Mac ou Windows",
+    descricao: "meu-bot-compartilhado para Mac com chip Apple e para Windows de 64 bits: o Claude Code Compartilhado (CCC), o meu-bot numa página só, a de Módulos.",
+    h1: "Baixar o meu-bot-compartilhado",
+    intro: [
+      "O meu-bot-compartilhado é o <strong>Claude Code Compartilhado (CCC)</strong>: o meu-bot numa página só, a de Módulos.",
+      "Esta é a <strong>versão estável</strong>, que sai junto com cada versão estável do meu-bot. Cada mudança chega antes na <a href=\"/meu-bot-compartilhado-staging\">versão de teste</a>, que fica instalada ao lado.",
+    ],
+    aviso: "<strong>Em construção, ainda de uso interno.</strong> O app já abre, mas os módulos dele ainda não foram publicados: a página Módulos diz que não há acesso a eles.",
+    foraDoGoogle: true,
+    precisa: [MAC, "A sua conta do meu-bot."],
+    instalar: [
+      "<strong>Abra o arquivo baixado</strong> e leve o meu-bot-compartilhado para a pasta Aplicativos.",
+      ABRIR("meu-bot-compartilhado"),
+      "<strong>Entre com a sua conta e escolha a máquina.</strong> O app abre a página Módulos dela.",
+    ],
+  },
+  "meu-bot-compartilhado-staging": {
+    titulo: "Baixar o meu-bot-compartilhado-staging para Mac ou Windows (versão de teste do meu-bot-compartilhado)",
+    descricao: "meu-bot-compartilhado-staging para Mac com chip Apple e para Windows de 64 bits: a versão de teste do Claude Code Compartilhado (CCC), o meu-bot numa página só, a de Módulos.",
+    h1: "Baixar o meu-bot-compartilhado-staging",
+    intro: [
+      "O meu-bot-compartilhado é o <strong>Claude Code Compartilhado (CCC)</strong>: o meu-bot numa página só, a de Módulos.",
+      "O meu-bot-compartilhado-staging é a versão de teste desse app: recebe cada mudança primeiro e fica instalado ao lado da <a href=\"/meu-bot-compartilhado\">versão estável</a>.",
+    ],
+    aviso: "<strong>Versão de teste, em construção e ainda de uso interno.</strong> O app já abre, mas os módulos dele ainda não foram publicados: a página Módulos diz que não há acesso a eles.",
+    precisa: [MAC, "A sua conta do meu-bot."],
+    instalar: [
+      "<strong>Abra o arquivo baixado</strong> e leve o meu-bot-compartilhado-staging para a pasta Aplicativos.",
+      ABRIR("meu-bot-compartilhado-staging"),
+      "<strong>Entre com a sua conta e escolha a máquina.</strong> O app abre a página Módulos dela.",
+    ],
+  },
 };
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
