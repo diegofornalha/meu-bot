@@ -42,10 +42,19 @@ export function assetDe(release: unknown, re: RegExp): DownloadMac | null {
 
 /** Numa resposta de /releases (mais nova primeiro), o asset de staging da primeira release que o tiver; rascunho fica fora. */
 export function escolherStaging(releases: unknown): DownloadMac | null { return primeiroAsset(releases, ASSET_RE.staging); }
-/** Numa resposta de /releases (mais nova primeiro), o asset do app na primeira release que o tiver; rascunho fica fora. */
+/**
+ * As releases da mais nova para a mais antiga, pela data de publicação. A lista do GitHub NÃO garante essa ordem: ele
+ * ordena pela data do commit da tag, e as releases de um app derivado apontam todas para o mesmo commit do repositório
+ * dele (em 6 dez 2026 a staging.11 vinha depois da staging.3, e o site entregava a staging.9). Sem data fica no fim.
+ */
+export function maisNovasPrimeiro(releases: readonly unknown[]): unknown[] {
+  const quando = (r: unknown): number => { const p = r !== null && typeof r === "object" ? (r as { published_at?: unknown }).published_at : null; const t = typeof p === "string" ? Date.parse(p) : NaN; return Number.isNaN(t) ? 0 : t; };
+  return [...releases].sort((a, b) => quando(b) - quando(a));
+}
+/** Numa resposta de /releases, o asset do app na release mais nova que o tiver; rascunho fica fora. */
 export function primeiroAsset(releases: unknown, re: RegExp): DownloadMac | null {
   if (!Array.isArray(releases)) return null;
-  for (const r of releases) {
+  for (const r of maisNovasPrimeiro(releases)) {
     if (r === null || typeof r !== "object" || (r as { draft?: unknown }).draft === true) continue;
     const d = assetDe(r, re);
     if (d !== null) return d;
@@ -125,7 +134,7 @@ const WINDOWS_RE = /^meu-bot-staging-(\d+\.\d+\.\d+-staging\.\d+)-x64-setup\.exe
 /** Numa resposta de /releases (mais nova primeiro), o instalador Windows da primeira release que o tiver; rascunho fica fora. */
 export function escolherWindows(releases: unknown, re: RegExp = WINDOWS_RE): DownloadMac | null {
   if (!Array.isArray(releases)) return null;
-  for (const r of releases) {
+  for (const r of maisNovasPrimeiro(releases)) {
     if (r === null || typeof r !== "object" || (r as { draft?: unknown }).draft === true) continue;
     const { assets, published_at } = r as { assets?: unknown; published_at?: unknown };
     if (!Array.isArray(assets)) continue;
