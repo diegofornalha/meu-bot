@@ -367,8 +367,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (ocupado === m.id) a.append(carregando(m.estado.ligado ? "Trabalhando na máquina…" : "Ligando na máquina…"));
     else if (m.estado.ligado) {
       if (m.desatualizado) a.append(btn("Atualizar", "btn-primary", () => { void acao(m.id, () => deps.api.modulosLigar(m.id)); }, !l.liberado || l.erroMaquina !== null));
-      const d = btn("Desligar", "btn-ghost", () => { /* armConfirm abaixo */ }, l.erroMaquina !== null);
-      deps.armConfirm(d, "Confirmar desligar?", () => { void acao(m.id, () => deps.api.modulosDesligar(m.id)); });
+      // O armConfirm é o clique: chamado ao desenhar, o botão nascia em "Confirmar desligar?" e o clique não fazia nada.
+      const d = btn("Desligar", "btn-ghost", () => { deps.armConfirm(d, "Confirmar desligar?", () => { void acao(m.id, () => deps.api.modulosDesligar(m.id)); }); }, l.erroMaquina !== null);
       a.append(d);
     } else {
       const faltam = m.credenciais.filter((cr) => !m.estado.preenchidas.includes(cr.chave));
