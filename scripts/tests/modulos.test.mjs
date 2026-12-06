@@ -50,7 +50,9 @@ test("backend: bloqueadas do turno.json viram a união dos módulos do perfil; o
   assert.deepEqual(a.bloqueadas.slice(0, 5), ["Bash", "Write", "Edit", "mcp__navegador__click", "Task"], "união na ordem dos módulos, sem repetir, sem padrão nem lixo");
   assert.equal(a.bloqueadas.length, 5 + 40, "cada módulo entra com no máximo 40 nomes");
   assert.ok(!a.bloqueadas.includes("Read") && !a.bloqueadas.includes("Glob") && !a.bloqueadas.includes("Grep"), "desligado, sem licença e campo torto não bloqueiam nada");
-  assert.deepEqual(mb.paraPerfil("whatsapp", ok, { base, conf }).bloqueadas, ["Task", "Write"], "só os módulos daquele perfil");
+  assert.deepEqual(a.bloqueadasRecusadas, ["claude-code: 7 de 12 não são nomes de ferramenta (nome inteiro, sem parênteses, vírgula ou espaço)", "torto: bloqueadas não é lista", "zz-grande: só os 40 primeiros de 60 valem"], "o que não valeu vai para o log, por módulo");
+  const w = mb.paraPerfil("whatsapp", ok, { base, conf });
+  assert.deepEqual([w.bloqueadas, w.bloqueadasRecusadas], [["Task", "Write"], []], "só os módulos daquele perfil; lista inteira não gera aviso");
   assert.deepEqual(mb.paraPerfil("agente", () => false, { base, conf }).bloqueadas, []);
   assert.deepEqual(mb.paraPerfil("agente", ok, { base: join(base, "nao-existe"), conf }).bloqueadas, []);
   // A lista do nível do WhatsApp e a do módulo vão juntas em --disallowedTools: um argumento só, separado por vírgula.
@@ -58,6 +60,10 @@ test("backend: bloqueadas do turno.json viram a união dos módulos do perfil; o
   assert.deepEqual(juntas, ["Bash", "BashOutput", "KillShell", "Task", "Write"]);
   assert.deepEqual(mb.unirBloqueadas([], undefined, "Bash", [null, "Edit"]), ["Edit"]);
   assert.ok(!/[\s()]/.test(juntas.join(",")));
+  // A união filtra pelo formato de nome: as listas do nível do WhatsApp têm de passar inteiras (um padrão posto lá sumiria calado).
+  const nivel = require("../../backend-colima/nivel-ferramentas.js");
+  for (const n of ["conversa", "consulta", "age"]) assert.deepEqual(mb.unirBloqueadas(nivel.ferramentasBloqueadas(n)), nivel.ferramentasBloqueadas(n), `nível ${n}`);
+  assert.ok(nivel.ferramentasBloqueadas("conversa").length > 0);
 });
 
 test("backend: o server.js une as bloqueadas do nível às dos módulos antes de chamar o Claude", () => {
@@ -68,6 +74,7 @@ test("backend: o server.js une as bloqueadas do nível às dos módulos antes de
   assert.ok(iModulos > 0 && iUniao > iModulos && iChamada > iUniao, "a união vem depois de paraPerfil e antes de runClaude");
   assert.match(src.slice(iChamada, iChamada + 400), /\bbloqueadas\b/);
   assert.match(src, /args\.push\('--disallowedTools', bloqueadas\.join\(','\)\)/);
+  assert.match(src, /bloqueadas recusadas no turno \$\{name\}: \$\{doModulo\.bloqueadasRecusadas\.join/, "o que foi recusado vai para o log");
 });
 
 test("estado: só os nomes das chaves saem da máquina; opções corrompidas viram vazio; versão compara", () => {

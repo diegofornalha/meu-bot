@@ -789,11 +789,13 @@ async function chatCompletions(req, res) {
       // O modelo sabe quem é (a pergunta "qual modelo é você?" não depende do que ele acha de si).
       // Módulos de produto (meu-bot-diego…) ligados para este perfil e liberados pela licença: regras, MCPs e o ajuste
       // de "ação" (mensagem que pede uma tarefa ganha mais passos e um adendo). Sem módulos, tudo como antes.
-      let doModulo = { mcp: {}, regras: [], acoes: [], bloqueadas: [], ids: [] };
+      let doModulo = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
       try { const lic = licenseView().license; doModulo = modulos.paraPerfil(name, (produto) => licenca.moduloOk(lic, produto)); } catch (e) { log(`módulos: ${e.message}`); }
       // Ferramentas fora do turno: as do nível (só o WhatsApp tem) mais as que os módulos deste perfil pedem
       // (turno.json `bloqueadas`), em qualquer perfil Claude. Vão juntas em --disallowedTools (runClaude).
       const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas);
+      // A lista é uma trava: o que o backend não aceitou dela aparece no log, para quem fez o módulo saber que não valeu.
+      if (doModulo.bloqueadasRecusadas.length > 0) log(`módulos: bloqueadas recusadas no turno ${name}: ${doModulo.bloqueadasRecusadas.join('; ')}`);
       const ultimaFala = [...messages].reverse().find((m) => m.role === 'user');
       const acao = modulos.ajusteDaAcao(doModulo.acoes, ultimaFala ? messageText(ultimaFala) : '');
       const regrasModulos = [...doModulo.regras, ...(acao && acao.adendo ? [acao.adendo] : [])].join('\n\n');

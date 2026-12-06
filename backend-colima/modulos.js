@@ -62,10 +62,11 @@ function regex(s) { try { return typeof s === 'string' && s.length <= 300 ? new 
  * Módulos ligados para `perfil`, já filtrados pela licença (`produtoOk(nome)`). Devolve
  * { mcp: {nome: config}, regras: [texto], acoes: [{ padroes: RegExp[], maxTurns, adendo }], bloqueadas: [nome], ids: [id] }.
  * `bloqueadas` é a união, sem repetição, do que cada módulo que entrou no turno pede (até MAX_BLOQUEADAS nomes por
- * módulo; o que não é nome de ferramenta fica de fora, como o resto do arquivo).
+ * módulo; o que não é nome de ferramenta fica de fora, como o resto do arquivo). Como a lista existe para restringir,
+ * o que ficou de fora não some calado: `bloqueadasRecusadas` traz uma linha por módulo ("<id>: …") para o log do turno.
  */
 function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF } = {}) {
-  const out = { mcp: {}, regras: [], acoes: [], bloqueadas: [], ids: [] };
+  const out = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
   let ids = [];
   try { ids = fs.readdirSync(base).filter((d) => ID_RE.test(d)).sort(); } catch (_) { return out; }
   for (const id of ids) {
@@ -84,7 +85,12 @@ function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF } = {}) {
     if (typeof t.regras === 'string' && /^[\w.-]+\.md$/.test(t.regras)) {
       try { const r = fs.readFileSync(path.join(dir, t.regras), 'utf8').trim(); if (r !== '') out.regras.push(r.slice(0, MAX_REGRAS)); } catch (_) { /* sem regras */ }
     }
-    if (Array.isArray(t.bloqueadas)) out.bloqueadas = unirBloqueadas(out.bloqueadas, t.bloqueadas.slice(0, MAX_BLOQUEADAS));
+    if (Array.isArray(t.bloqueadas)) {
+      const ruins = t.bloqueadas.filter((n) => !nomeDeFerramenta(n)).length;
+      if (ruins > 0) out.bloqueadasRecusadas.push(`${id}: ${ruins} de ${t.bloqueadas.length} não ${ruins === 1 ? 'é nome' : 'são nomes'} de ferramenta (nome inteiro, sem parênteses, vírgula ou espaço)`);
+      if (t.bloqueadas.length > MAX_BLOQUEADAS) out.bloqueadasRecusadas.push(`${id}: só os ${MAX_BLOQUEADAS} primeiros de ${t.bloqueadas.length} valem`);
+      out.bloqueadas = unirBloqueadas(out.bloqueadas, t.bloqueadas.slice(0, MAX_BLOQUEADAS));
+    } else if (t.bloqueadas !== undefined) out.bloqueadasRecusadas.push(`${id}: bloqueadas não é lista`);
     const a = t.acao;
     if (a !== null && typeof a === 'object' && Array.isArray(a.padroes)) {
       const padroes = a.padroes.map(regex).filter((r) => r !== null);
@@ -99,11 +105,13 @@ function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF } = {}) {
  * Junta listas de ferramentas bloqueadas (a do nível do WhatsApp e a dos módulos) numa só, sem repetição e só com
  * nomes de ferramenta válidos; a ordem é a de chegada. O que não é lista ou não é nome fica de fora.
  */
+const nomeDeFerramenta = (nome) => typeof nome === 'string' && FERRAMENTA_RE.test(nome);
+
 function unirBloqueadas(...listas) {
   const out = [];
   for (const lista of listas) {
     if (!Array.isArray(lista)) continue;
-    for (const nome of lista) if (typeof nome === 'string' && FERRAMENTA_RE.test(nome) && !out.includes(nome)) out.push(nome);
+    for (const nome of lista) if (nomeDeFerramenta(nome) && !out.includes(nome)) out.push(nome);
   }
   return out;
 }
