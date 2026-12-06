@@ -146,3 +146,16 @@ test("Windows por app: o instalador é <app>-<versão>-x64-setup.exe; o estável
   const doVideo = async (u) => { assert.match(String(u), /meu-bot-video-app\/releases\?per_page=30$/); return new Response(JSON.stringify([{ published_at: "2026-12-06T00:00:00Z", assets: [asset("meu-bot-video-staging-1.4.0-staging.2-x64-setup.exe")] }]), { status: 200 }); };
   for (const a of [video, appDoSite("meu-bot-video")]) assert.equal((await downloadWindowsDoApp(a, doVideo)).nome, "meu-bot-video-staging-1.4.0-staging.2-x64-setup.exe");
 });
+
+test("a release mais nova é a de publicação mais recente, não a primeira da lista do GitHub (Mac e Windows)", async () => {
+  const { primeiroAsset, escolherWindows, appDoSite } = await import("../dist/release-github.js");
+  const a = (name) => ({ name, browser_download_url: `u/${name}`, size: 1 });
+  const rel = (n, quando) => ({ published_at: quando, assets: [a(`meu-bot-compartilhado-staging-1.4.0-staging.${n}-arm64.zip`), a(`meu-bot-compartilhado-staging-1.4.0-staging.${n}-x64-setup.exe`), ...(n >= 10 ? [a(`meu-bot-compartilhado-staging-1.4.0-staging.${n}-arm64.dmg`)] : [])] });
+  // A ordem em que o GitHub devolveu em 6 dez 2026: 9, 3, 11, 10.
+  const lista = [rel(9, "2026-12-06T19:41:42Z"), rel(3, "2026-12-05T10:00:00Z"), rel(11, "2026-12-06T23:41:57Z"), rel(10, "2026-12-06T22:50:00Z")];
+  const app = appDoSite("meu-bot-compartilhado-staging");
+  assert.equal(primeiroAsset(lista, app.re).nome, "meu-bot-compartilhado-staging-1.4.0-staging.11-arm64.dmg");
+  assert.equal(escolherWindows(lista, app.windows).versao, "1.4.0-staging.11");
+  // Rascunho mais novo continua fora.
+  assert.equal(primeiroAsset([{ ...rel(12, "2026-12-07T00:00:00Z"), draft: true }, ...lista], app.re).versao, "1.4.0-staging.11");
+});
