@@ -56,6 +56,16 @@ const obStage = $<HTMLElement>("ob-mascots");
 const obRipple = $<HTMLElement>("ob-ripple");
 export const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let obMascots: SVGSVGElement[] = [];
+/**
+ * O cartão do onboarding (o passo atual ou a despedida) e os mascotes moram na tela inicial: com uma página na frente
+ * (Tutoriais, Módulos, Navegador…) saem da tela, e voltam quando ela fecha. Antes ficavam por cima da página.
+ */
+let obCartao = false; // há o que mostrar no cartão
+function pintarCartao(): void {
+  const coberto = ctx.pageActive !== null;
+  onboardEl.hidden = !obCartao || coberto;
+  obStage.hidden = obMascots.length === 0 || coberto;
+}
 
 /**
  * Entrada do onboarding (shot "capwords-splash"): o cartão chega com mola, os mascotes (os da abertura) deslizam das
@@ -66,7 +76,7 @@ function onboardEnter(): void {
   onboardEl.classList.remove("enter", "shrink"); void onboardEl.offsetWidth; onboardEl.classList.add("enter");
   setTimeout(() => onboardEl.classList.remove("enter"), 800);
   const tpl = $<HTMLTemplateElement>("intro-mascot-tpl");
-  obStage.replaceChildren(); obStage.hidden = false; obMascots = [];
+  obStage.replaceChildren(); obMascots = [];
   for (const m of planMascots(5, Math.random, 310, 150)) {
     const el = (tpl.content.firstElementChild as SVGSVGElement).cloneNode(true) as SVGSVGElement;
     el.classList.add("from-edge");
@@ -76,6 +86,7 @@ function onboardEnter(): void {
     obStage.append(el); obMascots.push(el);
     setTimeout(() => el.classList.add("in"), 30 + m.delayMs);
   }
+  pintarCartao();
 }
 
 /** Saída. "done": o cartão se dissolve encolhendo de leve, os mascotes se despedem junto e uma onda verde se abre do centro do cartão e se dissolve. "skipped": só dispensa os mascotes. */
@@ -98,6 +109,7 @@ export const restEl = $<HTMLElement>("rest");
 const rest = mountSnake($<HTMLCanvasElement>("rest-canvas"));
 const tabPlus = $<HTMLButtonElement>("tab-plus");
 export function syncRest(): void {
+  pintarCartao(); // toda troca de página passa por aqui
   tabPlus.hidden = ctx.tabs.size > 0; // a aba "+" só existe quando não há aba de conversa
   // Com alguma aba de página aberta (Navegador, Tutoriais…) a cobrinha não aparece: a última página vem para a frente.
   if (ctx.tabs.size === 0 && ctx.pageActive === null && !ctx.splitOnAny()) {
@@ -119,8 +131,8 @@ function paintOnboard(feedback?: Feedback): void {
   // O botão do passo atual pulsa em azul (e pode ser clicado); os outros ficam normais.
   const targets: Record<string, HTMLButtonElement> = { sidebar: ctx.sidebarBtn, palette: ctx.paletteBtn, settings: ctx.settingsBtn, new: ctx.newBtn };
   for (const [id, btn] of Object.entries(targets)) btn.classList.toggle("attention", step?.id === id);
-  if (onboard === null || step === undefined) { onboardEl.hidden = true; return; }
-  onboardEl.hidden = false;
+  if (onboard === null || step === undefined) { obCartao = false; pintarCartao(); return; }
+  obCartao = true; pintarCartao();
   // Número do passo em negrito e azul, para a mudança de passo ser percebida.
   obCount.replaceChildren(el("strong", "n", String(onboard.step + 1)), document.createTextNode(` de ${ONBOARD_STEPS.length}`));
   obLead.hidden = onboard.step !== 0; // o aviso de "leia e siga" só no primeiro passo
@@ -252,7 +264,7 @@ async function finishOnboarding(how: "done" | "skipped"): Promise<void> {
   paintOnboard(); // tira o pulso dos botões
   // Transição final (concluído ou pulado): o cartão fica mais alguns segundos deixando claro que acabou.
   const msg = how === "done" ? FINAL_MESSAGE : SKIPPED_MESSAGE;
-  onboardEl.hidden = false;
+  obCartao = true; pintarCartao();
   obCount.textContent = how === "done" ? "pronto" : "ignorado";
   obLead.hidden = true;
   obSkip.hidden = true;
@@ -263,7 +275,7 @@ async function finishOnboarding(how: "done" | "skipped"): Promise<void> {
     if (onboard !== null) return;
     void onboardLeave(how).then(() => {
       if (onboard !== null) return;
-      onboardEl.hidden = true; obSkip.hidden = false;
+      obCartao = false; pintarCartao(); obSkip.hidden = false;
       // Concluiu: volta aos Tutoriais com o próximo (o WhatsApp, para quem começa do zero) em destaque.
       if (how === "done") { ctx.tutNext = true; ctx.openPage(ctx.tutoriaisPage); }
     });
