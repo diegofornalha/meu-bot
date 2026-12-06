@@ -26,6 +26,21 @@ export interface TextoDoApp {
 const MAC = "Um Mac com chip Apple (M1 ou mais novo). Mac Intel ainda não.";
 const ABRIR = (nome: string): string => `<strong>Abra o ${nome}.</strong> O app é assinado com Developer ID e notarizado pela Apple: o macOS confere e abre.`;
 
+// O Claude Code Compartilhado (CCC): o que o app é vale igual na página do estável e na do de teste. Sem preço (a venda
+// ainda não está aberta) e sem prometer o que não existe: a assinatura é dita "em fase de teste".
+const CCC_RESUMO = "o Claude Code Compartilhado (CCC), o meu-bot que abre direto numa máquina compartilhada na nuvem, com o Claude Code já respondendo.";
+const CCC_INTRO: readonly string[] = [
+  "O meu-bot-compartilhado é o <strong>Claude Code Compartilhado (CCC)</strong>: o meu-bot, com a lateral, os tutoriais e a conversa, que abre direto numa <strong>máquina compartilhada na nuvem</strong>. Você não configura servidor nem escolhe máquina.",
+  "Nessa máquina o Claude Code já responde pela conta padrão do administrador. Você pode incluir as suas contas do Claude, que entram como reserva: o tutorial \"Mais contas do Claude\", dentro do app, mostra como.",
+  "O app é pago: uma assinatura mensal, sem teste grátis. Ela é feita dentro do app e libera sozinha depois do pagamento.",
+];
+const CCC_AVISO = "Ela ainda não está aberta ao público. Sem a assinatura, o app para na tela de assinar e a conversa fica fechada.";
+const CCC_PRECISA: readonly string[] = [MAC, "Uma conta Google, para entrar.", "A assinatura mensal do Claude Code Compartilhado, feita dentro do app."];
+const CCC_ENTRAR: readonly string[] = [
+  "<strong>Entre com a sua conta Google.</strong> O app abre o navegador para o login.",
+  "<strong>Assine dentro do app.</strong> O pagamento é no navegador. Depois dele o app libera sozinho e abre na máquina compartilhada.",
+];
+
 export const TEXTOS_DOS_APPS: Readonly<Record<string, TextoDoApp>> = {
   "meu-bot-staging": {
     titulo: "Baixar o meu-bot-staging para Mac ou Windows (versão de teste do meu-bot)",
@@ -77,35 +92,35 @@ export const TEXTOS_DOS_APPS: Readonly<Record<string, TextoDoApp>> = {
   },
   "meu-bot-compartilhado": {
     titulo: "Baixar o meu-bot-compartilhado para Mac ou Windows",
-    descricao: "meu-bot-compartilhado para Mac com chip Apple e para Windows de 64 bits: o Claude Code Compartilhado (CCC), o meu-bot numa página só, a de Módulos.",
+    descricao: `meu-bot-compartilhado para Mac com chip Apple e para Windows de 64 bits: ${CCC_RESUMO}`,
     h1: "Baixar o meu-bot-compartilhado",
     intro: [
-      "O meu-bot-compartilhado é o <strong>Claude Code Compartilhado (CCC)</strong>: o meu-bot numa página só, a de Módulos.",
-      "Esta é a <strong>versão estável</strong>, que sai junto com cada versão estável do meu-bot. Cada mudança chega antes na <a href=\"/meu-bot-compartilhado-staging\">versão de teste</a>, que fica instalada ao lado.",
+      ...CCC_INTRO,
+      "Esta é a página da <strong>versão estável</strong>, que sai junto com cada versão estável do meu-bot. Cada mudança chega antes na <a href=\"/meu-bot-compartilhado-staging\">versão de teste</a>, que fica instalada ao lado. Enquanto a estável deste app não sai, é a de teste que existe para baixar.",
     ],
-    aviso: "<strong>Em construção, ainda de uso interno.</strong> O app já abre, mas os módulos dele ainda não foram publicados: a página Módulos diz que não há acesso a eles.",
+    aviso: `<strong>Assinatura em fase de teste.</strong> ${CCC_AVISO}`,
     foraDoGoogle: true,
-    precisa: [MAC, "A sua conta do meu-bot."],
+    precisa: CCC_PRECISA,
     instalar: [
       "<strong>Abra o arquivo baixado</strong> e leve o meu-bot-compartilhado para a pasta Aplicativos.",
       ABRIR("meu-bot-compartilhado"),
-      "<strong>Entre com a sua conta e escolha a máquina.</strong> O app abre a página Módulos dela.",
+      ...CCC_ENTRAR,
     ],
   },
   "meu-bot-compartilhado-staging": {
     titulo: "Baixar o meu-bot-compartilhado-staging para Mac ou Windows (versão de teste do meu-bot-compartilhado)",
-    descricao: "meu-bot-compartilhado-staging para Mac com chip Apple e para Windows de 64 bits: a versão de teste do Claude Code Compartilhado (CCC), o meu-bot numa página só, a de Módulos.",
+    descricao: `meu-bot-compartilhado-staging para Mac com chip Apple e para Windows de 64 bits: a versão de teste do ${CCC_RESUMO.replace(/^o /, "")}`,
     h1: "Baixar o meu-bot-compartilhado-staging",
     intro: [
-      "O meu-bot-compartilhado é o <strong>Claude Code Compartilhado (CCC)</strong>: o meu-bot numa página só, a de Módulos.",
+      ...CCC_INTRO,
       "O meu-bot-compartilhado-staging é a versão de teste desse app: recebe cada mudança primeiro e fica instalado ao lado da <a href=\"/meu-bot-compartilhado\">versão estável</a>.",
     ],
-    aviso: "<strong>Versão de teste, em construção e ainda de uso interno.</strong> O app já abre, mas os módulos dele ainda não foram publicados: a página Módulos diz que não há acesso a eles.",
-    precisa: [MAC, "A sua conta do meu-bot."],
+    aviso: `<strong>Versão de teste, com a assinatura ainda em fase de teste.</strong> ${CCC_AVISO}`,
+    precisa: CCC_PRECISA,
     instalar: [
       "<strong>Abra o arquivo baixado</strong> e leve o meu-bot-compartilhado-staging para a pasta Aplicativos.",
       ABRIR("meu-bot-compartilhado-staging"),
-      "<strong>Entre com a sua conta e escolha a máquina.</strong> O app abre a página Módulos dela.",
+      ...CCC_ENTRAR,
     ],
   },
 };

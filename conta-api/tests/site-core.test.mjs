@@ -374,6 +374,19 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado" data-ev="baixar_app" data-app="meu-bot-compartilhado" data-plataforma="mac"'));
   assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado/windows" data-ev="baixar_app" data-app="meu-bot-compartilhado-staging" data-plataforma="windows"'), "no Windows, o estável oferece a versão de teste do próprio app");
   assert.ok(c.corpo.includes("Claude Code Compartilhado (CCC)") && c.corpo.includes('href="/meu-bot-compartilhado-staging"') && !/R\$/.test(c.corpo));
+  // O texto do CCC é o do produto de hoje, igual nas duas páginas: abre direto na máquina compartilhada, conta padrão do
+  // administrador com as contas próprias de reserva, assinatura mensal sem teste grátis e ainda fechada ao público, login
+  // pelo Google. Nada do texto antigo ("numa página só, a de Módulos", "em construção") e nada de preço.
+  const ct = await pedir("producao", "/meu-bot-compartilhado-staging");
+  for (const [nome, corpo] of [["estável", c.corpo], ["de teste", ct.corpo]]) {
+    for (const t of ["abre direto numa <strong>máquina compartilhada na nuvem</strong>", "Você não configura servidor nem escolhe máquina", "conta padrão do administrador", "entram como reserva", "Mais contas do Claude", "uma assinatura mensal, sem teste grátis", "libera sozinha depois do pagamento", "Ela ainda não está aberta ao público", "Entre com a sua conta Google", "Uma conta Google, para entrar."]) assert.ok(corpo.includes(t), `CCC ${nome}: falta "${t}"`);
+    for (const velho of [/numa página só/, /página Módulos/, /[Ee]m construção/, /escolha a máquina/, /R\$/, /—/]) assert.ok(!velho.test(corpo.slice(corpo.indexOf("<h1>"), corpo.indexOf("<h2>Atualizações"))), `CCC ${nome}: sobrou ${velho}`);
+    assert.ok(/<meta name="description" content="[^"]*máquina compartilhada na nuvem[^"]*">/.test(corpo), `CCC ${nome}: a descrição é a nova`);
+  }
+  // Sem release estável do app: a página não diz que ela existe. O texto manda à de teste, e a linha da versão (site.js)
+  // mostra o data-vazio quando /download/<app>.json responde 503.
+  assert.ok(c.corpo.includes("Enquanto a estável deste app não sai, é a de teste que existe para baixar.") && c.corpo.includes('data-vazio="A versão estável ainda não saiu: por enquanto, baixe a versão de teste."'));
+  assert.ok(c.corpo.includes("<strong>Assinatura em fase de teste.</strong>") && ct.corpo.includes("<strong>Versão de teste, com a assinatura ainda em fase de teste.</strong>"));
   // O modelo sozinho não é página, e app que não está na lista cai na 404 do site.
   for (const c of ["/site/app.html", "/meu-bot-inexistente"]) assert.equal((await pedir("producao", c)).status, 404, c);
   // O evento do botão é próprio: não conta como download do meu-bot.
