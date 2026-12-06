@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CLASSE_DUO_FECHADO, LIMITE_DUO_FECHADO, estadoDaLargura, mediaDuoFechado } from "../../dist/renderer/lib/dobra.js";
+import { CLASSE_DUO_FECHADO, LIMITE_DUO_FECHADO, estadoDaLargura, listaNaTelaDoDuo, mediaDuoFechado } from "../../dist/renderer/lib/dobra.js";
 
 const ler = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
@@ -33,4 +33,24 @@ test("janela da máquina: abre com 640 e encolhe até 360 (a tela do Duo fechado
 test("abrir o Duo com a lista na tela deixa a lista ao lado da conversa", () => {
   const r = ler("src/renderer/renderer.ts");
   assert.match(r, /sidebarEl\.hidden = !\(sidebarAutoHidden \|\| listaNaTela\);/);
+});
+
+test("Duo fechado: o ‹/Cmd+B alterna entre a lista e a conversa", () => {
+  assert.equal(listaNaTelaDoDuo(undefined, true, false), false, "lista na tela + conversa atrás: vai para a conversa");
+  assert.equal(listaNaTelaDoDuo(undefined, false, false), true, "conversa na tela: volta para a lista");
+  assert.equal(listaNaTelaDoDuo(true, true, false), true);
+  assert.equal(listaNaTelaDoDuo(false, true, false), false);
+});
+
+test("Duo fechado com nada na frente: a lista não sai da tela (nunca fica vazia)", () => {
+  assert.equal(listaNaTelaDoDuo(undefined, true, true), true, "‹ ou Cmd+B com a lista e nada atrás");
+  assert.equal(listaNaTelaDoDuo(false, true, true), true, "nem pedindo para esconder");
+  assert.equal(listaNaTelaDoDuo(undefined, false, true), true);
+});
+
+test("fechar a última aba no Duo fechado põe a lista na tela", () => {
+  const r = ler("src/renderer/renderer.ts");
+  assert.match(r, /listaNaTelaDoDuo\(force, !sidebarEl\.hidden, nadaNaFrente\(\)\)/);
+  const depois = r.slice(r.indexOf("function afterTabGone"), r.indexOf("async function closeTab"));
+  assert.match(depois, /CLASSE_DUO_FECHADO\) && pageActive === null\) mostrarListaNoDuo\(true\)/);
 });

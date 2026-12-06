@@ -16,3 +16,11 @@ export const estadoDaLargura = (w: number): EstadoDuo => (!Number.isFinite(w) ||
 
 /** A media query do mesmo corte, para o matchMedia do renderer (os dois nunca divergem). */
 export const mediaDuoFechado = `(max-width: ${LIMITE_DUO_FECHADO}px)`;
+
+/**
+ * No Duo fechado, o ‹ ou Cmd+B: a lista fica na tela (true) ou sai para a conversa/página (false). `pedido` é o
+ * `force` do toggle (undefined = alternar). Com nada na frente (nenhuma conversa nem página), a lista nunca sai: sem
+ * ela a tela ficaria vazia, sem caminho de volta.
+ */
+export const listaNaTelaDoDuo = (pedido: boolean | undefined, listaVisivel: boolean, nadaNaFrente: boolean): boolean =>
+  nadaNaFrente || (pedido ?? !listaVisivel);

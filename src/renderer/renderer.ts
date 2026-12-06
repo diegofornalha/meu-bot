@@ -2,7 +2,7 @@ import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, Na
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el } from "./lib/dom.js";
 import { icone, pintarIcones } from "./lib/icones.js";
-import { CLASSE_DUO_FECHADO, CLASSE_LISTA_NA_TELA, mediaDuoFechado } from "./lib/dobra.js";
+import { CLASSE_DUO_FECHADO, CLASSE_LISTA_NA_TELA, listaNaTelaDoDuo, mediaDuoFechado } from "./lib/dobra.js";
 import { deviceLine, licenseSummary } from "./lib/admin-view.js";
 import type { PageTab } from "./lib/pages-types.js";
 import { produtoSoDoApp } from "./lib/pagina-unica.js";
@@ -782,6 +782,8 @@ function afterTabGone(id: string): void {
   if (last !== undefined) { activate(last); return; }
   activeId = null;
   if (preencherEsquerda()) return;
+  // Duo fechado: fechou a última aba e nada ocupou a frente, então a tela é a lista (senão ficaria vazia).
+  if (document.body.classList.contains(CLASSE_DUO_FECHADO) && pageActive === null) mostrarListaNoDuo(true);
   inputEl.value = "";
   syncComposer();
   renderSidebar();
@@ -1272,7 +1274,7 @@ function fecharListaNoDuo(): void {
   if (duoFechado() && !sidebarEl.hidden) mostrarListaNoDuo(false);
 }
 function toggleSidebar(force?: boolean): void {
-  if (duoFechado()) { mostrarListaNoDuo(force ?? sidebarEl.hidden !== false); return; }
+  if (duoFechado()) { mostrarListaNoDuo(listaNaTelaDoDuo(force, !sidebarEl.hidden, nadaNaFrente())); return; }
   const hidden = force === undefined ? !sidebarEl.hidden : !force;
   sidebarEl.hidden = hidden;
   if (!hidden) {
