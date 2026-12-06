@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ehPerfilClaude, lerProvedores, matizDoModelo, modeloDeRecuo, modelosDaMaquina, nomeDeModeloValido, recuoDoTurno, rotuloDoModelo, serveDeReserva, tempoLimiteMs, trocaPendente } from "../../dist/shared/modelos.js";
+import { PERFIS_SO_DE_QUEM_ANUNCIA, ehPerfilClaude, lerProvedores, matizDoModelo, modeloDeRecuo, modelosDaMaquina, nomeDeModeloValido, perfilNoMenu, recuoDoTurno, rotuloDoModelo, serveDeReserva, tempoLimiteMs, trocaPendente } from "../../dist/shared/modelos.js";
 
 const CLAUDE = ["claudecode", "agente", "rene-dm", "rene"];
 const nomes = (l) => l.map((m) => m.nome);
@@ -105,4 +105,43 @@ test("nota de troca no recuo: o novo modelo fica sabendo de quem foram as respos
   assert.equal(trocaPendente("motor-x", "agente", { from: "agente", to: "motor-x" }, true), undefined);
   // Idem, mas o recuo é outro modelo: a origem continua sendo quem respondeu de fato.
   assert.deepEqual(trocaPendente("motor-x", "ollama-local", { from: "agente", to: "motor-x" }, true), { from: "agente", to: "ollama-local" });
+});
+
+test("modos do René: só no menu da máquina que os anuncia; a fixa do compartilhado e as outras não os mostram", () => {
+  // O que cada backend responde em GET /v1/models: o da grokbot-1 (backend-vm) tem os perfis do René; o das outras
+  // máquinas (backend-colima, o da meu-box-compartilhado inclusive) não.
+  const grokbot1 = ["claudecode", "rene", "rene-dm", "agente", "rene-buffer"];
+  const compartilhado = ["claudecode", "agente", "whatsapp", "ollama-local"];
+  assert.deepEqual([...PERFIS_SO_DE_QUEM_ANUNCIA], ["rene-dm", "rene"]);
+  const SIM = { mostrar: true, disponivel: true };
+  const NAO = { mostrar: false, disponivel: false };
+  for (const rene of PERFIS_SO_DE_QUEM_ANUNCIA) {
+    assert.deepEqual(perfilNoMenu(rene, grokbot1), SIM, `${rene} na grokbot-1`);
+    assert.deepEqual(perfilNoMenu(rene, compartilhado), NAO, `${rene} na meu-box-compartilhado`);
+    assert.deepEqual(perfilNoMenu(rene, ["claudecode", "agente"]), NAO, `${rene} noutra máquina`);
+    // Era por aqui que eles apareciam liberados: máquina que ainda não respondeu deixava tudo à mostra.
+    assert.deepEqual(perfilNoMenu(rene, []), NAO, `${rene} sem a sondagem`);
+    assert.deepEqual(perfilNoMenu(rene, compartilhado, "agente"), NAO, "a conversa em outro modo não os traz");
+  }
+  // Conversa e Agente existem em toda máquina: aparecem sempre; só ficam indisponíveis se a máquina respondeu sem eles.
+  for (const m of ["claudecode", "agente"]) {
+    assert.deepEqual(perfilNoMenu(m, grokbot1), SIM);
+    assert.deepEqual(perfilNoMenu(m, compartilhado), SIM);
+    assert.deepEqual(perfilNoMenu(m, []), SIM, "sem a sondagem, ficam liberados");
+  }
+  assert.deepEqual(perfilNoMenu("agente", ["claudecode"]), { mostrar: true, disponivel: false });
+});
+
+test("conversa já gravada num modo do René: o modo continua na lista dela, sem quebrar, e dá para trocar", () => {
+  const compartilhado = ["claudecode", "agente", "whatsapp"];
+  // A máquina respondeu sem ele: aparece como o modo atual, marcado indisponível (o turno recua pelo model_not_found).
+  assert.deepEqual(perfilNoMenu("rene", compartilhado, "rene"), { mostrar: true, disponivel: false });
+  assert.deepEqual(perfilNoMenu("rene-dm", compartilhado, "rene"), { mostrar: false, disponivel: false }, "só o da conversa, não o irmão");
+  // Ainda não se sabe o que a máquina tem: fica escolhido, sem alarme.
+  assert.deepEqual(perfilNoMenu("rene-dm", [], "rene-dm"), { mostrar: true, disponivel: true });
+  assert.deepEqual(perfilNoMenu("rene", ["claudecode", "rene", "agente"], "rene"), { mostrar: true, disponivel: true });
+  // O resto da conta de modelos não muda: continua perfil do Claude (conta e limites), com cor e recuo próprios.
+  assert.ok(ehPerfilClaude("rene") && ehPerfilClaude("rene-dm"));
+  assert.equal(modeloDeRecuo("rene", "agente"), "agente");
+  assert.equal(recuoDoTurno({ codigo: "model_not_found", modelo: "rene", padraoDaMaquina: "agente", parcial: "", cancelado: false, jaRecuou: false }), "agente");
 });

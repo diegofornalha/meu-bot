@@ -24,7 +24,7 @@ import { ID_INFO_TEXT, ID_INFO_TITLE, infoBalloon } from "./lib/info-balloon.js"
 import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
 import { REPLY_NOTE, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replyChoiceOf } from "./lib/whatsapp-resposta.js";
 import { GRUPOS_AVISO, GRUPOS_QUEM_NOTA, grupoAlvo, quemEscolhido } from "./lib/whatsapp-grupos.js";
-import { matizDoModelo, modelosDaMaquina, rotuloDoModelo } from "../shared/modelos.js";
+import { matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
 import { LEVEL_OPTIONS, OBJECTIVE_OPTIONS } from "./lib/objetivo.js";
 import { renderMarkdown } from "./lib/markdown.js";
 import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-modelos.js";
@@ -737,7 +737,7 @@ function syncModelos(): void {
   if (tab !== null) modelSelect.value = tab.model;
   paintModeButton();
 }
-/** Desabilita no <select> os modelos que o host não oferece; host nunca sondado deixa tudo liberado. */
+/** Esconde ou desabilita no <select> os modelos que o host não oferece (perfilNoMenu); host nunca sondado deixa liberados os de toda máquina. */
 function applyModelAvailability(select: HTMLSelectElement, host: string | null): void {
   syncProviderOptions(select, host);
   const avail = host === null ? undefined : hostModels.get(host);
@@ -750,8 +750,10 @@ function applyModelAvailability(select: HTMLSelectElement, host: string | null):
       opt.textContent = `${o.texto}${o.disponivel ? "" : SEM_MODO}`;
       continue;
     }
-    const off = avail !== undefined && avail.length > 0 && !avail.includes(opt.value);
-    opt.disabled = off;
+    // Os perfis que só algumas máquinas têm (os do René) só aparecem na janela da máquina que os anuncia.
+    const p = perfilNoMenu(opt.value, avail ?? [], active()?.model ?? null);
+    const off = !p.disponivel;
+    opt.hidden = !p.mostrar; opt.disabled = off;
     opt.textContent = `${opt.textContent?.replace(SEM_MODO_RE, "") ?? opt.value}${off ? SEM_MODO : ""}`;
   }
 }
@@ -1349,7 +1351,7 @@ function buildPaletteItems(): PaletteItem[] {
     add({ id: "a:close", kind: "action", label: "Fechar aba atual", detail: "Cmd+W" }, () => closeTab(cur.id));
     // Os mesmos modelos do menu de modos: os fixos e os provedores que a máquina informa (um que ela não tem mais fica de fora).
     for (const opt of modelSelect.options) {
-      if (opt.dataset["provedor"] !== undefined && opt.disabled) continue;
+      if (opt.hidden || (opt.dataset["provedor"] !== undefined && opt.disabled)) continue;
       const m = opt.value;
       add({ id: `a:model:${m}`, kind: "action", label: `Usar modelo ${rotuloDoModelo(m, account?.providers ?? null)} nesta conversa`, ...(rotuloDoModelo(m, account?.providers ?? null) !== m ? { keywords: [m] } : {}) }, () => { if (cur.model !== m && !prefersReducedMotion) showModeToast(m); setTabModel(cur, m); void window.meuBot.setConversationModel(cur.id, m); });
     }
