@@ -42,7 +42,7 @@ export interface ModulosPageDeps {
   temProdutos(): boolean;
   crm: { estado(): CrmCartaoEstado; atualizar(): Promise<void>; instalar(): Promise<void>; abrirNoGmail(): void; configurar(): void } | null;
   /**
-   * App de página única com produto de módulos fixo (lib/pagina-unica.ts, produtoSoDoApp): a página mostra só os
+   * App de página única ou de máquina fixa, com produto de módulos fixo (lib/pagina-unica.ts, produtoSoDoApp): a página mostra só os
    * módulos dele (quem monta passa `crm: null`, sem o "Já incluído"). null = todos os produtos da máquina.
    */
   soDoProduto: string | null;
