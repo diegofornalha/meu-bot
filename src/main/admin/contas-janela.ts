@@ -8,7 +8,7 @@ import { BrowserWindow, screen } from "electron";
 import path from "node:path";
 import { handleAdmin } from "../ipc/registry";
 import { caps } from "../app/variant";
-import { backgroundColor, MIN_WINDOW_WIDTH, openMainWindow } from "../app/windows";
+import { backgroundColor, LARGURA_PADRAO_JANELA, openMainWindow } from "../app/windows";
 import { pessoasParaContas } from "./support-admin";
 import { pickerBounds } from "../maquina/picker";
 import { posicaoNoCanto } from "../app/janela-core";
@@ -70,7 +70,7 @@ export function showContas(): void {
   const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const seletor = pickerBounds();
   const win = new BrowserWindow({
-    ...posicaoNoCanto(area, MIN_WINDOW_WIDTH, seletor === null ? [] : [seletor]), minWidth: 560, minHeight: 420, resizable: true,
+    ...posicaoNoCanto(area, LARGURA_PADRAO_JANELA, seletor === null ? [] : [seletor]), minWidth: 560, minHeight: 420, resizable: true,
     title: `${caps().nome} · Contas`,
     titleBarStyle: "hiddenInset",
     backgroundColor: backgroundColor(),

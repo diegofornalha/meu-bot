@@ -101,6 +101,7 @@ export function activatePage(page: PageTab): void {
   ctx.renderSidebar();
   ctx.syncRest();
   ctx.paintGuideTargets();
+  ctx.fecharListaNoDuo();
 }
 
 /** Uma conversa tomou a frente: a página vai para trás (a aba continua aberta). */

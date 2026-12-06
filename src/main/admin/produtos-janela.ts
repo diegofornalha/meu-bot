@@ -11,7 +11,7 @@ import type { ProdutosCatalogo } from "../../shared/ipc";
 import { handleAdmin } from "../ipc/registry";
 import { ADDONS, PRODUTOS } from "../app/variant-core";
 import { caps } from "../app/variant";
-import { backgroundColor, MIN_WINDOW_WIDTH } from "../app/windows";
+import { backgroundColor, LARGURA_PADRAO_JANELA } from "../app/windows";
 import { pickerBounds } from "../maquina/picker";
 import { posicaoNoCanto } from "../app/janela-core";
 import { exportProduto, listProdutos, removeProduto, saveProduto } from "./produtos";
@@ -56,7 +56,7 @@ export function showProdutos(): void {
   // Colada à direita como o seletor; com o seletor no canto, à esquerda dele.
   const seletor = pickerBounds();
   const win = new BrowserWindow({
-    ...posicaoNoCanto(area, MIN_WINDOW_WIDTH, seletor === null ? [] : [seletor]), minWidth: 460, minHeight: 420, resizable: true,
+    ...posicaoNoCanto(area, LARGURA_PADRAO_JANELA, seletor === null ? [] : [seletor]), minWidth: 460, minHeight: 420, resizable: true,
     title: `${caps().nome} · Produtos`,
     titleBarStyle: "hiddenInset",
     backgroundColor: backgroundColor(),

@@ -33,8 +33,12 @@ dialog h3 { margin: 8px 0 0; font-size: 14px; }
 dialog textarea { font: inherit; font-size: 13px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); resize: vertical; }
 .count { font-size: 11px; color: var(--muted); float: right; }
 .body { display: flex; min-height: 0; position: relative; margin: 0 var(--s-1); border: 1px solid var(--line); border-radius: var(--r-4); overflow: hidden; background: var(--bg); }
-/* Janela estreita: a lateral some sozinha (renderer) e Cmd+B a mostra por cima do conteúdo até o clique fora. */
-body.narrow .sidebar.peek:not([hidden]) { position: absolute; inset: 0 auto 0 0; z-index: 40; box-shadow: 6px 0 18px rgba(0, 0, 0, 0.18); }
+/* Duo fechado ("iPhone Duo first", lib/dobra.ts): uma coluna. A lista é uma tela inteira no lugar da conversa; enquanto
+ * ela está na tela, a barra de escrever e a linha de contexto (fora da .body) saem junto. O ☰ vira ‹ (voltar à lista). */
+body.duo-fechado .sidebar.peek:not([hidden]) { position: absolute; inset: 0; width: auto; z-index: 40; border-right: 0; }
+body.duo-fechado.lista-na-tela .composer, body.duo-fechado.lista-na-tela .composer-mini, body.duo-fechado.lista-na-tela .ctx-line { display: none; }
+.tabs-menu .ic-voltar, body.duo-fechado .tabs-menu .ic-lista { display: none; }
+body.duo-fechado .tabs-menu .ic-voltar { display: contents; }
 .content { flex: 1; min-width: 0; display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 0 0; min-height: 0; }
 .content > .tabs-row { grid-column: 1 / -1; }
 /* Modo dividido: #panels vira um grid (o que está na frente | divisor | colunas); nada muda de lugar no DOM. */
