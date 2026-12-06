@@ -727,6 +727,8 @@ body.topbar-hidden .topbar { display: none; }
 .model-select[hidden] { display: none; }
 /* Círculo com o mascote na cor do modo; o nome fica no title, no menu e no toast ao trocar. */
 .mode-btn { font: inherit; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 2px solid hsl(var(--hue, 220) 70% 55%); background: var(--bg); color: var(--fg); cursor: pointer; transition: border-color .15s ease, transform .15s ease; }
+/* O `display` acima ganharia do `hidden`: sem isto, o botão da lista do WhatsApp aparecia mesmo em máquina (ou app) sem WhatsApp. */
+.mode-btn[hidden] { display: none; }
 .mode-btn:hover { border-color: var(--accent); transform: scale(1.06); }
 .mode-btn:disabled { opacity: .5; cursor: default; transform: none; }
 .mode-icon { display: flex; }
