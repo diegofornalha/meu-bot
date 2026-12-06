@@ -302,3 +302,29 @@ test("ficha de derivado: tutoriais é a lista dos tutoriais que o app mostra (nu
   // O app de uma página só não tem a página Tutoriais.
   assert.match(erro({ ...FICHA, paginaUnica: "modulos", tutoriais: ["claude-login"] }), /^tutoriais: não combina com paginaUnica/);
 });
+
+test("ficha de derivado: ponteLocal liga a ponte para este computador, só com máquina fixa e só no macOS", () => {
+  assert.equal(parseFichaExterna(FICHA).produto.ponteLocal, false);
+  for (const p of PRODUTOS) { assert.equal(p.ponteLocal, false, p.nome); const c = capsFor(p.variant, "1.0.0"); assert.deepEqual([c.ponteLocal, c.ponteLocalPedida], [false, false], p.nome); }
+  const { abreEm: _a, ...semAbrir } = FICHA;
+  const comMaquina = { ...semAbrir, maquinaFixa: "meu-box-compartilhado" };
+  assert.equal(parseFichaExterna({ ...comMaquina, ponteLocal: false }).produto.ponteLocal, false);
+  const r = parseFichaExterna({ ...comMaquina, ponteLocal: true });
+  assert.equal(r.ok, true, r.erro);
+  assert.equal(r.produto.ponteLocal, true);
+  registrarDerivado(r.produto);
+  try {
+    // No Mac a ponte pode ligar; no Windows (e no Linux) a ficha vale, a ponte fica desligada e a janela sabe que foi pedida.
+    assert.deepEqual([capsFor("derivado", "1.0.0", "darwin").ponteLocal, capsFor("derivado", "1.0.0", "darwin").ponteLocalPedida], [true, true]);
+    assert.deepEqual([capsFor("derivado", "1.0.0").ponteLocal, capsFor("derivado", "1.0.0").ponteLocalPedida], [true, true], "sem dizer a plataforma é o macOS");
+    for (const plataforma of ["win32", "linux"]) assert.deepEqual([capsFor("derivado", "1.0.0", plataforma).ponteLocal, capsFor("derivado", "1.0.0", plataforma).ponteLocalPedida], [false, true], plataforma);
+  } finally { registrarDerivado(null); }
+  for (const ruim of ["sim", 1, [], {}]) assert.match(erro({ ...comMaquina, ponteLocal: ruim }), /^ponteLocal: true ou false$/, JSON.stringify(ruim));
+  assert.match(erro({ ...FICHA, ponteLocal: true }), /^ponteLocal: pede maquinaFixa/);
+  assert.match(erro({ ...semAbrir, soEsteMac: true, ponteLocal: true }), /^ponteLocal: pede maquinaFixa/);
+  assert.match(erro({ ...comMaquina, modulos: "meu-bot-vendas", paginaUnica: "modulos", ponteLocal: true }), /^ponteLocal: não combina com paginaUnica/);
+  // O estável gerado da ficha de teste leva a ponte junto.
+  const { fichaEstavelDe } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+  const est = parseFichaExterna(fichaEstavelDe({ ...comMaquina, ponteLocal: true, estavel: { portaLocal: 8841, portaWsl: 2341, portaMcp: 7841 } }));
+  assert.equal(est.ok, true, est.erro); assert.equal(est.produto.ponteLocal, true);
+});
