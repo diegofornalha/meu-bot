@@ -6,6 +6,8 @@
 //
 //   node scripts/release-derivados.mjs                 a versão é a da tag staging que aponta para o HEAD
 //   node scripts/release-derivados.mjs --versao 1.2.3-staging.9
+//   node scripts/release-derivados.mjs --estavel       o app ESTÁVEL de cada derivado que tem o bloco "estavel" na ficha,
+//                                                      na versão da tag vX.Y.Z que aponta para o HEAD (a promoção do core)
 //   node scripts/release-derivados.mjs --conferir      diz o que publicaria; não empacota, não pede a chave, não publica
 //   node scripts/release-derivados.mjs --so dono/repo  só um da lista
 //
@@ -28,10 +30,15 @@ import { join } from "node:path";
 import { identidadeDeveloperId } from "./assinatura.mjs";
 import { lerChavePrincipal } from "./chave-release.mjs";
 import { notarizar } from "./notarizar.mjs";
-import { argsReleaseDerivado, arquivosDoDerivado, passosWindowsDoDerivado, notasDoDerivado, parseDerivados, PASTA_DE_CODIGO, precisaDaChave, recusaCommitDoDerivado, recusaDerivado, recusaSemDeveloperId, versaoDasTags, versaoStagingValida } from "./release-core.mjs";
+// Lida do core compilado só na hora de usar: num worktree recém-criado o dist/ nasce mais abaixo, antes da primeira ficha.
+const fichaEstavelDe = (ficha) => createRequire(import.meta.url)("../dist/main/app/variant-core.js").fichaEstavelDe(ficha);
+import { argsReleaseDerivado, arquivosDoDerivado, passosWindowsDoDerivado, notasDoDerivado, parseDerivados, PASTA_DE_CODIGO, precisaDaChave, recusaCommitDoDerivado, recusaDerivado, recusaSemDeveloperId, versaoDasTags, versaoEstavelDasTags, versaoEstavelValida, versaoStagingValida } from "./release-core.mjs";
 
 const arg = (nome) => { const i = process.argv.indexOf(nome); return i >= 0 ? process.argv[i + 1] : undefined; };
 const conferir = process.argv.includes("--conferir");
+// O canal desta rodada: o app de teste de cada derivado (padrão), ou o estável dos que têm o bloco "estavel" na ficha.
+const estavel = process.argv.includes("--estavel");
+const canal = estavel ? "estavel" : "staging";
 const so = arg("--so");
 const LISTA = process.env.MEU_BOT_DERIVADOS ?? join(homedir(), "Library", "Application Support", "meu-bot-release", "derivados.json");
 const step = (t) => console.log(`\n▶ ${t}`);
@@ -46,15 +53,19 @@ if (lista.erro !== undefined) { console.error(`✗ ${LISTA}: ${lista.erro}`); pr
 const itens = lista.itens.filter((d) => so === undefined || d.repo.toLowerCase() === so.toLowerCase());
 if (itens.length === 0) { console.log(so === undefined ? `sem derivados em ${LISTA}: nada a publicar` : `${so} não está em ${LISTA}`); process.exit(so === undefined ? 0 : 64); }
 
-const versao = arg("--versao") ?? versaoDasTags((shOu("git", ["tag", "--points-at", "HEAD"]) ?? "").split("\n"));
-if (!versaoStagingValida(versao)) { console.error("✗ sem versão staging: o HEAD não tem tag vX.Y.Z-staging.N (rode depois da release staging do core) nem veio --versao"); process.exit(64); }
+const tagsNoHead = (shOu("git", ["tag", "--points-at", "HEAD"]) ?? "").split("\n");
+const versao = arg("--versao") ?? (estavel ? versaoEstavelDasTags(tagsNoHead) : versaoDasTags(tagsNoHead));
+if (!estavel && !versaoStagingValida(versao)) { console.error("✗ sem versão staging: o HEAD não tem tag vX.Y.Z-staging.N (rode depois da release staging do core) nem veio --versao"); process.exit(64); }
+if (estavel && !versaoEstavelValida(versao)) { console.error("✗ sem versão estável: o HEAD não tem tag vX.Y.Z (rode depois da promoção do core, no commit dela) nem veio --versao X.Y.Z"); process.exit(64); }
+// O estável de um derivado é o core promovido com a ficha dele: só sai do commit que o core publicou como vX.Y.Z.
+if (estavel && !conferir && !tagsNoHead.map((t) => t.trim()).includes(`v${versao}`)) { console.error(`✗ o HEAD não é o commit da v${versao} do core: o estável de um derivado só sai de lá (git checkout v${versao})`); process.exit(64); }
 const tag = `v${versao}`;
 const commitCore = shOu("git", ["rev-parse", "--short", "HEAD"]) ?? "?";
 const arch = process.arch === "arm64" ? "arm64" : "x64";
 
 /** A ficha do derivado, lida num processo à parte: uma ficha recusada sai com 64 lá, sem derrubar os outros. */
-function lerFicha(pasta) {
-  const r = spawnSync(process.execPath, ["--input-type=module", "-e", `const { derivadoFromArgv } = await import(${JSON.stringify(new URL("./produtos.mjs", import.meta.url).href)}); process.stdout.write(JSON.stringify(derivadoFromArgv(["", "", "--produto", ${JSON.stringify(pasta)}])));`], { encoding: "utf8" });
+function lerFicha(pasta, doCanal = "staging") {
+  const r = spawnSync(process.execPath, ["--input-type=module", "-e", `const { derivadoFromArgv } = await import(${JSON.stringify(new URL("./produtos.mjs", import.meta.url).href)}); process.stdout.write(JSON.stringify(derivadoFromArgv(["", "", "--produto", ${JSON.stringify(pasta)}, "--canal", ${JSON.stringify(doCanal)}])));`], { encoding: "utf8" });
   if (r.status !== 0) throw new Error((r.stderr || "ficha ilegível").trim().replace(/^✗ /, ""));
   return JSON.parse(r.stdout);
 }
@@ -74,8 +85,11 @@ function preparar({ repo, pasta, commit }) {
   // Derivado com código próprio só sai do commit que o dono deste Mac aprovou (recusaCommitDoDerivado).
   const semAprovacao = recusaCommitDoDerivado({ repo, temCodigo: existsSync(join(pasta, PASTA_DE_CODIGO)), commitAprovado: commit, commitAtual: commitDerivado });
   if (semAprovacao !== null) throw new Error(semAprovacao);
-  const produto = lerFicha(pasta);
-  const recusa = recusaDerivado(produto, repo);
+  // A ficha do repositório (a do app de teste) sempre passa primeiro: é ela que diz se o produto tem app estável.
+  const deTeste = lerFicha(pasta);
+  if (estavel && fichaEstavelDe(deTeste.ficha) === null) { console.log(`  ${deTeste.nome} não tem app estável (sem o bloco "estavel" na ficha): pulado`); return null; }
+  const produto = estavel ? lerFicha(pasta, "estavel") : deTeste;
+  const recusa = recusaDerivado(produto, repo, canal);
   if (recusa !== null) throw new Error(recusa);
   if (shOu("gh", ["release", "view", tag, "-R", repo, "--json", "tagName", "-q", ".tagName"]) === tag) { console.log(`  ${produto.nome} ${versao} já está em ${repo}: em dia`); return null; }
   console.log(`  ${conferir ? "publicaria" : "falta publicar"} ${produto.nome} ${versao} em ${repo} (ficha do commit ${commitDerivado.slice(0, 12)}, core ${commitCore})`);
@@ -93,7 +107,8 @@ function publicar({ repo, pasta, produto, commitDerivado }, chave) {
   };
   step(`empacotando ${produto.nome} ${versao}`);
   if (!rodar("npm", ["run", "build"]) || !rodar("npm", ["run", "build:extensao"])) throw new Error("o build do core falhou");
-  if (!rodar("node", ["scripts/package.mjs", "--produto", pasta, "--versao", versao]) || !rodar("node", ["scripts/fuses.mjs", "--produto", pasta, "--no-install"])) throw new Error("o empacotamento falhou");
+  const alvo = ["--produto", pasta, ...(estavel ? ["--canal", "estavel"] : [])];
+  if (!rodar("node", ["scripts/package.mjs", ...alvo, "--versao", versao]) || !rodar("node", ["scripts/fuses.mjs", ...alvo, "--no-install"])) throw new Error("o empacotamento falhou");
   const app = join("out", `${produto.nome}-darwin-${arch}`, `${produto.nome}.app`);
   if (!existsSync(app)) throw new Error(`não achei ${app}`);
   // Windows (ficha com "windows": true): o instalador sai na mesma release, com a mesma versão e a mesma chave. Vem
@@ -115,7 +130,7 @@ function publicar({ repo, pasta, produto, commitDerivado }, chave) {
   const notasArquivo = join("out", `notas-${produto.nome}-${tag}.md`);
   writeFileSync(notasArquivo, notasDoDerivado({ nome: produto.nome, versao, commitCore, commitDerivado: commitDerivado.slice(0, 12) }));
   step(`publicando ${tag} em ${repo}`);
-  execFileSync("gh", argsReleaseDerivado({ tag, repo, arquivos, titulo: `${produto.nome} ${versao}`, notasArquivo, commitDerivado }), { stdio: "inherit" });
+  execFileSync("gh", argsReleaseDerivado({ tag, repo, arquivos, titulo: `${produto.nome} ${versao}`, notasArquivo, commitDerivado, estavel }), { stdio: "inherit" });
   console.log(`✓ ${produto.nome} ${versao} publicado em ${repo}`);
 }
 

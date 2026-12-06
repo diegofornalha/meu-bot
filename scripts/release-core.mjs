@@ -567,10 +567,10 @@ export function parseDerivados(raw) {
  * Por que a ficha de um derivado não pode ser publicada em `repo`, ou null. O app procura as atualizações no
  * repositório que a ficha diz (`releases`): publicar noutro lugar deixaria os instalados sem atualização, calados.
  */
-export function recusaDerivado(produto, repo) {
+export function recusaDerivado(produto, repo, canal = "staging") {
   if (produto.repoReleases === null || produto.repoReleases === undefined) return `a ficha de ${produto.nome} não diz onde saem as releases: ponha "releases": "${repo}" no produto.json`;
   if (produto.repoReleases.toLowerCase() !== repo.toLowerCase()) return `a ficha de ${produto.nome} manda procurar as releases em ${produto.repoReleases}, e a lista deste Mac publica em ${repo}`;
-  if (produto.canal !== "staging") return `${produto.nome} não é do canal staging: a release automática de derivados só publica o canal de teste`;
+  if (produto.canal !== canal) return `${produto.nome} é do canal ${produto.canal}, e esta release é do canal ${canal}`;
   return null;
 }
 /** Pasta do repositório de um derivado onde mora o código próprio dele (páginas de extensão); a ficha e o ícone não são código. */
@@ -595,12 +595,23 @@ export function versaoDasTags(tagsNoHead) {
   for (const t of tagsNoHead) { const m = STAGING.exec(t.trim()); if (m !== null && (melhor === null || Number(m[2]) > melhor.n)) melhor = { v: t.trim().slice(1), n: Number(m[2]) }; }
   return melhor === null ? null : melhor.v;
 }
+/** A versão estável de um derivado é a do core promovido: `X.Y.Z`, sem sufixo. */
+export const versaoEstavelValida = (v) => typeof v === "string" && /^\d+\.\d+\.\d+$/.test(v);
+/** A versão estável das tags que apontam para o commit de onde se empacota (`vX.Y.Z`, a que a promoção do core criou); null sem nenhuma. */
+export function versaoEstavelDasTags(tagsNoHead) {
+  for (const t of tagsNoHead) { const m = /^v(\d+\.\d+\.\d+)$/.exec(t.trim()); if (m !== null) return m[1]; }
+  return null;
+}
 /** As notas da release de um derivado: de qual core e de qual commit do derivado ela saiu (o que mudou está no core). */
 export const notasDoDerivado = ({ nome, versao, commitCore, commitDerivado }) =>
   `${nome} ${versao}, feito do meu-bot ${versao} (core ${commitCore}) e da ficha deste repositório (${commitDerivado}).\n\nO que mudou no app está nas notas do meu-bot: https://github.com/diegofornalha/meu-bot/releases/tag/v${versao}\n`;
-/** Os argumentos do `gh release create` de um derivado: sempre com `-R` (o repositório dele), pre-release e o commit do derivado como alvo da tag. */
-export const argsReleaseDerivado = ({ tag, repo, arquivos, titulo, notasArquivo, commitDerivado }) =>
-  ["release", "create", tag, ...arquivos, "-R", repo, "--title", titulo, "--notes-file", notasArquivo, "--prerelease", "--target", commitDerivado];
+/**
+ * Os argumentos do `gh release create` de um derivado: sempre com `-R` (o repositório dele) e o commit do derivado como
+ * alvo da tag. O app de teste sai como pre-release; o estável, como a release mais nova do repositório (`--latest`): é
+ * em /releases/latest que o atualizador do estável procura, e o de teste só olha as pre-releases.
+ */
+export const argsReleaseDerivado = ({ tag, repo, arquivos, titulo, notasArquivo, commitDerivado, estavel = false }) =>
+  ["release", "create", tag, ...arquivos, "-R", repo, "--title", titulo, "--notes-file", notasArquivo, estavel ? "--latest" : "--prerelease", "--target", commitDerivado];
 
 /**
  * Os arquivos da release de um derivado numa versão, pelo nome (sem pasta): o zip do Mac, o instalador do Windows quando

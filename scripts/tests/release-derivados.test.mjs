@@ -116,3 +116,21 @@ test("arquivos da release de um derivado: zip e .sig; com windows, o instalador 
   assert.ok(passos[0].includes("win32") && passos[1].includes("win32"));
   for (const i of [0, 2]) assert.equal(passos[i][passos[i].indexOf("--versao") + 1], base.versao);
 });
+
+test("release estável de um derivado: versão X.Y.Z da tag do core, release mais nova do repositório, canal conferido", async () => {
+  const { versaoEstavelValida, versaoEstavelDasTags, argsReleaseDerivado, recusaDerivado } = await import("../release-core.mjs");
+  assert.equal(versaoEstavelValida("1.4.0"), true);
+  for (const v of ["1.4.0-staging.2", "v1.4.0", "1.4", "", null]) assert.equal(versaoEstavelValida(v), false, String(v));
+  assert.equal(versaoEstavelDasTags(["v1.4.0-staging.3", "v1.4.0", ""]), "1.4.0");
+  assert.equal(versaoEstavelDasTags(["v1.4.0-staging.3"]), null, "só staging: este commit não foi promovido");
+  const base = { tag: "v1.4.0", repo: "diegofornalha/meu-bot-vendas-app", arquivos: ["out/a.zip", "out/a.zip.sig"], titulo: "meu-bot-vendas 1.4.0", notasArquivo: "out/n.md", commitDerivado: "abc" };
+  const e = argsReleaseDerivado({ ...base, estavel: true });
+  assert.ok(e.includes("--latest") && !e.includes("--prerelease"), "o estável é a release mais nova: o atualizador dele lê /releases/latest");
+  const t = argsReleaseDerivado(base);
+  assert.ok(t.includes("--prerelease") && !t.includes("--latest"), "o de teste nunca vira a release mais nova");
+  // Cada rodada publica um canal: produto do outro canal é recusado.
+  const p = { nome: "meu-bot-vendas", canal: "estavel", repoReleases: "diegofornalha/meu-bot-vendas-app" };
+  assert.equal(recusaDerivado(p, "diegofornalha/meu-bot-vendas-app", "estavel"), null);
+  assert.match(recusaDerivado(p, "diegofornalha/meu-bot-vendas-app"), /é do canal estavel, e esta release é do canal staging/);
+  assert.match(recusaDerivado({ ...p, canal: "staging" }, "diegofornalha/meu-bot-vendas-app", "estavel"), /é do canal staging, e esta release é do canal estavel/);
+});

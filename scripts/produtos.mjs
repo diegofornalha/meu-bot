@@ -9,14 +9,15 @@ import { conferirCodigo } from "./derivado-codigo.mjs";
 
 const DIST = new URL("../dist/main/app/variant-core.js", import.meta.url);
 if (!existsSync(DIST)) { console.error("✗ falta dist/main/app/variant-core.js: rode `npm run build:main` antes"); process.exit(1); }
-const { PRODUTOS, esquemaDe, parseFichaExterna, FICHA_EMBUTIDA } = createRequire(import.meta.url)("../dist/main/app/variant-core.js");
+const { PRODUTOS, esquemaDe, parseFichaExterna, fichaEstavelDe, FICHA_EMBUTIDA } = createRequire(import.meta.url)("../dist/main/app/variant-core.js");
 export { PRODUTOS, esquemaDe, FICHA_EMBUTIDA };
 
 /**
  * `--produto <pasta>`: um app derivado, cuja ficha (`produto.json`) e ícone (`assets/icon.icns`) moram no repositório
  * dele, fora deste. Devolve o Produto com o ícone em caminho absoluto, a `ficha` crua (o package.mjs a embute no
  * asar), a `pasta` e `temCodigo` (o derivado traz a pasta `codigo/` da página própria, que o package.mjs compila);
- * null sem a opção. Ficha ilegível ou recusada, e ficha com `extensao` sem `codigo/` (ou o contrário), saem com 64
+ * null sem a opção. Com `--canal estavel`, o produto é o app estável do derivado (ficha gerada pelo bloco `estavel`,
+ * ícone `assets/icon-estavel.icns`). Ficha ilegível ou recusada, e ficha com `extensao` sem `codigo/` (ou o contrário), saem com 64
  * dizendo o motivo.
  */
 export function derivadoFromArgv(argv = process.argv) {
@@ -29,8 +30,19 @@ export function derivadoFromArgv(argv = process.argv) {
   const arquivo = join(pasta, "produto.json");
   let ficha;
   try { ficha = JSON.parse(readFileSync(arquivo, "utf8")); } catch (e) { console.error(`✗ não li a ficha do derivado em ${arquivo}: ${e instanceof Error ? e.message : String(e)}`); process.exit(64); }
-  const r = parseFichaExterna(ficha);
-  if (!r.ok) { console.error(`✗ ficha recusada (${arquivo}): ${r.erro}`); process.exit(64); }
+  // A ficha do repositório é a do app de teste; ela inteira tem de passar, mesmo quando se empacota o estável.
+  const doRepo = parseFichaExterna(ficha);
+  if (!doRepo.ok) { console.error(`✗ ficha recusada (${arquivo}): ${doRepo.erro}`); process.exit(64); }
+  // `--canal estavel`: o app estável do mesmo produto, com a ficha gerada da de teste (bloco `estavel`).
+  const c = argv.indexOf("--canal");
+  const canal = c >= 0 ? argv[c + 1] : "staging";
+  if (canal !== "staging" && canal !== "estavel") { console.error(`✗ canal desconhecido "${canal}". Opções: staging, estavel`); process.exit(64); }
+  if (canal === "estavel") {
+    ficha = fichaEstavelDe(ficha);
+    if (ficha === null) { console.error(`✗ ${doRepo.produto.nome} não tem app estável: falta o bloco "estavel" (as portas dele) na ficha (${arquivo})`); process.exit(64); }
+  }
+  const r = canal === "estavel" ? parseFichaExterna(ficha) : doRepo;
+  if (!r.ok) { console.error(`✗ ficha do estável recusada (${arquivo}): ${r.erro}`); process.exit(64); }
   const icone = join(pasta, r.produto.icone);
   if (!existsSync(icone)) { console.error(`✗ falta o ícone do derivado: ${icone}`); process.exit(64); }
   // Derivado que sai para Windows traz o .ico ao lado do .icns (o instalador e o .exe o usam).
@@ -39,8 +51,8 @@ export function derivadoFromArgv(argv = process.argv) {
   if (codigo.erro !== undefined) { console.error(`✗ derivado recusado (${pasta}): ${codigo.erro}`); process.exit(64); }
   return { ...r.produto, icone, ficha, pasta, temCodigo: codigo.tem };
 }
-/** Os argumentos que levam o mesmo produto a outro script (package, fuses): `--produto <pasta>` ou `--variant <id>`. */
-export const alvoDe = (p) => (p.variant === "derivado" ? ["--produto", p.pasta] : ["--variant", p.variant]);
+/** Os argumentos que levam o mesmo produto a outro script (package, fuses): `--produto <pasta>` (com `--canal estavel` no app estável do derivado) ou `--variant <id>`. */
+export const alvoDe = (p) => (p.variant === "derivado" ? ["--produto", p.pasta, ...(p.canal === "estavel" ? ["--canal", "estavel"] : [])] : ["--variant", p.variant]);
 
 /** Produto pedido na linha de comando; desconhecido sai com 64 listando os ids. */
 export function produtoFromArgv(argv = process.argv) {

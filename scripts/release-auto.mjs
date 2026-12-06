@@ -28,7 +28,7 @@ import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commitNoAr, dataPorExtenso, decideRodada, decideSite, decideSiteStaging, dirDoEstado, estavelMaisNova, fecharChangelog, plistDoAgente, QUIETUDE_MS, quietudeMinDoAmbiente, proximaBase, SITE_NO_AR, stagingMaisNovo, travaOrfa, versaoDasTags, decideAvisoDerivado, motivoDaFalhaDerivados } from "./release-core.mjs";
+import { commitNoAr, dataPorExtenso, decideRodada, decideSite, decideSiteStaging, dirDoEstado, estavelMaisNova, fecharChangelog, plistDoAgente, QUIETUDE_MS, quietudeMinDoAmbiente, proximaBase, SITE_NO_AR, stagingMaisNovo, travaOrfa, versaoDasTags, versaoEstavelDasTags, decideAvisoDerivado, motivoDaFalhaDerivados } from "./release-core.mjs";
 import { bundleDoStaging, saudeDesteMac } from "./release-saude.mjs";
 import { arquivosDeFragmento, lerFragmentos } from "./changelog-fragmentos.mjs";
 
@@ -162,7 +162,33 @@ function publicarDerivados() {
 function promover(sha, base) {
   if (!prepararWorktree(sha)) return "não preparei o worktree da release";
   if (!rodar("npm", ["run", "release"], WT)) return "npm run release falhou (veja o log)";
+  publicarDerivadosEstavel();
   return null;
+}
+
+/**
+ * O app ESTÁVEL dos derivados que têm um (bloco "estavel" na ficha), na versão que o core acabou de promover: sai junto
+ * com a estável do core, do mesmo commit (decisão do dono em 6 dez 2026: um produto de módulos tem teste e estável como
+ * o meu-bot). Passo à parte, como o dos de teste: a estável do core já está publicada, e a falha de um derivado só
+ * avisa. Só roda com o worktree no commit da tag vX.Y.Z: enquanto o main não anda (o PR da base), cada rodada tenta de
+ * novo; depois disso o aviso traz o comando para publicar à mão daquele commit.
+ */
+function publicarDerivadosEstavel() {
+  if (!existsSync(join(WT, "scripts", "release-derivados.mjs"))) return;
+  const versao = versaoEstavelDasTags((shOu("git", ["tag", "--points-at", "HEAD"], WT) ?? "").split("\n"));
+  if (versao === null) return;
+  log(`$ node scripts/release-derivados.mjs --estavel  (em ${WT})`);
+  const r = spawnSync("node", ["scripts/release-derivados.mjs", "--estavel"], { cwd: WT, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const saida = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  appendFileSync(LOG, saida);
+  const estado = lerEstado();
+  const acao = decideAvisoDerivado({ versao, falhouAntes: estado.derivadosEstavelFalhou, ok: r.status === 0 });
+  if (acao === "limpar") { log(`derivados estáveis em dia na ${versao}`); gravarEstado({ ...lerEstado(), derivadosEstavelFalhou: null }); }
+  if (acao !== "avisar") return;
+  const motivo = motivoDaFalhaDerivados(saida) ?? "o script parou sem dizer por quê";
+  log(`release estável dos derivados falhou na ${versao} (${motivo})`);
+  gravarEstado({ ...lerEstado(), derivadosEstavelFalhou: versao });
+  avisar("derivado estável não saiu", `${versao}: ${motivo}. Para publicar à mão, do commit da v${versao}: node scripts/release-derivados.mjs --estavel (log: ~/Library/Logs/meu-bot-release.log)`);
 }
 
 function subirBase(sha, base) {
@@ -279,6 +305,7 @@ function rodada() {
       }
       if (/voltou para a anterior/.test(decisao.motivo) && estado.avisadoVolta !== tag) { avisar("staging não ficou de pé", decisao.motivo); gravarEstado({ ...lerEstado(), avisadoVolta: tag }); }
       publicarDerivados();
+      publicarDerivadosEstavel();
       return;
     }
     const segurada = decisao.acao === "promover" ? motivoSegurar() : null;

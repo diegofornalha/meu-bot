@@ -85,3 +85,30 @@ test("exigeWindows: derivado sem \"windows\" na ficha é recusado com o que pôr
     assert.equal(semSair(() => exigeWindows(p, "darwin")).codigo, undefined);
   } finally { rmSync(d, { recursive: true, force: true }); }
 });
+
+test("--produto com --canal estavel: o app estável do derivado, com a ficha gerada e o ícone dele", () => {
+  const ficha = { ...FICHA, estavel: { portaLocal: 8841, portaWsl: 2341, portaMcp: 7841 } };
+  const d = pasta({ ficha });
+  try {
+    // Sem o ícone do estável, recusa dizendo qual falta; o app de teste continua empacotando.
+    const sem = semSair(() => derivadoFromArgv(["node", "x", "--produto", d, "--canal", "estavel"]));
+    assert.equal(sem.codigo, 64); assert.match(sem.dito, /falta o ícone do derivado: .*icon-estavel\.icns/);
+    assert.equal(derivadoFromArgv(["node", "x", "--produto", d]).nome, "meu-bot-vendas-staging");
+    writeFileSync(join(d, "assets", "icon-estavel.icns"), "icns");
+    const p = derivadoFromArgv(["node", "x", "--produto", d, "--canal", "estavel"]);
+    assert.deepEqual([p.nome, p.bundleId, p.canal, p.portaLocal, p.windows], ["meu-bot-vendas", "local.meu-bot-vendas", "estavel", 8841, false]);
+    assert.ok(p.icone.endsWith("assets/icon-estavel.icns"));
+    // A ficha que vai dentro do asar é a do estável (é dela que o app tira o nome e o canal ao abrir).
+    assert.deepEqual([p.ficha.nome, p.ficha.canal, p.ficha.estavel], ["meu-bot-vendas", "estavel", undefined]);
+    // Os outros scripts recebem o mesmo alvo, com o canal.
+    assert.deepEqual(alvoDe(p), ["--produto", p.pasta, "--canal", "estavel"]);
+    const r = semSair(() => derivadoFromArgv(["node", "x", "--produto", d, "--canal", "beta"]));
+    assert.equal(r.codigo, 64); assert.match(r.dito, /canal desconhecido "beta"/);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+  // Ficha sem o bloco: o produto não tem app estável.
+  const s = pasta();
+  try {
+    const r = semSair(() => derivadoFromArgv(["node", "x", "--produto", s, "--canal", "estavel"]));
+    assert.equal(r.codigo, 64); assert.match(r.dito, /não tem app estável: falta o bloco "estavel"/);
+  } finally { rmSync(s, { recursive: true, force: true }); }
+});
