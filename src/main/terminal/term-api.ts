@@ -49,6 +49,7 @@ import { maquinaUnicaDoApp } from "../maquina/so-este-mac-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { listSshHosts } from "../maquina/sshConfig";
 import { PAGINAS_APP } from "../controle-remoto/controle-remoto-core";
+import { paginaDoApp } from "../../shared/sem-paginas";
 import { closeTerminal, liveTerminals, replayTerminal, terminalById, waitNewTerminal, writeTerminal } from "./terminal";
 import { entradaDigitar, textoDoTerminal } from "./term-api-core";
 import { parseDono, type Dono } from "../navegador/nav-donos-core";
@@ -203,6 +204,7 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     case "/pagina": {
       const pagina = PAGINAS_APP.find((p) => p === b.pagina);
       if (pagina === undefined) throw new Error(`página desconhecida; use uma de: ${PAGINAS_APP.join(", ")}`);
+      if (!paginaDoApp(caps().semPaginas, pagina)) throw new Error(`este app não tem a página "${pagina}"`);
       const w = janela(b.maquina);
       sendWhenLoaded(w, "ui:abrir-pagina", { pagina });
       return { ok: true, pagina, maquina: hostOfWindow(w) };

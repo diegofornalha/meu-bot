@@ -41,6 +41,7 @@ codigo/…            os arquivos que esses dois importam (opcional)
 | `soEsteMac` | não | `true`: **sem lista de máquinas**. Abrir o app (Dock, Finder, `open`, segunda instância, atalho, menu) vai direto para a janela de Este Mac com a conta entrada; sem ela, o seletor mostra só o cartão de login, e quando o login conclui abre Este Mac e o seletor fecha. O item "Nova janela em outra máquina…" do menu vira "Abrir a janela deste Mac". Onde não há Este Mac (Windows), o seletor de sempre |
 | `maquinaFixa` | não | o alias de uma máquina remota no `~/.ssh/config` (ex.: `"meu-box-compartilhado"`): **sem lista de máquinas, numa máquina que não é este computador**. Abrir o app vai direto para a janela dela com a conta entrada, no Mac e no Windows; sem a conta, só o cartão de login, e quando o login conclui a janela dela abre. No computador que ainda não tem esse alias, o seletor abre só para dizer que falta o acesso (nunca mostra as outras máquinas nem Este Mac). O item "Nova janela em outra máquina…" vira "Abrir a janela da máquina". Com `maquinaFixa` e `modulos` juntos, a página Módulos mostra só os módulos desse produto, como no app de página única: sem o bloco "Já incluído" (o CRM do meu-bot) e sem os add-ons de outros produtos da licença. Não combina com `soEsteMac` |
 | `tutoriais` | não | a lista dos tutoriais que o app mostra, pelos ids do catálogo (`src/renderer/lib/tutoriais.ts`), ex.: `["claude-login", "contas-claude"]`. Ausente ou `null` = todos, como no meu-bot. Com a lista, a página Tutoriais, a contagem "Você fez x de y", o número da lateral, a paleta e o "Resetar tutoriais" só conhecem esses (o reset nunca desfaz na máquina um tutorial que o app não mostra); a trilha segue valendo dentro da lista (o 2 só depois do 1), e um pré-requisito que ficou de fora não segura quem a ficha pediu. O número de cada tutorial é o do catálogo. O tour fica. A ficha confere o formato (lista não vazia, sem repetir); que cada id existe, quem confere é o teste `scripts/tests/tutoriais.test.mjs`. Não combina com `paginaUnica` |
+| `semPaginas` | não | a lista das páginas que o app **não tem**, pelos ids da [tabela abaixo](#páginas-que-podem-sair-sempaginas), ex.: `["computador", "gmail", "conta-google", "acervo", "whatsapp"]`. Ausente ou `null` = todas, como no meu-bot. Cada página da lista some da lateral e da paleta de comandos e não abre por caminho nenhum: clique, aba fixada (📌) ou tela dividida lembradas de antes, atalho, botão de outra tela e controle externo (`pagina_abrir` responde que o app não tem a página). Tirar um item da lateral de um app é mudar esta lista na ficha dele, sem mexer no core. A ficha recusa: id fora da tabela (a conversa, as Configurações e o Terminal ficam sempre), id repetido, lista vazia, `"tutoriais"` junto do campo `tutoriais`, `"modulos"` junto do campo `modulos`, a página do `abreEm`, e `"conta-google"` sem `"gmail"` (a página E-mail depende dela). Não combina com `paginaUnica` |
 | `extensao` | não | o app traz uma página própria: `{ "api": 1, "rotulo": "<texto do botão, até 30 caracteres>" }`, mais `"icone"` (um emoji ou símbolo, para o botão e a aba) e `"dica"` (o texto que aparece ao parar o mouse no botão, até 160 caracteres), os dois opcionais. Exige a pasta `codigo/` (e a pasta exige o campo). Ver [Página própria](#página-própria-extensão) |
 | `modulos` | não | o produto de módulos fixo do app (`meu-bot-<nome>`): a página Módulos baixa o repositório dele |
 | `addon` | não | o add-on do catálogo que é a razão do app. Junto com `maquinaFixa` (e sendo um add-on pago, com licença), o app tem o **portão do add-on**: enquanto ele não está liberado na máquina, a janela mostra a tela de bloqueio com a oferta ("Assinar · R$ …/mês" pelo preço do catálogo do ambiente, "Liberar nesta máquina" quando a conta já tem o add-on, "Conferir minha conta" quando ele não está à venda pelo app) no lugar da lateral, da conversa e do terminal, e o main recusa a conversa e o terminal por baixo; liberou, a tela some sozinha |
@@ -53,7 +54,25 @@ Campo que não está na tabela é recusado, para um nome trocado não passar cal
 as capacidades são as do meu-bot, e a ficha não liga nada de administração. A validação é `parseFichaExterna`
 (`src/main/app/variant-core.ts`); o teste do contrato é `scripts/tests/derivado-core.test.mjs`.
 
+### Páginas que podem sair (`semPaginas`)
+
+A lista mora em `src/shared/sem-paginas.ts` (`PAGINAS_ESCONDIVEIS`); o teste `scripts/tests/sem-paginas.test.mjs` a cruza com a lateral.
+
+| id | Na tela | O que sai com ele |
+|---|---|---|
+| `tutoriais` | Tutoriais | a linha, a página com a lista e os itens de tutorial da paleta. Os guias que o próprio app abre (o login do Claude Code) seguem abrindo. Só numa ficha sem o campo `tutoriais` |
+| `acervo` | Acervo | a linha, a página das skills e o item da paleta |
+| `conta-google` | Conta Google | a linha e a página da Conta Google **da máquina** (Gmail, Agenda, planilhas, backup no Drive). O login da conta meu-bot do app não passa por ela e segue igual. Pede `gmail` junto |
+| `gmail` | E-mail | a linha, a página dos e-mails e o item da paleta |
+| `computador` | Computador | a linha e a página da tela do computador do bot |
+| `modulos` | Módulos | a linha, a página e a página de cada módulo. Só numa ficha sem o campo `modulos` |
+| `navegador` | Navegador | a linha, a página, os itens da paleta e o Navegador pedido de fora (controle externo, link de outra tela) |
+| `whatsapp` | WhatsApp (linha do grupo Agente) | a linha de estado e a contagem dela no resumo "N de N prontos", o diálogo de pareamento, o item da paleta, o alternador meu-bot/WhatsApp da lista e o botão dele ao lado da caixa de mensagem, as conversas e grupos em aba, e a consulta do estado do WhatsApp na máquina (o app não a faz mais) |
+
+Para uma página nova poder sair, acrescente a linha dela em `PAGINAS_ESCONDIVEIS`: quem abre páginas já pergunta a `paginaDoApp` (`openPage`, `activatePage` e `splitOn`, em `src/renderer/app/paginas.ts`).
+
 ## App estável
+
 
 Um produto tem dois apps, como o meu-bot: o de teste (`meu-bot-<nome>-staging`) e o estável (`meu-bot-<nome>`). Os dois
 saem **de uma ficha só**, a do app de teste. Com o bloco `estavel`, o core gera a ficha do estável (`fichaEstavelDe`,

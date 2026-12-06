@@ -81,6 +81,7 @@ import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, ins
 import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge } from "./licenca/licenca.js";
 import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
 import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
+import { comandoDoApp, linhasEscondidas, temWhatsapp } from "../shared/sem-paginas.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
@@ -387,7 +388,7 @@ let usuariosAdmin: { open: () => void } | null = null;
 let appVersion = "";
 /** Build deste app (`WindowInfo.build`): o cache só devolve o que este mesmo build gravou. */
 let appBuild = "";
-let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false };
+let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false };
 /** Portão do add-on (licenca/portao-addon.ts): ligado quando as capacidades chegam; null até lá. */
 let portaoAddon: PortaoDoAddon | null = null;
 /** A releitura da licença da janela, com tudo o que repinta junto (definida no arranque, onde as páginas são montadas). */
@@ -1302,7 +1303,8 @@ const paletteActions = new Map<string, () => void | Promise<void>>();
 function buildPaletteItems(): PaletteItem[] {
   paletteActions.clear();
   const items: PaletteItem[] = [];
-  const add = (item: PaletteItem, run: () => void | Promise<void>): void => { items.push(item); paletteActions.set(item.id, run); };
+  // Página que a ficha tirou do app (caps.semPaginas): o item dela não entra na paleta (nem no comando_listar).
+  const add = (item: PaletteItem, run: () => void | Promise<void>): void => { if (!comandoDoApp(caps.semPaginas, item.id)) return; items.push(item); paletteActions.set(item.id, run); };
   const cur = active();
   add({ id: "a:new", kind: "action", label: "Nova conversa", detail: "Cmd+N" }, async () => { await newTab(); });
   add({ id: "a:settings", kind: "action", label: "Configurações" }, () => settingsBtn.click());
@@ -2078,6 +2080,9 @@ void (async () => {
   caps = info.caps;
   // App de página única: o CSS tira a lateral, as abas de conversa, o compositor e a paleta (style.css, body.pagina-unica).
   document.body.classList.toggle("pagina-unica", caps.paginaUnica !== null);
+  // Páginas que a ficha tirou do app (caps.semPaginas): a linha de cada uma some da lateral de vez (style.css), sem
+  // depender do `hidden`, que a licença e a máquina ligam e desligam; abrir, quem recusa é o paginas.ts (paginaAbre).
+  for (const linha of linhasEscondidas(caps.semPaginas)) document.getElementById(linha)?.setAttribute("data-sem-pagina", "");
   pintarDicaDoReset();
   // Portão do add-on (app de produto pago com máquina fixa): a janela nasce fechada até a licença dizer que o add-on
   // está liberado na máquina; o app sem portão nunca mostra nada.
@@ -2168,7 +2173,7 @@ void (async () => {
   paintTopbarHost();
   document.documentElement.style.setProperty("--host-accent", hostAccent(windowHost));
   // Estado do WhatsApp da última vez: o modo WhatsApp e a lista em cache aparecem antes do SSH responder.
-  { const c = cacheRead<WhatsappStatus>("waStatus", true); if (c !== null && waStatus === null && typeof c.value.connected === "boolean" && c.value.capacidades !== undefined) { waStatus = c.value; paintListMode(); } }
+  if (temWhatsapp(caps.semPaginas)) { const c = cacheRead<WhatsappStatus>("waStatus", true); if (c !== null && waStatus === null && typeof c.value.connected === "boolean" && c.value.capacidades !== undefined) { waStatus = c.value; paintListMode(); } }
   if (info.models.length > 0) hostModels.set(windowHost, info.models);
   applySettings(await window.meuBot.getSettings());
   const contaGoogle = mountContaGoogle({ panelsEl, definePage, openPage, openGmail: () => gmailPage?.open(), armConfirm, api: window.meuBot, host: () => windowHost, license: () => license, licenseKnown: () => navLicenseAsked, planoExigido: caps.planoExigido, produto: caps.produto });

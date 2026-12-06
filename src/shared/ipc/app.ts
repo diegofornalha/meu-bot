@@ -225,6 +225,11 @@ export interface Capabilities {
    * lateral e o "Resetar tutoriais" só conhecem esses. Vem da ficha de um derivado.
    */
   tutoriais: string[] | null;
+  /**
+   * As páginas que este app não tem (ids de PAGINAS_ESCONDIVEIS, shared/sem-paginas.ts); vazio = todas. Cada uma sai
+   * da lateral, da paleta e do controle externo, e não abre por caminho nenhum. Vem da ficha de um derivado.
+   */
+  semPaginas: string[];
   /** Catálogo de add-ons (nome e rótulo para ler), para as telas não escreverem nomes à mão. */
   /** `modulos`: o add-on chega como módulos (página Módulos) quando está na licença da máquina. */
   addons: { nome: string; rotulo: string; modulos: boolean; semLicenca: boolean }[];

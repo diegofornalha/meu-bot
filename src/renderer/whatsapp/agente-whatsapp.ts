@@ -6,6 +6,7 @@ import { estadoOuvir } from "../lib/audio-ouvir-core.js";
 import { TUTORIAIS } from "../lib/tutoriais.js";
 import { agenteParadoTexto, REPLY_NOTE, replyChoiceOf, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replySelfTextoDono, REPLY_AVISO_SELF_CHAT, donoLinhaTexto, DONO_HINT } from "../lib/whatsapp-resposta.js";
 import { ctx } from "../app/ctx.js";
+import { temWhatsapp } from "../../shared/sem-paginas.js";
 import { abaDoPedido, umaPorVez } from "../lib/whatsapp-preparar.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
@@ -640,6 +641,9 @@ let waRefreshing = false;
 let waInflight: Promise<void> | null = null;
 let waCheckedAt: Date | null = null;
 export function refreshWhatsapp(force = false): Promise<void> {
+  // App sem o WhatsApp (ficha, `semPaginas`): nada é consultado na máquina nem agendado, e a janela fica como a de uma
+  // máquina sem agente de WhatsApp (sem a linha, sem o espelho das conversas, sem o botão ao lado da caixa).
+  if (!temWhatsapp(ctx.caps.semPaginas)) { if (ctx.waTimer !== null) { clearTimeout(ctx.waTimer); ctx.waTimer = null; } ctx.waStatus = null; paintWhatsapp(); return Promise.resolve(); }
   if (waInflight !== null) return waInflight;
   waRefreshing = true;
   if (ctx.waTimer !== null) { clearTimeout(ctx.waTimer); ctx.waTimer = null; }
@@ -665,6 +669,7 @@ function agendarWa(ms: number): void {
 }
 
 export function openWhatsapp(): void {
+  if (!temWhatsapp(ctx.caps.semPaginas)) return; // app sem o WhatsApp: o diálogo não abre
   // No meio de um pareamento o QR e o log continuam: reabrir o modal não pode esconder o QR da vez.
   if (!waPairing) { waQr.hidden = true; waHow.hidden = true; waProgress.hidden = true; waSuccess.hidden = true; resetWaProgress(); }
   paintWhatsapp();
