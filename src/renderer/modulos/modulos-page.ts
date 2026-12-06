@@ -9,7 +9,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { MeuBotApi, ModuloAssinarResultado, ModuloOferta, ModuloPasso, ModuloVista, ModulosLista } from "../../shared/ipc";
+import type { MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { cabecalho } from "../lib/pagina.js";
 import { carregando } from "../lib/carregando.js";
@@ -19,7 +19,7 @@ import { CAMINHO_MARKETPLACE } from "../lib/pro.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
-import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
+import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 
 export interface ModulosPageDeps {
   panelsEl: HTMLElement;
@@ -49,7 +49,7 @@ export interface ModulosPageDeps {
 }
 
 type Aba = "geral" | "ferramentas" | "guia" | "passos";
-/** A compra de um produto não liberado (Este Mac): o que está em andamento, a espera do pagamento e o último recado. */
+/** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
 export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void } {
@@ -188,14 +188,14 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     p.aviso.append(caixa);
   }
 
-  /* ---------- comprar o add-on de um produto ainda não liberado (Este Mac) ---------- */
+  /* ---------- comprar o add-on de um produto ainda não liberado (Este Mac ou máquina por SSH) ---------- */
   const compraDe = (produto: string): Compra => compras.get(produto) ?? { ocupado: null, espera: null, erro: null, info: null };
   const mudarCompra = (produto: string, c: Partial<Compra>): void => { compras.set(produto, { ...compraDe(produto), ...c }); render(); };
   async function pedirOferta(produto: string): Promise<void> {
     if (lendoOferta.has(produto)) return;
     lendoOferta.add(produto);
     // Sem resposta do main: sem oferta (a página não inventa preço); o aviso ainda leva ao Marketplace.
-    try { ofertas.set(produto, await deps.api.modulosOferta(produto)); } catch { ofertas.set(produto, { local: deps.host() === "local", aVenda: null }); }
+    try { ofertas.set(produto, await deps.api.modulosOferta(produto)); } catch { ofertas.set(produto, { local: deps.host() === "local", naConta: false, aVenda: null }); }
     lendoOferta.delete(produto);
     render();
   }
@@ -203,13 +203,22 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   /**
    * Relê a licença da conta (o main faz GET /conta). Liberou: a página relê os módulos e o Ligar habilita, sem reiniciar.
    * `automatico`: a espera depois do "Assinar"; ela não escreve recado a cada volta.
+   * Máquina por SSH: com o add-on na conta, o main leva a licença da conta à máquina. Se isso não deu (sem vaga, máquina
+   * de outra conta, fora do ar), a espera automática para (insistir só gastaria o limite de pedidos da conta) e a página
+   * diz o que fazer; a oferta é relida, e com o add-on já pago o botão vira "Liberar nesta máquina".
    */
   async function conferir(produto: string, automatico: boolean, seNao: string | null = null): Promise<boolean> {
     if (!automatico) mudarCompra(produto, { ocupado: "conferindo", erro: null, info: null });
-    let liberou = false;
-    try { liberou = (await deps.api.modulosConferirCompra(produto)).liberado; }
+    let r: ModuloConferirResultado;
+    try { r = await deps.api.modulosConferirCompra(produto); }
     catch (e) { if (!automatico) mudarCompra(produto, { ocupado: null, erro: `Não consegui conferir a sua conta: ${ipcErrorText(e)}` }); return false; }
-    if (liberou) { pararEspera(produto); compras.delete(produto); ofertas.delete(produto); await ler(); return true; }
+    if (r.liberado) { pararEspera(produto); compras.delete(produto); ofertas.delete(produto); await ler(); return true; }
+    if (r.problema !== undefined) {
+      const rotulo = ofertas.get(produto)?.aVenda?.rotulo ?? listas?.find((x) => x.produto === produto)?.rotulo ?? produto;
+      pararEspera(produto); ofertas.delete(produto);
+      mudarCompra(produto, { ocupado: null, espera: null, info: null, erro: textoDoProblema(r.problema, rotulo) });
+      return false;
+    }
     if (!automatico) mudarCompra(produto, { ocupado: null, info: seNao ?? "Ainda não apareceu na sua conta. A confirmação do pagamento pode levar alguns minutos; confira de novo daqui a pouco." });
     return false;
   }
@@ -238,12 +247,12 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     b.parentElement?.parentElement?.querySelector(".mk-erro")?.remove();
     void deps.api.contaAbrirConsole(caminhoDoMarketplace(slug)).catch((e: unknown) => { b.parentElement?.after(el("p", "hint bad-hint mk-erro", `Não consegui abrir o Marketplace: ${ipcErrorText(e)}`)); });
   }
-  /** O lugar do antigo aviso de licença: a oferta (Este Mac, à venda), a espera do pagamento, ou o aviso. */
+  /** O lugar do antigo aviso de licença: a oferta (à venda), a espera do pagamento, ou o aviso. */
   function blocoOferta(l: ModulosLista): HTMLElement {
     const box = el("div", "modulos-oferta");
     const o = ofertas.get(l.produto);
     if (o === undefined) { void pedirOferta(l.produto); box.append(carregando("Vendo como liberar estes módulos…")); return box; }
-    const v = vistaDaOferta({ local: o.local, liberado: l.liberado, rotulo: l.rotulo, aVenda: o.aVenda });
+    const v = vistaDaOferta({ local: o.local, liberado: l.liberado, naConta: o.naConta, rotulo: l.rotulo, aVenda: o.aVenda });
     if (v.tipo === "nada") return box;
     if (v.tipo === "lendo") { box.append(carregando("Vendo como liberar estes módulos…")); return box; }
     const c = compraDe(l.produto);
@@ -261,9 +270,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       box.append(el("p", "", v.texto));
       acoes.append(botao(c.ocupado === "assinando" ? "Abrindo o pagamento…" : v.assinar, "btn-primary", () => { void assinar(l.produto); }), mk);
     } else {
-      // Máquina por SSH: o aviso vermelho de sempre. Este Mac: sem vermelho, não há nada errado, só não está à venda.
-      box.append(el("p", o.local ? "hint" : "hint guide-pair-note", v.texto));
-      if (v.conferir !== null) acoes.append(botao(c.ocupado === "conferindo" ? "Conferindo…" : v.conferir, "btn-ghost", () => { ofertas.delete(l.produto); void conferir(l.produto, false); }));
+      // Sem vermelho: não há nada errado, só não está à venda pelo app ou falta liberar na máquina.
+      box.append(el("p", "hint", v.texto));
+      if (v.conferir !== null) acoes.append(botao(c.ocupado === "conferindo" ? "Conferindo…" : v.conferir, v.principal ? "btn-primary" : "btn-ghost", () => { ofertas.delete(l.produto); void conferir(l.produto, false); }));
       acoes.append(mk);
     }
     box.append(acoes);

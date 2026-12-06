@@ -50,8 +50,44 @@ test("rotas da licença na máquina: vincular, vaga, renovar, tirar, limite do a
   diz("o pedido 'liberar na máquina' fechou sozinho", (await DB.prepare("SELECT atendido_por FROM pedidos WHERE id='p1'").first()).atendido_por === "system");
   r = await chamar("POST", "/conta/maquinas", { id: M2, apelido: "Outra" }, ta);
   diz("segunda máquina: 409 com quem ocupa", r.status === 409 && r.corpo.noLimite === true && r.corpo.ocupadas?.[0]?.apelido === "Karen", r.corpo.erro);
-  r = await chamar("POST", "/conta/maquinas", { id: M1 }, tb); diz("outra conta não toma a máquina: 409", r.status === 409, r.corpo.erro);
+  r = await chamar("POST", "/conta/maquinas", { id: M1 }, tb); diz("outra conta não toma a máquina: 409, com o texto que o app reconhece", r.status === 409 && /licença de outra conta/.test(r.corpo.erro) && r.corpo.noLimite === undefined, r.corpo.erro);
+  // A pessoa compra um add-on DEPOIS de vincular a máquina: o webhook abre outro pedido "liberar na máquina" e grava o
+  // add-on na conta. A renovação da licença leva o add-on à máquina e fecha o pedido, sem o admin.
+  const aberto = async (id) => (await DB.prepare("SELECT atendido_por FROM pedidos WHERE id = ?1").bind(id).first()).atendido_por;
+  await DB.prepare("UPDATE licencas SET produtos = '[\"meu-bot-video\"]' WHERE conta_id = ?1").bind(A).run();
+  await DB.prepare("INSERT INTO pedidos (id, conta_id, tipo, detalhe, maquina_id, criado_em) VALUES ('p2', ?1, 'pagamento.liberar', 'liberar na máquina: meu-bot-video', NULL, ?2), ('p3', ?3, 'pagamento.liberar', 'liberar na máquina: Pro', NULL, ?2)").bind(A, agora, B).run();
   r = await chamar("POST", `/conta/maquinas/${M1}/licenca`, undefined, ta); diz("renova a da própria conta", r.status === 200 && be.verificaLicencaAssinada(r.corpo.licenca, { chaves, maquina: M1 }).ok);
+  diz("a renovação leva o add-on pago à máquina", be.verificaLicencaAssinada(r.corpo.licenca, { chaves, maquina: M1 }).payload.licenca.produtos.includes("meu-bot-video"), JSON.stringify(r.corpo.licenca).slice(0, 200));
+  diz("a renovação fecha o pedido 'liberar na máquina' do add-on", await aberto("p2") === "system");
+  diz("o pedido de outra conta continua aberto", await aberto("p3") === null);
+  await DB.prepare("INSERT INTO pedidos (id, conta_id, tipo, detalhe, maquina_id, criado_em) VALUES ('p4', ?1, 'pagamento.liberar', 'liberar na máquina: meu-bot-video', NULL, ?2)").bind(A, agora).run();
+  r = await chamar("POST", "/conta/maquinas", { id: M1, apelido: "Karen" }, ta); diz("vincular de novo a máquina já vinculada só renova, e também fecha o pedido", r.status === 200 && await aberto("p4") === "system");
+  // A corrida: o webhook abre o pedido de um add-on que a licença assinada não leva (o pagamento entrou depois de a
+  // licença ser lida, ou ainda não foi gravado). O pedido tem `criado_em` ANTERIOR à emissão e mesmo assim fica aberto:
+  // fecha o que está na licença (p6), não o que só existe como pedido (p7). Na emissão seguinte, com o add-on, fecha.
+  const haUmMinuto = new Date(Date.now() - 60_000).toISOString();
+  await DB.prepare("DELETE FROM limites WHERE chave = ?1").bind("maquina:" + A).run();
+  await DB.prepare("INSERT INTO pedidos (id, conta_id, tipo, detalhe, maquina_id, criado_em) VALUES ('p6', ?1, 'pagamento.liberar', 'liberar na máquina: meu-bot-video', NULL, ?2), ('p7', ?1, 'pagamento.liberar', 'liberar na máquina: meu-bot-finance', NULL, ?2)").bind(A, haUmMinuto).run();
+  r = await chamar("POST", `/conta/maquinas/${M1}/licenca`, undefined, ta);
+  const levou = be.verificaLicencaAssinada(r.corpo.licenca, { chaves, maquina: M1 }).payload.licenca.produtos;
+  diz("a licença emitida não leva o add-on que ainda não entrou", r.status === 200 && levou.includes("meu-bot-video") && !levou.includes("meu-bot-finance"), JSON.stringify(levou));
+  diz("fecha o pedido do add-on que a licença leva", await aberto("p6") === "system");
+  diz("o pedido do add-on que a licença NÃO leva continua aberto, mesmo criado antes da emissão", await aberto("p7") === null);
+  r = await chamar("POST", "/conta/maquinas", { id: M1, apelido: "Karen" }, ta); diz("vincular de novo sem o add-on também não fecha o pedido dele", r.status === 200 && await aberto("p7") === null);
+  await DB.prepare("UPDATE licencas SET produtos = '[\"meu-bot-video\",\"meu-bot-finance\"]' WHERE conta_id = ?1").bind(A).run();
+  r = await chamar("POST", `/conta/maquinas/${M1}/licenca`, undefined, ta); diz("a emissão seguinte leva o add-on e fecha o pedido dele", r.status === 200 && be.verificaLicencaAssinada(r.corpo.licenca, { chaves, maquina: M1 }).payload.licenca.produtos.includes("meu-bot-finance") && await aberto("p7") === "system");
+  // Sem o Pro ativo na licença, o pedido do Pro também não fecha.
+  await DB.prepare("UPDATE licencas SET plan = 'free', status = 'free', produtos = '[\"meu-bot-video\"]' WHERE conta_id = ?1").bind(A).run();
+  await DB.prepare("INSERT INTO pedidos (id, conta_id, tipo, detalhe, maquina_id, criado_em) VALUES ('p8', ?1, 'pagamento.liberar', 'liberar na máquina: Pro', NULL, ?2)").bind(A, haUmMinuto).run();
+  r = await chamar("POST", `/conta/maquinas/${M1}/licenca`, undefined, ta); diz("licença sem Pro não fecha o pedido do Pro", r.status === 200 && await aberto("p8") === null, JSON.stringify(r.corpo.erro ?? ""));
+  await DB.prepare("UPDATE licencas SET plan = 'pro', status = 'active' WHERE conta_id = ?1").bind(A).run();
+  r = await chamar("POST", `/conta/maquinas/${M1}/licenca`, undefined, ta); diz("com o Pro de volta, o pedido do Pro fecha", r.status === 200 && await aberto("p8") === "system");
+  await DB.prepare("INSERT INTO pedidos (id, conta_id, tipo, detalhe, maquina_id, criado_em) VALUES ('p5', ?1, 'pagamento.liberar', 'liberar na máquina: meu-bot-video', NULL, ?2)").bind(A, agora).run();
+  r = await chamar("POST", `/conta/maquinas/${M2}/licenca`, undefined, ta); diz("renovação recusada (máquina que não é da conta) não fecha pedido", r.status === 404 && await aberto("p5") === null);
+  await DB.prepare("UPDATE licencas SET produtos = '[]' WHERE conta_id = ?1").bind(A).run();
+  await DB.prepare("DELETE FROM pedidos WHERE id = 'p5'").run();
+  // As emissões acima contam no limite de 10 por minuto da conta; o resto do teste segue com a contagem zerada.
+  await DB.prepare("DELETE FROM limites WHERE chave = ?1").bind("maquina:" + A).run();
   r = await chamar("POST", `/conta/maquinas/${M1}/licenca`, undefined, tb); diz("renovar máquina de outra conta: 404", r.status === 404);
   r = await chamar("GET", "/conta", undefined, ta); diz("GET /conta traz a máquina e o limite", r.corpo.maquinas?.length === 1 && r.corpo.maquinaLimite === 1 && typeof r.corpo.maquinas[0].proAte === "string", `proAte=${r.corpo.maquinas?.[0]?.proAte}`);
   r = await chamar("DELETE", `/conta/maquinas/${M1}`, {}, ta); diz("tirar pelo console prende a vaga", r.status === 200 && r.corpo.naHora === false && r.corpo.maquinas[0].desvinculadaEm !== null);

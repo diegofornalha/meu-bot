@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addonDoDetalheLiberar, detalheLiberar, liberacoesPorAddon } from "../dist/pagamento-core.js";
+import { addonDoDetalheLiberar, detalheLiberar, detalhesQueALicencaAtende, liberacoesPorAddon } from "../dist/pagamento-core.js";
 
 const api = join(dirname(fileURLToPath(import.meta.url)), "..");
 const req = createRequire(import.meta.url);
@@ -24,6 +24,17 @@ test("pedido de liberação: quem escreve o detalhe e quem o lê usam o mesmo pa
   // Um aberto basta para o add-on estar esperando, venha antes ou depois de um atendido (recompra depois de cancelar).
   assert.deepEqual(liberacoesPorAddon([p("a", "2026-11-01T00:00:00.000Z"), p("a", null), p("b", "2026-11-02T00:00:00.000Z")]), [{ produto: "a", aberta: true }, { produto: "b", aberta: false }]);
   assert.deepEqual(liberacoesPorAddon([p("a", null), p("a", "2026-11-01T00:00:00.000Z")]), [{ produto: "a", aberta: true }]);
+});
+
+test("pedido de liberação: a licença emitida só atende o Pro ativo e os add-ons que ela leva", () => {
+  const l = (plan, status, produtos) => ({ plan, status, produtos });
+  assert.deepEqual(detalhesQueALicencaAtende(l("pro", "active", ["meu-bot-video"])), [detalheLiberar(null), detalheLiberar("meu-bot-video")]);
+  assert.deepEqual(detalhesQueALicencaAtende(l("pro", "active", [])), [detalheLiberar(null)]);
+  // Sem o Pro ativo, o pedido do Pro continua esperando; os add-ons que a licença leva fecham do mesmo jeito.
+  for (const [plan, status] of [["free", "free"], ["pro", "expired"], ["pro", "trialing"]]) assert.deepEqual(detalhesQueALicencaAtende(l(plan, status, ["a"])), [detalheLiberar("a")], `${plan}/${status}`);
+  assert.deepEqual(detalhesQueALicencaAtende(l("free", "free", [])), [], "licença vazia não fecha pedido nenhum");
+  // Um produto chamado "Pro" (ou vazio) não pode passar pelo pedido do Pro.
+  assert.deepEqual(detalhesQueALicencaAtende(l("free", "free", ["Pro", ""])), []);
 });
 
 test("GET /conta: o add-on pago aparece com a liberação aberta, e fechada depois que o admin atende", async () => {

@@ -679,6 +679,7 @@ function init(payload: PickerInit, keepSelected: string | null = null): void {
   reliefShortcuts = new Set(payload.reliefShortcuts);
   atalhosMesa = payload.caps.atalhosMesa;
   document.body.classList.toggle("sem-semaforo", !payload.caps.semaforoNaBarra);
+  { const t = document.getElementById("pk-portao-teste"); if (t !== null) t.hidden = !payload.testeDoPro; }
   document.body.classList.toggle("simples", payload.simples);
   pods = new Set(payload.pods);
   // Interruptores "Intro" e "Onboarding": ligado = tem. O settings.json guarda o contrário (openDirect, onboarding done).

@@ -13,7 +13,7 @@ import { verificaLicencaAssinada } from "../conta/licenca-assinada-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { gravarJsonRemoto } from "../maquina/json-remoto";
 import { runSsh } from "../whatsapp/whatsapp";
-import { LICENCA_CONTA_PATH, MAQUINA_PATH, conferidaHaPouco, deveAvisarVista, deveRenovarLicenca, vistaDepoisDaFalha, idDaMaquinaDe, jsonCru } from "./licenca-conta-core";
+import { LICENCA_CONTA_PATH, MAQUINA_PATH, conferidaHaPouco, deveAvisarVista, deveRenovarLicenca, motivoDaRecusa, vistaDepoisDaFalha, idDaMaquinaDe, jsonCru } from "./licenca-conta-core";
 
 export { LICENCA_CONTA_PATH, MAQUINA_PATH };
 const SEP = "<<<REA-SEP>>>";
@@ -50,7 +50,9 @@ export async function usarProDaConta(host: string, reler: () => Promise<LicenseV
     const r = await licencaParaMaquina(id, apelido(host));
     if (!r.ok) {
       log(`[licenca] ${host}: a conta não liberou (${r.status}: ${r.erro})`);
-      if (r.ocupadas.length > 0) return { ok: false, erro: r.erro, semVaga: r.ocupadas };
+      const motivo = motivoDaRecusa(r.status, r.erro);
+      if (r.ocupadas.length > 0) return { ok: false, erro: r.erro, semVaga: r.ocupadas, motivo: motivo ?? "sem-vaga" };
+      if (motivo !== null) return { ok: false, erro: r.erro, motivo };
       return { ok: false, erro: r.status === 404 ? "a licença da conta na máquina ainda não está disponível; tente mais tarde" : r.erro };
     }
     const v = verificaLicencaAssinada(r.arquivo, { maquina: id });

@@ -412,6 +412,12 @@ export const userDataNameFor = (v: AppVariant): string | null => produtoDe(v).us
  * pede `chat`; as outras quatro são de todos os apps, como os canais IPC comuns delas); no Windows, nenhuma. As de
  * CAPS_SO_WINDOWS ao contrário: só no Windows, onde o produto instala o backend (`install`).
  */
+/**
+ * O cartão de login do seletor diz "Conta nova começa com 3 dias de teste do Pro"? Só no app geral. No app de um
+ * produto (`addon`) o teste do Pro não libera os módulos dele, e o app de máquina fixa (`maquinaFixa`) não tem teste
+ * grátis: lá a frase prometeria o que a pessoa não recebe.
+ */
+export const anunciaTesteDoPro = (c: Pick<Capabilities, "addon" | "maquinaFixa">): boolean => c.addon === null && c.maquinaFixa === null;
 export function capsFor(variant: AppVariant, versao?: string, plataforma: NodeJS.Platform = "darwin"): Capabilities {
   const p = produtoDe(variant);
   const tem = plataforma !== "win32";

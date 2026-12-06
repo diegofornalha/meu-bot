@@ -472,9 +472,17 @@ export async function desvincularMaquina(db: D1Database, contaId: string, id: st
 export async function trocasDeMaquina(db: D1Database, contaId: string, desde: string): Promise<number> {
   return (await db.prepare("SELECT COUNT(*) AS n FROM auditoria WHERE conta_id = ?1 AND acao = 'maquina.desvinculada' AND detalhe LIKE 'na hora%' AND quando > ?2").bind(contaId, desde).first<{ n: number }>())?.n ?? 0;
 }
-/** A pessoa aplicou a licença sozinha: os pedidos "liberar na máquina" abertos desta conta deixam de esperar o admin. */
-export async function fecharPedidosDeLiberar(db: D1Database, contaId: string, agora = agoraIso()): Promise<void> {
-  await db.prepare("UPDATE pedidos SET atendido_em = ?2, atendido_por = 'system' WHERE conta_id = ?1 AND tipo = 'pagamento.liberar' AND atendido_em IS NULL").bind(contaId, agora).run();
+/**
+ * A pessoa aplicou a licença sozinha: os pedidos "liberar na máquina" abertos desta conta que a licença emitida atende
+ * (`detalhes`, de `detalhesQueALicencaAtende`) deixam de esperar o admin. Pedido de produto que não está na licença
+ * fica aberto: o pagamento dele entrou depois da leitura da licença, e a máquina ainda não o recebeu.
+ */
+export async function fecharPedidosDeLiberar(db: D1Database, contaId: string, detalhes: readonly string[], agora = agoraIso()): Promise<void> {
+  // Em lotes: o D1 aceita até 100 parâmetros por consulta, e o catálogo de add-ons cresce.
+  for (let i = 0; i < detalhes.length; i += 50) {
+    const lote = detalhes.slice(i, i + 50);
+    await db.prepare(`UPDATE pedidos SET atendido_em = ?2, atendido_por = 'system' WHERE conta_id = ?1 AND tipo = 'pagamento.liberar' AND atendido_em IS NULL AND detalhe IN (${lote.map((_, j) => `?${j + 3}`).join(", ")})`).bind(contaId, agora, ...lote).run();
+  }
 }
 /** Os pedidos "Liberar na máquina" da conta, abertos e atendidos, resumidos por add-on (`liberacoesPorAddon`). */
 export async function liberacoesDaConta(db: D1Database, contaId: string): Promise<Liberacao[]> {

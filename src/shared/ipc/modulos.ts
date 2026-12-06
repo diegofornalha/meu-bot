@@ -116,8 +116,10 @@ export interface ModuloResultado { ok: boolean; log: string[] }
  * fica fixo no app.
  */
 export interface ModuloOferta {
-  /** A janela é Este Mac: a licença é a da conta meu-bot, e a pessoa assina sozinha (sem admin). */
+  /** A janela é Este Mac (a licença é a da conta meu-bot). Numa máquina por SSH a pessoa também assina sozinha: pago, a licença da conta vai para a máquina. */
   local: boolean;
+  /** Máquina por SSH: o add-on já está na licença da conta e falta só levá-la a esta máquina ("Liberar nesta máquina"). Em Este Mac é sempre false. */
+  naConta: boolean;
   /** O add-on à venda neste ambiente (preço e página do Marketplace); null = fora do catálogo, pagamentos desligados ou o catálogo não respondeu. */
   aVenda: { rotulo: string; centavos: number; slug: string | null } | null;
 }
@@ -126,3 +128,12 @@ export type ModuloAssinarResultado =
   | { ok: true }
   /** `ja-tem`: a conta já tem o add-on (409): vale conferir a licença na hora. */
   | { ok: false; motivo: "ja-tem" | "sem-sessao" | "desligado" | "outro"; erro: string };
+/**
+ * "Já paguei, conferir" e a espera automática. `problema` só aparece numa máquina por SSH, quando o add-on já está na
+ * conta mas a licença dela não chegou à máquina: `sem-vaga` (a conta já usa a licença em outras máquinas; `ocupadas`
+ * traz os nomes, se o servidor mandou), `outra-conta` (a máquina usa a licença de outra conta) ou `outro`.
+ */
+export interface ModuloConferirResultado {
+  liberado: boolean;
+  problema?: { motivo: "sem-vaga" | "outra-conta" | "outro"; erro: string; ocupadas: string[] };
+}
