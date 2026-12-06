@@ -84,6 +84,12 @@
       <button type="button" id="update-blocker-manual" class="btn btn-ghost btn-small" hidden>Baixar a versão mais recente</button>
     </div>
   </div>
+  <!-- Portão do add-on (app de produto pago com máquina fixa, como o Claude Code Compartilhado): enquanto a assinatura
+       não está liberada na máquina, esta tela fica no lugar do corpo da janela (licenca/portao-addon.ts). A barra de
+       cima segue à mão, com o menu da conta. -->
+  <div id="addon-portao" class="addon-portao" hidden role="dialog" aria-labelledby="addon-portao-titulo">
+    <div id="addon-portao-cartao" class="addon-portao-cartao"></div>
+  </div>
   <header class="topbar">
     <div class="drag-region"></div>
     <!-- A máquina desta janela, no canto esquerdo: com várias janelas abertas, dá para saber qual é qual de relance. -->

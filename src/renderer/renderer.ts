@@ -58,7 +58,7 @@ import { conferirPassos } from "./tutoriais/passos.js";
 import { abaFixaAtual, inserirAba, activatePage, closePage, deactivatePage, definePage, pintarFixada, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
 import { acervoList, ligarAcervo, paintAcervoCount } from "./acervo/acervo.js";
 import { nomesImportados, refreshSkillsImportadas, renderMinhasSkills } from "./acervo/minhas-skills.js";
-import { activeGuide, ligarTutoriais, loadGuideFlags, openGuide, paintGuide, paintGuideTargets, paintTutCount, reportProgress, resetTutorial, saveGuideFlag, tutCounts, tutorialDone, tutorialsReady, visibleNow } from "./tutoriais/tutoriais.js";
+import { activeGuide, ligarTutoriais, loadGuideFlags, openGuide, paintGuide, paintGuideTargets, paintTutCount, pintarDicaDoReset, reportProgress, resetTutorial, saveGuideFlag, tutCounts, tutorialDone, tutorialsReady, visibleNow } from "./tutoriais/tutoriais.js";
 import { chooseReply, comPareamento, disconnectWhatsapp, fmtPhone, ligarAgenteWhatsapp, openWhatsapp, paintWhatsapp, pairWhatsapp, refreshWhatsapp, renderAudioControls, renderChannelEditor, renderReplyCards, replyChoiceNow, requestAgentPrepare, waAgentBtn, waConnected, waDialog, waPairBtn, waPairing, waPolicyBox, waPolicyCards, waPolicySaving, waProgress, waProgressText, waQr, waSuccess } from "./whatsapp/agente-whatsapp.js";
 import { cacheDrop, cacheRead, cacheWrite, getListMode, ligarConversas, paintArquivadas, paintListMode, paintWaSidebar, setListMode, waChatTitle } from "./whatsapp/conversas.js";
 import { TUT_GRUPOS, ligarGrupos, loadGrupoAlvo, refreshWaGroups, waGroupReplied, waGroupTitle, waGroups, waGroupsAt, waGroupsInflight, waGroupsSection } from "./whatsapp/grupos.js";
@@ -79,6 +79,8 @@ import { ligarObjetivoGuia, objectiveBusy, objectiveDo, objectiveDraft, objectiv
 import { ligarCatalogo, setTutNext, tutNext, tutoriaisPage } from "./tutoriais/catalogo.js";
 import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, instalarCrm, ligarCrmGuia, refreshCrm } from "./crm/crm-guia.js";
 import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge } from "./licenca/licenca.js";
+import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
+import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
@@ -385,7 +387,11 @@ let usuariosAdmin: { open: () => void } | null = null;
 let appVersion = "";
 /** Build deste app (`WindowInfo.build`): o cache só devolve o que este mesmo build gravou. */
 let appBuild = "";
-let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false };
+let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false };
+/** Portão do add-on (licenca/portao-addon.ts): ligado quando as capacidades chegam; null até lá. */
+let portaoAddon: PortaoDoAddon | null = null;
+/** A releitura da licença da janela, com tudo o que repinta junto (definida no arranque, onde as páginas são montadas). */
+let relerLicencaDaJanela: () => Promise<void> = async () => { await refreshLicense(); portaoAddon?.repintar(); };
 const lastHostEl = $<HTMLParagraphElement>("last-host");
 const settingsError = $<HTMLParagraphElement>("settings-error");
 const cancelBtn = $<HTMLButtonElement>("btn-cancel");
@@ -1901,6 +1907,8 @@ document.addEventListener("keydown", (ev) => {
   // App de página única: os atalhos que levariam para fora dela (terminal, paleta, conversa nova, lateral, tela
   // dividida) não fazem nada. Zoom, Localizar, a folha de atalhos e Cmd+W (fecha a página de um módulo; a única fica) seguem.
   if (caps.paginaUnica !== null && (ev.metaKey || ev.ctrlKey) && ["j", "k", "n", "b", "\\"].includes(ev.key.toLowerCase())) { ev.preventDefault(); return; }
+  // Portão do add-on fechado: o terminal, a paleta, a conversa nova e a tela dividida esperam a assinatura.
+  if (portaoAddon?.travado() === true && (ev.metaKey || ev.ctrlKey) && ATALHOS_TRAVADOS.includes(ev.key.toLowerCase())) { ev.preventDefault(); return; }
   if (temTeclaDoApp(ev, caps.teclaCmd, inTerm) && (ev.key === "j" || ev.key === "J")) { ev.preventDefault(); void openTerminalTab(ev.shiftKey ? "new" : "focus"); return; }
   const mod = ev.metaKey || ev.ctrlKey;
   // Cmd+= / Cmd++ / Cmd+- / Cmd+0: com o foco na página do Navegador (webview, barra de endereço, botões dela) é o zoom
@@ -1924,7 +1932,7 @@ document.addEventListener("keydown", (ev) => {
   // Esc fecha a busca mesmo com o foco fora do campo dela.
   if (ev.key === "Escape" && buscaAberta() && paletteEl.hidden) { ev.preventDefault(); pararBusca(); return; }
   // Barra de escrever recolhida e a pessoa começou a digitar fora de um campo: a barra volta e a tecla cai nela.
-  if (caps.paginaUnica === null && composerHidden() && !mod && !ev.altKey && ev.key.length === 1 && (ev.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable], webview, dialog") == null) { setComposerHidden(false, { focar: true }); return; }
+  if (caps.paginaUnica === null && portaoAddon?.travado() !== true && composerHidden() && !mod && !ev.altKey && ev.key.length === 1 && (ev.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable], webview, dialog") == null) { setComposerHidden(false, { focar: true }); return; }
   if (!paletteEl.hidden) return;
   if (mod && ev.key === "n" && !ev.shiftKey) { ev.preventDefault(); void newTab(); } // Cmd+Shift+N é a janela nova (menu)
   if (mod && ev.shiftKey && (ev.key === "b" || ev.key === "B")) { ev.preventDefault(); setInterfaceRecolhida(!interfaceRecolhida()); return; }
@@ -2070,6 +2078,11 @@ void (async () => {
   caps = info.caps;
   // App de página única: o CSS tira a lateral, as abas de conversa, o compositor e a paleta (style.css, body.pagina-unica).
   document.body.classList.toggle("pagina-unica", caps.paginaUnica !== null);
+  pintarDicaDoReset();
+  // Portão do add-on (app de produto pago com máquina fixa): a janela nasce fechada até a licença dizer que o add-on
+  // está liberado na máquina; o app sem portão nunca mostra nada.
+  portaoAddon = ligarPortaoAddon({ caps, host: () => windowHost, license: () => license, licenseKnown: () => navLicenseAsked, conta: contaAtual, api: window.meuBot, reler: () => relerLicencaDaJanela() });
+  portaoAddon.repintar();
   $<HTMLElement>("mcp-group").hidden = !caps.controleRemoto;
   // Fora do macOS: a barra não guarda a folga dos semáforos, e os atalhos escritos na tela dizem Ctrl em vez de ⌘.
   document.body.classList.toggle("sem-semaforo", !caps.semaforoNaBarra);
@@ -2223,7 +2236,8 @@ void (async () => {
   void refreshLinkPublico();
   void refreshGmailGuia();
   /** A licença da janela pode ter mudado: relê e repinta toda tela que mostra bloqueio de plano. */
-  const relerLicenca = async (): Promise<void> => { await refreshLicense(); paintGuide(); contaGoogle.repintar(); gmail.repintar(); computador?.repintar(); navReavaliar(); };
+  const relerLicenca = async (): Promise<void> => { await refreshLicense(); portaoAddon?.repintar(); paintGuide(); contaGoogle.repintar(); gmail.repintar(); computador?.repintar(); navReavaliar(); };
+  relerLicencaDaJanela = relerLicenca;
   void relerLicenca();
   // O aviso de plano sabe quem é a conta e a máquina: é ele que oferece "Usar o meu Pro nesta máquina".
   ligarAvisoPlano({ conta: contaAtual, remoto: ehRemoto, origem: () => license?.origem, aoLiberar: relerLicenca });
@@ -2231,7 +2245,7 @@ void (async () => {
   // da janela É o da conta, então entrar, sair ou pagar muda o que abre; numa máquina, muda o que o aviso oferece.
   window.meuBot.on("license:changed", () => { void relerLicenca(); });
   let planoDaConta = JSON.stringify(contaAtual()?.conta?.licenca ?? null);
-  aoMudarConta(() => { const agora = JSON.stringify(contaAtual()?.conta?.licenca ?? null); if (agora === planoDaConta) return; planoDaConta = agora; void relerLicenca(); });
+  aoMudarConta(() => { portaoAddon?.repintar(); const agora = JSON.stringify(contaAtual()?.conta?.licenca ?? null); if (agora === planoDaConta) return; planoDaConta = agora; void relerLicenca(); });
   void refreshNavInst();
   void refreshCrm();
   const intro = playIntro(); // cobre a janela enquanto as abas voltam; some sozinha

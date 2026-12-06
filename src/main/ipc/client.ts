@@ -13,7 +13,7 @@ import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/
 import { atualizarContaClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, reordenarContasClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
-import { assertAcesso } from "../licenca/acesso";
+import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp } from "../licenca/acesso";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector } from "../inspector/inspector";
 import { despacharExtInvoke } from "../extensao/extensao-core";
@@ -635,6 +635,8 @@ export function registerClientIpc(): void {
     }
     conv.busy = true;
     try {
+      // Portão do add-on (app de produto pago com máquina fixa): sem a assinatura liberada na máquina, não há conversa.
+      try { await assertAddonDoApp(ctx.host); } catch { ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: ADDON_REQUIRED_MSG }); return; }
       await runBackendTurn(conv, text);
     } finally {
       conv.busy = false;

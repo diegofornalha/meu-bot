@@ -119,6 +119,8 @@ export function acessoAddon(view: LicenseView | null, host: string, produto: str
   if (host === "local") return "unknown";
   return acessoAddonNaLicenca(view, produto, now);
 }
+/** Portão do add-on (acesso.ts, `assertAddonDoApp`): fecha quando a licença foi lida e o add-on falta ou venceu; "unknown" não fecha. */
+export const portaoDoAddonFechado = (a: AcessoProduto): boolean => a === "ausente" || a === "expirada";
 /** A mesma regra sem olhar a máquina: o add-on numa licença já lida (a da conta, em Este Mac); null = "unknown". */
 export function acessoAddonNaLicenca(view: LicenseView | null, produto: string, now: number = Date.now()): AcessoProduto {
   if (view === null) return "unknown";

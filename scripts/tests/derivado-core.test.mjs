@@ -213,17 +213,31 @@ test("app estável de um derivado: o que a ficha recusa", () => {
 });
 
 // A ficha publicada do meu-bot-compartilhado-staging (Claude Code Compartilhado), como está no produto.json do
-// repositório dele: uma mudança no core não pode passar a recusá-la calada. É a primeira ficha de página única que não
-// é soEsteMac: abre direto na máquina compartilhada (maquinaFixa). O produto é pago: o add-on meu-bot-compartilhado, que
-// dá o nome ao app estável (como o meu-bot-video).
+// repositório dele: uma mudança no core não pode passar a recusá-la calada. É a casca normal do meu-bot (lateral,
+// tutoriais, conversa; sem paginaUnica) que abre direto na máquina compartilhada (maquinaFixa) e mostra só os tutoriais
+// 1 e 2 (tutoriais). O produto é pago: o add-on meu-bot-compartilhado, que dá o nome ao app estável (como o
+// meu-bot-video) e, com a máquina fixa, fecha a janela no portão até a assinatura estar liberada (temPortaoDoAddon).
 test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a do estável", () => {
-  const { fichaEstavelDe, ADDONS } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
-  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, paginaUnica: "modulos", maquinaFixa: "meu-box-compartilhado", modulos: "meu-bot-compartilhado", addon: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot numa página só, a de Módulos." };
+  const { fichaEstavelDe, ADDONS, temPortaoDoAddon } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, maquinaFixa: "meu-box-compartilhado", tutoriais: ["claude-login", "contas-claude"], modulos: "meu-bot-compartilhado", addon: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot na máquina compartilhada, com a conta padrão do administrador e as suas contas do Claude." };
   const t = parseFichaExterna(ficha);
   assert.equal(t.ok, true, t.erro);
   const p = t.produto;
   assert.deepEqual([p.nome, p.bundleId, p.canal, p.portaLocal, p.portaWsl, p.portaMcp], ["meu-bot-compartilhado-staging", "local.meu-bot-compartilhado.staging", "staging", 8870, 2370, 7870]);
-  assert.deepEqual([p.paginaUnica, p.abreEm, p.soEsteMac, p.maquinaFixa, p.windows, p.caps.modulos, p.addon], ["modulos", "modulos", false, "meu-box-compartilhado", true, "meu-bot-compartilhado", "meu-bot-compartilhado"]);
+  assert.deepEqual([p.paginaUnica, p.abreEm, p.soEsteMac, p.maquinaFixa, p.windows, p.caps.modulos, p.addon], [null, null, false, "meu-box-compartilhado", true, "meu-bot-compartilhado", "meu-bot-compartilhado"]);
+  assert.deepEqual(p.tutoriais, ["claude-login", "contas-claude"]);
+  // Sem a lista (a ficha como está publicada até o app ganhar o campo), o app mostra todos os tutoriais.
+  const { tutoriais: _t, ...semLista } = ficha;
+  assert.equal(parseFichaExterna(semLista).produto.tutoriais, null);
+  // Nas capacidades da janela: a lista dos tutoriais e o portão do add-on (produto pago + máquina fixa), nas duas plataformas.
+  registrarDerivado(p);
+  try {
+    for (const plataforma of ["darwin", "win32"]) {
+      const c = capsFor("derivado", "1.0.0", plataforma);
+      assert.deepEqual([c.tutoriais, c.addon, c.maquinaFixa, c.paginaUnica], [["claude-login", "contas-claude"], "meu-bot-compartilhado", "meu-box-compartilhado", null], plataforma);
+      assert.equal(temPortaoDoAddon(c), true, plataforma);
+    }
+  } finally { registrarDerivado(null); }
   const doCatalogo = ADDONS.find((a) => a.nome === p.addon);
   assert.deepEqual([doCatalogo.rotulo, doCatalogo.modulos, doCatalogo.semLicenca], ["Claude Code Compartilhado", true, false], "pago, com módulos: a licença é que libera");
   assert.equal(p.repoReleases, "diegofornalha/meu-bot-compartilhado-app");
@@ -233,7 +247,8 @@ test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a d
   assert.equal(e.ok, true, e.erro);
   const s = e.produto;
   assert.deepEqual([s.nome, s.bundleId, s.canal, s.portaLocal, s.portaWsl, s.portaMcp], ["meu-bot-compartilhado", "local.meu-bot-compartilhado", "estavel", 8871, 2371, 7871]);
-  assert.deepEqual([s.paginaUnica, s.abreEm, s.soEsteMac, s.maquinaFixa, s.caps.modulos, s.addon], ["modulos", "modulos", false, "meu-box-compartilhado", "meu-bot-compartilhado", "meu-bot-compartilhado"]);
+  assert.deepEqual([s.paginaUnica, s.abreEm, s.soEsteMac, s.maquinaFixa, s.caps.modulos, s.addon], [null, null, false, "meu-box-compartilhado", "meu-bot-compartilhado", "meu-bot-compartilhado"]);
+  assert.deepEqual(s.tutoriais, ["claude-login", "contas-claude"], "o estável mostra os mesmos tutoriais");
   // O nome do estável é o do add-on, que é reservado: só passa na ficha que declara esse add-on. Sem o campo `addon`
   // (a ficha como era antes de o produto entrar no catálogo), o estável é recusado, e a de teste com ele (pelo bloco).
   const { addon: _a, ...semAddon } = ficha;
@@ -261,4 +276,20 @@ test("ficha de derivado: maquinaFixa é o alias da máquina em que o app abre di
   const { fichaEstavelDe } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
   const est = parseFichaExterna(fichaEstavelDe({ ...FICHA, maquinaFixa: "meu-box-compartilhado", estavel: { portaLocal: 8841, portaWsl: 2341, portaMcp: 7841 } }));
   assert.equal(est.ok, true, est.erro); assert.equal(est.produto.maquinaFixa, "meu-box-compartilhado");
+});
+
+test("ficha de derivado: tutoriais é a lista dos tutoriais que o app mostra (null = todos)", () => {
+  assert.equal(parseFichaExterna(FICHA).produto.tutoriais, null);
+  for (const p of PRODUTOS) assert.equal(p.tutoriais, null, p.nome);
+  assert.equal(parseFichaExterna({ ...FICHA, tutoriais: null }).produto.tutoriais, null);
+  const r = parseFichaExterna({ ...FICHA, tutoriais: ["claude-login", "contas-claude"] });
+  assert.equal(r.ok, true, r.erro);
+  assert.deepEqual(r.produto.tutoriais, ["claude-login", "contas-claude"]);
+  registrarDerivado(r.produto);
+  try { assert.deepEqual(capsFor("derivado", "1.0.0").tutoriais, ["claude-login", "contas-claude"]); } finally { registrarDerivado(null); }
+  assert.equal(capsFor("client").tutoriais, null, "o app do core mostra todos");
+  // Lista vazia, que não é lista, id fora do formato, repetido, ou comprida demais: recusa com o motivo.
+  for (const ruim of [[], "claude-login", {}, 7, true, [""], ["Claude-Login"], ["claude login"], ["-claude"], ["claude-"], [7], [null], ["claude-login", "claude-login"], ["a".repeat(41)], Array.from({ length: 41 }, (_, i) => `t${i}`)]) assert.match(erro({ ...FICHA, tutoriais: ruim }), /^tutoriais: null \(todos\) ou a lista dos ids/, JSON.stringify(ruim));
+  // O app de uma página só não tem a página Tutoriais.
+  assert.match(erro({ ...FICHA, paginaUnica: "modulos", tutoriais: ["claude-login"] }), /^tutoriais: não combina com paginaUnica/);
 });

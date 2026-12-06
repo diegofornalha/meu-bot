@@ -69,12 +69,18 @@ export interface Produto {
    */
   maquinaFixa: string | null;
   /**
+   * Os tutoriais que este app mostra (ids do catálogo, src/renderer/lib/tutoriais.ts); null = todos, como sempre. Com a
+   * lista, a página Tutoriais, a contagem, a lateral, a paleta e o "Resetar tutoriais" só conhecem esses. O tour fica.
+   * Só um derivado pede (`tutoriais` da ficha).
+   */
+  tutoriais: readonly string[] | null;
+  /**
    * Repositório do GitHub ("dono/nome") onde saem as releases deste app; null = o do core (UPDATE_REPO). Um derivado
    * publica no repositório dele, e é lá que o atualizador dele procura (updater-core.ts `releasesUrl`). A confiança
    * não muda: o que se baixa passa pela mesma assinatura Ed25519, pelo mesmo bundle id e pelo Developer ID do time.
    */
   repoReleases: string | null;
-  caps: Omit<Capabilities, "variant" | "produto" | "canal" | "nome" | "titulo" | "addon" | "abreEm" | "paginaUnica" | "soEsteMac" | "maquinaFixa" | "addons" | CapDePlataforma>;
+  caps: Omit<Capabilities, "variant" | "produto" | "canal" | "nome" | "titulo" | "addon" | "abreEm" | "paginaUnica" | "soEsteMac" | "maquinaFixa" | "tutoriais" | "addons" | CapDePlataforma>;
 }
 /**
  * Capacidades que saem da plataforma por cima das do produto (capsFor): o que hoje só existe no macOS (backend local,
@@ -133,7 +139,7 @@ const ADMIN: Produto["caps"] = {
 
 // meu-bot: o app da pessoa. Traz as duas extensões; o CRM próprio no Gmail abre pela licença da máquina (Pro ou superior,
 // ou o produto meu-bot-crm contratado), nunca por variante. Funde a pasta do antigo meu-bot-crm na primeira abertura.
-const CLIENT: Produto = { variant: "client", nome: "meu-bot", bundleId: "local.meu-bot", icone: "assets/icon.icns", userData: null, extensoes: ["extensao-crm", "extensao-autenticador"], canal: "estavel", licenca: "meu-bot", herdaDe: null, portaLocal: 8790, portaWsl: 2290, portaMcp: 7830, fundeDe: "meu-bot-crm", addon: null, instalador: true, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, repoReleases: null, caps: PESSOA,
+const CLIENT: Produto = { variant: "client", nome: "meu-bot", bundleId: "local.meu-bot", icone: "assets/icon.icns", userData: null, extensoes: ["extensao-crm", "extensao-autenticador"], canal: "estavel", licenca: "meu-bot", herdaDe: null, portaLocal: 8790, portaWsl: 2290, portaMcp: 7830, fundeDe: "meu-bot-crm", addon: null, instalador: true, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, repoReleases: null, caps: PESSOA,
   descricao: "O app da pessoa: chat e WhatsApp no plano Free; Navegador e CRM próprio no Pro; add-ons por cima, com ou sem o Pro." };
 
 /** A cópia staging de um app estável: "<nome>-staging", ícone com a faixa, dados próprios herdados dele, porta própria. */
@@ -146,13 +152,13 @@ export const PRODUTOS: readonly Produto[] = [
   CLIENT,
   // Até 4 nov chamava-se meu-bot-admin: a pasta de dados antiga é trazida na primeira abertura (admin/user-data.ts). A licença
   // continua "meu-bot-admin" (é o nome contratado, não o do app).
-  { variant: "admin", nome: "meu-bot-admin-gestao", bundleId: "local.meu-bot-admin-gestao", icone: "assets/icon-admin.icns", userData: "meu-bot-admin-gestao", extensoes: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2292, portaMcp: 7833, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, repoReleases: null, caps: ADMIN,
+  { variant: "admin", nome: "meu-bot-admin-gestao", bundleId: "local.meu-bot-admin-gestao", icone: "assets/icon-admin.icns", userData: "meu-bot-admin-gestao", extensoes: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2292, portaMcp: 7833, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, repoReleases: null, caps: ADMIN,
     descricao: "Este app: suporte, licenças, espelho das máquinas, auditoria e o registro de produtos (MVPs)." },
   // O primeiro a sair para Windows: só no canal de teste, até o instalador ter assinatura Authenticode.
   { ...staging(CLIENT, "client-staging", 8791, 2291, 7831), windows: true },
   // meu-bot-admin-mac: só as contas deste Mac (quem abre o meu-bot aqui; o bot de cada um roda numa VM, assunto do
   // meu-bot-admin). Sem seletor, sem chat; cria contas administrador com o meu-bot na mesa, muda o apelido e apaga.
-  { variant: "admin-mac", nome: "meu-bot-admin-mac", bundleId: "local.meu-bot-admin-mac", icone: "assets/icon-admin-mac.icns", userData: "meu-bot-admin-mac", extensoes: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2295, portaMcp: 7834, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, repoReleases: null, caps: { ...ADMIN, supportAdmin: false, usuariosMac: true },
+  { variant: "admin-mac", nome: "meu-bot-admin-mac", bundleId: "local.meu-bot-admin-mac", icone: "assets/icon-admin-mac.icns", userData: "meu-bot-admin-mac", extensoes: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2295, portaMcp: 7834, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, repoReleases: null, caps: { ...ADMIN, supportAdmin: false, usuariosMac: true },
     descricao: "As contas deste Mac: cria (administrador, senha mostrada uma vez, meu-bot na mesa), muda o apelido e apaga. O bot de cada pessoa roda numa VM." },
   // meu-bot-inspector-staging: o meu-bot em teste com o MCP Inspector na frente (abre na página Inspector, que sobe a
   // interface oficial do @modelcontextprotocol/inspector já ligada ao controle externo deste app). Nome, ícone, dados e portas próprios; nasce como cópia dos dados do meu-bot-staging. Só staging.
@@ -200,7 +206,11 @@ export const produtosDoCore = (): readonly Produto[] => PRODUTOS.filter((p) => !
 /** O alias que o suporte cria (`isSupportAlias`, suporte/support-code.ts): o seletor não o lista, e a ficha não o aceita. */
 const ALIAS_DE_SUPORTE_RE = /^suporte-[a-z0-9-]+-[0-9a-f]{4}$/;
 const MAQUINA_FIXA_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
-const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "maquinaFixa", "modulos", "inspector", "extensao", "addon", "descricao", "releases", "windows", "estavel"] as const;
+/** Id de um tutorial do catálogo (o mesmo formato que o renderer aceita na lembrança por máquina). */
+const TUTORIAL_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Teto folgado: o catálogo tem umas duas dezenas de tutoriais. */
+const TUTORIAIS_MAX = 40;
+const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "maquinaFixa", "tutoriais", "modulos", "inspector", "extensao", "addon", "descricao", "releases", "windows", "estavel"] as const;
 /**
  * O nome é também a pasta de dados, o esquema do deep link e o nome do app no servidor de contas, que só aceita
  * `meu-bot` mais até 6 pedaços de letras e dígitos, com no máximo 30 caracteres depois de "meu-bot-"
@@ -312,6 +322,11 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   const maquinaFixa = o.maquinaFixa ?? null;
   if (maquinaFixa !== null && (typeof maquinaFixa !== "string" || !MAQUINA_FIXA_RE.test(maquinaFixa) || maquinaFixa === "local" || ALIAS_DE_SUPORTE_RE.test(maquinaFixa))) return nao("maquinaFixa: null ou o alias da máquina no ~/.ssh/config (letras, dígitos, ponto, hífen e sublinhado, até 63; nunca um alias de suporte)");
   if (maquinaFixa !== null && soEsteMac) return nao("maquinaFixa: não combina com soEsteMac (o app abre direto numa máquina só: Este Mac ou a fixa)");
+  // Os tutoriais do app: só o formato é conferido aqui (o catálogo mora no renderer); que cada id existe e que a
+  // trilha (`after`) vem junto, quem confere é o teste que cruza a ficha com o catálogo (scripts/tests/tutoriais.test.mjs).
+  const tutoriais = o.tutoriais ?? null;
+  if (tutoriais !== null && (!Array.isArray(tutoriais) || tutoriais.length === 0 || tutoriais.length > TUTORIAIS_MAX || tutoriais.some((t) => typeof t !== "string" || t.length > 40 || !TUTORIAL_ID_RE.test(t)) || new Set(tutoriais).size !== tutoriais.length)) return nao('tutoriais: null (todos) ou a lista dos ids de tutoriais que o app mostra, sem repetir (ex.: ["claude-login", "contas-claude"])');
+  if (tutoriais !== null && paginaUnica !== null) return nao("tutoriais: não combina com paginaUnica (o app de uma página só não tem a página Tutoriais)");
   const modulos = o.modulos ?? null;
   if (modulos !== null && (typeof modulos !== "string" || !PRODUTO_MODULOS_RE.test(modulos))) return nao("modulos: null ou o nome do produto de módulos (meu-bot-<nome>)");
   const inspector = o.inspector ?? false;
@@ -343,7 +358,7 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   if (typeof windows !== "boolean") return nao("windows: true ou false");
   return { ok: true, produto: {
     ...CLIENT, variant: "derivado", nome, bundleId, icone: canal === "estavel" ? ICONE_DO_ESTAVEL : "assets/icon.icns", userData: nome, canal, herdaDe: herdaDe as string | null, portaLocal: portaLocal as number, portaWsl: portaWsl as number, portaMcp: portaMcp as number,
-    fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, maquinaFixa: maquinaFixa as string | null, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
+    fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, maquinaFixa: maquinaFixa as string | null, tutoriais: tutoriais === null ? null : [...(tutoriais as string[])], repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
   } };
 }
 /** O ícone do app estável no repositório do derivado (o `assets/icon.icns` é o do app de teste, com a faixa). */
@@ -418,10 +433,18 @@ export const userDataNameFor = (v: AppVariant): string | null => produtoDe(v).us
  * grátis: lá a frase prometeria o que a pessoa não recebe.
  */
 export const anunciaTesteDoPro = (c: Pick<Capabilities, "addon" | "maquinaFixa">): boolean => c.addon === null && c.maquinaFixa === null;
+/**
+ * Portão do add-on: no app de um produto pago que abre direto numa máquina remota (`addon` + `maquinaFixa`), a janela
+ * só serve depois que o add-on está liberado na máquina. Antes disso ela mostra a oferta (renderer, portao-addon.ts) e
+ * o main recusa a conversa e o terminal (licenca/acesso.ts). Os outros apps não têm portão, nem o de um add-on que
+ * dispensa a licença (`semLicenca`: a trava dele é o acesso ao repositório, e a licença nunca o traria).
+ */
+export const temPortaoDoAddon = (c: Pick<Capabilities, "addon" | "maquinaFixa" | "addons">): boolean =>
+  c.addon !== null && c.maquinaFixa !== null && !c.addons.some((a) => a.nome === c.addon && a.semLicenca);
 export function capsFor(variant: AppVariant, versao?: string, plataforma: NodeJS.Platform = "darwin"): Capabilities {
   const p = produtoDe(variant);
   const tem = plataforma !== "win32";
-  return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, paginaUnica: p.paginaUnica, soEsteMac: p.soEsteMac, maquinaFixa: p.maquinaFixa, addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
+  return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, paginaUnica: p.paginaUnica, soEsteMac: p.soEsteMac, maquinaFixa: p.maquinaFixa, tutoriais: p.tutoriais === null ? null : [...p.tutoriais], addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
     hostLocal: tem, terminalLocal: tem, atalhosMesa: tem, agenteNavegador: tem && p.caps.navegador, controleRemoto: tem, telaComputador: tem && p.caps.chat, semaforoNaBarra: tem, teclaCmd: tem,
     hostWsl: !tem && p.caps.install };
 }
