@@ -861,7 +861,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "ver", title: "Ver o arquivo no seu computador", target: "none",
-        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado.",
+        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta (a não ser que você ligue o acesso completo, na mesma linha), \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado.",
         done: (_st, f) => f.ponteVisto,
         manual: { label: "Vi o arquivo", flag: "ponteVisto" },
       },

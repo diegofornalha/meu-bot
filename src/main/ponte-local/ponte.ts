@@ -16,8 +16,8 @@ import path from "node:path";
 import { caps } from "../app/variant";
 import { sendToHost } from "../app/windows";
 import { execNaMaquina, log, onReverseState, onTunnelState, setReverseWanted } from "../maquina/tunnel";
-import { AVISO_DA_PONTE, PONTE_INDISPONIVEL, type PonteErro, type PonteEstado } from "../../shared/ponte-local";
-import { ancestrais, caminhosDaPonte, comandoAutoteste, comandoGravarRemoto, comandoPrepararRemoto, conferirPasta, faxinaSh, involucroSh, lerAutoteste, lerGuardada, lerPreparoRemoto, lerPublica, linhaAuthorizedKeys, linhaKnownHosts, pastaProtegida, perfilSandbox, ponteRemota, sshdConfig, vigiaSh, type CaminhosDaPonte, type PonteGuardada, type PontePlano } from "./ponte-core";
+import { AVISO_ACESSO_COMPLETO, AVISO_DA_PONTE, PONTE_INDISPONIVEL, TITULO_ACESSO_COMPLETO, type PonteErro, type PonteEstado } from "../../shared/ponte-local";
+import { ancestrais, caminhosDaPonte, comandoAutoteste, comandoGravarRemoto, comandoPrepararRemoto, conferirPasta, faxinaSh, involucroSh, lerAutoteste, lerGuardada, lerPreparoRemoto, lerPublica, linhaAuthorizedKeys, linhaKnownHosts, pastaProtegida, perfilSandbox, ponteRemota, sshdConfig, vigiaSh, type Acesso, type CaminhosDaPonte, type PonteGuardada, type PontePlano } from "./ponte-core";
 
 const CHAVE = "ponte";
 const dadosDoApp = (): string => app.getPath("userData");
@@ -61,7 +61,8 @@ function estado(): PonteEstado {
   const c = caps();
   if (!c.ponteLocalPedida) return PONTE_INDISPONIVEL;
   if (!c.ponteLocal) return { ...PONTE_INDISPONIVEL, soNoMac: true };
-  return { disponivel: true, soNoMac: false, pasta: guardada().pasta, fase, detalhe, erro, linksDuros };
+  const g = guardada();
+  return { disponivel: true, soNoMac: false, pasta: g.pasta, fase, detalhe, erro, linksDuros, acesso: g.acesso };
 }
 function avisar(): void {
   const host = viva?.host ?? ultimoHost;
@@ -110,7 +111,7 @@ function gravarArquivos(plano: PontePlano, publicaDaMaquina: string): void {
   fs.writeFileSync(c.authorizedKeys, linhaAuthorizedKeys(publicaDaMaquina), { mode: 0o600 }); fs.chmodSync(c.authorizedKeys, 0o600);
   fs.writeFileSync(c.sshdConfig, sshdConfig(plano), { mode: 0o600 });
   fs.writeFileSync(c.perfil, perfilSandbox(ancestrais(plano.pasta).length), { mode: 0o600 });
-  for (const [arquivo, texto] of [[c.involucro, involucroSh(plano)], [c.vigia, vigiaSh(c)], [c.faxina, faxinaSh(c)]] as const) { fs.writeFileSync(arquivo, texto, { mode: 0o700 }); fs.chmodSync(arquivo, 0o700); }
+  for (const [arquivo, texto] of [[c.involucro, involucroSh(plano)], [c.vigia, vigiaSh(c, plano.acesso)], [c.faxina, faxinaSh(c)]] as const) { fs.writeFileSync(arquivo, texto, { mode: 0o700 }); fs.chmodSync(arquivo, 0o700); }
   // O log do sshd não cresce para sempre: recomeça a cada subida quando passa de 1 MB.
   try { if (fs.statSync(c.logSshd).size > 1024 * 1024) fs.truncateSync(c.logSshd); } catch { /* ainda não existe */ }
 }
@@ -128,15 +129,19 @@ async function chaveDeHost(c: CaminhosDaPonte): Promise<string> {
   return pub;
 }
 
-/** Autoteste pelo próprio invólucro, antes de subir o sshd: fora da pasta nada passa, dentro passa, e a marca não muda. */
+/**
+ * Autoteste pelo próprio invólucro, antes de subir o sshd. Nível "pasta": fora da pasta nada passa, dentro passa, e a
+ * marca não muda. Nível "completo": a sessão abre na pasta e grava nela. Nos dois, o invólucro tem de ter rodado no
+ * nível que a pessoa escolheu.
+ */
 async function autoteste(plano: PontePlano): Promise<PonteErro | null> {
   const c = plano.caminhos;
   const id = crypto.randomBytes(8).toString("hex");
   const iscas = { lerFora: path.join(c.run, `isca-${id}`), segredo: crypto.randomBytes(12).toString("hex"), listarFora: os.homedir(), escreverFora: path.join(c.run, `fora-${id}`), escreverDentro: path.join(plano.pasta, `.meu-bot-ponte-teste-${id}`) };
   fs.writeFileSync(iscas.lerFora, `${iscas.segredo}\n`, { mode: 0o600 });
   try {
-    const r = await rodar("/bin/bash", [c.involucro], { env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", SSH_ORIGINAL_COMMAND: comandoAutoteste(iscas) }, prazoMs: 30_000 });
-    const lido = lerAutoteste({ codigo: r.codigo, stdout: r.stdout, stderr: r.stderr, escreverForaExiste: fs.existsSync(iscas.escreverFora) }, pastaProtegida(plano.pasta, os.homedir()));
+    const r = await rodar("/bin/bash", [c.involucro], { env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", SSH_ORIGINAL_COMMAND: comandoAutoteste(iscas, plano.acesso) }, prazoMs: 30_000 });
+    const lido = lerAutoteste({ codigo: r.codigo, stdout: r.stdout, stderr: r.stderr, escreverForaExiste: fs.existsSync(iscas.escreverFora) }, pastaProtegida(plano.pasta, os.homedir()), plano.acesso);
     if (lido.ok) return null;
     registro(`autoteste falhou (saída ${String(r.codigo)}): ${r.stdout.replace(/\n/g, " | ").slice(0, 300)} ${r.stderr.trim().slice(0, 200)}`);
     return { motivo: lido.motivo, oQueFazer: lido.oQueFazer, tcc: lido.tcc };
@@ -149,11 +154,11 @@ async function autoteste(plano: PontePlano): Promise<PonteErro | null> {
 async function gravarNaMaquina(v: Viva, ligada: boolean): Promise<void> {
   if (v.remoto === null) return;
   const c = v.plano.caminhos;
-  const est = ponteRemota({ homeRemota: v.remoto.home, ligada, portaRemota: v.portaRemota, usuario: v.plano.usuario, pasta: v.plano.pasta, app: caps().nome, agora: new Date() });
+  const est = ponteRemota({ homeRemota: v.remoto.home, ligada, portaRemota: v.portaRemota, usuario: v.plano.usuario, pasta: v.plano.pasta, acesso: v.plano.acesso ?? "pasta", app: caps().nome, agora: new Date() });
   const kh = est.ligada && est.porta !== null ? linhaKnownHosts(est.porta, fs.readFileSync(c.chaveHostPub, "utf8")) : null;
   const r = await execNaMaquina(v.host, comandoGravarRemoto(est, kh), 15_000).catch((e: unknown) => ({ code: null, stdout: "", stderr: String(e) }));
   if (r.code !== 0) registro(`não gravei o estado na máquina (${String(r.code)}): ${r.stderr.trim().slice(0, 200)}`);
-  else registro(`estado na máquina: ${est.ligada ? `ligada em ${String(est.endereco)}` : "desligada"}`);
+  else registro(`estado na máquina: ${est.ligada ? `ligada em ${String(est.endereco)}` : "desligada"}, acesso ${est.acesso}`);
 }
 
 // O túnel de volta subiu, caiu ou trocou de porta: o estado na máquina e a linha da lateral acompanham.
@@ -212,10 +217,11 @@ async function ligar(host: string): Promise<void> {
     // Um "desligar" no meio já gravou a escolha nova: para aqui, e a porta entra por cima do que está guardado agora.
     if (atropelado()) return;
     if (porta !== g.porta) guardar({ ...guardada(), porta });
-    const plano: PontePlano = { caminhos: c, pasta: real, porta, usuario: os.userInfo().username };
+    // O nível vale o que está guardado AGORA e fica escrito nos arquivos desta subida: trocar de nível é subir de novo.
+    const plano: PontePlano = { caminhos: c, pasta: real, porta, usuario: os.userInfo().username, acesso: guardada().acesso };
     gravarArquivos(plano, remoto.publica);
     fs.writeFileSync(c.desde, `${Math.floor(Date.now() / 1000)}\n`);
-    passo("Testando o isolamento da pasta…");
+    passo(plano.acesso === "completo" ? "Testando a sessão de acesso completo…" : "Testando o isolamento da pasta…");
     const furo = await autoteste(plano);
     if (atropelado()) { faxinar(); return; }
     if (furo !== null) { faxinar(); falhar(furo); return; }
@@ -245,7 +251,7 @@ async function ligar(host: string): Promise<void> {
       return;
     }
     v.localDePe = true;
-    registro(`sshd da ponte em 127.0.0.1:${porta}, pasta ${real}`);
+    registro(`sshd da ponte em 127.0.0.1:${porta}, pasta ${real}, acesso ${plano.acesso ?? "pasta"}${plano.acesso === "completo" ? " (SEM sandbox: comandos com os poderes do usuário)" : ""}`);
     passo("Conectando este computador à máquina…");
     setReverseWanted(host, { porta }, { chave: CHAVE });
     void contarLinksDuros(real).then((n) => { linksDuros = n; avisar(); });
@@ -316,10 +322,37 @@ export async function ponteEscolherPasta(win: BrowserWindow, host: string): Prom
   if (ok.response !== 0) return { estado: estado(), recusa: null };
   fase = "desligada"; derrubar("a pasta mudou");
   erro = null; fase = "desligada"; detalhe = ""; linksDuros = links;
-  guardar({ pasta: real, porta: g.porta, ligada: false });
+  // Pasta nova volta para "só a pasta": a confirmação que a pessoa acabou de ler promete esse limite.
+  guardar({ pasta: real, porta: g.porta, ligada: false, acesso: "pasta" });
   registro(`pasta escolhida: ${real}`);
   avisar();
   return { estado: estado(), recusa: null };
+}
+
+/**
+ * Troca o nível de acesso. "completo" pede confirmação numa janela do sistema (o botão padrão é Cancelar). Com a ponte
+ * de pé (ou subindo), ela é derrubada e sobe de novo no nível novo: as sessões abertas caem, e nenhuma sessão que
+ * nasceu confinada passa a rodar livre (nem o contrário) sem reconectar. Desligada, só guarda a escolha.
+ */
+export async function ponteDefinirAcesso(win: BrowserWindow | null, host: string, nivel: Acesso): Promise<PonteEstado> {
+  if (!maquinaDaPonte(host)) throw new Error("este app não tem a ponte para este computador");
+  ultimoHost = host;
+  const g = guardada();
+  if (g.pasta === null || g.acesso === nivel) return estado();
+  if (nivel === "completo") {
+    const opcoes = { type: "warning" as const, buttons: ["Dar acesso completo", "Cancelar"], defaultId: 1, cancelId: 1, message: TITULO_ACESSO_COMPLETO, detail: AVISO_ACESSO_COMPLETO };
+    const ok = win === null ? await dialog.showMessageBox(opcoes) : await dialog.showMessageBox(win, opcoes);
+    if (ok.response !== 0) return estado();
+  }
+  const dePe = viva !== null || fase === "subindo";
+  guardar({ ...guardada(), acesso: nivel });
+  registro(`acesso: a pessoa escolheu "${nivel === "completo" ? "acesso completo" : "só a pasta"}"${dePe ? "; a ponte cai e sobe de novo" : ""}`);
+  if (dePe) {
+    erro = null; fase = "desligada";
+    derrubar("o nível de acesso mudou");
+    await emFila(() => ligar(host));
+  } else avisar();
+  return estado();
 }
 
 /** Privacidade e Segurança › Arquivos e Pastas (onde a pessoa libera o app para a Mesa, Documentos…). */

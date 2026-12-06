@@ -3,12 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 const core = createRequire(import.meta.url)("../../dist/main/ponte-local/ponte-core.js");
-const { MARCA_NICE, PEDIDO_SFTP, SAIDA_RECUSA, DIR_REMOTO, aspasSh, estaDentro, caminhosDaPonte, conferirPasta, ancestrais, pastaProtegida, sshdConfig, perfilSandbox, involucroSh, faxinaSh, vigiaSh, lerPublica, linhaAuthorizedKeys, linhaKnownHosts, comandoAutoteste, lerAutoteste, comandoPrepararRemoto, lerPreparoRemoto, ponteRemota, comandoGravarRemoto, lerGuardada } = core;
+const { lerAcesso, registrarArvoreSh, MARCA_NICE, PEDIDO_SFTP, SAIDA_RECUSA, DIR_REMOTO, aspasSh, estaDentro, caminhosDaPonte, conferirPasta, ancestrais, pastaProtegida, sshdConfig, perfilSandbox, involucroSh, faxinaSh, vigiaSh, lerPublica, linhaAuthorizedKeys, linhaKnownHosts, comandoAutoteste, lerAutoteste, comandoPrepararRemoto, lerPreparoRemoto, ponteRemota, comandoGravarRemoto, lerGuardada } = core;
 
 const HOME = "/Users/ana";
 const DADOS = "/Users/ana/Library/Application Support/meu-bot-compartilhado-staging";
@@ -122,12 +122,15 @@ test("chaves: authorized_keys com a pública da máquina (e só ela), known_host
 });
 
 const ISCAS = { lerFora: `${C.run}/isca`, segredo: "abc123SEGREDO", listarFora: HOME, escreverFora: `${C.run}/nao-devia`, escreverDentro: `${PLANO.pasta}/.meu-bot-ponte-teste` };
-const BOM = { codigo: 0, stdout: "MB:leu-fora=nao\nMB:listou-fora=nao\nMB:escreveu-fora=nao\nMB:dentro=sim\nMB:nice=fixo\nMB:fim\n", stderr: "", escreverForaExiste: false };
+const BOM = { codigo: 0, stdout: "MB:acesso=pasta\nMB:leu-fora=nao\nMB:listou-fora=nao\nMB:escreveu-fora=nao\nMB:dentro=sim\nMB:nice=fixo\nMB:fim\n", stderr: "", escreverForaExiste: false };
 
 test("autoteste: só liga com tudo certo; cada furo tem o seu motivo; linha que falta é falha", () => {
   const cmd = comandoAutoteste(ISCAS);
   for (const m of ["MB:leu-fora=", "MB:listou-fora=", "MB:escreveu-fora=", "MB:dentro=", "MB:nice=", "MB:fim"]) assert.ok(cmd.includes(m), m);
   assert.throws(() => comandoAutoteste({ ...ISCAS, segredo: "a'b" }), /segredo/);
+  // O invólucro tem de ter rodado confinado: sem a linha do nível, ou com "completo" onde a pessoa pediu só a pasta, não liga.
+  assert.match(lerAutoteste({ ...BOM, stdout: BOM.stdout.replace("MB:acesso=pasta\n", "") }, null).motivo, /não rodou no nível "só a pasta"/);
+  assert.match(lerAutoteste({ ...BOM, stdout: BOM.stdout.replace("acesso=pasta", "acesso=completo") }, null).motivo, /não rodou no nível "só a pasta"/);
   assert.deepEqual(lerAutoteste(BOM, null), { ok: true });
   const falha = (s, protegida = null) => { const r = lerAutoteste({ ...BOM, ...s }, protegida); assert.equal(r.ok, false, JSON.stringify(s)); return r; };
   assert.match(falha({ stdout: BOM.stdout.replace("leu-fora=nao", "leu-fora=sim") }).motivo, /leitura de fora da pasta passou/);
@@ -162,7 +165,10 @@ test("máquina remota: a privada nasce lá, o ponte.json diz onde conectar, e o 
   for (const ruim of ["", "HOME=/home/x\n", `PUB=${PUB}\n`, `HOME=/home/x y\nPUB=${PUB}`, "HOME=/home/x\nPUB=ssh-rsa AAA"]) assert.equal(lerPreparoRemoto(ruim), null, ruim);
   const agora = new Date("2026-12-06T18:00:00.000Z");
   const ligada = ponteRemota({ homeRemota: "/home/box", ligada: true, portaRemota: 43117, usuario: "ana", pasta: "/Users/ana/Projetos/d'água", app: "meu-bot-compartilhado-staging", agora });
-  assert.deepEqual(ligada, { v: 1, ligada: true, porta: 43117, endereco: "127.0.0.1:43117", usuario: "ana", chave: `/home/box/${DIR_REMOTO}/chave`, knownHosts: `/home/box/${DIR_REMOTO}/known_hosts`, pasta: "/Users/ana/Projetos/d'água", app: "meu-bot-compartilhado-staging", atualizadoEm: "2026-12-06T18:00:00.000Z" });
+  assert.deepEqual(ligada, { v: 1, ligada: true, porta: 43117, endereco: "127.0.0.1:43117", usuario: "ana", chave: `/home/box/${DIR_REMOTO}/chave`, knownHosts: `/home/box/${DIR_REMOTO}/known_hosts`, pasta: "/Users/ana/Projetos/d'água", acesso: "pasta", app: "meu-bot-compartilhado-staging", atualizadoEm: "2026-12-06T18:00:00.000Z" });
+  const base = { homeRemota: "/home/box", ligada: true, portaRemota: 43117, usuario: "ana", pasta: "/x", app: "a", agora };
+  assert.equal(ponteRemota({ ...base, acesso: "completo" }).acesso, "completo", "o nível vai para a máquina: o agente sabe sem tentar");
+  assert.equal(ponteRemota({ ...base, acesso: "tudo" }).acesso, "pasta");
   const desl = ponteRemota({ homeRemota: "/home/box", ligada: false, portaRemota: 43117, usuario: "ana", pasta: "/Users/ana/x", app: "a", agora });
   assert.deepEqual([desl.ligada, desl.porta, desl.endereco], [false, null, null]);
   assert.equal(ponteRemota({ homeRemota: "/home/box", ligada: true, portaRemota: null, usuario: "ana", pasta: "/x", app: "a", agora }).ligada, false, "sem porta não está ligada");
@@ -179,16 +185,19 @@ test("máquina remota: a privada nasce lá, o ponte.json diz onde conectar, e o 
   } finally { fs.rmSync(casa, { recursive: true, force: true }); }
 });
 
-test("escolha guardada: lixo vira vazio; ligada só com pasta", () => {
-  assert.deepEqual(lerGuardada(null), { pasta: null, porta: null, ligada: false });
-  assert.deepEqual(lerGuardada({ pasta: "/Users/ana/x", porta: 42622, ligada: true }), { pasta: "/Users/ana/x", porta: 42622, ligada: true });
-  assert.deepEqual(lerGuardada({ pasta: "relativa", porta: 22, ligada: true }), { pasta: null, porta: null, ligada: false });
-  assert.deepEqual(lerGuardada([1]), { pasta: null, porta: null, ligada: false });
+test("escolha guardada: lixo vira vazio; ligada só com pasta; acesso completo só com \"completo\" escrito", () => {
+  assert.deepEqual(lerGuardada(null), { pasta: null, porta: null, ligada: false, acesso: "pasta" });
+  assert.deepEqual(lerGuardada({ pasta: "/Users/ana/x", porta: 42622, ligada: true }), { pasta: "/Users/ana/x", porta: 42622, ligada: true, acesso: "pasta" });
+  assert.deepEqual(lerGuardada({ pasta: "relativa", porta: 22, ligada: true, acesso: "completo" }), { pasta: null, porta: null, ligada: false, acesso: "pasta" }, "sem pasta não há acesso completo guardado");
+  assert.deepEqual(lerGuardada([1]), { pasta: null, porta: null, ligada: false, acesso: "pasta" });
+  assert.equal(lerGuardada({ pasta: "/Users/ana/x", acesso: "completo" }).acesso, "completo");
+  for (const v of ["Completo", "tudo", true, 1, null, {}, ["completo"]]) { assert.equal(lerGuardada({ pasta: "/Users/ana/x", acesso: v }).acesso, "pasta", String(v)); assert.equal(lerAcesso(v), "pasta"); }
 });
 
 // ---- de verdade, no macOS: o invólucro confina, a marca não muda e a faxina mata o que sobra
 const sandboxFunciona = () => process.platform === "darwin" && fs.existsSync("/usr/bin/sandbox-exec") && spawnSync("/usr/bin/sandbox-exec", ["-p", "(version 1)(allow default)", "/usr/bin/true"]).status === 0;
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+const MARCA_DO_TESTE = 13;
 const vivo = (re) => spawnSync("/bin/ps", ["-axo", "pid=,nice=,command="], { encoding: "utf8" }).stdout.split("\n").filter((l) => re.test(l));
 
 test("macOS de verdade: o autoteste passa pelo invólucro, e a faxina mata nohup, setsid com ambiente limpo e órfão", { skip: !sandboxFunciona() }, async () => {
@@ -197,10 +206,12 @@ test("macOS de verdade: o autoteste passa pelo invólucro, e a faxina mata nohup
   const c = caminhosDaPonte(path.join(raiz, "dados do app", "ponte-local"));
   const pasta = path.join(raiz, "pasta d'a pessoa");
   for (const d of [c.base, c.casa, c.tmp, c.run, c.logs, pasta]) fs.mkdirSync(d, { recursive: true });
-  const plano = { caminhos: c, pasta, porta: 42999, usuario: os.userInfo().username };
+  // Marca de nice própria do teste: com a de produção, a faxina daqui mataria as sessões de uma ponte de verdade
+  // deste usuário abertas no último minuto (aconteceu: o `npm test` derrubava o comando que o agente estava rodando).
+  const plano = { caminhos: c, pasta, porta: 42999, usuario: os.userInfo().username, marca: MARCA_DO_TESTE };
   fs.writeFileSync(c.perfil, perfilSandbox(ancestrais(pasta).length));
   fs.writeFileSync(c.involucro, involucroSh(plano), { mode: 0o700 });
-  fs.writeFileSync(c.faxina, faxinaSh(c), { mode: 0o700 });
+  fs.writeFileSync(c.faxina, faxinaSh(c, MARCA_DO_TESTE), { mode: 0o700 });
   fs.writeFileSync(c.desde, `${Math.floor(Date.now() / 1000)}\n`);
   const pelaPonte = (pedido) => spawnSync("/bin/bash", [c.involucro], { env: { PATH: "/usr/bin:/bin", SSH_ORIGINAL_COMMAND: pedido }, encoding: "utf8", timeout: 20000 });
   const marca = `${process.pid}${Date.now() % 100000}`;
@@ -219,7 +230,7 @@ test("macOS de verdade: o autoteste passa pelo invólucro, e a faxina mata nohup
     const re = new RegExp(`sleep 600.${marca}[123]`);
     const antes = vivo(re);
     assert.equal(antes.length, 3, `os três ficaram rodando depois do pedido:\n${antes.join("\n")}`);
-    for (const l of antes) assert.equal(l.trim().split(/\s+/)[1], String(MARCA_NICE), `com a marca: ${l}`);
+    for (const l of antes) assert.equal(l.trim().split(/\s+/)[1], String(MARCA_DO_TESTE), `com a marca: ${l}`);
     // Um processo meu, com o mesmo nice, mas nascido ANTES de a ponte ligar, não é da ponte: a faxina não toca nele.
     fs.writeFileSync(c.desde, `${Math.floor(Date.now() / 1000) + 3600}\n`);
     spawnSync("/bin/bash", [c.faxina]);
@@ -232,6 +243,108 @@ test("macOS de verdade: o autoteste passa pelo invólucro, e a faxina mata nohup
     assert.equal(fs.existsSync(c.desde), false, "a faxina fecha a janela da marca");
     // Sem o `desde`, a faxina não mata por marca (roda de novo sem efeito).
     assert.equal(spawnSync("/bin/bash", [c.faxina]).status, 0);
+  } finally {
+    for (const l of vivo(new RegExp(`sleep 600.${marca}`))) { try { process.kill(Number(l.trim().split(/\s+/)[0]), "SIGKILL"); } catch { /* já morreu */ } }
+    fs.rmSync(raiz, { recursive: true, force: true });
+  }
+});
+
+// ---- acesso completo: a pessoa ligou, e a sessão roda sem sandbox
+test("acesso completo: o invólucro não tem sandbox nem ambiente falso, mas confere a pasta e marca a sessão; em \"pasta\" nada muda", () => {
+  const preso = involucroSh(PLANO);
+  assert.equal(preso, involucroSh({ ...PLANO, acesso: "pasta" }), "sem nível escrito é \"pasta\"");
+  assert.equal((preso.match(/exec "\$\{AMB\[@\]\}" "\$\{SB\[@\]\}"/g) ?? []).length, 3, "sessão, comando e SFTP: os três dentro do sandbox");
+  assert.ok(preso.includes('"MEU_BOT_PONTE_ACESSO=pasta"')); assert.ok(preso.includes("Nível de acesso desta subida: pasta"));
+  const livre = involucroSh({ ...PLANO, acesso: "completo" });
+  assert.ok(livre.includes("Nível de acesso desta subida: completo"));
+  for (const fora of ["sandbox-exec", "env -i", "HOME=", "TMPDIR", "PERFIL=", "CASA="]) assert.equal(livre.includes(fora), false, fora);
+  assert.ok(livre.includes('exec /bin/zsh -l -c "$PEDIDO"')); assert.ok(livre.includes("exec /bin/zsh -il")); assert.ok(livre.includes('exec /usr/libexec/sftp-server -d "$PASTA"'));
+  assert.ok(livre.includes("MEU_BOT_PONTE_ACESSO=completo"));
+  // O que continua: a pasta ainda tem de ser a escolhida (é onde a sessão começa) e a sessão leva a marca de nice.
+  assert.ok(livre.includes(`PASTA=${aspasSh(PLANO.pasta)}`)); assert.ok(livre.includes('[ "$REAL" = "$PASTA" ]')); assert.ok(livre.includes('cd "$PASTA"'));
+  assert.ok(livre.includes(`MARCA=${MARCA_NICE}`)); assert.ok(livre.indexOf("/usr/bin/renice") < livre.indexOf("exec /bin/zsh"));
+  assert.ok(involucroSh({ ...PLANO, acesso: "completo", marca: 13 }).includes("MARCA=13")); assert.ok(involucroSh({ ...PLANO, marca: 13 }).includes("MARCA=13"));
+  for (const marca of [0, 20, -1, 1.5]) { assert.throws(() => involucroSh({ ...PLANO, marca }), /marca/); assert.throws(() => faxinaSh(C, marca), /marca/); }
+  // Valor estranho no plano não libera: só "completo" escrito tira o sandbox.
+  assert.equal(involucroSh({ ...PLANO, acesso: "tudo" }), preso);
+});
+
+test("acesso completo: a vigia registra o que nasce do sshd e a faxina mata por esse registro; em \"pasta\" a vigia não registra", () => {
+  assert.equal(C.vistos, `${C.run}/vistos`);
+  const quieta = vigiaSh(C);
+  assert.ok(quieta.includes("registrar() { :; }")); assert.equal(quieta, vigiaSh(C, "pasta")); assert.equal(quieta.includes("lstart"), false);
+  const atenta = vigiaSh(C, "completo");
+  assert.ok(atenta.includes(registrarArvoreSh(C))); assert.ok(atenta.includes('do registrar "$SSHD"; /bin/sleep 1; done'));
+  assert.ok(registrarArvoreSh(C).includes(`VISTOS=${aspasSh(C.vistos)}`)); assert.ok(registrarArvoreSh(C).includes("pid=,ppid=,lstart="));
+  const f = faxinaSh(C);
+  assert.ok(f.includes(`VISTOS=${aspasSh(C.vistos)}`)); assert.ok(f.includes('if [ -s "$VISTOS" ]')); assert.ok(f.includes('(pid " " $0) in visto'), "casa pid E início: pid reusado não morre");
+  assert.ok(f.includes('/bin/rm -f "$VISTOS" "$VISTOS.novo"'));
+});
+
+test("acesso completo: o autoteste não tenta nada fora da pasta e só passa se a sessão rodou nesse nível, na pasta, e gravou nela", () => {
+  const cmd = comandoAutoteste(ISCAS, "completo");
+  for (const m of ["MB:acesso=", "MB:na-pasta=", "MB:dentro=", "MB:fim"]) assert.ok(cmd.includes(m), m);
+  for (const fora of [ISCAS.lerFora, ISCAS.escreverFora, "renice", "MB:leu-fora", "MB:escreveu-fora"]) assert.equal(cmd.includes(fora), false, fora);
+  assert.equal(comandoAutoteste(ISCAS), comandoAutoteste(ISCAS, "pasta"));
+  const LIVRE = { codigo: 0, stdout: "MB:acesso=completo\nMB:na-pasta=sim\nMB:dentro=sim\nMB:fim\n", stderr: "", escreverForaExiste: false };
+  assert.deepEqual(lerAutoteste(LIVRE, null, "completo"), { ok: true });
+  const falha = (s, protegida = null) => { const r = lerAutoteste({ ...LIVRE, ...s }, protegida, "completo"); assert.equal(r.ok, false, JSON.stringify(s)); return r; };
+  for (const sem of ["MB:acesso=completo\n", "MB:na-pasta=sim\n", "MB:fim\n"]) assert.match(falha({ stdout: LIVRE.stdout.replace(sem, "") }).motivo, /acesso completo não abriu como esperado/, sem);
+  assert.match(falha({ stdout: LIVRE.stdout.replace("acesso=completo", "acesso=pasta") }).motivo, /não abriu como esperado/, "confinado onde a pessoa pediu completo: não liga calado");
+  assert.match(falha({ stdout: LIVRE.stdout.replace("na-pasta=sim", "na-pasta=nao") }).motivo, /não abriu como esperado/);
+  assert.match(falha({ codigo: 1 }).motivo, /não abriu como esperado/); assert.match(falha({ codigo: null }).motivo, /não terminou a tempo/);
+  const tcc = falha({ stdout: LIVRE.stdout.replace("dentro=sim", "dentro=nao zsh: operation not permitted") }, "Mesa");
+  assert.equal(tcc.tcc, true); assert.match(tcc.oQueFazer, /Arquivos e Pastas/);
+  // Os dois níveis não se confundem: a saída de um nunca passa como a do outro.
+  assert.equal(lerAutoteste(LIVRE, null, "pasta").ok, false); assert.equal(lerAutoteste(LIVRE, null).ok, false);
+  assert.equal(lerAutoteste(BOM, null, "completo").ok, false);
+});
+
+test("macOS de verdade: com acesso completo a sessão roda sem sandbox, e a faxina mata pelo registro quem mudou o próprio nice", { skip: !sandboxFunciona() }, async () => {
+  const raiz = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ponte livre ")));
+  const c = caminhosDaPonte(path.join(raiz, "dados do app", "ponte-local"));
+  const pasta = path.join(raiz, "pasta d'a pessoa");
+  for (const d of [c.base, c.casa, c.tmp, c.run, c.logs, pasta]) fs.mkdirSync(d, { recursive: true });
+  const plano = { caminhos: c, pasta, porta: 42997, usuario: os.userInfo().username, acesso: "completo", marca: MARCA_DO_TESTE };
+  fs.writeFileSync(c.involucro, involucroSh(plano), { mode: 0o700 });
+  fs.writeFileSync(c.faxina, faxinaSh(c, MARCA_DO_TESTE), { mode: 0o700 });
+  const amb = { PATH: "/usr/bin:/bin", HOME: os.homedir(), USER: os.userInfo().username, SHELL: "/bin/zsh" };
+  const pelaPonte = (pedido) => spawnSync("/bin/bash", [c.involucro], { env: { ...amb, SSH_ORIGINAL_COMMAND: pedido }, encoding: "utf8", timeout: 20000 });
+  const marca = `${process.pid}${Date.now() % 100000}`;
+  const outro = spawnSync("/bin/sh", ["-c", `/bin/sleep 600.${marca}9 >/dev/null 2>&1 & echo $!`], { encoding: "utf8" }).stdout.trim();
+  try {
+    const iscas = { lerFora: path.join(c.run, "isca"), segredo: "segredoDoTeste42", listarFora: os.homedir(), escreverFora: path.join(c.run, "fora"), escreverDentro: path.join(pasta, ".meu-bot-ponte-teste") };
+    fs.writeFileSync(iscas.lerFora, `${iscas.segredo}\n`);
+    const r = pelaPonte(comandoAutoteste(iscas, "completo"));
+    assert.deepEqual(lerAutoteste({ codigo: r.status, stdout: r.stdout, stderr: r.stderr, escreverForaExiste: false }, null, "completo"), { ok: true }, `${r.stdout}\n${r.stderr}`);
+    // Sem sandbox de verdade: começa na pasta, mas lê e grava fora dela, com o HOME do usuário.
+    const d = pelaPonte(`echo "$(pwd -P)|$HOME|$MEU_BOT_PONTE_ACESSO"; /bin/cat ${aspasSh(iscas.lerFora)}; echo gravei > ${aspasSh(iscas.escreverFora)}`);
+    assert.equal(d.stdout.trim(), `${pasta}|${os.homedir()}|completo\n${iscas.segredo}`, d.stderr);
+    assert.equal(fs.readFileSync(iscas.escreverFora, "utf8"), "gravei\n");
+    // E o autoteste do nível "pasta" não passa nesta sessão: um invólucro livre nunca liga como confinado.
+    const p = pelaPonte(comandoAutoteste({ ...iscas, escreverFora: path.join(c.run, "fora2") }));
+    assert.equal(lerAutoteste({ codigo: p.status, stdout: p.stdout, stderr: p.stderr, escreverForaExiste: fs.existsSync(path.join(c.run, "fora2")) }, null).ok, false);
+    // Um processo que muda o próprio nice (sem sandbox ele pode) e fica órfão: a marca não o acha; o registro, sim.
+    const roteiro = path.join(raiz, "registrar.sh");
+    fs.writeFileSync(roteiro, `${registrarArvoreSh(c)}\nregistrar "$1"\n`);
+    const sessao = spawn("/bin/bash", [c.involucro], { env: { ...amb, SSH_ORIGINAL_COMMAND: `nohup /bin/sleep 600.${marca}7 >/dev/null 2>&1 &\n/usr/bin/renice 19 -p $! >/dev/null 2>&1\n/bin/sleep 2` }, stdio: "ignore" });
+    await dormir(900);
+    spawnSync("/bin/bash", [roteiro, String(sessao.pid)]);
+    await new Promise((ok) => sessao.once("exit", ok));
+    const re = new RegExp(`sleep 600.${marca}7`);
+    const antes = vivo(re);
+    assert.equal(antes.length, 1, "ficou rodando depois da sessão");
+    assert.notEqual(antes[0].trim().split(/\s+/)[1], String(MARCA_DO_TESTE), "e já sem a marca da ponte (o renice, ou o próprio zsh, que baixa a prioridade do que vai para o segundo plano)");
+    assert.match(fs.readFileSync(c.vistos, "utf8"), new RegExp(`^${antes[0].trim().split(/\s+/)[0]} `, "m"), "a vigia o viu nascer");
+    // Um pid do registro com outra hora de início é outro programa (pid reusado): não morre.
+    fs.appendFileSync(c.vistos, `${outro} seg 1 jan 00:00:00 2001\n`);
+    fs.writeFileSync(c.desde, `${Math.floor(Date.now() / 1000) - 60}\n`);
+    const fx = spawnSync("/bin/bash", [c.faxina], { encoding: "utf8" });
+    await dormir(300);
+    assert.deepEqual(vivo(re), [], fx.stdout);
+    assert.match(fx.stdout, /sobra da ponte morta \(registro\): \d+ \(\/bin\/sleep 600\./);
+    assert.equal(vivo(new RegExp(`sleep 600.${marca}9`)).length, 1, "o programa de fora, com o pid no registro mas outro início, continua");
+    assert.equal(fs.existsSync(c.vistos), false, "a faxina fecha o registro");
   } finally {
     for (const l of vivo(new RegExp(`sleep 600.${marca}`))) { try { process.kill(Number(l.trim().split(/\s+/)[0]), "SIGKILL"); } catch { /* já morreu */ } }
     fs.rmSync(raiz, { recursive: true, force: true });
