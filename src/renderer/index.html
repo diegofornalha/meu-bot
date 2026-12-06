@@ -120,7 +120,8 @@
                vira UMA linha de resumo ("2 de 3 prontos", ponto verde ou âmbar) e o clique abre as linhas com seus botões;
                com uma só, ela aparece direto; sem nenhuma, o grupo some (pintarAgente, renderer.ts). -->
           <div id="agente-grupo" class="lateral-grupo" hidden>
-            <div class="sidebar-group">Agente</div>
+            <!-- O título e a dica do resumo seguem o que o app tem (grupoAgente, lib/casca.ts): "Claude Code" no app da ponte local. -->
+            <div id="agente-titulo" class="sidebar-group">Agente</div>
             <button type="button" id="agente-resumo" class="wa-line agente-resumo" aria-expanded="false" aria-controls="agente-linhas" title="Mostrar ou recolher o que o seu bot usa: WhatsApp, Claude Code e modo grátis" hidden><span class="dot"></span><span id="agente-resumo-texto" class="grow"></span><span class="agente-seta" aria-hidden="true">›</span></button>
             <div id="agente-linhas" class="agente-linhas">
               <button type="button" id="wa-line" class="wa-line" hidden title="WhatsApp do seu bot: clique para ver se está conectado ou conectar um número"></button>
