@@ -44,8 +44,8 @@ Um **bloco de dez por produto**, o mesmo N nos três papéis:
 | app estável | `88N1` | `23N1` | `78N1` |
 | páginas dos módulos | `88N5`, `88N6`… (ou o bloco seguinte, se forem muitas) | | |
 
-Ocupados em 6 dez 2026: `879x` (core e meu-bot-diego), `884x` (os modelos), `885x` e `886x` (vídeo). Próximo livre:
-`887x`. **Confira de novo**, porque o core não acusa colisão entre derivados: leia o `produto.json` de cada pasta de
+Ocupados em 6 dez 2026: `879x` (core e meu-bot-diego), `884x` (os modelos), `885x` e `886x` (vídeo), `887x` (meu-bot-compartilhado). Próximo livre:
+`888x`. **Confira de novo**, porque o core não acusa colisão entre derivados: leia o `produto.json` de cada pasta de
 `~/Library/Application Support/meu-bot-release/derivados.json` e o `modulos.json` dos produtos deles.
 
 ## Passo 2: repositório de módulos

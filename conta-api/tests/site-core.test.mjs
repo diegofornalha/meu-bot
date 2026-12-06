@@ -341,7 +341,7 @@ test("site: /meu-bot é a página de download do meu-bot; /baixar leva a ela com
 
 test("site: a página de cada app de teste sai igual nos dois sites, fora do Google, com o botão e a versão daquele app", async () => {
   const { pedir } = await siteDosDoisCanais();
-  for (const app of ["meu-bot-staging", "meu-bot-video-staging"]) {
+  for (const app of ["meu-bot-staging", "meu-bot-video-staging", "meu-bot-compartilhado-staging"]) {
     const p = await pedir("producao", `/${app}`), s = await pedir("staging", `/${app}`);
     assert.deepEqual([p.status, s.status], [200, 200], app);
     assert.equal(s.corpo, p.corpo, `${app}: o HTML do staging é o da produção`);
@@ -363,6 +363,13 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   assert.ok(v.corpo.includes('href="/download/meu-bot-video" data-ev="baixar_app" data-app="meu-bot-video" data-plataforma="mac"'));
   assert.ok(v.corpo.includes('href="/download/meu-bot-video/windows" data-ev="baixar_app" data-app="meu-bot-video-staging" data-plataforma="windows"'), "no Windows, o estável oferece a versão de teste do próprio app");
   assert.ok(v.corpo.includes("o que existe hoje é a <strong>versão de teste</strong>, o meu-bot-video-staging") && v.corpo.includes('href="/meu-bot-video-staging"'));
+  // O mesmo para o meu-bot-compartilhado (CCC), que nasce de uso interno.
+  const c = await pedir("producao", "/meu-bot-compartilhado");
+  assert.equal(c.status, 200);
+  assert.ok(c.corpo.includes('<meta name="robots" content="noindex, nofollow">') && !c.corpo.includes('rel="canonical"'), "meu-bot-compartilhado: fora do Google");
+  assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado" data-ev="baixar_app" data-app="meu-bot-compartilhado" data-plataforma="mac"'));
+  assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado/windows" data-ev="baixar_app" data-app="meu-bot-compartilhado-staging" data-plataforma="windows"'), "no Windows, o estável oferece a versão de teste do próprio app");
+  assert.ok(c.corpo.includes("Claude Code Compartilhado (CCC)") && c.corpo.includes('href="/meu-bot-compartilhado-staging"') && !/R\$/.test(c.corpo));
   // O modelo sozinho não é página, e app que não está na lista cai na 404 do site.
   for (const c of ["/site/app.html", "/meu-bot-inexistente"]) assert.equal((await pedir("producao", c)).status, 404, c);
   // O evento do botão é próprio: não conta como download do meu-bot.
