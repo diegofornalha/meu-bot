@@ -32,7 +32,7 @@ import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
-import { SEM_MODO, SEM_MODO_RE, etiquetaPro, placeholderDaCaixa, resumoAgente, textoNovaConversa } from "./lib/casca.js";
+import { SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, placeholderDaCaixa, resumoAgente, textoNovaConversa } from "./lib/casca.js";
 import { nesteComputador } from "./lib/plataforma.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
@@ -63,7 +63,7 @@ import { chooseReply, comPareamento, disconnectWhatsapp, fmtPhone, ligarAgenteWh
 import { cacheDrop, cacheRead, cacheWrite, getListMode, ligarConversas, paintArquivadas, paintListMode, paintWaSidebar, setListMode, waChatTitle } from "./whatsapp/conversas.js";
 import { TUT_GRUPOS, ligarGrupos, loadGrupoAlvo, refreshWaGroups, waGroupReplied, waGroupTitle, waGroups, waGroupsAt, waGroupsInflight, waGroupsSection } from "./whatsapp/grupos.js";
 import { ligarChat, openWaBranch, openWaChat, paintWaChatTab, renderWaChat, renderWaQuote, waBubble, waChatPages, waCopy, waMsgKey, waSkeleton } from "./whatsapp/chat.js";
-import { iniciarPonteLocal } from "./agente/ponte-local.js";
+import { iniciarPonteLocal, ligarPonteLocal } from "./agente/ponte-local.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
 import { ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
@@ -82,7 +82,7 @@ import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, ins
 import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge } from "./licenca/licenca.js";
 import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
 import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
-import { comandoDoApp, linhasEscondidas, temWhatsapp } from "../shared/sem-paginas.js";
+import { comandoDoApp, linhasEscondidas, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
@@ -1082,7 +1082,8 @@ function pintarAgente(): void {
   const texto = document.getElementById("agente-resumo-texto");
   const linhas = document.getElementById("agente-linhas");
   if (grupo === null || resumo === null || texto === null || linhas === null) return;
-  const r = resumoAgente(LINHAS_AGENTE.map((id) => { const l = document.getElementById(id); return { visivel: l !== null && !l.hidden, pronto: l?.classList.contains("on") === true }; }));
+  // Linha que a ficha tirou do app (`data-sem-pagina`) não conta, mesmo que o dono dela a tenha pintado à mostra.
+  const r = resumoAgente(LINHAS_AGENTE.map((id) => { const l = document.getElementById(id); return { visivel: l !== null && !l.hidden && !l.hasAttribute("data-sem-pagina"), pronto: l?.classList.contains("on") === true }; }));
   const aberto = r.modo !== "resumo" || agenteAberto();
   grupo.hidden = r.modo === "grupo-vazio";
   resumo.hidden = r.modo !== "resumo";
@@ -1666,6 +1667,7 @@ function applySettings(view: SettingsView): void {
 }
 ligarContasAgente();
 ligarOllama();
+ligarPonteLocal();
 ligarPaginas();
 
 /** A Biblioteca do meu-bot (skills do Cloudflare) fica oculta até a pessoa pedir. */
@@ -2086,6 +2088,8 @@ void (async () => {
   // Páginas que a ficha tirou do app (caps.semPaginas): a linha de cada uma some da lateral de vez (style.css), sem
   // depender do `hidden`, que a licença e a máquina ligam e desligam; abrir, quem recusa é o paginas.ts (paginaAbre).
   for (const linha of linhasEscondidas(caps.semPaginas)) document.getElementById(linha)?.setAttribute("data-sem-pagina", "");
+  // O grupo de estado da lateral diz só o que o app tem: no app da ponte local ele é do Claude Code, não do "agente".
+  { const g = grupoAgente({ whatsapp: temWhatsapp(caps.semPaginas), modoGratis: temModoGratis(caps.semPaginas), ponte: caps.ponteLocalPedida }); const titulo = document.getElementById("agente-titulo"); if (titulo !== null) titulo.textContent = g.titulo; document.getElementById("agente-resumo")?.setAttribute("title", g.dica); pintarAgente(); }
   pintarDicaDoReset();
   // Portão do add-on (app de produto pago com máquina fixa): a janela nasce fechada até a licença dizer que o add-on
   // está liberado na máquina; o app sem portão nunca mostra nada.

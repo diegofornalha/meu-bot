@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resumoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
+import { resumoAgente, grupoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
 
 const ler = (arquivo) => readFileSync(new URL(`../../src/renderer/${arquivo}`, import.meta.url), "utf8");
 const l = (visivel, pronto) => ({ visivel, pronto });
@@ -93,4 +93,27 @@ test("a janela fala a língua de quem conversa: sem jargão nos textos fixos nem
   assert.equal(textoNovaConversa(null, "neste Windows"), "Nova conversa. O seu bot responde daqui, neste Windows.");
   assert.equal(textoNovaConversa("box-1"), "Nova conversa com o seu bot (box-1).");
   assert.equal(`Agente${SEM_MODO}`.replace(SEM_MODO_RE, ""), "Agente");
+});
+
+test("grupo de estado da lateral: \"Agente\" no meu-bot, \"Claude Code\" no app da ponte local, e a dica só cita o que o app tem", () => {
+  // O meu-bot: tudo como sempre (o texto que estava fixo no index.html).
+  const comum = grupoAgente({ whatsapp: true, modoGratis: true, ponte: false });
+  assert.deepEqual(comum, { titulo: "Agente", dica: "Mostrar ou recolher o que o seu bot usa: WhatsApp, Claude Code e modo grátis" });
+  const html = ler("index.html");
+  assert.ok(html.includes(`<div id="agente-titulo" class="sidebar-group">${comum.titulo}</div>`), "o título do HTML é o do meu-bot");
+  assert.ok(html.includes(`id="agente-resumo" class="wa-line agente-resumo" aria-expanded="false" aria-controls="agente-linhas" title="${comum.dica}"`), "a dica do HTML é a do meu-bot");
+  // Claude Code Compartilhado: sem WhatsApp, sem modo grátis, com a ponte.
+  const comp = grupoAgente({ whatsapp: false, modoGratis: false, ponte: true });
+  assert.deepEqual(comp, { titulo: "Claude Code", dica: "Mostrar ou recolher o que este app usa: Claude Code e este computador" });
+  assert.doesNotMatch(comp.dica, /WhatsApp|grátis|bot/);
+  // Derivado sem a ponte segue "Agente", citando só o que tem.
+  assert.deepEqual(grupoAgente({ whatsapp: false, modoGratis: false, ponte: false }), { titulo: "Agente", dica: "Mostrar ou recolher o que o seu bot usa: Claude Code" });
+  assert.equal(grupoAgente({ whatsapp: false, modoGratis: true, ponte: true }).dica, "Mostrar ou recolher o que este app usa: Claude Code, modo grátis e este computador");
+  // O resumo "N de N prontos" não conta a linha que a ficha tirou (display: none pelo data-sem-pagina, mesmo sem `hidden`).
+  const r = ler("renderer.ts");
+  assert.match(r, /visivel: l !== null && !l\.hidden && !l\.hasAttribute\("data-sem-pagina"\)/);
+  assert.match(r, /grupoAgente\(\{ whatsapp: temWhatsapp\(caps\.semPaginas\), modoGratis: temModoGratis\(caps\.semPaginas\), ponte: caps\.ponteLocalPedida \}\)/);
+  // No Compartilhado sobram duas linhas: a conta do Claude e "Este computador".
+  assert.equal(resumoAgente([l(false, false), l(true, true), l(false, false), l(true, false)]).texto, "1 de 2 pronto");
+  assert.equal(resumoAgente([l(false, false), l(true, true), l(false, false), l(true, true)]).texto, "2 de 2 prontos");
 });

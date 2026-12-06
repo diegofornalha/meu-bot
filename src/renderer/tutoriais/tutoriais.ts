@@ -160,6 +160,12 @@ function runGuideAction(target: GuideTarget, t: Tutorial): void {
   if (target === "none") return;
   if (target === "chat") {
     if (t.id === "navegador") { if (ctx.caps.agenteNavegador && !ctx.navAgent.on) void window.meuBot.browserAgent(true).then((st) => { ctx.navAgent = st; ctx.paintNav(); }); void ctx.goToChatFromGuide("Abra o site https://google.com no meu navegador e me diga o título da página.", "O agente vai abrir a página na aba Navegador e cada ação aparece aqui com 🌐; quando ele responder, o tutorial se conclui sozinho."); return; }
+    if (t.id === "este-computador") {
+      // Sem a ponte ligada o Claude criaria a pasta na máquina compartilhada, e a pessoa não veria nada no computador dela.
+      if (!ctx.guideCtx().ponte.ligada) { const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, "\"Este computador\" está desligado: ligue na lateral (passo 3 do tutorial) antes de pedir.", "warn"); return; }
+      void ctx.goToChatFromGuide("Crie uma pasta chamada teste com um arquivo ola.txt de boas-vindas.", "O Claude roda na máquina compartilhada e cria a pasta no seu computador, dentro da pasta que você escolheu. Quando ele responder que criou, volte ao tutorial e marque o passo.", "agente");
+      return;
+    }
     if (t.id === "ollama-local") {
       if (ctx.guideCtx().ollama.status?.pronto !== true) { const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, "O modo grátis ainda não está pronto nesta máquina; faça o passo 2 do tutorial.", "warn"); return; }
       void ctx.goToChatFromGuide("Oi! Me responde em uma linha: quem é você?", "A conversa muda para o ollama-local. Quando a resposta do modelo instalado na máquina chegar, a pill do túnel mostra \"respondeu ollama-local\" e o tutorial se conclui sozinho.", "ollama-local");

@@ -5,13 +5,15 @@
  *
  * O ponto único é `paginaDoApp`: quem abre uma página (openPage, activatePage e splitOn do paginas.ts, por onde passam
  * a lateral, a aba fixada, a tela dividida lembrada, a paleta, os atalhos e o controle externo) pergunta a ela. O
- * WhatsApp não é uma página de aba, mas sai pelo mesmo campo: `temWhatsapp` é o ponto único dele.
+ * WhatsApp e o modo grátis não são páginas de aba, mas saem pelo mesmo campo (são linhas do mesmo grupo da lateral):
+ * `temWhatsapp` e `temModoGratis` são o ponto único de cada um.
  */
 
 /**
  * Uma página que a ficha pode tirar do app. `linha` é o id do botão dela na lateral (index.html, `#atalhos`).
  * `tipo`: "pagina" é uma linha do grupo Páginas, que abre uma aba; "agente" é uma linha de estado do grupo Agente (o
- * WhatsApp), que sai com tudo o que é dela: a contagem "N de N prontos", o espelho das conversas e a consulta à máquina.
+ * WhatsApp, o modo grátis), que sai com tudo o que é dela: a contagem "N de N prontos" e a consulta à máquina; no
+ * WhatsApp, o espelho das conversas; no modo grátis, a opção do menu de modos, o tutorial e o turno nesse modelo.
  */
 export interface PaginaEscondivel { id: string; rotulo: string; linha: string; oQueE: string; tipo: "pagina" | "agente" }
 
@@ -29,6 +31,7 @@ export const PAGINAS_ESCONDIVEIS: readonly PaginaEscondivel[] = [
   { id: "modulos", rotulo: "Módulos", linha: "modulos-line", oQueE: "os módulos de produto e o CRM da máquina", tipo: "pagina" },
   { id: "navegador", rotulo: "Navegador", linha: "navegador-line", oQueE: "o navegador dentro do app", tipo: "pagina" },
   { id: "whatsapp", rotulo: "WhatsApp", linha: "wa-line", oQueE: "o WhatsApp do agente da máquina: estado, pareamento e o espelho das conversas", tipo: "agente" },
+  { id: "modo-gratis", rotulo: "Modo grátis", linha: "ollama-line", oQueE: "o modo grátis: o modelo que roda na máquina pelo Ollama, sem assinatura", tipo: "agente" },
 ];
 const IDS = PAGINAS_ESCONDIVEIS.map((p) => p.id);
 
@@ -49,6 +52,7 @@ export function conferirSemPaginas(lista: unknown, ficha: FichaParaSemPaginas): 
   if (new Set(ids).size !== ids.length) return "semPaginas: não repita o id de uma página";
   if (ficha.paginaUnica !== null) return "semPaginas: não combina com paginaUnica (o app de uma página só já não tem as outras)";
   if (ids.includes("tutoriais") && ficha.tutoriais !== null) return 'semPaginas: "tutoriais" contradiz o campo tutoriais (a ficha escolhe os tutoriais do app; tire um dos dois)';
+  if (ids.includes("modo-gratis") && Array.isArray(ficha.tutoriais) && ficha.tutoriais.includes(TUTORIAL_GRATIS)) return `semPaginas: "modo-gratis" contradiz o campo tutoriais (o tutorial "${TUTORIAL_GRATIS}" é o do modo grátis; tire um dos dois)`;
   if (ids.includes("modulos") && ficha.modulos !== null) return 'semPaginas: "modulos" contradiz o campo modulos (os módulos do produto do app moram nessa página; tire um dos dois)';
   if (typeof ficha.abreEm === "string" && ids.includes(ficha.abreEm)) return `semPaginas: "${ficha.abreEm}" é a página em que o app abre (abreEm); tire um dos dois`;
   // A página E-mail manda a pessoa para a Conta Google quando ainda não há conta: sem a Conta Google, o E-mail sai junto.
@@ -76,6 +80,20 @@ export function paginaDoApp(semPaginas: readonly string[], pageId: string): bool
  */
 export const temWhatsapp = (semPaginas: readonly string[]): boolean => !semPaginas.includes("whatsapp");
 
+/** O modelo do modo grátis (o provedor `ollama-local` do backend) e o tutorial que o instala. */
+export const MODELO_GRATIS = "ollama-local";
+export const TUTORIAL_GRATIS = "ollama-local";
+/**
+ * O app tem o modo grátis (o Ollama da máquina)? Sem ele (`"modo-gratis"` em semPaginas), a janela se comporta como a
+ * de uma máquina que não o aguenta: não consulta o Ollama (refreshOllamaLine), e daí não há linha no grupo Agente, nem
+ * a opção no menu de modos, nem o tutorial, nem a oferta da primeira abertura; e o main recusa o turno nesse modelo.
+ */
+export const temModoGratis = (semPaginas: readonly string[]): boolean => !semPaginas.includes("modo-gratis");
+/** Uma conversa deste app pode usar este modelo? Só o do modo grátis sai, e só no app sem ele. */
+export const modeloDoApp = (semPaginas: readonly string[], modelo: string): boolean => modelo !== MODELO_GRATIS || temModoGratis(semPaginas);
+/** O que o main responde ao turno (e aos pedidos do Ollama) no app sem o modo grátis. */
+export const SEM_MODO_GRATIS_MSG = "Este app não tem o modo grátis. Troque o modo desta conversa (o botão ao lado da caixa de mensagem) e mande de novo.";
+
 /** Os ids dos botões da lateral que este app não mostra. */
 export function linhasEscondidas(semPaginas: readonly string[]): string[] {
   return PAGINAS_ESCONDIVEIS.filter((p) => semPaginas.includes(p.id)).map((p) => p.linha);
@@ -92,6 +110,8 @@ export function paginaDoComando(itemId: string): string | null {
 }
 /** O item da paleta aparece neste app? */
 export function comandoDoApp(semPaginas: readonly string[], itemId: string): boolean {
+  // Do modo grátis: "usar o modelo nesta conversa" e o tutorial dele (que também sai com a página Tutoriais).
+  if (!temModoGratis(semPaginas) && (itemId === `a:model:${MODELO_GRATIS}` || itemId === `a:tut:${TUTORIAL_GRATIS}`)) return false;
   const pagina = paginaDoComando(itemId);
   return pagina === null || !semPaginas.includes(pagina);
 }

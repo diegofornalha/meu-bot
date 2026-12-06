@@ -27,6 +27,18 @@ export function resumoAgente(linhas: readonly LinhaAgente[]): ResumoAgente {
   return { total, prontos, texto: `${prontos} de ${total} ${prontos === 1 ? "pronto" : "prontos"}`, tom, modo: "resumo" };
 }
 
+/** O que o app tem das linhas do grupo (a ficha de um derivado tira o WhatsApp e o modo grátis, e pede a ponte local). */
+export interface GrupoAgenteEntrada { whatsapp: boolean; modoGratis: boolean; ponte: boolean }
+/**
+ * O título do grupo e a dica da linha de resumo, só com o que o app tem. O app da ponte local (o Claude Code da máquina
+ * compartilhada trabalhando neste computador) não tem "agente": o grupo é do Claude Code. No meu-bot, tudo como sempre.
+ */
+export function grupoAgente(e: GrupoAgenteEntrada): { titulo: string; dica: string } {
+  const partes = [...(e.whatsapp ? ["WhatsApp"] : []), "Claude Code", ...(e.modoGratis ? ["modo grátis"] : []), ...(e.ponte ? ["este computador"] : [])];
+  const lista = partes.length === 1 ? partes[0] ?? "" : `${partes.slice(0, -1).join(", ")} e ${partes.at(-1) ?? ""}`;
+  return { titulo: e.ponte ? "Claude Code" : "Agente", dica: `Mostrar ou recolher o que ${e.ponte ? "este app" : "o seu bot"} usa: ${lista}` };
+}
+
 /** Páginas cujo id é o da linha da lateral sem o sufixo (`gmail` → `#gmail-line`). */
 const COM_LINHA = new Set(["tutoriais", "acervo", "conta-google", "gmail", "computador", "inspector", "modulos", "extensao", "navegador", "suporte", "auditoria", "preparar", "usuarios", "claude-global", "link-publico"]);
 /**

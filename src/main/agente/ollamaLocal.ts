@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { app } from "electron";
 import type { InstallBackendResult, OllamaStatus } from "../../shared/ipc";
+import { temModoGratis } from "../../shared/sem-paginas";
 import { ensureLocalBackend, localBackendAlive, localBackendDir, localBackendPort, stopLocalBackend } from "../maquina/localBackend";
 import { pidsDoLsof } from "../maquina/backend-local-orfao-core";
 import { caps } from "../app/variant";
@@ -43,7 +44,8 @@ const possivel = (): boolean => process.platform === "darwin" && process.arch ==
 
 /** Estado do modo grátis para o seletor (a sondagem de "este Mac"): sem falar com o Ollama, só o disco. */
 export const modoGratisLocal = (): "instalado" | "possivel" | null =>
-  modoGratisDoMac({ staging: caps().canal === "staging", plataforma: process.platform, arch: process.arch, preparado: preparado() });
+  // App sem o modo grátis (ficha de um derivado, `semPaginas`): não é oferecido, como num Mac que não o aguenta.
+  !temModoGratis(caps().semPaginas) ? null : modoGratisDoMac({ staging: caps().canal === "staging", plataforma: process.platform, arch: process.arch, preparado: preparado() });
 
 const envOllama = (): NodeJS.ProcessEnv => ({ ...process.env, HOME, OLLAMA_HOST: `127.0.0.1:${porta()}`, OLLAMA_MODELS: MODELOS });
 

@@ -69,6 +69,7 @@ A lista mora em `src/shared/sem-paginas.ts` (`PAGINAS_ESCONDIVEIS`); o teste `sc
 | `modulos` | Módulos | a linha, a página e a página de cada módulo. Só numa ficha sem o campo `modulos` |
 | `navegador` | Navegador | a linha, a página, os itens da paleta e o Navegador pedido de fora (controle externo, link de outra tela) |
 | `whatsapp` | WhatsApp (linha do grupo Agente) | a linha de estado e a contagem dela no resumo "N de N prontos", o diálogo de pareamento, o item da paleta, o alternador meu-bot/WhatsApp da lista e o botão dele ao lado da caixa de mensagem, as conversas e grupos em aba, e a consulta do estado do WhatsApp na máquina (o app não a faz mais) |
+| `modo-gratis` | Modo grátis (linha "Ollama" do grupo Agente) | a linha de estado e a contagem dela no resumo "N de N prontos", a opção "Modo grátis" do menu de modos e o item dela na paleta, o tutorial 16 e a oferta da primeira abertura ("Não tenho nenhuma"), o botão "Usar o modo grátis" do seletor e a consulta ao Ollama na máquina (o app não a faz mais). O main recusa o turno de uma conversa que tenha ficado no `ollama-local`. Só numa ficha cujo campo `tutoriais` não peça o `ollama-local` |
 
 Para uma página nova poder sair, acrescente a linha dela em `PAGINAS_ESCONDIVEIS`: quem abre páginas já pergunta a `paginaDoApp` (`openPage`, `activatePage` e `splitOn`, em `src/renderer/app/paginas.ts`).
 

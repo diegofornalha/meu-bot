@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { PAGINAS_ESCONDIVEIS, conferirSemPaginas, paginaDoApp, linhasEscondidas, paginaDoComando, comandoDoApp, temWhatsapp } from "../../dist/shared/sem-paginas.js";
+import { PAGINAS_ESCONDIVEIS, conferirSemPaginas, paginaDoApp, linhasEscondidas, paginaDoComando, comandoDoApp, temWhatsapp, temModoGratis, modeloDoApp, MODELO_GRATIS, TUTORIAL_GRATIS, SEM_MODO_GRATIS_MSG } from "../../dist/shared/sem-paginas.js";
 const { parseFichaExterna, registrarDerivado, capsFor, PRODUTOS, fichaEstavelDe } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
 const { PAGINAS_APP } = createRequire(import.meta.url)("../../dist/main/controle-remoto/controle-remoto-core.js");
 const fonte = (arquivo) => readFileSync(new URL(`../../src/${arquivo}`, import.meta.url), "utf8");
@@ -14,12 +14,12 @@ const erro = (f) => { const r = parseFichaExterna(f); assert.equal(r.ok, false, 
 const IDS = PAGINAS_ESCONDIVEIS.map((p) => p.id);
 
 test("semPaginas: as páginas que podem sair são as da lateral, e nunca a conversa nem as Configurações", () => {
-  assert.deepEqual(IDS, ["tutoriais", "acervo", "conta-google", "gmail", "computador", "modulos", "navegador", "whatsapp"]);
+  assert.deepEqual(IDS, ["tutoriais", "acervo", "conta-google", "gmail", "computador", "modulos", "navegador", "whatsapp", "modo-gratis"]);
   const html = fonte("renderer/index.html");
   for (const p of PAGINAS_ESCONDIVEIS) {
     assert.ok(html.includes(`id="${p.linha}"`), `a linha ${p.linha} existe na lateral`);
     // O WhatsApp é uma linha de estado do grupo Agente (o texto dela é pintado pelo estado), não uma página de aba.
-    if (p.tipo === "agente") { assert.deepEqual([p.id, p.linha], ["whatsapp", "wa-line"]); continue; }
+    if (p.tipo === "agente") { assert.ok(["whatsapp wa-line", "modo-gratis ollama-line"].includes(`${p.id} ${p.linha}`), p.id); continue; }
     assert.equal(p.linha, `${p.id}-line`, p.id);
     assert.ok(new RegExp(`id="${p.linha}"[^>]*>.*<span class="grow">${p.rotulo}</span>`).test(html), `o rótulo de ${p.id} é o da tela`);
     assert.ok(PAGINAS_APP.includes(p.id), `${p.id} é uma página que o pagina_abrir conhece (e o main recusa quando sai)`);
@@ -50,7 +50,7 @@ test("semPaginas na ficha: o que é recusado, com o motivo", () => {
   // Não é lista, lista vazia, item que não é texto.
   for (const ruim of [[], "computador", {}, 7, true, [7], [null], [["computador"]]]) assert.match(erro({ ...FICHA, semPaginas: ruim }), /^semPaginas: null \(todas as páginas\) ou a lista dos ids/, JSON.stringify(ruim));
   // Id que não é de uma página que pode sair: o que o app precisa para funcionar e o que nem existe.
-  for (const ruim of ["conversa", "configuracoes", "terminal", "inspector", "extensao", "Computador", "computador-line", "tut-claude-login", ""]) assert.match(erro({ ...FICHA, semPaginas: [ruim] }), /^semPaginas: ".*" não é uma página que pode sair \(aceitos: tutoriais, acervo, conta-google, gmail, computador, modulos, navegador, whatsapp;/, ruim);
+  for (const ruim of ["conversa", "configuracoes", "terminal", "inspector", "extensao", "Computador", "computador-line", "tut-claude-login", ""]) assert.match(erro({ ...FICHA, semPaginas: [ruim] }), /^semPaginas: ".*" não é uma página que pode sair \(aceitos: tutoriais, acervo, conta-google, gmail, computador, modulos, navegador, whatsapp, modo-gratis;/, ruim);
   assert.match(erro({ ...FICHA, semPaginas: ["computador", "computador"] }), /^semPaginas: não repita/);
   // O app de uma página só já resolve isso de outro jeito.
   assert.match(erro({ ...FICHA, modulos: "meu-bot-vendas", paginaUnica: "modulos", semPaginas: ["computador"] }), /^semPaginas: não combina com paginaUnica/);
@@ -138,4 +138,53 @@ test("ponto único: abrir, ativar e pôr ao lado perguntam ao paginaAbre; a pale
   assert.match(fonte("renderer/navegador/navegador.ts"), /if \(!paginaDoApp\(ctx\.caps\.semPaginas, "navegador"\)\) return;/);
   assert.match(fonte("main/terminal/term-api.ts"), /if \(!paginaDoApp\(caps\(\)\.semPaginas, pagina\)\) throw new Error/);
   assert.match(fonte("renderer/style.css"), /#atalhos \[data-sem-pagina\] \{ display: none !important; \}/);
+});
+
+test("modo grátis fora do app: sem linha do Ollama, sem a opção no menu de modos, sem tutorial, sem consulta e sem turno", () => {
+  assert.equal(temModoGratis([]), true);
+  assert.equal(temModoGratis(["whatsapp", "computador"]), true);
+  const sem = ["computador", "gmail", "conta-google", "acervo", "whatsapp", "modo-gratis"];
+  assert.equal(temModoGratis(sem), false);
+  assert.deepEqual(linhasEscondidas(["modo-gratis"]), ["ollama-line"]);
+  assert.deepEqual(linhasEscondidas(sem), ["acervo-line", "conta-google-line", "gmail-line", "computador-line", "wa-line", "ollama-line"]);
+  // Nenhuma página de aba sai com ele.
+  for (const id of ["tutoriais", "tut-claude-login", "term-1", "modulos", "navegador"]) assert.equal(paginaDoApp(["modo-gratis"], id), true, id);
+  // O modelo: só o do modo grátis sai, e só no app sem ele.
+  assert.deepEqual([MODELO_GRATIS, TUTORIAL_GRATIS], ["ollama-local", "ollama-local"]);
+  assert.equal(modeloDoApp(sem, "ollama-local"), false);
+  for (const m of ["agente", "claudecode", "rene", "nuvem"]) assert.equal(modeloDoApp(sem, m), true, m);
+  assert.equal(modeloDoApp([], "ollama-local"), true, "no meu-bot nada muda");
+  assert.equal(modeloDoApp(["whatsapp"], "ollama-local"), true);
+  // Paleta: "usar o modelo" e o tutorial dele saem; os outros modelos e tutoriais ficam.
+  assert.equal(comandoDoApp(sem, "a:model:ollama-local"), false);
+  assert.equal(comandoDoApp(sem, "a:tut:ollama-local"), false);
+  for (const fica of ["a:model:agente", "a:model:claudecode", "a:tut:claude-login", "a:tutoriais", "a:new"]) assert.equal(comandoDoApp(sem, fica), true, fica);
+  assert.equal(comandoDoApp([], "a:model:ollama-local"), true);
+  assert.equal(comandoDoApp(["whatsapp"], "a:tut:ollama-local"), true);
+  // Ficha: vale sozinho e junto dos outros; contradiz a lista de tutoriais que pede o do modo grátis.
+  assert.equal(parseFichaExterna({ ...FICHA, tutoriais: ["claude-login", "contas-claude"], semPaginas: sem }).ok, true);
+  assert.match(erro({ ...FICHA, tutoriais: ["claude-login", "ollama-local"], semPaginas: ["modo-gratis"] }), /^semPaginas: "modo-gratis" contradiz o campo tutoriais/);
+  // Renderer: a consulta nasce toda no refreshOllamaLine, e o portão vem antes dela; sem estado não há linha, menu nem tutorial.
+  const guia = fonte("renderer/agente/ollama-guia.ts");
+  const corpo = guia.slice(guia.indexOf("export async function refreshOllamaLine("));
+  const portao = corpo.indexOf("if (!temModoGratis(ctx.caps.semPaginas)) ollamaStatus = null;");
+  assert.ok(portao > 0 && portao < corpo.indexOf("window.meuBot.ollamaStatus("), "o portão vem antes da consulta");
+  assert.equal(guia.split("window.meuBot.ollamaStatus(").length, 2, "uma consulta só, a do refreshOllamaLine");
+  assert.match(guia, /const doApp = \(\): boolean => ctx\.caps\.canal === "staging" && temModoGratis\(ctx\.caps\.semPaginas\);/);
+  assert.match(guia, /const oferecido = \(\): boolean => doApp\(\) && ollamaStatus\?\.possivel === true;/);
+  assert.match(guia, /possible: !doApp\(\) \? false :/, "a fonte do guia diz que não é possível: o tutorial 16 e a oferta da primeira abertura somem");
+  assert.match(guia, /export function enterOllama\(\): void \{ if \(!temModoGratis\(ctx\.caps\.semPaginas\)\) return;/);
+  // Main: o turno nesse modelo é recusado, a conversa não muda para ele, e os pedidos do Ollama não passam.
+  const main = fonte("main/ipc/client.ts");
+  const envio = main.slice(main.indexOf('handleClient("chat:send"'), main.indexOf('handleClient("chat:reference"'));
+  const recusa = envio.indexOf("if (!modeloDoApp(caps().semPaginas, conv.model)) {");
+  assert.ok(recusa > 0 && recusa < envio.indexOf("runBackendTurn("), "a recusa vem antes do turno");
+  assert.match(envio.slice(recusa, recusa + 260), /message: SEM_MODO_GRATIS_MSG \}\); return; \}/);
+  assert.match(main, /isBackendModel\(p\?\.model\) && modeloDoApp\(caps\(\)\.semPaginas, p\.model\)\) setConversationModel/);
+  const ollama = main.slice(main.indexOf('handleClient("ollama:status"'), main.indexOf('handleClient("contas:entrar"'));
+  assert.match(ollama, /if \(!temModoGratis\(caps\(\)\.semPaginas\)\) return null;/);
+  assert.equal(ollama.split("exigeModoGratis();").length, 4, "preparar, ligar e remover recusam");
+  assert.match(SEM_MODO_GRATIS_MSG, /não tem o modo grátis/);
+  // O seletor: "Usar o modo grátis" segue o modoGratisLocal, que diz "não é oferecido" no app sem ele.
+  assert.match(fonte("main/agente/ollamaLocal.ts"), /!temModoGratis\(caps\(\)\.semPaginas\) \? null : modoGratisDoMac\(/);
 });
