@@ -1,7 +1,7 @@
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { PageTab } from "../lib/pages-types.js";
-import { contagemDoTour, parseTutMemory, type TutorialState, TUTORIAIS, tutorialKnown, type Tutorial, tutorialState, visibleTutorials, parseTutPulados, sidebarBadge, type GuideFlags, emptyFlags, type GuideFlagName, type GuideTarget, guideView, guideTabTitle, GUIDE_ACTION_LABEL, type GuideContext, planoResetTotal, desfazerTodos, recadoResetTotal } from "../lib/tutoriais.js";
+import { contagemDoTour, parseTutMemory, type TutorialState, TUTORIAIS, tutorialKnown, type Tutorial, tutorialState, visibleTutorials, tutoriaisDoApp, dicaResetTotal, parseTutPulados, sidebarBadge, type GuideFlags, emptyFlags, type GuideFlagName, type GuideTarget, guideView, guideTabTitle, GUIDE_ACTION_LABEL, type GuideContext, planoResetTotal, desfazerTodos, recadoResetTotal } from "../lib/tutoriais.js";
 import { grupoAlvo } from "../lib/whatsapp-grupos.js";
 import { ctx } from "../app/ctx.js";
 import { renderPasso } from "./passos.js";
@@ -21,7 +21,7 @@ const tutMemoryKey = (): string => `tutLembrado:${ctx.windowHost}`;
 function loadTutMemory(): Record<string, boolean> { try { return parseTutMemory(localStorage.getItem(tutMemoryKey())); } catch { return {}; } }
 function rememberTutorials(states: Map<string, TutorialState>): void {
   const mem = loadTutMemory(); let changed = false;
-  for (const t of TUTORIAIS) {
+  for (const t of doApp()) {
     if (t.comingSoon === true || !tutorialKnown(t, ctx.guideCtx())) continue;
     // Só sobe para concluído (e grava "a fazer" na primeira vez, para a próxima abertura não ficar "verificando");
     // nunca desfaz sozinho: isso é do "Refazer do zero".
@@ -33,7 +33,9 @@ function rememberTutorials(states: Map<string, TutorialState>): void {
 export const tutState = (t: Tutorial): TutorialState => tutorialState(t, ctx.waStatus, loadGuideFlags(t), ctx.guideCtx(), loadTutMemory()[t.id] ?? null);
 export const tutorialDone = (t: Tutorial): boolean => tutState(t) === "done";
 /** Os tutoriais desta janela agora (pacote de suporte e trilha: o 2 só depois do 1 concluído). */
-export const visibleNow = (): Tutorial[] => visibleTutorials(ctx.guideCtx(), tutorialDone);
+/** Os tutoriais que este app conhece: todos, ou só os da ficha (`caps.tutoriais`). */
+const doApp = (): readonly Tutorial[] => tutoriaisDoApp(ctx.caps.tutoriais);
+export const visibleNow = (): Tutorial[] => visibleTutorials(ctx.guideCtx(), tutorialDone, ctx.caps.tutoriais);
 /**
  * Tutoriais já vistos nesta máquina (ids), só cresce: a pessoa "vê" ao abrir Tutoriais. Novidade = visível,
  * pendente e nunca visto (novo numa atualização, ou recém-destravado na trilha). Um que some e volta
@@ -482,11 +484,11 @@ export async function resetTodosTutoriais(): Promise<void> {
   try {
     let falharam = new Set<string>();
     if (ctx.caps.install) {
-      const r = await desfazerTodos(planoResetTotal(TUTORIAIS, tutorialDone), desfazerNaMaquina, ipcErrorText);
+      const r = await desfazerTodos(planoResetTotal(doApp(), tutorialDone), desfazerNaMaquina, ipcErrorText);
       falharam = r.falharam; falhas.push(...r.falhas);
     }
     // O que não deu para desfazer continua feito na máquina: não esquece (segue concluído, com o "Refazer do zero").
-    for (const t of TUTORIAIS) if (!falharam.has(t.id)) esquecerTutorial(t);
+    for (const t of doApp()) if (!falharam.has(t.id)) esquecerTutorial(t);
     // A lembrança de "concluído" fica só para os que não deu para desfazer; o resto (e pulados e vistos) sai inteiro.
     try {
       const mem = loadTutMemory(); const fica: Record<string, boolean> = {};
@@ -502,6 +504,10 @@ export async function resetTodosTutoriais(): Promise<void> {
   } finally { tutResetting = null; paintGuide(); paintTutCount(); ctx.tutoriaisPage.render(); }
 }
 
+/** App com a lista de tutoriais da ficha: a dica do "Resetar tutoriais" diz só o que os tutoriais dele desfazem. O renderer.ts chama quando as capacidades chegam. */
+export function pintarDicaDoReset(): void {
+  if (ctx.caps.tutoriais !== null) $<HTMLButtonElement>("tut-reset-todos").title = dicaResetTotal(doApp());
+}
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
 export function ligarTutoriais(): void {
    // applySettings pode rodar antes deste trecho; var evita a zona morta do let

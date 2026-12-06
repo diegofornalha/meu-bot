@@ -5,7 +5,8 @@
  * por variante: só por caps().planoExigido e caps().produto.
  */
 import { lerLicenca, lerLicencaDaMaquina } from "./licenca-maquina";
-import { acessoProduto, crmProprioOk, proOk } from "./licenca";
+import { acessoAddon, acessoProduto, crmProprioOk, portaoDoAddonFechado, proOk } from "./licenca";
+import { temPortaoDoAddon } from "../app/variant-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
 import { caps } from "../app/variant";
@@ -22,6 +23,21 @@ export async function assertAcesso(host: string): Promise<void> {
     return;
   }
   if (lic === null || !proOk(lic.license)) throw new Error("PRO_REQUIRED");
+}
+
+/** O recado do main quando o portão do add-on está fechado (a tela de bloqueio da janela já mostra a oferta). */
+export const ADDON_REQUIRED_MSG = "Este app só abre a conversa e o terminal depois que a assinatura dele está liberada nesta máquina.";
+/**
+ * Portão do add-on (app de produto pago com máquina fixa, `temPortaoDoAddon`): a conversa e o terminal só abrem com o
+ * add-on do app liberado na máquina. A janela já bloqueia a tela (renderer, portao-addon.ts); aqui é a segunda camada,
+ * para o que não passa por ela. Nos outros apps não faz nada.
+ */
+export async function assertAddonDoApp(host: string): Promise<void> {
+  const c = caps();
+  if (!temPortaoDoAddon(c) || c.addon === null) return;
+  if (!isValidHost(host)) throw new Error("ADDON_REQUIRED");
+  // "unknown" (a máquina não respondeu) não é recusa: sem ela no ar a conversa e o terminal já não abrem.
+  if (portaoDoAddonFechado(acessoAddon(await lerLicenca(host), host, c.addon))) throw new Error("ADDON_REQUIRED");
 }
 
 /**

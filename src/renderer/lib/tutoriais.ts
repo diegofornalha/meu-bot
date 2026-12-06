@@ -896,10 +896,13 @@ export function guideView(t: Tutorial, status: WhatsappStatus | null, flags: Gui
  * Os tutoriais desta janela: o do suporte só com o pacote de suporte disponível; o do fallback só onde a máquina tem
  * outro modelo além do Claude (corrente não lida = esconde); o da guarda só onde ela é possível (null = esconde); os da trilha (`after`) só depois que o anterior foi
  * concluído (`finished` é do chamador: concluir depende de flags e da máquina). Um `after` escondido esconde
- * quem depende dele.
+ * quem depende dele. `filtro` = os tutoriais do app (`caps.tutoriais`, ficha de um derivado; null = todos): o que fica
+ * de fora não existe para a janela, e um `after` que ficou de fora não segura quem a ficha pediu.
  */
-export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => boolean = () => false): Tutorial[] {
+export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => boolean = () => false, filtro: readonly string[] | null = null): Tutorial[] {
+  const doApp = tutoriaisDoApp(filtro);
   const visible = (t: Tutorial): boolean => {
+    if (!doApp.includes(t)) return false;
     if (t.oculto === true) return false;
     if (t.needsSupport === true && ctx.support?.available !== true) return false;
     if (t.needsOutroModelo === true && !temOutroModelo(ctx.fallback.chain)) return false;
@@ -913,9 +916,28 @@ export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => b
     if (t.needsOllama === true && ctx.ollama.possible !== true) return false;
     if (t.after === undefined) return true;
     const prev = TUTORIAIS.find((x) => x.id === t.after);
+    if (prev !== undefined && !doApp.includes(prev)) return true;
     return prev !== undefined && visible(prev) && finished(prev);
   };
-  return TUTORIAIS.filter(visible);
+  return doApp.filter(visible);
+}
+/**
+ * Os tutoriais que o app conhece, na ordem do catálogo: todos, ou só os da ficha de um derivado (`caps.tutoriais`).
+ * É a lista de tudo o que percorre "os tutoriais" (página, contagem, lateral, lembrança, "Resetar tutoriais"): um app
+ * com a lista nunca desfaz na máquina um tutorial que ele não mostra.
+ */
+export function tutoriaisDoApp(filtro: readonly string[] | null | undefined): readonly Tutorial[] {
+  return filtro === null || filtro === undefined ? TUTORIAIS : TUTORIAIS.filter((t) => filtro.includes(t.id));
+}
+/** Ids de uma lista `tutoriais` de ficha que não existem no catálogo (o main só confere o formato). */
+export const tutoriaisDesconhecidos = (filtro: readonly string[]): string[] => filtro.filter((id) => !TUTORIAIS.some((t) => t.id === id));
+/**
+ * A dica do botão "Resetar tutoriais": diz o que ele desfaz na máquina. Com a lista da ficha, só o que os tutoriais do
+ * app desfazem (o texto fixo da página fala de WhatsApp, guarda e Ollama, que esse app não mostra).
+ */
+export function dicaResetTotal(doApp: readonly Tutorial[]): string {
+  const desfaz = doApp.filter((t) => t.reset !== undefined && t.comingSoon !== true).map((t) => t.reset?.what ?? "");
+  return `Como numa conta nova: ${desfaz.length === 0 ? "" : `${desfaz.join("; ")}; `}esquece o que foi marcado e volta o tour para o começo.`;
 }
 
 /**

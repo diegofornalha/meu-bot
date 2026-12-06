@@ -220,6 +220,11 @@ export interface Capabilities {
    * e no Windows. null = o app não tem máquina fixa. Vem da ficha de um derivado.
    */
   maquinaFixa: string | null;
+  /**
+   * Os tutoriais que este app mostra (ids do catálogo); null = todos. Com a lista, a página Tutoriais, a contagem, a
+   * lateral e o "Resetar tutoriais" só conhecem esses. Vem da ficha de um derivado.
+   */
+  tutoriais: string[] | null;
   /** Catálogo de add-ons (nome e rótulo para ler), para as telas não escreverem nomes à mão. */
   /** `modulos`: o add-on chega como módulos (página Módulos) quando está na licença da máquina. */
   addons: { nome: string; rotulo: string; modulos: boolean; semLicenca: boolean }[];

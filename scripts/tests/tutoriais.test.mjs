@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TUTORIAIS, estadoCurto, listaVaziaTexto, separarArquivados, contagemDoTour, emptyContext, emptyFlags, guideTabTitle, guideView, parseTutMemory, parseTutPulados, sidebarBadge, tutorialKnown, tutorialState, GUIDE_SOURCES, tutorialBadge, tutorialNumber, visibleTutorials } from "../../dist/renderer/lib/tutoriais.js";
+import { TUTORIAIS, estadoCurto, listaVaziaTexto, separarArquivados, contagemDoTour, emptyContext, emptyFlags, guideTabTitle, guideView, parseTutMemory, parseTutPulados, sidebarBadge, tutorialKnown, tutorialState, GUIDE_SOURCES, tutorialBadge, tutorialNumber, visibleTutorials, tutoriaisDoApp, tutoriaisDesconhecidos, dicaResetTotal, planoResetTotal } from "../../dist/renderer/lib/tutoriais.js";
 import { quemEscolhido } from "../../dist/renderer/lib/whatsapp-grupos.js";
 
 const wa = (over = {}) => ({ present: true, gateway: "openclaw", agent: "OpenClaw", ready: false, missing: null, connected: false, state: "", number: null, loggedOut: false, detail: "", dmPolicy: null, channelConfig: null, audioIn: false, audioOut: null, ...over });
@@ -59,6 +59,42 @@ test("visibleTutorials: o 2 só depois do 1 concluído; o 5 só onde há outro m
   assert.ok(!idsCrm.includes("crm-gmail") && !idsCrm.includes("crm-whatsapp"), "o 17 (CRM no Gmail) está oculto e, com o CRM próprio, o do Streak também não entra");
   assert.ok(!ids(() => true).includes("fallback-contas"), "corrente ainda não lida: o 5 não aparece (e não pisca)");
   assert.deepEqual(ids(), ids(() => false), "sem `finished`, nada da trilha destravado");
+});
+
+// A lista `tutoriais` da ficha de um derivado (caps.tutoriais): o app só conhece esses. O main confere o formato dos
+// ids (variant-core.ts); que eles existem no catálogo é conferido aqui, com a ficha do Claude Code Compartilhado.
+const DO_COMPARTILHADO = ["claude-login", "contas-claude"];
+test("tutoriais do app (ficha): a lista visível, a trilha e o reset só conhecem os da lista; null = todos", () => {
+  assert.deepEqual(tutoriaisDesconhecidos(DO_COMPARTILHADO), [], "os ids da ficha do meu-bot-compartilhado existem no catálogo");
+  assert.deepEqual(tutoriaisDesconhecidos(["claude-login", "nao-existe"]), ["nao-existe"]);
+  assert.equal(tutoriaisDoApp(null), TUTORIAIS); assert.equal(tutoriaisDoApp(undefined), TUTORIAIS);
+  assert.deepEqual(tutoriaisDoApp(["contas-claude", "claude-login"]).map((x) => x.number), [1, 2], "na ordem do catálogo, não na da ficha");
+  const ids = (finished, filtro) => visibleTutorials(emptyContext(), finished, filtro).map((x) => x.id);
+  // A trilha segue valendo dentro da lista: o 2 só depois do 1.
+  assert.deepEqual(ids(() => false, DO_COMPARTILHADO), ["claude-login"]);
+  assert.deepEqual(ids((x) => x.id === "claude-login", DO_COMPARTILHADO), ["claude-login", "contas-claude"]);
+  assert.deepEqual(ids(() => true, DO_COMPARTILHADO), ["claude-login", "contas-claude"], "com tudo concluído, nada de fora da lista aparece (WhatsApp, Navegador…)");
+  assert.deepEqual(ids(() => true, null), ids(() => true), "null = todos, como sempre");
+  // Um `after` que a ficha deixou de fora não segura o tutorial que ela pediu.
+  assert.deepEqual(ids(() => false, ["contas-claude"]), ["contas-claude"]);
+  // As outras condições (pacote de suporte, outro modelo…) continuam valendo dentro da lista.
+  assert.deepEqual(ids(() => true, ["fallback-contas", "claude-login"]), ["claude-login"], "corrente não lida: o 5 não aparece nem pedido pela ficha");
+  // "Resetar tutoriais": só desfaz na máquina os tutoriais do app (nunca o WhatsApp de um app que não o mostra).
+  const plano = planoResetTotal(tutoriaisDoApp(DO_COMPARTILHADO), () => true).map((x) => x.id);
+  assert.deepEqual(plano, ["claude-login"]);
+  assert.ok(planoResetTotal(TUTORIAIS, () => true).length > 1);
+  const dica = dicaResetTotal(tutoriaisDoApp(DO_COMPARTILHADO));
+  assert.match(dica, /^Como numa conta nova: sai da conta do Claude Code nesta máquina/);
+  assert.doesNotMatch(dica, /WhatsApp|guarda|Ollama|status line/i);
+  assert.equal(dicaResetTotal([]), "Como numa conta nova: esquece o que foi marcado e volta o tour para o começo.");
+});
+
+test("tutoriais 1 e 2 sozinhos (Claude Code Compartilhado): os textos não mandam a um tutorial que o app não mostra", () => {
+  const doApp = tutoriaisDoApp(DO_COMPARTILHADO);
+  const numeros = new Set(doApp.map((x) => x.number));
+  for (const tut of doApp) for (const texto of [tut.summary, ...tut.steps.map((s) => s.text ?? "")]) {
+    for (const m of texto.matchAll(/tutorial (\d+)/gi)) assert.ok(numeros.has(Number(m[1])), `${tut.id}: "${m[0]}" não está na lista do app`);
+  }
 });
 
 test("tutorial 16 · Modo grátis (Ollama): conferir → instalar → ollama-local respondeu; só onde é possível", () => {

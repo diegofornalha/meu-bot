@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { resolveVariant, capsFor, anunciaTesteDoPro, titleFor, userDataNameFor, PRODUTOS, produtoDe, CAPS_DE_PLATAFORMA, CAPS_SO_WINDOWS } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+const { resolveVariant, capsFor, anunciaTesteDoPro, temPortaoDoAddon, ADDONS, titleFor, userDataNameFor, PRODUTOS, produtoDe, CAPS_DE_PLATAFORMA, CAPS_SO_WINDOWS } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
 
 test("resolveVariant: em dev manda a variável de ambiente; empacotado manda o variant.json", () => {
   assert.equal(resolveVariant({ packaged: false, env: "admin", variantJson: undefined }), "admin");
@@ -113,6 +113,16 @@ test("os apps que abrem juntos têm portas diferentes (meu-bot, staging, inspect
   const portas = PRODUTOS.filter((p) => p.caps.chat).map((p) => p.portaLocal);
   assert.equal(new Set(portas).size, portas.length);
   assert.equal(PRODUTOS.some((p) => /finance/.test(p.nome)), false, "o Finanças é módulo (#312): não há app próprio");
+});
+
+test("portão do add-on: só o app de um produto pago (com licença) que abre numa máquina fixa", () => {
+  const addons = ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca }));
+  assert.equal(temPortaoDoAddon({ addon: "meu-bot-compartilhado", maquinaFixa: "meu-box-compartilhado", addons }), true);
+  assert.equal(temPortaoDoAddon({ addon: "meu-bot-compartilhado", maquinaFixa: null, addons }), false, "sem máquina fixa: o app tem a lista de máquinas e a página Módulos oferece a assinatura");
+  assert.equal(temPortaoDoAddon({ addon: null, maquinaFixa: "meu-box-compartilhado", addons }), false, "sem produto pago não há o que cobrar");
+  assert.equal(temPortaoDoAddon({ addon: "meu-bot-diego", maquinaFixa: "meu-box-compartilhado", addons }), false, "add-on sem licença: a licença nunca o traria, e o portão não abriria nunca");
+  // Nenhum app do core tem portão.
+  for (const p of PRODUTOS) assert.equal(temPortaoDoAddon(capsFor(p.variant)), false, p.nome);
 });
 
 test("cartão de login: os 3 dias de teste do Pro só são anunciados no app geral", () => {
