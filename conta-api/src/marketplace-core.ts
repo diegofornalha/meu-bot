@@ -66,6 +66,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["App meu-bot-video para Mac", "Estilos à escolha, com história e roteiro", "Vídeo pronto com o seu OK em cada etapa"],
     exige: "Depois do pagamento, o módulo Vídeos libera no app.",
   },
+  "meu-bot-compartilhado": {
+    slug: "claude-code-compartilhado", tipo: "app", nome: "Claude Code Compartilhado",
+    resumo: "O Claude Code numa máquina compartilhada, com a conta padrão do administrador e as suas contas.",
+    descricao: "Você usa o Claude Code numa máquina compartilhada, pelo app meu-bot-compartilhado. Ele já vem com a conta padrão do administrador, e você soma as suas contas próprias para usar quando quiser. É uma assinatura mensal, à parte do plano do agente.",
+    inclui: ["App meu-bot-compartilhado para Mac e Windows", "Claude Code na máquina compartilhada, com a conta padrão do administrador", "As suas contas próprias, lado a lado com a padrão"],
+    exige: "Depois do pagamento, o módulo Claude Code libera no app.",
+  },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",
