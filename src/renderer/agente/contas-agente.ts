@@ -160,9 +160,10 @@ function paintClaudeLine(): void {
   if (clAuth === null) { clLine.hidden = true; return; }
   clLine.hidden = false;
   clLine.className = `wa-line cl-line ${clAuth.loggedIn ? "on" : "off"}`;
-  // Global do admin: mostra que está nele e de quem é a conta, sem "sair" (a gestão é do admin).
+  // Global do admin: mostra que está nele, sem "sair" (a gestão é do admin) e sem e-mail: o global pode ter várias
+  // contas na fila, e a linha mostraria só uma delas.
   if (clAuth.global === true) {
-    clLineText.textContent = `Claude Code · global${clAuth.email !== null ? ` (${clAuth.email})` : ""}`;
+    clLineText.textContent = "Claude Code · global";
     clLine.title = "Esta máquina responde pelo Claude Code Global do admin. Só o admin mexe nele; uma conta própria fica como reserva (tutorial 2).";
     clLineBtn.hidden = true;
     return;
