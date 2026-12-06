@@ -292,8 +292,10 @@ Chaveiro dele). Depois de cada release staging do core, o agente (`scripts/relea
    assina o zip com a chave da release;
 4. com `"windows": true` na ficha, gera também o instalador do Windows e o assina com a mesma chave; se ele falhar,
    o derivado não sai nessa rodada (Mac e Windows nunca ficam em versões diferentes);
-5. publica com `gh release create -R <repositório do derivado>`: `<nome>-<versão>-<arch>.zip`, o instalador do
-   Windows quando houver, e os `.sig`.
+5. monta o instalador do Mac, `<nome>-<versão>-<arch>.dmg` (janela de arrastar para Aplicativos, assinado e
+   notarizado como o do meu-bot): é o arquivo que o site entrega em `/download/<nome>`; o atualizador segue no `.zip`;
+6. publica com `gh release create -R <repositório do derivado>`: o `.zip`, o `.dmg`, o instalador do Windows quando
+   houver, e os `.sig` (do `.zip` e do instalador do Windows).
 
 A lista fica **fora do repositório do core**, em `~/Library/Application Support/meu-bot-release/derivados.json`:
 

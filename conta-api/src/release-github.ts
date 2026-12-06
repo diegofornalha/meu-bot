@@ -80,12 +80,22 @@ export const APPS_DO_SITE: readonly AppDoSite[] = [
   app("meu-bot-compartilhado-staging", "diegofornalha/meu-bot-compartilhado-app", "staging", true),
 ];
 export const appDoSite = (slug: string): AppDoSite | null => APPS_DO_SITE.find((a) => a.slug === slug) ?? null;
-/** A release mais nova de um app do site. null = GitHub fora, repositório sem release ou nenhuma trouxe o app ainda. */
+/**
+ * A release mais nova de um app do site. null = GitHub fora, repositório sem release ou nenhuma trouxe o app ainda.
+ * Estável que ainda não saiu (o repositório não tem release estável, ou a que tem não traz o app): o arquivo é o do app
+ * de teste (`<nome>-staging`), como já era no Windows (appDoWindows). Assim o "Baixar para Mac" da página do estável
+ * baixa um arquivo em vez de mandar a pessoa à lista de releases do GitHub. GitHub fora não cai no de teste: quem tem
+ * estável não recebe a de teste por causa de uma falha passageira.
+ */
 export async function downloadDoApp(a: AppDoSite, buscar: typeof fetch = fetch): Promise<DownloadMac | null> {
   try {
     const r = await buscar(`https://api.github.com/repos/${a.repo}/releases${a.canal === "estavel" ? "/latest" : "?per_page=30"}`, GH);
-    if (!r.ok) return null;
-    return a.canal === "estavel" ? assetDe(await r.json(), a.re) : primeiroAsset(await r.json(), a.re);
+    if (a.canal !== "estavel") return r.ok ? primeiroAsset(await r.json(), a.re) : null;
+    if (!r.ok && r.status !== 404) return null;
+    const d = r.ok ? assetDe(await r.json(), a.re) : null;
+    if (d !== null) return d;
+    const teste = appDoSite(`${a.slug}-staging`);
+    return teste === null ? null : await downloadDoApp(teste, buscar);
   } catch { return null; }
 }
 

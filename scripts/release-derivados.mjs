@@ -126,6 +126,10 @@ function publicar({ repo, pasta, produto, commitDerivado }, chave) {
   rmSync(zip, { force: true });
   execFileSync("ditto", ["-c", "-k", "--keepParent", app, zip]);
   assinar(zip, "do zip");
+  // O instalador (janela de arrastar para Aplicativos), assinado e notarizado como o do meu-bot: é o arquivo que o site
+  // entrega no "Baixar para Mac" da página do app. O atualizador segue no .zip + .sig. Se ele falhar, o derivado não sai.
+  step(`instalador de ${produto.nome}`);
+  if (!rodar("node", ["scripts/dmg.mjs", ...alvo, "--versao", versao]) || !existsSync(join("out", nomes.dmg))) throw new Error("o instalador .dmg falhou");
   const arquivos = nomes.lista.map((n) => join("out", n));
   const notasArquivo = join("out", `notas-${produto.nome}-${tag}.md`);
   writeFileSync(notasArquivo, notasDoDerivado({ nome: produto.nome, versao, commitCore, commitDerivado: commitDerivado.slice(0, 12) }));

@@ -123,7 +123,7 @@ try {
   writeFileSync(settings, `
 files = [${py(app)}]
 symlinks = {"Aplicativos": "/Applications"}
-icon = ${py(join(root, produto.icone))}
+icon = ${py(resolve(root, produto.icone))}
 background = ${py(tiff)}
 format = "UDZO"
 compression_level = 9
