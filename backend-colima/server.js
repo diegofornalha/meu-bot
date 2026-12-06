@@ -783,14 +783,19 @@ async function chatCompletions(req, res) {
       let plan = planPrompt({ messages, convId, seenHdr: req.headers['x-conversation-seen'], key, cwd: profile.cwd, hash });
       // WhatsApp do Hermes: o nível do tutorial 7, lido a cada turno (mudou no app, vale na próxima mensagem).
       const nivelTurno = profile.nivel ? nivel.nivelAtual() : 'age';
-      const bloqueadas = profile.nivel ? nivel.ferramentasBloqueadas(nivelTurno) : [];
+      const bloqueadasNivel = profile.nivel ? nivel.ferramentasBloqueadas(nivelTurno) : [];
       // Junto do nível, o aviso de que as respostas a áudio saem em voz (quando a voz está ligada no Hermes desta conta).
       const avisoNivel = profile.nivel ? [nivel.avisoDoNivel(nivelTurno), nivel.avisoDaVoz()].filter(Boolean).join('\n\n') : '';
       // O modelo sabe quem é (a pergunta "qual modelo é você?" não depende do que ele acha de si).
       // Módulos de produto (meu-bot-diego…) ligados para este perfil e liberados pela licença: regras, MCPs e o ajuste
       // de "ação" (mensagem que pede uma tarefa ganha mais passos e um adendo). Sem módulos, tudo como antes.
-      let doModulo = { mcp: {}, regras: [], acoes: [], ids: [] };
+      let doModulo = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
       try { const lic = licenseView().license; doModulo = modulos.paraPerfil(name, (produto) => licenca.moduloOk(lic, produto)); } catch (e) { log(`módulos: ${e.message}`); }
+      // Ferramentas fora do turno: as do nível (só o WhatsApp tem) mais as que os módulos deste perfil pedem
+      // (turno.json `bloqueadas`), em qualquer perfil Claude. Vão juntas em --disallowedTools (runClaude).
+      const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas);
+      // A lista é uma trava: o que o backend não aceitou dela aparece no log, para quem fez o módulo saber que não valeu.
+      if (doModulo.bloqueadasRecusadas.length > 0) log(`módulos: bloqueadas recusadas no turno ${name}: ${doModulo.bloqueadasRecusadas.join('; ')}`);
       const ultimaFala = [...messages].reverse().find((m) => m.role === 'user');
       const acao = modulos.ajusteDaAcao(doModulo.acoes, ultimaFala ? messageText(ultimaFala) : '');
       const regrasModulos = [...doModulo.regras, ...(acao && acao.adendo ? [acao.adendo] : [])].join('\n\n');
@@ -814,7 +819,7 @@ async function chatCompletions(req, res) {
       const maxTurns = Math.max(browser ? Math.max(profile.maxTurns, BROWSER_MAX_TURNS) : profile.maxTurns, acao && acao.maxTurns ? acao.maxTurns : 0);
       let mcpModulos = null;
       if (Object.keys(doModulo.mcp).length > 0) { try { mcpModulos = modulos.arquivoMcp(doModulo.mcp); } catch (e) { log(`módulos: MCP do turno não gravado (${e.message})`); } }
-      if (doModulo.ids.length > 0) log(`módulos no turno ${name}: ${doModulo.ids.join(', ')}${acao ? ' (ação)' : ''}`);
+      if (doModulo.ids.length > 0) log(`módulos no turno ${name}: ${doModulo.ids.join(', ')}${acao ? ' (ação)' : ''}${doModulo.bloqueadas.length > 0 ? ` (sem ${doModulo.bloqueadas.join(', ')})` : ''}`);
       const call = () => runClaude({ ...withModel(plan), cwd: profile.cwd, maxTurns, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos });
       let out;
       try {

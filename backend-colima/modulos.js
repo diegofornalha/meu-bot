@@ -6,14 +6,18 @@
  *   ~/.local/share/meu-bot/modulos/<id>/turno.json  { produto, perfis: ["whatsapp"…],
  *                                                     mcp: { <nome>: <config do Claude Code> },
  *                                                     regras: "regras.md",
+ *                                                     bloqueadas: ["Bash", "Write"…],
  *                                                     acao: { padroes: [regex…], maxTurns, adendo } }
  *   ~/.local/share/meu-bot/modulos/<id>/provedores.json  [{ name, type: "openai", base_url, model, rotulo, reserva… }]
  *                                                     (opcional: um motor de IA a mais, no formato do providers.json)
  *   ~/.config/meu-bot/modulos/<id>.env              (credenciais, 0600; o app grava, ninguém relê pelo app)
  * A cada turno de um perfil, o server.js junta os módulos ligados daquele perfil cujo produto a licença libera:
  * MCPs num arquivo temporário 0600 (as credenciais entram por ${VAR} só ali, nunca na linha de comando), as regras no
- * prompt de sistema e o ajuste de "ação" (mais passos e um adendo quando a mensagem pede uma tarefa). Sem módulos,
- * nada muda.
+ * prompt de sistema e o ajuste de "ação" (mais passos e um adendo quando a mensagem pede uma tarefa). `bloqueadas`
+ * (backend 1.18.13) são ferramentas do Claude Code que o módulo tira do turno: nomes inteiros ("Bash", "Write",
+ * "mcp__servidor__ferramenta"), sem padrão com parênteses; somam-se às do nível do WhatsApp e vão em
+ * `--disallowedTools`. Serve ao módulo cujo trabalho acontece fora desta máquina (o Claude Code Compartilhado age no
+ * computador da pessoa por um MCP e não pode gravar aqui). Sem módulos, nada muda.
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -25,6 +29,10 @@ const CONF = path.join(os.homedir(), '.config', 'meu-bot', 'modulos');
 const ID_RE = /^[a-z][a-z0-9-]{1,40}$/;
 const NOME_MCP_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const MAX_REGRAS = 8000;
+// Nome de ferramenta do Claude Code, inteiro: "Bash", "NotebookEdit", "mcp__servidor__ferramenta". Sem parênteses,
+// vírgula ou espaço: a lista vira um argumento só de --disallowedTools, separado por vírgula.
+const FERRAMENTA_RE = /^[A-Za-z][A-Za-z0-9_-]{0,99}$/;
+const MAX_BLOQUEADAS = 40;
 const MAX_PROVEDORES = 8;
 
 /** KEY=valor cru por linha (o app grava assim, sem aspas: modulos-core.ts credenciaisSh); linhas inválidas ficam de fora. */
@@ -52,10 +60,13 @@ function regex(s) { try { return typeof s === 'string' && s.length <= 300 ? new 
 
 /**
  * Módulos ligados para `perfil`, já filtrados pela licença (`produtoOk(nome)`). Devolve
- * { mcp: {nome: config}, regras: [texto], acoes: [{ padroes: RegExp[], maxTurns, adendo }], ids: [id] }.
+ * { mcp: {nome: config}, regras: [texto], acoes: [{ padroes: RegExp[], maxTurns, adendo }], bloqueadas: [nome], ids: [id] }.
+ * `bloqueadas` é a união, sem repetição, do que cada módulo que entrou no turno pede (até MAX_BLOQUEADAS nomes por
+ * módulo; o que não é nome de ferramenta fica de fora, como o resto do arquivo). Como a lista existe para restringir,
+ * o que ficou de fora não some calado: `bloqueadasRecusadas` traz uma linha por módulo ("<id>: …") para o log do turno.
  */
 function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF } = {}) {
-  const out = { mcp: {}, regras: [], acoes: [], ids: [] };
+  const out = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
   let ids = [];
   try { ids = fs.readdirSync(base).filter((d) => ID_RE.test(d)).sort(); } catch (_) { return out; }
   for (const id of ids) {
@@ -74,12 +85,33 @@ function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF } = {}) {
     if (typeof t.regras === 'string' && /^[\w.-]+\.md$/.test(t.regras)) {
       try { const r = fs.readFileSync(path.join(dir, t.regras), 'utf8').trim(); if (r !== '') out.regras.push(r.slice(0, MAX_REGRAS)); } catch (_) { /* sem regras */ }
     }
+    if (Array.isArray(t.bloqueadas)) {
+      const ruins = t.bloqueadas.filter((n) => !nomeDeFerramenta(n)).length;
+      if (ruins > 0) out.bloqueadasRecusadas.push(`${id}: ${ruins} de ${t.bloqueadas.length} não ${ruins === 1 ? 'é nome' : 'são nomes'} de ferramenta (nome inteiro, sem parênteses, vírgula ou espaço)`);
+      if (t.bloqueadas.length > MAX_BLOQUEADAS) out.bloqueadasRecusadas.push(`${id}: só os ${MAX_BLOQUEADAS} primeiros de ${t.bloqueadas.length} valem`);
+      out.bloqueadas = unirBloqueadas(out.bloqueadas, t.bloqueadas.slice(0, MAX_BLOQUEADAS));
+    } else if (t.bloqueadas !== undefined) out.bloqueadasRecusadas.push(`${id}: bloqueadas não é lista`);
     const a = t.acao;
     if (a !== null && typeof a === 'object' && Array.isArray(a.padroes)) {
       const padroes = a.padroes.map(regex).filter((r) => r !== null);
       const maxTurns = Number.isInteger(a.maxTurns) && a.maxTurns >= 1 && a.maxTurns <= 200 ? a.maxTurns : null;
       if (padroes.length > 0) out.acoes.push({ padroes, maxTurns, adendo: typeof a.adendo === 'string' ? a.adendo.slice(0, 2000) : '' });
     }
+  }
+  return out;
+}
+
+/**
+ * Junta listas de ferramentas bloqueadas (a do nível do WhatsApp e a dos módulos) numa só, sem repetição e só com
+ * nomes de ferramenta válidos; a ordem é a de chegada. O que não é lista ou não é nome fica de fora.
+ */
+const nomeDeFerramenta = (nome) => typeof nome === 'string' && FERRAMENTA_RE.test(nome);
+
+function unirBloqueadas(...listas) {
+  const out = [];
+  for (const lista of listas) {
+    if (!Array.isArray(lista)) continue;
+    for (const nome of lista) if (nomeDeFerramenta(nome) && !out.includes(nome)) out.push(nome);
   }
   return out;
 }
@@ -133,4 +165,4 @@ function provedores(produtoOk, { base = BASE, conf = CONF } = {}) {
   return out;
 }
 
-module.exports = { BASE, CONF, lerEnv, expandir, paraPerfil, ajusteDaAcao, arquivoMcp, provedores };
+module.exports = { BASE, CONF, lerEnv, expandir, paraPerfil, unirBloqueadas, ajusteDaAcao, arquivoMcp, provedores };
