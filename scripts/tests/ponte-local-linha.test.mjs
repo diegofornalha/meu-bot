@@ -117,3 +117,14 @@ test("link do chat que troca o nível de acesso: só o endereço exato vale, e o
   assert.match(dono, /if \(nivel === null \|\| !ctx\.caps\.ponteLocalPedida\) return false;/);
   assert.match(dono, /void pedir\(\(\) => window\.meuBot\.ponteDefinirAcesso\(nivel\)\)/);
 });
+
+test("aviso depois do clique no link: diz o que ficou valendo, nunca o contrário do pedido", async () => {
+  const { avisoDaTrocaDeAcesso } = await import("../../dist/shared/ponte-local.js");
+  assert.deepEqual(avisoDaTrocaDeAcesso("completo", "completo").tom, "info"); assert.match(avisoDaTrocaDeAcesso("completo", "completo").texto, /^Acesso completo escolhido/);
+  assert.deepEqual(avisoDaTrocaDeAcesso("pasta", "pasta"), { texto: "Acesso de volta para só a pasta.", tom: "info" });
+  // Cancelou a confirmação (ou o main recusou): continua em só a pasta.
+  assert.deepEqual(avisoDaTrocaDeAcesso("completo", "pasta"), { texto: "O acesso continua em só a pasta.", tom: "warn" });
+  // Pediu só a pasta e a troca não aconteceu: o aviso não pode dizer "Acesso completo escolhido".
+  assert.deepEqual(avisoDaTrocaDeAcesso("pasta", "completo"), { texto: "O acesso continua em acesso completo.", tom: "warn" });
+  assert.match(readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8"), /avisoDaTrocaDeAcesso\(nivel, estado\.acesso\)/);
+});

@@ -86,6 +86,15 @@ export function acessoDoLink(url: string): "pasta" | "completo" | null {
   return p[0][1] === "completo" ? "completo" : p[0][1] === "pasta" ? "pasta" : null;
 }
 
+/**
+ * O que a conversa diz depois do clique no link: compara o nível pedido com o que ficou valendo. A troca pode não
+ * acontecer (a pessoa cancelou a confirmação, o main recusou), e o aviso nunca afirma o contrário do que vale.
+ */
+export function avisoDaTrocaDeAcesso(pedido: "pasta" | "completo", atual: "pasta" | "completo"): { texto: string; tom: "info" | "warn" } {
+  if (atual !== pedido) return { texto: `O acesso continua em ${atual === "completo" ? "acesso completo" : "só a pasta"}.`, tom: "warn" };
+  return { texto: pedido === "completo" ? "Acesso completo escolhido: o Claude roda qualquer comando neste computador. \"só a pasta\", na lateral, devolve o limite." : "Acesso de volta para só a pasta.", tom: "info" };
+}
+
 /** O que a pessoa precisa saber antes de escolher a pasta (janela de escolha e de confirmação). */
 export const AVISO_DA_PONTE = [
   "O Claude roda na máquina compartilhada e, com a ponte ligada, lê, cria, altera e apaga arquivos e roda comandos só dentro desta pasta. O resto do seu computador fica fora do alcance dele.",

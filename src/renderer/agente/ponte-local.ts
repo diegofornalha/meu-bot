@@ -1,6 +1,6 @@
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { acessoDoLink, linhaDaPonte, PONTE_INDISPONIVEL, type PonteEstado } from "../../shared/ponte-local.js";
+import { acessoDoLink, avisoDaTrocaDeAcesso, linhaDaPonte, PONTE_INDISPONIVEL, type PonteEstado } from "../../shared/ponte-local.js";
 import { ctx } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
@@ -146,7 +146,7 @@ export function trocarAcessoPeloLink(url: string): boolean {
   void pedir(() => window.meuBot.ponteDefinirAcesso(nivel)).then(() => {
     const t = ctx.active(); if (t === null) return;
     if (recado !== null) ctx.addNotice(t, recado, "warn");
-    else ctx.addNotice(t, estado.acesso === "completo" ? "Acesso completo escolhido: o Claude roda qualquer comando neste computador. \"só a pasta\", na lateral, devolve o limite." : nivel === "completo" ? "O acesso continua em só a pasta." : "Acesso de volta para só a pasta.", "info");
+    else { const a = avisoDaTrocaDeAcesso(nivel, estado.acesso); ctx.addNotice(t, a.texto, a.tom); }
   });
   return true;
 }
