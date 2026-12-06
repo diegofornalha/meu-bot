@@ -19,6 +19,12 @@
  * sem root ninguém baixa o próprio `nice` (POSIX); e dentro do sandbox nem subir dá (o perfil não libera, e o autoteste
  * confere isso a cada subida). Então "processo do usuário, neste nice, nascido depois de a ponte ligar" é o que a ponte
  * deixou rodando, mesmo que tenha trocado de sessão, de grupo, de pai e de ambiente. É o que a faxina mata.
+ *
+ * Por que só a marca, sem exigir também sessão, ancestral ou variável de ambiente: são justamente as três coisas que
+ * um processo consegue trocar sozinho (setsid, pai que sai, ambiente limpo); exigir qualquer uma devolveria a fuga.
+ * O risco que fica: um processo da própria pessoa, sem relação com a ponte, que rode exatamente neste nice e tenha
+ * nascido depois de a ponte ligar, cai junto. Por isso um valor que nada usa por padrão (o `nice` sem número dá 10, o
+ * zsh põe 5 no segundo plano), a janela `run/desde` regravada a cada subida, e o comando de cada pid morto no log.
  */
 export const MARCA_NICE = 7;
 /** Nome que o sshd passa ao invólucro quando o pedido é o subsistema SFTP. */
@@ -334,7 +340,11 @@ if [ -s "$DESDE" ]; then
           if (s <= idade) print $1
         }')"
       [ -z "$PRESOS" ] && break
-      for p in $PRESOS; do kill -9 "$p" 2>/dev/null && echo "sobra da ponte morta: $p"; done
+      for p in $PRESOS; do
+        # o comando de cada um vai para o log: dá para saber depois o que a faxina encerrou
+        C="$(/bin/ps -o command= -p "$p" 2>/dev/null | /usr/bin/cut -c1-160)"
+        kill -9 "$p" 2>/dev/null && echo "sobra da ponte morta: $p ($C)"
+      done
       /bin/sleep 0.2
     done
   fi
@@ -358,7 +368,10 @@ FAXINA=${aspasSh(c.faxina)}
 DESDE=${aspasSh(c.desde)}
 LOG=${aspasSh(c.logSshd)}
 case "$APP" in ''|*[!0-9]*) echo "uso: vigia.sh <pid do app>" >&2; exit 2;; esac
-[ -s "$DESDE" ] || /bin/date +%s > "$DESDE"
+# Sobra de uma subida que terminou sem faxina (queda de energia): limpa com a marca velha, e a janela da marca
+# recomeça agora. Com um "desde" antigo, a faxina seguinte mataria processos de dias atrás que só coincidem no nice.
+/bin/bash "$FAXINA" >> "$LOG" 2>&1
+/bin/date +%s > "$DESDE"
 /usr/sbin/sshd -D -e -f "$CONFIG" >> "$LOG" 2>&1 &
 SSHD=$!
 trap '/bin/bash "$FAXINA" >> "$LOG" 2>&1; exit 0' TERM INT HUP

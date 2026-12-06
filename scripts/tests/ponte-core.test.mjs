@@ -103,6 +103,10 @@ test("faxina e vigia: matam pela árvore do sshd e pela marca, só o que nasceu 
   const v = vigiaSh(C);
   assert.ok(v.includes('/usr/sbin/sshd -D -e -f "$CONFIG"')); assert.ok(v.includes('while kill -0 "$APP" 2>/dev/null && kill -0 "$SSHD" 2>/dev/null'));
   assert.ok(v.includes(`FAXINA=${aspasSh(C.faxina)}`));
+  // A vigia limpa a sobra de uma subida sem faxina e recomeça a janela da marca: um "desde" velho mataria processos de dias atrás.
+  assert.ok(v.indexOf('/bin/bash "$FAXINA"') < v.indexOf('/bin/date +%s > "$DESDE"') && v.indexOf('/bin/date +%s > "$DESDE"') < v.indexOf("/usr/sbin/sshd -D"), "faxina, marca nova, sshd: nesta ordem");
+  assert.equal(v.includes('[ -s "$DESDE" ] ||'), false);
+  assert.ok(f.includes('ps -o command= -p "$p"'), "o comando de cada pid morto vai para o log");
 });
 
 test("chaves: authorized_keys com a pública da máquina (e só ela), known_hosts com a chave de host na porta remota", () => {
@@ -224,7 +228,7 @@ test("macOS de verdade: o autoteste passa pelo invólucro, e a faxina mata nohup
     const fx = spawnSync("/bin/bash", [c.faxina], { encoding: "utf8" });
     await dormir(300);
     assert.deepEqual(vivo(re), [], fx.stdout);
-    assert.equal((fx.stdout.match(/sobra da ponte morta/g) ?? []).length, 3);
+    assert.equal((fx.stdout.match(/sobra da ponte morta: \d+ \(\/bin\/sleep 600\./g) ?? []).length, 3, "três mortos, cada um com o comando no log");
     assert.equal(fs.existsSync(c.desde), false, "a faxina fecha a janela da marca");
     // Sem o `desde`, a faxina não mata por marca (roda de novo sem efeito).
     assert.equal(spawnSync("/bin/bash", [c.faxina]).status, 0);
