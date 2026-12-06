@@ -4,10 +4,13 @@
  * public/site/baixar.html, servida em /meu-bot. A página é a mesma nos dois sites; o que muda de um app para outro é o
  * endereço, nunca o canal do site.
  *
+ * Mac ou Windows: o botão do Mac sempre existe; o do Windows aparece quando há instalador a oferecer (appDoWindows, em
+ * release-github.ts) e baixa de /download/<app>/windows. No Windows do visitante, o site.js põe o botão dele na frente.
+ *
  * Os textos são constantes deste arquivo e entram como HTML; só o que vai em atributo passa por `esc`. Nada de preço:
  * o que se vende e por quanto vem do Marketplace de cada ambiente.
  */
-import type { AppDoSite } from "./release-github.js";
+import { appDoWindows, type AppDoSite } from "./release-github.js";
 
 export interface TextoDoApp {
   /** <title> e og:title. */ titulo: string;
@@ -24,9 +27,9 @@ const ABRIR = (nome: string): string => `<strong>Abra o ${nome}.</strong> O app 
 
 export const TEXTOS_DOS_APPS: Readonly<Record<string, TextoDoApp>> = {
   "meu-bot-staging": {
-    titulo: "Baixar o meu-bot-staging para Mac (versão de teste do meu-bot)",
-    descricao: "meu-bot-staging para Mac com chip Apple: o canal de teste do meu-bot, que recebe cada mudança antes da versão estável e fica instalado ao lado dela.",
-    h1: "Baixar o meu-bot-staging para Mac",
+    titulo: "Baixar o meu-bot-staging para Mac ou Windows (versão de teste do meu-bot)",
+    descricao: "meu-bot-staging para Mac com chip Apple e para Windows de 64 bits: o canal de teste do meu-bot, que recebe cada mudança antes da versão estável e fica instalado ao lado dela.",
+    h1: "Baixar o meu-bot-staging",
     intro: [
       "O meu-bot-staging é o <strong>canal de teste</strong> do meu-bot: recebe cada mudança antes da versão estável. É outro app, com ícone e dados próprios, e fica instalado ao lado do meu-bot sem mexer nele.",
       "A conta e a licença são as mesmas do meu-bot. Para o dia a dia, use a <a href=\"/meu-bot\">versão estável</a>.",
@@ -70,12 +73,15 @@ export function paginaDoApp(modelo: string, app: AppDoSite, origemCanonica = "ht
   const t = TEXTOS_DOS_APPS[app.slug];
   if (t === undefined) return null;
   const cabeca = app.canal === "staging" ? '<meta name="robots" content="noindex, nofollow">' : `<link rel="canonical" href="${origemCanonica}/${app.slug}">`;
+  const win = appDoWindows(app);
   const corpo = `<p class="meta"><a href="/">Início</a> › ${esc(t.h1)}</p>
     <h1>${esc(t.h1)}</h1>
     ${t.intro.map((p) => `<p>${p}</p>`).join("\n    ")}${t.aviso === undefined ? "" : `\n    <p><em>${t.aviso}</em></p>`}
 
-    <p class="acao"><a class="btn btn-primary" href="/download/${app.slug}" data-ev="baixar_app" data-app="${app.slug}" data-origem="pagina-do-app">Baixar para Mac</a></p>
-    <p class="meta"><span data-download="/download/${app.slug}.json" data-vazio="Este app ainda não tem versão publicada."></span></p>
+    <p class="acao" data-plataformas><a class="btn btn-primary" href="/download/${app.slug}" data-ev="baixar_app" data-app="${app.slug}" data-plataforma="mac" data-origem="pagina-do-app">Baixar para Mac</a>${win === null ? "" : ` <a class="btn btn-ghost" href="/download/${app.slug}/windows" data-ev="baixar_app" data-app="${win.slug}" data-plataforma="windows" data-origem="pagina-do-app">Baixar para Windows</a>`}</p>
+    <p class="meta">${win === null ? "" : "Mac: "}<span data-download="/download/${app.slug}.json" data-vazio="Este app ainda não tem versão publicada."></span></p>${win === null ? "" : `
+    <p class="meta">Windows: <span data-download="/download/${app.slug}/windows.json" data-vazio="O instalador do Windows ainda não saiu em nenhuma versão."></span></p>
+    <p><strong>No Windows</strong> (10 ou 11, 64 bits) ${win.slug === app.slug ? "o app" : `o que existe hoje é a <strong>versão de teste</strong>, o ${esc(win.slug)}. Ela`} é o cliente de uma máquina remota, por SSH, e o instalador ainda não tem assinatura da Microsoft. O que ele faz, o que ainda não faz e como instalar estão em <a href="/baixar-windows">Windows: versão de teste</a>.</p>`}
 
     <h2>Do que você precisa</h2>
     ${lista("ul", t.precisa)}

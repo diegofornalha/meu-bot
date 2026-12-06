@@ -102,3 +102,19 @@ test("downloadDoApp: o estável lê /releases/latest e o de teste /releases, cad
   assert.equal(await downloadDoApp(appDoSite("meu-bot-video-staging"), buscar({ message: "Not Found" }, false)), null);
   assert.equal(await downloadDoApp(appDoSite("meu-bot-staging"), async () => { throw new Error("rede"); }), null);
 });
+
+test("Windows por app: o instalador é <app>-<versão>-x64-setup.exe; o estável sem Windows oferece o do app de teste", async () => {
+  const { appDoSite, appDoWindows, escolherWindows, downloadWindowsDoApp, APPS_DO_SITE } = await import("../dist/release-github.js");
+  const teste = appDoSite("meu-bot-staging"), estavel = appDoSite("meu-bot"), video = appDoSite("meu-bot-video-staging");
+  assert.equal(appDoWindows(teste), teste);
+  assert.equal(appDoWindows(estavel), teste, "o estável ainda não tem instalador: a página dele oferece o de teste");
+  assert.equal(appDoWindows(video), null, "a release do derivado ainda não traz o instalador");
+  // O nome do instalador de um app não casa com o de outro, nem com o arquivo do Mac ou a assinatura.
+  for (const a of APPS_DO_SITE) if (a.windows !== null) for (const n of ["meu-bot-1.3.0-x64-setup.exe", "meu-bot-video-staging-1.3.0-staging.5-x64-setup.exe", "meu-bot-staging-1.3.0-staging.5-arm64.zip", "meu-bot-staging-1.3.0-staging.5-x64-setup.exe.sig"]) assert.equal(a.windows.test(n), false, `${a.slug} × ${n}`);
+  const asset = (name) => ({ name, browser_download_url: `https://x/${name}`, size: 5 });
+  const releases = [{ draft: true, assets: [asset("meu-bot-staging-1.3.0-staging.9-x64-setup.exe")] }, { published_at: "2026-12-01T00:00:00Z", assets: [asset("meu-bot-staging-1.3.0-staging.6-x64-setup.exe")] }];
+  assert.equal(escolherWindows(releases, teste.windows).versao, "1.3.0-staging.6", "rascunho fica fora");
+  const buscar = async () => new Response(JSON.stringify(releases), { status: 200 });
+  assert.equal((await downloadWindowsDoApp(estavel, buscar)).nome, "meu-bot-staging-1.3.0-staging.6-x64-setup.exe");
+  assert.equal(await downloadWindowsDoApp(video, buscar), null);
+});

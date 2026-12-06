@@ -75,7 +75,7 @@
       else if (a.dataset.ev === "baixar_windows") ga.evento("baixar_windows", { origem: a.dataset.origem || "baixar-windows" });
       else if (a.dataset.ev === "pagina_windows") ga.evento("pagina_windows", { origem: a.dataset.origem || "home" });
       // Download pela página de um app (agentesgrok.com/<app>): evento próprio, para não contar como download do meu-bot.
-      else if (a.dataset.ev === "baixar_app") ga.evento("baixar_app", { app: a.dataset.app || "", origem: a.dataset.origem || "pagina-do-app" });
+      else if (a.dataset.ev === "baixar_app") ga.evento("baixar_app", { app: a.dataset.app || "", plataforma: a.dataset.plataforma || "mac", origem: a.dataset.origem || "pagina-do-app" });
       else ga.evento("baixar_mac", { origem: a.dataset.origem || "home" });
     });
   }
@@ -136,6 +136,13 @@
       if (ld) { try { const j = JSON.parse(ld.textContent); j.softwareVersion = d.versao; if (d.publicadoEm) j.datePublished = d.publicadoEm.slice(0, 10); if (d.tamanho > 0) j.fileSize = mb(d.tamanho); ld.textContent = JSON.stringify(j); } catch { /* fica como está */ } }
     })
     .catch(() => linhaVersao(""));
+  // Páginas de download por app com Mac e Windows: no Windows, o botão em destaque é o do Windows.
+  if (/Windows/i.test(navigator.userAgent) && !/Windows Phone/i.test(navigator.userAgent)) {
+    for (const p of document.querySelectorAll("[data-plataformas]")) {
+      const mac = p.querySelector('a[data-plataforma="mac"]'), win = p.querySelector('a[data-plataforma="windows"]');
+      if (mac && win) { win.classList.replace("btn-ghost", "btn-primary"); mac.classList.replace("btn-primary", "btn-ghost"); p.insertBefore(win, mac); p.insertBefore(document.createTextNode(" "), mac); }
+    }
+  }
   // Páginas de download por app: quem tem data-download recebe a versão mais nova daquele app (ou o texto de data-vazio).
   for (const el of document.querySelectorAll("[data-download]")) {
     fetch(el.dataset.download, { headers: { accept: "application/json" } })

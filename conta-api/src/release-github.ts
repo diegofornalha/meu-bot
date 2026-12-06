@@ -62,13 +62,17 @@ export function primeiroAsset(releases: unknown, re: RegExp): DownloadMac | null
  *  - `re`: o nome do arquivo (grupo 1 = versão, grupo 2 = dmg ou zip). A do estável exige número logo depois do nome,
  *    para "meu-bot-1.2.3" não casar com "meu-bot-staging-…" nem com "meu-bot-video-…".
  *  - `canal`: o estável lê /releases/latest; o de teste sai como pre-release e é procurado em /releases.
+ *  - `windows` (o quarto argumento de `app`): a release do app traz o instalador do Windows (`<nome>-<versão>-x64-setup.exe`).
+ *    A página do app oferece então "Baixar para Windows" ao lado do Mac, em /download/<nome do app>/windows.
  */
-export interface AppDoSite { slug: string; repo: string; re: RegExp; canal: "estavel" | "staging" }
-const reDoApp = (nome: string, canal: AppDoSite["canal"]): RegExp => new RegExp(`^${nome}-(\\d+\\.\\d+\\.\\d+${canal === "staging" ? "-staging\\.\\d+" : ""})-arm64\\.(dmg|zip)$`);
-const app = (slug: string, repo: string, canal: AppDoSite["canal"]): AppDoSite => ({ slug, repo, re: reDoApp(slug, canal), canal });
+export interface AppDoSite { slug: string; repo: string; re: RegExp; canal: "estavel" | "staging"; /** O nome do instalador do Windows (x64) deste app; null = o app não sai para Windows. */ windows: RegExp | null }
+const versaoDoCanal = (canal: AppDoSite["canal"]): string => `\\d+\\.\\d+\\.\\d+${canal === "staging" ? "-staging\\.\\d+" : ""}`;
+const reDoApp = (nome: string, canal: AppDoSite["canal"]): RegExp => new RegExp(`^${nome}-(${versaoDoCanal(canal)})-arm64\\.(dmg|zip)$`);
+const reDoWindows = (nome: string, canal: AppDoSite["canal"]): RegExp => new RegExp(`^${nome}-(${versaoDoCanal(canal)})-x64-setup\\.exe$`);
+const app = (slug: string, repo: string, canal: AppDoSite["canal"], windows = false): AppDoSite => ({ slug, repo, re: reDoApp(slug, canal), canal, windows: windows ? reDoWindows(slug, canal) : null });
 export const APPS_DO_SITE: readonly AppDoSite[] = [
   app("meu-bot", REPO, "estavel"),
-  app("meu-bot-staging", REPO, "staging"),
+  app("meu-bot-staging", REPO, "staging", true),
   app("meu-bot-video-staging", "diegofornalha/meu-bot-video-app", "staging"),
 ];
 export const appDoSite = (slug: string): AppDoSite | null => APPS_DO_SITE.find((a) => a.slug === slug) ?? null;
@@ -105,7 +109,7 @@ export async function downloadMac(buscar: typeof fetch = fetch, canal: CanalSite
  */
 const WINDOWS_RE = /^meu-bot-staging-(\d+\.\d+\.\d+-staging\.\d+)-x64-setup\.exe$/;
 /** Numa resposta de /releases (mais nova primeiro), o instalador Windows da primeira release que o tiver; rascunho fica fora. */
-export function escolherWindows(releases: unknown): DownloadMac | null {
+export function escolherWindows(releases: unknown, re: RegExp = WINDOWS_RE): DownloadMac | null {
   if (!Array.isArray(releases)) return null;
   for (const r of releases) {
     if (r === null || typeof r !== "object" || (r as { draft?: unknown }).draft === true) continue;
@@ -115,7 +119,7 @@ export function escolherWindows(releases: unknown): DownloadMac | null {
       if (a === null || typeof a !== "object") continue;
       const x = a as { name?: unknown; browser_download_url?: unknown; size?: unknown; digest?: unknown };
       if (typeof x.name !== "string" || typeof x.browser_download_url !== "string") continue;
-      const m = WINDOWS_RE.exec(x.name);
+      const m = re.exec(x.name);
       if (m === null) continue;
       // O GitHub informa o hash do arquivo em `digest` ("sha256:<64 hex>"): a página o mostra para a pessoa conferir o download.
       const hash = typeof x.digest === "string" ? /^sha256:([0-9a-f]{64})$/.exec(x.digest)?.[1] : undefined;
@@ -129,5 +133,25 @@ export async function downloadWindows(buscar: typeof fetch = fetch): Promise<Dow
   try {
     const r = await buscar(`https://api.github.com/repos/${REPO}/releases?per_page=30`, GH);
     return r.ok ? escolherWindows(await r.json()) : null;
+  } catch { return null; }
+}
+
+/**
+ * O app de onde sai o instalador do Windows oferecido na página de `a`: o próprio app, quando a release dele traz o
+ * instalador. O estável ainda não tem Windows (o instalador só existe no canal de teste, sem assinatura da Microsoft):
+ * a página dele oferece o do app de teste (`<nome>-staging`), e diz que é a versão de teste. null = sem Windows.
+ */
+export function appDoWindows(a: AppDoSite): AppDoSite | null {
+  if (a.windows !== null) return a;
+  const teste = a.canal === "estavel" ? appDoSite(`${a.slug}-staging`) : null;
+  return teste !== null && teste.windows !== null ? teste : null;
+}
+/** O instalador do Windows mais novo oferecido na página de um app. null = app sem Windows, GitHub fora ou nenhuma release o trouxe ainda. */
+export async function downloadWindowsDoApp(a: AppDoSite, buscar: typeof fetch = fetch): Promise<DownloadMac | null> {
+  const w = appDoWindows(a);
+  if (w === null || w.windows === null) return null;
+  try {
+    const r = await buscar(`https://api.github.com/repos/${w.repo}/releases?per_page=30`, GH);
+    return r.ok ? escolherWindows(await r.json(), w.windows) : null;
   } catch { return null; }
 }
