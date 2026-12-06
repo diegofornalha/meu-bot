@@ -17,7 +17,7 @@ test("sem pasta: pede a escolha; com pasta: diz a pasta e se está ligado", () =
   const sem = linhaDaPonte({ ...BASE, pasta: null });
   assert.equal(sem.texto, "Este computador · escolha uma pasta"); assert.deepEqual(sem.botao, { rotulo: "escolher…", acao: "escolher", desligado: false }); assert.equal(sem.trocarPasta, false);
   const desl = linhaDaPonte(BASE);
-  assert.equal(desl.texto, "Este computador", "a bolinha e o botão dizem o estado"); assert.equal(desl.acesso.texto, "site", "a pasta fica na faixa de baixo"); assert.equal(desl.tom, "off"); assert.equal(desl.botao.acao, "ligar"); assert.equal(desl.trocarPasta, true);
+  assert.equal(desl.texto, "Este computador", "a bolinha e o botão dizem o estado"); assert.deepEqual([desl.acesso.texto, desl.pastaRotulo], ["", "site"], "a pasta fica na faixa de baixo, no botão que a troca"); assert.equal(desl.tom, "off"); assert.equal(desl.botao.acao, "ligar"); assert.equal(desl.trocarPasta, true);
   assert.match(desl.dica, /Pasta: \/Users\/ana\/Projetos\/site/);
   const lig = linhaDaPonte({ ...BASE, fase: "ligada" });
   assert.equal(lig.texto, "Este computador"); assert.equal(lig.tom, "on"); assert.equal(lig.botao.acao, "desligar");
@@ -64,7 +64,7 @@ test("nível de acesso: o padrão é só a pasta; com acesso completo a linha nu
   // Só a pasta: a faixa é discreta e o botão oferece o acesso completo (com reticências: abre a confirmação).
   for (const fase of ["desligada", "subindo", "ligada"]) {
     const l = linhaDaPonte({ ...BASE, fase });
-    assert.deepEqual([l.acesso.texto, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], ["site", false, "acesso completo…", "completo"], fase);
+    assert.deepEqual([l.acesso.texto, l.pastaRotulo, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], ["", "site", false, "acesso completo…", "completo"], fase);
     assert.equal(l.acesso.dica, `${NOTA_SO_A_PASTA}\n\nPasta: /Users/ana/Projetos/site`, "a explicação fica na dica, não na lateral");
   }
   // Acesso completo: em destaque em todos os estados, com a volta para "só a pasta" a um clique.
@@ -79,12 +79,12 @@ test("nível de acesso: o padrão é só a pasta; com acesso completo a linha nu
   assert.equal(linhaDaPonte({ ...C, fase: "erro", erro: { motivo: "m", oQueFazer: "f", tcc: false } }).texto, "Este computador · não ligou");
   for (const e of [C, { ...C, fase: "subindo" }, { ...C, fase: "ligada" }, { ...C, fase: "erro", erro: { motivo: "m", oQueFazer: "f", tcc: false } }]) {
     const l = linhaDaPonte(e);
-    assert.deepEqual([l.acesso.texto, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], ["acesso completo", true, "só a pasta", "pasta"], e.fase);
+    assert.deepEqual([l.acesso.texto, l.pastaRotulo, l.acesso.alerta, l.acesso.botao.rotulo, l.acesso.botao.para], ["acesso completo", "pasta…", true, "só a pasta", "pasta"], e.fase);
     assert.equal(l.acesso.dica, `${NOTA_ACESSO_COMPLETO}\n\nComeça na pasta: /Users/ana/Projetos/site`);
     assert.doesNotMatch(`${l.texto}\n${l.dica}\n${l.acesso.texto}\n${l.acesso.dica}`, /só nela|só nesta pasta|só alcança essa pasta/, `${e.fase}: nada promete o limite da pasta`);
   }
   // Valor estranho no estado não vira acesso completo na tela.
-  const estranho = linhaDaPonte({ ...BASE, fase: "ligada", acesso: "tudo" }); assert.deepEqual([estranho.tom, estranho.acesso.texto, estranho.acesso.alerta], ["on", "site", false]);
+  const estranho = linhaDaPonte({ ...BASE, fase: "ligada", acesso: "tudo" }); assert.deepEqual([estranho.tom, estranho.pastaRotulo, estranho.acesso.alerta], ["on", "site", false]);
 });
 
 test("a confirmação do acesso completo diz o que libera, quem mais alcança, o macOS e o limite de desligar", () => {

@@ -682,14 +682,16 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 .cl-line .btn-small { padding: 2px 8px; font-size: 11px; }
 /* Ponte local: a explicação, a recusa de uma pasta ou o que não ligou ficam escritos abaixo da linha "Este computador". */
 .ponte-nota { margin: 2px 10px 6px 26px; font-size: 11px; line-height: 1.4; color: var(--muted, #8a8f98); white-space: pre-line; }
-/* Nível de acesso, numa linha só: discreto em "só a pasta"; na cor de alerta enquanto o acesso completo está escolhido. */
+/* Nível de acesso, numa linha só: discreto em "só a pasta"; em azul (a cor de destaque; pedido do usuário em 6 dez 2026, no lugar do laranja) enquanto o acesso completo está escolhido. */
 .ponte-acesso { display: flex; align-items: center; gap: 4px; margin: 0 10px 6px 26px; font-size: 11px; line-height: 1.4; color: var(--muted, #8a8f98); }
 .ponte-acesso[hidden], .ponte-acesso [hidden], .ponte-nota [hidden] { display: none; }
 .ponte-acesso .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ponte-acesso .btn-small { flex-shrink: 0; padding: 1px 6px; font-size: 11px; }
-.ponte-acesso.alerta { color: var(--warn); font-weight: 600; }
-.wa-line.ponte-line.alerta .dot { background: var(--warn); }
-.wa-line.ponte-line.alerta { color: var(--warn); font-weight: 600; }
+/* O botão da pasta leva o nome dela: é ele que encolhe (com reticências) quando o nome é comprido. */
+.ponte-acesso #ponte-line-pasta { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ponte-acesso.alerta { color: var(--accent); font-weight: 600; }
+.wa-line.ponte-line.alerta .dot { background: var(--accent); }
+.wa-line.ponte-line.alerta { color: var(--accent); font-weight: 600; }
 .ponte-nota .btn-small { display: block; margin-top: 4px; padding: 2px 8px; font-size: 11px; }
 
 /* Rodapé da lista: interruptor discreto das arquivadas (saiu do topo para a lista ficar limpa). */

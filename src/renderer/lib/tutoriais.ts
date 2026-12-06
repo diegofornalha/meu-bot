@@ -861,7 +861,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "ver", title: "Ver o arquivo no seu computador", target: "none",
-        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado. Abaixo da linha, \"pasta…\" troca a pasta. Quando um pedido não couber na pasta (abrir um aplicativo, por exemplo), o tutorial 20 mostra o acesso completo.",
+        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado. Abaixo da linha, o botão com o nome da pasta troca a pasta. Quando um pedido não couber na pasta (abrir um aplicativo, por exemplo), o tutorial 20 mostra o acesso completo.",
         done: (_st, f) => f.ponteVisto,
         manual: { label: "Vi o arquivo", flag: "ponteVisto" },
       },
@@ -889,7 +889,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "ligar", title: "Ligar o acesso completo", target: "none", lembrar: true,
-        text: "Na lateral, logo abaixo da linha \"Este computador\", clique em \"acesso completo…\" e confirme na janela que abre. A conexão cai e volta em alguns segundos, e a linha fica na cor de alerta enquanto o acesso completo vale. O macOS pode pedir permissão na primeira vez que o Claude mexer na Mesa, em Documentos ou em outro aplicativo.",
+        text: "Na lateral, logo abaixo da linha \"Este computador\", clique em \"acesso completo…\" e confirme na janela que abre. A conexão cai e volta em alguns segundos, e a linha fica azul enquanto o acesso completo vale. O macOS pode pedir permissão na primeira vez que o Claude mexer na Mesa, em Documentos ou em outro aplicativo.",
         done: (_st, _f, c) => c.ponte.completo && c.ponte.ligada,
       },
       {

@@ -556,7 +556,7 @@ export function lerAutoteste(s: SaidaDoAutoteste, protegida: string | null, aces
   const permissao = (detalhe: string): Autoteste => nao(
     `O macOS não deixou o app mexer na pasta escolhida${detalhe === "" ? "" : ` (${detalhe})`}.`,
     protegida !== null
-      ? `Abra Ajustes do Sistema › Privacidade e Segurança › Arquivos e Pastas, ache este app e ligue "${protegida}". Depois clique em ligar de novo. Se o app não aparecer na lista, escolha a pasta de novo pelo botão "pasta…".`
+      ? `Abra Ajustes do Sistema › Privacidade e Segurança › Arquivos e Pastas, ache este app e ligue "${protegida}". Depois clique em ligar de novo. Se o app não aparecer na lista, escolha a pasta de novo pelo botão da pasta, abaixo da linha "Este computador".`
       : "Confira se a pasta ainda existe e se você pode gravar nela; depois clique em ligar de novo, ou escolha outra pasta.",
     protegida !== null,
   );
@@ -567,7 +567,7 @@ export function lerAutoteste(s: SaidaDoAutoteste, protegida: string | null, aces
   if (s.codigo === SAIDA_RECUSA) {
     if (/sandbox-exec/.test(err)) return nao("Este macOS não tem o isolamento que a ponte usa (sandbox-exec).", "A ponte não funciona nesta versão do macOS. Avise o suporte.");
     if (/não consegui entrar|Operation not permitted|Permission denied/i.test(err)) return permissao(err.replace(/^ponte:\s*/, ""));
-    return nao(err === "" ? "A ponte recusou a pasta escolhida." : err.replace(/^ponte:\s*/, "A ponte recusou: "), 'Escolha a pasta de novo pelo botão "pasta…".');
+    return nao(err === "" ? "A ponte recusou a pasta escolhida." : err.replace(/^ponte:\s*/, "A ponte recusou: "), 'Escolha a pasta de novo pelo botão da pasta, abaixo da linha "Este computador".');
   }
   if (acesso === "completo") {
     if (!linhas.has("fim") || s.codigo !== 0 || linhas.get("acesso") !== "completo" || linhas.get("na-pasta") !== "sim") return nao("A sessão de acesso completo não abriu como esperado neste computador, então a ponte não foi ligada.", "Clique em ligar de novo. Se repetir, volte para \"só a pasta\" e avise o suporte.");

@@ -38,13 +38,13 @@ function pintar(): void {
     acessoBtn.textContent = l.acesso.botao.rotulo; acessoBtn.title = l.acesso.botao.dica; acessoBtn.dataset.para = l.acesso.botao.para; acessoBtn.disabled = pedindo;
   }
   if (!l.visivel) { nota.hidden = true; return; }
-  // "alerta" (acesso completo ligado) conta como pronta no resumo do grupo (classe `on`) e ganha a cor de alerta.
+  // "alerta" (acesso completo ligado) conta como pronta no resumo do grupo (classe `on`) e ganha o azul de destaque.
   linha.className = `wa-line cl-line ponte-line ${l.tom === "alerta" ? "on alerta" : l.tom}`;
   linha.title = l.dica;
   texto.textContent = l.texto;
   btn.hidden = l.botao === null;
   if (l.botao !== null) { btn.textContent = pedindo ? "…" : l.botao.rotulo; btn.dataset.acao = l.botao.acao; btn.disabled = pedindo || l.botao.desligado; }
-  btnPasta.hidden = !l.trocarPasta;
+  btnPasta.hidden = !l.trocarPasta; btnPasta.textContent = l.pastaRotulo;
   btnPasta.disabled = pedindo;
   // O que não ligou (e o que a pessoa faz) e a recusa de uma pasta ficam escritos abaixo da linha, não só na dica.
   const dito = recado ?? (estado.erro !== null ? `${estado.erro.motivo} ${estado.erro.oQueFazer}` : null);

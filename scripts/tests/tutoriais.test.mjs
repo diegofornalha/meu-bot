@@ -640,7 +640,7 @@ test("tutorial 20 · Acesso completo: entender → ligar → pedir fora da pasta
   assert.equal(guideView(t20, null, f({ completoEntendi: true, completoPedido: true, completoVolta: true, feitos: ["ligar", "pedido"] }), c({ ligada: true })).finished, true);
   // O que a lateral deixou de dizer está aqui, em palavras de quem usa.
   const texto = t20.steps.map((s) => s.text).join("\n");
-  for (const dito of [/qualquer comando no seu computador, com os seus poderes/, /Quem administra a máquina compartilhada também alcança/, /confirme na janela/, /cor de alerta/, /"só a pasta"/, /"desligar" corta todo o acesso na hora/, /Abra a Calculadora/]) assert.match(texto, dito);
+  for (const dito of [/qualquer comando no seu computador, com os seus poderes/, /Quem administra a máquina compartilhada também alcança/, /confirme na janela/, /a linha fica azul/, /"só a pasta"/, /"desligar" corta todo o acesso na hora/, /Abra a Calculadora/]) assert.match(texto, dito);
   assert.doesNotMatch(JSON.stringify([t20.title, t20.summary, texto]), /VPS|SSH|sshd|sandbox|ponte|túnel|backend|servidor/i);
   // O botão do passo 3 leva o pedido ao chat, e avisa em vez de mandar se o acesso completo não está ligado.
   const guia = readFileSync(new URL("../../src/renderer/tutoriais/tutoriais.ts", import.meta.url), "utf8");
