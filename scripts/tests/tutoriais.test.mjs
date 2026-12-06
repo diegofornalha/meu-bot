@@ -503,3 +503,21 @@ test("resetar tutoriais: só concluídos com reset, o login do Claude por últim
   const so = planoResetTotal(TUTORIAIS, (x) => x.id === "guarda-whatsapp").map((x) => x.id);
   assert.deepEqual(so, ["guarda-whatsapp"]);
 });
+
+test("resetar tutoriais: um desfazer que falha não para os outros, fica de fora do esquecer e aparece no recado", async () => {
+  const { planoResetTotal, desfazerTodos, recadoResetTotal } = await import("../../dist/renderer/lib/tutoriais.js");
+  const plano = planoResetTotal(TUTORIAIS, () => true);
+  assert.ok(plano.length >= 3);
+  const quebra = plano[0];
+  const chamados = [];
+  const r = await desfazerTodos(plano, async (t) => { chamados.push(t.id); if (t.id === quebra.id) throw new Error("logout falhou"); }, (e) => e.message);
+  assert.deepEqual(chamados, plano.map((t) => t.id), "todos foram tentados, na ordem");
+  assert.deepEqual([...r.falharam], [quebra.id]);
+  assert.equal(r.falhas.length, 1);
+  assert.match(r.falhas[0], /logout falhou/);
+  const recado = recadoResetTotal(r.falhas);
+  assert.equal(recado.bad, true);
+  assert.ok(recado.text.includes(quebra.short) && recado.text.includes("logout falhou"));
+  const ok = recadoResetTotal((await desfazerTodos(plano, async () => {}, String)).falhas);
+  assert.equal(ok.bad, false);
+});

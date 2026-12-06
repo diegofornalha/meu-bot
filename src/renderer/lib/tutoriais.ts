@@ -231,7 +231,6 @@ const WHATSAPP_STEPS: GuideStep[] = [
 /** A conta está logada na máquina (pelo último status lido). */
 export const contaConectada = (c: GuideContext, id: ContaEstado["id"]): boolean => c.contas?.some((x) => x.id === id && x.conectado) === true;
 
-/** Os tutoriais, na ordem em que aparecem (e dos números). */
 /**
  * "Resetar tutoriais" (como numa conta nova): quais tutoriais desfazer na máquina, em ordem. Só os concluídos que têm
  * `reset`; o login do Claude Code por último, para os outros desfazeres não dependerem de uma sessão que já saiu.
@@ -240,6 +239,23 @@ export function planoResetTotal(tuts: readonly Tutorial[], feito: (t: Tutorial) 
   const lista = tuts.filter((t) => t.reset !== undefined && t.comingSoon !== true && feito(t));
   return [...lista.filter((t) => t.id !== "claude-login"), ...lista.filter((t) => t.id === "claude-login")];
 }
+/**
+ * Desfaz na máquina cada tutorial do plano, em ordem. Um desfazer que falha não para os outros: o id dele volta em
+ * `falharam` (para não esquecer o tutorial, que continua feito na máquina) e a linha dele em `falhas` (para o recado).
+ */
+export async function desfazerTodos(plano: readonly Tutorial[], desfazer: (t: Tutorial) => Promise<void>, textoErro: (err: unknown) => string): Promise<{ falharam: Set<string>; falhas: string[] }> {
+  const falharam = new Set<string>();
+  const falhas: string[] = [];
+  for (const t of plano) {
+    try { await desfazer(t); } catch (err) { falharam.add(t.id); falhas.push(`${t.number} · ${t.short}: ${textoErro(err)}`); }
+  }
+  return { falharam, falhas };
+}
+/** Recado do "Resetar tutoriais": tudo certo, ou quais tutoriais ficaram feitos na máquina (e seguem concluídos). */
+export const recadoResetTotal = (falhas: readonly string[]): { text: string; bad: boolean } => falhas.length === 0
+  ? { text: "Pronto: os tutoriais recomeçaram como numa conta nova. Comece pelo tour.", bad: false }
+  : { text: `Recomeçou, mas não deu para desfazer: ${falhas.join(" · ")}. Esses seguem concluídos; use o "Refazer do zero" de cada um.`, bad: true };
+/** Os tutoriais, na ordem em que aparecem (e dos números). */
 export const TUTORIAIS: readonly Tutorial[] = [
   {
     id: "claude-login",

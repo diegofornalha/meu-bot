@@ -1,7 +1,7 @@
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { PageTab } from "../lib/pages-types.js";
-import { contagemDoTour, parseTutMemory, type TutorialState, TUTORIAIS, tutorialKnown, type Tutorial, tutorialState, visibleTutorials, parseTutPulados, sidebarBadge, type GuideFlags, emptyFlags, type GuideFlagName, type GuideTarget, guideView, guideTabTitle, GUIDE_ACTION_LABEL, type GuideContext, planoResetTotal } from "../lib/tutoriais.js";
+import { contagemDoTour, parseTutMemory, type TutorialState, TUTORIAIS, tutorialKnown, type Tutorial, tutorialState, visibleTutorials, parseTutPulados, sidebarBadge, type GuideFlags, emptyFlags, type GuideFlagName, type GuideTarget, guideView, guideTabTitle, GUIDE_ACTION_LABEL, type GuideContext, planoResetTotal, desfazerTodos, recadoResetTotal } from "../lib/tutoriais.js";
 import { grupoAlvo } from "../lib/whatsapp-grupos.js";
 import { ctx } from "../app/ctx.js";
 import { renderPasso } from "./passos.js";
@@ -480,20 +480,25 @@ export async function resetTodosTutoriais(): Promise<void> {
   tutResetting = "*"; tutResetTodosMsg = null; ctx.tutoriaisPage.render();
   const falhas: string[] = [];
   try {
+    let falharam = new Set<string>();
     if (ctx.caps.install) {
-      for (const t of planoResetTotal(TUTORIAIS, tutorialDone)) {
-        try { await desfazerNaMaquina(t); } catch (err) { falhas.push(`${t.number} · ${t.short}: ${ipcErrorText(err)}`); }
-      }
+      const r = await desfazerTodos(planoResetTotal(TUTORIAIS, tutorialDone), desfazerNaMaquina, ipcErrorText);
+      falharam = r.falharam; falhas.push(...r.falhas);
     }
-    for (const t of TUTORIAIS) esquecerTutorial(t);
-    for (const k of [tutMemoryKey(), tutPuladoKey(), tutSeenKey()]) { try { localStorage.removeItem(k); } catch { /* opcional */ } }
+    // O que não deu para desfazer continua feito na máquina: não esquece (segue concluído, com o "Refazer do zero").
+    for (const t of TUTORIAIS) if (!falharam.has(t.id)) esquecerTutorial(t);
+    // A lembrança de "concluído" fica só para os que não deu para desfazer; o resto (e pulados e vistos) sai inteiro.
+    try {
+      const mem = loadTutMemory(); const fica: Record<string, boolean> = {};
+      for (const id of falharam) if (mem[id] === true) fica[id] = true;
+      if (Object.keys(fica).length === 0) localStorage.removeItem(tutMemoryKey()); else localStorage.setItem(tutMemoryKey(), JSON.stringify(fica));
+    } catch { /* opcional */ }
+    for (const k of [tutPuladoKey(), tutSeenKey()]) { try { localStorage.removeItem(k); } catch { /* opcional */ } }
     tutNovoLabels = new Set();
     if (ctx.caps.paginaUnica === null) {
       try { ctx.applySettings(await window.meuBot.setSettings({ onboarding: "pending" })); } catch (err) { falhas.push(`tour: ${ipcErrorText(err)}`); }
     }
-    tutResetTodosMsg = falhas.length === 0
-      ? { text: "Pronto: os tutoriais recomeçaram como numa conta nova. Comece pelo tour.", bad: false }
-      : { text: `Recomeçou, mas não deu para desfazer: ${falhas.join(" · ")}. Use o "Refazer do zero" desse tutorial.`, bad: true };
+    tutResetTodosMsg = recadoResetTotal(falhas);
   } finally { tutResetting = null; paintGuide(); paintTutCount(); ctx.tutoriaisPage.render(); }
 }
 
