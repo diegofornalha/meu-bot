@@ -17,6 +17,7 @@
 //   node scripts/release-auto.mjs --check        mostra a decisão da rodada, sem fazer nada
 //   node scripts/release-auto.mjs --run          uma rodada (o que o launchd chama)
 //   node scripts/release-auto.mjs --instalar     instala o agente do launchd e troca os staging locais pelos da release
+//                                                (staging aberto e em uso não é fechado nem trocado; --forcar fecha)
 //   node scripts/release-auto.mjs --religar      regrava o plist e recarrega o agente, sem mexer nos apps staging
 //   node scripts/release-auto.mjs --desinstalar  tira o agente
 //   node scripts/release-auto.mjs --segurar "motivo"  o agente não promove a estável (staging e base seguem) até --soltar
@@ -340,7 +341,8 @@ function instalarStagingDaRelease() {
   for (const app of STAGING_APPS) {
     const zip = `${app}-${tag.slice(1)}-${arch}.zip`;
     if (spawnSync("gh", ["release", "download", tag, "-p", zip, "-D", tmp], { cwd: PRINCIPAL, stdio: "inherit" }).status !== 0) { console.log(`✗ não baixei ${zip}`); continue; }
-    if (aberto(app)) { spawnSync("osascript", ["-e", `quit app "${app}"`]); for (let i = 0; i < 10 && aberto(app); i++) spawnSync("sleep", ["1"]); }
+    // Só fecha o app parado (scripts/app-fechar.mjs pergunta ao próprio app); em uso, este fica como está.
+    if (spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), "app-fechar.mjs"), app, ...(process.argv.includes("--forcar") ? ["--forcar"] : [])], { stdio: "inherit" }).status !== 0) { console.log(`✗ ${app} não foi trocado: está em uso (rode de novo quando a pessoa parar; --forcar só se ela mandou)`); continue; }
     const destino = join(HOME, "Applications", `${app}.app`);
     rmSync(destino, { recursive: true, force: true });
     execFileSync("ditto", ["-x", "-k", join(tmp, zip), join(HOME, "Applications")]);

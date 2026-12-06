@@ -56,7 +56,7 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   | Navegador | `nav_abas`, `nav_ler`, `nav_print` | `nav_abrir`, `nav_clicar`, `nav_digitar`, `nav_tecla`, `nav_js`… |
   | Terminais | `terminais`, `terminal_ler` | `terminal_abrir`, `terminal_digitar`, `terminal_fechar` |
   | Páginas embutidas (Inspector, módulos) | `ui_ler alvo=pagina` | `ui_* alvo=pagina` |
-  | Janelas, layout, tema | `app` | `janela_abrir`, `pagina_abrir`, `tela_dividir`, `tela_juntar`, `tema` |
+  | Janelas, layout, tema; se a pessoa está usando o app | `app`, `uso` | `janela_abrir`, `pagina_abrir`, `tela_dividir`, `tela_juntar`, `tema` |
   | Erros e registro | `erros_ler`, `log_ler` | (leitura) |
 
   **Fora do alcance, de propósito ou por limite**: a tela do Computador (é imagem transmitida: só `print_janela`); a

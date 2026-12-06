@@ -49,6 +49,7 @@ export function resumoAcao(origem: string, rota: string, corpo: Corpo, resultado
       case "/ui/clicar": return `clicou na interface ${corpo["n"] !== undefined ? `no ${num(corpo["n"])}` : corpo["texto"] !== undefined ? `em "${str(corpo["texto"], 40)}"` : `em ${str(corpo["seletor"], 40)}`}`;
       case "/ui/digitar": return `digitou ${texto(corpo["texto"])} caracteres na interface${corpo["n"] !== undefined ? ` no ${num(corpo["n"])}` : ""}${corpo["enter"] === true ? " + Enter" : ""}`;
       case "/ui/tecla": return `tecla ${str(corpo["tecla"], 20)} na interface`;
+      case "/uso": return r["emUso"] === true ? `em uso: ${Array.isArray(r["motivos"]) ? (r["motivos"] as unknown[]).map((m) => str(m, 60)).join("; ") : "?"}` : "app parado (pode fechar)";
       case "/estado": return "leu o estado da máquina";
       case "/menu": return `leu o menu aberto${Array.isArray(r["menu"]) ? ` · ${(r["menu"] as unknown[]).length} itens` : " · nenhum"}`;
       case "/menu/escolher": return r["escolhido"] === null ? "fechou o menu" : `escolheu "${str(r["escolhido"], 60)}" no menu`;
@@ -121,7 +122,7 @@ export function detalheSeguro(rota: string, corpo: Corpo): Corpo | null {
   return d;
 }
 /** As sondas (o agente perguntando "que abas há?", a máquina conferindo o /status) viriam a cada poucos segundos: uma por rota a cada 30 s basta. */
-export const SONDAS = new Set(["/abas", "/terminais", "/status", "/diag"]);
+export const SONDAS = new Set(["/abas", "/terminais", "/status", "/diag", "/uso"]);
 export function deveEmitirSonda(ultimaEm: number | null, agora: number, intervaloMs = 30_000): boolean {
   return ultimaEm === null || agora - ultimaEm >= intervaloMs;
 }

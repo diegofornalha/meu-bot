@@ -31,7 +31,9 @@ import { BACKEND_DIR_CANONICAL, BACKEND_DIR_SH } from "./backend-dir-core";
 import { pendenteUnico } from "./pendente-core";
 import { compartilhaConexao, opcoesDoTunel } from "./ssh-opcoes-core";
 import { backendResponde } from "./backend-responde";
-import { especReversa, pedidoReverso, sondaReversa, type AlvoReverso, type ReversoPedido, type SondaReversa } from "./tunel-reverso-core";
+// conta/device.ts importa o `log` daqui: o ciclo é inofensivo, os dois lados só se chamam dentro de funções.
+import { deviceIdentidade } from "../conta/device";
+import { especReversa, pedidoReverso, portaReservaReversa, sondaReversa, type AlvoReverso, type ReversoPedido, type SondaReversa } from "./tunel-reverso-core";
 const BACKEND_KEY_NAME = "OPENAI_COMPAT_KEY";
 const CONTROL_PERSIST_S = 600;
 const FORWARD_RESTART_BUDGET = 5;
@@ -472,13 +474,24 @@ async function reconcileReverse(h: HostTunnel): Promise<void> {
     }
   } finally { h.reverseBusy = false; }
 }
-/** Porta livre na máquina (python3 já é exigido pelo terminal); sem python, uma determinística pelo nome. */
+/**
+ * Porta livre na máquina (python3 já é exigido pelo terminal); sem python, a de reserva (`portaReservaReversa`), que
+ * leva a identidade deste computador e o nome deste app para não coincidir com a de outro cliente da mesma máquina.
+ */
 async function remoteFreePort(host: string, chave: string): Promise<number> {
   const r = await execViaMux(host, `python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])' 2>/dev/null`, 10_000);
   const n = Number.parseInt(r.stdout.trim(), 10);
   if (Number.isInteger(n) && n > 1024) return n;
-  let hsh = 0; for (const ch of `${host}/${chave}`) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
-  return 19000 + (hsh % 1000);
+  return portaReservaReversa(host, chave, sementeDoCliente());
+}
+/**
+ * O que distingue este cliente dos outros da mesma máquina: o uuid do device.json (um por computador e conta do
+ * sistema, criado na primeira leitura) e o nome do app (meu-bot e meu-bot-staging dividem o device.json).
+ */
+function sementeDoCliente(): string {
+  let id = "";
+  try { id = deviceIdentidade().id; } catch (e) { log(`[túnel] sem a identidade deste computador para a porta de reserva: ${e instanceof Error ? e.message : String(e)}`); }
+  return `${id}/${app.getName()}`;
 }
 function startReverse(h: HostTunnel, chave: string, q: ReverseWanted, restarts: number): Promise<Reverse> {
   const { host } = h;

@@ -13,6 +13,8 @@
  * · POST /depuracao {on: true|false|null}: liga/desliga o modo de depuração (null = padrão da variante)
  * Rotas do app em si (6 nov; o scripts/app-mcp.mjs e o controle externo por MCP usam as duas famílias):
  * · GET /app: nome, versão, tema, janelas abertas (qual em foco) e máquinas conhecidas
+ * · GET /uso: a pessoa está usando o app agora? {emUso, motivos[], ociosoHaSeg, conversaOcupada, terminais, janelaEmFoco}
+ *   (uso-core.ts). É o que `scripts/app-fechar.mjs` pergunta antes de fechar o app para reinstalar; só leitura
  * · POST /janela {maquina}: abre (ou traz) a janela de uma máquina do ~/.ssh/config, ou "local"
  * · POST /pagina {pagina, maquina?}: põe uma página na frente (tutoriais, acervo, inspector, modulos, extensao, conta-google, gmail, computador, navegador)
  * · POST /tema {tema: system|light|dark} · POST /print {maquina?, marcas?}: a janela inteira como PNG (png_base64, ≤ 1280 px)
@@ -38,7 +40,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, nativeTheme, webContents, type WebContents } from "electron";
+import { app, BrowserWindow, nativeTheme, powerMonitor, webContents, type WebContents } from "electron";
 import type { Theme } from "../../shared/ipc";
 import { controlDir } from "../app/control-dir";
 import { allMainWindows, broadcast, hostOfWindow, lastFocusedWindow, openMainWindow, sendWhenLoaded, windowForHost } from "../app/windows";
@@ -52,6 +54,8 @@ import { PAGINAS_APP } from "../controle-remoto/controle-remoto-core";
 import { paginaDoApp } from "../../shared/sem-paginas";
 import { closeTerminal, liveTerminals, replayTerminal, terminalById, waitNewTerminal, writeTerminal } from "./terminal";
 import { entradaDigitar, textoDoTerminal } from "./term-api-core";
+import { anyConversationBusy } from "../conversa/conversation";
+import { decideUso, USO_LIMITE_SEG } from "../app/uso-core";
 import { parseDono, type Dono } from "../navegador/nav-donos-core";
 import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR, respostaGravacao } from "./gravacao-scripts";
 import { alvoDeClique, alvoDeDigitacao, apertar, clicarScript, cliqueDireitoScript, codigoDaTecla, comErro, DESMARCAR_SCRIPT, digitarValorScript, focarScript, MARCAR_SCRIPT, readScript, valorOuErro } from "../navegador/nav-scripts";
@@ -190,6 +194,13 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
       const foco = lastFocusedWindow();
       return { app: appTitle().replace(/\s.*$/, ""), variante: produto().variant, versao: app.getVersion(), tema: settingsView().theme, janelas: allMainWindows().map((w) => ({ maquina: hostOfWindow(w), foco: w === foco })), maquinas: [LOCAL_HOST, ...listSshHosts()] };
     }
+    // Quem quer fechar o app de fora (rebuild, outra sessão) pergunta antes se a pessoa está usando.
+    case "/uso": {
+      let ociosoSeg: number | null = null; let bloqueada = false;
+      try { ociosoSeg = powerMonitor.getSystemIdleTime(); } catch { /* fica null: conta como em uso */ }
+      try { bloqueada = powerMonitor.getSystemIdleState(USO_LIMITE_SEG) === "locked"; } catch { /* não bloqueada */ }
+      return decideUso({ ociosoSeg, bloqueada, ocupado: anyConversationBusy(), terminais: liveTerminals().length, janelaEmFoco: BrowserWindow.getFocusedWindow() !== null });
+    }
     case "/janela": {
       const host = typeof b.maquina === "string" ? b.maquina : "";
       if (host !== LOCAL_HOST && !listSshHosts().includes(host)) throw new Error(`a máquina "${host}" não está no ~/.ssh/config (use "local" para este Mac); veja /app`);
@@ -322,7 +333,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   try {
     const r = await act(route, body, dono);
     send(200, r);
-    if (route !== "/terminais" && route !== "/ler" && route !== "/ui/ler" && !["/erros", "/log", "/comandos", "/estado", "/conversas", "/conversa/ler", "/conversa/exportar", "/menu"].includes(route)) log(`[terminal] controle (${dono.origem}: ${dono.id}): ${route}${typeof body.id === "string" ? ` ${body.id}` : ""}`);
+    if (route !== "/terminais" && route !== "/ler" && route !== "/ui/ler" && !["/uso", "/erros", "/log", "/comandos", "/estado", "/conversas", "/conversa/ler", "/conversa/exportar", "/menu"].includes(route)) log(`[terminal] controle (${dono.origem}: ${dono.id}): ${route}${typeof body.id === "string" ? ` ${body.id}` : ""}`);
     // /nota já entrou no fluxo como "nota" dentro do act(); as outras rotas entram como ações do terminal (o /print sem o PNG).
     if (route !== "/nota") registrarAcao({ origem: "terminal", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: route === "/print" ? { png: true } : r });
   } catch (e) {

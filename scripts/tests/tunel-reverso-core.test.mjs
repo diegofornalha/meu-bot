@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { pedidoReverso, especReversa, sondaReversa } = createRequire(import.meta.url)("../../dist/main/maquina/tunel-reverso-core.js");
+const { pedidoReverso, especReversa, sondaReversa, portaReservaReversa } = createRequire(import.meta.url)("../../dist/main/maquina/tunel-reverso-core.js");
 
 test("socket Unix: o pedido de sempre (Navegador e Gmail) não muda", () => {
   assert.deepEqual(pedidoReverso("/tmp/meu-bot-503/nav-host.sock"), { destino: "/tmp/meu-bot-503/nav-host.sock", sonda: { tipo: "http", rota: "/abas" } });
@@ -34,4 +34,18 @@ test("recusa o que viraria argumento torto: porta fora da faixa, saudação com 
   assert.throws(() => pedidoReverso({ porta: 42622 }, { tipo: "http", rota: "/abas" }), /pede sonda pela saudação/);
   assert.throws(() => pedidoReverso("/tmp/x.sock", { tipo: "tcp", saudacao: "SSH-" }), /pede sonda por rota HTTP/);
   assert.throws(() => sondaReversa(80, { tipo: "tcp", saudacao: "SSH-" }), /porta remota inválida/);
+});
+
+test("porta de reserva: sai da máquina, da chave E deste computador; dois clientes da mesma máquina fixa não coincidem", () => {
+  const a = "0b8f6f0e-5a55-4a51-9d0c-1f3f6a3c9a01/meu-bot"; const b = "7c1d2e3f-aaaa-4bbb-8ccc-123456789abc/meu-bot";
+  const pa = portaReservaReversa("maquina-fixa", "nav", a);
+  assert.equal(portaReservaReversa("maquina-fixa", "nav", a), pa, "a mesma a cada reconexão");
+  assert.notEqual(portaReservaReversa("maquina-fixa", "nav", b), pa, "outro computador, outra porta");
+  assert.notEqual(portaReservaReversa("maquina-fixa", "nav", a.replace("/meu-bot", "/meu-bot-staging")), pa, "outro app no mesmo computador, outra porta");
+  assert.notEqual(portaReservaReversa("maquina-fixa", "gmail", a), pa); assert.notEqual(portaReservaReversa("outra", "nav", a), pa);
+  // Sempre na faixa, e bem espalhada: 200 clientes da mesma máquina ocupam muitas portas, não uma só (antes: 1).
+  const portas = new Set();
+  for (let i = 0; i < 200; i++) { const p = portaReservaReversa("maquina-fixa", "nav", `cliente-${i}-${(i * 2654435761) >>> 0}/meu-bot`); assert.ok(Number.isInteger(p) && p >= 19000 && p <= 19999, String(p)); portas.add(p); }
+  assert.ok(portas.size > 150, `só ${portas.size} portas diferentes em 200 clientes`);
+  assert.ok(Number.isInteger(portaReservaReversa("m", "nav", "")) , "sem identidade ainda dá uma porta válida");
 });

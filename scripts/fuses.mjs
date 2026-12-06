@@ -5,6 +5,7 @@ import { chmodSync, copyFileSync, existsSync } from "node:fs";
 import path from "node:path";
 
 import { empacotado, exigeWindows, plataformaFromArgv, produtoFromArgv } from "./produtos.mjs";
+import { exigirFechado } from "./app-aberto.mjs";
 
 // `--variant <id>` / `--admin`: qual produto (ver scripts/package.mjs e src/main/app/variant-core.ts).
 const produto = produtoFromArgv();
@@ -15,6 +16,11 @@ const plataforma = plataformaFromArgv();
 exigeWindows(produto, plataforma);
 const win = plataforma === "win32";
 const { app, recursos } = empacotado(produto, plataforma);
+// Vai instalar por cima (macOS, sem --no-install)? Então o app de destino tem de estar fechado: apagar o bundle de um
+// processo vivo deixava a pessoa com o app quebrado na mão. Conferido aqui, antes de mexer em qualquer coisa, e de
+// novo logo antes de apagar (assinar leva tempo; a pessoa pode ter aberto o app no meio).
+const instala = !win && !process.argv.includes("--no-install");
+if (instala) exigirFechado(name);
 if (!existsSync(app)) {
   console.error(`App não encontrado em ${app}. Rode npm run package primeiro.`);
   process.exit(1);
@@ -57,7 +63,8 @@ console.log(ident === "-" ? "Assinatura ad-hoc aplicada em" : `Assinado com "${i
 // só empacota e assina, sem tocar nos apps instalados neste Mac.
 import { rmSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-if (process.argv.includes("--no-install")) process.exit(0);
+if (!instala) process.exit(0);
+exigirFechado(name);
 const installed = path.join(homedir(), "Applications", `${name}.app`);
 mkdirSync(path.dirname(installed), { recursive: true });
 rmSync(installed, { recursive: true, force: true });

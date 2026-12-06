@@ -58,3 +58,16 @@ export function sondaReversa(portaRemota: number, sonda: SondaReversa): { comand
     pronto: (stdout) => stdout.startsWith(sonda.saudacao),
   };
 }
+
+/**
+ * Porta remota de reserva do `-R`, para quando a máquina não soube indicar uma livre (sem python3): 19000 a 19999,
+ * tirada do nome da máquina, do que o túnel serve (`chave`) e de `semente`, um valor próprio DESTE computador e deste
+ * app. Só com máquina e chave, dois clientes que usam o mesmo nome para a mesma máquina fixa caíam sempre na mesma
+ * porta, e o segundo `ssh -R` morria com "remote port forwarding failed". A conta é a mesma a cada tentativa: a porta
+ * de um cliente não muda entre reconexões.
+ */
+export function portaReservaReversa(host: string, chave: string, semente: string): number {
+  let h = 0;
+  for (const ch of `${host}/${chave}/${semente}`) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return 19000 + (h % 1000);
+}

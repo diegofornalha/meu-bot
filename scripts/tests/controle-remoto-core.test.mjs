@@ -12,7 +12,7 @@ const INFO = { nome: "meu-bot", versao: "1.2.3", execucao: true };
 
 test("catálogo: as ferramentas do app-mcp (menos apps/app_abrir) mais as do app; cada uma com schema e anotações", () => {
   const nomes = FERRAMENTAS.map((f) => f.name);
-  for (const n of ["terminais", "terminal_abrir", "terminal_ler", "terminal_digitar", "terminal_fechar", "tela_dividir", "tela_juntar", "nav_abas", "nav_abrir", "nav_ler", "nav_clicar", "nav_digitar", "nav_tecla", "nav_print", "nav_recarregar", "nav_voltar", "nav_js", "nav_fechar", "nota", "depuracao", "app", "janela_abrir", "pagina_abrir", "tema", "print_janela", "ui_ler", "ui_clicar", "ui_digitar", "ui_tecla", "ui_gravacao", "erros_ler", "log_ler", "comando_listar", "comando_rodar", "conversa_enviar", "estado", "conversas_listar", "conversa_ler", "menu_ler", "menu_escolher", "conversa_exportar"]) assert.ok(nomes.includes(n), `falta ${n}`);
+  for (const n of ["terminais", "terminal_abrir", "terminal_ler", "terminal_digitar", "terminal_fechar", "tela_dividir", "tela_juntar", "nav_abas", "nav_abrir", "nav_ler", "nav_clicar", "nav_digitar", "nav_tecla", "nav_print", "nav_recarregar", "nav_voltar", "nav_js", "nav_fechar", "nota", "depuracao", "app", "uso", "janela_abrir", "pagina_abrir", "tema", "print_janela", "ui_ler", "ui_clicar", "ui_digitar", "ui_tecla", "ui_gravacao", "erros_ler", "log_ler", "comando_listar", "comando_rodar", "conversa_enviar", "estado", "conversas_listar", "conversa_ler", "menu_ler", "menu_escolher", "conversa_exportar"]) assert.ok(nomes.includes(n), `falta ${n}`);
   assert.ok(!nomes.includes("apps") && !nomes.includes("app_abrir"), "de dentro do app não se abre outro app");
   assert.equal(new Set(nomes).size, nomes.length, "nome repetido");
   for (const f of FERRAMENTAS) { assert.equal(f.inputSchema.type, "object"); assert.equal(typeof f.annotations.readOnlyHint, "boolean"); assert.ok(f.description.length > 10); assert.equal("outputSchema" in f, false, "sem outputSchema o resultado vai só como texto"); }
@@ -50,6 +50,8 @@ test("roteador: tudo vai para um socket do app (terminal, com as rotas do app, o
   assert.deepEqual(roteador("depuracao", {}), { alvo: "terminal", rota: "depuracao", corpo: {} });
   // as do app: rotas /app, /janela, /pagina, /tema, /print do term.sock (as mesmas do scripts/app-mcp.mjs)
   assert.deepEqual(roteador("app", {}), { alvo: "terminal", rota: "app", corpo: {} });
+  assert.deepEqual(roteador("uso", {}), { alvo: "terminal", rota: "uso", corpo: {} });
+  assert.equal(ferramenta("uso").annotations.readOnlyHint, true, "perguntar se o app está em uso é só leitura");
   assert.deepEqual(roteador("janela_abrir", { maquina: "colima" }), { alvo: "terminal", rota: "janela", corpo: { maquina: "colima" } });
   assert.deepEqual(roteador("pagina_abrir", { pagina: "gmail", maquina: "colima" }), { alvo: "terminal", rota: "pagina", corpo: { pagina: "gmail", maquina: "colima" } });
   assert.deepEqual(roteador("tema", { tema: "dark" }), { alvo: "terminal", rota: "tema", corpo: { tema: "dark" } });

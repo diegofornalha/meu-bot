@@ -14,9 +14,13 @@
 #                              num branch com mudança, dispara `--testar`
 #   rebuild-auto.sh --check    só mostra: branch, origin/main × instalado, o que mudou e o plano
 #   rebuild-auto.sh --run      o ciclo inteiro: worktree de build em origin/main → testes → fecha → empacota → reabre
+#                              (só fecha app parado: em uso, aquele app fica adiado e o hook tenta de novo depois)
 #   rebuild-auto.sh --testar   só `npm test` neste checkout (o que um branch ganha), avisando se quebrou
 # Depois de um ciclo que reempacotou algo, a resposta seguinte não termina calada: o hook devolve ao Claude a lista
 # das PRs que entraram desde o build anterior e pede para mostrar ao usuário como ficou (pedido dele, 25 nov 2026).
+# Um app só é fechado se a pessoa não está usando (scripts/app-fechar.mjs pergunta ao app, rota /uso). Em uso, ele não
+# é fechado nem reinstalado neste ciclo: o carimbo vira "<sha> adiado <commit de antes> <apps>", o Mac avisa uma vez
+# ("novo esperando você parar de usar") e cada resposta seguinte tenta de novo só os adiados, sem refazer o resto.
 set -u
 # Homebrew e /usr/local no fim: quem chama (ou os testes, com npm/open falsos) decide o que vem primeiro.
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
@@ -34,7 +38,7 @@ STAMP="$RAIZ/.claude/.rebuild-stamp"
 mkdir -p "$ESTADO" "$(dirname "$LOG")" "$RAIZ/.claude"
 # pastas que o app empacotado usa (a skill rebuildar): mudou aqui = vale conferir
 # (build/ e dist/ ficam de fora: são saída do empacotamento; vigiá-los faria o ciclo disparar a si mesmo)
-VIGIAR=(src scripts/tests scripts/package.mjs scripts/dist.mjs scripts/fuses.mjs scripts/vendor.mjs scripts/icons.mjs config assets extensao-crm/src extensao-crm/package.json package.json package-lock.json)
+VIGIAR=(src scripts/tests scripts/package.mjs scripts/pacote-tmp.mjs scripts/dist.mjs scripts/fuses.mjs scripts/app-fechar.mjs scripts/app-fechar-core.mjs scripts/app-aberto.mjs scripts/vendor.mjs scripts/icons.mjs config assets extensao-crm/src extensao-crm/package.json package.json package-lock.json)
 # variante | app em ~/Applications | script npm
 # Os staging (meu-bot-staging, meu-bot-inspector-staging) não entram: vêm da release staging que a release automática
 # (scripts/release-auto.mjs) solta a cada merge, e se atualizam pelo atualizador de verdade. Um build local saía com a
@@ -49,8 +53,13 @@ log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG"; }
 avisar() { osascript -e "display notification \"$2\" with title \"meu-bot · rebuild\" subtitle \"$1\"" >/dev/null 2>&1 || true; }
 branch_atual() { git branch --show-current 2>/dev/null; }
 sha_origin() { git rev-parse --short=12 origin/main 2>/dev/null; }
-# `instalado` guarda "<sha> ok" ou "<sha> falhou": um build que falhou não é tentado de novo até o main mudar.
+# `instalado` guarda "<sha> ok", "<sha> falhou" (um build que falhou não é tentado de novo até o main mudar) ou
+# "<sha> adiado <de> <apps…>": o origin/main <sha> já foi instalado nos outros apps, mas estes estavam em uso e
+# continuam no commit <de> ("-" = não se sabe); o próximo ciclo os instala quando a pessoa parar de usar.
 sha_instalado() { cut -d' ' -f1 "$INSTALADO" 2>/dev/null; }
+situacao_instalado() { cut -d' ' -f2 "$INSTALADO" 2>/dev/null; }
+de_adiado() { [ "$(situacao_instalado)" = adiado ] && cut -d' ' -f3 "$INSTALADO" 2>/dev/null | grep -v '^-$'; }
+apps_adiados() { [ "$(situacao_instalado)" = adiado ] && cut -d' ' -f4- "$INSTALADO" 2>/dev/null; }
 # fetch só quando o GitHub responde rápido: sem rede, o hook não pode segurar a resposta esperando o git.
 fetch_main() { curl -s -m 3 -o /dev/null https://github.com 2>/dev/null || return 1; git fetch -q origin main 2>/dev/null; }
 mudados() {
@@ -64,11 +73,13 @@ mudados() {
   fi
 }
 aberto() { pgrep -f "/$1.app/Contents/MacOS/" >/dev/null 2>&1; }
-fechar() {
-  osascript -e "quit app \"$1\"" >/dev/null 2>&1 || true
-  for _ in 1 2 3 4 5 6 7 8; do aberto "$1" || return 0; sleep 1; done
-  pkill -f "/$1.app/Contents/MacOS/" >/dev/null 2>&1 || true; sleep 1
-}
+# Fecha o app SÓ se a pessoa não está usando: quem decide é o scripts/app-fechar.mjs (o do worktree de build, que é o
+# origin/main; senão o deste checkout). 0 = fechado (ou já estava); outro código = em uso, ou não deu para fechar: não
+# se instala por cima. Sem o script não há como perguntar, e na dúvida o app está em uso.
+script_fechar() { for d in "$BUILD" "$RAIZ"; do [ -f "$d/scripts/app-fechar.mjs" ] && { echo "$d/scripts/app-fechar.mjs"; return 0; }; done; return 1; }
+fechar() { local f; f=$(script_fechar) || { log "sem scripts/app-fechar.mjs: $1 fica como está"; return 2; }; node "$f" "$1" >> "$LOG" 2>&1; }
+# Dá para fechar agora? (não fecha nada)
+parado() { local f; f=$(script_fechar) || return 2; node "$f" "$1" --conferir >/dev/null 2>&1; }
 # ordem: abertos primeiro, depois admin, depois os outros instalados
 planejar() {
   local abertos=() resto=()
@@ -113,36 +124,69 @@ case "$modo" in
     fetch_main || true
     alvo=$(sha_origin) || { log "sem origin/main: nada a instalar"; exit 0; }
     antes=$(sha_instalado)
+    pendentes=""
+    if [ "$(situacao_instalado)" = adiado ]; then
+      # O commit de onde os adiados ainda não saíram: é dele que se conta "o que entrou" quando forem instalados.
+      de=$(de_adiado); [ -n "$de" ] && antes="$de"
+      # Mesmo origin/main de quando foram adiados: só eles faltam, e só vale a pena começar se algum já pode fechar.
+      if [ "$alvo" = "$(sha_instalado)" ]; then
+        pendentes=" $(apps_adiados) "; livre=""
+        for app in $pendentes; do parado "$app" && livre=1; done
+        [ -n "$livre" ] || exit 0
+      fi
+    fi
     log "=== ciclo: instalar origin/main $alvo (instalado: $(cat "$INSTALADO" 2>/dev/null || echo nenhum))"
-    avisar "começando" "origin/main $alvo: testes e empacotamento em segundo plano"
+    [ -n "$pendentes" ] || avisar "começando" "origin/main $alvo: testes e empacotamento em segundo plano"
     if ! preparar_build; then log "não consegui preparar o worktree de build em $BUILD"; echo "$alvo falhou" > "$INSTALADO"; avisar "falhou" "worktree de build em $BUILD"; exit 0; fi
     cd "$BUILD" || exit 0
     npm run build:extensao >> "$LOG" 2>&1 || true
-    if ! npm test >> "$LOG" 2>&1; then
+    # Os testes deste commit já passaram no ciclo que adiou os apps: não se repetem para instalar o que faltou.
+    if [ -z "$pendentes" ] && ! npm test >> "$LOG" 2>&1; then
       log "TESTES FALHARAM no origin/main $alvo: nada empacotado"; echo "$alvo falhou" > "$INSTALADO"
       avisar "testes falharam" "origin/main $alvo não foi empacotado; veja ~/Library/Logs/meu-bot-rebuild.log"; exit 0
     fi
-    feitos=(); falhas=()
+    feitos=(); falhas=(); adiados=()
     while IFS='|' read -r v app script acao; do
       [ -n "$v" ] || continue
-      [ "$acao" = reabrir ] && { log "fechando $app"; fechar "$app"; }
+      # Ciclo só dos adiados: os outros apps já estão neste commit.
+      if [ -n "$pendentes" ]; then case "$pendentes" in *" $app "*) ;; *) continue;; esac; fi
+      if [ "$acao" = reabrir ]; then
+        log "fechando $app (só se a pessoa não estiver usando)"
+        if ! fechar "$app"; then
+          adiados+=("$app"); log "$app em uso: não foi fechado nem reinstalado; fica para o próximo ciclo"
+          [ -n "$pendentes" ] || avisar "esperando" "$app novo esperando você parar de usar"
+          continue
+        fi
+      fi
       log "npm run $script"
-      if npm run "$script" >> "$LOG" 2>&1; then feitos+=("$app"); else falhas+=("$app"); log "FALHOU: $script"; fi
+      npm run "$script" >> "$LOG" 2>&1; rc=$?
+      if [ $rc -eq 0 ]; then feitos+=("$app")
+      elif [ $rc -eq 2 ] && aberto "$app"; then
+        # A pessoa abriu (ou reabriu) o app enquanto o ciclo testava ou empacotava: o dist/fuses recusou instalar por cima (código 2).
+        # É o mesmo caso de "em uso", não uma falha: fica adiado, sem reabrir nada.
+        adiados+=("$app"); log "$app foi aberto no meio do ciclo: a instalação foi recusada; fica para o próximo ciclo"
+        [ -n "$pendentes" ] || avisar "esperando" "$app novo esperando você parar de usar"
+        continue
+      else falhas+=("$app"); log "FALHOU: $script"; fi
       if [ "$acao" = reabrir ]; then
         # passo 4 da skill testar-no-app: abre, espera, confere que ficou de pé e que não há erro novo no log do app
-        applog="$HOME/Library/Application Support/$app/meu-bot.log"; antes=$( [ -f "$applog" ] && wc -l < "$applog" || echo 0 )
+        applog="$HOME/Library/Application Support/$app/meu-bot.log"; linhas=$( [ -f "$applog" ] && wc -l < "$applog" || echo 0 )
         open "$HOME/Applications/$app.app"; sleep 8
         if aberto "$app"; then
-          erros=$( [ -f "$applog" ] && tail -n +$((antes+1)) "$applog" | grep -iE "erro|error|falh|exception|uncaught" | head -3 )
+          erros=$( [ -f "$applog" ] && tail -n +$((linhas+1)) "$applog" | grep -iE "erro|error|falh|exception|uncaught" | head -3 )
           if [ -n "$erros" ]; then log "reaberto $app, MAS com erro novo no log: $erros"; falhas+=("$app (erro no log)"); else log "reaberto $app: de pé, sem erro novo"; fi
         else log "$app NÃO ficou de pé depois de reabrir"; falhas+=("$app (caiu)"); fi
       fi
     done <<< "$(planejar)"
-    if [ -z "${falhas[*]:-}" ]; then echo "$alvo ok" > "$INSTALADO"; else echo "$alvo falhou" > "$INSTALADO"; fi
+    # Adiado ganha de "falhou": a falha já foi avisada e está no log, e o app em uso não pode ficar esquecido até o
+    # main mudar. O commit de antes vai junto, para a lista "o que entrou" valer quando o adiado for instalado.
+    if [ -n "${adiados[*]:-}" ]; then echo "$alvo adiado ${antes:--} ${adiados[*]}" > "$INSTALADO"
+    elif [ -z "${falhas[*]:-}" ]; then echo "$alvo ok" > "$INSTALADO"; else echo "$alvo falhou" > "$INSTALADO"; fi
     # Só há o que mostrar quando algo foi reempacotado sem falha e havia um build anterior para comparar.
     if [ -z "${falhas[*]:-}" ] && [ -n "${feitos[*]:-}" ] && [ -n "$antes" ] && [ "$antes" != "$alvo" ]; then echo "$antes $alvo ${feitos[*]}" > "$MOSTRAR"; fi
-    log "=== fim: origin/main $alvo · ok=${feitos[*]:-nenhum} falhas=${falhas[*]:-nenhuma}"
-    if [ -z "${falhas[*]:-}" ]; then avisar "pronto" "origin/main $alvo: ${feitos[*]:-nada} reempacotado(s); o app aberto já reabriu"; else avisar "com falhas" "falhou: ${falhas[*]} (log em ~/Library/Logs)"; fi;;
+    log "=== fim: origin/main $alvo · ok=${feitos[*]:-nenhum} falhas=${falhas[*]:-nenhuma} adiados=${adiados[*]:-nenhum}"
+    if [ -n "${falhas[*]:-}" ]; then avisar "com falhas" "falhou: ${falhas[*]} (log em ~/Library/Logs)"
+    elif [ -n "${feitos[*]:-}" ]; then avisar "pronto" "origin/main $alvo: ${feitos[*]} reempacotado(s); o app aberto já reabriu${adiados[*]:+ (em uso, esperando: ${adiados[*]})}"; fi;;
   *)
     cat >/dev/null 2>&1 || true   # stdin JSON do hook: não usamos
     # Um ciclo terminou e reempacotou: esta resposta mostra o que entrou. Lido e apagado de uma vez (o `mv` é quem
@@ -163,6 +207,8 @@ case "$modo" in
       echo "{\"systemMessage\":\"origin/main mudou ($alvo): instalando em ~/Applications em segundo plano, a partir do worktree de build $BUILD. Testes → fecha → empacota → reabre; o Mac avisa quando terminar (log: ~/Library/Logs/meu-bot-rebuild.log).\"}"
       exit 0
     fi
+    # Apps adiados (estavam em uso): tenta de novo, calado; o ciclo sai na hora se continuam em uso.
+    if [ -n "$alvo" ] && [ "$(situacao_instalado)" = adiado ] && [ ! -d "$LOCK" ]; then nohup bash "$0" --run >/dev/null 2>&1 & fi
     # Sem carimbo neste checkout: a primeira resposta só marca o ponto de partida (não há "mudança" para conferir).
     [ -f "$STAMP" ] || { touch "$STAMP"; exit 0; }
     lista="$(mudados)"
