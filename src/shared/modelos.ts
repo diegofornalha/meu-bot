@@ -7,6 +7,11 @@
 /** Perfis do Claude Code no backend: existem em toda máquina e não dependem do providers.json. */
 export const PERFIS_CLAUDE: readonly string[] = ["claudecode", "agente", "rene-dm", "rene"];
 export const MODELO_PADRAO = "agente";
+/**
+ * Perfis do Claude que só o backend de algumas máquinas tem (os do René, hoje só na grokbot-1): o menu de modos só os
+ * mostra na janela da máquina que os anuncia em GET /v1/models. Quem decide é o que a máquina responde, não o nome dela.
+ */
+export const PERFIS_SO_DE_QUEM_ANUNCIA: readonly string[] = ["rene-dm", "rene"];
 /** A mesma regra de nome de provedor do backend (NAME_RE em backend-colima/providers.js). */
 const NOME_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 
@@ -87,6 +92,29 @@ export function modelosDaMaquina(e: EntradaDeModelos): ModeloDaMaquina[] {
   const atual = e.atual ?? null;
   if (atual !== null && nomeDeModeloValido(atual) && !tem(atual)) out.push({ nome: atual, rotulo: atual, claude: false, disponivel: !sabe });
   return out;
+}
+
+/** Como um perfil do Claude (opção fixa do seletor) entra no menu de modos de uma janela. */
+export interface PerfilNoMenu {
+  /** false = nem aparece na lista. */
+  mostrar: boolean;
+  /** false = aparece, mas marcado "não disponível aqui" e sem clique. */
+  disponivel: boolean;
+}
+/**
+ * Um perfil do Claude no menu de modos da janela de uma máquina. `anunciados` = os modelos do GET /v1/models dela
+ * (sondagem da abertura); vazio = ela ainda não respondeu. Os perfis de toda máquina (Conversa, Agente) aparecem
+ * sempre, e só ficam indisponíveis quando a máquina respondeu sem eles. Os de `PERFIS_SO_DE_QUEM_ANUNCIA` só aparecem
+ * na máquina que os anuncia: sem resposta, não se oferece o que quase nenhuma máquina tem. A exceção é a conversa que
+ * já está num deles (`atual`): o modo continua na lista, para a pessoa ver onde está e poder trocar, indisponível
+ * quando a máquina respondeu sem ele.
+ */
+export function perfilNoMenu(nome: string, anunciados: readonly string[], atual: string | null = null): PerfilNoMenu {
+  const sabe = anunciados.length > 0;
+  const anuncia = anunciados.includes(nome);
+  if (!PERFIS_SO_DE_QUEM_ANUNCIA.includes(nome)) return { mostrar: true, disponivel: !sabe || anuncia };
+  if (anuncia) return { mostrar: true, disponivel: true };
+  return atual === nome ? { mostrar: true, disponivel: !sabe } : { mostrar: false, disponivel: false };
 }
 
 /** Entra como reserva de outro modelo? Só não entra quem diz `reserva: false`. */
