@@ -69,6 +69,7 @@ Prove: `sh ferramentas/checar.sh` termina em `erros: 0` e `node --test tests/` p
 | `src/main/app/variant-core.ts` › `ADDONS` | a linha do add-on (`modulos: true`, `semLicenca` conforme a resposta 5) |
 | `backend-colima/licenca.js` › `ADDONS` | a cópia (o teste `produtos-alinhados` acusa a diferença); é componente da máquina: **sobe a versão** |
 | `scripts/tests/derivado-core.test.mjs` | a ficha do app novo, se usar campo que nenhuma ficha guardada usa |
+| `scripts/tests/modulos.test.mjs`, `scripts/tests/produtos-core.test.mjs` | o nome novo nas listas de add-ons com módulos e de nomes reservados |
 | `conta-api/src/release-github.ts` › `APPS_DO_SITE` | duas linhas: `app("meu-bot-<nome>", "<repo do app>", "estavel")` e `app("meu-bot-<nome>-staging", "<repo do app>", "staging", true)` |
 | `conta-api/src/apps-pagina.ts` › `TEXTOS_DOS_APPS` | o texto das duas páginas; `foraDoGoogle: true` no estável enquanto o app não é para o público |
 | `conta-api/src/marketplace-core.ts` › `FICHAS` | só se for à venda: o texto do item |
@@ -76,6 +77,14 @@ Prove: `sh ferramentas/checar.sh` termina em `erros: 0` e `node --test tests/` p
 | `docs/changelog/<branch>.md` | o item visível |
 
 `npm test` na raiz e em `conta-api/`. A PR entra sozinha; resolva as conversas da revisão.
+
+Add-ons no catálogo em 6 dez 2026: `meu-bot-finance`, `meu-bot-diego` (sem licença), `meu-bot-grok`, `meu-bot-video` e
+`meu-bot-compartilhado`. **O nome do add-on é reservado**: o app estável só pode se chamar `meu-bot-<nome>` se a ficha
+declarar `"addon": "meu-bot-<nome>"`. Produto que já tinha app publicado sem o campo (foi o caso do
+meu-bot-compartilhado) precisa ganhar o `addon` na ficha logo depois do merge desta PR: o core novo recusa a ficha
+antiga (`estavel: nome … já é de um add-on`) e o core antigo recusa a nova (`addon: null ou um destes`), então a
+ficha muda entre o merge e a staging seguinte, e o estável do derivado só volta a sair com a estável do core que
+conhece o add-on.
 
 ## Passo 4: app derivado
 

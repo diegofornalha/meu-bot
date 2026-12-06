@@ -213,16 +213,19 @@ test("app estável de um derivado: o que a ficha recusa", () => {
 });
 
 // A ficha publicada do meu-bot-compartilhado-staging (Claude Code Compartilhado), como está no produto.json do
-// repositório dele: uma mudança no core não pode passar a recusá-la calada. É a primeira ficha de página única COM a
-// lista de máquinas (sem soEsteMac) e sem add-on.
+// repositório dele: uma mudança no core não pode passar a recusá-la calada. É a primeira ficha de página única que não
+// é soEsteMac: abre direto na máquina compartilhada (maquinaFixa). O produto é pago: o add-on meu-bot-compartilhado, que
+// dá o nome ao app estável (como o meu-bot-video).
 test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a do estável", () => {
-  const { fichaEstavelDe } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
-  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, paginaUnica: "modulos", modulos: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot numa página só, a de Módulos." };
+  const { fichaEstavelDe, ADDONS } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, paginaUnica: "modulos", maquinaFixa: "meu-box-compartilhado", modulos: "meu-bot-compartilhado", addon: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot numa página só, a de Módulos." };
   const t = parseFichaExterna(ficha);
   assert.equal(t.ok, true, t.erro);
   const p = t.produto;
   assert.deepEqual([p.nome, p.bundleId, p.canal, p.portaLocal, p.portaWsl, p.portaMcp], ["meu-bot-compartilhado-staging", "local.meu-bot-compartilhado.staging", "staging", 8870, 2370, 7870]);
-  assert.deepEqual([p.paginaUnica, p.abreEm, p.soEsteMac, p.windows, p.caps.modulos, p.addon], ["modulos", "modulos", false, true, "meu-bot-compartilhado", null]);
+  assert.deepEqual([p.paginaUnica, p.abreEm, p.soEsteMac, p.maquinaFixa, p.windows, p.caps.modulos, p.addon], ["modulos", "modulos", false, "meu-box-compartilhado", true, "meu-bot-compartilhado", "meu-bot-compartilhado"]);
+  const doCatalogo = ADDONS.find((a) => a.nome === p.addon);
+  assert.deepEqual([doCatalogo.rotulo, doCatalogo.modulos, doCatalogo.semLicenca], ["Claude Code Compartilhado", true, false], "pago, com módulos: a licença é que libera");
   assert.equal(p.repoReleases, "diegofornalha/meu-bot-compartilhado-app");
   assert.match(esquemaDe(p), ESQUEMA_RE);
   // O estável sai da mesma ficha: o nome sem -staging, as portas do bloco, as mesmas páginas.
@@ -230,7 +233,15 @@ test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a d
   assert.equal(e.ok, true, e.erro);
   const s = e.produto;
   assert.deepEqual([s.nome, s.bundleId, s.canal, s.portaLocal, s.portaWsl, s.portaMcp], ["meu-bot-compartilhado", "local.meu-bot-compartilhado", "estavel", 8871, 2371, 7871]);
-  assert.deepEqual([s.paginaUnica, s.abreEm, s.soEsteMac, s.caps.modulos, s.addon], ["modulos", "modulos", false, "meu-bot-compartilhado", null]);
+  assert.deepEqual([s.paginaUnica, s.abreEm, s.soEsteMac, s.maquinaFixa, s.caps.modulos, s.addon], ["modulos", "modulos", false, "meu-box-compartilhado", "meu-bot-compartilhado", "meu-bot-compartilhado"]);
+  // O nome do estável é o do add-on, que é reservado: só passa na ficha que declara esse add-on. Sem o campo `addon`
+  // (a ficha como era antes de o produto entrar no catálogo), o estável é recusado, e a de teste com ele (pelo bloco).
+  const { addon: _a, ...semAddon } = ficha;
+  assert.match(erro(fichaEstavelDe(semAddon)), /nome: "meu-bot-compartilhado" já é de um app do core, de uma licença ou de um add-on/);
+  assert.match(erro(semAddon), /^estavel: nome: "meu-bot-compartilhado" já é/);
+  assert.match(erro({ ...ficha, addon: "meu-bot-video" }), /^estavel: nome: "meu-bot-compartilhado" já é/, "o add-on de outro produto não dá direito ao nome");
+  const { estavel: _b, ...soTeste } = semAddon;
+  assert.equal(parseFichaExterna(soTeste).ok, true, "sem o bloco estavel, o app de teste não disputa o nome do add-on");
 });
 
 test("ficha de derivado: maquinaFixa é o alias da máquina em que o app abre direto, e não combina com soEsteMac", () => {

@@ -112,6 +112,7 @@ export const ADDONS: readonly Addon[] = [
   { nome: "meu-bot-diego", rotulo: "Módulos do Diego", descricao: "Os módulos do produto meu-bot-diego (Salvy, Sendfy…), baixados do repositório dele e ligados um a um na página Módulos, cada um com o seu tutorial.", modulos: false, semLicenca: true },
   { nome: "meu-bot-grok", rotulo: "Grok (xAI)", descricao: "O Grok da xAI como mais um modelo do agente, com o login da conta xAI da pessoa e sem chave de API; pode servir de reserva quando o Claude falha. É o módulo Grok (xAI) (página Módulos).", modulos: true, semLicenca: false },
   { nome: "meu-bot-video", rotulo: "Vídeos", descricao: "Vídeos cartoon de divulgação: a pessoa conta a ideia numa frase, escolhe o estilo, e o agente escreve a história, monta o vídeo e pede o OK em cada etapa. É o módulo Vídeos (página Módulos) e o app meu-bot-video-staging.", modulos: true, semLicenca: false },
+  { nome: "meu-bot-compartilhado", rotulo: "Claude Code Compartilhado", descricao: "O Claude Code numa máquina compartilhada (CCC): cada pessoa usa a conta padrão do administrador e as contas próprias dela. É o módulo Claude Code (página Módulos) e o app meu-bot-compartilhado-staging.", modulos: true, semLicenca: false },
 ];
 /** Nomes na licença que não são add-on: o admin, e o meu-bot-crm (o CRM entrou no Pro em 22 out). */
 export const NAO_ADDON: readonly string[] = ["meu-bot-admin", "meu-bot-crm"];
