@@ -18,7 +18,6 @@ Prefixe os comandos com `export PATH="$HOME/.local/bin:$PATH"`; `R=diegofornalha
 |---|---|---|
 | Mudança sua que pode afetar o Windows | **do código** (empacota o ref) | já roda no PR; à mão: `gh workflow run windows.yml -R $R --ref <branch>` |
 | Relato de quem usa o Windows | **de uma release** (o instalador que a pessoa recebeu) | `gh workflow run windows.yml -R $R -f release=<tag>` (ex.: `v1.2.0-staging.8`) |
-
 | Mudança no instalador ou num app derivado para Windows | **derivado** (por cima do modo do código) | `gh workflow run windows.yml -R $R --ref <branch> -f derivado=true`: instala um derivado de teste ao lado do `meu-bot-staging` e confere que cada um fica na sua pasta e que o derivado abre (`relatorio-derivado.json`, `meu-bot-derivado.log`) |
 
 No relato, a versão exata é a da pessoa (está no título da janela do staging e em Configurações → Sobre): a tag é
