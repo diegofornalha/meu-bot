@@ -78,22 +78,33 @@ Regras do renderer:
 > (21/11): o repositório `meu-bot-finance` é o molde (`modulos.json`, `instalar.sh`, `desinstalar.sh`, `testar.sh`, o
 > serviço na máquina e a página que o app abre num `<webview>`).
 
+**A ordem inteira, com as perguntas a fazer antes, está na skill `novo-modulo`** (`.claude/skills/novo-modulo/SKILL.md`):
+peça "cria um módulo independente" e ela conduz. O padrão é o do meu-bot-video: repositório de módulos + app derivado
+próprio, com versão de teste e estável, Mac e Windows, e as duas páginas no site. Abaixo, o resumo.
+
 Nome do exemplo abaixo: `meu-bot-fit`.
 
 1. **Registrar a ideia no meu-bot-admin** (janela Produtos: "◆ Produtos ↗" no seletor): pitch, público, módulos. O
    checklist dessa página é este mesmo roteiro (`src/main/admin/produtos-core.ts` › `checklist`).
 2. **Add-on no catálogo**: `ADDONS` em `variant-core.ts` (nome, rótulo, descrição, `modulos: true`) e a cópia `ADDONS`
-   em `backend-colima/licenca.js`. Rótulo, candidatos no admin e nomes reservados saem do catálogo sozinhos.
-3. **Repositório do módulo**, no molde do `meu-bot-finance`: o `produto` do `modulos.json` é o nome do add-on; o
-   serviço confere a licença perguntando ao backend da máquina (`GET /v1/meu-bot/license`); os dados ficam em
-   `~/.local/share/meu-bot/<x>/` e o `desinstalar.sh` nunca os apaga.
+   em `backend-colima/licenca.js`. Rótulo, candidatos no admin e nomes reservados saem do catálogo sozinhos. No site
+   (conta-api): as páginas de download em `APPS_DO_SITE` (`release-github.ts`) e `TEXTOS_DOS_APPS` (`apps-pagina.ts`);
+   se for à venda, o texto em `FICHAS` (`marketplace-core.ts`) e o preço em `ABACATEPAY_ADDONS` (`wrangler.toml`, por
+   ambiente).
+3. **Repositório do módulo**, criado do modelo `diegofornalha/meu-bot-modulos-modelo`: o `produto` do `modulos.json` é
+   o nome do add-on; o serviço confere a licença perguntando ao backend da máquina (`GET /v1/meu-bot/license`) ou não
+   confere (`EXIGE_LICENCA`); os dados ficam em `~/.local/share/<produto>/` e o `desinstalar.sh` nunca os apaga.
 4. **Conferir**: `npm test` aqui (o `produtos-alinhados.test.mjs` diz o que faltou no catálogo) e os testes do
    repositório do módulo.
 5. **Liberar**: no meu-bot-admin, Suporte › Conta e licença › `＋ <rótulo>` na máquina da pessoa; a página Módulos
    aparece no app dela.
 
-Um app de teste próprio (linha em `PRODUTOS`, id em `AppVariant`, ícone, `APPS` da auditoria) só se justifica quando o
-produto muda o próprio app, como o `meu-bot-inspector-staging`.
+6. **App próprio**: um **app derivado**, em repositório próprio criado do modelo `diegofornalha/meu-bot-derivado-modelo`
+   (só a ficha e os ícones; `docs/guia/derivados.md`). Com `"windows": true` sai também para Windows, e com o bloco
+   `estavel` tem a versão estável ao lado da de teste.
+
+Linha em `PRODUTOS` e id em `AppVariant` **não** são o caminho de um produto novo: só se justificam quando o app muda
+o próprio core, como o `meu-bot-inspector-staging`.
 
 ## Como adicionar um tutorial
 
