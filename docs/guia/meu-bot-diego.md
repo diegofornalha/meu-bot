@@ -25,6 +25,11 @@ core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-di
   subiram de versão.
 - `backend-colima/modulos.js` (na máquina): monta os MCPs e as regras de cada turno a partir do `turno.json` de cada
   módulo ligado, trocando `${VAR}` pelas credenciais só no arquivo do turno (0600).
+  O `turno.json` também aceita `bloqueadas` (backend 1.18.13): uma lista de nomes de ferramenta do Claude Code
+  (`"Bash"`, `"Write"`, `"mcp__servidor__ferramenta"`; nome inteiro, sem padrão com parênteses, até 40 por módulo)
+  que saem do turno dos perfis do módulo. O backend une as listas dos módulos ligados daquele perfil à do nível do
+  WhatsApp e passa tudo em `--disallowedTools`. É para o módulo cujo trabalho acontece fora da máquina (o
+  `claude-code` do meu-bot-compartilhado age no computador da pessoa por um MCP de SSH e não pode gravar na VPS).
 - **Motor de IA de um módulo (24 nov):** um módulo pode trazer um modelo a mais para o agente. O contrato, a regra
   da reserva, a chave e o exemplo do Grok estão na seção "Motor de IA trazido por módulo", abaixo.
 

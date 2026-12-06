@@ -35,6 +35,41 @@ test("parseManifesto: completa padrões, filtra lixo e recusa o que quebraria a 
   assert.throws(() => core.parseManifesto({ ...MANIFESTO, modulos: [] }), /nenhum módulo/);
 });
 
+test("backend: bloqueadas do turno.json viram a união dos módulos do perfil; o que não é nome de ferramenta fica de fora", () => {
+  const base = mkdtempSync(join(tmpdir(), "modulos-bloq-")); const conf = mkdtempSync(join(tmpdir(), "modulos-bloq-conf-"));
+  const mod = (id, turno, ligado = true) => { mkdirSync(join(base, id), { recursive: true }); writeFileSync(join(base, id, "turno.json"), JSON.stringify(turno)); if (ligado) writeFileSync(join(base, id, "ligado"), ""); };
+  const ok = (p) => p === "meu-bot-compartilhado";
+  mod("claude-code", { produto: "meu-bot-compartilhado", perfis: ["agente"], mcp: { computador: { command: "ssh-mcp-stdio" } }, bloqueadas: ["Bash", "Write", "Edit", "Bash", "mcp__navegador__click", "Bash(rm *)", "a,b", "com espaço", "", 7, null, "--flag"] });
+  mod("outro", { produto: "meu-bot-compartilhado", perfis: ["*"], bloqueadas: ["Task", "Write"] });
+  mod("desligado", { produto: "meu-bot-compartilhado", perfis: ["agente"], bloqueadas: ["Read"] }, false);
+  mod("sem-licenca", { produto: "meu-bot-outro", perfis: ["agente"], bloqueadas: ["Glob"] });
+  mod("torto", { produto: "meu-bot-compartilhado", perfis: ["agente"], bloqueadas: "Bash,Grep" });
+  mod("zz-grande", { produto: "meu-bot-compartilhado", perfis: ["agente"], bloqueadas: Array.from({ length: 60 }, (_, i) => `F${i}`) });
+  const a = mb.paraPerfil("agente", ok, { base, conf });
+  assert.deepEqual(a.ids, ["claude-code", "outro", "torto", "zz-grande"]);
+  assert.deepEqual(a.bloqueadas.slice(0, 5), ["Bash", "Write", "Edit", "mcp__navegador__click", "Task"], "união na ordem dos módulos, sem repetir, sem padrão nem lixo");
+  assert.equal(a.bloqueadas.length, 5 + 40, "cada módulo entra com no máximo 40 nomes");
+  assert.ok(!a.bloqueadas.includes("Read") && !a.bloqueadas.includes("Glob") && !a.bloqueadas.includes("Grep"), "desligado, sem licença e campo torto não bloqueiam nada");
+  assert.deepEqual(mb.paraPerfil("whatsapp", ok, { base, conf }).bloqueadas, ["Task", "Write"], "só os módulos daquele perfil");
+  assert.deepEqual(mb.paraPerfil("agente", () => false, { base, conf }).bloqueadas, []);
+  assert.deepEqual(mb.paraPerfil("agente", ok, { base: join(base, "nao-existe"), conf }).bloqueadas, []);
+  // A lista do nível do WhatsApp e a do módulo vão juntas em --disallowedTools: um argumento só, separado por vírgula.
+  const juntas = mb.unirBloqueadas(["Bash", "BashOutput", "KillShell", "Task"], ["Task", "Write"]);
+  assert.deepEqual(juntas, ["Bash", "BashOutput", "KillShell", "Task", "Write"]);
+  assert.deepEqual(mb.unirBloqueadas([], undefined, "Bash", [null, "Edit"]), ["Edit"]);
+  assert.ok(!/[\s()]/.test(juntas.join(",")));
+});
+
+test("backend: o server.js une as bloqueadas do nível às dos módulos antes de chamar o Claude", () => {
+  const src = readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8");
+  const iModulos = src.indexOf("modulos.paraPerfil(name");
+  const iUniao = src.indexOf("const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas)");
+  const iChamada = src.indexOf("const call = () => runClaude(");
+  assert.ok(iModulos > 0 && iUniao > iModulos && iChamada > iUniao, "a união vem depois de paraPerfil e antes de runClaude");
+  assert.match(src.slice(iChamada, iChamada + 400), /\bbloqueadas\b/);
+  assert.match(src, /args\.push\('--disallowedTools', bloqueadas\.join\(','\)\)/);
+});
+
 test("estado: só os nomes das chaves saem da máquina; opções corrompidas viram vazio; versão compara", () => {
   const op = Buffer.from(JSON.stringify({ perfis: "whatsapp", hora: 9, x: { y: 1 } })).toString("base64");
   const e = core.parseEstado(`mod=buffer-mcp ligado=1 versao=1.0.0 preenchidas=BUFFER_API_KEY,lixo, opcoes=${op}\nmod=whatsapp-rene ligado=0 versao= preenchidas= opcoes=\nmod=../x ligado=1 versao=1 preenchidas= opcoes=\n`);
