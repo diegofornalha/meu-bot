@@ -68,6 +68,24 @@ export const NOTA_SO_A_PASTA = "O Claude só alcança a pasta escolhida.";
 export const ESCOLHER_PASTA = "Escolher pasta";
 const BOTAO_PASTA = { rotulo: "só a pasta", para: "pasta" as const, dica: "O Claude volta a alcançar só a pasta escolhida. A conexão cai e religa: o que estiver rodando é encerrado." };
 
+/**
+ * Os links que o Claude do chat oferece quando a pessoa pede para trocar o nível de acesso ("pode mudar para acesso
+ * total?"): ele roda na máquina compartilhada e não liga nada sozinho, mas a resposta pode trazer o link, e o clique
+ * nele, dentro do chat deste app, pede a troca (o acesso completo abre a mesma confirmação do sistema). São https
+ * porque o texto do agente só vira link com http(s); num app sem a ponte o clique só abre a página do site.
+ */
+export const LINK_ACESSO_COMPLETO = "https://agentesgrok.com/app/este-computador?acesso=completo";
+export const LINK_SO_A_PASTA = "https://agentesgrok.com/app/este-computador?acesso=pasta";
+/** O nível que um link do chat pede; null = é um link comum. Só o endereço exato vale (sem outros parâmetros). */
+export function acessoDoLink(url: string): "pasta" | "completo" | null {
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== "https:" || u.hostname !== "agentesgrok.com" || u.port !== "" || u.username !== "" || u.pathname.replace(/\/+$/, "") !== "/app/este-computador" || u.hash !== "") return null;
+  const p = [...u.searchParams.entries()];
+  if (p.length !== 1 || p[0]?.[0] !== "acesso") return null;
+  return p[0][1] === "completo" ? "completo" : p[0][1] === "pasta" ? "pasta" : null;
+}
+
 /** O que a pessoa precisa saber antes de escolher a pasta (janela de escolha e de confirmação). */
 export const AVISO_DA_PONTE = [
   "O Claude roda na máquina compartilhada e, com a ponte ligada, lê, cria, altera e apaga arquivos e roda comandos só dentro desta pasta. O resto do seu computador fica fora do alcance dele.",
