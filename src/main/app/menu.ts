@@ -17,8 +17,8 @@ export interface MenuAtualizacao {
 }
 export interface MenuDeps {
   openPicker: () => void;
-  /** App sem lista de máquinas (caps.soEsteMac): o item do seletor vira "abrir a janela deste Mac". */
-  soEsteMac: boolean;
+  /** App sem lista de máquinas (caps.soEsteMac ou caps.maquinaFixa): o rótulo do item que abre a janela da máquina dele; null = o seletor de sempre. */
+  rotuloMaquinaUnica: string | null;
   toggleSettings: () => void;
   zoom: (action: ZoomAction) => void;
   atualizacao: MenuAtualizacao;
@@ -50,7 +50,7 @@ export function installAppMenu(deps: MenuDeps): void {
     {
       label: "Arquivo",
       submenu: [
-        { label: deps.soEsteMac ? "Abrir a janela deste Mac" : "Nova janela em outra máquina…", accelerator: "CommandOrControl+Shift+N", click: () => deps.openPicker() },
+        { label: deps.rotuloMaquinaUnica ?? "Nova janela em outra máquina…", accelerator: "CommandOrControl+Shift+N", click: () => deps.openPicker() },
         ...(process.platform === "darwin" ? [] : [settingsItem]),
         { type: "separator" },
         { role: "close", label: "Fechar janela", accelerator: "CommandOrControl+Shift+W" },

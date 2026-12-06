@@ -61,3 +61,30 @@ test("seletor de um app soEsteMac: só Este Mac, nenhuma máquina do ~/.ssh/conf
   assert.deepEqual(hostsDoSeletor(hosts, { soEsteMac: false, hostLocal: true, hostLocalNome: "local" }), hosts);
   assert.deepEqual(hostsDoSeletor(["vps-1"], { soEsteMac: true, hostLocal: false, hostLocalNome: "local" }), ["vps-1"], "sem Este Mac (Windows): o seletor de sempre");
 });
+
+test("app de máquina fixa: sem a conta só o login; com ela, direto a máquina, no Mac e no Windows; sem o alias, o seletor diz o que falta", () => {
+  const fixa = (o) => aberturaSoEsteMac({ soEsteMac: false, hostLocal: true, contaEntrada: true, host: null, hostLocalNome: "local", maquinaFixa: "meu-box-compartilhado", maquinaFixaExiste: true, ...o });
+  assert.deepEqual(fixa({}), { destino: "maquina-fixa", host: "meu-box-compartilhado", ignorado: null });
+  // É remota: vale onde não há Este Mac (Windows), ao contrário do soEsteMac.
+  assert.deepEqual(fixa({ hostLocal: false }), { destino: "maquina-fixa", host: "meu-box-compartilhado", ignorado: null });
+  for (const host of [null, "local", "vps-1", "meu-box-compartilhado"]) assert.deepEqual(fixa({ contaEntrada: false, host }), { destino: "login" });
+  // Atalho da mesa para outra máquina (ou para Este Mac): abre a fixa, e o log diz qual era.
+  assert.deepEqual(fixa({ host: "vps-1" }), { destino: "maquina-fixa", host: "meu-box-compartilhado", ignorado: "vps-1" });
+  assert.deepEqual(fixa({ host: "local" }), { destino: "maquina-fixa", host: "meu-box-compartilhado", ignorado: "local" });
+  assert.deepEqual(fixa({ host: "meu-box-compartilhado" }), { destino: "maquina-fixa", host: "meu-box-compartilhado", ignorado: null });
+  // O computador que ainda não tem o acesso: nunca cai na lista de máquinas nem em Este Mac.
+  for (const maquinaFixaExiste of [false, undefined]) assert.deepEqual(fixa({ maquinaFixaExiste }), { destino: "sem-maquina-fixa", host: "meu-box-compartilhado" });
+  // O seletor desse app só conhece a máquina dele (ou nenhuma): não sonda as outras do ~/.ssh/config nem Este Mac.
+  const i = { soEsteMac: false, hostLocal: true, hostLocalNome: "local", maquinaFixa: "meu-box-compartilhado" };
+  assert.deepEqual(hostsDoSeletor(["local", "vps-1", "meu-box-compartilhado"], i), ["meu-box-compartilhado"]);
+  assert.deepEqual(hostsDoSeletor(["local", "vps-1"], i), []);
+  assert.deepEqual(hostsDoSeletor(["local", "vps-1"], { ...i, maquinaFixa: null }), ["local", "vps-1"]);
+});
+
+test("menu do app de uma máquina só: o item do seletor vira o da janela dela", () => {
+  const { rotuloDaMaquinaUnica } = createRequire(import.meta.url)("../../dist/main/maquina/so-este-mac-core.js");
+  assert.equal(rotuloDaMaquinaUnica({ soEsteMac: true, hostLocal: true, maquinaFixa: null }), "Abrir a janela deste Mac");
+  assert.equal(rotuloDaMaquinaUnica({ soEsteMac: true, hostLocal: false, maquinaFixa: null }), null, "no Windows o soEsteMac cai no seletor");
+  assert.equal(rotuloDaMaquinaUnica({ soEsteMac: false, hostLocal: false, maquinaFixa: "meu-box-compartilhado" }), "Abrir a janela da máquina");
+  assert.equal(rotuloDaMaquinaUnica({ soEsteMac: false, hostLocal: true }), null);
+});
