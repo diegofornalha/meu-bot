@@ -43,18 +43,52 @@ export function tokenSh(id: string): string {
   return `mkdir -p "${MODULOS_DIR}/${id}" && { [ -s "${t}" ] || ( umask 077; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 48 > "${t}.tmp" && mv "${t}.tmp" "${t}" ); } && export MODULO_PAGINA_TOKEN="${t}"`;
 }
 
-/** Status da página: uma linha `pagina token=<t>|- rodando=0|1`. Não muda nada na máquina; o token só vai ao app. */
+/**
+ * Status da página: uma linha `pagina token=<t>|- rodando=0|1 ligado=0|1`. Não muda nada na máquina; o token só vai ao
+ * app. `ligado` é o arquivo que o ligar cria e o desligar apaga (o token fica): é ele que diz se a pessoa quer o módulo.
+ */
 export function paginaStatusSh(id: string, porta: number): string {
   if (!ID_RE.test(id) || !Number.isInteger(porta) || porta < 1024 || porta > 65535) throw new Error("módulo inválido");
-  return `t=$(head -c 200 "${arquivoToken(id)}" 2>/dev/null | tr -cd 'A-Za-z0-9'); r=0; if (exec 3<>"/dev/tcp/127.0.0.1/${porta}") 2>/dev/null; then r=1; fi; echo "pagina token=\${t:--} rodando=$r"`;
+  return `t=$(head -c 200 "${arquivoToken(id)}" 2>/dev/null | tr -cd 'A-Za-z0-9'); r=0; if (exec 3<>"/dev/tcp/127.0.0.1/${porta}") 2>/dev/null; then r=1; fi; l=0; [ -f "${MODULOS_DIR}/${id}/ligado" ] && l=1; echo "pagina token=\${t:--} rodando=$r ligado=$l"`;
 }
 
+export interface PaginaStatus { token: string | null; rodando: boolean; ligado: boolean }
+const STATUS_RE = /^pagina token=(\S+) rodando=([01]) ligado=([01])$/;
+
 /** Lê a linha do status (a última que casar: um .bashrc pode imprimir antes). null = resposta estranha. */
-export function parsePaginaStatus(stdout: string): { token: string | null; rodando: boolean } | null {
-  const l = stdout.split("\n").map((x) => x.trim()).filter((x) => /^pagina token=\S+ rodando=[01]$/.test(x)).at(-1);
+export function parsePaginaStatus(stdout: string): PaginaStatus | null {
+  const l = stdout.split("\n").map((x) => x.trim()).filter((x) => STATUS_RE.test(x)).at(-1);
   if (l === undefined) return null;
-  const m = /^pagina token=(\S+) rodando=([01])$/.exec(l)!;
-  return { token: TOKEN_RE.test(m[1]!) ? m[1]! : null, rodando: m[2] === "1" };
+  const m = STATUS_RE.exec(l)!;
+  return { token: TOKEN_RE.test(m[1]!) ? m[1]! : null, rodando: m[2] === "1", ligado: m[3] === "1" };
+}
+
+/** O que `garantirPaginaNoAr` precisa do mundo (no app, o SSH e o instalador; nos testes, falsos). */
+export interface PaginaNoArIo {
+  ler: () => Promise<PaginaStatus>;
+  religar: () => Promise<{ ok: boolean; log: string[] }>;
+  esperar: (ms: number) => Promise<void>;
+}
+
+/**
+ * Antes de abrir a página: devolve o status com o token, ou a frase do porquê não dá. Serviço parado (caiu, ou a
+ * máquina reiniciou) com o módulo ligado: religa sozinho (o instalador de novo; opções e credenciais ficam) e espera a
+ * porta abrir, `tentativas` vezes a cada segundo. Módulo que a pessoa desligou nunca é religado por abrir a página.
+ */
+export async function garantirPaginaNoAr(rotulo: string, io: PaginaNoArIo, tentativas = 10): Promise<PaginaStatus & { token: string }> {
+  let st = await io.ler();
+  if (st.token === null) throw new Error(`ligue ${rotulo} de novo nesta versão do app: a página ainda não tem a chave de acesso desta instalação`);
+  if (!st.rodando) {
+    if (!st.ligado) throw new Error(`${rotulo} está desligado: ligue o módulo para abrir a página dele.`);
+    const religado = await io.religar();
+    if (!religado.ok) throw new Error(`a página de ${rotulo} tinha parado na máquina e não consegui religar: ${religado.log.at(-1) ?? "o instalador falhou"}`);
+    for (let i = 0; i < tentativas && !st.rodando; i++) {
+      await io.esperar(1_000);
+      st = await io.ler();
+    }
+    if (st.token === null || !st.rodando) throw new Error(`a página de ${rotulo} tinha parado na máquina; religuei o módulo, mas ela ainda não respondeu. Tente abrir de novo em instantes.`);
+  }
+  return { ...st, token: st.token };
 }
 
 /** Prefixo das partições das páginas de módulo (em memória: nada da página fica no disco do Mac). */
