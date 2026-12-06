@@ -117,6 +117,11 @@ test("WhatsApp fora do app: sem linha no grupo Agente, sem conversa nem grupo em
   // O botão ao lado da caixa e o alternador da lista só existem com o espelho, que só existe com estado.
   assert.match(fonte("renderer/whatsapp/conversas.ts"), /const waMirrorAvailable = \(\): boolean => ctx\.waStatus\?\.capacidades\.listarConversas === true;/);
   assert.match(fonte("renderer/whatsapp/conversas.ts"), /listModeBtn\.hidden = !waMirrorAvailable\(\);/);
+  // O `hidden` do botão só esconde se o CSS deixar: `.mode-btn` tem `display` próprio, que ganha do atributo.
+  const css = fonte("renderer/style.css");
+  assert.match(css, /\.mode-btn\[hidden\] \{ display: none; \}/);
+  assert.match(fonte("renderer/index.html"), /<button type="button" id="list-mode-btn" class="mode-btn list-mode-btn"[^>]* hidden>/, "o botão nasce escondido");
+  assert.match(css, /\.list-mode\[hidden\] \{ display: none; \}/);
 });
 
 // A decisão só vale se todo caminho de abrir passar por ela. Aqui, o que o código-fonte tem de continuar dizendo.
