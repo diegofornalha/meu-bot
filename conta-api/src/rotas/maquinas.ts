@@ -17,7 +17,7 @@ import { auditar, contarLimite, desvincularMaquina, esquecerMaquinaVista, marcar
 import { UUID_RE, agoraIso, janelaMinuto } from "../sessao-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
 import { catalogoAddons, extrasAVenda } from "./pagamentos.js";
-import { limiteDoPapel } from "../pagamento-core.js";
+import { detalhesQueALicencaAtende, limiteDoPapel } from "../pagamento-core.js";
 import { LICENCA_VALIDADE_MS, abreVagaNaHora, admitirMaquina, assinarLicenca, cabeNoLimite, licencaJsonV2, licencaParaMaquina, montarPayload, ocupaVaga, validaApelido, type Vinculo } from "../licenca-core.js";
 
 export const licencaLigada = (env: Env): boolean => typeof env.LICENCA_PRIVATE_KEY === "string" && env.LICENCA_PRIVATE_KEY.trim() !== "";
@@ -38,16 +38,19 @@ const limiteDaConta = async (auth: Autenticado, env: Env, agoraMs: number): Prom
   return limiteDoPapel(limite, papel);
 };
 /**
- * Assina a licença em vigor da conta para a máquina e devolve o arquivo; null se a chave do Worker não presta. Vem
- * ANTES de qualquer gravação: se não dá para assinar, a máquina não ocupa vaga nem fecha pedido.
+ * Assina a licença em vigor da conta para a máquina e devolve o arquivo com os pedidos "liberar na máquina" que ela
+ * atende (`atende`); null se a chave do Worker não presta. Vem ANTES de qualquer gravação: se não dá para assinar, a
+ * máquina não ocupa vaga nem fecha pedido.
  */
-async function assinar(auth: Autenticado, env: Env, maquina: string, agoraMs: number): Promise<Record<string, unknown> | null> {
+async function assinar(auth: Autenticado, env: Env, maquina: string, agoraMs: number): Promise<{ arquivo: Record<string, unknown>; atende: string[] } | null> {
   // O papel é lido da tabela agora, não do token (que vale 1 h): esta emissão vale 30 dias na máquina.
   const papel = await papelAdmin(env.DB, auth.conta.email, env.ADMIN_BOOTSTRAP_EMAIL);
   const [licenca, devices] = await Promise.all([licencaDaConta(env.DB, auth.conta, papel, catalogoAddons(env), agoraIso(agoraMs)), devicesDaConta(env.DB, auth.conta.id)]);
   // O super admin não tem limite de devices, e a máquina só sabe disso pelo número da licença (licencaParaMaquina).
   const p = montarPayload(auth.conta, maquina, licencaParaMaquina(licenca, papel), devices, agoraMs);
-  try { return licencaJsonV2(p, await assinarLicenca(p, env.LICENCA_PRIVATE_KEY ?? "")); }
+  // `atende` sai da mesma licença que foi assinada, não de uma leitura nova: o que o webhook gravar daqui em diante
+  // não está no arquivo, e o pedido dele não fecha (fecharPedidosDeLiberar).
+  try { return { arquivo: licencaJsonV2(p, await assinarLicenca(p, env.LICENCA_PRIVATE_KEY ?? "")), atende: detalhesQueALicencaAtende(p.licenca) }; }
   catch (e) { console.log(`[licenca] não deu para assinar: ${e instanceof Error ? e.message : String(e)}`); return null; }
 }
 const emitida = async (auth: Autenticado, env: Env, arquivo: Record<string, unknown>): Promise<Response> => json({ licenca: arquivo, maquinas: (await maquinasDaConta(env.DB, auth.conta.id)).map(maquinaApi) });
@@ -67,18 +70,18 @@ export async function postMaquina(auth: Autenticado, env: Env, req: Request): Pr
   if ("erro" in d) return json({ erro: d.erro, noLimite: true, ocupadas: daConta.filter((m) => d.ocupadas.includes(m.id)).map(maquinaApi) }, 409);
   // Já vinculada só renova, e a renovação respeita o limite em vigor (o mesmo de postRenovarLicenca).
   if (d.acao === "renovar" && !cabeNoLimite(daConta.map(posicao), id, limite)) return json({ erro: semExtra(env, limite), semExtra: true, limite }, 409);
-  const arquivo = await assinar(auth, env, id, agoraMs);
-  if (arquivo === null) return json({ erro: DESLIGADA }, 503);
+  const assinada = await assinar(auth, env, id, agoraMs);
+  if (assinada === null) return json({ erro: DESLIGADA }, 503);
   // A conferência da vaga e esta gravação não são uma transação: dois pedidos no mesmo instante, com máquinas
   // diferentes, podem passar do limite. O limite por minuto segura o abuso, e o excesso aparece no console.
   await vincularMaquina(env.DB, auth.conta.id, id, validaApelido(corpo?.apelido), agora);
-  // A licença que acabou de sair leva o que a conta pagou até aqui: o pedido "liberar na máquina" fecha no primeiro
-  // vínculo e também quando a máquina já vinculada só renova (a pessoa comprou um add-on depois de vincular).
-  await fecharPedidosDeLiberar(env.DB, auth.conta.id, agora);
+  // O pedido "liberar na máquina" fecha no primeiro vínculo e também quando a máquina já vinculada só renova (a pessoa
+  // comprou um add-on depois de vincular), mas só o de produto que está na licença que acabou de sair.
+  await fecharPedidosDeLiberar(env.DB, auth.conta.id, assinada.atende, agora);
   if (d.acao === "vincular") {
     await auditar(env.DB, auth.conta.email, "maquina.vinculada", auth.conta.id, `${id} · ${validaApelido(corpo?.apelido) ?? "-"}`, agora);
   }
-  return emitida(auth, env, arquivo);
+  return emitida(auth, env, assinada.arquivo);
 }
 
 export async function postRenovarLicenca(auth: Autenticado, env: Env, id: string): Promise<Response> {
@@ -91,13 +94,13 @@ export async function postRenovarLicenca(auth: Autenticado, env: Env, id: string
   // O limite pode ter caído depois do vínculo (máquina extra vencida ou cancelada): as mais novas além dele não renovam.
   const [daConta, limite] = await Promise.all([maquinasDaConta(env.DB, auth.conta.id), limiteDaConta(auth, env, agoraMs)]);
   if (!cabeNoLimite(daConta.map(posicao), id, limite)) return json({ erro: semExtra(env, limite), semExtra: true, limite }, 409);
-  const arquivo = await assinar(auth, env, id, agoraMs);
-  if (arquivo === null) return json({ erro: DESLIGADA }, 503);
+  const assinada = await assinar(auth, env, id, agoraMs);
+  if (assinada === null) return json({ erro: DESLIGADA }, 503);
   const agora = agoraIso(agoraMs);
   await vincularMaquina(env.DB, auth.conta.id, id, null, agora);
   // A renovação entrega à máquina o add-on pago depois do vínculo: o pedido "liberar na máquina" não espera o admin.
-  await fecharPedidosDeLiberar(env.DB, auth.conta.id, agora);
-  return emitida(auth, env, arquivo);
+  await fecharPedidosDeLiberar(env.DB, auth.conta.id, assinada.atende, agora);
+  return emitida(auth, env, assinada.arquivo);
 }
 
 export async function deleteMaquina(auth: Autenticado, env: Env, id: string, req: Request): Promise<Response> {

@@ -545,6 +545,16 @@ export function addonDoDetalheLiberar(detalhe: string | null): string | null {
   const produto = detalhe.slice(DETALHE_LIBERAR.length);
   return produto === "" || produto === LIBERAR_PRO ? null : produto;
 }
+/**
+ * Os `detalhe` dos pedidos de liberação que uma licença emitida atende: o do Pro, se ela saiu com o Pro ativo, e o de
+ * cada add-on que ela leva. Só estes fecham quando a pessoa aplica a licença na máquina: um pagamento que o webhook
+ * grava DEPOIS da leitura da licença (e antes do fechamento) abre um pedido cujo produto não está nela, e ele continua
+ * aberto até a próxima emissão ou o admin. O critério é o produto, não a hora: o `criado_em` do pedido é o instante em
+ * que o webhook começou, que pode ser anterior à leitura da licença mesmo com o add-on gravado depois dela.
+ */
+export function detalhesQueALicencaAtende(licenca: { plan: string; status: string; produtos: readonly string[] }): string[] {
+  return [...(licenca.plan === "pro" && licenca.status === "active" ? [detalheLiberar(null)] : []), ...licenca.produtos.filter((p) => p !== "" && p !== LIBERAR_PRO).map(detalheLiberar)];
+}
 /** `GET /conta` › `liberacoes`: um add-on que teve pedido "Liberar na máquina"; `aberta` enquanto algum deles espera. */
 export interface Liberacao { produto: string; aberta: boolean }
 /**
