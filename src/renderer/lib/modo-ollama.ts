@@ -29,3 +29,16 @@ export function modoOllama(e: ModoOllamaEntrada): ModoOllama {
   const disponivel = e.oferecido && e.instalado && e.modelo !== null;
   return { mostrar: e.oferecido || e.emUso, disponivel, texto: `Modo grátis · ${rotuloDoModelo(e.modelo)} no Ollama ${e.remoto === true ? "do computador do bot" : "deste Mac, sem internet"}` };
 }
+
+/** A linha do Ollama no grupo Agente da lateral: o texto à vista e a dica. */
+export interface LinhaOllama { texto: string; dica: string }
+/**
+ * A linha diz o papel dele, não o nome do modelo: é o modelo simples de reserva, para quando o principal falha. O
+ * modelo e onde ele roda ficam na dica. Parado, o motivo fica à vista: tela estreita não tem dica (sem hover).
+ */
+export function linhaOllama(e: { pronto: boolean; modelo: string; remoto: boolean }): LinhaOllama {
+  const onde = e.remoto ? "nesta máquina" : "neste Mac";
+  return e.pronto
+    ? { texto: "Ollama · fallback", dica: `Modelo simples de reserva, para quando o principal falha: ${e.modelo} (${onde})` }
+    : { texto: "Ollama · fallback · parado · o ollama-local não responde", dica: `O ollama-local não responde: ${e.modelo} (${onde}) está parado` };
+}

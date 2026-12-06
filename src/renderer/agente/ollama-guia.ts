@@ -3,7 +3,7 @@ import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { OllamaEvento, OllamaStatus } from "../../shared/ipc";
 import { ctx } from "../app/ctx.js";
-import { modoOllama, type ModoOllama } from "../lib/modo-ollama.js";
+import { linhaOllama, modoOllama, type ModoOllama } from "../lib/modo-ollama.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
 import { temModoGratis } from "../../shared/sem-paginas.js";
@@ -41,7 +41,7 @@ function paintOllamaLine(): void {
   if (!oferecido() || s === null || !s.instalado || s.modelo === null) { ollamaLine.hidden = true; return; }
   ollamaLine.hidden = false;
   ollamaLine.className = `wa-line cl-line ${s.pronto ? "on" : "off"}`;
-  ollamaLineText.textContent = s.pronto ? `Ollama · ${s.modelo} (${aqui()})` : `Ollama · ${s.modelo} · parado · o ollama-local não responde`;
+  { const l = linhaOllama({ pronto: s.pronto, modelo: s.modelo, remoto: remoto() }); ollamaLineText.textContent = l.texto; ollamaLine.title = l.dica; }
   ollamaLineBtn.textContent = st.toggling ? "…" : s.rodando ? "parar" : "ligar";
   // Modo grátis para todos: o serviço é da máquina; quem administra é que liga e para.
   ollamaLineBtn.hidden = s.global === true;

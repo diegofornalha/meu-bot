@@ -107,13 +107,13 @@ export const emptyContext = (): GuideContext => ({
 export type GuideTarget = "wa-line" | "wa-agent" | "wa-pair" | "wa-policy" | "chat" | "none";
 
 /** O que a pessoa marcou à mão (o app não tem como ver uma mensagem de teste chegar). */
-export interface GuideFlags { policyChosen: boolean; tested: boolean; statusTested: boolean; claudeSeen: boolean; fallbackChosen: boolean; fallbackSeen: boolean; guardaSeen: boolean; navAgentUsed: boolean; crmSeen: boolean; crmImportSeen: boolean; claudeReplied: boolean; gruposTested: boolean; githubPulado: boolean; cloudflareLogado: boolean; contasOrdemVista: boolean; contasTrocaVista: boolean; linkNomeVisto: boolean; quickUsado: boolean; digitandoVisto: boolean; gmailLido: boolean; gmailBuscou: boolean; gmailLixeira: boolean; ollamaReplied: boolean; ponteEntendi: boolean; pontePedido: boolean; ponteVisto: boolean; /** Passos `lembrar` já vistos concluídos (fato que não se desfaz: abas fechadas não reabrem o tutorial). */ feitos?: string[]; number: string | null }
-export const emptyFlags = (): GuideFlags => ({ policyChosen: false, tested: false, statusTested: false, claudeSeen: false, fallbackChosen: false, fallbackSeen: false, guardaSeen: false, navAgentUsed: false, crmSeen: false, crmImportSeen: false, claudeReplied: false, gruposTested: false, githubPulado: false, cloudflareLogado: false, contasOrdemVista: false, contasTrocaVista: false, linkNomeVisto: false, quickUsado: false, digitandoVisto: false, gmailLido: false, gmailBuscou: false, gmailLixeira: false, ollamaReplied: false, ponteEntendi: false, pontePedido: false, ponteVisto: false, number: null });
+export interface GuideFlags { policyChosen: boolean; tested: boolean; statusTested: boolean; claudeSeen: boolean; fallbackChosen: boolean; fallbackSeen: boolean; guardaSeen: boolean; navAgentUsed: boolean; crmSeen: boolean; crmImportSeen: boolean; claudeReplied: boolean; gruposTested: boolean; githubPulado: boolean; cloudflareLogado: boolean; linkNomeVisto: boolean; quickUsado: boolean; digitandoVisto: boolean; gmailLido: boolean; gmailBuscou: boolean; gmailLixeira: boolean; ollamaReplied: boolean; ponteEntendi: boolean; pontePedido: boolean; ponteVisto: boolean; /** Passos `lembrar` já vistos concluídos (fato que não se desfaz: abas fechadas não reabrem o tutorial). */ feitos?: string[]; number: string | null }
+export const emptyFlags = (): GuideFlags => ({ policyChosen: false, tested: false, statusTested: false, claudeSeen: false, fallbackChosen: false, fallbackSeen: false, guardaSeen: false, navAgentUsed: false, crmSeen: false, crmImportSeen: false, claudeReplied: false, gruposTested: false, githubPulado: false, cloudflareLogado: false, linkNomeVisto: false, quickUsado: false, digitandoVisto: false, gmailLido: false, gmailBuscou: false, gmailLixeira: false, ollamaReplied: false, ponteEntendi: false, pontePedido: false, ponteVisto: false, number: null });
 /**
  * Marcações que um passo pode pedir ("Testei, funcionou") ou que o app grava sozinho (`ollamaReplied`: resposta com
  * X-Provider ollama-local; `fallbackChosen`: a pessoa escolheu o primário; `fallbackSeen`: uma resposta veio da reserva).
  */
-export type GuideFlagName = "policyChosen" | "tested" | "statusTested" | "claudeSeen" | "fallbackChosen" | "fallbackSeen" | "guardaSeen" | "navAgentUsed" | "crmSeen" | "crmImportSeen" | "claudeReplied" | "gruposTested" | "githubPulado" | "cloudflareLogado" | "contasOrdemVista" | "contasTrocaVista" | "linkNomeVisto" | "quickUsado" | "digitandoVisto" | "gmailLido" | "gmailBuscou" | "gmailLixeira" | "ollamaReplied" | "ponteEntendi" | "pontePedido" | "ponteVisto";
+export type GuideFlagName = "policyChosen" | "tested" | "statusTested" | "claudeSeen" | "fallbackChosen" | "fallbackSeen" | "guardaSeen" | "navAgentUsed" | "crmSeen" | "crmImportSeen" | "claudeReplied" | "gruposTested" | "githubPulado" | "cloudflareLogado" | "linkNomeVisto" | "quickUsado" | "digitandoVisto" | "gmailLido" | "gmailBuscou" | "gmailLixeira" | "ollamaReplied" | "ponteEntendi" | "pontePedido" | "ponteVisto";
 
 export interface GuideStep {
   id: string;
@@ -308,25 +308,15 @@ export const TUTORIAIS: readonly Tutorial[] = [
     title: "Mais contas do Claude",
     short: "Contas",
     summary: "Gerencie as suas contas e a ordem de preferência. Quando uma bate o limite, a próxima assume sozinha (no app, no WhatsApp e no Terminal); com o Claude Code Global do admin, as suas contas são a reserva dele.",
-    minutes: 3,
+    minutes: 2,
     icon: "chat",
+    // Um passo só: a lista, a ordem (↑ ↓) e as "Últimas trocas" já estão nele. Os antigos passos 2 e 3 eram só leitura
+    // ("Entendi"), sem nada para fazer, e pediam para arrastar uma lista que não aparecia neles.
     steps: [
       {
         id: "adicionar", title: "Adicionar outra conta do Claude", target: "none", body: "contas-claude",
-        text: "Clique em \"Adicionar conta\" e entre nela como no tutorial 1. Cada conta fica no próprio cantinho desta máquina; o histórico das conversas é um só, então a conversa continua de onde parou em qualquer uma.",
+        text: "Clique em \"Adicionar conta\" e entre nela como no tutorial 1. Cada conta fica no próprio cantinho desta máquina, e o histórico das conversas é um só. Com mais de uma, as setas ↑ e ↓ dizem quem atende primeiro, e cada troca aparece aqui em \"Últimas trocas\".",
         done: (_st, _f, c) => c.claude.contasExtras > 0,
-      },
-      {
-        id: "ordem", title: "Ordem de preferência", target: "none",
-        text: "A primeira da lista atende; quando ela bate o limite, a próxima assume. O login desta máquina é a base: fica por último e volta quando o limite dele renova. Arraste para mudar a ordem.",
-        done: (_st, f, c) => c.claude.contasExtras > 0 && f.contasOrdemVista,
-        manual: { label: "Entendi a ordem", flag: "contasOrdemVista" },
-      },
-      {
-        id: "troca", title: "Ver a troca acontecer", target: "none",
-        text: "Nada a fazer agora. Na primeira vez que uma conta bater o limite, a próxima assume sem você mexer, e aqui aparece \"Últimas trocas\" dizendo onde foi (app, WhatsApp ou Terminal). Este passo se marca sozinho na primeira troca.",
-        done: (_st, f, c) => c.claude.trocas > 0 || f.contasTrocaVista,
-        manual: { label: "Entendi como funciona", flag: "contasTrocaVista" },
       },
     ],
   },
