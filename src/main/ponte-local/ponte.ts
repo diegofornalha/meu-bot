@@ -209,7 +209,9 @@ async function ligar(host: string): Promise<void> {
     const remoto = prep.code === 0 ? lerPreparoRemoto(prep.stdout) : null;
     if (remoto === null) { falhar({ motivo: `Não consegui preparar a chave do Claude na máquina${prep.stderr.trim() === "" ? "." : `: ${prep.stderr.trim().split("\n").pop()?.slice(0, 160) ?? ""}`}`, oQueFazer: "Confira se a máquina está conectada (a conversa responde?) e clique em ligar de novo.", tcc: false }); return; }
     const porta = g.porta !== null && !(await portaAberta(g.porta)) ? g.porta : await portaLivre();
-    if (porta !== g.porta) guardar({ ...g, porta });
+    // Um "desligar" no meio já gravou a escolha nova: para aqui, e a porta entra por cima do que está guardado agora.
+    if (atropelado()) return;
+    if (porta !== g.porta) guardar({ ...guardada(), porta });
     const plano: PontePlano = { caminhos: c, pasta: real, porta, usuario: os.userInfo().username };
     gravarArquivos(plano, remoto.publica);
     fs.writeFileSync(c.desde, `${Math.floor(Date.now() / 1000)}\n`);
