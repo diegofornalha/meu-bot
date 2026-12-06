@@ -32,9 +32,9 @@ test("partição e origem: uma partição por módulo e máquina; só a origem d
 
 test("status da página: lê token e se o serviço responde; token fora do formato vira null", () => {
   const t = "a".repeat(48);
-  assert.deepEqual(P.parsePaginaStatus(`motd\npagina token=${t} rodando=1\n`), { token: t, rodando: true });
-  assert.deepEqual(P.parsePaginaStatus("pagina token=- rodando=0"), { token: null, rodando: false });
-  assert.deepEqual(P.parsePaginaStatus("pagina token=curto rodando=1"), { token: null, rodando: true });
+  assert.deepEqual(P.parsePaginaStatus(`motd\npagina token=${t} rodando=1 ligado=1\n`), { token: t, rodando: true, ligado: true });
+  assert.deepEqual(P.parsePaginaStatus("pagina token=- rodando=0 ligado=0"), { token: null, rodando: false, ligado: false });
+  assert.deepEqual(P.parsePaginaStatus("pagina token=curto rodando=1 ligado=1"), { token: null, rodando: true, ligado: true });
   assert.equal(P.parsePaginaStatus("nada"), null);
   assert.throws(() => P.paginaStatusSh("../x", 8795));
   assert.throws(() => P.paginaStatusSh("financas", 80));
@@ -59,10 +59,12 @@ test("token na máquina: criado uma vez, 0600, exportado ao instalador; o status
   const porta = srv.address().port;
   try {
     const st = P.parsePaginaStatus(run(P.paginaStatusSh("financas", porta < 1024 ? 1024 : porta)).stdout);
-    assert.deepEqual(st, { token: tok, rodando: true });
+    assert.deepEqual(st, { token: tok, rodando: true, ligado: false }, "sem o arquivo ligado");
   } finally { srv.close(); }
   const parado = P.parsePaginaStatus(run(P.paginaStatusSh("financas", porta)).stdout);
   assert.equal(parado.rodando, false);
+  run(`touch "$HOME/.local/share/meu-bot/modulos/financas/ligado"`);
+  assert.equal(P.parsePaginaStatus(run(P.paginaStatusSh("financas", porta)).stdout).ligado, true, "o status lê o arquivo ligado");
 });
 
 test("ações da página: só /__meu-bot/acao na origem do forward, só chat com texto; o resto é recusado", () => {
@@ -114,4 +116,51 @@ test("fraseSemRespostaDoModulo: tempo esgotado, redirecionamento barrado e sem c
   // recém-liberada falharia de vez em quando: o sistema pode entregá-la a outro teste que roda ao mesmo tempo.
   assert.match(P.fraseSemRespostaDoModulo(new TypeError("fetch failed", { cause: Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:9"), { code: "ECONNREFUSED" }) })), /não respondeu \(o serviço parou ou o túnel caiu\)/);
   assert.match(P.fraseSemRespostaDoModulo("qualquer coisa"), /não respondeu/);
+});
+
+// garantirPaginaNoAr: o que abrir a página faz quando o serviço do módulo parou (religa só o que está ligado).
+const TOK = "a".repeat(40);
+function io(estados, religar = { ok: true, log: ["✓ ligado"] }) {
+  const fila = [...estados];
+  const chamadas = { religar: 0, esperas: 0 };
+  return { chamadas, io: {
+    ler: async () => (fila.length > 1 ? fila.shift() : fila[0]),
+    religar: async () => { chamadas.religar++; return religar; },
+    esperar: async () => { chamadas.esperas++; },
+  } };
+}
+
+test("página no ar: abre sem religar", async () => {
+  const x = io([{ token: TOK, rodando: true, ligado: true }]);
+  assert.equal((await P.garantirPaginaNoAr("Vídeo", x.io)).token, TOK);
+  assert.equal(x.chamadas.religar, 0);
+});
+
+test("parada e desligada pela pessoa: não religa, pede para ligar", async () => {
+  const x = io([{ token: TOK, rodando: false, ligado: false }]);
+  await assert.rejects(P.garantirPaginaNoAr("Vídeo", x.io), /Vídeo está desligado: ligue o módulo/);
+  assert.equal(x.chamadas.religar, 0, "desligado de propósito nunca volta sozinho");
+});
+
+test("parada e ligada: religa e abre quando a porta sobe", async () => {
+  const x = io([{ token: TOK, rodando: false, ligado: true }, { token: TOK, rodando: false, ligado: true }, { token: TOK, rodando: true, ligado: true }]);
+  assert.equal((await P.garantirPaginaNoAr("Vídeo", x.io)).rodando, true);
+  assert.deepEqual(x.chamadas, { religar: 1, esperas: 2 });
+});
+
+test("o religar falha: erro com a última linha do log", async () => {
+  const x = io([{ token: TOK, rodando: false, ligado: true }], { ok: false, log: ["instalando", "npm: sem rede"] });
+  await assert.rejects(P.garantirPaginaNoAr("Vídeo", x.io), /não consegui religar: npm: sem rede/);
+});
+
+test("religou mas a porta não sobe: desiste depois das tentativas", async () => {
+  const x = io([{ token: TOK, rodando: false, ligado: true }]);
+  await assert.rejects(P.garantirPaginaNoAr("Vídeo", x.io, 3), /ainda não respondeu/);
+  assert.deepEqual(x.chamadas, { religar: 1, esperas: 3 });
+});
+
+test("sem token: a frase antiga, sem religar", async () => {
+  const x = io([{ token: null, rodando: false, ligado: true }]);
+  await assert.rejects(P.garantirPaginaNoAr("Vídeo", x.io), /chave de acesso/);
+  assert.equal(x.chamadas.religar, 0);
 });

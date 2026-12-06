@@ -21,7 +21,7 @@ import { runSsh } from "../whatsapp/whatsapp";
 import { WA_MOTOR_SH } from "../whatsapp/whatsapp-capacidades";
 import { lerValoresPlanilha } from "../google/planilha";
 import { idDaPlanilha } from "../google/planilha-core";
-import { fraseSemRespostaDoModulo, lerRespostaPlanilha, origemForward, paginaStatusSh, parsePaginaStatus, particaoModulo, tokenSh, urlPagina } from "./modulos-pagina-core";
+import { fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, origemForward, paginaStatusSh, parsePaginaStatus, particaoModulo, tokenSh, urlPagina } from "./modulos-pagina-core";
 import { ensureForwardExtra } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, lerTeste, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
@@ -330,11 +330,17 @@ export const particoesDaMaquina = (host: string): string[] => [...paginas].filte
 export async function abrirPaginaModulo(host: string, id: string): Promise<ModuloPaginaAberta> {
   const { m } = await liberado(host, id);
   if (m.pagina === null) throw new Error(`${m.rotulo} não tem página própria`);
-  const r = await runSsh(host, `${paginaStatusSh(id, m.pagina.porta)}\n`, 30_000);
-  const st = r.code === 0 ? parsePaginaStatus(r.stdout) : null;
-  if (st === null) throw new Error(`não consegui ler a página de ${m.rotulo} na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`);
-  if (st.token === null) throw new Error(`ligue ${m.rotulo} de novo nesta versão do app: a página ainda não tem a chave de acesso desta instalação`);
-  if (!st.rodando) throw new Error(`a página de ${m.rotulo} não respondeu na máquina (o serviço do módulo parou). Desligue e ligue o módulo de novo.`);
+  const porta = m.pagina.porta;
+  const st = await garantirPaginaNoAr(m.rotulo, {
+    ler: async () => {
+      const r = await runSsh(host, `${paginaStatusSh(id, porta)}\n`, 30_000);
+      const lido = r.code === 0 ? parsePaginaStatus(r.stdout) : null;
+      if (lido === null) throw new Error(`não consegui ler a página de ${m.rotulo} na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`);
+      return lido;
+    },
+    religar: () => ligarModulo(host, id),
+    esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+  });
   const local = host === LOCAL_HOST ? m.pagina.porta : await ensureForwardExtra(host, m.pagina.porta);
   const particao = particaoModulo(id, host);
   paginas.set(particao, { host, origem: origemForward(local), id, rotulo: m.rotulo, token: st.token });
