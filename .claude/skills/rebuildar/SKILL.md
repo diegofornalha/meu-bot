@@ -8,8 +8,9 @@ description: Rebuilda e reinstala o meu-bot-admin (e as outras variantes afetada
 > **Automático (desde 1 nov 2026, issue #57):** o hook `Stop` em `.claude/settings.json` roda
 > `scripts/hooks/rebuild-auto.sh` ao fim de cada resposta e mantém `~/Applications` igual ao **`origin/main`**: quando
 > o `main` do GitHub muda, ele empacota num worktree fixo (`../meu-bot-build-main`, ao lado do checkout principal) em
-> segundo plano: testes → fecha os apps abertos → empacota (abertos primeiro, depois admin, depois os demais
-> instalados) → reabre, e o Mac avisa. Num branch, mudança no código só roda `npm test`; **nada de branch é instalado
+> segundo plano: testes → fecha os apps abertos **que não estão em uso** → empacota (abertos primeiro, depois admin,
+> depois os demais instalados) → reabre, e o Mac avisa. App em uso não é fechado nem reinstalado: fica adiado (o Mac
+> avisa "novo esperando você parar de usar") e o hook tenta de novo nas respostas seguintes. Num branch, mudança no código só roda `npm test`; **nada de branch é instalado
 > pelo hook**. Os passos abaixo são para ver um branch na tela antes do merge (rode-os de dentro do worktree) ou para
 > uma variante específica agora; o próximo merge no `main` reinstala por cima. `--check` mostra branch, `origin/main` ×
 > instalado e o plano; a trava e o commit instalado ficam em `~/Library/Application Support/meu-bot-rebuild/`.
@@ -17,8 +18,11 @@ description: Rebuilda e reinstala o meu-bot-admin (e as outras variantes afetada
 O app instalado é empacotado: mudança no código só vale depois de rebuildar. Ao terminar uma modificação, faça isto sem perguntar.
 
 1. **Testes primeiro**: `npm test` (já roda o build). Se falhar, pare, corrija ou mostre a falha ao usuário. Não empacote com teste quebrado.
-2. **Feche o app velho** (o novo substitui o .app instalado):
-   `pgrep -f "meu-bot-admin-gestao.app/Contents/MacOS"`. Se estiver aberto, avise o usuário e só feche com `osascript -e 'quit app "meu-bot-admin-gestao"'` se ele concordar.
+2. **Feche o app velho** (o novo substitui o .app instalado), sempre pelo script, nunca com `osascript quit` ou `pkill`:
+   `node scripts/app-fechar.mjs meu-bot-admin-gestao` (e o de cada variante que for empacotar). Ele só fecha se a pessoa
+   não estiver usando (pergunta ao app: conversa respondendo, terminais abertos, mexeu há menos de 10 min). Saiu com
+   código 2: está em uso; avise o dono com os motivos que o script imprimiu e espere ele parar, sem empacotar essa
+   variante agora. `--forcar` só quando o dono mandou fechar. O `npm run dist…` recusa instalar por cima de app aberto.
 3. **Empacote a variante certa** pelo que mudou (`git status --short` / `git diff --name-only`):
    - Sempre: `npm run dist:admin` (instala em ~/Applications/meu-bot-admin-gestao.app e atualiza o atalho na Área de Trabalho).
    - Mudou algo fora de `src/*/admin/` que o app comum usa (inclui `extensao-crm/` e o CRM): também `npm run dist`.

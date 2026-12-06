@@ -47,15 +47,11 @@ if [ ! -d node_modules ]; then
   npm install
 fi
 
-# `npm run $dist` apaga ~/Applications/$app.app; se estiver aberto, fecha antes.
+# `npm run $dist` apaga ~/Applications/$app.app e recusa com o app aberto: fecha antes. Quem roda este script é a
+# própria pessoa, pedindo para instalar agora: por isso o --forcar (sem ele, o app em uso não seria fechado).
 if pgrep -f "$app.app/Contents/MacOS/$app" >/dev/null 2>&1; then
   echo "▸ fechando o $app aberto…"
-  osascript -e "quit app \"$app\"" >/dev/null 2>&1 || true
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    pgrep -f "$app.app/Contents/MacOS/$app" >/dev/null 2>&1 || break
-    sleep 0.5
-  done
-  pkill -f "$app.app/Contents/MacOS/$app" >/dev/null 2>&1 || true
+  node scripts/app-fechar.mjs "$app" --forcar
 fi
 
 echo "▸ compilando e empacotando o ${app}…$([ "$suporte" -eq 1 ] && echo " (com o pacote de suporte)")"

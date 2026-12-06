@@ -11,12 +11,12 @@ description: Ciclo fecha → rebuilda → abre → testa de um app do meu-bot (m
 > específica. Atenção: `System Events` (clicar, digitar) só funciona se o Terminal tiver Acessibilidade, o que neste
 > Mac é negado (erro -25211): o caminho que funciona é o **DevTools remoto** (passo 5, item 2), com `scripts/devtools.mjs`.
 
-O app instalado é empacotado e só mostra a mudança depois de rebuildar. Pedir esta skill já autoriza fechar e
-reabrir o app sem perguntar de novo.
+O app instalado é empacotado e só mostra a mudança depois de rebuildar. Pedir esta skill autoriza fechar e reabrir
+o app **parado**; app que a pessoa está usando não se fecha (passo 2).
 
 | Variante | Processo / app | Empacotar |
 |---|---|---|
-| admin | `meu-bot-admin` | `npm run dist:admin` |
+| admin | `meu-bot-admin-gestao` | `npm run dist:admin` |
 | meu-bot | `meu-bot` | `npm run dist` |
 | staging | `meu-bot-staging` | não instale por cima: veja "Ver um ramo no meu-bot-staging", abaixo |
 
@@ -26,13 +26,23 @@ Log de cada app: `~/Library/Application Support/<app>/meu-bot.log`. Capturas: se
 
 `npm test` (já roda o build). Com teste quebrado, pare e mostre a falha: não empacote.
 
-## 2. Fechar (kill se não fechar)
+## 2. Fechar (só se a pessoa não estiver usando)
 
 ```bash
-osascript -e 'quit app "<app>"'
-for i in 1 2 3 4 5; do pgrep -f "<app>.app/Contents/MacOS" >/dev/null || break; sleep 1; done
-pgrep -f "<app>.app/Contents/MacOS" >/dev/null && pkill -f "<app>.app/Contents/MacOS"
+node scripts/app-fechar.mjs <app>
 ```
+
+O script pergunta ao próprio app (rota `/uso`: conversa respondendo, terminais abertos, mexeu no computador há menos
+de 10 min) e só então pede para sair, espera e mata o que sobrar. Código de saída:
+
+- **0**: fechado (ou já estava fechado). Siga para o passo 3.
+- **2**: em uso; ele imprime os motivos e **não fecha**. Avise o dono ("o <app> está em uso: <motivos>; fecho quando
+  você parar, ou diga para fechar agora") e espere: tente de novo mais tarde (`--conferir` só pergunta, sem fechar).
+  `--forcar` fecha assim mesmo e é **só para quando o dono mandou** nesta conversa. Versão antiga do app (sem a
+  rota) ou app que não responde também dá 2.
+
+Nunca `osascript quit`, `pkill` ou `kill` direto num app instalado: em 5 dez 2026 uma sessão fechou duas vezes o app
+que o dono usava. O `npm run dist…` do passo 3 recusa instalar por cima de um app aberto.
 
 ## 3. Rebuildar
 
@@ -114,7 +124,7 @@ uma PR no staging, o build roda **de fora**, sem instalar:
    ```
    O app sai em `out/meu-bot-staging-darwin-arm64/meu-bot-staging.app`. Confira que é o seu:
    `grep -a -c <símbolo novo> <app>/Contents/Resources/app.asar` e o commit em `Contents/Resources/build.json`.
-3. **Fechar o instalado** (passo 2, acima) e **lançar o binário direto**:
+3. **Fechar o instalado** (passo 2, acima: `node scripts/app-fechar.mjs meu-bot-staging`; em uso, espere o dono) e **lançar o binário direto**:
    `(nohup "<worktree>/out/meu-bot-staging-darwin-arm64/meu-bot-staging.app/Contents/MacOS/meu-bot-staging" >/dev/null 2>&1 &)`.
    `open <caminho do .app>` não serve: em 25 nov 2026 ele abriu a cópia de `/Applications`, que tem o mesmo bundle id.
 4. **Conferir que é o build do ramo**: a ferramenta `app` do app-mcp devolve a versão sem `-staging.<n>` (ex.: `1.2.3`)

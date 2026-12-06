@@ -21,6 +21,9 @@ const produto = produtoFromArgv();
 const plataforma = plataformaFromArgv();
 exigeWindows(produto, plataforma);
 const alvo = [...alvoDe(produto), "--plataforma", plataforma];
+// O fim deste script instala em ~/Applications por cima do app (scripts/fuses.mjs), que recusa com o app aberto.
+// Recusar aqui poupa os minutos de empacotamento que terminariam na mesma recusa.
+if (plataforma !== "win32" && process.platform === "darwin") (await import("./app-aberto.mjs")).exigirFechado(produto.nome);
 if (produto.extensoes.length > 0) passo("npm", ["run", "build:extensao"]);
 passo("node", ["scripts/package.mjs", ...alvo, ...(process.argv.includes("--sem-google") ? ["--sem-google"] : [])]);
 passo("node", ["scripts/fuses.mjs", ...alvo]);

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { archDe, empacotado, esquemaDe, exigeWindows, FICHA_EMBUTIDA, icoOf, plataformaFromArgv, produtoFromArgv, versaoFromArgv } from "./produtos.mjs";
 import { avisoSemGoogle, decideGoogleConta } from "./google-client.mjs";
 import { compilarCodigo, limparCodigo } from "./derivado-codigo.mjs";
+import { tmpDoPacote } from "./pacote-tmp.mjs";
 
 // `--variant <id>` (ou `--admin`) empacota outro produto da tabela (src/main/app/variant-core.ts): mesmo código, outro
 // nome, bundle id e ícone. O app sabe qual é pelo Resources/variant.json e usa userData próprio
@@ -70,6 +71,9 @@ const paths = await packager({
   arch,
   asar: true,
   overwrite: true,
+  // Pasta temporária só deste empacotamento (scripts/pacote-tmp.mjs): a padrão é uma por Mac, e dois empacotamentos
+  // ao mesmo tempo apagavam o trabalho um do outro.
+  tmpdir: tmpDoPacote(),
   ...(win ? {
     // Propriedades do .exe (aba Detalhes) e o ícone; o esquema do deep link é registrado pelo app ao abrir
     // (src/main/conta/deep-link.ts), não pelo pacote.

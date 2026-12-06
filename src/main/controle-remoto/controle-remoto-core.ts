@@ -46,6 +46,7 @@ export const TEMAS = ["system", "light", "dark"] as const;
 
 export const FERRAMENTAS: readonly Ferramenta[] = [
   { name: "app", description: "Este app: nome, versão, tema, as janelas de máquina abertas (qual está em foco) e as máquinas conhecidas.", inputSchema: S({}), annotations: READ },
+  { name: "uso", description: "A pessoa está usando este app agora? emUso, os motivos em texto (conversa respondendo, terminais abertos, mexeu no computador há pouco), ociosoHaSeg, conversaOcupada, terminais e janelaEmFoco. Pergunte antes de fechar ou reinstalar o app.", inputSchema: S({}), annotations: READ },
   { name: "janela_abrir", description: "Abre (ou traz à frente) a janela de uma máquina do ~/.ssh/config, ou \"local\" para este Mac.", inputSchema: S({ maquina: { type: "string" } }, ["maquina"]), annotations: ACTION },
   { name: "pagina_abrir", description: `Põe uma página na frente da janela: ${PAGINAS_APP.join(", ")}.`, inputSchema: S({ ...MAQ, pagina: { type: "string", enum: [...PAGINAS_APP] } }, ["pagina"]), annotations: ACTION },
   { name: "tema", description: "Troca o tema do app (system, light, dark); vale para todas as janelas.", inputSchema: S({ tema: { type: "string", enum: [...TEMAS] } }, ["tema"]), annotations: WRITE },
@@ -129,7 +130,7 @@ export type Destino =
   | { alvo: "navegador"; rota: string; corpo?: Record<string, unknown>; maquina?: string };
 const NAV_ROTAS: Record<string, string> = { nav_abas: "abas", nav_abrir: "abrir", nav_ler: "ler", nav_clicar: "clicar", nav_digitar: "digitar", nav_tecla: "tecla", nav_print: "print", nav_recarregar: "recarregar", nav_voltar: "voltar", nav_js: "js", nav_fechar: "fechar" };
 /** As rotas do app no term.sock (as mesmas que o scripts/app-mcp.mjs usa). */
-const APP_ROTAS: Record<string, string> = { app: "app", janela_abrir: "janela", pagina_abrir: "pagina", tema: "tema", print_janela: "print", ui_ler: "ui/ler", ui_clicar: "ui/clicar", ui_digitar: "ui/digitar", ui_tecla: "ui/tecla", ui_gravacao: "ui/gravacao", erros_ler: "erros", log_ler: "log", comando_listar: "comandos", comando_rodar: "comando", conversa_enviar: "conversa/enviar", estado: "estado", conversas_listar: "conversas", conversa_ler: "conversa/ler", menu_ler: "menu", menu_escolher: "menu/escolher", conversa_exportar: "conversa/exportar" };
+const APP_ROTAS: Record<string, string> = { app: "app", uso: "uso", janela_abrir: "janela", pagina_abrir: "pagina", tema: "tema", print_janela: "print", ui_ler: "ui/ler", ui_clicar: "ui/clicar", ui_digitar: "ui/digitar", ui_tecla: "ui/tecla", ui_gravacao: "ui/gravacao", erros_ler: "erros", log_ler: "log", comando_listar: "comandos", comando_rodar: "comando", conversa_enviar: "conversa/enviar", estado: "estado", conversas_listar: "conversas", conversa_ler: "conversa/ler", menu_ler: "menu", menu_escolher: "menu/escolher", conversa_exportar: "conversa/exportar" };
 export function roteador(nome: string, args: Record<string, unknown>): Destino {
   const { maquina, ...resto } = args;
   const maq = typeof maquina === "string" && maquina !== "" ? maquina : undefined;
