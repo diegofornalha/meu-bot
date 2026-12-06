@@ -7,6 +7,7 @@
  */
 import { molduraDaJanela } from "../app/moldura-core";
 import { caps } from "../app/variant";
+import { anunciaTesteDoPro } from "../app/variant-core";
 import { modoGratisLocal } from "../agente/ollamaLocal";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { contaEntrada, contaView, papelConfirmado } from "../conta/conta";
@@ -283,6 +284,7 @@ function initPayload(): PickerInit {
     pods: hosts.filter(isPodHost),
     reliefShortcuts: caps().atalhosMesa ? hosts.filter(hasReliefShortcut) : [],
     caps: { atalhosMesa: caps().atalhosMesa, semaforoNaBarra: caps().semaforoNaBarra },
+    testeDoPro: anunciaTesteDoPro(caps()),
     wsl: aliasWsl(),
     openDirect: getOpenDirect(),
     simples: current().support() === null && !settingsView().recursosAvancados,

@@ -13,6 +13,16 @@ export function idDaMaquinaDe(raw: unknown): string | null {
   return typeof id === "string" && UUID_RE.test(id) ? id : null;
 }
 
+/**
+ * Por que a conta recusou levar a licença à máquina (`POST /conta/maquinas` com 409, conta-api/src/rotas/maquinas.ts):
+ * a máquina ainda usa a licença de outra conta, ou a conta já usa a licença em tantas máquinas quanto o plano cobre.
+ * Outro status não é recusa de vaga: null.
+ */
+export function motivoDaRecusa(status: number, erro: string): "sem-vaga" | "outra-conta" | null {
+  if (status !== 409) return null;
+  return /licença de outra conta/i.test(erro) ? "outra-conta" : "sem-vaga";
+}
+
 /** A emissão vale 30 dias; com mais de 7 o app já pede outra, para a máquina nunca chegar perto do prazo. */
 export const RENOVAR_APOS_MS = 7 * 24 * 60 * 60 * 1000;
 

@@ -64,9 +64,10 @@ export interface LicenseView {
 }
 /**
  * "Usar o meu Pro nesta máquina" e "Tirar": `semVaga` traz os nomes das máquinas que já usam a licença da conta
- * (o limite de máquinas dela); `view` é a licença da janela relida depois da ação.
+ * (o limite de máquinas dela); `motivo` diz quando a conta recusou por falta de vaga ou porque a máquina usa a licença
+ * de outra conta; `view` é a licença da janela relida depois da ação.
  */
-export type PlanoDaContaResultado = { ok: true; view: LicenseView | null } | { ok: false; erro: string; semVaga?: string[] };
+export type PlanoDaContaResultado = { ok: true; view: LicenseView | null } | { ok: false; erro: string; semVaga?: string[]; motivo?: "sem-vaga" | "outra-conta" };
 /** O que o admin pode mudar na licença de uma pessoa (campos omitidos ficam como estão). */
 export interface LicensePatch {
   plan?: PlanName;

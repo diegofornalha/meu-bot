@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { resolveVariant, capsFor, titleFor, userDataNameFor, PRODUTOS, produtoDe, CAPS_DE_PLATAFORMA, CAPS_SO_WINDOWS } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+const { resolveVariant, capsFor, anunciaTesteDoPro, titleFor, userDataNameFor, PRODUTOS, produtoDe, CAPS_DE_PLATAFORMA, CAPS_SO_WINDOWS } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
 
 test("resolveVariant: em dev manda a variável de ambiente; empacotado manda o variant.json", () => {
   assert.equal(resolveVariant({ packaged: false, env: "admin", variantJson: undefined }), "admin");
@@ -113,4 +113,12 @@ test("os apps que abrem juntos têm portas diferentes (meu-bot, staging, inspect
   const portas = PRODUTOS.filter((p) => p.caps.chat).map((p) => p.portaLocal);
   assert.equal(new Set(portas).size, portas.length);
   assert.equal(PRODUTOS.some((p) => /finance/.test(p.nome)), false, "o Finanças é módulo (#312): não há app próprio");
+});
+
+test("cartão de login: os 3 dias de teste do Pro só são anunciados no app geral", () => {
+  assert.equal(anunciaTesteDoPro({ addon: null, maquinaFixa: null }), true);
+  assert.equal(anunciaTesteDoPro({ addon: "meu-bot-video", maquinaFixa: null }), false, "app de um produto: o teste do Pro não libera os módulos dele");
+  assert.equal(anunciaTesteDoPro({ addon: null, maquinaFixa: "compartilhado" }), false, "app de máquina fixa: não tem teste grátis");
+  assert.equal(anunciaTesteDoPro(capsFor("client")), true);
+  for (const p of PRODUTOS) assert.equal(anunciaTesteDoPro(capsFor(p.variant)), p.addon === null && p.maquinaFixa === null, p.nome);
 });

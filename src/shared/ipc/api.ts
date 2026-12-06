@@ -10,7 +10,7 @@ import type { ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorE
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca";
-import type { ModuloAssinarResultado, ModuloOferta, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
+import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
 import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWhatsappInfo, NavWorkspaces } from "./navegador";
 import type { MotorNovoUsuario, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
@@ -467,7 +467,7 @@ export interface MeuBotClientApi {
    */
   modulosOferta(produto: string): Promise<ModuloOferta>;
   modulosAssinar(produto: string): Promise<ModuloAssinarResultado>;
-  modulosConferirCompra(produto: string): Promise<{ liberado: boolean }>;
+  modulosConferirCompra(produto: string): Promise<ModuloConferirResultado>;
   installCrm(): Promise<InstallBackendResult>;
   setCrm(patch: { apiKey?: string; pipelineKey?: string | null; pipelineName?: string; silencioMin?: number; criarSemPerguntar?: boolean }): Promise<CrmInfo>;
   crmTest(): Promise<CrmDiag>;

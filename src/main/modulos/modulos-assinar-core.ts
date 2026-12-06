@@ -1,6 +1,6 @@
 /**
- * Comprar o add-on de um produto de módulos direto na página Módulos, em Este Mac (parte pura, testada em
- * scripts/tests/modulos-assinar.test.mjs). O lado de I/O é o modulos-assinar.ts.
+ * Comprar o add-on de um produto de módulos direto na página Módulos, em Este Mac e nas máquinas por SSH (parte pura,
+ * testada em scripts/tests/modulos-assinar.test.mjs). O lado de I/O é o modulos-assinar.ts.
  *
  * - O que está à venda e por quanto vem do catálogo do ambiente, lido do `config.js` do console (o mesmo que o console
  *   e o Marketplace leem: conta-api/src/index.ts, `consolePagina`). Nada de preço fixo no app: muda o
@@ -8,8 +8,10 @@
  * - "Assinar" é o `POST /conta/assinatura` com `{produto}` (conta-api/src/rotas/pagamentos.ts): a resposta vira o
  *   resultado que a página mostra, sem nenhum texto que mande a pessoa ao admin ou ao suporte (em Este Mac ninguém
  *   libera nada à mão: o webhook grava o add-on na licença da conta e o app relê).
+ * - Numa máquina por SSH o pagamento é o mesmo (o add-on é da conta); o que falta depois dele é a licença da conta
+ *   chegar à máquina, e isso o app faz sozinho (`conferirNaMaquinaRemota`), também sem admin.
  */
-import type { ModuloAssinarResultado } from "../../shared/ipc";
+import type { ModuloAssinarResultado, ModuloConferirResultado } from "../../shared/ipc";
 
 /** Um add-on à venda no ambiente, como a oferta da página o usa. */
 export interface OfertaDoCatalogo { produto: string; rotulo: string; centavos: number; slug: string | null }
@@ -75,4 +77,50 @@ export function respostaDoCheckout(status: number, corpo: unknown): { ok: true; 
   if (status === 429) return { ok: false, motivo: "outro", erro: "muitas tentativas seguidas; espere um minuto e tente de novo" };
   if (status === 400) return { ok: false, motivo: "outro", erro: api !== "" && !mandaAoSuporte(api) ? api : "este item não está à venda aqui agora" };
   return { ok: false, motivo: "outro", erro: api !== "" && !mandaAoSuporte(api) ? api : `o pagamento não abriu (o site respondeu ${status}); tente de novo` };
+}
+
+/** O que `conferirNaMaquinaRemota` precisa do lado de I/O (modulos-assinar.ts); nos testes, dublês. */
+export interface ConferenciaRemota {
+  /** O rótulo do produto, para os recados. */
+  rotulo: string;
+  /** A conta logada (já relida na API); null = sem conta. */
+  contaId: string | null;
+  /** O add-on está na licença da conta, em dia. */
+  naConta: boolean;
+  /** Lê por SSH a licença da conta gravada na máquina: a conta dona dela (null = sem arquivo válido); null = a máquina não respondeu. */
+  lerArquivo(): Promise<{ contaDoArquivo: string | null } | null>;
+  /** A máquina já usa a licença desta conta: pede outra emissão agora. true = o arquivo da máquina mudou. */
+  renovar(): Promise<boolean>;
+  /** Vincula a máquina à conta e grava a licença nela. */
+  vincular(): Promise<{ ok: true } | { ok: false; erro: string; semVaga?: string[]; motivo?: "sem-vaga" | "outra-conta" }>;
+  /** Relê a licença em vigor da máquina: o produto libera? */
+  liberado(): Promise<boolean>;
+}
+
+/**
+ * "Já paguei, conferir" numa máquina por SSH. A espera automática chama isto a cada 5 s por até 10 min, e a API de
+ * máquinas aceita 10 pedidos por minuto por conta: por isso, enquanto o add-on não está na licença da CONTA, a resposta
+ * sai sem SSH e sem tocar na API de máquinas. Com o add-on na conta: a máquina que já usa a licença desta conta renova
+ * agora; a que não usa é vinculada. Qualquer `problema` faz a tela parar a espera automática (ela não insiste).
+ * `mudou`: o arquivo de licença da máquina foi regravado (a janela relê a licença).
+ */
+export async function conferirNaMaquinaRemota(d: ConferenciaRemota): Promise<{ resultado: ModuloConferirResultado; mudou: boolean }> {
+  if (d.contaId === null || !d.naConta) return { resultado: { liberado: false }, mudou: false };
+  const outro = (erro: string, mudou: boolean): { resultado: ModuloConferirResultado; mudou: boolean } => ({ resultado: { liberado: false, problema: { motivo: "outro", erro, ocupadas: [] } }, mudou });
+  const arq = await d.lerArquivo();
+  if (arq === null) return outro("a máquina não respondeu; confira se ela está no ar e tente de novo", false);
+  let mudou = false;
+  if (arq.contaDoArquivo === d.contaId) {
+    mudou = await d.renovar();
+    if (await d.liberado()) return { resultado: { liberado: true }, mudou };
+  }
+  // Sem a licença desta conta na máquina, ou a renovação não bastou (a máquina saiu da conta pelo console, ou a conta
+  // está acima do limite): o vínculo resolve ou devolve o motivo exato.
+  const v = await d.vincular();
+  if (!v.ok) {
+    if (v.motivo === undefined) return outro(v.erro, mudou);
+    return { resultado: { liberado: false, problema: { motivo: v.motivo, erro: v.erro, ocupadas: v.semVaga ?? [] } }, mudou };
+  }
+  if (await d.liberado()) return { resultado: { liberado: true }, mudou: true };
+  return outro(`a licença da sua conta foi gravada nesta máquina, mas o "${d.rotulo}" ainda não aparece nela; espere um minuto e confira de novo`, true);
 }

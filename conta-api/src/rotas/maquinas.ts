@@ -1,7 +1,8 @@
 /**
  * A licença da conta numa máquina (VM por SSH), pedida pelo app da própria pessoa:
  * - `POST /conta/maquinas {id, apelido}`: vincula a máquina à conta (ou só renova, se já é dela) e devolve o
- *   `licenca-conta.json` assinado para o app gravar lá. Sem vaga responde 409 com `noLimite` e as máquinas ocupadas;
+ *   `licenca-conta.json` assinado para o app gravar lá. Toda emissão (vínculo ou renovação) fecha os pedidos
+ *   "liberar na máquina" abertos da conta: a licença emitida já leva o que ela pagou. Sem vaga responde 409 com `noLimite` e as máquinas ocupadas;
  * - `POST /conta/maquinas/:id/licenca`: emite de novo para uma máquina já vinculada (a renovação do app). Se as
  *   vinculadas passam do limite em vigor (uma máquina extra venceu), só as mais antigas renovam: 409 com `semExtra`;
  * - `DELETE /conta/maquinas/:id {apagada}`: tira a licença. `apagada: true` (o app já apagou o arquivo da máquina)
@@ -60,6 +61,7 @@ export async function postMaquina(auth: Autenticado, env: Env, req: Request): Pr
   const agoraMs = Date.now(), agora = agoraIso(agoraMs);
   const [daConta, existente, limite] = await Promise.all([maquinasDaConta(env.DB, auth.conta.id), maquinaPorId(env.DB, id), limiteDaConta(auth, env, agoraMs)]);
   // Máquina que ainda segura a vaga de outra conta não troca de dono: senão as duas contas a usariam ao mesmo tempo.
+  // O app reconhece esta recusa pelo texto "licença de outra conta" (src/main/licenca/licenca-conta-core.ts, motivoDaRecusa).
   if (existente !== null && existente.conta_id !== null && existente.conta_id !== auth.conta.id && ocupaVaga(vinculo(existente), agoraMs)) return json({ erro: "esta máquina já usa a licença de outra conta; tire por lá antes de usar a sua" }, 409);
   const d = admitirMaquina(daConta.map(vinculo), id, limite, agoraMs);
   if ("erro" in d) return json({ erro: d.erro, noLimite: true, ocupadas: daConta.filter((m) => d.ocupadas.includes(m.id)).map(maquinaApi) }, 409);
@@ -70,8 +72,10 @@ export async function postMaquina(auth: Autenticado, env: Env, req: Request): Pr
   // A conferência da vaga e esta gravação não são uma transação: dois pedidos no mesmo instante, com máquinas
   // diferentes, podem passar do limite. O limite por minuto segura o abuso, e o excesso aparece no console.
   await vincularMaquina(env.DB, auth.conta.id, id, validaApelido(corpo?.apelido), agora);
+  // A licença que acabou de sair leva o que a conta pagou até aqui: o pedido "liberar na máquina" fecha no primeiro
+  // vínculo e também quando a máquina já vinculada só renova (a pessoa comprou um add-on depois de vincular).
+  await fecharPedidosDeLiberar(env.DB, auth.conta.id, agora);
   if (d.acao === "vincular") {
-    await fecharPedidosDeLiberar(env.DB, auth.conta.id, agora);
     await auditar(env.DB, auth.conta.email, "maquina.vinculada", auth.conta.id, `${id} · ${validaApelido(corpo?.apelido) ?? "-"}`, agora);
   }
   return emitida(auth, env, arquivo);
@@ -89,7 +93,10 @@ export async function postRenovarLicenca(auth: Autenticado, env: Env, id: string
   if (!cabeNoLimite(daConta.map(posicao), id, limite)) return json({ erro: semExtra(env, limite), semExtra: true, limite }, 409);
   const arquivo = await assinar(auth, env, id, agoraMs);
   if (arquivo === null) return json({ erro: DESLIGADA }, 503);
-  await vincularMaquina(env.DB, auth.conta.id, id, null, agoraIso(agoraMs));
+  const agora = agoraIso(agoraMs);
+  await vincularMaquina(env.DB, auth.conta.id, id, null, agora);
+  // A renovação entrega à máquina o add-on pago depois do vínculo: o pedido "liberar na máquina" não espera o admin.
+  await fecharPedidosDeLiberar(env.DB, auth.conta.id, agora);
   return emitida(auth, env, arquivo);
 }
 

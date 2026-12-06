@@ -124,6 +124,8 @@ export interface PickerInit {
   reliefShortcuts: string[];
   /** O que o seletor esconde por capacidade (Capabilities): sem `atalhosMesa`, o botão de atalho de cada linha e o do alívio na mesa. */
   caps: Pick<Capabilities, "atalhosMesa" | "semaforoNaBarra">;
+  /** O cartão de login diz que conta nova começa com 3 dias de teste do Pro (não no app de um produto nem no de máquina fixa). */
+  testeDoPro: boolean;
   /** Caixinha "abrir direto": marcada = sem a abertura animada. */
   /** Apelidos das máquinas (host → nome mostrado). */
   names: Record<string, string>;
