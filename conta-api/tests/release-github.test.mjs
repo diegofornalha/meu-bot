@@ -107,6 +107,27 @@ test("downloadDoApp: o estável lê /releases/latest e o de teste /releases, cad
   assert.equal(await downloadDoApp(appDoSite("meu-bot-staging"), async () => { throw new Error("rede"); }), null);
 });
 
+test("downloadDoApp: estável que ainda não saiu baixa o arquivo do app de teste (o .dmg antes do .zip); GitHub fora não cai no de teste", async () => {
+  const deTeste = [{ published_at: "2026-12-06T00:00:00Z", assets: [asset("meu-bot-compartilhado-staging-1.4.0-staging.9-arm64.zip"), asset("meu-bot-compartilhado-staging-1.4.0-staging.9-arm64.dmg"), asset("meu-bot-compartilhado-staging-1.4.0-staging.9-x64-setup.exe")] }];
+  const github = (latest) => { const pedidos = []; return { pedidos, buscar: async (u) => { pedidos.push(u); return u.endsWith("/latest") ? latest : { ok: true, status: 200, json: async () => deTeste }; } }; };
+  // Repositório sem release estável nenhuma: /releases/latest responde 404.
+  const sem = github({ ok: false, status: 404, json: async () => ({ message: "Not Found" }) });
+  const d = await downloadDoApp(appDoSite("meu-bot-compartilhado"), sem.buscar);
+  assert.equal(d.nome, "meu-bot-compartilhado-staging-1.4.0-staging.9-arm64.dmg");
+  assert.deepEqual(sem.pedidos, ["https://api.github.com/repos/diegofornalha/meu-bot-compartilhado-app/releases/latest", "https://api.github.com/repos/diegofornalha/meu-bot-compartilhado-app/releases?per_page=30"]);
+  // A estável existe mas não traz o app: também o de teste.
+  const outra = github({ ok: true, status: 200, json: async () => ({ assets: [asset("outro-1.0.0-arm64.zip")] }) });
+  assert.equal((await downloadDoApp(appDoSite("meu-bot-compartilhado"), outra.buscar)).versao, "1.4.0-staging.9");
+  // A estável saiu: é ela, sem perguntar pelo de teste.
+  const saiu = github({ ok: true, status: 200, json: async () => ({ assets: [asset("meu-bot-compartilhado-1.4.0-arm64.dmg")] }) });
+  assert.equal((await downloadDoApp(appDoSite("meu-bot-compartilhado"), saiu.buscar)).nome, "meu-bot-compartilhado-1.4.0-arm64.dmg");
+  assert.equal(saiu.pedidos.length, 1);
+  // GitHub fora (limite de pedidos, 5xx): null, sem trocar a estável pela de teste.
+  const fora = github({ ok: false, status: 403, json: async () => ({}) });
+  assert.equal(await downloadDoApp(appDoSite("meu-bot-compartilhado"), fora.buscar), null);
+  assert.equal(fora.pedidos.length, 1);
+});
+
 test("Windows por app: o instalador é <app>-<versão>-x64-setup.exe; o estável sem Windows oferece o do app de teste", async () => {
   const { appDoSite, appDoWindows, escolherWindows, downloadWindowsDoApp, APPS_DO_SITE } = await import("../dist/release-github.js");
   const teste = appDoSite("meu-bot-staging"), estavel = appDoSite("meu-bot"), video = appDoSite("meu-bot-video-staging");

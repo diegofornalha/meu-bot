@@ -614,14 +614,16 @@ export const argsReleaseDerivado = ({ tag, repo, arquivos, titulo, notasArquivo,
   ["release", "create", tag, ...arquivos, "-R", repo, "--title", titulo, "--notes-file", notasArquivo, estavel ? "--latest" : "--prerelease", "--target", commitDerivado];
 
 /**
- * Os arquivos da release de um derivado numa versão, pelo nome (sem pasta): o zip do Mac, o instalador do Windows quando
- * a ficha diz `windows` (o nome que o atualizador do Windows procura: `assetName`, updater-core.ts) e a assinatura de
- * cada um. `lista` é a ordem em que vão para o `gh release create`.
+ * Os arquivos da release de um derivado numa versão, pelo nome (sem pasta): o zip do Mac (o do atualizador) e a
+ * assinatura dele, o instalador .dmg do Mac (o que o site entrega em /download/<app>, como o do meu-bot; sem .sig, o
+ * atualizador não o usa), e o instalador do Windows quando a ficha diz `windows` (o nome que o atualizador do Windows
+ * procura: `assetName`, updater-core.ts) com a assinatura dele. `lista` é a ordem em que vão para o `gh release create`.
  */
 export function arquivosDoDerivado({ nome, versao, arch, windows }) {
   const zip = `${nome}-${versao}-${arch}.zip`;
+  const dmg = `${nome}-${versao}-${arch}.dmg`;
   const exe = windows ? `${nome}-${versao}-x64-setup.exe` : null;
-  return { zip, exe, lista: [zip, `${zip}.sig`, ...(exe === null ? [] : [exe, `${exe}.sig`])] };
+  return { zip, dmg, exe, lista: [zip, `${zip}.sig`, dmg, ...(exe === null ? [] : [exe, `${exe}.sig`])] };
 }
 /** Os comandos (node …) que geram o instalador do Windows de um derivado, na ordem: empacotar, fuses, instalador. */
 export const passosWindowsDoDerivado = ({ pasta, versao }) => [

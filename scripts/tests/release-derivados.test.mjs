@@ -102,13 +102,13 @@ test("arquivos da release de um derivado: zip e .sig; com windows, o instalador 
   const { assetName } = createRequire(import.meta.url)("../../dist/main/atualizacao/updater-core.js");
   const { nomeDoInstalador } = await import("../instalador-win.mjs");
   const base = { nome: "meu-bot-vendas-staging", versao: "1.2.3-staging.9", arch: "arm64" };
-  assert.deepEqual(arquivosDoDerivado({ ...base, windows: false }), { zip: "meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip", exe: null, lista: ["meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip", "meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip.sig"] });
+  assert.deepEqual(arquivosDoDerivado({ ...base, windows: false }), { zip: "meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip", dmg: "meu-bot-vendas-staging-1.2.3-staging.9-arm64.dmg", exe: null, lista: ["meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip", "meu-bot-vendas-staging-1.2.3-staging.9-arm64.zip.sig", "meu-bot-vendas-staging-1.2.3-staging.9-arm64.dmg"] });
   const w = arquivosDoDerivado({ ...base, windows: true });
   assert.equal(w.exe, "meu-bot-vendas-staging-1.2.3-staging.9-x64-setup.exe");
   assert.equal(w.exe, assetName(base.nome, base.versao, "x64", "win32"), "o nome que o atualizador do Windows procura");
   assert.equal(w.exe, nomeDoInstalador(base.nome, base.versao), "o nome que o instalador-win.mjs grava");
   assert.equal(w.zip, assetName(base.nome, base.versao, "arm64", "darwin"), "o nome que o atualizador do Mac procura");
-  assert.deepEqual(w.lista, [w.zip, `${w.zip}.sig`, w.exe, `${w.exe}.sig`]);
+  assert.deepEqual(w.lista, [w.zip, `${w.zip}.sig`, w.dmg, w.exe, `${w.exe}.sig`], "o .dmg vai sem .sig: é o instalador do site, não o arquivo do atualizador");
   // O instalador: empacotar, fuses e instalador, os três para o mesmo derivado, na versão da release, em win32.
   const passos = passosWindowsDoDerivado({ pasta: "/tmp/d", versao: base.versao });
   assert.deepEqual(passos.map((p) => p[0]), ["scripts/package.mjs", "scripts/fuses.mjs", "scripts/instalador-win.mjs"]);
