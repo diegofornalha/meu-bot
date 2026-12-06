@@ -110,7 +110,7 @@ const ouvintesSaida = new Set<() => void>();
 export function aoSair(cb: () => void): void { ouvintesSaida.add(cb); }
 const saiu = (): void => { for (const cb of ouvintesSaida) { try { cb(); } catch (e) { log(`[conta] ao sair: ${e instanceof Error ? e.message : String(e)}`); } } };
 const ouvintesEntrada = new Set<() => void>();
-/** Quem quer saber quando o login conclui (a sessão acabou de ser gravada): um app soEsteMac abre a janela de Este Mac. */
+/** Quem quer saber quando o login conclui (a sessão acabou de ser gravada): um app de uma máquina só (soEsteMac ou maquinaFixa) abre a janela dela. */
 export function aoEntrar(cb: () => void): void { ouvintesEntrada.add(cb); }
 const entrou = (): void => { for (const cb of ouvintesEntrada) { try { cb(); } catch (e) { log(`[conta] ao entrar: ${e instanceof Error ? e.message : String(e)}`); } } };
 const ouvintesRetorno = new Set<() => void>();

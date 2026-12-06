@@ -244,7 +244,7 @@ test("ficha de derivado: maquinaFixa é o alias da máquina em que o app abre di
     for (const plataforma of ["darwin", "win32"]) assert.equal(capsFor("derivado", "1.0.0", plataforma).maquinaFixa, "meu-box-compartilhado", plataforma);
   } finally { registrarDerivado(null); }
   assert.equal(capsFor("client", "1.0.0", "darwin").maquinaFixa, null);
-  for (const ruim of ["", "local", "com espaço", "-comeca-com-hifen", "a".repeat(64), "curinga*", 7, true, {}]) assert.match(erro({ ...FICHA, maquinaFixa: ruim }), /^maquinaFixa: null ou o alias/, String(ruim));
+  for (const ruim of ["", "local", "com espaço", "-comeca-com-hifen", "a".repeat(64), "curinga*", "suporte-maria-a1b2", 7, true, {}]) assert.match(erro({ ...FICHA, maquinaFixa: ruim }), /^maquinaFixa: null ou o alias/, String(ruim));
   assert.match(erro({ ...FICHA, maquinaFixa: "meu-box-compartilhado", soEsteMac: true }), /^maquinaFixa: não combina com soEsteMac/);
   // O app estável do mesmo produto abre na mesma máquina.
   const { fichaEstavelDe } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");

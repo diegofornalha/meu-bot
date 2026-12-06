@@ -628,11 +628,11 @@ export function showPicker(opts: { error?: string; preselect?: string } = {}): v
 }
 
 /**
- * App sem lista de máquinas (caps.soEsteMac): abre (ou foca) a janela de Este Mac e fecha o seletor, que nesse app só
- * existe para o login. Abrir antes de fechar: fora do macOS, fechar a última janela encerraria o app.
+ * App sem lista de máquinas (caps.soEsteMac ou caps.maquinaFixa): abre (ou foca) a janela da máquina dele e fecha o
+ * seletor, que nesse app só existe para o login. Abrir antes de fechar: fora do macOS, fechar a última janela
+ * encerraria o app. `abrirEsteMac` é o atalho para a máquina local.
  */
 export function abrirEsteMac(origem: OpenOrigin = "picker"): void { abrirMaquinaUnica(LOCAL_HOST, origem); }
-/** O mesmo para a máquina única do app, seja Este Mac ou a máquina fixa da ficha (caps.maquinaFixa). */
 export function abrirMaquinaUnica(host: string, origem: OpenOrigin = "picker"): void {
   setLastHost(host);
   lastError = null;
@@ -642,8 +642,9 @@ export function abrirMaquinaUnica(host: string, origem: OpenOrigin = "picker"): 
 }
 /**
  * Abertura sem máquina escolhida (Dock, menu, segunda instância, o "seletor" pedido pela janela): o seletor de
- * sempre; num app soEsteMac, direto a janela de Este Mac com a conta entrada, ou o seletor, que sem sessão só mostra o
- * cartão de login (a lista nunca aparece: quando o login conclui, o main chama abrirEsteMac).
+ * sempre; num app de uma máquina só (soEsteMac ou maquinaFixa), direto a janela dela com a conta entrada, ou o
+ * seletor, que sem sessão só mostra o cartão de login (a lista nunca aparece: quando o login conclui, o main volta
+ * aqui). No computador sem o acesso à máquina fixa, o seletor abre só com o aviso.
  */
 export function mostrarSeletorOuEsteMac(opts: { error?: string; preselect?: string } = {}): void {
   const a = aberturaDoApp(null);

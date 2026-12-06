@@ -87,4 +87,10 @@ test("menu do app de uma máquina só: o item do seletor vira o da janela dela",
   assert.equal(rotuloDaMaquinaUnica({ soEsteMac: true, hostLocal: false, maquinaFixa: null }), null, "no Windows o soEsteMac cai no seletor");
   assert.equal(rotuloDaMaquinaUnica({ soEsteMac: false, hostLocal: false, maquinaFixa: "meu-box-compartilhado" }), "Abrir a janela da máquina");
   assert.equal(rotuloDaMaquinaUnica({ soEsteMac: false, hostLocal: true }), null);
+  // A mesma máquina vale para o controle externo: ele não abre outra.
+  const { maquinaUnicaDoApp } = createRequire(import.meta.url)("../../dist/main/maquina/so-este-mac-core.js");
+  assert.equal(maquinaUnicaDoApp({ soEsteMac: false, hostLocal: true, hostLocalNome: "local", maquinaFixa: "meu-box-compartilhado" }), "meu-box-compartilhado");
+  assert.equal(maquinaUnicaDoApp({ soEsteMac: true, hostLocal: true, hostLocalNome: "local", maquinaFixa: null }), "local");
+  assert.equal(maquinaUnicaDoApp({ soEsteMac: true, hostLocal: false, hostLocalNome: "local" }), null);
+  assert.equal(maquinaUnicaDoApp({ soEsteMac: false, hostLocal: true, hostLocalNome: "local" }), null);
 });

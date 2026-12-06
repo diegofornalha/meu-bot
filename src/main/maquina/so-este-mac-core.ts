@@ -62,6 +62,13 @@ export function hostsDoSeletor(hosts: readonly string[], i: { soEsteMac: boolean
   return i.soEsteMac && i.hostLocal ? hosts.filter((h) => h === i.hostLocalNome) : [...hosts];
 }
 
+/** A máquina única do app (Este Mac num soEsteMac com host local, ou a fixa da ficha); null = o app tem lista de máquinas. */
+export function maquinaUnicaDoApp(i: { soEsteMac: boolean; hostLocal: boolean; hostLocalNome: string; maquinaFixa?: string | null }): string | null {
+  const fixa = i.maquinaFixa ?? null;
+  if (fixa !== null) return fixa;
+  return i.soEsteMac && i.hostLocal ? i.hostLocalNome : null;
+}
+
 /** O app abre numa máquina só (Este Mac ou a fixa): o menu oferece "abrir a janela dela" no lugar do seletor. */
 export function rotuloDaMaquinaUnica(i: { soEsteMac: boolean; hostLocal: boolean; maquinaFixa?: string | null }): string | null {
   if ((i.maquinaFixa ?? null) !== null) return "Abrir a janela da máquina";

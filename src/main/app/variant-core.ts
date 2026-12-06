@@ -196,6 +196,8 @@ export const produtosDoCore = (): readonly Produto[] => PRODUTOS.filter((p) => !
 
 /** Campos que a ficha de um derivado aceita; qualquer outro é erro (um nome trocado não pode passar calado). */
 /** Alias de máquina como o ~/.ssh/config aceita num Host sem curinga. */
+/** O alias que o suporte cria (`isSupportAlias`, suporte/support-code.ts): o seletor não o lista, e a ficha não o aceita. */
+const ALIAS_DE_SUPORTE_RE = /^suporte-[a-z0-9-]+-[0-9a-f]{4}$/;
 const MAQUINA_FIXA_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "maquinaFixa", "modulos", "inspector", "extensao", "addon", "descricao", "releases", "windows", "estavel"] as const;
 /**
@@ -307,7 +309,7 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   if (typeof soEsteMac !== "boolean") return nao("soEsteMac: true ou false");
   // A máquina fixa é um alias do ~/.ssh/config (o mesmo formato que o seletor lista); "local" é o Este Mac, que é o soEsteMac.
   const maquinaFixa = o.maquinaFixa ?? null;
-  if (maquinaFixa !== null && (typeof maquinaFixa !== "string" || !MAQUINA_FIXA_RE.test(maquinaFixa) || maquinaFixa === "local")) return nao("maquinaFixa: null ou o alias da máquina no ~/.ssh/config (letras, dígitos, ponto, hífen e sublinhado, até 63)");
+  if (maquinaFixa !== null && (typeof maquinaFixa !== "string" || !MAQUINA_FIXA_RE.test(maquinaFixa) || maquinaFixa === "local" || ALIAS_DE_SUPORTE_RE.test(maquinaFixa))) return nao("maquinaFixa: null ou o alias da máquina no ~/.ssh/config (letras, dígitos, ponto, hífen e sublinhado, até 63; nunca um alias de suporte)");
   if (maquinaFixa !== null && soEsteMac) return nao("maquinaFixa: não combina com soEsteMac (o app abre direto numa máquina só: Este Mac ou a fixa)");
   const modulos = o.modulos ?? null;
   if (modulos !== null && (typeof modulos !== "string" || !PRODUTO_MODULOS_RE.test(modulos))) return nao("modulos: null ou o nome do produto de módulos (meu-bot-<nome>)");

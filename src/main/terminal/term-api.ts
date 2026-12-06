@@ -44,7 +44,8 @@ import { controlDir } from "../app/control-dir";
 import { allMainWindows, broadcast, hostOfWindow, lastFocusedWindow, openMainWindow, sendWhenLoaded, windowForHost } from "../app/windows";
 import { setLastHost, settingsView, updateSettings } from "../app/settings";
 import { isTheme } from "../app/settings-normalize";
-import { appTitle, produto } from "../app/variant";
+import { appTitle, caps, produto } from "../app/variant";
+import { maquinaUnicaDoApp } from "../maquina/so-este-mac-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { listSshHosts } from "../maquina/sshConfig";
 import { PAGINAS_APP } from "../controle-remoto/controle-remoto-core";
@@ -191,6 +192,9 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     case "/janela": {
       const host = typeof b.maquina === "string" ? b.maquina : "";
       if (host !== LOCAL_HOST && !listSshHosts().includes(host)) throw new Error(`a máquina "${host}" não está no ~/.ssh/config (use "local" para este Mac); veja /app`);
+      // App de uma máquina só (ficha com soEsteMac ou maquinaFixa): o controle externo também não abre outra.
+      const unica = maquinaUnicaDoApp({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, hostLocalNome: LOCAL_HOST, maquinaFixa: caps().maquinaFixa });
+      if (unica !== null && host !== unica) throw new Error(`este app só abre a máquina "${unica}"`);
       setLastHost(host);
       const existia = windowForHost(host) !== undefined;
       openMainWindow(host, "menu");
