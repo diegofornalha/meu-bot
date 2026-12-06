@@ -331,6 +331,10 @@ test("site: /meu-bot é a página de download do meu-bot; /baixar leva a ela com
     assert.equal(p.status, 200);
     assert.equal(p.corpo, readFileSync(new URL("../public/site/baixar.html", import.meta.url), "utf8"), "é o arquivo do repositório, sem reescrita");
     assert.ok(p.corpo.includes('<link rel="canonical" href="https://agentesgrok.com/meu-bot">'));
+    // Mac ou Windows, como nas páginas dos outros apps: no Windows, a versão de teste, dita como tal.
+    assert.ok(p.corpo.includes('data-plataformas>') && p.corpo.includes('data-ev="baixar_mac" data-origem="baixar" data-plataforma="mac"'));
+    assert.ok(p.corpo.includes('href="/download/meu-bot/windows" data-ev="baixar_app" data-app="meu-bot-staging" data-plataforma="windows"'));
+    assert.ok(p.corpo.includes('data-download="/download/meu-bot/windows.json"') && p.corpo.includes("o que existe hoje é a <strong>versão de teste</strong>, o meu-bot-staging"));
     const velho = await pedir(canal, "/baixar?utm_source=celular");
     assert.equal(velho.status, 301);
     assert.match(velho.cabecalhos.location, /\/meu-bot\?utm_source=celular$/);
