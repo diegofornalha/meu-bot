@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
   <!-- style-src 'unsafe-inline' só por causa do xterm.js, que injeta <style> para o renderer DOM (e volta a ele se o WebGL cair). Scripts seguem 'self'. -->
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>meu-bot</title>
@@ -243,6 +243,15 @@
               <span class="spacer"></span>
               <button type="button" id="tw-start" class="btn tut-start">Iniciar tour</button>
             </div>
+          </div>
+        </section>
+        <!-- Vídeo do tour: roda sozinho assim que o tour começa; o passo "1 de 4" só aparece quando ele termina ou a pessoa pula. -->
+        <section id="tour-video" class="tour-video" hidden aria-label="Vídeo do tour">
+          <video id="tv-video" src="tour.mp4" muted playsinline preload="none" tabindex="-1"></video>
+          <div class="tv-actions">
+            <span class="tv-texto">Veja primeiro como é. Quando o vídeo acabar, é a sua vez.</span>
+            <span class="spacer"></span>
+            <button type="button" id="tv-skip" class="btn btn-ghost btn-small" title="Fecha o vídeo e vai direto ao primeiro passo do tour">Pular vídeo</button>
           </div>
         </section>
         <section id="onboard" class="onboard" hidden aria-live="polite">

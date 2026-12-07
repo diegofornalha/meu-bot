@@ -106,19 +106,33 @@ test("escolha de IA: com o modo grátis, \"Não tenho nenhuma\" promete instalar
 import { tourNaTela, telaInicialDoTour } from "../../dist/renderer/lib/onboarding.js";
 
 test("tour na tela inicial: cartão, mascotes e convite aparecem quando há o que mostrar", () => {
-  assert.deepEqual(tourNaTela({ cartao: true, mascotes: 5, convite: false, paginaNaFrente: false }), { cartao: true, mascotes: true, convite: false });
-  assert.deepEqual(tourNaTela({ cartao: false, mascotes: 0, convite: true, paginaNaFrente: false }), { cartao: false, mascotes: false, convite: true });
-  assert.deepEqual(tourNaTela({ cartao: false, mascotes: 0, convite: false, paginaNaFrente: false }), { cartao: false, mascotes: false, convite: false });
+  assert.deepEqual(tourNaTela({ cartao: true, mascotes: 5, convite: false, paginaNaFrente: false }), { cartao: true, mascotes: true, convite: false, video: false });
+  assert.deepEqual(tourNaTela({ cartao: false, mascotes: 0, convite: true, paginaNaFrente: false }), { cartao: false, mascotes: false, convite: true, video: false });
+  assert.deepEqual(tourNaTela({ cartao: false, mascotes: 0, convite: false, paginaNaFrente: false }), { cartao: false, mascotes: false, convite: false, video: false });
 });
 
 test("página na frente (Tutoriais, Módulos…): nada do tour aparece por cima dela, e volta quando ela sai", () => {
   const aberto = { cartao: true, mascotes: 5, convite: true };
-  assert.deepEqual(tourNaTela({ ...aberto, paginaNaFrente: true }), { cartao: false, mascotes: false, convite: false });
-  assert.deepEqual(tourNaTela({ ...aberto, paginaNaFrente: false }), { cartao: true, mascotes: true, convite: true });
+  assert.deepEqual(tourNaTela({ ...aberto, paginaNaFrente: true }), { cartao: false, mascotes: false, convite: false, video: false });
+  assert.deepEqual(tourNaTela({ ...aberto, paginaNaFrente: false }), { cartao: true, mascotes: true, convite: true, video: false });
 });
 
 test("sem conversa, a última página só toma a frente quando o tour e o convite estão fechados", () => {
   assert.equal(telaInicialDoTour({ cartao: false, convite: false }), false);
   assert.equal(telaInicialDoTour({ cartao: true, convite: false }), true);
   assert.equal(telaInicialDoTour({ cartao: false, convite: true }), true);
+});
+
+import { tourComecaPeloVideo } from "../../dist/renderer/lib/onboarding.js";
+test("vídeo do tour: roda antes do primeiro passo, no lugar do cartão, e some com uma página na frente", () => {
+  // Com o vídeo na tela não há cartão nem mascotes, mesmo que reste a despedida de um tour anterior.
+  assert.deepEqual(tourNaTela({ cartao: true, mascotes: 5, convite: false, paginaNaFrente: false, video: true }), { cartao: false, mascotes: false, convite: false, video: true });
+  assert.deepEqual(tourNaTela({ cartao: false, mascotes: 0, convite: false, paginaNaFrente: true, video: true }), { cartao: false, mascotes: false, convite: false, video: false });
+  // Sem vídeo, tudo como antes.
+  assert.deepEqual(tourNaTela({ cartao: true, mascotes: 5, convite: false, paginaNaFrente: false }), { cartao: true, mascotes: true, convite: false, video: false });
+  // A tela inicial é do vídeo enquanto ele roda: a última página aberta não toma a frente.
+  assert.equal(telaInicialDoTour({ cartao: false, convite: false, video: true }), true);
+  // Quem pediu menos movimento no sistema vai direto ao primeiro passo.
+  assert.equal(tourComecaPeloVideo({ menosMovimento: false }), true);
+  assert.equal(tourComecaPeloVideo({ menosMovimento: true }), false);
 });
