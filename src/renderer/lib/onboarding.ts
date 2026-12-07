@@ -55,15 +55,22 @@ export const FINAL_MESSAGE = { title: "Isso é tudo", text: "Fim do tour. Agora 
 /**
  * O que do tour fica na tela: o cartão (passo atual ou despedida), os mascotes e o convite ("Vamos fazer um tour", ou a
  * pergunta da assinatura de IA). Com uma página na frente (Tutoriais, Módulos, Navegador…) nenhum deles aparece: moram
- * na tela inicial e voltam quando a página sai da frente.
+ * na tela inicial e voltam quando a página sai da frente. O mesmo vale para o vídeo do tour (`video`), que roda antes
+ * do primeiro passo: com ele na tela o cartão não aparece, mesmo que haja um (a despedida de um tour anterior).
  */
-export interface TourNaTela { cartao: boolean; mascotes: boolean; convite: boolean }
-export function tourNaTela(e: { cartao: boolean; mascotes: number; convite: boolean; paginaNaFrente: boolean }): TourNaTela {
+export interface TourNaTela { cartao: boolean; mascotes: boolean; convite: boolean; video: boolean }
+export function tourNaTela(e: { cartao: boolean; mascotes: number; convite: boolean; paginaNaFrente: boolean; video?: boolean }): TourNaTela {
   const livre = !e.paginaNaFrente;
-  return { cartao: e.cartao && livre, mascotes: e.mascotes > 0 && livre, convite: e.convite && livre };
+  const video = e.video === true;
+  return { cartao: e.cartao && livre && !video, mascotes: e.mascotes > 0 && livre && !video, convite: e.convite && livre, video: video && livre };
 }
-/** Sem conversa nenhuma, a última página aberta toma a frente, menos com o tour ou o convite abertos: a tela inicial é deles. */
-export const telaInicialDoTour = (e: { cartao: boolean; convite: boolean }): boolean => e.cartao || e.convite;
+/** Sem conversa nenhuma, a última página aberta toma a frente, menos com o tour, o convite ou o vídeo do tour abertos: a tela inicial é deles. */
+export const telaInicialDoTour = (e: { cartao: boolean; convite: boolean; video?: boolean }): boolean => e.cartao || e.convite || e.video === true;
+/**
+ * O tour começa pelo vídeo (26 s, sem som) que mostra as ações antes de pedi-las? Não para quem pediu menos movimento
+ * no sistema: aí o primeiro passo aparece direto, como antes.
+ */
+export const tourComecaPeloVideo = (e: { menosMovimento: boolean }): boolean => !e.menosMovimento;
 
 export interface OnboardState { step: number; armed: boolean }
 export const initialOnboardState = (): OnboardState => ({ step: 0, armed: false });

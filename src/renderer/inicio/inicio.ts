@@ -1,6 +1,6 @@
 import { byId as $, el } from "../lib/dom.js";
 import { planMascots } from "../lib/intro-mascots.js";
-import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, tourNaTela, telaInicialDoTour, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
+import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, tourNaTela, telaInicialDoTour, tourComecaPeloVideo, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { mountSnake } from "../snake.js";
 import type { Tab } from "../renderer.js";
@@ -64,11 +64,20 @@ let obMascots: SVGSVGElement[] = [];
  */
 let obCartao = false; // há o que mostrar no cartão
 let twAberto = false; // o convite do tour (ou a pergunta da assinatura de IA) está aberto
+let obVideo = false;  // o vídeo do tour está rodando: os passos só começam quando ele acaba ou a pessoa pula
+const tvEl = $<HTMLElement>("tour-video");
+const tvVideo = $<HTMLVideoElement>("tv-video");
 function pintarCartao(): void {
-  const v = tourNaTela({ cartao: obCartao, mascotes: obMascots.length, convite: twAberto, paginaNaFrente: ctx.pageActive !== null });
+  const v = tourNaTela({ cartao: obCartao, mascotes: obMascots.length, convite: twAberto, paginaNaFrente: ctx.pageActive !== null, video: obVideo });
   onboardEl.hidden = !v.cartao;
   obStage.hidden = !v.mascotes;
   $<HTMLElement>("tour-welcome").hidden = !v.convite;
+  // O vídeo roda sozinho enquanto está à vista e para quando uma página toma a frente (continua de onde parou na volta).
+  // Se não tocar (arquivo ilegível, decodificador ausente), o tour segue para o primeiro passo em vez de ficar numa tela parada.
+  const eraVisivel = !tvEl.hidden;
+  tvEl.hidden = !v.video;
+  if (v.video && !eraVisivel) void tvVideo.play().catch(() => { if (obVideo && !tvEl.hidden) fimDoVideo(); });
+  else if (!v.video && eraVisivel) tvVideo.pause();
 }
 
 /**
@@ -117,12 +126,12 @@ export function syncRest(): void {
   tabPlus.hidden = ctx.tabs.size > 0; // a aba "+" só existe quando não há aba de conversa
   // Com alguma aba de página aberta (Navegador, Tutoriais…) a cobrinha não aparece: a última página vem para a frente.
   // Com o tour ou o convite abertos, não: a tela inicial é onde eles aparecem.
-  if (ctx.tabs.size === 0 && ctx.pageActive === null && !ctx.splitOnAny() && !telaInicialDoTour({ cartao: obCartao, convite: twAberto })) {
+  if (ctx.tabs.size === 0 && ctx.pageActive === null && !ctx.splitOnAny() && !telaInicialDoTour({ cartao: obCartao, convite: twAberto, video: obVideo })) {
     const aberta = [...ctx.pages.values()].filter((p) => p.tabEl !== null && !ctx.ehVazia(p)).at(-1);
     if (aberta !== undefined) { ctx.activatePage(aberta); return; }
   }
   // App de página única: a cobrinha nunca aparece (a página única está sempre na frente).
-  const show = ctx.caps.paginaUnica === null && ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && !twAberto;
+  const show = ctx.caps.paginaUnica === null && ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && !twAberto && !obVideo;
   restEl.hidden = !show;
   ctx.newBtn.classList.toggle("shine", show);
   if (show) rest.start(); else rest.stop();
@@ -265,7 +274,29 @@ export async function restartTour(): Promise<void> {
   syncRest();
 }
 
+/**
+ * O tour começa pelo vídeo: ele roda sozinho, sem som, e só quando termina (ou a pessoa clica em "Pular vídeo") aparece
+ * o passo "1 de 4". Enquanto roda não há passo valendo (`onboard` fica null): abrir a lista ou a paleta não conta.
+ */
 function startOnboarding(): void {
+  if (!tourComecaPeloVideo({ menosMovimento: prefersReducedMotion })) { comecarPassos(); return; }
+  onboard = null;
+  paintOnboard(); // sem cartão e sem botão pulsando durante o vídeo
+  obSkip.hidden = false;
+  tvVideo.currentTime = 0;
+  if (obVideo) { void tvVideo.play().catch(() => undefined); return; } // "Começar" de novo com o vídeo na tela: volta ao início
+  obVideo = true;
+  pintarCartao();
+}
+/** O vídeo acabou, foi pulado ou não tocou: começa o primeiro passo. */
+function fimDoVideo(): void {
+  if (!obVideo) return;
+  obVideo = false;
+  pintarCartao();
+  comecarPassos();
+  syncRest();
+}
+function comecarPassos(): void {
   onboard = initialOnboardState();
   lastFeedback = undefined;
   paintOnboard();
@@ -285,9 +316,9 @@ async function finishOnboarding(how: "done" | "skipped"): Promise<void> {
   obTitle.textContent = msg.title;
   obText.textContent = msg.text;
   window.setTimeout(() => {
-    if (onboard !== null) return;
+    if (onboard !== null || obVideo) return; // um tour novo já começou (pelo vídeo ou pelos passos)
     void onboardLeave(how).then(() => {
-      if (onboard !== null) return;
+      if (onboard !== null || obVideo) return;
       obCartao = false; pintarCartao(); obSkip.hidden = false;
       // Concluiu: volta aos Tutoriais com o próximo (o WhatsApp, para quem começa do zero) em destaque.
       if (how === "done") { ctx.tutNext = true; ctx.openPage(ctx.tutoriaisPage); }
@@ -345,4 +376,7 @@ export function ligarInicio(): void {
   $<HTMLButtonElement>("tw-skip").addEventListener("click", () => closeTourWelcome(false));
   $<HTMLButtonElement>("tw-close").addEventListener("click", () => closeTourWelcome(false));
   obSkip.addEventListener("click", () => { void finishOnboarding("skipped"); });
+  $<HTMLButtonElement>("tv-skip").addEventListener("click", fimDoVideo);
+  tvVideo.addEventListener("ended", fimDoVideo);
+  tvVideo.addEventListener("error", fimDoVideo);
 }
