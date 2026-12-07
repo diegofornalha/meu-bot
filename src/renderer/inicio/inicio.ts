@@ -1,6 +1,6 @@
 import { byId as $, el } from "../lib/dom.js";
 import { planMascots } from "../lib/intro-mascots.js";
-import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, tourNaTela, telaInicialDoTour, tourComecaPeloVideo, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
+import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, tourNaTela, telaInicialDoTour, tourComecaPeloVideo, ondeOTourComeca, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { mountSnake } from "../snake.js";
 import type { Tab } from "../renderer.js";
@@ -178,7 +178,8 @@ export function showTourWelcome(): void {
 }
 function closeTourWelcome(start: boolean): void {
   twAberto = false; pintarCartao();
-  if (start) startOnboarding(); else void finishOnboarding("skipped");
+  // "Iniciar tour" com uma conversa já aberta: o tour começa numa conversa vazia, não por cima das mensagens.
+  if (start) void telaLimpaParaOTour().then(() => { startOnboarding(); syncRest(); }); else void finishOnboarding("skipped");
   syncRest();
 }
 
@@ -257,16 +258,25 @@ function twPrimary(): void {
   else if (twMode === "nenhuma") void closeAiChoice();
   else closeTourWelcome(true);
 }
-/** Começar/rever o tour a partir de Tutoriais ou da paleta: marca pendente e começa já. */
-export async function restartTour(): Promise<void> {
-  if (ctx.caps.paginaUnica !== null) return;
-  // O tour acontece fora das páginas: a que estiver na frente (pedido pela paleta com o Navegador aberto; os Tutoriais
-  // já se fecham sozinhos no "Começar") vai para trás, a aba continua aberta, e a frente fica com a última conversa ou,
-  // sem conversa nenhuma, com a tela inicial.
+/** Põe na frente a tela em que o tour começa (ondeOTourComeca): nada dele fica por cima das mensagens de uma conversa. */
+async function telaLimpaParaOTour(): Promise<void> {
+  const conversas = [...ctx.tabs.values()].map((t) => ({ id: t.id, vazia: t.messagesEl.querySelector(".msg") === null }));
+  const onde = ondeOTourComeca(conversas, ctx.pageActive === null ? ctx.active()?.id ?? null : null);
+  if (onde.tipo === "conversa") { if (ctx.pageActive !== null || ctx.active()?.id !== onde.id) ctx.activate(onde.id); return; }
+  // Um tour em andamento não conta esta conversa como o passo "Primeira conversa": ele vai recomeçar do início.
+  if (onde.tipo === "nova") { onboard = null; try { await ctx.newTab(); return; } catch { /* sem conversa nova (máquina fora): segue na tela que der */ } }
   if (ctx.pageActive !== null) {
     const conversa = [...ctx.tabs.keys()].at(-1);
     if (conversa !== undefined) ctx.activate(conversa); else { deactivatePage(); ctx.syncComposer(); ctx.renderSidebar(); }
   }
+}
+/** Começar/rever o tour a partir de Tutoriais ou da paleta: marca pendente e começa já. */
+export async function restartTour(): Promise<void> {
+  if (ctx.caps.paginaUnica !== null) return;
+  // O tour acontece fora das páginas: a que estiver na frente (pedido pela paleta com o Navegador aberto; os Tutoriais
+  // já se fecham sozinhos no "Começar") vai para trás, a aba continua aberta. E não fica por cima de uma conversa com
+  // mensagens: a frente fica com uma conversa vazia (nova, se não houver) ou, sem conversa nenhuma, com a tela inicial.
+  await telaLimpaParaOTour();
   // O convite (ou a pergunta da assinatura de IA, no staging) estava atrás da página: é ele que volta, não um tour novo.
   if (twAberto) { syncRest(); twStart.focus(); return; }
   try { ctx.applySettings(await window.meuBot.setSettings({ onboarding: "pending" })); } catch { /* segue mesmo assim */ }

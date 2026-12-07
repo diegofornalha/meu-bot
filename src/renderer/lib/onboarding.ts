@@ -67,6 +67,18 @@ export function tourNaTela(e: { cartao: boolean; mascotes: number; convite: bool
 /** Sem conversa nenhuma, a última página aberta toma a frente, menos com o tour, o convite ou o vídeo do tour abertos: a tela inicial é deles. */
 export const telaInicialDoTour = (e: { cartao: boolean; convite: boolean; video?: boolean }): boolean => e.cartao || e.convite || e.video === true;
 /**
+ * Em que tela o tour (vídeo, cartão e mascotes) começa. Ele mora na frente do painel das conversas: com uma conversa
+ * que já tem mensagens aberta, ficava por cima do texto dela. Então começa numa conversa vazia: a ativa, se estiver
+ * vazia; senão a vazia mais recente; sem nenhuma, uma conversa nova. Sem conversa alguma, a tela inicial, como sempre.
+ */
+export type OndeOTour = { tipo: "tela-inicial" } | { tipo: "conversa"; id: string } | { tipo: "nova" };
+export function ondeOTourComeca(conversas: readonly { id: string; vazia: boolean }[], ativa: string | null): OndeOTour {
+  if (conversas.length === 0) return { tipo: "tela-inicial" };
+  const vazias = conversas.filter((c) => c.vazia);
+  const escolhida = vazias.find((c) => c.id === ativa) ?? vazias.at(-1);
+  return escolhida === undefined ? { tipo: "nova" } : { tipo: "conversa", id: escolhida.id };
+}
+/**
  * O tour começa pelo vídeo (26 s, sem som) que mostra as ações antes de pedi-las? Não para quem pediu menos movimento
  * no sistema: aí o primeiro passo aparece direto, como antes.
  */
