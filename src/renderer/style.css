@@ -388,9 +388,14 @@ dialog details.group label > .row { align-items: center; }
 .onboard[hidden] { display: none; }
 /* Vídeo do tour: roda antes do passo "1 de 4", no lugar do cartão. Uma coluna, do Duo fechado ao Mac largo: a largura
    acompanha a janela e a altura do vídeo nunca passa do que sobra dela (o quadro é quase quadrado, 720 × 736). */
-.tour-video { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(560px, calc(100% - 32px)); max-height: calc(100% - 32px); display: flex; flex-direction: column; gap: 10px; padding: 12px; z-index: 6; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .18); }
+/* --tv-prop: a proporção do vídeo (largura / altura; o arquivo é 720 × 736). --tv-fora: o que a janela gasta em altura
+   fora do vídeo: o cartão (padding 24 + gap 10 + a linha do botão ~32), a folga de 32 em volta dele e a barra do topo
+   com as abas (~150). Mudou o vídeo ou o cartão, mude aqui: a largura e o aspect-ratio saem das duas. */
+.tour-video { --tv-prop: calc(720 / 736); --tv-fora: 250px; position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(560px, calc(100% - 32px), calc((100vh - var(--tv-fora)) * var(--tv-prop) + 26px)); min-width: 200px; display: flex; flex-direction: column; gap: 10px; padding: 12px; z-index: 6; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .18); }
 .tour-video[hidden] { display: none; }
-.tour-video video { display: block; width: 100%; min-height: 0; flex: 1 1 auto; max-height: calc(100vh - 220px); object-fit: contain; border-radius: 8px; background: #000; }
+/* O vídeo ocupa a largura do cartão na proporção dele: é o cartão que estreita quando a janela é baixa (a conta acima),
+   em vez de o vídeo ganhar faixas pretas dos lados. */
+.tour-video video { display: block; width: 100%; height: auto; aspect-ratio: var(--tv-prop); border-radius: 8px; background: transparent; }
 .tv-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .tv-texto { font-size: 13px; color: var(--muted); }
 .tv-actions .btn { flex: none; white-space: nowrap; }
