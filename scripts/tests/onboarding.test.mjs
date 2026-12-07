@@ -136,3 +136,15 @@ test("vídeo do tour: roda antes do primeiro passo, no lugar do cartão, e some 
   assert.equal(tourComecaPeloVideo({ menosMovimento: false }), true);
   assert.equal(tourComecaPeloVideo({ menosMovimento: true }), false);
 });
+
+import { ondeOTourComeca } from "../../dist/renderer/lib/onboarding.js";
+test("onde o tour começa: nunca por cima de uma conversa com mensagens", () => {
+  assert.deepEqual(ondeOTourComeca([], null), { tipo: "tela-inicial" });
+  // Só conversas com mensagens: abre uma nova.
+  assert.deepEqual(ondeOTourComeca([{ id: "a", vazia: false }, { id: "b", vazia: false }], "b"), { tipo: "nova" });
+  // A ativa está vazia: é nela, sem criar outra.
+  assert.deepEqual(ondeOTourComeca([{ id: "a", vazia: true }, { id: "b", vazia: true }], "a"), { tipo: "conversa", id: "a" });
+  // Há uma vazia que não é a ativa (ou há uma página na frente): a vazia mais recente, em vez de mais uma conversa.
+  assert.deepEqual(ondeOTourComeca([{ id: "a", vazia: true }, { id: "b", vazia: false }], "b"), { tipo: "conversa", id: "a" });
+  assert.deepEqual(ondeOTourComeca([{ id: "a", vazia: true }, { id: "b", vazia: true }], null), { tipo: "conversa", id: "b" });
+});
