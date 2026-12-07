@@ -2,6 +2,7 @@ import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent }
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
 import { avisoSemConta, estadoTexto, eventoTexto, nomeConta, sairEConferir, usoTexto } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
+import { contaDoClaudeTravada } from "../lib/pagina-unica.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
@@ -168,7 +169,8 @@ function paintClaudeLine(): void {
     clLineBtn.hidden = true;
     return;
   }
-  clLineBtn.hidden = false;
+  // Máquina do produto (app que abre direto nela): logada, a linha não oferece "sair".
+  clLineBtn.hidden = clAuth.loggedIn && contaDoClaudeTravada(ctx.caps);
   clLine.title = "Conta do Claude Code nesta máquina";
   clLineText.textContent = clAuth.loggedIn ? `Claude Code · ${clAuth.email ?? "logado"}` : "Claude Code · deslogado";
   clLineBtn.textContent = clAuth.loggedIn ? "sair" : "entrar";
@@ -410,6 +412,7 @@ export function ligarContasAgente(): void {
   clLineBtn.addEventListener("click", (ev) => {
     ev.stopPropagation(); // o botão sair/entrar não abre o guia
     if (clAuth !== null && clAuth.loggedIn) {
+      if (contaDoClaudeTravada(ctx.caps)) return;
       if (!window.confirm(`Sair da conta ${clAuth.email ?? "do Claude Code"} nesta máquina? O agente para de responder pelo Claude até entrar de novo.`)) return;
       void logoutClaude(true);
       return;

@@ -1,4 +1,5 @@
 import { byId as $, el } from "../lib/dom.js";
+import { contaDoClaudeTravada } from "../lib/pagina-unica.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { contagemDoTour, parseTutMemory, type TutorialState, TUTORIAIS, tutorialKnown, type Tutorial, tutorialState, visibleTutorials, tutoriaisDoApp, dicaResetTotal, parseTutPulados, sidebarBadge, type GuideFlags, emptyFlags, type GuideFlagName, type GuideTarget, guideView, guideTabTitle, GUIDE_ACTION_LABEL, type GuideContext, planoResetTotal, desfazerTodos, recadoResetTotal } from "../lib/tutoriais.js";
@@ -356,7 +357,9 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
       const row = el("div", "guide-note");
       const swap = el("button", "btn btn-ghost btn-small", "Sair e entrar com outra conta"); swap.type = "button";
       swap.addEventListener("click", () => ctx.armConfirm(swap, "Confirmar? o agente para até entrar de novo", () => { void ctx.logoutClaude(true); }));
-      row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}. `, swap);
+      // Máquina do produto: a conta é de todos que usam o app, e ninguém sai dela por aqui.
+      if (contaDoClaudeTravada(ctx.caps)) row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}.`);
+      else row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}. `, swap);
       manage.append(row);
       panel.append(manage);
     } else if (t.id === "contas-claude") {
@@ -375,7 +378,7 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
     }
   }
   // Concluído: o mesmo "Refazer do zero" dos cartões arquivados, aqui no fim do guia (dois cliques).
-  if (view.finished && t.reset !== undefined && ctx.caps.install) {
+  if (view.finished && t.reset !== undefined && ctx.caps.install && !(t.id === "claude-login" && contaDoClaudeTravada(ctx.caps))) {
     const foot = el("div", "tut-reset guide-reset");
     const btn = el("button", "btn btn-ghost btn-small", tutResetting === t.id ? "Desfazendo…" : "Refazer do zero"); btn.type = "button"; btn.disabled = tutResetting !== null;
     btn.title = `Desfaz: ${t.reset.what}. Depois o tutorial volta ao passo 1.`;
