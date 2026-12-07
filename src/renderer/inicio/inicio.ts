@@ -289,6 +289,9 @@ export async function restartTour(): Promise<void> {
  * o passo "1 de 4". Enquanto roda não há passo valendo (`onboard` fica null): abrir a lista ou a paleta não conta.
  */
 function startOnboarding(): void {
+  // Duo fechado (janela de uma coluna): a lista ocupa a tela inteira e o tour ficava atrás dela, invisível. Ele começa
+  // com a lista fora da tela; o primeiro passo é justamente abri-la.
+  ctx.fecharListaNoDuo();
   if (!tourComecaPeloVideo({ menosMovimento: prefersReducedMotion })) { comecarPassos(); return; }
   onboard = null;
   paintOnboard(); // sem cartão e sem botão pulsando durante o vídeo
