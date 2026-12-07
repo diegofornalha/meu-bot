@@ -204,7 +204,7 @@ function armarSilencio(): void {
   }, SILENCIO_MS);
 }
 function mostrar(e: EventoDepuracao): void {
-  if (!ligado || !faixaLigada()) return;
+  if (!ligado || !faixaLigada() || e.origem === "tela") return; // o que a pessoa faz não é ação do agente: fica só na faixa
   // É do real (ação com lugar na página, ou qualquer log com ele em cena): marcas e lista só com o real fora de cena.
   // A ação do real mexe na página: as marcas daquela aba deixam de valer, mesmo sem aparecer agora.
   if (realEmCena() || pontoReal(e.ponto) !== null) { if (e.origem === "navegador" && !NAO_MEXE.has(e.rota)) esquecer(e.aba ?? null); else if (e.rota === "/ler" && e.ok && e.marcas !== undefined) marcar(e.marcas); return; }
