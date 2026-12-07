@@ -44,10 +44,13 @@ const enxugar = (s: string): string => s.replace(/\s+/g, " ").trim().replace(EMA
 /**
  * O nome do controle que a pessoa clicou, para o fluxo de depuração: o rótulo (aria-label, o texto, o title) cortado
  * em 60 e sem e-mail; sem rótulo, o id ou a tag. Dentro de uma mensagem da conversa não se lê texto nenhum: só "link
- * na conversa" ou "controle na conversa" (o conteúdo da conversa não vai para o log).
+ * na conversa" ou "controle na conversa" (o conteúdo da conversa não vai para o log). Numa lista com conteúdo da pessoa
+ * (`naLista`: as conversas da lateral, as abas, o acervo, a paleta) também não: só "item de #<lista>", com o id do
+ * controle quando ele tem um.
  */
-export function rotuloDoControle(c: { tag: string; id: string; aria: string | null; titulo: string | null; texto: string; naConversa: boolean }): string {
+export function rotuloDoControle(c: { tag: string; id: string; aria: string | null; titulo: string | null; texto: string; naConversa: boolean; naLista?: string | null }): string {
   if (c.naConversa) return c.tag === "a" ? "link na conversa" : "controle na conversa";
+  if (c.naLista !== undefined && c.naLista !== null) return `item de #${c.naLista}${c.id !== "" ? ` (#${c.id})` : ""}`;
   const nome = [c.aria, c.texto, c.titulo].map((x) => enxugar(x ?? "")).find((x) => x !== "") ?? "";
   const curto = nome.length > 60 ? `${nome.slice(0, 59)}…` : nome;
   const onde = c.id !== "" ? `#${c.id}` : c.tag;

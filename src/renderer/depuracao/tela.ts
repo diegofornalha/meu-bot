@@ -9,7 +9,9 @@ import { rotuloDoControle, rotuloDoAtalho } from "../lib/depuracao-core.js";
 
 let ligado = false;
 /** Um controle da interface: o que a pessoa aciona. Texto solto e área vazia não contam. */
-const CONTROLE = "button, a, summary, select, label, [role=button], [role=tab], [role=menuitem], [role=option], input[type=checkbox], input[type=radio], li[data-id], .row";
+const CONTROLE = "button, a, summary, select, label, [role=button], [role=tab], [role=menuitem], [role=option], input[type=checkbox], input[type=radio]";
+/** Listas cujos itens trazem conteúdo da pessoa (título de conversa, arquivo do acervo, busca da paleta): ali não se lê texto. */
+const LISTAS_DA_PESSOA = "#sidebar-list, #tabs, #acervo-list, #palette-list";
 
 /** Anota uma ação da pessoa (ou um passo que a tela deu por causa dela). Sem o modo ligado, não faz nada. */
 export function anotarTela(rota: string, resumo: string): void {
@@ -23,6 +25,7 @@ function aoClicar(ev: MouseEvent): void {
   anotarTela("clique", rotuloDoControle({
     tag: alvo.tagName.toLowerCase(), id: alvo.id, aria: alvo.getAttribute("aria-label"), titulo: alvo.getAttribute("title"), texto: alvo.textContent ?? "",
     naConversa: alvo.closest(".msg") !== null && alvo.closest(".msg-actions") === null,
+    naLista: alvo.closest<HTMLElement>(LISTAS_DA_PESSOA)?.id ?? null,
   }));
 }
 function aoTeclar(ev: KeyboardEvent): void {
