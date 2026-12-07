@@ -1,0 +1,71 @@
+# Levar um módulo dedicado ao Marketplace
+
+O procedimento padrão para pôr à venda um app dedicado (um derivado com add-on próprio, como o Vídeos ou o Claude Code
+Compartilhado): no Marketplace do site (`/marketplace`) e do console (`/account/marketplace`), primeiro no staging,
+depois na produção. Siga na ordem; cada passo diz quem faz, onde e como se prova. Não pule a compra de teste: é ela
+que prova que quem paga recebe.
+
+**Como o Marketplace decide o que mostra.** O texto de cada item é a ficha em `conta-api/src/marketplace-core.ts`; o
+preço e o que está à venda vêm do catálogo do ambiente (`ABACATEPAY_ADDONS`, em `conta-api/wrangler.toml`). Item com
+ficha e sem produto no catálogo do ambiente não aparece, e `/marketplace/<slug>` responde 404 ali.
+
+## O checklist
+
+| # | Passo | Quem | Onde | Prova |
+|---|---|---|---|---|
+| 0 | Pré-requisitos | Claude confere | abaixo, "Antes de começar" | todos os itens marcados |
+| 1 | Ficha de texto do item | Claude, por PR | `FICHAS` em `conta-api/src/marketplace-core.ts` (slug, tipo `app`, nome, resumo, descrição, inclui, exige); mexeu em texto: `REVISAO_MARKETPLACE` em `marketplace-pagina.ts` | `npm test` do `conta-api` (`marketplace-core.test.mjs` recusa item de catálogo sem ficha) |
+| 2 | Produto no **Modo Teste** da AbacatePay | dono, no painel | assinatura mensal, nome "meu-bot <Nome> mensal", o preço decidido | o id `prod_…` do Modo Teste |
+| 3 | PR do staging | Claude | `ABACATEPAY_ADDONS` de `[env.staging.vars]`: `"<add-on>":{"produto":"prod_…","centavos":<preço × 100>,"rotulo":"<Nome>"}`; exceção com validade em `TEMPORARIAS` (`conta-api/tests/paridade-ambientes.test.mjs`); linha em "7. Diferenças conscientes" do `docs/STAGING.md` | `npm test` do `conta-api` |
+| 4 | Staging no ar | sozinho (agente da release, até 10 min depois do merge) | `site-staging.agentesgrok.com` | `/marketplace/<slug>` responde 200 com o preço; o item está na grade de `/marketplace`, no `sitemap.xml` e no `llms.txt`; `node scripts/site-publicar.mjs --conferir` |
+| 5 | Compra de teste | dono paga no navegador; Claude confere o resto | `docs/STAGING.md`, seção 4, linhas "Add-on"; contas de `node scripts/staging-contas.mjs --help` | abaixo, "A compra de teste" |
+| 6 | Produto na loja de **produção** da AbacatePay | dono, no painel | mesmo nome e mesmo preço do passo 2 | o id `prod_…` de produção |
+| 7 | PR da produção | Claude | a entrada em `ABACATEPAY_ADDONS` de `[vars]` (só o `produto` difere do staging); sai a exceção de `TEMPORARIAS` e a linha do `docs/STAGING.md`; sai da página do app o aviso de assinatura "em fase de teste" (`conta-api/src/apps-pagina.ts`); item em `docs/changelog/<branch>.md` | `npm test` do `conta-api` (a paridade passa sem exceção) |
+| 8 | Produção do site | Claude, com o "aprovado" do dono para o commit | skill `publicar-site`: `--conferir`, registro da conferência, `--aprovar <sha> --roteiro <arquivo>`, `--producao` | `/marketplace/<slug>` 200 em `agentesgrok.com`, com o preço |
+| 9 | Depois | Claude | página do app, console, quadro | abaixo, "Depois de publicar" |
+
+## Antes de começar
+
+- O app derivado existe e tem release de teste no repositório dele (`gh release list -R <repo do app>`).
+- A ficha do app (`produto.json`) tem `addon` (o nome do add-on) e o bloco `estavel`.
+- O nome do add-on está em `ADDONS` de `backend-colima/licenca.js` (sem isso a máquina não reconhece a licença).
+- O app tem página de download no site: entrada em `APPS_DO_SITE` (`conta-api/src/release-github.ts`) e texto em
+  `conta-api/src/apps-pagina.ts`.
+- O dono decidiu o preço mensal. Sem preço, pare aqui.
+
+## A compra de teste
+
+No staging a loja está no Modo Teste: nenhum dinheiro de verdade passa. Com uma conta de teste:
+
+1. Console de staging › Marketplace › o item › painel "Contratar" › "Assinar por R$ …/mês": abre a página da AbacatePay
+   com o preço certo.
+2. Pago, a AbacatePay devolve em `/account/marketplace?assinatura=paga&produto=<add-on>` com "Pagamento confirmado: o
+   <Nome> está ativo nesta conta."; o cartão do item passa a "Você tem" ou "Falta liberar na máquina".
+3. Console do admin › Suporte mostra o pedido "Liberar na máquina" do add-on. Ele fecha sozinho quando o app leva a
+   licença da conta à máquina.
+4. No app de teste do produto (`<app>-staging`), com essa conta: a tela de assinar some e o módulo abre.
+5. "Sua assinatura" › "Cancelar": o add-on segue até o fim do período pago.
+
+Qualquer passo que não der o esperado: pare, não crie o produto de produção, e corrija no staging primeiro.
+
+## Depois de publicar
+
+- A página do app (`agentesgrok.com/<app>`) não diz mais "fase de teste" e o Marketplace mostra o item com o preço.
+- A estável do app sai junto com a estável do meu-bot (skill `aprovar-estavel`); até lá a página entrega o app de teste.
+- A primeira compra de verdade: o pedido "Liberar na máquina" aparece em Suporte e fecha.
+- O cartão do item no Project #6 vai para Arquivados.
+
+## O que é só do dono
+
+- O preço e a decisão de vender.
+- Criar os dois produtos no painel da AbacatePay (o Claude não tem a chave da loja).
+- Pagar a compra de teste no navegador.
+- O "aprovado" da produção do site, para o commit que está no staging.
+
+## Quando parar e avisar
+
+- `npm test` do `conta-api` reprova a paridade: os dois ambientes diferem em algo além do `produto` (preço e rótulo têm
+  de ser iguais) ou a exceção temporária venceu.
+- A compra de teste não libera o módulo no app.
+- A validade da exceção em `TEMPORARIAS` está chegando e o produto de produção não foi criado: decida com o dono
+  (criar, tirar do staging ou renovar a validade com o motivo).

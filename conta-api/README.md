@@ -136,7 +136,8 @@ Campanha: o `page_location` leva só as chaves de `CHAVES_CAMPANHA` (`src/analyt
 console é a seção `/account/marketplace`; no site, `/marketplace` e `/marketplace/<slug>`, montadas no Worker a partir
 de `public/site/marketplace.html` (`src/marketplace-pagina.ts`), com `Product` e `Offer` nos dados estruturados, e
 presentes no `sitemap.xml` e no `llms.txt`. Item novo: produto na AbacatePay (Modo Teste e produção), entrada no
-catálogo dos dois ambientes e ficha; o teste `marketplace-core.test.mjs` recusa item de catálogo sem ficha.
+catálogo dos dois ambientes e ficha; o teste `marketplace-core.test.mjs` recusa item de catálogo sem ficha. O passo a
+passo de um app dedicado, do preço à produção, é o checklist de [`docs/MARKETPLACE.md`](../docs/MARKETPLACE.md).
 
 **Código por visita (lead do WhatsApp).** Na home, todo botão de WhatsApp para o nosso número leva no fim da mensagem
 pronta um código de seis símbolos ("cód: ABC234"), um por aba. No clique, o site grava o código por `POST /lead-ref`

@@ -202,6 +202,8 @@ secret do Worker, o repositório não diz. Sem ele, o log do Worker mostra "comp
 
 ## 7. Diferenças conscientes entre staging e produção
 
+Add-on novo à venda só no staging entra aqui pelo checklist de [`MARKETPLACE.md`](MARKETPLACE.md) (passo 3) e sai no passo 7.
+
 O staging só prova a produção se os dois forem iguais em tudo o que não é, por natureza, de cada um. O que pode
 diferir nas vars está escrito, com o motivo, em `conta-api/tests/paridade-ambientes.test.mjs`; qualquer outra
 diferença reprova o `npm test` do `conta-api`, antes de todo deploy.

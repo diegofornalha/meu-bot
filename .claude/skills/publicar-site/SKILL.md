@@ -105,6 +105,8 @@ Commit de ramo nunca chega à produção (o `--producao` recusa o que não está
 
 ## Roteiro
 
+Pôr um app dedicado à venda no Marketplace tem checklist próprio, do preço à produção: `docs/MARKETPLACE.md`.
+
 A aprovação da produção pede o roteiro conferido: `docs/STAGING.md` (uma linha por fluxo, com o resultado esperado).
 Confira no staging as seções que a mudança toca, copie o bloco "Registro da conferência" do fim dele para um arquivo
 fora do repositório, preencha (data, commit do staging, quem conferiu, itens não conferidos e por quê) e aprove com
