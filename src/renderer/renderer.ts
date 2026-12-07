@@ -90,6 +90,7 @@ import { askAgentAbout, cancelAutoSend, goToChatFromGuide, preencherChat } from 
 import { activityPage, ligarAtividade } from "./conversa/atividade.js";
 import { ligarRede, net, paintNet, setNet } from "./app/rede.js";
 import { alternarDepuracao, faixaLigada, ligarFaixaDepuracao } from "./depuracao/faixa.js";
+import { ligarTelaDepuracao } from "./depuracao/tela.js";
 import { alternarInstagramavel, instagramavelLigado, ligarInstagramavel } from "./depuracao/instagramavel.js";
 import { ligarCursorAgente } from "./depuracao/cursor-agente.js";
 import { aceleracaoInput, atualizarOciosoInput, avancadosInput, corretorInput, lastUpdate, ligarAtualizacao, notificacaoSomInput, notificacoesInput, paintUpdateState } from "./atualizacao/atualizacao.js";
@@ -2061,6 +2062,7 @@ ligarAtividade();
 let hostLocalAddr = false;
 ligarRede();
 ligarFaixaDepuracao();
+ligarTelaDepuracao();
 ligarInstagramavel();
 ligarCursorAgente();
 ligarAtualizacao();

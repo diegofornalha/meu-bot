@@ -3,7 +3,7 @@
  * túnel e o que chega de fora (ações do agente nos sockets, do Claude Code, hooks). Ligado por padrão no staging;
  * nas outras variantes pela paleta ou `--depuracao`.
  */
-export type OrigemDepuracao = "navegador" | "gmail" | "terminal" | "hook" | "nota" | "main" | "atualizacao" | "mcp";
+export type OrigemDepuracao = "navegador" | "gmail" | "terminal" | "hook" | "nota" | "main" | "atualizacao" | "mcp" | "tela";
 /**
  * Onde a ação aconteceu de verdade, na página de uma aba do Navegador: o centro do elemento clicado ou digitado (px da
  * página) e o tamanho da área visível dela, para a janela converter na tela com o zoom da aba. `aba` = id do webContents.

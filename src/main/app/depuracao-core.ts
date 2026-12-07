@@ -132,3 +132,14 @@ export function podar<T extends { em: number }>(eventos: T[], agora: number, max
   while (eventos.length > 0 && (eventos.length > max || (eventos[0]?.em ?? 0) < limite)) eventos.shift();
   return eventos;
 }
+/** As rotas da origem "tela": o que a pessoa fez na interface. Outra rota vinda da janela é recusada. */
+export const ROTAS_DA_TELA = new Set(["clique", "tecla", "tour", "pagina"]);
+/**
+ * Confere o que a janela mandou como ação da pessoa antes de ir ao log: rota conhecida e resumo de uma linha, até 160
+ * caracteres. null = não anota (a janela é conteúdo de fora do main: nada dela entra no log sem medida).
+ */
+export function acaoDaTela(rota: unknown, resumo: unknown): { rota: string; resumo: string } | null {
+  if (typeof rota !== "string" || !ROTAS_DA_TELA.has(rota) || typeof resumo !== "string") return null;
+  const r = resumo.replace(/\s+/g, " ").trim().slice(0, 160);
+  return r === "" ? null : { rota, resumo: r };
+}

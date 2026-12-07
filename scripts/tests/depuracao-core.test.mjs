@@ -60,3 +60,27 @@ test("abaDaAcao: a aba da resposta, do ponto, das marcas ou a pedida, nessa orde
   assert.equal(abaDaAcao({ aba: 3 }, { ok: true }), 3);
   for (const [c, r] of [[{}, { ok: true }], [{}, null], [{ aba: "3" }, {}], [{ aba: 1.5 }, {}], [{ aba: 0 }, {}]]) assert.equal(abaDaAcao(c, r), null, JSON.stringify([c, r]));
 });
+
+test("ação da pessoa: o nome do controle vai ao fluxo sem e-mail, cortado, e sem o texto da conversa", async () => {
+  const { rotuloDoControle, rotuloDoAtalho } = await import("../../dist/renderer/lib/depuracao-core.js");
+  const c = (x) => rotuloDoControle({ tag: "button", id: "", aria: null, titulo: null, texto: "", naConversa: false, ...x });
+  assert.equal(c({ texto: "  Resetar\n tutoriais ", id: "tut-reset-todos" }), "Resetar tutoriais (#tut-reset-todos)");
+  assert.equal(c({ aria: "Nova conversa", texto: "+" }), "Nova conversa (button)", "o aria-label vale mais que o texto");
+  assert.equal(c({ titulo: "Fechar aba" }), "Fechar aba (button)");
+  assert.equal(c({ id: "tv-skip" }), "#tv-skip");
+  assert.equal(c({ tag: "a" }), "a");
+  assert.equal(c({ texto: "fulano.silva+x@gmail.com · Pro" }), "‹e-mail› · Pro (button)");
+  assert.equal(c({ texto: "x".repeat(80) }), `${"x".repeat(59)}… (button)`);
+  assert.equal(c({ tag: "a", texto: "https://segredo.exemplo/abc", naConversa: true }), "link na conversa");
+  assert.equal(c({ texto: "Copiar a senha 1234", naConversa: true }), "controle na conversa");
+  assert.equal(c({ texto: "Contrato do cliente Fulano", aria: "Abrir Contrato do cliente Fulano", naLista: "sidebar-list" }), "item de #sidebar-list", "título de conversa não vai ao log");
+  assert.equal(c({ texto: "Conversa 1", id: "tab-3", naLista: "tabs" }), "item de #tabs (#tab-3)");
+  assert.equal(c({ texto: "Buscar", id: "btn-palette", naLista: null }), "Buscar (#btn-palette)");
+  const t = (x) => rotuloDoAtalho({ key: "k", meta: false, ctrl: false, alt: false, shift: false, ...x });
+  assert.equal(t({ meta: true }), "Cmd+K");
+  assert.equal(t({ ctrl: true, shift: true, key: "Enter" }), "Ctrl+Shift+Enter");
+  assert.equal(t({ key: "Escape" }), "Esc");
+  assert.equal(t({}), null, "tecla solta é digitação: nunca entra");
+  assert.equal(t({ shift: true, key: "A" }), null);
+  assert.equal(t({ meta: true, key: "Meta" }), null, "só o modificador não é atalho");
+});

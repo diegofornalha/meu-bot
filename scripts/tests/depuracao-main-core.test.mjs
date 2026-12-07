@@ -37,3 +37,11 @@ test("sondas: /abas, /terminais, /status e /diag só entram no fluxo a cada 30 s
   const velhos = [{ em: 0 }, { em: 1 }, { em: 10_000_000 }];
   assert.deepEqual(podar(velhos, 10_000_000 + 60_000), [{ em: 10_000_000 }], "idade");
 });
+
+test("ação da tela: só rota conhecida e resumo de uma linha, até 160; o resto não vai ao log", async () => {
+  const { acaoDaTela } = await import("../../dist/main/app/depuracao-core.js");
+  assert.deepEqual(acaoDaTela("clique", " Resetar\n tutoriais (#x) "), { rota: "clique", resumo: "Resetar tutoriais (#x)" });
+  assert.deepEqual(acaoDaTela("tour", "começou pelo vídeo"), { rota: "tour", resumo: "começou pelo vídeo" });
+  assert.equal(acaoDaTela("tecla", "x".repeat(500)).resumo.length, 160);
+  for (const [rota, resumo] of [["/clicar", "x"], ["terminal", "x"], ["clique", ""], ["clique", "   "], ["clique", 3], [null, "x"], ["clique", null]]) assert.equal(acaoDaTela(rota, resumo), null);
+});

@@ -64,7 +64,8 @@ import { EXTERNAL_URL, hostFromEvent, waJid, waNumber, windowFromEvent } from ".
 import { exigeCap, handleShared, onShared } from "./registry";
 import { SEM_CAPACIDADE_MSG } from "./ipc-policy";
 import { LOCAL_HOST } from "../maquina/localBackend";
-import { estado as estadoDepuracao, modoDepuracao, setDepuracao } from "../app/depuracao";
+import { estado as estadoDepuracao, evento as eventoDepuracao, modoDepuracao, setDepuracao } from "../app/depuracao";
+import { acaoDaTela } from "../app/depuracao-core";
 
 export interface SharedIpcDeps {
   /** No meu-bot-admin: a pessoa dona da máquina e o apelido dela para ela (vem de admin/support-admin.ts; aqui só se injeta). */
@@ -114,6 +115,13 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
   handleShared("conta:cancelar", () => cancelarEntrada());
   handleShared("conta:sair", () => contaSair());
   handleShared("conta:console", (_event, payload: unknown) => abrirConsole(typeof (payload as { caminho?: unknown } | null)?.caminho === "string" ? (payload as { caminho: string }).caminho : "/account/overview"));
+  // O que a pessoa fez na interface (origem "tela"): vai ao fluxo e ao log com a máquina da janela. Só com o modo ligado.
+  handleShared("depuracao:tela", (event, payload: unknown) => {
+    const p = payload as { rota?: unknown; resumo?: unknown } | null;
+    const acao = acaoDaTela(p?.rota, p?.resumo);
+    if (acao === null || !modoDepuracao()) return;
+    eventoDepuracao({ origem: "tela", dono: hostFromEvent(event)?.host ?? null, rota: acao.rota, ok: true, ms: null, resumo: acao.resumo });
+  });
   handleShared("depuracao:ligar", (_event, payload: unknown) => { const on = (payload as { on?: unknown } | null)?.on; return setDepuracao(on === true ? true : on === false ? false : null); });
   // Conta Google geral deste Mac (login + Gmail + Agenda + Sheets): conta do Mac, não vai à máquina (sem host/túnel).
   // Conta Google da máquina da janela (cada VM tem a sua; desconectar numa não mexe nas outras).

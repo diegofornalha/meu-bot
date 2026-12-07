@@ -5,6 +5,7 @@ import { hostLabel } from "../lib/probe-text.js";
 import { mountSnake } from "../snake.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
+import { anotarTela } from "../depuracao/tela.js";
 import { deactivatePage } from "../app/paginas.js";
 
 // ---- Abertura (opcional, interruptor "Intro" do seletor): o topo se materializa em etapas e o túnel acende como clímax.
@@ -76,7 +77,7 @@ function pintarCartao(): void {
   // Se não tocar (arquivo ilegível, decodificador ausente), o tour segue para o primeiro passo em vez de ficar numa tela parada.
   const eraVisivel = !tvEl.hidden;
   tvEl.hidden = !v.video;
-  if (v.video && !eraVisivel) void tvVideo.play().catch(() => { if (obVideo && !tvEl.hidden) fimDoVideo(); });
+  if (v.video && !eraVisivel) void tvVideo.play().catch(() => { if (obVideo && !tvEl.hidden) fimDoVideo("não tocou"); });
   else if (!v.video && eraVisivel) tvVideo.pause();
 }
 
@@ -292,18 +293,20 @@ function startOnboarding(): void {
   // Duo fechado (janela de uma coluna): a lista ocupa a tela inteira e o tour ficava atrás dela, invisível. Ele começa
   // com a lista fora da tela; o primeiro passo é justamente abri-la.
   ctx.fecharListaNoDuo();
-  if (!tourComecaPeloVideo({ menosMovimento: prefersReducedMotion })) { comecarPassos(); return; }
+  if (!tourComecaPeloVideo({ menosMovimento: prefersReducedMotion })) { anotarTela("tour", "começou sem o vídeo (Reduzir movimento ligado no sistema)"); comecarPassos(); return; }
   onboard = null;
   paintOnboard(); // sem cartão e sem botão pulsando durante o vídeo
   obSkip.hidden = false;
   tvVideo.currentTime = 0;
+  anotarTela("tour", obVideo ? "vídeo: voltou ao início" : "começou pelo vídeo");
   if (obVideo) { void tvVideo.play().catch(() => undefined); return; } // "Começar" de novo com o vídeo na tela: volta ao início
   obVideo = true;
   pintarCartao();
 }
 /** O vídeo acabou, foi pulado ou não tocou: começa o primeiro passo. */
-function fimDoVideo(): void {
+function fimDoVideo(motivo: string): void {
   if (!obVideo) return;
+  anotarTela("tour", `vídeo ${motivo}: vai ao passo 1`);
   obVideo = false;
   pintarCartao();
   comecarPassos();
@@ -317,6 +320,7 @@ function comecarPassos(): void {
 }
 
 async function finishOnboarding(how: "done" | "skipped"): Promise<void> {
+  anotarTela("tour", how === "done" ? "concluído" : "ignorado");
   onboard = null;
   paintOnboard(); // tira o pulso dos botões
   // Transição final (concluído ou pulado): o cartão fica mais alguns segundos deixando claro que acabou.
@@ -375,6 +379,7 @@ export function onboardEvent(ev: OnboardEvent): void {
     return;
   }
   if (!r.advanced) return;
+  anotarTela("tour", `passo ${onboard.step + 1} de ${ONBOARD_STEPS.length} (o anterior concluiu com ${ev})`);
   const fb = pickFeedback(Math.random, lastFeedback);
   lastFeedback = fb;
   paintOnboard(fb);
@@ -389,7 +394,7 @@ export function ligarInicio(): void {
   $<HTMLButtonElement>("tw-skip").addEventListener("click", () => closeTourWelcome(false));
   $<HTMLButtonElement>("tw-close").addEventListener("click", () => closeTourWelcome(false));
   obSkip.addEventListener("click", () => { void finishOnboarding("skipped"); });
-  $<HTMLButtonElement>("tv-skip").addEventListener("click", fimDoVideo);
-  tvVideo.addEventListener("ended", fimDoVideo);
-  tvVideo.addEventListener("error", fimDoVideo);
+  $<HTMLButtonElement>("tv-skip").addEventListener("click", () => fimDoVideo("pulado"));
+  tvVideo.addEventListener("ended", () => fimDoVideo("terminou"));
+  tvVideo.addEventListener("error", () => fimDoVideo("deu erro ao carregar"));
 }

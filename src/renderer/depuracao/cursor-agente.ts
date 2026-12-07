@@ -89,7 +89,7 @@ function criar(): HTMLDivElement {
   return d;
 }
 function mover(e: EventoDepuracao): void {
-  if (!faixaLigada()) return;
+  if (!faixaLigada() || e.origem === "tela") return; // clique da pessoa: o cursor do agente não fala por ela
   const fim = pontoReal(e.ponto);
   // Log sem lugar na página (nota, terminal): com o real em cena, ele conta no balão, sem sair de onde está.
   // Ele reaparece onde parou, mas não renova a cena: só ação na página segura o show fora.

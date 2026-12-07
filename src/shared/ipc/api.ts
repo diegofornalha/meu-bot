@@ -149,6 +149,8 @@ export interface MeuBotSharedApi {
   /** Modo de depuração: estado atual (com os últimos eventos) e ligar/desligar (null = padrão da variante). */
   depuracaoEstado(): Promise<EstadoDepuracao>;
   depuracaoLigar(on: boolean | null): Promise<EstadoDepuracao>;
+  /** Depuração: uma ação da pessoa na interface desta janela (clique num controle, atalho, passo do tour). */
+  depuracaoTela(rota: string, resumo: string): Promise<void>;
   /** Abre o seletor de máquinas (nova janela em outra máquina). */
   openPicker(): Promise<void>;
   /** WhatsApp do Hermes na máquina desta janela. */

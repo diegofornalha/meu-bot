@@ -26,7 +26,7 @@ export const SHARED_CHANNELS = [
   // internet deste Mac (faixa OFFLINE) e "a máquina desta janela é este Mac?"
   "net:check", "host:local-addr",
   // modo de depuração (faixa no topo): estado e ligar/desligar
-  "depuracao:estado", "depuracao:ligar",
+  "depuracao:estado", "depuracao:ligar", "depuracao:tela",
   // conta meu-bot deste Mac (login no navegador + deep link): a pessoa e o admin entram
   "conta:get", "conta:entrar", "conta:cancelar", "conta:sair", "conta:console",
   // controle externo (MCP) deste Mac: os dois apps têm terminal e janelas para um cliente MCP controlar

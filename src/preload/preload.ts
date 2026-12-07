@@ -84,6 +84,7 @@ const sharedApi: MeuBotSharedApi = {
   getWindowInfo: (): Promise<WindowInfo | null> => ipcRenderer.invoke("window:info", {}),
   depuracaoEstado: () => ipcRenderer.invoke("depuracao:estado", {}),
   depuracaoLigar: (on: boolean | null) => ipcRenderer.invoke("depuracao:ligar", { on }),
+  depuracaoTela: (rota: string, resumo: string) => ipcRenderer.invoke("depuracao:tela", { rota, resumo }),
   openPicker: () => ipcRenderer.invoke("ui:open-picker", {}),
   whatsappStatus: (force?: boolean) => ipcRenderer.invoke("whatsapp:status", force === true ? { force: true } : {}),
   termOpen: (cols: number, rows: number) => ipcRenderer.invoke("term:open", { cols, rows }),
