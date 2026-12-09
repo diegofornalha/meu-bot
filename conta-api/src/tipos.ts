@@ -56,6 +56,8 @@ export interface Env {
   GA_MP_SECRET?: string;
   /** Secret: o token de quem atende os leads do site (32+ caracteres) para ler e qualificar um código por visita. Sem ele, /leads responde 503. */
   LEADS_TOKEN?: string;
+  /** O segredo do provisionador da máquina compartilhada (rotas/acessos.ts); sem ele as rotas /provisionador respondem 503. */
+  PROVISIONADOR_TOKEN?: string;
   /**
    * Passkey (WebAuthn): o RP ID, o domínio de que a página de login e o console são subdomínios ("agentesgrok.com").
    * Vazio ou ausente = passkey desligada (as rotas respondem 503 e as páginas não mostram os botões).
@@ -212,7 +214,7 @@ export interface AdminPagamento { id: string; produto: string | null; valorCenta
 export interface AdminVendas { assinaturas: AdminAssinatura[]; pagamentos: AdminPagamento[]; totais: { proPago: number; addons: Record<string, number>; mensalCentavos: number; aRevisar: number } }
 /** Lista de espera do site (só o super admin recebe): o total por plataforma e os contatos mais novos. */
 export interface AdminListaEspera { total: number; semAviso: number; contatos: { contato: string; tipo: "email" | "whatsapp"; plataforma: string; origem: string; viaAnuncio: boolean; criadoEm: string; avisadoEm: string | null }[] }
-export interface AdminVisao { contas: AdminContaResumo[]; pedidos: AdminPedido[]; perfis: AdminPerfil[]; orgs: AdminOrg[]; vendas: AdminVendas | null; listaEspera: AdminListaEspera | null; totais: { contas: number; pro: number; devicesPendentes: number; pedidosAbertos: number; orgs: number } }
+export interface AdminVisao { contas: AdminContaResumo[]; pedidos: AdminPedido[]; perfis: AdminPerfil[]; orgs: AdminOrg[]; vendas: AdminVendas | null; listaEspera: AdminListaEspera | null; totais: { contas: number; pro: number; devicesPendentes: number; pedidosAbertos: number; orgs: number; /** Quantas contas têm cada add-on (pago, cortesia ou concessão; sem os super admins), pelo nome técnico. */ porAddon: Record<string, number> } }
 /** O que o app manda no `POST /token` para se registrar como device. */
 export interface DevicePedido { id: string; alias: string | null; name: string; user: string; platform: string; app: string; versao: string }
 /** Claims do token de acesso (HS256, 1 h). */

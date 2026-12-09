@@ -425,3 +425,32 @@ export function cortesiasNaTela(conta, nomes = {}, data = (iso) => iso.slice(0, 
 export function pagoValendo(conta, produto, agoraMs = Date.now()) {
   return assinaturasDoItem(conta?.assinaturas, produto).some((a) => a.status === "ACTIVE" || (typeof a.valeAte === "string" && Date.parse(a.valeAte) > agoraMs));
 }
+
+/**
+ * A situação de um acesso à máquina compartilhada na lista do admin (GET /admin/acessos): o selo, o tom e um detalhe.
+ * `direito` é se a conta podia ter o acesso na última conferência do provisionador (staging: super admin; produção: o
+ * add-on na licença); null = ainda não conferido.
+ */
+export function situacaoDoAcesso(a, data = (iso) => iso.slice(0, 10)) {
+  if (a.estado === "suspenso") return { texto: "Suspenso", tom: "mau", detalhe: a.direito ? "o direito voltou: reativa sozinho" : a.suspensoEm ? `desde ${data(a.suspensoEm)}` : "" };
+  if (a.estado === "pronto") return a.direito ? { texto: "Pronto", tom: "ok", detalhe: a.prontoEm ? `desde ${data(a.prontoEm)}` : "" } : { texto: "Pronto", tom: "aviso", detalhe: "sem direito: será suspenso depois da carência" };
+  if (a.direito === null || a.direito === undefined) return { texto: "Conferindo", tom: "aviso", detalhe: "o provisionador confere o direito em instantes" };
+  if (!a.direito) return { texto: "Sem direito", tom: "", detalhe: "pediu, e a conta não tem o add-on" };
+  if (a.estado === "sem-vaga") return { texto: "Sem vaga", tom: "mau", detalhe: "a máquina está cheia" };
+  return { texto: "Criando", tom: "aviso", detalhe: a.motivo ? `última tentativa: ${a.motivo}` : "o usuário é criado em instantes" };
+}
+/**
+ * Os selos do cartão "Plano" (Plano e Visão geral): o plano da conta (Free ou Pro) e, ao lado, um selo para cada app
+ * que vale como plano à parte e que a conta tem (`selos`: { "meu-bot-compartilhado": "Compartilhado" }, do config.js).
+ * Os dois convivem: quem tem o Pro e o Compartilhado vê "Pro" e "Compartilhado"; quem só tem o Compartilhado vê "Free"
+ * e "Compartilhado". `planos` é o nome de cada plano na tela.
+ */
+export function selosDoPlano(licenca, selos = {}, planos = { free: "Free", pro: "Pro" }) {
+  const plano = licenca?.plan, produtos = Array.isArray(licenca?.produtos) ? licenca.produtos : [];
+  const extras = Object.keys(selos ?? {}).filter((id) => produtos.includes(id)).map((id) => ({ texto: selos[id], tom: "ok" }));
+  return [{ texto: planos[plano] ?? String(plano ?? "-"), tom: plano === "pro" ? "ok" : "" }, ...extras];
+}
+/** Os add-ons do cartão "Add-ons": os da licença, menos os que já aparecem como selo no cartão "Plano". */
+export function addonsSemSelo(produtos, selos = {}) {
+  return (Array.isArray(produtos) ? produtos : []).filter((p) => !Object.hasOwn(selos ?? {}, p));
+}

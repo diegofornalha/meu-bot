@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { paginaPermitida, paginaFecha, produtoSoDoApp, listasDoApp } from "../../dist/renderer/lib/pagina-unica.js";
+import { readFileSync } from "node:fs";
+import { paginaPermitida, paginaFecha, produtoSoDoApp, listasDoApp, contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../../dist/renderer/lib/pagina-unica.js";
 const { aberturaSoEsteMac, hostsDoSeletor } = createRequire(import.meta.url)("../../dist/main/maquina/so-este-mac-core.js");
 
 const abertura = (o) => aberturaSoEsteMac({ soEsteMac: true, hostLocal: true, contaEntrada: true, host: null, hostLocalNome: "local", ...o });
@@ -95,4 +96,29 @@ test("menu do app de uma máquina só: o item do seletor vira o da janela dela",
   assert.equal(maquinaUnicaDoApp({ soEsteMac: true, hostLocal: true, hostLocalNome: "local", maquinaFixa: null }), "local");
   assert.equal(maquinaUnicaDoApp({ soEsteMac: true, hostLocal: false, hostLocalNome: "local" }), null);
   assert.equal(maquinaUnicaDoApp({ soEsteMac: false, hostLocal: true, hostLocalNome: "local" }), null);
+});
+
+test("conta do Claude: no app que abre direto na máquina do produto só o super admin tira uma conta", () => {
+  const fixa = { maquinaFixa: "meu-box-compartilhado" }, livre = { maquinaFixa: null };
+  for (const papel of [null, undefined, "admin"]) assert.equal(contaDoClaudeTravada(fixa, papel), true, String(papel));
+  assert.equal(contaDoClaudeTravada(fixa, "super"), false, "o super admin sai e remove");
+  // Nos outros apps a máquina é da própria pessoa: nada trava, seja quem for.
+  for (const papel of [null, undefined, "admin", "super"]) assert.equal(contaDoClaudeTravada(livre, papel), false, String(papel));
+  // A tela e o main usam a mesma regra (src/shared/conta-claude-trava.ts): o main recusa o que a tela esconde.
+  const doMain = createRequire(import.meta.url)("../../dist/shared/conta-claude-trava.js");
+  for (const c of [fixa, livre]) for (const papel of [null, "admin", "super"]) assert.equal(doMain.contaDoClaudeTravada(c, papel), contaDoClaudeTravada(c, papel));
+  assert.match(SO_SUPER_TIRA_CONTA, /super admin/);
+  // O cartão do tutorial 2 não desenha "Sair" (login padrão) nem "Remover" (conta isolada) quando está travado, e a ação
+  // de sair tem a própria guarda.
+  const tela = readFileSync(new URL("../../src/renderer/agente/contas-agente.ts", import.meta.url), "utf8");
+  assert.ok(tela.includes("const travada = contaDoClaudeTravada(ctx.caps, papelDaConta());"));
+  assert.ok(tela.includes("if (c.padrao && c.logada && !travada) {"), "Sair do login padrão");
+  assert.match(tela, /if \(!travada\) \{\s+const rem = btn\("Remover"/, "Remover da conta isolada");
+  assert.match(tela, /async function sairDoLoginPadrao\(\): Promise<void> \{\s+if \(contasOcupado \|\| clState\.running\) return;\s+if \(contaDoClaudeTravada\(ctx\.caps, papelDaConta\(\)\)\) return;/);
+  const cliente = readFileSync(new URL("../../src/main/ipc/client.ts", import.meta.url), "utf8");
+  for (const canal of ["claude-login:logout", "contas-claude:remover"]) {
+    const i = cliente.indexOf(`handleClient("${canal}"`);
+    assert.ok(i > 0, canal);
+    assert.ok(cliente.slice(i, cliente.indexOf("handleClient(", i + 20)).includes("await exigeTirarContaClaude()"), `${canal}: o main confere o papel antes de tirar a conta`);
+  }
 });
