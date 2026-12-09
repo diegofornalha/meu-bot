@@ -425,3 +425,19 @@ export function cortesiasNaTela(conta, nomes = {}, data = (iso) => iso.slice(0, 
 export function pagoValendo(conta, produto, agoraMs = Date.now()) {
   return assinaturasDoItem(conta?.assinaturas, produto).some((a) => a.status === "ACTIVE" || (typeof a.valeAte === "string" && Date.parse(a.valeAte) > agoraMs));
 }
+
+/**
+ * Os selos do cartão "Plano" (Plano e Visão geral): o plano da conta (Free ou Pro) e, ao lado, um selo para cada app
+ * que vale como plano à parte e que a conta tem (`selos`: { "meu-bot-compartilhado": "Compartilhado" }, do config.js).
+ * Os dois convivem: quem tem o Pro e o Compartilhado vê "Pro" e "Compartilhado"; quem só tem o Compartilhado vê "Free"
+ * e "Compartilhado". `planos` é o nome de cada plano na tela.
+ */
+export function selosDoPlano(licenca, selos = {}, planos = { free: "Free", pro: "Pro" }) {
+  const plano = licenca?.plan, produtos = Array.isArray(licenca?.produtos) ? licenca.produtos : [];
+  const extras = Object.keys(selos ?? {}).filter((id) => produtos.includes(id)).map((id) => ({ texto: selos[id], tom: "ok" }));
+  return [{ texto: planos[plano] ?? String(plano ?? "-"), tom: plano === "pro" ? "ok" : "" }, ...extras];
+}
+/** Os add-ons do cartão "Add-ons": os da licença, menos os que já aparecem como selo no cartão "Plano". */
+export function addonsSemSelo(produtos, selos = {}) {
+  return (Array.isArray(produtos) ? produtos : []).filter((p) => !Object.hasOwn(selos ?? {}, p));
+}
