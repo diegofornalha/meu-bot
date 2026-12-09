@@ -425,3 +425,15 @@ export function cortesiasNaTela(conta, nomes = {}, data = (iso) => iso.slice(0, 
 export function pagoValendo(conta, produto, agoraMs = Date.now()) {
   return assinaturasDoItem(conta?.assinaturas, produto).some((a) => a.status === "ACTIVE" || (typeof a.valeAte === "string" && Date.parse(a.valeAte) > agoraMs));
 }
+
+/**
+ * A situação de um acesso à máquina compartilhada na lista do admin (GET /admin/acessos): o selo, o tom e um detalhe.
+ * `direito` é se a conta pode ter o acesso hoje (staging: super admin; produção: o add-on na licença).
+ */
+export function situacaoDoAcesso(a, data = (iso) => iso.slice(0, 10)) {
+  if (a.estado === "suspenso") return { texto: "Suspenso", tom: "mau", detalhe: a.direito ? "o direito voltou: reativa sozinho" : a.suspensoEm ? `desde ${data(a.suspensoEm)}` : "" };
+  if (a.estado === "pronto") return a.direito ? { texto: "Pronto", tom: "ok", detalhe: a.prontoEm ? `desde ${data(a.prontoEm)}` : "" } : { texto: "Pronto", tom: "aviso", detalhe: "sem direito: será suspenso depois da carência" };
+  if (!a.direito) return { texto: "Sem direito", tom: "", detalhe: "pediu, e a conta não tem o add-on" };
+  if (a.estado === "sem-vaga") return { texto: "Sem vaga", tom: "mau", detalhe: "a máquina está cheia" };
+  return { texto: "Criando", tom: "aviso", detalhe: a.motivo ? `última tentativa: ${a.motivo}` : "o usuário é criado em instantes" };
+}

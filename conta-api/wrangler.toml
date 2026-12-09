@@ -11,6 +11,9 @@
 # do fluxo Web do GA4). Sem ABACATEPAY_KEY, o webhook ou ABACATEPAY_PRODUTO, o console não mostra "Assinar".
 # Leads do site (src/rotas/leads.ts), opcional: LEADS_TOKEN (32+ caracteres; quem atende lê e qualifica o código por
 # visita). Sem ele, GET /leads/<código> e POST /leads/<código>/qualificar respondem 503.
+# Acesso à máquina compartilhada (src/rotas/acessos.ts), opcional: PROVISIONADOR_TOKEN (32+ caracteres; o serviço root
+# da máquina lê o que fazer e devolve o resultado). Um por ambiente. Sem ele, as rotas /provisionador respondem 503 e
+# nenhum usuário é criado: os pedidos ficam guardados.
 # Vars (abaixo): projeto Firebase, origem da página e o e-mail do primeiro super admin.
 name = "conta-api"
 main = "src/index.ts"

@@ -1,5 +1,5 @@
 import { ABAS_SISTEMA, blocosDoDiagnostico, seloDiagnostico, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
-import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
+import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
 // login do app (auth.agentesgrok.com) com esquema=web: o console gera state + PKCE, a página devolve #code&state, e
@@ -116,6 +116,9 @@ async function carregarVisao(busca) {
   const r = await api("GET", `/admin/visao?busca=${encodeURIComponent(busca)}`, undefined, s.acesso);
   if (r.status !== 200) throw new Error(erroDe(r));
   visao = r.corpo; visaoBusca = busca; visaoLidaEm = Date.now(); lidoEm = visaoLidaEm;
+  // Os acessos à máquina compartilhada vêm de uma rota à parte; se ela falhar, a lista fica vazia e o resto da tela segue.
+  const a = await api("GET", "/admin/acessos", undefined, s.acesso).catch(() => null);
+  visao.acessos = a !== null && a.status === 200 && Array.isArray(a.corpo?.acessos) ? a.corpo.acessos : [];
 }
 /**
  * Falha numa ação do admin sobre a conta `c`. Um 404 diz que a lista está velha (a conta ou o device foi removido
@@ -214,7 +217,7 @@ function mostrarConsole(c) {
   if (secao === "orgs") { pintarAdminOrgs(visao); return; }
   if (secao === "org") { void abrirOrg(r.slug, r.aba); return; }
   ({ overview: pintarOverview, profile: pintarPerfil, devices: pintarDevices, plan: pintarPlano, marketplace: pintarMarketplace, support: pintarSuporte, access: () => undefined, sales: () => undefined })[secao](c);
-  if (admin) ({ overview: pintarAdminTotais, profile: () => undefined, devices: pintarAdminDevices, plan: pintarAdminContas, marketplace: () => undefined, support: pintarAdminPedidos, access: pintarAdminPerfis, sales: pintarAdminVendas })[secao](visao);
+  if (admin) ({ overview: pintarAdminTotais, profile: () => undefined, devices: pintarAdminDevices, plan: pintarAdminContas, marketplace: () => undefined, support: (v) => { pintarAdminPedidos(v); pintarAdminAcessos(v); }, access: pintarAdminPerfis, sales: pintarAdminVendas })[secao](visao);
 }
 
 // ---- auditoria (/account/audit, só super admin): as contas apagadas e o registro de ações, que as outras telas não mostram
@@ -1035,6 +1038,18 @@ async function removerDevice(c, d, botao) {
   const r = await api("DELETE", `/admin/contas/${encodeURIComponent(c.id)}/devices/${encodeURIComponent(d.id)}`, undefined, s.acesso);
   if (r.status !== 200) { botao.disabled = false; delete botao.dataset.confirma; botao.textContent = "Remover"; await falhaAdmin(r, c); return; }
   await depoisDeDevice();
+}
+/** Acessos à máquina compartilhada (admin): quem pediu, em que pé está e o usuário Linux que recebeu (plano-core.js, situacaoDoAcesso). */
+function pintarAdminAcessos(v) {
+  const tb = $("ad-acessos").querySelector("tbody"); tb.replaceChildren();
+  const lista = Array.isArray(v.acessos) ? v.acessos : [];
+  if (lista.length === 0) { const tr = el("tr"); const td = el("td", "", "Ninguém pediu o acesso ainda."); td.colSpan = 5; tr.append(td); tb.append(tr); }
+  for (const a of lista) {
+    const tr = el("tr"), sit = situacaoDoAcesso(a, data), tdSit = el("td");
+    tdSit.append(selo(sit.texto, sit.tom)); if (sit.detalhe !== "") tdSit.append(document.createTextNode(` ${sit.detalhe}`));
+    tr.append(el("td", "", dataHora(a.criadoEm)), contaCelula(a.conta.email, a.conta.nome), tdSit, el("td", "", a.usuario ?? "-"), el("td", "", a.chavesPendentes > 0 ? `${a.chaves} (${a.chavesPendentes} esperando)` : String(a.chaves)));
+    tb.append(tr);
+  }
 }
 const TIPO_PEDIDO = { "pagamento.liberar": "Liberar na máquina", "pagamento.revisar": "Revisar pagamento", "plano.pedir": "Pro", "addon.pedir": "Add-on", "device.pedir": "Device", "importar": "Importar licença" };
 function pintarAdminPedidos(v) {

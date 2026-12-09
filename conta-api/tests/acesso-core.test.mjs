@@ -1,0 +1,99 @@
+// Acesso à máquina compartilhada (src/acesso-core.ts): quem tem direito, o que o app lê e o que o provisionador faz.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { CARENCIA_MS, MAQUINAS_DE_ACESSO, aplicarResultado, chavePublica, conexaoDe, estadoParaOApp, maquinaDeAcesso, tarefaDoAcesso, temDireito, validaResultado } from "../dist/acesso-core.js";
+
+const M = "meu-box-compartilhado", CCC = "meu-bot-compartilhado";
+const corpo = (n) => Buffer.concat([Buffer.from([0, 0, 0, 11]), Buffer.from("ssh-ed25519"), Buffer.from([0, 0, 0, 32]), Buffer.alloc(32, n)]).toString("base64");
+const CHAVE = `ssh-ed25519 ${corpo(7)}`, HOST = `ssh-ed25519 ${corpo(9)}`;
+const DEV = "0b0f6c1e-6d1f-4b7e-9c55-0d6a3f1c2e11";
+const pedido = { estado: "pedido", usuario: null, endereco: null, porta: null, portaBackend: null, chaveHost: null, semDireitoDesde: null };
+const pronto = { estado: "pronto", usuario: "box-7", endereco: "vps.exemplo.com", porta: 22, portaBackend: 8087, chaveHost: HOST, semDireitoDesde: null };
+
+test("chave pública: só ssh-ed25519 de verdade, devolvida sem o comentário", () => {
+  assert.equal(chavePublica(CHAVE), CHAVE);
+  assert.equal(chavePublica(`${CHAVE} meu-bot-compartilhado`), CHAVE, "o comentário sai");
+  assert.equal(chavePublica(`  ${CHAVE}\n`), CHAVE);
+  const rsa = `ssh-rsa ${"A".repeat(372)}`;
+  for (const ruim of [null, 7, "", rsa, `ssh-ed25519 ${"A".repeat(68)}`, `ssh-ed25519 ${corpo(7).slice(0, 60)}`, `restrict ${CHAVE}`, `command="x" ${CHAVE}`, `${CHAVE}\nssh-ed25519 ${corpo(8)}`, `${CHAVE} com espaço no comentário`, `ssh-ed25519 ${corpo(7)}==`, `${CHAVE} ${"a".repeat(300)}`]) assert.equal(chavePublica(ruim), null, String(ruim).slice(0, 40));
+});
+
+test("máquina: só as que este fluxo conhece, pelo alias da ficha", () => {
+  assert.equal(maquinaDeAcesso(M), M);
+  assert.equal(MAQUINAS_DE_ACESSO[M].addon, CCC);
+  for (const ruim of [null, "", "local", "meu-box-1", "toString", "__proto__", 3]) assert.equal(maquinaDeAcesso(ruim), null, String(ruim));
+});
+
+test("direito: no staging só o super admin; na produção só quem tem o add-on", () => {
+  const d = (canal, papel, produtos) => temDireito({ canal, papel, produtos, maquina: M });
+  assert.equal(d("staging", "super", []), true);
+  assert.equal(d("staging", "admin", [CCC]), false, "admin comum não segue o fluxo no staging");
+  assert.equal(d("staging", null, [CCC]), false, "compra de teste não cria usuário na máquina");
+  assert.equal(d("producao", null, [CCC]), true, "pagou: entra");
+  assert.equal(d("producao", null, ["meu-bot-finance"]), false);
+  assert.equal(d("producao", null, []), false);
+  assert.equal(d("producao", "admin", []), false, "ser admin não basta na produção");
+  assert.equal(temDireito({ canal: "producao", papel: "super", produtos: [CCC], maquina: "outra" }), false);
+});
+
+test("o que o app lê: do pedido ao pronto, por computador", () => {
+  const e = (o) => estadoParaOApp({ canal: "producao", direito: true, acesso: null, chaveDesteDevice: null, ...o });
+  assert.deepEqual(e({ direito: false }), { estado: "sem-addon" });
+  assert.deepEqual(e({ canal: "staging", direito: false }), { estado: "sem-permissao" });
+  assert.deepEqual(e({ canal: "staging", direito: false, acesso: pedido, chaveDesteDevice: { aplicada: false } }), { estado: "sem-permissao" }, "pediu e não tem direito: continua faltando o direito");
+  assert.deepEqual(e({}), { estado: "sem-pedido" });
+  assert.deepEqual(e({ acesso: pedido }), { estado: "sem-pedido" }, "outro computador da conta pediu; este ainda não");
+  assert.deepEqual(e({ acesso: pedido, chaveDesteDevice: { aplicada: false } }), { estado: "aguardando" });
+  assert.deepEqual(e({ acesso: { ...pedido, estado: "sem-vaga" }, chaveDesteDevice: { aplicada: false } }), { estado: "sem-vaga" });
+  assert.deepEqual(e({ acesso: pronto, chaveDesteDevice: { aplicada: false } }), { estado: "aguardando" }, "o usuário existe, mas a chave deste computador ainda não foi gravada");
+  assert.deepEqual(e({ acesso: pronto, chaveDesteDevice: { aplicada: true } }), { estado: "pronto", endereco: "vps.exemplo.com", porta: 22, usuario: "box-7", chaveHost: HOST, portaBackend: 8087 });
+  assert.deepEqual(e({ acesso: { ...pronto, portaBackend: null }, chaveDesteDevice: { aplicada: true } }), { estado: "aguardando" }, "dado faltando não vira pronto");
+  // Perdeu o direito com o usuário pronto: a carência deixa entrar; suspenso, não.
+  assert.equal(e({ direito: false, acesso: pronto, chaveDesteDevice: { aplicada: true } }).estado, "pronto");
+  assert.deepEqual(e({ direito: false, acesso: { ...pronto, estado: "suspenso" }, chaveDesteDevice: { aplicada: false } }), { estado: "suspenso" });
+  assert.deepEqual(e({ direito: true, acesso: { ...pronto, estado: "suspenso" }, chaveDesteDevice: { aplicada: false } }), { estado: "aguardando" }, "pagou de novo: espera reativar");
+  assert.equal(conexaoDe(pedido), null);
+});
+
+test("o que o provisionador faz: criar, gravar chaves, suspender depois da carência, reativar", () => {
+  const AGORA = Date.parse("2026-12-09T12:00:00.000Z");
+  const t = (o) => tarefaDoAcesso({ direito: true, acesso: pedido, chaves: [{ aplicada: false }], agoraMs: AGORA, ...o });
+  assert.equal(t({}).acao, "criar");
+  assert.equal(t({ acesso: { ...pedido, estado: "sem-vaga" } }).acao, "criar", "máquina cheia: tenta de novo");
+  assert.equal(t({ chaves: [] }).acao, null, "sem chave não há o que criar");
+  assert.equal(t({ direito: false }).acao, null, "sem direito e sem usuário: nada");
+  assert.equal(t({ acesso: pronto, chaves: [{ aplicada: true }] }).acao, null);
+  assert.equal(t({ acesso: pronto, chaves: [{ aplicada: true }, { aplicada: false }] }).acao, "chaves", "computador novo da mesma conta");
+  // Perdeu o direito: marca o começo da carência, espera, e só então suspende.
+  assert.deepEqual(t({ direito: false, acesso: pronto, chaves: [{ aplicada: true }] }), { acao: null, marcarSemDireito: true, limparSemDireito: false });
+  const desde = (ms) => ({ ...pronto, semDireitoDesde: new Date(AGORA - ms).toISOString() });
+  assert.equal(t({ direito: false, acesso: desde(CARENCIA_MS - 1000) }).acao, null, "dentro da carência");
+  assert.equal(t({ direito: false, acesso: desde(CARENCIA_MS) }).acao, "suspender");
+  assert.equal(t({ direito: false, acesso: desde(1000), carenciaMs: 0 }).acao, "suspender", "conta apagada: sem carência");
+  // O direito voltou dentro da carência: a marca sai e nada acontece.
+  assert.deepEqual(t({ acesso: desde(1000), chaves: [{ aplicada: true }] }), { acao: null, marcarSemDireito: false, limparSemDireito: true });
+  assert.equal(t({ acesso: { ...pronto, estado: "suspenso" } }).acao, "reativar");
+  assert.equal(t({ direito: false, acesso: { ...pronto, estado: "suspenso" } }).acao, null);
+});
+
+test("resultado do provisionador: formato estrito, e só o que cabe no estado", () => {
+  const ok = { resultado: "pronto", usuario: "box-7", endereco: "vps.exemplo.com", porta: 22, portaBackend: 8087, chaveHost: `${HOST} root@vps`, chaves: [{ device: DEV, chave: CHAVE }] };
+  assert.deepEqual(validaResultado(ok), { ...ok, chaveHost: HOST });
+  assert.deepEqual(validaResultado({ resultado: "chaves", chaves: [{ device: DEV, chave: CHAVE }] }), { resultado: "chaves", chaves: [{ device: DEV, chave: CHAVE }] });
+  assert.deepEqual(validaResultado({ resultado: "sem-vaga" }), { resultado: "sem-vaga" });
+  assert.deepEqual(validaResultado({ resultado: "suspenso", usuario: "root" }), { resultado: "suspenso" });
+  assert.deepEqual(validaResultado({ resultado: "erro", motivo: "useradd\nfalhou" }), { resultado: "erro", motivo: "useradd falhou" });
+  for (const ruim of [null, [], "x", {}, { resultado: "apagar" }, { ...ok, usuario: "root" }, { ...ok, usuario: "box-7; rm -rf /" }, { ...ok, endereco: "-oProxyCommand=x" }, { ...ok, endereco: "a b" }, { ...ok, porta: 0 }, { ...ok, porta: "22" }, { ...ok, portaBackend: 70000 }, { ...ok, chaveHost: "ssh-rsa AAAA" }, { ...ok, chaves: "todas" }, { ...ok, chaves: [{ device: "x", chave: CHAVE }] }, { ...ok, chaves: [{ device: DEV, chave: "ssh-rsa AAAA" }] }, { ...ok, chaves: Array.from({ length: 6 }, () => ({ device: DEV, chave: CHAVE })) }]) assert.ok("erro" in validaResultado(ruim), JSON.stringify(ruim).slice(0, 80));
+
+  const r = validaResultado(ok);
+  assert.deepEqual(aplicarResultado(pedido, r), { estado: "pronto" });
+  assert.deepEqual(aplicarResultado(pronto, r), { estado: "pronto" }, "repetir o mesmo aviso é aceito");
+  assert.deepEqual(aplicarResultado({ ...pronto, estado: "suspenso" }, r), { estado: "pronto" }, "reativou");
+  assert.match(aplicarResultado({ ...pronto, usuario: "box-3" }, r).erro, /já é do usuário box-3/, "o usuário de um acesso não troca");
+  assert.deepEqual(aplicarResultado(pedido, { resultado: "sem-vaga" }), { estado: "sem-vaga" });
+  assert.ok("erro" in aplicarResultado(pronto, { resultado: "sem-vaga" }));
+  assert.deepEqual(aplicarResultado(pronto, { resultado: "suspenso" }), { estado: "suspenso" });
+  assert.ok("erro" in aplicarResultado(pedido, { resultado: "suspenso" }));
+  assert.ok("erro" in aplicarResultado(pedido, { resultado: "chaves", chaves: [] }));
+  assert.deepEqual(aplicarResultado(pedido, { resultado: "erro", motivo: "x" }), { estado: "pedido" }, "o erro não muda o estado: o pedido continua na fila");
+});
