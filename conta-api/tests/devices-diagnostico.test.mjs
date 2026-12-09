@@ -74,8 +74,10 @@ test("diagnóstico do device: grava o último de cada app, marca o device como v
     assert.equal((await chamar("DELETE", `/conta/devices/${PC}`, tj)).status, 200);
     assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM devices_diagnostico").first()).n, 0);
 
-    // Limite por minuto: 6 por conta (o Jack já fez 6 chamadas à rota nesta janela ou está perto disso).
-    let ultimo = 0; for (let i = 0; i < 8; i++) ultimo = (await chamar("POST", `/conta/devices/${PC}/diagnostico`, tj, diag)).status;
-    assert.equal(ultimo, 429);
+    // Limite por minuto: 6 por conta. A janela é o minuto do relógio: se as chamadas atravessam a virada, o contador
+    // recomeça no meio (o teste falhava assim, com 404 no lugar de 429). Por isso chama até dar 429, com folga para
+    // duas janelas, e confere que ele veio.
+    const vistos = []; for (let i = 0; i < 16 && !vistos.includes(429); i++) vistos.push((await chamar("POST", `/conta/devices/${PC}/diagnostico`, tj, diag)).status);
+    assert.ok(vistos.includes(429), `sem 429 em ${vistos.length} chamadas: ${vistos.join(",")}`);
   } finally { await px.dispose(); rmSync(persist, { recursive: true, force: true }); }
 });
