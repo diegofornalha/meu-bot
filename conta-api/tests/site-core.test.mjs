@@ -372,8 +372,9 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   assert.equal(c.status, 200);
   assert.ok(c.corpo.includes('<meta name="robots" content="noindex, nofollow">') && !c.corpo.includes('rel="canonical"'), "meu-bot-compartilhado: fora do Google");
   assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado" data-ev="baixar_app" data-app="meu-bot-compartilhado" data-plataforma="mac"'));
-  assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado/windows" data-ev="baixar_app" data-app="meu-bot-compartilhado-staging" data-plataforma="windows"'), "no Windows, o estável oferece a versão de teste do próprio app");
-  assert.ok(c.corpo.includes("Claude Code Compartilhado (CCC)") && c.corpo.includes('href="/meu-bot-compartilhado-staging"') && !/R\$/.test(c.corpo));
+  // O estável do CCC não oferece a versão de teste em lugar nenhum: nem botão de Windows, nem link, nem arquivo.
+  assert.ok(!c.corpo.includes("/download/meu-bot-compartilhado/windows") && !c.corpo.includes("meu-bot-compartilhado-staging"), "produção não leva ao staging");
+  assert.ok(c.corpo.includes("Claude Code Compartilhado (CCC)") && !/R\$/.test(c.corpo));
   // O texto do CCC é o do produto de hoje, igual nas duas páginas: abre direto na máquina compartilhada, conta padrão do
   // administrador com as contas próprias de reserva, assinatura mensal sem teste grátis e ainda fechada ao público, login
   // pelo Google. Nada do texto antigo ("numa página só, a de Módulos", "em construção") e nada de preço.
@@ -385,7 +386,8 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   }
   // Sem release estável do app: a página não diz que ela existe. O texto manda à de teste, e a linha da versão (site.js)
   // mostra o data-vazio quando /download/<app>.json responde 503.
-  assert.ok(c.corpo.includes("Enquanto a estável deste app não sai, é a de teste que existe para baixar.") && c.corpo.includes('data-vazio="A versão estável ainda não saiu: por enquanto, baixe a versão de teste."'));
+  assert.ok(c.corpo.includes("Enquanto ela não sai, não há o que baixar aqui") && c.corpo.includes('data-vazio="A versão estável ainda não saiu." data-sem-versao-esconde="acao"') && c.corpo.includes('<p class="acao" id="acao" data-plataformas>'));
+  assert.ok(v.corpo.includes('data-vazio="A versão estável ainda não saiu: por enquanto, baixe a versão de teste."') && !v.corpo.includes("data-sem-versao-esconde"), "o Vídeos segue como era");
   assert.ok(c.corpo.includes("<strong>Assinatura em fase de teste.</strong>") && ct.corpo.includes("<strong>Versão de teste, com a assinatura ainda em fase de teste.</strong>"));
   // O modelo sozinho não é página, e app que não está na lista cai na 404 do site.
   for (const c of ["/site/app.html", "/meu-bot-inexistente"]) assert.equal((await pedir("producao", c)).status, 404, c);

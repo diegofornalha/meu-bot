@@ -291,7 +291,8 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   if (appBaixado !== null) {
     const d = await downloadDoApp(appBaixado);
     if (baixa![2] !== undefined) return comCabecalhos(json(d ?? { erro: "este app ainda não tem versão publicada" }, d === null ? 503 : 200, { "cache-control": "public, max-age=300" }), {});
-    return comCabecalhos(Response.redirect(d?.url ?? `https://github.com/${appBaixado.repo}/releases`, 302), { "cache-control": "no-store" });
+    // Sem versão: a lista de releases do GitHub, menos para o estável que não oferece a de teste (lá ela apareceria): volta à página dele.
+    return comCabecalhos(Response.redirect(d?.url ?? (appBaixado.semTeste ? `${env.SITE_ORIGIN}/${appBaixado.slug}` : `https://github.com/${appBaixado.repo}/releases`), 302), { "cache-control": "no-store" });
   }
   // A página do app: agentesgrok.com/<app>. /baixar era o endereço da página do meu-bot e segue valendo, com 301.
   if (url.pathname === "/baixar") return comCabecalhos(Response.redirect(`${env.SITE_ORIGIN}/meu-bot${url.search}`, 301), {});
