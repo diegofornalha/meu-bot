@@ -492,6 +492,20 @@ export function licencaComAddons<L extends LicencaBase>(l: L, pagos: readonly { 
 }
 
 /**
+ * Até quando vale cada add-on que está valendo agora (pago ou de cortesia): o prazo mais longo de cada um. É o que o
+ * menu da conta do app mostra para quem tem um app que vale como plano à parte ("CCC até 10/01/2027").
+ */
+export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: string }[], agora: string): Record<string, string> {
+  const t = Date.parse(agora), ate: Record<string, string> = {};
+  for (const p of pagos) {
+    const fim = Date.parse(p.expiresAt);
+    if (Number.isNaN(fim) || fim <= t) continue;
+    const tem = ate[p.produto];
+    if (tem === undefined || fim > Date.parse(tem)) ate[p.produto] = p.expiresAt;
+  }
+  return ate;
+}
+/**
  * Add-ons que o dono libera à mão (cortesia; o super admin já os tem) mesmo sem estarem à venda no ambiente, com o
  * nome que o console mostra. O Claude Code Compartilhado entra assim antes de ter produto na AbacatePay: em produção, a
  * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026).

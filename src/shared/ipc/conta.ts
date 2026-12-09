@@ -46,6 +46,8 @@ export interface ContaInfo {
   dadosUso: boolean;
   admin: "super" | "admin" | null;
   licenca: License;
+  /** Até quando vale cada add-on em vigor (pago ou de cortesia); vazio em API antiga ou sem add-on com prazo. */
+  addonsAte?: Record<string, string>;
   devices: ContaDevice[];
   maquinas: ContaMaquina[];
   /** Em quantas máquinas a conta pode usar a licença ao mesmo tempo; null = a API ainda não leva a licença a máquinas. */
