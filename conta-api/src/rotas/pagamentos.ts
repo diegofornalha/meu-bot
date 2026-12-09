@@ -18,7 +18,7 @@ import { assentosDaOrg, donaComPro, membroPor, orgPorSlug, limiteDeDevicesComExt
 import { ASSENTOS_MAX, DEVICE_LIMITE_MAX, agoraIso, janelaMinuto, uuid, validaSlug } from "../sessao-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
 import { gaIds } from "../analytics-core.js";
-import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo } from "../pagamento-core.js";
+import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, catalogoComCortesia } from "../pagamento-core.js";
 import { MAQUINA_LIMITE_MAX } from "../licenca-core.js";
 import { itensDoMarketplace, type ItemMarketplace } from "../marketplace-core.js";
 import type { OfertaFerramenta } from "../ferramentas-core.js";
@@ -59,8 +59,11 @@ async function postarComCliente(env: Env, caminho: string, corpo: Record<string,
 }
 export const pagamentosLigados = (env: Env): boolean => Boolean(env.ABACATEPAY_KEY && env.ABACATEPAY_WEBHOOK_SECRET && env.ABACATEPAY_PRODUTO);
 const preco = (env: Env): number => { const n = Number(env.ABACATEPAY_PRECO_CENTAVOS ?? "9700"); return Number.isInteger(n) && n > 0 ? n : 9700; };
-/** Os nomes dos add-ons do catálogo deste ambiente, à venda ou não: é o que o super admin tem por padrão (`licencaDoSuper`). */
-export const catalogoAddons = (env: Env): string[] => lerAddons(env.ABACATEPAY_ADDONS).map((a) => a.nome);
+/**
+ * Os nomes dos add-ons do catálogo deste ambiente, à venda ou só de cortesia (`ADDONS_SO_CORTESIA`): é o que o super
+ * admin tem por padrão (`licencaDoSuper`) e o que o admin pode dar de cortesia. Vender usa `addonsAVenda`, não isto.
+ */
+export const catalogoAddons = (env: Env): string[] => catalogoComCortesia(lerAddons(env.ABACATEPAY_ADDONS).map((a) => a.nome));
 /** Os add-ons à venda neste ambiente; vazio com os pagamentos desligados. */
 export const addonsAVenda = (env: Env): OfertaAddon[] => (pagamentosLigados(env) ? lerAddons(env.ABACATEPAY_ADDONS) : []);
 /** As unidades extras à venda neste ambiente (máquina extra); vazio com os pagamentos desligados ou sem ABACATEPAY_EXTRAS. */

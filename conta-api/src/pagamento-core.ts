@@ -491,6 +491,15 @@ export function licencaComAddons<L extends LicencaBase>(l: L, pagos: readonly { 
   return { ...l, produtos: [...new Set([...l.produtos, ...vivos])].sort() };
 }
 
+/**
+ * Add-ons que o dono libera à mão (cortesia; o super admin já os tem) mesmo sem estarem à venda no ambiente, com o
+ * nome que o console mostra. O Claude Code Compartilhado entra assim antes de ter produto na AbacatePay: em produção, a
+ * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026).
+ */
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado" };
+/** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */
+export const catalogoComCortesia = (aVenda: readonly string[]): string[] => [...new Set([...aVenda, ...Object.keys(ADDONS_SO_CORTESIA)])];
+
 /** O Pro que a conta recebe por ser usuário coberto de uma organização: até quando vale (o prazo do Pro da dona; null = sem prazo) e qual organização. */
 export interface CoberturaOrg { ate: string | null; slug: string; nome: string }
 /** O prazo `a` vai mais longe que `b`? null é "sem prazo", o mais longo de todos. */

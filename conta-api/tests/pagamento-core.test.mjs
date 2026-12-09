@@ -464,3 +464,13 @@ test("tenho um cupom, sem código: o checkout aceita os cupons ativos que servem
   const r = cuponsDoCheckout(muitos, null, 9700);
   assert.equal(r.codigos.length, CUPONS_POR_CHECKOUT); assert.equal(r.codigos[0], "CUPOM29", "os de menor preço primeiro");
 });
+
+test("catalogoComCortesia: o Compartilhado entra no catálogo (cortesia e super admin) sem estar à venda, sem repetir", async () => {
+  const { catalogoComCortesia, ADDONS_SO_CORTESIA } = await import("../dist/pagamento-core.js");
+  assert.deepEqual(catalogoComCortesia(["meu-bot-finance"]), ["meu-bot-finance", "meu-bot-compartilhado"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-compartilhado", "meu-bot-diego"]), ["meu-bot-compartilhado", "meu-bot-diego"]);
+  assert.equal(ADDONS_SO_CORTESIA["meu-bot-compartilhado"], "Claude Code Compartilhado");
+  // O super admin ganha o Compartilhado mesmo sem ele estar à venda: é o que dá a ele o acesso à máquina em produção.
+  const sup = licencaDoSuper({ plan: "free", status: "free", interval: null, trialEnd: null, expiresAt: null, produtos: [] }, catalogoComCortesia(["meu-bot-finance"]));
+  assert.ok(sup.produtos.includes("meu-bot-compartilhado"));
+});
