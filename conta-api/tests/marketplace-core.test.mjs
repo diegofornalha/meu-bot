@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { varsDoWrangler } from "../../scripts/release-core.mjs";
-import { FICHAS, ITEM_PRO, PRO_DE_CENTAVOS, itemPorSlug, itensDoMarketplace } from "../dist/marketplace-core.js";
+import { FICHAS, ITEM_PRO, PRO_DE_CENTAVOS, itemPorSlug, itensDoMarketplace, nomesDosApps, selosDePlano } from "../dist/marketplace-core.js";
 import { lerAddons, lerExtras, TIPOS_EXTRA, nomeDoExtra } from "../dist/pagamento-core.js";
 
 const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
@@ -154,4 +154,13 @@ test("busca do Marketplace: sem acento, todas as palavras, em nome, resumo, cate
   assert.ok(acha("agenda").includes("googlecalendar"));
   assert.deepEqual(acha("xyzzy-nao-existe"), []);
   assert.equal(combinaComABusca(textoDeBusca(FICHAS[ITEM_PRO]), "whatsapp"), true, "os itens de antes também são achados");
+});
+
+test("nomes e selos para o console: todo app tem nome mesmo fora do catálogo do ambiente; só o Compartilhado é selo de plano", () => {
+  const nomes = nomesDosApps();
+  assert.equal(nomes["meu-bot-compartilhado"], "Claude Code Compartilhado");
+  assert.deepEqual(Object.keys(nomes).sort(), Object.entries(FICHAS).filter(([, f]) => f.tipo === "app").map(([id]) => id).sort());
+  assert.equal(nomes[ITEM_PRO], undefined, "o Pro é plano, não app");
+  assert.deepEqual(selosDePlano(), { "meu-bot-compartilhado": "Compartilhado" });
+  for (const [id, f] of Object.entries(FICHAS)) if (f.selo !== undefined) { assert.equal(f.tipo, "app", id); assert.match(f.selo, /^\S.{1,20}$/, `${id}: selo curto`); }
 });
