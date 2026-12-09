@@ -474,6 +474,16 @@ test("prazosDosAddons: o prazo mais longo de cada add-on em vigor; vencido e dat
   assert.deepEqual(prazosDosAddons([], agora), {});
 });
 
+test("catalogoComCortesia: o Compartilhado entra no catálogo (cortesia e super admin) sem estar à venda, sem repetir", async () => {
+  const { catalogoComCortesia, ADDONS_SO_CORTESIA } = await import("../dist/pagamento-core.js");
+  assert.deepEqual(catalogoComCortesia(["meu-bot-finance"]), ["meu-bot-finance", "meu-bot-compartilhado"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-compartilhado", "meu-bot-diego"]), ["meu-bot-compartilhado", "meu-bot-diego"]);
+  assert.equal(ADDONS_SO_CORTESIA["meu-bot-compartilhado"], "Claude Code Compartilhado");
+  // O super admin ganha o Compartilhado mesmo sem ele estar à venda: é o que dá a ele o acesso à máquina em produção.
+  const sup = licencaDoSuper({ plan: "free", status: "free", interval: null, trialEnd: null, expiresAt: null, produtos: [] }, catalogoComCortesia(["meu-bot-finance"]));
+  assert.ok(sup.produtos.includes("meu-bot-compartilhado"));
+});
+
 test("contasPorAddon: conta quem tem o add-on por pagamento em dia, cortesia válida ou concessão com a licença em dia", () => {
   const agora = "2026-12-09T12:00:00.000Z", CCC = "meu-bot-compartilhado";
   const free = { plan: "free", status: "free", interval: null, expiresAt: null, produtos: [] };

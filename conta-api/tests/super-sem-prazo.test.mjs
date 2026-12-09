@@ -51,11 +51,13 @@ test("super admin com a licença gravada expirada: Pro ativo sem prazo no consol
     // do que já estava gravado; os limites não mudam.
     const catalogo = Object.keys(JSON.parse(env.ABACATEPAY_ADDONS));
     assert.equal(catalogo.length > 0, true, "o ambiente de teste tem add-ons no catálogo");
+    // O que o super admin tem: o catálogo à venda e os add-ons só de cortesia (ADDONS_SO_CORTESIA), como o Compartilhado.
+    const todos = [...new Set([...catalogo, "meu-bot-compartilhado"])];
     let r = await chamar("GET", "/conta", undefined, ts);
     const l = r.corpo.licenca;
     assert.equal(r.status, 200);
     assert.deepEqual([r.corpo.admin, l.plan, l.status, l.trialEnd, l.expiresAt, l.interval, l.semPrazo], ["super", "pro", "active", null, null, null, true]);
-    assert.deepEqual([l.deviceLimit, l.produtos, r.corpo.maquinaLimite], [2, [...catalogo, "meu-bot-fit"].sort(), 1], "limites de devices e de máquinas ficam como estão; os add-ons são o gravado mais o catálogo inteiro");
+    assert.deepEqual([l.deviceLimit, l.produtos, r.corpo.maquinaLimite], [2, [...todos, "meu-bot-fit"].sort(), 1], "limites de devices e de máquinas ficam como estão; os add-ons são o gravado mais o catálogo inteiro (com os só de cortesia)");
     assert.equal(r.corpo.promo, null, "super admin não recebe a oferta do primeiro mês");
     for (const [t, papel] of [[ta, "admin"], [tc, null]]) {
       r = await chamar("GET", "/conta", undefined, t);
@@ -88,7 +90,7 @@ test("super admin com a licença gravada expirada: Pro ativo sem prazo no consol
     const v = be.verificaLicencaAssinada(r.corpo.licenca, { chaves, maquina: M1 });
     assert.equal(r.status, 200); assert.equal(v.ok, true);
     assert.deepEqual([v.payload.licenca.plan, v.payload.licenca.status, v.payload.licenca.expiresAt, v.payload.licenca.trialEnd], ["pro", "active", null, null]);
-    assert.deepEqual(v.payload.licenca.produtos, [...catalogo, "meu-bot-fit"].sort(), "a máquina do super admin libera todos os add-ons");
+    assert.deepEqual(v.payload.licenca.produtos, [...todos, "meu-bot-fit"].sort(), "a máquina do super admin libera todos os add-ons");
     // Máquinas sem limite para o super admin: a segunda entra, com o limite gravado em 1; nada é gravado no limite.
     r = await chamar("POST", "/conta/maquinas", { id: M2 }, ts);
     assert.equal(r.status, 200, JSON.stringify(r.corpo));
@@ -104,7 +106,7 @@ test("super admin com a licença gravada expirada: Pro ativo sem prazo no consol
     r = await chamar("GET", "/admin/visao", undefined, ts);
     const [vs, va, vc] = [S, A, C].map((id) => r.corpo.contas.find((c) => c.id === id));
     assert.deepEqual([vs.licenca.plan, vs.licenca.status, vs.licenca.expiresAt, vs.licenca.semPrazo, vs.licenca.deviceLimit], ["pro", "active", null, true, 2]);
-    assert.deepEqual([vs.licenca.produtos, vs.licencaGravada.produtos], [[...catalogo, "meu-bot-fit"].sort(), ["meu-bot-fit"]], "em vigor: todos; gravada: só o que o admin gravou");
+    assert.deepEqual([vs.licenca.produtos, vs.licencaGravada.produtos], [[...todos, "meu-bot-fit"].sort(), ["meu-bot-fit"]], "em vigor: todos; gravada: só o que o admin gravou");
     assert.deepEqual([vs.licencaGravada.status, vs.licencaGravada.expiresAt, vs.licencaGravada.trialEnd, "semPrazo" in vs.licencaGravada], ["expired", ontem, ontem, false]);
     for (const x of [va, vc]) assert.deepEqual([x.licenca.status, x.licenca.expiresAt, "semPrazo" in x.licenca, "licencaGravada" in x], ["expired", ontem, false, false]);
 

@@ -1,5 +1,5 @@
 import { ABAS_SISTEMA, blocosDoDiagnostico, seloDiagnostico, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
-import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, addonsSemSelo, selosDoPlano, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
+import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, addonsSemSelo, selosDoPlano, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
 // login do app (auth.agentesgrok.com) com esquema=web: o console gera state + PKCE, a página devolve #code&state, e
@@ -28,6 +28,8 @@ const dataHora = (iso) => { const t = Date.parse(iso ?? ""); return Number.isNaN
 const PLANO = { free: "Free", pro: "Pro" }, STATUS = { free: "Free", trialing: "Trial", active: "Ativo", expired: "Expirado" }, CICLO = { month: "mensal", year: "anual" };
 /** Os apps à venda neste ambiente (config.js do Worker): [{nome, rotulo, centavos}]. */
 const ADDONS = (() => { try { const a = JSON.parse(cfg.addons ?? "[]"); return Array.isArray(a) ? a.filter((x) => x && typeof x.nome === "string" && typeof x.rotulo === "string" && Number.isInteger(x.centavos)) : []; } catch { return []; } })();
+/** Os apps que o admin dá de cortesia sem estarem à venda aqui (config.js: [{nome, rotulo}]), como o Compartilhado. */
+const ADDONS_CORTESIA = (() => { try { const a = JSON.parse(cfg.addonsCortesia ?? "[]"); return Array.isArray(a) ? a.filter((x) => x && typeof x.nome === "string" && typeof x.rotulo === "string") : []; } catch { return []; } })();
 const reais = (centavos) => (typeof centavos === "number" ? (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "-");
 /** O nome de um produto pago na tela: null é o Pro; add-on fora do catálogo aparece pelo nome técnico. */
 /** As unidades extras à venda (config.js): hoje a máquina extra. Cada assinatura é uma unidade. */
@@ -48,7 +50,7 @@ const mapaDeTextos = (bruto) => { try { const o = JSON.parse(bruto ?? "{}"); ret
 const NOMES_DOS_APPS = mapaDeTextos(cfg.nomesDosApps);
 /** Os apps que valem como plano à parte: o selo ao lado de Free ou Pro e a contagem de contas do admin. */
 const SELOS_DE_PLANO = mapaDeTextos(cfg.selosDePlano);
-const rotuloProduto = (p) => (p === null || p === undefined ? "Pro" : ADDONS.find((a) => a.nome === p)?.rotulo ?? EXTRAS.find((x) => x.nome === p)?.rotulo ?? NOMES_DOS_APPS[p] ?? p);
+const rotuloProduto = (p) => (p === null || p === undefined ? "Pro" : ADDONS.find((a) => a.nome === p)?.rotulo ?? ADDONS_CORTESIA.find((a) => a.nome === p)?.rotulo ?? EXTRAS.find((x) => x.nome === p)?.rotulo ?? NOMES_DOS_APPS[p] ?? p);
 /** Os selos do cartão "Plano" como elementos, separados por um espaço (plano-core.js, selosDoPlano). */
 const selosDoCartaoPlano = (l) => selosDoPlano(l, SELOS_DE_PLANO, PLANO).flatMap((s, i) => (i === 0 ? [selo(s.texto, s.tom)] : [document.createTextNode(" "), selo(s.texto, s.tom)]));
 /** Situação de uma assinatura: cancelada; em dia (ativa com prazo no futuro); atrasada (ativa sem renovar). */
@@ -124,6 +126,10 @@ async function carregarVisao(busca) {
   const r = await api("GET", `/admin/visao?busca=${encodeURIComponent(busca)}`, undefined, s.acesso);
   if (r.status !== 200) throw new Error(erroDe(r));
   visao = r.corpo; visaoBusca = busca; visaoLidaEm = Date.now(); lidoEm = visaoLidaEm;
+  // Os acessos à máquina compartilhada vêm de uma rota à parte; se ela falhar, a lista fica vazia e o resto da tela segue.
+  const a = await api("GET", "/admin/acessos", undefined, s.acesso).catch(() => null);
+  visao.acessos = a !== null && a.status === 200 && Array.isArray(a.corpo?.acessos) ? a.corpo.acessos : [];
+  visao.acessosErro = a === null ? "sem resposta" : a.status !== 200 ? erroDe(a) : "";
 }
 /**
  * Falha numa ação do admin sobre a conta `c`. Um 404 diz que a lista está velha (a conta ou o device foi removido
@@ -222,7 +228,7 @@ function mostrarConsole(c) {
   if (secao === "orgs") { pintarAdminOrgs(visao); return; }
   if (secao === "org") { void abrirOrg(r.slug, r.aba); return; }
   ({ overview: pintarOverview, profile: pintarPerfil, devices: pintarDevices, plan: pintarPlano, marketplace: pintarMarketplace, support: pintarSuporte, access: () => undefined, sales: () => undefined })[secao](c);
-  if (admin) ({ overview: pintarAdminTotais, profile: () => undefined, devices: pintarAdminDevices, plan: pintarAdminContas, marketplace: () => undefined, support: pintarAdminPedidos, access: pintarAdminPerfis, sales: pintarAdminVendas })[secao](visao);
+  if (admin) ({ overview: pintarAdminTotais, profile: () => undefined, devices: pintarAdminDevices, plan: pintarAdminContas, marketplace: () => undefined, support: (v) => { pintarAdminPedidos(v); pintarAdminAcessos(v); }, access: pintarAdminPerfis, sales: pintarAdminVendas })[secao](visao);
 }
 
 // ---- auditoria (/account/audit, só super admin): as contas apagadas e o registro de ações, que as outras telas não mostram
@@ -794,7 +800,7 @@ function formDarCortesia(c) {
   const caixa = el("div", "dar-cortesia");
   const tipo = el("select"); tipo.setAttribute("aria-label", "O que dar");
   const orgsDaDona = (visao?.orgs ?? []).filter((o) => o.dona === c.email);
-  for (const [v, t] of [["pro", "Pro"], ...ADDONS.map((a) => [`addon:${a.nome}`, a.rotulo]), ["maquina", "Máquinas"], ["device", "Devices"], ...orgsDaDona.map((o) => [`assento:${o.slug}`, `Usuários na ${o.slug}`])]) { const op = el("option", "", t); op.value = v; tipo.append(op); }
+  for (const [v, t] of [["pro", "Pro"], ...[...ADDONS, ...ADDONS_CORTESIA].map((a) => [`addon:${a.nome}`, a.rotulo]), ["maquina", "Máquinas"], ["device", "Devices"], ...orgsDaDona.map((o) => [`assento:${o.slug}`, `Usuários na ${o.slug}`])]) { const op = el("option", "", t); op.value = v; tipo.append(op); }
   const qtd = el("input"); qtd.type = "number"; qtd.min = "1"; qtd.max = "50"; qtd.value = "1"; qtd.setAttribute("aria-label", "Quantidade"); qtd.className = "qtd";
   const ate = el("input"); ate.type = "date"; ate.value = diaDaqui(30); ate.min = diaDaqui(1); ate.max = diaDaqui(365); ate.setAttribute("aria-label", "Até");
   const motivo = el("input"); motivo.type = "text"; motivo.maxLength = 300; motivo.placeholder = "motivo (obrigatório)"; motivo.setAttribute("aria-label", "Motivo da cortesia");
@@ -1046,6 +1052,20 @@ async function removerDevice(c, d, botao) {
   if (r.status !== 200) { botao.disabled = false; delete botao.dataset.confirma; botao.textContent = "Remover"; await falhaAdmin(r, c); return; }
   await depoisDeDevice();
 }
+/** Acessos à máquina compartilhada (admin): quem pediu, em que pé está e o usuário Linux que recebeu (plano-core.js, situacaoDoAcesso). */
+function pintarAdminAcessos(v) {
+  const tb = $("ad-acessos").querySelector("tbody"); tb.replaceChildren();
+  const lista = Array.isArray(v.acessos) ? v.acessos : [];
+  // A rota falhou: dizer o motivo, e não "ninguém pediu", que engana.
+  const vazio = v.acessosErro ? `Não consegui ler os acessos: ${v.acessosErro}.` : lista.length === 0 ? "Ninguém pediu o acesso ainda." : null;
+  if (vazio !== null) { const tr = el("tr"); const td = el("td", "", vazio); td.colSpan = 5; tr.append(td); tb.append(tr); }
+  for (const a of lista) {
+    const tr = el("tr"), sit = situacaoDoAcesso(a, data), tdSit = el("td");
+    tdSit.append(selo(sit.texto, sit.tom)); if (sit.detalhe !== "") tdSit.append(document.createTextNode(` ${sit.detalhe}`));
+    tr.append(el("td", "", dataHora(a.criadoEm)), contaCelula(a.conta.email, a.conta.nome), tdSit, el("td", "", a.usuario ?? "-"), el("td", "", a.chavesPendentes > 0 ? `${a.chaves} (${a.chavesPendentes} esperando)` : String(a.chaves)));
+    tb.append(tr);
+  }
+}
 const TIPO_PEDIDO = { "pagamento.liberar": "Liberar na máquina", "pagamento.revisar": "Revisar pagamento", "plano.pedir": "Pro", "addon.pedir": "Add-on", "device.pedir": "Device", "importar": "Importar licença" };
 function pintarAdminPedidos(v) {
   const tb = $("ad-pedidos").querySelector("tbody"); tb.replaceChildren();
@@ -1088,7 +1108,7 @@ async function abrirFichaDaConta(email, botao) {
 }
 /** As cortesias do suporte (cortesiasNaTela) no parágrafo `id` do Plano ou da Visão geral; some quando não há. */
 function pintarCortesias(c, id) {
-  const linhas = semPrazo(c.licenca) ? [] : cortesiasNaTela(c, Object.fromEntries(ADDONS.map((a) => [a.nome, FICHAS[a.nome]?.nome ?? a.rotulo])), data);
+  const linhas = semPrazo(c.licenca) ? [] : cortesiasNaTela(c, Object.fromEntries([...ADDONS, ...ADDONS_CORTESIA].map((a) => [a.nome, FICHAS[a.nome]?.nome ?? a.rotulo])), data);
   const p = $(id); p.hidden = linhas.length === 0; p.replaceChildren();
   linhas.forEach((x, i) => { if (i > 0) p.append(el("br")); p.append(x.acabando ? selo(x.texto, "mau") : document.createTextNode(x.texto)); });
 }

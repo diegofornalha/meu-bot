@@ -506,6 +506,14 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
   return ate;
 }
 /**
+ * Add-ons que o dono libera à mão (cortesia; o super admin já os tem) mesmo sem estarem à venda no ambiente, com o
+ * nome que o console mostra. O Claude Code Compartilhado entra assim antes de ter produto na AbacatePay: em produção, a
+ * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026).
+ */
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado" };
+/** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */
+export const catalogoComCortesia = (aVenda: readonly string[]): string[] => [...new Set([...aVenda, ...Object.keys(ADDONS_SO_CORTESIA)])];
+/**
  * Quantas contas têm cada add-on hoje, para os totais do admin: o concedido pelo admin (nos `produtos` da licença, que
  * só vale com a licença em dia), o pago em dia e o de cortesia válida (`pagos`, com o prazo de cada um). É a regra de
  * `licencaComAddons`, a mesma que decide o que o app libera. Quem chama deixa o super admin de fora: ele recebe o
