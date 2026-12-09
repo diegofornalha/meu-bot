@@ -24,6 +24,8 @@ export const paginaFecha = (unica: string | null, id: string): boolean => unica 
  */
 export const produtoSoDoApp = (c: { paginaUnica: string | null; maquinaFixa: string | null; modulos: string | null }): string | null =>
   c.paginaUnica !== null || c.maquinaFixa !== null ? c.modulos : null;
+/** Quem tira uma conta do Claude da máquina do produto: só o super admin (a regra, pura, é a mesma do main). */
+export { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../../shared/conta-claude-trava.js";
 /** As listas (uma por produto de módulos) que a página mostra: todas, ou só a do produto do app. */
 export function listasDoApp<T extends { produto: string }>(listas: readonly T[], so: string | null): T[] {
   return so === null ? [...listas] : listas.filter((l) => l.produto === so);

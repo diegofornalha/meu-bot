@@ -242,9 +242,10 @@ export const contaConectada = (c: GuideContext, id: ContaEstado["id"]): boolean 
 /**
  * "Resetar tutoriais" (como numa conta nova): quais tutoriais desfazer na máquina, em ordem. Só os concluídos que têm
  * `reset`; o login do Claude Code por último, para os outros desfazeres não dependerem de uma sessão que já saiu.
+ * `loginTravado` (máquina do produto, quem não é super admin: shared/conta-claude-trava.ts): o login do Claude fica.
  */
-export function planoResetTotal(tuts: readonly Tutorial[], feito: (t: Tutorial) => boolean): Tutorial[] {
-  const lista = tuts.filter((t) => t.reset !== undefined && t.comingSoon !== true && feito(t));
+export function planoResetTotal(tuts: readonly Tutorial[], feito: (t: Tutorial) => boolean, loginTravado = false): Tutorial[] {
+  const lista = tuts.filter((t) => t.reset !== undefined && t.comingSoon !== true && feito(t) && !(loginTravado && t.id === "claude-login"));
   return [...lista.filter((t) => t.id !== "claude-login"), ...lista.filter((t) => t.id === "claude-login")];
 }
 /**

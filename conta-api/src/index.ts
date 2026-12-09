@@ -36,7 +36,7 @@ import { deleteDeviceDaConta, postDiagnostico } from "./rotas/devices.js";
 import { getAcesso, getAdminAcessos, postAcesso, rotaProvisionador } from "./rotas/acessos.js";
 import { deleteMaquina, deleteMaquinaVista, postMaquina, postMaquinaVista, postRenovarLicenca } from "./rotas/maquinas.js";
 import { marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
-import { itemPorSlug } from "./marketplace-core.js";
+import { itemPorSlug, nomesDosApps, selosDePlano } from "./marketplace-core.js";
 import { getAdminFerramentas, postAdminFerramentasLote, putAdminFerramenta } from "./rotas/admin-ferramentas.js";
 import { REVISAO_MARKETPLACE, llmsDoMarketplace, paginaDoMarketplace } from "./marketplace-pagina.js";
 import { deleteMembro, deleteOrg, getOrg, getOrgPublico, getOrgs, patchAdminOrg, patchMembro, patchOrg, postMembro, postOrg } from "./rotas/orgs.js";
@@ -115,7 +115,7 @@ const cspDoConsole = (env: Env): string => ["default-src 'self'", `script-src 's
  */
 async function consolePagina(req: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname === "/robots.txt") return comCabecalhos(robotsFechado(), {});
-  if (url.pathname === "/config.js") return comCabecalhos(configJs({ api: env.API_ORIGIN, auth: env.AUTH_ORIGIN, console: env.CONSOLE_ORIGIN, site: env.SITE_ORIGIN, canal: env.CANAL, ga: gaDoEnv(env), passkey: passkeyLigada(env) ? "1" : "", pagamentos: pagamentosLigados(env) ? "1" : "", cupomPix: cupomPixLigado(env) ? "1" : "", addons: JSON.stringify(addonsAVenda(env).map((a) => ({ nome: a.nome, rotulo: a.rotulo, centavos: a.centavos }))), extras: JSON.stringify(extrasAVenda(env).map((x) => ({ tipo: x.tipo, nome: x.nome, rotulo: x.rotulo, centavos: x.centavos, ...(x.deCentavos === undefined ? {} : { deCentavos: x.deCentavos }) }))), marketplace: JSON.stringify(await marketplaceDoEnv(env)) }), {});
+  if (url.pathname === "/config.js") return comCabecalhos(configJs({ api: env.API_ORIGIN, auth: env.AUTH_ORIGIN, console: env.CONSOLE_ORIGIN, site: env.SITE_ORIGIN, canal: env.CANAL, ga: gaDoEnv(env), passkey: passkeyLigada(env) ? "1" : "", pagamentos: pagamentosLigados(env) ? "1" : "", cupomPix: cupomPixLigado(env) ? "1" : "", nomesDosApps: JSON.stringify(nomesDosApps()), selosDePlano: JSON.stringify(selosDePlano()), addons: JSON.stringify(addonsAVenda(env).map((a) => ({ nome: a.nome, rotulo: a.rotulo, centavos: a.centavos }))), extras: JSON.stringify(extrasAVenda(env).map((x) => ({ tipo: x.tipo, nome: x.nome, rotulo: x.rotulo, centavos: x.centavos, ...(x.deCentavos === undefined ? {} : { deCentavos: x.deCentavos }) }))), marketplace: JSON.stringify(await marketplaceDoEnv(env)) }), {});
   const caminho = /\.[a-z0-9]{1,8}$/i.test(url.pathname) && !url.pathname.endsWith(".html") ? url.pathname : "/console/index.html";
   const res = await env.ASSETS.fetch(new Request(new URL(caminho, url.origin).toString(), { method: "GET", headers: req.headers }));
   // Tudo sem cache: o console muda junto com a API, e um JS velho de 5 min já mostrou tela errada depois de um deploy.
@@ -297,7 +297,8 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   if (appBaixado !== null) {
     const d = await downloadDoApp(appBaixado);
     if (baixa![2] !== undefined) return comCabecalhos(json(d ?? { erro: "este app ainda não tem versão publicada" }, d === null ? 503 : 200, { "cache-control": "public, max-age=300" }), {});
-    return comCabecalhos(Response.redirect(d?.url ?? `https://github.com/${appBaixado.repo}/releases`, 302), { "cache-control": "no-store" });
+    // Sem versão: a lista de releases do GitHub, menos para o estável que não oferece a de teste (lá ela apareceria): volta à página dele.
+    return comCabecalhos(Response.redirect(d?.url ?? (appBaixado.semTeste ? `${env.SITE_ORIGIN}/${appBaixado.slug}` : `https://github.com/${appBaixado.repo}/releases`), 302), { "cache-control": "no-store" });
   }
   // A página do app: agentesgrok.com/<app>. /baixar era o endereço da página do meu-bot e segue valendo, com 301.
   if (url.pathname === "/baixar") return comCabecalhos(Response.redirect(`${env.SITE_ORIGIN}/meu-bot${url.search}`, 301), {});

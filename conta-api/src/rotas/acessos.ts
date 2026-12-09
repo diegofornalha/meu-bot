@@ -20,10 +20,15 @@ import { catalogoAddons } from "./pagamentos.js";
 import { CHAVES_POR_ACESSO, aplicarResultado, chavePublica, estadoGravado, estadoParaOApp, maquinaDeAcesso, tarefaDoAcesso, temDireito, validaResultado, type AcessoBase } from "../acesso-core.js";
 
 const PEDIDOS_POR_MIN = 10, LEITURAS_POR_MIN = 30, PROVISIONADOR_POR_MIN = 120;
-/** Quantas tarefas vão numa leitura do provisionador: ele faz uma por vez, e o resto vem na próxima. */
-const TAREFAS_POR_LEITURA = 20;
+/**
+ * Quantos acessos o provisionador confere por leitura. Cada um custa umas oito consultas ao D1 (o papel e a licença da
+ * conta); com um número fixo, a leitura nunca passa do limite de subrequests do Worker, por maior que seja a máquina.
+ * O rodízio começa pelo conferido há mais tempo (pedido novo, nunca conferido, vem antes), e a leitura seguinte, um
+ * minuto depois, pega os próximos.
+ */
+const ACESSOS_POR_LEITURA = 5;
 
-interface AcessoLinha { id: string; conta_id: string; maquina: string; estado: string; usuario: string | null; endereco: string | null; porta: number | null; porta_backend: number | null; chave_host: string | null; sem_direito_desde: string | null; motivo: string | null; criado_em: string; atualizado_em: string; pronto_em: string | null; suspenso_em: string | null }
+interface AcessoLinha { id: string; conta_id: string; maquina: string; estado: string; usuario: string | null; endereco: string | null; porta: number | null; porta_backend: number | null; chave_host: string | null; sem_direito_desde: string | null; direito: number | null; conferido_em: string | null; motivo: string | null; criado_em: string; atualizado_em: string; pronto_em: string | null; suspenso_em: string | null }
 interface ChaveLinha { acesso_id: string; conta_id: string; device_id: string; app: string | null; chave: string; criada_em: string; aplicada_em: string | null }
 const base = (a: AcessoLinha): AcessoBase => ({ estado: estadoGravado(a.estado), usuario: a.usuario, endereco: a.endereco, porta: a.porta, portaBackend: a.porta_backend, chaveHost: a.chave_host, semDireitoDesde: a.sem_direito_desde });
 const acessoDe = async (env: Env, contaId: string, maquina: string): Promise<AcessoLinha | null> => (await env.DB.prepare("SELECT * FROM acessos WHERE conta_id = ?1 AND maquina = ?2").bind(contaId, maquina).first<AcessoLinha>()) ?? null;
@@ -95,18 +100,21 @@ async function pendentes(env: Env, url: URL): Promise<Response> {
   const maquina = maquinaDeAcesso(url.searchParams.get("maquina"));
   if (maquina === null) return json({ erro: "máquina desconhecida" }, 400);
   const agoraMs = Date.now(), agora = agoraIso(agoraMs);
-  const acessos = (await env.DB.prepare("SELECT * FROM acessos WHERE maquina = ?1 ORDER BY criado_em").bind(maquina).all<AcessoLinha>()).results;
+  // A conta vem junto (JOIN), e as chaves de todos numa consulta só: o custo por acesso fica no papel e na licença.
+  const acessos = (await env.DB.prepare("SELECT a.*, c.email AS c_email, c.apagada_em AS c_apagada_em FROM acessos a LEFT JOIN contas c ON c.id = a.conta_id WHERE a.maquina = ?1 ORDER BY a.conferido_em IS NOT NULL, a.conferido_em, a.criado_em LIMIT ?2").bind(maquina, ACESSOS_POR_LEITURA).all<AcessoLinha & { c_email: string | null; c_apagada_em: string | null }>()).results;
+  const ids = acessos.map((a) => a.id);
+  const todasChaves = ids.length === 0 ? [] : (await env.DB.prepare(`SELECT * FROM acessos_chaves WHERE acesso_id IN (${ids.map((_, k) => `?${k + 1}`).join(", ")}) ORDER BY criada_em`).bind(...ids).all<ChaveLinha>()).results;
   const tarefas: Record<string, unknown>[] = [];
   for (const a of acessos) {
     // A conta apagada (a linha de `contas` fica, marcada) perde o direito na hora, sem carência.
-    const conta = (await env.DB.prepare("SELECT * FROM contas WHERE id = ?1").bind(a.conta_id).first<ContaLinha>()) ?? null;
-    const viva = conta !== null && conta.apagada_em === null;
-    const direito = viva && (await direitoDe(env, conta, maquina));
-    const chaves = await chavesDe(env, a.id);
-    const t = tarefaDoAcesso({ direito, acesso: base(a), chaves: chaves.map((c) => ({ aplicada: c.aplicada_em !== null })), agoraMs, ...(viva ? {} : { carenciaMs: 0 }) });
-    if (t.marcarSemDireito) await env.DB.prepare("UPDATE acessos SET sem_direito_desde = ?2 WHERE id = ?1 AND sem_direito_desde IS NULL").bind(a.id, agora).run();
-    if (t.limparSemDireito) await env.DB.prepare("UPDATE acessos SET sem_direito_desde = NULL WHERE id = ?1").bind(a.id).run();
-    if (t.acao === null || tarefas.length >= TAREFAS_POR_LEITURA) continue;
+    const viva = a.c_email !== null && a.c_apagada_em === null;
+    const conta = viva ? (await env.DB.prepare("SELECT * FROM contas WHERE id = ?1").bind(a.conta_id).first<ContaLinha>()) ?? null : null;
+    const direito = conta !== null && (await direitoDe(env, conta, maquina));
+    const chaves = todasChaves.filter((c) => c.acesso_id === a.id);
+    const t = tarefaDoAcesso({ direito, acesso: base(a), chaves: chaves.map((c) => ({ aplicada: c.aplicada_em !== null })), agoraMs, ...(conta !== null ? {} : { carenciaMs: 0 }) });
+    const semDesde = t.marcarSemDireito ? (a.sem_direito_desde ?? agora) : t.limparSemDireito ? null : a.sem_direito_desde;
+    await env.DB.prepare("UPDATE acessos SET direito = ?2, conferido_em = ?3, sem_direito_desde = ?4 WHERE id = ?1").bind(a.id, direito ? 1 : 0, agora, semDesde).run();
+    if (t.acao === null) continue;
     // `conta`: o começo do id, só para a marca da linha no authorized_keys ("meu-bot-cliente:<conta>"). Sem e-mail.
     tarefas.push({ id: a.id, acao: t.acao, conta: a.conta_id.slice(0, 8), usuario: a.usuario, chaves: t.acao === "suspender" ? [] : chaves.map((c) => ({ device: c.device_id, chave: c.chave })) });
   }
@@ -149,14 +157,16 @@ async function gravarResultado(env: Env, id: string, req: Request): Promise<Resp
   return json({ ok: true, estado: novo.estado });
 }
 
-/** Admin: os acessos pedidos, do mais novo para o mais antigo, com quem tem direito hoje. */
+/**
+ * Admin: os acessos pedidos, do mais novo para o mais antigo. `direito` é o da última conferência do provisionador
+ * (null = ainda não conferido): ler a licença de cada conta aqui custaria consultas demais numa lista de até 500.
+ */
 export async function getAdminAcessos(auth: Autenticado, env: Env): Promise<Response> {
   if (auth.claims.adm === null) return json({ erro: "só admin" }, 403);
   const linhas = (await env.DB.prepare("SELECT a.*, c.email, c.nome, c.apagada_em, (SELECT COUNT(*) FROM acessos_chaves k WHERE k.acesso_id = a.id) AS chaves, (SELECT COUNT(*) FROM acessos_chaves k WHERE k.acesso_id = a.id AND k.aplicada_em IS NULL) AS chaves_pendentes, (SELECT GROUP_CONCAT(DISTINCT k.app) FROM acessos_chaves k WHERE k.acesso_id = a.id) AS apps FROM acessos a JOIN contas c ON c.id = a.conta_id ORDER BY a.criado_em DESC LIMIT 500").all<AcessoLinha & { email: string; nome: string | null; apagada_em: string | null; chaves: number; chaves_pendentes: number; apps: string | null }>()).results;
   const acessos = [];
   for (const a of linhas) {
-    const conta = a.apagada_em === null ? (await env.DB.prepare("SELECT * FROM contas WHERE id = ?1").bind(a.conta_id).first<ContaLinha>()) ?? null : null;
-    acessos.push({ id: a.id, maquina: a.maquina, estado: estadoGravado(a.estado), usuario: a.usuario, motivo: a.motivo, criadoEm: a.criado_em, prontoEm: a.pronto_em, suspensoEm: a.suspenso_em, semDireitoDesde: a.sem_direito_desde, chaves: a.chaves, chavesPendentes: a.chaves_pendentes, apps: a.apps === null ? [] : a.apps.split(","), direito: conta !== null && (await direitoDe(env, conta, a.maquina)), conta: { id: a.conta_id, email: a.email, nome: a.nome } });
+    acessos.push({ id: a.id, maquina: a.maquina, estado: estadoGravado(a.estado), usuario: a.usuario, motivo: a.motivo, criadoEm: a.criado_em, prontoEm: a.pronto_em, suspensoEm: a.suspenso_em, semDireitoDesde: a.sem_direito_desde, chaves: a.chaves, chavesPendentes: a.chaves_pendentes, apps: a.apps === null ? [] : a.apps.split(","), direito: a.apagada_em !== null ? false : a.direito === null ? null : a.direito === 1, conta: { id: a.conta_id, email: a.email, nome: a.nome } });
   }
   return json({ acessos });
 }

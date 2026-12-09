@@ -214,7 +214,7 @@ export interface AdminPagamento { id: string; produto: string | null; valorCenta
 export interface AdminVendas { assinaturas: AdminAssinatura[]; pagamentos: AdminPagamento[]; totais: { proPago: number; addons: Record<string, number>; mensalCentavos: number; aRevisar: number } }
 /** Lista de espera do site (só o super admin recebe): o total por plataforma e os contatos mais novos. */
 export interface AdminListaEspera { total: number; semAviso: number; contatos: { contato: string; tipo: "email" | "whatsapp"; plataforma: string; origem: string; viaAnuncio: boolean; criadoEm: string; avisadoEm: string | null }[] }
-export interface AdminVisao { contas: AdminContaResumo[]; pedidos: AdminPedido[]; perfis: AdminPerfil[]; orgs: AdminOrg[]; vendas: AdminVendas | null; listaEspera: AdminListaEspera | null; totais: { contas: number; pro: number; devicesPendentes: number; pedidosAbertos: number; orgs: number } }
+export interface AdminVisao { contas: AdminContaResumo[]; pedidos: AdminPedido[]; perfis: AdminPerfil[]; orgs: AdminOrg[]; vendas: AdminVendas | null; listaEspera: AdminListaEspera | null; totais: { contas: number; pro: number; devicesPendentes: number; pedidosAbertos: number; orgs: number; /** Quantas contas têm cada add-on (pago, cortesia ou concessão; sem os super admins), pelo nome técnico. */ porAddon: Record<string, number> } }
 /** O que o app manda no `POST /token` para se registrar como device. */
 export interface DevicePedido { id: string; alias: string | null; name: string; user: string; platform: string; app: string; versao: string }
 /** Claims do token de acesso (HS256, 1 h). */

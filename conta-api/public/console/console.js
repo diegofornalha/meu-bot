@@ -1,5 +1,5 @@
 import { ABAS_SISTEMA, blocosDoDiagnostico, seloDiagnostico, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
-import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
+import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, addonsSemSelo, selosDoPlano, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
 // login do app (auth.agentesgrok.com) com esquema=web: o console gera state + PKCE, a página devolve #code&state, e
@@ -42,7 +42,15 @@ const EXTRA_ASSENTO = EXTRAS.find((x) => x.tipo === "assento") ?? null;
 /** Os itens do Marketplace, na ordem da vitrine (o Pro primeiro). */
 const MKT = (() => { try { const a = JSON.parse(cfg.marketplace ?? "[]"); return (Array.isArray(a) ? a : []).filter((x) => x && typeof x.id === "string" && typeof x.nome === "string" && typeof x.slug === "string" && Number.isInteger(x.centavos)); } catch { return []; } })();
 const FICHAS = Object.fromEntries(MKT.map((x) => [x.id, x]));
-const rotuloProduto = (p) => (p === null || p === undefined ? "Pro" : ADDONS.find((a) => a.nome === p)?.rotulo ?? EXTRAS.find((x) => x.nome === p)?.rotulo ?? p);
+/** Um objeto { nome técnico: texto } do config.js; {} quando falta ou veio torto. */
+const mapaDeTextos = (bruto) => { try { const o = JSON.parse(bruto ?? "{}"); return o !== null && typeof o === "object" && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === "string")) : {}; } catch { return {}; } };
+/** O nome de cada app do catálogo de fichas, à venda ou não aqui (para o add-on que a conta tem por cortesia ou concessão). */
+const NOMES_DOS_APPS = mapaDeTextos(cfg.nomesDosApps);
+/** Os apps que valem como plano à parte: o selo ao lado de Free ou Pro e a contagem de contas do admin. */
+const SELOS_DE_PLANO = mapaDeTextos(cfg.selosDePlano);
+const rotuloProduto = (p) => (p === null || p === undefined ? "Pro" : ADDONS.find((a) => a.nome === p)?.rotulo ?? EXTRAS.find((x) => x.nome === p)?.rotulo ?? NOMES_DOS_APPS[p] ?? p);
+/** Os selos do cartão "Plano" como elementos, separados por um espaço (plano-core.js, selosDoPlano). */
+const selosDoCartaoPlano = (l) => selosDoPlano(l, SELOS_DE_PLANO, PLANO).flatMap((s, i) => (i === 0 ? [selo(s.texto, s.tom)] : [document.createTextNode(" "), selo(s.texto, s.tom)]));
 /** Situação de uma assinatura: cancelada; em dia (ativa com prazo no futuro); atrasada (ativa sem renovar). */
 const situacaoDe = (a, agora = Date.now()) => (a.status === "CANCELLED" ? { chave: "cancelada", texto: "Cancelada", tom: "" } : a.valeAte && Date.parse(a.valeAte) > agora ? { chave: "em-dia", texto: "Em dia", tom: "ok" } : { chave: "atrasada", texto: "Atrasada", tom: "mau" });
 const el = (tag, cls, texto) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texto !== undefined) e.textContent = texto; return e; };
@@ -119,6 +127,7 @@ async function carregarVisao(busca) {
   // Os acessos à máquina compartilhada vêm de uma rota à parte; se ela falhar, a lista fica vazia e o resto da tela segue.
   const a = await api("GET", "/admin/acessos", undefined, s.acesso).catch(() => null);
   visao.acessos = a !== null && a.status === 200 && Array.isArray(a.corpo?.acessos) ? a.corpo.acessos : [];
+  visao.acessosErro = a === null ? "sem resposta" : a.status !== 200 ? erroDe(a) : "";
 }
 /**
  * Falha numa ação do admin sobre a conta `c`. Um 404 diz que a lista está velha (a conta ou o device foi removido
@@ -620,6 +629,8 @@ function pintarAdminTotais(v) {
     cartao("◷", "Em trial", document.createTextNode(String(n(/^Trial ·|^Trial$/)))),
     cartao("◷", "Trial vencido", document.createTextNode(String(n(/^Trial venceu/))), ...(n(/^Trial venceu/) > 0 ? [selo("converter ou liberar", "mau")] : [])),
     cartao("⬢", "Pro ativo", document.createTextNode(String(n(/^Pro ativo|^Pro ·/))), ...(cortesiasPro > 0 ? [selo(`${cortesiasPro} cortesia${cortesiasPro === 1 ? "" : "s"}`, "aviso")] : [])),
+    // Quantas contas têm cada app que vale como plano à parte (pago, cortesia ou concessão; super admin não conta).
+    ...Object.entries(SELOS_DE_PLANO).map(([id, texto]) => cartao("⬡", texto, document.createTextNode(String(v.totais.porAddon?.[id] ?? 0)))),
     cartao("▭", "Devices pendentes", document.createTextNode(String(v.totais.devicesPendentes)), ...(v.totais.devicesPendentes > 0 ? [selo("liberar", "mau")] : [])),
     cartao("✉", "Pedidos abertos", document.createTextNode(String(v.totais.pedidosAbertos)), ...(v.totais.pedidosAbertos > 0 ? [selo("ver em Suporte", "mau")] : [])),
     ...(v.vendas ? cartoesVendas(v.vendas) : []),
@@ -1043,7 +1054,9 @@ async function removerDevice(c, d, botao) {
 function pintarAdminAcessos(v) {
   const tb = $("ad-acessos").querySelector("tbody"); tb.replaceChildren();
   const lista = Array.isArray(v.acessos) ? v.acessos : [];
-  if (lista.length === 0) { const tr = el("tr"); const td = el("td", "", "Ninguém pediu o acesso ainda."); td.colSpan = 5; tr.append(td); tb.append(tr); }
+  // A rota falhou: dizer o motivo, e não "ninguém pediu", que engana.
+  const vazio = v.acessosErro ? `Não consegui ler os acessos: ${v.acessosErro}.` : lista.length === 0 ? "Ninguém pediu o acesso ainda." : null;
+  if (vazio !== null) { const tr = el("tr"); const td = el("td", "", vazio); td.colSpan = 5; tr.append(td); tb.append(tr); }
   for (const a of lista) {
     const tr = el("tr"), sit = situacaoDoAcesso(a, data), tdSit = el("td");
     tdSit.append(selo(sit.texto, sit.tom)); if (sit.detalhe !== "") tdSit.append(document.createTextNode(` ${sit.detalhe}`));
@@ -1127,7 +1140,7 @@ function pintarOverview(c) {
   if (uso !== null) { const a = el("a", "", "Ver e organizar"); a.href = "/account/devices"; const p = el("p"); p.append(a); $("ov-uso").replaceChildren(el("h2", "", "Onde a sua conta é usada"), el("p", "", uso), p); }
   const l = c.licenca, ativos = c.devices.filter((d) => d.status !== "pending").length, pendentes = c.devices.length - ativos;
   $("ov-cartoes").replaceChildren(
-    cartao("⬢", "Plano", selo(PLANO[l.plan] ?? l.plan, l.plan === "pro" ? "ok" : "")),
+    cartao("⬢", "Plano", ...selosDoCartaoPlano(l)),
     cartao("✓", "Status", document.createTextNode(STATUS[l.status] ?? l.status), selo(l.status === "expired" ? "venceu" : "OK", statusTom(l) || "")),
     cartao("▦", "Membro desde", document.createTextNode(data(l.memberSince))),
     // A Visão geral não mostra prazo para as outras contas (ele está em Plano); para o super admin, o "∞" aparece já aqui.
@@ -1135,7 +1148,7 @@ function pintarOverview(c) {
     cartao("↻", "Ciclo de cobrança", document.createTextNode(l.interval ? CICLO[l.interval] : "-")),
     cartao("▭", "Devices", ...(semPrazo(l) ? [document.createTextNode(`${ativos} de `), infinito(SEM_LIMITE)] : [document.createTextNode(`${ativos} de ${l.deviceLimit}`)]), ...(pendentes > 0 ? [selo(`${pendentes} pendente${pendentes === 1 ? "" : "s"}`, "mau")] : [])),
     cartao("⌂", "Máquinas", document.createTextNode(String(linhasDeMaquinas(c.maquinas, c.maquinasVistas).linhas.filter((l) => l.selo.startsWith("Em uso")).length))),
-    ...(semPrazo(l) ? [cartao("+", "Add-ons", infinito(TODOS_ADDONS))] : l.produtos.length > 0 ? [cartao("+", "Add-ons", ...l.produtos.map((p) => selo(rotuloProduto(p))))] : []),
+    ...(semPrazo(l) ? [cartao("+", "Add-ons", infinito(TODOS_ADDONS))] : addonsSemSelo(l.produtos, SELOS_DE_PLANO).length > 0 ? [cartao("+", "Add-ons", ...addonsSemSelo(l.produtos, SELOS_DE_PLANO).map((p) => selo(rotuloProduto(p))))] : []),
     ...(c.pedidos > 0 ? [cartao("✉", "Pedidos abertos", document.createTextNode(String(c.pedidos)))] : []),
   );
 }
@@ -1645,13 +1658,13 @@ function pintarPlano(c) {
   $("prazo").title = falta === null ? "" : semPrazo(l) ? SEM_PRAZO : `Vale até ${data(l.expiresAt ?? l.trialEnd)}`;
   $("prazo").hidden = falta === null || rota()?.secao !== "plan";
   $("pl-cartoes").replaceChildren(
-    cartao("⬢", "Plano", selo(PLANO[l.plan] ?? l.plan, l.plan === "pro" ? "ok" : "")),
+    cartao("⬢", "Plano", ...selosDoCartaoPlano(l)),
     cartao("✓", "Status", document.createTextNode(STATUS[l.status] ?? l.status)),
     cartao("▦", "Vale até", semPrazo(l) ? infinito() : document.createTextNode(l.expiresAt ? data(l.expiresAt) : l.trialEnd ? `trial até ${data(l.trialEnd)}` : "sem prazo")),
     cartao("↻", "Ciclo", document.createTextNode(l.interval ? CICLO[l.interval] : "-")),
     cartao("▭", "Limite de devices", semPrazo(l) ? infinito(SEM_LIMITE) : document.createTextNode(`${l.deviceLimit}${vagasDeDevice(l.deviceLimit, c.deviceExtras, c.deviceCortesias).detalhe === "" ? "" : ` (${vagasDeDevice(l.deviceLimit, c.deviceExtras, c.deviceCortesias).detalhe})`}`)),
     cartao("⌂", "Máquinas com a licença", semPrazo(l) ? infinito(SEM_LIMITE) : document.createTextNode(`${(c.maquinas ?? []).filter(ocupaVaga).length} de ${c.maquinaLimite ?? 1}${vagasDeMaquina(c.maquinaLimite, c.maquinaExtras, c.maquinaCortesias).detalhe === "" ? "" : ` (${vagasDeMaquina(c.maquinaLimite, c.maquinaExtras, c.maquinaCortesias).detalhe})`}`)),
-    cartao("+", "Add-ons", ...(semPrazo(l) ? [infinito(TODOS_ADDONS)] : l.produtos.length > 0 ? l.produtos.map((p) => selo(rotuloProduto(p))) : [document.createTextNode("nenhum")])),
+    cartao("+", "Add-ons", ...(semPrazo(l) ? [infinito(TODOS_ADDONS)] : addonsSemSelo(l.produtos, SELOS_DE_PLANO).length > 0 ? addonsSemSelo(l.produtos, SELOS_DE_PLANO).map((p) => selo(rotuloProduto(p))) : [document.createTextNode("nenhum")])),
   );
   { const t = proPelaOrgTexto(c.proPelaOrg, data); $("pl-pela-org").hidden = t === null; $("pl-pela-org").textContent = t ?? ""; }
   pintarCortesias(c, "pl-cortesias");

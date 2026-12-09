@@ -1,7 +1,7 @@
 // Painel "Assinar o Pro" do console (public/console/plano-core.js): quando some e quando avisa do prazo atual.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { situacaoDoAcesso, addonsNaVisaoGeral, buscaDaVolta, cortesiasNaTela, usuariosDaOrg, assinaturasDoItem, estadoDoItem, itemGa, resumoDeUso, semDevices, assinaturasAtivasDe, oQueAContaTem, pagoChegou, deParaDoExtra, avisoAddonPago, contagemRegressiva, diasAteOFim, estadoAssinaturaPro, fase, linhasDeMaquinas, ofertaDoProAparece, pedidoAssinar, promoNaTela, reaisCurto, semPrazo, podeAdicionarMaquina, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "../public/console/plano-core.js";
+import { situacaoDoAcesso, addonsSemSelo, selosDoPlano, addonsNaVisaoGeral, buscaDaVolta, cortesiasNaTela, usuariosDaOrg, assinaturasDoItem, estadoDoItem, itemGa, resumoDeUso, semDevices, assinaturasAtivasDe, oQueAContaTem, pagoChegou, deParaDoExtra, avisoAddonPago, contagemRegressiva, diasAteOFim, estadoAssinaturaPro, fase, linhasDeMaquinas, ofertaDoProAparece, pedidoAssinar, promoNaTela, reaisCurto, semPrazo, podeAdicionarMaquina, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "../public/console/plano-core.js";
 
 const pro = { plan: "pro", status: "active" };
 const ativa = { status: "ACTIVE", produto: null };
@@ -464,4 +464,35 @@ test("Suporte do admin: a situação de cada acesso à máquina compartilhada", 
   assert.equal(situacaoDoAcesso(a({ estado: "pronto", direito: false }), d).tom, "aviso", "pronto sem direito: a carência está correndo");
   assert.deepEqual(situacaoDoAcesso(a({ estado: "suspenso", direito: false, suspensoEm: "2026-12-09T12:00:00.000Z" }), d), { texto: "Suspenso", tom: "mau", detalhe: "desde 9 dez" });
   assert.equal(situacaoDoAcesso(a({ estado: "suspenso", direito: true }), d).detalhe, "o direito voltou: reativa sozinho");
+  assert.deepEqual(situacaoDoAcesso(a({ direito: null }), d), { texto: "Conferindo", tom: "aviso", detalhe: "o provisionador confere o direito em instantes" }, "ainda não conferido não é \"sem direito\"");
+});
+
+test("cartão Plano: Free ou Pro, e o selo do Compartilhado ao lado para quem tem; os dois convivem", () => {
+  const SELOS = { "meu-bot-compartilhado": "Compartilhado" }, CCC = "meu-bot-compartilhado";
+  const free = { texto: "Free", tom: "" }, pro = { texto: "Pro", tom: "ok" }, ccc = { texto: "Compartilhado", tom: "ok" };
+  assert.deepEqual(selosDoPlano({ plan: "free", produtos: [] }, SELOS), [free]);
+  assert.deepEqual(selosDoPlano({ plan: "pro", produtos: [] }, SELOS), [pro]);
+  assert.deepEqual(selosDoPlano({ plan: "free", produtos: [CCC] }, SELOS), [free, ccc], "só o Compartilhado: Free e Compartilhado");
+  assert.deepEqual(selosDoPlano({ plan: "pro", produtos: ["meu-bot-finance", CCC] }, SELOS), [pro, ccc], "Pro e Compartilhado ao mesmo tempo");
+  assert.deepEqual(selosDoPlano({ plan: "pro", produtos: ["meu-bot-finance"] }, SELOS), [pro], "add-on comum não vira selo de plano");
+  assert.deepEqual(selosDoPlano({ plan: "pro", semPrazo: true, produtos: [CCC, "meu-bot-finance"] }, SELOS), [pro, ccc], "super admin, com o catálogo inteiro");
+  assert.deepEqual(selosDoPlano({ plan: "pro", produtos: [CCC] }), [pro], "sem a lista de selos do ambiente, só o plano");
+  assert.deepEqual(selosDoPlano({ plan: "pro", produtos: [CCC] }, null), [pro]);
+  assert.deepEqual(selosDoPlano({ plan: "empresa" }, SELOS), [{ texto: "empresa", tom: "" }], "plano que a tela não conhece aparece pelo nome");
+  assert.deepEqual(selosDoPlano(undefined, SELOS), [{ texto: "-", tom: "" }]);
+  // O cartão Add-ons não repete o que já é selo no cartão Plano.
+  assert.deepEqual(addonsSemSelo([CCC, "meu-bot-finance"], SELOS), ["meu-bot-finance"]);
+  assert.deepEqual(addonsSemSelo([CCC], SELOS), []);
+  assert.deepEqual(addonsSemSelo(["meu-bot-finance"], undefined), ["meu-bot-finance"]);
+  assert.deepEqual(addonsSemSelo(undefined, SELOS), []);
+  assert.deepEqual(addonsSemSelo(["toString"], SELOS), ["toString"], "nome que é propriedade herdada de objeto não some");
+});
+
+test("console: o cartão Plano usa os selos nas duas telas e o admin vê a contagem de contas de cada selo de plano", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const js = await readFile(new URL("../public/console/console.js", import.meta.url), "utf8");
+  assert.equal(js.split('cartao("⬢", "Plano", ...selosDoCartaoPlano(l))').length - 1, 2, "Plano e Visão geral");
+  assert.ok(!js.includes('cartao("⬢", "Plano", selo(PLANO[l.plan]'), "o selo antigo, só com o plano, saiu");
+  assert.ok(js.includes("v.totais.porAddon?.[id] ?? 0"), "a contagem vem dos totais do servidor, não da lista (que tem busca e teto de 500)");
+  assert.ok(js.includes("NOMES_DOS_APPS[p] ?? p"), "add-on fora do catálogo do ambiente aparece pelo nome da ficha");
 });

@@ -15,13 +15,15 @@ CREATE TABLE acessos (
   chave_host TEXT,                  -- a chave pública do host ("ssh-ed25519 AAAA..."), que o app fixa no known_hosts
   sem_direito_desde TEXT,           -- quando a conta deixou de ter direito (a carência antes de suspender conta daqui)
   motivo TEXT,                      -- o último recado do provisionador (sem vaga, erro)
+  direito INTEGER,                  -- 1 ou 0: se a conta tinha direito na última conferência do provisionador; NULL = ainda não conferido
+  conferido_em TEXT,                -- quando o provisionador conferiu este acesso pela última vez (o rodízio começa pelo mais antigo)
   criado_em TEXT NOT NULL,
   atualizado_em TEXT NOT NULL,
   pronto_em TEXT,
   suspenso_em TEXT
 );
 CREATE UNIQUE INDEX acessos_conta_maquina ON acessos(conta_id, maquina);
-CREATE INDEX acessos_maquina ON acessos(maquina, estado);
+CREATE INDEX acessos_maquina ON acessos(maquina, conferido_em);
 -- Um usuário Linux é de uma conta só: se o provisionador devolver o usuário de outra, a gravação falha.
 CREATE UNIQUE INDEX acessos_maquina_usuario ON acessos(maquina, usuario) WHERE usuario IS NOT NULL;
 

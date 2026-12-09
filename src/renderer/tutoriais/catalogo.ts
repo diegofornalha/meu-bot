@@ -1,5 +1,7 @@
 /** Página Tutoriais: o catálogo (cartões dos pendentes; pulados e concluídos em linhas que abrem). O guia ao vivo é tutoriais.ts. */
 import { byId as $, el } from "../lib/dom.js";
+import { contaDoClaudeTravada } from "../lib/pagina-unica.js";
+import { papelDaConta } from "../conta/conta.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ONBOARD_STEPS, TOUR_CARD } from "../lib/onboarding.js";
 import { type TutArquivo, estadoCurto, guideView, listaVaziaTexto, separarArquivados, tutorialBadge, tutorialKnown } from "../lib/tutoriais.js";
@@ -99,7 +101,7 @@ export function ligarCatalogo(): void {
         const estado: TutArquivo = done ? "concluido" : "pulado";
         const detalhe: HTMLElement[] = [el("p", "", t.summary)];
         // Concluído: "Refazer do zero" desfaz na máquina o que o tutorial fez e volta ao passo 1 (dois cliques).
-        if (done && t.reset !== undefined && ctx.caps.install) {
+        if (done && t.reset !== undefined && ctx.caps.install && !(t.id === "claude-login" && contaDoClaudeTravada(ctx.caps, papelDaConta()))) {
           const foot = el("div", "tut-reset");
           const btn = el("button", "btn btn-ghost btn-small", tutResetting === t.id ? "Desfazendo…" : "Refazer do zero"); btn.type = "button"; btn.disabled = tutResetting !== null;
           btn.title = `Desfaz: ${t.reset.what}. Depois o tutorial volta ao passo 1.`;
