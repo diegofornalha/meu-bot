@@ -15,6 +15,8 @@ let view: ContaView | null = null;
 const ouvintes = new Set<() => void>();
 export const contaAtual = (): ContaView | null => view;
 export const contaEntrou = (): boolean => view !== null && view.situacao === "dentro";
+/** O papel de admin da conta entrada ("super", "admin" ou null), como a tela o conhece; o main confere de novo no servidor. */
+export const papelDaConta = (): "super" | "admin" | null => (view !== null && view.situacao === "dentro" ? view.conta?.admin ?? null : null);
 export function aoMudarConta(cb: () => void): () => void { ouvintes.add(cb); return () => ouvintes.delete(cb); }
 const mudou = (v: ContaView): void => { view = v; for (const cb of ouvintes) cb(); };
 /** Na abertura: pega a conta e passa a receber as mudanças. */

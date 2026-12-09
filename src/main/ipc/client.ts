@@ -23,6 +23,8 @@ import { navWhatsappInfo, setNavWhatsapp } from "../navegador/navegador-whatsapp
 import { numerosOk } from "../navegador/navegador-whatsapp-hermes-core";
 import { crmCriarPipeline, crmDefinirPadrao, crmLocal } from "../crm/crm-local";
 import { caps } from "../app/variant";
+import { papelConfirmado } from "../conta/conta";
+import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../../shared/conta-claude-trava";
 import { eventoHook } from "../app/depuracao";
 import { disableSshCheck, restoreLastPolicy } from "../maquina/tailscale";
 import { cancelPairing, esquecerWhatsapp, pairingInProgress, runSsh, setDmPolicy, setTypingMode, startPairing, whatsappBranch, whatsappEscolherAgente, whatsappLogout, whatsappSetDono, whatsappStatus } from "../whatsapp/whatsapp";
@@ -519,9 +521,10 @@ export function registerClientIpc(): void {
     if (hostFromEvent(event) === null) throw new Error("origem inválida");
     return submitClaudeLoginCode(String((payload as { code?: unknown } | null)?.code ?? ""));
   });
-  handleClient("claude-login:logout", (event) => {
+  handleClient("claude-login:logout", async (event) => {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");
+    await exigeTirarContaClaude();
     return claudeLogout(h.host);
   });
   handleClient("claude-login:cancel", (event) => {
@@ -529,6 +532,15 @@ export function registerClientIpc(): void {
     cancelClaudeLogin();
   });
 
+  // Máquina do produto (app com maquinaFixa): sair do login do Claude ou remover uma conta é só do super admin. A tela
+  // já não mostra os botões; aqui a recusa vale para qualquer outro caminho. O papel vem do servidor na hora
+  // (papelConfirmado), não do que está guardado: sem sessão ou sem rede, não tira.
+  const exigeTirarContaClaude = async (): Promise<void> => {
+    if (caps().maquinaFixa === null) return;
+    const p = await papelConfirmado();
+    if (p === null) throw new Error("não consegui confirmar a sua conta agora (entre na conta e confira a internet)");
+    if (contaDoClaudeTravada(caps(), p.admin)) throw new Error(SO_SUPER_TIRA_CONTA);
+  };
   // Várias contas do Claude na máquina (backend: contas-claude.js). O login numa conta isolada é o mesmo fluxo do
   // tutorial 1 (link + código, eventos em claude-login:event), só que com CLAUDE_CONFIG_DIR na pasta da conta.
   const contaId = (payload: unknown): string => { const id = String((payload as { id?: unknown } | null)?.id ?? ""); if (!/^(padrao|c-[a-f0-9]{8})$/.test(id)) throw new Error("conta inválida"); return id; };
@@ -559,7 +571,7 @@ export function registerClientIpc(): void {
     const ids = (payload as { ids?: unknown } | null)?.ids;
     return reordenarContasClaude(h.host, Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && /^c-[a-f0-9]{8}$/.test(x)) : []);
   });
-  handleClient("contas-claude:remover", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return removerContaClaude(h.host, contaId(payload)); });
+  handleClient("contas-claude:remover", async (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); const id = contaId(payload); await exigeTirarContaClaude(); return removerContaClaude(h.host, id); });
   handleClient("contas-claude:usar-agora", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return usarAgoraContaClaude(h.host, contaId(payload)); });
   handleClient("contas-claude:conferir", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return conferirContaClaude(h.host, contaId(payload)); });
   handleClient("contas-claude:limiares", (event, payload: unknown) => {
