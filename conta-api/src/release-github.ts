@@ -74,18 +74,20 @@ export function primeiroAsset(releases: unknown, re: RegExp): DownloadMac | null
  *  - `windows` (o quarto argumento de `app`): a release do app traz o instalador do Windows (`<nome>-<versão>-x64-setup.exe`).
  *    A página do app oferece então "Baixar para Windows" ao lado do Mac, em /download/<nome do app>/windows.
  */
-export interface AppDoSite { slug: string; repo: string; re: RegExp; canal: "estavel" | "staging"; /** O nome do instalador do Windows (x64) deste app; null = o app não sai para Windows. */ windows: RegExp | null }
+export interface AppDoSite { slug: string; repo: string; re: RegExp; canal: "estavel" | "staging"; /** O nome do instalador do Windows (x64) deste app; null = o app não sai para Windows. */ windows: RegExp | null; /** Estável que nunca entrega a versão de teste no lugar dela (nem Mac, nem Windows): a de teste só sai pelo site de staging. */ semTeste: boolean }
 const versaoDoCanal = (canal: AppDoSite["canal"]): string => `\\d+\\.\\d+\\.\\d+${canal === "staging" ? "-staging\\.\\d+" : ""}`;
 const reDoApp = (nome: string, canal: AppDoSite["canal"]): RegExp => new RegExp(`^${nome}-(${versaoDoCanal(canal)})-arm64\\.(dmg|zip)$`);
 const reDoWindows = (nome: string, canal: AppDoSite["canal"]): RegExp => new RegExp(`^${nome}-(${versaoDoCanal(canal)})-x64-setup\\.exe$`);
-const app = (slug: string, repo: string, canal: AppDoSite["canal"], windows = false): AppDoSite => ({ slug, repo, re: reDoApp(slug, canal), canal, windows: windows ? reDoWindows(slug, canal) : null });
+const app = (slug: string, repo: string, canal: AppDoSite["canal"], windows = false, semTeste = false): AppDoSite => ({ slug, repo, re: reDoApp(slug, canal), canal, windows: windows ? reDoWindows(slug, canal) : null, semTeste });
 export const APPS_DO_SITE: readonly AppDoSite[] = [
   app("meu-bot", REPO, "estavel"),
   app("meu-bot-staging", REPO, "staging", true),
   // Um app derivado tem os dois, como o meu-bot: o estável (o nome do add-on) e o de teste, no repositório dele.
   app("meu-bot-video", "diegofornalha/meu-bot-video-app", "estavel"),
   app("meu-bot-video-staging", "diegofornalha/meu-bot-video-app", "staging", true),
-  app("meu-bot-compartilhado", "diegofornalha/meu-bot-compartilhado-app", "estavel"),
+  // O compartilhado estável não cai no de teste: quem baixa pelo site de produção recebe só a estável (decisão do dono,
+  // 9 dez 2026); o meu-bot-compartilhado-staging sai por site-staging.agentesgrok.com.
+  app("meu-bot-compartilhado", "diegofornalha/meu-bot-compartilhado-app", "estavel", false, true),
   app("meu-bot-compartilhado-staging", "diegofornalha/meu-bot-compartilhado-app", "staging", true),
 ];
 export const appDoSite = (slug: string): AppDoSite | null => APPS_DO_SITE.find((a) => a.slug === slug) ?? null;
@@ -103,7 +105,7 @@ export async function downloadDoApp(a: AppDoSite, buscar: typeof fetch = fetch):
     if (!r.ok && r.status !== 404) return null;
     const d = r.ok ? assetDe(await r.json(), a.re) : null;
     if (d !== null) return d;
-    const teste = appDoSite(`${a.slug}-staging`);
+    const teste = a.semTeste ? null : appDoSite(`${a.slug}-staging`);
     return teste === null ? null : await downloadDoApp(teste, buscar);
   } catch { return null; }
 }
@@ -166,7 +168,7 @@ export async function downloadWindows(buscar: typeof fetch = fetch): Promise<Dow
  */
 export function appDoWindows(a: AppDoSite): AppDoSite | null {
   if (a.windows !== null) return a;
-  const teste = a.canal === "estavel" ? appDoSite(`${a.slug}-staging`) : null;
+  const teste = a.canal === "estavel" && !a.semTeste ? appDoSite(`${a.slug}-staging`) : null;
   return teste !== null && teste.windows !== null ? teste : null;
 }
 /** O instalador do Windows mais novo oferecido na página de um app. null = app sem Windows, GitHub fora ou nenhuma release o trouxe ainda. */

@@ -1,7 +1,7 @@
 // Home: o asset do app da pessoa na release mais nova (meu-bot-<v>-arm64.zip), nunca o admin nem o .sig.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { APPS_DO_SITE, appDoSite, downloadDoApp, escolherAsset, escolherStaging, escolherWindows, primeiroAsset } from "../dist/release-github.js";
+import { APPS_DO_SITE, appDoSite, appDoWindows, downloadDoApp, escolherAsset, escolherStaging, escolherWindows, primeiroAsset } from "../dist/release-github.js";
 
 test("escolherAsset: pega meu-bot-<v>-arm64.zip e ignora admin, .sig e json", () => {
   const rel = { tag_name: "v0.78.4", published_at: "2026-11-05T01:05:09Z", assets: [
@@ -108,24 +108,38 @@ test("downloadDoApp: o estável lê /releases/latest e o de teste /releases, cad
 });
 
 test("downloadDoApp: estável que ainda não saiu baixa o arquivo do app de teste (o .dmg antes do .zip); GitHub fora não cai no de teste", async () => {
-  const deTeste = [{ published_at: "2026-12-06T00:00:00Z", assets: [asset("meu-bot-compartilhado-staging-1.4.0-staging.9-arm64.zip"), asset("meu-bot-compartilhado-staging-1.4.0-staging.9-arm64.dmg"), asset("meu-bot-compartilhado-staging-1.4.0-staging.9-x64-setup.exe")] }];
+  const deTeste = [{ published_at: "2026-12-06T00:00:00Z", assets: [asset("meu-bot-video-staging-1.4.0-staging.9-arm64.zip"), asset("meu-bot-video-staging-1.4.0-staging.9-arm64.dmg"), asset("meu-bot-video-staging-1.4.0-staging.9-x64-setup.exe")] }];
   const github = (latest) => { const pedidos = []; return { pedidos, buscar: async (u) => { pedidos.push(u); return u.endsWith("/latest") ? latest : { ok: true, status: 200, json: async () => deTeste }; } }; };
   // Repositório sem release estável nenhuma: /releases/latest responde 404.
   const sem = github({ ok: false, status: 404, json: async () => ({ message: "Not Found" }) });
-  const d = await downloadDoApp(appDoSite("meu-bot-compartilhado"), sem.buscar);
-  assert.equal(d.nome, "meu-bot-compartilhado-staging-1.4.0-staging.9-arm64.dmg");
-  assert.deepEqual(sem.pedidos, ["https://api.github.com/repos/diegofornalha/meu-bot-compartilhado-app/releases/latest", "https://api.github.com/repos/diegofornalha/meu-bot-compartilhado-app/releases?per_page=30"]);
+  const d = await downloadDoApp(appDoSite("meu-bot-video"), sem.buscar);
+  assert.equal(d.nome, "meu-bot-video-staging-1.4.0-staging.9-arm64.dmg");
+  assert.deepEqual(sem.pedidos, ["https://api.github.com/repos/diegofornalha/meu-bot-video-app/releases/latest", "https://api.github.com/repos/diegofornalha/meu-bot-video-app/releases?per_page=30"]);
   // A estável existe mas não traz o app: também o de teste.
   const outra = github({ ok: true, status: 200, json: async () => ({ assets: [asset("outro-1.0.0-arm64.zip")] }) });
-  assert.equal((await downloadDoApp(appDoSite("meu-bot-compartilhado"), outra.buscar)).versao, "1.4.0-staging.9");
+  assert.equal((await downloadDoApp(appDoSite("meu-bot-video"), outra.buscar)).versao, "1.4.0-staging.9");
   // A estável saiu: é ela, sem perguntar pelo de teste.
-  const saiu = github({ ok: true, status: 200, json: async () => ({ assets: [asset("meu-bot-compartilhado-1.4.0-arm64.dmg")] }) });
-  assert.equal((await downloadDoApp(appDoSite("meu-bot-compartilhado"), saiu.buscar)).nome, "meu-bot-compartilhado-1.4.0-arm64.dmg");
+  const saiu = github({ ok: true, status: 200, json: async () => ({ assets: [asset("meu-bot-video-1.4.0-arm64.dmg")] }) });
+  assert.equal((await downloadDoApp(appDoSite("meu-bot-video"), saiu.buscar)).nome, "meu-bot-video-1.4.0-arm64.dmg");
   assert.equal(saiu.pedidos.length, 1);
   // GitHub fora (limite de pedidos, 5xx): null, sem trocar a estável pela de teste.
   const fora = github({ ok: false, status: 403, json: async () => ({}) });
-  assert.equal(await downloadDoApp(appDoSite("meu-bot-compartilhado"), fora.buscar), null);
+  assert.equal(await downloadDoApp(appDoSite("meu-bot-video"), fora.buscar), null);
   assert.equal(fora.pedidos.length, 1);
+});
+
+test("meu-bot-compartilhado: o estável nunca entrega a versão de teste, nem no Mac nem no Windows", async () => {
+  const a = appDoSite("meu-bot-compartilhado");
+  assert.equal(a.semTeste, true);
+  assert.equal(appDoSite("meu-bot-video").semTeste, false, "os outros estáveis seguem caindo no de teste");
+  const pedidos = [];
+  const buscar = async (u) => { pedidos.push(u); return u.endsWith("/latest") ? { ok: false, status: 404, json: async () => ({ message: "Not Found" }) } : { ok: true, status: 200, json: async () => [{ assets: [asset("meu-bot-compartilhado-staging-1.4.0-staging.17-arm64.dmg")] }] }; };
+  assert.equal(await downloadDoApp(a, buscar), null);
+  assert.deepEqual(pedidos, ["https://api.github.com/repos/diegofornalha/meu-bot-compartilhado-app/releases/latest"]);
+  assert.equal(appDoWindows(a), null);
+  assert.equal(appDoWindows(appDoSite("meu-bot-compartilhado-staging")).slug, "meu-bot-compartilhado-staging");
+  const saiu = async () => ({ ok: true, status: 200, json: async () => ({ assets: [asset("meu-bot-compartilhado-1.4.0-arm64.dmg")] }) });
+  assert.equal((await downloadDoApp(a, saiu)).nome, "meu-bot-compartilhado-1.4.0-arm64.dmg");
 });
 
 test("Windows por app: o instalador é <app>-<versão>-x64-setup.exe; o estável sem Windows oferece o do app de teste", async () => {

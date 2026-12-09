@@ -147,7 +147,13 @@
   for (const el of document.querySelectorAll("[data-download]")) {
     fetch(el.dataset.download, { headers: { accept: "application/json" } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { el.textContent = d && typeof d.versao === "string" ? ["Versão " + d.versao, data(d.publicadoEm), mb(d.tamanho)].filter(Boolean).join(" · ") : el.dataset.vazio || ""; })
+      .then((d) => {
+        const tem = d && typeof d.versao === "string";
+        el.textContent = tem ? ["Versão " + d.versao, data(d.publicadoEm), mb(d.tamanho)].filter(Boolean).join(" · ") : el.dataset.vazio || "";
+        // Estável sem versão que não oferece a de teste: o botão some, em vez de levar de volta à mesma página.
+        const esconde = !tem && el.dataset.semVersaoEsconde ? document.getElementById(el.dataset.semVersaoEsconde) : null;
+        if (esconde) esconde.hidden = true;
+      })
       .catch(() => { el.textContent = ""; });
   }
   // /baixar-windows: a versão de teste mais nova que trouxe o instalador.
