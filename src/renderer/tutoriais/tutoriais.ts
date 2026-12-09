@@ -1,4 +1,6 @@
 import { byId as $, el } from "../lib/dom.js";
+import { contaDoClaudeTravada } from "../lib/pagina-unica.js";
+import { aoMudarConta, papelDaConta } from "../conta/conta.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { contagemDoTour, parseTutMemory, type TutorialState, TUTORIAIS, tutorialKnown, type Tutorial, tutorialState, visibleTutorials, tutoriaisDoApp, dicaResetTotal, parseTutPulados, sidebarBadge, type GuideFlags, emptyFlags, type GuideFlagName, type GuideTarget, guideView, guideTabTitle, GUIDE_ACTION_LABEL, type GuideContext, planoResetTotal, desfazerTodos, recadoResetTotal } from "../lib/tutoriais.js";
@@ -356,7 +358,9 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
       const row = el("div", "guide-note");
       const swap = el("button", "btn btn-ghost btn-small", "Sair e entrar com outra conta"); swap.type = "button";
       swap.addEventListener("click", () => ctx.armConfirm(swap, "Confirmar? o agente para até entrar de novo", () => { void ctx.logoutClaude(true); }));
-      row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}. `, swap);
+      // Máquina do produto: a conta é de todos que usam o app, e só o super admin sai dela por aqui.
+      if (contaDoClaudeTravada(ctx.caps, papelDaConta())) row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}.`);
+      else row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}. `, swap);
       manage.append(row);
       panel.append(manage);
     } else if (t.id === "contas-claude") {
@@ -375,7 +379,7 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
     }
   }
   // Concluído: o mesmo "Refazer do zero" dos cartões arquivados, aqui no fim do guia (dois cliques).
-  if (view.finished && t.reset !== undefined && ctx.caps.install) {
+  if (view.finished && t.reset !== undefined && ctx.caps.install && !(t.id === "claude-login" && contaDoClaudeTravada(ctx.caps, papelDaConta()))) {
     const foot = el("div", "tut-reset guide-reset");
     const btn = el("button", "btn btn-ghost btn-small", tutResetting === t.id ? "Desfazendo…" : "Refazer do zero"); btn.type = "button"; btn.disabled = tutResetting !== null;
     btn.title = `Desfaz: ${t.reset.what}. Depois o tutorial volta ao passo 1.`;
@@ -496,11 +500,13 @@ export async function resetTodosTutoriais(): Promise<void> {
   try {
     let falharam = new Set<string>();
     if (ctx.caps.install) {
-      const r = await desfazerTodos(planoResetTotal(doApp(), tutorialDone), desfazerNaMaquina, ipcErrorText);
+      // Máquina do produto, sem ser super admin: o reset não sai do login do Claude (o tutorial 1 segue concluído).
+      const r = await desfazerTodos(planoResetTotal(doApp(), tutorialDone, contaDoClaudeTravada(ctx.caps, papelDaConta())), desfazerNaMaquina, ipcErrorText);
       falharam = r.falharam; falhas.push(...r.falhas);
     }
     // O que não deu para desfazer continua feito na máquina: não esquece (segue concluído, com o "Refazer do zero").
-    for (const t of doApp()) if (!falharam.has(t.id)) esquecerTutorial(t);
+    const loginFica = ctx.caps.install && contaDoClaudeTravada(ctx.caps, papelDaConta());
+    for (const t of doApp()) if (!falharam.has(t.id) && !(loginFica && t.id === "claude-login")) esquecerTutorial(t);
     // A lembrança de "concluído" fica só para os que não deu para desfazer; o resto (e pulados e vistos) sai inteiro.
     try {
       const mem = loadTutMemory(); const fica: Record<string, boolean> = {};
@@ -516,9 +522,13 @@ export async function resetTodosTutoriais(): Promise<void> {
   } finally { tutResetting = null; paintGuide(); paintTutCount(); ctx.tutoriaisPage.render(); }
 }
 
+let dicaOuveAConta = false;
 /** App com a lista de tutoriais da ficha: a dica do "Resetar tutoriais" diz só o que os tutoriais dele desfazem. O renderer.ts chama quando as capacidades chegam. */
 export function pintarDicaDoReset(): void {
-  if (ctx.caps.tutoriais !== null) $<HTMLButtonElement>("tut-reset-todos").title = dicaResetTotal(doApp());
+  // A dica diz o que o reset desfaz; na máquina do produto, para quem não é super admin, o login do Claude fica.
+  if (ctx.caps.tutoriais !== null) $<HTMLButtonElement>("tut-reset-todos").title = dicaResetTotal(doApp().filter((t) => !(t.id === "claude-login" && contaDoClaudeTravada(ctx.caps, papelDaConta()))));
+  // O papel da conta chega depois das capacidades (e muda quando a pessoa entra ou sai): a dica e o catálogo acompanham.
+  if (!dicaOuveAConta) { dicaOuveAConta = true; aoMudarConta(() => { pintarDicaDoReset(); ctx.tutoriaisPage.render(); }); }
 }
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
 export function ligarTutoriais(): void {

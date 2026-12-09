@@ -30,6 +30,11 @@ export interface Ficha {
   categoria?: string;
   exemplo?: string;
   grupo?: GrupoFerramenta;
+  /**
+   * Só nos apps que valem como um plano à parte (assinatura própria, usada sem o Pro): o selo curto que aparece ao
+   * lado de Free ou Pro no console (Plano e Visão geral) e que dá nome à contagem de contas do admin.
+   */
+  selo?: string;
 }
 /** O nome técnico do Pro na lista (os add-ons e extras usam o nome do catálogo: "meu-bot-finance", "extra-maquina"). */
 export const ITEM_PRO = "pro";
@@ -67,7 +72,7 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     exige: "Depois do pagamento, o módulo Vídeos libera no app.",
   },
   "meu-bot-compartilhado": {
-    slug: "claude-code-compartilhado", tipo: "app", nome: "Claude Code Compartilhado",
+    slug: "claude-code-compartilhado", tipo: "app", nome: "Claude Code Compartilhado", selo: "Compartilhado",
     resumo: "O Claude Code numa máquina compartilhada, com a conta padrão do administrador e as suas contas.",
     descricao: "Você usa o Claude Code numa máquina compartilhada, pelo app meu-bot-compartilhado. Ele já vem com a conta padrão do administrador, e você soma as suas contas próprias para usar quando quiser. É uma assinatura mensal, à parte do plano do agente.",
     inclui: ["App meu-bot-compartilhado para Mac e Windows", "Claude Code na máquina compartilhada, com a conta padrão do administrador", "As suas contas próprias, lado a lado com a padrão"],
@@ -134,3 +139,15 @@ export function itensDoMarketplace(p: { precoPro: number | null; addons: readonl
 }
 /** O item de um slug público, ou null (slug desconhecido ou item fora do catálogo do ambiente). */
 export const itemPorSlug = (itens: readonly ItemMarketplace[], slug: string): ItemMarketplace | null => itens.find((i) => i.slug === slug) ?? null;
+
+/**
+ * O nome de cada add-on do catálogo de fichas, à venda ou não neste ambiente: o console mostra por ele o add-on que a
+ * conta tem por cortesia ou concessão do admin (sem isto aparecia o nome técnico, "meu-bot-compartilhado").
+ */
+export function nomesDosApps(): Record<string, string> {
+  return Object.fromEntries(Object.entries(FICHAS).filter(([, f]) => f.tipo === "app").map(([id, f]) => [id, f.nome]));
+}
+/** Os apps com selo de plano (`Ficha.selo`), pelo nome técnico: { "meu-bot-compartilhado": "Compartilhado" }. */
+export function selosDePlano(): Record<string, string> {
+  return Object.fromEntries(Object.entries(FICHAS).filter(([, f]) => f.tipo === "app" && typeof f.selo === "string").map(([id, f]) => [id, f.selo as string]));
+}

@@ -31,7 +31,6 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  * add-ons); `chave` = var preenchida só no ambiente `so` (no outro, vazia). Cada uma só vale na forma descrita: outra diferença na mesma chave reprova.
  */
 const TEMPORARIAS = [
-  { addon: "meu-bot-diego", so: "staging", ate: "2026-12-15", motivo: "o produto de produção dos Módulos do Diego ainda não foi criado na AbacatePay", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" },
   { addon: "meu-bot-video", so: "staging", ate: "2026-12-31", motivo: "o Vídeos (app meu-bot-video-staging) está em teste; o produto de produção ainda não foi criado na AbacatePay", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" },
 ];
 
@@ -100,7 +99,9 @@ test("paridade: valor diferente, chave num ambiente só e add-on desigual reprov
   assert.match(divergencias(com("staging", "NOVA", "x"), dia).join("\n"), /NOVA só existe em staging/);
   assert.match(divergencias(sem("staging", "ABACATEPAY_METODOS"), dia).join("\n"), /ABACATEPAY_METODOS só existe em produção/);
   assert.deepEqual(divergencias(com("staging", "GA_ID", "G-OUTRA00000"), dia), [], "medição pode diferir");
-  const addons = (o) => com("staging", ADDONS, JSON.stringify(o));
+  // O staging do caso: o que a produção vende, com o que o caso muda por cima (só o Finanças é mexido).
+  const { "meu-bot-finance": _f, ...outros } = JSON.parse(varsDoWrangler(TOML).producao[ADDONS]);
+  const addons = (o) => com("staging", ADDONS, JSON.stringify({ ...outros, ...o }));
   const finance = JSON.parse(varsDoWrangler(TOML).staging[ADDONS])["meu-bot-finance"];
   assert.match(divergencias(addons({ "meu-bot-finance": { ...finance, centavos: 100 } }), dia).join("\n"), /meu-bot-finance: centavos difere/);
   assert.match(divergencias(addons({ "meu-bot-finance": { ...finance, rotulo: "Outro" } }), dia).join("\n"), /meu-bot-finance: rotulo difere/);
@@ -123,9 +124,9 @@ test("paridade: valor diferente, chave num ambiente só e add-on desigual reprov
 
 test("paridade: exceção temporária vale até a data e falha depois, dizendo o que decidir", () => {
   const vars = varsDoWrangler(TOML);
-  assert.deepEqual(divergencias(vars, "2026-12-15"), [], "o último dia ainda vale");
-  const depois = divergencias(vars, "2026-12-16").join("\n");
-  assert.match(depois, /add-on meu-bot-diego só em staging: a exceção temporária venceu em 2026-12-15/);
+  assert.deepEqual(divergencias(vars, "2026-12-31"), [], "o último dia ainda vale");
+  const depois = divergencias(vars, "2027-01-01").join("\n");
+  assert.match(depois, /add-on meu-bot-video só em staging: a exceção temporária venceu em 2026-12-31/);
   assert.match(depois, /Decida: crie o produto de produção/);
 });
 

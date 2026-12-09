@@ -1,7 +1,7 @@
 // Assinatura do Pro pela AbacatePay: conferência do webhook, leitura do evento, decisão, prazo e a compra do GA4.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { voltaDoCheckout, assinaturaIdValido, resultadoCancelamento, CHAVE_HMAC_ABACATEPAY, clientIdDeReserva, clientIdValido, compraGa4, decidir, hmacBase64, iguais, lerAddons, lerEvento, licencaComAddons, prazosDosAddons, licencaDoSuper, limiteDoPapel, licencaEmVigor, metodosSemPix, precoExigido, precoDaCobranca, pedidoDoCheckout, direitoPromo, lerPromo, refValida, sessionIdValido, validoAte, webhookConfere, umaPorContaEProduto, lerExtras, tipoDoExtra, precoComCupom, validaCupom, cuponsDoCheckout, CUPONS_POR_CHECKOUT } from "../dist/pagamento-core.js";
+import { contasPorAddon, voltaDoCheckout, assinaturaIdValido, resultadoCancelamento, CHAVE_HMAC_ABACATEPAY, clientIdDeReserva, clientIdValido, compraGa4, decidir, hmacBase64, iguais, lerAddons, lerEvento, licencaComAddons, prazosDosAddons, licencaDoSuper, limiteDoPapel, licencaEmVigor, metodosSemPix, precoExigido, precoDaCobranca, pedidoDoCheckout, direitoPromo, lerPromo, refValida, sessionIdValido, validoAte, webhookConfere, umaPorContaEProduto, lerExtras, tipoDoExtra, precoComCupom, validaCupom, cuponsDoCheckout, CUPONS_POR_CHECKOUT } from "../dist/pagamento-core.js";
 
 const SECRET = "s".repeat(40);
 const REF = "mb_123e4567-e89b-12d3-a456-426614174000";
@@ -472,4 +472,25 @@ test("prazosDosAddons: o prazo mais longo de cada add-on em vigor; vencido e dat
     { produto: "meu-bot-finance", expiresAt: "2026-12-01T00:00:00.000Z" }, { produto: "meu-bot-video", expiresAt: "lixo" }, { produto: "meu-bot-diego", expiresAt: agora },
   ], agora), { "meu-bot-compartilhado": "2027-02-10T00:00:00.000Z" });
   assert.deepEqual(prazosDosAddons([], agora), {});
+});
+
+test("contasPorAddon: conta quem tem o add-on por pagamento em dia, cortesia válida ou concessão com a licença em dia", () => {
+  const agora = "2026-12-09T12:00:00.000Z", CCC = "meu-bot-compartilhado";
+  const free = { plan: "free", status: "free", interval: null, expiresAt: null, produtos: [] };
+  const pro = { plan: "pro", status: "active", interval: "month", expiresAt: "2027-01-01T00:00:00.000Z", produtos: [] };
+  const emDia = { produto: CCC, expiresAt: "2027-01-01T00:00:00.000Z" }, vencido = { produto: CCC, expiresAt: "2026-12-01T00:00:00.000Z" };
+  assert.deepEqual(contasPorAddon([], agora), {});
+  assert.deepEqual(contasPorAddon([{ licenca: free, pagos: [] }, { licenca: pro, pagos: [] }], agora), {}, "ninguém tem");
+  assert.deepEqual(contasPorAddon([
+    { licenca: free, pagos: [emDia] },                                  // Free + Compartilhado pago
+    { licenca: pro, pagos: [emDia, { produto: "meu-bot-finance", expiresAt: emDia.expiresAt }] }, // Pro + Compartilhado + Finanças
+    { licenca: { ...pro, produtos: [CCC] }, pagos: [] },                // concedido pelo admin, licença em dia
+    { licenca: pro, pagos: [vencido] },                                 // pagamento vencido: não conta
+    { licenca: { ...pro, status: "expired", produtos: [CCC] }, pagos: [] }, // concedido, mas a licença venceu: não conta
+    { licenca: { ...pro, expiresAt: "2026-12-01T00:00:00.000Z", produtos: [CCC] }, pagos: [] }, // idem, pelo prazo
+    { licenca: { ...pro, status: "expired", produtos: [] }, pagos: [emDia] }, // Pro vencido, mas o add-on pago vale
+    { licenca: { ...pro, produtos: [CCC] }, pagos: [emDia] },           // concedido e pago: uma conta só
+  ], agora), { [CCC]: 5, "meu-bot-finance": 1 });
+  const teste = { plan: "pro", status: "trialing", interval: null, expiresAt: null, produtos: [CCC] };
+  assert.deepEqual(contasPorAddon([{ licenca: { ...teste, trialEnd: "2026-12-20T00:00:00.000Z" }, pagos: [] }, { licenca: { ...teste, trialEnd: "2026-12-01T00:00:00.000Z" }, pagos: [] }], agora), { [CCC]: 1 }, "teste vencido não conta");
 });

@@ -2,6 +2,8 @@ import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent }
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
 import { avisoSemConta, estadoTexto, eventoTexto, nomeConta, sairEConferir, usoTexto } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
+import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../lib/pagina-unica.js";
+import { aoMudarConta, papelDaConta } from "../conta/conta.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
@@ -168,7 +170,8 @@ function paintClaudeLine(): void {
     clLineBtn.hidden = true;
     return;
   }
-  clLineBtn.hidden = false;
+  // Máquina do produto (app que abre direto nela): logada, a linha só oferece "sair" ao super admin.
+  clLineBtn.hidden = clAuth.loggedIn && contaDoClaudeTravada(ctx.caps, papelDaConta());
   clLine.title = "Conta do Claude Code nesta máquina";
   clLineText.textContent = clAuth.loggedIn ? `Claude Code · ${clAuth.email ?? "logado"}` : "Claude Code · deslogado";
   clLineBtn.textContent = clAuth.loggedIn ? "sair" : "entrar";
@@ -204,6 +207,7 @@ async function acaoContaClaude(run: () => Promise<ContasClaudeView | null>): Pro
 /** "Sair" do Login padrão: logout na máquina, tutorial 1 de volta ao passo 1, e a lista relida para o cartão mostrar deslogada. */
 async function sairDoLoginPadrao(): Promise<void> {
   if (contasOcupado || clState.running) return;
+  if (contaDoClaudeTravada(ctx.caps, papelDaConta())) return;
   // O logout roda aqui, dentro da ação do cartão: se falhar, o motivo aparece no próprio cartão (contasMsg). O
   // resetTutorial sozinho guardava o erro na tela dos Tutoriais, e quem clicou em "Sair" não via nada.
   let saiu = false;
@@ -239,6 +243,8 @@ export function renderContasClaude(box: HTMLElement): void {
   }
   const lista = el("div", "contas-claude");
   const isoladas = v.contas.filter((c) => !c.padrao && c.global !== true);
+  // Máquina do produto: tirar uma conta (sair do login padrão, remover uma conta isolada) é só do super admin.
+  const travada = contaDoClaudeTravada(ctx.caps, papelDaConta());
   for (const c of v.contas) {
     const row = el("div", "conta-claude-row");
     if (c.global === true) {
@@ -262,7 +268,7 @@ export function renderContasClaude(box: HTMLElement): void {
     if (c.uso.estado === "esgotada") btn("Usar agora", "Volta a usar esta conta antes da hora (se o limite já passou)", () => { void acaoContaClaude(() => window.meuBot.contasClaudeUsarAgora(c.id)); });
     btn("Conferir", "Relê login, e-mail e uso desta conta", () => { void acaoContaClaude(() => window.meuBot.contasClaudeConferir(c.id)); });
     btn(c.ativa ? "Desligar" : "Ligar", c.ativa ? "Tira esta conta do rodízio (sem sair dela)" : "Devolve esta conta ao rodízio", () => { void acaoContaClaude(() => window.meuBot.contasClaudeAtualizar(c.id, { ativa: !c.ativa })); });
-    if (c.padrao && c.logada) {
+    if (c.padrao && c.logada && !travada) {
       // O login padrão não tem pasta para apagar: o "remover" dele é sair do Claude Code da máquina, o mesmo que o
       // "Refazer do zero" do tutorial 1 faz (e o tutorial volta ao passo 1).
       const sair = btn("Sair", "Sai do Claude Code desta máquina (o login padrão) e volta o tutorial 1 ao passo 1; as outras contas ficam", () => {});
@@ -272,13 +278,16 @@ export function renderContasClaude(box: HTMLElement): void {
       const i = isoladas.findIndex((x) => x.id === c.id);
       if (i > 0) btn("↑", "Preferir antes", () => { const ids = isoladas.map((x) => x.id); [ids[i - 1], ids[i]] = [ids[i]!, ids[i - 1]!]; void acaoContaClaude(() => window.meuBot.contasClaudeReordenar(ids)); });
       if (i < isoladas.length - 1) btn("↓", "Preferir depois", () => { const ids = isoladas.map((x) => x.id); [ids[i], ids[i + 1]] = [ids[i + 1]!, ids[i]!]; void acaoContaClaude(() => window.meuBot.contasClaudeReordenar(ids)); });
-      const rem = btn("Remover", "Apaga a pasta desta conta nesta máquina (o histórico das conversas fica)", () => {});
-      rem.addEventListener("click", () => ctx.armConfirm(rem, "Confirmar? apaga o login desta conta", () => { void acaoContaClaude(() => window.meuBot.contasClaudeRemover(c.id)); }));
+      if (!travada) {
+        const rem = btn("Remover", "Apaga a pasta desta conta nesta máquina (o histórico das conversas fica)", () => {});
+        rem.addEventListener("click", () => ctx.armConfirm(rem, "Confirmar? apaga o login desta conta", () => { void acaoContaClaude(() => window.meuBot.contasClaudeRemover(c.id)); }));
+      }
     }
     row.append(acts);
     lista.append(row);
   }
   box.append(lista);
+  if (travada && v.contas.some((c) => c.global !== true && (!c.padrao || c.logada))) box.append(el("p", "hint", `${SO_SUPER_TIRA_CONTA} Para tirar uma conta do rodízio sem removê-la, use "Desligar".`));
   const add = el("button", "btn btn-ghost btn-small", "Adicionar conta"); add.type = "button"; add.disabled = contasOcupado || clState.running;
   add.title = "Cria uma conta isolada nesta máquina e abre o login dela";
   add.addEventListener("click", () => { void adicionarContaClaude(); });
@@ -407,9 +416,12 @@ export function ligarContasAgente(): void {
     const t = TUTORIAIS.find((x) => x.id === quer) ?? TUTORIAIS.find((x) => x.id === "claude-login");
     if (t !== undefined) ctx.openGuide(t);
   });
+  // O papel da conta chega depois da janela (e muda quando a pessoa entra ou sai): a linha e o guia repintam com ele.
+  aoMudarConta(() => { paintClaudeLine(); ctx.paintGuide(); });
   clLineBtn.addEventListener("click", (ev) => {
     ev.stopPropagation(); // o botão sair/entrar não abre o guia
     if (clAuth !== null && clAuth.loggedIn) {
+      if (contaDoClaudeTravada(ctx.caps, papelDaConta())) return;
       if (!window.confirm(`Sair da conta ${clAuth.email ?? "do Claude Code"} nesta máquina? O agente para de responder pelo Claude até entrar de novo.`)) return;
       void logoutClaude(true);
       return;

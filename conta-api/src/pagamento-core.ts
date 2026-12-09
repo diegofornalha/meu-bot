@@ -505,6 +505,22 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
   }
   return ate;
 }
+/**
+ * Quantas contas têm cada add-on hoje, para os totais do admin: o concedido pelo admin (nos `produtos` da licença, que
+ * só vale com a licença em dia), o pago em dia e o de cortesia válida (`pagos`, com o prazo de cada um). É a regra de
+ * `licencaComAddons`, a mesma que decide o que o app libera. Quem chama deixa o super admin de fora: ele recebe o
+ * catálogo inteiro e não é cliente de nenhum.
+ */
+export function contasPorAddon(contas: readonly { licenca: LicencaBase & { trialEnd?: string | null }; pagos: readonly { produto: string; expiresAt: string }[] }[], agora: string): Record<string, number> {
+  const t = Date.parse(agora), n: Record<string, number> = {};
+  const passou = (iso: string | null | undefined): boolean => typeof iso === "string" && !Number.isNaN(Date.parse(iso)) && Date.parse(iso) < t;
+  for (const c of contas) {
+    const l = licencaComAddons(c.licenca, c.pagos, agora);
+    if (l.status === "expired" || passou(l.expiresAt) || (l.status === "trialing" && passou(c.licenca.trialEnd))) continue;
+    for (const p of new Set(l.produtos)) n[p] = (n[p] ?? 0) + 1;
+  }
+  return n;
+}
 
 /** O Pro que a conta recebe por ser usuário coberto de uma organização: até quando vale (o prazo do Pro da dona; null = sem prazo) e qual organização. */
 export interface CoberturaOrg { ate: string | null; slug: string; nome: string }

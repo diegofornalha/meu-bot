@@ -84,6 +84,10 @@ test("tutoriais do app (ficha): a lista visível, a trilha e o reset só conhece
   const plano = planoResetTotal(tutoriaisDoApp(DO_COMPARTILHADO), () => true).map((x) => x.id);
   assert.deepEqual(plano, ["claude-login"]);
   assert.ok(planoResetTotal(TUTORIAIS, () => true).length > 1);
+  // Na máquina do produto, quem não é super admin reseta os tutoriais sem sair do login do Claude.
+  assert.ok(plano.includes("claude-login"));
+  assert.ok(!planoResetTotal(tutoriaisDoApp(DO_COMPARTILHADO), () => true, true).map((x) => x.id).includes("claude-login"));
+  assert.deepEqual(planoResetTotal(TUTORIAIS, () => true, true).map((x) => x.id), planoResetTotal(TUTORIAIS, () => true).map((x) => x.id).filter((id) => id !== "claude-login"));
   const dica = dicaResetTotal(tutoriaisDoApp(DO_COMPARTILHADO));
   assert.match(dica, /^Como numa conta nova: sai da conta do Claude Code nesta máquina/);
   assert.doesNotMatch(dica, /WhatsApp|guarda|Ollama|status line/i);
