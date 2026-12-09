@@ -1,7 +1,7 @@
 // Assinatura do Pro pela AbacatePay: conferência do webhook, leitura do evento, decisão, prazo e a compra do GA4.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { voltaDoCheckout, assinaturaIdValido, resultadoCancelamento, CHAVE_HMAC_ABACATEPAY, clientIdDeReserva, clientIdValido, compraGa4, decidir, hmacBase64, iguais, lerAddons, lerEvento, licencaComAddons, licencaDoSuper, limiteDoPapel, licencaEmVigor, metodosSemPix, precoExigido, precoDaCobranca, pedidoDoCheckout, direitoPromo, lerPromo, refValida, sessionIdValido, validoAte, webhookConfere, umaPorContaEProduto, lerExtras, tipoDoExtra, precoComCupom, validaCupom, cuponsDoCheckout, CUPONS_POR_CHECKOUT } from "../dist/pagamento-core.js";
+import { voltaDoCheckout, assinaturaIdValido, resultadoCancelamento, CHAVE_HMAC_ABACATEPAY, clientIdDeReserva, clientIdValido, compraGa4, decidir, hmacBase64, iguais, lerAddons, lerEvento, licencaComAddons, prazosDosAddons, licencaDoSuper, limiteDoPapel, licencaEmVigor, metodosSemPix, precoExigido, precoDaCobranca, pedidoDoCheckout, direitoPromo, lerPromo, refValida, sessionIdValido, validoAte, webhookConfere, umaPorContaEProduto, lerExtras, tipoDoExtra, precoComCupom, validaCupom, cuponsDoCheckout, CUPONS_POR_CHECKOUT } from "../dist/pagamento-core.js";
 
 const SECRET = "s".repeat(40);
 const REF = "mb_123e4567-e89b-12d3-a456-426614174000";
@@ -463,4 +463,13 @@ test("tenho um cupom, sem código: o checkout aceita os cupons ativos que servem
   const muitos = Array.from({ length: 30 }, (_, i) => c(`CUPOM${String(i).padStart(2, "0")}`, { discount: 100 * (i + 1) }));
   const r = cuponsDoCheckout(muitos, null, 9700);
   assert.equal(r.codigos.length, CUPONS_POR_CHECKOUT); assert.equal(r.codigos[0], "CUPOM29", "os de menor preço primeiro");
+});
+
+test("prazosDosAddons: o prazo mais longo de cada add-on em vigor; vencido e data ilegível ficam fora", () => {
+  const agora = "2026-12-09T12:00:00.000Z";
+  assert.deepEqual(prazosDosAddons([
+    { produto: "meu-bot-compartilhado", expiresAt: "2027-01-10T00:00:00.000Z" }, { produto: "meu-bot-compartilhado", expiresAt: "2027-02-10T00:00:00.000Z" },
+    { produto: "meu-bot-finance", expiresAt: "2026-12-01T00:00:00.000Z" }, { produto: "meu-bot-video", expiresAt: "lixo" }, { produto: "meu-bot-diego", expiresAt: agora },
+  ], agora), { "meu-bot-compartilhado": "2027-02-10T00:00:00.000Z" });
+  assert.deepEqual(prazosDosAddons([], agora), {});
 });

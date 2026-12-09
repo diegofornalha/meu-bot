@@ -172,6 +172,8 @@ export interface ContaApi {
   deviceCortesias: number;
   /** Quantas das vagas de `maquinaLimite` são cortesia do admin. */
   maquinaCortesias: number;
+  /** Até quando vale cada add-on em vigor, pago ou de cortesia (`prazosDosAddons`); o concedido sem prazo não aparece. */
+  addonsAte: Record<string, string>;
   /** De onde vem o Pro que a conta tem agora (cortesia-core.ts, `origemDoPro`); null sem Pro. */
   origemDoPro: import("./cortesia-core.js").OrigemPro | null;
   /** As cortesias do admin que valem e as que acabaram nos últimos 30 dias (sem quem liberou nem o motivo). */

@@ -99,6 +99,13 @@ export function motivoContaRecusada(raw: unknown): string | null {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "email fora do formato";
   return null;
 }
+/** `addonsAte` da API: só nome de add-on (`meu-bot-<app>`) com data ISO que se lê; o resto cai fora. */
+function parseAddonsAte(raw: unknown): Record<string, string> {
+  const ate: Record<string, string> = {};
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return ate;
+  for (const [k, v] of Object.entries(raw)) if (/^meu-bot-[a-z0-9-]{1,40}$/.test(k) && typeof v === "string" && !Number.isNaN(Date.parse(v))) ate[k] = v;
+  return ate;
+}
 /**
  * A conta como a API devolve; null se faltar o essencial (id, e-mail). A licença passa pelo mesmo parse da máquina; o
  * `semPrazo` (Pro sem prazo do super admin) é só da licença da conta, então é lido aqui e não no parse da máquina.
@@ -116,6 +123,7 @@ export function parseContaInfo(raw: unknown, now: number = Date.now()): ContaInf
     dadosUso: r.dadosUso !== false,
     admin: r.admin === "super" || r.admin === "admin" ? r.admin : null,
     licenca: { ...parseLicense(r.licenca, now), ...((r.licenca as { semPrazo?: unknown } | null)?.semPrazo === true ? { semPrazo: true as const } : {}) },
+    addonsAte: parseAddonsAte(r.addonsAte),
     devices: Array.isArray(r.devices) ? r.devices.map(parseDevice).filter((d): d is ContaDevice => d !== null) : [],
     maquinas: Array.isArray(r.maquinas) ? r.maquinas.map(parseMaquina).filter((m): m is ContaMaquina => m !== null) : [],
     maquinaLimite: typeof r.maquinaLimite === "number" && Number.isInteger(r.maquinaLimite) && r.maquinaLimite >= 1 ? r.maquinaLimite : null,

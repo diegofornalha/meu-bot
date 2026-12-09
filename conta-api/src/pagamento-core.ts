@@ -491,6 +491,21 @@ export function licencaComAddons<L extends LicencaBase>(l: L, pagos: readonly { 
   return { ...l, produtos: [...new Set([...l.produtos, ...vivos])].sort() };
 }
 
+/**
+ * Até quando vale cada add-on que está valendo agora (pago ou de cortesia): o prazo mais longo de cada um. É o que o
+ * menu da conta do app mostra para quem tem um app que vale como plano à parte ("CCC até 10/01/2027").
+ */
+export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: string }[], agora: string): Record<string, string> {
+  const t = Date.parse(agora), ate: Record<string, string> = {};
+  for (const p of pagos) {
+    const fim = Date.parse(p.expiresAt);
+    if (Number.isNaN(fim) || fim <= t) continue;
+    const tem = ate[p.produto];
+    if (tem === undefined || fim > Date.parse(tem)) ate[p.produto] = p.expiresAt;
+  }
+  return ate;
+}
+
 /** O Pro que a conta recebe por ser usuário coberto de uma organização: até quando vale (o prazo do Pro da dona; null = sem prazo) e qual organização. */
 export interface CoberturaOrg { ate: string | null; slug: string; nome: string }
 /** O prazo `a` vai mais longe que `b`? null é "sem prazo", o mais longo de todos. */
