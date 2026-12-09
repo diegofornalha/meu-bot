@@ -108,6 +108,13 @@ test("conta do Claude: no app que abre direto na máquina do produto só o super
   const doMain = createRequire(import.meta.url)("../../dist/shared/conta-claude-trava.js");
   for (const c of [fixa, livre]) for (const papel of [null, "admin", "super"]) assert.equal(doMain.contaDoClaudeTravada(c, papel), contaDoClaudeTravada(c, papel));
   assert.match(SO_SUPER_TIRA_CONTA, /super admin/);
+  // O cartão do tutorial 2 não desenha "Sair" (login padrão) nem "Remover" (conta isolada) quando está travado, e a ação
+  // de sair tem a própria guarda.
+  const tela = readFileSync(new URL("../../src/renderer/agente/contas-agente.ts", import.meta.url), "utf8");
+  assert.ok(tela.includes("const travada = contaDoClaudeTravada(ctx.caps, papelDaConta());"));
+  assert.ok(tela.includes("if (c.padrao && c.logada && !travada) {"), "Sair do login padrão");
+  assert.match(tela, /if \(!travada\) \{\s+const rem = btn\("Remover"/, "Remover da conta isolada");
+  assert.match(tela, /async function sairDoLoginPadrao\(\): Promise<void> \{\s+if \(contasOcupado \|\| clState\.running\) return;\s+if \(contaDoClaudeTravada\(ctx\.caps, papelDaConta\(\)\)\) return;/);
   const cliente = readFileSync(new URL("../../src/main/ipc/client.ts", import.meta.url), "utf8");
   for (const canal of ["claude-login:logout", "contas-claude:remover"]) {
     const i = cliente.indexOf(`handleClient("${canal}"`);
