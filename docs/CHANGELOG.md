@@ -19,6 +19,241 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 9 de dezembro de 2026 · v1.4.0
+
+### Claude Code Compartilhado: a conta guarda o pedido de acesso à máquina
+#### Novo
+- O app do Claude Code Compartilhado vai poder pedir o acesso à máquina com a chave do próprio computador, e o usuário da pessoa na máquina é criado sozinho quando a conta tem direito. Esta parte é a da conta: guarda o pedido, diz ao serviço da máquina o que fazer e devolve ao app os dados para conectar. Na versão de teste só o super admin segue o fluxo; na versão estável, só quem tem a assinatura do Claude Code Compartilhado.
+- No console, o admin vê em Suporte quem pediu o acesso, em que pé está e o usuário que cada conta recebeu na máquina.
+
+### Claude Code Compartilhado: ligar o acesso completo de novo depois de concluir o tutorial
+#### Corrigido
+- Depois de concluir o tutorial 20 e voltar para "só a pasta", não havia mais onde ligar o acesso completo. Agora o passo "Ligar o acesso completo" mostra o nível que vale e o link "Trocar", que traz o botão de volta.
+
+### Claude Code Compartilhado: trocar o nível de acesso pelo chat
+#### Novo
+- Dá para pedir no chat: "pode mudar para acesso completo?". O Claude responde com um link; ao clicar nele, o app pede a sua confirmação e liga o acesso completo. O mesmo vale para voltar para só a pasta.
+
+### Claude Code Compartilhado vira um complemento
+#### Novo
+- O complemento "Claude Code Compartilhado" entra no catálogo: com ele na licença, o módulo Claude Code do app meu-bot-compartilhado libera e pode ser ligado na máquina compartilhada. Antes o módulo aparecia na página Módulos e nunca liberava.
+
+### Módulos: assinar o add-on também na máquina remota
+#### Novo
+- Na página Módulos de uma máquina remota, o botão "Assinar" aparece como em Este Mac, com o preço do Marketplace. Depois do pagamento confirmado, a licença da sua conta vai para a máquina e os módulos liberam sozinhos, sem pedir nada ao admin.
+- Se o add-on já está na sua conta, a página não cobra de novo: mostra "Liberar nesta máquina".
+#### Mudou
+- Quando a conta já usa a licença em outra máquina, ou a máquina usa a licença de outra conta, a página diz qual é o caso e o que fazer.
+- O cartão de login dos apps de um produto e do app compartilhado não fala mais dos 3 dias de teste do Pro, que não valem para eles.
+
+### Botão do WhatsApp ao lado da caixa de mensagem só aparece onde há WhatsApp
+#### Corrigido
+- O botão de trocar a lista entre o meu-bot e o WhatsApp, ao lado da caixa de mensagem, aparecia mesmo em máquina sem WhatsApp e no Claude Code Compartilhado, que não tem WhatsApp. Agora ele só aparece quando há conversas do WhatsApp para mostrar.
+
+### O app não é mais fechado no meio do uso para ser atualizado
+#### Corrigido
+- Neste Mac, a reinstalação automática do meu-bot e do meu-bot-admin-gestao fechava o app mesmo com você usando. Agora ela pergunta ao app antes: com uma conversa respondendo, um terminal aberto ou você mexendo no computador nos últimos 10 minutos, o app fica aberto, o Mac avisa "novo esperando você parar de usar" e a troca acontece quando você parar.
+- Dois empacotamentos ao mesmo tempo no mesmo Mac não derrubam mais um ao outro.
+#### Novo
+- Controle externo (MCP): a ferramenta `uso` diz se o app está em uso agora e por quê, para quem automatiza saber a hora de fechar ou atualizar.
+
+### Claude Code Compartilhado: a página Módulos sem o CRM
+#### Mudado
+- No app que abre direto numa máquina fixa e tem produto de módulos próprio (o Claude Code Compartilhado), a página Módulos mostra só os módulos desse produto: o bloco "Já incluído", com o cartão do CRM, e os add-ons de outros produtos não aparecem mais ali.
+
+### Claude Code Compartilhado: assinar antes de usar, e só os tutoriais do app
+#### Novo
+- No app de um produto pago que abre direto numa máquina (como o Claude Code Compartilhado), a janela agora começa numa tela de assinatura: "Assinar" com o preço do mês, o pagamento no navegador e, assim que ele é confirmado, o app abre sozinho. Quem já tem a assinatura na conta vê só "Liberar nesta máquina". Até lá, a conversa e o terminal ficam fechados.
+- Um app derivado pode mostrar só os tutoriais que fazem sentido para ele. No Claude Code Compartilhado ficam os dois primeiros: entrar no Claude Code e as suas contas do Claude. A contagem, o número na lateral e o "Resetar tutoriais" acompanham.
+
+### Lateral: "Claude Code · global" sem o e-mail
+#### Mudou
+- Na máquina que responde pelo Claude Code Global do administrador, a linha da lateral diz só "Claude Code · global". Antes mostrava um e-mail entre parênteses, e o global pode ter várias contas.
+
+### Console: o admin dá o Claude Code Compartilhado de cortesia, antes de ele estar à venda
+#### Novo
+- Em "Dar cortesia", o Claude Code Compartilhado aparece na lista mesmo sem estar à venda no ambiente. É o jeito manual de liberar o compartilhado a uma conta, com prazo e motivo.
+- O super admin passa a ter o Compartilhado entre os seus add-ons.
+
+### Site: a página do meu-bot-compartilhado em produção não entrega mais a versão de teste
+#### Corrigido
+- Em agentesgrok.com/meu-bot-compartilhado, enquanto a versão estável não sai, os botões baixavam o meu-bot-compartilhado-staging. Agora a página diz que a estável ainda não saiu, sem botão, e o link para a versão de teste saiu. A versão de teste continua em site-staging.agentesgrok.com/meu-bot-compartilhado.
+
+### Site: páginas do meu-bot-compartilhado
+#### Novo
+- agentesgrok.com/meu-bot-compartilhado e agentesgrok.com/meu-bot-compartilhado-staging são as páginas de download do app novo, o Claude Code Compartilhado: a pessoa escolhe baixar para Mac ou para Windows.
+
+### Claude Code Compartilhado: a versão de teste é só para super admin
+#### Novo
+- No meu-bot-compartilhado-staging, quem entra com uma conta que não é super admin não abre a máquina: vê o aviso "Este é o meu-bot-compartilhado-staging, a versão de teste: só super admin entra. Baixe a versão de produção em agentesgrok.com/meu-bot-compartilhado."
+
+### Console: o Compartilhado aparece como plano, e o admin vê quantas contas têm
+#### Novo
+- Em Plano e na Visão geral, quem tem o Claude Code Compartilhado vê o selo "Compartilhado" ao lado de Free ou Pro. Os dois convivem: a mesma conta pode ter o Pro e o Compartilhado.
+- Na Visão geral do admin, "Todas as contas" ganhou o cartão "Compartilhado": quantas contas têm o add-on hoje, por pagamento, cortesia ou liberação do admin.
+#### Corrigido
+- Um add-on que a conta tem e que não está à venda no ambiente aparecia pelo nome técnico (por exemplo "meu-bot-compartilhado"). Agora aparece pelo nome do Marketplace.
+
+### Claude Code Compartilhado: só o super admin tira uma conta do Claude da máquina
+#### Mudou
+- No app que abre direto na máquina do produto, sair do login do Claude Code e remover uma conta do Claude passam a ser só do super admin. Para as outras contas somem o "sair" da lateral, o "Sair e entrar com outra conta" e o "Refazer do zero" do tutorial 1, e o "Sair" e o "Remover" do tutorial 2 (Mais contas do Claude). Entrar, conferir, ligar e desligar do rodízio, ordenar e adicionar conta continuam valendo para todos.
+- "Resetar tutoriais", nesse app, não sai mais do login do Claude Code para quem não é super admin.
+
+### Tutorial "Mais contas do Claude" em um passo
+#### Mudou
+- O tutorial 2 fica com um passo só, "Adicionar outra conta do Claude": a lista das contas, a ordem (setas ↑ e ↓) e as últimas trocas já aparecem nele. Saíram os passos "Ordem de preferência" e "Ver a troca acontecer", que não tinham nada para fazer.
+
+### Lateral: "Ollama · fallback"
+#### Mudou
+- A linha do Ollama na lateral diz "Ollama · fallback": ele é o modelo simples de reserva, para quando o principal falha. O nome do modelo e onde ele roda aparecem ao passar o mouse. Parado, a linha continua dizendo o motivo ("o ollama-local não responde").
+
+### Modo de depuração: o que a pessoa faz na tela também aparece
+#### Novo
+- Com o modo de depuração ligado, a faixa do topo e o log passam a mostrar o que a pessoa faz na interface: o botão em que clicou, o atalho que usou e o andamento do tour (vídeo começou, terminou ou foi pulado, cada passo). Antes só aparecia o que vinha de fora, e quem acompanhava não via o que tinha acontecido na tela. Só o nome do controle é anotado: nada do que se digita nem o texto das conversas.
+
+### Apps derivados com versão estável
+#### Novo
+- O app de um produto de módulos passa a ter versão estável, como o meu-bot: além do app de teste (`meu-bot-<nome>-staging`), sai o `meu-bot-<nome>`, publicado junto com cada versão estável do meu-bot. Os dois abrem lado a lado, cada um com seus dados.
+
+### Apps derivados também para Windows
+#### Novo
+- Um app derivado (o app de um produto de módulos) pode sair também para Windows: com `"windows": true` na ficha, a release dele traz o instalador ao lado do Mac. No Windows ele instala na pasta própria, sem mexer no meu-bot-staging.
+
+### Marketplace: os Módulos do Diego à venda em produção
+#### Novo
+- Os Módulos do Diego (R$ 997 por mês) entram no Marketplace de produção, com a página `/marketplace/modulos-do-diego` no site e a assinatura pelo console. Passa a valer quando o site de produção for publicado.
+
+### Janela estreita no jeito do iPhone Duo
+#### Alterado
+- A janela de uma máquina agora encolhe até 360 px de largura (antes parava em 640) e continua abrindo com 640.
+- Com a janela estreita (até 760 px), a lista de conversas e a conversa viram telas separadas, como no iPhone Duo fechado: tocar numa conversa abre a conversa, e o ‹ no canto (ou Cmd+B) volta para a lista.
+- Se a lista estava na tela e a janela alarga, a lista fica ao lado da conversa (o Duo aberto).
+- Com a janela estreita e nenhuma conversa aberta, a lista não some ao apertar ‹ ou Cmd+B, e fechar a última conversa volta para a lista.
+
+### App derivado: a ficha escolhe as páginas que o app não tem
+#### Novo
+- Um app derivado pode sair sem as páginas que não fazem sentido para ele: cada uma some da lateral e da paleta de comandos e não abre por caminho nenhum. No Claude Code Compartilhado saem Computador, E-mail, Conta Google (a da máquina; o login da sua conta no app segue igual) e Acervo.
+- No Claude Code Compartilhado o WhatsApp também sai: o grupo "Agente" da lateral mostra só o que o app usa, sem a linha do WhatsApp nem o botão de ver as conversas dele ao lado da caixa de mensagem, e o app deixa de consultar o WhatsApp da máquina.
+
+### Apps derivados que abrem direto numa máquina
+#### Novo
+- Um app derivado pode abrir direto numa máquina remota, sem mostrar a lista de máquinas: a pessoa entra com a conta e já cai na janela dela, no Mac e no Windows.
+
+### Menu da conta: quem tem só o Compartilhado vê "CCC até …"
+#### Corrigido
+- No menu da conta, quem tem o Claude Code Compartilhado e não tem o Pro via a linha do Pro ou do teste ("Pro até …", "14 dias de teste restantes", "Teste venceu há …"). Agora vê o selo "CCC" e "CCC até" a data em que o Compartilhado vence. Com o Pro valendo, o Pro continua na frente.
+
+### Site: a página do meu-bot oferece Mac ou Windows
+#### Novo
+- Em agentesgrok.com/meu-bot a pessoa escolhe baixar para Mac ou para Windows. No Windows o botão baixa a versão de teste, e a página avisa disso.
+
+### Modos do bot: os dois do René só aparecem na máquina que os tem
+#### Corrigido
+- O menu "Como o seu bot trabalha" mostrava "rene-dm" e "rene" em qualquer bot, embora só existam na grokbot-1. Agora eles só aparecem na janela da máquina que de fato os oferece; nas outras (a do meu-bot-compartilhado inclusive) a lista fica com Conversa, Agente e, quando preparado, o Modo grátis. Conversa antiga que estava num deles continua abrindo e deixa trocar de modo.
+
+### Módulos: um módulo pode tirar ferramentas do agente
+#### Novo
+- Um módulo instalado na máquina agora pode dizer quais ferramentas o agente não usa enquanto ele está ligado (por exemplo, rodar comandos e gravar arquivos na própria máquina). É o que o Claude Code Compartilhado precisa para trabalhar só no computador da pessoa, sem deixar nada na máquina compartilhada.
+
+### Módulos: a página de um módulo que parou volta sozinha
+#### Corrigido
+- Quando o serviço da página de um módulo (como o Estúdio do Vídeo cartoon) tinha parado na máquina, abrir a página dava "Desligue e ligue o módulo de novo". Agora o app religa o módulo sozinho, com as mesmas opções e credenciais, e abre a página.
+
+### Módulos: o botão "Desligar" volta a desligar
+#### Corrigido
+- Na ficha de um módulo, o botão "Desligar" aparecia como "Confirmar desligar?" ao abrir a página e clicar nele não fazia nada. Agora o primeiro clique pede a confirmação e o segundo desliga o módulo.
+
+### Produto novo: o roteiro do admin segue o padrão do meu-bot-video
+#### Alterado
+- No meu-bot-admin, o checklist da página Produtos passa a listar o caminho de hoje: repositório de módulos e app próprio criados dos modelos, versão de teste e estável, Mac e Windows, e as páginas de download no site.
+
+### Onboarding: o cartão e o convite do tour saem da tela quando você abre uma página
+#### Corrigido
+- Com o tour aberto, abrir uma página (Tutoriais, Módulos, Navegador) deixava o cartão do passo a passo e os mascotes por cima dela. Agora eles saem da tela e voltam quando você volta para a tela inicial.
+- O convite "Vamos fazer um tour" também não fica mais por cima da página aberta: aparece na tela inicial.
+
+### Claude Code Compartilhado: acesso completo a este computador, se você ligar
+#### Novo
+- Abaixo da linha "Este computador" há o botão "acesso completo…". Ligado, o Claude deixa de ficar preso à pasta: roda qualquer comando no seu computador, com os seus poderes, e com isso abre aplicativos ("abre a Calculadora") e mexe em arquivos de fora da pasta. A pasta escolhida vira só o lugar onde ele começa.
+- Nasce desligado e pede confirmação. Enquanto está ligado a linha fica em destaque ("Este computador · acesso completo · ligado") e "voltar para só a pasta" fica a um clique.
+- Trocar de nível desliga e religa a conexão: o que estava rodando é encerrado. Escolher outra pasta volta para "só a pasta".
+- Vale saber: com acesso completo, quem administra a máquina compartilhada também alcança o seu computador inteiro; o macOS pode pedir permissões em nome do app; e, ao desligar, um aplicativo que o Claude abriu continua aberto.
+- Com a opção desligada nada muda: o Claude só alcança a pasta, e quando você pede algo de fora ele explica onde ligar.
+
+### Claude Code Compartilhado: "Este computador" enxuto na lateral e tutorial do acesso completo
+#### Mudado
+- Claude Code Compartilhado: a linha "Este computador" da lateral ficou enxuta. Na linha, só o nome, a bolinha (verde ligado, azul com acesso completo) e o botão de ligar ou desligar; logo abaixo, numa linha só, o nome da pasta e "Escolher pasta". Com o acesso completo valendo, essa linha diz "acesso completo", em azul, com "só a pasta" ao lado. O texto longo de explicação e o botão "acesso completo…" saíram da lateral.
+
+#### Novo
+- Tutorial 20, "Acesso completo ao seu computador": explica os dois níveis de acesso, quando ligar o acesso completo, o botão que liga, um pedido de exemplo ("Abra a Calculadora") e como voltar para só a pasta. Clicar na linha "Este computador" abre o tutorial.
+
+#### Corrigido
+- O botão "abrir os Ajustes" aparecia abaixo da linha "Este computador" mesmo sem nenhum erro de permissão.
+
+### Claude Code Compartilhado: o Claude trabalha numa pasta do seu Mac, e só nela
+#### Novo
+- Na lateral, no grupo "Agente", a linha "Este computador" liga o seu Mac à máquina compartilhada: você escolhe uma pasta, clica em ligar, e o Claude passa a ler, criar e alterar arquivos e rodar comandos dentro dela. O resto do computador fica fora do alcance dele.
+- Antes de ligar, o app testa o isolamento a cada vez (tenta ler e gravar fora da pasta); se qualquer tentativa passar, a ponte não liga e a linha diz por quê.
+- Desligar, ou fechar o app, corta o acesso na hora e encerra o que estiver rodando.
+- O app recusa pastas perigosas: o computador inteiro, a sua pasta pessoal inteira, a Biblioteca, pastas escondidas como `.ssh` e as do sistema.
+- Vale saber: quem administra a máquina compartilhada alcança o que estiver na pasta enquanto a ponte estiver ligada, e um arquivo com link duro dentro dela (o mesmo arquivo com outro nome fora) fica ao alcance do Claude. O app avisa quando a pasta tem arquivos assim.
+- Se o macOS barrar o app numa pasta da Mesa, de Documentos ou de Transferências, a linha mostra o que fazer e um botão que abre os Ajustes no lugar certo.
+- No Windows a linha avisa que a ponte ainda só existe no app para Mac.
+
+### Claude Code Compartilhado: preparo da ponte para o Claude trabalhar numa pasta do seu computador
+#### Novo
+- Um app derivado pode pedir a "ponte local" na ficha (`ponteLocal`): o Claude, que roda na máquina compartilhada, passa a trabalhar numa pasta deste Mac que você escolhe, e só nela. Esta versão traz a base (a ficha, o túnel e as regras de isolamento); a linha "Este computador" da lateral, para escolher a pasta e ligar, chega na versão seguinte.
+
+### Máquina compartilhada: o provisionador cria a box de quem tem direito
+#### Novo
+- Serviço novo para a máquina compartilhada (roda como root, a cada minuto): lê os pedidos de acesso na conta, cria uma box por conta com as chaves da pessoa, os tetos de RAM e CPU, o "sempre ligado" e o Claude Code Global, e devolve à conta os dados para o app conectar. Sem vaga, responde "máquina cheia".
+- Quem perde o direito tem a box suspensa (a conta expira e as sessões caem), sem apagar nada; voltando o direito, ela é reativada.
+- Instalação pelo terminal, enquanto o meu-bot-admin não tem o botão: `node scripts/provisionador-instalar.mjs`.
+
+### Site: as páginas do Claude Code Compartilhado dizem o que o app é hoje
+#### Mudou
+- agentesgrok.com/meu-bot-compartilhado e agentesgrok.com/meu-bot-compartilhado-staging explicam o app como ele está: o meu-bot que abre direto numa máquina compartilhada na nuvem, com o Claude Code já respondendo pela conta padrão do administrador e as suas contas do Claude de reserva. As páginas dizem que é uma assinatura mensal, sem teste grátis, feita dentro do app, e que ela ainda não está aberta ao público. Sai o texto antigo, de "app em construção, sem módulos publicados".
+
+### Site: a página de cada app oferece Mac ou Windows
+#### Novo
+- Na página de download de um app (como agentesgrok.com/meu-bot-staging), a pessoa escolhe **Baixar para Mac** ou **Baixar para Windows**, cada um com a versão dele. No Windows, o botão do Windows vem na frente.
+
+### Site: página do meu-bot-video estável, e Windows na de teste
+#### Novo
+- agentesgrok.com/meu-bot-video é a página do app estável de vídeos, no mesmo formato da do meu-bot: a pessoa escolhe baixar para Mac ou para Windows. A página do meu-bot-video-staging também ganha o botão do Windows.
+
+### Tour do meu-bot: não fica mais por cima de uma conversa aberta
+#### Corrigido
+- Começar o tour com uma conversa já aberta punha o cartão do passo e os mascotes por cima das mensagens dela. Agora o tour começa numa conversa nova e vazia (ou numa vazia que já exista).
+
+### Tour do meu-bot: um vídeo mostra as ações antes de pedi-las
+#### Novo
+- Ao começar o tour (no convite da primeira abertura ou em Tutoriais), um vídeo de 26 segundos, sem som, roda sozinho mostrando a lista de conversas, a paleta e as Configurações. O passo "1 de 4" só aparece quando o vídeo termina.
+- O botão "Pular vídeo" leva direto ao primeiro passo a qualquer momento.
+- Com "Reduzir movimento" ligado no sistema, o tour começa direto no primeiro passo, sem vídeo.
+
+### Tour do meu-bot: o vídeo aparece na janela estreita e sem faixas pretas
+#### Corrigido
+- Na janela de uma coluna, o vídeo do tour começava escondido atrás da lista de conversas. Agora o tour tira a lista da frente ao começar.
+- Ao mudar o tamanho da janela, o vídeo ganhava faixas pretas dos lados. Agora ele mantém a proporção e o cartão encolhe junto.
+
+### Máquina com várias contas: o app acha a porta do backend sozinho
+#### Corrigido
+- Numa máquina com várias contas (como a do Claude Code Compartilhado), a conversa respondia "Backend recusou a chave: chave inválida" no computador que nunca tinha aberto aquela conta: o app mandava a mensagem para a porta padrão, que é o backend de outra conta. Agora ele lê a porta junto com a chave, na própria máquina.
+
+### Tutoriais: botão "Resetar tutoriais"
+#### Adicionado
+- Em Tutoriais, o botão "Resetar tutoriais" recomeça tudo como numa conta nova: sai do Claude Code, desconecta o WhatsApp, tira a guarda, o objetivo, o Ollama e a status line, esquece o que foi marcado e volta o tour para o começo. Pede confirmação (dois cliques), e se algum passo não der para desfazer, o app diz qual e os outros seguem.
+
+### Claude Code Compartilhado: tutorial "Este computador" e a lateral só com o que o app tem
+#### Novo
+- Tutorial novo, "O Claude trabalhando no seu computador": em cinco passos você escolhe uma pasta, liga "Este computador", pede ao Claude uma pasta com um arquivo e vê o arquivo aparecer no seu computador. Só aparece no app que tem "Este computador".
+#### Mudou
+- No Claude Code Compartilhado, o grupo da lateral passa a se chamar "Claude Code" e conta só o que o app tem (a conta do Claude e "Este computador").
+- Um app derivado pode sair sem o modo grátis: a linha do Ollama, a opção "Modo grátis" do menu de modos e o tutorial dele deixam de aparecer. No meu-bot nada muda.
+
+---
+
 ## 5 de dezembro de 2026 · v1.3.0
 
 ### Vídeos vira um complemento
