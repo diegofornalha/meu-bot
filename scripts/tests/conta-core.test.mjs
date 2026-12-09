@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-const { SEM_PAPEL_GESTAO, acessoGestao, papelParaGestao, URLS, LOGIN_PENDENTE_MS, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+const { SEM_PAPEL_GESTAO, acessoGestao, acessoDoApp, avisoDoAcesso, soSuperNoStaging, papelParaGestao, URLS, LOGIN_PENDENTE_MS, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
 
 const AGORA = Date.parse("2026-11-07T12:00:00Z");
 const UUID = "077a1dd5-1fd3-45bc-9eef-506a7fd71201";
@@ -99,4 +99,18 @@ test("parseContaInfo: addonsAte só leva add-on meu-bot-<app> com data que se l�
   for (const ruim of [["meu-bot-a"], null, "meu-bot-a", 5]) assert.deepEqual(ate(ruim), {}, JSON.stringify(ruim));
   const { addonsAte: _, ...semCampo } = conta();
   assert.deepEqual(parseContaInfo(semCampo, AGORA).addonsAte, {}, "API antiga, sem o campo");
+});
+
+test("acessoDoApp: o compartilhado de teste só abre para super admin; gestão como antes; os outros apps sem portão", () => {
+  const ccc = (canal) => ({ supportAdmin: false, maquinaFixa: "meu-box-compartilhado", canal });
+  const gestao = { supportAdmin: true, maquinaFixa: null, canal: "estavel" }, comum = { supportAdmin: false, maquinaFixa: null, canal: "staging" };
+  const sup = { admin: "super" }, adm = { admin: "admin" }, pessoa = { admin: null };
+  assert.deepEqual([sup, adm, pessoa, null].map((c) => acessoDoApp(ccc("staging"), c)), ["ok", "so-super-staging", "so-super-staging", "sem-conta"]);
+  assert.deepEqual([sup, adm, pessoa].map((c) => acessoDoApp(ccc("estavel"), c)), ["ok", "ok", "ok"], "no de produção vale o add-on, não o papel");
+  assert.deepEqual([sup, adm, pessoa, null].map((c) => acessoDoApp(gestao, c)), ["ok", "ok", "sem-papel", "sem-conta"]);
+  assert.deepEqual([sup, pessoa, null].map((c) => acessoDoApp(comum, c)), ["ok", "ok", "ok"]);
+  assert.equal(soSuperNoStaging("meu-bot-compartilhado-staging"), "Este é o meu-bot-compartilhado-staging, a versão de teste: só super admin entra. Baixe a versão de produção em agentesgrok.com/meu-bot-compartilhado.");
+  assert.equal(avisoDoAcesso("so-super-staging", "meu-bot-compartilhado-staging"), soSuperNoStaging("meu-bot-compartilhado-staging"));
+  assert.equal(avisoDoAcesso("sem-papel", "x"), SEM_PAPEL_GESTAO);
+  assert.equal(avisoDoAcesso("ok", "x"), null); assert.equal(avisoDoAcesso("sem-conta", "x"), null);
 });

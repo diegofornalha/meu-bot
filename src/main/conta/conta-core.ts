@@ -216,6 +216,24 @@ export function papelParaGestao<P extends "super" | "admin" | null>(confirmado: 
 }
 export const SEM_PAPEL_GESTAO = "Esta conta não tem acesso à gestão: só admin ou super admin. Saia e entre com uma conta de admin.";
 
+/**
+ * Quem abre máquina neste app, pelo papel da conta. O meu-bot-admin-gestao: a regra de `acessoGestao`. O app de teste
+ * de um app de máquina fixa (o meu-bot-compartilhado-staging): só super admin ("so-super-staging" para os outros);
+ * quem não é vai para a versão de produção, onde a regra é a do add-on (decisão do dono, 9 dez 2026). Os outros: "ok".
+ */
+export type AcessoDoApp = AcessoGestao | "so-super-staging";
+export function acessoDoApp(app: { supportAdmin: boolean; maquinaFixa: string | null; canal: string }, conta: { admin: "super" | "admin" | null } | null): AcessoDoApp {
+  if (app.supportAdmin) return acessoGestao(conta);
+  if (app.maquinaFixa === null || app.canal !== "staging") return "ok";
+  if (conta === null) return "sem-conta";
+  return conta.admin === "super" ? "ok" : "so-super-staging";
+}
+/** O aviso do app de teste para quem não é super admin: o nome do app e onde baixar o de produção. */
+export const soSuperNoStaging = (nomeDoApp: string): string =>
+  `Este é o ${nomeDoApp}, a versão de teste: só super admin entra. Baixe a versão de produção em agentesgrok.com/${nomeDoApp.replace(/-staging$/, "")}.`;
+/** O texto que o seletor mostra para cada portão fechado; null quando não há o que dizer (aberto, ou sem conta: o login). */
+export const avisoDoAcesso = (a: AcessoDoApp, nomeDoApp: string): string | null => (a === "sem-papel" ? SEM_PAPEL_GESTAO : a === "so-super-staging" ? soSuperNoStaging(nomeDoApp) : null);
+
 
 /** O e-mail de uma conta, como a gestão o digita: aparado e minúsculo; null se não tem a forma de um e-mail. */
 export function emailDeConta(v: unknown): string | null {

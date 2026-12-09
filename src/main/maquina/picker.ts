@@ -11,7 +11,7 @@ import { anunciaTesteDoPro } from "../app/variant-core";
 import { modoGratisLocal } from "../agente/ollamaLocal";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { contaEntrada, contaView, papelConfirmado } from "../conta/conta";
-import { SEM_PAPEL_GESTAO, acessoGestao, papelParaGestao } from "../conta/conta-core";
+import { acessoDoApp, avisoDoAcesso, papelParaGestao } from "../conta/conta-core";
 import { readPlanoEmVigorSsh } from "../licenca/licenca-maquina";
 import { deveAtualizar, precisaAtualizarBackend } from "../atualizacao/updater-core";
 import { app, BrowserWindow, screen, shell } from "electron";
@@ -234,17 +234,19 @@ function ensureModulosAtuais(host: string, probe: HostProbe): void {
 }
 
 /**
- * O meu-bot-admin-gestao só mostra as pessoas e abre máquina para conta com papel de admin ou super admin
- * (acessoGestao). Os outros apps não têm esse portão.
+ * O meu-bot-admin-gestao só mostra as pessoas e abre máquina para conta com papel de admin ou super admin, e o app de
+ * teste de máquina fixa (meu-bot-compartilhado-staging), só para super admin (acessoDoApp). Os outros não têm portão.
  */
-const acessoDaGestao = (): "ok" | "sem-conta" | "sem-papel" => (caps().supportAdmin ? acessoGestao(contaView().conta) : "ok");
+const acessoDoAppAtual = (conta: { admin: "super" | "admin" | null } | null = contaView().conta) => acessoDoApp(caps(), conta);
+/** A lista fica vazia com o portão fechado; sem conta, só na gestão (nos outros o seletor é o do login, como sempre). */
+const listaFechada = (): boolean => { const a = acessoDoAppAtual(); return a !== "ok" && (a !== "sem-conta" || caps().supportAdmin); };
 /**
  * A fonte do seletor. Com a gestão fechada para a conta atual, a lista sai vazia: sem pessoas na tela, o seletor não
  * sonda máquina nenhuma (nada de SSH nem túnel) até entrar um admin.
  */
 const current = (): PickerSource => {
   if (source === null) throw new Error("seletor sem fonte: initPicker não rodou");
-  if (acessoDaGestao() === "ok") return source;
+  if (!listaFechada()) return source;
   const fonte = source;
   return { ...fonte, hosts: () => [], support: () => { const s = fonte.support(); return s === null ? null : { ...s, people: [] }; } };
 };
@@ -291,7 +293,7 @@ function initPayload(): PickerInit {
     instagramavel: getInstagramavel(),
     names: getHostNames(),
     onboardingDone: isOnboardingDone(),
-    error: lastError ?? (acessoDaGestao() === "sem-papel" ? SEM_PAPEL_GESTAO : null),
+    error: lastError ?? avisoDoAcesso(acessoDoAppAtual(), caps().nome),
     arrival,
     version: app.getVersion(),
   };
@@ -537,7 +539,11 @@ export function initPicker(src: PickerSource): void {
     if (!contaEntrada() && !caps().usuariosMac) throw new Error("entre com sua conta meu-bot para abrir uma máquina");
     // Gestão: o papel é conferido no servidor na hora de abrir (rebaixado no console perde o acesso aqui); sem
     // resposta, vale o último confirmado (papelParaGestao).
-    if (caps().supportAdmin && acessoGestao(papelParaGestao(await papelConfirmado(), contaView().conta)) !== "ok") { refreshPickerIfOpen(); throw new Error(SEM_PAPEL_GESTAO); }
+    // O app de teste de máquina fixa faz a mesma conferência: só super admin (acessoDoApp).
+    if (acessoDoAppAtual() !== "ok" || caps().supportAdmin || (caps().maquinaFixa !== null && caps().canal === "staging")) {
+      const a = acessoDoAppAtual(papelParaGestao(await papelConfirmado(), contaView().conta));
+      if (a !== "ok") { refreshPickerIfOpen(); throw new Error(avisoDoAcesso(a, caps().nome) ?? "entre com sua conta meu-bot para abrir uma máquina"); }
+    }
     if (!podeAbrirMaquina()) throw new Error("entre com sua conta meu-bot para abrir uma máquina");
     const escolhido = hostArg(payload);
     if (escolhido === LOCAL_HOST && !caps().hostLocal) throw new Error(SEM_CAPACIDADE_MSG);
@@ -686,9 +692,9 @@ export function abrirAppOuSeletor(origem: OpenOrigin = "startup"): void {
 
 /**
  * Portão da conta: só abre máquina quem entrou (o admin-mac não tem conta: é a janela das contas deste Mac); no
- * meu-bot-admin-gestao, só quem entrou com papel de admin ou super admin.
+ * meu-bot-admin-gestao, só quem entrou com papel de admin ou super admin; no app de teste de máquina fixa, só super admin.
  */
-export const podeAbrirMaquina = (): boolean => caps().usuariosMac || (contaEntrada() && acessoDaGestao() === "ok");
+export const podeAbrirMaquina = (): boolean => caps().usuariosMac || (contaEntrada() && acessoDoAppAtual() === "ok");
 export const isPickerOpen = (): boolean => pickerWin !== null && !pickerWin.isDestroyed();
 /** Um evento do main para o seletor (a conta mudou); nada se ele não está aberto. */
 export function sendToPicker<K extends MainEventChannel>(channel: K, payload: MainEvents[K]): void {
