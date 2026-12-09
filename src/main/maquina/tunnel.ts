@@ -27,7 +27,7 @@ export interface TunnelInfo {
 }
 
 /** Onde o backend guarda a chave do endpoint OpenAI-compatível, na VM. */
-import { BACKEND_DIR_CANONICAL, BACKEND_DIR_SH } from "./backend-dir-core";
+import { BACKEND_DIR_CANONICAL, backendEnvSh, lerChaveEPorta } from "./backend-dir-core";
 import { pendenteUnico } from "./pendente-core";
 import { compartilhaConexao, opcoesDoTunel } from "./ssh-opcoes-core";
 import { backendResponde } from "./backend-responde";
@@ -55,7 +55,10 @@ interface Reverse { chave: string; child: ChildProcess; remotePort: number; loca
 /** O que alguém pediu por -R: o destino local (`destino`) e a sonda que prova que o caminho inteiro está de pé. */
 type ReverseWanted = ReversoPedido;
 interface Live {
+  /** A porta pedida por quem chamou (a configurada no app): é por ela que o ensureTunnel reconhece o mesmo alvo. */
   remotePort: number;
+  /** A porta para onde o forward vai de fato: a do .env do backend de lá, ou a pedida quando o .env não diz. */
+  destino: number;
   localPort: number;
   apiKey: string;
   forward: ChildProcess;
@@ -171,17 +174,17 @@ async function execViaMux(host: string, command: string, timeoutMs: number): Pro
   return runSsh(["-o", "ControlMaster=no", ...muxOpts(host), command], timeoutMs);
 }
 
-/** Lê a chave do backend direto da VM. Nunca é logada nem persistida. */
-async function fetchBackendKey(host: string): Promise<string> {
+/** Lê do .env do backend, direto da VM, a chave e a porta em que ele escuta. A chave nunca é logada nem persistida. */
+async function fetchBackendKey(host: string): Promise<{ chave: string; porta: number | null }> {
   const t0 = Date.now();
-  const r = await execViaMux(host, `${BACKEND_DIR_SH}; grep '^${BACKEND_KEY_NAME}=' "$BD/.env" 2>/dev/null | head -1 | cut -d= -f2-`, 15_000);
+  const r = await execViaMux(host, backendEnvSh(BACKEND_KEY_NAME), 15_000);
   if (r.code !== 0 && r.code !== 1) throw new Error(`Falha ao ler a chave do backend (${r.code ?? "timeout"}): ${lastLine(r.stderr)}`);
-  const key = r.stdout.trim().replace(/^["']|["']$/g, "").trim();
-  if (key === "") {
+  const lido = lerChaveEPorta(r.stdout, BACKEND_KEY_NAME);
+  if (lido.chave === "") {
     throw new TunnelFatalError(`${SEM_BACKEND_MSG} (sem .env em ${BACKEND_DIR_CANONICAL}). Use "Instalar backend" aqui na janela ou no seletor de máquinas.`);
   }
   log(`[${host}] key fetched via mux em ${Date.now() - t0} ms`);
-  return key;
+  return lido;
 }
 
 function freePort(): Promise<number> {
@@ -256,11 +259,11 @@ function onForwardExit(h: HostTunnel, child: ChildProcess): void {
   h.live.forwardRestarts += 1;
   setState(h, "degraded", "forward exited");
   const restarts = h.live.forwardRestarts;
-  const { remotePort } = h.live;
+  const { destino } = h.live;
   setTimeout(() => {
     if (h.stopping || h.live === undefined || h.live.forward !== child) return;
     if (restarts > FORWARD_RESTART_BUDGET) { log(`[${h.host}] orçamento de reinícios esgotado; refazendo o master`); h.live = undefined; return; }
-    void rebuildForward(h, remotePort).catch((e) => log(`[${h.host}] rebuild do forward falhou: ${e instanceof Error ? e.message : String(e)}`));
+    void rebuildForward(h, destino).catch((e) => log(`[${h.host}] rebuild do forward falhou: ${e instanceof Error ? e.message : String(e)}`));
   }, 1000);
 }
 
@@ -389,11 +392,14 @@ export function ensureTunnel(host: string, remotePort: number, onStatus?: (detai
       onStatus?.(`conectando a ${host}…`);
       await withRetry("conexão SSH", () => ensureMaster(host), onStatus);
       onStatus?.("lendo a chave do backend…");
-      const apiKey = await withRetry("leitura da chave", () => fetchBackendKey(host), onStatus);
+      const { chave: apiKey, porta } = await withRetry("leitura da chave", () => fetchBackendKey(host), onStatus);
+      // A porta do .env de lá manda sobre a configurada no app: é nela que o backend dono desta chave escuta.
+      const destino = porta ?? remotePort;
+      if (destino !== remotePort) log(`[${host}] o backend desta conta escuta na porta ${destino} (configurada no app: ${remotePort}); usando ${destino}`);
       onStatus?.("abrindo túnel…");
       const localPort = await freePort();
-      const forward = await withRetry("túnel SSH", () => startForward(h, localPort, remotePort), onStatus);
-      h.live = { remotePort, localPort, apiKey, forward, forwardRestarts: 0, reverses: new Map() };
+      const forward = await withRetry("túnel SSH", () => startForward(h, localPort, destino), onStatus);
+      h.live = { remotePort, destino, localPort, apiKey, forward, forwardRestarts: 0, reverses: new Map() };
       setState(h, "ready", "túnel pronto");
       return { localPort, apiKey };
     } catch (err) {
@@ -555,7 +561,7 @@ async function stopReverse(host: string, l: Live, chave: string): Promise<void> 
 async function stopForward(host: string, l: Live): Promise<void> {
   l.forward.stdin?.end();
   l.forward.kill();
-  if (COMPARTILHA) await runSsh(["-O", "cancel", "-L", `127.0.0.1:${l.localPort}:127.0.0.1:${l.remotePort}`, ...muxOpts(host)], 5000);
+  if (COMPARTILHA) await runSsh(["-O", "cancel", "-L", `127.0.0.1:${l.localPort}:127.0.0.1:${l.destino}`, ...muxOpts(host)], 5000);
 }
 
 async function teardown(h: HostTunnel, exitMasterToo: boolean): Promise<void> {
