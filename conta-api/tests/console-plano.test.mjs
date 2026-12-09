@@ -1,7 +1,7 @@
 // Painel "Assinar o Pro" do console (public/console/plano-core.js): quando some e quando avisa do prazo atual.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addonsSemSelo, selosDoPlano, addonsNaVisaoGeral, buscaDaVolta, cortesiasNaTela, usuariosDaOrg, assinaturasDoItem, estadoDoItem, itemGa, resumoDeUso, semDevices, assinaturasAtivasDe, oQueAContaTem, pagoChegou, deParaDoExtra, avisoAddonPago, contagemRegressiva, diasAteOFim, estadoAssinaturaPro, fase, linhasDeMaquinas, ofertaDoProAparece, pedidoAssinar, promoNaTela, reaisCurto, semPrazo, podeAdicionarMaquina, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "../public/console/plano-core.js";
+import { situacaoDoAcesso, addonsSemSelo, selosDoPlano, addonsNaVisaoGeral, buscaDaVolta, cortesiasNaTela, usuariosDaOrg, assinaturasDoItem, estadoDoItem, itemGa, resumoDeUso, semDevices, assinaturasAtivasDe, oQueAContaTem, pagoChegou, deParaDoExtra, avisoAddonPago, contagemRegressiva, diasAteOFim, estadoAssinaturaPro, fase, linhasDeMaquinas, ofertaDoProAparece, pedidoAssinar, promoNaTela, reaisCurto, semPrazo, podeAdicionarMaquina, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "../public/console/plano-core.js";
 
 const pro = { plan: "pro", status: "active" };
 const ativa = { status: "ACTIVE", produto: null };
@@ -452,6 +452,19 @@ test("cortesias na tela da pessoa: vagas, organização, Marketplace, o que a co
   assert.match(linhas[2].texto, /^Cortesia: 2 máquinas a mais até /);
   assert.match(linhas[3].texto, /^Cortesia de 1 Mac a mais encerrada pelo suporte em /);
   assert.deepEqual(cortesiasNaTela({ cortesias: [] }), []);
+});
+
+test("Suporte do admin: a situação de cada acesso à máquina compartilhada", () => {
+  const d = () => "9 dez", a = (o) => ({ estado: "pedido", direito: true, motivo: null, prontoEm: null, suspensoEm: null, ...o });
+  assert.deepEqual(situacaoDoAcesso(a({}), d), { texto: "Criando", tom: "aviso", detalhe: "o usuário é criado em instantes" });
+  assert.deepEqual(situacaoDoAcesso(a({ motivo: "useradd falhou" }), d), { texto: "Criando", tom: "aviso", detalhe: "última tentativa: useradd falhou" });
+  assert.deepEqual(situacaoDoAcesso(a({ direito: false }), d), { texto: "Sem direito", tom: "", detalhe: "pediu, e a conta não tem o add-on" });
+  assert.deepEqual(situacaoDoAcesso(a({ estado: "sem-vaga" }), d), { texto: "Sem vaga", tom: "mau", detalhe: "a máquina está cheia" });
+  assert.deepEqual(situacaoDoAcesso(a({ estado: "pronto", prontoEm: "2026-12-09T12:00:00.000Z" }), d), { texto: "Pronto", tom: "ok", detalhe: "desde 9 dez" });
+  assert.equal(situacaoDoAcesso(a({ estado: "pronto", direito: false }), d).tom, "aviso", "pronto sem direito: a carência está correndo");
+  assert.deepEqual(situacaoDoAcesso(a({ estado: "suspenso", direito: false, suspensoEm: "2026-12-09T12:00:00.000Z" }), d), { texto: "Suspenso", tom: "mau", detalhe: "desde 9 dez" });
+  assert.equal(situacaoDoAcesso(a({ estado: "suspenso", direito: true }), d).detalhe, "o direito voltou: reativa sozinho");
+  assert.deepEqual(situacaoDoAcesso(a({ direito: null }), d), { texto: "Conferindo", tom: "aviso", detalhe: "o provisionador confere o direito em instantes" }, "ainda não conferido não é \"sem direito\"");
 });
 
 test("cartão Plano: Free ou Pro, e o selo do Compartilhado ao lado para quem tem; os dois convivem", () => {

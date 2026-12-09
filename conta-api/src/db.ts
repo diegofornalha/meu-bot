@@ -110,7 +110,7 @@ export async function marcarVendaOculta(db: D1Database, tipo: TipoVenda, id: str
   return r === null ? null : { contaId: r.conta_id };
 }
 /** Tabelas com linhas de uma conta, fora assinaturas e pagamentos, na ordem em que saem antes da linha de `contas`. */
-const TABELAS_DA_CONTA = ["sessoes", "codigos_login", "pagamento_checkouts", "addons_pagos", "extras_pagos", "pedidos", "devices", "maquinas", "maquinas_vistas", "membros", "licencas", "passkeys", "passkey_desafios"] as const;
+const TABELAS_DA_CONTA = ["sessoes", "codigos_login", "pagamento_checkouts", "addons_pagos", "extras_pagos", "pedidos", "acessos_chaves", "acessos", "devices", "maquinas", "maquinas_vistas", "membros", "licencas", "passkeys", "passkey_desafios"] as const;
 /** As assinaturas que a tela Auditoria mostra como ocultas: o que `zerarAuditoria` tem de cancelar antes de apagar. */
 export async function assinaturasOcultas(db: D1Database): Promise<{ id: string; status: string }[]> {
   return (await db.prepare("SELECT id, status FROM assinaturas WHERE oculta_em IS NOT NULL").all<{ id: string; status: string }>()).results;

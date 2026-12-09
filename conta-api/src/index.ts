@@ -33,6 +33,7 @@ import { caminhoCanonico, llmsPorPagamentos, paginaDaPromoDesligada, redireciona
 import { postListaEspera } from "./rotas/lista.js";
 import { postLeadRef, rotaLeads } from "./rotas/leads.js";
 import { deleteDeviceDaConta, postDiagnostico } from "./rotas/devices.js";
+import { getAcesso, getAdminAcessos, postAcesso, rotaProvisionador } from "./rotas/acessos.js";
 import { deleteMaquina, deleteMaquinaVista, postMaquina, postMaquinaVista, postRenovarLicenca } from "./rotas/maquinas.js";
 import { marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
 import { itemPorSlug, nomesDosApps, selosDePlano } from "./marketplace-core.js";
@@ -134,9 +135,11 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
   else if (rota === "POST /token") res = await postToken(req, env);
   // Leads do site: sem login de conta (prova quem chama pelo LEADS_TOKEN) e sem CORS.
   else if (rota.startsWith("GET /leads/") || rota.startsWith("POST /leads/")) return comCabecalhos((await rotaLeads(rota, req, env)) ?? json({ erro: "rota desconhecida" }, 404), {});
+  // Provisionador da máquina compartilhada: sem login de conta (prova quem chama pelo PROVISIONADOR_TOKEN) e sem CORS.
+  else if (rota.startsWith("GET /provisionador/") || rota.startsWith("POST /provisionador/")) return comCabecalhos((await rotaProvisionador(rota, req, env, url)) ?? json({ erro: "rota desconhecida" }, 404), {});
   // Webhook da AbacatePay: sem login (prova a origem pelo secret e o corpo pela assinatura) e sem CORS.
   else if (rota === "POST /pagamentos/abacatepay") return comCabecalhos(await postWebhookAbacate(req, env, url, espera), {});
-  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^POST \/conta\/devices\//.test(rota) || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
+  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^POST \/conta\/devices\//.test(rota) || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
     const auth = await autenticar(req, env);
     const atender = /^POST \/admin\/pedidos\/([A-Za-z0-9-]{1,40})\/atender$/.exec(rota);
     const licenca = /^PATCH \/admin\/contas\/([A-Za-z0-9-]{1,40})\/licenca$/.exec(rota);
@@ -179,6 +182,9 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     else if (rota === "POST /conta/senha") res = await postSenha(auth, env);
     else if (rota === "POST /conta/assinatura") res = await postAssinatura(auth, env, req);
     else if (rota === "POST /conta/assinatura/cancelar") res = await postCancelarAssinatura(auth, env, req);
+    else if (rota === "GET /conta/acesso") res = await getAcesso(auth, env, url);
+    else if (rota === "POST /conta/acesso") res = await postAcesso(auth, env, req);
+    else if (rota === "GET /admin/acessos") res = await getAdminAcessos(auth, env);
     else if (rota === "POST /conta/maquinas") res = await postMaquina(auth, env, req);
     else if (renovarLicenca !== null) res = await postRenovarLicenca(auth, env, renovarLicenca[1]!);
     else if (tirarMaquina !== null) res = await deleteMaquina(auth, env, tirarMaquina[1]!, req);
