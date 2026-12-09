@@ -140,7 +140,7 @@ test("acesso à máquina compartilhada: pedido, provisionador, pronto, segundo c
 
     // ---- o admin vê quem pediu, e a conta apagada é suspensa sem carência
     const lista = (await chamar(producao, "GET", "/admin/acessos", undefined, await tok(4, dev(4), "admin"))).corpo.acessos;
-    assert.deepEqual(lista.map((a) => [a.conta.email, a.estado, a.usuario, a.direito, a.chaves]).sort(), [["admin@exemplo.com", "pedido", null, false, 1], ["pagou@exemplo.com", "pronto", "box-2", true, 2], ["semaddon@exemplo.com", "pedido", null, false, 1], ["super@exemplo.com", "pronto", "box-1", false, 1]].sort(), "na produção o super sem o add-on pago não tem direito: o que vale é o add-on");
+    assert.deepEqual(lista.map((a) => [a.conta.email, a.estado, a.usuario, a.direito, a.chaves]).sort(), [["admin@exemplo.com", "pedido", null, false, 1], ["pagou@exemplo.com", "pronto", "box-2", true, 2], ["semaddon@exemplo.com", "pedido", null, false, 1], ["super@exemplo.com", "pronto", "box-1", true, 1]].sort(), "na produção o super admin tem o Compartilhado (catálogo com os só de cortesia), e quem não pagou nem ganhou cortesia não");
     assert.equal((await chamar(producao, "GET", "/admin/acessos", undefined, await tok(3))).status, 403);
     await DB.prepare("UPDATE contas SET apagada_em = ?2 WHERE id = ?1").bind(id(2), agora).run();
     await pendentes(producao); // marca o começo
