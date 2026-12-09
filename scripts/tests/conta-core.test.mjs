@@ -91,3 +91,12 @@ test("gestão: o papel confirmado agora pelo servidor vence o guardado; sem resp
   assert.equal(acessoGestao(papelParaGestao(null, { admin: null })), "sem-papel");
   assert.equal(acessoGestao(papelParaGestao(null, null)), "sem-conta");
 });
+
+test("parseContaInfo: addonsAte só leva add-on meu-bot-<app> com data que se lê; o resto cai fora", () => {
+  const ate = (x) => parseContaInfo({ ...conta(), addonsAte: x }, AGORA).addonsAte;
+  assert.deepEqual(ate({ "meu-bot-compartilhado": "2027-01-10T12:00:00.000Z" }), { "meu-bot-compartilhado": "2027-01-10T12:00:00.000Z" });
+  assert.deepEqual(ate({ x: "2027-01-01", "meu-bot-a": "lixo", "meu-bot-b": 5, "meu-bot-c": null, "meu-bot-D": "2027-01-01" }), {});
+  for (const ruim of [["meu-bot-a"], null, "meu-bot-a", 5]) assert.deepEqual(ate(ruim), {}, JSON.stringify(ruim));
+  const { addonsAte: _, ...semCampo } = conta();
+  assert.deepEqual(parseContaInfo(semCampo, AGORA).addonsAte, {}, "API antiga, sem o campo");
+});

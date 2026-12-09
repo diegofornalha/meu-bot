@@ -33,7 +33,7 @@ export function resumoPlano(c: Pick<ContaInfo, "licenca" | "addonsAte">, agora: 
     if (dias < 0) return { selo: "free", rotulo: "Free", prazo: `Teste venceu há ${-dias} dia${dias === -1 ? "" : "s"}`, vencido: true };
     return { selo: "trial", rotulo: "Trial", prazo: dias === 0 ? "Último dia de teste" : `${dias} dia${dias === 1 ? "" : "s"} de teste restante${dias === 1 ? "" : "s"}`, vencido: false };
   }
-  if (l.plan === "pro" && l.status === "active") return { selo: "free", rotulo: "Free", prazo: `Pro venceu há ${-dias!} dia${dias === -1 ? "" : "s"}`, vencido: true };
+  if (l.plan === "pro" && l.status === "active" && dias !== null) return { selo: "free", rotulo: "Free", prazo: `Pro venceu há ${-dias} dia${dias === -1 ? "" : "s"}`, vencido: true };
   if (l.status === "expired") return { selo: "free", rotulo: "Free", prazo: "Plano expirado", vencido: true };
   return { selo: "free", rotulo: "Free", prazo: null, vencido: false };
 }
