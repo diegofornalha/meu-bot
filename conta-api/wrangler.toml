@@ -89,15 +89,15 @@ ABACATEPAY_PRODUTO_PRIMEIRO_MES = "prod_jearg2BKPJeNN4embfSfdM5S"
 ABACATEPAY_PRECO_CENTAVOS = "9700"
 ABACATEPAY_METODOS = "CARD,PIX"
 # Apps vendidos à parte (lerAddons, src/pagamento-core.ts): produto "meu-bot Finanças mensal" (R$ 997, mensal).
-ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_0nZWGHEd334ZBsBbmzbpxB1y","centavos":99700,"rotulo":"Finanças"}}'
+ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_0nZWGHEd334ZBsBbmzbpxB1y","centavos":99700,"rotulo":"Finanças"},"meu-bot-diego":{"produto":"prod_SJJ64CXEJdhWf0PYU11EJRp1","centavos":99700,"rotulo":"Módulos do Diego"}}'
 # Unidades extras vendidas à parte, uma por assinatura (lerExtras): hoje a máquina extra, que soma 1 ao limite de
 # máquinas da conta enquanto está paga. Formato: '{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}'.
 # VAZIO = não se vende (o console não mostra o painel "Máquinas"). Produto "meu-bot Máquina extra mensal" (R$ 97,
 # mensal), criado na loja de produção em 19 nov 2026, depois de a compra ser provada no staging.
 # Device extra ("meu-bot Device extra mensal", R$ 47, mensal, preço de tabela R$ 97 riscado): à venda nos dois ambientes
 # desde 19 nov 2026, depois de a compra ser provada no staging.
-# Módulos do Diego em produção ("meu-bot Módulos do Diego mensal", R$ 997): produto criado em 19 nov 2026,
-# prod_SJJ64CXEJdhWf0PYU11EJRp1, fora do ABACATEPAY_ADDONS de produção até o dono decidir vender aqui.
+# Módulos do Diego ("meu-bot Módulos do Diego mensal", R$ 997): produto de produção criado em 19 nov 2026, à venda aqui
+# desde 9 dez 2026, por decisão do dono.
 # Usuário de organização ("meu-bot Usuário de organização mensal", R$ 47, mensal, preço de tabela R$ 97 riscado): produto
 # de produção criado em 19 nov 2026, depois de a compra ser provada no staging.
 ABACATEPAY_EXTRAS = '{"maquina":{"produto":"prod_Msxxa0hpGhFqpxs04wejuWYJ","centavos":9700,"rotulo":"Máquina extra"},"device":{"produto":"prod_PFUz6rnDDxWaJ1txWjTDkdaz","centavos":4700,"deCentavos":9700,"rotulo":"Device extra"},"assento":{"produto":"prod_z3gGCkNghL1RaTeqtacEU4cX","centavos":4700,"deCentavos":9700,"rotulo":"Usuário de organização"}}'
