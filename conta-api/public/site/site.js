@@ -14,7 +14,7 @@
   const ga = window.meuBotGa || { pagina() {}, evento() {} };
   ga.pagina();
   // Quem chega de Windows (anúncio de Pesquisa não separa Mac de Windows) não baixa o app do Mac: o botão principal
-  // leva à /baixar-windows (versão de teste, cliente de máquina remota; evento pagina_windows) e a lista de espera
+  // leva à /baixar-windows (o cliente de máquina remota; evento pagina_windows) e a lista de espera
   // fica como segunda saída, para a versão que roda no próprio Windows (evento lista_windows). Windows Phone conta
   // como celular.
   // O código do clique do anúncio (gclid e afins) fica na aba para a lista de espera saber de qual anúncio veio o contato.
@@ -114,7 +114,7 @@
   if ($("btn-denovo")) {
     const ver = /[?&]ver=1/.test(location.search);
     $("btn-denovo").addEventListener("click", () => ga.evento("download_repetido", { versao: versao || "desconhecida" }));
-    // No Windows o .dmg não serve: a página oferece a versão de teste (/baixar-windows) e a lista de espera (o link do
+    // No Windows o .dmg não serve: a página oferece o cliente de máquina remota (/baixar-windows) e a lista de espera (o link do
     // Mac continua lá embaixo).
     const blocoWin = $("obrigado-win"); const blocoMac = $("obrigado-mac");
     if (windows && blocoWin && blocoMac) { blocoWin.hidden = false; blocoMac.hidden = true; const passos = $("obrigado-passos"); if (passos) passos.hidden = true; ga.evento("windows_sem_download", {}); }
@@ -156,7 +156,7 @@
       })
       .catch(() => { el.textContent = ""; });
   }
-  // /baixar-windows: a versão de teste mais nova que trouxe o instalador.
+  // /baixar-windows: o instalador mais novo do canal deste site (estável na produção, de teste no staging).
   const vw = $("versao-windows");
   if (vw) {
     fetch("/download/windows.json", { headers: { accept: "application/json" } })

@@ -273,12 +273,12 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
     if (url.pathname.endsWith(".json")) return comCabecalhos(json(d ?? { erro: "release não encontrada" }, d === null ? 503 : 200, { "cache-control": "public, max-age=300" }), {});
     return comCabecalhos(Response.redirect(d?.url ?? `https://github.com/${REPO}/releases/latest`, 302), { "cache-control": "no-store" });
   }
-  // Windows: a versão de teste (instalador do meu-bot-staging, ainda sem assinatura da Microsoft) sai nos dois sites
-  // desde 17 nov 2026, a pedido do dono; a página diz que é teste e não entra no sitemap. Desde 25 nov 2026 a home
-  // leva o visitante de Windows até ela (site.js, evento pagina_windows).
+  // Windows: cada site entrega o instalador do seu canal (ainda sem assinatura da Microsoft): o meu-bot estável na
+  // produção, desde 9 dez 2026; o meu-bot-staging no staging. A home leva o visitante de Windows à /baixar-windows
+  // (site.js, evento pagina_windows).
   if ((url.pathname === "/download/windows" || url.pathname === "/download/windows.json")) {
-    const d = await downloadWindows();
-    if (url.pathname.endsWith(".json")) return comCabecalhos(json(d ?? { erro: "nenhuma versão de teste trouxe o instalador do Windows ainda" }, d === null ? 503 : 200, { "cache-control": "public, max-age=300" }), {});
+    const d = await downloadWindows(fetch, env.CANAL === "staging" ? "staging" : "producao");
+    if (url.pathname.endsWith(".json")) return comCabecalhos(json(d ?? { erro: "nenhuma versão trouxe o instalador do Windows ainda" }, d === null ? 503 : 200, { "cache-control": "public, max-age=300" }), {});
     return comCabecalhos(Response.redirect(d?.url ?? `https://github.com/${REPO}/releases`, 302), { "cache-control": "no-store" });
   }
   // Um endereço por app (APPS_DO_SITE): /download/<app> manda ao arquivo da release mais nova daquele app, e o .json
@@ -340,7 +340,7 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   // robots.txt e llms.txt vivem em public/site/ e saem na raiz do host; privacidade e termos também.
   const raiz: Record<string, string> = { "/robots.txt": "/site/robots.txt", "/llms.txt": "/site/llms.txt", "/privacidade": "/site/privacidade.html", "/termos": "/site/termos.html", "/grok-no-whatsapp": "/site/grok-no-whatsapp.html", "/parceria-xai": "/site/parceria-xai.html", "/meu-bot": "/site/baixar.html", "/perguntas": "/site/perguntas.html", "/grok-bot-e-meu-bot": "/site/grok-bot-e-meu-bot.html", "/guias": "/site/guias/index.html" };
   // Guias: só os da lista GUIAS (o resto cai na 404 do site).
-  // A página do Windows (versão de teste, noindex): nos dois sites, fora do sitemap.
+  // A página do Windows (noindex): nos dois sites, fora do sitemap.
   raiz["/baixar-windows"] = "/site/baixar-windows.html";
   // A página das regras da promoção do primeiro mês (noindex; só o console a linka, fora do sitemap e do llms.txt):
   // existe com a promoção ligada (PROMO_CUPOM preenchido e pagamentos ligados); desligada, /promocao cai na 404 do site.

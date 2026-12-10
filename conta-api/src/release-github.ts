@@ -80,14 +80,15 @@ const reDoApp = (nome: string, canal: AppDoSite["canal"]): RegExp => new RegExp(
 const reDoWindows = (nome: string, canal: AppDoSite["canal"]): RegExp => new RegExp(`^${nome}-(${versaoDoCanal(canal)})-x64-setup\\.exe$`);
 const app = (slug: string, repo: string, canal: AppDoSite["canal"], windows = false, semTeste = false): AppDoSite => ({ slug, repo, re: reDoApp(slug, canal), canal, windows: windows ? reDoWindows(slug, canal) : null, semTeste });
 export const APPS_DO_SITE: readonly AppDoSite[] = [
-  app("meu-bot", REPO, "estavel"),
+  // Windows nos dois canais desde 9 dez 2026 (decisão do dono), ainda sem a assinatura da Microsoft.
+  app("meu-bot", REPO, "estavel", true),
   app("meu-bot-staging", REPO, "staging", true),
   // Um app derivado tem os dois, como o meu-bot: o estável (o nome do add-on) e o de teste, no repositório dele.
-  app("meu-bot-video", "diegofornalha/meu-bot-video-app", "estavel"),
+  app("meu-bot-video", "diegofornalha/meu-bot-video-app", "estavel", true),
   app("meu-bot-video-staging", "diegofornalha/meu-bot-video-app", "staging", true),
   // O compartilhado estável não cai no de teste: quem baixa pelo site de produção recebe só a estável (decisão do dono,
   // 9 dez 2026); o meu-bot-compartilhado-staging sai por site-staging.agentesgrok.com.
-  app("meu-bot-compartilhado", "diegofornalha/meu-bot-compartilhado-app", "estavel", false, true),
+  app("meu-bot-compartilhado", "diegofornalha/meu-bot-compartilhado-app", "estavel", true, true),
   app("meu-bot-compartilhado-staging", "diegofornalha/meu-bot-compartilhado-app", "staging", true),
 ];
 export const appDoSite = (slug: string): AppDoSite | null => APPS_DO_SITE.find((a) => a.slug === slug) ?? null;
@@ -129,8 +130,8 @@ export async function downloadMac(buscar: typeof fetch = fetch, canal: CanalSite
 
 /**
  * O instalador do Windows (x64) do meu-bot-staging: `meu-bot-staging-<v>-staging.<n>-x64-setup.exe`, publicado pela
- * release de staging (scripts/release.mjs) ao lado do .zip do Mac. Só existe no canal de teste e ainda não tem
- * assinatura da Microsoft; a página /baixar-windows o oferece como versão de teste, e não há estável de reserva.
+ * release de staging (scripts/release.mjs) ao lado do .zip do Mac. É o padrão de `escolherWindows`; o do estável é o
+ * `windows` do app `meu-bot` (APPS_DO_SITE). Os dois ainda sem a assinatura da Microsoft.
  */
 const WINDOWS_RE = /^meu-bot-staging-(\d+\.\d+\.\d+-staging\.\d+)-x64-setup\.exe$/;
 /** Numa resposta de /releases (mais nova primeiro), o instalador Windows da primeira release que o tiver; rascunho fica fora. */
@@ -153,18 +154,17 @@ export function escolherWindows(releases: unknown, re: RegExp = WINDOWS_RE): Dow
   }
   return null;
 }
-/** Busca o instalador Windows mais novo. null = GitHub fora, ou nenhuma release de staging o trouxe ainda. */
-export async function downloadWindows(buscar: typeof fetch = fetch): Promise<DownloadMac | null> {
-  try {
-    const r = await buscar(`https://api.github.com/repos/${REPO}/releases?per_page=30`, GH);
-    return r.ok ? escolherWindows(await r.json()) : null;
-  } catch { return null; }
+/**
+ * O instalador Windows mais novo do site: na produção, o do meu-bot estável (`/download/windows`, desde 9 dez 2026);
+ * no staging, o do meu-bot-staging. null = GitHub fora, ou nenhuma release do canal o trouxe ainda.
+ */
+export async function downloadWindows(buscar: typeof fetch = fetch, canal: CanalSite = "staging"): Promise<DownloadMac | null> {
+  return downloadWindowsDoApp(appDoSite(canal === "producao" ? "meu-bot" : "meu-bot-staging")!, buscar);
 }
 
 /**
  * O app de onde sai o instalador do Windows oferecido na página de `a`: o próprio app, quando a release dele traz o
- * instalador. O estável ainda não tem Windows (o instalador só existe no canal de teste, sem assinatura da Microsoft):
- * a página dele oferece o do app de teste (`<nome>-staging`), e diz que é a versão de teste. null = sem Windows.
+ * instalador. Um estável sem Windows oferece o do app de teste (`<nome>-staging`), menos o `semTeste`. null = sem Windows.
  */
 export function appDoWindows(a: AppDoSite): AppDoSite | null {
   if (a.windows !== null) return a;
@@ -176,6 +176,8 @@ export async function downloadWindowsDoApp(a: AppDoSite, buscar: typeof fetch = 
   const w = appDoWindows(a);
   if (w === null || w.windows === null) return null;
   try {
+    // O estável lê a release estável mais nova (/releases/latest), como o Mac: na lista, ela pode ficar atrás de 30 de teste.
+    if (w.canal === "estavel") { const r = await buscar(`https://api.github.com/repos/${w.repo}/releases/latest`, GH); return r.ok ? escolherWindows([await r.json()], w.windows) : null; }
     const r = await buscar(`https://api.github.com/repos/${w.repo}/releases?per_page=30`, GH);
     return r.ok ? escolherWindows(await r.json(), w.windows) : null;
   } catch { return null; }

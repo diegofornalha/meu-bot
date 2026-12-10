@@ -128,7 +128,7 @@ test("downloadDoApp: estável que ainda não saiu baixa o arquivo do app de test
   assert.equal(fora.pedidos.length, 1);
 });
 
-test("meu-bot-compartilhado: o estável nunca entrega a versão de teste, nem no Mac nem no Windows", async () => {
+test("meu-bot-compartilhado: o estável nunca entrega a versão de teste; no Windows, o instalador estável dele", async () => {
   const a = appDoSite("meu-bot-compartilhado");
   assert.equal(a.semTeste, true);
   assert.equal(appDoSite("meu-bot-video").semTeste, false, "os outros estáveis seguem caindo no de teste");
@@ -136,29 +136,33 @@ test("meu-bot-compartilhado: o estável nunca entrega a versão de teste, nem no
   const buscar = async (u) => { pedidos.push(u); return u.endsWith("/latest") ? { ok: false, status: 404, json: async () => ({ message: "Not Found" }) } : { ok: true, status: 200, json: async () => [{ assets: [asset("meu-bot-compartilhado-staging-1.4.0-staging.17-arm64.dmg")] }] }; };
   assert.equal(await downloadDoApp(a, buscar), null);
   assert.deepEqual(pedidos, ["https://api.github.com/repos/diegofornalha/meu-bot-compartilhado-app/releases/latest"]);
-  assert.equal(appDoWindows(a), null);
+  assert.equal(appDoWindows(a), a, "o estável tem o próprio Windows (desde 9 dez 2026)");
+  assert.equal(a.windows.test("meu-bot-compartilhado-1.5.0-x64-setup.exe") && !a.windows.test("meu-bot-compartilhado-staging-1.5.0-staging.1-x64-setup.exe"), true);
   assert.equal(appDoWindows(appDoSite("meu-bot-compartilhado-staging")).slug, "meu-bot-compartilhado-staging");
   const saiu = async () => ({ ok: true, status: 200, json: async () => ({ assets: [asset("meu-bot-compartilhado-1.4.0-arm64.dmg")] }) });
   assert.equal((await downloadDoApp(a, saiu)).nome, "meu-bot-compartilhado-1.4.0-arm64.dmg");
 });
 
-test("Windows por app: o instalador é <app>-<versão>-x64-setup.exe; o estável sem Windows oferece o do app de teste", async () => {
+test("Windows por app: o instalador é <app>-<versão>-x64-setup.exe; cada estável oferece o dele, da release estável", async () => {
   const { appDoSite, appDoWindows, escolherWindows, downloadWindowsDoApp, APPS_DO_SITE } = await import("../dist/release-github.js");
   const teste = appDoSite("meu-bot-staging"), estavel = appDoSite("meu-bot"), video = appDoSite("meu-bot-video-staging");
   assert.equal(appDoWindows(teste), teste);
-  assert.equal(appDoWindows(estavel), teste, "o estável ainda não tem instalador: a página dele oferece o de teste");
+  assert.equal(appDoWindows(estavel), estavel, "o estável sai para Windows (desde 9 dez 2026)");
   assert.equal(appDoWindows(video), video, "o derivado de teste sai para Windows");
-  assert.equal(appDoWindows(appDoSite("meu-bot-video")), video, "o estável do derivado oferece o instalador do app de teste dele, não o do meu-bot");
+  assert.equal(appDoWindows(appDoSite("meu-bot-video")), appDoSite("meu-bot-video"), "o estável do derivado oferece o instalador estável dele");
   // O nome do instalador de um app não casa com o de outro, nem com o arquivo do Mac ou a assinatura.
-  for (const a of APPS_DO_SITE) if (a.windows !== null) for (const n of ["meu-bot-1.3.0-x64-setup.exe", "meu-bot-video-1.3.0-x64-setup.exe", "meu-bot-staging-1.3.0-staging.5-arm64.zip", "meu-bot-staging-1.3.0-staging.5-x64-setup.exe.sig"]) assert.equal(a.windows.test(n), false, `${a.slug} × ${n}`);
+  for (const a of APPS_DO_SITE) if (a.windows !== null) for (const n of ["meu-bot-1.3.0-x64-setup.exe", "meu-bot-video-1.3.0-x64-setup.exe", "meu-bot-staging-1.3.0-staging.5-arm64.zip", "meu-bot-staging-1.3.0-staging.5-x64-setup.exe.sig"]) assert.equal(a.windows.test(n), n === `${a.slug}-1.3.0-x64-setup.exe`, `${a.slug} × ${n}`);
   const asset = (name) => ({ name, browser_download_url: `https://x/${name}`, size: 5 });
   const releases = [{ draft: true, assets: [asset("meu-bot-staging-1.3.0-staging.9-x64-setup.exe")] }, { published_at: "2026-12-01T00:00:00Z", assets: [asset("meu-bot-staging-1.3.0-staging.6-x64-setup.exe")] }];
   assert.equal(escolherWindows(releases, teste.windows).versao, "1.3.0-staging.6", "rascunho fica fora");
   const buscar = async () => new Response(JSON.stringify(releases), { status: 200 });
-  assert.equal((await downloadWindowsDoApp(estavel, buscar)).nome, "meu-bot-staging-1.3.0-staging.6-x64-setup.exe");
+  // O estável lê a release estável mais nova (/releases/latest), nunca a lista com as de teste.
+  const latest = async (u) => { assert.match(String(u), /\/releases\/latest$/); return new Response(JSON.stringify({ published_at: "2026-12-10T00:00:00Z", assets: [asset("meu-bot-1.5.0-x64-setup.exe"), asset("meu-bot-1.5.0-arm64.dmg")] }), { status: 200 }); };
+  assert.equal((await downloadWindowsDoApp(estavel, latest)).nome, "meu-bot-1.5.0-x64-setup.exe");
+  assert.equal(await downloadWindowsDoApp(estavel, async () => new Response(JSON.stringify({ assets: [asset("meu-bot-1.4.0-arm64.dmg")] }), { status: 200 })), null, "estável sem o .exe: null, sem cair no de teste");
   assert.equal(await downloadWindowsDoApp(video, buscar), null, "o instalador do meu-bot-staging não é o do vídeo");
   const doVideo = async (u) => { assert.match(String(u), /meu-bot-video-app\/releases\?per_page=30$/); return new Response(JSON.stringify([{ published_at: "2026-12-06T00:00:00Z", assets: [asset("meu-bot-video-staging-1.4.0-staging.2-x64-setup.exe")] }]), { status: 200 }); };
-  for (const a of [video, appDoSite("meu-bot-video")]) assert.equal((await downloadWindowsDoApp(a, doVideo)).nome, "meu-bot-video-staging-1.4.0-staging.2-x64-setup.exe");
+  assert.equal((await downloadWindowsDoApp(video, doVideo)).nome, "meu-bot-video-staging-1.4.0-staging.2-x64-setup.exe");
 });
 
 test("a release mais nova é a de publicação mais recente, não a primeira da lista do GitHub (Mac e Windows)", async () => {
