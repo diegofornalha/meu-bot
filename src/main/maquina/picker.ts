@@ -13,7 +13,7 @@ import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { atualizarConta, contaEntrada, contaView, papelConfirmado } from "../conta/conta";
 import { assinarProduto } from "../modulos/modulos-assinar";
 import { pararAcessoFixa, vigiarAcessoFixa } from "./acesso-fixa";
-import { acessoDoApp, avisoDoAcesso, pagamentoNaoAbriu, papelParaGestao, passoDoPagamento, type ContaParaAcesso } from "../conta/conta-core";
+import { OFERTAS_DOS_APPS, precoPorMes, acessoDoApp, avisoDoAcesso, pagamentoNaoAbriu, papelParaGestao, passoDoPagamento, type ContaParaAcesso } from "../conta/conta-core";
 import { readPlanoEmVigorSsh } from "../licenca/licenca-maquina";
 import { deveAtualizar, precisaAtualizarBackend } from "../atualizacao/updater-core";
 import { app, BrowserWindow, screen, shell } from "electron";
@@ -262,6 +262,12 @@ function vigiarPagamento(podeAbrirCheckout: boolean): void {
   }
   if (p.esperar) esperaDoPagamento = setInterval(() => { void atualizarConta().then(() => vigiarPagamento(false), () => undefined); }, ESPERA_DO_PAGAMENTO_MS);
 }
+/** O cartão de assinatura do seletor: só com a conta sem o add-on do app, e para um add-on com oferta (OFERTAS_DOS_APPS). */
+function ofertaAtual(): { nome: string; titulo: string; preco: string; itens: string[] } | null {
+  const addon = caps().addon;
+  const o = addon === null || acessoDoAppAtual() !== "sem-addon" ? undefined : OFERTAS_DOS_APPS[addon];
+  return o === undefined ? null : { nome: o.nome, titulo: o.titulo, preco: precoPorMes(o.centavos), itens: [...o.itens] };
+}
 /** A lista fica vazia com o portão fechado; sem conta, só na gestão (nos outros o seletor é o do login, como sempre). */
 const listaFechada = (): boolean => { const a = acessoDoAppAtual(); return a !== "ok" && (a !== "sem-conta" || caps().supportAdmin); };
 /**
@@ -315,7 +321,10 @@ function initPayload(): PickerInit {
     instagramavel: getInstagramavel(),
     names: getHostNames(),
     onboardingDone: isOnboardingDone(),
-    error: lastError ?? avisoDoAcesso(acessoDoAppAtual()),
+    // Com o cartão de assinatura, o aviso em texto sai; um erro de verdade (o pagamento não abriu) continua aparecendo.
+    error: lastError ?? (ofertaAtual() !== null ? null : avisoDoAcesso(acessoDoAppAtual())),
+    oferta: ofertaAtual(),
+    semLista: caps().maquinaFixa !== null,
     arrival,
     version: app.getVersion(),
   };
@@ -610,6 +619,17 @@ export function initPicker(src: PickerSource): void {
     const url = KNOWN_URLS[which];
     if (url === undefined) throw new Error("página desconhecida");
     await shell.openExternal(url);
+  });
+  // Reabre o pagamento do add-on (a pessoa fechou a página sem querer). Só com a conta sem o add-on; a espera continua.
+  handleShared("picker:abrir-pagamento", async (event) => {
+    if (!fromPicker(event)) throw new Error("origem inválida");
+    const addon = caps().addon;
+    if (addon === null || acessoDoAppAtual() !== "sem-addon") throw new Error("esta conta já tem acesso; não há o que pagar");
+    const r = await assinarProduto(addon);
+    if (!r.ok) throw new Error(r.erro);
+    log(`[conta] pagamento de ${addon} reaberto pelo botão`);
+    checkoutAberto = true;
+    vigiarPagamento(false);
   });
   handleShared("picker:open-grokbot-reset", (event) => {
     if (!fromPicker(event)) throw new Error("origem inválida");

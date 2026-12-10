@@ -29,6 +29,8 @@ export interface PickerSharedApi {
   tailscaleCredential(): Promise<TailscaleCredentialState>;
   /** Abre no navegador uma página fixa (allowlist no main): "tailscale-keys". */
   openKnownUrl(which: "tailscale-keys"): Promise<void>;
+  /** Reabre a página de pagamento do add-on do app (o mesmo checkout que abriu sozinho). Lança com o motivo se não abrir. */
+  abrirPagamento(): Promise<void>;
   /** Acrescenta ao ~/.ssh/config deste Mac as máquinas do modelo versionado que faltam (o Cursor lê o mesmo arquivo); o admin também. */
   syncSsh(): Promise<SshSyncResult>;
   cancel(): void;

@@ -233,7 +233,26 @@ export function acessoDoApp(app: { supportAdmin: boolean; maquinaFixa: string | 
   return addon === null || (conta.licenca?.produtos ?? []).includes(addon) ? "ok" : "sem-addon";
 }
 /** O aviso para a conta sem o add-on: o pagamento abre no navegador e o app libera sozinho quando ele chega. */
-export const SEM_ADDON_COMPARTILHADO = "Esta conta ainda não tem o Claude Code Compartilhado. A página de pagamento abriu no seu navegador: assim que o pagamento for confirmado, o app libera sozinho. Para entrar com outra conta, use Sair no menu da conta.";
+export const SEM_ADDON_COMPARTILHADO = "Esta conta ainda não tem o Claude Code Compartilhado. A página de pagamento abriu no seu navegador: assim que o pagamento for confirmado, o app libera sozinho. Fechou a página sem pagar? Use o botão abaixo. Para entrar com outra conta, use Sair no menu da conta.";
+/**
+ * O cartão de assinatura do seletor para a conta sem o add-on do app (no lugar do aviso em texto). O preço tem de ser
+ * o do catálogo de produção da conta-api (ABACATEPAY_ADDONS em conta-api/wrangler.toml): o teste confere os dois.
+ */
+export interface OfertaDoApp { nome: string; titulo: string; centavos: number; itens: readonly string[] }
+export const OFERTAS_DOS_APPS: Readonly<Record<string, OfertaDoApp>> = {
+  "meu-bot-compartilhado": {
+    nome: "Claude Code Compartilhado",
+    titulo: "Seu Claude Code pronto na nuvem",
+    centavos: 24900,
+    itens: [
+      "Abre direto numa máquina na nuvem: nada para instalar nem configurar",
+      "O Claude Code já responde, pela conta do administrador",
+      "Inclua as suas contas do Claude como reserva",
+      "Cartão ou Pix, e o app libera sozinho quando o pagamento chega",
+    ],
+  },
+};
+export const precoPorMes = (centavos: number): string => `R$ ${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: centavos % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
 /** O aviso quando o pagamento não abriu: o motivo e o outro caminho. */
 export const pagamentoNaoAbriu = (erro: string): string => `Esta conta ainda não tem o Claude Code Compartilhado, e não consegui abrir a página de pagamento (${erro}). Feche e abra o app para tentar de novo, ou assine pelo console.`;
 /**

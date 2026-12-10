@@ -18,6 +18,7 @@ const sharedApi: PickerSharedApi = {
   openGrokbotReset: (): Promise<boolean> => ipcRenderer.invoke("picker:open-grokbot-reset", {}),
   tailscaleCredential: (): Promise<TailscaleCredentialState> => ipcRenderer.invoke("picker:tailscale-credential", {}),
   openKnownUrl: (which: "tailscale-keys"): Promise<void> => ipcRenderer.invoke("picker:open-url", { which }),
+  abrirPagamento: (): Promise<void> => ipcRenderer.invoke("picker:abrir-pagamento", {}),
   cancel: (): void => ipcRenderer.send("picker:cancel"),
   // Conta meu-bot deste Mac: o seletor é o portão (entra aqui) e mostra o avatar depois.
   contaGet: (forcar?: boolean): Promise<ContaView> => ipcRenderer.invoke("conta:get", { forcar }),

@@ -113,6 +113,7 @@ test("acessoDoApp: o compartilhado (teste e produção) abre para super admin ou
   assert.deepEqual([sup, pessoa, null].map((c) => acessoDoApp(comum, c)), ["ok", "ok", "ok"]);
   assert.equal(avisoDoAcesso("sem-addon"), SEM_ADDON_COMPARTILHADO);
   assert.match(SEM_ADDON_COMPARTILHADO, /página de pagamento abriu no seu navegador/);
+  assert.match(SEM_ADDON_COMPARTILHADO, /Fechou a página sem pagar\? Use o botão abaixo/, "o aviso aponta o botão que reabre o pagamento");
   assert.equal(avisoDoAcesso("sem-papel"), SEM_PAPEL_GESTAO);
   assert.equal(avisoDoAcesso("ok"), null); assert.equal(avisoDoAcesso("sem-conta"), null);
 });
@@ -129,4 +130,29 @@ test("passoDoPagamento: abre o checkout uma vez por espera, espera, destrava qua
   assert.deepEqual(p("ok", nada), { abrirCheckout: false, esperar: false, parar: false, abrirMaquina: false }, "conta com o add-on, sem espera: nada");
   assert.deepEqual(p("sem-addon", nada, true, false), { abrirCheckout: false, esperar: false, parar: false, abrirMaquina: false }, "app sem add-on próprio: nunca abre checkout");
   assert.match(pagamentoNaoAbriu("sem internet"), /não consegui abrir a página de pagamento \(sem internet\)/);
+});
+
+test("seletor: o botão \"Abrir o pagamento\" existe, aparece só com a conta sem o add-on e chama o canal dele", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(new URL("../../src/renderer/picker.html", import.meta.url), "utf8");
+  const r = await readFile(new URL("../../src/renderer/picker.ts", import.meta.url), "utf8");
+  const m = await readFile(new URL("../../src/main/maquina/picker.ts", import.meta.url), "utf8");
+  assert.match(html, /<section id="pk-pagar" class="pagar" hidden[\s\S]*id="pk-pagar-btn"[^>]*>Assinar agora<\/button>/);
+  assert.ok(r.includes("pintarOferta(payload.oferta);") && r.includes("window.picker.abrirPagamento()") && r.includes("filterEl.hidden = payload.semLista;"));
+  assert.ok(m.includes("oferta: ofertaAtual(),") && m.includes('acessoDoAppAtual() !== "sem-addon" ? undefined'));
+  assert.ok(m.includes('handleShared("picker:abrir-pagamento"') && m.includes('acessoDoAppAtual() !== "sem-addon") throw'), "o main recusa quem já tem acesso");
+});
+
+test("cartão de assinatura: o preço do app é o do catálogo de produção da conta-api", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { OFERTAS_DOS_APPS, precoPorMes } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+  const toml = await readFile(new URL("../../conta-api/wrangler.toml", import.meta.url), "utf8");
+  const prod = JSON.parse(/^ABACATEPAY_ADDONS = '(.*)'$/m.exec(toml)[1]);
+  for (const [addon, o] of Object.entries(OFERTAS_DOS_APPS)) {
+    assert.ok(prod[addon], `${addon} à venda em produção`);
+    assert.equal(o.centavos, prod[addon].centavos, `${addon}: o preço do cartão é o do catálogo`);
+    assert.equal(o.nome, prod[addon].rotulo);
+  }
+  assert.equal(precoPorMes(24900), "R$ 249");
+  assert.equal(precoPorMes(9790), "R$ 97,90");
 });
