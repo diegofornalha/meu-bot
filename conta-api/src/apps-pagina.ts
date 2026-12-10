@@ -63,9 +63,8 @@ export const TEXTOS_DOS_APPS: Readonly<Record<string, TextoDoApp>> = {
     h1: "Baixar o meu-bot-video",
     intro: [
       "O meu-bot-video cria <strong>vídeos cartoon de divulgação</strong>: você conta a ideia numa frase, o agente escreve a história, monta o vídeo e espera o seu OK em cada etapa.",
-      "Esta é a <strong>versão estável</strong>, que sai junto com cada versão estável do meu-bot. Cada mudança chega antes na <a href=\"/meu-bot-video-staging\">versão de teste</a>, que fica instalada ao lado.",
+      "Esta é a <strong>versão estável</strong>, que sai junto com cada versão estável do meu-bot. A assinatura do Vídeos é feita no <a href=\"/marketplace/videos\">Marketplace</a>.",
     ],
-    aviso: "<strong>Ainda de uso interno.</strong> A montagem do vídeo depende de ferramentas que este instalador ainda não traz: em outro Mac o app abre, mas o vídeo não é gerado.",
     foraDoGoogle: true,
     precisa: [MAC, "A sua conta do meu-bot, com o módulo Vídeos."],
     instalar: [
