@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-const { SEM_PAPEL_GESTAO, acessoGestao, acessoDoApp, avisoDoAcesso, SEM_ADDON_COMPARTILHADO, papelParaGestao, URLS, LOGIN_PENDENTE_MS, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+const { SEM_PAPEL_GESTAO, acessoGestao, acessoDoApp, avisoDoAcesso, SEM_ADDON_COMPARTILHADO, passoDoPagamento, pagamentoNaoAbriu, papelParaGestao, URLS, LOGIN_PENDENTE_MS, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
 
 const AGORA = Date.parse("2026-11-07T12:00:00Z");
 const UUID = "077a1dd5-1fd3-45bc-9eef-506a7fd71201";
@@ -115,4 +115,18 @@ test("acessoDoApp: o compartilhado (teste e produção) abre para super admin ou
   assert.match(SEM_ADDON_COMPARTILHADO, /página de pagamento abriu no seu navegador/);
   assert.equal(avisoDoAcesso("sem-papel"), SEM_PAPEL_GESTAO);
   assert.equal(avisoDoAcesso("ok"), null); assert.equal(avisoDoAcesso("sem-conta"), null);
+});
+
+test("passoDoPagamento: abre o checkout uma vez por espera, espera, destrava quando o add-on chega e zera ao parar", () => {
+  const nada = { checkoutAberto: false, esperando: false }, esperando = { checkoutAberto: true, esperando: true };
+  const p = (acesso, e, pode = true, temAddon = true) => passoDoPagamento(acesso, temAddon, e, pode);
+  assert.deepEqual(p("sem-addon", nada), { abrirCheckout: true, esperar: true, parar: false, abrirMaquina: false }, "o seletor apareceu sem o add-on");
+  assert.deepEqual(p("sem-addon", esperando), { abrirCheckout: false, esperar: false, parar: false, abrirMaquina: false }, "já abriu e já espera: nada de novo");
+  assert.deepEqual(p("sem-addon", { checkoutAberto: false, esperando: true }, false), { abrirCheckout: false, esperar: false, parar: false, abrirMaquina: false }, "a releitura da espera não reabre o checkout que falhou");
+  assert.deepEqual(p("sem-addon", { checkoutAberto: false, esperando: true }, true).abrirCheckout, true, "o seletor apareceu de novo depois da falha: tenta outra vez");
+  assert.deepEqual(p("ok", esperando), { abrirCheckout: false, esperar: false, parar: true, abrirMaquina: true }, "pagou: para a espera e abre a máquina");
+  assert.deepEqual(p("sem-conta", esperando), { abrirCheckout: false, esperar: false, parar: true, abrirMaquina: false }, "saiu da conta: para e zera, sem abrir nada");
+  assert.deepEqual(p("ok", nada), { abrirCheckout: false, esperar: false, parar: false, abrirMaquina: false }, "conta com o add-on, sem espera: nada");
+  assert.deepEqual(p("sem-addon", nada, true, false), { abrirCheckout: false, esperar: false, parar: false, abrirMaquina: false }, "app sem add-on próprio: nunca abre checkout");
+  assert.match(pagamentoNaoAbriu("sem internet"), /não consegui abrir a página de pagamento \(sem internet\)/);
 });

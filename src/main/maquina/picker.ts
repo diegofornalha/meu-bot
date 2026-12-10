@@ -12,7 +12,7 @@ import { modoGratisLocal } from "../agente/ollamaLocal";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { atualizarConta, contaEntrada, contaView, papelConfirmado } from "../conta/conta";
 import { assinarProduto } from "../modulos/modulos-assinar";
-import { acessoDoApp, avisoDoAcesso, papelParaGestao, type ContaParaAcesso } from "../conta/conta-core";
+import { acessoDoApp, avisoDoAcesso, pagamentoNaoAbriu, papelParaGestao, passoDoPagamento, type ContaParaAcesso } from "../conta/conta-core";
 import { readPlanoEmVigorSsh } from "../licenca/licenca-maquina";
 import { deveAtualizar, precisaAtualizarBackend } from "../atualizacao/updater-core";
 import { app, BrowserWindow, screen, shell } from "electron";
@@ -241,31 +241,25 @@ function ensureModulosAtuais(host: string, probe: HostProbe): void {
  */
 const acessoDoAppAtual = (conta: ContaParaAcesso | null = contaView().conta) => acessoDoApp(caps(), conta);
 /**
- * Conta sem o add-on do app de máquina fixa ("sem-addon"): abre o pagamento no navegador uma vez por sessão do app (o
+ * Conta sem o add-on do app de máquina fixa ("sem-addon"): quando o seletor aparece, abre o pagamento no navegador (o
  * mesmo checkout do "Assinar" da página Módulos) e relê a conta a cada 15 s. Quando o add-on chega (o webhook da
- * AbacatePay o grava na conta), a máquina abre sozinha; se a conta sair ou mudar de papel, a espera para.
+ * AbacatePay o grava na conta), a máquina abre sozinha. A decisão é `passoDoPagamento` (conta-core, testada).
  */
 let checkoutAberto = false;
 let esperaDoPagamento: ReturnType<typeof setInterval> | null = null;
 const ESPERA_DO_PAGAMENTO_MS = 15_000;
-function vigiarPagamento(): void {
+function vigiarPagamento(podeAbrirCheckout: boolean): void {
   const addon = caps().addon;
-  if (addon === null || acessoDoAppAtual() !== "sem-addon") return;
-  if (!checkoutAberto) {
+  const p = passoDoPagamento(acessoDoAppAtual(), addon !== null, { checkoutAberto, esperando: esperaDoPagamento !== null }, podeAbrirCheckout);
+  if (p.parar) { if (esperaDoPagamento !== null) clearInterval(esperaDoPagamento); esperaDoPagamento = null; checkoutAberto = false; }
+  if (p.abrirMaquina) { log(`[conta] ${addon} chegou à conta: abrindo a máquina`); lastError = null; mostrarSeletorOuEsteMac(); return; }
+  if (p.abrirCheckout && addon !== null) {
     checkoutAberto = true;
-    void assinarProduto(addon).then((r) => { if (!r.ok) log(`[conta] o pagamento de ${addon} não abriu: ${r.erro}`); }, () => undefined);
+    // Falhou: o aviso diz o motivo (não "abriu no navegador"), e a próxima vez que o seletor aparecer tenta de novo.
+    const falhou = (erro: string): void => { log(`[conta] o pagamento de ${addon} não abriu: ${erro}`); checkoutAberto = false; lastError = pagamentoNaoAbriu(erro); refreshPickerIfOpen(); };
+    void assinarProduto(addon).then((r) => { if (!r.ok) falhou(r.erro); }, (e: unknown) => falhou(e instanceof Error ? e.message : String(e)));
   }
-  if (esperaDoPagamento !== null) return;
-  esperaDoPagamento = setInterval(() => {
-    void (async () => {
-      try { await atualizarConta(); } catch { return; }
-      const a = acessoDoAppAtual();
-      if (a === "sem-addon") return;
-      if (esperaDoPagamento !== null) clearInterval(esperaDoPagamento);
-      esperaDoPagamento = null;
-      if (a === "ok") { log(`[conta] ${addon} chegou à conta: abrindo a máquina`); lastError = null; mostrarSeletorOuEsteMac(); }
-    })();
-  }, ESPERA_DO_PAGAMENTO_MS);
+  if (p.esperar) esperaDoPagamento = setInterval(() => { void atualizarConta().then(() => vigiarPagamento(false), () => undefined); }, ESPERA_DO_PAGAMENTO_MS);
 }
 /** A lista fica vazia com o portão fechado; sem conta, só na gestão (nos outros o seletor é o do login, como sempre). */
 const listaFechada = (): boolean => { const a = acessoDoAppAtual(); return a !== "ok" && (a !== "sem-conta" || caps().supportAdmin); };
@@ -300,7 +294,6 @@ export const erroSemMaquinaFixa = (host: string): string => `Este app abre diret
 /** Máquina de quem não escolheu nenhuma: "local" onde ele é oferecido; senão a primeira da lista; null = lista vazia. */
 export const hostPadraoAtual = (): string | null => hostPadrao(caps().hostLocal ? LOCAL_HOST : null, hostsDoSeletor());
 function initPayload(): PickerInit {
-  vigiarPagamento();
   const arrival = !arrivalShown; arrivalShown = true;
   const hosts = hostsDoSeletor();
   lastHostsKey = JSON.stringify(hosts);
@@ -632,6 +625,7 @@ export function showPicker(opts: { error?: string; preselect?: string } = {}): v
   if (opts.error !== undefined) lastError = opts.error;
   if (opts.preselect !== undefined) preselectOverride = opts.preselect;
   pickerMostradoEm = Date.now();
+  vigiarPagamento(true);
   if (pickerWin !== null && !pickerWin.isDestroyed()) {
     pickerWin.show();
     pickerWin.focus();

@@ -234,6 +234,21 @@ export function acessoDoApp(app: { supportAdmin: boolean; maquinaFixa: string | 
 }
 /** O aviso para a conta sem o add-on: o pagamento abre no navegador e o app libera sozinho quando ele chega. */
 export const SEM_ADDON_COMPARTILHADO = "Esta conta ainda não tem o Claude Code Compartilhado. A página de pagamento abriu no seu navegador: assim que o pagamento for confirmado, o app libera sozinho. Para entrar com outra conta, use Sair no menu da conta.";
+/** O aviso quando o pagamento não abriu: o motivo e o outro caminho. */
+export const pagamentoNaoAbriu = (erro: string): string => `Esta conta ainda não tem o Claude Code Compartilhado, e não consegui abrir a página de pagamento (${erro}). Feche e abra o app para tentar de novo, ou assine pelo console.`;
+/**
+ * O que fazer com a espera do pagamento, a cada vez que o seletor aparece (`podeAbrirCheckout`) ou que a espera relê
+ * a conta (sem abrir o checkout de novo). Puro, testado:
+ * - sem o add-on: abre o checkout se ainda não abriu nesta espera (e se pode) e começa a esperar, se não esperava;
+ * - com o portão aberto ou a conta fora: para a espera e zera o "checkout aberto" (outra conta sem o add-on, na mesma
+ *   sessão, recebe o checkout de novo); se a espera terminou porque o add-on chegou, abre a máquina.
+ */
+export interface EstadoDoPagamento { checkoutAberto: boolean; esperando: boolean }
+export interface PassoDoPagamento { abrirCheckout: boolean; esperar: boolean; parar: boolean; abrirMaquina: boolean }
+export function passoDoPagamento(acesso: AcessoDoApp, temAddon: boolean, e: EstadoDoPagamento, podeAbrirCheckout: boolean): PassoDoPagamento {
+  if (temAddon && acesso === "sem-addon") return { abrirCheckout: podeAbrirCheckout && !e.checkoutAberto, esperar: !e.esperando, parar: false, abrirMaquina: false };
+  return { abrirCheckout: false, esperar: false, parar: e.esperando || e.checkoutAberto, abrirMaquina: e.esperando && acesso === "ok" };
+}
 /** O texto que o seletor mostra para cada portão fechado; null quando não há o que dizer (aberto, ou sem conta: o login). */
 export const avisoDoAcesso = (a: AcessoDoApp): string | null => (a === "sem-papel" ? SEM_PAPEL_GESTAO : a === "sem-addon" ? SEM_ADDON_COMPARTILHADO : null);
 
