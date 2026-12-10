@@ -54,56 +54,66 @@ function gravarAlias(n: NomesDoAcesso, c: ConexaoDoAcesso, nomeDoApp: string): v
 export interface Vigia { aoMudar: (texto: string) => void; aoReavaliar: () => void }
 let timer: ReturnType<typeof setTimeout> | null = null;
 let ocupado = false;
+/** Ligado por `pararAcessoFixa`: a rodada em andamento termina sem agendar outra e sem mexer no seletor. */
+let parado = false;
 
-/** Para a vigilância (o portão fechou, a conta saiu, o app fecha). */
+/** Para a vigilância (o portão fechou, a conta saiu, o app fecha), inclusive a rodada que estiver em andamento. */
 export function pararAcessoFixa(): void {
+  parado = true;
   if (timer !== null) clearTimeout(timer);
   timer = null;
 }
 /** Começa (ou continua) a vigilância do acesso deste computador a `alias`. Idempotente. */
 export function vigiarAcessoFixa(alias: string, nomeDoApp: string, v: Vigia): void {
   if (timer !== null || ocupado) return;
+  parado = false;
   const n = nomesDoAcesso(nomeDoApp, alias);
-  const de_novo = (): void => { timer = setTimeout(() => { timer = null; void rodada(); }, INTERVALO_MS); };
+  const de_novo = (): void => { if (!parado) timer = setTimeout(() => { timer = null; void rodada(); }, INTERVALO_MS); };
+  // O seletor só é mexido enquanto a vigilância vale; a reavaliação da abertura roda depois de a rodada soltar o
+  // `ocupado`, para uma vigilância nova poder começar dela (senão a espera morreria em silêncio).
+  const diz = (t: string): void => { if (!parado) v.aoMudar(t); };
+  let reavaliar = false;
   const rodada = async (): Promise<void> => {
     if (ocupado) return;
     ocupado = true;
+    reavaliar = false;
     try {
       // Alguém gravou o alias por fora (o dono, à mão): nada a pedir.
-      if (listSshHosts().includes(alias)) { v.aoReavaliar(); return; }
+      if (listSshHosts().includes(alias)) { reavaliar = true; return; }
       let r = await lerAcessoMaquina(alias);
       // Sem sessão (a pessoa saiu da conta no meio da espera): para de consultar e volta à abertura, que leva ao login.
-      if (r === null) { log(`[acesso] ${alias}: sem sessão; parando a espera`); v.aoReavaliar(); return; }
+      if (r === null) { log(`[acesso] ${alias}: sem sessão; parando a espera`); reavaliar = true; return; }
       let e = r.status === 200 ? lerEstadoDoAcesso(r.corpo) : null;
-      if (e === null) { v.aoMudar(textoDoAcesso("erro", `a conta respondeu ${r.status}`)); de_novo(); return; }
+      if (e === null) { diz(textoDoAcesso("erro", `a conta respondeu ${r.status}`)); de_novo(); return; }
       if (passoDoAcesso(e) === "pedir") {
         const pub = await garantirChave(n);
-        if (pub === null) { v.aoMudar(textoDoAcesso("erro", "o ssh-keygen não gerou a chave deste computador")); de_novo(); return; }
+        if (pub === null) { diz(textoDoAcesso("erro", "o ssh-keygen não gerou a chave deste computador")); de_novo(); return; }
         r = await pedirAcessoMaquina(alias, pub, nomeDoApp);
         e = r !== null && r.status === 200 ? lerEstadoDoAcesso(r.corpo) : null;
-        if (e === null) { v.aoMudar(textoDoAcesso("erro", r === null ? "sem sessão" : `a conta respondeu ${r.status}`)); de_novo(); return; }
+        if (e === null) { diz(textoDoAcesso("erro", r === null ? "sem sessão" : `a conta respondeu ${r.status}`)); de_novo(); return; }
         log(`[acesso] ${alias}: pedido enviado (${e.estado})`);
       }
       const passo = passoDoAcesso(e);
-      if (passo === "parar") { v.aoMudar(textoDoAcesso(e)); return; }
-      if (passo !== "gravar" || e.estado !== "pronto") { v.aoMudar(textoDoAcesso(e)); de_novo(); return; }
+      if (passo === "parar") { diz(textoDoAcesso(e)); return; }
+      if (passo !== "gravar" || e.estado !== "pronto") { diz(textoDoAcesso(e)); de_novo(); return; }
       gravarAlias(n, e, nomeDoApp);
       setBackendPortForHost(alias, e.portaBackend);
       const id = await runSsh(alias, "id -u", 30_000);
-      if (id.code !== 0) { v.aoMudar(textoDoAcesso("erro", "a máquina ainda não aceitou a chave deste computador")); de_novo(); return; }
+      if (id.code !== 0) { diz(textoDoAcesso("erro", "a máquina ainda não aceitou a chave deste computador")); de_novo(); return; }
       log(`[acesso] ${alias}: pronto como ${e.usuario}; instalando o meu-bot na box`);
-      v.aoMudar(textoDoAcesso("instalando", "Claude Code"));
+      diz(textoDoAcesso("instalando", "Claude Code"));
       const cc = await installClaudeCode(alias);
       if (!cc.ok) log(`[acesso] ${alias}: o Claude Code não instalou (${cc.log.slice(-1)[0] ?? "?"}); segue para o backend`);
-      v.aoMudar(textoDoAcesso("instalando", "backend"));
+      diz(textoDoAcesso("instalando", "backend"));
       const be = await installBackend(alias, e.portaBackend);
-      if (!be.ok) { v.aoMudar(textoDoAcesso("erro", `o backend não instalou: ${be.log.slice(-1)[0] ?? "?"}`)); de_novo(); return; }
+      if (!be.ok) { diz(textoDoAcesso("erro", `o backend não instalou: ${be.log.slice(-1)[0] ?? "?"}`)); de_novo(); return; }
       log(`[acesso] ${alias}: backend instalado na porta ${e.portaBackend}; abrindo`);
-      v.aoReavaliar();
+      reavaliar = true;
     } catch (err) {
-      v.aoMudar(textoDoAcesso("erro", err instanceof Error ? err.message : String(err)));
+      diz(textoDoAcesso("erro", err instanceof Error ? err.message : String(err)));
       de_novo();
     } finally { ocupado = false; }
+    if (reavaliar && !parado) v.aoReavaliar();
   };
   void rodada();
 }
