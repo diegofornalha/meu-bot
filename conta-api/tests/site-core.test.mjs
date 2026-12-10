@@ -331,10 +331,10 @@ test("site: /meu-bot é a página de download do meu-bot; /baixar leva a ela com
     assert.equal(p.status, 200);
     assert.equal(p.corpo, readFileSync(new URL("../public/site/baixar.html", import.meta.url), "utf8"), "é o arquivo do repositório, sem reescrita");
     assert.ok(p.corpo.includes('<link rel="canonical" href="https://agentesgrok.com/meu-bot">'));
-    // Mac ou Windows, como nas páginas dos outros apps: no Windows, a versão de teste, dita como tal.
+    // Mac ou Windows, como nas páginas dos outros apps: no Windows, o meu-bot estável (desde 9 dez 2026).
     assert.ok(p.corpo.includes('data-plataformas>') && p.corpo.includes('data-ev="baixar_mac" data-origem="baixar" data-plataforma="mac"'));
-    assert.ok(p.corpo.includes('href="/download/meu-bot/windows" data-ev="baixar_app" data-app="meu-bot-staging" data-plataforma="windows"'));
-    assert.ok(p.corpo.includes('data-download="/download/meu-bot/windows.json"') && p.corpo.includes("o que existe hoje é a <strong>versão de teste</strong>, o meu-bot-staging"));
+    assert.ok(p.corpo.includes('href="/download/meu-bot/windows" data-ev="baixar_app" data-app="meu-bot" data-plataforma="windows"'));
+    assert.ok(p.corpo.includes('data-download="/download/meu-bot/windows.json"') && !p.corpo.includes("versão de teste"));
     const velho = await pedir(canal, "/baixar?utm_source=celular");
     assert.equal(velho.status, 301);
     assert.match(velho.cabecalhos.location, /\/meu-bot\?utm_source=celular$/);
@@ -365,15 +365,16 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   assert.equal(v.status, 200);
   assert.ok(v.corpo.includes('<meta name="robots" content="noindex, nofollow">') && !v.corpo.includes('rel="canonical"'), "estável de uso interno: fora do Google");
   assert.ok(v.corpo.includes('href="/download/meu-bot-video" data-ev="baixar_app" data-app="meu-bot-video" data-plataforma="mac"'));
-  assert.ok(v.corpo.includes('href="/download/meu-bot-video/windows" data-ev="baixar_app" data-app="meu-bot-video-staging" data-plataforma="windows"'), "no Windows, o estável oferece a versão de teste do próprio app");
-  assert.ok(v.corpo.includes("o que existe hoje é a <strong>versão de teste</strong>, o meu-bot-video-staging") && v.corpo.includes('href="/meu-bot-video-staging"'));
+  assert.ok(v.corpo.includes('href="/download/meu-bot-video/windows" data-ev="baixar_app" data-app="meu-bot-video" data-plataforma="windows"'), "no Windows, o estável oferece o instalador estável dele");
+  assert.ok(!v.corpo.includes("o que existe hoje é a <strong>versão de teste</strong>"));
   // O mesmo para o meu-bot-compartilhado (CCC), que nasce de uso interno.
   const c = await pedir("producao", "/meu-bot-compartilhado");
   assert.equal(c.status, 200);
   assert.ok(c.corpo.includes('<meta name="robots" content="noindex, nofollow">') && !c.corpo.includes('rel="canonical"'), "meu-bot-compartilhado: fora do Google");
   assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado" data-ev="baixar_app" data-app="meu-bot-compartilhado" data-plataforma="mac"'));
-  // O estável do CCC não oferece a versão de teste em lugar nenhum: nem botão de Windows, nem link, nem arquivo.
-  assert.ok(!c.corpo.includes("/download/meu-bot-compartilhado/windows") && !c.corpo.includes("meu-bot-compartilhado-staging"), "produção não leva ao staging");
+  // O estável do CCC não oferece a versão de teste em lugar nenhum; no Windows, o instalador estável dele.
+  assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado/windows" data-ev="baixar_app" data-app="meu-bot-compartilhado" data-plataforma="windows"'));
+  assert.ok(!c.corpo.includes("meu-bot-compartilhado-staging"), "produção não leva ao staging");
   assert.ok(c.corpo.includes("Claude Code Compartilhado (CCC)") && !/R\$/.test(c.corpo));
   // O texto do CCC é o do produto de hoje, igual nas duas páginas: abre direto na máquina compartilhada, conta padrão do
   // administrador com as contas próprias de reserva, assinatura mensal sem teste grátis e ainda fechada ao público, login
@@ -430,8 +431,8 @@ test("site: /download/<app>/windows manda ao instalador do Windows daquele app; 
       assert.equal(j.status, 200); assert.equal(JSON.parse(j.corpo).versao, "1.3.0-staging.6"); assert.equal(JSON.parse(j.corpo).sha256, "a".repeat(64));
       const r = await pedir(canal, "/download/meu-bot-staging/windows");
       assert.equal(r.status, 302); assert.equal(r.cabecalhos.location, url);
-      // O estável ainda não tem Windows: o endereço dele entrega o instalador do app de teste.
-      assert.equal((await pedir(canal, "/download/meu-bot/windows")).cabecalhos.location, url);
+      // O estável tem o Windows dele: sem o .exe estável na release, cai na lista de releases (nunca no de teste).
+      assert.equal((await pedir(canal, "/download/meu-bot/windows")).cabecalhos.location, "https://github.com/diegofornalha/meu-bot/releases");
     });
     await comGitHub(() => new Response("{}", { status: 404 }), async () => {
       assert.equal((await pedir(canal, "/download/meu-bot-staging/windows.json")).status, 503);
@@ -449,4 +450,20 @@ test("site: sem o modelo da página do app (assets fora), /<app> responde 503 em
   const r = await pedir("producao", "/meu-bot-staging", { ASSETS: { fetch: async () => new Response("erro", { status: 500 }) } });
   assert.equal(r.status, 503);
   assert.ok(!r.corpo.includes("<html"));
+});
+
+test("site: /download/windows entrega o instalador do canal do site (estável na produção, de teste no staging)", async () => {
+  const { pedir } = await siteDosDoisCanais();
+  const real = globalThis.fetch;
+  const asset = (name) => ({ name, browser_download_url: `https://x/${name}`, size: 1 });
+  globalThis.fetch = async (u) => {
+    const s = String(u);
+    if (s.endsWith("/releases/latest")) return new Response(JSON.stringify({ published_at: "2026-12-10T00:00:00Z", assets: [asset("meu-bot-1.5.0-x64-setup.exe")] }), { status: 200 });
+    return new Response(JSON.stringify([{ published_at: "2026-12-11T00:00:00Z", assets: [asset("meu-bot-staging-1.5.0-staging.2-x64-setup.exe")] }]), { status: 200 });
+  };
+  try {
+    assert.equal(JSON.parse((await pedir("producao", "/download/windows.json")).corpo).nome, "meu-bot-1.5.0-x64-setup.exe");
+    assert.equal((await pedir("producao", "/download/windows")).cabecalhos.location, "https://x/meu-bot-1.5.0-x64-setup.exe");
+    assert.equal(JSON.parse((await pedir("staging", "/download/windows.json")).corpo).nome, "meu-bot-staging-1.5.0-staging.2-x64-setup.exe");
+  } finally { globalThis.fetch = real; }
 });
