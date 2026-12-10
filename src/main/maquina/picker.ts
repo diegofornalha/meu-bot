@@ -11,7 +11,7 @@ import { anunciaTesteDoPro } from "../app/variant-core";
 import { modoGratisLocal } from "../agente/ollamaLocal";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { contaEntrada, contaView, papelConfirmado } from "../conta/conta";
-import { acessoDoApp, avisoDoAcesso, papelParaGestao } from "../conta/conta-core";
+import { acessoDoApp, avisoDoAcesso, papelParaGestao, type ContaParaAcesso } from "../conta/conta-core";
 import { readPlanoEmVigorSsh } from "../licenca/licenca-maquina";
 import { deveAtualizar, precisaAtualizarBackend } from "../atualizacao/updater-core";
 import { app, BrowserWindow, screen, shell } from "electron";
@@ -235,9 +235,10 @@ function ensureModulosAtuais(host: string, probe: HostProbe): void {
 
 /**
  * O meu-bot-admin-gestao só mostra as pessoas e abre máquina para conta com papel de admin ou super admin, e o app de
- * teste de máquina fixa (meu-bot-compartilhado-staging), só para super admin (acessoDoApp). Os outros não têm portão.
+ * máquina fixa (Claude Code Compartilhado), só super admin no de teste e só quem tem o add-on no de produção (acessoDoApp).
+ * Os outros não têm portão.
  */
-const acessoDoAppAtual = (conta: { admin: "super" | "admin" | null } | null = contaView().conta) => acessoDoApp(caps(), conta);
+const acessoDoAppAtual = (conta: ContaParaAcesso | null = contaView().conta) => acessoDoApp(caps(), conta);
 /** A lista fica vazia com o portão fechado; sem conta, só na gestão (nos outros o seletor é o do login, como sempre). */
 const listaFechada = (): boolean => { const a = acessoDoAppAtual(); return a !== "ok" && (a !== "sem-conta" || caps().supportAdmin); };
 /**
@@ -539,9 +540,10 @@ export function initPicker(src: PickerSource): void {
     if (!contaEntrada() && !caps().usuariosMac) throw new Error("entre com sua conta meu-bot para abrir uma máquina");
     // Gestão: o papel é conferido no servidor na hora de abrir (rebaixado no console perde o acesso aqui); sem
     // resposta, vale o último confirmado (papelParaGestao).
-    // O app de teste de máquina fixa faz a mesma conferência: só super admin (acessoDoApp).
-    if (acessoDoAppAtual() !== "ok" || caps().supportAdmin || (caps().maquinaFixa !== null && caps().canal === "staging")) {
-      const a = acessoDoAppAtual(papelParaGestao(await papelConfirmado(), contaView().conta));
+    // O app de máquina fixa faz a mesma conferência (acessoDoApp): o papel vem do servidor; a licença, da conta.
+    if (acessoDoAppAtual() !== "ok" || caps().supportAdmin || caps().maquinaFixa !== null) {
+      const papel = papelParaGestao(await papelConfirmado(), contaView().conta), licenca = contaView().conta?.licenca;
+      const a = acessoDoAppAtual(papel === null ? null : { admin: papel.admin, ...(licenca === undefined ? {} : { licenca }) });
       if (a !== "ok") { refreshPickerIfOpen(); throw new Error(avisoDoAcesso(a, caps().nome) ?? "entre com sua conta meu-bot para abrir uma máquina"); }
     }
     if (!podeAbrirMaquina()) throw new Error("entre com sua conta meu-bot para abrir uma máquina");
