@@ -367,6 +367,8 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   assert.ok(v.corpo.includes('href="/download/meu-bot-video" data-ev="baixar_app" data-app="meu-bot-video" data-plataforma="mac"'));
   assert.ok(v.corpo.includes('href="/download/meu-bot-video/windows" data-ev="baixar_app" data-app="meu-bot-video" data-plataforma="windows"'), "no Windows, o estável oferece o instalador estável dele");
   assert.ok(!v.corpo.includes("o que existe hoje é a <strong>versão de teste</strong>"));
+  // À venda em produção (10/12/2026): a página estável não diz mais "uso interno" e leva ao Marketplace; a de teste mantém o aviso.
+  assert.ok(!v.corpo.includes("uso interno") && v.corpo.includes('href="/marketplace/videos"'), "Vídeos estável: no padrão da página do Compartilhado");
   // O mesmo para o meu-bot-compartilhado (CCC), que nasce de uso interno.
   const c = await pedir("producao", "/meu-bot-compartilhado");
   assert.equal(c.status, 200);
