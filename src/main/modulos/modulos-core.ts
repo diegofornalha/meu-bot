@@ -88,10 +88,28 @@ export function parseManifesto(raw: unknown): { produto: string; modulos: Modulo
     const testar = str(m.testar, 61) || null;
     if (testar !== null && !SCRIPT_RE.test(testar)) throw new Error(`${onde}: testar precisa ser <nome>.sh dentro da pasta`);
     modulos.push({ id, rotulo: str(m.rotulo, 80) || id, descricao: str(m.descricao, 600), versao, pasta, instalar, desinstalar, credenciais, opcoes, gateways, requisitos: lista(m.requisitos).map((r) => str(r, 200)).filter(Boolean) ,
-      categoria: str(m.categoria, 40), exemplos: lista(m.exemplos).map((e) => str(e, 200)).filter(Boolean).slice(0, 6), guia: guia(m.guia), testar, passos: passos(m.passos, opcoes), pagina: parsePagina(m.pagina, onde) });
+      categoria: str(m.categoria, 40), exemplos: lista(m.exemplos).map((e) => str(e, 200)).filter(Boolean).slice(0, 6), guia: guia(m.guia), testar, passos: passos(m.passos, opcoes), pagina: parsePagina(m.pagina, onde), precisaPonte: m.precisaPonte === true });
   }
   if (modulos.length === 0) throw new Error("modulos.json: nenhum módulo");
   return { produto, modulos };
+}
+
+/**
+ * Por que o módulo não liga neste app; null = liga. Hoje, só o que precisa da ponte "Este computador" num app sem ela
+ * (`caps.ponteLocal`, que só existe no macOS).
+ */
+export function indisponivelAqui(m: Pick<Modulo, "precisaPonte">, ponteLocal: boolean): string | null {
+  return m.precisaPonte && !ponteLocal ? "Este módulo trabalha pelo Este computador, que por enquanto só existe no app do Mac. Aqui, o Claude Code trabalha direto na sua máquina: é só usar o chat." : null;
+}
+
+/**
+ * Tira o CR do fim das linhas dos arquivos de texto do módulo copiados para a máquina. No Windows o git do app baixa o
+ * repositório com CRLF (o padrão do Git for Windows), e o `sh` do Linux sai com código 2 no `set -eu\r`. Só os tipos
+ * de texto (um binário não pode ser mexido) e com perl, que o macOS e o Linux têm (o `sed -i` dos dois é diferente).
+ */
+export function semCrSh(stage: string): string {
+  if (!/^[A-Za-z0-9_~/.$-]+$/.test(stage)) throw new Error("pasta do módulo inválida");
+  return `find ${stage} -type f \\( -name '*.sh' -o -name '*.md' -o -name '*.json' -o -name '*.mjs' -o -name '*.js' -o -name '*.py' -o -name '*.txt' \\) -exec perl -pi -e 's/\\r$//' {} +`;
 }
 
 /** x.y.z → número comparável; a versão instalada é mais antiga que a do app? */

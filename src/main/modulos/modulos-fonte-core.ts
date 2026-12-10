@@ -39,8 +39,12 @@ export function rotuloRepo(url: string): string {
   const limpo = semSufixo(url).replace(/^(https|ssh):\/\//, "").replace(/^[^@/]*@/, "").replace(":", "/");
   return limpo.replace(/^github\.com\//i, "");
 }
-/** Cópia rasa (só o commit atual): o app precisa dos arquivos, não da história. `--` antes da URL: nunca vira opção. */
-export const cloneArgs = (url: string, destino: string): string[] => ["clone", "--quiet", "--depth", "1", "--no-tags", "--", url, destino];
+/**
+ * Cópia rasa (só o commit atual): o app precisa dos arquivos, não da história. `--` antes da URL: nunca vira opção.
+ * `core.autocrlf=false` fica gravado na cópia: no Windows o git trocaria o fim de linha dos scripts para CRLF, e eles
+ * rodam no Linux da máquina.
+ */
+export const cloneArgs = (url: string, destino: string): string[] => ["clone", "--quiet", "--depth", "1", "--no-tags", "--config", "core.autocrlf=false", "--", url, destino];
 /** Só avança (`--ff-only`): a cópia do app nunca tem commit próprio; se a história do repositório foi reescrita, o modulos.ts clona de novo. */
 export const pullArgs = (pasta: string): string[] => ["-C", pasta, "pull", "--quiet", "--ff-only", "--no-tags"];
 export const commitArgs = (pasta: string): string[] => ["-C", pasta, "rev-parse", "--short", "HEAD"];

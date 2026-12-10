@@ -316,3 +316,28 @@ test("passoLocalSh: neste Mac o passo roda na pasta do módulo, entre aspas, e r
   assert.throws(() => core.passoLocalSh("relativa/modulo", "true"), /pasta do módulo inválida/);
   assert.throws(() => core.passoLocalSh("/tmp/a\n; rm -rf ~", "true"), /pasta do módulo inválida/);
 });
+
+test("precisaPonte: só liga onde o app tem o Este computador (no Windows não tem)", () => {
+  const base = MANIFESTO.modulos[0];
+  const [sem] = core.parseManifesto(MANIFESTO).modulos;
+  const [com] = core.parseManifesto({ ...MANIFESTO, modulos: [{ ...base, precisaPonte: true }] }).modulos;
+  assert.equal(sem.precisaPonte, false);
+  assert.equal(com.precisaPonte, true);
+  assert.equal(core.parseManifesto({ ...MANIFESTO, modulos: [{ ...base, precisaPonte: "sim" }] }).modulos[0].precisaPonte, false, "só true liga");
+  assert.equal(core.indisponivelAqui(sem, false), null);
+  assert.equal(core.indisponivelAqui(com, true), null);
+  assert.match(core.indisponivelAqui(com, false), /só existe no app do Mac/);
+});
+
+test("semCrSh: tira o CR dos scripts copiados do Windows, sem mexer em binário", () => {
+  const dir = mkdtempSync(join(tmpdir(), "semcr-"));
+  writeFileSync(join(dir, "instalar.sh"), "#!/bin/sh\r\nset -eu\r\necho ok\r\n");
+  writeFileSync(join(dir, "icone.png"), "a\r\nb");
+  const r = spawnSync("bash", ["-c", core.semCrSh(dir)], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(join(dir, "instalar.sh"), "utf8"), "#!/bin/sh\nset -eu\necho ok\n");
+  assert.equal(readFileSync(join(dir, "icone.png"), "utf8"), "a\r\nb");
+  assert.equal(spawnSync("sh", [join(dir, "instalar.sh")], { encoding: "utf8" }).stdout, "ok\n");
+  assert.ok(core.semCrSh("~/.meu-bot-install/modulo-claude-code").startsWith("find ~/.meu-bot-install/modulo-claude-code "));
+  assert.throws(() => core.semCrSh("~/x; rm -rf /"), /inválida/);
+});
