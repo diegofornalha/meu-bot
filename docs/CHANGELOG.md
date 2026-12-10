@@ -19,6 +19,26 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 10 de dezembro de 2026 · v1.6.0
+
+### Claude Code Compartilhado: o app pede o acesso e abre sozinho na sua máquina
+#### Novo
+- Num computador sem o acesso à máquina compartilhada, o app do Claude Code Compartilhado pede o acesso à sua conta, espera a máquina ficar pronta, instala o meu-bot nela e abre sozinho. Enquanto isso, a tela mostra "Preparando a sua máquina…". Isso só acontece depois de a assinatura estar ativa (ou de o acesso ter sido liberado pelo suporte).
+- Se a máquina estiver cheia, a tela avisa que o pedido está na fila. Se a assinatura deixar de estar em dia, avisa que o acesso está suspenso.
+
+### Claude Code Compartilhado: cartão de assinatura no lugar do aviso
+#### Novo
+- Quem abre o app sem a assinatura vê um cartão com o que o Claude Code Compartilhado inclui, o preço (R$ 249 por mês) e o botão "Assinar agora". Ele reabre a página de pagamento se a pessoa fechou sem pagar. Embaixo, uma luz pulsando avisa que o app está esperando o pagamento e libera sozinho.
+#### Corrigido
+- O app do Claude Code Compartilhado não mostra mais a busca nem a mensagem "Nenhuma máquina ainda…": ele tem uma máquina só, que abre sozinha.
+
+### Diagnóstico: dois avisos deixam de aparecer como erro
+#### Corrigido
+- Um programa de fora que chama o controle externo (MCP) com o token errado aparece no log como "negado", não como erro: o app recusou, como devia.
+- O aviso de máquina em uso tenta de novo depois de 5 segundos quando a máquina não responde na hora em que a janela abre. Se ainda não der, o log diz "adiado" (ele tenta de novo em 5 minutos), e isso não conta mais como erro no diagnóstico.
+
+---
+
 ## 9 de dezembro de 2026 · v1.5.0
 
 ### Marketplace: o Claude Code Compartilhado à venda por R$ 249/mês
