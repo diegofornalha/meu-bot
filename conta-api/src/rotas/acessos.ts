@@ -34,7 +34,7 @@ const base = (a: AcessoLinha): AcessoBase => ({ estado: estadoGravado(a.estado),
 const acessoDe = async (env: Env, contaId: string, maquina: string): Promise<AcessoLinha | null> => (await env.DB.prepare("SELECT * FROM acessos WHERE conta_id = ?1 AND maquina = ?2").bind(contaId, maquina).first<AcessoLinha>()) ?? null;
 const chavesDe = async (env: Env, acessoId: string): Promise<ChaveLinha[]> => (await env.DB.prepare("SELECT * FROM acessos_chaves WHERE acesso_id = ?1 ORDER BY criada_em").bind(acessoId).all<ChaveLinha>()).results;
 
-/** A conta tem direito ao acesso àquela máquina? (staging: só super admin; produção: o add-on na licença em vigor.) */
+/** A conta tem direito ao acesso àquela máquina? (super admin, ou o add-on na licença em vigor; igual nos dois ambientes.) */
 async function direitoDe(env: Env, conta: ContaLinha, maquina: string): Promise<boolean> {
   const papel = await papelAdmin(env.DB, conta.email, env.ADMIN_BOOTSTRAP_EMAIL);
   const licenca = await licencaDaConta(env.DB, conta, papel, catalogoAddons(env));

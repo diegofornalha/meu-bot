@@ -24,23 +24,24 @@ test("máquina: só as que este fluxo conhece, pelo alias da ficha", () => {
   for (const ruim of [null, "", "local", "meu-box-1", "toString", "__proto__", 3]) assert.equal(maquinaDeAcesso(ruim), null, String(ruim));
 });
 
-test("direito: no staging só o super admin; na produção só quem tem o add-on", () => {
+test("direito: super admin, ou quem tem o add-on; igual no staging e na produção", () => {
   const d = (canal, papel, produtos) => temDireito({ canal, papel, produtos, maquina: M });
-  assert.equal(d("staging", "super", []), true);
-  assert.equal(d("staging", "admin", [CCC]), false, "admin comum não segue o fluxo no staging");
-  assert.equal(d("staging", null, [CCC]), false, "compra de teste não cria usuário na máquina");
-  assert.equal(d("producao", null, [CCC]), true, "pagou: entra");
-  assert.equal(d("producao", null, ["meu-bot-finance"]), false);
-  assert.equal(d("producao", null, []), false);
-  assert.equal(d("producao", "admin", []), false, "ser admin não basta na produção");
+  for (const canal of ["staging", "producao"]) {
+    assert.equal(d(canal, "super", []), true, `${canal}: super admin`);
+    assert.equal(d(canal, null, [CCC]), true, `${canal}: pagou (ou cortesia): entra`);
+    assert.equal(d(canal, "admin", [CCC]), true, `${canal}: admin com o add-on`);
+    assert.equal(d(canal, "admin", []), false, `${canal}: ser admin não basta`);
+    assert.equal(d(canal, null, ["meu-bot-finance"]), false);
+    assert.equal(d(canal, null, []), false);
+  }
   assert.equal(temDireito({ canal: "producao", papel: "super", produtos: [CCC], maquina: "outra" }), false);
 });
 
 test("o que o app lê: do pedido ao pronto, por computador", () => {
   const e = (o) => estadoParaOApp({ canal: "producao", direito: true, acesso: null, chaveDesteDevice: null, ...o });
   assert.deepEqual(e({ direito: false }), { estado: "sem-addon" });
-  assert.deepEqual(e({ canal: "staging", direito: false }), { estado: "sem-permissao" });
-  assert.deepEqual(e({ canal: "staging", direito: false, acesso: pedido, chaveDesteDevice: { aplicada: false } }), { estado: "sem-permissao" }, "pediu e não tem direito: continua faltando o direito");
+  assert.deepEqual(e({ canal: "staging", direito: false }), { estado: "sem-addon" }, "no staging também falta o add-on");
+  assert.deepEqual(e({ canal: "staging", direito: false, acesso: pedido, chaveDesteDevice: { aplicada: false } }), { estado: "sem-addon" }, "pediu e não tem direito: continua faltando o direito");
   assert.deepEqual(e({}), { estado: "sem-pedido" });
   assert.deepEqual(e({ acesso: pedido }), { estado: "sem-pedido" }, "outro computador da conta pediu; este ainda não");
   assert.deepEqual(e({ acesso: pedido, chaveDesteDevice: { aplicada: false } }), { estado: "aguardando" });

@@ -10,7 +10,8 @@ import { caps } from "../app/variant";
 import { anunciaTesteDoPro } from "../app/variant-core";
 import { modoGratisLocal } from "../agente/ollamaLocal";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
-import { contaEntrada, contaView, papelConfirmado } from "../conta/conta";
+import { atualizarConta, contaEntrada, contaView, papelConfirmado } from "../conta/conta";
+import { assinarProduto } from "../modulos/modulos-assinar";
 import { acessoDoApp, avisoDoAcesso, papelParaGestao, type ContaParaAcesso } from "../conta/conta-core";
 import { readPlanoEmVigorSsh } from "../licenca/licenca-maquina";
 import { deveAtualizar, precisaAtualizarBackend } from "../atualizacao/updater-core";
@@ -235,10 +236,37 @@ function ensureModulosAtuais(host: string, probe: HostProbe): void {
 
 /**
  * O meu-bot-admin-gestao só mostra as pessoas e abre máquina para conta com papel de admin ou super admin, e o app de
- * máquina fixa (Claude Code Compartilhado), só super admin no de teste e só quem tem o add-on no de produção (acessoDoApp).
+ * máquina fixa (Claude Code Compartilhado), só super admin ou quem tem o add-on, no de teste e no de produção (acessoDoApp).
  * Os outros não têm portão.
  */
 const acessoDoAppAtual = (conta: ContaParaAcesso | null = contaView().conta) => acessoDoApp(caps(), conta);
+/**
+ * Conta sem o add-on do app de máquina fixa ("sem-addon"): abre o pagamento no navegador uma vez por sessão do app (o
+ * mesmo checkout do "Assinar" da página Módulos) e relê a conta a cada 15 s. Quando o add-on chega (o webhook da
+ * AbacatePay o grava na conta), a máquina abre sozinha; se a conta sair ou mudar de papel, a espera para.
+ */
+let checkoutAberto = false;
+let esperaDoPagamento: ReturnType<typeof setInterval> | null = null;
+const ESPERA_DO_PAGAMENTO_MS = 15_000;
+function vigiarPagamento(): void {
+  const addon = caps().addon;
+  if (addon === null || acessoDoAppAtual() !== "sem-addon") return;
+  if (!checkoutAberto) {
+    checkoutAberto = true;
+    void assinarProduto(addon).then((r) => { if (!r.ok) log(`[conta] o pagamento de ${addon} não abriu: ${r.erro}`); }, () => undefined);
+  }
+  if (esperaDoPagamento !== null) return;
+  esperaDoPagamento = setInterval(() => {
+    void (async () => {
+      try { await atualizarConta(); } catch { return; }
+      const a = acessoDoAppAtual();
+      if (a === "sem-addon") return;
+      if (esperaDoPagamento !== null) clearInterval(esperaDoPagamento);
+      esperaDoPagamento = null;
+      if (a === "ok") { log(`[conta] ${addon} chegou à conta: abrindo a máquina`); lastError = null; mostrarSeletorOuEsteMac(); }
+    })();
+  }, ESPERA_DO_PAGAMENTO_MS);
+}
 /** A lista fica vazia com o portão fechado; sem conta, só na gestão (nos outros o seletor é o do login, como sempre). */
 const listaFechada = (): boolean => { const a = acessoDoAppAtual(); return a !== "ok" && (a !== "sem-conta" || caps().supportAdmin); };
 /**
@@ -272,6 +300,7 @@ export const erroSemMaquinaFixa = (host: string): string => `Este app abre diret
 /** Máquina de quem não escolheu nenhuma: "local" onde ele é oferecido; senão a primeira da lista; null = lista vazia. */
 export const hostPadraoAtual = (): string | null => hostPadrao(caps().hostLocal ? LOCAL_HOST : null, hostsDoSeletor());
 function initPayload(): PickerInit {
+  vigiarPagamento();
   const arrival = !arrivalShown; arrivalShown = true;
   const hosts = hostsDoSeletor();
   lastHostsKey = JSON.stringify(hosts);
@@ -294,7 +323,7 @@ function initPayload(): PickerInit {
     instagramavel: getInstagramavel(),
     names: getHostNames(),
     onboardingDone: isOnboardingDone(),
-    error: lastError ?? avisoDoAcesso(acessoDoAppAtual(), caps().nome),
+    error: lastError ?? avisoDoAcesso(acessoDoAppAtual()),
     arrival,
     version: app.getVersion(),
   };
@@ -544,7 +573,7 @@ export function initPicker(src: PickerSource): void {
     if (acessoDoAppAtual() !== "ok" || caps().supportAdmin || caps().maquinaFixa !== null) {
       const papel = papelParaGestao(await papelConfirmado(), contaView().conta), licenca = contaView().conta?.licenca;
       const a = acessoDoAppAtual(papel === null ? null : { admin: papel.admin, ...(licenca === undefined ? {} : { licenca }) });
-      if (a !== "ok") { refreshPickerIfOpen(); throw new Error(avisoDoAcesso(a, caps().nome) ?? "entre com sua conta meu-bot para abrir uma máquina"); }
+      if (a !== "ok") { refreshPickerIfOpen(); throw new Error(avisoDoAcesso(a) ?? "entre com sua conta meu-bot para abrir uma máquina"); }
     }
     if (!podeAbrirMaquina()) throw new Error("entre com sua conta meu-bot para abrir uma máquina");
     const escolhido = hostArg(payload);
