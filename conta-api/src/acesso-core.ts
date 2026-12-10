@@ -36,17 +36,17 @@ export function chavePublica(x: unknown): string | null {
 export type Canal = "producao" | "staging";
 export type Papel = "super" | "admin" | null;
 /**
- * A conta tem direito ao acesso?
- * - staging: só o super admin (é onde o fluxo é provado; conta de teste com compra de teste não cria usuário na máquina).
- * - produção: só quem tem o add-on da máquina na licença em vigor (pago em dia, ou liberado pelo dono).
+ * A conta tem direito ao acesso? O super admin, ou quem tem o add-on da máquina na licença em vigor (pago em dia, ou
+ * liberado pelo dono). Igual no staging e na produção (decisão do dono, 10 dez 2026: no staging a compra de teste
+ * prova o fluxo inteiro, do pagamento à máquina). `canal` fica para o texto do app.
  */
 export function temDireito(p: { canal: Canal; papel: Papel; produtos: readonly string[]; maquina: string }): boolean {
   const m = MAQUINAS_DE_ACESSO[p.maquina];
   if (m === undefined) return false;
-  return p.canal === "staging" ? p.papel === "super" : p.produtos.includes(m.addon);
+  return p.papel === "super" || p.produtos.includes(m.addon);
 }
-/** O que o app mostra a quem não tem direito: no staging não adianta assinar; na produção, falta o add-on. */
-export const semDireito = (canal: Canal): "sem-permissao" | "sem-addon" => (canal === "staging" ? "sem-permissao" : "sem-addon");
+/** O que o app mostra a quem não tem direito: falta o add-on (nos dois ambientes). */
+export const semDireito = (_canal: Canal): "sem-addon" => "sem-addon";
 
 export type EstadoGravado = "pedido" | "pronto" | "sem-vaga" | "suspenso";
 export const estadoGravado = (x: unknown): EstadoGravado => (x === "pronto" || x === "sem-vaga" || x === "suspenso" ? x : "pedido");

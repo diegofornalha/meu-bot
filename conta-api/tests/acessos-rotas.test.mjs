@@ -1,6 +1,6 @@
 // O acesso à máquina compartilhada, de ponta a ponta: o handler do Worker chamado direto, contra um D1 local
 // (miniflare) com as migrações do repositório. A pessoa pede pelo app, o provisionador lê o que fazer e devolve o
-// resultado, e o app recebe os dados para conectar. No staging só o super admin segue; na produção só quem pagou.
+// resultado, e o app recebe os dados para conectar. Nos dois ambientes: o super admin, ou quem tem o add-on (pago ou cortesia).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -69,10 +69,10 @@ test("acesso à máquina compartilhada: pedido, provisionador, pronto, segundo c
     assert.equal((await chamar(staging, "GET", `/provisionador/pendentes?maquina=${M}`, undefined, await tok(1, dev(1), "super"))).status, 401, "o token de uma conta, mesmo de super admin, não é o do provisionador");
     assert.equal((await chamar(staging, "GET", "/provisionador/outra", undefined, TOKEN)).status, 404);
 
-    // ---- staging: só o super admin segue o fluxo
-    assert.deepEqual(await ler(staging, 2), { estado: "sem-permissao" }, "no staging, nem quem pagou");
-    assert.deepEqual((await pedir(staging, 2, 21)).corpo, { estado: "sem-permissao" });
-    assert.deepEqual((await pedir(staging, 4, 41)).corpo, { estado: "sem-permissao" }, "admin comum também não");
+    // ---- staging: a mesma regra da produção (super admin, ou o add-on)
+    assert.deepEqual(await ler(staging, 3), { estado: "sem-addon" }, "sem o add-on, no staging também");
+    assert.deepEqual((await pedir(staging, 3, 31)).corpo, { estado: "sem-addon" });
+    assert.deepEqual((await pedir(staging, 4, 41)).corpo, { estado: "sem-addon" }, "admin comum sem o add-on também não");
     assert.deepEqual(await pendentes(staging), [], "ninguém com direito: nada a fazer");
     assert.deepEqual(await ler(staging, 1), { estado: "sem-pedido" });
     assert.deepEqual((await pedir(staging, 1, 11)).corpo, { estado: "aguardando" });
