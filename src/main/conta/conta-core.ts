@@ -233,7 +233,35 @@ export function acessoDoApp(app: { supportAdmin: boolean; maquinaFixa: string | 
   return addon === null || (conta.licenca?.produtos ?? []).includes(addon) ? "ok" : "sem-addon";
 }
 /** O aviso para a conta sem o add-on: o pagamento abre no navegador e o app libera sozinho quando ele chega. */
-export const SEM_ADDON_COMPARTILHADO = "Esta conta ainda não tem o Claude Code Compartilhado. A página de pagamento abriu no seu navegador: assim que o pagamento for confirmado, o app libera sozinho. Para entrar com outra conta, use Sair no menu da conta.";
+export const SEM_ADDON_COMPARTILHADO = "Esta conta ainda não tem o Claude Code Compartilhado. A página de pagamento abriu no seu navegador: assim que o pagamento for confirmado, o app libera sozinho. Fechou a página sem pagar? Use o botão abaixo. Para entrar com outra conta, use Sair no menu da conta.";
+/**
+ * O cartão de assinatura do seletor para a conta sem o add-on do app (no lugar do aviso em texto). O preço tem de ser
+ * o do catálogo de produção da conta-api (ABACATEPAY_ADDONS em conta-api/wrangler.toml): o teste confere os dois.
+ */
+export interface OfertaDoApp { nome: string; titulo: string; centavos: number; itens: readonly string[] }
+export const OFERTAS_DOS_APPS: Readonly<Record<string, OfertaDoApp>> = {
+  "meu-bot-compartilhado": {
+    nome: "Claude Code Compartilhado",
+    titulo: "Seu Claude Code pronto na nuvem",
+    centavos: 24900,
+    itens: [
+      "Abre direto numa máquina na nuvem: nada para instalar nem configurar",
+      "O Claude Code já responde, pela conta do administrador",
+      "Você pode incluir as suas contas do Claude como reserva",
+      "Cartão ou Pix, e o app libera sozinho quando o pagamento chega",
+    ],
+  },
+};
+export const precoPorMes = (centavos: number): string => `R$ ${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: centavos % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
+/** O cartão como o seletor o recebe: só para a conta sem o add-on, e para um add-on com oferta; null = sem cartão. */
+export interface OfertaNaTela { nome: string; titulo: string; preco: string; itens: string[] }
+export function ofertaDoAcesso(addon: string | null, acesso: AcessoDoApp): OfertaNaTela | null {
+  const o = addon === null || acesso !== "sem-addon" ? undefined : OFERTAS_DOS_APPS[addon];
+  return o === undefined ? null : { nome: o.nome, titulo: o.titulo, preco: precoPorMes(o.centavos), itens: [...o.itens] };
+}
+/** Reabrir o pagamento pelo botão do cartão: só com a conta sem o add-on; o motivo da recusa, senão. */
+export const recusaReabrirPagamento = (addon: string | null, acesso: AcessoDoApp): string | null =>
+  addon === null || acesso !== "sem-addon" ? "esta conta já tem acesso; não há o que pagar" : null;
 /** O aviso quando o pagamento não abriu: o motivo e o outro caminho. */
 export const pagamentoNaoAbriu = (erro: string): string => `Esta conta ainda não tem o Claude Code Compartilhado, e não consegui abrir a página de pagamento (${erro}). Feche e abra o app para tentar de novo, ou assine pelo console.`;
 /**

@@ -33,7 +33,7 @@ export const SHARED_CHANNELS = [
   "controle-remoto:status", "controle-remoto:ligar", "controle-remoto:execucao", "controle-remoto:porta", "controle-remoto:regenerar", "controle-remoto:instalar", "controle-remoto:remover",
   // seletor
   "picker:list", "picker:plans", "picker:locais", "picker:probe", "picker:choose", "picker:use-port", "picker:shortcut", "picker:relief-shortcut", "picker:relieve",
-  "picker:open-grokbot-reset", "picker:open-url", "picker:tailscale-credential", "picker:cancel",
+  "picker:open-grokbot-reset", "picker:open-url", "picker:abrir-pagamento", "picker:tailscale-credential", "picker:cancel",
   // ⇅ "sincronizar ssh" mexe no ~/.ssh/config deste Mac, não na máquina de ninguém: o admin também o tem.
   "picker:sync-ssh",
   // alívio do Grok Bot (relief.ts registra sozinho)

@@ -20,6 +20,15 @@
     </div>
     <p class="sub">Cada bot abre na sua própria janela.<span class="so-avancado"> ↑↓ escolhe · Enter abre · Esc fecha</span></p>
     <p id="pk-error" class="error" hidden></p>
+    <section id="pk-pagar" class="pagar" hidden aria-labelledby="pk-pagar-titulo">
+      <p class="pagar-selo" id="pk-pagar-nome"></p>
+      <h2 class="pagar-titulo" id="pk-pagar-titulo"></h2>
+      <p class="pagar-preco"><strong id="pk-pagar-preco"></strong> <span>por mês</span></p>
+      <ul class="pagar-itens" id="pk-pagar-itens"></ul>
+      <button type="button" id="pk-pagar-btn" class="btn btn-primary pagar-btn">Assinar agora</button>
+      <p class="pagar-espera" id="pk-pagar-espera"><span class="pagar-pulso" aria-hidden="true"></span>Assim que o pagamento for confirmado, o app libera sozinho.</p>
+      <p class="pagar-nota">A página de pagamento abre no navegador. Fechou sem pagar? O botão abre de novo. Para entrar com outra conta, use Sair no menu da conta.</p>
+    </section>
   </header>
   <div id="pk-tipos" class="pk-tipos" role="tablist" aria-label="Tipo de máquina" hidden>
     <button type="button" data-tipo="pessoa" role="tab">Usuário</button>

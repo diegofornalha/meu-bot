@@ -16,6 +16,24 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const listEl = $<HTMLUListElement>("pk-list");
 const filterEl = $<HTMLInputElement>("pk-filter");
 const errorEl = $<HTMLParagraphElement>("pk-error");
+// "Abrir o pagamento": reabre o checkout do add-on se a pessoa fechou a página sem pagar.
+const pagarEl = $<HTMLElement>("pk-pagar"), pagarBtn = $<HTMLButtonElement>("pk-pagar-btn");
+function pintarOferta(o: { nome: string; titulo: string; preco: string; itens: string[] } | null): void {
+  pagarEl.hidden = o === null;
+  if (o === null) return;
+  $<HTMLElement>("pk-pagar-nome").textContent = o.nome;
+  $<HTMLElement>("pk-pagar-titulo").textContent = o.titulo;
+  $<HTMLElement>("pk-pagar-preco").textContent = o.preco;
+  const ul = $<HTMLUListElement>("pk-pagar-itens");
+  ul.replaceChildren(...o.itens.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
+}
+pagarBtn.addEventListener("click", () => {
+  pagarBtn.disabled = true;
+  void window.picker.abrirPagamento()
+    .then(() => { pagarBtn.textContent = "Pagamento aberto no navegador ✓"; })
+    .catch((err: unknown) => { errorEl.hidden = false; errorEl.textContent = `Não consegui abrir o pagamento: ${ipcErrorText(err)}`; })
+    .finally(() => { setTimeout(() => { pagarBtn.disabled = false; pagarBtn.textContent = "Assinar agora"; }, 4000); });
+});
 const detailEl = $<HTMLElement>("pk-detail");
 const statusEl = $<HTMLParagraphElement>("pk-status");
 const installBtn = $<HTMLButtonElement>("pk-install");
@@ -688,6 +706,12 @@ function init(payload: PickerInit, keepSelected: string | null = null): void {
   pintarInsta(payload.instagramavel);
   errorEl.hidden = payload.error === null;
   errorEl.textContent = payload.error ?? "";
+  pintarOferta(payload.oferta);
+  // Com um erro na tela (o pagamento não abriu), a linha "esperando o pagamento" sai: as duas se contradiriam.
+  $<HTMLElement>("pk-pagar-espera").hidden = payload.error !== null;
+  // App de máquina fixa: sem busca nem lista (há uma máquina só, e ela abre sozinha quando o acesso está pronto).
+  filterEl.hidden = payload.semLista;
+  listEl.hidden = payload.semLista;
   pintarTipos();
   buildRows();
   void window.picker.locais().then((ls) => { let mudou = false; for (const h of ls) if (!locais.has(h)) { locais.add(h); mudou = true; } if (mudou) { pintarTipos(); applyFilter(); } }).catch(() => { /* sem a lista: fica pela sondagem */ });

@@ -113,6 +113,7 @@ test("acessoDoApp: o compartilhado (teste e produção) abre para super admin ou
   assert.deepEqual([sup, pessoa, null].map((c) => acessoDoApp(comum, c)), ["ok", "ok", "ok"]);
   assert.equal(avisoDoAcesso("sem-addon"), SEM_ADDON_COMPARTILHADO);
   assert.match(SEM_ADDON_COMPARTILHADO, /página de pagamento abriu no seu navegador/);
+  assert.match(SEM_ADDON_COMPARTILHADO, /Fechou a página sem pagar\? Use o botão abaixo/, "o aviso aponta o botão que reabre o pagamento");
   assert.equal(avisoDoAcesso("sem-papel"), SEM_PAPEL_GESTAO);
   assert.equal(avisoDoAcesso("ok"), null); assert.equal(avisoDoAcesso("sem-conta"), null);
 });
@@ -129,4 +130,30 @@ test("passoDoPagamento: abre o checkout uma vez por espera, espera, destrava qua
   assert.deepEqual(p("ok", nada), { abrirCheckout: false, esperar: false, parar: false, abrirMaquina: false }, "conta com o add-on, sem espera: nada");
   assert.deepEqual(p("sem-addon", nada, true, false), { abrirCheckout: false, esperar: false, parar: false, abrirMaquina: false }, "app sem add-on próprio: nunca abre checkout");
   assert.match(pagamentoNaoAbriu("sem internet"), /não consegui abrir a página de pagamento \(sem internet\)/);
+});
+
+test("cartão de assinatura: aparece e reabre o pagamento só com a conta sem o add-on do app", () => {
+  const { ofertaDoAcesso, recusaReabrirPagamento } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+  const o = ofertaDoAcesso("meu-bot-compartilhado", "sem-addon");
+  assert.deepEqual([o.nome, o.preco, o.itens.length], ["Claude Code Compartilhado", "R$ 249", 4]);
+  for (const a of ["ok", "sem-conta", "sem-papel"]) assert.equal(ofertaDoAcesso("meu-bot-compartilhado", a), null, a);
+  assert.equal(ofertaDoAcesso(null, "sem-addon"), null, "app sem add-on");
+  assert.equal(ofertaDoAcesso("meu-bot-outro", "sem-addon"), null, "add-on sem oferta: sem cartão");
+  assert.equal(recusaReabrirPagamento("meu-bot-compartilhado", "sem-addon"), null);
+  assert.match(recusaReabrirPagamento("meu-bot-compartilhado", "ok"), /já tem acesso/);
+  assert.match(recusaReabrirPagamento(null, "sem-addon"), /já tem acesso/);
+});
+
+test("cartão de assinatura: o preço do app é o do catálogo de produção da conta-api", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { OFERTAS_DOS_APPS, precoPorMes } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+  const toml = await readFile(new URL("../../conta-api/wrangler.toml", import.meta.url), "utf8");
+  const prod = JSON.parse(/^ABACATEPAY_ADDONS = '(.*)'$/m.exec(toml)[1]);
+  for (const [addon, o] of Object.entries(OFERTAS_DOS_APPS)) {
+    assert.ok(prod[addon], `${addon} à venda em produção`);
+    assert.equal(o.centavos, prod[addon].centavos, `${addon}: o preço do cartão é o do catálogo`);
+    assert.equal(o.nome, prod[addon].rotulo);
+  }
+  assert.equal(precoPorMes(24900), "R$ 249");
+  assert.equal(precoPorMes(9790), "R$ 97,90");
 });
