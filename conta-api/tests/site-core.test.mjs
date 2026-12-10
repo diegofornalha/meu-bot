@@ -380,15 +380,18 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   // pelo Google. Nada do texto antigo ("numa página só, a de Módulos", "em construção") e nada de preço.
   const ct = await pedir("producao", "/meu-bot-compartilhado-staging");
   for (const [nome, corpo] of [["estável", c.corpo], ["de teste", ct.corpo]]) {
-    for (const t of ["abre direto numa <strong>máquina compartilhada na nuvem</strong>", "Você não configura servidor nem escolhe máquina", "conta padrão do administrador", "entram como reserva", "Mais contas do Claude", "uma assinatura mensal, sem teste grátis", "libera sozinha depois do pagamento", "Ela ainda não está aberta ao público", "Entre com a sua conta Google", "Uma conta Google, para entrar."]) assert.ok(corpo.includes(t), `CCC ${nome}: falta "${t}"`);
+    for (const t of ["abre direto numa <strong>máquina compartilhada na nuvem</strong>", "Você não configura servidor nem escolhe máquina", "conta padrão do administrador", "entram como reserva", "Mais contas do Claude", "uma assinatura mensal, sem teste grátis", "libera sozinha depois do pagamento", "Entre com a sua conta Google", "Uma conta Google, para entrar."]) assert.ok(corpo.includes(t), `CCC ${nome}: falta "${t}"`);
     for (const velho of [/numa página só/, /página Módulos/, /[Ee]m construção/, /escolha a máquina/, /R\$/, /—/]) assert.ok(!velho.test(corpo.slice(corpo.indexOf("<h1>"), corpo.indexOf("<h2>Atualizações"))), `CCC ${nome}: sobrou ${velho}`);
     assert.ok(/<meta name="description" content="[^"]*máquina compartilhada na nuvem[^"]*">/.test(corpo), `CCC ${nome}: a descrição é a nova`);
   }
   // Sem release estável do app: a página não diz que ela existe. O texto manda à de teste, e a linha da versão (site.js)
   // mostra o data-vazio quando /download/<app>.json responde 503.
-  assert.ok(c.corpo.includes("Enquanto ela não sai, não há o que baixar aqui") && c.corpo.includes('data-vazio="A versão estável ainda não saiu." data-sem-versao-esconde="acao"') && c.corpo.includes('<p class="acao" id="acao" data-plataformas>'));
+  assert.ok(c.corpo.includes("que sai junto com cada versão estável do meu-bot") && c.corpo.includes('data-vazio="A versão estável ainda não saiu." data-sem-versao-esconde="acao"') && c.corpo.includes('<p class="acao" id="acao" data-plataformas>'));
   assert.ok(v.corpo.includes('data-vazio="A versão estável ainda não saiu: por enquanto, baixe a versão de teste."') && !v.corpo.includes("data-sem-versao-esconde"), "o Vídeos segue como era");
-  assert.ok(c.corpo.includes("<strong>Assinatura em fase de teste.</strong>") && ct.corpo.includes("<strong>Versão de teste, com a assinatura ainda em fase de teste.</strong>"));
+  assert.ok(!c.corpo.includes("fase de teste") && !c.corpo.includes("não está aberta ao público"), "à venda em produção: a página estável não diz mais que a assinatura é de teste");
+  assert.ok(c.corpo.includes('href="/marketplace/claude-code-compartilhado"'));
+  assert.ok(ct.corpo.includes("<strong>Versão de teste, com a assinatura ainda em fase de teste.</strong>"));
+  assert.ok(ct.corpo.includes("Ela ainda não está aberta ao público"), "a página de teste segue dizendo que a venda é de teste");
   // O modelo sozinho não é página, e app que não está na lista cai na 404 do site.
   for (const c of ["/site/app.html", "/meu-bot-inexistente"]) assert.equal((await pedir("producao", c)).status, 404, c);
   // O evento do botão é próprio: não conta como download do meu-bot.

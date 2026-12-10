@@ -92,7 +92,9 @@ ABACATEPAY_PRODUTO_PRIMEIRO_MES = "prod_jearg2BKPJeNN4embfSfdM5S"
 ABACATEPAY_PRECO_CENTAVOS = "9700"
 ABACATEPAY_METODOS = "CARD,PIX"
 # Apps vendidos à parte (lerAddons, src/pagamento-core.ts): produto "meu-bot Finanças mensal" (R$ 997, mensal).
-ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_0nZWGHEd334ZBsBbmzbpxB1y","centavos":99700,"rotulo":"Finanças"},"meu-bot-diego":{"produto":"prod_SJJ64CXEJdhWf0PYU11EJRp1","centavos":99700,"rotulo":"Módulos do Diego"}}'
+# Claude Code Compartilhado ("meu-bot Claude Code Compartilhado mensal", R$ 249, assinatura mensal): produto de produção
+# criado em 10 dez 2026, à venda aqui desde então, por decisão do dono.
+ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_0nZWGHEd334ZBsBbmzbpxB1y","centavos":99700,"rotulo":"Finanças"},"meu-bot-diego":{"produto":"prod_SJJ64CXEJdhWf0PYU11EJRp1","centavos":99700,"rotulo":"Módulos do Diego"},"meu-bot-compartilhado":{"produto":"prod_G0KxwSafxuUZFyh5M55DbpGF","centavos":24900,"rotulo":"Claude Code Compartilhado"}}'
 # Unidades extras vendidas à parte, uma por assinatura (lerExtras): hoje a máquina extra, que soma 1 ao limite de
 # máquinas da conta enquanto está paga. Formato: '{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}'.
 # VAZIO = não se vende (o console não mostra o painel "Máquinas"). Produto "meu-bot Máquina extra mensal" (R$ 97,

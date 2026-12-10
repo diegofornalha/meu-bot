@@ -31,7 +31,6 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  * add-ons); `chave` = var preenchida só no ambiente `so` (no outro, vazia). Cada uma só vale na forma descrita: outra diferença na mesma chave reprova.
  */
 const TEMPORARIAS = [
-  { addon: "meu-bot-compartilhado", so: "staging", ate: "2027-01-31", motivo: "o Claude Code Compartilhado está na compra de teste no staging; o produto de produção já existe (prod_G0KxwSafxuUZFyh5M55DbpGF)", decidir: "ponha o add-on em [vars] com o produto de produção, tire-o do staging, ou renove a validade aqui com o motivo" },
   { addon: "meu-bot-video", so: "staging", ate: "2026-12-31", motivo: "o Vídeos (app meu-bot-video-staging) está em teste; o produto de produção ainda não foi criado na AbacatePay", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" },
 ];
 

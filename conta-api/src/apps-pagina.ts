@@ -26,8 +26,8 @@ export interface TextoDoApp {
 const MAC = "Um Mac com chip Apple (M1 ou mais novo). Mac Intel ainda não.";
 const ABRIR = (nome: string): string => `<strong>Abra o ${nome}.</strong> O app é assinado com Developer ID e notarizado pela Apple: o macOS confere e abre.`;
 
-// O Claude Code Compartilhado (CCC): o que o app é vale igual na página do estável e na do de teste. Sem preço (a venda
-// ainda não está aberta) e sem prometer o que não existe: a assinatura é dita "em fase de teste".
+// O Claude Code Compartilhado (CCC): o que o app é vale igual na página do estável e na do de teste. Sem preço aqui (o
+// preço é o do Marketplace, que tem um dono só: o catálogo do ambiente). À venda em produção desde 10 dez 2026.
 const CCC_RESUMO = "o Claude Code Compartilhado (CCC), o meu-bot que abre direto numa máquina compartilhada na nuvem, com o Claude Code já respondendo.";
 const CCC_INTRO: readonly string[] = [
   "O meu-bot-compartilhado é o <strong>Claude Code Compartilhado (CCC)</strong>: o meu-bot, com a lateral, os tutoriais e a conversa, que abre direto numa <strong>máquina compartilhada na nuvem</strong>. Você não configura servidor nem escolhe máquina.",
@@ -96,9 +96,8 @@ export const TEXTOS_DOS_APPS: Readonly<Record<string, TextoDoApp>> = {
     h1: "Baixar o meu-bot-compartilhado",
     intro: [
       ...CCC_INTRO,
-      "Esta é a página da <strong>versão estável</strong>, que sai junto com cada versão estável do meu-bot. Enquanto ela não sai, não há o que baixar aqui: o botão aparece nesta página no dia em que sair.",
+      "Esta é a página da <strong>versão estável</strong>, que sai junto com cada versão estável do meu-bot. A assinatura também pode ser feita no <a href=\"/marketplace/claude-code-compartilhado\">Marketplace</a>.",
     ],
-    aviso: `<strong>Assinatura em fase de teste.</strong> ${CCC_AVISO}`,
     foraDoGoogle: true,
     precisa: CCC_PRECISA,
     instalar: [
