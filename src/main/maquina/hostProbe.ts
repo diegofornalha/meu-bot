@@ -15,7 +15,7 @@ import { hermesPausaPluginSh, lerPausaPlugin, versaoDoPluginYaml, type PausaPlug
 import { HERMES_PIPER_VOICE, HERMES_PY_SH, HERMES_RESTART_SH, HERMES_VENV_PY_SH, HERMES_VOZ_ID_SH, hermesAudioPatch, hermesAudioMarcaSh, hermesConfigSetSh, hermesPmExtraSh, hermesSttLigarSh, hermesVozLocalSh } from "../whatsapp/whatsapp-hermes-core";
 import { sshHostInfo } from "./sshConfig";
 import { scriptLocal } from "../whatsapp/whatsapp-local-core";
-import { passoLocalSh } from "../modulos/modulos-core";
+import { passoLocalSh, semCrSh } from "../modulos/modulos-core";
 import { STATUSLINE_SH } from "./statusline-probe-core";
 import { memDisponivelMb, swapMb } from "./medidas-local-core";
 import { spawn, spawnSync } from "node:child_process";
@@ -324,7 +324,9 @@ export async function enviarModulo(host: string, id: string, pastaLocal: string,
     if (mk.code !== 0) return { ok: false, log: [...lines, `falha ao preparar a pasta remota: ${lastLine(mk.stderr)}`] };
     const scp = await run("scp", ["-q", "-r", ...sshBase(host), "--", `${pastaLocal}/.`, `${host}:${stage}/`], 120_000);
     if (scp.code !== 0) return { ok: false, log: [...lines, `scp falhou: ${lastLine(scp.stderr)}`] };
-    r = await run("ssh", [...sshBase(host), "--", host, `cd ${stage} && ${comando} 2>&1`], 15 * 60_000, say);
+    // No Windows a cópia do repositório vem com CRLF (Git for Windows): o sh da máquina recusaria os scripts.
+    const semCr = process.platform === "win32" ? `${semCrSh(stage)} && ` : "";
+    r = await run("ssh", [...sshBase(host), "--", host, `${semCr}cd ${stage} && ${comando} 2>&1`], 15 * 60_000, say);
   }
   if (r.code !== 0) return { ok: false, log: [...lines, r.code === null ? "o instalador do módulo não terminou em 15 min" : `o instalador do módulo saiu com código ${r.code}`] };
   return { ok: true, log: lines };

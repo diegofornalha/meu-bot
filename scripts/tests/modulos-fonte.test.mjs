@@ -13,6 +13,7 @@ test("fonte dos módulos: URLs aceitas e recusadas (nada que o git leia como op�
   assert.equal(F.rotuloRepo("https://user:senha@github.com/a/b.git"), "a/b", "nunca mostra usuário e senha");
   assert.equal(F.rotuloRepo("git@gitlab.com:a/b.git"), "gitlab.com/a/b");
   assert.deepEqual(F.cloneArgs("https://x/y", "/d").slice(-3), ["--", "https://x/y", "/d"]);
+  assert.deepEqual(F.cloneArgs("https://x/y", "/d").slice(-5, -3), ["--config", "core.autocrlf=false"], "a cópia guarda o fim de linha do repositório (no Windows o git trocaria para CRLF)");
 });
 
 test("fonte dos módulos: resultado do git (rede antes de acesso) e estados", () => {

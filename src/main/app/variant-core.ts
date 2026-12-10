@@ -469,5 +469,6 @@ export function capsFor(variant: AppVariant, versao?: string, plataforma: NodeJS
   const tem = plataforma !== "win32";
   return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, paginaUnica: p.paginaUnica, soEsteMac: p.soEsteMac, maquinaFixa: p.maquinaFixa, tutoriais: p.tutoriais === null ? null : [...p.tutoriais], semPaginas: [...p.semPaginas], ponteLocal: p.ponteLocal && plataforma === "darwin", ponteLocalPedida: p.ponteLocal, addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
     hostLocal: tem, terminalLocal: tem, atalhosMesa: tem, agenteNavegador: tem && p.caps.navegador, controleRemoto: tem, telaComputador: tem && p.caps.chat, semaforoNaBarra: tem, teclaCmd: tem,
-    hostWsl: !tem && p.caps.install };
+    // O app de máquina fixa (o Compartilhado) abre direto na máquina remota: no Windows não há Linux local a preparar.
+    hostWsl: !tem && p.caps.install && p.maquinaFixa === null };
 }

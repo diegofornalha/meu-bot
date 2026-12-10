@@ -333,6 +333,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const box = el("div", "modulo-config");
     const gwOk = m.gateways.length === 0 || (l.gateway !== null && m.gateways.includes(l.gateway));
     const avisos: string[] = [...m.requisitos];
+    if (m.indisponivel !== null) avisos.unshift(m.indisponivel);
     if (!gwOk) avisos.unshift(`Precisa do WhatsApp pelo ${m.gateways.join(" ou ")}; esta máquina usa ${l.gateway ?? "nenhum"}.`);
     if (avisos.length > 0) { const ul = el("ul", "admin-health"); for (const a of avisos) ul.append(el("li", "", a)); box.append(ul); }
     // Chaves: campo de senha; o que já tem valor aparece como "preenchida" (o valor nunca volta da máquina).
@@ -375,13 +376,13 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const a = el("div", "admin-actions");
     if (ocupado === m.id) a.append(carregando(m.estado.ligado ? "Trabalhando na máquina…" : "Ligando na máquina…"));
     else if (m.estado.ligado) {
-      if (m.desatualizado) a.append(btn("Atualizar", "btn-primary", () => { void acao(m.id, () => deps.api.modulosLigar(m.id)); }, !l.liberado || l.erroMaquina !== null));
+      if (m.desatualizado) a.append(btn("Atualizar", "btn-primary", () => { void acao(m.id, () => deps.api.modulosLigar(m.id)); }, !l.liberado || l.erroMaquina !== null || m.indisponivel !== null));
       // O armConfirm é o clique: chamado ao desenhar, o botão nascia em "Confirmar desligar?" e o clique não fazia nada.
       const d = btn("Desligar", "btn-ghost", () => { deps.armConfirm(d, "Confirmar desligar?", () => { void acao(m.id, () => deps.api.modulosDesligar(m.id)); }); }, l.erroMaquina !== null);
       a.append(d);
     } else {
       const faltam = m.credenciais.filter((cr) => !m.estado.preenchidas.includes(cr.chave));
-      a.append(btn("Ligar", "btn-primary", () => { void acao(m.id, () => deps.api.modulosLigar(m.id)); }, !l.liberado || l.erroMaquina !== null || !gwOk || faltam.length > 0));
+      a.append(btn("Ligar", "btn-primary", () => { void acao(m.id, () => deps.api.modulosLigar(m.id)); }, !l.liberado || l.erroMaquina !== null || !gwOk || faltam.length > 0 || m.indisponivel !== null));
       if (faltam.length > 0) a.append(el("span", "hint", `Falta: ${faltam.map((x) => x.rotulo).join(", ")}`));
     }
     box.append(a);

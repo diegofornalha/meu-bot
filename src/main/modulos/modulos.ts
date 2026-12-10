@@ -24,7 +24,7 @@ import { idDaPlanilha } from "../google/planilha-core";
 import { fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, origemForward, paginaStatusSh, parsePaginaStatus, particaoModulo, tokenSh, urlPagina } from "./modulos-pagina-core";
 import { ensureForwardExtra } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
-import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, lerTeste, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
+import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
 import { type SaidaGit, ambienteGit, appTemModulos, cloneArgs, commitArgs, estadoDepois, lerResultado, montarFonte, parseFonteGravada, produtosDeModulos, pullArgs, repoEfetivo, repoPadrao } from "./modulos-fonte-core";
 
 /** Onde o app guarda os repositórios de módulos baixados: uma pasta por produto e, ao lado, o <produto>.json da origem. */
@@ -195,7 +195,7 @@ export async function listarModulos(host: string): Promise<ModulosLista[]> {
     avisos,
     modulos: modulos.map((m) => {
       const e = estado[m.id] ?? SEM_ESTADO;
-      return { ...m, estado: e, desatualizado: desatualizado(e.versao, m.versao), teste: testeDe(host, m.id) };
+      return { ...m, estado: e, desatualizado: desatualizado(e.versao, m.versao), teste: testeDe(host, m.id), indisponivel: indisponivelAqui(m, { tem: caps().ponteLocal, pedida: caps().ponteLocalPedida }) };
     }),
   }));
 }
@@ -257,6 +257,7 @@ export async function ligarModulo(host: string, id: string, onLine?: (l: string)
   if (lista === undefined) return { ok: false, log: [`módulo desconhecido: ${id}`] };
   if (lista.erroMaquina !== null) return { ok: false, log: [lista.erroMaquina] };
   const v = lista.modulos.find((x) => x.id === id);
+  if (v?.indisponivel != null) return { ok: false, log: [v.indisponivel] };
   if (m.gateways.length > 0 && (lista.gateway === null || !m.gateways.includes(lista.gateway))) return { ok: false, log: [`este módulo precisa do WhatsApp pelo ${m.gateways.join(" ou ")}; a máquina usa ${lista.gateway ?? "nenhum"}`] };
   const faltam = m.credenciais.filter((c) => !(v?.estado.preenchidas ?? []).includes(c.chave));
   if (faltam.length > 0) return { ok: false, log: [`preencha antes: ${faltam.map((c) => c.rotulo).join(", ")}`] };
@@ -307,7 +308,7 @@ export async function atualizarModulos(host: string, log: (l: string) => void): 
   for (const lista of await atualizarFontes(host)) {
     if (!lista.fonte.visiveis) { log(`[modulos] ${host}: ${lista.produto}: ${lista.fonte.mensagem || "módulos ainda não baixados"}`); continue; }
     if (!lista.liberado || lista.erroMaquina !== null) continue;
-    for (const m of lista.modulos.filter((x) => x.estado.ligado && x.desatualizado)) {
+    for (const m of lista.modulos.filter((x) => x.estado.ligado && x.desatualizado && x.indisponivel === null)) {
       log(`[modulos] ${host}: ${m.id} ${m.estado.versao ?? "?"} → ${m.versao}; atualizando`);
       const r = await ligarModulo(host, m.id);
       log(`[modulos] ${host}: ${m.id} ${r.ok ? "atualizado" : `falhou: ${r.log.at(-1) ?? "?"}`}`);

@@ -59,11 +59,12 @@ test("capsFor: no Windows as capacidades do macOS ficam desligadas, o Este Windo
   for (const p of PRODUTOS) {
     const mac = capsFor(p.variant, "1.0.0", "darwin"), win = capsFor(p.variant, "1.0.0", "win32");
     for (const k of CAPS_DE_PLATAFORMA) assert.equal(win[k], false, `${p.variant}.${k}`);
-    assert.equal(win.hostWsl, p.caps.install, `${p.variant}.hostWsl`);
+    assert.equal(win.hostWsl, p.caps.install && p.maquinaFixa === null, `${p.variant}.hostWsl`);
     assert.deepEqual({ ...win, ...Object.fromEntries(daPlataforma.map((k) => [k, mac[k]])) }, mac, `${p.variant}: só as de plataforma mudam`);
   }
   assert.equal(capsFor("client-staging", "1.0.0", "win32").hostWsl, true, "o meu-bot-staging do Windows oferece o Este Windows");
   assert.equal(capsFor("admin", "1.0.0", "win32").hostWsl, false, "o admin não instala backend");
+  for (const p of PRODUTOS.filter((x) => x.maquinaFixa !== null)) assert.equal(capsFor(p.variant, "1.0.0", "win32").hostWsl, false, `${p.variant}: a máquina fixa dispensa o Este Windows`);
 });
 
 test("meu-bot traz as duas extensões e funde a pasta do antigo meu-bot-crm", () => {

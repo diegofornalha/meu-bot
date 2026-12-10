@@ -37,6 +37,12 @@ export interface Modulo {
   passos: ModuloPasso[];
   /** Página própria do módulo (um serviço web dele na máquina, aberto num <webview> isolado); null = não tem. */
   pagina: ModuloPagina | null;
+  /**
+   * O módulo trabalha pela ponte "Este computador" (o agente da máquina remota mexendo numa pasta do computador da
+   * pessoa). Onde o app não tem a ponte (no Windows, por enquanto), ele não liga: ligado, travaria o agente sem dar o
+   * caminho do computador.
+   */
+  precisaPonte: boolean;
 }
 
 /** A página do módulo: o rótulo da aba, a porta do serviço na máquina (só 127.0.0.1) e o caminho de entrada. */
@@ -67,7 +73,7 @@ export interface ModuloEstado {
   opcoes: Record<string, string | number | boolean>;
 }
 
-export interface ModuloVista extends Modulo { estado: ModuloEstado; desatualizado: boolean; /** null = nunca testado nesta máquina. */ teste: ModuloTeste | null }
+export interface ModuloVista extends Modulo { estado: ModuloEstado; desatualizado: boolean; /** null = nunca testado nesta máquina. */ teste: ModuloTeste | null; /** Por que não liga neste app (`indisponivelAqui`); null = liga. */ indisponivel: string | null }
 
 /** Os módulos de um produto (o app tem o fixo dele e os add-ons com módulos na licença da máquina: uma lista por produto). */
 export interface ModulosLista {
