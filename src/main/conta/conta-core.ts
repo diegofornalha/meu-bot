@@ -247,12 +247,21 @@ export const OFERTAS_DOS_APPS: Readonly<Record<string, OfertaDoApp>> = {
     itens: [
       "Abre direto numa máquina na nuvem: nada para instalar nem configurar",
       "O Claude Code já responde, pela conta do administrador",
-      "Inclua as suas contas do Claude como reserva",
+      "Você pode incluir as suas contas do Claude como reserva",
       "Cartão ou Pix, e o app libera sozinho quando o pagamento chega",
     ],
   },
 };
 export const precoPorMes = (centavos: number): string => `R$ ${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: centavos % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
+/** O cartão como o seletor o recebe: só para a conta sem o add-on, e para um add-on com oferta; null = sem cartão. */
+export interface OfertaNaTela { nome: string; titulo: string; preco: string; itens: string[] }
+export function ofertaDoAcesso(addon: string | null, acesso: AcessoDoApp): OfertaNaTela | null {
+  const o = addon === null || acesso !== "sem-addon" ? undefined : OFERTAS_DOS_APPS[addon];
+  return o === undefined ? null : { nome: o.nome, titulo: o.titulo, preco: precoPorMes(o.centavos), itens: [...o.itens] };
+}
+/** Reabrir o pagamento pelo botão do cartão: só com a conta sem o add-on; o motivo da recusa, senão. */
+export const recusaReabrirPagamento = (addon: string | null, acesso: AcessoDoApp): string | null =>
+  addon === null || acesso !== "sem-addon" ? "esta conta já tem acesso; não há o que pagar" : null;
 /** O aviso quando o pagamento não abriu: o motivo e o outro caminho. */
 export const pagamentoNaoAbriu = (erro: string): string => `Esta conta ainda não tem o Claude Code Compartilhado, e não consegui abrir a página de pagamento (${erro}). Feche e abra o app para tentar de novo, ou assine pelo console.`;
 /**

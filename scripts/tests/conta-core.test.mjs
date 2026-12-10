@@ -132,15 +132,16 @@ test("passoDoPagamento: abre o checkout uma vez por espera, espera, destrava qua
   assert.match(pagamentoNaoAbriu("sem internet"), /não consegui abrir a página de pagamento \(sem internet\)/);
 });
 
-test("seletor: o botão \"Abrir o pagamento\" existe, aparece só com a conta sem o add-on e chama o canal dele", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const html = await readFile(new URL("../../src/renderer/picker.html", import.meta.url), "utf8");
-  const r = await readFile(new URL("../../src/renderer/picker.ts", import.meta.url), "utf8");
-  const m = await readFile(new URL("../../src/main/maquina/picker.ts", import.meta.url), "utf8");
-  assert.match(html, /<section id="pk-pagar" class="pagar" hidden[\s\S]*id="pk-pagar-btn"[^>]*>Assinar agora<\/button>/);
-  assert.ok(r.includes("pintarOferta(payload.oferta);") && r.includes("window.picker.abrirPagamento()") && r.includes("filterEl.hidden = payload.semLista;"));
-  assert.ok(m.includes("oferta: ofertaAtual(),") && m.includes('acessoDoAppAtual() !== "sem-addon" ? undefined'));
-  assert.ok(m.includes('handleShared("picker:abrir-pagamento"') && m.includes('acessoDoAppAtual() !== "sem-addon") throw'), "o main recusa quem já tem acesso");
+test("cartão de assinatura: aparece e reabre o pagamento só com a conta sem o add-on do app", () => {
+  const { ofertaDoAcesso, recusaReabrirPagamento } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
+  const o = ofertaDoAcesso("meu-bot-compartilhado", "sem-addon");
+  assert.deepEqual([o.nome, o.preco, o.itens.length], ["Claude Code Compartilhado", "R$ 249", 4]);
+  for (const a of ["ok", "sem-conta", "sem-papel"]) assert.equal(ofertaDoAcesso("meu-bot-compartilhado", a), null, a);
+  assert.equal(ofertaDoAcesso(null, "sem-addon"), null, "app sem add-on");
+  assert.equal(ofertaDoAcesso("meu-bot-outro", "sem-addon"), null, "add-on sem oferta: sem cartão");
+  assert.equal(recusaReabrirPagamento("meu-bot-compartilhado", "sem-addon"), null);
+  assert.match(recusaReabrirPagamento("meu-bot-compartilhado", "ok"), /já tem acesso/);
+  assert.match(recusaReabrirPagamento(null, "sem-addon"), /já tem acesso/);
 });
 
 test("cartão de assinatura: o preço do app é o do catálogo de produção da conta-api", async () => {

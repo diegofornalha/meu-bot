@@ -13,7 +13,7 @@ import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { atualizarConta, contaEntrada, contaView, papelConfirmado } from "../conta/conta";
 import { assinarProduto } from "../modulos/modulos-assinar";
 import { pararAcessoFixa, vigiarAcessoFixa } from "./acesso-fixa";
-import { OFERTAS_DOS_APPS, precoPorMes, acessoDoApp, avisoDoAcesso, pagamentoNaoAbriu, papelParaGestao, passoDoPagamento, type ContaParaAcesso } from "../conta/conta-core";
+import { ofertaDoAcesso, recusaReabrirPagamento, type OfertaNaTela, acessoDoApp, avisoDoAcesso, pagamentoNaoAbriu, papelParaGestao, passoDoPagamento, type ContaParaAcesso } from "../conta/conta-core";
 import { readPlanoEmVigorSsh } from "../licenca/licenca-maquina";
 import { deveAtualizar, precisaAtualizarBackend } from "../atualizacao/updater-core";
 import { app, BrowserWindow, screen, shell } from "electron";
@@ -262,12 +262,8 @@ function vigiarPagamento(podeAbrirCheckout: boolean): void {
   }
   if (p.esperar) esperaDoPagamento = setInterval(() => { void atualizarConta().then(() => vigiarPagamento(false), () => undefined); }, ESPERA_DO_PAGAMENTO_MS);
 }
-/** O cartão de assinatura do seletor: só com a conta sem o add-on do app, e para um add-on com oferta (OFERTAS_DOS_APPS). */
-function ofertaAtual(): { nome: string; titulo: string; preco: string; itens: string[] } | null {
-  const addon = caps().addon;
-  const o = addon === null || acessoDoAppAtual() !== "sem-addon" ? undefined : OFERTAS_DOS_APPS[addon];
-  return o === undefined ? null : { nome: o.nome, titulo: o.titulo, preco: precoPorMes(o.centavos), itens: [...o.itens] };
-}
+/** O cartão de assinatura do seletor (ofertaDoAcesso, conta-core): só com a conta sem o add-on do app. */
+const ofertaAtual = (): OfertaNaTela | null => ofertaDoAcesso(caps().addon, acessoDoAppAtual());
 /** A lista fica vazia com o portão fechado; sem conta, só na gestão (nos outros o seletor é o do login, como sempre). */
 const listaFechada = (): boolean => { const a = acessoDoAppAtual(); return a !== "ok" && (a !== "sem-conta" || caps().supportAdmin); };
 /**
@@ -624,7 +620,8 @@ export function initPicker(src: PickerSource): void {
   handleShared("picker:abrir-pagamento", async (event) => {
     if (!fromPicker(event)) throw new Error("origem inválida");
     const addon = caps().addon;
-    if (addon === null || acessoDoAppAtual() !== "sem-addon") throw new Error("esta conta já tem acesso; não há o que pagar");
+    const recusa = recusaReabrirPagamento(addon, acessoDoAppAtual());
+    if (recusa !== null || addon === null) throw new Error(recusa ?? "sem add-on");
     const r = await assinarProduto(addon);
     if (!r.ok) throw new Error(r.erro);
     log(`[conta] pagamento de ${addon} reaberto pelo botão`);

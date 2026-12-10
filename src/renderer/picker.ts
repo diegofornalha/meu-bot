@@ -707,6 +707,8 @@ function init(payload: PickerInit, keepSelected: string | null = null): void {
   errorEl.hidden = payload.error === null;
   errorEl.textContent = payload.error ?? "";
   pintarOferta(payload.oferta);
+  // Com um erro na tela (o pagamento não abriu), a linha "esperando o pagamento" sai: as duas se contradiriam.
+  $<HTMLElement>("pk-pagar-espera").hidden = payload.error !== null;
   // App de máquina fixa: sem busca nem lista (há uma máquina só, e ela abre sozinha quando o acesso está pronto).
   filterEl.hidden = payload.semLista;
   listEl.hidden = payload.semLista;
