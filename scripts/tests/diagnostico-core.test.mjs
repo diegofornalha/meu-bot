@@ -72,3 +72,25 @@ test("a mesma falha repetida vira uma linha, a mais nova, com a contagem", () =>
   const d = montarDiagnostico({ ...base, log: ls });
   assert.deepEqual(d.erros, juntarRepetidas(ls));
 });
+
+test("diagnóstico: o MCP negado e o aviso de máquina adiado, como o app os escreve, não são erro; um ERRO de verdade é", async () => {
+  const req = createRequire(import.meta.url);
+  const { ehLinhaDeErro } = req("../../dist/main/conta/diagnostico-core.js");
+  const { linhaDoEvento } = req("../../dist/main/app/depuracao-core.js");
+  const { idComUmaTentativaAMais, linhaAvisoAdiado } = req("../../dist/main/licenca/licenca-conta-core.js");
+  const ev = { origem: "mcp", dono: null, rota: "/mcp", ok: false, ms: 1, resumo: "401: token inválido; copie o token em Configurações › Controle externo (MCP)" };
+  assert.match(linhaDoEvento({ ...ev, negado: true }), /^mcp \/mcp negado 1 ms: 401/);
+  assert.equal(ehLinhaDeErro(`2026-12-10T00:23:41.247Z [depuracao] ${linhaDoEvento({ ...ev, negado: true })}`), false);
+  assert.match(linhaDoEvento(ev), / ERRO 1 ms/);
+  assert.equal(ehLinhaDeErro(`2026-12-10T00:23:41.247Z [depuracao] ${linhaDoEvento(ev)}`), true, "sem o negado, continua erro");
+  assert.match(linhaDoEvento({ ...ev, ok: true, negado: true }), / ok 1 ms/, "ok vale mais que negado");
+  // O id da máquina: a segunda tentativa salva; duas falhas devolvem o erro, e a linha do log não é erro.
+  let n = 0, esperas = 0;
+  const falhaUma = () => (++n === 1 ? Promise.reject(new Error("sem resposta")) : Promise.resolve("id-1"));
+  assert.equal(await idComUmaTentativaAMais(falhaUma, async () => { esperas++; }), "id-1");
+  assert.equal(esperas, 1);
+  const r = await idComUmaTentativaAMais(() => Promise.reject(new Error("não consegui ler o identificador desta máquina (ela está no ar?)")), async () => {});
+  assert.ok(r instanceof Error);
+  assert.equal(ehLinhaDeErro(`2026-12-10T00:18:49.401Z [tunnel] [licenca] ${linhaAvisoAdiado("meu-box-compartilhado", r.message)}`), false);
+  assert.equal(await idComUmaTentativaAMais(() => Promise.resolve("id-2"), async () => { throw new Error("não devia esperar"); }), "id-2", "na primeira: sem espera");
+});

@@ -83,7 +83,8 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   if (!ok.ok) {
     if (ok.status === 405) res.setHeader("Allow", "POST");
     send(ok.status, erroRpc(null, -32000, ok.erro));
-    if (ok.status === 401 || ok.status === 403 || ok.status === 421) registrarAcao({ origem: "mcp", dono: null, rota: req.url ?? "/", corpo: {}, t0: Date.now(), erro: `${ok.status}: ${ok.erro}` });
+    // Um programa de fora com o token errado (ou de outra origem): o app recusou, como devia. No log é "negado", não ERRO.
+    if (ok.status === 401 || ok.status === 403 || ok.status === 421) registrarAcao({ origem: "mcp", dono: null, rota: req.url ?? "/", corpo: {}, t0: Date.now(), erro: `${ok.status}: ${ok.erro}`, negado: true });
     return;
   }
   const chunks: Buffer[] = []; let tamanho = 0;
