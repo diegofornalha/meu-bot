@@ -116,7 +116,7 @@ function publicar({ repo, pasta, produto, commitDerivado }, chave) {
   // Apple, e Mac e Windows nunca saem em versões diferentes.
   if (nomes.exe !== null) {
     step(`instalador Windows de ${produto.nome}`);
-    for (const passo of passosWindowsDoDerivado({ pasta, versao })) if (!rodar("node", passo)) throw new Error("o instalador do Windows falhou");
+    for (const passo of passosWindowsDoDerivado({ pasta, versao, estavel })) if (!rodar("node", passo)) throw new Error("o instalador do Windows falhou");
     if (!existsSync(join("out", nomes.exe))) throw new Error(`não achei out/${nomes.exe}`);
     assinar(join("out", nomes.exe), "do instalador Windows");
   }

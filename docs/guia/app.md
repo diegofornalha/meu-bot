@@ -471,8 +471,10 @@ desligado; chave `~/.ssh/<app>-wsl_ed25519`, known_hosts com a chave do sshd lid
 segundos); ele sai com o app. Com o app fechado o agente para (no Mac o launchd o mantém; no Windows fica para depois
 uma tarefa agendada).
 A atualização baixa o instalador novo, confere a assinatura e o roda em silêncio (`aplicarNoWindows`, `updater.ts`).
-O instalador ainda não tem Authenticode, por isso o Windows fica só no canal staging; a prova de saúde que promove o
-staging para estável continua sendo a do `meu-bot-staging` deste Mac.
+O instalador ainda não tem Authenticode (o SmartScreen avisa). Desde 9 dez 2026 o Windows sai nos dois canais: o
+`meu-bot` estável instala em `%LOCALAPPDATA%\Programs\meu-bot-estavel` (a `Programs\meu-bot` é do `meu-bot-staging`).
+A prova de saúde que promove o staging para estável continua sendo a do `meu-bot-staging` deste Mac; o Windows se
+prova pelo workflow, no modo de uma release (`-f release=vX.Y.Z`).
 
 Quem confere o Windows é o workflow "Windows" (`.github/workflows/windows.yml`, runner `windows-latest`, x64 de verdade,
 sem segredos), em todo PR e push na `main`: empacota com o mesmo `npm run dist:staging-win`, instala em silêncio

@@ -15,7 +15,7 @@ O padrão (decisão do usuário em 6 dez 2026) é **igual ao meu-bot**:
 | Repositório de módulos | `diegofornalha/meu-bot-<nome>` | `modulos.json` + uma pasta por módulo (instalar, desinstalar, testar, página) |
 | App derivado | `diegofornalha/meu-bot-<nome>-app` | só a ficha e os ícones; o código é o do core |
 | Dois apps | `meu-bot-<nome>-staging` e `meu-bot-<nome>` | teste e estável, instalados lado a lado |
-| Duas plataformas | Mac (arm64) e Windows (x64) | o de teste sai para as duas; o estável ainda só para Mac |
+| Duas plataformas | Mac (arm64) e Windows (x64) | os dois saem para as duas (o estável precisa do `assets/icon-estavel.ico` ao lado do `.icns`) |
 | Duas páginas no site | `agentesgrok.com/meu-bot-<nome>-staging` e `/meu-bot-<nome>` | em cada uma a pessoa escolhe Mac ou Windows |
 | Add-on | `meu-bot-<nome>` no catálogo | a licença que libera os módulos |
 

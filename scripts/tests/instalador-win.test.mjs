@@ -54,3 +54,16 @@ test("ico: cabeçalho, uma entrada por imagem e os PNGs nos offsets declarados",
     assert.deepEqual(ico.subarray(offset, offset + tamanho), img.png);
   }
 });
+
+test("Windows estável (9 dez 2026): o meu-bot sai para Windows com pasta própria, e o staging fica onde está", async () => {
+  const { pastaDoInstalador } = await import("../instalador-win.mjs");
+  const estavel = PRODUTOS.find((p) => p.nome === "meu-bot"), teste = PRODUTOS.find((p) => p.nome === "meu-bot-staging");
+  assert.equal(estavel.windows, true);
+  assert.equal(PRODUTOS.find((p) => p.nome === "meu-bot-inspector-staging").windows, false, "o inspector não herda o Windows do estável");
+  assert.equal(pastaDoInstalador(teste), null, "o staging segue em Programs\\meu-bot (quem já instalou atualiza no mesmo lugar)");
+  assert.equal(pastaDoInstalador(estavel), "meu-bot-estavel");
+  const c = configDoInstalador(estavel, "1.5.0", "out/x");
+  assert.equal(c.extraMetadata.name, "meu-bot-estavel");
+  assert.deepEqual([c.appId, c.productName, c.nsis.artifactName, c.win.icon], ["local.meu-bot", "meu-bot", "meu-bot-1.5.0-x64-setup.exe", "assets/icon.ico"]);
+  assert.equal(pastaDoInstalador({ variant: "derivado", nome: "meu-bot-compartilhado", canal: "estavel" }), "meu-bot-compartilhado", "o derivado usa o nome dele, nos dois canais");
+});

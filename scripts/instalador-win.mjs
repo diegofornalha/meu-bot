@@ -16,6 +16,14 @@ import { empacotado, exigeWindows, icoOf, produtoFromArgv, versaoFromArgv } from
 /** Nome do instalador de um app numa versão: o mesmo que a release publica e o atualizador procura. */
 export const nomeDoInstalador = (nome, versao) => `${nome}-${versao}-x64-setup.exe`;
 
+/**
+ * O nome da pasta de instalação, quando não é a de sempre ("meu-bot", o nome do pacote): o derivado usa o nome dele, e
+ * o meu-bot estável, "meu-bot-estavel", porque a pasta "meu-bot" já é do meu-bot-staging (a primeira a sair para
+ * Windows) e dois apps na mesma pasta se apagariam ao desinstalar um. Só muda a pasta: o instalador é feito do app já
+ * empacotado (prepackaged), então nome do app, dados (%APPDATA%\meu-bot) e appId continuam os mesmos.
+ */
+export const pastaDoInstalador = (produto) => (produto.variant === "derivado" ? produto.nome : produto.canal === "estavel" ? `${produto.nome}-estavel` : null);
+
 /** Configuração do electron-builder para o instalador de um produto; pura, para o teste conferir. */
 export function configDoInstalador(produto, versao, saida) {
   const ico = icoOf(produto);
@@ -24,7 +32,7 @@ export function configDoInstalador(produto, versao, saida) {
     productName: produto.nome,
     // A pasta de instalação (%LOCALAPPDATA%\Programs\<nome>) sai do nome do PACOTE, que é "meu-bot" para todo app da
     // tabela. Um derivado leva o nome dele, para não instalar por cima do app do core nem de outro derivado.
-    extraMetadata: { version: versao, ...(produto.variant === "derivado" ? { name: produto.nome } : {}) },
+    extraMetadata: { version: versao, ...(pastaDoInstalador(produto) === null ? {} : { name: pastaDoInstalador(produto) }) },
     directories: { output: saida },
     toolsets: { nsis: "1.2.1" },
     publish: null,

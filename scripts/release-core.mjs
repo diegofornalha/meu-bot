@@ -626,11 +626,15 @@ export function arquivosDoDerivado({ nome, versao, arch, windows }) {
   return { zip, dmg, exe, lista: [zip, `${zip}.sig`, dmg, ...(exe === null ? [] : [exe, `${exe}.sig`])] };
 }
 /** Os comandos (node …) que geram o instalador do Windows de um derivado, na ordem: empacotar, fuses, instalador. */
-export const passosWindowsDoDerivado = ({ pasta, versao }) => [
-  ["scripts/package.mjs", "--produto", pasta, "--versao", versao, "--plataforma", "win32"],
-  ["scripts/fuses.mjs", "--produto", pasta, "--plataforma", "win32"],
-  ["scripts/instalador-win.mjs", "--produto", pasta, "--versao", versao],
-];
+export const passosWindowsDoDerivado = ({ pasta, versao, estavel = false }) => {
+  // O estável empacota com a ficha estável (gerada do bloco "estavel"), como o Mac: sem o --canal, sairia o de teste.
+  const canal = estavel ? ["--canal", "estavel"] : [];
+  return [
+    ["scripts/package.mjs", "--produto", pasta, ...canal, "--versao", versao, "--plataforma", "win32"],
+    ["scripts/fuses.mjs", "--produto", pasta, ...canal, "--plataforma", "win32"],
+    ["scripts/instalador-win.mjs", "--produto", pasta, ...canal, "--versao", versao],
+  ];
+};
 
 /**
  * O que o agente faz depois de tentar a release dos derivados numa versão: `ok` = o script saiu 0 (tudo publicado ou

@@ -75,10 +75,19 @@ jobs:
           $saida = Join-Path $env:RUNNER_TEMP "fumaca"
           New-Item -ItemType Directory -Force -Path $saida | Out-Null
           "SAIDA=$saida" >> $env:GITHUB_ENV
-          # Onde o instalador põe o app hoje: a pasta leva o nome do pacote ("meu-bot", do package.json), não o do
-          # produto. Se isso mudar, o passo de instalar acha o .exe assim mesmo e avisa.
-          "EXE=$env:LOCALAPPDATA\Programs\meu-bot\$env:APP.exe" >> $env:GITHUB_ENV
-          "DADOS=$env:APPDATA\$env:APP" >> $env:GITHUB_ENV
+          # Release estável (vX.Y.Z, sem -staging): o meu-bot estável, que sai para Windows desde 9 dez 2026. O app, a
+          # variante e o alias do WSL mudam; a pasta é a própria dele (instalador-win.mjs, pastaDoInstalador).
+          $app = $env:APP; $pastaApp = "meu-bot"
+          if ($env:RELEASE -match '^v\d+\.\d+\.\d+$') {
+            $app = "meu-bot"; $pastaApp = "meu-bot-estavel"
+            "APP=meu-bot" >> $env:GITHUB_ENV
+            "VARIANTE=client" >> $env:GITHUB_ENV
+            "ALIAS_WSL=meu-bot-wsl" >> $env:GITHUB_ENV
+          }
+          # Onde o instalador põe o app: a pasta leva o nome do pacote ("meu-bot" no staging, "meu-bot-estavel" no
+          # estável), não o do produto. Se isso mudar, o passo de instalar acha o .exe assim mesmo e avisa.
+          "EXE=$env:LOCALAPPDATA\Programs\$pastaApp\$app.exe" >> $env:GITHUB_ENV
+          "DADOS=$env:APPDATA\$app" >> $env:GITHUB_ENV
           if ($env:RELEASE -ne "") {
             if ($env:RELEASE -notmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { Write-Error "release inválida: '$env:RELEASE' (ex.: v1.2.0-staging.8)"; exit 1 }
             $versao = $env:RELEASE.Substring(1)
@@ -91,7 +100,7 @@ jobs:
           "MODO=$modo" >> $env:GITHUB_ENV
           "modo=$modo" >> $env:GITHUB_OUTPUT
           $de = if ($modo -eq "release") { "instalador publicado na release ``$env:RELEASE``" } else { "código de ``$env:GITHUB_REF`` (``$($env:GITHUB_SHA.Substring(0,7))``)" }
-          "## meu-bot no Windows x64: $env:APP $versao`n`nDe onde veio o app: $de.`n" >> $env:GITHUB_STEP_SUMMARY
+          "## meu-bot no Windows x64: $app $versao`n`nDe onde veio o app: $de.`n" >> $env:GITHUB_STEP_SUMMARY
 
       # ── Do código: o mesmo empacotamento da release, agora num Windows ──
       - name: Dependências
