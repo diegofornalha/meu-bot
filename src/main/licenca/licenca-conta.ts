@@ -145,7 +145,12 @@ export async function avisarMaquinaVista(host: string, origem: "admin" | "conta"
   if (!remota(host) || origem === undefined || contaView().conta === null) return;
   if (!deveAvisarVista(vistaEm.get(host), origem, now)) return;
   vistaEm.set(host, { em: now, origem });
-  // Falhou: tenta de novo em 5 min, não a cada releitura da licença (cada tentativa é um SSH a mais).
-  try { if (!(await avisarMaquinaEmUso(await idDaMaquina(host), apelido(host), origem))) vistaEm.set(host, vistaDepoisDaFalha(origem, now)); }
+  // O id da máquina é lido por SSH logo que a janela abre, junto com o túnel e as sondas: às vezes o SSH não responde
+  // naquele segundo. Uma tentativa a mais depois de 5 s resolve quase sempre; se ainda não der, tenta de novo em 5 min
+  // (não a cada releitura da licença: cada tentativa é um SSH a mais). É um aviso de melhor esforço, que tenta de novo
+  // sozinho: o log diz "adiado", que não entra nos erros do diagnóstico.
+  const id = await idDaMaquina(host).catch(async () => { await new Promise((r) => setTimeout(r, 5_000)); return idDaMaquina(host); }).catch((e: unknown) => e instanceof Error ? e : new Error(String(e)));
+  if (id instanceof Error) { vistaEm.set(host, vistaDepoisDaFalha(origem, now)); log(`[licenca] ${host}: aviso de máquina em uso adiado para daqui a 5 min (${id.message})`); return; }
+  try { if (!(await avisarMaquinaEmUso(id, apelido(host), origem))) vistaEm.set(host, vistaDepoisDaFalha(origem, now)); }
   catch (e) { vistaEm.set(host, vistaDepoisDaFalha(origem, now)); log(`[licenca] ${host}: aviso de máquina em uso falhou (${e instanceof Error ? e.message : String(e)})`); }
 }

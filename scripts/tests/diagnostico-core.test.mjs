@@ -72,3 +72,11 @@ test("a mesma falha repetida vira uma linha, a mais nova, com a contagem", () =>
   const d = montarDiagnostico({ ...base, log: ls });
   assert.deepEqual(d.erros, juntarRepetidas(ls));
 });
+
+test("diagnóstico: o MCP negado e o aviso de máquina adiado não são erro do app", async () => {
+  const { createRequire } = await import("node:module");
+  const { ehLinhaDeErro } = createRequire(import.meta.url)("../../dist/main/conta/diagnostico-core.js");
+  assert.equal(ehLinhaDeErro("2026-12-10T00:23:41.247Z [depuracao] mcp /mcp negado 1 ms: 401: token inválido; copie o token em Configurações › Controle externo (MCP)"), false);
+  assert.equal(ehLinhaDeErro("2026-12-10T00:18:49.401Z [tunnel] [licenca] meu-box-compartilhado: aviso de máquina em uso adiado para daqui a 5 min (não consegui ler o identificador desta máquina (ela está no ar?))"), false);
+  assert.equal(ehLinhaDeErro("2026-12-10T00:23:41.247Z [depuracao] mcp /mcp ERRO 1 ms: 500: quebrou"), true, "erro de verdade continua erro");
+});

@@ -66,7 +66,7 @@ export function marcar(texto: string): void {
 /** Uma ação de fora: log sempre (resumo curto), salvo `semLog`; janela só com o modo ligado. */
 export function evento(e: Omit<EventoDepuracao, "em">, semLog = false): void {
   const ev: EventoDepuracao = { ...e, em: Date.now() };
-  if (!semLog) logLinha(`${ev.origem}${ev.dono !== null ? ` (${ev.dono})` : ""} ${ev.rota} ${ev.ok ? "ok" : "ERRO"}${ev.ms !== null ? ` ${ev.ms} ms` : ""}: ${ev.resumo.slice(0, 200)}`);
+  if (!semLog) logLinha(`${ev.origem}${ev.dono !== null ? ` (${ev.dono})` : ""} ${ev.rota} ${ev.ok ? "ok" : ev.negado === true ? "negado" : "ERRO"}${ev.ms !== null ? ` ${ev.ms} ms` : ""}: ${ev.resumo.slice(0, 200)}`);
   if (!modoDepuracao()) return;
   eventos.push(ev); podar();
   broadcast("depuracao:evento", ev);
@@ -76,10 +76,10 @@ export function evento(e: Omit<EventoDepuracao, "em">, semLog = false): void {
  * sai da rota + pedido + resposta (depuracao-core.ts); o detalhe é o pedido sem payload pesado. Sondas (/abas,
  * /status…) entram no fluxo uma vez a cada 30 s por rota; as outras vão só ao log.
  */
-export function registrarAcao(p: { origem: EventoDepuracao["origem"]; dono: { rotulo: string; origem: string } | null; rota: string; corpo: Corpo; t0: number; resultado?: unknown; erro?: string | null }): void {
+export function registrarAcao(p: { origem: EventoDepuracao["origem"]; dono: { rotulo: string; origem: string } | null; rota: string; corpo: Corpo; t0: number; resultado?: unknown; erro?: string | null; negado?: boolean }): void {
   const erro = p.erro ?? null;
   const resumo = resumoAcao(p.origem, p.rota, p.corpo, p.resultado, erro);
-  const ev: Omit<EventoDepuracao, "em"> = { origem: p.origem, dono: p.dono === null ? null : `${p.dono.rotulo} (${p.dono.origem})`, rota: p.rota, ok: erro === null, ms: Date.now() - p.t0, resumo, detalhe: detalheSeguro(p.rota, p.corpo) ?? undefined };
+  const ev: Omit<EventoDepuracao, "em"> = { origem: p.origem, dono: p.dono === null ? null : `${p.dono.rotulo} (${p.dono.origem})`, rota: p.rota, ok: erro === null, ms: Date.now() - p.t0, resumo, detalhe: detalheSeguro(p.rota, p.corpo) ?? undefined, ...(p.negado === true && erro !== null ? { negado: true as const } : {}) };
   // Onde a ação aconteceu na página (clicar, digitar): o cursor do agente vai até lá.
   const ponto = erro === null ? pontoDoResultado(p.resultado) : null;
   if (ponto !== null) ev.ponto = ponto;
