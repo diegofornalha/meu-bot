@@ -30,7 +30,7 @@ import { ativarExtensao, encerrarExtensao } from "./extensao/extensao";
 import { getBackendPort, getControleRemoto, guardarAntesDeVoltar } from "./app/settings";
 import { installAppMenu, refreshAppMenu } from "./app/menu";
 import { changeWindowZoom } from "./app/zoom";
-import { aberturaDoApp, abrirAppOuSeletor, abrirEsteMac, abrirMaquinaUnica, clientPickerSource, erroSemMaquinaFixa, hostPadraoAtual, initPicker, mostrarSeletorOuEsteMac, podeAbrirMaquina, seletorPodeAbrirAgora, showPicker } from "./maquina/picker";
+import { aberturaDoApp, abrirAppOuSeletor, abrirEsteMac, abrirMaquinaUnica, clientPickerSource, prepararMaquinaFixa, hostPadraoAtual, initPicker, mostrarSeletorOuEsteMac, podeAbrirMaquina, seletorPodeAbrirAgora, showPicker } from "./maquina/picker";
 import { rotuloDaMaquinaUnica } from "./maquina/so-este-mac-core";
 import { registerUsuariosMacIpc, showUsuariosMac } from "./usuarios-mac/usuarios-mac-janela";
 import { hostFromArgv, reliefHostFromArgv } from "./app/shortcuts";
@@ -91,7 +91,7 @@ function openFromArgs(argv: readonly string[]): void {
   const host = hostFromArgv(argv);
   const so = aberturaDoApp(host);
   if (so.destino === "login") { showPicker(); return; }
-  if (so.destino === "sem-maquina-fixa") { showPicker({ error: erroSemMaquinaFixa(so.host) }); return; }
+  if (so.destino === "sem-maquina-fixa") { showPicker({ error: prepararMaquinaFixa(so.host) }); return; }
   if (so.destino === "maquina-fixa") {
     if (so.ignorado !== null) log(`[abertura] app de máquina fixa: o atalho para "${so.ignorado}" abre "${so.host}"`);
     abrirMaquinaUnica(so.host, host === null ? "startup" : "shortcut");
