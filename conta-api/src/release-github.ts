@@ -176,8 +176,23 @@ export async function downloadWindowsDoApp(a: AppDoSite, buscar: typeof fetch = 
   const w = appDoWindows(a);
   if (w === null || w.windows === null) return null;
   try {
-    // O estável lê a release estável mais nova (/releases/latest), como o Mac: na lista, ela pode ficar atrás de 30 de teste.
-    if (w.canal === "estavel") { const r = await buscar(`https://api.github.com/repos/${w.repo}/releases/latest`, GH); return r.ok ? escolherWindows([await r.json()], w.windows) : null; }
+    if (w.canal === "estavel") {
+      // O estável lê a release estável mais nova (/releases/latest), como o Mac. GitHub fora: null, sem trocar de arquivo.
+      const r = await buscar(`https://api.github.com/repos/${w.repo}/releases/latest`, GH);
+      if (!r.ok && r.status !== 404) return null;
+      const d = r.ok ? escolherWindows([await r.json()], w.windows) : null;
+      if (d !== null) return d;
+      // A pessoa nunca fica sem arquivo (pedido do dono, 10 dez 2026): a estável mais nova saiu sem o Windows, ou ainda não
+      // há estável; vale a anterior que o tem e, sem nenhuma, o instalador do app de teste, como era antes. O `semTeste`
+      // (o compartilhado) nunca cai no de teste. A lista vem mais nova primeiro; o nome do estável não casa com o de teste.
+      const l = await buscar(`https://api.github.com/repos/${w.repo}/releases?per_page=100`, GH);
+      if (!l.ok) return null;
+      const lista: unknown = await l.json();
+      const anterior = escolherWindows(lista, w.windows);
+      if (anterior !== null) return anterior;
+      const teste = w.semTeste ? null : appDoSite(`${w.slug}-staging`);
+      return teste === null || teste.windows === null || teste.repo !== w.repo ? null : escolherWindows(lista, teste.windows);
+    }
     const r = await buscar(`https://api.github.com/repos/${w.repo}/releases?per_page=30`, GH);
     return r.ok ? escolherWindows(await r.json(), w.windows) : null;
   } catch { return null; }
