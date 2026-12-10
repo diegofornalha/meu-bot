@@ -324,19 +324,23 @@ test("precisaPonte: só liga onde o app tem o Este computador (no Windows não t
   assert.equal(sem.precisaPonte, false);
   assert.equal(com.precisaPonte, true);
   assert.equal(core.parseManifesto({ ...MANIFESTO, modulos: [{ ...base, precisaPonte: "sim" }] }).modulos[0].precisaPonte, false, "só true liga");
-  assert.equal(core.indisponivelAqui(sem, false), null);
-  assert.equal(core.indisponivelAqui(com, true), null);
-  assert.match(core.indisponivelAqui(com, false), /só existe no app do Mac/);
+  assert.equal(core.indisponivelAqui(sem, { tem: false, pedida: true }), null);
+  assert.equal(core.indisponivelAqui(com, { tem: true, pedida: true }), null);
+  assert.match(core.indisponivelAqui(com, { tem: false, pedida: true }), /só existe no app do Mac/, "a ficha pede a ponte: falta por ser Windows");
+  assert.equal(core.indisponivelAqui(com, { tem: false, pedida: false }), "Este módulo trabalha pelo Este computador, que este app não tem.");
 });
 
 test("semCrSh: tira o CR dos scripts copiados do Windows, sem mexer em binário", () => {
   const dir = mkdtempSync(join(tmpdir(), "semcr-"));
   writeFileSync(join(dir, "instalar.sh"), "#!/bin/sh\r\nset -eu\r\necho ok\r\n");
   writeFileSync(join(dir, "icone.png"), "a\r\nb");
+  writeFileSync(join(dir, "com espaço.md"), "x\r\n");
   const r = spawnSync("bash", ["-c", core.semCrSh(dir)], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(readFileSync(join(dir, "instalar.sh"), "utf8"), "#!/bin/sh\nset -eu\necho ok\n");
   assert.equal(readFileSync(join(dir, "icone.png"), "utf8"), "a\r\nb");
+  assert.equal(readFileSync(join(dir, "com espaço.md"), "utf8"), "x\n");
+  assert.equal(existsSync(join(dir, "instalar.sh.semcr")), false, "sem sobra");
   assert.equal(spawnSync("sh", [join(dir, "instalar.sh")], { encoding: "utf8" }).stdout, "ok\n");
   assert.ok(core.semCrSh("~/.meu-bot-install/modulo-claude-code").startsWith("find ~/.meu-bot-install/modulo-claude-code "));
   assert.throws(() => core.semCrSh("~/x; rm -rf /"), /inválida/);

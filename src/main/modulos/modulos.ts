@@ -195,7 +195,7 @@ export async function listarModulos(host: string): Promise<ModulosLista[]> {
     avisos,
     modulos: modulos.map((m) => {
       const e = estado[m.id] ?? SEM_ESTADO;
-      return { ...m, estado: e, desatualizado: desatualizado(e.versao, m.versao), teste: testeDe(host, m.id), indisponivel: indisponivelAqui(m, caps().ponteLocal) };
+      return { ...m, estado: e, desatualizado: desatualizado(e.versao, m.versao), teste: testeDe(host, m.id), indisponivel: indisponivelAqui(m, { tem: caps().ponteLocal, pedida: caps().ponteLocalPedida }) };
     }),
   }));
 }
