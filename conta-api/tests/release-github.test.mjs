@@ -177,3 +177,34 @@ test("a release mais nova é a de publicação mais recente, não a primeira da 
   // Rascunho mais novo continua fora.
   assert.equal(primeiroAsset([{ ...rel(12, "2026-12-07T00:00:00Z"), draft: true }, ...lista], app.re).versao, "1.4.0-staging.11");
 });
+
+test("Windows do estável nunca fica sem arquivo: a estável mais nova, senão a anterior com Windows, senão o de teste (menos o semTeste)", async () => {
+  const { appDoSite, downloadWindowsDoApp } = await import("../dist/release-github.js");
+  const a = (name) => ({ name, browser_download_url: `https://x/${name}`, size: 1 });
+  const lista = [
+    { published_at: "2026-12-10T02:00:00Z", prerelease: true, assets: [a("meu-bot-staging-1.5.0-staging.3-x64-setup.exe")] },
+    { published_at: "2026-12-09T23:32:44Z", assets: [a("meu-bot-1.4.0-arm64.dmg")] },
+    { published_at: "2026-11-20T00:00:00Z", assets: [a("meu-bot-1.3.0-x64-setup.exe")] },
+  ];
+  const github = (latest, rel = lista) => { const pedidos = []; return { pedidos, buscar: async (u) => { pedidos.push(String(u)); return String(u).endsWith("/latest") ? latest : new Response(JSON.stringify(rel), { status: 200 }); } }; };
+  const semExe = new Response(JSON.stringify({ assets: [a("meu-bot-1.4.0-arm64.dmg")] }), { status: 200 });
+  // A estável mais nova sem Windows: a anterior que tem.
+  assert.equal((await downloadWindowsDoApp(appDoSite("meu-bot"), github(semExe).buscar)).nome, "meu-bot-1.3.0-x64-setup.exe");
+  // Nenhuma estável com Windows: o de teste, como era antes.
+  const soTeste = [lista[0], lista[1]];
+  assert.equal((await downloadWindowsDoApp(appDoSite("meu-bot"), github(new Response(JSON.stringify({ assets: [] }), { status: 200 }), soTeste).buscar)).nome, "meu-bot-staging-1.5.0-staging.3-x64-setup.exe");
+  // Repositório ainda sem estável (latest 404): o mesmo caminho.
+  assert.equal((await downloadWindowsDoApp(appDoSite("meu-bot"), github(new Response("{}", { status: 404 }), soTeste).buscar)).nome, "meu-bot-staging-1.5.0-staging.3-x64-setup.exe");
+  // A estável com Windows: ela, sem ler a lista.
+  const ok = github(new Response(JSON.stringify({ assets: [a("meu-bot-1.5.0-x64-setup.exe")] }), { status: 200 }));
+  assert.equal((await downloadWindowsDoApp(appDoSite("meu-bot"), ok.buscar)).nome, "meu-bot-1.5.0-x64-setup.exe");
+  assert.equal(ok.pedidos.length, 1);
+  // GitHub fora: null, sem trocar a estável por outra coisa.
+  const fora = github(new Response("{}", { status: 403 }));
+  assert.equal(await downloadWindowsDoApp(appDoSite("meu-bot"), fora.buscar), null);
+  assert.equal(fora.pedidos.length, 1);
+  // O compartilhado nunca cai no de teste; a estável anterior com Windows vale.
+  const ccc = [{ prerelease: true, assets: [a("meu-bot-compartilhado-staging-1.5.0-staging.3-x64-setup.exe")] }];
+  assert.equal(await downloadWindowsDoApp(appDoSite("meu-bot-compartilhado"), github(new Response("{}", { status: 404 }), ccc).buscar), null);
+  assert.equal((await downloadWindowsDoApp(appDoSite("meu-bot-compartilhado"), github(new Response("{}", { status: 404 }), [...ccc, { assets: [a("meu-bot-compartilhado-1.4.0-x64-setup.exe")] }]).buscar)).nome, "meu-bot-compartilhado-1.4.0-x64-setup.exe");
+});

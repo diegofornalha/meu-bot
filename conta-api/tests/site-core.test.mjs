@@ -436,8 +436,8 @@ test("site: /download/<app>/windows manda ao instalador do Windows daquele app; 
       assert.equal(j.status, 200); assert.equal(JSON.parse(j.corpo).versao, "1.3.0-staging.6"); assert.equal(JSON.parse(j.corpo).sha256, "a".repeat(64));
       const r = await pedir(canal, "/download/meu-bot-staging/windows");
       assert.equal(r.status, 302); assert.equal(r.cabecalhos.location, url);
-      // O estável tem o Windows dele: sem o .exe estável na release, cai na lista de releases (nunca no de teste).
-      assert.equal((await pedir(canal, "/download/meu-bot/windows")).cabecalhos.location, "https://github.com/diegofornalha/meu-bot/releases");
+      // O estável sem o .exe estável em nenhuma release: o instalador do app de teste, como antes (a pessoa nunca fica sem arquivo).
+      assert.equal((await pedir(canal, "/download/meu-bot/windows")).cabecalhos.location, url);
     });
     await comGitHub(() => new Response("{}", { status: 404 }), async () => {
       assert.equal((await pedir(canal, "/download/meu-bot-staging/windows.json")).status, 503);
