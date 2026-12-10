@@ -115,6 +115,10 @@ test("arquivos da release de um derivado: zip e .sig; com windows, o instalador 
   for (const p of passos) assert.deepEqual(p.slice(1, 3), ["--produto", "/tmp/d"]);
   assert.ok(passos[0].includes("win32") && passos[1].includes("win32"));
   for (const i of [0, 2]) assert.equal(passos[i][passos[i].indexOf("--versao") + 1], base.versao);
+  assert.ok(passos.every((p) => !p.includes("--canal")), "o de teste empacota com a ficha do repositório");
+  // O estável: os três passos com --canal estavel, como o Mac (sem ele, sairia o instalador do app de teste).
+  const est = passosWindowsDoDerivado({ pasta: "/tmp/d", versao: "1.5.0", estavel: true });
+  for (const p of est) assert.deepEqual(p.slice(1, 5), ["--produto", "/tmp/d", "--canal", "estavel"]);
 });
 
 test("release estável de um derivado: versão X.Y.Z da tag do core, release mais nova do repositório, canal conferido", async () => {
@@ -133,4 +137,12 @@ test("release estável de um derivado: versão X.Y.Z da tag do core, release mai
   assert.equal(recusaDerivado(p, "diegofornalha/meu-bot-vendas-app", "estavel"), null);
   assert.match(recusaDerivado(p, "diegofornalha/meu-bot-vendas-app"), /é do canal estavel, e esta release é do canal staging/);
   assert.match(recusaDerivado({ ...p, canal: "staging" }, "diegofornalha/meu-bot-vendas-app", "estavel"), /é do canal staging, e esta release é do canal estavel/);
+});
+
+test("derivado que sai para Windows sem o .ico ao lado do .icns: recusado antes de empacotar, com o caminho", async () => {
+  const { recusaIcoDoWindows } = await import("../release-core.mjs");
+  const est = { nome: "meu-bot-compartilhado", windows: true, icone: "/tmp/d/assets/icon-estavel.icns" };
+  assert.equal(recusaIcoDoWindows(est, (f) => f === "/tmp/d/assets/icon-estavel.ico"), null);
+  assert.match(recusaIcoDoWindows(est, () => false), /falta \/tmp\/d\/assets\/icon-estavel\.ico para o instalador Windows de meu-bot-compartilhado/);
+  assert.equal(recusaIcoDoWindows({ ...est, windows: false }, () => false), null, "sem Windows, o .ico não é pedido");
 });

@@ -32,7 +32,7 @@ import { lerChavePrincipal } from "./chave-release.mjs";
 import { notarizar } from "./notarizar.mjs";
 // Lida do core compilado só na hora de usar: num worktree recém-criado o dist/ nasce mais abaixo, antes da primeira ficha.
 const fichaEstavelDe = (ficha) => createRequire(import.meta.url)("../dist/main/app/variant-core.js").fichaEstavelDe(ficha);
-import { argsReleaseDerivado, arquivosDoDerivado, passosWindowsDoDerivado, notasDoDerivado, parseDerivados, PASTA_DE_CODIGO, precisaDaChave, recusaCommitDoDerivado, recusaDerivado, recusaSemDeveloperId, versaoDasTags, versaoEstavelDasTags, versaoEstavelValida, versaoStagingValida } from "./release-core.mjs";
+import { argsReleaseDerivado, recusaIcoDoWindows, arquivosDoDerivado, passosWindowsDoDerivado, notasDoDerivado, parseDerivados, PASTA_DE_CODIGO, precisaDaChave, recusaCommitDoDerivado, recusaDerivado, recusaSemDeveloperId, versaoDasTags, versaoEstavelDasTags, versaoEstavelValida, versaoStagingValida } from "./release-core.mjs";
 
 const arg = (nome) => { const i = process.argv.indexOf(nome); return i >= 0 ? process.argv[i + 1] : undefined; };
 const conferir = process.argv.includes("--conferir");
@@ -89,7 +89,7 @@ function preparar({ repo, pasta, commit }) {
   const deTeste = lerFicha(pasta);
   if (estavel && fichaEstavelDe(deTeste.ficha) === null) { console.log(`  ${deTeste.nome} não tem app estável (sem o bloco "estavel" na ficha): pulado`); return null; }
   const produto = estavel ? lerFicha(pasta, "estavel") : deTeste;
-  const recusa = recusaDerivado(produto, repo, canal);
+  const recusa = recusaDerivado(produto, repo, canal) ?? recusaIcoDoWindows(produto, existsSync);
   if (recusa !== null) throw new Error(recusa);
   if (shOu("gh", ["release", "view", tag, "-R", repo, "--json", "tagName", "-q", ".tagName"]) === tag) { console.log(`  ${produto.nome} ${versao} já está em ${repo}: em dia`); return null; }
   console.log(`  ${conferir ? "publicaria" : "falta publicar"} ${produto.nome} ${versao} em ${repo} (ficha do commit ${commitDerivado.slice(0, 12)}, core ${commitCore})`);
@@ -116,7 +116,7 @@ function publicar({ repo, pasta, produto, commitDerivado }, chave) {
   // Apple, e Mac e Windows nunca saem em versões diferentes.
   if (nomes.exe !== null) {
     step(`instalador Windows de ${produto.nome}`);
-    for (const passo of passosWindowsDoDerivado({ pasta, versao })) if (!rodar("node", passo)) throw new Error("o instalador do Windows falhou");
+    for (const passo of passosWindowsDoDerivado({ pasta, versao, estavel })) if (!rodar("node", passo)) throw new Error("o instalador do Windows falhou");
     if (!existsSync(join("out", nomes.exe))) throw new Error(`não achei out/${nomes.exe}`);
     assinar(join("out", nomes.exe), "do instalador Windows");
   }

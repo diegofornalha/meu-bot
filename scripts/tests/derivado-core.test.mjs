@@ -175,13 +175,13 @@ test("app estável de um derivado: a ficha de teste traz o bloco estavel e a do 
   const t = parseFichaExterna(teste);
   assert.equal(t.ok, true, t.erro);
   assert.deepEqual([t.produto.nome, t.produto.canal, t.produto.windows, t.produto.icone], ["meu-bot-video-staging", "staging", true, "assets/icon.icns"]);
-  // A do estável: o nome do add-on, sem staging, as portas do bloco, sem Windows, o ícone próprio, as mesmas páginas.
+  // A do estável: o nome do add-on, sem staging, as portas do bloco, o Windows da ficha de teste, o ícone próprio, as mesmas páginas.
   const f = fichaEstavelDe(teste);
-  assert.deepEqual(f, { nome: "meu-bot-video", bundleId: "local.meu-bot-video", canal: "estavel", portaLocal: 8851, portaWsl: 2351, portaMcp: 7851, herdaDe: null, abreEm: "modulos", paginaUnica: "modulos", soEsteMac: true, modulos: "meu-bot-video", addon: "meu-bot-video", releases: "diegofornalha/meu-bot-video-app", descricao: "Vídeos." });
+  assert.deepEqual(f, { windows: true, nome: "meu-bot-video", bundleId: "local.meu-bot-video", canal: "estavel", portaLocal: 8851, portaWsl: 2351, portaMcp: 7851, herdaDe: null, abreEm: "modulos", paginaUnica: "modulos", soEsteMac: true, modulos: "meu-bot-video", addon: "meu-bot-video", releases: "diegofornalha/meu-bot-video-app", descricao: "Vídeos." });
   const e = parseFichaExterna(f);
   assert.equal(e.ok, true, e.erro);
   const p = e.produto;
-  assert.deepEqual([p.nome, p.bundleId, p.userData, p.canal, p.windows, p.icone, p.repoReleases], ["meu-bot-video", "local.meu-bot-video", "meu-bot-video", "estavel", false, ICONE_DO_ESTAVEL, "diegofornalha/meu-bot-video-app"]);
+  assert.deepEqual([p.nome, p.bundleId, p.userData, p.canal, p.windows, p.icone, p.repoReleases], ["meu-bot-video", "local.meu-bot-video", "meu-bot-video", "estavel", true, ICONE_DO_ESTAVEL, "diegofornalha/meu-bot-video-app"]);
   assert.deepEqual([p.portaLocal, p.portaWsl, p.portaMcp, p.abreEm, p.paginaUnica, p.soEsteMac, p.caps.modulos], [8851, 2351, 7851, "modulos", "modulos", true, "meu-bot-video"]);
   assert.match(esquemaDe(p), ESQUEMA_RE);
   // Quem herda do meu-bot-staging no teste herda do meu-bot no estável; sem o bloco não há estável.
@@ -203,12 +203,12 @@ test("app estável de um derivado: o que a ficha recusa", () => {
   // O estável de um produto qualquer não pode tomar o nome de um add-on que não é o dele, nem o de um app do core.
   assert.match(erro({ ...teste, nome: "meu-bot-finance-staging", bundleId: "local.meu-bot-finance.staging" }), /estavel: nome: "meu-bot-finance" já é de um app do core, de uma licença ou de um add-on/);
   assert.equal(parseFichaExterna({ ...teste, nome: "meu-bot-finance-staging", bundleId: "local.meu-bot-finance.staging", addon: "meu-bot-finance" }).ok, true, "com o add-on dele, o estável leva o nome do add-on");
-  // A ficha com canal estavel é a gerada: não traz o bloco, não leva staging no nome e não sai para Windows.
+  // A ficha com canal estavel é a gerada: não traz o bloco e não leva staging no nome. Sai para Windows, como o de teste.
   const est = { nome: "meu-bot-vendas", bundleId: "local.meu-bot-vendas", canal: "estavel", portaLocal: 8841, portaWsl: 2341, portaMcp: 7841 };
   assert.equal(parseFichaExterna(est).ok, true);
   assert.match(erro({ ...est, estavel: teste.estavel }), /estavel: o bloco é da ficha de teste/);
   assert.match(erro({ ...est, nome: "meu-bot-vendas-staging" }), /não levam staging/);
-  assert.match(erro({ ...est, windows: true }), /windows: o app estável ainda não sai para Windows/);
+  assert.equal(parseFichaExterna({ ...est, windows: true }).ok, true, "o estável sai para Windows (desde 9 dez 2026)");
   assert.match(erro({ ...est, canal: "beta" }), /canal: "staging" \(a ficha do repositório\) ou "estavel"/);
 });
 

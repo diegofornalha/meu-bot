@@ -23,6 +23,7 @@
     "dev:extensao": "npm --prefix extensao-crm run dev",
     "dist:staging": "node scripts/dist.mjs --variant client-staging",
     "dist:staging-win": "node scripts/dist.mjs --variant client-staging --plataforma win32",
+    "dist:win": "node scripts/dist.mjs --variant client --plataforma win32",
     "dmg:admin": "npm run dist:admin && node scripts/dmg.mjs --admin",
     "release": "node scripts/release.mjs",
     "release:staging": "node scripts/release.mjs --staging",

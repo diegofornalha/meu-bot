@@ -21,7 +21,7 @@ Prefixe os comandos com `export PATH="$HOME/.local/bin:$PATH"`; `R=diegofornalha
 | Mudança no instalador ou num app derivado para Windows | **derivado** (por cima do modo do código) | `gh workflow run windows.yml -R $R --ref <branch> -f derivado=true`: instala um derivado de teste ao lado do `meu-bot-staging` e confere que cada um fica na sua pasta e que o derivado abre (`relatorio-derivado.json`, `meu-bot-derivado.log`) |
 
 No relato, a versão exata é a da pessoa (está no título da janela do staging e em Configurações → Sobre): a tag é
-`v<versão>`. Só as releases staging têm instalador Windows (`gh release view <tag> -R $R --json assets --jq '.assets[].name'`
+`v<versão>`. As releases staging e, desde 9 dez 2026, as estáveis têm instalador Windows (a estável: `-f release=vX.Y.Z` instala o `meu-bot` em `Programs\meu-bot-estavel`) (`gh release view <tag> -R $R --json assets --jq '.assets[].name'`
 mostra o `…-x64-setup.exe`). Depois de reproduzir e corrigir, a prova da correção é o modo do código no PR.
 
 ## Disparar, esperar, baixar

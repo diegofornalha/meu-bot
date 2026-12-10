@@ -17,6 +17,17 @@ Estado em 17 de novembro de 2026. Não há prazo: este arquivo existe para a dec
   à `/baixar-windows`; a lista de espera continua como segunda saída, para a versão que roda no próprio Windows. O
   instalador segue sem assinatura: o item 1 abaixo continua valendo.
 
+## 9 de dezembro de 2026: o estável sai para Windows sem a assinatura
+
+Decisão do dono: o Windows estável sai já, sem esperar o item 1. O `meu-bot` estável e os derivados com
+`"windows": true` na ficha (meu-bot-compartilhado, meu-bot-video) passam a levar o `…-x64-setup.exe` na release
+estável. O instalador mostra o aviso do SmartScreen, como o de teste. A atualização dentro do app continua conferida
+pela assinatura Ed25519 da release (`.exe.sig`). Feito: o item 3 abaixo, a pasta própria do estável
+(`%LOCALAPPDATA%\Programs\meu-bot-estavel`, `pastaDoInstalador` em `scripts/instalador-win.mjs`, porque a
+`Programs\meu-bot` é do `meu-bot-staging`), o `--canal estavel` no instalador dos derivados e o workflow Windows no
+modo de uma release estável (`-f release=vX.Y.Z`). O item 4 (site) vem numa PR própria, depois da primeira estável
+com Windows. A assinatura (item 1) e a prova de saúde (item 2) continuam valendo.
+
 ## O que falta, na ordem
 
 1. **Assinatura Authenticode.** Decisão e compra de quem responde pela Coflow: Azure Trusted Signing (assinatura em

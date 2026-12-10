@@ -89,7 +89,7 @@ em `src/main/app/variant-core.ts`), do mesmo jeito que o meu-bot-staging sai do 
 | `herdaDe` | o da ficha | `"meu-bot"` se o de teste herda do `meu-bot-staging`; senão `null` |
 | conta e licença | servidor de contas de teste | servidor de contas de produção |
 | atualização | releases de teste (`vX.Y.Z-staging.N`) | a release estável mais nova (`vX.Y.Z`) |
-| Windows | com `"windows": true` | ainda não (o meu-bot estável também não tem) |
+| Windows | com `"windows": true` | o mesmo da ficha de teste (desde 9 dez 2026; precisa do `assets/icon-estavel.ico`) |
 
 As páginas (`abreEm`, `paginaUnica`, `soEsteMac`, `extensao`, `modulos`, `addon`) e o repositório das releases são os
 mesmos. O nome do estável só pode ser o de um add-on do catálogo quando é o add-on **dele** (o campo `addon` da ficha):
