@@ -19,6 +19,50 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 9 de dezembro de 2026 · v1.5.0
+
+### Marketplace: o Claude Code Compartilhado à venda por R$ 249/mês
+#### Novo
+- O Claude Code Compartilhado entra no Marketplace de produção por R$ 249 por mês, com a assinatura pelo console ou pelo próprio app. A página de download do meu-bot-compartilhado deixa de dizer que a assinatura é de teste e leva ao Marketplace.
+
+### Marketplace de staging: o Claude Code Compartilhado à venda por R$ 249/mês
+#### Novo
+- No staging, o Claude Code Compartilhado entra no Marketplace e no console por R$ 249 por mês, com o produto do Modo Teste da AbacatePay, para a compra de teste. Em produção ele ainda não está à venda.
+
+### Claude Code Compartilhado: sem a assinatura, o app abre o pagamento e destrava sozinho
+#### Novo
+- No meu-bot-compartilhado (teste e produção), quem entra com uma conta sem o Claude Code Compartilhado vê o aviso e a página de pagamento abre no navegador. Assim que o pagamento é confirmado, o app libera a máquina sozinho, sem precisar abrir de novo.
+#### Mudou
+- O meu-bot-compartilhado-staging segue a mesma regra da produção: entra o super admin ou quem tem o Compartilhado (no staging, pela compra de teste). Saiu o aviso "só super admin".
+
+### Claude Code Compartilhado: a versão de produção só abre para quem tem o Compartilhado
+#### Corrigido
+- No meu-bot-compartilhado, uma conta sem o Claude Code Compartilhado (por exemplo, só com o Pro) abria a máquina compartilhada num computador que já tinha o acesso configurado. Agora só abre para quem tem o Compartilhado (pela assinatura ou liberado pelo suporte) ou é super admin; as outras contas veem o aviso "Esta conta ainda não tem o Claude Code Compartilhado…".
+
+### Site: o Windows deixa de ser "versão de teste"
+#### Novo
+- Em agentesgrok.com, "Baixar para Windows" entrega o meu-bot estável, e a página de cada app (meu-bot, meu-bot-compartilhado, meu-bot-video) oferece o instalador estável dele para Windows. O site de staging continua entregando a versão de teste.
+- Os textos de Windows deixam de dizer "versão de teste". O passo a passo do aviso do Windows ("Mais informações" › "Executar assim mesmo") continua, porque o instalador ainda não tem a assinatura da Microsoft.
+
+### Marketplace: o Vídeos passa a R$ 997/mês e entra à venda em produção
+#### Novo
+- O Vídeos entra no Marketplace de produção por R$ 997 por mês.
+#### Mudou
+- No staging, o Vídeos passa de R$ 197 para R$ 997 por mês (produto novo no Modo Teste).
+- A página de download estável do Vídeos deixa de dizer "ainda de uso interno" e leva ao Marketplace, como a do Compartilhado.
+
+### Windows: o app estável sai para Windows
+#### Novo
+- A versão estável do meu-bot passa a sair também para Windows (x64), com o instalador na release e a atualização automática conferida pela assinatura da release. Ela instala numa pasta própria e fica ao lado do meu-bot-staging.
+- Os apps derivados com Windows na ficha (meu-bot-compartilhado, meu-bot-video) também ganham o instalador de Windows na versão estável.
+- O instalador ainda não tem a assinatura da Microsoft: o Windows mostra o aviso "O Windows protegeu o computador" na instalação ("Mais informações" › "Executar assim mesmo").
+
+### Site: o botão de Windows nunca fica sem arquivo
+#### Corrigido
+- Quando a versão estável mais nova ainda não tem o instalador de Windows, o botão "Baixar para Windows" entrega o da versão estável anterior que tem. Se nenhuma tiver, entrega o da versão de teste, como era antes. A página do Claude Code Compartilhado continua sem oferecer a versão de teste.
+
+---
+
 ## 9 de dezembro de 2026 · v1.4.0
 
 ### Claude Code Compartilhado: a conta guarda o pedido de acesso à máquina
