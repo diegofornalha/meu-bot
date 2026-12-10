@@ -694,7 +694,7 @@ export function mostrarSeletorOuEsteMac(opts: { error?: string; preselect?: stri
 export function prepararMaquinaFixa(host: string): string {
   vigiarAcessoFixa(host, caps().nome, {
     aoMudar: (texto) => { lastError = texto; refreshPickerIfOpen(); },
-    aoFicarPronto: () => { lastError = null; mostrarSeletorOuEsteMac(); },
+    aoReavaliar: () => { lastError = null; mostrarSeletorOuEsteMac(); },
   });
   return lastError ?? "Preparando a sua máquina… Em até 2 minutos o app abre sozinho.";
 }

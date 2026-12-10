@@ -50,7 +50,8 @@ function gravarAlias(n: NomesDoAcesso, c: ConexaoDoAcesso, nomeDoApp: string): v
   }
 }
 
-export interface Vigia { aoMudar: (texto: string) => void; aoFicarPronto: () => void }
+/** `aoMudar`: o texto do seletor. `aoReavaliar`: refazer a abertura do app (a máquina ficou pronta, ou a conta saiu). */
+export interface Vigia { aoMudar: (texto: string) => void; aoReavaliar: () => void }
 let timer: ReturnType<typeof setTimeout> | null = null;
 let ocupado = false;
 
@@ -69,9 +70,10 @@ export function vigiarAcessoFixa(alias: string, nomeDoApp: string, v: Vigia): vo
     ocupado = true;
     try {
       // Alguém gravou o alias por fora (o dono, à mão): nada a pedir.
-      if (listSshHosts().includes(alias)) { v.aoFicarPronto(); return; }
+      if (listSshHosts().includes(alias)) { v.aoReavaliar(); return; }
       let r = await lerAcessoMaquina(alias);
-      if (r === null) { v.aoMudar(textoDoAcesso("erro", "entre de novo com a sua conta")); de_novo(); return; }
+      // Sem sessão (a pessoa saiu da conta no meio da espera): para de consultar e volta à abertura, que leva ao login.
+      if (r === null) { log(`[acesso] ${alias}: sem sessão; parando a espera`); v.aoReavaliar(); return; }
       let e = r.status === 200 ? lerEstadoDoAcesso(r.corpo) : null;
       if (e === null) { v.aoMudar(textoDoAcesso("erro", `a conta respondeu ${r.status}`)); de_novo(); return; }
       if (passoDoAcesso(e) === "pedir") {
@@ -97,7 +99,7 @@ export function vigiarAcessoFixa(alias: string, nomeDoApp: string, v: Vigia): vo
       const be = await installBackend(alias, e.portaBackend);
       if (!be.ok) { v.aoMudar(textoDoAcesso("erro", `o backend não instalou: ${be.log.slice(-1)[0] ?? "?"}`)); de_novo(); return; }
       log(`[acesso] ${alias}: backend instalado na porta ${e.portaBackend}; abrindo`);
-      v.aoFicarPronto();
+      v.aoReavaliar();
     } catch (err) {
       v.aoMudar(textoDoAcesso("erro", err instanceof Error ? err.message : String(err)));
       de_novo();
