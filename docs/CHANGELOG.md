@@ -19,6 +19,17 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 10 de dezembro de 2026 · v1.7.0
+
+### Claude Code Compartilhado no Windows: módulos e diagnóstico
+#### Corrigido
+- No Windows, ligar um módulo numa máquina remota falhava com "código 2": os scripts chegavam com o fim de linha do Windows. Agora o app os baixa e os manda com o fim de linha do Linux.
+- O Claude Code Compartilhado no Windows não pede mais o Ubuntu do "Este Windows": ele trabalha direto na sua máquina compartilhada.
+#### Mudou
+- No Windows, o módulo "Claude Code" (que trabalha pelo Este computador, por enquanto só no Mac) aparece com o aviso e sem o botão de ligar, para não travar o agente.
+
+---
+
 ## 10 de dezembro de 2026 · v1.6.0
 
 ### Claude Code Compartilhado: o app pede o acesso e abre sozinho na sua máquina
