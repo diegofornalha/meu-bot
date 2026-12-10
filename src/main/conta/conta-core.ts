@@ -217,22 +217,31 @@ export function papelParaGestao<P extends "super" | "admin" | null>(confirmado: 
 export const SEM_PAPEL_GESTAO = "Esta conta não tem acesso à gestão: só admin ou super admin. Saia e entre com uma conta de admin.";
 
 /**
- * Quem abre máquina neste app, pelo papel da conta. O meu-bot-admin-gestao: a regra de `acessoGestao`. O app de teste
- * de um app de máquina fixa (o meu-bot-compartilhado-staging): só super admin ("so-super-staging" para os outros);
- * quem não é vai para a versão de produção, onde a regra é a do add-on (decisão do dono, 9 dez 2026). Os outros: "ok".
+ * Quem abre máquina neste app, pela conta. O meu-bot-admin-gestao: a regra de `acessoGestao`. App de máquina fixa
+ * (o Claude Code Compartilhado), decisão do dono de 9 dez 2026:
+ * - no app de teste (canal staging), só super admin ("so-super-staging" para os outros, que vão para o de produção);
+ * - no de produção, super admin ou quem tem o add-on do app na licença (pago ou de cortesia do admin); sem ele,
+ *   "sem-addon". `addon` é o add-on que é a razão do app (caps.addon); sem add-on, o de produção não tem portão.
+ * Os outros apps: "ok".
  */
-export type AcessoDoApp = AcessoGestao | "so-super-staging";
-export function acessoDoApp(app: { supportAdmin: boolean; maquinaFixa: string | null; canal: string }, conta: { admin: "super" | "admin" | null } | null): AcessoDoApp {
+export type AcessoDoApp = AcessoGestao | "so-super-staging" | "sem-addon";
+export interface ContaParaAcesso { admin: "super" | "admin" | null; licenca?: { produtos: readonly string[] } }
+export function acessoDoApp(app: { supportAdmin: boolean; maquinaFixa: string | null; canal: string; addon?: string | null }, conta: ContaParaAcesso | null): AcessoDoApp {
   if (app.supportAdmin) return acessoGestao(conta);
-  if (app.maquinaFixa === null || app.canal !== "staging") return "ok";
+  if (app.maquinaFixa === null) return "ok";
   if (conta === null) return "sem-conta";
-  return conta.admin === "super" ? "ok" : "so-super-staging";
+  if (conta.admin === "super") return "ok";
+  if (app.canal === "staging") return "so-super-staging";
+  const addon = app.addon ?? null;
+  return addon === null || (conta.licenca?.produtos ?? []).includes(addon) ? "ok" : "sem-addon";
 }
 /** O aviso do app de teste para quem não é super admin: o nome do app e onde baixar o de produção. */
 export const soSuperNoStaging = (nomeDoApp: string): string =>
   `Este é o ${nomeDoApp}, a versão de teste: só super admin entra. Baixe a versão de produção em agentesgrok.com/${nomeDoApp.replace(/-staging$/, "")}.`;
+/** O aviso do app de produção para a conta sem o add-on: o que falta e como conseguir. */
+export const SEM_ADDON_COMPARTILHADO = "Esta conta ainda não tem o Claude Code Compartilhado. Ele é liberado pela assinatura ou pelo suporte; depois de liberado, abra o app de novo. Para entrar com outra conta, use Sair no menu da conta.";
 /** O texto que o seletor mostra para cada portão fechado; null quando não há o que dizer (aberto, ou sem conta: o login). */
-export const avisoDoAcesso = (a: AcessoDoApp, nomeDoApp: string): string | null => (a === "sem-papel" ? SEM_PAPEL_GESTAO : a === "so-super-staging" ? soSuperNoStaging(nomeDoApp) : null);
+export const avisoDoAcesso = (a: AcessoDoApp, nomeDoApp: string): string | null => (a === "sem-papel" ? SEM_PAPEL_GESTAO : a === "so-super-staging" ? soSuperNoStaging(nomeDoApp) : a === "sem-addon" ? SEM_ADDON_COMPARTILHADO : null);
 
 
 /** O e-mail de uma conta, como a gestão o digita: aparado e minúsculo; null se não tem a forma de um e-mail. */
