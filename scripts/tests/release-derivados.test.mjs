@@ -138,3 +138,11 @@ test("release estável de um derivado: versão X.Y.Z da tag do core, release mai
   assert.match(recusaDerivado(p, "diegofornalha/meu-bot-vendas-app"), /é do canal estavel, e esta release é do canal staging/);
   assert.match(recusaDerivado({ ...p, canal: "staging" }, "diegofornalha/meu-bot-vendas-app", "estavel"), /é do canal staging, e esta release é do canal estavel/);
 });
+
+test("derivado que sai para Windows sem o .ico ao lado do .icns: recusado antes de empacotar, com o caminho", async () => {
+  const { recusaIcoDoWindows } = await import("../release-core.mjs");
+  const est = { nome: "meu-bot-compartilhado", windows: true, icone: "/tmp/d/assets/icon-estavel.icns" };
+  assert.equal(recusaIcoDoWindows(est, (f) => f === "/tmp/d/assets/icon-estavel.ico"), null);
+  assert.match(recusaIcoDoWindows(est, () => false), /falta \/tmp\/d\/assets\/icon-estavel\.ico para o instalador Windows de meu-bot-compartilhado/);
+  assert.equal(recusaIcoDoWindows({ ...est, windows: false }, () => false), null, "sem Windows, o .ico não é pedido");
+});

@@ -573,6 +573,16 @@ export function recusaDerivado(produto, repo, canal = "staging") {
   if (produto.canal !== canal) return `${produto.nome} é do canal ${produto.canal}, e esta release é do canal ${canal}`;
   return null;
 }
+/**
+ * O derivado que sai para Windows precisa do .ico ao lado do .icns do produto (o estável usa o
+ * `assets/icon-estavel.ico`). Sem ele o instalador do Windows falharia no meio da release, depois do empacotamento do
+ * Mac: a recusa vem antes, com o caminho. `existe` é o existsSync (injetado para o teste).
+ */
+export function recusaIcoDoWindows(produto, existe) {
+  if (produto.windows !== true) return null;
+  const ico = produto.icone.replace(/\.icns$/, ".ico");
+  return existe(ico) ? null : `falta ${ico} para o instalador Windows de ${produto.nome} (gere do .svg com scripts/icon.mjs e ponha no repositório do derivado)`;
+}
 /** Pasta do repositório de um derivado onde mora o código próprio dele (páginas de extensão); a ficha e o ícone não são código. */
 export const PASTA_DE_CODIGO = "codigo";
 /**
