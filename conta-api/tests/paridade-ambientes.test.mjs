@@ -30,8 +30,7 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  * mensagem diz o que decidir. `addon` = item que existe só no ambiente `so` (do catálogo `catalogo`; sem ele, o dos
  * add-ons); `chave` = var preenchida só no ambiente `so` (no outro, vazia). Cada uma só vale na forma descrita: outra diferença na mesma chave reprova.
  */
-const TEMPORARIAS = [
-  { addon: "meu-bot-video", so: "staging", ate: "2026-12-31", motivo: "o Vídeos (app meu-bot-video-staging) está em teste; o produto de produção ainda não foi criado na AbacatePay", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" },
+const TEMPORARIAS_DO_REPO = [
 ];
 
 const OUTRO = { staging: "producao", producao: "staging" };
@@ -45,7 +44,7 @@ const lerCatalogo = (chave, bruto, ambiente, erros) => {
 };
 
 /** As diferenças entre os ambientes que ninguém justificou (lista vazia = paridade). `hoje` = "AAAA-MM-DD". */
-function divergencias(vars, hoje) {
+function divergencias(vars, hoje, TEMPORARIAS = TEMPORARIAS_DO_REPO) {
   const erros = [];
   const { producao, staging } = vars;
   const tempDaChave = (k) => TEMPORARIAS.find((t) => t.chave === k) ?? null;
@@ -123,11 +122,15 @@ test("paridade: valor diferente, chave num ambiente só e add-on desigual reprov
 });
 
 test("paridade: exceção temporária vale até a data e falha depois, dizendo o que decidir", () => {
-  const vars = varsDoWrangler(TOML);
-  assert.deepEqual(divergencias(vars, "2026-12-31"), [], "o último dia ainda vale");
-  const depois = divergencias(vars, "2027-01-01").join("\n");
-  assert.match(depois, /add-on meu-bot-video só em staging: a exceção temporária venceu em 2026-12-31/);
+  // Hoje não há exceção no repositório: o caso usa uma de exemplo, com o staging vendendo um add-on a mais.
+  const base = varsDoWrangler(TOML), extra = { produto: "prod_teste", centavos: 100, rotulo: "Teste" };
+  const vars = { ...base, staging: { ...base.staging, [ADDONS]: JSON.stringify({ ...JSON.parse(base.staging[ADDONS]), "meu-bot-teste": extra }) } };
+  const temp = [{ addon: "meu-bot-teste", so: "staging", ate: "2026-12-31", motivo: "exemplo", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" }];
+  assert.deepEqual(divergencias(vars, "2026-12-31", temp), [], "o último dia ainda vale");
+  const depois = divergencias(vars, "2027-01-01", temp).join("\n");
+  assert.match(depois, /add-on meu-bot-teste só em staging: a exceção temporária venceu em 2026-12-31/);
   assert.match(depois, /Decida: crie o produto de produção/);
+  assert.match(divergencias(vars, "2026-12-01").join("\n"), /add-on meu-bot-teste só existe em staging/, "sem a exceção, reprova");
 });
 
 test("paridade: PROMO_CUPOM tem de ser igual nos dois ambientes (a promoção liga e desliga nos dois juntos)", () => {
