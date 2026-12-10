@@ -214,7 +214,6 @@ diferença reprova o `npm test` do `conta-api`, antes de todo deploy.
 | `API_ORIGIN`, `AUTH_ORIGIN`, `CONSOLE_ORIGIN`, `SITE_ORIGIN`, `FIREBASE_AUTH_DOMAIN` | hosts com `-staging` | hosts de produção | o endereço de cada ambiente |
 | `GA_ID` | `G-FCKW62SB1K` | `G-12CJ787RGJ` | uma propriedade do Analytics por ambiente, para o ensaio não sujar os números |
 | `ABACATEPAY_PRODUTO` e o `produto` de cada add-on | ids do Modo Teste | ids da loja de produção | cada loja tem os seus ids; preço e nome têm de ser iguais |
-| Add-on `meu-bot-compartilhado` | à venda (R$ 249) | não existe | exceção **temporária, até 31/01/2027**: a compra de teste vem antes; o produto de produção já foi criado. Depois dessa data o teste falha até alguém decidir. |
 | Add-on `meu-bot-video` | à venda | não existe | exceção **temporária, até 31/12/2026**: o Vídeos está em teste e falta criar o produto de produção. Depois dessa data o teste falha até alguém decidir. |
 | Banco D1 | `conta-staging` | `conta` | dados separados; as migrações são as mesmas |
 | Secrets (chave da AbacatePay, webhook, HMAC da sessão…) | os do Modo Teste | os de produção | postos por ambiente com `wrangler secret put`, fora do repositório |
