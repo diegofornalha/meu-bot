@@ -154,6 +154,20 @@ export async function enviarDiagnostico(corpo: unknown): Promise<number | null> 
 }
 
 /**
+ * O acesso deste computador à máquina fixa do app (acesso-fixa.ts): `POST /conta/acesso` manda a chave pública e
+ * `GET /conta/acesso` lê o estado. Os dois devolvem o corpo cru (o app confere com `lerEstadoDoAcesso`); null = sem
+ * sessão, ou a sessão não vale mais.
+ */
+export async function pedirAcessoMaquina(maquina: string, chave: string, app: string): Promise<{ status: number; corpo: unknown } | null> {
+  const token = lerSessao() === null ? null : await tokenDeAcesso();
+  return token === null ? null : api("POST", "/conta/acesso", { maquina, chave, app }, token);
+}
+export async function lerAcessoMaquina(maquina: string): Promise<{ status: number; corpo: unknown } | null> {
+  const token = lerSessao() === null ? null : await tokenDeAcesso();
+  return token === null ? null : api("GET", `/conta/acesso?maquina=${encodeURIComponent(maquina)}`, null, token);
+}
+
+/**
  * meu-bot-admin-gestao: a conta de uma pessoa como o console a mostra (GET /admin/conta), achada pelas pistas que a
  * máquina dela dá. Só com conta de admin. Nunca lança: o que deu errado vai no `estado`.
  */

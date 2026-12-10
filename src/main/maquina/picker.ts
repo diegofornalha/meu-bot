@@ -12,6 +12,7 @@ import { modoGratisLocal } from "../agente/ollamaLocal";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { atualizarConta, contaEntrada, contaView, papelConfirmado } from "../conta/conta";
 import { assinarProduto } from "../modulos/modulos-assinar";
+import { pararAcessoFixa, vigiarAcessoFixa } from "./acesso-fixa";
 import { acessoDoApp, avisoDoAcesso, pagamentoNaoAbriu, papelParaGestao, passoDoPagamento, type ContaParaAcesso } from "../conta/conta-core";
 import { readPlanoEmVigorSsh } from "../licenca/licenca-maquina";
 import { deveAtualizar, precisaAtualizarBackend } from "../atualizacao/updater-core";
@@ -289,8 +290,6 @@ export function aberturaDoApp(host: string | null): AberturaSoEsteMac {
   const fixa = caps().maquinaFixa;
   return aberturaSoEsteMac({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, contaEntrada: podeAbrirMaquina(), host, hostLocalNome: LOCAL_HOST, maquinaFixa: fixa, maquinaFixaExiste: fixa !== null && listSshHosts().includes(fixa) });
 }
-/** O que o seletor diz no computador que ainda não tem o acesso à máquina fixa do app. */
-export const erroSemMaquinaFixa = (host: string): string => `Este app abre direto na máquina "${host}", e este computador ainda não tem o acesso a ela (o alias não está no ~/.ssh/config).`;
 /** Máquina de quem não escolheu nenhuma: "local" onde ele é oferecido; senão a primeira da lista; null = lista vazia. */
 export const hostPadraoAtual = (): string | null => hostPadrao(caps().hostLocal ? LOCAL_HOST : null, hostsDoSeletor());
 function initPayload(): PickerInit {
@@ -683,8 +682,21 @@ export function mostrarSeletorOuEsteMac(opts: { error?: string; preselect?: stri
   const a = aberturaDoApp(null);
   if (a.destino === "este-mac") { abrirEsteMac(); return; }
   if (a.destino === "maquina-fixa") { abrirMaquinaUnica(a.host); return; }
-  if (a.destino === "sem-maquina-fixa") { showPicker({ ...opts, error: erroSemMaquinaFixa(a.host) }); return; }
+  if (a.destino === "sem-maquina-fixa") { showPicker({ ...opts, error: prepararMaquinaFixa(a.host) }); return; }
+  pararAcessoFixa();
   showPicker(opts);
+}
+/**
+ * Computador sem o alias da máquina fixa, com o portão aberto: pede o acesso à conta e espera o provisionador
+ * (acesso-fixa.ts); o seletor mostra o andamento e, com a máquina pronta e o meu-bot instalado nela, abre sozinho.
+ * Devolve o primeiro texto do seletor.
+ */
+export function prepararMaquinaFixa(host: string): string {
+  vigiarAcessoFixa(host, caps().nome, {
+    aoMudar: (texto) => { lastError = texto; refreshPickerIfOpen(); },
+    aoReavaliar: () => { lastError = null; mostrarSeletorOuEsteMac(); },
+  });
+  return lastError ?? "Preparando a sua máquina… Em até 2 minutos o app abre sozinho.";
 }
 
 /**
