@@ -13,7 +13,7 @@ import { verificaLicencaAssinada } from "../conta/licenca-assinada-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { gravarJsonRemoto } from "../maquina/json-remoto";
 import { runSsh } from "../whatsapp/whatsapp";
-import { LICENCA_CONTA_PATH, MAQUINA_PATH, conferidaHaPouco, deveAvisarVista, deveRenovarLicenca, motivoDaRecusa, vistaDepoisDaFalha, idDaMaquinaDe, jsonCru } from "./licenca-conta-core";
+import { LICENCA_CONTA_PATH, MAQUINA_PATH, conferidaHaPouco, deveAvisarVista, deveRenovarLicenca, motivoDaRecusa, vistaDepoisDaFalha, idDaMaquinaDe, jsonCru, idComUmaTentativaAMais, linhaAvisoAdiado } from "./licenca-conta-core";
 
 export { LICENCA_CONTA_PATH, MAQUINA_PATH };
 const SEP = "<<<REA-SEP>>>";
@@ -149,8 +149,8 @@ export async function avisarMaquinaVista(host: string, origem: "admin" | "conta"
   // naquele segundo. Uma tentativa a mais depois de 5 s resolve quase sempre; se ainda não der, tenta de novo em 5 min
   // (não a cada releitura da licença: cada tentativa é um SSH a mais). É um aviso de melhor esforço, que tenta de novo
   // sozinho: o log diz "adiado", que não entra nos erros do diagnóstico.
-  const id = await idDaMaquina(host).catch(async () => { await new Promise((r) => setTimeout(r, 5_000)); return idDaMaquina(host); }).catch((e: unknown) => e instanceof Error ? e : new Error(String(e)));
-  if (id instanceof Error) { vistaEm.set(host, vistaDepoisDaFalha(origem, now)); log(`[licenca] ${host}: aviso de máquina em uso adiado para daqui a 5 min (${id.message})`); return; }
+  const id = await idComUmaTentativaAMais(() => idDaMaquina(host), () => new Promise((r) => setTimeout(r, 5_000)));
+  if (id instanceof Error) { vistaEm.set(host, vistaDepoisDaFalha(origem, now)); log(`[licenca] ${linhaAvisoAdiado(host, id.message)}`); return; }
   try { if (!(await avisarMaquinaEmUso(id, apelido(host), origem))) vistaEm.set(host, vistaDepoisDaFalha(origem, now)); }
   catch (e) { vistaEm.set(host, vistaDepoisDaFalha(origem, now)); log(`[licenca] ${host}: aviso de máquina em uso falhou (${e instanceof Error ? e.message : String(e)})`); }
 }

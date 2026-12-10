@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "../../shared/ipc";
 import { caps } from "./variant";
-import { SONDAS, abaDaAcao, detalheSeguro, deveEmitirSonda, marcasDoResultado, podar as podarAnel, pontoDoResultado, resumoAcao, type Corpo } from "./depuracao-core";
+import { SONDAS, abaDaAcao, detalheSeguro, deveEmitirSonda, marcasDoResultado, podar as podarAnel, pontoDoResultado, resumoAcao, type Corpo, linhaDoEvento } from "./depuracao-core";
 import { getDepuracaoGravado, updateSettings } from "./settings";
 import type { broadcast as Broadcast } from "./windows";
 
@@ -66,7 +66,7 @@ export function marcar(texto: string): void {
 /** Uma ação de fora: log sempre (resumo curto), salvo `semLog`; janela só com o modo ligado. */
 export function evento(e: Omit<EventoDepuracao, "em">, semLog = false): void {
   const ev: EventoDepuracao = { ...e, em: Date.now() };
-  if (!semLog) logLinha(`${ev.origem}${ev.dono !== null ? ` (${ev.dono})` : ""} ${ev.rota} ${ev.ok ? "ok" : ev.negado === true ? "negado" : "ERRO"}${ev.ms !== null ? ` ${ev.ms} ms` : ""}: ${ev.resumo.slice(0, 200)}`);
+  if (!semLog) logLinha(linhaDoEvento(ev));
   if (!modoDepuracao()) return;
   eventos.push(ev); podar();
   broadcast("depuracao:evento", ev);

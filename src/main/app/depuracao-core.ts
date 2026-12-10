@@ -143,3 +143,12 @@ export function acaoDaTela(rota: unknown, resumo: unknown): { rota: string; resu
   const r = resumo.replace(/\s+/g, " ").trim().slice(0, 160);
   return r === "" ? null : { rota, resumo: r };
 }
+
+/**
+ * A linha de log de um evento da depuração: origem, dono, rota, "ok" / "negado" / "ERRO", tempo e resumo. "negado" é o
+ * pedido de fora que o app recusou (token errado, origem não permitida): não é erro do app e não entra nos erros do
+ * diagnóstico (diagnostico-core.ts, ehLinhaDeErro).
+ */
+export function linhaDoEvento(ev: { origem: string; dono: string | null; rota: string; ok: boolean; negado?: true; ms: number | null; resumo: string }): string {
+  return `${ev.origem}${ev.dono !== null ? ` (${ev.dono})` : ""} ${ev.rota} ${ev.ok ? "ok" : ev.negado === true ? "negado" : "ERRO"}${ev.ms !== null ? ` ${ev.ms} ms` : ""}: ${ev.resumo.slice(0, 200)}`;
+}

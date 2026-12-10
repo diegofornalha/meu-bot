@@ -54,3 +54,15 @@ export function deveAvisarVista(ultimo: { em: number; origem: string } | undefin
 export const AVISAR_VISTA_RECUO_MS = 5 * 60 * 1000;
 /** O registro que `deveAvisarVista` lê depois de uma falha: como se o último aviso tivesse sido há (6 h - 5 min). */
 export const vistaDepoisDaFalha = (origem: string, now: number = Date.now()): { em: number; origem: string } => ({ em: now - AVISAR_VISTA_APOS_MS + AVISAR_VISTA_RECUO_MS, origem });
+
+/**
+ * O id da máquina com uma tentativa a mais: o SSH às vezes não responde no segundo em que a janela abre. `ler` lança
+ * quando não consegue; `esperar` é a pausa antes da segunda (5 s no app). Devolve o id, ou o erro da segunda tentativa.
+ */
+export async function idComUmaTentativaAMais(ler: () => Promise<string>, esperar: () => Promise<void>): Promise<string | Error> {
+  try { return await ler(); } catch { /* tenta mais uma vez */ }
+  await esperar();
+  try { return await ler(); } catch (e) { return e instanceof Error ? e : new Error(String(e)); }
+}
+/** A linha do log quando o aviso fica para depois: "adiado", que não entra nos erros do diagnóstico (tenta de novo sozinho). */
+export const linhaAvisoAdiado = (host: string, motivo: string): string => `${host}: aviso de máquina em uso adiado para daqui a 5 min (${motivo})`;
