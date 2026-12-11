@@ -19,6 +19,45 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 11 de dezembro de 2026 · v1.9.0
+
+### Suporte: o diagnóstico do computador mostra o "Este computador"
+#### Adicionado
+- O diagnóstico que o app manda à conta passa a dizer se o "Este computador" está ligado, em que nível de acesso, por que não ligou e os últimos passos dele, e sai também ao fim de cada tentativa de ligar. Quem dá suporte lê isso nas Contas do admin e no console, sem precisar de print.
+
+### O atalho da conversa aberto no navegador explica o que fazer
+#### Corrigido
+- Num app que ainda não conhece o atalho "Permitir suporte" (ou a troca de acesso do Este computador), o clique abria o navegador numa página de "não existe". Agora abre uma página do site que diz que o link funciona dentro do app e como atualizar para ele funcionar.
+
+### "Permitir suporte": o suporte entra no app por 2 horas, sem instalar nada
+#### Adicionado
+- Escreva "permitir suporte" na conversa: o Claude responde com o link, você confirma numa janela do app e quem dá suporte passa a ver a tela do computador, ler o registro e o diagnóstico e mexer no app com você, também no Windows.
+- Enquanto o suporte está ligado, uma faixa no alto da janela mostra até quando ele vale e tem o botão Desligar; ele se desliga sozinho em 2 horas e ao fechar o app.
+
+### "Permitir suporte" também pelo menu e pela paleta
+#### Adicionado
+- Dá para ligar o suporte sem passar pela conversa: menu Ajuda › Permitir suporte (no Windows, a tecla Alt mostra o menu) ou "Permitir suporte" na paleta de comandos. Serve para quando a conversa é justamente o que não está respondendo.
+
+### "Permitir suporte" sem o ponto no botão Configurações
+#### Mudou
+- Com o suporte ligado, o botão Configurações não ganha mais um ponto azul. O estado e o botão Desligar seguem em Configurações › Suporte, e a conversa avisa quando o suporte liga ou desliga.
+
+### "Permitir suporte" sem prazo e sem balão na tela
+#### Mudou
+- O suporte fica ligado até você desligar ou fechar o app: não desliga mais sozinho em 2 horas.
+- O estado e o botão Desligar ficam em Configurações › Suporte, que também liga o suporte. O balão no alto da janela saiu (atrapalhava a leitura); com o suporte ligado, o botão Configurações ganha um ponto, e a conversa avisa quando ele liga ou desliga.
+#### Corrigido
+- No Mac, quando o sistema não deixa capturar a tela, quem dá suporte recebe o que pedir (permitir o app em Gravação de Tela) em vez de um erro sem explicação.
+
+### Claude Code Global: quem pesa mais no limite das contas do root
+#### Novo
+- A aba "Claude Code Global" do admin mostra, por usuário, quanto ele gastou das contas do root nos últimos 7 dias: a fatia do limite, os tokens, as conversas e quantas vezes bateu no limite. Quem pesa mais vem primeiro.
+- A máquina passa a registrar por dia os tokens de cada usuário nas contas do root. Guarda só quantidades, nunca o conteúdo das conversas, e só o root lê.
+#### Mudou
+- Para começar a medir, atualize o intermediário na aba "Claude Code Global". A atualização reinicia o serviço e corta as conversas em andamento de todos os usuários da máquina: combine o horário.
+
+---
+
 ## 11 de dezembro de 2026 · v1.8.0
 
 ### Claude Code Compartilhado no Windows: "Este computador" explica em vez de falhar
