@@ -10,6 +10,7 @@ import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { legendaDoUso, linhasDeUso } from "../lib/cg-uso-view.js";
 
 export interface ClaudeGlobalPageDeps {
   who: string;
@@ -96,6 +97,7 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
     const inst = botao(e.instalado ? "Atualizar o intermediário" : "Instalar o Claude Code Global", "instalar", !e.instalado && e.login);
     inst.disabled = ocupado !== null || !e.login;
     if (!e.login) inst.title = "Entre no Claude Code do root antes";
+    else if (e.instalado) inst.title = "Reinstala e reinicia o serviço: as conversas em andamento de todos os usuários são cortadas e recomeçam";
     inst.addEventListener("click", () => { void rodar("instalar", () => deps.api.adminClaudeGlobalInstalar(), "✓ Claude Code Global no ar. Ligue-o para os usuários abaixo; os criados daqui para frente já nascem nele."); });
     conta.append(inst);
     panel.append(conta);
@@ -173,18 +175,35 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
       const atualizar = botao("Atualizar", "ler"); atualizar.title = "Relê a lista agora (ela também relê sozinha quando um usuário é criado ou preparado)";
       atualizar.addEventListener("click", () => { void ler(); });
       cab.append(atualizar); us.append(cab);
+      /** Ligar ou desligar o global de um usuário (a última célula da linha, nas duas tabelas). */
+      const ligarDesligar = (u: CgEstado["usuarios"][number]): HTMLTableCellElement => {
+        const td = el("td", "") as HTMLTableCellElement;
+        const b = botao(u.ligado ? "Desligar" : "Ligar", `usuario:${u.nome}`, !u.ligado);
+        b.title = u.ligado ? "Ele passa a responder só pela conta própria (ou por outro modelo que a máquina dele tiver); a chave dele deixa de valer" : "Ele passa a responder pela assinatura do root, sem ver o token";
+        b.addEventListener("click", () => { void rodar(`usuario:${u.nome}`, () => deps.api.adminClaudeGlobalUsuario(u.nome, !u.ligado), u.ligado ? `✓ Global desligado para ${u.nome}.` : `✓ Global ligado para ${u.nome}: o agente dele já responde pela conta do root.`); });
+        td.append(b); return td;
+      };
       if (e.usuarios.length === 0) us.append(el("p", "hint", "Nenhum usuário de login além do root."));
-      else {
+      else if (e.medindo) {
+        // Com a medição: quem pesa mais no limite das contas do root vem primeiro.
+        us.append(el("p", "hint", legendaDoUso(e)));
+        const tu = el("table", "usuarios-tabela");
+        const hu = el("tr"); for (const h of ["Usuário", "Global", "Fatia do limite", "Tokens", "Conversas", "No limite", "Última vez", ""]) hu.append(el("th", "", h)); tu.append(hu);
+        for (const l of linhasDeUso(e)) {
+          const u = l.usuario; const tr = el("tr");
+          const tokens = el("td", "", l.tokens); if (l.detalhe !== "") tokens.title = l.detalhe;
+          tr.append(el("td", "", u.nome), el("td", u.ligado ? "audio-ok" : "hint", u.ligado ? "ligado" : "desligado"), el("td", "", l.fatia), tokens, el("td", "", String(l.pedidos)), el("td", "", String(l.limites)), el("td", "", quando(l.ultima)), ligarDesligar(u));
+          tu.append(tr);
+        }
+        const rolo2 = el("div", "usuarios-rolo"); rolo2.append(tu); us.append(rolo2);
+      } else {
+        us.append(el("p", "hint", legendaDoUso(e)));
         const tu = el("table", "usuarios-tabela");
         const hu = el("tr"); for (const h of ["Usuário", "Global", "Chamadas", "Última vez", "No limite", ""]) hu.append(el("th", "", h)); tu.append(hu);
         for (const u of e.usuarios) {
           const tr = el("tr");
           tr.append(el("td", "", u.nome), el("td", u.ligado ? "audio-ok" : "hint", u.ligado ? "ligado" : "desligado"), el("td", "", String(u.chamadas)), el("td", "", quando(u.ultima)), el("td", "", String(u.limites)));
-          const td = el("td", "");
-          const b = botao(u.ligado ? "Desligar" : "Ligar", `usuario:${u.nome}`, !u.ligado);
-          b.title = u.ligado ? "Ele passa a responder só pela conta própria (ou por outro modelo que a máquina dele tiver); a chave dele deixa de valer" : "Ele passa a responder pela assinatura do root, sem ver o token";
-          b.addEventListener("click", () => { void rodar(`usuario:${u.nome}`, () => deps.api.adminClaudeGlobalUsuario(u.nome, !u.ligado), u.ligado ? `✓ Global desligado para ${u.nome}.` : `✓ Global ligado para ${u.nome}: o agente dele já responde pela conta do root.`); });
-          td.append(b); tr.append(td); tu.append(tr);
+          tr.append(ligarDesligar(u)); tu.append(tr);
         }
         const rolo2 = el("div", "usuarios-rolo"); rolo2.append(tu); us.append(rolo2);
       }

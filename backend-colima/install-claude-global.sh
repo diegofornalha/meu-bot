@@ -12,7 +12,7 @@ NODE=""; for n in /opt/hermes/node/bin/node "$(command -v node 2>/dev/null)" /us
 [ -n "$NODE" ] || { echo "ERRO=não achei o Node.js nesta máquina (instale o Hermes para todos antes)"; exit 0; }
 
 mkdir -p "$D" "$ETC/chaves" || { echo "ERRO=não consegui criar $D ou $ETC"; exit 0; }
-for f in claude-global.js contas-claude.js account-status.js; do
+for f in claude-global.js claude-global-uso.js contas-claude.js account-status.js; do
   [ -f "$SRC/$f" ] || { echo "ERRO=falta $f no pacote"; exit 0; }
   install -m 644 -o root -g root "$SRC/$f" "$D/$f"
 done

@@ -138,9 +138,15 @@ export interface UsuarioMaquina { nome: string; uid: number; home: string; shell
 /** Claude Code Global (admin): uma conta do rodízio do root, como a tela mostra. */
 export interface CgConta { id: string; rotulo: string; email: string | null; logada: boolean; ativa: boolean; estado: string; motivo: string | null; ate: number | null; sessaoPct: number | null; semanalPct: number | null }
 /** Um usuário da máquina no Claude Code Global: ligado (tem chave) e quanto usou. */
-export interface CgUsuario { nome: string; ligado: boolean; chamadas: number; ultima: number | null; limites: number }
+export interface CgUsuario { nome: string; ligado: boolean; chamadas: number; ultima: number | null; limites: number; /** O que ele gastou das contas do root nos últimos 7 dias; null = sem nada medido (ou o intermediário ainda não mede). */ semana: CgUsoSemana | null }
+/**
+ * Uso das contas do root por um usuário num período, medido pelo intermediário (só quantidades). `peso` é a estimativa
+ * de quanto pesou no limite da assinatura (tokens na proporção dos preços públicos da API; ver claude-global-uso.js);
+ * `semLeitura` são conversas que passaram sem dar para ler os tokens.
+ */
+export interface CgUsoSemana { peso: number; pedidos: number; entrada: number; cacheEscrita: number; cacheLeitura: number; saida: number; limites: number; semLeitura: number; ultima: number | null }
 /** Estado do Claude Code Global da máquina: o intermediário do root, a conta do root, o rodízio e os usuários. */
-export interface CgEstado { instalado: boolean; ativo: boolean; porta: number | null; login: boolean; email: string | null; plano: string | null; contas: CgConta[]; /** Limiares do rodízio do root (os do tutorial 2); null = ainda não instalado. */ limiares: { sessao: number; semanal: number; estrategia: "ordem" | "folga" } | null; usuarios: CgUsuario[] }
+export interface CgEstado { instalado: boolean; ativo: boolean; porta: number | null; login: boolean; email: string | null; plano: string | null; contas: CgConta[]; /** Limiares do rodízio do root (os do tutorial 2); null = ainda não instalado. */ limiares: { sessao: number; semanal: number; estrategia: "ordem" | "folga" } | null; usuarios: CgUsuario[]; /** O intermediário instalado mede tokens por dia? (false = versão anterior: atualizar para medir). */ medindo: boolean; /** Peso dos últimos 7 dias de todos os usuários, inclusive os que já saíram da máquina: é o total sobre o qual a fatia de cada um é calculada. */ pesoSemana: number }
 /** Um item no ar no link de um usuário: `pagina` = pasta com index.html (um .md publicado), `pasta` = pasta sem índice. */
 export interface LpItem { nome: string; tipo: "arquivo" | "pasta" | "pagina"; bytes: number | null; mtime: number }
 /** O que o agente do usuário tem do link, comparado com os modelos de /etc/meu-bot-link-publico: a skill do Hermes e o bloco do CLAUDE.md. */

@@ -17,7 +17,8 @@
  *   exemplo): um usuário não pode usar o intermediário para tirar uma credencial da conta do root.
  *
  * Arquivos (root, 700/600): /etc/meu-bot/claude-global/config.json ({porta}), chaves/<usuario> (a chave de cada um),
- * uso.json (chamadas por usuário). Sem dependências npm.
+ * uso.json (chamadas por usuário), uso-diario.json (tokens e peso por dia, usuário, conta do root e modelo; só
+ * quantidades, nunca conteúdo: ver claude-global-uso.js). Sem dependências npm.
  */
 'use strict';
 
@@ -26,10 +27,12 @@ const http = require('node:http');
 const https = require('node:https');
 const path = require('node:path');
 const contasClaude = require('./contas-claude');
+const medicao = require('./claude-global-uso');
 
 const ETC = process.env.MEU_BOT_CLAUDE_GLOBAL_ETC || '/etc/meu-bot/claude-global';
 const CHAVES = path.join(ETC, 'chaves');
 const USO = path.join(ETC, 'uso.json');
+const USO_DIARIO = path.join(ETC, 'uso-diario.json');
 const ROOT_CLAUDE = process.env.MEU_BOT_CLAUDE_GLOBAL_HOME || '/root/.claude';
 const UPSTREAM = process.env.MEU_BOT_CLAUDE_GLOBAL_UPSTREAM || 'api.anthropic.com';
 // O mesmo cliente OAuth do Claude Code (TOKEN_URL e CLIENT_ID do binário 2.1.x).
@@ -84,7 +87,47 @@ function anotarUso(usuario, conta, status) {
   if (status === 429) u.limites = (u.limites || 0) + 1;
   uso[usuario] = u; usoSujo = true;
 }
-setInterval(() => { if (!usoSujo) return; usoSujo = false; try { writeJsonAtomico(USO, uso); } catch (e) { log(`uso: não gravei (${e.message})`); } }, 30_000).unref();
+
+// ---- uso por dia (quem pesa mais no limite das contas do root) ----
+// Medir é cortesia: nada daqui pode derrubar nem atrasar uma conversa, então tudo é cercado e o erro vai só para o log.
+const diario = medicao.abrirDoc(readJson(USO_DIARIO));
+let diarioSujo = false;
+let diaPodado = null;
+/** O usuário recebeu um 429 (o limite das contas do root, ou o da Anthropic passado adiante): conta no dia. */
+function anotarLimite(usuario) {
+  try { const agora = Date.now(); medicao.somarLimite(diario, { dia: medicao.diaDe(agora), usuario, agora }); diarioSujo = true; } catch (e) { log(`uso por dia: ${e.message}`); }
+}
+/** É uma conversa (e não contagem de tokens nem lista de modelos)? Só ela traz `usage` e só ela pesa no limite. */
+const ehConversa = (req) => req.method === 'POST' && /^\/v1\/messages(\?.*)?$/.test(String(req.url));
+/**
+ * Lê o `usage` de uma cópia da resposta enquanto ela segue para o usuário, e soma no dia quando a resposta acaba.
+ * Quem lê é um ouvinte a mais no mesmo fluxo: o `pipe` continua mandando os mesmos bytes, no mesmo ritmo.
+ */
+function medir(r, res, usuario, conta) {
+  try {
+    if (!r || typeof r.on !== 'function') return;
+    const leitor = medicao.leitorDeUso(r.headers, (lido) => {
+      try { const agora = Date.now(); medicao.somarNoDia(diario, { dia: medicao.diaDe(agora), usuario, conta, uso: lido, agora }); diarioSujo = true; } catch (e) { log(`uso por dia: ${e.message}`); }
+    });
+    r.on('data', (p) => leitor.escrever(p));
+    // 'close' vem no fim normal e também quando a Anthropic corta a resposta: o que foi lido até ali conta.
+    r.once('close', () => leitor.fim());
+    // O usuário fechou no meio: o `pipe` para de puxar a resposta e o 'close' dela pode demorar; fecha a conta já.
+    if (res && typeof res.once === 'function') res.once('close', () => leitor.fim());
+  } catch (e) { log(`uso por dia: ${e.message}`); }
+}
+function gravarUso() {
+  if (usoSujo) { usoSujo = false; try { writeJsonAtomico(USO, uso); } catch (e) { log(`uso: não gravei (${e.message})`); } }
+  if (diarioSujo) {
+    diarioSujo = false;
+    try {
+      const hoje = medicao.diaDe(Date.now());
+      if (hoje !== diaPodado) { medicao.podar(diario, hoje); diaPodado = hoje; }
+      writeJsonAtomico(USO_DIARIO, diario);
+    } catch (e) { log(`uso por dia: não gravei (${e.message})`); }
+  }
+}
+setInterval(gravarUso, 30_000).unref();
 
 // ---- contas do root e tokens ----
 const contas = contasClaude.abrir({ log: (m) => log(`contas: ${m}`) });
@@ -241,11 +284,11 @@ async function atender(req, res, corpo, usuario, dep = {}) {
     if (!c) {
       // O 429 da própria Anthropic traz os cabeçalhos de limite: passa intacto. Sem ele (todas já marcadas antes
       // deste pedido), a resposta sintética leva os mesmos cabeçalhos, senão o Claude Code fica tentando de novo.
-      if (ultimo429) { anotarUso(usuario, null, 429); res.writeHead(ultimo429.statusCode, ultimo429.headers); return ultimo429.pipe(res); }
+      if (ultimo429) { anotarUso(usuario, null, 429); anotarLimite(usuario); res.writeHead(ultimo429.statusCode, ultimo429.headers); return ultimo429.pipe(res); }
       // Nenhuma conta respondeu e o motivo foi a rede: não é limite. Dizer "no limite" faria o backend desistir do
       // Claude; o 502 o Claude Code repete sozinho.
       if (semRede) { anotarUso(usuario, null, 502); return erro(res, 502, 'api_error', 'o Claude Code Global não conseguiu falar com a Anthropic'); }
-      anotarUso(usuario, null, 429);
+      anotarUso(usuario, null, 429); anotarLimite(usuario);
       let ate = null; try { ate = cs.proximaDisponivelEm(); } catch (_) { ate = null; }
       // Nenhuma conta esgotada com hora para voltar: o que falta é login, não cota.
       if (!ate) { log(`${usuario}: nenhuma conta do root com login (entre de novo na aba Claude Code Global do admin)`); return respostaSemLogin(res); }
@@ -280,6 +323,7 @@ async function atender(req, res, corpo, usuario, dep = {}) {
     if (ultimo429) ultimo429.resume();
     anotarUsoDaConta(c, r);
     anotarUso(usuario, c.id, r.statusCode);
+    if (ehConversa(req) && r.statusCode >= 200 && r.statusCode < 300) medir(r, res, usuario, c.id);
     res.writeHead(r.statusCode, r.headers);
     return r.pipe(res);
   }
@@ -308,6 +352,8 @@ if (require.main === module) {
   const porta = Number(process.env.MEU_BOT_CLAUDE_GLOBAL_PORTA || cfg.porta);
   if (!Number.isInteger(porta) || porta < 1024 || porta > 65535) { log(`porta inválida em ${ETC}/config.json`); process.exit(1); }
   servir(porta);
+  // Atualização e reinício do serviço: grava o que ainda está só na memória (até 30 s de uso) antes de sair.
+  for (const sinal of ['SIGTERM', 'SIGINT']) process.on(sinal, () => { gravarUso(); process.exit(0); });
 }
 
-module.exports = { servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };
+module.exports = { usoDiario: () => diario, gravarUso, ehConversa, servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };

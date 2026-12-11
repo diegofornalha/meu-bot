@@ -364,7 +364,22 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     bloqueado, um usuário não consegue tirar uma credencial da conta do root pelo intermediário.
 - **Arquivos:**
   - `/opt/meu-bot-claude-global`: código, `755`, sem segredo.
-  - `/etc/meu-bot/claude-global`: só o root (700/600). Guarda `config.json` (porta), `chaves/<usuario>` e `uso.json`.
+  - `/etc/meu-bot/claude-global`: só o root (700/600). Guarda `config.json` (porta), `chaves/<usuario>`, `uso.json`
+    (chamadas acumuladas por usuário) e `uso-diario.json` (tokens e peso por dia).
+- **Quem pesa mais no limite (`claude-global-uso.js`, 11 dez):**
+  - O intermediário lê o `usage` de uma cópia de cada resposta de conversa (`POST /v1/messages`): modelo e tokens de
+    entrada, de cache e de saída. Soma por dia (fuso de São Paulo), usuário, conta do root e modelo em
+    `uso-diario.json`, gravado a cada 30 s e ao parar o serviço; guarda 120 dias. Só quantidades: nada do conteúdo.
+  - O **peso** estima quanto o pedido gasta do limite da assinatura, que a Anthropic não publica. A régua é a
+    proporção dos preços públicos da API: saída 5× a entrada, escrita de cache 1,25× (2× a de 1 h), leitura de cache
+    de 0,025× a 0,1× conforme o modelo, tudo vezes o preço de entrada do modelo (tabela `PRECOS`; conferir quando a
+    Anthropic mudar preço ou lançar modelo).
+  - Medir é cortesia: a resposta segue para o usuário pelo mesmo `pipe`, e um erro na leitura vai só para o log. A
+    conversa 2xx que não deu para ler conta em `semLeitura`, e a dica da coluna Tokens avisa.
+  - Contar tokens (`count_tokens`), listar modelos e respostas de erro não entram. O 429 que chega ao usuário conta
+    como "no limite" do dia.
+  - A aba "Claude Code Global" mostra os últimos 7 dias, de quem pesa mais para quem pesa menos. Só o intermediário
+    atualizado mede: "Atualizar o intermediário" reinicia o serviço e corta as conversas em andamento de todos.
   - No usuário: `~/.local/share/meu-bot/claude-global.json` (dono ele, 0600), com `{url, chave, email}`. A conta
     `global` do `contas-claude.js` existe enquanto esse arquivo existe. O token do root nunca chega ao usuário.
 - **Onboarding:** com o global instalado, "Criar usuário" já liga o global para a conta nova
