@@ -6,7 +6,7 @@
  * para ela aparecer no console da pessoa como "licença do admin": não emite licença nem ocupa vaga. Tudo fica na auditoria.
  */
 import type { Env, TipoVenda } from "../tipos.js";
-import { apagarConta, diagnosticosDoDevice, atribuirMaquina, desatribuirMaquina, contaAtribuidaDaMaquina, limiteDeDevicesComExtras, contaPorEmail, maquinaPorId, montarContaApi, assinaturasOcultas, ativarDevice, atenderPedido, auditoriaAdmin, zerarAuditoria, marcarVendaOculta, papelAdmin,  auditar, contaPorId, contarSupers, devicesDaConta, gravarCortesia, gravarLicenca, licencaGravada, removerDevice, gravarPerfil, gravarProvedor, removerPerfil, revogarSessoesDaConta, visaoAdmin } from "../db.js";
+import { apagarConta, diagnosticosDoDevice, suporteRemotoDoDevice, atribuirMaquina, desatribuirMaquina, contaAtribuidaDaMaquina, limiteDeDevicesComExtras, contaPorEmail, maquinaPorId, montarContaApi, assinaturasOcultas, ativarDevice, atenderPedido, auditoriaAdmin, zerarAuditoria, marcarVendaOculta, papelAdmin,  auditar, contaPorId, contarSupers, devicesDaConta, gravarCortesia, gravarLicenca, licencaGravada, removerDevice, gravarPerfil, gravarProvedor, removerPerfil, revogarSessoesDaConta, visaoAdmin } from "../db.js";
 import { consultarFirebase, definirSenhaFirebase } from "../firebase-admin.js";
 import { DEVICE_ID_RE, UUID_RE, decidirLiberarDevice, ehAdminInicial, validaBusca, validaEmail, validaPapel, validaPatchLicenca, validaSenhaNova, type PatchLicenca } from "../sessao-core.js";
 import { CORTESIA_DIAS_PADRAO, validaFimCortesia, validaMotivo } from "../cortesia-core.js";
@@ -127,6 +127,17 @@ export async function getDiagnosticoDoDevice(auth: Autenticado, env: Env, id: st
   if (auth.claims.adm === null) return json({ erro: "só admin" }, 403);
   if (!DEVICE_ID_RE.test(deviceId)) return json({ erro: "id do device fora do formato" }, 400);
   return json({ diagnosticos: await diagnosticosDoDevice(env.DB, id, deviceId) });
+}
+/**
+ * `GET /admin/contas/:id/devices/:device/suporte-remoto`: por onde chegar ao controle do app daquele computador, com o
+ * suporte ligado pela pessoa (só o que ainda vale). Cada leitura fica na auditoria: o token abre o app dela.
+ */
+export async function getSuporteRemotoDoDevice(auth: Autenticado, env: Env, id: string, deviceId: string): Promise<Response> {
+  if (auth.claims.adm === null) return json({ erro: "só admin" }, 403);
+  if (!UUID_RE.test(id) || !DEVICE_ID_RE.test(deviceId)) return json({ erro: "id da conta ou do device fora do formato" }, 400);
+  const acessos = await suporteRemotoDoDevice(env.DB, id, deviceId);
+  if (acessos.length > 0) await auditar(env.DB, auth.conta.email, "suporte-remoto.lido", id, `${deviceId} · ${acessos.map((a) => a.app).join(", ")}`);
+  return json({ acessos });
 }
 /** `POST /admin/contas/:id/senha`: manda à pessoa o e-mail de criar/redefinir senha (o mesmo de "Esqueci a senha"). */
 export async function postAdminSenha(auth: Autenticado, env: Env, id: string): Promise<Response> {
