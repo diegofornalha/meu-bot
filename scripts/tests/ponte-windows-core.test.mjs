@@ -56,6 +56,7 @@ test("scripts da distro: bash válido; a subida monta só a pasta (nível pasta)
   const bashOk = (s, nome) => { const r = spawnSync("bash", ["-n"], { input: s, encoding: "utf8" }); assert.equal(r.status, 0, `${nome}: ${r.stderr}`); };
   bashOk(W.scriptPreparoPonte(), "preparo");
   bashOk(W.involucroPonteWin(), "invólucro");
+  assert.match(W.involucroPonteWin(), /\[ -d "\$W\/System32" \] && export PATH="\$PATH:\$W\/System32/, "completo: cmd.exe e explorer.exe pelo nome nas sessões do sshd");
   bashOk(W.scriptGravarWslConf("pasta"), "wsl.conf");
   const pasta = W.scriptLigarPonte({ pastaWindows: "C:\\Users\\Ana\\Minha Pasta d'Ana", acesso: "pasta", porta: 22990, publicaDaMaquina: PUB });
   bashOk(pasta, "ligar pasta");

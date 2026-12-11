@@ -157,6 +157,10 @@ P=$(cat ${ARQ_PASTA} 2>/dev/null)
 [ -n "$P" ] && [ -d "$P" ] || { echo "ponte: a pasta da ponte não está montada" >&2; exit 97; }
 cd "$P" || { echo "ponte: não consegui entrar na pasta" >&2; exit 97; }
 export HOME=/home/${USUARIO_PONTE}
+# Acesso completo (o C: montado): os programas do Windows pelo nome. O WSL só acrescenta esse PATH nas sessões do
+# wsl.exe, não nas que chegam pelo sshd. No nível pasta não existe /mnt/c e nada muda.
+W=/mnt/c/Windows
+[ -d "$W/System32" ] && export PATH="$PATH:$W/System32:$W:$W/System32/WindowsPowerShell/v1.0"
 if [ -n "\${SSH_ORIGINAL_COMMAND:-}" ]; then
   if [ "$SSH_ORIGINAL_COMMAND" = "${PEDIDO_SFTP_WIN}" ]; then exec /usr/lib/openssh/sftp-server -d "$P"; fi
   exec /bin/bash -c "$SSH_ORIGINAL_COMMAND"
