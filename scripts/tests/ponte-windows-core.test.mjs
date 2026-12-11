@@ -73,6 +73,7 @@ test("scripts da distro: bash válido; a subida monta só a pasta (nível pasta)
   assert.throws(() => W.scriptAutotestePonte("pasta", "x; rm"), /segredo/);
   assert.match(W.scriptPreparoPonte(), /gpasswd -d ponte "\$g"/);
   assert.match(W.scriptPreparoPonte(), /rm -f \/etc\/sudoers.d\/ponte/);
+  assert.match(W.scriptPreparoPonte(), /usermod -p '\*' ponte/, "conta não travada: com UsePAM no o sshd recusaria a chave");
 });
 
 test("subida de verdade (bash, sem WSL): a entrada padrão fechada encerra a vigia", () => {

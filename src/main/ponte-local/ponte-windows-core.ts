@@ -175,6 +175,8 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends openssh-server openssh-sftp-server git python3 curl ca-certificates >/dev/null
 for u in ssh.socket ssh.service; do systemctl disable --now "$u" >/dev/null 2>&1 || true; done
 id -u ${USUARIO_PONTE} >/dev/null 2>&1 || useradd -m -s /bin/bash ${USUARIO_PONTE}
+# Sem senha, mas não travada: com UsePAM no o sshd recusa até a chave de uma conta travada ("!", o padrão do useradd).
+usermod -p '*' ${USUARIO_PONTE}
 for g in sudo admin wheel adm; do gpasswd -d ${USUARIO_PONTE} "$g" >/dev/null 2>&1 || true; done
 rm -f /etc/sudoers.d/${USUARIO_PONTE}
 install -d -m 755 -o root -g root ${DIR_PONTE} /etc/meu-bot ${PASTA_NA_PONTE}

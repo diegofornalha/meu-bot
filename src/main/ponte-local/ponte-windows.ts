@@ -150,7 +150,11 @@ export async function provaDaPonteWindows(pasta: string): Promise<{ ok: boolean;
       const nome = `ola-${acesso}.txt`;
       const r = entrar(`pwd; echo ola > ${nome}; echo "c=$(ls -A /mnt/c 2>/dev/null | wc -l)"; id -un; echo "exe=$(timeout 20 ./whoami.exe 2>&1 | head -1)"; (cmd.exe /c ver 2>&1 || /mnt/c/Windows/System32/cmd.exe /c ver 2>&1) | head -2`, kh);
       diz(`ssh (${acesso}): saída ${String(r.status)}: ${r.saida.replace(/\n/g, " | ").slice(0, 400)}`);
-      if (r.status !== 0) return `o ssh.exe não entrou na ponte (${String(r.status)}): ${r.saida.slice(-200)}`;
+      if (r.status !== 0) {
+        const logSshd = await rodarWsl(["-d", distro(), "-u", "root", "-e", "tail", "-5", "/tmp/meu-bot-ponte-sshd.log"], { prazoMs: 30_000 });
+        diz(`log do sshd: ${logSshd.texto.replace(/\r?\n/g, " | ").slice(0, 600)}`);
+        return `o ssh.exe não entrou na ponte (${String(r.status)}): ${r.saida.slice(-200)}`;
+      }
       const linhasSsh = r.saida.split("\n");
       const esperada = pastaNaDistro(pasta, acesso);
       if (linhasSsh[0] !== esperada) return `a sessão abriu em ${linhasSsh[0] ?? "?"}, e não em ${esperada}`;
