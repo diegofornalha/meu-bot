@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { app, shell, type BrowserWindow } from "electron";
 import { appVariant, caps } from "./variant";
-import { arquivoDaFumaca, ASSENTAR_FUMACA_MS, codigoDeSaida, fumacaPontePedida, fumacaPronta, fumacaWslPedida, montarRelatorio, prazoDaFumaca, textoDoErro, type JanelaVista, type WslNaFumaca } from "./fumaca-core";
+import { arquivoDaFumaca, ASSENTAR_FUMACA_MS, codigoDeSaida, fumacaPontePedida, fumacaSuportePedida, fumacaPronta, fumacaWslPedida, montarRelatorio, prazoDaFumaca, textoDoErro, type JanelaVista, type WslNaFumaca } from "./fumaca-core";
 
 const erros: string[] = [];
 const avisos: string[] = [];
@@ -32,6 +32,8 @@ let wsl: WslNaFumaca | null | undefined;
 export const fumacaWslLigada = (): boolean => destino !== null && fumacaWslPedida(process.env);
 /** A pasta da prova da ponte do Windows (MEU_BOT_FUMACA_PONTE), ou null. */
 export const fumacaPonteLigada = (): string | null => (destino === null ? null : fumacaPontePedida(process.env));
+/** A fumaça pediu a prova do "Permitir suporte" (MEU_BOT_FUMACA_SUPORTE=1)? */
+export const fumacaSuporteLigada = (): boolean => destino !== null && fumacaSuportePedida(process.env);
 /** A fumaça só conclui depois deste preparo; o resultado entra no relatório. */
 export function segurarFumacaWsl(p: Promise<WslNaFumaca>): void {
   wslEmCurso = true; wsl = null;

@@ -70,6 +70,9 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   { name: "conversa_ler", description: "As últimas mensagens de uma conversa (id de conversas_listar; ultimas: padrão 20, até 100). ocupada=true: o agente ainda está respondendo, leia de novo depois.", inputSchema: S({ ...MAQ, id: { type: "string" }, ultimas: { type: "number" } }, ["id"]), annotations: READ },
   // Depurar sem reabrir o app em modo de teste: o que a interface reclamou e o que o app registrou.
   { name: "erros_ler", description: "Erros e avisos do console da interface do app nessa janela, quedas do processo da página e travamentos, do mais velho ao mais novo. desde (data ISO ou ms) traz só os posteriores; guarde a hora antes de agir e leia depois.", inputSchema: S({ ...MAQ, desde: { type: ["string", "number"] }, limite: { type: "number" } }), annotations: READ },
+  { name: "tela_print", description: "Captura a TELA INTEIRA deste computador (não só a janela do app), como imagem. Só existe com o \"Permitir suporte\" ligado pela pessoa; fora dele responde 403.", inputSchema: S({}), annotations: READ },
+  { name: "ponte_estado", description: "O \"Este computador\" (a ponte): fase (desligada, subindo, ligada, erro), nível de acesso, se há pasta, o passo e o motivo do último \"não ligou\", e as últimas linhas [ponte] do log.", inputSchema: S({}), annotations: READ },
+  { name: "diagnostico", description: "O diagnóstico deste computador, o mesmo que o app manda à conta: versão, sistema, Este Windows, a ponte, a atualização e os erros recentes do log.", inputSchema: S({}), annotations: READ },
   { name: "log_ler", description: "Últimas linhas do log do app (meu-bot.log): túnel, backend, atualização, Navegador, ações do controle. filtro (texto, sem diferenciar maiúsculas), desde (data ISO ou ms), linhas (padrão 100, até 500).", inputSchema: S({ linhas: { type: "number" }, filtro: { type: "string" }, desde: { type: ["string", "number"] } }), annotations: READ },
   { name: "ui_tecla", description: "Aperta uma tecla na interface do app (enter, tab, esc, down, up…).", inputSchema: S({ ...MAQ, ...ALVO, tecla: { type: "string" } }, ["tecla"]), annotations: DESTRUCTIVE },
   { name: "ui_gravacao", description: "Modo gravação, para gravar a tela do app num vídeo: on=true esconde o e-mail da conta e as prévias das conversas e passa a anotar clique, rolagem ou tecla de verdade que não veio deste controle; on=false volta ao normal e devolve essas ações de fora (fora: [{ms, tipo, em}]); sem on, só consulta.", inputSchema: S({ ...MAQ, on: { type: "boolean" } }), annotations: WRITE },
@@ -130,7 +133,7 @@ export type Destino =
   | { alvo: "navegador"; rota: string; corpo?: Record<string, unknown>; maquina?: string };
 const NAV_ROTAS: Record<string, string> = { nav_abas: "abas", nav_abrir: "abrir", nav_ler: "ler", nav_clicar: "clicar", nav_digitar: "digitar", nav_tecla: "tecla", nav_print: "print", nav_recarregar: "recarregar", nav_voltar: "voltar", nav_js: "js", nav_fechar: "fechar" };
 /** As rotas do app no term.sock (as mesmas que o scripts/app-mcp.mjs usa). */
-const APP_ROTAS: Record<string, string> = { app: "app", uso: "uso", janela_abrir: "janela", pagina_abrir: "pagina", tema: "tema", print_janela: "print", ui_ler: "ui/ler", ui_clicar: "ui/clicar", ui_digitar: "ui/digitar", ui_tecla: "ui/tecla", ui_gravacao: "ui/gravacao", erros_ler: "erros", log_ler: "log", comando_listar: "comandos", comando_rodar: "comando", conversa_enviar: "conversa/enviar", estado: "estado", conversas_listar: "conversas", conversa_ler: "conversa/ler", menu_ler: "menu", menu_escolher: "menu/escolher", conversa_exportar: "conversa/exportar" };
+const APP_ROTAS: Record<string, string> = { app: "app", uso: "uso", janela_abrir: "janela", pagina_abrir: "pagina", tema: "tema", print_janela: "print", ui_ler: "ui/ler", ui_clicar: "ui/clicar", ui_digitar: "ui/digitar", ui_tecla: "ui/tecla", ui_gravacao: "ui/gravacao", erros_ler: "erros", log_ler: "log", comando_listar: "comandos", comando_rodar: "comando", conversa_enviar: "conversa/enviar", estado: "estado", conversas_listar: "conversas", conversa_ler: "conversa/ler", menu_ler: "menu", menu_escolher: "menu/escolher", conversa_exportar: "conversa/exportar", tela_print: "tela", ponte_estado: "ponte", diagnostico: "diagnostico" };
 export function roteador(nome: string, args: Record<string, unknown>): Destino {
   const { maquina, ...resto } = args;
   const maq = typeof maquina === "string" && maquina !== "" ? maquina : undefined;
@@ -178,6 +181,24 @@ export function pedidoOk(req: PedidoHttp, porta: number, token: string): { ok: t
   if (!tipo.startsWith("application/json")) return { ok: false, status: 415, erro: "Content-Type precisa ser application/json" };
   return { ok: true };
 }
+
+/**
+ * O pedido vem do suporte (o "Permitir suporte" ligado)? Chega pelo `-R` da máquina, então o Host é o loopback de lá
+ * com outra porta (a do `ssh -L` de quem dá suporte): vale 127.0.0.1 ou localhost em qualquer porta, com o token só
+ * desta sessão. O resto é igual ao `pedidoOk`: só POST /mcp, JSON, sem Origin de página.
+ */
+export function pedidoDoSuporte(req: PedidoHttp, tokenSuporte: string): boolean {
+  if (tokenSuporte === "") return false;
+  if ((req.url ?? "/").split("?")[0] !== CAMINHO || req.method !== "POST") return false;
+  const host = req.headers["host"]; const h = Array.isArray(host) ? host[0] ?? "" : host ?? "";
+  if (!/^(127\.0\.0\.1|localhost):\d{1,5}$/.test(h)) return false;
+  const origin = req.headers["origin"]; const o = Array.isArray(origin) ? origin[0] ?? "" : origin ?? "";
+  if (o !== "" && o !== "null") return false;
+  const ct = req.headers["content-type"]; const tipo = (Array.isArray(ct) ? ct[0] ?? "" : ct ?? "").toLowerCase();
+  return tipo.startsWith("application/json") && autorizado(req.headers["authorization"], tokenSuporte);
+}
+/** Quem dá suporte, como o app mostra no selo ("Suporte · clicou"). */
+export const DONO_SUPORTE = { id: "mcp:suporte", rotulo: "Suporte", origem: "claude-code" as const };
 
 /* ---------- JSON-RPC do MCP ---------- */
 /** Revisões do protocolo que este servidor fala; a última é a que anuncia quando o cliente pede outra. */

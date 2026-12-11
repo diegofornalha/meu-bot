@@ -64,6 +64,7 @@ import { cacheDrop, cacheRead, cacheWrite, getListMode, ligarConversas, paintArq
 import { TUT_GRUPOS, ligarGrupos, loadGrupoAlvo, refreshWaGroups, waGroupReplied, waGroupTitle, waGroups, waGroupsAt, waGroupsInflight, waGroupsSection } from "./whatsapp/grupos.js";
 import { ligarChat, openWaBranch, openWaChat, paintWaChatTab, renderWaChat, renderWaQuote, waBubble, waChatPages, waCopy, waMsgKey, waSkeleton } from "./whatsapp/chat.js";
 import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agente/ponte-local.js";
+import { iniciarSuporteRemoto, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
 import { ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
@@ -1786,6 +1787,8 @@ panelsEl.addEventListener("click", (ev) => {
     ev.preventDefault();
     // O link de trocar o nível de acesso de "Este computador" (o Claude o oferece no chat) age no app, não abre página.
     if (trocarAcessoPeloLink(link.href)) return;
+    // O link de "permitir suporte" (o Claude o oferece quando a pessoa pede): abre a confirmação do app.
+    if (ligarSuportePeloLink(link.href)) return;
     void abrirLinkDoChat(link.href, ev.metaKey || ev.ctrlKey);
     return;
   }
@@ -2246,6 +2249,7 @@ void (async () => {
   void conferirBackend();
   void refreshOllamaLine();
   iniciarPonteLocal();
+  iniciarSuporteRemoto();
   // O que a lista de Tutoriais e o selo precisam saber vem todo na abertura, em paralelo: guarda, licença (Pro),
   // Navegador e CRM antes só eram consultados ao abrir o guia, e até lá os cartões ficavam "pendentes" por engano.
   void refreshGuarda();

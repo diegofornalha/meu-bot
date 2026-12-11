@@ -40,7 +40,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, nativeTheme, powerMonitor, webContents, type WebContents } from "electron";
+import { app, BrowserWindow, desktopCapturer, nativeTheme, powerMonitor, screen, webContents, type WebContents } from "electron";
 import type { Theme } from "../../shared/ipc";
 import { controlDir } from "../app/control-dir";
 import { allMainWindows, broadcast, hostOfWindow, lastFocusedWindow, openMainWindow, sendWhenLoaded, windowForHost } from "../app/windows";
@@ -61,6 +61,9 @@ import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR, 
 import { alvoDeClique, alvoDeDigitacao, apertar, clicarScript, cliqueDireitoScript, codigoDaTecla, comErro, DESMARCAR_SCRIPT, digitarValorScript, focarScript, MARCAR_SCRIPT, readScript, valorOuErro } from "../navegador/nav-scripts";
 import { log } from "../maquina/backend";
 import { errosDaJanela, lerLog } from "../app/erros-janela";
+import { suporteLigado } from "../suporte-remoto/suporte-estado";
+import { ponteParaDiagnostico } from "../ponte-local/ponte";
+import { colherDiagnostico } from "../conta/diagnostico";
 import { enviarMensagem, LISTAR_COMANDOS, rodarComando } from "./ui-acoes-core";
 import { conversasDaMaquina, estadoDaMaquina, exportarConversa, lerConversa } from "../controle-remoto/estado";
 import { escolherNoMenu, menuAberto } from "../app/menu-aberto";
@@ -243,6 +246,21 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
       return { maquina: host, erros: erros.map((e) => ({ em: new Date(e.em).toISOString(), nivel: e.nivel, texto: e.texto, origem: e.origem })) };
     }
     case "/log": return lerLog({ linhas: b.linhas, filtro: b.filtro, desde: b.desde });
+    case "/tela": {
+      // A tela inteira do computador (não só a janela do app): só com o "Permitir suporte" ligado, que a pessoa vê.
+      if (!suporteLigado()) throw Object.assign(new Error("a tela inteira só existe com o \"Permitir suporte\" ligado pela pessoa"), { status: 403 });
+      const d = screen.getPrimaryDisplay();
+      const escala = Math.min(1, 1600 / Math.max(1, d.size.width));
+      const fontes = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * escala), height: Math.round(d.size.height * escala) } });
+      const f = fontes.find((x) => x.display_id === String(d.id)) ?? fontes[0];
+      if (f === undefined || f.thumbnail.isEmpty()) throw new Error("não consegui capturar a tela deste computador");
+      return { telas: fontes.length, png_base64: f.thumbnail.toPNG().toString("base64") };
+    }
+    case "/ponte": {
+      const p = ponteParaDiagnostico();
+      return { ponte: p, log: lerLog({ linhas: 60, filtro: "[ponte]" }).linhas };
+    }
+    case "/diagnostico": return colherDiagnostico();
     case "/estado": return estadoDaMaquina(hostOfWindow(janela(b.maquina)) ?? "");
     case "/conversas": { const host = hostOfWindow(janela(b.maquina)) ?? ""; return { maquina: host, conversas: conversasDaMaquina(host) }; }
     case "/conversa/ler": return lerConversa(hostOfWindow(janela(b.maquina)) ?? "", b.id, b.ultimas);
@@ -328,18 +346,27 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
     const chunks: Buffer[] = []; for await (const c of req) chunks.push(c as Buffer);
     try { body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as Req; } catch { return send(400, { erro: "JSON inválido" }); }
   }
-  const dono = parseDono(req.headers["x-meu-bot-dono"]) ?? SEM_ID;
+  const r = await atenderNoApp(route, body as Record<string, unknown>, parseDono(req.headers["x-meu-bot-dono"]) ?? SEM_ID);
+  send(r.status, r.corpo);
+}
+
+/**
+ * Uma rota deste controle, no próprio processo, com o mesmo registro do socket: é por aqui que o controle externo
+ * (MCP) chega ao app quando não há socket Unix (Windows) — a mesma API, sem o salto. Nunca lança.
+ */
+export async function atenderNoApp(route: string, corpo: Record<string, unknown>, dono: Dono): Promise<{ status: number; corpo: unknown }> {
+  const body = corpo as Req;
   const t0 = Date.now();
   try {
     const r = await act(route, body, dono);
-    send(200, r);
     if (route !== "/terminais" && route !== "/ler" && route !== "/ui/ler" && !["/uso", "/erros", "/log", "/comandos", "/estado", "/conversas", "/conversa/ler", "/conversa/exportar", "/menu"].includes(route)) log(`[terminal] controle (${dono.origem}: ${dono.id}): ${route}${typeof body.id === "string" ? ` ${body.id}` : ""}`);
     // /nota já entrou no fluxo como "nota" dentro do act(); as outras rotas entram como ações do terminal (o /print sem o PNG).
-    if (route !== "/nota") registrarAcao({ origem: "terminal", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: route === "/print" ? { png: true } : r });
+    if (route !== "/nota") registrarAcao({ origem: "terminal", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: route === "/print" || route === "/tela" ? { png: true } : r });
+    return { status: 200, corpo: r };
   } catch (e) {
     const st = (e as { status?: number }).status ?? 400;
     const msg = e instanceof Error ? e.message : String(e);
     registrarAcao({ origem: "terminal", dono, rota: route, corpo: body as Record<string, unknown>, t0, erro: msg });
-    send(st, { erro: msg });
+    return { status: st, corpo: { erro: msg } };
   }
 }

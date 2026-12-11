@@ -31,7 +31,9 @@ test("porta TCP local: o -R aponta para 127.0.0.1 e a sonda lê a saudação do 
 test("recusa o que viraria argumento torto: porta fora da faixa, saudação com aspas, sonda do tipo errado", () => {
   for (const porta of [0, 22, 1023, 65536, 1.5, NaN, "42622", null]) assert.throws(() => pedidoReverso({ porta }), /porta local inválida/, String(porta));
   for (const saud of ["", "a'b", "a b", "$(x)", "x".repeat(17)]) assert.throws(() => pedidoReverso({ porta: 42622 }, saud), /saudação de sonda inválida/, saud);
-  assert.throws(() => pedidoReverso({ porta: 42622 }, { tipo: "http", rota: "/abas" }), /pede sonda pela saudação/);
+  // Porta com HTTP atrás (o controle do app no "Permitir suporte"): sonda por rota, conferida porque entra no comando.
+  assert.deepEqual(pedidoReverso({ porta: 42622 }, { tipo: "http", rota: "/" }), { destino: "127.0.0.1:42622", sonda: { tipo: "http", rota: "/" } });
+  for (const rota of ["", "abas", "/a b", "/$(x)", "/a'b", "/?x=1", "/" + "a".repeat(61)]) assert.throws(() => pedidoReverso({ porta: 42622 }, { tipo: "http", rota }), /rota de sonda inválida/, rota);
   assert.throws(() => pedidoReverso("/tmp/x.sock", { tipo: "tcp", saudacao: "SSH-" }), /pede sonda por rota HTTP/);
   assert.throws(() => sondaReversa(80, { tipo: "tcp", saudacao: "SSH-" }), /porta remota inválida/);
 });
