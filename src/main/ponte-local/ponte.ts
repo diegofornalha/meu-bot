@@ -79,9 +79,22 @@ function estado(): PonteEstado {
   const g = guardada();
   return { disponivel: true, soNoMac: false, pasta: g.pasta, fase, detalhe, erro, linksDuros, acesso: g.acesso };
 }
+/** Quem quer saber quando uma subida termina (ligou ou não ligou): o diagnóstico manda o retrato nessa hora. */
+const aoFimDaSubida = new Set<() => void>();
+export function aoFimDaSubidaDaPonte(cb: () => void): () => void { aoFimDaSubida.add(cb); return () => aoFimDaSubida.delete(cb); }
+let faseAvisada: PonteEstado["fase"] = fase;
 function avisar(): void {
   const host = viva?.host ?? ultimoHost;
   if (host !== null) sendToHost(host, "ponte:estado", estado());
+  const antes = faseAvisada;
+  faseAvisada = fase;
+  if (antes === "subindo" && (fase === "ligada" || fase === "erro")) for (const cb of aoFimDaSubida) { try { cb(); } catch { /* quem ouve não derruba a ponte */ } }
+}
+/** O retrato da ponte para o diagnóstico; null = este app não tem a ponte neste sistema. */
+export function ponteParaDiagnostico(): { fase: PonteEstado["fase"]; acesso: Acesso; pasta: boolean; detalhe: string; erro: string | null } | null {
+  const e = estado();
+  if (!e.disponivel) return null;
+  return { fase: e.fase, acesso: e.acesso, pasta: e.pasta !== null, detalhe: e.detalhe, erro: e.erro === null ? null : e.erro.motivo };
 }
 function passo(texto: string): void { fase = "subindo"; detalhe = texto; erro = null; avisar(); }
 function falhar(e: PonteErro): void { fase = "erro"; detalhe = ""; erro = e; registro(`não ligou: ${e.motivo}`); avisar(); }

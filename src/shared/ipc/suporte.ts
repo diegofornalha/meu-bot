@@ -227,6 +227,8 @@ export interface DiagnosticoResumo { em: string | null; app: string; versao: str
 export interface DiagnosticoLido {
   app: string; em: string | null; versao: string; commit: string; origem: string; plataforma: string; arch: string; so: string; empacotado: boolean;
   wsl: { estado: string; texto: string; preparo: { ok: boolean; estado: string; erro: string | null; log: string[] } | null } | null;
+  /** A ponte "Este computador"; null = app de antes dela, ou sem a ponte. */
+  ponte: { fase: string; acesso: "pasta" | "completo"; pasta: boolean; detalhe: string; erro: string | null; log: string[] } | null;
   atualizacao: string | null; erros: string[];
 }
 export type DiagnosticosDoDevice = { estado: "ok"; diagnosticos: DiagnosticoLido[] } | { estado: "sem-resposta"; motivo: string };

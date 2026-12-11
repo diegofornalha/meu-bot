@@ -3,8 +3,8 @@
  * quando não alcança o computador por SSH (o app no Windows, com o agente no "Este Windows"). Puro: validação e corte
  * do corpo. Tudo aqui é texto para ler, nada é comando; o que não está no formato é descartado, não gravado.
  * O lado do app (`src/main/conta/diagnostico-core.ts`, que monta e envia) entra na PR seguinte, junto com o teste de
- * paridade (`scripts/tests/diagnostico-core.test.mjs`), que lê deste arquivo `DIAG_MAX_LINHAS`, `DIAG_MAX_LINHA` e
- * `ESTADOS_WSL`: mantenha as três declarações numa linha só, como estão.
+ * paridade (`scripts/tests/diagnostico-core.test.mjs`), que lê deste arquivo `DIAG_MAX_LINHAS`, `DIAG_MAX_LINHA`,
+ * `ESTADOS_WSL` e `FASES_PONTE`: mantenha as quatro declarações numa linha só, como estão.
  */
 export const DIAG_MAX_LINHAS = 40;
 export const DIAG_MAX_LINHA = 300;
@@ -12,12 +12,15 @@ export const DIAG_MAX_BYTES = 16 * 1024;
 export const PLATAFORMAS = ["darwin", "win32", "linux"] as const;
 /** Os estados do "Este Windows" (src/main/maquina/wsl-core.ts no app). */
 export const ESTADOS_WSL = ["sem-suporte", "sem-wsl", "precisa-reiniciar", "sem-distro", "sem-sshd", "pronto"] as const;
+/** As fases da ponte "Este computador" (FASES_PONTE em src/main/conta/diagnostico-core.ts no app). */
+export const FASES_PONTE = ["desligada", "subindo", "ligada", "erro"] as const;
 
 export interface PreparoWsl { ok: boolean; estado: string; erro: string | null; em: string | null; log: string[] }
 export interface DiagnosticoWsl { estado: string; texto: string; preparo: PreparoWsl | null }
+export interface DiagnosticoPonte { fase: string; acesso: "pasta" | "completo"; pasta: boolean; detalhe: string; erro: string | null; log: string[] }
 export interface Diagnostico {
   v: 1; app: string; versao: string; commit: string; origem: string; plataforma: string; arch: string; so: string; empacotado: boolean;
-  wsl: DiagnosticoWsl | null; atualizacao: string | null; erros: string[];
+  wsl: DiagnosticoWsl | null; ponte: DiagnosticoPonte | null; atualizacao: string | null; erros: string[];
 }
 /** O que a lista do admin mostra sem abrir o corpo. */
 export interface ResumoDiagnostico { em: string; app: string; versao: string; wsl: string | null; preparoOk: boolean | null; erros: number }
@@ -44,6 +47,14 @@ function wsl(v: unknown): DiagnosticoWsl | null {
   return { estado, texto: curto(v["texto"], DIAG_MAX_LINHA), preparo: preparo(v["preparo"]) };
 }
 
+function ponte(v: unknown): DiagnosticoPonte | null {
+  if (!isObj(v)) return null;
+  const fase = typeof v["fase"] === "string" && (FASES_PONTE as readonly string[]).includes(v["fase"]) ? v["fase"] : null;
+  if (fase === null) return null;
+  const erro = curto(v["erro"], DIAG_MAX_LINHA);
+  return { fase, acesso: v["acesso"] === "completo" ? "completo" : "pasta", pasta: v["pasta"] === true, detalhe: curto(v["detalhe"], DIAG_MAX_LINHA), erro: erro === "" ? null : erro, log: linhas(v["log"]) };
+}
+
 /** Corpo do POST: o diagnóstico saneado, ou o erro. Campo desconhecido é descartado; lista longa fica com o fim dela. */
 export function validaDiagnostico(raw: unknown): Diagnostico | { erro: string } {
   if (!isObj(raw)) return { erro: "corpo inválido" };
@@ -57,12 +68,15 @@ export function validaDiagnostico(raw: unknown): Diagnostico | { erro: string } 
   const atualizacao = curto(raw["atualizacao"], DIAG_MAX_LINHA);
   const d: Diagnostico = {
     v: 1, app, versao, commit: curto(raw["commit"], 40), origem: curto(raw["origem"], 40), plataforma, arch: curto(raw["arch"], 20), so: curto(raw["so"], 80),
-    empacotado: raw["empacotado"] === true, wsl: wsl(raw["wsl"]), atualizacao: atualizacao === "" ? null : atualizacao, erros: linhas(raw["erros"]),
+    empacotado: raw["empacotado"] === true, wsl: wsl(raw["wsl"]), ponte: ponte(raw["ponte"]), atualizacao: atualizacao === "" ? null : atualizacao, erros: linhas(raw["erros"]),
   };
   // O teto do total: tira as linhas mais antigas (as do começo) até caber.
   const bytes = (): number => new TextEncoder().encode(JSON.stringify(d)).length;
-  while (bytes() > DIAG_MAX_BYTES && (d.erros.length > 0 || (d.wsl?.preparo?.log.length ?? 0) > 0)) {
-    if ((d.wsl?.preparo?.log.length ?? 0) > d.erros.length) d.wsl!.preparo!.log.shift(); else d.erros.shift();
+  // Sai primeiro da lista mais longa entre o log do preparo, o log da ponte e os erros.
+  while (bytes() > DIAG_MAX_BYTES) {
+    const listas = [d.wsl?.preparo?.log, d.ponte?.log, d.erros].filter((l): l is string[] => l !== undefined && l.length > 0);
+    if (listas.length === 0) break;
+    listas.reduce((a, b) => (b.length > a.length ? b : a)).shift();
   }
   return d;
 }

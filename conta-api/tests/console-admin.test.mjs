@@ -1,7 +1,7 @@
 // Painel do admin no console (public/console/admin-core.js): quando a lista é relida e o que o aviso diz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ABAS_SISTEMA, contaDoCaminho, VISAO_VELHA_MS, contarPorSistema, naAba, rotuloSistema, sistemaDoDevice, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, ROTULO_WSL, blocosDoDiagnostico, comProblema, seloDiagnostico } from "../public/console/admin-core.js";
+import { ABAS_SISTEMA, contaDoCaminho, VISAO_VELHA_MS, contarPorSistema, naAba, rotuloSistema, sistemaDoDevice, pessoalAberto, avisoDepoisDo404, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, ROTULO_PONTE, ROTULO_WSL, blocosDoDiagnostico, comProblema, seloDiagnostico } from "../public/console/admin-core.js";
 
 test("só o 404 de uma ação do admin pede a releitura da lista", () => {
   assert.equal(pedeReleitura(404), true);
@@ -111,4 +111,8 @@ test("diagnóstico do device: o painel sai em blocos de texto, com o Este Window
   assert.deepEqual(mac[1].linhas, ["nenhum nas últimas linhas"]);
   assert.deepEqual(blocosDoDiagnostico({ ...c, wsl: { estado: "pronto", texto: "", preparo: null } })[1].linhas, ["pronto", "o preparo ainda não rodou neste computador"]);
   assert.equal(blocosDoDiagnostico(null).length, 1);
+  const pt = blocosDoDiagnostico({ ...c, ponte: { fase: "erro", acesso: "completo", pasta: true, detalhe: "", erro: "WSL ausente", log: ["p1"] } });
+  assert.deepEqual(pt.find((b) => b.titulo === "Este computador").linhas, ["não ligou · acesso completo", "não ligou: WSL ausente", "p1"]);
+  assert.deepEqual(blocosDoDiagnostico({ ...c, ponte: { fase: "subindo", acesso: "pasta", pasta: false, detalhe: "Preparando…", erro: null, log: [] } }).find((b) => b.titulo === "Este computador").linhas, ["ligando · só a pasta · nenhuma pasta escolhida · Preparando…"]);
+  assert.equal(Object.keys(ROTULO_PONTE).length, 4);
 });

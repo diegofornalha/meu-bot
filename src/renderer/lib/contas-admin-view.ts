@@ -74,6 +74,8 @@ export const semMaquinaNoSuporte = (c: ContaAdminResumo, pessoas: readonly Pesso
 
 /** Os passos do preparo do "Este Windows", em palavras de quem dá suporte. */
 export const ROTULO_WSL: Readonly<Record<string, string>> = { "sem-suporte": "este Windows não roda o WSL", "sem-wsl": "falta instalar o WSL", "precisa-reiniciar": "falta reiniciar o Windows", "sem-distro": "falta baixar o Ubuntu", "sem-sshd": "falta preparar o Ubuntu", pronto: "pronto" };
+/** As fases da ponte "Este computador", em palavras de quem dá suporte. */
+export const ROTULO_PONTE: Readonly<Record<string, string>> = { desligada: "desligada", subindo: "ligando", ligada: "ligada", erro: "não ligou" };
 /** O "Este Windows" deste resumo pede ajuda: o preparo não chegou ao fim ou o último terminou em erro. */
 export const comProblema = (d: DiagnosticoResumo | null | undefined): boolean => d != null && ((d.wsl != null && d.wsl !== "pronto") || d.preparoOk === false);
 export type TomDoSelo = "ok" | "mau" | "aviso" | "";
@@ -99,6 +101,14 @@ export function blocosDoDiagnostico(d: DiagnosticoLido, quando = ""): { titulo: 
     blocos.push({ titulo: "Este Windows", linhas: [
       `${ROTULO_WSL[d.wsl.estado] ?? d.wsl.estado}${d.wsl.texto !== "" ? ` · ${d.wsl.texto}` : ""}`,
       ...(p === null ? ["o preparo ainda não rodou neste computador"] : [`último preparo: ${p.ok ? "terminou bem" : `parou em "${p.estado}"`}${p.erro !== null ? ` · ${p.erro}` : ""}`, ...p.log]),
+    ] });
+  }
+  if (d.ponte != null) {
+    const pt = d.ponte;
+    blocos.push({ titulo: "Este computador", linhas: [
+      `${ROTULO_PONTE[pt.fase] ?? pt.fase}${pt.acesso === "completo" ? " · acesso completo" : " · só a pasta"}${pt.pasta ? "" : " · nenhuma pasta escolhida"}${pt.detalhe !== "" ? ` · ${pt.detalhe}` : ""}`,
+      ...(pt.erro !== null ? [`não ligou: ${pt.erro}`] : []),
+      ...pt.log,
     ] });
   }
   blocos.push({ titulo: d.erros.length === 0 ? "Erros no log" : `Erros no log (${d.erros.length})`, linhas: d.erros.length === 0 ? ["nenhum nas últimas linhas"] : d.erros });

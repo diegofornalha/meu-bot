@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DIAG_MAX_BYTES, DIAG_MAX_LINHA, DIAG_MAX_LINHAS, resumoParaGravar, validaDiagnostico } from "../dist/diagnostico-core.js";
 
-const base = { v: 1, app: "meu-bot-staging", versao: "1.3.0-staging.9", commit: "bc566fa1", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: null, atualizacao: null, erros: [] };
+const base = { v: 1, app: "meu-bot-staging", versao: "1.3.0-staging.9", commit: "bc566fa1", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: null, ponte: null, atualizacao: null, erros: [] };
 
 test("diagnóstico válido passa inteiro; campo desconhecido é descartado", () => {
   const d = validaDiagnostico({ ...base, segredo: "x", wsl: { estado: "sem-sshd", texto: "Falta preparar", extra: 1, preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", em: "2026-12-02T03:00:00.000Z", log: ["a", "b"] } }, erros: ["2026-12-02 erro x"] });
@@ -39,4 +39,16 @@ test("corte: as últimas linhas, cada uma no tamanho, sem caracteres de controle
   assert.ok(g.erros.length < 40 && g.erros.length > 0);
   assert.equal(g.erros.at(-1).slice(0, 2), "39", "ficam as mais novas");
   assert.equal(g.wsl.preparo.log.at(-1).slice(0, 2), "39");
+});
+
+test("a ponte Este computador: passa saneada; fase desconhecida tira o bloco; o log dela também cabe no teto", () => {
+  const ponte = { fase: "erro", acesso: "completo", pasta: true, detalhe: "Preparando…", erro: "WSL ausente", log: ["a", "", 7, "b"], extra: "x" };
+  assert.deepEqual(validaDiagnostico({ ...base, ponte }).ponte, { fase: "erro", acesso: "completo", pasta: true, detalhe: "Preparando…", erro: "WSL ausente", log: ["a", "b"] });
+  assert.equal(validaDiagnostico({ ...base, ponte: { fase: "rm -rf" } }).ponte, null);
+  assert.deepEqual(validaDiagnostico({ ...base, ponte: { fase: "ligada", acesso: "root", pasta: "sim", erro: "  " } }).ponte, { fase: "ligada", acesso: "pasta", pasta: false, detalhe: "", erro: null, log: [] });
+  const gordas = Array.from({ length: 40 }, (_, i) => `${i}`.padStart(2, "0") + "ç".repeat(DIAG_MAX_LINHA));
+  const g = validaDiagnostico({ ...base, ponte: { fase: "erro", log: gordas }, erros: gordas });
+  assert.ok(new TextEncoder().encode(JSON.stringify(g)).length <= DIAG_MAX_BYTES);
+  assert.ok(g.ponte.log.length > 0 && g.ponte.log.length < 40);
+  assert.equal(g.ponte.log.at(-1).slice(0, 2), "39", "ficam as mais novas");
 });
