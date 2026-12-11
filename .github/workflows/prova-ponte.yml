@@ -1,0 +1,76 @@
+# Prova à mão (temporária, não vai para a main): a ponte do Windows numa distro WSL própria, só com uma subpasta
+# montada. Roda no push deste branch.
+name: Prova da ponte no Windows
+on:
+  push:
+    branches: [prova-ponte-windows]
+permissions:
+  contents: read
+jobs:
+  prova:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      WSL_UTF8: "1"
+    steps:
+      - name: WSL do runner
+        run: |
+          wsl.exe --status; wsl.exe --version; wsl.exe -l -v; exit 0
+      - name: Baixar e importar o Ubuntu
+        run: |
+          $u = "https://cloud-images.ubuntu.com/wsl/releases/24.04/current/ubuntu-noble-wsl-amd64-wsl.rootfs.tar.gz"
+          $tar = Join-Path $env:RUNNER_TEMP "rootfs.tar.gz"
+          Invoke-WebRequest -Uri $u -OutFile $tar
+          $d = Join-Path $env:RUNNER_TEMP "prova"
+          wsl.exe --import prova $d $tar --version 2
+          if ($LASTEXITCODE -ne 0) { Write-Host "WSL2 recusou, indo de WSL1"; wsl.exe --import prova $d $tar --version 1 }
+          wsl.exe -l -v
+      - name: Preparar (root)
+        run: |
+          $s = @'
+          set -e
+          useradd -m -s /bin/bash ponte
+          mkdir -p /pasta /root/disco
+          printf '[automount]\nenabled = false\nmountFsTab = false\n[interop]\nenabled = false\nappendWindowsPath = false\n[user]\ndefault = ponte\n' > /etc/wsl.conf
+          id ponte; cat /etc/wsl.conf
+          '@
+          $s -replace "`r","" | wsl.exe -d prova -u root -e bash -s
+          wsl.exe --terminate prova
+          New-Item -ItemType Directory -Force -Path "C:\prova\Minha Pasta" | Out-Null
+          "do windows" | Out-File -Encoding ascii "C:\prova\Minha Pasta\win.txt"
+          "segredo" | Out-File -Encoding ascii "C:\prova\fora.txt"
+      - name: Montar a subpasta e provar
+        run: |
+          # segura a distro de pé entre as chamadas
+          $seg = Start-Process wsl.exe -ArgumentList "-d","prova","-u","root","-e","sleep","900" -PassThru -WindowStyle Hidden
+          Start-Sleep 3
+          $root = @'
+          echo "--- uname: $(uname -r)"
+          echo "--- /mnt antes:"; ls -la /mnt 2>&1; mount | grep -Ei 'drvfs|9p' || echo "nenhum drvfs/9p montado"
+          if mount -t drvfs 'C:\prova\Minha Pasta' /pasta -o metadata,uid=1000,gid=1000; then echo "MB:subpasta=ok"; else echo "MB:subpasta=falhou"
+            echo "--- plano B: disco num ponto do root e bind da pasta"
+            mount -t drvfs 'C:' /root/disco -o metadata,uid=1000,gid=1000 && mount --bind '/root/disco/prova/Minha Pasta' /pasta && umount -l /root/disco && echo "MB:planoB=ok" || echo "MB:planoB=falhou"
+          fi
+          ls -la /pasta; cat /pasta/win.txt
+          '@
+          $root -replace "`r","" | wsl.exe -d prova -u root -e bash -s
+          $ponte = @'
+          echo "--- como ponte: $(id)"
+          cd /pasta && echo "do linux" > linux.txt && echo "MB:escreve-dentro=ok" || echo "MB:escreve-dentro=falhou"
+          mkdir -p sub/dir && echo x > sub/dir/a && echo "MB:subpastas=ok"
+          ls /mnt/c >/dev/null 2>&1 && echo "MB:ve-c=SIM" || echo "MB:ve-c=nao"
+          cat '/pasta/../fora.txt' 2>/dev/null && echo "MB:sobe=SIM" || echo "MB:sobe=nao"
+          ls / ; ls /mnt 2>&1
+          (cmd.exe /c ver) >/dev/null 2>&1 && echo "MB:interop=SIM" || echo "MB:interop=nao"
+          (/init 2>/dev/null; true)
+          mkdir -p /tmp/x; mount -t drvfs 'C:' /tmp/x 2>&1 && echo "MB:monta=SIM" || echo "MB:monta=nao"
+          sudo -n true 2>&1 && echo "MB:sudo=SIM" || echo "MB:sudo=nao"
+          git --version 2>&1; python3 --version 2>&1
+          '@
+          $ponte -replace "`r","" | wsl.exe -d prova -u ponte -e bash -s
+          Write-Host "--- do lado do Windows:"
+          Get-ChildItem -Recurse "C:\prova"
+          Get-Content "C:\prova\Minha Pasta\linux.txt"
+          Write-Host "--- terminate derruba tudo:"
+          wsl.exe --terminate prova; Start-Sleep 2; wsl.exe -l -v
+          Stop-Process -Id $seg.Id -ErrorAction SilentlyContinue
