@@ -17,11 +17,18 @@
  * gravadas em receitas.json pelo instalador com um nome de modelo no lugar do usuário. Nada que vem da rede entra em
  * comando sem passar pelas réguas abaixo (nome, conta, device, chave).
  *
+ * Uso das contas do Claude: a cada 10 minutos, manda à conta-api (`POST /provisionador/uso`) os totais dos dias que
+ * mudaram no uso-diario.json do Claude Code Global (quanto cada usuário da máquina gastou das contas do root). Só
+ * quantidades (tokens, pedidos, vezes no limite) por usuário, dia, conta e modelo: nenhum conteúdo, nenhuma chave e
+ * nenhum e-mail. É por aí que o super admin vê quem pesa mais no limite.
+ *
  * Arquivos: /etc/meu-bot/provisionador/config.json (0600: api, token, maquina, endereco, porta, vagas),
- * /var/lib/meu-bot-provisionador/boxes.json (qual box e qual porta do backend é de qual acesso).
+ * /var/lib/meu-bot-provisionador/boxes.json (qual box e qual porta do backend é de qual acesso) e
+ * /var/lib/meu-bot-provisionador/uso-enviado.json (quando foi o último envio de uso e o carimbo de cada dia mandado).
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 
 const ETC = '/etc/meu-bot/provisionador';
@@ -36,6 +43,17 @@ const PORTAS = { de: 19100, ate: 19999 };
 const MARCA = 'meu-bot-cliente:';
 const OPCOES = 'no-agent-forwarding,no-X11-forwarding';
 const RECEITAS = ['recursos', 'linger', 'cgLigar', 'cgDesligar'];
+/** Uso das contas do Claude: de onde lê, de quanto em quanto tempo manda, quantos dias olha e quanto cabe num envio. */
+const CG_ETC = '/etc/meu-bot/claude-global';
+const CG_DIR = '/opt/meu-bot-claude-global';
+const USO_CADA_MS = 10 * 60_000;
+const USO_DIAS = 35;
+const USO_LINHAS_POR_ENVIO = 300;
+const USO_LINHAS_MAX = 600;
+const USUARIO_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
+const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
+const CONTA_CLAUDE_RE = /^(?:padrao|sem-conta|c-[a-f0-9]{8})$/;
+const MODELO_RE = /^[a-z0-9._[\]-]{1,64}$/;
 
 /** A configuração lida do disco; null se faltar algo (o serviço não age pela metade). */
 function lerConfig(raw) {
@@ -224,6 +242,109 @@ async function atender(t, m) {
   }
 }
 
+// ---- Uso das contas do Claude (o que o Claude Code Global mediu) rumo à conta-api.
+const FMT_DIA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+/** O dia (AAAA-MM-DD) de um instante no fuso de São Paulo: o mesmo corte de dia do claude-global-uso.js. */
+const diaDe = (ms) => FMT_DIA.format(new Date(ms));
+const diaMenos = (dia, n) => { const [a, m, d] = dia.split('-').map(Number); return new Date(Date.UTC(a, m - 1, d - n)).toISOString().slice(0, 10); };
+const contador = (v) => (Number.isInteger(v) && v >= 0 && v <= 1e14 ? v : 0);
+const objeto = (v) => (v !== null && typeof v === 'object' && !Array.isArray(v) ? v : null);
+
+/**
+ * Um dia do uso-diario.json na forma do envio: `linhas` (usuário, conta do root, modelo e os contadores) e `usuarios`
+ * (vezes no limite, conversas sem leitura, última atividade). O que não passa na régua da conta-api fica de fora aqui
+ * mesmo, para um nome estranho não derrubar o envio do dia inteiro.
+ */
+function diaDoUso(dia, doDia) {
+  const linhas = [], usuarios = [];
+  for (const [usuario, u] of Object.entries(objeto(doDia) || {})) {
+    if (!USUARIO_RE.test(usuario) || objeto(u) === null) continue;
+    usuarios.push({ dia, usuario, limites: contador(u.limites), semLeitura: contador(u.semLeitura), ultima: Number.isInteger(u.ultima) && u.ultima > 0 ? u.ultima : null });
+    for (const [conta, modelos] of Object.entries(objeto(u.contas) || {})) {
+      if (!CONTA_CLAUDE_RE.test(conta)) continue;
+      for (const [modelo, b] of Object.entries(objeto(modelos) || {})) {
+        if (!MODELO_RE.test(modelo) || objeto(b) === null) continue;
+        linhas.push({ dia, usuario, conta, modelo, pedidos: contador(b.pedidos), entrada: contador(b.entrada), cacheEscrita: contador(b.cacheEscrita), cacheLeitura: contador(b.cacheLeitura), saida: contador(b.saida), peso: contador(b.peso) });
+      }
+    }
+  }
+  // Um dia que não cabe num envio (nunca visto): ficam as linhas mais pesadas.
+  if (linhas.length > USO_LINHAS_MAX) { linhas.sort((a, b) => b.peso - a.peso); linhas.length = USO_LINHAS_MAX; }
+  if (usuarios.length > USO_LINHAS_MAX) usuarios.length = USO_LINHAS_MAX;
+  return { dia, linhas, usuarios };
+}
+/** O estado dos envios lido do disco: `em` (quando foi a última tentativa) e o carimbo de cada dia já mandado. */
+function lerEnviado(raw) {
+  const r = objeto(raw) || {};
+  const dias = {};
+  for (const [dia, c] of Object.entries(objeto(r.dias) || {})) if (DIA_RE.test(dia) && typeof c === 'string' && /^[0-9a-f]{16}$/.test(c)) dias[dia] = c;
+  return { em: Number.isFinite(r.em) && r.em > 0 ? r.em : 0, dias };
+}
+/**
+ * O que mandar agora: os dias dos últimos 35 cujo conteúdo mudou desde o último envio que deu certo, do mais antigo
+ * para o mais novo, em pacotes de até 300 linhas (um dia nunca é partido: o envio de um dia substitui o dia inteiro).
+ * Devolve os pacotes e o carimbo de cada dia, para gravar quando o envio der certo.
+ */
+function usoAEnviar(doc, enviado, hoje) {
+  const desde = diaMenos(hoje, USO_DIAS - 1);
+  const dias = objeto(objeto(doc) && doc.dias) || {};
+  const pacotes = [], carimbos = {};
+  let atual = null;
+  for (const dia of Object.keys(dias).filter((d) => DIA_RE.test(d) && d >= desde && d <= hoje).sort()) {
+    const d = diaDoUso(dia, dias[dia]);
+    if (d.usuarios.length === 0) continue;
+    const carimbo = crypto.createHash('sha256').update(JSON.stringify(d)).digest('hex').slice(0, 16);
+    if (enviado.dias[dia] === carimbo) continue;
+    carimbos[dia] = carimbo;
+    if (atual === null || atual.linhas.length + d.linhas.length > USO_LINHAS_POR_ENVIO || atual.usuarios.length + d.usuarios.length > USO_LINHAS_POR_ENVIO) { atual = { dias: [], linhas: [], usuarios: [] }; pacotes.push(atual); }
+    atual.dias.push(dia); atual.linhas.push(...d.linhas); atual.usuarios.push(...d.usuarios);
+  }
+  return { pacotes, carimbos };
+}
+/** As contas do root como o rodízio as vê agora (id, rótulo e os percentuais), sem e-mail; null se não deu para ler. */
+function contasDoRoot(listar) {
+  try {
+    const l = listar();
+    const out = [];
+    for (const c of Array.isArray(l && l.contas) ? l.contas : []) {
+      if (objeto(c) === null || !CONTA_CLAUDE_RE.test(String(c.id))) continue;
+      const uso = objeto(c.uso) || {};
+      const pct = (j) => (objeto(j) !== null && Number.isFinite(j.pct) ? Math.round(j.pct) : null);
+      const rotulo = typeof c.rotulo === 'string' && !c.rotulo.includes('@') ? c.rotulo.slice(0, 60) : null;
+      out.push({ id: c.id, rotulo, sessaoPct: pct(uso.sessao), semanalPct: pct(uso.semanal), estado: typeof uso.estado === 'string' ? uso.estado : null });
+    }
+    return out;
+  } catch { return null; }
+}
+/**
+ * Manda o uso que mudou, se já passaram 10 minutos da última tentativa. `m`: `lerUso()` (o uso-diario.json ou null),
+ * `enviado` (objeto vivo), `gravarEnviado()`, `postar(corpo)` (devolve o status HTTP), `contas()` e `agoraMs`.
+ * Devolve uma frase para o log, ou null quando não era hora ou não havia o que mandar.
+ */
+async function enviarUso(m) {
+  if (m.agoraMs - m.enviado.em < USO_CADA_MS) return null;
+  const doc = m.lerUso();
+  if (doc === null) return null; // o Claude Code Global desta máquina ainda não mede (ou não está instalado)
+  const hoje = diaDe(m.agoraMs);
+  const { pacotes, carimbos } = usoAEnviar(doc, m.enviado, hoje);
+  m.enviado.em = m.agoraMs;
+  // Os carimbos de dias que saíram da janela não servem mais.
+  const desde = diaMenos(hoje, USO_DIAS - 1);
+  for (const dia of Object.keys(m.enviado.dias)) if (dia < desde) delete m.enviado.dias[dia];
+  if (pacotes.length === 0) { await m.gravarEnviado(); return null; }
+  const contas = m.contas();
+  let mandados = 0, linhas = 0, status = 200;
+  for (const p of pacotes) {
+    // As contas do root vão só no primeiro pacote: é um retrato de agora, não de cada dia.
+    status = await m.postar({ maquina: m.maquina, dias: p.dias, linhas: p.linhas, usuarios: p.usuarios, contas: mandados === 0 ? contas : null });
+    if (status !== 200) break;
+    for (const dia of p.dias) m.enviado.dias[dia] = carimbos[dia];
+    mandados += p.dias.length; linhas += p.linhas.length;
+  }
+  await m.gravarEnviado();
+  return `uso → ${mandados} dia(s), ${linhas} linha(s)${status === 200 ? '' : ` · a conta-api respondeu ${status}; o resto fica para a próxima`}`;
+}
+
 // ---- A máquina de verdade (só quando roda como programa).
 const lerJson = (arquivo) => { try { return JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { return null; } };
 const sh = (script) => new Promise((resolve) => {
@@ -253,7 +374,20 @@ async function principal() {
     // Sem e-mail nem chave no log: o id do acesso, a ação e o que saiu.
     console.log(`${t.id} ${String(t.acao)} → ${res.resultado}${res.resultado === 'erro' ? ` (${res.motivo})` : ''} · api ${p.status}`);
   }
+  // Depois das tarefas: o uso das contas do Claude. Um erro aqui não desfaz o que as tarefas fizeram, nem as atrasa.
+  try {
+    const arqEnviado = path.join(VAR, 'uso-enviado.json');
+    const enviado = lerEnviado(lerJson(arqEnviado));
+    const frase = await enviarUso({
+      agoraMs: Date.now(), maquina: config.maquina, enviado,
+      lerUso: () => lerJson(path.join(CG_ETC, 'uso-diario.json')),
+      gravarEnviado: async () => { fs.mkdirSync(VAR, { recursive: true, mode: 0o700 }); fs.writeFileSync(`${arqEnviado}.tmp`, JSON.stringify(enviado), { mode: 0o600 }); fs.renameSync(`${arqEnviado}.tmp`, arqEnviado); },
+      postar: async (corpoUso) => (await fetch(`${config.api}/provisionador/uso`, { method: 'POST', headers: cab, body: JSON.stringify(corpoUso), signal: AbortSignal.timeout(30_000) })).status,
+      contas: () => contasDoRoot(() => require(path.join(CG_DIR, 'contas-claude.js')).abrir().listar()),
+    });
+    if (frase !== null) console.log(frase);
+  } catch (e) { console.error(`uso: ${e instanceof Error ? e.message : String(e)}`); }
 }
 if (require.main === module) principal().catch((e) => { console.error(e instanceof Error ? e.message : String(e)); process.exit(1); });
 
-module.exports = { SENTINELA, RECEITAS, PORTAS, NOME_RE, lerConfig, lerReceitas, aplicar, lerRegistro, proximoNome, proximaPorta, chavesDaTarefa, linhaDoCliente, boxSh, donoSh, suspenderSh, reativarSh, ESTADO_SH, lerEstado, chaveDoHost, atender };
+module.exports = { SENTINELA, RECEITAS, PORTAS, NOME_RE, lerConfig, lerReceitas, aplicar, lerRegistro, proximoNome, proximaPorta, chavesDaTarefa, linhaDoCliente, boxSh, donoSh, suspenderSh, reativarSh, ESTADO_SH, lerEstado, chaveDoHost, atender, diaDoUso, lerEnviado, usoAEnviar, contasDoRoot, enviarUso, USO_CADA_MS, USO_DIAS, USO_LINHAS_POR_ENVIO };

@@ -156,3 +156,97 @@ test("boxSh em bash de verdade: as linhas do cliente são trocadas e as que ele 
   rodar([]);
   assert.equal(readFileSync(A, "utf8"), "ssh-ed25519 AAAAminha eu@meu-mac\n", "sem chave nenhuma, só as linhas dele ficam");
 });
+
+// ---- uso das contas do Claude: o que o Claude Code Global mediu segue para a conta-api
+const HOJE = "2026-12-11", AGORA = Date.UTC(2026, 11, 11, 15, 0, 0);
+const balde = (peso, p = {}) => ({ pedidos: 2, entrada: 100, cacheEscrita: 2000, cacheLeitura: 90000, saida: 700, peso, ...p });
+const usuarioDoDia = (contas, p = {}) => ({ limites: 0, semLeitura: 0, ultima: 1797000000, contas, ...p });
+const docDeUso = () => ({ v: 1, dias: {
+  "2026-12-11": { "box-c1": usuarioDoDia({ padrao: { "claude-opus-5-5": balde(42400) }, "c-1a2b3c4d": { "claude-fable-5-2": balde(9000) } }, { limites: 2 }), "box-2": usuarioDoDia({ padrao: { "claude-opus-5-5": balde(100) } }) },
+  "2026-12-10": { "box-c1": usuarioDoDia({ padrao: { "claude-haiku-5-5": balde(7) } }) },
+  "2026-10-01": { "box-c1": usuarioDoDia({ padrao: { "claude-opus-5-5": balde(1) } }) },
+} });
+/** A máquina de mentira do envio: guarda o que foi postado e responde o status pedido. */
+const maquinaDeUso = (p = {}) => {
+  const m = { agoraMs: AGORA, maquina: "meu-box-compartilhado", enviado: P.lerEnviado(null), postados: [], gravou: 0, status: 200, doc: docDeUso(), ...p };
+  m.lerUso = () => m.doc; m.gravarEnviado = async () => { m.gravou += 1; };
+  m.postar = async (corpo) => { m.postados.push(JSON.parse(JSON.stringify(corpo))); return typeof m.status === "function" ? m.status(m.postados.length) : m.status; };
+  m.contas = () => [{ id: "padrao", rotulo: "Login padrão", sessaoPct: 31, semanalPct: 62, estado: "ok" }];
+  return m;
+};
+
+test("uso: um dia vira linhas e usuários na régua da conta-api; nome estranho fica de fora sem derrubar o dia", () => {
+  const d = P.diaDoUso(HOJE, { ...docDeUso().dias[HOJE], "Nome Ruim": usuarioDoDia({ padrao: { m: balde(1) } }), "box-c9": usuarioDoDia({ "conta@estranha": { m: balde(1) }, padrao: { "modelo com espaço": balde(1), "claude-opus-5-5": balde(5, { saida: -3, entrada: 1.5 }) } }), "box-c8": "lixo" });
+  assert.deepEqual(d.usuarios.map((u) => u.usuario), ["box-c1", "box-2", "box-c9"]);
+  assert.deepEqual(d.usuarios[0], { dia: HOJE, usuario: "box-c1", limites: 2, semLeitura: 0, ultima: 1797000000 });
+  assert.deepEqual(d.linhas.map((l) => [l.usuario, l.conta, l.modelo, l.peso]), [["box-c1", "padrao", "claude-opus-5-5", 42400], ["box-c1", "c-1a2b3c4d", "claude-fable-5-2", 9000], ["box-2", "padrao", "claude-opus-5-5", 100], ["box-c9", "padrao", "claude-opus-5-5", 5]]);
+  assert.deepEqual([d.linhas[3].saida, d.linhas[3].entrada], [0, 0], "contador que não é inteiro de zero para cima vira zero");
+  assert.deepEqual(P.diaDoUso(HOJE, null), { dia: HOJE, linhas: [], usuarios: [] });
+});
+
+test("uso: só vai o dia que mudou, dentro de 35 dias, a cada 10 minutos; repetir sem mudança não manda nada", async () => {
+  const m = maquinaDeUso();
+  assert.match(await P.enviarUso(m), /uso → 2 dia\(s\), 4 linha\(s\)$/);
+  assert.equal(m.postados.length, 1);
+  assert.deepEqual(m.postados[0].dias, ["2026-12-10", "2026-12-11"], "do mais antigo para o mais novo; outubro está fora da janela");
+  assert.equal(m.postados[0].maquina, "meu-box-compartilhado");
+  assert.deepEqual(m.postados[0].contas, [{ id: "padrao", rotulo: "Login padrão", sessaoPct: 31, semanalPct: 62, estado: "ok" }]);
+  assert.equal(m.enviado.em, AGORA); assert.deepEqual(Object.keys(m.enviado.dias).sort(), ["2026-12-10", "2026-12-11"]);
+  // Um minuto depois: ainda não é hora, mesmo com uso novo.
+  m.doc.dias[HOJE]["box-c1"].contas.padrao["claude-opus-5-5"].pedidos = 3;
+  m.agoraMs = AGORA + 60_000;
+  assert.equal(await P.enviarUso(m), null); assert.equal(m.postados.length, 1);
+  // Dez minutos depois: só o dia que mudou, com o total novo do dia (não a diferença).
+  m.agoraMs = AGORA + P.USO_CADA_MS;
+  assert.match(await P.enviarUso(m), /1 dia\(s\), 3 linha\(s\)/);
+  assert.deepEqual(m.postados[1].dias, [HOJE]);
+  assert.equal(m.postados[1].linhas.find((l) => l.usuario === "box-c1" && l.conta === "padrao").pedidos, 3);
+  // Sem mudança: nada vai, mas a hora da tentativa anda.
+  m.agoraMs = AGORA + 2 * P.USO_CADA_MS;
+  assert.equal(await P.enviarUso(m), null); assert.equal(m.postados.length, 2); assert.equal(m.enviado.em, m.agoraMs);
+  // O estado gravado sobrevive a um reinício: lido do disco, não reenvia.
+  const m2 = maquinaDeUso({ enviado: P.lerEnviado(JSON.parse(JSON.stringify(m.enviado))), doc: m.doc, agoraMs: AGORA + 3 * P.USO_CADA_MS });
+  assert.equal(await P.enviarUso(m2), null); assert.equal(m2.postados.length, 0);
+});
+
+test("uso: a conta-api recusou ou caiu → o dia fica para a próxima; sem medição na máquina, nada acontece", async () => {
+  const m = maquinaDeUso({ status: 500 });
+  assert.match(await P.enviarUso(m), /0 dia\(s\).*respondeu 500; o resto fica para a próxima/);
+  assert.deepEqual(m.enviado.dias, {}, "nada marcado como mandado");
+  m.status = 200; m.agoraMs = AGORA + P.USO_CADA_MS;
+  assert.match(await P.enviarUso(m), /2 dia\(s\)/);
+  const sem = maquinaDeUso({ doc: null });
+  assert.equal(await P.enviarUso(sem), null); assert.equal(sem.postados.length, 0); assert.equal(sem.gravou, 0);
+  // Estado estragado no disco vira estado vazio.
+  for (const ruim of [null, "x", { em: "ontem", dias: { "2026-12-11": 5, lixo: "a".repeat(16) } }]) assert.deepEqual(P.lerEnviado(ruim), { em: 0, dias: {} });
+});
+
+test("uso: muitos dias saem em pacotes de até 300 linhas, sem partir um dia; as contas do root vão só no primeiro", async () => {
+  const dias = {};
+  for (let i = 0; i < 4; i += 1) {
+    const dia = `2026-12-${String(8 + i).padStart(2, "0")}`; dias[dia] = {};
+    for (let u = 0; u < 120; u += 1) dias[dia][`box-c${u + 1}`] = usuarioDoDia({ padrao: { "claude-opus-5-5": balde(u) } });
+  }
+  const m = maquinaDeUso({ doc: { v: 1, dias } });
+  assert.match(await P.enviarUso(m), /4 dia\(s\), 480 linha\(s\)$/);
+  assert.deepEqual(m.postados.map((p) => [p.dias.length, p.linhas.length]), [[2, 240], [2, 240]]);
+  assert.ok(Array.isArray(m.postados[0].contas)); assert.equal(m.postados[1].contas, null);
+  // O segundo pacote falha: o primeiro fica marcado e só o segundo volta na próxima.
+  const f = maquinaDeUso({ doc: { v: 1, dias }, status: (n) => (n === 2 ? 502 : 200) });
+  assert.match(await P.enviarUso(f), /2 dia\(s\), 240 linha\(s\) · a conta-api respondeu 502/);
+  f.status = 200; f.agoraMs = AGORA + P.USO_CADA_MS;
+  await P.enviarUso(f);
+  assert.deepEqual(f.postados[2].dias, ["2026-12-10", "2026-12-11"]);
+});
+
+test("uso: das contas do root vão o id, o rótulo e os percentuais; e-mail nunca", () => {
+  const listar = () => ({ contas: [
+    { id: "c-1a2b3c4d", rotulo: "Conta 2", email: "root2@exemplo.com", uso: { sessao: { pct: 30.6 }, semanal: { pct: 62 }, estado: "aviso" } },
+    { id: "padrao", rotulo: "admin@exemplo.com", email: "admin@exemplo.com", uso: { sessao: null, semanal: null, estado: "desconhecida" } },
+    { id: "global", rotulo: "Claude Code Global", uso: {} },
+  ] });
+  const c = P.contasDoRoot(listar);
+  assert.deepEqual(c, [{ id: "c-1a2b3c4d", rotulo: "Conta 2", sessaoPct: 31, semanalPct: 62, estado: "aviso" }, { id: "padrao", rotulo: null, sessaoPct: null, semanalPct: null, estado: "desconhecida" }]);
+  assert.doesNotMatch(JSON.stringify(c), /@/);
+  assert.equal(P.contasDoRoot(() => { throw new Error("sem o Claude Code Global"); }), null);
+});
