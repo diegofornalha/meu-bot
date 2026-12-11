@@ -288,6 +288,24 @@ test("site: o rascunho /suporte responde a 404 do site nos dois canais, também 
   }
 });
 
+test("site: o atalho da conversa aberto no navegador (app antigo) cai na página que manda atualizar, não na 404", async () => {
+  const { pedir } = await siteDosDoisCanais();
+  const pagina = readFileSync(new URL("../public/site/link-do-app.html", import.meta.url), "utf8");
+  assert.ok(pagina.includes('<meta name="robots" content="noindex, nofollow">') && pagina.includes("Atualizar agora") && !/ponte/i.test(pagina));
+  // Os mesmos endereços que o app intercepta (src/shared/suporte-remoto.ts e src/shared/ponte-local.ts).
+  const atalhos = [...readFileSync(new URL("../../src/shared/suporte-remoto.ts", import.meta.url), "utf8").matchAll(/"https:\/\/agentesgrok\.com(\/app\/[^"]+)"/g), ...readFileSync(new URL("../../src/shared/ponte-local.ts", import.meta.url), "utf8").matchAll(/"https:\/\/agentesgrok\.com(\/app\/[^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(atalhos.sort(), ["/app/este-computador?acesso=completo", "/app/este-computador?acesso=pasta", "/app/suporte?permitir=1"]);
+  for (const canal of ["producao", "staging"]) for (const caminho of atalhos) {
+    const r = await pedir(canal, caminho);
+    assert.deepEqual([r.status, r.corpo === pagina], [200, true], `${canal} ${caminho}`);
+  }
+  // Com barra no fim, o 301 de sempre para o caminho canônico, com a query.
+  const barra = await pedir("producao", "/app/suporte/?permitir=1");
+  assert.deepEqual([barra.status, barra.cabecalhos.location], [301, "https://agentesgrok.com/app/suporte?permitir=1"]);
+  // Fora dos atalhos, /app/… segue na 404 do site.
+  assert.equal((await pedir("producao", "/app/outra-coisa")).status, 404);
+});
+
 test("site: com a promoção desligada, a página dela responde a 404 do site por todos os caminhos; ligada, /promocao sai", async () => {
   const { pedir } = await siteDosDoisCanais();
   const pagina404 = readFileSync(new URL("../public/site/404.html", import.meta.url), "utf8");

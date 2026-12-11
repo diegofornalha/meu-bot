@@ -346,6 +346,10 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   // Guias: só os da lista GUIAS (o resto cai na 404 do site).
   // A página do Windows (noindex): nos dois sites, fora do sitemap.
   raiz["/baixar-windows"] = "/site/baixar-windows.html";
+  // Os atalhos que o agente oferece na conversa ("Permitir suporte", a troca de acesso do Este computador) são links
+  // deste site que o app intercepta. Num app que ainda não conhece o atalho, o clique abre o navegador: em vez da 404,
+  // uma página (noindex) que explica e manda atualizar. A página não liga nada.
+  for (const atalho of ["/app/suporte", "/app/este-computador"]) raiz[atalho] = "/site/link-do-app.html";
   // A página das regras da promoção do primeiro mês (noindex; só o console a linka, fora do sitemap e do llms.txt):
   // existe com a promoção ligada (PROMO_CUPOM preenchido e pagamentos ligados); desligada, /promocao cai na 404 do site.
   const promo = promoLigada(env) !== null;
