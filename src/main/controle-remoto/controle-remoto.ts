@@ -19,11 +19,33 @@ import { log } from "../maquina/backend";
 import { navSocketPath } from "../navegador/nav-api";
 import { termSocketPath } from "../terminal/term-api";
 import { estadoClientes } from "./clientes-mcp";
-import { MAX_CORPO, configClaudeCode, configCursor, decidirNavegador, donoDe, erroRpc, gerarToken, pedidoOk, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
+import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, configCursor, decidirNavegador, donoDe, erroRpc, gerarToken, pedidoDoSuporte, pedidoOk, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
+import { atenderNoApp } from "../terminal/term-api";
 
 let servidor: http.Server | null = null;
 let portaAtiva = 0;
 let erroAtual: string | null = null;
+/** Token do "Permitir suporte", só da sessão dele (nunca gravado); "" = suporte desligado. */
+let tokenSuporte = "";
+/** O servidor subiu só por causa do suporte (a pessoa não ligou o controle externo): desce quando o suporte desliga. */
+let soParaSuporte = false;
+
+/**
+ * "Permitir suporte" (suporte-remoto.ts): o servidor fica de pé (sobe se a pessoa não o ligou) e aceita também o
+ * token desta sessão, de qualquer porta do loopback (chega pelo `-R` da máquina). Devolve a porta local, ou lança
+ * se o servidor não subiu.
+ */
+export async function abrirParaSuporte(token: string): Promise<number> {
+  tokenSuporte = token;
+  if (servidor === null) { await startControleRemoto(); soParaSuporte = servidor !== null; }
+  if (servidor === null) { tokenSuporte = ""; throw new Error(erroAtual ?? "o controle do app não subiu"); }
+  return portaAtiva;
+}
+/** Desliga o acesso do suporte; o servidor só desce se subiu por causa dele. */
+export function fecharParaSuporte(): void {
+  tokenSuporte = "";
+  if (soParaSuporte) { soParaSuporte = false; if (!getControleRemoto().ligado) stopControleRemoto(); }
+}
 
 /** Porta em uso (ou a que vai ser usada): a gravada, senão a padrão da variante. */
 export const portaControleRemoto = (): number => getControleRemoto().porta ?? produto().portaMcp;
@@ -79,7 +101,9 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   // Só estes cabeçalhos: nada de CORS. Uma página no navegador não deve conseguir falar com o servidor.
   const send = (code: number, body: unknown): void => { const s = JSON.stringify(body); res.writeHead(code, { "Content-Type": "application/json; charset=UTF-8", "Content-Length": Buffer.byteLength(s) }); res.end(s); };
   const c = getControleRemoto();
-  const ok = pedidoOk(req, portaAtiva, c.token);
+  const suporte = pedidoDoSuporte(req, tokenSuporte);
+  // Servidor de pé só pelo suporte: o token da pessoa não vale (ela não ligou o controle externo).
+  const ok = suporte ? { ok: true as const } : !c.ligado ? { ok: false as const, status: 401, erro: "o controle externo está desligado neste app" } : pedidoOk(req, portaAtiva, c.token);
   if (!ok.ok) {
     if (ok.status === 405) res.setHeader("Allow", "POST");
     send(ok.status, erroRpc(null, -32000, ok.erro));
@@ -91,8 +115,9 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   for await (const ch of req) { tamanho += (ch as Buffer).length; if (tamanho > MAX_CORPO) { send(413, erroRpc(null, -32000, "pedido grande demais")); req.destroy(); return; } chunks.push(ch as Buffer); }
   let msg: unknown;
   try { msg = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); } catch { send(400, erroRpc(null, -32700, "JSON inválido")); return; }
-  const dono = donoDe(req.headers["x-meu-bot-cliente"]);
-  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), execucao: c.execucao });
+  // O suporte age na interface (a pessoa confirmou isso ao ligar): as ferramentas de execução valem para ele.
+  const dono = suporte ? DONO_SUPORTE : donoDe(req.headers["x-meu-bot-cliente"]);
+  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), execucao: suporte || c.execucao });
   if (r === null) { res.writeHead(202); res.end(); return; }
   send(200, r);
 }
@@ -101,7 +126,14 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
 type Dono = ReturnType<typeof donoDe>;
 async function chamar(nome: string, args: Record<string, unknown>, dono: Dono): Promise<unknown> {
   const d = roteador(nome, args);
-  return pedir(d.alvo === "terminal" ? termSocketPath() : await socketNavegador(d.maquina), d.rota, d.corpo, dono);
+  // As rotas do app e do terminal: no próprio processo (o mesmo registro do socket; no Windows não há socket Unix).
+  if (d.alvo === "terminal") {
+    const r = await atenderNoApp(`/${d.rota}`, d.corpo ?? {}, dono);
+    if (r.status !== 200) throw new Error((r.corpo as { erro?: string } | null)?.erro ?? `HTTP ${r.status}`);
+    return r.corpo;
+  }
+  if (process.platform === "win32") throw new Error("o Navegador do agente ainda não existe no Windows");
+  return pedir(await socketNavegador(d.maquina), d.rota, d.corpo, dono);
 }
 
 /** Quanto tempo esperar o socket do Navegador subir depois de pedir à janela que abra a aba. */

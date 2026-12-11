@@ -112,7 +112,7 @@ test("link do chat que troca o nível de acesso: só o endereço exato vale, e o
   assert.match(readFileSync(new URL("../../src/renderer/lib/markdown.ts", import.meta.url), "utf8"), /const SAFE_HREF = \/\^https\?:\\\/\\\/\/i;/);
   // O clique no chat passa primeiro por aqui; só age no app que tem a ponte, e a troca é a mesma do tutorial 20
   // (o main pede a confirmação do sistema para o acesso completo).
-  assert.match(readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8"), /if \(trocarAcessoPeloLink\(link\.href\)\) return;\n\s+void abrirLinkDoChat\(/);
+  assert.match(readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8"), /if \(trocarAcessoPeloLink\(link\.href\)\) return;\n(?:\s+\/\/[^\n]*\n)?\s+if \(ligarSuportePeloLink\(link\.href\)\) return;\n\s+void abrirLinkDoChat\(/);
   const dono = readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8");
   assert.match(dono, /if \(nivel === null \|\| !ctx\.caps\.ponteLocalPedida\) return false;/);
   assert.match(dono, /void pedir\(\(\) => window\.meuBot\.ponteDefinirAcesso\(nivel\)\)/);

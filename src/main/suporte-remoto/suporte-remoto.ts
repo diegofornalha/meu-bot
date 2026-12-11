@@ -1,0 +1,194 @@
+/**
+ * "Permitir suporte" (suporte remoto): a pessoa deixa quem dá suporte mexer neste app por até 2 h, sem instalar nada.
+ * O caminho é todo do próprio app:
+ * 1. O controle do app (controle-remoto.ts, MCP em 127.0.0.1) fica de pé e aceita um token novo, só desta sessão.
+ * 2. O túnel que o app já tem até a máquina da janela abre um `-R` para ele (chave "suporte", sonda HTTP): na máquina,
+ *    127.0.0.1:<porta> chega ao controle do app.
+ * 3. Máquina, porta e token vão para a conta (POST /conta/devices/:id/suporte-remoto). Só o admin lê, e cada leitura
+ *    fica na auditoria. O token nunca fica na máquina: lá o agente do Claude da própria pessoa o leria.
+ * Desliga sozinho em 2 h, pelo botão, ao fechar o app, ou se o túnel some de vez. Tudo no log com "[suporte-remoto]".
+ */
+import { dialog, type BrowserWindow } from "electron";
+import http from "node:http";
+import { broadcast } from "../app/windows";
+import { produto } from "../app/variant";
+import { log, onReverseState, setReverseWanted } from "../maquina/tunnel";
+import { abrirParaSuporte, fecharParaSuporte } from "../controle-remoto/controle-remoto";
+import { gerarToken } from "../controle-remoto/controle-remoto-core";
+import { suporteRemotoNaConta } from "../conta/conta";
+import { marcarSuporte } from "./suporte-estado";
+import { AVISO_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_MAX_MS, TITULO_PERMITIR_SUPORTE, type SuporteRemotoEstado } from "../../shared/suporte-remoto";
+
+const CHAVE = "suporte";
+/** Quanto esperar o `-R` ficar de pé (a sonda da máquina passar) antes de desistir. */
+const PRAZO_TUNEL_MS = 60_000;
+const registro = (linha: string): void => log(`[suporte-remoto] ${linha}`);
+
+interface Sessao { host: string; token: string; ate: number; porta: number | null; timer: NodeJS.Timeout }
+let sessao: Sessao | null = null;
+let estado: SuporteRemotoEstado = SUPORTE_DESLIGADO;
+let tirarOuvinte: (() => void) | null = null;
+
+function mudar(e: SuporteRemotoEstado): void {
+  estado = e;
+  marcarSuporte(e.fase === "ligado");
+  broadcast("suporte-remoto:estado", e);
+}
+export const suporteRemotoEstado = (): SuporteRemotoEstado => estado;
+
+/** Conta à conta a porta de agora (no ligar e quando o túnel volta com outra porta). */
+async function contarNaConta(s: Sessao, porta: number): Promise<string | null> {
+  const r = await suporteRemotoNaConta({ app: produto().nome, maquina: s.host, porta, token: s.token, expiraEm: new Date(s.ate).toISOString() }).catch((e: unknown) => ({ status: 0, corpo: { erro: e instanceof Error ? e.message : String(e) } }));
+  if (r === null) return "Entre na sua conta no app para ligar o suporte.";
+  if (r.status === 200) return null;
+  const erro = (r.corpo as { erro?: unknown } | null)?.erro;
+  return `A conta não aceitou ligar o suporte${typeof erro === "string" ? `: ${erro}` : ` (HTTP ${r.status})`}.`;
+}
+
+/** Pede a confirmação e liga. A janela é a da máquina pela qual o suporte vai chegar. */
+export async function ligarSuporteRemoto(win: BrowserWindow | null, host: string): Promise<SuporteRemotoEstado> {
+  if (sessao !== null || estado.fase === "ligando") return estado;
+  const opcoes = { type: "warning" as const, buttons: ["Permitir suporte", "Cancelar"], defaultId: 1, cancelId: 1, message: TITULO_PERMITIR_SUPORTE, detail: AVISO_PERMITIR_SUPORTE };
+  const ok = win === null ? await dialog.showMessageBox(opcoes) : await dialog.showMessageBox(win, opcoes);
+  if (ok.response !== 0) return estado;
+  mudar({ fase: "ligando", ate: null, erro: null });
+  const token = gerarToken();
+  let portaLocal: number;
+  try { portaLocal = await abrirParaSuporte(token); } catch (e) { return falhar(`O controle do app não subiu: ${e instanceof Error ? e.message : String(e)}`); }
+  const ate = Date.now() + SUPORTE_MAX_MS;
+  const s: Sessao = { host, token, ate, porta: null, timer: setTimeout(() => { void desligarSuporteRemoto("passaram as 2 horas"); }, SUPORTE_MAX_MS) };
+  s.timer.unref?.();
+  sessao = s;
+  registro(`ligando: controle do app em 127.0.0.1:${portaLocal}, túnel de volta pela máquina ${host}, até ${new Date(ate).toISOString()}`);
+
+  // O -R: a primeira vez que fica de pé liga de verdade; se o túnel volta com outra porta, a conta fica sabendo.
+  const primeiro = new Promise<number | null>((resolve) => {
+    const prazo = setTimeout(() => resolve(null), PRAZO_TUNEL_MS);
+    tirarOuvinte = onReverseState((h, chave, st, porta) => {
+      if (h !== host || chave !== CHAVE || sessao !== s) return;
+      if (st === "up" && porta !== null) {
+        if (s.porta === null) { clearTimeout(prazo); s.porta = porta; resolve(porta); return; }
+        if (porta !== s.porta) { s.porta = porta; registro(`o túnel voltou pela porta ${porta} da máquina`); void contarNaConta(s, porta).then((erro) => { if (erro !== null) registro(`não atualizei a conta: ${erro}`); }); }
+      }
+    });
+  });
+  setReverseWanted(host, { porta: portaLocal }, { chave: CHAVE, sonda: { tipo: "http", rota: "/" } });
+  const porta = await primeiro;
+  if (sessao !== s) return estado; // desligaram no meio
+  if (porta === null) return falhar("A conexão com a máquina não ficou de pé. Confira se a conversa responde e tente de novo.");
+  const erro = await contarNaConta(s, porta);
+  if (sessao !== s) return estado;
+  if (erro !== null) return falhar(erro);
+  registro(`ligado: a máquina ${host} chega ao controle do app pela porta ${porta}`);
+  mudar({ fase: "ligado", ate: new Date(ate).toISOString(), erro: null });
+  return estado;
+}
+
+function falhar(motivo: string): SuporteRemotoEstado {
+  registro(`não ligou: ${motivo}`);
+  derrubar();
+  mudar({ fase: "erro", ate: null, erro: motivo });
+  return estado;
+}
+
+/** Tira tudo o que é local (o -R, o token, o servidor se subiu só por isso). Não fala com a conta. */
+function derrubar(): void {
+  const s = sessao;
+  sessao = null;
+  tirarOuvinte?.(); tirarOuvinte = null;
+  if (s !== null) { clearTimeout(s.timer); setReverseWanted(s.host, null, { chave: CHAVE }); }
+  fecharParaSuporte();
+}
+
+/** Desliga (botão, prazo, fechar o app): o acesso cai na hora, e a conta apaga o registro. */
+export async function desligarSuporteRemoto(porque: string): Promise<SuporteRemotoEstado> {
+  if (sessao === null && estado.fase !== "ligando") { if (estado.fase === "erro") mudar(SUPORTE_DESLIGADO); return estado; }
+  registro(`desligado (${porque})`);
+  derrubar();
+  mudar(SUPORTE_DESLIGADO);
+  const r = await suporteRemotoNaConta({ desligarApp: produto().nome }).catch(() => null);
+  if (r !== null && r.status !== 200) registro(`a conta não apagou o registro (HTTP ${r.status}); ele vence sozinho em até 2 h`);
+  return estado;
+}
+
+/** Ao fechar o app: desliga sem esperar a conta (o registro vence sozinho; o -R e o token já caíram). */
+export function encerrarSuporteRemoto(): void {
+  if (sessao === null) return;
+  registro("desligado (o app fechou)");
+  derrubar();
+  marcarSuporte(false);
+  void suporteRemotoNaConta({ desligarApp: produto().nome }).catch(() => null);
+}
+
+/**
+ * A prova da fumaça (MEU_BOT_FUMACA_SUPORTE=1), no app instalado: abre o controle do app para um token de suporte e
+ * fala com ele como quem dá suporte falaria do outro lado do `-R` (Host com outra porta). Confere: as ferramentas do
+ * suporte aparecem (as de execução também); log, diagnóstico e ponte respondem pelas rotas no próprio processo (no
+ * Windows não há socket Unix); a tela inteira vem como imagem; sem o token, e com o token da pessoa sem ela ter ligado
+ * o controle, é 401; ao desligar, a porta fecha. O túnel em si é o mesmo `-R` TCP da ponte, que a prova dela cobre.
+ */
+export async function provaDoSuporte(): Promise<{ ok: boolean; estado: string; alias: string; erro: string | null; log: string[]; ms: number }> {
+  const t0 = Date.now();
+  const log: string[] = [];
+  const passo = (l: string): void => { log.push(l); registro(`prova: ${l}`); };
+  const token = gerarToken();
+  let porta = 0;
+  const pedir = (corpo: unknown, bearer: string | null): Promise<{ status: number; json: unknown }> => new Promise((resolve) => {
+    const dados = JSON.stringify(corpo);
+    const r = http.request({ host: "127.0.0.1", port: porta, path: "/mcp", method: "POST", agent: false, timeout: 60_000, headers: { host: "127.0.0.1:59999", "content-type": "application/json", "content-length": Buffer.byteLength(dados), ...(bearer === null ? {} : { authorization: `Bearer ${bearer}` }) } }, (res) => {
+      const cs: Buffer[] = []; res.on("data", (c: Buffer) => cs.push(c));
+      res.on("end", () => { let json: unknown = null; try { json = JSON.parse(Buffer.concat(cs).toString("utf8")); } catch { json = null; } resolve({ status: res.statusCode ?? 0, json }); });
+    });
+    r.on("error", (e) => resolve({ status: 0, json: { erro: e.message } }));
+    r.on("timeout", () => r.destroy(new Error("sem resposta em 60 s")));
+    r.end(dados);
+  });
+  const ferramenta = async (nome: string, args: Record<string, unknown> = {}): Promise<{ texto: string; imagem: boolean }> => {
+    const r = await pedir({ jsonrpc: "2.0", id: nome, method: "tools/call", params: { name: nome, arguments: args } }, token);
+    const res = (r.json as { result?: { isError?: boolean; content?: { type: string; text?: string; data?: string }[] } } | null)?.result;
+    if (r.status !== 200 || res === undefined) throw new Error(`${nome}: HTTP ${r.status} ${JSON.stringify(r.json).slice(0, 200)}`);
+    const texto = (res.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
+    if (res.isError === true) throw new Error(`${nome}: ${texto.slice(0, 300)}`);
+    return { texto, imagem: (res.content ?? []).some((c) => c.type === "image" && (c.data ?? "").length > 1000) };
+  };
+  try {
+    porta = await abrirParaSuporte(token);
+    marcarSuporte(true);
+    passo(`controle do app em 127.0.0.1:${porta}`);
+    const ini = await pedir({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "prova", version: "1" } } }, token);
+    if (ini.status !== 200) throw new Error(`initialize: HTTP ${ini.status}`);
+    const lista = await pedir({ jsonrpc: "2.0", id: 2, method: "tools/list" }, token);
+    const nomes = ((lista.json as { result?: { tools?: { name: string }[] } } | null)?.result?.tools ?? []).map((t) => t.name);
+    for (const n of ["tela_print", "ponte_estado", "diagnostico", "log_ler", "ui_clicar"]) if (!nomes.includes(n)) throw new Error(`tools/list sem ${n}`);
+    passo(`${nomes.length} ferramentas, com as de execução`);
+    const lg = await ferramenta("log_ler", { linhas: 5 });
+    passo(`log_ler: ${lg.texto.length} caracteres`);
+    const dg = await ferramenta("diagnostico");
+    if (!/"plataforma"/.test(dg.texto)) throw new Error(`diagnostico sem a plataforma: ${dg.texto.slice(0, 200)}`);
+    passo("diagnostico: ok");
+    const pt = await ferramenta("ponte_estado");
+    passo(`ponte_estado: ${pt.texto.slice(0, 120).replace(/\s+/g, " ")}`);
+    const tela = await ferramenta("tela_print");
+    if (!tela.imagem) throw new Error("tela_print não trouxe imagem");
+    passo("tela_print: imagem da tela inteira");
+    // Recusa: 401 (sem token, ou o controle da pessoa desligado) ou 421 (o controle dela ligado, mas o Host é o de lá).
+    const recusa = (st: number): boolean => st === 401 || st === 421;
+    const sem = await pedir({ jsonrpc: "2.0", id: 3, method: "tools/list" }, null);
+    if (!recusa(sem.status)) throw new Error(`sem token: HTTP ${sem.status} (esperava recusa)`);
+    const outro = await pedir({ jsonrpc: "2.0", id: 4, method: "tools/list" }, "0".repeat(64));
+    if (!recusa(outro.status)) throw new Error(`outro token: HTTP ${outro.status} (esperava recusa)`);
+    passo(`sem o token do suporte: recusado (HTTP ${sem.status}, ${outro.status})`);
+    marcarSuporte(false);
+    fecharParaSuporte();
+    await new Promise((r) => setTimeout(r, 300));
+    const depois = await pedir({ jsonrpc: "2.0", id: 5, method: "tools/list" }, token);
+    if (depois.status !== 0 && !recusa(depois.status)) throw new Error(`depois de desligar: HTTP ${depois.status}`);
+    passo(`desligado: ${depois.status === 0 ? "a porta fechou" : "o token não vale mais"}`);
+    return { ok: true, estado: "pronto", alias: "suporte", erro: null, log, ms: Date.now() - t0 };
+  } catch (e) {
+    marcarSuporte(false); fecharParaSuporte();
+    const erro = e instanceof Error ? e.message : String(e);
+    passo(`falhou: ${erro}`);
+    return { ok: false, estado: "falhou", alias: "suporte", erro, log, ms: Date.now() - t0 };
+  }
+}

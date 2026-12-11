@@ -19,6 +19,8 @@ export const fumacaWslPedida = (env: Record<string, string | undefined>): boolea
  * resultado vai no mesmo lugar do "Este Windows" (`wsl`), com estado "pronto" quando passou.
  */
 export const fumacaPontePedida = (env: Record<string, string | undefined>): string | null => { const v = (env.MEU_BOT_FUMACA_PONTE ?? "").trim(); return v === "" ? null : v; };
+/** `MEU_BOT_FUMACA_SUPORTE=1`: a fumaça também prova o "Permitir suporte" (suporte-remoto.ts › provaDoSuporte). */
+export const fumacaSuportePedida = (env: Record<string, string | undefined>): boolean => (env.MEU_BOT_FUMACA_SUPORTE ?? "").trim() === "1";
 export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) || fumacaPontePedida(env) !== null ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
 
 /** O que o preparo do "Este Windows" deixou no relatório (MEU_BOT_FUMACA_WSL). */

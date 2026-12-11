@@ -154,6 +154,18 @@ export async function enviarDiagnostico(corpo: unknown): Promise<number | null> 
 }
 
 /**
+ * "Permitir suporte" (suporte-remoto.ts): conta à conta por onde o suporte chega ao controle deste app (máquina,
+ * porta do `-R` lá e o token só desta sessão) e até quando; `null` em `corpo` desliga. Só o admin lê do outro lado.
+ * Devolve o status; null = sem sessão (a pessoa precisa entrar na conta).
+ */
+export async function suporteRemotoNaConta(corpo: { app: string; maquina: string; porta: number; token: string; expiraEm: string } | { desligarApp: string }): Promise<{ status: number; corpo: unknown } | null> {
+  const token = lerSessao() === null ? null : await tokenDeAcesso();
+  if (token === null) return null;
+  const rota = `/conta/devices/${deviceIdentidade().id}/suporte-remoto`;
+  return "desligarApp" in corpo ? api("DELETE", `${rota}?app=${encodeURIComponent(corpo.desligarApp)}`, null, token) : api("POST", rota, corpo, token);
+}
+
+/**
  * O acesso deste computador à máquina fixa do app (acesso-fixa.ts): `POST /conta/acesso` manda a chave pública e
  * `GET /conta/acesso` lê o estado. Os dois devolvem o corpo cru (o app confere com `lerEstadoDoAcesso`); null = sem
  * sessão, ou a sessão não vale mais.

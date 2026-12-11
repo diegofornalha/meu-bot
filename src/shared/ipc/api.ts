@@ -10,6 +10,7 @@ import type { ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorE
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
+import type { SuporteRemotoEstado } from "../suporte-remoto";
 import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca";
 import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
@@ -67,6 +68,8 @@ export interface MainEvents {
   "gmail:agent": GmailAgenteState;
   /** Ponte local (ficha `ponteLocal`): o estado da linha "Este computador" mudou. */
   "ponte:estado": PonteEstado;
+  /** "Permitir suporte" (suporte remoto): ligou, desligou, venceu ou falhou. */
+  "suporte-remoto:estado": SuporteRemotoEstado;
   /** Instalação do CRM pelo WhatsApp (tutorial 16): uma linha de progresso. */
   "crm:progress": { line: string };
   /** Módulos de produto (meu-bot-diego): uma linha do instalador do módulo `id`. */
@@ -454,6 +457,12 @@ export interface MeuBotClientApi {
   ponteDefinirAcesso(nivel: "pasta" | "completo"): Promise<PonteEstado>;
   /** Abre os Ajustes do Sistema em Privacidade e Segurança › Arquivos e Pastas. */
   ponteAbrirAjustes(): Promise<void>;
+  /** "Permitir suporte": o estado agora; as mudanças chegam em suporte-remoto:estado. */
+  suporteRemotoEstado(): Promise<SuporteRemotoEstado>;
+  /** Pede a confirmação numa janela do sistema e liga o suporte por 2 h, pela máquina desta janela. */
+  suporteRemotoLigar(): Promise<SuporteRemotoEstado>;
+  /** Desliga na hora: o acesso do suporte cai e a conta apaga o registro. */
+  suporteRemotoDesligar(): Promise<SuporteRemotoEstado>;
   /** O lado da máquina do Gmail (MCP + regra) está instalado? e instalar (progresso em gmail:progress). */
   gmailInstalado(): Promise<boolean | null>;
   instalarGmail(): Promise<InstallBackendResult>;

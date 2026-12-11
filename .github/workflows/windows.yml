@@ -10,6 +10,9 @@
 #     baixa o Ubuntu, importa a distro, sshd em 127.0.0.1, chave e alias), a conferência exige "pronto" (--wsl) e,
 #     com o app aberto de novo, `ssh <app>-wsl true` de fora prova que a abertura sobe a distro e o sshd. O runner
 #     já tem o WSL: o caminho "instalar o WSL → reiniciar" fica só nos testes (scripts/tests/wsl-core.test.mjs).
+#   - "Permitir suporte" (`-f suporte=true`): no app instalado, a fumaça abre o controle do app para um token de suporte
+#     (MEU_BOT_FUMACA_SUPORTE=1, suporte-remoto.ts › provaDoSuporte) e confere as ferramentas, o log, o diagnóstico, a
+#     tela inteira e a recusa sem o token.
 #   - ponte local (`gh workflow run windows.yml --ref <branch> -f ponte=true`, por cima de um dos dois): no app instalado,
 #     a fumaça sobe a ponte "Este computador" numa pasta de teste (MEU_BOT_FUMACA_PONTE, ponte-local/ponte-windows.ts:
 #     a distro WSL só da ponte), entra pelo ssh.exe com uma chave de teste e confere o nível "pasta" (sessão em /pasta,
@@ -42,6 +45,11 @@ on:
         type: boolean
         required: false
         default: false
+      suporte:
+        description: "Também prova o \"Permitir suporte\": o controle do app aberto para um token de suporte (ferramentas, log, diagnóstico, tela inteira) e a recusa sem ele."
+        type: boolean
+        required: false
+        default: false
       derivado:
         description: "Também empacota um app derivado de teste (ficha com \"windows\": true), instala ao lado do meu-bot-staging e confere que os dois ficam, cada um na sua pasta (só do código)."
         type: boolean
@@ -52,7 +60,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}-${{ inputs.release || 'codigo' }}-${{ inputs.wsl && 'wsl' || 'fumaca' }}${{ inputs.ponte && '-ponte' || '' }}${{ inputs.derivado && '-derivado' || '' }}
+  group: windows-${{ github.ref }}-${{ inputs.release || 'codigo' }}-${{ inputs.wsl && 'wsl' || 'fumaca' }}${{ inputs.ponte && '-ponte' || '' }}${{ inputs.suporte && '-suporte' || '' }}${{ inputs.derivado && '-derivado' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -341,6 +349,32 @@ jobs:
         run: |
           $dist = if ($env:MODO -eq "release") { "fonte-release\dist" } else { "dist" }
           node scripts/fumaca-conferir.mjs (Join-Path $env:SAIDA "relatorio-ponte.json") --versao $env:VERSAO --plataforma win32 --variante $env:VARIANTE --dist $dist --wsl
+
+      # ── "Permitir suporte" (-f suporte=true): o controle do app, sem socket Unix, aberto para o token do suporte ──
+      - name: Permitir suporte (MEU_BOT_FUMACA_SUPORTE)
+        if: always() && inputs.suporte && steps.instalar.outputs.tem_fumaca == 'sim'
+        run: |
+          Get-Process -Name $env:APP -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:MEU_BOT_FUMACA = Join-Path $env:SAIDA "relatorio-suporte.json"
+          $env:MEU_BOT_FUMACA_SUPORTE = "1"
+          $t0 = Get-Date
+          $p = Start-Process -FilePath $env:EXE -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(600000)) {
+            taskkill /IM "$env:APP.exe" /F /T | Out-Null
+            "- Permitir suporte: o app **não saiu em 10 min**" >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            "- Permitir suporte: o app saiu com código ``$($p.ExitCode)`` em $([math]::Round(((Get-Date) - $t0).TotalSeconds)) s" >> $env:GITHUB_STEP_SUMMARY
+          }
+          if (Test-Path $env:MEU_BOT_FUMACA) { Get-Content $env:MEU_BOT_FUMACA } else { Write-Host "sem relatório em $env:MEU_BOT_FUMACA" }
+          $log = Join-Path $env:DADOS "meu-bot.log"
+          if (Test-Path $log) { Copy-Item $log (Join-Path $env:SAIDA "meu-bot-suporte.log") }
+          exit 0
+      - name: Conferir o Permitir suporte
+        if: always() && inputs.suporte && steps.instalar.outputs.tem_fumaca == 'sim'
+        run: |
+          $dist = if ($env:MODO -eq "release") { "fonte-release\dist" } else { "dist" }
+          node scripts/fumaca-conferir.mjs (Join-Path $env:SAIDA "relatorio-suporte.json") --versao $env:VERSAO --plataforma win32 --variante $env:VARIANTE --dist $dist --wsl
 
       # ── App derivado (-f derivado=true): o instalador de um derivado não pode cair por cima do app do core ──
       # A ficha de teste nasce aqui (o core não guarda derivado nenhum); o .ico é o do meu-bot-staging.

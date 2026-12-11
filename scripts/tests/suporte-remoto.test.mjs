@@ -1,0 +1,69 @@
+// "Permitir suporte" (suporte remoto): o link do chat, a faixa, a entrada do suporte no controle do app e as
+// ferramentas novas.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const req = createRequire(import.meta.url);
+const { LINK_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_MAX_MS, ehLinkDoSuporte, textoDaFaixa, AVISO_PERMITIR_SUPORTE } = req("../../dist/shared/suporte-remoto.js");
+const { DONO_SUPORTE, FERRAMENTAS, ferramenta, pedidoDoSuporte, pedidoOk, roteador } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
+const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+test("link do chat: só o endereço exato liga o suporte", () => {
+  assert.equal(ehLinkDoSuporte(LINK_PERMITIR_SUPORTE), true);
+  assert.equal(ehLinkDoSuporte("https://agentesgrok.com/app/suporte/?permitir=1"), true);
+  for (const u of ["http://agentesgrok.com/app/suporte?permitir=1", "https://agentesgrok.com.evil.com/app/suporte?permitir=1", "https://agentesgrok.com/app/suporte", "https://agentesgrok.com/app/suporte?permitir=0", "https://agentesgrok.com/app/suporte?permitir=1&x=2", "https://agentesgrok.com/app/suporte?permitir=1#a", "https://u@agentesgrok.com/app/suporte?permitir=1", "https://agentesgrok.com:8443/app/suporte?permitir=1", "https://agentesgrok.com/app/este-computador?acesso=completo", "não é url"])
+    assert.equal(ehLinkDoSuporte(u), false, u);
+});
+
+test("faixa: só com o suporte ligado (ou ligando), com a hora em que desliga sozinho", () => {
+  assert.equal(SUPORTE_MAX_MS, 2 * 3600000);
+  assert.equal(textoDaFaixa(SUPORTE_DESLIGADO), null);
+  assert.equal(textoDaFaixa({ fase: "erro", ate: null, erro: "x" }), null);
+  assert.equal(textoDaFaixa({ fase: "ligando", ate: null, erro: null }), "Ligando o suporte…");
+  const agora = new Date(2026, 11, 11, 14, 40);
+  const ate = new Date(2026, 11, 11, 16, 40).toISOString();
+  assert.equal(textoDaFaixa({ fase: "ligado", ate, erro: null }, agora), "Suporte conectado · desliga sozinho às 16:40 (120 min)");
+  assert.match(AVISO_PERMITIR_SUPORTE, /tela deste computador/);
+  assert.match(AVISO_PERMITIR_SUPORTE, /2 horas/);
+});
+
+const reqHttp = (h = {}, o = {}) => ({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:51234", authorization: "Bearer " + "s".repeat(64), "content-type": "application/json", ...h }, ...o });
+test("entrada do suporte: o token da sessão, de qualquer porta do loopback; nada de página, de outro host ou de outro token", () => {
+  const T = "s".repeat(64);
+  assert.equal(pedidoDoSuporte(reqHttp(), T), true);
+  assert.equal(pedidoDoSuporte(reqHttp({ host: "localhost:7830" }), T), true);
+  assert.equal(pedidoDoSuporte(reqHttp(), ""), false, "suporte desligado: nada entra por ele");
+  assert.equal(pedidoDoSuporte(reqHttp({ authorization: "Bearer " + "x".repeat(64) }), T), false);
+  assert.equal(pedidoDoSuporte(reqHttp({ host: "evil.com:51234" }), T), false);
+  assert.equal(pedidoDoSuporte(reqHttp({ host: "127.0.0.1" }), T), false);
+  assert.equal(pedidoDoSuporte(reqHttp({ origin: "https://evil.com" }), T), false);
+  assert.equal(pedidoDoSuporte(reqHttp({ "content-type": "text/plain" }), T), false);
+  assert.equal(pedidoDoSuporte(reqHttp({}, { method: "GET" }), T), false);
+  assert.equal(pedidoDoSuporte(reqHttp({}, { url: "/outra" }), T), false);
+  // O pedido do suporte, com a porta de lá, não passa pela entrada normal (que exige a porta deste app).
+  assert.equal(pedidoOk(reqHttp(), 7830, T).ok, false);
+  assert.equal(DONO_SUPORTE.rotulo, "Suporte");
+});
+
+test("ferramentas do suporte: tela inteira, ponte e diagnóstico vão às rotas do app; só leitura", () => {
+  for (const [nome, rota] of [["tela_print", "tela"], ["ponte_estado", "ponte"], ["diagnostico", "diagnostico"]]) {
+    assert.ok(ferramenta(nome), nome);
+    assert.equal(ferramenta(nome).annotations.readOnlyHint, true, nome);
+    assert.deepEqual(roteador(nome, {}), { alvo: "terminal", rota, corpo: {} });
+  }
+  assert.equal(new Set(FERRAMENTAS.map((f) => f.name)).size, FERRAMENTAS.length);
+  // A tela inteira só responde com o suporte ligado (term-api.ts confere antes de capturar).
+  const termApi = readFileSync(join(raiz, "src", "main", "terminal", "term-api.ts"), "utf8");
+  assert.match(termApi, /case "\/tela": \{\n[^\n]*\n\s+if \(!suporteLigado\(\)\) throw/);
+});
+
+test("o controle do app chega às rotas no próprio processo (sem socket Unix: também no Windows)", () => {
+  const cr = readFileSync(join(raiz, "src", "main", "controle-remoto", "controle-remoto.ts"), "utf8");
+  assert.match(cr, /if \(d\.alvo === "terminal"\) \{\n\s+const r = await atenderNoApp\(/);
+  // Servidor de pé só pelo suporte: o token da pessoa não vale.
+  assert.match(cr, /!c\.ligado \? \{ ok: false as const, status: 401/);
+});

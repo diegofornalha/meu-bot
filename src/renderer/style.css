@@ -1563,3 +1563,9 @@ body.pagina-unica:not(.pagina-unica-abas) .tabs-row { display: none; }
    serve a quem dá suporte ou programa. O admin nunca fica nela, e um aviso de limite na linha de uso continua aparecendo. */
 body.simples:not(.admin-mode) .app-version, body.simples:not(.admin-mode) #update-check-dot, body.simples:not(.admin-mode) .tab-model,
 body.simples:not(.admin-mode) .ctx-line:not(:has(.seg-warn, .seg-bad)) { display: none !important; }
+
+/* "Permitir suporte": a faixa fica por cima de tudo, no alto e no meio, enquanto o suporte está ligado (aparece também
+   no print da tela que o suporte tira). Vermelha quando não ligou. */
+.suporte-faixa { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 10px; padding: 5px 8px 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--fg); background: color-mix(in srgb, var(--accent) 22%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line)); box-shadow: 0 2px 10px rgb(0 0 0 / 18%); -webkit-app-region: no-drag; }
+.suporte-faixa[hidden] { display: none; }
+.suporte-faixa.erro { background: color-mix(in srgb, var(--danger, #d33) 18%, var(--card)); border-color: color-mix(in srgb, var(--danger, #d33) 50%, var(--line)); }

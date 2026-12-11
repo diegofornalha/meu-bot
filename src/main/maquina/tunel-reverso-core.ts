@@ -1,7 +1,8 @@
 /**
  * Túnel de volta (`ssh -R`), a parte pura: para onde ele aponta neste computador e como a máquina prova que o caminho
  * inteiro está de pé. Dois destinos: um socket Unix com um serviço HTTP atrás (Navegador e Gmail do agente, sonda
- * por uma rota) e uma porta TCP local (a ponte local, src/main/ponte-local: um sshd do usuário; sonda pela saudação).
+ * por uma rota) e uma porta TCP local (a ponte local, src/main/ponte-local: um sshd do usuário, sonda pela saudação;
+ * o controle do app no "Permitir suporte", src/main/suporte-remoto: HTTP, sonda por uma rota).
  * Sem Electron: testável com node --test.
  */
 
@@ -18,6 +19,7 @@ export type SondaReversa = { tipo: "http"; rota: string } | { tipo: "tcp"; sauda
 export interface ReversoPedido { destino: string; sonda: SondaReversa }
 
 const SAUDACAO_RE = /^[A-Za-z0-9._-]{1,16}$/;
+const ROTA_RE = /^\/[A-Za-z0-9/_-]{0,60}$/;
 const portaValida = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1024 && n <= 65535;
 
 /**
@@ -33,7 +35,12 @@ export function pedidoReverso(alvo: AlvoReverso, sonda?: string | SondaReversa):
   }
   if (!portaValida(alvo.porta)) throw new Error(`túnel de volta: porta local inválida (${String(alvo.porta)})`);
   const s: SondaReversa = sonda === undefined ? { tipo: "tcp", saudacao: "SSH-" } : typeof sonda === "string" ? { tipo: "tcp", saudacao: sonda } : sonda;
-  if (s.tipo !== "tcp") throw new Error("túnel de volta: porta TCP pede sonda pela saudação");
+  // Porta com um serviço HTTP atrás (o controle do app, no "Permitir suporte"): sonda por rota, que entra no comando
+  // da máquina e por isso só pode ter letras, dígitos, barra, hífen e sublinhado.
+  if (s.tipo === "http") {
+    if (!ROTA_RE.test(s.rota)) throw new Error(`túnel de volta: rota de sonda inválida (${JSON.stringify(s.rota)})`);
+    return { destino: `127.0.0.1:${alvo.porta}`, sonda: s };
+  }
   if (!SAUDACAO_RE.test(s.saudacao)) throw new Error(`túnel de volta: saudação de sonda inválida (${JSON.stringify(s.saudacao)})`);
   return { destino: `127.0.0.1:${alvo.porta}`, sonda: s };
 }

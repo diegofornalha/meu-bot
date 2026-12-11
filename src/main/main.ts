@@ -4,11 +4,12 @@
  * compõe: registerIpc, initPicker e o que depende da variante (caps()).
  */
 import { ligarDepuracao } from "./app/depuracao";
-import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaPonteLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
+import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
 import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron";
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
 import { ponteArranque, ponteEncerrar } from "./ponte-local/ponte";
+import { encerrarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
 import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
 import { loadConversations } from "./conversa/conversation";
@@ -117,6 +118,8 @@ app.whenReady().then(() => {
   // "Este Windows": a fumaça com MEU_BOT_FUMACA_WSL roda o preparo de verdade (o mesmo do botão) e espera por ele; fora
   // dela, a abertura sobe a distro e o sshd (ou retoma um preparo pela metade) antes da primeira sondagem.
   if (fumacaWslLigada()) segurarFumacaWsl(aliasWsl() === null ? Promise.resolve({ ok: false, estado: "sem-suporte", alias: "", erro: "este app não tem o Este Windows (caps.hostWsl)", log: [], ms: 0 }) : prepararWsl());
+  // "Permitir suporte": a fumaça com MEU_BOT_FUMACA_SUPORTE=1 prova o controle do app aberto para o suporte.
+  if (fumacaSuporteLigada()) segurarFumacaWsl(provaDoSuporte());
   const pastaDaProva = fumacaPonteLigada();
   if (pastaDaProva !== null) segurarFumacaWsl(process.platform === "win32" ? provaDaPonteWindows(pastaDaProva) : Promise.resolve({ ok: false, estado: "sem-suporte", alias: "ponte", erro: "a prova da ponte do Windows só roda no Windows", log: [], ms: 0 }));
   else void iniciarWsl();
@@ -265,7 +268,7 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-const encerrar = (): void => { ponteEncerrar(); pararWsl(); pararInspector(); encerrarExtensao(); stopControleRemoto(); disposeNet(); disposeUpdater(); disposeQuickEntry(); disposeWindows(); closeTunnel(); };
+const encerrar = (): void => { encerrarSuporteRemoto(); ponteEncerrar(); pararWsl(); pararInspector(); encerrarExtensao(); stopControleRemoto(); disposeNet(); disposeUpdater(); disposeQuickEntry(); disposeWindows(); closeTunnel(); };
 app.on("will-quit", () => { encerrar(); applyStagedOnQuit(); });
 // A fumaça sai por app.exit (sem will-quit): a mesma limpeza, menos aplicar a atualização preparada.
 aoConcluirFumaca(encerrar);
