@@ -12,7 +12,8 @@
 //
 //   --ssh    o host do ~/.ssh/config DESTE Mac que chega à máquina dela (a porta do -R escuta no 127.0.0.1 de lá)
 //   --local  a porta deste Mac para o túnel (padrão: a mesma porta de lá)
-// O ssh -L fica em primeiro plano: Ctrl+C encerra. O acesso vence sozinho em até 2 h, ou quando ela desliga.
+// O ssh -L fica em primeiro plano: Ctrl+C encerra. O acesso vale até ela desligar ou fechar o app (o registro na conta
+// vale 30 min e o app dela o renova a cada 10; se o app morre, o registro some sozinho).
 import { spawn, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -70,9 +71,9 @@ async function principal() {
   if ("erro" in a0) falhar(a0.erro);
   const api = a0.staging ? "https://conta-staging.agentesgrok.com" : "https://conta.agentesgrok.com";
   const a = acessoMaisRecente(a0.d1 ? peloBanco(a0.staging, a0.email) : await pelaApi(api, a0.email));
-  if (a === null) falhar(`${a0.email} não está com o "Permitir suporte" ligado (ou ele já venceu). Peça para escrever "permitir suporte" no chat e confirmar.`);
+  if (a === null) falhar(`${a0.email} não está com o "Permitir suporte" ligado (ou o app dela fechou). Peça para escrever "permitir suporte" no chat e confirmar.`);
   const local = a0.local ?? a.porta;
-  console.log(`✓ ${a0.email} · ${a.app} no computador "${a.device}" · pela máquina "${a.maquina}", porta ${a.porta} · vale até ${a.expiraEm}`);
+  console.log(`✓ ${a0.email} · ${a.app} no computador "${a.device}" · pela máquina "${a.maquina}", porta ${a.porta} · registro renovado até ${a.expiraEm} (vale até a pessoa desligar ou fechar o app)`);
   console.log(`\nMCP (Claude Code deste Mac):\n  claude mcp add --transport http suporte-${a.app} http://127.0.0.1:${local}/mcp --header "Authorization: Bearer ${a.token}"\n`);
   console.log(`▸ túnel: ssh -N -L 127.0.0.1:${local}:127.0.0.1:${a.porta} ${a0.ssh}   (Ctrl+C encerra)`);
   const t = spawn("ssh", ["-N", "-o", "ExitOnForwardFailure=yes", "-L", `127.0.0.1:${local}:127.0.0.1:${a.porta}`, "--", a0.ssh], { stdio: "inherit" });

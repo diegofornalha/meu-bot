@@ -1,12 +1,14 @@
 /**
- * "Permitir suporte" (suporte remoto): a pessoa deixa quem dá suporte mexer neste app por até 2 h, sem instalar nada.
+ * "Permitir suporte" (suporte remoto): a pessoa deixa quem dá suporte mexer neste app, sem instalar nada, até ela
+ * desligar (Configurações › Suporte) ou fechar o app. Não há prazo.
  * O caminho é todo do próprio app:
  * 1. O controle do app (controle-remoto.ts, MCP em 127.0.0.1) fica de pé e aceita um token novo, só desta sessão.
  * 2. O túnel que o app já tem até a máquina da janela abre um `-R` para ele (chave "suporte", sonda HTTP): na máquina,
  *    127.0.0.1:<porta> chega ao controle do app.
  * 3. Máquina, porta e token vão para a conta (POST /conta/devices/:id/suporte-remoto). Só o admin lê, e cada leitura
- *    fica na auditoria. O token nunca fica na máquina: lá o agente do Claude da própria pessoa o leria.
- * Desliga sozinho em 2 h, pelo botão, ao fechar o app, ou se o túnel some de vez. Tudo no log com "[suporte-remoto]".
+ *    fica na auditoria. O token nunca fica na máquina: lá o agente do Claude da própria pessoa o leria. O registro
+ *    vale 30 min e o app o renova a cada 10: se o app morre sem avisar, o registro some sozinho.
+ * Desliga pelo botão ou ao fechar o app. Tudo no log com "[suporte-remoto]".
  */
 import { dialog, type BrowserWindow } from "electron";
 import http from "node:http";
@@ -17,14 +19,14 @@ import { abrirParaSuporte, fecharParaSuporte } from "../controle-remoto/controle
 import { ROTA_SUPORTE_VIVO, gerarToken } from "../controle-remoto/controle-remoto-core";
 import { suporteRemotoNaConta } from "../conta/conta";
 import { marcarSuporte } from "./suporte-estado";
-import { AVISO_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_MAX_MS, TITULO_PERMITIR_SUPORTE, type SuporteRemotoEstado } from "../../shared/suporte-remoto";
+import { AVISO_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_REGISTRO_MS, SUPORTE_RENOVA_MS, TITULO_PERMITIR_SUPORTE, type SuporteRemotoEstado } from "../../shared/suporte-remoto";
 
 const CHAVE = "suporte";
 /** Quanto esperar o `-R` ficar de pé (a sonda da máquina passar) antes de desistir. */
 const PRAZO_TUNEL_MS = 60_000;
 const registro = (linha: string): void => log(`[suporte-remoto] ${linha}`);
 
-interface Sessao { host: string; token: string; ate: number; porta: number | null; timer: NodeJS.Timeout }
+interface Sessao { host: string; token: string; desde: number; porta: number | null; renovar: NodeJS.Timeout | null }
 let sessao: Sessao | null = null;
 let estado: SuporteRemotoEstado = SUPORTE_DESLIGADO;
 let tirarOuvinte: (() => void) | null = null;
@@ -36,9 +38,9 @@ function mudar(e: SuporteRemotoEstado): void {
 }
 export const suporteRemotoEstado = (): SuporteRemotoEstado => estado;
 
-/** Conta à conta a porta de agora (no ligar e quando o túnel volta com outra porta). */
+/** Conta à conta a porta de agora: no ligar, quando o túnel volta com outra porta, e a cada renovação do registro. */
 async function contarNaConta(s: Sessao, porta: number): Promise<string | null> {
-  const r = await suporteRemotoNaConta({ app: produto().nome, maquina: s.host, porta, token: s.token, expiraEm: new Date(s.ate).toISOString() }).catch((e: unknown) => ({ status: 0, corpo: { erro: e instanceof Error ? e.message : String(e) } }));
+  const r = await suporteRemotoNaConta({ app: produto().nome, maquina: s.host, porta, token: s.token, expiraEm: new Date(Date.now() + SUPORTE_REGISTRO_MS).toISOString() }).catch((e: unknown) => ({ status: 0, corpo: { erro: e instanceof Error ? e.message : String(e) } }));
   if (r === null) return "Entre na sua conta no app para ligar o suporte.";
   if (r.status === 200) return null;
   const erro = (r.corpo as { erro?: unknown } | null)?.erro;
@@ -51,15 +53,13 @@ export async function ligarSuporteRemoto(win: BrowserWindow | null, host: string
   const opcoes = { type: "warning" as const, buttons: ["Permitir suporte", "Cancelar"], defaultId: 1, cancelId: 1, message: TITULO_PERMITIR_SUPORTE, detail: AVISO_PERMITIR_SUPORTE };
   const ok = win === null ? await dialog.showMessageBox(opcoes) : await dialog.showMessageBox(win, opcoes);
   if (ok.response !== 0) return estado;
-  mudar({ fase: "ligando", ate: null, erro: null });
+  mudar({ fase: "ligando", desde: null, erro: null });
   const token = gerarToken();
   let portaLocal: number;
   try { portaLocal = await abrirParaSuporte(token); } catch (e) { return falhar(`O controle do app não subiu: ${e instanceof Error ? e.message : String(e)}`); }
-  const ate = Date.now() + SUPORTE_MAX_MS;
-  const s: Sessao = { host, token, ate, porta: null, timer: setTimeout(() => { void desligarSuporteRemoto("passaram as 2 horas"); }, SUPORTE_MAX_MS) };
-  s.timer.unref?.();
+  const s: Sessao = { host, token, desde: Date.now(), porta: null, renovar: null };
   sessao = s;
-  registro(`ligando: controle do app em 127.0.0.1:${portaLocal}, túnel de volta pela máquina ${host}, até ${new Date(ate).toISOString()}`);
+  registro(`ligando: controle do app em 127.0.0.1:${portaLocal}, túnel de volta pela máquina ${host}`);
 
   // O -R: a primeira vez que fica de pé liga de verdade; se o túnel volta com outra porta, a conta fica sabendo.
   const primeiro = new Promise<number | null>((resolve) => {
@@ -79,15 +79,22 @@ export async function ligarSuporteRemoto(win: BrowserWindow | null, host: string
   const erro = await contarNaConta(s, porta);
   if (sessao !== s) return estado;
   if (erro !== null) return falhar(erro);
+  // Sem prazo: o registro da conta é que vence (30 min), e o app o renova enquanto o suporte está ligado.
+  let falhou = false;
+  s.renovar = setInterval(() => {
+    if (sessao !== s || s.porta === null) return;
+    void contarNaConta(s, s.porta).then((e) => { if (e !== null && !falhou) registro(`não renovei o registro na conta: ${e}`); falhou = e !== null; });
+  }, SUPORTE_RENOVA_MS);
+  s.renovar.unref?.();
   registro(`ligado: a máquina ${host} chega ao controle do app pela porta ${porta}`);
-  mudar({ fase: "ligado", ate: new Date(ate).toISOString(), erro: null });
+  mudar({ fase: "ligado", desde: new Date(s.desde).toISOString(), erro: null });
   return estado;
 }
 
 function falhar(motivo: string): SuporteRemotoEstado {
   registro(`não ligou: ${motivo}`);
   derrubar();
-  mudar({ fase: "erro", ate: null, erro: motivo });
+  mudar({ fase: "erro", desde: null, erro: motivo });
   return estado;
 }
 
@@ -96,22 +103,22 @@ function derrubar(): void {
   const s = sessao;
   sessao = null;
   tirarOuvinte?.(); tirarOuvinte = null;
-  if (s !== null) { clearTimeout(s.timer); setReverseWanted(s.host, null, { chave: CHAVE }); }
+  if (s !== null) { if (s.renovar !== null) clearInterval(s.renovar); setReverseWanted(s.host, null, { chave: CHAVE }); }
   fecharParaSuporte();
 }
 
-/** Desliga (botão, prazo, fechar o app): o acesso cai na hora, e a conta apaga o registro. */
+/** Desliga (botão, fechar o app): o acesso cai na hora, e a conta apaga o registro. */
 export async function desligarSuporteRemoto(porque: string): Promise<SuporteRemotoEstado> {
   if (sessao === null && estado.fase !== "ligando") { if (estado.fase === "erro") mudar(SUPORTE_DESLIGADO); return estado; }
   registro(`desligado (${porque})`);
   derrubar();
   mudar(SUPORTE_DESLIGADO);
   const r = await suporteRemotoNaConta({ desligarApp: produto().nome }).catch(() => null);
-  if (r !== null && r.status !== 200) registro(`a conta não apagou o registro (HTTP ${r.status}); ele vence sozinho em até 2 h`);
+  if (r !== null && r.status !== 200) registro(`a conta não apagou o registro (HTTP ${r.status}); ele vence sozinho em até 30 min`);
   return estado;
 }
 
-/** Ao fechar o app: desliga sem esperar a conta (o registro vence sozinho; o -R e o token já caíram). */
+/** Ao fechar o app: desliga sem esperar a conta (o -R e o token caem já; o registro, se o pedido não sair a tempo, vence sozinho em até 30 min). */
 export function encerrarSuporteRemoto(): void {
   if (sessao === null) return;
   registro("desligado (o app fechou)");
