@@ -1569,6 +1569,3 @@ body.simples:not(.admin-mode) .ctx-line:not(:has(.seg-warn, .seg-bad)) { display
 .suporte-remoto-linha { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 .suporte-remoto-linha .hint { flex: 1; margin: 0; }
 #suporte-remoto-body[hidden] { display: none; }
-/* Suporte ligado: um ponto no botão Configurações (é lá que se desliga). Nada flutua sobre a tela. */
-#btn-settings.suporte-ligado { position: relative; }
-#btn-settings.suporte-ligado::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }

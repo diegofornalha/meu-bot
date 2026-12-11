@@ -54,6 +54,8 @@ test("sem prazo e sem nada flutuando: o estado e o botão ficam em Configuraçõ
   assert.match(sr, /expiraEm: new Date\(Date\.now\(\) \+ SUPORTE_REGISTRO_MS\)/);
   const janela = readFileSync(join(raiz, "src", "renderer", "agente", "suporte-remoto.ts"), "utf8") + readFileSync(join(raiz, "src", "renderer", "style.css"), "utf8");
   assert.doesNotMatch(janela, /suporte-faixa/);
+  // Nem ponto no botão Configurações: o estado só aparece em Configurações › Suporte e no aviso da conversa.
+  assert.doesNotMatch(janela, /suporte-ligado|settingsBtn/);
   assert.match(readFileSync(join(raiz, "src", "renderer", "index.html"), "utf8"), /data-group="suporte"[\s\S]{0,400}id="suporte-remoto-body"/);
 });
 
