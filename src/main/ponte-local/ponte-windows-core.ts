@@ -107,7 +107,8 @@ export function wslConfDaPonte(acesso: Acesso): string {
     "mountFsTab = false",
     "[interop]",
     `enabled = ${livre ? "true" : "false"}`,
-    "appendWindowsPath = false",
+    // No completo, cmd.exe e explorer.exe pelo nome (as regras do agente usam assim); no nível pasta, nada do Windows.
+    `appendWindowsPath = ${livre ? "true" : "false"}`,
     "[boot]",
     "systemd = false",
     "[user]",

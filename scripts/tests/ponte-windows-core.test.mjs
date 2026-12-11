@@ -42,6 +42,7 @@ test("wsl.conf: no nível pasta, sem discos e sem interop; no completo, com os d
   assert.match(pasta, /\[interop\]\nenabled = false\nappendWindowsPath = false/);
   assert.match(completo, /\[automount\]\nenabled = true\n/);
   assert.match(completo, /\[interop\]\nenabled = true\n/);
+  assert.match(completo, /appendWindowsPath = true/, "no completo os programas do Windows pelo nome");
   for (const t of [pasta, completo]) { assert.match(t, /mountFsTab = false/); assert.match(t, /systemd = false/); assert.match(t, /default = ponte/); }
 });
 
