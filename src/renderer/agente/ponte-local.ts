@@ -167,7 +167,9 @@ export function iniciarPonteLocal(): void {
   acessoBtn.addEventListener("click", () => { void pedir(() => window.meuBot.ponteDefinirAcesso("pasta")); });
   btnAjustes.addEventListener("click", (ev) => { ev.stopPropagation(); void window.meuBot.ponteAbrirAjustes().catch(() => undefined); });
   // A explicação mora nos tutoriais 19 ("Este computador") e 20 ("Acesso completo"): o clique na linha abre o guia, em vez de despejar o texto na lateral.
-  linha.addEventListener("click", () => { recado = null; pintar(); const t = TUTORIAIS.find((x) => x.id === (estado.acesso === "completo" ? "acesso-completo" : "este-computador")); if (t !== undefined) { ctx.tutNext = false; ctx.openGuide(t); } });
+  // Onde a ponte ainda não existe (Windows), o tutorial ofereceria "Escolher pasta" e o botão só diria que não há ponte:
+  // o clique escreve o porquê abaixo da linha, e mais nada.
+  linha.addEventListener("click", () => { if (estado.soNoMac) { recado = linhaDaPonte(estado).dica; pintar(); return; } recado = null; pintar(); const t = TUTORIAIS.find((x) => x.id === (estado.acesso === "completo" ? "acesso-completo" : "este-computador")); if (t !== undefined) { ctx.tutNext = false; ctx.openGuide(t); } });
   // A licença chegou ou mudou (o portão do add-on abriu): pergunta de novo, que é quando o main religa a ponte lembrada.
   window.meuBot.on("license:changed", () => { void window.meuBot.ponteEstado().then((e) => { estado = e; consultado = true; pintarTudo(); }).catch(() => undefined); });
   void pedir(() => window.meuBot.ponteEstado());

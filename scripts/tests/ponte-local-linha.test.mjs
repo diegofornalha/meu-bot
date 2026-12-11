@@ -10,7 +10,7 @@ test("sem a ponte na ficha a linha não existe; no Windows ela só avisa", () =>
   assert.equal(linhaDaPonte(PONTE_INDISPONIVEL).visivel, false);
   const win = linhaDaPonte({ ...PONTE_INDISPONIVEL, soNoMac: true });
   assert.deepEqual([win.visivel, win.texto, win.botao, win.trocarPasta, win.tom], [true, "Este computador · ainda só no Mac", null, false, "off"]);
-  assert.match(win.dica, /só existe no app para Mac/);
+  assert.match(win.dica, /só funciona no app do Mac/);
 });
 
 test("sem pasta: pede a escolha; com pasta: diz a pasta e se está ligado", () => {
@@ -127,4 +127,12 @@ test("aviso depois do clique no link: diz o que ficou valendo, nunca o contrári
   // Pediu só a pasta e a troca não aconteceu: o aviso não pode dizer "Acesso completo escolhido".
   assert.deepEqual(avisoDaTrocaDeAcesso("pasta", "completo"), { texto: "O acesso continua em acesso completo.", tom: "warn" });
   assert.match(readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8"), /avisoDaTrocaDeAcesso\(nivel, estado\.acesso\)/);
+});
+
+test("Windows (só no Mac): a dica diz o que fazer aqui, e o clique na linha não abre o tutorial do Escolher pasta", () => {
+  const win = linhaDaPonte({ ...PONTE_INDISPONIVEL, soNoMac: true });
+  assert.match(win.dica, /só funciona no app do Mac/);
+  assert.match(win.dica, /máquina compartilhada/);
+  const fonte = readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8");
+  assert.match(fonte, /if \(estado\.soNoMac\) \{ recado = linhaDaPonte\(estado\)\.dica; pintar\(\); return; \}/);
 });

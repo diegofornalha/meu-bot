@@ -104,9 +104,12 @@ export const AVISO_DA_PONTE = [
   "Desligar a ponte, ou fechar o app, corta o acesso na hora e encerra o que estiver rodando.",
 ].join("\n\n");
 
+/** O porquê, onde a ponte ainda não existe (no Windows): dica da linha e, no clique, o texto abaixo dela. */
+export const PONTE_SO_NO_MAC = "Por enquanto, a pasta no seu computador só funciona no app do Mac. No Windows, o Claude trabalha na sua máquina compartilhada: peça no chat e ele cria e altera os arquivos lá.";
+
 export function linhaDaPonte(e: PonteEstado): LinhaDaPonte {
   const base = "Este computador";
-  if (e.soNoMac) return { visivel: true, texto: `${base} · ainda só no Mac`, dica: "A ponte que deixa o Claude trabalhar numa pasta deste computador ainda só existe no app para Mac. Aqui o Claude trabalha só na máquina compartilhada.", tom: "off", botao: null, trocarPasta: false, acesso: null };
+  if (e.soNoMac) return { visivel: true, texto: `${base} · ainda só no Mac`, dica: PONTE_SO_NO_MAC, tom: "off", botao: null, trocarPasta: false, acesso: null };
   if (!e.disponivel) return { visivel: false, texto: "", dica: "", tom: "off", botao: null, trocarPasta: false, acesso: null };
   if (e.pasta === null) return { visivel: true, texto: base, dica: "Escolha a pasta deste computador em que o Claude vai trabalhar. Ele só alcança essa pasta.", tom: "off", botao: { rotulo: ESCOLHER_PASTA, acao: "escolher", desligado: false }, trocarPasta: false, acesso: null };
   const nome = nomeDaPasta(e.pasta);
