@@ -59,6 +59,40 @@ test("estado: lê a linha ESTADO= e descarta usuário com nome inválido", () =>
   assert.equal(core.lerEstado("NAOROOT\n"), null);
 });
 
+test("estado: o uso dos 7 dias vem só como números; intermediário de antes da medição vem sem ele", () => {
+  const semana = { peso: 1200, pedidos: 3, entrada: 10, cacheEscrita: 20, cacheLeitura: 30, saida: 40, limites: 1, semLeitura: 0, ultima: 1797000000 };
+  const e = core.lerEstado(`ESTADO=${JSON.stringify({ instalado: true, medindo: true, pesoSemana: 1500, usuarios: [{ nome: "box-c1", ligado: true, chamadas: 9, ultima: 1, limites: 0, semana }, { nome: "box-c2", ligado: true, semana: { peso: "muito", pedidos: -4, saida: null } }, { nome: "box-c3", ligado: false }] })}`);
+  assert.equal(e.medindo, true); assert.equal(e.pesoSemana, 1500);
+  assert.deepEqual(e.usuarios[0].semana, semana);
+  assert.deepEqual(e.usuarios[1].semana, { peso: 0, pedidos: 0, entrada: 0, cacheEscrita: 0, cacheLeitura: 0, saida: 0, limites: 0, semLeitura: 0, ultima: null }, "o que não é número vira zero");
+  assert.equal(e.usuarios[2].semana, null);
+  const antigo = core.lerEstado(`ESTADO=${JSON.stringify({ instalado: true, usuarios: [{ nome: "box-1", ligado: true, chamadas: 3 }] })}`);
+  assert.equal(antigo.medindo, false); assert.equal(antigo.pesoSemana, 0); assert.equal(antigo.usuarios[0].semana, null);
+  // O resumo sai do mesmo módulo que soma, lido de onde o intermediário grava; o instalador leva o módulo.
+  assert.match(core.CG_ESTADO_SH, /require\("\/opt\/meu-bot-claude-global\/claude-global-uso\.js"\)/);
+  assert.match(core.CG_ESTADO_SH, /\/etc\/meu-bot\/claude-global\/uso-diario\.json/);
+  assert.match(core.CG_ESTADO_SH, /timeout 40 "\$NODE" -e '[^']*claude-global-uso[^']*' 2>\/dev\/null\)/, "o trecho do node vai entre aspas simples no shell: nenhuma dentro dele");
+});
+
+test("tabela de uso: quem pesa mais vem primeiro, com a fatia sobre o total da máquina e os tokens de relance", async () => {
+  const v = await import("../../dist/renderer/lib/cg-uso-view.js");
+  const s = (peso, p = {}) => ({ peso, pedidos: 4, entrada: 3000, cacheEscrita: 200000, cacheLeitura: 1000000, saida: 12000, limites: 0, semLeitura: 0, ultima: 1797000000, ...p });
+  const u = (nome, semana, p = {}) => ({ nome, ligado: true, chamadas: 0, ultima: null, limites: 0, semana, ...p });
+  // Um usuário que já saiu da máquina gastou 100: entra no total, não na lista.
+  const linhas = v.linhasDeUso({ pesoSemana: 1000, usuarios: [u("box-a", s(4)), u("box-b", s(600, { limites: 2, semLeitura: 1 })), u("box-c", null, { ultima: 5 }), u("box-d", s(296)), u("box-e", s(0, { pedidos: 0 }))] });
+  assert.deepEqual(linhas.map((l) => [l.usuario.nome, l.fatia]), [["box-b", "60%"], ["box-d", "30%"], ["box-a", "menos de 1%"], ["box-c", "—"], ["box-e", "—"]]);
+  assert.equal(linhas[0].tokens, "saída 12 mil · entrada 3 mil · cache 1,2 mi");
+  assert.match(linhas[0].detalhe, /12\.000 de saída.*1 conversa passou sem dar para ler/);
+  assert.equal(linhas[0].limites, 2); assert.equal(linhas[0].pedidos, 4);
+  assert.equal(linhas[3].tokens, "—"); assert.equal(linhas[3].ultima, 5, "sem medição, vale a última chamada do acumulado");
+  // Total da máquina menor que a soma da lista (arquivo relido no meio): a fatia nunca passa de 100%.
+  assert.equal(v.linhasDeUso({ pesoSemana: 10, usuarios: [u("box-a", s(50)), u("box-b", s(50))] })[0].fatia, "50%");
+  assert.equal(v.tokensCurto(950), "950");
+  assert.match(v.legendaDoUso({ medindo: false, pesoSemana: 0 }), /Atualize o intermediário.*corta as conversas em andamento/);
+  assert.match(v.legendaDoUso({ medindo: true, pesoSemana: 0 }), /Ainda não há uso medido/);
+  assert.match(v.legendaDoUso({ medindo: true, pesoSemana: 9 }), /estimativa/);
+});
+
 test("tutorial 1 só confirma a sessão: com o global do admin, já vem concluído", () => {
   const t1 = TUTORIAIS.find((x) => x.id === "claude-login");
   const ctx = (claude) => ({ ...emptyContext(), claude: { ...emptyContext().claude, ...claude } });
@@ -208,4 +242,76 @@ test("backend do usuário: reconhece a recusa do global no erro da CLI (sem logi
   assert.equal(limite.tipo, "limite"); assert.ok(limite.resets > Math.floor(Date.now() / 1000));
   // O passageiro da Anthropic sozinho e os outros erros não são do global.
   for (const t of ["API Error: Server is temporarily limiting requests (not your usage limit)", "Not logged in · Please run /login", "", null]) assert.equal(cc.analisarErroGlobal(t, agora), null);
+});
+
+// ---- uso por dia: a resposta segue igual para o usuário e uma cópia dela é contada ----
+const { Readable, Writable } = await import("node:stream");
+const medicao = require("../../backend-colima/claude-global-uso.js");
+const eventos = (modelo, saida) => [
+  `event: message_start\ndata: ${JSON.stringify({ type: "message_start", message: { model: modelo, usage: { input_tokens: 10, cache_creation_input_tokens: 200, cache_read_input_tokens: 3000, output_tokens: 1 } } })}\n\n`,
+  `event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"olá"}}\n\n`,
+  `event: message_delta\ndata: ${JSON.stringify({ type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: saida } })}\n\n`,
+];
+/** Uma resposta de verdade (um fluxo), como a do https: é ela que o `pipe` e o leitor do uso dividem. */
+const fluxo = (statusCode, headers, pedacos) => Object.assign(Readable.from(pedacos.map((p) => Buffer.from(p))), { statusCode, headers });
+/** Pede pelo laço das contas como `usuario` e devolve o que chegou a ele, byte a byte. */
+async function pedir({ usuario, url = "/v1/messages?beta=true", method = "POST", conta = "padrao", r }) {
+  const recebido = [];
+  const res = Object.assign(new Writable({ write(c, _e, cb) { recebido.push(c); cb(); } }), { status: null, writeHead(st, h) { this.status = st; this.cab = h; } });
+  const contas = { escolher: ({ excluir }) => (excluir.includes(conta) ? null : { id: conta }), marcar() {}, proximaDisponivelEm: () => null };
+  const fim = new Promise((ok) => res.on("close", ok));
+  await relay.atender({ headers: {}, url, method }, res, Buffer.from("{}"), usuario, { contas, enviar: async () => r, tokenDe: async () => "TOKEN" });
+  await fim; await new Promise((ok) => setImmediate(ok));
+  return { status: res.status, corpo: Buffer.concat(recebido).toString("utf8") };
+}
+const hojeDoUso = (usuario) => relay.usoDiario().dias[medicao.diaDe(Date.now())]?.[usuario];
+
+test("uso por dia: a conversa é somada no usuário, na conta do root e no modelo, e chega intacta a quem pediu", async () => {
+  const ev = eventos("claude-opus-5-5", 40);
+  const a = await pedir({ usuario: "box-c1", r: fluxo(200, { "content-type": "text/event-stream" }, ev) });
+  assert.equal(a.status, 200); assert.equal(a.corpo, ev.join(""), "nenhum byte a mais nem a menos");
+  await pedir({ usuario: "box-c1", conta: "c-aaaaaaaa", r: fluxo(200, { "content-type": "text/event-stream" }, eventos("claude-fable-5-2", 7)) });
+  await pedir({ usuario: "box-c2", r: fluxo(200, { "content-type": "text/event-stream" }, eventos("claude-opus-5-5", 5)) });
+  const c1 = hojeDoUso("box-c1");
+  const lido = { entrada: 10, cacheEscrita: 200, cacheEscrita1h: 0, cacheLeitura: 3000, saida: 40 };
+  assert.deepEqual(c1.contas.padrao["claude-opus-5-5"], { pedidos: 1, entrada: 10, cacheEscrita: 200, cacheLeitura: 3000, saida: 40, peso: medicao.pesoDe(lido, "claude-opus-5-5") });
+  assert.equal(c1.contas["c-aaaaaaaa"]["claude-fable-5-2"].saida, 7);
+  assert.equal(hojeDoUso("box-c2").contas.padrao["claude-opus-5-5"].saida, 5);
+  assert.ok(c1.ultima > 0);
+});
+
+test("uso por dia: contar tokens, listar modelos e erro da Anthropic não são conversa; 2xx que não se lê fica em semLeitura", async () => {
+  const json = { "content-type": "application/json" };
+  await pedir({ usuario: "box-c3", url: "/v1/messages/count_tokens?beta=true", r: fluxo(200, json, [JSON.stringify({ input_tokens: 999 })]) });
+  await pedir({ usuario: "box-c3", url: "/v1/models", method: "GET", r: fluxo(200, json, ["{}"]) });
+  const erro = await pedir({ usuario: "box-c3", r: fluxo(529, json, [JSON.stringify({ type: "error", error: { type: "overloaded_error", message: "x" } })]) });
+  assert.equal(erro.status, 529);
+  assert.equal(hojeDoUso("box-c3"), undefined, "nada disso pesa no limite");
+  const estranho = await pedir({ usuario: "box-c3", r: fluxo(200, { "content-type": "text/plain" }, ["formato que ninguém conhece"]) });
+  assert.equal(estranho.corpo, "formato que ninguém conhece", "o usuário recebe do mesmo jeito");
+  assert.equal(hojeDoUso("box-c3").semLeitura, 1);
+  assert.deepEqual(hojeDoUso("box-c3").contas, {});
+  // Resposta sem streaming também é lida.
+  await pedir({ usuario: "box-c3", r: fluxo(200, json, [JSON.stringify({ type: "message", model: "claude-haiku-5-5", usage: { input_tokens: 3, output_tokens: 2 } })]) });
+  assert.equal(hojeDoUso("box-c3").contas.padrao["claude-haiku-5-5"].saida, 2);
+});
+
+test("uso por dia: o 429 que chega ao usuário conta como limite do dia; resposta de mentira (sem fluxo) não quebra o laço", async () => {
+  const antes = hojeDoUso("box-1")?.limites ?? 0;
+  const semConta = await encenar({ ids: [], enviar: async () => resposta(200) });
+  assert.equal(semConta.res.status, 429);
+  assert.equal(hojeDoUso("box-1").limites, antes + 1);
+  // O `resposta()` dos testes acima não é um fluxo (não tem `on`): a medição se cala e a resposta segue.
+  const ok = await encenar({ ids: ["a"], enviar: async () => resposta(200) });
+  assert.equal(ok.res.status, 200); assert.equal(ok.res.corpo, "da Anthropic");
+});
+
+test("uso por dia: grava em uso-diario.json (só o root lê) sem nada da conversa", async () => {
+  const { readFileSync, statSync } = await import("node:fs");
+  relay.gravarUso();
+  const arq = path.join(etc, "uso-diario.json");
+  assert.equal(statSync(arq).mode & 0o777, 0o600);
+  const texto = readFileSync(arq, "utf8");
+  assert.doesNotMatch(texto, /olá|text_delta|TOKEN/);
+  assert.ok(JSON.parse(texto).dias[medicao.diaDe(Date.now())]["box-c1"]);
 });

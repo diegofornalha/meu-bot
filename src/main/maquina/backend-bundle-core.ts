@@ -63,7 +63,7 @@ export function resumoDoInstalador(linhas: readonly string[], n = 5): string {
   return uteis.length === 0 ? "?" : uteis.slice(-n).join(" | ");
 }
 /** Claude Code Global: o intermediário do root, o que ele lê e o instalador (rodado como root pelo admin). */
-export const CLAUDE_GLOBAL_FILES = ["claude-global.js", "contas-claude.js", "account-status.js", "install-claude-global.sh"];
+export const CLAUDE_GLOBAL_FILES = ["claude-global.js", "claude-global-uso.js", "contas-claude.js", "account-status.js", "install-claude-global.sh"];
 /** Modo grátis para todos: o instalador do Ollama da máquina (rodado como root pelo admin, no Preparar máquina). */
 export const OLLAMA_GLOBAL_FILES = ["install-ollama-global.sh"];
 /** Voz para todos: o instalador do Kokoro da máquina (rodado como root pelo admin, no Preparar máquina). */

@@ -4,7 +4,7 @@
  * ligar/desligar o global por usuário (a chave dele) e as contas do rodízio do root. O token do root nunca sai do
  * /root/.claude: cada usuário recebe só a chave dele, que só abre o intermediário desta máquina.
  */
-import type { CgEstado } from "../../shared/ipc";
+import type { CgEstado, CgUsoSemana, CgUsuario } from "../../shared/ipc";
 import { NOME_USUARIO_RE } from "./usuarios-core";
 
 export const CG_DIR = "/opt/meu-bot-claude-global";
@@ -16,7 +16,8 @@ const NODE_SH = `NODE=""; for n in /opt/hermes/node/bin/node "$(command -v node 
 
 /**
  * Estado para a tela, em uma linha `ESTADO=<json>`: instalado e no ar, porta, conta do root (e-mail e plano), as
- * contas do rodízio do root com o uso de cada uma e os usuários da máquina com o global ligado ou não e quanto usaram.
+ * contas do rodízio do root com o uso de cada uma e os usuários da máquina com o global ligado ou não e quanto usaram
+ * (o acumulado de chamadas e, com o intermediário que mede, os tokens e o peso dos últimos 7 dias).
  */
 export const CG_ESTADO_SH = `[ "$(id -u)" = 0 ] || { echo "NAOROOT"; exit 0; }
 ${NODE_SH}
@@ -30,7 +31,11 @@ const reg = cc.abrir();
 (async () => {
   const l = reg.listar();
   for (const c of l.contas) { try { await st.refreshRateLimits({ configDir: c.home }); const s = st.readClaudeStatus("/root", c.home); c.sessaoPct = s.sessionPct; c.semanalPct = s.weeklyPct; } catch (_) { /* sem uso */ } }
-  process.stdout.write(JSON.stringify({ limiares: l.limiares, contas: l.contas.map((c) => ({ id: c.id, rotulo: c.rotulo, email: c.email, logada: c.logada, ativa: c.ativa, estado: c.uso.estado, motivo: c.uso.motivo, ate: c.uso.ate, sessaoPct: c.sessaoPct ?? (c.uso.sessao ? c.uso.sessao.pct : null), semanalPct: c.semanalPct ?? (c.uso.semanal ? c.uso.semanal.pct : null) })) }));
+  // Uso por dia: o resumo dos 7 dias sai do mesmo módulo que soma (uma régua só). Sem o módulo (intermediário de antes
+  // da medição), semana fica null; com ele e sem arquivo ainda, {}.
+  let semana = null;
+  try { const m = require("${CG_DIR}/claude-global-uso.js"); let doc = null; try { doc = JSON.parse(require("fs").readFileSync("${CG_ETC}/uso-diario.json", "utf8")); } catch (_) { doc = null; } semana = m.resumir(doc, m.diaDe(Date.now()), 7); } catch (_) { semana = null; }
+  process.stdout.write(JSON.stringify({ semana, limiares: l.limiares, contas: l.contas.map((c) => ({ id: c.id, rotulo: c.rotulo, email: c.email, logada: c.logada, ativa: c.ativa, estado: c.uso.estado, motivo: c.uso.motivo, ate: c.uso.ate, sessaoPct: c.sessaoPct ?? (c.uso.sessao ? c.uso.sessao.pct : null), semanalPct: c.semanalPct ?? (c.uso.semanal ? c.uso.semanal.pct : null) })) }));
 })().catch(() => process.stdout.write("{}"));' 2>/dev/null) || CONTAS="{}"
   [ -n "$CONTAS" ] || CONTAS="{}"
 fi
@@ -44,21 +49,26 @@ cfg = ler(etc + "/config.json", {})
 cj = ler("/root/.claude.json", {}).get("oauthAccount") or {}
 cred = (ler("/root/.claude/.credentials.json", {}).get("claudeAiOauth") or {})
 uso = ler(etc + "/uso.json", {})
+try: rod = json.loads(os.environ.get("CONTAS") or "{}")
+except Exception: rod = {}
+if not isinstance(rod, dict): rod = {}
+sem = rod.get("semana") if isinstance(rod.get("semana"), dict) else None
 usuarios = []
 for p in pwd.getpwall():
     if p.pw_uid < 1000 or p.pw_uid >= 60000 or p.pw_shell.endswith(("nologin", "false")): continue
     u = uso.get(p.pw_name, {})
-    usuarios.append({"nome": p.pw_name, "ligado": os.path.isfile(os.path.join(etc, "chaves", p.pw_name)), "chamadas": u.get("chamadas", 0), "ultima": u.get("ultima"), "limites": u.get("limites", 0)})
+    usuarios.append({"nome": p.pw_name, "ligado": os.path.isfile(os.path.join(etc, "chaves", p.pw_name)), "chamadas": u.get("chamadas", 0), "ultima": u.get("ultima"), "limites": u.get("limites", 0), "semana": (sem or {}).get(p.pw_name)})
 usuarios.sort(key=lambda x: x["nome"])
-try: rod = json.loads(os.environ.get("CONTAS") or "{}")
-except Exception: rod = {}
-contas = rod.get("contas", []) if isinstance(rod, dict) else []
-limiares = rod.get("limiares") if isinstance(rod, dict) else None
+contas = rod.get("contas", [])
+limiares = rod.get("limiares")
+peso = 0
+for s in (sem or {}).values():
+    if isinstance(s, dict) and isinstance(s.get("peso"), (int, float)): peso += s["peso"]
 print("ESTADO=" + json.dumps({
     "instalado": os.environ.get("INST") == "1", "ativo": os.environ.get("ATIVO") == "1", "porta": cfg.get("porta"),
     "login": bool(cj) and bool(cred.get("refreshToken")), "email": cj.get("emailAddress"),
     "plano": " · ".join(x for x in [cred.get("subscriptionType"), cred.get("rateLimitTier")] if x) or None,
-    "contas": contas, "limiares": limiares, "usuarios": usuarios}))
+    "contas": contas, "limiares": limiares, "usuarios": usuarios, "medindo": sem is not None, "pesoSemana": peso}))
 '`;
 
 const nomeOk = (nome: string): string => { if (!NOME_USUARIO_RE.test(nome)) throw new Error("nome de usuário inválido"); return nome; };
@@ -153,6 +163,13 @@ cd /tmp && HOME=/root "$NODE" -e 'const r = require("${CG_DIR}/contas-claude.js"
 }
 
 
+const numero = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+/** O uso de 7 dias de um usuário como veio da máquina: só números; null se não veio. */
+function lerSemana(v: unknown): CgUsoSemana | null {
+  if (v === null || typeof v !== "object") return null;
+  const s = v as Record<string, unknown>;
+  return { peso: numero(s.peso), pedidos: numero(s.pedidos), entrada: numero(s.entrada), cacheEscrita: numero(s.cacheEscrita), cacheLeitura: numero(s.cacheLeitura), saida: numero(s.saida), limites: numero(s.limites), semLeitura: numero(s.semLeitura), ultima: numero(s.ultima) || null };
+}
 /** Lê a linha `ESTADO=` (null se o script não respondeu ou não é root). */
 export function lerEstado(out: string): CgEstado | null {
   const m = /^ESTADO=(.*)$/m.exec(out);
@@ -163,7 +180,9 @@ export function lerEstado(out: string): CgEstado | null {
       instalado: v.instalado === true, ativo: v.ativo === true, porta: typeof v.porta === "number" ? v.porta : null,
       login: v.login === true, email: typeof v.email === "string" ? v.email : null, plano: typeof v.plano === "string" ? v.plano : null,
       limiares: v.limiares !== null && typeof v.limiares === "object" ? v.limiares : null,
-      contas: Array.isArray(v.contas) ? v.contas : [], usuarios: Array.isArray(v.usuarios) ? v.usuarios.filter((u) => NOME_USUARIO_RE.test(String(u?.nome))) : [],
+      contas: Array.isArray(v.contas) ? v.contas : [],
+      usuarios: Array.isArray(v.usuarios) ? v.usuarios.filter((u) => NOME_USUARIO_RE.test(String(u?.nome))).map((u): CgUsuario => ({ ...u, semana: lerSemana(u.semana) })) : [],
+      medindo: v.medindo === true, pesoSemana: numero(v.pesoSemana),
     };
   } catch { return null; }
 }
