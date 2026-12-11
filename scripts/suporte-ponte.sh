@@ -7,10 +7,12 @@
 # Ex.: scripts/suporte-ponte.sh meu-root-root box-c1 estado
 set -u
 VPS=${1:?ssh da VPS}; USUARIO=${2:?usuário da máquina}
+# Nada que comece com "-": viraria opção do ssh (a mesma regra do --ssh em suporte-conectar.mjs).
+[[ "$VPS" =~ ^[A-Za-z0-9][A-Za-z0-9._@-]*$ ]] || { echo "ssh da VPS inválido"; exit 2; }
 [[ "$USUARIO" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "usuário inválido"; exit 2; }
 CMD=${3:-estado}
 B64=$(printf %s "$CMD" | base64 | tr -d '\n')
-ssh -o ConnectTimeout=10 "$VPS" "runuser -u $USUARIO -- bash -s" <<EOF
+ssh -o ConnectTimeout=10 -- "$VPS" "runuser -u $USUARIO -- bash -s" <<EOF
 D=\$HOME/.local/share/meu-bot/ponte-local
 [ -f "\$D/ponte.json" ] || { echo "PONTE: nunca ligada nesta máquina"; exit 3; }
 J=\$(tr -d ' \n\t' < "\$D/ponte.json")
