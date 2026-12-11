@@ -98,6 +98,7 @@ test("fora do chat: o suporte também liga pelo menu Ajuda e pela paleta (a conv
   const main = readFileSync(join(raiz, "src", "main", "main.ts"), "utf8");
   // Pelo menu, só com a janela de uma máquina remota em foco: é por ela que o suporte chega.
   assert.match(main, /permitirSuporte: \(\) => \{[\s\S]{0,400}host === LOCAL_HOST\) \{ void dialog\.showMessageBox/);
+  assert.match(main, /ligarSuporteRemoto\(win, host\)\.catch\([\s\S]{0,200}message: "O suporte não ligou\."/, "erro inesperado pelo menu aparece para a pessoa");
   const renderer = readFileSync(join(raiz, "src", "renderer", "renderer.ts"), "utf8");
   assert.match(renderer, /id: "a:suporte", kind: "action", label: "Permitir suporte"/);
 });

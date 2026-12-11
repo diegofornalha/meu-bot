@@ -150,7 +150,8 @@ app.whenReady().then(() => {
       const win = BrowserWindow.getFocusedWindow() ?? lastFocusedWindow();
       const host = win !== null && !win.isDestroyed() ? hostOfWindow(win) : undefined;
       if (win === null || host === undefined || host === LOCAL_HOST) { void dialog.showMessageBox({ type: "info", message: "Abra primeiro a janela da sua máquina.", detail: "O suporte chega pela conexão dessa janela. Com ela aberta, escolha de novo Ajuda › Permitir suporte." }); return; }
-      void ligarSuporteRemoto(win, host).catch((e: unknown) => log(`[suporte-remoto] pelo menu: ${e instanceof Error ? e.message : String(e)}`));
+      // Este caminho existe para quando a conversa não responde: o erro inesperado aparece para a pessoa, não só no log.
+      void ligarSuporteRemoto(win, host).catch((e: unknown) => { const m = e instanceof Error ? e.message : String(e); log(`[suporte-remoto] pelo menu: ${m}`); void dialog.showMessageBox({ type: "error", message: "O suporte não ligou.", detail: m }); });
     },
     atualizacao: {
       estado: updateMenuState,
