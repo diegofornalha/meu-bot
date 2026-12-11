@@ -58,7 +58,8 @@ jobs:
           echo "--- como ponte: $(id)"
           cd /pasta && echo "do linux" > linux.txt && echo "MB:escreve-dentro=ok" || echo "MB:escreve-dentro=falhou"
           mkdir -p sub/dir && echo x > sub/dir/a && echo "MB:subpastas=ok"
-          ls /mnt/c >/dev/null 2>&1 && echo "MB:ve-c=SIM" || echo "MB:ve-c=nao"
+          echo "MB:itens-em-mnt-c=$(ls -A /mnt/c 2>/dev/null | wc -l)"; ls -A /mnt/c 2>&1 | head -5
+          ls /mnt/c/Users >/dev/null 2>&1 && echo "MB:ve-users=SIM" || echo "MB:ve-users=nao"
           cat '/pasta/../fora.txt' 2>/dev/null && echo "MB:sobe=SIM" || echo "MB:sobe=nao"
           ls / ; ls /mnt 2>&1
           (cmd.exe /c ver) >/dev/null 2>&1 && echo "MB:interop=SIM" || echo "MB:interop=nao"
@@ -74,3 +75,21 @@ jobs:
           Write-Host "--- terminate derruba tudo:"
           wsl.exe --terminate prova; Start-Sleep 2; wsl.exe -l -v
           Stop-Process -Id $seg.Id -ErrorAction SilentlyContinue
+      - name: Acesso completo
+        run: |
+          $s = @'
+          printf '[automount]\nenabled = true\n[interop]\nenabled = true\nappendWindowsPath = false\n[user]\ndefault = ponte\n' > /etc/wsl.conf
+          '@
+          $s -replace "`r","" | wsl.exe -d prova -u root -e bash -s
+          wsl.exe --terminate prova
+          $ponte = @'
+          echo "--- completo, como ponte: $(id)"
+          echo "MB:itens-em-mnt-c=$(ls -A /mnt/c 2>/dev/null | wc -l)"
+          cat /mnt/c/prova/fora.txt && echo "MB:le-fora=SIM" || echo "MB:le-fora=nao"
+          cd '/mnt/c/prova/Minha Pasta' && echo completo > completo.txt && echo "MB:escreve-pasta=ok"
+          /mnt/c/Windows/System32/cmd.exe /c ver 2>&1 | tr -d '\r' | grep -i windows && echo "MB:interop=SIM" || echo "MB:interop=nao"
+          /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '$env:USERNAME' 2>&1 | tr -d '\r'
+          sudo -n true 2>/dev/null && echo "MB:sudo=SIM" || echo "MB:sudo=nao"
+          '@
+          $ponte -replace "`r","" | wsl.exe -d prova -u ponte -e bash -s
+          Get-Content "C:\prova\Minha Pasta\completo.txt"
