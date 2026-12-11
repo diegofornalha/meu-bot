@@ -15,21 +15,31 @@ export const DIAG_ERROS_DESDE_MS = 3 * 86_400_000;
 
 export interface PreparoWsl { ok: boolean; estado: string; erro: string | null; em: string | null; log: string[] }
 export interface DiagnosticoWsl { estado: string; texto: string; preparo: PreparoWsl | null }
+/** As fases da ponte "Este computador" (PonteEstado.fase em src/shared/ponte-local.ts); o Worker aceita só estas. */
+export const FASES_PONTE = ["desligada", "subindo", "ligada", "erro"] as const;
+/**
+ * A ponte "Este computador": em que fase está, o nível de acesso, se há pasta escolhida, o passo em andamento, o
+ * motivo do último "não ligou" e as últimas linhas `[ponte]` do log (o caminho de cada subida, não só os erros).
+ */
+export interface DiagnosticoPonte { fase: string; acesso: "pasta" | "completo"; pasta: boolean; detalhe: string; erro: string | null; log: string[] }
 export interface Diagnostico {
   v: 1; app: string; versao: string; commit: string; origem: string; plataforma: string; arch: string; so: string; empacotado: boolean;
-  wsl: DiagnosticoWsl | null; atualizacao: string | null; erros: string[];
+  wsl: DiagnosticoWsl | null; ponte: DiagnosticoPonte | null; atualizacao: string | null; erros: string[];
 }
 export interface EntradaDiagnostico {
   app: string; versao: string; commit: string; origem: string; plataforma: string; arch: string; so: string; empacotado: boolean;
   /** A pasta pessoal (os.homedir()): sai das linhas, que levam o nome de usuário do computador. */
   home: string;
   wsl: DiagnosticoWsl | null;
+  /** A ponte agora (sem o log: ele sai das linhas `[ponte]` de `log`); null = este app não tem a ponte. */
+  ponte: Omit<DiagnosticoPonte, "log"> | null;
   atualizacao: string | null;
   /** As últimas linhas do meu-bot.log, na ordem do arquivo. */
   log: string[];
 }
 
-const ERRO_RE = /erro|error|falh|exception|uncaught|✗|recus|não (abriu|respondeu|conseguiu)/i;
+const ERRO_RE = /erro|error|falh|exception|uncaught|✗|recus|não (abriu|respondeu|conseguiu|ligou)/i;
+const PONTE_RE = /\[ponte\]/;
 /** Linha de erro do log; as do próprio diagnóstico não contam (senão uma falha de envio se alimentaria sozinha). */
 export const ehLinhaDeErro = (l: string): boolean => ERRO_RE.test(l) && !l.includes("[diagnostico]");
 const escapar = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -65,9 +75,13 @@ export function montarDiagnostico(e: EntradaDiagnostico): Diagnostico {
     estado: e.wsl.estado, texto: limparLinha(e.wsl.texto, e.home),
     preparo: e.wsl.preparo === null ? null : { ok: e.wsl.preparo.ok, estado: e.wsl.preparo.estado, erro: e.wsl.preparo.erro === null ? null : limparLinha(e.wsl.preparo.erro, e.home), em: e.wsl.preparo.em, log: linhas(e.wsl.preparo.log, e.home) },
   };
+  const ponte = e.ponte === null ? null : {
+    fase: e.ponte.fase, acesso: e.ponte.acesso, pasta: e.ponte.pasta, detalhe: limparLinha(e.ponte.detalhe, e.home),
+    erro: e.ponte.erro === null ? null : limparLinha(e.ponte.erro, e.home) || null, log: linhas(e.log.filter((l) => PONTE_RE.test(l)), e.home),
+  };
   return {
     v: 1, app: e.app, versao: e.versao, commit: e.commit.slice(0, 40), origem: e.origem.slice(0, 40), plataforma: e.plataforma, arch: e.arch.slice(0, 20), so: e.so.slice(0, 80), empacotado: e.empacotado,
-    wsl, atualizacao: e.atualizacao === null ? null : limparLinha(e.atualizacao, e.home) || null, erros: juntarRepetidas(e.log.filter(ehLinhaDeErro).map((l) => limparLinha(l, e.home)).filter((l) => l !== "")).slice(-DIAG_MAX_LINHAS),
+    wsl, ponte, atualizacao: e.atualizacao === null ? null : limparLinha(e.atualizacao, e.home) || null, erros: juntarRepetidas(e.log.filter(ehLinhaDeErro).map((l) => limparLinha(l, e.home)).filter((l) => l !== "")).slice(-DIAG_MAX_LINHAS),
   };
 }
 

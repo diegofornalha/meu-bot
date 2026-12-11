@@ -8,16 +8,16 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-const { DIAG_MAX_LINHA, DIAG_MAX_LINHAS, desisteDoEnvio, ehLinhaDeErro, juntarRepetidas, limparLinha, montarDiagnostico, textoDaAtualizacao } = require("../../dist/main/conta/diagnostico-core.js");
+const { DIAG_MAX_LINHA, DIAG_MAX_LINHAS, FASES_PONTE, desisteDoEnvio, ehLinhaDeErro, juntarRepetidas, limparLinha, montarDiagnostico, textoDaAtualizacao } = require("../../dist/main/conta/diagnostico-core.js");
 const { ESTADOS_WSL } = require("../../dist/main/maquina/wsl-core.js");
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const base = { app: "meu-bot-staging", versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, home: "C:\\Users\\Silver", wsl: null, atualizacao: null, log: [] };
+const base = { app: "meu-bot-staging", versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, home: "C:\\Users\\Silver", wsl: null, ponte: null, atualizacao: null, log: [] };
 
 test("monta só com as linhas de erro, as últimas 40, sem o Este Windows fora do Windows", () => {
   const log = ["2026-12-02T03:00:00.000Z [tunnel] aberto", "2026-12-02T03:00:01.000Z [wsl] ✗ apt falhou", "2026-12-02T03:00:02.000Z [backend] erro: porta ocupada", "2026-12-02T03:00:03.000Z [diagnostico] não foi (HTTP 500): tento de novo no próximo ciclo"];
   const d = montarDiagnostico({ ...base, plataforma: "darwin", log });
-  assert.deepEqual(d, { v: 1, app: "meu-bot-staging", versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "darwin", arch: "x64", so: "10.0.26100", empacotado: true, wsl: null, atualizacao: null, erros: [log[1], log[2]] });
+  assert.deepEqual(d, { v: 1, app: "meu-bot-staging", versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "darwin", arch: "x64", so: "10.0.26100", empacotado: true, wsl: null, ponte: null, atualizacao: null, erros: [log[1], log[2]] });
   assert.equal(ehLinhaDeErro(log[3]), false, "a falha do próprio envio não vira erro do envio seguinte");
   const muitas = Array.from({ length: 100 }, (_, i) => `linha ${i} erro`);
   const m = montarDiagnostico({ ...base, log: muitas });
@@ -61,6 +61,11 @@ test("paridade com o Worker: os mesmos limites, e os estados do Este Windows que
   assert.equal(num("DIAG_MAX_LINHA"), DIAG_MAX_LINHA);
   const estados = JSON.parse(/export const ESTADOS_WSL = (\[[^\]]*\])/.exec(worker)[1]);
   assert.deepEqual(estados, [...ESTADOS_WSL]);
+  const fases = JSON.parse(/export const FASES_PONTE = (\[[^\]]*\])/.exec(worker)[1]);
+  assert.deepEqual(fases, [...FASES_PONTE]);
+  // E as fases são as do PonteEstado que a ponte usa (src/shared/ponte-local.ts).
+  const tipo = /fase: ((?:"[a-z]+"(?: \| )?)+);/.exec(readFileSync(join(raiz, "src", "shared", "ponte-local.ts"), "utf8"))[1];
+  assert.deepEqual(tipo.split(" | ").map((x) => JSON.parse(x)), [...FASES_PONTE]);
 });
 
 test("a mesma falha repetida vira uma linha, a mais nova, com a contagem", () => {
@@ -93,4 +98,21 @@ test("diagnóstico: o MCP negado e o aviso de máquina adiado, como o app os esc
   assert.ok(r instanceof Error);
   assert.equal(ehLinhaDeErro(`2026-12-10T00:18:49.401Z [tunnel] [licenca] ${linhaAvisoAdiado("meu-box-compartilhado", r.message)}`), false);
   assert.equal(await idComUmaTentativaAMais(() => Promise.resolve("id-2"), async () => { throw new Error("não devia esperar"); }), "id-2", "na primeira: sem espera");
+});
+
+test("a ponte Este computador vai com a fase, o acesso, o motivo e o caminho das linhas [ponte], sem a pasta pessoal", () => {
+  const log = [
+    "2026-12-11T17:00:00.000Z [tunnel] aberto",
+    "2026-12-11T17:00:01.000Z [ponte] sshd da ponte em 127.0.0.1:52100, pasta C:\\Users\\Silver\\Projetos (no Linux da ponte: /pasta), acesso pasta",
+    "2026-12-11T17:00:09.000Z [ponte] não ligou: O WSL não está instalado neste Windows.",
+  ];
+  const ponte = { fase: "erro", acesso: "completo", pasta: true, detalhe: "", erro: "Falhou em C:\\Users\\Silver\\AppData\\x" };
+  const d = montarDiagnostico({ ...base, ponte, log });
+  assert.deepEqual(d.ponte, { fase: "erro", acesso: "completo", pasta: true, detalhe: "", erro: "Falhou em ~\\AppData\\x", log: [
+    "2026-12-11T17:00:01.000Z [ponte] sshd da ponte em 127.0.0.1:52100, pasta ~\\Projetos (no Linux da ponte: /pasta), acesso pasta",
+    "2026-12-11T17:00:09.000Z [ponte] não ligou: O WSL não está instalado neste Windows.",
+  ] });
+  // O "não ligou" é erro: entra na contagem do selo.
+  assert.deepEqual(d.erros, [log[2]]);
+  assert.equal(montarDiagnostico({ ...base, log }).ponte, null, "sem a ponte neste app: null");
 });

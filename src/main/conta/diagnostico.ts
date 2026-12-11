@@ -1,7 +1,7 @@
 /**
- * O app conta à conta como este computador está (ver diagnostico-core.ts): 1 min depois de abrir, a cada 6 h e quando
- * um preparo do "Este Windows" termina. Só com sessão e com "Dados de uso do produto" ligado; o meu-bot-admin-gestao
- * não envia. Nunca atrapalha o app: tudo aqui falha em silêncio, com uma linha no log.
+ * O app conta à conta como este computador está (ver diagnostico-core.ts): 1 min depois de abrir, a cada 6 h, quando
+ * um preparo do "Este Windows" termina e quando uma subida do "Este computador" (a ponte) liga ou não liga. Só com
+ * sessão e com "Dados de uso do produto" ligado; o meu-bot-admin-gestao não envia. Nunca atrapalha o app: tudo aqui falha em silêncio, com uma linha no log.
  */
 import { app } from "electron";
 import os from "node:os";
@@ -11,6 +11,7 @@ import { updateState } from "../atualizacao/updater";
 import { log } from "../maquina/tunnel";
 import { aliasWsl, aoFimDoPreparoWsl, estadoAtual, preparando, ultimoPreparo } from "../maquina/wsl";
 import { textoDoEstadoWsl } from "../maquina/wsl-core";
+import { aoFimDaSubidaDaPonte, ponteParaDiagnostico } from "../ponte-local/ponte";
 import { enviarDiagnostico } from "./conta";
 import { DIAG_ERROS_DESDE_MS, DIAG_ESPERA_MS, DIAG_INTERVALO_MS, desisteDoEnvio, montarDiagnostico, textoDaAtualizacao, type Diagnostico, type DiagnosticoWsl } from "./diagnostico-core";
 
@@ -29,7 +30,7 @@ export async function colherDiagnostico(): Promise<Diagnostico> {
   const c = compilacao();
   return montarDiagnostico({
     app: produto().nome, versao: app.getVersion(), commit: c.commit, origem: c.origem, plataforma: process.platform, arch: process.arch, so: os.release(), empacotado: app.isPackaged,
-    home: os.homedir(), wsl: await wslAgora().catch(() => null), atualizacao: textoDaAtualizacao(updateState()),
+    home: os.homedir(), wsl: await wslAgora().catch(() => null), ponte: (() => { try { return ponteParaDiagnostico(); } catch { return null; } })(), atualizacao: textoDaAtualizacao(updateState()),
     log: lerLog({ linhas: 500, desde: Date.now() - DIAG_ERROS_DESDE_MS }).linhas,
   });
 }
@@ -53,4 +54,6 @@ export function iniciarDiagnostico(): void {
   setTimeout(() => { void enviar("abertura"); }, DIAG_ESPERA_MS).unref();
   setInterval(() => { void enviar("ciclo"); }, DIAG_INTERVALO_MS).unref();
   aoFimDoPreparoWsl(() => { void enviar("fim do preparo do Este Windows"); });
+  // O retrato sai quando a linha `[ponte]` do fim já está no log (o envio lê o log logo depois).
+  aoFimDaSubidaDaPonte(() => { setTimeout(() => { void enviar("fim de uma subida do Este computador"); }, 2_000).unref(); });
 }

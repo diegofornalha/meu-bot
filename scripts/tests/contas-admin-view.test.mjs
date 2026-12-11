@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { ABAS_CONTAS, ROTULO_WSL, blocosDoDiagnostico, comProblema, seloDiagnostico, contaCombina, contaNaAba, contarContas, deviceTexto, filtrarContas, maquinasSemPessoa, pessoasDaConta, quantasMaquinas, rotuloSistema, semMaquina, semMaquinaNoSuporte, sistemaDoDevice, usoDeDevices } from "../../dist/renderer/lib/contas-admin-view.js";
+import { ABAS_CONTAS, ROTULO_PONTE, ROTULO_WSL, blocosDoDiagnostico, comProblema, seloDiagnostico, contaCombina, contaNaAba, contarContas, deviceTexto, filtrarContas, maquinasSemPessoa, pessoasDaConta, quantasMaquinas, rotuloSistema, semMaquina, semMaquinaNoSuporte, sistemaDoDevice, usoDeDevices } from "../../dist/renderer/lib/contas-admin-view.js";
 import { ABAS_SISTEMA, sistemaDoDevice as doConsole, rotuloSistema as rotuloDoConsole } from "../../conta-api/public/console/admin-core.js";
 
 const { caminhoDaFicha, destinoDoRetorno, novoLogin, parseDiagnosticosDoAdmin, parseVisaoAdmin, rotaDoDiagnostico } = createRequire(import.meta.url)("../../dist/main/conta/conta-core.js");
@@ -129,6 +129,18 @@ test("diagnóstico: o painel sai em blocos de texto, com o Este Windows só quan
   assert.deepEqual(mac[0].linhas, ["meu-bot-staging 1.3.0-staging.10 · commit abc1234 · release · não empacotado", "Mac 10.0.26100 · x64"]);
   assert.deepEqual(mac[1].linhas, ["nenhum nas últimas linhas"]);
   assert.deepEqual(blocosDoDiagnostico({ ...d, wsl: { estado: "pronto", texto: "", preparo: null } })[1].linhas, ["pronto", "o preparo ainda não rodou neste computador"]);
+  const pt = blocosDoDiagnostico({ ...d, ponte: { fase: "erro", acesso: "completo", pasta: true, detalhe: "", erro: "WSL ausente", log: ["p1"] } });
+  assert.deepEqual(pt.find((b) => b.titulo === "Este computador").linhas, ["não ligou · acesso completo", "não ligou: WSL ausente", "p1"]);
+});
+
+test("diagnóstico: a ponte Este computador sai igual no app e no console da conta", async () => {
+  const console_ = await import("../../conta-api/public/console/admin-core.js");
+  assert.deepEqual({ ...ROTULO_PONTE }, console_.ROTULO_PONTE);
+  const d = { app: "meu-bot-compartilhado", em: null, versao: "1.9.0", commit: "", origem: "", plataforma: "win32", arch: "x64", so: "", empacotado: true, wsl: null, atualizacao: null, erros: [] };
+  for (const ponte of [null, { fase: "ligada", acesso: "pasta", pasta: true, detalhe: "", erro: null, log: [] }, { fase: "erro", acesso: "completo", pasta: false, detalhe: "x", erro: "y", log: ["l"] }])
+    assert.deepEqual(blocosDoDiagnostico({ ...d, ponte }), console_.blocosDoDiagnostico({ ...d, ponte }), JSON.stringify(ponte));
+  const lido = parseDiagnosticosDoAdmin(200, { diagnosticos: [{ app: "meu-bot", em: null, corpo: { ponte: { fase: "erro", acesso: "root", pasta: 1, detalhe: 7, erro: "WSL ausente", log: ["a", 3, "b"] } } }] });
+  assert.deepEqual(lido.diagnosticos[0].ponte, { fase: "erro", acesso: "pasta", pasta: false, detalhe: "", erro: "WSL ausente", log: ["a", "b"] });
 });
 
 test("diagnóstico: a visão traz o resumo de cada device, e a leitura do conteúdo trata tudo como dado de fora", () => {
@@ -155,7 +167,7 @@ test("diagnóstico: a visão traz o resumo de cada device, e a leitura do conte�
   assert.deepEqual(lido.diagnosticos[0].wsl, { estado: "sem-sshd", texto: "Falta", preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", log: ["a", "b"] } });
   assert.equal(lido.diagnosticos[0].erros.length, 40);
   assert.equal(lido.diagnosticos[0].erros[0], "e20");
-  assert.deepEqual(lido.diagnosticos[1], { app: "meu-bot", em: null, versao: "", commit: "", origem: "", plataforma: "", arch: "", so: "", empacotado: true, wsl: null, atualizacao: null, erros: [] });
+  assert.deepEqual(lido.diagnosticos[1], { app: "meu-bot", em: null, versao: "", commit: "", origem: "", plataforma: "", arch: "", so: "", empacotado: true, wsl: null, ponte: null, atualizacao: null, erros: [] });
   assert.match(parseDiagnosticosDoAdmin(404, null).motivo, /ainda não tem o diagnóstico/);
   assert.match(parseDiagnosticosDoAdmin(403, { erro: "só admin" }).motivo, /não é de admin/);
   assert.match(parseDiagnosticosDoAdmin(200, { diagnosticos: "x" }).motivo, /fora do formato/);

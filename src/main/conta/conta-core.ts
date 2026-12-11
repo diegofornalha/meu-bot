@@ -345,9 +345,12 @@ export function parseDiagnosticosDoAdmin(status: number, corpo: unknown): Diagno
     const w = c.wsl !== null && typeof c.wsl === "object" ? (c.wsl as Record<string, unknown>) : null;
     const p = w !== null && w.preparo !== null && typeof w.preparo === "object" ? (w.preparo as Record<string, unknown>) : null;
     const erro = p === null ? "" : curto(p.erro, LINHA_DIAG), atualizacao = curto(c.atualizacao, LINHA_DIAG);
+    const pt = c.ponte !== null && typeof c.ponte === "object" ? (c.ponte as Record<string, unknown>) : null;
+    const erroPonte = pt === null ? "" : curto(pt.erro, LINHA_DIAG);
     return [{
       app: curto(l.app, 40), em: iso(l.em), versao: curto(c.versao, 40), commit: curto(c.commit, 40), origem: curto(c.origem, 40), plataforma: curto(c.plataforma, 20), arch: curto(c.arch, 20), so: curto(c.so, 80), empacotado: c.empacotado !== false,
       wsl: w === null || typeof w.estado !== "string" ? null : { estado: w.estado.slice(0, 40), texto: curto(w.texto, LINHA_DIAG), preparo: p === null || typeof p.ok !== "boolean" ? null : { ok: p.ok, estado: curto(p.estado, 40), erro: erro === "" ? null : erro, log: linhasDiag(p.log) } },
+      ponte: pt === null || typeof pt.fase !== "string" ? null : { fase: pt.fase.slice(0, 20), acesso: pt.acesso === "completo" ? "completo" : "pasta", pasta: pt.pasta === true, detalhe: curto(pt.detalhe, LINHA_DIAG), erro: erroPonte === "" ? null : erroPonte, log: linhasDiag(pt.log) },
       atualizacao: atualizacao === "" ? null : atualizacao, erros: linhasDiag(c.erros),
     }];
   });

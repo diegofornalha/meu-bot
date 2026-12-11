@@ -103,6 +103,8 @@ export const rotuloSistema = (platform) => ({ mac: "Mac", windows: "Windows", li
 
 /** Os passos do preparo do "Este Windows", em palavras de quem dá suporte. */
 export const ROTULO_WSL = { "sem-suporte": "este Windows não roda o WSL", "sem-wsl": "falta instalar o WSL", "precisa-reiniciar": "falta reiniciar o Windows", "sem-distro": "falta baixar o Ubuntu", "sem-sshd": "falta preparar o Ubuntu", pronto: "pronto" };
+/** As fases da ponte "Este computador", em palavras de quem dá suporte. */
+export const ROTULO_PONTE = { desligada: "desligada", subindo: "ligando", ligada: "ligada", erro: "não ligou" };
 /** O "Este Windows" deste resumo pede ajuda: o preparo não chegou ao fim ou o último terminou em erro. */
 export const comProblema = (d) => d != null && ((d.wsl != null && d.wsl !== "pronto") || d.preparoOk === false);
 /** O selo da linha do device: `{ texto, tom }` com tom "ok", "mau", "aviso" ou "" (sem diagnóstico). */
@@ -131,6 +133,14 @@ export function blocosDoDiagnostico(c, quando = "") {
     blocos.push({ titulo: "Este Windows", linhas: [
       `${ROTULO_WSL[c.wsl.estado] ?? c.wsl.estado}${c.wsl.texto ? ` · ${c.wsl.texto}` : ""}`,
       ...(p == null ? ["o preparo ainda não rodou neste computador"] : [`último preparo: ${p.ok ? "terminou bem" : `parou em "${p.estado}"`}${p.erro ? ` · ${p.erro}` : ""}`, ...(p.log ?? [])]),
+    ] });
+  }
+  if (c.ponte != null && typeof c.ponte === "object") {
+    const pt = c.ponte;
+    blocos.push({ titulo: "Este computador", linhas: [
+      `${ROTULO_PONTE[pt.fase] ?? pt.fase}${pt.acesso === "completo" ? " · acesso completo" : " · só a pasta"}${pt.pasta ? "" : " · nenhuma pasta escolhida"}${pt.detalhe ? ` · ${pt.detalhe}` : ""}`,
+      ...(pt.erro ? [`não ligou: ${pt.erro}`] : []),
+      ...(Array.isArray(pt.log) ? pt.log : []),
     ] });
   }
   const erros = Array.isArray(c.erros) ? c.erros : [];
