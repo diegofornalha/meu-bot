@@ -19,6 +19,19 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 11 de dezembro de 2026 · v1.8.0
+
+### Claude Code Compartilhado no Windows: "Este computador" explica em vez de falhar
+#### Corrigido
+- No Windows, clicar em "Este computador" abria o tutorial com o botão "Escolher pasta", que só respondia que não havia ponte. Agora o clique explica que a pasta no computador por enquanto é só do Mac, e que o Claude trabalha na sua máquina compartilhada.
+
+### Claude Code Compartilhado: "Este computador" também no Windows
+#### Novo
+- No Windows, o Claude da máquina compartilhada agora trabalha numa pasta do seu computador, como no Mac. Da primeira vez, o app baixa e prepara um Linux só para isso (uns 350 MB).
+- Os dois níveis do Mac também valem no Windows. "Só a pasta": o Claude só alcança a pasta escolhida. "Acesso completo": ele alcança os seus discos e roda programas do Windows, depois de você confirmar.
+
+---
+
 ## 10 de dezembro de 2026 · v1.7.0
 
 ### Claude Code Compartilhado no Windows: módulos e diagnóstico
