@@ -1,11 +1,11 @@
 import { ctx } from "../app/ctx.js";
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { avisoDoSuporte, ehLinkDoSuporte, ONDE_DESLIGAR_SUPORTE, SUPORTE_DESLIGADO, suporteNasConfiguracoes, type SuporteRemotoEstado } from "../../shared/suporte-remoto.js";
+import { avisoDoSuporte, ehLinkDoSuporte, SUPORTE_DESLIGADO, suporteNasConfiguracoes, type SuporteRemotoEstado } from "../../shared/suporte-remoto.js";
 
-// ---- "Permitir suporte" (suporte remoto), lado da janela. O estado e o botão moram em Configurações › Suporte (nada
-// flutua sobre a tela: atrapalhava a leitura); com o suporte ligado, o botão Configurações ganha um ponto, e cada
-// mudança (ligou, não ligou, desligou) entra como aviso na conversa, no molde da troca de acesso do Este computador.
+// ---- "Permitir suporte" (suporte remoto), lado da janela. O estado e o botão moram em Configurações › Suporte e em
+// nenhum outro lugar: nada flutua sobre a tela nem marca a barra de cima (o dono pediu a tela limpa). Cada mudança
+// (ligou, não ligou, desligou) entra como aviso na conversa, no molde da troca de acesso do Este computador.
 // O link que o Claude oferece no chat quando a pessoa escreve "permitir suporte" pede o mesmo ao main, que abre a
 // confirmação (src/main/suporte-remoto).
 
@@ -33,9 +33,6 @@ export function pintarSuporteRemoto(): boolean {
 }
 
 function pintar(): void {
-  const ligado = estado.fase === "ligado";
-  ctx.settingsBtn.classList.toggle("suporte-ligado", ligado);
-  ctx.settingsBtn.title = ligado ? `Suporte conectado. Para desligar: ${ONDE_DESLIGAR_SUPORTE}.` : "";
   if (ctx.dialog.open) pintarSuporteRemoto();
 }
 
