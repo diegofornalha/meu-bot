@@ -197,6 +197,25 @@ export function pedidoDoSuporte(req: PedidoHttp, tokenSuporte: string): boolean 
   const ct = req.headers["content-type"]; const tipo = (Array.isArray(ct) ? ct[0] ?? "" : ct ?? "").toLowerCase();
   return tipo.startsWith("application/json") && autorizado(req.headers["authorization"], tokenSuporte);
 }
+/**
+ * A rota que a máquina sonda para saber que o `-R` do suporte chegou ao app (tunel-reverso-core.ts › sondaReversa):
+ * responde 200, sem token e sem dizer nada, só enquanto o suporte está ligado. Precisa ser 200: sem `curl` na máquina
+ * a sonda cai no python, que só entende resposta de sucesso.
+ */
+export const ROTA_SUPORTE_VIVO = "/suporte-vivo";
+export type Entrada = { tipo: "vivo" } | { tipo: "suporte" } | { tipo: "pessoa" } | { tipo: "recusa"; status: number; erro: string };
+/**
+ * Quem está batendo no controle do app, e se entra. Com o suporte ligado: a sonda da máquina (GET na rota de vida) e
+ * o suporte com o token da sessão. Fora isso vale a entrada de sempre (`pedidoOk`), e só se a pessoa ligou o controle
+ * externo: com o servidor de pé só por causa do suporte, o token dela não abre nada.
+ */
+export function entradaDoControle(req: PedidoHttp, porta: number, c: { ligado: boolean; token: string }, tokenSuporte: string): Entrada {
+  if (tokenSuporte !== "" && req.method === "GET" && (req.url ?? "/").split("?")[0] === ROTA_SUPORTE_VIVO) return { tipo: "vivo" };
+  if (pedidoDoSuporte(req, tokenSuporte)) return { tipo: "suporte" };
+  if (!c.ligado) return { tipo: "recusa", status: 401, erro: "o controle externo está desligado neste app" };
+  const p = pedidoOk(req, porta, c.token);
+  return p.ok ? { tipo: "pessoa" } : { tipo: "recusa", status: p.status, erro: p.erro };
+}
 /** Quem dá suporte, como o app mostra no selo ("Suporte · clicou"). */
 export const DONO_SUPORTE = { id: "mcp:suporte", rotulo: "Suporte", origem: "claude-code" as const };
 

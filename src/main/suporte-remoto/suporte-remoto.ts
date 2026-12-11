@@ -14,7 +14,7 @@ import { broadcast } from "../app/windows";
 import { produto } from "../app/variant";
 import { log, onReverseState, setReverseWanted } from "../maquina/tunnel";
 import { abrirParaSuporte, fecharParaSuporte } from "../controle-remoto/controle-remoto";
-import { gerarToken } from "../controle-remoto/controle-remoto-core";
+import { ROTA_SUPORTE_VIVO, gerarToken } from "../controle-remoto/controle-remoto-core";
 import { suporteRemotoNaConta } from "../conta/conta";
 import { marcarSuporte } from "./suporte-estado";
 import { AVISO_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_MAX_MS, TITULO_PERMITIR_SUPORTE, type SuporteRemotoEstado } from "../../shared/suporte-remoto";
@@ -72,7 +72,7 @@ export async function ligarSuporteRemoto(win: BrowserWindow | null, host: string
       }
     });
   });
-  setReverseWanted(host, { porta: portaLocal }, { chave: CHAVE, sonda: { tipo: "http", rota: "/" } });
+  setReverseWanted(host, { porta: portaLocal }, { chave: CHAVE, sonda: { tipo: "http", rota: ROTA_SUPORTE_VIVO } });
   const porta = await primeiro;
   if (sessao !== s) return estado; // desligaram no meio
   if (porta === null) return falhar("A conexão com a máquina não ficou de pé. Confira se a conversa responde e tente de novo.");
@@ -155,6 +155,10 @@ export async function provaDoSuporte(): Promise<{ ok: boolean; estado: string; a
     porta = await abrirParaSuporte(token);
     marcarSuporte(true);
     passo(`controle do app em 127.0.0.1:${porta}`);
+    // A sonda que a máquina faz pelo -R (GET, sem token): 200 enquanto o suporte está ligado.
+    const vivo = await new Promise<number>((resolve) => { const r = http.request({ host: "127.0.0.1", port: porta, path: ROTA_SUPORTE_VIVO, method: "GET", agent: false, timeout: 10_000, headers: { host: "127.0.0.1:59999" } }, (res) => { res.resume(); resolve(res.statusCode ?? 0); }); r.on("error", () => resolve(0)); r.end(); });
+    if (vivo !== 200) throw new Error(`sonda ${ROTA_SUPORTE_VIVO}: HTTP ${vivo} (esperava 200)`);
+    passo("sonda do túnel: 200");
     const ini = await pedir({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "prova", version: "1" } } }, token);
     if (ini.status !== 200) throw new Error(`initialize: HTTP ${ini.status}`);
     const lista = await pedir({ jsonrpc: "2.0", id: 2, method: "tools/list" }, token);

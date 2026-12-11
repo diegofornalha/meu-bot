@@ -9,7 +9,7 @@ import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron"
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
 import { ponteArranque, ponteEncerrar } from "./ponte-local/ponte";
-import { encerrarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
+import { encerrarSuporteRemoto, ligarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
 import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
 import { loadConversations } from "./conversa/conversation";
@@ -145,6 +145,13 @@ app.whenReady().then(() => {
     abrir: (oQue) => {
       const win = BrowserWindow.getFocusedWindow() ?? lastFocusedWindow();
       if (win !== null && !win.isDestroyed() && hostOfWindow(win) !== undefined) win.webContents.send("ui:abrir", { oQue });
+    },
+    permitirSuporte: () => {
+      const win = BrowserWindow.getFocusedWindow() ?? lastFocusedWindow();
+      const host = win !== null && !win.isDestroyed() ? hostOfWindow(win) : undefined;
+      if (win === null || host === undefined || host === LOCAL_HOST) { void dialog.showMessageBox({ type: "info", message: "Abra primeiro a janela da sua máquina.", detail: "O suporte chega pela conexão dessa janela. Com ela aberta, escolha de novo Ajuda › Permitir suporte." }); return; }
+      // Este caminho existe para quando a conversa não responde: o erro inesperado aparece para a pessoa, não só no log.
+      void ligarSuporteRemoto(win, host).catch((e: unknown) => { const m = e instanceof Error ? e.message : String(e); log(`[suporte-remoto] pelo menu: ${m}`); void dialog.showMessageBox({ type: "error", message: "O suporte não ligou.", detail: m }); });
     },
     atualizacao: {
       estado: updateMenuState,

@@ -19,7 +19,7 @@ import { log } from "../maquina/backend";
 import { navSocketPath } from "../navegador/nav-api";
 import { termSocketPath } from "../terminal/term-api";
 import { estadoClientes } from "./clientes-mcp";
-import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, configCursor, decidirNavegador, donoDe, erroRpc, gerarToken, pedidoDoSuporte, pedidoOk, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
+import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, configCursor, decidirNavegador, donoDe, entradaDoControle, erroRpc, gerarToken, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
 import { atenderNoApp } from "../terminal/term-api";
 
 let servidor: http.Server | null = null;
@@ -101,9 +101,11 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   // Só estes cabeçalhos: nada de CORS. Uma página no navegador não deve conseguir falar com o servidor.
   const send = (code: number, body: unknown): void => { const s = JSON.stringify(body); res.writeHead(code, { "Content-Type": "application/json; charset=UTF-8", "Content-Length": Buffer.byteLength(s) }); res.end(s); };
   const c = getControleRemoto();
-  const suporte = pedidoDoSuporte(req, tokenSuporte);
-  // Servidor de pé só pelo suporte: o token da pessoa não vale (ela não ligou o controle externo).
-  const ok = suporte ? { ok: true as const } : !c.ligado ? { ok: false as const, status: 401, erro: "o controle externo está desligado neste app" } : pedidoOk(req, portaAtiva, c.token);
+  const entrada = entradaDoControle(req, portaAtiva, c, tokenSuporte);
+  // A sonda da máquina (o -R do suporte chegou ao app): 200 vazio, sem registro.
+  if (entrada.tipo === "vivo") { send(200, { ok: true }); return; }
+  const suporte = entrada.tipo === "suporte";
+  const ok = entrada.tipo === "recusa" ? { ok: false as const, status: entrada.status, erro: entrada.erro } : { ok: true as const };
   if (!ok.ok) {
     if (ok.status === 405) res.setHeader("Allow", "POST");
     send(ok.status, erroRpc(null, -32000, ok.erro));

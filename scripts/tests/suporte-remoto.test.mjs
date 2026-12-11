@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const req = createRequire(import.meta.url);
 const { LINK_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_MAX_MS, ehLinkDoSuporte, textoDaFaixa, AVISO_PERMITIR_SUPORTE } = req("../../dist/shared/suporte-remoto.js");
-const { DONO_SUPORTE, FERRAMENTAS, ferramenta, pedidoDoSuporte, pedidoOk, roteador } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
+const { DONO_SUPORTE, FERRAMENTAS, ROTA_SUPORTE_VIVO, entradaDoControle, ferramenta, pedidoDoSuporte, pedidoOk, roteador } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 test("link do chat: só o endereço exato liga o suporte", () => {
@@ -64,6 +64,41 @@ test("ferramentas do suporte: tela inteira, ponte e diagnóstico vão às rotas 
 test("o controle do app chega às rotas no próprio processo (sem socket Unix: também no Windows)", () => {
   const cr = readFileSync(join(raiz, "src", "main", "controle-remoto", "controle-remoto.ts"), "utf8");
   assert.match(cr, /if \(d\.alvo === "terminal"\) \{\n\s+const r = await atenderNoApp\(/);
-  // Servidor de pé só pelo suporte: o token da pessoa não vale.
-  assert.match(cr, /!c\.ligado \? \{ ok: false as const, status: 401/);
+  assert.match(cr, /const entrada = entradaDoControle\(req, portaAtiva, c, tokenSuporte\);/);
+});
+
+test("quem entra no controle: a sonda do túnel (200 só com o suporte ligado), o suporte, a pessoa; o resto é recusado", () => {
+  const T = "s".repeat(64), P = "p".repeat(64);
+  const sonda = { method: "GET", url: ROTA_SUPORTE_VIVO, headers: { host: "127.0.0.1:19123" } };
+  const daPessoa = reqHttp({ host: "127.0.0.1:7830", authorization: "Bearer " + P });
+  // Controle da pessoa desligado (o caso comum) e suporte ligado: a sonda passa, o suporte entra, o token dela não.
+  assert.deepEqual(entradaDoControle(sonda, 7830, { ligado: false, token: P }, T), { tipo: "vivo" });
+  assert.deepEqual(entradaDoControle(reqHttp(), 7830, { ligado: false, token: P }, T), { tipo: "suporte" });
+  assert.equal(entradaDoControle(daPessoa, 7830, { ligado: false, token: P }, T).status, 401);
+  // Suporte desligado: a rota de vida não existe (não diz nada a quem sonda), e o token antigo do suporte não entra.
+  assert.equal(entradaDoControle(sonda, 7830, { ligado: false, token: P }, "").status, 401);
+  assert.equal(entradaDoControle(sonda, 7830, { ligado: true, token: P }, "").status, 404);
+  assert.equal(entradaDoControle(reqHttp(), 7830, { ligado: true, token: P }, "").tipo, "recusa");
+  // Os dois ligados: cada um entra com o seu.
+  assert.deepEqual(entradaDoControle(daPessoa, 7830, { ligado: true, token: P }, T), { tipo: "pessoa" });
+  assert.deepEqual(entradaDoControle(reqHttp(), 7830, { ligado: true, token: P }, T), { tipo: "suporte" });
+  // A rota de vida só por GET; e é a que o suporte-remoto.ts pede ao túnel (precisa ser 200: a sonda sem curl só aceita sucesso).
+  assert.notEqual(entradaDoControle({ ...sonda, method: "POST" }, 7830, { ligado: false, token: P }, T).tipo, "vivo");
+  const sr = readFileSync(join(raiz, "src", "main", "suporte-remoto", "suporte-remoto.ts"), "utf8");
+  assert.match(sr, /sonda: \{ tipo: "http", rota: ROTA_SUPORTE_VIVO \}/);
+  const { pedidoReverso, sondaReversa } = req("../../dist/main/maquina/tunel-reverso-core.js");
+  const q = pedidoReverso({ porta: 7830 }, { tipo: "http", rota: ROTA_SUPORTE_VIVO });
+  assert.equal(sondaReversa(19123, q.sonda).pronto("200"), true);
+  assert.match(sondaReversa(19123, q.sonda).comando, /http:\/\/127\.0\.0\.1:19123\/suporte-vivo/);
+});
+
+test("fora do chat: o suporte também liga pelo menu Ajuda e pela paleta (a conversa pode ser justamente o que não responde)", () => {
+  const menu = readFileSync(join(raiz, "src", "main", "app", "menu.ts"), "utf8");
+  assert.match(menu, /label: "Permitir suporte…", click: \(\) => deps\.permitirSuporte\(\)/);
+  const main = readFileSync(join(raiz, "src", "main", "main.ts"), "utf8");
+  // Pelo menu, só com a janela de uma máquina remota em foco: é por ela que o suporte chega.
+  assert.match(main, /permitirSuporte: \(\) => \{[\s\S]{0,400}host === LOCAL_HOST\) \{ void dialog\.showMessageBox/);
+  assert.match(main, /ligarSuporteRemoto\(win, host\)\.catch\([\s\S]{0,200}message: "O suporte não ligou\."/, "erro inesperado pelo menu aparece para a pessoa");
+  const renderer = readFileSync(join(raiz, "src", "renderer", "renderer.ts"), "utf8");
+  assert.match(renderer, /id: "a:suporte", kind: "action", label: "Permitir suporte"/);
 });
