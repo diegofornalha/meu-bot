@@ -1564,8 +1564,11 @@ body.pagina-unica:not(.pagina-unica-abas) .tabs-row { display: none; }
 body.simples:not(.admin-mode) .app-version, body.simples:not(.admin-mode) #update-check-dot, body.simples:not(.admin-mode) .tab-model,
 body.simples:not(.admin-mode) .ctx-line:not(:has(.seg-warn, .seg-bad)) { display: none !important; }
 
-/* "Permitir suporte": a faixa fica por cima de tudo, no alto e no meio, enquanto o suporte está ligado (aparece também
-   no print da tela que o suporte tira). Vermelha quando não ligou. */
-.suporte-faixa { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 10px; padding: 5px 8px 5px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--fg); background: color-mix(in srgb, var(--accent) 22%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line)); box-shadow: 0 2px 10px rgb(0 0 0 / 18%); -webkit-app-region: no-drag; }
-.suporte-faixa[hidden] { display: none; }
-.suporte-faixa.erro { background: color-mix(in srgb, var(--danger, #d33) 18%, var(--card)); border-color: color-mix(in srgb, var(--danger, #d33) 50%, var(--line)); }
+/* "Permitir suporte": o estado e o botão ficam em Configurações › Suporte. */
+.suporte-remoto-titulo { margin: 4px 0 6px; font-size: 13px; font-weight: 600; }
+.suporte-remoto-linha { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.suporte-remoto-linha .hint { flex: 1; margin: 0; }
+#suporte-remoto-body[hidden] { display: none; }
+/* Suporte ligado: um ponto no botão Configurações (é lá que se desliga). Nada flutua sobre a tela. */
+#btn-settings.suporte-ligado { position: relative; }
+#btn-settings.suporte-ligado::after { content: ""; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }

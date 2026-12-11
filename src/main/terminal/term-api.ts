@@ -40,7 +40,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, desktopCapturer, nativeTheme, powerMonitor, screen, webContents, type WebContents } from "electron";
+import { app, BrowserWindow, desktopCapturer, nativeTheme, powerMonitor, screen, systemPreferences, webContents, type WebContents } from "electron";
 import type { Theme } from "../../shared/ipc";
 import { controlDir } from "../app/control-dir";
 import { allMainWindows, broadcast, hostOfWindow, lastFocusedWindow, openMainWindow, sendWhenLoaded, windowForHost } from "../app/windows";
@@ -249,9 +249,16 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     case "/tela": {
       // A tela inteira do computador (não só a janela do app): só com o "Permitir suporte" ligado, que a pessoa vê.
       if (!suporteLigado()) throw Object.assign(new Error("a tela inteira só existe com o \"Permitir suporte\" ligado pela pessoa"), { status: 403 });
+      // No macOS a captura da tela depende de a pessoa ter permitido (Gravação de Tela): sem isso o Electron só diz
+      // "Failed to get sources". Quem dá suporte precisa saber o que pedir a ela.
+      const semPermissao = "o macOS não deixou capturar a tela: peça à pessoa para permitir este app em Ajustes do Sistema › Privacidade e Segurança › Gravação de Tela e Áudio do Sistema, e reabrir o app. Enquanto isso, print_janela mostra a janela do app";
+      if (process.platform === "darwin" && ["denied", "restricted"].includes(systemPreferences.getMediaAccessStatus("screen"))) throw Object.assign(new Error(semPermissao), { status: 403 });
       const d = screen.getPrimaryDisplay();
       const escala = Math.min(1, 1600 / Math.max(1, d.size.width));
-      const fontes = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * escala), height: Math.round(d.size.height * escala) } });
+      const fontes = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.round(d.size.width * escala), height: Math.round(d.size.height * escala) } }).catch((e: unknown) => {
+        // O primeiro pedido no macOS (permissão ainda não respondida) também falha aqui, e faz o sistema perguntar a ela.
+        throw process.platform === "darwin" ? Object.assign(new Error(semPermissao), { status: 403 }) : e;
+      });
       const f = fontes.find((x) => x.display_id === String(d.id)) ?? fontes[0];
       if (f === undefined || f.thumbnail.isEmpty()) throw new Error("não consegui capturar a tela deste computador");
       return { telas: fontes.length, png_base64: f.thumbnail.toPNG().toString("base64") };

@@ -1,4 +1,4 @@
-// "Permitir suporte" (suporte remoto): o link do chat, a faixa, a entrada do suporte no controle do app e as
+// "Permitir suporte" (suporte remoto): o link do chat, o estado nas Configurações, a entrada do suporte no controle do app e as
 // ferramentas novas.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const req = createRequire(import.meta.url);
-const { LINK_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_MAX_MS, ehLinkDoSuporte, textoDaFaixa, AVISO_PERMITIR_SUPORTE } = req("../../dist/shared/suporte-remoto.js");
+const { LINK_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_REGISTRO_MS, SUPORTE_RENOVA_MS, SUPORTE_TENTA_MS, SUPORTE_FALHAS_MAX, aposRenovar, ehLinkDoSuporte, suporteNasConfiguracoes, avisoDoSuporte, AVISO_PERMITIR_SUPORTE, TITULO_PERMITIR_SUPORTE } = req("../../dist/shared/suporte-remoto.js");
 const { DONO_SUPORTE, FERRAMENTAS, ROTA_SUPORTE_VIVO, entradaDoControle, ferramenta, pedidoDoSuporte, pedidoOk, roteador } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -19,16 +19,62 @@ test("link do chat: só o endereço exato liga o suporte", () => {
     assert.equal(ehLinkDoSuporte(u), false, u);
 });
 
-test("faixa: só com o suporte ligado (ou ligando), com a hora em que desliga sozinho", () => {
-  assert.equal(SUPORTE_MAX_MS, 2 * 3600000);
-  assert.equal(textoDaFaixa(SUPORTE_DESLIGADO), null);
-  assert.equal(textoDaFaixa({ fase: "erro", ate: null, erro: "x" }), null);
-  assert.equal(textoDaFaixa({ fase: "ligando", ate: null, erro: null }), "Ligando o suporte…");
-  const agora = new Date(2026, 11, 11, 14, 40);
-  const ate = new Date(2026, 11, 11, 16, 40).toISOString();
-  assert.equal(textoDaFaixa({ fase: "ligado", ate, erro: null }, agora), "Suporte conectado · desliga sozinho às 16:40 (120 min)");
+test("sem prazo e sem nada flutuando: o estado e o botão ficam em Configurações › Suporte, e a mudança vira aviso na conversa", () => {
+  // O registro na conta é que vence (e o app o renova antes): cabe no teto de 2 h que a conta aceita.
+  assert.ok(SUPORTE_RENOVA_MS < SUPORTE_REGISTRO_MS && SUPORTE_REGISTRO_MS <= 2 * 3600000);
+  assert.deepEqual(SUPORTE_DESLIGADO, { fase: "desligado", desde: null, erro: null });
+  const d = suporteNasConfiguracoes(SUPORTE_DESLIGADO);
+  assert.deepEqual([d.botao, d.acao, d.erro], ["Permitir suporte…", "ligar", false]);
+  const desde = new Date(2026, 11, 11, 15, 48).toISOString();
+  const l = suporteNasConfiguracoes({ fase: "ligado", desde, erro: null });
+  assert.deepEqual([l.botao, l.acao], ["Desligar", "desligar"]);
+  assert.match(l.texto, /^Suporte conectado desde as 15:48\./);
+  assert.deepEqual([suporteNasConfiguracoes({ fase: "ligando", desde: null, erro: null }).botao, suporteNasConfiguracoes({ fase: "ligando", desde: null, erro: null }).acao], ["Cancelar", "desligar"]);
+  const e = suporteNasConfiguracoes({ fase: "erro", desde: null, erro: "O suporte não ligou: sem conta" });
+  assert.deepEqual([e.texto, e.erro, e.acao], ["O suporte não ligou: sem conta", true, "ligar"]);
+  // Nenhum texto promete prazo nem faixa.
+  for (const t of [AVISO_PERMITIR_SUPORTE, TITULO_PERMITIR_SUPORTE, d.texto, l.texto]) assert.doesNotMatch(t, /2 horas|2 h\b|faixa|sozinho/, t);
   assert.match(AVISO_PERMITIR_SUPORTE, /tela deste computador/);
-  assert.match(AVISO_PERMITIR_SUPORTE, /2 horas/);
+  assert.match(AVISO_PERMITIR_SUPORTE, /até você desligar em Configurações › Suporte, ou até fechar o app/);
+  // Aviso na conversa: ligou, não ligou, desligou; "ligando" e estado repetido não dizem nada.
+  assert.deepEqual(avisoDoSuporte("ligando", { fase: "ligado", desde, erro: null }), { texto: "Suporte ligado. Para desligar: Configurações › Suporte, ou feche o app.", tom: "info" });
+  assert.deepEqual(avisoDoSuporte("ligando", { fase: "erro", desde: null, erro: "O suporte não ligou: x" }), { texto: "O suporte não ligou: x", tom: "warn" });
+  // Caiu com o suporte ligado (a conta parou de aceitar o registro): a pessoa fica sabendo, na conversa e nas Configurações.
+  const caiu = { fase: "erro", desde: null, erro: "O suporte foi desligado: a conta parou de aceitar o registro dele. HTTP 500 Ligue de novo quando precisar." };
+  assert.deepEqual(avisoDoSuporte("ligado", caiu), { texto: caiu.erro, tom: "warn" });
+  assert.deepEqual([suporteNasConfiguracoes(caiu).texto, suporteNasConfiguracoes(caiu).botao], [caiu.erro, "Permitir suporte…"]);
+  assert.deepEqual(avisoDoSuporte("ligado", SUPORTE_DESLIGADO), { texto: "Suporte desligado.", tom: "info" });
+  assert.equal(avisoDoSuporte("desligado", { fase: "ligando", desde: null, erro: null }), null);
+  assert.equal(avisoDoSuporte("ligando", SUPORTE_DESLIGADO), null, "cancelou antes de ligar: nada a dizer");
+  assert.equal(avisoDoSuporte("ligado", { fase: "ligado", desde, erro: null }), null);
+  // No app: nenhum temporizador desliga o suporte; a renovação do registro é o único relógio. Nada de faixa na janela.
+  const sr = readFileSync(join(raiz, "src", "main", "suporte-remoto", "suporte-remoto.ts"), "utf8");
+  assert.doesNotMatch(sr, /setTimeout\(\(\) => \{ void desligarSuporteRemoto/);
+  assert.match(sr, /agendarRenovacao\(s, SUPORTE_RENOVA_MS\);/);
+  assert.match(sr, /expiraEm: new Date\(Date\.now\(\) \+ SUPORTE_REGISTRO_MS\)/);
+  const janela = readFileSync(join(raiz, "src", "renderer", "agente", "suporte-remoto.ts"), "utf8") + readFileSync(join(raiz, "src", "renderer", "style.css"), "utf8");
+  assert.doesNotMatch(janela, /suporte-faixa/);
+  assert.match(readFileSync(join(raiz, "src", "renderer", "index.html"), "utf8"), /data-group="suporte"[\s\S]{0,400}id="suporte-remoto-body"/);
+});
+
+test("renovação do registro que falha: tenta de novo a cada minuto e, com o registro vencido, desliga dizendo por quê", () => {
+  assert.equal(aposRenovar(true, 0), "seguir");
+  assert.equal(aposRenovar(true, 29), "seguir", "voltou a renovar: segue ligado");
+  assert.equal(aposRenovar(false, 1), "tentar-logo");
+  assert.equal(aposRenovar(false, SUPORTE_FALHAS_MAX - 1), "tentar-logo");
+  assert.equal(aposRenovar(false, SUPORTE_FALHAS_MAX), "desligar");
+  // Só desliga depois que o registro venceu de fato: as tentativas cobrem a validade dele.
+  assert.ok(SUPORTE_FALHAS_MAX * SUPORTE_TENTA_MS >= SUPORTE_REGISTRO_MS);
+  const sr = readFileSync(join(raiz, "src", "main", "suporte-remoto", "suporte-remoto.ts"), "utf8");
+  // Na falha: conta, tenta logo; no limite derruba e o estado vira erro com a frase (não fica "Suporte conectado").
+  assert.match(sr, /s\.falhas \+= 1;[\s\S]{0,200}aposRenovar\(false, s\.falhas\) === "tentar-logo"\) \{ agendarRenovacao\(s, SUPORTE_TENTA_MS\); return; \}[\s\S]{0,200}derrubar\(\);\n\s+mudar\(\{ fase: "erro", desde: null, erro: `O suporte foi desligado: /);
+  assert.match(sr, /s\.falhas = 0;\n\s+agendarRenovacao\(s, SUPORTE_RENOVA_MS\);/);
+});
+
+test("tela inteira no macOS sem a permissão de Gravação de Tela: o erro diz o que pedir à pessoa", () => {
+  const termApi = readFileSync(join(raiz, "src", "main", "terminal", "term-api.ts"), "utf8");
+  assert.match(termApi, /getMediaAccessStatus\("screen"\)/);
+  assert.match(termApi, /Gravação de Tela e Áudio do Sistema/);
 });
 
 const reqHttp = (h = {}, o = {}) => ({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:51234", authorization: "Bearer " + "s".repeat(64), "content-type": "application/json", ...h }, ...o });

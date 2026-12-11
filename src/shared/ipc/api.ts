@@ -459,7 +459,7 @@ export interface MeuBotClientApi {
   ponteAbrirAjustes(): Promise<void>;
   /** "Permitir suporte": o estado agora; as mudanças chegam em suporte-remoto:estado. */
   suporteRemotoEstado(): Promise<SuporteRemotoEstado>;
-  /** Pede a confirmação numa janela do sistema e liga o suporte por 2 h, pela máquina desta janela. */
+  /** Pede a confirmação numa janela do sistema e liga o suporte (sem prazo: até desligar ou fechar o app), pela máquina desta janela. */
   suporteRemotoLigar(): Promise<SuporteRemotoEstado>;
   /** Desliga na hora: o acesso do suporte cai e a conta apaga o registro. */
   suporteRemotoDesligar(): Promise<SuporteRemotoEstado>;

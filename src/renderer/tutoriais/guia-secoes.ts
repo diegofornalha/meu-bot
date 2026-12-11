@@ -5,6 +5,7 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { previewLine, SL_TEST_COMMAND } from "../lib/status-line.js";
 import { ctx } from "../app/ctx.js";
+import { pintarSuporteRemoto } from "../agente/suporte-remoto.js";
 import { registrarPassos } from "./passos.js";
 import { registrarFonte } from "./fontes.js";
 
@@ -128,9 +129,12 @@ export async function refreshSupportState(): Promise<void> {
 }
 export function paintSupport(): void {
   const s = ctx.supportState;
-  supportGroup.hidden = s === null || !s.available;
-  if (s === null || !s.available) return;
+  // A seção aparece pelo "Permitir suporte" (o suporte entra neste app) ou pelo suporte da máquina, o que a janela tiver.
+  const remoto = pintarSuporteRemoto();
+  const daMaquina = s !== null && s.available;
+  supportGroup.hidden = !remoto && !daMaquina;
   supportBody.replaceChildren();
+  if (s === null || !s.available) return;
   supportBody.append(el("p", "hint", s.on
     ? `Ligado: o admin consegue entrar em ${hostLabel(ctx.windowHost)} para te ajudar. Tudo o que ele fizer aparece abaixo. Só o admin desliga.`
     : s.blockedByAdmin ? "Desligado pelo admin. Se quiser pedir suporte de novo, clique em Ligar o suporte."
