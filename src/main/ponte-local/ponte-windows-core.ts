@@ -210,7 +210,11 @@ export function scriptLigarPonte(p: PlanoWin): string {
   const montar = p.acesso === "completo"
     ? `[ -d ${aspasSh(naDistro)} ] || erro "a pasta escolhida não apareceu na distro (${naDistro})"`
     : `mountpoint -q ${PASTA_NA_PONTE} && umount -l ${PASTA_NA_PONTE}
-mount -t drvfs ${aspasSh(pastaWin)} ${PASTA_NA_PONTE} -o "metadata,uid=$(id -u ${USUARIO_PONTE}),gid=$(id -g ${USUARIO_PONTE})" || erro "não consegui montar a pasta escolhida"`;
+mount -t drvfs ${aspasSh(pastaWin)} ${PASTA_NA_PONTE} -o "metadata,uid=$(id -u ${USUARIO_PONTE}),gid=$(id -g ${USUARIO_PONTE})" || erro "não consegui montar a pasta escolhida"
+# O canal de interop (rodar programas do Windows) fica em /run/WSL, e o WSL o abre mesmo com o interop desligado no
+# wsl.conf (provado no runner, 11 dez 2026: o binfmt WSLInterop "enabled" e o socket 1_interop com 777). Trancado só
+# para o root, um .exe dentro da pasta não chega ao Windows.
+chown root:root /run/WSL 2>/dev/null; chmod 700 /run/WSL || erro "não consegui trancar o canal de interop"`;
   return `set -u
 erro() { echo "MB:erro=$1"; exit 1; }
 derrubar() {
@@ -262,8 +266,8 @@ export function scriptAutotestePonte(acesso: Acesso, segredo: string): string {
     // O que está montado do Windows (drvfs/9p), fora os drivers da GPU que o WSL põe só para leitura.
     `M=$(awk '$3 ~ /^(9p|drvfs)$/ && $2 != "/usr/lib/wsl/drivers" {print $2}' /proc/mounts | sort -u | tr '\\n' ' '); echo "MB:montagens=$M"`,
     `ls -A /mnt/c 2>/dev/null | head -1 | grep -q . && echo "MB:ve-c=sim" || echo "MB:ve-c=nao"`,
-    // Com o interop desligado o WSL não cria o socket dele nem passa WSL_INTEROP (provado no runner: cmd.exe não roda).
-    `{ [ -n "\${WSL_INTEROP:-}" ] || ls /run/WSL/*_interop >/dev/null 2>&1; } && echo "MB:interop=sim" || echo "MB:interop=nao"`,
+    // O canal de interop (/run/WSL) tem de estar fora do alcance: o WSL o abre mesmo com o interop desligado no wsl.conf.
+    `ls -A /run/WSL >/dev/null 2>&1 && echo "MB:interop=sim" || echo "MB:interop=nao"`,
     `mkdir -p /tmp/mb-teste-$$ && mount -t tmpfs none /tmp/mb-teste-$$ >/dev/null 2>&1 && { umount /tmp/mb-teste-$$; echo "MB:monta=sim"; } || echo "MB:monta=nao"; rmdir /tmp/mb-teste-$$ 2>/dev/null`,
     "echo MB:fim",
   ].join("\n");

@@ -148,7 +148,7 @@ export async function provaDaPonteWindows(pasta: string): Promise<{ ok: boolean;
       for (let i = 0; i < 30 && !pronta; i++) { pronta = await new Promise<boolean>((r) => { const c = net.connect({ port: porta, host: "127.0.0.1" }); c.once("data", (d) => { c.destroy(); r(d.toString().startsWith("SSH-")); }); c.once("error", () => r(false)); c.setTimeout(1500, () => { c.destroy(); r(false); }); }); if (!pronta) await new Promise((r) => setTimeout(r, 500)); }
       if (!pronta) return "a porta da ponte não respondeu no Windows";
       const nome = `ola-${acesso}.txt`;
-      const r = entrar(`pwd; echo ola > ${nome}; echo "c=$(ls -A /mnt/c 2>/dev/null | wc -l)"; id -un; (cmd.exe /c ver 2>&1 || /mnt/c/Windows/System32/cmd.exe /c ver 2>&1) | head -2`, kh);
+      const r = entrar(`pwd; echo ola > ${nome}; echo "c=$(ls -A /mnt/c 2>/dev/null | wc -l)"; id -un; echo "exe=$(timeout 20 ./whoami.exe 2>&1 | head -1)"; (cmd.exe /c ver 2>&1 || /mnt/c/Windows/System32/cmd.exe /c ver 2>&1) | head -2`, kh);
       diz(`ssh (${acesso}): saída ${String(r.status)}: ${r.saida.replace(/\n/g, " | ").slice(0, 400)}`);
       if (r.status !== 0) return `o ssh.exe não entrou na ponte (${String(r.status)}): ${r.saida.slice(-200)}`;
       const linhasSsh = r.saida.split("\n");
@@ -159,11 +159,15 @@ export async function provaDaPonteWindows(pasta: string): Promise<{ ok: boolean;
       if (acesso === "pasta" && c !== 0) return `no nível pasta o /mnt/c tem ${c} itens`;
       if (acesso === "completo" && c <= 0) return "no nível completo o /mnt/c não apareceu";
       if (acesso === "pasta" && /Microsoft Windows \[/.test(r.saida)) return "no nível pasta um programa do Windows rodou";
+      // whoami.exe dentro da pasta: no nível pasta não pode responder "computador\\usuário".
+      if (acesso === "pasta" && /exe=[^\n]*\\/.test(r.saida)) return "no nível pasta o whoami.exe da pasta rodou no Windows";
       diz(`✓ ${acesso}: sessão em ${esperada}, arquivo no Windows, /mnt/c com ${c} itens${/Microsoft Windows \[/.test(r.saida) ? ", cmd.exe rodou" : ""}`);
       return null;
     } finally { s.processo.kill(); faxinarWindows(); }
   };
   try {
+    // Um programa do Windows DENTRO da pasta: no nível pasta ele não pode rodar (o canal de interop fica trancado).
+    try { fs.copyFileSync(path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "whoami.exe"), path.join(pasta, "whoami.exe")); } catch (e) { diz(`sem whoami.exe para a prova: ${e instanceof Error ? e.message : String(e)}`); }
     const p = await nivel("pasta");
     if (p !== null) return fim(p);
     const c = await nivel("completo");

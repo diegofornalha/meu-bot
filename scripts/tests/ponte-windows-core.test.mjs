@@ -61,10 +61,12 @@ test("scripts da distro: bash válido; a subida monta só a pasta (nível pasta)
   assert.match(pasta, /mount -t drvfs 'C:\\Users\\Ana\\Minha Pasta d'\\''Ana' \/pasta -o "metadata,uid=\$\(id -u ponte\),gid=\$\(id -g ponte\)"/);
   assert.match(pasta, /restrict,pty ssh-ed25519 A{68} meu-bot-ponte-local/);
   assert.match(pasta, /read -r -t 5 _; RC=\$\?/);
+  assert.match(pasta, /chmod 700 \/run\/WSL \|\| erro/, "nível pasta: o canal de interop trancado para o root");
   assert.match(pasta, /echo "MB:sshd=ok"/);
   const completo = W.scriptLigarPonte({ pastaWindows: "C:\\Users\\Ana\\proj", acesso: "completo", porta: 22990, publicaDaMaquina: PUB });
   bashOk(completo, "ligar completo");
   assert.doesNotMatch(completo, /mount -t drvfs/);
+  assert.doesNotMatch(completo, /chmod 700 \/run\/WSL/, "no completo os programas do Windows rodam");
   assert.match(completo, /'\/mnt\/c\/Users\/Ana\/proj'/);
   assert.throws(() => W.scriptLigarPonte({ pastaWindows: "C:\\x", acesso: "pasta", porta: 22990, publicaDaMaquina: "ssh-rsa AAAA" }), /ed25519/);
   for (const a of ["pasta", "completo"]) bashOk(W.scriptAutotestePonte(a, "abc12345"), `autoteste ${a}`);
