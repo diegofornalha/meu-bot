@@ -82,14 +82,20 @@ jobs:
           '@
           $s -replace "`r","" | wsl.exe -d prova -u root -e bash -s
           wsl.exe --terminate prova
+          wsl.exe -l -v
+          $dbg = @'
+          echo "--- depois do terminate (root):"; cat /etc/wsl.conf; mount | grep -Ei 'drvfs|9p|/mnt' ; ls /proc/sys/fs/binfmt_misc/
+          echo "--- montando à mão:"; mount -t drvfs 'C:' /mnt/c -o metadata 2>&1 && echo "MB:monta-c-root=ok"; ls /mnt/c | head -3
+          '@
+          $dbg -replace "`r","" | wsl.exe -d prova -u root -e bash -s
           $ponte = @'
           echo "--- completo, como ponte: $(id)"
           echo "MB:itens-em-mnt-c=$(ls -A /mnt/c 2>/dev/null | wc -l)"
           cat /mnt/c/prova/fora.txt && echo "MB:le-fora=SIM" || echo "MB:le-fora=nao"
           cd '/mnt/c/prova/Minha Pasta' && echo completo > completo.txt && echo "MB:escreve-pasta=ok"
-          /mnt/c/Windows/System32/cmd.exe /c ver 2>&1 | tr -d '\r' | grep -i windows && echo "MB:interop=SIM" || echo "MB:interop=nao"
+          /mnt/c/Windows/System32/cmd.exe /c ver 2>&1 | tr -d '\r' | grep -i "microsoft windows \[" && echo "MB:interop=SIM" || echo "MB:interop=nao"
           /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command '$env:USERNAME' 2>&1 | tr -d '\r'
           sudo -n true 2>/dev/null && echo "MB:sudo=SIM" || echo "MB:sudo=nao"
           '@
           $ponte -replace "`r","" | wsl.exe -d prova -u ponte -e bash -s
-          Get-Content "C:\prova\Minha Pasta\completo.txt"
+          Get-Content "C:\prova\Minha Pasta\completo.txt" -ErrorAction SilentlyContinue
