@@ -38,6 +38,13 @@ export function pedidoReverso(alvo: AlvoReverso, sonda?: string | SondaReversa):
   return { destino: `127.0.0.1:${alvo.porta}`, sonda: s };
 }
 
+/**
+ * Este computador consegue abrir o `-R` pedido? Socket Unix só com conexão compartilhada (ControlMaster: macOS e Linux).
+ * Porta TCP vale em qualquer um: o `ssh -N -R` dela é um processo próprio, sem master, como no Windows (a ponte local
+ * do Windows aponta para o sshd da distro WSL dela em 127.0.0.1).
+ */
+export const reversoPossivel = (compartilha: boolean, alvo: AlvoReverso): boolean => compartilha || typeof alvo !== "string";
+
 /** O argumento do `-R` (e do `-O cancel -R`): a máquina escuta em 127.0.0.1:<remota> e entrega no destino local. */
 export const especReversa = (portaRemota: number, destino: string): string => `127.0.0.1:${portaRemota}:${destino}`;
 

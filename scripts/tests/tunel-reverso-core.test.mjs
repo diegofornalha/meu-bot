@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { pedidoReverso, especReversa, sondaReversa, portaReservaReversa } = createRequire(import.meta.url)("../../dist/main/maquina/tunel-reverso-core.js");
+const { pedidoReverso, especReversa, sondaReversa, portaReservaReversa, reversoPossivel } = createRequire(import.meta.url)("../../dist/main/maquina/tunel-reverso-core.js");
 
 test("socket Unix: o pedido de sempre (Navegador e Gmail) não muda", () => {
   assert.deepEqual(pedidoReverso("/tmp/meu-bot-503/nav-host.sock"), { destino: "/tmp/meu-bot-503/nav-host.sock", sonda: { tipo: "http", rota: "/abas" } });
@@ -48,4 +48,11 @@ test("porta de reserva: sai da máquina, da chave E deste computador; dois clien
   for (let i = 0; i < 200; i++) { const p = portaReservaReversa("maquina-fixa", "nav", `cliente-${i}-${(i * 2654435761) >>> 0}/meu-bot`); assert.ok(Number.isInteger(p) && p >= 19000 && p <= 19999, String(p)); portas.add(p); }
   assert.ok(portas.size > 150, `só ${portas.size} portas diferentes em 200 clientes`);
   assert.ok(Number.isInteger(portaReservaReversa("m", "nav", "")) , "sem identidade ainda dá uma porta válida");
+});
+
+test("reversoPossivel: socket Unix só com conexão compartilhada; porta TCP (a ponte local) também no Windows", () => {
+  assert.equal(reversoPossivel(true, "/tmp/x.sock"), true);
+  assert.equal(reversoPossivel(false, "/tmp/x.sock"), false, "Windows: sem master não há socket Unix");
+  assert.equal(reversoPossivel(false, { porta: 22990 }), true, "Windows: a ponte aponta para uma porta de 127.0.0.1");
+  assert.equal(reversoPossivel(true, { porta: 22990 }), true);
 });

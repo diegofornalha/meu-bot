@@ -4,7 +4,10 @@
  * túnel da máquina (chave "ponte"), deixar na máquina a chave do agente e o ponte.json, e derrubar tudo: ao desligar,
  * ao fechar a janela da máquina e ao sair do app. Uma ponte por app, para a máquina fixa dele (`maquinaFixa`).
  *
- * Só no macOS e só com `caps.ponteLocal` (a ficha pede). Nada aqui pede senha de administrador nem mexe em ~/.ssh.
+ * Só com `caps.ponteLocal` (a ficha pede; macOS e Windows). O servidor local muda com o sistema: no Mac, um sshd do
+ * usuário preso pelo sandbox-exec (ponte-core.ts); no Windows, o sshd de uma distro WSL só da ponte
+ * (ponte-windows.ts). O resto (a máquina, o túnel de volta, o estado) é o mesmo. Nada aqui pede senha de administrador
+ * nem mexe em ~/.ssh.
  */
 import { app, dialog, shell, type BrowserWindow } from "electron";
 import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -17,9 +20,15 @@ import { caps } from "../app/variant";
 import { sendToHost } from "../app/windows";
 import { execNaMaquina, log, onReverseState, onTunnelState, setReverseWanted } from "../maquina/tunnel";
 import { AVISO_ACESSO_COMPLETO, AVISO_DA_PONTE, PONTE_INDISPONIVEL, TITULO_ACESSO_COMPLETO, type PonteErro, type PonteEstado } from "../../shared/ponte-local";
+import { faxinarWindows, subirPonteWindows } from "./ponte-windows";
+import { conferirPastaWindows } from "./ponte-windows-core";
 import { ancestrais, caminhosDaPonte, comandoAutoteste, comandoGravarRemoto, comandoPrepararRemoto, conferirPasta, faxinaSh, involucroSh, lerAutoteste, lerGuardada, lerPreparoRemoto, lerPublica, linhaAuthorizedKeys, linhaKnownHosts, pastaProtegida, perfilSandbox, ponteRemota, sshdConfig, vigiaSh, type Acesso, type CaminhosDaPonte, type PonteGuardada, type PontePlano } from "./ponte-core";
 
 const CHAVE = "ponte";
+const WIN = process.platform === "win32";
+/** O caminho real da pasta (no Windows, o nativo: com a letra do disco e as maiúsculas de verdade). */
+const caminhoReal = (p: string): string => (WIN ? fs.realpathSync.native(p) : fs.realpathSync(p));
+const conferirAqui = (real: string): { ok: true } | { ok: false; motivo: string } => (WIN ? conferirPastaWindows(real, { home: os.homedir(), dadosDoApp: dadosDoApp() }) : conferirPasta(real, { home: os.homedir(), dadosDoApp: dadosDoApp() }));
 const dadosDoApp = (): string => app.getPath("userData");
 const caminhos = (): CaminhosDaPonte => caminhosDaPonte(path.join(dadosDoApp(), "ponte-local"));
 const registro = (linha: string): void => log(`[ponte] ${linha}`);
@@ -37,7 +46,13 @@ function guardar(g: PonteGuardada): void {
 // ---- estado vivo (uma ponte por app)
 interface Viva {
   host: string;
+  /** O processo que segura o servidor local: a vigia (Mac) ou o wsl.exe guardião (Windows). */
   vigia: ChildProcess | null;
+  /** A chave de host do servidor local (vai para o known_hosts da máquina). */
+  chaveHostPub: string;
+  /** Com que usuário e em que pasta o agente entra, como o servidor local os vê (no Windows, os do Linux da ponte). */
+  usuario: string;
+  pastaRemota: string;
   /** O sshd local está de pé e passou no autoteste. */
   localDePe: boolean;
   /** Porta em 127.0.0.1 da máquina que chega ao sshd (o `-R`); null = o túnel de volta não está de pé. */
@@ -91,6 +106,7 @@ const rodar = (cmd: string, args: string[], opts: { env?: NodeJS.ProcessEnv; pra
 
 /** Quantos arquivos da pasta têm link duro (outro nome, talvez fora dela). Limitado em profundidade e tempo: é só um aviso. */
 async function contarLinksDuros(pasta: string): Promise<number | null> {
+  if (WIN) return null;
   const r = await rodar("/usr/bin/find", [pasta, "-xdev", "-maxdepth", "6", "-type", "f", "-links", "+1"], { prazoMs: 8000 });
   if (r.codigo === null) return null;
   return r.stdout.split("\n").filter((l) => l !== "").length;
@@ -98,6 +114,7 @@ async function contarLinksDuros(pasta: string): Promise<number | null> {
 
 /** Faxina agora (síncrona, rápida): derruba o sshd da ponte, as sessões e o que sobrou marcado. Serve sem ponte viva. */
 function faxinar(): void {
+  if (WIN) { faxinarWindows(); return; }
   const c = caminhos();
   if (!fs.existsSync(c.faxina)) return;
   const r = spawnSync("/bin/bash", [c.faxina], { encoding: "utf8", timeout: 15_000 });
@@ -153,9 +170,8 @@ async function autoteste(plano: PontePlano): Promise<PonteErro | null> {
 /** Deixa na máquina o known_hosts e o ponte.json (o agente lê de lá onde conectar). Melhor esforço. */
 async function gravarNaMaquina(v: Viva, ligada: boolean): Promise<void> {
   if (v.remoto === null) return;
-  const c = v.plano.caminhos;
-  const est = ponteRemota({ homeRemota: v.remoto.home, ligada, portaRemota: v.portaRemota, usuario: v.plano.usuario, pasta: v.plano.pasta, acesso: v.plano.acesso ?? "pasta", app: caps().nome, agora: new Date() });
-  const kh = est.ligada && est.porta !== null ? linhaKnownHosts(est.porta, fs.readFileSync(c.chaveHostPub, "utf8")) : null;
+  const est = ponteRemota({ homeRemota: v.remoto.home, ligada, portaRemota: v.portaRemota, usuario: v.usuario, pasta: v.pastaRemota, acesso: v.plano.acesso ?? "pasta", app: caps().nome, agora: new Date(), sistema: WIN ? "windows" : "macos", pastaNoComputador: v.plano.pasta });
+  const kh = est.ligada && est.porta !== null ? linhaKnownHosts(est.porta, v.chaveHostPub) : null;
   const r = await execNaMaquina(v.host, comandoGravarRemoto(est, kh), 15_000).catch((e: unknown) => ({ code: null, stdout: "", stderr: String(e) }));
   if (r.code !== 0) registro(`não gravei o estado na máquina (${String(r.code)}): ${r.stderr.trim().slice(0, 200)}`);
   else registro(`estado na máquina: ${est.ligada ? `ligada em ${String(est.endereco)}` : "desligada"}, acesso ${est.acesso}`);
@@ -191,6 +207,35 @@ function derrubar(porque: string, dizerNaMaquina = true): void {
   avisar();
 }
 
+/** O que uma subida do servidor local entrega (o processo que o segura, a chave de host, usuário e pasta do agente). */
+type Subida = { processo: ChildProcess; chaveHostPub: string; usuario: string; pastaRemota: string };
+
+/** Mac: grava os arquivos, roda o autoteste pelo invólucro, confere o sshd_config e solta a vigia (que sobe o sshd). */
+async function subirMac(plano: PontePlano, publicaDaMaquina: string, atropelado: () => boolean): Promise<Subida | PonteErro | null> {
+  const c = plano.caminhos;
+  const pub = await chaveDeHost(c);
+  gravarArquivos(plano, publicaDaMaquina);
+  fs.writeFileSync(c.desde, `${Math.floor(Date.now() / 1000)}\n`);
+  passo(plano.acesso === "completo" ? "Testando a sessão de acesso completo…" : "Testando o isolamento da pasta…");
+  const furo = await autoteste(plano);
+  if (atropelado()) return null;
+  if (furo !== null) return furo;
+  const conferido = await rodar("/usr/sbin/sshd", ["-t", "-f", c.sshdConfig], { prazoMs: 15_000 });
+  if (atropelado()) return null;
+  if (conferido.codigo !== 0) return { motivo: `O serviço da ponte não aceitou a configuração: ${conferido.stderr.trim().split("\n").pop()?.slice(0, 200) ?? "sem detalhes"}`, oQueFazer: "Avise o suporte; a ponte fica desligada.", tcc: false };
+  passo("Subindo a ponte neste computador…");
+  // A vigia sobe o sshd e o derruba (com tudo o que nasceu dele) quando este processo some, mesmo numa queda brusca.
+  // Solta (detached): não morre junto com o app, que é justamente quando ela tem de trabalhar.
+  const vigia = spawn("/bin/bash", [c.vigia, String(process.pid)], { detached: true, stdio: "ignore" });
+  vigia.unref();
+  return { processo: vigia, chaveHostPub: pub, usuario: plano.usuario, pastaRemota: plano.pasta };
+}
+
+/** Windows: a distro WSL da ponte (ponte-windows.ts) prepara, sobe o sshd e se testa. */
+function subirWindows(plano: PontePlano, publicaDaMaquina: string, atropelado: () => boolean): Promise<Subida | PonteErro | null> {
+  return subirPonteWindows({ pastaWindows: plano.pasta, acesso: plano.acesso ?? "pasta", porta: plano.porta, publicaDaMaquina }, passo, atropelado);
+}
+
 async function ligar(host: string): Promise<void> {
   const c = caminhos();
   const g = guardada();
@@ -201,12 +246,12 @@ async function ligar(host: string): Promise<void> {
   erro = null;
   passo("Conferindo a pasta…");
   let real: string;
-  try { real = fs.realpathSync(g.pasta); } catch { falhar({ motivo: "A pasta escolhida não existe mais (ou o macOS não deixou o app chegar até ela).", oQueFazer: 'Escolha a pasta de novo pelo botão "Escolher pasta".', tcc: pastaProtegida(g.pasta, os.homedir()) !== null }); return; }
-  const conf = real !== g.pasta ? { ok: false as const, motivo: "A pasta escolhida mudou de lugar desde que você a escolheu." } : conferirPasta(real, { home: os.homedir(), dadosDoApp: dadosDoApp() });
+  try { real = caminhoReal(g.pasta); } catch { falhar({ motivo: WIN ? "A pasta escolhida não existe mais." : "A pasta escolhida não existe mais (ou o macOS não deixou o app chegar até ela).", oQueFazer: 'Escolha a pasta de novo pelo botão "Escolher pasta".', tcc: !WIN && pastaProtegida(g.pasta, os.homedir()) !== null }); return; }
+  const conf = real !== g.pasta ? { ok: false as const, motivo: "A pasta escolhida mudou de lugar desde que você a escolheu." } : conferirAqui(real);
   if (!conf.ok) { falhar({ motivo: conf.motivo, oQueFazer: 'Escolha a pasta de novo pelo botão "Escolher pasta".', tcc: false }); return; }
   try {
     faxinar(); // sobra de outra vida do app (queda brusca): limpa antes de subir de novo
-    await chaveDeHost(c);
+    if (!WIN) await chaveDeHost(c);
     if (atropelado()) return;
     passo("Preparando a chave na máquina…");
     const prep = await execNaMaquina(host, comandoPrepararRemoto(), 30_000);
@@ -219,39 +264,29 @@ async function ligar(host: string): Promise<void> {
     if (porta !== g.porta) guardar({ ...guardada(), porta });
     // O nível vale o que está guardado AGORA e fica escrito nos arquivos desta subida: trocar de nível é subir de novo.
     const plano: PontePlano = { caminhos: c, pasta: real, porta, usuario: os.userInfo().username, acesso: guardada().acesso };
-    gravarArquivos(plano, remoto.publica);
-    fs.writeFileSync(c.desde, `${Math.floor(Date.now() / 1000)}\n`);
-    passo(plano.acesso === "completo" ? "Testando a sessão de acesso completo…" : "Testando o isolamento da pasta…");
-    const furo = await autoteste(plano);
-    if (atropelado()) { faxinar(); return; }
-    if (furo !== null) { faxinar(); falhar(furo); return; }
-    const conferido = await rodar("/usr/sbin/sshd", ["-t", "-f", c.sshdConfig], { prazoMs: 15_000 });
-    if (atropelado()) { faxinar(); return; }
-    if (conferido.codigo !== 0) { faxinar(); falhar({ motivo: `O serviço da ponte não aceitou a configuração: ${conferido.stderr.trim().split("\n").pop()?.slice(0, 200) ?? "sem detalhes"}`, oQueFazer: "Avise o suporte; a ponte fica desligada.", tcc: false }); return; }
-    passo("Subindo a ponte neste computador…");
-    // A vigia sobe o sshd e o derruba (com tudo o que nasceu dele) quando este processo some, mesmo numa queda brusca.
-    // Solta (detached): não morre junto com o app, que é justamente quando ela tem de trabalhar.
-    const vigia = spawn("/bin/bash", [c.vigia, String(process.pid)], { detached: true, stdio: "ignore" });
-    vigia.unref();
-    const v: Viva = { host, vigia, localDePe: false, portaRemota: null, remoto, plano };
+    const subida = WIN ? await subirWindows(plano, remoto.publica, atropelado) : await subirMac(plano, remoto.publica, atropelado);
+    if (subida === null) { faxinar(); return; }
+    if ("motivo" in subida) { faxinar(); falhar(subida); return; }
+    const v: Viva = { host, vigia: subida.processo, chaveHostPub: subida.chaveHostPub, usuario: subida.usuario, pastaRemota: subida.pastaRemota, localDePe: false, portaRemota: null, remoto, plano };
     viva = v;
-    vigia.once("exit", () => {
+    subida.processo.once("exit", () => {
       if (viva !== v) return;
       registro("o sshd da ponte caiu");
       derrubar("o serviço caiu");
       falhar({ motivo: "A ponte caiu neste computador.", oQueFazer: "Clique em ligar de novo.", tcc: false });
     });
     let dePe = false;
-    for (let i = 0; i < 40 && viva === v && !dePe; i++) { dePe = await portaAberta(porta); if (!dePe) await new Promise((r) => setTimeout(r, 150)); }
+    // No Windows a porta do sshd da distro chega pelo localhost do WSL, que pode levar alguns segundos a mais.
+    for (let i = 0; i < (WIN ? 100 : 40) && viva === v && !dePe; i++) { dePe = await portaAberta(porta); if (!dePe) await new Promise((r) => setTimeout(r, 150)); }
     if (viva !== v) return; // desligaram (ou caiu) no meio
     if (!dePe) {
-      const ultimo = (() => { try { return fs.readFileSync(c.logSshd, "utf8").trim().split("\n").pop() ?? ""; } catch { return ""; } })();
+      const ultimo = WIN ? "" : (() => { try { return fs.readFileSync(c.logSshd, "utf8").trim().split("\n").pop() ?? ""; } catch { return ""; } })();
       derrubar("o sshd não abriu a porta");
       falhar({ motivo: `O serviço da ponte não subiu neste computador${ultimo === "" ? "." : `: ${ultimo.slice(0, 200)}`}`, oQueFazer: "Clique em ligar de novo. Se repetir, avise o suporte.", tcc: false });
       return;
     }
     v.localDePe = true;
-    registro(`sshd da ponte em 127.0.0.1:${porta}, pasta ${real}, acesso ${plano.acesso ?? "pasta"}${plano.acesso === "completo" ? " (SEM sandbox: comandos com os poderes do usuário)" : ""}`);
+    registro(`sshd da ponte em 127.0.0.1:${porta}, pasta ${real}${WIN ? ` (no Linux da ponte: ${v.pastaRemota})` : ""}, acesso ${plano.acesso ?? "pasta"}${plano.acesso === "completo" ? " (SEM isolamento: comandos com os poderes do usuário)" : ""}`);
     passo("Conectando este computador à máquina…");
     setReverseWanted(host, { porta }, { chave: CHAVE });
     void contarLinksDuros(real).then((n) => { linksDuros = n; avisar(); });
@@ -313,8 +348,8 @@ export async function ponteEscolherPasta(win: BrowserWindow, host: string): Prom
   const escolhida = r.canceled ? undefined : r.filePaths[0];
   if (escolhida === undefined) return { estado: estado(), recusa: null };
   let real: string;
-  try { real = fs.realpathSync(escolhida); } catch { return { estado: estado(), recusa: "Não consegui abrir essa pasta." }; }
-  const conf = conferirPasta(real, { home: os.homedir(), dadosDoApp: dadosDoApp() });
+  try { real = caminhoReal(escolhida); } catch { return { estado: estado(), recusa: "Não consegui abrir essa pasta." }; }
+  const conf = conferirAqui(real);
   if (!conf.ok) { registro(`pasta recusada: ${conf.motivo}`); return { estado: estado(), recusa: conf.motivo }; }
   const links = await contarLinksDuros(real);
   const aviso = links !== null && links > 0 ? `${AVISO_DA_PONTE}\n\nNesta pasta ${links === 1 ? "há 1 arquivo" : `há ${links} arquivos`} com link duro: o Claude alcança ${links === 1 ? "esse arquivo" : "esses arquivos"} também pelo outro nome ${links === 1 ? "dele" : "deles"}.` : AVISO_DA_PONTE;
@@ -368,5 +403,7 @@ export function ponteEncerrar(): void {
 /** Ao abrir o app: se sobrou sshd ou processo de uma vida anterior (queda brusca sem a vigia), limpa. */
 export function ponteArranque(): void {
   if (!caps().ponteLocal) return;
+  // Windows: a distro da ponte pode ter ficado de pé de outra abertura (queda brusca); parar é barato e zera tudo.
+  if (WIN) { try { if (guardada().pasta !== null) faxinarWindows(); } catch (e) { registro(`arranque: ${e instanceof Error ? e.message : String(e)}`); } return; }
   try { const c = caminhos(); if (fs.existsSync(c.pid) || fs.existsSync(c.desde)) { registro("sobra de outra abertura: faxina"); faxinar(); } } catch (e) { registro(`arranque: ${e instanceof Error ? e.message : String(e)}`); }
 }

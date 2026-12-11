@@ -4,11 +4,12 @@
  * compõe: registerIpc, initPicker e o que depende da variante (caps()).
  */
 import { ligarDepuracao } from "./app/depuracao";
-import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
+import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaPonteLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
 import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron";
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
 import { ponteArranque, ponteEncerrar } from "./ponte-local/ponte";
+import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
 import { loadConversations } from "./conversa/conversation";
 import { getAceleracaoHardware, getLastHost, getQuickEntry, getTheme, loadSettings, setLastHost, setQuickEntryStatusProvider } from "./app/settings";
@@ -116,6 +117,8 @@ app.whenReady().then(() => {
   // "Este Windows": a fumaça com MEU_BOT_FUMACA_WSL roda o preparo de verdade (o mesmo do botão) e espera por ele; fora
   // dela, a abertura sobe a distro e o sshd (ou retoma um preparo pela metade) antes da primeira sondagem.
   if (fumacaWslLigada()) segurarFumacaWsl(aliasWsl() === null ? Promise.resolve({ ok: false, estado: "sem-suporte", alias: "", erro: "este app não tem o Este Windows (caps.hostWsl)", log: [], ms: 0 }) : prepararWsl());
+  const pastaDaProva = fumacaPonteLigada();
+  if (pastaDaProva !== null) segurarFumacaWsl(process.platform === "win32" ? provaDaPonteWindows(pastaDaProva) : Promise.resolve({ ok: false, estado: "sem-suporte", alias: "ponte", erro: "a prova da ponte do Windows só roda no Windows", log: [], ms: 0 }));
   else void iniciarWsl();
   loadSettings();
   nativeTheme.themeSource = getTheme();
