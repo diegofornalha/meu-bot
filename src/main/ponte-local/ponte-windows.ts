@@ -13,7 +13,7 @@ import { log } from "../maquina/tunnel";
 import { comoRootEm, distroExiste, importarUbuntu, rodarWsl, wslExe } from "../maquina/wsl-distro";
 import { chaveDoHost, wslInstalado } from "../maquina/wsl-core";
 import type { PonteErro } from "../../shared/ponte-local";
-import { ARQ_LIGAR, MARCA_PREPARO_PONTE, USUARIO_PONTE, distroDaPonte, lerAutotestePonte, pastaNaDistro, preparoEmDia, scriptAutotestePonte, scriptGravarWslConf, scriptLigarPonte, scriptPreparoPonte, type PlanoWin } from "./ponte-windows-core";
+import { ARQ_LIGAR, MARCA_PREPARO_PONTE, comandoGravarArquivo, USUARIO_PONTE, distroDaPonte, lerAutotestePonte, pastaNaDistro, preparoEmDia, scriptAutotestePonte, scriptGravarWslConf, scriptLigarPonte, scriptPreparoPonte, type PlanoWin } from "./ponte-windows-core";
 
 const registro = (linha: string): void => log(`[ponte] ${linha}`);
 export const distro = (): string => distroDaPonte(produto().nome);
@@ -86,8 +86,8 @@ export async function subirPonteWindows(plano: PlanoWin, passo: (t: string) => v
   if (conf.rc !== 0 || !conf.texto.includes("wslconf-ok")) return { motivo: `Não consegui configurar o Linux da ponte: ${ultimas(conf.texto)}`, oQueFazer: "Clique em ligar de novo. Se repetir, avise o suporte.", tcc: false };
   await rodarWsl(["--terminate", d], { prazoMs: 30_000 });
   const script = scriptLigarPonte(plano);
-  const grava = await comoRootEm(d, `cat > ${ARQ_LIGAR} <<'MEUBOTFIM'\n${script}MEUBOTFIM\nchmod 700 ${ARQ_LIGAR}\necho ligar-ok\n`, 60_000);
-  if (grava.rc !== 0 || !grava.texto.includes("ligar-ok")) return { motivo: `Não consegui preparar a subida da ponte: ${ultimas(grava.texto)}`, oQueFazer: "Clique em ligar de novo.", tcc: false };
+  const grava = await comoRootEm(d, comandoGravarArquivo(ARQ_LIGAR, script, "700"), 60_000);
+  if (grava.rc !== 0 || !grava.texto.includes("gravado-ok")) return { motivo: `Não consegui preparar a subida da ponte: ${ultimas(grava.texto)}`, oQueFazer: "Clique em ligar de novo.", tcc: false };
   if (atropelado()) return null;
   passo("Subindo a ponte neste computador…");
   // O guardião: enquanto ele vive (e a entrada padrão dele está aberta), a distro e o sshd ficam de pé.

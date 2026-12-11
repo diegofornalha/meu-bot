@@ -290,5 +290,20 @@ export function lerAutotestePonte(stdout: string, acesso: Acesso): AutotesteWin 
   return { ok: true };
 }
 
+/**
+ * Comando que grava `conteudo` em `caminho` dentro da distro (bash, como root), com permissão `modo`. A marca de fim do
+ * here-document é escolhida para não aparecer no conteúdo: os scripts da ponte têm here-documents próprios dentro.
+ */
+export function comandoGravarArquivo(caminho: string, conteudo: string, modo: string): string {
+  if (!/^\/[A-Za-z0-9._/-]+$/.test(caminho)) throw new Error("ponte: caminho inválido");
+  if (!/^[0-7]{3,4}$/.test(modo)) throw new Error("ponte: modo inválido");
+  const linhas = new Set(conteudo.split("\n"));
+  let n = 0;
+  while (linhas.has(`MEUBOTARQ${n}`)) n += 1;
+  const fim = `MEUBOTARQ${n}`;
+  const corpo = conteudo.endsWith("\n") ? conteudo : `${conteudo}\n`;
+  return `cat > ${caminho} <<'${fim}'\n${corpo}${fim}\nchmod ${modo} ${caminho}\necho gravado-ok\n`;
+}
+
 /** "pronto" depois do preparo da distro? A marca tem de ter a versão atual. */
 export const preparoEmDia = (marca: string): boolean => Number.parseInt(marca.trim(), 10) === VERSAO_PREPARO_PONTE;

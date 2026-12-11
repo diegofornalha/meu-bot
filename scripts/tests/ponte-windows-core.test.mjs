@@ -99,3 +99,22 @@ test("lerAutotestePonte: nível pasta só liga com tudo isolado; completo basta 
   assert.equal(W.preparoEmDia(`${W.VERSAO_PREPARO_PONTE}\n`), true);
   assert.equal(W.preparoEmDia("0"), false);
 });
+
+test("comandoGravarArquivo: grava o script da subida inteiro, mesmo com here-documents dentro (o que cortava na prova do Windows)", async () => {
+  const fs = await import("node:fs"); const os = await import("node:os"); const path = await import("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ponte-grava-"));
+  try {
+    const script = W.scriptLigarPonte({ pastaWindows: "C:\\Users\\Ana\\proj", acesso: "pasta", porta: 22990, publicaDaMaquina: PUB });
+    assert.match(script, /<<'MEUBOTFIM'/, "o script tem here-document próprio");
+    const destino = path.join(dir, "ponte-ligar.sh");
+    const r = spawnSync("bash", ["-s"], { input: W.comandoGravarArquivo(destino, script, "700"), encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /gravado-ok/);
+    assert.equal(fs.readFileSync(destino, "utf8"), script);
+    assert.equal(fs.statSync(destino).mode & 0o777, 0o700);
+    const comMarca = "a\nMEUBOTARQ0\nb\n";
+    const r2 = spawnSync("bash", ["-s"], { input: W.comandoGravarArquivo(path.join(dir, "x"), comMarca, "644"), encoding: "utf8" });
+    assert.equal(r2.status, 0); assert.equal(fs.readFileSync(path.join(dir, "x"), "utf8"), comMarca);
+    assert.throws(() => W.comandoGravarArquivo("/tmp/a b", "x", "700"), /caminho/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
