@@ -148,7 +148,7 @@ export async function provaDaPonteWindows(pasta: string): Promise<{ ok: boolean;
       for (let i = 0; i < 30 && !pronta; i++) { pronta = await new Promise<boolean>((r) => { const c = net.connect({ port: porta, host: "127.0.0.1" }); c.once("data", (d) => { c.destroy(); r(d.toString().startsWith("SSH-")); }); c.once("error", () => r(false)); c.setTimeout(1500, () => { c.destroy(); r(false); }); }); if (!pronta) await new Promise((r) => setTimeout(r, 500)); }
       if (!pronta) return "a porta da ponte não respondeu no Windows";
       const nome = `ola-${acesso}.txt`;
-      const r = entrar(`pwd; echo ola > ${nome}; echo "c=$(ls -A /mnt/c 2>/dev/null | wc -l)"; id -un; echo "exe=$(timeout 20 ./whoami.exe 2>&1 | head -1)"; (cmd.exe /c ver 2>&1 || /mnt/c/Windows/System32/cmd.exe /c ver 2>&1) | head -2`, kh);
+      const r = entrar(`pwd; echo ola > ${nome}; echo "c=$(ls -A /mnt/c 2>/dev/null | wc -l)"; id -un; echo "exe=$(timeout 20 ./whoami.exe 2>&1 | head -1)"; cmd.exe /c ver 2>&1 | tr -d '\\r' | grep -v '^$' | head -2`, kh);
       diz(`ssh (${acesso}): saída ${String(r.status)}: ${r.saida.replace(/\n/g, " | ").slice(0, 400)}`);
       if (r.status !== 0) {
         const logSshd = await rodarWsl(["-d", distro(), "-u", "root", "-e", "tail", "-5", "/tmp/meu-bot-ponte-sshd.log"], { prazoMs: 30_000 });
@@ -165,6 +165,7 @@ export async function provaDaPonteWindows(pasta: string): Promise<{ ok: boolean;
       if (acesso === "pasta" && /Microsoft Windows \[/.test(r.saida)) return "no nível pasta um programa do Windows rodou";
       // whoami.exe dentro da pasta: no nível pasta não pode responder "computador\\usuário".
       if (acesso === "pasta" && /exe=[^\n]*\\/.test(r.saida)) return "no nível pasta o whoami.exe da pasta rodou no Windows";
+      if (acesso === "completo" && !/Microsoft Windows \[/.test(r.saida)) return "no nível completo o cmd.exe não rodou pelo nome";
       diz(`✓ ${acesso}: sessão em ${esperada}, arquivo no Windows, /mnt/c com ${c} itens${/Microsoft Windows \[/.test(r.saida) ? ", cmd.exe rodou" : ""}`);
       return null;
     } finally { s.processo.kill(); faxinarWindows(); }
