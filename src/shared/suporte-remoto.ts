@@ -12,6 +12,17 @@
  */
 export const SUPORTE_REGISTRO_MS = 30 * 60_000;
 export const SUPORTE_RENOVA_MS = 10 * 60_000;
+/** Renovação que falha: tenta de novo a cada minuto; depois de 30 seguidas (o registro já venceu) o suporte desliga e diz por quê. */
+export const SUPORTE_TENTA_MS = 60_000;
+export const SUPORTE_FALHAS_MAX = 30;
+/**
+ * Depois de uma tentativa de renovar o registro na conta. Conta tentativas, não tempo: o computador que dormiu não
+ * acorda desligando o suporte na primeira falha (a rede ainda está voltando).
+ */
+export function aposRenovar(ok: boolean, falhasSeguidas: number): "seguir" | "tentar-logo" | "desligar" {
+  if (ok) return "seguir";
+  return falhasSeguidas >= SUPORTE_FALHAS_MAX ? "desligar" : "tentar-logo";
+}
 
 /** O link que o Claude oferece no chat; clicado dentro do app, abre a confirmação (não abre o navegador). */
 export const LINK_PERMITIR_SUPORTE = "https://agentesgrok.com/app/suporte?permitir=1";
@@ -43,7 +54,7 @@ export interface SuporteRemotoEstado {
   fase: FaseSuporte;
   /** Desde quando está ligado (ISO); null fora de "ligado". */
   desde: string | null;
-  /** O porquê de "erro", em palavras da pessoa. */
+  /** A frase inteira do "erro", em palavras da pessoa ("O suporte não ligou: …", "O suporte foi desligado: …"). */
   erro: string | null;
 }
 export const SUPORTE_DESLIGADO: SuporteRemotoEstado = { fase: "desligado", desde: null, erro: null };
@@ -54,18 +65,19 @@ const hora = (iso: string): string => { const d = new Date(iso); return `${Strin
 export function suporteNasConfiguracoes(e: SuporteRemotoEstado): { texto: string; erro: boolean; botao: "Permitir suporte…" | "Desligar" | "Cancelar"; acao: "ligar" | "desligar" } {
   if (e.fase === "ligado") return { texto: `Suporte conectado${e.desde === null ? "" : ` desde as ${hora(e.desde)}`}. Quem dá suporte consegue ver a tela deste computador e mexer neste app. Fica ligado até você desligar aqui ou fechar o app.`, erro: false, botao: "Desligar", acao: "desligar" };
   if (e.fase === "ligando") return { texto: "Ligando o suporte…", erro: false, botao: "Cancelar", acao: "desligar" };
-  if (e.fase === "erro") return { texto: `O suporte não ligou: ${e.erro ?? "erro"}`, erro: true, botao: "Permitir suporte…", acao: "ligar" };
+  if (e.fase === "erro") return { texto: e.erro ?? "O suporte não ligou.", erro: true, botao: "Permitir suporte…", acao: "ligar" };
   return { texto: "Deixe quem dá suporte ao seu app entrar neste app para te ajudar: ver a tela deste computador, ler o registro e clicar por você. Você confirma antes, e fica ligado até você desligar aqui ou fechar o app.", erro: false, botao: "Permitir suporte…", acao: "ligar" };
 }
 
 /**
  * O aviso que entra na conversa quando o estado muda (o mesmo molde do aviso da troca de acesso do Este computador):
- * ligou, não ligou, desligou. null = nada a dizer (ligando, ou não mudou de fato).
+ * ligou, não ligou, desligou (por ela, ou porque a conta parou de aceitar o registro). null = nada a dizer (ligando, ou
+ * não mudou de fato).
  */
 export function avisoDoSuporte(antes: FaseSuporte, e: SuporteRemotoEstado): { texto: string; tom: "info" | "warn" } | null {
   if (e.fase === antes) return null;
   if (e.fase === "ligado") return { texto: `Suporte ligado. Para desligar: ${ONDE_DESLIGAR_SUPORTE}, ou feche o app.`, tom: "info" };
-  if (e.fase === "erro") return { texto: `O suporte não ligou: ${e.erro ?? "erro"}`, tom: "warn" };
+  if (e.fase === "erro") return { texto: e.erro ?? "O suporte não ligou.", tom: "warn" };
   if (e.fase === "desligado" && antes === "ligado") return { texto: "Suporte desligado.", tom: "info" };
   return null;
 }

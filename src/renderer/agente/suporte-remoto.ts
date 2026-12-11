@@ -50,7 +50,7 @@ function receber(e: SuporteRemotoEstado): void {
 async function pedir(fn: () => Promise<SuporteRemotoEstado>): Promise<void> {
   ocupado = true; pintar();
   try { receber(await fn()); }
-  catch (e) { receber({ fase: "erro", desde: null, erro: ipcErrorText(e) }); }
+  catch (e) { receber({ fase: "erro", desde: null, erro: `O suporte não ligou: ${ipcErrorText(e)}` }); }
   finally { ocupado = false; pintar(); }
 }
 

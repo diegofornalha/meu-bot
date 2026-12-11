@@ -19,14 +19,14 @@ import { abrirParaSuporte, fecharParaSuporte } from "../controle-remoto/controle
 import { ROTA_SUPORTE_VIVO, gerarToken } from "../controle-remoto/controle-remoto-core";
 import { suporteRemotoNaConta } from "../conta/conta";
 import { marcarSuporte } from "./suporte-estado";
-import { AVISO_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_REGISTRO_MS, SUPORTE_RENOVA_MS, TITULO_PERMITIR_SUPORTE, type SuporteRemotoEstado } from "../../shared/suporte-remoto";
+import { AVISO_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_REGISTRO_MS, SUPORTE_RENOVA_MS, SUPORTE_TENTA_MS, TITULO_PERMITIR_SUPORTE, aposRenovar, type SuporteRemotoEstado } from "../../shared/suporte-remoto";
 
 const CHAVE = "suporte";
 /** Quanto esperar o `-R` ficar de pé (a sonda da máquina passar) antes de desistir. */
 const PRAZO_TUNEL_MS = 60_000;
 const registro = (linha: string): void => log(`[suporte-remoto] ${linha}`);
 
-interface Sessao { host: string; token: string; desde: number; porta: number | null; renovar: NodeJS.Timeout | null }
+interface Sessao { host: string; token: string; desde: number; porta: number | null; renovar: NodeJS.Timeout | null; falhas: number }
 let sessao: Sessao | null = null;
 let estado: SuporteRemotoEstado = SUPORTE_DESLIGADO;
 let tirarOuvinte: (() => void) | null = null;
@@ -57,7 +57,7 @@ export async function ligarSuporteRemoto(win: BrowserWindow | null, host: string
   const token = gerarToken();
   let portaLocal: number;
   try { portaLocal = await abrirParaSuporte(token); } catch (e) { return falhar(`O controle do app não subiu: ${e instanceof Error ? e.message : String(e)}`); }
-  const s: Sessao = { host, token, desde: Date.now(), porta: null, renovar: null };
+  const s: Sessao = { host, token, desde: Date.now(), porta: null, renovar: null, falhas: 0 };
   sessao = s;
   registro(`ligando: controle do app em 127.0.0.1:${portaLocal}, túnel de volta pela máquina ${host}`);
 
@@ -80,12 +80,7 @@ export async function ligarSuporteRemoto(win: BrowserWindow | null, host: string
   if (sessao !== s) return estado;
   if (erro !== null) return falhar(erro);
   // Sem prazo: o registro da conta é que vence (30 min), e o app o renova enquanto o suporte está ligado.
-  let falhou = false;
-  s.renovar = setInterval(() => {
-    if (sessao !== s || s.porta === null) return;
-    void contarNaConta(s, s.porta).then((e) => { if (e !== null && !falhou) registro(`não renovei o registro na conta: ${e}`); falhou = e !== null; });
-  }, SUPORTE_RENOVA_MS);
-  s.renovar.unref?.();
+  agendarRenovacao(s, SUPORTE_RENOVA_MS);
   registro(`ligado: a máquina ${host} chega ao controle do app pela porta ${porta}`);
   mudar({ fase: "ligado", desde: new Date(s.desde).toISOString(), erro: null });
   return estado;
@@ -94,8 +89,36 @@ export async function ligarSuporteRemoto(win: BrowserWindow | null, host: string
 function falhar(motivo: string): SuporteRemotoEstado {
   registro(`não ligou: ${motivo}`);
   derrubar();
-  mudar({ fase: "erro", desde: null, erro: motivo });
+  mudar({ fase: "erro", desde: null, erro: `O suporte não ligou: ${motivo}` });
   return estado;
+}
+
+/**
+ * A renovação do registro na conta. Falhou: tenta de novo a cada minuto, e a pessoa não fica com um "Suporte
+ * conectado" que quem dá suporte já não encontra: depois de 30 falhas seguidas (o registro venceu), o suporte desliga
+ * e o estado diz por quê (Configurações › Suporte e o aviso na conversa).
+ */
+function agendarRenovacao(s: Sessao, ms: number): void {
+  s.renovar = setTimeout(() => { void renovar(s); }, ms);
+  s.renovar.unref?.();
+}
+async function renovar(s: Sessao): Promise<void> {
+  if (sessao !== s) return;
+  const e = s.porta === null ? "sem a conexão com a máquina" : await contarNaConta(s, s.porta);
+  if (sessao !== s) return;
+  if (e === null) {
+    if (s.falhas > 0) registro(`registro na conta renovado de novo, depois de ${s.falhas} falha(s)`);
+    s.falhas = 0;
+    agendarRenovacao(s, SUPORTE_RENOVA_MS);
+    return;
+  }
+  s.falhas += 1;
+  if (s.falhas === 1) registro(`não renovei o registro na conta: ${e}`);
+  if (aposRenovar(false, s.falhas) === "tentar-logo") { agendarRenovacao(s, SUPORTE_TENTA_MS); return; }
+  registro(`desligado (a conta não aceitou o registro ${s.falhas} vezes seguidas: ${e})`);
+  derrubar();
+  mudar({ fase: "erro", desde: null, erro: `O suporte foi desligado: a conta parou de aceitar o registro dele. ${e} Ligue de novo quando precisar.` });
+  void suporteRemotoNaConta({ desligarApp: produto().nome }).catch(() => null);
 }
 
 /** Tira tudo o que é local (o -R, o token, o servidor se subiu só por isso). Não fala com a conta. */
@@ -103,7 +126,7 @@ function derrubar(): void {
   const s = sessao;
   sessao = null;
   tirarOuvinte?.(); tirarOuvinte = null;
-  if (s !== null) { if (s.renovar !== null) clearInterval(s.renovar); setReverseWanted(s.host, null, { chave: CHAVE }); }
+  if (s !== null) { if (s.renovar !== null) clearTimeout(s.renovar); setReverseWanted(s.host, null, { chave: CHAVE }); }
   fecharParaSuporte();
 }
 
