@@ -24,6 +24,8 @@ export interface MenuDeps {
   atualizacao: MenuAtualizacao;
   /** Manda a janela em foco abrir a barra de busca ou a folha de atalhos. */
   abrir: (oQue: "busca" | "atalhos") => void;
+  /** "Permitir suporte" (suporte-remoto.ts): pede a confirmação e liga, pela máquina da janela em foco. */
+  permitirSuporte: () => void;
 }
 
 /** As dependências do menu montado, para `refreshAppMenu` refazer o menu sem o main.ts repassar tudo de novo. */
@@ -92,7 +94,8 @@ export function installAppMenu(deps: MenuDeps): void {
     {
       role: "help",
       label: "Ajuda",
-      submenu: [{ label: "Atalhos de teclado", accelerator: "CommandOrControl+/", click: () => deps.abrir("atalhos") }],
+      // "Permitir suporte" fica aqui porque precisa existir mesmo quando a conversa não responde (o link do chat não viria).
+      submenu: [{ label: "Atalhos de teclado", accelerator: "CommandOrControl+/", click: () => deps.abrir("atalhos") }, { type: "separator" }, { label: "Permitir suporte…", click: () => deps.permitirSuporte() }],
     },
   ];
   // Atualização no menu do aplicativo (no macOS, junto do "Sobre"; fora dele, em Arquivo), como faz o Grok Bot:

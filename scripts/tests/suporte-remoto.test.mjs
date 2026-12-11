@@ -67,3 +67,13 @@ test("o controle do app chega às rotas no próprio processo (sem socket Unix: t
   // Servidor de pé só pelo suporte: o token da pessoa não vale.
   assert.match(cr, /!c\.ligado \? \{ ok: false as const, status: 401/);
 });
+
+test("fora do chat: o suporte também liga pelo menu Ajuda e pela paleta (a conversa pode ser justamente o que não responde)", () => {
+  const menu = readFileSync(join(raiz, "src", "main", "app", "menu.ts"), "utf8");
+  assert.match(menu, /label: "Permitir suporte…", click: \(\) => deps\.permitirSuporte\(\)/);
+  const main = readFileSync(join(raiz, "src", "main", "main.ts"), "utf8");
+  // Pelo menu, só com a janela de uma máquina remota em foco: é por ela que o suporte chega.
+  assert.match(main, /permitirSuporte: \(\) => \{[\s\S]{0,400}host === LOCAL_HOST\) \{ void dialog\.showMessageBox/);
+  const renderer = readFileSync(join(raiz, "src", "renderer", "renderer.ts"), "utf8");
+  assert.match(renderer, /id: "a:suporte", kind: "action", label: "Permitir suporte"/);
+});

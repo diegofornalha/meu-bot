@@ -64,7 +64,7 @@ import { cacheDrop, cacheRead, cacheWrite, getListMode, ligarConversas, paintArq
 import { TUT_GRUPOS, ligarGrupos, loadGrupoAlvo, refreshWaGroups, waGroupReplied, waGroupTitle, waGroups, waGroupsAt, waGroupsInflight, waGroupsSection } from "./whatsapp/grupos.js";
 import { ligarChat, openWaBranch, openWaChat, paintWaChatTab, renderWaChat, renderWaQuote, waBubble, waChatPages, waCopy, waMsgKey, waSkeleton } from "./whatsapp/chat.js";
 import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agente/ponte-local.js";
-import { iniciarSuporteRemoto, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
+import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
 import { ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
@@ -1314,6 +1314,7 @@ function buildPaletteItems(): PaletteItem[] {
   const cur = active();
   add({ id: "a:new", kind: "action", label: "Nova conversa", detail: "Cmd+N" }, async () => { await newTab(); });
   add({ id: "a:settings", kind: "action", label: "Configurações" }, () => settingsBtn.click());
+  if (windowHost !== "" && windowHost !== "local") add({ id: "a:suporte", kind: "action", label: "Permitir suporte", detail: "quem dá suporte entra neste app por até 2 horas; você confirma antes", keywords: ["suporte", "ajuda", "permitir", "remoto", "tela"] }, ligarSuportePelaPaleta);
   add({ id: "a:acervo", kind: "action", label: "Acervo: o que o seu bot sabe fazer", detail: ACERVO_SKILLS.length === 0 ? "vazio por enquanto" : `${ACERVO_SKILLS.length} skills; instalar é pedir a ele`, keywords: ["acervo", "skills", "biblioteca", "instalar"] }, () => openPage(acervoPage));
   if (gmailPage !== null) { const g = gmailPage; add({ id: "a:gmail", kind: "action", label: "E-mail", detail: `os e-mails da sua Conta Google, dentro do meu-bot: ler, buscar e mandar para a lixeira${caps.planoExigido === "free" ? " (Pro)" : ""}`, keywords: ["e-mail", "email", "correio", "gmail", "caixa", "mensagens", "google"] }, () => g.open()); }
   add({ id: "a:atividade", kind: "action", label: "Atividade do agente", detail: "o que o seu bot está fazendo, ao vivo", keywords: ["atividade", "agente", "ferramentas", "comandos", "log"] }, () => { openPage(activityPage(), true); });

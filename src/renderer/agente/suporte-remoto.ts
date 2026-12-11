@@ -41,6 +41,9 @@ export function ligarSuportePeloLink(url: string): boolean {
   return true;
 }
 
+/** Pela paleta de comandos: o mesmo pedido do link (a confirmação é do main). */
+export const ligarSuportePelaPaleta = (): void => { void pedir(() => window.meuBot.suporteRemotoLigar()); };
+
 export function iniciarSuporteRemoto(): void {
   document.body.append(faixa);
   botao.addEventListener("click", () => {

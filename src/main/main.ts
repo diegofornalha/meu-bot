@@ -9,7 +9,7 @@ import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron"
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
 import { ponteArranque, ponteEncerrar } from "./ponte-local/ponte";
-import { encerrarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
+import { encerrarSuporteRemoto, ligarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
 import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
 import { loadConversations } from "./conversa/conversation";
@@ -145,6 +145,12 @@ app.whenReady().then(() => {
     abrir: (oQue) => {
       const win = BrowserWindow.getFocusedWindow() ?? lastFocusedWindow();
       if (win !== null && !win.isDestroyed() && hostOfWindow(win) !== undefined) win.webContents.send("ui:abrir", { oQue });
+    },
+    permitirSuporte: () => {
+      const win = BrowserWindow.getFocusedWindow() ?? lastFocusedWindow();
+      const host = win !== null && !win.isDestroyed() ? hostOfWindow(win) : undefined;
+      if (win === null || host === undefined || host === LOCAL_HOST) { void dialog.showMessageBox({ type: "info", message: "Abra primeiro a janela da sua máquina.", detail: "O suporte chega pela conexão dessa janela. Com ela aberta, escolha de novo Ajuda › Permitir suporte." }); return; }
+      void ligarSuporteRemoto(win, host).catch((e: unknown) => log(`[suporte-remoto] pelo menu: ${e instanceof Error ? e.message : String(e)}`));
     },
     atualizacao: {
       estado: updateMenuState,
