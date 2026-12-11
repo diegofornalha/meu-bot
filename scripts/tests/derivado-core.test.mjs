@@ -303,7 +303,7 @@ test("ficha de derivado: tutoriais é a lista dos tutoriais que o app mostra (nu
   assert.match(erro({ ...FICHA, paginaUnica: "modulos", tutoriais: ["claude-login"] }), /^tutoriais: não combina com paginaUnica/);
 });
 
-test("ficha de derivado: ponteLocal liga a ponte para este computador, só com máquina fixa e só no macOS", () => {
+test("ficha de derivado: ponteLocal liga a ponte para este computador, só com máquina fixa, no macOS e no Windows", () => {
   assert.equal(parseFichaExterna(FICHA).produto.ponteLocal, false);
   for (const p of PRODUTOS) { assert.equal(p.ponteLocal, false, p.nome); const c = capsFor(p.variant, "1.0.0"); assert.deepEqual([c.ponteLocal, c.ponteLocalPedida], [false, false], p.nome); }
   const { abreEm: _a, ...semAbrir } = FICHA;
@@ -317,7 +317,8 @@ test("ficha de derivado: ponteLocal liga a ponte para este computador, só com m
     // No Mac a ponte pode ligar; no Windows (e no Linux) a ficha vale, a ponte fica desligada e a janela sabe que foi pedida.
     assert.deepEqual([capsFor("derivado", "1.0.0", "darwin").ponteLocal, capsFor("derivado", "1.0.0", "darwin").ponteLocalPedida], [true, true]);
     assert.deepEqual([capsFor("derivado", "1.0.0").ponteLocal, capsFor("derivado", "1.0.0").ponteLocalPedida], [true, true], "sem dizer a plataforma é o macOS");
-    for (const plataforma of ["win32", "linux"]) assert.deepEqual([capsFor("derivado", "1.0.0", plataforma).ponteLocal, capsFor("derivado", "1.0.0", plataforma).ponteLocalPedida], [false, true], plataforma);
+    assert.deepEqual([capsFor("derivado", "1.0.0", "win32").ponteLocal, capsFor("derivado", "1.0.0", "win32").ponteLocalPedida], [true, true], "Windows: a ponte da distro WSL própria");
+    assert.deepEqual([capsFor("derivado", "1.0.0", "linux").ponteLocal, capsFor("derivado", "1.0.0", "linux").ponteLocalPedida], [false, true], "linux");
   } finally { registrarDerivado(null); }
   for (const ruim of ["sim", 1, [], {}]) assert.match(erro({ ...comMaquina, ponteLocal: ruim }), /^ponteLocal: true ou false$/, JSON.stringify(ruim));
   assert.match(erro({ ...FICHA, ponteLocal: true }), /^ponteLocal: pede maquinaFixa/);

@@ -165,7 +165,10 @@ test("máquina remota: a privada nasce lá, o ponte.json diz onde conectar, e o 
   for (const ruim of ["", "HOME=/home/x\n", `PUB=${PUB}\n`, `HOME=/home/x y\nPUB=${PUB}`, "HOME=/home/x\nPUB=ssh-rsa AAA"]) assert.equal(lerPreparoRemoto(ruim), null, ruim);
   const agora = new Date("2026-12-06T18:00:00.000Z");
   const ligada = ponteRemota({ homeRemota: "/home/box", ligada: true, portaRemota: 43117, usuario: "ana", pasta: "/Users/ana/Projetos/d'água", app: "meu-bot-compartilhado-staging", agora });
-  assert.deepEqual(ligada, { v: 1, ligada: true, porta: 43117, endereco: "127.0.0.1:43117", usuario: "ana", chave: `/home/box/${DIR_REMOTO}/chave`, knownHosts: `/home/box/${DIR_REMOTO}/known_hosts`, pasta: "/Users/ana/Projetos/d'água", acesso: "pasta", app: "meu-bot-compartilhado-staging", atualizadoEm: "2026-12-06T18:00:00.000Z" });
+  assert.deepEqual(ligada, { v: 1, ligada: true, porta: 43117, endereco: "127.0.0.1:43117", usuario: "ana", chave: `/home/box/${DIR_REMOTO}/chave`, knownHosts: `/home/box/${DIR_REMOTO}/known_hosts`, pasta: "/Users/ana/Projetos/d'água", acesso: "pasta", app: "meu-bot-compartilhado-staging", sistema: "macos", pastaNoComputador: "/Users/ana/Projetos/d'água", atualizadoEm: "2026-12-06T18:00:00.000Z" });
+  // Windows: os comandos caem no Linux da ponte (usuário ponte, /pasta), e a pasta como a pessoa a vê vai junto.
+  const win = ponteRemota({ homeRemota: "/home/box", ligada: true, portaRemota: 43117, usuario: "ponte", pasta: "/pasta", app: "a", agora, sistema: "windows", pastaNoComputador: "C:\\Users\\Ana\\proj" });
+  assert.deepEqual([win.sistema, win.usuario, win.pasta, win.pastaNoComputador], ["windows", "ponte", "/pasta", "C:\\Users\\Ana\\proj"]);
   const base = { homeRemota: "/home/box", ligada: true, portaRemota: 43117, usuario: "ana", pasta: "/x", app: "a", agora };
   assert.equal(ponteRemota({ ...base, acesso: "completo" }).acesso, "completo", "o nível vai para a máquina: o agente sabe sem tentar");
   assert.equal(ponteRemota({ ...base, acesso: "tudo" }).acesso, "pasta");

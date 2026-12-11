@@ -33,7 +33,7 @@ import { compartilhaConexao, opcoesDoTunel } from "./ssh-opcoes-core";
 import { backendResponde } from "./backend-responde";
 // conta/device.ts importa o `log` daqui: o ciclo é inofensivo, os dois lados só se chamam dentro de funções.
 import { deviceIdentidade } from "../conta/device";
-import { especReversa, pedidoReverso, portaReservaReversa, sondaReversa, type AlvoReverso, type ReversoPedido, type SondaReversa } from "./tunel-reverso-core";
+import { especReversa, pedidoReverso, portaReservaReversa, sondaReversa, type AlvoReverso, type ReversoPedido, type SondaReversa, reversoPossivel } from "./tunel-reverso-core";
 const BACKEND_KEY_NAME = "OPENAI_COMPAT_KEY";
 const CONTROL_PERSIST_S = 600;
 const FORWARD_RESTART_BUDGET = 5;
@@ -428,8 +428,9 @@ export const reversePort = (host: string, chave = "nav"): number | null => hosts
 export function setReverseWanted(host: string, localSocket: AlvoReverso | null, opts: { chave?: string; sonda?: string | SondaReversa } = {}): void {
   const h = entry(host);
   const chave = opts.chave ?? "nav";
-  // Sem master não há `-R` para socket Unix (nem socket Unix): o pedido fica sem efeito, e quem pediu vê "down".
-  if (!COMPARTILHA) { if (localSocket !== null) { log(`[${host}] reverso ${chave}: não existe nesta plataforma`); tellReverse(host, chave, "down", null); } return; }
+  // Sem master (Windows) não há `-R` para socket Unix (nem socket Unix): esse pedido fica sem efeito, e quem pediu vê
+  // "down". Porta TCP (a ponte local) abre igual: o `ssh -N -R` é um processo próprio.
+  if (localSocket !== null && !reversoPossivel(COMPARTILHA, localSocket)) { log(`[${host}] reverso ${chave}: não existe nesta plataforma`); tellReverse(host, chave, "down", null); return; }
   if (localSocket === null) h.reverseWanted.delete(chave);
   else { h.reverseWanted.set(chave, pedidoReverso(localSocket, opts.sonda)); startReverseKeeper(); }
   void reconcileReverse(h);

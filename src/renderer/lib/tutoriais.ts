@@ -851,7 +851,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "ligar", title: "Ligar", target: "none", body: "ponte-ligar", lembrar: true,
-        text: "Na linha \"Este computador\", clique em \"ligar\"; o botão abaixo faz o mesmo. Em alguns segundos a bolinha da linha fica verde e o botão vira \"desligar\", com o nome da pasta logo abaixo. Se o macOS perguntar se o app pode acessar a pasta, permita.",
+        text: "Na linha \"Este computador\", clique em \"ligar\"; o botão abaixo faz o mesmo. Em alguns segundos a bolinha da linha fica verde e o botão vira \"desligar\", com o nome da pasta logo abaixo. Se o macOS perguntar se o app pode acessar a pasta, permita. No Windows, da primeira vez o app baixa e prepara um Linux só para isso (uns 350 MB): leva alguns minutos, e o andamento aparece na linha.",
         done: (_st, _f, c) => c.ponte.pasta !== null && c.ponte.ligada,
       },
       {
@@ -862,7 +862,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "ver", title: "Ver o arquivo no seu computador", target: "none",
-        text: "Abra no Finder a pasta que você escolheu: lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado. Abaixo da linha, \"Escolher pasta\" troca a pasta. Quando um pedido não couber na pasta (abrir um aplicativo, por exemplo), o tutorial 20 mostra o acesso completo.",
+        text: "Abra a pasta que você escolheu (no Finder, no Mac; no Explorador de Arquivos, no Windows): lá dentro está a pasta \"teste\" com o ola.txt, feito pelo Claude da máquina compartilhada. Para lembrar: ele só alcança essa pasta, \"desligar\" corta o acesso na hora, e quem administra a máquina compartilhada alcança o que estiver nela enquanto estiver ligado. Abaixo da linha, \"Escolher pasta\" troca a pasta. Quando um pedido não couber na pasta (abrir um aplicativo, por exemplo), o tutorial 20 mostra o acesso completo.",
         done: (_st, f) => f.ponteVisto,
         manual: { label: "Vi o arquivo", flag: "ponteVisto" },
       },
@@ -893,7 +893,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
         // tutorial e voltou para só a pasta não tinha mais onde ligar o acesso completo (o botão saiu da lateral).
         id: "ligar", title: "Ligar o acesso completo", target: "none", body: "ponte-completo", lembrar: true, refazer: true,
         resumo: (c) => (c.ponte.completo ? "Acesso completo escolhido" : "Agora: só a pasta"),
-        text: "Clique no botão abaixo e confirme na janela que abre. A conexão cai e volta em alguns segundos, e a linha \"Este computador\" fica azul, com \"acesso completo\" escrito abaixo, enquanto ele vale. O macOS pode pedir permissão na primeira vez que o Claude mexer na Mesa, em Documentos ou em outro aplicativo.",
+        text: "Clique no botão abaixo e confirme na janela que abre. A conexão cai e volta em alguns segundos, e a linha \"Este computador\" fica azul, com \"acesso completo\" escrito abaixo, enquanto ele vale. O macOS pode pedir permissão na primeira vez que o Claude mexer na Mesa, em Documentos ou em outro aplicativo. No Windows, o Claude passa a alcançar os seus discos e a rodar programas do Windows.",
         done: (_st, _f, c) => c.ponte.completo && c.ponte.ligada,
       },
       {

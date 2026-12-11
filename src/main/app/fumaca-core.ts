@@ -13,7 +13,13 @@ export const PRAZO_FUMACA_MS = 60_000;
  */
 export const PRAZO_FUMACA_WSL_MS = 30 * 60_000;
 export const fumacaWslPedida = (env: Record<string, string | undefined>): boolean => (env.MEU_BOT_FUMACA_WSL ?? "").trim() === "1";
-export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
+/**
+ * `MEU_BOT_FUMACA_PONTE=<pasta do Windows>`: a fumaça também sobe a ponte local do Windows nessa pasta (a distro WSL da
+ * ponte, ponte-local/ponte-windows.ts), entra nela pelo ssh.exe com uma chave de teste e confere o isolamento. O
+ * resultado vai no mesmo lugar do "Este Windows" (`wsl`), com estado "pronto" quando passou.
+ */
+export const fumacaPontePedida = (env: Record<string, string | undefined>): string | null => { const v = (env.MEU_BOT_FUMACA_PONTE ?? "").trim(); return v === "" ? null : v; };
+export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) || fumacaPontePedida(env) !== null ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
 
 /** O que o preparo do "Este Windows" deixou no relatório (MEU_BOT_FUMACA_WSL). */
 export interface WslNaFumaca { ok: boolean; estado: string; alias: string; erro: string | null; log: string[]; ms: number }

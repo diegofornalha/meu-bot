@@ -628,12 +628,19 @@ export interface PonteRemota {
   acesso: Acesso;
   /** Nome do app que gravou. */
   app: string;
+  /**
+   * O sistema deste computador. "macos": os comandos rodam no zsh do Mac, e `pasta` é o caminho dele. "windows": os
+   * comandos rodam no Linux da ponte (bash, uma distro WSL própria), `pasta` é o caminho lá dentro, e
+   * `pastaNoComputador` é o mesmo lugar como a pessoa o vê no Windows (C:\…).
+   */
+  sistema: "macos" | "windows";
+  pastaNoComputador: string;
   atualizadoEm: string;
 }
-export function ponteRemota(a: { homeRemota: string; ligada: boolean; portaRemota: number | null; usuario: string; pasta: string; acesso?: Acesso; app: string; agora: Date }): PonteRemota {
+export function ponteRemota(a: { homeRemota: string; ligada: boolean; portaRemota: number | null; usuario: string; pasta: string; acesso?: Acesso; app: string; agora: Date; sistema?: "macos" | "windows"; pastaNoComputador?: string }): PonteRemota {
   const d = `${semBarraFinal(a.homeRemota)}/${DIR_REMOTO}`;
   const porta = a.ligada ? a.portaRemota : null;
-  return { v: 1, ligada: a.ligada && porta !== null, porta, endereco: porta === null ? null : `127.0.0.1:${porta}`, usuario: a.usuario, chave: `${d}/chave`, knownHosts: `${d}/known_hosts`, pasta: a.pasta, acesso: lerAcesso(a.acesso), app: a.app, atualizadoEm: a.agora.toISOString() };
+  return { v: 1, ligada: a.ligada && porta !== null, porta, endereco: porta === null ? null : `127.0.0.1:${porta}`, usuario: a.usuario, chave: `${d}/chave`, knownHosts: `${d}/known_hosts`, pasta: a.pasta, acesso: lerAcesso(a.acesso), app: a.app, sistema: a.sistema ?? "macos", pastaNoComputador: a.pastaNoComputador ?? a.pasta, atualizadoEm: a.agora.toISOString() };
 }
 /**
  * Grava o ponte.json (e, com a ponte ligada, o known_hosts) na máquina. O conteúdo vai em base64: nome de pasta com
