@@ -24,7 +24,7 @@ import { postEncerrarAddon, postEncerrarExtra, postEncerrarPro } from "./rotas/e
 import { postCortesia, postEncerrarCortesia, postRenovarCortesia } from "./rotas/cortesias.js";
 import { deleteConta, getConta, patchConta, postSenha } from "./rotas/conta.js";
 import { getSuporteResumos, postSuporteResumo } from "./rotas/suporte.js";
-import { deleteAdminConta, deleteDevice, getDiagnosticoDoDevice, deletePerfil, getAdminAuditoria, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
+import { deleteAdminConta, deleteDevice, getDiagnosticoDoDevice, getSuporteRemotoDoDevice, deletePerfil, getAdminAuditoria, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
 import { appDoSite, appDoWindows, downloadDoApp, downloadMac, downloadWindows, downloadWindowsDoApp, REPO } from "./release-github.js";
 import { paginaDoApp, temPaginaDoApp } from "./apps-pagina.js";
 import { GUIAS, lerReleases, novidadesHtml, sitemapXml } from "./novidades-core.js";
@@ -32,7 +32,7 @@ import { CSP_ADS, CSP_GA, gaIds } from "./analytics-core.js";
 import { caminhoCanonico, llmsPorPagamentos, paginaDaPromoDesligada, redirecionamentoInicial, paginaForaDoAr } from "./site-core.js";
 import { postListaEspera } from "./rotas/lista.js";
 import { postLeadRef, rotaLeads } from "./rotas/leads.js";
-import { deleteDeviceDaConta, postDiagnostico } from "./rotas/devices.js";
+import { deleteDeviceDaConta, deleteSuporteRemoto, postDiagnostico, postSuporteRemoto } from "./rotas/devices.js";
 import { getAcesso, getAdminAcessos, postAcesso, rotaProvisionador } from "./rotas/acessos.js";
 import { deleteMaquina, deleteMaquinaVista, postMaquina, postMaquinaVista, postRenovarLicenca } from "./rotas/maquinas.js";
 import { marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
@@ -162,6 +162,8 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     const tirarDevice = /^DELETE \/conta\/devices\/([a-f0-9-]{12,36})$/.exec(rota);
     const diagnostico = /^POST \/conta\/devices\/([a-f0-9-]{12,36})\/diagnostico$/.exec(rota);
     const diagnosticoAdmin = /^GET \/admin\/contas\/([A-Za-z0-9-]{1,40})\/devices\/([a-f0-9-]{12,36})\/diagnostico$/.exec(rota);
+    const suporteRemoto = /^(POST|DELETE) \/conta\/devices\/([a-f0-9-]{12,36})\/suporte-remoto$/.exec(rota);
+    const suporteRemotoAdmin = /^GET \/admin\/contas\/([A-Za-z0-9-]{1,40})\/devices\/([a-f0-9-]{12,36})\/suporte-remoto$/.exec(rota);
     const atribuirMaquina = /^(POST|DELETE) \/admin\/maquinas\/([a-f0-9-]{36})\/conta$/.exec(rota);
     const maquinaVista = /^(POST|DELETE) \/conta\/maquinas\/([a-f0-9-]{36})\/visto$/.exec(rota);
     const perfil = /^(PUT|DELETE) \/admin\/perfis\/([^/]{3,200})$/.exec(rota);
@@ -192,6 +194,8 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     else if (tirarDevice !== null) res = await deleteDeviceDaConta(auth, env, tirarDevice[1]!);
     else if (diagnostico !== null) res = await postDiagnostico(auth, env, diagnostico[1]!, req);
     else if (diagnosticoAdmin !== null) res = await getDiagnosticoDoDevice(auth, env, diagnosticoAdmin[1]!, diagnosticoAdmin[2]!);
+    else if (suporteRemoto !== null) res = suporteRemoto[1] === "POST" ? await postSuporteRemoto(auth, env, suporteRemoto[2]!, req) : await deleteSuporteRemoto(auth, env, suporteRemoto[2]!, url);
+    else if (suporteRemotoAdmin !== null) res = await getSuporteRemotoDoDevice(auth, env, suporteRemotoAdmin[1]!, suporteRemotoAdmin[2]!);
     else if (maquinaVista !== null) res = maquinaVista[1] === "POST" ? await postMaquinaVista(auth, env, maquinaVista[2]!, req) : await deleteMaquinaVista(auth, env, maquinaVista[2]!);
     else if (rota === "GET /conta/passkeys") res = await getPasskeys(auth, env);
     else if (rota === "POST /conta/passkeys/opcoes") res = await postPasskeyOpcoes(auth, env);

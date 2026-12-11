@@ -3,6 +3,7 @@ import type { AdminEncerramento, CortesiaDaConta, AdminAssinatura, AdminAuditori
 import { ASSENTOS_INCLUSOS, ASSENTOS_MAX, podeCriarOrg, DEVICE_LIMITE_MAX, agoraIso, ehAdminInicial, nomeExibicao, parseProvedores, provedoresDoLogin, unirProvedores, uuid, type MetodoLogin, type PatchLicenca, type PatchOrg, type PatchPerfil } from "./sessao-core.js";
 import type { UsuarioFirebase } from "./firebase.js";
 import { resumoParaGravar, type Diagnostico, type ResumoDiagnostico } from "./diagnostico-core.js";
+import type { PedidoSuporte } from "./suporte-remoto-core.js";
 import { contasPorAddon, licencaComProAte, licencaComProDaOrg, prazosDosAddons, melhorCobertura, type CoberturaOrg, direitoPromo, liberacoesPorAddon, licencaDoSuper, licencaEmVigor, tipoDoExtra, umaPorContaEProduto, type Liberacao, type Papel, type Promo } from "./pagamento-core.js";
 import { DEVICES_INCLUSOS, LICENCA_VALIDADE_MS, limiteComExtras, valeAte } from "./licenca-core.js";
 import { addonsDeCortesia, cortesiaValida, ehTipoCortesia, fimDoProDeCortesia, origemDoPro, unidadesDeCortesia, type Cortesia, type TipoCortesia } from "./cortesia-core.js";
@@ -68,6 +69,7 @@ export async function apagarConta(db: D1Database, conta: ContaLinha, agora = ago
     db.prepare("UPDATE sessoes SET revogada_em = ?2 WHERE conta_id = ?1 AND revogada_em IS NULL").bind(conta.id, agora),
     db.prepare("UPDATE devices SET name = NULL, user = NULL, platform = NULL, apps = '{}' WHERE conta_id = ?1").bind(conta.id),
     db.prepare("DELETE FROM devices_diagnostico WHERE conta_id = ?1").bind(conta.id),
+    db.prepare("DELETE FROM devices_suporte_remoto WHERE conta_id = ?1").bind(conta.id),
     db.prepare("DELETE FROM membros WHERE conta_id = ?1").bind(conta.id),
     db.prepare("DELETE FROM passkeys WHERE conta_id = ?1").bind(conta.id),
     db.prepare("DELETE FROM passkey_desafios WHERE conta_id = ?1").bind(conta.id),
@@ -707,6 +709,7 @@ export async function removerDevice(db: D1Database, contaId: string, deviceId: s
     db.prepare("DELETE FROM devices WHERE conta_id = ?1 AND id = ?2").bind(contaId, deviceId),
     db.prepare("UPDATE sessoes SET revogada_em = ?3 WHERE conta_id = ?1 AND device_id = ?2 AND revogada_em IS NULL").bind(contaId, deviceId, agora),
     db.prepare("DELETE FROM devices_diagnostico WHERE conta_id = ?1 AND device_id = ?2").bind(contaId, deviceId),
+    db.prepare("DELETE FROM devices_suporte_remoto WHERE conta_id = ?1 AND device_id = ?2").bind(contaId, deviceId),
   ]);
   return (del?.meta.changes ?? 0) > 0;
 }
@@ -724,6 +727,26 @@ export async function gravarDiagnostico(db: D1Database, device: DeviceLinha, d: 
       .bind(device.conta_id, device.id, d.app, agora, d.versao, r.wslEstado, r.preparoOk, r.erros, JSON.stringify(d)),
     db.prepare("UPDATE devices SET last_seen = ?3, apps = ?4, platform = COALESCE(platform, ?5) WHERE conta_id = ?1 AND id = ?2").bind(device.conta_id, device.id, agora, JSON.stringify(apps), d.plataforma),
   ]);
+}
+/** "Permitir suporte": grava (ou troca) o acesso daquele app no device; o vencido de qualquer device sai junto. */
+export async function gravarSuporteRemoto(db: D1Database, contaId: string, deviceId: string, p: PedidoSuporte, agora = agoraIso()): Promise<void> {
+  await db.batch([
+    db.prepare("DELETE FROM devices_suporte_remoto WHERE expira_em <= ?1").bind(agora),
+    db.prepare("INSERT INTO devices_suporte_remoto (conta_id, device_id, app, maquina, porta, token, aberto_em, expira_em) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT(conta_id, device_id, app) DO UPDATE SET maquina = ?4, porta = ?5, token = ?6, aberto_em = ?7, expira_em = ?8")
+      .bind(contaId, deviceId, p.app, p.maquina, p.porta, p.token, agora, p.expiraEm),
+  ]);
+}
+/** Desliga o suporte daquele device (de um app, ou de todos); quantas linhas saíram. */
+export async function apagarSuporteRemoto(db: D1Database, contaId: string, deviceId: string, app: string | null): Promise<number> {
+  const r = app === null
+    ? await db.prepare("DELETE FROM devices_suporte_remoto WHERE conta_id = ?1 AND device_id = ?2").bind(contaId, deviceId).run()
+    : await db.prepare("DELETE FROM devices_suporte_remoto WHERE conta_id = ?1 AND device_id = ?2 AND app = ?3").bind(contaId, deviceId, app).run();
+  return r.meta.changes ?? 0;
+}
+/** O que o admin lê: os acessos ainda valendo daquele device. */
+export async function suporteRemotoDoDevice(db: D1Database, contaId: string, deviceId: string, agora = agoraIso()): Promise<{ app: string; maquina: string; porta: number; token: string; abertoEm: string; expiraEm: string }[]> {
+  const linhas = (await db.prepare("SELECT app, maquina, porta, token, aberto_em, expira_em FROM devices_suporte_remoto WHERE conta_id = ?1 AND device_id = ?2 AND expira_em > ?3 ORDER BY aberto_em DESC").bind(contaId, deviceId, agora).all<{ app: string; maquina: string; porta: number; token: string; aberto_em: string; expira_em: string }>()).results;
+  return linhas.map((l) => ({ app: l.app, maquina: l.maquina, porta: l.porta, token: l.token, abertoEm: l.aberto_em, expiraEm: l.expira_em }));
 }
 /** Os diagnósticos de um device (um por app, o mais novo primeiro), com o corpo: o que o admin abre. */
 export async function diagnosticosDoDevice(db: D1Database, contaId: string, deviceId: string): Promise<{ app: string; em: string; corpo: unknown }[]> {
