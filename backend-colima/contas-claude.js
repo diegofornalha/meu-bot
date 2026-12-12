@@ -42,6 +42,12 @@ const DIRS_CRIAR = ['projects', 'todos', 'file-history', 'plans', 'tasks', 'tran
 /** Tempo padrão fora de rotação quando o limite não diz quando volta. */
 const ESGOTADA_PADRAO_S = 60 * 60;
 const MAX_CONTAS = 12;
+/** Quantas contas do rodízio do Global a tela do usuário recebe (o root pode ter mais contas que um usuário comum). */
+const MAX_RODIZIO = 40;
+/** Onde o backend entrega ao intermediário a conta que o usuário acabou de logar (claude-global-contas.js). */
+const ROTA_CONTAS = '/meu-bot/rodizio/contas';
+const DONO_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** O maior número que uma conta recebe ("Conta 999"). */
 const MAX_NUMERO = 999;
 /** O que o admin grava para a conta global: o intermediário só nesta máquina e a chave deste usuário. */
@@ -63,14 +69,24 @@ function lerRodizio(bruto) {
   const janela = (j) => (j && typeof j === 'object' && typeof j.pct === 'number' && Number.isFinite(j.pct) ? { pct: Math.max(0, Math.min(100, Math.round(j.pct))), resets: int(j.resets) } : null);
   const vistos = new Set();
   const lista = [];
-  for (const x of bruto.slice(0, MAX_CONTAS)) {
+  for (const x of bruto.slice(0, MAX_RODIZIO)) {
     if (!x || typeof x !== 'object') continue;
     const n = Number(x.n);
     if (!Number.isInteger(n) || n < 1 || n > MAX_NUMERO || vistos.has(n)) continue;
     vistos.add(n);
-    lista.push({ n, rotulo: `Conta ${n}`, estado: ESTADOS_DO_RODIZIO.includes(x.estado) ? x.estado : 'desconhecida', sessao: janela(x.sessao), semanal: janela(x.semanal), ate: int(x.ate), vistoEm: int(x.vistoEm), atual: x.atual === true });
+    lista.push({ n, rotulo: `Conta ${n}`, estado: ESTADOS_DO_RODIZIO.includes(x.estado) ? x.estado : 'desconhecida', sessao: janela(x.sessao), semanal: janela(x.semanal), ate: int(x.ate), vistoEm: int(x.vistoEm), atual: x.atual === true, sua: x.sua === true });
   }
   return lista;
+}
+/**
+ * As regras do rodízio para este usuário, como o intermediário as conta junto da lista: a máquina aceita contas de
+ * usuários, ele precisa ter uma, está em dia, e até quando vai a cortesia. Intermediário de antes não manda nada: tudo
+ * desligado, e ninguém é barrado.
+ */
+function lerRegrasDoRodizio(j) {
+  const o = j && typeof j === 'object' ? j : {};
+  const exige = o.exige === true;
+  return { aceitaContas: o.aceitaContas === true, exige, emDia: !exige || o.emDia === true, suas: Number.isInteger(o.suas) && o.suas >= 0 && o.suas <= 99 ? o.suas : 0, cortesiaAte: typeof o.cortesiaAte === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(o.cortesiaAte) ? o.cortesiaAte : null };
 }
 
 const agoraS = () => Math.floor(Date.now() / 1000);
@@ -139,6 +155,8 @@ function abrir(opts = {}) {
   const REGISTRO = path.join(base, 'contas-claude.json');
   const USO = path.join(base, 'contas-claude-uso.json');
   const PASTA = path.join(base, 'contas-claude');
+  /** O root, que guarda também as contas que os usuários entregam, abre com um teto maior. */
+  const maxContas = Number.isInteger(opts.maxContas) && opts.maxContas >= 1 && opts.maxContas <= 200 ? opts.maxContas : MAX_CONTAS;
   /** Trocas de conta feitas fora do backend (porteiro do `claude`: WhatsApp pelo OpenClaw, Terminal), uma linha JSON por evento. */
   const EVENTOS = path.join(base, 'contas-claude-eventos.jsonl');
   /** Conta global: gravado pelo admin (root) com dono este usuário e 0600. */
@@ -164,19 +182,21 @@ function abrir(opts = {}) {
   }
   /** As contas do root atrás da global, como foram lidas do intermediário por último; null = não se soube ler. */
   let rodizio = null;
+  /** As regras que vieram com a lista (lerRegrasDoRodizio); sem leitura, ninguém é exigido. */
+  let regras = lerRegrasDoRodizio(null);
   let rodizioTentadoEm = 0, rodizioLidoEm = 0, rodizioLendo = null;
   /**
    * Relê as contas do rodízio (GET /meu-bot/rodizio no intermediário, com a chave deste usuário) quando a leitura tem
    * mais de 1 min. Nunca rejeita nem demora mais de 3 s: intermediário de antes (403) ou fora do ar deixa a lista
    * como estava e, depois de 10 min sem conseguir, sem lista (a tela mostra só "Claude Code Global"). `dep` troca o
-   * fetch e o relógio no teste.
+   * fetch e o relógio no teste; `dep.forcar` relê agora (depois de entregar uma conta).
    */
   function atualizarRodizio(dep = {}) {
     const buscar = dep.fetch || globalThis.fetch; const agoraMs = dep.agoraMs || Date.now;
     const g = lerGlobal();
-    if (!g) { rodizio = null; rodizioTentadoEm = 0; rodizioLidoEm = 0; return Promise.resolve(rodizio); }
+    if (!g) { rodizio = null; regras = lerRegrasDoRodizio(null); rodizioTentadoEm = 0; rodizioLidoEm = 0; return Promise.resolve(rodizio); }
     if (rodizioLendo) return rodizioLendo;
-    if (rodizioTentadoEm !== 0 && agoraMs() - rodizioTentadoEm < RODIZIO_VALE_MS) return Promise.resolve(rodizio);
+    if (dep.forcar !== true && rodizioTentadoEm !== 0 && agoraMs() - rodizioTentadoEm < RODIZIO_VALE_MS) return Promise.resolve(rodizio);
     rodizioTentadoEm = agoraMs();
     rodizioLendo = Promise.resolve()
       .then(() => buscar(`${g.url}${ROTA_RODIZIO}`, { headers: { authorization: `Bearer ${g.chave}`, accept: 'application/json' }, signal: AbortSignal.timeout(3000) }))
@@ -185,11 +205,45 @@ function abrir(opts = {}) {
         const j = await r.json();
         const lido = lerRodizio(j && j.contas);
         if (lido === null) throw new Error('fora do formato');
-        rodizio = lido; rodizioLidoEm = agoraMs();
+        rodizio = lido; regras = lerRegrasDoRodizio(j); rodizioLidoEm = agoraMs();
       })
-      .catch(() => { if (agoraMs() - rodizioLidoEm > RODIZIO_VELHO_MS) rodizio = null; })
+      // Sem leitura por muito tempo a lista some, e com ela a exigência: quem barra de verdade é o intermediário.
+      .catch(() => { if (agoraMs() - rodizioLidoEm > RODIZIO_VELHO_MS) { rodizio = null; regras = lerRegrasDoRodizio(null); } })
       .then(() => { rodizioLendo = null; return rodizio; });
     return rodizioLendo;
+  }
+
+  /**
+   * Entrega ao rodízio do Claude Code Global a conta isolada `id`, que o usuário acabou de logar: manda o login dela ao
+   * intermediário (com a chave deste usuário) e, aceito, apaga a conta daqui. Dali em diante ela atende todos, e só o
+   * admin a tira. Devolve {ok: true, n} ou {ok: false, status, codigo, mensagem}. Repetir depois de uma queda é seguro:
+   * o intermediário reconhece a mesma conta do mesmo dono e só troca o login.
+   */
+  async function entregar(id, dep = {}) {
+    const buscar = dep.fetch || globalThis.fetch;
+    const nao = (status, codigo, mensagem) => ({ ok: false, status, codigo, mensagem });
+    carregar();
+    const c = conta(id);
+    if (!c || c.global || c.home === null) return nao(404, 'conta', 'conta não encontrada (só uma conta adicionada aqui pode ir para o rodízio)');
+    const g = lerGlobal();
+    if (!g) return nao(409, 'sem_global', 'esta máquina não tem o Claude Code Global ligado para você');
+    const cred = readJson(path.join(c.home, '.credentials.json'));
+    if (!cred || !cred.claudeAiOauth) return nao(409, 'sem_login', 'esta conta ainda não tem login: entre nela primeiro');
+    let r; let j = null;
+    try {
+      r = await buscar(`${g.url}${ROTA_CONTAS}`, { method: 'POST', headers: { authorization: `Bearer ${g.chave}`, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ claudeAiOauth: cred.claudeAiOauth }), signal: AbortSignal.timeout(45_000) });
+      j = await r.json().catch(() => null);
+    } catch (_) { return nao(502, 'rede', 'o Claude Code Global desta máquina não respondeu; tente de novo'); }
+    if (r.status !== 200) {
+      const e = j && j.erro && typeof j.erro === 'object' ? j.erro : {};
+      // 403 sem o nosso corpo = intermediário de antes disto ("só atende conversas").
+      const antigo = r.status === 403 && typeof e.codigo !== 'string';
+      return nao(r.status, antigo ? 'antigo' : typeof e.codigo === 'string' ? e.codigo.slice(0, 40) : 'erro', antigo ? 'o Claude Code Global desta máquina ainda não aceita contas de usuários (o admin precisa atualizá-lo)' : typeof e.mensagem === 'string' ? e.mensagem.slice(0, 300) : `o Claude Code Global recusou a conta (${r.status})`);
+    }
+    // Aceita: o login daqui não vale mais (o intermediário girou o refreshToken). A pasta sai; o histórico fica.
+    try { remover(c.id); } catch (e) { log(`conta ${c.id} entregue ao rodízio, mas não saiu daqui: ${e.message}`); }
+    await atualizarRodizio({ ...dep, forcar: true });
+    return { ok: true, n: j && Number.isInteger(j.n) ? j.n : null };
   }
 
   function carregar() {
@@ -236,7 +290,9 @@ function abrir(opts = {}) {
     const home = typeof c.home === 'string' && c.home !== '' ? c.home : null;
     if ((c.id === 'padrao') !== (home === null)) return null;
     const numero = num(c.numero);
-    return { id: c.id, rotulo: String(c.rotulo || c.id).slice(0, 60), home, ordem: num(c.ordem) ?? 100, ativa: c.ativa !== false, criadaEm: num(c.criadaEm) ?? agora(), email: typeof c.email === 'string' && c.email !== '' ? c.email : null, ...(numero !== null && Number.isInteger(numero) && numero >= 1 && numero <= MAX_NUMERO ? { numero } : {}) };
+    const dono = typeof c.dono === 'string' && DONO_RE.test(c.dono) ? c.dono : null;
+    const contaUuid = typeof c.contaUuid === 'string' && UUID_RE.test(c.contaUuid) ? c.contaUuid : null;
+    return { id: c.id, rotulo: String(c.rotulo || c.id).slice(0, 60), home, ordem: num(c.ordem) ?? 100, ativa: c.ativa !== false, criadaEm: num(c.criadaEm) ?? agora(), email: typeof c.email === 'string' && c.email !== '' ? c.email : null, ...(numero !== null && Number.isInteger(numero) && numero >= 1 && numero <= MAX_NUMERO ? { numero } : {}), ...(dono !== null ? { dono } : {}), ...(contaUuid !== null ? { contaUuid } : {}) };
   }
   function sanearLimiares(l) {
     const t = l && typeof l === 'object' ? l : {};
@@ -427,15 +483,16 @@ function abrir(opts = {}) {
     try { writeJson(destino, mesclado); } catch (_) { try { writeJson(destino, { hasCompletedOnboarding: true }); } catch (_2) { /* sem .claude.json: o CLI cria */ } }
   }
 
-  function criar(rotulo) {
+  /** `extra`: no registro do root, de quem é a conta que um usuário entregou ao rodízio (`dono`) e qual conta do Claude é (`contaUuid`). */
+  function criar(rotulo, extra = {}) {
     carregar();
-    if (reg.contas.length >= MAX_CONTAS) throw new Error(`no máximo ${MAX_CONTAS} contas por máquina`);
+    if (reg.contas.length >= maxContas) throw new Error(`no máximo ${maxContas} contas por máquina`);
     const id = `c-${crypto.randomBytes(4).toString('hex')}`;
     const home = path.join(PASTA, id, 'home');
     provisionar(home);
     const ordem = reg.contas.filter((c) => c.id !== 'padrao').reduce((m, c) => Math.max(m, c.ordem), 0) + 1;
     const nome = String(rotulo || '').trim().slice(0, 60) || `Claude · conta ${ordem}`;
-    const c = { id, rotulo: nome, home, ordem, ativa: true, criadaEm: agora(), email: null, numero: proximoNumero(new Set(reg.contas.map((o) => o.numero)), reg.ultimoNumero) };
+    const c = { id, rotulo: nome, home, ordem, ativa: true, criadaEm: agora(), email: null, numero: proximoNumero(new Set(reg.contas.map((o) => o.numero)), reg.ultimoNumero), ...(typeof extra.dono === 'string' && DONO_RE.test(extra.dono) ? { dono: extra.dono } : {}), ...(typeof extra.contaUuid === 'string' && UUID_RE.test(extra.contaUuid) ? { contaUuid: extra.contaUuid } : {}) };
     reg.ultimoNumero = Math.max(reg.ultimoNumero, c.numero);
     reg.contas.push(c); salvarReg();
     log(`conta ${id} criada (${nome}) em ${home}`);
@@ -498,7 +555,7 @@ function abrir(opts = {}) {
   function vista(c) {
     const u = usoEfetivo(c.id);
     // O e-mail vem do login de verdade (o registro só guarda o visto na criação; a padrão nem isso): a tela mostra quem está logado.
-    return { id: c.id, rotulo: c.rotulo, email: c.global ? null : emailDe(c) || c.email, ...(c.global ? { rodizio } : {}), padrao: c.id === 'padrao', global: !!c.global, ...(c.numero !== undefined ? { numero: c.numero } : {}), home: c.home, ordem: c.ordem, ativa: c.ativa, logada: logada(c), uso: { sessao: u.sessao || null, semanal: u.semanal || null, estado: u.estado, motivo: u.motivo || null, ate: u.ate || null, vistoEm: u.vistoEm || null } };
+    return { id: c.id, rotulo: c.rotulo, email: c.global ? null : emailDe(c) || c.email, ...(c.global ? { rodizio, regras: { ...regras } } : {}), ...(c.dono ? { dono: c.dono } : {}), ...(c.contaUuid ? { contaUuid: c.contaUuid } : {}), padrao: c.id === 'padrao', global: !!c.global, ...(c.numero !== undefined ? { numero: c.numero } : {}), home: c.home, ordem: c.ordem, ativa: c.ativa, logada: logada(c), uso: { sessao: u.sessao || null, semanal: u.semanal || null, estado: u.estado, motivo: u.motivo || null, ate: u.ate || null, vistoEm: u.vistoEm || null } };
   }
   function listar() {
     carregar();
@@ -529,7 +586,7 @@ function abrir(opts = {}) {
     } catch (_) { return []; }
   }
 
-  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
+  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
 }
 
 /**
@@ -550,11 +607,13 @@ const GLOBAL_SEM_LOGIN_ESPERA_S = 10 * 60;
  * os cabeçalhos de limite, mas o Claude Code 2.1.312 não emite mais o rate_limit_event rejeitado para ele: mostra
  * "API Error: Server is temporarily limiting requests (not your usage limit) · <mensagem do intermediário>" e o turno
  * caía como cli_failed, direto no provedor de reserva, com a conta própria da pessoa logada e sem uso (1 dez 2026).
- * Reconhece pelo texto do intermediário: {tipo: 'sem_login' | 'limite', resets (epoch s) | null}; null se não é dele.
+ * Reconhece pelo texto do intermediário: {tipo: 'sem_login' | 'limite' | 'sem_conta', resets (epoch s) | null}; null se não é dele.
  * O "até HH:MM" é a hora local desta máquina (o intermediário roda nela); já passada, é a de amanhã.
  */
 function analisarErroGlobal(texto, agoraMs = Date.now()) {
   const t = String(texto || '');
+  // Quem precisa de conta própria no rodízio e não tem (claude-global-contas.js, MSG_SEM_CONTA): não é limite nem login do root.
+  if (/falta a sua conta do Claude no rodízio/i.test(t)) return { tipo: 'sem_conta', resets: null };
   if (/Claude Code Global está sem login/i.test(t)) return { tipo: 'sem_login', resets: Math.floor(agoraMs / 1000) + GLOBAL_SEM_LOGIN_ESPERA_S };
   const m = /Claude Code Global está no limite(?: até (\d{2}):(\d{2}))?/i.exec(t);
   if (m === null) return null;
@@ -564,4 +623,4 @@ function analisarErroGlobal(texto, agoraMs = Date.now()) {
   return { tipo: 'limite', resets: Math.floor(d.getTime() / 1000) };
 }
 
-module.exports = { abrir, lerRodizio, ROTA_RODIZIO, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, MARGEM_FOLGA, MAX_NUMERO, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };
+module.exports = { abrir, lerRodizio, lerRegrasDoRodizio, ROTA_RODIZIO, ROTA_CONTAS, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, MARGEM_FOLGA, MAX_NUMERO, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };

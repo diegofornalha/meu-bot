@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -340,7 +340,7 @@ test("rodízio para o usuário: posição, estado e percentuais de cada conta li
   assert.deepEqual(r[0].semanal, { pct: 100, resets: AGORA_S + 86400 }, "percentual fica entre 0 e 100");
   assert.equal(r[0].ate, AGORA_S + 86400);
   assert.deepEqual(r[2].semanal, { pct: 53, resets: null });
-  assert.deepEqual(Object.keys(r[0]).sort(), ["ate", "atual", "estado", "n", "rotulo", "semanal", "sessao", "vistoEm"]);
+  assert.deepEqual(Object.keys(r[0]).sort(), ["ate", "atual", "estado", "n", "rotulo", "semanal", "sessao", "sua", "vistoEm"]);
   assert.doesNotMatch(JSON.stringify(r), /@|empresa|c-0746|padrao|Login|Reserva|Terceira|\/root|limite/, "nada que identifique a conta ou o dono");
 });
 
@@ -405,5 +405,124 @@ test("rodízio para o usuário: o número é o fixo da conta no registro, não a
     { id: "padrao", numero: 2, ativa: true, logada: true, uso: { estado: "ok" } },
     { id: "c-0000000x", numero: 0, ativa: true, logada: true, uso: { estado: "ok" } },
   ] }) };
-  assert.deepEqual(relay.rodizioPara("box-c3", reg).map((c) => c.rotulo), ["Conta 4", "Conta 2", "Conta 3"], "número fora da régua cai na posição (registro de antes)");
+  assert.deepEqual(relay.rodizioPara("box-c3", reg).map((c) => c.rotulo), ["Conta 2", "Conta 3", "Conta 4"], "número fora da régua cai na posição (registro de antes); a lista vem pela ordem dos números");
+});
+
+// ---- contas de usuários no rodízio (Claude Code Compartilhado) ----
+const contasDeUsuarios = require("../../backend-colima/claude-global-contas.js");
+const contasClaude = require("../../backend-colima/contas-claude.js");
+const UUID_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const loginDoCliente = () => ({ accessToken: `sk-ant-${"a".repeat(40)}`, refreshToken: `sk-ant-${"r".repeat(40)}`, expiresAt: Date.now() + 3600_000, scopes: ["user:inference"] });
+/** O intermediário de pé com um registro do root de verdade (pasta descartável), as regras encenadas e sem rede. */
+async function intermediario({ config, exigencia = {}, perfil = { account: { uuid: UUID_A, email: "cliente@exemplo.com" }, organization: { organization_type: "claude_max" } } }) {
+  const home = mkdtempSync(path.join(tmpdir(), "cg-root-"));
+  const cs = contasClaude.abrir({ base: path.join(home, ".local", "share", "meu-bot"), claudeHome: path.join(home, ".claude"), claudeJson: path.join(home, ".claude.json"), maxContas: 40 });
+  mkdirSync(path.join(etc, "chaves"), { recursive: true });
+  const chaves = { "box-c3": "3".repeat(48), "box-c1": "1".repeat(48), "box-1": "i".repeat(48) };
+  for (const [u, k] of Object.entries(chaves)) writeFileSync(path.join(etc, "chaves", u), k);
+  const cfg = { ...config };
+  const entrega = { perfil: async () => perfil, renovar: async (c) => ({ ...c, refreshToken: `${c.refreshToken}-novo` }), gravar: relay.gravarConta };
+  // Para o laço das conversas, o registro não escolhe ninguém: o que importa aqui é se o pedido chega ao laço.
+  const contas = { ...cs, escolher: () => null, proximaDisponivelEm: () => null };
+  const srv = relay.servir(0, { contas, config: () => contasDeUsuarios.lerConfig(cfg), exigencia: () => contasDeUsuarios.lerExigencia({ usuarios: exigencia }), entrega });
+  await new Promise((ok) => srv.once("listening", ok));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const pedir = (usuario, caminho, opts = {}) => fetch(`${base}${caminho}`, { ...opts, headers: { authorization: `Bearer ${chaves[usuario]}`, "content-type": "application/json", ...(opts.headers || {}) } });
+  const rodizio = async (usuario) => (await pedir(usuario, "/meu-bot/rodizio")).json();
+  const entregar = (usuario, corpo = { claudeAiOauth: loginDoCliente() }) => pedir(usuario, "/meu-bot/rodizio/contas", { method: "POST", body: typeof corpo === "string" ? corpo : JSON.stringify(corpo) });
+  const conversar = (usuario) => pedir(usuario, "/v1/messages?beta=true", { method: "POST", body: "{}" });
+  return { cs, cfg, pedir, rodizio, entregar, conversar, fim: () => { srv.close(); srv.closeAllConnections?.(); rmSync(home, { recursive: true, force: true }); } };
+}
+
+test("conta do usuário: entregue pela rota, entra no rodízio de todos; só quem entregou a vê como sua", async () => {
+  const m = await intermediario({ config: { contribuicao: true } });
+  try {
+    assert.equal(relay.PERMITIDO.some((re) => re.test("/meu-bot/rodizio/contas")), false, "a rota não é caminho de conversa: tem tratamento próprio");
+    assert.equal((await fetch(`${new URL((await m.pedir("box-c3", "/saude")).url).origin}/meu-bot/rodizio/contas`, { method: "POST", body: "{}" })).status, 401, "sem chave não entrega");
+    assert.deepEqual(await m.rodizio("box-c3"), { contas: [{ n: 1, rotulo: "Conta 1", estado: "bloqueada", sessao: null, semanal: null, ate: null, vistoEm: null, atual: false, sua: false }], aceitaContas: true, exige: false, emDia: true, suas: 0, cortesiaAte: null });
+    const r = await m.entregar("box-c3");
+    assert.equal(r.status, 200); assert.equal(r.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await r.json(), { n: 2, de_novo: false });
+    // No registro do root: o dono, o login renovado e a pasta só para o root.
+    const nova = m.cs.listar().contas.find((c) => c.dono === "box-c3");
+    assert.equal(nova.email, "cliente@exemplo.com"); assert.equal(nova.logada, true);
+    const arq = path.join(nova.home, ".credentials.json");
+    assert.equal(JSON.parse(readFileSync(arq, "utf8")).claudeAiOauth.refreshToken, `sk-ant-${"r".repeat(40)}-novo`);
+    assert.equal(statSync(arq).mode & 0o777, 0o600);
+    // Para quem entregou é "sua"; para os outros é só mais uma conta, sem dono nem e-mail.
+    const dele = await m.rodizio("box-c3"); const doOutro = await m.rodizio("box-1");
+    assert.deepEqual(dele.contas.map((c) => [c.rotulo, c.sua]), [["Conta 1", false], ["Conta 2", true]]); assert.equal(dele.suas, 1);
+    assert.deepEqual(doOutro.contas.map((c) => [c.rotulo, c.sua]), [["Conta 1", false], ["Conta 2", false]]); assert.equal(doOutro.suas, 0);
+    assert.doesNotMatch(JSON.stringify(doOutro), /@|exemplo|box-c3|c-[a-f0-9]{8}/);
+    // A mesma conta por outro usuário: recusada. Corpo quebrado ou grande demais: formato.
+    const repetida = await m.entregar("box-c1");
+    assert.equal(repetida.status, 409); assert.equal((await repetida.json()).erro.codigo, "repetida");
+    assert.equal((await m.entregar("box-c1", "{não é json")).status, 400);
+    assert.equal((await m.entregar("box-c1", JSON.stringify({ claudeAiOauth: loginDoCliente(), sobra: "x".repeat(40_000) }))).status, 400);
+    // GET nessa rota continua fechado, e o usuário não remove nem lista contas por aqui.
+    assert.equal((await m.pedir("box-c3", "/meu-bot/rodizio/contas")).status, 403);
+    assert.equal((await m.pedir("box-c3", "/meu-bot/rodizio/contas", { method: "DELETE" })).status, 403);
+  } finally { m.fim(); }
+});
+
+test("conta do usuário: com a contribuição desligada a máquina recusa, e o rodízio diz que não aceita", async () => {
+  const m = await intermediario({ config: {} });
+  try {
+    const r = await m.entregar("box-c3");
+    assert.equal(r.status, 403); assert.equal((await r.json()).erro.codigo, "desligado");
+    assert.equal((await m.rodizio("box-c3")).aceitaContas, false);
+    assert.deepEqual(m.cs.listar().contas.map((c) => c.id), ["padrao"]);
+  } finally { m.fim(); }
+});
+
+test("exigência: pagante sem conta válida não conversa; em dia, em cortesia e fora das regras conversam", async () => {
+  const m = await intermediario({ config: { contribuicao: true, exigirConta: true }, exigencia: { "box-c3": { exige: true }, "box-c1": { exige: false, cortesiaAte: "2026-12-18" } } });
+  try {
+    const barrado = async (usuario) => { const r = await m.conversar(usuario); const t = await r.text(); return r.status === 403 && t.includes(contasDeUsuarios.MSG_SEM_CONTA); };
+    // Pagante sem conta: 403 com o motivo que o backend dele reconhece; o rodízio já avisa antes.
+    assert.equal(await barrado("box-c3"), true);
+    const antes = await m.rodizio("box-c3");
+    assert.deepEqual([antes.exige, antes.emDia, antes.suas], [true, false, 0]);
+    assert.deepEqual(contasClaude.analisarErroGlobal(`API Error: 403 {"type":"error","error":{"type":"permission_error","message":"${contasDeUsuarios.MSG_SEM_CONTA}"}}`), { tipo: "sem_conta", resets: null });
+    // Cortesia e box do dono (fora das regras): passam para o laço das conversas.
+    assert.equal(await barrado("box-c1"), false);
+    assert.equal(await barrado("box-1"), false);
+    assert.deepEqual([(await m.rodizio("box-c1")).exige, (await m.rodizio("box-c1")).cortesiaAte], [false, "2026-12-18"]);
+    // Entrou com a conta dele: conversa na hora, sem reiniciar nada.
+    assert.equal((await m.entregar("box-c3")).status, 200);
+    assert.equal(await barrado("box-c3"), false);
+    assert.equal((await m.rodizio("box-c3")).emDia, true);
+    // A conta dele só no limite de uso: continua em dia. Caiu (login recusado) ou o admin tirou: volta ao login.
+    const conta = m.cs.listar().contas.find((c) => c.dono === "box-c3");
+    m.cs.marcar(conta.id, "esgotada", "limite", Math.floor(Date.now() / 1000) + 3600);
+    assert.equal(await barrado("box-c3"), false);
+    m.cs.marcar(conta.id, "bloqueada", "login");
+    assert.equal(await barrado("box-c3"), true);
+    assert.equal(await barrado("box-1"), false, "os outros seguem pelas demais contas");
+    // Entra de novo com a mesma conta: volta.
+    assert.deepEqual(await (await m.entregar("box-c3")).json(), { n: conta.numero, de_novo: true });
+    assert.equal(await barrado("box-c3"), false);
+    m.cs.remover(conta.id);
+    assert.equal(await barrado("box-c3"), true);
+    // O admin desliga a exigência (config.json, sem reiniciar): ninguém mais é barrado.
+    m.cfg.exigirConta = false;
+    assert.equal(await barrado("box-c3"), false);
+  } finally { m.fim(); }
+});
+
+test("interruptores: o arquivo é relido quando muda, sem reiniciar o serviço; ausente ou quebrado, tudo desligado", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cg-vivo-"));
+  try {
+    const arq = path.join(dir, "config.json");
+    const ler = relay.arquivoVivo(arq, contasDeUsuarios.lerConfig);
+    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false });
+    writeFileSync(arq, JSON.stringify({ porta: 18780, contribuicao: true }));
+    assert.deepEqual(ler(), { contribuicao: true, exigirConta: false });
+    writeFileSync(arq, JSON.stringify({ porta: 18780, contribuicao: true, exigirConta: true, mais: 1 }));
+    assert.deepEqual(ler(), { contribuicao: true, exigirConta: true });
+    writeFileSync(arq, "{quebrado");
+    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false });
+    rmSync(arq);
+    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

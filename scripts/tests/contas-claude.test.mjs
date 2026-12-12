@@ -311,19 +311,19 @@ test("pareceDeslogado: login vencido que não renovou tira a conta da fila (10 n
 
 test("lerRodizio: só número, estado conhecido e percentual entram; o rótulo é refeito, nunca o texto que veio", () => {
   const r = contasClaude.lerRodizio([
-    { n: 1, rotulo: "dono@empresa.com", email: "dono@empresa.com", estado: "esgotada", sessao: { pct: 12.6, resets: 1_800_003_600 }, semanal: { pct: 250, resets: "amanhã" }, ate: 1_800_090_000, vistoEm: 1_800_000_000, atual: "sim" },
-    { n: 2, estado: "inventado", sessao: null, semanal: { pct: -3 }, atual: true },
+    { n: 1, rotulo: "dono@empresa.com", email: "dono@empresa.com", estado: "esgotada", sessao: { pct: 12.6, resets: 1_800_003_600 }, semanal: { pct: 250, resets: "amanhã" }, ate: 1_800_090_000, vistoEm: 1_800_000_000, atual: "sim", sua: "sim" },
+    { n: 2, estado: "inventado", sessao: null, semanal: { pct: -3 }, atual: true, sua: true, dono: "box-c3" },
     { n: 2, estado: "ok" }, { n: 0 }, { n: 1.5 }, { n: "3" }, null, "texto",
   ]);
   assert.deepEqual(r, [
-    { n: 1, rotulo: "Conta 1", estado: "esgotada", sessao: { pct: 13, resets: 1_800_003_600 }, semanal: { pct: 100, resets: null }, ate: 1_800_090_000, vistoEm: 1_800_000_000, atual: false },
-    { n: 2, rotulo: "Conta 2", estado: "desconhecida", sessao: null, semanal: { pct: 0, resets: null }, ate: null, vistoEm: null, atual: true },
-    { n: 3, rotulo: "Conta 3", estado: "desconhecida", sessao: null, semanal: null, ate: null, vistoEm: null, atual: false },
+    { n: 1, rotulo: "Conta 1", estado: "esgotada", sessao: { pct: 13, resets: 1_800_003_600 }, semanal: { pct: 100, resets: null }, ate: 1_800_090_000, vistoEm: 1_800_000_000, atual: false, sua: false },
+    { n: 2, rotulo: "Conta 2", estado: "desconhecida", sessao: null, semanal: { pct: 0, resets: null }, ate: null, vistoEm: null, atual: true, sua: true },
+    { n: 3, rotulo: "Conta 3", estado: "desconhecida", sessao: null, semanal: null, ate: null, vistoEm: null, atual: false, sua: false },
   ]);
   assert.doesNotMatch(JSON.stringify(r), /@/);
   assert.deepEqual(contasClaude.lerRodizio([]), []);
   for (const fora of [null, undefined, {}, "x", 3]) assert.equal(contasClaude.lerRodizio(fora), null);
-  assert.equal(contasClaude.lerRodizio(Array.from({ length: 40 }, (_, i) => ({ n: i + 1 }))).length, 12);
+  assert.equal(contasClaude.lerRodizio(Array.from({ length: 80 }, (_, i) => ({ n: i + 1 }))).length, 40, "o rodízio do root tem as contas do admin e as dos usuários");
 });
 
 test("atualizarRodizio: lê do intermediário com a chave do usuário, no máximo uma vez por minuto, e a falha não derruba nada", async () => {
@@ -361,4 +361,75 @@ test("atualizarRodizio: lê do intermediário com a chave do usuário, no máxim
   const n = pedidos.length; rmSync(arq);
   assert.equal(await reg.atualizarRodizio(dep), null); assert.equal(pedidos.length, n);
   rmSync(home, { recursive: true, force: true });
+});
+
+test("regras do rodízio: vêm com a lista e viajam na conta global; sem leitura, ninguém é exigido", async () => {
+  assert.deepEqual(contasClaude.lerRegrasDoRodizio(null), { aceitaContas: false, exige: false, emDia: true, suas: 0, cortesiaAte: null });
+  assert.deepEqual(contasClaude.lerRegrasDoRodizio({ aceitaContas: true, exige: true, emDia: false, suas: 1, cortesiaAte: "2026-12-18" }), { aceitaContas: true, exige: true, emDia: false, suas: 1, cortesiaAte: "2026-12-18" });
+  assert.deepEqual(contasClaude.lerRegrasDoRodizio({ aceitaContas: "sim", exige: 1, emDia: false, suas: -2, cortesiaAte: "<b>amanhã</b>" }), { aceitaContas: false, exige: false, emDia: true, suas: 0, cortesiaAte: null }, "só `true` liga; sem exigência, está em dia");
+  const { home, reg } = ambiente();
+  try {
+    const arq = path.join(home, ".local", "share", "meu-bot", "claude-global.json");
+    mkdirSync(path.dirname(arq), { recursive: true }); writeFileSync(arq, JSON.stringify({ url: "http://127.0.0.1:18780", chave: "B".repeat(40) }));
+    let agoraMs = 1_800_000_000_000;
+    let corpo = { contas: [{ n: 1, estado: "ok" }, { n: 2, estado: "bloqueada", sua: true }], aceitaContas: true, exige: true, emDia: false, suas: 1, cortesiaAte: null };
+    let pedidos = 0;
+    const dep = { agoraMs: () => agoraMs, fetch: async () => { pedidos++; if (corpo === null) throw new Error("ECONNREFUSED"); return { status: 200, json: async () => corpo }; } };
+    assert.equal(reg.regrasDoRodizio().exige, false, "antes da primeira leitura ninguém é barrado");
+    await reg.atualizarRodizio(dep);
+    assert.deepEqual(reg.regrasDoRodizio(), { aceitaContas: true, exige: true, emDia: false, suas: 1, cortesiaAte: null });
+    const g = reg.listar().contas[0];
+    assert.deepEqual(g.regras, reg.regrasDoRodizio()); assert.deepEqual(g.rodizio.map((c) => c.sua), [false, true]);
+    assert.equal(reg.listar().contas.find((c) => c.id === "padrao").regras, undefined);
+    // `forcar` relê na hora (depois de entregar a conta), sem esperar o minuto.
+    corpo = { ...corpo, contas: [{ n: 1, estado: "ok" }, { n: 2, estado: "ok", sua: true }], emDia: true };
+    await reg.atualizarRodizio(dep); assert.equal(pedidos, 1);
+    await reg.atualizarRodizio({ ...dep, forcar: true }); assert.equal(pedidos, 2);
+    assert.equal(reg.regrasDoRodizio().emDia, true);
+    // Sem conseguir ler por muito tempo, a exigência daqui some junto com a lista: quem barra de verdade é o intermediário.
+    corpo = { ...corpo, emDia: false }; agoraMs += 61_000; await reg.atualizarRodizio(dep);
+    assert.equal(reg.regrasDoRodizio().emDia, false);
+    corpo = null; agoraMs += 11 * 60_000; await reg.atualizarRodizio(dep);
+    assert.deepEqual(reg.regrasDoRodizio(), contasClaude.lerRegrasDoRodizio(null));
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test("entregar: manda o login da conta ao intermediário com a chave do usuário e, aceita, a conta sai daqui", async () => {
+  const { home, reg } = ambiente();
+  try {
+    const arq = path.join(home, ".local", "share", "meu-bot", "claude-global.json");
+    const nova = reg.criar("Minha conta");
+    const cred = { accessToken: "sk-ant-" + "a".repeat(40), refreshToken: "sk-ant-" + "b".repeat(40), expiresAt: 1, scopes: ["user:inference"] };
+    const pedidos = [];
+    let responder = async () => ({ status: 200, json: async () => ({ n: 7, de_novo: false }) });
+    const dep = { fetch: async (url, opts = {}) => { pedidos.push({ url, method: opts.method || "GET", auth: opts.headers.authorization, body: opts.body ? JSON.parse(opts.body) : null }); if (url.endsWith("/meu-bot/rodizio")) return { status: 200, json: async () => ({ contas: [{ n: 7, estado: "ok", sua: true }], aceitaContas: true, exige: true, emDia: true, suas: 1 }) }; return responder(); } };
+    const codigo = async (id) => { const r = await reg.entregar(id, dep); return r.ok ? "ok" : `${r.status} ${r.codigo}`; };
+    assert.equal(await codigo("c-00000000"), "404 conta");
+    assert.equal(await codigo("padrao"), "404 conta", "o login da máquina não vai para o rodízio por aqui");
+    assert.equal(await codigo(nova.id), "409 sem_global");
+    mkdirSync(path.dirname(arq), { recursive: true }); writeFileSync(arq, JSON.stringify({ url: "http://127.0.0.1:18780", chave: "B".repeat(40) }));
+    assert.equal(await codigo("global"), "404 conta");
+    assert.equal(await codigo(nova.id), "409 sem_login");
+    assert.equal(pedidos.length, 0, "sem login não há o que mandar");
+    writeFileSync(path.join(nova.home, ".credentials.json"), JSON.stringify({ claudeAiOauth: cred }));
+    // Recusada: o motivo do intermediário chega inteiro e a conta fica como estava.
+    responder = async () => ({ status: 422, json: async () => ({ erro: { codigo: "plano", mensagem: "esta conta não tem um plano pago" } }) });
+    assert.deepEqual(await reg.entregar(nova.id, dep), { ok: false, status: 422, codigo: "plano", mensagem: "esta conta não tem um plano pago" });
+    assert.ok(reg.conta(nova.id));
+    // Intermediário de antes disto responde 403 no formato da Anthropic: vira um aviso para o admin atualizar.
+    responder = async () => ({ status: 403, json: async () => ({ type: "error", error: { type: "permission_error", message: "o Claude Code Global só atende conversas" } }) });
+    assert.equal(await codigo(nova.id), "403 antigo");
+    responder = async () => { throw new Error("ECONNREFUSED"); };
+    assert.equal(await codigo(nova.id), "502 rede");
+    assert.ok(reg.conta(nova.id), "sem resposta a conta não sai daqui");
+    // Aceita: só o login viaja (nunca um caminho), a conta sai daqui e a lista do rodízio é relida na hora.
+    responder = async () => ({ status: 200, json: async () => ({ n: 7, de_novo: false }) });
+    pedidos.length = 0;
+    assert.deepEqual(await reg.entregar(nova.id, dep), { ok: true, n: 7 });
+    assert.deepEqual(pedidos[0], { url: "http://127.0.0.1:18780/meu-bot/rodizio/contas", method: "POST", auth: `Bearer ${"B".repeat(40)}`, body: { claudeAiOauth: cred } });
+    assert.equal(pedidos[1].url, "http://127.0.0.1:18780/meu-bot/rodizio");
+    assert.equal(reg.conta(nova.id), null);
+    assert.equal(existsSync(path.join(nova.home, ".credentials.json")), false, "o login não fica na pasta do usuário");
+    assert.deepEqual(reg.regrasDoRodizio(), { aceitaContas: true, exige: true, emDia: true, suas: 1, cortesiaAte: null });
+  } finally { rmSync(home, { recursive: true, force: true }); }
 });

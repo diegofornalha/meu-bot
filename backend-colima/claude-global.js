@@ -16,7 +16,11 @@
  * - Só passam os caminhos de mensagens. A API OAuth aceita mais coisa com o mesmo token (criar chave de API, por
  *   exemplo): um usuário não pode usar o intermediário para tirar uma credencial da conta do root.
  *
- * Arquivos (root, 700/600): /etc/meu-bot/claude-global/config.json ({porta}), chaves/<usuario> (a chave de cada um),
+ * - Contas de usuários: com `contribuicao` ligada, o usuário entrega ao rodízio a conta que acabou de logar, e ela
+ *   passa a atender todos; com `exigirConta`, quem precisa de conta e não tem uma válida não conversa (regras em
+ *   claude-global-contas.js; quem precisa vem do provisionador, em exigencia.json).
+ *
+ * Arquivos (root, 700/600): /etc/meu-bot/claude-global/config.json ({porta, contribuicao, exigirConta}), chaves/<usuario> (a chave de cada um),
  * uso.json (chamadas por usuário), uso-diario.json (tokens e peso por dia, usuário, conta do root e modelo; só
  * quantidades, nunca conteúdo: ver claude-global-uso.js). Sem dependências npm.
  */
@@ -28,6 +32,7 @@ const https = require('node:https');
 const path = require('node:path');
 const contasClaude = require('./contas-claude');
 const medicao = require('./claude-global-uso');
+const contasDeUsuarios = require('./claude-global-contas');
 
 const ETC = process.env.MEU_BOT_CLAUDE_GLOBAL_ETC || '/etc/meu-bot/claude-global';
 const CHAVES = path.join(ETC, 'chaves');
@@ -130,7 +135,8 @@ function gravarUso() {
 setInterval(gravarUso, 30_000).unref();
 
 // ---- contas do root e tokens ----
-const contas = contasClaude.abrir({ log: (m) => log(`contas: ${m}`) });
+// O teto é maior que o de um usuário comum: além das contas do admin, aqui ficam as que os usuários entregam.
+const contas = contasClaude.abrir({ log: (m) => log(`contas: ${m}`), maxContas: 40 });
 const credDe = (c) => path.join(c.home || ROOT_CLAUDE, '.credentials.json');
 const renovando = new Map(); // arquivo → Promise
 
@@ -270,6 +276,60 @@ function cabecalhosDeLimite(res, reset, agora) {
   });
 }
 
+// ---- contas de usuários no rodízio ----
+/** Um arquivo JSON relido só quando muda (o admin liga e desliga sem reiniciar o serviço, que cortaria as conversas). */
+function arquivoVivo(arq, ler) {
+  let carimbo; let valor = ler(null);
+  return () => {
+    let c = null; try { const st = fs.statSync(arq); c = `${st.mtimeMs}:${st.size}`; } catch (_) { c = null; }
+    if (c !== carimbo) { carimbo = c; valor = ler(c === null ? null : readJson(arq)); }
+    return valor;
+  };
+}
+const configViva = arquivoVivo(path.join(ETC, 'config.json'), contasDeUsuarios.lerConfig);
+const exigenciaViva = arquivoVivo(path.join(ETC, 'exigencia.json'), contasDeUsuarios.lerExigencia);
+const MAX_ENTREGA = 32 * 1024;
+const entregando = new Set();
+/** Um aviso por usuário a cada 10 min no log: quem está sem conta tenta de novo a cada mensagem. */
+const semContaEm = new Map();
+function anotarSemConta(usuario) {
+  const agora = Date.now();
+  if (agora - (semContaEm.get(usuario) || 0) < 10 * 60_000) return;
+  semContaEm.set(usuario, agora); log(`${usuario}: sem conta própria válida no rodízio; conversa recusada`);
+}
+/** O perfil da conta na Anthropic (de quem é, qual o plano). Token recusado é erro de login; o resto é da rede. */
+async function perfilDe(accessToken) {
+  const r = await fetch(`https://${UPSTREAM}/api/oauth/profile`, { headers: { authorization: `Bearer ${accessToken}`, 'anthropic-beta': 'oauth-2025-04-20', accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+  if (r.status === 401 || r.status === 403) throw erroDeLogin(`perfil recusado (${r.status})`);
+  if (!r.ok) throw new Error(`perfil: HTTP ${r.status}`);
+  return r.json();
+}
+/** Renova um login que ainda não está em disco (o que o usuário entregou); devolve as credenciais novas. */
+async function renovarCredenciais(cred) {
+  const r = await fetch(TOKEN_URL, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ grant_type: 'refresh_token', refresh_token: cred.refreshToken, client_id: CLIENT_ID, scope: (cred.scopes || []).join(' ') }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const corpo = await r.json().catch(() => ({}));
+  if (!r.ok || !corpo.access_token) { const e = new Error(`renovação recusada (${r.status})`); e.login = recusaDeLogin(r.status); throw e; }
+  const nova = { ...cred, accessToken: corpo.access_token };
+  if (corpo.refresh_token) nova.refreshToken = corpo.refresh_token;
+  if (corpo.expires_in) nova.expiresAt = Date.now() + corpo.expires_in * 1000;
+  if (corpo.refresh_token_expires_in) nova.refreshTokenExpiresAt = Date.now() + corpo.refresh_token_expires_in * 1000;
+  return nova;
+}
+/** Grava o login na pasta da conta (só o root lê) e, no .claude.json dela, de quem é: é de lá que o admin vê o e-mail. */
+function gravarConta(home, cred, perfil) {
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  writeJsonAtomico(path.join(home, '.credentials.json'), { claudeAiOauth: cred });
+  const arq = path.join(home, '.claude.json');
+  const doc = readJson(arq) || { hasCompletedOnboarding: true };
+  doc.oauthAccount = { ...(perfil.email !== null ? { emailAddress: perfil.email } : {}), accountUuid: perfil.uuid, ...(perfil.organizacao !== null ? { organizationUuid: perfil.organizacao } : {}) };
+  writeJsonAtomico(arq, doc);
+}
+const ENTREGA = { perfil: perfilDe, renovar: renovarCredenciais, gravar: gravarConta };
+
 // ---- o rodízio visto pelo usuário ----
 /** Onde o backend de cada usuário pergunta quais contas do root respondem por ele (o mesmo caminho que ele chama). */
 const { ROTA_RODIZIO } = contasClaude;
@@ -278,8 +338,8 @@ const ultimaContaDe = new Map();
 const ESTADOS_DO_RODIZIO = new Set(['ok', 'aviso', 'esgotada', 'bloqueada', 'desconhecida']);
 /**
  * O que o usuário pode saber das contas do root que respondem por ele: o número fixo ("Conta 1"), o estado e os
- * percentuais da sessão e da semana, e qual delas o atendeu por último. Nunca o e-mail, o id, nem o rótulo que o admin
- * escreveu (pode ter nome ou e-mail). Conta desligada do rodízio não aparece, e o número das outras não muda.
+ * percentuais da sessão e da semana, qual delas o atendeu por último e se foi ele quem a pôs no rodízio (`sua`). Nunca
+ * o e-mail, o id, o dono, nem o rótulo que o admin escreveu (pode ter nome ou e-mail). Conta desligada do rodízio não aparece, e o número das outras não muda.
  */
 function rodizioPara(usuario, cs = contas) {
   const int = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : null);
@@ -287,8 +347,8 @@ function rodizioPara(usuario, cs = contas) {
   const ultima = ultimaContaDe.get(usuario) || null;
   return cs.listar().contas.filter((c) => !c.global).map((c, i) => ({ c, n: Number.isInteger(c.numero) && c.numero >= 1 ? c.numero : i + 1 })).filter(({ c }) => c.ativa).map(({ c, n }) => {
     const u = c.uso || {};
-    return { n, rotulo: `Conta ${n}`, estado: !c.logada ? 'bloqueada' : ESTADOS_DO_RODIZIO.has(u.estado) ? u.estado : 'desconhecida', sessao: janela(u.sessao), semanal: janela(u.semanal), ate: int(u.ate), vistoEm: int(u.vistoEm), atual: c.id === ultima };
-  });
+    return { n, rotulo: `Conta ${n}`, estado: !c.logada ? 'bloqueada' : ESTADOS_DO_RODIZIO.has(u.estado) ? u.estado : 'desconhecida', sessao: janela(u.sessao), semanal: janela(u.semanal), ate: int(u.ate), vistoEm: int(u.vistoEm), atual: c.id === ultima, sua: typeof c.dono === 'string' && c.dono === usuario };
+  }).sort((a, b) => a.n - b.n); // pela ordem dos números: a conta que acabou de entrar não passa à frente da "Conta 1"
 }
 
 /**
@@ -359,14 +419,46 @@ function servir(porta, dep = {}) {
     if (req.method === 'GET' && req.url === '/saude') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true}'); }
     const usuario = usuarioDaChave(req);
     if (!usuario) return erro(res, 401, 'authentication_error', 'chave do Claude Code Global inválida: o admin precisa ligar o global para este usuário');
-    // As contas do rodízio, para a tela do usuário: só posição, estado e percentuais (rodizioPara).
+    const cs = dep.contas || contas; const cfg = dep.config || configViva; const exg = dep.exigencia || exigenciaViva;
+    // As contas do rodízio, para a tela do usuário: só número, estado e percentuais (rodizioPara), e a situação dele.
     if (req.method === 'GET' && req.url === ROTA_RODIZIO) {
       let corpo;
-      try { corpo = JSON.stringify({ contas: rodizioPara(usuario, dep.contas || contas) }); } catch (e) { log(`${usuario}: rodízio: ${e.message}`); return erro(res, 500, 'api_error', 'o Claude Code Global não conseguiu ler as contas'); }
+      try {
+        const s = contasDeUsuarios.situacaoDe(usuario, cs.listar().contas, cfg(), exg());
+        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte });
+      } catch (e) { log(`${usuario}: rodízio: ${e.message}`); return erro(res, 500, 'api_error', 'o Claude Code Global não conseguiu ler as contas'); }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(corpo);
     }
+    // A conta que o usuário acabou de logar entra no rodízio (claude-global-contas.js). Uma entrega por vez por usuário.
+    if (req.method === 'POST' && req.url === contasDeUsuarios.ROTA_CONTAS) {
+      const responder = (status, corpo) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(corpo)); };
+      if (entregando.has(usuario)) return responder(429, { erro: { codigo: 'ocupado', mensagem: 'já há uma entrega sua em andamento; aguarde' } });
+      entregando.add(usuario);
+      const pedacos = []; let n = 0; let demais = false; let chegou = false;
+      req.on('data', (d) => { n += d.length; if (n > MAX_ENTREGA) { demais = true; return; } pedacos.push(d); });
+      // Pedido que caiu antes de chegar inteiro não deixa o usuário preso em "entrega em andamento".
+      req.on('close', () => { if (!chegou) entregando.delete(usuario); });
+      req.on('end', () => {
+        chegou = true;
+        let corpo = null;
+        if (!demais) { try { corpo = JSON.parse(Buffer.concat(pedacos).toString('utf8')); } catch (_) { corpo = null; } }
+        contasDeUsuarios.receber({ usuario, corpo, cs, config: cfg(), dep: dep.entrega || ENTREGA })
+          .then((r) => { log(`${usuario}: entrega de conta → ${r.status}${r.status === 200 ? ` (Conta ${r.corpo.n}${r.corpo.de_novo ? ', de novo' : ''})` : ` (${r.corpo.erro.codigo})`}`); responder(r.status, r.corpo); })
+          .catch((e) => { log(`${usuario}: entrega de conta: ${e.message}`); responder(500, { erro: { codigo: 'erro', mensagem: 'o Claude Code Global não conseguiu receber a conta' } }); })
+          .finally(() => entregando.delete(usuario));
+      });
+      return undefined;
+    }
     if (!PERMITIDO.some((re) => re.test(req.url))) { log(`${usuario}: recusado ${req.method} ${req.url}`); return erro(res, 403, 'permission_error', 'o Claude Code Global só atende conversas'); }
+    // Quem precisa ter conta no rodízio e não tem uma válida não conversa: o app dele mostra o login.
+    try {
+      const regra = cfg().exigirConta ? exg().get(usuario) : undefined;
+      if (regra && regra.exige && !contasDeUsuarios.situacaoDe(usuario, cs.listar().contas, cfg(), exg()).emDia) {
+        req.resume(); anotarSemConta(usuario);
+        return erro(res, 403, 'permission_error', contasDeUsuarios.MSG_SEM_CONTA);
+      }
+    } catch (e) { log(`${usuario}: exigência: ${e.message}`); /* na dúvida, atende: ninguém fica sem o rodízio por um erro daqui */ }
     const partes = []; let tam = 0;
     req.on('data', (d) => { tam += d.length; if (tam > MAX_CORPO) { req.destroy(); return; } partes.push(d); });
     req.on('end', () => {
@@ -386,4 +478,4 @@ if (require.main === module) {
   for (const sinal of ['SIGTERM', 'SIGINT']) process.on(sinal, () => { gravarUso(); process.exit(0); });
 }
 
-module.exports = { rodizioPara, ROTA_RODIZIO, ultimaContaDe, usoDiario: () => diario, gravarUso, ehConversa, servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };
+module.exports = { rodizioPara, ROTA_RODIZIO, ultimaContaDe, gravarConta, arquivoVivo, usoDiario: () => diario, gravarUso, ehConversa, servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };
