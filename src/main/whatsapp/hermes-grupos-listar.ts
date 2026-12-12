@@ -10,6 +10,7 @@
  * Saída: `GRUPOS=<n>` e `RC=0` quando deu certo; `ERRO=<motivo>` quando não.
  */
 import { HERMES_PATH_SH, HERMES_RESTART_SH } from "./whatsapp-hermes-core";
+import { HERMES_UAZAPI_RECUSA_LISTAGEM_SH } from "./whatsapp-hermes-uazapi";
 
 /** O node que conecta e grava o cache; argv: pasta da sessão, arquivo do cache. Sem template strings (vive num template do TS). */
 const LISTAR_JS = `'use strict';
@@ -63,6 +64,7 @@ const logger = pino ? pino({ level: 'silent' }) : silent;
  * ao mesmo tempo. Nunca sai com código != 0 por conta do SSH: o resultado vai nas linhas GRUPOS=/ERRO=/RC=.
  */
 export const HERMES_GRUPOS_LISTAR_SH = `${HERMES_PATH_SH}
+${HERMES_UAZAPI_RECUSA_LISTAGEM_SH}
 R=$(hermes_version | sed -n "s/^Install directory: //p"); [ -n "$R" ] || R=$HOME/.local/lib/node_modules/hermes-agent/runtime/hermes-agent
 B="$R/scripts/whatsapp-bridge"
 [ -d "$B/node_modules/@whiskeysockets/baileys" ] || { echo "ERRO=não achei o bridge do WhatsApp do Hermes (com o Baileys) em $B"; exit 0; }

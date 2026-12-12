@@ -21,6 +21,7 @@ import { kvOf, kvTrimOf } from "./whatsapp-kv";
 import { CHATS_VALIDADE_MS, GROUPS_VALIDADE_MS, STATUS_VALIDADE_MS, alvoByHost, alvoDoScript, chatsCache, esquecerWhatsapp, execHostDe, gatewayByHost, groupsCache, namesOf, statusCache, whatsappAlvoDe, whatsappPausaModoOf } from "./whatsapp-estado";
 import { MOTORES, motorDe, motorPorNome, type MotorWhatsapp } from "./whatsapp-motor";
 import { pairingInProgress } from "./whatsapp-pair";
+import { UAZAPI_SEM_LOGOUT } from "./whatsapp-hermes-uazapi";
 
 // O que o resto do app importa daqui (IPC, admin, licença, objetivo, CRM…): o executor e os miúdos dos motores.
 export { runSsh, scpPara } from "./whatsapp-ssh";
@@ -63,7 +64,7 @@ async function lerStatusCompleto(host: string): Promise<WhatsappStatus> {
   // Hermes: ouvir e responder em áudio moram no config.yaml dele (hermes-audio.ts); uma leitura a mais, só com o WhatsApp pronto.
   const audio = st.gateway === "hermes" && st.ready ? await hermesAudioStatus(host) : null;
   const proprio = st.alvo?.proprio !== false;
-  return { ...st, ...(audio === null ? {} : { audioIn: audio.audioIn, audioOut: audio.audioOut, ...(audio.audioSoAudio !== undefined ? { audioSoAudio: audio.audioSoAudio } : {}), ...(audio.audioVoice !== undefined ? { audioVoice: audio.audioVoice } : {}), ...(audio.audioMaquina !== undefined ? { audioMaquina: audio.audioMaquina } : {}), ...(audio.audioDesligado !== undefined ? { audioDesligado: audio.audioDesligado } : {}) }), capacidades: capacidadesDe(st.gateway, st.ready, st.connected, { pausaModo: whatsappPausaModoOf(host), proprio }) };
+  return { ...st, ...(audio === null ? {} : { audioIn: audio.audioIn, audioOut: audio.audioOut, ...(audio.audioSoAudio !== undefined ? { audioSoAudio: audio.audioSoAudio } : {}), ...(audio.audioVoice !== undefined ? { audioVoice: audio.audioVoice } : {}), ...(audio.audioMaquina !== undefined ? { audioMaquina: audio.audioMaquina } : {}), ...(audio.audioDesligado !== undefined ? { audioDesligado: audio.audioDesligado } : {}) }), capacidades: capacidadesDe(st.gateway, st.ready, st.connected, { pausaModo: whatsappPausaModoOf(host), proprio, provedor: st.provedor ?? null }) };
 }
 /**
  * A máquina tem um alvo gravado (conta nomeada ou gateway de outro usuário): o ramo do OpenClaw que rodou no alias dela
@@ -382,6 +383,8 @@ ${porMotor((m) => m.logoutSh, "echo OUT=none")}
   const r = await runSsh(porAlvo ? execHostDe(host) : host, script, 90_000);
   const out = /OUT=(\w+)/.exec(r.stdout)?.[1];
   if (out === "none") throw new Error("não achei WhatsApp configurado nesta máquina");
+  // Hermes com a UAZAPI: o script não tocou em nada (a sessão do número vive na instância de lá).
+  if (out === "uazapi") throw new Error(UAZAPI_SEM_LOGOUT);
   if (out === "still" || out === undefined) throw new Error(`não consegui desconectar${r.stderr.trim() !== "" ? `: ${ultimaLinha(r.stderr)}` : ""}`);
   log(`[whatsapp] desconectado em ${host} (${out})`);
 }

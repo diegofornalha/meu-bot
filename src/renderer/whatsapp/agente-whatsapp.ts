@@ -600,7 +600,7 @@ export function paintWhatsapp(): void {
   // Ponto verde conectado; cinza no resto (limpo: vermelho só assusta, e o clique já leva à solução).
   waLine.className = `wa-line ${st.connected ? "on" : ""}`;
   const who = st.number !== null ? fmtPhone(st.number) : "sem número";
-  const via = st.gateway === "openclaw" ? "WhatsApp (OpenClaw)" : st.gateway === "hermes" ? "WhatsApp (Hermes)" : st.gateway === "picoclaw" ? "WhatsApp (PicoClaw)" : "WhatsApp";
+  const via = st.gateway === "openclaw" ? "WhatsApp (OpenClaw)" : st.gateway === "hermes" ? (st.provedor === "uazapi" ? "WhatsApp (Hermes · UAZAPI)" : "WhatsApp (Hermes)") : st.gateway === "picoclaw" ? "WhatsApp (PicoClaw)" : "WhatsApp";
   paintWaAgente();
   if (!st.ready) {
     waLine.replaceChildren(el("span", "dot"), el("span", "", `${via} · sem configurar`));
@@ -621,11 +621,13 @@ export function paintWhatsapp(): void {
   // Conectado: só o número. Desconectado: nada (o QR e a linha de progresso dizem o resto). A ficha técnica fica no title.
   // O que o app consertou sozinho na consulta (gateway em porta própria) aparece uma vez, aqui, para a pessoa saber.
   // Conectado e o agente sem conseguir responder (provedor sem créditos, login recusado): dizer aqui, antes do primeiro "oi".
-  waStatusEl.textContent = [st.connected ? `Conectado como ${who}.` : "", st.repaired !== undefined ? `✓ Consertado sozinho: ${st.repaired}.` : "", st.connected && st.agenteParado !== undefined ? agenteParadoTexto(st.agenteParado) : ""].filter((l) => l !== "").join("\n");
+  // Pela UAZAPI o app não conecta nem desconecta o número (não há QR nem "Desconectar"): desconectado, a ficha diz onde resolver.
+  const semQr = !st.capacidades.parear;
+  waStatusEl.textContent = [st.connected ? `Conectado como ${who}.` : semQr && !verificando ? `${st.detail.charAt(0).toUpperCase()}${st.detail.slice(1)}.` : "", st.repaired !== undefined ? `✓ Consertado sozinho: ${st.repaired}.` : "", st.connected && st.agenteParado !== undefined ? agenteParadoTexto(st.agenteParado) : ""].filter((l) => l !== "").join("\n");
   waStatusEl.title = st.agent;
-  waPairBtn.hidden = st.connected || waPairing;
+  waPairBtn.hidden = st.connected || waPairing || semQr;
   waPairBtn.textContent = st.number === null ? "Gerar QR" : "Tentar reconectar e gerar QR";
-  waResetBtn.hidden = waPairing || st.number === null;
+  waResetBtn.hidden = waPairing || st.number === null || semQr;
   ctx.paintGuide();
   waCloseBtn.textContent = waConnected && !waSuccess.hidden ? "Concluído" : waPairing ? "Cancelar" : "Fechar";
   waCloseBtn.classList.toggle("btn-done", waConnected && !waSuccess.hidden);

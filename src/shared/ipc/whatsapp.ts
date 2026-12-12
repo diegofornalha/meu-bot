@@ -16,6 +16,7 @@ export const TYPING_MODES: readonly TypingMode[] = ["instant", "never", "thinkin
 /** O que a tela oferece: mostrar sempre ou nunca (os outros modos ficam para quem edita a configuração à mão). */
 export type TypingChoice = "instant" | "never";
 export interface WhatsappCapacidades {
+  /** O app conecta o número por QR e o desconecta (falso sem agente pronto e no Hermes com a UAZAPI, onde o número é conectado no painel dela). */
   parear: boolean; listarConversas: boolean; lerConversa: boolean; limparHistorico: boolean;
   /** O gateway do WhatsApp é desta própria conta da máquina (o app pode instalá-lo, religá-lo, pôr a guarda). Com gateway compartilhado, não. */
   gatewayProprio: boolean;
@@ -36,6 +37,11 @@ export interface WhatsappCapacidades {
   /** Aplicar "quem o agente responde" reinicia o gateway do WhatsApp da máquina (alguns segundos fora do ar). */
   politicaReinicia: boolean;
 }
+/**
+ * Quem entrega o WhatsApp ao Hermes no lugar do bridge nativo dele (Baileys, pareado por QR na máquina). `uazapi`: a
+ * ponte da UAZAPI (uazapi.dev); o número vive na instância de lá, não numa sessão da máquina.
+ */
+export type WhatsappProvedor = "uazapi";
 export interface WhatsappStatus {
   /** O que esta máquina sabe fazer; a tela decide por aqui, nunca pelo nome do gateway. */
   capacidades: WhatsappCapacidades;
@@ -90,6 +96,8 @@ export interface WhatsappStatus {
   hermesCli?: boolean;
   /** Quem manda no agente: o dono gravado na máquina (whatsapp-lista.json › dono) ou o próprio número pareado (`souEu`). Ausente sem número. */
   dono?: { numero: string; nome: string | null; souEu: boolean };
+  /** Hermes: o WhatsApp é entregue por um provedor (UAZAPI) em vez do bridge nativo. Ausente = o bridge nativo, ou outro agente. */
+  provedor?: WhatsappProvedor;
   /** Onde vive o WhatsApp desta máquina (OpenClaw): conta e agente no gateway, e de quem é o gateway. Ausente = o padrão (próprio). */
   alvo?: WhatsappAlvoResolvido;
   /** OpenClaw: o WhatsApp pode estar conectado, mas o agente não responde (todos os provedores do modelo suspensos). Ausente = respondendo, ou não se sabe. */
