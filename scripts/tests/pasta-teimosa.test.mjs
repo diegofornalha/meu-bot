@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 
-const { apagarPasta, moverPasta, soltarSomenteLeitura } = createRequire(import.meta.url)("../../dist/main/modulos/pasta-teimosa.js");
+const { apagarPasta, moverPasta, soltarSomenteLeitura, trocarPasta } = createRequire(import.meta.url)("../../dist/main/modulos/pasta-teimosa.js");
 const semEspera = { esperar: async () => {} };
 const eperm = (caminho) => Object.assign(new Error(`EPERM, Permission denied: '${caminho}'`), { code: "EPERM" });
 
@@ -50,10 +50,34 @@ test("mover: o antivírus segura a pasta por instantes, e a troca sai na tentati
   await assert.rejects(moverPasta("/m/a", "/m/b", f, { tentativas: 2, ...semEspera }), /EBUSY/);
 });
 
+test("trocar: a cópia antiga só some depois de a nova entrar; recusada a troca, a antiga volta ao lugar", async () => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), "pasta-teimosa-"));
+  const destino = path.join(raiz, "produto"), nova = path.join(raiz, "produto.baixando"), antiga = path.join(raiz, "produto.antiga");
+  const criar = (p, conteudo) => { fs.mkdirSync(p, { recursive: true }); fs.writeFileSync(path.join(p, "modulos.json"), conteudo); };
+  const ler = (p) => fs.readFileSync(path.join(p, "modulos.json"), "utf8");
+  try {
+    // Primeira vez: não há cópia antiga, e não se espera por um ENOENT.
+    criar(nova, "v1");
+    await trocarPasta(nova, destino, fs, { esperar: async () => { throw new Error("não devia esperar"); } });
+    assert.equal(ler(destino), "v1"); assert.equal(fs.existsSync(nova), false); assert.equal(fs.existsSync(antiga), false);
+    // Atualização, com a sobra de uma .antiga de outra vez no caminho.
+    criar(nova, "v2"); criar(antiga, "sobra");
+    await trocarPasta(nova, destino, fs, semEspera);
+    assert.equal(ler(destino), "v2"); assert.equal(fs.existsSync(antiga), false);
+    // O antivírus segura a .baixando até o fim: a troca falha, e a cópia que estava continua no lugar.
+    criar(nova, "v3");
+    const preso = { ...fs, renameSync: (de, para) => { if (de === nova) throw Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" }); fs.renameSync(de, para); } };
+    await assert.rejects(trocarPasta(nova, destino, preso, { tentativas: 3, ...semEspera }), /EPERM/);
+    assert.equal(ler(destino), "v2", "a pessoa segue com os módulos que já tinha");
+    assert.equal(fs.existsSync(antiga), false); assert.equal(ler(nova), "v3");
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});
+
 test("baixar os módulos usa a teimosia, e a recusa do disco não vira 'sem acesso ao repositório'", () => {
   const fonte = fs.readFileSync(new URL("../../src/main/modulos/modulos.ts", import.meta.url), "utf8");
   const baixar = fonte.slice(fonte.indexOf("async function baixar("), fonte.indexOf("const emCurso"));
   assert.ok(!/fs\.(rmSync|renameSync)\(/.test(baixar), "nada de rmSync ou renameSync direto no download");
   assert.match(baixar, /const resultado = falhaLocal !== null \? "erro" : lerResultado\(saida\);/);
+  assert.match(baixar, /await trocarPasta\(nova, pasta\)/, "a troca guarda a cópia antiga até a nova entrar");
   assert.match(baixar, /await apagarPasta\(nova\)\.catch\(\(\) => undefined\);/, "a sobra não esconde o resultado");
 });

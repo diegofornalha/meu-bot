@@ -25,7 +25,7 @@ import { fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, orig
 import { ensureForwardExtra } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
-import { apagarPasta, moverPasta } from "./pasta-teimosa";
+import { apagarPasta, trocarPasta } from "./pasta-teimosa";
 import { type SaidaGit, ambienteGit, appTemModulos, cloneArgs, commitArgs, estadoDepois, lerResultado, montarFonte, parseFonteGravada, produtosDeModulos, pullArgs, repoEfetivo, repoPadrao } from "./modulos-fonte-core";
 
 /** Onde o app guarda os repositórios de módulos baixados: uma pasta por produto e, ao lado, o <produto>.json da origem. */
@@ -103,7 +103,8 @@ async function baixar(produto: string): Promise<FonteModulos> {
       try { lerManifesto(nova, produto); manifestoOk = true; }
       catch (e) { saida = { code: 1, stdout: "", stderr: `o repositório não tem um modulos.json válido (${e instanceof Error ? e.message : String(e)})` }; }
       if (manifestoOk) {
-        try { await apagarPasta(pasta); await moverPasta(nova, pasta); } catch (e) { falhaLocal = recusa("trocar", e); }
+        // A cópia que estava só é apagada depois de a nova entrar; se a troca falhar, ela volta ao lugar.
+        try { await trocarPasta(nova, pasta); } catch (e) { falhaLocal = recusa("trocar", e); }
       }
     }
     // A sobra não esconde o resultado: se não der para apagar agora, a próxima tentativa apaga antes de clonar.
