@@ -28,7 +28,6 @@ import { sshMuxArgs } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { caps } from "../app/variant";
 import { ganchoAoFechar, ganchoAoNavegar, ganchosDaSessao } from "./nav-ganchos";
-import { ligarMidia } from "./nav-midia";
 
 const PART_PREFIX = "persist:navegador-";
 const sanit = (host: string): string => host.replace(/[^A-Za-z0-9_-]/g, "_");
@@ -488,11 +487,7 @@ async function rodarAoChegar(wc: WebContents, host: string): Promise<void> {
 
 // Cada <webview> anexado a uma janela que abriu o navegador: popups viram aba interna; Cmd+… volta ao app.
 // Registrado pelo main.ts no boot (não no import: os testes puros carregam módulos do main sem Electron).
-export function installBrowserHooks(): void {
-  app.on("browser-window-created", onWindowCreated);
-  // Botão ⬇ da barra: o vídeo e o áudio que as abas carregam (nav-midia.ts); a lista vai às janelas da máquina.
-  ligarMidia((host, wcId, itens) => { paraJanelasDe(host, (win) => { win.webContents.send("browser:midia", { wcId, itens }); }); });
-}
+export function installBrowserHooks(): void { app.on("browser-window-created", onWindowCreated); }
 /** As janelas abertas na máquina `host` (quem publica algo do Navegador dela passa por aqui). */
 export function paraJanelasDe(host: string, f: (win: BrowserWindow) => void): void {
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && windowHosts.get(win.id) === host) f(win);

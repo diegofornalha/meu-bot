@@ -14,7 +14,7 @@ import type { SuporteRemotoEstado } from "../suporte-remoto";
 import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca";
 import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
-import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavMidia, NavWhatsappInfo, NavWorkspaces } from "./navegador";
+import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWhatsappInfo, NavWorkspaces } from "./navegador";
 import type { RecursoEvento, RecursoInfo } from "./recurso";
 import type { MotorNovoUsuario, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
 import type { TypingChoice, WaMarkPatch, WhatsappAlvo, WhatsappArchive, WhatsappChat, WhatsappEvent, WhatsappGroupAgent, WhatsappGroupArchive, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappGroups, WhatsappMenuAction, WhatsappAgente, WhatsappReplyChoice, WhatsappStatus, WhatsappSugestaoPedido, WhatsappSugestoes, WhatsappThreadMessage } from "./whatsapp";
@@ -131,7 +131,6 @@ export interface MainEvents {
   "browser:favorites": NavFavorito[];
   "browser:workspaces": NavWorkspaces;
   /** Navegador: a mídia que uma aba carregou mudou (apareceu, sumiu ao navegar, ou o download dela andou). */
-  "browser:midia": { wcId: number; itens: NavMidia[] };
   /** A lista dos recursos mudou (alguém ligou ou desligou um): a janela monta ou desmonta a página dele. */
   "recursos:mudou": RecursoInfo[];
   /** O `publicar` de um recurso, para as janelas da máquina. */
@@ -449,13 +448,6 @@ export interface MeuBotClientApi {
   browserFavoriteRemove(id: string): Promise<NavFavorito[]>;
   /** Grava os espaços de trabalho desta máquina (o main valida e devolve o que ficou). */
   browserWorkspacesSet(w: NavWorkspaces): Promise<NavWorkspaces>;
-  /** Botão ⬇ do Navegador: a mídia de cada aba desta máquina (wcId → lista); as mudanças chegam por `browser:midia`. */
-  browserMidiaLista(): Promise<Record<number, NavMidia[]>>;
-  /** Baixa a mídia para a pasta Downloads deste Mac; o andamento chega pela lista. Recusa com o motivo (DRM, ao vivo). */
-  browserMidiaBaixar(wcId: number, id: string): Promise<void>;
-  browserMidiaCancelar(wcId: number, id: string): Promise<void>;
-  /** Mostra no Finder o arquivo que o download gravou. */
-  browserMidiaMostrar(wcId: number, id: string): Promise<void>;
   guardaInstalled(): Promise<boolean | null>;
   /** Navegador do agente na máquina (MCP + regra): instalado? e instalar (progresso em navegador:progress). */
   navegadorInstalled(): Promise<boolean | null>;

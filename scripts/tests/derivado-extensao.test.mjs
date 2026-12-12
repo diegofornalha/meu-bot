@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const req = createRequire(import.meta.url);
@@ -16,7 +16,7 @@ const { NOME_DE_CANAL_RE, PARTICAO_DE_EXTENSAO_RE, ERRO_SEM_EXTENSAO, ERRO_EXTEN
 const { CLIENT_CHANNELS, SHARED_CHANNELS, ADMIN_CHANNELS } = req("../../dist/main/ipc/ipc-policy.js");
 const { PAGINAS_APP } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
 const { ABAS_FIXAVEIS } = req("../../dist/main/app/settings-normalize.js");
-const { compilarCodigo, conferirCodigo, destinosDoCodigo, importProibido, limparCodigo, LADOS } = await import("../derivado-codigo.mjs");
+const { baseDaTemporaria, compilarCodigo, conferirCodigo, destinosDoCodigo, importProibido, limparCodigo, LADOS } = await import("../derivado-codigo.mjs");
 const { derivadoFromArgv } = await import("../produtos.mjs");
 
 const RAIZ = fileURLToPath(new URL("../../", import.meta.url));
@@ -430,4 +430,11 @@ test("encerrarDoRetorno: acha o encerrar do que o ativar devolveu (ligado ao obj
   assert.equal(typeof f, "function");
   f(); assert.equal(parou, 2, "chamado com o this do objeto devolvido");
   for (const sem of [undefined, null, 7, "x", {}, { encerrar: "não é função" }, []]) assert.equal(encerrarDoRetorno(sem), null);
+});
+
+test("pasta temporária da compilação: a do sistema, ou ao lado do checkout quando ela está noutra unidade (CI do Windows)", () => {
+  assert.equal(baseDaTemporaria("/Users/ana/meu-bot", "/private/var/folders/x/T", posix), "/private/var/folders/x/T");
+  assert.equal(baseDaTemporaria("C:\\Users\\ana\\meu-bot", "c:\\Users\\ana\\AppData\\Local\\Temp", win32), "c:\\Users\\ana\\AppData\\Local\\Temp", "a letra da unidade não diferencia maiúsculas");
+  // O caso do CI: o tsc recusa (TS6059) um contrato em D: com a cópia do código em C:, porque não há raiz que cubra os dois.
+  assert.equal(baseDaTemporaria("D:\\a\\meu-bot\\meu-bot", "C:\\Users\\RUNNER~1\\AppData\\Local\\Temp", win32), "D:\\a\\meu-bot", "ao lado do checkout, não dentro: o node_modules do core fica fora do alcance");
 });

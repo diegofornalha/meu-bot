@@ -17,7 +17,7 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, parse, posix, relative, resolve, sep } from "node:path";
+import path, { dirname, join, parse, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -150,6 +150,17 @@ function arquivosDe(dir, sufixo, base = dir) {
   return achados;
 }
 
+/**
+ * Onde nasce a pasta temporária da compilação: a do sistema, ou a pasta ao lado do checkout quando a do sistema está
+ * noutra unidade (no CI do Windows o checkout fica em D: e a temporária em C:). O tsc pede uma raiz de fontes que
+ * cubra a cópia do código e o contrato do core, e duas unidades não têm raiz em comum (TS6059). Ao lado do checkout,
+ * e não dentro dele: lá o node_modules do core ficaria ao alcance do código compilado.
+ */
+export function baseDaTemporaria(raiz, tmp, p = path) {
+  const unidade = (d) => p.parse(p.resolve(d)).root.toLowerCase();
+  return unidade(tmp) === unidade(raiz) ? tmp : p.dirname(p.resolve(raiz));
+}
+
 /** Roda o tsc do core com o tsconfig dado, de dentro da pasta dele (os erros saem com o caminho a partir dela); devolve a saída quando falha, null quando passa. */
 function tsc(raiz, projeto) {
   const r = spawnSync(join(raiz, "node_modules", ".bin", "tsc"), ["-p", projeto], { cwd: dirname(projeto), encoding: "utf8", shell: process.platform === "win32" });
@@ -165,7 +176,7 @@ function tsc(raiz, projeto) {
  * Como: os `.ts` de `codigo/` são COPIADOS para uma pasta temporária e compilados lá, uma vez por lado, com as mesmas
  * opções de rigor do core (tsconfig.base.json). Cada lado parte do seu arquivo de entrada (`main.ts`, `pagina.ts`) e
  * leva junto só o que ele importa: um arquivo usado pelos dois lados é compilado duas vezes, uma em cada formato, e um
- * que ninguém importa não vai para o app. Na pasta temporária não há package.json nem node_modules por perto, então
+ * que ninguém importa não vai para o app. Na pasta temporária (`baseDaTemporaria`) não há package.json nem node_modules por perto, então
  * nada do repositório do derivado muda o formato do módulo nem resolve um pacote. O nome do contrato
  * (`meu-bot/extensao-main`, `meu-bot/extensao-pagina`) resolve, por `paths`, para o arquivo de tipos do core. Um
  * arquivo de conferência ao lado amarra o `ativar`/`montar` exportado à assinatura do contrato.
@@ -174,7 +185,7 @@ export function compilarCodigo({ pasta, destinos = destinosDoCodigo(), raiz = RA
   const recusa = dono === "derivado" ? conferirCodigo(pasta, true).erro ?? null : !temPastaDeCodigo(pasta) ? `falta a pasta ${CODIGO}/ (com ${lados.main.fonte} e ${lados.renderer.fonte})` : recusaDaPastaDeCodigo(pasta, { lados, dono });
   if (recusa !== null) throw new Error(recusa);
   const fontes = arquivosDe(join(pasta, CODIGO), ".ts");
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), `meu-bot-${dono}-codigo-`)));
+  const tmp = realpathSync(mkdtempSync(join(baseDaTemporaria(raiz, realpathSync(tmpdir())), `meu-bot-${dono}-codigo-`)));
   try {
     for (const [lado, l] of Object.entries(lados)) {
       const base = join(tmp, lado);

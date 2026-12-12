@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "id": "baixar-midia",
+    "repo": "https://github.com/diegofornalha/meu-bot-recurso-baixar-midia",
+    "commit": "e70bf4db092bfa193eace3eedfd5b903593af475"
+  }
+]
