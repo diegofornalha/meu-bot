@@ -110,9 +110,14 @@ export function caseiro(host) {
   return a === 127 || a === 10 || a === 0 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
 }
 
+/**
+ * Depois que o arquivo de saída começa a abrir, o resultado só volta quando ele fecha: o `baixar` apaga o .parcial ao
+ * receber o erro, e um arquivo que ainda estivesse abrindo nasceria depois disso, órfão. O primeiro motivo é o que vale.
+ */
 function buscar(url, tmp, { limite, saltos, espera }) {
   return new Promise((resolve, reject) => {
     const mod = url.startsWith('https:') ? https : http;
+    let falhar = reject;   // antes da resposta não há arquivo: o erro volta direto
     const req = mod.get(url, { headers: { 'user-agent': 'meu-bot' } }, (res) => {
       const { statusCode = 0, headers } = res;
       if ([301, 302, 303, 307, 308].includes(statusCode) && typeof headers.location === 'string') {
@@ -127,17 +132,27 @@ function buscar(url, tmp, { limite, saltos, espera }) {
       if (statusCode !== 200) { res.resume(); return reject(new Error(`o servidor respondeu ${statusCode}`)); }
       const tamanho = Number(headers['content-length'] ?? 0);
       if (tamanho > limite) { res.resume(); return reject(new Error(`o arquivo tem ${Math.round(tamanho / 1e6)} MB, acima do limite`)); }
-      let bytes = 0;
+      let bytes = 0, falha = null, gravou = false;
       const saida = fs.createWriteStream(tmp, { flags: 'wx' });   // 'wx': não escreve por cima de um .parcial nem segue link
-      res.on('data', (c) => { bytes += c.length; if (bytes > limite) { reject(new Error('o arquivo passou do limite de tamanho')); res.destroy(); saida.destroy(); } });   // o motivo primeiro: destruir a resposta dispara 'aborted' na hora
+      const parar = (e) => { falha ??= e; res.destroy(); saida.destroy(); };
+      falhar = parar;
+      res.on('data', (c) => { bytes += c.length; if (bytes > limite) parar(new Error('o arquivo passou do limite de tamanho')); });
       res.pipe(saida);
       // a queda da conexão não passa pelo pipe: sem isto, 'finish' nunca vem e a ferramenta fica pendurada
-      res.on('error', reject);
-      res.on('aborted', () => { saida.destroy(); reject(new Error('a conexão caiu no meio do download')); });
-      saida.on('error', (e) => { if (e.code !== 'EEXIST') return reject(e); const x = new Error(`já há um download em andamento para ${tmp}`); x.deOutro = true; reject(x); });
-      saida.on('finish', () => resolve({ bytes, tipo: String(headers['content-type'] ?? '') }));
+      res.on('error', parar);
+      res.on('aborted', () => parar(new Error('a conexão caiu no meio do download')));
+      saida.on('error', (e) => {
+        if (e.code !== 'EEXIST') return parar(e);
+        const x = new Error(`já há um download em andamento para ${tmp}`); x.deOutro = true; parar(x);
+      });
+      saida.on('finish', () => { gravou = true; });
+      saida.on('close', () => {
+        if (falha !== null) reject(falha);
+        else if (gravou) resolve({ bytes, tipo: String(headers['content-type'] ?? '') });
+        else reject(new Error('a conexão caiu no meio do download'));
+      });
     });
-    req.setTimeout(espera, () => { req.destroy(new Error('o servidor demorou demais')); });
-    req.on('error', reject);
+    req.setTimeout(espera, () => { const e = new Error('o servidor demorou demais'); falhar(e); req.destroy(e); });
+    req.on('error', (e) => falhar(e));
   });
 }

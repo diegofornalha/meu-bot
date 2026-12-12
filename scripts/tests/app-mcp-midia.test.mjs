@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { LISTAR, baixar, baixavel, caseiro, destino, escolher, nomeDaUrl, saltoRuim } from '../app-mcp-midia.mjs';
+import crypto from 'node:crypto';
 import http from 'node:http';
 
 const HOME = '/Users/alguem';
@@ -151,6 +152,50 @@ test('baixar: a conexão caindo no meio não deixa a ferramenta pendurada', asyn
   });
   t.after(() => s.fechar());
   await assert.rejects(() => baixar(`${s.url}/v.mp4`, path.join(dir, 'v.mp4')), /caiu|socket|ECONNRESET/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+// O arquivo de saída abre fora da linha principal. Com essa fila ocupada, os dados chegam antes de o arquivo existir:
+// a recusa não pode voltar (e o baixar apagar o pedaço) antes de a saída fechar, senão o pedaço nasce depois, órfão.
+const ocuparFila = () => Promise.all(Array.from({ length: 8 }, () => new Promise((r) => crypto.pbkdf2('a', 'b', 400_000, 32, 'sha256', r))));
+
+test('baixar: com o arquivo de saída ainda abrindo, a recusa pelo limite não deixa um pedaço nascer depois', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let fila;
+  const s = await servidor((req, res) => { fila = ocuparFila(); res.writeHead(200); res.end(Buffer.alloc(4096, 1)); });
+  t.after(() => s.fechar());
+  await assert.rejects(() => baixar(`${s.url}/v.mp4`, path.join(dir, 'v.mp4'), { limite: 1000 }), /limite/);
+  await fila;
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('baixar: com o arquivo de saída ainda abrindo, a queda da conexão não deixa um pedaço nascer depois', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let fila;
+  const s = await servidor((req, res) => { fila = ocuparFila(); res.writeHead(200, { 'content-length': '4096' }); res.write(Buffer.alloc(512, 9)); setTimeout(() => res.socket.destroy(), 5); });
+  t.after(() => s.fechar());
+  await assert.rejects(() => baixar(`${s.url}/v.mp4`, path.join(dir, 'v.mp4')), /caiu|socket|ECONNRESET/);
+  await fila;
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('baixar: servidor que para de mandar é cortado pelo prazo, antes ou depois de começar o arquivo, sem sobrar pedaço', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const abertos = new Set();
+  const s = await servidor((req, res) => {
+    abertos.add(res.socket);
+    if (req.url === '/mudo.mp4') return;   // nem o cabeçalho
+    res.writeHead(200, { 'content-length': '4096' }); res.write(Buffer.alloc(512, 3));   // começa e trava
+  });
+  t.after(async () => { for (const x of abertos) x.destroy(); await s.fechar(); });
+  await assert.rejects(() => baixar(`${s.url}/mudo.mp4`, path.join(dir, 'a.mp4'), { espera: 80 }), /demorou demais/);
+  await assert.rejects(() => baixar(`${s.url}/trava.mp4`, path.join(dir, 'b.mp4'), { espera: 80 }), /demorou demais/);
+  await new Promise((r) => setTimeout(r, 50));
   assert.deepEqual(fs.readdirSync(dir), []);
 });
 
