@@ -9,7 +9,7 @@
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import type { AtribuirMaquinaResultado, ContaDaPessoa, ContaView, DiagnosticosDoDevice, VisaoContasAdmin } from "../../shared/ipc";
+import type { AtribuirMaquinaResultado, ContaDaPessoa, ContaView, DiagnosticosDoDevice, UsoCompartilhadoLido, VisaoContasAdmin } from "../../shared/ipc";
 import { marcar } from "../app/depuracao";
 import { broadcast } from "../app/windows";
 import { caps, produto } from "../app/variant";
@@ -20,7 +20,7 @@ import { refreshPickerIfOpen, sendToPicker } from "../maquina/picker";
 import { retornoEhDoStaging, trocarRetornoDoStaging } from "./conta-staging";
 import { parseRetornoAuth } from "./deep-link-core";
 import { deviceIdentidade, devicePedido } from "./device";
-import { FOTO_MAX, URLS, parseDiagnosticosDoAdmin, rotaDoDiagnostico, motivoContaRecusada, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin, type ContaPrefs, type LoginPendente, type SessaoGuardada, acessoGestao, parseAtribuicao, parseContaDoAdmin, parseVisaoAdmin, rotaDaContaAdmin, type PistasDaConta } from "./conta-core";
+import { FOTO_MAX, URLS, parseDiagnosticosDoAdmin, parseUsoCompartilhado, rotaDoDiagnostico, rotaDoUsoCompartilhado, motivoContaRecusada, deveRenovar, erroDaApi, novoLogin, parseContaInfo, parseLoginPendente, parsePrefs, parseSessao, retornoConfere, sessaoAcabou, urlDeLogin, type ContaPrefs, type LoginPendente, type SessaoGuardada, acessoGestao, parseAtribuicao, parseContaDoAdmin, parseVisaoAdmin, rotaDaContaAdmin, type PistasDaConta } from "./conta-core";
 
 const ARQ = (): string => path.join(app.getPath("userData"), "conta.bin");
 const ARQ_LOGIN = (): string => path.join(app.getPath("userData"), "conta-login.json");
@@ -217,6 +217,18 @@ export async function lerDiagnosticoDoAdmin(contaId: unknown, deviceId: unknown)
   if (token === null) return { estado: "sem-resposta", motivo: "a sessão do admin não vale mais: entre de novo" };
   const r = await api("GET", rota, null, token);
   return parseDiagnosticosDoAdmin(r.status, r.corpo);
+}
+
+/**
+ * meu-bot-admin-gestao: quem mais pesa nas contas do Claude que os clientes dividem (GET /admin/uso-compartilhado),
+ * para a janela Contas. A API só responde ao super admin. Nunca lança: o que deu errado vai no `estado`.
+ */
+export async function lerUsoCompartilhadoDoAdmin(dias: unknown): Promise<UsoCompartilhadoLido> {
+  if (lerSessao()?.conta.admin == null) return { estado: "sem-resposta", motivo: "entre com a conta de admin" };
+  const token = await tokenDeAcesso();
+  if (token === null) return { estado: "sem-resposta", motivo: "a sessão do admin não vale mais: entre de novo" };
+  const r = await api("GET", rotaDoUsoCompartilhado(dias), null, token);
+  return parseUsoCompartilhado(r.status, r.corpo);
 }
 
 /**

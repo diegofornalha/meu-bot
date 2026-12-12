@@ -254,6 +254,30 @@ export type VisaoContasAdmin = { estado: "ok"; contas: ContaAdminResumo[]; lidaE
 export type AmbienteContas = "estavel" | "staging";
 /** A sessão de staging do admin (conta-staging.ts): `admin` false = entrou com uma conta que não é admin no ambiente de teste. */
 export interface StagingDoAdmin { situacao: "dentro" | "entrando" | "fora"; email: string | null; admin: boolean; erro: string | null }
+/** Somas de uso do compartilhado: pedidos (conversas), os quatro tipos de token e o peso no limite (micro-US$ a preço de tabela). */
+export interface UsoSoma { pedidos: number; entrada: number; cacheEscrita: number; cacheLeitura: number; saida: number; peso: number }
+/** Uma conta do Claude do root, como a máquina a viu por último. Percentual null = a máquina não soube ler. */
+export interface UsoContaClaude { id: string; rotulo: string; sessaoPct: number | null; semanalPct: number | null; estado: string; vistoEm: string | null }
+export interface UsoDetalhe extends UsoSoma { dia: string; contaClaude: string; modelo: string }
+/** Um cliente do Compartilhado (o usuário da máquina que tem acesso de uma conta) no período. `fatia`: 0 a 1 do peso da máquina inteira. */
+export interface UsoCliente extends UsoSoma {
+  usuario: string; estado: string; conta: { id: string; nome: string | null; email: string } | null;
+  fatia: number; limites: number; semLeitura: number; ultimaEm: string | null;
+  porDia: { dia: string; peso: number; pedidos: number }[]; detalhe: UsoDetalhe[];
+}
+/**
+ * O uso do compartilhado de uma máquina num período (GET /admin/uso-compartilhado, só super admin): as contas do Claude
+ * do root, os clientes do maior peso para o menor e os outros usuários da máquina somados. `recebidoEm` null = a
+ * máquina ainda não mandou nada.
+ */
+export interface UsoCompartilhado {
+  maquina: string; dias: number; desde: string; ate: string; recebidoEm: string | null;
+  contas: UsoContaClaude[];
+  total: UsoSoma & { limites: number; semLeitura: number };
+  clientes: UsoCliente[];
+  outros: UsoSoma & { usuarios: number; fatia: number; limites: number; semLeitura: number; ultimaEm: string | null };
+}
+export type UsoCompartilhadoLido = { estado: "ok"; uso: UsoCompartilhado; lidoEm: string } | { estado: "sem-resposta"; motivo: string };
 /** A janela Contas do meu-bot-admin (window.contasAdmin): lê a lista e abre a ficha de uma conta no console. */
 export interface ContasJanelaApi {
   listar(ambiente: AmbienteContas): Promise<VisaoContasAdmin>;
@@ -262,6 +286,8 @@ export interface ContasJanelaApi {
   abrirMaquina(alias: string): Promise<void>;
   /** O que o app de um computador da conta contou por último (versão, sistema, "Este Windows", erros). */
   lerDiagnostico(contaId: string, deviceId: string, ambiente: AmbienteContas): Promise<DiagnosticosDoDevice>;
+  /** Quem mais pesa nas contas do Claude que os clientes dividem, em 1, 7 ou 30 dias. Só o super admin lê. */
+  lerUsoCompartilhado(dias: number, ambiente: AmbienteContas): Promise<UsoCompartilhadoLido>;
   /** A sessão de staging deste admin: as contas de quem usa um app de staging (hoje, todo o Windows) ficam lá. */
   staging(): Promise<StagingDoAdmin>;
   /** Abre o login do ambiente de teste no navegador; a sessão chega pelo retorno ao app. */

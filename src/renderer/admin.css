@@ -132,3 +132,22 @@ body.contas-janela .produtos-box { padding-top: 10px; }
 /* Janela Contas: Produção | Staging, ao lado do Atualizar. */
 #ct-ambiente { display: inline-flex; gap: 4px; margin-right: 8px; }
 #ct-ambiente .btn.on { color: var(--accent); border-color: var(--accent); }
+/* Janela Contas, visão "Uso do compartilhado" (admin/uso-compartilhado-page.ts): quem mais pesa nas contas do Claude divididas. */
+#ct-visao .btn.on, .uso-periodos .btn.on { color: var(--accent); border-color: var(--accent); }
+#ct-visao { margin-right: 6px; }
+.uso-periodos { display: flex; gap: 6px; margin-bottom: 8px; }
+.uso-titulo { margin: 10px 0 4px; }
+.uso-contas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.uso-conta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 12px; }
+.uso-tabela td { padding: 6px; }
+.uso-tabela .btn { white-space: nowrap; }
+.uso-tabela td:nth-child(n+4) { white-space: nowrap; }
+.uso-fatia { min-width: 96px; }
+.uso-barra { height: 6px; margin: 4px 0; border-radius: 3px; background: var(--tint); overflow: hidden; }
+.uso-barra > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.uso-curva { display: block; width: 60px; height: 16px; fill: var(--muted); }
+.uso-tabela tr.uso-outros td { color: var(--muted); }
+.uso-tabela tr.uso-detalhe-linha > td { padding-top: 0; white-space: normal; }
+.uso-detalhe { margin: 0 0 8px; }
+.uso-detalhe td { padding: 3px 6px; }
+.uso-legenda { margin-top: 12px; }

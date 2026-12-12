@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import type { Canal } from "../app/variant-core";
-import type { ContaAddonPago, ContaAdminDevice, ContaAdminResumo, ContaDaPessoa, VisaoContasAdmin, ContaDevice, ContaInfo, ContaMaquina, ContaOrg, ContaPerfil, AtribuirMaquinaResultado, DiagnosticoLido, DiagnosticoResumo, DiagnosticosDoDevice } from "../../shared/ipc";
+import type { ContaAddonPago, ContaAdminDevice, ContaAdminResumo, ContaDaPessoa, VisaoContasAdmin, ContaDevice, ContaInfo, ContaMaquina, ContaOrg, ContaPerfil, AtribuirMaquinaResultado, DiagnosticoLido, DiagnosticoResumo, DiagnosticosDoDevice, UsoCliente, UsoCompartilhadoLido, UsoContaClaude, UsoDetalhe, UsoSoma } from "../../shared/ipc";
 import { DEVICE_ID_RE, parseLicense, UUID_RE } from "../licenca/licenca";
 
 /** Página de login e API, por canal: o staging nunca fala com a produção (conta e D1 separados). */
@@ -355,6 +355,52 @@ export function parseDiagnosticosDoAdmin(status: number, corpo: unknown): Diagno
     }];
   });
   return { estado: "ok", diagnosticos };
+}
+/** Os períodos que a API do uso aceita; qualquer outro pedido vira 7 dias. */
+export const PERIODOS_DO_USO: readonly number[] = [1, 7, 30];
+export const rotaDoUsoCompartilhado = (dias: unknown): string => `/admin/uso-compartilhado?dias=${typeof dias === "number" && PERIODOS_DO_USO.includes(dias) ? dias : 7}`;
+const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
+const USO_CLIENTES = 200, USO_DETALHE = 1500, USO_CONTAS = 20, USO_DIAS = 31;
+const qtd = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+const umDia = (v: unknown): string => (typeof v === "string" && DIA_RE.test(v) ? v : "");
+const pctOuNull = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null);
+const solto = (v: unknown): Record<string, unknown> => (v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+const somaDoUso = (o: Record<string, unknown>): UsoSoma => ({ pedidos: qtd(o.pedidos), entrada: qtd(o.entrada), cacheEscrita: qtd(o.cacheEscrita), cacheLeitura: qtd(o.cacheLeitura), saida: qtd(o.saida), peso: qtd(o.peso) });
+/**
+ * A resposta de `GET /admin/uso-compartilhado` para a janela Contas. Dado de fora: só número finito, dia no formato,
+ * texto cortado e listas com teto chegam à tela. São só quantidades; a rota não devolve conteúdo de conversa.
+ */
+export function parseUsoCompartilhado(status: number, corpo: unknown, agora: number = Date.now()): UsoCompartilhadoLido {
+  if (status === 404) return { estado: "sem-resposta", motivo: "a API da conta ainda não tem o uso do compartilhado (site de antes dele)" };
+  if (status !== 200) return { estado: "sem-resposta", motivo: status === 403 ? "só o super admin vê o uso do compartilhado" : erroDaApi(status, corpo) };
+  const r = corpo !== null && typeof corpo === "object" && !Array.isArray(corpo) ? (corpo as Record<string, unknown>) : null;
+  if (r === null || !Array.isArray(r.clientes) || !Array.isArray(r.contas)) return { estado: "sem-resposta", motivo: "a API da conta respondeu fora do formato" };
+  const total = solto(r.total), outros = solto(r.outros);
+  const clientes = r.clientes.slice(0, USO_CLIENTES).flatMap((x: unknown): UsoCliente[] => {
+    const c = solto(x), usuario = curto(c.usuario, 40);
+    if (usuario === "") return [];
+    const ct = solto(c.conta), id = curto(ct.id, 40), nome = curto(ct.nome, 120);
+    return [{
+      ...somaDoUso(c), usuario, estado: curto(c.estado, 20),
+      conta: id === "" || !ID_CONTA_RE.test(id) ? null : { id, nome: nome === "" ? null : nome, email: curto(ct.email, 200) },
+      fatia: Math.min(1, qtd(c.fatia)), limites: qtd(c.limites), semLeitura: qtd(c.semLeitura), ultimaEm: iso(c.ultimaEm),
+      porDia: (Array.isArray(c.porDia) ? c.porDia : []).slice(0, USO_DIAS).map((p: unknown) => { const o = solto(p); return { dia: umDia(o.dia), peso: qtd(o.peso), pedidos: qtd(o.pedidos) }; }),
+      detalhe: (Array.isArray(c.detalhe) ? c.detalhe : []).slice(0, USO_DETALHE).map((d: unknown): UsoDetalhe => { const o = solto(d); return { ...somaDoUso(o), dia: umDia(o.dia), contaClaude: curto(o.contaClaude, 40), modelo: curto(o.modelo, 80) }; }),
+    }];
+  });
+  const contas = r.contas.slice(0, USO_CONTAS).flatMap((x: unknown): UsoContaClaude[] => {
+    const o = solto(x), id = curto(o.id, 40);
+    return id === "" ? [] : [{ id, rotulo: curto(o.rotulo, 80), sessaoPct: pctOuNull(o.sessaoPct), semanalPct: pctOuNull(o.semanalPct), estado: curto(o.estado, 20), vistoEm: iso(o.vistoEm) }];
+  });
+  return {
+    estado: "ok", lidoEm: new Date(agora).toISOString(),
+    uso: {
+      maquina: curto(r.maquina, 60), dias: PERIODOS_DO_USO.includes(r.dias as number) ? (r.dias as number) : 7, desde: umDia(r.desde), ate: umDia(r.ate), recebidoEm: iso(r.recebidoEm),
+      contas, clientes,
+      total: { ...somaDoUso(total), limites: qtd(total.limites), semLeitura: qtd(total.semLeitura) },
+      outros: { ...somaDoUso(outros), usuarios: qtd(outros.usuarios), fatia: Math.min(1, qtd(outros.fatia)), limites: qtd(outros.limites), semLeitura: qtd(outros.semLeitura), ultimaEm: iso(outros.ultimaEm) },
+    },
+  };
 }
 /**
  * A resposta de `GET /admin/visao` para a janela Contas. Dado, nunca comando: conta sem id ou e-mail é pulada, texto é

@@ -57,7 +57,7 @@ export async function getAdminUsoCompartilhado(auth: Autenticado, env: Env, url:
   const [linhas, porDia, contas, clientes, recebido] = await Promise.all([
     env.DB.prepare("SELECT dia, usuario, conta_claude, modelo, pedidos, entrada, cache_escrita, cache_leitura, saida, peso FROM uso_compartilhado WHERE maquina = ?1 AND dia >= ?2 AND dia <= ?3 LIMIT 20000").bind(maquina, desde, ate).all<LinhaDb>(),
     env.DB.prepare("SELECT dia, usuario, limites, sem_leitura, ultima_em FROM uso_compartilhado_dia WHERE maquina = ?1 AND dia >= ?2 AND dia <= ?3 LIMIT 20000").bind(maquina, desde, ate).all<DiaDb>(),
-    env.DB.prepare("SELECT conta_claude, rotulo, sessao_pct, semanal_pct, estado, visto_em FROM uso_compartilhado_contas WHERE maquina = ?1 ORDER BY conta_claude = 'padrao', conta_claude").bind(maquina).all<ContaDb>(),
+    env.DB.prepare("SELECT conta_claude, rotulo, sessao_pct, semanal_pct, estado, visto_em FROM uso_compartilhado_contas WHERE maquina = ?1 ORDER BY conta_claude = 'padrao' DESC, conta_claude").bind(maquina).all<ContaDb>(),
     env.DB.prepare("SELECT a.usuario, a.estado, a.conta_id, c.nome, c.email FROM acessos a JOIN contas c ON c.id = a.conta_id WHERE a.maquina = ?1 AND a.usuario IS NOT NULL ORDER BY a.criado_em").bind(maquina).all<ClienteDb>(),
     env.DB.prepare("SELECT MAX(recebido_em) AS em FROM uso_compartilhado_dia WHERE maquina = ?1").bind(maquina).first<{ em: string | null }>(),
   ]);

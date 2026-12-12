@@ -1,6 +1,7 @@
 import { ABAS_SISTEMA, blocosDoDiagnostico, seloDiagnostico, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
 import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, addonsSemSelo, selosDoPlano, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
+import { LEGENDA_DO_USO, PERIODOS_DO_USO, colunasDaCurva, contasDoUso, estadoDoUso, linhasDoUso } from "./uso-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
 // login do app (auth.agentesgrok.com) com esquema=web: o console gera state + PKCE, a página devolve #code&state, e
 // POST /token {grant:"web"} vira um token de acesso de 1 h guardado neste navegador (localStorage: outra aba, inclusive
@@ -14,8 +15,8 @@ const caminhoAnonimo = (c) => c.replace(/^\/organizations\/(?!new(?:\/|$))[^/]+/
 let ultimoCaminhoMedido = null;
 function medirPagina(secao) { const cam = caminhoAnonimo(location.pathname); if (cam === ultimoCaminhoMedido) return; ultimoCaminhoMedido = cam; ga.pagina(cam, { secao }); }
 const CH_SESSAO = "meu-bot-console-sessao", CH_LOGIN = "meu-bot-console-login";
-const SECOES = ["overview", "profile", "devices", "plan", "marketplace", "support", "access", "sales", "audit", "organizations"];
-const TITULOS = { sales: "Assinaturas", audit: "Auditoria", janelas: "Janelas de suporte", overview: "Visão geral", profile: "Perfil", devices: "Devices", plan: "Plano", marketplace: "Marketplace", support: "Suporte", access: "Perfis de acesso", orgs: "Organizações", "org-nova": "Nova organização" };
+const SECOES = ["overview", "profile", "devices", "plan", "marketplace", "support", "access", "sales", "audit", "usage", "organizations"];
+const TITULOS = { sales: "Assinaturas", audit: "Auditoria", usage: "Uso do compartilhado", janelas: "Janelas de suporte", overview: "Visão geral", profile: "Perfil", devices: "Devices", plan: "Plano", marketplace: "Marketplace", support: "Suporte", access: "Perfis de acesso", orgs: "Organizações", "org-nova": "Nova organização" };
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const PAPEL_ORG = { dona: "dona", admin: "admin", membro: "membro" };
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,128}$/;
@@ -219,12 +220,14 @@ function mostrarConsole(c) {
   $("menu-orgs-todas").hidden = !(admin && c.admin === "super");
   $("menu-janelas").hidden = !(admin && c.admin === "super");
   $("menu-audit").hidden = !(admin && c.admin === "super");
+  $("menu-usage").hidden = !(admin && c.admin === "super");
   for (const id of ["ad-overview", "ad-plan", "ad-devices", "ad-support"]) $(id).hidden = !admin;
   for (const d of document.querySelectorAll("details.pessoal")) d.open = pessoalAberto(admin, d.closest("section")?.dataset.secao);
-  if ((secao === "access" || secao === "sales" || secao === "orgs" || secao === "janelas" || secao === "audit") && !(admin && c.admin === "super")) { history.replaceState(null, "", "/account/overview"); mostrarConsole(c); return; }
+  if ((secao === "access" || secao === "sales" || secao === "orgs" || secao === "janelas" || secao === "audit" || secao === "usage") && !(admin && c.admin === "super")) { history.replaceState(null, "", "/account/overview"); mostrarConsole(c); return; }
   if (secao === "org-nova") { pintarOrgNova(); return; }
   if (secao === "janelas") { void pintarJanelas(); return; }
   if (secao === "audit") { void pintarAuditoria(); return; }
+  if (secao === "usage") { void pintarUso(); return; }
   if (secao === "orgs") { pintarAdminOrgs(visao); return; }
   if (secao === "org") { void abrirOrg(r.slug, r.aba); return; }
   ({ overview: pintarOverview, profile: pintarPerfil, devices: pintarDevices, plan: pintarPlano, marketplace: pintarMarketplace, support: pintarSuporte, access: () => undefined, sales: () => undefined })[secao](c);
@@ -348,6 +351,93 @@ async function pintarJanelas() {
 }
 $("janelas-busca").addEventListener("input", filtrarJanelas);
 $("janelas-recarregar").addEventListener("click", () => { void pintarJanelas(); });
+
+// ---- uso do compartilhado (super admin): quem mais pesa nas contas do Claude que os clientes dividem
+let usoDias = 7;
+/** A última resposta de GET /admin/uso-compartilhado; null até ler. */
+let usoLido = null;
+const usoAbertos = new Set();
+const SVG_NS = "http://www.w3.org/2000/svg";
+/** A curva por dia, em colunas. A geometria vai em atributos do SVG; a cor e o tamanho vêm do CSS. */
+function curvaDoUso(pesos) {
+  const colunas = colunasDaCurva(pesos, 60, 16);
+  if (colunas.length === 0 || pesos.length < 2) return null;
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("class", "uso-curva"); svg.setAttribute("viewBox", "0 0 60 16"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `Peso por dia, do mais antigo ao mais novo, em ${pesos.length} dias`);
+  for (const c of colunas) {
+    const r = document.createElementNS(SVG_NS, "rect");
+    r.setAttribute("x", String(c.x)); r.setAttribute("y", String(c.y)); r.setAttribute("width", String(c.w)); r.setAttribute("height", String(c.h));
+    svg.append(r);
+  }
+  return svg;
+}
+function pintarUsoPeriodos() {
+  const box = $("uso-periodos"); box.replaceChildren();
+  for (const [d, rotulo] of PERIODOS_DO_USO) {
+    const b = el("button", `btn btn-ghost${d === usoDias ? " ativo" : ""}`, rotulo); b.type = "button"; b.setAttribute("aria-pressed", String(d === usoDias));
+    b.addEventListener("click", () => { if (d === usoDias) return; usoDias = d; void pintarUso(); });
+    box.append(b);
+  }
+}
+function pintarUsoLido() {
+  const v = usoLido, corpo = $("uso-ranking").querySelector("tbody"), contas = $("uso-contas");
+  corpo.replaceChildren(); contas.replaceChildren();
+  if (v === null) return;
+  $("uso-estado").textContent = estadoDoUso(v, dataHora);
+  for (const c of contasDoUso(v)) {
+    const item = el("div", "uso-conta");
+    item.append(el("strong", "", c.titulo), el("span", "sub", `semana ${c.semana} · sessão ${c.sessao}`));
+    if (c.estado !== "") item.append(el("span", `selo${c.tom === "ok" ? " ok" : " mau"}`, c.estado));
+    if (c.vistoEm !== null) item.title = `Como a máquina viu em ${dataHora(c.vistoEm)}`;
+    contas.append(item);
+  }
+  const linhas = linhasDoUso(v);
+  if (linhas.length === 0) { const tr = el("tr"), td = el("td", "sub", "Nenhum cliente do Compartilhado com acesso nesta máquina."); td.colSpan = 7; tr.append(td); corpo.append(tr); }
+  for (const l of linhas) {
+    const tr = el("tr", l.outros ? "uso-outros" : "");
+    const quem = el("td"); quem.append(el("strong", "", l.titulo)); if (l.sub !== "") quem.append(el("br"), el("span", "sub", l.sub));
+    const fatia = el("td", "uso-fatia"); fatia.append(el("span", "", l.fatia));
+    const barra = el("div", "uso-barra"), dentro = el("span"); dentro.style.width = `${Math.round(l.fracao * 100)}%`; barra.append(dentro); fatia.append(barra);
+    const svg = curvaDoUso(l.curva); if (svg !== null) fatia.append(svg);
+    const acoes = el("td");
+    if (!l.outros) {
+      const aberto = usoAbertos.has(l.chave);
+      const b = el("button", "btn btn-ghost", aberto ? "Fechar" : "Detalhe"); b.type = "button"; b.setAttribute("aria-expanded", String(aberto));
+      b.title = "Por dia, por conta do Claude e por modelo";
+      b.addEventListener("click", () => { if (!usoAbertos.delete(l.chave)) usoAbertos.add(l.chave); pintarUsoLido(); });
+      acoes.append(b);
+      if (l.contaId !== null) { const a = el("a", "btn btn-ghost", "Ficha"); a.href = `/account/plan/${encodeURIComponent(l.contaId)}`; a.title = "A ficha desta conta: plano, limites, cortesias e devices"; acoes.append(" ", a); }
+    }
+    tr.append(quem, fatia, el("td", "", l.tokens), el("td", "", l.pedidos.toLocaleString("pt-BR")), el("td", "", l.limites === 0 ? "—" : `${l.limites}×`), el("td", "", l.ultimaEm === null ? "—" : dataHora(l.ultimaEm)), acoes);
+    corpo.append(tr);
+    if (l.outros || !usoAbertos.has(l.chave)) continue;
+    const sob = el("tr", "uso-detalhe-linha"), td = el("td"); td.colSpan = 7;
+    if (l.detalhe.length === 0) td.append(el("span", "sub", "Sem conversa no período."));
+    else {
+      const t = el("table", "tabela uso-detalhe"), cab = el("tr");
+      for (const h of ["Dia", "Conta do Claude", "Modelo", "Conversas", "Tokens", "Parte dela"]) cab.append(el("th", "", h));
+      t.append(cab);
+      for (const d of l.detalhe) { const r = el("tr"); for (const x of [d.dia, d.conta, d.modelo, d.pedidos.toLocaleString("pt-BR"), d.tokens, d.parte]) r.append(el("td", "", x)); t.append(r); }
+      td.append(t);
+    }
+    sob.append(td); corpo.append(sob);
+  }
+}
+async function pintarUso() {
+  const s = sessaoGuardada(); if (s === null) return;
+  pintarUsoPeriodos();
+  $("uso-legenda").textContent = LEGENDA_DO_USO;
+  $("uso-estado").textContent = "lendo…";
+  const pedido = usoDias;
+  const r = await api("GET", `/admin/uso-compartilhado?dias=${pedido}`, undefined, s.acesso);
+  if (pedido !== usoDias) return; // trocou de período no meio: vale a outra leitura
+  if (r.status !== 200) { mostrarErro(erroDe(r)); $("uso-estado").textContent = ""; usoLido = null; pintarUsoLido(); return; }
+  mostrarErro(null);
+  usoLido = r.corpo;
+  pintarUsoLido();
+}
+$("uso-recarregar").addEventListener("click", () => { void pintarUso(); });
 
 // ---- organizações (molde Rambox Enterprise)
 function pintarMenuOrgs(c) {
