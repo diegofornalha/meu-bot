@@ -246,8 +246,8 @@ export const OFERTAS_DOS_APPS: Readonly<Record<string, OfertaDoApp>> = {
     centavos: 24900,
     itens: [
       "Abre direto numa máquina na nuvem: nada para instalar nem configurar",
-      "O Claude Code já responde, pela conta do administrador",
-      "Você pode incluir as suas contas do Claude como reserva",
+      "O Claude Code responde por um rodízio de contas do Claude, que é de todos os participantes",
+      "Além da assinatura, você entra com uma conta do Claude sua (Pro, Max ou Team): ela atende todos",
       "Cartão ou Pix, e o app libera sozinho quando o pagamento chega",
     ],
   },

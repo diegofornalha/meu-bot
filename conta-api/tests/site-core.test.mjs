@@ -396,12 +396,12 @@ test("site: a página de cada app de teste sai igual nos dois sites, fora do Goo
   assert.ok(c.corpo.includes('href="/download/meu-bot-compartilhado/windows" data-ev="baixar_app" data-app="meu-bot-compartilhado" data-plataforma="windows"'));
   assert.ok(!c.corpo.includes("meu-bot-compartilhado-staging"), "produção não leva ao staging");
   assert.ok(c.corpo.includes("Claude Code Compartilhado (CCC)") && !/R\$/.test(c.corpo));
-  // O texto do CCC é o do produto de hoje, igual nas duas páginas: abre direto na máquina compartilhada, conta padrão do
-  // administrador com as contas próprias de reserva, assinatura mensal sem teste grátis e ainda fechada ao público, login
+  // O texto do CCC é o do produto de hoje, igual nas duas páginas: abre direto na máquina compartilhada, rodízio de contas
+  // de todos os participantes (cada um entra com a dele), assinatura mensal sem teste grátis e ainda fechada ao público, login
   // pelo Google. Nada do texto antigo ("numa página só, a de Módulos", "em construção") e nada de preço.
   const ct = await pedir("producao", "/meu-bot-compartilhado-staging");
   for (const [nome, corpo] of [["estável", c.corpo], ["de teste", ct.corpo]]) {
-    for (const t of ["abre direto numa <strong>máquina compartilhada na nuvem</strong>", "Você não configura servidor nem escolhe máquina", "conta padrão do administrador", "entram como reserva", "Mais contas do Claude", "uma assinatura mensal, sem teste grátis", "libera sozinha depois do pagamento", "Entre com a sua conta Google", "Uma conta Google, para entrar."]) assert.ok(corpo.includes(t), `CCC ${nome}: falta "${t}"`);
+    for (const t of ["abre direto numa <strong>máquina compartilhada na nuvem</strong>", "Você não configura servidor nem escolhe máquina", "rodízio de contas do Claude que é de todos os participantes", "Você entra com uma conta do Claude sua, com plano pago (Pro, Max ou Team)", "Entre com a sua conta do Claude", "Mais contas do Claude", "uma assinatura mensal, sem teste grátis", "libera sozinha depois do pagamento", "Entre com a sua conta Google", "Uma conta Google, para entrar."]) assert.ok(corpo.includes(t), `CCC ${nome}: falta "${t}"`);
     for (const velho of [/numa página só/, /página Módulos/, /[Ee]m construção/, /escolha a máquina/, /R\$/, /—/]) assert.ok(!velho.test(corpo.slice(corpo.indexOf("<h1>"), corpo.indexOf("<h2>Atualizações"))), `CCC ${nome}: sobrou ${velho}`);
     assert.ok(/<meta name="description" content="[^"]*máquina compartilhada na nuvem[^"]*">/.test(corpo), `CCC ${nome}: a descrição é a nova`);
   }

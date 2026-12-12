@@ -35,7 +35,7 @@ test("Claude Code Compartilhado: tem ficha de app, sem prometer teste grátis, e
   const f = FICHAS["meu-bot-compartilhado"];
   assert.deepEqual([f.slug, f.tipo, f.nome], ["claude-code-compartilhado", "app", "Claude Code Compartilhado"]);
   assert.doesNotMatch(JSON.stringify(f), /gr[aá]tis|teste de \d+ dias|experiment/i, "o produto não tem teste grátis");
-  assert.match(f.descricao, /conta padrão do administrador/); assert.match(f.descricao, /contas próprias/);
+  assert.match(f.descricao, /As contas do Claude são de todos/); assert.match(f.descricao, /entra com uma conta do Claude sua, com plano pago/); assert.match(f.exige, /entre também com uma conta do Claude sua/);
   const com = itensDoMarketplace({ precoPro: 49700, addons: [{ nome: "meu-bot-compartilhado", produto: "prod_teste123", centavos: 24900, rotulo: "Claude Code Compartilhado" }], extras: [] });
   assert.deepEqual(com.map((i) => [i.id, i.centavos]), [["pro", 49700], ["meu-bot-compartilhado", 24900]]);
   assert.equal(itensDoMarketplace({ precoPro: 49700, addons: [], extras: [] }).some((i) => i.id === "meu-bot-compartilhado"), false, "sem produto no catálogo, não está à venda");

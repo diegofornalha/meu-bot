@@ -73,10 +73,10 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
   },
   "meu-bot-compartilhado": {
     slug: "claude-code-compartilhado", tipo: "app", nome: "Claude Code Compartilhado", selo: "Compartilhado",
-    resumo: "O Claude Code numa máquina compartilhada, com a conta padrão do administrador e as suas contas.",
-    descricao: "Você usa o Claude Code numa máquina compartilhada, pelo app meu-bot-compartilhado. Ele já vem com a conta padrão do administrador, e você soma as suas contas próprias para usar quando quiser. É uma assinatura mensal, à parte do plano do agente.",
-    inclui: ["App meu-bot-compartilhado para Mac e Windows", "Claude Code na máquina compartilhada, com a conta padrão do administrador", "As suas contas próprias, lado a lado com a padrão"],
-    exige: "Depois do pagamento, o módulo Claude Code libera no app.",
+    resumo: "O Claude Code numa máquina compartilhada, com um rodízio de contas do Claude que é de todos os participantes.",
+    descricao: "Você usa o Claude Code numa máquina compartilhada, pelo app meu-bot-compartilhado. As contas do Claude são de todos: as do administrador e a que cada participante entra, num rodízio só, e responde sempre a que tem mais folga de limite. Para participar você assina e entra com uma conta do Claude sua, com plano pago (Pro, Max ou Team). É uma assinatura mensal, à parte do plano do agente.",
+    inclui: ["App meu-bot-compartilhado para Mac e Windows", "Claude Code na máquina compartilhada, com o rodízio de contas de todos os participantes", "Quando uma conta chega ao limite, a próxima assume e a conversa continua"],
+    exige: "Depois do pagamento, o módulo Claude Code libera no app. Para conversar, entre também com uma conta do Claude sua (Pro, Max ou Team): ela vai para o rodízio que atende todos.",
   },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
