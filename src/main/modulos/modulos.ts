@@ -25,6 +25,7 @@ import { fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, orig
 import { ensureForwardExtra } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
+import { apagarPasta, trocarPasta } from "./pasta-teimosa";
 import { type SaidaGit, ambienteGit, appTemModulos, cloneArgs, commitArgs, estadoDepois, lerResultado, montarFonte, parseFonteGravada, produtosDeModulos, pullArgs, repoEfetivo, repoPadrao } from "./modulos-fonte-core";
 
 /** Onde o app guarda os repositórios de módulos baixados: uma pasta por produto e, ao lado, o <produto>.json da origem. */
@@ -86,30 +87,37 @@ async function baixar(produto: string): Promise<FonteModulos> {
   // pasta mexida à mão), ou se ainda não há cópia (ou é de outra URL), clona de novo numa pasta ao lado e troca no fim:
   // um clone que falha no meio nunca deixa a cópia boa pela metade.
   let saida: SaidaGit = antes.baixados && fs.existsSync(path.join(pasta, ".git")) ? await git(pullArgs(pasta)) : { code: 1, stdout: "", stderr: "" };
+  // O que este computador recusou (apagar ou renomear a pasta). Fica fora da leitura do git: "Permission denied" do
+  // disco não é falta de acesso ao repositório.
+  let falhaLocal: string | null = null;
   if (lerResultado(saida) === "erro") {
     const nova = `${pasta}.baixando`;
     fs.mkdirSync(raizFonte(), { recursive: true, mode: 0o700 });
-    fs.rmSync(nova, { recursive: true, force: true });
-    saida = await git(cloneArgs(url, nova));
-    if (lerResultado(saida) === "ok") {
-      try {
-        lerManifesto(nova, produto);
-        fs.rmSync(pasta, { recursive: true, force: true });
-        fs.renameSync(nova, pasta);
-      } catch (e) {
-        saida = { code: 1, stdout: "", stderr: `o repositório não tem um modulos.json válido (${e instanceof Error ? e.message : String(e)})` };
+    // Apagar e renomear com teimosia (pasta-teimosa.ts): no Windows o clone tem arquivos somente leitura e o antivírus
+    // segura a pasta por instantes; sem isso uma sobra da `.baixando` travava todas as tentativas seguintes.
+    const recusa = (oQue: string, e: unknown): string => `este computador não deixou ${oQue} a pasta dos módulos (${(e instanceof Error ? e.message : String(e)).slice(0, 160)}). Feche e abra o app; se repetir, avise o suporte`;
+    try { await apagarPasta(nova); } catch (e) { falhaLocal = recusa("limpar", e); }
+    if (falhaLocal === null) saida = await git(cloneArgs(url, nova));
+    if (falhaLocal === null && lerResultado(saida) === "ok") {
+      let manifestoOk = false;
+      try { lerManifesto(nova, produto); manifestoOk = true; }
+      catch (e) { saida = { code: 1, stdout: "", stderr: `o repositório não tem um modulos.json válido (${e instanceof Error ? e.message : String(e)})` }; }
+      if (manifestoOk) {
+        // A cópia que estava só é apagada depois de a nova entrar; se a troca falhar, ela volta ao lugar.
+        try { await trocarPasta(nova, pasta); } catch (e) { falhaLocal = recusa("trocar", e); }
       }
     }
-    fs.rmSync(nova, { recursive: true, force: true });
+    // A sobra não esconde o resultado: se não der para apagar agora, a próxima tentativa apaga antes de clonar.
+    await apagarPasta(nova).catch(() => undefined);
   }
-  const resultado = lerResultado(saida);
+  const resultado = falhaLocal !== null ? "erro" : lerResultado(saida);
   let commit: string | null = null;
   if (resultado === "ok") {
     const c = await git(commitArgs(pasta));
     commit = c.code === 0 && /^[0-9a-f]{4,40}$/.test(c.stdout.trim()) ? c.stdout.trim() : null;
     fs.writeFileSync(arquivoDaFonte(produto), `${JSON.stringify({ url, commit, em: new Date().toISOString() })}\n`, { mode: 0o600 });
   }
-  ultimos.set(produto, { estado: estadoDepois(resultado, antes.commit, commit), detalhe: resultado === "erro" ? ultimaLinha(saida.stderr) : "" });
+  ultimos.set(produto, { estado: estadoDepois(resultado, antes.commit, commit), detalhe: falhaLocal ?? (resultado === "erro" ? ultimaLinha(saida.stderr) : "") });
   return fonteAtual(produto);
 }
 
