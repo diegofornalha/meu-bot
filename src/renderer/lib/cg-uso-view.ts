@@ -58,3 +58,23 @@ export function legendaDoUso(e: Pick<CgEstado, "medindo" | "pesoSemana">): strin
   if (!(e.pesoSemana > 0)) return "Últimos 7 dias. Ainda não há uso medido: a contagem começa na primeira conversa depois de o intermediário ser atualizado.";
   return "Últimos 7 dias, de quem pesa mais para quem pesa menos. A fatia é uma estimativa: os tokens de cada conversa na proporção dos preços públicos da API (saída pesa mais que entrada, e modelo maior pesa mais). A Anthropic não publica a conta exata do limite da assinatura.";
 }
+
+/**
+ * Claude Code Compartilhado, coluna "Conta própria" da tabela de usuários: a regra que a conta mandou para ele (paga e
+ * precisa de conta, ou está em cortesia até a data) contra as contas que ele pôs no rodízio. `exigirConta` é o
+ * interruptor da máquina: desligado, ninguém é barrado, e a célula diz isso.
+ */
+export function contaPropriaTexto(u: Pick<CgUsuario, "regra" | "contasSuas" | "contasValidas">, exigirConta: boolean, nowMs = Date.now()): { text: string; tone: "ok" | "bad" | "muted" } {
+  const suas = u.contasSuas ?? 0, validas = u.contasValidas ?? 0;
+  const tem = validas > 0 ? `${validas} no rodízio` : suas > 0 ? `${suas} fora do rodízio (login caiu ou desligada)` : null;
+  const regra = u.regra ?? null;
+  if (regra === null) return { text: tem ?? "—", tone: "muted" };
+  if (regra.exige) {
+    if (validas > 0) return { text: `em dia · ${tem}`, tone: "ok" };
+    const falta = suas > 0 ? `sem conta válida · ${tem}` : "sem conta";
+    return exigirConta ? { text: `${falta}: não conversa`, tone: "bad" } : { text: `${falta} (exigência desligada)`, tone: "muted" };
+  }
+  const ate = regra.cortesiaAte !== null ? Date.parse(regra.cortesiaAte) : NaN;
+  const base = Number.isFinite(ate) && ate > nowMs ? `cortesia até ${new Date(ate).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : "dispensado";
+  return { text: tem !== null ? `${base} · ${tem}` : base, tone: "muted" };
+}

@@ -170,5 +170,15 @@ test("Compartilhado: sem a conta própria no rodízio o turno para em conta_exig
     // Em dia: a exigência não segura mais a conversa (o turno sai da trava e segue para o Claude).
     const depois = await s.api("POST", "/v1/chat/completions", { model: "claudecode", messages: [{ role: "user", content: "oi" }] });
     assert.notEqual(depois.json.error?.code, "conta_exigida");
+
+    // A conta criada pelo app só para entrar no rodízio (`descartar`) e recusada de vez não fica como conta só da pessoa.
+    estado.entrega = { status: 409, corpo: { erro: { codigo: "repetida", mensagem: "esta conta já está no rodízio, posta por outro participante" } } };
+    const d = (await s.api("POST", "/v1/meu-bot/contas-claude", { rotulo: "Outra" })).json.conta;
+    writeFileSync(path.join(d.home, ".credentials.json"), JSON.stringify({ claudeAiOauth: cred }));
+    const descartada = await s.api("POST", `/v1/meu-bot/contas-claude/${d.id}/compartilhar`, { descartar: true });
+    assert.equal(descartada.status, 409);
+    assert.deepEqual(descartada.json.error, { message: "esta conta já está no rodízio, posta por outro participante", type: "invalid_request_error", code: "repetida", descartada: true });
+    assert.deepEqual((await s.api("GET", "/v1/meu-bot/contas-claude")).json.contas.map((x) => x.id), ["global", "padrao"]);
+    assert.equal(existsSync(path.join(d.home, ".credentials.json")), false);
   } finally { await s.parar(); falso.fechar(); }
 });

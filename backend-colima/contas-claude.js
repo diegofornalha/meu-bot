@@ -47,6 +47,8 @@ const MAX_RODIZIO = 40;
 /** Onde o backend entrega ao intermediário a conta que o usuário acabou de logar (claude-global-contas.js). */
 const ROTA_CONTAS = '/meu-bot/rodizio/contas';
 const DONO_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
+/** Recusas da entrega que não mudam tentando de novo: a conta criada só para entrar no rodízio é apagada (`entregar`). */
+const RECUSAS_QUE_DESCARTAM = ['plano', 'repetida', 'cheio'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** O maior número que uma conta recebe ("Conta 999"). */
 const MAX_NUMERO = 999;
@@ -218,7 +220,9 @@ function abrir(opts = {}) {
    * intermediário (com a chave deste usuário) e, aceito, apaga a conta daqui. Dali em diante ela atende todos, e só o
    * admin a tira. Devolve {ok: true, n} (com `aviso` quando a conta entrou lá mas não saiu daqui) ou
    * {ok: false, status, codigo, mensagem}. Repetir depois de uma queda é seguro: o intermediário reconhece a mesma
-   * conta do mesmo dono e só troca o login.
+   * conta do mesmo dono e só troca o login. Com `dep.descartar` (a conta foi criada agora, só para isto), a recusa que
+   * não muda tentando de novo (sem plano pago, conta que já está no rodízio, usuário no teto) apaga a conta daqui: ela
+   * não fica como conta "só minha", que no Compartilhado não existe. A recusa então vem com `descartada: true`.
    */
   async function entregar(id, dep = {}) {
     const buscar = dep.fetch || globalThis.fetch;
@@ -239,7 +243,9 @@ function abrir(opts = {}) {
       const e = j && j.erro && typeof j.erro === 'object' ? j.erro : {};
       // 403 sem o nosso corpo = intermediário de antes disto ("só atende conversas").
       const antigo = r.status === 403 && typeof e.codigo !== 'string';
-      return nao(r.status, antigo ? 'antigo' : typeof e.codigo === 'string' ? e.codigo.slice(0, 40) : 'erro', antigo ? 'o Claude Code Global desta máquina ainda não aceita contas de usuários (o admin precisa atualizá-lo)' : typeof e.mensagem === 'string' ? e.mensagem.slice(0, 300) : `o Claude Code Global recusou a conta (${r.status})`);
+      const recusa = nao(r.status, antigo ? 'antigo' : typeof e.codigo === 'string' ? e.codigo.slice(0, 40) : 'erro', antigo ? 'o Claude Code Global desta máquina ainda não aceita contas de usuários (o admin precisa atualizá-lo)' : typeof e.mensagem === 'string' ? e.mensagem.slice(0, 300) : `o Claude Code Global recusou a conta (${r.status})`);
+      if (dep.descartar === true && RECUSAS_QUE_DESCARTAM.includes(recusa.codigo)) { try { remover(c.id); recusa.descartada = true; } catch (err) { log(`conta ${c.id} recusada no rodízio, mas não saiu daqui: ${err.message}`); } }
+      return recusa;
     }
     // Aceita: o login daqui não vale mais (o intermediário girou o refreshToken). A pasta sai; o histórico fica.
     let aviso = null;

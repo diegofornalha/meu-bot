@@ -10,7 +10,7 @@ import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
-import { atualizarContaClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
+import { atualizarContaClaude, compartilharContaClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp } from "../licenca/acesso";
@@ -579,6 +579,13 @@ export function registerClientIpc(): void {
   handleClient("contas-claude:remover", async (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); const id = contaId(payload); await exigeTirarContaClaude(); return removerContaClaude(h.host, id); });
   handleClient("contas-claude:usar-agora", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return usarAgoraContaClaude(h.host, contaId(payload)); });
   handleClient("contas-claude:conferir", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return conferirContaClaude(h.host, contaId(payload)); });
+  // Pôr a conta no rodízio de todos (Claude Code Compartilhado): qualquer pessoa entra; só o admin tira (na máquina).
+  handleClient("contas-claude:compartilhar", (event, payload: unknown) => {
+    const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");
+    const id = contaId(payload);
+    if (id === "padrao") throw new Error("o login desta máquina não vai para o rodízio: adicione a conta pelo botão do rodízio");
+    return compartilharContaClaude(h.host, id, (payload as { descartar?: unknown } | null)?.descartar === true);
+  });
   handleClient("contas-claude:limiares", (event, payload: unknown) => {
     const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");
     const p = (payload ?? {}) as { sessao?: unknown; semanal?: unknown };

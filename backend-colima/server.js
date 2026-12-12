@@ -1025,8 +1025,8 @@ const server = http.createServer(async (req, res) => {
       // A conta que a pessoa acabou de logar vai para o rodízio do Claude Code Global e passa a atender todos (só o
       // admin a tira de lá). Aceita, ela sai daqui; recusada, fica como estava e o motivo vai para a tela.
       if (m[2] === 'compartilhar' && req.method === 'POST') {
-        const r = await contas.entregar(c.id);
-        if (!r.ok) return json(res, r.status >= 400 && r.status < 600 ? r.status : 502, { error: { message: r.mensagem, type: 'invalid_request_error', code: r.codigo } });
+        const r = await contas.entregar(c.id, { descartar: !!p && p.descartar === true });
+        if (!r.ok) return json(res, r.status >= 400 && r.status < 600 ? r.status : 502, { error: { message: r.mensagem, type: 'invalid_request_error', code: r.codigo, ...(r.descartada ? { descartada: true } : {}) } });
         auditar('conta-claude.no-rodizio', r.n !== null ? `Conta ${r.n}` : c.rotulo);
         return json(res, 200, { ...contas.listar(), entregue: { n: r.n, ...(r.aviso ? { aviso: r.aviso } : {}) } });
       }

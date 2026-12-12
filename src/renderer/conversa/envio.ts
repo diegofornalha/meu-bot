@@ -104,6 +104,7 @@ export function ligarEnvio(): void {
     if (tab.currentAssistant !== null && tab.pendingText === "") tab.currentAssistant.remove();
     const limite = avisoLimiteNoChat(e.code);
     if (ehDevicePendente(e.code)) avisarDevicePendente(tab);
+    else if (ctx.offerContaExigida(tab, e.code)) { /* o cartão já diz o motivo e leva ao login da conta */ }
     else ctx.addNotice(tab, limite !== null ? `${limite.title}. ${limite.text}` : e.message, limite !== null ? "warn" : "error");
     ctx.offerClaudeLogin(tab, e.message);
     offerBackendInstall(tab, e.message);

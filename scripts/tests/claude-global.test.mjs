@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -525,4 +526,73 @@ test("interruptores: o arquivo é relido quando muda, sem reiniciar o serviço; 
     rmSync(arq);
     assert.deepEqual(ler(), { contribuicao: false, exigirConta: false });
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---- Claude Code Compartilhado: os interruptores da máquina e a conta própria de cada usuário, na aba do admin.
+test("estado: dono de cada conta, regra e contas de cada usuário, e os interruptores, sem confiar no que veio", () => {
+  const e = core.lerEstado(`ESTADO=${JSON.stringify({ instalado: true, contasDeUsuarios: true, contribuicao: true, exigirConta: "sim",
+    contas: [{ id: "c-1", numero: 3, dono: "box-c3" }, { id: "c-2", numero: 4, dono: "x;rm -rf" }, { id: "padrao", numero: 1 }],
+    usuarios: [{ nome: "box-c3", ligado: true, regra: { exige: true, cortesiaAte: null }, contasSuas: 1, contasValidas: 1 }, { nome: "box-c1", ligado: true, regra: { exige: "x", cortesiaAte: "2026-12-18T23:59:59.000Z" }, contasSuas: -1, contasValidas: 1000 }, { nome: "box-1", ligado: true, regra: null }, { nome: "box-2", ligado: true, regra: { exige: false, cortesiaAte: "<script>" } }] })}`);
+  assert.deepEqual(e.contas.map((c) => c.dono), ["box-c3", null, null]);
+  assert.deepEqual(e.usuarios.map((u) => [u.nome, u.regra, u.contasSuas, u.contasValidas]), [
+    ["box-c3", { exige: true, cortesiaAte: null }, 1, 1],
+    ["box-c1", { exige: false, cortesiaAte: "2026-12-18T23:59:59.000Z" }, 0, 0],
+    ["box-1", null, 0, 0],
+    ["box-2", { exige: false, cortesiaAte: null }, 0, 0],
+  ]);
+  assert.equal(e.contasDeUsuarios, true); assert.equal(e.contribuicao, true); assert.equal(e.exigirConta, false, "só `true` liga");
+  const antigo = core.lerEstado(`ESTADO=${JSON.stringify({ instalado: true, contas: [{ id: "padrao" }], usuarios: [{ nome: "box-1", ligado: true }] })}`);
+  assert.equal(antigo.contasDeUsuarios, false); assert.equal(antigo.contribuicao, false); assert.equal(antigo.usuarios[0].regra, null);
+  // O script que monta o estado lê a exigência e os interruptores; os trechos de node e de python vão entre aspas simples.
+  assert.match(core.CG_ESTADO_SH, /exigencia\.json/); assert.match(core.CG_ESTADO_SH, /"contasDeUsuarios": os\.path\.isfile\("\/opt\/meu-bot-claude-global\/claude-global-contas\.js"\)/);
+  assert.match(core.CG_ESTADO_SH, /dono: c\.dono \?\? null/);
+  for (const trecho of core.CG_ESTADO_SH.split(/(?:-e|-c) '/).slice(1)) assert.doesNotMatch(trecho.slice(0, trecho.lastIndexOf("'")), /'/, "aspas simples dentro do trecho quebrariam o shell");
+});
+
+test("interruptores: grava só os dois, mantém a porta, recusa exigir sem aceitar e intermediário de antes", () => {
+  assert.throws(() => core.cgInterruptoresSh({}), /nada a mudar/);
+  assert.throws(() => core.cgInterruptoresSh({ contribuicao: "true" }), /ligado ou desligado/);
+  assert.throws(() => core.cgInterruptoresSh({ exigirConta: 1 }), /ligado ou desligado/);
+  const sh = core.cgInterruptoresSh({ contribuicao: true, porta: 1, outro: "x" });
+  assert.match(sh, /MUDA='\{"contribuicao":true\}'/, "só os interruptores viajam");
+  assert.match(sh, /^\[ "\$\(id -u\)" = 0 \] \|\| \{ echo "NAOROOT"; exit 0; \}/);
+  // O script de verdade, com as pastas trocadas por temporárias e sem a trava do root.
+  const dir = mkdtempSync(path.join(tmpdir(), "cg-int-"));
+  try {
+    const opt = path.join(dir, "opt"), etc = path.join(dir, "etc"); mkdirSync(opt); mkdirSync(etc);
+    const rodar = (t) => execFileSync("bash", ["-c", core.cgInterruptoresSh(t).split("\n").slice(1).join("\n").replaceAll("/opt/meu-bot-claude-global", opt).replaceAll("/etc/meu-bot/claude-global", etc)], { encoding: "utf8" }).trim();
+    const cfg = () => JSON.parse(readFileSync(path.join(etc, "config.json"), "utf8"));
+    assert.match(rodar({ contribuicao: true }), /^ERRO=o intermediário desta máquina é de antes das contas de usuários/);
+    writeFileSync(path.join(opt, "claude-global-contas.js"), "");
+    assert.match(rodar({ contribuicao: true }), /^ERRO=o Claude Code Global ainda não está instalado/);
+    writeFileSync(path.join(etc, "config.json"), JSON.stringify({ porta: 18780 }));
+    assert.match(rodar({ exigirConta: true }), /^ERRO=para exigir a conta de cada participante/);
+    assert.deepEqual(cfg(), { porta: 18780 }, "recusado, o arquivo fica como estava");
+    assert.equal(rodar({ contribuicao: true }), "INTERRUPTORES=ok");
+    assert.deepEqual(cfg(), { porta: 18780, contribuicao: true });
+    assert.equal(statSync(path.join(etc, "config.json")).mode & 0o777, 0o600);
+    assert.equal(rodar({ exigirConta: true }), "INTERRUPTORES=ok");
+    assert.deepEqual(cfg(), { porta: 18780, contribuicao: true, exigirConta: true });
+    assert.match(rodar({ contribuicao: false }), /^ERRO=para exigir/, "desligar o aceite com a exigência ligada deixaria os exigidos sem saída");
+    assert.equal(rodar({ contribuicao: false, exigirConta: false }), "INTERRUPTORES=ok");
+    assert.deepEqual(cfg(), { porta: 18780, contribuicao: false, exigirConta: false });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("coluna Conta própria: em dia, em cortesia até a data, sem conta (barrado ou exigência desligada), sem regra", async () => {
+  const v = await import("../../dist/renderer/lib/cg-uso-view.js");
+  const NOW = 1_800_000_000_000;
+  const u = (regra, contasSuas = 0, contasValidas = 0) => ({ regra, contasSuas, contasValidas });
+  assert.deepEqual(v.contaPropriaTexto(u({ exige: true, cortesiaAte: null }, 1, 1), true, NOW), { text: "em dia · 1 no rodízio", tone: "ok" });
+  assert.deepEqual(v.contaPropriaTexto(u({ exige: true, cortesiaAte: null }), true, NOW), { text: "sem conta: não conversa", tone: "bad" });
+  assert.deepEqual(v.contaPropriaTexto(u({ exige: true, cortesiaAte: null }), false, NOW), { text: "sem conta (exigência desligada)", tone: "muted" });
+  assert.deepEqual(v.contaPropriaTexto(u({ exige: true, cortesiaAte: null }, 1, 0), true, NOW), { text: "sem conta válida · 1 fora do rodízio (login caiu ou desligada): não conversa", tone: "bad" });
+  const cortesia = v.contaPropriaTexto(u({ exige: false, cortesiaAte: new Date(NOW + 6 * 86400_000).toISOString() }), true, NOW);
+  assert.equal(cortesia.tone, "muted"); assert.match(cortesia.text, /^cortesia até \d{2}\/\d{2}$/);
+  assert.match(v.contaPropriaTexto(u({ exige: false, cortesiaAte: new Date(NOW + 6 * 86400_000).toISOString() }, 2, 2), true, NOW).text, /^cortesia até \d{2}\/\d{2} · 2 no rodízio$/);
+  assert.equal(v.contaPropriaTexto(u({ exige: false, cortesiaAte: null }), true, NOW).text, "dispensado");
+  // Sem regra (box interna do dono, ou a máquina ainda não recebeu as regras): nunca barrado.
+  assert.deepEqual(v.contaPropriaTexto(u(null), true, NOW), { text: "—", tone: "muted" });
+  assert.deepEqual(v.contaPropriaTexto(u(null, 1, 1), true, NOW), { text: "1 no rodízio", tone: "muted" });
+  assert.deepEqual(v.contaPropriaTexto({}, true, NOW), { text: "—", tone: "muted" }, "estado de um app de antes");
 });
