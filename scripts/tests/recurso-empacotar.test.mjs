@@ -8,12 +8,13 @@ import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, 
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const { buscarRecurso, compilarRecurso, destinosDosRecursos, lerLista, parseLista, prepararRecursos } = await import("../recursos.mjs");
 const { importProibido } = await import("../derivado-codigo.mjs");
 const require = createRequire(import.meta.url);
 const { ID_DE_RECURSO_RE, criarRegistroDeRecurso } = require("../../dist/main/recursos/recursos-core.js");
-const FIXTURE = new URL("./fixtures/recurso-exemplo/", import.meta.url).pathname;
+const FIXTURE = fileURLToPath(new URL("./fixtures/recurso-exemplo", import.meta.url));
 const HASH = "0123456789abcdef0123456789abcdef01234567";
 
 const tmp = (nome) => mkdtempSync(join(tmpdir(), `meu-bot-recurso-${nome}-`));

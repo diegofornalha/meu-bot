@@ -10,6 +10,7 @@
  * (../extensao/extensao.ts): o `importar` e a parte de tela são trocáveis para o teste rodar em Node.
  */
 import type { MeuBotApi, RecursoInfo } from "../../shared/ipc";
+import { ipcErrorText } from "../lib/ipc-error.js";
 import type { RecursoPagina, RecursoPaginaApi } from "./api.js";
 
 export interface RecursosDeps {
@@ -47,7 +48,8 @@ export function ligarRecursos(deps: RecursosDeps, importar: (id: string) => Prom
       if (typeof f !== "function") throw new Error("o código do recurso não exporta a função montar");
       if (info.estilo) tirarEstilo = deps.ligarEstilo(id);
       const api: RecursoPaginaApi = {
-        invocar: (nome, payload) => deps.api.recursoInvocar(id, nome, payload),
+        // A recusa chega ao recurso só com a frase do handler, sem o prefixo que o Electron põe no erro do IPC.
+        invocar: (nome, payload) => deps.api.recursoInvocar(id, nome, payload).catch((e: unknown) => { throw new Error(ipcErrorText(e)); }),
         aoEvento: (ouvinte) => { eventos.set(id, [...(eventos.get(id) ?? []), ouvinte]); },
         navegador: deps.navegador(id),
       };

@@ -20,7 +20,10 @@ export interface BotaoDaBarra {
 
 /** O que o core entrega a `montar`, na janela. Estreito de propósito: o que faltar entra no core, para todos. */
 export interface RecursoPaginaApi {
-  /** Chama um canal que o `codigo/main.ts` registrou; a resposta é o que o handler devolveu (confira o formato). */
+  /**
+   * Chama um canal que o `codigo/main.ts` registrou; a resposta é o que o handler devolveu (confira o formato). Se o
+   * handler lançar, rejeita com um Error cuja mensagem é só a frase dele.
+   */
   invocar(nome: string, payload: unknown): Promise<unknown>;
   /** O que o `publicar` do processo principal mandou para a máquina desta janela. */
   aoEvento(ouvinte: (payload: unknown) => void): void;

@@ -13,7 +13,7 @@ function janela(modulos, lista = []) {
   const deps = {
     api: {
       recursosLista: async () => lista,
-      recursoInvocar: async (recurso, nome, payload) => { invocado.push([recurso, nome, payload]); return "ok"; },
+      recursoInvocar: async (recurso, nome, payload) => { invocado.push([recurso, nome, payload]); if (nome === "recusa") throw new Error("Error invoking remote method 'recurso:invoke': Error: essa mídia não está mais na lista"); return "ok"; },
       on: (canal, f) => { ouvintes[canal] = f; return () => {}; },
     },
     navegador: (id) => ({ dono: id }),
@@ -35,6 +35,8 @@ test("monta o recurso ligado com a API dele, entrega os eventos pelo id e desmon
   assert.deepEqual(api.navegador, { dono: "aa" });
   assert.equal(await api.invocar("baixar", 7), "ok");
   assert.deepEqual(j.invocado, [["aa", "baixar", 7]], "o id do recurso é o do carregador, não o que o código disser");
+  await assert.rejects(() => api.invocar("recusa", null), (e) => { assert.equal(e.message, "essa mídia não está mais na lista", "só a frase do handler, sem o prefixo do Electron"); return true; });
+  j.invocado.length = 1;
   j.ouvintes["recurso:evento"]({ recurso: "aa", payload: "x" });
   j.ouvintes["recurso:evento"]({ recurso: "bb", payload: "de outro" });
   assert.deepEqual(visto, ["montou", "evento:x"]);
