@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { appsInstalados, bundleDoApp, pastasDeApps } from './app-mcp-apps.mjs';
+import { LISTAR as MIDIA_LISTAR, baixar as baixarMidia, destino as destinoMidia, escolher as escolherMidia } from './app-mcp-midia.mjs';
 
 const UID = os.userInfo().uid;
 const DONO_HDR = Buffer.from(JSON.stringify({ id: 'claude-code:mac', rotulo: 'Claude Code (Mac)', origem: 'claude-code' }), 'utf8').toString('base64');
@@ -80,6 +81,7 @@ const TOOLS = [
   { name: 'nav_recarregar', description: 'Recarrega a aba.', inputSchema: S({ ...APP, ...MAQ, ...ABA }) },
   { name: 'nav_voltar', description: 'Volta uma página.', inputSchema: S({ ...APP, ...MAQ, ...ABA }) },
   { name: 'nav_js', description: 'Roda JavaScript na página e devolve o resultado (até 8000 caracteres).', inputSchema: S({ ...APP, ...MAQ, ...ABA, codigo: { type: 'string' } }, ['codigo']) },
+  { name: 'nav_midia', description: 'O vídeo ou áudio que a página aberta carregou. Sem arquivo, lista o que achou (endereço, tipo, duração). Com arquivo, salva neste Mac: caminho do arquivo, ou de uma pasta (o nome sai do endereço); sem caminho, ~/Downloads. Com mais de uma mídia, escolha uma em url. Baixa o endereço público que a própria página usou: o que estiver atrás de login, ou tocado por fluxo (blob:), não vem — o motivo volta escrito.', inputSchema: S({ ...APP, ...MAQ, ...ABA, url: { type: 'string' }, arquivo: { type: 'string' } }) },
   { name: 'nav_fechar', description: 'Fecha uma aba desta conversa.', inputSchema: S({ ...APP, ...MAQ, ...ABA }) },
   { name: 'nota', description: 'Escreve uma linha na faixa de depuração do app ("vou pedir ao agente para…"): a pessoa acompanha de fora o que você vai fazer. Só aparece com o modo de depuração ligado: a resposta traz visivel=false quando ninguém viu (ligue com depuracao on=true).', inputSchema: S({ ...APP, texto: { type: 'string' } }, ['texto']) },
   { name: 'depuracao', description: 'Liga (on=true), desliga (on=false) ou volta ao padrão da variante (on=null) o modo de depuração do app; sem on, só consulta.', inputSchema: S({ ...APP, on: { type: ['boolean', 'null'] } }) },
@@ -134,6 +136,14 @@ async function call(name, args) {
   if (name === 'depuracao') return pedir(path.join(a.dir, 'term.sock'), 'depuracao', 'on' in resto ? { on: resto.on } : {});
   if (name === 'app') return pedir(path.join(a.dir, 'term.sock'), 'app');
   if (APP_ROTAS[name]) return pedir(path.join(a.dir, 'term.sock'), APP_ROTAS[name], { ...resto, ...(maquina === undefined ? {} : { maquina }) });
+  if (name === 'nav_midia') {
+    const r = await pedir(navSock(a, maquina), 'js', { aba: resto.aba, codigo: MIDIA_LISTAR });
+    let lista; try { lista = JSON.parse(String(r.resultado)); } catch { throw new Error('não consegui ler as mídias da página (a aba ainda está carregando?)'); }
+    if (!Array.isArray(lista)) throw new Error('resposta inesperada da página ao procurar mídia');
+    if (resto.arquivo === undefined) return { midias: lista };
+    const m = escolherMidia(lista, resto.url);
+    return { ...await baixarMidia(m.url, destinoMidia(resto.arquivo, m.url)), url: m.url, segundos: m.segundos ?? null };
+  }
   const rota = NAV_ROTAS[name]; if (!rota) throw new Error(`ferramenta desconhecida: ${name}`);
   return pedir(navSock(a, maquina), rota, rota === 'abas' ? undefined : resto);
 }
