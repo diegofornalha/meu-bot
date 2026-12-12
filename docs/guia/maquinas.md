@@ -420,6 +420,30 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
   - Para valer numa máquina: atualizar o intermediário (aba "Claude Code Global"; reinicia o serviço e corta as
     conversas em andamento de todos) e o backend de cada usuário (1.18.14). Com só um dos dois, a tela mostra
     "Claude Code Global" sem a lista; o e-mail some assim que o app do usuário for desta versão.
+- **A conta do usuário no rodízio (Claude Code Compartilhado, 12 dez):**
+  - A ideia: cada participante entra com uma conta do Claude dele e ela passa a atender todos os usuários da
+    máquina, junto com as do root. Só o admin tira uma conta do rodízio.
+  - Dois interruptores por máquina, em `/etc/meu-bot/claude-global/config.json`, relidos sem reiniciar o serviço e
+    desligados enquanto não forem escritos: `contribuicao` (aceita contas de usuários) e `exigirConta` (aplica a
+    exigência). O instalador não mexe neles.
+  - A entrega: `POST /meu-bot/rodizio/contas` no intermediário, com a chave do usuário e o `claudeAiOauth` do login
+    que ele acabou de fazer (o root não lê nada na pasta do usuário). O intermediário pergunta à Anthropic de quem é
+    a conta e qual o plano (`/api/oauth/profile`), recusa plano sem assinatura, conta que já está no rodízio com outro
+    dono e a quarta conta do mesmo usuário, gira o refreshToken (a cópia do usuário deixa de valer) e cria a conta
+    no registro do root com `dono` e `contaUuid`. A mesma conta do mesmo dono só troca o login ("entrar de novo").
+    As regras estão em `claude-global-contas.js`.
+  - No backend do usuário: `POST /v1/meu-bot/contas-claude/<id>/compartilhar` (`entregar`, em `contas-claude.js`)
+    manda o login de uma conta isolada e, aceita, apaga a conta local. O login padrão da máquina não vai por aqui.
+  - O que o usuário vê: cada conta de `GET /meu-bot/rodizio` ganha `sua`, e a resposta traz `aceitaContas`, `exige`,
+    `emDia`, `suas` e `cortesiaAte`, que chegam à tela no campo `regras` da conta `global`. A lista vem pela ordem
+    dos números. O dono de uma conta nunca aparece para os outros.
+  - A exigência: `/etc/meu-bot/claude-global/exigencia.json` (`{usuarios: {"box-c3": {exige, cortesiaAte}}}`) diz
+    quem precisa ter conta. Com `exigirConta` ligada, usuário exigido sem conta válida (ligada, logada e não
+    bloqueada; só no limite de uso continua valendo) recebe 403 nas conversas, e o backend dele devolve o erro
+    `conta_exigida` sem tentar outro provedor. Usuário fora do arquivo nunca é barrado, e um erro ao ler as regras
+    atende em vez de barrar.
+  - Ainda falta: quem grava `exigencia.json` (o provisionador, com o que a conta-api diz) e as telas do app e do
+    admin. Até lá, nada muda para quem usa.
 - **Onboarding:** com o global instalado, "Criar usuário" já liga o global para a conta nova
   (`prepararUsuario` → `ligarClaudeGlobalPara`). O tutorial 1 só confirma a sessão e, com o global, vem concluído.
 - **Conferido no servidor (29 out):**

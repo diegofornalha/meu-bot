@@ -375,6 +375,8 @@ function log(...a) { console.log(new Date().toISOString(), '[backend]', ...a); }
 let lastLimitsWhy = null;
 /** Conta do Claude que respondeu por último (id); é a que o /status descreve. */
 let ultimaConta = 'padrao';
+/** O que a pessoa lê quando precisa de uma conta própria no rodízio do Compartilhado e não tem (erro `conta_exigida`). */
+const MSG_CONTA_EXIGIDA = 'falta a sua conta do Claude no rodízio: entre com ela para usar o Claude Code Compartilhado';
 /**
  * Renova o cache de limites da conta pela API de uso (quando está velho) e passa o resultado ao registro de contas.
  * Devolve o motivo de refreshRateLimits. O `claude -p` não roda a status line; é daqui (e dos rate_limit_event do
@@ -604,6 +606,8 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
           // O global recusou (sem login ou todas as contas do root no limite) e a CLI não emitiu o evento de limite:
           // vale como limite desta conta, para o turno seguir na conta própria da pessoa em vez de cair de provedor.
           const doGlobal = contaId === 'global' ? contasClaude.analisarErroGlobal(resultText) : null;
+          // O intermediário barrou por falta da conta própria (a leitura daqui estava atrasada): relê e devolve o mesmo erro.
+          if (doGlobal !== null && doGlobal.tipo === 'sem_conta') { contas.atualizarRodizio({ forcar: true }).catch(() => {}); fail('conta_exigida', MSG_CONTA_EXIGIDA); return; }
           if (doGlobal !== null) {
             const semLogin = doGlobal.tipo === 'sem_login';
             fail('conta_limite', semLogin ? 'o Claude Code Global está sem login: o admin precisa entrar de novo' : String(resultText).split(' · ').pop().slice(0, 200), {
@@ -806,6 +810,13 @@ async function chatCompletions(req, res) {
       const identity = `Você responde dentro do meu-bot pelo Claude Code, perfil "${name}" (Anthropic). Se perguntarem qual modelo ou IA você é, diga exatamente isso.${browser ? `\n\n${navegador.BROWSER_RULE}${browser.dono && browser.dono.origem === 'whatsapp' ? `\n\n${navegador.NAV_WA_RULE}` : ''}` : ''}${gmail ? `\n\n${gmailPonte.GMAIL_RULE}` : ''}${ferramentas ? `\n\n${ferramentasPonte.FERRAMENTAS_RULE}` : ''}${avisoNivel ? `\n\n${avisoNivel}` : ''}${regrasModulos ? `\n\n${regrasModulos}` : ''}`;
       plan = { ...plan, system: plan.system ? `${identity}\n\n${plan.system}` : identity };
       resumed = Boolean(plan.resume);
+      // Claude Code Compartilhado: quem precisa ter uma conta própria no rodízio e não tem não conversa pelo Claude.
+      // O erro é definitivo (não desce para outro provedor): o app mostra o login no lugar da resposta.
+      if (contas.conta('global') !== null) {
+        await contas.atualizarRodizio();
+        const rg = contas.regrasDoRodizio();
+        if (rg.exige && !rg.emDia) { const e = new Error(MSG_CONTA_EXIGIDA); e.code = 'conta_exigida'; throw e; }
+      }
       // A melhor conta agora (uma em aviso só se não há outra). Sem nenhuma: erro com a hora em que a próxima volta;
       // o chamador desce para o próximo provedor, como em qualquer falha antes de sair texto.
       const tentadas = [];
@@ -893,7 +904,7 @@ async function chatCompletions(req, res) {
           break;
         } catch (e) {
           // Já saiu texto para o cliente, ou não há próximo: o erro é definitivo.
-          if (e.code === 'aborted' || firstDeltaAt || next === undefined) throw e;
+          if (e.code === 'aborted' || e.code === 'conta_exigida' || firstDeltaAt || next === undefined) throw e;
           log(`${name} falhou (${e.code || '?'}: ${e.message}); caindo para ${next}`);
           const note = { from: name, to: next, reason: e.message };
           if (headersSent) res.write(`data: ${JSON.stringify(providers.fallbackChunk(id, created, next, note.from, note.to, note.reason))}\n\n`);
@@ -1005,12 +1016,20 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/v1/meu-bot/contas-claude/limiares' && req.method === 'PUT') { contas.definirLimiares(p); return json(res, 200, contas.listar()); }
       // A ordem manual acabou (responde sempre a conta com mais folga): o app de antes ainda chama, e recebe a lista como está.
       if (url.pathname === '/v1/meu-bot/contas-claude/ordem' && req.method === 'PUT') return json(res, 200, contas.listar());
-      const m = /^\/v1\/meu-bot\/contas-claude\/(padrao|c-[a-f0-9]{8})(?:\/(usar-agora|conferir))?$/.exec(url.pathname);
+      const m = /^\/v1\/meu-bot\/contas-claude\/(padrao|c-[a-f0-9]{8})(?:\/(usar-agora|conferir|compartilhar))?$/.exec(url.pathname);
       if (m === null) return json(res, 404, { error: { message: 'conta inválida', type: 'invalid_request_error' } });
       const c = contas.conta(m[1]);
       if (c === null) return json(res, 404, { error: { message: 'conta não existe', type: 'invalid_request_error' } });
       if (m[2] === 'usar-agora' && req.method === 'POST') { contas.usarAgora(c.id); auditar('conta-claude.usar-agora', c.rotulo); return json(res, 200, contas.listar()); }
       if (m[2] === 'conferir' && req.method === 'POST') { contas.conferir(c.id); await atualizarUsoPelaApi(c, 0); return json(res, 200, contas.listar()); }
+      // A conta que a pessoa acabou de logar vai para o rodízio do Claude Code Global e passa a atender todos (só o
+      // admin a tira de lá). Aceita, ela sai daqui; recusada, fica como estava e o motivo vai para a tela.
+      if (m[2] === 'compartilhar' && req.method === 'POST') {
+        const r = await contas.entregar(c.id);
+        if (!r.ok) return json(res, r.status >= 400 && r.status < 600 ? r.status : 502, { error: { message: r.mensagem, type: 'invalid_request_error', code: r.codigo } });
+        auditar('conta-claude.no-rodizio', r.n !== null ? `Conta ${r.n}` : c.rotulo);
+        return json(res, 200, { ...contas.listar(), entregue: { n: r.n, ...(r.aviso ? { aviso: r.aviso } : {}) } });
+      }
       if (m[2] === undefined && req.method === 'PATCH') { contas.atualizar(c.id, p); return json(res, 200, contas.listar()); }
       if (m[2] === undefined && req.method === 'DELETE') { contas.remover(c.id); auditar('conta-claude.removida', c.rotulo); return json(res, 200, contas.listar()); }
       return json(res, 404, { error: { message: `rota desconhecida: ${req.method} ${url.pathname}`, type: 'invalid_request_error' } });

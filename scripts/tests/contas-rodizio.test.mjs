@@ -6,7 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -104,4 +105,70 @@ test("limite na conta isolada: o mesmo turno continua na padrão com --resume e 
     assert.equal((await s.api("PATCH", "/v1/meu-bot/contas-claude/c-00000000", { rotulo: "x" })).status, 404);
   } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; }
   finally { await s.parar(); }
+});
+
+/** Um intermediário de mentira (o Claude Code Global do admin): responde o rodízio e recebe as contas entregues. */
+async function intermediarioFalso(estado) {
+  const pedidos = [];
+  const srv = http.createServer((req, res) => {
+    const partes = [];
+    req.on("data", (d) => partes.push(d));
+    req.on("end", () => {
+      const corpo = Buffer.concat(partes).toString("utf8");
+      pedidos.push({ method: req.method, url: req.url, auth: req.headers.authorization, corpo });
+      const responder = (status, j) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
+      if (req.method === "GET" && req.url === "/meu-bot/rodizio") return responder(200, estado.rodizio);
+      if (req.method === "POST" && req.url === "/meu-bot/rodizio/contas") return responder(estado.entrega.status, estado.entrega.corpo);
+      return responder(403, { type: "error", error: { type: "permission_error", message: "o Claude Code Global só atende conversas" } });
+    });
+  });
+  await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+  return { url: `http://127.0.0.1:${srv.address().port}`, pedidos, fechar: () => { srv.close(); srv.closeAllConnections?.(); } };
+}
+
+test("Compartilhado: sem a conta própria no rodízio o turno para em conta_exigida; entregue a conta, ela sai daqui", { timeout: 60_000 }, async () => {
+  const estado = {
+    rodizio: { contas: [{ n: 1, estado: "ok" }], aceitaContas: true, exige: true, emDia: false, suas: 0, cortesiaAte: null },
+    entrega: { status: 422, corpo: { erro: { codigo: "plano", mensagem: "esta conta não tem um plano pago do Claude" } } },
+  };
+  const falso = await intermediarioFalso(estado);
+  const s = await subir();
+  try {
+    const chave = "g".repeat(48);
+    mkdirSync(path.join(s.home, ".local", "share", "meu-bot"), { recursive: true });
+    writeFileSync(path.join(s.home, ".local", "share", "meu-bot", "claude-global.json"), JSON.stringify({ url: falso.url, chave }));
+    // Precisa de conta e não tem: a conversa não começa, nem na conta padrão logada nem em outro provedor.
+    const r = await s.api("POST", "/v1/chat/completions", { model: "claudecode", messages: [{ role: "user", content: "oi" }] });
+    assert.equal(r.status, 503);
+    assert.equal(r.json.error.code, "conta_exigida"); assert.match(r.json.error.message, /falta a sua conta do Claude no rodízio/);
+    const lista = (await s.api("GET", "/v1/meu-bot/contas-claude")).json;
+    assert.deepEqual(lista.contas[0].regras, { aceitaContas: true, exige: true, emDia: false, suas: 0, cortesiaAte: null }, "a tela recebe a situação junto da conta global");
+
+    // A pessoa cria a conta e entra nela; a entrega recusada devolve o motivo e deixa a conta como estava.
+    const c = (await s.api("POST", "/v1/meu-bot/contas-claude", { rotulo: "A minha" })).json.conta;
+    const semLogin = await s.api("POST", `/v1/meu-bot/contas-claude/${c.id}/compartilhar`);
+    assert.equal(semLogin.status, 409); assert.equal(semLogin.json.error.code, "sem_login");
+    const cred = { accessToken: `sk-ant-${"a".repeat(40)}`, refreshToken: `sk-ant-${"r".repeat(40)}`, expiresAt: Date.now() + 3600_000, scopes: ["user:inference"] };
+    writeFileSync(path.join(c.home, ".credentials.json"), JSON.stringify({ claudeAiOauth: cred }));
+    const recusada = await s.api("POST", `/v1/meu-bot/contas-claude/${c.id}/compartilhar`);
+    assert.equal(recusada.status, 422); assert.deepEqual(recusada.json.error, { message: "esta conta não tem um plano pago do Claude", type: "invalid_request_error", code: "plano" });
+    assert.ok((await s.api("GET", "/v1/meu-bot/contas-claude")).json.contas.some((x) => x.id === c.id));
+    assert.equal((await s.api("POST", "/v1/meu-bot/contas-claude/padrao/compartilhar")).status, 404, "o login da máquina não vai para o rodízio por aqui");
+
+    // Aceita: o login viajou com a chave do usuário, a conta saiu daqui e a pessoa já está em dia.
+    estado.entrega = { status: 200, corpo: { n: 2, de_novo: false } };
+    estado.rodizio = { contas: [{ n: 1, estado: "ok" }, { n: 2, estado: "ok", sua: true }], aceitaContas: true, exige: true, emDia: true, suas: 1, cortesiaAte: null };
+    const aceita = await s.api("POST", `/v1/meu-bot/contas-claude/${c.id}/compartilhar`);
+    assert.equal(aceita.status, 200); assert.deepEqual(aceita.json.entregue, { n: 2 });
+    assert.deepEqual(aceita.json.contas.map((x) => x.id), ["global", "padrao"]);
+    assert.deepEqual(aceita.json.contas[0].rodizio.map((x) => [x.rotulo, x.sua]), [["Conta 1", false], ["Conta 2", true]]);
+    assert.equal(aceita.json.contas[0].regras.emDia, true);
+    assert.equal(existsSync(path.join(c.home, ".credentials.json")), false, "o login não fica na pasta do usuário");
+    const entregas = falso.pedidos.filter((p) => p.url === "/meu-bot/rodizio/contas");
+    assert.deepEqual(entregas.map((p) => [p.method, p.auth]), [["POST", `Bearer ${chave}`], ["POST", `Bearer ${chave}`]]);
+    assert.deepEqual(JSON.parse(entregas[1].corpo), { claudeAiOauth: cred }, "só o login viaja: nenhum caminho da pasta do usuário");
+    // Em dia: a exigência não segura mais a conversa (o turno sai da trava e segue para o Claude).
+    const depois = await s.api("POST", "/v1/chat/completions", { model: "claudecode", messages: [{ role: "user", content: "oi" }] });
+    assert.notEqual(depois.json.error?.code, "conta_exigida");
+  } finally { await s.parar(); falso.fechar(); }
 });

@@ -1,0 +1,221 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const cu = require("../../backend-colima/claude-global-contas.js");
+const contasClaude = require("../../backend-colima/contas-claude.js");
+
+const TOKEN = (letra) => `sk-ant-${letra.repeat(40)}`;
+const UUID = (letra) => `${letra.repeat(8)}-${letra.repeat(4)}-${letra.repeat(4)}-${letra.repeat(4)}-${letra.repeat(12)}`;
+const login = (letra = "a") => ({ accessToken: TOKEN(letra), refreshToken: TOKEN(letra.toUpperCase()), expiresAt: Date.now() + 3600_000, scopes: ["user:inference", "user:profile"], subscriptionType: "max", rateLimitTier: "default_claude_max_5x" });
+const perfilDe = (letra, email, tipo = "claude_max") => ({ account: { uuid: UUID(letra), email, full_name: "Fulano de Tal", has_claude_max: tipo === "claude_max", has_claude_pro: tipo === "claude_pro" }, organization: { uuid: UUID("9"), organization_type: tipo, name: "Org do Fulano" } });
+
+/** O registro do root numa pasta descartável e as dependências da entrega encenadas (sem rede). */
+function ambiente({ perfis = {} } = {}) {
+  const home = mkdtempSync(path.join(tmpdir(), "cg-contas-"));
+  const base = path.join(home, ".local", "share", "meu-bot");
+  const cs = contasClaude.abrir({ base, claudeHome: path.join(home, ".claude"), claudeJson: path.join(home, ".claude.json"), maxContas: 40 });
+  const chamadas = { perfil: [], renovar: [], gravar: [] };
+  const dep = {
+    perfil: async (t) => { chamadas.perfil.push(t); const p = perfis[t]; if (p instanceof Error) throw p; if (p === undefined) throw Object.assign(new Error("recusado"), { login: true }); return p; },
+    renovar: async (c) => { chamadas.renovar.push(c.refreshToken); return { ...c, accessToken: `${c.accessToken}-novo`, refreshToken: `${c.refreshToken}-novo`, expiresAt: Date.now() + 7200_000 }; },
+    gravar: (pasta, cred, perfil) => {
+      chamadas.gravar.push(pasta);
+      mkdirSync(pasta, { recursive: true });
+      writeFileSync(path.join(pasta, ".credentials.json"), JSON.stringify({ claudeAiOauth: cred }));
+      writeFileSync(path.join(pasta, ".claude.json"), JSON.stringify({ oauthAccount: { emailAddress: perfil.email, accountUuid: perfil.uuid } }));
+    },
+  };
+  const receber = (usuario, corpo, config = { contribuicao: true, exigirConta: false }) => cu.receber({ usuario, corpo, cs, config, dep });
+  return { home, cs, dep, chamadas, receber, fim: () => rmSync(home, { recursive: true, force: true }) };
+}
+
+test("lerCredenciais: só o login no formato do Claude Code entra, e só os campos conhecidos", () => {
+  assert.equal(cu.lerCredenciais(null), null);
+  assert.equal(cu.lerCredenciais({ accessToken: "curto", refreshToken: TOKEN("b") }), null);
+  assert.equal(cu.lerCredenciais({ accessToken: TOKEN("a") }), null, "sem refreshToken não dá para o intermediário renovar");
+  assert.equal(cu.lerCredenciais({ accessToken: `${TOKEN("a")}\n; rm -rf /`, refreshToken: TOKEN("b") }), null);
+  const c = cu.lerCredenciais({ ...login(), scopes: ["user:inference", 7, "com espaço"], caminho: "/etc/shadow", subscriptionType: "max; ls" });
+  assert.deepEqual(Object.keys(c).sort(), ["accessToken", "expiresAt", "rateLimitTier", "refreshToken", "scopes"]);
+  assert.deepEqual(c.scopes, ["user:inference"]);
+});
+
+test("lerPerfil: de quem é a conta e se o plano é pago; conta sem identidade não entra", () => {
+  assert.equal(cu.lerPerfil(null), null);
+  assert.equal(cu.lerPerfil({ account: { uuid: "não é uuid" } }), null);
+  const max = cu.lerPerfil(perfilDe("a", "Fulano@Empresa.com"));
+  assert.deepEqual(max, { uuid: UUID("a"), email: "fulano@empresa.com", plano: "claude_max", pago: true, organizacao: UUID("9") });
+  for (const tipo of ["claude_pro", "claude_team", "claude_enterprise"]) assert.equal(cu.lerPerfil(perfilDe("a", "a@b.co", tipo)).pago, true, tipo);
+  assert.equal(cu.lerPerfil(perfilDe("a", "a@b.co", "claude_free")).pago, false);
+  assert.equal(cu.lerPerfil({ account: { uuid: UUID("a") } }).pago, false, "sem organização não há plano");
+  // Nome de plano que a lista ainda não conhece não barra quem a Anthropic marca como assinante.
+  assert.equal(cu.lerPerfil({ account: { uuid: UUID("a"), has_claude_max: true }, organization: { organization_type: "claude_plano_novo" } }).pago, true);
+  assert.equal(cu.lerPerfil({ account: { uuid: UUID("a"), has_claude_max: "true" }, organization: { organization_type: "claude_free" } }).pago, false, "só o `true` de verdade vale");
+});
+
+test("interruptores e exigência: só `true` liga; entrada fora do formato cai fora", () => {
+  assert.deepEqual(cu.lerConfig(null), { contribuicao: false, exigirConta: false });
+  assert.deepEqual(cu.lerConfig({ porta: 18780, contribuicao: true, exigirConta: "sim" }), { contribuicao: true, exigirConta: false });
+  const e = cu.lerExigencia({ usuarios: { "box-c3": { exige: true }, "box-c1": { exige: false, cortesiaAte: "2026-12-18" }, "Nome Ruim": { exige: true }, "box-c9": "sim", "box-c5": { exige: 1, cortesiaAte: "amanhã" } } });
+  assert.deepEqual([...e.keys()].sort(), ["box-c1", "box-c3", "box-c5"]);
+  assert.deepEqual(e.get("box-c1"), { exige: false, cortesiaAte: "2026-12-18" });
+  assert.deepEqual(e.get("box-c5"), { exige: false, cortesiaAte: null });
+  assert.equal(cu.lerExigencia(null).size, 0);
+});
+
+test("situação do usuário: só é exigido quem tem regra, com a exigência ligada na máquina", () => {
+  const exigencia = cu.lerExigencia({ usuarios: { "box-c3": { exige: true }, "box-c1": { exige: false, cortesiaAte: "2026-12-18" } } });
+  const ligada = { contribuicao: true, exigirConta: true };
+  const conta = (dono, extra = {}) => ({ id: "c-11111111", dono, ativa: true, logada: true, uso: { estado: "ok" }, ...extra });
+  // Pagante sem conta: exigido e fora.
+  assert.deepEqual(cu.situacaoDe("box-c3", [conta("box-c1")], ligada, exigencia), { aceitaContas: true, exige: true, emDia: false, suas: 0, validas: 0, cortesiaAte: null });
+  // Pagante com conta dele: em dia. No limite de uso continua valendo (outra conta responde).
+  assert.equal(cu.situacaoDe("box-c3", [conta("box-c3")], ligada, exigencia).emDia, true);
+  assert.equal(cu.situacaoDe("box-c3", [conta("box-c3", { uso: { estado: "esgotada" } })], ligada, exigencia).emDia, true);
+  // A conta dele caiu (login recusado), ou o admin desligou: não vale, e ele volta ao login.
+  assert.deepEqual(cu.situacaoDe("box-c3", [conta("box-c3", { uso: { estado: "bloqueada" } })], ligada, exigencia), { aceitaContas: true, exige: true, emDia: false, suas: 1, validas: 0, cortesiaAte: null });
+  assert.equal(cu.situacaoDe("box-c3", [conta("box-c3", { logada: false })], ligada, exigencia).emDia, false);
+  assert.equal(cu.situacaoDe("box-c3", [conta("box-c3", { ativa: false })], ligada, exigencia).emDia, false);
+  // Cortesia: dispensado, com a data até quando vale.
+  assert.deepEqual(cu.situacaoDe("box-c1", [], ligada, exigencia), { aceitaContas: true, exige: false, emDia: true, suas: 0, validas: 0, cortesiaAte: "2026-12-18" });
+  // Quem não está nas regras (as boxes do dono, ou uma regra que não chegou) nunca é barrado.
+  assert.equal(cu.situacaoDe("box-1", [], ligada, exigencia).emDia, true);
+  assert.equal(cu.situacaoDe("box-c3", [], ligada, new Map()).emDia, true);
+  // Exigência desligada na máquina: ninguém é barrado, mesmo com regra.
+  assert.deepEqual(cu.situacaoDe("box-c3", [], { contribuicao: false, exigirConta: false }, exigencia), { aceitaContas: false, exige: false, emDia: true, suas: 0, validas: 0, cortesiaAte: null });
+});
+
+test("entrega: a conta entra no registro do root com o dono, o login renovado e o número dela", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com") } });
+  try {
+    const r = await a.receber("box-c3", { claudeAiOauth: login("a") });
+    assert.deepEqual(r, { status: 200, corpo: { n: 2, de_novo: false } }, "a Conta 1 é o login do root");
+    const nova = a.cs.listar().contas.find((c) => c.dono === "box-c3");
+    assert.equal(nova.contaUuid, UUID("a")); assert.equal(nova.numero, 2); assert.equal(nova.logada, true); assert.equal(nova.email, "cliente@exemplo.com");
+    // O refreshToken girou antes de gravar: a cópia que ficou com o usuário não vale mais.
+    assert.deepEqual(a.chamadas.renovar, [TOKEN("A")]);
+    assert.equal(JSON.parse(readFileSync(path.join(nova.home, ".credentials.json"), "utf8")).claudeAiOauth.refreshToken, `${TOKEN("A")}-novo`);
+    // O dono e a conta sobrevivem à releitura do registro.
+    const relido = contasClaude.abrir({ base: path.join(a.home, ".local", "share", "meu-bot"), claudeHome: path.join(a.home, ".claude"), claudeJson: path.join(a.home, ".claude.json"), maxContas: 40 }).listar().contas.find((c) => c.id === nova.id);
+    assert.equal(relido.dono, "box-c3"); assert.equal(relido.contaUuid, UUID("a"));
+  } finally { a.fim(); }
+});
+
+test("entrega recusada: interruptor desligado, formato, plano gratuito e login que a Anthropic não aceita; nada é criado", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "gratis@exemplo.com", "claude_free"), [TOKEN("c")]: { account: {} }, [TOKEN("d")]: new Error("ETIMEDOUT") } });
+  try {
+    const codigo = async (...args) => { const r = await a.receber(...args); return [r.status, r.corpo.erro.codigo]; };
+    assert.deepEqual(await codigo("box-c3", { claudeAiOauth: login("a") }, { contribuicao: false, exigirConta: true }), [403, "desligado"]);
+    assert.deepEqual(a.chamadas.perfil, [], "desligada, a máquina nem pergunta à Anthropic");
+    assert.deepEqual(await codigo("box-c3", { claudeAiOauth: { accessToken: "x" } }), [400, "formato"]);
+    assert.deepEqual(await codigo("box-c3", null), [400, "formato"]);
+    assert.deepEqual(await codigo("box-c3", { claudeAiOauth: login("a") }), [422, "plano"]);
+    assert.deepEqual(await codigo("box-c3", { claudeAiOauth: login("c") }), [502, "perfil"]);
+    assert.deepEqual(await codigo("box-c3", { claudeAiOauth: login("d") }), [502, "rede"]);
+    // Token que a Anthropic recusa: renova uma vez e pergunta de novo; recusado outra vez, é o login.
+    assert.deepEqual(await codigo("box-c3", { claudeAiOauth: login("b") }), [422, "login"]);
+    assert.deepEqual(a.cs.listar().contas.map((c) => c.id), ["padrao"], "nenhuma conta ficou pela metade");
+    assert.deepEqual(a.chamadas.gravar, []);
+  } finally { a.fim(); }
+});
+
+test("entrega: token vencido é renovado uma vez para ler o perfil, e o login que fica é o mais novo", async () => {
+  const a = ambiente({ perfis: { [`${TOKEN("a")}-novo`]: perfilDe("a", "cliente@exemplo.com", "claude_pro") } });
+  try {
+    const r = await a.receber("box-c3", { claudeAiOauth: login("a") });
+    assert.equal(r.status, 200);
+    assert.deepEqual(a.chamadas.perfil, [TOKEN("a"), `${TOKEN("a")}-novo`]);
+    const nova = a.cs.listar().contas.find((c) => c.dono === "box-c3");
+    assert.equal(JSON.parse(readFileSync(path.join(nova.home, ".credentials.json"), "utf8")).claudeAiOauth.accessToken, `${TOKEN("a")}-novo-novo`);
+  } finally { a.fim(); }
+});
+
+test("entrega: a mesma conta de outro dono é recusada; do mesmo dono, troca o login e desbloqueia", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com"), [TOKEN("b")]: perfilDe("a", "cliente@exemplo.com"), [TOKEN("c")]: perfilDe("c", "CLIENTE@exemplo.com") } });
+  try {
+    assert.equal((await a.receber("box-c3", { claudeAiOauth: login("a") })).status, 200);
+    const conta = a.cs.listar().contas.find((c) => c.dono === "box-c3");
+    // Outro usuário com a mesma conta (pelo uuid ou pelo e-mail): recusa, sem dizer de quem ela é.
+    for (const letra of ["b", "c"]) {
+      const r = await a.receber("box-c1", { claudeAiOauth: login(letra) });
+      assert.deepEqual([r.status, r.corpo.erro.codigo], [409, "repetida"]);
+      assert.doesNotMatch(JSON.stringify(r.corpo), /box-c3|exemplo/);
+    }
+    // A conta caiu (o login foi recusado na renovação) e o dono entra de novo: mesma Conta, login novo, de volta ao rodízio.
+    a.cs.marcar(conta.id, "bloqueada", "login");
+    assert.equal(a.cs.listar().contas.find((c) => c.id === conta.id).uso.estado, "bloqueada");
+    const r = await a.receber("box-c3", { claudeAiOauth: login("b") });
+    assert.deepEqual(r, { status: 200, corpo: { n: conta.numero, de_novo: true } });
+    const depois = a.cs.listar().contas.filter((c) => c.dono === "box-c3");
+    assert.equal(depois.length, 1); assert.notEqual(depois[0].uso.estado, "bloqueada");
+    assert.equal(JSON.parse(readFileSync(path.join(conta.home, ".credentials.json"), "utf8")).claudeAiOauth.refreshToken, `${TOKEN("B")}-novo`);
+  } finally { a.fim(); }
+});
+
+test("entrega: no máximo três contas por usuário; a quarta é recusada antes de girar o login dela", async () => {
+  const letras = ["a", "b", "c", "d"];
+  const a = ambiente({ perfis: Object.fromEntries(letras.map((l) => [TOKEN(l), perfilDe(l, `${l}@exemplo.com`)])) });
+  try {
+    for (const l of letras.slice(0, cu.MAX_POR_USUARIO)) assert.equal((await a.receber("box-c3", { claudeAiOauth: login(l) })).status, 200);
+    const r = await a.receber("box-c3", { claudeAiOauth: login("d") });
+    assert.deepEqual([r.status, r.corpo.erro.codigo], [409, "cheio"]);
+    assert.equal(a.chamadas.renovar.includes(TOKEN("D")), false, "recusada, a conta continua valendo com o dono dela");
+    // O limite é por usuário: outro ainda entra com a dele.
+    assert.equal((await a.receber("box-c1", { claudeAiOauth: login("d") })).status, 200);
+  } finally { a.fim(); }
+});
+
+test("entrega: dois usuários com a mesma conta ao mesmo tempo, só um entra", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com"), [TOKEN("b")]: perfilDe("a", "cliente@exemplo.com") } });
+  try {
+    const [r1, r2] = await Promise.all([a.receber("box-c3", { claudeAiOauth: login("a") }), a.receber("box-c1", { claudeAiOauth: login("b") })]);
+    assert.deepEqual([r1.status, r2.status].sort(), [200, 409]);
+    assert.equal(a.chamadas.renovar.length, 1, "quem chegou depois é recusado antes de o login dele girar");
+    assert.equal(a.cs.listar().contas.filter((c) => c.contaUuid === UUID("a")).length, 1);
+  } finally { a.fim(); }
+});
+
+test("entrega: falha ao guardar depois de girar o login devolve erro que diz que o login deixou de valer", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com") } });
+  try {
+    a.dep.gravar = () => { throw new Error("disco cheio"); };
+    const r = await a.receber("box-c3", { claudeAiOauth: login("a") });
+    assert.deepEqual([r.status, r.corpo.erro.codigo], [500, "registro"]);
+    assert.match(r.corpo.erro.mensagem, /disco cheio.*o login que você fez deixou de valer: entre de novo/);
+    assert.deepEqual(a.chamadas.renovar, [TOKEN("A")]);
+    assert.deepEqual(a.cs.listar().contas.map((c) => c.id), ["padrao"], "a conta que não deu para guardar não fica pela metade no rodízio");
+  } finally { a.fim(); }
+});
+
+test("entrega: sem lugar no registro, a recusa vem antes de girar o login, que continua valendo", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com") } });
+  try {
+    a.cs.criar = () => { throw new Error("no máximo 40 contas por máquina"); };
+    const r = await a.receber("box-c3", { claudeAiOauth: login("a") });
+    assert.deepEqual([r.status, r.corpo.erro.codigo], [500, "registro"]);
+    assert.match(r.corpo.erro.mensagem, /no máximo 40 contas.*o seu login continua valendo/);
+    assert.deepEqual(a.chamadas.renovar, [], "o refreshToken não girou");
+  } finally { a.fim(); }
+});
+
+test("entrega: a renovação falha e a conta nova não fica reservada; a de quem entrou de novo fica como estava", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com"), [TOKEN("b")]: perfilDe("a", "cliente@exemplo.com") } });
+  try {
+    const renovar = a.dep.renovar;
+    a.dep.renovar = async () => { throw new Error("ETIMEDOUT"); };
+    let r = await a.receber("box-c3", { claudeAiOauth: login("a") });
+    assert.deepEqual([r.status, r.corpo.erro.codigo], [502, "rede"]);
+    assert.deepEqual(a.cs.listar().contas.map((c) => c.id), ["padrao"]);
+    a.dep.renovar = renovar;
+    assert.equal((await a.receber("box-c3", { claudeAiOauth: login("a") })).status, 200);
+    const conta = a.cs.listar().contas.find((c) => c.dono === "box-c3");
+    a.dep.renovar = async () => { throw Object.assign(new Error("recusado"), { login: true }); };
+    r = await a.receber("box-c3", { claudeAiOauth: login("b") });
+    assert.deepEqual([r.status, r.corpo.erro.codigo], [422, "login"]);
+    assert.equal(JSON.parse(readFileSync(path.join(conta.home, ".credentials.json"), "utf8")).claudeAiOauth.refreshToken, `${TOKEN("A")}-novo`, "o login que já estava lá não é trocado por um que não renovou");
+  } finally { a.fim(); }
+});
