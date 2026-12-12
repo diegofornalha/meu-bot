@@ -40,6 +40,8 @@ test("links duros: a linha avisa quantos arquivos da pasta têm outro nome fora 
 
 test("nome da pasta e o aviso de antes de escolher (o que a pessoa precisa saber)", () => {
   assert.equal(nomeDaPasta("/Users/ana/Projetos/site/"), "site"); assert.equal(nomeDaPasta("/a"), "a");
+  assert.equal(nomeDaPasta("C:\\Users\\Konac\\Documents\\Teste meu bot"), "Teste meu bot", "no Windows o caminho vem com barra invertida");
+  assert.equal(nomeDaPasta("D:\\trabalho\\"), "trabalho");
   for (const dito of [/só dentro desta pasta/, /Quem administra a máquina compartilhada alcança/, /link duro/, /se você abrir ou executar/, /corta o acesso na hora/]) assert.match(AVISO_DA_PONTE, dito);
 });
 

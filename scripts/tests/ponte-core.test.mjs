@@ -193,6 +193,18 @@ test("escolha guardada: lixo vira vazio; ligada só com pasta; acesso completo s
   assert.deepEqual(lerGuardada({ pasta: "/Users/ana/x", porta: 42622, ligada: true }), { pasta: "/Users/ana/x", porta: 42622, ligada: true, acesso: "pasta" });
   assert.deepEqual(lerGuardada({ pasta: "relativa", porta: 22, ligada: true, acesso: "completo" }), { pasta: null, porta: null, ligada: false, acesso: "pasta" }, "sem pasta não há acesso completo guardado");
   assert.deepEqual(lerGuardada([1]), { pasta: null, porta: null, ligada: false, acesso: "pasta" });
+  // Windows: a pasta é "C:\\…". Até a 1.9.0 ela era gravada e descartada na leitura, e "Escolher pasta" nunca ficava.
+  const win = "C:\\Users\\Konac\\Documents\\Teste meu bot";
+  const ida = JSON.parse(JSON.stringify({ pasta: win, porta: null, ligada: false, acesso: "pasta" }));
+  assert.deepEqual(lerGuardada(ida, true), { pasta: win, porta: null, ligada: false, acesso: "pasta" }, "o que o app grava no Windows volta igual");
+  assert.equal(lerGuardada({ pasta: win, ligada: true, acesso: "completo" }, true).acesso, "completo");
+  assert.equal(lerGuardada({ pasta: "D:\\trabalho", ligada: true }, true).ligada, true);
+  for (const ruim of ["C:\\", "C:", "relativa\\x", "\\\\servidor\\pasta", "/Users/ana/x", "C:/Users/ana", "", 7, null]) assert.equal(lerGuardada({ pasta: ruim, ligada: true, acesso: "completo" }, true).pasta, null, String(ruim));
+  assert.equal(lerGuardada({ pasta: win }).pasta, null, "no Mac, caminho do Windows não é pasta");
+  const fonte = fs.readFileSync(new URL("../../src/main/ponte-local/ponte.ts", import.meta.url), "utf8");
+  const leituras = fonte.match(/lerGuardada\(/g) ?? [];
+  assert.ok(leituras.length >= 1);
+  assert.equal((fonte.match(/lerGuardada\([^;]*?, WIN\)/g) ?? []).length, leituras.length, "toda leitura do ponte.json diz ao core se é Windows");
   assert.equal(lerGuardada({ pasta: "/Users/ana/x", acesso: "completo" }).acesso, "completo");
   for (const v of ["Completo", "tudo", true, 1, null, {}, ["completo"]]) { assert.equal(lerGuardada({ pasta: "/Users/ana/x", acesso: v }).acesso, "pasta", String(v)); assert.equal(lerAcesso(v), "pasta"); }
 });
