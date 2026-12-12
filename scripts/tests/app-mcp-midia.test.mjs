@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LISTAR, baixar, baixavel, destino, escolher, nomeDaUrl } from '../app-mcp-midia.mjs';
+import { LISTAR, baixar, baixavel, caseiro, destino, escolher, nomeDaUrl, saltoRuim } from '../app-mcp-midia.mjs';
 import http from 'node:http';
 
 const HOME = '/Users/alguem';
@@ -123,4 +123,44 @@ test('baixar: segue redirecionamento', async (t) => {
 
 test('baixar: endereço que não é http(s) nem é tentado', async () => {
   await assert.rejects(() => baixar('file:///etc/passwd', path.join(os.tmpdir(), 'x.mp4')), /http\(s\)/);
+});
+
+test('caseiro: reconhece o que só existe nesta máquina ou na rede local', () => {
+  for (const h of ['localhost', '127.0.0.1', '::1', '10.0.0.5', '192.168.1.7', '172.20.3.4', '169.254.169.254', 'caixa.local', '[::1]'])
+    assert.equal(caseiro(h), true, h);
+  for (const h of ['json2video-cdn1.s3.amazonaws.com', '8.8.8.8', '172.15.0.1', 'exemplo.com', '93.184.216.34'])
+    assert.equal(caseiro(h), false, h);
+});
+
+test('saltoRuim: redirecionamento de fora para dentro, ou de https para http, é recusado', () => {
+  assert.match(saltoRuim('http://cdn.exemplo.com/v.mp4', 'http://169.254.169.254/latest/meta-data'), /rede local/);
+  assert.match(saltoRuim('https://cdn.exemplo.com/v.mp4', 'https://10.0.0.9/x'), /rede local/);
+  assert.match(saltoRuim('https://cdn.exemplo.com/v.mp4', 'http://127.0.0.1:8080/x'), /http/);
+  assert.match(saltoRuim('https://cdn.exemplo.com/v.mp4', 'file:///etc/passwd'), /http\(s\)/);
+  assert.equal(saltoRuim('https://cdn.exemplo.com/a.mp4', 'https://outro.exemplo.com/b.mp4'), '');
+  assert.equal(saltoRuim('http://127.0.0.1:9/a.mp4', 'http://127.0.0.1:9/b.mp4'), '');   // já estava em casa
+});
+
+test('baixar: a conexão caindo no meio não deixa a ferramenta pendurada', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = await servidor((req, res) => {
+    res.writeHead(200, { 'content-length': '4096' });
+    res.write(Buffer.alloc(512, 9));
+    setTimeout(() => res.socket.destroy(), 20);   // cai antes de mandar o resto
+  });
+  t.after(() => s.fechar());
+  await assert.rejects(() => baixar(`${s.url}/v.mp4`, path.join(dir, 'v.mp4')), /caiu|socket|ECONNRESET/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('baixar: .parcial de outro download não é usado nem apagado', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = await servidor((req, res) => { res.writeHead(200); res.end(Buffer.alloc(32, 5)); });
+  t.after(() => s.fechar());
+  const alvo = path.join(dir, 'v.mp4');
+  fs.writeFileSync(`${alvo}.parcial`, 'do outro');
+  await assert.rejects(() => baixar(`${s.url}/v.mp4`, alvo), /em andamento/);
+  assert.equal(fs.readFileSync(`${alvo}.parcial`, 'utf8'), 'do outro');
 });

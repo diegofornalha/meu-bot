@@ -78,9 +78,36 @@ export async function baixar(url, alvo, { limite = LIMITE, saltos = 5, espera = 
   const tmp = `${alvo}.parcial`;
   try {
     const { bytes, tipo } = await buscar(url, tmp, { limite, saltos, espera });
-    fs.renameSync(tmp, alvo);
+    // link + unlink em vez de rename: se o alvo nasceu durante o download, o link falha em vez de sobrescrever em silêncio
+    try { fs.linkSync(tmp, alvo); } catch (e) {
+      throw e.code === 'EEXIST' ? new Error(`já existe um arquivo em ${alvo}: apague-o ou escolha outro nome`) : e;
+    }
+    fs.unlinkSync(tmp);
     return { arquivo: alvo.replace(os.homedir(), '~'), bytes, tipo };
-  } catch (e) { try { fs.unlinkSync(tmp); } catch { /* nem chegou a criar */ } throw e; }
+  } catch (e) { if (!e.deOutro) { try { fs.unlinkSync(tmp); } catch { /* nem chegou a criar */ } } throw e; }
+}
+
+/**
+ * O endereço veio da página, que não é de confiança: o salto não desce para http e, vindo de fora, não entra na
+ * máquina nem na rede local. Devolve o motivo da recusa, ou '' quando o salto pode ser seguido.
+ */
+export function saltoRuim(de, para) {
+  const origem = new URL(de), destino = new URL(para);
+  if (!/^https?:$/.test(destino.protocol)) return 'o servidor mandou seguir para um endereço que não é http(s)';
+  if (origem.protocol === 'https:' && destino.protocol === 'http:') return 'o servidor mandou sair de https para http: recusado';
+  if (caseiro(destino.hostname) && !caseiro(origem.hostname)) return 'o servidor mandou seguir para um endereço desta máquina ou da rede local: recusado';
+  return '';
+}
+
+/** Endereço que só existe dentro desta máquina ou da rede local: um redirecionamento nunca leva a ferramenta para lá. */
+export function caseiro(host) {
+  const h = String(host).toLowerCase().replace(/^\[|\]$/g, '');
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal') || h === '') return true;
+  if (/^(::1?|::ffff:127(\.\d+){3})$/.test(h) || /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h)) return true;
+  const ip = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!ip) return false;
+  const [a, b] = ip.slice(1).map(Number);
+  return a === 127 || a === 10 || a === 0 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
 }
 
 function buscar(url, tmp, { limite, saltos, espera }) {
@@ -91,17 +118,23 @@ function buscar(url, tmp, { limite, saltos, espera }) {
       if ([301, 302, 303, 307, 308].includes(statusCode) && typeof headers.location === 'string') {
         res.resume();
         if (saltos <= 0) return reject(new Error('redirecionamentos demais'));
-        return resolve(buscar(new URL(headers.location, url).toString(), tmp, { limite, saltos: saltos - 1, espera }));
+        const dest = new URL(headers.location, url);
+        const recusa = saltoRuim(url, dest);
+        if (recusa) return reject(new Error(recusa));
+        return resolve(buscar(dest.toString(), tmp, { limite, saltos: saltos - 1, espera }));
       }
       if (statusCode === 401 || statusCode === 403) { res.resume(); return reject(new Error(`o servidor recusou (${statusCode}): esse arquivo não é público, só a página logada o abre`)); }
       if (statusCode !== 200) { res.resume(); return reject(new Error(`o servidor respondeu ${statusCode}`)); }
       const tamanho = Number(headers['content-length'] ?? 0);
       if (tamanho > limite) { res.resume(); return reject(new Error(`o arquivo tem ${Math.round(tamanho / 1e6)} MB, acima do limite`)); }
       let bytes = 0;
-      const saida = fs.createWriteStream(tmp);
-      res.on('data', (c) => { bytes += c.length; if (bytes > limite) { res.destroy(); saida.destroy(); reject(new Error('o arquivo passou do limite de tamanho')); } });
+      const saida = fs.createWriteStream(tmp, { flags: 'wx' });   // 'wx': não escreve por cima de um .parcial nem segue link
+      res.on('data', (c) => { bytes += c.length; if (bytes > limite) { reject(new Error('o arquivo passou do limite de tamanho')); res.destroy(); saida.destroy(); } });   // o motivo primeiro: destruir a resposta dispara 'aborted' na hora
       res.pipe(saida);
-      saida.on('error', reject);
+      // a queda da conexão não passa pelo pipe: sem isto, 'finish' nunca vem e a ferramenta fica pendurada
+      res.on('error', reject);
+      res.on('aborted', () => { saida.destroy(); reject(new Error('a conexão caiu no meio do download')); });
+      saida.on('error', (e) => { if (e.code !== 'EEXIST') return reject(e); const x = new Error(`já há um download em andamento para ${tmp}`); x.deOutro = true; reject(x); });
       saida.on('finish', () => resolve({ bytes, tipo: String(headers['content-type'] ?? '') }));
     });
     req.setTimeout(espera, () => { req.destroy(new Error('o servidor demorou demais')); });
