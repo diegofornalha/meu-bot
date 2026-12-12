@@ -105,26 +105,13 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
     // 2. Rodízio do root (o tutorial 2, aqui para todos).
     if (e.instalado) {
       const rod = el("div", "admin-card"); rod.append(el("strong", "", "Rodízio de contas do root"));
-      rod.append(el("p", "hint", "Quando uma conta chega ao limite, a próxima assume para todos. O login do root é a base e fica por último."));
+      rod.append(el("p", "hint", "Responde sempre a conta com mais folga de limite; quando uma chega ao limite, a próxima assume para todos. O número (\"Conta 2\") é o nome que os usuários veem, sem o e-mail."));
       const t = el("table", "usuarios-tabela");
       const th = el("tr"); for (const h of ["Conta", "Sessão", "Semana", "Estado", ""]) th.append(el("th", "", h)); t.append(th);
-      // As contas que a pessoa ordena (o login do root fica sempre por último, como a padrão no tutorial 2).
-      const isoladas = e.contas.filter((x) => x.id !== "padrao");
       for (const c of e.contas) {
         const tr = el("tr");
-        tr.append(el("td", "", c.email ?? c.rotulo), el("td", "", pct(c.sessaoPct)), el("td", "", pct(c.semanalPct)), el("td", "", c.ativa ? estadoConta(c) : "desligada do rodízio"));
+        tr.append(el("td", "", `${typeof c.numero === "number" ? `Conta ${c.numero} · ` : ""}${c.email ?? c.rotulo}`), el("td", "", pct(c.sessaoPct)), el("td", "", pct(c.semanalPct)), el("td", "", c.ativa ? estadoConta(c) : "desligada do rodízio"));
         const acoes = el("td", "");
-        const i = isoladas.findIndex((x) => x.id === c.id);
-        if (i > 0) {
-          const up = botao("↑", `ordem:${c.id}`); up.title = "Preferir antes";
-          up.addEventListener("click", () => { const ids = isoladas.map((x) => x.id); [ids[i - 1], ids[i]] = [ids[i]!, ids[i - 1]!]; void rodar(`ordem:${c.id}`, () => deps.api.adminClaudeGlobalContaEditar({ ordem: ids }), "✓ Ordem do rodízio gravada."); });
-          acoes.append(up, " ");
-        }
-        if (i >= 0 && i < isoladas.length - 1) {
-          const down = botao("↓", `ordem:${c.id}`); down.title = "Preferir depois";
-          down.addEventListener("click", () => { const ids = isoladas.map((x) => x.id); [ids[i], ids[i + 1]] = [ids[i + 1]!, ids[i]!]; void rodar(`ordem:${c.id}`, () => deps.api.adminClaudeGlobalContaEditar({ ordem: ids }), "✓ Ordem do rodízio gravada."); });
-          acoes.append(down, " ");
-        }
         const lg = botao(c.ativa ? "Desligar" : "Ligar", `ativa:${c.id}`);
         lg.title = c.ativa ? "Tira esta conta do rodízio (sem sair dela)" : "Devolve esta conta ao rodízio";
         lg.addEventListener("click", () => { void rodar(`ativa:${c.id}`, () => deps.api.adminClaudeGlobalContaEditar({ id: c.id, ativa: !c.ativa }), c.ativa ? "✓ Conta fora do rodízio." : "✓ Conta de volta ao rodízio."); });
@@ -160,11 +147,7 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
           i.addEventListener("change", () => { const n = Number(i.value); if (Number.isInteger(n)) void rodar("limiares", () => deps.api.adminClaudeGlobalLimiares({ [k]: n }), "✓ Limiar do rodízio gravado."); });
           l.append(i, "%"); return l;
         };
-        const sel = el("select") as HTMLSelectElement; sel.disabled = ocupado !== null;
-        for (const [v, txt] of [["ordem", "pela ordem da lista"], ["folga", "quem tem mais cota sobrando"]] as const) { const o = el("option", "", txt) as HTMLOptionElement; o.value = v; o.selected = e.limiares.estrategia === v; sel.append(o); }
-        sel.addEventListener("change", () => { const v = sel.value; if (v === "ordem" || v === "folga") void rodar("limiares", () => deps.api.adminClaudeGlobalLimiares({ estrategia: v }), "✓ Ordem do rodízio gravada."); });
-        const selL = el("label", "", "Qual conta vai primeiro: "); selL.append(sel);
-        lim.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"), selL);
+        lim.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"));
         rod.append(lim);
       }
       panel.append(rod);

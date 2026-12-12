@@ -30,9 +30,9 @@ test("usoTexto e nomeConta", () => {
 });
 
 test("avisoSemConta: só quando nenhuma serve; diz a hora da volta", () => {
-  assert.equal(avisoSemConta({ contas: [conta()], limiares: { sessao: 90, semanal: 95, estrategia: "ordem" }, atual: "c-00000001", proximaEm: null }), null);
-  assert.match(avisoSemConta({ contas: [conta({ logada: false })], limiares: { sessao: 90, semanal: 95, estrategia: "ordem" }, atual: null, proximaEm: null }), /Nenhuma conta logada/);
-  const noLimite = { contas: [conta()], limiares: { sessao: 90, semanal: 95, estrategia: "ordem" }, atual: null, proximaEm: NOW / 1000 + 600 };
+  assert.equal(avisoSemConta({ contas: [conta()], limiares: { sessao: 90, semanal: 95 }, atual: "c-00000001", proximaEm: null }), null);
+  assert.match(avisoSemConta({ contas: [conta({ logada: false })], limiares: { sessao: 90, semanal: 95 }, atual: null, proximaEm: null }), /Nenhuma conta logada/);
+  const noLimite = { contas: [conta()], limiares: { sessao: 90, semanal: 95 }, atual: null, proximaEm: NOW / 1000 + 600 };
   assert.match(avisoSemConta(noLimite), /no limite de uso\. A próxima volta às \d\d:\d\d; até lá o agente não responde\./);
   // só promete resposta quando a corrente desta máquina tem uma reserva; diz qual
   assert.match(avisoSemConta(noLimite, "nuvem"), /até lá quem responde é a reserva \(nuvem\)\./);
@@ -105,7 +105,7 @@ test("linhasDoRodizio: uma linha por conta do admin, pelo número, com o uso e o
 
 test("linhasDoRodizio: dado fora do formato não vira linha (backend de antes, intermediário de antes)", () => {
   for (const fora of [null, undefined, "x", {}, 3]) assert.deepEqual(linhasDoRodizio(fora, NOW), []);
-  assert.deepEqual(linhasDoRodizio([null, "x", { n: 0 }, { n: 1.5 }, { n: "2" }, { n: 100 }, { n: 7 }, { n: 7 }], NOW).map((x) => x.nome), ["Conta 7"], "número inválido ou repetido fica de fora");
+  assert.deepEqual(linhasDoRodizio([null, "x", { n: 0 }, { n: 1.5 }, { n: "2" }, { n: 1000 }, { n: 7 }, { n: 7 }], NOW).map((x) => x.nome), ["Conta 7"], "número inválido ou repetido fica de fora");
   assert.equal(linhasDoRodizio(Array.from({ length: 30 }, (_, i) => ({ n: i + 1 })), NOW).length, 12);
   assert.deepEqual(linhasDoRodizio([{ n: 1, estado: "ok", sessao: { pct: 250, resets: null }, semanal: { pct: -4, resets: null } }], NOW)[0].uso, "Sessão 100% · Semanal 0%");
 });

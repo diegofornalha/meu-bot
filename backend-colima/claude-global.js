@@ -277,7 +277,7 @@ const { ROTA_RODIZIO } = contasClaude;
 const ultimaContaDe = new Map();
 const ESTADOS_DO_RODIZIO = new Set(['ok', 'aviso', 'esgotada', 'bloqueada', 'desconhecida']);
 /**
- * O que o usuário pode saber das contas do root que respondem por ele: a posição na fila ("Conta 1"), o estado e os
+ * O que o usuário pode saber das contas do root que respondem por ele: o número fixo ("Conta 1"), o estado e os
  * percentuais da sessão e da semana, e qual delas o atendeu por último. Nunca o e-mail, o id, nem o rótulo que o admin
  * escreveu (pode ter nome ou e-mail). Conta desligada do rodízio não aparece, e o número das outras não muda.
  */
@@ -285,7 +285,7 @@ function rodizioPara(usuario, cs = contas) {
   const int = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : null);
   const janela = (j) => (j && typeof j.pct === 'number' && Number.isFinite(j.pct) ? { pct: Math.max(0, Math.min(100, Math.round(j.pct))), resets: int(j.resets) } : null);
   const ultima = ultimaContaDe.get(usuario) || null;
-  return cs.listar().contas.filter((c) => !c.global).map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => c.ativa).map(({ c, n }) => {
+  return cs.listar().contas.filter((c) => !c.global).map((c, i) => ({ c, n: Number.isInteger(c.numero) && c.numero >= 1 ? c.numero : i + 1 })).filter(({ c }) => c.ativa).map(({ c, n }) => {
     const u = c.uso || {};
     return { n, rotulo: `Conta ${n}`, estado: !c.logada ? 'bloqueada' : ESTADOS_DO_RODIZIO.has(u.estado) ? u.estado : 'desconhecida', sessao: janela(u.sessao), semanal: janela(u.semanal), ate: int(u.ate), vistoEm: int(u.vistoEm), atual: c.id === ultima };
   });
@@ -301,7 +301,8 @@ async function atender(req, res, corpo, usuario, dep = {}) {
   let ultimo429 = null;
   let semRede = null; // a última falha de rede (não é da conta): sem nenhuma resposta, vira 502 e o Claude Code tenta de novo
   for (;;) {
-    const c = cs.escolher({ excluir: tentadas, permitirAviso: true });
+    // A conta que vinha respondendo a este usuário fica enquanto estiver boa: trocar no meio da conversa perde o cache dela.
+    const c = cs.escolher({ excluir: tentadas, permitirAviso: true, preferir: ultimaContaDe.get(usuario) || null });
     if (!c) {
       // O 429 da própria Anthropic traz os cabeçalhos de limite: passa intacto. Sem ele (todas já marcadas antes
       // deste pedido), a resposta sintética leva os mesmos cabeçalhos, senão o Claude Code fica tentando de novo.

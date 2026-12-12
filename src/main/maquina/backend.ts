@@ -397,7 +397,6 @@ const contaPath = (id: string, acao = ""): string => { if (!CONTA_ID_RE.test(id)
 export const fetchContasClaude = (host: string): Promise<ContasClaudeView | null> => backendJson<ContasClaudeView>(host, "GET", "/v1/meu-bot/contas-claude");
 export const criarContaClaude = (host: string, rotulo: string): Promise<(ContasClaudeView & { conta: ContaClaude }) | null> => backendJson(host, "POST", "/v1/meu-bot/contas-claude", { rotulo });
 export const atualizarContaClaude = (host: string, id: string, patch: { rotulo?: string; ativa?: boolean }): Promise<ContasClaudeView | null> => backendJson(host, "PATCH", contaPath(id), patch);
-export const reordenarContasClaude = (host: string, ids: string[]): Promise<ContasClaudeView | null> => backendJson(host, "PUT", "/v1/meu-bot/contas-claude/ordem", { ids });
 export const removerContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "DELETE", contaPath(id));
 export const usarAgoraContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "POST", contaPath(id, "/usar-agora"), {});
 export const conferirContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "POST", contaPath(id, "/conferir"), {});
@@ -497,7 +496,7 @@ export async function fetchAccountStatus(host: string): Promise<AccountStatus | 
           resolve({
             // No global a conta é do admin: o e-mail não chega à tela, nem o que um backend de antes ainda manda.
             email: typeof c.email === "string" && c.assento !== "global" ? c.email : null, assento: typeof c.assento === "string" ? c.assento : null,
-            contaDoGlobal: c.assento === "global" && typeof (c as { conta?: unknown }).conta === "string" && /^Conta \d{1,2}$/.test((c as { conta: string }).conta) ? (c as { conta: string }).conta : null,
+            contaDoGlobal: c.assento === "global" && typeof (c as { conta?: unknown }).conta === "string" && /^Conta \d{1,3}$/.test((c as { conta: string }).conta) ? (c as { conta: string }).conta : null,
             sessionPct: num(c.sessionPct), weeklyPct: num(c.weeklyPct), sessionResets: num(c.sessionResets), weeklyResets: num(c.weeklyResets), updated: num(c.updated),
             modelName: typeof j.model === "string" && j.model.length <= 40 ? j.model : null,
             contas: ct && typeof ct === "object" ? { atual: str(ct.atual), rotulo: str(ct.rotulo), total: num(ct.total) ?? 1, esgotadas: num(ct.esgotadas) ?? 0, proximaEm: num(ct.proximaEm) } : null,

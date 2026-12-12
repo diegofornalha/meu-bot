@@ -809,7 +809,7 @@ async function chatCompletions(req, res) {
       // A melhor conta agora (uma em aviso só se não há outra). Sem nenhuma: erro com a hora em que a próxima volta;
       // o chamador desce para o próximo provedor, como em qualquer falha antes de sair texto.
       const tentadas = [];
-      let conta = contas.escolher({ permitirAviso: true });
+      let conta = contas.escolher({ permitirAviso: true, preferir: ultimaConta });
       if (conta === null) {
         const volta = contas.proximaDisponivelEm();
         const e = new Error(volta ? `todas as contas do Claude estão no limite; a próxima volta às ${horaLocal(volta)}` : 'nenhuma conta do Claude logada nesta máquina');
@@ -988,7 +988,7 @@ const server = http.createServer(async (req, res) => {
   // Espaço da conta (Configurações › Espaço): a cota relida agora (`fresco=1` ignora o cache de 30 s, depois de apagar algo).
   if (url.pathname === '/v1/meu-bot/cota' && req.method === 'GET') { lerCota({ forcar: url.searchParams.get('fresco') === '1' }).then((c) => json(res, 200, { cota: c })); return; }
   // Contas do Claude desta máquina (contas-claude.js): listar, criar (pasta isolada com o histórico compartilhado),
-  // ajustar, reordenar, remover, "usar agora", conferir o login e os limiares do rodízio. O app roda o
+  // ajustar, remover, "usar agora", conferir o login e os limiares do rodízio. O app roda o
   // `claude auth login` na pasta que o POST devolve.
   // `eventos`: trocas feitas fora do backend (porteiro do claude: WhatsApp pelo OpenClaw, Terminal), as 20 últimas.
   if (url.pathname === '/v1/meu-bot/contas-claude' && req.method === 'GET') { await contas.atualizarRodizio(); return json(res, 200, { ...contas.listar(), eventos: contas.eventos(20) }); }
@@ -1003,7 +1003,8 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, { conta: contas.vista(c), ...contas.listar() });
       }
       if (url.pathname === '/v1/meu-bot/contas-claude/limiares' && req.method === 'PUT') { contas.definirLimiares(p); return json(res, 200, contas.listar()); }
-      if (url.pathname === '/v1/meu-bot/contas-claude/ordem' && req.method === 'PUT') { contas.reordenar(p.ids); return json(res, 200, contas.listar()); }
+      // A ordem manual acabou (responde sempre a conta com mais folga): o app de antes ainda chama, e recebe a lista como está.
+      if (url.pathname === '/v1/meu-bot/contas-claude/ordem' && req.method === 'PUT') return json(res, 200, contas.listar());
       const m = /^\/v1\/meu-bot\/contas-claude\/(padrao|c-[a-f0-9]{8})(?:\/(usar-agora|conferir))?$/.exec(url.pathname);
       if (m === null) return json(res, 404, { error: { message: 'conta inválida', type: 'invalid_request_error' } });
       const c = contas.conta(m[1]);

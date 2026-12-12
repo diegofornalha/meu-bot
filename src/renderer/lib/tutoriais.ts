@@ -308,15 +308,15 @@ export const TUTORIAIS: readonly Tutorial[] = [
     after: "claude-login",
     title: "Mais contas do Claude",
     short: "Contas",
-    summary: "Gerencie as suas contas e a ordem de preferência. Quando uma bate o limite, a próxima assume sozinha (no app, no WhatsApp e no Terminal); com o Claude Code Global do admin, as suas contas são a reserva dele.",
+    summary: "Gerencie as suas contas. Responde primeiro a que tem mais folga de limite; quando uma bate o limite, a próxima assume sozinha (no app, no WhatsApp e no Terminal); com o Claude Code Global do admin, as suas contas são a reserva dele.",
     minutes: 2,
     icon: "chat",
-    // Um passo só: a lista, a ordem (↑ ↓) e as "Últimas trocas" já estão nele. Os antigos passos 2 e 3 eram só leitura
+    // Um passo só: a lista e as "Últimas trocas" já estão nele. Os antigos passos 2 e 3 eram só leitura
     // ("Entendi"), sem nada para fazer, e pediam para arrastar uma lista que não aparecia neles.
     steps: [
       {
         id: "adicionar", title: "Adicionar outra conta do Claude", target: "none", body: "contas-claude",
-        text: "Clique em \"Adicionar conta\" e entre nela como no tutorial 1. Cada conta fica no próprio cantinho desta máquina, e o histórico das conversas é um só. Com mais de uma, as setas ↑ e ↓ dizem quem atende primeiro, e cada troca aparece aqui em \"Últimas trocas\".",
+        text: "Clique em \"Adicionar conta\" e entre nela como no tutorial 1. Cada conta fica no próprio cantinho desta máquina, e o histórico das conversas é um só. Com mais de uma, atende primeiro a que tem mais folga de limite, e cada troca aparece aqui em \"Últimas trocas\".",
         done: (_st, _f, c) => c.claude.contasExtras > 0,
       },
     ],

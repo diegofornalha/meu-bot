@@ -566,7 +566,6 @@ export interface MeuBotClientApi {
   contasClaudeEntrar(id: string): Promise<void>;
   contasClaudeAtualizar(id: string, patch: { rotulo?: string; ativa?: boolean }): Promise<ContasClaudeView | null>;
   /** Nova ordem das contas isoladas (ids); a padrão fica por último. */
-  contasClaudeReordenar(ids: string[]): Promise<ContasClaudeView | null>;
   contasClaudeRemover(id: string): Promise<ContasClaudeView | null>;
   /** "Usar agora": tira a conta de `esgotada` antes da hora. */
   contasClaudeUsarAgora(id: string): Promise<ContasClaudeView | null>;
@@ -653,11 +652,11 @@ export interface MeuBotAdminApi {
   adminClaudeGlobalContaRemover(id: string): Promise<CgEstado>;
   adminClaudeGlobalContaUsar(id: string): Promise<CgEstado>;
   /** Ordem (ids das contas isoladas), ligar/desligar ou conferir uma conta do rodízio do root. */
-  adminClaudeGlobalContaEditar(p: { ordem: string[] } | { id: string; ativa: boolean } | { id: string; conferir: true }): Promise<CgEstado>;
+  adminClaudeGlobalContaEditar(p: { id: string; ativa: boolean } | { id: string; conferir: true }): Promise<CgEstado>;
   /** Liga ou desliga o global para um usuário da máquina. */
   adminClaudeGlobalUsuario(nome: string, ligado: boolean): Promise<CgEstado>;
   /** Limiares do rodízio do root: troca ao passar de sessão %/semana %, e qual conta vai primeiro. */
-  adminClaudeGlobalLimiares(t: { sessao?: number; semanal?: number; estrategia?: "ordem" | "folga" }): Promise<CgEstado>;
+  adminClaudeGlobalLimiares(t: { sessao?: number; semanal?: number }): Promise<CgEstado>;
   /** Link Público Global: estado (instalação, login do root na Cloudflare, túnel, usuários). */
   adminLinkPublico(): Promise<LpEstado>;
   /** Instala nginx e cloudflared com o domínio dos links (idempotente). */

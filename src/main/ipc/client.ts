@@ -10,7 +10,7 @@ import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
-import { atualizarContaClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, reordenarContasClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
+import { atualizarContaClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp } from "../licenca/acesso";
@@ -576,22 +576,16 @@ export function registerClientIpc(): void {
     const p = payload as { rotulo?: unknown; ativa?: unknown };
     return atualizarContaClaude(h.host, contaId(payload), { ...(typeof p.rotulo === "string" ? { rotulo: p.rotulo.slice(0, 60) } : {}), ...(typeof p.ativa === "boolean" ? { ativa: p.ativa } : {}) });
   });
-  handleClient("contas-claude:reordenar", (event, payload: unknown) => {
-    const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");
-    const ids = (payload as { ids?: unknown } | null)?.ids;
-    return reordenarContasClaude(h.host, Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && /^c-[a-f0-9]{8}$/.test(x)) : []);
-  });
   handleClient("contas-claude:remover", async (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); const id = contaId(payload); await exigeTirarContaClaude(); return removerContaClaude(h.host, id); });
   handleClient("contas-claude:usar-agora", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return usarAgoraContaClaude(h.host, contaId(payload)); });
   handleClient("contas-claude:conferir", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return conferirContaClaude(h.host, contaId(payload)); });
   handleClient("contas-claude:limiares", (event, payload: unknown) => {
     const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");
-    const p = (payload ?? {}) as { sessao?: unknown; semanal?: unknown; estrategia?: unknown };
+    const p = (payload ?? {}) as { sessao?: unknown; semanal?: unknown };
     const pct = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? Math.max(50, Math.min(100, Math.round(v))) : undefined);
     const l: Partial<LimiaresClaude> = {};
     const s = pct(p.sessao); if (s !== undefined) l.sessao = s;
     const w = pct(p.semanal); if (w !== undefined) l.semanal = w;
-    if (p.estrategia === "ordem" || p.estrategia === "folga") l.estrategia = p.estrategia;
     return limiaresContasClaude(h.host, l);
   });
   // Modo grátis (tutorial 16): o Ollama do meu-bot neste Mac (ollamaLocal.ts) ou na máquina por SSH desta janela

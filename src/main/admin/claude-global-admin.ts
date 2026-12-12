@@ -76,7 +76,7 @@ export async function contaEditarClaudeGlobal(host: string, p: unknown): Promise
 
 /** Limiares do rodízio do root: sessão %, semana % e qual conta vai primeiro. */
 export async function limiaresClaudeGlobal(host: string, t: unknown): Promise<CgEstado> {
-  const r = await runSsh(host, `${cgLimiaresSh((t ?? {}) as { sessao?: unknown; semanal?: unknown; estrategia?: unknown })}\n`, 30_000);
+  const r = await runSsh(host, `${cgLimiaresSh((t ?? {}) as { sessao?: unknown; semanal?: unknown })}\n`, 30_000);
   if (!/^LIMIARES=ok$/m.test(r.stdout)) throw new Error(`não consegui gravar os limiares: ${ultimaLinha(r.stderr) || ultimaLinha(r.stdout)}`);
   return estadoClaudeGlobal(host);
 }

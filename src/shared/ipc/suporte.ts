@@ -136,7 +136,7 @@ export interface UsuarioMaquina { nome: string; uid: number; home: string; shell
 /** A lista e como este Mac chega à máquina (para mostrar `ssh nome@endereço`). */
 /** Hermes na máquina: `global` (em /opt/hermes, para todos), `root` (só na pasta do root: os outros não alcançam) ou `nenhum`. */
 /** Claude Code Global (admin): uma conta do rodízio do root, como a tela mostra. */
-export interface CgConta { id: string; rotulo: string; email: string | null; logada: boolean; ativa: boolean; estado: string; motivo: string | null; ate: number | null; sessaoPct: number | null; semanalPct: number | null }
+export interface CgConta { id: string; /** Número fixo ("Conta 3"), o mesmo que os usuários veem; null em instalação de antes. */ numero?: number | null; rotulo: string; email: string | null; logada: boolean; ativa: boolean; estado: string; motivo: string | null; ate: number | null; sessaoPct: number | null; semanalPct: number | null }
 /** Um usuário da máquina no Claude Code Global: ligado (tem chave) e quanto usou. */
 export interface CgUsuario { nome: string; ligado: boolean; chamadas: number; ultima: number | null; limites: number; /** O que ele gastou das contas do root nos últimos 7 dias; null = sem nada medido (ou o intermediário ainda não mede). */ semana: CgUsoSemana | null }
 /**

@@ -398,8 +398,14 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
   - Para atualizar o provisionador numa máquina: `node scripts/provisionador-instalar.mjs --host <host>`.
   - No usuário: `~/.local/share/meu-bot/claude-global.json` (dono ele, 0600), com `{url, chave}`. A conta
     `global` do `contas-claude.js` existe enquanto esse arquivo existe. O token do root nunca chega ao usuário.
+- **Quem responde primeiro (12 dez):** sempre a conta com mais folga de limite (o menor entre o que resta da sessão
+  e da semana); conta sem leitura de uso fica por último. Não há mais ordem manual nem escolha de estratégia, no root
+  e nas contas de cada usuário. A conta que vinha respondendo a um usuário fica enquanto estiver boa e a melhor não
+  tiver ao menos 10 pontos a menos de uso (`MARGEM_FOLGA`, `preferir` em `escolher`): o cache da conversa na
+  Anthropic é por conta, e trocar a cada pedido faria cada mensagem pesar inteira no limite. O número de cada conta
+  (`numero` no registro) é dado na criação e não muda quando outra sai.
 - **O rodízio visto pelo usuário (12 dez):**
-  - As contas do root são do admin. O usuário vê cada uma pelo número da fila ("Conta 1", "Conta 2"), com o uso da
+  - As contas do root são do admin. O usuário vê cada uma pelo número fixo dela ("Conta 1", "Conta 2"), com o uso da
     sessão e da semana, o estado (pronta, em uso, quase no limite, no limite e quando volta, fora do rodízio) e qual
     respondeu a ele por último. Nunca o e-mail, o id, a pasta ou o rótulo que o admin escreveu.
   - De onde vem: `GET /meu-bot/rodizio` no intermediário, com a chave do usuário (`rodizioPara`, em

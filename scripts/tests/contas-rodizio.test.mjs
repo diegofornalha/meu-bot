@@ -96,7 +96,7 @@ test("limite na conta isolada: o mesmo turno continua na padrão com --resume e 
     assert.equal(volta.contas.find((x) => x.id === c.id).uso.estado, "aviso");
     assert.equal(volta.atual, "padrao");
     // Limiares: gravados e devolvidos (clamp 50..100; estratégia inválida vira a padrão).
-    assert.deepEqual((await s.api("PUT", "/v1/meu-bot/contas-claude/limiares", { sessao: 80, semanal: 30, estrategia: "x" })).json.limiares, { sessao: 80, semanal: 50, estrategia: "ordem" });
+    assert.deepEqual((await s.api("PUT", "/v1/meu-bot/contas-claude/limiares", { sessao: 80, semanal: 30, estrategia: "x" })).json.limiares, { sessao: 80, semanal: 50 });
     // Remover: a pasta some; a padrão fica.
     const removida = (await s.api("DELETE", `/v1/meu-bot/contas-claude/${c.id}`)).json;
     assert.deepEqual(removida.contas.map((x) => x.id), ["padrao"]);

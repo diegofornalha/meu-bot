@@ -4,7 +4,7 @@
  * ligar/desligar o global por usuário (a chave dele) e as contas do rodízio do root. O token do root nunca sai do
  * /root/.claude: cada usuário recebe só a chave dele, que só abre o intermediário desta máquina.
  */
-import type { CgEstado, CgUsoSemana, CgUsuario } from "../../shared/ipc";
+import type { CgConta, CgEstado, CgUsoSemana, CgUsuario } from "../../shared/ipc";
 import { NOME_USUARIO_RE } from "./usuarios-core";
 
 export const CG_DIR = "/opt/meu-bot-claude-global";
@@ -35,7 +35,7 @@ const reg = cc.abrir();
   // da medição), semana fica null; com ele e sem arquivo ainda, {}.
   let semana = null;
   try { const m = require("${CG_DIR}/claude-global-uso.js"); let doc = null; try { doc = JSON.parse(require("fs").readFileSync("${CG_ETC}/uso-diario.json", "utf8")); } catch (_) { doc = null; } semana = m.resumir(doc, m.diaDe(Date.now()), 7); } catch (_) { semana = null; }
-  process.stdout.write(JSON.stringify({ semana, limiares: l.limiares, contas: l.contas.map((c) => ({ id: c.id, rotulo: c.rotulo, email: c.email, logada: c.logada, ativa: c.ativa, estado: c.uso.estado, motivo: c.uso.motivo, ate: c.uso.ate, sessaoPct: c.sessaoPct ?? (c.uso.sessao ? c.uso.sessao.pct : null), semanalPct: c.semanalPct ?? (c.uso.semanal ? c.uso.semanal.pct : null) })) }));
+  process.stdout.write(JSON.stringify({ semana, limiares: l.limiares, contas: l.contas.map((c) => ({ id: c.id, numero: c.numero ?? null, rotulo: c.rotulo, email: c.email, logada: c.logada, ativa: c.ativa, estado: c.uso.estado, motivo: c.uso.motivo, ate: c.uso.ate, sessaoPct: c.sessaoPct ?? (c.uso.sessao ? c.uso.sessao.pct : null), semanalPct: c.semanalPct ?? (c.uso.semanal ? c.uso.semanal.pct : null) })) }));
 })().catch(() => process.stdout.write("{}"));' 2>/dev/null) || CONTAS="{}"
   [ -n "$CONTAS" ] || CONTAS="{}"
 fi
@@ -116,29 +116,23 @@ export const CG_CONTA_NOVA_SH = `[ "$(id -u)" = 0 ] || { echo "NAOROOT"; exit 0;
 ${NODE_SH}
 cd /tmp && HOME=/root "$NODE" -e 'const c = require("${CG_DIR}/contas-claude.js").abrir().criar(""); console.log("CONTA=" + c.id + " " + c.home)'`;
 
-/** Limiares do rodízio do root (os mesmos do tutorial 2): troca ao passar de sessão %/semana %, e qual vai primeiro. Saída `LIMIARES=ok`. */
-export function cgLimiaresSh(t: { sessao?: unknown; semanal?: unknown; estrategia?: unknown }): string {
+/** Limiares do rodízio do root (os mesmos do tutorial 2): troca ao passar de sessão %/semana %. Quem vai primeiro é sempre a conta com mais folga. Saída `LIMIARES=ok`. */
+export function cgLimiaresSh(t: { sessao?: unknown; semanal?: unknown }): string {
   const p: Record<string, unknown> = {};
   for (const k of ["sessao", "semanal"] as const) { const n = Number(t[k]); if (t[k] !== undefined) { if (!Number.isInteger(n) || n < 50 || n > 100) throw new Error("limiar: um número inteiro de 50 a 100"); p[k] = n; } }
-  if (t.estrategia !== undefined) { if (t.estrategia !== "ordem" && t.estrategia !== "folga") throw new Error("estratégia inválida"); p.estrategia = t.estrategia; }
   return `[ "$(id -u)" = 0 ] || { echo "NAOROOT"; exit 0; }
 ${NODE_SH}
 cd /tmp && HOME=/root "$NODE" -e 'require("${CG_DIR}/contas-claude.js").abrir().definirLimiares(${JSON.stringify(p)}); console.log("LIMIARES=ok")'`;
 }
 
 /**
- * Mexe numa conta do rodízio do root, como o tutorial 2 faz numa conta da pessoa: `ordem` (ids das contas isoladas
- * na ordem nova; o login do root fica sempre por último), `ativa` (ligar/desligar no rodízio, sem sair) ou `conferir`
- * (relê login, e-mail e uso). Saída `CONTA=ok`.
+ * Mexe numa conta do rodízio do root, como o tutorial 2 faz numa conta da pessoa: `ativa` (ligar/desligar no rodízio,
+ * sem sair) ou `conferir` (relê login, e-mail e uso). Saída `CONTA=ok`.
  */
-export function cgContaEditarSh(p: { ordem?: unknown; id?: unknown; ativa?: unknown; conferir?: unknown }): string {
+export function cgContaEditarSh(p: { id?: unknown; ativa?: unknown; conferir?: unknown }): string {
   const ID = /^(padrao|c-[a-f0-9]{8})$/;
   let js: string;
-  if (Array.isArray(p.ordem)) {
-    const ids = p.ordem.map(String);
-    if (ids.length > 12 || !ids.every((i) => /^c-[a-f0-9]{8}$/.test(i))) throw new Error("ordem inválida");
-    js = `r.reordenar(${JSON.stringify(ids)})`;
-  } else if (typeof p.id === "string" && ID.test(p.id) && typeof p.ativa === "boolean") js = `r.atualizar(${JSON.stringify(p.id)}, { ativa: ${p.ativa} })`;
+  if (typeof p.id === "string" && ID.test(p.id) && typeof p.ativa === "boolean") js = `r.atualizar(${JSON.stringify(p.id)}, { ativa: ${p.ativa} })`;
   else if (typeof p.id === "string" && ID.test(p.id) && p.conferir === true) js = `r.conferir(${JSON.stringify(p.id)})`;
   else throw new Error("pedido inválido");
   return `[ "$(id -u)" = 0 ] || { echo "NAOROOT"; exit 0; }
@@ -180,7 +174,7 @@ export function lerEstado(out: string): CgEstado | null {
       instalado: v.instalado === true, ativo: v.ativo === true, porta: typeof v.porta === "number" ? v.porta : null,
       login: v.login === true, email: typeof v.email === "string" ? v.email : null, plano: typeof v.plano === "string" ? v.plano : null,
       limiares: v.limiares !== null && typeof v.limiares === "object" ? v.limiares : null,
-      contas: Array.isArray(v.contas) ? v.contas : [],
+      contas: Array.isArray(v.contas) ? v.contas.map((c): CgConta => ({ ...c, numero: typeof c?.numero === "number" && Number.isInteger(c.numero) && c.numero >= 1 && c.numero <= 999 ? c.numero : null })) : [],
       usuarios: Array.isArray(v.usuarios) ? v.usuarios.filter((u) => NOME_USUARIO_RE.test(String(u?.nome))).map((u): CgUsuario => ({ ...u, semana: lerSemana(u.semana) })) : [],
       medindo: v.medindo === true, pesoSemana: numero(v.pesoSemana),
     };
