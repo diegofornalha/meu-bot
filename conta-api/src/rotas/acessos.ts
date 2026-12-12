@@ -9,6 +9,8 @@
  * - `GET /provisionador/pendentes?maquina=`: o que fazer agora (criar usuário, gravar chaves, suspender, reativar).
  * - `POST /provisionador/acessos/:id`: o que fez.
  * - `POST /provisionador/uso`: quanto cada usuário da máquina gastou das contas do Claude (rotas/uso.ts).
+ * - `GET /provisionador/regras?maquina=`: por usuário da máquina, se ele precisa ter uma conta do Claude própria no
+ *   rodízio (`regraDoRodizio`): cortesia válida do add-on dispensa, com o prazo; os demais são exigidos.
  *
  * O admin: `GET /admin/acessos`, quem pediu, quem tem direito e em que pé está.
  */
@@ -16,10 +18,10 @@ import type { ContaLinha, Env } from "../tipos.js";
 import { auditar, contarLimite, devicePor, licencaDaConta, papelAdmin } from "../db.js";
 import { json, lerJson, type Autenticado } from "../http.js";
 import { segredoConfere } from "../lead-core.js";
-import { APP_RE, UUID_RE, agoraIso, janelaMinuto, uuid } from "../sessao-core.js";
+import { APP_RE, UUID_RE, agoraIso, ehAdminInicial, janelaMinuto, uuid } from "../sessao-core.js";
 import { catalogoAddons } from "./pagamentos.js";
 import { postUsoDoProvisionador } from "./uso.js";
-import { CHAVES_POR_ACESSO, aplicarResultado, chavePublica, estadoGravado, estadoParaOApp, maquinaDeAcesso, tarefaDoAcesso, temDireito, validaResultado, type AcessoBase } from "../acesso-core.js";
+import { CHAVES_POR_ACESSO, MAQUINAS_DE_ACESSO, USUARIO_DE_ACESSO_RE, aplicarResultado, chavePublica, estadoGravado, estadoParaOApp, maquinaDeAcesso, regraDoRodizio, tarefaDoAcesso, temDireito, validaResultado, type AcessoBase, type RegraDoRodizio } from "../acesso-core.js";
 
 const PEDIDOS_POR_MIN = 10, LEITURAS_POR_MIN = 30, PROVISIONADOR_POR_MIN = 120;
 /**
@@ -86,17 +88,19 @@ export async function postAcesso(auth: Autenticado, env: Env, req: Request): Pro
   return estadoDe(env, auth, maquina, device);
 }
 
-/** `rota` = "GET /provisionador/pendentes", "POST /provisionador/acessos/<id>" ou "POST /provisionador/uso"; null quando o caminho não é destas rotas. */
+/** `rota` = "GET /provisionador/pendentes", "GET /provisionador/regras", "POST /provisionador/acessos/<id>" ou "POST /provisionador/uso"; null quando o caminho não é destas rotas. */
 export async function rotaProvisionador(rota: string, req: Request, env: Env, url: URL): Promise<Response | null> {
   const resultado = /^POST \/provisionador\/acessos\/([0-9a-f-]{36})$/.exec(rota);
   const uso = rota === "POST /provisionador/uso";
-  if (rota !== "GET /provisionador/pendentes" && resultado === null && !uso) return null;
+  const regrasDaMaquina = rota === "GET /provisionador/regras";
+  if (rota !== "GET /provisionador/pendentes" && resultado === null && !uso && !regrasDaMaquina) return null;
   if (!env.PROVISIONADOR_TOKEN) return json({ erro: "provisionador desligado neste ambiente (sem PROVISIONADOR_TOKEN)" }, 503);
   const ip = req.headers.get("cf-connecting-ip") ?? "sem-ip";
   if (await contarLimite(env.DB, `provisionador:${ip}`, janelaMinuto()) > PROVISIONADOR_POR_MIN) return json({ erro: "muitas tentativas; espere um minuto" }, 429);
   const b = /^Bearer\s+(\S+)$/.exec(req.headers.get("authorization") ?? "");
   if (b === null || !segredoConfere(b[1]!, env.PROVISIONADOR_TOKEN)) return json({ erro: "token inválido" }, 401);
   if (uso) return postUsoDoProvisionador(env, req);
+  if (regrasDaMaquina) return regras(env, url);
   return resultado === null ? pendentes(env, url) : gravarResultado(env, resultado[1]!, req);
 }
 
@@ -123,6 +127,34 @@ async function pendentes(env: Env, url: URL): Promise<Response> {
     tarefas.push({ id: a.id, acao: t.acao, conta: a.conta_id.slice(0, 8), usuario: a.usuario, chaves: t.acao === "suspender" ? [] : chaves.map((c) => ({ device: c.device_id, chave: c.chave })) });
   }
   return json({ maquina, tarefas });
+}
+
+/**
+ * Quem, entre os usuários da máquina, precisa ter uma conta do Claude própria no rodízio. Três consultas, por maior que
+ * seja a máquina: os acessos com usuário (de conta viva), as cortesias do add-on que valem agora e os super admins. Vai
+ * só o nome do usuário na máquina, a regra e o prazo da cortesia: nenhum e-mail nem id de conta. Conta apagada fica de
+ * fora (sem regra a máquina não exige; o acesso dela está sendo suspenso).
+ */
+async function regras(env: Env, url: URL): Promise<Response> {
+  const maquina = maquinaDeAcesso(url.searchParams.get("maquina"));
+  if (maquina === null) return json({ erro: "máquina desconhecida" }, 400);
+  const addon = MAQUINAS_DE_ACESSO[maquina]!.addon;
+  const agoraMs = Date.now(), agora = agoraIso(agoraMs);
+  const [acessos, cortesias, admins] = await Promise.all([
+    env.DB.prepare("SELECT a.usuario AS usuario, a.conta_id AS conta_id, c.email AS email FROM acessos a JOIN contas c ON c.id = a.conta_id WHERE a.maquina = ?1 AND a.usuario IS NOT NULL AND c.apagada_em IS NULL").bind(maquina).all<{ usuario: string; conta_id: string; email: string }>(),
+    env.DB.prepare("SELECT x.conta_id AS conta_id, MAX(x.fim) AS fim FROM cortesias x JOIN acessos a ON a.conta_id = x.conta_id AND a.maquina = ?1 WHERE x.tipo = 'addon' AND x.produto = ?2 AND x.encerrada_em IS NULL AND x.fim > ?3 GROUP BY x.conta_id").bind(maquina, addon, agora).all<{ conta_id: string; fim: string }>(),
+    env.DB.prepare("SELECT email, papel FROM admins").all<{ email: string; papel: string }>(),
+  ]);
+  const cortesiaDe = new Map(cortesias.results.map((c) => [c.conta_id, c.fim]));
+  const supers = new Set(admins.results.filter((a) => a.papel === "super").map((a) => a.email));
+  // Sem nenhum admin gravado, o admin inicial é o super (a mesma regra de `papelAdmin`, sem gravar nada aqui).
+  const ehSuper = (email: string): boolean => supers.has(email) || (admins.results.length === 0 && ehAdminInicial(email, env.ADMIN_BOOTSTRAP_EMAIL));
+  const usuarios: Record<string, RegraDoRodizio> = {};
+  for (const a of acessos.results) {
+    if (!USUARIO_DE_ACESSO_RE.test(a.usuario)) continue;
+    usuarios[a.usuario] = regraDoRodizio({ superAdmin: ehSuper(a.email), cortesiaAte: cortesiaDe.get(a.conta_id) ?? null, agoraMs });
+  }
+  return json({ maquina, usuarios });
 }
 
 async function gravarResultado(env: Env, id: string, req: Request): Promise<Response> {

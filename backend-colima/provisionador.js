@@ -22,6 +22,15 @@
  * quantidades (tokens, pedidos, vezes no limite) por usuário, dia, conta e modelo: nenhum conteúdo, nenhuma chave e
  * nenhum e-mail. É por aí que o super admin vê quem pesa mais no limite.
  *
+ * Conta própria no rodízio: a cada 5 minutos, lê na conta-api (`GET /provisionador/regras`) quem precisa ter uma conta
+ * do Claude própria no rodízio (quem pagou precisa; quem está em cortesia, não) e grava em
+ * /etc/meu-bot/claude-global/exigencia.json, que o Claude Code Global relê sozinho. Só entram as boxes desta máquina.
+ * Sem resposta, fica a regra anterior.
+ *
+ * Claude Code Global de cada box: a cada volta, confere que toda box ativa tem a chave do global nos dois lados (a do
+ * root e a da pasta dela) e religa só a que não tem. Um participante em dia nunca fica sem o rodízio; por isso, numa
+ * box daqui, desligar o global à mão não dura: quem deve sair sai pela suspensão.
+ *
  * Arquivos: /etc/meu-bot/provisionador/config.json (0600: api, token, maquina, endereco, porta, vagas),
  * /var/lib/meu-bot-provisionador/boxes.json (qual box e qual porta do backend é de qual acesso) e
  * /var/lib/meu-bot-provisionador/uso-enviado.json (quando foi o último envio de uso e o carimbo de cada dia mandado).
@@ -51,6 +60,8 @@ const USO_DIAS = 35;
 const USO_LINHAS_POR_ENVIO = 300;
 const USO_LINHAS_MAX = 600;
 const USUARIO_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
+const REGRAS_CADA_MS = 5 * 60_000;
+const DATA_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
 const CONTA_CLAUDE_RE = /^(?:padrao|sem-conta|c-[a-f0-9]{8})$/;
 const MODELO_RE = /^[a-z0-9._[\]-]{1,64}$/;
@@ -345,6 +356,93 @@ async function enviarUso(m) {
   return `uso → ${mandados} dia(s), ${linhas} linha(s)${status === 200 ? '' : ` · a conta-api respondeu ${status}; o resto fica para a próxima`}`;
 }
 
+// ---- Quem precisa ter uma conta do Claude própria no rodízio (o que a conta-api diz) rumo ao Claude Code Global.
+/**
+ * As regras que a conta-api mandou, só para as boxes desta máquina (as do registro): { <box>: { exige, cortesiaAte } }.
+ * null quando a resposta não tem a forma esperada. Box sem regra fica de fora, e o Claude Code Global não a exige.
+ */
+function lerRegras(corpo, registro) {
+  const us = corpo !== null && typeof corpo === 'object' && corpo.usuarios !== null && typeof corpo.usuarios === 'object' && !Array.isArray(corpo.usuarios) ? corpo.usuarios : null;
+  if (us === null) return null;
+  const out = {};
+  for (const nome of [...new Set(Object.values(registro).map((b) => b.usuario))].sort()) {
+    const v = Object.hasOwn(us, nome) ? us[nome] : null;
+    if (v === null || typeof v !== 'object') continue;
+    out[nome] = { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_ISO_RE.test(v.cortesiaAte) ? v.cortesiaAte : null };
+  }
+  return out;
+}
+/**
+ * Atualiza o exigencia.json do Claude Code Global, se já passaram 5 minutos da última leitura. `m`: `agoraMs`,
+ * `registro`, `atual` (o arquivo como está, ou null), `temGlobal` (o Claude Code Global está instalado), `buscar()`
+ * (devolve {status, corpo}) e `gravar(doc)`. Sem resposta boa (a conta-api caiu, recusou ou respondeu torto), vale a
+ * regra anterior: só a hora da tentativa é regravada, para a próxima ser daqui a 5 minutos e não a cada volta. Devolve
+ * uma frase para o log, ou null quando não era hora ou nada mudou.
+ */
+async function atualizarRegras(m) {
+  if (!m.temGlobal) return null;
+  const antes = m.atual !== null && typeof m.atual === 'object' ? m.atual : {};
+  const em = Number.isFinite(antes.em) && antes.em <= m.agoraMs ? antes.em : 0;
+  if (m.agoraMs - em < REGRAS_CADA_MS) return null;
+  let r;
+  try { r = await m.buscar(); } catch (e) { r = { status: 0, corpo: null, erro: e instanceof Error ? e.message : String(e) }; }
+  const usuarios = r.status === 200 ? lerRegras(r.corpo, m.registro) : null;
+  if (usuarios === null) {
+    const anteriores = antes.usuarios !== null && typeof antes.usuarios === 'object' && !Array.isArray(antes.usuarios) ? antes.usuarios : {};
+    await m.gravar({ em: m.agoraMs, usuarios: anteriores });
+    return `regras: ${r.status === 0 ? `a conta-api não respondeu (${String(r.erro).slice(0, 80)})` : `a conta-api respondeu ${r.status}${r.status === 200 ? ' fora do formato' : ''}`}; fica a regra anterior`;
+  }
+  const mudou = JSON.stringify(usuarios) !== JSON.stringify(antes.usuarios ?? null);
+  await m.gravar({ em: m.agoraMs, usuarios });
+  const exigidos = Object.values(usuarios).filter((u) => u.exige).length;
+  return mudou ? `regras → ${Object.keys(usuarios).length} box(es), ${exigidos} com conta própria exigida` : null;
+}
+
+// ---- O Claude Code Global de cada box: a chave nos dois lados, sempre.
+/**
+ * Confere, para cada box, se o global está ligado: a chave do root (chaves/<box>) e a mesma chave na pasta da box. Uma
+ * linha por box: `CG=<box>:ok|falta|suspensa|sem-usuario`, ou `CG=sem-global` quando a máquina não tem o Claude Code
+ * Global. O arquivo da box é lido como ela (um link plantado ali só leva aonde ela já lia). `etc` é para o teste.
+ */
+function cgConferirSh(nomes, etc = CG_ETC) {
+  for (const n of nomes) if (!NOME_RE.test(n)) throw new Error('nome de box fora do formato');
+  return `[ -f ${etc}/config.json ] || { echo "CG=sem-global"; exit 0; }
+for N in ${nomes.join(' ')}; do
+  H=$(getent passwd "$N" | cut -d: -f6)
+  if [ -z "$H" ] || [ ! -d "$H" ]; then echo "CG=$N:sem-usuario"; continue; fi
+  if [ "$(getent shadow "$N" | cut -d: -f8)" = 1 ]; then echo "CG=$N:suspensa"; continue; fi
+  K=$(cat ${etc}/chaves/$N 2>/dev/null)
+  case "$K" in ''|*[!A-Za-z0-9]*) echo "CG=$N:falta"; continue;; esac
+  if runuser -u "$N" -- grep -qF "\\"$K\\"" "$H/.local/share/meu-bot/claude-global.json" 2>/dev/null; then echo "CG=$N:ok"; else echo "CG=$N:falta"; fi
+done`;
+}
+/** A saída do cgConferirSh: { instalado, boxes: { <box>: estado } }. Linha fora do formato cai fora. */
+function lerConferencia(out) {
+  const texto = String(out);
+  const boxes = {};
+  for (const m of texto.matchAll(/^CG=(box-c[1-9][0-9]{0,5}):(ok|falta|suspensa|sem-usuario)$/gm)) boxes[m[1]] = m[2];
+  return { instalado: !/^CG=sem-global$/m.test(texto), boxes };
+}
+/**
+ * Religa o Claude Code Global das boxes ativas que ficaram sem ele (a chave do root ou o arquivo da box sumiu, ou os
+ * dois não batem). Box suspensa fica como está. `m`: `sh`, `registro`, `receitas`. Devolve uma frase para o log, ou
+ * null quando estava tudo certo.
+ */
+async function conferirGlobal(m) {
+  const nomes = [...new Set(Object.values(m.registro).map((b) => b.usuario))].sort();
+  if (nomes.length === 0) return null;
+  const c = lerConferencia(await m.sh(cgConferirSh(nomes)));
+  if (!c.instalado) return null;
+  const feitas = [], falhas = [];
+  for (const nome of nomes) {
+    if (c.boxes[nome] !== 'falta') continue;
+    const out = await m.sh(aplicar(m.receitas.cgLigar, nome));
+    if (/^GLOBAL=ok$/m.test(out)) feitas.push(nome); else falhas.push(`${nome} (${erroDe(out) ?? 'sem resposta'})`);
+  }
+  if (feitas.length === 0 && falhas.length === 0) return null;
+  return `global religado → ${feitas.length === 0 ? 'nenhuma' : feitas.join(', ')}${falhas.length === 0 ? '' : ` · não consegui: ${falhas.join('; ')}`}`;
+}
+
 // ---- A máquina de verdade (só quando roda como programa).
 const lerJson = (arquivo) => { try { return JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch { return null; } };
 const sh = (script) => new Promise((resolve) => {
@@ -387,7 +485,21 @@ async function principal() {
     });
     if (frase !== null) console.log(frase);
   } catch (e) { console.error(`uso: ${e instanceof Error ? e.message : String(e)}`); }
+  // O Claude Code Global de cada box ativa, e quem precisa ter conta própria no rodízio. Cada um com o seu erro.
+  try {
+    const frase = await conferirGlobal({ sh, registro, receitas });
+    if (frase !== null) console.log(frase);
+  } catch (e) { console.error(`global: ${e instanceof Error ? e.message : String(e)}`); }
+  try {
+    const arqRegras = path.join(CG_ETC, 'exigencia.json');
+    const frase = await atualizarRegras({
+      agoraMs: Date.now(), registro, atual: lerJson(arqRegras), temGlobal: fs.existsSync(path.join(CG_ETC, 'config.json')),
+      buscar: async () => { const rr = await fetch(`${config.api}/provisionador/regras?maquina=${encodeURIComponent(config.maquina)}`, { headers: cab, signal: AbortSignal.timeout(20_000) }); return { status: rr.status, corpo: rr.status === 200 ? await rr.json().catch(() => null) : null }; },
+      gravar: async (doc) => { fs.writeFileSync(`${arqRegras}.tmp`, JSON.stringify(doc), { mode: 0o600 }); fs.renameSync(`${arqRegras}.tmp`, arqRegras); },
+    });
+    if (frase !== null) console.log(frase);
+  } catch (e) { console.error(`regras: ${e instanceof Error ? e.message : String(e)}`); }
 }
 if (require.main === module) principal().catch((e) => { console.error(e instanceof Error ? e.message : String(e)); process.exit(1); });
 
-module.exports = { SENTINELA, RECEITAS, PORTAS, NOME_RE, lerConfig, lerReceitas, aplicar, lerRegistro, proximoNome, proximaPorta, chavesDaTarefa, linhaDoCliente, boxSh, donoSh, suspenderSh, reativarSh, ESTADO_SH, lerEstado, chaveDoHost, atender, diaDoUso, lerEnviado, usoAEnviar, contasDoRoot, enviarUso, USO_CADA_MS, USO_DIAS, USO_LINHAS_POR_ENVIO };
+module.exports = { lerRegras, atualizarRegras, cgConferirSh, lerConferencia, conferirGlobal, REGRAS_CADA_MS, SENTINELA, RECEITAS, PORTAS, NOME_RE, lerConfig, lerReceitas, aplicar, lerRegistro, proximoNome, proximaPorta, chavesDaTarefa, linhaDoCliente, boxSh, donoSh, suspenderSh, reativarSh, ESTADO_SH, lerEstado, chaveDoHost, atender, diaDoUso, lerEnviado, usoAEnviar, contasDoRoot, enviarUso, USO_CADA_MS, USO_DIAS, USO_LINHAS_POR_ENVIO };

@@ -442,8 +442,15 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     bloqueada; só no limite de uso continua valendo) recebe 403 nas conversas, e o backend dele devolve o erro
     `conta_exigida` sem tentar outro provedor. Usuário fora do arquivo nunca é barrado, e um erro ao ler as regras
     atende em vez de barrar.
-  - Ainda falta: quem grava `exigencia.json` (o provisionador, com o que a conta-api diz) e as telas do app e do
-    admin. Até lá, nada muda para quem usa.
+  - Quem grava `exigencia.json`: o provisionador, a cada 5 min, com o que a conta diz em
+    `GET /provisionador/regras?maquina=` (`regraDoRodizio`, em `conta-api/src/acesso-core.ts`): cortesia válida do
+    add-on dispensa, com o prazo; o super admin nunca é exigido; os demais são. Vão só o nome da box, a regra e o
+    prazo, e só as boxes do registro do provisionador entram no arquivo. Sem resposta boa da conta, fica a regra
+    anterior. O provisionador da VPS fala com a conta de produção: a rota precisa estar publicada lá.
+  - O global de cada box: a cada volta (1 min) o provisionador confere que toda box ativa do registro dele tem a
+    chave do global nos dois lados (`cgConferirSh`) e religa só a que ficou sem. Numa box de cliente, desligar o
+    global pela aba do admin não dura um minuto: quem deve sair sai pela suspensão do acesso.
+  - Ainda faltam as telas do app e do admin. Até lá, nada muda para quem usa.
 - **Onboarding:** com o global instalado, "Criar usuário" já liga o global para a conta nova
   (`prepararUsuario` → `ligarClaudeGlobalPara`). O tutorial 1 só confirma a sessão e, com o global, vem concluído.
 - **Conferido no servidor (29 out):**

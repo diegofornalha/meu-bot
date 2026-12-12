@@ -250,3 +250,98 @@ test("uso: das contas do root vão o id, o rótulo e os percentuais; e-mail nunc
   assert.doesNotMatch(JSON.stringify(c), /@/);
   assert.equal(P.contasDoRoot(() => { throw new Error("sem o Claude Code Global"); }), null);
 });
+
+// ---- quem precisa ter conta própria no rodízio: o que a conta-api diz vira o exigencia.json do Claude Code Global
+const REG2 = { [ID]: { usuario: "box-c1", portaBackend: 19100, conta: "abcdef01" }, [ID2]: { usuario: "box-c3", portaBackend: 19101, conta: "abcdef02" } };
+const maquinaDeRegras = (p = {}) => {
+  const m = { agoraMs: AGORA, registro: REG2, atual: null, temGlobal: true, gravados: [], pedidos: 0, resposta: { status: 200, corpo: { maquina: "meu-box-compartilhado", usuarios: { "box-c1": { exige: false, cortesiaAte: "2026-12-18T03:00:00.000Z" }, "box-c3": { exige: true, cortesiaAte: null } } } }, ...p };
+  m.buscar = async () => { m.pedidos += 1; if (m.resposta instanceof Error) throw m.resposta; return m.resposta; };
+  m.gravar = async (doc) => { m.gravados.push(JSON.parse(JSON.stringify(doc))); m.atual = doc; };
+  return m;
+};
+
+test("regras: só as boxes desta máquina entram, com a régua; resposta fora do formato não vale", () => {
+  assert.deepEqual(P.lerRegras({ usuarios: { "box-c1": { exige: 1, cortesiaAte: "amanhã" }, "box-c3": { exige: true, cortesiaAte: "2026-12-18T03:00:00.000Z", email: "x@y.z" }, "box-1": { exige: true }, "box-c9": { exige: true }, root: { exige: true } } }, REG2),
+    { "box-c1": { exige: false, cortesiaAte: null }, "box-c3": { exige: true, cortesiaAte: "2026-12-18T03:00:00.000Z" } }, "as boxes do dono e as de outra máquina ficam de fora; só `true` exige");
+  assert.deepEqual(P.lerRegras({ usuarios: { "box-c1": "sim", __proto__: { "box-c3": { exige: true } } } }, REG2), {}, "box sem regra não é exigida");
+  for (const ruim of [null, {}, { usuarios: null }, { usuarios: [] }, "texto"]) assert.equal(P.lerRegras(ruim, REG2), null);
+});
+
+test("regras: grava o que a conta-api diz a cada 5 minutos; sem resposta boa fica a regra anterior", async () => {
+  const m = maquinaDeRegras();
+  assert.equal(await P.atualizarRegras(m), "regras → 2 box(es), 1 com conta própria exigida");
+  assert.deepEqual(m.gravados, [{ em: AGORA, usuarios: { "box-c1": { exige: false, cortesiaAte: "2026-12-18T03:00:00.000Z" }, "box-c3": { exige: true, cortesiaAte: null } } }]);
+  // O formato é o que o Claude Code Global lê (claude-global-contas.js).
+  const lidas = req("../../backend-colima/claude-global-contas.js").lerExigencia(m.gravados[0]);
+  assert.deepEqual([...lidas.entries()], [["box-c1", { exige: false, cortesiaAte: "2026-12-18T03:00:00.000Z" }], ["box-c3", { exige: true, cortesiaAte: null }]]);
+  // Antes de 5 minutos não pergunta de novo.
+  m.agoraMs += P.REGRAS_CADA_MS - 1000;
+  assert.equal(await P.atualizarRegras(m), null); assert.equal(m.pedidos, 1);
+  // Depois: pergunta; igual, regrava só a hora e não diz nada.
+  m.agoraMs += 2000;
+  assert.equal(await P.atualizarRegras(m), null); assert.equal(m.pedidos, 2); assert.equal(m.gravados.length, 2);
+  // A cortesia acabou: a regra muda.
+  m.agoraMs += P.REGRAS_CADA_MS; m.resposta = { status: 200, corpo: { usuarios: { "box-c1": { exige: true, cortesiaAte: null }, "box-c3": { exige: true, cortesiaAte: null } } } };
+  assert.equal(await P.atualizarRegras(m), "regras → 2 box(es), 2 com conta própria exigida");
+  // A conta-api caiu, recusou, respondeu torto ou a rede caiu: a regra anterior fica, e só a hora da tentativa é
+  // regravada (a próxima é daqui a 5 minutos, não a cada volta do timer).
+  const regrasDeAntes = JSON.stringify(m.atual.usuarios);
+  for (const resposta of [{ status: 503, corpo: null }, { status: 401, corpo: null }, { status: 200, corpo: { usuarios: "x" } }, new Error("ETIMEDOUT")]) {
+    m.agoraMs += P.REGRAS_CADA_MS; m.resposta = resposta;
+    const pedidos = m.pedidos;
+    assert.match(await P.atualizarRegras(m), /fica a regra anterior$/);
+    assert.equal(JSON.stringify(m.atual.usuarios), regrasDeAntes); assert.equal(m.atual.em, m.agoraMs);
+    m.agoraMs += 60_000; assert.equal(await P.atualizarRegras(m), null); assert.equal(m.pedidos, pedidos + 1, "um minuto depois não pergunta de novo");
+  }
+  // Nunca houve regra e a conta-api ainda não tem a rota (404): o arquivo nasce vazio e ninguém é exigido.
+  const nova = maquinaDeRegras({ resposta: { status: 404, corpo: null } });
+  assert.match(await P.atualizarRegras(nova), /respondeu 404; fica a regra anterior$/);
+  assert.deepEqual(nova.gravados, [{ em: AGORA, usuarios: {} }]);
+  // Sem o Claude Code Global na máquina não há onde gravar; relógio que voltou no tempo não trava a leitura.
+  const sem = maquinaDeRegras({ temGlobal: false });
+  assert.equal(await P.atualizarRegras(sem), null); assert.equal(sem.pedidos, 0);
+  const futuro = maquinaDeRegras({ atual: { em: AGORA + 86_400_000, usuarios: {} } });
+  assert.match(await P.atualizarRegras(futuro), /^regras → 2/);
+});
+
+// ---- o Claude Code Global de cada box ativa: religa só a que ficou sem
+test("global das boxes: religa só a box ativa que ficou sem a chave; suspensa e em ordem ficam como estão", async () => {
+  const RECEITAS = P.lerReceitas(JSON.parse(JSON.stringify(C.receitasDoProvisionador())));
+  const rodados = [];
+  const maquina = (conferencia, ligar = "GLOBAL=ok\n") => ({ registro: { ...REG2, "44444444-4444-4444-8444-444444444444": { usuario: "box-c4", portaBackend: 19102, conta: "abcdef03" } }, receitas: RECEITAS, sh: async (script) => { rodados.push(script); return script.startsWith("[ -f") ? conferencia : ligar; } });
+  assert.equal(await P.conferirGlobal(maquina("CG=box-c1:ok\nCG=box-c3:falta\nCG=box-c4:suspensa\n")), "global religado → box-c3");
+  assert.deepEqual(rodados.slice(1), [G.cgLigarSh("box-c3")], "a mesma receita do admin, só para quem faltava");
+  rodados.length = 0;
+  assert.equal(await P.conferirGlobal(maquina("CG=box-c1:ok\nCG=box-c3:ok\nCG=box-c4:sem-usuario\n")), null);
+  assert.equal(rodados.length, 1, "tudo certo: nenhuma chave é trocada");
+  // Máquina sem o Claude Code Global, ou saída que não se lê: não mexe em nada.
+  for (const out of ["CG=sem-global\n", "CG=sem-global\nCG=box-c1:falta\n", "ERRO=bash\n", "CG=root:falta\nCG=box-c1:falta; rm -rf /\n"]) { rodados.length = 0; assert.equal(await P.conferirGlobal(maquina(out)), null, out); assert.equal(rodados.length, 1); }
+  assert.equal(await P.conferirGlobal(maquina("CG=box-c1:falta\n", "ERRO=usuário box-c1 não existe\n")), "global religado → nenhuma · não consegui: box-c1 (usuário box-c1 não existe)");
+  assert.equal(await P.conferirGlobal({ registro: {}, receitas: RECEITAS, sh: async () => { throw new Error("não devia rodar"); } }), null);
+  assert.throws(() => P.cgConferirSh(["box-c1", "root"]), /fora do formato/);
+  assert.throws(() => P.cgConferirSh(["box-c1; rm -rf /"]), /fora do formato/);
+});
+
+test("cgConferirSh em bash de verdade: ok, falta (sem chave, chave diferente, sem arquivo), suspensa e sem usuário", { skip: process.platform === "win32" }, () => {
+  const d = mkdtempSync(join(tmpdir(), "prov-cg-")), bin = join(d, "bin"), etc = join(d, "etc");
+  mkdirSync(bin); mkdirSync(join(etc, "chaves"), { recursive: true });
+  const falso = (nome, corpo) => { writeFileSync(join(bin, nome), `#!/bin/bash\n${corpo}\n`); chmodSync(join(bin, nome), 0o755); };
+  // box-c1 em ordem · box-c2 sem a chave do root · box-c3 com chave diferente · box-c4 suspensa · box-c5 sem arquivo · box-c6 não existe
+  falso("getent", `if [ "$1" = passwd ]; then [ "$2" = box-c6 ] && exit 2; echo "$2:x:1001:1001::${d}/home/$2:/bin/bash"; else [ "$2" = box-c4 ] && echo "$2:!:19000:0:99999:7::1:" || echo "$2:!:19000:0:99999:7:::"; fi`);
+  falso("runuser", 'shift 3; exec "$@"');
+  const K = "k".repeat(48);
+  const box = (n, chaveRoot, chaveDela) => {
+    mkdirSync(join(d, "home", n, ".local", "share", "meu-bot"), { recursive: true });
+    if (chaveRoot !== null) writeFileSync(join(etc, "chaves", n), chaveRoot);
+    if (chaveDela !== null) writeFileSync(join(d, "home", n, ".local", "share", "meu-bot", "claude-global.json"), JSON.stringify({ url: "http://127.0.0.1:18780", chave: chaveDela }));
+  };
+  box("box-c1", K, K); box("box-c2", null, K); box("box-c3", K, "z".repeat(48)); box("box-c4", null, null); box("box-c5", K, null);
+  const nomes = ["box-c1", "box-c2", "box-c3", "box-c4", "box-c5", "box-c6"];
+  const rodar = () => execFileSync("bash", ["-c", P.cgConferirSh(nomes, etc)], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  assert.deepEqual(P.lerConferencia(rodar()), { instalado: false, boxes: {} }, "sem o config.json do global, nada é conferido");
+  writeFileSync(join(etc, "config.json"), '{"porta": 18780}');
+  assert.deepEqual(P.lerConferencia(rodar()), { instalado: true, boxes: { "box-c1": "ok", "box-c2": "falta", "box-c3": "falta", "box-c4": "suspensa", "box-c5": "falta", "box-c6": "sem-usuario" } });
+  // Chave do root com caractere estranho não chega ao grep.
+  writeFileSync(join(etc, "chaves", "box-c1"), 'k" /etc/passwd "');
+  assert.equal(P.lerConferencia(rodar()).boxes["box-c1"], "falta");
+});

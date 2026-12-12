@@ -45,6 +45,22 @@ export function temDireito(p: { canal: Canal; papel: Papel; produtos: readonly s
   if (m === undefined) return false;
   return p.papel === "super" || p.produtos.includes(m.addon);
 }
+/**
+ * A conta própria no rodízio do Claude Code Compartilhado (decisão do dono, 12 dez 2026): quem participa entra com uma
+ * conta do Claude dele, que passa a atender todos. Quem tem o add-on por cortesia válida é dispensado até o prazo dela;
+ * o super admin (a máquina é dele) nunca é exigido; os demais são. `cortesiaAte` é o prazo da cortesia do add-on desta
+ * máquina (o mais longo entre as que valem), ou null. A máquina só aplica isto com a exigência ligada nela.
+ */
+export interface RegraDoRodizio { exige: boolean; cortesiaAte: string | null }
+export function regraDoRodizio(p: { superAdmin: boolean; cortesiaAte: string | null; agoraMs: number }): RegraDoRodizio {
+  if (p.superAdmin) return { exige: false, cortesiaAte: null };
+  const t = p.cortesiaAte === null ? NaN : Date.parse(p.cortesiaAte);
+  if (Number.isFinite(t) && t > p.agoraMs) return { exige: false, cortesiaAte: new Date(t).toISOString() };
+  return { exige: true, cortesiaAte: null };
+}
+/** O nome de usuário que a máquina devolveu para um acesso (a box da conta): só ele vira chave nas regras. */
+export const USUARIO_DE_ACESSO_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
+
 /** O que o app mostra a quem não tem direito: falta o add-on (nos dois ambientes). */
 export const semDireito = (_canal: Canal): "sem-addon" => "sem-addon";
 
