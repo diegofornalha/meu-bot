@@ -2279,9 +2279,10 @@ void (async () => {
   window.addEventListener("focus", aplicarApagadas);
   renderSidebar();
   tabsReady = true;
-  // Recursos do app (docs/guia/recursos.md): só o app cliente tem os canais; cada um monta quando está ligado em
-  // Configurações › Recursos, sem segurar a abertura (o que ele põe na tela chega depois, como o resto do Navegador).
-  if (caps.variant === "client") {
+  // Recursos do app (docs/guia/recursos.md): só os apps da pessoa têm os canais (`caps.chat`, a mesma conta do
+  // handleClient; no admin eles recusam). Cada recurso monta quando está ligado em Configurações › Recursos, sem
+  // segurar a abertura (o que ele põe na tela chega depois, como o resto do Navegador).
+  if (caps.chat) {
     ligarRecursos({
       api: window.meuBot,
       navegador: navegadorDoRecurso,
