@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { avisoLimiteNoChat, avisoSemConta, estadoTexto, linhasDoRodizio, nomeConta, sairEConferir, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
+import { AVISO_DO_RODIZIO, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
 
 const NOW = 1_800_000_000_000;
 const conta = (over = {}) => ({ id: "c-00000001", rotulo: "Conta 2", email: "b@x.y", padrao: false, home: "/h", ordem: 1, ativa: true, logada: true, uso: { sessao: { pct: 42, resets: NOW / 1000 + 4800 }, semanal: { pct: 10, resets: NOW / 1000 + 3 * 86400 + 7200 }, estado: "ok", motivo: null, ate: null, vistoEm: null }, ...over });
@@ -106,6 +106,92 @@ test("linhasDoRodizio: uma linha por conta do admin, pelo número, com o uso e o
 test("linhasDoRodizio: dado fora do formato não vira linha (backend de antes, intermediário de antes)", () => {
   for (const fora of [null, undefined, "x", {}, 3]) assert.deepEqual(linhasDoRodizio(fora, NOW), []);
   assert.deepEqual(linhasDoRodizio([null, "x", { n: 0 }, { n: 1.5 }, { n: "2" }, { n: 1000 }, { n: 7 }, { n: 7 }], NOW).map((x) => x.nome), ["Conta 7"], "número inválido ou repetido fica de fora");
-  assert.equal(linhasDoRodizio(Array.from({ length: 30 }, (_, i) => ({ n: i + 1 })), NOW).length, 12);
+  assert.equal(linhasDoRodizio(Array.from({ length: 60 }, (_, i) => ({ n: i + 1 })), NOW).length, 40, "o teto do rodízio com as contas dos participantes");
   assert.deepEqual(linhasDoRodizio([{ n: 1, estado: "ok", sessao: { pct: 250, resets: null }, semanal: { pct: -4, resets: null } }], NOW)[0].uso, "Sessão 100% · Semanal 0%");
+});
+
+// ---- Claude Code Compartilhado: a conta de cada participante no rodízio de todos.
+const visao = (regras, extra = []) => ({ contas: [{ id: "global", rotulo: "Claude Code Global", global: true, regras }, ...extra], ativaId: "global" });
+
+test("linhasDoRodizio: a conta que a própria pessoa pôs vem marcada; só `true` marca", () => {
+  const l = linhasDoRodizio([{ n: 1, estado: "ok", sua: false }, { n: 3, estado: "ok", sua: true, semanal: { pct: 20, resets: null } }, { n: 4, estado: "ok", sua: "sim" }], NOW);
+  assert.deepEqual(l.map((x) => [x.nome, x.sua]), [["Conta 1", false], ["Conta 3 · sua", true], ["Conta 4", false]]);
+  assert.equal(l[1].curta, "Conta 3 (sua): semana 20%");
+});
+
+test("regrasDoRodizio: lê da conta global; sem regras a tela segue como era; quem não é exigido está em dia", () => {
+  assert.equal(regrasDoRodizio(null), null);
+  assert.equal(regrasDoRodizio({ contas: [{ id: "padrao", rotulo: "Login padrão" }], ativaId: "padrao" }), null, "sem a conta global");
+  assert.equal(regrasDoRodizio(visao(undefined)), null, "backend ou intermediário de antes");
+  assert.equal(regrasDoRodizio(visao("x")), null);
+  assert.deepEqual(regrasDoRodizio(visao({ aceitaContas: true, exige: true, emDia: false, suas: 0, cortesiaAte: null })), { aceitaContas: true, exige: true, emDia: false, suas: 0, cortesiaAte: null });
+  // O dado é da máquina: só `true` liga, número fora da faixa vira 0, data que não é data some.
+  assert.deepEqual(regrasDoRodizio(visao({ aceitaContas: "sim", exige: 1, emDia: false, suas: -3, cortesiaAte: "amanhã" })), { aceitaContas: false, exige: false, emDia: true, suas: 0, cortesiaAte: null });
+  assert.deepEqual(regrasDoRodizio(visao({ aceitaContas: true, exige: false, suas: 2, cortesiaAte: "2026-12-18T23:59:59.000Z" })), { aceitaContas: true, exige: false, emDia: true, suas: 2, cortesiaAte: "2026-12-18T23:59:59.000Z" });
+  assert.equal(faltaAContaPropria(null), false);
+  assert.equal(faltaAContaPropria({ aceitaContas: true, exige: true, emDia: false, suas: 0, cortesiaAte: null }), true);
+  assert.equal(faltaAContaPropria({ aceitaContas: true, exige: true, emDia: true, suas: 1, cortesiaAte: null }), false);
+  assert.equal(faltaAContaPropria({ aceitaContas: true, exige: false, emDia: true, suas: 0, cortesiaAte: null }), false);
+});
+
+test("situacaoNoRodizio: falta a conta, a conta caiu, em cortesia até a data, em dia, convite; nada quando a máquina não aceita", () => {
+  const r = (p) => ({ aceitaContas: true, exige: false, emDia: true, suas: 0, cortesiaAte: null, ...p });
+  assert.equal(situacaoNoRodizio(null, NOW), null);
+  const falta = situacaoNoRodizio(r({ exige: true, emDia: false }), NOW);
+  assert.equal(falta.tone, "warn"); assert.match(falta.text, /^Falta a sua conta do Claude no rodízio.*\(Pro, Max ou Team\)/);
+  const caiu = situacaoNoRodizio(r({ exige: true, emDia: false, suas: 1 }), NOW);
+  assert.equal(caiu.tone, "warn"); assert.match(caiu.text, /^A sua conta saiu do rodízio.*Entre de novo/);
+  // Cortesia: a data no fuso deste computador (o teste só confere que é dia/mês e que diz o que vem depois).
+  const depois = new Date(NOW + 6 * 86400_000).toISOString();
+  const cortesia = situacaoNoRodizio(r({ cortesiaAte: depois }), NOW);
+  assert.equal(cortesia.tone, "muted"); assert.match(cortesia.text, /^Você está em cortesia até \d{2}\/\d{2}: por enquanto usa o rodízio sem conta própria\. Depois dessa data, entre com a sua conta/);
+  assert.match(situacaoNoRodizio(r({ cortesiaAte: depois, suas: 1 }), NOW).text, /sem conta própria \(1 conta sua está no rodízio\)/);
+  // Cortesia vencida que a máquina ainda não trocou por "exige": não promete data que já passou.
+  assert.match(situacaoNoRodizio(r({ cortesiaAte: new Date(NOW - 1000).toISOString() }), NOW).text, /^Você pode pôr uma conta/);
+  assert.deepEqual(situacaoNoRodizio(r({ exige: true, suas: 1 }), NOW), { tone: "ok", text: "1 conta sua está no rodízio e atende você e os outros participantes." });
+  assert.match(situacaoNoRodizio(r({ exige: true, suas: 2 }), NOW).text, /^2 contas suas estão no rodízio/);
+  assert.equal(situacaoNoRodizio(r({ aceitaContas: false }), NOW), null, "a máquina não aceita contas e ninguém é exigido: nada a dizer");
+  assert.match(situacaoNoRodizio(r({ aceitaContas: false, suas: 1 }), NOW).text, /^1 conta sua está no rodízio/, "interruptor desligado depois: a conta dela segue lá");
+});
+
+test("o aviso antes do login diz para quem a conta vale, quem a tira e quem vê o e-mail", () => {
+  const t = AVISO_DO_RODIZIO.join(" ");
+  assert.match(t, /atender você e os outros participantes/); assert.match(t, /O uso de todos conta no limite dela/);
+  assert.match(t, /só o administrador tira a conta do rodízio/); assert.match(t, /O administrador vê o e-mail da conta; os outros participantes veem só o número/);
+  assert.match(t, /Pro, Max ou Team/);
+  assert.doesNotMatch(t, /termos/i, "o aviso não fala de termos de uso");
+});
+
+test("textoDaEntrega: o número que a conta ganhou, o aviso, ou o motivo da recusa e o login descartado", () => {
+  assert.deepEqual(textoDaEntrega({ ok: true, n: 7, aviso: null, contas: null }), { ok: true, text: "✓ A sua conta entrou no rodízio como Conta 7." });
+  assert.equal(textoDaEntrega({ ok: true, n: null, aviso: null, contas: null }).text, "✓ A sua conta entrou no rodízio.");
+  assert.equal(textoDaEntrega({ ok: true, n: 7, aviso: "ela entrou no rodízio, mas não consegui tirá-la desta lista", contas: null }).text, "✓ A sua conta entrou no rodízio como Conta 7. Atenção: ela entrou no rodízio, mas não consegui tirá-la desta lista.");
+  assert.deepEqual(textoDaEntrega({ ok: false, codigo: "plano", mensagem: "esta conta não tem um plano pago", descartada: true, contas: null }), { ok: false, text: "✗ A conta não entrou no rodízio: esta conta não tem um plano pago. O login feito aqui foi descartado." });
+  assert.equal(textoDaEntrega({ ok: false, codigo: "rede", mensagem: "a máquina não respondeu; tente de novo", descartada: false, contas: null }).text, "✗ A conta não entrou no rodízio: a máquina não respondeu; tente de novo.");
+});
+
+test("avisoContaExigidaNoChat: só para o erro conta_exigida, e diz o que continua funcionando", () => {
+  assert.equal(avisoContaExigidaNoChat(undefined), null);
+  assert.equal(avisoContaExigidaNoChat("usage_limit"), null);
+  const a = avisoContaExigidaNoChat("conta_exigida");
+  assert.equal(a.title, "Falta a sua conta do Claude no rodízio");
+  assert.match(a.text, /Configurações, «Permitir suporte» e «Este computador» continuam funcionando/);
+});
+
+test("entregaDaResposta: o que a máquina respondeu ao pedido de pôr a conta no rodízio, sem confiar no corpo", async () => {
+  const { createRequire } = await import("node:module");
+  const { entregaDaResposta } = createRequire(import.meta.url)("../../dist/main/maquina/contas-entrega-core.js");
+  const relidas = { contas: [], ativaId: null };
+  assert.deepEqual(entregaDaResposta(null, relidas), { ok: false, codigo: "sem-resposta", mensagem: "a máquina não respondeu; tente de novo", descartada: false, contas: relidas });
+  const lista = { contas: [{ id: "global" }], ativaId: "global" };
+  assert.deepEqual(entregaDaResposta({ status: 200, corpo: { ...lista, entregue: { n: 7 } } }, null), { ok: true, n: 7, aviso: null, contas: { ...lista, entregue: { n: 7 } } });
+  const comAviso = entregaDaResposta({ status: 200, corpo: { entregue: { n: 0, aviso: "  não saiu da lista  " } } }, relidas);
+  assert.equal(comAviso.n, null, "número fora da faixa não vira Conta 0"); assert.equal(comAviso.aviso, "não saiu da lista"); assert.equal(comAviso.contas, relidas);
+  assert.deepEqual(entregaDaResposta({ status: 422, corpo: { error: { code: "plano", message: "esta conta não tem um plano pago", descartada: true } } }, relidas), { ok: false, codigo: "plano", mensagem: "esta conta não tem um plano pago", descartada: true, contas: relidas });
+  // 404 sem o nosso código: backend de antes da rota. Com o código (a conta sumiu), vale o motivo da máquina.
+  const antigo = entregaDaResposta({ status: 404, corpo: "Not found" }, relidas);
+  assert.equal(antigo.codigo, "backend-antigo"); assert.match(antigo.mensagem, /atualize o backend/);
+  assert.equal(entregaDaResposta({ status: 404, corpo: { error: { code: "conta", message: "conta não encontrada" } } }, relidas).codigo, "conta");
+  // Corpo estranho: nem código nem texto de fora, e nunca "descartada" sem o código da máquina.
+  assert.deepEqual(entregaDaResposta({ status: 500, corpo: { error: { code: "<b>", message: "x", descartada: true } } }, null), { ok: false, codigo: "erro", mensagem: "a máquina respondeu 500", descartada: false, contas: null });
 });

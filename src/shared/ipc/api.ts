@@ -1,6 +1,6 @@
 /** Contrato IPC · A superfície exposta às telas (window.meuBot) e os eventos do main. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./depuracao";
-import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
+import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
 import type { AlertPrefs, BackendModel, ClienteMcp, ControleRemotoView, DonoInfo, NetState, SettingsUpdate, SettingsView, WindowInfo, ZoomAction, ZoomState } from "./app";
 import type { ReleasePublicada, UpdateState } from "./atualizacao";
 import type { ContaView } from "./conta";
@@ -565,13 +565,18 @@ export interface MeuBotClientApi {
   /** Login numa conta existente (eventos em claude-login:event). Resolve ao terminar; a conta é conferida no fim. */
   contasClaudeEntrar(id: string): Promise<void>;
   contasClaudeAtualizar(id: string, patch: { rotulo?: string; ativa?: boolean }): Promise<ContasClaudeView | null>;
-  /** Nova ordem das contas isoladas (ids); a padrão fica por último. */
   contasClaudeRemover(id: string): Promise<ContasClaudeView | null>;
   /** "Usar agora": tira a conta de `esgotada` antes da hora. */
   contasClaudeUsarAgora(id: string): Promise<ContasClaudeView | null>;
   /** Relê login, e-mail e uso da conta pela API. */
   contasClaudeConferir(id: string): Promise<ContasClaudeView | null>;
   contasClaudeLimiares(limiares: Partial<LimiaresClaude>): Promise<ContasClaudeView | null>;
+  /**
+   * Claude Code Compartilhado: põe no rodízio de todos a conta isolada `id`, já logada. Aceita, ela sai da lista desta
+   * máquina e só o administrador a tira do rodízio. `descartar`: a conta foi criada só para isto; se a recusa for
+   * definitiva (sem plano pago, já está no rodízio, teto de contas), o login feito é apagado.
+   */
+  contasClaudeCompartilhar(id: string, descartar: boolean): Promise<EntregaDeConta>;
   /** Modo grátis no Mac (tutorial 16): o Ollama do meu-bot; null = a máquina desta janela não é este Mac. */
   ollamaStatus(): Promise<OllamaStatus | null>;
   /** Baixa o programa (versão fixa, sha256), sobe o serve, baixa o modelo e aponta o backend; progresso em ollama:event. */
@@ -657,6 +662,8 @@ export interface MeuBotAdminApi {
   adminClaudeGlobalUsuario(nome: string, ligado: boolean): Promise<CgEstado>;
   /** Limiares do rodízio do root: troca ao passar de sessão %/semana %, e qual conta vai primeiro. */
   adminClaudeGlobalLimiares(t: { sessao?: number; semanal?: number }): Promise<CgEstado>;
+  /** Os interruptores do Claude Code Compartilhado na máquina: aceitar contas de usuários no rodízio e exigir a de cada participante. */
+  adminClaudeGlobalInterruptores(t: { contribuicao?: boolean; exigirConta?: boolean }): Promise<CgEstado>;
   /** Link Público Global: estado (instalação, login do root na Cloudflare, túnel, usuários). */
   adminLinkPublico(): Promise<LpEstado>;
   /** Instala nginx e cloudflared com o domínio dos links (idempotente). */

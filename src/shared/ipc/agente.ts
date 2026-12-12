@@ -74,7 +74,21 @@ export interface ContaClaudeJanela { pct: number; resets: number | null }
 /** Estado efetivo de uma conta: `aviso` = acima do limiar (derivado), `esgotada` = limite batido até `ate`, `bloqueada` = login vencido ou conta com problema. */
 export type ContaClaudeEstado = "ok" | "aviso" | "esgotada" | "bloqueada" | "desconhecida";
 /** Uma conta do admin atrás do Claude Code Global, como o usuário a vê: `atual` = a que respondeu a ele por último; `ate` = quando volta, se esgotada. */
-export interface ContaDoRodizio { n: number; rotulo: string; estado: ContaClaudeEstado; sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; ate: number | null; vistoEm: number | null; atual: boolean }
+export interface ContaDoRodizio { n: number; rotulo: string; estado: ContaClaudeEstado; sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; ate: number | null; vistoEm: number | null; atual: boolean; /** Foi este usuário quem a pôs no rodízio. Ausente em backend de antes. */ sua?: boolean }
+/**
+ * As regras do rodízio do Claude Code Compartilhado para este usuário, como a máquina as conta: ela aceita contas de
+ * usuários (`aceitaContas`), ele precisa ter uma (`exige`), está em dia (`emDia`), quantas dele estão lá (`suas`) e,
+ * em cortesia, até quando ela vai (`cortesiaAte`, ISO). Quem não é exigido está sempre em dia.
+ */
+export interface RegrasDoRodizio { aceitaContas: boolean; exige: boolean; emDia: boolean; suas: number; cortesiaAte: string | null }
+/**
+ * O resultado de pôr uma conta no rodízio (`contasClaudeCompartilhar`). Aceita: o número que ela ganhou e, se ela não
+ * saiu da lista desta máquina, o `aviso`. Recusada: o motivo da máquina, e `descartada` quando o login feito só para
+ * isto foi apagado daqui. `contas` é a lista relida (null se a máquina não respondeu).
+ */
+export type EntregaDeConta =
+  | { ok: true; n: number | null; aviso: string | null; contas: ContasClaudeView | null }
+  | { ok: false; codigo: string; mensagem: string; descartada: boolean; contas: ContasClaudeView | null };
 /** Uma conta do Claude Code na máquina (contas-claude.js no backend). `padrao` = o login normal de ~/.claude. */
 export interface ContaClaude {
   id: string;
@@ -90,6 +104,8 @@ export interface ContaClaude {
    * ausente = o intermediário da máquina é de antes disto (ou não respondeu).
    */
   rodizio?: ContaDoRodizio[] | null;
+  /** Só na global: as regras do rodízio para este usuário. Ausente em backend de antes. */
+  regras?: RegrasDoRodizio;
   /** Pasta isolada (CLAUDE_CONFIG_DIR); null na padrão. */
   home: string | null;
   ordem: number;

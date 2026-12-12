@@ -6,7 +6,7 @@
  */
 import { spawn } from "node:child_process";
 import type { CgEstado } from "../../shared/ipc";
-import { CG_CONTA_NOVA_SH, CG_ESTADO_SH, cgContaEditarSh, cgContaRemoverSh, cgLimiaresSh, cgContaUsarAgoraSh, cgDesligarSh, cgLigarSh, lerEstado } from "./claude-global-core";
+import { CG_CONTA_NOVA_SH, CG_ESTADO_SH, cgContaEditarSh, cgContaRemoverSh, cgInterruptoresSh, cgLimiaresSh, cgContaUsarAgoraSh, cgDesligarSh, cgLigarSh, lerEstado } from "./claude-global-core";
 import { NOME_USUARIO_RE } from "./usuarios-core";
 import { installClaudeGlobal } from "../maquina/hostProbe";
 import { runSsh } from "../whatsapp/whatsapp";
@@ -69,7 +69,7 @@ export async function contaUsarAgoraClaudeGlobal(host: string, id: unknown): Pro
 
 /** Ordem, ligar/desligar ou conferir uma conta do rodízio do root (os controles do tutorial 2). */
 export async function contaEditarClaudeGlobal(host: string, p: unknown): Promise<CgEstado> {
-  const r = await runSsh(host, `${cgContaEditarSh((p ?? {}) as { ordem?: unknown; id?: unknown; ativa?: unknown; conferir?: unknown })}\n`, 60_000);
+  const r = await runSsh(host, `${cgContaEditarSh((p ?? {}) as { id?: unknown; ativa?: unknown; conferir?: unknown })}\n`, 60_000);
   if (!/^CONTA=ok$/m.test(r.stdout)) throw new Error(`não consegui mudar a conta: ${ultimaLinha(r.stderr) || ultimaLinha(r.stdout)}`);
   return estadoClaudeGlobal(host);
 }
@@ -78,6 +78,18 @@ export async function contaEditarClaudeGlobal(host: string, p: unknown): Promise
 export async function limiaresClaudeGlobal(host: string, t: unknown): Promise<CgEstado> {
   const r = await runSsh(host, `${cgLimiaresSh((t ?? {}) as { sessao?: unknown; semanal?: unknown })}\n`, 30_000);
   if (!/^LIMIARES=ok$/m.test(r.stdout)) throw new Error(`não consegui gravar os limiares: ${ultimaLinha(r.stderr) || ultimaLinha(r.stdout)}`);
+  return estadoClaudeGlobal(host);
+}
+
+/** Claude Code Compartilhado: aceitar contas de usuários no rodízio e exigir a de cada participante (vale na hora, sem reiniciar). */
+export async function interruptoresClaudeGlobal(host: string, t: unknown): Promise<CgEstado> {
+  const p = (t ?? {}) as { contribuicao?: unknown; exigirConta?: unknown };
+  const r = await runSsh(host, `${cgInterruptoresSh(p)}\n`, 30_000);
+  if (/^NAOROOT$/m.test(r.stdout)) throw new Error("o Claude Code Global é do root: abra o admin pela conta root desta máquina");
+  const erro = /^ERRO=(.*)$/m.exec(r.stdout);
+  if (erro !== null) throw new Error(erro[1]!);
+  if (!/^INTERRUPTORES=ok$/m.test(r.stdout)) throw new Error(`não consegui gravar: ${ultimaLinha(r.stderr) || ultimaLinha(r.stdout) || "sem resposta"}`);
+  void registrar(host, "maquina.claude-global-compartilhado", [typeof p.contribuicao === "boolean" ? `contas de usuários: ${p.contribuicao ? "aceita" : "não aceita"}` : "", typeof p.exigirConta === "boolean" ? `conta própria: ${p.exigirConta ? "exigida" : "não exigida"}` : ""].filter((x) => x !== "").join(" · "));
   return estadoClaudeGlobal(host);
 }
 

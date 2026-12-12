@@ -16,7 +16,7 @@ import { grupoAlvo, nomeDoGrupo, quemEscolhido, quemResumo } from "./whatsapp-gr
 export interface GuideContext {
   support: SupportInfo | null;
   statusLine: { installed: boolean | null; limits: boolean; segments: StatusLineSegments | null };
-  /** `contasExtras` = contas isoladas logadas (além do login da máquina); `trocas` = trocas automáticas já vistas (eventos). */
+  /** `contasExtras` = contas isoladas logadas (além do login da máquina) mais as que a pessoa pôs no rodízio do Compartilhado; `trocas` = trocas automáticas já vistas (eventos). */
   claude: { loggedIn: boolean | null; email: string | null; /** Responde pelo Claude Code Global do admin (a sessão já existe). */ global: boolean; firstReply: boolean; contasExtras: number; trocas: number };
   /** Guarda do WhatsApp: `possible` = o agente da máquina aceita a guarda (capacidade `guarda`; null = sem status ainda); `installed` = está lá? (null = não consultado). */
   guarda: { installed: boolean | null; possible: boolean | null };
@@ -308,7 +308,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
     after: "claude-login",
     title: "Mais contas do Claude",
     short: "Contas",
-    summary: "Gerencie as suas contas. Responde primeiro a que tem mais folga de limite; quando uma bate o limite, a próxima assume sozinha (no app, no WhatsApp e no Terminal); com o Claude Code Global do admin, as suas contas são a reserva dele.",
+    summary: "Gerencie as suas contas. Responde primeiro a que tem mais folga de limite; quando uma bate o limite, a próxima assume sozinha (no app, no WhatsApp e no Terminal); com o Claude Code Global do admin, as suas contas são a reserva dele; no Claude Code Compartilhado, a conta em que você entra vai para o rodízio de todos.",
     minutes: 2,
     icon: "chat",
     // Um passo só: a lista e as "Últimas trocas" já estão nele. Os antigos passos 2 e 3 eram só leitura
@@ -316,7 +316,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
     steps: [
       {
         id: "adicionar", title: "Adicionar outra conta do Claude", target: "none", body: "contas-claude",
-        text: "Clique em \"Adicionar conta\" e entre nela como no tutorial 1. Cada conta fica no próprio cantinho desta máquina, e o histórico das conversas é um só. Com mais de uma, atende primeiro a que tem mais folga de limite, e cada troca aparece aqui em \"Últimas trocas\".",
+        text: "Clique no botão de adicionar, aqui embaixo, e entre na conta como no tutorial 1. O histórico das conversas é um só. Com mais de uma conta, atende primeiro a que tem mais folga de limite, e cada troca aparece aqui em \"Últimas trocas\". No Claude Code Compartilhado, a conta em que você entra passa a atender você e os outros participantes.",
         done: (_st, _f, c) => c.claude.contasExtras > 0,
       },
     ],

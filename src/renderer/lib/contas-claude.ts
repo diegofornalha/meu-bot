@@ -1,5 +1,5 @@
 /** Textos da seção "Contas do Claude" (tutorial 1): estado, uso e aviso de "todas no limite". Puro: testável. */
-import type { ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView } from "../../shared/ipc";
+import type { ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView, EntregaDeConta, RegrasDoRodizio } from "../../shared/ipc";
 import { timeUntil } from "./status-line.js";
 
 /** "17:05" no fuso deste Mac para um epoch em segundos. */
@@ -28,12 +28,13 @@ export function usoTexto(c: ContaClaude, nowMs = Date.now()): string {
 }
 
 /** Uma conta do admin atrás do Claude Code Global, pronta para a tela: `curta` é a linha da lateral. */
-export interface LinhaDoRodizio { nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; curta: string }
+export interface LinhaDoRodizio { nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; curta: string }
 const ESTADOS_DO_RODIZIO: readonly ContaClaudeEstado[] = ["ok", "aviso", "esgotada", "bloqueada", "desconhecida"];
 /**
  * As contas do rodízio do Claude Code Global, uma linha por conta: "Conta 1", o uso da sessão e da semana e o estado.
  * O dado vem cru do backend da máquina: só número, estado conhecido e percentual entram, e o nome é refeito aqui pela
- * posição (nunca um texto que veio, que poderia trazer o e-mail da conta do admin). [] = a máquina não contou.
+ * posição (nunca um texto que veio, que poderia trazer o e-mail da conta do admin). A conta que a própria pessoa pôs
+ * no rodízio vem marcada: "Conta 3 · sua". [] = a máquina não contou.
  */
 export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRodizio[] {
   if (!Array.isArray(rodizio)) return [];
@@ -44,8 +45,8 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
   };
   const vistos = new Set<number>();
   const out: LinhaDoRodizio[] = [];
-  for (const bruto of rodizio.slice(0, 12)) {
-    const x = bruto as { n?: unknown; estado?: unknown; sessao?: unknown; semanal?: unknown; ate?: unknown; atual?: unknown } | null;
+  for (const bruto of rodizio.slice(0, 40)) {
+    const x = bruto as { n?: unknown; estado?: unknown; sessao?: unknown; semanal?: unknown; ate?: unknown; atual?: unknown; sua?: unknown } | null;
     if (x === null || typeof x !== "object") continue;
     const n = x.n;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 999 || vistos.has(n)) continue;
@@ -67,10 +68,79 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
     if (estado === "bloqueada" || estado === "esgotada") curtas.push(st.text);
     else { if (semanal !== null) curtas.push(`semana ${semanal.pct}%`); if (sessao !== null) curtas.push(`sessão ${sessao.pct}%`); }
     if (curtas.length === 0) curtas.push("sem leitura ainda");
-    const nome = `Conta ${n}`;
-    out.push({ nome, uso, estado: st.text, tone: st.tone, atual, curta: `${nome}: ${curtas.join(" · ")}` });
+    const sua = x.sua === true;
+    const nome = sua ? `Conta ${n} · sua` : `Conta ${n}`;
+    out.push({ nome, uso, estado: st.text, tone: st.tone, atual, sua, curta: `Conta ${n}${sua ? " (sua)" : ""}: ${curtas.join(" · ")}` });
   }
   return out;
+}
+
+// ---- Claude Code Compartilhado: cada participante entra com uma conta do Claude, e todos usam todas.
+/**
+ * As regras do rodízio para este usuário, como vieram na conta global da lista. O dado é da máquina: só `true` liga, e
+ * quem não é exigido está em dia. null = a máquina não manda regras (backend ou intermediário de antes): a tela segue
+ * como era.
+ */
+export function regrasDoRodizio(view: ContasClaudeView | null): RegrasDoRodizio | null {
+  const g = view?.contas.find((c) => c.global === true);
+  const r = g?.regras as Partial<Record<keyof RegrasDoRodizio, unknown>> | undefined;
+  if (r === undefined || r === null || typeof r !== "object") return null;
+  const exige = r.exige === true;
+  const suas = typeof r.suas === "number" && Number.isInteger(r.suas) && r.suas >= 0 && r.suas <= 99 ? r.suas : 0;
+  const cortesiaAte = typeof r.cortesiaAte === "string" && !Number.isNaN(Date.parse(r.cortesiaAte)) ? r.cortesiaAte : null;
+  return { aceitaContas: r.aceitaContas === true, exige, emDia: !exige || r.emDia === true, suas, cortesiaAte };
+}
+/** A pessoa precisa de uma conta própria no rodízio e não tem uma valendo: o Claude não responde até ela entrar. */
+export const faltaAContaPropria = (r: RegrasDoRodizio | null): boolean => r !== null && r.exige && !r.emDia;
+
+/** "18/12" para uma data ISO, no fuso deste computador. */
+const diaMes = (iso: string): string => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+/**
+ * A frase da situação da pessoa no rodízio, para o cartão das contas: falta a conta (aviso), em cortesia até a data,
+ * quantas contas dela já estão lá, ou o convite para pôr uma. null quando a máquina não aceita contas de usuários e
+ * não há o que dizer.
+ */
+export function situacaoNoRodizio(r: RegrasDoRodizio | null, nowMs = Date.now()): { text: string; tone: "ok" | "warn" | "muted" } | null {
+  if (r === null) return null;
+  const tem = r.suas === 1 ? "1 conta sua está no rodízio" : `${r.suas} contas suas estão no rodízio`;
+  if (faltaAContaPropria(r)) {
+    return r.suas > 0
+      ? { tone: "warn", text: "A sua conta saiu do rodízio: o login dela deixou de valer, ou o administrador a desligou. Entre de novo com ela para voltar a usar o Claude Code Compartilhado." }
+      : { tone: "warn", text: "Falta a sua conta do Claude no rodízio. Para usar o Claude Code Compartilhado, cada participante entra com uma conta dele (Pro, Max ou Team)." };
+  }
+  if (!r.exige && r.cortesiaAte !== null && Date.parse(r.cortesiaAte) > nowMs) {
+    return { tone: "muted", text: `Você está em cortesia até ${diaMes(r.cortesiaAte)}: por enquanto usa o rodízio sem conta própria${r.suas > 0 ? ` (${tem})` : ""}. Depois dessa data, entre com a sua conta do Claude para continuar.` };
+  }
+  if (r.suas > 0) return { tone: "ok", text: `${tem.charAt(0).toUpperCase()}${tem.slice(1)} e atende você e os outros participantes.` };
+  if (!r.aceitaContas) return null;
+  return { tone: "muted", text: "Você pode pôr uma conta do Claude sua no rodízio: ela passa a atender você e os outros participantes." };
+}
+
+/** O que a pessoa lê antes de entrar com a conta que vai para o rodízio, uma frase por linha. */
+export const AVISO_DO_RODIZIO: readonly string[] = [
+  "Esta conta vai atender você e os outros participantes desta máquina.",
+  "O uso de todos conta no limite dela.",
+  "Depois de entrar, só o administrador tira a conta do rodízio.",
+  "O administrador vê o e-mail da conta; os outros participantes veem só o número dela.",
+  "Vale conta com plano pago do Claude (Pro, Max ou Team).",
+];
+
+/** O recado depois de pôr a conta no rodízio: o número que ela ganhou, ou o motivo da recusa. */
+export function textoDaEntrega(r: EntregaDeConta): { text: string; ok: boolean } {
+  if (r.ok) return { ok: true, text: `✓ A sua conta entrou no rodízio${r.n !== null ? ` como Conta ${r.n}` : ""}.${r.aviso !== null ? ` Atenção: ${r.aviso}.` : ""}` };
+  return { ok: false, text: `✗ A conta não entrou no rodízio: ${r.mensagem}.${r.descartada ? " O login feito aqui foi descartado." : ""}` };
+}
+
+/**
+ * Erro do chat de quem precisa de uma conta própria no rodízio e não tem (`conta_exigida`): o motivo e o que fazer, no
+ * lugar de "Backend indisponível". null = não é este erro.
+ */
+export function avisoContaExigidaNoChat(code: string | undefined): { title: string; text: string } | null {
+  if (code !== "conta_exigida") return null;
+  return {
+    title: "Falta a sua conta do Claude no rodízio",
+    text: "No Claude Code Compartilhado cada participante entra com uma conta do Claude dele (Pro, Max ou Team), e ela passa a atender você e os outros. Enquanto isso o Claude não responde aqui; Configurações, «Permitir suporte» e «Este computador» continuam funcionando.",
+  };
 }
 
 /** "27/10 14:02 · WhatsApp · Segunda → Login padrão (limite de uso)". */

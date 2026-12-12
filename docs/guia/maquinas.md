@@ -450,6 +450,19 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
   - O global de cada box: a cada volta (1 min) o provisionador confere que toda box ativa do registro dele tem a
     chave do global nos dois lados (`cgConferirSh`) e religa só a que ficou sem. Numa box de cliente, desligar o
     global pela aba do admin não dura um minuto: quem deve sair sai pela suspensão do acesso.
+  - No app (cartão "Mais contas do Claude"): com `aceitaContas`, o caminho é um só, "Adicionar a minha conta ao
+    rodízio": o aviso (para quem a conta vale, quem a tira, quem vê o e-mail), o login de sempre numa conta isolada
+    e a entrega (`contas-claude:compartilhar`, com `descartar`). Recusa que não muda tentando de novo (`plano`,
+    `repetida`, `cheio`) apaga a conta recém-criada, e a tela diz que o login foi descartado. Conta isolada que já
+    estava na máquina ganha "Pôr no rodízio"; "Remover" e "Desligar" somem delas. O login padrão da máquina, se já
+    estava logado, continua como reserva só daquele usuário: ele não vai para o rodízio por este caminho.
+  - Sem estar em dia (`exige` e não `emDia`): a lateral diz "Claude Code · falta a sua conta" e leva ao aviso; a
+    conversa mostra o cartão "Falta a sua conta do Claude no rodízio" com o botão de entrar, no lugar do erro
+    (`conta_exigida`). Configurações, "Permitir suporte" e "Este computador" não passam pela exigência.
+  - No admin (aba "Claude Code Global"): cada conta de participante mostra "de box-c3"; o cartão "Claude Code
+    Compartilhado" liga e desliga os dois interruptores (`cgInterruptoresSh` grava só eles no `config.json`, recusa
+    exigir sem aceitar e intermediário de antes; fica na auditoria como `maquina.claude-global-compartilhado`); a
+    tabela de usuários ganha "Conta própria" (em dia, cortesia até a data, sem conta). Remover continua só ali.
   - Ainda faltam as telas do app e do admin. Até lá, nada muda para quem usa.
 - **Onboarding:** com o global instalado, "Criar usuário" já liga o global para a conta nova
   (`prepararUsuario` → `ligarClaudeGlobalPara`). O tutorial 1 só confirma a sessão e, com o global, vem concluído.

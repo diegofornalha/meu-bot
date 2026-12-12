@@ -416,6 +416,20 @@ test("entregar: manda o login da conta ao intermediário com a chave do usuário
     responder = async () => ({ status: 422, json: async () => ({ erro: { codigo: "plano", mensagem: "esta conta não tem um plano pago" } }) });
     assert.deepEqual(await reg.entregar(nova.id, dep), { ok: false, status: 422, codigo: "plano", mensagem: "esta conta não tem um plano pago" });
     assert.ok(reg.conta(nova.id));
+    // Com `descartar` (a conta foi criada só para entrar no rodízio), a recusa que não muda tentando de novo apaga a
+    // conta daqui; rede fora, login que caiu e intermediário antigo não apagam nada.
+    const soParaIsto = reg.criar("Para o rodízio");
+    writeFileSync(path.join(soParaIsto.home, ".credentials.json"), JSON.stringify({ claudeAiOauth: cred }));
+    const comDescarte = { ...dep, descartar: true };
+    responder = async () => ({ status: 422, json: async () => ({ erro: { codigo: "login", mensagem: "o login não vale mais" } }) });
+    assert.equal((await reg.entregar(soParaIsto.id, comDescarte)).descartada, undefined);
+    responder = async () => { throw new Error("ECONNREFUSED"); };
+    assert.equal((await reg.entregar(soParaIsto.id, comDescarte)).descartada, undefined);
+    assert.ok(reg.conta(soParaIsto.id), "o que pode dar certo de novo não descarta o login");
+    responder = async () => ({ status: 409, json: async () => ({ erro: { codigo: "repetida", mensagem: "esta conta já está no rodízio" } }) });
+    assert.deepEqual(await reg.entregar(soParaIsto.id, comDescarte), { ok: false, status: 409, codigo: "repetida", mensagem: "esta conta já está no rodízio", descartada: true });
+    assert.equal(reg.conta(soParaIsto.id), null);
+    assert.equal(existsSync(path.join(soParaIsto.home, ".credentials.json")), false, "o login recusado não fica como conta só da pessoa");
     // Intermediário de antes disto responde 403 no formato da Anthropic: vira um aviso para o admin atualizar.
     responder = async () => ({ status: 403, json: async () => ({ type: "error", error: { type: "permission_error", message: "o Claude Code Global só atende conversas" } }) });
     assert.equal(await codigo(nova.id), "403 antigo");

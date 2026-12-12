@@ -8,7 +8,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { lerCotaJson } from "../agente/espaco-core";
-import type { AlertPrefs, AccountStatus, ClaudeSessionRef, BackendModel, ContaClaude, ContasClaudeView, LicenseView, LimiaresClaude, ToolEvent } from "../../shared/ipc";
+import type { AlertPrefs, AccountStatus, ClaudeSessionRef, BackendModel, ContaClaude, ContasClaudeView, EntregaDeConta, LicenseView, LimiaresClaude, ToolEvent } from "../../shared/ipc";
+import { entregaDaResposta } from "./contas-entrega-core";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { persistConversations, saveTranscript, setConversationModel, type BackendMessage, type Conversation } from "../conversa/conversation";
 import { lerProvedores, recuoDoTurno, tempoLimiteMs } from "../../shared/modelos";
@@ -401,6 +402,28 @@ export const removerContaClaude = (host: string, id: string): Promise<ContasClau
 export const usarAgoraContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "POST", contaPath(id, "/usar-agora"), {});
 export const conferirContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "POST", contaPath(id, "/conferir"), {});
 export const limiaresContasClaude = (host: string, limiares: Partial<LimiaresClaude>): Promise<ContasClaudeView | null> => backendJson(host, "PUT", "/v1/meu-bot/contas-claude/limiares", limiares);
+/**
+ * Claude Code Compartilhado: entrega ao rodízio de todos a conta isolada `id` (POST …/compartilhar). A recusa da máquina
+ * chega com o código e o motivo (o `backendJson` de sempre só diria "não respondeu"); sem túnel ou sem a rota, o
+ * código é `sem-resposta`. A lista de contas é relida no fim, aceita ou não.
+ */
+export async function compartilharContaClaude(host: string, id: string, descartar: boolean): Promise<EntregaDeConta> {
+  let tunnel: { localPort: number; apiKey: string };
+  try { tunnel = await readyTunnel(host, null); } catch { return entregaDaResposta(null, null); }
+  const payload = Buffer.from(JSON.stringify({ descartar }), "utf8");
+  const r = await new Promise<{ status: number; corpo: unknown } | null>((resolve) => {
+    // A máquina fala com a Anthropic antes de responder (o perfil e a renovação do login): o prazo é maior que o de uma leitura.
+    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: contaPath(id, "/compartilhar"), method: "POST", headers: { Authorization: `Bearer ${tunnel.apiKey}`, "Content-Type": "application/json", "Content-Length": String(payload.length) }, timeout: 60_000 }, (res) => {
+      const chunks: Buffer[] = [];
+      res.on("data", (c: Buffer) => chunks.push(c));
+      res.on("end", () => { let corpo: unknown = null; try { corpo = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { corpo = null; } resolve({ status: res.statusCode ?? 0, corpo }); });
+    });
+    req.on("error", () => resolve(null));
+    req.on("timeout", () => { req.destroy(); resolve(null); });
+    req.write(payload); req.end();
+  });
+  return entregaDaResposta(r, r !== null && r.status === 200 ? null : await fetchContasClaude(host));
+}
 
 /** Avisos de segurança gravados na máquina (alertas.json): null = backend antigo/fora do ar. */
 export const fetchAlertPrefs = (host: string): Promise<AlertPrefs | null> => backendJson<AlertPrefs>(host, "GET", "/v1/meu-bot/alerts");

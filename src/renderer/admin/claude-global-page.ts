@@ -10,14 +10,14 @@ import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { legendaDoUso, linhasDeUso } from "../lib/cg-uso-view.js";
+import { contaPropriaTexto, legendaDoUso, linhasDeUso } from "../lib/cg-uso-view.js";
 
 export interface ClaudeGlobalPageDeps {
   who: string;
   panelsEl: HTMLElement;
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
-  api: Pick<MeuBotApi, "adminClaudeGlobal" | "adminClaudeGlobalInstalar" | "adminClaudeGlobalEntrar" | "adminClaudeGlobalContaNova" | "adminClaudeGlobalContaRemover" | "adminClaudeGlobalContaUsar" | "adminClaudeGlobalUsuario" | "adminClaudeGlobalLimiares" | "adminClaudeGlobalContaEditar" | "on">;
+  api: Pick<MeuBotApi, "adminClaudeGlobal" | "adminClaudeGlobalInstalar" | "adminClaudeGlobalEntrar" | "adminClaudeGlobalContaNova" | "adminClaudeGlobalContaRemover" | "adminClaudeGlobalContaUsar" | "adminClaudeGlobalUsuario" | "adminClaudeGlobalLimiares" | "adminClaudeGlobalInterruptores" | "adminClaudeGlobalContaEditar" | "on">;
 }
 
 const quando = (s: number | null): string => (s === null ? "nunca" : new Date(s * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
@@ -110,7 +110,9 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
       const th = el("tr"); for (const h of ["Conta", "Sessão", "Semana", "Estado", ""]) th.append(el("th", "", h)); t.append(th);
       for (const c of e.contas) {
         const tr = el("tr");
-        tr.append(el("td", "", `${typeof c.numero === "number" ? `Conta ${c.numero} · ` : ""}${c.email ?? c.rotulo}`), el("td", "", pct(c.sessaoPct)), el("td", "", pct(c.semanalPct)), el("td", "", c.ativa ? estadoConta(c) : "desligada do rodízio"));
+        // A conta que um participante pôs no rodízio (Claude Code Compartilhado) diz de quem é; as demais são do admin.
+        const dono = typeof c.dono === "string" && c.dono !== "" ? c.dono : null;
+        tr.append(el("td", "", `${typeof c.numero === "number" ? `Conta ${c.numero} · ` : ""}${c.email ?? c.rotulo}${dono !== null ? ` · de ${dono}` : ""}`), el("td", "", pct(c.sessaoPct)), el("td", "", pct(c.semanalPct)), el("td", "", c.ativa ? estadoConta(c) : "desligada do rodízio"));
         const acoes = el("td", "");
         const lg = botao(c.ativa ? "Desligar" : "Ligar", `ativa:${c.id}`);
         lg.title = c.ativa ? "Tira esta conta do rodízio (sem sair dela)" : "Devolve esta conta ao rodízio";
@@ -127,6 +129,7 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
         }
         if (c.id !== "padrao") {
           const r = botao("Remover", `remover:${c.id}`);
+          if (dono !== null) r.title = `Tira do rodízio a conta que ${dono} pôs. Se a máquina exige a conta de cada participante, ele deixa de conversar até entrar de novo`;
           r.addEventListener("click", () => { void rodar(`remover:${c.id}`, () => deps.api.adminClaudeGlobalContaRemover(c.id), "✓ Conta removida do rodízio."); });
           acoes.append(r);
         }
@@ -152,6 +155,25 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
       }
       panel.append(rod);
 
+      // 2b. Claude Code Compartilhado: a conta de cada participante no rodízio de todos.
+      const comp = el("div", "admin-card"); comp.append(el("strong", "", "Claude Code Compartilhado"));
+      comp.append(el("p", "hint", "Cada participante entra no app com uma conta do Claude dele, e ela passa a atender todos os usuários desta máquina, junto com as do root. O participante entra e não sai: só daqui se tira uma conta do rodízio."));
+      if (e.contasDeUsuarios !== true) comp.append(el("p", "hint", "O intermediário desta máquina é de antes das contas de usuários. Atualize-o (acima) para poder ligar; a atualização corta as conversas em andamento de todos."));
+      else {
+        const interruptor = (rotulo: string, ligado: boolean, chave: "contribuicao" | "exigirConta", dica: string, bloqueio: string | null): void => {
+          const linha = el("div", "admin-actions");
+          linha.append(el("span", ligado ? "audio-ok" : "hint", `${rotulo}: ${ligado ? "ligado" : "desligado"}`));
+          const b = botao(ligado ? "Desligar" : "Ligar", `interruptor:${chave}`, !ligado);
+          if (bloqueio !== null) { b.disabled = true; b.title = bloqueio; }
+          b.addEventListener("click", () => { void rodar(`interruptor:${chave}`, () => deps.api.adminClaudeGlobalInterruptores({ [chave]: !ligado }), `✓ ${rotulo}: ${ligado ? "desligado" : "ligado"}. Vale na hora, sem reiniciar.`); });
+          linha.append(b); comp.append(linha, el("p", "hint", dica));
+        };
+        const aceita = e.contribuicao === true, exige = e.exigirConta === true;
+        interruptor("Contas dos participantes no rodízio", aceita, "contribuicao", "Ligado, a conta que um participante entrar pelo app vai para o rodízio de todos. Vale conta com plano pago (Pro, Max ou Team), até 3 por participante.", aceita && exige ? "Desligue antes a exigência da conta própria" : null);
+        interruptor("Exigir a conta de cada participante", exige, "exigirConta", "Ligado, quem paga o módulo só conversa com uma conta própria válida no rodízio; quem está em cortesia continua sem precisar, até o prazo dela. Ligue só depois de os participantes estarem na versão do app que mostra o login da conta.", !aceita && !exige ? "Ligue antes as contas dos participantes no rodízio" : null);
+      }
+      panel.append(comp);
+
       // 3. Usuários no global.
       const us = el("div", "admin-card");
       const cab = el("div", "admin-actions"); cab.append(el("strong", "", "Usuários no global"));
@@ -166,26 +188,31 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
         b.addEventListener("click", () => { void rodar(`usuario:${u.nome}`, () => deps.api.adminClaudeGlobalUsuario(u.nome, !u.ligado), u.ligado ? `✓ Global desligado para ${u.nome}.` : `✓ Global ligado para ${u.nome}: o agente dele já responde pela conta do root.`); });
         td.append(b); return td;
       };
+      /** Claude Code Compartilhado: a regra do usuário (paga ou cortesia) contra as contas que ele pôs no rodízio. */
+      const contaPropria = (u: CgEstado["usuarios"][number]): HTMLTableCellElement => {
+        const t = contaPropriaTexto(u, e.exigirConta === true);
+        return el("td", t.tone === "ok" ? "audio-ok" : t.tone === "bad" ? "bad-hint" : "hint", t.text) as HTMLTableCellElement;
+      };
       if (e.usuarios.length === 0) us.append(el("p", "hint", "Nenhum usuário de login além do root."));
       else if (e.medindo) {
         // Com a medição: quem pesa mais no limite das contas do root vem primeiro.
         us.append(el("p", "hint", legendaDoUso(e)));
         const tu = el("table", "usuarios-tabela");
-        const hu = el("tr"); for (const h of ["Usuário", "Global", "Fatia do limite", "Tokens", "Conversas", "No limite", "Última vez", ""]) hu.append(el("th", "", h)); tu.append(hu);
+        const hu = el("tr"); for (const h of ["Usuário", "Global", "Conta própria", "Fatia do limite", "Tokens", "Conversas", "No limite", "Última vez", ""]) hu.append(el("th", "", h)); tu.append(hu);
         for (const l of linhasDeUso(e)) {
           const u = l.usuario; const tr = el("tr");
           const tokens = el("td", "", l.tokens); if (l.detalhe !== "") tokens.title = l.detalhe;
-          tr.append(el("td", "", u.nome), el("td", u.ligado ? "audio-ok" : "hint", u.ligado ? "ligado" : "desligado"), el("td", "", l.fatia), tokens, el("td", "", String(l.pedidos)), el("td", "", String(l.limites)), el("td", "", quando(l.ultima)), ligarDesligar(u));
+          tr.append(el("td", "", u.nome), el("td", u.ligado ? "audio-ok" : "hint", u.ligado ? "ligado" : "desligado"), contaPropria(u), el("td", "", l.fatia), tokens, el("td", "", String(l.pedidos)), el("td", "", String(l.limites)), el("td", "", quando(l.ultima)), ligarDesligar(u));
           tu.append(tr);
         }
         const rolo2 = el("div", "usuarios-rolo"); rolo2.append(tu); us.append(rolo2);
       } else {
         us.append(el("p", "hint", legendaDoUso(e)));
         const tu = el("table", "usuarios-tabela");
-        const hu = el("tr"); for (const h of ["Usuário", "Global", "Chamadas", "Última vez", "No limite", ""]) hu.append(el("th", "", h)); tu.append(hu);
+        const hu = el("tr"); for (const h of ["Usuário", "Global", "Conta própria", "Chamadas", "Última vez", "No limite", ""]) hu.append(el("th", "", h)); tu.append(hu);
         for (const u of e.usuarios) {
           const tr = el("tr");
-          tr.append(el("td", "", u.nome), el("td", u.ligado ? "audio-ok" : "hint", u.ligado ? "ligado" : "desligado"), el("td", "", String(u.chamadas)), el("td", "", quando(u.ultima)), el("td", "", String(u.limites)));
+          tr.append(el("td", "", u.nome), el("td", u.ligado ? "audio-ok" : "hint", u.ligado ? "ligado" : "desligado"), contaPropria(u), el("td", "", String(u.chamadas)), el("td", "", quando(u.ultima)), el("td", "", String(u.limites)));
           tr.append(ligarDesligar(u)); tu.append(tr);
         }
         const rolo2 = el("div", "usuarios-rolo"); rolo2.append(tu); us.append(rolo2);
