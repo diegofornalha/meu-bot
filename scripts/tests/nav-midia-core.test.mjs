@@ -48,6 +48,10 @@ test("nome do arquivo: o do endereço quando é nome de gente; nome de máquina 
   assert.equal(m.nomeDoArquivo("Meu vídeo", "https://cdn.site.com/9f8a7b6c5d4e3f2a1b0c.mp4", "mp4"), "Meu vídeo.mp4", "hash não é nome");
   assert.equal(m.nomeDoArquivo("", "https://cdn.site.com/videoplayback", "mp4"), "videoplayback.mp4", "sem título, o que houver");
   assert.equal(m.nomeDoArquivo("", "https://cdn.site.com/", "mp3"), "midia.mp3");
+  assert.equal(m.nomeDoArquivo("Aula", "https://cdn.site.com/index_720-2.m3u8", "ts"), "Aula.ts", "nome de máquina com números");
+  // O nome vem do endereço, que é do site: a regra não pode ter repetição dentro de repetição (o CodeQL acusou
+  // retrocesso exponencial em "hls" seguido de muitos zeros; com a regra antiga esta linha não terminava).
+  assert.equal(m.nomeDoArquivo("Aula", `https://cdn.site.com/hls${"0".repeat(90)}x.mp4`, "mp4"), `hls${"0".repeat(90)}x.mp4`);
   assert.equal(m.nomeLimpo("../../etc/passwd"), "etc passwd", "nada de barra nem de ponto na frente");
   assert.ok(m.nomeLimpo("a".repeat(500)).length <= 100);
 });

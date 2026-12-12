@@ -66,23 +66,25 @@ function buscarDaSessao(ses: Session, pagina: string | null): Buscar {
     if (ref !== null) req.setHeader("Referer", ref);
     for (const [k, v] of Object.entries(opc.cabecalhos ?? {})) req.setHeader(k, v);
     let final = url, mudo = false;
-    // Cancelar antes da resposta não gera "error" no pedido: a promessa é rejeitada aqui (depois de resolvida, não faz nada).
-    const parar = (): void => { try { req.abort(); } catch { /* já terminou */ } reject(new Error("cancelado")); };
-    let relogio = setTimeout(() => { mudo = true; parar(); reject(new Error("o servidor não respondeu")); }, ESPERA_RESPOSTA_MS);
-    const soltar = (): void => { clearTimeout(relogio); opc.sinal?.removeEventListener("abort", parar); };
-    opc.sinal?.addEventListener("abort", parar, { once: true });
+    // Parar antes da resposta não gera "error" no pedido: a promessa é rejeitada aqui, com o motivo, antes de abortar
+    // (depois de resolvida, rejeitar não faz nada; aí quem fala é o laço do corpo).
+    const parar = (motivo: string): void => { reject(new Error(motivo)); try { req.abort(); } catch { /* já terminou */ } };
+    const cancelar = (): void => { parar("cancelado"); };
+    let relogio = setTimeout(() => { mudo = true; parar("o servidor não respondeu"); }, ESPERA_RESPOSTA_MS);
+    const soltar = (): void => { clearTimeout(relogio); opc.sinal?.removeEventListener("abort", cancelar); };
+    opc.sinal?.addEventListener("abort", cancelar, { once: true });
     req.on("redirect", (_status, _metodo, nova) => { final = nova; });
     req.on("error", (e) => { soltar(); reject(e); });
     req.on("response", (res) => {
       const cabecalhos: Record<string, string> = {};
       for (const [k, v] of Object.entries(res.headers)) cabecalhos[k.toLowerCase()] = Array.isArray(v) ? v.join(", ") : String(v);
-      const bater = (): void => { clearTimeout(relogio); relogio = setTimeout(() => { mudo = true; parar(); }, ESPERA_DADOS_MS); };
+      const bater = (): void => { clearTimeout(relogio); relogio = setTimeout(() => { mudo = true; parar("o servidor parou de responder"); }, ESPERA_DADOS_MS); };
       bater();
       // A resposta do `net` é um Readable do Node: lida em laço, sem ouvinte de "data" (que a poria em modo corrente).
       const corpo = (async function* (): AsyncGenerator<Uint8Array> {
         try { for await (const pedaco of res as unknown as AsyncIterable<Buffer>) { bater(); yield pedaco; } }
         catch (e) { throw mudo ? new Error("o servidor parou de responder") : e; }
-        finally { soltar(); parar(); }
+        finally { soltar(); cancelar(); }
       })();
       resolve({ status: res.statusCode, url: final, cabecalhos, corpo });
     });

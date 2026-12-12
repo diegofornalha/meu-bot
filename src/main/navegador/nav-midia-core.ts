@@ -127,7 +127,7 @@ export function nomeDoArquivo(titulo: string, url: string, ext: string): string 
   let daUrl = "";
   try { daUrl = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? ""); } catch { daUrl = ""; }
   const base = nomeLimpo(daUrl.replace(/\.[A-Za-z0-9]{2,5}$/, ""));
-  const generico = base.length < 3 || /^(master|index|playlist|manifest|video|audio|media|stream|chunklist|videoplayback|file|download|source|main|prog_index|hls|default)([-_.]?\d+)*$/i.test(base) || /^[0-9a-f-]{16,}$/i.test(base) || !/[A-Za-zÀ-ÿ]{3}/.test(base);
+  const generico = base.length < 3 || /^(master|index|playlist|manifest|video|audio|media|stream|chunklist|videoplayback|file|download|source|main|prog_index|hls|default)[-_.\d]*$/i.test(base) || /^[0-9a-f-]{16,}$/i.test(base) || !/[A-Za-zÀ-ÿ]{3}/.test(base);
   const escolhido = generico ? nomeLimpo(titulo) || base || "midia" : base;
   return `${escolhido}.${ext}`;
 }
