@@ -48,7 +48,7 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
     const x = bruto as { n?: unknown; estado?: unknown; sessao?: unknown; semanal?: unknown; ate?: unknown; atual?: unknown } | null;
     if (x === null || typeof x !== "object") continue;
     const n = x.n;
-    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 99 || vistos.has(n)) continue;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 999 || vistos.has(n)) continue;
     vistos.add(n);
     const estado = ESTADOS_DO_RODIZIO.includes(x.estado as ContaClaudeEstado) ? (x.estado as ContaClaudeEstado) : "desconhecida";
     const sessao = janela(x.sessao), semanal = janela(x.semanal), ate = inteiro(x.ate), atual = x.atual === true;

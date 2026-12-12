@@ -115,14 +115,14 @@ test("intermediário: o uso da conta do root vem dos cabeçalhos da resposta (va
 
 test("limiares do rodízio do root: só números de 50 a 100 e as duas estratégias", () => {
   assert.match(core.cgLimiaresSh({ sessao: 85 }), /definirLimiares\(\{"sessao":85\}\)/);
-  assert.match(core.cgLimiaresSh({ estrategia: "folga" }), /"estrategia":"folga"/);
+  // A escolha de estratégia acabou (responde sempre a conta com mais folga): o que vier não vai para o registro.
+  assert.doesNotMatch(core.cgLimiaresSh({ sessao: 85, estrategia: "ordem" }), /estrategia/);
   assert.throws(() => core.cgLimiaresSh({ sessao: 20 }), /50 a 100/);
-  assert.throws(() => core.cgLimiaresSh({ estrategia: "x" }), /inválida/);
 });
 
 test("rodízio do root: ordem, ligar/desligar e conferir, como o tutorial 2 (o login do root não entra na ordem)", () => {
-  assert.match(core.cgContaEditarSh({ ordem: ["c-aaaaaaaa", "c-bbbbbbbb"] }), /r\.reordenar\(\["c-aaaaaaaa","c-bbbbbbbb"\]\)/);
-  assert.throws(() => core.cgContaEditarSh({ ordem: ["padrao", "c-aaaaaaaa"] }), /ordem inválida/);
+  // A ordem manual acabou: o pedido de antes é recusado, não vira script.
+  assert.throws(() => core.cgContaEditarSh({ ordem: ["c-aaaaaaaa", "c-bbbbbbbb"] }), /inválido/);
   assert.match(core.cgContaEditarSh({ id: "c-aaaaaaaa", ativa: false }), /r\.atualizar\("c-aaaaaaaa", \{ ativa: false \}\)/);
   assert.match(core.cgContaEditarSh({ id: "padrao", conferir: true }), /r\.conferir\("padrao"\)/);
   assert.throws(() => core.cgContaEditarSh({ id: "c-aaaaaaaa'); process.exit(); ('", ativa: true }), /inválido/);
@@ -383,4 +383,27 @@ test("login do app: o global do admin é reconhecido sem imprimir o e-mail da co
   const cmd = /const GLOBAL_CMD = `([^`]*)`/.exec(fonte)[1];
   assert.match(cmd, /print\("GLOBAL=1" if ok else ""\)/);
   assert.doesNotMatch(cmd, /email/);
+});
+
+test("rodízio: a conta que vinha respondendo ao usuário é a preferida do próximo pedido dele (o cache da conversa é por conta)", async () => {
+  relay.ultimaContaDe.clear();
+  const pedidos = [];
+  const contas = { escolher: (o) => { pedidos.push(o); return o.excluir.length === 0 ? { id: "c-bbbbbbbb" } : null; }, marcar: () => {}, proximaDisponivelEm: () => null };
+  const pedir = async (usuario) => { const res = { writeHead() {}, end() {} }; await relay.atender({ headers: {}, url: "/v1/messages", method: "POST" }, res, Buffer.from("{}"), usuario, { contas, enviar: async () => resposta(200), tokenDe: async () => "TOKEN" }); };
+  await pedir("box-c1");
+  assert.equal(pedidos[0].preferir, null, "primeiro pedido: sem preferência, vai a de mais folga");
+  await pedir("box-c1");
+  assert.equal(pedidos[1].preferir, "c-bbbbbbbb");
+  await pedir("box-c3");
+  assert.equal(pedidos[2].preferir, null, "a preferência é de cada usuário");
+});
+
+test("rodízio para o usuário: o número é o fixo da conta no registro, não a posição na lista", () => {
+  relay.ultimaContaDe.clear();
+  const reg = { listar: () => ({ contas: [
+    { id: "c-00000004", numero: 4, ativa: true, logada: true, uso: { estado: "ok" } },
+    { id: "padrao", numero: 2, ativa: true, logada: true, uso: { estado: "ok" } },
+    { id: "c-0000000x", numero: 0, ativa: true, logada: true, uso: { estado: "ok" } },
+  ] }) };
+  assert.deepEqual(relay.rodizioPara("box-c3", reg).map((c) => c.rotulo), ["Conta 4", "Conta 2", "Conta 3"], "número fora da régua cai na posição (registro de antes)");
 });

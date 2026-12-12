@@ -124,22 +124,113 @@ test("uso: aviso é derivado dos limiares, esgotada expira em ate+60 s e um rela
   } finally { rmSync(a.home, { recursive: true, force: true }); }
 });
 
-test("estratégias: ordem respeita a posição; folga prefere quem tem mais cota e deixa quem não tem dado por último", () => {
+test("quem responde: sempre a conta com mais folga; sem leitura fica por último; a que vinha respondendo fica enquanto a diferença é pequena", () => {
   const a = ambiente();
   try {
     const b = a.reg.criar("B"); logar(b);
     const c = a.reg.criar("C"); logar(c);
-    assert.equal(a.reg.escolher({}).id, b.id);
-    a.reg.reordenar([c.id, b.id]);
-    assert.equal(a.reg.escolher({}).id, c.id);
-    a.reg.definirLimiares({ estrategia: "folga" });
+    assert.equal(a.reg.escolher({}).id, b.id, "sem leitura de nenhuma, a mais antiga");
+    assert.equal(typeof a.reg.reordenar, "undefined", "a ordem manual acabou");
     a.reg.registrarUso(c.id, { sessao: { pct: 70 }, semanal: { pct: 20 } });
+    assert.equal(a.reg.escolher({}).id, c.id, "quem tem leitura vem antes de quem não tem");
     a.reg.registrarUso(b.id, { sessao: { pct: 20 }, semanal: { pct: 30 } });
     assert.equal(a.reg.escolher({}).id, b.id, "30% usado ganha de 70%");
     a.reg.registrarUso("padrao", { sessao: { pct: 5 } });
     assert.equal(a.reg.escolher({}).id, "padrao", "5% ganha de todos");
     assert.equal(a.reg.escolher({ excluir: ["padrao", b.id] }).id, c.id);
-    assert.deepEqual(a.reg.listar().limiares, { sessao: 90, semanal: 95, estrategia: "folga" });
+    // Estratégia gravada por uma versão de antes é ignorada e some do registro.
+    assert.deepEqual(a.reg.definirLimiares({ estrategia: "ordem", sessao: 80 }), { sessao: 80, semanal: 95 });
+    assert.deepEqual(a.reg.listar().limiares, { sessao: 80, semanal: 95 });
+    assert.equal(JSON.parse(readFileSync(a.reg.REGISTRO, "utf8")).limiares.estrategia, undefined);
+    assert.deepEqual(a.reg.listar().contas.map((x) => x.id), [b.id, c.id, "padrao"], "a tela segue a ordem de criação, não a da folga");
+    // Trocar de conta no meio da conversa perde o cache: quem vinha respondendo fica até a diferença chegar à margem.
+    a.reg.registrarUso("padrao", { sessao: { pct: 25 } });
+    assert.equal(a.reg.escolher({}).id, "padrao", "sem preferência, a de mais folga (25%)");
+    assert.equal(a.reg.escolher({ preferir: b.id }).id, b.id, "b (30%) vinha respondendo e está a menos de 10 pontos da melhor: fica");
+    assert.equal(a.reg.escolher({ preferir: c.id }).id, "padrao", "c (70%) está longe demais da melhor: troca");
+    assert.equal(a.reg.escolher({ preferir: b.id, excluir: [b.id] }).id, "padrao", "a preferida já tentada neste pedido não volta");
+    assert.equal(a.reg.escolher({ preferir: "c-naoexiste" }).id, "padrao");
+    a.reg.registrarUso(b.id, { sessao: { pct: 35 } });
+    assert.equal(a.reg.escolher({ preferir: b.id }).id, "padrao", "10 pontos de diferença: troca");
+    a.reg.marcar(b.id, "esgotada", "limite", a.agoraS() + 600);
+    assert.equal(a.reg.escolher({ preferir: b.id }).id, "padrao", "preferida no limite não fica");
+    assert.equal(contasClaude.MARGEM_FOLGA, 10);
+  } finally { rmSync(a.home, { recursive: true, force: true }); }
+});
+
+test("número fixo: cada conta recebe o seu uma vez, e ele não muda quando outra sai", () => {
+  const a = ambiente();
+  try {
+    const b = a.reg.criar("B"); const c = a.reg.criar("C"); const d = a.reg.criar("D");
+    const numeros = () => Object.fromEntries(a.reg.listar().contas.map((x) => [x.id, x.numero]));
+    assert.deepEqual(numeros(), { padrao: 1, [b.id]: 2, [c.id]: 3, [d.id]: 4 }, "a padrão já existia; as novas seguem a criação");
+    a.reg.remover(c.id);
+    assert.deepEqual(numeros(), { padrao: 1, [b.id]: 2, [d.id]: 4 }, "a Conta 4 continua sendo a 4");
+    const e = a.reg.criar("E");
+    assert.equal(numeros()[e.id], 5, "número de conta removida não volta enquanto houver maior");
+    // Outro processo (ou o backend depois de reiniciar) lê os mesmos números do registro.
+    const outro = contasClaude.abrir({ base: path.join(a.home, ".local", "share", "meu-bot"), claudeHome: a.claudeHome, claudeJson: path.join(a.home, ".claude.json"), agora: a.agoraS, temCredencial: () => false });
+    assert.deepEqual(Object.fromEntries(outro.listar().contas.map((x) => [x.id, x.numero])), numeros());
+  } finally { rmSync(a.home, { recursive: true, force: true }); }
+});
+
+test("número fixo: o da conta que saiu não volta, nem quando ela era a de número mais alto", () => {
+  const a = ambiente();
+  try {
+    const abrir = () => contasClaude.abrir({ base: path.join(a.home, ".local", "share", "meu-bot"), claudeHome: a.claudeHome, claudeJson: path.join(a.home, ".claude.json"), agora: a.agoraS, temCredencial: () => false });
+    const b = a.reg.criar("B"); const c = a.reg.criar("C");
+    assert.equal(c.numero, 3);
+    a.reg.remover(c.id);
+    const d = a.reg.criar("D");
+    assert.equal(d.numero, 4, "a Conta 3 saiu: quem entra é a Conta 4, não outra Conta 3");
+    a.reg.remover(d.id);
+    // O maior número já dado mora no registro: outro processo continua de onde este parou.
+    assert.equal(JSON.parse(readFileSync(a.reg.REGISTRO, "utf8")).ultimoNumero, 4);
+    assert.equal(abrir().criar("E").numero, 5);
+    assert.equal(a.reg.listar().contas.find((x) => x.id === b.id).numero, 2);
+  } finally { rmSync(a.home, { recursive: true, force: true }); }
+});
+
+test("número fixo: no teto, a conta nova pega o menor número livre em vez de passar de 999", () => {
+  const a = ambiente();
+  try {
+    const base = path.join(a.home, ".local", "share", "meu-bot");
+    mkdirSync(path.join(base, "contas-claude", "c-aaaaaaaa", "home"), { recursive: true });
+    writeFileSync(a.reg.REGISTRO, JSON.stringify({ versao: 1, ultimoNumero: contasClaude.MAX_NUMERO, contas: [
+      { id: "padrao", rotulo: "Login padrão", home: null, ordem: 1000, ativa: true, numero: 1 },
+      { id: "c-aaaaaaaa", rotulo: "A", home: path.join(base, "contas-claude", "c-aaaaaaaa", "home"), ordem: 1, ativa: true, numero: contasClaude.MAX_NUMERO },
+    ] }));
+    const reg = contasClaude.abrir({ base, claudeHome: a.claudeHome, claudeJson: path.join(a.home, ".claude.json"), agora: a.agoraS, temCredencial: () => false });
+    const nova = reg.criar("B");
+    assert.equal(nova.numero, 2);
+    assert.deepEqual(reg.listar().contas.map((x) => x.numero).sort((x, y) => x - y), [1, 2, contasClaude.MAX_NUMERO], "nenhum número passa do teto nem se repete");
+    // Contador gravado fora da régua não vale: parte do maior que existe.
+    writeFileSync(reg.REGISTRO, JSON.stringify({ versao: 1, ultimoNumero: 5000, contas: [{ id: "padrao", rotulo: "Login padrão", home: null, ordem: 1000, ativa: true, numero: 7 }] }));
+    const outro = contasClaude.abrir({ base, claudeHome: a.claudeHome, claudeJson: path.join(a.home, ".claude.json"), agora: a.agoraS, temCredencial: () => false });
+    assert.equal(outro.criar("C").numero, 8);
+  } finally { rmSync(a.home, { recursive: true, force: true }); }
+});
+
+test("número fixo: registro de antes (sem número) recebe pela posição que tinha, com a base por último", () => {
+  const a = ambiente();
+  try {
+    const base = path.join(a.home, ".local", "share", "meu-bot");
+    mkdirSync(path.join(base, "contas-claude", "c-aaaaaaaa", "home"), { recursive: true }); mkdirSync(path.join(base, "contas-claude", "c-bbbbbbbb", "home"), { recursive: true });
+    writeFileSync(a.reg.REGISTRO, JSON.stringify({ versao: 1, limiares: { sessao: 90, semanal: 95, estrategia: "ordem" }, contas: [
+      { id: "c-bbbbbbbb", rotulo: "B", home: path.join(base, "contas-claude", "c-bbbbbbbb", "home"), ordem: 2, ativa: true },
+      { id: "c-aaaaaaaa", rotulo: "A", home: path.join(base, "contas-claude", "c-aaaaaaaa", "home"), ordem: 1, ativa: true },
+    ] }));
+    const reg = contasClaude.abrir({ base, claudeHome: a.claudeHome, claudeJson: path.join(a.home, ".claude.json"), agora: a.agoraS, temCredencial: () => false });
+    assert.deepEqual(reg.listar().contas.map((x) => [x.id, x.numero]), [["c-aaaaaaaa", 1], ["c-bbbbbbbb", 2], ["padrao", 3]], "como o usuário já via: Conta 1, Conta 2 e o login da máquina por último");
+  } finally { rmSync(a.home, { recursive: true, force: true }); }
+});
+
+test("contas: nome repetido é recusado; desligada sai da escolha", () => {
+  const a = ambiente();
+  try {
+    const b = a.reg.criar("B"); logar(b);
+    const c = a.reg.criar("C"); logar(c);
+    a.reg.registrarUso("padrao", { sessao: { pct: 5 } }); a.reg.registrarUso(b.id, { sessao: { pct: 20 } }); a.reg.registrarUso(c.id, { sessao: { pct: 70 } });
     assert.throws(() => a.reg.atualizar(c.id, { rotulo: "b" }), /já existe/);
     assert.equal(a.reg.atualizar(c.id, { ativa: false }).ativa, false);
     assert.equal(a.reg.escolher({ excluir: ["padrao", b.id] }), null);
@@ -191,13 +282,12 @@ test("conta global (Claude Code Global do admin): primeira da fila, travada, sem
   assert.equal(reg.listar().contas[0].rodizio, null, "sem leitura do intermediário, sem lista");
   assert.deepEqual(reg.ambiente(g), { CLAUDE_CODE_OAUTH_TOKEN: chave, ANTHROPIC_BASE_URL: "http://127.0.0.1:18765", ANTHROPIC_API_KEY: "", ANTHROPIC_AUTH_TOKEN: "" }, "sem CLAUDE_CONFIG_DIR: o ~/.claude do usuário (histórico e --resume)");
   assert.equal(reg.escolher().id, "global", "o global vem primeiro");
-  reg.definirLimiares({ estrategia: "folga" }); reg.registrarUso("global", { sessao: { pct: 80, resets: null } }); reg.registrarUso(extra.id, { sessao: { pct: 5, resets: null } });
+  reg.registrarUso("global", { sessao: { pct: 80, resets: null } }); reg.registrarUso(extra.id, { sessao: { pct: 5, resets: null } });
   assert.equal(reg.escolher().id, "global", "nem com folga a própria passa na frente");
   reg.marcar("global", "esgotada", "limite", null);
   assert.equal(reg.escolher().id, extra.id, "esgotado o global, a conta própria é a reserva");
   assert.throws(() => reg.remover("global"), /gerida pelo admin/);
   assert.throws(() => reg.atualizar("global", { ativa: false }), /gerida pelo admin/);
-  reg.reordenar(["global", extra.id]);
   const l = reg.listar();
   assert.equal(l.contas[0].id, "global"); assert.equal(l.contas[0].global, true); assert.equal(l.contas[0].padrao, false);
   assert.ok(!JSON.parse(readFileSync(reg.REGISTRO, "utf8")).contas.some((c) => c.id === "global"), "a global não é gravada no registro do usuário");

@@ -240,7 +240,7 @@ export function renderContasClaude(box: HTMLElement): void {
   const v = contasClaude;
   box.append(el("p", "hint strong-hint", "Contas do Claude nesta máquina"));
   if (v === null) { box.append(el("p", "hint", "Lista indisponível: a máquina está fora do ar ou o backend é antigo (atualize no seletor).")); return; }
-  box.append(el("p", "hint", "Com mais de uma conta, a troca é automática quando uma bate o limite: vale para as conversas do app, para o agente do WhatsApp e para o Terminal desta máquina. A conversa continua na próxima conta, do ponto em que parou. A ordem da lista é a preferência; o login da máquina é a base e fica por último."));
+  box.append(el("p", "hint", "Com mais de uma conta, a troca é automática quando uma bate o limite: vale para as conversas do app, para o agente do WhatsApp e para o Terminal desta máquina. A conversa continua na próxima conta, do ponto em que parou. Responde primeiro a conta com mais folga de limite."));
   // Com as contas do Claude no limite, quem responde é a reserva que a corrente desta máquina tiver (se tiver).
   const aviso = avisoSemConta(v, fallbackReserve(MODELO_PADRAO, ctx.account?.providers ?? [])[0] ?? null);
   if (aviso !== null) box.append(el("p", "hint guide-pair-note", aviso));
@@ -252,7 +252,6 @@ export function renderContasClaude(box: HTMLElement): void {
     box.append(bloco);
   }
   const lista = el("div", "contas-claude");
-  const isoladas = v.contas.filter((c) => !c.padrao && c.global !== true);
   // Máquina do produto: tirar uma conta (sair do login padrão, remover uma conta isolada) é só do super admin.
   const travada = contaDoClaudeTravada(ctx.caps, papelDaConta());
   for (const c of v.contas) {
@@ -295,9 +294,6 @@ export function renderContasClaude(box: HTMLElement): void {
       sair.addEventListener("click", () => ctx.armConfirm(sair, "Confirmar? sai do login padrão", () => { void sairDoLoginPadrao(); }));
     }
     if (!c.padrao) {
-      const i = isoladas.findIndex((x) => x.id === c.id);
-      if (i > 0) btn("↑", "Preferir antes", () => { const ids = isoladas.map((x) => x.id); [ids[i - 1], ids[i]] = [ids[i]!, ids[i - 1]!]; void acaoContaClaude(() => window.meuBot.contasClaudeReordenar(ids)); });
-      if (i < isoladas.length - 1) btn("↓", "Preferir depois", () => { const ids = isoladas.map((x) => x.id); [ids[i], ids[i + 1]] = [ids[i + 1]!, ids[i]!]; void acaoContaClaude(() => window.meuBot.contasClaudeReordenar(ids)); });
       if (!travada) {
         const rem = btn("Remover", "Apaga a pasta desta conta nesta máquina (o histórico das conversas fica)", () => {});
         rem.addEventListener("click", () => ctx.armConfirm(rem, "Confirmar? apaga o login desta conta", () => { void acaoContaClaude(() => window.meuBot.contasClaudeRemover(c.id)); }));
@@ -317,11 +313,7 @@ export function renderContasClaude(box: HTMLElement): void {
     i.addEventListener("change", () => { const n = Number(i.value); if (Number.isFinite(n)) void acaoContaClaude(() => window.meuBot.contasClaudeLimiares({ [key]: n })); });
     l.append(i, "%"); return l;
   };
-  const sel = el("select"); sel.disabled = contasOcupado;
-  for (const [val, txt] of [["ordem", "pela ordem da lista"], ["folga", "quem tem mais cota sobrando"]] as const) { const o = el("option", "", txt); o.value = val; o.selected = v.limiares.estrategia === val; sel.append(o); }
-  sel.addEventListener("change", () => { const e = sel.value; if (e === "ordem" || e === "folga") void acaoContaClaude(() => window.meuBot.contasClaudeLimiares({ estrategia: e })); });
-  const selLabel = el("label", "", "Qual conta vai primeiro: "); selLabel.append(sel);
-  limiares.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"), selLabel);
+  limiares.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"));
   box.append(add, limiares);
   if (contasMsg !== null) box.append(el("p", "hint guide-pair-note", contasMsg));
 }

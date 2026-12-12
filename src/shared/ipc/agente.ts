@@ -83,6 +83,8 @@ export interface ContaClaude {
   padrao: boolean;
   /** O Claude Code Global do admin: primeiro da fila, travado (a gestão é do admin). */
   global?: boolean;
+  /** Número fixo da conta na máquina ("Conta 3"): não muda quando outra sai. Ausente em backend de antes. */
+  numero?: number;
   /**
    * Só na global: as contas do admin que respondem por ela, em fila, pelo número ("Conta 1"), sem e-mail. null ou
    * ausente = o intermediário da máquina é de antes disto (ou não respondeu).
@@ -96,7 +98,8 @@ export interface ContaClaude {
   uso: { sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; estado: ContaClaudeEstado; motivo: string | null; ate: number | null; vistoEm: number | null };
 }
 /** Limiares do rodízio: % da sessão (5 h) e da semana a partir dos quais a conta sai de preferência; estratégia de ordem. */
-export interface LimiaresClaude { sessao: number; semanal: number; estrategia: "ordem" | "folga" }
+/** Quando trocar de conta: ao passar destes percentuais. Quem responde primeiro é sempre a conta com mais folga de limite. */
+export interface LimiaresClaude { sessao: number; semanal: number }
 /** GET /v1/meu-bot/contas-claude. `atual` = a conta que responderia agora; `proximaEm` = quando alguma volta (epoch s) se nenhuma serve. */
 export interface ContasClaudeView { contas: ContaClaude[]; limiares: LimiaresClaude; atual: string | null; proximaEm: number | null; eventos?: ContaClaudeEvento[] }
 /** Troca de conta feita fora do backend (porteiro do claude: WhatsApp pelo OpenClaw, Terminal); `em` em epoch s. */
