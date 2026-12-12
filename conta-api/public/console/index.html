@@ -37,6 +37,7 @@
         <a href="/account/sales" data-secao="sales" id="menu-sales" hidden><span class="ico" aria-hidden="true">$</span>Assinaturas</a>
         <a href="/account/access" data-secao="access" id="menu-access" hidden><span class="ico" aria-hidden="true">⚙</span>Perfis de acesso</a>
         <a href="/support-window" data-secao="janelas" id="menu-janelas" hidden><span class="ico" aria-hidden="true">◧</span>Janelas de suporte</a>
+        <a href="/account/usage" data-secao="usage" id="menu-usage" hidden><span class="ico" aria-hidden="true">◔</span>Uso do compartilhado</a>
         <a href="/account/audit" data-secao="audit" id="menu-audit" hidden><span class="ico" aria-hidden="true">≡</span>Auditoria</a>
         <div class="grupo">Organizações</div>
         <div id="menu-orgs"></div>
@@ -265,6 +266,18 @@
           <div class="painel tabela-rolagem"><h2>Contas apagadas</h2><table class="tabela" id="audit-apagadas"><thead><tr><th>E-mail que tinha</th><th>Criada</th><th>Apagada</th><th>Por quem</th><th>Licença gravada</th><th>Total pago</th></tr></thead><tbody></tbody></table></div>
           <div class="painel tabela-rolagem"><h2>Ocultado de Assinaturas</h2><table class="tabela" id="audit-ocultas"><thead><tr><th>O quê</th><th>Conta</th><th>Produto</th><th>Valor</th><th>Data</th><th>Ocultado</th><th>Por quem</th><th></th></tr></thead><tbody></tbody></table></div>
           <div class="painel tabela-rolagem"><h2>Registro de ações</h2><table class="tabela" id="audit-registro"><thead><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Conta</th><th>Detalhe</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </section>
+
+      <section data-secao="usage" hidden>
+        <div class="admin aberto">
+          <h2>Uso do compartilhado <span class="selo">super admin</span></h2>
+          <p class="sub">Quem mais pesa nas contas do Claude que os clientes do Claude Code Compartilhado dividem. A máquina conta os tokens de cada conversa e manda só as quantidades, a cada 10 min; o conteúdo das conversas não sai dela. Só leitura.</p>
+          <div class="janelas-filtro"><span id="uso-periodos" class="uso-periodos" role="group" aria-label="Período"></span> <button class="btn btn-ghost" type="button" id="uso-recarregar">Recarregar</button></div>
+          <p class="sub" id="uso-estado"></p>
+          <div id="uso-contas" class="uso-contas"></div>
+          <div class="painel tabela-rolagem"><table class="tabela uso-tabela" id="uso-ranking"><thead><tr><th>Quem</th><th title="Embaixo da barra, a curva do peso por dia no período">Fatia do limite</th><th>Tokens</th><th>Conversas</th><th title="Quantas vezes um pedido encontrou todas as contas no limite">No limite</th><th>Última vez</th><th></th></tr></thead><tbody></tbody></table></div>
+          <p class="sub" id="uso-legenda"></p>
         </div>
       </section>
 

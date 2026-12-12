@@ -5,10 +5,11 @@
  * cortesia ou device continua no console: "Console ↗" leva à ficha da conta. Fábrica com dependências
  * explícitas, como produtos-page.ts; as regras ficam em lib/contas-admin-view.ts.
  */
-import type { AmbienteContas, ContaAdminDevice, ContaAdminResumo, ContasJanelaApi, DiagnosticosDoDevice, PessoaDoSuporte, StagingDoAdmin, VisaoContasAdmin } from "../../shared/ipc";
+import type { AmbienteContas, ContaAdminDevice, ContaAdminResumo, ContasJanelaApi, DiagnosticosDoDevice, PessoaDoSuporte, StagingDoAdmin, UsoCompartilhadoLido, VisaoContasAdmin } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { agoText, timeAgo } from "../lib/admin-view.js";
+import { pintarUsoCompartilhado } from "./uso-compartilhado-page.js";
 import { ABAS_CONTAS, blocosDoDiagnostico, contarContas, deviceTexto, seloDiagnostico, filtrarContas, maquinasSemPessoa, pessoasDaConta, semMaquinaNoSuporte, usoDeDevices, type AbaContas } from "../lib/contas-admin-view.js";
 
 export interface ContasViewDeps {
@@ -20,6 +21,8 @@ export interface ContasViewDeps {
   statusEl: HTMLElement;
   /** Onde ficam os botões Produção | Staging. */
   ambienteEl: HTMLElement;
+  /** Onde ficam os botões Contas | Uso do compartilhado. */
+  visaoEl: HTMLElement;
   api: ContasJanelaApi;
 }
 /** De quanto em quanto a lista é relida com a janela visível (o mesmo passo da caixa de entrada do suporte). */
@@ -34,13 +37,40 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   // ficam as contas de quem usa um app de staging (hoje, todo o Windows).
   let ambiente: AmbienteContas = "estavel";
   let stg: StagingDoAdmin | null = null;
+  // O que a janela mostra: a lista de contas ou quem mais pesa nas contas do Claude que os clientes dividem.
+  let modo: "contas" | "uso" = "contas";
+  let uso: UsoCompartilhadoLido | null = null;
+  let diasDoUso = 7;
+  const abertosNoUso = new Set<string>();
 
+  function pintarVisao(): void {
+    deps.visaoEl.replaceChildren();
+    for (const [id, rotulo, dica] of [["contas", "Contas", "Quem tem conta, pelo computador onde abre o app"], ["uso", "Uso do compartilhado", "Quem mais pesa nas contas do Claude que os clientes do Compartilhado dividem (só o super admin lê)"]] as const) {
+      const b = el("button", `btn btn-ghost btn-small${id === modo ? " on" : ""}`, rotulo); b.type = "button"; b.title = dica;
+      b.setAttribute("aria-pressed", String(id === modo));
+      b.addEventListener("click", () => { if (modo === id) return; modo = id; aviso = null; void refresh(); });
+      deps.visaoEl.append(b);
+    }
+    deps.abasEl.hidden = modo === "uso"; deps.buscaEl.hidden = modo === "uso";
+  }
+  function pintarUso(box: HTMLElement): void {
+    deps.abasEl.replaceChildren();
+    const onde = ambiente === "staging" ? "Staging" : "Produção";
+    deps.statusEl.textContent = uso === null ? "Lendo o uso…" : uso.estado === "ok" ? `${onde} · ${lendo ? "relendo… · " : ""}lido ${agoText(uso.lidoEm)}` : onde;
+    if (aviso !== null) box.append(el("p", "hint bad-hint", aviso));
+    pintarUsoCompartilhado({
+      box, lido: uso, dias: diasDoUso, abertos: abertosNoUso,
+      aoTrocarPeriodo: (d) => { diasDoUso = d; uso = null; void refresh(); },
+      aoAbrir: (chave) => { if (!abertosNoUso.delete(chave)) abertosNoUso.add(chave); pintar(); },
+      aoAbrirConsole: (contaId) => { aviso = null; void deps.api.abrirConsole(contaId, ambiente).catch((e: unknown) => { aviso = `Não abri o console: ${ipcErrorText(e)}`; pintar(); }); },
+    });
+  }
   function pintarAmbiente(): void {
     deps.ambienteEl.replaceChildren();
     for (const [id, rotulo, dica] of [["estavel", "Produção", "As contas de quem usa os apps estáveis"], ["staging", "Staging", "As contas de quem usa um app de staging: hoje, todo o Windows"]] as const) {
       const b = el("button", `btn btn-ghost btn-small${id === ambiente ? " on" : ""}`, rotulo); b.type = "button"; b.title = dica;
       b.setAttribute("aria-pressed", String(id === ambiente));
-      b.addEventListener("click", () => { if (ambiente === id) return; ambiente = id; visao = null; abertos.clear(); aba = "todos"; void refresh(); });
+      b.addEventListener("click", () => { if (ambiente === id) return; ambiente = id; visao = null; uso = null; abertos.clear(); abertosNoUso.clear(); aba = "todos"; void refresh(); });
       deps.ambienteEl.append(b);
     }
   }
@@ -156,7 +186,12 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   }
   function pintar(): void {
     const box = deps.container; box.replaceChildren();
-    pintarAmbiente();
+    pintarAmbiente(); pintarVisao();
+    if (modo === "uso") {
+      // Staging sem sessão: em vez do erro da leitura, o que falta para ler.
+      if (portaoDoStaging(box)) { deps.abasEl.replaceChildren(); deps.statusEl.textContent = "Staging"; return; }
+      pintarUso(box); return;
+    }
     if (visao === null) { deps.statusEl.textContent = "Lendo as contas…"; return; }
     if (aviso !== null && visao.estado !== "ok") box.append(el("p", "hint bad-hint", aviso));
     // Staging sem sessão: em vez do erro da leitura, o que falta para ler.
@@ -176,15 +211,23 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     if (lendo) return;
     // Um aviso de clique que falhou vale até a próxima ação: a releitura não o repete para sempre.
     aviso = null; lendo = true; pintar();
-    const pedido = ambiente;
+    const pedido = ambiente, pedidoModo = modo, pedidoDias = diasDoUso;
+    const mudou = (): boolean => pedido !== ambiente || pedidoModo !== modo || (pedidoModo === "uso" && pedidoDias !== diasDoUso);
     try {
-      const [v, st] = await Promise.all([deps.api.listar(pedido), pedido === "staging" ? deps.api.staging() : Promise.resolve(null)]);
-      if (pedido !== ambiente) return; // trocou de ambiente no meio: a leitura que vale é a outra
-      visao = v; stg = st;
+      const st = pedido === "staging" ? deps.api.staging() : Promise.resolve(null);
+      if (pedidoModo === "uso") {
+        const [u, s] = await Promise.all([deps.api.lerUsoCompartilhado(pedidoDias, pedido), st]);
+        if (mudou()) return; // trocou de ambiente, de visão ou de período no meio: a leitura que vale é a outra
+        uso = u; stg = s;
+      } else {
+        const [v, s] = await Promise.all([deps.api.listar(pedido), st]);
+        if (mudou()) return;
+        visao = v; stg = s;
+      }
     }
-    catch (e) { visao = { estado: "sem-resposta", motivo: ipcErrorText(e) }; }
-    // Trocou de ambiente durante a leitura: lê o outro agora (o clique não pôde, havia uma leitura em curso).
-    finally { lendo = false; if (pedido !== ambiente) void refresh(); else pintar(); }
+    catch (e) { const falha = { estado: "sem-resposta", motivo: ipcErrorText(e) } as const; if (pedidoModo === "uso") uso = falha; else visao = falha; }
+    // Trocou durante a leitura: lê o outro agora (o clique não pôde, havia uma leitura em curso).
+    finally { lendo = false; if (mudou()) void refresh(); else pintar(); }
   }
   deps.buscaEl.addEventListener("input", () => pintar());
   // O login de staging termina no navegador: o main avisa quando a sessão muda.

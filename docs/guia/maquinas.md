@@ -380,6 +380,21 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     como "no limite" do dia.
   - A aba "Claude Code Global" mostra os últimos 7 dias, de quem pesa mais para quem pesa menos. Só o intermediário
     atualizado mede: "Atualizar o intermediário" reinicia o serviço e corta as conversas em andamento de todos.
+  - **Da máquina à conta (12 dez):** o provisionador (`provisionador.js`, timer de 1 min) lê o `uso-diario.json` e
+    manda à conta, a cada 10 min, os totais dos dias que mudaram (`POST /provisionador/uso`, o mesmo token das
+    outras rotas dele). São totais do dia, não diferenças: repetir o envio não duplica. O carimbo do que já foi
+    fica em `/var/lib/meu-bot-provisionador/uso-enviado.json`. Vão junto os percentuais de sessão e de semana de
+    cada conta do root, pelo id e pelo rótulo; o e-mail da conta do root não sai da máquina.
+  - **Na conta:** as tabelas `uso_compartilhado*` (migração 0029) guardam 120 dias. A leitura é
+    `GET /admin/uso-compartilhado?dias=1|7|30`, só para o super admin. Cliente é o usuário da máquina que tem linha
+    em `acessos`: vem com o nome e o e-mail da conta. Os demais usuários da máquina vêm somados, sem nome.
+  - **Onde se vê:** no console, menu "Uso do compartilhado" (`/account/usage`, só super admin); no
+    meu-bot-admin-gestao, janela Contas › "Uso do compartilhado". As duas telas mostram o mesmo: as contas do Claude
+    que todos dividem, o ranking por fatia do limite, a curva por dia e, em "Detalhe", o dia, a conta e o modelo.
+    A montagem é uma só regra em dois portes (`conta-api/public/console/uso-core.js` e
+    `src/renderer/lib/uso-compartilhado-view.ts`), com teste de paridade.
+  - O provisionador da VPS fala com a conta de **produção**. O staging só mostra uso se alguém mandar dado de teste.
+  - Para atualizar o provisionador numa máquina: `node scripts/provisionador-instalar.mjs --host <host>`.
   - No usuário: `~/.local/share/meu-bot/claude-global.json` (dono ele, 0600), com `{url, chave, email}`. A conta
     `global` do `contas-claude.js` existe enquanto esse arquivo existe. O token do root nunca chega ao usuário.
 - **Onboarding:** com o global instalado, "Criar usuário" já liga o global para a conta nova

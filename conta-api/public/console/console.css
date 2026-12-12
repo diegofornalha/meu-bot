@@ -211,3 +211,20 @@ div.mk-cartao:hover { border-color: var(--borda); }
 /* Diagnóstico de um device (admin): o que o app daquele computador contou, em blocos de texto sob a linha dele. */
 .diagnostico-linha h3 { margin: 10px 0 4px; font-size: 13px; }
 pre.diagnostico { contain: inline-size; margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--ghost); font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
+/* Uso do compartilhado (super admin): as contas do Claude divididas, o ranking dos clientes e o detalhe de cada um. */
+.uso-periodos { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.uso-periodos .btn.ativo { border-color: var(--primario); color: var(--primario); }
+.uso-contas { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.uso-contas:empty { display: none; }
+.uso-conta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--cartao); font-size: 14px; }
+.uso-conta .sub { margin: 0; font-size: 13px; }
+.uso-tabela td .sub { margin: 0; font-size: 13px; }
+.uso-tabela td:nth-child(n+4) { white-space: nowrap; }
+.uso-detalhe td { white-space: normal; }
+.uso-fatia { min-width: 120px; }
+.uso-barra { height: 6px; margin: 4px 0 6px; border-radius: 3px; background: var(--ghost); overflow: hidden; }
+.uso-barra > span { display: block; height: 100%; border-radius: 3px; background: var(--primario); }
+.uso-curva { display: block; width: 60px; height: 16px; fill: var(--sub); }
+.uso-tabela tr.uso-outros td { color: var(--sub); }
+.uso-tabela tr.uso-detalhe-linha > td { padding-top: 0; white-space: normal; }
+.uso-detalhe { width: 100%; font-size: 13px; }

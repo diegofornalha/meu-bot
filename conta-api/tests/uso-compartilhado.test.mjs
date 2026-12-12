@@ -155,7 +155,7 @@ test("rotas: o provisionador manda, repetir não duplica, e só o super admin l�
     assert.equal(v.clientes[0].detalhe.length, 2); assert.equal(v.clientes[0].porDia.length, 7);
     assert.deepEqual({ usuarios: v.outros.usuarios, peso: v.outros.peso, semLeitura: v.outros.semLeitura }, { usuarios: 1, peso: 127600, semLeitura: 2 });
     assert.equal(JSON.stringify(v).includes("box-2"), false);
-    assert.deepEqual(v.contas.map((c) => [c.id, c.rotulo, c.sessaoPct, c.semanalPct, c.estado]), [["c-1a2b3c4d", "Conta 2", 5, 9, "aviso"], ["padrao", "Login padrão", 31, 62, "ok"]]);
+    assert.deepEqual(v.contas.map((c) => [c.id, c.rotulo, c.sessaoPct, c.semanalPct, c.estado]), [["padrao", "Login padrão", 31, 62, "ok"], ["c-1a2b3c4d", "Conta 2", 5, 9, "aviso"]], "o login padrão primeiro");
     // Hoje só: o que é de ontem não entra.
     const h = (await chamar("GET", "/admin/uso-compartilhado?dias=1", undefined, superTok)).corpo;
     assert.deepEqual(h.clientes.map((c) => [c.usuario, c.peso]), [["box-c1", 52400], ["box-c2", 0]]);

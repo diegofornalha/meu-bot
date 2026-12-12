@@ -12,8 +12,8 @@ import { backgroundColor, LARGURA_PADRAO_JANELA, openMainWindow } from "../app/w
 import { pessoasParaContas } from "./support-admin";
 import { pickerBounds } from "../maquina/picker";
 import { posicaoNoCanto } from "../app/janela-core";
-import { abrirConsole, lerDiagnosticoDoAdmin, lerVisaoDoAdmin } from "../conta/conta";
-import { abrirFichaNoStaging, aoMudarStaging, entrarNoStaging, lerDiagnosticoDoStaging, lerVisaoDoStaging, sairDoStaging, stagingDoAdmin } from "../conta/conta-staging";
+import { abrirConsole, lerDiagnosticoDoAdmin, lerUsoCompartilhadoDoAdmin, lerVisaoDoAdmin } from "../conta/conta";
+import { abrirFichaNoStaging, aoMudarStaging, entrarNoStaging, lerDiagnosticoDoStaging, lerUsoCompartilhadoDoStaging, lerVisaoDoStaging, sairDoStaging, stagingDoAdmin } from "../conta/conta-staging";
 import { caminhoDaFicha } from "../conta/conta-core";
 
 let contasWin: BrowserWindow | null = null;
@@ -52,6 +52,11 @@ export function registerContasIpc(): void {
     soDaJanela(event);
     const p = payload as { contaId?: unknown; deviceId?: unknown } | null;
     return ehStaging(payload) ? lerDiagnosticoDoStaging(p?.contaId, p?.deviceId) : lerDiagnosticoDoAdmin(p?.contaId, p?.deviceId);
+  });
+  handleAdmin("contas:uso-compartilhado", async (event, payload: unknown) => {
+    soDaJanela(event);
+    const dias = (payload as { dias?: unknown } | null)?.dias;
+    return ehStaging(payload) ? lerUsoCompartilhadoDoStaging(dias) : lerUsoCompartilhadoDoAdmin(dias);
   });
   handleAdmin("contas:staging", (event) => { soDaJanela(event); return stagingDoAdmin(); });
   handleAdmin("contas:staging-entrar", async (event) => { soDaJanela(event); return entrarNoStaging(); });

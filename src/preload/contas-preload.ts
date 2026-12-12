@@ -7,6 +7,7 @@ const api: ContasJanelaApi = {
   abrirConsole: (contaId, ambiente) => ipcRenderer.invoke("contas:console", { contaId, ambiente }),
   abrirMaquina: (alias) => ipcRenderer.invoke("contas:maquina", { alias }),
   lerDiagnostico: (contaId, deviceId, ambiente) => ipcRenderer.invoke("contas:diagnostico", { contaId, deviceId, ambiente }),
+  lerUsoCompartilhado: (dias, ambiente) => ipcRenderer.invoke("contas:uso-compartilhado", { dias, ambiente }),
   staging: () => ipcRenderer.invoke("contas:staging", {}),
   entrarNoStaging: () => ipcRenderer.invoke("contas:staging-entrar", {}),
   sairDoStaging: () => ipcRenderer.invoke("contas:staging-sair", {}),

@@ -12,12 +12,12 @@
 import { app, safeStorage, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import type { DiagnosticosDoDevice, StagingDoAdmin, VisaoContasAdmin } from "../../shared/ipc";
+import type { DiagnosticosDoDevice, StagingDoAdmin, UsoCompartilhadoLido, VisaoContasAdmin } from "../../shared/ipc";
 import { produto } from "../app/variant";
 import { esquemaDe } from "../app/variant-core";
 import { gravar } from "../google/comum";
 import { log } from "../maquina/tunnel";
-import { URLS, caminhoDaFicha, destinoDoRetorno, deveRenovar, erroDaApi, novoLogin, parseDiagnosticosDoAdmin, parseSessao, parseVisaoAdmin, rotaDoDiagnostico, sessaoAcabou, urlDeLogin, type LoginPendente, type SessaoGuardada } from "./conta-core";
+import { URLS, caminhoDaFicha, destinoDoRetorno, deveRenovar, erroDaApi, novoLogin, parseDiagnosticosDoAdmin, parseSessao, parseUsoCompartilhado, parseVisaoAdmin, rotaDoDiagnostico, rotaDoUsoCompartilhado, sessaoAcabou, urlDeLogin, type LoginPendente, type SessaoGuardada } from "./conta-core";
 import { devicePedido } from "./device";
 
 const ARQ = (): string => path.join(app.getPath("userData"), "conta-staging.bin");
@@ -128,6 +128,13 @@ export async function lerDiagnosticoDoStaging(contaId: unknown, deviceId: unknow
   if (t === null) return { estado: "sem-resposta", motivo: SEM_SESSAO };
   const r = await api("GET", rota, null, t);
   return parseDiagnosticosDoAdmin(r.status, r.corpo);
+}
+/** O uso do compartilhado como a conta de teste o guarda (a máquina de produção manda para a conta de produção). */
+export async function lerUsoCompartilhadoDoStaging(dias: unknown): Promise<UsoCompartilhadoLido> {
+  const t = await token();
+  if (t === null) return { estado: "sem-resposta", motivo: SEM_SESSAO };
+  const r = await api("GET", rotaDoUsoCompartilhado(dias), null, t);
+  return parseUsoCompartilhado(r.status, r.corpo);
 }
 /** A ficha de uma conta de teste no console de staging, no navegador (quem entra lá é a pessoa). */
 export async function abrirFichaNoStaging(contaId: unknown): Promise<void> {
