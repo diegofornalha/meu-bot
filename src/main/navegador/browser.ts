@@ -27,6 +27,7 @@ import { spawn } from "node:child_process";
 import { sshMuxArgs } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { caps } from "../app/variant";
+import { instalarMidia, midiaAoFechar, midiaAoNavegar } from "./nav-midia";
 
 const PART_PREFIX = "persist:navegador-";
 const sanit = (host: string): string => host.replace(/[^A-Za-z0-9_-]/g, "_");
@@ -215,6 +216,11 @@ function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
       return permissaoJaDada(host, wc?.id ?? -1, origem, mt === "video" ? ["camera"] : mt === "audio" ? ["microfone"] : ["camera", "microfone"]);
     });
     ses.on("will-download", (_e, item) => { log(`[navegador ${host}] download: ${item.getFilename()}`); });
+    // Botão ⬇ da barra: o vídeo e o áudio que as abas carregam (nav-midia.ts); só as abas de página desta máquina contam.
+    instalarMidia(ses, host, {
+      aba: (wcId) => { const v = views.get(wcId); return v !== undefined && v.host === host && !v.wc.isDestroyed() ? v.wc : null; },
+      publicar: (wcId, itens) => { for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && windowHosts.get(win.id) === host) win.webContents.send("browser:midia", { wcId, itens }); },
+    });
     // Sem a assinatura do Electron no User-Agent: o login do Google e outros tratam app embutido como inseguro.
     ses.setUserAgent(ses.getUserAgent().replace(/ Electron\/\S+/, "").replace(/ meu-bot[^ ]*\/\S+/, ""));
     ses.webRequest.onBeforeSendHeaders({ urls: ["https://accounts.google.com/*"] }, (d, cb) => {
@@ -492,7 +498,8 @@ function onWindowCreated(_e: Electron.Event, win: BrowserWindow): void {
     googleLoginUa(wc);
     retornoParaMaquina(wc, host);
     wc.on("did-finish-load", () => { void rodarAoChegar(wc, host); });
-    wc.on("destroyed", () => { views.delete(wc.id); consoleLog.delete(wc.id); esquecerAba(wc.id); });
+    wc.on("did-navigate", () => { midiaAoNavegar(wc.id); });
+    wc.on("destroyed", () => { views.delete(wc.id); consoleLog.delete(wc.id); esquecerAba(wc.id); midiaAoFechar(wc.id); });
     wc.on("console-message", (ev) => {
       if (ev.level !== "warning" && ev.level !== "error") return;
       const list = consoleLog.get(wc.id) ?? [];

@@ -2,6 +2,47 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## ⬇ na barra: baixar o vídeo ou o áudio da página (12 dez 2026)
+
+- **Pedido:** ter no Navegador do app o que uma extensão de download de vídeo faz no Brave. Extensão pronta não
+  serve: depende de `chrome.offscreen`, `sidePanel`, `downloads` e `declarativeNetRequest`, que o Electron não tem ou
+  que o nosso polyfill só simula. O recurso é do app, no processo principal.
+- **Detecção** (`src/main/navegador/nav-midia.ts`): `ses.webRequest.onResponseStarted` na sessão da máquina, só
+  leitura, filtrado em `media` e `xhr`. `classificar` (`nav-midia-core.ts`) reconhece duas coisas: o **arquivo** que um
+  `<video>`/`<audio>` pediu direto (`resourceType` `media`; tamanho total por `Content-Range`, porque o player pede por
+  faixas; menos de 100 KB é som de interface) e a **lista HLS** (`.m3u8` ou `mpegurl`). Vídeo que chega por fetch/XHR
+  fica de fora de propósito: são os pedaços que o player junta na memória (MSE) e, um a um, não são um arquivo. A
+  lista HLS é lida em segundo plano (`resumirHls`) para a linha mostrar qualidade e duração, para recusar na hora DRM e
+  ao vivo, e para as listas filhas de uma mestre não aparecerem como mídia à parte. Tudo por aba (`wcId`); navegar
+  limpa o que não está baixando; a janela recebe `browser:midia` e nunca vê o endereço da mídia, só o `id`.
+- **Download** (`nav-midia-baixar-core.ts`, sem Electron): grava em `<arquivo>.parcial` e renomeia no fim, nunca por
+  cima (`nomeLivre`), com teto de 4 GB e cancelamento. HLS: da mestre sai a melhor qualidade, os pedaços vêm 4 de cada
+  vez e são escritos na ordem, com 3 tentativas para erro passageiro; `EXT-X-KEY` AES-128 do próprio padrão é
+  decifrado, fMP4 leva o `EXT-X-MAP` na frente e `EXT-X-BYTERANGE` vira `Range`. `SAMPLE-AES` e qualquer `KEYFORMAT`
+  de DRM são recusados antes de baixar um pedaço. Quem busca é a sessão da aba (`net.request` com
+  `useSessionCookies`): os cookies dela e o Referer da página.
+- **Referer tem regra** (`refererPara`): o Electron cancela o pedido (`ERR_BLOCKED_BY_CLIENT`, "invalid referrer" no
+  log) se o Referer fugir da política padrão do Chromium. Mesma origem leva o endereço inteiro; outro site, só a
+  origem; de https para http, nada.
+- **ffmpeg é opcional** (`acharFfmpeg`): com ele no Mac, o `.ts` e o par vídeo + áudio separados viram um `.mp4` sem
+  recodificar (`-c copy`). O formato de entrada vai sempre declarado (`-f mpegts`…): adivinhado pelo conteúdo, um
+  "pedaço" que fosse uma lista de reprodução faria o ffmpeg abrir os arquivos que ela citasse. Sem ffmpeg, fica o que
+  veio e a nota da linha diz o que é.
+- **Tela** (`navegador.ts`, textos em `src/renderer/lib/nav-midia-view.ts`): o ⬇ só existe com mídia na aba ativa,
+  não é `nav-secundario` (fica à vista na barra compacta) e usa o mesmo `.nav-menu` do 🧩 (terceiro modo, `midia`).
+  O andamento chega várias vezes por segundo: com as mesmas linhas e botões, o menu só troca o texto e a barrinha
+  (refazer tudo trocava o botão debaixo do ponteiro e o clique em "Cancelar" podia se perder).
+- **Nome:** o do endereço, ou o título da aba quando o endereço é genérico (`video.mp4`, um hash). Enquanto ninguém
+  baixou, acompanha o título (que pode chegar depois da mídia); quando o download começa, fica o do arquivo. Na prova
+  na tela (12 dez) o que já estava baixado mudava de nome ao navegar para outro site: `Item.nome` guarda.
+- **Limites conhecidos:** DASH (`.mpd`) e sites que só entregam pedaços por MSE sem lista HLS (YouTube) não aparecem;
+  fechar a aba cancela o download dela; a ferramenta `nav_midia` do Claude Code (PR #679) é outro caminho, sem a sessão
+  da aba, e ainda não usa esta detecção.
+- **Testes:** `nav-midia-core.test.mjs`, `nav-midia-baixar-core.test.mjs` (servidor local: arquivo, redirecionamento,
+  HLS cifrado, fMP4 por faixas, áudio separado, DRM, ao vivo, cancelamento) e `nav-midia-view.test.mjs`. O
+  `nav-midia.ts` (a parte do Electron) foi provado no build do ramo: página local com `<video>` e HLS de duas
+  qualidades atrás de cookie, e a demonstração do hls.js (lista em outro domínio, 1080p, download e cancelamento).
+
 ## Barra compacta: as ações somem atrás de "⋯" na área estreita (31 out 2026)
 
 - **Sintoma:** com a janela em meia tela, a barra do Navegador (voltar, avançar, recarregar, endereço, favorito, pino,
