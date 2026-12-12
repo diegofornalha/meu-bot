@@ -33,7 +33,7 @@ export interface PonteEstado {
 export const PONTE_INDISPONIVEL: PonteEstado = { disponivel: false, soNoMac: false, pasta: null, fase: "desligada", detalhe: "", erro: null, linksDuros: null, acesso: "pasta" };
 
 /** O último pedaço do caminho, para a linha da lateral (a dica mostra o caminho inteiro). */
-export const nomeDaPasta = (pasta: string): string => pasta.replace(/\/+$/, "").split("/").pop() || pasta;
+export const nomeDaPasta = (pasta: string): string => pasta.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || pasta;
 
 export interface LinhaDaPonte {
   visivel: boolean;

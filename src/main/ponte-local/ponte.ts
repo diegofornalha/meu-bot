@@ -35,7 +35,7 @@ const registro = (linha: string): void => log(`[ponte] ${linha}`);
 
 // ---- a escolha guardada
 function guardada(): PonteGuardada {
-  try { return lerGuardada(JSON.parse(fs.readFileSync(caminhos().estado, "utf8"))); } catch { return lerGuardada(null); }
+  try { return lerGuardada(JSON.parse(fs.readFileSync(caminhos().estado, "utf8")), WIN); } catch { return lerGuardada(null, WIN); }
 }
 function guardar(g: PonteGuardada): void {
   const c = caminhos();

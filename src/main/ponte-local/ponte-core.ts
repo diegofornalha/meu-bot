@@ -663,10 +663,18 @@ export function comandoGravarRemoto(estado: PonteRemota, knownHosts: string | nu
  */
 export interface PonteGuardada { pasta: string | null; porta: number | null; ligada: boolean; acesso: Acesso }
 export const PONTE_VAZIA: PonteGuardada = { pasta: null, porta: null, ligada: false, acesso: "pasta" };
-export function lerGuardada(bruto: unknown): PonteGuardada {
+/**
+ * A pasta guardada só vale como caminho absoluto do sistema deste computador: "/…" no Mac, "C:\…" de um disco no
+ * Windows. Até a 1.9.0 só o "/…" valia: no Windows a pasta era gravada e descartada na leitura seguinte, e
+ * "Escolher pasta" nunca ficava.
+ */
+export const pastaGuardadaVale = (pasta: unknown, windows: boolean): pasta is string =>
+  typeof pasta === "string" && (windows ? /^[A-Za-z]:\\[^\\]/.test(pasta) : pasta.startsWith("/"));
+/** `windows`: o app roda no Windows (a pasta é um caminho de lá). */
+export function lerGuardada(bruto: unknown, windows = false): PonteGuardada {
   if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return { ...PONTE_VAZIA };
   const o = bruto as Record<string, unknown>;
-  const pasta = typeof o.pasta === "string" && o.pasta.startsWith("/") ? o.pasta : null;
+  const pasta = pastaGuardadaVale(o.pasta, windows) ? o.pasta : null;
   const porta = typeof o.porta === "number" && Number.isInteger(o.porta) && o.porta >= 1024 && o.porta <= 65535 ? o.porta : null;
   return { pasta, porta, ligada: pasta !== null && o.ligada === true, acesso: pasta === null ? "pasta" : lerAcesso(o.acesso) };
 }
