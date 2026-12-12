@@ -154,6 +154,8 @@ export function ligarConfiguracoes(): void {
     ctx.checkEspacoThreshold();
     paintEspaco(status?.cota);
     ctx.paintGuide(); // o passo "Ver os limites no rodapé" se marca quando a conta traz números
+    // No Claude Code Global o uso que muda a cada resposta é o das contas do admin: a lateral relê a lista delas.
+    if (status?.assento === "global") void ctx.refreshContasClaude();
   });
   ctx.cancelBtn.addEventListener("click", () => ctx.dialog.close());
   ctx.dialog.addEventListener("close", () => ctx.onboardEvent("settings-closed"));

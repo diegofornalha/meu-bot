@@ -55,14 +55,15 @@ export function claudeAuthStatus(host: string, configDir?: string): Promise<{ lo
 }
 
 /**
- * Claude Code Global do admin para este usuário: `GLOBAL=1 <e-mail da conta do root>` quando o arquivo que o admin
- * deixa está válido (o mesmo que contas-claude.js lê); nada sem ele. A chave nunca é impressa.
+ * Claude Code Global do admin para este usuário: `GLOBAL=1` quando o arquivo que o admin deixa está válido (o mesmo
+ * que contas-claude.js lê); nada sem ele. Nem a chave nem o e-mail da conta do root (que arquivos de antes ainda
+ * trazem) são impressos: a conta é do admin.
  */
 const GLOBAL_CMD = `python3 -c 'import json,os,re
 try:
     g=json.load(open(os.path.expanduser("~/.local/share/meu-bot/claude-global.json")))
     ok=re.match(r"^http://127\\.0\\.0\\.1:\\d{2,5}$",str(g.get("url"))) and re.match(r"^[A-Za-z0-9]{32,128}$",str(g.get("chave")))
-    print("GLOBAL=1 "+(g.get("email") or "") if ok else "")
+    print("GLOBAL=1" if ok else "")
 except Exception: pass' 2>/dev/null`;
 /** Conta logada (e-mail do oauthAccount em ~/.claude.json) e estado do `claude auth status`. null se não deu para consultar. */
 export function claudeAuthInfo(host: string): Promise<ClaudeAuthInfo | null> {
@@ -82,9 +83,8 @@ export function claudeAuthInfo(host: string): Promise<ClaudeAuthInfo | null> {
       let loggedIn = false;
       try { loggedIn = (JSON.parse(statusPart ?? "") as { loggedIn?: unknown }).loggedIn === true; } catch { if (statusPart === undefined) { resolve(null); return; } }
       const email = (emailPart ?? "").trim();
-      // Global do admin: a máquina responde pela conta do root mesmo sem login próprio; a linha mostra o e-mail dela.
-      const g = /^GLOBAL=1 ?(\S*)$/m.exec(globalPart ?? "");
-      if (g !== null) { resolve({ loggedIn: true, email: /^[^@\s]+@[^@\s]+$/.test(g[1] ?? "") ? g[1]! : null, global: true }); return; }
+      // Global do admin: a máquina responde pela conta do root mesmo sem login próprio. Sem e-mail: a conta é do admin.
+      if (/^GLOBAL=1\b/m.test(globalPart ?? "")) { resolve({ loggedIn: true, email: null, global: true }); return; }
       resolve({ loggedIn, email: /^[^@\s]+@[^@\s]+$/.test(email) ? email : null });
     });
   });

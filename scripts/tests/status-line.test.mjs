@@ -69,3 +69,16 @@ test("espaço da conta (cota de disco): segmento de qualquer modelo, amarelo a 8
   assert.deepEqual([...ESPACO_THRESHOLDS], [80, 95]);
   assert.equal(thresholdToWarn(82, 0, ESPACO_THRESHOLDS), 80); assert.equal(thresholdToWarn(96, 80, ESPACO_THRESHOLDS), 95); assert.equal(thresholdToWarn(90, 80, ESPACO_THRESHOLDS), null);
 });
+
+test("Claude Code Global: a conta é do admin, então a linha diz qual conta do rodízio respondeu e nunca o e-mail", () => {
+  const global = { ...account, assento: "global", contaDoGlobal: "Conta 2" };
+  const conta = (a) => buildSegments({ model: "agente", ctx: null, turn: null, account: a, nowMs: NOW }).find((s) => s.kind === "account");
+  assert.equal(conta(global).text, "Claude Code Global · Conta 2");
+  assert.equal(conta({ ...global, contaDoGlobal: null }).text, "Claude Code Global", "intermediário de antes: sem o número");
+  assert.equal(conta({ ...global, contaDoGlobal: undefined, email: null }).text, "Claude Code Global");
+  const todos = buildSegments({ model: "agente", ctx: null, turn: null, account: global, nowMs: NOW });
+  assert.doesNotMatch(todos.map((s) => `${s.text} ${s.title ?? ""}`).join(" | "), /@/, "nem o e-mail que um backend de antes ainda manda");
+  assert.deepEqual(todos.map((s) => s.kind), ["model", "account", "session", "weekly", "age"], "os limites seguem aparecendo");
+  // Conta própria: como sempre.
+  assert.equal(conta(account).text, "m6@databutton.com.br (Premium)");
+});

@@ -391,10 +391,14 @@ async function atualizarUsoPelaApi(c, maxAgeS) {
   }
   return why;
 }
-/** O /status da conta global: e-mail do admin e as janelas vistas nos rate_limit_event (sem ler o ~/.claude do usuário). */
+/**
+ * O /status da conta global: as janelas vistas nos rate_limit_event (sem ler o ~/.claude do usuário) e, quando o
+ * intermediário conta, qual conta do rodízio respondeu por último ("Conta 2"). O e-mail é do root e não vem.
+ */
 function statusGlobal(c) {
   const u = contas.usoEfetivo(c.id);
-  return { email: contas.emailDe(c), assento: 'global', sessionPct: u.sessao ? u.sessao.pct : null, weeklyPct: u.semanal ? u.semanal.pct : null, sessionResets: u.sessao ? u.sessao.resets : null, weeklyResets: u.semanal ? u.semanal.resets : null, updated: u.vistoEm || null, segments: readClaudeStatus(os.homedir()).segments };
+  const atual = (contas.rodizio() || []).find((x) => x.atual) || null;
+  return { email: null, assento: 'global', conta: atual ? atual.rotulo : null, sessionPct: u.sessao ? u.sessao.pct : null, weeklyPct: u.semanal ? u.semanal.pct : null, sessionResets: u.sessao ? u.sessao.resets : null, weeklyResets: u.semanal ? u.semanal.resets : null, updated: u.vistoEm || null, segments: readClaudeStatus(os.homedir()).segments };
 }
 /** "HH:MM" no fuso da máquina para um epoch em segundos. */
 const horaLocal = (epochS) => new Date(epochS * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: process.env.TZ || 'America/Sao_Paulo' });
@@ -975,7 +979,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/v1/meu-bot/status' && req.method === 'GET') {
     // A conta descrita é a que respondeu por último (ou a que responderia agora): e-mail e limites dela.
     const c = contas.conta(ultimaConta) || contas.escolher({ permitirAviso: true }) || contas.conta('padrao');
-    atualizarUsoPelaApi(c).then((why) => {
+    Promise.all([atualizarUsoPelaApi(c), c.global ? contas.atualizarRodizio() : null]).then(([why]) => {
       if (why !== lastLimitsWhy) { lastLimitsWhy = why; if (why !== 'fresh') log(`limites da conta ${c.id}: ${why}`); }
       json(res, 200, { claude: c.global ? statusGlobal(c) : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c), providers: PROVIDERS.map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
     });
@@ -987,7 +991,7 @@ const server = http.createServer(async (req, res) => {
   // ajustar, reordenar, remover, "usar agora", conferir o login e os limiares do rodízio. O app roda o
   // `claude auth login` na pasta que o POST devolve.
   // `eventos`: trocas feitas fora do backend (porteiro do claude: WhatsApp pelo OpenClaw, Terminal), as 20 últimas.
-  if (url.pathname === '/v1/meu-bot/contas-claude' && req.method === 'GET') return json(res, 200, { ...contas.listar(), eventos: contas.eventos(20) });
+  if (url.pathname === '/v1/meu-bot/contas-claude' && req.method === 'GET') { await contas.atualizarRodizio(); return json(res, 200, { ...contas.listar(), eventos: contas.eventos(20) }); }
   if (url.pathname.startsWith('/v1/meu-bot/contas-claude') && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
     let p = {};
     if (req.method !== 'DELETE') { try { p = JSON.parse(await readBody(req, 16 * 1024) || '{}'); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); } }

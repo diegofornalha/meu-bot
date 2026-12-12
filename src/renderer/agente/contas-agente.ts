@@ -1,6 +1,6 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { avisoSemConta, estadoTexto, eventoTexto, nomeConta, sairEConferir, usoTexto } from "../lib/contas-claude.js";
+import { avisoSemConta, estadoTexto, eventoTexto, linhasDoRodizio, nomeConta, sairEConferir, usoTexto } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
 import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../lib/pagina-unica.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
@@ -156,14 +156,23 @@ export function offerClaudeLogin(tab: Tab, text: string): void {
 const clLine = $<HTMLDivElement>("cl-line");
 const clLineText = $<HTMLSpanElement>("cl-line-text");
 const clLineBtn = $<HTMLButtonElement>("cl-line-btn");
+const clRodizio = $<HTMLDivElement>("cl-line-rodizio");
 export let clAuth: ClaudeAuthInfo | null = null;
+// As contas do Claude na máquina (rodízio ao bater o limite de uso): o backend (contas-claude.js) é o dono do registro;
+// aqui só se mostra e se manda comandos. A lateral lê daqui as contas do admin atrás do Claude Code Global.
+let contasClaude: ContasClaudeView | null = null;
 
 function paintClaudeLine(): void {
+  // Embaixo da linha, no global: as contas do admin que respondem em rodízio, pelo número e com o uso de cada uma.
+  const rodizio = clAuth?.global === true ? linhasDoRodizio(contasClaude?.contas.find((c) => c.global === true)?.rodizio) : [];
+  clRodizio.hidden = rodizio.length === 0;
+  clRodizio.textContent = rodizio.map((l) => l.curta).join("\n");
+  clRodizio.title = rodizio.length === 0 ? "" : `As contas do admin que respondem por você, em rodízio:\n${rodizio.map((l) => `${l.nome}${l.uso !== "" ? ` · ${l.uso}` : ""} · ${l.estado}`).join("\n")}`;
   if (clAuth === null) { clLine.hidden = true; return; }
   clLine.hidden = false;
   clLine.className = `wa-line cl-line ${clAuth.loggedIn ? "on" : "off"}`;
-  // Global do admin: mostra que está nele, sem "sair" (a gestão é do admin) e sem e-mail: o global pode ter várias
-  // contas na fila, e a linha mostraria só uma delas.
+  // Global do admin: mostra que está nele, sem "sair" (a gestão é do admin) e sem e-mail: as contas são do admin e
+  // aparecem embaixo só pelo número.
   if (clAuth.global === true) {
     clLineText.textContent = "Claude Code · global";
     clLine.title = "Esta máquina responde pelo Claude Code Global do admin. Só o admin mexe nele; uma conta própria fica como reserva (tutorial 2).";
@@ -183,17 +192,18 @@ export async function refreshClaudeLine(): Promise<void> {
   try { clAuth = await window.meuBot.claudeAuth(); } catch { clAuth = null; }
   paintClaudeLine();
   if (ctx.tutorialsReady) ctx.paintGuide();
+  // No global, a lista das contas do rodízio vem junto com as contas da máquina.
+  if (clAuth?.global === true) void refreshContasClaude();
 }
 
-// ---- Contas do Claude na máquina (rodízio ao bater o limite de uso): lista e controles no guia do tutorial 1.
-// O backend (contas-claude.js) é o dono do registro; aqui só se mostra e se manda comandos.
-let contasClaude: ContasClaudeView | null = null;
+// ---- Contas do Claude na máquina: lista e controles no guia do tutorial 1.
 /** A vista atual, para o guia (tutorial das contas) saber quantas extras estão logadas e se já houve troca. */
 export const contasClaudeView = (): ContasClaudeView | null => contasClaude;
 let contasMsg: string | null = null;
 let contasOcupado = false;
 export async function refreshContasClaude(): Promise<void> {
   try { contasClaude = await window.meuBot.contasClaude(); } catch { contasClaude = null; }
+  paintClaudeLine();
   if (ctx.tutorialsReady) ctx.paintGuide();
 }
 /** Roda uma ação do backend e repinta; erro vira recado na seção. */
@@ -202,7 +212,7 @@ async function acaoContaClaude(run: () => Promise<ContasClaudeView | null>): Pro
   contasOcupado = true; contasMsg = null; ctx.paintGuide();
   try { const v = await run(); if (v !== null) contasClaude = v; else contasMsg = "o backend desta máquina não respondeu (atualize o backend no seletor)"; }
   catch (err) { contasMsg = ipcErrorText(err); }
-  finally { contasOcupado = false; ctx.paintGuide(); }
+  finally { contasOcupado = false; paintClaudeLine(); ctx.paintGuide(); }
 }
 /** "Sair" do Login padrão: logout na máquina, tutorial 1 de volta ao passo 1, e a lista relida para o cartão mostrar deslogada. */
 async function sairDoLoginPadrao(): Promise<void> {
@@ -251,8 +261,18 @@ export function renderContasClaude(box: HTMLElement): void {
       // Global do admin: primeiro da fila, sem controles aqui (a gestão é só do admin).
       const st = estadoTexto(c, v.atual);
       const head = el("div", "conta-claude-head");
-      head.append(el("span", "conta-claude-nome", `Claude Code Global${c.email !== null ? ` · ${c.email}` : ""}`), el("span", `conta-claude-estado ${st.tone}`, st.text));
-      row.append(head, el("div", "hint", "Do admin: responde primeiro por todos nesta máquina. As suas contas abaixo são a reserva quando ele chega ao limite."));
+      head.append(el("span", "conta-claude-nome", nomeConta(c)), el("span", `conta-claude-estado ${st.tone}`, st.text));
+      row.append(head);
+      // As contas do admin atrás do global, pelo número: a pessoa vê quanto de cada uma já foi, nunca de quem é.
+      const rodizio = linhasDoRodizio(c.rodizio);
+      for (const l of rodizio) {
+        const linha = el("div", "conta-rodizio");
+        linha.append(el("span", "conta-rodizio-nome", l.uso !== "" ? `${l.nome} · ${l.uso}` : l.nome), el("span", `conta-claude-estado ${l.tone}`, l.estado));
+        row.append(linha);
+      }
+      row.append(el("div", "hint", rodizio.length > 1
+        ? "Do admin: respondem primeiro por todos nesta máquina, em rodízio (quando uma chega ao limite, a próxima assume). As suas contas abaixo são a reserva quando todas chegam ao limite."
+        : "Do admin: responde primeiro por todos nesta máquina. As suas contas abaixo são a reserva quando ele chega ao limite."));
       lista.append(row);
       continue;
     }

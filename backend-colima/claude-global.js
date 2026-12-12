@@ -270,6 +270,27 @@ function cabecalhosDeLimite(res, reset, agora) {
   });
 }
 
+// ---- o rodízio visto pelo usuário ----
+/** Onde o backend de cada usuário pergunta quais contas do root respondem por ele (o mesmo caminho que ele chama). */
+const { ROTA_RODIZIO } = contasClaude;
+/** A conta do root que respondeu por último a cada usuário (só na memória; some ao reiniciar). */
+const ultimaContaDe = new Map();
+const ESTADOS_DO_RODIZIO = new Set(['ok', 'aviso', 'esgotada', 'bloqueada', 'desconhecida']);
+/**
+ * O que o usuário pode saber das contas do root que respondem por ele: a posição na fila ("Conta 1"), o estado e os
+ * percentuais da sessão e da semana, e qual delas o atendeu por último. Nunca o e-mail, o id, nem o rótulo que o admin
+ * escreveu (pode ter nome ou e-mail). Conta desligada do rodízio não aparece, e o número das outras não muda.
+ */
+function rodizioPara(usuario, cs = contas) {
+  const int = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : null);
+  const janela = (j) => (j && typeof j.pct === 'number' && Number.isFinite(j.pct) ? { pct: Math.max(0, Math.min(100, Math.round(j.pct))), resets: int(j.resets) } : null);
+  const ultima = ultimaContaDe.get(usuario) || null;
+  return cs.listar().contas.filter((c) => !c.global).map((c, i) => ({ c, n: i + 1 })).filter(({ c }) => c.ativa).map(({ c, n }) => {
+    const u = c.uso || {};
+    return { n, rotulo: `Conta ${n}`, estado: !c.logada ? 'bloqueada' : ESTADOS_DO_RODIZIO.has(u.estado) ? u.estado : 'desconhecida', sessao: janela(u.sessao), semanal: janela(u.semanal), ate: int(u.ate), vistoEm: int(u.vistoEm), atual: c.id === ultima };
+  });
+}
+
 /**
  * Um pedido pelo rodízio das contas do root. `dep` troca o registro das contas, o envio e o token: é por onde o teste
  * encena a queda de rede e o login recusado sem falar com a Anthropic.
@@ -323,19 +344,27 @@ async function atender(req, res, corpo, usuario, dep = {}) {
     if (ultimo429) ultimo429.resume();
     anotarUsoDaConta(c, r);
     anotarUso(usuario, c.id, r.statusCode);
+    if (r.statusCode < 400) ultimaContaDe.set(usuario, c.id);
     if (ehConversa(req) && r.statusCode >= 200 && r.statusCode < 300) medir(r, res, usuario, c.id);
     res.writeHead(r.statusCode, r.headers);
     return r.pipe(res);
   }
 }
 
-function servir(porta) {
+function servir(porta, dep = {}) {
   const srv = http.createServer((req, res) => {
     // Teste de conexão do Claude Code: responde aqui, sem levar nada para fora.
     if (req.method === 'HEAD' && req.url === '/api/hello') { res.writeHead(200); return res.end(); }
     if (req.method === 'GET' && req.url === '/saude') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end('{"ok":true}'); }
     const usuario = usuarioDaChave(req);
     if (!usuario) return erro(res, 401, 'authentication_error', 'chave do Claude Code Global inválida: o admin precisa ligar o global para este usuário');
+    // As contas do rodízio, para a tela do usuário: só posição, estado e percentuais (rodizioPara).
+    if (req.method === 'GET' && req.url === ROTA_RODIZIO) {
+      let corpo;
+      try { corpo = JSON.stringify({ contas: rodizioPara(usuario, dep.contas || contas) }); } catch (e) { log(`${usuario}: rodízio: ${e.message}`); return erro(res, 500, 'api_error', 'o Claude Code Global não conseguiu ler as contas'); }
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return res.end(corpo);
+    }
     if (!PERMITIDO.some((re) => re.test(req.url))) { log(`${usuario}: recusado ${req.method} ${req.url}`); return erro(res, 403, 'permission_error', 'o Claude Code Global só atende conversas'); }
     const partes = []; let tam = 0;
     req.on('data', (d) => { tam += d.length; if (tam > MAX_CORPO) { req.destroy(); return; } partes.push(d); });
@@ -356,4 +385,4 @@ if (require.main === module) {
   for (const sinal of ['SIGTERM', 'SIGINT']) process.on(sinal, () => { gravarUso(); process.exit(0); });
 }
 
-module.exports = { usoDiario: () => diario, gravarUso, ehConversa, servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };
+module.exports = { rodizioPara, ROTA_RODIZIO, ultimaContaDe, usoDiario: () => diario, gravarUso, ehConversa, servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };

@@ -76,7 +76,8 @@ const nomeOk = (nome: string): string => { if (!NOME_USUARIO_RE.test(nome)) thro
 /**
  * Liga o global para o usuário: uma chave nova (a antiga deixa de valer), guardada em ${CG_ETC}/chaves/<nome> (root
  * 600) e entregue só a ele em ~/.local/share/meu-bot/claude-global.json (dono ele, 0600) com o endereço do
- * intermediário e o e-mail da conta do root, para a tela dele mostrar. Saída `GLOBAL=ok`.
+ * intermediário. O e-mail da conta do root não vai: a conta é do admin, e o usuário vê só "Conta 1", "Conta 2" (o
+ * intermediário conta quais estão no rodízio). Saída `GLOBAL=ok`.
  */
 export function cgLigarSh(nome: string): string {
   const n = nomeOk(nome);
@@ -90,8 +91,7 @@ mkdir -p ${CG_ETC}/chaves; printf '%s' "$K" > ${CG_ETC}/chaves/${n}.tmp; mv ${CG
 A="$H/.local/share/meu-bot/claude-global.json"
 J=$(K="$K" P="$P" python3 -c '
 import json, os
-e = (json.load(open("/root/.claude.json")).get("oauthAccount") or {}).get("emailAddress") if os.path.exists("/root/.claude.json") else None
-print(json.dumps({"url": "http://127.0.0.1:%s" % os.environ["P"], "chave": os.environ["K"], "email": e}))
+print(json.dumps({"url": "http://127.0.0.1:%s" % os.environ["P"], "chave": os.environ["K"]}))
 ')
 # Dentro do home quem grava é o usuário, nunca o root: um symlink plantado ali (claude-global.json.tmp → /etc/shadow)
 # faria o root truncar o alvo e entregá-lo ao usuário. Como o usuário, o link só leva aonde ele já escrevia; umask 077 dá o 0600.

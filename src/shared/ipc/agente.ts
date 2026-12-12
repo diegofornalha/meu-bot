@@ -16,6 +16,8 @@ export interface AccountStatus {
   segments?: StatusLineSegments | null;
   email: string | null;
   assento: string | null;
+  /** Só no Claude Code Global (`assento` "global"): a conta do rodízio que respondeu por último ("Conta 2"); null = o intermediário não contou. */
+  contaDoGlobal?: string | null;
   sessionPct: number | null;
   weeklyPct: number | null;
   /** Epoch em segundos. */
@@ -71,6 +73,8 @@ export interface ClaudeAuthInfo { loggedIn: boolean; email: string | null; globa
 export interface ContaClaudeJanela { pct: number; resets: number | null }
 /** Estado efetivo de uma conta: `aviso` = acima do limiar (derivado), `esgotada` = limite batido até `ate`, `bloqueada` = login vencido ou conta com problema. */
 export type ContaClaudeEstado = "ok" | "aviso" | "esgotada" | "bloqueada" | "desconhecida";
+/** Uma conta do admin atrás do Claude Code Global, como o usuário a vê: `atual` = a que respondeu a ele por último; `ate` = quando volta, se esgotada. */
+export interface ContaDoRodizio { n: number; rotulo: string; estado: ContaClaudeEstado; sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; ate: number | null; vistoEm: number | null; atual: boolean }
 /** Uma conta do Claude Code na máquina (contas-claude.js no backend). `padrao` = o login normal de ~/.claude. */
 export interface ContaClaude {
   id: string;
@@ -79,6 +83,11 @@ export interface ContaClaude {
   padrao: boolean;
   /** O Claude Code Global do admin: primeiro da fila, travado (a gestão é do admin). */
   global?: boolean;
+  /**
+   * Só na global: as contas do admin que respondem por ela, em fila, pelo número ("Conta 1"), sem e-mail. null ou
+   * ausente = o intermediário da máquina é de antes disto (ou não respondeu).
+   */
+  rodizio?: ContaDoRodizio[] | null;
   /** Pasta isolada (CLAUDE_CONFIG_DIR); null na padrão. */
   home: string | null;
   ordem: number;

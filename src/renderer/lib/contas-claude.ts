@@ -1,5 +1,5 @@
 /** Textos da seção "Contas do Claude" (tutorial 1): estado, uso e aviso de "todas no limite". Puro: testável. */
-import type { ContaClaudeEvento, ContaClaude, ContasClaudeView } from "../../shared/ipc";
+import type { ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView } from "../../shared/ipc";
 import { timeUntil } from "./status-line.js";
 
 /** "17:05" no fuso deste Mac para um epoch em segundos. */
@@ -27,7 +27,52 @@ export function usoTexto(c: ContaClaude, nowMs = Date.now()): string {
   return parts.join(" · ");
 }
 
-/** Aviso quando nenhuma conta serve agora; null quando há conta disponível. */
+/** Uma conta do admin atrás do Claude Code Global, pronta para a tela: `curta` é a linha da lateral. */
+export interface LinhaDoRodizio { nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; curta: string }
+const ESTADOS_DO_RODIZIO: readonly ContaClaudeEstado[] = ["ok", "aviso", "esgotada", "bloqueada", "desconhecida"];
+/**
+ * As contas do rodízio do Claude Code Global, uma linha por conta: "Conta 1", o uso da sessão e da semana e o estado.
+ * O dado vem cru do backend da máquina: só número, estado conhecido e percentual entram, e o nome é refeito aqui pela
+ * posição (nunca um texto que veio, que poderia trazer o e-mail da conta do admin). [] = a máquina não contou.
+ */
+export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRodizio[] {
+  if (!Array.isArray(rodizio)) return [];
+  const inteiro = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : null);
+  const janela = (v: unknown): { pct: number; resets: number | null } | null => {
+    const j = v as { pct?: unknown; resets?: unknown } | null;
+    return j !== null && typeof j === "object" && typeof j.pct === "number" && Number.isFinite(j.pct) ? { pct: Math.max(0, Math.min(100, Math.round(j.pct))), resets: inteiro(j.resets) } : null;
+  };
+  const vistos = new Set<number>();
+  const out: LinhaDoRodizio[] = [];
+  for (const bruto of rodizio.slice(0, 12)) {
+    const x = bruto as { n?: unknown; estado?: unknown; sessao?: unknown; semanal?: unknown; ate?: unknown; atual?: unknown } | null;
+    if (x === null || typeof x !== "object") continue;
+    const n = x.n;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 99 || vistos.has(n)) continue;
+    vistos.add(n);
+    const estado = ESTADOS_DO_RODIZIO.includes(x.estado as ContaClaudeEstado) ? (x.estado as ContaClaudeEstado) : "desconhecida";
+    const sessao = janela(x.sessao), semanal = janela(x.semanal), ate = inteiro(x.ate), atual = x.atual === true;
+    const volta = ate !== null ? (timeUntil(ate, nowMs) === "now" ? "volta agora" : `volta em ${timeUntil(ate, nowMs)}`) : null;
+    const st: { text: string; tone: LinhaDoRodizio["tone"] } =
+      estado === "bloqueada" ? { text: "fora do rodízio", tone: "err" }
+      : estado === "esgotada" ? { text: volta !== null ? `no limite · ${volta}` : "no limite", tone: "err" }
+      : estado === "aviso" ? { text: "quase no limite", tone: "warn" }
+      : atual ? { text: "em uso", tone: "ok" } : { text: "pronta", tone: "ok" };
+    const partes: string[] = [];
+    const j = (nome: string, w: { pct: number; resets: number | null } | null, comPrazo: boolean): void => { if (w !== null) partes.push(`${nome} ${w.pct}%${comPrazo && w.resets !== null && w.resets * 1000 > nowMs ? ` · ${timeUntil(w.resets, nowMs)}` : ""}`); };
+    j("Sessão", sessao, true); j("Semanal", semanal, true);
+    const uso = estado === "bloqueada" ? "" : partes.join(" · ");
+    // A lateral é estreita, uma linha por conta: os dois percentuais ou, quando a conta não responde, o porquê.
+    const curtas: string[] = [];
+    if (estado === "bloqueada" || estado === "esgotada") curtas.push(st.text);
+    else { if (semanal !== null) curtas.push(`semana ${semanal.pct}%`); if (sessao !== null) curtas.push(`sessão ${sessao.pct}%`); }
+    if (curtas.length === 0) curtas.push("sem leitura ainda");
+    const nome = `Conta ${n}`;
+    out.push({ nome, uso, estado: st.text, tone: st.tone, atual, curta: `${nome}: ${curtas.join(" · ")}` });
+  }
+  return out;
+}
+
 /** "27/10 14:02 · WhatsApp · Segunda → Login padrão (limite de uso)". */
 export function eventoTexto(ev: ContaClaudeEvento): string {
   const d = new Date(ev.em * 1000);
@@ -36,7 +81,10 @@ export function eventoTexto(ev: ContaClaudeEvento): string {
   const para = ev.para ?? "nenhuma conta livre";
   return `${quando} · ${origem} · ${ev.de ?? "?"} → ${para}${ev.motivo ? ` (${ev.motivo})` : ""}`;
 }
-/** `reserva`: o modelo desta máquina que assume quando o Claude falha (null = nenhum, ou não se sabe): só com ele se promete resposta. */
+/**
+ * Aviso quando nenhuma conta serve agora; null quando há conta disponível.
+ * `reserva`: o modelo desta máquina que assume quando o Claude falha (null = nenhum, ou não se sabe): só com ele se promete resposta.
+ */
 export function avisoSemConta(view: ContasClaudeView, reserva: string | null = null): string | null {
   if (view.atual !== null) return null;
   if (view.contas.every((c) => !c.logada || !c.ativa)) return "Nenhuma conta logada e ligada: entre em uma conta para o agente responder pelo Claude.";
@@ -44,8 +92,8 @@ export function avisoSemConta(view: ContasClaudeView, reserva: string | null = n
   return view.proximaEm !== null ? `Todas as contas estão no limite de uso. A próxima volta às ${horaLocal(view.proximaEm)}; ${ateLa}.` : "Todas as contas estão no limite ou bloqueadas.";
 }
 
-/** Nome exibido: o rótulo e, quando há, o e-mail. */
-export const nomeConta = (c: ContaClaude): string => (c.email !== null && !c.rotulo.includes(c.email) ? `${c.rotulo} · ${c.email}` : c.rotulo);
+/** Nome exibido: o rótulo e, quando há, o e-mail. A global é do admin: nunca com e-mail, nem o que um backend de antes ainda manda. */
+export const nomeConta = (c: ContaClaude): string => (c.global === true ? "Claude Code Global" : c.email !== null && !c.rotulo.includes(c.email) ? `${c.rotulo} · ${c.email}` : c.rotulo);
 
 /**
  * Erro do chat por limite de uso (o backend já tentou todas as contas e o reserva): o motivo em português e o que
