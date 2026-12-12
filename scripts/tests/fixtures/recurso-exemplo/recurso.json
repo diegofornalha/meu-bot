@@ -1,0 +1,7 @@
+{
+  "id": "exemplo",
+  "api": 1,
+  "rotulo": "Contador de respostas (exemplo)",
+  "descricao": "Recurso de exemplo dos testes do core: conta as respostas de vídeo, áudio e XHR da aba à frente do Navegador.",
+  "versao": "0.0.1"
+}

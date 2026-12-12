@@ -11,6 +11,7 @@ import { contagemNavegador, etiquetaPro } from "../lib/casca.js";
 import { type RecortesPref, parseRecortesPref, recortesPara, recorteOculto, type Recorte, recorteTitulo } from "../lib/recortes.js";
 import { NAV_ZOOM_STEPS, caberAuto, larguraMinima, zoomParaCaber } from "../lib/nav-caber-core.js";
 import { barraCompacta } from "../lib/nav-barra-core.js";
+import { desligarBarra, ligarBarra, navegadorMudou } from "./nav-recursos.js";
 import { acaoDaMidia, dicaDoBotao, linhaDaMidia, midiaEmCurso, progressoDaMidia, rotuloDoBotao } from "../lib/nav-midia-view.js";
 import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
@@ -270,8 +271,13 @@ function navClosePopup(): void {
 let navAgentBusy = false;
 /** O agente do WhatsApp também pode usar o Navegador (null = ainda não lido nesta janela). */
 let navWa: NavWhatsappInfo | null = null;
-/** O que o menu da barra mostra: as extensões (🧩), quem pode usar o Navegador pelo WhatsApp (📱, só onde a lista é do app) ou a mídia da página (⬇). */
-let navMenuModo: "ext" | "wa" | "midia" = "ext";
+/**
+ * O que o menu da barra mostra: as extensões (🧩), quem pode usar o Navegador pelo WhatsApp (📱, só onde a lista é do
+ * app), a mídia da página (⬇) ou o menu de um recurso do app (./nav-recursos.ts), que é quem o pinta.
+ */
+let navMenuModo: "ext" | "wa" | "midia" | "recurso" = "ext";
+/** No modo "recurso": o elemento do recurso que está no menu. */
+let navMenuRecurso: HTMLElement | null = null;
 let navWaBusy = false;
 /** Ligado por padrão: ao abrir o Navegador, liga sozinho; quem desligar de propósito fica desligado (lembrado por máquina). */
 const navWaOffKey = (): string => `navWaDesligado:${ctx.windowHost}`;
@@ -613,6 +619,7 @@ export function paintNav(): void {
   paintNavRail();
   if (navPage.tabEl !== null) { const title = navPage.tabEl.querySelector(".tab-title"); if (title !== null) title.textContent = `Navegador${navTabs.length > 1 ? ` (${navTabs.length})` : ""}`; }
   paintNavCount();
+  navegadorMudou();
 }
 /**
  * À direita da linha "Navegador" na lateral: as abas abertas; sem nenhuma (fechado, ou bloqueado pelo plano), a
@@ -627,6 +634,7 @@ function paintNavMenu(): void {
   if (navEls === null) return;
   if (navMenuModo === "wa") { paintNavWaMenu(); return; }
   if (navMenuModo === "midia") { paintNavMidiaMenu(); return; }
+  if (navMenuModo === "recurso") return;
   const m = navEls.menu;
   m.replaceChildren();
   const ws = el("button", "btn btn-primary btn-small", "Abrir a Chrome Web Store"); ws.type = "button";
@@ -670,6 +678,8 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     const loading = el("span", "nav-loading"); loading.hidden = true;
     // ⬇ só aparece quando a página da aba ativa carregou vídeo ou áudio; fica à vista também na barra compacta.
     const midia = el("button", "mini-btn nav-midia", "⬇"); midia.type = "button"; midia.hidden = true;
+    // Os botões dos recursos do app ligados (./nav-recursos.ts), no mesmo lugar: à vista também na barra compacta.
+    const recursos = el("span", "nav-recursos");
     const ext = el("button", "mini-btn nav-ext-btn", "🧩"); ext.type = "button"; ext.title = "Gerenciar extensões";
     const open = el("button", "mini-btn", "↗"); open.type = "button"; open.title = "Abrir esta página no navegador do Mac";
     const menu = el("div", "nav-menu"); menu.hidden = true;
@@ -693,7 +703,7 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     mais.addEventListener("click", () => { const aberta = bar.classList.toggle("aberta"); mais.setAttribute("aria-expanded", String(aberta)); mais.classList.toggle("on", aberta); });
     const quebra = el("div", "nav-quebra");
     for (const b of [star, wa, actions, ext, open]) b.classList.add("nav-secundario");
-    bar.append(back, fwd, reload, urlEl, loading, midia, mais, agent, quebra, star, wa, actions, ext, open, menu, popup);
+    bar.append(back, fwd, reload, urlEl, loading, midia, recursos, mais, agent, quebra, star, wa, actions, ext, open, menu, popup);
     new ResizeObserver(() => {
       const compacta = barraCompacta(bar.clientWidth);
       bar.classList.toggle("compacta", compacta);
@@ -752,6 +762,15 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     urlEl.addEventListener("focus", () => urlEl.select());
     ext.addEventListener("click", () => { const abrir = menu.hidden || navMenuModo !== "ext"; navMenuModo = "ext"; menu.hidden = !abrir; if (abrir) paintNavMenu(); });
     midia.addEventListener("click", () => { const abrir = menu.hidden || navMenuModo !== "midia"; navMenuModo = "midia"; menu.hidden = !abrir; if (abrir) paintNavMenu(); });
+    const menuCom = (conteudo: HTMLElement): boolean => !menu.hidden && navMenuModo === "recurso" && navMenuRecurso === conteudo;
+    ligarBarra({
+      colocar: (b) => { recursos.append(b); },
+      abrirMenu: (conteudo) => { navMenuModo = "recurso"; navMenuRecurso = conteudo; menu.replaceChildren(conteudo); menu.hidden = false; },
+      fecharMenu: (conteudo) => { if (menuCom(conteudo)) menu.hidden = true; },
+      menuCom,
+      abaAtiva: () => { const c = navCurrent(); if (c === null) return null; try { return c.wv.getWebContentsId(); } catch { return null; } }, // aba ainda não anexada
+      nota: (texto) => { note.hidden = false; note.textContent = texto; },
+    });
     open.addEventListener("click", () => { const c = navCurrent(); if (c !== null && /^https?:/.test(c.url)) void window.meuBot.openExternal(c.url); });
     box.addEventListener("mousedown", () => { menu.hidden = true; navClosePopup(); });
     // Clique dentro de uma página (webview) foca o elemento, mas o mousedown não sobe: o foco fecha menu e popup.
@@ -1051,7 +1070,8 @@ export function disposeNav(): void {
   for (const t of navTabs) t.wv.remove();
   navTabs = []; navActive = null;
   navPage.panel.remove();
-  navPage = null; navEls = null;
+  navPage = null; navEls = null; navMenuRecurso = null;
+  desligarBarra();
   paintNavCount();
 }
 /* Câmera/microfone de um site (como o Brave): balão embaixo da barra do Navegador com as três respostas. */

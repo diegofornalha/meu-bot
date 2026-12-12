@@ -29,6 +29,7 @@ import { startTermApi } from "./terminal/term-api";
 import { startControleRemoto, stopControleRemoto } from "./controle-remoto/controle-remoto";
 import { limparSessaoAntiga, pararInspector } from "./inspector/inspector";
 import { ativarExtensao, encerrarExtensao } from "./extensao/extensao";
+import { encerrarRecursos, iniciarRecursos } from "./recursos/recursos";
 import { getBackendPort, getControleRemoto, guardarAntesDeVoltar } from "./app/settings";
 import { installAppMenu, refreshAppMenu } from "./app/menu";
 import { changeWindowZoom } from "./app/zoom";
@@ -194,6 +195,8 @@ app.whenReady().then(() => {
   if (caps().inspector) limparSessaoAntiga(); // execução anterior que caiu: a chave do MCP não fica no disco
   // Página própria de um app derivado: ativa antes de qualquer janela abrir (só quando a ficha tem `extensao`; não lança).
   ativarExtensao();
+  // Recursos do app (docs/guia/recursos.md): os que o pacote leva e a pessoa ligou; como a extensão, não lançam.
+  iniciarRecursos();
   if (controle && getControleRemoto().ligado) void startControleRemoto().catch((e: unknown) => { log(`[mcp] não subiu: ${e instanceof Error ? e.message : String(e)}`); });
   onBackOnline(() => {
     markSuspect(); void revalidate();
@@ -275,7 +278,7 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-const encerrar = (): void => { encerrarSuporteRemoto(); ponteEncerrar(); pararWsl(); pararInspector(); encerrarExtensao(); stopControleRemoto(); disposeNet(); disposeUpdater(); disposeQuickEntry(); disposeWindows(); closeTunnel(); };
+const encerrar = (): void => { encerrarSuporteRemoto(); ponteEncerrar(); pararWsl(); pararInspector(); encerrarExtensao(); encerrarRecursos(); stopControleRemoto(); disposeNet(); disposeUpdater(); disposeQuickEntry(); disposeWindows(); closeTunnel(); };
 app.on("will-quit", () => { encerrar(); applyStagedOnQuit(); });
 // A fumaça sai por app.exit (sem will-quit): a mesma limpeza, menos aplicar a atualização preparada.
 aoConcluirFumaca(encerrar);

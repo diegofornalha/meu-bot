@@ -9,6 +9,7 @@ import type { AbaFixa, BackendModel, NavService, NavWorkspace, NavWorkspaces, Th
 import { parseAccelerator } from "./accelerator";
 import { isZoomLevel } from "./zoom-core";
 import { isPortaMcp, isToken } from "../controle-remoto/controle-remoto-core";
+import { ID_DE_RECURSO_RE } from "../recursos/recursos-core";
 
 /**
  * Modelo gravado: vale qualquer nome de provedor bem formado. Aqui não há máquina para perguntar o que ela tem; o
@@ -71,6 +72,8 @@ export interface SettingsFile {
   corretorOrtografico: boolean;
   /** A notificação toca o som do sistema; desligado, ela só aparece (silent). */
   notificacaoSom: boolean;
+  /** Recursos do app (docs/guia/recursos.md) que a pessoa ligou em Configurações › Recursos, pelo id. Nascem desligados. */
+  recursosLigados: string[];
   /** Recursos avançados à vista (versão na barra, modelo na aba, linha de uso). Nasce desligado; quem já tinha o app antes da chave é ligado na leitura (settings.ts). */
   recursosAvancados: boolean;
   /** Aceleração por hardware do Chromium. Desligar ajuda em Mac com vídeo problemático; custa fluidez. */
@@ -184,7 +187,7 @@ export const defaultSettings = (): SettingsFile => ({
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
   quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao",
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
-  mcpLigado: false, mcpExecucao: true, mcpPorta: null, mcpToken: "", modulosRepo: "",
+  mcpLigado: false, mcpExecucao: true, mcpPorta: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
 });
 
 /** Aceita qualquer JSON (inclusive o formato v2 com `sshHost`) e devolve um SettingsFile válido. */
@@ -230,6 +233,7 @@ export function normalizeSettings(input: unknown): SettingsFile {
     corretorOrtografico: typeof p["corretorOrtografico"] === "boolean" ? p["corretorOrtografico"] : true,
     notificacaoSom: typeof p["notificacaoSom"] === "boolean" ? p["notificacaoSom"] : true,
     recursosAvancados: p["recursosAvancados"] === true,
+    recursosLigados: Array.isArray(p["recursosLigados"]) ? [...new Set((p["recursosLigados"] as unknown[]).filter((id): id is string => typeof id === "string" && ID_DE_RECURSO_RE.test(id)))] : [],
     aceleracaoHardware: typeof p["aceleracaoHardware"] === "boolean" ? p["aceleracaoHardware"] : true,
     depuracao: p["depuracao"] === true ? true : p["depuracao"] === false ? false : null,
     instagramavel: p["instagramavel"] === true,

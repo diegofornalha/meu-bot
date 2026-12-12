@@ -451,6 +451,13 @@
         <p><button type="button" id="notificacao-testar" class="btn btn-ghost btn-small">Testar</button> <span class="hint" id="notificacao-teste-linha" role="status"></span></p>
       </details>
 
+      <!-- Recursos do app (docs/guia/recursos.md): um interruptor por recurso que este app leva; vêm desligados e valem
+           na hora. Escondido no app que não leva nenhum. A lista é pintada por recursos/recursos-config.ts. -->
+      <details class="group" data-group="recursos" id="recursos-app-group" hidden>
+        <summary>Recursos <span class="sum-hint">funções a mais, para ligar se você quiser</span></summary>
+        <div id="recursos-app-lista"></div>
+      </details>
+
       <!-- Avançado: o que só interessa a quem dá suporte ou programa. A aceleração só vale ao reabrir o app. -->
       <details class="group" data-group="avancado">
         <summary>Avançado <span class="sum-hint">para quem dá suporte ou programa</span></summary>

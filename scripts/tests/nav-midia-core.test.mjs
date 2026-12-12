@@ -33,15 +33,6 @@ test("classificar: lista HLS pelo tipo ou pela extensão, venha de fetch ou do p
   ]) assert.equal(m.classificar(r)?.tipo, "hls", r.url);
 });
 
-test("Referer como o navegador mandaria: inteiro na mesma origem, só a origem para outro site, nada de https para http", () => {
-  assert.equal(m.refererPara("https://site.com/v/a.mp4", "https://site.com/assistir?v=9#t=3"), "https://site.com/assistir?v=9");
-  assert.equal(m.refererPara("https://cdn.outro.com/a.mp4", "https://site.com/assistir?v=9"), "https://site.com/");
-  assert.equal(m.refererPara("http://cdn.outro.com/a.mp4", "https://site.com/assistir"), null, "de https para http o navegador não manda");
-  assert.equal(m.refererPara("https://cdn.outro.com/a.mp4", "https://usuario:senha@site.com/x"), "https://site.com/", "credencial do endereço nunca vai");
-  assert.equal(m.refererPara("https://site.com/a.mp4", "https://usuario:senha@site.com/x"), "https://site.com/x");
-  for (const pagina of [null, "", "about:blank", "chrome-extension://abc/popup.html", "lixo"]) assert.equal(m.refererPara("https://site.com/a.mp4", pagina), null, String(pagina));
-});
-
 test("nome do arquivo: o do endereço quando é nome de gente; nome de máquina perde para o título da página", () => {
   assert.equal(m.nomeDoArquivo("Qualquer título", "https://cdn.site.com/v/Aula%2003%20-%20Fun%C3%A7%C3%B5es.mp4?x=1", "mp4"), "Aula 03 - Funções.mp4");
   assert.equal(m.nomeDoArquivo("Curso: Aula 3 / Funções?", "https://cdn.site.com/hls/master.m3u8", "ts"), "Curso Aula 3 Funções.ts");

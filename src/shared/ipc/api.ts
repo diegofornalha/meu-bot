@@ -15,6 +15,7 @@ import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca
 import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
 import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavMidia, NavWhatsappInfo, NavWorkspaces } from "./navegador";
+import type { RecursoEvento, RecursoInfo } from "./recurso";
 import type { MotorNovoUsuario, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
 import type { TypingChoice, WaMarkPatch, WhatsappAlvo, WhatsappArchive, WhatsappChat, WhatsappEvent, WhatsappGroupAgent, WhatsappGroupArchive, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappGroups, WhatsappMenuAction, WhatsappAgente, WhatsappReplyChoice, WhatsappStatus, WhatsappSugestaoPedido, WhatsappSugestoes, WhatsappThreadMessage } from "./whatsapp";
 
@@ -131,6 +132,10 @@ export interface MainEvents {
   "browser:workspaces": NavWorkspaces;
   /** Navegador: a mídia que uma aba carregou mudou (apareceu, sumiu ao navegar, ou o download dela andou). */
   "browser:midia": { wcId: number; itens: NavMidia[] };
+  /** A lista dos recursos mudou (alguém ligou ou desligou um): a janela monta ou desmonta a página dele. */
+  "recursos:mudou": RecursoInfo[];
+  /** O `publicar` de um recurso, para as janelas da máquina. */
+  "recurso:evento": RecursoEvento;
   /** Zoom da janela mudou (atalho, menu Visualizar, paleta, Configurações ou outra janela); vale para todas. */
   "window:zoom-changed": ZoomState;
   /** Conta Google deste Mac conectou/desconectou: a página Conta Google relê o estado. */
@@ -429,6 +434,12 @@ export interface MeuBotClientApi {
    * (src/main/extensao). É o único caminho da página até lá; sem extensão no app, ou com nome desconhecido, recusa.
    */
   extInvocar(nome: string, payload: unknown): Promise<unknown>;
+  /** Recursos que este app leva (docs/guia/recursos.md), com o interruptor de cada um; as mudanças chegam por `recursos:mudou`. */
+  recursosLista(): Promise<RecursoInfo[]>;
+  /** Liga ou desliga um recurso; vale na hora, em todas as janelas. Devolve a lista nova. */
+  recursoLigar(id: string, ligado: boolean): Promise<RecursoInfo[]>;
+  /** Chama um canal que o código de um recurso registrou (o `invocar` da página dele). */
+  recursoInvocar(recurso: string, nome: string, payload: unknown): Promise<unknown>;
   /** Resposta ao balão de câmera/microfone de um site do Navegador. */
   browserPermissao(id: string, decisao: "sempre" | "agora" | "nunca"): Promise<void>;
   /** Esquece as permissões de câmera/microfone dadas aos sites (uma origem ou todas) nesta máquina. */

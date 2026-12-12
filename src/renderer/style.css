@@ -1029,6 +1029,11 @@ body.simples:not(.admin-mode) .mode-item.off:not([data-modo="ollama-local"]) { d
 /* Mídia da página (⬇): uma linha por vídeo ou áudio; o nome corta com reticências e o botão não encolhe (cabe em 360 px). */
 .nav-bar .nav-midia { white-space: nowrap; color: var(--fg); flex: none; }
 .nav-bar .nav-midia.on { box-shadow: 0 0 0 1px var(--accent) inset; }
+/* Botões que os recursos do app põem na barra (nav-recursos.ts): o span não ocupa lugar, os botões são itens da barra. */
+.nav-bar .nav-recursos { display: contents; }
+.nav-bar .nav-recurso { white-space: nowrap; color: var(--fg); flex: none; }
+.nav-bar .nav-recurso.on { box-shadow: 0 0 0 1px var(--accent) inset; }
+.nav-menu .nav-recurso-menu { display: flex; flex-direction: column; gap: 8px; }
 .nav-menu .nav-midia-lista { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
 .nav-menu .nav-midia-item { display: flex; align-items: center; gap: 8px; }
 .nav-menu .nav-midia-item .btn { flex: none; }

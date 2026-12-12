@@ -70,6 +70,8 @@ export const CLIENT_CHANNELS = [
   "browser:open", "browser:midia-lista", "browser:midia-baixar", "browser:midia-cancelar", "browser:midia-mostrar", "browser:permissao", "browser:permissoes-esquecer", "browser:agent-whatsapp", "browser:extensions", "browser:remove-extension", "browser:request-pro", "plano:avisar-pagamento", "plano:usar-da-conta", "plano:conferir-device", "plano:tirar-da-conta", "computador:status", "computador:acordar", "computador:instalar", "computador:url", "inspector:abrir", "browser:agent", "browser:active", "browser:favorite-add", "browser:favorite-remove", "browser:workspaces-set",
   // página própria de um app derivado: um canal só, genérico; o despacho por nome é do main (src/main/extensao)
   "ext:invoke",
+  // recursos do app (docs/guia/recursos.md): a lista com o interruptor de cada um, e um canal só para as páginas deles
+  "recursos:lista", "recursos:ligar", "recurso:invoke",
   "tailscale:disable-check", "tailscale:restore",
   // tutorial 7: objetivo do WhatsApp (objetivo.json, skill no workspace do OpenClaw, trava do nível)
   "objective:info", "objective:set", "objective:save", "objective:reset",
