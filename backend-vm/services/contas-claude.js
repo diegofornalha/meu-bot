@@ -200,23 +200,36 @@ function abrir(opts = {}) {
     // A global não mora no registro: existe enquanto o arquivo do admin existe, sempre primeira e sempre ativa.
     const g = lerGlobal();
     if (g !== null) contas.unshift({ id: 'global', rotulo: 'Claude Code Global', home: null, ordem: 0, ativa: true, criadaEm: agora(), email: null, global: true });
-    numerar(contas);
-    reg = { contas, limiares: sanearLimiares(raw.limiares) };
+    const ultimoNumero = numerar(contas, raw.ultimoNumero);
+    reg = { contas, limiares: sanearLimiares(raw.limiares), ultimoNumero };
     const u = readJson(USO) || {};
     uso = {};
     for (const [id, v] of Object.entries(u)) if (ID_RE.test(id) && contas.some((c) => c.id === id)) uso[id] = sanearUso(v);
     carimbar();
   }
   /**
-   * O número fixo de cada conta ("Conta 3"): dado uma vez e nunca reaproveitado enquanto a conta existe, para o nome
-   * não mudar quando outra sai. Conta de antes disto recebe o seu pela posição que tinha; conta repetida perde o dela.
+   * O número fixo de cada conta ("Conta 3"): dado uma vez e não reaproveitado, nem depois que a conta sai, para o nome
+   * nunca passar a apontar para outra conta. O registro guarda o maior já dado (`ultimoNumero`); registro de antes disto
+   * parte do maior que ainda existe. Conta sem número recebe o seu pela posição que tinha; conta repetida perde o dela.
+   * Devolve o maior número já dado.
    */
-  function numerar(contas) {
+  function numerar(contas, ultimoGravado) {
     const proprias = contas.filter((c) => !c.global);
-    const vistos = new Set();
-    for (const c of proprias) { if (c.numero !== undefined && vistos.has(c.numero)) delete c.numero; else if (c.numero !== undefined) vistos.add(c.numero); }
-    let n = proprias.reduce((m, c) => Math.max(m, c.numero || 0), 0);
-    for (const c of [...proprias].sort((a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id))) if (c.numero === undefined) c.numero = ++n;
+    const usados = new Set();
+    for (const c of proprias) { if (c.numero !== undefined && usados.has(c.numero)) delete c.numero; else if (c.numero !== undefined) usados.add(c.numero); }
+    const gravado = num(ultimoGravado);
+    let ultimo = Math.max(gravado !== null && Number.isInteger(gravado) && gravado >= 1 && gravado <= MAX_NUMERO ? gravado : 0, ...usados);
+    for (const c of [...proprias].sort((a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id))) {
+      if (c.numero !== undefined) continue;
+      c.numero = proximoNumero(usados, ultimo); usados.add(c.numero); ultimo = Math.max(ultimo, c.numero);
+    }
+    return ultimo;
+  }
+  /** O próximo número a dar: um acima do maior já dado. Só no teto (MAX_NUMERO) volta ao menor que está livre. */
+  function proximoNumero(usados, ultimo) {
+    if (ultimo < MAX_NUMERO) return ultimo + 1;
+    for (let n = 1; n <= MAX_NUMERO; n++) if (!usados.has(n)) return n;
+    return MAX_NUMERO;
   }
   function sanearConta(c) {
     if (!c || typeof c !== 'object' || !ID_RE.test(String(c.id))) return null;
@@ -240,7 +253,7 @@ function abrir(opts = {}) {
     const visto = num(u.vistoEm); if (visto !== null && visto > 0) out.vistoEm = Math.floor(visto);
     return out;
   }
-  const salvarReg = () => { writeJson(REGISTRO, { versao: 1, limiares: reg.limiares, contas: reg.contas.filter((c) => !c.global) }); carimbar(); };
+  const salvarReg = () => { writeJson(REGISTRO, { versao: 1, limiares: reg.limiares, ultimoNumero: reg.ultimoNumero, contas: reg.contas.filter((c) => !c.global) }); carimbar(); };
   /**
    * Grava o uso por conta mesclando com o que está no disco (read-modify-write): outro processo pode ter marcado
    * outra conta nesse meio tempo, e sobrescrever o arquivo inteiro apagaria isso. O que está na memória vence para
@@ -422,7 +435,8 @@ function abrir(opts = {}) {
     provisionar(home);
     const ordem = reg.contas.filter((c) => c.id !== 'padrao').reduce((m, c) => Math.max(m, c.ordem), 0) + 1;
     const nome = String(rotulo || '').trim().slice(0, 60) || `Claude · conta ${ordem}`;
-    const c = { id, rotulo: nome, home, ordem, ativa: true, criadaEm: agora(), email: null, numero: reg.contas.reduce((m, o) => Math.max(m, o.numero || 0), 0) + 1 };
+    const c = { id, rotulo: nome, home, ordem, ativa: true, criadaEm: agora(), email: null, numero: proximoNumero(new Set(reg.contas.map((o) => o.numero)), reg.ultimoNumero) };
+    reg.ultimoNumero = Math.max(reg.ultimoNumero, c.numero);
     reg.contas.push(c); salvarReg();
     log(`conta ${id} criada (${nome}) em ${home}`);
     return c;
@@ -550,4 +564,4 @@ function analisarErroGlobal(texto, agoraMs = Date.now()) {
   return { tipo: 'limite', resets: Math.floor(d.getTime() / 1000) };
 }
 
-module.exports = { abrir, lerRodizio, ROTA_RODIZIO, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, MARGEM_FOLGA, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };
+module.exports = { abrir, lerRodizio, ROTA_RODIZIO, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, MARGEM_FOLGA, MAX_NUMERO, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };

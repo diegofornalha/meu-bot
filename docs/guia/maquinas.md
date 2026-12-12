@@ -403,7 +403,8 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
   e nas contas de cada usuário. A conta que vinha respondendo a um usuário fica enquanto estiver boa e a melhor não
   tiver ao menos 10 pontos a menos de uso (`MARGEM_FOLGA`, `preferir` em `escolher`): o cache da conversa na
   Anthropic é por conta, e trocar a cada pedido faria cada mensagem pesar inteira no limite. O número de cada conta
-  (`numero` no registro) é dado na criação e não muda quando outra sai.
+  (`numero` no registro) é dado na criação, não muda quando outra sai e não é reaproveitado: o registro guarda o
+  maior já dado (`ultimoNumero`).
 - **O rodízio visto pelo usuário (12 dez):**
   - As contas do root são do admin. O usuário vê cada uma pelo número fixo dela ("Conta 1", "Conta 2"), com o uso da
     sessão e da semana, o estado (pronta, em uso, quase no limite, no limite e quando volta, fora do rodízio) e qual

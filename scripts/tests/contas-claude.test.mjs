@@ -174,6 +174,43 @@ test("número fixo: cada conta recebe o seu uma vez, e ele não muda quando outr
   } finally { rmSync(a.home, { recursive: true, force: true }); }
 });
 
+test("número fixo: o da conta que saiu não volta, nem quando ela era a de número mais alto", () => {
+  const a = ambiente();
+  try {
+    const abrir = () => contasClaude.abrir({ base: path.join(a.home, ".local", "share", "meu-bot"), claudeHome: a.claudeHome, claudeJson: path.join(a.home, ".claude.json"), agora: a.agoraS, temCredencial: () => false });
+    const b = a.reg.criar("B"); const c = a.reg.criar("C");
+    assert.equal(c.numero, 3);
+    a.reg.remover(c.id);
+    const d = a.reg.criar("D");
+    assert.equal(d.numero, 4, "a Conta 3 saiu: quem entra é a Conta 4, não outra Conta 3");
+    a.reg.remover(d.id);
+    // O maior número já dado mora no registro: outro processo continua de onde este parou.
+    assert.equal(JSON.parse(readFileSync(a.reg.REGISTRO, "utf8")).ultimoNumero, 4);
+    assert.equal(abrir().criar("E").numero, 5);
+    assert.equal(a.reg.listar().contas.find((x) => x.id === b.id).numero, 2);
+  } finally { rmSync(a.home, { recursive: true, force: true }); }
+});
+
+test("número fixo: no teto, a conta nova pega o menor número livre em vez de passar de 999", () => {
+  const a = ambiente();
+  try {
+    const base = path.join(a.home, ".local", "share", "meu-bot");
+    mkdirSync(path.join(base, "contas-claude", "c-aaaaaaaa", "home"), { recursive: true });
+    writeFileSync(a.reg.REGISTRO, JSON.stringify({ versao: 1, ultimoNumero: contasClaude.MAX_NUMERO, contas: [
+      { id: "padrao", rotulo: "Login padrão", home: null, ordem: 1000, ativa: true, numero: 1 },
+      { id: "c-aaaaaaaa", rotulo: "A", home: path.join(base, "contas-claude", "c-aaaaaaaa", "home"), ordem: 1, ativa: true, numero: contasClaude.MAX_NUMERO },
+    ] }));
+    const reg = contasClaude.abrir({ base, claudeHome: a.claudeHome, claudeJson: path.join(a.home, ".claude.json"), agora: a.agoraS, temCredencial: () => false });
+    const nova = reg.criar("B");
+    assert.equal(nova.numero, 2);
+    assert.deepEqual(reg.listar().contas.map((x) => x.numero).sort((x, y) => x - y), [1, 2, contasClaude.MAX_NUMERO], "nenhum número passa do teto nem se repete");
+    // Contador gravado fora da régua não vale: parte do maior que existe.
+    writeFileSync(reg.REGISTRO, JSON.stringify({ versao: 1, ultimoNumero: 5000, contas: [{ id: "padrao", rotulo: "Login padrão", home: null, ordem: 1000, ativa: true, numero: 7 }] }));
+    const outro = contasClaude.abrir({ base, claudeHome: a.claudeHome, claudeJson: path.join(a.home, ".claude.json"), agora: a.agoraS, temCredencial: () => false });
+    assert.equal(outro.criar("C").numero, 8);
+  } finally { rmSync(a.home, { recursive: true, force: true }); }
+});
+
 test("número fixo: registro de antes (sem número) recebe pela posição que tinha, com a base por último", () => {
   const a = ambiente();
   try {
