@@ -1,4 +1,4 @@
-import type { BrowserExtensionInfo, NavFavorito, NavWorkspaces, DonoInfo, NavWorkspace, NavService, NavWhatsappInfo } from "../../shared/ipc";
+import type { BrowserExtensionInfo, NavFavorito, NavMidia, NavWorkspaces, DonoInfo, NavWorkspace, NavService, NavWhatsappInfo } from "../../shared/ipc";
 import { el, byId as $ } from "../lib/dom.js";
 import { favLabel, favOf, favTitleFor } from "../lib/favoritos.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
@@ -11,6 +11,7 @@ import { contagemNavegador, etiquetaPro } from "../lib/casca.js";
 import { type RecortesPref, parseRecortesPref, recortesPara, recorteOculto, type Recorte, recorteTitulo } from "../lib/recortes.js";
 import { NAV_ZOOM_STEPS, caberAuto, larguraMinima, zoomParaCaber } from "../lib/nav-caber-core.js";
 import { barraCompacta } from "../lib/nav-barra-core.js";
+import { acaoDaMidia, dicaDoBotao, linhaDaMidia, midiaEmCurso, progressoDaMidia, rotuloDoBotao } from "../lib/nav-midia-view.js";
 import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
@@ -36,7 +37,7 @@ let navSeq = 0;
 export let navPartition: string | null = null;
 export let navExtensions: BrowserExtensionInfo[] = [];
 export let navAccess: ProAccess | null = null;
-let navEls: { rail: HTMLElement; favs: HTMLElement; star: HTMLButtonElement; tabs: HTMLElement; url: HTMLInputElement; back: HTMLButtonElement; fwd: HTMLButtonElement; reload: HTMLButtonElement; loading: HTMLElement; box: HTMLElement; block: HTMLElement; note: HTMLElement; menu: HTMLElement; bar: HTMLElement; agent: HTMLButtonElement; wa: HTMLButtonElement; actions: HTMLElement; popup: HTMLElement } | null = null;
+let navEls: { rail: HTMLElement; favs: HTMLElement; star: HTMLButtonElement; tabs: HTMLElement; url: HTMLInputElement; back: HTMLButtonElement; fwd: HTMLButtonElement; reload: HTMLButtonElement; loading: HTMLElement; box: HTMLElement; block: HTMLElement; note: HTMLElement; menu: HTMLElement; bar: HTMLElement; agent: HTMLButtonElement; wa: HTMLButtonElement; midia: HTMLButtonElement; actions: HTMLElement; popup: HTMLElement } | null = null;
 let navPopupFor: string | null = null;
 /** Barra de favoritos (lista por máquina, do main); mostrar/ocultar é escolha do app (Cmd+Shift+F). */
 let navFavs: NavFavorito[] = [];
@@ -269,8 +270,8 @@ function navClosePopup(): void {
 let navAgentBusy = false;
 /** O agente do WhatsApp também pode usar o Navegador (null = ainda não lido nesta janela). */
 let navWa: NavWhatsappInfo | null = null;
-/** O que o menu da barra mostra: as extensões (🧩) ou quem pode usar o Navegador pelo WhatsApp (📱, só onde a lista é do app). */
-let navMenuModo: "ext" | "wa" = "ext";
+/** O que o menu da barra mostra: as extensões (🧩), quem pode usar o Navegador pelo WhatsApp (📱, só onde a lista é do app) ou a mídia da página (⬇). */
+let navMenuModo: "ext" | "wa" | "midia" = "ext";
 let navWaBusy = false;
 /** Ligado por padrão: ao abrir o Navegador, liga sozinho; quem desligar de propósito fica desligado (lembrado por máquina). */
 const navWaOffKey = (): string => `navWaDesligado:${ctx.windowHost}`;
@@ -321,6 +322,70 @@ function paintNavWaMenu(): void {
   const liga = el("button", w.on ? "btn btn-small" : "btn btn-primary btn-small", navWaBusy ? "gravando na máquina…" : w.on ? "Desligar" : "Ligar"); liga.type = "button"; liga.disabled = navWaBusy;
   liga.addEventListener("click", () => setNavWa(!w.on, w.liberados.length > 0 ? w.liberados : undefined));
   m.append(liga);
+}
+/**
+ * Mídia que cada aba carregou (wcId → lista, vinda do main): o vídeo ou o áudio que o player da página pediu, ou uma
+ * transmissão HLS. O ⬇ da barra só existe quando a aba ativa tem alguma; o clique abre a lista, e cada linha baixa
+ * para a pasta Downloads deste Mac, mostra o andamento e, no fim, o arquivo no Finder.
+ */
+let navMidia: Record<number, NavMidia[]> = {};
+function navMidiaAtual(): { wcId: number; itens: NavMidia[] } | null {
+  const c = navCurrent(); if (c === null) return null;
+  try { const wcId = c.wv.getWebContentsId(); return { wcId, itens: navMidia[wcId] ?? [] }; } catch { return null; } // aba ainda não anexada
+}
+function paintNavMidia(): void {
+  if (navEls === null) return;
+  const e = navEls, itens = navMidiaAtual()?.itens ?? [];
+  e.midia.hidden = itens.length === 0;
+  e.midia.textContent = rotuloDoBotao(itens);
+  e.midia.classList.toggle("on", itens.some(midiaEmCurso));
+  e.midia.title = itens.length === 0 ? "" : dicaDoBotao(itens);
+  if (navMenuModo !== "midia" || e.menu.hidden) return;
+  if (itens.length === 0) e.menu.hidden = true; else paintNavMidiaMenu();
+}
+function paintNavMidiaMenu(): void {
+  if (navEls === null) return;
+  const m = navEls.menu, atual = navMidiaAtual();
+  if (atual === null || atual.itens.length === 0) { m.replaceChildren(); m.hidden = true; return; }
+  // O andamento chega várias vezes por segundo: com as mesmas linhas e os mesmos botões, só o texto e a barra mudam.
+  // Refazer o menu trocaria o botão debaixo do ponteiro e um clique em "Cancelar" podia se perder.
+  const assinatura = `${atual.wcId}|${atual.itens.map((i) => `${i.id}:${i.nome}:${acaoDaMidia(i)?.rotulo ?? "-"}:${progressoDaMidia(i) === null ? 0 : 1}`).join("|")}`;
+  const linhas = m.querySelectorAll<HTMLElement>(".nav-midia-item");
+  if (m.dataset["midia"] === assinatura && linhas.length === atual.itens.length) {
+    atual.itens.forEach((i, n) => {
+      const det = linhas[n]!.querySelector<HTMLElement>(".nav-midia-det"), feito = linhas[n]!.querySelector<HTMLElement>(".nav-midia-barra > span"), pct = progressoDaMidia(i);
+      if (det !== null) { det.textContent = linhaDaMidia(i); det.classList.toggle("bad", i.baixa?.estado === "erro"); }
+      if (feito !== null && pct !== null) feito.style.width = `${pct}%`;
+    });
+    return;
+  }
+  m.replaceChildren();
+  m.dataset["midia"] = assinatura;
+  m.append(el("p", "hint strong-hint", "Vídeo e áudio desta página"));
+  const falhou = (err: unknown): void => { if (navEls !== null) { navEls.note.hidden = false; navEls.note.textContent = `Download: ${ipcErrorText(err)}`; } };
+  const lista = el("div", "nav-midia-lista");
+  for (const i of atual.itens) {
+    const row = el("div", "nav-midia-item");
+    const texto = el("div", "nav-midia-texto");
+    const nome = el("span", "nav-midia-nome", i.nome); nome.title = i.nome;
+    texto.append(nome, el("span", `hint nav-midia-det${i.baixa?.estado === "erro" ? " bad" : ""}`, linhaDaMidia(i)));
+    const pct = progressoDaMidia(i);
+    if (pct !== null) { const barra = el("div", "nav-midia-barra"); const feito = el("span", ""); feito.style.width = `${pct}%`; barra.append(feito); texto.append(barra); }
+    row.append(texto);
+    const a = acaoDaMidia(i);
+    if (a !== null) {
+      const b = el("button", a.acao === "baixar" ? "btn btn-primary btn-small" : "btn btn-ghost btn-small", a.rotulo); b.type = "button";
+      b.title = a.acao === "mostrar" ? "Mostrar o arquivo no Finder" : a.acao === "cancelar" ? "Parar este download" : "Baixar para a pasta Downloads";
+      b.addEventListener("click", () => {
+        b.disabled = true;
+        const p = a.acao === "baixar" ? window.meuBot.browserMidiaBaixar(atual.wcId, i.id) : a.acao === "cancelar" ? window.meuBot.browserMidiaCancelar(atual.wcId, i.id) : window.meuBot.browserMidiaMostrar(atual.wcId, i.id);
+        void p.catch(falhou).finally(() => { b.disabled = false; });
+      });
+      row.append(b);
+    }
+    lista.append(row);
+  }
+  m.append(lista, el("p", "hint", "Vai para a pasta Downloads deste Mac, com o seu login no site. Vídeo protegido por DRM e transmissão ao vivo não são baixados."));
 }
 const NAV_HOME = "https://www.google.com";
 /** Página inicial: com o CRM próprio liberado nesta máquina, o Gmail (onde o CRM mora); senão o Google. */
@@ -440,6 +505,7 @@ function navClose(id: string): void {
   const i = navTabs.findIndex((t) => t.id === id);
   if (i < 0) return;
   const [t] = navTabs.splice(i, 1);
+  try { delete navMidia[t!.wv.getWebContentsId()]; } catch { /* aba que nem chegou a anexar */ }
   t!.wv.remove();
   if (navLado === id) { navLado = null; navAplicarLado(); }
   if (navActive === id) { const next = navTabs[Math.min(i, navTabs.length - 1)]; if (next !== undefined) navSelect(next.id); else { navActive = null; paintNav(); } }
@@ -521,6 +587,7 @@ export function paintNav(): void {
   paintNavStar();
   paintNavPin();
   paintNavZoom();
+  paintNavMidia();
   e.back.disabled = cur === null || !navPode(() => cur.wv.canGoBack());
   e.fwd.disabled = cur === null || !navPode(() => cur.wv.canGoForward());
   e.loading.hidden = cur === null || !cur.loading;
@@ -559,6 +626,7 @@ export function paintNavCount(): void {
 function paintNavMenu(): void {
   if (navEls === null) return;
   if (navMenuModo === "wa") { paintNavWaMenu(); return; }
+  if (navMenuModo === "midia") { paintNavMidiaMenu(); return; }
   const m = navEls.menu;
   m.replaceChildren();
   const ws = el("button", "btn btn-primary btn-small", "Abrir a Chrome Web Store"); ws.type = "button";
@@ -600,6 +668,8 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     const reload = el("button", "mini-btn", "↻"); reload.type = "button"; reload.title = "Recarregar";
     const urlEl = document.createElement("input"); urlEl.type = "text"; urlEl.className = "nav-url"; urlEl.placeholder = "endereço ou busca (Cmd+L)"; urlEl.autocomplete = "off"; urlEl.spellcheck = false;
     const loading = el("span", "nav-loading"); loading.hidden = true;
+    // ⬇ só aparece quando a página da aba ativa carregou vídeo ou áudio; fica à vista também na barra compacta.
+    const midia = el("button", "mini-btn nav-midia", "⬇"); midia.type = "button"; midia.hidden = true;
     const ext = el("button", "mini-btn nav-ext-btn", "🧩"); ext.type = "button"; ext.title = "Gerenciar extensões";
     const open = el("button", "mini-btn", "↗"); open.type = "button"; open.title = "Abrir esta página no navegador do Mac";
     const menu = el("div", "nav-menu"); menu.hidden = true;
@@ -623,7 +693,7 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     mais.addEventListener("click", () => { const aberta = bar.classList.toggle("aberta"); mais.setAttribute("aria-expanded", String(aberta)); mais.classList.toggle("on", aberta); });
     const quebra = el("div", "nav-quebra");
     for (const b of [star, wa, actions, ext, open]) b.classList.add("nav-secundario");
-    bar.append(back, fwd, reload, urlEl, loading, mais, agent, quebra, star, wa, actions, ext, open, menu, popup);
+    bar.append(back, fwd, reload, urlEl, loading, midia, mais, agent, quebra, star, wa, actions, ext, open, menu, popup);
     new ResizeObserver(() => {
       const compacta = barraCompacta(bar.clientWidth);
       bar.classList.toggle("compacta", compacta);
@@ -670,7 +740,7 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
       const z = navZoomFor(c); if (Math.abs(z - 1) > 0.001) navZoomStep(0); else { navZoomStep(-1); navZoomStep(-1); navZoomStep(-1); }
     });
     pin.insertAdjacentElement("afterend", zoom);
-    navEls = { rail, favs, star, tabs: tabsEl2, url: urlEl, back, fwd, reload, loading, box, block, note, menu, bar, agent, wa, actions, popup };
+    navEls = { rail, favs, star, tabs: tabsEl2, url: urlEl, back, fwd, reload, loading, box, block, note, menu, bar, agent, wa, midia, actions, popup };
     back.addEventListener("click", () => navCurrent()?.wv.goBack());
     fwd.addEventListener("click", () => navCurrent()?.wv.goForward());
     reload.addEventListener("click", () => { const c = navCurrent(); if (c === null) return; if (c.loading) c.wv.stop(); else c.wv.reload(); });
@@ -681,6 +751,7 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     });
     urlEl.addEventListener("focus", () => urlEl.select());
     ext.addEventListener("click", () => { const abrir = menu.hidden || navMenuModo !== "ext"; navMenuModo = "ext"; menu.hidden = !abrir; if (abrir) paintNavMenu(); });
+    midia.addEventListener("click", () => { const abrir = menu.hidden || navMenuModo !== "midia"; navMenuModo = "midia"; menu.hidden = !abrir; if (abrir) paintNavMenu(); });
     open.addEventListener("click", () => { const c = navCurrent(); if (c !== null && /^https?:/.test(c.url)) void window.meuBot.openExternal(c.url); });
     box.addEventListener("mousedown", () => { menu.hidden = true; navClosePopup(); });
     // Clique dentro de uma página (webview) foca o elemento, mas o mousedown não sobe: o foco fecha menu e popup.
@@ -694,7 +765,7 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
   navAccess = browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
   paintNav();
   if (navAccess === "ok" && navPartition === null) {
-    try { const info = await window.meuBot.browserOpen(); navPartition = info.partition; navExtensions = info.extensions; ctx.navAgent = info.agent; navFavs = info.favoritos; navWs = info.espacos; paintNavActions(); paintNavFavs(); navMountWorkspace(false); }
+    try { const info = await window.meuBot.browserOpen(); navPartition = info.partition; navExtensions = info.extensions; ctx.navAgent = info.agent; navFavs = info.favoritos; navWs = info.espacos; paintNavActions(); paintNavFavs(); navMountWorkspace(false); void window.meuBot.browserMidiaLista().then((m) => { navMidia = m; paintNavMidia(); }).catch(() => undefined); }
     catch (err) { navAccess = /ASSINATURA_REQUIRED/.test(ipcErrorText(err)) ? "assinatura" : /PRO_REQUIRED/.test(ipcErrorText(err)) ? "free" : navAccess; if (navEls !== null) { navEls.note.hidden = false; navEls.note.textContent = `Não consegui abrir o navegador: ${ipcErrorText(err)}`; } }
     paintNav();
   }
@@ -1002,6 +1073,7 @@ export function ligarNavegador(): void {
   window.meuBot.on("browser:donos", ({ donos }) => { navDonos = donos; paintNav(); });
   window.meuBot.on("browser:workspaces", (w) => { navWs = w; navMountWorkspace(false); paintNav(); });
   window.meuBot.on("browser:extensions", (list) => { navExtensions = list; paintNavActions(); if (navEls !== null && !navEls.menu.hidden) paintNavMenu(); });
+  window.meuBot.on("browser:midia", ({ wcId, itens }) => { if (itens.length === 0) delete navMidia[wcId]; else navMidia[wcId] = itens; paintNavMidia(); });
   window.meuBot.on("browser:open-url", ({ url }) => { if (navPage !== null && navPartition !== null) { navNewTab(url); } });
   window.meuBot.on("browser:permissao", (p) => {
     const antigo = navPermBaloes.get(p.id); if (antigo !== undefined) { antigo.remove(); navPermBaloes.delete(p.id); }

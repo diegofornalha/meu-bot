@@ -19,6 +19,7 @@ import { abrirInspector } from "../inspector/inspector";
 import { despacharExtInvoke } from "../extensao/extensao-core";
 import { estadoDaExtensao } from "../extensao/registro";
 import { esquecerPermissoes, responderPermissao } from "../navegador/nav-permissoes";
+import { midiaBaixar, midiaCancelar, midiaLista, midiaMostrar } from "../navegador/nav-midia";
 import { navWhatsappInfo, setNavWhatsapp } from "../navegador/navegador-whatsapp";
 import { numerosOk } from "../navegador/navegador-whatsapp-hermes-core";
 import { crmCriarPipeline, crmDefinirPadrao, crmLocal } from "../crm/crm-local";
@@ -247,6 +248,17 @@ export function registerClientIpc(): void {
     return browserOpen(h.win, h.host, await lerLicencaDaMaquina(h.host).catch(() => null)); // a extensão do CRM segue a licença e o backend
   });
   handleClient("browser:extensions", (event) => browserExtensions(ctxOf(event).host));
+  // Botão ⬇ do Navegador: a mídia que as abas desta máquina carregaram. A janela só diz a aba e o id; o endereço e o
+  // caminho do arquivo são do main (nav-midia.ts).
+  const midiaDe = (payload: unknown): { wcId: number; id: string } => {
+    const p = (payload ?? {}) as { wcId?: unknown; id?: unknown };
+    if (typeof p.wcId !== "number" || !Number.isInteger(p.wcId) || typeof p.id !== "string" || !/^[0-9a-f]{12}$/.test(p.id)) throw new Error("mídia inválida");
+    return { wcId: p.wcId, id: p.id };
+  };
+  handleClient("browser:midia-lista", (event) => midiaLista(ctxOf(event).host));
+  handleClient("browser:midia-baixar", (event, payload: unknown) => { const h = ctxOf(event), m = midiaDe(payload); midiaBaixar(h.host, m.wcId, m.id); });
+  handleClient("browser:midia-cancelar", (event, payload: unknown) => { const h = ctxOf(event), m = midiaDe(payload); midiaCancelar(h.host, m.wcId, m.id); });
+  handleClient("browser:midia-mostrar", (event, payload: unknown) => { const h = ctxOf(event), m = midiaDe(payload); midiaMostrar(h.host, m.wcId, m.id); });
   // O agente do WhatsApp também usa o Navegador. OpenClaw: o número do agente e a lista dos grupos (trava por remetente do
   // gateway). Hermes: só os números que o dono marcar aqui (passe por turno, navegador-whatsapp-hermes.ts).
   handleClient("browser:agent-whatsapp", exigeCap("agenteNavegador", async (event, payload: unknown) => {
