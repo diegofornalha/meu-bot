@@ -111,7 +111,7 @@ function encerrar(id: string, p: Presente): void {
   if (e === undefined || e === "falhou") return;
   // Primeiro os ganchos: depois do `encerrar` o recurso não recebe mais nada do Navegador.
   soltarGanchos(dono(id));
-  try { e.encerrar(); } catch (err) { log(`[recurso ${id}] o encerrar falhou: ${motivo(err)}`); }
+  try { e.encerrar(); log(`[recurso ${id}] encerrado`); } catch (err) { log(`[recurso ${id}] o encerrar falhou: ${motivo(err)}`); }
 }
 
 /** Põe o estado de acordo com a escolha da pessoa: ativa os ligados que ainda não foram tentados, encerra os desligados. */
