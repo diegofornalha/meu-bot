@@ -1028,7 +1028,7 @@ const server = http.createServer(async (req, res) => {
         const r = await contas.entregar(c.id);
         if (!r.ok) return json(res, r.status >= 400 && r.status < 600 ? r.status : 502, { error: { message: r.mensagem, type: 'invalid_request_error', code: r.codigo } });
         auditar('conta-claude.no-rodizio', r.n !== null ? `Conta ${r.n}` : c.rotulo);
-        return json(res, 200, { ...contas.listar(), entregue: { n: r.n } });
+        return json(res, 200, { ...contas.listar(), entregue: { n: r.n, ...(r.aviso ? { aviso: r.aviso } : {}) } });
       }
       if (m[2] === undefined && req.method === 'PATCH') { contas.atualizar(c.id, p); return json(res, 200, contas.listar()); }
       if (m[2] === undefined && req.method === 'DELETE') { contas.remover(c.id); auditar('conta-claude.removida', c.rotulo); return json(res, 200, contas.listar()); }

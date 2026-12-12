@@ -99,8 +99,9 @@ const recusa = (status, codigo, mensagem) => resposta(status, { erro: { codigo, 
  * - `perfil(accessToken)` → o JSON do perfil na Anthropic, ou lança (`e.login` quando o token foi recusado);
  * - `renovar(cred)` → as credenciais novas (o refreshToken gira: a cópia que ficou com o usuário deixa de valer);
  * - `gravar(home, cred, perfil)` → grava o login na pasta da conta, só para o root.
- * `cs` é o registro das contas do root. A conta só é criada depois de tudo conferido: plano pago, dono certo e a
- * renovação feita. Devolve {status, corpo}; nunca lança por causa do que o usuário mandou.
+ * `cs` é o registro das contas do root. A ordem protege o login do usuário: o plano e o dono são conferidos e o lugar
+ * da conta é reservado antes de o refreshToken girar; depois disso só uma falha ao gravar perde o login, e a recusa diz
+ * isso. Devolve {status, corpo}; nunca lança por causa do que o usuário mandou.
  */
 async function receber({ usuario, corpo, cs, config, dep }) {
   if (!config.contribuicao) return recusa(403, 'desligado', 'esta máquina não aceita contas de usuários no rodízio');
@@ -125,24 +126,28 @@ async function receber({ usuario, corpo, cs, config, dep }) {
     if (mesma === null && contas.filter((c) => c.dono === usuario).length >= MAX_POR_USUARIO) return { mesma, recusa: recusa(409, 'cheio', `você já tem ${MAX_POR_USUARIO} contas no rodízio`) };
     return { mesma, recusa: null };
   };
-  const antes = conferir();
-  if (antes.recusa !== null) return antes.recusa;
+  const { mesma, recusa: repetidaOuCheio } = conferir();
+  if (repetidaOuCheio !== null) return repetidaOuCheio;
+  // Conta nova: o lugar dela é reservado antes de girar o login. Sem login ela ainda não responde a ninguém, e outro
+  // usuário que entregue a mesma conta nesse meio tempo já a encontra aqui e é recusado sem perder o login dele.
+  let c = mesma;
+  const desfazer = () => { if (mesma === null && c !== null) { try { cs.remover(c.id); } catch (_) { /* fica para o admin */ } } };
+  if (c === null) {
+    try { c = cs.criar('', { dono: usuario, contaUuid: perfil.uuid }); }
+    catch (e) { return recusa(500, 'registro', `não consegui guardar a conta no rodízio (${e instanceof Error ? e.message : 'erro'}); o seu login continua valendo`); }
+  }
   // Só agora o refreshToken gira: daqui em diante quem renova é o intermediário, e a cópia do usuário não vale mais.
   let nova;
-  try { nova = await dep.renovar(atual); } catch (e) { return e && e.login ? recusa(422, 'login', 'a Anthropic recusou este login: entre de novo na conta') : recusa(502, 'rede', 'não consegui falar com a Anthropic; tente de novo'); }
-  // Confere de novo depois da espera: outro usuário pode ter entregue a mesma conta nesse meio tempo.
-  const { mesma, recusa: depois } = conferir();
-  if (depois !== null) return depois;
-  let c = mesma;
+  try { nova = await dep.renovar(atual); }
+  catch (e) { desfazer(); return e && e.login ? recusa(422, 'login', 'a Anthropic recusou este login: entre de novo na conta') : recusa(502, 'rede', 'não consegui falar com a Anthropic; tente de novo'); }
   try {
-    if (c === null) c = cs.criar('', { dono: usuario, contaUuid: perfil.uuid });
     dep.gravar(c.home, nova, perfil);
     // Entrou de novo na mesma conta: sai do "bloqueada" e relê o e-mail e o login.
     cs.conferir(c.id);
   } catch (e) {
-    // Conta criada agora e que não deu para guardar não fica pela metade no rodízio.
-    if (mesma === null && c !== null) { try { cs.remover(c.id); } catch (_) { /* fica para o admin */ } }
-    return recusa(500, 'registro', `não consegui guardar a conta no rodízio (${e instanceof Error ? e.message : 'erro'})`);
+    // O login já girou e não deu para guardar: a cópia do usuário não vale mais, e ele precisa saber disso.
+    desfazer();
+    return recusa(500, 'registro', `não consegui guardar a conta no rodízio (${e instanceof Error ? e.message : 'erro'}); o login que você fez deixou de valer: entre de novo na conta e tente outra vez`);
   }
   const vista = cs.listar().contas.find((x) => x.id === c.id) || {};
   return resposta(200, { n: Number.isInteger(vista.numero) ? vista.numero : null, de_novo: mesma !== null });

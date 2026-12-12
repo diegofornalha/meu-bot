@@ -431,5 +431,16 @@ test("entregar: manda o login da conta ao intermediário com a chave do usuário
     assert.equal(reg.conta(nova.id), null);
     assert.equal(existsSync(path.join(nova.home, ".credentials.json")), false, "o login não fica na pasta do usuário");
     assert.deepEqual(reg.regrasDoRodizio(), { aceitaContas: true, exige: true, emDia: true, suas: 1, cortesiaAte: null });
+    // Entrou no rodízio mas não saiu daqui (a pasta não é a que o registro cuida): é sucesso com aviso, não silêncio.
+    const presa = reg.criar("Outra");
+    const fora = path.join(home, "fora-da-pasta"); mkdirSync(fora, { recursive: true });
+    writeFileSync(path.join(fora, ".credentials.json"), JSON.stringify({ claudeAiOauth: cred }));
+    const doc = JSON.parse(readFileSync(reg.REGISTRO, "utf8"));
+    doc.contas.find((x) => x.id === presa.id).home = fora;
+    writeFileSync(reg.REGISTRO, JSON.stringify(doc));
+    const r = await reg.entregar(presa.id, dep);
+    assert.equal(r.ok, true); assert.equal(r.n, 7);
+    assert.match(r.aviso, /entrou no rodízio, mas não consegui tirá-la desta lista/);
+    assert.ok(reg.conta(presa.id), "a conta continua na lista, e a pessoa foi avisada");
   } finally { rmSync(home, { recursive: true, force: true }); }
 });

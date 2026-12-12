@@ -216,8 +216,9 @@ function abrir(opts = {}) {
   /**
    * Entrega ao rodízio do Claude Code Global a conta isolada `id`, que o usuário acabou de logar: manda o login dela ao
    * intermediário (com a chave deste usuário) e, aceito, apaga a conta daqui. Dali em diante ela atende todos, e só o
-   * admin a tira. Devolve {ok: true, n} ou {ok: false, status, codigo, mensagem}. Repetir depois de uma queda é seguro:
-   * o intermediário reconhece a mesma conta do mesmo dono e só troca o login.
+   * admin a tira. Devolve {ok: true, n} (com `aviso` quando a conta entrou lá mas não saiu daqui) ou
+   * {ok: false, status, codigo, mensagem}. Repetir depois de uma queda é seguro: o intermediário reconhece a mesma
+   * conta do mesmo dono e só troca o login.
    */
   async function entregar(id, dep = {}) {
     const buscar = dep.fetch || globalThis.fetch;
@@ -241,9 +242,15 @@ function abrir(opts = {}) {
       return nao(r.status, antigo ? 'antigo' : typeof e.codigo === 'string' ? e.codigo.slice(0, 40) : 'erro', antigo ? 'o Claude Code Global desta máquina ainda não aceita contas de usuários (o admin precisa atualizá-lo)' : typeof e.mensagem === 'string' ? e.mensagem.slice(0, 300) : `o Claude Code Global recusou a conta (${r.status})`);
     }
     // Aceita: o login daqui não vale mais (o intermediário girou o refreshToken). A pasta sai; o histórico fica.
-    try { remover(c.id); } catch (e) { log(`conta ${c.id} entregue ao rodízio, mas não saiu daqui: ${e.message}`); }
+    let aviso = null;
+    try { remover(c.id); }
+    catch (e) {
+      // Ficou aqui com um login que não vale mais: sem dizer, a pessoa veria sucesso e uma conta quebrada na lista.
+      log(`conta ${c.id} entregue ao rodízio, mas não saiu daqui: ${e.message}`);
+      aviso = 'a conta entrou no rodízio, mas não consegui tirá-la desta lista: o login dela aqui não vale mais, remova-a';
+    }
     await atualizarRodizio({ ...dep, forcar: true });
-    return { ok: true, n: j && Number.isInteger(j.n) ? j.n : null };
+    return { ok: true, n: j && Number.isInteger(j.n) ? j.n : null, ...(aviso !== null ? { aviso } : {}) };
   }
 
   function carregar() {

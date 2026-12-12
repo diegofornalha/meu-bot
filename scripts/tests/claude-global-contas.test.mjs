@@ -174,16 +174,48 @@ test("entrega: dois usuários com a mesma conta ao mesmo tempo, só um entra", a
   try {
     const [r1, r2] = await Promise.all([a.receber("box-c3", { claudeAiOauth: login("a") }), a.receber("box-c1", { claudeAiOauth: login("b") })]);
     assert.deepEqual([r1.status, r2.status].sort(), [200, 409]);
+    assert.equal(a.chamadas.renovar.length, 1, "quem chegou depois é recusado antes de o login dele girar");
     assert.equal(a.cs.listar().contas.filter((c) => c.contaUuid === UUID("a")).length, 1);
   } finally { a.fim(); }
 });
 
-test("entrega: falha ao guardar devolve erro, sem lançar", async () => {
+test("entrega: falha ao guardar depois de girar o login devolve erro que diz que o login deixou de valer", async () => {
   const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com") } });
   try {
     a.dep.gravar = () => { throw new Error("disco cheio"); };
     const r = await a.receber("box-c3", { claudeAiOauth: login("a") });
     assert.deepEqual([r.status, r.corpo.erro.codigo], [500, "registro"]);
+    assert.match(r.corpo.erro.mensagem, /disco cheio.*o login que você fez deixou de valer: entre de novo/);
+    assert.deepEqual(a.chamadas.renovar, [TOKEN("A")]);
     assert.deepEqual(a.cs.listar().contas.map((c) => c.id), ["padrao"], "a conta que não deu para guardar não fica pela metade no rodízio");
+  } finally { a.fim(); }
+});
+
+test("entrega: sem lugar no registro, a recusa vem antes de girar o login, que continua valendo", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com") } });
+  try {
+    a.cs.criar = () => { throw new Error("no máximo 40 contas por máquina"); };
+    const r = await a.receber("box-c3", { claudeAiOauth: login("a") });
+    assert.deepEqual([r.status, r.corpo.erro.codigo], [500, "registro"]);
+    assert.match(r.corpo.erro.mensagem, /no máximo 40 contas.*o seu login continua valendo/);
+    assert.deepEqual(a.chamadas.renovar, [], "o refreshToken não girou");
+  } finally { a.fim(); }
+});
+
+test("entrega: a renovação falha e a conta nova não fica reservada; a de quem entrou de novo fica como estava", async () => {
+  const a = ambiente({ perfis: { [TOKEN("a")]: perfilDe("a", "cliente@exemplo.com"), [TOKEN("b")]: perfilDe("a", "cliente@exemplo.com") } });
+  try {
+    const renovar = a.dep.renovar;
+    a.dep.renovar = async () => { throw new Error("ETIMEDOUT"); };
+    let r = await a.receber("box-c3", { claudeAiOauth: login("a") });
+    assert.deepEqual([r.status, r.corpo.erro.codigo], [502, "rede"]);
+    assert.deepEqual(a.cs.listar().contas.map((c) => c.id), ["padrao"]);
+    a.dep.renovar = renovar;
+    assert.equal((await a.receber("box-c3", { claudeAiOauth: login("a") })).status, 200);
+    const conta = a.cs.listar().contas.find((c) => c.dono === "box-c3");
+    a.dep.renovar = async () => { throw Object.assign(new Error("recusado"), { login: true }); };
+    r = await a.receber("box-c3", { claudeAiOauth: login("b") });
+    assert.deepEqual([r.status, r.corpo.erro.codigo], [422, "login"]);
+    assert.equal(JSON.parse(readFileSync(path.join(conta.home, ".credentials.json"), "utf8")).claudeAiOauth.refreshToken, `${TOKEN("A")}-novo`, "o login que já estava lá não é trocado por um que não renovou");
   } finally { a.fim(); }
 });
