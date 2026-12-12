@@ -138,6 +138,25 @@ test("acesso à máquina compartilhada: pedido, provisionador, pronto, segundo c
     assert.equal((await ler(producao, 2)).estado, "pronto");
     assert.equal((await ler(producao, 2, dev(9))).estado, "pronto");
 
+    // ---- regras do rodízio: quem precisa ter uma conta do Claude própria (pagante exige; cortesia válida dispensa)
+    const regras = async (env) => (await chamar(env, "GET", `/provisionador/regras?maquina=${M}`, undefined, TOKEN));
+    assert.equal((await chamar(producao, "GET", `/provisionador/regras?maquina=${M}`)).status, 401, "sem o token do provisionador");
+    assert.equal((await chamar(producao, "GET", `/provisionador/regras?maquina=${M}`, undefined, await tok(1, dev(1), "super"))).status, 401);
+    assert.equal((await chamar(producao, "GET", "/provisionador/regras?maquina=outra", undefined, TOKEN)).status, 400);
+    let rg = await regras(producao);
+    assert.equal(rg.status, 200);
+    assert.deepEqual(rg.corpo, { maquina: M, usuarios: { "box-1": { exige: false, cortesiaAte: null }, "box-2": { exige: true, cortesiaAte: null } } }, "o super admin nunca é exigido; quem pagou é; quem não tem box não aparece");
+    assert.doesNotMatch(JSON.stringify(rg.corpo), /@|exemplo|1111-4111/, "nenhum e-mail nem id de conta vai para a máquina");
+    const cortesia = (n, produto, fim, encerrada = null) => DB.prepare("INSERT INTO cortesias (id, conta_id, tipo, produto, quantidade, inicio, fim, motivo, por, encerrada_em) VALUES (?1, ?2, 'addon', ?3, 1, ?4, ?5, 'teste', 'super@exemplo.com', ?6)").bind(id(n), id(2), produto, agora, fim, encerrada).run();
+    // Cortesia de outro produto, vencida ou encerrada não dispensa.
+    await cortesia(6, "outro-addon", futuro); await cortesia(7, CCC, "2020-01-01T00:00:00.000Z"); await cortesia(8, CCC, futuro, agora);
+    assert.deepEqual((await regras(producao)).corpo.usuarios["box-2"], { exige: true, cortesiaAte: null });
+    // Cortesia do add-on valendo: dispensa, com o prazo mais longo entre as que valem.
+    await cortesia(5, CCC, "2098-06-01T00:00:00.000Z"); await cortesia(9, CCC, futuro);
+    assert.deepEqual((await regras(producao)).corpo.usuarios["box-2"], { exige: false, cortesiaAte: futuro });
+    await DB.prepare("UPDATE cortesias SET encerrada_em = ?1 WHERE produto = ?2").bind(agora, CCC).run();
+    assert.deepEqual((await regras(producao)).corpo.usuarios["box-2"], { exige: true, cortesiaAte: null }, "acabou a cortesia: valem os dois pré-requisitos");
+
     // ---- o admin vê quem pediu, e a conta apagada é suspensa sem carência
     const lista = (await chamar(producao, "GET", "/admin/acessos", undefined, await tok(4, dev(4), "admin"))).corpo.acessos;
     assert.deepEqual(lista.map((a) => [a.conta.email, a.estado, a.usuario, a.direito, a.chaves]).sort(), [["admin@exemplo.com", "pedido", null, false, 1], ["pagou@exemplo.com", "pronto", "box-2", true, 2], ["semaddon@exemplo.com", "pedido", null, false, 1], ["super@exemplo.com", "pronto", "box-1", true, 1]].sort(), "na produção o super admin tem o Compartilhado (catálogo com os só de cortesia), e quem não pagou nem ganhou cortesia não");
@@ -146,6 +165,7 @@ test("acesso à máquina compartilhada: pedido, provisionador, pronto, segundo c
     await pendentes(producao); // marca o começo
     t = await pendentes(producao);
     assert.deepEqual(t.filter((x) => x.usuario === "box-2").map((x) => x.acao), ["suspender"], "conta apagada: suspende na leitura seguinte");
+    assert.deepEqual(Object.keys((await regras(producao)).corpo.usuarios), ["box-1"], "conta apagada sai das regras");
     const registro = (await DB.prepare("SELECT acao FROM auditoria WHERE acao LIKE 'acesso.%' ORDER BY id").all()).results.map((r) => r.acao);
     for (const a of ["acesso.pedido", "acesso.sem-vaga", "acesso.pronto", "acesso.chave-trocada", "acesso.suspenso", "acesso.reativado"]) assert.ok(registro.includes(a), a);
   } finally { await px.dispose(); rmSync(persist, { recursive: true, force: true }); }

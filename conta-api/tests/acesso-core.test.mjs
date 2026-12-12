@@ -1,7 +1,7 @@
 // Acesso à máquina compartilhada (src/acesso-core.ts): quem tem direito, o que o app lê e o que o provisionador faz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARENCIA_MS, MAQUINAS_DE_ACESSO, aplicarResultado, chavePublica, conexaoDe, estadoParaOApp, maquinaDeAcesso, tarefaDoAcesso, temDireito, validaResultado } from "../dist/acesso-core.js";
+import { CARENCIA_MS, MAQUINAS_DE_ACESSO, aplicarResultado, chavePublica, conexaoDe, estadoParaOApp, maquinaDeAcesso, regraDoRodizio, tarefaDoAcesso, temDireito, validaResultado } from "../dist/acesso-core.js";
 
 const M = "meu-box-compartilhado", CCC = "meu-bot-compartilhado";
 const corpo = (n) => Buffer.concat([Buffer.from([0, 0, 0, 11]), Buffer.from("ssh-ed25519"), Buffer.from([0, 0, 0, 32]), Buffer.alloc(32, n)]).toString("base64");
@@ -97,4 +97,13 @@ test("resultado do provisionador: formato estrito, e só o que cabe no estado", 
   assert.ok("erro" in aplicarResultado(pedido, { resultado: "suspenso" }));
   assert.ok("erro" in aplicarResultado(pedido, { resultado: "chaves", chaves: [] }));
   assert.deepEqual(aplicarResultado(pedido, { resultado: "erro", motivo: "x" }), { estado: "pedido" }, "o erro não muda o estado: o pedido continua na fila");
+});
+
+test("regra do rodízio: cortesia válida dispensa até o prazo; o super admin nunca é exigido; os demais são", () => {
+  const agoraMs = Date.parse("2026-12-12T12:00:00.000Z");
+  assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: null, agoraMs }), { exige: true, cortesiaAte: null }, "pagante: os dois pré-requisitos");
+  assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: "2026-12-18", agoraMs }), { exige: false, cortesiaAte: "2026-12-18T00:00:00.000Z" });
+  assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: "2026-12-12T11:59:59.000Z", agoraMs }), { exige: true, cortesiaAte: null }, "acabou o prazo");
+  assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: "amanhã", agoraMs }), { exige: true, cortesiaAte: null }, "data que não se lê não dispensa");
+  assert.deepEqual(regraDoRodizio({ superAdmin: true, cortesiaAte: null, agoraMs }), { exige: false, cortesiaAte: null });
 });
