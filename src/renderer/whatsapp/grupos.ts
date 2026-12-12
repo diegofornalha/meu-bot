@@ -79,9 +79,11 @@ const gruposGerenciaveis = (): boolean => ctx.waStatus !== null && ctx.waStatus.
 /**
  * `waGroups.skill` = a máquina consegue listar os grupos pelo WhatsApp: no OpenClaw, a skill whatsapp-grupos; no Hermes,
  * o bridge pareado (hermes-grupos-listar.ts). Sem isso, o motivo muda conforme o agente: no Hermes (sem guarda possível)
- * é o pareamento; no OpenClaw é a guarda, que traz a skill.
+ * é o pareamento (ou a UAZAPI, que não tem sessão na máquina para listar por ela); no OpenClaw é a guarda, que traz a skill.
  */
-const DICA_SEM_SKILL = (): string => ctx.waStatus !== null && !ctx.waStatus.capacidades.guarda
+const DICA_SEM_SKILL = (): string => ctx.waStatus !== null && ctx.waStatus.provedor === "uazapi"
+  ? "Nesta máquina o WhatsApp é entregue pela UAZAPI, e o app ainda não lista os grupos por ela: aparecem aqui os grupos que já escreveram ao agente."
+  : ctx.waStatus !== null && !ctx.waStatus.capacidades.guarda
   ? "O WhatsApp do Hermes não está pareado nesta máquina: faça o tutorial 3 e volte aqui."
   : "A skill whatsapp-grupos não está nesta máquina: atualize a guarda do WhatsApp pelo seletor.";
 const GRUPOS_SEM_SUPORTE = "O agente desta máquina ainda não permite ligar o grupo nem escolher quem conversa pelo app. Dá para ler e limpar o histórico; para mudar quem responde, ajuste na própria máquina.";

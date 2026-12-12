@@ -9,7 +9,7 @@
  * Esta tabela é o único lugar que conhece nomes de framework. Ganhar suporte novo é mudar uma
  * linha aqui, não caçar comparações pela tela.
  */
-import type { Gateway, WhatsappAlvo, WhatsappAlvoResolvido, WhatsappCapacidades } from "../../shared/ipc";
+import type { Gateway, WhatsappAlvo, WhatsappAlvoResolvido, WhatsappCapacidades, WhatsappProvedor } from "../../shared/ipc";
 import type { SshHostInfo } from "../maquina/sshConfig";
 import type { HermesPausaModo } from "./whatsapp-hermes-core";
 
@@ -83,7 +83,7 @@ const NADA: WhatsappCapacidades = {
 };
 
 /** O que a máquina tem além do motor: como a pausa por contato é feita no Hermes (whatsapp-hermes-core.ts › hermesPausaModo) e se o gateway é desta conta. */
-export interface CapacidadesHermes { pausaModo: HermesPausaModo; proprio?: boolean }
+export interface CapacidadesHermes { pausaModo: HermesPausaModo; proprio?: boolean; provedor?: WhatsappProvedor | null }
 const HERMES_PADRAO: CapacidadesHermes = { pausaModo: "allowlist" };
 
 /**
@@ -120,9 +120,12 @@ export function capacidadesDe(gateway: Gateway | null, ready: boolean, connected
     // vê as mensagens nesse período (contorno #1). `pausaNativa` é o dia em que o Hermes trouxer isso de fábrica.
     // Áudio: o app grava `stt` e `voice.auto_tts` no config.yaml (hermes-audio.ts); a voz é o hermes-voz.sh (faber, dora ou alex).
     // "Digitando…": `platforms.whatsapp.typing_indicator` no config.yaml (ligado/desligado), lido na subida: aplicar reinicia.
+    // Pela UAZAPI (whatsapp-hermes-uazapi.ts) o número é conectado e desconectado no painel dela, e a lista de grupos não
+    // sai do bridge nativo: QR, "Desconectar" e "Atualizar lista" ficam fora; conversas, pausa, política e áudio valem igual.
     case "hermes": {
       const prazo = connected && hermes.pausaModo !== "allowlist";
-      return { ...NADA, parear: true, listarConversas: connected, lerConversa: connected, limparHistorico: connected, gatewayProprio: true, gruposAtualizar: connected, pausar: connected, pausaPrazo: prazo, pausaNativa: hermes.pausaModo === "nativa", grupos: connected, gruposAoConectar: true, politicaDm: true, audio: true, politicaReinicia: true, digitando: true, digitandoReinicia: true };
+      const nativo = hermes.provedor !== "uazapi";
+      return { ...NADA, parear: nativo, listarConversas: connected, lerConversa: connected, limparHistorico: connected, gatewayProprio: true, gruposAtualizar: connected && nativo, pausar: connected, pausaPrazo: prazo, pausaNativa: hermes.pausaModo === "nativa", grupos: connected, gruposAoConectar: true, politicaDm: true, audio: true, politicaReinicia: true, digitando: true, digitandoReinicia: true };
     }
     // PicoClaw: pareia e tem política de quem o agente responde; o resto ainda não foi mapeado. "Digitando…" não tem
     // como ligar: o canal nativo do WhatsApp (whatsapp_native) não implementa o indicador (TypingCapable).

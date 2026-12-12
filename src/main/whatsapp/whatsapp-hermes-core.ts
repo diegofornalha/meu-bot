@@ -23,8 +23,13 @@ export const isHermesKey = (key: string): boolean => /^agent:[^:]+:whatsapp:(dm|
 /** Id de sessão do Hermes (`20261024_175234_c37905b9`): o que pode ir num argumento de shell sem escapar. */
 export const HERMES_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
 
-/** Número do próprio aparelho, do creds.json do bridge do Hermes. */
-export const HERMES_SELF_SH = `python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("me",{}).get("id",""))' "$HOME/.hermes/whatsapp/session/creds.json" 2>/dev/null`;
+/**
+ * Número do WhatsApp de uma máquina cujo Hermes usa a UAZAPI (whatsapp-hermes-uazapi.ts): lá não há creds.json, e o
+ * status guarda aqui o que a UAZAPI respondeu. Só existe enquanto o provedor é a UAZAPI (o status o apaga no nativo).
+ */
+export const HERMES_UAZAPI_ME_FILE = "$HOME/.cache/meu-bot/uazapi-me";
+/** Número do próprio aparelho: o que o status guardou da UAZAPI, quando é ela; senão, o creds.json do bridge do Hermes. */
+export const HERMES_SELF_SH = `{ cat "${HERMES_UAZAPI_ME_FILE}" 2>/dev/null | grep . || python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("me",{}).get("id",""))' "$HOME/.hermes/whatsapp/session/creds.json" 2>/dev/null; } | head -1`;
 
 /** Lista das sessões de contato (source whatsapp, chat_type dm) em JSON numa linha; `null` sem banco. */
 export const HERMES_LIST_PY = `python3 -c '

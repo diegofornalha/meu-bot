@@ -665,3 +665,23 @@ Os avisos (Mac novo, vigia, cota) vão só pelo WhatsApp da pessoa: o e-mail pel
   escreve de novo. A primeira mensagem de cada queda ainda recebe o aviso do Hermes.
 - **Com um motor de módulo de reserva** (o Grok com a opção `reserva` ligada), o turno desce para ele antes de chegar
   aqui: o silêncio só vale quando ninguém na corrente respondeu.
+
+## Hermes com o WhatsApp pela UAZAPI (12 dez 2026)
+
+- Motivo: na `rota-hermes-lucas` a tela dizia "WhatsApp (Hermes) · sem número · responde todo mundo". O gateway de lá
+  não sobe o bridge nativo (Baileys): o `config.yaml` aponta `platforms.whatsapp.extra.bridge_script` para uma ponte da
+  UAZAPI (uazapi.dev), que fala o mesmo protocolo local (`/health`, `/messages`, `/send`…) e conversa com a API. O
+  número vive na instância da UAZAPI; não há `~/.hermes/whatsapp/session/creds.json`. O app lia "conectado" do
+  `/health` da ponte e o número do creds.json, que não existe.
+- `whatsapp-hermes-uazapi.ts` concentra o que muda: o provedor (`provedor=uazapi` no status: o `/health` com
+  `"provider":"uazapi"`; com a ponte fora do ar, o `bridge_script` do config.yaml), o número
+  (`GET <UAZAPI_URL>/instance/status`, pedido na máquina pelo Python com o token de `~/.hermes/uazapi.env`; o token não
+  sai da máquina nem aparece em `ps`) e o cache dele (`~/.cache/meu-bot/uazapi-me`, 10 min; cai quando o uazapi.env
+  muda e é apagado numa máquina que voltou ao bridge nativo). `HERMES_SELF_SH` lê esse cache antes do creds.json.
+- O que é só do bridge nativo recusa cedo, no próprio script e antes de parar o gateway: parear por QR, "Desconectar"
+  (que movia `~/.hermes/whatsapp/session`, onde a ponte guarda o mapa número↔LID que o gateway usa para autorizar
+  contatos, e ainda dizia "desconectado") e "Atualizar lista" de grupos. A tabela de capacidades tira `parear` e
+  `gruposAtualizar` com `provedor: "uazapi"`; conversas, pausa, política, áudio e "digitando…" valem igual.
+- Ainda não: configurar a UAZAPI pelo app (Server URL, token, conectar e desconectar o número), listar grupos por ela
+  e instalar a ponte numa máquina nova. O plugin `meu-bot-pausa` continua lendo o dono só do creds.json e do
+  `whatsapp-lista.json`: numa máquina com UAZAPI, o dono precisa estar gravado pela tela "Dono".

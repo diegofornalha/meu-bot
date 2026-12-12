@@ -16,6 +16,7 @@ import { WA_MARKS_FILE, applyWaGroupMarks, applyWaMarks, donoStatus, donosDe, pa
 import { chatsComPausados, mensagensDaPausa, parsePausados, waPausadosSh } from "./whatsapp-pausados";
 import { HERMES_DIR_SH, chatsFromHermes, gruposHermes, hermesPausaPlano, HERMES_END_SH, HERMES_GROUP_CFG_SH, HERMES_GROUPS_PY, hermesEstadoDoGrupo, hermesGroupCfgPara, hermesGroupCfgSetSh, parseHermesGroupCfg, HERMES_ID_RE, HERMES_LIST_PY, HERMES_SELF_SH, HERMES_THREAD_PY, hermesGroupSessions, threadFromHermes, type HermesGroupSession, HERMES_ENV_SET_PY, HERMES_ENV_VALUE_RE, HERMES_POLICY_PY, HERMES_PATH_SH, HERMES_BRIDGE_PORT_SH, HERMES_RESTART_SH, HERMES_TYPING_SH, HERMES_WA_ENSURE_SH, hermesEnvOf, hermesTypingModeDe, hermesTypingSetSh, hermesEnvPara, hermesHomeChannelSh, hermesNaoResponde, hermesPausaModo, hermesPrecisaReiniciar, politicaHermes, HERMES_PAUSA_SH, type HermesWaEnv } from "./whatsapp-hermes-core";
 import type { PauseBy } from "./whatsapp-pause";
+import { HERMES_UAZAPI_RECUSA_LOGOUT_SH, HERMES_UAZAPI_RECUSA_PAIR_SH, HERMES_UAZAPI_STATUS_SH, provedorHermes, uazapiDetalhe } from "./whatsapp-hermes-uazapi";
 
 const ultimaLinha = (s: string): string => s.trim().split("\n").pop() ?? "";
 
@@ -29,8 +30,11 @@ export const HERMES_STATUS_SH = `${HERMES_PATH_SH}
   [ -f "$B/bridge.js" ] && echo bridge=1 || echo bridge=0
   ${HERMES_BRIDGE_PORT_SH}
   echo "bridgeport=$HBP"
-  echo "health=$(curl -s -m 3 http://127.0.0.1:$HBP/health 2>/dev/null | tr -d '\\n')"
-  echo "me=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("me",{}).get("id",""))' "$S/session/creds.json" 2>/dev/null)"
+  HEALTH=$(curl -s -m 3 http://127.0.0.1:$HBP/health 2>/dev/null | tr -d '\\n')
+  echo "health=$HEALTH"
+  ME=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("me",{}).get("id",""))' "$S/session/creds.json" 2>/dev/null)
+  ${HERMES_UAZAPI_STATUS_SH}
+  echo "me=$ME"
   echo "loggedout=$(tail -8 "$S/bridge.log" 2>/dev/null | grep -c 'Logged out')"
   ${HERMES_POLICY_PY}
   ${HERMES_PAUSA_SH}
@@ -66,6 +70,8 @@ command -v hermes >/dev/null 2>&1 || { echo '{"event":"error","error":"o Hermes 
 ${HERMES_PATH_SH}
 command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 || { echo '{"event":"error","error":"não achei o Node.js (node e npm) nesta máquina; o bridge do WhatsApp do Hermes precisa dele"}'; exit 2; }
 ${HERMES_DIR_SH}; B=$R/scripts/whatsapp-bridge
+# WhatsApp pela UAZAPI: o número é conectado lá, e este pareamento (que para o gateway) subiria o bridge nativo por cima.
+${HERMES_UAZAPI_RECUSA_PAIR_SH}
 if [ ! -f "$B/bridge.js" ]; then echo '{"event":"error","error":"bridge do Hermes não encontrado nesta máquina"}'; exit 2; fi
 # Hermes de todos (/opt/hermes): o root deixa as dependências prontas; este usuário não grava lá.
 if [ ! -d "$B/node_modules" ] && [ ! -w "$B" ]; then echo '{"event":"error","error":"o Hermes desta máquina é compartilhado e o bridge do WhatsApp está sem as dependências: no meu-bot-admin, aba Usuários, use \\"Instalar Hermes para todos\\" de novo"}'; exit 2; fi
@@ -120,9 +126,13 @@ trap - HUP TERM INT
 restart
 exit $rc`;
 
-/** Ramo do logout: guarda a sessão como session.loggedout-… com o gateway parado. */
+/**
+ * Ramo do logout: guarda a sessão como session.loggedout-… com o gateway parado. Com a UAZAPI não há sessão na máquina
+ * para guardar (a pasta só tem o mapa número↔LID que o gateway usa para autorizar contatos): sai com `OUT=uazapi`.
+ */
 export const HERMES_LOGOUT_SH = `S=$HOME/.hermes/whatsapp
 ${HERMES_PATH_SH}
+${HERMES_UAZAPI_RECUSA_LOGOUT_SH}
 [ -d "$S/session" ] || { echo OUT=hermes; exit 0; }
 if pm2 describe hermes-gateway >/dev/null 2>&1; then GW=pm2; elif systemctl --user cat hermes-gateway >/dev/null 2>&1; then GW=systemd; else GW=cli; fi
 case "$GW" in pm2) pm2 stop hermes-gateway ;; systemd) systemctl --user stop hermes-gateway ;; *) hermes gateway stop ;; esac >/dev/null 2>&1
@@ -186,15 +196,18 @@ export function criarMotorHermes(run: Exec = runSsh): MotorWhatsapp {
       const marks = parseWaMarks(jsonOr(kv.get("marks")));
       const agent = describeInstall("Hermes", kv);
       if ((kv.get("bin") ?? "") === "") return { present: true, gateway, agent: "Hermes (não instalado)", ready: false, missing: "o Hermes ainda não está instalado nesta máquina", connected: false, state: "sem instalar", number: null, loggedOut: false, detail: "Hermes escolhido, ainda não instalado", dmPolicy: null, channelConfig: null };
-      const ready = kv.get("bridge") === "1";
+      // Pela UAZAPI o gateway sobe a ponte dela: o bridge nativo (Baileys) pode nem estar na instalação.
+      const provedor = provedorHermes(kv);
+      const ready = kv.get("bridge") === "1" || provedor === "uazapi";
       if (!ready) return { present: true, gateway, agent, ready, missing: "o bridge do WhatsApp não está nesta instalação do Hermes", connected: false, state: "sem bridge", number: null, loggedOut: false, detail: "Hermes sem o bridge do WhatsApp", dmPolicy: null, channelConfig: null };
       let state = "sem bridge";
       try { const h = JSON.parse(kv.get("health") || "{}") as { status?: unknown }; if (typeof h.status === "string") state = h.status; } catch { /* bridge fora do ar */ }
       const number = phoneOf(kv.get("me") ?? "");
-      const loggedOut = Number(kv.get("loggedout") ?? "0") > 0;
+      // "Logged out" é do log do bridge nativo; com a UAZAPI esse log é de antes da troca e não diz nada do número de hoje.
+      const loggedOut = provedor === null && Number(kv.get("loggedout") ?? "0") > 0;
       // O bridge do Hermes reporta "connected"/"disconnected" (não o "open" do Baileys).
       const connected = state === "connected" || state === "open";
-      const detail = connected ? "conectado" : loggedOut ? "deslogado no WhatsApp; precisa parear de novo" : number === null ? "sem sessão; precisa parear" : `bridge ${state}`;
+      const detail = connected ? "conectado" : provedor === "uazapi" ? uazapiDetalhe(state) : loggedOut ? "deslogado no WhatsApp; precisa parear de novo" : number === null ? "sem sessão; precisa parear" : `bridge ${state}`;
       // Quem o agente responde: o .env do Hermes, traduzido para o mesmo contrato do OpenClaw (whatsapp-hermes-core.ts).
       const env = hermesEnvOf(kv);
       const quem = quemDe(marks, number);
@@ -206,7 +219,7 @@ export function criarMotorHermes(run: Exec = runSsh): MotorWhatsapp {
       const pausados = pausadosDe(marks);
       const allowFrom = politica.dmPolicy === "allowlist" && pausaModo === "allowlist" ? [...new Set([...politica.allowFrom, ...pausados.map((n) => `+${n}`)])] : politica.allowFrom;
       const channelConfig = JSON.stringify({ WHATSAPP_MODE: env.mode, WHATSAPP_DM_POLICY: env.dm, WHATSAPP_ALLOWED_USERS: env.allow, WHATSAPP_ALLOW_ALL_USERS: env.all, pausados, pausaModo }, null, 2);
-      return { present: true, gateway, agent, ready, missing: null, connected, state, number, loggedOut, detail, dmPolicy: politica.dmPolicy, channelConfig, allowFrom, typingMode: hermesTypingModeDe(kv.get("typing")), ...donoStatus(quem, marks) };
+      return { present: true, gateway, agent: provedor === "uazapi" ? `${agent} · WhatsApp pela UAZAPI` : agent, ready, missing: null, connected, state, number, loggedOut, detail, dmPolicy: politica.dmPolicy, channelConfig, allowFrom, typingMode: hermesTypingModeDe(kv.get("typing")), ...donoStatus(quem, marks), ...(provedor === null ? {} : { provedor }) };
     },
     chatsSh: HERMES_CHATS_SH,
     parseChats: (host, kv) => {
