@@ -1,0 +1,126 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { LISTAR, baixar, baixavel, destino, escolher, nomeDaUrl } from '../app-mcp-midia.mjs';
+import http from 'node:http';
+
+const HOME = '/Users/alguem';
+const naoEPasta = () => false;
+
+test('escolher: uma mídia só é a escolhida', () => {
+  const lista = [{ url: 'https://cdn/x/video.mp4', tipo: 'video' }];
+  assert.equal(escolher(lista).url, 'https://cdn/x/video.mp4');
+});
+
+test('escolher: com várias, pede a url em vez de adivinhar', () => {
+  const lista = [{ url: 'https://cdn/a.mp4' }, { url: 'https://cdn/b.mp4' }];
+  assert.throws(() => escolher(lista), /2 mídias/);
+  assert.equal(escolher(lista, 'https://cdn/b.mp4').url, 'https://cdn/b.mp4');
+  assert.equal(escolher(lista, 'b.mp4').url, 'https://cdn/b.mp4', 'o fim do endereço basta');
+});
+
+test('escolher: url que não está na página é recusada', () => {
+  assert.throws(() => escolher([{ url: 'https://cdn/a.mp4' }], 'https://outro/x.mp4'), /não está entre as mídias/);
+});
+
+test('escolher: fluxo da memória (blob:) não tem o que baixar', () => {
+  assert.throws(() => escolher([{ url: 'blob:https://site/9f-ab' }]), /blob:\/fluxo|memória/);
+  assert.throws(() => escolher([{ url: 'blob:https://site/9f-ab' }], 'blob:https://site/9f-ab'), /memória/);
+  assert.throws(() => escolher([]), /nenhum vídeo nem áudio/);
+});
+
+test('baixavel: só http(s)', () => {
+  assert.equal(baixavel('https://cdn/a.mp4'), true);
+  assert.equal(baixavel('http://cdn/a.mp4'), true);
+  for (const u of ['blob:https://site/1', 'data:video/mp4;base64,AA', 'file:///etc/passwd', undefined]) assert.equal(baixavel(u), false, String(u));
+});
+
+test('nomeDaUrl: o último pedaço, limpo, e com extensão', () => {
+  assert.equal(nomeDaUrl('https://cdn/renders/2026-12-12-d86330b6.mp4?x=1'), '2026-12-12-d86330b6.mp4');
+  assert.equal(nomeDaUrl('https://cdn/a%20b%20c.mp3'), 'a-b-c.mp3');
+  assert.equal(nomeDaUrl('https://cdn/stream/'), 'midia.mp4');
+});
+
+test('destino: sem caminho vai para ~/Downloads com o nome do endereço', () => {
+  assert.equal(destino(undefined, 'https://cdn/v.mp4', HOME, naoEPasta), path.join(HOME, 'Downloads', 'v.mp4'));
+});
+
+test('destino: caminho de arquivo manda no nome; pasta recebe o nome do endereço', () => {
+  assert.equal(destino('~/Desktop/filme.mp4', 'https://cdn/v.mp4', HOME, naoEPasta), path.join(HOME, 'Desktop', 'filme.mp4'));
+  assert.equal(destino('~/Desktop/videos/', 'https://cdn/v.mp4', HOME, naoEPasta), path.join(HOME, 'Desktop', 'videos', 'v.mp4'));
+  assert.equal(destino('~/Desktop', 'https://cdn/v.mp4', HOME, (p) => p === path.join(HOME, 'Desktop')), path.join(HOME, 'Desktop', 'v.mp4'));
+});
+
+test('destino: fora da pasta da pessoa, em pasta escondida ou subindo com .. é recusado', () => {
+  assert.throws(() => destino('/tmp/x.mp4', 'https://cdn/v.mp4', HOME, naoEPasta), /dentro da sua pasta/);
+  assert.throws(() => destino('~/../outro/x.mp4', 'https://cdn/v.mp4', HOME, naoEPasta), /dentro da sua pasta/);
+  assert.throws(() => destino('~/.ssh/x.mp4', 'https://cdn/v.mp4', HOME, naoEPasta), /pasta escondida/);
+  assert.throws(() => destino('~/.config/claude/x.mp4', 'https://cdn/v.mp4', HOME, naoEPasta), /pasta escondida/);
+});
+
+test('LISTAR: é uma expressão de uma linha, sem crase, para a ação js', () => {
+  assert.match(LISTAR, /^\(\(\) => \{/);
+  assert.ok(!LISTAR.includes('`'), 'crase quebraria o código enviado');
+});
+
+const servidor = async (handler) => {
+  const s = http.createServer(handler);
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${s.address().port}`, fechar: () => new Promise((r) => s.close(r)) };
+};
+
+test('baixar: grava o arquivo e não deixa .parcial para trás', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = await servidor((req, res) => { res.writeHead(200, { 'content-type': 'video/mp4' }); res.end(Buffer.alloc(2048, 7)); });
+  t.after(() => s.fechar());
+  const alvo = path.join(dir, 'v.mp4');
+  const r = await baixar(`${s.url}/v.mp4`, alvo);
+  assert.equal(r.bytes, 2048);
+  assert.equal(fs.readFileSync(alvo).length, 2048);
+  assert.deepEqual(fs.readdirSync(dir), ['v.mp4']);
+});
+
+test('baixar: não passa por cima de um arquivo que já existe', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const alvo = path.join(dir, 'v.mp4');
+  fs.writeFileSync(alvo, 'meu');
+  await assert.rejects(() => baixar('https://cdn/v.mp4', alvo), /já existe/);
+  assert.equal(fs.readFileSync(alvo, 'utf8'), 'meu');
+});
+
+test('baixar: recusa acima do limite e apaga o pedaço', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = await servidor((req, res) => { res.writeHead(200); res.end(Buffer.alloc(4096, 1)); });
+  t.after(() => s.fechar());
+  await assert.rejects(() => baixar(`${s.url}/v.mp4`, path.join(dir, 'v.mp4'), { limite: 1000 }), /limite/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('baixar: arquivo atrás de login explica o motivo', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = await servidor((req, res) => { res.writeHead(403); res.end('no'); });
+  t.after(() => s.fechar());
+  await assert.rejects(() => baixar(`${s.url}/v.mp4`, path.join(dir, 'v.mp4')), /não é público/);
+});
+
+test('baixar: segue redirecionamento', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'midia-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = await servidor((req, res) => {
+    if (req.url === '/v.mp4') { res.writeHead(302, { location: '/real.mp4' }); return res.end(); }
+    res.writeHead(200); res.end(Buffer.alloc(16, 3));
+  });
+  t.after(() => s.fechar());
+  const r = await baixar(`${s.url}/v.mp4`, path.join(dir, 'v.mp4'));
+  assert.equal(r.bytes, 16);
+});
+
+test('baixar: endereço que não é http(s) nem é tentado', async () => {
+  await assert.rejects(() => baixar('file:///etc/passwd', path.join(os.tmpdir(), 'x.mp4')), /http\(s\)/);
+});
