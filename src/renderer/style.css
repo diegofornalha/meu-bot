@@ -1028,22 +1028,11 @@ body.simples:not(.admin-mode) .mode-item.off:not([data-modo="ollama-local"]) { d
 .nav-tabs[hidden], .nav-bar[hidden] { display: none; }
 .nav-menu { position: absolute; right: 8px; top: 100%; z-index: 7; min-width: 260px; max-width: 360px; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); box-shadow: 0 6px 24px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .nav-menu[hidden] { display: none; }
-/* Mídia da página (⬇): uma linha por vídeo ou áudio; o nome corta com reticências e o botão não encolhe (cabe em 360 px). */
-.nav-bar .nav-midia { white-space: nowrap; color: var(--fg); flex: none; }
-.nav-bar .nav-midia.on { box-shadow: 0 0 0 1px var(--accent) inset; }
 /* Botões que os recursos do app põem na barra (nav-recursos.ts): o span não ocupa lugar, os botões são itens da barra. */
 .nav-bar .nav-recursos { display: contents; }
 .nav-bar .nav-recurso { white-space: nowrap; color: var(--fg); flex: none; }
 .nav-bar .nav-recurso.on { box-shadow: 0 0 0 1px var(--accent) inset; }
 .nav-menu .nav-recurso-menu { display: flex; flex-direction: column; gap: 8px; }
-.nav-menu .nav-midia-lista { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
-.nav-menu .nav-midia-item { display: flex; align-items: center; gap: 8px; }
-.nav-menu .nav-midia-item .btn { flex: none; }
-.nav-menu .nav-midia-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.nav-menu .nav-midia-nome { font-size: 13px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-menu .nav-midia-det { overflow-wrap: anywhere; }
-.nav-menu .nav-midia-barra { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.nav-menu .nav-midia-barra > span { display: block; height: 100%; background: var(--accent); }
 .nav-menu .nav-ext { display: flex; align-items: center; gap: 8px; }
 .nav-menu .nav-ext .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-block { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; max-width: 560px; margin: 0 auto; }

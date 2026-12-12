@@ -1,7 +1,6 @@
 /**
  * Ganchos do Navegador, parte pura: o que o core empresta a quem acompanha as abas (os recursos, por
- * src/main/recursos, e o ⬇ embutido). Sem Electron: testável com node --test. A parte do Electron está em
- * nav-ganchos.ts.
+ * src/main/recursos). Sem Electron: testável com node --test. A parte do Electron está em nav-ganchos.ts.
  */
 import type { TipoDeResposta } from "../../shared/ipc";
 

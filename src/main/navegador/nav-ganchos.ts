@@ -4,8 +4,8 @@
  * aqui (só leitura, e só enquanto alguém está inscrito) e repartido entre os inscritos. Também saem daqui o aviso de
  * que a aba navegou ou fechou, a aba pelo id e a busca pela sessão da máquina (cookies dela, Referer dentro da regra).
  *
- * Quem se inscreve: os recursos ligados (src/main/recursos/recursos.ts, um dono por recurso) e o ⬇ embutido
- * (nav-midia.ts). A parte pura (Referer, união dos tipos) está em nav-ganchos-core.ts.
+ * Quem se inscreve: os recursos ligados (src/main/recursos/recursos.ts, um dono por recurso). A parte pura (Referer,
+ * união dos tipos) está em nav-ganchos-core.ts.
  */
 import { net, type Session, type WebContents } from "electron";
 import type { AbaDoNavegador, IdDaAba, OpcoesDeBusca, RespostaDaAba, RespostaDeBusca, TipoDeResposta } from "../../shared/ipc";

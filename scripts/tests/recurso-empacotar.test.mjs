@@ -14,6 +14,7 @@ const { buscarRecurso, compilarRecurso, destinosDosRecursos, lerLista, parseList
 const { importProibido } = await import("../derivado-codigo.mjs");
 const require = createRequire(import.meta.url);
 const { ID_DE_RECURSO_RE, criarRegistroDeRecurso } = require("../../dist/main/recursos/recursos-core.js");
+const { PRODUTOS, produtoDe } = require("../../dist/main/app/variant-core.js");
 const FIXTURE = fileURLToPath(new URL("./fixtures/recurso-exemplo", import.meta.url));
 const HASH = "0123456789abcdef0123456789abcdef01234567";
 
@@ -34,7 +35,9 @@ function repositorio(mexer) {
 const arquivos = (d) => (existsSync(d) ? readdirSync(d, { recursive: true }).map(String).sort() : []);
 
 test("recursos.json: a lista deste checkout é válida, e cada recusa diz o que está errado", () => {
-  assert.ok(Array.isArray(lerLista()), "o recursos.json da raiz passa pela mesma leitura do empacotamento");
+  const aprovados = lerLista().map((r) => r.id);
+  for (const p of PRODUTOS) for (const id of p.recursos) assert.ok(aprovados.includes(id), `o ${p.nome} leva o recurso "${id}", que precisa estar em recursos.json`);
+  assert.deepEqual(produtoDe("client-staging").recursos, produtoDe("client").recursos, "o staging leva os recursos do estável");
   const item = { id: "baixar-midia", repo: "https://github.com/dono/meu-bot-recurso-baixar-midia", commit: HASH };
   assert.deepEqual(parseLista([], ID_DE_RECURSO_RE), { ok: true, lista: [] });
   assert.deepEqual(parseLista([{ ...item, nota: "a v0.1.0" }], ID_DE_RECURSO_RE), { ok: true, lista: [item] });
