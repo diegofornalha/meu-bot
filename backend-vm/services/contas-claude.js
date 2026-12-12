@@ -7,7 +7,7 @@
  * de ~/.claude e sempre existe, por último na ordem.
  *
  * Conta "global" (o Claude Code Global do admin): a assinatura do root servindo todos os usuários da máquina. Existe
- * só enquanto o admin deixa ~/.local/share/meu-bot/claude-global.json ({url, chave, email}); vem sempre primeiro, não
+ * só enquanto o admin deixa ~/.local/share/meu-bot/claude-global.json ({url, chave}); vem sempre primeiro, não
  * é editável aqui (a gestão é do admin) e não tem pasta própria: o `claude` usa o ~/.claude do usuário (histórico e
  * --resume dele) e fala com o intermediário do root (ANTHROPIC_BASE_URL) com a chave deste usuário no lugar do
  * token. O token do root nunca chega a esta conta. Esgotada, a fila segue para as contas próprias.
