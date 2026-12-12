@@ -339,7 +339,8 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
 
 - **O que é:** o login de assinatura do root (`/root/.claude/.credentials.json`) responde pelos usuários da máquina.
   A gestão é só do admin (aba "Claude Code Global", abaixo de Usuários). Cada usuário vê no meu-bot dele
-  "Claude Code · global" (sem e-mail: o global pode ter várias contas), sem botão de sair. A fila tem duas fontes: o global primeiro e as contas próprias
+  "Claude Code · global", sem botão de sair, e embaixo as contas do root pelo número ("Conta 1: semana 98% ·
+  sessão 12%"; ver "O rodízio visto pelo usuário"). A fila tem duas fontes: o global primeiro e as contas próprias
   do usuário (tutorial 2) como reserva. Sem nenhuma das duas, o turno segue a corrente de provedores da
   máquina; no produto base ela só tem o `agente`, e o erro vai à conversa.
 - **Intermediário do root** (`backend-colima/claude-global.js`, serviço `meu-bot-claude-global`, `127.0.0.1:18780`):
@@ -395,8 +396,23 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     `src/renderer/lib/uso-compartilhado-view.ts`), com teste de paridade.
   - O provisionador da VPS fala com a conta de **produção**. O staging só mostra uso se alguém mandar dado de teste.
   - Para atualizar o provisionador numa máquina: `node scripts/provisionador-instalar.mjs --host <host>`.
-  - No usuário: `~/.local/share/meu-bot/claude-global.json` (dono ele, 0600), com `{url, chave, email}`. A conta
+  - No usuário: `~/.local/share/meu-bot/claude-global.json` (dono ele, 0600), com `{url, chave}`. A conta
     `global` do `contas-claude.js` existe enquanto esse arquivo existe. O token do root nunca chega ao usuário.
+- **O rodízio visto pelo usuário (12 dez):**
+  - As contas do root são do admin. O usuário vê cada uma pelo número da fila ("Conta 1", "Conta 2"), com o uso da
+    sessão e da semana, o estado (pronta, em uso, quase no limite, no limite e quando volta, fora do rodízio) e qual
+    respondeu a ele por último. Nunca o e-mail, o id, a pasta ou o rótulo que o admin escreveu.
+  - De onde vem: `GET /meu-bot/rodizio` no intermediário, com a chave do usuário (`rodizioPara`, em
+    `claude-global.js`). O backend do usuário relê no máximo uma vez por minuto (`atualizarRodizio`, em
+    `contas-claude.js`) e entrega a lista na conta `global` de `/v1/meu-bot/contas-claude` (campo `rodizio`) e o
+    número de quem respondeu em `/v1/meu-bot/status` (campo `conta`).
+  - Onde aparece: embaixo da linha "Claude Code · global" da lateral, no cartão "Contas do Claude nesta máquina" e
+    na linha embaixo da conversa ("Claude Code Global · Conta 2", no lugar do e-mail).
+  - O e-mail da conta do root não sai mais da pasta do root: "ligar o global" grava só `{url, chave}`, e o backend
+    regrava sem o e-mail o arquivo que uma versão anterior deixou.
+  - Para valer numa máquina: atualizar o intermediário (aba "Claude Code Global"; reinicia o serviço e corta as
+    conversas em andamento de todos) e o backend de cada usuário (1.18.14). Com só um dos dois, a tela mostra
+    "Claude Code Global" sem a lista; o e-mail some assim que o app do usuário for desta versão.
 - **Onboarding:** com o global instalado, "Criar usuário" já liga o global para a conta nova
   (`prepararUsuario` → `ligarClaudeGlobalPara`). O tutorial 1 só confirma a sessão e, com o global, vem concluído.
 - **Conferido no servidor (29 out):**

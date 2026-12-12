@@ -126,6 +126,8 @@
             <div id="agente-linhas" class="agente-linhas">
               <button type="button" id="wa-line" class="wa-line" hidden title="WhatsApp do seu bot: clique para ver se está conectado ou conectar um número"></button>
               <div id="cl-line" class="wa-line cl-line" hidden title="A conta do Claude Code que o seu bot usa"><span class="dot"></span><span id="cl-line-text" class="grow"></span><button type="button" id="cl-line-btn" class="btn btn-ghost btn-small">sair</button></div>
+              <!-- Claude Code Global: as contas do admin que respondem em rodízio, pelo número ("Conta 1: semana 98% · sessão 12%"). -->
+              <div id="cl-line-rodizio" class="ponte-nota cl-rodizio" hidden></div>
               <!-- Modo grátis (tutorial 16, staging): o Ollama do meu-bot neste Mac ou na máquina da janela, abaixo do Claude. -->
               <div id="ollama-line" class="wa-line cl-line" hidden title="Modo grátis: o seu bot respondendo sem assinatura (pelo Ollama)"><span class="dot"></span><span id="ollama-line-text" class="grow"></span><button type="button" id="ollama-line-btn" class="btn btn-ghost btn-small">parar</button></div>
               <!-- Ponte local (ficha ponteLocal): o Claude da máquina remota trabalhando numa pasta deste computador, e só nela. -->

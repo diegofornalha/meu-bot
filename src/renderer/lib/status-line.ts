@@ -83,7 +83,9 @@ export function buildSegments(input: StatusInput): Segment[] {
   }
   const a = input.account;
   if (a !== null && isClaudeModel(input.model)) {
-    if (on("account") && a.email !== null) out.push({ kind: "account", text: a.assento !== null ? `${a.email} (${a.assento})` : a.email });
+    // Global do admin: a conta não é da pessoa, então nada de e-mail; só qual conta do rodízio respondeu, se a máquina contou.
+    if (on("account") && a.assento === "global") out.push({ kind: "account", text: a.contaDoGlobal != null ? `Claude Code Global · ${a.contaDoGlobal}` : "Claude Code Global", title: "As contas do Claude Code Global são do admin desta máquina e respondem em rodízio" });
+    else if (on("account") && a.email !== null) out.push({ kind: "account", text: a.assento !== null ? `${a.email} (${a.assento})` : a.email });
     if (on("session") && a.sessionPct !== null) out.push({ kind: "session", text: `Sessão: ${Math.round(a.sessionPct)}%${a.sessionResets !== null ? ` · ${timeUntil(a.sessionResets, now)}` : ""}`, title: "limite de 5 horas do Claude" });
     if (on("weekly") && a.weeklyPct !== null) out.push({ kind: "weekly", text: `Semanal: ${Math.round(a.weeklyPct)}%${a.weeklyResets !== null ? ` · ${timeUntil(a.weeklyResets, now)}` : ""}`, title: "limite de 7 dias do Claude" });
     const age = ageText(a.updated, now);

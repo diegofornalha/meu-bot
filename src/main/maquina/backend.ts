@@ -495,7 +495,9 @@ export async function fetchAccountStatus(host: string): Promise<AccountStatus | 
           const str = (v: unknown): string | null => (typeof v === "string" && v.length <= 80 ? v : null);
           const ct = j.contas;
           resolve({
-            email: typeof c.email === "string" ? c.email : null, assento: typeof c.assento === "string" ? c.assento : null,
+            // No global a conta é do admin: o e-mail não chega à tela, nem o que um backend de antes ainda manda.
+            email: typeof c.email === "string" && c.assento !== "global" ? c.email : null, assento: typeof c.assento === "string" ? c.assento : null,
+            contaDoGlobal: c.assento === "global" && typeof (c as { conta?: unknown }).conta === "string" && /^Conta \d{1,2}$/.test((c as { conta: string }).conta) ? (c as { conta: string }).conta : null,
             sessionPct: num(c.sessionPct), weeklyPct: num(c.weeklyPct), sessionResets: num(c.sessionResets), weeklyResets: num(c.weeklyResets), updated: num(c.updated),
             modelName: typeof j.model === "string" && j.model.length <= 40 ? j.model : null,
             contas: ct && typeof ct === "object" ? { atual: str(ct.atual), rotulo: str(ct.rotulo), total: num(ct.total) ?? 1, esgotadas: num(ct.esgotadas) ?? 0, proximaEm: num(ct.proximaEm) } : null,

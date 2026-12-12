@@ -7,7 +7,7 @@
  * de ~/.claude e sempre existe, por último na ordem.
  *
  * Conta "global" (o Claude Code Global do admin): a assinatura do root servindo todos os usuários da máquina. Existe
- * só enquanto o admin deixa ~/.local/share/meu-bot/claude-global.json ({url, chave, email}); vem sempre primeiro, não
+ * só enquanto o admin deixa ~/.local/share/meu-bot/claude-global.json ({url, chave}); vem sempre primeiro, não
  * é editável aqui (a gestão é do admin) e não tem pasta própria: o `claude` usa o ~/.claude do usuário (histórico e
  * --resume dele) e fala com o intermediário do root (ANTHROPIC_BASE_URL) com a chave deste usuário no lugar do
  * token. O token do root nunca chega a esta conta. Esgotada, a fila segue para as contas próprias.
@@ -40,6 +40,31 @@ const MAX_CONTAS = 12;
 /** O que o admin grava para a conta global: o intermediário só nesta máquina e a chave deste usuário. */
 const GLOBAL_URL_RE = /^http:\/\/127\.0\.0\.1:\d{2,5}$/;
 const GLOBAL_CHAVE_RE = /^[A-Za-z0-9]{32,128}$/;
+
+/** Onde o intermediário do Claude Code Global conta quais contas do root respondem pelo usuário (claude-global.js). */
+const ROTA_RODIZIO = '/meu-bot/rodizio';
+const RODIZIO_VALE_MS = 60_000, RODIZIO_VELHO_MS = 10 * 60_000;
+const ESTADOS_DO_RODIZIO = ['ok', 'aviso', 'esgotada', 'bloqueada', 'desconhecida'];
+/**
+ * As contas do root atrás da conta "global", como o intermediário as conta (GET /meu-bot/rodizio). Dado de fora: só
+ * número, estado conhecido e percentual entram; o rótulo é refeito aqui ("Conta 2"), nunca o texto que veio. null =
+ * resposta fora do formato (intermediário antigo ou fora do ar).
+ */
+function lerRodizio(bruto) {
+  if (!Array.isArray(bruto)) return null;
+  const int = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : null);
+  const janela = (j) => (j && typeof j === 'object' && typeof j.pct === 'number' && Number.isFinite(j.pct) ? { pct: Math.max(0, Math.min(100, Math.round(j.pct))), resets: int(j.resets) } : null);
+  const vistos = new Set();
+  const lista = [];
+  for (const x of bruto.slice(0, MAX_CONTAS)) {
+    if (!x || typeof x !== 'object') continue;
+    const n = Number(x.n);
+    if (!Number.isInteger(n) || n < 1 || n > 99 || vistos.has(n)) continue;
+    vistos.add(n);
+    lista.push({ n, rotulo: `Conta ${n}`, estado: ESTADOS_DO_RODIZIO.includes(x.estado) ? x.estado : 'desconhecida', sessao: janela(x.sessao), semanal: janela(x.semanal), ate: int(x.ate), vistoEm: int(x.vistoEm), atual: x.atual === true });
+  }
+  return lista;
+}
 
 const agoraS = () => Math.floor(Date.now() / 1000);
 const num = (v) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
@@ -120,12 +145,44 @@ function abrir(opts = {}) {
   const carimbo = (f) => { try { const st = fs.statSync(f); return `${st.mtimeMs}:${st.size}`; } catch (_) { return null; } };
   const carimbar = () => { carimbos = { reg: carimbo(REGISTRO), uso: carimbo(USO), global: carimbo(GLOBAL) }; };
 
-  /** A conta global como o admin a deixou ({url, chave, email}); null sem ela (o admin desligou ou nunca ligou). */
+  /**
+   * A conta global como o admin a deixou ({url, chave}); null sem ela (o admin desligou ou nunca ligou). O e-mail da
+   * conta do root não é do usuário: um arquivo de antes (que o trazia) é regravado aqui sem ele, e ninguém o lê.
+   */
   function lerGlobal() {
     const g = readJson(GLOBAL);
     if (!g || !GLOBAL_URL_RE.test(String(g.url)) || !GLOBAL_CHAVE_RE.test(String(g.chave))) return null;
-    const email = typeof g.email === 'string' && /^[^@\s]+@[^@\s]+$/.test(g.email) ? g.email : null;
-    return { url: g.url, chave: g.chave, email };
+    if ('email' in g) { try { writeJson(GLOBAL, { url: g.url, chave: g.chave }); } catch (_) { /* fica para a próxima leitura */ } }
+    return { url: g.url, chave: g.chave };
+  }
+  /** As contas do root atrás da global, como foram lidas do intermediário por último; null = não se soube ler. */
+  let rodizio = null;
+  let rodizioTentadoEm = 0, rodizioLidoEm = 0, rodizioLendo = null;
+  /**
+   * Relê as contas do rodízio (GET /meu-bot/rodizio no intermediário, com a chave deste usuário) quando a leitura tem
+   * mais de 1 min. Nunca rejeita nem demora mais de 3 s: intermediário de antes (403) ou fora do ar deixa a lista
+   * como estava e, depois de 10 min sem conseguir, sem lista (a tela mostra só "Claude Code Global"). `dep` troca o
+   * fetch e o relógio no teste.
+   */
+  function atualizarRodizio(dep = {}) {
+    const buscar = dep.fetch || globalThis.fetch; const agoraMs = dep.agoraMs || Date.now;
+    const g = lerGlobal();
+    if (!g) { rodizio = null; rodizioTentadoEm = 0; rodizioLidoEm = 0; return Promise.resolve(rodizio); }
+    if (rodizioLendo) return rodizioLendo;
+    if (rodizioTentadoEm !== 0 && agoraMs() - rodizioTentadoEm < RODIZIO_VALE_MS) return Promise.resolve(rodizio);
+    rodizioTentadoEm = agoraMs();
+    rodizioLendo = Promise.resolve()
+      .then(() => buscar(`${g.url}${ROTA_RODIZIO}`, { headers: { authorization: `Bearer ${g.chave}`, accept: 'application/json' }, signal: AbortSignal.timeout(3000) }))
+      .then(async (r) => {
+        if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
+        const j = await r.json();
+        const lido = lerRodizio(j && j.contas);
+        if (lido === null) throw new Error('fora do formato');
+        rodizio = lido; rodizioLidoEm = agoraMs();
+      })
+      .catch(() => { if (agoraMs() - rodizioLidoEm > RODIZIO_VELHO_MS) rodizio = null; })
+      .then(() => { rodizioLendo = null; return rodizio; });
+    return rodizioLendo;
   }
 
   function carregar() {
@@ -135,7 +192,7 @@ function abrir(opts = {}) {
     if (!contas.some((c) => c.id === 'padrao')) contas.push({ id: 'padrao', rotulo: 'Login padrão', home: null, ordem: 1000, ativa: true, criadaEm: agora(), email: null });
     // A global não mora no registro: existe enquanto o arquivo do admin existe, sempre primeira e sempre ativa.
     const g = lerGlobal();
-    if (g !== null) contas.unshift({ id: 'global', rotulo: 'Claude Code Global', home: null, ordem: 0, ativa: true, criadaEm: agora(), email: g.email, global: true });
+    if (g !== null) contas.unshift({ id: 'global', rotulo: 'Claude Code Global', home: null, ordem: 0, ativa: true, criadaEm: agora(), email: null, global: true });
     reg = { contas, limiares: sanearLimiares(raw.limiares) };
     const u = readJson(USO) || {};
     uso = {};
@@ -193,7 +250,7 @@ function abrir(opts = {}) {
   }
   /** E-mail do login (oauthAccount.emailAddress) na pasta da conta; null sem login. */
   function emailDe(c) {
-    if (c.global) { const g = lerGlobal(); return g ? g.email : null; }
+    if (c.global) return null; // a conta é do root: o e-mail dela não chega ao usuário
     const j = readJson(c.home === null ? claudeJson : path.join(c.home, '.claude.json'));
     const e = j && j.oauthAccount && typeof j.oauthAccount.emailAddress === 'string' ? j.oauthAccount.emailAddress : '';
     return /^[^@\s]+@[^@\s]+$/.test(e) ? e : null;
@@ -405,7 +462,7 @@ function abrir(opts = {}) {
   function vista(c) {
     const u = usoEfetivo(c.id);
     // O e-mail vem do login de verdade (o registro só guarda o visto na criação; a padrão nem isso): a tela mostra quem está logado.
-    return { id: c.id, rotulo: c.rotulo, email: emailDe(c) || c.email, padrao: c.id === 'padrao', global: !!c.global, home: c.home, ordem: c.ordem, ativa: c.ativa, logada: logada(c), uso: { sessao: u.sessao || null, semanal: u.semanal || null, estado: u.estado, motivo: u.motivo || null, ate: u.ate || null, vistoEm: u.vistoEm || null } };
+    return { id: c.id, rotulo: c.rotulo, email: c.global ? null : emailDe(c) || c.email, ...(c.global ? { rodizio } : {}), padrao: c.id === 'padrao', global: !!c.global, home: c.home, ordem: c.ordem, ativa: c.ativa, logada: logada(c), uso: { sessao: u.sessao || null, semanal: u.semanal || null, estado: u.estado, motivo: u.motivo || null, ate: u.ate || null, vistoEm: u.vistoEm || null } };
   }
   function listar() {
     carregar();
@@ -436,7 +493,7 @@ function abrir(opts = {}) {
     } catch (_) { return []; }
   }
 
-  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, reordenar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
+  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, reordenar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
 }
 
 /**
@@ -471,4 +528,4 @@ function analisarErroGlobal(texto, agoraMs = Date.now()) {
   return { tipo: 'limite', resets: Math.floor(d.getTime() / 1000) };
 }
 
-module.exports = { abrir, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, ESTRATEGIAS, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };
+module.exports = { abrir, lerRodizio, ROTA_RODIZIO, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, ESTRATEGIAS, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };

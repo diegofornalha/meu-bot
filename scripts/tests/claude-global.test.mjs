@@ -47,6 +47,9 @@ test("scripts do root: a chave fica em /etc (600) e na pasta do usuário (gravad
   assert.doesNotMatch(sh, /os\.environ\["A"\]/, "o python do root nunca recebe o caminho do home");
   assert.doesNotMatch(sh, /echo [^\n]*\$K/, "a chave nunca vai para a saída");
   assert.match(sh, /^echo "GLOBAL=ok"$/m);
+  // A conta do root é do admin: o e-mail dela não vai para o arquivo do usuário (ele vê "Conta 1", "Conta 2").
+  assert.doesNotMatch(sh, /email|oauthAccount|\/root\/\.claude\.json/, "o e-mail do root não sai da pasta do root");
+  assert.match(sh, /json\.dumps\(\{"url": "http:\/\/127\.0\.0\.1:%s" % os\.environ\["P"\], "chave": os\.environ\["K"\]\}\)/);
   assert.throws(() => core.cgLigarSh("box-3; rm -rf /"), /inválido/);
   assert.match(core.cgDesligarSh("box-3"), /rm -f \/etc\/meu-bot\/claude-global\/chaves\/box-3/);
   assert.match(core.cgDesligarSh("box-3"), /runuser -u box-3 -- rm -f "\$H\/\.local\/share\/meu-bot\/claude-global\.json"/, "no home, o rm também é do usuário");
@@ -314,4 +317,70 @@ test("uso por dia: grava em uso-diario.json (só o root lê) sem nada da convers
   const texto = readFileSync(arq, "utf8");
   assert.doesNotMatch(texto, /olá|text_delta|TOKEN/);
   assert.ok(JSON.parse(texto).dias[medicao.diaDe(Date.now())]["box-c1"]);
+});
+
+// ---- o rodízio visto pelo usuário: "Conta 1", "Conta 2", com o uso de cada uma e sem nada que diga de quem é
+const AGORA_S = Math.floor(Date.now() / 1000);
+const registroDoRoot = () => ({
+  listar: () => ({
+    contas: [
+      { id: "c-07467750", rotulo: "Claude · dono@empresa.com", email: "dono@empresa.com", home: "/root/.local/share/meu-bot/contas-claude/c-07467750/home", ativa: true, logada: true, uso: { estado: "esgotada", motivo: "limite", sessao: { pct: 12.4, resets: AGORA_S + 3600 }, semanal: { pct: 140, resets: AGORA_S + 86400 }, ate: AGORA_S + 86400, vistoEm: AGORA_S - 5 } },
+      { id: "c-desligada", rotulo: "Reserva", email: "outra@empresa.com", ativa: false, logada: true, uso: { estado: "ok", sessao: null, semanal: null } },
+      { id: "c-semlogin1", rotulo: "Terceira", email: null, ativa: true, logada: false, uso: { estado: "ok", sessao: { pct: 50, resets: null }, semanal: null } },
+      { id: "padrao", rotulo: "Login padrão", email: "root@empresa.com", ativa: true, logada: true, uso: { estado: "estado novo", sessao: { pct: 32, resets: AGORA_S + 600 }, semanal: { pct: 53, resets: null }, ate: null, vistoEm: AGORA_S } },
+    ],
+  }),
+});
+
+test("rodízio para o usuário: posição, estado e percentuais de cada conta ligada; nunca e-mail, id, rótulo ou pasta", () => {
+  relay.ultimaContaDe.clear();
+  const r = relay.rodizioPara("box-c3", registroDoRoot());
+  assert.deepEqual(r.map((c) => [c.n, c.rotulo, c.estado, c.atual]), [[1, "Conta 1", "esgotada", false], [3, "Conta 3", "bloqueada", false], [4, "Conta 4", "desconhecida", false]], "a desligada não aparece e o número das outras não muda; sem login é bloqueada; estado que não se conhece não passa");
+  assert.deepEqual(r[0].sessao, { pct: 12, resets: AGORA_S + 3600 });
+  assert.deepEqual(r[0].semanal, { pct: 100, resets: AGORA_S + 86400 }, "percentual fica entre 0 e 100");
+  assert.equal(r[0].ate, AGORA_S + 86400);
+  assert.deepEqual(r[2].semanal, { pct: 53, resets: null });
+  assert.deepEqual(Object.keys(r[0]).sort(), ["ate", "atual", "estado", "n", "rotulo", "semanal", "sessao", "vistoEm"]);
+  assert.doesNotMatch(JSON.stringify(r), /@|empresa|c-0746|padrao|Login|Reserva|Terceira|\/root|limite/, "nada que identifique a conta ou o dono");
+});
+
+test("rodízio para o usuário: `atual` é a conta que respondeu por último àquele usuário, e só a ele", async () => {
+  relay.ultimaContaDe.clear();
+  const ok = await encenar({ ids: ["padrao"], enviar: async () => resposta(200) });
+  assert.equal(ok.res.status, 200);
+  assert.deepEqual(relay.rodizioPara("box-1", registroDoRoot()).filter((c) => c.atual).map((c) => c.rotulo), ["Conta 4"]);
+  assert.deepEqual(relay.rodizioPara("box-c3", registroDoRoot()).filter((c) => c.atual), [], "o que respondeu ao box-1 não diz nada do box-c3");
+  // Resposta de erro não muda quem respondeu por último.
+  await encenar({ ids: ["c-07467750"], enviar: async () => resposta(500) });
+  assert.equal(relay.ultimaContaDe.get("box-1"), "padrao");
+});
+
+test("rodízio para o usuário: a rota só abre com a chave, só no GET exato, e responde sem e-mail", async () => {
+  mkdirSync(path.join(etc, "chaves"), { recursive: true });
+  const k = "c".repeat(48); writeFileSync(path.join(etc, "chaves", "box-c3"), k);
+  const srv = relay.servir(0, { contas: registroDoRoot() });
+  await new Promise((ok) => srv.once("listening", ok));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    assert.equal(relay.ROTA_RODIZIO, "/meu-bot/rodizio");
+    assert.equal((await fetch(`${base}/meu-bot/rodizio`)).status, 401, "sem chave não abre");
+    assert.equal((await fetch(`${base}/meu-bot/rodizio`, { headers: { authorization: `Bearer ${"z".repeat(48)}` } })).status, 401);
+    const r = await fetch(`${base}/meu-bot/rodizio`, { headers: { authorization: `Bearer ${k}` } });
+    assert.equal(r.status, 200); assert.equal(r.headers.get("cache-control"), "no-store");
+    const texto = await r.text();
+    assert.deepEqual(JSON.parse(texto).contas.map((c) => c.rotulo), ["Conta 1", "Conta 3", "Conta 4"]);
+    assert.doesNotMatch(texto, /@|empresa/);
+    // Fora do GET exato continua valendo a regra de sempre: só conversa passa.
+    assert.equal((await fetch(`${base}/meu-bot/rodizio`, { method: "POST", headers: { authorization: `Bearer ${k}` }, body: "{}" })).status, 403);
+    assert.equal((await fetch(`${base}/meu-bot/rodizio/c-07467750`, { headers: { authorization: `Bearer ${k}` } })).status, 403);
+    assert.equal((await fetch(`${base}/meu-bot/contas`, { headers: { authorization: `Bearer ${k}` } })).status, 403);
+  } finally { srv.close(); srv.closeAllConnections?.(); }
+});
+
+test("login do app: o global do admin é reconhecido sem imprimir o e-mail da conta do root", async () => {
+  const { readFileSync } = await import("node:fs");
+  const fonte = readFileSync(new URL("../../src/main/agente/claudeLogin.ts", import.meta.url), "utf8");
+  const cmd = /const GLOBAL_CMD = `([^`]*)`/.exec(fonte)[1];
+  assert.match(cmd, /print\("GLOBAL=1" if ok else ""\)/);
+  assert.doesNotMatch(cmd, /email/);
 });

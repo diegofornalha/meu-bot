@@ -183,7 +183,12 @@ test("conta global (Claude Code Global do admin): primeira da fila, travada, sem
   const g = reg.conta("global");
   assert.ok(g && g.global, "o arquivo do admin cria a conta");
   assert.equal(reg.logada(g), true);
-  assert.equal(reg.emailDe(g), "admin@x.com");
+  // A conta é do admin: o e-mail dela (que um arquivo de antes trazia) não chega ao usuário, e sai do arquivo.
+  assert.equal(reg.emailDe(g), null);
+  assert.deepEqual(JSON.parse(readFileSync(arq, "utf8")), { url: "http://127.0.0.1:18765", chave }, "o arquivo de antes é regravado sem o e-mail");
+  assert.equal(lstatSync(arq).mode & 0o777, 0o600);
+  assert.equal(reg.listar().contas[0].email, null);
+  assert.equal(reg.listar().contas[0].rodizio, null, "sem leitura do intermediário, sem lista");
   assert.deepEqual(reg.ambiente(g), { CLAUDE_CODE_OAUTH_TOKEN: chave, ANTHROPIC_BASE_URL: "http://127.0.0.1:18765", ANTHROPIC_API_KEY: "", ANTHROPIC_AUTH_TOKEN: "" }, "sem CLAUDE_CONFIG_DIR: o ~/.claude do usuário (histórico e --resume)");
   assert.equal(reg.escolher().id, "global", "o global vem primeiro");
   reg.definirLimiares({ estrategia: "folga" }); reg.registrarUso("global", { sessao: { pct: 80, resets: null } }); reg.registrarUso(extra.id, { sessao: { pct: 5, resets: null } });
@@ -212,4 +217,58 @@ test("pareceDeslogado: login vencido que não renovou tira a conta da fila (10 n
   assert.equal(pareceDeslogado("Claro, aqui está o resumo da reunião."), false);
   assert.equal(pareceDeslogado(""), false);
   assert.equal(pareceDeslogado(undefined), false);
+});
+
+test("lerRodizio: só número, estado conhecido e percentual entram; o rótulo é refeito, nunca o texto que veio", () => {
+  const r = contasClaude.lerRodizio([
+    { n: 1, rotulo: "dono@empresa.com", email: "dono@empresa.com", estado: "esgotada", sessao: { pct: 12.6, resets: 1_800_003_600 }, semanal: { pct: 250, resets: "amanhã" }, ate: 1_800_090_000, vistoEm: 1_800_000_000, atual: "sim" },
+    { n: 2, estado: "inventado", sessao: null, semanal: { pct: -3 }, atual: true },
+    { n: 2, estado: "ok" }, { n: 0 }, { n: 1.5 }, { n: "3" }, null, "texto",
+  ]);
+  assert.deepEqual(r, [
+    { n: 1, rotulo: "Conta 1", estado: "esgotada", sessao: { pct: 13, resets: 1_800_003_600 }, semanal: { pct: 100, resets: null }, ate: 1_800_090_000, vistoEm: 1_800_000_000, atual: false },
+    { n: 2, rotulo: "Conta 2", estado: "desconhecida", sessao: null, semanal: { pct: 0, resets: null }, ate: null, vistoEm: null, atual: true },
+    { n: 3, rotulo: "Conta 3", estado: "desconhecida", sessao: null, semanal: null, ate: null, vistoEm: null, atual: false },
+  ]);
+  assert.doesNotMatch(JSON.stringify(r), /@/);
+  assert.deepEqual(contasClaude.lerRodizio([]), []);
+  for (const fora of [null, undefined, {}, "x", 3]) assert.equal(contasClaude.lerRodizio(fora), null);
+  assert.equal(contasClaude.lerRodizio(Array.from({ length: 40 }, (_, i) => ({ n: i + 1 }))).length, 12);
+});
+
+test("atualizarRodizio: lê do intermediário com a chave do usuário, no máximo uma vez por minuto, e a falha não derruba nada", async () => {
+  const { home, reg } = ambiente();
+  const arq = path.join(home, ".local", "share", "meu-bot", "claude-global.json");
+  let agoraMs = 1_800_000_000_000; const pedidos = [];
+  let responder = async () => ({ status: 200, json: async () => ({ contas: [{ n: 1, estado: "ok", semanal: { pct: 98, resets: null }, atual: true }, { n: 2, estado: "ok", semanal: { pct: 53, resets: null } }] }) });
+  const dep = { agoraMs: () => agoraMs, fetch: async (url, opts) => { pedidos.push({ url, auth: opts.headers.authorization }); return responder(); } };
+  assert.equal(await reg.atualizarRodizio(dep), null, "sem o global do admin não há o que perguntar");
+  assert.equal(pedidos.length, 0);
+  mkdirSync(path.dirname(arq), { recursive: true });
+  const chave = "B".repeat(40);
+  writeFileSync(arq, JSON.stringify({ url: "http://127.0.0.1:18780", chave }));
+  // Dois pedidos juntos viram uma leitura só.
+  const [a, b] = await Promise.all([reg.atualizarRodizio(dep), reg.atualizarRodizio(dep)]);
+  assert.deepEqual(pedidos, [{ url: "http://127.0.0.1:18780/meu-bot/rodizio", auth: `Bearer ${chave}` }]);
+  assert.deepEqual(a.map((c) => [c.rotulo, c.semanal.pct, c.atual]), [["Conta 1", 98, true], ["Conta 2", 53, false]]); assert.equal(b, a);
+  const g = reg.listar().contas[0];
+  assert.equal(g.id, "global"); assert.equal(g.email, null); assert.deepEqual(g.rodizio, a, "a lista viaja na conta global");
+  assert.equal(reg.listar().contas.find((c) => c.id === "padrao").rodizio, undefined);
+  agoraMs += 30_000; await reg.atualizarRodizio(dep);
+  assert.equal(pedidos.length, 1, "antes de 1 min vale a leitura guardada");
+  // Intermediário de antes (403), fora do ar ou resposta estranha: a lista fica como estava…
+  agoraMs += 31_000; responder = async () => ({ status: 403, json: async () => ({}) });
+  assert.deepEqual(await reg.atualizarRodizio(dep), a); assert.equal(pedidos.length, 2);
+  agoraMs += 61_000; responder = async () => { throw new Error("ECONNREFUSED"); };
+  assert.deepEqual(await reg.atualizarRodizio(dep), a);
+  agoraMs += 61_000; responder = async () => ({ status: 200, json: async () => ({ contas: "não é lista" }) });
+  assert.deepEqual(await reg.atualizarRodizio(dep), a);
+  // …e depois de 10 min sem conseguir, some (a tela volta a mostrar só "Claude Code Global").
+  agoraMs += 10 * 60_000;
+  assert.equal(await reg.atualizarRodizio(dep), null);
+  assert.equal(reg.listar().contas[0].rodizio, null);
+  // O admin desligou o global: sem lista e sem pedido.
+  const n = pedidos.length; rmSync(arq);
+  assert.equal(await reg.atualizarRodizio(dep), null); assert.equal(pedidos.length, n);
+  rmSync(home, { recursive: true, force: true });
 });
