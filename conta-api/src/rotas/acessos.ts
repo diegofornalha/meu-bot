@@ -8,6 +8,7 @@
  * O provisionador da máquina (serviço root; prova quem é pelo PROVISIONADOR_TOKEN, sem login de conta e sem CORS):
  * - `GET /provisionador/pendentes?maquina=`: o que fazer agora (criar usuário, gravar chaves, suspender, reativar).
  * - `POST /provisionador/acessos/:id`: o que fez.
+ * - `POST /provisionador/uso`: quanto cada usuário da máquina gastou das contas do Claude (rotas/uso.ts).
  *
  * O admin: `GET /admin/acessos`, quem pediu, quem tem direito e em que pé está.
  */
@@ -17,6 +18,7 @@ import { json, lerJson, type Autenticado } from "../http.js";
 import { segredoConfere } from "../lead-core.js";
 import { APP_RE, UUID_RE, agoraIso, janelaMinuto, uuid } from "../sessao-core.js";
 import { catalogoAddons } from "./pagamentos.js";
+import { postUsoDoProvisionador } from "./uso.js";
 import { CHAVES_POR_ACESSO, aplicarResultado, chavePublica, estadoGravado, estadoParaOApp, maquinaDeAcesso, tarefaDoAcesso, temDireito, validaResultado, type AcessoBase } from "../acesso-core.js";
 
 const PEDIDOS_POR_MIN = 10, LEITURAS_POR_MIN = 30, PROVISIONADOR_POR_MIN = 120;
@@ -84,15 +86,17 @@ export async function postAcesso(auth: Autenticado, env: Env, req: Request): Pro
   return estadoDe(env, auth, maquina, device);
 }
 
-/** `rota` = "GET /provisionador/pendentes" ou "POST /provisionador/acessos/<id>"; null quando o caminho não é destas rotas. */
+/** `rota` = "GET /provisionador/pendentes", "POST /provisionador/acessos/<id>" ou "POST /provisionador/uso"; null quando o caminho não é destas rotas. */
 export async function rotaProvisionador(rota: string, req: Request, env: Env, url: URL): Promise<Response | null> {
   const resultado = /^POST \/provisionador\/acessos\/([0-9a-f-]{36})$/.exec(rota);
-  if (rota !== "GET /provisionador/pendentes" && resultado === null) return null;
+  const uso = rota === "POST /provisionador/uso";
+  if (rota !== "GET /provisionador/pendentes" && resultado === null && !uso) return null;
   if (!env.PROVISIONADOR_TOKEN) return json({ erro: "provisionador desligado neste ambiente (sem PROVISIONADOR_TOKEN)" }, 503);
   const ip = req.headers.get("cf-connecting-ip") ?? "sem-ip";
   if (await contarLimite(env.DB, `provisionador:${ip}`, janelaMinuto()) > PROVISIONADOR_POR_MIN) return json({ erro: "muitas tentativas; espere um minuto" }, 429);
   const b = /^Bearer\s+(\S+)$/.exec(req.headers.get("authorization") ?? "");
   if (b === null || !segredoConfere(b[1]!, env.PROVISIONADOR_TOKEN)) return json({ erro: "token inválido" }, 401);
+  if (uso) return postUsoDoProvisionador(env, req);
   return resultado === null ? pendentes(env, url) : gravarResultado(env, resultado[1]!, req);
 }
 
