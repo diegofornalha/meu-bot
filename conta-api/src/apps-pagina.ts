@@ -31,14 +31,15 @@ const ABRIR = (nome: string): string => `<strong>Abra o ${nome}.</strong> O app 
 const CCC_RESUMO = "o Claude Code Compartilhado (CCC), o meu-bot que abre direto numa máquina compartilhada na nuvem, com o Claude Code já respondendo.";
 const CCC_INTRO: readonly string[] = [
   "O meu-bot-compartilhado é o <strong>Claude Code Compartilhado (CCC)</strong>: o meu-bot, com a lateral, os tutoriais e a conversa, que abre direto numa <strong>máquina compartilhada na nuvem</strong>. Você não configura servidor nem escolhe máquina.",
-  "Nessa máquina o Claude Code já responde pela conta padrão do administrador. Você pode incluir as suas contas do Claude, que entram como reserva: o tutorial \"Mais contas do Claude\", dentro do app, mostra como.",
+  "Nessa máquina o Claude Code responde por um <strong>rodízio de contas do Claude que é de todos os participantes</strong>: as do administrador e a que cada um entra. Você entra com uma conta do Claude sua, com plano pago (Pro, Max ou Team), e ela passa a atender você e os outros: o tutorial \"Mais contas do Claude\", dentro do app, mostra como.",
   "O app é pago: uma assinatura mensal, sem teste grátis. Ela é feita dentro do app e libera sozinha depois do pagamento.",
 ];
 const CCC_AVISO = "Ela ainda não está aberta ao público. Sem a assinatura, o app para na tela de assinar e a conversa fica fechada.";
-const CCC_PRECISA: readonly string[] = [MAC, "Uma conta Google, para entrar.", "A assinatura mensal do Claude Code Compartilhado, feita dentro do app."];
+const CCC_PRECISA: readonly string[] = [MAC, "Uma conta Google, para entrar.", "A assinatura mensal do Claude Code Compartilhado, feita dentro do app.", "Uma conta do Claude sua, com plano pago (Pro, Max ou Team): ela entra no rodízio que atende todos os participantes."];
 const CCC_ENTRAR: readonly string[] = [
   "<strong>Entre com a sua conta Google.</strong> O app abre o navegador para o login.",
   "<strong>Assine dentro do app.</strong> O pagamento é no navegador. Depois dele o app libera sozinho e abre na máquina compartilhada.",
+  "<strong>Entre com a sua conta do Claude.</strong> Na lateral, em Tutoriais › Mais contas do Claude, clique em Adicionar a minha conta ao rodízio. Só o administrador tira uma conta de lá.",
 ];
 
 export const TEXTOS_DOS_APPS: Readonly<Record<string, TextoDoApp>> = {
