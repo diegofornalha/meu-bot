@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { archDe, empacotado, esquemaDe, exigeWindows, FICHA_EMBUTIDA, icoOf, plataformaFromArgv, produtoFromArgv, versaoFromArgv } from "./produtos.mjs";
 import { avisoSemGoogle, decideGoogleConta } from "./google-client.mjs";
 import { compilarCodigo, limparCodigo } from "./derivado-codigo.mjs";
+import { limparRecursos, pastasFromArgv, prepararRecursos } from "./recursos.mjs";
 import { tmpDoPacote } from "./pacote-tmp.mjs";
 
 // `--variant <id>` (ou `--admin`) empacota outro produto da tabela (src/main/app/variant-core.ts): mesmo código, outro
@@ -61,6 +62,20 @@ if (produto.ficha !== undefined) {
     console.log(`código do derivado compilado (${produto.pasta}/codigo → dist/main/derivado, dist/renderer/derivado)`);
   }
 }
+// Recursos do app (docs/guia/recursos.md): os que o produto leva (`Produto.recursos`), cada um do commit aprovado em
+// recursos.json, compilados para dist/main/recursos-codigo e dist/renderer/recursos-codigo (scripts/recursos.mjs).
+// Saem de dist/ antes de empacotar qualquer app e de novo ao terminar, como o código de um derivado.
+// `--recurso <pasta>` (pode repetir) leva um recurso de uma pasta deste Mac, para ver na tela o que ainda está sendo
+// escrito; numa release (`--versao`) é recusado: o que é assinado e distribuído sai só do commit aprovado.
+limparRecursos();
+const recursosLocais = pastasFromArgv(process.argv, "--recurso");
+if (recursosLocais.length > 0 && versao !== null) { console.error("✗ --recurso <pasta> não vale numa release (--versao): o recurso sai do commit aprovado em recursos.json"); process.exit(64); }
+if (produto.recursos.length > 0 || recursosLocais.length > 0) {
+  process.on("exit", () => { try { limparRecursos(); } catch { /* fica para o próximo package.mjs, que apaga antes de começar */ } });
+  try {
+    for (const r of prepararRecursos({ ids: produto.recursos, pastas: recursosLocais })) console.log(`recurso ${r.id} ${r.versao} compilado (${r.origem})`);
+  } catch (e) { console.error(`✗ os recursos do ${name} não foram compilados: ${e instanceof Error ? e.message : String(e)}`); process.exit(64); }
+}
 // Só a pasta desta variante: empacotar uma não apaga a outra (nem os .dmg em out/).
 rmSync(empacotado(produto, plataforma).pasta, { recursive: true, force: true });
 const paths = await packager({
@@ -96,7 +111,7 @@ const paths = await packager({
   prune: true,
   // config/ (modelo de hosts ssh) e scripts/alivio/ (script enviado ao pod) vão em Resources/.
   extraResource: ["backend-colima", "config", "scripts/alivio"],
-  ignore: [/^\/hermes-agent($|\/)/, /^\/backend-colima($|\/)/, /^\/conta-api($|\/)/, /^\/backend-vm($|\/)/, /^\/docs($|\/)/, /^\/assets($|\/)/, /^\/build($|\/)/, /^\/src($|\/)/, /^\/scripts($|\/)/, /^\/config($|\/)/, /^\/tsconfig/, /^\/\.gitignore$/, /^\/\.gitmodules$/, /^\/out($|\/)/, /^\/extensao-crm($|\/)/, /^\/produtos($|\/)/],
+  ignore: [/^\/hermes-agent($|\/)/, /^\/backend-colima($|\/)/, /^\/conta-api($|\/)/, /^\/backend-vm($|\/)/, /^\/docs($|\/)/, /^\/assets($|\/)/, /^\/build($|\/)/, /^\/src($|\/)/, /^\/scripts($|\/)/, /^\/config($|\/)/, /^\/tsconfig/, /^\/\.gitignore$/, /^\/\.gitmodules$/, /^\/recursos\.json$/, /^\/out($|\/)/, /^\/extensao-crm($|\/)/, /^\/produtos($|\/)/],
 });
 for (const p of paths) {
   const res = win ? join(p, "resources") : join(p, `${name}.app`, "Contents", "Resources");

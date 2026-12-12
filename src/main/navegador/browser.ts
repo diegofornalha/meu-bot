@@ -27,7 +27,8 @@ import { spawn } from "node:child_process";
 import { sshMuxArgs } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { caps } from "../app/variant";
-import { instalarMidia, midiaAoFechar, midiaAoNavegar } from "./nav-midia";
+import { ganchoAoFechar, ganchoAoNavegar, ganchosDaSessao } from "./nav-ganchos";
+import { ligarMidia } from "./nav-midia";
 
 const PART_PREFIX = "persist:navegador-";
 const sanit = (host: string): string => host.replace(/[^A-Za-z0-9_-]/g, "_");
@@ -216,11 +217,9 @@ function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
       return permissaoJaDada(host, wc?.id ?? -1, origem, mt === "video" ? ["camera"] : mt === "audio" ? ["microfone"] : ["camera", "microfone"]);
     });
     ses.on("will-download", (_e, item) => { log(`[navegador ${host}] download: ${item.getFilename()}`); });
-    // Botão ⬇ da barra: o vídeo e o áudio que as abas carregam (nav-midia.ts); só as abas de página desta máquina contam.
-    instalarMidia(ses, host, {
-      aba: (wcId) => { const v = views.get(wcId); return v !== undefined && v.host === host && !v.wc.isDestroyed() ? v.wc : null; },
-      publicar: (wcId, itens) => { for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && windowHosts.get(win.id) === host) win.webContents.send("browser:midia", { wcId, itens }); },
-    });
+    // Ganchos do Navegador (nav-ganchos.ts): quem acompanha as abas (os recursos, o ⬇) se inscreve lá; só as abas de
+    // página desta máquina contam.
+    ganchosDaSessao(ses, host, (wcId) => { const v = views.get(wcId); return v !== undefined && v.host === host && !v.wc.isDestroyed() ? v.wc : null; });
     // Sem a assinatura do Electron no User-Agent: o login do Google e outros tratam app embutido como inseguro.
     ses.setUserAgent(ses.getUserAgent().replace(/ Electron\/\S+/, "").replace(/ meu-bot[^ ]*\/\S+/, ""));
     ses.webRequest.onBeforeSendHeaders({ urls: ["https://accounts.google.com/*"] }, (d, cb) => {
@@ -489,7 +488,15 @@ async function rodarAoChegar(wc: WebContents, host: string): Promise<void> {
 
 // Cada <webview> anexado a uma janela que abriu o navegador: popups viram aba interna; Cmd+… volta ao app.
 // Registrado pelo main.ts no boot (não no import: os testes puros carregam módulos do main sem Electron).
-export function installBrowserHooks(): void { app.on("browser-window-created", onWindowCreated); }
+export function installBrowserHooks(): void {
+  app.on("browser-window-created", onWindowCreated);
+  // Botão ⬇ da barra: o vídeo e o áudio que as abas carregam (nav-midia.ts); a lista vai às janelas da máquina.
+  ligarMidia((host, wcId, itens) => { paraJanelasDe(host, (win) => { win.webContents.send("browser:midia", { wcId, itens }); }); });
+}
+/** As janelas abertas na máquina `host` (quem publica algo do Navegador dela passa por aqui). */
+export function paraJanelasDe(host: string, f: (win: BrowserWindow) => void): void {
+  for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && windowHosts.get(win.id) === host) f(win);
+}
 function onWindowCreated(_e: Electron.Event, win: BrowserWindow): void {
   win.webContents.on("did-attach-webview", (_ev, wc) => {
     const host = windowHosts.get(win.id);
@@ -498,8 +505,8 @@ function onWindowCreated(_e: Electron.Event, win: BrowserWindow): void {
     googleLoginUa(wc);
     retornoParaMaquina(wc, host);
     wc.on("did-finish-load", () => { void rodarAoChegar(wc, host); });
-    wc.on("did-navigate", () => { midiaAoNavegar(wc.id); });
-    wc.on("destroyed", () => { views.delete(wc.id); consoleLog.delete(wc.id); esquecerAba(wc.id); midiaAoFechar(wc.id); });
+    wc.on("did-navigate", () => { ganchoAoNavegar(host, wc.id); });
+    wc.on("destroyed", () => { views.delete(wc.id); consoleLog.delete(wc.id); esquecerAba(wc.id); ganchoAoFechar(host, wc.id); });
     wc.on("console-message", (ev) => {
       if (ev.level !== "warning" && ev.level !== "error") return;
       const list = consoleLog.get(wc.id) ?? [];

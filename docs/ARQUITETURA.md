@@ -13,7 +13,8 @@ O app é organizado por **domínio**: cada pasta é dona de um assunto, com as r
 | `atualizacao/` | Atualização automática do app (release, download, troca) |
 | `conversa/` | Conversas com o meu-bot: histórico, contexto, memória, exportação, ordem das abas, conversas vistas pelo admin |
 | `terminal/` | Abas de terminal (PTY remoto via `pty-broker.py`) e controle externo do terminal |
-| `navegador/` | Aba Navegador: webviews, permissões, abas por conversa, API do agente, Navegador do agente do WhatsApp |
+| `navegador/` | Aba Navegador: webviews, permissões, abas por conversa, API do agente, Navegador do agente do WhatsApp; `nav-ganchos.ts` é o dono da escuta das respostas de cada sessão e a reparte entre os inscritos |
+| `recursos/` | Recursos do app (`docs/guia/recursos.md`): carrega os que vieram no pacote, ativa os que a pessoa ligou, despacha o `recurso:invoke` |
 | `whatsapp/` | WhatsApp do agente: a fachada `whatsapp.ts` monta os scripts por motor e despacha pelo contrato `MotorWhatsapp` (`whatsapp-motor.ts`); adaptadores `whatsapp-openclaw(-core)`, `whatsapp-hermes`, `whatsapp-picoclaw`; pareamento (`whatsapp-pair`), conversas, grupos, marcas, pausa, capacidades, áudio |
 | `crm/` | CRM pelo WhatsApp e CRM próprio (pelo túnel), guardar conversa no CRM |
 | `google/` | Conta Google por máquina (OAuth), Gmail/Agenda/Planilhas, Contatos do CRM, backup no Drive |
@@ -47,7 +48,8 @@ Regras:
 | `tutoriais/` | Só o motor: `tutoriais.ts` (guia ao vivo), `catalogo.ts` (página Tutoriais, os cartões), `passos.ts` (registro body → quem desenha o passo), `fontes.ts` (registro fonte → fatia do `GuideContext`; `montarGuideCtx()` junta), `guia-secoes.ts` (passos e fontes sem domínio: suporte, status line) |
 | `crm/` | Passo do CRM no guia (instalação, chave, pipeline, teste) |
 | `conta-google/`, `gmail/`, `admin/` | Conta Google, Gmail (`gmail-page.ts` e `gmail-guia.ts`, o tutorial 15), páginas do meu-bot-admin |
-| `navegador/`, `terminal/` | Aba Navegador (abas, espaços, favoritos, notificações, zoom; `navegador-guia.ts` = passos do tutorial e `abrirLinkDoChat`) e abas de terminal |
+| `navegador/`, `terminal/` | Aba Navegador (abas, espaços, favoritos, notificações, zoom; `navegador-guia.ts` = passos do tutorial e `abrirLinkDoChat`; `nav-recursos.ts` = os botões que os recursos põem na barra) e abas de terminal |
+| `recursos/` | Recursos do app na janela: `recursos.ts` monta e desmonta os ligados, `recursos-config.ts` pinta Configurações › Recursos, `api.ts` é o contrato da página |
 | `conversa/` | Envio e streaming (`envio.ts`), voltar ao chat (`ponte-chat.ts`), ferramentas em uso (`atividade.ts`) |
 | `inicio/`, `acervo/`, `licenca/` | Abertura/onboarding/tour, Acervo de skills e objetivo, plano e licença |
 | `configuracoes/`, `atualizacao/` | Diálogo de configurações, alertas e fallback (`entrada-rapida-guia.ts` = passos do atalho global); atualização do app |

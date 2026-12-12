@@ -8,7 +8,9 @@
   serve: depende de `chrome.offscreen`, `sidePanel`, `downloads` e `declarativeNetRequest`, que o Electron não tem ou
   que o nosso polyfill só simula. O recurso é do app, no processo principal.
 - **Detecção** (`src/main/navegador/nav-midia.ts`): `ses.webRequest.onResponseStarted` na sessão da máquina, só
-  leitura, filtrado em `media` e `xhr`. `classificar` (`nav-midia-core.ts`) reconhece duas coisas: o **arquivo** que um
+  leitura, filtrado em `media` e `xhr`. Desde o encaixe dos [recursos](recursos.md) quem registra a escuta é o
+  `nav-ganchos.ts` (o Electron aceita uma só por sessão) e o ⬇ é um inscrito; o pedido pela sessão (`buscarPelaSessao`)
+  e o `refererPara` moram lá também. `classificar` (`nav-midia-core.ts`) reconhece duas coisas: o **arquivo** que um
   `<video>`/`<audio>` pediu direto (`resourceType` `media`; tamanho total por `Content-Range`, porque o player pede por
   faixas; menos de 100 KB é som de interface) e a **lista HLS** (`.m3u8` ou `mpegurl`). Vídeo que chega por fetch/XHR
   fica de fora de propósito: são os pedaços que o player junta na memória (MSE) e, um a um, não são um arquivo. A

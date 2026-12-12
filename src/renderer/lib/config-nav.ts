@@ -12,6 +12,7 @@ export const NAVEGACAO: readonly ItemNav[] = [
   { id: "texto", nome: "Texto", icone: "type", avancado: false },
   { id: "seguranca", nome: "Segurança", icone: "shield", avancado: false },
   { id: "espaco", nome: "Espaço", icone: "hard-drive", avancado: false },
+  { id: "recursos", nome: "Recursos", icone: "blocks", avancado: false },
   { id: "suporte", nome: "Suporte", icone: "life-buoy", avancado: false },
   { id: "sobre", nome: "Sobre e atualização", icone: "info", avancado: false },
   { id: "avancado", nome: "Avançado", icone: "sliders-horizontal", avancado: true },

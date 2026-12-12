@@ -7,22 +7,20 @@
  * Transmissão HLS sai em .ts (ou em vídeo e áudio separados, quando o site entrega assim). Com o ffmpeg instalado no
  * Mac, o app junta e converte para .mp4 sem recodificar; sem ele, fica o que veio e a nota na lista diz o que fazer.
  */
-import { app, net, shell, type Session, type WebContents } from "electron";
+import { app, shell } from "electron";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { log } from "../maquina/tunnel";
-import type { NavMidia, NavMidiaBaixa } from "../../shared/ipc";
-import { bytesLegiveis, classificar, detalheHls, nomeDoArquivo, nomeLivre, refererPara, type MidiaVista } from "./nav-midia-core";
-import { ErroMidia, baixarArquivo, baixarHls, resumirHls, type Buscar, type Resposta, type ResumoHls } from "./nav-midia-baixar-core";
+import type { NavMidia, NavMidiaBaixa, RespostaDaAba } from "../../shared/ipc";
+import { abaDoNavegador, buscarPelaSessao, inscreverGanchos } from "./nav-ganchos";
+import { bytesLegiveis, classificar, detalheHls, nomeDoArquivo, nomeLivre, type MidiaVista } from "./nav-midia-core";
+import { ErroMidia, baixarArquivo, baixarHls, resumirHls, type Buscar, type ResumoHls } from "./nav-midia-baixar-core";
 
-/** O que o Navegador (browser.ts) empresta: a aba viva deste host pelo id, e o aviso às janelas da máquina. */
-export interface MidiaDeps {
-  aba: (wcId: number) => WebContents | null;
-  publicar: (wcId: number, itens: NavMidia[]) => void;
-}
+/** O aviso às janelas da máquina (o browser.ts é quem sabe quais são). */
+export type PublicarMidia = (host: string, wcId: number, itens: NavMidia[]) => void;
 
 interface Item {
   id: string;
@@ -44,53 +42,18 @@ interface Item {
 interface Aba { host: string; wcId: number; itens: Map<string, Item>; /** Listas que uma mestre já lida aponta: não viram item. */ filhas: Set<string>; aviso: ReturnType<typeof setTimeout> | null }
 
 const abas = new Map<number, Aba>();
-const deps = new Map<string, MidiaDeps>();
-const sessoes = new Map<string, Session>();
+let publicar: PublicarMidia = () => { /* até o ligarMidia */ };
 
 /** Página de SPA que troca de vídeo sem navegar acumula: acima disto, sai o item mais antigo que ninguém baixou. */
 const MAX_ITENS = 24;
 const MAX_BAIXANDO = 2;
-const ESPERA_RESPOSTA_MS = 30_000;
-const ESPERA_DADOS_MS = 60_000;
 
 const idDe = (chave: string): string => createHash("sha1").update(chave).digest("hex").slice(0, 12);
 const hostDe = (url: string): string => { try { return new URL(url).hostname; } catch { return ""; } };
 const emCasa = (p: string): string => { const h = os.homedir(); return p.startsWith(h + path.sep) ? `~${p.slice(h.length)}` : p; };
 
-/** Busca pela sessão da aba: cookies dela, Referer como o navegador mandaria, e um relógio para servidor que emudece. */
-function buscarDaSessao(ses: Session, pagina: string | null): Buscar {
-  return (url, opc = {}) => new Promise<Resposta>((resolve, reject) => {
-    if (opc.sinal?.aborted === true) { reject(new Error("cancelado")); return; }
-    const req = net.request({ session: ses, url, useSessionCookies: true, redirect: "follow" });
-    const ref = refererPara(url, pagina);
-    if (ref !== null) req.setHeader("Referer", ref);
-    for (const [k, v] of Object.entries(opc.cabecalhos ?? {})) req.setHeader(k, v);
-    let final = url, mudo = false;
-    // Parar antes da resposta não gera "error" no pedido: a promessa é rejeitada aqui, com o motivo, antes de abortar
-    // (depois de resolvida, rejeitar não faz nada; aí quem fala é o laço do corpo).
-    const parar = (motivo: string): void => { reject(new Error(motivo)); try { req.abort(); } catch { /* já terminou */ } };
-    const cancelar = (): void => { parar("cancelado"); };
-    let relogio = setTimeout(() => { mudo = true; parar("o servidor não respondeu"); }, ESPERA_RESPOSTA_MS);
-    const soltar = (): void => { clearTimeout(relogio); opc.sinal?.removeEventListener("abort", cancelar); };
-    opc.sinal?.addEventListener("abort", cancelar, { once: true });
-    req.on("redirect", (_status, _metodo, nova) => { final = nova; });
-    req.on("error", (e) => { soltar(); reject(e); });
-    req.on("response", (res) => {
-      const cabecalhos: Record<string, string> = {};
-      for (const [k, v] of Object.entries(res.headers)) cabecalhos[k.toLowerCase()] = Array.isArray(v) ? v.join(", ") : String(v);
-      const bater = (): void => { clearTimeout(relogio); relogio = setTimeout(() => { mudo = true; parar("o servidor parou de responder"); }, ESPERA_DADOS_MS); };
-      bater();
-      // A resposta do `net` é um Readable do Node: lida em laço, sem ouvinte de "data" (que a poria em modo corrente).
-      const corpo = (async function* (): AsyncGenerator<Uint8Array> {
-        try { for await (const pedaco of res as unknown as AsyncIterable<Buffer>) { bater(); yield pedaco; } }
-        catch (e) { throw mudo ? new Error("o servidor parou de responder") : e; }
-        finally { soltar(); cancelar(); }
-      })();
-      resolve({ status: res.statusCode, url: final, cabecalhos, corpo });
-    });
-    req.end();
-  });
-}
+/** Busca pela sessão da máquina (nav-ganchos.ts), em nome da página que pediu a mídia. */
+const buscarDe = (host: string, pagina: string | null): Buscar => (url, opc = {}) => buscarPelaSessao(host, url, { ...opc, pagina });
 
 function abaDe(host: string, wcId: number): Aba {
   let a = abas.get(wcId);
@@ -113,21 +76,19 @@ function paraJanela(i: Item, titulo: string): NavMidia {
 }
 
 function listaDaAba(aba: Aba): NavMidia[] {
-  const wc = deps.get(aba.host)?.aba(aba.wcId) ?? null;
-  const titulo = wc === null ? "" : wc.getTitle();
+  const titulo = abaDoNavegador(aba.host, aba.wcId)?.titulo ?? "";
   return [...aba.itens.values()].map((i) => paraJanela(i, titulo));
 }
 
 /** Avisa a janela logo, mas junta as mudanças de um instante (uma página carrega várias respostas de uma vez). */
 function avisar(aba: Aba, emMs = 200): void {
   if (aba.aviso !== null) return;
-  aba.aviso = setTimeout(() => { aba.aviso = null; if (abas.get(aba.wcId) === aba) deps.get(aba.host)?.publicar(aba.wcId, listaDaAba(aba)); }, emMs);
+  aba.aviso = setTimeout(() => { aba.aviso = null; if (abas.get(aba.wcId) === aba) publicar(aba.host, aba.wcId, listaDaAba(aba)); }, emMs);
 }
 
 /** Lê a lista HLS em segundo plano: a qualidade e a duração para a linha, a recusa (DRM, ao vivo) e as listas filhas. */
 function resumir(aba: Aba, item: Item): void {
-  const ses = sessoes.get(aba.host); if (ses === undefined) return;
-  void resumirHls(buscarDaSessao(ses, item.pagina), item.vista.url, AbortSignal.timeout(20_000)).then((r) => {
+  void resumirHls(buscarDe(aba.host, item.pagina), item.vista.url, AbortSignal.timeout(20_000)).then((r) => {
     if (abas.get(aba.wcId) !== aba || aba.itens.get(item.id) !== item) return;
     item.resumo = r;
     for (const f of r.filhas) {
@@ -140,14 +101,10 @@ function resumir(aba: Aba, item: Item): void {
   }).catch((e: unknown) => { log(`[navegador ${aba.host}] mídia: não li a lista HLS de ${hostDe(item.vista.url)}: ${e instanceof Error ? e.message : String(e)}`); });
 }
 
-function visto(host: string, d: Electron.OnResponseStartedListenerDetails): void {
-  if (d.webContentsId === undefined) return;
-  const d2 = deps.get(host); if (d2 === undefined) return;
-  const wc = d2.aba(d.webContentsId);
-  if (wc === null || wc.getURL().startsWith("chrome-extension:")) return; // só abas de página (o popup de extensão também é webview)
-  const m = classificar({ url: d.url, status: d.statusCode, recurso: d.resourceType, cabecalhos: d.responseHeaders ?? {} });
+function visto(r: RespostaDaAba): void {
+  const m = classificar({ url: r.url, status: r.status, recurso: r.tipo, cabecalhos: r.cabecalhos });
   if (m === null) return;
-  const aba = abaDe(host, d.webContentsId);
+  const aba = abaDe(r.maquina, r.aba);
   if (aba.filhas.has(m.chave)) return;
   const id = idDe(m.chave);
   const ja = aba.itens.get(id);
@@ -160,23 +117,24 @@ function visto(host: string, d: Electron.OnResponseStartedListenerDetails): void
     if (velho === undefined) return;
     aba.itens.delete(velho.id);
   }
-  const item: Item = { id, vista: m, pagina: d.referrer !== "" ? d.referrer : wc.getURL(), resumo: null, baixa: null, cancelar: null, caminho: null, nome: null };
+  const item: Item = { id, vista: m, pagina: r.pagina, resumo: null, baixa: null, cancelar: null, caminho: null, nome: null };
   aba.itens.set(id, item);
   if (m.tipo === "hls") resumir(aba, item);
   avisar(aba);
 }
 
-/** Liga a detecção na sessão da máquina (uma vez por sessão; chamado por `prepareSession`). */
-export function instalarMidia(ses: Session, host: string, d: MidiaDeps): void {
-  deps.set(host, d); sessoes.set(host, ses);
-  // "media" é o que um <video>/<audio> pede; "xhr" é por onde os players buscam a lista .m3u8. Só leitura: nada é alterado.
-  ses.webRequest.onResponseStarted({ urls: ["http://*/*", "https://*/*"], types: ["media", "xhr"] }, (det) => {
-    try { visto(host, det); } catch (e) { log(`[navegador ${host}] mídia: ${e instanceof Error ? e.message : String(e)}`); }
-  });
+/**
+ * Liga a detecção (uma vez, no arranque do Navegador): "media" é o que um <video>/<audio> pede; "xhr" é por onde os
+ * players buscam a lista .m3u8. Tudo chega pelos ganchos do Navegador (nav-ganchos.ts), que são os donos do ouvinte
+ * da sessão.
+ */
+export function ligarMidia(p: PublicarMidia): void {
+  publicar = p;
+  inscreverGanchos("nav-midia", { tipos: ["media", "xhr"], aoResponder: visto, aoNavegar: (a) => { midiaAoNavegar(a.aba); }, aoFechar: (a) => { midiaAoFechar(a.aba); } });
 }
 
 /** A aba foi para outra página: some o que era da anterior; o que está baixando (ou já baixou) fica na lista. */
-export function midiaAoNavegar(wcId: number): void {
+function midiaAoNavegar(wcId: number): void {
   const aba = abas.get(wcId); if (aba === undefined) return;
   aba.filhas.clear();
   for (const i of [...aba.itens.values()]) if (i.baixa === null) aba.itens.delete(i.id);
@@ -184,7 +142,7 @@ export function midiaAoNavegar(wcId: number): void {
 }
 
 /** A aba fechou: o download dela para (sem a aba não há onde acompanhar) e a lista some. */
-export function midiaAoFechar(wcId: number): void {
+function midiaAoFechar(wcId: number): void {
   const aba = abas.get(wcId); if (aba === undefined) return;
   for (const i of aba.itens.values()) i.cancelar?.abort();
   if (aba.aviso !== null) clearTimeout(aba.aviso);
@@ -247,8 +205,6 @@ function ffmpeg(bin: string, entradas: string[], saida: string, sinal: AbortSign
 /** Começa o download; o andamento chega pela lista (`browser:midia`). Recusa com o motivo o que não dá para baixar. */
 export function midiaBaixar(host: string, wcId: number, id: string): void {
   const { aba, item } = itemDe(host, wcId, id);
-  const ses = sessoes.get(host);
-  if (ses === undefined) throw new Error("o Navegador desta máquina não está aberto");
   if (item.resumo?.recusa != null) throw new Error(item.resumo.recusa);
   if (item.baixa !== null && (item.baixa.estado === "baixando" || item.baixa.estado === "juntando")) return;
   let emCurso = 0;
@@ -258,7 +214,7 @@ export function midiaBaixar(host: string, wcId: number, id: string): void {
   const pasta = app.getPath("downloads");
   fs.mkdirSync(pasta, { recursive: true });
   const existe = (n: string): boolean => fs.existsSync(path.join(pasta, n)) || fs.existsSync(path.join(pasta, `${n}.parcial`));
-  const nome = nomeDe(item, deps.get(host)?.aba(wcId)?.getTitle() ?? "");
+  const nome = nomeDe(item, abaDoNavegador(host, wcId)?.titulo ?? "");
   const ctrl = new AbortController();
   item.cancelar = ctrl; item.caminho = null; item.nome = nome;
   item.baixa = { estado: "baixando", fracao: item.vista.tipo === "hls" || item.vista.bytes !== null ? 0 : null, recebido: 0, arquivo: null, nota: null, erro: null };
@@ -270,7 +226,7 @@ export function midiaBaixar(host: string, wcId: number, id: string): void {
     const agora = Date.now();
     if (agora - ultimo >= 400) { ultimo = agora; avisar(aba, 0); }
   };
-  const buscar = buscarDaSessao(ses, item.pagina);
+  const buscar = buscarDe(host, item.pagina);
   const pronto = (caminho: string, recebido: number, nota: string | null): void => {
     item.caminho = caminho;
     item.baixa = { estado: "pronto", fracao: 1, recebido, arquivo: emCasa(caminho), nota, erro: null };

@@ -10,6 +10,10 @@
 //
 // No empacotamento quem chama é o scripts/package.mjs (`--produto <pasta>`). Nada é escrito em src/ nem no
 // repositório do derivado: a compilação acontece numa pasta temporária, com um tsconfig gerado lá.
+//
+// O mesmo compilador serve aos recursos do app (scripts/recursos.mjs, docs/guia/recursos.md), que têm a mesma pasta
+// `codigo/` com outro contrato: `compilarCodigo` e `importProibido` recebem os lados e de quem é o código (`dono`,
+// a palavra que entra nas frases de recusa); o padrão é o derivado.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -38,34 +42,44 @@ export function limparCodigo(dist = join(RAIZ, "dist")) {
 }
 
 const ehLink = (p) => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } };
+const temPastaDeCodigo = (pasta) => existsSync(join(pasta, CODIGO)) || ehLink(join(pasta, CODIGO));
 
 /**
- * A pasta `codigo/` bate com a ficha? Devolve `{ tem }` (true = há código a compilar) ou `{ erro }` com o motivo.
- * `temExtensao` = a ficha tem o campo `extensao`. Um sem o outro é recusa: página anunciada sem código não abre, e
- * código sem página anunciada iria assinado no app sem ninguém ter pedido.
+ * A pasta `codigo/` de `pasta` (que existe) pode ser compilada? O motivo da recusa, ou null. `dono` é de quem é o
+ * código ("derivado", "recurso") e `lados` os arquivos de entrada que ela tem de trazer.
  */
-export function conferirCodigo(pasta, temExtensao) {
+export function recusaDaPastaDeCodigo(pasta, { lados = LADOS, dono = "derivado" } = {}) {
   const dir = join(pasta, CODIGO);
-  if (!existsSync(dir) && !ehLink(dir)) return temExtensao ? { erro: `a ficha tem "extensao", mas falta a pasta ${CODIGO}/ (com ${LADOS.main.fonte} e ${LADOS.renderer.fonte})` } : { tem: false };
-  if (!temExtensao) return { erro: `há uma pasta ${CODIGO}/, mas a ficha não tem "extensao": tire a pasta ou declare a página na ficha` };
   // Link simbólico apontaria para fora do repositório: o que se compila tem de ser o que está no commit.
-  if (ehLink(dir)) return { erro: `${CODIGO} é um link simbólico: o código do derivado tem de estar no próprio repositório` };
-  if (!lstatSync(dir).isDirectory()) return { erro: `${CODIGO} tem de ser uma pasta` };
+  if (ehLink(dir)) return `${CODIGO} é um link simbólico: o código do ${dono} tem de estar no próprio repositório`;
+  if (!lstatSync(dir).isDirectory()) return `${CODIGO} tem de ser uma pasta`;
   // A pasta inteira, subpastas inclusive: um arquivo importado por outro é código do app tanto quanto os dois de entrada.
   const dentro = (d) => {
     for (const nome of readdirSync(d).sort()) {
       const p = join(d, nome);
-      if (ehLink(p)) return `${relative(pasta, p)} é um link simbólico: o código do derivado tem de estar no próprio repositório`;
+      if (ehLink(p)) return `${relative(pasta, p)} é um link simbólico: o código do ${dono} tem de estar no próprio repositório`;
       // Sem dependências próprias: o asar leva só o node_modules do core, e um pacote a mais não passaria por ninguém.
-      if (nome === "package.json" || nome === "node_modules") return `${relative(pasta, p)} não é aceito: o código de um derivado não tem dependências npm próprias (o que faltar entra no core)`;
+      if (nome === "package.json" || nome === "node_modules") return `${relative(pasta, p)} não é aceito: o código de um ${dono} não tem dependências npm próprias (o que faltar entra no core)`;
       if (lstatSync(p).isDirectory()) { const e = dentro(p); if (e !== null) return e; }
     }
     return null;
   };
   const recusa = dentro(dir);
-  if (recusa !== null) return { erro: recusa };
-  for (const l of Object.values(LADOS)) if (!existsSync(join(dir, l.fonte))) return { erro: `falta ${CODIGO}/${l.fonte}` };
-  return { tem: true };
+  if (recusa !== null) return recusa;
+  for (const l of Object.values(lados)) if (!existsSync(join(dir, l.fonte))) return `falta ${CODIGO}/${l.fonte}`;
+  return null;
+}
+
+/**
+ * A pasta `codigo/` de um derivado bate com a ficha? Devolve `{ tem }` (true = há código a compilar) ou `{ erro }`
+ * com o motivo. `temExtensao` = a ficha tem o campo `extensao`. Um sem o outro é recusa: página anunciada sem código
+ * não abre, e código sem página anunciada iria assinado no app sem ninguém ter pedido.
+ */
+export function conferirCodigo(pasta, temExtensao) {
+  if (!temPastaDeCodigo(pasta)) return temExtensao ? { erro: `a ficha tem "extensao", mas falta a pasta ${CODIGO}/ (com ${LADOS.main.fonte} e ${LADOS.renderer.fonte})` } : { tem: false };
+  if (!temExtensao) return { erro: `há uma pasta ${CODIGO}/, mas a ficha não tem "extensao": tire a pasta ou declare a página na ficha` };
+  const recusa = recusaDaPastaDeCodigo(pasta);
+  return recusa !== null ? { erro: recusa } : { tem: true };
 }
 
 /**
@@ -99,9 +113,9 @@ const ehRelativo = (nome) => nome === "." || nome === ".." || nome.startsWith(".
  * termina em `.js`: lá o arquivo é carregado como módulo ES pelo navegador, que não adivinha a extensão. `onde` é a
  * pasta do arquivo dentro de `codigo/` (com `/`; "" = a raiz dela). Os `import type` somem na compilação, então o que
  * sobra aqui é import de verdade. É uma conferência do contrato, não uma caixa de areia: quem aprova o commit do
- * derivado lê o código.
+ * derivado (ou do recurso: `dono`) lê o código.
  */
-export function importProibido(js, lado, onde = "") {
+export function importProibido(js, lado, onde = "", dono = "derivado") {
   if (/\bimport\s*\(/.test(js)) return "import() dinâmico não é aceito";
   if (lado === "main") {
     for (const m of js.matchAll(/\brequire\s*\(\s*(?:(["'])([^"']*)\1\s*\))?/g)) {
@@ -110,7 +124,7 @@ export function importProibido(js, lado, onde = "") {
       if (nome.startsWith("node:")) continue;
       if (!ehRelativo(nome)) return `import de "${nome}": no processo principal só os módulos do Node, escritos com o prefixo node: (node:fs, node:child_process…), e os arquivos da própria pasta ${CODIGO}/`;
       const alvo = alvoRelativo(nome, onde);
-      if (alvo === null) return `import de "${nome}": o código do derivado não sai da pasta ${CODIGO}/`;
+      if (alvo === null) return `import de "${nome}": o código do ${dono} não sai da pasta ${CODIGO}/`;
       // O main.ts compilado muda de nome (index.js, o que o app carrega): quem o importasse pelo nome antigo não o acharia.
       if (alvo.replace(/\.js$/, "") === LADOS.main.fonte.replace(/\.ts$/, "")) return `import de "${nome}": o ${LADOS.main.fonte} é a entrada, nenhum outro arquivo o importa`;
     }
@@ -119,7 +133,7 @@ export function importProibido(js, lado, onde = "") {
   if (/\brequire\s*\(/.test(js)) return "require() não existe na janela";
   for (const nome of importsEs(js)) {
     if (!ehRelativo(nome)) return `import de "${nome}": a página só importa arquivos da própria pasta ${CODIGO}/ (fora o \`import type\` do contrato)`;
-    if (alvoRelativo(nome, onde) === null) return `import de "${nome}": o código do derivado não sai da pasta ${CODIGO}/`;
+    if (alvoRelativo(nome, onde) === null) return `import de "${nome}": o código do ${dono} não sai da pasta ${CODIGO}/`;
     if (!nome.endsWith(".js")) return `import de "${nome}": na janela o import relativo termina em .js (escreva "${nome}.js"; o navegador não adivinha a extensão)`;
   }
   return null;
@@ -146,6 +160,7 @@ function tsc(raiz, projeto) {
 /**
  * Compila o código do derivado em `pasta` para `destinos` ({ main, renderer }; o padrão é dist/ deste checkout).
  * Lança um Error com o motivo (erro de tipo, import fora do contrato, `ativar`/`montar` com outra assinatura).
+ * Com `lados` e `dono`, compila o código de um recurso do app (scripts/recursos.mjs) do mesmo jeito.
  *
  * Como: os `.ts` de `codigo/` são COPIADOS para uma pasta temporária e compilados lá, uma vez por lado, com as mesmas
  * opções de rigor do core (tsconfig.base.json). Cada lado parte do seu arquivo de entrada (`main.ts`, `pagina.ts`) e
@@ -155,13 +170,13 @@ function tsc(raiz, projeto) {
  * (`meu-bot/extensao-main`, `meu-bot/extensao-pagina`) resolve, por `paths`, para o arquivo de tipos do core. Um
  * arquivo de conferência ao lado amarra o `ativar`/`montar` exportado à assinatura do contrato.
  */
-export function compilarCodigo({ pasta, destinos = destinosDoCodigo(), raiz = RAIZ }) {
-  const c = conferirCodigo(pasta, true);
-  if (c.erro !== undefined) throw new Error(c.erro);
+export function compilarCodigo({ pasta, destinos = destinosDoCodigo(), raiz = RAIZ, lados = LADOS, dono = "derivado" }) {
+  const recusa = dono === "derivado" ? conferirCodigo(pasta, true).erro ?? null : !temPastaDeCodigo(pasta) ? `falta a pasta ${CODIGO}/ (com ${lados.main.fonte} e ${lados.renderer.fonte})` : recusaDaPastaDeCodigo(pasta, { lados, dono });
+  if (recusa !== null) throw new Error(recusa);
   const fontes = arquivosDe(join(pasta, CODIGO), ".ts");
-  const tmp = realpathSync(mkdtempSync(join(tmpdir(), "meu-bot-derivado-codigo-")));
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), `meu-bot-${dono}-codigo-`)));
   try {
-    for (const [lado, l] of Object.entries(LADOS)) {
+    for (const [lado, l] of Object.entries(lados)) {
       const base = join(tmp, lado);
       const copia = join(base, CODIGO);
       for (const f of fontes) { mkdirSync(dirname(join(copia, f)), { recursive: true }); copyFileSync(join(pasta, CODIGO, f), join(copia, f)); }
@@ -190,10 +205,10 @@ export function compilarCodigo({ pasta, destinos = destinosDoCodigo(), raiz = RA
       const emitidos = arquivosDe(compilados, ".js");
       for (const js of emitidos) {
         const rel = js.split(sep).join("/");
-        const proibido = importProibido(readFileSync(join(compilados, js), "utf8"), lado, posix.dirname(rel) === "." ? "" : posix.dirname(rel));
+        const proibido = importProibido(readFileSync(join(compilados, js), "utf8"), lado, posix.dirname(rel) === "." ? "" : posix.dirname(rel), dono);
         if (proibido !== null) throw new Error(`${CODIGO}/${rel.replace(/\.js$/, ".ts")}: ${proibido}`);
       }
-      // A entrada sai com o nome que o app carrega (`saida`); um arquivo do derivado com esse nome ficaria por baixo dela.
+      // A entrada sai com o nome que o app carrega (`saida`); outro arquivo com esse nome ficaria por baixo dela.
       if (entrada !== l.saida && emitidos.includes(l.saida)) throw new Error(`${CODIGO}/${l.saida.replace(/\.js$/, ".ts")}: este nome é o do ${l.fonte} compilado (${l.saida}); dê outro nome ao arquivo`);
       rmSync(destinos[lado], { recursive: true, force: true });
       for (const js of emitidos) {

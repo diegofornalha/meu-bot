@@ -45,6 +45,9 @@ import { gmailGuiaFato, ligarGmailGuia, refreshGmailGuia } from "./gmail/gmail-g
 import { mountComputador } from "./computador/computador-page.js";
 import { mountInspector } from "./inspector/inspector-page.js";
 import { montarExtensao } from "./extensao/extensao.js";
+import { ligarRecursos } from "./recursos/recursos.js";
+import { pintarRecursos } from "./recursos/recursos-config.js";
+import { navegadorDoRecurso, tirarRecursoDaBarra } from "./navegador/nav-recursos.js";
 import type { PaginaDeExtensao } from "./extensao/api.js";
 import { clampSplitRatio, maxColunas, minDireita, parseSplitPref, splitAdd, splitLabel, splitLayout, splitPrefPageIds, SPLIT_MIN_PX } from "./lib/split.js";
 import { recorteOculto, recorteTitulo, recortesPara, parseRecortesPref, type Recorte, type RecortesPref } from "./lib/recortes.js";
@@ -2276,6 +2279,24 @@ void (async () => {
   window.addEventListener("focus", aplicarApagadas);
   renderSidebar();
   tabsReady = true;
+  // Recursos do app (docs/guia/recursos.md): só os apps da pessoa têm os canais (`caps.chat`, a mesma conta do
+  // handleClient; no admin eles recusam). Cada recurso monta quando está ligado em Configurações › Recursos, sem
+  // segurar a abertura (o que ele põe na tela chega depois, como o resto do Navegador).
+  if (caps.chat) {
+    ligarRecursos({
+      api: window.meuBot,
+      navegador: navegadorDoRecurso,
+      tirarDaBarra: tirarRecursoDaBarra,
+      ligarEstilo: (id) => {
+        const link = document.createElement("link");
+        link.rel = "stylesheet"; link.href = `recursos-codigo/${id}/estilo.css`; link.dataset["recurso"] = id;
+        document.head.append(link);
+        return () => { link.remove(); };
+      },
+      aoMudar: (infos) => { pintarRecursos($<HTMLElement>("recursos-app-group"), $<HTMLElement>("recursos-app-lista"), infos, window.meuBot); },
+      registrar: (linha) => { console.error(linha); },
+    });
+  }
   // Página própria de um app derivado: o código veio no pacote (dist/renderer/derivado/pagina.js). Montada aqui, antes
   // da aba fixada e da tela dividida, que podem pedi-la; se não carregar, o botão segue escondido e o app abre igual.
   if (caps.extensao !== null) {

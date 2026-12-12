@@ -222,6 +222,14 @@ export function setNavEspacos(host: string, w: unknown): NavWorkspaces {
   persist();
   return navEspacos(host);
 }
+/** Recursos do app que a pessoa ligou (Configurações › Recursos), pelo id; pode citar recurso que este app não leva. */
+export const recursosLigados = (): readonly string[] => file.recursosLigados;
+/** Liga ou desliga um recurso; grava só quando muda. Quem confere se o app leva esse recurso é o recursos.ts. */
+export function setRecursoLigado(id: string, ligado: boolean): void {
+  if (file.recursosLigados.includes(id) === ligado) return;
+  file.recursosLigados = ligado ? [...file.recursosLigados, id] : file.recursosLigados.filter((x) => x !== id);
+  persist();
+}
 /** Lembra se a máquina é um computador do Grok Bot (a sondagem decide); persiste só quando muda. */
 export function setPodHost(host: string, isPod: boolean): void {
   if (!isValidHost(host) || isPodHost(host) === isPod) return;

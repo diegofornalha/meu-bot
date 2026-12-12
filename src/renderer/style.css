@@ -363,6 +363,8 @@ dialog details.group textarea, dialog details.group input, dialog details.group 
 #settings-dialog details.group > p.hint { display: block; }
 #settings-dialog .config-bloco { display: flex; flex-direction: column; }
 #settings-dialog .config-bloco > .hint { margin-top: var(--s-1); max-width: 52ch; }
+/* Configurações › Recursos: os blocos ficam dentro de uma lista própria, então o respiro entre eles vem daqui. */
+#recursos-app-lista { display: flex; flex-direction: column; gap: var(--s-3); }
 .config-rotulo { margin: 0; font-size: var(--t-3); }
 #settings-dialog #tema-escolha { align-self: flex-start; min-width: min(420px, 100%); }
 #settings-dialog #tema-escolha button { height: var(--h-1); font-size: var(--t-2); }
@@ -1029,6 +1031,11 @@ body.simples:not(.admin-mode) .mode-item.off:not([data-modo="ollama-local"]) { d
 /* Mídia da página (⬇): uma linha por vídeo ou áudio; o nome corta com reticências e o botão não encolhe (cabe em 360 px). */
 .nav-bar .nav-midia { white-space: nowrap; color: var(--fg); flex: none; }
 .nav-bar .nav-midia.on { box-shadow: 0 0 0 1px var(--accent) inset; }
+/* Botões que os recursos do app põem na barra (nav-recursos.ts): o span não ocupa lugar, os botões são itens da barra. */
+.nav-bar .nav-recursos { display: contents; }
+.nav-bar .nav-recurso { white-space: nowrap; color: var(--fg); flex: none; }
+.nav-bar .nav-recurso.on { box-shadow: 0 0 0 1px var(--accent) inset; }
+.nav-menu .nav-recurso-menu { display: flex; flex-direction: column; gap: 8px; }
 .nav-menu .nav-midia-lista { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
 .nav-menu .nav-midia-item { display: flex; align-items: center; gap: 8px; }
 .nav-menu .nav-midia-item .btn { flex: none; }

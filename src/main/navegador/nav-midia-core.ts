@@ -95,22 +95,6 @@ export function classificar(r: RespostaVista): MidiaVista | null {
 
 /* ---------- Referer ---------- */
 
-/**
- * O Referer que o navegador mandaria da página `pagina` para `destino`, pela política padrão do Chromium
- * (strict-origin-when-cross-origin): na mesma origem, o endereço inteiro; para outro site, só a origem; de https para
- * http, nenhum. Não é enfeite: o Electron cancela o pedido cujo Referer fuja dessa política ("invalid referrer").
- */
-export function refererPara(destino: string, pagina: string | null): string | null {
-  if (pagina === null || pagina === "") return null;
-  try {
-    const d = new URL(destino), p = new URL(pagina);
-    if (p.protocol !== "http:" && p.protocol !== "https:") return null;
-    if (p.origin === d.origin) { p.hash = ""; p.username = ""; p.password = ""; return p.toString(); }
-    if (p.protocol === "https:" && d.protocol !== "https:") return null;
-    return `${p.origin}/`;
-  } catch { return null; }
-}
-
 /* ---------- nome do arquivo ---------- */
 
 /** Tira o que o sistema de arquivos recusa ou estraga (barras, dois-pontos, controle), aperta espaços e limita o tamanho. */

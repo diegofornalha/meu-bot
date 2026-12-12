@@ -18,6 +18,7 @@ import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector } from "../inspector/inspector";
 import { despacharExtInvoke } from "../extensao/extensao-core";
 import { estadoDaExtensao } from "../extensao/registro";
+import { despacharRecurso, ligarRecurso, recursosInfo } from "../recursos/recursos";
 import { esquecerPermissoes, responderPermissao } from "../navegador/nav-permissoes";
 import { midiaBaixar, midiaCancelar, midiaLista, midiaMostrar } from "../navegador/nav-midia";
 import { navWhatsappInfo, setNavWhatsapp } from "../navegador/navegador-whatsapp";
@@ -343,6 +344,10 @@ export function registerClientIpc(): void {
   // Página própria de um app derivado: o canal único por onde ela fala com o código do derivado no main. Só exige que
   // haja extensão (sem ela, ou com nome que ela não registrou, recusa); cada handler valida o que recebe.
   handleClient("ext:invoke", (_event, payload) => despacharExtInvoke(estadoDaExtensao(), payload));
+  // Recursos do app: a máquina de um `recurso:invoke` é a da janela que chamou, nunca a que o payload disser.
+  handleClient("recursos:lista", () => recursosInfo());
+  handleClient("recursos:ligar", (_event, payload: unknown) => { const p = (payload ?? {}) as { id?: unknown; ligado?: unknown }; return ligarRecurso(p.id, p.ligado); });
+  handleClient("recurso:invoke", (event, payload: unknown) => despacharRecurso(ctxOf(event).host, payload));
   // A própria pessoa leva a licença da conta dela (Pro e add-ons pagos) à máquina desta janela, e tira.
   const relerLicenca = (host: string) => async (): Promise<LicenseView | null> => { const lic = await lerLicencaDaMaquina(host); void browserSincronizarCrm(host, lic); void avisarMaquinaVista(host, lic.view?.origem); return lic.view; };
   handleClient("plano:usar-da-conta", async (event) => { const h = ctxOf(event); const r = await usarProDaConta(h.host, relerLicenca(h.host)); void registrar(h.host, "plano.conta", "usou a licença da conta nesta máquina", r.ok ? "ok" : r.erro); return r; });
