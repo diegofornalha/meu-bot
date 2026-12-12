@@ -35,6 +35,11 @@ interface Item {
   cancelar: AbortController | null;
   /** Caminho do arquivo pronto, para "Mostrar no Finder". */
   caminho: string | null;
+  /**
+   * Nome com que o download começou (sem extensão no HLS). Até lá o nome acompanha o título da aba, que pode chegar
+   * depois da mídia; depois fica o do arquivo, mesmo que a aba vá para outra página.
+   */
+  nome: string | null;
 }
 interface Aba { host: string; wcId: number; itens: Map<string, Item>; /** Listas que uma mestre já lida aponta: não viram item. */ filhas: Set<string>; aviso: ReturnType<typeof setTimeout> | null }
 
@@ -91,14 +96,18 @@ function abaDe(host: string, wcId: number): Aba {
   return a;
 }
 
+/** O nome da linha e do arquivo: o do download que já começou, ou o que o título da aba dá agora. */
+const nomeDe = (i: Item, titulo: string): string =>
+  i.nome ?? (i.vista.tipo === "hls" ? nomeDoArquivo(titulo, i.vista.url, "mp4").replace(/\.mp4$/, "") : nomeDoArquivo(titulo, i.vista.url, i.vista.ext));
+
 function paraJanela(i: Item, titulo: string): NavMidia {
   const origem = hostDe(i.vista.url);
   if (i.vista.tipo === "hls") {
     const detalhe = [detalheHls(i.resumo?.altura ?? null, i.resumo?.segundos ?? null), origem].filter((x) => x !== "").join(" · ");
-    return { id: i.id, tipo: "hls", nome: nomeDoArquivo(titulo, i.vista.url, "mp4").replace(/\.mp4$/, ""), detalhe, recusa: i.resumo?.recusa ?? null, baixa: i.baixa };
+    return { id: i.id, tipo: "hls", nome: nomeDe(i, titulo), detalhe, recusa: i.resumo?.recusa ?? null, baixa: i.baixa };
   }
   const detalhe = [i.vista.ext.toUpperCase(), i.vista.bytes === null ? null : bytesLegiveis(i.vista.bytes), origem].filter((x) => x !== null && x !== "").join(" · ");
-  return { id: i.id, tipo: "arquivo", nome: nomeDoArquivo(titulo, i.vista.url, i.vista.ext), detalhe, recusa: null, baixa: i.baixa };
+  return { id: i.id, tipo: "arquivo", nome: nomeDe(i, titulo), detalhe, recusa: null, baixa: i.baixa };
 }
 
 function listaDaAba(aba: Aba): NavMidia[] {
@@ -149,7 +158,7 @@ function visto(host: string, d: Electron.OnResponseStartedListenerDetails): void
     if (velho === undefined) return;
     aba.itens.delete(velho.id);
   }
-  const item: Item = { id, vista: m, pagina: d.referrer !== "" ? d.referrer : wc.getURL(), resumo: null, baixa: null, cancelar: null, caminho: null };
+  const item: Item = { id, vista: m, pagina: d.referrer !== "" ? d.referrer : wc.getURL(), resumo: null, baixa: null, cancelar: null, caminho: null, nome: null };
   aba.itens.set(id, item);
   if (m.tipo === "hls") resumir(aba, item);
   avisar(aba);
@@ -247,9 +256,9 @@ export function midiaBaixar(host: string, wcId: number, id: string): void {
   const pasta = app.getPath("downloads");
   fs.mkdirSync(pasta, { recursive: true });
   const existe = (n: string): boolean => fs.existsSync(path.join(pasta, n)) || fs.existsSync(path.join(pasta, `${n}.parcial`));
-  const titulo = deps.get(host)?.aba(wcId)?.getTitle() ?? "";
+  const nome = nomeDe(item, deps.get(host)?.aba(wcId)?.getTitle() ?? "");
   const ctrl = new AbortController();
-  item.cancelar = ctrl; item.caminho = null;
+  item.cancelar = ctrl; item.caminho = null; item.nome = nome;
   item.baixa = { estado: "baixando", fracao: item.vista.tipo === "hls" || item.vista.bytes !== null ? 0 : null, recebido: 0, arquivo: null, nota: null, erro: null };
   avisar(aba, 0);
   let ultimo = 0;
@@ -269,13 +278,12 @@ export function midiaBaixar(host: string, wcId: number, id: string): void {
   void (async () => {
     try {
       if (item.vista.tipo === "arquivo") {
-        const alvo = path.join(pasta, nomeLivre(nomeDoArquivo(titulo, item.vista.url, item.vista.ext), existe));
+        const alvo = path.join(pasta, nomeLivre(nome, existe));
         const r = await baixarArquivo(buscar, item.vista.url, alvo, { sinal: ctrl.signal, aoProgresso });
         pronto(alvo, r.bytes, null);
         return;
       }
-      const base = nomeDoArquivo(titulo, item.vista.url, "mp4").replace(/\.mp4$/, "");
-      const livre = (ext: string, sufixo = ""): string => path.join(pasta, nomeLivre(`${base}${sufixo}.${ext}`, existe));
+      const livre = (ext: string, sufixo = ""): string => path.join(pasta, nomeLivre(`${nome}${sufixo}.${ext}`, existe));
       const r = await baixarHls(buscar, item.vista.url, livre, { sinal: ctrl.signal, aoProgresso });
       const partes = r.audio === null ? [r.arquivo] : [r.arquivo, r.audio];
       const jaMp4 = r.audio === null && path.extname(r.arquivo) === ".mp4";

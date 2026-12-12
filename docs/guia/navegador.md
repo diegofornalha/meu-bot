@@ -30,11 +30,18 @@
   veio e a nota da linha diz o que é.
 - **Tela** (`navegador.ts`, textos em `src/renderer/lib/nav-midia-view.ts`): o ⬇ só existe com mídia na aba ativa,
   não é `nav-secundario` (fica à vista na barra compacta) e usa o mesmo `.nav-menu` do 🧩 (terceiro modo, `midia`).
+  O andamento chega várias vezes por segundo: com as mesmas linhas e botões, o menu só troca o texto e a barrinha
+  (refazer tudo trocava o botão debaixo do ponteiro e o clique em "Cancelar" podia se perder).
+- **Nome:** o do endereço, ou o título da aba quando o endereço é genérico (`video.mp4`, um hash). Enquanto ninguém
+  baixou, acompanha o título (que pode chegar depois da mídia); quando o download começa, fica o do arquivo. Na prova
+  na tela (12 dez) o que já estava baixado mudava de nome ao navegar para outro site: `Item.nome` guarda.
 - **Limites conhecidos:** DASH (`.mpd`) e sites que só entregam pedaços por MSE sem lista HLS (YouTube) não aparecem;
   fechar a aba cancela o download dela; a ferramenta `nav_midia` do Claude Code (PR #679) é outro caminho, sem a sessão
   da aba, e ainda não usa esta detecção.
 - **Testes:** `nav-midia-core.test.mjs`, `nav-midia-baixar-core.test.mjs` (servidor local: arquivo, redirecionamento,
-  HLS cifrado, fMP4 por faixas, áudio separado, DRM, ao vivo, cancelamento) e `nav-midia-view.test.mjs`.
+  HLS cifrado, fMP4 por faixas, áudio separado, DRM, ao vivo, cancelamento) e `nav-midia-view.test.mjs`. O
+  `nav-midia.ts` (a parte do Electron) foi provado no build do ramo: página local com `<video>` e HLS de duas
+  qualidades atrás de cookie, e a demonstração do hls.js (lista em outro domínio, 1080p, download e cancelamento).
 
 ## Barra compacta: as ações somem atrás de "⋯" na área estreita (31 out 2026)
 
