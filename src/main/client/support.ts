@@ -19,6 +19,7 @@ import { ADMIN_KEY_LINE_RE, DEFAULT_SHARE, SHARE_FILE, SUPPORT_BLOCK_FILE, SUPPO
 import { entregar, lerRegistro, registroSh } from "../auditoria/auditoria";
 import { textoDaLinha } from "../auditoria/auditoria-core";
 import { runSsh } from "../whatsapp/whatsapp";
+import { esteComputador } from "../app/computador";
 
 /** O que o .dmg da pessoa leva (Resources/config): os admins (nome + pública de cada um) e onde fica a caixa. */
 interface SupportBundle {
@@ -269,7 +270,7 @@ export async function deliverNow(host: string): Promise<SupportInfo> {
   const r = await runSsh(host, `[ -x "${D}/entregar.sh" ] && "${D}/entregar.sh" >/dev/null 2>&1 && echo ENTREGUE=1 || echo ENTREGUE=0\n`, 60_000);
   if (!r.stdout.includes("ENTREGUE=1")) {
     const built = await buildCode(host, supportName() || "pessoa", "on");
-    if (!(await deliverFromMacAndMark(host, b, built.id, built.text, true))) throw new Error((await netCheckNow()).online === false ? offlineMessage("support") : "não consegui avisar o admin: nem a máquina nem este Mac alcançaram a caixa de entrada dele");
+    if (!(await deliverFromMacAndMark(host, b, built.id, built.text, true))) throw new Error((await netCheckNow()).online === false ? offlineMessage("support") : `não consegui avisar o admin: nem a máquina nem ${esteComputador()} alcançaram a caixa de entrada dele`);
   }
   return supportInfo(host);
 }

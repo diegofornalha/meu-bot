@@ -61,7 +61,19 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
 
   **Fora do alcance, de propósito ou por limite**: a tela do Computador (é imagem transmitida: só `print_janela`); a
   janela "Salvar como" e os avisos nativos do sistema; o seletor de máquinas e as janelas menores (entrada rápida,
-  produtos), que não são janela de máquina; o menu da barra do macOS; e o Windows, que não tem controle externo.
+  produtos), que não são janela de máquina; e o menu da barra do macOS. No Windows o controle externo existe desde a
+  1.11.0, com as mesmas ferramentas menos as do Navegador (`nav_*`), que lá ainda não aparecem na lista.
+- **A lista segue o app (13 dez)**: o catálogo (`FERRAMENTAS`) é um só, mas cada app anuncia só o que tem
+  (`ferramentasDoApp`, em `controle-remoto-core.ts`). A regra é uma (`motivoDaFalta`) e lê só `caps()`: o produto, a
+  ficha do derivado e a plataforma; nenhum app é citado pelo nome. Sem o Navegador (ficha com `"navegador"` em
+  `semPaginas`, app de página única, ou o Windows enquanto o agente não chega a ele) saem as `nav_*`; app de uma
+  página só perde o terminal, a tela dividida e a conversa nova; sem conversas saem as `conversa*`; sem o "Este
+  computador" sai o `ponte_estado`; e o `tela_print` só aparece na sessão do "Permitir suporte". O `pagina_abrir`, o
+  `tela_dividir` e o `tela_juntar` oferecem só as páginas do app (`paginasDoControle`, `paginasDeDividir`); num app de
+  uma máquina só (`maquinaFixa` ou `soEsteMac`) o `janela_abrir` não tem argumento e o `app` lista só essa máquina; o
+  `estado` deixa de fora o WhatsApp, o Ollama e a Conta Google que a ficha tirou (`partesDoEstado`). Chamar uma
+  ferramenta que o app não tem responde na hora com o motivo ("não está disponível: este app não tem o Navegador"),
+  sem tocar o app. A explicação da seção em Configurações segue a mesma conta (`renderer/lib/controle-texto.ts`).
 - **Configuração** (`settings.json`: `mcpLigado`, `mcpExecucao`, `mcpPorta` null = padrão da variante, `mcpToken`) e
   porta por produto (`Produto.portaMcp`: 7830 meu-bot, 7831 staging, 7833 admin, 7834 admin-mac, 7835 inspector-staging;
   fora da 7822 do Rambox). IPC `controle-remoto:status|ligar|execucao|porta|regenerar` (shared);
@@ -450,9 +462,33 @@ monta o instalador (`scripts/instalador-win.mjs`, NSIS por usuário, sem pedir a
 chave Ed25519. O asset é `<app>-<versão>-x64-setup.exe` mais o `.sig`; se essa etapa falhar, a release inteira não sai.
 À mão: `npm run dist:staging-win`.
 
-No Windows o app é cliente de máquinas por SSH: `capsFor` desliga as oito capacidades que só existem no macOS
+No Windows o app é cliente de máquinas por SSH: `capsFor` desliga as capacidades que nasceram só no macOS
 (`CAPS_DE_PLATAFORMA`: o host local, o terminal local, os atalhos na mesa, o agente no Navegador, o controle remoto, o
-painel Computador, os semáforos na barra e a tecla ⌘) e o túnel não usa conexão compartilhada (`ssh-opcoes-core.ts`).
+painel Computador, os semáforos na barra e a tecla ⌘), menos as que já foram portadas (`CAPS_JA_NO_WINDOWS`), e o
+túnel não usa conexão compartilhada (`ssh-opcoes-core.ts`). Portar uma é pôr o nome nessa lista, com a prova, no mesmo PR.
+
+**Controle externo (MCP) no Windows** (`controleRemoto`, a primeira portada, 1.11.0): o servidor é o mesmo do macOS e
+atende as ferramentas no próprio processo (`term-api.ts › atenderNoApp`); o socket Unix do controle local
+(`startTermApi`) não sobe lá. O botão Instalar acha o `claude.exe` do instalador nativo ou o `claude.cmd` do npm e o
+roda sem shell, pelo alvo do atalho (`src/main/claude-code/cli-core.ts`); sem isso fica o "Copiar comando", para o
+PowerShell. Quem já tinha o app no Windows recebe o controle externo **desligado**: toda instalação nova já gravava
+`mcpLigado: true` sem a seção existir lá, então na primeira abertura o `settings.ts` desliga uma vez (arquivo sem a
+marca `mcpRevisto`, `desligaControleDeAntes`). Instalação nova nasce ligada, como no macOS. Depois de um "Permitir
+suporte", o servidor só continua de pé se a pessoa tem o controle externo ligado (`ficaDepoisDoSuporte`). A prova no
+runner é a do modo `-f suporte=true`, que depois do suporte liga e desliga o controle da pessoa e confere que a chave
+dela entra e deixa de entrar.
+
+**Textos por plataforma** (13 dez 2026): os textos da tela são escritos para o macOS ("Cmd+K", "⌘K", "Option+clique",
+"neste Mac", "no Finder") e passam por uma regra na hora em que são criados. Teclas: `dica(texto)` e `rotulo("⌘⇧B")`
+(`src/renderer/lib/teclas.ts`, sobre o `teclas-core.ts`; com `noTerminal`, o atalho apertado dentro do terminal ganha
+o Shift no Windows, porque lá a Ctrl sozinha é do shell). Computador: `textoDaPlataforma(texto)` troca "Mac", "macOS",
+"Finder" e "Keychain" e deixa em paz a frase que já cita o Windows; `porPlataforma(mac, windows)` serve quando a frase
+muda mais que isso (`src/renderer/lib/plataforma.ts`). O HTML fixo passa por `textosDaPagina()` ao abrir a janela: todo
+`title` e `placeholder`, e o texto dos elementos marcados com `data-do-mac`. No main, `esteComputador()` e os irmãos
+(`src/main/app/computador.ts`). O teste `scripts/tests/textos-por-plataforma.test.mjs` varre o renderer: texto novo
+que cita tecla do Mac sem passar pela regra reprova, e texto fixo do HTML que cita o Mac sem `data-do-mac` também.
+Ficam de fora, por enquanto, as mensagens de erro do main que só acontecem em caminho do macOS (host local, admin,
+usuários do Mac) e as da Conta Google.
 
 **Este Windows** (`caps.hostWsl`, `CAPS_SO_WINDOWS`, só no Windows e nos apps que instalam o backend): o equivalente
 do "Este Mac". O app prepara uma distro WSL própria e a alcança por SSH em `127.0.0.1`, como uma máquina Linux

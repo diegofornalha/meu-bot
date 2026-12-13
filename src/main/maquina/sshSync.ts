@@ -12,6 +12,7 @@ import { app } from "electron";
 import type { SshSyncResult } from "../../shared/ipc";
 import { identityFiles, includedTexts, modeloVazio, planSshSync, removeSshHost, renderSshAppend } from "./ssh-sync";
 import { expandInclude } from "./sshConfig";
+import { nesteComputador } from "../app/computador";
 
 /** config/ssh-hosts.conf: Resources/config no .app; raiz do projeto no dev. */
 export function sshHostsTemplatePath(): string {
@@ -81,7 +82,7 @@ export function acrescentarBlocoSshConfig(bloco: string): { backup: string | nul
 export function removeHostFromSshConfig(host: string): { backup: string; removed: "block" | "alias" } {
   const configPath = path.join(os.homedir(), ".ssh", "config");
   let current = "";
-  try { current = fs.readFileSync(configPath, "utf8"); } catch { throw new Error("não há ~/.ssh/config neste Mac"); }
+  try { current = fs.readFileSync(configPath, "utf8"); } catch { throw new Error(`não há ~/.ssh/config ${nesteComputador()}`); }
   const r = removeSshHost(current, host);
   if (r.removed === null) throw new Error(`${host} não está escrito no ~/.ssh/config: vem de um arquivo incluído (Include). Remova lá.`);
   const backup = `${configPath}.antes-de-remover-${host}`;

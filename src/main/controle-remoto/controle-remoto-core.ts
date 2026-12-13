@@ -1,5 +1,5 @@
 /**
- * Controle remoto (MCP), parte pura: o catálogo de ferramentas que o app oferece a um cliente MCP deste Mac
+ * Controle remoto (MCP), parte pura: o catálogo de ferramentas que o app oferece a um cliente MCP deste computador
  * (Claude Code, Cursor…), o roteador que diz para onde cada ferramenta vai (socket do terminal, que também tem as
  * rotas do app, ou socket do Navegador), a conferência de um pedido HTTP (só POST /mcp, loopback, Bearer) e o
  * JSON-RPC do MCP (initialize, ping, tools/list, tools/call). Servidor sem sessão, resposta JSON pura, token de 32
@@ -9,6 +9,8 @@
  * Sem Electron: testável com node --test.
  */
 import { randomBytes } from "node:crypto";
+import type { Capabilities } from "../../shared/ipc";
+import { paginaDoApp, temModoGratis, temWhatsapp } from "../../shared/sem-paginas";
 import { entradasLocais, lerConfig, objeto } from "../claude-code/config-core";
 import { autorizado, hostOk } from "../extensao-gmail/extensao-api-core";
 
@@ -70,7 +72,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   { name: "conversa_ler", description: "As últimas mensagens de uma conversa (id de conversas_listar; ultimas: padrão 20, até 100). ocupada=true: o agente ainda está respondendo, leia de novo depois.", inputSchema: S({ ...MAQ, id: { type: "string" }, ultimas: { type: "number" } }, ["id"]), annotations: READ },
   // Depurar sem reabrir o app em modo de teste: o que a interface reclamou e o que o app registrou.
   { name: "erros_ler", description: "Erros e avisos do console da interface do app nessa janela, quedas do processo da página e travamentos, do mais velho ao mais novo. desde (data ISO ou ms) traz só os posteriores; guarde a hora antes de agir e leia depois.", inputSchema: S({ ...MAQ, desde: { type: ["string", "number"] }, limite: { type: "number" } }), annotations: READ },
-  { name: "tela_print", description: "Captura a TELA INTEIRA deste computador (não só a janela do app), como imagem. Só existe com o \"Permitir suporte\" ligado pela pessoa; fora dele responde 403.", inputSchema: S({}), annotations: READ },
+  { name: "tela_print", description: "Captura a TELA INTEIRA deste computador (não só a janela do app), como imagem. Só aparece com o \"Permitir suporte\" ligado pela pessoa.", inputSchema: S({}), annotations: READ },
   { name: "ponte_estado", description: "O \"Este computador\" (a ponte): fase (desligada, subindo, ligada, erro), nível de acesso, se há pasta, o passo e o motivo do último \"não ligou\", e as últimas linhas [ponte] do log.", inputSchema: S({}), annotations: READ },
   { name: "diagnostico", description: "O diagnóstico deste computador, o mesmo que o app manda à conta: versão, sistema, Este Windows, a ponte, a atualização e os erros recentes do log.", inputSchema: S({}), annotations: READ },
   { name: "log_ler", description: "Últimas linhas do log do app (meu-bot.log): túnel, backend, atualização, Navegador, ações do controle. filtro (texto, sem diferenciar maiúsculas), desde (data ISO ou ms), linhas (padrão 100, até 500).", inputSchema: S({ linhas: { type: "number" }, filtro: { type: "string" }, desde: { type: ["string", "number"] } }), annotations: READ },
@@ -103,10 +105,112 @@ export const ferramenta = (nome: string): Ferramenta | undefined => FERRAMENTAS.
  * Execução arbitrária em sessões já abertas (um comando no shell da pessoa, código numa página logada, um clique na
  * interface do app, que desconecta o WhatsApp ou sai da conta): o Rambox deixa
  * o equivalente fora do build de produção; aqui ficam atrás de um interruptor próprio, desligado por padrão. Sem ele,
- * nem aparecem em tools/list.
+ * nem aparecem em tools/list (`ferramentasDoApp`).
  */
 export const FERRAMENTAS_EXECUCAO: readonly string[] = ["terminal_digitar", "nav_js", "ui_clicar", "ui_digitar", "ui_tecla", "comando_rodar", "conversa_enviar", "menu_escolher"];
-export const ferramentasVisiveis = (execucao: boolean): Ferramenta[] => FERRAMENTAS.filter((f) => execucao || !FERRAMENTAS_EXECUCAO.includes(f.name));
+
+/* ---------- A lista segue o app: a ficha (páginas, máquina fixa), o produto e a plataforma ---------- */
+/**
+ * O que a lista precisa saber do app. Tudo vem de `caps()` (capsFor): a linha do produto, a ficha do derivado
+ * (`semPaginas`, `maquinaFixa`, `paginaUnica`, `ponteLocal`) e a plataforma. Nada aqui cita um app pelo nome: o app
+ * enxuto sai enxuto porque a ficha dele diz o que ele não tem.
+ */
+export type CapsDoControle = Pick<Capabilities, "chat" | "navegador" | "agenteNavegador" | "telaComputador" | "inspector" | "extensao" | "modulos" | "addons" | "install" | "paginaUnica" | "semPaginas" | "soEsteMac" | "maquinaFixa" | "ponteLocal" | "teclaCmd">;
+/** Quem pergunta e em que app: `execucao` = as ferramentas de execução valem; `suporte` = sessão do "Permitir suporte"; `windows` = o app roda no Windows. */
+export interface AppDoControle { caps: CapsDoControle; execucao: boolean; suporte: boolean; windows: boolean }
+
+const umaPaginaSo = (c: CapsDoControle): boolean => c.paginaUnica !== null;
+/** O app tem o Navegador? (a mesma conta do openNavTab do renderer: app da pessoa, de mais de uma página, sem a ficha o tirar.) */
+export const temNavegadorNoApp = (c: CapsDoControle): boolean => c.chat && c.navegador && !umaPaginaSo(c) && paginaDoApp(c.semPaginas, "navegador");
+/** O app abre numa máquina só (a fixa da ficha, ou só este computador). */
+export const umaMaquinaSo = (c: CapsDoControle): boolean => c.soEsteMac || c.maquinaFixa !== null;
+
+/** As páginas que o `pagina_abrir` deste app abre: as do catálogo que o app monta (renderer.ts) e a ficha não tirou. */
+export function paginasDoControle(c: CapsDoControle): PaginaApp[] {
+  return PAGINAS_APP.filter((p) => {
+    if (c.paginaUnica !== null && p !== c.paginaUnica) return false;
+    if (!paginaDoApp(c.semPaginas, p)) return false;
+    switch (p) {
+      case "inspector": return c.inspector;
+      case "extensao": return c.extensao !== null;
+      case "computador": return c.telaComputador;
+      case "navegador": return temNavegadorNoApp(c);
+      case "modulos": return c.modulos !== null || c.addons.some((a) => a.modulos) || c.install;
+      default: return true;
+    }
+  });
+}
+/** As páginas que entram numa coluna da tela dividida (fora a "vazia"). */
+export const PAGINAS_DE_DIVIDIR = ["navegador", "tutoriais", "acervo"] as const;
+export function paginasDeDividir(c: CapsDoControle): (typeof PAGINAS_DE_DIVIDIR)[number][] {
+  if (umaPaginaSo(c)) return [];
+  return PAGINAS_DE_DIVIDIR.filter((p) => (p === "navegador" ? temNavegadorNoApp(c) : paginaDoApp(c.semPaginas, p)));
+}
+/** As partes do retrato `estado` que saem com a ficha: o WhatsApp, o modo grátis (Ollama) e a Conta Google (com o backup no Drive dela). */
+export function partesDoEstado(semPaginas: readonly string[]): { whatsapp: boolean; ollama: boolean; google: boolean } {
+  return { whatsapp: temWhatsapp(semPaginas), ollama: temModoGratis(semPaginas), google: paginaDoApp(semPaginas, "conta-google") };
+}
+
+const DE_TERMINAL: readonly string[] = ["terminais", "terminal_abrir", "terminal_ler", "terminal_digitar", "terminal_fechar", "tela_dividir", "tela_juntar"];
+const DE_CONVERSA: readonly string[] = ["conversa_enviar", "conversas_listar", "conversa_ler", "conversa_exportar"];
+/**
+ * Por que esta ferramenta não está disponível aqui, em pt-BR (o app não a tem, ou ela só vale numa sessão de suporte);
+ * null = está. É a regra única: a mesma para o `tools/list`
+ * (a que não está disponível não aparece) e para o `tools/call` (que responde na hora com o motivo, em vez de
+ * esperar 15 s por uma aba que o app nunca vai abrir).
+ */
+export function motivoDaFalta(nome: string, app: AppDoControle): string | null {
+  const c = app.caps;
+  if (nome.startsWith("nav_")) {
+    if (!temNavegadorNoApp(c)) return "este app não tem o Navegador";
+    return c.agenteNavegador ? null : "o Navegador deste app ainda não aceita o controle externo no Windows";
+  }
+  if (DE_TERMINAL.includes(nome)) return umaPaginaSo(c) ? "este app é de uma página só: não tem terminal nem tela dividida" : null;
+  if (DE_CONVERSA.includes(nome)) {
+    if (!c.chat) return "este app não tem conversas";
+    return nome === "conversa_enviar" && umaPaginaSo(c) ? "este app é de uma página só: não abre conversa" : null;
+  }
+  if (nome === "pagina_abrir") return paginasDoControle(c).length === 0 ? "este app não tem páginas para abrir" : null;
+  if (nome === "tela_print") return app.suporte ? null : "a tela inteira só existe com o \"Permitir suporte\" ligado pela pessoa";
+  if (nome === "ponte_estado") return c.ponteLocal ? null : "este app não tem o \"Este computador\"";
+  return null;
+}
+
+/** A ferramenta como este app a anuncia: as listas de páginas, a máquina e os nomes das teclas são os dele. */
+function ajustada(f: Ferramenta, app: AppDoControle): Ferramenta {
+  const c = app.caps;
+  switch (f.name) {
+    case "janela_abrir":
+      if (umaMaquinaSo(c)) return { ...f, description: "Abre (ou traz à frente) a janela do app.", inputSchema: S({}) };
+      return app.windows ? { ...f, description: "Abre (ou traz à frente) a janela de uma máquina do ~/.ssh/config." } : f;
+    case "pagina_abrir": {
+      const ps = paginasDoControle(c);
+      return { ...f, description: `Põe uma página na frente da janela: ${ps.join(", ")}.`, inputSchema: S({ ...MAQ, pagina: { type: "string", enum: [...ps] } }, ["pagina"]) };
+    }
+    case "tela_dividir": {
+      const ps = [...paginasDeDividir(c), "vazia"];
+      return { ...f, description: `Mais uma coluna na tela do app: um terminal (id) ou uma página (${ps.join(", ")}).`, inputSchema: S({ ...MAQ, id: { type: "string" }, pagina: { type: "string", enum: ps } }) };
+    }
+    case "tela_juntar": {
+      const ps = paginasDeDividir(c);
+      return ps.length === 0 ? { ...f, description: "Tira uma coluna (id do terminal) ou todas (sem argumentos).", inputSchema: S({ ...MAQ, id: { type: "string" } }) } : { ...f, inputSchema: S({ ...MAQ, id: { type: "string" }, pagina: { type: "string", enum: [...ps] } }) };
+    }
+    case "comando_listar": return c.teclaCmd ? f : { ...f, description: f.description.replace("Cmd+K", "Ctrl+K") };
+    case "ui_ler": {
+      const fora = [...(temNavegadorNoApp(c) ? ["das abas do Navegador (nav_ler)"] : []), ...(umaPaginaSo(c) ? [] : ["dos terminais (terminal_ler)"])];
+      return { ...f, description: `A interface do app na janela: o texto à vista e os botões, links e campos numerados.${fora.length === 0 ? "" : ` O conteúdo ${fora.join(" e ")} fica de fora.`}${paginasDoControle(c).includes("computador") ? " A tela do Computador é imagem: só print_janela." : ""}` };
+    }
+    case "estado": {
+      const tem = partesDoEstado(c.semPaginas);
+      const partes = ["configurações", ...(tem.whatsapp ? ["WhatsApp (conectado ou não)"] : []), "Claude Code", ...(tem.ollama ? ["Ollama"] : []), ...(tem.google ? ["Conta Google", "backup"] : []), "licença"];
+      return { ...f, description: `Retrato da máquina da janela, sem depender da tela: ${partes.join(", ")} e módulos. Cada parte responde por si; a que falha vem como {erro}. Sem chaves nem senhas.` };
+    }
+    default: return f;
+  }
+}
+/** O que o `tools/list` deste app mostra a quem pergunta: sem as de execução (se desligadas) e sem as que o app não tem. */
+export const ferramentasDoApp = (app: AppDoControle): Ferramenta[] =>
+  FERRAMENTAS.filter((f) => (app.execucao || !FERRAMENTAS_EXECUCAO.includes(f.name)) && motivoDaFalta(f.name, app) === null).map((f) => ajustada(f, app));
 
 /**
  * Qual Navegador atende um pedido do MCP: o socket só existe com a aba Navegador aberta e o 🤖 ligado (`abertos`), mas
@@ -161,12 +265,12 @@ export function roteador(nome: string, args: Record<string, unknown>): Destino {
 /** Quem está pedindo, como o app mostra ("✳️ Cursor (MCP) · digitou"): o cliente diz o nome em `X-Meu-Bot-Cliente`. */
 export function donoDe(cliente: string | string[] | undefined): { id: string; rotulo: string; origem: "claude-code" } {
   const c = (Array.isArray(cliente) ? cliente[0] ?? "" : cliente ?? "").replace(/[^\w .-]/g, "").trim().slice(0, 30);
-  return c === "" ? { id: "mcp:cliente", rotulo: "Cliente MCP (Mac)", origem: "claude-code" } : { id: `mcp:${c.toLowerCase().replace(/\s+/g, "-")}`, rotulo: `${c} (MCP)`, origem: "claude-code" };
+  return c === "" ? { id: "mcp:cliente", rotulo: "Cliente MCP (este computador)", origem: "claude-code" } : { id: `mcp:${c.toLowerCase().replace(/\s+/g, "-")}`, rotulo: `${c} (MCP)`, origem: "claude-code" };
 }
 
 export interface PedidoHttp { method?: string | undefined; url?: string | undefined; headers: Record<string, string | string[] | undefined> }
 /**
- * O pedido pode entrar? Só `POST /mcp`, de um cliente deste Mac (Host e Origin no loopback), com o token. Nunca
+ * O pedido pode entrar? Só `POST /mcp`, de um cliente deste computador (Host e Origin no loopback), com o token. Nunca
  * responde CORS (nem a OPTIONS): uma página no navegador não tem como falar com o servidor, e é assim que deve ser.
  */
 export function pedidoOk(req: PedidoHttp, porta: number, token: string): { ok: true } | { ok: false; status: number; erro: string } {
@@ -216,6 +320,8 @@ export function entradaDoControle(req: PedidoHttp, porta: number, c: { ligado: b
   const p = pedidoOk(req, porta, c.token);
   return p.ok ? { tipo: "pessoa" } : { tipo: "recusa", status: p.status, erro: p.erro };
 }
+/** Depois do suporte o servidor fica de pé? Só onde subiria sozinho: a pessoa ligou o controle externo e o app o tem. */
+export const ficaDepoisDoSuporte = (ligado: boolean, temControle: boolean): boolean => ligado && temControle;
 /** Quem dá suporte, como o app mostra no selo ("Suporte · clicou"). */
 export const DONO_SUPORTE = { id: "mcp:suporte", rotulo: "Suporte", origem: "claude-code" as const };
 
@@ -225,7 +331,7 @@ export const VERSOES_PROTOCOLO: readonly string[] = ["2024-11-05", "2025-03-26",
 export const VERSAO_PROTOCOLO = "2025-06-18";
 export const negociarVersao = (pedida: unknown): string => (typeof pedida === "string" && VERSOES_PROTOCOLO.includes(pedida) ? pedida : VERSAO_PROTOCOLO);
 export type Chamar = (nome: string, args: Record<string, unknown>) => Promise<unknown>;
-export interface ServidorInfo { nome: string; versao: string; execucao: boolean }
+export interface ServidorInfo { nome: string; versao: string; app: AppDoControle }
 interface Msg { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown }
 const resposta = (id: unknown, result: unknown): Record<string, unknown> => ({ jsonrpc: "2.0", id, result });
 export const erroRpc = (id: unknown, code: number, message: string): Record<string, unknown> => ({ jsonrpc: "2.0", id, error: { code, message } });
@@ -243,14 +349,16 @@ export async function responderJsonRpc(raw: unknown, chamar: Chamar, info: Servi
   const params = (m.params !== null && typeof m.params === "object" ? m.params : {}) as Record<string, unknown>;
   switch (method) {
     case "initialize":
-      return resposta(id, { protocolVersion: negociarVersao(params["protocolVersion"]), capabilities: { tools: {} }, serverInfo: { name: info.nome, version: info.versao }, instructions: `Controle do ${info.nome} neste Mac: o que você faz aparece na hora na tela da pessoa, com o seu nome. Antes de agir, anuncie com 'nota'.` });
+      return resposta(id, { protocolVersion: negociarVersao(params["protocolVersion"]), capabilities: { tools: {} }, serverInfo: { name: info.nome, version: info.versao }, instructions: `Controle do ${info.nome} neste computador: o que você faz aparece na hora na tela da pessoa, com o seu nome. Antes de agir, anuncie com 'nota'.` });
     case "ping": return resposta(id, {});
-    case "tools/list": return resposta(id, { tools: ferramentasVisiveis(info.execucao) });
+    case "tools/list": return resposta(id, { tools: ferramentasDoApp(info.app) });
     case "tools/call": {
       const nome = typeof params["name"] === "string" ? params["name"] : "";
       const args = (params["arguments"] !== null && typeof params["arguments"] === "object" ? params["arguments"] : {}) as Record<string, unknown>;
       if (ferramenta(nome) === undefined) return erroRpc(id, -32602, `ferramenta desconhecida: ${nome}`);
-      if (!info.execucao && FERRAMENTAS_EXECUCAO.includes(nome)) return resposta(id, { content: [{ type: "text", text: `Erro: ${nome} está desligada; a pessoa liga em Configurações › Controle externo (MCP) › "Executar comandos e código".` }], isError: true });
+      const falta = motivoDaFalta(nome, info.app);
+      if (falta !== null) return resposta(id, { content: [{ type: "text", text: `Erro: ${nome} não está disponível: ${falta}.` }], isError: true });
+      if (!info.app.execucao && FERRAMENTAS_EXECUCAO.includes(nome)) return resposta(id, { content: [{ type: "text", text: `Erro: ${nome} está desligada; a pessoa liga em Configurações › Controle externo (MCP) › "Executar comandos e código".` }], isError: true });
       try {
         const r = await chamar(nome, args);
         const png = r !== null && typeof r === "object" && typeof (r as { png_base64?: unknown }).png_base64 === "string" ? (r as { png_base64: string }).png_base64 : null;
@@ -302,7 +410,7 @@ export const deeplinkCursor = (nome: string, porta: number, token: string): stri
 export type EstadoClienteMcp = "ausente" | "instalado" | "desatualizado" | "ilegivel";
 /**
  * A entrada aponta para este app agora, como o botão a grava? url, chave e o `X-Meu-Bot-Cliente` (sem ele o selo do app
- * sai "Cliente MCP (Mac)": a entrada do comando antigo, sem o cabeçalho, conta como desatualizada e Atualizar a regrava).
+ * sai "Cliente MCP (este computador)": a entrada do comando antigo, sem o cabeçalho, conta como desatualizada e Atualizar a regrava).
  */
 function entradaAtual(e: unknown, porta: number, token: string, cliente: ClienteMcp): boolean {
   if (!objeto(e) || token === "") return false;

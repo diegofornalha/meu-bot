@@ -1,5 +1,5 @@
 /**
- * Configurações › Controle externo (MCP): a seção que liga o servidor MCP do app para um cliente deste Mac (Claude
+ * Configurações › Controle externo (MCP): a seção que liga o servidor MCP do app para um cliente deste computador (Claude
  * Code, Cursor). Tudo vale na hora (sem Salvar): ligar gera a chave na primeira vez e desligar a mantém; "Gerar
  * outra" e trocar a porta reiniciam o servidor; o interruptor de execução libera terminal_digitar e nav_js. A visão
  * vem do main (ControleRemotoView) e chega também por `controle-remoto:changed` quando outra janela mexe.
@@ -7,6 +7,9 @@
 import type { ClienteMcp, ControleRemotoView, EstadoClienteMcp } from "../../shared/ipc";
 import { byId as $ } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { textosDoControle } from "../lib/controle-texto.js";
+import { paginaDoApp, temWhatsapp } from "../../shared/sem-paginas.js";
+import { ctx } from "../app/ctx.js";
 
 const ligadoInput = $<HTMLInputElement>("mcp-ligado");
 const execucaoInput = $<HTMLInputElement>("mcp-execucao");
@@ -81,8 +84,18 @@ function copiar(texto: string, oQue: string): void {
   void navigator.clipboard.writeText(texto).then(() => avisar(`${oQue} copiado. Cole no cliente e reconecte.`), () => avisar("Não consegui copiar.", false));
 }
 
+/** A explicação da seção fala só do que este app tem (sem o Navegador ou o WhatsApp que a ficha tirou). */
+function pintarTextos(): void {
+  const c = ctx.caps;
+  const t = textosDoControle({ navegador: c.chat && c.navegador && c.paginaUnica === null && paginaDoApp(c.semPaginas, "navegador"), whatsapp: temWhatsapp(c.semPaginas) });
+  $<HTMLElement>("mcp-oque").textContent = t.oQue;
+  $<HTMLElement>("mcp-execucao-rotulo").textContent = t.rotuloExecucao;
+  $<HTMLElement>("mcp-execucao-hint").textContent = t.execucao;
+}
+
 /** Ao abrir as Configurações: lê o estado atual (o main é a fonte da verdade). */
 export function carregarControleRemoto(): void {
+  pintarTextos();
   void window.meuBot.controleRemotoStatus().then(pintar).catch((err: unknown) => { statusEl.textContent = `Não consegui ler: ${ipcErrorText(err)}`; statusEl.className = "hint bad"; });
 }
 

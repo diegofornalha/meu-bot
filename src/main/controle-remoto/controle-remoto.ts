@@ -1,5 +1,5 @@
 /**
- * Controle externo (MCP): o servidor que deixa um cliente MCP deste Mac (Claude Code, Cursor…) controlar o app, no
+ * Controle externo (MCP): o servidor que deixa um cliente MCP deste computador (Claude Code, Cursor…) controlar o app, no
  * molde do Remote Control do Rambox. HTTP em 127.0.0.1:<porta>, só `POST /mcp`, `Authorization: Bearer <token>`,
  * sem sessão (cada pedido é um JSON-RPC completo com resposta JSON), sem CORS. Toda ferramenta é repassada aos
  * sockets que o app já publica (term-api.ts, com as rotas do terminal e do app; nav-api.ts), exatamente como o
@@ -13,13 +13,13 @@ import http from "node:http";
 import type { ControleRemotoView } from "../../shared/ipc";
 import { registrarAcao } from "../app/depuracao";
 import { getControleRemoto, setControleRemoto } from "../app/settings";
-import { appTitle, produto } from "../app/variant";
+import { appTitle, caps, produto } from "../app/variant";
 import { allMainWindows, hostOfWindow, sendWhenLoaded } from "../app/windows";
 import { log } from "../maquina/backend";
 import { navSocketPath } from "../navegador/nav-api";
 import { termSocketPath } from "../terminal/term-api";
 import { estadoClientes } from "./clientes-mcp";
-import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, configCursor, decidirNavegador, donoDe, entradaDoControle, erroRpc, gerarToken, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
+import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, ficaDepoisDoSuporte, configCursor, decidirNavegador, donoDe, entradaDoControle, erroRpc, gerarToken, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
 import { atenderNoApp } from "../terminal/term-api";
 
 let servidor: http.Server | null = null;
@@ -41,10 +41,13 @@ export async function abrirParaSuporte(token: string): Promise<number> {
   if (servidor === null) { tokenSuporte = ""; throw new Error(erroAtual ?? "o controle do app não subiu"); }
   return portaAtiva;
 }
-/** Desliga o acesso do suporte; o servidor só desce se subiu por causa dele. */
+/**
+ * Desliga o acesso do suporte; o servidor só desce se subiu por causa dele. Fica de pé só onde subiria sozinho: a
+ * pessoa ligou o controle externo e este app o tem (sem a capacidade, a chave gravada não pode manter a porta aberta).
+ */
 export function fecharParaSuporte(): void {
   tokenSuporte = "";
-  if (soParaSuporte) { soParaSuporte = false; if (!getControleRemoto().ligado) stopControleRemoto(); }
+  if (soParaSuporte) { soParaSuporte = false; if (!ficaDepoisDoSuporte(getControleRemoto().ligado, caps().controleRemoto)) stopControleRemoto(); }
 }
 
 /** Porta em uso (ou a que vai ser usada): a gravada, senão a padrão da variante. */
@@ -77,7 +80,7 @@ export async function startControleRemoto(): Promise<void> {
     await new Promise<void>((resolve, reject) => { s.once("error", reject); s.listen(porta, "127.0.0.1", () => { s.off("error", reject); resolve(); }); });
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
-    erroAtual = code === "EADDRINUSE" ? `a porta ${porta} já está em uso neste Mac; escolha outra` : `não subiu: ${e instanceof Error ? e.message : String(e)}`;
+    erroAtual = code === "EADDRINUSE" ? `a porta ${porta} já está em uso neste computador; escolha outra` : `não subiu: ${e instanceof Error ? e.message : String(e)}`;
     log(`[mcp] controle externo não subiu em 127.0.0.1:${porta}: ${erroAtual}`);
     return;
   }
@@ -100,7 +103,9 @@ export async function reiniciarControleRemoto(): Promise<void> {
 async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   // Só estes cabeçalhos: nada de CORS. Uma página no navegador não deve conseguir falar com o servidor.
   const send = (code: number, body: unknown): void => { const s = JSON.stringify(body); res.writeHead(code, { "Content-Type": "application/json; charset=UTF-8", "Content-Length": Buffer.byteLength(s) }); res.end(s); };
-  const c = getControleRemoto();
+  // Sem a capacidade neste app, a chave gravada da pessoa não abre nada (o servidor só está de pé pelo suporte).
+  const gravado = getControleRemoto();
+  const c = { ...gravado, ligado: gravado.ligado && caps().controleRemoto };
   const entrada = entradaDoControle(req, portaAtiva, c, tokenSuporte);
   // A sonda da máquina (o -R do suporte chegou ao app): 200 vazio, sem registro.
   if (entrada.tipo === "vivo") { send(200, { ok: true }); return; }
@@ -119,7 +124,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   try { msg = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); } catch { send(400, erroRpc(null, -32700, "JSON inválido")); return; }
   // O suporte age na interface (a pessoa confirmou isso ao ligar): as ferramentas de execução valem para ele.
   const dono = suporte ? DONO_SUPORTE : donoDe(req.headers["x-meu-bot-cliente"]);
-  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), execucao: suporte || c.execucao });
+  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), app: { caps: caps(), execucao: suporte || c.execucao, suporte, windows: process.platform === "win32" } });
   if (r === null) { res.writeHead(202); res.end(); return; }
   send(200, r);
 }
@@ -134,7 +139,7 @@ async function chamar(nome: string, args: Record<string, unknown>, dono: Dono): 
     if (r.status !== 200) throw new Error((r.corpo as { erro?: string } | null)?.erro ?? `HTTP ${r.status}`);
     return r.corpo;
   }
-  if (process.platform === "win32") throw new Error("o Navegador do agente ainda não existe no Windows");
+  // Só chega aqui o app que tem o Navegador do agente (controle-remoto-core.ts › motivoDaFalta responde antes pelos outros).
   return pedir(await socketNavegador(d.maquina), d.rota, d.corpo, dono);
 }
 

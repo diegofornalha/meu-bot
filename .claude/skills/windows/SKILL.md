@@ -43,8 +43,9 @@ O resumo legível está na página da rodada (`gh run view $ID -R $R --web`, ou
   calculou), `janela` (`arquivo: picker.html`, `carregou`), `erros` (exceção não tratada no main, promessa rejeitada,
   página ou preload que não carregou, prazo de 60 s) e `avisos` (erros do console das páginas; não reprovam).
 - **A conferência** (passo "Conferir o relatório"): uma frase por coisa que não bateu. `capacidade "x": o app diz
-  true, o contrato (capsFor) diz false` é o contrato do Windows: capacidade religada muda `capsFor`
-  (`src/main/app/variant-core.ts`), o teste `scripts/tests/fumaca-core.test.mjs` e a prova, no mesmo PR.
+  true, o contrato (capsFor) diz false` é o contrato do Windows: capacidade religada entra em `CAPS_JA_NO_WINDOWS`
+  (`src/main/app/variant-core.ts`) e muda o teste `scripts/tests/fumaca-core.test.mjs` e a prova, no mesmo PR. Hoje
+  só o controle externo (`controleRemoto`) está lá; a prova dele é o modo `-f suporte=true`.
 - **`meu-bot.log`**: o log do app no Windows (`%APPDATA%\meu-bot-staging\meu-bot.log`), com as linhas `[fumaca]`,
   `[conta]`, `[tunnel]`, `[atualização]`. É onde aparece o motivo de verdade.
 - **`tela.png`**: print da tela do runner com o app aberto por 20 s (abertura normal, sem fumaça e sem atualizador).

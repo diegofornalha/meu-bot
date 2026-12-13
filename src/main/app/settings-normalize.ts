@@ -84,8 +84,13 @@ export interface SettingsFile {
   instagramavel: boolean;
   /** Aba fixada (📌) que fica na frente ao abrir; "padrao" até a pessoa escolher. */
   abaFixa: AbaFixa;
-  /** Controle externo (MCP): servidor em 127.0.0.1 para um cliente MCP deste Mac controlar o app. Instalação nova nasce ligada (settings.ts loadSettings, 10 nov 2026); arquivo existente sem a chave fica desligado. */
+  /** Controle externo (MCP): servidor em 127.0.0.1 para um cliente MCP deste computador controlar o app. Instalação nova nasce ligada (settings.ts loadSettings, 10 nov 2026); arquivo existente sem a chave fica desligado. */
   mcpLigado: boolean;
+  /**
+   * Marca de que este arquivo já é de uma versão em que o controle externo existe também no Windows. Sempre true ao
+   * gravar; o que importa é a chave faltar no arquivo lido (`desligaControleDeAntes`).
+   */
+  mcpRevisto: true;
   /** As ferramentas que executam comando no terminal e código nas páginas (terminal_digitar, nav_js); desligadas por padrão. */
   mcpExecucao: boolean;
   /** Porta do controle externo; null = a padrão da variante (Produto.portaMcp). */
@@ -187,7 +192,7 @@ export const defaultSettings = (): SettingsFile => ({
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
   quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao",
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
-  mcpLigado: false, mcpExecucao: true, mcpPorta: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
+  mcpLigado: false, mcpRevisto: true, mcpExecucao: true, mcpPorta: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
 });
 
 /** Aceita qualquer JSON (inclusive o formato v2 com `sshHost`) e devolve um SettingsFile válido. */
@@ -239,6 +244,7 @@ export function normalizeSettings(input: unknown): SettingsFile {
     instagramavel: p["instagramavel"] === true,
     abaFixa: isAbaFixa(p["abaFixa"]) ? p["abaFixa"] : "padrao",
     mcpLigado: p["mcpLigado"] === true,
+    mcpRevisto: true,
     mcpExecucao: typeof p["mcpExecucao"] === "boolean" ? p["mcpExecucao"] : true,
     mcpPorta: isPortaMcp(p["mcpPorta"]) ? p["mcpPorta"] : null,
     mcpToken: isToken(p["mcpToken"]) ? p["mcpToken"] : "",
@@ -269,6 +275,16 @@ export function mesclarCamposPerdidos(atual: unknown, backup: unknown): Record<s
   const out: Record<string, unknown> = { ...a };
   for (const [k, v] of Object.entries(b)) if (!(k in out)) out[k] = v;
   return out;
+}
+
+/**
+ * No Windows o controle externo só passou a existir na 1.11.0, mas toda instalação nova já gravava `mcpLigado: true`
+ * (settings.ts › loadSettings): quem já tinha o app lá nunca viu o interruptor, então a atualização não pode abrir a
+ * porta sozinha. Arquivo lido sem a marca `mcpRevisto`, no Windows = desliga uma vez (a marca entra ao gravar). No
+ * macOS a escolha sempre foi da pessoa e fica como está; instalação nova não passa por aqui (não há arquivo).
+ */
+export function desligaControleDeAntes(lido: unknown, plataforma: string): boolean {
+  return plataforma === "win32" && typeof lido === "object" && lido !== null && !Array.isArray(lido) && !("mcpRevisto" in lido);
 }
 
 /**
