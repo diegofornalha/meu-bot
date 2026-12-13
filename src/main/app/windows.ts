@@ -3,7 +3,7 @@
  * presas a um host, roteia eventos por host e desmonta o túnel de uma máquina com carência quando
  * a última janela dela fecha.
  */
-import { molduraDaJanela } from "./moldura-core";
+import { molduraDoApp, registrarMoldura } from "./moldura";
 import { observarErros } from "./erros-janela";
 import { BrowserWindow, Menu, nativeTheme, screen, session, shell } from "electron";
 import path from "node:path";
@@ -119,7 +119,7 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
     minWidth: LARGURA_MIN_JANELA,
     minHeight: 480,
     title: `${caps().titulo} · ${host}`,
-    ...molduraDaJanela(caps().semaforoNaBarra),
+    ...molduraDoApp(),
     backgroundColor: corDaMoldura(),
     webPreferences: {
       preload: path.join(__dirname, "..", "..", "preload", "preload.js"),
@@ -137,6 +137,7 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
     },
   });
   byId.set(win.id, { win, host });
+  registrarMoldura(win);
   observarErros(win, host); // o controle externo lê por erros_ler
   ligarMenuDeTexto(win);
   // Busca na página: o Chromium responde a cada findInPage por aqui, e a barra do renderer mostra "n de N".

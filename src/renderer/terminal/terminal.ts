@@ -6,6 +6,7 @@ import { hostLabel } from "../lib/probe-text.js";
 import { xtermTheme, shellBlockToPaste } from "../lib/terminal.js";
 import { ctx } from "../app/ctx.js";
 import { temTeclaDoApp } from "../lib/teclas-core.js";
+import { dica } from "../lib/teclas.js";
 
 /* ---------- Terminal: abas com xterm.js; o PTY roda na máquina da janela (pty-broker.py por ssh) ---------- */
 export type XTermCtor = typeof import("@xterm/xterm").Terminal;
@@ -140,11 +141,11 @@ function paintTermHead(t: TermTab): void {
     t.head.append(again);
   }
   const spacer = el("span", "spacer"); t.head.append(spacer);
-  const find = el("button", "btn btn-ghost btn-small", "Buscar"); find.type = "button"; find.title = "Buscar no terminal (Cmd+F)";
+  const find = el("button", "btn btn-ghost btn-small", "Buscar"); find.type = "button"; find.title = dica("Buscar no terminal (Cmd+F)", true);
   find.addEventListener("click", () => termSearch(t));
   const toChat = el("button", "btn btn-ghost btn-small", "Últimas linhas → conversa"); toChat.type = "button"; toChat.title = "Leva as últimas 50 linhas do terminal para o compositor da conversa";
   toChat.addEventListener("click", () => { void ctx.askAgentAbout(lastTermLines(t, 50)); });
-  const novo = el("button", "btn btn-ghost btn-small", "+ Novo terminal"); novo.type = "button"; novo.title = "Abre mais uma aba de terminal nesta máquina (Cmd+Shift+J)";
+  const novo = el("button", "btn btn-ghost btn-small", "+ Novo terminal"); novo.type = "button"; novo.title = dica("Abre mais uma aba de terminal nesta máquina (Cmd+Shift+J)");
   novo.addEventListener("click", () => { void openTerminalTab("new"); });
   t.head.append(novo, find, toChat);
 }

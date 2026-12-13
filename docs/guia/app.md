@@ -478,6 +478,33 @@ suporte", o servidor só continua de pé se a pessoa tem o controle externo liga
 runner é a do modo `-f suporte=true`, que depois do suporte liga e desliga o controle da pessoa e confere que a chave
 dela entra e deixa de entrar.
 
+**Moldura da janela no Windows** (`caps.botoesNaBarra`, `CAPS_SO_WINDOWS`, 13 dez 2026): a janela principal, o seletor
+e o alívio não têm mais a barra de título branca do sistema. A barra do app vai até o topo e os botões da janela
+(minimizar, maximizar, fechar), nativos, ficam por cima dela, à direita, como os semáforos do macOS à esquerda
+(`molduraDaJanela`, `src/main/app/moldura-core.ts`: `titleBarStyle: "hidden"` com `titleBarOverlay` de fundo
+transparente; `moldura.ts` repinta os símbolos quando o tema muda e ajusta a altura dos botões à faixa do topo, que a
+página mede e avisa por `window:barra`, zoom incluído). A página recebe a classe `botoes-na-barra`: a faixa do topo é
+sempre a barra do app (ou a recolhida) e os avisos (sem conexão, atualização, depuração) descem para baixo dela; a
+folga à direita vem do sistema (`env(titlebar-area-*)`, com 138 px de reserva). Com 138 px a menos, os degraus de
+largura da barra chegam antes (840 e 700 px) e abaixo de 460 px "Configurações" fica só com o ícone. O menu do Windows
+não aparece, mas os atalhos dele continuam valendo (provado com o `Ctrl+,`). A prova é o modo `-f moldura=true` do workflow "Windows" (`MEU_BOT_FUMACA_MOLDURA`,
+`src/main/app/moldura-prova.ts`): abre a janela de uma máquina, mede em seis larguras (de 840 a 360 px, com a barra à
+mostra e recolhida) se o conteúdo da faixa acaba antes dos botões, se os botões têm a altura dela e se a página não
+passa da janela (no Windows isso vira barra de rolagem na janela inteira; no macOS a rolagem é escondida e ninguém
+vê: foi assim que a prova achou a faixa de depuração empurrando a página com o erro do túnel), aperta
+`Ctrl+,` e fotografa a tela inteira (`moldura-clara.png`, `-configuracoes`, `-escura`, `-recolhida`, `-360`,
+`-360-recolhida`, no artefato). Arrastar a janela pela barra e encaixar (Snap) não são provados lá: são do sistema.
+**Textos por plataforma** (13 dez 2026): os textos da tela são escritos para o macOS ("Cmd+K", "⌘K", "Option+clique",
+"neste Mac", "no Finder") e passam por uma regra na hora em que são criados. Teclas: `dica(texto)` e `rotulo("⌘⇧B")`
+(`src/renderer/lib/teclas.ts`, sobre o `teclas-core.ts`; com `noTerminal`, o atalho apertado dentro do terminal ganha
+o Shift no Windows, porque lá a Ctrl sozinha é do shell). Computador: `textoDaPlataforma(texto)` troca "Mac", "macOS",
+"Finder" e "Keychain" e deixa em paz a frase que já cita o Windows; `porPlataforma(mac, windows)` serve quando a frase
+muda mais que isso (`src/renderer/lib/plataforma.ts`). O HTML fixo passa por `textosDaPagina()` ao abrir a janela: todo
+`title` e `placeholder`, e o texto dos elementos marcados com `data-do-mac`. No main, `esteComputador()` e os irmãos
+(`src/main/app/computador.ts`). O teste `scripts/tests/textos-por-plataforma.test.mjs` varre o renderer: texto novo
+que cita tecla do Mac sem passar pela regra reprova, e texto fixo do HTML que cita o Mac sem `data-do-mac` também.
+Ficam de fora, por enquanto, as mensagens de erro do main que só acontecem em caminho do macOS (host local, admin,
+usuários do Mac) e as da Conta Google.
 **Computador no Windows** (`telaComputador`, a segunda portada, 13 dez 2026): a página não tinha nada do macOS. Ela
 pergunta à máquina por SSH (`execNaMaquina`), instala com `ssh` e `scp` (`installTela`) e abre o noVNC por um forward
 (`ensureForwardExtra`), os mesmos caminhos da ponte e dos módulos no Windows. Vale para qualquer máquina por SSH,

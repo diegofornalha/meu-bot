@@ -300,6 +300,8 @@ export interface MeuBotSharedApi {
   zoomWindow(action: ZoomAction): Promise<ZoomState>;
   /** Fator de zoom desta janela agora (síncrono, do webFrame): para a barra de título compensar os semáforos já na primeira pintura. */
   zoomFactorNow(): number;
+  /** Windows: a altura, em pixels da tela, da faixa do topo desta janela; os botões da janela (por cima dela) acompanham. */
+  alturaDaBarra(px: number): void;
   /** Abre um link http(s) no navegador do sistema. */
   openExternal(url: string): Promise<void>;
   /** Endereço no disco de um arquivo ou pasta solto na janela (File do evento de drop); "" se não veio do disco. Só neste computador. */

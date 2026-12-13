@@ -1,5 +1,6 @@
 /** Janela de alívio: etapas, números de antes/depois e fechamento automático. */
 import type { ReliefEvent } from "../shared/ipc";
+import { textoDaPlataforma } from "./lib/plataforma.js";
 
 interface ReliefApi { close(): void; openReset(): Promise<boolean>; on(channel: "relief:event", cb: (payload: unknown) => void): () => void }
 declare global { interface Window { relief: ReliefApi } }
@@ -27,7 +28,7 @@ function setStats(which: "before" | "after", load: string, memMb: number | null)
 window.relief.on("relief:event", (p) => {
   const ev = p as ReliefEvent;
   switch (ev.kind) {
-    case "init": title.textContent = `Aliviando ${ev.host}…`; document.body.classList.toggle("sem-semaforo", !ev.semaforoNaBarra); break;
+    case "init": title.textContent = `Aliviando ${ev.host}…`; document.body.classList.toggle("sem-semaforo", !ev.semaforoNaBarra); document.body.classList.toggle("botoes-na-barra", ev.botoesNaBarra); break;
     case "step": setStep(ev.step, ev.state, ev.text); break;
     case "stats": setStats(ev.which, ev.load, ev.memMb); break;
     case "countdown": setStep("open", "doing", `abrindo o meu-bot em ${ev.seconds} s…`); break;
@@ -40,7 +41,7 @@ window.relief.on("relief:event", (p) => {
       break;
     case "reset-opened":
       result.className = `result ${ev.ok ? "ok" : "bad"}`;
-      result.textContent = ev.ok ? "O app do Grok Bot abriu no card \"Reset computer\". O reset é o seu clique no botão vermelho lá." : "✗ Não achei quem atenda grokbot:// neste Mac.";
+      result.textContent = ev.ok ? "O app do Grok Bot abriu no card \"Reset computer\". O reset é o seu clique no botão vermelho lá." : textoDaPlataforma("✗ Não achei quem atenda grokbot:// neste Mac.");
       resetBtn.hidden = true;
       break;
     case "done":
@@ -59,7 +60,7 @@ resetBtn.addEventListener("click", () => {
   void window.relief.openReset().then((ok) => {
     result.hidden = false;
     result.className = `result ${ok ? "ok" : "bad"}`;
-    result.textContent = ok ? "O app do Grok Bot abriu no card \"Reset computer\". O reset é o seu clique no botão vermelho lá." : "✗ Não achei quem atenda grokbot:// neste Mac.";
+    result.textContent = ok ? "O app do Grok Bot abriu no card \"Reset computer\". O reset é o seu clique no botão vermelho lá." : textoDaPlataforma("✗ Não achei quem atenda grokbot:// neste Mac.");
   }).finally(() => { resetBtn.disabled = false; });
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") window.relief.close(); });

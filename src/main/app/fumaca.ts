@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { app, shell, type BrowserWindow } from "electron";
 import { appVariant, caps } from "./variant";
-import { arquivoDaFumaca, ASSENTAR_FUMACA_MS, codigoDeSaida, fumacaAtalhosPedida, fumacaPontePedida, fumacaSuportePedida, fumacaTelaPedida, fumacaPronta, fumacaWslPedida, montarRelatorio, prazoDaFumaca, textoDoErro, type JanelaVista, type WslNaFumaca } from "./fumaca-core";
+import { arquivoDaFumaca, ASSENTAR_FUMACA_MS, codigoDeSaida, fumacaAtalhosPedida, fumacaPontePedida, fumacaMolduraPedida, fumacaSuportePedida, fumacaTelaPedida, fumacaPronta, fumacaWslPedida, montarRelatorio, prazoDaFumaca, textoDoErro, type JanelaVista, type WslNaFumaca } from "./fumaca-core";
 
 const erros: string[] = [];
 const avisos: string[] = [];
@@ -38,6 +38,8 @@ export const fumacaSuporteLigada = (): boolean => destino !== null && fumacaSupo
 export const fumacaAtalhosLigada = (): string | null => (destino === null ? null : fumacaAtalhosPedida(process.env));
 /** A fumaça pediu a prova da página Computador (MEU_BOT_FUMACA_TELA=1)? */
 export const fumacaTelaLigada = (): boolean => destino !== null && fumacaTelaPedida(process.env);
+/** A fumaça pediu a prova da moldura do Windows (MEU_BOT_FUMACA_MOLDURA=<pasta>)? A pasta das fotos, ou null. */
+export const fumacaMolduraLigada = (): string | null => (destino === null ? null : fumacaMolduraPedida(process.env));
 /** A fumaça só conclui depois deste preparo; o resultado entra no relatório. */
 export function segurarFumacaWsl(p: Promise<WslNaFumaca>): void {
   wslEmCurso = true; wsl = null;

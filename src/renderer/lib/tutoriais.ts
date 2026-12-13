@@ -7,6 +7,8 @@
 import type { ContaEstado, CrmLocal, ObjectiveInfo, OllamaStatus, QuickEntryStatus, StatusLineSegments, SupportInfo, WhatsappGroups, WhatsappStatus, CrmInfo, LinkPublicoInfo } from "../../shared/ipc";
 import { type FallbackProvider, primarioNaCorrente, temOutroModelo, outroModeloPronto } from "./fallback.js";
 import { grupoAlvo, nomeDoGrupo, quemEscolhido, quemResumo } from "./whatsapp-grupos.js";
+import { porPlataforma, textoDaPlataforma } from "./plataforma.js";
+import { dica } from "./teclas.js";
 
 /**
  * O que mais o guia sabe além do WhatsApp: o suporte nesta máquina (null = ainda não consultado), a status
@@ -467,7 +469,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "abrir", title: "Abrir o Navegador e entrar num site", target: "none", body: "navegador-open", lembrar: true,
-        text: "Abra a aba Navegador, digite um endereço e navegue. Cookies e logins ficam guardados só nesta máquina; \"abrir no Mac\" leva a página para o seu navegador de sempre. ☆ guarda a página na barra de favoritos (Cmd+Shift+F mostra ou esconde a barra); o agente também pode favoritar um link para você.",
+        text: dica(textoDaPlataforma("Abra a aba Navegador, digite um endereço e navegue. Cookies e logins ficam guardados só nesta máquina; \"abrir no Mac\" leva a página para o seu navegador de sempre. ☆ guarda a página na barra de favoritos (Cmd+Shift+F mostra ou esconde a barra); o agente também pode favoritar um link para você.")),
         // Idem: o agente abriu um site, então há aba (antes o tutorial esperava a contagem de abas e só concluía depois).
         done: (_st, f, c) => c.navegador.access === "ok" && (c.navegador.tabs > 0 || f.navAgentUsed),
       },
@@ -565,7 +567,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "publicar", title: "Colocar algo no ar", target: "none", body: "link-publico-testar",
-        text: "Escolha um arquivo deste Mac e ele vai para o ar no seu link (um .md vira uma página pronta). Ou peça no chat: \"me dá um link público deste arquivo\". Aqui aparece tudo o que está no ar, para abrir ou tirar. Tudo ali é público na internet.",
+        text: textoDaPlataforma("Escolha um arquivo deste Mac e ele vai para o ar no seu link (um .md vira uma página pronta). Ou peça no chat: \"me dá um link público deste arquivo\". Aqui aparece tudo o que está no ar, para abrir ou tirar. Tudo ali é público na internet."),
         done: (_st, _f, c) => c.linkPublico !== null && c.linkPublico.arquivos > 0,
         lembrar: true,
         refazer: true,
@@ -593,7 +595,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
     steps: [
       {
         id: "atalho", title: "Escolher o atalho", target: "none", body: "quick-atalho",
-        text: "Clique no campo e pressione a combinação desejada (ex.: Cmd+Shift+Espaço). Backspace limpa. Se outro app já usa a combinação, o status mostra \"em uso\": escolha outra.",
+        text: dica("Clique no campo e pressione a combinação desejada (ex.: Cmd+Shift+Espaço). Backspace limpa. Se outro app já usa a combinação, o status mostra \"em uso\": escolha outra."),
         done: (_st, _f, c) => c.quickEntry.status === "registered",
       },
       {
@@ -683,7 +685,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
     needsOllama: true,
     title: "Modo grátis (Ollama)",
     short: "Modo grátis",
-    summary: "Sem assinatura de IA: um modelo roda na própria máquina (o seu Mac ou a máquina desta janela), de graça. Mais simples que o Claude, bom para conversar e testar o meu-bot.",
+    summary: porPlataforma("Sem assinatura de IA: um modelo roda na própria máquina (o seu Mac ou a máquina desta janela), de graça. Mais simples que o Claude, bom para conversar e testar o meu-bot.", "Sem assinatura de IA: um modelo roda na própria máquina desta janela, de graça. Mais simples que o Claude, bom para conversar e testar o meu-bot."),
     minutes: 10,
     icon: "chat",
     reset: { what: "para o Ollama, tira o ollama-local do backend e apaga o programa e os modelos da pasta do meu-bot" },

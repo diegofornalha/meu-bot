@@ -16,6 +16,8 @@ import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
 import { paginaDoApp } from "../../shared/sem-paginas.js";
+import { textoDaPlataforma } from "../lib/plataforma.js";
+import { dica } from "../lib/teclas.js";
 
 /* ---------- Navegador (módulo Pro), como no Rambox: abas internas são <webview> na partição da máquina ---------- */
 /** O <webview> do Electron: só o que usamos (o renderer não tem os tipos do Electron). */
@@ -55,7 +57,7 @@ function paintNavFavs(): void {
   const e = navEls;
   e.favs.hidden = !navFavsShown;
   e.favs.replaceChildren();
-  if (navFavs.length === 0) { e.favs.append(el("span", "nav-favs-hint", "Sem favoritos: ☆ guarda a página aberta; o agente também adiciona (\"favorite este link\"). Cmd+Shift+F esconde a barra.")); }
+  if (navFavs.length === 0) { e.favs.append(el("span", "nav-favs-hint", dica("Sem favoritos: ☆ guarda a página aberta; o agente também adiciona (\"favorite este link\"). Cmd+Shift+F esconde a barra."))); }
   for (const f of navFavs) {
     const b = el("button", "nav-fav"); b.type = "button"; b.title = `${f.titulo}\n${f.url}`;
     b.append(el("span", "nav-fav-label", favLabel(f)));
@@ -513,12 +515,12 @@ export function paintNav(): void {
     // Aba fixa de um serviço: não fecha pela tira (sai do trilho, com ×); a solta fecha como sempre.
     if (!fixed) { const x = el("button", "tab-close", "×"); x.type = "button"; x.title = "Fechar aba"; x.addEventListener("click", (ev) => { ev.stopPropagation(); navClose(t.id); }); tabEl.append(x); }
     else tabEl.title = "Site fixo do espaço de trabalho";
-    tabEl.title = `${t.url}\n\nOption+clique: ${t.id === navLado ? "tira do lado" : "mostra ao lado da aba ativa"}`;
+    tabEl.title = `${t.url}\n\n${dica("Option+clique")}: ${t.id === navLado ? "tira do lado" : "mostra ao lado da aba ativa"}`;
     if (t.id === navLado) { tabEl.classList.add("lado"); tabEl.append(el("span", "nav-tab-lado", "ao lado")); }
     tabEl.addEventListener("click", (ev) => { if (ev.altKey) navLadoToggle(t.id); else navSelect(t.id); });
     e.tabs.append(tabEl);
   }
-  const add = el("button", "nav-tab-add", "+"); add.type = "button"; add.title = "Nova aba (Cmd+T)";
+  const add = el("button", "nav-tab-add", "+"); add.type = "button"; add.title = dica("Nova aba (Cmd+T)");
   add.addEventListener("click", () => { navNewTab(); });
   e.tabs.append(add);
   const cur = navCurrent();
@@ -603,15 +605,15 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     const panel = el("section", "nav-panel"); panel.hidden = true;
     const tabsEl2 = el("div", "nav-tabs");
     const bar = el("div", "nav-bar");
-    const back = el("button", "mini-btn", "←"); back.type = "button"; back.title = "Voltar (Cmd+[)";
-    const fwd = el("button", "mini-btn", "→"); fwd.type = "button"; fwd.title = "Avançar (Cmd+])";
+    const back = el("button", "mini-btn", "←"); back.type = "button"; back.title = dica("Voltar (Cmd+[)");
+    const fwd = el("button", "mini-btn", "→"); fwd.type = "button"; fwd.title = dica("Avançar (Cmd+])");
     const reload = el("button", "mini-btn", "↻"); reload.type = "button"; reload.title = "Recarregar";
-    const urlEl = document.createElement("input"); urlEl.type = "text"; urlEl.className = "nav-url"; urlEl.placeholder = "endereço ou busca (Cmd+L)"; urlEl.autocomplete = "off"; urlEl.spellcheck = false;
+    const urlEl = document.createElement("input"); urlEl.type = "text"; urlEl.className = "nav-url"; urlEl.placeholder = dica("endereço ou busca (Cmd+L)"); urlEl.autocomplete = "off"; urlEl.spellcheck = false;
     const loading = el("span", "nav-loading"); loading.hidden = true;
     // Os botões dos recursos do app ligados (./nav-recursos.ts, como o ⬇ de baixar mídia): à vista também na barra compacta.
     const recursos = el("span", "nav-recursos");
     const ext = el("button", "mini-btn nav-ext-btn", "🧩"); ext.type = "button"; ext.title = "Gerenciar extensões";
-    const open = el("button", "mini-btn", "↗"); open.type = "button"; open.title = "Abrir esta página no navegador do Mac";
+    const open = el("button", "mini-btn", "↗"); open.type = "button"; open.title = textoDaPlataforma("Abrir esta página no navegador do Mac");
     const menu = el("div", "nav-menu"); menu.hidden = true;
     const agent = el("button", "mini-btn nav-agent", "🤖"); agent.type = "button"; agent.hidden = !ctx.caps.agenteNavegador;
     const wa = el("button", "mini-btn nav-agent nav-wa", "📱"); wa.type = "button"; wa.hidden = !ctx.caps.agenteNavegador;
@@ -846,9 +848,9 @@ function paintNavZoom(): void {
   b.classList.toggle("on", Math.abs(z - 1) > 0.001);
   const auto = cur !== null && navZoomAuto(cur);
   b.classList.toggle("auto", auto);
-  b.title = h !== null && caberAuto(h)
-    ? (auto ? "Zoom automático: reduz sozinho para a página caber na largura. Clique para fixar 100%; Cmd+= / Cmd+- fixam outro valor." : "Zoom fixado por você (Cmd+= aumenta, Cmd+- diminui). Clique ou Cmd+0 voltam ao automático, que reduz para a página caber.")
-    : "Zoom deste site (Cmd+= aumenta, Cmd+- diminui, Cmd+0 volta a 100%). Clique para alternar 100% e 75%.";
+  b.title = h === null || !caberAuto(h) ? dica("Zoom deste site (Cmd+= aumenta, Cmd+- diminui, Cmd+0 volta a 100%). Clique para alternar 100% e 75%.")
+    : auto ? dica("Zoom automático: reduz sozinho para a página caber na largura. Clique para fixar 100%; Cmd+= / Cmd+- fixam outro valor.")
+    : dica("Zoom fixado por você (Cmd+= aumenta, Cmd+- diminui). Clique ou Cmd+0 voltam ao automático, que reduz para a página caber.");
 }
 /** 📌 na barra: fixa a aba atual no espaço ativo (nome = título, ícone = favicon) ou, se já é fixa, solta. */
 async function navTogglePin(): Promise<void> {

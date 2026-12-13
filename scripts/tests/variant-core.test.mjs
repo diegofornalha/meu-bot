@@ -54,7 +54,7 @@ test("capsFor: no macOS (e sem dizer a plataforma) as capacidades de plataforma 
 });
 
 test("capsFor: no Windows as capacidades do macOS ficam desligadas até serem portadas (CAPS_JA_NO_WINDOWS), o Este Windows (hostWsl) liga onde o produto instala o backend, e o resto é igual", () => {
-  assert.deepEqual([...CAPS_SO_WINDOWS], ["hostWsl"]);
+  assert.deepEqual([...CAPS_SO_WINDOWS], ["hostWsl", "botoesNaBarra"]);
   // Religar uma no Windows é pôr o nome nesta lista (e a prova na mesma PR): hoje, só o controle externo.
   assert.deepEqual([...CAPS_JA_NO_WINDOWS], ["controleRemoto", "telaComputador", "atalhosMesa"]);
   for (const k of CAPS_JA_NO_WINDOWS) assert.ok(CAPS_DE_PLATAFORMA.includes(k), `${k} é de plataforma`);

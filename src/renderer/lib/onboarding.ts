@@ -2,6 +2,8 @@
  * Onboarding guiado da primeira vez: a pessoa executa cada ação e o app só orienta. Puro (sem DOM):
  * passos, avanço por evento e o sorteio do feedback, testáveis com node --test.
  */
+import { porPlataforma } from "./plataforma.js";
+import { dica } from "./teclas.js";
 
 /** O que o renderer observa acontecer; cada passo espera um deles. */
 export type OnboardEvent = "sidebar" | "palette-open" | "palette-close" | "settings-closed" | "new-tab";
@@ -17,10 +19,10 @@ export interface OnboardStep {
 }
 
 export const ONBOARD_STEPS: readonly OnboardStep[] = [
-  { id: "sidebar", title: "Lista de conversas", text: "Ela fica recolhida por padrão. Abra com o botão de lista, à esquerda das abas, ou com Cmd + B.", completes: "sidebar" },
-  { id: "palette", title: "Paleta de comandos", text: "Aperte Cmd + K DUAS vezes: a primeira abre a paleta, que acha conversas e ações pelo nome; a segunda fecha. O passo só conclui quando ela fechar.", completes: "palette-close", after: "palette-open" },
-  { id: "settings", title: "Configurações", text: "Aperte Cmd + vírgula (⌘ ,) DUAS vezes: a primeira abre as Configurações, o mesmo atalho de preferências de todo app do Mac; a segunda fecha. Entre uma e outra, espie as seções.", completes: "settings-closed" },
-  { id: "new", title: "Primeira conversa", text: "Aperte Cmd + N, ou clique no botão Novo, para criar a primeira conversa. A primeira mensagem vai sozinha.", completes: "new-tab" },
+  { id: "sidebar", title: "Lista de conversas", text: dica("Ela fica recolhida por padrão. Abra com o botão de lista, à esquerda das abas, ou com Cmd + B."), completes: "sidebar" },
+  { id: "palette", title: "Paleta de comandos", text: dica("Aperte Cmd + K DUAS vezes: a primeira abre a paleta, que acha conversas e ações pelo nome; a segunda fecha. O passo só conclui quando ela fechar."), completes: "palette-close", after: "palette-open" },
+  { id: "settings", title: "Configurações", text: porPlataforma("Aperte Cmd + vírgula (⌘ ,) DUAS vezes: a primeira abre as Configurações, o mesmo atalho de preferências de todo app do Mac; a segunda fecha. Entre uma e outra, espie as seções.", "Aperte Ctrl + vírgula DUAS vezes: a primeira abre as Configurações; a segunda fecha. Entre uma e outra, espie as seções."), completes: "settings-closed" },
+  { id: "new", title: "Primeira conversa", text: dica("Aperte Cmd + N, ou clique no botão Novo, para criar a primeira conversa. A primeira mensagem vai sozinha."), completes: "new-tab" },
 ];
 
 /**
@@ -126,14 +128,14 @@ export const AI_CHOICE_INVITE = { title: "Você já tem assinatura de IA?", text
 
 export const AI_CHOICES: readonly AiChoiceOption[] = [
   { id: "claude", title: "Tenho Claude", text: "Plano Pro ou Max da Anthropic. Você entra na sua conta e o agente já responde." },
-  { id: "nenhuma", title: "Não tenho nenhuma", text: "Eu te mostro como assinar. Um modo grátis, rodando no seu Mac, está a caminho." },
+  { id: "nenhuma", title: "Não tenho nenhuma", text: porPlataforma("Eu te mostro como assinar. Um modo grátis, rodando no seu Mac, está a caminho.", "Eu te mostro como assinar. Um modo grátis, rodando na máquina do seu bot, está a caminho.") },
 ];
 
 /** Painel de quem escolheu "Não tenho nenhuma". */
 export const AI_NONE_INFO = {
   title: "Para o agente responder, ele precisa de uma IA",
   text: "Assine o Claude e volte: a entrada na conta fica em Tutoriais, no tutorial 1.",
-  soon: "Em breve: modo grátis no Mac. Ele sugere as respostas e você aprova antes de enviar.",
+  soon: porPlataforma("Em breve: modo grátis no Mac. Ele sugere as respostas e você aprova antes de enviar.", "Em breve: modo grátis na máquina do seu bot. Ele sugere as respostas e você aprova antes de enviar."),
   links: [
     { label: "Assinar o Claude", url: "https://claude.ai" },
   ],

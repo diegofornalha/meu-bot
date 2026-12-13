@@ -121,7 +121,7 @@ export const CAPS_JA_NO_WINDOWS: readonly (typeof CAPS_DE_PLATAFORMA)[number][] 
  * O inverso: o que só existe no Windows. `hostWsl` = o "Este Windows" do seletor, a máquina Linux (WSL) que o app
  * prepara no próprio PC e alcança por SSH em 127.0.0.1 (maquina/wsl.ts). Só nos apps que instalam o backend.
  */
-export const CAPS_SO_WINDOWS = ["hostWsl"] as const;
+export const CAPS_SO_WINDOWS = ["hostWsl", "botoesNaBarra"] as const;
 export type CapDePlataforma = (typeof CAPS_DE_PLATAFORMA)[number] | (typeof CAPS_SO_WINDOWS)[number];
 
 /**
@@ -488,5 +488,7 @@ export function capsFor(variant: AppVariant, versao?: string, plataforma: NodeJS
   return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, paginaUnica: p.paginaUnica, soEsteMac: p.soEsteMac, maquinaFixa: p.maquinaFixa, tutoriais: p.tutoriais === null ? null : [...p.tutoriais], semPaginas: [...p.semPaginas], ponteLocal: p.ponteLocal && (plataforma === "darwin" || plataforma === "win32"), ponteLocalPedida: p.ponteLocal, addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
     hostLocal: tem, terminalLocal: tem, atalhosMesa: ja("atalhosMesa"), agenteNavegador: tem && p.caps.navegador, controleRemoto: ja("controleRemoto"), telaComputador: ja("telaComputador") && p.caps.chat, semaforoNaBarra: tem, teclaCmd: tem,
     // O app de máquina fixa (o Compartilhado) abre direto na máquina remota: no Windows não há Linux local a preparar.
-    hostWsl: !tem && p.caps.install && p.maquinaFixa === null };
+    hostWsl: !tem && p.caps.install && p.maquinaFixa === null,
+    // A moldura do Windows: a barra do app até o topo, com os botões da janela por cima dela (moldura-core.ts).
+    botoesNaBarra: !tem };
 }

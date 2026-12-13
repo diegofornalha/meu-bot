@@ -45,6 +45,7 @@ import {
 } from "./updater-core";
 
 import type { UpdateErrorKind, UpdatePhase, UpdateState, UpdateTrigger } from "../../shared/ipc";
+import { desteComputador } from "../app/computador";
 
 /** Como no Rambox, a verificação aparece logo ao abrir ("verificando atualizações…"), sem concorrer com o túnel. */
 const FIRST_CHECK_MS = 10_000;
@@ -652,7 +653,7 @@ function swapBundles(gatilho: UpdateGatilho): string {
   // usuário, duas sessões chegam aqui para a MESMA pasta Aplicativos. Esta trava é entre processos e mora ao lado
   // do alvo, no único lugar que as duas sessões enxergam e onde já sabemos que dá para escrever.
   const soltar = pegarTrava(mine);
-  if (soltar === null) throw new Error("outra sessão deste Mac está trocando o app agora; tente de novo em instantes.");
+  if (soltar === null) throw new Error(`outra sessão ${desteComputador()} está trocando o app agora; tente de novo em instantes.`);
   try { return trocarAlvos(mine, gatilho); } finally { soltar(); }
 }
 

@@ -10,6 +10,8 @@ button, input, ul, section, pre, label.switch { -webkit-app-region: no-drag; }
 .head { padding: 44px 20px 8px; }
 /* Fora do macOS a moldura do sistema já ocupa o topo: sem a folga da barra de título escondida. */
 .sem-semaforo .head { padding-top: 16px; }
+/* Windows: os botões da janela ficam por cima do canto direito do topo; o título e a versão param antes deles. */
+.botoes-na-barra .head-title { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) - 8px); }
 .head-title { display: flex; align-items: center; gap: 10px; }
 .logo { width: 26px; height: 18px; flex: none; transform-origin: center; }
 h1 { margin: 0; font-size: 18px; }
