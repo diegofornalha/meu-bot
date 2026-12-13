@@ -78,7 +78,7 @@ export const alvoSemAlias = (a: WhatsappAlvoResolvido): string | null =>
   a.proprio || a.gatewayHost !== null ? null : `o WhatsApp desta conta vive no gateway do usuário ${a.gatewayUser ?? "?"} nesta máquina, e este Mac não tem um alias SSH para ele (mesmo HostName, User ${a.gatewayUser ?? "?"}): no meu-bot-admin, aba Usuários, sincronize os seletores`;
 
 const NADA: WhatsappCapacidades = {
-  parear: false, listarConversas: false, lerConversa: false, limparHistorico: false, gatewayProprio: false, gruposAtualizar: false,
+  parear: false, listarConversas: false, lerConversa: false, limparHistorico: false, limpezaDefinitiva: false, gatewayProprio: false, gruposAtualizar: false,
   pausar: false, pausaPrazo: false, pausaNativa: false, grupos: false, gruposAoConectar: false, guarda: false, politicaDm: false, audio: false, politicaReinicia: false, digitando: false, digitandoReinicia: false,
 };
 
@@ -103,14 +103,15 @@ export function capacidadesDe(gateway: Gateway | null, ready: boolean, connected
     // para o gateway inteiro, então ficam fora; o resto vale igual, pela conta.
     case "openclaw":
       return {
-        parear: true, listarConversas: connected, lerConversa: connected, limparHistorico: connected, gatewayProprio: proprio, gruposAtualizar: connected && proprio,
+        parear: true, listarConversas: connected, lerConversa: connected, limparHistorico: connected, limpezaDefinitiva: false, gatewayProprio: proprio, gruposAtualizar: connected && proprio,
         pausar: connected, pausaPrazo: false, pausaNativa: false, grupos: connected, gruposAoConectar: true, guarda: proprio, politicaDm: true, audio: true, politicaReinicia: false,
         // "digitando…": `agents.defaults.typingMode`, que o gateway recarrega sem reiniciar (também num gateway de outro usuário).
         digitando: true, digitandoReinicia: false,
       };
     // Hermes não tem banco de conversas; o histórico vem do hook `wa-mirror`, que grava em
     // ~/.hermes/wa-mirror/inbox.jsonl o que o agente atendeu (mensagem truncada em 500 caracteres,
-    // limite do próprio Hermes). Dá para listar, ler e limpar (encerra as sessões do contato no state.db);
+    // limite do próprio Hermes). Dá para listar, ler (todas as sessões do contato, vivas e encerradas) e limpar, que no
+    // contato apaga de vez as mensagens do state.db pelas funções do Hermes (`limpezaDefinitiva`; no grupo só encerra);
     // quem responde vive no ~/.hermes/.env (whatsapp-hermes-core.ts) e aplicar reinicia o gateway.
     // Grupos: ligar/desligar e "quando chamado" vão para o config.yaml (platforms.whatsapp) com reinício; quem aciona
     // é a lista única das conversas diretas. Guarda não existe lá.
@@ -125,7 +126,7 @@ export function capacidadesDe(gateway: Gateway | null, ready: boolean, connected
     case "hermes": {
       const prazo = connected && hermes.pausaModo !== "allowlist";
       const nativo = hermes.provedor !== "uazapi";
-      return { ...NADA, parear: nativo, listarConversas: connected, lerConversa: connected, limparHistorico: connected, gatewayProprio: true, gruposAtualizar: connected && nativo, pausar: connected, pausaPrazo: prazo, pausaNativa: hermes.pausaModo === "nativa", grupos: connected, gruposAoConectar: true, politicaDm: true, audio: true, politicaReinicia: true, digitando: true, digitandoReinicia: true };
+      return { ...NADA, parear: nativo, listarConversas: connected, lerConversa: connected, limparHistorico: connected, limpezaDefinitiva: connected, gatewayProprio: true, gruposAtualizar: connected && nativo, pausar: connected, pausaPrazo: prazo, pausaNativa: hermes.pausaModo === "nativa", grupos: connected, gruposAoConectar: true, politicaDm: true, audio: true, politicaReinicia: true, digitando: true, digitandoReinicia: true };
     }
     // PicoClaw: pareia e tem política de quem o agente responde; o resto ainda não foi mapeado. "Digitando…" não tem
     // como ligar: o canal nativo do WhatsApp (whatsapp_native) não implementa o indicador (TypingCapable).

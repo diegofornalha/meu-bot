@@ -10,7 +10,7 @@ import type { Gateway, TypingChoice, UazapiAcao, UazapiEntrada, UazapiInfo, What
 import { agenteEscolhido, alvoSemAlias, alvoValido, capacidadesDe, WA_AGENTE_FILE, WA_ALVO_FILE, WA_ALVO_SH, WA_MOTOR_SH } from "./whatsapp-capacidades";
 import { ownSessionKeys, grupoToMarkdown, SAFE_KEY, threadToMarkdown, whatsappContextNote } from "./whatsapp-chats";
 import { WA_MARKS_FILE, waMarkSh, type WaDonoPatch, type WaGroupMarkPatch, type WaMarkPatch } from "./whatsapp-marks";
-import { HERMES_ID_RE, isHermesKey } from "./whatsapp-hermes-core";
+import { HERMES_ID_RE, HERMES_KEY_RE, isHermesKey } from "./whatsapp-hermes-core";
 import { SEND_POLICY_READ_SH, type PauseBy } from "./whatsapp-pause";
 import { createFromWhatsapp, type StoredConversation } from "../conversa/conversation";
 import { log } from "../maquina/backend";
@@ -331,24 +331,28 @@ export async function whatsappGroupClear(host: string, jid: string): Promise<voi
 }
 
 /** O que "Limpar histórico" vai zerar: sessões só do contato e, se houver, a principal (de todos); e se ele está pausado. */
-export async function whatsappClearPlan(host: string, number: string): Promise<{ own: string[]; shared: string[]; paused: boolean }> {
+export async function whatsappClearPlan(host: string, number: string): Promise<{ own: string[]; shared: string[]; paused: boolean; /** Limpar apaga de vez as mensagens guardadas (Hermes): a tela confirma antes. */ definitivo: boolean }> {
   if (!isValidHost(host)) throw new Error("máquina inválida");
   const want = number.replace(/\D/g, "");
   const chat = (await whatsappChats(host)).find((c) => c.number === want);
-  // Hermes: a sessão é sempre só do contato; o que se limpa é o id da sessão viva (não há "principal" compartilhada).
-  if (chat !== undefined && chat.sessionKeys.some(isHermesKey)) return { own: Object.values(chat.sessionIds).filter((id) => HERMES_ID_RE.test(id)), shared: [], paused: false };
+  // Hermes: a chave é sempre só do contato (não há "principal" compartilhada), e o que se limpa é a chave inteira:
+  // todas as sessões dela, vivas ou encerradas, são apagadas. Sem mensagem guardada nem sessão viva, não há o que limpar.
+  if (chat !== undefined && chat.sessionKeys.some(isHermesKey)) {
+    const tem = chat.historico === true || Object.keys(chat.sessionIds).length > 0;
+    return { own: tem ? chat.sessionKeys.filter((k) => HERMES_KEY_RE.test(k)) : [], shared: [], paused: false, definitivo: true };
+  }
   const keys = (chat?.sessionKeys ?? []).filter((k) => SAFE_KEY.test(k));
   const own = ownSessionKeys(want, keys);
-  return { own, shared: keys.filter((k) => !own.includes(k)), paused: chat?.paused === true };
+  return { own, shared: keys.filter((k) => !own.includes(k)), paused: chat?.paused === true, definitivo: false };
 }
 
-/** Zera sessões: ids do Hermes (sem ":") pelo próprio Hermes; chaves do OpenClaw pelo gateway. As chaves dizem o motor. */
+/** Zera sessões: chaves de contato e ids (sem ":") do Hermes pelo próprio Hermes; chaves do OpenClaw pelo gateway. As chaves dizem o motor. */
 export async function whatsappClearSessions(host: string, keys: readonly string[]): Promise<void> {
   esquecerWhatsapp(host);
   if (!isValidHost(host)) throw new Error("máquina inválida");
   const safe = keys.filter((k) => SAFE_KEY.test(k));
   if (safe.length === 0) throw new Error("não há histórico desta conversa na máquina");
-  const motor = safe.every((k) => HERMES_ID_RE.test(k) && !k.includes(":")) ? MOTORES.hermes : MOTORES.openclaw;
+  const motor = safe.every((k) => HERMES_KEY_RE.test(k) || (HERMES_ID_RE.test(k) && !k.includes(":"))) ? MOTORES.hermes : MOTORES.openclaw;
   await motor.clearSessions(host, safe);
 }
 

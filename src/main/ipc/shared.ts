@@ -344,7 +344,9 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
     const number = waNumber(payload);
     const format = (payload as { format?: unknown }).format;
     if (format !== "md" && format !== "json") throw new Error("formato inválido");
-    const { name, body } = await whatsappExportBody(h.host, number, format);
+    // Até 1.000 mensagens (o teto de uma leitura, o mesmo do "guardar no CRM"): a aba da conversa mostra as 200 mais
+    // recentes, e quem vai apagar o histórico de vez precisa conseguir levar o resto antes.
+    const { name, body } = await whatsappExportBody(h.host, number, format, 1000);
     const result = await dialog.showSaveDialog(h.win, {
       title: "Exportar conversa do WhatsApp",
       defaultPath: path.join(app.getPath("documents"), `whatsapp-${slugify(name)}.${format}`),
@@ -359,8 +361,10 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
   handleShared("whatsapp:clear-plan", async (event, payload: unknown) => {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");
-    const { own, shared } = await whatsappClearPlan(h.host, waNumber(payload));
-    return { own: own.length, shared: shared.length };
+    // `definitivo` vem daqui, lido agora na máquina, e não do estado guardado na tela: logo depois de uma atualização
+    // do app esse estado pode ser o da versão anterior, e a tela limparia sem a confirmação.
+    const { own, shared, definitivo } = await whatsappClearPlan(h.host, waNumber(payload));
+    return { own: own.length, shared: shared.length, definitivo };
   });
   // Com o CRM próprio liberado na máquina: antes de limpar, a conversa vai para o CRM (a tela só limpa depois que isto der certo).
   handleShared("whatsapp:archive-crm", async (event, payload: unknown) => {
@@ -377,8 +381,10 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");
     const includeShared = (payload as { includeShared?: unknown }).includeShared === true;
-    const { own, shared, paused } = await whatsappClearPlan(h.host, waNumber(payload));
+    const { own, shared, paused, definitivo } = await whatsappClearPlan(h.host, waNumber(payload));
     if (shared.length > 0 && !includeShared) throw new Error("a conversa mudou; abra Limpar histórico de novo");
+    // Apagar de vez só com a confirmação da tela: um pedido sem ela (tela de versão antiga, estado guardado) é recusado.
+    if (definitivo && (payload as { confirmado?: unknown }).confirmado !== true) throw new Error("nesta máquina limpar apaga o histórico de vez; abra Limpar histórico de novo e confirme");
     if (own.length + shared.length === 0) throw new Error("não há histórico desta conversa na máquina");
     // Pausado continua pausado depois de limpar: a pausa vai para a lista durável antes do reset.
     if (paused) await whatsappKeepPaused(h.host, waNumber(payload), own);

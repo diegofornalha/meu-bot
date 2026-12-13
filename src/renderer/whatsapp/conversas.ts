@@ -79,16 +79,17 @@ export function paintListMode(): void {
  * arquivar a primeira conversa tem que fazer o interruptor aparecer na hora.
  *
  * No meu-bot-admin a lista é o espelho da máquina, que não tem conversa arquivada: lá nunca aparece.
- * Já no WhatsApp do admin ele também cobre as excluídas (exclusão lógica: a pessoa não vê, o admin restaura).
+ * No WhatsApp ele também cobre as excluídas (exclusão lógica, para todos desde 12 dez 2026: excluir só tira da lista, e o
+ * histórico continua guardado na máquina; quem excluiu precisa conseguir voltar para ler ou apagar de vez).
  */
 export function paintArquivadas(): void {
   const mode = getListMode();
   const tem = mode === "whatsapp"
-    ? ctx.waChats.some((c) => (isWaArchived(c) && !isWaDeleted(c)) || (ctx.caps.supportAdmin && isWaDeleted(c)))
+    ? ctx.waChats.some((c) => isWaArchived(c) || isWaDeleted(c))
     : ctx.adminBotMirror === null && [...ctx.index.values()].some((c) => c.messages.length > 0 && c.archived);
   if (sidebarFootEl !== null) sidebarFootEl.hidden = !tem;
   const archLabel = ctx.sidebarArchived.parentElement?.querySelector(".switch-label");
-  if (archLabel !== null && archLabel !== undefined) archLabel.textContent = mode === "whatsapp" && ctx.caps.supportAdmin ? "arquivadas e excluídas" : "arquivadas";
+  if (archLabel !== null && archLabel !== undefined) archLabel.textContent = mode === "whatsapp" ? "arquivadas e excluídas" : "arquivadas";
 }
 export function setListMode(mode: ListMode): void {
   try { localStorage.setItem(listModeKey(), mode); } catch { /* opcional */ }
@@ -236,6 +237,7 @@ async function waMenuAction(row: WhatsappChat, action: WhatsappMenuAction | null
  */
 type WaClear = {
   number: string; phase: "plan" | "confirm" | "archive" | "run"; shared: boolean; /** Sem histórico na máquina. */ empty: boolean; err: string | null;
+  /** Limpar apaga de vez as mensagens guardadas na máquina (capacidade `limpezaDefinitiva`): sempre pede confirmação. */ definitivo?: boolean;
   /** meu-bot-crm: guardar no CRM falhou; o botão vira "Limpar sem guardar" e só limpa se a pessoa escolher. */ crmFalhou?: boolean; /** A pessoa escolheu limpar sem guardar. */ semCrm?: boolean;
 };
 let waClear: WaClear | null = null;
@@ -271,18 +273,27 @@ function waArchiveNoteBox(n: WaArchiveNote): HTMLElement {
   box.addEventListener("click", (ev) => ev.stopPropagation());
   return box;
 }
+/**
+ * Nesta máquina "Limpar histórico" apaga de vez as mensagens guardadas (Hermes). Só para o botão da seleção em massa
+ * saber, antes de consultar a máquina, que precisa do segundo clique; quem decide de fato é o plano de cada conversa.
+ */
+const limpezaDefinitiva = (): boolean => ctx.waStatus?.capacidades.limpezaDefinitiva === true;
+const LIMPEZA_DEFINITIVA_TEXTO = "As mensagens desta conversa guardadas na máquina do agente são apagadas, e ele recomeça do zero com este contato. Não dá para desfazer.";
 async function startWaClear(number: string): Promise<void> {
   waClear = { number, phase: "plan", shared: false, empty: false, err: null };
   ctx.renderSidebar();
   try {
     const plan = await window.meuBot.whatsappClearPlan(number);
     if (waClear?.number !== number) return;
-    // "Limpar" limpa direto (27 out), como o dos grupos. A confirmação fica só quando a conversa está na sessão
-    // principal do agente: aí limpar zera os outros contatos juntos, e isso não é o que o clique pediu.
-    if (plan.own + plan.shared > 0 && plan.shared === 0) { void runWaClear({ number, phase: "confirm", shared: false, empty: false, err: null }); return; }
+    // "Limpar" limpa direto (27 out), como o dos grupos. A confirmação fica quando a conversa está na sessão principal
+    // do agente (limpar zera os outros contatos juntos, e isso não é o que o clique pediu) e quando limpar apaga de vez
+    // as mensagens da máquina (12 dez: "apagar de vez, com confirmação").
+    // A decisão vem do plano (lido agora na máquina), não do estado guardado na tela, que pode ser de outra versão.
+    const definitivo = plan.definitivo === true;
+    if (plan.own + plan.shared > 0 && plan.shared === 0 && !definitivo) { void runWaClear({ number, phase: "confirm", shared: false, empty: false, err: null }); return; }
     waClear = plan.own + plan.shared === 0
       ? { number, phase: "confirm", shared: false, empty: true, err: "Não há histórico desta conversa na máquina." }
-      : { number, phase: "confirm", shared: true, empty: false, err: null };
+      : { number, phase: "confirm", shared: plan.shared > 0, empty: false, err: null, definitivo };
   } catch (err) {
     if (waClear?.number !== number) return;
     waClear = { number, phase: "confirm", shared: false, empty: false, err: ipcErrorText(err) };
@@ -317,7 +328,7 @@ async function runWaClear(c: WaClear): Promise<void> {
   waClear = { ...c, phase: "run" };
   ctx.renderSidebar();
   try {
-    await window.meuBot.clearWhatsapp(c.number, c.shared);
+    await window.meuBot.clearWhatsapp(c.number, c.shared, c.definitivo === true);
     // Limpar desarquiva, se estava arquivada.
     if (ctx.waChats.find((x) => x.number === c.number)?.archived === true) await window.meuBot.markWhatsapp([{ number: c.number, archived: false }]);
     waClear = null;
@@ -332,18 +343,20 @@ function waClearBox(c: WaClear): HTMLElement {
   const box = el("div", "wa-clear");
   if (c.phase === "plan") { box.append(el("span", "wa-clear-text", "Verificando o histórico na máquina…")); return box; }
   if (c.phase === "archive") { box.append(el("span", "wa-clear-text", "Guardando a conversa no CRM…")); return box; }
-  if (c.phase === "run") { box.append(el("span", "wa-clear-text", "Limpando o histórico…")); return box; }
+  if (c.phase === "run") { box.append(el("span", "wa-clear-text", c.definitivo === true ? "Apagando o histórico…" : "Limpando o histórico…")); return box; }
   const cancel = el("button", "btn", c.err !== null && !c.shared ? "Fechar" : "Cancelar"); cancel.type = "button";
   cancel.addEventListener("click", (ev) => { ev.stopPropagation(); waClear = null; ctx.renderSidebar(); });
   if (c.empty) { box.append(el("span", "wa-clear-text", c.err ?? ""), el("div", "wa-clear-actions")); box.lastElementChild!.append(cancel); return box; }
-  box.append(el("strong", "", c.shared ? "Limpar o histórico de todos?" : "Limpar o histórico?"));
+  const deVez = c.definitivo === true && !c.shared;
+  box.append(el("strong", "", c.shared ? "Limpar o histórico de todos?" : deVez ? "Apagar o histórico de vez?" : "Limpar o histórico?"));
   box.append(el("span", "wa-clear-text", c.shared
     ? "Esta conversa está na sessão principal do agente, que mistura os contatos. Limpar zera ela inteira, com os outros contatos e o que você conversou direto com o agente."
+    : deVez ? LIMPEZA_DEFINITIVA_TEXTO
     : "O agente esquece o que conversou com este contato e recomeça do zero."));
   if (ctx.crmProprio() && c.crmFalhou !== true) box.append(el("span", "wa-clear-text", "Antes, a conversa vai para o histórico do contato no CRM (resumo + transcrição)."));
   if (c.err !== null) box.append(el("span", "wa-clear-err", c.err));
   const semCrm = c.crmFalhou === true;
-  const go = el("button", "btn btn-bad", semCrm ? "Limpar sem guardar" : c.shared ? "Limpar tudo" : "Limpar"); go.type = "button";
+  const go = el("button", "btn btn-bad", semCrm ? (deVez ? "Apagar sem guardar" : "Limpar sem guardar") : c.shared ? "Limpar tudo" : deVez ? "Apagar de vez" : "Limpar"); go.type = "button";
   go.addEventListener("click", (ev) => { ev.stopPropagation(); void runWaClear(semCrm ? { ...c, semCrm: true } : c); });
   const actions = el("div", "wa-clear-actions");
   if (semCrm) {
@@ -391,6 +404,8 @@ export const waChatTitle = (c: WhatsappChat): string => c.isSelf ? "Você (este 
  * limpa. Uma linha de auditoria por contato nos dois casos.
  */
 let waSelecao: Set<string> | null = null;
+/** "Limpar histórico N" com limpeza definitiva: o primeiro clique arma ("Apagar de vez N?"), o segundo apaga. */
+let waSelecaoArmada = false;
 type WaLimpezaMassa = { fase: "rodando" | "fim"; numeros: string[]; feito: number; limpas: number; puladas: { numero: string; motivo: string }[] };
 let waLimpeza: WaLimpezaMassa | null = null;
 function waLimpezaBox(l: WaLimpezaMassa): HTMLElement {
@@ -408,7 +423,7 @@ function waLimpezaBox(l: WaLimpezaMassa): HTMLElement {
   return box;
 }
 /** Uma por vez (cada uma é um SSH com o gateway): plano → guardar no CRM (meu-bot-crm) → limpar. */
-async function limparSelecionadas(numeros: string[]): Promise<void> {
+async function limparSelecionadas(numeros: string[], confirmado: boolean): Promise<void> {
   const l: WaLimpezaMassa = { fase: "rodando", numeros, feito: 0, limpas: 0, puladas: [] };
   waLimpeza = l; waSelecao = null; ctx.renderSidebar();
   for (const numero of numeros) {
@@ -416,11 +431,13 @@ async function limparSelecionadas(numeros: string[]): Promise<void> {
       const plano = await window.meuBot.whatsappClearPlan(numero);
       if (plano.own + plano.shared === 0) l.puladas.push({ numero, motivo: "não há histórico na máquina" });
       else if (plano.shared > 0) l.puladas.push({ numero, motivo: "está na sessão principal do agente; limpe sozinha" });
+      // Apagar de vez sem o segundo clique (o botão não sabia: estado guardado de outra versão): não apaga.
+      else if (plano.definitivo === true && !confirmado) l.puladas.push({ numero, motivo: "nesta máquina limpar apaga de vez; marque de novo e confirme" });
       else {
         let guardou = true;
         if (ctx.crmProprio()) { try { await window.meuBot.archiveWhatsappToCrm(numero); } catch (err) { guardou = false; l.puladas.push({ numero, motivo: `não guardou no CRM (${ipcErrorText(err)}); não foi limpa` }); } }
         if (guardou) {
-          await window.meuBot.clearWhatsapp(numero, false);
+          await window.meuBot.clearWhatsapp(numero, false, confirmado);
           l.limpas++;
           cacheDrop(`waThread:${numero}`);
           const g = ctx.waChatPages.get(`wa-${numero}`); if (g !== undefined && g.page.tabEl !== null) ctx.closePage(g.page);
@@ -448,16 +465,26 @@ function waSelecaoBar(rows: readonly WhatsappChat[]): HTMLElement {
   const todas = visiveis.length > 0 && visiveis.every((r) => s.has(r.number));
   bar.append(el("span", "wa-sel-count", s.size === 0 ? "Nenhuma marcada" : `${s.size} marcada${s.size === 1 ? "" : "s"}`));
   const tudo = el("button", "btn btn-ghost btn-small", todas ? "Desmarcar todas" : "Marcar todas"); tudo.type = "button";
-  tudo.addEventListener("click", () => { if (todas) s.clear(); else for (const r of visiveis) s.add(r.number); ctx.renderSidebar(); });
+  tudo.addEventListener("click", () => { waSelecaoArmada = false; if (todas) s.clear(); else for (const r of visiveis) s.add(r.number); ctx.renderSidebar(); });
   const del = el("button", "btn btn-bad btn-small", s.size === 0 ? "Excluir" : `Excluir ${s.size}`); del.type = "button"; del.disabled = s.size === 0;
   del.title = "Tira da lista; o agente não esquece nada e a conversa volta se a pessoa escrever";
   del.addEventListener("click", () => { void excluirSelecionadas([...s]); });
   const limpar = el("button", "btn btn-bad btn-small", s.size === 0 ? "Limpar histórico" : `Limpar histórico ${s.size}`); limpar.type = "button"; limpar.disabled = s.size === 0;
-  limpar.title = "O agente esquece o que conversou com cada uma e recomeça do zero (pede confirmação)";
-  // Limpa direto, sem a caixa de confirmar (27 out); a que não guardar no CRM continua sem limpar.
-  limpar.addEventListener("click", () => { void limparSelecionadas([...s]); });
+  const deVez = limpezaDefinitiva();
+  if (s.size === 0) waSelecaoArmada = false;
+  if (deVez && waSelecaoArmada) limpar.textContent = `Apagar de vez ${s.size}?`;
+  limpar.title = deVez
+    ? "Apaga de vez as mensagens de cada uma guardadas na máquina do agente, e ele recomeça do zero. Não dá para desfazer: clique de novo para confirmar"
+    : "O agente esquece o que conversou com cada uma e recomeça do zero";
+  // Limpa direto, sem a caixa de confirmar (27 out); a que não guardar no CRM continua sem limpar. Apagando de vez
+  // (12 dez), o primeiro clique só arma.
+  limpar.addEventListener("click", () => {
+    if (deVez && !waSelecaoArmada) { waSelecaoArmada = true; ctx.renderSidebar(); return; }
+    waSelecaoArmada = false;
+    void limparSelecionadas([...s], deVez);
+  });
   const cancel = el("button", "btn btn-small", "Cancelar"); cancel.type = "button";
-  cancel.addEventListener("click", () => { waSelecao = null; waLimpeza = null; ctx.renderSidebar(); });
+  cancel.addEventListener("click", () => { waSelecao = null; waSelecaoArmada = false; waLimpeza = null; ctx.renderSidebar(); });
   bar.append(tudo, del, limpar, cancel);
   return bar;
 }
@@ -483,8 +510,8 @@ export function paintWaSidebar(query: string): void {
   ctx.sidebarList.replaceChildren();
   const q = normalize(query.trim());
   const showHidden = ctx.sidebarArchived.checked;
-  // Excluir é só tirar da vista da pessoa: no meu-bot-admin o interruptor mostra também as excluídas (para restaurar).
-  const showDeleted = showHidden && ctx.caps.supportAdmin;
+  // Excluir é só tirar da vista: o interruptor mostra também as excluídas, para restaurar (e então ler ou limpar).
+  const showDeleted = showHidden;
   const rows = ctx.waChats.filter((c) => (showDeleted || !isWaDeleted(c)) && (showHidden || !isWaArchived(c)) && (q === "" || normalize(`${c.alias ?? ""} ${c.name ?? ""} ${c.number} ${ctx.fmtPhone(c.number)}`).includes(q)));
   // Modo "sugere e você aprova": o que o agente escreveu e espera a pessoa fica no topo, fora da busca.
   const sugestoes = q === "" ? sugestoesSection(tituloDoDestino) : [];
@@ -517,7 +544,7 @@ export function paintWaSidebar(query: string): void {
         const sel = waSelecao;
         const cb = el("input", "wa-sel-check"); cb.type = "checkbox"; cb.checked = sel.has(row.number); cb.disabled = deleted;
         cb.addEventListener("click", (ev) => ev.stopPropagation());
-        cb.addEventListener("change", () => { if (cb.checked) sel.add(row.number); else sel.delete(row.number); ctx.renderSidebar(); });
+        cb.addEventListener("change", () => { waSelecaoArmada = false; if (cb.checked) sel.add(row.number); else sel.delete(row.number); ctx.renderSidebar(); });
         item.append(cb);
         item.classList.toggle("wa-sel-on", sel.has(row.number));
       }
@@ -535,7 +562,7 @@ export function paintWaSidebar(query: string): void {
       const quemE = row.isSelf ? "Mensagens que você manda para o próprio número" : row.isDono === true ? `Dono: fala com o agente do celular dele (${ctx.fmtPhone(row.number)})` : ctx.fmtPhone(row.number);
       item.title = `${quemE}${row.paused ? ` · pausado${pausaAteTexto(row.pausaAte) ? ` ${pausaAteTexto(row.pausaAte)}` : ""}: o agente não responde` : ""} · ${dica("Option+clique")}: abre ao lado (tela dividida)`;
       // Selecionando, o clique na linha marca/desmarca em vez de abrir a conversa.
-      item.addEventListener("click", (ev) => { if (waSelecao === null) { ctx.openWaChat(row, ev.altKey); return; } if (deleted) return; if (waSelecao.has(row.number)) waSelecao.delete(row.number); else waSelecao.add(row.number); ctx.renderSidebar(); });
+      item.addEventListener("click", (ev) => { if (waSelecao === null) { ctx.openWaChat(row, ev.altKey); return; } if (deleted) return; waSelecaoArmada = false; if (waSelecao.has(row.number)) waSelecao.delete(row.number); else waSelecao.add(row.number); ctx.renderSidebar(); });
       ctx.sidebarList.appendChild(item);
       if (waClear?.number === row.number) ctx.sidebarList.appendChild(waClearBox(waClear));
       if (waArchiveNote?.number === row.number) ctx.sidebarList.appendChild(waArchiveNoteBox(waArchiveNote));

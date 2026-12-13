@@ -18,6 +18,11 @@ export type TypingChoice = "instant" | "never";
 export interface WhatsappCapacidades {
   /** O app conecta o número por QR e o desconecta (falso sem agente pronto e no Hermes com a UAZAPI, onde o número é conectado pelo tutorial 21). */
   parear: boolean; listarConversas: boolean; lerConversa: boolean; limparHistorico: boolean;
+  /**
+   * "Limpar histórico" de um contato apaga de vez as mensagens guardadas na máquina (Hermes: o banco de sessões dele),
+   * além de zerar o agente: não dá para desfazer, e a tela pede confirmação. Falso = só zera o agente (OpenClaw).
+   */
+  limpezaDefinitiva: boolean;
   /** O gateway do WhatsApp é desta própria conta da máquina (o app pode instalá-lo, religá-lo, pôr a guarda). Com gateway compartilhado, não. */
   gatewayProprio: boolean;
   /** "Atualizar lista" de grupos pelo WhatsApp é possível (para o gateway uns 30 s; só com gateway próprio). */
@@ -195,6 +200,8 @@ export interface WhatsappChat {
   sessionKeys: string[];
   /** Chave da sessão → UUID interno do OpenClaw (troca a cada "Limpar"); para "Copiar ID". */
   sessionIds: Record<string, string>;
+  /** Hermes: há mensagens deste contato guardadas na máquina (em sessão viva ou encerrada). Ausente = o motor não informa. */
+  historico?: boolean;
   /** Tem sessão só dele (isolamento por contato): dá para pausar sem afetar os outros. */
   ownSession: boolean;
   /** O agente está pausado para este contato (não responde). */

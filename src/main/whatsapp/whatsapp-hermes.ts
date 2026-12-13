@@ -14,7 +14,7 @@ import { JID_RE } from "./whatsapp-grupos-core";
 import { HERMES_GRUPOS_LISTAR_SH, lerListagemHermes } from "./hermes-grupos-listar";
 import { WA_MARKS_FILE, applyWaGroupMarks, applyWaMarks, donoStatus, donosDe, parseWaMarks, pausaVigente, pausadosDe, quemDe, waMarkSh, type WaQuem } from "./whatsapp-marks";
 import { chatsComPausados, mensagensDaPausa, parsePausados, waPausadosSh } from "./whatsapp-pausados";
-import { HERMES_DIR_SH, chatsFromHermes, gruposHermes, hermesPausaPlano, HERMES_END_SH, HERMES_GROUP_CFG_SH, HERMES_GROUPS_PY, hermesEstadoDoGrupo, hermesGroupCfgPara, hermesGroupCfgSetSh, parseHermesGroupCfg, HERMES_ID_RE, HERMES_LIST_PY, HERMES_SELF_SH, HERMES_THREAD_PY, hermesGroupSessions, threadFromHermes, type HermesGroupSession, HERMES_ENV_SET_PY, HERMES_ENV_VALUE_RE, HERMES_POLICY_PY, HERMES_PATH_SH, HERMES_BRIDGE_PORT_SH, HERMES_RESTART_SH, HERMES_TYPING_SH, HERMES_WA_ENSURE_SH, hermesEnvOf, hermesTypingModeDe, hermesTypingSetSh, hermesEnvPara, hermesHomeChannelSh, hermesNaoResponde, hermesPausaModo, hermesPrecisaReiniciar, politicaHermes, HERMES_PAUSA_SH, type HermesWaEnv } from "./whatsapp-hermes-core";
+import { HERMES_DIR_SH, HERMES_APAGAR_SH, HERMES_HISTORICO_PY, HERMES_KEY_RE, parseHermesApagar, chatsFromHermes, gruposHermes, hermesPausaPlano, HERMES_END_SH, HERMES_GROUP_CFG_SH, HERMES_GROUPS_PY, hermesEstadoDoGrupo, hermesGroupCfgPara, hermesGroupCfgSetSh, parseHermesGroupCfg, HERMES_ID_RE, HERMES_LIST_PY, HERMES_SELF_SH, HERMES_THREAD_PY, hermesGroupSessions, threadFromHermes, type HermesGroupSession, HERMES_ENV_SET_PY, HERMES_ENV_VALUE_RE, HERMES_POLICY_PY, HERMES_PATH_SH, HERMES_BRIDGE_PORT_SH, HERMES_RESTART_SH, HERMES_TYPING_SH, HERMES_WA_ENSURE_SH, hermesEnvOf, hermesTypingModeDe, hermesTypingSetSh, hermesEnvPara, hermesHomeChannelSh, hermesNaoResponde, hermesPausaModo, hermesPrecisaReiniciar, politicaHermes, HERMES_PAUSA_SH, type HermesWaEnv } from "./whatsapp-hermes-core";
 import type { PauseBy } from "./whatsapp-pause";
 import { HERMES_UAZAPI_RECUSA_LOGOUT_SH, HERMES_UAZAPI_RECUSA_PAIR_SH, HERMES_UAZAPI_STATUS_SH, provedorHermes, uazapiDetalhe } from "./whatsapp-hermes-uazapi";
 
@@ -155,8 +155,19 @@ export function criarMotorHermes(run: Exec = runSsh): MotorWhatsapp {
     if (r.code !== 0) throw new Error(`não consegui ler as sessões do grupo: ${ultimaLinha(r.stderr) || "ssh falhou"}`);
     return hermesGroupSessions(jsonOr(r.stdout.trim()), jid);
   };
-  /** Ids de sessão (sem ":"), encerrados pelo próprio Python do Hermes; o gateway abre outra na próxima mensagem. */
+  /**
+   * Chaves de contato (`agent:…:whatsapp:dm:<número>`): apaga de vez o histórico guardado e zera o agente
+   * (HERMES_APAGAR_SH). Ids de sessão (sem ":", o que o grupo manda): só encerra, pelo próprio Python do Hermes; o
+   * gateway abre outra na próxima mensagem.
+   */
   const clearSessions = async (host: string, keys: readonly string[]): Promise<void> => {
+    const chaves = keys.filter((k) => HERMES_KEY_RE.test(k));
+    if (chaves.length > 0) {
+      const r = await run(host, `${HERMES_APAGAR_SH} ${chaves.map((k) => `'${k}'`).join(" ")}\n`, 120_000);
+      const feito = parseHermesApagar(r);
+      log(`whatsapp: histórico apagado em ${host} (hermes): ${chaves.length} chave(s), ${feito.apagadas} sessões apagadas, ${feito.esvaziadas} esvaziadas`);
+      return;
+    }
     const safe = keys.filter((k) => HERMES_ID_RE.test(k) && !k.includes(":"));
     if (safe.length === 0) throw new Error("não há histórico desta conversa na máquina");
     const r = await run(host, `${HERMES_END_SH} ${safe.map((id) => `'${id}'`).join(" ")}\n`, 120_000);
@@ -256,13 +267,14 @@ export function criarMotorHermes(run: Exec = runSsh): MotorWhatsapp {
     restartSh: HERMES_RESTART_SH,
     readQuem,
     /**
-     * Conversa de um contato: as mensagens das sessões dele (state.db) mais o que chegou enquanto ele estava pausado
+     * Conversa de um contato: as mensagens de todas as sessões dele no state.db, vivas e encerradas (o Hermes encerra
+     * sozinho por inatividade; só "Limpar histórico" apaga), mais o que chegou enquanto ele estava pausado
      * (whatsapp-pausados.jsonl, que o agente não viu), em ordem de hora. O nome vem na lista (display_name), não daqui.
      */
     thread: async (host, chat: WhatsappChat, limit) => {
-      const ids = Object.values(chat.sessionIds).filter((id) => HERMES_ID_RE.test(id));
+      const ids = chat.sessionKeys.filter((k) => HERMES_KEY_RE.test(k));
       const n = Math.min(1000, Math.max(1, Math.trunc(limit)));
-      const thread = ids.length === 0 ? 'echo "thread=[]"' : `echo "thread=$(${HERMES_THREAD_PY} ${ids.map((id) => `'${id}'`).join(" ")} ${n} | tr -d '\\n')"`;
+      const thread = ids.length === 0 ? 'echo "thread=[]"' : `echo "thread=$(${HERMES_HISTORICO_PY} ${ids.map((id) => `'${id}'`).join(" ")} ${n} | tr -d '\\n')"`;
       const r = await run(host, `${thread}\n${waPausadosSh(chat.number)}\n`, 90_000);
       if (r.code !== 0) throw new Error(`não consegui ler a conversa: ${ultimaLinha(r.stderr) || "ssh falhou"}`);
       const kv = kvOf(r.stdout);

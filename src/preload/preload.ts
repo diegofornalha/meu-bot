@@ -122,7 +122,7 @@ const sharedApi: MeuBotSharedApi = {
   archiveWhatsappGroupToCrm: (jid: string) => ipcRenderer.invoke("whatsapp:group-archive-crm", { jid }),
   clearWhatsappGroup: (jid: string) => ipcRenderer.invoke("whatsapp:group-clear", { jid }),
   archiveWhatsappToCrm: (number: string) => ipcRenderer.invoke("whatsapp:archive-crm", { number }),
-  clearWhatsapp: (number: string, includeShared: boolean) => ipcRenderer.invoke("whatsapp:clear", { number, includeShared }),
+  clearWhatsapp: (number: string, includeShared: boolean, confirmado?: boolean) => ipcRenderer.invoke("whatsapp:clear", { number, includeShared, confirmado: confirmado === true }),
   markWhatsapp: (marks: WaMarkPatch[]) => ipcRenderer.invoke("whatsapp:mark", { marks }),
   markWhatsappGroup: (jid: string, deleted: boolean) => ipcRenderer.invoke("whatsapp:group-mark", { jid, deleted }),
   renameWhatsappGroup: (jid: string, alias: string) => ipcRenderer.invoke("whatsapp:group-mark", { jid, alias }),
