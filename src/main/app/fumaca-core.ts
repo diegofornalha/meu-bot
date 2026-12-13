@@ -28,6 +28,12 @@ export const fumacaMolduraPedida = (env: Record<string, string | undefined>): st
  * o "Este Windows", instala a tela nele, liga e abre o endereço do noVNC pelo forward. Tem o prazo do preparo do WSL.
  */
 export const fumacaTelaPedida = (env: Record<string, string | undefined>): boolean => (env.MEU_BOT_FUMACA_TELA ?? "").trim() === "1";
+/**
+ * `MEU_BOT_FUMACA_ATALHOS=<pasta>`: a fumaça também prova os atalhos da Área de Trabalho (app/shortcuts-prova.ts):
+ * cria o da máquina e o de alívio, confere o .lnk e o .ico, abre o atalho e espera o pedido chegar ao app, remove, e
+ * deixa na pasta uma foto da tela com o ícone na mesa.
+ */
+export const fumacaAtalhosPedida = (env: Record<string, string | undefined>): string | null => { const v = (env.MEU_BOT_FUMACA_ATALHOS ?? "").trim(); return v === "" ? null : v; };
 export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) || fumacaTelaPedida(env) || fumacaPontePedida(env) !== null ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
 
 /** O que o preparo do "Este Windows" deixou no relatório (MEU_BOT_FUMACA_WSL). */

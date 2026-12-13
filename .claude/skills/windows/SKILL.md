@@ -19,6 +19,7 @@ Prefixe os comandos com `export PATH="$HOME/.local/bin:$PATH"`; `R=diegofornalha
 | Mudança sua que pode afetar o Windows | **do código** (empacota o ref) | já roda no PR; à mão: `gh workflow run windows.yml -R $R --ref <branch>` |
 | Relato de quem usa o Windows | **de uma release** (o instalador que a pessoa recebeu) | `gh workflow run windows.yml -R $R -f release=<tag>` (ex.: `v1.2.0-staging.8`) |
 | Mudança na página Computador, no instalador da tela ou nos forwards do túnel | **Computador** (por cima do modo do código) | `gh workflow run windows.yml -R $R --ref <branch> -f tela=true`: prepara o "Este Windows", instala a tela nele, liga e abre o noVNC pelo forward (`relatorio-tela.json`, com o log do instalador) |
+| Mudança nos atalhos da Área de Trabalho (`shortcuts.ts`) ou na abertura por `--host` | **atalhos** (por cima do modo do código) | `gh workflow run windows.yml -R $R --ref <branch> -f atalhos=true`: cria o `.lnk` com o ícone, abre o atalho e confere que o pedido chega ao app (`relatorio-atalhos.json`; `atalho-icone.png` para olhar o desenho) |
 | Mudança na barra do topo, na moldura ou num aviso acima dela | **moldura** (por cima do modo do código) | `gh workflow run windows.yml -R $R --ref <branch> -f moldura=true`: abre a janela de uma máquina, mede se a barra cabe ao lado dos botões da janela de 840 a 360 px, aperta `Ctrl+,` e deixa no artefato as fotos `moldura-*.png` (claro, escuro, recolhida, 360 px). Abra as fotos com o Read: a medida não vê cor nem alinhamento |
 | Mudança no instalador ou num app derivado para Windows | **derivado** (por cima do modo do código) | `gh workflow run windows.yml -R $R --ref <branch> -f derivado=true`: instala um derivado de teste ao lado do `meu-bot-staging` e confere que cada um fica na sua pasta e que o derivado abre (`relatorio-derivado.json`, `meu-bot-derivado.log`) |
 
@@ -47,8 +48,8 @@ O resumo legível está na página da rodada (`gh run view $ID -R $R --web`, ou
 - **A conferência** (passo "Conferir o relatório"): uma frase por coisa que não bateu. `capacidade "x": o app diz
   true, o contrato (capsFor) diz false` é o contrato do Windows: capacidade religada entra em `CAPS_JA_NO_WINDOWS`
   (`src/main/app/variant-core.ts`) e muda o teste `scripts/tests/fumaca-core.test.mjs` e a prova, no mesmo PR. Hoje
-  estão lá o controle externo (`controleRemoto`, prova: `-f suporte=true`) e o Computador (`telaComputador`, prova:
-  `-f tela=true`).
+  estão lá o controle externo (`controleRemoto`, prova: `-f suporte=true`), o Computador (`telaComputador`, prova:
+  `-f tela=true`) e os atalhos na mesa (`atalhosMesa`, prova: `-f atalhos=true`).
 - **`meu-bot.log`**: o log do app no Windows (`%APPDATA%\meu-bot-staging\meu-bot.log`), com as linhas `[fumaca]`,
   `[conta]`, `[tunnel]`, `[atualização]`. É onde aparece o motivo de verdade.
 - **`tela.png`**: print da tela do runner com o app aberto por 20 s (abertura normal, sem fumaça e sem atualizador).

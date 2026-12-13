@@ -99,6 +99,8 @@ const pintarInsta = (on: boolean): void => { instaBtn.classList.toggle("on", on)
 interface Row { host: string; li: HTMLLIElement; badgeEl: HTMLSpanElement; shortcutBtn: HTMLButtonElement; relieveBtn: HTMLButtonElement }
 let shortcuts = new Map<string, string | null>();
 let reliefShortcuts = new Set<string>();
+/** Como o atalho aparece na mesa: "agente-box.app" no macOS; no Windows só o nome (o Explorador não mostra o ".lnk"). */
+const naMesa = (nome: string): string => (ehWindows() ? nome : `${nome}.app`);
 /** Atalhos na mesa (caps.atalhosMesa, do main): sem ela, o botão de cada linha e o do alívio na mesa ficam escondidos. */
 let atalhosMesa = true;
 let pods = new Set<string>();
@@ -203,7 +205,7 @@ function paintShortcut(host: string): void {
   btn.textContent = has ? (emoji ?? "★") : "+";
   btn.classList.toggle("on", has);
   btn.setAttribute("aria-label", has ? "remover atalho da área de trabalho" : "criar atalho na área de trabalho");
-  btn.title = has ? `Remover "${host}.app" da área de trabalho` : `Criar "${host}.app" na área de trabalho, que abre direto a janela de ${hostLabel(host)}`;
+  btn.title = has ? `Remover "${naMesa(host)}" da área de trabalho` : `Criar "${naMesa(host)}" na área de trabalho, que abre direto a janela de ${hostLabel(host)}`;
 }
 
 async function toggleShortcut(host: string, btn: HTMLButtonElement): Promise<void> {
@@ -348,7 +350,7 @@ function paintDetail(): void {
   if (isPod) {
     const has = reliefShortcuts.has(selected);
     reliefShortcutBtn.textContent = has ? "🧯 Tirar o botão de alívio da mesa" : "🧯 Botão de alívio na mesa";
-    reliefShortcutBtn.title = has ? `Remover "aliviar ${selected}.app" da área de trabalho` : `Criar "aliviar ${selected}.app" na área de trabalho: um clique limpa o pod e abre a janela`;
+    reliefShortcutBtn.title = has ? `Remover "${naMesa(`aliviar ${selected}`)}" da área de trabalho` : `Criar "${naMesa(`aliviar ${selected}`)}" na área de trabalho: um clique limpa o pod e abre a janela`;
   }
   if (t === undefined) {
     copiarErroBtn.hidden = true;

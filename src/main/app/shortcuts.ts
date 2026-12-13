@@ -1,16 +1,18 @@
 /**
- * Atalhos na área de trabalho: applets AppleScript que chamam o binário do app com um argumento.
- *   "<host>.app"          → `--host=<host>`   abre direto a janela da máquina
- *   "aliviar <host>.app"  → `--alivio=<host>` abre a janela de alívio (computador do Grok Bot)
+ * Atalhos na área de trabalho, que chamam o binário do app com um argumento:
+ *   "<host>"          → `--host=<host>`   abre direto a janela da máquina
+ *   "aliviar <host>"  → `--alivio=<host>` abre a janela de alívio (computador do Grok Bot)
+ * No macOS é um applet AppleScript ("<host>.app"; `open -a` não serviria: num app já em execução o macOS descarta os
+ * `--args`). No Windows é um atalho ("<host>.lnk") com o ícone num .ico guardado na pasta de dados do app.
  * Com o app já aberto, a chamada vira `second-instance` na instância principal (requestSingleInstanceLock).
- * `open -a` não serviria: num app já em execução o macOS descarta os `--args`.
  */
-import { app, BrowserWindow, nativeImage } from "electron";
+import { app, BrowserWindow, nativeImage, shell } from "electron";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isValidHost } from "./settings";
+import { arquivoDoAtalho, arquivoDoIcone, arquivoSeguro, descricaoDoAtalho, ehIconeDoAtalho, lerMarca, pngsParaIco, TAMANHOS_DO_ICO, textoDaMarca } from "./shortcuts-core";
 
 /** Emojis sorteados para o ícone de cada atalho (um por criação, nunca o mesmo da vez anterior). */
 const EMOJIS = ["🦊", "🐙", "🦜", "🐝", "🦉", "🐬", "🦋", "🐢", "🦄", "🐳", "🍉", "🍋", "🍄", "🌵", "🌈", "⚡", "🔥", "🌊", "🪐", "🚀", "🎯", "🎲", "🧭", "🔮", "🧩", "🎈", "🛸", "🏄", "🥑", "🍩"];
@@ -67,21 +69,31 @@ function pngToIcns(png: Buffer, out: string): void {
   if (r.status !== 0) throw new Error(`iconutil falhou: ${(r.stderr || "").trim() || `código ${r.status}`}`);
 }
 
-const MARKER = "meu-bot-shortcut-v1";
+const noWindows = process.platform === "win32";
 
-/** Nome do applet na mesa: só o da máquina ("agente-box.app"). O seletor não precisa de atalho: o próprio meu-bot.app abre nele. */
+/** Nome do atalho na mesa: só o da máquina ("agente-box.app", ou ".lnk" no Windows). O seletor não precisa de atalho: o próprio app abre nele. */
 export const shortcutPath = (host: string): string => appletPath(host);
-/** Nome do botão de alívio: "aliviar <host>.app". */
+/** Nome do botão de alívio: "aliviar <host>". */
 export const reliefShortcutName = (host: string): string => `aliviar ${host}`;
-const appletPath = (name: string): string => path.join(app.getPath("desktop"), `${name}.app`);
+const appletPath = (name: string): string => path.join(app.getPath("desktop"), arquivoDoAtalho(name, process.platform));
 
-const markerFile = (name: string): string => path.join(appletPath(name), "Contents", "Resources", "meu-bot-host.txt");
+/** Windows: o ícone (.ico) e a marca de cada atalho ficam na pasta de dados do app; o .lnk só aponta para o ícone. */
+const pastaDosIcones = (): string => path.join(app.getPath("userData"), "atalhos");
+const markerFile = (name: string): string => (noWindows
+  ? path.join(pastaDosIcones(), `${arquivoSeguro(name)}.txt`)
+  : path.join(appletPath(name), "Contents", "Resources", "meu-bot-host.txt"));
 
-/** Linha 1: marcador + nome do applet; linha 2 (opcional): emoji do ícone. */
+/**
+ * O atalho na mesa é nosso? No macOS a marca está dentro do applet. No Windows quem diz é a descrição gravada no
+ * próprio .lnk (um atalho qualquer com o mesmo nome não a tem); o emoji vem do arquivo de marca ao lado do ícone.
+ */
 function readMarker(name: string): { ok: boolean; emoji: string | null } {
   try {
-    const [first, second] = fs.readFileSync(markerFile(name), "utf8").split("\n");
-    return { ok: first?.trim() === `${MARKER} ${name}`, emoji: second?.trim() || null };
+    if (noWindows) {
+      if (shell.readShortcutLink(appletPath(name)).description !== descricaoDoAtalho(name)) return { ok: false, emoji: null };
+      try { return { ok: true, emoji: lerMarca(fs.readFileSync(markerFile(name), "utf8"), name).emoji }; } catch { return { ok: true, emoji: null }; }
+    }
+    return lerMarca(fs.readFileSync(markerFile(name), "utf8"), name);
   } catch { return { ok: false, emoji: null }; }
 }
 
@@ -96,17 +108,41 @@ function launchCommand(arg: string): string {
   return `${parts.map(q).join(" ")} ${arg} >/dev/null 2>&1 &`;
 }
 
-/** Cria o applet "<name>.app" na mesa (substitui o anterior nosso), com ícone gerado. */
+/** Os ícones já gravados de um atalho do Windows (um arquivo novo a cada criação: o Explorer guarda o ícone pelo caminho). */
+function iconesDoAtalho(name: string): string[] {
+  try { return fs.readdirSync(pastaDosIcones()).filter((f) => ehIconeDoAtalho(f, name)).map((f) => path.join(pastaDosIcones(), f)); } catch { return []; }
+}
+
+/** Windows: o atalho "<name>.lnk" na Área de Trabalho, apontando para o app com o argumento e para o ícone gerado. */
+function criarLnk(name: string, arg: string, look: ShortcutLook, png: Buffer): void {
+  const base = nativeImage.createFromBuffer(png);
+  const ico = pngsParaIco(TAMANHOS_DO_ICO.map((px) => ({ px, png: base.resize({ width: px, height: px, quality: "best" }).toPNG() })));
+  fs.mkdirSync(pastaDosIcones(), { recursive: true });
+  const icone = path.join(pastaDosIcones(), arquivoDoIcone(name, Date.now()));
+  fs.writeFileSync(icone, ico);
+  fs.writeFileSync(markerFile(name), textoDaMarca(name, look.emoji));
+  // No dev o binário é o electron.exe: a pasta do app vai na frente do argumento.
+  const args = app.isPackaged ? arg : `"${app.getAppPath()}" ${arg}`;
+  const criado = shell.writeShortcutLink(appletPath(name), "create", { target: process.execPath, args, cwd: path.dirname(process.execPath), description: descricaoDoAtalho(name), icon: icone, iconIndex: 0 });
+  if (!criado) {
+    // Nada órfão em userData (o atalho anterior, se havia, já saiu em removeApplet, com o ícone e a marca dele).
+    for (const f of [icone, markerFile(name)]) fs.rmSync(f, { force: true });
+    throw new Error(`o Windows não deixou criar "${path.basename(appletPath(name))}" na Área de Trabalho`);
+  }
+}
+
+/** Cria o atalho "<name>" na mesa (substitui o anterior nosso), com ícone gerado. */
 async function createApplet(name: string, arg: string, look: ShortcutLook): Promise<void> {
   const target = appletPath(name);
   removeApplet(name);
   const png = await renderIconPng(look);
+  if (noWindows) { criarLnk(name, arg, look, png); return; }
   // AppleScript: `do shell script` com o comando em background; o applet encerra na hora.
   const script = `do shell script ${JSON.stringify(launchCommand(arg))}`;
   const r = spawnSync("osacompile", ["-o", target, "-e", script], { encoding: "utf8", timeout: 30_000 });
   if (r.status !== 0) throw new Error(`osacompile falhou: ${(r.stderr || r.stdout || "").trim() || `código ${r.status}`}`);
   const res = path.join(target, "Contents", "Resources");
-  fs.writeFileSync(path.join(res, "meu-bot-host.txt"), `${MARKER} ${name}\n${look.emoji}\n`);
+  fs.writeFileSync(path.join(res, "meu-bot-host.txt"), textoDaMarca(name, look.emoji));
   try { pngToIcns(png, path.join(res, "applet.icns")); } catch { /* sem ícone próprio fica o do applet; o atalho funciona igual */ }
   // O applet vem com um catálogo Assets.car e CFBundleIconName apontando para o ícone padrão; o Finder
   // prefere isso ao applet.icns. Sem os dois, o nosso ícone aparece.
@@ -124,6 +160,7 @@ function removeApplet(name: string): void {
   // Só remove o que foi criado por nós (marcador), nunca uma pasta qualquer com esse nome.
   if (!readMarker(name).ok) throw new Error(`"${path.basename(target)}" existe na mesa mas não é um atalho do meu-bot; não removo.`);
   fs.rmSync(target, { recursive: true, force: true });
+  if (noWindows) for (const f of [...iconesDoAtalho(name), markerFile(name)]) fs.rmSync(f, { force: true });
 }
 
 export async function createShortcut(host: string): Promise<ShortcutLook> {

@@ -513,6 +513,17 @@ no runner é o modo `-f tela=true` (`MEU_BOT_FUMACA_TELA`, `src/main/maquina/tel
 instala a tela nele com o código do botão, liga, pede o endereço e confere que o noVNC responde em `127.0.0.1` pelo
 forward. O que a prova não vê: a imagem dentro do `<webview>` e o clique nela.
 
+**Atalhos na mesa no Windows** (`atalhosMesa`, a terceira portada, 13 dez 2026): o botão de atalho de cada máquina no
+seletor (e o de alívio) cria um `.lnk` na Área de Trabalho que chama o app com `--host=<máquina>` (ou `--alivio=`),
+no lugar do applet do macOS (`src/main/app/shortcuts.ts`, com a parte pura em `shortcuts-core.ts`). O ícone é o mesmo
+desenho (quadrado arredondado na cor sorteada, com o emoji), num `.ico` de seis tamanhos gravado em
+`%APPDATA%\<app>\atalhos\`, com nome novo a cada criação (o Explorador guarda o ícone pelo caminho). A descrição do
+`.lnk` leva a marca do app (`meu-bot-shortcut-v1 <nome>`): só atalho com ela é substituído ou removido, e remover
+apaga o ícone junto. Com o app aberto, o duplo clique vira `second-instance` na instância principal, como no macOS.
+A prova no runner é o modo `-f atalhos=true` (`MEU_BOT_FUMACA_ATALHOS`, `src/main/app/shortcuts-prova.ts`): cria os
+dois atalhos, confere alvo, argumento, descrição e o `.ico`, abre o atalho e espera o pedido chegar ao app, recusa um
+atalho alheio de mesmo nome e remove. No artefato ficam `atalho-icone.png` (o desenho) e `atalho-na-mesa.png`.
+
 **Este Windows** (`caps.hostWsl`, `CAPS_SO_WINDOWS`, só no Windows e nos apps que instalam o backend): o equivalente
 do "Este Mac". O app prepara uma distro WSL própria e a alcança por SSH em `127.0.0.1`, como uma máquina Linux
 qualquer; daí em diante instalar o backend (`backend-colima/install.sh`), o túnel, o terminal e o WhatsApp são os de
