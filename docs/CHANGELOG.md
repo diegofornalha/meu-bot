@@ -19,6 +19,25 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 13 de dezembro de 2026 · v1.12.0
+
+### Agente: até 250 passos por mensagem
+#### Mudou
+- O agente parava no meio de um trabalho longo ao chegar em 30 passos numa mensagem só (programar 9 vídeos pediu três "continua"). Agora o limite é de 250 passos por mensagem; quando ele chega, o aviso para mandar "continua" segue igual. O agente do WhatsApp não mudou.
+
+### Módulos: importar pelo link aceita atalhos internos do repositório
+#### Corrigido
+- Importar um módulo pelo link recusava qualquer repositório com atalhos (symlinks), como o `meu-bot-video-biblia`. Agora os atalhos que apontam para dentro do próprio repositório passam; os que apontam para fora dele (caminho absoluto ou que sai da pasta), em círculo ou quebrados continuam recusados, e a prévia diz qual atalho é o problema.
+
+### Módulos: importar pelo link do repositório
+#### Novo
+- Em Módulos › Meus módulos dá para colar o link do repositório de um módulo (seu, de outra pessoa ou um fork que você mudou), ver nome, descrição, requisitos, porta, versão, arquivos e commit, e instalar com um clique. É grátis.
+- Os módulos importados aparecem em "Meus módulos", com Atualizar (mostra o commit novo antes de trocar) e Remover (os dados do módulo ficam).
+- Um fork com o mesmo identificador de um módulo que você já tem pode substituí-lo depois da sua confirmação; um módulo que usaria a porta de outro é recusado, com o motivo.
+- Módulos que dependem de outro (como a folha de quadros, que usa o vídeo generativo) ligam o outro antes, sozinhos.
+
+---
+
 ## 13 de dezembro de 2026 · v1.11.0
 
 ### Atalhos na Área de Trabalho no Windows
