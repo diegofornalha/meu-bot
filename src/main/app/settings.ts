@@ -8,7 +8,7 @@ import { clampZoom } from "./zoom-core";
 import {
   defaultSettings, emptyWorkspaces, isAbaFixa, isBackendModel, isBudget, isEvery, isOnboarding, isPort, isTheme, isValidHost, normalizeNavWorkspaces, normalizeSettings,
   type SettingsFile,
- normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem, ehDeAntesDaVistaSimples } from "./settings-normalize";
+ normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem, ehDeAntesDaVistaSimples, desligaControleDeAntes } from "./settings-normalize";
 import { compareVersions } from "../atualizacao/updater-core";
 
 export { isBackendModel, isValidHost } from "./settings-normalize";
@@ -50,7 +50,10 @@ export function loadSettings(): void {
     // Arquivo de antes da vista simples é de quem já usava o app com tudo à vista: segue assim, e a escolha fica gravada.
     const semChave = ehDeAntesDaVistaSimples(restaurado);
     if (semChave) file.recursosAvancados = true;
-    if (restaurado !== raw || semChave) persist();
+    // No Windows, arquivo de antes do controle externo existir lá: desliga uma vez (a pessoa nunca viu o interruptor).
+    const deAntesDoControle = desligaControleDeAntes(restaurado, process.platform);
+    if (deAntesDoControle) file.mcpLigado = false;
+    if (restaurado !== raw || semChave || deAntesDoControle) persist();
   } catch {
     // Instalação nova (nem há settings.json): o controle externo (MCP) já nasce ligado, só em 127.0.0.1 e com token.
     // Quem já tinha o app (arquivo existe, com ou sem a chave) segue com o que está gravado, que é desligado.

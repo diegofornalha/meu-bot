@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { resolveVariant, capsFor, anunciaTesteDoPro, temPortaoDoAddon, ADDONS, titleFor, userDataNameFor, PRODUTOS, produtoDe, CAPS_DE_PLATAFORMA, CAPS_SO_WINDOWS } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
+const { resolveVariant, capsFor, anunciaTesteDoPro, temPortaoDoAddon, ADDONS, titleFor, userDataNameFor, PRODUTOS, produtoDe, CAPS_DE_PLATAFORMA, CAPS_SO_WINDOWS, CAPS_JA_NO_WINDOWS } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
 
 test("resolveVariant: em dev manda a variável de ambiente; empacotado manda o variant.json", () => {
   assert.equal(resolveVariant({ packaged: false, env: "admin", variantJson: undefined }), "admin");
@@ -53,12 +53,15 @@ test("capsFor: no macOS (e sem dizer a plataforma) as capacidades de plataforma 
   }
 });
 
-test("capsFor: no Windows as capacidades do macOS ficam desligadas, o Este Windows (hostWsl) liga onde o produto instala o backend, e o resto é igual", () => {
+test("capsFor: no Windows as capacidades do macOS ficam desligadas até serem portadas (CAPS_JA_NO_WINDOWS), o Este Windows (hostWsl) liga onde o produto instala o backend, e o resto é igual", () => {
   assert.deepEqual([...CAPS_SO_WINDOWS], ["hostWsl"]);
+  // Religar uma no Windows é pôr o nome nesta lista (e a prova na mesma PR): hoje, só o controle externo.
+  assert.deepEqual([...CAPS_JA_NO_WINDOWS], ["controleRemoto"]);
+  for (const k of CAPS_JA_NO_WINDOWS) assert.ok(CAPS_DE_PLATAFORMA.includes(k), `${k} é de plataforma`);
   const daPlataforma = [...CAPS_DE_PLATAFORMA, ...CAPS_SO_WINDOWS];
   for (const p of PRODUTOS) {
     const mac = capsFor(p.variant, "1.0.0", "darwin"), win = capsFor(p.variant, "1.0.0", "win32");
-    for (const k of CAPS_DE_PLATAFORMA) assert.equal(win[k], false, `${p.variant}.${k}`);
+    for (const k of CAPS_DE_PLATAFORMA) assert.equal(win[k], CAPS_JA_NO_WINDOWS.includes(k) ? mac[k] : false, `${p.variant}.${k}`);
     assert.equal(win.hostWsl, p.caps.install && p.maquinaFixa === null, `${p.variant}.hostWsl`);
     assert.deepEqual({ ...win, ...Object.fromEntries(daPlataforma.map((k) => [k, mac[k]])) }, mac, `${p.variant}: só as de plataforma mudam`);
   }

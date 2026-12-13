@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const req = createRequire(import.meta.url);
 const { LINK_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_REGISTRO_MS, SUPORTE_RENOVA_MS, SUPORTE_TENTA_MS, SUPORTE_FALHAS_MAX, aposRenovar, ehLinkDoSuporte, suporteNasConfiguracoes, avisoDoSuporte, AVISO_PERMITIR_SUPORTE, TITULO_PERMITIR_SUPORTE } = req("../../dist/shared/suporte-remoto.js");
-const { DONO_SUPORTE, FERRAMENTAS, ROTA_SUPORTE_VIVO, entradaDoControle, ferramenta, pedidoDoSuporte, pedidoOk, roteador } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
+const { ficaDepoisDoSuporte, DONO_SUPORTE, FERRAMENTAS, ROTA_SUPORTE_VIVO, entradaDoControle, ferramenta, pedidoDoSuporte, pedidoOk, roteador } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 test("link do chat: só o endereço exato liga o suporte", () => {
@@ -113,6 +113,19 @@ test("o controle do app chega às rotas no próprio processo (sem socket Unix: t
   const cr = readFileSync(join(raiz, "src", "main", "controle-remoto", "controle-remoto.ts"), "utf8");
   assert.match(cr, /if \(d\.alvo === "terminal"\) \{\n\s+const r = await atenderNoApp\(/);
   assert.match(cr, /const entrada = entradaDoControle\(req, portaAtiva, c, tokenSuporte\);/);
+});
+
+test("depois do suporte o servidor só fica de pé onde subiria sozinho: a pessoa ligou e o app tem o controle externo", () => {
+  assert.equal(ficaDepoisDoSuporte(true, true), true);
+  assert.equal(ficaDepoisDoSuporte(false, true), false);
+  // Chave gravada num app sem o controle externo (o Windows de antes): a porta não fica aberta, e a chave não entra.
+  assert.equal(ficaDepoisDoSuporte(true, false), false);
+  const cr = readFileSync(join(raiz, "src", "main", "controle-remoto", "controle-remoto.ts"), "utf8");
+  assert.match(cr, /if \(!ficaDepoisDoSuporte\(getControleRemoto\(\)\.ligado, caps\(\)\.controleRemoto\)\) stopControleRemoto\(\);/);
+  assert.match(cr, /const c = \{ \.\.\.gravado, ligado: gravado\.ligado && caps\(\)\.controleRemoto \};/);
+  // O socket Unix do controle local não sobe no Windows.
+  const main = readFileSync(join(raiz, "src", "main", "main.ts"), "utf8");
+  assert.match(main, /if \(controle && process\.platform !== "win32"\) void startTermApi\(\)/);
 });
 
 test("quem entra no controle: a sonda do túnel (200 só com o suporte ligado), o suporte, a pessoa; o resto é recusado", () => {

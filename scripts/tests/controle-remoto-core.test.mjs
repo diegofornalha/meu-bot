@@ -88,7 +88,7 @@ test("roteador: tudo vai para um socket do app (terminal, com as rotas do app, o
 });
 
 test("donoDe: sem nome vira Cliente MCP; com nome, o nome limpo vira selo", () => {
-  assert.deepEqual(donoDe(undefined), { id: "mcp:cliente", rotulo: "Cliente MCP (Mac)", origem: "claude-code" });
+  assert.deepEqual(donoDe(undefined), { id: "mcp:cliente", rotulo: "Cliente MCP (este computador)", origem: "claude-code" });
   assert.deepEqual(donoDe("Cursor"), { id: "mcp:cursor", rotulo: "Cursor (MCP)", origem: "claude-code" });
   assert.deepEqual(donoDe(["Claude Code", "x"]), { id: "mcp:claude-code", rotulo: "Claude Code (MCP)", origem: "claude-code" });
   assert.equal(donoDe("<script>alert(1)</script>").rotulo, "scriptalert1script (MCP)");

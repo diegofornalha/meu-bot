@@ -190,7 +190,8 @@ app.whenReady().then(() => {
   // Na fumaça, nem o controle local nem o MCP sobem: o socket (/tmp/<app>-<uid>/term.sock) e a porta são do app, não
   // da pasta de dados, e uma fumaça ao lado do app aberto (--user-data-dir) tomaria o socket dele.
   const controle = caps().controleRemoto && !fumacaLigada();
-  if (controle) void startTermApi().catch((e: unknown) => { log(`[terminal] controle local não subiu: ${e instanceof Error ? e.message : String(e)}`); });
+  // O socket do controle local é Unix: no Windows não existe, e o controle externo atende no próprio processo.
+  if (controle && process.platform !== "win32") void startTermApi().catch((e: unknown) => { log(`[terminal] controle local não subiu: ${e instanceof Error ? e.message : String(e)}`); });
   // Controle remoto (MCP): só se a pessoa ligou em Configurações; porta ocupada fica como erro no estado, não derruba nada.
   if (caps().inspector) limparSessaoAntiga(); // execução anterior que caiu: a chave do MCP não fica no disco
   // Página própria de um app derivado: ativa antes de qualquer janela abrir (só quando a ficha tem `extensao`; não lança).
