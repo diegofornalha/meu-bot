@@ -73,7 +73,9 @@ import { setObservadorStatus } from "./shared";
 import { browserAgent, browserAgentInfo, browserExtensions, browserOpen, browserRemoveExtension, browserSetActive, browserSincronizarCrm, browserFavoriteAdd, browserFavoriteRemove, browserWorkspacesSet } from "../navegador/browser";
 import { registrar } from "../auditoria/auditoria";
 import { assinarProduto, conferirCompra, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { abrirPaginaModulo, atualizarFontes, planilhaParaModulo, desligarModulo, ligarModulo, listarModulos, salvarCredenciais, salvarOpcoes, temModulos, testarModulo } from "../modulos/modulos";
+import { moduloInstalar, moduloPrevia, moduloRemover } from "../modulos/modulos-importar";
+import { moduloUsavel } from "../modulos/modulos-importar-core";
+import { abrirPaginaModulo, origemImportada, atualizarFontes, planilhaParaModulo, desligarModulo, ligarModulo, listarModulos, salvarCredenciais, salvarOpcoes, temModulos, testarModulo } from "../modulos/modulos";
 
 /**
  * Padrão do app: máquina cujo agente transcreve áudio (capacidade `audio`) entende áudios sem a pessoa fazer nada. Liga
@@ -274,14 +276,21 @@ export function registerClientIpc(): void {
   // Tutorial 18 · CRM pelo WhatsApp (Pro): estado, instalar plugin, gravar chave/pipeline/regras, testar, refazer.
   // Módulos de produto (o fixo do app e os add-ons com módulos na licença da máquina): a licença do add-on de cada
   // módulo é conferida no main a cada ação e de novo pelo backend da máquina a cada turno.
-  const modId = (p: unknown): string => { const id = p !== null && typeof p === "object" ? (p as { id?: unknown }).id : undefined; if (typeof id !== "string" || !/^[a-z][a-z0-9-]{1,40}$/.test(id) || !temModulos()) throw new Error("módulo inválido"); return id; };
+  const modId = (p: unknown): string => { const id = p !== null && typeof p === "object" ? (p as { id?: unknown }).id : undefined; if (typeof id !== "string" || !/^[a-z][a-z0-9-]{1,40}$/.test(id)) throw new Error("módulo inválido"); return id; };
+  // App sem produto de módulos só mexe nos módulos importados pelo link nesta máquina (Meus módulos): os canais de
+  // ligar, configurar e testar não se abrem para outro id (`moduloUsavel`).
+  const modIdAqui = async (host: string, p: unknown): Promise<string> => {
+    const id = modId(p);
+    if (!moduloUsavel(temModulos(), temModulos() ? false : (await origemImportada(host, id).catch(() => null)) !== null)) throw new Error("módulo inválido");
+    return id;
+  };
   const progressoModulo = (h: ReturnType<typeof ctxOf>, id: string) => (line: string): void => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id, line }); };
   // Os módulos vêm do repositório de cada produto, baixado com git neste Mac (atualizarFontes).
   const semModulos = (): void => { if (!temModulos()) throw new Error("este app não tem módulos"); };
   handleClient("modulos:atualizar-fonte", async (event) => { semModulos(); return atualizarFontes(ctxOf(event).host); });
-  handleClient("modulos:abrir-pagina", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); const r = await abrirPaginaModulo(h.host, id); void registrar(h.host, "modulo.pagina", id); return r; });
+  handleClient("modulos:abrir-pagina", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await abrirPaginaModulo(h.host, id); void registrar(h.host, "modulo.pagina", id); return r; });
   handleClient("modulos:planilha", async (event, p: unknown) => {
-    const h = ctxOf(event); const id = modId(p);
+    const h = ctxOf(event); const id = await modIdAqui(h.host, p);
     const o = p as { link?: unknown; aba?: unknown; tipo?: unknown; simular?: unknown };
     if (typeof o.link !== "string" || typeof o.aba !== "string" || typeof o.tipo !== "string" || typeof o.simular !== "boolean") throw new Error("pedido de planilha inválido");
     const r = await planilhaParaModulo(h.host, id, { link: o.link, aba: o.aba, tipo: o.tipo, simular: o.simular });
@@ -289,8 +298,15 @@ export function registerClientIpc(): void {
     void registrar(h.host, o.simular ? "modulo.planilha-previa" : "modulo.planilha", id);
     return r;
   });
-  handleClient("modulos:testar", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); return testarModulo(h.host, id, progressoModulo(h, id)); });
-  handleClient("modulos:listar", async (event) => { semModulos(); return listarModulos(ctxOf(event).host); });
+  handleClient("modulos:testar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); return testarModulo(h.host, id, progressoModulo(h, id)); });
+  // Listar e importar pelo link valem em todo app com a página Módulos: módulo importado é código aberto, grátis, sem produto.
+  handleClient("modulos:listar", async (event) => listarModulos(ctxOf(event).host));
+  handleClient("modulos:previa", async (event, p: unknown) => moduloPrevia(ctxOf(event).host, (p as { link?: unknown } | null)?.link));
+  handleClient("modulos:importar", async (event, p: unknown) => {
+    const h = ctxOf(event); const o = (p ?? {}) as { commit?: unknown; substituir?: unknown };
+    return moduloInstalar(h.host, o.commit, o.substituir, (line) => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id: "importar", line }); });
+  });
+  handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); return moduloRemover(h.host, id, progressoModulo(h, id)); });
   // Comprar o add-on de um produto de módulos (página Módulos, em Este Mac e nas máquinas por SSH): o produto tem de ser um add-on do catálogo do app.
   const prodModulos = (p: unknown): string => { const n = (p as { produto?: unknown } | null)?.produto; if (typeof n !== "string" || !caps().addons.some((a) => a.nome === n)) throw new Error("produto de módulos desconhecido"); return n; };
   handleClient("modulos:oferta", async (event, p: unknown) => { semModulos(); return ofertaDoProduto(ctxOf(event).host, prodModulos(p)); });
@@ -303,10 +319,10 @@ export function registerClientIpc(): void {
     if (r.mudou) { void registrar(h.host, "plano.conta", `usou a licença da conta nesta máquina (add-on ${n} pago)`, r.resultado.liberado ? "ok" : (r.resultado.problema?.erro ?? "não liberou")); if (!h.win.isDestroyed()) h.win.webContents.send("license:changed", {}); }
     return r.resultado;
   });
-  handleClient("modulos:ligar", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); const r = await ligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) void registrar(h.host, "modulo.ligar", id); return r; });
-  handleClient("modulos:desligar", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); const r = await desligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) void registrar(h.host, "modulo.desligar", id); return r; });
+  handleClient("modulos:ligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await ligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) void registrar(h.host, "modulo.ligar", id); return r; });
+  handleClient("modulos:desligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await desligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) void registrar(h.host, "modulo.desligar", id); return r; });
   handleClient("modulos:credenciais", async (event, p: unknown) => {
-    const h = ctxOf(event); const id = modId(p);
+    const h = ctxOf(event); const id = await modIdAqui(h.host, p);
     const patch = (p as { patch?: unknown }).patch;
     if (patch === null || typeof patch !== "object" || Array.isArray(patch) || !Object.values(patch).every((v) => typeof v === "string")) throw new Error("credenciais inválidas");
     await salvarCredenciais(h.host, id, patch as Record<string, string>);
@@ -314,7 +330,7 @@ export function registerClientIpc(): void {
     return listarModulos(h.host);
   });
   handleClient("modulos:opcoes", async (event, p: unknown) => {
-    const h = ctxOf(event); const id = modId(p);
+    const h = ctxOf(event); const id = await modIdAqui(h.host, p);
     const patch = (p as { patch?: unknown }).patch;
     if (patch === null || typeof patch !== "object" || Array.isArray(patch)) throw new Error("opções inválidas");
     const r = await salvarOpcoes(h.host, id, patch as Record<string, unknown>, progressoModulo(h, id));

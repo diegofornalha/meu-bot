@@ -1,0 +1,168 @@
+/**
+ * Importar um módulo pelo link do repositório dele (docs/planos/marketplace-skills.md, fase 4), a parte pura. O
+ * repositório de um módulo é o modulos.json de sempre com UM módulo só; o app o baixa neste computador com o git e o
+ * GitHub da pessoa (como os produtos, modulos-fonte-core.ts), mostra a prévia e, no Instalar, fixa o commit visto: grava
+ * o origem.json na máquina e liga o módulo pelo caminho de sempre (modulos.ts, com as variáveis MODULO_*). O mesmo
+ * código resolve as entradas `repo` de um agregador. Aqui: o link, a pasta da cópia, a leitura do repositório, as
+ * recusas (id ou porta de outro módulo), a ordem do `requer` e os scripts curtos do origem.json. Testável sem Electron.
+ */
+import type { Modulo, ModuloOrigem, ModuloPrevia, ModuloPreviaResultado } from "../../shared/ipc";
+import { COMMIT_RE, MODULOS_DIR, parseManifesto } from "./modulos-core";
+import { linkDoRepo, repoValido, rotuloRepo } from "./modulos-fonte-core";
+
+/** O link colado → a URL do git: a mesma leitura do importar skill (`linkDoRepo`). */
+export const linkDoModulo = linkDoRepo;
+
+const ID_RE = /^[a-z][a-z0-9-]{1,40}$/;
+/** Limites do que se importa: um módulo leva scripts, serviço e página, não um acervo de mídia. */
+export const MODULO_MAX_ARQUIVOS = 5000;
+export const MODULO_MAX_BYTES = 300 * 1024 * 1024;
+
+/**
+ * A pasta da cópia de um repositório num commit, dentro de <userData>/modulos-fonte/repos: "dono-nome-<commit>". O
+ * commit no nome faz a cópia valer para sempre (nada a atualizar nela) e deixa duas máquinas em commits diferentes
+ * conviverem no mesmo Mac.
+ */
+export function pastaDoRepo(url: string, commit: string): string {
+  if (!repoValido(url) || !COMMIT_RE.test(commit)) throw new Error("repositório inválido");
+  const nome = rotuloRepo(url).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 80) || "repo";
+  return `${nome}-${commit}`;
+}
+
+/** Git, só com argumentos (nunca shell): o commit inteiro, a data dele, e buscar/ir a um commit fixado. */
+export const headArgs = (pasta: string): string[] => ["-C", pasta, "rev-parse", "HEAD"];
+export const dataArgs = (pasta: string): string[] => ["-C", pasta, "log", "-1", "--format=%cI"];
+export function buscarCommitArgs(pasta: string, commit: string): string[] {
+  if (!COMMIT_RE.test(commit)) throw new Error("commit inválido");
+  return ["-C", pasta, "fetch", "--quiet", "--depth", "1", "--no-tags", "origin", commit];
+}
+export const irAoCommitArgs = (pasta: string): string[] => ["-C", pasta, "checkout", "--quiet", "--detach", "FETCH_HEAD"];
+
+/** O modulos.json do repositório de um módulo: válido (`parseManifesto`) e com exatamente um módulo, sem `repo`. */
+export function moduloDoRepo(raw: unknown): { produto: string; modulo: Modulo } {
+  const m = parseManifesto(raw);
+  if (m.repos.length > 0) throw new Error("o modulos.json deste repositório aponta para outros repositórios: ele é um agregador, não um módulo");
+  if (m.modulos.length !== 1) throw new Error(`o modulos.json deste repositório tem ${m.modulos.length} módulos; o repositório de um módulo traz um só`);
+  return { produto: m.produto, modulo: m.modulos[0]! };
+}
+
+/** Um arquivo da cópia (o I/O percorre a pasta, sem a .git): o caminho relativo, o tamanho e se é atalho. */
+export interface ArquivoDoRepo { caminho: string; bytes: number; link: boolean }
+
+/**
+ * A prévia a partir do que a cópia trouxe: o modulos.json (texto; null = não tem), o commit e os arquivos. Recusa o
+ * que não é módulo, mais de um módulo, atalhos (symlinks: a pasta vai inteira para a máquina) e o que passa dos limites.
+ * `atual`, `substitui` e `recusa` saem vazios: quem sabe o que a máquina tem é o `conflito`.
+ */
+export function montarPrevia(i: { url: string; commit: string; data: string | null; manifesto: string | null; arquivos: readonly ArquivoDoRepo[] }): ModuloPreviaResultado {
+  if (!repoValido(i.url) || !COMMIT_RE.test(i.commit)) return { ok: false, erro: "não consegui ler o repositório neste computador" };
+  if (i.manifesto === null) return { ok: false, erro: "esse repositório não tem um modulos.json na raiz: não é um módulo do meu-bot" };
+  let raw: unknown;
+  try { raw = JSON.parse(i.manifesto); } catch (e) { return { ok: false, erro: `o modulos.json desse repositório não é um JSON válido (${e instanceof Error ? e.message : String(e)})` }; }
+  let lido: { produto: string; modulo: Modulo };
+  try { lido = moduloDoRepo(raw); } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
+  if (i.arquivos.some((a) => a.link)) return { ok: false, erro: "o repositório tem atalhos (symlinks); um módulo importado só pode ter arquivos comuns" };
+  const total = i.arquivos.length;
+  const bytes = i.arquivos.reduce((s, a) => s + a.bytes, 0);
+  if (total > MODULO_MAX_ARQUIVOS) return { ok: false, erro: `o repositório tem ${total} arquivos; o limite de um módulo é ${MODULO_MAX_ARQUIVOS}` };
+  if (bytes > MODULO_MAX_BYTES) return { ok: false, erro: `o repositório tem ${Math.round(bytes / 1024 / 1024)} MB; o limite de um módulo é ${MODULO_MAX_BYTES / 1024 / 1024} MB` };
+  const pasta = `${lido.modulo.pasta}/`;
+  if (!i.arquivos.some((a) => a.caminho === `${pasta}${lido.modulo.instalar}`)) return { ok: false, erro: `o repositório não traz ${pasta}${lido.modulo.instalar}, o instalador do módulo` };
+  const arquivos = i.arquivos.map((a) => a.caminho).sort().slice(0, 200).map((c) => c.slice(0, 200));
+  const previa: ModuloPrevia = { url: i.url, repositorio: rotuloRepo(i.url), commit: i.commit, data: i.data, produto: lido.produto, modulo: { ...lido.modulo, repo: { url: i.url, commit: i.commit } }, arquivos, total, bytes, atual: null, substitui: null, recusa: null };
+  return { ok: true, previa };
+}
+
+/** Um módulo que a máquina já conhece (de um produto ou importado), para as recusas da prévia. */
+export interface ModuloConhecido { id: string; rotulo: string; porta: number | null; origem: ModuloOrigem | null }
+
+/**
+ * O módulo da prévia cabe nesta máquina? Módulo é código aberto: qualquer pessoa pode fazer um fork, mudar e instalar
+ * o fork pelo link, de qualquer dono ou servidor git (não há lista de donos). Então o mesmo id não é recusa:
+ * - do MESMO repositório é atualização (`atual` = o commit de agora);
+ * - de outro repositório, ou de um produto, é substituição (`substitui`): a tela pede confirmação, e o Instalar roda o
+ *   desinstalar.sh do antigo, mantém os dados e liga o novo no lugar.
+ * Só a porta da página de OUTRO módulo é recusa (o serviço de um derrubaria o do outro).
+ */
+export function conflito(previa: Pick<ModuloPrevia, "url" | "modulo">, conhecidos: readonly ModuloConhecido[]): Pick<ModuloPrevia, "atual" | "substitui" | "recusa"> {
+  const mesmo = (a: string, b: string): boolean => a.replace(/\.git$/i, "").toLowerCase() === b.replace(/\.git$/i, "").toLowerCase();
+  const m = previa.modulo;
+  let atual: string | null = null;
+  let substitui: ModuloPrevia["substitui"] = null;
+  const igual = conhecidos.find((c) => c.id === m.id);
+  if (igual !== undefined) {
+    if (igual.origem !== null && mesmo(igual.origem.url, previa.url)) atual = igual.origem.commit;
+    else substitui = { id: igual.id, rotulo: igual.rotulo, repositorio: igual.origem?.repositorio ?? null };
+  }
+  const porta = m.pagina?.porta ?? null;
+  const dono = porta === null ? undefined : conhecidos.find((c) => c.id !== m.id && c.porta === porta);
+  if (dono !== undefined) return { atual, substitui, recusa: `a porta ${porta} já é do módulo ${dono.rotulo} (${dono.id}); os dois não podem ficar na mesma máquina. Troque a porta da página no modulos.json do módulo` };
+  return { atual, substitui, recusa: null };
+}
+
+/**
+ * A ordem de ligar um módulo e o que ele requer (o requerido primeiro, sem repetir). `achar` devolve o módulo pelo id
+ * (null = a máquina não o conhece). Ciclo ou requerido desconhecido é erro com a frase para a pessoa.
+ */
+export function ordemDeLigar(id: string, achar: (id: string) => Pick<Modulo, "id" | "rotulo" | "requer"> | null): { ordem: string[] } | { erro: string } {
+  const ordem: string[] = [];
+  const visitando: string[] = [];
+  const visitar = (x: string, quem: string | null): string | null => {
+    if (ordem.includes(x)) return null;
+    if (visitando.includes(x)) return `os módulos se requerem em círculo (${[...visitando.slice(visitando.indexOf(x)), x].join(" → ")})`;
+    const m = achar(x);
+    if (m === null) return quem === null ? `módulo desconhecido: ${x}` : `${quem} precisa do módulo ${x}, que esta máquina não tem: importe-o (ou o produto dele) antes`;
+    visitando.push(x);
+    for (const r of m.requer) { const e = visitar(r, m.rotulo); if (e !== null) return e; }
+    visitando.pop();
+    ordem.push(x);
+    return null;
+  };
+  const e = visitar(id, null);
+  return e === null ? { ordem } : { erro: e };
+}
+
+/**
+ * Os canais de um módulo (ligar, desligar, chaves, opções, testar, página, remover) valem num app com produto de
+ * módulos (como sempre) ou, em qualquer app, para um módulo importado pelo link nesta máquina. Nada além disso.
+ */
+export const moduloUsavel = (appTemModulos: boolean, importadoAqui: boolean): boolean => appTemModulos || importadoAqui;
+
+const shq = (s: string): string => `'${s.replace(/'/g, "'\\''")}'`;
+/** Grava ~/.local/share/meu-bot/modulos/<id>/origem.json (url, commit, em, origem "link"). ERA=1: já havia (atualização). */
+export function origemSh(id: string, o: { url: string; commit: string; em: string }): string {
+  if (!ID_RE.test(id) || !repoValido(o.url) || !COMMIT_RE.test(o.commit) || !/^[0-9TZ:.+-]{10,40}$/.test(o.em)) throw new Error("pedido de instalação inválido");
+  const json = JSON.stringify({ url: o.url, commit: o.commit, em: o.em, origem: "link" });
+  return `d="${MODULOS_DIR}/${id}"; mkdir -p "$d" || exit 1
+[ -f "$d/origem.json" ] && echo "ERA=1"
+printf '%s\\n' ${shq(json)} > "$d/origem.json.tmp" && mv "$d/origem.json.tmp" "$d/origem.json" && echo "ORIGEM=ok"`;
+}
+/** Os módulos importados na máquina: uma linha `origem\t<id>\t<json>` por origem.json. */
+export function origensSh(): string {
+  return `for f in "${MODULOS_DIR}"/*/origem.json; do
+  [ -f "$f" ] || continue
+  printf 'origem\\t%s\\t%s\\n' "$(basename "$(dirname "$f")")" "$(head -c 2000 "$f" | tr -d '\\n\\t')"
+done`;
+}
+export function parseOrigens(out: string): Map<string, ModuloOrigem> {
+  const r = new Map<string, ModuloOrigem>();
+  for (const l of out.split("\n")) {
+    if (!l.startsWith("origem\t")) continue;
+    const [, id = "", json = ""] = l.split("\t");
+    if (!ID_RE.test(id)) continue;
+    let o: Record<string, unknown> | null = null;
+    try { const v: unknown = JSON.parse(json); o = v !== null && typeof v === "object" ? (v as Record<string, unknown>) : null; } catch { /* origem.json estragado: fica de fora */ }
+    if (o === null || !repoValido(o.url) || typeof o.commit !== "string" || !COMMIT_RE.test(o.commit)) continue;
+    r.set(id, { url: o.url, repositorio: rotuloRepo(o.url), commit: o.commit, em: typeof o.em === "string" ? o.em : null });
+  }
+  return r;
+}
+/**
+ * Tira o registro do módulo importado (depois do desinstalar.sh): o origem.json e a marca de ligado. Opções, token,
+ * credenciais e os dados do produto (~/.local/share/<produto>) ficam: reimportar volta com tudo.
+ */
+export function removerOrigemSh(id: string): string {
+  if (!ID_RE.test(id)) throw new Error("módulo inválido");
+  return `d="${MODULOS_DIR}/${id}"; [ -f "$d/origem.json" ] || { echo "ERRO=ausente"; exit 0; }
+rm -f "$d/origem.json" "$d/ligado" && echo "OK=1"`;
+}

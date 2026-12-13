@@ -6,7 +6,7 @@
  * das saídas. O SSH fica em skills-importar.ts. Testável sem Electron.
  */
 import type { SkillDestino, SkillImportada, SkillPrevia, SkillPreviaResultado } from "../../shared/ipc";
-import { ambienteGit, cloneArgs, lerResultado, repoValido, rotuloRepo } from "../modulos/modulos-fonte-core";
+import { ambienteGit, cloneArgs, lerResultado, linkDoRepo, repoValido, rotuloRepo } from "../modulos/modulos-fonte-core";
 import { OBJECTIVE_SKILL, SKILLS_DO_APP, WORKSPACE_SH } from "./objetivo-core";
 
 /** Nome da skill: vira nome de pasta na máquina, então só minúsculas, dígitos e hífen. */
@@ -18,24 +18,8 @@ export const SKILL_MAX_BYTES = 20 * 1024 * 1024;
 /** Nomes que o próprio meu-bot instala: uma skill importada com um deles tomaria o lugar da do app. */
 export const SKILLS_RESERVADAS: readonly string[] = [...SKILLS_DO_APP, OBJECTIVE_SKILL, "whatsapp-grupos"];
 
-/**
- * O link que a pessoa colou → a URL do git. Aceita "dono/repo", a página do GitHub (com https://, http:// ou sem nada
- * na frente; com ou sem /tree/…, ?aba, #ancora) e qualquer URL que os módulos aceitam (`repoValido`: https, ssh://,
- * git@host:caminho). null = não é um repositório.
- */
-export function linkDaSkill(texto: unknown): string | null {
-  if (typeof texto !== "string") return null;
-  const t = texto.trim();
-  if (t === "" || t.length > 400) return null;
-  const curto = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/.exec(t);
-  if (curto !== null) return linkDaSkill(`https://github.com/${curto[1]}/${curto[2]}`);
-  // A barra de endereço e as conversas entregam o link de vários jeitos (http://, sem https://, GitHub.com): todos viram https.
-  const gh = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?(?:[/?#].*)?$/i.exec(t);
-  if (gh !== null) { const url = `https://github.com/${gh[1]}/${gh[2]}.git`; return repoValido(url) ? url : null; }
-  // Endereço do GitHub que não é dono/repositório (a página de um perfil, por exemplo) não é uma skill.
-  if (/^(?:https?:\/\/)?(?:www\.)?github\.com(?:\/|$)/i.test(t)) return null;
-  return repoValido(t) ? t : null;
-}
+/** O link que a pessoa colou → a URL do git: o mesmo `linkDoRepo` dos módulos importados (modulos-fonte-core.ts). */
+export const linkDaSkill = linkDoRepo;
 
 const semAspas = (s: string): string => s.trim().replace(/^(["'])(.*)\1$/, "$2").trim();
 /**

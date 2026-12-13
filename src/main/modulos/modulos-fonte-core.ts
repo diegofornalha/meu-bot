@@ -26,6 +26,24 @@ export const appTemModulos = (fixo: string | null, addons: readonly { modulos: b
 const REPO_HTTPS_RE = /^(https|ssh):\/\/[A-Za-z0-9][A-Za-z0-9._~@:/-]{2,300}$/;
 const REPO_SCP_RE = /^git@[A-Za-z0-9][A-Za-z0-9.-]{0,100}:[A-Za-z0-9][A-Za-z0-9._~/-]{2,200}$/;
 export const repoValido = (url: unknown): url is string => typeof url === "string" && !url.includes("..") && (REPO_HTTPS_RE.test(url) || REPO_SCP_RE.test(url));
+/**
+ * O link que a pessoa colou → a URL do git (skill ou módulo importado pelo link). Aceita "dono/repo", a página do
+ * GitHub (com https://, http:// ou sem nada na frente; com ou sem /tree/…, ?aba, #ancora) e qualquer URL que os módulos
+ * aceitam (`repoValido`: https, ssh://, git@host:caminho). null = não é um repositório.
+ */
+export function linkDoRepo(texto: unknown): string | null {
+  if (typeof texto !== "string") return null;
+  const t = texto.trim();
+  if (t === "" || t.length > 400) return null;
+  const curto = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/.exec(t);
+  if (curto !== null) return linkDoRepo(`https://github.com/${curto[1]}/${curto[2]}`);
+  // A barra de endereço e as conversas entregam o link de vários jeitos (http://, sem https://, GitHub.com): todos viram https.
+  const gh = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100}?)(?:\.git)?(?:[/?#].*)?$/i.exec(t);
+  if (gh !== null) { const url = `https://github.com/${gh[1]}/${gh[2]}.git`; return repoValido(url) ? url : null; }
+  // Endereço do GitHub que não é dono/repositório (a página de um perfil, por exemplo) não é um repositório.
+  if (/^(?:https?:\/\/)?(?:www\.)?github\.com(?:\/|$)/i.test(t)) return null;
+  return repoValido(t) ? t : null;
+}
 /** A URL que vale: a de Configurações quando é válida; vazia ou inválida, a padrão do produto. */
 export function repoEfetivo(configurado: string, produto: string): string {
   const c = configurado.trim();

@@ -20,6 +20,9 @@ test("catálogo e marcas: texto da tela sai da ação; legado mostra o texto ant
   assert.equal(a.textoDaLinha({ acao: "skill.importar", alvo: "minha-skill", detalhe: "fulano/minha-skill, commit abc1234" }), "importou a skill minha-skill pelo link do repositório");
   assert.equal(a.textoDaLinha({ acao: "skill.atualizar", alvo: "minha-skill", detalhe: "" }), "atualizou a skill importada minha-skill");
   assert.equal(a.textoDaLinha({ acao: "skill.remover", alvo: "minha-skill", detalhe: "" }), "removeu a skill importada minha-skill");
+  assert.equal(a.textoDaLinha({ acao: "modulo.importar", alvo: "video-colagem", detalhe: "fulana-dev/meu-bot-video-colagem, commit abc1234" }), "importou o módulo video-colagem pelo link do repositório");
+  assert.equal(a.textoDaLinha({ acao: "modulo.atualizar", alvo: "video-colagem", detalhe: "" }), "atualizou o módulo importado video-colagem");
+  assert.equal(a.textoDaLinha({ acao: "modulo.remover", alvo: "video-colagem", detalhe: "" }), "removeu o módulo importado video-colagem");
   assert.equal(a.acaoDaMarca({ deleted: true, archived: false }), "whatsapp.excluir");
   assert.equal(a.acaoDaMarca({ deleted: false }), "whatsapp.restaurar");
   assert.equal(a.acaoDaMarca({ archived: true, at: "2026-10-17T02:10:00Z" }), null, "migração não registra");

@@ -8,7 +8,8 @@
  * chaves têm valor.
  */
 import { parsePagina } from "./modulos-pagina-core";
-import type { Modulo, ModuloCredencial, ModuloEstado, ModuloFerramenta, ModuloGateway, ModuloGuia, ModuloOpcao, ModuloPasso, ModuloTeste } from "../../shared/ipc";
+import { repoValido } from "./modulos-fonte-core";
+import type { Modulo, ModuloRepoRef, ModuloCredencial, ModuloEstado, ModuloFerramenta, ModuloGateway, ModuloGuia, ModuloOpcao, ModuloPasso, ModuloTeste } from "../../shared/ipc";
 
 export const MODULOS_DIR = "$HOME/.local/share/meu-bot/modulos";
 export const MODULOS_CONF = "$HOME/.config/meu-bot/modulos";
@@ -62,19 +63,61 @@ function passos(v: unknown, opcoes: readonly ModuloOpcao[]): ModuloPasso[] {
   return out;
 }
 
-/** modulos.json → { produto, modulos }; erro com a frase do que está errado (o build do produto falha com ela). */
-export function parseManifesto(raw: unknown): { produto: string; modulos: Modulo[] } {
+/** Commit inteiro (40 hex): é o que se fixa num módulo importado ou numa entrada `repo` do agregador. */
+export const COMMIT_RE = /^[0-9a-f]{40}$/;
+
+/** `requer`: os ids dos módulos que este usa (o app liga cada um antes dele). Lixo derruba o manifesto, não some calado. */
+function requer(v: unknown, id: string, onde: string): string[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > 10) throw new Error(`${onde}: requer precisa ser uma lista de até 10 ids de módulo`);
+  const out: string[] = [];
+  for (const r of v) {
+    if (typeof r !== "string" || !ID_RE.test(r)) throw new Error(`${onde}: requer tem um id inválido`);
+    if (r === id) throw new Error(`${onde}: o módulo não pode requerer a si mesmo`);
+    if (!out.includes(r)) out.push(r);
+  }
+  return out;
+}
+
+/**
+ * Entrada do agregador que aponta para o repositório de um módulo só: `{"repo": "<url>", "commit"?: "<40 hex>",
+ * "id"?: "<id>"}`. A URL segue a mesma regra das fontes (`repoValido`); sem `commit`, vale o último do repositório.
+ */
+function repoRef(m: Record<string, unknown>, onde: string): ModuloRepoRef {
+  if (m.pasta !== undefined) throw new Error(`${onde}: use pasta ou repo, não os dois`);
+  if (!repoValido(m.repo)) throw new Error(`${onde}: repo precisa ser a URL de um repositório git (https://, ssh:// ou git@host:caminho)`);
+  const commit = m.commit === undefined ? null : m.commit;
+  if (commit !== null && (typeof commit !== "string" || !COMMIT_RE.test(commit))) throw new Error(`${onde}: commit precisa ser o hash inteiro (40 caracteres)`);
+  const id = m.id === undefined ? null : str(m.id, 41);
+  if (id !== null && !ID_RE.test(id)) throw new Error(`${onde}: id inválido (letras minúsculas, números e hífen)`);
+  return { url: m.repo, commit, id };
+}
+
+/**
+ * modulos.json → { produto, modulos, repos }; erro com a frase do que está errado (o build do produto falha com ela).
+ * `repos`: as entradas `repo` do agregador, que o modulos.ts resolve clonando cada repositório (o mesmo código do
+ * importar pelo link). Um produto pode misturar entradas com `pasta` e com `repo`.
+ */
+export function parseManifesto(raw: unknown): { produto: string; modulos: Modulo[]; repos: ModuloRepoRef[] } {
   if (raw === null || typeof raw !== "object") throw new Error("modulos.json: não é um objeto");
   const o = raw as Record<string, unknown>;
   const produto = str(o.produto, 40);
   if (!/^meu-bot-[a-z0-9-]{1,30}$/.test(produto)) throw new Error("modulos.json: `produto` precisa ser meu-bot-<nome> (o add-on na licença)");
   const modulos: Modulo[] = [];
+  const repos: ModuloRepoRef[] = [];
   for (const [i, v] of lista(o.modulos).entries()) {
     const m = v !== null && typeof v === "object" ? (v as Record<string, unknown>) : {};
     const id = str(m.id, 41);
     const onde = `modulos.json: módulo ${i + 1}${id ? ` (${id})` : ""}`;
+    if (m.repo !== undefined) {
+      const r = repoRef(m, onde);
+      if (repos.some((x) => x.url.toLowerCase() === r.url.toLowerCase())) throw new Error(`${onde}: repo repetido`);
+      if (r.id !== null && (modulos.some((x) => x.id === r.id) || repos.some((x) => x.id === r.id))) throw new Error(`${onde}: id repetido`);
+      repos.push(r);
+      continue;
+    }
     if (!ID_RE.test(id)) throw new Error(`${onde}: id inválido (letras minúsculas, números e hífen)`);
-    if (modulos.some((x) => x.id === id)) throw new Error(`${onde}: id repetido`);
+    if (modulos.some((x) => x.id === id) || repos.some((x) => x.id === id)) throw new Error(`${onde}: id repetido`);
     const versao = str(m.versao, 20);
     if (!VERSAO_RE.test(versao)) throw new Error(`${onde}: versao precisa ser x.y.z`);
     const pasta = str(m.pasta, 61) || id;
@@ -88,10 +131,11 @@ export function parseManifesto(raw: unknown): { produto: string; modulos: Modulo
     const testar = str(m.testar, 61) || null;
     if (testar !== null && !SCRIPT_RE.test(testar)) throw new Error(`${onde}: testar precisa ser <nome>.sh dentro da pasta`);
     modulos.push({ id, rotulo: str(m.rotulo, 80) || id, descricao: str(m.descricao, 600), versao, pasta, instalar, desinstalar, credenciais, opcoes, gateways, requisitos: lista(m.requisitos).map((r) => str(r, 200)).filter(Boolean) ,
-      categoria: str(m.categoria, 40), exemplos: lista(m.exemplos).map((e) => str(e, 200)).filter(Boolean).slice(0, 6), guia: guia(m.guia), testar, passos: passos(m.passos, opcoes), pagina: parsePagina(m.pagina, onde), precisaPonte: m.precisaPonte === true });
+      categoria: str(m.categoria, 40), exemplos: lista(m.exemplos).map((e) => str(e, 200)).filter(Boolean).slice(0, 6), guia: guia(m.guia), testar, passos: passos(m.passos, opcoes), pagina: parsePagina(m.pagina, onde), precisaPonte: m.precisaPonte === true,
+      requer: requer(m.requer, id, onde), repo: null });
   }
-  if (modulos.length === 0) throw new Error("modulos.json: nenhum módulo");
-  return { produto, modulos };
+  if (modulos.length === 0 && repos.length === 0) throw new Error("modulos.json: nenhum módulo");
+  return { produto, modulos, repos };
 }
 
 /**
@@ -123,11 +167,14 @@ export const desatualizado = (instalada: string | null, doApp: string): boolean 
 
 /**
  * Estado dos módulos na máquina: uma linha por módulo, `mod=<id> ligado=0|1 versao=<v> preenchidas=<A,B>
- * opcoes=<base64>`. Só os NOMES das credenciais com valor saem da máquina.
+ * opcoes=<base64>`. Só os NOMES das credenciais com valor saem da máquina. Id fora do padrão (pasta estranha) sai
+ * na linha, mas o `parseEstado` a ignora.
  */
-export function estadoSh(ids: readonly string[]): string {
+export function estadoSh(ids: readonly string[], importados = false): string {
   const ok = ids.filter((id) => ID_RE.test(id));
-  return `for id in ${ok.join(" ")}; do
+  // `importados`: também os módulos importados pelo link (uma pasta com origem.json), que o app ainda não conhece.
+  const imp = importados ? ` $(for f in "${MODULOS_DIR}"/*/origem.json; do [ -f "$f" ] && basename "$(dirname "$f")"; done)` : "";
+  return `for id in ${ok.join(" ")}${imp}; do
   d="${MODULOS_DIR}/$id"; e="${MODULOS_CONF}/$id.env"
   l=0; [ -f "$d/ligado" ] && l=1
   v=$(head -c 20 "$d/VERSION" 2>/dev/null | tr -cd '0-9.')

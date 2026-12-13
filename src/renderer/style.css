@@ -1607,3 +1607,16 @@ body.simples:not(.admin-mode) .ctx-line:not(:has(.seg-warn, .seg-bad)) { display
 .suporte-remoto-linha { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
 .suporte-remoto-linha .hint { flex: 1; margin: 0; }
 #suporte-remoto-body[hidden] { display: none; }
+/* Módulos › Meus módulos: importar pelo link (uma coluna no Duo fechado; o campo quebra a linha em 360 px). */
+.modulo-importar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.modulo-importar input { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.modulo-previa { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 14px; border: 1px solid var(--accent, var(--line)); border-radius: 12px; background: var(--card); min-width: 0; }
+.modulo-previa .modulo-dl { margin: 4px 0; }
+.modulo-previa .modulo-dl dd { overflow-wrap: anywhere; }
+.modulo-previa-arquivos { max-height: 140px; overflow: auto; margin: 0; font-size: 11px; }
+.modulo-previa-aviso { color: var(--fg); }
+.modulo-troca { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.modulo-troca input { margin-top: 3px; flex-shrink: 0; }
+.modulo-meu { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.modulo-meu .modulo-cartao { flex: 1; }
+.modulo-meu-origem { overflow-wrap: anywhere; }

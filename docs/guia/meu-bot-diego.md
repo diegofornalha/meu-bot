@@ -44,6 +44,8 @@ core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-di
 | `credenciais` | `{chave, rotulo, ajuda}`: coladas no app, gravadas em `~/.config/meu-bot/modulos/<id>.env` (0600), nunca voltam |
 | `opcoes` | `{chave, rotulo, tipo: texto|numero|booleano, padrao, ajuda}`: salvar com o módulo ligado roda o instalador de novo |
 | `gateways`, `requisitos` | só nesses motores do WhatsApp; avisos do que a máquina precisa |
+| `requer` | ids dos módulos que este usa (`["video-generativo"]`, até 10): ao ligar, o app liga antes os que estão desligados, na ordem; requerido que a máquina não tem, ou ciclo, é erro com a frase |
+| `repo`, `commit` (agregador) | no lugar de `pasta`: `{ "repo": "<url>", "commit"?: "<40 hex>", "id"?: "<id>" }`. O app baixa o repositório do módulo (o `modulos.json` dele com um módulo só) para `<userData>/modulos-fonte/repos/<dono-nome-commit>`, com o mesmo código do importar pelo link. A URL segue a regra das fontes (`repoValido`: https, ssh:// ou git@host:caminho; nunca `file://` nem pasta local). Sem `commit`, vale o último, conferido a cada "Atualizar módulos". Um produto pode misturar entradas com `pasta` e com `repo` |
 | `categoria`, `exemplos` | a ficha: categoria e os pedidos de "O que dá para pedir" (vão ao chat do agente) |
 | `guia` | `{ paraQue, cuidados: [], texto: [], completo }`: o link do guia completo só vale https |
 | `testar` | script de teste (`testar.sh`): imprime `ferramenta\t<nome>\t<descrição>` por ferramenta e termina com `teste=ok` ou `teste=erro <motivo>` |
@@ -52,6 +54,26 @@ core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-di
 | ação da página | a página não fala com o app (sem preload nem IPC), exceto por `window.open("/__meu-bot/acao?acao=chat&texto=…")` na própria origem: o app só **preenche** a caixa do chat (até 500 caracteres) e quem envia é a pessoa. Também `acao=planilha&link=…&aba=…&tipo=<a-z>`: o app mostra um cartão acima da página e **só com o clique da pessoa** lê a planilha com a Conta Google e entrega as células ao módulo em `POST /__meu-bot/planilha` (`Authorization: Bearer <token>`, corpo `{valores, fonte, tipo, simular}`); o módulo responde `{mensagem, linhas?, podeImportar}` (prévia com `simular`, e importa sem). Lista fechada (`lerAcao`, `modulos-pagina-core.ts`); outra ação é recusada |
 
 Tudo da ficha é texto puro, cortado nos limites: o repositório é de fora, então a página nunca o trata como HTML.
+
+### Importar um módulo pelo link (Módulos › Meus módulos)
+
+O repositório de um módulo é este mesmo `modulos.json` com **um** módulo só, mais a pasta dele. Em Módulos › Meus
+módulos, cola-se o link (de qualquer dono: o fork de outra pessoa vale igual; também "dono/repo" e outros servidores
+git). Este computador baixa o repositório e mostra a prévia (nome, descrição, requisitos, porta, versão, arquivos e
+commit); "Instalar" grava `~/.local/share/meu-bot/modulos/<id>/origem.json` (`url`, `commit`, `em`, `origem: "link"`)
+na máquina e liga o módulo pelo caminho de sempre, com as mesmas variáveis `MODULO_*`. Grátis, sem licença.
+
+- **Atualizar:** baixa de novo e mostra o commit novo antes de trocar.
+- **Remover:** roda o `desinstalar.sh`, apaga o `origem.json` e a cópia; opções, credenciais e os dados do produto
+  (`~/.local/share/<produto>`) ficam.
+- **Fork no lugar do original:** o mesmo `id` de um módulo que a máquina já tem (importado de outro repositório ou de um
+  produto) aparece como "substitui o módulo X"; com a confirmação, o `desinstalar.sh` do antigo roda, os dados ficam e o
+  `instalar.sh` do fork roda. O importado passa a valer no lugar do módulo do produto com o mesmo id.
+- **Recusa:** a porta da página de **outro** módulo da máquina (o motivo aparece na prévia), repositório com mais de um
+  módulo, com atalhos (symlinks), sem o instalador, ou acima de 5000 arquivos / 300 MB.
+- **Pasta local** (`file://`, `/Users/...`) não é aceita: a regra das fontes (`repoValido`) recusa caminho local e
+  transportes que o git executa. Para testar um fork, publique o branch (repositório privado funciona com o GitHub
+  conectado neste computador) e cole o link.
 
 ## Motor de IA trazido por módulo (24 nov 2026)
 
