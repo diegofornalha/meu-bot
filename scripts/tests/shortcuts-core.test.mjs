@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { MARCA_DO_ATALHO, arquivoDoAtalho, descricaoDoAtalho, textoDaMarca, lerMarca, arquivoSeguro, TAMANHOS_DO_ICO, pngsParaIco, imagensDoIco } = createRequire(import.meta.url)("../../dist/main/app/shortcuts-core.js");
+const { MARCA_DO_ATALHO, arquivoDoAtalho, descricaoDoAtalho, textoDaMarca, lerMarca, arquivoSeguro, TAMANHOS_DO_ICO, pngsParaIco, imagensDoIco, maiorPngDoIco } = createRequire(import.meta.url)("../../dist/main/app/shortcuts-core.js");
 
 test("o atalho na mesa: applet no macOS, .lnk no Windows", () => {
   assert.equal(arquivoDoAtalho("agente-box", "darwin"), "agente-box.app");
@@ -41,6 +41,8 @@ test(".ico: cabeçalho, uma entrada por imagem com tamanho e posição certos, e
   assert.deepEqual([...ico.subarray(54, 64)], Array(10).fill(1));
   assert.deepEqual([...ico.subarray(84)], Array(30).fill(3));
   assert.equal(imagensDoIco(ico), 3);
+  assert.deepEqual([...maiorPngDoIco(ico)], Array(30).fill(3));
+  assert.equal(maiorPngDoIco(new Uint8Array(3)), null);
   assert.equal(imagensDoIco(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0])), null);
   assert.equal(imagensDoIco(new Uint8Array(3)), null);
   assert.throws(() => pngsParaIco([]), /pelo menos uma imagem/);

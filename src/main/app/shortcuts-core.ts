@@ -54,3 +54,17 @@ export function imagensDoIco(dados: Uint8Array): number | null {
   const n = b.readUInt16LE(4);
   return n > 0 && dados.length >= 6 + 16 * n ? n : null;
 }
+
+/** A maior imagem (PNG) de um .ico gravado por `pngsParaIco`, para conferir o desenho; null se o arquivo não é um .ico. */
+export function maiorPngDoIco(dados: Uint8Array): Buffer | null {
+  const n = imagensDoIco(dados);
+  if (n === null) return null;
+  const b = Buffer.from(dados.buffer, dados.byteOffset, dados.byteLength);
+  let melhor: { tam: number; pos: number } | null = null;
+  for (let i = 0; i < n; i++) {
+    const e = 6 + 16 * i;
+    const tam = b.readUInt32LE(e + 8), pos = b.readUInt32LE(e + 12);
+    if (pos + tam <= b.length && (melhor === null || tam > melhor.tam)) melhor = { tam, pos };
+  }
+  return melhor === null ? null : Buffer.from(b.subarray(melhor.pos, melhor.pos + melhor.tam));
+}

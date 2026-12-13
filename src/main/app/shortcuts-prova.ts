@@ -3,14 +3,15 @@
  * `MEU_BOT_FUMACA_ATALHOS=<pasta>` a fumaça cria o atalho de uma máquina e o de alívio com o código do botão, confere
  * o .lnk (alvo, argumento, descrição) e o .ico, abre o atalho como um duplo clique e espera o pedido chegar a este
  * app (`second-instance` com `--host=`), recusa remover um atalho que não é nosso, remove os dois e confere que o
- * ícone saiu junto. Uma foto da tela com o atalho na mesa fica na pasta, para quem revisa olhar o ícone.
+ * ícone saiu junto. O desenho do ícone (`atalho-icone.png`) e uma foto da tela com o atalho na mesa ficam na pasta,
+ * para quem revisa olhar.
  */
-import { app, desktopCapturer, screen, shell } from "electron";
+import { app, BrowserWindow, desktopCapturer, screen, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import type { WslNaFumaca } from "./fumaca-core";
 import { createReliefShortcut, createShortcut, hasReliefShortcut, hasShortcut, reliefShortcutName, removeReliefShortcut, removeShortcut, shortcutEmoji, shortcutPath } from "./shortcuts";
-import { descricaoDoAtalho, imagensDoIco, TAMANHOS_DO_ICO } from "./shortcuts-core";
+import { descricaoDoAtalho, imagensDoIco, maiorPngDoIco, TAMANHOS_DO_ICO } from "./shortcuts-core";
 import { caps } from "./variant";
 
 const HOST = "prova-do-atalho";
@@ -48,9 +49,15 @@ export async function provaDosAtalhos(pasta: string): Promise<WslNaFumaca> {
     if (imagens !== TAMANHOS_DO_ICO.length) problemas.push(`o .ico do atalho não tem as ${TAMANHOS_DO_ICO.length} imagens`);
     if (!hasShortcut(HOST) || shortcutEmoji(HOST) !== visual.emoji) problemas.push(`o app não reconhece o atalho que criou (tem=${String(hasShortcut(HOST))}, emoji=${shortcutEmoji(HOST) ?? "?"})`);
 
-    // O Explorador desenha o ícone novo em instantes: a foto é para quem revisa.
+    // Para quem revisa olhar: o desenho do ícone (a maior imagem do .ico) e a mesa com o atalho (as janelas do app
+    // saem da frente; o Explorador desenha o ícone novo em instantes).
+    const desenho = ico === null ? null : maiorPngDoIco(ico);
+    if (desenho !== null) fs.writeFileSync(path.join(pasta, "atalho-icone.png"), desenho);
+    const janelas = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible());
+    for (const w of janelas) w.minimize();
     await espera(4000);
     await fotografar(path.join(pasta, "atalho-na-mesa.png"));
+    for (const w of janelas) if (!w.isDestroyed()) w.restore();
 
     // O duplo clique: o Windows abre o .lnk, a segunda instância entrega os argumentos a esta e sai. Ela não pode
     // herdar o modo de fumaça (gravaria um relatório de falha por cima deste), então a variável sai do ambiente antes.
