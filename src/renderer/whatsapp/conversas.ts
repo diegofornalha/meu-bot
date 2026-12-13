@@ -11,6 +11,7 @@ import { waReferenceText } from "../lib/reference.js";
 import { normalize, groupByDate, shortDate } from "../lib/sidebar.js";
 import { numeroDoDestino, pintarContadorSugestoes, refreshSugestoes, sugestoesSection } from "./sugestoes.js";
 import { ctx } from "../app/ctx.js";
+import { dica } from "../lib/teclas.js";
 
 // ---- Conversas do WhatsApp (espelho só leitura, OpenClaw). Seletor `[ meu-bot | WhatsApp ]` acima da busca;
 // no modo WhatsApp a lista lateral mostra os contatos, e cada conversa abre numa aba própria (página, não
@@ -532,7 +533,7 @@ export function paintWaSidebar(query: string): void {
       if (deleted) item.append(el("span", "si-tab", "excluída"));
       item.append(el("span", "si-date", shortDate(row.updatedAt)), menu);
       const quemE = row.isSelf ? "Mensagens que você manda para o próprio número" : row.isDono === true ? `Dono: fala com o agente do celular dele (${ctx.fmtPhone(row.number)})` : ctx.fmtPhone(row.number);
-      item.title = `${quemE}${row.paused ? ` · pausado${pausaAteTexto(row.pausaAte) ? ` ${pausaAteTexto(row.pausaAte)}` : ""}: o agente não responde` : ""} · Option+clique: abre ao lado (tela dividida)`;
+      item.title = `${quemE}${row.paused ? ` · pausado${pausaAteTexto(row.pausaAte) ? ` ${pausaAteTexto(row.pausaAte)}` : ""}: o agente não responde` : ""} · ${dica("Option+clique")}: abre ao lado (tela dividida)`;
       // Selecionando, o clique na linha marca/desmarca em vez de abrir a conversa.
       item.addEventListener("click", (ev) => { if (waSelecao === null) { ctx.openWaChat(row, ev.altKey); return; } if (deleted) return; if (waSelecao.has(row.number)) waSelecao.delete(row.number); else waSelecao.add(row.number); ctx.renderSidebar(); });
       ctx.sidebarList.appendChild(item);

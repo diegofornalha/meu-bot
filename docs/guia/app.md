@@ -478,6 +478,18 @@ suporte", o servidor só continua de pé se a pessoa tem o controle externo liga
 runner é a do modo `-f suporte=true`, que depois do suporte liga e desliga o controle da pessoa e confere que a chave
 dela entra e deixa de entrar.
 
+**Textos por plataforma** (13 dez 2026): os textos da tela são escritos para o macOS ("Cmd+K", "⌘K", "Option+clique",
+"neste Mac", "no Finder") e passam por uma regra na hora em que são criados. Teclas: `dica(texto)` e `rotulo("⌘⇧B")`
+(`src/renderer/lib/teclas.ts`, sobre o `teclas-core.ts`; com `noTerminal`, o atalho apertado dentro do terminal ganha
+o Shift no Windows, porque lá a Ctrl sozinha é do shell). Computador: `textoDaPlataforma(texto)` troca "Mac", "macOS",
+"Finder" e "Keychain" e deixa em paz a frase que já cita o Windows; `porPlataforma(mac, windows)` serve quando a frase
+muda mais que isso (`src/renderer/lib/plataforma.ts`). O HTML fixo passa por `textosDaPagina()` ao abrir a janela: todo
+`title` e `placeholder`, e o texto dos elementos marcados com `data-do-mac`. No main, `esteComputador()` e os irmãos
+(`src/main/app/computador.ts`). O teste `scripts/tests/textos-por-plataforma.test.mjs` varre o renderer: texto novo
+que cita tecla do Mac sem passar pela regra reprova, e texto fixo do HTML que cita o Mac sem `data-do-mac` também.
+Ficam de fora, por enquanto, as mensagens de erro do main que só acontecem em caminho do macOS (host local, admin,
+usuários do Mac) e as da Conta Google.
+
 **Este Windows** (`caps.hostWsl`, `CAPS_SO_WINDOWS`, só no Windows e nos apps que instalam o backend): o equivalente
 do "Este Mac". O app prepara uma distro WSL própria e a alcança por SSH em `127.0.0.1`, como uma máquina Linux
 qualquer; daí em diante instalar o backend (`backend-colima/install.sh`), o túnel, o terminal e o WhatsApp são os de

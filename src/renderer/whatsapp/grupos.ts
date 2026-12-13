@@ -12,6 +12,7 @@ import { grupoAlvo, quemEscolhido, GRUPOS_AVISO, GRUPOS_QUEM_NOTA } from "../lib
 import { ctx, ehRemoto } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
+import { dica } from "../lib/teclas.js";
 
 // ---- Grupos do WhatsApp: a área "Grupos" no fim da lista, a página de cada grupo (só leitura, com o autor de cada
 // mensagem) e os passos do tutorial 10. As regras (nunca "*", nunca ligar sem quem aciona, desligar o último fecha o
@@ -258,7 +259,7 @@ export function waGroupsSection(q: string): HTMLElement[] {
     menu.addEventListener("click", (ev) => { ev.stopPropagation(); void window.meuBot.showWhatsappGroupMenu(g.jid, { agente: g.agente, deleted: g.deleted }).then((a) => waGroupMenuAction(g, a)); });
     item.append(menu);
     item.title = `${waGroupTitle(g)}${g.membros !== null ? ` · ${g.membros} membros` : ""} · ${WA_GROUP_AGENTE[g.agente]}`;
-    item.title = "Option+clique: abre ao lado (tela dividida)";
+    item.title = dica("Option+clique: abre ao lado (tela dividida)");
     item.addEventListener("click", (ev) => openWaGroup(g, false, ev.altKey));
     out.push(item);
     if (waGroupClear?.jid === g.jid) out.push(waGroupClearBox(waGroupClear));
