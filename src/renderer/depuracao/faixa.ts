@@ -37,6 +37,7 @@ function pintar(): void {
   bar.classList.toggle("dep-travado", !b.ok);
   const st = ctx.hostStatus.get(ctx.windowHost) ?? null;
   saudeEl.textContent = [textoSaude(b, b.ok ? null : marca), rotuloTunel(st?.state ?? null, st?.detail ?? ""), rotuloReversos(navPorta, gmailPorta)].filter((x) => x !== "").join(" · ");
+  saudeEl.title = saudeEl.textContent; // cortado com reticências quando não cabe: o texto inteiro fica na dica
   const ultimo = eventos[eventos.length - 1];
   feedEl.textContent = ultimo !== undefined ? linhaEvento(ultimo, hora) : "sem ações de fora ainda";
   feedEl.classList.toggle("dep-nota", ultimo?.origem === "nota");

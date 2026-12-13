@@ -41,7 +41,7 @@ const MEDIR = `(() => {
   if (sobra.x > 0 || sobra.y > 0) for (const e of document.body.querySelectorAll("*")) {
     const r = e.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || (r.right <= de.clientWidth + 1 && r.bottom <= de.clientHeight + 1) || cortado(e)) continue;
-    passam.push(e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).join(".") : "") + " em " + Math.round(r.left) + "," + Math.round(r.top) + " com " + Math.round(r.width) + "x" + Math.round(r.height) + " (" + getComputedStyle(e).position + ")");
+    passam.push(e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(" ").filter(Boolean).join(".") : "") + " em " + Math.round(r.left) + "," + Math.round(r.top) + " com " + Math.round(r.width) + "x" + Math.round(r.height) + " (" + getComputedStyle(e).position + ")");
     if (passam.length >= 8) break;
   }
   return { sobra, passam, viewport: de.clientWidth + "x" + de.clientHeight, classe: document.body.classList.contains("botoes-na-barra"), largura: window.innerWidth, faixa: faixa ? faixa.id || faixa.className : null, alturaFaixa: faixa ? Math.round(faixa.getBoundingClientRect().height) : 0, fimDoConteudo: Math.round(fim), botoes: area ? Math.round(window.innerWidth - area.x - area.width) : null, alturaBotoes: area ? Math.round(area.height) : null, configuracoes: document.getElementById("settings-dialog")?.open === true };

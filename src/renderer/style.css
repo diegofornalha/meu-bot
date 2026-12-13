@@ -16,7 +16,7 @@ body {
 .topbar-mini { grid-row: 1; } .offline-bar { grid-row: 2; } .update-bar:not(.offline-bar) { grid-row: 3; } .depuracao-bar { grid-row: 4; } .topbar { grid-row: 5; }
 .body { grid-row: 6; } .ctx-line { grid-row: 7; } .composer, .composer-mini { grid-row: 8; } /* nunca as duas ao mesmo tempo */
 /* Faixa de depuração (31 out): monoespaçada e discreta; vermelha quando o main para de bater. */
-.depuracao-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 2px 10px; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border-bottom: 1px solid var(--line); color: var(--muted); }
+.depuracao-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 2px 12px; padding: 2px 10px; font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: color-mix(in srgb, var(--accent) 10%, var(--card)); border-bottom: 1px solid var(--line); color: var(--muted); }
 .dep-feed { cursor: pointer; } .dep-feed.dep-nota, .dep-item.dep-nota > summary { color: var(--accent); font-weight: 600; }
 .dep-lista { grid-column: 1 / -1; max-height: 7.5em; overflow: auto; border-top: 1px dashed var(--line); padding-top: 2px; }
 .dep-lista[hidden] { display: none; }
@@ -24,6 +24,9 @@ body {
 .dep-item > pre { margin: 2px 0 4px 12px; font-size: 10px; white-space: pre-wrap; color: var(--fg); }
 .depuracao-bar[hidden] { display: none; }
 .dep-build, .dep-saude { white-space: nowrap; }
+/* A saúde pode ser longa (o erro do túnel): encolhe com reticências em vez de empurrar a página para fora da janela,
+   o que no Windows vira barra de rolagem na janela inteira (no macOS a rolagem é escondida e ninguém via). */
+.dep-saude { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dep-feed { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .depuracao-bar.dep-travado { background: color-mix(in srgb, var(--bad) 22%, var(--card)); color: var(--fg); }
 .depuracao-bar.dep-travado .dep-saude { color: var(--bad); font-weight: 600; }
