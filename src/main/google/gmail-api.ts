@@ -13,6 +13,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { controlDir } from "../app/control-dir";
+import { nesteComputador } from "../app/computador";
 import { isGmailAgentHost, setGmailAgentHost } from "../app/settings";
 import { registrarAcao } from "../app/depuracao";
 import { sendToHost } from "../app/windows";
@@ -78,7 +79,7 @@ async function act(host: string, route: string, b: Req, dono: Dono): Promise<unk
   const st = contaStatus(host);
   const conectada = st.conectado && !st.precisaReconectar;
   if (route === "/status") return { conta: st.perfil?.email ?? null, conectada, gmailEscreve: st.gmailEscreve };
-  if (!conectada) throw erro(st.conectado ? "a Conta Google desta máquina precisa reautorizar: peça à pessoa que clique em Reconectar na página Conta Google" : "a Conta Google não está conectada neste Mac: peça à pessoa que entre na página Conta Google do app", 409);
+  if (!conectada) throw erro(st.conectado ? "a Conta Google desta máquina precisa reautorizar: peça à pessoa que clique em Reconectar na página Conta Google" : `a Conta Google não está conectada ${nesteComputador()}: peça à pessoa que entre na página Conta Google do app`, 409);
   const id = (): string => { const v = validaId(b["id"]); if (v === null) throw erro("id de mensagem inválido (use o id que veio em listar)", 400); return v; };
   const quem = `pedido pela ${dono.rotulo}`;
   switch (route) {

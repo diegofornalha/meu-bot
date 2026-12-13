@@ -2,9 +2,9 @@
 /**
  * navegador-mcp.mjs — servidor MCP (stdio) do Navegador do meu-bot, um arquivo só, sem dependências.
  * Apresenta ao Claude as ações do navegador da pessoa e repassa cada uma por HTTP para 127.0.0.1:<porta>,
- * onde o túnel SSH reverso entrega ao app no Mac. Uso: node navegador-mcp.mjs --port 19123
+ * onde o túnel SSH reverso entrega ao app no computador da pessoa. Uso: node navegador-mcp.mjs --port 19123
  * ou --port-file <arquivo>: o agente do WhatsApp (OpenClaw, ligado 24 h) lê a porta a cada chamada do arquivo que o
- * app grava quando o túnel sobe; sem arquivo ou sem resposta, o Navegador está fechado (app fechado no Mac do dono).
+ * app grava quando o túnel sobe; sem arquivo ou sem resposta, o Navegador está fechado (app fechado no computador do dono).
  * Protocolo: JSON-RPC 2.0, uma mensagem por linha (initialize, tools/list, tools/call, ping, notifications).
  * Cada pedido leva quem está pedindo (cabeçalho X-Meu-Bot-Dono): cada conversa trabalha nas próprias abas.
  * App no Windows: lá o serviço do app escuta numa porta com senha. O app grava a senha da sessão em
@@ -24,7 +24,7 @@ const fixedPort = Number(arg('--port') || process.env.MEU_BOT_BROWSER_PORT || 0)
 const portFile = arg('--port-file') || '';
 if (!fixedPort && !portFile) { process.stderr.write('navegador-mcp: falta --port ou --port-file\n'); process.exit(2); }
 const FECHADO = portFile
-  ? 'o Navegador do dono está fechado: o app meu-bot precisa estar aberto no Mac dele, com "agente pode usar" ligado na aba Navegador. Avise quem pediu e siga sem o navegador.'
+  ? 'o Navegador do dono está fechado: o app meu-bot precisa estar aberto no computador dele, com "agente pode usar" ligado na aba Navegador. Avise quem pediu e siga sem o navegador.'
   : 'o Navegador da pessoa não está ligado para o agente (abra a aba Navegador no app e ligue "agente pode usar")';
 /**
  * Quem pede: no meu-bot, a conversa (--dono/--rotulo, do backend; com --origem whatsapp é a conversa do WhatsApp num

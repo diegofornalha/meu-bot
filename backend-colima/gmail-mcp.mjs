@@ -2,7 +2,8 @@
 /**
  * gmail-mcp.mjs — servidor MCP (stdio) do Gmail do meu-bot, um arquivo só, sem dependências.
  * Apresenta ao Claude as ações do Gmail da pessoa e repassa cada uma por HTTP para 127.0.0.1:<porta>, onde o túnel
- * SSH reverso entrega ao app no Mac (que tem o token; a máquina nunca o vê). Uso: node gmail-mcp.mjs --port 19124
+ * SSH reverso entrega ao app no computador da pessoa (que tem o token; a máquina nunca o vê).
+ * Uso: node gmail-mcp.mjs --port 19124
  * ou --port-file <arquivo> (o app grava a porta quando o túnel sobe; sem arquivo, o Gmail está fechado para o agente).
  * Protocolo: JSON-RPC 2.0, uma mensagem por linha (initialize, tools/list, tools/call, ping, notifications).
  * Cada pedido leva quem está pedindo (cabeçalho X-Meu-Bot-Dono): vai para a auditoria do que foi para a lixeira.

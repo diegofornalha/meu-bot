@@ -166,6 +166,13 @@ pedido que chega ao backend não diz quem escreveu.
   reserva que não é Claude (o modo grátis, ou o motor de um módulo com `reserva`) não há ferramentas, e o Navegador
   some naquele turno.
 
+## Navegador do agente no Windows (13 dez 2026)
+
+No Windows o serviço de ações escuta numa porta de `127.0.0.1` com uma senha por sessão, no lugar do socket Unix. A
+senha vai para a máquina em `~/.local/share/meu-bot/navegador-senha-<porta>` (0600), e o `navegador-mcp.mjs` v6 a manda
+no cabeçalho `X-Meu-Bot-Senha`. O agente do WhatsApp (`--port-file`) procura a senha ao lado do arquivo da porta. A
+regra inteira, o porquê e a prova estão em [app.md](app.md), "Navegador do agente no Windows".
+
 ## Abas do Navegador com dono por conversa (21 out)
 
 Várias conversas usam o mesmo Navegador: as do meu-bot, a DM e cada grupo do WhatsApp. Cada pedido do servidor do
@@ -189,7 +196,7 @@ Regras em `src/main/nav-donos-core.ts` (testadas), aplicadas em `nav-api.ts`:
 (os 8 primeiros caracteres da sessão do OpenClaw, o mesmo "ID" da aba da conversa), `🤖 <id da conversa>` ou
 `✳️ Claude Code (Mac)` (origem `claude-code`, o Claude Code deste Mac pelo socket). Um clique
 copia a referência: máquina, aba, url e dono, com chave e sessão. A máquina com o servidor v1 é atualizada sozinha
-(`navegadorInstalled` e `mcpfile` conferem o marcador `NAV_MCP_VERSAO`, hoje `meu-bot-navegador v5`).
+(`navegadorInstalled` e `mcpfile` conferem o marcador `NAV_MCP_VERSAO`, hoje `meu-bot-navegador v6`; o arquivo traz também o `v5`, para o app anterior não o trocar de volta).
 
 ## Fechar a aba do agente recarrega a aba da pessoa no mesmo site (31 out)
 
