@@ -33,9 +33,20 @@ const MEDIR = `(() => {
   const fim = filhos.reduce((m, c) => Math.max(m, c.getBoundingClientRect().right), 0);
   const wco = navigator.windowControlsOverlay;
   const area = wco && wco.visible ? wco.getTitlebarAreaRect() : null;
-  return { classe: document.body.classList.contains("botoes-na-barra"), largura: window.innerWidth, faixa: faixa ? faixa.id || faixa.className : null, alturaFaixa: faixa ? Math.round(faixa.getBoundingClientRect().height) : 0, fimDoConteudo: Math.round(fim), botoes: area ? Math.round(window.innerWidth - area.x - area.width) : null, alturaBotoes: area ? Math.round(area.height) : null, configuracoes: document.getElementById("settings-dialog")?.open === true };
+  // A página maior que a janela: no Windows aparece como barra de rolagem na janela inteira (no macOS ela é escondida).
+  const de = document.documentElement;
+  const sobra = { x: de.scrollWidth - de.clientWidth, y: de.scrollHeight - de.clientHeight };
+  const cortado = (e) => { for (let p = e.parentElement; p && p !== document.body && p !== de; p = p.parentElement) { const o = getComputedStyle(p); if (o.overflowX !== "visible" || o.overflowY !== "visible") return true; } return false; };
+  const passam = [];
+  if (sobra.x > 0 || sobra.y > 0) for (const e of document.body.querySelectorAll("*")) {
+    const r = e.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || (r.right <= de.clientWidth + 1 && r.bottom <= de.clientHeight + 1) || cortado(e)) continue;
+    passam.push(e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (typeof e.className === "string" && e.className ? "." + e.className.trim().split(/\s+/).join(".") : "") + " em " + Math.round(r.left) + "," + Math.round(r.top) + " com " + Math.round(r.width) + "x" + Math.round(r.height) + " (" + getComputedStyle(e).position + ")");
+    if (passam.length >= 8) break;
+  }
+  return { sobra, passam, viewport: de.clientWidth + "x" + de.clientHeight, classe: document.body.classList.contains("botoes-na-barra"), largura: window.innerWidth, faixa: faixa ? faixa.id || faixa.className : null, alturaFaixa: faixa ? Math.round(faixa.getBoundingClientRect().height) : 0, fimDoConteudo: Math.round(fim), botoes: area ? Math.round(window.innerWidth - area.x - area.width) : null, alturaBotoes: area ? Math.round(area.height) : null, configuracoes: document.getElementById("settings-dialog")?.open === true };
 })()`;
-interface Medida { classe: boolean; largura: number; faixa: string | null; alturaFaixa: number; fimDoConteudo: number; botoes: number | null; alturaBotoes: number | null; configuracoes: boolean }
+interface Medida { sobra: { x: number; y: number }; passam: string[]; viewport: string; classe: boolean; largura: number; faixa: string | null; alturaFaixa: number; fimDoConteudo: number; botoes: number | null; alturaBotoes: number | null; configuracoes: boolean }
 const medir = (win: BrowserWindow): Promise<Medida> => win.webContents.executeJavaScript(MEDIR, true) as Promise<Medida>;
 
 export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
@@ -50,6 +61,7 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
     if (!m.classe) problemas.push(`${nome}: a página não recebeu a classe botoes-na-barra`);
     if (m.botoes === null) problemas.push(`${nome}: a página não enxerga os botões da janela (windowControlsOverlay)`);
     else if (m.fimDoConteudo > m.largura - m.botoes) problemas.push(`${nome}: o conteúdo da faixa vai até ${m.fimDoConteudo} px e os botões começam em ${m.largura - m.botoes} px`);
+    if (m.sobra.x > 0 || m.sobra.y > 0) { problemas.push(`${nome}: a página passa da janela (${m.sobra.x} px na largura, ${m.sobra.y} px na altura; área útil ${m.viewport})`); log.push(`${nome}: passam da janela: ${m.passam.join(" | ") || "nenhum elemento à vista"}`); }
     if (m.alturaBotoes !== null && Math.abs(m.alturaBotoes - m.alturaFaixa) > 1) problemas.push(`${nome}: botões com ${m.alturaBotoes} px de altura numa faixa de ${m.alturaFaixa} px`);
   };
   const temaAntes = nativeTheme.themeSource;
