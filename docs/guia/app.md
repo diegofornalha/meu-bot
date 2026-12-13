@@ -478,6 +478,21 @@ suporte", o servidor só continua de pé se a pessoa tem o controle externo liga
 runner é a do modo `-f suporte=true`, que depois do suporte liga e desliga o controle da pessoa e confere que a chave
 dela entra e deixa de entrar.
 
+**Moldura da janela no Windows** (`caps.botoesNaBarra`, `CAPS_SO_WINDOWS`, 13 dez 2026): a janela principal, o seletor
+e o alívio não têm mais a barra de título branca do sistema. A barra do app vai até o topo e os botões da janela
+(minimizar, maximizar, fechar), nativos, ficam por cima dela, à direita, como os semáforos do macOS à esquerda
+(`molduraDaJanela`, `src/main/app/moldura-core.ts`: `titleBarStyle: "hidden"` com `titleBarOverlay` de fundo
+transparente; `moldura.ts` repinta os símbolos quando o tema muda e ajusta a altura dos botões à faixa do topo, que a
+página mede e avisa por `window:barra`, zoom incluído). A página recebe a classe `botoes-na-barra`: a faixa do topo é
+sempre a barra do app (ou a recolhida) e os avisos (sem conexão, atualização, depuração) descem para baixo dela; a
+folga à direita vem do sistema (`env(titlebar-area-*)`, com 138 px de reserva). Com 138 px a menos, os degraus de
+largura da barra chegam antes (840 e 700 px) e abaixo de 460 px "Configurações" fica só com o ícone. O menu do Windows
+não aparece, mas os atalhos dele continuam valendo (provado com o `Ctrl+,`). A prova é o modo `-f moldura=true` do workflow "Windows" (`MEU_BOT_FUMACA_MOLDURA`,
+`src/main/app/moldura-prova.ts`): abre a janela de uma máquina, mede em seis larguras (de 840 a 360 px, com a barra à
+mostra e recolhida) se o conteúdo da faixa acaba antes dos botões e se os botões têm a altura dela, aperta
+`Ctrl+,` e fotografa a tela inteira (`moldura-clara.png`, `-configuracoes`, `-escura`, `-recolhida`, `-360`,
+`-360-recolhida`, no artefato). Arrastar a janela pela barra e encaixar (Snap) não são provados lá: são do sistema.
+
 **Este Windows** (`caps.hostWsl`, `CAPS_SO_WINDOWS`, só no Windows e nos apps que instalam o backend): o equivalente
 do "Este Mac". O app prepara uma distro WSL própria e a alcança por SSH em `127.0.0.1`, como uma máquina Linux
 qualquer; daí em diante instalar o backend (`backend-colima/install.sh`), o túnel, o terminal e o WhatsApp são os de
