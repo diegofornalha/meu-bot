@@ -10,6 +10,8 @@ import { relerPlano } from "../lib/aviso-pagamento.js";
 import { caminhoDoPlano, fraseDaLicencaDaConta } from "../lib/pro.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { montarMenuConta } from "../lib/conta-menu.js";
+import { rotulo } from "../lib/teclas.js";
+import { textoDaPlataforma } from "../lib/plataforma.js";
 
 let view: ContaView | null = null;
 const ouvintes = new Set<() => void>();
@@ -34,7 +36,7 @@ function ligarMenuConta(): void {
   menuConta = montarMenuConta(botoes, {
     api: window.meuBot, view: () => view, aoMudar: mudou,
     extras: () => [
-      { ico: "⚙", texto: "Configurações", acao: () => ctx.settingsBtn.click(), atalho: "⌘," },
+      { ico: "⚙", texto: "Configurações", acao: () => ctx.settingsBtn.click(), atalho: rotulo("⌘,") },
       { ico: "▦", texto: "Tutoriais", acao: () => ctx.openPage(ctx.tutoriaisPage) },
       { ico: "📣", texto: "Novidades", acao: () => { void window.meuBot.openExternal("https://github.com/diegofornalha/meu-bot/blob/main/docs/CHANGELOG.md").catch(() => undefined); } },
     ],
@@ -96,7 +98,7 @@ export function blocoConta(): HTMLElement {
       const este = c.conta.devices.find((d) => d.este);
       box.append(linha, el("p", "hint", `Plano da conta: ${c.conta.licenca.plan === "pro" ? "Pro" : "Free"} · ${c.conta.devices.length} aparelho${c.conta.devices.length === 1 ? "" : "s"}${c.conta.pedidos > 0 ? ` · ${c.conta.pedidos} pedido${c.conta.pedidos === 1 ? "" : "s"} aberto${c.conta.pedidos === 1 ? "" : "s"}` : ""}.${ehRemoto() ? "" : " Este Mac usa o plano da conta."}`));
       if (ehRemoto()) box.append(blocoMaquina(c, pinta));
-      if (este !== undefined && este.status === "pending") box.append(el("p", "error", `Este Mac aguarda a liberação do admin: a conta já usa ${c.conta.licenca.deviceLimit} aparelho${c.conta.licenca.deviceLimit === 1 ? "" : "s"}.`));
+      if (este !== undefined && este.status === "pending") box.append(el("p", "error", textoDaPlataforma(`Este Mac aguarda a liberação do admin: a conta já usa ${c.conta.licenca.deviceLimit} aparelho${c.conta.licenca.deviceLimit === 1 ? "" : "s"}.`)));
       box.append(acoes);
       return;
     }
@@ -112,7 +114,7 @@ export function blocoConta(): HTMLElement {
     const entrar = el("button", "btn btn-primary", "Continuar com seu navegador"); entrar.type = "button";
     entrar.addEventListener("click", () => { entrar.disabled = true; void window.meuBot.contaEntrar().then(mudou).catch((err: unknown) => { entrar.disabled = false; box.append(el("p", "error", `Não consegui abrir o login: ${ipcErrorText(err)}`)); }); });
     const acoes = el("div", "actions"); acoes.append(entrar);
-    box.append(el("p", "", "Você ainda não entrou com sua conta meu-bot neste Mac."), el("p", "hint", "O login abre no seu navegador e volta para o app sozinho. O plano free continua funcionando sem conta."));
+    box.append(el("p", "", textoDaPlataforma("Você ainda não entrou com sua conta meu-bot neste Mac.")), el("p", "hint", "O login abre no seu navegador e volta para o app sozinho. O plano free continua funcionando sem conta."));
     if (c.situacao === "erro" && c.erro !== null) box.append(el("p", "error", `O último login não terminou: ${c.erro}`));
     box.append(acoes);
   };

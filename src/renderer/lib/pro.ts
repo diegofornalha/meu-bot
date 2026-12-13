@@ -10,6 +10,7 @@
  * `produto` falta/venceu ("assinatura"), uma tela só. Mesmas regras do src/main/licenca.ts (lado do main).
  */
 import type { License, LicenseView, Pagamento, PlanName } from "../../shared/ipc";
+import { textoDaPlataforma } from "./plataforma.js";
 
 export type ProAccess = "ok" | "free" | "expired" | "unknown" | "assinatura";
 
@@ -129,7 +130,7 @@ export function proBlockText(a: Exclude<ProAccess, "ok">, view: LicenseView | nu
   // `pagamento` pode faltar num backend antigo (licença sem o campo): conta como não gravado.
   const comAdmin = view !== null && view.license.pagamento != null;
   if (a === "assinatura") return { title: `${produto}: produto não liberado nesta máquina`, text: `O ${produto} é contratado por cima do seu plano${view !== null && (view.license.produtos ?? []).includes(produto) ? `, e a licença desta máquina venceu${view.license.expiresAt ? ` em ${new Date(view.license.expiresAt).toLocaleDateString("pt-BR")}` : ""}` : ", e esta máquina ainda não o tem"}. ${comAdmin ? `Fale com o admin para liberar; assim que ele gravar, ${m.back}.` : `Assine pelo site; com o pagamento confirmado, ${m.back}.`}`, askAdmin: comAdmin };
-  if (a === "unknown") return { title: `${m.name} · Pro`, text: "Não consegui ler o plano desta máquina (backend antigo, fora do ar, ou este Mac). Reinstale o backend pelo seletor e tente de novo.", askAdmin: false };
+  if (a === "unknown") return { title: `${m.name} · Pro`, text: textoDaPlataforma("Não consegui ler o plano desta máquina (backend antigo, fora do ar, ou este Mac). Reinstale o backend pelo seletor e tente de novo."), askAdmin: false };
   if (a === "expired") return { title: "Seu Pro venceu", text: `O plano Pro desta máquina venceu${view?.license.expiresAt ? ` em ${new Date(view.license.expiresAt).toLocaleDateString("pt-BR")}` : ""}. ${comAdmin ? "Peça ao admin para renovar" : "Renove pelo site"} e ${m.back}.`, askAdmin: comAdmin };
   return { title: `${m.name} é do plano Pro`, text: `${m.pitch} ${comAdmin ? `Peça o Pro ao admin: ele libera e ${m.back} aqui mesmo.` : `Assine o Pro pelo site e ${m.back} aqui mesmo.`}`, askAdmin: comAdmin };
 }

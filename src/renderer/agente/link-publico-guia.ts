@@ -7,6 +7,7 @@ import { ctx, ehRemoto } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { abrirLinkDoChat } from "../navegador/navegador-guia.js";
 import { registrarPassos } from "../tutoriais/passos.js";
+import { textoDaPlataforma } from "../lib/plataforma.js";
 
 /** Tutorial 12: o link público da pessoa (null = desligado ou não consultado; `linkPublicoLido` separa os dois). */
 export let linkPublicoState: LinkPublicoInfo | null = null;
@@ -67,7 +68,7 @@ export function renderLinkPublico(container: HTMLElement, parte: "ver" | "testar
     // Publicar um arquivo deste Mac (o diálogo abre no main), com o nome no link opcional.
     const r1 = el("div", "audio-row");
     const pub = el("button", "btn btn-primary btn-small", linkPubOcupado && linkRemovendo === null ? "Publicando…" : "Publicar um arquivo…"); pub.type = "button"; pub.disabled = linkPubOcupado;
-    pub.title = "Escolhe um arquivo deste Mac e põe no ar no seu link; um .md vira página; até 100 MB; um item com o mesmo nome é substituído";
+    pub.title = textoDaPlataforma("Escolhe um arquivo deste Mac e põe no ar no seu link; um .md vira página; até 100 MB; um item com o mesmo nome é substituído");
     pub.addEventListener("click", () => {
       linkPubOcupado = true; linkPubMsg = null; desarmarRemover(); ctx.paintGuide();
       const pedido = linkPubNome.trim();

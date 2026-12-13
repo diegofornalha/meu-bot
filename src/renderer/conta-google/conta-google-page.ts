@@ -17,6 +17,7 @@ import { erroGoogleTexto, loginGoogleVista } from "../lib/erro-google.js";
 import { aplicarProgresso, aplicarRestauro, fmtBytes, terminou, textoAndamento, textoRestauro } from "./backup-andamento.js";
 import { atencaoBackup, resumoBackup } from "./backup-resumo.js";
 import { cabecalho, secao } from "../lib/pagina.js";
+import { nesteComputador, textoDaPlataforma } from "../lib/plataforma.js";
 
 export interface ContaGoogleDeps {
   panelsEl: HTMLElement;
@@ -65,7 +66,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
     maquinaEscolhida = m; substituir = false;
     marcados = new Set((copias?.maquinas.find((x) => x.maquina === m)?.conjuntos ?? []).filter((c) => c.conjunto !== "credenciais").map((c) => c.conjunto));
   }
-  const origemTexto = (o: BackupCopiaOrigem): string => (o === "drive" ? "no Drive" : o === "local" ? "neste Mac" : "Drive e Mac");
+  const origemTexto = (o: BackupCopiaOrigem): string => (o === "drive" ? "no Drive" : o === "local" ? nesteComputador() : `Drive e ${nesteComputador()}`);
   /** "2026-11-05" → "05/11/26": o dia da cópia tem que saltar aos olhos (pedido do dono, 5 nov). */
   const fmtDia = (iso: string): string => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m === null ? iso : `${m[3]}/${m[2]}/${(m[1] ?? "").slice(2)}`; };
   const diaMaisNovo = (conjuntos: readonly { data: string }[]): string => conjuntos.map((c) => c.data).sort().at(-1) ?? "";
@@ -153,7 +154,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
       pc.append(acoes(btn(lv.botao, "btn-primary", () => { void agir(() => deps.api.googleContaConectar(), ""); })));
       // A conta que estava conectada no Mac antes de a conta ser por máquina: só vale aqui por escolha explícita.
       if (status.contaDoMac !== null) {
-        pc.append(el("p", "hint", `Antes, este Mac tinha uma conta só para todas as máquinas: ${status.contaDoMac}. Se ela é a certa para ${status.maquina}, use-a aqui sem entrar de novo.`));
+        pc.append(el("p", "hint", textoDaPlataforma(`Antes, este Mac tinha uma conta só para todas as máquinas: ${status.contaDoMac}. Se ela é a certa para ${status.maquina}, use-a aqui sem entrar de novo.`)));
         pc.append(acoes(btn(`Usar ${status.contaDoMac} nesta máquina`, "btn-ghost", () => { void agir(() => deps.api.googleContaAdotarDoMac(), `conta ${status?.contaDoMac ?? ""} em uso nesta máquina`); })));
       }
       panel.append(pc);
@@ -177,7 +178,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
     if (status.perfil?.fotoLocal) { const img = el("img", "conta-foto"); img.src = status.perfil.fotoLocal; img.alt = ""; linha.append(img); }
     const info = el("div"); info.append(el("strong", "", status.perfil?.nome ?? "conta conectada"), el("div", "hint", email));
     linha.append(info);
-    sp.corpo.append(linha, el("p", "hint", `Conta Google da máquina ${status.maquina}: cada máquina entra com a sua, e desconectar aqui não mexe nas outras. O acesso fica guardado só neste Mac.`));
+    sp.corpo.append(linha, el("p", "hint", textoDaPlataforma(`Conta Google da máquina ${status.maquina}: cada máquina entra com a sua, e desconectar aqui não mexe nas outras. O acesso fica guardado só neste Mac.`)));
     sp.corpo.append(acoes(perigo("Desconectar", "Confirmar? tira a conta só desta máquina", () => { void agir(() => deps.api.googleContaDesconectar(), "conta desconectada"); })));
     panel.append(sp.raiz);
     if (status.precisaReconectar) return;
@@ -200,7 +201,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
     const bc = sb.corpo;
     if (backup === null) pendente(bc, backupErro, "o estado do backup");
     else {
-      bc.append(el("p", "hint", "Uma vez por dia o CRM e o financeiro desta máquina são guardados no Drive desta conta, em pastas separadas, e uma cópia fica aqui no Mac. Fica só a mais recente de cada um."));
+      bc.append(el("p", "hint", textoDaPlataforma("Uma vez por dia o CRM e o financeiro desta máquina são guardados no Drive desta conta, em pastas separadas, e uma cópia fica aqui no Mac. Fica só a mais recente de cada um.")));
       if (andamento !== null) {
         bc.append(carregando("Guardando no Drive…", "backup-drive", "Cada conjunto é empacotado na máquina e sobe para o Drive; costuma levar perto de um minuto. Não precisa clicar de novo."));
         const linha = textoAndamento(andamento);
@@ -216,7 +217,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
       // O erro da tentativa anterior sai da tela enquanto a nova roda: a pessoa acabou de pedir outra.
       if (backup.erro !== null && andamento === null) bc.append(el("p", "hint bad-hint", `${backup.tentativaEm !== null ? `Última tentativa em ${fmtData(backup.tentativaEm)}: ` : ""}${backup.erro}`));
 
-      const pasta = acoes(btn("Abrir a pasta no Mac", "btn-ghost", () => { void agir(() => deps.api.backupDadosAbrirPasta(), "pasta aberta no Finder"); }));
+      const pasta = acoes(btn(textoDaPlataforma("Abrir a pasta no Mac"), "btn-ghost", () => { void agir(() => deps.api.backupDadosAbrirPasta(), textoDaPlataforma("pasta aberta no Finder")); }));
       if (!copiasAberto) pasta.append(btn("Restaurar uma cópia…", "btn-ghost", () => { copiasAberto = true; restauroResultado = null; void carregarCopias(); }));
       bc.append(pasta);
       if (copiasAberto) secaoRestauro(bc);
@@ -278,12 +279,12 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
     }
     sc.append(el("p", "hint", "Escolha de que máquina e o que volta. A cópia entra por cima do que há aqui: cada arquivo substituído fica guardado numa pasta de segurança na máquina, e o que só existe aqui continua. O WhatsApp só é trocado se você pedir."));
     if (copias === null) {
-      if (copiasErro === null) sc.append(carregando("Procurando as cópias no Drive e neste Mac…"));
+      if (copiasErro === null) sc.append(carregando(textoDaPlataforma("Procurando as cópias no Drive e neste Mac…")));
       else sc.append(el("p", "hint bad-hint", `Não consegui listar as cópias: ${copiasErro}`), btn("Tentar de novo", "btn-ghost", () => { void carregarCopias(); }));
       bc.append(sc); return;
     }
-    if (copias.driveErro !== null) sc.append(el("p", "hint bad-hint", `Não li o Drive (${copias.driveErro}); mostrando só as cópias deste Mac.`));
-    if (copias.maquinas.length === 0) { sc.append(el("p", "hint", "Nenhuma cópia encontrada no Drive desta conta nem neste Mac."), btn("Fechar", "btn-ghost", fechar)); bc.append(sc); return; }
+    if (copias.driveErro !== null) sc.append(el("p", "hint bad-hint", textoDaPlataforma(`Não li o Drive (${copias.driveErro}); mostrando só as cópias deste Mac.`)));
+    if (copias.maquinas.length === 0) { sc.append(el("p", "hint", textoDaPlataforma("Nenhuma cópia encontrada no Drive desta conta nem neste Mac.")), btn("Fechar", "btn-ghost", fechar)); bc.append(sc); return; }
     const sel = el("select");
     for (const m of copias.maquinas) { const o = el("option", "", `${m.maquina} · dia ${fmtDia(diaMaisNovo(m.conjuntos))}${m.maquina === copias.atual ? " (esta máquina)" : ""}`); o.value = m.maquina; o.selected = m.maquina === maquinaEscolhida; sel.append(o); }
     sel.disabled = busy; sel.addEventListener("change", () => { escolherMaquina(sel.value); render(); });
@@ -308,7 +309,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
     if (maq.conjuntos.some((c) => c.cifrado && marcados.has(c.conjunto))) {
       const inp = input(copias.temSenha ? "só se a cópia foi cifrada com outra senha" : "senha do backup cifrado", senhaRestauro, 200); inp.type = "password"; inp.addEventListener("input", () => { senhaRestauro = inp.value; });
       sc.append(el("p", "hint", copias.temSenha
-        ? "Os conjuntos cifrados abrem com a senha de backup gravada neste Mac. Se a cópia foi cifrada com outra senha (noutro app ou máquina, ou antes de você trocá-la), informe-a aqui; vale só para esta restauração."
+        ? textoDaPlataforma("Os conjuntos cifrados abrem com a senha de backup gravada neste Mac. Se a cópia foi cifrada com outra senha (noutro app ou máquina, ou antes de você trocá-la), informe-a aqui; vale só para esta restauração.")
         : "Há conjunto cifrado marcado e esta máquina não tem senha de backup gravada: informe a senha que cifrou a cópia. Ela vale só para esta restauração."), field("Senha", inp));
     }
     const ac = el("div", "admin-actions");

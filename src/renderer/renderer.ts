@@ -34,6 +34,7 @@ import { conversationReferenceText, grupoReferenceText, waReferenceText } from "
 import { providerLabel } from "./lib/provider-label.js";
 import { SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, placeholderDaCaixa, resumoAgente, textoNovaConversa } from "./lib/casca.js";
 import { nesteComputador } from "./lib/plataforma.js";
+import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
 import { browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
@@ -98,8 +99,9 @@ import { ligarTelaDepuracao } from "./depuracao/tela.js";
 import { alternarInstagramavel, instagramavelLigado, ligarInstagramavel } from "./depuracao/instagramavel.js";
 import { ligarCursorAgente } from "./depuracao/cursor-agente.js";
 import { aceleracaoInput, atualizarOciosoInput, avancadosInput, corretorInput, lastUpdate, ligarAtualizacao, notificacaoSomInput, notificacoesInput, paintUpdateState } from "./atualizacao/atualizacao.js";
-import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pararBusca, usarTeclaCmd, type AlvoWebview } from "./busca/busca.js";
-import { dicaTeclas, ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
+import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pararBusca, type AlvoWebview } from "./busca/busca.js";
+import { dica, usarTeclaCmd } from "./lib/teclas.js";
+import { ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
 import { ligarSoltarCaminho } from "./lib/soltar-caminho.js";
 import { ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
 import { aoMudarConta, contaAtual, ligarConta } from "./conta/conta.js";
@@ -552,7 +554,7 @@ function paintContext(tab: Tab | null): void {
   // Zoom da janela fora de 100%: um segmento no fim (clique volta ao tamanho real), como a entrada de status do Cursor.
   const zoomSeg = (): HTMLElement => {
     const span = el("span", "seg seg-zoom", `Zoom ${Math.round(Math.pow(1.2, zoomLevel) * 100)}%`);
-    span.title = "Zoom da janela (Cmd+= / Cmd+-). Clique para voltar a 100%.";
+    span.title = dica("Zoom da janela (Cmd+= / Cmd+-). Clique para voltar a 100%.");
     span.addEventListener("click", () => zoomWindow({ action: "reset" }));
     return span;
   };
@@ -1247,7 +1249,7 @@ function applyZoomState(st: ZoomState, announce: boolean): void {
   document.documentElement.style.setProperty("--zoom-factor", String(st.factor));
   document.documentElement.dataset["zoom"] = String(st.level);
   paintContext(active());
-  if (announce && changed) showTextToast(`Zoom ${st.percent}%`, st.level === 0 ? "tamanho real" : "Cmd+0 volta a 100%");
+  if (announce && changed) showTextToast(`Zoom ${st.percent}%`, st.level === 0 ? "tamanho real" : dica("Cmd+0 volta a 100%"));
 }
 window.meuBot.on("window:zoom-changed", (st) => applyZoomState(st, true));
 
@@ -1314,7 +1316,8 @@ function buildPaletteItems(): PaletteItem[] {
   paletteActions.clear();
   const items: PaletteItem[] = [];
   // Página que a ficha tirou do app (caps.semPaginas): o item dela não entra na paleta (nem no comando_listar).
-  const add = (item: PaletteItem, run: () => void | Promise<void>): void => { if (!comandoDoApp(caps.semPaginas, item.id)) return; items.push(item); paletteActions.set(item.id, run); };
+  // O detalhe de um item cita atalhos escritos para o macOS ("Cmd+N"): passa por dica() aqui, num lugar só.
+  const add = (cru: PaletteItem, run: () => void | Promise<void>): void => { const item = cru.detail === undefined ? cru : { ...cru, detail: dica(cru.detail) }; if (!comandoDoApp(caps.semPaginas, item.id)) return; items.push(item); paletteActions.set(item.id, run); };
   const cur = active();
   add({ id: "a:new", kind: "action", label: "Nova conversa", detail: "Cmd+N" }, async () => { await newTab(); });
   add({ id: "a:settings", kind: "action", label: "Configurações" }, () => settingsBtn.click());
@@ -2110,10 +2113,9 @@ void (async () => {
   $<HTMLElement>("mcp-group").hidden = !caps.controleRemoto;
   // Fora do macOS: a barra não guarda a folga dos semáforos, e os atalhos escritos na tela dizem Ctrl em vez de ⌘.
   document.body.classList.toggle("sem-semaforo", !caps.semaforoNaBarra);
-  if (!caps.teclaCmd) {
-    usarTeclaCmd(false);
-    for (const e of document.querySelectorAll<HTMLElement>("[title]")) e.title = dicaTeclas(e.title, false);
-  }
+  // Os textos fixos da página foram escritos para o macOS: aqui passam a dizer a tecla e o computador desta janela.
+  usarTeclaCmd(caps.teclaCmd);
+  textosDaPagina();
   if (caps.supportAdmin) sidebarArchived.parentElement?.setAttribute("title", "Mostrar também as conversas arquivadas e, no WhatsApp, as que a pessoa excluiu (nada foi apagado)");
   appVersion = info.version;
   for (const id of ["app-version", "mini-version"]) { const v = $<HTMLElement>(id); v.textContent = `v${info.version}`; v.title = `${caps.nome} ${info.version}`; }
