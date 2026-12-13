@@ -52,6 +52,17 @@ export function moduloDoRepo(raw: unknown): { produto: string; modulo: Modulo } 
  */
 export interface ArquivoDoRepo { caminho: string; bytes: number; link: boolean; alvo?: string }
 
+/** Arquivos que a cópia de um repositório pode ter, no download (a prévia é mais estrita: MODULO_MAX_ARQUIVOS). */
+export const COPIA_MAX_ARQUIVOS = MODULO_MAX_ARQUIVOS * 4;
+/**
+ * A cópia recém-baixada pode valer? `lista` é o `arquivosDaCopia(dir, limite)`, que para em `limite`+1: passou disso, a
+ * lista está cortada e os atalhos depois do corte não foram vistos, então a cópia é recusada (nunca vale sem conferir
+ * todos os atalhos). Senão, `conferirAtalhos` com a lista completa. Devolve a frase da recusa, ou null.
+ */
+export function conferirCopia(lista: readonly ArquivoDoRepo[], limite = COPIA_MAX_ARQUIVOS): string | null {
+  if (lista.length > limite) return `o repositório tem mais de ${limite} arquivos; um módulo leva no máximo ${MODULO_MAX_ARQUIVOS}`;
+  return conferirAtalhos(lista, true);
+}
 /** Absoluto em qualquer sistema: /x, \\x, C:x. */
 const absoluto = (alvo: string): boolean => /^[/\\]/.test(alvo) || /^[A-Za-z]:/.test(alvo);
 /** Saltos de atalho em atalho antes de desistir (o mesmo limite do realpath do Linux): passou disso, é círculo. */

@@ -271,6 +271,26 @@ test("atalhos num repositório git de verdade: arquivosDaCopia lê o alvo e a pr
   assert.equal(repos.fraseRepo({ ok: false, resultado: "recusado", detalhe: "o atalho x sai da pasta do repositório" }), "o atalho x sai da pasta do repositório");
 });
 
+test("download: lista cortada no limite é recusada, mesmo com o atalho perigoso depois do corte (agregador e cópia refeita)", () => {
+  // Um repositório de verdade com mais arquivos que o limite e um atalho para fora no fim da árvore.
+  const raiz = mkdtempSync(join(tmpdir(), "mod-imp-corte-"));
+  writeFileSync(join(raiz, "modulos.json"), manifesto()); mkdirSync(join(raiz, "colagem")); writeFileSync(join(raiz, "colagem/instalar.sh"), "echo\n");
+  mkdirSync(join(raiz, "muitos"));
+  for (let k = 0; k < 30; k++) writeFileSync(join(raiz, "muitos", `f${k}.txt`), "x");
+  mkdirSync(join(raiz, "zz-fim")); symlinkSync("/Users/x/.ssh", join(raiz, "zz-fim/chaves"));
+  const limite = 10;
+  const cortada = repos.arquivosDaCopia(raiz, limite);
+  assert.equal(cortada.length, limite + 1, "a leitura para em limite+1");
+  assert.equal(cortada.some((a) => a.link), false, "o atalho ficou depois do corte");
+  assert.equal(c.conferirAtalhos(cortada, false), null, "sozinha, a conferência da lista cortada não vê o atalho (o furo)");
+  assert.match(c.conferirCopia(cortada, limite), /mais de 10 arquivos/);
+  // Com o limite de verdade a lista é completa e o atalho é recusado pelo que é.
+  assert.match(c.conferirCopia(repos.arquivosDaCopia(raiz, c.COPIA_MAX_ARQUIVOS)), /zz-fim\/chaves .*absoluto/);
+  assert.equal(c.COPIA_MAX_ARQUIVOS, c.MODULO_MAX_ARQUIVOS * 4);
+  // Exatamente no limite ainda vale (a lista está inteira).
+  assert.equal(c.conferirCopia(base, base.length), null);
+});
+
 test("moduloUsavel: sem produto de módulos, os canais só valem para o módulo importado pelo link nesta máquina", () => {
   assert.equal(c.moduloUsavel(true, false), true, "app com produto: como sempre");
   assert.equal(c.moduloUsavel(false, true), true, "app sem produto: o importado vale");

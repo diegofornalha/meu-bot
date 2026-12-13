@@ -11,7 +11,7 @@ import { spawn } from "node:child_process";
 import { app } from "electron";
 import { type ResultadoGit, type SaidaGit, ambienteGit, cloneArgs, lerResultado } from "./modulos-fonte-core";
 import { COMMIT_RE } from "./modulos-core";
-import { type ArquivoDoRepo, MODULO_MAX_ARQUIVOS, buscarCommitArgs, conferirAtalhos, dataArgs, headArgs, irAoCommitArgs, moduloDoRepo, pastaDoRepo } from "./modulos-importar-core";
+import { type ArquivoDoRepo, COPIA_MAX_ARQUIVOS, buscarCommitArgs, conferirCopia, dataArgs, headArgs, irAoCommitArgs, moduloDoRepo, pastaDoRepo } from "./modulos-importar-core";
 import { apagarPasta, trocarPasta } from "./pasta-teimosa";
 import type { Modulo } from "../../shared/ipc";
 
@@ -86,8 +86,8 @@ async function baixarRepo(url: string, commit: string | null): Promise<RepoBaixa
     if (h.code !== 0 || !COMMIT_RE.test(head) || (commit !== null && head !== commit)) return { ok: false, resultado: "erro", detalhe: "não cheguei ao commit pedido" };
     // Atalhos só para dentro do repositório, antes de a cópia valer: vale para a prévia, para a entrada `repo` de um
     // agregador e para a cópia refeita de um módulo já importado (todos passam por aqui). A cópia por SSH segue atalhos.
-    const lista = arquivosDaCopia(nova, MODULO_MAX_ARQUIVOS * 4);
-    const atalhos = conferirAtalhos(lista, lista.length <= MODULO_MAX_ARQUIVOS * 4);
+    // Lista cortada (mais de COPIA_MAX_ARQUIVOS) é recusa: um atalho depois do corte não seria conferido.
+    const atalhos = conferirCopia(arquivosDaCopia(nova, COPIA_MAX_ARQUIVOS));
     if (atalhos !== null) return { ok: false, resultado: "recusado", detalhe: atalhos };
     const dir = pastaRepo(url, head);
     const quando = await data(nova);

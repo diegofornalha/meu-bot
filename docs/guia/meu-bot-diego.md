@@ -77,7 +77,8 @@ na máquina e liga o módulo pelo caminho de sempre, com as mesmas variáveis `M
   atalho na frase: absoluto (`-> /Users/x/.ssh`), que escapa da raiz (`-> ../../..`, direto ou por outro atalho), em
   círculo (inclusive para a pasta que o contém: a cópia por SSH segue atalhos e não terminaria) e quebrado. A regra é
   `conferirAtalhos` (`modulos-importar-core.ts`) e roda no download (`garantirRepo`), então vale também para a entrada
-  `repo` de um agregador e para a cópia refeita de um módulo já importado. Neste Mac o instalador roda na própria cópia
+  `repo` de um agregador e para a cópia refeita de um módulo já importado. No download, repositório com mais de 20000
+  arquivos é recusado (`conferirCopia`): a lista para no limite e nenhum atalho pode ficar sem conferir. Neste Mac o instalador roda na própria cópia
   (os atalhos ficam); por SSH o `scp -r` copia o conteúdo do alvo no lugar do atalho. A importação de skill pelo link
   continua só com arquivos comuns (a conferência roda na máquina, em `find -type l`).
 - **Pasta local** (`file://`, `/Users/...`) não é aceita: a regra das fontes (`repoValido`) recusa caminho local e
