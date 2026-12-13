@@ -124,7 +124,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   try { msg = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); } catch { send(400, erroRpc(null, -32700, "JSON inválido")); return; }
   // O suporte age na interface (a pessoa confirmou isso ao ligar): as ferramentas de execução valem para ele.
   const dono = suporte ? DONO_SUPORTE : donoDe(req.headers["x-meu-bot-cliente"]);
-  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), execucao: suporte || c.execucao });
+  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), app: { caps: caps(), execucao: suporte || c.execucao, suporte, windows: process.platform === "win32" } });
   if (r === null) { res.writeHead(202); res.end(); return; }
   send(200, r);
 }
@@ -139,7 +139,7 @@ async function chamar(nome: string, args: Record<string, unknown>, dono: Dono): 
     if (r.status !== 200) throw new Error((r.corpo as { erro?: string } | null)?.erro ?? `HTTP ${r.status}`);
     return r.corpo;
   }
-  if (process.platform === "win32") throw new Error("o Navegador do agente ainda não existe no Windows");
+  // Só chega aqui o app que tem o Navegador do agente (controle-remoto-core.ts › motivoDaFalta responde antes pelos outros).
   return pedir(await socketNavegador(d.maquina), d.rota, d.corpo, dono);
 }
 

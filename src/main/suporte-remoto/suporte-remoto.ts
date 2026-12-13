@@ -231,15 +231,25 @@ export async function provaDoSuporte(): Promise<{ ok: boolean; estado: string; a
     if (ini.status !== 200) throw new Error(`initialize: HTTP ${ini.status}`);
     const lista = await pedir({ jsonrpc: "2.0", id: 2, method: "tools/list" }, token);
     const nomes = ((lista.json as { result?: { tools?: { name: string }[] } } | null)?.result?.tools ?? []).map((t) => t.name);
-    for (const n of ["tela_print", "ponte_estado", "diagnostico", "log_ler", "ui_clicar"]) if (!nomes.includes(n)) throw new Error(`tools/list sem ${n}`);
+    // O "Este computador" só entra na lista do app que o tem (a lista segue a ficha: controle-remoto-core.ts › motivoDaFalta).
+    const temPonte = caps().ponteLocal;
+    for (const n of ["tela_print", "diagnostico", "log_ler", "ui_clicar", ...(temPonte ? ["ponte_estado"] : [])]) if (!nomes.includes(n)) throw new Error(`tools/list sem ${n}`);
+    if (!temPonte && nomes.includes("ponte_estado")) throw new Error("tools/list com ponte_estado num app sem o Este computador");
+    if (nomes.some((n) => n.startsWith("nav_")) !== (caps().agenteNavegador && caps().navegador)) throw new Error("tools/list: as nav_* não seguem o Navegador do agente deste app");
     passo(`${nomes.length} ferramentas, com as de execução`);
     const lg = await ferramenta("log_ler", { linhas: 5 });
     passo(`log_ler: ${lg.texto.length} caracteres`);
     const dg = await ferramenta("diagnostico");
     if (!/"plataforma"/.test(dg.texto)) throw new Error(`diagnostico sem a plataforma: ${dg.texto.slice(0, 200)}`);
     passo("diagnostico: ok");
-    const pt = await ferramenta("ponte_estado");
-    passo(`ponte_estado: ${pt.texto.slice(0, 120).replace(/\s+/g, " ")}`);
+    if (temPonte) { const pt = await ferramenta("ponte_estado"); passo(`ponte_estado: ${pt.texto.slice(0, 120).replace(/\s+/g, " ")}`); }
+    else {
+      // Ferramenta que o app não tem: responde na hora, com o motivo.
+      const r = await pedir({ jsonrpc: "2.0", id: "falta", method: "tools/call", params: { name: "ponte_estado", arguments: {} } }, token);
+      const txt = JSON.stringify(r.json);
+      if (!/não existe neste app/.test(txt)) throw new Error(`ponte_estado num app sem o Este computador: ${txt.slice(0, 200)}`);
+      passo("ponte_estado: este app não tem (recusada na hora)");
+    }
     const tela = await ferramenta("tela_print");
     if (!tela.imagem) throw new Error("tela_print não trouxe imagem");
     passo("tela_print: imagem da tela inteira");
