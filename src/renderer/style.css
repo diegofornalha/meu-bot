@@ -924,6 +924,11 @@ body.simples:not(.admin-mode) .mode-item.off:not([data-modo="ollama-local"]) { d
 .support-name input { flex: 1; min-width: 0; max-width: 320px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; font-size: 13px; }
 .support-name input:focus { outline: none; border-color: var(--accent); }
 .support-name input:disabled { opacity: .6; }
+/* Tutorial 21 (UAZAPI): campo e botão na mesma linha quando cabe; numa coluna estreita o botão desce. */
+.uazapi-campo { flex-wrap: wrap; }
+.uazapi-campo input { flex: 1 1 220px; max-width: 420px; }
+.uazapi-codigo { display: flex; flex-direction: column; gap: 4px; }
+.uazapi-codigo strong { font-size: 24px; letter-spacing: .08em; font-variant-numeric: tabular-nums; user-select: text; }
 .support-delivery { display: flex; flex-direction: column; gap: 8px; }
 .support-share { display: flex; flex-direction: column; gap: 4px; }
 .support-delivery > .btn { align-self: flex-start; }

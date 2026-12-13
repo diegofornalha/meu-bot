@@ -16,7 +16,7 @@ export const TYPING_MODES: readonly TypingMode[] = ["instant", "never", "thinkin
 /** O que a tela oferece: mostrar sempre ou nunca (os outros modos ficam para quem edita a configuração à mão). */
 export type TypingChoice = "instant" | "never";
 export interface WhatsappCapacidades {
-  /** O app conecta o número por QR e o desconecta (falso sem agente pronto e no Hermes com a UAZAPI, onde o número é conectado no painel dela). */
+  /** O app conecta o número por QR e o desconecta (falso sem agente pronto e no Hermes com a UAZAPI, onde o número é conectado pelo tutorial 21). */
   parear: boolean; listarConversas: boolean; lerConversa: boolean; limparHistorico: boolean;
   /** O gateway do WhatsApp é desta própria conta da máquina (o app pode instalá-lo, religá-lo, pôr a guarda). Com gateway compartilhado, não. */
   gatewayProprio: boolean;
@@ -42,6 +42,58 @@ export interface WhatsappCapacidades {
  * ponte da UAZAPI (uazapi.dev); o número vive na instância de lá, não numa sessão da máquina.
  */
 export type WhatsappProvedor = "uazapi";
+/** O que o tutorial 21 pede à máquina sobre a UAZAPI dela. */
+export type UazapiAcao = "info" | "salvar" | "conectar" | "desconectar" | "webhook";
+/** O que cada ação aceita da tela (tudo texto; a máquina confere de novo). `token` vazio em `salvar` = manter o gravado. */
+export interface UazapiEntrada { url?: string; token?: string; telefone?: string; endereco?: string }
+/** Estado da instância como a UAZAPI o chama. */
+export type UazapiEstado = "disconnected" | "connecting" | "connected" | "hibernated";
+/** Um webhook da instância, como a UAZAPI o guarda. O endereço vem só até o domínio: o caminho leva o segredo da ponte. */
+export interface UazapiWebhook {
+  ativo: boolean;
+  /** "https://dominio" (sem caminho); "" quando a UAZAPI não devolveu um endereço http(s). */
+  endereco: string;
+  eventos: string[];
+  /** `health.status` da UAZAPI ("ok", "failing", "disabled"…); null = ela não informou. */
+  saude: string | null;
+  /** Último erro de entrega, sem endereços; null = nenhum. */
+  ultimoErro: string | null;
+  falhas: number;
+  /** Quando a última entrega deu certo (texto da UAZAPI); null = nunca ou não informado. */
+  ultimaEntrega: string | null;
+}
+/**
+ * A UAZAPI de uma máquina cujo Hermes a usa (tutorial 21), lida NA MÁQUINA: o token da instância nunca vem para o app,
+ * só o final dele, para a pessoa reconhecer qual é.
+ */
+export interface UazapiInfo {
+  /** Server URL gravado em ~/.hermes/uazapi.env ("" = ainda não há). */
+  url: string;
+  temToken: boolean;
+  /** Os 4 últimos caracteres do token ("" = token curto demais para mostrar um pedaço). */
+  tokenFim: string;
+  /** O que a UAZAPI respondeu agora; null = não deu para falar com ela (veja `erro`). */
+  instancia: {
+    estado: UazapiEstado;
+    nome: string | null;
+    perfil: string | null;
+    /** Só dígitos, com DDI; null = sem número conectado. */
+    numero: string | null;
+    /** Enquanto `connecting`: o QR (data:image/png;base64,…) e/ou o código de pareamento. */
+    qr: string | null;
+    codigo: string | null;
+    ultimaQueda: string | null;
+    motivoDaQueda: string | null;
+  } | null;
+  /** Por que não há `instancia` (sem endereço, token recusado, UAZAPI fora do ar); null = respondeu. */
+  erro: string | null;
+  /** Os webhooks da instância; null = não foram lidos. */
+  webhooks: UazapiWebhook[] | null;
+  /** A ponte desta máquina tem o segredo do webhook (UAZAPI_WEBHOOK_SECRET): sem ele o app não monta o endereço. */
+  temSegredo: boolean;
+  /** Gravar reiniciou o gateway do WhatsApp ("pm2:nome", "systemd", "hermes"); "falhou: …" quando não deu; ausente = não precisou. */
+  reinicio?: string;
+}
 export interface WhatsappStatus {
   /** O que esta máquina sabe fazer; a tela decide por aqui, nunca pelo nome do gateway. */
   capacidades: WhatsappCapacidades;

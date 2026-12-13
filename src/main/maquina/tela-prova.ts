@@ -20,7 +20,7 @@ export async function provaDaTela(): Promise<WslNaFumaca> {
     log.push(`este Windows: ${prep.ok ? "pronto" : `parou em ${prep.estado}`} em ${Math.round(prep.ms / 1000)} s`);
     if (!prep.ok) return fim(false, "preparo", `o Este Windows não ficou pronto: ${prep.erro ?? prep.estado}`);
     const inst = await installTela(host, (l) => { log.push(`instalar: ${l}`); });
-    if (!inst.ok) return fim(false, "instalar", `o instalador da tela saiu com ${inst.codigo ?? "timeout"}`);
+    if (!inst.ok) return fim(false, "instalar", `o instalador da tela saiu com ${inst.codigo ?? "timeout"}: ${log.slice(-3).join(" | ")}`);
     const st = await telaAcordar(host);
     log.push(`acordar: instalada=${String(st.instalada)} rodando=${String(st.rodando)}${st.erro !== null ? ` erro=${st.erro}` : ""}`);
     if (st.erro !== null || !st.rodando) return fim(false, "acordar", st.erro ?? "a tela não ficou no ar depois de ligada");
