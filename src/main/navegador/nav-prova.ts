@@ -93,12 +93,13 @@ PY
     log.push(`da máquina, direto: ${linha || `(sem saída; ${direto.stderr.trim().slice(-160)})`}`);
     if (!/modo=600/.test(linha) || !/sem=401/.test(linha) || !/com=200/.test(linha) || !/pagina=403/.test(linha)) return fim(false, "maquina", `da máquina esperava modo=600 sem=401 com=200 pagina=403, veio: ${linha || direto.stderr.trim().slice(-200)}`);
 
-    // 5. O servidor MCP que o Claude usa na máquina, instalado pelo instalador de verdade.
-    const inst = await installNavegador(host, (l) => { log.push(`instalar: ${l}`); });
-    if (!inst.ok) return fim(false, "instalar", `o instalador do Navegador falhou: ${inst.log.slice(-3).join(" | ")}`);
+    // 5. O servidor MCP que o Claude usa na máquina, instalado pelo instalador de verdade. A máquina da prova não tem
+    // o backend, que é quem leva o node: ele entra antes pelo apt (o instalador do Navegador o exige).
     const node = await runSsh(host, `command -v node >/dev/null 2>&1 || { sudo -n apt-get update -qq >/dev/null 2>&1; sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nodejs >/dev/null 2>&1; }\nnode --version\n`, 5 * 60_000);
     log.push(`node na máquina: ${node.stdout.trim() || `não instalou (${node.stderr.trim().slice(-160)})`}`);
     if (!/^v\d+/.test(node.stdout.trim())) return fim(false, "node", "a máquina ficou sem node para rodar o navegador-mcp.mjs");
+    const inst = await installNavegador(host, (l) => { log.push(`instalar: ${l}`); });
+    if (!inst.ok) return fim(false, "instalar", `o instalador do Navegador falhou: ${inst.log.slice(-3).join(" | ")}`);
     const mcp = (): Promise<{ code: number | null; stdout: string; stderr: string }> => runSsh(host, `( printf '%s\\n' '${CHAMADA_ABAS}'; sleep 8 ) | node "$HOME/.local/share/meu-bot/navegador-mcp.mjs" --port ${remota}\n`, 60_000);
     const comSenha = await mcp();
     log.push(`navegador-mcp.mjs, com a senha na máquina: ${comSenha.stdout.trim().replace(/\s+/g, " ").slice(0, 200)}`);
