@@ -12,7 +12,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { installChromeWebStore, installExtension, uninstallExtension } from "electron-chrome-web-store";
 import { log, onReverseState, reversePort, setReverseWanted } from "../maquina/tunnel";
-import { navSocketPath, startNavApi, stopNavApi } from "./nav-api";
+import { navSenha, startNavApi, stopNavApi } from "./nav-api";
+import { ROTA_VIVO } from "./porta-do-agente-core";
+import { entregarSenha, recolherSenha } from "./porta-do-agente";
 import { addNavFavorito, isNavAgentHost, navEspacos, navFavoritos, removeNavFavorito, setNavAgentHost, setNavEspacos } from "../app/settings";
 import type { BrowserAgentState, DonoInfo } from "../../shared/ipc";
 import { esquecerAba, pedirPermissao, permissaoJaDada } from "./nav-permissoes";
@@ -381,6 +383,7 @@ function agentStop(host: string): void {
   agentOn.delete(host);
   setReverseWanted(host, null);
   stopNavApi(host);
+  esquecerSenha(host);
   tellAgent(host, { on: false, state: "down", port: null });
 }
 
@@ -392,24 +395,53 @@ const tellAgent = (host: string, st: BrowserAgentState): void => {
   agentState.set(host, st);
   for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed() && windowHosts.get(win.id) === host) win.webContents.send("browser:agent", st);
 };
-onReverseState((host, chave, state, port) => {
-  if (chave !== "nav") return; // o -R do Gmail (gmail-api.ts) tem o próprio aviso
+/**
+ * Onde o serviço escuta numa porta local (Windows), a máquina só é atendida com a senha da sessão: a porta do túnel
+ * só vale (para a janela, para o backend e para o arquivo da porta) depois de a senha estar gravada na máquina.
+ */
+const senhaEntregue = new Map<string, number>();
+function esquecerSenha(host: string): void {
+  const porta = senhaEntregue.get(host);
+  if (porta === undefined) return;
+  senhaEntregue.delete(host);
+  void recolherSenha(host, "navegador", porta);
+}
+async function reversoDoNavegador(host: string, state: "up" | "down" | "connecting", port: number | null): Promise<void> {
+  const senha = navSenha(host);
+  if (senha !== null && state === "up" && port !== null) {
+    if (agentOn.has(host)) tellAgent(host, { on: true, state: "connecting", port: null });
+    // Porta nova: a senha da anterior sai da máquina. Na mesma porta o arquivo é só regravado (apagar em paralelo podia chegar depois).
+    if (senhaEntregue.get(host) !== port) esquecerSenha(host); else senhaEntregue.delete(host);
+    const ok = await entregarSenha(host, "navegador", port, senha);
+    // O túnel pode ter caído (ou o agente, sido desligado) enquanto a senha viajava: vale o estado de agora.
+    if (!agentOn.has(host) || reversePort(host) !== port || navSenha(host) !== senha) { if (ok) void recolherSenha(host, "navegador", port); return; }
+    if (!ok) { log(`[navegador ${host}] sem a senha da sessão na máquina, o agente não usa o Navegador`); tellAgent(host, { on: true, state: "down", port: null }); return; }
+    senhaEntregue.set(host, port);
+  } else if (state !== "connecting") esquecerSenha(host);
   if (agentOn.has(host)) tellAgent(host, { on: true, state, port });
   // O agente do WhatsApp (OpenClaw, 24 h) acha o túnel por este arquivo na máquina (navegador-mcp.mjs --port-file).
   if (state !== "connecting") void gravarPortaNavegador(host, state === "up" ? port : null);
+}
+onReverseState((host, chave, state, port) => {
+  if (chave !== "nav") return; // o -R do Gmail (gmail-api.ts) tem o próprio aviso
+  void reversoDoNavegador(host, state, port);
 });
 export function browserAgent(host: string, on: boolean): void {
   setNavAgentHost(host, on);
   if (on) {
     agentOn.add(host);
     tellAgent(host, { on: true, state: "connecting", port: null });
-    void startNavApi(host).then((sock) => setReverseWanted(host, sock)).catch((e: unknown) => { log(`[navegador ${host}] serviço do agente não subiu: ${e instanceof Error ? e.message : String(e)}`); tellAgent(host, { on: true, state: "down", port: null }); });
+    // Socket Unix: a sonda de sempre (/abas). Porta local (Windows): a rota de vida, que responde sem a senha.
+    void startNavApi(host).then((alvo) => setReverseWanted(host, alvo, typeof alvo === "string" ? {} : { sonda: { tipo: "http", rota: ROTA_VIVO } })).catch((e: unknown) => { log(`[navegador ${host}] serviço do agente não subiu: ${e instanceof Error ? e.message : String(e)}`); tellAgent(host, { on: true, state: "down", port: null }); });
   } else agentStop(host);
 }
 export const browserAgentInfo = (host: string): BrowserAgentState => agentState.get(host) ?? { on: false, state: "down", port: null };
 /** Porta remota a mandar ao backend neste turno (só com o agente ligado e o -R de pé). */
-export const browserAgentPort = (host: string): number | null => (agentOn.has(host) ? reversePort(host) : null);
-export const browserSocketPath = navSocketPath;
+export const browserAgentPort = (host: string): number | null => {
+  if (!agentOn.has(host)) return null;
+  const porta = reversePort(host);
+  return navSenha(host) === null || (porta !== null && senhaEntregue.get(host) === porta) ? porta : null;
+};
 
 /** Aba ativa de cada host (o renderer avisa): as ações do agente sem `aba` caem nela. */
 const activeByHost = new Map<string, number>();

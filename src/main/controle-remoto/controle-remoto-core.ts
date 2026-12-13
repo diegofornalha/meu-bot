@@ -163,7 +163,7 @@ export function motivoDaFalta(nome: string, app: AppDoControle): string | null {
   const c = app.caps;
   if (nome.startsWith("nav_")) {
     if (!temNavegadorNoApp(c)) return "este app não tem o Navegador";
-    return c.agenteNavegador ? null : "o Navegador deste app ainda não aceita o controle externo no Windows";
+    return c.agenteNavegador ? null : "o Navegador deste app não está aberto ao agente neste computador";
   }
   if (DE_TERMINAL.includes(nome)) return umaPaginaSo(c) ? "este app é de uma página só: não tem terminal nem tela dividida" : null;
   if (DE_CONVERSA.includes(nome)) {

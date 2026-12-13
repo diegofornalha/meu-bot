@@ -34,7 +34,13 @@ export const fumacaTelaPedida = (env: Record<string, string | undefined>): boole
  * deixa na pasta uma foto da tela com o ícone na mesa.
  */
 export const fumacaAtalhosPedida = (env: Record<string, string | undefined>): string | null => { const v = (env.MEU_BOT_FUMACA_ATALHOS ?? "").trim(); return v === "" ? null : v; };
-export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) || fumacaTelaPedida(env) || fumacaPontePedida(env) !== null ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
+/**
+ * `MEU_BOT_FUMACA_NAVEGADOR=1`: a fumaça também prova o Navegador do agente no Windows (navegador/nav-prova.ts): o
+ * serviço numa porta local com a senha da sessão, o túnel de volta até o "Este Windows" e o `navegador-mcp.mjs` de lá.
+ * Tem o prazo do preparo do WSL.
+ */
+export const fumacaNavegadorPedida = (env: Record<string, string | undefined>): boolean => (env.MEU_BOT_FUMACA_NAVEGADOR ?? "").trim() === "1";
+export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) || fumacaTelaPedida(env) || fumacaNavegadorPedida(env) || fumacaPontePedida(env) !== null ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
 
 /** O que o preparo do "Este Windows" deixou no relatório (MEU_BOT_FUMACA_WSL). */
 export interface WslNaFumaca { ok: boolean; estado: string; alias: string; erro: string | null; log: string[]; ms: number }

@@ -4,7 +4,7 @@
  * compõe: registerIpc, initPicker e o que depende da variante (caps()).
  */
 import { ligarDepuracao } from "./app/depuracao";
-import { aoConcluirFumaca, falharFumaca, fumacaAtalhosLigada, fumacaLigada, fumacaMolduraLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
+import { aoConcluirFumaca, falharFumaca, fumacaAtalhosLigada, fumacaLigada, fumacaMolduraLigada, fumacaNavegadorLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
 import { provaDaTela } from "./maquina/tela-prova";
 import { provaDosAtalhos } from "./app/shortcuts-prova";
 import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron";
@@ -13,6 +13,7 @@ import { LOCAL_HOST } from "./maquina/localBackend";
 import { ponteArranque, ponteEncerrar } from "./ponte-local/ponte";
 import { ligarMoldura } from "./app/moldura";
 import { provaDaMoldura } from "./app/moldura-prova";
+import { provaDoNavegador } from "./navegador/nav-prova";
 import { encerrarSuporteRemoto, ligarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
 import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
@@ -127,6 +128,8 @@ app.whenReady().then(() => {
   if (fumacaSuporteLigada()) segurarFumacaWsl(provaDoSuporte());
   // Computador: a fumaça com MEU_BOT_FUMACA_TELA=1 instala a tela no "Este Windows", liga e abre o noVNC pelo forward.
   if (fumacaTelaLigada()) segurarFumacaWsl(provaDaTela());
+  // Navegador do agente: a fumaça com MEU_BOT_FUMACA_NAVEGADOR=1 prova a porta com senha, o túnel de volta e o MCP da máquina.
+  if (fumacaNavegadorLigada()) segurarFumacaWsl(provaDoNavegador());
   // Atalhos na mesa: a fumaça com MEU_BOT_FUMACA_ATALHOS=<pasta> cria, abre e remove os atalhos da Área de Trabalho.
   const pastaDosAtalhos = fumacaAtalhosLigada();
   if (pastaDosAtalhos !== null) segurarFumacaWsl(provaDosAtalhos(pastaDosAtalhos));

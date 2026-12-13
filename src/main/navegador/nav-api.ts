@@ -11,6 +11,10 @@
  * · /favoritos · POST /favoritar {url, titulo?} · POST /desfavoritar {id?|url?}  (barra de favoritos da máquina)
  * · POST /fechar {aba?}  (só aba da própria conversa; as abas da pessoa no mesmo site recarregam sem cache)
  * Quem pede vem no cabeçalho `X-Meu-Bot-Dono` (nav-donos-core.ts): cada conversa trabalha nas próprias abas.
+ *
+ * No Windows não há socket Unix: o serviço escuta numa porta de 127.0.0.1 com uma senha por sessão, que o app entrega
+ * à máquina num arquivo 0600 (porta-do-agente-core.ts). O controle externo (MCP) do próprio app não passa pela rede:
+ * chama `navAtender` no mesmo processo, nas duas plataformas.
  */
 import { controlDir } from "../app/control-dir";
 import http from "node:http";
@@ -22,34 +26,53 @@ import { browserActiveWcId, browserAsk, browserDonos, browserConsole, browserExt
 import { log } from "../maquina/tunnel";
 import { registrarAcao } from "../app/depuracao";
 import { alvoDeClique, alvoDeDigitacao, apertar, clicarScript, codigoDaTecla, DESMARCAR_SCRIPT, focarScript, MARCAR_SCRIPT, READ_SCRIPT } from "./nav-scripts";
+import type { AlvoReverso } from "../maquina/tunel-reverso-core";
+import { entradaDoServico, novaSenha } from "./porta-do-agente-core";
+import { escutarEmPortaLocal, servicoPorPorta } from "./porta-do-agente";
 
 const sanit = (h: string): string => h.replace(/[^A-Za-z0-9_-]/g, "_");
 export const navSocketPath = (host: string): string => path.join(controlDir(), `nav-${sanit(host)}.sock`);
 
-const servers = new Map<string, http.Server>();
-/** Sobe o serviço desta máquina (uma vez); devolve o caminho do socket que o -R vai encaminhar. */
-export async function startNavApi(host: string): Promise<string> {
-  const sock = navSocketPath(host);
-  if (servers.has(host)) return sock;
-  try { fs.unlinkSync(sock); } catch { /* não existia */ }
-  const server = http.createServer((req, res) => { void handle(host, req, res); });
+/** O serviço de uma máquina: num socket Unix (`senha` null) ou, no Windows, numa porta local com a senha da sessão. */
+interface Servico { server: http.Server; alvo: AlvoReverso; senha: string | null }
+const servers = new Map<string, Servico>();
+/** Sobe o serviço desta máquina (uma vez); devolve para onde o -R vai encaminhar: o socket, ou a porta local no Windows. */
+export async function startNavApi(host: string): Promise<AlvoReverso> {
+  const ja = servers.get(host);
+  if (ja !== undefined) return ja.alvo;
+  const porPorta = servicoPorPorta();
+  const senha = porPorta ? novaSenha() : null;
+  const server = http.createServer((req, res) => { void handle(host, senha, req, res); });
   // Pedido malformado (o Node recusa antes do handler): fica no log e volta com o motivo, nunca um 400 mudo.
   server.on("clientError", (err: NodeJS.ErrnoException, socket) => {
     log(`[navegador ${host}] pedido malformado: ${err.code ?? err.message}`);
     const body = JSON.stringify({ erro: `pedido malformado (${err.code ?? "erro"}); tente de novo` });
     if (socket.writable) socket.end(`HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
   });
-  await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(sock, () => { server.off("error", reject); resolve(); }); });
-  fs.chmodSync(sock, 0o600);
-  servers.set(host, server);
-  log(`[navegador ${host}] ações do agente em ${sock}`);
-  return sock;
+  let alvo: AlvoReverso;
+  if (porPorta) {
+    alvo = { porta: await escutarEmPortaLocal(server) };
+    log(`[navegador ${host}] ações do agente em 127.0.0.1:${alvo.porta} (com a senha da sessão)`);
+  } else {
+    const sock = navSocketPath(host);
+    try { fs.unlinkSync(sock); } catch { /* não existia */ }
+    await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(sock, () => { server.off("error", reject); resolve(); }); });
+    fs.chmodSync(sock, 0o600);
+    alvo = sock;
+    log(`[navegador ${host}] ações do agente em ${sock}`);
+  }
+  servers.set(host, { server, alvo, senha });
+  return alvo;
 }
 export function stopNavApi(host: string): void {
   const s = servers.get(host); if (s === undefined) return;
-  servers.delete(host); s.close();
-  try { fs.unlinkSync(navSocketPath(host)); } catch { /* ok */ }
+  servers.delete(host); s.server.close();
+  if (typeof s.alvo === "string") { try { fs.unlinkSync(s.alvo); } catch { /* ok */ } }
 }
+/** O serviço desta máquina está de pé? (a aba Navegador aberta e o 🤖 ligado) */
+export const navAberto = (host: string): boolean => servers.has(host);
+/** A senha da sessão do serviço (só onde ele escuta numa porta local; null no socket Unix e com o serviço parado). */
+export const navSenha = (host: string): string | null => servers.get(host)?.senha ?? null;
 
 /** O ponto medido na página ganha o id da aba (a janela acha o webview por ele); o resto da conferência é do depuracao-core. */
 const comAba = (p: unknown, aba: number): unknown => (p !== null && typeof p === "object" ? { ...(p as object), aba } : null);
@@ -215,25 +238,42 @@ async function act(host: string, route: string, b: Req, dono: Dono | null): Prom
 }
 
 const vistos = new Set<string>();
-async function handle(host: string, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-  const route = (req.url ?? "/").split("?")[0] ?? "/";
-  const send = (code: number, body: unknown): void => { const s = JSON.stringify(body); res.writeHead(code, { "Content-Type": "application/json; charset=UTF-8", "Content-Length": Buffer.byteLength(s) }); res.end(s); };
-  let body: Req = {};
-  if (req.method === "POST") {
-    const chunks: Buffer[] = []; for await (const c of req) chunks.push(c as Buffer);
-    try { body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as Req; } catch { return send(400, { erro: "JSON inválido" }); }
-  }
-  const dono = parseDono(req.headers["x-meu-bot-dono"]) ?? DONO_SEM_IDENTIDADE;
+/**
+ * Uma ação, com o registro de sempre (log, faixa de depuração). Serve o pedido que chega da máquina (`handle`) e o do
+ * controle externo do próprio app (`navAtender`), que não precisa de rede para falar com o mesmo processo.
+ */
+async function atender(host: string, route: string, body: Req, dono: Dono | null): Promise<{ status: number; corpo: unknown }> {
   // Primeira vez de cada conversa: registra quem é (no WhatsApp mostra se veio a chave da sessão ou um id por processo).
   if (dono !== null && !vistos.has(dono.id)) { vistos.add(dono.id); log(`[navegador ${host}] conversa nova usando o Navegador: ${dono.origem} · ${dono.id} · ${dono.rotulo}`); }
   const t0 = Date.now();
   // O `ponto` (onde a ação aconteceu) e as `marcas` (onde está cada elemento lido) são só para a faixa de depuração.
-  try { const r = await act(host, route, body, dono); send(200, semDepuracao(r)); registrarAcao({ origem: "navegador", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: r }); }
+  try { const r = await act(host, route, body, dono); registrarAcao({ origem: "navegador", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: r }); return { status: 200, corpo: semDepuracao(r) }; }
   catch (e) {
     const st = (e as { status?: number }).status ?? 400;
     const msg = (e instanceof Error ? e.message : String(e)) || "a ação falhou sem mensagem (a aba pode ter mudado); chame 'abas' e tente de novo";
     log(`[navegador ${host}] ${route}${dono !== null ? ` (${dono.origem}: ${dono.id})` : ""} → ${st}: ${msg.slice(0, 200)}`);
     registrarAcao({ origem: "navegador", dono, rota: route, corpo: body as Record<string, unknown>, t0, erro: msg });
-    send(st, { erro: msg });
+    return { status: st, corpo: { erro: msg } };
   }
+}
+/** O Navegador desta máquina para quem já está dentro do app (o controle externo): a mesma ação, sem socket nem porta. */
+export async function navAtender(host: string, rota: string, corpo: Record<string, unknown> | undefined, dono: Dono): Promise<{ status: number; corpo: unknown }> {
+  if (!servers.has(host)) return { status: 503, corpo: { erro: "esse serviço do app não está de pé (abra a aba correspondente)" } };
+  // O dono passa pela mesma limpeza do cabeçalho `X-Meu-Bot-Dono` (id e rótulo conferidos).
+  return atender(host, `/${rota}`, (corpo ?? {}) as Req, parseDono(Buffer.from(JSON.stringify(dono), "utf8").toString("base64")) ?? DONO_SEM_IDENTIDADE);
+}
+async function handle(host: string, senha: string | null, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const route = (req.url ?? "/").split("?")[0] ?? "/";
+  const send = (code: number, body: unknown): void => { const s = JSON.stringify(body); res.writeHead(code, { "Content-Type": "application/json; charset=UTF-8", "Content-Length": Buffer.byteLength(s) }); res.end(s); };
+  // Na porta local (Windows): só entra quem traz a senha da sessão; a sonda do túnel tem a rota dela.
+  const entrada = entradaDoServico(req, senha);
+  if (entrada.tipo === "vivo") return send(200, { ok: true });
+  if (entrada.tipo === "recusa") { req.resume(); log(`[navegador ${host}] ${route} recusado na porta local: ${entrada.status}`); return send(entrada.status, { erro: entrada.erro }); }
+  let body: Req = {};
+  if (req.method === "POST") {
+    const chunks: Buffer[] = []; for await (const c of req) chunks.push(c as Buffer);
+    try { body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as Req; } catch { return send(400, { erro: "JSON inválido" }); }
+  }
+  const r = await atender(host, route, body, parseDono(req.headers["x-meu-bot-dono"]) ?? DONO_SEM_IDENTIDADE);
+  send(r.status, r.corpo);
 }

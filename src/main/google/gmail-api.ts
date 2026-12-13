@@ -5,6 +5,9 @@
  * de browser.ts, com uma diferença: não depende de janela aberta. A chave é **ligada por padrão** (31 out): com a conta
  * conectada e o Pro na máquina, sobe sozinha quando o túnel fica pronto, e para quando a conta é desconectada; o app
  * lembra só as máquinas em que a pessoa desligou (`gmailAgentDesligados`).
+ *
+ * No Windows não há socket Unix: o serviço escuta numa porta de 127.0.0.1 com uma senha por sessão, que o app entrega
+ * à máquina num arquivo 0600 (navegador/porta-do-agente-core.ts), como o Navegador do agente.
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -17,6 +20,9 @@ import { assertAcesso } from "../licenca/acesso";
 import { caps } from "../app/variant";
 import { log, onReverseState, onTunnelState, reversePort, setReverseWanted } from "../maquina/tunnel";
 import { DONO_SEM_IDENTIDADE, parseDono, type Dono } from "../navegador/nav-donos-core";
+import type { AlvoReverso } from "../maquina/tunel-reverso-core";
+import { entradaDoServico, novaSenha, ROTA_VIVO } from "../navegador/porta-do-agente-core";
+import { entregarSenha, escutarEmPortaLocal, recolherSenha, servicoPorPorta } from "../navegador/porta-do-agente";
 import type { GmailAgenteState } from "../../shared/ipc";
 import { gmailApagar, gmailLer, gmailListar, gmailRestaurar } from "./apis";
 import { contaStatus } from "./conta-google";
@@ -28,29 +34,42 @@ const SONDA = "/status";
 const sanit = (h: string): string => h.replace(/[^A-Za-z0-9_-]/g, "_");
 export const gmailSocketPath = (host: string): string => path.join(controlDir(), `gmail-${sanit(host)}.sock`);
 
-const servers = new Map<string, http.Server>();
-/** Sobe o serviço desta máquina (uma vez); devolve o caminho do socket que o -R vai encaminhar. */
-export async function startGmailApi(host: string): Promise<string> {
-  const sock = gmailSocketPath(host);
-  if (servers.has(host)) return sock;
-  try { fs.unlinkSync(sock); } catch { /* não existia */ }
-  const server = http.createServer((req, res) => { void handle(host, req, res); });
+/** O serviço de uma máquina: num socket Unix (`senha` null) ou, no Windows, numa porta local com a senha da sessão. */
+interface Servico { server: http.Server; alvo: AlvoReverso; senha: string | null }
+const servers = new Map<string, Servico>();
+/** Sobe o serviço desta máquina (uma vez); devolve para onde o -R vai encaminhar: o socket, ou a porta local no Windows. */
+export async function startGmailApi(host: string): Promise<AlvoReverso> {
+  const ja = servers.get(host);
+  if (ja !== undefined) return ja.alvo;
+  const porPorta = servicoPorPorta();
+  const senha = porPorta ? novaSenha() : null;
+  const server = http.createServer((req, res) => { void handle(host, senha, req, res); });
   server.on("clientError", (err: NodeJS.ErrnoException, socket) => {
     log(`[gmail ${host}] pedido malformado: ${err.code ?? err.message}`);
     const body = JSON.stringify({ erro: `pedido malformado (${err.code ?? "erro"}); tente de novo` });
     if (socket.writable) socket.end(`HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
   });
-  await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(sock, () => { server.off("error", reject); resolve(); }); });
-  fs.chmodSync(sock, 0o600);
-  servers.set(host, server);
-  log(`[gmail ${host}] ações do agente em ${sock}`);
-  return sock;
+  let alvo: AlvoReverso;
+  if (porPorta) {
+    alvo = { porta: await escutarEmPortaLocal(server) };
+    log(`[gmail ${host}] ações do agente em 127.0.0.1:${alvo.porta} (com a senha da sessão)`);
+  } else {
+    const sock = gmailSocketPath(host);
+    try { fs.unlinkSync(sock); } catch { /* não existia */ }
+    await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(sock, () => { server.off("error", reject); resolve(); }); });
+    fs.chmodSync(sock, 0o600);
+    alvo = sock;
+    log(`[gmail ${host}] ações do agente em ${sock}`);
+  }
+  servers.set(host, { server, alvo, senha });
+  return alvo;
 }
 export function stopGmailApi(host: string): void {
   const s = servers.get(host); if (s === undefined) return;
-  servers.delete(host); s.close();
-  try { fs.unlinkSync(gmailSocketPath(host)); } catch { /* ok */ }
+  servers.delete(host); s.server.close();
+  if (typeof s.alvo === "string") { try { fs.unlinkSync(s.alvo); } catch { /* ok */ } }
 }
+const senhaDe = (host: string): string | null => servers.get(host)?.senha ?? null;
 
 type Req = Record<string, unknown>;
 const erro = (msg: string, status: number): Error => Object.assign(new Error(msg), { status });
@@ -72,9 +91,13 @@ async function act(host: string, route: string, b: Req, dono: Dono): Promise<unk
 }
 
 const vistos = new Set<string>();
-async function handle(host: string, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+async function handle(host: string, senha: string | null, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   const route = (req.url ?? "/").split("?")[0] ?? "/";
   const send = (code: number, body: unknown): void => { const s = JSON.stringify(body); res.writeHead(code, { "Content-Type": "application/json; charset=UTF-8", "Content-Length": Buffer.byteLength(s) }); res.end(s); };
+  // Na porta local (Windows): só entra quem traz a senha da sessão; a sonda do túnel tem a rota dela.
+  const entrada = entradaDoServico(req, senha);
+  if (entrada.tipo === "vivo") return send(200, { ok: true });
+  if (entrada.tipo === "recusa") { req.resume(); log(`[gmail ${host}] ${route} recusado na porta local: ${entrada.status}`); return send(entrada.status, { erro: entrada.erro }); }
   let body: Req = {};
   if (req.method === "POST") {
     const chunks: Buffer[] = []; for await (const c of req) chunks.push(c as Buffer);
@@ -102,12 +125,32 @@ async function handle(host: string, req: http.IncomingMessage, res: http.ServerR
 const agentOn = new Set<string>();
 const agentState = new Map<string, GmailAgenteState>();
 const tell = (host: string, st: GmailAgenteState): void => { agentState.set(host, st); sendToHost(host, "gmail:agent", st); };
-onReverseState((host, chave, state, port) => { if (chave === CHAVE && agentOn.has(host)) tell(host, { on: true, state, port }); });
+/** Na porta local (Windows) a porta do túnel só vale depois de a senha da sessão estar gravada na máquina (como em browser.ts). */
+const senhaEntregue = new Map<string, number>();
+function esquecerSenha(host: string): void {
+  const porta = senhaEntregue.get(host);
+  if (porta === undefined) return;
+  senhaEntregue.delete(host);
+  void recolherSenha(host, "gmail", porta);
+}
+async function reversoDoGmail(host: string, state: "up" | "down" | "connecting", port: number | null): Promise<void> {
+  const senha = senhaDe(host);
+  if (senha !== null && state === "up" && port !== null) {
+    if (agentOn.has(host)) tell(host, { on: true, state: "connecting", port: null });
+    if (senhaEntregue.get(host) !== port) esquecerSenha(host); else senhaEntregue.delete(host);
+    const ok = await entregarSenha(host, "gmail", port, senha);
+    if (!agentOn.has(host) || reversePort(host, CHAVE) !== port || senhaDe(host) !== senha) { if (ok) void recolherSenha(host, "gmail", port); return; }
+    if (!ok) { log(`[gmail ${host}] sem a senha da sessão na máquina, o agente não usa o Gmail`); tell(host, { on: true, state: "down", port: null }); return; }
+    senhaEntregue.set(host, port);
+  } else if (state !== "connecting") esquecerSenha(host);
+  if (agentOn.has(host)) tell(host, { on: true, state, port });
+}
+onReverseState((host, chave, state, port) => { if (chave === CHAVE) void reversoDoGmail(host, state, port); });
 function ligar(host: string): void {
   if (agentOn.has(host)) return;
   agentOn.add(host);
   tell(host, { on: true, state: "connecting", port: null });
-  void startGmailApi(host).then((sock) => setReverseWanted(host, sock, { chave: CHAVE, sonda: SONDA })).catch((e: unknown) => { log(`[gmail ${host}] serviço do agente não subiu: ${e instanceof Error ? e.message : String(e)}`); tell(host, { on: true, state: "down", port: null }); });
+  void startGmailApi(host).then((alvo) => setReverseWanted(host, alvo, { chave: CHAVE, sonda: typeof alvo === "string" ? SONDA : { tipo: "http", rota: ROTA_VIVO } })).catch((e: unknown) => { log(`[gmail ${host}] serviço do agente não subiu: ${e instanceof Error ? e.message : String(e)}`); tell(host, { on: true, state: "down", port: null }); });
 }
 /** Desliga o socket e o -R sem mexer na escolha lembrada (a conta desconectou, a máquina saiu). */
 export function gmailAgenteParar(host: string): void {
@@ -115,6 +158,7 @@ export function gmailAgenteParar(host: string): void {
   agentOn.delete(host);
   setReverseWanted(host, null, { chave: CHAVE });
   stopGmailApi(host);
+  esquecerSenha(host);
   tell(host, { on: false, state: "down", port: null });
 }
 /** A chave da página: liga (e lembra) ou desliga (e esquece). */
@@ -125,7 +169,11 @@ export function gmailAgente(host: string, on: boolean): GmailAgenteState {
 }
 export const gmailAgenteInfo = (host: string): GmailAgenteState => agentState.get(host) ?? { on: isGmailAgentHost(host), state: "down", port: null };
 /** Porta remota a mandar ao backend neste turno (só com a chave ligada e o -R de pé). */
-export const gmailAgentePort = (host: string): number | null => (agentOn.has(host) ? reversePort(host, CHAVE) : null);
+export const gmailAgentePort = (host: string): number | null => {
+  if (!agentOn.has(host)) return null;
+  const porta = reversePort(host, CHAVE);
+  return senhaDe(host) === null || (porta !== null && senhaEntregue.get(host) === porta) ? porta : null;
+};
 /** Religa sozinho: chave lembrada + conta conectada. A página chama ao abrir; o túnel chama ao ficar pronto. */
 export async function gmailAgenteReligar(host: string): Promise<void> {
   if (!caps().agenteNavegador || !isGmailAgentHost(host) || agentOn.has(host) || !contaStatus(host).conectado) return;

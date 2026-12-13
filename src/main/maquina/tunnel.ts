@@ -533,6 +533,14 @@ function startReverse(h: HostTunnel, chave: string, q: ReverseWanted, restarts: 
     })().catch((e: unknown) => reject(e instanceof Error ? e : new Error(String(e))));
   });
 }
+/**
+ * Um `-R` avulso, para a prova do runner (nav-prova.ts): o mesmo `startReverse` do app (porta livre na máquina, o
+ * `ssh -R` e a sonda pelo caminho inteiro), sem depender do túnel do backend, que a máquina da prova não tem.
+ */
+export async function abrirReversoDeProva(host: string, alvo: AlvoReverso, sonda: SondaReversa): Promise<{ porta: number; fechar: () => void }> {
+  const rev = await startReverse(entry(host), "prova", pedidoReverso(alvo, sonda), 0);
+  return { porta: rev.remotePort, fechar: () => { rev.child.kill(); } };
+}
 function onReverseExit(h: HostTunnel, rev: Reverse, code: number | null): void {
   const live = h.live;
   const { chave } = rev;
