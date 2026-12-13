@@ -5,7 +5,7 @@
  * ~/.ssh/config, com instalar o backend, sincronizar o ~/.ssh/config, renomear e remover; no meu-bot-admin
  * (admin/picker-source.ts) a lista são as pessoas do suporte. Os handlers comuns ficam em initPicker.
  */
-import { molduraDaJanela } from "../app/moldura-core";
+import { molduraDoApp, registrarMoldura } from "../app/moldura";
 import { caps } from "../app/variant";
 import { anunciaTesteDoPro } from "../app/variant-core";
 import { modoGratisLocal } from "../agente/ollamaLocal";
@@ -309,7 +309,7 @@ function initPayload(): PickerInit {
     shortcuts: caps().atalhosMesa ? hosts.filter(hasShortcut).map((h) => ({ host: h, emoji: shortcutEmoji(h) })) : [],
     pods: hosts.filter(isPodHost),
     reliefShortcuts: caps().atalhosMesa ? hosts.filter(hasReliefShortcut) : [],
-    caps: { atalhosMesa: caps().atalhosMesa, semaforoNaBarra: caps().semaforoNaBarra },
+    caps: { atalhosMesa: caps().atalhosMesa, semaforoNaBarra: caps().semaforoNaBarra, botoesNaBarra: caps().botoesNaBarra },
     testeDoPro: anunciaTesteDoPro(caps()),
     wsl: aliasWsl(),
     openDirect: getOpenDirect(),
@@ -655,13 +655,14 @@ export function showPicker(opts: { error?: string; preselect?: string } = {}): v
     ...posicaoNoCanto(area, LARGURA_PADRAO_JANELA),
     minWidth: 460, minHeight: 420, resizable: true,
     title: current().title,
-    ...molduraDaJanela(caps().semaforoNaBarra),
+    ...molduraDoApp(),
     backgroundColor: backgroundColor(),
     webPreferences: {
       preload: path.join(__dirname, "..", "..", "preload", "picker-preload.js"),
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false,
     },
   });
+  registrarMoldura(win);
   // Zoom isolado em 100%: o zoom da janela principal (Cmd+=) não vaza para esta janela de tamanho fixo.
   win.webContents.setZoomMode("isolated"); win.webContents.setZoomLevel(0);
   pickerWin = win;

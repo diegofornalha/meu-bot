@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const { temTeclaDoApp, ehDoShell, rotuloTeclas, dicaTeclas } = await import("../../dist/renderer/lib/teclas-core.js");
 const { ATALHOS } = await import("../../dist/renderer/lib/busca-core.js");
-const { molduraDaJanela } = createRequire(import.meta.url)("../../dist/main/app/moldura-core.js");
+const { molduraDaJanela, botoesDaJanela, alturaDosBotoes, ALTURA_DA_BARRA } = createRequire(import.meta.url)("../../dist/main/app/moldura-core.js");
 
 const ev = (o = {}) => ({ metaKey: false, ctrlKey: false, shiftKey: false, ...o });
 
@@ -37,7 +37,16 @@ test("rótulos: com a ⌘ ficam como estão; sem ela, toda a folha de atalhos sa
   assert.equal(dicaTeclas("Terminal (Cmd+J; Option+clique ou Cmd+Shift+J abre mais um)", false), "Terminal (Ctrl+J; Alt+clique ou Ctrl+Shift+J abre mais um)");
 });
 
-test("moldura: semáforos por cima da barra no macOS; fora dele, a moldura do sistema com o menu recolhido", () => {
+test("moldura: semáforos por cima da barra no macOS; no Windows, os botões da janela por cima dela; nos outros, a moldura do sistema com o menu recolhido", () => {
   assert.deepEqual(molduraDaJanela(true), { titleBarStyle: "hiddenInset" });
   assert.deepEqual(molduraDaJanela(false), { autoHideMenuBar: true });
+  // Windows: a barra de título some e os botões ficam por cima da barra do app, sem fundo, com os sinais na cor do texto do tema.
+  const claro = botoesDaJanela(false), escuro = botoesDaJanela(true);
+  assert.deepEqual(molduraDaJanela(false, claro), { titleBarStyle: "hidden", titleBarOverlay: { color: "#00000000", symbolColor: "#1c1f23", height: 40 }, autoHideMenuBar: true });
+  assert.deepEqual(escuro, { color: "#00000000", symbolColor: "#e8eaed", height: ALTURA_DA_BARRA });
+  // No macOS os semáforos vencem, mesmo que alguém passe os botões.
+  assert.deepEqual(molduraDaJanela(true, claro), { titleBarStyle: "hiddenInset" });
+  // A altura acompanha a faixa do topo (barra recolhida, zoom), inteira e dentro do razoável.
+  assert.deepEqual([30, 39.6, 52.4, 3, 400, NaN].map(alturaDosBotoes), [30, 40, 52, 24, 96, 40]);
+  assert.equal(botoesDaJanela(true, 30).height, 30);
 });

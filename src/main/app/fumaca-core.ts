@@ -21,6 +21,8 @@ export const fumacaWslPedida = (env: Record<string, string | undefined>): boolea
 export const fumacaPontePedida = (env: Record<string, string | undefined>): string | null => { const v = (env.MEU_BOT_FUMACA_PONTE ?? "").trim(); return v === "" ? null : v; };
 /** `MEU_BOT_FUMACA_SUPORTE=1`: a fumaça também prova o "Permitir suporte" (suporte-remoto.ts › provaDoSuporte). */
 export const fumacaSuportePedida = (env: Record<string, string | undefined>): boolean => (env.MEU_BOT_FUMACA_SUPORTE ?? "").trim() === "1";
+/** `MEU_BOT_FUMACA_MOLDURA=<pasta>`: a fumaça também prova a moldura do Windows (moldura-prova.ts) e deixa as fotos da tela nessa pasta. */
+export const fumacaMolduraPedida = (env: Record<string, string | undefined>): string | null => { const v = (env.MEU_BOT_FUMACA_MOLDURA ?? "").trim(); return v === "" ? null : v; };
 export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) || fumacaPontePedida(env) !== null ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
 
 /** O que o preparo do "Este Windows" deixou no relatório (MEU_BOT_FUMACA_WSL). */
