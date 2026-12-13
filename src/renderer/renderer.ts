@@ -2132,18 +2132,11 @@ void (async () => {
   $<HTMLElement>("mcp-group").hidden = !caps.controleRemoto;
   // Fora do macOS: a barra não guarda a folga dos semáforos, e os atalhos escritos na tela dizem Ctrl em vez de ⌘.
   document.body.classList.toggle("sem-semaforo", !caps.semaforoNaBarra);
-<<<<<<< HEAD
   document.body.classList.toggle("botoes-na-barra", caps.botoesNaBarra);
   if (caps.botoesNaBarra) ligarBotoesNaBarra();
-  if (!caps.teclaCmd) {
-    usarTeclaCmd(false);
-    for (const e of document.querySelectorAll<HTMLElement>("[title]")) e.title = dicaTeclas(e.title, false);
-  }
-=======
   // Os textos fixos da página foram escritos para o macOS: aqui passam a dizer a tecla e o computador desta janela.
   usarTeclaCmd(caps.teclaCmd);
   textosDaPagina();
->>>>>>> origin/main
   if (caps.supportAdmin) sidebarArchived.parentElement?.setAttribute("title", "Mostrar também as conversas arquivadas e, no WhatsApp, as que a pessoa excluiu (nada foi apagado)");
   appVersion = info.version;
   for (const id of ["app-version", "mini-version"]) { const v = $<HTMLElement>(id); v.textContent = `v${info.version}`; v.title = `${caps.nome} ${info.version}`; }
