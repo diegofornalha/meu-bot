@@ -695,7 +695,7 @@ test("tutorial 21 (WhatsApp pela UAZAPI): só onde o Hermes usa a UAZAPI; os pas
   assert.equal(passo(info(), { ...emptyFlags(), tested: true }).finished, true);
   // Concluído, cada linha diz o que está valendo (e "Trocar" reabre o passo).
   const ctx = c({ possivel: true, info: info() });
-  assert.deepEqual(t21.steps.slice(0, 3).map((s) => s.resumo(ctx, null)), ["Servidor: empresa.uazapi.com", "Número: +5516999990000", "Entrega: https://tunel.exemplo.com"]);
+  assert.deepEqual(t21.steps.slice(0, 3).map((s) => s.resumo(ctx, null)), ["Servidor: empresa.uazapi.com", "Número: +5516999990000", "Entrega: tunel.exemplo.com"]);
   assert.deepEqual(t21.steps.slice(0, 3).map((s) => s.resumo(c({ possivel: true, info: null }), null)), [null, null, null]);
   // O token não aparece em texto nenhum do tutorial, e o passo do QR do tutorial 3 leva para cá numa máquina com a UAZAPI.
   const guia = readFileSync(new URL("../../src/renderer/tutoriais/tutoriais.ts", import.meta.url), "utf8");

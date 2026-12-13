@@ -8,7 +8,7 @@ import { el } from "../lib/dom.js";
 import { esperaOuFalha } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { TUTORIAIS } from "../lib/tutoriais.js";
-import { uazapiEstadoTexto, uazapiPodeSalvar, uazapiServidor, uazapiWebhookTexto } from "../lib/uazapi.js";
+import { uazapiEstadoTexto, uazapiPodeSalvar, uazapiServidor, uazapiWebhookDetalhe, uazapiWebhookTexto } from "../lib/uazapi.js";
 import { ctx } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
@@ -200,8 +200,8 @@ function renderWebhook(container: HTMLElement): void {
   for (const w of i.webhooks) {
     const t = uazapiWebhookTexto(w);
     box.append(el("p", t.ok ? "audio-ok" : "hint guide-pair-note", t.text));
-    const det = [w.eventos.length > 0 ? `eventos: ${w.eventos.join(", ")}` : null, w.ultimaEntrega !== null ? `última entrega: ${w.ultimaEntrega}` : null, w.ultimoErro !== null ? `último erro: ${w.ultimoErro}` : null].filter((x): x is string => x !== null);
-    if (det.length > 0) box.append(el("p", "hint", det.join(" · ")));
+    const det = uazapiWebhookDetalhe(w);
+    if (det !== "") box.append(el("p", "hint", det));
   }
   if (i.webhooks.length > 1) { box.append(el("p", "hint", "Esta instância tem mais de um webhook. Para o app não mexer no errado, ajuste no painel da UAZAPI."), botaoAtualizar()); return; }
   const acoes = el("div", "audio-row");

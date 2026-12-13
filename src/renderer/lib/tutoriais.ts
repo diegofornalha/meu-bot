@@ -951,7 +951,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
         id: "webhook", title: "Receber as mensagens", target: "none", body: "uazapi-webhook", refazer: true,
         text: "A UAZAPI entrega cada mensagem num endereço público que leva até esta máquina (o webhook). Aqui você vê se a entrega está funcionando, religa e troca o endereço.",
         done: (_st, _f, c) => uazapiWebhookOk(c.uazapi.info),
-        resumo: (c) => { const w = (c.uazapi.info?.webhooks ?? []).find(uazapiWebhookBom); return w === undefined ? null : `Entrega: ${w.endereco}`; },
+        resumo: (c) => { const w = (c.uazapi.info?.webhooks ?? []).find(uazapiWebhookBom); return w === undefined ? null : `Entrega: ${uazapiServidor(w.endereco)}`; },
       },
       {
         id: "teste", title: "Testar com uma mensagem", target: "none",

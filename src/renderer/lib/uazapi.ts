@@ -30,7 +30,20 @@ export function uazapiWebhookTexto(w: UazapiWebhook): { text: string; ok: boolea
   if (!w.ativo || w.saude === "disabled") return { text: `✗ desligado na UAZAPI (${onde}): as mensagens não chegam ao agente`, ok: false };
   if (w.saude === "failing") return { text: `✗ falhando em ${onde}${w.falhas > 0 ? ` · ${w.falhas} ${w.falhas === 1 ? "falha seguida" : "falhas seguidas"}` : ""}`, ok: false };
   if (w.endereco === "") return { text: `✗ ${onde}`, ok: false };
+  // Sem saúde (servidor que não a informa): ligado é tudo o que dá para dizer. "unknown": a UAZAPI não tentou entregar
+  // nada desde que reiniciou ou desde que o webhook foi salvo.
+  if (w.saude === null) return { text: `✓ ligado em ${w.endereco}`, ok: true };
+  if (w.saude === "unknown") return { text: `✓ ligado em ${w.endereco} · sem entrega tentada desde o último reinício da UAZAPI`, ok: true };
   return { text: `✓ entregando em ${w.endereco}`, ok: true };
+}
+
+/**
+ * A segunda linha de um webhook: eventos, última entrega e o erro. A UAZAPI guarda o último erro para sempre: com
+ * zero falhas seguidas ele é antigo, e a linha diz isso em vez de parecer um defeito de agora.
+ */
+export function uazapiWebhookDetalhe(w: UazapiWebhook): string {
+  const erro = w.ultimoErro === null ? null : w.falhas > 0 ? `último erro: ${w.ultimoErro}` : `erro antigo, já sem falhas seguidas: ${w.ultimoErro}`;
+  return [w.eventos.length > 0 ? `eventos: ${w.eventos.join(", ")}` : null, w.ultimaEntrega !== null ? `última entrega: ${w.ultimaEntrega}` : null, erro].filter((x): x is string => x !== null).join(" · ");
 }
 
 /** O que mudou nos campos do passo 1 dá para salvar? (endereço preenchido; token novo, ou um já guardado.) */

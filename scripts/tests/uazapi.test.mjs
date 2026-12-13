@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { uazapiEstadoTexto, uazapiInstanciaOk, uazapiNumeroOk, uazapiPodeSalvar, uazapiServidor, uazapiWebhookBom, uazapiWebhookOk, uazapiWebhookTexto } from "../../dist/renderer/lib/uazapi.js";
+import { uazapiEstadoTexto, uazapiInstanciaOk, uazapiNumeroOk, uazapiPodeSalvar, uazapiServidor, uazapiWebhookBom, uazapiWebhookDetalhe, uazapiWebhookOk, uazapiWebhookTexto } from "../../dist/renderer/lib/uazapi.js";
 
 // Tutorial 21: as regras puras do que conta como feito em cada passo e do texto de cada estado.
 const webhook = (x = {}) => ({ ativo: true, endereco: "https://tunel.exemplo.com", eventos: ["messages"], saude: "ok", ultimoErro: null, falhas: 0, ultimaEntrega: null, ...x });
@@ -28,6 +28,13 @@ test("textos: o estado da instância e a linha de cada webhook", () => {
   assert.equal(uazapiWebhookTexto(webhook({ ativo: false })).text, "✗ desligado na UAZAPI (https://tunel.exemplo.com): as mensagens não chegam ao agente");
   assert.equal(uazapiWebhookTexto(webhook({ saude: "disabled" })).ok, false);
   assert.deepEqual(uazapiWebhookTexto(webhook({ endereco: "" })), { text: "✗ um endereço que o app não reconhece", ok: false });
+  assert.equal(uazapiWebhookTexto(webhook({ saude: null })).text, "✓ ligado em https://tunel.exemplo.com");
+  assert.deepEqual(uazapiWebhookTexto(webhook({ saude: "unknown" })), { text: "✓ ligado em https://tunel.exemplo.com · sem entrega tentada desde o último reinício da UAZAPI", ok: true });
+  // A UAZAPI guarda o último erro para sempre: com zero falhas seguidas ele é antigo, e a linha diz isso.
+  assert.equal(uazapiWebhookDetalhe(webhook({ eventos: [] })), "");
+  assert.equal(uazapiWebhookDetalhe(webhook({ ultimaEntrega: "2026-12-12T10:00:00Z" })), "eventos: messages · última entrega: 2026-12-12T10:00:00Z");
+  assert.equal(uazapiWebhookDetalhe(webhook({ ultimoErro: "502 Bad Gateway" })), "eventos: messages · erro antigo, já sem falhas seguidas: 502 Bad Gateway");
+  assert.equal(uazapiWebhookDetalhe(webhook({ saude: "failing", falhas: 3, ultimoErro: "502 Bad Gateway" })), "eventos: messages · último erro: 502 Bad Gateway");
   assert.equal(uazapiServidor("https://empresa.uazapi.com/"), "empresa.uazapi.com");
   assert.equal(uazapiServidor("http://127.0.0.1:8080/x"), "127.0.0.1:8080");
 });
