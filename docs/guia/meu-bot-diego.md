@@ -70,7 +70,17 @@ na máquina e liga o módulo pelo caminho de sempre, com as mesmas variáveis `M
   produto) aparece como "substitui o módulo X"; com a confirmação, o `desinstalar.sh` do antigo roda, os dados ficam e o
   `instalar.sh` do fork roda. O importado passa a valer no lugar do módulo do produto com o mesmo id.
 - **Recusa:** a porta da página de **outro** módulo da máquina (o motivo aparece na prévia), repositório com mais de um
-  módulo, com atalhos (symlinks), sem o instalador, ou acima de 5000 arquivos / 300 MB.
+  módulo, sem o instalador, ou acima de 5000 arquivos / 300 MB.
+- **Atalhos (symlinks):** os internos passam, como `modelo/lib -> ../lib` ou `historias/001/vendor -> ../../vendor` (o
+  `meu-bot-video-biblia` tem 100 assim). Interno é relativo e, resolvido a partir da pasta do próprio atalho (passando
+  pelos outros atalhos do caminho), continua dentro da raiz do repositório e fora da `.git`. Recusados, com o nome do
+  atalho na frase: absoluto (`-> /Users/x/.ssh`), que escapa da raiz (`-> ../../..`, direto ou por outro atalho), em
+  círculo (inclusive para a pasta que o contém: a cópia por SSH segue atalhos e não terminaria) e quebrado. A regra é
+  `conferirAtalhos` (`modulos-importar-core.ts`) e roda no download (`garantirRepo`), então vale também para a entrada
+  `repo` de um agregador e para a cópia refeita de um módulo já importado. No download, repositório com mais de 20000
+  arquivos é recusado (`conferirCopia`): a lista para no limite e nenhum atalho pode ficar sem conferir. Neste Mac o instalador roda na própria cópia
+  (os atalhos ficam); por SSH o `scp -r` copia o conteúdo do alvo no lugar do atalho. A importação de skill pelo link
+  continua só com arquivos comuns (a conferência roda na máquina, em `find -type l`).
 - **Pasta local** (`file://`, `/Users/...`) não é aceita: a regra das fontes (`repoValido`) recusa caminho local e
   transportes que o git executa. Para testar um fork, publique o branch (repositório privado funciona com o GitHub
   conectado neste computador) e cole o link.
