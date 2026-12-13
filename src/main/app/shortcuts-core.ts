@@ -22,6 +22,20 @@ export function lerMarca(texto: string, nome: string): { ok: boolean; emoji: str
 /** Nome de arquivo seguro para o ícone e a marca de um atalho ("aliviar agente-box" tem espaço). */
 export const arquivoSeguro = (nome: string): string => nome.replace(/[^A-Za-z0-9._-]/g, "_");
 
+/**
+ * O arquivo do ícone de um atalho do Windows: `<nome>-<carimbo>.ico`, com o carimbo em base 36 (um arquivo novo a cada
+ * criação: o Explorador guarda o ícone pelo caminho).
+ */
+export const arquivoDoIcone = (nome: string, carimbo: number): string => `${arquivoSeguro(nome)}-${Math.trunc(carimbo).toString(36)}.ico`;
+/**
+ * Este arquivo é um ícone do atalho `nome`? Casa o formato inteiro, não só o começo: nome de máquina costuma ter
+ * hífen, e pelo prefixo o atalho "agente" levaria junto os ícones de "agente-box".
+ */
+export function ehIconeDoAtalho(arquivo: string, nome: string): boolean {
+  const base = `${arquivoSeguro(nome)}-`;
+  return arquivo.startsWith(base) && /^[0-9a-z]+\.ico$/.test(arquivo.slice(base.length));
+}
+
 /** Os tamanhos do ícone do Windows: do menu (16) ao ícone grande da Área de Trabalho (256). */
 export const TAMANHOS_DO_ICO = [16, 24, 32, 48, 64, 256] as const;
 

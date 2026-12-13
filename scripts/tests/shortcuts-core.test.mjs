@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { MARCA_DO_ATALHO, arquivoDoAtalho, descricaoDoAtalho, textoDaMarca, lerMarca, arquivoSeguro, TAMANHOS_DO_ICO, pngsParaIco, imagensDoIco, maiorPngDoIco } = createRequire(import.meta.url)("../../dist/main/app/shortcuts-core.js");
+const { MARCA_DO_ATALHO, arquivoDoAtalho, descricaoDoAtalho, textoDaMarca, lerMarca, arquivoSeguro, arquivoDoIcone, ehIconeDoAtalho, TAMANHOS_DO_ICO, pngsParaIco, imagensDoIco, maiorPngDoIco } = createRequire(import.meta.url)("../../dist/main/app/shortcuts-core.js");
 
 test("o atalho na mesa: applet no macOS, .lnk no Windows", () => {
   assert.equal(arquivoDoAtalho("agente-box", "darwin"), "agente-box.app");
@@ -48,4 +48,17 @@ test(".ico: cabeçalho, uma entrada por imagem com tamanho e posição certos, e
   assert.throws(() => pngsParaIco([]), /pelo menos uma imagem/);
   assert.throws(() => pngsParaIco([{ px: 512, png: png(1, 0) }]), /inválido/);
   assert.deepEqual([...TAMANHOS_DO_ICO], [16, 24, 32, 48, 64, 256]);
+});
+
+test("o ícone de um atalho: um arquivo por criação, e o de uma máquina não se confunde com o de outra de nome parecido", () => {
+  assert.equal(arquivoDoIcone("agente-box", 36 ** 3 + 1), "agente-box-1001.ico");
+  assert.equal(arquivoDoIcone("aliviar agente-box", 35), "aliviar_agente-box-z.ico");
+  const carimbo = Date.now();
+  assert.equal(ehIconeDoAtalho(arquivoDoIcone("agente", carimbo), "agente"), true);
+  assert.equal(ehIconeDoAtalho(arquivoDoIcone("aliviar agente-box", carimbo), "aliviar agente-box"), true);
+  // O defeito que a revisão achou: pelo prefixo, remover "agente" levava os ícones de "agente-box".
+  assert.equal(ehIconeDoAtalho(arquivoDoIcone("agente-box", carimbo), "agente"), false);
+  assert.equal(ehIconeDoAtalho(arquivoDoIcone("agente", carimbo), "agente-box"), false);
+  assert.equal(ehIconeDoAtalho(arquivoDoIcone("agente-box", carimbo), "agente-box"), true);
+  for (const f of ["agente.ico", "agente-.ico", "agente-ABC.ico", "agente-abc.txt", "agente-abc.ico.bak", "outro-abc.ico", "agente_abc.ico"]) assert.equal(ehIconeDoAtalho(f, "agente"), false, f);
 });

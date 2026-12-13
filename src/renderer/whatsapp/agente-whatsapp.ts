@@ -46,6 +46,8 @@ function resetWaProgress(): void {
 }
 export const waPairBtn = $<HTMLButtonElement>("wa-pair");
 const waResetBtn = $<HTMLButtonElement>("wa-reset");
+/** Máquina com a UAZAPI: no lugar do QR e do "Desconectar", o modal leva ao tutorial 21, que é onde ela se configura. */
+const waUazapiBtn = $<HTMLButtonElement>("wa-uazapi");
 const waCloseBtn = $<HTMLButtonElement>("wa-close");
 export const waAgentBtn = $<HTMLButtonElement>("wa-agent");
 const waRefreshBtn = $<HTMLButtonElement>("wa-refresh");
@@ -628,6 +630,7 @@ export function paintWhatsapp(): void {
   waPairBtn.hidden = st.connected || waPairing || semQr;
   waPairBtn.textContent = st.number === null ? "Gerar QR" : "Tentar reconectar e gerar QR";
   waResetBtn.hidden = waPairing || st.number === null || semQr;
+  waUazapiBtn.hidden = st.provedor !== "uazapi";
   ctx.paintGuide();
   waCloseBtn.textContent = waConnected && !waSuccess.hidden ? "Concluído" : waPairing ? "Cancelar" : "Fechar";
   waCloseBtn.classList.toggle("btn-done", waConnected && !waSuccess.hidden);
@@ -845,6 +848,7 @@ export function ligarAgenteWhatsapp(): void {
   waPairBtn.addEventListener("click", () => { void pairWhatsapp(false); });
   waResetBtn.addEventListener("click", () => ctx.armConfirm(waResetBtn, "Confirmar? desconecta o número", () => { void disconnectWhatsapp(waResetBtn); }));
   waCloseBtn.addEventListener("click", () => { waCancelIfPairing(); waDialog.close(); });
+  waUazapiBtn.addEventListener("click", () => { const t = TUTORIAIS.find((x) => x.id === "whatsapp-uazapi"); if (t === undefined) return; waDialog.close(); ctx.openGuide(t); });
   // Esc fecha o <dialog> por conta própria; tem que cancelar o pareamento do mesmo jeito que o botão.
   waDialog.addEventListener("cancel", () => { waCancelIfPairing(); });
 }

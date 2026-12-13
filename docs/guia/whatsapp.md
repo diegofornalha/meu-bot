@@ -682,6 +682,31 @@ Os avisos (Mac novo, vigia, cota) vão só pelo WhatsApp da pessoa: o e-mail pel
   (que movia `~/.hermes/whatsapp/session`, onde a ponte guarda o mapa número↔LID que o gateway usa para autorizar
   contatos, e ainda dizia "desconectado") e "Atualizar lista" de grupos. A tabela de capacidades tira `parear` e
   `gruposAtualizar` com `provedor: "uazapi"`; conversas, pausa, política, áudio e "digitando…" valem igual.
-- Ainda não: configurar a UAZAPI pelo app (Server URL, token, conectar e desconectar o número), listar grupos por ela
-  e instalar a ponte numa máquina nova. O plugin `meu-bot-pausa` continua lendo o dono só do creds.json e do
-  `whatsapp-lista.json`: numa máquina com UAZAPI, o dono precisa estar gravado pela tela "Dono".
+- Ainda não: listar grupos por ela e instalar a ponte numa máquina nova. O plugin `meu-bot-pausa` continua lendo o
+  dono só do creds.json e do `whatsapp-lista.json`: numa máquina com UAZAPI, o dono precisa estar gravado pela tela "Dono".
+
+### Tutorial 21: configurar a UAZAPI pelo app (12 dez 2026)
+
+- Decisão do dono: a configuração da UAZAPI não mora no modal do WhatsApp, e sim num tutorial (`whatsapp-uazapi`,
+  número 21, `needsUazapi`: só aparece onde `st.provedor === "uazapi"`). Cada passo concluído mostra o que vale
+  ("Servidor: …", "Número: …", "Entrega: …") e "Trocar" o reabre. O modal ganhou só o botão "Configurar a UAZAPI", que
+  abre o tutorial; o passo do QR do tutorial 3 leva para lá nessas máquinas.
+- Passos: (1) servidor e token da instância; (2) conectar o número, por QR ou por código de pareamento, e
+  desconectar; (3) entrega das mensagens: o webhook da instância, religar e trocar o endereço público; (4) testar.
+- `whatsapp-hermes-uazapi-painel.ts` (main) monta um programa Python só com a biblioteca padrão, que roda NA MÁQUINA e
+  fala com a API (`GET /instance/status`, `POST /instance/connect`, `POST /instance/disconnect`, `GET`/`POST /webhook`).
+  O token nunca vem para o app (a tela recebe os 4 últimos caracteres); o que a pessoa digita vai em base64 numa
+  variável de ambiente do script. Canal IPC único: `whatsapp:uazapi` (`acao` + `entrada`), que devolve sempre o estado
+  relido (`UazapiInfo`). As ações que mudam algo ficam no registro de ações, sem o token.
+- `salvar` confere endereço e token na UAZAPI antes de gravar; recusado, nada muda. Aceito e diferente, regrava
+  `~/.hermes/uazapi.env` (600, cópia em `uazapi.env.bak`, as outras chaves ficam), apaga o cache do número e reinicia o
+  gateway (`HERMES_RESTART_SH`), porque a ponte lê o arquivo só na subida. Endereço: `https://`; `http://` só para
+  `127.0.0.1`/`localhost` (observação da revisão da #687: o token ia em claro para qualquer `http://`).
+- Webhook: o endereço que volta ao app é só `https://dominio`, e o erro de entrega vem sem endereços, porque o caminho
+  leva o segredo da ponte (`<endereço>/uazapi/<UAZAPI_WEBHOOK_SECRET>`, que é onde a ponte escuta). "Trocar o endereço"
+  recebe só o domínio e a máquina monta o resto. Com mais de um webhook na instância o app não mexe.
+- Regras puras em `src/renderer/lib/uazapi.ts` (o que conta como feito, textos); tela em
+  `src/renderer/whatsapp/uazapi-guia.ts`, que consulta sozinha quando a máquina é reconhecida, relê a cada 5 s
+  enquanto a UAZAPI espera o QR (até 4 min) e nunca repete uma consulta que falhou em laço.
+- Testes: `scripts/tests/whatsapp-hermes-uazapi-painel.test.mjs` (HOME de mentira + UAZAPI de mentira com estado),
+  `scripts/tests/uazapi.test.mjs` e o bloco do tutorial 21 em `tutoriais.test.mjs`.

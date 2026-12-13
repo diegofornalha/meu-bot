@@ -12,7 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isValidHost } from "./settings";
-import { arquivoDoAtalho, arquivoSeguro, descricaoDoAtalho, lerMarca, pngsParaIco, TAMANHOS_DO_ICO, textoDaMarca } from "./shortcuts-core";
+import { arquivoDoAtalho, arquivoDoIcone, arquivoSeguro, descricaoDoAtalho, ehIconeDoAtalho, lerMarca, pngsParaIco, TAMANHOS_DO_ICO, textoDaMarca } from "./shortcuts-core";
 
 /** Emojis sorteados para o ícone de cada atalho (um por criação, nunca o mesmo da vez anterior). */
 const EMOJIS = ["🦊", "🐙", "🦜", "🐝", "🦉", "🐬", "🦋", "🐢", "🦄", "🐳", "🍉", "🍋", "🍄", "🌵", "🌈", "⚡", "🔥", "🌊", "🪐", "🚀", "🎯", "🎲", "🧭", "🔮", "🧩", "🎈", "🛸", "🏄", "🥑", "🍩"];
@@ -110,8 +110,7 @@ function launchCommand(arg: string): string {
 
 /** Os ícones já gravados de um atalho do Windows (um arquivo novo a cada criação: o Explorer guarda o ícone pelo caminho). */
 function iconesDoAtalho(name: string): string[] {
-  const prefixo = `${arquivoSeguro(name)}-`;
-  try { return fs.readdirSync(pastaDosIcones()).filter((f) => f.startsWith(prefixo) && f.endsWith(".ico")).map((f) => path.join(pastaDosIcones(), f)); } catch { return []; }
+  try { return fs.readdirSync(pastaDosIcones()).filter((f) => ehIconeDoAtalho(f, name)).map((f) => path.join(pastaDosIcones(), f)); } catch { return []; }
 }
 
 /** Windows: o atalho "<name>.lnk" na Área de Trabalho, apontando para o app com o argumento e para o ícone gerado. */
@@ -119,13 +118,17 @@ function criarLnk(name: string, arg: string, look: ShortcutLook, png: Buffer): v
   const base = nativeImage.createFromBuffer(png);
   const ico = pngsParaIco(TAMANHOS_DO_ICO.map((px) => ({ px, png: base.resize({ width: px, height: px, quality: "best" }).toPNG() })));
   fs.mkdirSync(pastaDosIcones(), { recursive: true });
-  const icone = path.join(pastaDosIcones(), `${arquivoSeguro(name)}-${Date.now().toString(36)}.ico`);
+  const icone = path.join(pastaDosIcones(), arquivoDoIcone(name, Date.now()));
   fs.writeFileSync(icone, ico);
   fs.writeFileSync(markerFile(name), textoDaMarca(name, look.emoji));
   // No dev o binário é o electron.exe: a pasta do app vai na frente do argumento.
   const args = app.isPackaged ? arg : `"${app.getAppPath()}" ${arg}`;
   const criado = shell.writeShortcutLink(appletPath(name), "create", { target: process.execPath, args, cwd: path.dirname(process.execPath), description: descricaoDoAtalho(name), icon: icone, iconIndex: 0 });
-  if (!criado) throw new Error(`o Windows não deixou criar "${path.basename(appletPath(name))}" na Área de Trabalho`);
+  if (!criado) {
+    // Nada órfão em userData (o atalho anterior, se havia, já saiu em removeApplet, com o ícone e a marca dele).
+    for (const f of [icone, markerFile(name)]) fs.rmSync(f, { force: true });
+    throw new Error(`o Windows não deixou criar "${path.basename(appletPath(name))}" na Área de Trabalho`);
+  }
 }
 
 /** Cria o atalho "<name>" na mesa (substitui o anterior nosso), com ícone gerado. */

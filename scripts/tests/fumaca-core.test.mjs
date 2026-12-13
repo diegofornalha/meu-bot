@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
-const { arquivoDaFumaca, codigoDeSaida, fumacaNavegadorPedida, fumacaPronta, fumacaWslPedida, janelaDaFumaca, montarRelatorio, prazoDaFumaca, PRAZO_FUMACA_MS, PRAZO_FUMACA_WSL_MS, textoDoErro } = require("../../dist/main/app/fumaca-core.js");
+const { arquivoDaFumaca, codigoDeSaida, fumacaNavegadorPedida, fumacaPronta, fumacaTelaPedida, fumacaWslPedida, janelaDaFumaca, montarRelatorio, prazoDaFumaca, PRAZO_FUMACA_MS, PRAZO_FUMACA_WSL_MS, textoDoErro } = require("../../dist/main/app/fumaca-core.js");
 const { capsFor, CAPS_DE_PLATAFORMA, CAPS_SO_WINDOWS } = require("../../dist/main/app/variant-core.js");
 const { conferirFumaca, resumoDaFumaca } = await import("../fumaca-conferir.mjs");
 
@@ -161,4 +161,10 @@ test("main.ts liga a fumaça antes da trava de instância, e o workflow Windows 
   assert.match(wf, /MEU_BOT_FUMACA_WSL/);
   assert.match(wf, /fumaca-conferir\.mjs[^\n]*--wsl/);
   assert.match(wf, /ssh(\.exe)? [^\n]*\$env:ALIAS_WSL[^\n]*true/);
+});
+
+test("a prova do Computador só liga com MEU_BOT_FUMACA_TELA=1 (outro valor, ou a variável ausente, não liga)", () => {
+  assert.equal(fumacaTelaPedida({ MEU_BOT_FUMACA_TELA: "1" }), true);
+  assert.equal(fumacaTelaPedida({ MEU_BOT_FUMACA_TELA: " 1 " }), true);
+  for (const env of [{}, { MEU_BOT_FUMACA_TELA: "" }, { MEU_BOT_FUMACA_TELA: "0" }, { MEU_BOT_FUMACA_TELA: "true" }, { MEU_BOT_FUMACA_WSL: "1" }]) assert.equal(fumacaTelaPedida(env), false, JSON.stringify(env));
 });

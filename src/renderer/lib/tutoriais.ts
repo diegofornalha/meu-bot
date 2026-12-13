@@ -4,9 +4,10 @@
  * estilo do onboarding: cada passo é uma ação da pessoa, o botão certo pulsa, e o passo se marca concluído
  * sozinho pelo estado real da máquina (QR já lido = concluído). Puro: as regras ficam aqui, testáveis.
  */
-import type { ContaEstado, CrmLocal, ObjectiveInfo, OllamaStatus, QuickEntryStatus, StatusLineSegments, SupportInfo, WhatsappGroups, WhatsappStatus, CrmInfo, LinkPublicoInfo } from "../../shared/ipc";
+import type { ContaEstado, CrmLocal, ObjectiveInfo, OllamaStatus, QuickEntryStatus, StatusLineSegments, SupportInfo, UazapiInfo, WhatsappGroups, WhatsappStatus, CrmInfo, LinkPublicoInfo } from "../../shared/ipc";
 import { type FallbackProvider, primarioNaCorrente, temOutroModelo, outroModeloPronto } from "./fallback.js";
 import { grupoAlvo, nomeDoGrupo, quemEscolhido, quemResumo } from "./whatsapp-grupos.js";
+import { uazapiInstanciaOk, uazapiNumeroOk, uazapiServidor, uazapiWebhookBom, uazapiWebhookOk } from "./uazapi.js";
 import { porPlataforma, textoDaPlataforma } from "./plataforma.js";
 import { dica } from "./teclas.js";
 
@@ -24,6 +25,11 @@ export interface GuideContext {
   guarda: { installed: boolean | null; possible: boolean | null };
   /** Tutorial 15: o agente da máquina aceita ligar/desligar o "digitando…" (capacidade `digitando`; null = sem status ainda). */
   digitando: { possible: boolean | null };
+  /**
+   * Tutorial 21: `possivel` = o Hermes desta máquina entrega o WhatsApp pela UAZAPI (false esconde o tutorial; null =
+   * sem status ainda); `info` = o que a máquina leu da UAZAPI (null = ainda não consultado).
+   */
+  uazapi: { possivel: boolean | null; info: UazapiInfo | null };
   /**
    * Navegador (módulo Pro): `access` = acesso pela licença (null = não consultado); `installed` = lado da máquina
    * (MCP + regra); `tabs` = abas abertas agora; `extensions` = extensões na sessão; `agentOn` = "agente pode usar".
@@ -79,9 +85,9 @@ export interface GuideContext {
   known: Record<GuideSource, boolean>;
 }
 /** De onde vêm os fatos que concluem passos; cada tutorial declara as suas em `needs`. */
-export type GuideSource = "whatsapp" | "claude" | "statusline" | "fallback" | "support" | "objective" | "guarda" | "navegador" | "crm" | "grupos" | "contas" | "linkpublico" | "quickentry" | "google" | "ollama" | "ponte";
-export const GUIDE_SOURCES: readonly GuideSource[] = ["whatsapp", "claude", "statusline", "fallback", "support", "objective", "guarda", "navegador", "crm", "grupos", "contas", "linkpublico", "quickentry", "google", "ollama", "ponte"];
-const noneKnown = (): Record<GuideSource, boolean> => ({ whatsapp: false, claude: false, statusline: false, fallback: false, support: false, objective: false, guarda: false, navegador: false, crm: false, grupos: false, contas: false, linkpublico: false, quickentry: false, google: false, ollama: false, ponte: false });
+export type GuideSource = "whatsapp" | "claude" | "statusline" | "fallback" | "support" | "objective" | "guarda" | "navegador" | "crm" | "grupos" | "contas" | "linkpublico" | "quickentry" | "google" | "ollama" | "ponte" | "uazapi";
+export const GUIDE_SOURCES: readonly GuideSource[] = ["whatsapp", "claude", "statusline", "fallback", "support", "objective", "guarda", "navegador", "crm", "grupos", "contas", "linkpublico", "quickentry", "google", "ollama", "ponte", "uazapi"];
+const noneKnown = (): Record<GuideSource, boolean> => ({ whatsapp: false, claude: false, statusline: false, fallback: false, support: false, objective: false, guarda: false, navegador: false, crm: false, grupos: false, contas: false, linkpublico: false, quickentry: false, google: false, ollama: false, ponte: false, uazapi: false });
 export const emptyContext = (): GuideContext => ({
   support: null,
   statusLine: { installed: null, limits: false, segments: null },
@@ -90,6 +96,7 @@ export const emptyContext = (): GuideContext => ({
   ponte: { possivel: null, pasta: null, ligada: false, completo: false },
   guarda: { installed: null, possible: null },
   digitando: { possible: null },
+  uazapi: { possivel: null, info: null },
   navegador: { access: null, installed: null, tabs: 0, extensions: 0, agentOn: false, servicos: 0, extensaoEmbutida: false },
   fallback: { primary: null, chain: null },
   objective: null,
@@ -124,7 +131,7 @@ export interface GuideStep {
   text: string;
   target: GuideTarget;
   /** Corpo especial do passo no guia: cartões de quem responder, áudio, suporte ou a status line. */
-  body?: "contas-claude" | "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo";
+  body?: "contas-claude" | "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo" | "uazapi-instancia" | "uazapi-numero" | "uazapi-webhook";
   /** Concluído pelo estado real; `null` de status = ainda não consultado. */
   done: (status: WhatsappStatus | null, flags: GuideFlags, ctx: GuideContext) => boolean;
   /** Passo que a pessoa conclui com um botão no próprio cartão ("Testei, funcionou"). */
@@ -189,6 +196,8 @@ export interface Tutorial {
   needsOllama?: true;
   /** Só no app que tem a ponte local (ficha `ponteLocal`) e num Mac (tutorial 19); null (não consultado) esconde. */
   needsPonte?: true;
+  /** Só onde o Hermes da máquina entrega o WhatsApp pela UAZAPI (tutorial 21); null (sem status ainda) esconde. */
+  needsUazapi?: true;
   /** Trilha em ordem: só aparece depois que este tutorial (id) foi concluído. */
   after?: string;
   /** Fontes do contexto que os passos consultam; enquanto alguma não chegou, o tutorial está "verificando". */
@@ -912,6 +921,46 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
     ],
   },
+  {
+    // Hermes com o WhatsApp entregue pela UAZAPI (dez 2026): o número mora na instância da UAZAPI, não na máquina, então
+    // o QR e o "Desconectar" do tutorial 3 não valem aqui. Este tutorial é a tela de configuração dela: cada passo
+    // concluído mostra o que está valendo e "Trocar" o reabre. Sem `after`: aparece assim que a máquina é reconhecida.
+    id: "whatsapp-uazapi",
+    number: 21,
+    needs: ["whatsapp", "uazapi"],
+    needsUazapi: true,
+    title: "WhatsApp pela UAZAPI",
+    short: "UAZAPI",
+    summary: "Nesta máquina o WhatsApp do agente passa pela UAZAPI. Confira o servidor e o token da instância, conecte ou troque o número e veja se as mensagens estão chegando.",
+    minutes: 4,
+    icon: "target",
+    steps: [
+      {
+        id: "instancia", title: "Servidor e token da instância", target: "none", body: "uazapi-instancia", refazer: true,
+        text: "Os dois vêm do painel da UAZAPI: o endereço do servidor (Server URL) e o token da instância. O app confere na UAZAPI antes de gravar, e o token fica só na máquina.",
+        done: (_st, _f, c) => uazapiInstanciaOk(c.uazapi.info),
+        resumo: (c) => (c.uazapi.info === null || c.uazapi.info.url === "" ? null : `Servidor: ${uazapiServidor(c.uazapi.info.url)}`),
+      },
+      {
+        id: "numero", title: "Conectar o número", target: "none", body: "uazapi-numero", refazer: true,
+        text: "No celular do número: WhatsApp › Aparelhos conectados › Conectar aparelho, e aponte para o QR. Sem a tela por perto, peça um código com o telefone e digite-o no celular.",
+        done: (_st, _f, c) => uazapiNumeroOk(c.uazapi.info),
+        resumo: (c) => { const n = c.uazapi.info?.instancia?.numero ?? null; return n === null ? null : `Número: +${n}`; },
+      },
+      {
+        id: "webhook", title: "Receber as mensagens", target: "none", body: "uazapi-webhook", refazer: true,
+        text: "A UAZAPI entrega cada mensagem num endereço público que leva até esta máquina (o webhook). Aqui você vê se a entrega está funcionando, religa e troca o endereço.",
+        done: (_st, _f, c) => uazapiWebhookOk(c.uazapi.info),
+        resumo: (c) => { const w = (c.uazapi.info?.webhooks ?? []).find(uazapiWebhookBom); return w === undefined ? null : `Entrega: ${uazapiServidor(w.endereco)}`; },
+      },
+      {
+        id: "teste", title: "Testar com uma mensagem", target: "none",
+        text: "De outro celular, mande um texto para o número conectado: o agente deve responder sobre o que você escreveu. Quem ele responde é o que você escolheu no tutorial 3.",
+        done: (_st, f) => f.tested,
+        manual: { label: "Testei, funcionou", flag: "tested" },
+      },
+    ],
+  },
 ];
 
 /** Selo do cartão: "TUTORIAL 3 · 4 PASSOS · 3 MIN" (o renderer põe em caixa alta); sem número, só passos e minutos. */
@@ -1004,6 +1053,7 @@ export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => b
     if (t.needsDigitando === true && ctx.digitando.possible !== true) return false;
     if (t.needsOllama === true && ctx.ollama.possible !== true) return false;
     if (t.needsPonte === true && ctx.ponte.possivel !== true) return false;
+    if (t.needsUazapi === true && ctx.uazapi.possivel !== true) return false;
     if (t.after === undefined) return true;
     const prev = TUTORIAIS.find((x) => x.id === t.after);
     if (prev !== undefined && !doApp.includes(prev)) return true;
