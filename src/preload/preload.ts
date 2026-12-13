@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
-import type { CrmPipelineExtras, BackupRestauroPedido, ClienteMcp, AdminAction, AlertPrefs, AudioSetup, BackendModel, SupportProgress, SupportShare, ConversationRef, ExportFormat, FreedomLevel, LicensePatch, MainEventChannel, MainEvents, MemoryView, ObjectiveChoice, MeuBotApi, MeuBotAdminApi, MeuBotClientApi, MeuBotSharedApi, SettingsUpdate, SettingsView, StoredConversationView, TabMenuAction, WaMarkPatch, WhatsappGroupAgent, WhatsappGroupPatch, TypingChoice, WindowInfo, StatusLineSegments, ContaId, ZoomAction, ZoomState, WhatsappAlvo, WhatsappSugestaoPedido } from "../shared/ipc";
+import type { CrmPipelineExtras, BackupRestauroPedido, ClienteMcp, AdminAction, AlertPrefs, AudioSetup, BackendModel, SupportProgress, SupportShare, ConversationRef, ExportFormat, FreedomLevel, LicensePatch, MainEventChannel, MainEvents, MemoryView, ObjectiveChoice, MeuBotApi, MeuBotAdminApi, MeuBotClientApi, MeuBotSharedApi, SettingsUpdate, SettingsView, StoredConversationView, TabMenuAction, WaMarkPatch, WhatsappGroupAgent, WhatsappGroupPatch, TypingChoice, UazapiAcao, UazapiEntrada, WindowInfo, StatusLineSegments, ContaId, ZoomAction, ZoomState, WhatsappAlvo, WhatsappSugestaoPedido } from "../shared/ipc";
 
 // Preload roda em sandbox: não pode importar módulos do app, por isso a lista fica aqui.
 const MAIN_EVENT_CHANNELS: readonly MainEventChannel[] = [
@@ -216,6 +216,7 @@ const clientApi: MeuBotClientApi = {
   whatsappLogout: () => ipcRenderer.invoke("whatsapp:logout", {}),
   whatsappAudio: (setup: AudioSetup) => ipcRenderer.invoke("whatsapp:audio", setup),
   whatsappTyping: (mode: TypingChoice) => ipcRenderer.invoke("whatsapp:typing", { mode }),
+  whatsappUazapi: (acao: UazapiAcao, entrada?: UazapiEntrada) => ipcRenderer.invoke("whatsapp:uazapi", { acao, entrada: entrada ?? {} }),
   supportInfo: () => ipcRenderer.invoke("support:info", {}),
   setSupport: (on: boolean, name: string) => ipcRenderer.invoke("support:set", { on, name }),
   supportCode: () => ipcRenderer.invoke("support:code", {}),

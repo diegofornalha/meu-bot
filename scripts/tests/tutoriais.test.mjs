@@ -30,12 +30,12 @@ test("trilha numerada: números 1..N únicos na ordem; `after` aponta para um tu
   // Streak no resto, nunca juntas).
   // O 4 (entrar na xAI) saiu em nov 2026, quando o Grok virou módulo. Os outros NÃO foram renumerados: textos do app, da
   // máquina (nivel-ferramentas.js cita o tutorial 7) e do guia citam os números. Fica o buraco no 4.
-  assert.deepEqual(TUTORIAIS.map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 18, 19, 20]);
-  assert.deepEqual(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20], "a lista sai em ordem; o 4 ficou vago e o 19 (Este computador, dez 2026) entrou depois dos ocultos");
+  assert.deepEqual(TUTORIAIS.map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 18, 19, 20, 21]);
+  assert.deepEqual(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21], "a lista sai em ordem; o 4 ficou vago e o 19 (Este computador, dez 2026) entrou depois dos ocultos");
   // Nenhum tutorial que ficou mudou de id nem de número (o que a pessoa já concluiu, pulou ou viu é guardado pelo id).
   assert.deepEqual(Object.fromEntries(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => [x.id, x.number])), {
     "claude-login": 1, "contas-claude": 2, "whatsapp-openclaw": 3, "fallback-contas": 5, suporte: 6, "whatsapp-objetivo": 7, "guarda-whatsapp": 8, navegador: 9,
-    "whatsapp-grupos": 10, "contas-cli": 11, "link-publico": 12, "entrada-rapida": 13, gmail: 14, "digitando-whatsapp": 15, "ollama-local": 16, "este-computador": 19, "acesso-completo": 20,
+    "whatsapp-grupos": 10, "contas-cli": 11, "link-publico": 12, "entrada-rapida": 13, gmail: 14, "digitando-whatsapp": 15, "ollama-local": 16, "este-computador": 19, "acesso-completo": 20, "whatsapp-uazapi": 21,
   });
   assert.equal(TUTORIAIS.some((x) => x.id === "xai-login"), false); assert.equal(tutorialNumber("xai-login"), null);
   for (let i = 1; i < TUTORIAIS.length; i++) assert.ok(TUTORIAIS[i - 1].number <= TUTORIAIS[i].number, `${TUTORIAIS[i].id} fora da ordem dos números`);
@@ -663,4 +663,44 @@ test("tutorial 20 · Acesso completo: entender → ligar → pedir fora da pasta
   const vis = (ids) => visibleTutorials(c({}), feito(ids), DO_COMPARTILHADO_COM_PONTE).map((x) => x.id);
   assert.ok(!vis(["claude-login"]).includes("acesso-completo"));
   assert.ok(vis(["claude-login", "este-computador"]).includes("acesso-completo"));
+});
+
+test("tutorial 21 (WhatsApp pela UAZAPI): só onde o Hermes usa a UAZAPI; os passos seguem o que a máquina leu dela", () => {
+  const t21 = byId("whatsapp-uazapi");
+  assert.deepEqual([t21.number, t21.needsUazapi, t21.after, t21.needs], [21, true, undefined, ["whatsapp", "uazapi"]]);
+  assert.equal(tutorialBadge(t21), "Tutorial 21 · 4 passos · 4 min");
+  assert.deepEqual(t21.steps.map((s) => [s.id, s.body ?? null, s.refazer === true]), [["instancia", "uazapi-instancia", true], ["numero", "uazapi-numero", true], ["webhook", "uazapi-webhook", true], ["teste", null, false]]);
+  // Visível só com a máquina reconhecida; sem status ainda (null) ou no bridge nativo, não aparece nem some depois.
+  const c = (uazapi) => ({ ...emptyContext(), uazapi });
+  const vis = (uazapi) => visibleTutorials(c(uazapi)).some((x) => x.id === "whatsapp-uazapi");
+  assert.deepEqual([vis({ possivel: null, info: null }), vis({ possivel: false, info: null }), vis({ possivel: true, info: null })], [false, false, true]);
+  // Enquanto a máquina não leu a UAZAPI, o cartão fica "verificando", fora da contagem.
+  const known = (uazapi) => ({ ...c({ possivel: true, info: null }), known: { ...emptyContext().known, whatsapp: true, uazapi } });
+  assert.equal(tutorialState(t21, null, emptyFlags(), known(false), null), "unknown");
+  assert.equal(tutorialState(t21, null, emptyFlags(), known(true), null), "todo");
+  const webhook = (x = {}) => ({ ativo: true, endereco: "https://tunel.exemplo.com", eventos: ["messages"], saude: "ok", ultimoErro: null, falhas: 0, ultimaEntrega: null, ...x });
+  const info = (x = {}) => ({ url: "https://empresa.uazapi.com", temToken: true, tokenFim: "abcd", erro: null, temSegredo: true,
+    instancia: { estado: "connected", nome: "atendimento", perfil: null, numero: "5516999990000", qr: null, codigo: null, ultimaQueda: null, motivoDaQueda: null }, webhooks: [webhook()], ...x });
+  const passo = (i, flags = emptyFlags()) => guideView(t21, null, flags, c({ possivel: true, info: i }));
+  assert.equal(passo(null).current, 0);
+  assert.equal(passo(info({ instancia: null, erro: "a UAZAPI recusou o token da instância" })).current, 0, "token recusado: o passo 1 volta a pedir");
+  assert.equal(passo(info({ instancia: { ...info().instancia, estado: "disconnected", numero: null } })).current, 1);
+  assert.equal(passo(info({ instancia: { ...info().instancia, estado: "connecting", numero: null } })).current, 1);
+  assert.equal(passo(info({ webhooks: [] })).current, 2);
+  assert.equal(passo(info({ webhooks: null })).current, 2);
+  assert.equal(passo(info({ webhooks: [webhook({ saude: "failing" })] })).current, 2);
+  assert.equal(passo(info({ webhooks: [webhook({ ativo: false })] })).current, 2);
+  assert.equal(passo(info({ webhooks: [webhook({ saude: "unknown" })] })).current, 3, "a UAZAPI sem estatística ainda não é falha");
+  assert.equal(passo(info()).current, 3);
+  assert.equal(passo(info(), { ...emptyFlags(), tested: true }).finished, true);
+  // Concluído, cada linha diz o que está valendo (e "Trocar" reabre o passo).
+  const ctx = c({ possivel: true, info: info() });
+  assert.deepEqual(t21.steps.slice(0, 3).map((s) => s.resumo(ctx, null)), ["Servidor: empresa.uazapi.com", "Número: +5516999990000", "Entrega: https://tunel.exemplo.com"]);
+  assert.deepEqual(t21.steps.slice(0, 3).map((s) => s.resumo(c({ possivel: true, info: null }), null)), [null, null, null]);
+  // O token não aparece em texto nenhum do tutorial, e o passo do QR do tutorial 3 leva para cá numa máquina com a UAZAPI.
+  const guia = readFileSync(new URL("../../src/renderer/tutoriais/tutoriais.ts", import.meta.url), "utf8");
+  assert.match(guia, /if \(ctx\.waStatus\.provedor === "uazapi"\) \{ const u = TUTORIAIS\.find\(\(x\) => x\.id === "whatsapp-uazapi"\); if \(u !== undefined\) openGuide\(u\); return; \}/);
+  const tela = readFileSync(new URL("../../src/renderer/whatsapp/uazapi-guia.ts", import.meta.url), "utf8");
+  assert.match(tela, /registrarPassos\(\{ "uazapi-instancia": [^\n]*"uazapi-numero": [^\n]*"uazapi-webhook": /);
+  assert.match(tela, /token\.type = "password"/);
 });
