@@ -19,6 +19,93 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 12 de dezembro de 2026 · v1.10.0
+
+### Claude Code Global: você vê as contas que respondem por você, pelo número e sem e-mail
+#### Novo
+- Quem usa o Claude Code Global agora vê cada conta do rodízio ("Conta 1", "Conta 2") com o uso da sessão e da semana, se está no limite e quando volta, e qual respondeu por último. Aparece embaixo de "Claude Code · global", na lateral, e no cartão "Contas do Claude nesta máquina".
+#### Mudou
+- O e-mail da conta do admin não aparece mais para quem usa o Claude Code Global. Embaixo da conversa, no lugar dele, fica "Claude Code Global · Conta 2".
+
+### Módulos no Windows: o download não trava mais numa pasta que o Windows não deixou apagar
+#### Corrigido
+- No Windows, os módulos podiam nunca baixar, com o erro "EPERM, Permission denied … .baixando". O app não conseguia apagar a pasta temporária do download (o git grava arquivos somente leitura, e o antivírus segura a pasta por instantes), e daí em diante toda tentativa parava nela. Agora ele solta o somente leitura e tenta de novo. Sem os módulos, o Claude Code do app não reconhecia pedidos como "permitir suporte".
+
+### Claude Code no Mac: salvar o vídeo ou o áudio da página aberta no Navegador
+#### Novo
+- A ferramenta `nav_midia` lista o que a página carregou (endereço, tipo, duração) e salva o arquivo neste Mac, em ~/Downloads ou no caminho que você disser — sem procurar o botão de download do site. Ela baixa o mesmo endereço público que a página usou: arquivo atrás de login, ou tocado por fluxo (blob:), não vem, e o motivo aparece escrito.
+
+### Este computador no Windows: a pasta escolhida agora fica
+#### Corrigido
+- No Windows, "Escolher pasta" aceitava a pasta e a perdia em seguida: a linha continuava em "nenhuma pasta escolhida" e a ponte não ligava. O app gravava o caminho (`C:\…`) e o descartava ao ler de volta, por só aceitar caminho começado em `/`. Quem já escolheu só precisa escolher de novo depois de atualizar.
+- No Windows, o botão da pasta mostra só o nome dela, e não o caminho inteiro.
+
+### Recursos: baixar o vídeo ou o áudio da página, para quem quiser ligar
+#### Novo
+- Configurações ganhou a seção "Recursos": funções do app que nem todo mundo precisa. Elas vêm desligadas e cada uma tem o seu interruptor, que vale na hora, sem reabrir o app.
+- O primeiro recurso é "Baixar vídeo e áudio no Navegador". Com ele ligado, quando a página aberta no Navegador carrega um vídeo ou um áudio, aparece um ⬇ na barra. O clique lista o que a página carregou e baixa para a pasta Downloads deste Mac, com o andamento na própria lista e, no fim, "Mostrar" para abrir o arquivo no Finder.
+- Funciona com arquivos diretos (MP4, WebM, MP3…) e com transmissões HLS (.m3u8), na melhor qualidade que o site oferece. O download usa o seu login no site, então vale para o que você já consegue assistir.
+- Transmissão HLS sai em .mp4 quando o ffmpeg está instalado no Mac; sem ele, fica em .ts (abre no VLC ou no IINA), e a lista avisa.
+- Vídeo protegido por DRM e transmissão ao vivo não são baixados: a linha diz o motivo em vez de falhar no meio.
+#### Mudou
+- No meu-bot-staging o ⬇ já aparecia sozinho. Agora ele é um recurso: quem usava liga uma vez em Configurações › Recursos.
+
+### Claude Code Compartilhado: a máquina aprende a receber a conta de cada participante
+#### Novo
+- A máquina do Claude Code Compartilhado passa a poder receber, no rodízio de todos, a conta do Claude que um participante entrar, e a exigir que cada participante tenha uma. As duas coisas nascem desligadas e ainda não têm tela: nada muda no uso de hoje.
+#### Mudou
+- A lista de contas do rodízio vem sempre pela ordem dos números ("Conta 1", "Conta 2", "Conta 3").
+
+### Claude Code Compartilhado: entre com a sua conta do Claude e ela atende todos
+#### Novo
+- No Claude Code Compartilhado, o cartão "Mais contas do Claude" ganha o botão "Adicionar a minha conta ao rodízio": você entra com uma conta do Claude sua (Pro, Max ou Team) e ela passa a atender você e os outros participantes. Antes do login, o app avisa para quem a conta vale e que só o administrador a tira do rodízio.
+- A sua conta aparece na lista como "Conta 3 · sua". Os outros participantes veem só "Conta 3".
+- Quem precisa de uma conta própria no rodízio e ainda não tem vê "Claude Code · falta a sua conta" na lateral e, na conversa, um cartão com o botão "Entrar com a minha conta". Configurações, "Permitir suporte" e "Este computador" continuam funcionando.
+- Quem está em cortesia vê até que dia usa o rodízio sem conta própria.
+- Para o administrador, a aba "Claude Code Global" mostra de quem é cada conta, quem está em dia, em cortesia ou sem conta, e os dois interruptores da máquina: aceitar as contas dos participantes e exigir a conta de cada um. Os dois nascem desligados.
+#### Mudou
+- No Claude Code Compartilhado, a conta que você entra não fica mais "só sua": toda conta nova vai para o rodízio de todos. Conta gratuita, ou que já está no rodízio por outro participante, é recusada com o motivo.
+
+### Claude Code Compartilhado: a máquina fica sabendo quem está em cortesia e quem paga
+#### Novo
+- A conta passa a dizer à máquina do Claude Code Compartilhado quem precisa ter uma conta do Claude própria no rodízio: quem paga o módulo precisa; quem está em cortesia, não, até o prazo dela. A exigência continua desligada na máquina.
+#### Corrigido
+- Um participante que ficasse sem o Claude Code Global na máquina (a chave dele apagada ou trocada) agora é religado sozinho em até um minuto.
+
+### Contas do Claude: responde sempre a que tem mais folga de limite
+#### Mudou
+- No rodízio de contas do Claude, quem responde primeiro agora é sempre a conta com mais folga de limite. A opção "pela ordem da lista" e as setas ↑ ↓ saíram, tanto na aba Claude Code Global quanto em "Mais contas do Claude".
+- A conta que vinha respondendo uma conversa continua nela enquanto a diferença de folga para a melhor for pequena, para a conversa não recomeçar do zero em outra conta a cada mensagem.
+- Cada conta do Claude Code Global tem um número fixo ("Conta 3"), que não muda quando outra conta sai nem passa para uma conta nova. A aba Claude Code Global mostra esse número ao lado do e-mail.
+
+### Claude Code Compartilhado: a venda diz que as contas são de todos
+#### Mudou
+- O cartão de assinatura do app, a ficha do Marketplace e a página de download do Claude Code Compartilhado passam a dizer como o produto funciona agora: as contas do Claude são de todos os participantes, num rodízio só, e para participar você assina e entra com uma conta do Claude sua (Pro, Max ou Team).
+- A página de privacidade diz o que acontece com a conta do Claude em que você entra na máquina compartilhada: ela atende também os outros clientes, o administrador vê o e-mail dela e os outros veem só o número.
+
+### Uso do compartilhado: a conta passa a receber quanto cada cliente gasta
+#### Novo
+- A máquina compartilhada manda à conta, a cada 10 minutos, quanto cada usuário gastou das contas do Claude no dia: tokens, conversas e vezes no limite. São só quantidades, nunca o conteúdo das conversas.
+- O super admin ganha a leitura de quem pesa mais no período (hoje, 7 ou 30 dias), com o nome e o e-mail de cada cliente. A tela vem na próxima versão.
+#### Mudou
+- A página de privacidade passa a dizer que a conta guarda essas quantidades por 120 dias.
+
+### Uso do compartilhado: a tela de quem mais pesa nas contas do Claude
+#### Novo
+- O super admin vê quem mais usa as contas do Claude que os clientes do Compartilhado dividem. A tela fica no console, no menu "Uso do compartilhado", e no meu-bot-admin-gestao, em Contas › "Uso do compartilhado".
+- O período pode ser hoje, 7 dias ou 30 dias. No alto aparecem as contas do Claude, com o percentual da semana e da sessão.
+- Cada cliente aparece com a fatia do limite, os tokens, as conversas, as vezes que bateu no limite, a última atividade e a curva por dia. "Detalhe" abre o uso por dia, por conta do Claude e por modelo.
+- Os usuários da máquina que não são de cliente entram somados numa linha só, sem nome.
+#### Mudou
+- Na lista das contas do Claude, o login padrão vem primeiro.
+
+### WhatsApp (Hermes): máquinas que usam a UAZAPI mostram o número
+#### Corrigido
+- Numa máquina em que o Hermes recebe o WhatsApp pela UAZAPI, a linha do WhatsApp dizia "conectado · sem número". Agora ela mostra "WhatsApp (Hermes · UAZAPI)" e o número conectado na instância.
+- Nessas máquinas o app não oferece mais "Gerar QR", "Desconectar" nem "Atualizar lista" de grupos: os três são do WhatsApp nativo do Hermes, paravam o agente por alguns segundos e não valiam para o número da UAZAPI. Com o número desconectado, a janela diz que ele é reconectado no painel da UAZAPI.
+
+---
+
 ## 11 de dezembro de 2026 · v1.9.0
 
 ### Suporte: o diagnóstico do computador mostra o "Este computador"
