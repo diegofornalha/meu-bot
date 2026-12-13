@@ -339,6 +339,8 @@ const ultimaLinha = (s: string): string => s.trim().split("\n").pop() ?? "";
 /** Roda a ação na máquina e devolve o estado relido. `salvar` reinicia o gateway (até 2 min numa máquina lenta). */
 export async function uazapiPainel(run: Exec, host: string, acao: UazapiAcao, entrada: UazapiEntrada = {}): Promise<UazapiInfo> {
   const r = await run(host, uazapiPainelSh(acao, entrada), acao === "salvar" ? 180_000 : 75_000);
-  if (r.code === null && r.stdout.trim() === "") throw new Error(`a máquina não respondeu a tempo: ${ultimaLinha(r.stderr) || "ssh sem resposta"}`);
+  // Sem saída nenhuma o ssh não chegou a rodar o script (255: recusado, chave negada, host fora) ou estourou o tempo
+  // (code null): o motivo está no stderr, e sem ele a pessoa leria só "a máquina não devolveu o estado".
+  if (r.stdout.trim() === "") throw new Error(`a máquina não respondeu${r.code === null ? " a tempo" : ""}: ${ultimaLinha(r.stderr) || "ssh sem resposta"}`);
   return parseUazapiPainel(r.stdout);
 }

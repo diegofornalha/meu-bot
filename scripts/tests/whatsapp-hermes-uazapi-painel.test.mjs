@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 // Tutorial 21 (WhatsApp pela UAZAPI): o que o app lê e muda na UAZAPI de uma máquina cujo Hermes a usa. Os scripts
 // rodam aqui num HOME de mentira, com um servidor local no papel da UAZAPI (status, connect, disconnect, webhook).
 const req = createRequire(import.meta.url);
-const { uazapiPainelSh, parseUazapiPainel, UAZAPI_SO_NESTA } = req("../../dist/main/whatsapp/whatsapp-hermes-uazapi-painel.js");
+const { uazapiPainel, uazapiPainelSh, parseUazapiPainel, UAZAPI_SO_NESTA } = req("../../dist/main/whatsapp/whatsapp-hermes-uazapi-painel.js");
 
 const TOKEN = "token-de-teste-0123456789";
 const OUTRO_TOKEN = "outro-token-abcdefgh-9876";
@@ -293,4 +293,11 @@ test("parseUazapiPainel: só entra na tela QR que é PNG em data:, estado que a 
   assert.equal(de(null, "restart=systemd").reinicio, "systemd");
   assert.throws(() => parseUazapiPainel("falha=a UAZAPI recusou o token da instância\n"), /recusou o token/);
   assert.throws(() => parseUazapiPainel(""), /não devolveu o estado/);
+});
+
+test("ssh que não chega a rodar o script (255 ou tempo esgotado): o erro traz o motivo do stderr", async () => {
+  const falha = (code, stderr) => uazapiPainel(async () => ({ code, stdout: "", stderr }), "maquina", "info");
+  await assert.rejects(falha(255, "aviso qualquer\nssh: connect to host maquina port 22: Connection refused\n"), { message: "a máquina não respondeu: ssh: connect to host maquina port 22: Connection refused" });
+  await assert.rejects(falha(null, "Connection timed out\n"), { message: "a máquina não respondeu a tempo: Connection timed out" });
+  await assert.rejects(falha(255, ""), { message: "a máquina não respondeu: ssh sem resposta" });
 });
