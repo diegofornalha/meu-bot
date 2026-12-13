@@ -46,12 +46,79 @@ export function moduloDoRepo(raw: unknown): { produto: string; modulo: Modulo } 
   return { produto: m.produto, modulo: m.modulos[0]! };
 }
 
-/** Um arquivo da cópia (o I/O percorre a pasta, sem a .git): o caminho relativo, o tamanho e se é atalho. */
-export interface ArquivoDoRepo { caminho: string; bytes: number; link: boolean }
+/**
+ * Um arquivo da cópia (o I/O percorre a pasta, sem a .git, sem entrar nos atalhos): o caminho relativo, o tamanho, se é
+ * atalho (symlink) e, se for, o alvo como está gravado nele (`readlink`; no git, o conteúdo do blob de modo 120000).
+ */
+export interface ArquivoDoRepo { caminho: string; bytes: number; link: boolean; alvo?: string }
+
+/** Absoluto em qualquer sistema: /x, \\x, C:x. */
+const absoluto = (alvo: string): boolean => /^[/\\]/.test(alvo) || /^[A-Za-z]:/.test(alvo);
+/** Saltos de atalho em atalho antes de desistir (o mesmo limite do realpath do Linux): passou disso, é círculo. */
+const MAX_SALTOS = 40;
+
+/**
+ * Os atalhos (symlinks) de um repositório cabem num módulo? Só os internos: relativos e que, resolvidos a partir da
+ * pasta do próprio atalho (passando pelos outros atalhos do caminho, como o sistema faz), continuam dentro da raiz do
+ * repositório, fora da .git. Atalhos assim são comuns (`modelo/lib -> ../lib`) e inofensivos. Recusa o absoluto, o que
+ * escapa da raiz (direto ou por outro atalho), os em círculo (um atalho para a pasta que o contém faria a cópia por
+ * SSH, que segue atalhos, não terminar) e, com a lista `completa`, o quebrado (alvo que o repositório não tem). A pasta
+ * vai inteira para a máquina: um atalho para fora levaria junto o que estiver lá (~/.ssh, por exemplo).
+ * Devolve a frase da recusa, ou null.
+ */
+export function conferirAtalhos(arquivos: readonly ArquivoDoRepo[], completa = true): string | null {
+  const alvos = new Map<string, string>();
+  for (const a of arquivos) if (a.link) alvos.set(a.caminho, a.alvo ?? "");
+  if (alvos.size === 0) return null;
+  const arquivosComuns = new Set(arquivos.filter((a) => !a.link).map((a) => a.caminho));
+  const pastas = new Set<string>();
+  for (const c of arquivosComuns) { const p = c.split("/"); for (let k = 1; k < p.length; k++) pastas.add(p.slice(0, k).join("/")); }
+  type Fim = { partes: string[] } | { erro: "escapa" | "circulo" };
+  let saltos = 0;
+  // O caminho `alvo` lido a partir de `base` (partes já resolvidas), componente a componente: um componente que é
+  // atalho é trocado pelo destino dele (que por sua vez é resolvido a partir da pasta dele).
+  const resolver = (base: string[], alvo: string): Fim => {
+    const partes = [...base];
+    for (const comp of alvo.split("/")) {
+      if (comp === "" || comp === ".") continue;
+      if (comp === "..") { if (partes.length === 0) return { erro: "escapa" }; partes.pop(); continue; }
+      partes.push(comp);
+      const chave = partes.join("/");
+      const destino = alvos.get(chave);
+      if (destino !== undefined) {
+        if (++saltos > MAX_SALTOS) return { erro: "circulo" };
+        if (absoluto(destino)) return { erro: "escapa" };
+        const r = resolver(partes.slice(0, -1), destino);
+        if ("erro" in r) return r;
+        partes.splice(0, partes.length, ...r.partes);
+      }
+    }
+    return { partes };
+  };
+  for (const [caminho, alvo] of alvos) {
+    const nome = caminho.slice(0, 200);
+    if (alvo === "") return `o atalho ${nome} não tem alvo; um módulo importado só aceita atalhos para dentro do próprio repositório`;
+    if (absoluto(alvo)) return `o atalho ${nome} aponta para ${alvo.slice(0, 200)}, um caminho absoluto; um módulo importado só aceita atalhos relativos, para dentro do próprio repositório`;
+    saltos = 0;
+    const pasta = caminho.split("/").slice(0, -1);
+    const r = resolver(pasta, alvo);
+    if ("erro" in r) {
+      if (r.erro === "circulo") return `o atalho ${nome} entra num círculo de atalhos; um módulo importado só aceita atalhos que terminam num arquivo ou pasta do repositório`;
+      return `o atalho ${nome} (-> ${alvo.slice(0, 200)}) sai da pasta do repositório; um módulo importado só aceita atalhos para dentro dele`;
+    }
+    const fim = r.partes.join("/");
+    if (r.partes[0] === ".git") return `o atalho ${nome} aponta para dentro da .git; um módulo importado só aceita atalhos para os arquivos do repositório`;
+    // Um atalho para a pasta que o contém (ou para a raiz) é um círculo: quem percorre a pasta seguindo atalhos não sai dele.
+    if (fim === "" || pasta.join("/") === fim || pasta.join("/").startsWith(`${fim}/`)) return `o atalho ${nome} aponta para uma pasta que o contém (um círculo); um módulo importado só aceita atalhos para outros arquivos ou pastas do repositório`;
+    if (completa && !arquivosComuns.has(fim) && !pastas.has(fim)) return `o atalho ${nome} está quebrado: ${alvo.slice(0, 200)} não existe no repositório`;
+  }
+  return null;
+}
 
 /**
  * A prévia a partir do que a cópia trouxe: o modulos.json (texto; null = não tem), o commit e os arquivos. Recusa o
- * que não é módulo, mais de um módulo, atalhos (symlinks: a pasta vai inteira para a máquina) e o que passa dos limites.
+ * que não é módulo, mais de um módulo, o que passa dos limites e atalhos (symlinks) que não sejam internos
+ * (`conferirAtalhos`: a pasta vai inteira para a máquina).
  * `atual`, `substitui` e `recusa` saem vazios: quem sabe o que a máquina tem é o `conflito`.
  */
 export function montarPrevia(i: { url: string; commit: string; data: string | null; manifesto: string | null; arquivos: readonly ArquivoDoRepo[] }): ModuloPreviaResultado {
@@ -61,11 +128,12 @@ export function montarPrevia(i: { url: string; commit: string; data: string | nu
   try { raw = JSON.parse(i.manifesto); } catch (e) { return { ok: false, erro: `o modulos.json desse repositório não é um JSON válido (${e instanceof Error ? e.message : String(e)})` }; }
   let lido: { produto: string; modulo: Modulo };
   try { lido = moduloDoRepo(raw); } catch (e) { return { ok: false, erro: e instanceof Error ? e.message : String(e) }; }
-  if (i.arquivos.some((a) => a.link)) return { ok: false, erro: "o repositório tem atalhos (symlinks); um módulo importado só pode ter arquivos comuns" };
   const total = i.arquivos.length;
   const bytes = i.arquivos.reduce((s, a) => s + a.bytes, 0);
   if (total > MODULO_MAX_ARQUIVOS) return { ok: false, erro: `o repositório tem ${total} arquivos; o limite de um módulo é ${MODULO_MAX_ARQUIVOS}` };
   if (bytes > MODULO_MAX_BYTES) return { ok: false, erro: `o repositório tem ${Math.round(bytes / 1024 / 1024)} MB; o limite de um módulo é ${MODULO_MAX_BYTES / 1024 / 1024} MB` };
+  const atalhos = conferirAtalhos(i.arquivos);
+  if (atalhos !== null) return { ok: false, erro: atalhos };
   const pasta = `${lido.modulo.pasta}/`;
   if (!i.arquivos.some((a) => a.caminho === `${pasta}${lido.modulo.instalar}`)) return { ok: false, erro: `o repositório não traz ${pasta}${lido.modulo.instalar}, o instalador do módulo` };
   const arquivos = i.arquivos.map((a) => a.caminho).sort().slice(0, 200).map((c) => c.slice(0, 200));

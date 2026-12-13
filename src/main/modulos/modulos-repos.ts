@@ -11,7 +11,7 @@ import { spawn } from "node:child_process";
 import { app } from "electron";
 import { type ResultadoGit, type SaidaGit, ambienteGit, cloneArgs, lerResultado } from "./modulos-fonte-core";
 import { COMMIT_RE } from "./modulos-core";
-import { type ArquivoDoRepo, buscarCommitArgs, dataArgs, headArgs, irAoCommitArgs, moduloDoRepo, pastaDoRepo } from "./modulos-importar-core";
+import { type ArquivoDoRepo, MODULO_MAX_ARQUIVOS, buscarCommitArgs, conferirAtalhos, dataArgs, headArgs, irAoCommitArgs, moduloDoRepo, pastaDoRepo } from "./modulos-importar-core";
 import { apagarPasta, trocarPasta } from "./pasta-teimosa";
 import type { Modulo } from "../../shared/ipc";
 
@@ -40,7 +40,8 @@ const raizRepos = (): string => path.join(app.getPath("userData"), "modulos-font
 export const pastaRepo = (url: string, commit: string): string => path.join(raizRepos(), pastaDoRepo(url, commit));
 const temCopia = (dir: string): boolean => fs.existsSync(path.join(dir, "modulos.json"));
 
-export type RepoBaixado = { ok: true; dir: string; commit: string; data: string | null } | { ok: false; resultado: ResultadoGit; detalhe: string };
+/** `recusado`: o git baixou, mas o repositório não pode virar módulo (atalho para fora dele); `detalhe` é a frase. */
+export type RepoBaixado = { ok: true; dir: string; commit: string; data: string | null } | { ok: false; resultado: ResultadoGit | "recusado"; detalhe: string };
 
 const FRASE: Record<Exclude<ResultadoGit, "ok">, string> = {
   "sem-git": "este computador não tem o git, que baixa os módulos",
@@ -49,7 +50,7 @@ const FRASE: Record<Exclude<ResultadoGit, "ok">, string> = {
   erro: "o git não conseguiu baixar o repositório",
 };
 /** A falha do `garantirRepo` dita para a pessoa. */
-export const fraseRepo = (r: Extract<RepoBaixado, { ok: false }>): string => (r.resultado === "erro" && r.detalhe ? `${FRASE.erro}: ${r.detalhe}` : FRASE[r.resultado === "ok" ? "erro" : r.resultado]);
+export const fraseRepo = (r: Extract<RepoBaixado, { ok: false }>): string => (r.resultado === "recusado" ? r.detalhe : r.resultado === "erro" && r.detalhe ? `${FRASE.erro}: ${r.detalhe}` : FRASE[r.resultado === "ok" ? "erro" : r.resultado]);
 
 const emCurso = new Map<string, Promise<RepoBaixado>>();
 /**
@@ -83,6 +84,11 @@ async function baixarRepo(url: string, commit: string | null): Promise<RepoBaixa
     }
     const head = h.stdout.trim();
     if (h.code !== 0 || !COMMIT_RE.test(head) || (commit !== null && head !== commit)) return { ok: false, resultado: "erro", detalhe: "não cheguei ao commit pedido" };
+    // Atalhos só para dentro do repositório, antes de a cópia valer: vale para a prévia, para a entrada `repo` de um
+    // agregador e para a cópia refeita de um módulo já importado (todos passam por aqui). A cópia por SSH segue atalhos.
+    const lista = arquivosDaCopia(nova, MODULO_MAX_ARQUIVOS * 4);
+    const atalhos = conferirAtalhos(lista, lista.length <= MODULO_MAX_ARQUIVOS * 4);
+    if (atalhos !== null) return { ok: false, resultado: "recusado", detalhe: atalhos };
     const dir = pastaRepo(url, head);
     const quando = await data(nova);
     if (!temCopia(dir)) await trocarPasta(nova, dir);
@@ -104,7 +110,10 @@ export function moduloDaCopia(url: string, commit: string): { produto: string; m
 export const copiaExiste = (url: string, commit: string): boolean => temCopia(pastaRepo(url, commit));
 export const apagarCopia = (url: string, commit: string): Promise<void> => apagarPasta(pastaRepo(url, commit));
 
-/** Os arquivos da cópia (sem a .git), para a prévia: caminho relativo com "/", tamanho e se é atalho. Para em `limite`+1. */
+/**
+ * Os arquivos da cópia (sem a .git, sem entrar nos atalhos), para a prévia: caminho relativo com "/", tamanho e, para
+ * atalho, o alvo gravado nele (sem segui-lo). Para em `limite`+1.
+ */
 export function arquivosDaCopia(dir: string, limite: number): ArquivoDoRepo[] {
   const out: ArquivoDoRepo[] = [];
   const andar = (rel: string): void => {
@@ -112,7 +121,7 @@ export function arquivosDaCopia(dir: string, limite: number): ArquivoDoRepo[] {
       if (out.length > limite) return;
       const r = rel === "" ? e.name : `${rel}/${e.name}`;
       if (r === ".git") continue;
-      if (e.isSymbolicLink()) out.push({ caminho: r, bytes: 0, link: true });
+      if (e.isSymbolicLink()) out.push({ caminho: r, bytes: 0, link: true, alvo: fs.readlinkSync(path.join(dir, r)) });
       else if (e.isDirectory()) andar(r);
       else if (e.isFile()) out.push({ caminho: r, bytes: fs.statSync(path.join(dir, r)).size, link: false });
     }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, symlinkSync, lstatSync, readlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,6 +14,7 @@ const c = req("../../dist/main/modulos/modulos-importar-core.js");
 const core = req("../../dist/main/modulos/modulos-core.js");
 const fonte = req("../../dist/main/modulos/modulos-fonte-core.js");
 const skills = req("../../dist/main/agente/skills-importar-core.js");
+const repos = req("../../dist/main/modulos/modulos-repos.js");
 
 const SHA = "a".repeat(40);
 const SHA2 = "b".repeat(40);
@@ -57,7 +58,7 @@ test("montarPrevia: recusa o que não é o repositório de UM módulo", () => {
   assert.match(previa({ manifesto: manifesto([MODULO, { ...MODULO, id: "outro", pasta: "outro" }]) }).erro, /tem 2 módulos; o repositório de um módulo traz um só/);
   assert.match(previa({ manifesto: JSON.stringify({ produto: "meu-bot-video", modulos: [{ repo: "https://github.com/a/b.git" }] }) }).erro, /agregador/);
   assert.match(previa({ manifesto: manifesto([{ ...MODULO, versao: "1" }]) }).erro, /x\.y\.z/);
-  assert.match(previa({ arquivos: arquivos([{ caminho: "colagem/x", bytes: 0, link: true }]) }).erro, /symlinks/);
+  assert.match(previa({ arquivos: arquivos([{ caminho: "colagem/x", bytes: 0, link: true, alvo: "/etc/passwd" }]) }).erro, /atalho colagem\/x .*absoluto/);
   assert.match(previa({ arquivos: arquivos().filter((a) => a.caminho !== "colagem/instalar.sh") }).erro, /não traz colagem\/instalar\.sh/);
   assert.match(previa({ arquivos: arquivos([{ caminho: "grande.bin", bytes: c.MODULO_MAX_BYTES + 1, link: false }]) }).erro, /limite de um módulo/);
   assert.equal(previa({ url: "file:///tmp/x" }).ok, false);
@@ -184,6 +185,90 @@ test("git: clone raso e ida a um commit fixado (os mesmos argumentos que o app u
   assert.equal(readFileSync(join(dst, "colagem/instalar.sh"), "utf8"), "echo v1\n");
   assert.match(g(raiz, ...c.dataArgs(dst)), /^\d{4}-\d{2}-\d{2}T/);
   assert.throws(() => c.buscarCommitArgs(dst, "--upload-pack=x"));
+});
+
+// Atalhos (symlinks): os internos (relativos, que continuam dentro do repositório) passam; o resto é recusado.
+const at = (caminho, alvo) => ({ caminho, bytes: 0, link: true, alvo });
+const arq = (caminho) => ({ caminho, bytes: 10, link: false });
+const base = [arq("modulos.json"), arq("colagem/instalar.sh"), arq("colagem/lib/motor.js"), arq("vendor/three.js")];
+
+test("conferirAtalhos: atalhos internos (como os do meu-bot-video-biblia) passam, e a prévia aceita", () => {
+  const internos = [
+    at("colagem/modelo/lib", "../lib"), // pasta irmã
+    at("historias/001/vendor", "../../vendor"), // sobe dois e desce
+    at("lib", "colagem/lib"), // da raiz para dentro
+    at("colagem/modelo/motor.js", "../lib/motor.js"), // arquivo
+    at("atalho-de-atalho", "lib/motor.js"), // passa por outro atalho
+    at("colagem/x/y", "./../../colagem/./lib/"), // "." e "/" no fim
+  ];
+  assert.equal(c.conferirAtalhos([...base, arq("historias/001/roteiro.md"), arq("colagem/x/z.txt"), ...internos]), null);
+  assert.equal(c.conferirAtalhos(base), null, "sem atalho nenhum");
+  const r = previa({ arquivos: [...arquivos(), arq("colagem/lib/motor.js"), at("colagem/modelo/lib", "../lib")] });
+  assert.equal(r.ok, true, r.erro);
+  assert.equal(r.previa.total, 5);
+});
+
+test("conferirAtalhos: absoluto, ../ que escapa, encadeado que escapa, círculo, .git e quebrado são recusados", () => {
+  const erro = (...extra) => c.conferirAtalhos([...base, ...extra]);
+  assert.match(erro(at("colagem/chaves", "/Users/x/.ssh")), /atalho colagem\/chaves aponta para \/Users\/x\/\.ssh, um caminho absoluto/);
+  assert.match(erro(at("colagem/c", "C:\\Users\\x")), /absoluto/);
+  assert.match(erro(at("colagem/c", "\\\\servidor\\x")), /absoluto/);
+  assert.match(erro(at("colagem/fora", "../../..")), /atalho colagem\/fora \(-> \.\.\/\.\.\/\.\.\) sai da pasta do repositório/);
+  assert.match(erro(at("fora", "../meu-bot/segredo")), /sai da pasta do repositório/);
+  assert.match(erro(at("colagem/a/b", "../../../x")), /sai da pasta/);
+  // Encadeado: o segundo parece interno, mas passa pelo primeiro, que escapa.
+  assert.match(erro(at("ponte", "../.."), at("colagem/usa-ponte", "../ponte/home")), /sai da pasta/);
+  // Encadeado que escapa só resolvido como o sistema faz: lexicalmente fica dentro (d1/x), de verdade sai.
+  assert.match(erro(arq("top/t.txt"), at("d1/d2/s", "../../top"), at("y", "d1/d2/s/../../x")), /sai da pasta/);
+  // Encadeado para um absoluto.
+  assert.match(erro(at("ponte", "/etc"), at("colagem/usa", "../ponte/passwd")), /absoluto|sai da pasta/);
+  assert.match(erro(at("a", "b"), at("b", "a")), /círculo de atalhos/);
+  assert.match(erro(at("colagem/raiz", "..")), /pasta que o contém/);
+  assert.match(erro(at("colagem/lib/eu", ".")), /pasta que o contém/);
+  assert.match(erro(at("colagem/g", "../.git/config")), /dentro da \.git/);
+  assert.match(erro(at("colagem/q", "../nao-existe")), /atalho colagem\/q está quebrado/);
+  assert.equal(c.conferirAtalhos([...base, at("colagem/q", "../nao-existe")], false), null, "lista incompleta: o quebrado não é julgado");
+  assert.match(erro(at("colagem/v", "")), /não tem alvo/);
+  assert.match(previa({ arquivos: arquivos([at("colagem/fora", "../../x")]) }).erro, /sai da pasta do repositório/);
+});
+
+test("atalhos num repositório git de verdade: arquivosDaCopia lê o alvo e a prévia aceita os internos e recusa os de fora", () => {
+  const raiz = mkdtempSync(join(tmpdir(), "mod-imp-atalhos-"));
+  const g = (cwd, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always", "-c", "core.symlinks=true", ...a], { cwd, encoding: "utf8" }).trim();
+  const src = join(raiz, "src");
+  g(raiz, "init", "-q", src);
+  mkdirSync(join(src, "colagem/lib"), { recursive: true }); mkdirSync(join(src, "colagem/modelo"), { recursive: true }); mkdirSync(join(src, "historias/001"), { recursive: true }); mkdirSync(join(src, "vendor"));
+  writeFileSync(join(src, "modulos.json"), manifesto()); writeFileSync(join(src, "colagem/instalar.sh"), "echo ok\n");
+  writeFileSync(join(src, "colagem/lib/motor.js"), "//\n"); writeFileSync(join(src, "vendor/three.js"), "//\n"); writeFileSync(join(src, "historias/001/roteiro.md"), "#\n");
+  symlinkSync("../lib", join(src, "colagem/modelo/lib"));
+  symlinkSync("../../vendor", join(src, "historias/001/vendor"));
+  symlinkSync("colagem/lib", join(src, "lib"));
+  g(src, "add", "."); g(src, "commit", "-qm", "internos");
+  // No git, um atalho é um blob de modo 120000 cujo conteúdo é o alvo.
+  const ls = g(src, "ls-files", "-s").split("\n").filter((l) => l.startsWith("120000 "));
+  assert.equal(ls.length, 3);
+  const dst = join(raiz, "dst");
+  g(raiz, ...fonte.cloneArgs(`file://${src}`, dst));
+  assert.equal(lstatSync(join(dst, "colagem/modelo/lib")).isSymbolicLink(), true, "o clone traz o atalho como atalho");
+  const lista = repos.arquivosDaCopia(dst, 5000);
+  assert.deepEqual(lista.filter((a) => a.link).map((a) => [a.caminho, a.alvo]).sort(), [["colagem/modelo/lib", "../lib"], ["historias/001/vendor", "../../vendor"], ["lib", "colagem/lib"]]);
+  assert.equal(lista.some((a) => a.caminho.startsWith(".git")), false);
+  assert.equal(lista.some((a) => a.caminho.startsWith("lib/")), false, "não entra nos atalhos");
+  const commit = g(dst, ...c.headArgs(dst).slice(2));
+  const ok = c.montarPrevia({ url: "https://github.com/fulana/modulo-com-atalhos.git", commit, data: null, manifesto: readFileSync(join(dst, "modulos.json"), "utf8"), arquivos: lista });
+  assert.equal(ok.ok, true, ok.erro);
+  // Agora um atalho para fora: absoluto e outro que escapa por ../
+  for (const [nome, alvo, re] of [["colagem/chaves", "/etc", /absoluto/], ["colagem/fora", "../../..", /sai da pasta do repositório/]]) {
+    symlinkSync(alvo, join(src, nome)); g(src, "add", "."); g(src, "commit", "-qm", nome);
+    const d = join(raiz, `dst-${nome.replace(/\W/g, "-")}`);
+    g(raiz, ...fonte.cloneArgs(`file://${src}`, d));
+    assert.equal(readlinkSync(join(d, nome)), alvo);
+    const r = c.montarPrevia({ url: "https://github.com/fulana/modulo-com-atalhos.git", commit: g(d, "rev-parse", "HEAD"), data: null, manifesto: manifesto(), arquivos: repos.arquivosDaCopia(d, 5000) });
+    assert.equal(r.ok, false); assert.match(r.erro, re);
+    g(src, "rm", "-q", nome); g(src, "commit", "-qm", `sem ${nome}`);
+  }
+  // A frase da recusa no download (garantirRepo) sai como está, sem o "o git não conseguiu baixar".
+  assert.equal(repos.fraseRepo({ ok: false, resultado: "recusado", detalhe: "o atalho x sai da pasta do repositório" }), "o atalho x sai da pasta do repositório");
 });
 
 test("moduloUsavel: sem produto de módulos, os canais só valem para o módulo importado pelo link nesta máquina", () => {
