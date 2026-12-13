@@ -4,7 +4,8 @@
  * compõe: registerIpc, initPicker e o que depende da variante (caps()).
  */
 import { ligarDepuracao } from "./app/depuracao";
-import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
+import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
+import { provaDaTela } from "./maquina/tela-prova";
 import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron";
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
@@ -121,6 +122,8 @@ app.whenReady().then(() => {
   if (fumacaWslLigada()) segurarFumacaWsl(aliasWsl() === null ? Promise.resolve({ ok: false, estado: "sem-suporte", alias: "", erro: "este app não tem o Este Windows (caps.hostWsl)", log: [], ms: 0 }) : prepararWsl());
   // "Permitir suporte": a fumaça com MEU_BOT_FUMACA_SUPORTE=1 prova o controle do app aberto para o suporte.
   if (fumacaSuporteLigada()) segurarFumacaWsl(provaDoSuporte());
+  // Computador: a fumaça com MEU_BOT_FUMACA_TELA=1 instala a tela no "Este Windows", liga e abre o noVNC pelo forward.
+  if (fumacaTelaLigada()) segurarFumacaWsl(provaDaTela());
   const pastaDaProva = fumacaPonteLigada();
   if (pastaDaProva !== null) segurarFumacaWsl(process.platform === "win32" ? provaDaPonteWindows(pastaDaProva) : Promise.resolve({ ok: false, estado: "sem-suporte", alias: "ponte", erro: "a prova da ponte do Windows só roda no Windows", log: [], ms: 0 }));
   else void iniciarWsl();
