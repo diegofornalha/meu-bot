@@ -326,9 +326,11 @@ test("ferramenta que o app não tem: a chamada responde na hora com o motivo, se
   const info = { nome: "app-enxuto", versao: "1.0.0", app: ENXUTO() };
   const pedir = (name) => responderJsonRpc({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } }, chamar, info);
   const nav = await pedir("nav_abrir");
-  assert.deepEqual(nav.result, { content: [{ type: "text", text: "Erro: nav_abrir não existe neste app: este app não tem o Navegador." }], isError: true });
+  assert.deepEqual(nav.result, { content: [{ type: "text", text: "Erro: nav_abrir não está disponível: este app não tem o Navegador." }], isError: true });
   const tela = await pedir("tela_print");
-  assert.equal(tela.result.isError, true); assert.match(tela.result.content[0].text, /Permitir suporte/);
+  assert.deepEqual(tela.result.content, [{ type: "text", text: "Erro: tela_print não está disponível: a tela inteira só existe com o \"Permitir suporte\" ligado pela pessoa." }]);
+  assert.equal(tela.result.isError, true);
+  assert.match(ferramenta("tela_print").description, /Só aparece com o "Permitir suporte" ligado pela pessoa\.$/);
   assert.equal((await pedir("estado")).result.isError, false);
   assert.deepEqual(chamadas, ["estado"]);
   const lista = await responderJsonRpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, chamar, info);

@@ -247,7 +247,7 @@ export async function provaDoSuporte(): Promise<{ ok: boolean; estado: string; a
       // Ferramenta que o app não tem: responde na hora, com o motivo.
       const r = await pedir({ jsonrpc: "2.0", id: "falta", method: "tools/call", params: { name: "ponte_estado", arguments: {} } }, token);
       const txt = JSON.stringify(r.json);
-      if (!/não existe neste app/.test(txt)) throw new Error(`ponte_estado num app sem o Este computador: ${txt.slice(0, 200)}`);
+      if (!/não está disponível/.test(txt)) throw new Error(`ponte_estado num app sem o Este computador: ${txt.slice(0, 200)}`);
       passo("ponte_estado: este app não tem (recusada na hora)");
     }
     const tela = await ferramenta("tela_print");

@@ -72,7 +72,7 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   `tela_dividir` e o `tela_juntar` oferecem só as páginas do app (`paginasDoControle`, `paginasDeDividir`); num app de
   uma máquina só (`maquinaFixa` ou `soEsteMac`) o `janela_abrir` não tem argumento e o `app` lista só essa máquina; o
   `estado` deixa de fora o WhatsApp, o Ollama e a Conta Google que a ficha tirou (`partesDoEstado`). Chamar uma
-  ferramenta que o app não tem responde na hora com o motivo ("não existe neste app: este app não tem o Navegador"),
+  ferramenta que o app não tem responde na hora com o motivo ("não está disponível: este app não tem o Navegador"),
   sem tocar o app. A explicação da seção em Configurações segue a mesma conta (`renderer/lib/controle-texto.ts`).
 - **Configuração** (`settings.json`: `mcpLigado`, `mcpExecucao`, `mcpPorta` null = padrão da variante, `mcpToken`) e
   porta por produto (`Produto.portaMcp`: 7830 meu-bot, 7831 staging, 7833 admin, 7834 admin-mac, 7835 inspector-staging;

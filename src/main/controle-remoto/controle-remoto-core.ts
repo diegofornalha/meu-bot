@@ -72,7 +72,7 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   { name: "conversa_ler", description: "As últimas mensagens de uma conversa (id de conversas_listar; ultimas: padrão 20, até 100). ocupada=true: o agente ainda está respondendo, leia de novo depois.", inputSchema: S({ ...MAQ, id: { type: "string" }, ultimas: { type: "number" } }, ["id"]), annotations: READ },
   // Depurar sem reabrir o app em modo de teste: o que a interface reclamou e o que o app registrou.
   { name: "erros_ler", description: "Erros e avisos do console da interface do app nessa janela, quedas do processo da página e travamentos, do mais velho ao mais novo. desde (data ISO ou ms) traz só os posteriores; guarde a hora antes de agir e leia depois.", inputSchema: S({ ...MAQ, desde: { type: ["string", "number"] }, limite: { type: "number" } }), annotations: READ },
-  { name: "tela_print", description: "Captura a TELA INTEIRA deste computador (não só a janela do app), como imagem. Só existe com o \"Permitir suporte\" ligado pela pessoa; fora dele responde 403.", inputSchema: S({}), annotations: READ },
+  { name: "tela_print", description: "Captura a TELA INTEIRA deste computador (não só a janela do app), como imagem. Só aparece com o \"Permitir suporte\" ligado pela pessoa.", inputSchema: S({}), annotations: READ },
   { name: "ponte_estado", description: "O \"Este computador\" (a ponte): fase (desligada, subindo, ligada, erro), nível de acesso, se há pasta, o passo e o motivo do último \"não ligou\", e as últimas linhas [ponte] do log.", inputSchema: S({}), annotations: READ },
   { name: "diagnostico", description: "O diagnóstico deste computador, o mesmo que o app manda à conta: versão, sistema, Este Windows, a ponte, a atualização e os erros recentes do log.", inputSchema: S({}), annotations: READ },
   { name: "log_ler", description: "Últimas linhas do log do app (meu-bot.log): túnel, backend, atualização, Navegador, ações do controle. filtro (texto, sem diferenciar maiúsculas), desde (data ISO ou ms), linhas (padrão 100, até 500).", inputSchema: S({ linhas: { type: "number" }, filtro: { type: "string" }, desde: { type: ["string", "number"] } }), annotations: READ },
@@ -154,8 +154,9 @@ export function partesDoEstado(semPaginas: readonly string[]): { whatsapp: boole
 const DE_TERMINAL: readonly string[] = ["terminais", "terminal_abrir", "terminal_ler", "terminal_digitar", "terminal_fechar", "tela_dividir", "tela_juntar"];
 const DE_CONVERSA: readonly string[] = ["conversa_enviar", "conversas_listar", "conversa_ler", "conversa_exportar"];
 /**
- * Por que esta ferramenta não existe neste app, em pt-BR; null = existe. É a regra única: a mesma para o `tools/list`
- * (quem não existe não aparece) e para o `tools/call` (quem não existe responde na hora com o motivo, em vez de
+ * Por que esta ferramenta não está disponível aqui, em pt-BR (o app não a tem, ou ela só vale numa sessão de suporte);
+ * null = está. É a regra única: a mesma para o `tools/list`
+ * (a que não está disponível não aparece) e para o `tools/call` (que responde na hora com o motivo, em vez de
  * esperar 15 s por uma aba que o app nunca vai abrir).
  */
 export function motivoDaFalta(nome: string, app: AppDoControle): string | null {
@@ -356,7 +357,7 @@ export async function responderJsonRpc(raw: unknown, chamar: Chamar, info: Servi
       const args = (params["arguments"] !== null && typeof params["arguments"] === "object" ? params["arguments"] : {}) as Record<string, unknown>;
       if (ferramenta(nome) === undefined) return erroRpc(id, -32602, `ferramenta desconhecida: ${nome}`);
       const falta = motivoDaFalta(nome, info.app);
-      if (falta !== null) return resposta(id, { content: [{ type: "text", text: `Erro: ${nome} não existe neste app: ${falta}.` }], isError: true });
+      if (falta !== null) return resposta(id, { content: [{ type: "text", text: `Erro: ${nome} não está disponível: ${falta}.` }], isError: true });
       if (!info.app.execucao && FERRAMENTAS_EXECUCAO.includes(nome)) return resposta(id, { content: [{ type: "text", text: `Erro: ${nome} está desligada; a pessoa liga em Configurações › Controle externo (MCP) › "Executar comandos e código".` }], isError: true });
       try {
         const r = await chamar(nome, args);
