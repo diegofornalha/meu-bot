@@ -85,6 +85,11 @@ jobs:
       # Entrada de quem dispara: só chega aos scripts pelo ambiente, nunca colada num comando.
       RELEASE: ${{ inputs.release }}
     steps:
+      # O Git do runner do Windows troca LF por CRLF no checkout, e a release é empacotada no macOS, com LF: sem isto
+      # os scripts de shell que o app manda para as máquinas (backend-colima/*.sh) chegam lá com CRLF e não rodam
+      # ("set: pipefail: invalid option name"), o que não acontece com o instalador de verdade.
+      - name: Arquivos com LF, como na release
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
