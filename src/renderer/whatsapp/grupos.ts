@@ -220,8 +220,8 @@ function waGroupClearBox(c: WaGroupClear): HTMLElement {
 export function waGroupsSection(q: string): HTMLElement[] {
   const out: HTMLElement[] = [];
   waGroupsSeed();
-  // Excluído é só tirar da vista (como na conversa): o admin, com o interruptor de arquivadas, vê também os excluídos para restaurar.
-  const showDeleted = ctx.sidebarArchived.checked && ctx.caps.supportAdmin;
+  // Excluído é só tirar da vista (como na conversa): com o interruptor de arquivadas e excluídas, aparecem para restaurar.
+  const showDeleted = ctx.sidebarArchived.checked;
   const visiveis = (waGroups?.grupos ?? []).filter((g) => showDeleted || !g.deleted);
   const grupos = visiveis.filter((g) => q === "" || normalize(`${g.nome ?? ""} ${g.jid}`).includes(q));
   const open = waGroupsOpen();

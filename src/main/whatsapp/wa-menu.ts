@@ -25,8 +25,9 @@ const item = (label: string, action: WhatsappMenuAction, enabled = true): WaMenu
 export function waMenuTemplate(state: WaMenuState, caps: Pick<Capabilities, "manageWa">, cap: WaMenuCaps | null = null): WaMenuEntry[] {
   const pode = cap ?? TUDO;
   const exportar: WaMenuEntry = { label: "Exportar", submenu: [item("Markdown (.md)", "export-md"), item("JSON (.json)", "export-json")] };
-  // Excluída: nada foi apagado (a conversa e o agente continuam na máquina); dá para ler, exportar e restaurar.
-  if (state.deleted) return [exportar, item("Copiar ID  ⓘ", "copy-ref"), item("Restaurar", "restore")];
+  // Excluída: nada foi apagado (a conversa e o agente continuam na máquina); dá para ler, exportar, restaurar e, onde a
+  // máquina limpa, limpar o histórico sem precisar restaurar antes (é assim que se apaga o que ficou guardado).
+  if (state.deleted) return [exportar, item("Copiar ID  ⓘ", "copy-ref"), item("Restaurar", "restore"), ...(pode.limparHistorico ? [item("Limpar histórico…", "clear")] : [])];
   // Referência = número + chave da sessão do OpenClaw (+ UUID atual), uma linha para colar numa IA.
   // "ⓘ": a primeira cópia abre um balão dizendo o que o ID é (menu nativo não tem segundo alvo de clique).
   const referencia = item("Copiar ID  ⓘ", "copy-ref");

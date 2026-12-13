@@ -344,7 +344,9 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
     const number = waNumber(payload);
     const format = (payload as { format?: unknown }).format;
     if (format !== "md" && format !== "json") throw new Error("formato inválido");
-    const { name, body } = await whatsappExportBody(h.host, number, format);
+    // Até 1.000 mensagens (o teto de uma leitura, o mesmo do "guardar no CRM"): a aba da conversa mostra as 200 mais
+    // recentes, e quem vai apagar o histórico de vez precisa conseguir levar o resto antes.
+    const { name, body } = await whatsappExportBody(h.host, number, format, 1000);
     const result = await dialog.showSaveDialog(h.win, {
       title: "Exportar conversa do WhatsApp",
       defaultPath: path.join(app.getPath("documents"), `whatsapp-${slugify(name)}.${format}`),

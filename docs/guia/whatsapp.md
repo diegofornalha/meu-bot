@@ -164,7 +164,7 @@ mesma lista e o `openclaw.json` não muda. Volta sozinho quando o agente recebe 
 sessão > hora da exclusão; sem sessão, continua excluído até a primeira). Aparece sempre, nos dois gateways e com o
 agente ligado ou não (decisão do dono em 25/10: "deve ter no grupo e na conversa normal"); um grupo ligado excluído some da
 lista, mas o agente continua respondendo nele, porque a marca não mexe na configuração. Excluído vira "Restaurar na lista" no menu;
-o admin, com o interruptor de arquivadas, vê os excluídos para restaurar. Auditoria: `whatsapp.grupo.excluir`/`restaurar`.
+o interruptor "arquivadas e excluídas" mostra os excluídos para restaurar (para todos desde 12 dez 2026; antes só no admin). Auditoria: `whatsapp.grupo.excluir`/`restaurar`.
 Caso que motivou: grupo "zohomail" na `grokbot-1`, sem sessão, que não tinha como sair da lista.
 
 ## Grupos no app, tutorial 11 e monitor (21 out)
@@ -241,6 +241,24 @@ v0.21.1) a linha de cima mostrava "conectado", o pareamento por QR funcionava, m
   por contato, nome do `display_name` quando não é só dígitos nem `…@lid`, escondidas fora, `ownSession` sempre,
   `paused` nunca) e `threadFromHermes` (user = contato, assistant = agente; fora ferramentas, metadados, vazias,
   `NO_REPLY` e hidden/internal_notification).
+- Histórico inteiro e apagar de vez (12 dez 2026): o Hermes encerra a sessão do contato sozinho (`session_reset` do
+  `config.yaml`: por inatividade e de madrugada) e abre outra na mensagem seguinte. O app lia só a sessão viva, então
+  quem ficava horas sem escrever aparecia com a conversa vazia (caso: máquina com 61 sessões de 10 contatos, nenhuma
+  viva, 1.420 mensagens guardadas e todas as conversas "Sem mensagens ainda"). Agora a conversa do contato lê **todas**
+  as sessões da chave dele (`HERMES_HISTORICO_PY`: por `session_key`, as mais recentes até o limite da conversa);
+  `sessionIds` continua sendo só a viva (o que o agente tem na memória; "Copiar ID"), e `historico` na lista diz se há
+  mensagem guardada. Como ler tudo deixaria o "Limpar histórico" sem efeito visível (ele só encerrava a sessão), no
+  contato ele passou a **apagar de vez** (`HERMES_APAGAR_SH`, capacidade `limpezaDefinitiva`, com confirmação na tela:
+  caixa "Apagar o histórico de vez?" e, na seleção em massa, o segundo clique em "Apagar de vez N?"). Roda só pelas
+  funções do próprio Hermes (as do `hermes sessions delete` e do painel dele): por chave, a sessão mais recente fica
+  como linha encerrada e vazia (`end_session` se viva, `clear_messages`), porque é ela que o gateway pode ter em
+  memória e é a linha encerrada que o faz abrir outra (#54878), e é dela que o `wa-enviar` tira a chave e a origem
+  para reabrir a conversa; as anteriores saem com as transcrições (`delete_sessions`). Hermes sem alguma dessas
+  funções: nada é tocado e o erro diz qual falta. O Python do Hermes é achado em `venv` (npm) ou `.venv` (instalação
+  por git, onde o "Limpar" antigo falhava com "No such file"). A aba mostra as 200 mensagens mais recentes; "Exportar"
+  passou a levar até 1.000 (o teto de uma leitura), para dar para guardar antes de apagar. O grupo continua só encerrando as sessões (o histórico
+  dele segue legível). Provado com o Hermes 0.22.2 de verdade num `HERMES_HOME` temporário, e nos testes com um
+  `state.db` de verdade e um `hermes_state` de mentira (`whatsapp-hermes-historico.test.mjs`).
 - **`whatsapp.ts`:** o script de `whatsappChats` escolhe na máquina: com `~/.hermes/whatsapp` lê o state.db e devolve
   `gateway=hermes`; senão o OpenClaw como antes. `whatsappThread` vai pelo `hermesThread` quando as chaves são do Hermes
   (`isHermesKey`). `whatsappLearnNames` não faz nada no Hermes (o nome já vem na lista). `whatsappGatewayOf(host)`

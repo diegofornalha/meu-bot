@@ -56,7 +56,7 @@ test("os programas remotos leem o state.db só em leitura e saem em uma linha", 
   assert.match(HERMES_SELF_SH, /\.hermes\/whatsapp\/session\/creds\.json/);
 });
 
-test("sessão encerrada (Limpar histórico): o contato fica na lista, mas só a sessão viva mais recente vale para ler e limpar", () => {
+test("sessão encerrada: o contato fica na lista, e `sessionIds` guarda só a sessão viva mais recente (a que o agente tem na memória)", () => {
   const list = { sessions: [
     { id: "20261001_000000_aaaaaaaa", key: "agent:main:whatsapp:dm:5521923670743", name: "Diego", started: 1790000000, last: 1790000100, hidden: 0, ended: 1790000200 },
     { id: "20261010_000000_bbbbbbbb", key: "agent:main:whatsapp:dm:5521923670743", name: "Diego", started: 1790500000, last: 1790500100, hidden: 0, ended: null },
@@ -68,12 +68,13 @@ test("sessão encerrada (Limpar histórico): o contato fica na lista, mas só a 
   assert.deepEqual(diego.sessionIds, { "agent:main:whatsapp:dm:5521923670743": "20261010_000000_bbbbbbbb" }, "a viva mais recente, não a encerrada nem a antiga");
   const lv = chats.find((c) => c.number === "5522925501274");
   assert.ok(lv !== undefined, "contato só com sessão encerrada continua na lista");
-  assert.deepEqual(lv.sessionIds, {}, "sem sessão viva: conversa vazia até ele escrever de novo");
+  assert.deepEqual(lv.sessionIds, {}, "sem sessão viva: o agente recomeça do zero quando ele escrever de novo");
+  assert.deepEqual(lv.sessionKeys, ["agent:main:whatsapp:dm:5522925501274"], "a conversa é lida pela chave: todas as sessões dela");
   assert.equal(lv.updatedAt, new Date(1792000100 * 1000).toISOString());
 });
 
 test("HERMES_END_SH encerra pelo Python do próprio Hermes com end_reason session_reset", () => {
-  assert.match(HERMES_END_SH, /hermes --version/); assert.match(HERMES_END_SH, /venv\/bin\/python3/);
+  assert.match(HERMES_END_SH, /hermes --version/); assert.match(HERMES_END_SH, /for V in venv \.venv/); assert.match(HERMES_END_SH, /\$V\/bin\/python3/);
   assert.match(HERMES_END_SH, /end_session\(sid, "session_reset"\)/); assert.match(HERMES_END_SH, /print\("ok"\)/);
   assert.match(HERMES_LIST_PY, /ended_at/);
 });

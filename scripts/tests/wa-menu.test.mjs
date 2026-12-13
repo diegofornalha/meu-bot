@@ -35,7 +35,9 @@ test("waMenuState saneia o payload", () => {
   assert.equal(waMenuState({ state: { pausaRotulo: "x".repeat(41) } }).pausaRotulo, null, "rótulo longo demais não entra no menu");
   assert.equal(waMenuState({ state: { pausaRotulo: "a\nb" } }).pausaRotulo, null);
   const del = waMenuTemplate({ archived: false, paused: false, deleted: true, pausaRotulo: null, dono: false }, { manageWa: false });
-  assert.ok(del.some((e) => "action" in e && e.action === "restore") && !del.some((e) => "action" in e && (e.action === "clear" || e.action === "delete")));
+  // Excluída: dá para restaurar e, onde a máquina limpa, limpar o histórico sem restaurar antes; excluir de novo, não.
+  assert.deepEqual(labels(del), ["Exportar", "Copiar ID  ⓘ", "Restaurar", "Limpar histórico…"]);
+  assert.deepEqual(labels(waMenuTemplate({ archived: false, paused: false, deleted: true, pausaRotulo: null, dono: false }, { manageWa: false }, PICOCLAW)), ["Exportar", "Copiar ID  ⓘ", "Restaurar"]);
 });
 
 test("menu do grupo: ligar (desligado) ou desligar, quem pode conversar, copiar ID e atualizar a lista", async () => {

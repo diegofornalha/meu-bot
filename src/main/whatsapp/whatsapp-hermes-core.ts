@@ -20,6 +20,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof
 /** Chave de sessão de contato do Hermes: `agent:main:whatsapp:dm:5521…` (grupos são `…:whatsapp:group:<jid>:<quem>`). */
 export const hermesPeerOfKey = (key: string): string | null => { const m = /^agent:[^:]+:whatsapp:dm:\+?(\d{8,15})$/.exec(key); return m === null ? null : m[1]!; };
 export const isHermesKey = (key: string): boolean => /^agent:[^:]+:whatsapp:(dm|group):/.test(key);
+/** Chave de sessão do WhatsApp no Hermes (contato ou grupo), no formato exato: pode ir entre aspas simples num shell. */
+export const HERMES_KEY_RE = /^agent:[A-Za-z0-9_-]{1,40}:whatsapp:(?:dm:\+?\d{8,15}|group:\d{10,25}(?:-\d+)?@g\.us:\+?\d{8,15})$/;
 /** Id de sessão do Hermes (`20261024_175234_c37905b9`): o que pode ir num argumento de shell sem escapar. */
 export const HERMES_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
 
@@ -90,6 +92,22 @@ print(json.dumps({"messages": out}, ensure_ascii=True))
 '`;
 
 /**
+ * Histórico de um contato: as mensagens de TODAS as sessões das chaves pedidas (argv; o último argumento é o limite),
+ * vivas ou encerradas, as mais recentes primeiro até o limite, em JSON numa linha. O Hermes encerra a sessão sozinho
+ * por inatividade e de madrugada (`session_reset` do config.yaml) e abre outra na mensagem seguinte: ler só a viva
+ * mostrava a conversa vazia a quem ficou 4 h sem escrever (visto em 12 dez 2026: 61 sessões, nenhuma viva).
+ */
+export const HERMES_HISTORICO_PY = `python3 -c '
+import json, os, sqlite3, sys
+keys = sys.argv[1:-1]; limit = int(sys.argv[-1])
+p = os.path.expanduser("~/.hermes/state.db")
+c = sqlite3.connect("file:" + p + "?mode=ro", uri=True)
+marks = ",".join("?" for _ in keys)
+rows = c.execute("select m.session_id, m.role, m.content, m.timestamp, m.display_kind from messages m join sessions s on s.id = m.session_id where s.source = ? and s.session_key in (" + marks + ") and m.role in (?, ?) order by m.id desc limit ?", ["whatsapp", *keys, "user", "assistant", limit]).fetchall() if keys else []
+print(json.dumps({"messages": [{"sid": r[0], "role": r[1], "content": r[2], "ts": r[3], "kind": r[4]} for r in reversed(rows)]}, ensure_ascii=True))
+'`;
+
+/**
  * Encerra sessões (ids em argv) do jeito que o próprio `/reset` do gateway faz: `SessionDB.end_session(id,
  * "session_reset")` carimba `ended_at`/`end_reason` e avança a geração da conversa; na próxima mensagem do contato o
  * gateway vê a rota encerrada no state.db, descarta a entrada em memória e abre uma sessão nova (auto-cura #54878).
@@ -107,7 +125,12 @@ hermes_version() { local C="$HOME/.cache/meu-bot/hermes-version" B P J; B=$(comm
  * o lugar de sempre em ~/.local. Exige HERMES_PATH_SH antes.
  */
 export const HERMES_DIR_SH = `R=$(hermes_version | sed -n "s/^Install directory: //p"); [ -n "$R" ] || R=$HOME/.local/lib/node_modules/hermes-agent/runtime/hermes-agent`;
-export const HERMES_END_SH = `${HERMES_PATH_SH}; R=$(hermes_version | sed -n "s/^Install directory: //p"); [ -n "$R" ] || R=$HOME/.local/lib/node_modules/hermes-agent/runtime/hermes-agent; cd "$R" && "$R/venv/bin/python3" -c '
+/**
+ * PY = o Python do próprio Hermes, o único que importa o `hermes_state`: `venv` na instalação pelo npm, `.venv` na instalação por git (vista em 12 dez 2026:
+ * lá "Limpar histórico" falhava com "venv/bin/python3: No such file"). Exige HERMES_PATH_SH e HERMES_DIR_SH antes.
+ */
+export const HERMES_STATE_PY_SH = `PY=; for V in venv .venv; do [ -x "$R/$V/bin/python3" ] && { PY="$R/$V/bin/python3"; break; }; done; [ -n "$PY" ] || { echo "não achei o Python do Hermes em $R (venv ou .venv)" >&2; exit 1; }`;
+export const HERMES_END_SH = `${HERMES_PATH_SH}; ${HERMES_DIR_SH}; ${HERMES_STATE_PY_SH}; cd "$R" && "$PY" -c '
 import sys, hermes_state
 db = hermes_state.SessionDB()
 for sid in sys.argv[1:]:
@@ -115,12 +138,65 @@ for sid in sys.argv[1:]:
 print("ok")
 '`;
 
+/**
+ * "Limpar histórico" de um contato: apaga de vez as mensagens de todas as sessões das chaves pedidas (argv) e faz o
+ * agente recomeçar do zero, sempre pelas funções do próprio Hermes (as do `hermes sessions delete` e do painel dele),
+ * nunca escrevendo no banco à mão. Por chave, da mais antiga para a mais nova:
+ * - a sessão mais recente fica como linha encerrada e vazia (`end_session` se viva, depois `clear_messages`): é ela
+ *   que o gateway ainda pode ter em memória, e é a linha encerrada que o faz abrir outra na próxima mensagem (#54878);
+ * - as anteriores, já encerradas, são apagadas com as transcrições em disco (`delete_sessions`).
+ * Sem alguma dessas funções (Hermes antigo) nada é tocado: imprime `falta=<função>`. No fim, `apagadas=<n>`,
+ * `esvaziadas=<n>` e `ok`.
+ */
+export const HERMES_APAGAR_SH = `${HERMES_PATH_SH}; ${HERMES_DIR_SH}; ${HERMES_STATE_PY_SH}; cd "$R" && "$PY" -c '
+import os, sqlite3, sys
+from pathlib import Path
+import hermes_state
+keys = sys.argv[1:]
+db = hermes_state.SessionDB()
+for f in ("end_session", "clear_messages", "delete_sessions"):
+    if not callable(getattr(db, f, None)):
+        print("falta=" + f); raise SystemExit(0)
+try:
+    from hermes_constants import get_hermes_home
+    home = Path(get_hermes_home())
+except Exception:
+    home = Path(os.path.expanduser("~/.hermes"))
+c = sqlite3.connect("file:" + str(home / "state.db") + "?mode=ro", uri=True)
+velhas = []; ultimas = []
+for k in keys:
+    rows = c.execute("select id, ended_at from sessions where source = ? and session_key = ? order by started_at, id", ("whatsapp", k)).fetchall()
+    if not rows: continue
+    ultimas.append(rows[-1])
+    velhas.extend(rows[:-1])
+c.close()
+for sid, ended in velhas + ultimas:
+    if ended is None: db.end_session(sid, "session_reset")
+sessions = home / "sessions"
+apagadas = db.delete_sessions([r[0] for r in velhas], sessions_dir=sessions) if velhas else 0
+limpar = getattr(hermes_state.SessionDB, "_remove_session_files", None)
+for sid, _ in ultimas:
+    db.clear_messages(sid)
+    if callable(limpar): limpar(sessions, sid)
+print("apagadas=%d" % apagadas); print("esvaziadas=%d" % len(ultimas)); print("ok")
+'`;
+
+/** O que o HERMES_APAGAR_SH respondeu: quantas sessões apagou e quantas esvaziou; recusa (Hermes antigo) e falha viram erro em pt-BR. */
+export function parseHermesApagar(r: { code: number | null; stdout: string; stderr: string }): { apagadas: number; esvaziadas: number } {
+  const falta = /^falta=(\w+)$/m.exec(r.stdout)?.[1];
+  if (falta !== undefined) throw new Error(`o Hermes desta máquina é antigo e não sabe apagar o histórico (falta ${falta}); atualize o Hermes e tente de novo`);
+  if (r.code !== 0 || !/^ok$/m.test(r.stdout)) throw new Error(`o Hermes não apagou o histórico: ${r.stderr.trim().split("\n").pop() || "sem resposta"}`);
+  const n = (k: string): number => Number(new RegExp(`^${k}=(\\d+)$`, "m").exec(r.stdout)?.[1] ?? 0);
+  return { apagadas: n("apagadas"), esvaziadas: n("esvaziadas") };
+}
+
 /** Nome útil: o display_name do Hermes, exceto vazio, só dígitos ou um id interno do WhatsApp (`…@lid`). */
 const nameOf = (v: unknown): string | null => (typeof v === "string" && v.trim() !== "" && !/^\d+$/.test(v.trim()) && !/@lid$/.test(v) ? v.trim() : null);
 const isoOf = (seconds: unknown): string => (typeof seconds === "number" && Number.isFinite(seconds) ? new Date(seconds * 1000).toISOString() : "");
 
 /**
- * Lista de conversas a partir das sessões do Hermes. Uma sessão por contato (sempre "própria"); `self` marca o
+ * Lista de conversas a partir das sessões do Hermes. Uma chave por contato (sempre "própria"), com várias sessões ao
+ * longo do tempo (o Hermes encerra por inatividade e abre outra); `historico` = alguma delas tem mensagens; `self` marca o
  * próprio aparelho; `names` (cache do main) vence só quando o Hermes não tem o nome. Sessões escondidas no Hermes
  * ficam de fora; arquivado/apelido/excluído vêm das marcas da máquina (whatsapp-marks.ts), como no OpenClaw.
  */
@@ -130,16 +206,17 @@ export function chatsFromHermes(list: unknown, quem: QuemArg, names: ReadonlyMap
   // "5516992294486:36@s.whatsapp.net": o sufixo de aparelho (:36) e o domínio não fazem parte do número.
   const selfN = q.self === null ? null : digits(q.self.replace(/[:@].*$/, ""));
   const donoN = q.dono === null ? null : digits(q.dono.replace(/[:@].*$/, ""));
-  const byNumber = new Map<string, { keys: string[]; ids: Record<string, string>; started: Record<string, number>; updated: string; name: string | null }>();
+  const byNumber = new Map<string, { keys: string[]; ids: Record<string, string>; started: Record<string, number>; updated: string; name: string | null; historico: boolean }>();
   for (const s of sessions) {
     if (!isObj(s) || typeof s.key !== "string" || typeof s.id !== "string" || s.hidden === 1 || s.hidden === true) continue;
     const number = hermesPeerOfKey(s.key);
     if (number === null) continue;
     const updated = isoOf(s.last ?? s.started);
-    const cur = byNumber.get(number) ?? { keys: [], ids: {}, started: {}, updated: "", name: null };
+    const cur = byNumber.get(number) ?? { keys: [], ids: {}, started: {}, updated: "", name: null, historico: false };
     if (!cur.keys.includes(s.key)) cur.keys.push(s.key);
-    // A sessão viva mais recente da chave é a que vale para ler e limpar; uma encerrada ("Limpar histórico") só
-    // mantém o contato na lista, com a conversa vazia, até ele escrever de novo e o gateway abrir outra.
+    // A conversa lê todas as sessões da chave (HERMES_HISTORICO_PY); `sessionIds` guarda só a viva mais recente, que é
+    // a que o agente tem na memória agora ("Copiar ID"). Encerrada com mensagens ainda é histórico guardado na máquina.
+    if (typeof s.count === "number" && s.count > 0) cur.historico = true;
     const ended = s.ended !== null && s.ended !== undefined;
     const started = typeof s.started === "number" ? s.started : 0;
     if (!ended && HERMES_ID_RE.test(s.id) && started >= (cur.started[s.key] ?? -1)) { cur.ids[s.key] = s.id; cur.started[s.key] = started; }
@@ -149,7 +226,7 @@ export function chatsFromHermes(list: unknown, quem: QuemArg, names: ReadonlyMap
   return [...byNumber.entries()]
     .map(([number, v]) => ({
       number, name: v.name ?? names.get(number) ?? null, isSelf: number === selfN, isDono: number === donoN && donoN !== selfN, sessionKeys: v.keys, sessionIds: v.ids,
-      ownSession: true, paused: false, updatedAt: v.updated, alias: null, archived: false, deleted: false,
+      ownSession: true, paused: false, updatedAt: v.updated, alias: null, archived: false, deleted: false, historico: v.historico,
     }))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
