@@ -217,11 +217,12 @@ export interface MeuBotSharedApi {
   /** Modo "sugere e você aprova": o estado e as respostas que a guarda segurou nesta máquina. */
   whatsappSugestoes(): Promise<WhatsappSugestoes>;
   /** O que limpar o histórico deste contato vai zerar: só sessões dele, ou também a principal (de todos). Os dois apps. */
-  whatsappClearPlan(number: string): Promise<{ own: number; shared: number }>;
+  /** `definitivo`: nesta máquina limpar apaga de vez as mensagens guardadas; a tela confirma antes e manda `confirmado` no `clearWhatsapp`. */
+  whatsappClearPlan(number: string): Promise<{ own: number; shared: number; definitivo: boolean }>;
   /** meu-bot-crm: guarda a conversa no CRM (transcrição + resumo) antes de limpar/excluir. */
   archiveWhatsappToCrm(number: string): Promise<WhatsappArchive>;
   /** Limpa na máquina o histórico do agente com este contato; `includeShared` confirma zerar a principal. */
-  clearWhatsapp(number: string, includeShared: boolean): Promise<void>;
+  clearWhatsapp(number: string, includeShared: boolean, confirmado?: boolean): Promise<void>;
   /** O que "Limpar histórico" de um grupo vai zerar (0 = o agente nunca falou nele). */
   whatsappGroupClearPlan(jid: string): Promise<{ sessoes: number }>;
   /** Guarda a conversa do grupo na caixa fixa dele no CRM antes de limpar (a máquina abre a caixa na primeira vez). */

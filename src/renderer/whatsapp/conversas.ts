@@ -273,7 +273,10 @@ function waArchiveNoteBox(n: WaArchiveNote): HTMLElement {
   box.addEventListener("click", (ev) => ev.stopPropagation());
   return box;
 }
-/** Nesta máquina "Limpar histórico" apaga de vez as mensagens guardadas (Hermes): a tela pede confirmação antes. */
+/**
+ * Nesta máquina "Limpar histórico" apaga de vez as mensagens guardadas (Hermes). Só para o botão da seleção em massa
+ * saber, antes de consultar a máquina, que precisa do segundo clique; quem decide de fato é o plano de cada conversa.
+ */
 const limpezaDefinitiva = (): boolean => ctx.waStatus?.capacidades.limpezaDefinitiva === true;
 const LIMPEZA_DEFINITIVA_TEXTO = "As mensagens desta conversa guardadas na máquina do agente são apagadas, e ele recomeça do zero com este contato. Não dá para desfazer.";
 async function startWaClear(number: string): Promise<void> {
@@ -285,7 +288,8 @@ async function startWaClear(number: string): Promise<void> {
     // "Limpar" limpa direto (27 out), como o dos grupos. A confirmação fica quando a conversa está na sessão principal
     // do agente (limpar zera os outros contatos juntos, e isso não é o que o clique pediu) e quando limpar apaga de vez
     // as mensagens da máquina (12 dez: "apagar de vez, com confirmação").
-    const definitivo = limpezaDefinitiva();
+    // A decisão vem do plano (lido agora na máquina), não do estado guardado na tela, que pode ser de outra versão.
+    const definitivo = plan.definitivo === true;
     if (plan.own + plan.shared > 0 && plan.shared === 0 && !definitivo) { void runWaClear({ number, phase: "confirm", shared: false, empty: false, err: null }); return; }
     waClear = plan.own + plan.shared === 0
       ? { number, phase: "confirm", shared: false, empty: true, err: "Não há histórico desta conversa na máquina." }
@@ -324,7 +328,7 @@ async function runWaClear(c: WaClear): Promise<void> {
   waClear = { ...c, phase: "run" };
   ctx.renderSidebar();
   try {
-    await window.meuBot.clearWhatsapp(c.number, c.shared);
+    await window.meuBot.clearWhatsapp(c.number, c.shared, c.definitivo === true);
     // Limpar desarquiva, se estava arquivada.
     if (ctx.waChats.find((x) => x.number === c.number)?.archived === true) await window.meuBot.markWhatsapp([{ number: c.number, archived: false }]);
     waClear = null;
@@ -419,7 +423,7 @@ function waLimpezaBox(l: WaLimpezaMassa): HTMLElement {
   return box;
 }
 /** Uma por vez (cada uma é um SSH com o gateway): plano → guardar no CRM (meu-bot-crm) → limpar. */
-async function limparSelecionadas(numeros: string[]): Promise<void> {
+async function limparSelecionadas(numeros: string[], confirmado: boolean): Promise<void> {
   const l: WaLimpezaMassa = { fase: "rodando", numeros, feito: 0, limpas: 0, puladas: [] };
   waLimpeza = l; waSelecao = null; ctx.renderSidebar();
   for (const numero of numeros) {
@@ -427,11 +431,13 @@ async function limparSelecionadas(numeros: string[]): Promise<void> {
       const plano = await window.meuBot.whatsappClearPlan(numero);
       if (plano.own + plano.shared === 0) l.puladas.push({ numero, motivo: "não há histórico na máquina" });
       else if (plano.shared > 0) l.puladas.push({ numero, motivo: "está na sessão principal do agente; limpe sozinha" });
+      // Apagar de vez sem o segundo clique (o botão não sabia: estado guardado de outra versão): não apaga.
+      else if (plano.definitivo === true && !confirmado) l.puladas.push({ numero, motivo: "nesta máquina limpar apaga de vez; marque de novo e confirme" });
       else {
         let guardou = true;
         if (ctx.crmProprio()) { try { await window.meuBot.archiveWhatsappToCrm(numero); } catch (err) { guardou = false; l.puladas.push({ numero, motivo: `não guardou no CRM (${ipcErrorText(err)}); não foi limpa` }); } }
         if (guardou) {
-          await window.meuBot.clearWhatsapp(numero, false);
+          await window.meuBot.clearWhatsapp(numero, false, confirmado);
           l.limpas++;
           cacheDrop(`waThread:${numero}`);
           const g = ctx.waChatPages.get(`wa-${numero}`); if (g !== undefined && g.page.tabEl !== null) ctx.closePage(g.page);
@@ -475,7 +481,7 @@ function waSelecaoBar(rows: readonly WhatsappChat[]): HTMLElement {
   limpar.addEventListener("click", () => {
     if (deVez && !waSelecaoArmada) { waSelecaoArmada = true; ctx.renderSidebar(); return; }
     waSelecaoArmada = false;
-    void limparSelecionadas([...s]);
+    void limparSelecionadas([...s], deVez);
   });
   const cancel = el("button", "btn btn-small", "Cancelar"); cancel.type = "button";
   cancel.addEventListener("click", () => { waSelecao = null; waSelecaoArmada = false; waLimpeza = null; ctx.renderSidebar(); });
