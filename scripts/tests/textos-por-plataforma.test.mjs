@@ -85,11 +85,24 @@ test("todo texto do renderer que cita tecla do Mac passa por dica(), rotulo() ou
   assert.match(renderer, /const item = cru\.detail === undefined \? cru : \{ \.\.\.cru, detail: dica\(cru\.detail\) \};/);
 });
 
+/** O texto sem os trechos entre `abre` e `fecha` (comentários, scripts e estilos do HTML do próprio app: não é texto de tela). */
+function semTrechos(texto, abre, fecha) {
+  let fora = "";
+  for (let i = 0; ;) {
+    const a = texto.indexOf(abre, i);
+    if (a < 0) return fora + texto.slice(i);
+    fora += texto.slice(i, a);
+    const f = texto.indexOf(fecha, a + abre.length);
+    if (f < 0) return fora;
+    i = f + fecha.length;
+  }
+}
+
 test("HTML: texto fixo que cita o Mac ou uma tecla dele está num title, num placeholder ou num elemento data-do-mac", () => {
   for (const nome of ["index.html", "picker.html", "relief.html"]) {
     const arq = path.join(raiz, "src/renderer", nome);
     if (!fs.existsSync(arq)) continue;
-    const html = fs.readFileSync(arq, "utf8").replace(/<!--[\s\S]*?-->/g, "").replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "");
+    const html = semTrechos(semTrechos(semTrechos(fs.readFileSync(arq, "utf8"), "<!--", "-->"), "<script", "</script>"), "<style", "</style>");
     const soltos = [];
     // Cada texto entre tags, com a tag que o abre: ou ela é data-do-mac, ou é a aba "Este Mac" do seletor (picker.ts troca o rótulo).
     for (const m of html.matchAll(/<([a-z0-9]+)([^>]*)>([^<]+)/gi)) {
