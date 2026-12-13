@@ -4,8 +4,9 @@
  * compõe: registerIpc, initPicker e o que depende da variante (caps()).
  */
 import { ligarDepuracao } from "./app/depuracao";
-import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
+import { aoConcluirFumaca, falharFumaca, fumacaAtalhosLigada, fumacaLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
 import { provaDaTela } from "./maquina/tela-prova";
+import { provaDosAtalhos } from "./app/shortcuts-prova";
 import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron";
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
@@ -124,6 +125,9 @@ app.whenReady().then(() => {
   if (fumacaSuporteLigada()) segurarFumacaWsl(provaDoSuporte());
   // Computador: a fumaça com MEU_BOT_FUMACA_TELA=1 instala a tela no "Este Windows", liga e abre o noVNC pelo forward.
   if (fumacaTelaLigada()) segurarFumacaWsl(provaDaTela());
+  // Atalhos na mesa: a fumaça com MEU_BOT_FUMACA_ATALHOS=<pasta> cria, abre e remove os atalhos da Área de Trabalho.
+  const pastaDosAtalhos = fumacaAtalhosLigada();
+  if (pastaDosAtalhos !== null) segurarFumacaWsl(provaDosAtalhos(pastaDosAtalhos));
   const pastaDaProva = fumacaPonteLigada();
   if (pastaDaProva !== null) segurarFumacaWsl(process.platform === "win32" ? provaDaPonteWindows(pastaDaProva) : Promise.resolve({ ok: false, estado: "sem-suporte", alias: "ponte", erro: "a prova da ponte do Windows só roda no Windows", log: [], ms: 0 }));
   else void iniciarWsl();

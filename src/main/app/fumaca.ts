@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { app, shell, type BrowserWindow } from "electron";
 import { appVariant, caps } from "./variant";
-import { arquivoDaFumaca, ASSENTAR_FUMACA_MS, codigoDeSaida, fumacaPontePedida, fumacaSuportePedida, fumacaTelaPedida, fumacaPronta, fumacaWslPedida, montarRelatorio, prazoDaFumaca, textoDoErro, type JanelaVista, type WslNaFumaca } from "./fumaca-core";
+import { arquivoDaFumaca, ASSENTAR_FUMACA_MS, codigoDeSaida, fumacaAtalhosPedida, fumacaPontePedida, fumacaSuportePedida, fumacaTelaPedida, fumacaPronta, fumacaWslPedida, montarRelatorio, prazoDaFumaca, textoDoErro, type JanelaVista, type WslNaFumaca } from "./fumaca-core";
 
 const erros: string[] = [];
 const avisos: string[] = [];
@@ -34,6 +34,8 @@ export const fumacaWslLigada = (): boolean => destino !== null && fumacaWslPedid
 export const fumacaPonteLigada = (): string | null => (destino === null ? null : fumacaPontePedida(process.env));
 /** A fumaça pediu a prova do "Permitir suporte" (MEU_BOT_FUMACA_SUPORTE=1)? */
 export const fumacaSuporteLigada = (): boolean => destino !== null && fumacaSuportePedida(process.env);
+/** A pasta da prova dos atalhos da Área de Trabalho (MEU_BOT_FUMACA_ATALHOS), ou null. */
+export const fumacaAtalhosLigada = (): string | null => (destino === null ? null : fumacaAtalhosPedida(process.env));
 /** A fumaça pediu a prova da página Computador (MEU_BOT_FUMACA_TELA=1)? */
 export const fumacaTelaLigada = (): boolean => destino !== null && fumacaTelaPedida(process.env);
 /** A fumaça só conclui depois deste preparo; o resultado entra no relatório. */

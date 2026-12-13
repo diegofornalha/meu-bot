@@ -114,8 +114,9 @@ export const CAPS_DE_PLATAFORMA = ["hostLocal", "terminalLocal", "atalhosMesa", 
  * atenderNoApp), sem socket Unix; é o mesmo que o "Permitir suporte" já usava no Windows.
  * `telaComputador`: a página Computador só fala com a máquina por SSH (comando, scp e um forward para o noVNC,
  * maquina/tela.ts), os mesmos caminhos da ponte e dos módulos; vale também para o "Este Windows".
+ * `atalhosMesa`: o atalho da máquina na Área de Trabalho é um .lnk com o ícone num .ico (app/shortcuts.ts).
  */
-export const CAPS_JA_NO_WINDOWS: readonly (typeof CAPS_DE_PLATAFORMA)[number][] = ["controleRemoto", "telaComputador"];
+export const CAPS_JA_NO_WINDOWS: readonly (typeof CAPS_DE_PLATAFORMA)[number][] = ["controleRemoto", "telaComputador", "atalhosMesa"];
 /**
  * O inverso: o que só existe no Windows. `hostWsl` = o "Este Windows" do seletor, a máquina Linux (WSL) que o app
  * prepara no próprio PC e alcança por SSH em 127.0.0.1 (maquina/wsl.ts). Só nos apps que instalam o backend.
@@ -485,7 +486,7 @@ export function capsFor(variant: AppVariant, versao?: string, plataforma: NodeJS
   const tem = plataforma !== "win32";
   const ja = (k: (typeof CAPS_DE_PLATAFORMA)[number]): boolean => tem || CAPS_JA_NO_WINDOWS.includes(k);
   return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, paginaUnica: p.paginaUnica, soEsteMac: p.soEsteMac, maquinaFixa: p.maquinaFixa, tutoriais: p.tutoriais === null ? null : [...p.tutoriais], semPaginas: [...p.semPaginas], ponteLocal: p.ponteLocal && (plataforma === "darwin" || plataforma === "win32"), ponteLocalPedida: p.ponteLocal, addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
-    hostLocal: tem, terminalLocal: tem, atalhosMesa: tem, agenteNavegador: tem && p.caps.navegador, controleRemoto: ja("controleRemoto"), telaComputador: ja("telaComputador") && p.caps.chat, semaforoNaBarra: tem, teclaCmd: tem,
+    hostLocal: tem, terminalLocal: tem, atalhosMesa: ja("atalhosMesa"), agenteNavegador: tem && p.caps.navegador, controleRemoto: ja("controleRemoto"), telaComputador: ja("telaComputador") && p.caps.chat, semaforoNaBarra: tem, teclaCmd: tem,
     // O app de máquina fixa (o Compartilhado) abre direto na máquina remota: no Windows não há Linux local a preparar.
     hostWsl: !tem && p.caps.install && p.maquinaFixa === null };
 }
