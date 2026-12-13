@@ -147,6 +147,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     try {
       const r = await deps.api.modulosAbrirPagina(m.id);
       // Sem preload, com sandbox e só a origem do forward: o main confere tudo de novo ao anexar (windows.ts).
+      // O tema chega à página só pelo prefers-color-scheme, que o main faz seguir o tema do app (nativeTheme.themeSource).
       const v = document.createElement("webview");
       v.setAttribute("partition", r.particao);
       v.setAttribute("webpreferences", "contextIsolation=yes,sandbox=yes,nodeIntegration=no");
