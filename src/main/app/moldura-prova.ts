@@ -3,7 +3,7 @@
  * `MEU_BOT_FUMACA_MOLDURA=<pasta>` a fumaça abre a janela de uma máquina (que não existe: só a moldura importa), mede
  * a folga que a barra guarda para os botões da janela, aperta Ctrl+vírgula (o atalho que só existe no menu, que lá não
  * tem onde aparecer) e fotografa a tela inteira em cada estado: tema claro, escuro, barra recolhida e janela estreita
- * (360 px). As fotos ficam na pasta, para quem revisa olhar; o que dá para conferir sem olhar reprova a fumaça.
+ * (360 px), e mede a barra em cada degrau de largura até lá. As fotos ficam na pasta, para quem revisa olhar; o que dá para conferir sem olhar reprova a fumaça.
  */
 import { desktopCapturer, nativeTheme, screen, type BrowserWindow } from "electron";
 import fs from "node:fs";
@@ -11,6 +11,10 @@ import path from "node:path";
 import type { WslNaFumaca } from "./fumaca-core";
 import { caps } from "./variant";
 import { LARGURA_MIN_JANELA, openMainWindow } from "./windows";
+
+/** A largura das fotos (a tela do runner tem 1024 px) e os degraus conferidos até a mínima da janela. */
+const LARGURA_DA_PROVA = 1000;
+const LARGURAS_DA_PROVA = [840, 760, 700, 560, 460, LARGURA_MIN_JANELA] as const;
 
 const espera = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -53,9 +57,18 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
     fs.mkdirSync(pasta, { recursive: true });
     const win = openMainWindow("prova-da-moldura", "menu");
     if (win.webContents.isLoading()) await new Promise<void>((r) => { win.webContents.once("did-finish-load", () => r()); });
+    /** A barra do app à mostra, ou a faixa recolhida: a janela pode nascer de um jeito ou de outro. */
+    const barra = async (aMostra: boolean): Promise<void> => {
+      await win.webContents.executeJavaScript(`(() => { const recolhida = document.body.classList.contains("topbar-hidden"); if (recolhida === ${String(aMostra)}) document.getElementById(recolhida ? "btn-topbar-show" : "btn-topbar-hide")?.click(); })()`, true);
+      await espera(700);
+    };
+    /** A janela com esta largura, no canto da tela (a do runner tem 1024 px). */
+    const largura = async (px: number): Promise<void> => { win.setBounds({ x: 8, y: 8, width: px, height: 640 }); await espera(700); };
     nativeTheme.themeSource = "light";
     await espera(3000);
     win.focus();
+    await largura(LARGURA_DA_PROVA);
+    await barra(true);
     conferir("claro", await medir(win));
     await fotografar(path.join(pasta, "moldura-clara.png"));
     // O atalho que só existe no menu (Configurações): sem a barra de título o menu não aparece, e o atalho tem de valer.
@@ -71,15 +84,19 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
     await espera(1200);
     conferir("escuro", await medir(win));
     await fotografar(path.join(pasta, "moldura-escura.png"));
-    await win.webContents.executeJavaScript(`document.getElementById("btn-topbar-hide")?.click()`, true);
-    await espera(800);
+    await barra(false);
     conferir("recolhida", await medir(win));
     await fotografar(path.join(pasta, "moldura-recolhida.png"));
-    await win.webContents.executeJavaScript(`document.getElementById("btn-topbar-show")?.click()`, true);
-    win.setSize(LARGURA_MIN_JANELA, 600);
-    await espera(800);
-    conferir("360 px", await medir(win));
-    await fotografar(path.join(pasta, "moldura-360.png"));
+    // Da largura cheia à mínima: em cada degrau a barra e a faixa recolhida cabem à esquerda dos botões da janela.
+    for (const px of LARGURAS_DA_PROVA) {
+      await largura(px);
+      await barra(true);
+      conferir(`${px} px`, await medir(win));
+      if (px === LARGURA_MIN_JANELA) await fotografar(path.join(pasta, "moldura-360.png"));
+      await barra(false);
+      conferir(`${px} px recolhida`, await medir(win));
+      if (px === LARGURA_MIN_JANELA) await fotografar(path.join(pasta, "moldura-360-recolhida.png"));
+    }
     return fim(problemas.length === 0, problemas.length === 0 ? null : problemas.join("; "));
   } catch (e) {
     return fim(false, e instanceof Error ? e.message : String(e));

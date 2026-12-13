@@ -85,6 +85,10 @@ body.dragging webview, body.dragging .term-box, body.dragging iframe { pointer-e
 /* Barra estreita (em CSS px, então o zoom já entra na conta): primeiro somem os avisos, depois o ⌘K. */
 @media (max-width: 700px) { .topbar #update-check-dot, .topbar #plan-badge, .topbar #dep-badge, .topbar #app-version { display: none !important; } }
 @media (max-width: 560px) { .topbar #btn-palette { display: none !important; } }
+/* Com os botões da janela na barra (~138 px a menos), os mesmos degraus chegam antes; no fim, Configurações fica só com o ícone. */
+@media (max-width: 840px) { .botoes-na-barra .topbar #update-check-dot, .botoes-na-barra .topbar #plan-badge, .botoes-na-barra .topbar #dep-badge, .botoes-na-barra .topbar #app-version { display: none !important; } }
+@media (max-width: 700px) { .botoes-na-barra .topbar #btn-palette { display: none !important; } }
+@media (max-width: 460px) { .botoes-na-barra .topbar #btn-settings > span:not([data-icone]) { display: none; } }
 .drag-region { position: absolute; inset: 0; -webkit-app-region: drag; }
 .topbar > *:not(.drag-region) { position: relative; -webkit-app-region: no-drag; }
 /* Nome da máquina da janela, com a bolinha na cor dela; continua servindo para arrastar a janela. */
