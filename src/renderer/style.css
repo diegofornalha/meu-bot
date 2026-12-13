@@ -697,7 +697,7 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
   .tut-card { padding: 16px; }
   .tut-head { flex-wrap: wrap; gap: 12px 14px; }
   .tut-icon { width: 48px; height: 48px; }
-  .tut-body { flex: 1 1 180px; }
+  .tut-head > .tut-body { flex: 1 1 180px; }
   .tut-head > button:first-of-type { margin-left: auto; }
 }
 .acervo-list { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
