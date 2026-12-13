@@ -17,7 +17,7 @@ import { erroGoogleTexto, loginGoogleVista } from "../lib/erro-google.js";
 import { aplicarProgresso, aplicarRestauro, fmtBytes, terminou, textoAndamento, textoRestauro } from "./backup-andamento.js";
 import { atencaoBackup, resumoBackup } from "./backup-resumo.js";
 import { cabecalho, secao } from "../lib/pagina.js";
-import { nesteComputador, textoDaPlataforma } from "../lib/plataforma.js";
+import { textoDaPlataforma } from "../lib/plataforma.js";
 
 export interface ContaGoogleDeps {
   panelsEl: HTMLElement;
@@ -66,7 +66,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
     maquinaEscolhida = m; substituir = false;
     marcados = new Set((copias?.maquinas.find((x) => x.maquina === m)?.conjuntos ?? []).filter((c) => c.conjunto !== "credenciais").map((c) => c.conjunto));
   }
-  const origemTexto = (o: BackupCopiaOrigem): string => (o === "drive" ? "no Drive" : o === "local" ? nesteComputador() : `Drive e ${nesteComputador()}`);
+  const origemTexto = (o: BackupCopiaOrigem): string => (o === "drive" ? "no Drive" : textoDaPlataforma(o === "local" ? "neste Mac" : "Drive e Mac"));
   /** "2026-11-05" → "05/11/26": o dia da cópia tem que saltar aos olhos (pedido do dono, 5 nov). */
   const fmtDia = (iso: string): string => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return m === null ? iso : `${m[3]}/${m[2]}/${(m[1] ?? "").slice(2)}`; };
   const diaMaisNovo = (conjuntos: readonly { data: string }[]): string => conjuntos.map((c) => c.data).sort().at(-1) ?? "";
