@@ -395,7 +395,7 @@ let usuariosAdmin: { open: () => void } | null = null;
 let appVersion = "";
 /** Build deste app (`WindowInfo.build`): o cache só devolve o que este mesmo build gravou. */
 let appBuild = "";
-let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, ponteLocalPedida: false, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false };
+let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, ponteLocalPedida: false, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false, botoesNaBarra: false };
 /** Portão do add-on (licenca/portao-addon.ts): ligado quando as capacidades chegam; null até lá. */
 let portaoAddon: PortaoDoAddon | null = null;
 /** A releitura da licença da janela, com tudo o que repinta junto (definida no arranque, onde as páginas são montadas). */
@@ -1034,6 +1034,24 @@ function paintAtalhosAviso(): void {
  * Cada peça continua tendo o controle dela no clique, para quem quer granularidade: o ☰ para a lista, o botão
  * Atalhos para o grupo e a alça ⌄ para a barra de escrever.
  */
+/**
+ * Windows (caps.botoesNaBarra): os botões da janela são nativos e ficam por cima da faixa do topo (a barra, ou a
+ * recolhida). A altura deles acompanha a dela: mede em pixels da tela (com o zoom) e avisa o main a cada mudança.
+ */
+let medirBotoesNaBarra = (): void => undefined;
+function ligarBotoesNaBarra(): void {
+  const faixas = [document.querySelector<HTMLElement>(".topbar"), document.getElementById("topbar-mini")].filter((f): f is HTMLElement => f !== null);
+  let ultima = 0;
+  medirBotoesNaBarra = (): void => {
+    const faixa = faixas.find((f) => f.offsetHeight > 0);
+    if (faixa === undefined) return;
+    const px = Math.round(faixa.getBoundingClientRect().height * window.meuBot.zoomFactorNow());
+    if (px !== ultima) { ultima = px; window.meuBot.alturaDaBarra(px); }
+  };
+  const ro = new ResizeObserver(() => medirBotoesNaBarra());
+  for (const f of faixas) ro.observe(f);
+  medirBotoesNaBarra();
+}
 const interfaceRecolhida = (): boolean => document.body.classList.contains("topbar-hidden");
 function setInterfaceRecolhida(recolhida: boolean): void {
   setTopbarHidden(recolhida);
@@ -1245,6 +1263,7 @@ function applyZoomState(st: ZoomState, announce: boolean): void {
   const changed = st.level !== zoomLevel;
   zoomLevel = st.level;
   document.documentElement.style.setProperty("--zoom-factor", String(st.factor));
+  requestAnimationFrame(medirBotoesNaBarra);
   document.documentElement.dataset["zoom"] = String(st.level);
   paintContext(active());
   if (announce && changed) showTextToast(`Zoom ${st.percent}%`, st.level === 0 ? "tamanho real" : "Cmd+0 volta a 100%");
@@ -2110,6 +2129,8 @@ void (async () => {
   $<HTMLElement>("mcp-group").hidden = !caps.controleRemoto;
   // Fora do macOS: a barra não guarda a folga dos semáforos, e os atalhos escritos na tela dizem Ctrl em vez de ⌘.
   document.body.classList.toggle("sem-semaforo", !caps.semaforoNaBarra);
+  document.body.classList.toggle("botoes-na-barra", caps.botoesNaBarra);
+  if (caps.botoesNaBarra) ligarBotoesNaBarra();
   if (!caps.teclaCmd) {
     usarTeclaCmd(false);
     for (const e of document.querySelectorAll<HTMLElement>("[title]")) e.title = dicaTeclas(e.title, false);

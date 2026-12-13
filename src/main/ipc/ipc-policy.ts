@@ -20,7 +20,7 @@ export const SHARED_CHANNELS = [
   "whatsapp:groups", "whatsapp:group-thread", "whatsapp:group-set", "whatsapp:groups-refresh", "ui:wa-group-menu",
   "claude-login:auth", "contas:status", "link-publico:status",
   // terminal na máquina da janela (os dois apps; no admin a pessoa vê no registro dela)
-  "term:open", "term:input", "term:resize", "term:close", "term:replay",
+  "term:open", "term:input", "term:resize", "term:close", "term:replay", "window:barra",
   // atualização automática do próprio app
   "update:state", "update:apply", "update:check", "update:now", "update:releases", "update:instalar-versao", "update:soltar-fixada", "update:mover", "find:start", "find:stop",
   // internet deste Mac (faixa OFFLINE) e "a máquina desta janela é este Mac?"

@@ -75,6 +75,13 @@ body.dragging webview, body.dragging .term-box, body.dragging iframe { pointer-e
 /* Fora do macOS (caps.semaforoNaBarra falso) a janela usa a moldura do sistema: a barra não guarda a folga dos semáforos. */
 .sem-semaforo .topbar { padding-left: 14px; }
 .sem-semaforo .topbar-mini { padding-left: 10px; }
+/* Windows (caps.botoesNaBarra): a barra de título some e os botões da janela (minimizar, maximizar, fechar), nativos,
+   ficam por cima da faixa do topo, à direita, como os semáforos no macOS à esquerda. A faixa do topo é sempre a barra
+   do app (ou a recolhida): os avisos descem para baixo dela. A folga à direita é a largura dos botões, que o sistema
+   informa (titlebar-area-*); sem isso, três botões de 46 px, que não acompanham o zoom. */
+.botoes-na-barra { --vao-botoes: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px / var(--zoom-factor, 1)))); }
+.botoes-na-barra .topbar-mini { grid-row: 1; } .botoes-na-barra .topbar { grid-row: 2; } .botoes-na-barra .offline-bar { grid-row: 3; } .botoes-na-barra .update-bar:not(.offline-bar) { grid-row: 4; } .botoes-na-barra .depuracao-bar { grid-row: 5; }
+.botoes-na-barra .topbar, .botoes-na-barra .topbar-mini { padding-right: calc(var(--vao-botoes) + 4px); }
 /* Barra estreita (em CSS px, então o zoom já entra na conta): primeiro somem os avisos, depois o ⌘K. */
 @media (max-width: 700px) { .topbar #update-check-dot, .topbar #plan-badge, .topbar #dep-badge, .topbar #app-version { display: none !important; } }
 @media (max-width: 560px) { .topbar #btn-palette { display: none !important; } }
