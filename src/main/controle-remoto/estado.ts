@@ -14,21 +14,24 @@ import { lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { listarModulos } from "../modulos/modulos";
 import { whatsappStatus } from "../whatsapp/whatsapp";
+import { partesDoEstado } from "./controle-remoto-core";
 import { conversaPedida, exigirConversas, parte, resumoDaConversa, semSegredos, ultimasMensagens } from "./estado-core";
 
 /** O retrato da máquina da janela. Cada parte responde por si: a que falha ou demora vem como `{ erro }`. */
 export async function estadoDaMaquina(host: string): Promise<Record<string, unknown>> {
+  // O que a ficha tirou do app (WhatsApp, modo grátis, Conta Google) não é consultado na máquina nem entra no retrato.
+  const tem = partesDoEstado(caps().semPaginas);
   const [configuracoes, whatsapp, claude, ollama, google, backup, licenca, modulos] = await Promise.all([
     parte(() => settingsView(host)),
-    parte(() => whatsappStatus(host)),
+    tem.whatsapp ? parte(() => whatsappStatus(host)) : undefined,
     parte(() => claudeAuthInfo(host)),
-    parte(() => (host === LOCAL_HOST ? ollamaStatusLocal() : null)),
-    parte(() => contaStatus(host)),
-    parte(() => estadoDadosDrive(host)),
+    tem.ollama ? parte(() => (host === LOCAL_HOST ? ollamaStatusLocal() : null)) : undefined,
+    tem.google ? parte(() => contaStatus(host)) : undefined,
+    tem.google ? parte(() => estadoDadosDrive(host)) : undefined,
     parte(() => lerLicencaDaMaquina(host)),
     parte(() => listarModulos(host)),
   ]);
-  return semSegredos({ maquina: host, configuracoes, whatsapp, claude, ollama, google, backup, licenca, modulos }) as Record<string, unknown>;
+  return semSegredos({ maquina: host, configuracoes, ...(tem.whatsapp ? { whatsapp } : {}), claude, ...(tem.ollama ? { ollama } : {}), ...(tem.google ? { google, backup } : {}), licenca, modulos }) as Record<string, unknown>;
 }
 
 const exigeConversa = (): void => exigirConversas(caps().chat);

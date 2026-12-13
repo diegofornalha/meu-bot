@@ -2,13 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const req = createRequire(import.meta.url);
-const { FERRAMENTAS, FERRAMENTAS_EXECUCAO, PAGINAS_APP, VERSAO_PROTOCOLO, ferramenta, ferramentasVisiveis, negociarVersao, roteador, donoDe, pedidoOk, responderJsonRpc, gerarToken, isToken, isPortaMcp, configClaudeCode, configCursor, urlMcp, erroRpc, entradaMcp, deeplinkCursor, estadoCliente, estadoClaudeCode, isClienteMcp } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
-const { PRODUTOS } = req("../../dist/main/app/variant-core.js");
+const { FERRAMENTAS, FERRAMENTAS_EXECUCAO, PAGINAS_APP, VERSAO_PROTOCOLO, ferramenta, ferramentasDoApp, motivoDaFalta, paginasDoControle, paginasDeDividir, partesDoEstado, negociarVersao, roteador, donoDe, pedidoOk, responderJsonRpc, gerarToken, isToken, isPortaMcp, configClaudeCode, configCursor, urlMcp, erroRpc, entradaMcp, deeplinkCursor, estadoCliente, estadoClaudeCode, isClienteMcp } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
+const { PRODUTOS, capsFor } = req("../../dist/main/app/variant-core.js");
 const { normalizeSettings, defaultSettings } = req("../../dist/main/app/settings-normalize.js");
 
 const TOKEN = "a".repeat(64);
 const okReq = (extra = {}) => ({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:7830", authorization: `Bearer ${TOKEN}`, "content-type": "application/json", ...extra } });
-const INFO = { nome: "meu-bot", versao: "1.2.3", execucao: true };
+// O app com tudo: o meu-bot-staging do Mac com o "Este computador", numa sessão de suporte (a tela inteira só existe nela).
+const CAPS_TUDO = { ...capsFor("client-staging", "1.0.0", "darwin"), ponteLocal: true };
+const APP = (extra = {}) => ({ caps: CAPS_TUDO, execucao: true, suporte: true, windows: false, ...extra });
+const ferramentasVisiveis = (execucao) => ferramentasDoApp(APP({ execucao }));
+const INFO = { nome: "meu-bot", versao: "1.2.3", app: APP() };
+// O app enxuto de máquina fixa no Windows, com a ficha do Compartilhado (as páginas que ela tira, a máquina, a ponte).
+const CAPS_ENXUTO = { ...capsFor("client-staging", "1.0.0", "win32"), maquinaFixa: "maquina-do-app", ponteLocal: true, semPaginas: ["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"] };
+const ENXUTO = (extra = {}) => ({ caps: CAPS_ENXUTO, execucao: true, suporte: false, windows: true, ...extra });
 
 test("catálogo: as ferramentas do app-mcp (menos apps/app_abrir) mais as do app; cada uma com schema e anotações", () => {
   const nomes = FERRAMENTAS.map((f) => f.name);
@@ -163,7 +170,7 @@ test("JSON-RPC: initialize, ping, tools/list, tools/call (texto, imagem, erro), 
 test("execução desligada: tools/list esconde terminal_digitar e nav_js, e chamar dá isError sem tocar o app", async () => {
   const chamadas = [];
   const chamar = async (nome) => { chamadas.push(nome); return { ok: true }; };
-  const info = { ...INFO, execucao: false };
+  const info = { ...INFO, app: APP({ execucao: false }) };
   const lista = await responderJsonRpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, chamar, info);
   assert.equal(lista.result.tools.length, FERRAMENTAS.length - FERRAMENTAS_EXECUCAO.length);
   const clique = await responderJsonRpc({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "ui_clicar", arguments: { texto: "Desconectar" } } }, chamar, info);
@@ -283,4 +290,82 @@ test("instalar: entrada do comando antigo, sem X-Meu-Bot-Cliente, conta como des
   // A que o botão grava fica instalada; o rótulo do outro cliente não serve.
   assert.equal(estadoClaudeCode(JSON.stringify({ mcpServers: { "meu-bot": entradaMcp(7830, TOKEN, "claude-code") } }), "meu-bot", 7830, TOKEN).estado, "instalado");
   assert.equal(estadoCliente(JSON.stringify({ mcpServers: { "meu-bot": entradaMcp(7830, TOKEN, "claude-code") } }), "meu-bot", 7830, TOKEN, "cursor"), "desatualizado");
+});
+
+test("a lista segue o app: no app enxuto de máquina fixa saem o Navegador e a tela inteira, e o que fica fala só do que ele tem", () => {
+  const lista = ferramentasDoApp(ENXUTO()), nomes = lista.map((f) => f.name), de = (n) => lista.find((f) => f.name === n);
+  assert.deepEqual(nomes.filter((n) => n.startsWith("nav_")), [], "a ficha tirou o Navegador: nenhuma nav_*");
+  assert.ok(!nomes.includes("tela_print"), "a tela inteira só aparece na sessão de suporte");
+  assert.equal(lista.length, FERRAMENTAS.length - 11 - 1);
+  for (const n of ["app", "uso", "estado", "ui_ler", "print_janela", "conversa_enviar", "terminal_abrir", "ponte_estado", "diagnostico", "log_ler", "janela_abrir"]) assert.ok(nomes.includes(n), n);
+  // Uma máquina só: abrir a janela não pede (nem aceita) o nome dela.
+  assert.deepEqual(de("janela_abrir").inputSchema, { type: "object", properties: {} });
+  assert.doesNotMatch(de("janela_abrir").description, /Mac|ssh/);
+  // Só as páginas que o app tem.
+  assert.deepEqual(paginasDoControle(CAPS_ENXUTO), ["tutoriais", "modulos"]);
+  assert.deepEqual(de("pagina_abrir").inputSchema.properties.pagina.enum, ["tutoriais", "modulos"]);
+  assert.match(de("pagina_abrir").description, /: tutoriais, modulos\.$/);
+  assert.deepEqual(paginasDeDividir(CAPS_ENXUTO), ["tutoriais"]);
+  assert.deepEqual(de("tela_dividir").inputSchema.properties.pagina.enum, ["tutoriais", "vazia"]);
+  assert.deepEqual(de("tela_juntar").inputSchema.properties.pagina.enum, ["tutoriais"]);
+  // As descrições não citam o que saiu, e a tecla é a do Windows.
+  assert.doesNotMatch(de("estado").description, /WhatsApp|Ollama|Conta Google|backup/);
+  assert.match(de("estado").description, /configurações, Claude Code, licença e módulos\./);
+  assert.doesNotMatch(de("ui_ler").description, /Navegador|Computador/);
+  assert.match(de("ui_ler").description, /terminal_ler/);
+  assert.match(de("comando_listar").description, /Ctrl\+K/);
+  // Na sessão de suporte a tela inteira entra.
+  assert.ok(ferramentasDoApp(ENXUTO({ suporte: true })).some((f) => f.name === "tela_print"));
+  // O catálogo em si não muda: a lista do app é uma vista dele.
+  assert.deepEqual(ferramenta("pagina_abrir").inputSchema.properties.pagina.enum, [...PAGINAS_APP]);
+  assert.match(ferramenta("comando_listar").description, /Cmd\+K/);
+});
+
+test("ferramenta que o app não tem: a chamada responde na hora com o motivo, sem tocar o app", async () => {
+  const chamadas = []; const chamar = async (nome) => { chamadas.push(nome); return { ok: true }; };
+  const info = { nome: "app-enxuto", versao: "1.0.0", app: ENXUTO() };
+  const pedir = (name) => responderJsonRpc({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } }, chamar, info);
+  const nav = await pedir("nav_abrir");
+  assert.deepEqual(nav.result, { content: [{ type: "text", text: "Erro: nav_abrir não está disponível: este app não tem o Navegador." }], isError: true });
+  const tela = await pedir("tela_print");
+  assert.deepEqual(tela.result.content, [{ type: "text", text: "Erro: tela_print não está disponível: a tela inteira só existe com o \"Permitir suporte\" ligado pela pessoa." }]);
+  assert.equal(tela.result.isError, true);
+  assert.match(ferramenta("tela_print").description, /Só aparece com o "Permitir suporte" ligado pela pessoa\.$/);
+  assert.equal((await pedir("estado")).result.isError, false);
+  assert.deepEqual(chamadas, ["estado"]);
+  const lista = await responderJsonRpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, chamar, info);
+  assert.deepEqual(lista.result.tools.map((t) => t.name), ferramentasDoApp(ENXUTO()).map((f) => f.name));
+});
+
+test("motivoDaFalta: Navegador, página única, conversas, ponte e suporte; o app com tudo não perde nada", () => {
+  assert.equal(ferramentasDoApp(APP()).length, FERRAMENTAS.length);
+  for (const f of FERRAMENTAS) assert.equal(motivoDaFalta(f.name, APP()), null, f.name);
+  // O meu-bot no Windows tem o Navegador, mas o controle externo ainda não chega a ele lá.
+  const win = { caps: capsFor("client-staging", "1.0.0", "win32"), execucao: true, suporte: false, windows: true };
+  assert.match(motivoDaFalta("nav_ler", win), /ainda não aceita o controle externo no Windows/);
+  assert.match(motivoDaFalta("ponte_estado", win), /Este computador/);
+  assert.doesNotMatch(ferramentasDoApp(win).find((f) => f.name === "janela_abrir").description, /este Mac/);
+  assert.deepEqual(ferramentasDoApp(win).find((f) => f.name === "janela_abrir").inputSchema.required, ["maquina"]);
+  // App de uma página só: sem terminal, tela dividida, Navegador nem conversa nova; a única página é a dele.
+  const unica = { caps: { ...CAPS_TUDO, paginaUnica: "modulos" }, execucao: true, suporte: true, windows: false };
+  for (const n of ["terminais", "terminal_abrir", "terminal_ler", "terminal_digitar", "terminal_fechar", "tela_dividir", "tela_juntar"]) assert.match(motivoDaFalta(n, unica), /página só/, n);
+  assert.match(motivoDaFalta("nav_abas", unica), /não tem o Navegador/);
+  assert.match(motivoDaFalta("conversa_enviar", unica), /não abre conversa/);
+  assert.equal(motivoDaFalta("conversa_ler", unica), null);
+  assert.deepEqual(paginasDoControle(unica.caps), ["modulos"]);
+  assert.deepEqual(paginasDeDividir(unica.caps), []);
+  // App sem conversas (o admin).
+  const admin = { caps: capsFor("admin", "1.0.0", "darwin"), execucao: true, suporte: false, windows: false };
+  for (const n of ["conversa_enviar", "conversas_listar", "conversa_ler", "conversa_exportar"]) assert.match(motivoDaFalta(n, admin), /não tem conversas/, n);
+  // Páginas que só existem quando o app as pede.
+  assert.ok(!paginasDoControle(CAPS_TUDO).includes("inspector") && !paginasDoControle(CAPS_TUDO).includes("extensao"));
+  assert.ok(paginasDoControle({ ...CAPS_TUDO, inspector: true }).includes("inspector"));
+  assert.ok(paginasDoControle({ ...CAPS_TUDO, extensao: { titulo: "x" } }).includes("extensao"));
+  assert.ok(!paginasDoControle({ ...CAPS_TUDO, telaComputador: false }).includes("computador"));
+});
+
+test("estado: o retrato deixa de fora o que a ficha tirou do app", () => {
+  assert.deepEqual(partesDoEstado([]), { whatsapp: true, ollama: true, google: true });
+  assert.deepEqual(partesDoEstado(CAPS_ENXUTO.semPaginas), { whatsapp: false, ollama: false, google: false });
+  assert.deepEqual(partesDoEstado(["whatsapp"]), { whatsapp: false, ollama: true, google: true });
 });

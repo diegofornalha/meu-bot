@@ -62,7 +62,18 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   **Fora do alcance, de propósito ou por limite**: a tela do Computador (é imagem transmitida: só `print_janela`); a
   janela "Salvar como" e os avisos nativos do sistema; o seletor de máquinas e as janelas menores (entrada rápida,
   produtos), que não são janela de máquina; e o menu da barra do macOS. No Windows o controle externo existe desde a
-  1.11.0, com as mesmas ferramentas menos as do Navegador (`nav_*`), que lá respondem "ainda não existe no Windows".
+  1.11.0, com as mesmas ferramentas menos as do Navegador (`nav_*`), que lá ainda não aparecem na lista.
+- **A lista segue o app (13 dez)**: o catálogo (`FERRAMENTAS`) é um só, mas cada app anuncia só o que tem
+  (`ferramentasDoApp`, em `controle-remoto-core.ts`). A regra é uma (`motivoDaFalta`) e lê só `caps()`: o produto, a
+  ficha do derivado e a plataforma; nenhum app é citado pelo nome. Sem o Navegador (ficha com `"navegador"` em
+  `semPaginas`, app de página única, ou o Windows enquanto o agente não chega a ele) saem as `nav_*`; app de uma
+  página só perde o terminal, a tela dividida e a conversa nova; sem conversas saem as `conversa*`; sem o "Este
+  computador" sai o `ponte_estado`; e o `tela_print` só aparece na sessão do "Permitir suporte". O `pagina_abrir`, o
+  `tela_dividir` e o `tela_juntar` oferecem só as páginas do app (`paginasDoControle`, `paginasDeDividir`); num app de
+  uma máquina só (`maquinaFixa` ou `soEsteMac`) o `janela_abrir` não tem argumento e o `app` lista só essa máquina; o
+  `estado` deixa de fora o WhatsApp, o Ollama e a Conta Google que a ficha tirou (`partesDoEstado`). Chamar uma
+  ferramenta que o app não tem responde na hora com o motivo ("não está disponível: este app não tem o Navegador"),
+  sem tocar o app. A explicação da seção em Configurações segue a mesma conta (`renderer/lib/controle-texto.ts`).
 - **Configuração** (`settings.json`: `mcpLigado`, `mcpExecucao`, `mcpPorta` null = padrão da variante, `mcpToken`) e
   porta por produto (`Produto.portaMcp`: 7830 meu-bot, 7831 staging, 7833 admin, 7834 admin-mac, 7835 inspector-staging;
   fora da 7822 do Rambox). IPC `controle-remoto:status|ligar|execucao|porta|regenerar` (shared);
