@@ -11,7 +11,8 @@
  *   - o número vem de `GET /instance/status` da UAZAPI, pedido NA MÁQUINA (o token da instância não sai dela nem
  *     aparece em `ps`: quem pede é o Python, com o token lido de ~/.hermes/uazapi.env), e fica 10 min em cache;
  *   - parear por QR, "Desconectar" e "Atualizar lista" de grupos são do bridge nativo (param o gateway e mexem na pasta
- *     da sessão dele) e não se aplicam: os scripts recusam cedo, antes de tocar em qualquer coisa.
+ *     da sessão dele) e não se aplicam: os scripts recusam cedo, antes de tocar em qualquer coisa. Servidor, token,
+ *     número e webhook da instância se configuram no tutorial 21 (whatsapp-hermes-uazapi-painel.ts).
  */
 import type { WhatsappProvedor } from "../../shared/ipc";
 import { HERMES_PY_SH, HERMES_UAZAPI_ME_FILE } from "./whatsapp-hermes-core";
@@ -56,7 +57,8 @@ export const HERMES_PROVEDOR_COM_PY_SH = `HPROV=$(${PROVEDOR_PY})`;
 /**
  * Define `hermes_uazapi_me`, que imprime o número do WhatsApp da instância como um JID ("5511…:3@s.whatsapp.net" ou
  * "5511…@s.whatsapp.net"), ou nada. Pergunta à UAZAPI no máximo a cada 10 min (o cache também cai quando o uazapi.env
- * muda); sem resposta dela, vale o último número visto. A URL tem de ser http(s) (o urllib abriria `file:`).
+ * muda); sem resposta dela, vale o último número visto. A URL tem de ser https (o urllib abriria `file:`, e por
+ * `http://` o token iria em claro); `http://` só vale para a própria máquina.
  */
 export const HERMES_UAZAPI_ME_SH = `hermes_uazapi_me() { python3 -c '
 import json, os, re, sys, time, urllib.request
@@ -81,7 +83,7 @@ except Exception:
     pass
 u = v.get("UAZAPI_URL", "").rstrip("/"); t = v.get("UAZAPI_INSTANCE_TOKEN", "")
 me = ""
-if re.match(r"https?://", u) and t:
+if re.match(r"https://|http://(127\\.0\\.0\\.1|localhost)(:\\d+)?(/|$)", u) and t:
     try:
         r = urllib.request.Request(u + "/instance/status", headers={"token": t, "Accept": "application/json", "User-Agent": "meu-bot"})
         d = json.load(urllib.request.urlopen(r, timeout=6))
@@ -113,8 +115,8 @@ export const HERMES_UAZAPI_STATUS_SH = `${HERMES_UAZAPI_ME_SH}
   if [ "$HPROV" = uazapi ]; then ME=$(hermes_uazapi_me); else rm -f "${HERMES_UAZAPI_ME_FILE}"; fi`;
 
 /** O que a pessoa lê quando pede algo que é só do bridge nativo numa máquina com UAZAPI. */
-export const UAZAPI_SEM_QR = "o WhatsApp desta máquina é entregue pela UAZAPI: o número é conectado no painel da UAZAPI, não pelo QR do app";
-export const UAZAPI_SEM_LOGOUT = "o WhatsApp desta máquina é entregue pela UAZAPI: desconecte o número no painel da UAZAPI (o app ainda não faz isso por lá)";
+export const UAZAPI_SEM_QR = "o WhatsApp desta máquina é entregue pela UAZAPI: o número é conectado no tutorial 21 (WhatsApp pela UAZAPI), não pelo QR do bridge do Hermes";
+export const UAZAPI_SEM_LOGOUT = "o WhatsApp desta máquina é entregue pela UAZAPI: desconecte o número no tutorial 21 (WhatsApp pela UAZAPI)";
 export const UAZAPI_SEM_LISTAGEM = "o WhatsApp desta máquina é entregue pela UAZAPI, e o app ainda não lista os grupos por ela";
 
 /** Recusas no começo dos scripts do bridge nativo (antes de parar o gateway ou mexer na pasta da sessão). */
@@ -137,5 +139,5 @@ export function provedorHermes(kv: Map<string, string>): WhatsappProvedor | null
 export function uazapiDetalhe(state: string): string {
   if (state === "sem bridge") return "a ponte da UAZAPI não respondeu nesta máquina (o gateway do Hermes a sobe; confira se ele está no ar)";
   const estado = state === "disconnected" ? "desconectado" : state === "connecting" ? "esperando a leitura do QR" : state === "hibernated" ? "com a sessão pausada" : `em "${state}"`;
-  return `o número está ${estado} na UAZAPI; ele é conectado no painel da UAZAPI`;
+  return `o número está ${estado} na UAZAPI; conecte pelo tutorial 21 (WhatsApp pela UAZAPI)`;
 }

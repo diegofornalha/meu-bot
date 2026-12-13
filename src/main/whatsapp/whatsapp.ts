@@ -6,7 +6,7 @@
  * O que é decidido pelos dados (chaves de sessão do Hermes vs. do OpenClaw) fica aqui; o IO de cada motor, no adaptador.
  * Capacidades: a tabela de whatsapp-capacidades.ts decide o que a tela pode oferecer, nunca o nome do motor.
  */
-import type { Gateway, TypingChoice, WhatsappAgente, WhatsappAlvo, WhatsappChat, WhatsappGroupPatch, WhatsappGroups, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage } from "../../shared/ipc";
+import type { Gateway, TypingChoice, UazapiAcao, UazapiEntrada, UazapiInfo, WhatsappAgente, WhatsappAlvo, WhatsappChat, WhatsappGroupPatch, WhatsappGroups, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage } from "../../shared/ipc";
 import { agenteEscolhido, alvoSemAlias, alvoValido, capacidadesDe, WA_AGENTE_FILE, WA_ALVO_FILE, WA_ALVO_SH, WA_MOTOR_SH } from "./whatsapp-capacidades";
 import { ownSessionKeys, grupoToMarkdown, SAFE_KEY, threadToMarkdown, whatsappContextNote } from "./whatsapp-chats";
 import { WA_MARKS_FILE, waMarkSh, type WaDonoPatch, type WaGroupMarkPatch, type WaMarkPatch } from "./whatsapp-marks";
@@ -17,6 +17,7 @@ import { log } from "../maquina/backend";
 import { hermesAudioStatus } from "./hermes-audio";
 import { isValidHost } from "../app/settings";
 import { runSsh } from "./whatsapp-ssh";
+import { uazapiPainel } from "./whatsapp-hermes-uazapi-painel";
 import { kvOf, kvTrimOf } from "./whatsapp-kv";
 import { CHATS_VALIDADE_MS, GROUPS_VALIDADE_MS, STATUS_VALIDADE_MS, alvoByHost, alvoDoScript, chatsCache, esquecerWhatsapp, execHostDe, gatewayByHost, groupsCache, namesOf, statusCache, whatsappAlvoDe, whatsappPausaModoOf } from "./whatsapp-estado";
 import { MOTORES, motorDe, motorPorNome, type MotorWhatsapp } from "./whatsapp-motor";
@@ -157,6 +158,17 @@ export async function setDmPolicy(host: string, policy: WhatsappReplyChoice, num
   await motor.setDmPolicy(host, policy, numbers, {});
   esquecerWhatsapp(host);
   return whatsappStatus(host);
+}
+
+/**
+ * Tutorial 21: lê ou muda a UAZAPI de uma máquina cujo Hermes a usa (whatsapp-hermes-uazapi-painel.ts). Depois de uma
+ * mudança o status guardado do WhatsApp é esquecido: o número e o "conectado" podem ter mudado.
+ */
+export async function whatsappUazapi(host: string, acao: UazapiAcao, entrada: UazapiEntrada = {}): Promise<UazapiInfo> {
+  if (!isValidHost(host)) throw new Error("máquina inválida");
+  if (acao !== "info" && pairingInProgress() !== null) throw new Error("há um pareamento em andamento; feche o QR antes de mexer na UAZAPI");
+  try { return await uazapiPainel(runSsh, host, acao, entrada); }
+  finally { if (acao !== "info") esquecerWhatsapp(host); }
 }
 
 /** "Digitando…" do agente no WhatsApp: mostrar sempre ou nunca (whatsapp-motor.ts › setTypingMode). Devolve o estado novo. */

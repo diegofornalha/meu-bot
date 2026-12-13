@@ -17,7 +17,7 @@ import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } fro
 import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWhatsappInfo, NavWorkspaces } from "./navegador";
 import type { RecursoEvento, RecursoInfo } from "./recurso";
 import type { MotorNovoUsuario, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
-import type { TypingChoice, WaMarkPatch, WhatsappAlvo, WhatsappArchive, WhatsappChat, WhatsappEvent, WhatsappGroupAgent, WhatsappGroupArchive, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappGroups, WhatsappMenuAction, WhatsappAgente, WhatsappReplyChoice, WhatsappStatus, WhatsappSugestaoPedido, WhatsappSugestoes, WhatsappThreadMessage } from "./whatsapp";
+import type { TypingChoice, WaMarkPatch, WhatsappAlvo, WhatsappArchive, WhatsappChat, WhatsappEvent, WhatsappGroupAgent, WhatsappGroupArchive, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappGroups, WhatsappMenuAction, WhatsappAgente, WhatsappReplyChoice, WhatsappStatus, WhatsappSugestaoPedido, WhatsappSugestoes, WhatsappThreadMessage, UazapiAcao, UazapiEntrada, UazapiInfo } from "./whatsapp";
 
 export interface MainEvents {
   /** Modo de depuração: tique de 1 s do main (para a faixa saber se ele está preso) e a última marca. */
@@ -545,6 +545,12 @@ export interface MeuBotClientApi {
   whatsappSetDmPolicy(policy: WhatsappReplyChoice, numbers?: readonly string[]): Promise<WhatsappStatus>;
   /** "instant" = mostra "digitando…" assim que o agente começa a responder; "never" = nunca. OpenClaw aplica sem reiniciar; Hermes reinicia o gateway (capacidade `digitandoReinicia`). Devolve o estado novo. */
   whatsappTyping(mode: TypingChoice): Promise<WhatsappStatus>;
+  /**
+   * Tutorial 21: a UAZAPI de uma máquina cujo Hermes a usa. `info` lê; `salvar` grava servidor e token (reinicia o
+   * gateway); `conectar`/`desconectar` o número; `webhook` regrava a entrega. Devolve sempre o estado relido; o token
+   * da instância nunca volta.
+   */
+  whatsappUazapi(acao: UazapiAcao, entrada?: UazapiEntrada): Promise<UazapiInfo>;
   /** Quem manda no agente (null = volta ao número pareado). Reaplica "quem responde" e, no Hermes, o home channel (reinicia o gateway). */
   whatsappSetDono(numero: string | null): Promise<WhatsappStatus>;
   /** Liga/desliga o modo, aprova (com `texto`, a versão editada) ou descarta uma sugestão; devolve a fila depois. */

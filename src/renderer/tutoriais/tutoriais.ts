@@ -186,6 +186,8 @@ function runGuideAction(target: GuideTarget, t: Tutorial): void {
   if (target === "wa-agent") { ctx.requestAgentPrepare(); return; }
   if (target === "wa-pair") {
     if (ctx.waPairing) return;
+    // Hermes com a UAZAPI: o número não é pareado na máquina; quem conecta é o tutorial 21.
+    if (ctx.waStatus.provedor === "uazapi") { const u = TUTORIAIS.find((x) => x.id === "whatsapp-uazapi"); if (u !== undefined) openGuide(u); return; }
     if (!ctx.waStatus.ready) { waGuidePairNote = "O WhatsApp desta máquina ainda não está pronto; faça o passo anterior."; paintGuide(); return; }
     if (ctx.waStatus.connected) { waGuidePairNote = null; void ctx.refreshWhatsapp(); return; }
     waInlineGuide = t;
@@ -409,7 +411,8 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
     const spacer = el("span", "spacer");
     const close = el("button", "btn btn-ghost btn-small", "Fechar"); close.type = "button";
     close.addEventListener("click", () => { const g = guidePages.get(`tut-${t.id}`); if (g !== undefined) ctx.closePage(g.page); });
-    acts.append(refresh, disc, spacer, close);
+    // Sem pareamento pelo app (UAZAPI), desconectar é no tutorial 21: o botão daqui só devolveria a recusa da máquina.
+    if (st.capacidades.parear) acts.append(refresh, disc, spacer, close); else acts.append(refresh, spacer, close);
     manage.append(acts);
     panel.append(manage);
   }

@@ -8,7 +8,7 @@ import { app, dialog, Notification } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
-import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus } from "../../shared/ipc";
+import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
 import { atualizarContaClaude, compartilharContaClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
@@ -28,7 +28,7 @@ import { papelConfirmado } from "../conta/conta";
 import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../../shared/conta-claude-trava";
 import { eventoHook } from "../app/depuracao";
 import { disableSshCheck, restoreLastPolicy } from "../maquina/tailscale";
-import { cancelPairing, esquecerWhatsapp, pairingInProgress, runSsh, setDmPolicy, setTypingMode, startPairing, whatsappBranch, whatsappEscolherAgente, whatsappLogout, whatsappSetDono, whatsappStatus } from "../whatsapp/whatsapp";
+import { cancelPairing, esquecerWhatsapp, pairingInProgress, runSsh, setDmPolicy, setTypingMode, startPairing, whatsappBranch, whatsappEscolherAgente, whatsappLogout, whatsappSetDono, whatsappStatus, whatsappUazapi } from "../whatsapp/whatsapp";
 import { pauseRuleSh } from "../whatsapp/whatsapp-pause";
 import { whatsappSugestaoAcao } from "../whatsapp/whatsapp-sugestoes";
 import { parseSugestaoComando } from "../whatsapp/whatsapp-sugestoes-core";
@@ -459,6 +459,24 @@ export function registerClientIpc(): void {
     if (setup.kind === "in") { transcricaoTentada.delete(h.host); transcricaoErro.delete(h.host); }
     if (r.ok && setup.kind === "out" && setup.voz !== undefined) void registrar(h.host, "audio.voz", VOZES.find((v) => v.id === setup.voz)?.rotulo.toLowerCase() ?? setup.voz);
     return r;
+  });
+  // Tutorial 21: a UAZAPI da máquina. `info` só lê; o resto muda a instância ou o uazapi.env e fica no registro (sem o token).
+  handleClient("whatsapp:uazapi", (event, payload: unknown) => {
+    const h = hostFromEvent(event);
+    if (h === null) throw new Error("origem inválida");
+    const p = payload as { acao?: unknown; entrada?: unknown } | null;
+    const acao = p?.acao;
+    if (acao !== "info" && acao !== "salvar" && acao !== "conectar" && acao !== "desconectar" && acao !== "webhook") throw new Error("pedido inválido");
+    const e = (p?.entrada !== null && typeof p?.entrada === "object" ? p.entrada : {}) as Record<string, unknown>;
+    const entrada: UazapiEntrada = {};
+    for (const k of ["url", "token", "telefone", "endereco"] as const) { const v = e[k]; if (typeof v === "string") entrada[k] = v; }
+    return whatsappUazapi(h.host, acao, entrada).then((r) => {
+      if (acao === "salvar") void registrar(h.host, "whatsapp.uazapi-instancia", r.url.replace(/^https?:\/\//, ""));
+      else if (acao === "conectar") void registrar(h.host, "whatsapp.uazapi-conectar");
+      else if (acao === "desconectar") void registrar(h.host, "whatsapp.uazapi-desconectar");
+      else if (acao === "webhook") void registrar(h.host, "whatsapp.uazapi-webhook", entrada.endereco === undefined || entrada.endereco.trim() === "" ? "religado" : "endereço novo");
+      return r;
+    });
   });
   handleClient("whatsapp:logout", (event) => {
     const h = hostFromEvent(event);
