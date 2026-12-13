@@ -60,3 +60,15 @@ test("o servidor usa o vigia (sem o relógio fixo de 10 min) e o módulo vai no 
   assert.doesNotMatch(server, /CLI excedeu/);
   assert.ok(BACKEND_RUNTIME_FILES.includes("limite-turno.js"));
 });
+
+test("passos por mensagem: o agente tem 250, o whatsapp fica em 30 e o corte avisa como seguir", () => {
+  const server = fs.readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8");
+  const passos = (perfil) => Number(new RegExp(`^  ${perfil}: \\{ maxTurns: (\\d+),`, "m").exec(server)?.[1]);
+  assert.equal(passos("agente"), 250);
+  assert.equal(passos("whatsapp"), 30);
+  assert.equal(passos("claudecode"), 8);
+  // O teto do turno é o maior entre o do perfil, o do Navegador e o da ação de um módulo: nenhum deles baixa o do agente.
+  assert.match(server, /const maxTurns = Math\.max\(browser \? Math\.max\(profile\.maxTurns, BROWSER_MAX_TURNS\) : profile\.maxTurns,/);
+  assert.match(server, /'--max-turns', String\(maxTurns\)/);
+  assert.match(server, /error_max_turns' && text\) emit\(`[^`]*limite de \$\{maxTurns\} passos desta mensagem\. Mande "continua"/);
+});
