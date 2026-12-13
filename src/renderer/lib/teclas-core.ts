@@ -16,14 +16,22 @@ export function ehDoShell(ev: TeclasDoEvento, teclaCmd: boolean): boolean {
   return ev.ctrlKey && (teclaCmd ? !ev.metaKey : !ev.shiftKey);
 }
 
-/** Rótulo de um atalho da folha ("⌘⇧B") para a plataforma: com a ⌘ fica como está; sem ela, "Ctrl+Shift+B". */
-export function rotuloTeclas(teclas: string, teclaCmd: boolean): string {
+/**
+ * Rótulo de um atalho da folha ("⌘⇧B") para a plataforma: com a ⌘ fica como está; sem ela, "Ctrl+Shift+B".
+ * `noTerminal` = o atalho é apertado com o foco num terminal: sem a ⌘ ele pede o Shift (a Ctrl sozinha é do shell).
+ */
+export function rotuloTeclas(teclas: string, teclaCmd: boolean, noTerminal = false): string {
   if (teclaCmd) return teclas;
-  return teclas.replace(/⌘/g, "Ctrl+").replace(/⇧/g, "Shift+").replace(/⌥/g, "Alt+");
+  const t = noTerminal && !teclas.includes("⇧") ? teclas.replace(/⌘/g, "⌘⇧") : teclas;
+  return t.replace(/⌘/g, "Ctrl+").replace(/⇧/g, "Shift+").replace(/⌥/g, "Alt+");
 }
 
-/** Texto de dica escrito para o macOS ("Paleta de comandos (Cmd+K)") para a plataforma: sem a ⌘, Cmd vira Ctrl e Option vira Alt. */
-export function dicaTeclas(texto: string, teclaCmd: boolean): string {
+/**
+ * Texto escrito para o macOS ("Paleta de comandos (Cmd+K)", "Aperte Cmd + K") para a plataforma: sem a ⌘, Cmd vira
+ * Ctrl e Option vira Alt. `noTerminal` como em rotuloTeclas ("Buscar no terminal (Cmd+F)" vira Ctrl+Shift+F).
+ */
+export function dicaTeclas(texto: string, teclaCmd: boolean, noTerminal = false): string {
   if (teclaCmd) return texto;
-  return texto.replace(/\bCmd\+/g, "Ctrl+").replace(/\bOption\+/g, "Alt+").replace(/⌘/g, "Ctrl+");
+  const t = noTerminal ? texto.replace(/\bCmd\+(?!Shift\+)/g, "Cmd+Shift+") : texto;
+  return t.replace(/\bCmd( ?)\+/g, "Ctrl$1+").replace(/\bOption( ?)\+/g, "Alt$1+").replace(/⌘/g, "Ctrl+");
 }

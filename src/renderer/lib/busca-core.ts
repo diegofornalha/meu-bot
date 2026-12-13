@@ -15,7 +15,8 @@ export function textoResultado(r: { atual: number; total: number } | null, texto
 }
 
 /** Um atalho da folha: as teclas já escritas como a pessoa as vê no Mac. */
-export interface Atalho { teclas: string; o_que: string }
+/** `noTerminal`: o atalho é apertado com o foco num terminal (sem a ⌘, pede o Shift: a Ctrl sozinha é do shell). */
+export interface Atalho { teclas: string; o_que: string; noTerminal?: boolean }
 export interface GrupoAtalhos { titulo: string; atalhos: Atalho[] }
 
 /**
@@ -51,7 +52,7 @@ export const ATALHOS: readonly GrupoAtalhos[] = [
     atalhos: [
       { teclas: "⌘J", o_que: "Abrir o terminal desta máquina" },
       { teclas: "⌘⇧J", o_que: "Mais um terminal" },
-      { teclas: "⌘F", o_que: "Buscar dentro do terminal (com ele em foco)" },
+      { teclas: "⌘F", o_que: "Buscar dentro do terminal (com ele em foco)", noTerminal: true },
     ],
   },
   {
