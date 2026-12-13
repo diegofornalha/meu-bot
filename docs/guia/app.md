@@ -62,11 +62,13 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   **Fora do alcance, de propósito ou por limite**: a tela do Computador (é imagem transmitida: só `print_janela`); a
   janela "Salvar como" e os avisos nativos do sistema; o seletor de máquinas e as janelas menores (entrada rápida,
   produtos), que não são janela de máquina; e o menu da barra do macOS. No Windows o controle externo existe desde a
-  1.11.0, com as mesmas ferramentas menos as do Navegador (`nav_*`), que lá ainda não aparecem na lista.
+  1.11.0; as do Navegador (`nav_*`) entraram em 13 dez 2026, quando o Navegador do agente chegou ao Windows. O
+  controle externo fala com o Navegador no próprio processo (`navAtender`, em `nav-api.ts`), nas duas plataformas, e
+  não mais por um socket.
 - **A lista segue o app (13 dez)**: o catálogo (`FERRAMENTAS`) é um só, mas cada app anuncia só o que tem
   (`ferramentasDoApp`, em `controle-remoto-core.ts`). A regra é uma (`motivoDaFalta`) e lê só `caps()`: o produto, a
   ficha do derivado e a plataforma; nenhum app é citado pelo nome. Sem o Navegador (ficha com `"navegador"` em
-  `semPaginas`, app de página única, ou o Windows enquanto o agente não chega a ele) saem as `nav_*`; app de uma
+  `semPaginas`, ou app de página única) saem as `nav_*`; app de uma
   página só perde o terminal, a tela dividida e a conversa nova; sem conversas saem as `conversa*`; sem o "Este
   computador" sai o `ponte_estado`; e o `tela_print` só aparece na sessão do "Permitir suporte". O `pagina_abrir`, o
   `tela_dividir` e o `tela_juntar` oferecem só as páginas do app (`paginasDoControle`, `paginasDeDividir`); num app de
@@ -523,6 +525,32 @@ apaga o ícone junto. Com o app aberto, o duplo clique vira `second-instance` na
 A prova no runner é o modo `-f atalhos=true` (`MEU_BOT_FUMACA_ATALHOS`, `src/main/app/shortcuts-prova.ts`): cria os
 dois atalhos, confere alvo, argumento, descrição e o `.ico`, abre o atalho e espera o pedido chegar ao app, recusa um
 atalho alheio de mesmo nome e remove. No artefato ficam `atalho-icone.png` (o desenho) e `atalho-na-mesa.png`.
+
+**Navegador do agente no Windows** (`agenteNavegador`, a quarta portada, 13 dez 2026): no macOS o serviço de ações
+do Navegador (`nav-api.ts`) e o do Gmail (`gmail-api.ts`) escutam num socket Unix 0600 que o `ssh -R` leva à máquina.
+No Windows não há esse socket, e o `-R` só aponta para uma porta de `127.0.0.1`. Uma porta local sem senha atenderia
+qualquer programa do PC e qualquer página aberta num navegador dele (o `fetch` para `127.0.0.1` sai mesmo sem a
+página ler a resposta, e `/js` roda código numa aba logada). Por isso, na porta
+(`src/main/navegador/porta-do-agente-core.ts`, com a parte de efeito em `porta-do-agente.ts`):
+- cada sessão do serviço sorteia uma senha (`novaSenha`, 32 bytes). Só entra o pedido com ela no cabeçalho
+  `X-Meu-Bot-Senha`; sem ela ou com outra, 401;
+- pedido com `Origin` (veio de uma página) é 403, mesmo com a senha; `Host` fora do loopback é 421;
+- a sonda do túnel usa `GET /vivo`, que responde 200 sem senha e não faz nada (o `-R` do Windows pede sonda HTTP
+  numa porta: `setReverseWanted(host, { porta }, { sonda: { tipo: "http", rota: "/vivo" } })`).
+A senha chega à máquina num arquivo 0600 por porta remota, ao lado do arquivo da porta:
+`~/.local/share/meu-bot/navegador-senha-<porta>` e `gmail-senha-<porta>` (`entregarSenha`). O script vai pelo stdin
+do SSH (`runSsh`), então a senha não aparece em linha de comando nem passa pelo backend. O `navegador-mcp.mjs` (v6) e
+o `gmail-mcp.mjs` (v2) leem o arquivo a cada pedido; sem arquivo (app no Mac ou no Linux) não mandam cabeçalho a
+mais. A porta do túnel só é dita à janela, ao backend (`X-Meu-Bot-Browser-Port`) e ao arquivo da porta depois de a
+senha estar gravada; quando o túnel cai ou o agente é desligado, o arquivo da senha é apagado. Os dois arquivos `.mjs`
+trazem também o marcador da versão anterior, para o app antigo (o estável, enquanto o staging já é o novo) não
+reinstalar o arquivo velho por cima na mesma máquina.
+A prova no runner é o modo `-f navegador=true` (`MEU_BOT_FUMACA_NAVEGADOR`, `src/main/navegador/nav-prova.ts`): sobe
+o serviço, confere as seis entradas da porta (sonda, sem senha, senha errada, página, host de fora, com a senha),
+chama `navAtender`, abre o `-R` com o `startReverse` do app até o "Este Windows", grava a senha lá e chama o serviço
+da máquina, direto e pelo `navegador-mcp.mjs` instalado pelo instalador de verdade, com e sem o arquivo da senha. O
+que a prova não vê: uma aba aberta (sem janela de máquina a lista de abas vem vazia), o 🤖 da página Navegador e o
+Gmail do agente (mesma porta e mesma regra, sem prova própria).
 
 **Este Windows** (`caps.hostWsl`, `CAPS_SO_WINDOWS`, só no Windows e nos apps que instalam o backend): o equivalente
 do "Este Mac". O app prepara uma distro WSL própria e a alcança por SSH em `127.0.0.1`, como uma máquina Linux

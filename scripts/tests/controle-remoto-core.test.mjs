@@ -340,9 +340,11 @@ test("ferramenta que o app não tem: a chamada responde na hora com o motivo, se
 test("motivoDaFalta: Navegador, página única, conversas, ponte e suporte; o app com tudo não perde nada", () => {
   assert.equal(ferramentasDoApp(APP()).length, FERRAMENTAS.length);
   for (const f of FERRAMENTAS) assert.equal(motivoDaFalta(f.name, APP()), null, f.name);
-  // O meu-bot no Windows tem o Navegador, mas o controle externo ainda não chega a ele lá.
+  // O meu-bot no Windows tem o Navegador, e o controle externo chega a ele como no Mac (no próprio processo).
   const win = { caps: capsFor("client-staging", "1.0.0", "win32"), execucao: true, suporte: false, windows: true };
-  assert.match(motivoDaFalta("nav_ler", win), /ainda não aceita o controle externo no Windows/);
+  assert.equal(motivoDaFalta("nav_ler", win), null);
+  assert.ok(ferramentasDoApp(win).some((f) => f.name === "nav_abrir"));
+  assert.match(motivoDaFalta("nav_ler", { ...win, caps: { ...win.caps, agenteNavegador: false } }), /não está aberto ao agente neste computador/);
   assert.match(motivoDaFalta("ponte_estado", win), /Este computador/);
   assert.doesNotMatch(ferramentasDoApp(win).find((f) => f.name === "janela_abrir").description, /este Mac/);
   assert.deepEqual(ferramentasDoApp(win).find((f) => f.name === "janela_abrir").inputSchema.required, ["maquina"]);

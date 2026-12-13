@@ -8,7 +8,6 @@
  * os clientes; "Gerar outro" é o que invalida).
  */
 import { app, type BrowserWindow } from "electron";
-import fs from "node:fs";
 import http from "node:http";
 import type { ControleRemotoView } from "../../shared/ipc";
 import { registrarAcao } from "../app/depuracao";
@@ -16,7 +15,7 @@ import { getControleRemoto, setControleRemoto } from "../app/settings";
 import { appTitle, caps, produto } from "../app/variant";
 import { allMainWindows, hostOfWindow, sendWhenLoaded } from "../app/windows";
 import { log } from "../maquina/backend";
-import { navSocketPath } from "../navegador/nav-api";
+import { navAberto, navAtender } from "../navegador/nav-api";
 import { termSocketPath } from "../terminal/term-api";
 import { estadoClientes } from "./clientes-mcp";
 import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, ficaDepoisDoSuporte, configCursor, decidirNavegador, donoDe, entradaDoControle, erroRpc, gerarToken, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
@@ -140,51 +139,39 @@ async function chamar(nome: string, args: Record<string, unknown>, dono: Dono): 
     return r.corpo;
   }
   // Só chega aqui o app que tem o Navegador do agente (controle-remoto-core.ts › motivoDaFalta responde antes pelos outros).
-  return pedir(await socketNavegador(d.maquina), d.rota, d.corpo, dono);
+  // O Navegador é do mesmo processo: a ação roda aqui, com a identidade de quem pede (o selo "✳️ Cursor (MCP) · digitou").
+  const host = await navegadorAberto(d.maquina);
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const prazo = new Promise<never>((_, reject) => { relogio = setTimeout(() => reject(new Error("o app não respondeu em 90 s")), NAV_ACAO_PRAZO_MS); });
+  try {
+    const r = await Promise.race([navAtender(host, d.rota, d.corpo, dono), prazo]);
+    if (r.status !== 200) throw new Error((r.corpo as { erro?: string } | null)?.erro ?? `HTTP ${r.status}`);
+    return r.corpo;
+  } finally { clearTimeout(relogio); }
 }
 
-/** Quanto tempo esperar o socket do Navegador subir depois de pedir à janela que abra a aba. */
+/** Quanto tempo esperar o serviço do Navegador subir depois de pedir à janela que abra a aba. */
 const NAV_ABRIR_PRAZO_MS = 15_000;
+/** Quanto uma ação do Navegador pode levar antes de o controle externo desistir dela. */
+const NAV_ACAO_PRAZO_MS = 90_000;
 /**
- * O Navegador da máquina pedida (ou da única aberta). O socket só existe com a aba Navegador aberta e o 🤖 ligado;
+ * O Navegador da máquina pedida (ou da única aberta). O serviço só existe com a aba Navegador aberta e o 🤖 ligado;
  * com a aba fechada mas a janela da máquina aberta, pede ao renderer que abra a aba (em segundo plano) e espera o
- * socket. Sem socket no prazo, o 🤖 "agente pode usar" está desligado nessa máquina: só a pessoa religa.
+ * serviço. Sem ele no prazo, o 🤖 "agente pode usar" está desligado nessa máquina: só a pessoa religa.
  */
-async function socketNavegador(maquina: string | undefined): Promise<string> {
+async function navegadorAberto(maquina: string | undefined): Promise<string> {
   const janelas = allMainWindows().map((w) => ({ win: w, host: hostOfWindow(w) })).filter((x): x is { win: BrowserWindow; host: string } => x.host !== undefined);
-  const abertos = janelas.map((x) => x.host).filter((h) => fs.existsSync(navSocketPath(h)));
+  const abertos = janelas.map((x) => x.host).filter((h) => navAberto(h));
   const d = decidirNavegador(maquina, abertos, janelas.map((x) => x.host));
   if (d.acao === "erro") throw new Error(d.erro);
-  const caminho = navSocketPath(d.host);
-  if (d.acao === "socket") return caminho;
+  if (d.acao === "socket") return d.host;
   const win = janelas.find((x) => x.host === d.host)!.win;
   log(`[controle remoto] Navegador de ${d.host} fechado: pedindo à janela que abra a aba`);
   sendWhenLoaded(win, "browser:ask", { kind: "open" });
   const fim = Date.now() + NAV_ABRIR_PRAZO_MS;
   while (Date.now() < fim) {
     await new Promise((r) => setTimeout(r, 300));
-    if (fs.existsSync(caminho)) return caminho;
+    if (navAberto(d.host)) return d.host;
   }
   throw new Error(`o Navegador de "${d.host}" não subiu em ${NAV_ABRIR_PRAZO_MS / 1000} s: o 🤖 "agente pode usar" deve estar desligado nessa máquina; ligue na aba Navegador`);
-}
-
-/** Pedido a um socket do próprio app, com a identidade de quem pede (o selo "✳️ Cursor (MCP) · digitou"). */
-function pedir(socketPath: string, rota: string, corpo: Record<string, unknown> | undefined, dono: Dono): Promise<unknown> {
-  const get = corpo === undefined; const data = get ? "" : JSON.stringify(corpo);
-  const donoHdr = Buffer.from(JSON.stringify(dono), "utf8").toString("base64");
-  return new Promise((resolve, reject) => {
-    const req = http.request({ socketPath, path: `/${rota}`, method: get ? "GET" : "POST", agent: false, headers: { "X-Meu-Bot-Dono": donoHdr, ...(get ? {} : { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data) }) }, timeout: 90_000 }, (res) => {
-      const chunks: Buffer[] = []; res.on("data", (ch: Buffer) => chunks.push(ch));
-      res.on("end", () => {
-        let j: { erro?: string };
-        try { j = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { erro?: string }; } catch { reject(new Error(`resposta inválida do app (${res.statusCode})`)); return; }
-        if (res.statusCode !== 200) { reject(new Error(j.erro ?? `HTTP ${res.statusCode}`)); return; }
-        resolve(j);
-      });
-    });
-    req.on("timeout", () => { req.destroy(new Error("o app não respondeu em 90 s")); });
-    req.on("error", (e: NodeJS.ErrnoException) => reject(new Error(e.code === "ENOENT" || e.code === "ECONNREFUSED" ? "esse serviço do app não está de pé (abra a aba correspondente)" : e.message)));
-    if (!get) req.write(data);
-    req.end();
-  });
 }

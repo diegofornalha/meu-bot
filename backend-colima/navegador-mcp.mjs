@@ -2,12 +2,15 @@
 /**
  * navegador-mcp.mjs — servidor MCP (stdio) do Navegador do meu-bot, um arquivo só, sem dependências.
  * Apresenta ao Claude as ações do navegador da pessoa e repassa cada uma por HTTP para 127.0.0.1:<porta>,
- * onde o túnel SSH reverso entrega ao app no Mac. Uso: node navegador-mcp.mjs --port 19123
+ * onde o túnel SSH reverso entrega ao app no computador da pessoa. Uso: node navegador-mcp.mjs --port 19123
  * ou --port-file <arquivo>: o agente do WhatsApp (OpenClaw, ligado 24 h) lê a porta a cada chamada do arquivo que o
- * app grava quando o túnel sobe; sem arquivo ou sem resposta, o Navegador está fechado (app fechado no Mac do dono).
+ * app grava quando o túnel sobe; sem arquivo ou sem resposta, o Navegador está fechado (app fechado no computador do dono).
  * Protocolo: JSON-RPC 2.0, uma mensagem por linha (initialize, tools/list, tools/call, ping, notifications).
  * Cada pedido leva quem está pedindo (cabeçalho X-Meu-Bot-Dono): cada conversa trabalha nas próprias abas.
- * meu-bot-navegador v5
+ * App no Windows: lá o serviço do app escuta numa porta com senha. O app grava a senha da sessão em
+ * ~/.local/share/meu-bot/navegador-senha-<porta> (0600) e ela vai no cabeçalho X-Meu-Bot-Senha; sem o arquivo
+ * (app no Mac ou no Linux, que usa um socket só da pessoa), nenhum cabeçalho a mais.
+ * meu-bot-navegador v6 (a senha da sessão); igual para quem procura o meu-bot-navegador v5
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -21,7 +24,7 @@ const fixedPort = Number(arg('--port') || process.env.MEU_BOT_BROWSER_PORT || 0)
 const portFile = arg('--port-file') || '';
 if (!fixedPort && !portFile) { process.stderr.write('navegador-mcp: falta --port ou --port-file\n'); process.exit(2); }
 const FECHADO = portFile
-  ? 'o Navegador do dono está fechado: o app meu-bot precisa estar aberto no Mac dele, com "agente pode usar" ligado na aba Navegador. Avise quem pediu e siga sem o navegador.'
+  ? 'o Navegador do dono está fechado: o app meu-bot precisa estar aberto no computador dele, com "agente pode usar" ligado na aba Navegador. Avise quem pediu e siga sem o navegador.'
   : 'o Navegador da pessoa não está ligado para o agente (abra a aba Navegador no app e ligue "agente pode usar")';
 /**
  * Quem pede: no meu-bot, a conversa (--dono/--rotulo, do backend; com --origem whatsapp é a conversa do WhatsApp num
@@ -38,6 +41,14 @@ const DONO_HDR = DONO ? Buffer.from(JSON.stringify(DONO), 'utf8').toString('base
 function porta() {
   if (fixedPort) return fixedPort;
   try { const n = Number(fs.readFileSync(portFile, 'utf8').trim()); return Number.isInteger(n) && n > 1024 && n < 65536 ? n : 0; } catch { return 0; }
+}
+/** A senha da sessão para esta porta, lida a cada pedido (o app regrava quando o túnel muda); '' = o app não usa senha. */
+function senha(port) {
+  const pastas = [...(portFile ? [path.dirname(portFile)] : []), path.join(os.homedir(), '.local/share/meu-bot')];
+  for (const p of pastas) {
+    try { const s = fs.readFileSync(path.join(p, `navegador-senha-${port}`), 'utf8').trim(); if (/^[A-Za-z0-9_-]{20,100}$/.test(s)) return s; } catch { /* sem arquivo nesta pasta */ }
+  }
+  return '';
 }
 
 const TOOLS = [
@@ -67,7 +78,8 @@ function call(route, body) {
     // GET sem corpo não declara Content-Length (declarar 2 bytes e não mandar fazia o app engolir o começo do pedido
     // seguinte na mesma conexão: "abas" e depois "ler" dava HTTP 400). E uma conexão por pedido (agent: false).
     const get = route === 'abas';
-    const req = http.request({ host: '127.0.0.1', port, path: `/${route}`, method: get ? 'GET' : 'POST', agent: false, headers: { ...(get ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }), ...(DONO_HDR ? { 'X-Meu-Bot-Dono': DONO_HDR } : {}) }, timeout: 60_000 }, (res) => {
+    const s = senha(port);
+    const req = http.request({ host: '127.0.0.1', port, path: `/${route}`, method: get ? 'GET' : 'POST', agent: false, headers: { ...(get ? {} : { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }), ...(DONO_HDR ? { 'X-Meu-Bot-Dono': DONO_HDR } : {}), ...(s ? { 'X-Meu-Bot-Senha': s } : {}) }, timeout: 60_000 }, (res) => {
       let out = ''; res.setEncoding('utf8'); res.on('data', (c) => { out += c; });
       res.on('end', () => { try { const j = JSON.parse(out || '{}'); if (res.statusCode !== 200) reject(new Error(j.erro || `o app recusou o pedido (HTTP ${res.statusCode}${out ? `: ${out.slice(0, 120)}` : ''}); tente de novo`)); else resolve(j); } catch (e) { reject(new Error(`resposta inválida do app: ${e.message}`)); } });
     });

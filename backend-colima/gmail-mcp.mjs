@@ -2,14 +2,20 @@
 /**
  * gmail-mcp.mjs — servidor MCP (stdio) do Gmail do meu-bot, um arquivo só, sem dependências.
  * Apresenta ao Claude as ações do Gmail da pessoa e repassa cada uma por HTTP para 127.0.0.1:<porta>, onde o túnel
- * SSH reverso entrega ao app no Mac (que tem o token; a máquina nunca o vê). Uso: node gmail-mcp.mjs --port 19124
+ * SSH reverso entrega ao app no computador da pessoa (que tem o token; a máquina nunca o vê).
+ * Uso: node gmail-mcp.mjs --port 19124
  * ou --port-file <arquivo> (o app grava a porta quando o túnel sobe; sem arquivo, o Gmail está fechado para o agente).
  * Protocolo: JSON-RPC 2.0, uma mensagem por linha (initialize, tools/list, tools/call, ping, notifications).
  * Cada pedido leva quem está pedindo (cabeçalho X-Meu-Bot-Dono): vai para a auditoria do que foi para a lixeira.
- * meu-bot-gmail v1
+ * App no Windows: lá o serviço do app escuta numa porta com senha. O app grava a senha da sessão em
+ * ~/.local/share/meu-bot/gmail-senha-<porta> (0600) e ela vai no cabeçalho X-Meu-Bot-Senha; sem o arquivo (app no
+ * Mac ou no Linux, que usa um socket só da pessoa), nenhum cabeçalho a mais.
+ * meu-bot-gmail v2 (a senha da sessão); igual para quem procura o meu-bot-gmail v1
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import http from 'node:http';
 import readline from 'node:readline';
 
@@ -29,6 +35,14 @@ function porta() {
   if (fixedPort) return fixedPort;
   try { const n = Number(fs.readFileSync(portFile, 'utf8').trim()); return Number.isInteger(n) && n > 1024 && n < 65536 ? n : 0; } catch { return 0; }
 }
+/** A senha da sessão para esta porta, lida a cada pedido (o app regrava quando o túnel muda); '' = o app não usa senha. */
+function senha(port) {
+  const pastas = [...(portFile ? [path.dirname(portFile)] : []), path.join(os.homedir(), '.local/share/meu-bot')];
+  for (const p of pastas) {
+    try { const s = fs.readFileSync(path.join(p, `gmail-senha-${port}`), 'utf8').trim(); if (/^[A-Za-z0-9_-]{20,100}$/.test(s)) return s; } catch { /* sem arquivo nesta pasta */ }
+  }
+  return '';
+}
 
 const TOOLS = [
   { name: 'listar', description: 'Lista e-mails da pessoa: sem busca, a caixa de entrada; com busca, a sintaxe do próprio Gmail (ex.: "from:ana is:unread", "has:attachment newer_than:7d"). Devolve id, data, de, assunto, não lida e um resumo de cada um, e "proxima" para pedir a página seguinte (pagina).', inputSchema: { type: 'object', properties: { busca: { type: 'string' }, max: { type: 'number' }, pagina: { type: 'string' } }, additionalProperties: false } },
@@ -42,7 +56,8 @@ function call(route, body) {
     const port = porta();
     if (!port) { reject(new Error(FECHADO)); return; }
     const data = JSON.stringify(body || {});
-    const req = http.request({ host: '127.0.0.1', port, path: `/${route}`, method: 'POST', agent: false, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), ...(DONO_HDR ? { 'X-Meu-Bot-Dono': DONO_HDR } : {}) }, timeout: 60_000 }, (res) => {
+    const s = senha(port);
+    const req = http.request({ host: '127.0.0.1', port, path: `/${route}`, method: 'POST', agent: false, headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), ...(DONO_HDR ? { 'X-Meu-Bot-Dono': DONO_HDR } : {}), ...(s ? { 'X-Meu-Bot-Senha': s } : {}) }, timeout: 60_000 }, (res) => {
       let out = ''; res.setEncoding('utf8'); res.on('data', (c) => { out += c; });
       res.on('end', () => { try { const j = JSON.parse(out || '{}'); if (res.statusCode !== 200) reject(new Error(j.erro || `o app recusou o pedido (HTTP ${res.statusCode}${out ? `: ${out.slice(0, 120)}` : ''}); tente de novo`)); else resolve(j); } catch (e) { reject(new Error(`resposta inválida do app: ${e.message}`)); } });
     });
