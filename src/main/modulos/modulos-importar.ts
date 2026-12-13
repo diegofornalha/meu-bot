@@ -64,10 +64,16 @@ export async function moduloInstalar(host: string, commit: unknown, substituir: 
   }
   const antes = await origemImportada(host, id).catch(() => null);
   const r = await runSsh(host, `${origemSh(id, { url: v.url, commit: v.commit, em: new Date().toISOString() })}\n`, 30_000);
-  if (!r.stdout.includes("ORIGEM=ok")) throw new Error(`não gravei a origem do módulo na máquina: ${lastLine(r)}`);
+  if (!r.stdout.includes("ORIGEM=ok")) {
+    // Na troca, o desinstalador do antigo já rodou: a pessoa precisa saber que ele saiu e que os dados ficaram.
+    const ja = v.substitui !== null && log1.length > 0 ? ` ${v.substitui.rotulo} já tinha sido desinstalado (os dados dele ficaram); religue-o em Módulos ou tente importar de novo.` : "";
+    throw new Error(`não gravei a origem do módulo na máquina: ${lastLine(r)}.${ja}`);
+  }
   esquecerImportados(host);
   previas.delete(host);
-  // A cópia do commit anterior deste módulo (atualização ou fork trocado) não serve mais a esta máquina.
+  // A cópia do commit anterior deste módulo (atualização ou fork trocado) não serve mais a esta máquina. Ela é
+  // compartilhada pelas máquinas deste Mac, mas é refeita sob demanda: outra máquina ainda nesse commit a baixa de novo
+  // ao listar ou ao agir (lerImportados, localizarLendo).
   if (antes !== null && (antes.commit !== v.commit || antes.url !== v.url)) void apagarCopia(antes.url, antes.commit).catch(() => undefined);
   const acao = v.substitui !== null ? "modulo.importar" : r.stdout.includes("ERA=1") ? "modulo.atualizar" : "modulo.importar";
   log(`[modulos] ${host}: ${id} importado de ${v.repositorio} (${v.commit.slice(0, 7)})${v.substitui !== null ? ` no lugar de ${v.substitui.repositorio ?? "um produto"}` : ""}`);
@@ -93,6 +99,7 @@ export async function moduloRemover(host: string, id: string, onLine?: (l: strin
   const r = await runSsh(host, `${removerOrigemSh(id)}\n`, 30_000);
   if (!r.stdout.includes("OK=1")) throw new Error(r.stdout.includes("ERRO=ausente") ? "esse módulo não está mais importado nesta máquina" : `não deu para remover: ${lastLine(r)}`);
   esquecerImportados(host);
+  // A cópia é deste Mac, compartilhada pelas máquinas; outra máquina no mesmo commit a baixa de novo quando precisar.
   await apagarCopia(o.url, o.commit).catch(() => undefined);
   log(`[modulos] ${host}: ${id} (importado de ${o.repositorio}) removido`);
   void registrar(host, "modulo.remover", id, o.repositorio);

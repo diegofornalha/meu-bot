@@ -122,6 +122,12 @@ export function ordemDeLigar(id: string, achar: (id: string) => Pick<Modulo, "id
   return e === null ? { ordem } : { erro: e };
 }
 
+/**
+ * Os canais de um módulo (ligar, desligar, chaves, opções, testar, página, remover) valem num app com produto de
+ * módulos (como sempre) ou, em qualquer app, para um módulo importado pelo link nesta máquina. Nada além disso.
+ */
+export const moduloUsavel = (appTemModulos: boolean, importadoAqui: boolean): boolean => appTemModulos || importadoAqui;
+
 const shq = (s: string): string => `'${s.replace(/'/g, "'\\''")}'`;
 /** Grava ~/.local/share/meu-bot/modulos/<id>/origem.json (url, commit, em, origem "link"). ERA=1: já havia (atualização). */
 export function origemSh(id: string, o: { url: string; commit: string; em: string }): string {

@@ -232,6 +232,9 @@ function localizar(host: string, id: string, lic: LicenseView | null, todos = fa
 /** Os módulos importados ainda não lidos nesta sessão são lidos antes de procurar (a ação pode vir antes da lista). */
 async function localizarLendo(host: string, id: string, lic: LicenseView | null, todos = false): Promise<ReturnType<typeof localizar>> {
   if (!importados.has(host)) await lerImportados(host).catch(() => undefined);
+  // A cópia de um commit é deste Mac, compartilhada pelas máquinas; se outra máquina a removeu, baixa de novo aqui.
+  const o = importados.get(host)?.get(id);
+  if (o !== undefined && !copiaExiste(o.url, o.commit)) await garantirRepo(o.url, o.commit);
   return localizar(host, id, lic, todos);
 }
 

@@ -185,3 +185,9 @@ test("git: clone raso e ida a um commit fixado (os mesmos argumentos que o app u
   assert.match(g(raiz, ...c.dataArgs(dst)), /^\d{4}-\d{2}-\d{2}T/);
   assert.throws(() => c.buscarCommitArgs(dst, "--upload-pack=x"));
 });
+
+test("moduloUsavel: sem produto de módulos, os canais só valem para o módulo importado pelo link nesta máquina", () => {
+  assert.equal(c.moduloUsavel(true, false), true, "app com produto: como sempre");
+  assert.equal(c.moduloUsavel(false, true), true, "app sem produto: o importado vale");
+  assert.equal(c.moduloUsavel(false, false), false, "app sem produto: nenhum outro id");
+});
