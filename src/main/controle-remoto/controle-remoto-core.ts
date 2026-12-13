@@ -1,5 +1,5 @@
 /**
- * Controle remoto (MCP), parte pura: o catálogo de ferramentas que o app oferece a um cliente MCP deste Mac
+ * Controle remoto (MCP), parte pura: o catálogo de ferramentas que o app oferece a um cliente MCP deste computador
  * (Claude Code, Cursor…), o roteador que diz para onde cada ferramenta vai (socket do terminal, que também tem as
  * rotas do app, ou socket do Navegador), a conferência de um pedido HTTP (só POST /mcp, loopback, Bearer) e o
  * JSON-RPC do MCP (initialize, ping, tools/list, tools/call). Servidor sem sessão, resposta JSON pura, token de 32
@@ -161,12 +161,12 @@ export function roteador(nome: string, args: Record<string, unknown>): Destino {
 /** Quem está pedindo, como o app mostra ("✳️ Cursor (MCP) · digitou"): o cliente diz o nome em `X-Meu-Bot-Cliente`. */
 export function donoDe(cliente: string | string[] | undefined): { id: string; rotulo: string; origem: "claude-code" } {
   const c = (Array.isArray(cliente) ? cliente[0] ?? "" : cliente ?? "").replace(/[^\w .-]/g, "").trim().slice(0, 30);
-  return c === "" ? { id: "mcp:cliente", rotulo: "Cliente MCP (Mac)", origem: "claude-code" } : { id: `mcp:${c.toLowerCase().replace(/\s+/g, "-")}`, rotulo: `${c} (MCP)`, origem: "claude-code" };
+  return c === "" ? { id: "mcp:cliente", rotulo: "Cliente MCP (este computador)", origem: "claude-code" } : { id: `mcp:${c.toLowerCase().replace(/\s+/g, "-")}`, rotulo: `${c} (MCP)`, origem: "claude-code" };
 }
 
 export interface PedidoHttp { method?: string | undefined; url?: string | undefined; headers: Record<string, string | string[] | undefined> }
 /**
- * O pedido pode entrar? Só `POST /mcp`, de um cliente deste Mac (Host e Origin no loopback), com o token. Nunca
+ * O pedido pode entrar? Só `POST /mcp`, de um cliente deste computador (Host e Origin no loopback), com o token. Nunca
  * responde CORS (nem a OPTIONS): uma página no navegador não tem como falar com o servidor, e é assim que deve ser.
  */
 export function pedidoOk(req: PedidoHttp, porta: number, token: string): { ok: true } | { ok: false; status: number; erro: string } {
@@ -216,6 +216,8 @@ export function entradaDoControle(req: PedidoHttp, porta: number, c: { ligado: b
   const p = pedidoOk(req, porta, c.token);
   return p.ok ? { tipo: "pessoa" } : { tipo: "recusa", status: p.status, erro: p.erro };
 }
+/** Depois do suporte o servidor fica de pé? Só onde subiria sozinho: a pessoa ligou o controle externo e o app o tem. */
+export const ficaDepoisDoSuporte = (ligado: boolean, temControle: boolean): boolean => ligado && temControle;
 /** Quem dá suporte, como o app mostra no selo ("Suporte · clicou"). */
 export const DONO_SUPORTE = { id: "mcp:suporte", rotulo: "Suporte", origem: "claude-code" as const };
 
@@ -243,7 +245,7 @@ export async function responderJsonRpc(raw: unknown, chamar: Chamar, info: Servi
   const params = (m.params !== null && typeof m.params === "object" ? m.params : {}) as Record<string, unknown>;
   switch (method) {
     case "initialize":
-      return resposta(id, { protocolVersion: negociarVersao(params["protocolVersion"]), capabilities: { tools: {} }, serverInfo: { name: info.nome, version: info.versao }, instructions: `Controle do ${info.nome} neste Mac: o que você faz aparece na hora na tela da pessoa, com o seu nome. Antes de agir, anuncie com 'nota'.` });
+      return resposta(id, { protocolVersion: negociarVersao(params["protocolVersion"]), capabilities: { tools: {} }, serverInfo: { name: info.nome, version: info.versao }, instructions: `Controle do ${info.nome} neste computador: o que você faz aparece na hora na tela da pessoa, com o seu nome. Antes de agir, anuncie com 'nota'.` });
     case "ping": return resposta(id, {});
     case "tools/list": return resposta(id, { tools: ferramentasVisiveis(info.execucao) });
     case "tools/call": {
@@ -302,7 +304,7 @@ export const deeplinkCursor = (nome: string, porta: number, token: string): stri
 export type EstadoClienteMcp = "ausente" | "instalado" | "desatualizado" | "ilegivel";
 /**
  * A entrada aponta para este app agora, como o botão a grava? url, chave e o `X-Meu-Bot-Cliente` (sem ele o selo do app
- * sai "Cliente MCP (Mac)": a entrada do comando antigo, sem o cabeçalho, conta como desatualizada e Atualizar a regrava).
+ * sai "Cliente MCP (este computador)": a entrada do comando antigo, sem o cabeçalho, conta como desatualizada e Atualizar a regrava).
  */
 function entradaAtual(e: unknown, porta: number, token: string, cliente: ClienteMcp): boolean {
   if (!objeto(e) || token === "") return false;

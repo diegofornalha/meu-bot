@@ -1,5 +1,5 @@
 /**
- * Configurações › Controle externo (MCP): a seção que liga o servidor MCP do app para um cliente deste Mac (Claude
+ * Configurações › Controle externo (MCP): a seção que liga o servidor MCP do app para um cliente deste computador (Claude
  * Code, Cursor). Tudo vale na hora (sem Salvar): ligar gera a chave na primeira vez e desligar a mantém; "Gerar
  * outra" e trocar a porta reiniciam o servidor; o interruptor de execução libera terminal_digitar e nav_js. A visão
  * vem do main (ControleRemotoView) e chega também por `controle-remoto:changed` quando outra janela mexe.

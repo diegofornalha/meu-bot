@@ -1,10 +1,10 @@
 /**
- * Controle externo (MCP): o botão Instalar. Registra este app no cliente MCP deste Mac sem a pessoa colar nada no
+ * Controle externo (MCP): o botão Instalar. Registra este app no cliente MCP deste computador sem a pessoa colar nada no
  * terminal (o desenho do "Install" do Perssua, lido com o REA): no Claude Code roda o próprio CLI
  * (`claude mcp add-json --scope user`), que é o dono do `~/.claude.json`; no Cursor abre o deeplink de instalação e a
  * pessoa confirma lá (o app nunca escreve o mcp.json do Cursor). O estado de cada cliente vem da leitura das configs
  * (`estadoCliente`, puro): trocar a chave ou a porta aparece como "desatualizado". O comando para copiar continua
- * como plano B quando o `claude` não está neste Mac.
+ * como plano B quando o `claude` não está neste computador (ou o app não sabe rodá-lo: cli-core.ts).
  */
 import { shell } from "electron";
 import os from "node:os";

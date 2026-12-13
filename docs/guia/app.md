@@ -61,7 +61,8 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
 
   **Fora do alcance, de propósito ou por limite**: a tela do Computador (é imagem transmitida: só `print_janela`); a
   janela "Salvar como" e os avisos nativos do sistema; o seletor de máquinas e as janelas menores (entrada rápida,
-  produtos), que não são janela de máquina; o menu da barra do macOS; e o Windows, que não tem controle externo.
+  produtos), que não são janela de máquina; e o menu da barra do macOS. No Windows o controle externo existe desde a
+  1.11.0, com as mesmas ferramentas menos as do Navegador (`nav_*`), que lá respondem "ainda não existe no Windows".
 - **Configuração** (`settings.json`: `mcpLigado`, `mcpExecucao`, `mcpPorta` null = padrão da variante, `mcpToken`) e
   porta por produto (`Produto.portaMcp`: 7830 meu-bot, 7831 staging, 7833 admin, 7834 admin-mac, 7835 inspector-staging;
   fora da 7822 do Rambox). IPC `controle-remoto:status|ligar|execucao|porta|regenerar` (shared);
@@ -450,9 +451,21 @@ monta o instalador (`scripts/instalador-win.mjs`, NSIS por usuário, sem pedir a
 chave Ed25519. O asset é `<app>-<versão>-x64-setup.exe` mais o `.sig`; se essa etapa falhar, a release inteira não sai.
 À mão: `npm run dist:staging-win`.
 
-No Windows o app é cliente de máquinas por SSH: `capsFor` desliga as oito capacidades que só existem no macOS
+No Windows o app é cliente de máquinas por SSH: `capsFor` desliga as capacidades que nasceram só no macOS
 (`CAPS_DE_PLATAFORMA`: o host local, o terminal local, os atalhos na mesa, o agente no Navegador, o controle remoto, o
-painel Computador, os semáforos na barra e a tecla ⌘) e o túnel não usa conexão compartilhada (`ssh-opcoes-core.ts`).
+painel Computador, os semáforos na barra e a tecla ⌘), menos as que já foram portadas (`CAPS_JA_NO_WINDOWS`), e o
+túnel não usa conexão compartilhada (`ssh-opcoes-core.ts`). Portar uma é pôr o nome nessa lista, com a prova, no mesmo PR.
+
+**Controle externo (MCP) no Windows** (`controleRemoto`, a primeira portada, 1.11.0): o servidor é o mesmo do macOS e
+atende as ferramentas no próprio processo (`term-api.ts › atenderNoApp`); o socket Unix do controle local
+(`startTermApi`) não sobe lá. O botão Instalar acha o `claude.exe` do instalador nativo ou o `claude.cmd` do npm e o
+roda sem shell, pelo alvo do atalho (`src/main/claude-code/cli-core.ts`); sem isso fica o "Copiar comando", para o
+PowerShell. Quem já tinha o app no Windows recebe o controle externo **desligado**: toda instalação nova já gravava
+`mcpLigado: true` sem a seção existir lá, então na primeira abertura o `settings.ts` desliga uma vez (arquivo sem a
+marca `mcpRevisto`, `desligaControleDeAntes`). Instalação nova nasce ligada, como no macOS. Depois de um "Permitir
+suporte", o servidor só continua de pé se a pessoa tem o controle externo ligado (`ficaDepoisDoSuporte`). A prova no
+runner é a do modo `-f suporte=true`, que depois do suporte liga e desliga o controle da pessoa e confere que a chave
+dela entra e deixa de entrar.
 
 **Este Windows** (`caps.hostWsl`, `CAPS_SO_WINDOWS`, só no Windows e nos apps que instalam o backend): o equivalente
 do "Este Mac". O app prepara uma distro WSL própria e a alcança por SSH em `127.0.0.1`, como uma máquina Linux

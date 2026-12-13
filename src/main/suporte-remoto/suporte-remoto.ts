@@ -13,9 +13,10 @@
 import { dialog, type BrowserWindow } from "electron";
 import http from "node:http";
 import { broadcast } from "../app/windows";
-import { produto } from "../app/variant";
+import { getControleRemoto, setControleRemoto } from "../app/settings";
+import { caps, produto } from "../app/variant";
 import { log, onReverseState, setReverseWanted } from "../maquina/tunnel";
-import { abrirParaSuporte, fecharParaSuporte } from "../controle-remoto/controle-remoto";
+import { abrirParaSuporte, estadoControleRemoto, fecharParaSuporte, reiniciarControleRemoto } from "../controle-remoto/controle-remoto";
 import { ROTA_SUPORTE_VIVO, gerarToken } from "../controle-remoto/controle-remoto-core";
 import { suporteRemotoNaConta } from "../conta/conta";
 import { marcarSuporte } from "./suporte-estado";
@@ -151,6 +152,43 @@ export function encerrarSuporteRemoto(): void {
 }
 
 /**
+ * A outra entrada do mesmo servidor, a da pessoa (Configurações › Controle externo), provada na mesma rodada: onde o
+ * app tem o controle externo, ligado ele atende a chave dela (com o Host desta porta) e desligado a recusa. O que
+ * estava gravado volta ao fim. Onde o app não o tem, nada a provar.
+ */
+async function provaDoControleDaPessoa(passo: (l: string) => void): Promise<void> {
+  if (!caps().controleRemoto) { passo("controle externo da pessoa: este app não tem"); return; }
+  const antes = getControleRemoto();
+  const pedir = (porta: number, bearer: string): Promise<{ status: number; nomes: string[] }> => new Promise((resolve) => {
+    const dados = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    const r = http.request({ host: "127.0.0.1", port: porta, path: "/mcp", method: "POST", agent: false, timeout: 30_000, headers: { host: `127.0.0.1:${porta}`, "content-type": "application/json", "content-length": Buffer.byteLength(dados), authorization: `Bearer ${bearer}` } }, (res) => {
+      const cs: Buffer[] = []; res.on("data", (c: Buffer) => cs.push(c));
+      res.on("end", () => { let nomes: string[] = []; try { nomes = ((JSON.parse(Buffer.concat(cs).toString("utf8")) as { result?: { tools?: { name: string }[] } }).result?.tools ?? []).map((t) => t.name); } catch { nomes = []; } resolve({ status: res.statusCode ?? 0, nomes }); });
+    });
+    r.on("error", () => resolve({ status: 0, nomes: [] }));
+    r.on("timeout", () => r.destroy(new Error("sem resposta em 30 s")));
+    r.end(dados);
+  });
+  try {
+    setControleRemoto({ ligado: true });
+    await reiniciarControleRemoto();
+    const estado = estadoControleRemoto();
+    if (!estado.rodando) throw new Error(`controle externo da pessoa não subiu: ${estado.erro ?? "sem motivo"}`);
+    const ligado = await pedir(estado.porta, estado.token);
+    if (ligado.status !== 200 || !ligado.nomes.includes("app")) throw new Error(`controle externo da pessoa, ligado: HTTP ${ligado.status}, ${ligado.nomes.length} ferramentas`);
+    passo(`controle externo da pessoa, ligado: ${ligado.nomes.length} ferramentas em 127.0.0.1:${estado.porta}`);
+    setControleRemoto({ ligado: false });
+    await reiniciarControleRemoto();
+    const desligado = await pedir(estado.porta, estado.token);
+    if (desligado.status === 200) throw new Error("controle externo da pessoa, desligado: ainda atende a chave");
+    passo(`controle externo da pessoa, desligado: ${desligado.status === 0 ? "a porta fechou" : `recusado (HTTP ${desligado.status})`}`);
+  } finally {
+    setControleRemoto({ ligado: antes.ligado });
+    await reiniciarControleRemoto().catch(() => undefined);
+  }
+}
+
+/**
  * A prova da fumaça (MEU_BOT_FUMACA_SUPORTE=1), no app instalado: abre o controle do app para um token de suporte e
  * fala com ele como quem dá suporte falaria do outro lado do `-R` (Host com outra porta). Confere: as ferramentas do
  * suporte aparecem (as de execução também); log, diagnóstico e ponte respondem pelas rotas no próprio processo (no
@@ -218,6 +256,7 @@ export async function provaDoSuporte(): Promise<{ ok: boolean; estado: string; a
     const depois = await pedir({ jsonrpc: "2.0", id: 5, method: "tools/list" }, token);
     if (depois.status !== 0 && !recusa(depois.status)) throw new Error(`depois de desligar: HTTP ${depois.status}`);
     passo(`desligado: ${depois.status === 0 ? "a porta fechou" : "o token não vale mais"}`);
+    await provaDoControleDaPessoa(passo);
     return { ok: true, estado: "pronto", alias: "suporte", erro: null, log, ms: Date.now() - t0 };
   } catch (e) {
     marcarSuporte(false); fecharParaSuporte();

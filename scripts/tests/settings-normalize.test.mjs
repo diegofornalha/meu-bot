@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { normalizeSettings, defaultSettings, ehDeAntesDaVistaSimples } = createRequire(import.meta.url)("../../dist/main/app/settings-normalize.js");
+const { normalizeSettings, defaultSettings, ehDeAntesDaVistaSimples, desligaControleDeAntes } = createRequire(import.meta.url)("../../dist/main/app/settings-normalize.js");
 
 test("arquivo v2 migra sshHost para lastHost e descarta sshHost", () => {
   const s = normalizeSettings({ version: 1, sshHost: "colima", backendModel: "rene-dm", backendPort: 8080 });
@@ -163,4 +163,21 @@ test("recursos avançados: arquivo de antes da chave é de quem já usava o app 
   assert.equal(ehDeAntesDaVistaSimples({ recursosAvancados: true }), false);
   // Arquivo que não é um objeto cai nos padrões (vista simples), não na regra de usuário antigo.
   for (const lixo of [null, undefined, "x", 3, []]) assert.equal(ehDeAntesDaVistaSimples(lixo), false);
+});
+
+test("controle externo no Windows: arquivo de antes dele existir lá desliga uma vez; no Mac e em arquivo já marcado, fica como está", () => {
+  // Instalação do Windows de antes da 1.11.0: gravou mcpLigado: true sem a pessoa nunca ter visto o interruptor.
+  const antigo = { version: 1, mcpLigado: true, mcpToken: "a".repeat(64) };
+  assert.equal(desligaControleDeAntes(antigo, "win32"), true);
+  assert.equal(desligaControleDeAntes({}, "win32"), true);
+  // No Mac a escolha sempre foi da pessoa.
+  assert.equal(desligaControleDeAntes(antigo, "darwin"), false);
+  assert.equal(desligaControleDeAntes(antigo, "linux"), false);
+  // O que o app grava traz a marca (ligado ou não): a segunda abertura não desliga de novo.
+  for (const gravado of [normalizeSettings(antigo), defaultSettings(), { ...defaultSettings(), mcpLigado: true }]) {
+    assert.equal(gravado.mcpRevisto, true);
+    assert.equal(desligaControleDeAntes(JSON.parse(JSON.stringify(gravado)), "win32"), false);
+  }
+  assert.equal(normalizeSettings(antigo).mcpLigado, true, "normalizar não desliga: quem decide é o settings.ts, uma vez");
+  for (const lixo of [null, undefined, "x", 3, []]) assert.equal(desligaControleDeAntes(lixo, "win32"), false);
 });

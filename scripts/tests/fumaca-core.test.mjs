@@ -94,15 +94,15 @@ test("conferir: capacidade ligada no app sem estar no contrato não passa (e a d
   assert.match(conferirFumaca(montarRelatorio(base({ caps: { ...semChat, inventada: true } })), ESPERADO, capsFor).join("\n"), /"chat": o app diz \(ausente\)[^\n]*\n[^\n]*"inventada": o app diz true, o contrato \(capsFor\) diz \(ausente\)/);
 });
 
-test("conferir: no Windows de hoje, nenhuma capacidade de plataforma está ligada (religar uma muda este teste e a prova)", () => {
+test("conferir: no Windows de hoje, a única capacidade de plataforma ligada é o controle externo (religar outra muda este teste e a prova)", () => {
   const caps = capsFor("client-staging", "1.3.0", "win32");
-  assert.deepEqual(CAPS_DE_PLATAFORMA.filter((k) => caps[k] === true), []);
+  assert.deepEqual(CAPS_DE_PLATAFORMA.filter((k) => caps[k] === true), ["controleRemoto"]);
 });
 
-test("conferir: no Windows, a única de plataforma ligada é o Este Windows (hostWsl)", () => {
+test("conferir: das que só existem no Windows, a ligada é o Este Windows (hostWsl); o resumo lista as duas ligadas", () => {
   const caps = capsFor("client-staging", "1.3.0", "win32");
   assert.deepEqual(CAPS_SO_WINDOWS.filter((k) => caps[k] === true), ["hostWsl"]);
-  assert.match(resumoDaFumaca(montarRelatorio(base()), [], [...CAPS_DE_PLATAFORMA, ...CAPS_SO_WINDOWS]), /ligadas \| `hostWsl`/);
+  assert.match(resumoDaFumaca(montarRelatorio(base()), [], [...CAPS_DE_PLATAFORMA, ...CAPS_SO_WINDOWS]), /ligadas \| `controleRemoto`, `hostWsl` \|/);
 });
 
 const WSL_OK = { ok: true, estado: "pronto", alias: "meu-bot-staging-wsl", erro: null, log: ["✓ meu-bot-staging-wsl responde por SSH"], ms: 240_000 };
@@ -140,7 +140,8 @@ test("resumo: diz se passou, a versão, a janela e as capacidades de plataforma"
   assert.match(ok, /Fumaça do app: passou/);
   assert.match(ok, /`1\.3\.0`/);
   assert.match(ok, /carregou: `picker\.html`/);
-  assert.match(ok, /ligadas \| nenhuma/);
+  assert.match(ok, /ligadas \| `controleRemoto` \|/);
+  assert.match(resumoDaFumaca(montarRelatorio(base({ caps: { ...capsFor("client-staging", "1.3.0", "win32"), controleRemoto: false } })), [], CAPS_DE_PLATAFORMA), /ligadas \| nenhuma/);
   assert.match(resumoDaFumaca(r, ["versão: x"], CAPS_DE_PLATAFORMA), /FALHOU[\s\S]*- versão: x/);
   assert.match(resumoDaFumaca(null, ["o app não gravou o relatório"]), /FALHOU/);
 });
