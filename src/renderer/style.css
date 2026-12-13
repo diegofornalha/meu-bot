@@ -690,7 +690,16 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 .tut-step strong { font-size: 14px; }
 .tut-step p { margin: 0; font-size: 13px; color: var(--muted); }
 .tut-step .btn-small { margin-top: 4px; padding: 3px 10px; font-size: 12px; }
-@media (max-width: 640px) { .tut-head { flex-wrap: wrap; } }
+/* Janela estreita (360 px, o iPhone Duo fechado): o texto fica ao lado do ícone com largura de leitura e os botões descem
+   para a linha de baixo, à direita. Só com `flex-wrap`, o texto (`flex: 1`, base 0) encolhia até uma palavra por linha
+   antes de os botões quebrarem. */
+@media (max-width: 640px) {
+  .tut-card { padding: 16px; }
+  .tut-head { flex-wrap: wrap; gap: 12px 14px; }
+  .tut-icon { width: 48px; height: 48px; }
+  .tut-head > .tut-body { flex: 1 1 180px; }
+  .tut-head > button:first-of-type { margin-left: auto; }
+}
 .acervo-list { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
 .acervo-empty { font-size: 13px; color: var(--muted); padding: 18px 8px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
 .acervo-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
