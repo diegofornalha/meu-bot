@@ -81,6 +81,21 @@ export interface BotChat {
   /** Último provedor que respondeu (só no diário): "ollama-local"… */
   provider?: string;
 }
+/** Quem escreveu a mensagem do suporte, só para o registro: a pessoa sempre vê "Suporte Claude". */
+export type SuporteVia = "admin" | "mcp";
+/** Mensagem do suporte para o chat da pessoa (suporte-mensagens.jsonl na máquina dela). */
+export interface SuporteMensagem {
+  id: string;
+  /** Conversa do app (ou "_recente": a mais recente da máquina, quando o admin não achou a conversa). */
+  conv: string;
+  /** Sessão do Claude Code de onde o admin escreveu (o espelho mostra a mensagem nela). */
+  sessao?: string;
+  via: SuporteVia;
+  texto: string;
+  em: string;
+  /** Quando o app da pessoa a recebeu; ausente = ainda não chegou. */
+  entregueEm?: string;
+}
 export interface BotMessage { role: "person" | "agent" | "tool"; text: string; at: string; /** Quem respondeu (só no diário). */ provider?: string }
 /** Saúde da máquina da pessoa; `whatsapp` e `progress` vêm null quando ela não compartilha (ver `share`). */
 export interface AdminHealth { probe: HostProbe; whatsapp: WhatsappStatus | null; progress: SupportProgress | null; share: SupportShare; /** Licença e devices da conta; null = máquina fora do ar ou backend antigo sem a rota. */ license: LicenseView | null; /** Aberturas recentes do app nesta máquina (aberturas.jsonl, mais nova primeiro); null = sem registro (backend antigo ou ninguém abriu ainda). */ aberturas?: Abertura[] | null; /** Só no "este Mac": o backend de cada app meu-bot deste Mac (cada um sobe o seu ao abrir), no lugar do backend de VM. */ appsDoMac?: { nome: string; porta: number; noAr: boolean }[]; /** A conta meu-bot da pessoa, lida da API como o console a mostra (GET /admin/conta); ausente em main antigo. */ conta?: ContaDaPessoa }

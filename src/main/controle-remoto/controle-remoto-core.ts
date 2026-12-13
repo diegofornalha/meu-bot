@@ -97,6 +97,9 @@ export const FERRAMENTAS: readonly Ferramenta[] = [
   { name: "nav_js", description: "Roda JavaScript na página e devolve o resultado (até 8000 caracteres).", inputSchema: S({ ...MAQ, ...ABA, codigo: { type: "string" } }, ["codigo"]), annotations: DESTRUCTIVE },
   { name: "nav_fechar", description: "Fecha uma aba deste cliente.", inputSchema: S({ ...MAQ, ...ABA }), annotations: DESTRUCTIVE },
   { name: "terminal_fechar", description: "Encerra um terminal que você abriu (a aba some, como no × dela).", inputSchema: S({ id: { type: "string" } }, ["id"]), annotations: DESTRUCTIVE },
+  // Só no meu-bot-admin: responder na conversa de uma pessoa como "Suporte Claude" (aparece no chat dela, sem acionar o agente).
+  { name: "suporte_mensagens", description: "meu-bot-admin: as mensagens do Suporte Claude numa conversa de uma pessoa (o espelho), com o estado de entrega (entregueEm ausente = o app dela ainda não abriu). maquina = o alias de suporte (suporte-…), conversa = o id da sessão do espelho (o .jsonl).", inputSchema: S({ maquina: { type: "string", description: "alias de suporte da pessoa (ex.: suporte-meu-box-c1-5b41)" }, conversa: { type: "string", description: "id da conversa no espelho (sessão do Claude Code)" } }, ["maquina", "conversa"]), annotations: READ },
+  { name: "suporte_enviar", description: "meu-bot-admin: manda uma mensagem do Suporte Claude para o chat da pessoa, na conversa do espelho. Ela vê \"Suporte Claude\" no app (quando abrir), o agente dela não responde e só fica sabendo no próximo turno. Fica no registro de auditoria. Mostre o texto ao admin e só mande depois que ele aprovar.", inputSchema: S({ maquina: { type: "string", description: "alias de suporte da pessoa (ex.: suporte-meu-box-c1-5b41)" }, conversa: { type: "string", description: "id da conversa no espelho (sessão do Claude Code)" }, texto: { type: "string" } }, ["maquina", "conversa", "texto"]), annotations: DESTRUCTIVE },
   { name: "nota", description: "Escreve uma linha na faixa de depuração do app (\"vou pedir ao agente para…\"): a pessoa acompanha de fora o que você vai fazer. Só aparece com o modo de depuração ligado: a resposta traz visivel=false quando ninguém viu (ligue com depuracao on=true).", inputSchema: S({ texto: { type: "string" } }, ["texto"]), annotations: WRITE },
   { name: "depuracao", description: "Liga (on=true), desliga (on=false) ou volta ao padrão da variante (on=null) o modo de depuração do app; sem on, só consulta.", inputSchema: S({ on: { type: ["boolean", "null"] } }), annotations: WRITE },
 ];
@@ -107,7 +110,7 @@ export const ferramenta = (nome: string): Ferramenta | undefined => FERRAMENTAS.
  * o equivalente fora do build de produção; aqui ficam atrás de um interruptor próprio, desligado por padrão. Sem ele,
  * nem aparecem em tools/list (`ferramentasDoApp`).
  */
-export const FERRAMENTAS_EXECUCAO: readonly string[] = ["terminal_digitar", "nav_js", "ui_clicar", "ui_digitar", "ui_tecla", "comando_rodar", "conversa_enviar", "menu_escolher"];
+export const FERRAMENTAS_EXECUCAO: readonly string[] = ["terminal_digitar", "nav_js", "ui_clicar", "ui_digitar", "ui_tecla", "comando_rodar", "conversa_enviar", "menu_escolher", "suporte_enviar"];
 
 /* ---------- A lista segue o app: a ficha (páginas, máquina fixa), o produto e a plataforma ---------- */
 /**
@@ -115,7 +118,7 @@ export const FERRAMENTAS_EXECUCAO: readonly string[] = ["terminal_digitar", "nav
  * (`semPaginas`, `maquinaFixa`, `paginaUnica`, `ponteLocal`) e a plataforma. Nada aqui cita um app pelo nome: o app
  * enxuto sai enxuto porque a ficha dele diz o que ele não tem.
  */
-export type CapsDoControle = Pick<Capabilities, "chat" | "navegador" | "agenteNavegador" | "telaComputador" | "inspector" | "extensao" | "modulos" | "addons" | "install" | "paginaUnica" | "semPaginas" | "soEsteMac" | "maquinaFixa" | "ponteLocal" | "teclaCmd">;
+export type CapsDoControle = Pick<Capabilities, "chat" | "navegador" | "agenteNavegador" | "telaComputador" | "inspector" | "extensao" | "modulos" | "addons" | "install" | "paginaUnica" | "semPaginas" | "soEsteMac" | "maquinaFixa" | "ponteLocal" | "teclaCmd" | "supportAdmin">;
 /** Quem pergunta e em que app: `execucao` = as ferramentas de execução valem; `suporte` = sessão do "Permitir suporte"; `windows` = o app roda no Windows. */
 export interface AppDoControle { caps: CapsDoControle; execucao: boolean; suporte: boolean; windows: boolean }
 
@@ -170,6 +173,7 @@ export function motivoDaFalta(nome: string, app: AppDoControle): string | null {
     if (!c.chat) return "este app não tem conversas";
     return nome === "conversa_enviar" && umaPaginaSo(c) ? "este app é de uma página só: não abre conversa" : null;
   }
+  if (nome === "suporte_enviar" || nome === "suporte_mensagens") return c.supportAdmin ? null : "só o meu-bot-admin fala como Suporte Claude";
   if (nome === "pagina_abrir") return paginasDoControle(c).length === 0 ? "este app não tem páginas para abrir" : null;
   if (nome === "tela_print") return app.suporte ? null : "a tela inteira só existe com o \"Permitir suporte\" ligado pela pessoa";
   if (nome === "ponte_estado") return c.ponteLocal ? null : "este app não tem o \"Este computador\"";
@@ -237,7 +241,7 @@ export type Destino =
   | { alvo: "navegador"; rota: string; corpo?: Record<string, unknown>; maquina?: string };
 const NAV_ROTAS: Record<string, string> = { nav_abas: "abas", nav_abrir: "abrir", nav_ler: "ler", nav_clicar: "clicar", nav_digitar: "digitar", nav_tecla: "tecla", nav_print: "print", nav_recarregar: "recarregar", nav_voltar: "voltar", nav_js: "js", nav_fechar: "fechar" };
 /** As rotas do app no term.sock (as mesmas que o scripts/app-mcp.mjs usa). */
-const APP_ROTAS: Record<string, string> = { app: "app", uso: "uso", janela_abrir: "janela", pagina_abrir: "pagina", tema: "tema", print_janela: "print", ui_ler: "ui/ler", ui_clicar: "ui/clicar", ui_digitar: "ui/digitar", ui_tecla: "ui/tecla", ui_gravacao: "ui/gravacao", erros_ler: "erros", log_ler: "log", comando_listar: "comandos", comando_rodar: "comando", conversa_enviar: "conversa/enviar", estado: "estado", conversas_listar: "conversas", conversa_ler: "conversa/ler", menu_ler: "menu", menu_escolher: "menu/escolher", conversa_exportar: "conversa/exportar", tela_print: "tela", ponte_estado: "ponte", diagnostico: "diagnostico" };
+const APP_ROTAS: Record<string, string> = { app: "app", uso: "uso", janela_abrir: "janela", pagina_abrir: "pagina", tema: "tema", print_janela: "print", ui_ler: "ui/ler", ui_clicar: "ui/clicar", ui_digitar: "ui/digitar", ui_tecla: "ui/tecla", ui_gravacao: "ui/gravacao", erros_ler: "erros", log_ler: "log", comando_listar: "comandos", comando_rodar: "comando", conversa_enviar: "conversa/enviar", estado: "estado", conversas_listar: "conversas", conversa_ler: "conversa/ler", menu_ler: "menu", menu_escolher: "menu/escolher", conversa_exportar: "conversa/exportar", tela_print: "tela", ponte_estado: "ponte", diagnostico: "diagnostico", suporte_mensagens: "suporte/mensagens", suporte_enviar: "suporte/enviar" };
 export function roteador(nome: string, args: Record<string, unknown>): Destino {
   const { maquina, ...resto } = args;
   const maq = typeof maquina === "string" && maquina !== "" ? maquina : undefined;

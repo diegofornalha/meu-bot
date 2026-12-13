@@ -5,7 +5,7 @@
  * dela estar aberto. Mesmo desenho das bolhas do WhatsApp (classes wa-*).
  */
 import { ID_INFO_TEXT, ID_INFO_TITLE, infoBalloon } from "../lib/info-balloon.js";
-import type { BotChat, BotMessage, MeuBotApi } from "../../shared/ipc";
+import type { BotChat, BotMessage, MeuBotApi, SuporteMensagem } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
@@ -20,7 +20,7 @@ export interface BotMirrorDeps {
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
   activePage(): PageTab | null;
-  api: Pick<MeuBotApi, "adminBotChats" | "adminBotThread" | "adminBotDelete" | "showBotMenu">;
+  api: Pick<MeuBotApi, "adminBotChats" | "adminBotThread" | "adminBotDelete" | "showBotMenu" | "adminSuporteMensagens" | "adminSuporteEnviar">;
   /** Apelido da máquina da janela (entra na referência). */
   machine(): string;
   /** Copia o texto e avisa de leve na lateral. */
@@ -36,7 +36,15 @@ export interface BotMirror {
   paintList(container: HTMLElement, query: string): void;
   refresh(): Promise<void>;
 }
-interface ChatPage { page: PageTab; chat: BotChat; msgs: BotMessage[]; err: string | null; loaded: boolean; timer: number | null; inflight: Promise<void> | null; /** Veio do cache; a leitura real ainda não chegou. */ stale?: boolean }
+interface ChatPage {
+  page: PageTab; chat: BotChat; msgs: BotMessage[]; err: string | null; loaded: boolean; timer: number | null; inflight: Promise<void> | null; /** Veio do cache; a leitura real ainda não chegou. */ stale?: boolean;
+  /** Mensagens do Suporte Claude nesta conversa (caixa na máquina dela), com o estado de entrega. */
+  sup: SuporteMensagem[];
+  /** Cabeçalho e mensagens (redesenhados a cada leitura); o campo de resposta fica fora, para não perder o que se digita. */
+  body: HTMLElement;
+}
+/** Rótulo que a pessoa vê, venha do admin ou do Claude. */
+const SUPORTE_ROTULO = "Suporte Claude";
 
 const hhmm = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
 
@@ -79,12 +87,63 @@ export function mountBotMirror(deps: BotMirrorDeps): BotMirror {
     return b;
   }
 
+  function suporteBubble(m: SuporteMensagem): HTMLElement {
+    const b = el("div", "msg wa-msg wa-out wa-suporte");
+    const body = el("div", "wa-body"); body.textContent = m.texto;
+    const estado = m.entregueEm !== undefined ? `entregue ${hhmm(m.entregueEm)}` : "aguardando o app dela abrir";
+    b.append(body, el("span", "wa-time", `${SUPORTE_ROTULO}${m.via === "mcp" ? " (pelo Claude)" : ""} · ${hhmm(m.em)} · ${estado}`));
+    return b;
+  }
+  /** Conversa e mensagens do suporte numa linha do tempo: cada uma do suporte entra antes da primeira mais nova que ela. */
+  function linhaDoTempo(msgs: readonly BotMessage[], sup: readonly SuporteMensagem[]): HTMLElement[] {
+    const fila = [...sup].sort((a, b) => a.em.localeCompare(b.em));
+    const out: HTMLElement[] = [];
+    for (const m of msgs) {
+      const t = Date.parse(m.at);
+      while (fila.length > 0 && !Number.isNaN(t) && Date.parse(fila[0]!.em) < t) out.push(suporteBubble(fila.shift()!));
+      out.push(bubble(m));
+    }
+    for (const m of fila) out.push(suporteBubble(m));
+    return out;
+  }
+
+  /** Campo "Responder como Suporte Claude" no pé da conversa: vai para o chat dela, sem acionar o agente. */
+  function composer(g: ChatPage): HTMLElement {
+    const form = el("form", "bot-suporte-form");
+    const input = el("textarea", "bot-suporte-input");
+    input.rows = 2; input.maxLength = 4000;
+    input.placeholder = `Responder como ${SUPORTE_ROTULO}: aparece no chat dela, sem acionar o agente`;
+    input.setAttribute("aria-label", `Mensagem do ${SUPORTE_ROTULO}`);
+    const send = el("button", "btn btn-primary btn-small", "Enviar"); send.type = "submit";
+    const status = el("span", "bot-suporte-status hint");
+    status.setAttribute("aria-live", "polite");
+    const enviar = async (): Promise<void> => {
+      const texto = input.value.trim();
+      if (texto === "" || send.disabled) return;
+      send.disabled = true; input.disabled = true; status.textContent = "Enviando…";
+      try {
+        const r = await deps.api.adminSuporteEnviar(g.chat.sessionId, texto);
+        input.value = "";
+        g.sup = [...g.sup, r.mensagem];
+        status.textContent = r.ligada ? "Enviada. Aparece no chat dela quando o app estiver aberto." : "Enviada. Não achei esta conversa no app dela: vai para a conversa mais recente.";
+        render(g);
+      } catch (e) { status.textContent = `Não enviei: ${ipcErrorText(e)}`; }
+      finally { send.disabled = false; input.disabled = false; input.focus(); }
+    };
+    form.addEventListener("submit", (ev) => { ev.preventDefault(); void enviar(); });
+    // Enter envia; Shift+Enter quebra a linha (como no chat do app).
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); void enviar(); } });
+    const row = el("div", "bot-suporte-row"); row.append(input, send);
+    form.append(row, status);
+    return form;
+  }
+
   function render(g: ChatPage): void {
     const panel = g.page.panel;
     const atEnd = panel.dataset["rendered"] !== "1" || panel.scrollHeight - panel.scrollTop - panel.clientHeight < 60;
-    panel.replaceChildren();
+    g.body.replaceChildren();
     const head = el("div", "wa-chat-head");
-    head.append(el("strong", "", g.chat.title), el("span", "wa-chat-num", `${g.chat.replies} resposta${g.chat.replies === 1 ? "" : "s"} · ${shortDate(g.chat.updatedAt)}`), el("span", "wa-chat-hint", g.stale === true ? "atualizando…" : "conversa dela com o meu-bot · somente leitura · atualiza sozinho"));
+    head.append(el("strong", "", g.chat.title), el("span", "wa-chat-num", `${g.chat.replies} resposta${g.chat.replies === 1 ? "" : "s"} · ${shortDate(g.chat.updatedAt)}`), el("span", "wa-chat-hint", g.stale === true ? "atualizando…" : "conversa dela com o meu-bot · atualiza sozinho"));
     // Apagar (travou, ficou lixo): direto, sem confirmar; some da máquina e do app dela e fica no registro que ela vê.
     const del = el("button", "btn btn-ghost btn-small btn-bad", "Apagar esta conversa"); del.type = "button";
     del.addEventListener("click", () => {
@@ -102,9 +161,9 @@ export function mountBotMirror(deps: BotMirrorDeps): BotMirror {
     const list = el("div", "wa-chat-msgs");
     if (!g.loaded) list.append(carregando("Lendo a conversa na máquina…"));
     else if (g.err !== null && g.msgs.length === 0) list.append(el("p", "hint wa-fade", `Não consegui ler a conversa: ${g.err}`));
-    else if (g.msgs.length === 0) list.append(el("p", "hint wa-fade", "Sem mensagens."));
-    else for (const m of g.msgs) list.append(bubble(m));
-    panel.append(head, list);
+    else if (g.msgs.length === 0 && g.sup.length === 0) list.append(el("p", "hint wa-fade", "Sem mensagens."));
+    else list.append(...linhaDoTempo(g.msgs, g.sup));
+    g.body.append(head, list);
     panel.dataset["rendered"] = "1";
     if (atEnd) requestAnimationFrame(() => { panel.scrollTop = panel.scrollHeight; });
   }
@@ -113,8 +172,12 @@ export function mountBotMirror(deps: BotMirrorDeps): BotMirror {
     if (g.inflight !== null) return g.inflight;
     if (g.timer !== null) { clearTimeout(g.timer); g.timer = null; }
     g.inflight = (async () => {
-      try { g.msgs = await deps.api.adminBotThread(g.chat.sessionId); g.err = null; g.stale = false; deps.cache.write(`botThread:${g.chat.sessionId}`, g.msgs.slice(-200)); } catch (e) { g.err = ipcErrorText(e); }
-      finally { g.loaded = true; g.inflight = null; }
+      // As do suporte vêm junto; falha nelas (backend antigo, caixa ilegível) não esconde a conversa.
+      const sup = deps.api.adminSuporteMensagens(g.chat.sessionId).catch(() => null);
+      try {
+        try { g.msgs = await deps.api.adminBotThread(g.chat.sessionId); g.err = null; g.stale = false; deps.cache.write(`botThread:${g.chat.sessionId}`, g.msgs.slice(-200)); } catch (e) { g.err = ipcErrorText(e); }
+        const s = await sup; if (s !== null) g.sup = s;
+      } finally { g.loaded = true; g.inflight = null; }
       if (deps.activePage() === g.page) { g.timer = window.setTimeout(() => { g.timer = null; void refreshThread(g); }, 8_000); render(g); }
     })();
     return g.inflight;
@@ -125,8 +188,10 @@ export function mountBotMirror(deps: BotMirrorDeps): BotMirror {
     let g = pages.get(id);
     if (g === undefined) {
       const panel = el("section", "wa-chat-panel"); panel.hidden = true;
+      const body = el("div", "bot-chat-body");
       deps.panelsEl.append(panel);
-      const created: ChatPage = { page: null as unknown as PageTab, chat, msgs: [], err: null, loaded: false, timer: null, inflight: null };
+      const created: ChatPage = { page: null as unknown as PageTab, chat, msgs: [], err: null, loaded: false, timer: null, inflight: null, sup: [], body };
+      panel.append(body, composer(created));
       const cached = deps.cache.read<BotMessage[]>(`botThread:${chat.sessionId}`);
       if (cached !== null && cached.value.length > 0) { created.msgs = cached.value; created.loaded = true; created.stale = true; }
       created.page = deps.definePage(id, chat.title, panel, () => { render(created); void refreshThread(created); });

@@ -32,6 +32,8 @@
  * · POST /conversas {maquina?}: as conversas da máquina · POST /conversa/ler {id, ultimas?}: as últimas mensagens de uma
  * · POST /comandos {maquina?}: tudo o que a paleta de comandos oferece (ações, conversas, tutoriais), com o id de cada item
  * · POST /comando {id}: roda um deles · POST /conversa/enviar {texto}: manda a mensagem na conversa da frente
+ * · Só no meu-bot-admin: POST /suporte/mensagens {maquina, conversa} e POST /suporte/enviar {maquina, conversa, texto}: as
+ *   mensagens do Suporte Claude numa conversa do espelho e mandar uma nova (vai ao chat da pessoa; fica no registro)
  * · POST /ui/tecla {tecla}. Agir na interface é execução (um clique desconecta o WhatsApp ou sai da conta): o controle
  *   externo só oferece as três com "Executar comandos e código" ligado (FERRAMENTAS_EXECUCAO).
  * Quem pede vem no cabeçalho `X-Meu-Bot-Dono` (o mesmo do Navegador, nav-donos-core.ts) e aparece como selo no
@@ -44,7 +46,7 @@ import { app, BrowserWindow, desktopCapturer, nativeTheme, powerMonitor, screen,
 import type { Theme } from "../../shared/ipc";
 import { controlDir } from "../app/control-dir";
 import { allMainWindows, broadcast, hostOfWindow, lastFocusedWindow, openMainWindow, sendWhenLoaded, windowForHost } from "../app/windows";
-import { setLastHost, settingsView, updateSettings } from "../app/settings";
+import { isValidHost, setLastHost, settingsView, updateSettings } from "../app/settings";
 import { isTheme } from "../app/settings-normalize";
 import { appTitle, caps, produto } from "../app/variant";
 import { hostsDoSeletor, maquinaUnicaDoApp } from "../maquina/so-este-mac-core";
@@ -60,6 +62,7 @@ import { parseDono, type Dono } from "../navegador/nav-donos-core";
 import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR, respostaGravacao } from "./gravacao-scripts";
 import { alvoDeClique, alvoDeDigitacao, apertar, clicarScript, cliqueDireitoScript, codigoDaTecla, comErro, DESMARCAR_SCRIPT, digitarValorScript, focarScript, MARCAR_SCRIPT, readScript, valorOuErro } from "../navegador/nav-scripts";
 import { log } from "../maquina/backend";
+import { adminSuporteEnviar, adminSuporteMensagens } from "../admin/support-admin";
 import { errosDaJanela, lerLog } from "../app/erros-janela";
 import { suporteLigado } from "../suporte-remoto/suporte-estado";
 import { ponteParaDiagnostico } from "../ponte-local/ponte";
@@ -72,7 +75,7 @@ import { estado as estadoDepuracao, evento as eventoDepuracao, modoDepuracao, re
 
 export const termSocketPath = (): string => path.join(controlDir(), "term.sock");
 
-interface Req { id?: unknown; maquina?: unknown; linhas?: unknown; texto?: unknown; enter?: unknown; tecla?: unknown; pagina?: unknown; on?: unknown; tema?: unknown; n?: unknown; seletor?: unknown; marcas?: unknown; desde?: unknown; limite?: unknown; filtro?: unknown; ultimas?: unknown; alvo?: unknown; direito?: unknown; rotulo?: unknown; fechar?: unknown; formato?: unknown }
+interface Req { id?: unknown; maquina?: unknown; linhas?: unknown; texto?: unknown; enter?: unknown; tecla?: unknown; pagina?: unknown; on?: unknown; tema?: unknown; n?: unknown; seletor?: unknown; marcas?: unknown; desde?: unknown; limite?: unknown; filtro?: unknown; ultimas?: unknown; alvo?: unknown; direito?: unknown; rotulo?: unknown; fechar?: unknown; formato?: unknown; conversa?: unknown }
 /** O que a leitura da interface pula: o conteúdo das webviews (Navegador, Inspector, módulos) e dos terminais não é interface do app. */
 const UI_IGNORAR = "webview, .xterm";
 const assentar = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -294,6 +297,16 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
       await naJanela(w, rodarComando(b.id));
       await assentar(300);
       return { ok: true, id: b.id, maquina: hostOfWindow(w) };
+    }
+    case "/suporte/mensagens":
+    case "/suporte/enviar": {
+      if (!caps().supportAdmin) throw new Error("só o meu-bot-admin fala como Suporte Claude");
+      const host = typeof b.maquina === "string" ? b.maquina : "";
+      if (!host.startsWith("suporte-") || !isValidHost(host)) throw new Error("maquina: o alias de suporte da pessoa (suporte-…)");
+      const conversa = typeof b.conversa === "string" ? b.conversa : "";
+      if (route === "/suporte/mensagens") return { maquina: host, conversa, mensagens: await adminSuporteMensagens(host, conversa) };
+      const r = await adminSuporteEnviar(host, conversa, b.texto, "mcp");
+      return { ok: true, maquina: host, ...r, aviso: r.ligada ? "aparece no chat dela quando o app estiver aberto" : "não achei esta conversa no app dela: vai para a conversa mais recente" };
     }
     case "/conversa/enviar": {
       const texto = typeof b.texto === "string" ? b.texto.trim() : "";

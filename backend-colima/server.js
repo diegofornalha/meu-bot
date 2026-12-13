@@ -46,6 +46,7 @@ const { createCrmApi } = require('./crm-api');
 const saudeMaquina = require('./saude-maquina');
 const cotaMod = require('./cota');
 const { faxinar } = require('./faxina');
+const suporteMensagens = require('./suporte-mensagens');
 
 const ROOT = __dirname;
 const ENV = loadEnv(path.join(ROOT, '.env'));
@@ -1057,6 +1058,23 @@ const server = http.createServer(async (req, res) => {
   // (um plugin antigo que ficou instalado) recebe a frase que diz onde ele está.
   if (url.pathname.startsWith('/v1/finance/') || url.pathname === '/v1/finance') return json(res, 409, { error: { code: 'finance_modulo', type: 'invalid_request_error', message: 'o Financeiro desta máquina agora é o módulo Finanças: ligue-o e abra-o pela página Módulos do meu-bot' } });
   if (url.pathname.startsWith('/v1/crm/') || url.pathname === '/v1/crm') { crmApi().handle(req, res, url, papelDe(req)).catch((e) => { log(`crm falhou: ${e.stack || e.message}`); if (!res.headersSent) json(res, 500, { error: { message: e.message, type: 'server_error' } }); }); return; }
+  // Mensagens do suporte para o chat da pessoa (suporte-mensagens.js): o admin acrescenta por SSH; só o app lê e confirma
+  // (o agente da máquina e os módulos não: não é deles saber nem marcar o que o suporte escreveu).
+  if (url.pathname === '/v1/meu-bot/suporte-mensagens' || url.pathname === '/v1/meu-bot/suporte-mensagens/entregue') {
+    if (papelDe(req) !== 'app') return json(res, 403, { error: { message: 'só o app lê as mensagens do suporte', type: 'permission_error' } });
+    const cx = suporteMensagens.caixa(MEU_BOT_DIR);
+    if (url.pathname === '/v1/meu-bot/suporte-mensagens' && req.method === 'GET') {
+      const conv = url.searchParams.get('conv') || '';
+      if (conv !== '' && !suporteMensagens.CONV_RE.test(conv)) return json(res, 400, { error: { message: 'conv inválido', type: 'invalid_request_error' } });
+      return json(res, 200, { mensagens: cx.listar(conv || undefined) });
+    }
+    if (url.pathname === '/v1/meu-bot/suporte-mensagens/entregue' && req.method === 'POST') {
+      let b;
+      try { b = JSON.parse(await readBody(req, 64 * 1024) || '{}'); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); }
+      try { return json(res, 200, { ok: true, marcadas: cx.entregar(Array.isArray(b.ids) ? b.ids.slice(0, 200) : []) }); } catch (e) { return json(res, 500, { error: { message: e.message, type: 'server_error' } }); }
+    }
+    return json(res, 405, { error: { message: 'método não aceito', type: 'invalid_request_error' } });
+  }
   if (url.pathname === '/v1/meu-bot/alerts' && req.method === 'GET') return json(res, 200, alertPrefs());
   if (url.pathname === '/v1/meu-bot/alerts' && req.method === 'PUT') {
     let p;

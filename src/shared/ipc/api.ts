@@ -6,7 +6,7 @@ import type { ReleasePublicada, UpdateState } from "./atualizacao";
 import type { ContaView } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
-import type { ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, TabMenuAction, ToolEvent } from "./conversa";
+import type { ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -16,7 +16,7 @@ import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, Mod
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
 import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWhatsappInfo, NavWorkspaces } from "./navegador";
 import type { RecursoEvento, RecursoInfo } from "./recurso";
-import type { MotorNovoUsuario, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
+import type { MotorNovoUsuario, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, SuporteMensagem, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
 import type { TypingChoice, WaMarkPatch, WhatsappAlvo, WhatsappArchive, WhatsappChat, WhatsappEvent, WhatsappGroupAgent, WhatsappGroupArchive, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappGroups, WhatsappMenuAction, WhatsappAgente, WhatsappReplyChoice, WhatsappStatus, WhatsappSugestaoPedido, WhatsappSugestoes, WhatsappThreadMessage, UazapiAcao, UazapiEntrada, UazapiInfo } from "./whatsapp";
 
 export interface MainEvents {
@@ -35,6 +35,8 @@ export interface MainEvents {
   "settings:changed": SettingsView;
   /** Clique numa notificação: ativar esta conversa. */
   "ui:focus-conversation": ConversationRef;
+  /** Chegou uma mensagem do Suporte Claude numa conversa desta máquina (`conversa` = como ela fica, para quem ainda não a tem). */
+  "suporte:mensagem": { conversationId: string; mensagem: SuporteNaConversa; conversa: StoredConversationView };
   "chat:context": ContextEvent;
   "memory:changed": MemoryView;
   /** Texto vindo da janela de entrada rápida; responder com quickAck. */
@@ -717,6 +719,10 @@ export interface MeuBotAdminApi {
   adminBotThread(sessionId: string): Promise<BotMessage[]>;
   /** Apaga na máquina dela a transcrição de uma conversa com o meu-bot (travou, ficou lixo); fica no registro. */
   adminBotDelete(sessionId: string): Promise<void>;
+  /** Mensagens do Suporte Claude numa conversa do espelho, com o estado de entrega. */
+  adminSuporteMensagens(sessionId: string): Promise<SuporteMensagem[]>;
+  /** Manda uma mensagem do Suporte Claude para o chat da pessoa, na conversa do espelho; fica no registro. */
+  adminSuporteEnviar(sessionId: string, texto: string): Promise<{ mensagem: SuporteMensagem; ligada: boolean }>;
   /** Menu "…" de uma conversa dela com o meu-bot no espelho. */
   showBotMenu(sessionId: string): Promise<BotMenuAction | null>;
   /** meu-bot-admin: muda a licença da pessoa (plano, status, validade, limite); grava licenca.json por SSH. */

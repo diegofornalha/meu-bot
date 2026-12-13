@@ -25,6 +25,7 @@ export const ACOES = {
   "suporte.ligar": () => "ligou o acesso do admin",
   "suporte.desligar": () => "desligou o acesso do admin",
   "suporte.desligar-pelo-admin": () => "desligou o suporte",
+  "suporte.mensagem": (a: string) => `mandou uma mensagem do Suporte Claude no chat${a ? ` (${a})` : ""}`,
   "suporte.excluir-maquina": (a: string) => `excluiu esta máquina do suporte: limpou todo o histórico do WhatsApp${a ? ` (${a})` : ""} e desligou o suporte`,
   "licenca.atualizar": () => "atualizou a licença",
   "maquina.atribuir": (a: string) => `atribuiu esta máquina à conta${a ? ` ${a}` : ""}`,

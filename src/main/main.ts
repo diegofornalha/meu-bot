@@ -4,6 +4,7 @@
  * compõe: registerIpc, initPicker e o que depende da variante (caps()).
  */
 import { ligarDepuracao } from "./app/depuracao";
+import { iniciarSuporteMensagens } from "./client/suporte-mensagens";
 import { aoConcluirFumaca, falharFumaca, fumacaAtalhosLigada, fumacaLigada, fumacaMolduraLigada, fumacaNavegadorLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
 import { provaDaTela } from "./maquina/tela-prova";
 import { provaDosAtalhos } from "./app/shortcuts-prova";
@@ -214,6 +215,8 @@ app.whenReady().then(() => {
   ativarExtensao();
   // Recursos do app (docs/guia/recursos.md): os que o pacote leva e a pessoa ligou; como a extensão, não lançam.
   iniciarRecursos();
+  // Mensagens do Suporte Claude: o app da pessoa busca as que o admin deixou na máquina (client/suporte-mensagens.ts).
+  iniciarSuporteMensagens();
   if (controle && getControleRemoto().ligado) void startControleRemoto().catch((e: unknown) => { log(`[mcp] não subiu: ${e instanceof Error ? e.message : String(e)}`); });
   onBackOnline(() => {
     markSuspect(); void revalidate();
