@@ -43,7 +43,35 @@ export interface Modulo {
    * caminho do computador.
    */
   precisaPonte: boolean;
+  /** Ids dos módulos que este usa (folhas → generativo): o app liga cada um antes dele. */
+  requer: string[];
+  /**
+   * O módulo veio do repositório próprio dele (importado pelo link ou entrada `repo` de um agregador), fixado neste
+   * commit; null = pasta do repositório do produto.
+   */
+  repo: { url: string; commit: string } | null;
 }
+
+/** Entrada `repo` do agregador, antes de o app baixar o repositório dela. `commit` null = o último; `id` null = o do repositório. */
+export interface ModuloRepoRef { url: string; commit: string | null; id: string | null }
+/** De onde veio um módulo importado pelo link nesta máquina (o origem.json dele). */
+export interface ModuloOrigem { url: string; repositorio: string; commit: string; em: string | null }
+/**
+ * Prévia de um módulo pelo link: o que o repositório traz, antes de instalar. `commit` é o que será instalado
+ * (fixado); `arquivos` vem cortado em 200, `total` é a contagem inteira. `atual`: o commit já importado do mesmo
+ * repositório nesta máquina (a prévia é uma atualização). `substitui`: o módulo com o mesmo id que este troca (um fork
+ * no lugar do original, ou o módulo de um produto); `repositorio` null = veio de um produto. Instalar pede confirmação.
+ * `recusa`: por que não dá para instalar aqui (a porta de outro módulo).
+ */
+export interface ModuloPrevia {
+  url: string; repositorio: string; commit: string; data: string | null;
+  produto: string; modulo: Modulo;
+  arquivos: string[]; total: number; bytes: number;
+  atual: string | null;
+  substitui: { id: string; rotulo: string; repositorio: string | null } | null;
+  recusa: string | null;
+}
+export type ModuloPreviaResultado = { ok: true; previa: ModuloPrevia } | { ok: false; erro: string };
 
 /** A página do módulo: o rótulo da aba, a porta do serviço na máquina (só 127.0.0.1) e o caminho de entrada. */
 export interface ModuloPagina { rotulo: string; porta: number; caminho: string }
@@ -73,7 +101,7 @@ export interface ModuloEstado {
   opcoes: Record<string, string | number | boolean>;
 }
 
-export interface ModuloVista extends Modulo { estado: ModuloEstado; desatualizado: boolean; /** null = nunca testado nesta máquina. */ teste: ModuloTeste | null; /** Por que não liga neste app (`indisponivelAqui`); null = liga. */ indisponivel: string | null }
+export interface ModuloVista extends Modulo { estado: ModuloEstado; desatualizado: boolean; /** null = nunca testado nesta máquina. */ teste: ModuloTeste | null; /** Por que não liga neste app (`indisponivelAqui`); null = liga. */ indisponivel: string | null; /** Importado pelo link nesta máquina (Meus módulos); null = veio de um produto. */ origem: ModuloOrigem | null }
 
 /** Os módulos de um produto (o app tem o fixo dele e os add-ons com módulos na licença da máquina: uma lista por produto). */
 export interface ModulosLista {

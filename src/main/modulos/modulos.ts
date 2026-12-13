@@ -9,9 +9,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { spawn } from "node:child_process";
 import { app } from "electron";
-import type { EstadoFonte, FonteModulos, LicenseView, Modulo, ModuloEstado, ModuloGateway, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "../../shared/ipc";
+import type { EstadoFonte, FonteModulos, LicenseView, Modulo, ModuloEstado, ModuloGateway, ModuloOrigem, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloRepoRef, ModuloResultado, ModuloTeste, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { caps } from "../app/variant";
 import { getModulosRepo } from "../app/settings";
 import { lerLicenca } from "../licenca/licenca-maquina";
@@ -26,7 +25,9 @@ import { ensureForwardExtra } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
 import { apagarPasta, trocarPasta } from "./pasta-teimosa";
-import { type SaidaGit, ambienteGit, appTemModulos, cloneArgs, commitArgs, estadoDepois, lerResultado, montarFonte, parseFonteGravada, produtosDeModulos, pullArgs, repoEfetivo, repoPadrao } from "./modulos-fonte-core";
+import { type SaidaGit, appTemModulos, cloneArgs, commitArgs, estadoDepois, lerResultado, montarFonte, parseFonteGravada, produtosDeModulos, pullArgs, repoEfetivo, repoPadrao, rotuloRepo } from "./modulos-fonte-core";
+import { ordemDeLigar, origensSh, parseOrigens } from "./modulos-importar-core";
+import { copiaExiste, fraseRepo, garantirRepo, git, moduloDaCopia, pastaRepo, ultimaLinha } from "./modulos-repos";
 
 /** Onde o app guarda os repositórios de módulos baixados: uma pasta por produto e, ao lado, o <produto>.json da origem. */
 const raizFonte = (): string => path.join(app.getPath("userData"), "modulos-fonte");
@@ -58,26 +59,6 @@ function fonteAtual(produto: string): FonteModulos {
   const u = ultimos.get(produto) ?? { estado: "nunca", detalhe: "" };
   return montarFonte({ url: urlDe(produto), gravada: lerGravada(produto), temManifesto: fs.existsSync(path.join(pastaDe(produto), "modulos.json")), estado: u.estado, detalhe: u.detalhe, agora: Date.now() });
 }
-
-/**
- * O git com o ambiente do usuário (as credenciais dele valem como no terminal) e o PATH que o app monta para as CLIs
- * (app de GUI tem PATH mínimo). Nunca pede senha: ver `ambienteGit`. Prazo de 2 min; estourado, conta como sem rede.
- */
-function git(args: string[]): Promise<SaidaGit> {
-  // No Windows o separador é ";" e as pastas do Homebrew não existem: o PATH fica como veio (o Git for Windows se põe nele).
-  const PATH = process.platform === "win32" ? (process.env["PATH"] ?? "") : ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", process.env["PATH"] ?? ""].join(":");
-  return new Promise((resolve) => {
-    let stdout = ""; let stderr = ""; let fim = false;
-    const acabar = (r: SaidaGit): void => { if (!fim) { fim = true; clearTimeout(prazo); resolve(r); } };
-    const child = spawn("git", args, { stdio: ["ignore", "pipe", "pipe"], env: ambienteGit(process.env, PATH) });
-    const prazo = setTimeout(() => { child.kill("SIGKILL"); acabar({ code: null, stdout, stderr }); }, 120_000);
-    child.stdout.on("data", (d: Buffer) => { stdout += d.toString("utf8"); });
-    child.stderr.on("data", (d: Buffer) => { stderr += d.toString("utf8"); });
-    child.on("error", (e: NodeJS.ErrnoException) => acabar({ code: 1, stdout, stderr: e.message, naoAchou: e.code === "ENOENT" }));
-    child.on("close", (code) => acabar({ code, stdout, stderr }));
-  });
-}
-const ultimaLinha = (s: string): string => (s.trim().split("\n").pop() ?? "").replace(/^(fatal|error): /, "").slice(0, 200);
 
 async function baixar(produto: string): Promise<FonteModulos> {
   const pasta = pastaDe(produto);
@@ -116,6 +97,8 @@ async function baixar(produto: string): Promise<FonteModulos> {
     const c = await git(commitArgs(pasta));
     commit = c.code === 0 && /^[0-9a-f]{4,40}$/.test(c.stdout.trim()) ? c.stdout.trim() : null;
     fs.writeFileSync(arquivoDaFonte(produto), `${JSON.stringify({ url, commit, em: new Date().toISOString() })}\n`, { mode: 0o600 });
+    // Entradas `repo` do agregador: cada repositório baixado no commit dele (sem commit fixo, o último a cada atualização).
+    await resolverRepos(produto, true);
   }
   ultimos.set(produto, { estado: estadoDepois(resultado, antes.commit, commit), detalhe: falhaLocal ?? (resultado === "erro" ? ultimaLinha(saida.stderr) : "") });
   return fonteAtual(produto);
@@ -137,7 +120,7 @@ function atualizarFonte(produto: string): Promise<FonteModulos> {
 }
 
 /** Lê e valida o modulos.json de uma pasta; o `produto` dele tem de ser o do repositório (é ele que a licença confere). */
-function lerManifesto(dir: string, produto: string): { produto: string; modulos: Modulo[] } {
+function lerManifesto(dir: string, produto: string): { produto: string; modulos: Modulo[]; repos: ModuloRepoRef[] } {
   let raw: unknown;
   try { raw = JSON.parse(fs.readFileSync(path.join(dir, "modulos.json"), "utf8")); }
   catch (e) { throw new Error(`não li o modulos.json (${e instanceof Error ? e.message : String(e)})`); }
@@ -145,23 +128,111 @@ function lerManifesto(dir: string, produto: string): { produto: string; modulos:
   if (m.produto !== produto) throw new Error(`o modulos.json diz produto ${m.produto}, mas o repositório é do ${produto}`);
   return m;
 }
-/** Os módulos baixados de um produto, relidos a cada chamada (um pull pode ter trocado o arquivo); null = não aparecem. */
-function modulosDe(produto: string): Modulo[] | null {
-  if (!fonteAtual(produto).visiveis) return null;
-  return lerManifesto(pastaDe(produto), produto).modulos;
+/**
+ * Entradas `repo` de um agregador já resolvidas: <produto>.repos.json, a URL → o commit baixado. Sem `commit` no
+ * manifesto, vale o último do repositório, conferido a cada atualização do produto (`novos`).
+ */
+const arquivoRepos = (produto: string): string => path.join(raizFonte(), `${produto}.repos.json`);
+function lerResolvidos(produto: string): Record<string, string> {
+  try { const j = JSON.parse(fs.readFileSync(arquivoRepos(produto), "utf8")) as unknown; return j !== null && typeof j === "object" ? (j as Record<string, string>) : {}; } catch { return {}; }
 }
+/** O commit de uma entrada `repo`: o fixado no manifesto, ou o último resolvido; null = ainda não baixado. */
+const commitDaRef = (produto: string, r: ModuloRepoRef): string | null => r.commit ?? lerResolvidos(produto)[r.url] ?? null;
+/** Falhas da última resolução, por produto (viram avisos na lista). */
+const falhasRepos = new Map<string, string[]>();
+/** Baixa as entradas `repo` do produto que faltam (`novos`: também confere o último commit das que não fixam um). */
+async function resolverRepos(produto: string, novos = false): Promise<void> {
+  let refs: ModuloRepoRef[];
+  try { refs = lerManifesto(pastaDe(produto), produto).repos; } catch { return; }
+  const resolvidos = lerResolvidos(produto);
+  const falhas: string[] = [];
+  await Promise.all(refs.map(async (r) => {
+    const c = commitDaRef(produto, r);
+    if (c !== null && copiaExiste(r.url, c) && !(novos && r.commit === null)) return;
+    const b = await garantirRepo(r.url, r.commit);
+    if (b.ok) resolvidos[r.url] = b.commit; else falhas.push(`não baixei o módulo de ${rotuloRepo(r.url)}: ${fraseRepo(b)}`);
+  }));
+  falhasRepos.set(produto, falhas);
+  fs.writeFileSync(arquivoRepos(produto), `${JSON.stringify(resolvidos)}\n`, { mode: 0o600 });
+}
+/** Os módulos baixados de um produto, relidos a cada chamada (um pull pode ter trocado o arquivo); null = não aparecem. */
+function modulosDe(produto: string, avisos: string[] = []): Modulo[] | null {
+  if (!fonteAtual(produto).visiveis) return null;
+  const man = lerManifesto(pastaDe(produto), produto);
+  const out = [...man.modulos];
+  for (const r of man.repos) {
+    const c = commitDaRef(produto, r);
+    if (c === null || !copiaExiste(r.url, c)) { avisos.push(`o módulo de ${rotuloRepo(r.url)} ainda não foi baixado; toque em Atualizar módulos`); continue; }
+    try {
+      const { modulo } = moduloDaCopia(r.url, c);
+      if (r.id !== null && modulo.id !== r.id) avisos.push(`${rotuloRepo(r.url)} traz o módulo ${modulo.id}, mas o modulos.json do produto diz ${r.id}`);
+      else if (out.some((x) => x.id === modulo.id)) avisos.push(`${rotuloRepo(r.url)}: id repetido (${modulo.id})`);
+      else out.push(modulo);
+    } catch (e) { avisos.push(`${rotuloRepo(r.url)}: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+  avisos.push(...(falhasRepos.get(produto) ?? []));
+  return out;
+}
+
+/** A lista "Meus módulos" (importados pelo link) usa esta chave no lugar do nome de um produto (que é sempre meu-bot-…). */
+export const IMPORTADOS = "importados";
+/** Os módulos importados de cada máquina (os origem.json dela), relidos a cada listagem. */
+const importados = new Map<string, Map<string, ModuloOrigem>>();
+/** Lê os origem.json da máquina e baixa as cópias que faltam neste computador (a máquina pode ter sido importada de outro Mac). */
+async function lerImportados(host: string, out?: string): Promise<{ origens: Map<string, ModuloOrigem>; avisos: string[] }> {
+  let texto = out;
+  if (texto === undefined) {
+    const r = await runSsh(host, `${origensSh()}\necho FIM=1\n`, 30_000);
+    if (!r.stdout.includes("FIM=1")) throw new Error(`não consegui ler os módulos importados na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`);
+    texto = r.stdout;
+  }
+  const origens = parseOrigens(texto);
+  const avisos: string[] = [];
+  await Promise.all([...origens].map(async ([id, o]) => {
+    if (copiaExiste(o.url, o.commit)) return;
+    const b = await garantirRepo(o.url, o.commit);
+    if (!b.ok) avisos.push(`não baixei ${id} (${o.repositorio}): ${fraseRepo(b)}`);
+  }));
+  importados.set(host, origens);
+  return { origens, avisos };
+}
+/** O módulo importado na máquina (da cópia no commit fixado); null = não é importado ou a cópia não está aqui. */
+function importadoDe(host: string, id: string): { produto: string; m: Modulo; pasta: string; origem: ModuloOrigem } | null {
+  const o = importados.get(host)?.get(id);
+  if (o === undefined || !copiaExiste(o.url, o.commit)) return null;
+  const { produto, modulo } = moduloDaCopia(o.url, o.commit);
+  if (modulo.id !== id) return null;
+  return { produto, m: modulo, pasta: path.join(pastaRepo(o.url, o.commit), modulo.pasta), origem: o };
+}
+/** A origem do módulo importado (lida da máquina se esta sessão ainda não leu). */
+export async function origemImportada(host: string, id: string): Promise<ModuloOrigem | null> {
+  if (!importados.has(host)) await lerImportados(host);
+  return importados.get(host)?.get(id) ?? null;
+}
+/** Esquece a leitura da máquina (depois de importar ou remover): a próxima ação relê os origem.json. */
+export const esquecerImportados = (host: string): void => { importados.delete(host); };
+
 /**
  * Acha o módulo pelo id entre os produtos da máquina, na ordem da página (um id repetido num produto seguinte é
- * ignorado, como na lista: o estado na máquina é por id).
+ * ignorado, como na lista: o estado na máquina é por id). O importado pelo link vem antes de todos: um fork com o id
+ * de um módulo de produto toma o lugar dele. `lista`: o produto
+ * da lista, ou IMPORTADOS; `produto`: o que vai em MODULO_PRODUTO.
  */
-function localizar(host: string, id: string, lic: LicenseView | null, todos = false): { produto: string; m: Modulo; pasta: string } {
+function localizar(host: string, id: string, lic: LicenseView | null, todos = false): { produto: string; lista: string; m: Modulo; pasta: string } {
+  const imp = importadoDe(host, id);
+  if (imp !== null) return { produto: imp.produto, lista: IMPORTADOS, m: imp.m, pasta: imp.pasta };
   for (const produto of produtosDe(host, lic, todos)) {
     let lista: Modulo[] | null = null;
     try { lista = modulosDe(produto); } catch { /* manifesto ruim: a lista mostra o aviso */ }
     const m = lista?.find((x) => x.id === id);
-    if (m !== undefined) return { produto, m, pasta: path.join(pastaDe(produto), m.pasta) };
+    if (m !== undefined) return { produto, lista: produto, m, pasta: m.repo !== null ? path.join(pastaRepo(m.repo.url, m.repo.commit), m.pasta) : path.join(pastaDe(produto), m.pasta) };
   }
   throw new Error(`módulo desconhecido: ${id}`);
+}
+/** Os módulos importados ainda não lidos nesta sessão são lidos antes de procurar (a ação pode vir antes da lista). */
+async function localizarLendo(host: string, id: string, lic: LicenseView | null, todos = false): Promise<ReturnType<typeof localizar>> {
+  if (!importados.has(host)) await lerImportados(host).catch(() => undefined);
+  return localizar(host, id, lic, todos);
 }
 
 // O motor pela regra única (WA_MOTOR_SH); os módulos só conhecem Hermes e OpenClaw (PicoClaw sai vazio, como antes).
@@ -177,35 +248,59 @@ const SEM_ESTADO: ModuloEstado = { ligado: false, versao: null, preenchidas: [],
 export async function listarModulos(host: string): Promise<ModulosLista[]> {
   const lic = await lerLicenca(host).catch(() => null);
   const produtos = produtosDe(host, lic);
-  if (produtos.length === 0) throw new Error("esta máquina não tem módulos: nenhum add-on com módulos na licença dela");
   await Promise.all(produtos.filter((p) => !ultimos.has(p) && !fonteAtual(p).baixados).map((p) => atualizarFonte(p)));
-  const vistos = new Set<string>();
-  const partes = produtos.map((produto) => {
+  // Entradas `repo` de agregador ainda sem cópia neste computador (o app acabou de ganhar o campo, ou a cópia sumiu).
+  await Promise.all(produtos.filter((p) => fonteAtual(p).visiveis).map((p) => resolverRepos(p)));
+  const brutos = produtos.map((produto) => {
     const avisos: string[] = [];
     let modulos: Modulo[] = [];
-    try { modulos = modulosDe(produto) ?? []; } catch (e) { avisos.push(e instanceof Error ? e.message : String(e)); }
-    const repetidos = modulos.filter((m) => vistos.has(m.id));
-    if (repetidos.length > 0) avisos.push(`ignorado(s) por repetir o id de um módulo de outro produto: ${repetidos.map((m) => m.id).join(", ")}`);
-    modulos = modulos.filter((m) => !vistos.has(m.id));
-    for (const m of modulos) vistos.add(m.id);
+    try { modulos = modulosDe(produto, avisos) ?? []; } catch (e) { avisos.push(e instanceof Error ? e.message : String(e)); }
     return { produto, modulos, avisos };
   });
-  const r = await runSsh(host, `${estadoSh([...vistos])}\n${GATEWAY_SH}\n`, 30_000);
+  const ids = brutos.flatMap((b) => b.modulos.map((m) => m.id));
+  const r = await runSsh(host, `${origensSh()}\n${estadoSh(ids, true)}\n${GATEWAY_SH}\n`, 30_000);
   const erroMaquina = r.code === 0 ? null : `não consegui ler os módulos na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`;
   const estado = erroMaquina === null ? parseEstado(r.stdout) : {};
-  return partes.map(({ produto, modulos, avisos }) => ({
+  // Os importados pelo link vêm antes dos produtos: um fork importado com o id de um módulo de produto toma o lugar dele.
+  const imp = erroMaquina === null ? await lerImportados(host, r.stdout) : { origens: importados.get(host) ?? new Map<string, ModuloOrigem>(), avisos: [] };
+  const meus: { m: Modulo; origem: ModuloOrigem }[] = [];
+  for (const id of [...imp.origens.keys()].sort()) {
+    try { const x = importadoDe(host, id); if (x !== null) meus.push({ m: x.m, origem: x.origem }); }
+    catch (e) { imp.avisos.push(`${id}: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+  const vistos = new Set<string>(meus.map((x) => x.m.id));
+  const partes = brutos.map(({ produto, modulos, avisos }) => {
+    const trocados = modulos.filter((m) => vistos.has(m.id) && meus.some((x) => x.m.id === m.id));
+    if (trocados.length > 0) avisos.push(`no lugar de ${trocados.map((m) => m.id).join(", ")} está o importado pelo link (Meus módulos)`);
+    const repetidos = modulos.filter((m) => vistos.has(m.id) && !trocados.includes(m));
+    if (repetidos.length > 0) avisos.push(`ignorado(s) por repetir o id de um módulo de outro produto: ${repetidos.map((m) => m.id).join(", ")}`);
+    const ficam = modulos.filter((m) => !vistos.has(m.id));
+    for (const m of ficam) vistos.add(m.id);
+    return { produto, modulos: ficam, avisos };
+  });
+  const gateway = gatewayDe(r.stdout);
+  const ponte = { tem: caps().ponteLocal, pedida: caps().ponteLocalPedida };
+  const vista = (m: Modulo, origem: ModuloOrigem | null): ModuloVista => {
+    const e = estado[m.id] ?? SEM_ESTADO;
+    return { ...m, estado: e, desatualizado: desatualizado(e.versao, m.versao), teste: testeDe(host, m.id), indisponivel: indisponivelAqui(m, ponte), origem };
+  };
+  const listas: ModulosLista[] = partes.map(({ produto, modulos, avisos }) => ({
     produto,
     rotulo: caps().addons.find((a) => a.nome === produto)?.rotulo ?? produto,
     liberado: produtoLiberado(lic, host, produto),
-    gateway: gatewayDe(r.stdout),
+    gateway,
     fonte: fonteAtual(produto),
     erroMaquina,
     avisos,
-    modulos: modulos.map((m) => {
-      const e = estado[m.id] ?? SEM_ESTADO;
-      return { ...m, estado: e, desatualizado: desatualizado(e.versao, m.versao), teste: testeDe(host, m.id), indisponivel: indisponivelAqui(m, { tem: caps().ponteLocal, pedida: caps().ponteLocalPedida }) };
-    }),
+    modulos: modulos.map((m) => vista(m, null)),
   }));
+  // "Meus módulos": sempre (mesmo vazia, a página mostra o importar pelo link). Grátis: liberado sem licença.
+  listas.push({
+    produto: IMPORTADOS, rotulo: "Meus módulos", liberado: true, gateway, erroMaquina, avisos: imp.avisos,
+    fonte: { repositorio: "", url: "", estado: "em-dia", commit: null, atualizadoEm: null, baixados: true, visiveis: true, linha: "Importados pelo link, cada um fixado no commit que você viu na prévia.", mensagem: "" },
+    modulos: meus.map((x) => vista(x.m, x.origem)),
+  });
+  return listas;
 }
 
 /** Atualizar módulos (página): confere o repositório de cada produto da máquina (pull) e relê tudo. */
@@ -235,7 +330,7 @@ function gravarTeste(host: string, id: string, t: ModuloTeste | null): void {
  * ferramentas e o resultado (`lerTeste`) e guarda no Mac. Só com o módulo ligado: o teste usa o que o instalador deixou.
  */
 export async function testarModulo(host: string, id: string, onLine?: (l: string) => void): Promise<ModuloTeste> {
-  const { produto, m, pasta } = localizar(host, id, await lerLicenca(host).catch(() => null), true);
+  const { produto, m, pasta } = await localizarLendo(host, id, await lerLicenca(host).catch(() => null), true);
   if (m.testar === null) throw new Error(`${m.rotulo} não traz teste de conexão`);
   if (!fs.existsSync(path.join(pasta, m.testar))) throw new Error(`o repositório dos módulos não trouxe ${m.pasta}/${m.testar}`);
   const linhas: string[] = [];
@@ -246,22 +341,42 @@ export async function testarModulo(host: string, id: string, onLine?: (l: string
 }
 
 /** O módulo, só se o produto dele estiver liberado na licença da máquina (lida agora; sem conseguir ler, a ação falha). */
-async function liberado(host: string, id: string): Promise<{ produto: string; m: Modulo; pasta: string }> {
+async function liberado(host: string, id: string): Promise<ReturnType<typeof localizar>> {
   const lic = await lerLicenca(host);
-  const achado = localizar(host, id, lic);
-  if (semLicenca(achado.produto)) return achado;
+  const achado = await localizarLendo(host, id, lic);
+  // Importado pelo link: código aberto da pessoa (ou o fork dela), grátis, sem licença.
+  if (achado.lista === IMPORTADOS || semLicenca(achado.produto)) return achado;
   const a = acessoModulos(lic, host, achado.produto);
   if (a === "ausente" || a === "expirada") throw new Error(`MODULOS_REQUIRED:${achado.produto}`);
   return achado;
 }
 
 /**
- * Liga (ou atualiza) um módulo: grava as opções que faltarem com os padrões, manda a pasta do módulo e roda o
- * instalador com o ambiente do contrato; com sucesso, marca VERSION e `ligado` (é o que o backend lê).
+ * Liga (ou atualiza) um módulo: antes, os que ele requer (`requer`) e ainda estão desligados, na ordem; depois grava as
+ * opções que faltarem com os padrões, manda a pasta do módulo e roda o instalador com o ambiente do contrato; com
+ * sucesso, marca VERSION e `ligado` (é o que o backend lê).
  */
 export async function ligarModulo(host: string, id: string, onLine?: (l: string) => void): Promise<ModuloResultado> {
-  const { produto, m, pasta } = await liberado(host, id);
-  const lista = (await listarModulos(host)).find((l) => l.produto === produto);
+  const { m } = await liberado(host, id);
+  if (m.requer.length === 0) return ligarSo(host, id, onLine);
+  const listas = await listarModulos(host);
+  const todos = listas.flatMap((l) => l.modulos);
+  const ordem = ordemDeLigar(id, (x) => todos.find((y) => y.id === x) ?? null);
+  if ("erro" in ordem) return { ok: false, log: [ordem.erro] };
+  const log: string[] = [];
+  for (const x of ordem.ordem.filter((y) => y !== id)) {
+    if (todos.find((y) => y.id === x)?.estado.ligado === true) continue;
+    onLine?.(`${m.rotulo} precisa de ${x}: ligando antes`);
+    const r = await ligarSo(host, x, onLine);
+    log.push(...r.log);
+    if (!r.ok) return { ok: false, log: [...log, `não liguei ${x}, que ${m.rotulo} requer`] };
+  }
+  const r = await ligarSo(host, id, onLine);
+  return { ok: r.ok, log: [...log, ...r.log] };
+}
+async function ligarSo(host: string, id: string, onLine?: (l: string) => void): Promise<ModuloResultado> {
+  const { produto, lista: chave, m, pasta } = await liberado(host, id);
+  const lista = (await listarModulos(host)).find((l) => l.produto === chave);
   if (lista === undefined) return { ok: false, log: [`módulo desconhecido: ${id}`] };
   if (lista.erroMaquina !== null) return { ok: false, log: [lista.erroMaquina] };
   const v = lista.modulos.find((x) => x.id === id);
@@ -277,7 +392,7 @@ export async function ligarModulo(host: string, id: string, onLine?: (l: string)
 
 /** Desliga: roda o desinstalador do módulo e tira o `ligado` (credenciais e opções ficam para religar depois). */
 export async function desligarModulo(host: string, id: string, onLine?: (l: string) => void): Promise<ModuloResultado> {
-  const { produto, m, pasta } = localizar(host, id, await lerLicenca(host).catch(() => null), true);
+  const { produto, m, pasta } = await localizarLendo(host, id, await lerLicenca(host).catch(() => null), true);
   const cmd = `${ambienteSh(id, produto, m.versao)} && { [ -f ./${m.desinstalar} ] && bash ./${m.desinstalar} || true; } && rm -f "${MODULOS_DIR}/${id}/ligado" && echo "✓ ${m.rotulo} desligado"`;
   const r = await enviarModulo(host, id, pasta, cmd, onLine);
   // Desligado, o teste antigo deixa de valer (a conta pode ter saído junto, como no Salvy).
@@ -293,8 +408,8 @@ export async function salvarCredenciais(host: string, id: string, patch: Record<
 
 /** Grava opções; com o módulo ligado, roda o instalador de novo para valerem (serviços relidos). */
 export async function salvarOpcoes(host: string, id: string, patch: Record<string, unknown>, onLine?: (l: string) => void): Promise<ModuloResultado> {
-  const { produto, m } = await liberado(host, id);
-  const lista = (await listarModulos(host)).find((l) => l.produto === produto);
+  const { lista: chave, m } = await liberado(host, id);
+  const lista = (await listarModulos(host)).find((l) => l.produto === chave);
   if (lista === undefined) throw new Error(`módulo desconhecido: ${id}`);
   if (lista.erroMaquina !== null) throw new Error(lista.erroMaquina);
   const v = lista.modulos.find((x) => x.id === id);

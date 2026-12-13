@@ -73,6 +73,7 @@ import { setObservadorStatus } from "./shared";
 import { browserAgent, browserAgentInfo, browserExtensions, browserOpen, browserRemoveExtension, browserSetActive, browserSincronizarCrm, browserFavoriteAdd, browserFavoriteRemove, browserWorkspacesSet } from "../navegador/browser";
 import { registrar } from "../auditoria/auditoria";
 import { assinarProduto, conferirCompra, ofertaDoProduto } from "../modulos/modulos-assinar";
+import { moduloInstalar, moduloPrevia, moduloRemover } from "../modulos/modulos-importar";
 import { abrirPaginaModulo, atualizarFontes, planilhaParaModulo, desligarModulo, ligarModulo, listarModulos, salvarCredenciais, salvarOpcoes, temModulos, testarModulo } from "../modulos/modulos";
 
 /**
@@ -274,7 +275,7 @@ export function registerClientIpc(): void {
   // Tutorial 18 · CRM pelo WhatsApp (Pro): estado, instalar plugin, gravar chave/pipeline/regras, testar, refazer.
   // Módulos de produto (o fixo do app e os add-ons com módulos na licença da máquina): a licença do add-on de cada
   // módulo é conferida no main a cada ação e de novo pelo backend da máquina a cada turno.
-  const modId = (p: unknown): string => { const id = p !== null && typeof p === "object" ? (p as { id?: unknown }).id : undefined; if (typeof id !== "string" || !/^[a-z][a-z0-9-]{1,40}$/.test(id) || !temModulos()) throw new Error("módulo inválido"); return id; };
+  const modId = (p: unknown): string => { const id = p !== null && typeof p === "object" ? (p as { id?: unknown }).id : undefined; if (typeof id !== "string" || !/^[a-z][a-z0-9-]{1,40}$/.test(id)) throw new Error("módulo inválido"); return id; };
   const progressoModulo = (h: ReturnType<typeof ctxOf>, id: string) => (line: string): void => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id, line }); };
   // Os módulos vêm do repositório de cada produto, baixado com git neste Mac (atualizarFontes).
   const semModulos = (): void => { if (!temModulos()) throw new Error("este app não tem módulos"); };
@@ -290,7 +291,14 @@ export function registerClientIpc(): void {
     return r;
   });
   handleClient("modulos:testar", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); return testarModulo(h.host, id, progressoModulo(h, id)); });
-  handleClient("modulos:listar", async (event) => { semModulos(); return listarModulos(ctxOf(event).host); });
+  // Listar e importar pelo link valem em todo app com a página Módulos: módulo importado é código aberto, grátis, sem produto.
+  handleClient("modulos:listar", async (event) => listarModulos(ctxOf(event).host));
+  handleClient("modulos:previa", async (event, p: unknown) => moduloPrevia(ctxOf(event).host, (p as { link?: unknown } | null)?.link));
+  handleClient("modulos:importar", async (event, p: unknown) => {
+    const h = ctxOf(event); const o = (p ?? {}) as { commit?: unknown; substituir?: unknown };
+    return moduloInstalar(h.host, o.commit, o.substituir, (line) => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id: "importar", line }); });
+  });
+  handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = modId(p); return moduloRemover(h.host, id, progressoModulo(h, id)); });
   // Comprar o add-on de um produto de módulos (página Módulos, em Este Mac e nas máquinas por SSH): o produto tem de ser um add-on do catálogo do app.
   const prodModulos = (p: unknown): string => { const n = (p as { produto?: unknown } | null)?.produto; if (typeof n !== "string" || !caps().addons.some((a) => a.nome === n)) throw new Error("produto de módulos desconhecido"); return n; };
   handleClient("modulos:oferta", async (event, p: unknown) => { semModulos(); return ofertaDoProduto(ctxOf(event).host, prodModulos(p)); });

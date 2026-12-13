@@ -12,7 +12,7 @@ import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosV
 import type { PonteEstado } from "./ponte";
 import type { SuporteRemotoEstado } from "../suporte-remoto";
 import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca";
-import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
+import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPreviaResultado, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
 import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWhatsappInfo, NavWorkspaces } from "./navegador";
 import type { RecursoEvento, RecursoInfo } from "./recurso";
@@ -498,6 +498,15 @@ export interface MeuBotClientApi {
   /** Planilha pedida pela página do módulo, já confirmada pela pessoa: lê com a Conta Google e entrega ao módulo. */
   modulosPlanilha(id: string, p: { link: string; aba: string; tipo: string; simular: boolean }): Promise<ModuloPlanilhaResultado>;
   modulosListar(): Promise<ModulosLista[]>;
+  /**
+   * Importar um módulo pelo link do repositório dele (de qualquer dono: o fork de alguém vale igual). Prévia: este
+   * computador baixa e mostra o que vem, o commit e se atualiza, substitui ou é recusado; não instala. Importar: instala
+   * o commit da última prévia desta janela (`substituir`: a pessoa confirmou trocar o módulo de mesmo id). Remover: só
+   * os importados; os dados ficam. O progresso vai em modulos:progress (id "importar" ao importar).
+   */
+  modulosPrevia(link: string): Promise<ModuloPreviaResultado>;
+  modulosImportar(commit: string, substituir: boolean): Promise<ModuloResultado>;
+  modulosRemover(id: string): Promise<ModuloResultado>;
   modulosLigar(id: string): Promise<ModuloResultado>;
   modulosDesligar(id: string): Promise<ModuloResultado>;
   /** Grava credenciais (valor vazio apaga); nunca devolve valores, só o estado. */

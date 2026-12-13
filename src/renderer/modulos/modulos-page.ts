@@ -3,13 +3,15 @@
  * licença da máquina. Duas vistas:
  * - a lista: o bloco "Já incluído" (o que é do próprio meu-bot, hoje o CRM: um cartão com instalar, abrir e configurar,
  *   que não é um módulo) e um bloco por produto, com de onde os módulos vieram (o repositório dele, baixado com git) e um cartão por módulo;
+ * - "Meus módulos": importar pelo link do repositório de um módulo (de qualquer dono: o fork de alguém vale igual), com
+ *   a prévia antes de instalar, e os importados com Atualizar e Remover;
  * - a ficha de um módulo: cabeçalho com o estado e "Testar conexão", "O que dá para pedir" (vai ao chat), as abas
  *   Visão geral (configurar, ligar, conexão e o guia em resumo), Ferramentas (do último teste), Guia e Primeiros
  *   passos, e a coluna Detalhes.
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloVista, ModulosLista } from "../../shared/ipc";
+import type { MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { cabecalho } from "../lib/pagina.js";
 import { carregando } from "../lib/carregando.js";
@@ -26,7 +28,7 @@ export interface ModulosPageDeps {
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
   armConfirm(btn: HTMLButtonElement, label: string, run: () => void): void;
-  api: Pick<MeuBotApi, "modulosAbrirPagina" | "modulosPlanilha" | "modulosAtualizarFonte" | "modulosListar" | "modulosLigar" | "modulosDesligar" | "modulosTestar" | "modulosCredenciais" | "modulosOpcoes" | "modulosOferta" | "modulosAssinar" | "modulosConferirCompra" | "openExternal" | "contaAbrirConsole" | "on">;
+  api: Pick<MeuBotApi, "modulosAbrirPagina" | "modulosPlanilha" | "modulosAtualizarFonte" | "modulosListar" | "modulosPrevia" | "modulosImportar" | "modulosRemover" | "modulosLigar" | "modulosDesligar" | "modulosTestar" | "modulosCredenciais" | "modulosOpcoes" | "modulosOferta" | "modulosAssinar" | "modulosConferirCompra" | "openExternal" | "contaAbrirConsole" | "on">;
   /** Leva uma pergunta pronta ao chat do agente (o mesmo caminho dos tutoriais). */
   goToChat(message: string, hint: string): Promise<void>;
   /** Máquina desta janela (as marcações dos primeiros passos são por máquina); lida na hora, não na montagem. */
@@ -49,6 +51,9 @@ export interface ModulosPageDeps {
 }
 
 type Aba = "geral" | "ferramentas" | "guia" | "passos";
+/** A lista "Meus módulos" (main › modulos.ts, IMPORTADOS): os importados pelo link nesta máquina. */
+const IMPORTADOS = "importados";
+const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
@@ -69,6 +74,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const logs = new Map<string, { linhas: string[]; ruim: boolean }>();
   const rascunhoCred = new Map<string, Record<string, string>>();
   const rascunhoOpc = new Map<string, Record<string, string | number | boolean>>();
+  /** Importar pelo link: o link no campo, a prévia aberta, a troca confirmada (fork no lugar de outro) e o recado. */
+  const imp: { link: string; previa: ModuloPrevia | null; lendo: boolean; trocar: boolean; msg: { text: string; bad: boolean } | null; removendo: string | null } = { link: "", previa: null, lendo: false, trocar: false, msg: null, removendo: null };
 
   /** Oferta de cada produto não liberado (lida uma vez por abertura da página) e a compra em andamento. */
   const ofertas = new Map<string, ModuloOferta>();
@@ -102,7 +109,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   async function atualizar(): Promise<void> {
     if (baixando) return;
     void deps.crm?.atualizar().then(repintarLista, repintarLista);
-    if (!deps.temProdutos()) { listas = null; erro = null; render(); return; }
+    // Sem produto de módulos: só "Meus módulos" (importar pelo link é grátis e não depende de licença).
+    if (!deps.temProdutos()) { listas = null; await ler(); return; }
     baixando = true; erro = null; render();
     try { listas = await deps.api.modulosAtualizarFonte(); } catch (e) { erro = ipcErrorText(e); }
     baixando = false; render();
@@ -278,6 +286,109 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     box.append(acoes);
     if (c.erro !== null) box.append(el("p", "hint bad-hint", c.erro));
     if (c.info !== null) box.append(el("p", "hint", c.info));
+    return box;
+  }
+
+  /* ---------- Meus módulos: importar pelo link ---------- */
+  async function pedirPrevia(link: string): Promise<void> {
+    if (imp.lendo || ocupado !== null || link.trim() === "") return;
+    imp.link = link.trim(); imp.lendo = true; imp.msg = null; imp.previa = null; imp.trocar = false; render();
+    try { const r = await deps.api.modulosPrevia(imp.link); if (r.ok) imp.previa = r.previa; else imp.msg = { text: `✗ ${r.erro}`, bad: true }; }
+    catch (e) { imp.msg = { text: `✗ ${ipcErrorText(e)}`, bad: true }; }
+    imp.lendo = false; render();
+  }
+  async function instalarPrevia(p: ModuloPrevia): Promise<void> {
+    imp.msg = null;
+    await acao("importar", async () => {
+      const r = await deps.api.modulosImportar(p.commit, imp.trocar);
+      imp.previa = null; imp.link = ""; imp.trocar = false;
+      return r;
+    });
+  }
+  async function removerImportado(m: ModuloVista): Promise<void> {
+    imp.removendo = null;
+    await acao(m.id, () => deps.api.modulosRemover(m.id));
+    const lg = logs.get(m.id);
+    if (lg !== undefined) { imp.msg = { text: lg.linhas.at(-1) ?? "", bad: lg.ruim }; logs.delete(m.id); render(); }
+  }
+  function cartaoPrevia(p: ModuloPrevia): HTMLElement {
+    const m = p.modulo;
+    const card = el("div", "modulo-previa");
+    card.append(el("strong", "", `${m.rotulo} · ${m.versao}`));
+    if (m.descricao) card.append(el("p", "hint", m.descricao));
+    const dl = el("dl", "modulo-dl");
+    const linha = (k: string, v: string): void => { dl.append(el("dt", "", k), el("dd", "", v)); };
+    linha("Repositório", p.repositorio);
+    linha("Commit", `${p.commit.slice(0, 7)}${p.data !== null ? ` · ${new Date(p.data).toLocaleDateString()}` : ""}`);
+    linha("Identificador", m.id);
+    if (m.pagina !== null) linha("Porta", String(m.pagina.porta));
+    if (m.requisitos.length > 0) linha("Requisitos", m.requisitos.join(" · "));
+    if (m.requer.length > 0) linha("Usa os módulos", m.requer.join(", "));
+    if (m.credenciais.length > 0) linha("Chaves", m.credenciais.map((c) => c.rotulo).join(", "));
+    linha("Arquivos", `${p.total} · ${tamanho(p.bytes)}`);
+    card.append(dl);
+    const lista = el("pre", "log modulo-previa-arquivos", p.arquivos.join("\n") + (p.total > p.arquivos.length ? `\n… e mais ${p.total - p.arquivos.length}` : ""));
+    card.append(lista);
+    const acoes = el("div", "admin-actions");
+    if (p.recusa !== null) card.append(el("p", "hint bad-hint", p.recusa));
+    else {
+      if (p.atual === p.commit) card.append(el("p", "hint", "Esta máquina já tem este mesmo commit; instalar de novo roda o instalador outra vez."));
+      else if (p.atual !== null) card.append(el("p", "hint", `Atualiza do commit ${p.atual.slice(0, 7)} para ${p.commit.slice(0, 7)}.`));
+      if (p.substitui !== null) {
+        const s = p.substitui;
+        const box = el("label", "modulo-troca");
+        const ck = el("input"); ck.type = "checkbox"; ck.checked = imp.trocar; ck.disabled = ocupado !== null;
+        ck.addEventListener("change", () => { imp.trocar = ck.checked; render(); });
+        box.append(ck, el("span", "", `Substitui o módulo ${s.rotulo} (${s.id}${s.repositorio !== null ? `, de ${s.repositorio}` : ", de um produto"}). O desinstalador dele roda antes; os dados ficam.`));
+        card.append(box);
+      }
+      card.append(el("p", "hint modulo-previa-aviso", "Ninguém revisou este repositório: o instalador roda na máquina com as suas permissões. Instale só o que é seu ou de quem você confia."));
+      const rotulo = ocupado === "importar" ? "Instalando…" : p.atual !== null && p.atual !== p.commit ? `Atualizar para ${p.commit.slice(0, 7)}` : p.substitui !== null ? "Substituir e instalar" : "Instalar";
+      acoes.append(btn(rotulo, "btn-primary", () => { void instalarPrevia(p); }, p.substitui !== null && !imp.trocar));
+    }
+    acoes.append(btn("Cancelar", "btn-ghost", () => { imp.previa = null; imp.trocar = false; render(); }));
+    card.append(acoes);
+    return card;
+  }
+  /** O bloco "Meus módulos": o campo do link, a prévia, o progresso da instalação e os importados (Atualizar, Remover). */
+  function blocoMeus(l: ModulosLista | undefined): HTMLElement {
+    const box = el("div", "auditoria-detalhe modulos-produto");
+    box.append(el("h3", "", "Meus módulos"));
+    box.append(el("p", "hint modulos-origem", "Cole o link do repositório de um módulo, seu, de outra pessoa ou um fork que você mudou. Você vê o que vem antes de instalar, e o commit visto fica fixado. Não custa nada."));
+    const form = el("form", "modulo-importar");
+    const campo = el("input"); campo.type = "text"; campo.placeholder = "https://github.com/dono/repositorio"; campo.value = imp.link; campo.spellcheck = false;
+    campo.setAttribute("aria-label", "Link do repositório do módulo"); campo.disabled = imp.lendo || ocupado !== null;
+    campo.addEventListener("input", () => { imp.link = campo.value; });
+    const ver = el("button", "btn btn-primary btn-small", imp.lendo ? "Baixando…" : "Importar pelo link"); ver.type = "submit"; ver.disabled = imp.lendo || ocupado !== null;
+    form.append(campo, ver);
+    form.addEventListener("submit", (e) => { e.preventDefault(); void pedirPrevia(campo.value); });
+    box.append(form);
+    if (imp.lendo) box.append(carregando("Baixando o repositório neste computador…"));
+    if (imp.msg !== null) box.append(el("p", `hint ${imp.msg.bad ? "bad-hint" : "audio-ok"}`, imp.msg.text));
+    if (imp.previa !== null) box.append(cartaoPrevia(imp.previa));
+    const lg = logs.get("importar");
+    if (ocupado === "importar") box.append(carregando("Instalando na máquina…"));
+    if (lg !== undefined && lg.linhas.length > 0) { const pre = el("pre", lg.ruim ? "modulo-log bad-hint" : "modulo-log hint"); pre.textContent = lg.linhas.join("\n"); box.append(pre); }
+    if (l === undefined) return box;
+    for (const a of l.avisos) box.append(el("p", "hint bad-hint", a));
+    if (l.modulos.length === 0) { box.append(el("p", "hint", "Nenhum módulo importado nesta máquina ainda.")); return box; }
+    const grade = el("div", "modulo-cartoes");
+    for (const m of l.modulos) {
+      const item = el("div", "modulo-meu");
+      item.append(cartaoDaLista(m));
+      if (m.origem !== null) item.append(el("span", "hint modulo-meu-origem", `${m.origem.repositorio} · commit ${m.origem.commit.slice(0, 7)}`));
+      const acoes = el("div", "admin-actions");
+      if (imp.removendo === m.id) {
+        acoes.append(btn(ocupado === m.id ? "Removendo…" : "Remover mesmo", "btn-bad", () => { void removerImportado(m); }), btn("Manter", "btn-ghost", () => { imp.removendo = null; render(); }));
+      } else {
+        const up = btn("Atualizar", "btn-ghost", () => { if (m.origem !== null) void pedirPrevia(m.origem.url); }, m.origem === null || imp.lendo);
+        up.title = "Baixa o repositório de novo e mostra o commit novo antes de trocar";
+        acoes.append(up, btn("Remover", "btn-ghost", () => { imp.removendo = m.id; render(); }, l.erroMaquina !== null));
+      }
+      item.append(acoes);
+      grade.append(item);
+    }
+    box.append(grade);
     return box;
   }
 
@@ -468,7 +579,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     linha("Acesso", m.credenciais.length > 0 ? `Chave guardada na máquina (${m.credenciais.map((c) => c.rotulo).join(", ")})` : "Sem chave no app (o módulo cuida do login)");
     linha("Onde roda", `Agente da máquina ${deps.host()}`);
     const id = el("code", "", m.id); linha("Identificador", id);
-    linha("Origem", l.fonte.repositorio);
+    linha("Origem", m.origem !== null ? `${m.origem.repositorio} · commit ${m.origem.commit.slice(0, 7)}` : m.repo !== null ? `${l.fonte.repositorio} → ${m.repo.url.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "")} · commit ${m.repo.commit.slice(0, 7)}` : l.fonte.repositorio);
+    if (m.requer.length > 0) linha("Usa os módulos", m.requer.join(", "));
     const box = el("div", "modulo-caixa"); box.append(dl);
     col.append(el("h3", "", "Detalhes"), box);
     return col;
@@ -549,7 +661,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // Sem produto de módulos nesta máquina: só o que já vem no meu-bot, sem "Atualizar módulos" e sem lista para ler.
     if (!temProdutos) {
       if (deps.crm !== null) panel.append(blocoIncluido(deps.crm));
-      else panel.append(el("p", "hint", "Esta máquina não tem módulos."));
+      if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
+      if (listas === null && lendo) panel.append(carregando("Lendo os módulos da máquina…"));
+      panel.append(blocoMeus(listas?.find((x) => x.produto === IMPORTADOS)));
       return;
     }
     const b = el("button", "btn btn-ghost btn-small", "Atualizar módulos"); b.type = "button";
@@ -564,7 +678,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // O SSH é um só para todos os produtos: o erro da máquina aparece uma vez, em cima.
     const erroMaquina = listas.find((x) => x.erroMaquina !== null)?.erroMaquina ?? null;
     if (erroMaquina !== null) panel.append(el("p", "hint bad-hint", erroMaquina));
-    for (const x of listasDoApp(listas, deps.soDoProduto)) panel.append(blocoDoProduto(x));
+    for (const x of listasDoApp(listas.filter((y) => y.produto !== IMPORTADOS), deps.soDoProduto)) panel.append(blocoDoProduto(x));
+    panel.append(blocoMeus(listas.find((x) => x.produto === IMPORTADOS)));
   }
   /** O estado do CRM mudou (consulta, instalação, progresso): repinta a lista se ela está na tela; a ficha não mostra o CRM. */
   function repintarLista(): void {

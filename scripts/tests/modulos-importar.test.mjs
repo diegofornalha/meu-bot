@@ -1,0 +1,187 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// Importar módulo pelo link (docs/planos/marketplace-skills.md, fase 4): o link (de qualquer dono: o fork de alguém
+// vale igual), a prévia, as recusas, a troca de um módulo pelo fork, o `requer`, o agregador com `repo` e os scripts
+// do origem.json rodados de verdade num HOME temporário.
+const req = createRequire(import.meta.url);
+const c = req("../../dist/main/modulos/modulos-importar-core.js");
+const core = req("../../dist/main/modulos/modulos-core.js");
+const fonte = req("../../dist/main/modulos/modulos-fonte-core.js");
+const skills = req("../../dist/main/agente/skills-importar-core.js");
+
+const SHA = "a".repeat(40);
+const SHA2 = "b".repeat(40);
+const MODULO = { id: "video-colagem", rotulo: "Vídeo de colagem", versao: "1.2.0", descricao: "Colagens com narração", pasta: "colagem", requisitos: ["ffmpeg"], pagina: { rotulo: "Estúdio", porta: 8881, caminho: "/" } };
+const manifesto = (modulos = [MODULO]) => JSON.stringify({ produto: "meu-bot-video", modulos });
+const arquivos = (extra = []) => [{ caminho: "modulos.json", bytes: 300, link: false }, { caminho: "colagem/instalar.sh", bytes: 100, link: false }, { caminho: "colagem/desinstalar.sh", bytes: 50, link: false }, ...extra];
+const previa = (p = {}) => c.montarPrevia({ url: "https://github.com/diegofornalha/meu-bot-video-colagem.git", commit: SHA, data: "2026-12-01T10:00:00Z", manifesto: manifesto(), arquivos: arquivos(), ...p });
+
+test("linkDoModulo: dono/repo, a página do GitHub e URLs git de qualquer dono ou servidor; o resto é recusado", () => {
+  assert.equal(c.linkDoModulo("diegofornalha/meu-bot-video-colagem"), "https://github.com/diegofornalha/meu-bot-video-colagem.git");
+  assert.equal(c.linkDoModulo("https://github.com/diegofornalha/meu-bot-video-colagem/tree/main/colagem"), "https://github.com/diegofornalha/meu-bot-video-colagem.git");
+  // Fork de outra pessoa: nenhuma lista de donos.
+  assert.equal(c.linkDoModulo("https://github.com/fulana-dev/meu-bot-video-colagem"), "https://github.com/fulana-dev/meu-bot-video-colagem.git");
+  assert.equal(c.linkDoModulo("fulana-dev/colagem-do-jeito-dela"), "https://github.com/fulana-dev/colagem-do-jeito-dela.git");
+  assert.equal(c.linkDoModulo("https://gitlab.com/fulana/modulo-x.git"), "https://gitlab.com/fulana/modulo-x.git");
+  assert.equal(c.linkDoModulo("git@codeberg.org:fulana/modulo-x.git"), "git@codeberg.org:fulana/modulo-x.git");
+  // Pasta local e transportes que executam comando continuam fora (repoValido).
+  for (const ruim of ["", "file:///Users/x/modulo", "/Users/x/modulo", "~/modulo", "ext::sh -c id", "--upload-pack=x", "github.com/fulana", "a/../b", null]) assert.equal(c.linkDoModulo(ruim), null, String(ruim));
+});
+
+test("linkDaSkill continua igual: é o mesmo linkDoRepo dos módulos", () => {
+  assert.equal(skills.linkDaSkill, fonte.linkDoRepo);
+  assert.equal(c.linkDoModulo, fonte.linkDoRepo);
+  assert.equal(skills.linkDaSkill("http://www.github.com/fulano/minha-skill.git"), "https://github.com/fulano/minha-skill.git");
+});
+
+test("montarPrevia: nome, descrição, requisitos, porta, versão, arquivos e commit fixado", () => {
+  const r = previa();
+  assert.equal(r.ok, true);
+  const p = r.previa;
+  assert.deepEqual([p.repositorio, p.commit, p.produto, p.total, p.bytes], ["diegofornalha/meu-bot-video-colagem", SHA, "meu-bot-video", 3, 450]);
+  assert.deepEqual([p.modulo.id, p.modulo.rotulo, p.modulo.versao, p.modulo.pagina.porta, p.modulo.requisitos], ["video-colagem", "Vídeo de colagem", "1.2.0", 8881, ["ffmpeg"]]);
+  assert.deepEqual(p.modulo.repo, { url: "https://github.com/diegofornalha/meu-bot-video-colagem.git", commit: SHA }, "o commit visto é o que fica fixado");
+  assert.deepEqual(p.arquivos, ["colagem/desinstalar.sh", "colagem/instalar.sh", "modulos.json"]);
+  assert.deepEqual([p.atual, p.substitui, p.recusa], [null, null, null]);
+});
+
+test("montarPrevia: recusa o que não é o repositório de UM módulo", () => {
+  assert.match(previa({ manifesto: null }).erro, /não tem um modulos\.json/);
+  assert.match(previa({ manifesto: "{x" }).erro, /não é um JSON válido/);
+  assert.match(previa({ manifesto: manifesto([MODULO, { ...MODULO, id: "outro", pasta: "outro" }]) }).erro, /tem 2 módulos; o repositório de um módulo traz um só/);
+  assert.match(previa({ manifesto: JSON.stringify({ produto: "meu-bot-video", modulos: [{ repo: "https://github.com/a/b.git" }] }) }).erro, /agregador/);
+  assert.match(previa({ manifesto: manifesto([{ ...MODULO, versao: "1" }]) }).erro, /x\.y\.z/);
+  assert.match(previa({ arquivos: arquivos([{ caminho: "colagem/x", bytes: 0, link: true }]) }).erro, /symlinks/);
+  assert.match(previa({ arquivos: arquivos().filter((a) => a.caminho !== "colagem/instalar.sh") }).erro, /não traz colagem\/instalar\.sh/);
+  assert.match(previa({ arquivos: arquivos([{ caminho: "grande.bin", bytes: c.MODULO_MAX_BYTES + 1, link: false }]) }).erro, /limite de um módulo/);
+  assert.equal(previa({ url: "file:///tmp/x" }).ok, false);
+  assert.equal(previa({ commit: "abc" }).ok, false);
+});
+
+test("conflito: mesmo repositório atualiza; fork (outro dono) ou produto com o mesmo id substitui; porta de outro módulo é recusa", () => {
+  const p = previa().previa;
+  const orig = { url: "https://github.com/diegofornalha/meu-bot-video-colagem.git", repositorio: "diegofornalha/meu-bot-video-colagem", commit: SHA2, em: null };
+  assert.deepEqual(c.conflito(p, []), { atual: null, substitui: null, recusa: null });
+  // Atualização: o mesmo repositório (com ou sem .git, maiúsculas).
+  assert.deepEqual(c.conflito(p, [{ id: "video-colagem", rotulo: "Colagem", porta: 8881, origem: { ...orig, url: "https://github.com/DiegoFornalha/meu-bot-video-colagem" } }]), { atual: SHA2, substitui: null, recusa: null });
+  // Fork de outra dona no lugar do original importado: substitui, com o repositório antigo.
+  const fork = c.montarPrevia({ url: "https://github.com/fulana-dev/meu-bot-video-colagem.git", commit: SHA, data: null, manifesto: manifesto(), arquivos: arquivos() }).previa;
+  assert.equal(fork.repositorio, "fulana-dev/meu-bot-video-colagem");
+  assert.deepEqual(c.conflito(fork, [{ id: "video-colagem", rotulo: "Colagem", porta: 8881, origem: orig }]), { atual: null, substitui: { id: "video-colagem", rotulo: "Colagem", repositorio: "diegofornalha/meu-bot-video-colagem" }, recusa: null });
+  // Fork no lugar do módulo de um produto (agregador): substitui, repositório null.
+  assert.deepEqual(c.conflito(fork, [{ id: "video-colagem", rotulo: "Colagem", porta: 8881, origem: null }]).substitui, { id: "video-colagem", rotulo: "Colagem", repositorio: null });
+  // A porta de OUTRO módulo: recusa, com o motivo.
+  const r = c.conflito(p, [{ id: "video-cinema", rotulo: "Cinema", porta: 8881, origem: null }]);
+  assert.match(r.recusa, /porta 8881 já é do módulo Cinema \(video-cinema\)/);
+  // A porta do próprio módulo que ele substitui não conta.
+  assert.equal(c.conflito(fork, [{ id: "video-colagem", rotulo: "Colagem", porta: 8881, origem: orig }]).recusa, null);
+});
+
+test("ordemDeLigar: o requerido primeiro, sem repetir; requerido desconhecido e ciclo são erro", () => {
+  const mods = { "video-folhas": ["video-generativo"], "video-generativo": [], "video-fantasia": ["video-cinema", "video-generativo"], "video-cinema": ["video-generativo"], a: ["b"], b: ["a"], solto: ["nao-existe"] };
+  const achar = (id) => (id in mods ? { id, rotulo: id, requer: mods[id] } : null);
+  assert.deepEqual(c.ordemDeLigar("video-folhas", achar), { ordem: ["video-generativo", "video-folhas"] });
+  assert.deepEqual(c.ordemDeLigar("video-fantasia", achar), { ordem: ["video-generativo", "video-cinema", "video-fantasia"] });
+  assert.match(c.ordemDeLigar("solto", achar).erro, /precisa do módulo nao-existe/);
+  assert.match(c.ordemDeLigar("a", achar).erro, /em círculo \(a → b → a\)/);
+  assert.match(c.ordemDeLigar("zzz", achar).erro, /desconhecido/);
+});
+
+test("parseManifesto: agregador com repo (commit opcional) junto de pasta; requer validado", () => {
+  const m = core.parseManifesto({ produto: "meu-bot-video", modulos: [
+    { id: "video-cartoon", versao: "3.0.0", pasta: "pagina" },
+    { repo: "https://github.com/diegofornalha/meu-bot-video-colagem.git" },
+    { repo: "https://github.com/fulana-dev/meu-bot-video-folhas.git", commit: SHA, id: "video-folhas" },
+  ] });
+  assert.deepEqual(m.modulos.map((x) => [x.id, x.repo, x.requer]), [["video-cartoon", null, []]]);
+  assert.deepEqual(m.repos, [{ url: "https://github.com/diegofornalha/meu-bot-video-colagem.git", commit: null, id: null }, { url: "https://github.com/fulana-dev/meu-bot-video-folhas.git", commit: SHA, id: "video-folhas" }]);
+  // Só entradas repo: vale (o agregador puro).
+  assert.equal(core.parseManifesto({ produto: "meu-bot-video", modulos: [{ repo: "git@github.com:a/b.git" }] }).repos.length, 1);
+  const ruim = (entrada, re) => assert.throws(() => core.parseManifesto({ produto: "meu-bot-video", modulos: [entrada] }), re);
+  ruim({ repo: "file:///etc/x" }, /repo precisa ser a URL/);
+  ruim({ repo: "/Users/x/modulo" }, /repo precisa ser a URL/);
+  ruim({ repo: "ext::sh -c id" }, /repo precisa ser a URL/);
+  ruim({ repo: "https://github.com/a/b.git", pasta: "b" }, /pasta ou repo/);
+  ruim({ repo: "https://github.com/a/b.git", commit: "abc123" }, /hash inteiro/);
+  ruim({ repo: "https://github.com/a/b.git", id: "../x" }, /id inválido/);
+  assert.throws(() => core.parseManifesto({ produto: "meu-bot-video", modulos: [{ repo: "https://github.com/a/b.git" }, { repo: "https://github.com/A/B.git" }] }), /repo repetido/);
+  assert.throws(() => core.parseManifesto({ produto: "meu-bot-video", modulos: [{ id: "x-a", versao: "1.0.0" }, { repo: "https://github.com/a/b.git", id: "x-a" }] }), /id repetido/);
+  // requer
+  assert.deepEqual(core.parseManifesto({ produto: "meu-bot-video", modulos: [{ id: "video-folhas", versao: "1.0.0", requer: ["video-generativo", "video-generativo"] }] }).modulos[0].requer, ["video-generativo"]);
+  ruim({ id: "video-folhas", versao: "1.0.0", requer: "video-generativo" }, /requer precisa ser uma lista/);
+  ruim({ id: "video-folhas", versao: "1.0.0", requer: ["Video Generativo"] }, /requer tem um id inválido/);
+  ruim({ id: "video-folhas", versao: "1.0.0", requer: ["video-folhas"] }, /a si mesmo/);
+});
+
+test("pastaDoRepo: uma pasta por repositório e commit; fork e original não se misturam", () => {
+  const a = c.pastaDoRepo("https://github.com/diegofornalha/meu-bot-video-colagem.git", SHA);
+  assert.equal(a, `diegofornalha-meu-bot-video-colagem-${SHA}`);
+  assert.notEqual(a, c.pastaDoRepo("https://github.com/fulana-dev/meu-bot-video-colagem.git", SHA));
+  assert.notEqual(a, c.pastaDoRepo("https://github.com/diegofornalha/meu-bot-video-colagem.git", SHA2));
+  assert.equal(c.pastaDoRepo("git@gitlab.com:x/y.git", SHA), `gitlab.com-x-y-${SHA}`);
+  assert.throws(() => c.pastaDoRepo("file:///x", SHA));
+  assert.throws(() => c.pastaDoRepo("https://github.com/a/b.git", "abc"));
+});
+
+const bash = (home, script) => spawnSync("bash", ["-c", script], { env: { ...process.env, HOME: home }, encoding: "utf8" });
+
+test("origem.json: grava, marca a atualização, lista, entra no estado e sai sem levar os dados", () => {
+  const home = mkdtempSync(join(tmpdir(), "mod-imp-"));
+  const url = "https://github.com/fulana-dev/meu-bot-video-colagem.git";
+  let r = bash(home, c.origemSh("video-colagem", { url, commit: SHA, em: "2026-12-12T10:00:00.000Z" }));
+  assert.match(r.stdout, /ORIGEM=ok/); assert.doesNotMatch(r.stdout, /ERA=1/);
+  const arq = join(home, ".local/share/meu-bot/modulos/video-colagem/origem.json");
+  assert.deepEqual(JSON.parse(readFileSync(arq, "utf8")), { url, commit: SHA, em: "2026-12-12T10:00:00.000Z", origem: "link" });
+  r = bash(home, c.origemSh("video-colagem", { url, commit: SHA2, em: "2026-12-12T11:00:00.000Z" }));
+  assert.match(r.stdout, /ERA=1/, "segunda vez é atualização");
+  // Um origem.json estragado fica de fora da lista.
+  mkdirSync(join(home, ".local/share/meu-bot/modulos/ruim"), { recursive: true });
+  writeFileSync(join(home, ".local/share/meu-bot/modulos/ruim/origem.json"), "{x");
+  const origens = c.parseOrigens(bash(home, c.origensSh()).stdout);
+  assert.deepEqual([...origens.keys()], ["video-colagem"]);
+  assert.deepEqual(origens.get("video-colagem"), { url, repositorio: "fulana-dev/meu-bot-video-colagem", commit: SHA2, em: "2026-12-12T11:00:00.000Z" });
+  // O estado da máquina inclui os importados (o app ainda não sabe os ids deles).
+  const dir = join(home, ".local/share/meu-bot/modulos/video-colagem");
+  writeFileSync(join(dir, "ligado"), ""); writeFileSync(join(dir, "VERSION"), "1.2.0\n"); writeFileSync(join(dir, "opcoes.json"), "{}");
+  const est = core.parseEstado(bash(home, core.estadoSh(["outro-mod"], true)).stdout);
+  assert.deepEqual(est["video-colagem"].ligado, true);
+  assert.equal(est["video-colagem"].versao, "1.2.0");
+  assert.equal(core.parseEstado(bash(home, core.estadoSh(["outro-mod"])).stdout)["video-colagem"], undefined, "sem `importados`, como antes");
+  // Remover: tira o origem.json e o ligado; opções e dados ficam.
+  mkdirSync(join(home, ".local/share/meu-bot-video/projetos"), { recursive: true });
+  assert.match(bash(home, c.removerOrigemSh("video-colagem")).stdout, /OK=1/);
+  assert.equal(existsSync(arq), false); assert.equal(existsSync(join(dir, "ligado")), false);
+  assert.equal(existsSync(join(dir, "opcoes.json")), true); assert.equal(existsSync(join(home, ".local/share/meu-bot-video/projetos")), true);
+  assert.match(bash(home, c.removerOrigemSh("video-colagem")).stdout, /ERRO=ausente/);
+  assert.throws(() => c.origemSh("../x", { url, commit: SHA, em: "2026-12-12T10:00:00Z" }));
+  assert.throws(() => c.origemSh("video-colagem", { url: "file:///x", commit: SHA, em: "2026-12-12T10:00:00Z" }));
+  assert.throws(() => c.removerOrigemSh("a b"));
+});
+
+test("git: clone raso e ida a um commit fixado (os mesmos argumentos que o app usa)", () => {
+  const raiz = mkdtempSync(join(tmpdir(), "mod-imp-git-"));
+  const src = join(raiz, "src");
+  mkdirSync(join(src, "colagem"), { recursive: true });
+  const g = (cwd, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "protocol.file.allow=always", ...a], { cwd, encoding: "utf8" }).trim();
+  g(raiz, "init", "-q", src);
+  g(src, "config", "uploadpack.allowAnySHA1InWant", "true");
+  writeFileSync(join(src, "modulos.json"), manifesto()); writeFileSync(join(src, "colagem/instalar.sh"), "echo v1\n");
+  g(src, "add", "."); g(src, "commit", "-qm", "v1");
+  const v1 = g(src, "rev-parse", "HEAD");
+  writeFileSync(join(src, "colagem/instalar.sh"), "echo v2\n"); g(src, "commit", "-qam", "v2");
+  const dst = join(raiz, "dst");
+  g(raiz, ...fonte.cloneArgs(`file://${src}`, dst));
+  assert.notEqual(g(raiz, ...c.headArgs(dst)), v1);
+  g(raiz, ...c.buscarCommitArgs(dst, v1));
+  g(raiz, ...c.irAoCommitArgs(dst));
+  assert.equal(g(raiz, ...c.headArgs(dst)), v1);
+  assert.equal(readFileSync(join(dst, "colagem/instalar.sh"), "utf8"), "echo v1\n");
+  assert.match(g(raiz, ...c.dataArgs(dst)), /^\d{4}-\d{2}-\d{2}T/);
+  assert.throws(() => c.buscarCommitArgs(dst, "--upload-pack=x"));
+});
