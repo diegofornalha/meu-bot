@@ -505,6 +505,13 @@ muda mais que isso (`src/renderer/lib/plataforma.ts`). O HTML fixo passa por `te
 que cita tecla do Mac sem passar pela regra reprova, e texto fixo do HTML que cita o Mac sem `data-do-mac` também.
 Ficam de fora, por enquanto, as mensagens de erro do main que só acontecem em caminho do macOS (host local, admin,
 usuários do Mac) e as da Conta Google.
+**Computador no Windows** (`telaComputador`, a segunda portada, 13 dez 2026): a página não tinha nada do macOS. Ela
+pergunta à máquina por SSH (`execNaMaquina`), instala com `ssh` e `scp` (`installTela`) e abre o noVNC por um forward
+(`ensureForwardExtra`), os mesmos caminhos da ponte e dos módulos no Windows. Vale para qualquer máquina por SSH,
+inclusive o "Este Windows" (o usuário da distro tem sudo sem senha, então o instalador da tela roda sozinho). A prova
+no runner é o modo `-f tela=true` (`MEU_BOT_FUMACA_TELA`, `src/main/maquina/tela-prova.ts`): prepara o "Este Windows",
+instala a tela nele com o código do botão, liga, pede o endereço e confere que o noVNC responde em `127.0.0.1` pelo
+forward. O que a prova não vê: a imagem dentro do `<webview>` e o clique nela.
 
 **Este Windows** (`caps.hostWsl`, `CAPS_SO_WINDOWS`, só no Windows e nos apps que instalam o backend): o equivalente
 do "Este Mac". O app prepara uma distro WSL própria e a alcança por SSH em `127.0.0.1`, como uma máquina Linux

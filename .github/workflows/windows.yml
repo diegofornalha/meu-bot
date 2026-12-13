@@ -13,6 +13,9 @@
 #   - "Permitir suporte" (`-f suporte=true`): no app instalado, a fumaça abre o controle do app para um token de suporte
 #     (MEU_BOT_FUMACA_SUPORTE=1, suporte-remoto.ts › provaDoSuporte) e confere as ferramentas, o log, o diagnóstico, a
 #     tela inteira e a recusa sem o token.
+#   - Computador (`-f tela=true`): no app instalado, a fumaça prepara o "Este Windows", instala nele a tela do bot com
+#     o código do botão, liga e abre o noVNC pelo forward (MEU_BOT_FUMACA_TELA=1, src/main/maquina/tela-prova.ts): o
+#     caminho inteiro da página Computador no Windows (comando por SSH, scp, forward e a página em 127.0.0.1).
 #   - moldura da janela (`-f moldura=true`): no app instalado, a fumaça abre uma janela de máquina, confere a folga dos
 #     botões da janela e o Ctrl+vírgula e fotografa a tela (MEU_BOT_FUMACA_MOLDURA, src/main/app/moldura-prova.ts).
 #   - ponte local (`gh workflow run windows.yml --ref <branch> -f ponte=true`, por cima de um dos dois): no app instalado,
@@ -52,6 +55,11 @@ on:
         type: boolean
         required: false
         default: false
+      tela:
+        description: "Também prova a página Computador: prepara o \"Este Windows\", instala a tela nele, liga e abre o noVNC pelo forward (uns 15 min a mais)."
+        type: boolean
+        required: false
+        default: false
       moldura:
         description: "Também prova a moldura da janela: abre uma janela de máquina, confere a folga dos botões da janela e o Ctrl+vírgula, e fotografa a tela (claro, escuro, barra recolhida, 360 px)."
         type: boolean
@@ -67,7 +75,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}-${{ inputs.release || 'codigo' }}-${{ inputs.wsl && 'wsl' || 'fumaca' }}${{ inputs.ponte && '-ponte' || '' }}${{ inputs.suporte && '-suporte' || '' }}${{ inputs.moldura && '-moldura' || '' }}${{ inputs.derivado && '-derivado' || '' }}
+  group: windows-${{ github.ref }}-${{ inputs.release || 'codigo' }}-${{ inputs.wsl && 'wsl' || 'fumaca' }}${{ inputs.ponte && '-ponte' || '' }}${{ inputs.suporte && '-suporte' || '' }}${{ inputs.tela && '-tela' || '' }}${{ inputs.moldura && '-moldura' || '' }}${{ inputs.derivado && '-derivado' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -84,6 +92,11 @@ jobs:
       # Entrada de quem dispara: só chega aos scripts pelo ambiente, nunca colada num comando.
       RELEASE: ${{ inputs.release }}
     steps:
+      # O Git do runner do Windows troca LF por CRLF no checkout, e a release é empacotada no macOS, com LF: sem isto
+      # os scripts de shell que o app manda para as máquinas (backend-colima/*.sh) chegam lá com CRLF e não rodam
+      # ("set: pipefail: invalid option name"), o que não acontece com o instalador de verdade.
+      - name: Arquivos com LF, como na release
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -382,6 +395,33 @@ jobs:
         run: |
           $dist = if ($env:MODO -eq "release") { "fonte-release\dist" } else { "dist" }
           node scripts/fumaca-conferir.mjs (Join-Path $env:SAIDA "relatorio-suporte.json") --versao $env:VERSAO --plataforma win32 --variante $env:VARIANTE --dist $dist --wsl
+
+      # ── Computador (-f tela=true): a tela do bot instalada no "Este Windows", ligada e aberta pelo forward ──
+      - name: Computador (MEU_BOT_FUMACA_TELA)
+        if: always() && inputs.tela && steps.instalar.outputs.tem_fumaca == 'sim'
+        run: |
+          Get-Process -Name $env:APP -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:MEU_BOT_FUMACA = Join-Path $env:SAIDA "relatorio-tela.json"
+          $env:MEU_BOT_FUMACA_TELA = "1"
+          $t0 = Get-Date
+          $p = Start-Process -FilePath $env:EXE -PassThru
+          $null = $p.Handle
+          # O preparo do Este Windows tem 30 min de prazo no app; 35 min sem sair é travamento.
+          if (-not $p.WaitForExit(2100000)) {
+            taskkill /IM "$env:APP.exe" /F /T | Out-Null
+            "- Computador: o app **não saiu em 35 min**" >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            "- Computador: o app saiu com código ``$($p.ExitCode)`` em $([math]::Round(((Get-Date) - $t0).TotalSeconds)) s" >> $env:GITHUB_STEP_SUMMARY
+          }
+          if (Test-Path $env:MEU_BOT_FUMACA) { Get-Content $env:MEU_BOT_FUMACA } else { Write-Host "sem relatório em $env:MEU_BOT_FUMACA" }
+          $log = Join-Path $env:DADOS "meu-bot.log"
+          if (Test-Path $log) { Copy-Item $log (Join-Path $env:SAIDA "meu-bot-tela.log") }
+          exit 0
+      - name: Conferir o Computador
+        if: always() && inputs.tela && steps.instalar.outputs.tem_fumaca == 'sim'
+        run: |
+          $dist = if ($env:MODO -eq "release") { "fonte-release\dist" } else { "dist" }
+          node scripts/fumaca-conferir.mjs (Join-Path $env:SAIDA "relatorio-tela.json") --versao $env:VERSAO --plataforma win32 --variante $env:VARIANTE --dist $dist --wsl
 
       # ── Moldura da janela (-f moldura=true): a barra do app até o topo, com os botões da janela por cima dela ──
       - name: Moldura da janela (MEU_BOT_FUMACA_MOLDURA)

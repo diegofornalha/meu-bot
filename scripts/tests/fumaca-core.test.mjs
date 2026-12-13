@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
-const { arquivoDaFumaca, codigoDeSaida, fumacaPronta, fumacaWslPedida, janelaDaFumaca, montarRelatorio, prazoDaFumaca, PRAZO_FUMACA_MS, PRAZO_FUMACA_WSL_MS, textoDoErro } = require("../../dist/main/app/fumaca-core.js");
+const { arquivoDaFumaca, codigoDeSaida, fumacaPronta, fumacaTelaPedida, fumacaWslPedida, janelaDaFumaca, montarRelatorio, prazoDaFumaca, PRAZO_FUMACA_MS, PRAZO_FUMACA_WSL_MS, textoDoErro } = require("../../dist/main/app/fumaca-core.js");
 const { capsFor, CAPS_DE_PLATAFORMA, CAPS_SO_WINDOWS } = require("../../dist/main/app/variant-core.js");
 const { conferirFumaca, resumoDaFumaca } = await import("../fumaca-conferir.mjs");
 
@@ -82,9 +82,9 @@ test("conferir: janela não carregada e erro do app reprovam, com a primeira lin
 });
 
 test("conferir: capacidade ligada no app sem estar no contrato não passa (e a desligada que o contrato promete também não)", () => {
-  // O app do Windows passou a oferecer o painel Computador sem a tabela (capsFor) dizer: é o que o contrato segura.
-  const ligada = montarRelatorio(base({ caps: { ...capsFor("client-staging", "1.3.0", "win32"), telaComputador: true } }));
-  assert.deepEqual(conferirFumaca(ligada, ESPERADO, capsFor), ['capacidade "telaComputador": o app diz true, o contrato (capsFor) diz false']);
+  // O app do Windows passou a oferecer os atalhos na mesa sem a tabela (capsFor) dizer: é o que o contrato segura.
+  const ligada = montarRelatorio(base({ caps: { ...capsFor("client-staging", "1.3.0", "win32"), atalhosMesa: true } }));
+  assert.deepEqual(conferirFumaca(ligada, ESPERADO, capsFor), ['capacidade "atalhosMesa": o app diz true, o contrato (capsFor) diz false']);
   // O inverso: o contrato promete (macOS) e o app não entrega.
   const mac = { versao: "1.3.0", plataforma: "darwin", variante: "client-staging" };
   const faltando = montarRelatorio(base({ plataforma: "darwin", caps: { ...capsFor("client-staging", "1.3.0", "darwin"), controleRemoto: false } }));
@@ -94,15 +94,15 @@ test("conferir: capacidade ligada no app sem estar no contrato não passa (e a d
   assert.match(conferirFumaca(montarRelatorio(base({ caps: { ...semChat, inventada: true } })), ESPERADO, capsFor).join("\n"), /"chat": o app diz \(ausente\)[^\n]*\n[^\n]*"inventada": o app diz true, o contrato \(capsFor\) diz \(ausente\)/);
 });
 
-test("conferir: no Windows de hoje, a única capacidade de plataforma ligada é o controle externo (religar outra muda este teste e a prova)", () => {
+test("conferir: no Windows de hoje, as capacidades de plataforma ligadas são o controle externo e o Computador (religar outra muda este teste e a prova)", () => {
   const caps = capsFor("client-staging", "1.3.0", "win32");
-  assert.deepEqual(CAPS_DE_PLATAFORMA.filter((k) => caps[k] === true), ["controleRemoto"]);
+  assert.deepEqual(CAPS_DE_PLATAFORMA.filter((k) => caps[k] === true), ["controleRemoto", "telaComputador"]);
 });
 
 test("conferir: as que só existem no Windows são o Este Windows (hostWsl) e os botões da janela na barra; o resumo lista as ligadas", () => {
   const caps = capsFor("client-staging", "1.3.0", "win32");
   assert.deepEqual(CAPS_SO_WINDOWS.filter((k) => caps[k] === true), ["hostWsl", "botoesNaBarra"]);
-  assert.match(resumoDaFumaca(montarRelatorio(base()), [], [...CAPS_DE_PLATAFORMA, ...CAPS_SO_WINDOWS]), /ligadas \| `controleRemoto`, `hostWsl`, `botoesNaBarra` \|/);
+  assert.match(resumoDaFumaca(montarRelatorio(base()), [], [...CAPS_DE_PLATAFORMA, ...CAPS_SO_WINDOWS]), /ligadas \| `controleRemoto`, `telaComputador`, `hostWsl`, `botoesNaBarra` \|/);
 });
 
 const WSL_OK = { ok: true, estado: "pronto", alias: "meu-bot-staging-wsl", erro: null, log: ["✓ meu-bot-staging-wsl responde por SSH"], ms: 240_000 };
@@ -111,6 +111,7 @@ test("fumaça com MEU_BOT_FUMACA_WSL: prazo longo, o preparo entra no relatório
   assert.equal(fumacaWslPedida({ MEU_BOT_FUMACA_WSL: "1" }), true);
   assert.equal(prazoDaFumaca({}), PRAZO_FUMACA_MS);
   assert.equal(prazoDaFumaca({ MEU_BOT_FUMACA_WSL: "1" }), PRAZO_FUMACA_WSL_MS);
+  assert.equal(prazoDaFumaca({ MEU_BOT_FUMACA_TELA: "1" }), PRAZO_FUMACA_WSL_MS);
   const ESP = { versao: "1.3.0", plataforma: "win32", variante: "client-staging", wsl: true };
   const ok = montarRelatorio(base({ wsl: WSL_OK }));
   assert.equal(ok.ok, true);
@@ -140,8 +141,8 @@ test("resumo: diz se passou, a versão, a janela e as capacidades de plataforma"
   assert.match(ok, /Fumaça do app: passou/);
   assert.match(ok, /`1\.3\.0`/);
   assert.match(ok, /carregou: `picker\.html`/);
-  assert.match(ok, /ligadas \| `controleRemoto` \|/);
-  assert.match(resumoDaFumaca(montarRelatorio(base({ caps: { ...capsFor("client-staging", "1.3.0", "win32"), controleRemoto: false } })), [], CAPS_DE_PLATAFORMA), /ligadas \| nenhuma/);
+  assert.match(ok, /ligadas \| `controleRemoto`, `telaComputador` \|/);
+  assert.match(resumoDaFumaca(montarRelatorio(base({ caps: { ...capsFor("client-staging", "1.3.0", "win32"), controleRemoto: false, telaComputador: false } })), [], CAPS_DE_PLATAFORMA), /ligadas \| nenhuma/);
   assert.match(resumoDaFumaca(r, ["versão: x"], CAPS_DE_PLATAFORMA), /FALHOU[\s\S]*- versão: x/);
   assert.match(resumoDaFumaca(null, ["o app não gravou o relatório"]), /FALHOU/);
 });
@@ -157,4 +158,10 @@ test("main.ts liga a fumaça antes da trava de instância, e o workflow Windows 
   assert.match(wf, /MEU_BOT_FUMACA_WSL/);
   assert.match(wf, /fumaca-conferir\.mjs[^\n]*--wsl/);
   assert.match(wf, /ssh(\.exe)? [^\n]*\$env:ALIAS_WSL[^\n]*true/);
+});
+
+test("a prova do Computador só liga com MEU_BOT_FUMACA_TELA=1 (outro valor, ou a variável ausente, não liga)", () => {
+  assert.equal(fumacaTelaPedida({ MEU_BOT_FUMACA_TELA: "1" }), true);
+  assert.equal(fumacaTelaPedida({ MEU_BOT_FUMACA_TELA: " 1 " }), true);
+  for (const env of [{}, { MEU_BOT_FUMACA_TELA: "" }, { MEU_BOT_FUMACA_TELA: "0" }, { MEU_BOT_FUMACA_TELA: "true" }, { MEU_BOT_FUMACA_WSL: "1" }]) assert.equal(fumacaTelaPedida(env), false, JSON.stringify(env));
 });

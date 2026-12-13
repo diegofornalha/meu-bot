@@ -23,7 +23,12 @@ export const fumacaPontePedida = (env: Record<string, string | undefined>): stri
 export const fumacaSuportePedida = (env: Record<string, string | undefined>): boolean => (env.MEU_BOT_FUMACA_SUPORTE ?? "").trim() === "1";
 /** `MEU_BOT_FUMACA_MOLDURA=<pasta>`: a fumaça também prova a moldura do Windows (moldura-prova.ts) e deixa as fotos da tela nessa pasta. */
 export const fumacaMolduraPedida = (env: Record<string, string | undefined>): string | null => { const v = (env.MEU_BOT_FUMACA_MOLDURA ?? "").trim(); return v === "" ? null : v; };
-export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) || fumacaPontePedida(env) !== null ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
+/**
+ * `MEU_BOT_FUMACA_TELA=1`: a fumaça também prova a página Computador de ponta a ponta (maquina/tela-prova.ts): prepara
+ * o "Este Windows", instala a tela nele, liga e abre o endereço do noVNC pelo forward. Tem o prazo do preparo do WSL.
+ */
+export const fumacaTelaPedida = (env: Record<string, string | undefined>): boolean => (env.MEU_BOT_FUMACA_TELA ?? "").trim() === "1";
+export const prazoDaFumaca = (env: Record<string, string | undefined>): number => (fumacaWslPedida(env) || fumacaTelaPedida(env) || fumacaPontePedida(env) !== null ? PRAZO_FUMACA_WSL_MS : PRAZO_FUMACA_MS);
 
 /** O que o preparo do "Este Windows" deixou no relatório (MEU_BOT_FUMACA_WSL). */
 export interface WslNaFumaca { ok: boolean; estado: string; alias: string; erro: string | null; log: string[]; ms: number }
