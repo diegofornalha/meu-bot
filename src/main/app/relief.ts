@@ -3,7 +3,7 @@
  * etapas e números de antes/depois, e no fim abre a janela principal da máquina e se fecha. É o que
  * o botão "aliviar grokbot-1.app" da mesa chama, via `--alivio=<host>` (second-instance).
  */
-import { molduraDaJanela } from "./moldura-core";
+import { molduraDoApp, registrarMoldura } from "./moldura";
 import { caps } from "./variant";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
 import { spawn } from "node:child_process";
@@ -132,12 +132,13 @@ export function showRelief(host: string): void {
   if (reliefWin !== null && !reliefWin.isDestroyed()) { reliefWin.show(); reliefWin.focus(); return; }
   const win = new BrowserWindow({
     width: 560, height: 520, resizable: false, minimizable: true, title: `aliviar ${host}`,
-    ...molduraDaJanela(caps().semaforoNaBarra), backgroundColor: backgroundColor(),
+    ...molduraDoApp(), backgroundColor: backgroundColor(),
     webPreferences: {
       preload: path.join(__dirname, "..", "..", "preload", "relief-preload.js"),
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false,
     },
   });
+  registrarMoldura(win);
   // Zoom isolado em 100%: o zoom da janela principal (Cmd+=) não vaza para esta janela de tamanho fixo.
   win.webContents.setZoomMode("isolated"); win.webContents.setZoomLevel(0);
   reliefWin = win;
@@ -147,7 +148,7 @@ export function showRelief(host: string): void {
   win.on("closed", () => { if (reliefWin === win) reliefWin = null; });
   win.webContents.once("did-finish-load", () => {
     if (win.isDestroyed()) return;
-    win.webContents.send("relief:event", { kind: "init", host, semaforoNaBarra: caps().semaforoNaBarra } satisfies ReliefEvent);
+    win.webContents.send("relief:event", { kind: "init", host, semaforoNaBarra: caps().semaforoNaBarra, botoesNaBarra: caps().botoesNaBarra } satisfies ReliefEvent);
     if (!running) void runRelief(host);
   });
   void win.loadFile(path.join(__dirname, "..", "..", "renderer", "relief.html"));

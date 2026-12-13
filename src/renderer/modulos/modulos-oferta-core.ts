@@ -10,6 +10,7 @@
  *   está na conta (comprado em outro lugar), a página oferece só "Liberar nesta máquina", sem cobrar de novo. Se a
  *   conta não tem vaga ou a máquina usa a licença de outra conta, `textoDoProblema` diz o que a pessoa pode fazer.
  */
+import { textoDaPlataforma } from "../lib/plataforma.js";
 
 export interface EntradaOferta {
   /** A janela é Este Mac (licença da conta). */
@@ -53,7 +54,7 @@ export function vistaDaOferta(e: EntradaOferta): VistaOferta {
   }
   const r = e.aVenda.rotulo;
   const texto = e.local
-    ? `Assine o "${r}" para usar estes módulos neste Mac. O pagamento abre no navegador; assim que ele for confirmado, os módulos liberam aqui, sem reiniciar o app.`
+    ? textoDaPlataforma(`Assine o "${r}" para usar estes módulos neste Mac. O pagamento abre no navegador; assim que ele for confirmado, os módulos liberam aqui, sem reiniciar o app.`)
     : `Assine o "${r}" para usar estes módulos nesta máquina. O pagamento abre no navegador; assim que ele for confirmado, a licença da sua conta vai para esta máquina e os módulos liberam aqui, sem reiniciar o app.`;
   return { tipo: "oferta", texto, assinar: `Assinar ${r} · ${reais(e.aVenda.centavos)}/mês`, marketplace: MARKETPLACE };
 }

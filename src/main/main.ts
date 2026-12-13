@@ -4,12 +4,14 @@
  * compõe: registerIpc, initPicker e o que depende da variante (caps()).
  */
 import { ligarDepuracao } from "./app/depuracao";
-import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
+import { aoConcluirFumaca, falharFumaca, fumacaLigada, fumacaMolduraLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
 import { provaDaTela } from "./maquina/tela-prova";
 import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron";
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
 import { ponteArranque, ponteEncerrar } from "./ponte-local/ponte";
+import { ligarMoldura } from "./app/moldura";
+import { provaDaMoldura } from "./app/moldura-prova";
 import { encerrarSuporteRemoto, ligarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
 import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
@@ -124,6 +126,9 @@ app.whenReady().then(() => {
   if (fumacaSuporteLigada()) segurarFumacaWsl(provaDoSuporte());
   // Computador: a fumaça com MEU_BOT_FUMACA_TELA=1 instala a tela no "Este Windows", liga e abre o noVNC pelo forward.
   if (fumacaTelaLigada()) segurarFumacaWsl(provaDaTela());
+  // A moldura do Windows: a fumaça com MEU_BOT_FUMACA_MOLDURA=<pasta> abre uma janela de máquina, confere e fotografa.
+  const pastaDaMoldura = fumacaMolduraLigada();
+  if (pastaDaMoldura !== null) segurarFumacaWsl(provaDaMoldura(pastaDaMoldura));
   const pastaDaProva = fumacaPonteLigada();
   if (pastaDaProva !== null) segurarFumacaWsl(process.platform === "win32" ? provaDaPonteWindows(pastaDaProva) : Promise.resolve({ ok: false, estado: "sem-suporte", alias: "ponte", erro: "a prova da ponte do Windows só roda no Windows", log: [], ms: 0 }));
   else void iniciarWsl();
@@ -189,6 +194,7 @@ app.whenReady().then(() => {
   // Internet deste Mac (faixa OFFLINE). Quando volta: revalida os túneis, reabre o das janelas abertas que
   // caíram e refaz a checagem de atualização se ela falhou por rede.
   initNet();
+  ligarMoldura();
   installBrowserHooks();
   // Na fumaça, nem o controle local nem o MCP sobem: o socket (/tmp/<app>-<uid>/term.sock) e a porta são do app, não
   // da pasta de dados, e uma fumaça ao lado do app aberto (--user-data-dir) tomaria o socket dele.

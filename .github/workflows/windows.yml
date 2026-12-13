@@ -16,6 +16,8 @@
 #   - Computador (`-f tela=true`): no app instalado, a fumaça prepara o "Este Windows", instala nele a tela do bot com
 #     o código do botão, liga e abre o noVNC pelo forward (MEU_BOT_FUMACA_TELA=1, src/main/maquina/tela-prova.ts): o
 #     caminho inteiro da página Computador no Windows (comando por SSH, scp, forward e a página em 127.0.0.1).
+#   - moldura da janela (`-f moldura=true`): no app instalado, a fumaça abre uma janela de máquina, confere a folga dos
+#     botões da janela e o Ctrl+vírgula e fotografa a tela (MEU_BOT_FUMACA_MOLDURA, src/main/app/moldura-prova.ts).
 #   - ponte local (`gh workflow run windows.yml --ref <branch> -f ponte=true`, por cima de um dos dois): no app instalado,
 #     a fumaça sobe a ponte "Este computador" numa pasta de teste (MEU_BOT_FUMACA_PONTE, ponte-local/ponte-windows.ts:
 #     a distro WSL só da ponte), entra pelo ssh.exe com uma chave de teste e confere o nível "pasta" (sessão em /pasta,
@@ -58,6 +60,11 @@ on:
         type: boolean
         required: false
         default: false
+      moldura:
+        description: "Também prova a moldura da janela: abre uma janela de máquina, confere a folga dos botões da janela e o Ctrl+vírgula, e fotografa a tela (claro, escuro, barra recolhida, 360 px)."
+        type: boolean
+        required: false
+        default: false
       derivado:
         description: "Também empacota um app derivado de teste (ficha com \"windows\": true), instala ao lado do meu-bot-staging e confere que os dois ficam, cada um na sua pasta (só do código)."
         type: boolean
@@ -68,7 +75,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}-${{ inputs.release || 'codigo' }}-${{ inputs.wsl && 'wsl' || 'fumaca' }}${{ inputs.ponte && '-ponte' || '' }}${{ inputs.suporte && '-suporte' || '' }}${{ inputs.tela && '-tela' || '' }}${{ inputs.derivado && '-derivado' || '' }}
+  group: windows-${{ github.ref }}-${{ inputs.release || 'codigo' }}-${{ inputs.wsl && 'wsl' || 'fumaca' }}${{ inputs.ponte && '-ponte' || '' }}${{ inputs.suporte && '-suporte' || '' }}${{ inputs.tela && '-tela' || '' }}${{ inputs.moldura && '-moldura' || '' }}${{ inputs.derivado && '-derivado' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -415,6 +422,32 @@ jobs:
         run: |
           $dist = if ($env:MODO -eq "release") { "fonte-release\dist" } else { "dist" }
           node scripts/fumaca-conferir.mjs (Join-Path $env:SAIDA "relatorio-tela.json") --versao $env:VERSAO --plataforma win32 --variante $env:VARIANTE --dist $dist --wsl
+
+      # ── Moldura da janela (-f moldura=true): a barra do app até o topo, com os botões da janela por cima dela ──
+      - name: Moldura da janela (MEU_BOT_FUMACA_MOLDURA)
+        if: always() && inputs.moldura && steps.instalar.outputs.tem_fumaca == 'sim'
+        run: |
+          Get-Process -Name $env:APP -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:MEU_BOT_FUMACA = Join-Path $env:SAIDA "relatorio-moldura.json"
+          $env:MEU_BOT_FUMACA_MOLDURA = $env:SAIDA
+          $t0 = Get-Date
+          $p = Start-Process -FilePath $env:EXE -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(300000)) {
+            taskkill /IM "$env:APP.exe" /F /T | Out-Null
+            "- Moldura: o app **não saiu em 5 min**" >> $env:GITHUB_STEP_SUMMARY
+          } else {
+            "- Moldura: o app saiu com código ``$($p.ExitCode)`` em $([math]::Round(((Get-Date) - $t0).TotalSeconds)) s" >> $env:GITHUB_STEP_SUMMARY
+          }
+          if (Test-Path $env:MEU_BOT_FUMACA) { Get-Content $env:MEU_BOT_FUMACA } else { Write-Host "sem relatório em $env:MEU_BOT_FUMACA" }
+          $log = Join-Path $env:DADOS "meu-bot.log"
+          if (Test-Path $log) { Copy-Item $log (Join-Path $env:SAIDA "meu-bot-moldura.log") }
+          exit 0
+      - name: Conferir a moldura da janela
+        if: always() && inputs.moldura && steps.instalar.outputs.tem_fumaca == 'sim'
+        run: |
+          $dist = if ($env:MODO -eq "release") { "fonte-release\dist" } else { "dist" }
+          node scripts/fumaca-conferir.mjs (Join-Path $env:SAIDA "relatorio-moldura.json") --versao $env:VERSAO --plataforma win32 --variante $env:VARIANTE --dist $dist --wsl
 
       # ── App derivado (-f derivado=true): o instalador de um derivado não pode cair por cima do app do core ──
       # A ficha de teste nasce aqui (o core não guarda derivado nenhum); o .ico é o do meu-bot-staging.

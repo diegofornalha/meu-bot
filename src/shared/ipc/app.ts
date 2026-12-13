@@ -261,6 +261,8 @@ export interface Capabilities {
    * app prepara neste PC e alcança por SSH em 127.0.0.1 (maquina/wsl.ts).
    */
   hostWsl: boolean;
+  /** Só no Windows: a barra do app vai até o topo e os botões da janela (minimizar, maximizar, fechar) ficam por cima dela, à direita. */
+  botoesNaBarra: boolean;
 }
 
 /** O que a janela principal recebe ao nascer: a máquina a que está presa. */
@@ -286,7 +288,7 @@ export interface WindowInfo {
 
 /** Eventos da janela de alívio (aliviar <host>). */
 export type ReliefEvent =
-  | { kind: "init"; host: string; semaforoNaBarra: boolean }
+  | { kind: "init"; host: string; semaforoNaBarra: boolean; botoesNaBarra: boolean }
   | { kind: "step"; step: "connect" | "clean" | "tailscale" | "open"; state: "doing" | "done" | "fail"; text: string }
   | { kind: "stats"; which: "before" | "after"; load: string; memMb: number | null }
   | { kind: "countdown"; seconds: number }

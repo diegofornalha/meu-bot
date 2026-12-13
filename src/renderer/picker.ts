@@ -8,7 +8,8 @@ import { ESTE_MAC_MAQUINA, maquinasParaAdotar, personSuffix } from "./lib/admin-
 import { mountAdminPickerChrome } from "./admin/picker-chrome.js";
 import { ipcErrorText } from "./lib/ipc-error.js";
 import { describeProbe, enderecoLabel, hostLabel, setAliasWsl, setApelidoMaquina, setHostNicknames, type ProbeText } from "./lib/probe-text.js";
-import { avisoChaveFaltando, ehWindows } from "./lib/plataforma.js";
+import { avisoChaveFaltando, ehWindows, textoDaPlataforma } from "./lib/plataforma.js";
+import { textosDaPagina } from "./lib/textos-da-pagina.js";
 
 declare global { interface Window { picker: PickerApi } }
 
@@ -545,7 +546,7 @@ function syncSummary(r: SshSyncResult): { kind: "ok" | "warn"; text: string } {
   if (r.added.length === 0 && r.includesAdded === 0) lines.push("✓ ~/.ssh/config já tinha todas as máquinas do projeto; nada mudou.");
   else lines.push(`✓ entraram no ~/.ssh/config: ${[...r.added, ...(r.includesAdded > 0 ? [`${r.includesAdded} Include`] : [])].join(", ")}${r.backup !== null ? ` (backup em ${r.backup.replace(/^.*\//, "")})` : ""}.`);
   if (r.kept.length > 0) lines.push(`mantidas como estavam: ${r.kept.join(", ")}.`);
-  if (r.onlyLocal.length > 0) lines.push(`só neste Mac (o projeto não conhece): ${r.onlyLocal.join(", ")}.`);
+  if (r.onlyLocal.length > 0) lines.push(textoDaPlataforma(`só neste Mac (o projeto não conhece): ${r.onlyLocal.join(", ")}.`));
   if (r.sameTarget.length > 0) lines.push(`já existem com outro nome: ${r.sameTarget.map((x) => `${x.alias} = ${x.as}`).join(", ")}.`);
   if (r.skipped.length > 0) lines.push(`removidas por você, não voltam: ${r.skipped.join(", ")}.`);
   let kind: "ok" | "warn" = "ok";
@@ -697,6 +698,8 @@ function init(payload: PickerInit, keepSelected: string | null = null): void {
   reliefShortcuts = new Set(payload.reliefShortcuts);
   atalhosMesa = payload.caps.atalhosMesa;
   document.body.classList.toggle("sem-semaforo", !payload.caps.semaforoNaBarra);
+  document.body.classList.toggle("botoes-na-barra", payload.caps.botoesNaBarra);
+  textosDaPagina();
   { const t = document.getElementById("pk-portao-teste"); if (t !== null) t.hidden = !payload.testeDoPro; }
   document.body.classList.toggle("simples", payload.simples);
   pods = new Set(payload.pods);
@@ -877,7 +880,7 @@ tailscaleOffBtn.addEventListener("click", () => {
   if (selected === null) return;
   const host = selected;
   void window.picker.tailscaleCredential().then((st) => {
-    if (!st.encryptionAvailable) { note("bad", "✗ este Mac não tem o Keychain disponível para guardar o secret do Tailscale."); return; }
+    if (!st.encryptionAvailable) { note("bad", textoDaPlataforma("✗ este Mac não tem o Keychain disponível para guardar o secret do Tailscale.")); return; }
     if (!st.configured) { tsForget.hidden = true; tsForm.hidden = false; tsId.focus(); return; }
     return runDisableCheck(host);
   }).catch((err: unknown) => note("bad", `✗ ${ipcErrorText(err)}`));
@@ -894,7 +897,7 @@ tsSave.addEventListener("click", () => {
 });
 tsCancel.addEventListener("click", () => { tsSecret.value = ""; tsForm.hidden = true; });
 tsForget.addEventListener("click", () => {
-  void window.picker.forgetTailscaleCredential().then(() => { note("warn", "credencial do Tailscale removida do Keychain."); tsForget.hidden = true; }).catch((err: unknown) => note("bad", `✗ ${ipcErrorText(err)}`));
+  void window.picker.forgetTailscaleCredential().then(() => { note("warn", textoDaPlataforma("credencial do Tailscale removida do Keychain.")); tsForget.hidden = true; }).catch((err: unknown) => note("bad", `✗ ${ipcErrorText(err)}`));
 });
 tsOpen.addEventListener("click", () => { void window.picker.openKnownUrl("tailscale-keys").catch((err: unknown) => note("bad", `✗ ${ipcErrorText(err)}`)); });
 // Atalho de "esquecer": clique com a tecla Option no botão principal mostra o formulário com a opção.
@@ -907,7 +910,7 @@ grokbotResetBtn.addEventListener("click", () => {
     noteEl.className = `note ${ok ? "warn" : "bad"}`;
     noteEl.textContent = ok
       ? "O app do Grok Bot abriu no card \"Reset computer\". O reset só acontece quando você clicar no botão vermelho lá. Depois, volte aqui e espere a máquina ficar verde."
-      : "Não achei quem atenda grokbot:// neste Mac. O app do Grok Bot está instalado?";
+      : textoDaPlataforma("Não achei quem atenda grokbot:// neste Mac. O app do Grok Bot está instalado?");
   }).finally(() => { grokbotResetBtn.disabled = false; });
 });
 openBtn.addEventListener("click", () => { void open(); });

@@ -166,6 +166,7 @@ const sharedApi: MeuBotSharedApi = {
   planilhaEscrever: (id: string, intervalo: string, valores: string[][]) => ipcRenderer.invoke("google-conta:planilha-escrever", { id, intervalo, valores }),
   zoomWindow: (action: ZoomAction): Promise<ZoomState> => ipcRenderer.invoke("window:zoom", action),
   zoomFactorNow: (): number => webFrame.getZoomFactor(),
+  alturaDaBarra: (px: number): void => ipcRenderer.send("window:barra", { px }),
   on<K extends MainEventChannel>(channel: K, callback: (payload: MainEvents[K]) => void): () => void {
     if (!MAIN_EVENT_CHANNELS.includes(channel)) throw new Error(`Canal não permitido: ${String(channel)}`);
     const listener = (_event: Electron.IpcRendererEvent, payload: MainEvents[K]): void => callback(payload);

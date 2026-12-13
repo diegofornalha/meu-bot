@@ -99,10 +99,10 @@ test("conferir: no Windows de hoje, as capacidades de plataforma ligadas são o 
   assert.deepEqual(CAPS_DE_PLATAFORMA.filter((k) => caps[k] === true), ["controleRemoto", "telaComputador"]);
 });
 
-test("conferir: das que só existem no Windows, a ligada é o Este Windows (hostWsl); o resumo lista as duas ligadas", () => {
+test("conferir: as que só existem no Windows são o Este Windows (hostWsl) e os botões da janela na barra; o resumo lista as ligadas", () => {
   const caps = capsFor("client-staging", "1.3.0", "win32");
-  assert.deepEqual(CAPS_SO_WINDOWS.filter((k) => caps[k] === true), ["hostWsl"]);
-  assert.match(resumoDaFumaca(montarRelatorio(base()), [], [...CAPS_DE_PLATAFORMA, ...CAPS_SO_WINDOWS]), /ligadas \| `controleRemoto`, `telaComputador`, `hostWsl` \|/);
+  assert.deepEqual(CAPS_SO_WINDOWS.filter((k) => caps[k] === true), ["hostWsl", "botoesNaBarra"]);
+  assert.match(resumoDaFumaca(montarRelatorio(base()), [], [...CAPS_DE_PLATAFORMA, ...CAPS_SO_WINDOWS]), /ligadas \| `controleRemoto`, `telaComputador`, `hostWsl`, `botoesNaBarra` \|/);
 });
 
 const WSL_OK = { ok: true, estado: "pronto", alias: "meu-bot-staging-wsl", erro: null, log: ["✓ meu-bot-staging-wsl responde por SSH"], ms: 240_000 };

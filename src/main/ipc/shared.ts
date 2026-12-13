@@ -2,7 +2,7 @@
  * Handlers IPC comuns ao meu-bot e ao meu-bot-admin: leituras da máquina (WhatsApp, logins) e o que é só
  * deste Mac (configurações, memória, abrir o seletor). Nada aqui escreve na máquina da pessoa.
  */
-import { app, dialog, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
@@ -32,6 +32,7 @@ import { getBackendPort, getQuickEntry, settingsView, updateSettings } from "../
 import { applyQuickEntryShortcut } from "../app/quickEntry";
 import { getMemory, NOTAS_MAX, PERFIL_MAX, setMemory } from "../conversa/memory";
 import { knownModels, mostrarSeletorOuEsteMac } from "../maquina/picker";
+import { alturaDaBarra } from "../app/moldura";
 import { broadcast, sendToHost } from "../app/windows";
 import { adotarContaDoMac, contaConectar, contaDesconectar, contaStatus, garantirFotoPerfil, onContaDesconectada, onContaLoginTerminou } from "../google/conta-google";
 import { garantirClientesGoogle } from "../google/cliente-release";
@@ -490,6 +491,8 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
     const data = (payload as { data?: unknown }).data;
     if (s !== null && (typeof data === "string" || data instanceof Uint8Array)) writeTerminal(s, data);
   });
+  // Windows: os botões da janela acompanham a altura da faixa do topo (a barra, a recolhida, o zoom).
+  onShared("window:barra", (event, payload: unknown) => { alturaDaBarra(BrowserWindow.fromWebContents(event.sender), (payload as { px?: unknown } | null)?.px); });
   onShared("term:resize", (event, payload: unknown) => {
     const s = termOf(event, payload);
     const p = payload as { cols?: unknown; rows?: unknown };
