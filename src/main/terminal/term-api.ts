@@ -47,10 +47,10 @@ import { allMainWindows, broadcast, hostOfWindow, lastFocusedWindow, openMainWin
 import { setLastHost, settingsView, updateSettings } from "../app/settings";
 import { isTheme } from "../app/settings-normalize";
 import { appTitle, caps, produto } from "../app/variant";
-import { maquinaUnicaDoApp } from "../maquina/so-este-mac-core";
+import { hostsDoSeletor, maquinaUnicaDoApp } from "../maquina/so-este-mac-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { listSshHosts } from "../maquina/sshConfig";
-import { PAGINAS_APP } from "../controle-remoto/controle-remoto-core";
+import { PAGINAS_APP, paginasDeDividir, paginasDoControle } from "../controle-remoto/controle-remoto-core";
 import { paginaDoApp } from "../../shared/sem-paginas";
 import { closeTerminal, liveTerminals, replayTerminal, terminalById, waitNewTerminal, writeTerminal } from "./terminal";
 import { entradaDigitar, textoDoTerminal } from "./term-api-core";
@@ -96,6 +96,10 @@ async function alvoDaUi(b: Req): Promise<{ w: BrowserWindow; wc: WebContents; em
   return { w, wc, embutida: true };
 }
 const PAGINAS = ["navegador", "tutoriais", "acervo", "vazia"] as const;
+/** O que este app sabe da própria lista de máquinas: a fixa da ficha ou só este computador, quando é o caso. */
+const umaSo = (): { soEsteMac: boolean; hostLocal: boolean; hostLocalNome: string; maquinaFixa: string | null } => ({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, hostLocalNome: LOCAL_HOST, maquinaFixa: caps().maquinaFixa });
+/** As máquinas que o app abre: a única dele, ou este computador (onde o app o tem como máquina) mais as do ~/.ssh/config. */
+const maquinasDoApp = (): string[] => hostsDoSeletor([...(caps().hostLocal ? [LOCAL_HOST] : []), ...listSshHosts()], umaSo());
 
 /** Janela da máquina pedida (ou a última focada que tenha máquina). */
 function janela(maquina: unknown): BrowserWindow {
@@ -129,6 +133,8 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
   switch (route) {
     case "/terminais": return { terminais: liveTerminals().map(info) };
     case "/abrir": {
+      // App de uma página só: o renderer nem abre o terminal; responde já, sem esperar a aba que não vem.
+      if (caps().paginaUnica !== null) throw new Error("este app é de uma página só: não tem terminal");
       const w = janela(b.maquina);
       const antes = new Set(liveTerminals().map((t) => t.id));
       w.webContents.send("term:ask", { kind: "new" });
@@ -163,6 +169,9 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
       }
       const pagina = PAGINAS.find((x) => x === b.pagina);
       if (pagina === undefined) throw new Error(`diga o terminal (id) ou a página: ${PAGINAS.join(", ")}`);
+      // A ficha tirou a página (ou o app é de uma página só): recusa aqui, como o /pagina, em vez de dividir no vazio.
+      if (caps().paginaUnica !== null) throw new Error("este app é de uma página só: não tem tela dividida");
+      if (pagina !== "vazia" && !paginasDeDividir(caps()).includes(pagina)) throw new Error(`este app não tem a página "${pagina}"`);
       janela(b.maquina).webContents.send("ui:split", { alvo: pagina });
       return { ok: true, direita: pagina };
     }
@@ -195,7 +204,7 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     // O app em si (as mesmas ações do Remote Control do Rambox: estado, janela, página, tema, print).
     case "/app": {
       const foco = lastFocusedWindow();
-      return { app: appTitle().replace(/\s.*$/, ""), variante: produto().variant, versao: app.getVersion(), tema: settingsView().theme, janelas: allMainWindows().map((w) => ({ maquina: hostOfWindow(w), foco: w === foco })), maquinas: [LOCAL_HOST, ...listSshHosts()] };
+      return { app: appTitle().replace(/\s.*$/, ""), variante: produto().variant, versao: app.getVersion(), tema: settingsView().theme, janelas: allMainWindows().map((w) => ({ maquina: hostOfWindow(w), foco: w === foco })), maquinas: maquinasDoApp() };
     }
     // Quem quer fechar o app de fora (rebuild, outra sessão) pergunta antes se a pessoa está usando.
     case "/uso": {
@@ -205,11 +214,13 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
       return decideUso({ ociosoSeg, bloqueada, ocupado: anyConversationBusy(), terminais: liveTerminals().length, janelaEmFoco: BrowserWindow.getFocusedWindow() !== null });
     }
     case "/janela": {
-      const host = typeof b.maquina === "string" ? b.maquina : "";
-      if (host !== LOCAL_HOST && !listSshHosts().includes(host)) throw new Error(`a máquina "${host}" não está no ~/.ssh/config (use "local" para este Mac); veja /app`);
-      // App de uma máquina só (ficha com soEsteMac ou maquinaFixa): o controle externo também não abre outra.
-      const unica = maquinaUnicaDoApp({ soEsteMac: caps().soEsteMac, hostLocal: caps().hostLocal, hostLocalNome: LOCAL_HOST, maquinaFixa: caps().maquinaFixa });
+      // App de uma máquina só (ficha com soEsteMac ou maquinaFixa): o controle externo também não abre outra, e nem
+      // precisa dizer qual (o `janela_abrir` desse app não tem argumento).
+      const unica = maquinaUnicaDoApp(umaSo());
+      const host = typeof b.maquina === "string" && b.maquina !== "" ? b.maquina : unica ?? "";
       if (unica !== null && host !== unica) throw new Error(`este app só abre a máquina "${unica}"`);
+      const local = caps().hostLocal && host === LOCAL_HOST;
+      if (!local && !listSshHosts().includes(host)) throw new Error(`a máquina "${host}" não está no ~/.ssh/config${caps().hostLocal ? " (use \"local\" para este Mac)" : ""}; veja /app`);
       setLastHost(host);
       const existia = windowForHost(host) !== undefined;
       openMainWindow(host, "menu");
@@ -219,6 +230,8 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
       const pagina = PAGINAS_APP.find((p) => p === b.pagina);
       if (pagina === undefined) throw new Error(`página desconhecida; use uma de: ${PAGINAS_APP.join(", ")}`);
       if (!paginaDoApp(caps().semPaginas, pagina)) throw new Error(`este app não tem a página "${pagina}"`);
+      // E as que o app nem monta (Inspector, página própria, Computador sem a capacidade): a mesma lista do pagina_abrir.
+      if (!paginasDoControle(caps()).includes(pagina)) throw new Error(`este app não tem a página "${pagina}"`);
       const w = janela(b.maquina);
       sendWhenLoaded(w, "ui:abrir-pagina", { pagina });
       return { ok: true, pagina, maquina: hostOfWindow(w) };

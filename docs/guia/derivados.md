@@ -356,6 +356,10 @@ escrito na lista:
 ## Conferir
 
 - A ferramenta `app` do controle externo devolve o nome do derivado e `variante: "derivado"`.
+- A lista de ferramentas do controle externo (MCP) do derivado sai da ficha dele, sem mexer no core: tirar o Navegador
+  em `semPaginas` tira as `nav_*`; `maquinaFixa` deixa o `janela_abrir` sem argumento e o `app` só com essa máquina;
+  `ponteLocal` traz o `ponte_estado`; `paginaUnica` tira o terminal e a tela dividida; e o `pagina_abrir` oferece só
+  as páginas que o app tem. Um app enxuto é uma ficha enxuta (docs/guia/app.md, "A lista segue o app").
 - `npx asar list <App>.app/Contents/Resources/app.asar | grep produto-embutido.json` acha a ficha.
 - Com página própria: o mesmo `asar list` com `grep /derivado/` mostra `dist/main/derivado/index.js` e
   `dist/renderer/derivado/pagina.js` (e os arquivos que eles importam), e o log do app traz
