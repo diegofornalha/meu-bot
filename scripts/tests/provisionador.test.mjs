@@ -270,7 +270,7 @@ test("regras: só as boxes desta máquina entram, com a régua; resposta fora do
 test("regras: grava o que a conta-api diz a cada 5 minutos; sem resposta boa fica a regra anterior", async () => {
   const m = maquinaDeRegras();
   assert.equal(await P.atualizarRegras(m), "regras → 2 box(es), 1 com conta própria exigida");
-  assert.deepEqual(m.gravados, [{ em: AGORA, usuarios: { "box-c1": { exige: false, cortesiaAte: "2026-12-18T03:00:00.000Z" }, "box-c3": { exige: true, cortesiaAte: null } } }]);
+  assert.deepEqual(m.gravados, [{ em: AGORA, ems: { producao: AGORA }, usuarios: { "box-c1": { exige: false, cortesiaAte: "2026-12-18T03:00:00.000Z" }, "box-c3": { exige: true, cortesiaAte: null } } }]);
   // O formato é o que o Claude Code Global lê (claude-global-contas.js).
   const lidas = req("../../backend-colima/claude-global-contas.js").lerExigencia(m.gravados[0]);
   assert.deepEqual([...lidas.entries()], [["box-c1", { exige: false, cortesiaAte: "2026-12-18T03:00:00.000Z" }], ["box-c3", { exige: true, cortesiaAte: null }]]);
@@ -296,12 +296,55 @@ test("regras: grava o que a conta-api diz a cada 5 minutos; sem resposta boa fic
   // Nunca houve regra e a conta-api ainda não tem a rota (404): o arquivo nasce vazio e ninguém é exigido.
   const nova = maquinaDeRegras({ resposta: { status: 404, corpo: null } });
   assert.match(await P.atualizarRegras(nova), /respondeu 404; fica a regra anterior$/);
-  assert.deepEqual(nova.gravados, [{ em: AGORA, usuarios: {} }]);
+  assert.deepEqual(nova.gravados, [{ em: AGORA, ems: { producao: AGORA }, usuarios: {} }]);
   // Sem o Claude Code Global na máquina não há onde gravar; relógio que voltou no tempo não trava a leitura.
   const sem = maquinaDeRegras({ temGlobal: false });
   assert.equal(await P.atualizarRegras(sem), null); assert.equal(sem.pedidos, 0);
   const futuro = maquinaDeRegras({ atual: { em: AGORA + 86_400_000, usuarios: {} } });
   assert.match(await P.atualizarRegras(futuro), /^regras → 2/);
+});
+
+test("duas instâncias: cada uma regrava só as boxes dela no exigencia.json, com o próprio relógio de 5 minutos", async () => {
+  assert.deepEqual(P.pastasDe("producao"), { etc: "/etc/meu-bot/provisionador", var: "/var/lib/meu-bot-provisionador" });
+  assert.deepEqual(P.pastasDe("staging"), { etc: "/etc/meu-bot/provisionador-staging", var: "/var/lib/meu-bot-provisionador-staging" });
+  assert.equal(P.instanciaDe(undefined), "producao"); assert.equal(P.instanciaDe("../x"), "producao");
+  // Produção grava as dela (box-c1, box-c3); o arquivo é de antes das duas instâncias (só `em`).
+  const prod = maquinaDeRegras({ outras: { usuarios: ["box-c5"], portas: [19104] }, atual: { em: AGORA - 60_000, usuarios: { "box-c1": { exige: true, cortesiaAte: null } } } });
+  assert.equal(await P.atualizarRegras(prod), null, "o `em` antigo ainda vale para a produção");
+  prod.agoraMs += P.REGRAS_CADA_MS;
+  assert.match(await P.atualizarRegras(prod), /^regras → 2 box\(es\)/);
+  // O staging, logo depois, com a box dele (box-c5): pergunta já (o relógio dele é outro) e não apaga as da produção.
+  const REG_S = { "44444444-4444-4444-8444-444444444444": { usuario: "box-c5", portaBackend: 19104, conta: "abcdef09" } };
+  const stg = maquinaDeRegras({ instancia: "staging", outras: { usuarios: ["box-c1", "box-c3"], portas: [] }, agoraMs: prod.agoraMs + 1000, registro: REG_S, atual: prod.atual, resposta: { status: 200, corpo: { usuarios: { "box-c5": { exige: true, cortesiaAte: null }, "box-c1": { exige: false, cortesiaAte: null } } } } });
+  assert.equal(await P.atualizarRegras(stg), "regras → 1 box(es), 1 com conta própria exigida");
+  assert.deepEqual(stg.atual.usuarios, { "box-c1": { exige: false, cortesiaAte: "2026-12-18T03:00:00.000Z" }, "box-c3": { exige: true, cortesiaAte: null }, "box-c5": { exige: true, cortesiaAte: null } }, "a regra do staging para box-c1 (que não é dele) não entra");
+  assert.deepEqual(stg.atual.ems, { producao: prod.agoraMs, staging: prod.agoraMs + 1000 });
+  // A produção volta: não pergunta antes dos 5 minutos dela, e depois não apaga a box do staging; box dela que saiu do
+  // registro (box-c3) sai do arquivo.
+  prod.atual = stg.atual; prod.agoraMs += 2000;
+  assert.equal(await P.atualizarRegras(prod), null); assert.equal(prod.pedidos, 1);
+  prod.agoraMs += P.REGRAS_CADA_MS; prod.registro = { [ID]: REG2[ID] };
+  await P.atualizarRegras(prod);
+  assert.deepEqual(Object.keys(prod.atual.usuarios).sort(), ["box-c1", "box-c5"]);
+  // A instância de staging que falha mantém as regras dela e as da outra.
+  const antes = JSON.stringify(prod.atual.usuarios);
+  stg.atual = prod.atual; stg.outras = { usuarios: ["box-c1"], portas: [] }; stg.agoraMs = prod.agoraMs + P.REGRAS_CADA_MS; stg.resposta = { status: 503, corpo: null };
+  assert.match(await P.atualizarRegras(stg), /fica a regra anterior$/);
+  assert.equal(JSON.stringify(stg.atual.usuarios), antes);
+});
+
+test("duas instâncias: nome e porta registrados pela outra não são escolhidos nem adotados", async () => {
+  const outras = P.ocupadosPorOutras([{ [ID2]: { usuario: "box-c1", portaBackend: 19100, conta: "abcdef02" } }, null, { lixo: 1 }]);
+  assert.deepEqual(outras, { usuarios: ["box-c1"], portas: [19100] });
+  const scripts = [];
+  const m = { registro: {}, gravar: async () => {}, config: CONFIG, chaveHost: CHAVE, outras, receitas: P.lerReceitas(JSON.parse(JSON.stringify(C.receitasDoProvisionador()))),
+    sh: async (s) => { scripts.push(s); if (s === P.ESTADO_SH) return "U=box-compartilhado\nP=22\nFIM=1\n"; if (s.includes("DONO=")) return "DONO=1\n"; return "BOX=criada\nRECURSOS=ok\nLINGER=ok\nGLOBAL=ok\n"; } };
+  const r = await P.atender({ id: ID, conta: "abcdef01", acao: "criar", chaves: [{ device: DEV, chave: CHAVE }] }, m);
+  assert.equal(r.resultado, "pronto"); assert.equal(r.usuario, "box-c2", "o box-c1 é da outra instância, ainda sem usuário"); assert.equal(r.portaBackend, 19101);
+  // A conta-api diz que a box é box-c1 (registro perdido), mas box-c1 é da outra instância: não adota, cria outra.
+  const m2 = { ...m, registro: {} }; scripts.length = 0;
+  const r2 = await P.atender({ id: ID, conta: "abcdef01", acao: "criar", usuario: "box-c1", chaves: [{ device: DEV, chave: CHAVE }] }, m2);
+  assert.equal(r2.usuario, "box-c2"); assert.ok(!scripts.some((s) => s.includes("DONO=")), "nem pergunta se é dono");
 });
 
 // ---- o Claude Code Global de cada box ativa: religa só a que ficou sem
