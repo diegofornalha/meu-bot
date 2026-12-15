@@ -140,6 +140,11 @@ export interface PickerInit {
   onboardingDone: boolean;
   error: string | null;
   /**
+   * Instalação automática em andamento na máquina fixa (acesso-fixa.ts): o seletor mostra a barra de progresso e
+   * guarda o botão de instalar. `desde` é o começo de tudo e `faseDesde` o da fase atual (Date.now()). null = nenhuma.
+   */
+  instalando: { host: string; fase: "claude" | "backend"; desde: number; faseDesde: number } | null;
+  /**
    * Conta sem o add-on do app de máquina fixa: o cartão de assinatura (nome, título, preço, o que inclui) no lugar do
    * aviso em texto, com o botão que reabre o pagamento. null = sem cartão.
    */

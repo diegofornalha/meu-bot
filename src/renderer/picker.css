@@ -40,6 +40,15 @@ body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: ca
 @media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
 .sub { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .error { margin: 8px 0 0; color: var(--bad); font-size: 12px; }
+/* Instalação em andamento não é erro: o mesmo parágrafo, sem o vermelho. */
+.error.andamento { color: var(--fg); }
+/* Barra de progresso das instalações: porcentagem estimada (lib/progresso-instalacao.ts) e tempo decorrido. */
+.progresso { display: flex; align-items: center; gap: 10px; }
+#pk-progresso-topo { margin: 8px 0 0; }
+.progresso-trilho { flex: 1; min-width: 0; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.progresso-barra { height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .6s ease; }
+.progresso-rotulo { flex: none; min-width: 14ch; text-align: right; font: 11px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .progresso-barra { transition: none; } }
 /* meu-bot-admin: abas por tipo de máquina, no mesmo desenho do "meu-bot | WhatsApp" da janela. */
 .pk-tipos { display: flex; margin: 8px 20px 0; padding: 3px; gap: 3px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); }
 .pk-tipos[hidden], .pk-tipos button[hidden] { display: none; }
@@ -88,6 +97,12 @@ body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: ca
 #pk-open.committed { background: #fff; color: var(--accent); border-color: #fff; }
 #pk-open.committed::before { opacity: 0; transition: opacity .12s ease; }
 @media (prefers-reduced-motion: reduce) { #pk-open:not(:disabled) { animation: none; background: var(--accent); } #pk-open.committing::before { transition: none; } }
+/* "Instalar backend" (e os outros rótulos do mesmo botão) pisca enquanto está à mostra: é o próximo passo da pessoa, e
+   sem isso ele passava por um botão secundário qualquer abaixo do aviso. Some sozinho: instalando, o botão fica hidden. */
+#pk-install:not([hidden]):not(:disabled) { border-color: var(--accent); animation: install-pisca 1.2s ease-in-out infinite; }
+#pk-install:not([hidden]):not(:disabled):hover, #pk-install:not([hidden]):not(:disabled):focus-visible { animation-play-state: paused; }
+@keyframes install-pisca { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); background-color: color-mix(in srgb, var(--accent) 22%, transparent); } 50% { opacity: .55; box-shadow: 0 0 0 6px transparent; background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { #pk-install:not([hidden]):not(:disabled) { animation: none; background-color: color-mix(in srgb, var(--accent) 22%, transparent); } }
 .btn-ghost { background: transparent; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .actions:empty { display: none; }
