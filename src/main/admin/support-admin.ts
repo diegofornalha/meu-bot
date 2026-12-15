@@ -18,7 +18,8 @@ import { WA_MOTOR_SH } from "../whatsapp/whatsapp-capacidades";
 import { HERMES_RESTART_SH } from "../whatsapp/whatsapp-hermes-core";
 import { APP_CONVERSAS_DIR, APP_CONV_ID_RE, PROJECT_DIR_RE, SESSION_ID_RE, isBotChatId, parseAppTranscript, parseBotChatList, parseClaudeTranscript } from "../conversa/bot-chats";
 import { anotarApagadaSh } from "../conversa/apagadas-core";
-import { SUPORTE_CONV_RECENTE, SUPORTE_MSGS_ARQ, SUPORTE_RECIBOS_ARQ, anexarSuporteSh, convDaSessao, doSuporteNaConversa, lerCaixaDoSuporte, linhaDoSuporte, novoIdSuporte, textoDoSuporte, type SuporteMensagem, type SuporteVia } from "../suporte/suporte-mensagens-core";
+import { LER_CAIXA_SH, SUPORTE_BACKEND_MIN, SUPORTE_CONV_RECENTE, anexarSuporteSh, convDaSessao, doSuporteNaConversa, lerCaixaDoSuporte, linhaDoSuporte, novoIdSuporte, partesDaLeitura, textoDoSuporte, type SuporteMensagem, type SuporteVia } from "../suporte/suporte-mensagens-core";
+import { versaoAnterior } from "../navegador/navegador-whatsapp-hermes-core";
 import { SHARE_FILE, SUPPORT_BLOCK_FILE, adminSshBlock, adoptScript, authorizedKeysScript, decodeSupportCode, knownHostsLine, legacyMachineId, machineId, parseAdoptHostKey, parseSshAddTarget, parseSshG, parseSupportProgress, parseSupportShare, removeDeliverySh, supportAlias, type SupportCode } from "../suporte/support-code";
 import { entregar, registrar, registroSh } from "../auditoria/auditoria";
 import type { Acao } from "../auditoria/auditoria-core";
@@ -670,18 +671,17 @@ export async function adminBotDelete(host: string, sessionId: string): Promise<v
   log(`[suporte] ${host}: conversa ${sessionId} apagada pelo admin`);
 }
 
-/** Separador entre as partes da leitura da caixa do suporte (não aparece em JSON). */
-const SEP_SUPORTE = "\u0000--meu-bot-suporte--";
-/** A caixa do suporte na máquina e a conversa do app por trás da sessão (null = o mapa do backend já a esqueceu). */
-async function caixaDoSuporte(host: string, sessionId: string): Promise<{ msgs: SuporteMensagem[]; conv: string | null }> {
-  const r = await runSsh(host, `${BACKEND_DIR_SH}
-cat "${SUPORTE_MSGS_ARQ}" 2>/dev/null; printf '\\000--meu-bot-suporte--\\n'
-cat "${SUPORTE_RECIBOS_ARQ}" 2>/dev/null; printf '\\000--meu-bot-suporte--\\n'
-cat "$BD/data/openai-compat-sessions.json" 2>/dev/null || cat "$BD/../data/openai-compat-sessions.json" 2>/dev/null
-`, 20_000);
-  const [jsonl = "", recibos = "", mapa = ""] = r.stdout.split(`${SEP_SUPORTE}\n`);
-  const conv = APP_CONV_ID_RE.test(sessionId) && !SESSION_ID_RE.test(sessionId) ? sessionId : convDaSessao(mapa, sessionId);
-  return { msgs: lerCaixaDoSuporte(jsonl, recibos), conv };
+/**
+ * A caixa do suporte na máquina, a conversa do app por trás da sessão (null = o mapa do backend já a esqueceu) e a
+ * versão do backend dela. Leitura que não chegou ao fim (o SSH caiu, passou do tempo) é erro: sem isso a falha de
+ * conexão passava por "o mapa esqueceu a sessão" e a mensagem ia para a conversa errada sem ninguém saber.
+ */
+async function caixaDoSuporte(host: string, sessionId: string): Promise<{ msgs: SuporteMensagem[]; conv: string | null; versao: string }> {
+  const r = await runSsh(host, `${BACKEND_DIR_SH}\n${LER_CAIXA_SH}\n`, 20_000);
+  const partes = r.code === 0 ? partesDaLeitura(r.stdout) : null;
+  if (partes === null) throw new Error(`não consegui ler a caixa do suporte na máquina: ${lastLine(r) || "a leitura não chegou ao fim"}`);
+  const conv = APP_CONV_ID_RE.test(sessionId) && !SESSION_ID_RE.test(sessionId) ? sessionId : convDaSessao(partes.mapa, sessionId);
+  return { msgs: lerCaixaDoSuporte(partes.jsonl, partes.recibos), conv, versao: partes.versao };
 }
 
 /** As mensagens do suporte de uma conversa do espelho, com o estado de entrega. */
@@ -702,7 +702,9 @@ export async function adminSuporteEnviar(host: string, sessionId: string, texto:
   const t = textoDoSuporte(texto);
   if (t === null) throw new Error("escreva a mensagem");
   if (!(await readShare(host)).chat) throw new Error("a pessoa preferiu não compartilhar as conversas com o meu-bot");
-  const { conv } = await caixaDoSuporte(host, sessionId);
+  const { conv, versao } = await caixaDoSuporte(host, sessionId);
+  // Backend sem a rota: a linha ficaria na caixa e o app dela nunca a buscaria.
+  if (versaoAnterior(versao, SUPORTE_BACKEND_MIN)) throw new Error(`o backend desta máquina${versao === "" ? "" : ` (${versao})`} ainda não entrega mensagens do suporte: atualize o backend dela para o ${SUPORTE_BACKEND_MIN} ou mais novo`);
   const mensagem: SuporteMensagem = { id: novoIdSuporte(), conv: conv ?? SUPORTE_CONV_RECENTE, sessao: sessionId, via, texto: t, em: new Date().toISOString() };
   const detalhe = `${conv ?? "conversa mais recente"}: ${t.replace(/\s+/g, " ").slice(0, 200)}`;
   const r = await runSsh(host, `${anexarSuporteSh(linhaDoSuporte(mensagem))}${registroSh("suporte.mensagem", via === "mcp" ? "pelo Claude" : "", detalhe)}\n`, 20_000);

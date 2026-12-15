@@ -24,6 +24,33 @@ export const SUPORTE_CONV_RE = /^[A-Za-z0-9_-]{1,80}$/;
  */
 export const SUPORTE_CONV_RECENTE = "_recente";
 
+/**
+ * O primeiro backend com a rota das mensagens do suporte. Em máquina mais antiga a linha seria gravada e o app dela
+ * nunca a buscaria: o admin veria "enviada" e a pessoa não receberia nada. Por isso o envio confere antes.
+ */
+export const SUPORTE_BACKEND_MIN = "1.18.19";
+/** Separador entre as partes da leitura da caixa (um NUL não aparece em JSON nem numa versão). */
+export const SUPORTE_SEP = "\u0000--meu-bot-suporte--";
+const SEP_SH = `printf '\\000--meu-bot-suporte--\\n'`;
+/**
+ * Script (depois de BACKEND_DIR_SH, que deixa a pasta do backend em `$BD`) que lê a caixa, os recibos, o mapa de sessões
+ * e a versão do backend. Arquivo que falta sai vazio; a linha `backendver=` vem sempre por último, e é ela que diz que
+ * a leitura chegou ao fim.
+ */
+export const LER_CAIXA_SH = [
+  `cat "${SUPORTE_MSGS_ARQ}" 2>/dev/null; ${SEP_SH}`,
+  `cat "${SUPORTE_RECIBOS_ARQ}" 2>/dev/null; ${SEP_SH}`,
+  `cat "${SESSOES_ARQ_SH}" 2>/dev/null || cat "$BD/../data/openai-compat-sessions.json" 2>/dev/null || true; ${SEP_SH}`,
+  `printf 'backendver=%s\\n' "$(cat "$BD/VERSION" 2>/dev/null | tr -dc '0-9.')"`,
+].join("\n");
+/** A saída do LER_CAIXA_SH em partes; null = a leitura não chegou ao fim (o SSH caiu ou passou do tempo). */
+export function partesDaLeitura(stdout: string): { jsonl: string; recibos: string; mapa: string; versao: string } | null {
+  const partes = stdout.split(`${SUPORTE_SEP}\n`);
+  if (partes.length !== 4) return null;
+  const v = /^backendver=([0-9.]*)\s*$/.exec(partes[3]!);
+  return v === null ? null : { jsonl: partes[0]!, recibos: partes[1]!, mapa: partes[2]!, versao: v[1]! };
+}
+
 export const novoIdSuporte = (): string => randomBytes(12).toString("hex");
 
 /** Texto que o admin digitou → texto gravado: sem espaços nas pontas, no teto; vazio = null. */

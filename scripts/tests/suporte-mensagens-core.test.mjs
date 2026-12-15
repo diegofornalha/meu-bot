@@ -63,6 +63,37 @@ test("anexarSuporteSh: o texto passa em base64 (aspas e $ não viram shell) e ac
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
+test("LER_CAIXA_SH + partesDaLeitura: o bash de verdade devolve as quatro partes; leitura cortada ou sem o fim = null", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "suporte-ler-"));
+  try {
+    const bd = path.join(home, "backend"); fs.mkdirSync(path.join(bd, "data"), { recursive: true });
+    const ler = () => execFileSync("bash", ["-c", `BD="${bd}"\n${c.LER_CAIXA_SH}\n`], { env: { ...process.env, HOME: home }, encoding: "utf8" });
+    // Máquina sem caixa, sem mapa e sem VERSION: a leitura chega ao fim, com tudo vazio (não é erro de conexão).
+    assert.deepEqual(c.partesDaLeitura(ler()), { jsonl: "", recibos: "", mapa: "", versao: "" });
+    const m = { id: "a".repeat(24), conv: CONV, sessao: SESSAO, via: "admin", texto: "Oi\n\"aspas\" e $HOME", em: "2026-12-13T05:00:00.000Z" };
+    execFileSync("bash", ["-c", c.anexarSuporteSh(c.linhaDoSuporte(m))], { env: { ...process.env, HOME: home } });
+    fs.writeFileSync(path.join(home, ".local/share/meu-bot/suporte-entregues.json"), JSON.stringify({ [m.id]: "2026-12-13T05:01:00.000Z" }));
+    fs.writeFileSync(path.join(bd, "data/openai-compat-sessions.json"), MAPA);
+    fs.writeFileSync(path.join(bd, "VERSION"), "1.18.19\n");
+    const p = c.partesDaLeitura(ler());
+    assert.equal(p.versao, "1.18.19");
+    assert.equal(c.convDaSessao(p.mapa, SESSAO), CONV);
+    assert.deepEqual(c.lerCaixaDoSuporte(p.jsonl, p.recibos), [{ ...m, entregueEm: "2026-12-13T05:01:00.000Z" }]);
+    // O SSH que cai no meio (ou não devolve nada) não passa por "caixa vazia".
+    assert.equal(c.partesDaLeitura(""), null);
+    assert.equal(c.partesDaLeitura(ler().split("backendver=")[0]), null);
+    assert.equal(c.partesDaLeitura(`${c.SUPORTE_SEP}\n${c.SUPORTE_SEP}\n`), null);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
+test("SUPORTE_BACKEND_MIN: o envio recusa máquina com backend anterior à rota (ou sem VERSION)", () => {
+  const { versaoAnterior } = require("../../dist/main/navegador/navegador-whatsapp-hermes-core.js");
+  assert.equal(versaoAnterior("1.18.18", c.SUPORTE_BACKEND_MIN), true);
+  assert.equal(versaoAnterior("", c.SUPORTE_BACKEND_MIN), true);
+  assert.equal(versaoAnterior("1.18.19", c.SUPORTE_BACKEND_MIN), false);
+  assert.equal(versaoAnterior("1.19.0", c.SUPORTE_BACKEND_MIN), false);
+});
+
 test("mensagensDaResposta: só as válidas da resposta do backend; notaDoSuporte cita o rótulo e o texto", () => {
   const ok = { id: "a".repeat(16), conv: CONV, via: "admin", texto: "Oi", em: "2026-12-13T05:00:00.000Z" };
   const r = c.mensagensDaResposta({ mensagens: [ok, { ...ok, id: "x" }, null] });
