@@ -333,6 +333,23 @@ test("duas instâncias: cada uma regrava só as boxes dela no exigencia.json, co
   assert.equal(JSON.stringify(stg.atual.usuarios), antes);
 });
 
+test("duas instâncias: o staging que grava primeiro não empresta o relógio dele à produção", async () => {
+  // Arquivo de antes das duas (só `em`), lido pela produção há 2 minutos. O staging é instalado logo em seguida e grava.
+  const REG_S = { "44444444-4444-4444-8444-444444444444": { usuario: "box-c5", portaBackend: 19104, conta: "abcdef09" } };
+  const stg = maquinaDeRegras({ instancia: "staging", outras: { usuarios: ["box-c1", "box-c3"], portas: [] }, registro: REG_S, atual: { em: AGORA - 120_000, usuarios: { "box-c1": { exige: true, cortesiaAte: null } } }, resposta: { status: 200, corpo: { usuarios: { "box-c5": { exige: true, cortesiaAte: null } } } } });
+  await P.atualizarRegras(stg);
+  assert.deepEqual(stg.atual.ems, { staging: AGORA });
+  // A produção, na volta seguinte: o `em` agora é do staging, e ela pergunta já (antes ficava esperando os 5 minutos
+  // dele, que ele renovava a cada leitura, e as regras da produção nunca mais eram lidas).
+  const prod = maquinaDeRegras({ outras: { usuarios: ["box-c5"], portas: [19104] }, agoraMs: AGORA + 20_000, atual: stg.atual });
+  assert.match(await P.atualizarRegras(prod), /^regras → 2 box\(es\)/); assert.equal(prod.pedidos, 1);
+  assert.deepEqual(prod.atual.ems, { staging: AGORA, producao: AGORA + 20_000 });
+  assert.deepEqual(Object.keys(prod.atual.usuarios).sort(), ["box-c1", "box-c3", "box-c5"]);
+  // Daí em diante cada uma tem o próprio relógio.
+  prod.agoraMs += 60_000;
+  assert.equal(await P.atualizarRegras(prod), null); assert.equal(prod.pedidos, 1);
+});
+
 test("duas instâncias: nome e porta registrados pela outra não são escolhidos nem adotados", async () => {
   const outras = P.ocupadosPorOutras([{ [ID2]: { usuario: "box-c1", portaBackend: 19100, conta: "abcdef02" } }, null, { lixo: 1 }]);
   assert.deepEqual(outras, { usuarios: ["box-c1"], portas: [19100] });
