@@ -396,6 +396,14 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     `src/renderer/lib/uso-compartilhado-view.ts`), com teste de paridade.
   - O provisionador da VPS fala com a conta de **produção**. O staging só mostra uso se alguém mandar dado de teste.
   - Para atualizar o provisionador numa máquina: `node scripts/provisionador-instalar.mjs --host <host>`.
+  - **Instância de staging (15 dez):** ao lado da de produção, na mesma máquina, roda um segundo provisionador que
+    atende a conta de **staging** (`--instancia staging`: serviço `meu-bot-provisionador-staging`,
+    `/etc/meu-bot/provisionador-staging`, `/var/lib/meu-bot-provisionador-staging`, poucas vagas). É o que faz a
+    compra de teste do staging (AbacatePay no Modo Teste) chegar a uma box de verdade. O programa é o mesmo; as duas
+    rodam uma de cada vez (`flock /run/lock/meu-bot-provisionador.lock`), nenhuma escolhe nome ou porta que a outra
+    registrou, cada uma regrava no `exigencia.json` só as boxes dela (com a hora da própria leitura em `ems`), e só a
+    de produção manda uso. Instalar: `PROVISIONADOR_TOKEN=<o do staging> node scripts/provisionador-instalar.mjs
+    --host <alias do root> --instancia staging --api https://conta-staging.agentesgrok.com --endereco <IP> --vagas 2`.
   - No usuário: `~/.local/share/meu-bot/claude-global.json` (dono ele, 0600), com `{url, chave}`. A conta
     `global` do `contas-claude.js` existe enquanto esse arquivo existe. O token do root nunca chega ao usuário.
 - **Quem responde primeiro (12 dez):** sempre a conta com mais folga de limite (o menor entre o que resta da sessão

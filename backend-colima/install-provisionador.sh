@@ -5,11 +5,20 @@
 # o registro das boxes em /var/lib/meu-bot-provisionador. Um timer do systemd roda o programa a cada minuto.
 # Ao lado deste script: provisionador.js, receitas.json e, na primeira vez ou para trocar, config.json (sai da pasta de
 # envio assim que é lido). Saída: PROVISIONADOR=ok <vagas>, ou ERRO=<motivo>.
+# INSTANCIA=staging instala, ao lado da de produção, a instância que atende a conta de staging (serviço
+# meu-bot-provisionador-staging, /etc/meu-bot/provisionador-staging, /var/lib/meu-bot-provisionador-staging). O programa
+# é o mesmo para as duas, e as duas rodam uma de cada vez (flock em /run/lock/meu-bot-provisionador.lock).
 set -u
 umask 077
 [ "$(id -u)" = 0 ] || { echo "ERRO=o provisionador precisa ser instalado como root"; exit 0; }
 SRC=$(cd "$(dirname "$0")" && pwd)
-D=/opt/meu-bot-provisionador; ETC=/etc/meu-bot/provisionador; VAR=/var/lib/meu-bot-provisionador; U=meu-bot-provisionador
+case "${INSTANCIA:-producao}" in
+  producao) SUF="" ;;
+  staging) SUF="-staging" ;;
+  *) echo "ERRO=instância desconhecida: use producao ou staging"; exit 0 ;;
+esac
+D=/opt/meu-bot-provisionador; ETC=/etc/meu-bot/provisionador$SUF; VAR=/var/lib/meu-bot-provisionador$SUF; U=meu-bot-provisionador$SUF
+FLOCK=$(command -v flock 2>/dev/null); [ -n "$FLOCK" ] || { echo "ERRO=falta o comando flock (pacote util-linux)"; exit 0; }
 NODE=""; for n in /opt/hermes/node/bin/node "$(command -v node 2>/dev/null)" /usr/bin/node /usr/local/bin/node; do [ -n "$n" ] && [ -x "$n" ] && "$n" -e 'process.exit(typeof fetch === "function" ? 0 : 1)' >/dev/null 2>&1 && { NODE=$n; break; }; done
 [ -n "$NODE" ] || { echo "ERRO=não achei um Node.js 18 ou mais novo nesta máquina (instale o Hermes para todos antes)"; exit 0; }
 [ -f /etc/meu-bot/claude-global/config.json ] || { echo "ERRO=instale antes o Claude Code Global: é ele que dá a conta do Claude a cada box"; exit 0; }
@@ -30,20 +39,21 @@ case "$V" in VAGAS=*) ;; ERRO=*) echo "$V"; exit 0 ;; *) echo "ERRO=não consegu
 
 cat > /etc/systemd/system/$U.service <<EOF
 [Unit]
-Description=meu-bot: provisionador (pedidos de acesso à máquina compartilhada)
+Description=meu-bot: provisionador${SUF:+ do staging} (pedidos de acesso à máquina compartilhada)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=$NODE $D/provisionador.js
+ExecStart=$FLOCK /run/lock/meu-bot-provisionador.lock $NODE $D/provisionador.js
 Environment=HOME=/root
+Environment=MEU_BOT_PROVISIONADOR_INSTANCIA=${INSTANCIA:-producao}
 User=root
 TimeoutStartSec=600
 EOF
 cat > /etc/systemd/system/$U.timer <<EOF
 [Unit]
-Description=meu-bot: provisionador, a cada minuto
+Description=meu-bot: provisionador${SUF:+ do staging}, a cada minuto
 
 [Timer]
 OnBootSec=45
