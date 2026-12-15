@@ -1,7 +1,7 @@
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import type { ClaudeSessionRef, BackendModel, WhatsappOrigin, WhatsappThreadMessage } from "../../shared/ipc";
+import type { ClaudeSessionRef, BackendModel, SuporteNaConversa, WhatsappOrigin, WhatsappThreadMessage } from "../../shared/ipc";
 import { getBackendModel, getLastHost, isBackendModel, isValidHost } from "../app/settings";
 import { trocaPendente } from "../../shared/modelos";
 import { LOCAL_HOST } from "../maquina/localBackend";
@@ -44,6 +44,8 @@ export interface Conversation {
   pendingNote?: string;
   /** Sessão do Claude Code na máquina (o .jsonl), lida do backend depois de um turno; para "Copiar ID". */
   claude?: ClaudeSessionRef;
+  /** Mensagens do Suporte Claude (fora de backendMessages: o histórico do agente e os índices dele não mudam). */
+  suporte?: SuporteNaConversa[];
   /** Resumo do meio da conversa, gerado em background. */
   summary?: SummaryState;
   /** Turnos do usuário desde a última extração de memória. */
@@ -77,6 +79,7 @@ export interface StoredConversation {
   fromWhatsapp?: WhatsappOrigin;
   pendingNote?: string;
   claude?: ClaudeSessionRef;
+  suporte?: SuporteNaConversa[];
   summary?: SummaryState;
   userTurnsSinceMemory?: number;
   serverSeen?: number;
@@ -97,6 +100,7 @@ const toStored = (c: Conversation): StoredConversation => ({
   ...(c.fromWhatsapp === undefined ? {} : { fromWhatsapp: c.fromWhatsapp }),
   ...(c.pendingNote === undefined ? {} : { pendingNote: c.pendingNote }),
   ...(c.claude === undefined ? {} : { claude: c.claude }),
+  ...(c.suporte === undefined || c.suporte.length === 0 ? {} : { suporte: c.suporte.map((m) => ({ ...m })) }),
   ...(c.summary === undefined ? {} : { summary: c.summary }),
   userTurnsSinceMemory: c.userTurnsSinceMemory,
   serverSeen: c.serverSeen,
@@ -152,6 +156,13 @@ function waMessages(v: unknown): { messages?: WhatsappThreadMessage[] } {
   return { messages };
 }
 
+/** Mensagens do suporte gravadas na conversa; as inválidas ficam de fora. */
+function suporteGuardado(v: unknown, length: number): SuporteNaConversa[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((m): m is SuporteNaConversa => m !== null && typeof m === "object" && typeof m.id === "string" && typeof m.texto === "string" && typeof m.em === "string" && typeof m.depoisDe === "number")
+    .map((m) => ({ id: m.id, texto: m.texto, em: m.em, depoisDe: Math.max(0, Math.min(Math.floor(m.depoisDe), length)) }));
+}
+
 /** Carrega o que foi salvo na última execução. Chamar uma vez, após app.whenReady(). */
 export function loadConversations(): void {
   try {
@@ -195,6 +206,7 @@ export function loadConversations(): void {
           const c = item.claude as Partial<ClaudeSessionRef> | undefined;
           return c !== undefined && c !== null && typeof c.sessionId === "string" && typeof c.file === "string" && typeof c.profile === "string" ? { claude: { sessionId: c.sessionId, file: c.file, profile: c.profile } } : {};
         })(),
+        ...((): { suporte?: SuporteNaConversa[] } => { const sp = suporteGuardado(item.suporte, messages.length); return sp.length === 0 ? {} : { suporte: sp }; })(),
         ...((): { summary?: SummaryState } => { const sm = validSummary(item.summary, messages.length); return sm === undefined ? {} : { summary: sm }; })(),
         userTurnsSinceMemory: typeof item.userTurnsSinceMemory === "number" ? item.userTurnsSinceMemory : 0,
         serverSeen: typeof item.serverSeen === "number" && item.serverSeen <= messages.length ? item.serverSeen : 0,
@@ -310,6 +322,29 @@ export function createFromWhatsapp(host: string, origin: WhatsappOrigin, note: s
   conv.pendingNote = note;
   persistConversations();
   return toStored(conv);
+}
+
+/**
+ * Uma mensagem do Suporte Claude chegou para a conversa `conv` desta máquina (ou "_recente": a mais recente dela).
+ * Guarda na conversa (sem repetir pelo id), abre como aba e deixa a nota para o agente saber no próximo turno da pessoa.
+ * null = não há conversa onde pôr (fica na caixa da máquina para a próxima vez). `jaTinha` = já estava aqui (só confirmar).
+ */
+export function receberDoSuporte(host: string, m: { id: string; conv: string; texto: string; em: string }, recente: string, nota: string): { conv: Conversation; mensagem: SuporteNaConversa; jaTinha: boolean } | null {
+  const daMaquina = [...conversations.values()].filter((c) => c.host === host);
+  for (const c of daMaquina) {
+    const ja = c.suporte?.find((x) => x.id === m.id);
+    if (ja !== undefined) return { conv: c, mensagem: ja, jaTinha: true };
+  }
+  const conv = m.conv === recente
+    ? [...daMaquina].filter((c) => c.backendMessages.length > 0).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+    : daMaquina.find((c) => c.id === m.conv);
+  if (conv === undefined) return null;
+  const mensagem: SuporteNaConversa = { id: m.id, texto: m.texto, em: m.em, depoisDe: conv.backendMessages.length };
+  conv.suporte = [...(conv.suporte ?? []), mensagem];
+  conv.pendingNote = conv.pendingNote === undefined ? nota : `${conv.pendingNote}\n\n${nota}`;
+  conv.openAsTab = true; conv.archived = false;
+  touchConversation(conv);
+  return { conv, mensagem, jaTinha: false };
 }
 
 /** Conversas de uma máquina, em ordem de aba e criação. */

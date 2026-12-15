@@ -10,7 +10,7 @@ import { isSupportAlias } from "../suporte/support-code";
 import type { LicensePatch } from "../../shared/ipc";
 import { caps } from "../app/variant";
 import { iniciarVarreduraSuporte } from "./support-admin";
-import { adminAction, adminBotChats, adminBotDelete, adminBotThread, adminHealth, adminLogs, approveDevice, atribuirMaquina, removeDevice, setLicense, zerarAberturas } from "./support-admin";
+import { adminAction, adminBotChats, adminBotDelete, adminBotThread, adminSuporteEnviar, adminSuporteMensagens, adminHealth, adminLogs, approveDevice, atribuirMaquina, removeDevice, setLicense, zerarAberturas } from "./support-admin";
 import { hostFromEvent, windowFromEvent } from "../ipc/context";
 import { handleAdmin } from "../ipc/registry";
 import { listProdutos } from "./produtos";
@@ -95,6 +95,11 @@ export function registerAdminIpc(): void {
   handleAdmin("admin:bot-chats", (event) => adminBotChats(adminHost(event)));
   handleAdmin("admin:bot-thread", (event, payload: unknown) => adminBotThread(adminHost(event), String((payload as { sessionId?: unknown } | null)?.sessionId ?? "")));
   handleAdmin("admin:bot-delete", (event, payload: unknown) => adminBotDelete(adminHost(event), String((payload as { sessionId?: unknown } | null)?.sessionId ?? "")));
+  handleAdmin("admin:suporte-mensagens", (event, payload: unknown) => adminSuporteMensagens(adminHost(event), String((payload as { sessionId?: unknown } | null)?.sessionId ?? "")));
+  handleAdmin("admin:suporte-enviar", (event, payload: unknown) => {
+    const p = payload as { sessionId?: unknown; texto?: unknown } | null;
+    return adminSuporteEnviar(adminHost(event), String(p?.sessionId ?? ""), p?.texto, "admin");
+  });
   // Menu "…" de uma conversa dela com o meu-bot (espelho): "Copiar ID" e "Excluir conversa" (direto, sem confirmar:
   // some da máquina e do app dela, como o "Apagar esta conversa" do cabeçalho).
   handleAdmin("ui:bot-menu", (event) => {

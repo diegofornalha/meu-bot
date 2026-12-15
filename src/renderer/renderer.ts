@@ -1,4 +1,4 @@
-import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, TabMenuAction, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
+import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, SuporteNaConversa, TabMenuAction, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el } from "./lib/dom.js";
 import { icone, pintarIcones } from "./lib/icones.js";
@@ -1531,6 +1531,16 @@ function appendMessage(tab: Tab, role: "user" | "assistant", content: string, in
   return node;
 }
 
+/** Mensagem do Suporte Claude (equipe do meu-bot): bolha própria, sem ações, fora do histórico do agente. */
+function appendSuporte(tab: Tab, m: SuporteNaConversa): HTMLElement {
+  const node = el("div", "msg msg-suporte");
+  node.dataset["suporte"] = m.id;
+  const hora = new Date(m.em);
+  node.append(el("span", "msg-suporte-quem", `Suporte Claude${Number.isNaN(hora.getTime()) ? "" : ` · ${hora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}`), document.createTextNode(m.texto));
+  tab.messagesEl.appendChild(node);
+  return node;
+}
+
 function upsertIndex(view: StoredConversationView): void {
   index.set(view.id, view);
   renderSidebar();
@@ -1620,7 +1630,13 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
       const origin = index.get(restored.branchedFrom.id);
       addNote(tab, `Ramificada de "${origin !== undefined ? titleOf(origin) : "outra conversa"}" (mensagem ${restored.branchedFrom.index + 1})`);
     }
-    restored.messages.forEach((m, i) => appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback }));
+    // As do Suporte Claude entram onde chegaram (depois das `depoisDe` primeiras mensagens do histórico).
+    const suporte = [...(restored.suporte ?? [])].sort((a, b) => a.depoisDe - b.depoisDe);
+    restored.messages.forEach((m, i) => {
+      while (suporte.length > 0 && suporte[0]!.depoisDe <= i) appendSuporte(tab, suporte.shift()!);
+      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback });
+    });
+    for (const s of suporte) appendSuporte(tab, s);
     const first = restored.messages.find((m) => m.role === "user");
     if (first !== undefined) setTitle(tab, first.content);
   } else if (restored?.fromWhatsapp === undefined) {
@@ -1870,6 +1886,22 @@ const pendingFocus: string[] = [];
 window.meuBot.on("ui:focus-conversation", ({ conversationId }) => {
   if (!tabsReady) { pendingFocus.push(conversationId); return; }
   void openFromIndex(conversationId);
+});
+// Chegou uma mensagem do Suporte Claude: entra na aba aberta (ou abre a conversa) e a lista lateral se atualiza.
+window.meuBot.on("suporte:mensagem", ({ conversationId, mensagem, conversa }) => {
+  if (caps.paginaUnica !== null) return;
+  upsertIndex(conversa);
+  const tab = tabs.get(conversationId);
+  if (tab === undefined) {
+    // As abas ainda estão voltando do disco: a conversa já foi gravada com a mensagem e volta junto.
+    if (!tabsReady) return;
+    buildTab(conversa.id, conversa.model, conversa.host, conversa);
+    return;
+  }
+  if (tab.messagesEl.querySelector(`[data-suporte="${CSS.escape(mensagem.id)}"]`) !== null) return;
+  const seguia = tab.followBottom;
+  appendSuporte(tab, mensagem);
+  if (seguia) scrollToBottom(tab);
 });
 window.meuBot.on("chat:context", (c: ContextEvent) => {
   const tab = tabs.get(c.conversationId);

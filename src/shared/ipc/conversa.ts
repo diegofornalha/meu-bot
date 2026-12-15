@@ -65,6 +65,14 @@ export interface ChatMessage {
   fallback?: string;
 }
 
+/** Mensagem do Suporte Claude guardada na conversa (fora do histórico do agente, para não mexer na retomada da sessão). */
+export interface SuporteNaConversa {
+  id: string;
+  texto: string;
+  em: string;
+  /** Quantas mensagens do histórico já existiam quando ela chegou: na tela, ela entra logo depois delas. */
+  depoisDe: number;
+}
 export interface StoredConversationView {
   id: string;
   /** Nome dado pelo usuário; ausente = título automático pela primeira mensagem. */
@@ -85,6 +93,8 @@ export interface StoredConversationView {
   fromWhatsapp?: WhatsappOrigin;
   /** O trecho trazido ainda não foi ao agente (vai com a primeira mensagem). */
   pendingNote?: string;
+  /** Mensagens do Suporte Claude nesta conversa. */
+  suporte?: SuporteNaConversa[];
 }
 export type TabMenuAction = "rename" | "duplicate" | "export-md" | "export-json" | "copy-ref" | "archive" | "unarchive" | "close" | "delete";
 /** Sessão do Claude Code por trás de uma conversa do app (vem do backend; é o .jsonl na máquina). */

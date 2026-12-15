@@ -15,6 +15,8 @@ const ferramentasVisiveis = (execucao) => ferramentasDoApp(APP({ execucao }));
 const INFO = { nome: "meu-bot", versao: "1.2.3", app: APP() };
 // O app enxuto de máquina fixa no Windows, com a ficha do Compartilhado (as páginas que ela tira, a máquina, a ponte).
 const CAPS_ENXUTO = { ...capsFor("client-staging", "1.0.0", "win32"), maquinaFixa: "maquina-do-app", ponteLocal: true, semPaginas: ["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"] };
+// Só o meu-bot-admin fala como Suporte Claude: no app da pessoa estas não aparecem.
+const SO_ADMIN = ["suporte_enviar", "suporte_mensagens"];
 const ENXUTO = (extra = {}) => ({ caps: CAPS_ENXUTO, execucao: true, suporte: false, windows: true, ...extra });
 
 test("catálogo: as ferramentas do app-mcp (menos apps/app_abrir) mais as do app; cada uma com schema e anotações", () => {
@@ -32,7 +34,7 @@ test("catálogo: as ferramentas do app-mcp (menos apps/app_abrir) mais as do app
 });
 
 test("execução (terminal_digitar, nav_js e agir na interface do app) só aparece com o interruptor ligado", () => {
-  assert.deepEqual([...FERRAMENTAS_EXECUCAO], ["terminal_digitar", "nav_js", "ui_clicar", "ui_digitar", "ui_tecla", "comando_rodar", "conversa_enviar", "menu_escolher"]);
+  assert.deepEqual([...FERRAMENTAS_EXECUCAO], ["terminal_digitar", "nav_js", "ui_clicar", "ui_digitar", "ui_tecla", "comando_rodar", "conversa_enviar", "menu_escolher", "suporte_enviar"]);
   const sem = ferramentasVisiveis(false).map((f) => f.name);
   assert.ok(!sem.includes("terminal_digitar") && !sem.includes("nav_js"));
   // Um clique na interface do app desconecta o WhatsApp ou sai da conta: agir nela é execução; ler, não.
@@ -41,7 +43,7 @@ test("execução (terminal_digitar, nav_js e agir na interface do app) só apare
   for (const n of ["ui_clicar", "ui_digitar", "ui_tecla"]) assert.equal(ferramenta(n).annotations.destructiveHint, true, n);
   assert.equal(ferramenta("ui_ler").annotations.readOnlyHint, true);
   assert.ok(sem.includes("terminal_ler") && sem.includes("nav_clicar") && sem.includes("nav_digitar"), "ler, clicar e digitar em campos continuam");
-  assert.equal(ferramentasVisiveis(true).length, FERRAMENTAS.length);
+  assert.equal(ferramentasVisiveis(true).length, FERRAMENTAS.length - SO_ADMIN.length);
 });
 
 test("roteador: tudo vai para um socket do app (terminal, com as rotas do app, ou Navegador); desconhecida lança", () => {
@@ -145,7 +147,7 @@ test("JSON-RPC: initialize, ping, tools/list, tools/call (texto, imagem, erro), 
   assert.equal(semVersao.result.protocolVersion, "2025-06-18");
   assert.deepEqual(await responderJsonRpc({ jsonrpc: "2.0", id: 3, method: "ping" }, chamar, INFO), { jsonrpc: "2.0", id: 3, result: {} });
   const lista = await responderJsonRpc({ jsonrpc: "2.0", id: 4, method: "tools/list" }, chamar, INFO);
-  assert.equal(lista.result.tools.length, FERRAMENTAS.length);
+  assert.equal(lista.result.tools.length, FERRAMENTAS.length - SO_ADMIN.length);
   assert.equal(await responderJsonRpc({ jsonrpc: "2.0", method: "notifications/initialized" }, chamar, INFO), null);
   const t = await responderJsonRpc({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "terminais", arguments: {} } }, chamar, INFO);
   assert.deepEqual(t.result, { content: [{ type: "text", text: JSON.stringify({ terminais: [] }) }], isError: false }, "só texto: sem structuredContent (não há outputSchema)");
@@ -172,7 +174,7 @@ test("execução desligada: tools/list esconde terminal_digitar e nav_js, e cham
   const chamar = async (nome) => { chamadas.push(nome); return { ok: true }; };
   const info = { ...INFO, app: APP({ execucao: false }) };
   const lista = await responderJsonRpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, chamar, info);
-  assert.equal(lista.result.tools.length, FERRAMENTAS.length - FERRAMENTAS_EXECUCAO.length);
+  assert.equal(lista.result.tools.length, FERRAMENTAS.length - new Set([...FERRAMENTAS_EXECUCAO, ...SO_ADMIN]).size);
   const clique = await responderJsonRpc({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "ui_clicar", arguments: { texto: "Desconectar" } } }, chamar, info);
   assert.equal(clique.result.isError, true, "agir na interface do app é execução");
   const r = await responderJsonRpc({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "terminal_digitar", arguments: { id: "t1", texto: "rm -rf /", enter: true } } }, chamar, info);
@@ -296,7 +298,7 @@ test("a lista segue o app: no app enxuto de máquina fixa saem o Navegador e a t
   const lista = ferramentasDoApp(ENXUTO()), nomes = lista.map((f) => f.name), de = (n) => lista.find((f) => f.name === n);
   assert.deepEqual(nomes.filter((n) => n.startsWith("nav_")), [], "a ficha tirou o Navegador: nenhuma nav_*");
   assert.ok(!nomes.includes("tela_print"), "a tela inteira só aparece na sessão de suporte");
-  assert.equal(lista.length, FERRAMENTAS.length - 11 - 1);
+  assert.equal(lista.length, FERRAMENTAS.length - 11 - 1 - SO_ADMIN.length);
   for (const n of ["app", "uso", "estado", "ui_ler", "print_janela", "conversa_enviar", "terminal_abrir", "ponte_estado", "diagnostico", "log_ler", "janela_abrir"]) assert.ok(nomes.includes(n), n);
   // Uma máquina só: abrir a janela não pede (nem aceita) o nome dela.
   assert.deepEqual(de("janela_abrir").inputSchema, { type: "object", properties: {} });
@@ -338,8 +340,9 @@ test("ferramenta que o app não tem: a chamada responde na hora com o motivo, se
 });
 
 test("motivoDaFalta: Navegador, página única, conversas, ponte e suporte; o app com tudo não perde nada", () => {
-  assert.equal(ferramentasDoApp(APP()).length, FERRAMENTAS.length);
-  for (const f of FERRAMENTAS) assert.equal(motivoDaFalta(f.name, APP()), null, f.name);
+  assert.equal(ferramentasDoApp(APP()).length, FERRAMENTAS.length - SO_ADMIN.length);
+  for (const f of FERRAMENTAS) if (!SO_ADMIN.includes(f.name)) assert.equal(motivoDaFalta(f.name, APP()), null, f.name);
+  for (const n of SO_ADMIN) assert.match(motivoDaFalta(n, APP()), /Suporte Claude/, n);
   // O meu-bot no Windows tem o Navegador, e o controle externo chega a ele como no Mac (no próprio processo).
   const win = { caps: capsFor("client-staging", "1.0.0", "win32"), execucao: true, suporte: false, windows: true };
   assert.equal(motivoDaFalta("nav_ler", win), null);
@@ -359,6 +362,11 @@ test("motivoDaFalta: Navegador, página única, conversas, ponte e suporte; o ap
   // App sem conversas (o admin).
   const admin = { caps: capsFor("admin", "1.0.0", "darwin"), execucao: true, suporte: false, windows: false };
   for (const n of ["conversa_enviar", "conversas_listar", "conversa_ler", "conversa_exportar"]) assert.match(motivoDaFalta(n, admin), /não tem conversas/, n);
+  // O admin responde na conversa da pessoa como Suporte Claude; mandar é execução (o cliente MCP pede confirmação).
+  for (const n of SO_ADMIN) assert.equal(motivoDaFalta(n, admin), null, n);
+  assert.equal(ferramenta("suporte_enviar").annotations.destructiveHint, true);
+  assert.equal(ferramenta("suporte_mensagens").annotations.readOnlyHint, true);
+  assert.deepEqual(roteador("suporte_enviar", { maquina: "suporte-x", conversa: "abc", texto: "Oi" }), { alvo: "terminal", rota: "suporte/enviar", corpo: { conversa: "abc", texto: "Oi", maquina: "suporte-x" } });
   // Páginas que só existem quando o app as pede.
   assert.ok(!paginasDoControle(CAPS_TUDO).includes("inspector") && !paginasDoControle(CAPS_TUDO).includes("extensao"));
   assert.ok(paginasDoControle({ ...CAPS_TUDO, inspector: true }).includes("inspector"));
