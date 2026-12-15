@@ -341,10 +341,14 @@ export function backendBundleDir(): string {
 /** Copia o bundle para o host e roda o instalador; `onLine` recebe o progresso linha a linha. */
 export async function installBackend(host: string, port: number, onLine?: (line: string) => void): Promise<InstallBackendResult> {
   if (host === LOCAL_HOST) return { ok: true, log: ["o backend deste Mac vai dentro do app; nada a instalar"] };
-  // Uma por máquina: a automática e a do botão dividem a mesma pasta de stage (uma-por-vez.ts).
-  return backendUmaPorVez(host, onLine, (dizer) => instalarBackendAgora(host, port, dizer));
+  // Uma por máquina: a automática e a do botão dividem a mesma pasta de stage (uma-por-vez.ts). Mesma porta = o mesmo
+  // pedido (acompanha a que está rodando); outra porta espera a vez, para o chamador não gravar uma porta que não instalou.
+  return backendUmaPorVez(host, String(port), onLine, (dizer) => instalarBackendAgora(host, port, dizer));
 }
-const backendUmaPorVez = umaPorVez<InstallBackendResult>("já há uma instalação do backend em andamento nesta máquina: acompanhando a mesma…");
+const backendUmaPorVez = umaPorVez<InstallBackendResult>(
+  "já há uma instalação do backend em andamento nesta máquina: acompanhando a mesma…",
+  "há outra instalação do backend em andamento nesta máquina, em outra porta: esta começa quando ela terminar…",
+);
 async function instalarBackendAgora(host: string, port: number, onLine: (line: string) => void): Promise<InstallBackendResult> {
   const lines: string[] = [];
   const say = (l: string): void => { lines.push(l); onLine(l); };
