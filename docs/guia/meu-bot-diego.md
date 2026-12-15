@@ -51,6 +51,7 @@ core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-di
 | `testar` | script de teste (`testar.sh`): imprime `ferramenta\t<nome>\t<descrição>` por ferramenta e termina com `teste=ok` ou `teste=erro <motivo>` |
 | `passos` | primeiros passos: `{ id, titulo, texto, conclui, botao, pergunta }`; `conclui` = `credenciais`, `ligado`, `testado`, `opcao:<chave>` ou `manual` |
 | `pagina` | página própria (opcional): `{ rotulo, porta, caminho }`. O instalador sobe um serviço web **só em `127.0.0.1:<porta>`** (1024–65535); o app abre um forward SSH até ela e mostra `<caminho>?token=<token>` num `<webview>` isolado (sem preload, sem IPC, só a origem do forward). Ao ligar, o app cria o token uma vez (0600) e passa o caminho do arquivo em `MODULO_PAGINA_TOKEN`; **o serviço recusa pedido sem o token** (pode guardá-lo num cookie `HttpOnly` depois do primeiro) |
+| tema da página | a página tem **tema claro e escuro por `prefers-color-scheme`**: claro como padrão e as cores do escuro em `@media (prefers-color-scheme: dark)` (com `color-scheme: light`/`dark` no `:root`, para os controles nativos acompanharem). O app faz esse valor seguir o tema escolhido nele (Configurações › tema: claro, escuro ou o do sistema) pelo `nativeTheme.themeSource`, que vale em todo `<webview>`, inclusive neste, e troca ao vivo, sem recarregar. Página com cores fixas (só escura, ou só clara) fica destoando do app; não há outro sinal do tema: a página não lê `data-theme`, parâmetro na URL nem mensagem do app |
 | ação da página | a página não fala com o app (sem preload nem IPC), exceto por `window.open("/__meu-bot/acao?acao=chat&texto=…")` na própria origem: o app só **preenche** a caixa do chat (até 500 caracteres) e quem envia é a pessoa. Também `acao=planilha&link=…&aba=…&tipo=<a-z>`: o app mostra um cartão acima da página e **só com o clique da pessoa** lê a planilha com a Conta Google e entrega as células ao módulo em `POST /__meu-bot/planilha` (`Authorization: Bearer <token>`, corpo `{valores, fonte, tipo, simular}`); o módulo responde `{mensagem, linhas?, podeImportar}` (prévia com `simular`, e importa sem). Lista fechada (`lerAcao`, `modulos-pagina-core.ts`); outra ação é recusada |
 
 Tudo da ficha é texto puro, cortado nos limites: o repositório é de fora, então a página nunca o trata como HTML.
@@ -70,7 +71,17 @@ na máquina e liga o módulo pelo caminho de sempre, com as mesmas variáveis `M
   produto) aparece como "substitui o módulo X"; com a confirmação, o `desinstalar.sh` do antigo roda, os dados ficam e o
   `instalar.sh` do fork roda. O importado passa a valer no lugar do módulo do produto com o mesmo id.
 - **Recusa:** a porta da página de **outro** módulo da máquina (o motivo aparece na prévia), repositório com mais de um
-  módulo, com atalhos (symlinks), sem o instalador, ou acima de 5000 arquivos / 300 MB.
+  módulo, sem o instalador, ou acima de 5000 arquivos / 300 MB.
+- **Atalhos (symlinks):** os internos passam, como `modelo/lib -> ../lib` ou `historias/001/vendor -> ../../vendor` (o
+  `meu-bot-video-biblia` tem 100 assim). Interno é relativo e, resolvido a partir da pasta do próprio atalho (passando
+  pelos outros atalhos do caminho), continua dentro da raiz do repositório e fora da `.git`. Recusados, com o nome do
+  atalho na frase: absoluto (`-> /Users/x/.ssh`), que escapa da raiz (`-> ../../..`, direto ou por outro atalho), em
+  círculo (inclusive para a pasta que o contém: a cópia por SSH segue atalhos e não terminaria) e quebrado. A regra é
+  `conferirAtalhos` (`modulos-importar-core.ts`) e roda no download (`garantirRepo`), então vale também para a entrada
+  `repo` de um agregador e para a cópia refeita de um módulo já importado. No download, repositório com mais de 20000
+  arquivos é recusado (`conferirCopia`): a lista para no limite e nenhum atalho pode ficar sem conferir. Neste Mac o instalador roda na própria cópia
+  (os atalhos ficam); por SSH o `scp -r` copia o conteúdo do alvo no lugar do atalho. A importação de skill pelo link
+  continua só com arquivos comuns (a conferência roda na máquina, em `find -type l`).
 - **Pasta local** (`file://`, `/Users/...`) não é aceita: a regra das fontes (`repoValido`) recusa caminho local e
   transportes que o git executa. Para testar um fork, publique o branch (repositório privado funciona com o GitHub
   conectado neste computador) e cole o link.

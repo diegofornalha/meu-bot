@@ -3,8 +3,8 @@
 /**
  * Provisionador (root): atende os pedidos de acesso à máquina compartilhada, sem ninguém aprovar à mão. A cada minuto
  * (timer do systemd) lê as tarefas na conta-api (`GET /provisionador/pendentes`), age e devolve o resultado
- * (`POST /provisionador/acessos/<id>`). Quem tem direito é a conta-api que decide (staging: só super admin; produção:
- * quem pagou); aqui só chega tarefa de quem tem.
+ * (`POST /provisionador/acessos/<id>`). Quem tem direito é a conta-api que decide (o super admin e quem tem o add-on,
+ * pago ou de cortesia, igual no staging e na produção); aqui só chega tarefa de quem tem.
  *
  * - criar: uma box por conta (`box-c<N>`, usuário comum, sem sudo), as chaves do cliente no authorized_keys, os tetos
  *   de RAM e CPU, o "sempre ligado" e o Claude Code Global (a conta do administrador). Máquina cheia: `sem-vaga`.
@@ -34,14 +34,28 @@
  * Arquivos: /etc/meu-bot/provisionador/config.json (0600: api, token, maquina, endereco, porta, vagas),
  * /var/lib/meu-bot-provisionador/boxes.json (qual box e qual porta do backend é de qual acesso) e
  * /var/lib/meu-bot-provisionador/uso-enviado.json (quando foi o último envio de uso e o carimbo de cada dia mandado).
+ *
+ * Duas instâncias na mesma máquina (15 dez 2026): a de produção (a de sempre) e, ao lado, a de staging
+ * (`MEU_BOT_PROVISIONADOR_INSTANCIA=staging`, com /etc/meu-bot/provisionador-staging e
+ * /var/lib/meu-bot-provisionador-staging), que atende a conta de staging para a compra de teste chegar a uma box de
+ * verdade. As duas rodam uma de cada vez (o `flock` do serviço), nenhuma escolhe nome nem porta que a outra registrou,
+ * cada uma regrava no exigencia.json só as boxes dela, e a de staging não manda uso (o uso da máquina é da produção).
  */
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 
-const ETC = '/etc/meu-bot/provisionador';
-const VAR = '/var/lib/meu-bot-provisionador';
+/** As instâncias que podem rodar na mesma máquina e as pastas de cada uma. */
+const INSTANCIAS = ['producao', 'staging'];
+const instanciaDe = (x) => (x === 'staging' ? 'staging' : 'producao');
+const pastasDe = (instancia) => {
+  const sufixo = instanciaDe(instancia) === 'staging' ? '-staging' : '';
+  return { etc: `/etc/meu-bot/provisionador${sufixo}`, var: `/var/lib/meu-bot-provisionador${sufixo}` };
+};
+const INSTANCIA = instanciaDe(process.env.MEU_BOT_PROVISIONADOR_INSTANCIA);
+const ETC = pastasDe(INSTANCIA).etc;
+const VAR = pastasDe(INSTANCIA).var;
 const SENTINELA = 'box-zzmodelozz';
 const NOME_RE = /^box-c[1-9][0-9]{0,5}$/;
 const CONTA_RE = /^[0-9a-f]{8}$/;
@@ -100,6 +114,15 @@ function lerRegistro(raw) {
     out[id] = { usuario: v.usuario, portaBackend: v.portaBackend, conta: v.conta };
   }
   return out;
+}
+/**
+ * O que as outras instâncias desta máquina já registraram (nomes e portas), para esta não escolher o mesmo: uma box
+ * registrada pela outra pode ainda não ter usuário criado nem backend escutando.
+ */
+function ocupadosPorOutras(registros) {
+  const usuarios = [], portas = [];
+  for (const r of registros) for (const b of Object.values(lerRegistro(r))) { usuarios.push(b.usuario); portas.push(b.portaBackend); }
+  return { usuarios, portas };
 }
 /** O próximo nome livre (`box-c<N>`): nem no registro, nem entre os usuários que a máquina já tem. */
 function proximoNome(registro, existentes) {
@@ -206,13 +229,15 @@ async function atender(t, m) {
     if (!marca.test(out)) throw new Error('o comando não respondeu como esperado');
   };
   const pronto = (b) => ({ resultado: 'pronto', usuario: b.usuario, endereco: m.config.endereco, porta: m.config.porta, portaBackend: b.portaBackend, chaveHost: m.chaveHost, chaves });
+  // O que a outra instância desta máquina já registrou não é escolhido nem adotado aqui.
+  const outras = m.outras ?? { usuarios: [], portas: [] };
   try {
     let box = m.registro[t.id] ?? null;
     if (box !== null && box.conta !== t.conta) return falha('o registro local diz que esta box é de outra conta');
     // Registro perdido (disco novo): a box que a conta-api conhece é adotada só se o authorized_keys dela tiver a marca da conta.
-    if (box === null && typeof t.usuario === 'string' && NOME_RE.test(t.usuario) && !Object.values(m.registro).some((b) => b.usuario === t.usuario)) {
+    if (box === null && typeof t.usuario === 'string' && NOME_RE.test(t.usuario) && !Object.values(m.registro).some((b) => b.usuario === t.usuario) && !outras.usuarios.includes(t.usuario)) {
       if (/^DONO=1$/m.test(await m.sh(donoSh(t.usuario, t.conta)))) {
-        const est = lerEstado(await m.sh(ESTADO_SH)), porta = est.ok ? proximaPorta(m.registro, est.portas) : null;
+        const est = lerEstado(await m.sh(ESTADO_SH)), porta = est.ok ? proximaPorta(m.registro, [...est.portas, ...outras.portas]) : null;
         if (porta === null) return falha('não consegui escolher a porta do backend');
         box = m.registro[t.id] = { usuario: t.usuario, portaBackend: porta, conta: t.conta };
         await m.gravar();
@@ -236,7 +261,7 @@ async function atender(t, m) {
       if (Object.keys(m.registro).length >= m.config.vagas) return { resultado: 'sem-vaga' };
       const est = lerEstado(await m.sh(ESTADO_SH));
       if (!est.ok) return falha('não consegui ler os usuários da máquina');
-      const usuario = proximoNome(m.registro, est.usuarios), portaBackend = proximaPorta(m.registro, est.portas);
+      const usuario = proximoNome(m.registro, [...est.usuarios, ...outras.usuarios]), portaBackend = proximaPorta(m.registro, [...est.portas, ...outras.portas]);
       if (usuario === null || portaBackend === null) return { resultado: 'sem-vaga' };
       // O registro vem antes do useradd: se o serviço cair no meio, a próxima volta retoma a mesma box.
       box = m.registro[t.id] = { usuario, portaBackend, conta: t.conta };
@@ -374,28 +399,38 @@ function lerRegras(corpo, registro) {
 }
 /**
  * Atualiza o exigencia.json do Claude Code Global, se já passaram 5 minutos da última leitura. `m`: `agoraMs`,
- * `registro`, `atual` (o arquivo como está, ou null), `temGlobal` (o Claude Code Global está instalado), `buscar()`
+ * `instancia`, `outras` (o que a outra instância registrou, de `ocupadosPorOutras`), `registro`, `atual` (o arquivo como está, ou null), `temGlobal` (o Claude Code Global está instalado), `buscar()`
  * (devolve {status, corpo}) e `gravar(doc)`. Sem resposta boa (a conta-api caiu, recusou ou respondeu torto), vale a
  * regra anterior: só a hora da tentativa é regravada, para a próxima ser daqui a 5 minutos e não a cada volta. Devolve
  * uma frase para o log, ou null quando não era hora ou nada mudou.
  */
 async function atualizarRegras(m) {
   if (!m.temGlobal) return null;
+  const instancia = instanciaDe(m.instancia);
   const antes = m.atual !== null && typeof m.atual === 'object' ? m.atual : {};
-  const em = Number.isFinite(antes.em) && antes.em <= m.agoraMs ? antes.em : 0;
+  const ems = objeto(antes.ems) || {};
+  // A hora da última leitura é por instância (`ems`); a de produção, num arquivo de antes das duas, ainda está em `em`.
+  const ultima = Number.isFinite(ems[instancia]) ? ems[instancia] : instancia === 'producao' ? antes.em : NaN;
+  const em = Number.isFinite(ultima) && ultima <= m.agoraMs ? ultima : 0;
   if (m.agoraMs - em < REGRAS_CADA_MS) return null;
   let r;
   try { r = await m.buscar(); } catch (e) { r = { status: 0, corpo: null, erro: e instanceof Error ? e.message : String(e) }; }
-  const usuarios = r.status === 200 ? lerRegras(r.corpo, m.registro) : null;
-  if (usuarios === null) {
-    const anteriores = antes.usuarios !== null && typeof antes.usuarios === 'object' && !Array.isArray(antes.usuarios) ? antes.usuarios : {};
-    await m.gravar({ em: m.agoraMs, usuarios: anteriores });
+  const minhas = r.status === 200 ? lerRegras(r.corpo, m.registro) : null;
+  const anteriores = objeto(antes.usuarios) || {};
+  // Ficam só as entradas das boxes que a outra instância registrou (`outras`); o resto é desta, e é regravado. Com uma
+  // instância só, o arquivo inteiro é desta, como sempre foi.
+  const deOutras = new Set((m.outras && m.outras.usuarios) || []);
+  const dasOutras = {}, minhasAntes = {};
+  for (const [nome, v] of Object.entries(anteriores)) (deOutras.has(nome) ? dasOutras : minhasAntes)[nome] = v;
+  const doc = (usuarios) => ({ em: m.agoraMs, ems: { ...Object.fromEntries(Object.entries(ems).filter(([k, v]) => INSTANCIAS.includes(k) && Number.isFinite(v))), [instancia]: m.agoraMs }, usuarios });
+  if (minhas === null) {
+    await m.gravar(doc(anteriores));
     return `regras: ${r.status === 0 ? `a conta-api não respondeu (${String(r.erro).slice(0, 80)})` : `a conta-api respondeu ${r.status}${r.status === 200 ? ' fora do formato' : ''}`}; fica a regra anterior`;
   }
-  const mudou = JSON.stringify(usuarios) !== JSON.stringify(antes.usuarios ?? null);
-  await m.gravar({ em: m.agoraMs, usuarios });
-  const exigidos = Object.values(usuarios).filter((u) => u.exige).length;
-  return mudou ? `regras → ${Object.keys(usuarios).length} box(es), ${exigidos} com conta própria exigida` : null;
+  const mudou = JSON.stringify(minhas) !== JSON.stringify(minhasAntes);
+  await m.gravar(doc({ ...dasOutras, ...minhas }));
+  const exigidos = Object.values(minhas).filter((u) => u.exige).length;
+  return mudou ? `regras → ${Object.keys(minhas).length} box(es), ${exigidos} com conta própria exigida` : null;
 }
 
 // ---- O Claude Code Global de cada box: a chave nos dois lados, sempre.
@@ -465,15 +500,17 @@ async function principal() {
   if (r.status !== 200) { console.error(`a conta-api respondeu ${r.status} às pendentes`); process.exit(1); }
   const corpo = await r.json();
   const tarefas = Array.isArray(corpo?.tarefas) ? corpo.tarefas : [];
+  const outras = ocupadosPorOutras(INSTANCIAS.filter((i) => i !== INSTANCIA).map((i) => lerJson(path.join(pastasDe(i).var, 'boxes.json'))));
   for (const t of tarefas) {
-    const res = await atender(t, { sh, registro, gravar, config, receitas, chaveHost });
+    const res = await atender(t, { sh, registro, gravar, config, receitas, chaveHost, outras });
     if (t === null || typeof t !== 'object' || !UUID_RE.test(t.id)) continue;
     const p = await fetch(`${config.api}/provisionador/acessos/${t.id}`, { method: 'POST', headers: cab, body: JSON.stringify(res), signal: AbortSignal.timeout(20_000) });
     // Sem e-mail nem chave no log: o id do acesso, a ação e o que saiu.
     console.log(`${t.id} ${String(t.acao)} → ${res.resultado}${res.resultado === 'erro' ? ` (${res.motivo})` : ''} · api ${p.status}`);
   }
   // Depois das tarefas: o uso das contas do Claude. Um erro aqui não desfaz o que as tarefas fizeram, nem as atrasa.
-  try {
+  // Só a instância de produção manda: o uso-diario.json é da máquina inteira, e o staging não recebe o de clientes.
+  if (INSTANCIA === 'producao') try {
     const arqEnviado = path.join(VAR, 'uso-enviado.json');
     const enviado = lerEnviado(lerJson(arqEnviado));
     const frase = await enviarUso({
@@ -493,7 +530,7 @@ async function principal() {
   try {
     const arqRegras = path.join(CG_ETC, 'exigencia.json');
     const frase = await atualizarRegras({
-      agoraMs: Date.now(), registro, atual: lerJson(arqRegras), temGlobal: fs.existsSync(path.join(CG_ETC, 'config.json')),
+      agoraMs: Date.now(), instancia: INSTANCIA, outras, registro, atual: lerJson(arqRegras), temGlobal: fs.existsSync(path.join(CG_ETC, 'config.json')),
       buscar: async () => { const rr = await fetch(`${config.api}/provisionador/regras?maquina=${encodeURIComponent(config.maquina)}`, { headers: cab, signal: AbortSignal.timeout(20_000) }); return { status: rr.status, corpo: rr.status === 200 ? await rr.json().catch(() => null) : null }; },
       gravar: async (doc) => { fs.writeFileSync(`${arqRegras}.tmp`, JSON.stringify(doc), { mode: 0o600 }); fs.renameSync(`${arqRegras}.tmp`, arqRegras); },
     });
@@ -502,4 +539,4 @@ async function principal() {
 }
 if (require.main === module) principal().catch((e) => { console.error(e instanceof Error ? e.message : String(e)); process.exit(1); });
 
-module.exports = { lerRegras, atualizarRegras, cgConferirSh, lerConferencia, conferirGlobal, REGRAS_CADA_MS, SENTINELA, RECEITAS, PORTAS, NOME_RE, lerConfig, lerReceitas, aplicar, lerRegistro, proximoNome, proximaPorta, chavesDaTarefa, linhaDoCliente, boxSh, donoSh, suspenderSh, reativarSh, ESTADO_SH, lerEstado, chaveDoHost, atender, diaDoUso, lerEnviado, usoAEnviar, contasDoRoot, enviarUso, USO_CADA_MS, USO_DIAS, USO_LINHAS_POR_ENVIO };
+module.exports = { INSTANCIAS, instanciaDe, pastasDe, ocupadosPorOutras, lerRegras, atualizarRegras, cgConferirSh, lerConferencia, conferirGlobal, REGRAS_CADA_MS, SENTINELA, RECEITAS, PORTAS, NOME_RE, lerConfig, lerReceitas, aplicar, lerRegistro, proximoNome, proximaPorta, chavesDaTarefa, linhaDoCliente, boxSh, donoSh, suspenderSh, reativarSh, ESTADO_SH, lerEstado, chaveDoHost, atender, diaDoUso, lerEnviado, usoAEnviar, contasDoRoot, enviarUso, USO_CADA_MS, USO_DIAS, USO_LINHAS_POR_ENVIO };

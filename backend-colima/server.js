@@ -32,7 +32,7 @@ const NAVEGADOR_MCP = path.join(os.homedir(), '.local/share/meu-bot/navegador-mc
 const GMAIL_MCP = path.join(os.homedir(), '.local/share/meu-bot/gmail-mcp.mjs');
 // O conector das Ferramentas mora na pasta do backend (vai e se atualiza com ele; sem instalador próprio).
 const FERRAMENTAS_MCP = path.join(__dirname, 'ferramentas-mcp.js');
-/** Passos por mensagem quando o Navegador está ligado (o perfil "agente" tem 30 sem ele). */
+/** Piso de passos por mensagem quando o Navegador está ligado, para o perfil que tem menos (o "whatsapp", com 30). */
 const BROWSER_MAX_TURNS = 100;
 const providers = require('./providers');
 const nivel = require('./nivel-ferramentas');
@@ -342,7 +342,10 @@ function appendAppTranscript(convId, messages, model, provider, text) {
 }
 const MODELS = {
   claudecode: { maxTurns: 8, cwd: WORKSPACE, bypass: false, description: 'chat puro via Claude Code (assinatura)' },
-  agente: { maxTurns: 30, cwd: AGENT_WORKSPACE, bypass: true, description: 'agente com ferramentas, sem pedir permissão (--dangerously-skip-permissions), cwd ~/agent-workspace' },
+  // 250 passos: cada chamada de ferramenta é um passo, e o agente também dirige o navegador pelo MCP de controle do app,
+  // que não liga o BROWSER_MAX_TURNS. Com 30, uma leva de 9 Shorts (uns 10 passos cada) parou três vezes, uma delas
+  // logo depois do clique em "Programar" (13 dez 2026). O que segura um turno sem fim é o limite-turno.js.
+  agente: { maxTurns: 250, cwd: AGENT_WORKSPACE, bypass: true, description: 'agente com ferramentas, sem pedir permissão (--dangerously-skip-permissions), cwd ~/agent-workspace' },
   // O WhatsApp do Hermes chama este: o agente, com as ferramentas do nível do tutorial 7 (nivel-ferramentas.js).
   whatsapp: { maxTurns: 30, cwd: AGENT_WORKSPACE, bypass: true, nivel: true, description: 'agente do WhatsApp (Hermes): como o agente, com as ferramentas do nível de liberdade do tutorial 7' },
 };

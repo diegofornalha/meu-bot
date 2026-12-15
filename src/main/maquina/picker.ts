@@ -87,6 +87,8 @@ export interface PickerSource {
 let source: PickerSource | null = null;
 let pickerWin: BrowserWindow | null = null;
 let lastError: string | null = null;
+/** A instalação automática da máquina fixa em andamento (prepararMaquinaFixa): vai no payload para a barra de progresso. */
+let instalandoAuto: PickerInit["instalando"] = null;
 let preselectOverride: string | null = null;
 /** Quando o seletor foi mostrado pela última vez e até quando o `activate` não deve abri-lo (clique em notificação). */
 let pickerMostradoEm = 0;
@@ -319,6 +321,7 @@ function initPayload(): PickerInit {
     onboardingDone: isOnboardingDone(),
     // Com o cartão de assinatura, o aviso em texto sai; um erro de verdade (o pagamento não abriu) continua aparecendo.
     error: lastError ?? (ofertaAtual() !== null ? null : avisoDoAcesso(acessoDoAppAtual())),
+    instalando: instalandoAuto,
     oferta: ofertaAtual(),
     semLista: caps().maquinaFixa !== null,
     arrival,
@@ -713,6 +716,13 @@ export function prepararMaquinaFixa(host: string): string {
   vigiarAcessoFixa(host, caps().nome, {
     aoMudar: (texto) => { lastError = texto; refreshPickerIfOpen(); },
     aoReavaliar: () => { lastError = null; mostrarSeletorOuEsteMac(); },
+    // A fase muda antes do texto (que é quem repinta); só o fim repinta por conta própria, para a barra sair.
+    aoInstalar: (fase) => {
+      const agora = Date.now();
+      instalandoAuto = fase === null ? null : { host, fase, desde: instalandoAuto?.desde ?? agora, faseDesde: agora };
+      if (fase === null) refreshPickerIfOpen();
+    },
+    aoLinha: (linha) => { ctx.progress(host, linha); },
   });
   return lastError ?? "Preparando a sua máquina… Em até 2 minutos o app abre sozinho.";
 }

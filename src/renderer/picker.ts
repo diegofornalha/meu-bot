@@ -10,6 +10,7 @@ import { ipcErrorText } from "./lib/ipc-error.js";
 import { describeProbe, enderecoLabel, hostLabel, setAliasWsl, setApelidoMaquina, setHostNicknames, type ProbeText } from "./lib/probe-text.js";
 import { avisoChaveFaltando, ehWindows, textoDaPlataforma } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
+import { pctDaInstalacao, rotuloDoProgresso, type OQueInstala } from "./lib/progresso-instalacao.js";
 
 declare global { interface Window { picker: PickerApi } }
 
@@ -130,6 +131,44 @@ let selected: string | null = null;
 const rows = new Map<string, Row>();
 const results = new Map<string, ProbeText>();
 let installing = false;
+/**
+ * Barra de progresso de uma instalação: a do botão (no detalhe da máquina) e a automática da máquina fixa (no topo,
+ * abaixo do texto dela). `desde` conta o tempo mostrado; `faseDesde` e `faixa` situam a fase atual na barra.
+ */
+interface Andamento { host: string; oQue: OQueInstala; desde: number; faseDesde: number; faixa: readonly [number, number]; linhas: string[] }
+let andamentoDoBotao: Andamento | null = null;
+let andamentoAuto: Andamento | null = null;
+let relogioDoProgresso: number | null = null;
+function montarBarra(id: string): { caixa: HTMLElement; barra: HTMLElement; rotulo: HTMLElement } {
+  const caixa = $<HTMLElement>(id), trilho = el("div", "progresso-trilho"), barra = el("div", "progresso-barra"), rotulo = el("span", "progresso-rotulo");
+  trilho.append(barra); caixa.append(trilho, rotulo);
+  caixa.setAttribute("role", "progressbar"); caixa.setAttribute("aria-valuemin", "0"); caixa.setAttribute("aria-valuemax", "100");
+  caixa.title = "Estimativa: o instalador não informa quanto falta. A barra só chega a 100% quando ele termina.";
+  return { caixa, barra, rotulo };
+}
+const barraDoBotao = montarBarra("pk-progresso"), barraAuto = montarBarra("pk-progresso-topo");
+function pintarBarra(b: { caixa: HTMLElement; barra: HTMLElement; rotulo: HTMLElement }, a: Andamento | null, visivel: boolean): void {
+  b.caixa.hidden = a === null || !visivel;
+  if (a === null) return;
+  const agora = Date.now(), pct = pctDaInstalacao(a.oQue, a.linhas, agora - a.faseDesde, a.faixa);
+  b.barra.style.width = `${pct}%`;
+  b.rotulo.textContent = rotuloDoProgresso(pct, agora - a.desde);
+  b.caixa.setAttribute("aria-valuenow", String(pct));
+}
+function pintarProgresso(): void {
+  // A do botão vive no detalhe da máquina: só aparece com ela selecionada.
+  pintarBarra(barraDoBotao, andamentoDoBotao, andamentoDoBotao?.host === selected);
+  pintarBarra(barraAuto, andamentoAuto, true);
+  const rodando = andamentoDoBotao !== null || andamentoAuto !== null;
+  if (rodando && relogioDoProgresso === null) relogioDoProgresso = window.setInterval(pintarProgresso, 1000);
+  if (!rodando && relogioDoProgresso !== null) { window.clearInterval(relogioDoProgresso); relogioDoProgresso = null; }
+}
+function comecarProgresso(host: string, oQue: OQueInstala): void {
+  const agora = Date.now();
+  andamentoDoBotao = { host, oQue, desde: agora, faseDesde: agora, faixa: [0, 100], linhas: [] };
+  pintarProgresso();
+}
+function terminarProgresso(): void { andamentoDoBotao = null; pintarProgresso(); }
 
 
 
@@ -372,7 +411,8 @@ function paintDetail(): void {
   openBtn.disabled = !t.canOpen || installing;
   claudeLoginBtn.hidden = t.login !== true;
   modoGratisBtn.hidden = t.gratis !== true;
-  if (t.install !== null && !installing) {
+  // Com a instalação automática rodando nesta máquina, a barra do topo ocupa o lugar do botão: clicar não adiantaria nada.
+  if (t.install !== null && !installing && andamentoAuto?.host !== selected) {
     installBtn.textContent = t.install === "wsl" ? "Preparar este Windows" : t.install === "reinstall" ? "Reinstalar backend" : t.install === "statusline" ? "Instalar status line" : t.install === "transcricao" ? "Ativar transcrição de áudio" : t.install === "guarda" ? "Ativar guarda do WhatsApp" : t.install === "claude" ? "Instalar Claude Code" : t.install === "mac" ? t.rotulo ?? "Instalar o que falta" : t.install === "porta" ? `Usar porta ${t.port ?? "?"}` : t.port !== undefined ? `Instalar backend na porta ${t.port}` : "Instalar backend";
     installBtn.hidden = false;
   }
@@ -397,6 +437,7 @@ function select(host: string | null): void {
   if (host !== null) rows.get(host)?.li.scrollIntoView({ block: "nearest" });
   logEl.hidden = true;
   paintDetail();
+  pintarProgresso();
 }
 
 /** Máquinas cuja porta a sondagem já ajustou sozinha nesta sessão (uma vez só: se não resolver, fica o botão). */
@@ -468,6 +509,7 @@ async function open(): Promise<void> {
 /** "Preparar este Windows": o progresso chega por `picker:install-progress` com o alias; no fim, sonda de novo. */
 async function prepararWsl(host: string): Promise<void> {
   installing = true;
+  comecarProgresso(host, "wsl");
   installBtn.hidden = true;
   logEl.hidden = false;
   logEl.textContent = "";
@@ -488,6 +530,7 @@ async function prepararWsl(host: string): Promise<void> {
     return;
   } finally {
     installing = false;
+    terminarProgresso();
   }
   await probe(host, true);
 }
@@ -503,6 +546,7 @@ async function install(): Promise<void> {
   const statusLine = what === "statusline" || what === "transcricao" || what === "guarda";
   if (what === "wsl") { await prepararWsl(host); return; }
   installing = true;
+  comecarProgresso(host, what);
   installBtn.hidden = true;
   logEl.hidden = false;
   logEl.textContent = "";
@@ -534,6 +578,7 @@ async function install(): Promise<void> {
     return;
   } finally {
     installing = false;
+    terminarProgresso();
   }
   await probe(host, true);
 }
@@ -711,6 +756,16 @@ function init(payload: PickerInit, keepSelected: string | null = null): void {
   pintarInsta(payload.instagramavel);
   errorEl.hidden = payload.error === null;
   errorEl.textContent = payload.error ?? "";
+  // Instalação automática da máquina fixa: o texto deixa de ser vermelho e ganha a barra; as linhas já lidas ficam.
+  const auto = payload.instalando;
+  errorEl.classList.toggle("andamento", auto !== null);
+  if (auto === null) andamentoAuto = null;
+  else {
+    const oQue: OQueInstala = auto.fase === "claude" ? "claude" : "install";
+    const mesma = andamentoAuto !== null && andamentoAuto.host === auto.host && andamentoAuto.oQue === oQue;
+    andamentoAuto = { host: auto.host, oQue, desde: auto.desde, faseDesde: auto.faseDesde, faixa: auto.fase === "claude" ? [0, 35] : [35, 100], linhas: mesma && andamentoAuto !== null ? andamentoAuto.linhas : [] };
+  }
+  pintarProgresso();
   pintarOferta(payload.oferta);
   // Com um erro na tela (o pagamento não abriu), a linha "esperando o pagamento" sai: as duas se contradiriam.
   $<HTMLElement>("pk-pagar-espera").hidden = payload.error !== null;
@@ -774,6 +829,9 @@ window.picker.on("conta:changed", (p) => contaMudou(p as ContaView));
 void window.picker.contaGet().then(contaMudou).catch(() => undefined);
 window.picker.on("picker:install-progress", (p) => {
   const ev = p as { host: string; line: string };
+  // A barra lê as linhas mesmo com outra máquina selecionada: os marcos do instalador adiantam a porcentagem.
+  for (const a of [andamentoDoBotao, andamentoAuto]) if (a !== null && a.host === ev.host) a.linhas.push(ev.line);
+  pintarProgresso();
   if (ev.host !== selected) return;
   logEl.hidden = false;
   logEl.textContent = `${logEl.textContent ?? ""}${ev.line}\n`.split("\n").slice(-12).join("\n");

@@ -19,6 +19,95 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 13 de dezembro de 2026 · v1.12.0
+
+### Agente: até 250 passos por mensagem
+#### Mudou
+- O agente parava no meio de um trabalho longo ao chegar em 30 passos numa mensagem só (programar 9 vídeos pediu três "continua"). Agora o limite é de 250 passos por mensagem; quando ele chega, o aviso para mandar "continua" segue igual. O agente do WhatsApp não mudou.
+
+### Módulos: importar pelo link aceita atalhos internos do repositório
+#### Corrigido
+- Importar um módulo pelo link recusava qualquer repositório com atalhos (symlinks), como o `meu-bot-video-biblia`. Agora os atalhos que apontam para dentro do próprio repositório passam; os que apontam para fora dele (caminho absoluto ou que sai da pasta), em círculo ou quebrados continuam recusados, e a prévia diz qual atalho é o problema.
+
+### Módulos: importar pelo link do repositório
+#### Novo
+- Em Módulos › Meus módulos dá para colar o link do repositório de um módulo (seu, de outra pessoa ou um fork que você mudou), ver nome, descrição, requisitos, porta, versão, arquivos e commit, e instalar com um clique. É grátis.
+- Os módulos importados aparecem em "Meus módulos", com Atualizar (mostra o commit novo antes de trocar) e Remover (os dados do módulo ficam).
+- Um fork com o mesmo identificador de um módulo que você já tem pode substituí-lo depois da sua confirmação; um módulo que usaria a porta de outro é recusado, com o motivo.
+- Módulos que dependem de outro (como a folha de quadros, que usa o vídeo generativo) ligam o outro antes, sozinhos.
+
+---
+
+## 13 de dezembro de 2026 · v1.11.0
+
+### Atalhos na Área de Trabalho no Windows
+#### Novo
+- No Windows, o seletor de máquinas passou a ter o botão de atalho de cada máquina, como no Mac: ele cria um atalho na Área de Trabalho, com ícone próprio, que abre direto a janela daquela máquina. O botão de alívio na mesa também.
+
+### Computador no Windows
+#### Novo
+- No Windows, o meu-bot passou a ter a página Computador, como no Mac: a tela do computador do agente, ao vivo, para quem tem o Pro. Vale para as máquinas por SSH e para o "Este Windows".
+
+### Controle externo (MCP) no Windows
+#### Novo
+- No Windows, Configurações passou a ter a seção "Controle externo (MCP)", como no Mac: o Claude Code ou o Cursor do seu computador pode ver e usar o app. Quem já tinha o app instalado no Windows a recebe desligada; você liga quando quiser.
+- O botão "Instalar" do Claude Code funciona no Windows, com o Claude Code do instalador oficial ou do npm. Sem o Claude Code no computador, continua valendo o "Copiar comando", para colar no PowerShell.
+#### Corrigido
+- No Windows, depois de um "Permitir suporte", o controle do app podia continuar aberto até o app fechar. Agora ele fecha quando o suporte desliga, a não ser que você mesmo tenha ligado o controle externo.
+- Os textos do controle externo diziam "neste Mac" também no Windows. Agora dizem "neste computador".
+
+### Controle externo (MCP): cada app mostra só as ferramentas que tem
+#### Melhorado
+- O controle externo passou a mostrar ao Claude Code e ao Cursor só as ferramentas que o app tem. Num app sem o Navegador, as do Navegador não aparecem mais; num app que abre numa máquina só, abrir a janela não pede o nome da máquina; e as páginas oferecidas são só as do app.
+- Em Configurações › Controle externo, a explicação fala só do que o app tem (não cita mais o Navegador nem o WhatsApp num app que não os tem).
+#### Corrigido
+- Pedir ao app, pelo controle externo, uma ferramenta que ele não tem demorava de 15 a 20 segundos e terminava com um motivo errado. Agora a resposta vem na hora, com o motivo certo.
+- Dividir a tela pelo controle externo com uma página que o app não tem não fazia nada e respondia que deu certo. Agora é recusado.
+- O retrato do app (ferramenta `estado`) consultava o WhatsApp, o modo grátis e a Conta Google mesmo no app que não os tem.
+- A ferramenta `app` listava "local" como máquina também no Windows, e as máquinas do `~/.ssh/config` num app que só abre uma.
+
+### Windows: a barra do app vai até o topo da janela
+#### Mudou
+- No Windows a janela perdeu a barra de título branca do sistema: a barra do app vai até o topo, com os botões de minimizar, maximizar e fechar à direita, no tema claro e no escuro. Vale para a janela principal, o seletor e a janela de alívio.
+- O menu do Windows (Arquivo, Editar…) deixou de aparecer; os atalhos dele continuam valendo (Ctrl+vírgula abre as Configurações, Ctrl+Shift+N abre outra janela).
+- Em janela bem estreita no Windows, o botão Configurações da barra fica só com o ícone.
+#### Corrigido
+- No Windows, com o modo de depuração ligado e o túnel com erro, a janela ganhava barras de rolagem: o texto da faixa de depuração ficava mais largo que a janela. Agora ele é cortado com reticências (o texto inteiro aparece ao passar o mouse).
+
+### Navegador do agente no Windows
+#### Novo
+- No Windows, o agente passou a usar o Navegador do app, como no Mac: com o 🤖 "agente pode usar" ligado na aba Navegador, ele abre páginas, lê, clica e digita nas abas dele. O Gmail do agente também.
+- No Windows, o controle externo (MCP) ganhou as ferramentas do Navegador.
+#### Corrigido
+- A skill de subir site com senha no Cloudflare não achava o arquivo do portão de senha na máquina: o instalador do Navegador não o enviava. Agora envia.
+
+### Windows: os textos falam de Ctrl e do seu Windows
+#### Corrigido
+- No Windows, a paleta de comandos, as dicas dos botões, o tour e os tutoriais ainda diziam "Cmd+" e "Option+". Agora dizem "Ctrl+" e "Alt+"; para os atalhos que valem dentro do terminal, "Ctrl+Shift+".
+- No Windows, vários textos diziam "neste Mac", "no Finder" e "Keychain" (conta, módulos, Conta Google, link público, seletor de máquinas). Agora dizem "neste Windows", "no Explorador de Arquivos" e "cofre de senhas".
+
+### Tutoriais em janela estreita
+#### Corrigido
+- Com a janela bem estreita, os cartões da página Tutoriais espremiam o texto em uma palavra por linha. Agora o texto fica ao lado do ícone e os botões descem para a linha de baixo.
+
+### WhatsApp (Hermes): a conversa mostra o histórico inteiro, e limpar apaga de vez
+#### Corrigido
+- A conversa de um contato abria vazia quando ele ficava algumas horas sem escrever: o Hermes encerra a sessão sozinho, e o app lia só a sessão em andamento. Agora a conversa traz tudo o que está guardado na máquina.
+- "Limpar histórico" falhava nas máquinas em que o Hermes foi instalado por git (o app procurava o Python dele na pasta errada).
+#### Mudou
+- "Exportar" uma conversa do WhatsApp leva até as 1.000 mensagens mais recentes (eram 200); a aba da conversa continua mostrando as 200 mais recentes.
+- No Hermes, "Limpar histórico" de um contato agora apaga de vez as mensagens guardadas na máquina, além de fazer o agente recomeçar do zero. Não dá para desfazer, e por isso pede confirmação ("Apagar de vez").
+- O interruptor da lista do WhatsApp virou "arquivadas e excluídas" para todos: as conversas e os grupos que você excluiu da lista aparecem ali, para ler, restaurar ou limpar o histórico.
+
+### WhatsApp pela UAZAPI: tutorial 21 para configurar pelo app
+#### Novo
+- Tutorial 21, "WhatsApp pela UAZAPI", nas máquinas em que o Hermes usa a UAZAPI: confere e troca o servidor e o token da instância, conecta o número por QR ou por código, desconecta, e mostra se as mensagens estão chegando (religa a entrega e troca o endereço público). O token fica só na máquina.
+- No WhatsApp dessas máquinas, o botão "Configurar a UAZAPI" abre o tutorial.
+#### Corrigido
+- O endereço do servidor da UAZAPI agora precisa ser `https://`: antes o app aceitava `http://` e o token ia sem proteção.
+
+---
+
 ## 12 de dezembro de 2026 · v1.10.0
 
 ### Claude Code Global: você vê as contas que respondem por você, pelo número e sem e-mail

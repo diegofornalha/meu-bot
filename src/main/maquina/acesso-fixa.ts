@@ -51,7 +51,8 @@ function gravarAlias(n: NomesDoAcesso, c: ConexaoDoAcesso, nomeDoApp: string): v
 }
 
 /** `aoMudar`: o texto do seletor. `aoReavaliar`: refazer a abertura do app (a máquina ficou pronta, ou a conta saiu). */
-export interface Vigia { aoMudar: (texto: string) => void; aoReavaliar: () => void }
+/** `aoInstalar`: a fase da instalação que começou (null = acabou, bem ou mal). `aoLinha`: o que o instalador escreve. */
+export interface Vigia { aoMudar: (texto: string) => void; aoReavaliar: () => void; aoInstalar: (fase: "claude" | "backend" | null) => void; aoLinha: (linha: string) => void }
 let timer: ReturnType<typeof setTimeout> | null = null;
 let ocupado = false;
 /** Ligado por `pararAcessoFixa`: a rodada em andamento termina sem agendar outra e sem mexer no seletor. */
@@ -72,7 +73,9 @@ export function vigiarAcessoFixa(alias: string, nomeDoApp: string, v: Vigia): vo
   // O seletor só é mexido enquanto a vigilância vale; a reavaliação da abertura roda depois de a rodada soltar o
   // `ocupado`, para uma vigilância nova poder começar dela (senão a espera morreria em silêncio).
   const diz = (t: string): void => { if (!parado) v.aoMudar(t); };
+  const linha = (l: string): void => { if (!parado) v.aoLinha(l); };
   let reavaliar = false;
+  let instalando = false;
   const rodada = async (): Promise<void> => {
     if (ocupado) return;
     ocupado = true;
@@ -101,18 +104,25 @@ export function vigiarAcessoFixa(alias: string, nomeDoApp: string, v: Vigia): vo
       const id = await runSsh(alias, "id -u", 30_000);
       if (id.code !== 0) { diz(textoDoAcesso("erro", "a máquina ainda não aceitou a chave deste computador")); de_novo(); return; }
       log(`[acesso] ${alias}: pronto como ${e.usuario}; instalando o meu-bot na box`);
+      instalando = true;
+      if (!parado) v.aoInstalar("claude");
       diz(textoDoAcesso("instalando", "Claude Code"));
-      const cc = await installClaudeCode(alias);
+      const cc = await installClaudeCode(alias, linha);
       if (!cc.ok) log(`[acesso] ${alias}: o Claude Code não instalou (${cc.log.slice(-1)[0] ?? "?"}); segue para o backend`);
+      if (!parado) v.aoInstalar("backend");
       diz(textoDoAcesso("instalando", "backend"));
-      const be = await installBackend(alias, e.portaBackend);
+      const be = await installBackend(alias, e.portaBackend, linha);
       if (!be.ok) { diz(textoDoAcesso("erro", `o backend não instalou: ${be.log.slice(-1)[0] ?? "?"}`)); de_novo(); return; }
       log(`[acesso] ${alias}: backend instalado na porta ${e.portaBackend}; abrindo`);
       reavaliar = true;
     } catch (err) {
       diz(textoDoAcesso("erro", err instanceof Error ? err.message : String(err)));
       de_novo();
-    } finally { ocupado = false; }
+    } finally {
+      ocupado = false;
+      // Sempre, mesmo com a vigilância parada: senão a barra ficaria presa na tela.
+      if (instalando) { instalando = false; v.aoInstalar(null); }
+    }
     if (reavaliar && !parado) v.aoReavaliar();
   };
   void rodada();
