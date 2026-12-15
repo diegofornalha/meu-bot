@@ -32,6 +32,7 @@ import { OLLAMA_STATUS_SH, envDoInstalador, lerStatusRemoto, ollamaLigarSh } fro
 import { BACKEND_DIR_SH } from "./backend-dir-core";
 import { CLAUDE_INSTALAR_SH } from "./prerequisitos-mac-core";
 import { instalarPrerequisitosMac } from "./prerequisitos-mac";
+import { umaPorVez } from "./uma-por-vez";
 const REMOTE_STAGE = "~/.meu-bot-install";
 /**
  * Cada instalador vai para a própria subpasta (`~/.meu-bot-install/<componente>/`), junto com os arquivos que ele lê
@@ -340,8 +341,13 @@ export function backendBundleDir(): string {
 /** Copia o bundle para o host e roda o instalador; `onLine` recebe o progresso linha a linha. */
 export async function installBackend(host: string, port: number, onLine?: (line: string) => void): Promise<InstallBackendResult> {
   if (host === LOCAL_HOST) return { ok: true, log: ["o backend deste Mac vai dentro do app; nada a instalar"] };
+  // Uma por máquina: a automática e a do botão dividem a mesma pasta de stage (uma-por-vez.ts).
+  return backendUmaPorVez(host, onLine, (dizer) => instalarBackendAgora(host, port, dizer));
+}
+const backendUmaPorVez = umaPorVez<InstallBackendResult>("já há uma instalação do backend em andamento nesta máquina: acompanhando a mesma…");
+async function instalarBackendAgora(host: string, port: number, onLine: (line: string) => void): Promise<InstallBackendResult> {
   const lines: string[] = [];
-  const say = (l: string): void => { lines.push(l); onLine?.(l); };
+  const say = (l: string): void => { lines.push(l); onLine(l); };
   const dir = backendBundleDir();
   say(`enviando ${BUNDLE_FILES.length} arquivos para ${host}:${stageDe("backend")}…`);
   const mk = await run("ssh", [...sshBase(host), "--", host, `${limparStage("backend")}; mkdir -p ${stageDe("backend")}`], 20_000);
