@@ -7,6 +7,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { SuporteMensagem, SuporteVia } from "../../shared/ipc";
+import { versaoAnterior } from "../navegador/navegador-whatsapp-hermes-core";
 
 export type { SuporteMensagem, SuporteVia };
 
@@ -29,25 +30,33 @@ export const SUPORTE_CONV_RECENTE = "_recente";
  * nunca a buscaria: o admin veria "enviada" e a pessoa não receberia nada. Por isso o envio confere antes.
  */
 export const SUPORTE_BACKEND_MIN = "1.18.19";
+/**
+ * "Versão" de uma máquina sem backend instalado na pasta dele: é o Mac (ou PC) de quem usa o meu-bot nele mesmo. Lá
+ * quem atende é o backend que vem dentro do app da pessoa (sem VERSION), o mesmo app que busca as mensagens: se o app
+ * dela é antigo, a mensagem espera na caixa e chega quando ele atualizar.
+ */
+export const SUPORTE_BACKEND_DO_APP = "app";
+/** A máquina tem backend instalado e ele é anterior à rota (ou não diz a versão): o envio é recusado. */
+export const backendSemSuporte = (versao: string): boolean => versao !== SUPORTE_BACKEND_DO_APP && versaoAnterior(versao, SUPORTE_BACKEND_MIN);
 /** Separador entre as partes da leitura da caixa (um NUL não aparece em JSON nem numa versão). */
 export const SUPORTE_SEP = "\u0000--meu-bot-suporte--";
 const SEP_SH = `printf '\\000--meu-bot-suporte--\\n'`;
 /**
  * Script (depois de BACKEND_DIR_SH, que deixa a pasta do backend em `$BD`) que lê a caixa, os recibos, o mapa de sessões
- * e a versão do backend. Arquivo que falta sai vazio; a linha `backendver=` vem sempre por último, e é ela que diz que
- * a leitura chegou ao fim.
+ * e a versão do backend (`app` quando não há backend instalado em `$BD`). Arquivo que falta sai vazio; a linha
+ * `backendver=` vem sempre por último, e é ela que diz que a leitura chegou ao fim.
  */
 export const LER_CAIXA_SH = [
   `cat "${SUPORTE_MSGS_ARQ}" 2>/dev/null; ${SEP_SH}`,
   `cat "${SUPORTE_RECIBOS_ARQ}" 2>/dev/null; ${SEP_SH}`,
   `cat "${SESSOES_ARQ_SH}" 2>/dev/null || cat "$BD/../data/openai-compat-sessions.json" 2>/dev/null || true; ${SEP_SH}`,
-  `printf 'backendver=%s\\n' "$(cat "$BD/VERSION" 2>/dev/null | tr -dc '0-9.')"`,
+  `if [ -f "$BD/server.js" ]; then printf 'backendver=%s\\n' "$(cat "$BD/VERSION" 2>/dev/null | tr -dc '0-9.')"; else printf 'backendver=${SUPORTE_BACKEND_DO_APP}\\n'; fi`,
 ].join("\n");
 /** A saída do LER_CAIXA_SH em partes; null = a leitura não chegou ao fim (o SSH caiu ou passou do tempo). */
 export function partesDaLeitura(stdout: string): { jsonl: string; recibos: string; mapa: string; versao: string } | null {
   const partes = stdout.split(`${SUPORTE_SEP}\n`);
   if (partes.length !== 4) return null;
-  const v = /^backendver=([0-9.]*)\s*$/.exec(partes[3]!);
+  const v = /^backendver=(app|[0-9.]*)\s*$/.exec(partes[3]!);
   return v === null ? null : { jsonl: partes[0]!, recibos: partes[1]!, mapa: partes[2]!, versao: v[1]! };
 }
 

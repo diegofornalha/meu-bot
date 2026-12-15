@@ -68,8 +68,12 @@ test("LER_CAIXA_SH + partesDaLeitura: o bash de verdade devolve as quatro partes
   try {
     const bd = path.join(home, "backend"); fs.mkdirSync(path.join(bd, "data"), { recursive: true });
     const ler = () => execFileSync("bash", ["-c", `BD="${bd}"\n${c.LER_CAIXA_SH}\n`], { env: { ...process.env, HOME: home }, encoding: "utf8" });
-    // Máquina sem caixa, sem mapa e sem VERSION: a leitura chega ao fim, com tudo vazio (não é erro de conexão).
-    assert.deepEqual(c.partesDaLeitura(ler()), { jsonl: "", recibos: "", mapa: "", versao: "" });
+    // Sem caixa, sem mapa e sem backend instalado (o Mac de quem usa o meu-bot nele mesmo): a leitura chega ao fim,
+    // com tudo vazio (não é erro de conexão), e a "versão" diz que quem atende é o backend do app dela.
+    assert.deepEqual(c.partesDaLeitura(ler()), { jsonl: "", recibos: "", mapa: "", versao: "app" });
+    // Backend instalado sem VERSION: versão vazia (conta como antigo).
+    fs.writeFileSync(path.join(bd, "server.js"), "");
+    assert.equal(c.partesDaLeitura(ler()).versao, "");
     const m = { id: "a".repeat(24), conv: CONV, sessao: SESSAO, via: "admin", texto: "Oi\n\"aspas\" e $HOME", em: "2026-12-13T05:00:00.000Z" };
     execFileSync("bash", ["-c", c.anexarSuporteSh(c.linhaDoSuporte(m))], { env: { ...process.env, HOME: home } });
     fs.writeFileSync(path.join(home, ".local/share/meu-bot/suporte-entregues.json"), JSON.stringify({ [m.id]: "2026-12-13T05:01:00.000Z" }));
@@ -86,12 +90,14 @@ test("LER_CAIXA_SH + partesDaLeitura: o bash de verdade devolve as quatro partes
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 
-test("SUPORTE_BACKEND_MIN: o envio recusa máquina com backend anterior à rota (ou sem VERSION)", () => {
-  const { versaoAnterior } = require("../../dist/main/navegador/navegador-whatsapp-hermes-core.js");
-  assert.equal(versaoAnterior("1.18.18", c.SUPORTE_BACKEND_MIN), true);
-  assert.equal(versaoAnterior("", c.SUPORTE_BACKEND_MIN), true);
-  assert.equal(versaoAnterior("1.18.19", c.SUPORTE_BACKEND_MIN), false);
-  assert.equal(versaoAnterior("1.19.0", c.SUPORTE_BACKEND_MIN), false);
+test("backendSemSuporte: recusa máquina com backend anterior à rota (ou sem VERSION); sem backend instalado, segue", () => {
+  assert.equal(c.SUPORTE_BACKEND_MIN, "1.18.19");
+  assert.equal(c.backendSemSuporte("1.18.18"), true);
+  assert.equal(c.backendSemSuporte(""), true);
+  assert.equal(c.backendSemSuporte("1.18.19"), false);
+  assert.equal(c.backendSemSuporte("1.19.0"), false);
+  // O Mac de quem usa o meu-bot nele mesmo: atende o backend que vem no app dela.
+  assert.equal(c.backendSemSuporte(c.SUPORTE_BACKEND_DO_APP), false);
 });
 
 test("mensagensDaResposta: só as válidas da resposta do backend; notaDoSuporte cita o rótulo e o texto", () => {

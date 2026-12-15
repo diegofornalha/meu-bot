@@ -18,8 +18,7 @@ import { WA_MOTOR_SH } from "../whatsapp/whatsapp-capacidades";
 import { HERMES_RESTART_SH } from "../whatsapp/whatsapp-hermes-core";
 import { APP_CONVERSAS_DIR, APP_CONV_ID_RE, PROJECT_DIR_RE, SESSION_ID_RE, isBotChatId, parseAppTranscript, parseBotChatList, parseClaudeTranscript } from "../conversa/bot-chats";
 import { anotarApagadaSh } from "../conversa/apagadas-core";
-import { LER_CAIXA_SH, SUPORTE_BACKEND_MIN, SUPORTE_CONV_RECENTE, anexarSuporteSh, convDaSessao, doSuporteNaConversa, lerCaixaDoSuporte, linhaDoSuporte, novoIdSuporte, partesDaLeitura, textoDoSuporte, type SuporteMensagem, type SuporteVia } from "../suporte/suporte-mensagens-core";
-import { versaoAnterior } from "../navegador/navegador-whatsapp-hermes-core";
+import { LER_CAIXA_SH, SUPORTE_BACKEND_MIN, SUPORTE_CONV_RECENTE, anexarSuporteSh, backendSemSuporte, convDaSessao, doSuporteNaConversa, lerCaixaDoSuporte, linhaDoSuporte, novoIdSuporte, partesDaLeitura, textoDoSuporte, type SuporteMensagem, type SuporteVia } from "../suporte/suporte-mensagens-core";
 import { SHARE_FILE, SUPPORT_BLOCK_FILE, adminSshBlock, adoptScript, authorizedKeysScript, decodeSupportCode, knownHostsLine, legacyMachineId, machineId, parseAdoptHostKey, parseSshAddTarget, parseSshG, parseSupportProgress, parseSupportShare, removeDeliverySh, supportAlias, type SupportCode } from "../suporte/support-code";
 import { entregar, registrar, registroSh } from "../auditoria/auditoria";
 import type { Acao } from "../auditoria/auditoria-core";
@@ -703,8 +702,9 @@ export async function adminSuporteEnviar(host: string, sessionId: string, texto:
   if (t === null) throw new Error("escreva a mensagem");
   if (!(await readShare(host)).chat) throw new Error("a pessoa preferiu não compartilhar as conversas com o meu-bot");
   const { conv, versao } = await caixaDoSuporte(host, sessionId);
-  // Backend sem a rota: a linha ficaria na caixa e o app dela nunca a buscaria.
-  if (versaoAnterior(versao, SUPORTE_BACKEND_MIN)) throw new Error(`o backend desta máquina${versao === "" ? "" : ` (${versao})`} ainda não entrega mensagens do suporte: atualize o backend dela para o ${SUPORTE_BACKEND_MIN} ou mais novo`);
+  // Backend de máquina sem a rota: a linha ficaria na caixa e o app dela nunca a buscaria. (No Mac de quem usa o
+  // meu-bot nele mesmo não há backend instalado: atende o que vem no app dela, e a mensagem segue.)
+  if (backendSemSuporte(versao)) throw new Error(`o backend desta máquina${versao === "" ? "" : ` (${versao})`} ainda não entrega mensagens do suporte: atualize o backend dela para o ${SUPORTE_BACKEND_MIN} ou mais novo`);
   const mensagem: SuporteMensagem = { id: novoIdSuporte(), conv: conv ?? SUPORTE_CONV_RECENTE, sessao: sessionId, via, texto: t, em: new Date().toISOString() };
   const detalhe = `${conv ?? "conversa mais recente"}: ${t.replace(/\s+/g, " ").slice(0, 200)}`;
   const r = await runSsh(host, `${anexarSuporteSh(linhaDoSuporte(mensagem))}${registroSh("suporte.mensagem", via === "mcp" ? "pelo Claude" : "", detalhe)}\n`, 20_000);
