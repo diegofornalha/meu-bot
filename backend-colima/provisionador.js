@@ -410,7 +410,9 @@ async function atualizarRegras(m) {
   const antes = m.atual !== null && typeof m.atual === 'object' ? m.atual : {};
   const ems = objeto(antes.ems) || {};
   // A hora da última leitura é por instância (`ems`); a de produção, num arquivo de antes das duas, ainda está em `em`.
-  const ultima = Number.isFinite(ems[instancia]) ? ems[instancia] : instancia === 'producao' ? antes.em : NaN;
+  // Só nesse arquivo (sem `ems`): depois que uma instância grava, o `em` é a hora da última gravação de qualquer uma, e
+  // a produção que o lesse como dela ficaria sempre a menos de 5 minutos da leitura do staging, sem nunca perguntar.
+  const ultima = Number.isFinite(ems[instancia]) ? ems[instancia] : instancia === 'producao' && objeto(antes.ems) === null ? antes.em : NaN;
   const em = Number.isFinite(ultima) && ultima <= m.agoraMs ? ultima : 0;
   if (m.agoraMs - em < REGRAS_CADA_MS) return null;
   let r;
