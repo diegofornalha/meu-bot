@@ -311,9 +311,11 @@ async function pintarAuditoria() {
 // Digitar filtra na hora as duas listas que já estão na tela e, quando a pessoa para, relê o registro com o filtro.
 let auditEspera = null;
 $("audit-busca").addEventListener("input", () => {
-  auditPagina.apagadas = 1; auditPagina.ocultas = 1; auditPagina.registro = 1;
+  // A página do registro só volta para a 1 na hora da leitura: até lá as linhas na tela ainda são as da página aberta,
+  // e o paginador tem de dizer a mesma coisa que a tabela.
+  auditPagina.apagadas = 1; auditPagina.ocultas = 1;
   filtrarAuditoria();
-  clearTimeout(auditEspera); auditEspera = setTimeout(() => { void pintarAuditoria(); }, 300);
+  clearTimeout(auditEspera); auditEspera = setTimeout(() => { auditPagina.registro = 1; void pintarAuditoria(); }, 300);
 });
 for (const nome of ["apagadas", "ocultas", "registro"]) {
   $(`audit-${nome}-paginas`).addEventListener("click", (ev) => {
