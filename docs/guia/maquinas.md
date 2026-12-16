@@ -397,7 +397,13 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     manda à conta, a cada 10 min, os totais dos dias que mudaram (`POST /provisionador/uso`, o mesmo token das
     outras rotas dele). São totais do dia, não diferenças: repetir o envio não duplica. O carimbo do que já foi
     fica em `/var/lib/meu-bot-provisionador/uso-enviado.json`. Vão junto os percentuais de sessão e de semana de
-    cada conta do root, pelo id e pelo rótulo; o e-mail da conta do root não sai da máquina.
+    cada conta do root, pelo id e pelo rótulo. Desde 16 dez vão também o número fixo da conta no rodízio ("Conta 4",
+    o mesmo que o app mostra), se ela está ligada e o **e-mail da conta** (decisão do dono: a tela é só do super
+    admin, que administra o rodízio; antes o e-mail não saía da máquina). O rótulo segue sem e-mail (texto livre), e
+    a conta só guarda e-mail com forma de e-mail (`validarEnvio`; colunas `numero`, `email`, `ativa`, migração 0030).
+    Nas duas telas o cartão da conta leva o número como título, o e-mail embaixo e "desligada" quando o admin a
+    tirou do rodízio (antes dizia "disponível"). Máquina com o provisionador de antes: os três vêm nulos e o cartão
+    segue pelo rótulo. O teto de contas por envio subiu de 20 para 40, o do rodízio.
   - **Na conta:** as tabelas `uso_compartilhado*` (migração 0029) guardam 120 dias. A leitura é
     `GET /admin/uso-compartilhado?dias=1|7|30`, só para o super admin. Cliente é o usuário da máquina que tem linha
     em `acessos`: vem com o nome e o e-mail da conta. Os demais usuários da máquina vêm somados, sem nome.

@@ -52,6 +52,22 @@ test("o que o parse entrega à tela é o que a tela mostra da resposta crua", ()
   assert.deepEqual(doApp.linhasDoUso(lido.uso).map((l) => l.titulo), ["Francisco", "ana@exemplo.com", "novo@exemplo.com", "Outros usuários da máquina"]);
 });
 
+test("contas com número, e-mail e ligada: o parse os entrega e as duas telas mostram o mesmo cartão", () => {
+  const r = resposta();
+  r.contas = [
+    { id: "padrao", rotulo: "Login padrão", numero: 2, email: "root@exemplo.com", ativa: true, estado: "ok", sessaoPct: 77, semanalPct: 83, vistoEm: "2026-12-11T21:04:00.000Z" },
+    { id: "c-07467750", rotulo: "Claude · conta 1", numero: 1, email: "antiga@exemplo.com", ativa: false, estado: "ok", sessaoPct: 15, semanalPct: 96, vistoEm: "2026-12-11T21:04:00.000Z" },
+    { id: "c-c61a54cb", rotulo: "Claude · conta 3", numero: 4000, email: "duas\nlinhas@exemplo.com", ativa: "sim", estado: "esgotada", sessaoPct: null, semanalPct: null, vistoEm: "2026-12-11T21:04:00.000Z" },
+  ];
+  const lido = parseUsoCompartilhado(200, r, Date.parse("2026-12-11T21:06:00.000Z"));
+  assert.deepEqual(lido.uso.contas.map((c) => [c.id, c.numero, c.email, c.ativa]), [["padrao", 2, "root@exemplo.com", true], ["c-07467750", 1, "antiga@exemplo.com", false], ["c-c61a54cb", null, null, null]]);
+  assert.deepEqual(doApp.contasDoUso(lido.uso), doConsole.contasDoUso(r));
+  assert.deepEqual(doApp.contasDoUso(lido.uso).map((c) => [c.titulo, c.email, c.estado, c.tom]), [["Conta 2", "root@exemplo.com", "disponível", "ok"], ["Conta 1", "antiga@exemplo.com", "desligada", "neutro"], ["Claude · conta 3", null, "no limite", "mau"]]);
+  // No detalhe do cliente, a conta do Claude aparece pelo mesmo título do cartão.
+  r.clientes[0].detalhe[0].contaClaude = "padrao";
+  assert.equal(doConsole.linhasDoUso(r)[0].detalhe[0].conta, "Conta 2");
+});
+
 test("parse: o que vem da conta é dado de fora (número finito, dia no formato, texto cortado, listas com teto)", () => {
   const r = resposta();
   r.clientes[0].usuario = "u".repeat(500); r.clientes[0].conta = { id: "não é id!", nome: "x", email: "y" };
@@ -67,7 +83,7 @@ test("parse: o que vem da conta é dado de fora (número finito, dia no formato,
   const c = u.clientes[0];
   assert.equal(c.usuario.length, 40); assert.equal(c.conta, null); assert.equal(c.peso, 0); assert.equal(c.saida, 0); assert.equal(c.fatia, 1); assert.equal(c.ultimaEm, null);
   assert.equal(c.detalhe.length, 1500); assert.deepEqual(c.detalhe[0], { pedidos: 0, entrada: 0, cacheEscrita: 0, cacheLeitura: 0, saida: 0, peso: 0, dia: "", contaClaude: "c".repeat(40), modelo: "" });
-  assert.deepEqual(u.contas, [{ id: "a", rotulo: "", sessaoPct: 100, semanalPct: null, estado: "", vistoEm: null }]);
+  assert.deepEqual(u.contas, [{ id: "a", rotulo: "", sessaoPct: 100, semanalPct: null, estado: "", vistoEm: null, numero: null, email: null, ativa: null }]);
   assert.equal(u.dias, 7); assert.equal(u.desde, ""); assert.equal(u.recebidoEm, null);
   assert.deepEqual(u.outros, { pedidos: 0, entrada: 0, cacheEscrita: 0, cacheLeitura: 0, saida: 0, peso: 0, usuarios: 0, fatia: 0, limites: 0, semLeitura: 0, ultimaEm: null });
   assert.equal(u.total.pedidos, 0);

@@ -360,7 +360,9 @@ export function parseDiagnosticosDoAdmin(status: number, corpo: unknown): Diagno
 export const PERIODOS_DO_USO: readonly number[] = [1, 7, 30];
 export const rotaDoUsoCompartilhado = (dias: unknown): string => `/admin/uso-compartilhado?dias=${typeof dias === "number" && PERIODOS_DO_USO.includes(dias) ? dias : 7}`;
 const DIA_RE = /^\d{4}-\d{2}-\d{2}$/;
-const USO_CLIENTES = 200, USO_DETALHE = 1500, USO_CONTAS = 20, USO_DIAS = 31;
+const USO_CLIENTES = 200, USO_DETALHE = 1500, USO_CONTAS = 40, USO_DIAS = 31;
+/** Um e-mail que cabe numa linha da tela; o que não tem essa forma não chega à janela. */
+const EMAIL_DA_CONTA_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
 const qtd = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
 const umDia = (v: unknown): string => (typeof v === "string" && DIA_RE.test(v) ? v : "");
 const pctOuNull = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null);
@@ -390,7 +392,9 @@ export function parseUsoCompartilhado(status: number, corpo: unknown, agora: num
   });
   const contas = r.contas.slice(0, USO_CONTAS).flatMap((x: unknown): UsoContaClaude[] => {
     const o = solto(x), id = curto(o.id, 40);
-    return id === "" ? [] : [{ id, rotulo: curto(o.rotulo, 80), sessaoPct: pctOuNull(o.sessaoPct), semanalPct: pctOuNull(o.semanalPct), estado: curto(o.estado, 20), vistoEm: iso(o.vistoEm) }];
+    const numero = typeof o.numero === "number" && Number.isInteger(o.numero) && o.numero >= 1 && o.numero <= 999 ? o.numero : null;
+    const email = typeof o.email === "string" && EMAIL_DA_CONTA_RE.test(o.email) ? o.email : null;
+    return id === "" ? [] : [{ id, rotulo: curto(o.rotulo, 80), sessaoPct: pctOuNull(o.sessaoPct), semanalPct: pctOuNull(o.semanalPct), estado: curto(o.estado, 20), vistoEm: iso(o.vistoEm), numero, email, ativa: typeof o.ativa === "boolean" ? o.ativa : null }];
   });
   return {
     estado: "ok", lidoEm: new Date(agora).toISOString(),

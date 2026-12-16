@@ -74,6 +74,7 @@ export function pintarUsoCompartilhado(p: UsoPintura): void {
       const item = el("div", "uso-conta");
       item.append(el("strong", "", c.titulo), el("span", "hint", `semana ${c.semana} · sessão ${c.sessao}`));
       if (c.estado !== "") item.append(el("span", `contas-selo ${c.tom}`, c.estado));
+      if (c.email !== null) item.append(el("span", "hint uso-conta-email", c.email));
       if (c.vistoEm !== null) item.title = `Como a máquina viu ${agoText(c.vistoEm)}`;
       caixa.append(item);
     }

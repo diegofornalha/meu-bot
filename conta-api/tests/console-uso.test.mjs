@@ -61,10 +61,25 @@ test("sem ninguém de fora, a linha dos outros não aparece; com um só, o texto
 
 test("contas do Claude: os percentuais da semana e da sessão, o estado em palavras e o tom", () => {
   assert.deepEqual(contasDoUso(resposta()), [
-    { id: "padrao", titulo: "Conta padrão", sessao: "12%", semana: "81%", estado: "perto do limite", tom: "aviso", vistoEm: "2026-12-11T21:04:00.000Z" },
-    { id: "b2", titulo: "b2", sessao: "—", semana: "100%", estado: "no limite", tom: "mau", vistoEm: "2026-12-11T21:04:00.000Z" },
+    { id: "padrao", titulo: "Conta padrão", email: null, sessao: "12%", semana: "81%", estado: "perto do limite", tom: "aviso", vistoEm: "2026-12-11T21:04:00.000Z" },
+    { id: "b2", titulo: "b2", email: null, sessao: "—", semana: "100%", estado: "no limite", tom: "mau", vistoEm: "2026-12-11T21:04:00.000Z" },
   ]);
   assert.deepEqual(contasDoUso({}), []); assert.deepEqual(contasDoUso(null), []);
+});
+
+test("contas do Claude: o título é o número fixo do rodízio, o e-mail vem embaixo e a desligada não diz \"disponível\"", () => {
+  const c = contasDoUso({ contas: [
+    { id: "padrao", rotulo: "Login padrão", numero: 2, email: "root@exemplo.com", ativa: true, estado: "ok", sessaoPct: 77, semanalPct: 83 },
+    { id: "c-07467750", rotulo: "Claude · conta 1", numero: 1, email: "antiga@exemplo.com", ativa: false, estado: "ok", sessaoPct: 15, semanalPct: 96 },
+    { id: "c-c61a54cb", rotulo: "Claude · conta 3", numero: 4, email: "duas\nlinhas@exemplo.com", ativa: true, estado: "esgotada" },
+    { id: "c-55cabb63", rotulo: "Claude · conta 5", numero: 0, email: 7, ativa: null, estado: "ok" },
+  ] });
+  assert.deepEqual(c.map((x) => [x.titulo, x.email, x.estado, x.tom]), [
+    ["Conta 2", "root@exemplo.com", "disponível", "ok"],
+    ["Conta 1", "antiga@exemplo.com", "desligada", "neutro"],
+    ["Conta 4", null, "no limite", "mau"],
+    ["Claude · conta 5", null, "disponível", "ok"],
+  ], "o número é o mesmo que o app mostra; e-mail fora da forma não aparece; sem número (máquina de antes), o rótulo");
 });
 
 test("a frase de cima: o período, as conversas, o último envio e o que passou sem leitura; antes do primeiro envio, o que falta", () => {
