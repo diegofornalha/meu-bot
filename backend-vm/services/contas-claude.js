@@ -60,11 +60,14 @@ const GLOBAL_CHAVE_RE = /^[A-Za-z0-9]{32,128}$/;
 const ROTA_RODIZIO = '/meu-bot/rodizio';
 const RODIZIO_VALE_MS = 60_000, RODIZIO_VELHO_MS = 10 * 60_000;
 const ESTADOS_DO_RODIZIO = ['ok', 'aviso', 'esgotada', 'bloqueada', 'desconhecida'];
+/** Um e-mail que cabe numa linha da tela; o que não tem essa forma não passa. */
+const EMAIL_DO_RODIZIO_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
 /**
  * As contas do root atrás da conta "global", como o intermediário as conta (GET /meu-bot/rodizio). Dado de fora: só
  * número, estado conhecido e percentual entram; o rótulo é refeito aqui ("Conta 2"), nunca o texto que veio. null =
  * resposta fora do formato (intermediário antigo ou fora do ar). `tira` só vai quando o intermediário disse que este
- * usuário (o super admin) pode tirar aquela conta do rodízio.
+ * usuário (o super admin) pode tirar aquela conta do rodízio. `email` só vem nas contas que o próprio usuário pôs e,
+ * para o super admin, em todas (quem decide é o intermediário); aqui só passa o que tem forma de e-mail.
  */
 function lerRodizio(bruto) {
   if (!Array.isArray(bruto)) return null;
@@ -77,7 +80,7 @@ function lerRodizio(bruto) {
     const n = Number(x.n);
     if (!Number.isInteger(n) || n < 1 || n > MAX_NUMERO || vistos.has(n)) continue;
     vistos.add(n);
-    lista.push({ n, rotulo: `Conta ${n}`, estado: ESTADOS_DO_RODIZIO.includes(x.estado) ? x.estado : 'desconhecida', sessao: janela(x.sessao), semanal: janela(x.semanal), ate: int(x.ate), vistoEm: int(x.vistoEm), atual: x.atual === true, sua: x.sua === true, ...(x.tira === true ? { tira: true } : {}) });
+    lista.push({ n, rotulo: `Conta ${n}`, estado: ESTADOS_DO_RODIZIO.includes(x.estado) ? x.estado : 'desconhecida', sessao: janela(x.sessao), semanal: janela(x.semanal), ate: int(x.ate), vistoEm: int(x.vistoEm), atual: x.atual === true, sua: x.sua === true, ...(x.tira === true ? { tira: true } : {}), ...(typeof x.email === 'string' && EMAIL_DO_RODIZIO_RE.test(x.email) ? { email: x.email } : {}) });
   }
   return lista;
 }

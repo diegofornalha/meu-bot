@@ -28,14 +28,17 @@ export function usoTexto(c: ContaClaude, nowMs = Date.now()): string {
 }
 
 /** Uma conta do admin atrás do Claude Code Global, pronta para a tela: `curta` é a linha da lateral. */
-export interface LinhaDoRodizio { /** O número fixo da conta na máquina ("Conta 3"). */ n: number; nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. */ tira: boolean }
+export interface LinhaDoRodizio { /** O número fixo da conta na máquina ("Conta 3"). */ n: number; nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. */ tira: boolean; /** O e-mail da conta, quando a máquina o mandou: nas contas da própria pessoa e, para o super admin, em todas. */ email: string | null }
+const EMAIL_DO_RODIZIO_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
 const ESTADOS_DO_RODIZIO: readonly ContaClaudeEstado[] = ["ok", "aviso", "esgotada", "bloqueada", "desconhecida"];
 /**
  * As contas do rodízio do Claude Code Global, uma linha por conta: "Conta 1", o uso da sessão e da semana e o estado.
  * O dado vem cru do backend da máquina: só número, estado conhecido e percentual entram, e o nome é refeito aqui pela
  * posição (nunca um texto que veio, que poderia trazer o e-mail da conta do admin). A conta que a própria pessoa pôs
  * no rodízio vem marcada: "Conta 3 · sua". [] = a máquina não contou. `tira` é o que a máquina disse (só `true` vale):
- * ela marca as contas que o super admin pode tirar do rodízio.
+ * ela marca as contas que o super admin pode tirar do rodízio. `email` é o único texto que vem de fora e chega à tela:
+ * a máquina só o manda nas contas da própria pessoa e, para o super admin, em todas; aqui só passa o que tem forma de
+ * e-mail, numa linha.
  */
 export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRodizio[] {
   if (!Array.isArray(rodizio)) return [];
@@ -47,7 +50,7 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
   const vistos = new Set<number>();
   const out: LinhaDoRodizio[] = [];
   for (const bruto of rodizio.slice(0, 40)) {
-    const x = bruto as { n?: unknown; estado?: unknown; sessao?: unknown; semanal?: unknown; ate?: unknown; atual?: unknown; sua?: unknown; tira?: unknown } | null;
+    const x = bruto as { n?: unknown; estado?: unknown; sessao?: unknown; semanal?: unknown; ate?: unknown; atual?: unknown; sua?: unknown; tira?: unknown; email?: unknown } | null;
     if (x === null || typeof x !== "object") continue;
     const n = x.n;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 999 || vistos.has(n)) continue;
@@ -66,7 +69,8 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
     const uso = estado === "bloqueada" ? "" : partes.join(" · ");
     const sua = x.sua === true;
     const nome = sua ? `Conta ${n} · sua` : `Conta ${n}`;
-    out.push({ n, nome, uso, estado: st.text, tone: st.tone, atual, sua, tira: x.tira === true });
+    const email = typeof x.email === "string" && EMAIL_DO_RODIZIO_RE.test(x.email) ? x.email : null;
+    out.push({ n, nome, uso, estado: st.text, tone: st.tone, atual, sua, tira: x.tira === true, email });
   }
   return out;
 }
@@ -120,6 +124,21 @@ export const AVISO_DO_RODIZIO: readonly string[] = [
   "O administrador vê o e-mail da conta; os outros participantes veem só o número dela.",
   "Vale conta com plano pago do Claude (Pro, Max ou Team).",
 ];
+
+/**
+ * O botão de adicionar conta. Só o trabalho do próprio cartão o segura (`ocupado`: uma ação em andamento, ou o login
+ * que este botão abriu). Um login que ficou esperando o código em outro lugar (o "Entrar" do tutorial 1, a janela
+ * fechada no meio) não trava: o clique cancela aquele login e segue, e a dica diz isso antes. Em 16 dez 2026 um
+ * "Entrar" esquecido deixou o botão apagado, sem motivo à vista, e parecia que só dava para pôr uma conta.
+ */
+export function botaoDeAdicionar(p: { ocupado: boolean; loginPendente: boolean }): { travado: boolean; cancelaLogin: boolean; dica: string | null } {
+  if (p.ocupado) return { travado: true, cancelaLogin: false, dica: null };
+  return p.loginPendente
+    ? { travado: false, cancelaLogin: true, dica: "Há um login do Claude esperando o código nesta máquina. Adicionar uma conta cancela esse login e começa o da conta nova." }
+    : { travado: false, cancelaLogin: false, dica: null };
+}
+/** O recado quando o login pendente não parou a tempo de começar o da conta nova. */
+export const LOGIN_PENDENTE_NAO_PAROU = "✗ O login que estava em andamento não parou. Feche a janela dele (ou clique em Cancelar no tutorial 1) e tente de novo.";
 
 /** O recado depois de pôr a conta no rodízio: o número que ela ganhou, ou o motivo da recusa. */
 export function textoDaEntrega(r: EntregaDeConta): { text: string; ok: boolean } {

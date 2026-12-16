@@ -345,6 +345,26 @@ test("rodízio para o usuário: posição, estado e percentuais de cada conta li
   assert.doesNotMatch(JSON.stringify(r), /@|empresa|c-0746|padrao|Login|Reserva|Terceira|\/root|limite/, "nada que identifique a conta ou o dono");
 });
 
+test("rodízio para o usuário: o e-mail só vai na conta que ele mesmo pôs e, para quem tira contas, em todas", () => {
+  relay.ultimaContaDe.clear();
+  const reg = () => ({ listar: () => ({ contas: [
+    { id: "padrao", numero: 1, email: "root@empresa.com", ativa: true, logada: true, uso: { estado: "ok" } },
+    { id: "c-a", numero: 2, dono: "box-c1", email: "ana@exemplo.com", ativa: true, logada: true, uso: { estado: "ok" } },
+    { id: "c-b", numero: 3, dono: "box-c2", email: "beto@exemplo.com", ativa: true, logada: true, uso: { estado: "ok" } },
+    { id: "c-c", numero: 4, dono: "box-c1", email: "linha\nquebrada@exemplo.com", ativa: true, logada: true, uso: { estado: "ok" } },
+    { id: "c-d", numero: 5, dono: "box-c1", email: null, ativa: true, logada: true, uso: { estado: "ok" } },
+  ] }) });
+  // Participante: vê o e-mail só das contas dele; as dos outros e a do root seguem só com o número.
+  const dele = relay.rodizioPara("box-c1", reg());
+  assert.deepEqual(dele.map((c) => [c.n, c.sua, c.email]), [[1, false, undefined], [2, true, "ana@exemplo.com"], [3, false, undefined], [4, true, undefined], [5, true, undefined]], "e-mail fora da forma (quebra de linha) ou ausente não vai");
+  assert.doesNotMatch(JSON.stringify(dele), /beto|root@/);
+  // Quem não pôs conta nenhuma não vê e-mail algum.
+  assert.doesNotMatch(JSON.stringify(relay.rodizioPara("box-c3", reg())), /@/);
+  // Quem tira contas (o super admin, ou quem o admin marcou) vê o de todas, inclusive a do login do root.
+  const admin = relay.rodizioPara("box-c9", reg(), true);
+  assert.deepEqual(admin.map((c) => c.email), ["root@empresa.com", "ana@exemplo.com", "beto@exemplo.com", undefined, undefined]);
+});
+
 test("rodízio para o usuário: `atual` é a conta que respondeu por último àquele usuário, e só a ele", async () => {
   relay.ultimaContaDe.clear();
   const ok = await encenar({ ids: ["padrao"], enviar: async () => resposta(200) });

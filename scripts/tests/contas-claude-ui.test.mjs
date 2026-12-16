@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AVISO_DO_RODIZIO, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, rodizioParaQuem, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
+import { LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, AVISO_DO_RODIZIO, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, rodizioParaQuem, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
 
 const NOW = 1_800_000_000_000;
 const conta = (over = {}) => ({ id: "c-00000001", rotulo: "Conta 2", email: "b@x.y", padrao: false, home: "/h", ordem: 1, ativa: true, logada: true, uso: { sessao: { pct: 42, resets: NOW / 1000 + 4800 }, semanal: { pct: 10, resets: NOW / 1000 + 3 * 86400 + 7200 }, estado: "ok", motivo: null, ate: null, vistoEm: null }, ...over });
@@ -74,9 +74,10 @@ test("sairEConferir: o logout que não sai da conta vira erro e nada mais roda",
 });
 
 test("linhasDoRodizio: uma linha por conta do admin, pelo número, com o uso e o estado; nunca o texto que veio", () => {
+  // O rótulo que veio nunca chega à tela (pode ter nome ou e-mail). O campo `email` tem o teste dele, abaixo.
   const S = NOW / 1000;
   const l = linhasDoRodizio([
-    { n: 1, rotulo: "dono@empresa.com", email: "dono@empresa.com", estado: "esgotada", sessao: { pct: 12, resets: S + 4800 }, semanal: { pct: 98.4, resets: S + 3 * 86400 + 7200 }, ate: S + 600, atual: false },
+    { n: 1, rotulo: "dono@empresa.com", estado: "esgotada", sessao: { pct: 12, resets: S + 4800 }, semanal: { pct: 98.4, resets: S + 3 * 86400 + 7200 }, ate: S + 600, atual: false },
     { n: 2, estado: "ok", sessao: { pct: 32, resets: S + 4800 }, semanal: { pct: 53, resets: null }, ate: null, atual: true },
     { n: 3, estado: "aviso", sessao: null, semanal: { pct: 91, resets: null } },
     { n: 4, estado: "bloqueada", sessao: { pct: 5, resets: null }, semanal: null },
@@ -92,6 +93,30 @@ test("linhasDoRodizio: uma linha por conta do admin, pelo número, com o uso e o
     ["Conta 6", "Sessão 1%", "pronta", "ok", false],
   ]);
   assert.doesNotMatch(JSON.stringify(l), /@|empresa/);
+});
+
+test("linhasDoRodizio: o e-mail que a máquina mandou vira a segunda linha da conta; o que não tem forma de e-mail fica de fora", () => {
+  const l = linhasDoRodizio([
+    { n: 1, estado: "ok", email: "root@empresa.com" },
+    { n: 5, estado: "ok", sua: true, email: "ana@exemplo.com" },
+    { n: 6, estado: "ok", sua: true, email: "Conta da Ana <ana@exemplo.com>" },
+    { n: 7, estado: "ok", email: "a@b.com\noutra linha" },
+    { n: 8, estado: "ok", email: 12 },
+    { n: 9, estado: "ok" },
+  ], NOW);
+  assert.deepEqual(l.map((x) => x.email), ["root@empresa.com", "ana@exemplo.com", null, null, null, null]);
+  assert.deepEqual(l.map((x) => x.nome), ["Conta 1", "Conta 5 · sua", "Conta 6 · sua", "Conta 7", "Conta 8", "Conta 9"], "o nome segue sem o e-mail: ele tem a linha dele");
+});
+
+test("botão de adicionar conta: só o trabalho do próprio cartão o apaga; login pendente em outro lugar é cancelado pelo clique", () => {
+  // O caso de 16 dez 2026: um "Entrar" do tutorial 1 esperando o código deixava o botão apagado, sem motivo à vista.
+  const pendente = botaoDeAdicionar({ ocupado: false, loginPendente: true });
+  assert.equal(pendente.travado, false); assert.equal(pendente.cancelaLogin, true);
+  assert.match(pendente.dica, /esperando o código/); assert.match(pendente.dica, /cancela esse login/);
+  assert.deepEqual(botaoDeAdicionar({ ocupado: false, loginPendente: false }), { travado: false, cancelaLogin: false, dica: null });
+  // Ação do cartão em andamento (ou o login que o próprio botão abriu): aí sim espera, e não cancela nada.
+  for (const loginPendente of [true, false]) assert.deepEqual(botaoDeAdicionar({ ocupado: true, loginPendente }), { travado: true, cancelaLogin: false, dica: null });
+  assert.match(LOGIN_PENDENTE_NAO_PAROU, /Cancelar/);
 });
 
 test("linhasDoRodizio: dado fora do formato não vira linha (backend de antes, intermediário de antes)", () => {

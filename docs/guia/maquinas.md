@@ -416,7 +416,19 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
 - **O rodízio visto pelo usuário (12 dez):**
   - As contas do root são do admin. O usuário vê cada uma pelo número fixo dela ("Conta 1", "Conta 2"), com o uso da
     sessão e da semana, o estado (pronta, em uso, quase no limite, no limite e quando volta, fora do rodízio) e qual
-    respondeu a ele por último. Nunca o e-mail, o id, a pasta ou o rótulo que o admin escreveu.
+    respondeu a ele por último. Nunca o id, a pasta ou o rótulo que o admin escreveu.
+  - **O e-mail só em dois casos (16 dez):** na conta que o próprio usuário pôs no rodízio (ele sabe com qual entrou,
+    e com duas contas «sua» precisa distinguir uma da outra) e, em todas as contas, para quem tira contas do rodízio
+    (o super admin ou quem o admin marcou: `rodizioPara(usuario, cs, tira)` manda `email` quando `sua || tira`). Os
+    outros participantes seguem vendo só o número. O backend do usuário (`lerRodizio`) e a tela (`linhasDoRodizio`)
+    só deixam passar o que tem forma de e-mail, numa linha; ele aparece embaixo da linha da conta
+    (`.conta-rodizio-email`).
+  - **Adicionar conta não trava com login pendente (16 dez):** um "Entrar" do tutorial 1 esperando o código deixava o
+    botão de adicionar conta apagado, sem motivo à vista, e parecia que só dava para pôr uma conta. Agora só o
+    trabalho do próprio cartão segura o botão (`botaoDeAdicionar`, em `src/renderer/lib/contas-claude.ts`); com um
+    login pendente em outro lugar, a dica avisa e o clique cancela aquele login antes de abrir o da conta nova
+    (`soltarLoginPendente`, em `contas-agente.ts`). O teto continua o da máquina: 3 contas por pessoa
+    (`MAX_POR_USUARIO`).
   - De onde vem: `GET /meu-bot/rodizio` no intermediário, com a chave do usuário (`rodizioPara`, em
     `claude-global.js`). O backend do usuário relê no máximo uma vez por minuto (`atualizarRodizio`, em
     `contas-claude.js`) e entrega a lista na conta `global` de `/v1/meu-bot/contas-claude` (campo `rodizio`) e o

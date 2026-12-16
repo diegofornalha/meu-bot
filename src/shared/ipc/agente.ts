@@ -74,7 +74,7 @@ export interface ContaClaudeJanela { pct: number; resets: number | null }
 /** Estado efetivo de uma conta: `aviso` = acima do limiar (derivado), `esgotada` = limite batido até `ate`, `bloqueada` = login vencido ou conta com problema. */
 export type ContaClaudeEstado = "ok" | "aviso" | "esgotada" | "bloqueada" | "desconhecida";
 /** Uma conta do admin atrás do Claude Code Global, como o usuário a vê: `atual` = a que respondeu a ele por último; `ate` = quando volta, se esgotada. */
-export interface ContaDoRodizio { n: number; rotulo: string; estado: ContaClaudeEstado; sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; ate: number | null; vistoEm: number | null; atual: boolean; /** Foi este usuário quem a pôs no rodízio. Ausente em backend de antes. */ sua?: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. Ausente nos demais. */ tira?: boolean }
+export interface ContaDoRodizio { n: number; rotulo: string; estado: ContaClaudeEstado; sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; ate: number | null; vistoEm: number | null; atual: boolean; /** Foi este usuário quem a pôs no rodízio. Ausente em backend de antes. */ sua?: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. Ausente nos demais. */ tira?: boolean; /** O e-mail da conta: só nas que este usuário pôs e, para o super admin, em todas. Ausente nas demais. */ email?: string }
 /**
  * As regras do rodízio do Claude Code Compartilhado para este usuário, como a máquina as conta: ela aceita contas de
  * usuários (`aceitaContas`), ele precisa ter uma (`exige`), está em dia (`emDia`), quantas dele estão lá (`suas`) e,

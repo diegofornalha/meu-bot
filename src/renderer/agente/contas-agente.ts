@@ -1,6 +1,6 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { type TomDoRecado, AVISO_DO_RODIZIO, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, rodizioParaQuem, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../lib/contas-claude.js";
+import { type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, rodizioParaQuem, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
 import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../lib/pagina-unica.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
@@ -202,6 +202,8 @@ export const contasClaudeView = (): ContasClaudeView | null => contasClaude;
 /** O recado do cartão das contas, com o tom: o que deu certo sai em verde, o erro em vermelho (classeDoRecado). */
 let contasMsg: { text: string; tom: TomDoRecado } | null = null;
 let contasOcupado = false;
+/** O botão de adicionar está no meio do caminho dele (soltando um login pendente, criando a conta, no login dela, entregando). */
+let adicionando = false;
 export async function refreshContasClaude(): Promise<void> {
   try { contasClaude = await window.meuBot.contasClaude(); } catch { contasClaude = null; }
   paintClaudeLine();
@@ -230,9 +232,26 @@ async function sairDoLoginPadrao(): Promise<void> {
   // Só com o logout feito o tutorial 1 volta ao passo 1 (o logout que ele repete não muda nada numa conta já deslogada).
   if (saiu) await ctx.resetTutorial(CLAUDE_TUTORIAL);
 }
+/**
+ * Antes de abrir o login de uma conta nova: se há outro login esperando o código (o do tutorial 1, uma janela fechada
+ * no meio), cancela aquele e espera a máquina soltar. false = não parou; o cartão diz o que fazer.
+ */
+async function soltarLoginPendente(): Promise<boolean> {
+  if (!clState.running) return true;
+  try { await window.meuBot.claudeLoginCancel(); } catch { /* o laço abaixo diz se parou */ }
+  for (let i = 0; i < 80 && clState.running; i += 1) await new Promise((r) => setTimeout(r, 100));
+  if (!clState.running) return true;
+  contasMsg = { text: LOGIN_PENDENTE_NAO_PAROU, tom: "bad" }; ctx.paintGuide();
+  return false;
+}
 /** Cria a conta isolada e já abre o login nela (modal do tutorial 1, com link + código). */
 async function adicionarContaClaude(): Promise<void> {
-  if (contasOcupado || clState.running) return;
+  if (contasOcupado || adicionando) return;
+  adicionando = true; ctx.paintGuide();
+  try { await adicionarContaClaudeJa(); } finally { adicionando = false; ctx.paintGuide(); }
+}
+async function adicionarContaClaudeJa(): Promise<void> {
+  if (!(await soltarLoginPendente())) return;
   let nova: string | null = null;
   await acaoContaClaude(async () => { const r = await window.meuBot.contasClaudeCriar(""); if (r !== null) nova = r.contas.find((c) => !c.logada && !c.padrao && r.atual !== c.id)?.id ?? null; return r; });
   if (nova !== null) { openClaudeLogin(); void runClaudeLogin(nova); }
@@ -272,7 +291,12 @@ async function tirarDoRodizio(n: number): Promise<void> {
 }
 /** "Adicionar a minha conta ao rodízio": cria a conta isolada (ou retoma a que ficou sem login), abre o login e, logada, entrega. */
 async function adicionarAoRodizio(): Promise<void> {
-  if (contasOcupado || clState.running) return;
+  if (contasOcupado || adicionando) return;
+  adicionando = true; ctx.paintGuide();
+  try { await adicionarAoRodizioJa(); } finally { adicionando = false; ctx.paintGuide(); }
+}
+async function adicionarAoRodizioJa(): Promise<void> {
+  if (!(await soltarLoginPendente())) return;
   let id = contaSemLogin(contasClaude);
   if (id === null) await acaoContaClaude(async () => { const r = await window.meuBot.contasClaudeCriar(""); id = contaSemLogin(r); return r; });
   if (id === null) return;
@@ -285,13 +309,15 @@ async function adicionarAoRodizio(): Promise<void> {
 }
 /** O aviso antes de a conta entrar no rodízio, com a confirmação. */
 function renderAvisoDoRodizio(box: HTMLElement, alvo: { conta: string | null }): void {
+  const botao = botaoDeAdicionar({ ocupado: contasOcupado || adicionando, loginPendente: clState.running });
   const nota = el("div", "guide-note"); nota.append(el("strong", "", "Antes de entrar"));
   for (const linha of AVISO_DO_RODIZIO) nota.append(el("div", "hint", linha));
   const acts = el("div", "actions");
-  const sim = el("button", "btn btn-primary btn-small", alvo.conta === null ? "Entendi, entrar com a minha conta" : "Entendi, pôr no rodízio"); sim.type = "button"; sim.disabled = contasOcupado || clState.running;
+  const sim = el("button", "btn btn-primary btn-small", alvo.conta === null ? "Entendi, entrar com a minha conta" : "Entendi, pôr no rodízio"); sim.type = "button"; sim.disabled = alvo.conta === null ? botao.travado : contasOcupado || clState.running;
   sim.addEventListener("click", () => { avisoDoRodizio = null; if (alvo.conta === null) void adicionarAoRodizio(); else void entregarAoRodizio(alvo.conta, false); });
   const nao = el("button", "btn btn-ghost btn-small", "Cancelar"); nao.type = "button";
   nao.addEventListener("click", () => { avisoDoRodizio = null; ctx.paintGuide(); });
+  if (alvo.conta === null && botao.dica !== null) nota.append(el("div", "hint", botao.dica));
   acts.append(sim, nao); nota.append(acts); box.append(nota);
 }
 /** Abre o cartão das contas já no aviso de "adicionar a minha conta" (do erro `conta_exigida` na conversa). */
@@ -369,6 +395,8 @@ export function renderContasClaude(box: HTMLElement): void {
           linha.append(rem);
         }
         row.append(linha);
+        // O e-mail só vem da máquina nas contas da própria pessoa e, para o super admin, em todas.
+        if (l.email !== null) row.append(el("div", "conta-rodizio-email", l.email));
       }
       row.append(el("div", "hint", !quem.completo
         ? DICA_DO_PARTICIPANTE(rodizio.length)
@@ -420,7 +448,9 @@ export function renderContasClaude(box: HTMLElement): void {
   if (travada && !compartilhado && v.contas.some((c) => c.global !== true && (!c.padrao || c.logada))) box.append(el("p", "hint", `${SO_SUPER_TIRA_CONTA} Para tirar uma conta do rodízio sem removê-la, use "Desligar".`));
   if (compartilhado && avisoDoRodizio !== null) renderAvisoDoRodizio(box, avisoDoRodizio);
   // No Compartilhado há um caminho só: a conta que a pessoa entra vai para o rodízio de todos.
-  const add = el("button", `btn ${compartilhado && faltaAContaPropria(regras) ? "btn-primary" : "btn-ghost"} btn-small`, compartilhado ? "Adicionar a minha conta ao rodízio" : "Adicionar conta"); add.type = "button"; add.disabled = contasOcupado || clState.running;
+  // Um login esperando o código em outro lugar não apaga o botão: o clique o cancela e segue (botaoDeAdicionar).
+  const botaoAdd = botaoDeAdicionar({ ocupado: contasOcupado || adicionando, loginPendente: clState.running });
+  const add = el("button", `btn ${compartilhado && faltaAContaPropria(regras) ? "btn-primary" : "btn-ghost"} btn-small`, compartilhado ? "Adicionar a minha conta ao rodízio" : "Adicionar conta"); add.type = "button"; add.disabled = botaoAdd.travado;
   add.title = compartilhado ? "Entra com uma conta do Claude sua e a põe no rodízio de todos" : "Cria uma conta isolada nesta máquina e abre o login dela";
   add.hidden = compartilhado && avisoDoRodizio !== null;
   add.addEventListener("click", () => { if (compartilhado) { avisoDoRodizio = { conta: null }; contasMsg = null; ctx.paintGuide(); } else void adicionarContaClaude(); });
@@ -433,6 +463,7 @@ export function renderContasClaude(box: HTMLElement): void {
   limiares.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"));
   // No Compartilhado, os limiares de troca são só do super admin (o participante não tem o que regular aqui).
   box.append(add);
+  if (!add.hidden && botaoAdd.dica !== null) box.append(el("p", "hint", botaoAdd.dica));
   if (rodizioParaQuem([], { compartilhado, superAdmin: papelDaConta() === "super" }).limiares) box.append(limiares);
   if (contasMsg !== null) box.append(el("p", classeDoRecado(contasMsg.tom), contasMsg.text));
 }

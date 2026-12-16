@@ -310,8 +310,9 @@ test("pareceDeslogado: login vencido que não renovou tira a conta da fila (10 n
 });
 
 test("lerRodizio: só número, estado conhecido e percentual entram; o rótulo é refeito, nunca o texto que veio", () => {
+  // O rótulo que veio nunca passa (pode ter nome ou e-mail). O campo `email` tem o teste dele, abaixo.
   const r = contasClaude.lerRodizio([
-    { n: 1, rotulo: "dono@empresa.com", email: "dono@empresa.com", estado: "esgotada", sessao: { pct: 12.6, resets: 1_800_003_600 }, semanal: { pct: 250, resets: "amanhã" }, ate: 1_800_090_000, vistoEm: 1_800_000_000, atual: "sim", sua: "sim" },
+    { n: 1, rotulo: "dono@empresa.com", estado: "esgotada", sessao: { pct: 12.6, resets: 1_800_003_600 }, semanal: { pct: 250, resets: "amanhã" }, ate: 1_800_090_000, vistoEm: 1_800_000_000, atual: "sim", sua: "sim" },
     { n: 2, estado: "inventado", sessao: null, semanal: { pct: -3 }, atual: true, sua: true, dono: "box-c3" },
     { n: 2, estado: "ok" }, { n: 0 }, { n: 1.5 }, { n: "3" }, null, "texto",
   ]);
@@ -324,6 +325,18 @@ test("lerRodizio: só número, estado conhecido e percentual entram; o rótulo �
   assert.deepEqual(contasClaude.lerRodizio([]), []);
   for (const fora of [null, undefined, {}, "x", 3]) assert.equal(contasClaude.lerRodizio(fora), null);
   assert.equal(contasClaude.lerRodizio(Array.from({ length: 80 }, (_, i) => ({ n: i + 1 }))).length, 40, "o rodízio do root tem as contas do admin e as dos usuários");
+});
+
+test("lerRodizio: o e-mail que o intermediário mandou passa só com forma de e-mail, numa linha", () => {
+  const r = contasClaude.lerRodizio([
+    { n: 1, estado: "ok", sua: true, email: "ana@exemplo.com" },
+    { n: 2, estado: "ok", email: "Claude · dono@empresa.com" },
+    { n: 3, estado: "ok", email: "a@b.com\n<script>" },
+    { n: 4, estado: "ok", email: 7 },
+    { n: 5, estado: "ok" },
+  ]);
+  assert.deepEqual(r.map((c) => c.email), ["ana@exemplo.com", undefined, undefined, undefined, undefined]);
+  assert.equal("email" in r[4], false, "sem e-mail o campo nem existe (a tela de antes não muda)");
 });
 
 test("atualizarRodizio: lê do intermediário com a chave do usuário, no máximo uma vez por minuto, e a falha não derruba nada", async () => {

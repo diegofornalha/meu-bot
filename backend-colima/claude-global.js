@@ -336,10 +336,15 @@ const { ROTA_RODIZIO } = contasClaude;
 /** A conta do root que respondeu por último a cada usuário (só na memória; some ao reiniciar). */
 const ultimaContaDe = new Map();
 const ESTADOS_DO_RODIZIO = new Set(['ok', 'aviso', 'esgotada', 'bloqueada', 'desconhecida']);
+/** Um e-mail que cabe numa linha da tela (o dado vem do login da conta; nada além disso passa). */
+const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
 /**
  * O que o usuário pode saber das contas do root que respondem por ele: o número fixo ("Conta 1"), o estado e os
  * percentuais da sessão e da semana, qual delas o atendeu por último e se foi ele quem a pôs no rodízio (`sua`). Nunca
- * o e-mail, o id, o dono, nem o rótulo que o admin escreveu (pode ter nome ou e-mail). Conta desligada do rodízio não aparece, e o número das outras não muda.
+ * o id, o dono, nem o rótulo que o admin escreveu (pode ter nome ou e-mail). O e-mail da conta só vai em dois casos:
+ * na conta que o próprio usuário pôs (`sua`: ele sabe com qual entrou) e, em todas, para quem tira contas (`tira`: o
+ * super admin, que administra o rodízio e precisa saber qual conta está removendo). Os outros participantes seguem
+ * vendo só o número. Conta desligada do rodízio não aparece, e o número das outras não muda.
  * Com `tira` (o usuário é o super admin ou alguém que o admin marcou na máquina, `podeTirar`), cada conta que ele pode tirar vem marcada (`tira: true`): todas
  * as de número fixo, menos a do login do root. É pela marca que o app dele mostra o "Remover".
  */
@@ -350,7 +355,9 @@ function rodizioPara(usuario, cs = contas, tira = false) {
   return contasDeUsuarios.numeradas(cs.listar().contas).filter(({ c }) => c.ativa).map((x) => {
     const { c, n } = x;
     const u = c.uso || {};
-    return { n, rotulo: `Conta ${n}`, estado: !c.logada ? 'bloqueada' : ESTADOS_DO_RODIZIO.has(u.estado) ? u.estado : 'desconhecida', sessao: janela(u.sessao), semanal: janela(u.semanal), ate: int(u.ate), vistoEm: int(u.vistoEm), atual: c.id === ultima, sua: typeof c.dono === 'string' && c.dono === usuario, ...(tira && contasDeUsuarios.saiPeloApp(x) ? { tira: true } : {}) };
+    const sua = typeof c.dono === 'string' && c.dono === usuario;
+    const email = typeof c.email === 'string' && EMAIL_RE.test(c.email) ? c.email : null;
+    return { n, rotulo: `Conta ${n}`, estado: !c.logada ? 'bloqueada' : ESTADOS_DO_RODIZIO.has(u.estado) ? u.estado : 'desconhecida', sessao: janela(u.sessao), semanal: janela(u.semanal), ate: int(u.ate), vistoEm: int(u.vistoEm), atual: c.id === ultima, sua, ...(tira && contasDeUsuarios.saiPeloApp(x) ? { tira: true } : {}), ...(email !== null && (sua || tira) ? { email } : {}) };
   }).sort((a, b) => a.n - b.n); // pela ordem dos números: a conta que acabou de entrar não passa à frente da "Conta 1"
 }
 
