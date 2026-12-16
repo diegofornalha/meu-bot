@@ -422,7 +422,8 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     (o super admin ou quem o admin marcou: `rodizioPara(usuario, cs, tira)` manda `email` quando `sua || tira`). Os
     outros participantes seguem vendo só o número. O backend do usuário (`lerRodizio`) e a tela (`linhasDoRodizio`)
     só deixam passar o que tem forma de e-mail, numa linha; ele aparece embaixo da linha da conta
-    (`.conta-rodizio-email`).
+    (`.conta-rodizio-email`). Pede o intermediário e o backend do usuário novos (backend 1.18.21); com um deles
+    antigo, a lista segue só com o número.
   - **Adicionar conta não trava com login pendente (16 dez):** um "Entrar" do tutorial 1 esperando o código deixava o
     botão de adicionar conta apagado, sem motivo à vista, e parecia que só dava para pôr uma conta. Agora só o
     trabalho do próprio cartão segura o botão (`botaoDeAdicionar`, em `src/renderer/lib/contas-claude.ts`); com um
