@@ -133,10 +133,6 @@ export function textoDaRetirada(r: RetiradaDoRodizio): { text: string; ok: boole
   return { ok: false, text: `✗ A conta não saiu do rodízio: ${r.mensagem}.` };
 }
 /**
- * O que o super admin lê embaixo da lista do rodízio quando a máquina o deixa tirar contas dali; para os demais, a
- * frase de sempre (quem tira é o administrador).
- */
-/**
  * O que cada pessoa vê do rodízio do Claude Code Global no tutorial "Contas" (decisão do dono, 16 dez 2026). No Claude
  * Code Compartilhado, a lista conta a conta (número, percentuais, estado) e os limiares de troca são coisa de quem
  * cuida da máquina: só o super admin os vê. O participante vê só as contas que ele mesmo pôs no rodízio (precisa saber
@@ -151,6 +147,10 @@ export function rodizioParaQuem(linhas: LinhaDoRodizio[], p: { compartilhado: bo
 export const DICA_DO_PARTICIPANTE = (suas: number): string => suas > 0
   ? "As contas de todos os participantes respondem em rodízio nesta máquina. Aqui aparece só a sua; o administrador cuida das outras."
   : "As contas de todos os participantes respondem em rodízio nesta máquina; o administrador cuida delas.";
+/**
+ * O que o super admin lê embaixo da lista do rodízio quando a máquina o deixa tirar contas dali; para os demais, a
+ * frase de sempre (quem tira é o administrador).
+ */
 export const DICA_SUPER_TIRA = "Você é super admin: «Remover» tira a conta do rodízio desta máquina. Se ela for de um participante, ele entra de novo com ela para voltar.";
 
 /**
