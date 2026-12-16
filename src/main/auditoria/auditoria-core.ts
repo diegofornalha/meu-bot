@@ -150,6 +150,7 @@ export const ACOES = {
   "maquina.voz-global": (a: string) => `instalou a voz para todos (Kokoro da máquina)${a ? ` (${a})` : ""}`,
   "maquina.claude-global-conta": (a: string) => `pôs uma conta no rodízio do Claude Code Global (${a})`,
   "maquina.claude-global-compartilhado": (a: string) => `mudou o Claude Code Compartilhado da máquina (${a})`,
+  "maquina.claude-global-tira-contas": (a: string) => `mudou quem tira contas do rodízio pelo app (${a})`,
   "usuarios.claude-global-ligar": (a: string) => `ligou o Claude Code Global para ${a}`,
   "usuarios.claude-global-desligar": (a: string) => `desligou o Claude Code Global para ${a}`,
   "maquina.link-publico": (a: string) => `instalou o Link Público Global desta máquina${a ? ` (*.${a})` : ""}`,

@@ -389,6 +389,7 @@ const adminApi: MeuBotAdminApi = {
   adminClaudeGlobalUsuario: (nome: string, ligado: boolean) => ipcRenderer.invoke("admin:claude-global-usuario", { nome, ligado }),
   adminClaudeGlobalLimiares: (t: { sessao?: number; semanal?: number }) => ipcRenderer.invoke("admin:claude-global-limiares", t),
   adminClaudeGlobalInterruptores: (t: { contribuicao?: boolean; exigirConta?: boolean }) => ipcRenderer.invoke("admin:claude-global-interruptores", t),
+  adminClaudeGlobalTiraContas: (nome: string, ligado: boolean) => ipcRenderer.invoke("admin:claude-global-tira-contas", { nome, ligado }),
   adminLinkPublico: () => ipcRenderer.invoke("admin:link-publico", {}),
   adminLinkPublicoInstalar: (dominio: string) => ipcRenderer.invoke("admin:link-publico-instalar", { dominio }),
   adminLinkPublicoEntrar: () => ipcRenderer.invoke("admin:link-publico-entrar", {}),

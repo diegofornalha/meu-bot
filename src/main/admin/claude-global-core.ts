@@ -59,13 +59,16 @@ contas = rod.get("contas", [])
 if not isinstance(contas, list): contas = []
 def dele(nome): return [c for c in contas if isinstance(c, dict) and c.get("dono") == nome]
 def vale(c): return c.get("ativa") is not False and c.get("logada") is True and c.get("estado") != "bloqueada"
+tiram = cfg.get("tiramContas") if isinstance(cfg.get("tiramContas"), list) else []
+try: marca = "tiramContas" in open("${CG_DIR}/claude-global-contas.js").read()
+except Exception: marca = False
 usuarios = []
 for p in pwd.getpwall():
     if p.pw_uid < 1000 or p.pw_uid >= 60000 or p.pw_shell.endswith(("nologin", "false")): continue
     u = uso.get(p.pw_name, {})
     r = exg.get(p.pw_name)
     regra = {"exige": r.get("exige") is True, "cortesiaAte": r.get("cortesiaAte") if isinstance(r.get("cortesiaAte"), str) else None} if isinstance(r, dict) else None
-    usuarios.append({"nome": p.pw_name, "ligado": os.path.isfile(os.path.join(etc, "chaves", p.pw_name)), "chamadas": u.get("chamadas", 0), "ultima": u.get("ultima"), "limites": u.get("limites", 0), "semana": (sem or {}).get(p.pw_name), "regra": regra, "contasSuas": len(dele(p.pw_name)), "contasValidas": len([c for c in dele(p.pw_name) if vale(c)])})
+    usuarios.append({"tiraPelaConta": isinstance(r, dict) and r.get("tiraContas") is True, "tiraPeloAdmin": p.pw_name in tiram, "nome": p.pw_name, "ligado": os.path.isfile(os.path.join(etc, "chaves", p.pw_name)), "chamadas": u.get("chamadas", 0), "ultima": u.get("ultima"), "limites": u.get("limites", 0), "semana": (sem or {}).get(p.pw_name), "regra": regra, "contasSuas": len(dele(p.pw_name)), "contasValidas": len([c for c in dele(p.pw_name) if vale(c)])})
 usuarios.sort(key=lambda x: x["nome"])
 limiares = rod.get("limiares")
 peso = 0
@@ -76,7 +79,7 @@ print("ESTADO=" + json.dumps({
     "login": bool(cj) and bool(cred.get("refreshToken")), "email": cj.get("emailAddress"),
     "plano": " · ".join(x for x in [cred.get("subscriptionType"), cred.get("rateLimitTier")] if x) or None,
     "contas": contas, "limiares": limiares, "usuarios": usuarios, "medindo": sem is not None, "pesoSemana": peso,
-    "contasDeUsuarios": os.path.isfile("${CG_DIR}/claude-global-contas.js"), "contribuicao": cfg.get("contribuicao") is True, "exigirConta": cfg.get("exigirConta") is True}))
+    "contasDeUsuarios": os.path.isfile("${CG_DIR}/claude-global-contas.js"), "contribuicao": cfg.get("contribuicao") is True, "exigirConta": cfg.get("exigirConta") is True, "marcaQuemTira": marca}))
 '`;
 
 const nomeOk = (nome: string): string => { if (!NOME_USUARIO_RE.test(nome)) throw new Error("nome de usuário inválido"); return nome; };
@@ -163,6 +166,43 @@ print("INTERRUPTORES=ok")
 '`;
 }
 
+/** Quantos usuários cabem na marca (o mesmo teto do intermediário, `MAX_TIRAM_CONTAS`). */
+export const CG_MAX_TIRAM_CONTAS = 16;
+/**
+ * Marca (ou desmarca) um usuário desta máquina para tirar contas do rodízio pelo app: a lista `tiramContas` do
+ * config.json do intermediário, que ele relê sem reiniciar. É para a box feita à mão (a do dono), que o provisionador
+ * não conhece: a marca do super admin que a conta manda só chega às boxes que ele criou. O intermediário de antes
+ * ignoraria a lista: o script recusa. Marcar exige que o usuário exista e esteja no global. Saída `TIRAM=ok`.
+ */
+export function cgTiraContasSh(nome: string, ligado: unknown): string {
+  const n = nomeOk(nome);
+  if (typeof ligado !== "boolean") throw new Error("marca: ligada ou desligada");
+  return `[ "$(id -u)" = 0 ] || { echo "NAOROOT"; exit 0; }
+grep -q tiramContas ${CG_DIR}/claude-global-contas.js 2>/dev/null || { echo "ERRO=o intermediário desta máquina é de antes desta marca: atualize-o primeiro"; exit 0; }
+NOME=${n} LIGA=${ligado ? "1" : "0"} python3 -c '
+import json, os, re
+arq = "${CG_ETC}/config.json"; nome = os.environ["NOME"]; liga = os.environ["LIGA"] == "1"
+try: cfg = json.load(open(arq))
+except Exception: cfg = None
+if not isinstance(cfg, dict) or "porta" not in cfg:
+    print("ERRO=o Claude Code Global ainda não está instalado nesta máquina"); raise SystemExit(0)
+if liga and not os.path.isfile("${CG_ETC}/chaves/" + nome):
+    print("ERRO=ligue antes o global para " + nome + ": sem ele o app dele nem fala com o rodízio"); raise SystemExit(0)
+atual = [x for x in (cfg.get("tiramContas") if isinstance(cfg.get("tiramContas"), list) else []) if isinstance(x, str) and re.fullmatch("[a-z_][a-z0-9_-]{0,31}", x) and x != nome]
+if liga:
+    if len(atual) >= ${CG_MAX_TIRAM_CONTAS}:
+        print("ERRO=já são ${CG_MAX_TIRAM_CONTAS} usuários marcados nesta máquina: desmarque um antes"); raise SystemExit(0)
+    atual.append(nome)
+if atual: cfg["tiramContas"] = sorted(set(atual))
+else: cfg.pop("tiramContas", None)
+tmp = arq + ".tmp"
+fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w") as f: json.dump(cfg, f)
+os.replace(tmp, arq)
+print("TIRAM=ok")
+'`;
+}
+
 /**
  * Mexe numa conta do rodízio do root, como o tutorial 2 faz numa conta da pessoa: `ativa` (ligar/desligar no rodízio,
  * sem sair) ou `conferir` (relê login, e-mail e uso). Saída `CONTA=ok`.
@@ -220,9 +260,9 @@ export function lerEstado(out: string): CgEstado | null {
       login: v.login === true, email: typeof v.email === "string" ? v.email : null, plano: typeof v.plano === "string" ? v.plano : null,
       limiares: v.limiares !== null && typeof v.limiares === "object" ? v.limiares : null,
       contas: Array.isArray(v.contas) ? v.contas.map((c): CgConta => ({ ...c, numero: typeof c?.numero === "number" && Number.isInteger(c.numero) && c.numero >= 1 && c.numero <= 999 ? c.numero : null, dono: typeof c?.dono === "string" && NOME_USUARIO_RE.test(c.dono) ? c.dono : null })) : [],
-      usuarios: Array.isArray(v.usuarios) ? v.usuarios.filter((u) => NOME_USUARIO_RE.test(String(u?.nome))).map((u): CgUsuario => ({ ...u, semana: lerSemana(u.semana), regra: lerRegra(u.regra), contasSuas: contagem(u.contasSuas), contasValidas: contagem(u.contasValidas) })) : [],
+      usuarios: Array.isArray(v.usuarios) ? v.usuarios.filter((u) => NOME_USUARIO_RE.test(String(u?.nome))).map((u): CgUsuario => ({ ...u, semana: lerSemana(u.semana), regra: lerRegra(u.regra), contasSuas: contagem(u.contasSuas), contasValidas: contagem(u.contasValidas), tiraPelaConta: u.tiraPelaConta === true, tiraPeloAdmin: u.tiraPeloAdmin === true })) : [],
       medindo: v.medindo === true, pesoSemana: numero(v.pesoSemana),
-      contasDeUsuarios: v.contasDeUsuarios === true, contribuicao: v.contribuicao === true, exigirConta: v.exigirConta === true,
+      contasDeUsuarios: v.contasDeUsuarios === true, contribuicao: v.contribuicao === true, exigirConta: v.exigirConta === true, marcaQuemTira: v.marcaQuemTira === true,
     };
   } catch { return null; }
 }
