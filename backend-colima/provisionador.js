@@ -337,6 +337,11 @@ function usoAEnviar(doc, enviado, hoje) {
   }
   return { pacotes, carimbos };
 }
+/**
+ * O teto de contas num envio: o mesmo do rodízio do root (`maxContas: 40`, em claude-global.js), então a lista nunca
+ * passa dele. O corte existe só para um registro fora da régua não fazer a conta-api recusar o envio inteiro.
+ */
+const USO_CONTAS_POR_ENVIO = 40;
 /** Um e-mail que cabe numa linha da tela; o que não tem essa forma não sai da máquina. */
 const EMAIL_DA_CONTA_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
 /**
@@ -345,8 +350,6 @@ const EMAIL_DA_CONTA_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
  * admin, que administra o rodízio (decisão do dono em 16 dez 2026; antes não saía da máquina). O rótulo segue sem
  * e-mail: é texto livre. null se não deu para ler.
  */
-/** O teto de contas num envio (o do rodízio do root); a conta-api recusa lista maior. */
-const USO_CONTAS_POR_ENVIO = 40;
 function contasDoRoot(listar) {
   try {
     const l = listar();
