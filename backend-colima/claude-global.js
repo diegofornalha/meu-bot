@@ -20,7 +20,7 @@
  *   passa a atender todos; com `exigirConta`, quem precisa de conta e não tem uma válida não conversa (regras em
  *   claude-global-contas.js; quem precisa vem do provisionador, em exigencia.json).
  *
- * Arquivos (root, 700/600): /etc/meu-bot/claude-global/config.json ({porta, contribuicao, exigirConta}), chaves/<usuario> (a chave de cada um),
+ * Arquivos (root, 700/600): /etc/meu-bot/claude-global/config.json ({porta, contribuicao, exigirConta, tiramContas}), chaves/<usuario> (a chave de cada um),
  * uso.json (chamadas por usuário), uso-diario.json (tokens e peso por dia, usuário, conta do root e modelo; só
  * quantidades, nunca conteúdo: ver claude-global-uso.js). Sem dependências npm.
  */
@@ -340,7 +340,7 @@ const ESTADOS_DO_RODIZIO = new Set(['ok', 'aviso', 'esgotada', 'bloqueada', 'des
  * O que o usuário pode saber das contas do root que respondem por ele: o número fixo ("Conta 1"), o estado e os
  * percentuais da sessão e da semana, qual delas o atendeu por último e se foi ele quem a pôs no rodízio (`sua`). Nunca
  * o e-mail, o id, o dono, nem o rótulo que o admin escreveu (pode ter nome ou e-mail). Conta desligada do rodízio não aparece, e o número das outras não muda.
- * Com `tira` (o usuário é o super admin, `podeTirar`), cada conta que ele pode tirar vem marcada (`tira: true`): todas
+ * Com `tira` (o usuário é o super admin ou alguém que o admin marcou na máquina, `podeTirar`), cada conta que ele pode tirar vem marcada (`tira: true`): todas
  * as de número fixo, menos a do login do root. É pela marca que o app dele mostra o "Remover".
  */
 function rodizioPara(usuario, cs = contas, tira = false) {
@@ -428,7 +428,7 @@ function servir(porta, dep = {}) {
       let corpo;
       try {
         const s = contasDeUsuarios.situacaoDe(usuario, cs.listar().contas, cfg(), exg());
-        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs, contasDeUsuarios.podeTirar(usuario, exg())), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte });
+        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs, contasDeUsuarios.podeTirar(usuario, exg(), cfg())), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte });
       } catch (e) { log(`${usuario}: rodízio: ${e.message}`); return erro(res, 500, 'api_error', 'o Claude Code Global não conseguiu ler as contas'); }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(corpo);
@@ -453,12 +453,12 @@ function servir(porta, dep = {}) {
       });
       return undefined;
     }
-    // O super admin tira uma conta do rodízio pelo número dela (claude-global-contas.js: quem pode é o exigencia.json).
+    // O super admin tira uma conta do rodízio pelo número dela (claude-global-contas.js: quem pode é o exigencia.json ou a marca do admin no config.json).
     const tirar = req.method === 'DELETE' ? contasDeUsuarios.ROTA_TIRAR_RE.exec(String(req.url)) : null;
     if (tirar !== null) {
       req.resume();
       let r;
-      try { r = contasDeUsuarios.tirar({ usuario, n: Number(tirar[1]), cs, exigencia: exg() }); }
+      try { r = contasDeUsuarios.tirar({ usuario, n: Number(tirar[1]), cs, exigencia: exg(), config: cfg() }); }
       catch (e) { log(`${usuario}: tirar a Conta ${tirar[1]} do rodízio: ${e.message}`); r = { status: 500, corpo: { erro: { codigo: 'erro', mensagem: 'o Claude Code Global não conseguiu tirar a conta' } } }; }
       if (r.status === 200) {
         // Quem vinha sendo atendido por ela passa a ser atendido por outra na próxima mensagem.

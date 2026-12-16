@@ -58,8 +58,12 @@ test("lerPerfil: de quem é a conta e se o plano é pago; conta sem identidade n
 });
 
 test("interruptores e exigência: só `true` liga; entrada fora do formato cai fora", () => {
-  assert.deepEqual(cu.lerConfig(null), { contribuicao: false, exigirConta: false });
-  assert.deepEqual(cu.lerConfig({ porta: 18780, contribuicao: true, exigirConta: "sim" }), { contribuicao: true, exigirConta: false });
+  assert.deepEqual(cu.lerConfig(null), { contribuicao: false, exigirConta: false, tiramContas: [] });
+  assert.deepEqual(cu.lerConfig({ porta: 18780, contribuicao: true, exigirConta: "sim" }), { contribuicao: true, exigirConta: false, tiramContas: [] });
+  // Quem o admin marcou na máquina para tirar contas pelo app: só nomes de usuário, sem repetir, até o teto.
+  assert.deepEqual(cu.lerConfig({ tiramContas: ["box-compartilhado", "Nome Ruim", "box-compartilhado", 7, null, "box-1", "../etc"] }).tiramContas, ["box-compartilhado", "box-1"]);
+  assert.deepEqual(cu.lerConfig({ tiramContas: "box-1" }).tiramContas, [], "só lista vale");
+  assert.equal(cu.lerConfig({ tiramContas: Array.from({ length: 40 }, (_, i) => `box-${i}`) }).tiramContas.length, cu.MAX_TIRAM_CONTAS);
   const e = cu.lerExigencia({ usuarios: { "box-c3": { exige: true }, "box-c1": { exige: false, cortesiaAte: "2026-12-18" }, "Nome Ruim": { exige: true }, "box-c9": "sim", "box-c5": { exige: 1, cortesiaAte: "amanhã" } } });
   assert.deepEqual([...e.keys()].sort(), ["box-c1", "box-c3", "box-c5"]);
   assert.deepEqual(e.get("box-c1"), { exige: false, cortesiaAte: "2026-12-18" });
@@ -218,6 +222,23 @@ test("entrega: a renovação falha e a conta nova não fica reservada; a de quem
     assert.deepEqual([r.status, r.corpo.erro.codigo], [422, "login"]);
     assert.equal(JSON.parse(readFileSync(path.join(conta.home, ".credentials.json"), "utf8")).claudeAiOauth.refreshToken, `${TOKEN("A")}-novo`, "o login que já estava lá não é trocado por um que não renovou");
   } finally { a.fim(); }
+});
+
+test("tirar do rodízio: quem o admin marcou na máquina (box feita à mão) tira como o super admin; os demais continuam recusados", () => {
+  const exigencia = cu.lerExigencia({ usuarios: { "box-c3": { exige: true }, "box-c4": { exige: false, tiraContas: true } } });
+  const config = cu.lerConfig({ contribuicao: true, tiramContas: ["box-compartilhado"] });
+  assert.deepEqual(["box-compartilhado", "box-c4", "box-c3", "box-1", "root"].map((u) => cu.podeTirar(u, exigencia, config)), [true, true, false, false, false]);
+  // Sem a lista (app de antes chamando com dois argumentos, ou config sem a marca), só a marca da conta vale.
+  assert.equal(cu.podeTirar("box-compartilhado", exigencia), false);
+  assert.equal(cu.podeTirar("box-compartilhado", exigencia, cu.lerConfig({ contribuicao: true })), false);
+  assert.equal(cu.podeTirar("box-compartilhado", exigencia, { tiramContas: "box-compartilhado" }), false, "só lista vale");
+  const contas = [{ id: "padrao", numero: 1, ativa: true }, { id: "c-aaaaaaaa", numero: 3, ativa: true, dono: "box-c3" }];
+  const cs = { listar: () => ({ contas: [...contas] }), remover: (id) => { const i = contas.findIndex((c) => c.id === id); if (i < 0) return false; contas.splice(i, 1); return true; } };
+  assert.equal(cu.tirar({ usuario: "box-c3", n: 3, cs, exigencia, config }).status, 403, "o dono da conta, sem marca, não tira");
+  assert.equal(cu.tirar({ usuario: "box-compartilhado", n: 3, cs, exigencia }).status, 403, "sem o config, a box feita à mão não tira");
+  assert.equal(cu.tirar({ usuario: "box-compartilhado", n: 1, cs, exigencia, config }).corpo.erro.codigo, "fixa", "a do login do root continua sem sair");
+  assert.deepEqual(cu.tirar({ usuario: "box-compartilhado", n: 3, cs, exigencia, config }), { status: 200, corpo: { n: 3 }, id: "c-aaaaaaaa", dono: "box-c3" });
+  assert.deepEqual(contas.map((c) => c.id), ["padrao"]);
 });
 
 test("tirar do rodízio: só quem a conta-api marcou (o super admin), pelo número da tela; a do login do root não sai", () => {

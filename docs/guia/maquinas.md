@@ -470,6 +470,15 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     falam com a mesma máquina, então o super admin de qualquer um dos dois ambientes tira), o provisionador
     reinstalado (`scripts/provisionador-instalar.mjs`), o intermediário atualizado (aba "Claude Code Global") e o
     backend do usuário na 1.18.20.
+  - Box feita à mão (16 dez): a marca da conta só chega às boxes que o provisionador criou (as do `boxes.json` dele).
+    A `box-compartilhado`, criada à mão, não está em registro nenhum, e o super admin que entra por ela não via o
+    "Remover". Para ela o admin marca o usuário na própria máquina: aba "Claude Code Global" › Claude Code
+    Compartilhado › "Quem remove contas do rodízio pelo app" (`cgTiraContasSh`, em `claude-global-core.ts`; auditoria
+    `maquina.claude-global-tira-contas`). A marca é a lista `tiramContas` do `config.json` do intermediário (até 16
+    nomes; relida sem reiniciar), e `podeTirar` aceita quem está nela ou quem a conta marcou. Marcar exige o global
+    ligado para o usuário e o intermediário que conhece a lista (o de antes a ignoraria: o script recusa). No app o
+    botão continua só para conta de super admin (`tiraContaDoRodizio`); na máquina, quem está na lista tira mesmo
+    chamando a rota à mão: é o root que decide quem entra nela.
   - O global de cada box: a cada volta (1 min) o provisionador confere que toda box ativa do registro dele tem a
     chave do global nos dois lados (`cgConferirSh`) e religa só a que ficou sem. Numa box de cliente, desligar o
     global pela aba do admin não dura um minuto: quem deve sair sai pela suspensão do acesso.

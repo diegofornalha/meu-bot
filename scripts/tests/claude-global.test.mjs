@@ -516,15 +516,15 @@ test("interruptores: o arquivo é relido quando muda, sem reiniciar o serviço; 
   try {
     const arq = path.join(dir, "config.json");
     const ler = relay.arquivoVivo(arq, contasDeUsuarios.lerConfig);
-    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false });
+    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false, tiramContas: [] });
     writeFileSync(arq, JSON.stringify({ porta: 18780, contribuicao: true }));
-    assert.deepEqual(ler(), { contribuicao: true, exigirConta: false });
-    writeFileSync(arq, JSON.stringify({ porta: 18780, contribuicao: true, exigirConta: true, mais: 1 }));
-    assert.deepEqual(ler(), { contribuicao: true, exigirConta: true });
+    assert.deepEqual(ler(), { contribuicao: true, exigirConta: false, tiramContas: [] });
+    writeFileSync(arq, JSON.stringify({ porta: 18780, contribuicao: true, exigirConta: true, mais: 1, tiramContas: ["box-compartilhado"] }));
+    assert.deepEqual(ler(), { contribuicao: true, exigirConta: true, tiramContas: ["box-compartilhado"] }, "a marca de quem tira contas também vale na hora");
     writeFileSync(arq, "{quebrado");
-    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false });
+    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false, tiramContas: [] });
     rmSync(arq);
-    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false });
+    assert.deepEqual(ler(), { contribuicao: false, exigirConta: false, tiramContas: [] });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -579,6 +579,63 @@ test("interruptores: grava só os dois, mantém a porta, recusa exigir sem aceit
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("quem tira contas: marca e desmarca um usuário no config.json, sem mexer no resto; recusa intermediário de antes e usuário fora do global", () => {
+  for (const ruim of ["", "Nome Ruim", "x;rm -rf /", "../etc"]) assert.throws(() => core.cgTiraContasSh(ruim, true), /nome de usuário inválido/);
+  assert.throws(() => core.cgTiraContasSh("box-1", "sim"), /ligada ou desligada/);
+  const sh = core.cgTiraContasSh("box-compartilhado", true);
+  assert.match(sh, /^\[ "\$\(id -u\)" = 0 \] \|\| \{ echo "NAOROOT"; exit 0; \}/);
+  assert.doesNotMatch(sh.slice(sh.indexOf("python3 -c '") + 12, sh.lastIndexOf("'")), /'/, "aspas simples dentro do trecho quebrariam o shell");
+  const dir = mkdtempSync(path.join(tmpdir(), "cg-tira-"));
+  try {
+    const opt = path.join(dir, "opt"), etc = path.join(dir, "etc"); mkdirSync(opt); mkdirSync(path.join(etc, "chaves"), { recursive: true });
+    const rodar = (nome, ligado) => execFileSync("bash", ["-c", core.cgTiraContasSh(nome, ligado).split("\n").slice(1).join("\n").replaceAll("/opt/meu-bot-claude-global", opt).replaceAll("/etc/meu-bot/claude-global", etc)], { encoding: "utf8" }).trim();
+    const cfg = () => JSON.parse(readFileSync(path.join(etc, "config.json"), "utf8"));
+    writeFileSync(path.join(opt, "claude-global-contas.js"), "// de antes: só tiraContas");
+    assert.match(rodar("box-compartilhado", true), /^ERRO=o intermediário desta máquina é de antes desta marca/);
+    // O intermediário deste repositório é o que o script aceita.
+    writeFileSync(path.join(opt, "claude-global-contas.js"), readFileSync(new URL("../../backend-colima/claude-global-contas.js", import.meta.url), "utf8"));
+    assert.match(rodar("box-compartilhado", true), /^ERRO=o Claude Code Global ainda não está instalado/);
+    writeFileSync(path.join(etc, "config.json"), JSON.stringify({ porta: 18780, contribuicao: true, exigirConta: true }));
+    assert.match(rodar("box-compartilhado", true), /^ERRO=ligue antes o global para box-compartilhado/);
+    assert.deepEqual(cfg(), { porta: 18780, contribuicao: true, exigirConta: true }, "recusado, o arquivo fica como estava");
+    for (const n of ["box-compartilhado", "box-1"]) writeFileSync(path.join(etc, "chaves", n), "k");
+    assert.equal(rodar("box-compartilhado", true), "TIRAM=ok");
+    assert.deepEqual(cfg(), { porta: 18780, contribuicao: true, exigirConta: true, tiramContas: ["box-compartilhado"] });
+    assert.equal(statSync(path.join(etc, "config.json")).mode & 0o777, 0o600);
+    assert.equal(rodar("box-compartilhado", true), "TIRAM=ok", "marcar de novo não repete");
+    assert.equal(rodar("box-1", true), "TIRAM=ok");
+    assert.deepEqual(cfg().tiramContas, ["box-1", "box-compartilhado"]);
+    // O intermediário lê a mesma lista que o script grava.
+    assert.deepEqual(contasDeUsuarios.lerConfig(cfg()).tiramContas, ["box-1", "box-compartilhado"]);
+    // Desmarcar não exige o global ligado (o usuário pode já ter saído dele); o último a sair leva o campo junto.
+    rmSync(path.join(etc, "chaves", "box-1"));
+    assert.equal(rodar("box-1", false), "TIRAM=ok");
+    assert.deepEqual(cfg().tiramContas, ["box-compartilhado"]);
+    assert.equal(rodar("box-compartilhado", false), "TIRAM=ok");
+    assert.deepEqual(cfg(), { porta: 18780, contribuicao: true, exigirConta: true });
+    // Lista estragada à mão: o que não é nome de usuário sai na próxima gravação; o teto vale.
+    writeFileSync(path.join(etc, "config.json"), JSON.stringify({ porta: 18780, tiramContas: ["Nome Ruim", 7, "box-9"] }));
+    assert.equal(rodar("box-compartilhado", true), "TIRAM=ok");
+    assert.deepEqual(cfg().tiramContas, ["box-9", "box-compartilhado"]);
+    writeFileSync(path.join(etc, "config.json"), JSON.stringify({ porta: 18780, tiramContas: Array.from({ length: core.CG_MAX_TIRAM_CONTAS }, (_, i) => `box-${i}`) }));
+    assert.match(rodar("box-compartilhado", true), /^ERRO=já são 16 usuários marcados/);
+    assert.equal(core.CG_MAX_TIRAM_CONTAS, contasDeUsuarios.MAX_TIRAM_CONTAS, "o teto do admin é o do intermediário");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("estado e tela: quem tira pela conta, quem o admin marcou e quem ainda dá para marcar", async () => {
+  const e = core.lerEstado(`ESTADO=${JSON.stringify({ instalado: true, contasDeUsuarios: true, marcaQuemTira: true, usuarios: [
+    { nome: "box-c4", ligado: true, tiraPelaConta: true }, { nome: "box-compartilhado", ligado: true, tiraPeloAdmin: true }, { nome: "box-c3", ligado: true, tiraPelaConta: "sim", tiraPeloAdmin: 1 },
+    { nome: "box-2", ligado: false }, { nome: "box-1", ligado: true }] })}`);
+  assert.equal(e.marcaQuemTira, true);
+  assert.deepEqual(e.usuarios.map((u) => [u.nome, u.tiraPelaConta, u.tiraPeloAdmin]), [["box-c4", true, false], ["box-compartilhado", false, true], ["box-c3", false, false], ["box-2", false, false], ["box-1", false, false]], "só `true` vale");
+  assert.equal(core.lerEstado(`ESTADO=${JSON.stringify({ instalado: true, usuarios: [] })}`).marcaQuemTira, false, "intermediário de antes");
+  assert.match(core.CG_ESTADO_SH, /"tiraPeloAdmin": p\.pw_name in tiram/); assert.match(core.CG_ESTADO_SH, /"marcaQuemTira": marca/);
+  const v = await import("../../dist/renderer/lib/cg-uso-view.js");
+  assert.deepEqual(v.quemTiraContas(e), { marcados: [{ nome: "box-c4", origem: "conta" }, { nome: "box-compartilhado", origem: "admin" }], candidatos: ["box-1", "box-c3"] }, "fora do global não é candidato");
+  assert.deepEqual(v.quemTiraContas({ usuarios: [] }), { marcados: [], candidatos: [] });
+});
+
 test("coluna Conta própria: em dia, em cortesia até a data, sem conta (barrado ou exigência desligada), sem regra", async () => {
   const v = await import("../../dist/renderer/lib/cg-uso-view.js");
   const NOW = 1_800_000_000_000;
@@ -629,5 +686,18 @@ test("super admin tira uma conta do rodízio pela rota; os demais são recusados
     assert.deepEqual((await m.rodizio("box-1")).contas.map((c) => c.rotulo), ["Conta 1"]);
     assert.equal((await m.rodizio("box-c3")).suas, 0);
     assert.equal((await (await tirar("box-1", 2)).json()).erro.codigo, "conta", "de novo: já saiu");
+  } finally { relay.ultimaContaDe.clear(); m.fim(); }
+});
+
+test("quem o admin marcou na máquina tira pela rota, mesmo sem regra da conta; a lista dele traz a marca", async () => {
+  const m = await intermediario({ config: { contribuicao: true, tiramContas: ["box-1"] }, exigencia: { "box-c3": { exige: true } } });
+  try {
+    assert.equal((await m.entregar("box-c3")).status, 200);
+    assert.deepEqual((await m.rodizio("box-1")).contas.map((c) => [c.rotulo, c.tira === true]), [["Conta 1", false], ["Conta 2", true]]);
+    assert.doesNotMatch(JSON.stringify(await m.rodizio("box-c3")), /tira/);
+    assert.equal((await m.pedir("box-c3", "/meu-bot/rodizio/contas/2", { method: "DELETE" })).status, 403);
+    const ok = await m.pedir("box-1", "/meu-bot/rodizio/contas/2", { method: "DELETE" });
+    assert.equal(ok.status, 200); assert.deepEqual(await ok.json(), { n: 2 });
+    assert.deepEqual((await m.rodizio("box-1")).contas.map((c) => c.rotulo), ["Conta 1"]);
   } finally { relay.ultimaContaDe.clear(); m.fim(); }
 });

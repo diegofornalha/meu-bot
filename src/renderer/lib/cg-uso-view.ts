@@ -78,3 +78,16 @@ export function contaPropriaTexto(u: Pick<CgUsuario, "regra" | "contasSuas" | "c
   const base = Number.isFinite(ate) && ate > nowMs ? `cortesia até ${new Date(ate).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}` : "dispensado";
   return { text: tem !== null ? `${base} · ${tem}` : base, tone: "muted" };
 }
+
+/**
+ * Quem tira contas do rodízio pelo app nesta máquina: os que a conta marcou (a box do super admin, pelo provisionador;
+ * o admin não muda daqui), os que o admin marcou na máquina (podem ser desmarcados) e quem ainda dá para marcar
+ * (usuário no global, sem nenhuma das duas marcas). Em ordem de nome.
+ */
+export function quemTiraContas(e: Pick<CgEstado, "usuarios">): { marcados: { nome: string; origem: "conta" | "admin" }[]; candidatos: string[] } {
+  const us = [...e.usuarios].sort((a, b) => a.nome.localeCompare(b.nome));
+  return {
+    marcados: us.filter((u) => u.tiraPelaConta === true || u.tiraPeloAdmin === true).map((u) => ({ nome: u.nome, origem: u.tiraPeloAdmin === true ? "admin" as const : "conta" as const })),
+    candidatos: us.filter((u) => u.ligado && u.tiraPelaConta !== true && u.tiraPeloAdmin !== true).map((u) => u.nome),
+  };
+}

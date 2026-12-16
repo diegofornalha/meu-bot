@@ -60,10 +60,18 @@ function lerPerfil(j) {
   return { uuid: conta.uuid.toLowerCase(), email, plano, pago, organizacao: org !== null && typeof org.uuid === 'string' && UUID_RE.test(org.uuid) ? org.uuid.toLowerCase() : null };
 }
 
-/** Os dois interruptores da máquina (config.json do intermediário). Só `true` liga. */
+/** Quantos usuários o admin pode marcar, na máquina, para tirar contas do rodízio pelo app. */
+const MAX_TIRAM_CONTAS = 16;
+/**
+ * O config.json do intermediário: os dois interruptores da máquina (só `true` liga) e `tiramContas`, os usuários
+ * desta máquina que o admin (root) marcou para tirar contas do rodízio pelo app. É para a box que o provisionador não
+ * criou (a do dono, feita à mão): a conta-api não a conhece, então a marca do super admin nunca chega a ela pelo
+ * exigencia.json. Nome fora do formato cai fora.
+ */
 function lerConfig(j) {
   const o = j && typeof j === 'object' ? j : {};
-  return { contribuicao: o.contribuicao === true, exigirConta: o.exigirConta === true };
+  const tiram = Array.isArray(o.tiramContas) ? [...new Set(o.tiramContas.filter((n) => typeof n === 'string' && USUARIO_RE.test(n)))].slice(0, MAX_TIRAM_CONTAS) : [];
+  return { contribuicao: o.contribuicao === true, exigirConta: o.exigirConta === true, tiramContas: tiram };
 }
 
 /**
@@ -166,8 +174,15 @@ async function receber({ usuario, corpo, cs, config, dep }) {
  */
 const numeradas = (contas) => (Array.isArray(contas) ? contas : []).filter((c) => c && !c.global).map((c, i) => { const fixo = Number.isInteger(c.numero) && c.numero >= 1; return { c, n: fixo ? c.numero : i + 1, fixo }; });
 
-/** Este usuário tira contas do rodízio? Só quem a conta-api marcou em exigencia.json: o super admin. */
-const podeTirar = (usuario, exigencia) => { const r = exigencia.get(usuario); return !!r && r.tiraContas === true; };
+/**
+ * Este usuário tira contas do rodízio? Quem a conta-api marcou em exigencia.json (a box do super admin) ou quem o
+ * admin marcou na própria máquina (`tiramContas` do config.json, para a box feita à mão).
+ */
+const podeTirar = (usuario, exigencia, config) => {
+  const r = exigencia.get(usuario);
+  if (!!r && r.tiraContas === true) return true;
+  return !!config && Array.isArray(config.tiramContas) && config.tiramContas.includes(usuario);
+};
 
 /** A conta do login do root: não sai por aqui (o registro também recusa); o admin troca o login dela no meu-bot-admin. */
 const contaFixa = (c) => !!c && c.id === 'padrao';
@@ -176,12 +191,12 @@ const saiPeloApp = (x) => !!x && x.fixo === true && !contaFixa(x.c);
 
 /**
  * O super admin tira do rodízio a conta de número `n`. Quem decide se ele pode é o exigencia.json (o que a conta-api
- * disse), nunca o que o app dele afirma. Sai a conta inteira (o login guardado e o lugar no registro): se era de um
+ * disse) ou a marca do admin no config.json, nunca o que o app dele afirma. Sai a conta inteira (o login guardado e o lugar no registro): se era de um
  * participante, ele entra de novo com ela para voltar. Devolve {status, corpo} e, quando saiu, o `id` e o `dono`
  * para o log; nunca lança.
  */
-function tirar({ usuario, n, cs, exigencia }) {
-  if (!podeTirar(usuario, exigencia)) return recusa(403, 'so_super', 'só um super admin tira uma conta do rodízio desta máquina');
+function tirar({ usuario, n, cs, exigencia, config }) {
+  if (!podeTirar(usuario, exigencia, config)) return recusa(403, 'so_super', 'só um super admin tira uma conta do rodízio desta máquina');
   if (!Number.isInteger(n) || n < 1) return recusa(400, 'conta', 'conta inválida');
   let achada;
   try { achada = numeradas(cs.listar().contas).find((x) => x.n === n) || null; }
@@ -194,4 +209,4 @@ function tirar({ usuario, n, cs, exigencia }) {
   return { ...resposta(200, { n }), id: achada.c.id, dono: typeof achada.c.dono === 'string' ? achada.c.dono : null };
 }
 
-module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, MAX_POR_USUARIO, PLANOS_PAGOS, MSG_SEM_CONTA, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };
+module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, MAX_POR_USUARIO, MAX_TIRAM_CONTAS, PLANOS_PAGOS, MSG_SEM_CONTA, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };

@@ -690,6 +690,8 @@ export interface MeuBotAdminApi {
   adminClaudeGlobalLimiares(t: { sessao?: number; semanal?: number }): Promise<CgEstado>;
   /** Os interruptores do Claude Code Compartilhado na máquina: aceitar contas de usuários no rodízio e exigir a de cada participante. */
   adminClaudeGlobalInterruptores(t: { contribuicao?: boolean; exigirConta?: boolean }): Promise<CgEstado>;
+  /** Marca (ou desmarca) um usuário desta máquina para tirar contas do rodízio pelo app (a box feita à mão do dono). */
+  adminClaudeGlobalTiraContas(nome: string, ligado: boolean): Promise<CgEstado>;
   /** Link Público Global: estado (instalação, login do root na Cloudflare, túnel, usuários). */
   adminLinkPublico(): Promise<LpEstado>;
   /** Instala nginx e cloudflared com o domínio dos links (idempotente). */

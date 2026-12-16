@@ -6,7 +6,7 @@
  */
 import { spawn } from "node:child_process";
 import type { CgEstado } from "../../shared/ipc";
-import { CG_CONTA_NOVA_SH, CG_ESTADO_SH, cgContaEditarSh, cgContaRemoverSh, cgInterruptoresSh, cgLimiaresSh, cgContaUsarAgoraSh, cgDesligarSh, cgLigarSh, lerEstado } from "./claude-global-core";
+import { CG_CONTA_NOVA_SH, CG_ESTADO_SH, cgContaEditarSh, cgContaRemoverSh, cgInterruptoresSh, cgLimiaresSh, cgTiraContasSh, cgContaUsarAgoraSh, cgDesligarSh, cgLigarSh, lerEstado } from "./claude-global-core";
 import { NOME_USUARIO_RE } from "./usuarios-core";
 import { installClaudeGlobal } from "../maquina/hostProbe";
 import { runSsh } from "../whatsapp/whatsapp";
@@ -90,6 +90,19 @@ export async function interruptoresClaudeGlobal(host: string, t: unknown): Promi
   if (erro !== null) throw new Error(erro[1]!);
   if (!/^INTERRUPTORES=ok$/m.test(r.stdout)) throw new Error(`não consegui gravar: ${ultimaLinha(r.stderr) || ultimaLinha(r.stdout) || "sem resposta"}`);
   void registrar(host, "maquina.claude-global-compartilhado", [typeof p.contribuicao === "boolean" ? `contas de usuários: ${p.contribuicao ? "aceita" : "não aceita"}` : "", typeof p.exigirConta === "boolean" ? `conta própria: ${p.exigirConta ? "exigida" : "não exigida"}` : ""].filter((x) => x !== "").join(" · "));
+  return estadoClaudeGlobal(host);
+}
+
+/** Marca (ou desmarca) um usuário desta máquina para tirar contas do rodízio pelo app (vale na hora, sem reiniciar). */
+export async function tiraContasClaudeGlobal(host: string, nome: unknown, ligado: unknown): Promise<CgEstado> {
+  if (typeof nome !== "string" || !NOME_USUARIO_RE.test(nome)) throw new Error("nome de usuário inválido");
+  const r = await runSsh(host, `${cgTiraContasSh(nome, ligado)}\n`, 30_000);
+  if (/^NAOROOT$/m.test(r.stdout)) throw new Error("o Claude Code Global é do root: abra o admin pela conta root desta máquina");
+  const erro = /^ERRO=(.*)$/m.exec(r.stdout);
+  if (erro !== null) throw new Error(erro[1]!);
+  if (!/^TIRAM=ok$/m.test(r.stdout)) throw new Error(`não consegui gravar: ${ultimaLinha(r.stderr) || ultimaLinha(r.stdout) || "sem resposta"}`);
+  log(`[claude-global] ${host}: ${nome} ${ligado === true ? "passa a tirar" : "deixa de tirar"} contas do rodízio pelo app`);
+  void registrar(host, "maquina.claude-global-tira-contas", `${nome}: ${ligado === true ? "tira contas do rodízio pelo app" : "não tira mais"}`);
   return estadoClaudeGlobal(host);
 }
 

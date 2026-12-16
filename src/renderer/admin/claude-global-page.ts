@@ -10,14 +10,14 @@ import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { contaPropriaTexto, legendaDoUso, linhasDeUso } from "../lib/cg-uso-view.js";
+import { contaPropriaTexto, legendaDoUso, linhasDeUso, quemTiraContas } from "../lib/cg-uso-view.js";
 
 export interface ClaudeGlobalPageDeps {
   who: string;
   panelsEl: HTMLElement;
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
-  api: Pick<MeuBotApi, "adminClaudeGlobal" | "adminClaudeGlobalInstalar" | "adminClaudeGlobalEntrar" | "adminClaudeGlobalContaNova" | "adminClaudeGlobalContaRemover" | "adminClaudeGlobalContaUsar" | "adminClaudeGlobalUsuario" | "adminClaudeGlobalLimiares" | "adminClaudeGlobalInterruptores" | "adminClaudeGlobalContaEditar" | "on">;
+  api: Pick<MeuBotApi, "adminClaudeGlobal" | "adminClaudeGlobalInstalar" | "adminClaudeGlobalEntrar" | "adminClaudeGlobalContaNova" | "adminClaudeGlobalContaRemover" | "adminClaudeGlobalContaUsar" | "adminClaudeGlobalUsuario" | "adminClaudeGlobalLimiares" | "adminClaudeGlobalInterruptores" | "adminClaudeGlobalTiraContas" | "adminClaudeGlobalContaEditar" | "on">;
 }
 
 const quando = (s: number | null): string => (s === null ? "nunca" : new Date(s * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
@@ -171,6 +171,34 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
         const aceita = e.contribuicao === true, exige = e.exigirConta === true;
         interruptor("Contas dos participantes no rodízio", aceita, "contribuicao", "Ligado, a conta que um participante entrar pelo app vai para o rodízio de todos. Vale conta com plano pago (Pro, Max ou Team), até 3 por participante.", aceita && exige ? "Desligue antes a exigência da conta própria" : null);
         interruptor("Exigir a conta de cada participante", exige, "exigirConta", "Ligado, quem paga o módulo só conversa com uma conta própria válida no rodízio; quem está em cortesia continua sem precisar, até o prazo dela. Ligue só depois de os participantes estarem na versão do app que mostra o login da conta.", !aceita && !exige ? "Ligue antes as contas dos participantes no rodízio" : null);
+
+        // Quem tira contas do rodízio pelo app: o super admin (a conta manda a marca para a box que o provisionador
+        // criou) e quem o admin marcar aqui, para a box feita à mão.
+        comp.append(el("strong", "", "Quem remove contas do rodízio pelo app"));
+        comp.append(el("p", "hint", "O super admin vê o botão \"Remover\" na lista do rodízio do app dele. A marca chega sozinha à box que o módulo criou; para uma box criada à mão, marque o usuário aqui. No app, o botão só aparece para conta de super admin."));
+        if (e.marcaQuemTira !== true) comp.append(el("p", "hint", "O intermediário desta máquina é de antes desta marca. Atualize-o (acima) para poder marcar; a atualização corta as conversas em andamento de todos."));
+        else {
+          const q = quemTiraContas(e);
+          if (q.marcados.length === 0) comp.append(el("p", "hint", "Ninguém marcado nesta máquina."));
+          for (const m of q.marcados) {
+            const linha = el("div", "admin-actions");
+            linha.append(el("span", "audio-ok", m.origem === "admin" ? `${m.nome}: marcado aqui` : `${m.nome}: super admin pela conta`));
+            if (m.origem === "admin") {
+              const b = botao("Desmarcar", `tira:${m.nome}`);
+              b.addEventListener("click", () => { void rodar(`tira:${m.nome}`, () => deps.api.adminClaudeGlobalTiraContas(m.nome, false), `✓ ${m.nome} não remove mais contas do rodízio pelo app. Vale na hora.`); });
+              linha.append(b);
+            }
+            comp.append(linha);
+          }
+          if (q.candidatos.length > 0) {
+            const linha = el("div", "admin-actions");
+            const sel = el("select", "") as HTMLSelectElement; sel.disabled = ocupado !== null; sel.title = "Usuário desta máquina que passa a remover contas do rodízio pelo app";
+            for (const n of q.candidatos) { const o = el("option", "", n) as HTMLOptionElement; o.value = n; sel.append(o); }
+            const b = botao("Marcar", "tira:novo", true);
+            b.addEventListener("click", () => { const n = sel.value; if (n !== "") void rodar("tira:novo", () => deps.api.adminClaudeGlobalTiraContas(n, true), `✓ ${n} passa a remover contas do rodízio pelo app. Vale na hora, sem reiniciar.`); });
+            linha.append(sel, b); comp.append(linha);
+          }
+        }
       }
       panel.append(comp);
 
