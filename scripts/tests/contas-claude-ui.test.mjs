@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AVISO_DO_RODIZIO, DICA_SUPER_TIRA, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
+import { AVISO_DO_RODIZIO, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, rodizioParaQuem, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
 
 const NOW = 1_800_000_000_000;
 const conta = (over = {}) => ({ id: "c-00000001", rotulo: "Conta 2", email: "b@x.y", padrao: false, home: "/h", ordem: 1, ativa: true, logada: true, uso: { sessao: { pct: 42, resets: NOW / 1000 + 4800 }, semanal: { pct: 10, resets: NOW / 1000 + 3 * 86400 + 7200 }, estado: "ok", motivo: null, ate: null, vistoEm: null }, ...over });
@@ -91,15 +91,6 @@ test("linhasDoRodizio: uma linha por conta do admin, pelo número, com o uso e o
     ["Conta 5", "", "pronta", "ok", false],
     ["Conta 6", "Sessão 1%", "pronta", "ok", false],
   ]);
-  // A linha da lateral, curta: os dois percentuais ou, quando a conta não responde, o porquê.
-  assert.deepEqual(l.map((x) => x.curta), [
-    "Conta 1: no limite · volta em 10min",
-    "Conta 2: semana 53% · sessão 32%",
-    "Conta 3: semana 91%",
-    "Conta 4: fora do rodízio",
-    "Conta 5: sem leitura ainda",
-    "Conta 6: sessão 1%",
-  ]);
   assert.doesNotMatch(JSON.stringify(l), /@|empresa/);
 });
 
@@ -116,7 +107,6 @@ const visao = (regras, extra = []) => ({ contas: [{ id: "global", rotulo: "Claud
 test("linhasDoRodizio: a conta que a própria pessoa pôs vem marcada; só `true` marca", () => {
   const l = linhasDoRodizio([{ n: 1, estado: "ok", sua: false }, { n: 3, estado: "ok", sua: true, semanal: { pct: 20, resets: null } }, { n: 4, estado: "ok", sua: "sim" }], NOW);
   assert.deepEqual(l.map((x) => [x.nome, x.sua]), [["Conta 1", false], ["Conta 3 · sua", true], ["Conta 4", false]]);
-  assert.equal(l[1].curta, "Conta 3 (sua): semana 20%");
 });
 
 test("regrasDoRodizio: lê da conta global; sem regras a tela segue como era; quem não é exigido está em dia", () => {
@@ -225,4 +215,29 @@ test("super admin tira conta do rodízio: a linha leva o número e a marca da m�
   assert.deepEqual(retiradaDaResposta(3, { status: 403, corpo: { error: { message: " só um super admin tira uma conta do rodízio desta máquina ", code: "so_super" } } }, relidas), { ok: false, codigo: "so_super", mensagem: "só um super admin tira uma conta do rodízio desta máquina", contas: relidas });
   assert.deepEqual(retiradaDaResposta(3, { status: 404, corpo: { error: { message: "conta inválida" } } }, null), { ok: false, codigo: "backend-antigo", mensagem: "o backend desta máquina ainda não sabe tirar contas do rodízio (atualize o backend no seletor)", contas: null });
   assert.deepEqual(retiradaDaResposta(3, { status: 500, corpo: { error: { message: "<b>x</b>", code: "CÓDIGO RUIM" } } }, null), { ok: false, codigo: "erro", mensagem: "a máquina respondeu 500", contas: null }, "código fora da régua: o texto que veio não vai para a tela");
+});
+
+test("rodízio no Compartilhado: a lista conta a conta e os limiares são só do super admin; o participante vê só a conta dele", () => {
+  const l = linhasDoRodizio([{ n: 1, estado: "ok" }, { n: 3, estado: "bloqueada", tira: true }, { n: 5, estado: "ok", sua: true }], NOW);
+  const sup = rodizioParaQuem(l, { compartilhado: true, superAdmin: true });
+  assert.deepEqual([sup.completo, sup.limiares, sup.tutorial.map((x) => x.n)], [true, true, [1, 3, 5]]);
+  // Participante: só a conta dele, sem limiares.
+  const comum = rodizioParaQuem(l, { compartilhado: true, superAdmin: false });
+  assert.deepEqual([comum.completo, comum.limiares, comum.tutorial.map((x) => x.n)], [false, false, [5]]);
+  assert.deepEqual(rodizioParaQuem(l.filter((x) => !x.sua), { compartilhado: true, superAdmin: false }).tutorial, [], "sem conta dele, nenhuma linha");
+  // Fora do Compartilhado a máquina é de quem a usa: nada muda, com ou sem papel na conta.
+  for (const superAdmin of [true, false]) {
+    const fora = rodizioParaQuem(l, { compartilhado: false, superAdmin });
+    assert.deepEqual([fora.completo, fora.limiares, fora.tutorial.length], [true, true, 3]);
+  }
+  assert.match(DICA_DO_PARTICIPANTE(1), /só a sua/); assert.doesNotMatch(DICA_DO_PARTICIPANTE(0), /só a sua/);
+  for (const n of [0, 1]) assert.match(DICA_DO_PARTICIPANTE(n), /administrador/);
+});
+
+test("lateral: a lista do rodízio não é mais desenhada embaixo do Claude Code (fica só no tutorial Contas)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const html = readFileSync(new URL("../../src/renderer/index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /cl-line-rodizio/);
+  assert.equal("curta" in l0(), false);
+  function l0() { return linhasDoRodizio([{ n: 1, estado: "ok" }], NOW)[0]; }
 });

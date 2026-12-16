@@ -28,7 +28,7 @@ export function usoTexto(c: ContaClaude, nowMs = Date.now()): string {
 }
 
 /** Uma conta do admin atrás do Claude Code Global, pronta para a tela: `curta` é a linha da lateral. */
-export interface LinhaDoRodizio { /** O número fixo da conta na máquina ("Conta 3"). */ n: number; nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. */ tira: boolean; curta: string }
+export interface LinhaDoRodizio { /** O número fixo da conta na máquina ("Conta 3"). */ n: number; nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. */ tira: boolean }
 const ESTADOS_DO_RODIZIO: readonly ContaClaudeEstado[] = ["ok", "aviso", "esgotada", "bloqueada", "desconhecida"];
 /**
  * As contas do rodízio do Claude Code Global, uma linha por conta: "Conta 1", o uso da sessão e da semana e o estado.
@@ -64,14 +64,9 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
     const j = (nome: string, w: { pct: number; resets: number | null } | null, comPrazo: boolean): void => { if (w !== null) partes.push(`${nome} ${w.pct}%${comPrazo && w.resets !== null && w.resets * 1000 > nowMs ? ` · ${timeUntil(w.resets, nowMs)}` : ""}`); };
     j("Sessão", sessao, true); j("Semanal", semanal, true);
     const uso = estado === "bloqueada" ? "" : partes.join(" · ");
-    // A lateral é estreita, uma linha por conta: os dois percentuais ou, quando a conta não responde, o porquê.
-    const curtas: string[] = [];
-    if (estado === "bloqueada" || estado === "esgotada") curtas.push(st.text);
-    else { if (semanal !== null) curtas.push(`semana ${semanal.pct}%`); if (sessao !== null) curtas.push(`sessão ${sessao.pct}%`); }
-    if (curtas.length === 0) curtas.push("sem leitura ainda");
     const sua = x.sua === true;
     const nome = sua ? `Conta ${n} · sua` : `Conta ${n}`;
-    out.push({ n, nome, uso, estado: st.text, tone: st.tone, atual, sua, tira: x.tira === true, curta: `Conta ${n}${sua ? " (sua)" : ""}: ${curtas.join(" · ")}` });
+    out.push({ n, nome, uso, estado: st.text, tone: st.tone, atual, sua, tira: x.tira === true });
   }
   return out;
 }
@@ -141,6 +136,21 @@ export function textoDaRetirada(r: RetiradaDoRodizio): { text: string; ok: boole
  * O que o super admin lê embaixo da lista do rodízio quando a máquina o deixa tirar contas dali; para os demais, a
  * frase de sempre (quem tira é o administrador).
  */
+/**
+ * O que cada pessoa vê do rodízio do Claude Code Global no tutorial "Contas" (decisão do dono, 16 dez 2026). No Claude
+ * Code Compartilhado, a lista conta a conta (número, percentuais, estado) e os limiares de troca são coisa de quem
+ * cuida da máquina: só o super admin os vê. O participante vê só as contas que ele mesmo pôs no rodízio (precisa saber
+ * quando a dele caiu). Fora do Compartilhado nada muda: a máquina é de quem a usa. Na lateral a lista não aparece
+ * mais, para ninguém: repetia o que o tutorial já mostra.
+ */
+export function rodizioParaQuem(linhas: LinhaDoRodizio[], p: { compartilhado: boolean; superAdmin: boolean }): { completo: boolean; tutorial: LinhaDoRodizio[]; limiares: boolean } {
+  const completo = !p.compartilhado || p.superAdmin;
+  return { completo, tutorial: completo ? linhas : linhas.filter((l) => l.sua), limiares: completo };
+}
+/** A frase embaixo do Claude Code Global para o participante do Compartilhado, que não vê as contas dos outros. */
+export const DICA_DO_PARTICIPANTE = (suas: number): string => suas > 0
+  ? "As contas de todos os participantes respondem em rodízio nesta máquina. Aqui aparece só a sua; o administrador cuida das outras."
+  : "As contas de todos os participantes respondem em rodízio nesta máquina; o administrador cuida delas.";
 export const DICA_SUPER_TIRA = "Você é super admin: «Remover» tira a conta do rodízio desta máquina. Se ela for de um participante, ele entra de novo com ela para voltar.";
 
 /**
