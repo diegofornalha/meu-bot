@@ -254,7 +254,8 @@ async function adicionarContaClaudeJa(): Promise<void> {
   if (!(await soltarLoginPendente())) return;
   let nova: string | null = null;
   await acaoContaClaude(async () => { const r = await window.meuBot.contasClaudeCriar(""); if (r !== null) nova = r.contas.find((c) => !c.logada && !c.padrao && r.atual !== c.id)?.id ?? null; return r; });
-  if (nova !== null) { openClaudeLogin(); void runClaudeLogin(nova); }
+  // Espera o login: enquanto ele roda, `adicionando` segura o botão (é o login deste botão, não um pendente de outro lugar).
+  if (nova !== null) { openClaudeLogin(); await runClaudeLogin(nova); }
 }
 // ---- Claude Code Compartilhado: a conta que a pessoa entra vai para o rodízio de todos (só o admin a tira de lá).
 /** O aviso "antes de entrar" aberto no cartão: `nova` = adicionar a minha conta; um id = pôr no rodízio a conta que já está aqui. */
