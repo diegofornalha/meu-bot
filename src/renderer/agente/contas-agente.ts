@@ -1,6 +1,6 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { type TomDoRecado, AVISO_DO_RODIZIO, DICA_SUPER_TIRA, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../lib/contas-claude.js";
+import { type TomDoRecado, AVISO_DO_RODIZIO, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, rodizioParaQuem, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
 import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../lib/pagina-unica.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
@@ -156,18 +156,12 @@ export function offerClaudeLogin(tab: Tab, text: string): void {
 const clLine = $<HTMLDivElement>("cl-line");
 const clLineText = $<HTMLSpanElement>("cl-line-text");
 const clLineBtn = $<HTMLButtonElement>("cl-line-btn");
-const clRodizio = $<HTMLDivElement>("cl-line-rodizio");
 export let clAuth: ClaudeAuthInfo | null = null;
 // As contas do Claude na máquina (rodízio ao bater o limite de uso): o backend (contas-claude.js) é o dono do registro;
-// aqui só se mostra e se manda comandos. A lateral lê daqui as contas do admin atrás do Claude Code Global.
+// aqui só se mostra e se manda comandos.
 let contasClaude: ContasClaudeView | null = null;
 
 function paintClaudeLine(): void {
-  // Embaixo da linha, no global: as contas do admin que respondem em rodízio, pelo número e com o uso de cada uma.
-  const rodizio = clAuth?.global === true ? linhasDoRodizio(contasClaude?.contas.find((c) => c.global === true)?.rodizio) : [];
-  clRodizio.hidden = rodizio.length === 0;
-  clRodizio.textContent = rodizio.map((l) => l.curta).join("\n");
-  clRodizio.title = rodizio.length === 0 ? "" : `As contas que respondem por você, em rodízio:\n${rodizio.map((l) => `${l.nome}${l.uso !== "" ? ` · ${l.uso}` : ""} · ${l.estado}`).join("\n")}`;
   if (clAuth === null) { clLine.hidden = true; return; }
   clLine.hidden = false;
   clLine.className = `wa-line cl-line ${clAuth.loggedIn ? "on" : "off"}`;
@@ -359,7 +353,9 @@ export function renderContasClaude(box: HTMLElement): void {
       head.append(el("span", "conta-claude-nome", nomeConta(c)), el("span", `conta-claude-estado ${st.tone}`, st.text));
       row.append(head);
       // As contas do admin atrás do global, pelo número: a pessoa vê quanto de cada uma já foi, nunca de quem é.
-      const rodizio = linhasDoRodizio(c.rodizio);
+      // No Compartilhado, a lista inteira é só do super admin; o participante vê só as contas que ele pôs.
+      const quem = rodizioParaQuem(linhasDoRodizio(c.rodizio), { compartilhado, superAdmin: papelDaConta() === "super" });
+      const rodizio = quem.tutorial;
       // Super admin: a máquina marca as contas que ele pode tirar do rodízio (`tira`); o botão pede as duas coisas, o
       // papel na conta e a marca da máquina. Para os demais a lista segue sem controles.
       const superTira = tiraContaDoRodizio(papelDaConta()) && rodizio.some((l) => l.tira);
@@ -374,7 +370,9 @@ export function renderContasClaude(box: HTMLElement): void {
         }
         row.append(linha);
       }
-      row.append(el("div", "hint", superTira
+      row.append(el("div", "hint", !quem.completo
+        ? DICA_DO_PARTICIPANTE(rodizio.length)
+        : superTira
         ? `Respondem por todos nesta máquina, em rodízio.${compartilhado ? " As marcadas como «sua» foram postas por você." : ""} ${DICA_SUPER_TIRA}`
         : compartilhado
         ? "Respondem por todos nesta máquina, em rodízio. As marcadas como «sua» foram postas por você; só o administrador tira uma conta do rodízio."
@@ -433,7 +431,9 @@ export function renderContasClaude(box: HTMLElement): void {
     l.append(i, "%"); return l;
   };
   limiares.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"));
-  box.append(add, limiares);
+  // No Compartilhado, os limiares de troca são só do super admin (o participante não tem o que regular aqui).
+  box.append(add);
+  if (rodizioParaQuem([], { compartilhado, superAdmin: papelDaConta() === "super" }).limiares) box.append(limiares);
   if (contasMsg !== null) box.append(el("p", classeDoRecado(contasMsg.tom), contasMsg.text));
 }
 

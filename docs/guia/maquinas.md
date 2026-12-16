@@ -421,8 +421,10 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     `claude-global.js`). O backend do usuário relê no máximo uma vez por minuto (`atualizarRodizio`, em
     `contas-claude.js`) e entrega a lista na conta `global` de `/v1/meu-bot/contas-claude` (campo `rodizio`) e o
     número de quem respondeu em `/v1/meu-bot/status` (campo `conta`).
-  - Onde aparece: embaixo da linha "Claude Code · global" da lateral, no cartão "Contas do Claude nesta máquina" e
-    na linha embaixo da conversa ("Claude Code Global · Conta 2", no lugar do e-mail).
+  - Onde aparece: no cartão "Contas do Claude nesta máquina" (tutorial "Contas") e na linha embaixo da conversa
+    ("Claude Code Global · Conta 2", no lugar do e-mail). Na lateral a lista saiu em 16 dez: repetia o cartão. No
+    Claude Code Compartilhado o cartão mostra a lista inteira e os limiares de troca só ao super admin; o
+    participante vê só as contas que ele pôs (`rodizioParaQuem`, em `src/renderer/lib/contas-claude.ts`).
   - O e-mail da conta do root não sai mais da pasta do root: "ligar o global" grava só `{url, chave}`, e o backend
     regrava sem o e-mail o arquivo que uma versão anterior deixou.
   - Para valer numa máquina: atualizar o intermediário (aba "Claude Code Global"; reinicia o serviço e corta as
