@@ -240,7 +240,43 @@ tem a sua regra.
 | **Google Ads** | Não tem staging. Toda mudança entra **pausada**, ou com a **hora anotada** no registro da conferência, para dar para ligar a mudança ao que os números fizerem depois. | Anotar no registro: o que mudou, a hora, quem. |
 | **Banco D1** | Migração no staging antes da produção. O `site-publicar.mjs` já faz nessa ordem (`migrar:staging` no deploy do staging, `migrar` no da produção); nunca rode migração à mão direto na produção. | O deploy do staging passou e os fluxos que usam a tabela nova funcionam. |
 
+## 9. Claude Code Compartilhado (app meu-bot-compartilhado-staging)
+
+Os dois jeitos de entrar no CCC (`acessoDoApp` em `src/main/conta/conta-core.ts`, `temDireito` e `regraDoRodizio` em
+`conta-api/src/acesso-core.ts`):
+
+- **Pago, pelo app:** R$ 249 por mês. A pessoa precisa pôr uma conta do Claude dela (Pro, Max ou Team) no rodízio,
+  que passa a atender todos.
+- **Cortesia, pelo console:** Editar › "Dar cortesia" › Claude Code Compartilhado. A pessoa fica dispensada da conta
+  própria até o fim do prazo.
+
+O super admin entra direto e nunca é exigido. O perfil **admin** não dá privilégio nenhum no CCC: serve para o teste
+ser de uma conta conhecida, que paga como qualquer cliente.
+
+**Antes**, na máquina `meu-box-compartilhado`:
+- a instância de staging do provisionador está no ar (`docs/guia/maquinas.md`, "Instância de staging");
+- o Claude Code Global é da versão com contas de participantes;
+- "Contas dos participantes no rodízio" está ligado (gestão › Claude Code Global).
+
+Contas: `voce+mb-staging-ccc-pago@gmail.com`, com perfil admin, e `voce+mb-staging-ccc-cortesia@gmail.com`, com a
+cortesia do app. Para não misturar com a sessão de quem confere, entre de um usuário do macOS só para o teste (o
+meu-bot-admin-mac cria um).
+
+| O que fazer | Onde | Resultado esperado |
+|---|---|---|
+| Entrar sem o add-on | app › Entrar com `…ccc-pago` | Cartão "Seu Claude Code pronto na nuvem", com **R$ 249** por mês e os itens da oferta (`OFERTAS_DOS_APPS`). A conversa e o terminal ficam fechados. |
+| Pagar | "Assinar" no cartão › AbacatePay no Modo Teste | O app libera sozinho, sem sair e entrar de novo, e mostra "Preparando a sua máquina… Em até 2 minutos o app abre sozinho.". |
+| A box nasce | máquina, como root: `/var/lib/meu-bot-provisionador-staging/boxes.json` | Uma `box-cN` nova, com nome e porta que a produção não usa. Em até 1 minuto o app entra na máquina. |
+| Falta a conta própria | app › Tutoriais › "Mais contas do Claude" | "Falta a sua conta do Claude no rodízio. Para usar o Claude Code Compartilhado, cada participante entra com uma conta dele (Pro, Max ou Team)." |
+| Exigência ligada, sem conta | gestão › "Exigir a conta de cada participante" ligado; mandar uma mensagem no chat | O Claude não responde: "Falta a sua conta do Claude no rodízio" (`avisoContaExigidaNoChat`). **Esta chave vale para a máquina inteira**: ligue só durante o teste, porque quem paga na produção sem conta própria também fica barrado. |
+| Pôr a conta no rodízio | "Mais contas do Claude" › entrar com uma conta Claude paga | Antes, o aviso de que a conta vai atender todos (`AVISO_DO_RODIZIO`). Depois, "✓ A sua conta entrou no rodízio como Conta N." e o chat volta a responder. A conta aparece no gestão, na lista do rodízio. |
+| Cortesia | app › sair › Entrar com `…ccc-cortesia` | Sem cartão de oferta, ganha a box e conversa sem conta própria, mesmo com a exigência ligada: "Você está em cortesia até DD/MM: por enquanto usa o rodízio sem conta própria. Depois dessa data, entre com a sua conta do Claude para continuar." |
+| Desligar a exigência | gestão | Desligada, os participantes da produção voltam a conversar sem conta própria. |
+
 ## Ainda não verificado por ninguém
+
+- A seção 9 inteira (Claude Code Compartilhado), de ponta a ponta no staging. As linhas saem da leitura do código e
+  dos testes.
 
 - O valor da **renovação** de uma assinatura feita com o cupom (seção 4). É a ponta mais importante: confere-se em
   18/12/2026, ou antes se o Modo Teste tiver como adiantar o ciclo.
@@ -278,6 +314,7 @@ gravado junto da aprovação. Sem segredo nenhum dentro (nem token, nem chave).
 - [ ] 6. Analytics do ensaio
 - [ ] 7. Diferenças conscientes (nenhuma nova, ou qual)
 - [ ] 8. Serviços de fora (o que mudou em cada um, com a hora)
+- [ ] 9. Claude Code Compartilhado (pago e cortesia)
 
 ## Itens não conferidos, e por quê
 
