@@ -132,6 +132,13 @@ export function textoDaEntrega(r: EntregaDeConta): { text: string; ok: boolean }
 }
 
 /**
+ * O tom do recado do cartão das contas, e a classe que o pinta: o que deu certo em verde, o erro em vermelho e o que
+ * ainda está em andamento sem cor. Antes todo recado saía em vermelho, e "✓ A sua conta entrou no rodízio" parecia erro.
+ */
+export type TomDoRecado = "ok" | "bad" | "andamento";
+export const classeDoRecado = (tom: TomDoRecado): string => (tom === "ok" ? "hint audio-ok" : tom === "bad" ? "hint guide-pair-note" : "hint");
+
+/**
  * Erro do chat de quem precisa de uma conta própria no rodízio e não tem (`conta_exigida`): o motivo e o que fazer, no
  * lugar de "Backend indisponível". null = não é este erro.
  */

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AVISO_DO_RODIZIO, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
+import { AVISO_DO_RODIZIO, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
 
 const NOW = 1_800_000_000_000;
 const conta = (over = {}) => ({ id: "c-00000001", rotulo: "Conta 2", email: "b@x.y", padrao: false, home: "/h", ordem: 1, ativa: true, logada: true, uso: { sessao: { pct: 42, resets: NOW / 1000 + 4800 }, semanal: { pct: 10, resets: NOW / 1000 + 3 * 86400 + 7200 }, estado: "ok", motivo: null, ate: null, vistoEm: null }, ...over });
@@ -194,4 +194,12 @@ test("entregaDaResposta: o que a máquina respondeu ao pedido de pôr a conta no
   assert.equal(entregaDaResposta({ status: 404, corpo: { error: { code: "conta", message: "conta não encontrada" } } }, relidas).codigo, "conta");
   // Corpo estranho: nem código nem texto de fora, e nunca "descartada" sem o código da máquina.
   assert.deepEqual(entregaDaResposta({ status: 500, corpo: { error: { code: "<b>", message: "x", descartada: true } } }, null), { ok: false, codigo: "erro", mensagem: "a máquina respondeu 500", descartada: false, contas: null });
+});
+
+test("classeDoRecado: o que deu certo sai em verde, o erro em vermelho e o andamento sem cor", () => {
+  const ok = textoDaEntrega({ ok: true, n: 5, aviso: null, contas: null });
+  assert.equal(classeDoRecado(ok.ok ? "ok" : "bad"), "hint audio-ok");
+  const recusa = textoDaEntrega({ ok: false, mensagem: "esta conta já está no rodízio desta máquina: entre com outra", descartada: true, contas: null });
+  assert.equal(classeDoRecado(recusa.ok ? "ok" : "bad"), "hint guide-pair-note");
+  assert.equal(classeDoRecado("andamento"), "hint");
 });
