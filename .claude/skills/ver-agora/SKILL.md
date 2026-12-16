@@ -10,9 +10,10 @@ release de staging (10 min de espera + empacotar, assinar, notarizar e o Windows
 para as outras pessoas testarem; não se espera por ela para mostrar o resultado ao dono. Ela continua saindo sozinha
 pelo agente, e o app instalado se atualiza por ela depois.
 
-O app instalado **não é trocado nem renomeado**: o build novo roda de fora (da pasta `out/` de um worktree) e o
-instalado fica onde está, como "a versão anterior". Os dois usam a mesma pasta de dados (mesmo bundle id): a conta, as
-conversas e as configurações são as mesmas. Voltar é fechar um e abrir o outro.
+O `meu-bot-staging` instalado **não é trocado nem renomeado**: o build novo roda de fora (da pasta `out/` de um
+worktree) e o instalado fica onde está, como "a versão anterior". Os dois usam a mesma pasta de dados (mesmo bundle
+id): a conta, as conversas e as configurações são as mesmas. Voltar é fechar um e abrir o outro. Para um app
+**derivado** há um segundo jeito, quando o dono vai reabrir pelo Dock: seção 4b.
 
 ## 1. Worktree no commit que se quer ver
 
@@ -20,9 +21,13 @@ Um worktree só para isso, nunca o checkout principal nem o da sessão que está
 
 ```bash
 git fetch origin
-git worktree add --detach ../meu-bot-ver origin/main      # ou origin/<ramo>; se já existe:
-git -C ../meu-bot-ver checkout -q --detach origin/main
+git worktree add --detach ../meu-bot-ver-<ramo> origin/<ramo>      # para o main: ../meu-bot-ver-main origin/main
+git -C ../meu-bot-ver-<ramo> checkout -q --detach origin/<ramo>    # se o SEU worktree já existe
 ```
+
+O nome leva o ramo (ou algo só desta sessão): várias sessões trabalham neste Mac ao mesmo tempo, e num worktree de
+nome fixo uma trocaria o commit debaixo da outra, com o app da outra rodando de `out/` dele. Achou um
+`../meu-bot-ver-…` que não é seu? Não troque o commit dele nem o apague: crie o seu.
 
 Na primeira vez, prepare-o para empacotar (skill `contribuir`): `npm ci` (ou o link de `node_modules` e de
 `extensao-crm/node_modules`), cópia de `build/extensao-autenticador`, de `build/suporte` e dos dois
@@ -72,6 +77,26 @@ for i in 1 2 3 4 5 6 7 8; do pgrep -f "<nome>.app/Contents/MacOS" >/dev/null || 
 Lance o binário direto: `open <caminho do .app>` abre a cópia instalada, que tem o mesmo bundle id. Se o app não
 fechar sozinho, não force (`pkill`) sem o dono pedir: ele pode estar no meio de uma conversa.
 
+## 4b. App derivado que o dono reabre pelo Dock: instalar o build local por cima
+
+Rodando de `out/`, o build some no primeiro "fechar e abrir pelo Dock": quem abre é o instalado, o antigo, e o dono
+volta a ver a tela de antes (aconteceu em 16 dez 2026 com o `meu-bot-compartilhado-staging`). Para um **derivado**, e
+só para ele (a prova de saúde da release olha só o `meu-bot-staging`), o build local pode ir para o lugar do instalado:
+
+```bash
+node scripts/package.mjs --produto "$P" --versao <a versão do staging instalado, ex.: 1.13.0-staging.3>
+node scripts/fuses.mjs --produto "$P" --no-install
+osascript -e 'quit app "<nome>"'                                   # e espere fechar, como na seção 4
+mv /Applications/<nome>.app "<scratchpad>/<nome>-instalado-anterior.app"   # guarda, não apaga
+cp -R out/<nome>-darwin-arm64/<nome>.app /Applications/<nome>.app
+codesign --verify --deep --strict /Applications/<nome>.app && open /Applications/<nome>.app
+```
+
+Com `--versao` igual à do staging instalado, o atualizador continua valendo: a próxima release (número maior) entra
+por cima sozinha. A ferramenta `app` passa a devolver essa versão, então o sinal de que é o seu build é o commit: a
+faixa de depuração (`v… · <commit>`) e o `build.json`. Diga ao dono que o instalado agora é um build local e onde
+ficou o anterior. **Nunca faça isto com o `meu-bot-staging`.**
+
 ## 5. Conferir na tela e mostrar
 
 - Pelo controle do app (MCP `<nome>`: `app`, `nota`, `comando_rodar`, `ui_ler`, `print_janela`). A ferramenta `app`
@@ -92,4 +117,6 @@ fechar sozinho, não force (`pkill`) sem o dono pedir: ele pode estar no meio de
 
 Quando o dono terminar de ver, ou quando a release com a mudança sair: feche o build local, abra o instalado
 (`open /Applications/<nome>.app` ou o de `~/Applications`) e deixe o atualizador trazer a versão nova. Com o app aberto
-a partir do worktree, não apague o worktree. Diga ao dono qual dos dois está aberto.
+a partir do worktree, não apague o worktree; e só apague o worktree que você criou (`../meu-bot-ver-<ramo>`), nunca o
+de outra sessão. Derivado instalado pela seção 4b: não há o que voltar, a release seguinte o substitui. Diga ao dono
+qual dos dois está aberto.
