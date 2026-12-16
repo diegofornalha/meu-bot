@@ -29,11 +29,25 @@ const ROTULO_ACESSO = { pronto: "", pedido: "acesso pedido", suspenso: "acesso s
 const ROTULO_CONTA = { ok: "disponível", desconhecida: "disponível", aviso: "perto do limite", esgotada: "no limite", bloqueada: "sem login" };
 const pct = (v) => (typeof v === "number" && Number.isFinite(v) ? `${Math.round(v)}%` : "—");
 
-/** As contas do Claude do root, como a máquina as viu por último: o limite que todos dividem. */
+const EMAIL_DA_CONTA_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
+/**
+ * As contas do Claude do root, como a máquina as viu por último: o limite que todos dividem. O título é o número fixo
+ * do rodízio ("Conta 4", o mesmo que o app mostra); sem ele (máquina de antes), o rótulo ou o id. `email` é o da
+ * conta, quando a máquina o manda. Conta desligada do rodízio pelo admin diz "desligada", e não "disponível".
+ */
 export function contasDoUso(v) {
   return lista(objeto(v).contas).map((c) => {
     const o = objeto(c);
-    return { id: texto(o.id), titulo: texto(o.rotulo) || texto(o.id), sessao: pct(o.sessaoPct), semana: pct(o.semanalPct), estado: ROTULO_CONTA[texto(o.estado)] ?? "", tom: o.estado === "esgotada" || o.estado === "bloqueada" ? "mau" : o.estado === "aviso" ? "aviso" : "ok", vistoEm: texto(o.vistoEm) || null };
+    const numero = typeof o.numero === "number" && Number.isInteger(o.numero) && o.numero >= 1 && o.numero <= 999 ? o.numero : null;
+    const desligada = o.ativa === false;
+    return {
+      id: texto(o.id), titulo: numero !== null ? `Conta ${numero}` : texto(o.rotulo) || texto(o.id),
+      email: EMAIL_DA_CONTA_RE.test(texto(o.email)) ? texto(o.email) : null,
+      sessao: pct(o.sessaoPct), semana: pct(o.semanalPct),
+      estado: desligada ? "desligada" : ROTULO_CONTA[texto(o.estado)] ?? "",
+      tom: desligada ? "neutro" : o.estado === "esgotada" || o.estado === "bloqueada" ? "mau" : o.estado === "aviso" ? "aviso" : "ok",
+      vistoEm: texto(o.vistoEm) || null,
+    };
   });
 }
 

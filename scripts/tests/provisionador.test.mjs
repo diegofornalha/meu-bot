@@ -239,15 +239,20 @@ test("uso: muitos dias saem em pacotes de até 300 linhas, sem partir um dia; as
   assert.deepEqual(f.postados[2].dias, ["2026-12-10", "2026-12-11"]);
 });
 
-test("uso: das contas do root vão o id, o rótulo e os percentuais; e-mail nunca", () => {
+test("uso: das contas do root vão o id, o rótulo, os percentuais, o número fixo, se está ligada e o e-mail da conta", () => {
   const listar = () => ({ contas: [
-    { id: "c-1a2b3c4d", rotulo: "Conta 2", email: "root2@exemplo.com", uso: { sessao: { pct: 30.6 }, semanal: { pct: 62 }, estado: "aviso" } },
-    { id: "padrao", rotulo: "admin@exemplo.com", email: "admin@exemplo.com", uso: { sessao: null, semanal: null, estado: "desconhecida" } },
+    { id: "c-1a2b3c4d", rotulo: "Conta 2", numero: 4, ativa: true, email: "root2@exemplo.com", uso: { sessao: { pct: 30.6 }, semanal: { pct: 62 }, estado: "aviso" } },
+    { id: "padrao", rotulo: "admin@exemplo.com", numero: 2, email: "admin@exemplo.com", uso: { sessao: null, semanal: null, estado: "desconhecida" } },
+    { id: "c-0a0b0c0d", rotulo: "Reserva", numero: 1000, ativa: false, email: "duas\nlinhas@exemplo.com", uso: {} },
     { id: "global", rotulo: "Claude Code Global", uso: {} },
   ] });
   const c = P.contasDoRoot(listar);
-  assert.deepEqual(c, [{ id: "c-1a2b3c4d", rotulo: "Conta 2", sessaoPct: 31, semanalPct: 62, estado: "aviso" }, { id: "padrao", rotulo: null, sessaoPct: null, semanalPct: null, estado: "desconhecida" }]);
-  assert.doesNotMatch(JSON.stringify(c), /@/);
+  assert.deepEqual(c, [
+    { id: "c-1a2b3c4d", rotulo: "Conta 2", sessaoPct: 31, semanalPct: 62, estado: "aviso", numero: 4, email: "root2@exemplo.com", ativa: true },
+    { id: "padrao", rotulo: null, sessaoPct: null, semanalPct: null, estado: "desconhecida", numero: 2, email: "admin@exemplo.com", ativa: true },
+    { id: "c-0a0b0c0d", rotulo: "Reserva", sessaoPct: null, semanalPct: null, estado: null, numero: null, email: null, ativa: false },
+  ], "o rótulo com e-mail segue de fora (texto livre); o e-mail vai no campo dele, e só com forma de e-mail; número fora da régua não vai");
+  assert.equal(P.contasDoRoot(() => ({ contas: Array.from({ length: 60 }, (_, i) => ({ id: `c-${String(i).padStart(8, "0")}`, uso: {} })) })).length, 40, "o teto do rodízio: a conta-api recusa lista maior");
   assert.equal(P.contasDoRoot(() => { throw new Error("sem o Claude Code Global"); }), null);
 });
 

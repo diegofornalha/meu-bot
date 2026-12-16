@@ -337,7 +337,19 @@ function usoAEnviar(doc, enviado, hoje) {
   }
   return { pacotes, carimbos };
 }
-/** As contas do root como o rodízio as vê agora (id, rótulo e os percentuais), sem e-mail; null se não deu para ler. */
+/**
+ * O teto de contas num envio: o mesmo do rodízio do root (`maxContas: 40`, em claude-global.js), então a lista nunca
+ * passa dele. O corte existe só para um registro fora da régua não fazer a conta-api recusar o envio inteiro.
+ */
+const USO_CONTAS_POR_ENVIO = 40;
+/** Um e-mail que cabe numa linha da tela; o que não tem essa forma não sai da máquina. */
+const EMAIL_DA_CONTA_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
+/**
+ * As contas do root como o rodízio as vê agora: id, rótulo, os percentuais, o número fixo ("Conta 4", o mesmo que o
+ * app mostra), se está ligada no rodízio e o e-mail da conta. O e-mail vai porque a tela que o mostra é só do super
+ * admin, que administra o rodízio (decisão do dono em 16 dez 2026; antes não saía da máquina). O rótulo segue sem
+ * e-mail: é texto livre. null se não deu para ler.
+ */
 function contasDoRoot(listar) {
   try {
     const l = listar();
@@ -347,7 +359,10 @@ function contasDoRoot(listar) {
       const uso = objeto(c.uso) || {};
       const pct = (j) => (objeto(j) !== null && Number.isFinite(j.pct) ? Math.round(j.pct) : null);
       const rotulo = typeof c.rotulo === 'string' && !c.rotulo.includes('@') ? c.rotulo.slice(0, 60) : null;
-      out.push({ id: c.id, rotulo, sessaoPct: pct(uso.sessao), semanalPct: pct(uso.semanal), estado: typeof uso.estado === 'string' ? uso.estado : null });
+      const numero = Number.isInteger(c.numero) && c.numero >= 1 && c.numero <= 999 ? c.numero : null;
+      const email = typeof c.email === 'string' && EMAIL_DA_CONTA_RE.test(c.email) ? c.email : null;
+      out.push({ id: c.id, rotulo, sessaoPct: pct(uso.sessao), semanalPct: pct(uso.semanal), estado: typeof uso.estado === 'string' ? uso.estado : null, numero, email, ativa: c.ativa !== false });
+      if (out.length >= USO_CONTAS_POR_ENVIO) break;
     }
     return out;
   } catch { return null; }

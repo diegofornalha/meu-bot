@@ -23,7 +23,7 @@ test("régua do envio: só entra dia da janela, usuário e modelo no formato, co
   assert.equal(v.erro, undefined);
   assert.deepEqual(v.linhas[0], { dia: hoje, usuario: "box-c1", contaClaude: "padrao", modelo: "claude-opus-5-5", pedidos: 2, entrada: 100, cacheEscrita: 2000, cacheLeitura: 90000, saida: 700, peso: 42400 });
   assert.match(v.usuarios[0].ultimaEm, /^\d{4}-\d{2}-\d{2}T/);
-  assert.deepEqual(v.contas, [{ id: "padrao", rotulo: "Login padrão", sessaoPct: 12, semanalPct: 40, estado: "ok" }]);
+  assert.deepEqual(v.contas, [{ id: "padrao", rotulo: "Login padrão", sessaoPct: 12, semanalPct: 40, estado: "ok", numero: null, email: null, ativa: null }]);
   const com = (p) => core.validaEnvioDeUso({ ...ok, ...p }, hoje);
   assert.match(com({ maquina: "outra" }).erro, /máquina/);
   assert.match(com({ dias: [] }).erro, /dias/);
@@ -42,7 +42,15 @@ test("régua do envio: só entra dia da janela, usuário e modelo no formato, co
   assert.match(core.validaEnvioDeUso(null, hoje).erro, /formato/);
   // Sem `contas`, o que havia fica; rótulo com cara de e-mail não entra; estado desconhecido vira nulo.
   assert.equal(com({ contas: null }).contas, null);
-  assert.deepEqual(com({ contas: [{ id: "c-1a2b3c4d", rotulo: "root@exemplo.com", sessaoPct: "x", estado: "novo" }] }).contas, [{ id: "c-1a2b3c4d", rotulo: null, sessaoPct: null, semanalPct: null, estado: null }]);
+  assert.deepEqual(com({ contas: [{ id: "c-1a2b3c4d", rotulo: "root@exemplo.com", sessaoPct: "x", estado: "novo" }] }).contas, [{ id: "c-1a2b3c4d", rotulo: null, sessaoPct: null, semanalPct: null, estado: null, numero: null, email: null, ativa: null }]);
+  // O número fixo, o e-mail da conta e se está ligada: cada um só no formato dele; número repetido não vale duas vezes.
+  assert.deepEqual(com({ contas: [
+    { id: "padrao", numero: 2, email: "root@exemplo.com", ativa: true },
+    { id: "c-1a2b3c4d", numero: 2, email: "Claude · root@exemplo.com", ativa: "sim" },
+    { id: "c-0a0b0c0d", numero: 1000, email: "duas\nlinhas@exemplo.com", ativa: false },
+  ] }).contas.map((k) => [k.id, k.numero, k.email, k.ativa]), [["padrao", 2, "root@exemplo.com", true], ["c-1a2b3c4d", null, null, null], ["c-0a0b0c0d", null, null, false]]);
+  assert.equal(com({ contas: Array.from({ length: 40 }, (_, i) => ({ id: `c-${String(i).padStart(8, "0")}` })) }).contas.length, 40, "o rodízio do root tem até 40 contas");
+  assert.match(com({ contas: Array.from({ length: 41 }, (_, i) => ({ id: `c-${String(i).padStart(8, "0")}` })) }).erro, /até 40/);
   assert.equal(core.periodoDoUso("30"), 30); assert.equal(core.periodoDoUso("2"), 7); assert.equal(core.periodoDoUso(null), 7);
 });
 
@@ -57,7 +65,7 @@ test("as duas pontas não se afastam: o que o provisionador monta do arquivo da 
   const v = core.validaEnvioDeUso(postados[0], hoje);
   assert.equal(v.erro, undefined);
   assert.equal(v.linhas.length, 4); assert.equal(v.usuarios.length, 2);
-  assert.deepEqual(v.contas, [{ id: "padrao", rotulo: "Login padrão", sessaoPct: 31, semanalPct: 62, estado: "desconhecida" }]);
+  assert.deepEqual(v.contas, [{ id: "padrao", rotulo: "Login padrão", sessaoPct: 31, semanalPct: 62, estado: "desconhecida", numero: null, email: null, ativa: true }]);
 });
 
 test("ranking: clientes por peso, com a fatia sobre o total da máquina; os outros usuários só somados", () => {
@@ -156,6 +164,7 @@ test("rotas: o provisionador manda, repetir não duplica, e só o super admin l�
     assert.deepEqual({ usuarios: v.outros.usuarios, peso: v.outros.peso, semLeitura: v.outros.semLeitura }, { usuarios: 1, peso: 127600, semLeitura: 2 });
     assert.equal(JSON.stringify(v).includes("box-2"), false);
     assert.deepEqual(v.contas.map((c) => [c.id, c.rotulo, c.sessaoPct, c.semanalPct, c.estado]), [["padrao", "Login padrão", 31, 62, "ok"], ["c-1a2b3c4d", "Conta 2", 5, 9, "aviso"]], "o login padrão primeiro");
+    assert.deepEqual(v.contas.map((c) => [c.numero, c.email, c.ativa]), [[null, null, null], [null, null, null]], "máquina de antes: sem número, e-mail nem ligada");
     // Hoje só: o que é de ontem não entra.
     const h = (await chamar("GET", "/admin/uso-compartilhado?dias=1", undefined, superTok)).corpo;
     assert.deepEqual(h.clientes.map((c) => [c.usuario, c.peso]), [["box-c1", 52400], ["box-c2", 0]]);
@@ -170,6 +179,14 @@ test("rotas: o provisionador manda, repetir não duplica, e só o super admin l�
     assert.deepEqual(d.clientes.map((c) => [c.usuario, c.peso, c.limites]), [["box-c1", 60000, 4], ["box-c2", 20000, 0]], "ontem ficou como estava");
     assert.equal(d.outros.peso, 0, "o box-2 de hoje saiu com o dia regravado");
     assert.equal(d.contas.length, 2, "sem `contas` no envio, as que havia ficam");
+
+    // ---- a máquina nova manda o número fixo, o e-mail e se a conta está ligada: o super admin os lê, pela ordem do número
+    await chamar("POST", "/provisionador/uso", envio({ contas: [
+      { id: "padrao", rotulo: "Login padrão", sessaoPct: 31, semanalPct: 62, estado: "ok", numero: 2, email: "root@exemplo.com", ativa: true },
+      { id: "c-1a2b3c4d", rotulo: "Conta 2", sessaoPct: 5, semanalPct: 9, estado: "aviso", numero: 1, email: "antiga@exemplo.com", ativa: false },
+    ] }), TOKEN);
+    const comEmail = (await chamar("GET", "/admin/uso-compartilhado?dias=7", undefined, superTok)).corpo;
+    assert.deepEqual(comEmail.contas.map((c) => [c.id, c.numero, c.email, c.ativa]), [["c-1a2b3c4d", 1, "antiga@exemplo.com", false], ["padrao", 2, "root@exemplo.com", true]]);
 
     // ---- o que passou do prazo de guarda sai no envio seguinte
     const velho = core.diaMais(hoje, -(core.USO_GUARDA_DIAS + 5));

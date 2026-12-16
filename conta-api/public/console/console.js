@@ -447,7 +447,8 @@ function pintarUsoLido() {
   for (const c of contasDoUso(v)) {
     const item = el("div", "uso-conta");
     item.append(el("strong", "", c.titulo), el("span", "sub", `semana ${c.semana} · sessão ${c.sessao}`));
-    if (c.estado !== "") item.append(el("span", `selo${c.tom === "ok" ? " ok" : " mau"}`, c.estado));
+    if (c.estado !== "") item.append(el("span", `selo${c.tom === "ok" ? " ok" : c.tom === "neutro" ? "" : " mau"}`, c.estado));
+    if (c.email !== null) { const e = el("span", "sub uso-conta-email", c.email); e.title = c.email; item.append(e); }
     if (c.vistoEm !== null) item.title = `Como a máquina viu em ${dataHora(c.vistoEm)}`;
     contas.append(item);
   }

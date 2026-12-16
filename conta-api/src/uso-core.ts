@@ -37,7 +37,16 @@ const pct = (x: unknown): number | null => (typeof x === "number" && Number.isFi
 
 export interface LinhaDeUso { dia: string; usuario: string; contaClaude: string; modelo: string; pedidos: number; entrada: number; cacheEscrita: number; cacheLeitura: number; saida: number; peso: number }
 export interface DiaDoUsuario { dia: string; usuario: string; limites: number; semLeitura: number; ultimaEm: string | null }
-export interface ContaClaudeVista { id: string; rotulo: string | null; sessaoPct: number | null; semanalPct: number | null; estado: string | null }
+/**
+ * Uma conta do Claude do root, como a máquina a viu. `numero` é o fixo do rodízio ("Conta 4", o mesmo que o app
+ * mostra), `ativa` diz se está ligada nele e `email` é o da conta: só o super admin o lê (GET /admin/uso-compartilhado).
+ * Os três são null quando a máquina (provisionador de antes) não manda.
+ */
+export interface ContaClaudeVista { id: string; rotulo: string | null; sessaoPct: number | null; semanalPct: number | null; estado: string | null; numero: number | null; email: string | null; ativa: boolean | null }
+/** Um e-mail que cabe numa linha da tela; o que não tem essa forma não é guardado. */
+const EMAIL_DA_CONTA_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
+/** O teto de contas num envio: o do rodízio do root (40). */
+export const USO_CONTAS_POR_ENVIO = 40;
 export interface EnvioDeUso { maquina: string; dias: string[]; linhas: LinhaDeUso[]; usuarios: DiaDoUsuario[]; contas: ContaClaudeVista[] | null }
 
 /**
@@ -89,15 +98,17 @@ export function validaEnvioDeUso(raw: unknown, hoje: string): EnvioDeUso | { err
   }
   let contas: ContaClaudeVista[] | null = null;
   if (c.contas !== null && c.contas !== undefined) {
-    if (!Array.isArray(c.contas) || c.contas.length > 20) return { erro: "contas: lista de até 20" };
+    if (!Array.isArray(c.contas) || c.contas.length > USO_CONTAS_POR_ENVIO) return { erro: `contas: lista de até ${USO_CONTAS_POR_ENVIO}` };
     contas = [];
     for (const x of c.contas) {
       const k = (x !== null && typeof x === "object" ? x : {}) as Record<string, unknown>;
       if (typeof k.id !== "string" || !CONTA_CLAUDE_RE.test(k.id) || contas.some((o) => o.id === k.id)) return { erro: "conta do Claude fora do formato" };
-      // O rótulo é texto livre do admin: só o começo, sem caracteres de controle; um e-mail não passa (a conta não guarda o do root).
+      // O rótulo é texto livre do admin: só o começo, sem caracteres de controle; um e-mail não passa por ele (o e-mail da conta tem o campo dele).
       const bruto = typeof k.rotulo === "string" ? [...k.rotulo].filter((ch) => ch >= " " && ch !== "\u007f").join("").trim().slice(0, 60) : "";
       const rotulo = bruto === "" || bruto.includes("@") ? null : bruto;
-      contas.push({ id: k.id, rotulo, sessaoPct: pct(k.sessaoPct), semanalPct: pct(k.semanalPct), estado: typeof k.estado === "string" && ESTADOS.includes(k.estado) ? k.estado : null });
+      const numero = typeof k.numero === "number" && Number.isInteger(k.numero) && k.numero >= 1 && k.numero <= 999 && !contas.some((o) => o.numero === k.numero) ? k.numero : null;
+      const email = typeof k.email === "string" && EMAIL_DA_CONTA_RE.test(k.email) ? k.email : null;
+      contas.push({ id: k.id, rotulo, sessaoPct: pct(k.sessaoPct), semanalPct: pct(k.semanalPct), estado: typeof k.estado === "string" && ESTADOS.includes(k.estado) ? k.estado : null, numero, email, ativa: typeof k.ativa === "boolean" ? k.ativa : null });
     }
   }
   return { maquina, dias, linhas, usuarios, contas };

@@ -274,7 +274,7 @@ export interface StagingDoAdmin { situacao: "dentro" | "entrando" | "fora"; emai
 /** Somas de uso do compartilhado: pedidos (conversas), os quatro tipos de token e o peso no limite (micro-US$ a preço de tabela). */
 export interface UsoSoma { pedidos: number; entrada: number; cacheEscrita: number; cacheLeitura: number; saida: number; peso: number }
 /** Uma conta do Claude do root, como a máquina a viu por último. Percentual null = a máquina não soube ler. */
-export interface UsoContaClaude { id: string; rotulo: string; sessaoPct: number | null; semanalPct: number | null; estado: string; vistoEm: string | null }
+export interface UsoContaClaude { id: string; rotulo: string; sessaoPct: number | null; semanalPct: number | null; estado: string; vistoEm: string | null; /** O número fixo da conta no rodízio ("Conta 4"); null em máquina de antes. */ numero: number | null; /** O e-mail da conta do Claude; null quando a máquina não o manda. */ email: string | null; /** Ligada no rodízio; null em máquina de antes. */ ativa: boolean | null }
 export interface UsoDetalhe extends UsoSoma { dia: string; contaClaude: string; modelo: string }
 /** Um cliente do Compartilhado (o usuário da máquina que tem acesso de uma conta) no período. `fatia`: 0 a 1 do peso da máquina inteira. */
 export interface UsoCliente extends UsoSoma {
