@@ -176,6 +176,9 @@ Logado no console do staging com perfil de acesso (admin ou super admin).
 | Liberar um add-on na máquina | Suporte › "Pedidos abertos de todas as contas" | O pedido "Liberar na máquina" da compra aparece; "Atender" o fecha. Ele fecha sozinho quando a pessoa aplica a licença na máquina pelo app ("Usar o meu Pro nesta máquina"). **Ainda não verificado neste roteiro:** a aplicação na máquina é do app, não do site. |
 | Encerrar um add-on ou extra pago | Editar › "Pago" › "Encerrar" | Pede o motivo; a AbacatePay cancela a assinatura e o add-on (ou a vaga) sai da conta na hora. |
 | Só super admin | menu | Assinaturas, Perfis de acesso, Janelas de suporte e Auditoria só aparecem para o super admin. |
+| Auditoria em páginas | super admin › Auditoria | Cada tabela mostra 25 linhas com "‹ Anterior", "Próxima ›" e "26–50 de N · página 2 de M" embaixo; com até 25 linhas o paginador não aparece. No registro de ações, a última página existe (ações antigas, antes cortadas nas 500 mais recentes). No celular (360 px) a página não rola de lado: só a tabela rola, dentro do painel. |
+| Auditoria: filtro | mesma tela, digitar um e-mail ou uma ação que só aparece em páginas antigas | O registro volta para a página 1 e mostra só o que casa, do registro inteiro; a linha de estado diz "N ações com esse filtro". As outras duas tabelas filtram na hora. |
+| Auditoria: "Limpar registro" | mesma tela, no painel "Registro de ações" | Primeiro clique vira "Confirmar: apagar o registro inteiro" e volta sozinho em 5 s. Confirmado: o registro fica com a linha `auditoria.registro-limpo` (quem limpou e quantas ações saíram) e, se houver, as trocas de máquina "na hora" dos últimos 30 dias. Contas apagadas e ocultados não mudam (as apagadas ficam com "sem registro" em "Por quem"); Assinaturas segue igual. |
 
 ## 6. Analytics do ensaio
 
@@ -223,7 +226,7 @@ diferença reprova o `npm test` do `conta-api`, antes de todo deploy.
 | Buscadores | `x-robots-tag: noindex, nofollow` | indexado | o staging não compete com o site |
 | Site | faixa na home, selo "staging" ao lado da marca e " · staging" no título (`site.js`) | sem | para ninguém confundir; o HTML servido é o mesmo nos dois, e não há página só do staging |
 | Console e login | a palavra "staging" ao lado da marca | sem | idem |
-| "Zerar a Auditoria" | o botão aparece para o super admin (`console.js`) | botão escondido, e a rota responde 403 | em produção o registro é o rastro das vendas |
+| "Zerar a Auditoria" | o botão aparece para o super admin (`console.js`) | botão escondido, e a rota responde 403 | zerar cancela assinaturas e apaga pagamentos e contas: só serve para dado de teste. "Limpar registro", que apaga só o registro de ações, existe nos dois |
 
 O rascunho `public/site/suporte.html` fica no repositório, mas nenhum ambiente o serve: `/suporte` dá a 404 do site
 nos dois.

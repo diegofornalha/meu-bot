@@ -1,5 +1,5 @@
 /** Acesso ao D1: consultas tipadas, uma função por intenção. O que sai do banco é dado; quem decide é a rota. */
-import type { AdminEncerramento, CortesiaDaConta, AdminAssinatura, AdminAuditoria, AdminContaResumo, AdminVendaOculta, TipoVenda, AdminListaEspera, ContaAssinatura, AdminOrg, MaquinaApi, MaquinaVistaApi, AdminPagamento, AdminVendas, AdminPedido, AdminPerfil, AdminVisao, CodigoLinha, ContaApi, ContaLinha, DeviceApi, DeviceLinha, License, LicencaLinha, MaquinaLinha, MembroApi, MembroLinha, OrgApi, OrgLinha, OrgResumo, PapelOrg, PerfilApi, PromoApi, SessaoLinha } from "./tipos.js";
+import type { AdminEncerramento, CortesiaDaConta, AdminAssinatura, AdminAuditoria, AdminRegistroPagina, AdminContaResumo, AdminVendaOculta, TipoVenda, AdminListaEspera, ContaAssinatura, AdminOrg, MaquinaApi, MaquinaVistaApi, AdminPagamento, AdminVendas, AdminPedido, AdminPerfil, AdminVisao, CodigoLinha, ContaApi, ContaLinha, DeviceApi, DeviceLinha, License, LicencaLinha, MaquinaLinha, MembroApi, MembroLinha, OrgApi, OrgLinha, OrgResumo, PapelOrg, PerfilApi, PromoApi, SessaoLinha } from "./tipos.js";
 import { ASSENTOS_INCLUSOS, ASSENTOS_MAX, podeCriarOrg, DEVICE_LIMITE_MAX, agoraIso, ehAdminInicial, nomeExibicao, parseProvedores, provedoresDoLogin, unirProvedores, uuid, type MetodoLogin, type PatchLicenca, type PatchOrg, type PatchPerfil } from "./sessao-core.js";
 import type { UsuarioFirebase } from "./firebase.js";
 import { resumoParaGravar, type Diagnostico, type ResumoDiagnostico } from "./diagnostico-core.js";
@@ -80,16 +80,41 @@ export function emailOriginal(c: { id: string; email: string }): string {
   const prefixo = `apagada:${c.id}:`;
   return c.email.startsWith(prefixo) ? c.email.slice(prefixo.length) : c.email;
 }
+/** Quantas ações do registro cabem numa página da tela Auditoria. */
+export const REGISTRO_POR_PAGINA = 25;
+/** O maior filtro que o registro aceita (o resto é cortado). */
+const REGISTRO_FILTRO_MAX = 100;
+/**
+ * O filtro do registro: o texto (?1, já em minúsculas) em qualquer coluna que a tela mostra, ou no id da conta.
+ * `instr` e não LIKE: o texto vem da pessoa (com % e _) e o D1 recusa padrão de LIKE com mais de 50 bytes.
+ */
+const REGISTRO_CASA = "(?1 = '' OR instr(lower(a.quem), ?1) > 0 OR instr(lower(a.acao), ?1) > 0 OR instr(lower(COALESCE(a.detalhe, '')), ?1) > 0 OR instr(lower(a.quando), ?1) > 0 OR instr(lower(COALESCE(c.email, '')), ?1) > 0 OR instr(lower(COALESCE(a.conta_id, '')), ?1) > 0)";
+/**
+ * Uma página do registro de ações (tabela `auditoria`), das mais novas para as antigas, só com as que casam com `q`.
+ * Página além da última (o registro foi limpo, o filtro mudou) vira a última; antes da primeira, a primeira.
+ */
+export async function registroAdmin(db: D1Database, q: string, pagina: number): Promise<AdminRegistroPagina> {
+  const termo = q.trim().toLowerCase().slice(0, REGISTRO_FILTRO_MAX);
+  const de = "FROM auditoria a LEFT JOIN contas c ON c.id = a.conta_id WHERE " + REGISTRO_CASA;
+  const total = (await db.prepare(`SELECT COUNT(*) AS n ${de}`).bind(termo).first<{ n: number }>())?.n ?? 0;
+  const p = Math.min(Math.max(1, Number.isFinite(pagina) ? Math.trunc(pagina) : 1), Math.max(1, Math.ceil(total / REGISTRO_POR_PAGINA)));
+  const linhas = await db.prepare(`SELECT a.id, a.quando, a.quem, a.acao, a.conta_id, a.detalhe, c.email, c.apagada_em ${de} ORDER BY a.id DESC LIMIT ?2 OFFSET ?3`).bind(termo, REGISTRO_POR_PAGINA, (p - 1) * REGISTRO_POR_PAGINA)
+    .all<{ id: number; quando: string; quem: string; acao: string; conta_id: string | null; detalhe: string | null; email: string | null; apagada_em: string | null }>();
+  return {
+    registro: linhas.results.map((a) => ({ id: a.id, quando: a.quando, quem: a.quem, acao: a.acao, detalhe: a.detalhe, conta: a.conta_id === null ? null : { id: a.conta_id, email: a.email === null ? null : emailOriginal({ id: a.conta_id, email: a.email }), apagada: a.apagada_em !== null } })),
+    total, pagina: p, porPagina: REGISTRO_POR_PAGINA,
+  };
+}
 /**
  * O que as telas escondem, para o super admin: as contas apagadas (com o e-mail original, quem apagou, a licença que
- * ficou gravada e o total pago), as vendas que ele ocultou da tela Assinaturas e as últimas ações da tabela `auditoria`.
+ * ficou gravada e o total pago), as vendas que ele ocultou da tela Assinaturas e uma página do registro de ações
+ * (`registroAdmin`; `q` e `pagina` só valem para ela).
  */
-export async function auditoriaAdmin(db: D1Database): Promise<AdminAuditoria> {
+export async function auditoriaAdmin(db: D1Database, q = "", pagina = 1): Promise<AdminAuditoria> {
   const [apagadas, registro, assOcultas, pgsOcultos] = await Promise.all([
     db.prepare("SELECT c.id, c.email, c.criada_em, c.apagada_em, l.plan, l.status, l.expires_at, (SELECT a.quem FROM auditoria a WHERE a.conta_id = c.id AND a.acao = 'conta.apagada' ORDER BY a.id DESC LIMIT 1) AS quem, (SELECT COALESCE(SUM(p.valor_centavos), 0) FROM pagamentos p WHERE p.conta_id = c.id) AS pago FROM contas c LEFT JOIN licencas l ON l.conta_id = c.id WHERE c.apagada_em IS NOT NULL ORDER BY c.apagada_em DESC LIMIT 200")
       .all<{ id: string; email: string; criada_em: string; apagada_em: string; plan: string | null; status: string | null; expires_at: string | null; quem: string | null; pago: number }>(),
-    db.prepare("SELECT a.id, a.quando, a.quem, a.acao, a.conta_id, a.detalhe, c.email, c.apagada_em FROM auditoria a LEFT JOIN contas c ON c.id = a.conta_id ORDER BY a.id DESC LIMIT 500")
-      .all<{ id: number; quando: string; quem: string; acao: string; conta_id: string | null; detalhe: string | null; email: string | null; apagada_em: string | null }>(),
+    registroAdmin(db, q, pagina),
     db.prepare("SELECT a.id, a.conta_id, a.produto, a.valor_centavos, a.criada_em AS quando, a.oculta_em, a.oculta_por, c.email FROM assinaturas a JOIN contas c ON c.id = a.conta_id WHERE a.oculta_em IS NOT NULL ORDER BY a.oculta_em DESC LIMIT 500").all<VendaOcultaLinha>(),
     db.prepare("SELECT p.id, p.conta_id, p.produto, p.valor_centavos, p.pago_em AS quando, p.oculta_em, p.oculta_por, c.email FROM pagamentos p JOIN contas c ON c.id = p.conta_id WHERE p.oculta_em IS NOT NULL ORDER BY p.oculta_em DESC LIMIT 500").all<VendaOcultaLinha>(),
   ]);
@@ -97,8 +122,21 @@ export async function auditoriaAdmin(db: D1Database): Promise<AdminAuditoria> {
   return {
     ocultas: [...assOcultas.results.map(oculta("assinaturas")), ...pgsOcultos.results.map(oculta("pagamentos"))].sort((a, b) => b.ocultaEm.localeCompare(a.ocultaEm)),
     apagadas: apagadas.results.map((c) => ({ id: c.id, email: emailOriginal(c), criadaEm: c.criada_em, apagadaEm: c.apagada_em, apagadaPor: c.quem, plan: c.plan, status: c.status, expiresAt: c.expires_at, pagoCentavos: c.pago })),
-    registro: registro.results.map((a) => ({ id: a.id, quando: a.quando, quem: a.quem, acao: a.acao, detalhe: a.detalhe, conta: a.conta_id === null ? null : { id: a.conta_id, email: a.email === null ? null : emailOriginal({ id: a.conta_id, email: a.email }), apagada: a.apagada_em !== null } })),
+    registro: registro.registro, registroTotal: registro.total, pagina: registro.pagina, porPagina: registro.porPagina,
   };
+}
+/**
+ * Apaga o registro de ações inteiro (produção e staging), menos as linhas que ainda são regra: cada vaga de máquina
+ * aberta na hora desde `desdeTrocas` conta para o limite de trocas da conta (`trocasDeMaquina`), e apagá-la devolveria
+ * as trocas a quem já as gastou. Devolve quantas ações saíram e quantas ficaram. Contas apagadas, vendas ocultas,
+ * assinaturas e pagamentos não mudam (as contas apagadas perdem o "por quem", que vinha do registro).
+ */
+export async function limparRegistro(db: D1Database, desdeTrocas: string): Promise<{ registro: number; ficaram: number }> {
+  const r = await db.batch([
+    db.prepare("DELETE FROM auditoria WHERE id NOT IN (SELECT id FROM auditoria WHERE acao = 'maquina.desvinculada' AND detalhe LIKE 'na hora%' AND quando > ?1)").bind(desdeTrocas),
+    db.prepare("SELECT COUNT(*) AS n FROM auditoria"),
+  ]);
+  return { registro: r[0]?.meta.changes ?? 0, ficaram: (r[1]?.results[0] as { n: number } | undefined)?.n ?? 0 };
 }
 interface VendaOcultaLinha { id: string; conta_id: string; produto: string | null; valor_centavos: number | null; quando: string; oculta_em: string; oculta_por: string | null; email: string }
 /**

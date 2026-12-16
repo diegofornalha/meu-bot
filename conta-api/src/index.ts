@@ -7,7 +7,7 @@
  *   no GitHub; www. redireciona para ela;
  * - conta.agentesgrok.com: a API (POST /sessao, POST /token, POST /sessao/sair, GET|PATCH|DELETE /conta, POST /conta/senha,
  *   GET /health; organizações GET|POST /orgs, GET /orgs/:slug/publico (sem login), GET|PATCH|DELETE /orgs/:slug, POST /orgs/:slug/membros, PATCH|DELETE /orgs/:slug/membros/:email;
- *   para admins GET /admin/visao, GET /admin/conta (uma conta, pela máquina, id ou e-mail: a página Suporte do admin-gestao), POST /admin/suporte (o admin-gestao envia o resumo de uma janela de suporte), GET /admin/suporte (só super: console /support-window), GET /admin/auditoria (só super: contas apagadas, vendas ocultadas e o registro de ações), GET /admin/uso-compartilhado (só super: quem pesa mais no limite das contas do Claude da máquina compartilhada; rotas/uso.ts), POST /admin/vendas/(assinaturas|pagamentos)/:id/(ocultar|mostrar) (só super: tira da tela Assinaturas ou traz de volta), PATCH /admin/contas/:id/licenca, DELETE /admin/contas/:id (só super: apaga a conta), POST /admin/contas/:id/(pro|addons/:produto|extras/:assinatura)/encerrar {motivo, detalhe}, POST /admin/contas/:id/cortesias, POST /admin/contas/:id/cortesias/:c/(renovar|encerrar), POST /admin/contas/:id/devices/:device/liberar, DELETE /admin/contas/:id/devices/:device, POST|PUT /admin/contas/:id/senha, POST /admin/pedidos/:id/atender, PUT|DELETE /admin/perfis/:email, PATCH /admin/orgs/:slug).
+ *   para admins GET /admin/visao, GET /admin/conta (uma conta, pela máquina, id ou e-mail: a página Suporte do admin-gestao), POST /admin/suporte (o admin-gestao envia o resumo de uma janela de suporte), GET /admin/suporte (só super: console /support-window), GET /admin/auditoria?q=&pagina= (só super: contas apagadas, vendas ocultadas e uma página do registro de ações), POST /admin/auditoria/registro/limpar (só super: apaga o registro de ações inteiro), GET /admin/uso-compartilhado (só super: quem pesa mais no limite das contas do Claude da máquina compartilhada; rotas/uso.ts), POST /admin/vendas/(assinaturas|pagamentos)/:id/(ocultar|mostrar) (só super: tira da tela Assinaturas ou traz de volta), PATCH /admin/contas/:id/licenca, DELETE /admin/contas/:id (só super: apaga a conta), POST /admin/contas/:id/(pro|addons/:produto|extras/:assinatura)/encerrar {motivo, detalhe}, POST /admin/contas/:id/cortesias, POST /admin/contas/:id/cortesias/:c/(renovar|encerrar), POST /admin/contas/:id/devices/:device/liberar, DELETE /admin/contas/:id/devices/:device, POST|PUT /admin/contas/:id/senha, POST /admin/pedidos/:id/atender, PUT|DELETE /admin/perfis/:email, PATCH /admin/orgs/:slug).
  * Código por visita (rotas/leads.ts): POST /lead-ref no host do site (sem login) e, na API, GET /leads/:codigo e
  * POST /leads/:codigo/qualificar (Bearer LEADS_TOKEN, sem login de conta).
  * Assinatura do Pro pela AbacatePay: POST /conta/assinatura (logado, devolve a url do pagamento), POST
@@ -24,7 +24,7 @@ import { postEncerrarAddon, postEncerrarExtra, postEncerrarPro } from "./rotas/e
 import { postCortesia, postEncerrarCortesia, postRenovarCortesia } from "./rotas/cortesias.js";
 import { deleteConta, getConta, patchConta, postSenha } from "./rotas/conta.js";
 import { getSuporteResumos, postSuporteResumo } from "./rotas/suporte.js";
-import { deleteAdminConta, deleteDevice, getDiagnosticoDoDevice, getSuporteRemotoDoDevice, deletePerfil, getAdminAuditoria, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
+import { deleteAdminConta, deleteDevice, getDiagnosticoDoDevice, getSuporteRemotoDoDevice, deletePerfil, getAdminAuditoria, postLimparRegistro, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
 import { appDoSite, appDoWindows, downloadDoApp, downloadMac, downloadWindows, downloadWindowsDoApp, REPO } from "./release-github.js";
 import { paginaDoApp, temPaginaDoApp } from "./apps-pagina.js";
 import { GUIAS, lerReleases, novidadesHtml, sitemapXml } from "./novidades-core.js";
@@ -214,7 +214,8 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     else if (rota === "POST /admin/suporte") res = await postSuporteResumo(auth, env, req);
     else if (removerVenda !== null) res = await deleteAdminAssinatura(auth, env, removerVenda[1]!);
     else if (vendaOculta !== null) res = await postVendaOculta(auth, env, vendaOculta[1] === "assinaturas" ? "assinaturas" : "pagamentos", vendaOculta[2]!, vendaOculta[3] === "ocultar");
-    else if (rota === "GET /admin/auditoria") res = await getAdminAuditoria(auth, env);
+    else if (rota === "GET /admin/auditoria") res = await getAdminAuditoria(auth, env, url);
+    else if (rota === "POST /admin/auditoria/registro/limpar") res = await postLimparRegistro(auth, env);
     else if (rota === "POST /admin/auditoria/zerar") res = await postZerarAuditoria(auth, env);
     else if (rota === "GET /admin/suporte") res = await getSuporteResumos(auth, env);
     else if (atender !== null) res = await postAtenderPedido(auth, env, atender[1]!);

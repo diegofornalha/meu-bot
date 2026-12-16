@@ -6,12 +6,12 @@
  * para ela aparecer no console da pessoa como "licença do admin": não emite licença nem ocupa vaga. Tudo fica na auditoria.
  */
 import type { Env, TipoVenda } from "../tipos.js";
-import { apagarConta, diagnosticosDoDevice, suporteRemotoDoDevice, atribuirMaquina, desatribuirMaquina, contaAtribuidaDaMaquina, limiteDeDevicesComExtras, contaPorEmail, maquinaPorId, montarContaApi, assinaturasOcultas, ativarDevice, atenderPedido, auditoriaAdmin, zerarAuditoria, marcarVendaOculta, papelAdmin,  auditar, contaPorId, contarSupers, devicesDaConta, gravarCortesia, gravarLicenca, licencaGravada, removerDevice, gravarPerfil, gravarProvedor, removerPerfil, revogarSessoesDaConta, visaoAdmin } from "../db.js";
+import { apagarConta, diagnosticosDoDevice, suporteRemotoDoDevice, atribuirMaquina, desatribuirMaquina, contaAtribuidaDaMaquina, limiteDeDevicesComExtras, contaPorEmail, maquinaPorId, montarContaApi, assinaturasOcultas, ativarDevice, atenderPedido, auditoriaAdmin, limparRegistro, zerarAuditoria, marcarVendaOculta, papelAdmin,  auditar, contaPorId, contarSupers, devicesDaConta, gravarCortesia, gravarLicenca, licencaGravada, removerDevice, gravarPerfil, gravarProvedor, removerPerfil, revogarSessoesDaConta, visaoAdmin } from "../db.js";
 import { consultarFirebase, definirSenhaFirebase } from "../firebase-admin.js";
-import { DEVICE_ID_RE, UUID_RE, decidirLiberarDevice, ehAdminInicial, validaBusca, validaEmail, validaPapel, validaPatchLicenca, validaSenhaNova, type PatchLicenca } from "../sessao-core.js";
+import { DEVICE_ID_RE, UUID_RE, agoraIso, decidirLiberarDevice, ehAdminInicial, validaBusca, validaEmail, validaPapel, validaPatchLicenca, validaSenhaNova, type PatchLicenca } from "../sessao-core.js";
 import { CORTESIA_DIAS_PADRAO, validaFimCortesia, validaMotivo } from "../cortesia-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
-import { validaApelido } from "../licenca-core.js";
+import { LICENCA_VALIDADE_MS, validaApelido } from "../licenca-core.js";
 import { enviarEmailSenha, impedimentosDeApagar } from "./conta.js";
 import { cancelarNaAbacate, catalogoAddons, pagamentosLigados } from "./pagamentos.js";
 import { limiteDoPapel } from "../pagamento-core.js";
@@ -185,10 +185,26 @@ export async function deleteAdminConta(auth: Autenticado, env: Env, id: string):
   await auditar(env.DB, auth.conta.email, "conta.apagada", conta.id, `pelo super admin; era ${conta.email}`);
   return json({ ok: true });
 }
-/** `GET /admin/auditoria`: as contas apagadas e as últimas ações registradas, só para o super admin (console › Auditoria). */
-export async function getAdminAuditoria(auth: Autenticado, env: Env): Promise<Response> {
+/**
+ * `GET /admin/auditoria?q=&pagina=`: as contas apagadas, as vendas ocultadas e uma página do registro de ações, só para
+ * o super admin (console › Auditoria). `q` filtra o registro no banco (a tela filtra as outras duas listas, que vêm
+ * inteiras) e `pagina` começa em 1; sem os dois, a primeira página de tudo.
+ */
+export async function getAdminAuditoria(auth: Autenticado, env: Env, url: URL): Promise<Response> {
   if (auth.claims.adm !== "super") return json({ erro: "só o super admin" }, 403);
-  return json(await auditoriaAdmin(env.DB));
+  return json(await auditoriaAdmin(env.DB, url.searchParams.get("q") ?? "", Number(url.searchParams.get("pagina") ?? "1")));
+}
+/**
+ * `POST /admin/auditoria/registro/limpar` (super admin, produção e staging; decisão do dono em 16 dez 2026): apaga o
+ * registro de ações inteiro, sem volta. Não toca em conta, assinatura, pagamento nem cobrança (isso é o "Zerar", que
+ * segue só no staging). Ficam as linhas que ainda contam para o limite de troca de máquina (`limparRegistro`) e uma
+ * linha nova dizendo quem limpou e quantas ações saíram.
+ */
+export async function postLimparRegistro(auth: Autenticado, env: Env): Promise<Response> {
+  if (auth.claims.adm !== "super") return json({ erro: "só o super admin" }, 403);
+  const z = await limparRegistro(env.DB, agoraIso(Date.now() - LICENCA_VALIDADE_MS));
+  await auditar(env.DB, auth.conta.email, "auditoria.registro-limpo", auth.conta.id, `${z.registro} ação(ões) saíram${z.ficaram > 0 ? `; ${z.ficaram} ficaram: contam para o limite de troca de máquina` : ""}`);
+  return json({ ok: true, ...z });
 }
 /**
  * `POST /admin/auditoria/zerar` (super admin, só no staging): zera a tela Auditoria para recomeçar do zero depois de

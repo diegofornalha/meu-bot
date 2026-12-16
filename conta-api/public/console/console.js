@@ -1,6 +1,7 @@
 import { ABAS_SISTEMA, blocosDoDiagnostico, seloDiagnostico, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
 import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, addonsSemSelo, selosDoPlano, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { filtrarItens } from "./busca-core.js";
+import { POR_PAGINA, estadoDoPaginador, fatiaDaPagina, prenderPagina } from "./paginas-core.js";
 import { LEGENDA_DO_USO, PERIODOS_DO_USO, colunasDaCurva, contasDoUso, estadoDoUso, linhasDoUso } from "./uso-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
 // login do app (auth.agentesgrok.com) com esquema=web: o console gera state + PKCE, a página devolve #code&state, e
@@ -234,31 +235,52 @@ function mostrarConsole(c) {
   if (admin) ({ overview: pintarAdminTotais, profile: () => undefined, devices: pintarAdminDevices, plan: pintarAdminContas, marketplace: () => undefined, support: (v) => { pintarAdminPedidos(v); pintarAdminAcessos(v); }, access: pintarAdminPerfis, sales: pintarAdminVendas })[secao](visao);
 }
 
-// ---- auditoria (/account/audit, só super admin): as contas apagadas e o registro de ações, que as outras telas não mostram
-let auditoria = { apagadas: [], ocultas: [], registro: [] };
+// ---- auditoria (/account/audit, só super admin): as contas apagadas e o registro de ações, que as outras telas não mostram.
+// As três tabelas têm páginas. Contas apagadas e ocultados vêm inteiros da API e são filtrados e fatiados aqui; o
+// registro de ações não tem fim, então a API devolve uma página por vez e é ela que filtra (no registro inteiro).
+let auditoria = { apagadas: [], ocultas: [], registro: [], registroTotal: 0, pagina: 1, porPagina: POR_PAGINA };
+const auditPagina = { apagadas: 1, ocultas: 1, registro: 1 };
+/** O filtro com que o registro na tela foi lido: o que está digitado pode estar à frente dele (a leitura espera a pessoa parar). */
+let auditFiltroLido = "";
+/** Conta as leituras: a resposta de uma leitura que não é mais a última é descartada (a pessoa já pediu outra página ou outro filtro). */
+let auditLeitura = 0;
+const auditFiltro = () => $("audit-busca").value.trim().toLowerCase();
+/** Desenha o paginador de uma das tabelas da Auditoria a partir do total de linhas dela. */
+function pintarPaginador(nome, total, por) {
+  const nav = $(`audit-${nome}-paginas`), e = estadoDoPaginador(auditPagina[nome], total, por);
+  nav.hidden = !e.visivel;
+  nav.querySelector("span").textContent = e.texto;
+  nav.querySelector('[data-passo="-1"]').disabled = !e.temAnterior;
+  nav.querySelector('[data-passo="1"]').disabled = !e.temProxima;
+}
 function filtrarAuditoria() {
-  const q = $("audit-busca").value.trim().toLowerCase();
+  const q = auditFiltro();
   const casa = (x) => q === "" || JSON.stringify(x).toLowerCase().includes(q);
   const linha = (tb, celulas) => { const tr = el("tr"); for (const t of celulas) tr.append(el("td", "", t)); tb.append(tr); };
   const vazio = (tb, colunas, texto) => { const tr = el("tr"); const td = el("td", "", texto); td.colSpan = colunas; tr.append(td); tb.append(tr); };
-  const apagadas = auditoria.apagadas.filter(casa), ocultas = auditoria.ocultas.filter(casa), registro = auditoria.registro.filter(casa);
+  const apagadas = auditoria.apagadas.filter(casa), ocultas = auditoria.ocultas.filter(casa), registro = auditoria.registro;
+  auditPagina.apagadas = prenderPagina(auditPagina.apagadas, apagadas.length); auditPagina.ocultas = prenderPagina(auditPagina.ocultas, ocultas.length);
   const ta = $("audit-apagadas").querySelector("tbody"); ta.replaceChildren();
   if (apagadas.length === 0) vazio(ta, 6, auditoria.apagadas.length === 0 ? "Nenhuma conta apagada." : "Nenhuma conta apagada com esse filtro.");
-  for (const c of apagadas) {
+  for (const c of fatiaDaPagina(apagadas, auditPagina.apagadas)) {
     const licenca = c.plan === null ? "-" : `${c.plan} · ${c.status}${c.expiresAt ? ` até ${data(c.expiresAt)}` : ""}`;
     linha(ta, [c.email, dataHora(c.criadaEm), dataHora(c.apagadaEm), c.apagadaPor === null ? "sem registro" : c.apagadaPor === c.email ? "a própria pessoa" : c.apagadaPor, licenca, reais(c.pagoCentavos)]);
   }
+  pintarPaginador("apagadas", apagadas.length, POR_PAGINA);
   const to = $("audit-ocultas").querySelector("tbody"); to.replaceChildren();
   if (ocultas.length === 0) vazio(to, 8, auditoria.ocultas.length === 0 ? "Nada ocultado da tela Assinaturas." : "Nada ocultado com esse filtro.");
-  for (const v of ocultas) {
+  for (const v of fatiaDaPagina(ocultas, auditPagina.ocultas)) {
     linha(to, [v.tipo === "assinaturas" ? "assinatura" : "pagamento", v.conta.email, rotuloProduto(v.produto), reais(v.valorCentavos), dataHora(v.quando), dataHora(v.ocultaEm), v.ocultaPor ?? "-"]);
     const b = el("button", "btn btn-ghost btn-small", "Mostrar de novo"); b.type = "button"; b.title = "Volta para a tela Assinaturas e para os totais."; b.addEventListener("click", () => { void vendaOculta(v.tipo, v.id, false, b); });
     const td = el("td"); td.append(b); to.lastElementChild.append(td);
   }
+  pintarPaginador("ocultas", ocultas.length, POR_PAGINA);
   const tr = $("audit-registro").querySelector("tbody"); tr.replaceChildren();
-  if (registro.length === 0) vazio(tr, 5, auditoria.registro.length === 0 ? "Nenhuma ação registrada." : "Nenhuma ação com esse filtro.");
+  if (registro.length === 0) vazio(tr, 5, auditFiltroLido === "" ? "Nenhuma ação registrada." : "Nenhuma ação com esse filtro.");
   for (const a of registro) linha(tr, [dataHora(a.quando), a.quem, a.acao, a.conta === null ? "-" : `${a.conta.email ?? a.conta.id}${a.conta.apagada ? " (apagada)" : ""}`, a.detalhe ?? "-"]);
-  $("audit-estado").textContent = `${ocultas.length} de ${auditoria.ocultas.length} ocultado${auditoria.ocultas.length === 1 ? "" : "s"} · ${apagadas.length} de ${auditoria.apagadas.length} conta${auditoria.apagadas.length === 1 ? "" : "s"} apagada${auditoria.apagadas.length === 1 ? "" : "s"} · ${registro.length} de ${auditoria.registro.length} ações`;
+  pintarPaginador("registro", auditoria.registroTotal, auditoria.porPagina);
+  const n = auditoria.registroTotal;
+  $("audit-estado").textContent = `${ocultas.length} de ${auditoria.ocultas.length} ocultado${auditoria.ocultas.length === 1 ? "" : "s"} · ${apagadas.length} de ${auditoria.apagadas.length} conta${auditoria.apagadas.length === 1 ? "" : "s"} apagada${auditoria.apagadas.length === 1 ? "" : "s"} · ${n} ${n === 1 ? "ação" : "ações"}${auditFiltroLido === "" ? "" : " com esse filtro"}`;
 }
 /** Oculta da tela Assinaturas (ou traz de volta) uma assinatura ou um pagamento, e redesenha a tela de onde o clique veio. */
 async function vendaOculta(tipo, id, ocultar, botao) {
@@ -273,30 +295,65 @@ async function vendaOculta(tipo, id, ocultar, botao) {
 }
 async function pintarAuditoria() {
   const s = sessaoGuardada(); if (s === null) return;
+  const vez = ++auditLeitura, q = auditFiltro();
   $("audit-estado").textContent = "lendo…";
-  const r = await api("GET", "/admin/auditoria", undefined, s.acesso);
-  if (r.status !== 200) { mostrarErro(erroDe(r)); $("audit-estado").textContent = ""; return; }
+  const r = await api("GET", `/admin/auditoria?q=${encodeURIComponent(q)}&pagina=${auditPagina.registro}`, undefined, s.acesso);
+  if (vez !== auditLeitura) return;
+  // Não leu: a tela segue na página do registro que está desenhada, e o próximo clique parte dela.
+  if (r.status !== 200) { mostrarErro(erroDe(r)); auditPagina.registro = auditoria.pagina; filtrarAuditoria(); return; }
   mostrarErro(null);
-  auditoria = { apagadas: Array.isArray(r.corpo?.apagadas) ? r.corpo.apagadas : [], ocultas: Array.isArray(r.corpo?.ocultas) ? r.corpo.ocultas : [], registro: Array.isArray(r.corpo?.registro) ? r.corpo.registro : [] };
+  const lista = (x) => Array.isArray(x) ? x : [];
+  // A API prende a página às que existem (o registro foi limpo, o filtro encolheu a lista): a tela segue a que veio.
+  auditoria = { apagadas: lista(r.corpo?.apagadas), ocultas: lista(r.corpo?.ocultas), registro: lista(r.corpo?.registro), registroTotal: Number(r.corpo?.registroTotal) || 0, pagina: Number(r.corpo?.pagina) || 1, porPagina: Number(r.corpo?.porPagina) || POR_PAGINA };
+  auditPagina.registro = auditoria.pagina; auditFiltroLido = q;
   filtrarAuditoria();
 }
-$("audit-busca").addEventListener("input", filtrarAuditoria);
+// Digitar filtra na hora as duas listas que já estão na tela e, quando a pessoa para, relê o registro com o filtro.
+let auditEspera = null;
+$("audit-busca").addEventListener("input", () => {
+  auditPagina.apagadas = 1; auditPagina.ocultas = 1; auditPagina.registro = 1;
+  filtrarAuditoria();
+  clearTimeout(auditEspera); auditEspera = setTimeout(() => { void pintarAuditoria(); }, 300);
+});
+for (const nome of ["apagadas", "ocultas", "registro"]) {
+  $(`audit-${nome}-paginas`).addEventListener("click", (ev) => {
+    const passo = Number(ev.target.closest("button[data-passo]")?.dataset.passo); if (!passo) return;
+    auditPagina[nome] = Math.max(1, auditPagina[nome] + passo);
+    if (nome === "registro") void pintarAuditoria(); else filtrarAuditoria();
+  });
+}
 $("audit-recarregar").addEventListener("click", () => { void pintarAuditoria(); });
+/** Ação sem volta pede dois cliques: o primeiro troca o texto do botão, o segundo (em até 5 s) confirma. Devolve true no segundo. */
+function confirmouEmDoisCliques(botao, textoConfirma) {
+  if (botao.dataset.confirma === "1") return true;
+  const texto = botao.textContent;
+  botao.dataset.confirma = "1"; botao.textContent = textoConfirma;
+  setTimeout(() => { if (!botao.disabled && botao.dataset.confirma === "1") { delete botao.dataset.confirma; botao.textContent = texto; } }, 5000);
+  return false;
+}
+// "Limpar registro" (produção e staging): apaga só o registro de ações, inteiro. Conta, assinatura e pagamento não mudam.
+$("audit-limpar").addEventListener("click", (ev) => { void limparRegistro(ev.currentTarget); });
+async function limparRegistro(botao) {
+  if (!confirmouEmDoisCliques(botao, "Confirmar: apagar o registro inteiro")) return;
+  const s = sessaoGuardada(); if (s === null) return;
+  botao.disabled = true; mostrarErro(null);
+  const r = await api("POST", "/admin/auditoria/registro/limpar", {}, s.acesso);
+  botao.disabled = false; delete botao.dataset.confirma; botao.textContent = "Limpar registro";
+  if (r.status !== 200) { mostrarErro(erroDe(r)); return; }
+  auditPagina.registro = 1;
+  await pintarAuditoria();
+}
 // "Zerar" só existe no staging (a API recusa em produção): recomeça a auditoria depois de uma rodada de testes.
-// Dois cliques: o segundo confirma, em até 5 s.
 $("audit-zerar").hidden = cfg.canal !== "staging";
 $("audit-zerar").addEventListener("click", (ev) => { void zerarAuditoria(ev.currentTarget); });
 async function zerarAuditoria(botao) {
-  if (botao.dataset.confirma !== "1") {
-    botao.dataset.confirma = "1"; botao.textContent = "Confirmar: apagar tudo desta tela";
-    setTimeout(() => { if (!botao.disabled) { delete botao.dataset.confirma; botao.textContent = "Zerar"; } }, 5000);
-    return;
-  }
+  if (!confirmouEmDoisCliques(botao, "Confirmar: apagar tudo desta tela")) return;
   const s = sessaoGuardada(); if (s === null) return;
   botao.disabled = true; mostrarErro(null);
   const r = await api("POST", "/admin/auditoria/zerar", {}, s.acesso);
   botao.disabled = false; delete botao.dataset.confirma; botao.textContent = "Zerar";
   if (r.status !== 200) { mostrarErro(erroDe(r)); return; }
+  auditPagina.registro = 1;
   await pintarAuditoria();
   // As assinaturas apagadas saem também da lista de cada conta e dos totais do admin.
   await carregarVisao(visaoBusca).catch(() => undefined);
