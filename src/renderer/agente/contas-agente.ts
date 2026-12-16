@@ -1,6 +1,6 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { AVISO_DO_RODIZIO, avisoContaExigidaNoChat, avisoSemConta, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, usoTexto } from "../lib/contas-claude.js";
+import { type TomDoRecado, AVISO_DO_RODIZIO, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, usoTexto } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
 import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../lib/pagina-unica.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
@@ -205,7 +205,8 @@ export async function refreshClaudeLine(): Promise<void> {
 // ---- Contas do Claude na máquina: lista e controles no guia do tutorial 1.
 /** A vista atual, para o guia (tutorial das contas) saber quantas extras estão logadas e se já houve troca. */
 export const contasClaudeView = (): ContasClaudeView | null => contasClaude;
-let contasMsg: string | null = null;
+/** O recado do cartão das contas, com o tom: o que deu certo sai em verde, o erro em vermelho (classeDoRecado). */
+let contasMsg: { text: string; tom: TomDoRecado } | null = null;
 let contasOcupado = false;
 export async function refreshContasClaude(): Promise<void> {
   try { contasClaude = await window.meuBot.contasClaude(); } catch { contasClaude = null; }
@@ -216,8 +217,8 @@ export async function refreshContasClaude(): Promise<void> {
 async function acaoContaClaude(run: () => Promise<ContasClaudeView | null>): Promise<void> {
   if (contasOcupado) return;
   contasOcupado = true; contasMsg = null; ctx.paintGuide();
-  try { const v = await run(); if (v !== null) contasClaude = v; else contasMsg = "o backend desta máquina não respondeu (atualize o backend no seletor)"; }
-  catch (err) { contasMsg = ipcErrorText(err); }
+  try { const v = await run(); if (v !== null) contasClaude = v; else contasMsg = { text: "o backend desta máquina não respondeu (atualize o backend no seletor)", tom: "bad" }; }
+  catch (err) { contasMsg = { text: ipcErrorText(err), tom: "bad" }; }
   finally { contasOcupado = false; paintClaudeLine(); ctx.paintGuide(); }
 }
 /** "Sair" do Login padrão: logout na máquina, tutorial 1 de volta ao passo 1, e a lista relida para o cartão mostrar deslogada. */
@@ -252,15 +253,15 @@ const contaSemLogin = (v: ContasClaudeView | null): string | null => v?.contas.f
 /** Entrega a conta `id` ao rodízio e mostra o resultado no cartão (e, aceita, na conversa aberta). */
 async function entregarAoRodizio(id: string, descartar: boolean): Promise<void> {
   if (contasOcupado) return;
-  contasOcupado = true; contasMsg = "Pondo a conta no rodízio…"; ctx.paintGuide();
+  contasOcupado = true; contasMsg = { text: "Pondo a conta no rodízio…", tom: "andamento" }; ctx.paintGuide();
   try {
     const r = await window.meuBot.contasClaudeCompartilhar(id, descartar);
     if (r.contas !== null) contasClaude = r.contas;
     const t = textoDaEntrega(r);
-    contasMsg = t.text;
+    contasMsg = { text: t.text, tom: t.ok ? "ok" : "bad" };
     const tab = ctx.active();
     if (r.ok && tab !== null) ctx.addNotice(tab, `${t.text} Pode mandar a próxima mensagem.`, "info");
-  } catch (err) { contasMsg = `✗ ${ipcErrorText(err)}`; }
+  } catch (err) { contasMsg = { text: `✗ ${ipcErrorText(err)}`, tom: "bad" }; }
   finally { contasOcupado = false; paintClaudeLine(); ctx.paintGuide(); void refreshClaudeLine(); }
 }
 /** "Adicionar a minha conta ao rodízio": cria a conta isolada (ou retoma a que ficou sem login), abre o login e, logada, entrega. */
@@ -410,7 +411,7 @@ export function renderContasClaude(box: HTMLElement): void {
   };
   limiares.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"));
   box.append(add, limiares);
-  if (contasMsg !== null) box.append(el("p", "hint guide-pair-note", contasMsg));
+  if (contasMsg !== null) box.append(el("p", classeDoRecado(contasMsg.tom), contasMsg.text));
 }
 
 /** Sai da conta do Claude Code nesta máquina; com `relogin`, já leva ao login (tutorial 1 ou modal). */
