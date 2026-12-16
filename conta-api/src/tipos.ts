@@ -205,8 +205,10 @@ export interface AdminAssinatura { id: string; produto: string | null; status: "
 export interface AdminContaApagada { id: string; email: string; criadaEm: string; apagadaEm: string; /** E-mail de quem apagou (o da própria conta = a própria pessoa); null sem registro. */ apagadaPor: string | null; plan: string | null; status: string | null; expiresAt: string | null; pagoCentavos: number }
 /** Uma linha da tabela `auditoria`; `conta` é a conta afetada, com o e-mail original mesmo depois de apagada. */
 export interface AdminRegistro { id: number; quando: string; quem: string; acao: string; detalhe: string | null; conta: { id: string; email: string | null; apagada: boolean } | null }
-/** `GET /admin/auditoria`: as contas apagadas (até 200), as vendas ocultadas (até 500 de cada lista) e as ações mais recentes (até 500), das mais novas para as antigas. */
-export interface AdminAuditoria { apagadas: AdminContaApagada[]; ocultas: AdminVendaOculta[]; registro: AdminRegistro[] }
+/** Uma página do registro de ações, das mais novas para as antigas: `total` conta todas as ações que casam com o filtro e `pagina` é a que veio (a pedida, presa às que existem). */
+export interface AdminRegistroPagina { registro: AdminRegistro[]; total: number; pagina: number; porPagina: number }
+/** `GET /admin/auditoria?q=&pagina=`: as contas apagadas (até 200), as vendas ocultadas (até 500 de cada lista) e uma página do registro de ações (`registroTotal` é o `total` dela). */
+export interface AdminAuditoria { apagadas: AdminContaApagada[]; ocultas: AdminVendaOculta[]; registro: AdminRegistro[]; registroTotal: number; pagina: number; porPagina: number }
 /** As duas listas da tela Assinaturas de onde o super admin oculta linhas. */
 export type TipoVenda = "assinaturas" | "pagamentos";
 /** Uma assinatura ou um pagamento que o super admin tirou da tela Assinaturas; `quando` é a criação ou o pagamento. */

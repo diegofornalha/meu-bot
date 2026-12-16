@@ -60,7 +60,8 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--codigo); border: 
 .quem-texto strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quem-texto span { color: var(--lateral-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn-sair { margin-left: auto; padding: 6px 10px; font-size: 13px; background: transparent; color: var(--lateral-sub); border-color: var(--lateral-linha); }
-.conteudo { padding: 20px 28px 40px; max-width: 1100px; width: 100%; }
+/* min-width 0: sem ele a coluna cresce até a tabela mais larga e a página inteira rola de lado no celular, em vez de a tabela rolar dentro do painel (.tabela-rolagem). */
+.conteudo { padding: 20px 28px 40px; max-width: 1100px; width: 100%; min-width: 0; }
 .cabecalho { display: flex; align-items: baseline; gap: 14px; padding-bottom: 14px; border-bottom: 2px solid var(--primario); margin-bottom: 20px; }
 .cabecalho .sub { margin: 0; margin-left: auto; font-size: 12px; }
 /* Contagem regressiva do plano: encosta à direita, antes do "lido às". */
@@ -80,6 +81,16 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--codigo); border: 
 .lista { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 0 12px; font-size: 14px; }
 .lista dt { color: var(--sub); } .lista dd { margin: 0; }
 .tabela-rolagem { overflow-x: auto; padding: 0; }
+/* Lista com páginas (Auditoria): só a tabela rola para o lado; o título e o paginador ficam parados, à vista no celular. */
+.painel-lista { padding: 0; }
+.painel-lista > h2, .painel-topo { margin: 0; padding: 14px 14px 8px; }
+.painel-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.painel-topo h2 { margin: 0; }
+.painel-topo .btn, .paginas .btn { padding: 5px 10px; font-size: 13px; }
+.paginas { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-top: 1px solid var(--borda); }
+.paginas span { color: var(--sub); font-size: 13px; text-align: center; flex: 1 1 auto; }
+/* No celular os dois botões e o texto não cabem numa linha: o texto sobe e os botões ficam um em cada ponta. */
+@media (max-width: 480px) { .paginas span { order: -1; flex-basis: 100%; text-align: left; } }
 .tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tabela th, .tabela td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--borda); vertical-align: top; }
 .tabela th { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--sub); }
