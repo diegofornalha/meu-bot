@@ -7,15 +7,19 @@
  *   devolve) só entra depois de passar pela régua.
  * - `situacaoDe`: se a máquina aceita contas de usuários, se este usuário precisa ter uma e se está em dia.
  * - `receber`: a entrega. Recebe as dependências (perfil, renovação, gravação), então o teste encena tudo.
+ * - `tirar`: o super admin tira uma conta do rodízio pelo número dela, do app dele, sem passar pelo meu-bot-admin.
  *
  * Quem liga e desliga é o admin, em /etc/meu-bot/claude-global/config.json: `contribuicao` (aceita contas de usuários) e
  * `exigirConta` (aplica a exigência). Quem precisa de conta vem da conta-api pelo provisionador, em exigencia.json:
- * módulo pago exige, módulo por cortesia dispensa. Usuário que não está nesse arquivo nunca é exigido.
+ * módulo pago exige, módulo por cortesia dispensa. Usuário que não está nesse arquivo nunca é exigido. É no mesmo
+ * arquivo que a conta-api marca o super admin (`tiraContas`): só ele tira uma conta do rodízio por aqui.
  */
 'use strict';
 
 /** Onde o backend de cada usuário entrega a conta que ele acabou de logar. */
 const ROTA_CONTAS = '/meu-bot/rodizio/contas';
+/** Por onde o super admin tira uma conta do rodízio (DELETE), pelo número que a tela mostra ("Conta 3"). */
+const ROTA_TIRAR_RE = /^\/meu-bot\/rodizio\/contas\/([1-9]\d{0,2})$/;
 /** Quantas contas um usuário pode pôr no rodízio. */
 const MAX_POR_USUARIO = 3;
 /**
@@ -64,14 +68,15 @@ function lerConfig(j) {
 
 /**
  * Quem precisa ter conta no rodízio (exigencia.json, que o provisionador grava com o que a conta-api diz):
- * { usuarios: { "box-c3": { exige: true, cortesiaAte: null } } }. Entrada fora do formato cai fora.
+ * { usuarios: { "box-c3": { exige: true, cortesiaAte: null } } }. Entrada fora do formato cai fora. A box do super
+ * admin traz `tiraContas: true`; só `true` vale.
  */
 function lerExigencia(j) {
   const out = new Map();
   const us = j && typeof j === 'object' && j.usuarios && typeof j.usuarios === 'object' ? j.usuarios : {};
   for (const [nome, v] of Object.entries(us)) {
     if (!USUARIO_RE.test(nome) || v === null || typeof v !== 'object') continue;
-    out.set(nome, { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_RE.test(v.cortesiaAte) ? v.cortesiaAte : null });
+    out.set(nome, { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_RE.test(v.cortesiaAte) ? v.cortesiaAte : null, ...(v.tiraContas === true ? { tiraContas: true } : {}) });
   }
   return out;
 }
@@ -153,4 +158,40 @@ async function receber({ usuario, corpo, cs, config, dep }) {
   return resposta(200, { n: Number.isInteger(vista.numero) ? vista.numero : null, de_novo: mesma !== null });
 }
 
-module.exports = { ROTA_CONTAS, MAX_POR_USUARIO, PLANOS_PAGOS, MSG_SEM_CONTA, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber };
+/**
+ * As contas do rodízio com o número que a tela mostra: o `numero` gravado no registro (`fixo`: não muda quando outra
+ * sai) ou, num registro de antes, a posição. A lista do usuário (`rodizioPara`) e a retirada (`tirar`) usam a mesma
+ * conta, para o "Conta 3" que ele clicou ser a conta que sai. Número pela posição muda quando outra conta sai: por ele
+ * ninguém tira conta.
+ */
+const numeradas = (contas) => (Array.isArray(contas) ? contas : []).filter((c) => c && !c.global).map((c, i) => { const fixo = Number.isInteger(c.numero) && c.numero >= 1; return { c, n: fixo ? c.numero : i + 1, fixo }; });
+
+/** Este usuário tira contas do rodízio? Só quem a conta-api marcou em exigencia.json: o super admin. */
+const podeTirar = (usuario, exigencia) => { const r = exigencia.get(usuario); return !!r && r.tiraContas === true; };
+
+/** A conta do login do root: não sai por aqui (o registro também recusa); o admin troca o login dela no meu-bot-admin. */
+const contaFixa = (c) => !!c && c.id === 'padrao';
+/** Esta conta (uma entrada de `numeradas`) pode sair pelo app do super admin: tem número fixo e não é a do login do root. */
+const saiPeloApp = (x) => !!x && x.fixo === true && !contaFixa(x.c);
+
+/**
+ * O super admin tira do rodízio a conta de número `n`. Quem decide se ele pode é o exigencia.json (o que a conta-api
+ * disse), nunca o que o app dele afirma. Sai a conta inteira (o login guardado e o lugar no registro): se era de um
+ * participante, ele entra de novo com ela para voltar. Devolve {status, corpo} e, quando saiu, o `id` e o `dono`
+ * para o log; nunca lança.
+ */
+function tirar({ usuario, n, cs, exigencia }) {
+  if (!podeTirar(usuario, exigencia)) return recusa(403, 'so_super', 'só um super admin tira uma conta do rodízio desta máquina');
+  if (!Number.isInteger(n) || n < 1) return recusa(400, 'conta', 'conta inválida');
+  let achada;
+  try { achada = numeradas(cs.listar().contas).find((x) => x.n === n) || null; }
+  catch (e) { return recusa(500, 'registro', `não consegui ler as contas do rodízio (${e instanceof Error ? e.message : 'erro'})`); }
+  if (achada === null) return recusa(404, 'conta', `a Conta ${n} não está mais no rodízio`);
+  if (contaFixa(achada.c)) return recusa(409, 'fixa', `a Conta ${n} é a do login do root: ela não sai por aqui (o admin troca o login dela no meu-bot-admin)`);
+  if (!achada.fixo) return recusa(409, 'sem_numero', `a Conta ${n} ainda não tem número fixo nesta máquina: o admin a remove no meu-bot-admin`);
+  try { if (cs.remover(achada.c.id) !== true) return recusa(404, 'conta', `a Conta ${n} não está mais no rodízio`); }
+  catch (e) { return recusa(500, 'registro', `não consegui tirar a Conta ${n} do rodízio (${e instanceof Error ? e.message : 'erro'})`); }
+  return { ...resposta(200, { n }), id: achada.c.id, dono: typeof achada.c.dono === 'string' ? achada.c.dono : null };
+}
+
+module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, MAX_POR_USUARIO, PLANOS_PAGOS, MSG_SEM_CONTA, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };

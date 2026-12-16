@@ -10,5 +10,11 @@
  */
 export type PapelDaConta = "super" | "admin" | null | undefined;
 export const contaDoClaudeTravada = (c: { maquinaFixa: string | null }, papel: PapelDaConta): boolean => c.maquinaFixa !== null && papel !== "super";
+/**
+ * Tirar uma conta do rodízio do Claude Code Global (as contas que respondem por todos na máquina) pelo próprio app, sem
+ * o meu-bot-admin: só o super admin, em qualquer app. A tela mostra o "Remover" só para ele, o main confere o papel na
+ * conta na hora, e quem decide de verdade é a máquina (o que a conta-api disse a ela: `tira` em cada conta da lista).
+ */
+export const tiraContaDoRodizio = (papel: PapelDaConta): boolean => papel === "super";
 /** O que a tela diz no lugar dos botões, e o que o main responde a quem tenta por outro caminho. */
 export const SO_SUPER_TIRA_CONTA = "Só um super admin remove contas do Claude nesta máquina.";

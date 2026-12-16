@@ -74,7 +74,7 @@ export interface ContaClaudeJanela { pct: number; resets: number | null }
 /** Estado efetivo de uma conta: `aviso` = acima do limiar (derivado), `esgotada` = limite batido até `ate`, `bloqueada` = login vencido ou conta com problema. */
 export type ContaClaudeEstado = "ok" | "aviso" | "esgotada" | "bloqueada" | "desconhecida";
 /** Uma conta do admin atrás do Claude Code Global, como o usuário a vê: `atual` = a que respondeu a ele por último; `ate` = quando volta, se esgotada. */
-export interface ContaDoRodizio { n: number; rotulo: string; estado: ContaClaudeEstado; sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; ate: number | null; vistoEm: number | null; atual: boolean; /** Foi este usuário quem a pôs no rodízio. Ausente em backend de antes. */ sua?: boolean }
+export interface ContaDoRodizio { n: number; rotulo: string; estado: ContaClaudeEstado; sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; ate: number | null; vistoEm: number | null; atual: boolean; /** Foi este usuário quem a pôs no rodízio. Ausente em backend de antes. */ sua?: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. Ausente nos demais. */ tira?: boolean }
 /**
  * As regras do rodízio do Claude Code Compartilhado para este usuário, como a máquina as conta: ela aceita contas de
  * usuários (`aceitaContas`), ele precisa ter uma (`exige`), está em dia (`emDia`), quantas dele estão lá (`suas`) e,
@@ -89,6 +89,13 @@ export interface RegrasDoRodizio { aceitaContas: boolean; exige: boolean; emDia:
 export type EntregaDeConta =
   | { ok: true; n: number | null; aviso: string | null; contas: ContasClaudeView | null }
   | { ok: false; codigo: string; mensagem: string; descartada: boolean; contas: ContasClaudeView | null };
+/**
+ * O resultado de o super admin tirar uma conta do rodízio (`contasClaudeTirarDoRodizio`), pelo número dela. Recusada:
+ * o motivo da máquina (não é super admin, a conta já saiu, é a do login do root). `contas` é a lista relida.
+ */
+export type RetiradaDoRodizio =
+  | { ok: true; n: number; contas: ContasClaudeView | null }
+  | { ok: false; codigo: string; mensagem: string; contas: ContasClaudeView | null };
 /** Uma conta do Claude Code na máquina (contas-claude.js no backend). `padrao` = o login normal de ~/.claude. */
 export interface ContaClaude {
   id: string;

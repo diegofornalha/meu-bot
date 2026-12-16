@@ -54,7 +54,7 @@ export const CLIENT_CHANNELS = [
   // logins
   "claude-login:start", "claude-login:code", "claude-login:logout", "claude-login:cancel",
   // várias contas do Claude na máquina (rodízio no limite de uso)
-  "contas-claude:listar", "contas-claude:criar", "contas-claude:entrar", "contas-claude:atualizar", "contas-claude:remover", "contas-claude:usar-agora", "contas-claude:conferir", "contas-claude:compartilhar", "contas-claude:limiares",
+  "contas-claude:listar", "contas-claude:criar", "contas-claude:entrar", "contas-claude:atualizar", "contas-claude:remover", "contas-claude:usar-agora", "contas-claude:conferir", "contas-claude:compartilhar", "contas-claude:rodizio-tirar", "contas-claude:limiares",
   // modo grátis no Mac (tutorial 16): o Ollama do meu-bot
   "ollama:status", "ollama:prepare", "ollama:ligar", "ollama:remover",
   "contas:entrar", "contas:cancelar", "contas:sair", "contas:instalar-gh",

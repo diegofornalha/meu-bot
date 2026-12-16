@@ -385,6 +385,8 @@ async function enviarUso(m) {
 /**
  * As regras que a conta-api mandou, só para as boxes desta máquina (as do registro): { <box>: { exige, cortesiaAte } }.
  * null quando a resposta não tem a forma esperada. Box sem regra fica de fora, e o Claude Code Global não a exige.
+ * A box do super admin vem com `tiraContas: true` (ele tira contas do rodízio pelo app); só `true` passa, e nas outras
+ * o campo nem é gravado.
  */
 function lerRegras(corpo, registro) {
   const us = corpo !== null && typeof corpo === 'object' && corpo.usuarios !== null && typeof corpo.usuarios === 'object' && !Array.isArray(corpo.usuarios) ? corpo.usuarios : null;
@@ -393,7 +395,7 @@ function lerRegras(corpo, registro) {
   for (const nome of [...new Set(Object.values(registro).map((b) => b.usuario))].sort()) {
     const v = Object.hasOwn(us, nome) ? us[nome] : null;
     if (v === null || typeof v !== 'object') continue;
-    out[nome] = { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_ISO_RE.test(v.cortesiaAte) ? v.cortesiaAte : null };
+    out[nome] = { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_ISO_RE.test(v.cortesiaAte) ? v.cortesiaAte : null, ...(v.tiraContas === true ? { tiraContas: true } : {}) };
   }
   return out;
 }

@@ -44,6 +44,7 @@ export const ACOES = {
   "conta-claude.criada": (a: string) => `adicionou uma conta do Claude nesta máquina${a ? ` (${a})` : ""}`,
   "conta-claude.removida": (a: string) => `removeu uma conta do Claude desta máquina${a ? ` (${a})` : ""}`,
   "conta-claude.no-rodizio": (a: string) => `pôs uma conta do Claude no rodízio de todos${a ? ` (${a})` : ""}`,
+  "conta-claude.tirada-do-rodizio": (a: string) => `tirou uma conta do Claude do rodízio de todos${a ? ` (${a})` : ""}`,
   "conta-claude.usar-agora": (a: string) => `voltou a usar a conta do Claude ${a} antes do reset do limite`,
   "servico.reiniciar-gateway": () => "reiniciou o gateway do OpenClaw",
   "servico.religar-gateway": (a: string) => `o vigia religou sozinho o gateway do OpenClaw${a ? ` (${a})` : ""}`,

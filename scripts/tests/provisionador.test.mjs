@@ -264,6 +264,8 @@ test("regras: só as boxes desta máquina entram, com a régua; resposta fora do
   assert.deepEqual(P.lerRegras({ usuarios: { "box-c1": { exige: 1, cortesiaAte: "amanhã" }, "box-c3": { exige: true, cortesiaAte: "2026-12-18T03:00:00.000Z", email: "x@y.z" }, "box-1": { exige: true }, "box-c9": { exige: true }, root: { exige: true } } }, REG2),
     { "box-c1": { exige: false, cortesiaAte: null }, "box-c3": { exige: true, cortesiaAte: "2026-12-18T03:00:00.000Z" } }, "as boxes do dono e as de outra máquina ficam de fora; só `true` exige");
   assert.deepEqual(P.lerRegras({ usuarios: { "box-c1": "sim", __proto__: { "box-c3": { exige: true } } } }, REG2), {}, "box sem regra não é exigida");
+  assert.deepEqual(P.lerRegras({ usuarios: { "box-c1": { exige: false, cortesiaAte: null, tiraContas: true }, "box-c3": { exige: true, tiraContas: "sim" }, "box-1": { exige: false, tiraContas: true } } }, REG2),
+    { "box-c1": { exige: false, cortesiaAte: null, tiraContas: true }, "box-c3": { exige: true, cortesiaAte: null } }, "a marca do super admin passa só como `true`, e só para box desta máquina");
   for (const ruim of [null, {}, { usuarios: null }, { usuarios: [] }, "texto"]) assert.equal(P.lerRegras(ruim, REG2), null);
 });
 

@@ -50,10 +50,13 @@ export function temDireito(p: { canal: Canal; papel: Papel; produtos: readonly s
  * conta do Claude dele, que passa a atender todos. Quem tem o add-on por cortesia válida é dispensado até o prazo dela;
  * o super admin (a máquina é dele) nunca é exigido; os demais são. `cortesiaAte` é o prazo da cortesia do add-on desta
  * máquina (o mais longo entre as que valem), ou null. A máquina só aplica isto com a exigência ligada nela.
+ *
+ * `tiraContas` (decisão do dono, 15 dez 2026): o super admin tira uma conta do rodízio pelo próprio app, sem passar pelo
+ * meu-bot-admin. Só ele leva a marca, e quem obedece é o Claude Code Global da máquina; nos demais o campo nem vai.
  */
-export interface RegraDoRodizio { exige: boolean; cortesiaAte: string | null }
+export interface RegraDoRodizio { exige: boolean; cortesiaAte: string | null; tiraContas?: true }
 export function regraDoRodizio(p: { superAdmin: boolean; cortesiaAte: string | null; agoraMs: number }): RegraDoRodizio {
-  if (p.superAdmin) return { exige: false, cortesiaAte: null };
+  if (p.superAdmin) return { exige: false, cortesiaAte: null, tiraContas: true };
   const t = p.cortesiaAte === null ? NaN : Date.parse(p.cortesiaAte);
   if (Number.isFinite(t) && t > p.agoraMs) return { exige: false, cortesiaAte: new Date(t).toISOString() };
   return { exige: true, cortesiaAte: null };

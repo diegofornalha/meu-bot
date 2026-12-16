@@ -1,5 +1,5 @@
 /** Textos da seção "Contas do Claude" (tutorial 1): estado, uso e aviso de "todas no limite". Puro: testável. */
-import type { ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView, EntregaDeConta, RegrasDoRodizio } from "../../shared/ipc";
+import type { ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView, EntregaDeConta, RegrasDoRodizio, RetiradaDoRodizio } from "../../shared/ipc";
 import { timeUntil } from "./status-line.js";
 
 /** "17:05" no fuso deste Mac para um epoch em segundos. */
@@ -28,13 +28,14 @@ export function usoTexto(c: ContaClaude, nowMs = Date.now()): string {
 }
 
 /** Uma conta do admin atrás do Claude Code Global, pronta para a tela: `curta` é a linha da lateral. */
-export interface LinhaDoRodizio { nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; curta: string }
+export interface LinhaDoRodizio { /** O número fixo da conta na máquina ("Conta 3"). */ n: number; nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. */ tira: boolean; curta: string }
 const ESTADOS_DO_RODIZIO: readonly ContaClaudeEstado[] = ["ok", "aviso", "esgotada", "bloqueada", "desconhecida"];
 /**
  * As contas do rodízio do Claude Code Global, uma linha por conta: "Conta 1", o uso da sessão e da semana e o estado.
  * O dado vem cru do backend da máquina: só número, estado conhecido e percentual entram, e o nome é refeito aqui pela
  * posição (nunca um texto que veio, que poderia trazer o e-mail da conta do admin). A conta que a própria pessoa pôs
- * no rodízio vem marcada: "Conta 3 · sua". [] = a máquina não contou.
+ * no rodízio vem marcada: "Conta 3 · sua". [] = a máquina não contou. `tira` é o que a máquina disse (só `true` vale):
+ * ela marca as contas que o super admin pode tirar do rodízio.
  */
 export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRodizio[] {
   if (!Array.isArray(rodizio)) return [];
@@ -46,7 +47,7 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
   const vistos = new Set<number>();
   const out: LinhaDoRodizio[] = [];
   for (const bruto of rodizio.slice(0, 40)) {
-    const x = bruto as { n?: unknown; estado?: unknown; sessao?: unknown; semanal?: unknown; ate?: unknown; atual?: unknown; sua?: unknown } | null;
+    const x = bruto as { n?: unknown; estado?: unknown; sessao?: unknown; semanal?: unknown; ate?: unknown; atual?: unknown; sua?: unknown; tira?: unknown } | null;
     if (x === null || typeof x !== "object") continue;
     const n = x.n;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 999 || vistos.has(n)) continue;
@@ -70,7 +71,7 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
     if (curtas.length === 0) curtas.push("sem leitura ainda");
     const sua = x.sua === true;
     const nome = sua ? `Conta ${n} · sua` : `Conta ${n}`;
-    out.push({ nome, uso, estado: st.text, tone: st.tone, atual, sua, curta: `Conta ${n}${sua ? " (sua)" : ""}: ${curtas.join(" · ")}` });
+    out.push({ n, nome, uso, estado: st.text, tone: st.tone, atual, sua, tira: x.tira === true, curta: `Conta ${n}${sua ? " (sua)" : ""}: ${curtas.join(" · ")}` });
   }
   return out;
 }
@@ -130,6 +131,17 @@ export function textoDaEntrega(r: EntregaDeConta): { text: string; ok: boolean }
   if (r.ok) return { ok: true, text: `✓ A sua conta entrou no rodízio${r.n !== null ? ` como Conta ${r.n}` : ""}.${r.aviso !== null ? ` Atenção: ${r.aviso}.` : ""}` };
   return { ok: false, text: `✗ A conta não entrou no rodízio: ${r.mensagem}.${r.descartada ? " O login feito aqui foi descartado." : ""}` };
 }
+
+/** O recado depois de o super admin tirar uma conta do rodízio, ou o motivo de ela não ter saído. */
+export function textoDaRetirada(r: RetiradaDoRodizio): { text: string; ok: boolean } {
+  if (r.ok) return { ok: true, text: `✓ Conta ${r.n} removida do rodízio.` };
+  return { ok: false, text: `✗ A conta não saiu do rodízio: ${r.mensagem}.` };
+}
+/**
+ * O que o super admin lê embaixo da lista do rodízio quando a máquina o deixa tirar contas dali; para os demais, a
+ * frase de sempre (quem tira é o administrador).
+ */
+export const DICA_SUPER_TIRA = "Você é super admin: «Remover» tira a conta do rodízio desta máquina. Se ela for de um participante, ele entra de novo com ela para voltar.";
 
 /**
  * O tom do recado do cartão das contas, e a classe que o pinta: o que deu certo em verde, o erro em vermelho e o que

@@ -145,7 +145,7 @@ test("acesso à máquina compartilhada: pedido, provisionador, pronto, segundo c
     assert.equal((await chamar(producao, "GET", "/provisionador/regras?maquina=outra", undefined, TOKEN)).status, 400);
     let rg = await regras(producao);
     assert.equal(rg.status, 200);
-    assert.deepEqual(rg.corpo, { maquina: M, usuarios: { "box-1": { exige: false, cortesiaAte: null }, "box-2": { exige: true, cortesiaAte: null } } }, "o super admin nunca é exigido; quem pagou é; quem não tem box não aparece");
+    assert.deepEqual(rg.corpo, { maquina: M, usuarios: { "box-1": { exige: false, cortesiaAte: null, tiraContas: true }, "box-2": { exige: true, cortesiaAte: null } } }, "o super admin nunca é exigido e tira contas do rodízio; quem pagou é exigido e não tira; quem não tem box não aparece");
     assert.doesNotMatch(JSON.stringify(rg.corpo), /@|exemplo|1111-4111/, "nenhum e-mail nem id de conta vai para a máquina");
     const cortesia = (n, produto, fim, encerrada = null) => DB.prepare("INSERT INTO cortesias (id, conta_id, tipo, produto, quantidade, inicio, fim, motivo, por, encerrada_em) VALUES (?1, ?2, 'addon', ?3, 1, ?4, ?5, 'teste', 'super@exemplo.com', ?6)").bind(id(n), id(2), produto, agora, fim, encerrada).run();
     // Cortesia de outro produto, vencida ou encerrada não dispensa.

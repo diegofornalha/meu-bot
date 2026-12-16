@@ -99,11 +99,13 @@ test("resultado do provisionador: formato estrito, e só o que cabe no estado", 
   assert.deepEqual(aplicarResultado(pedido, { resultado: "erro", motivo: "x" }), { estado: "pedido" }, "o erro não muda o estado: o pedido continua na fila");
 });
 
-test("regra do rodízio: cortesia válida dispensa até o prazo; o super admin nunca é exigido; os demais são", () => {
+test("regra do rodízio: cortesia válida dispensa até o prazo; o super admin nunca é exigido e tira contas; os demais são exigidos e não tiram", () => {
   const agoraMs = Date.parse("2026-12-12T12:00:00.000Z");
   assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: null, agoraMs }), { exige: true, cortesiaAte: null }, "pagante: os dois pré-requisitos");
   assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: "2026-12-18", agoraMs }), { exige: false, cortesiaAte: "2026-12-18T00:00:00.000Z" });
   assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: "2026-12-12T11:59:59.000Z", agoraMs }), { exige: true, cortesiaAte: null }, "acabou o prazo");
   assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: "amanhã", agoraMs }), { exige: true, cortesiaAte: null }, "data que não se lê não dispensa");
-  assert.deepEqual(regraDoRodizio({ superAdmin: true, cortesiaAte: null, agoraMs }), { exige: false, cortesiaAte: null });
+  assert.deepEqual(regraDoRodizio({ superAdmin: true, cortesiaAte: null, agoraMs }), { exige: false, cortesiaAte: null, tiraContas: true });
+  assert.deepEqual(regraDoRodizio({ superAdmin: true, cortesiaAte: "2026-12-18", agoraMs }), { exige: false, cortesiaAte: null, tiraContas: true }, "a cortesia de um super admin não muda nada");
+  for (const cortesiaAte of [null, "2026-12-18", "2026-12-12T11:59:59.000Z"]) assert.equal("tiraContas" in regraDoRodizio({ superAdmin: false, cortesiaAte, agoraMs }), false, "pagante ou por cortesia: o campo nem vai");
 });
