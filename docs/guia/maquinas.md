@@ -361,6 +361,18 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     your usage limit) · <mensagem>"), e o turno caía como `cli_failed` no provedor de reserva: o `server.js` lê a
     mensagem (`analisarErroGlobal`, em `contas-claude.js`) e segue na conta própria da pessoa no mesmo turno.
     Para religar: aba "Claude Code Global" › entrar em cada conta do root; conferir tira o `bloqueada`.
+  - **Conta recusada pela Anthropic sai do rodízio sozinha (16 dez).** A organização de uma conta do rodízio desligou
+    o uso da assinatura no Claude Code; a conta seguia "pronta", era a de mais folga, e todo pedido que caía nela
+    voltava ao usuário com a recusa ("Your organization has disabled Claude subscription access for Claude Code"),
+    sem tentar as outras: no app, "agente falhou" e a resposta vinha do modelo de reserva. Agora, numa conversa, a
+    resposta 4xx é lida antes de seguir (`erroDaAnthropic`): se é recusa da conta (403, ou outro 4xx com
+    `permission_error`/`authentication_error`; `ehRecusaDaConta`), a próxima conta tenta. Quando outra conta recebe o
+    mesmo pedido e não é recusada (responde, bate o limite ou devolve um erro do pedido), a recusada vira
+    `bloqueada` com o motivo "recusada pela Anthropic (403): <mensagem>" e aparece "fora do rodízio" para o admin
+    (`bloquearRecusadas`); o log do serviço diz qual conta e por quê. Se todas as contas recusam, ou só há uma, a
+    recusa volta como veio e ninguém é marcado (pode ser o pedido). Erro 4xx do pedido (400 de corpo inválido, 404
+    de modelo) continua chegando inteiro, sem trocar de conta. Para devolver a conta: resolver na organização dela e
+    "Conferir" na aba "Claude Code Global" (o bloqueio por motivo que não é login não sai com relato de uso).
   - Só passam `/v1/messages` e `/v1/models`. A API OAuth aceita criar chave de API com o mesmo token; com isso
     bloqueado, um usuário não consegue tirar uma credencial da conta do root pelo intermediário.
 - **Arquivos:**

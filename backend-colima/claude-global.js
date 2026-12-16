@@ -30,6 +30,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const contasClaude = require('./contas-claude');
 const medicao = require('./claude-global-uso');
 const contasDeUsuarios = require('./claude-global-contas');
@@ -230,6 +231,56 @@ function limiteDaAssinatura(r) {
   return ['anthropic-ratelimit-unified-status', 'anthropic-ratelimit-unified-5h-status', 'anthropic-ratelimit-unified-7d-status']
     .some((k) => String(h[k] || '').toLowerCase() === 'rejected');
 }
+// ---- conta recusada pela Anthropic (403, permissão, autenticação) ----
+const MAX_RECUSA = 64 * 1024;
+/** O corpo (pequeno) de uma resposta de erro da Anthropic, para poder decidir e ainda devolvê-la intacta. */
+function lerCorpo(r, max = MAX_RECUSA) {
+  if (!r || typeof r.on !== 'function') return Promise.resolve(Buffer.from(r && typeof r.corpo === 'string' ? r.corpo : ''));
+  return new Promise((resolve) => {
+    const partes = []; let tam = 0; let fim = false;
+    const acabar = () => { if (!fim) { fim = true; resolve(Buffer.concat(partes)); } };
+    r.on('data', (d) => { if (tam < max) { partes.push(d.subarray(0, max - tam)); tam += d.length; } });
+    r.on('end', acabar); r.on('error', acabar); r.on('close', acabar);
+  });
+}
+/** O erro da Anthropic dentro do corpo (comprimido ou não): o tipo e a mensagem, curta e numa linha só; '' no que não dá para ler. */
+function erroDaAnthropic(corpo, headers) {
+  let b = corpo;
+  try {
+    const enc = String((headers || {})['content-encoding'] || '').toLowerCase();
+    if (enc === 'gzip') b = zlib.gunzipSync(b); else if (enc === 'br') b = zlib.brotliDecompressSync(b); else if (enc === 'deflate') b = zlib.inflateSync(b);
+  } catch (_) { return { tipo: '', mensagem: '' }; }
+  let e = null;
+  try { const j = JSON.parse(b.toString('utf8')); e = j && j.error && typeof j.error === 'object' ? j.error : null; } catch (_) { e = null; }
+  const texto = (v) => (typeof v === 'string' ? v : '');
+  return { tipo: texto(e && e.type), mensagem: texto(e && e.message).replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/g, '<e-mail>').replace(/\s+/g, ' ').trim().slice(0, 160) };
+}
+/**
+ * A resposta é uma recusa da conta (e não um erro do pedido)? O 403, e qualquer outro 4xx que a Anthropic classifique
+ * como de permissão ou de autenticação. O 401 e o 429 têm tratamento próprio antes daqui.
+ */
+const ehRecusaDaConta = (status, tipo) => status === 403 || (status >= 400 && status < 500 && (tipo === 'permission_error' || tipo === 'authentication_error'));
+/** Devolve ao Claude Code a recusa guardada, como veio (mesmo status, cabeçalhos e corpo). */
+function devolverRecusa(res, x) {
+  const h = { ...x.headers }; delete h['transfer-encoding']; delete h.connection; h['content-length'] = String(x.corpo.length);
+  res.writeHead(x.statusCode, h);
+  res.end(x.corpo);
+}
+/**
+ * A recusa da Anthropic numa conversa foi desta conta, e não do pedido? Só dá para dizer quando outra conta recebeu o
+ * mesmo pedido e não o recusou assim (respondeu, ou bateu o limite): aí a recusada sai do rodízio (`bloqueada`, com
+ * o motivo que a Anthropic deu) e o admin a vê "fora do rodízio". Caso de 16 dez 2026: a organização de uma conta
+ * desligou o uso da assinatura no Claude Code; a conta seguia "ok", era a de mais folga, e todo pedido que caía nela
+ * voltava com a recusa, sem tentar as outras.
+ */
+function bloquearRecusadas(cs, recusadas) {
+  for (const x of recusadas) {
+    const motivo = `recusada pela Anthropic (${x.statusCode})${x.mensagem !== '' ? `: ${x.mensagem}` : ''}`;
+    try { cs.marcar(x.id, 'bloqueada', motivo); } catch (_) { /* o registro é cortesia aqui */ }
+    log(`conta ${x.id}: ${motivo}; fora do rodízio até o admin conferir`);
+  }
+}
+
 function erro(res, status, tipo, msg) {
   res.writeHead(status, { 'content-type': 'application/json' });
   res.end(JSON.stringify({ type: 'error', error: { type: tipo, message: msg } }));
@@ -363,13 +414,17 @@ async function atender(req, res, corpo, usuario, dep = {}) {
   const tentadas = [];
   let ultimo429 = null;
   let semRede = null; // a última falha de rede (não é da conta): sem nenhuma resposta, vira 502 e o Claude Code tenta de novo
+  const recusadas = []; // as contas que a Anthropic recusou neste pedido (403, permissão, autenticação); a resposta fica guardada
   for (;;) {
     // A conta que vinha respondendo a este usuário fica enquanto estiver boa: trocar no meio da conversa perde o cache dela.
     const c = cs.escolher({ excluir: tentadas, permitirAviso: true, preferir: ultimaContaDe.get(usuario) || null });
     if (!c) {
       // O 429 da própria Anthropic traz os cabeçalhos de limite: passa intacto. Sem ele (todas já marcadas antes
       // deste pedido), a resposta sintética leva os mesmos cabeçalhos, senão o Claude Code fica tentando de novo.
-      if (ultimo429) { anotarUso(usuario, null, 429); anotarLimite(usuario); res.writeHead(ultimo429.statusCode, ultimo429.headers); return ultimo429.pipe(res); }
+      if (ultimo429) { bloquearRecusadas(cs, recusadas); anotarUso(usuario, null, 429); anotarLimite(usuario); res.writeHead(ultimo429.statusCode, ultimo429.headers); return ultimo429.pipe(res); }
+      // Todas as contas tentadas recusaram o pedido: não dá para dizer que é de uma conta (pode ser do pedido). A
+      // recusa volta como veio, e ninguém sai do rodízio.
+      if (recusadas.length > 0) { const x = recusadas[recusadas.length - 1]; anotarUso(usuario, x.id, x.statusCode); log(`${usuario}: ${recusadas.length} conta(s) recusaram o pedido (${x.statusCode})${x.mensagem !== '' ? ` (${x.mensagem})` : ''}; a recusa volta como veio`); return devolverRecusa(res, x); }
       // Nenhuma conta respondeu e o motivo foi a rede: não é limite. Dizer "no limite" faria o backend desistir do
       // Claude; o 502 o Claude Code repete sozinho.
       if (semRede) { anotarUso(usuario, null, 502); return erro(res, 502, 'api_error', 'o Claude Code Global não conseguiu falar com a Anthropic'); }
@@ -405,7 +460,23 @@ async function atender(req, res, corpo, usuario, dep = {}) {
       ultimo429 = r;
       continue;
     }
+    // Erro 4xx numa conversa: o corpo é pequeno, então é lido aqui para saber se a recusa é da conta (403, permissão,
+    // autenticação: organização que desligou o Claude Code, conta suspensa). Se for, a resposta fica guardada e a
+    // próxima conta tenta; quem decide se a recusada sai do rodízio é o que as outras responderem
+    // (`bloquearRecusadas`). Se não for (pedido inválido, por exemplo), segue para a pessoa como veio.
+    if (r.statusCode >= 400 && r.statusCode < 500 && ehConversa(req)) {
+      const corpo4xx = await lerCorpo(r);
+      const e = erroDaAnthropic(corpo4xx, r.headers);
+      const x = { id: c.id, statusCode: r.statusCode, headers: r.headers || {}, corpo: corpo4xx, mensagem: e.mensagem };
+      if (ehRecusaDaConta(r.statusCode, e.tipo)) { recusadas.push(x); continue; }
+      if (ultimo429) ultimo429.resume();
+      bloquearRecusadas(cs, recusadas);
+      anotarUsoDaConta(c, r);
+      anotarUso(usuario, c.id, r.statusCode);
+      return devolverRecusa(res, x);
+    }
     if (ultimo429) ultimo429.resume();
+    bloquearRecusadas(cs, recusadas);
     anotarUsoDaConta(c, r);
     anotarUso(usuario, c.id, r.statusCode);
     if (r.statusCode < 400) ultimaContaDe.set(usuario, c.id);
@@ -496,4 +567,4 @@ if (require.main === module) {
   for (const sinal of ['SIGTERM', 'SIGINT']) process.on(sinal, () => { gravarUso(); process.exit(0); });
 }
 
-module.exports = { rodizioPara, ROTA_RODIZIO, ultimaContaDe, gravarConta, arquivoVivo, usoDiario: () => diario, gravarUso, ehConversa, servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };
+module.exports = { lerCorpo, erroDaAnthropic, ehRecusaDaConta, rodizioPara, ROTA_RODIZIO, ultimaContaDe, gravarConta, arquivoVivo, usoDiario: () => diario, gravarUso, ehConversa, servir, atender, usuarioDaChave, cabecalhos, anotarUsoDaConta, respostaEsgotado, respostaSemLogin, limiteDaAssinatura, erroDeLogin, recusaDeLogin, PERMITIDO, CHAVE_RE, USUARIO_RE, carregarChaves };

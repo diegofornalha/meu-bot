@@ -218,6 +218,97 @@ test("laço das contas: o erro do login bloqueia a conta; o 429 de verdade vence
   assert.deepEqual(limiteERede.marcadas.map((m) => [m.id, m.estado]), [["a", "esgotada"]]);
 });
 
+test("laço das contas: conta recusada com 403 numa conversa é pulada; sai do rodízio quando outra conta não é recusada", async () => {
+  const recusa = (msg = "Your organization has disabled Claude subscription access for Claude Code") =>
+    ({ ...resposta(403, { "content-type": "application/json" }), corpo: JSON.stringify({ type: "error", error: { type: "permission_error", message: msg } }) });
+  // O caso de 16 dez 2026: a primeira conta é de uma organização que desligou o Claude Code; a segunda responde. A
+  // pessoa recebe a resposta, e a recusada sai do rodízio com o motivo que a Anthropic deu (sem "login" no texto:
+  // não é caso de entrar de novo).
+  let n = 0;
+  const umaRecusa = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; return n === 1 ? recusa() : resposta(200); } });
+  assert.equal(umaRecusa.res.status, 200); assert.equal(umaRecusa.res.corpo, "da Anthropic");
+  assert.deepEqual(umaRecusa.marcadas.map((m) => [m.id, m.estado]), [["a", "bloqueada"]]);
+  assert.match(umaRecusa.marcadas[0].motivo, /^recusada pela Anthropic \(403\): Your organization has disabled/);
+  assert.doesNotMatch(umaRecusa.marcadas[0].motivo, /login/i);
+  // Todas recusam: pode ser o pedido, não a conta. A recusa volta como veio (status e corpo) e ninguém é marcado.
+  const todasRecusam = await encenar({ ids: ["a", "b"], enviar: async () => recusa("Request not allowed") });
+  assert.equal(todasRecusam.res.status, 403); assert.equal(JSON.parse(todasRecusam.res.corpo).error.message, "Request not allowed");
+  assert.equal(todasRecusam.res.headers["content-length"], String(Buffer.byteLength(todasRecusam.res.corpo)));
+  assert.deepEqual(todasRecusam.marcadas, []);
+  // Uma conta só: sem outra para comparar, a recusa passa e a conta fica.
+  const umaSo = await encenar({ ids: ["a"], enviar: async () => recusa() });
+  assert.equal(umaSo.res.status, 403); assert.deepEqual(umaSo.marcadas, []);
+  // Recusada e depois o limite da assinatura na outra: o 429 chega à pessoa, e a recusada sai (a outra não foi recusada).
+  n = 0;
+  const recusaELimite = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; return n === 1 ? recusa() : resposta(429, { "anthropic-ratelimit-unified-status": "rejected" }); } });
+  assert.equal(recusaELimite.res.status, 429);
+  assert.deepEqual(recusaELimite.marcadas.map((m) => [m.id, m.estado]).sort(), [["a", "bloqueada"], ["b", "esgotada"]]);
+  // Recusada e a outra cai na rede: ninguém respondeu de verdade, então a recusa volta e a conta fica.
+  n = 0;
+  const recusaERede = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; if (n === 1) return recusa(); throw quedaDeRede(); } });
+  assert.equal(recusaERede.res.status, 403); assert.deepEqual(recusaERede.marcadas, []);
+  // O motivo nunca leva e-mail, cabe numa linha e, com corpo que não se lê, fica só o status.
+  n = 0;
+  const comEmail = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; return n === 1 ? recusa("conta fulano@exemplo.com\nsuspensa") : resposta(200); } });
+  assert.equal(comEmail.marcadas[0].motivo, "recusada pela Anthropic (403): conta <e-mail> suspensa");
+  n = 0;
+  const semCorpo = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; return n === 1 ? resposta(403) : resposta(200); } });
+  assert.equal(semCorpo.marcadas[0].motivo, "recusada pela Anthropic (403)");
+});
+
+test("laço das contas: 4xx de permissão é recusa da conta; 4xx do pedido chega à pessoa como veio, sem trocar de conta", async () => {
+  const erro4xx = (status, tipo, msg) => ({ ...resposta(status, { "content-type": "application/json", "transfer-encoding": "chunked" }), corpo: JSON.stringify({ type: "error", error: { type: tipo, message: msg } }) });
+  // 400 com `permission_error`: tratado como o 403.
+  let n = 0;
+  const permissao = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; return n === 1 ? erro4xx(400, "permission_error", "OAuth não permitido para esta organização") : resposta(200); } });
+  assert.equal(permissao.res.status, 200);
+  assert.deepEqual(permissao.marcadas.map((m) => [m.id, m.estado, m.motivo]), [["a", "bloqueada", "recusada pela Anthropic (400): OAuth não permitido para esta organização"]]);
+  // 400 do pedido (modelo que não existe, corpo inválido): uma tentativa só, a resposta inteira chega, ninguém é marcado.
+  n = 0;
+  const pedido = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; return erro4xx(400, "invalid_request_error", "model: campo obrigatório"); } });
+  assert.equal(n, 1); assert.equal(pedido.res.status, 400);
+  assert.equal(JSON.parse(pedido.res.corpo).error.message, "model: campo obrigatório");
+  assert.equal(pedido.res.headers["transfer-encoding"], undefined);
+  assert.equal(pedido.res.headers["content-length"], String(Buffer.byteLength(pedido.res.corpo)));
+  assert.deepEqual(pedido.marcadas, []);
+  // Recusada e depois um erro do pedido na outra conta: a outra não foi recusada, então a primeira sai.
+  n = 0;
+  const recusaEPedido = await encenar({ ids: ["a", "b"], enviar: async () => { n += 1; return n === 1 ? erro4xx(403, "permission_error", "desligado") : erro4xx(404, "not_found_error", "modelo"); } });
+  assert.equal(recusaEPedido.res.status, 404);
+  assert.deepEqual(recusaEPedido.marcadas.map((m) => [m.id, m.estado]), [["a", "bloqueada"]]);
+});
+
+test("recusa da Anthropic: o corpo é lido do fluxo de verdade (até o teto) e o erro sai dele, comprimido ou não", async () => {
+  const { PassThrough } = await import("node:stream");
+  const zlib = await import("node:zlib");
+  const json = JSON.stringify({ type: "error", error: { type: "permission_error", message: "Your organization has disabled Claude subscription access" } });
+  const fluxo = (buf) => { const p = new PassThrough(); setImmediate(() => { p.write(buf.subarray(0, 5)); p.end(buf.subarray(5)); }); return p; };
+  const puro = await relay.lerCorpo(fluxo(Buffer.from(json)));
+  assert.equal(puro.toString(), json);
+  assert.deepEqual(relay.erroDaAnthropic(puro, {}), { tipo: "permission_error", mensagem: "Your organization has disabled Claude subscription access" });
+  for (const [enc, fn] of [["gzip", zlib.gzipSync], ["br", zlib.brotliCompressSync], ["deflate", zlib.deflateSync]]) {
+    const lido = await relay.lerCorpo(fluxo(fn(Buffer.from(json))));
+    assert.equal(relay.erroDaAnthropic(lido, { "content-encoding": enc }).tipo, "permission_error", enc);
+  }
+  // Corpo que não é o JSON de erro (HTML de um proxy, compressão quebrada): nada a dizer, e nada quebra.
+  assert.deepEqual(relay.erroDaAnthropic(Buffer.from("<html>"), {}), { tipo: "", mensagem: "" });
+  assert.deepEqual(relay.erroDaAnthropic(Buffer.from("xx"), { "content-encoding": "gzip" }), { tipo: "", mensagem: "" });
+  assert.equal((await relay.lerCorpo(fluxo(Buffer.alloc(100, 97)), 10)).length, 10);
+  // O que conta como recusa da conta: o 403 sempre; outro 4xx só com tipo de permissão ou autenticação.
+  assert.equal(relay.ehRecusaDaConta(403, ""), true);
+  assert.equal(relay.ehRecusaDaConta(400, "permission_error"), true);
+  assert.equal(relay.ehRecusaDaConta(400, "invalid_request_error"), false);
+  assert.equal(relay.ehRecusaDaConta(500, "permission_error"), false);
+});
+
+test("laço das contas: 403 fora de conversa passa direto, sem pular nem marcar conta", async () => {
+  const marcadas = []; let pedidos = 0;
+  const contas = { escolher: ({ excluir }) => (excluir.length === 0 ? { id: "a" } : { id: "b" }), marcar: (id, estado) => { marcadas.push([id, estado]); }, proximaDisponivelEm: () => null };
+  const res = { status: null, headers: null, corpo: "", writeHead(st, h) { this.status = st; this.headers = h; }, end(t) { this.corpo += t ?? ""; } };
+  await relay.atender({ headers: {}, url: "/v1/models", method: "GET" }, res, Buffer.from(""), "box-1", { contas, enviar: async () => { pedidos += 1; return resposta(403); }, tokenDe: async () => "TOKEN" });
+  assert.equal(res.status, 403); assert.equal(res.corpo, "da Anthropic"); assert.equal(pedidos, 1); assert.deepEqual(marcadas, []);
+});
+
 test("laço das contas: conta do root esgotada com hora para voltar → \"no limite até\", com a hora dela", async () => {
   const ate = Math.floor(Date.now() / 1000) + 1800;
   const contas = { escolher: () => null, marcar: () => {}, proximaDisponivelEm: () => ate };
