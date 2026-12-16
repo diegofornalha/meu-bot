@@ -18,7 +18,7 @@ o app **parado**; app que a pessoa está usando não se fecha (passo 2).
 |---|---|---|
 | admin | `meu-bot-admin-gestao` | `npm run dist:admin` |
 | meu-bot | `meu-bot` | `npm run dist` |
-| staging | `meu-bot-staging` | não instale por cima: veja "Ver um ramo no meu-bot-staging", abaixo |
+| staging e derivados | `meu-bot-staging`, `meu-bot-compartilhado-staging`… | não instale por cima: skill `ver-agora` |
 
 Log de cada app: `~/Library/Application Support/<app>/meu-bot.log`. Capturas: sempre no scratchpad da sessão.
 
@@ -107,6 +107,9 @@ O app caiu ou há erro novo no log: pare e mostre o trecho do log.
 Ações de verdade (apagar, criar usuário, instalar) só com o pedido do usuário: o teste é ver, não mexer em máquina.
 
 ## Ver um ramo no meu-bot-staging (sem trocar o instalado)
+
+> O mesmo caminho, com os derivados (`meu-bot-compartilhado-staging` e os outros) e como padrão para ver qualquer
+> mudança sem esperar a release, está na skill `ver-agora`. Prefira-a.
 
 O `meu-bot-staging` instalado (`~/Applications` ou `/Applications`) é o da release, notarizado, e é ele que a release
 automática confere para promover a estável (`scripts/release-saude.mjs`). `npm run dist:staging` instala um build local
