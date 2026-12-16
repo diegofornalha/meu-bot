@@ -259,8 +259,9 @@ ser de uma conta conhecida, que paga como qualquer cliente.
 - "Contas dos participantes no rodízio" está ligado (gestão › Claude Code Global).
 
 Contas: `voce+mb-staging-ccc-pago@gmail.com`, com perfil admin, e `voce+mb-staging-ccc-cortesia@gmail.com`, com a
-cortesia do app. Para não misturar com a sessão de quem confere, entre de um usuário do macOS só para o teste (o
-meu-bot-admin-mac cria um).
+cortesia do app. As duas são criadas à mão, pelo console de staging: o `scripts/staging-contas.mjs` só cuida dos
+quatro estados de "Contas de teste" e nunca toca numa conta com perfil de acesso. Para não misturar com a sessão de quem
+confere, entre de um usuário do macOS só para o teste (o meu-bot-admin-mac cria um).
 
 | O que fazer | Onde | Resultado esperado |
 |---|---|---|
@@ -268,10 +269,10 @@ meu-bot-admin-mac cria um).
 | Pagar | "Assinar" no cartão › AbacatePay no Modo Teste | O app libera sozinho, sem sair e entrar de novo, e mostra "Preparando a sua máquina… Em até 2 minutos o app abre sozinho.". |
 | A box nasce | máquina, como root: `/var/lib/meu-bot-provisionador-staging/boxes.json` | Uma `box-cN` nova, com nome e porta que a produção não usa. Em até 1 minuto o app entra na máquina. |
 | Falta a conta própria | app › Tutoriais › "Mais contas do Claude" | "Falta a sua conta do Claude no rodízio. Para usar o Claude Code Compartilhado, cada participante entra com uma conta dele (Pro, Max ou Team)." |
-| Exigência ligada, sem conta | gestão › "Exigir a conta de cada participante" ligado; mandar uma mensagem no chat | O Claude não responde: "Falta a sua conta do Claude no rodízio" (`avisoContaExigidaNoChat`). **Esta chave vale para a máquina inteira**: ligue só durante o teste, porque quem paga na produção sem conta própria também fica barrado. |
+| Exigência ligada, sem conta | gestão › "Exigir a conta de cada participante" ligado; mandar uma mensagem no chat | O Claude não responde: "Falta a sua conta do Claude no rodízio" (`avisoContaExigidaNoChat`). **Esta chave vale para a máquina inteira**, produção junto: anote como ela estava antes de mexer e, se estava desligada, ligue só durante o teste, porque quem paga na produção sem conta própria também fica barrado. |
 | Pôr a conta no rodízio | "Mais contas do Claude" › entrar com uma conta Claude paga | Antes, o aviso de que a conta vai atender todos (`AVISO_DO_RODIZIO`). Depois, "✓ A sua conta entrou no rodízio como Conta N." e o chat volta a responder. A conta aparece no gestão, na lista do rodízio. |
 | Cortesia | app › sair › Entrar com `…ccc-cortesia` | Sem cartão de oferta, ganha a box e conversa sem conta própria, mesmo com a exigência ligada: "Você está em cortesia até DD/MM: por enquanto usa o rodízio sem conta própria. Depois dessa data, entre com a sua conta do Claude para continuar." |
-| Desligar a exigência | gestão | Desligada, os participantes da produção voltam a conversar sem conta própria. |
+| Devolver a exigência | gestão › a chave volta para como estava antes do teste | Se estava desligada, os participantes da produção voltam a conversar sem conta própria. Se já estava ligada, fica ligada: desligar aqui mudaria a regra da produção. |
 
 ## Ainda não verificado por ninguém
 
