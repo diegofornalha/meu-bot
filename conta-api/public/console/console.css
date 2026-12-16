@@ -229,8 +229,10 @@ pre.diagnostico { contain: inline-size; margin: 0; padding: 8px 10px; border-rad
 .uso-contas:empty { display: none; }
 .uso-conta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--cartao); font-size: 14px; }
 .uso-conta .sub { margin: 0; font-size: 13px; }
-/* O e-mail da conta, numa linha só dela embaixo do cartão: cabe no celular sem empurrar o selo. */
-.uso-conta .uso-conta-email { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+/* O e-mail da conta, numa linha só dela embaixo do cartão. `width: 0` com `min-width: 100%`: ele ocupa a largura que a
+   primeira linha deu ao cartão, sem alargá-lo; o que não cabe vira reticências (o e-mail inteiro fica no title). */
+.uso-conta { max-width: 100%; min-width: 0; }
+.uso-conta .uso-conta-email { flex: 0 0 100%; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
 .uso-tabela td .sub { margin: 0; font-size: 13px; }
 .uso-tabela td:nth-child(n+4) { white-space: nowrap; }
 .uso-detalhe td { white-space: normal; }

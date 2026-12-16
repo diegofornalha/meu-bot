@@ -139,7 +139,9 @@ body.contas-janela .produtos-box { padding-top: 10px; }
 .uso-titulo { margin: 10px 0 4px; }
 .uso-contas { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .uso-conta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-size: 12px; }
-.uso-conta .uso-conta-email { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+/* O e-mail ocupa a largura que a primeira linha deu ao cartão, sem alargá-lo (o inteiro fica no title). */
+.uso-conta { max-width: 100%; min-width: 0; }
+.uso-conta .uso-conta-email { flex: 0 0 100%; width: 0; min-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
 .uso-tabela td { padding: 6px; }
 .uso-tabela .btn { white-space: nowrap; }
 .uso-tabela td:nth-child(n+4) { white-space: nowrap; }
