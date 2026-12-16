@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AVISO_DO_RODIZIO, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
+import { AVISO_DO_RODIZIO, DICA_SUPER_TIRA, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../../dist/renderer/lib/contas-claude.js";
 
 const NOW = 1_800_000_000_000;
 const conta = (over = {}) => ({ id: "c-00000001", rotulo: "Conta 2", email: "b@x.y", padrao: false, home: "/h", ordem: 1, ativa: true, logada: true, uso: { sessao: { pct: 42, resets: NOW / 1000 + 4800 }, semanal: { pct: 10, resets: NOW / 1000 + 3 * 86400 + 7200 }, estado: "ok", motivo: null, ate: null, vistoEm: null }, ...over });
@@ -202,4 +202,27 @@ test("classeDoRecado: o que deu certo sai em verde, o erro em vermelho e o andam
   const recusa = textoDaEntrega({ ok: false, mensagem: "esta conta já está no rodízio desta máquina: entre com outra", descartada: true, contas: null });
   assert.equal(classeDoRecado(recusa.ok ? "ok" : "bad"), "hint guide-pair-note");
   assert.equal(classeDoRecado("andamento"), "hint");
+});
+
+test("super admin tira conta do rodízio: a linha leva o número e a marca da máquina; o recado diz o que houve", async () => {
+  const l = linhasDoRodizio([{ n: 1, estado: "ok" }, { n: 3, estado: "bloqueada", tira: true }, { n: 4, estado: "ok", tira: "sim" }, { n: 5, estado: "ok", sua: true, tira: 1 }], NOW);
+  assert.deepEqual(l.map((x) => [x.n, x.nome, x.estado, x.tira]), [[1, "Conta 1", "pronta", false], [3, "Conta 3", "fora do rodízio", true], [4, "Conta 4", "pronta", false], [5, "Conta 5 · sua", "pronta", false]], "só `true` vale como marca");
+  assert.deepEqual(textoDaRetirada({ ok: true, n: 3, contas: null }), { ok: true, text: "✓ Conta 3 removida do rodízio." });
+  assert.deepEqual(textoDaRetirada({ ok: false, codigo: "so_super", mensagem: "só um super admin tira uma conta do rodízio desta máquina", contas: null }), { ok: false, text: "✗ A conta não saiu do rodízio: só um super admin tira uma conta do rodízio desta máquina." });
+  assert.match(DICA_SUPER_TIRA, /super admin/); assert.match(DICA_SUPER_TIRA, /entra de novo/);
+  // O botão é só do super admin: a tela e o main usam a mesma regra.
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { tiraContaDoRodizio } = require("../../dist/shared/conta-claude-trava.js");
+  assert.deepEqual(["super", "admin", null, undefined].map((p) => tiraContaDoRodizio(p)), [true, false, false, false]);
+  // O que a máquina respondeu ao pedido, sem confiar no corpo.
+  const { retiradaDaResposta } = require("../../dist/main/maquina/contas-entrega-core.js");
+  const relidas = { contas: [], limiares: { sessao: 90, semanal: 95 }, atual: null, proximaEm: null };
+  assert.deepEqual(retiradaDaResposta(3, null, relidas), { ok: false, codigo: "sem-resposta", mensagem: "a máquina não respondeu; tente de novo", contas: relidas });
+  const veio = { contas: [{ id: "global" }], limiares: { sessao: 90, semanal: 95 }, atual: "global", proximaEm: null, tirada: { n: 3 } };
+  assert.deepEqual(retiradaDaResposta(3, { status: 200, corpo: veio }, null), { ok: true, n: 3, contas: veio });
+  assert.deepEqual(retiradaDaResposta(3, { status: 200, corpo: "ok" }, relidas), { ok: true, n: 3, contas: relidas }, "200 sem a lista: vale a relida");
+  assert.deepEqual(retiradaDaResposta(3, { status: 403, corpo: { error: { message: " só um super admin tira uma conta do rodízio desta máquina ", code: "so_super" } } }, relidas), { ok: false, codigo: "so_super", mensagem: "só um super admin tira uma conta do rodízio desta máquina", contas: relidas });
+  assert.deepEqual(retiradaDaResposta(3, { status: 404, corpo: { error: { message: "conta inválida" } } }, null), { ok: false, codigo: "backend-antigo", mensagem: "o backend desta máquina ainda não sabe tirar contas do rodízio (atualize o backend no seletor)", contas: null });
+  assert.deepEqual(retiradaDaResposta(3, { status: 500, corpo: { error: { message: "<b>x</b>", code: "CÓDIGO RUIM" } } }, null), { ok: false, codigo: "erro", mensagem: "a máquina respondeu 500", contas: null }, "código fora da régua: o texto que veio não vai para a tela");
 });

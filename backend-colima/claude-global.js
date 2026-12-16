@@ -340,14 +340,17 @@ const ESTADOS_DO_RODIZIO = new Set(['ok', 'aviso', 'esgotada', 'bloqueada', 'des
  * O que o usuário pode saber das contas do root que respondem por ele: o número fixo ("Conta 1"), o estado e os
  * percentuais da sessão e da semana, qual delas o atendeu por último e se foi ele quem a pôs no rodízio (`sua`). Nunca
  * o e-mail, o id, o dono, nem o rótulo que o admin escreveu (pode ter nome ou e-mail). Conta desligada do rodízio não aparece, e o número das outras não muda.
+ * Com `tira` (o usuário é o super admin, `podeTirar`), cada conta que ele pode tirar vem marcada (`tira: true`): todas
+ * as de número fixo, menos a do login do root. É pela marca que o app dele mostra o "Remover".
  */
-function rodizioPara(usuario, cs = contas) {
+function rodizioPara(usuario, cs = contas, tira = false) {
   const int = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : null);
   const janela = (j) => (j && typeof j.pct === 'number' && Number.isFinite(j.pct) ? { pct: Math.max(0, Math.min(100, Math.round(j.pct))), resets: int(j.resets) } : null);
   const ultima = ultimaContaDe.get(usuario) || null;
-  return cs.listar().contas.filter((c) => !c.global).map((c, i) => ({ c, n: Number.isInteger(c.numero) && c.numero >= 1 ? c.numero : i + 1 })).filter(({ c }) => c.ativa).map(({ c, n }) => {
+  return contasDeUsuarios.numeradas(cs.listar().contas).filter(({ c }) => c.ativa).map((x) => {
+    const { c, n } = x;
     const u = c.uso || {};
-    return { n, rotulo: `Conta ${n}`, estado: !c.logada ? 'bloqueada' : ESTADOS_DO_RODIZIO.has(u.estado) ? u.estado : 'desconhecida', sessao: janela(u.sessao), semanal: janela(u.semanal), ate: int(u.ate), vistoEm: int(u.vistoEm), atual: c.id === ultima, sua: typeof c.dono === 'string' && c.dono === usuario };
+    return { n, rotulo: `Conta ${n}`, estado: !c.logada ? 'bloqueada' : ESTADOS_DO_RODIZIO.has(u.estado) ? u.estado : 'desconhecida', sessao: janela(u.sessao), semanal: janela(u.semanal), ate: int(u.ate), vistoEm: int(u.vistoEm), atual: c.id === ultima, sua: typeof c.dono === 'string' && c.dono === usuario, ...(tira && contasDeUsuarios.saiPeloApp(x) ? { tira: true } : {}) };
   }).sort((a, b) => a.n - b.n); // pela ordem dos números: a conta que acabou de entrar não passa à frente da "Conta 1"
 }
 
@@ -425,7 +428,7 @@ function servir(porta, dep = {}) {
       let corpo;
       try {
         const s = contasDeUsuarios.situacaoDe(usuario, cs.listar().contas, cfg(), exg());
-        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte });
+        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs, contasDeUsuarios.podeTirar(usuario, exg())), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte });
       } catch (e) { log(`${usuario}: rodízio: ${e.message}`); return erro(res, 500, 'api_error', 'o Claude Code Global não conseguiu ler as contas'); }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(corpo);
@@ -449,6 +452,21 @@ function servir(porta, dep = {}) {
           .finally(() => entregando.delete(usuario));
       });
       return undefined;
+    }
+    // O super admin tira uma conta do rodízio pelo número dela (claude-global-contas.js: quem pode é o exigencia.json).
+    const tirar = req.method === 'DELETE' ? contasDeUsuarios.ROTA_TIRAR_RE.exec(String(req.url)) : null;
+    if (tirar !== null) {
+      req.resume();
+      let r;
+      try { r = contasDeUsuarios.tirar({ usuario, n: Number(tirar[1]), cs, exigencia: exg() }); }
+      catch (e) { log(`${usuario}: tirar a Conta ${tirar[1]} do rodízio: ${e.message}`); r = { status: 500, corpo: { erro: { codigo: 'erro', mensagem: 'o Claude Code Global não conseguiu tirar a conta' } } }; }
+      if (r.status === 200) {
+        // Quem vinha sendo atendido por ela passa a ser atendido por outra na próxima mensagem.
+        for (const [u, id] of ultimaContaDe) if (id === r.id) ultimaContaDe.delete(u);
+        log(`${usuario}: tirou a Conta ${r.corpo.n} do rodízio (${r.id}${r.dono !== null ? `, de ${r.dono}` : ''})`);
+      } else log(`${usuario}: tirar a Conta ${tirar[1]} do rodízio → ${r.status} (${r.corpo.erro.codigo})`);
+      res.writeHead(r.status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify(r.corpo));
     }
     if (!PERMITIDO.some((re) => re.test(req.url))) { log(`${usuario}: recusado ${req.method} ${req.url}`); return erro(res, 403, 'permission_error', 'o Claude Code Global só atende conversas'); }
     // Quem precisa ter conta no rodízio e não tem uma válida não conversa: o app dele mostra o login.

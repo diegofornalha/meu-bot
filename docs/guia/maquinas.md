@@ -430,7 +430,8 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     "Claude Code Global" sem a lista; o e-mail some assim que o app do usuário for desta versão.
 - **A conta do usuário no rodízio (Claude Code Compartilhado, 12 dez):**
   - A ideia: cada participante entra com uma conta do Claude dele e ela passa a atender todos os usuários da
-    máquina, junto com as do root. Só o admin tira uma conta do rodízio.
+    máquina, junto com as do root. Só o admin tira uma conta do rodízio (pelo meu-bot-admin) e, desde 15 dez, o
+    super admin pelo próprio app (item "O super admin tira uma conta do rodízio pelo app", abaixo).
   - Dois interruptores por máquina, em `/etc/meu-bot/claude-global/config.json`, relidos sem reiniciar o serviço e
     desligados enquanto não forem escritos: `contribuicao` (aceita contas de usuários) e `exigirConta` (aplica a
     exigência). O instalador não mexe neles.
@@ -455,6 +456,20 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     add-on dispensa, com o prazo; o super admin nunca é exigido; os demais são. Vão só o nome da box, a regra e o
     prazo, e só as boxes do registro do provisionador entram no arquivo. Sem resposta boa da conta, fica a regra
     anterior. O provisionador da VPS fala com a conta de produção: a rota precisa estar publicada lá.
+  - O super admin tira uma conta do rodízio pelo app (15 dez): a conta marca a box dele com `tiraContas: true` na
+    regra (`regraDoRodizio`; nos demais o campo nem vai), o provisionador repassa a marca ao `exigencia.json` e o
+    intermediário passa a (1) marcar com `tira: true`, na lista dele, cada conta de número fixo que não é a do login
+    do root e (2) aceitar `DELETE /meu-bot/rodizio/contas/<n>` com a chave dele (`tirar`, em
+    `claude-global-contas.js`). Quem não tem a marca recebe 403 `so_super`, mesmo sendo o dono da conta. Sai a conta
+    inteira (o login guardado e o lugar no registro do root): se era de um participante, ele entra de novo com ela
+    para voltar, e com `exigirConta` ligada fica sem conversar até lá. No backend do usuário a rota é
+    `DELETE /v1/meu-bot/contas-claude/rodizio/<n>` (`tirarDoRodizio`, em `contas-claude.js`; auditoria
+    `conta-claude.tirada-do-rodizio`). No app, o "Remover" aparece em cada linha da lista do rodízio quando a conta
+    logada é de super admin e a máquina mandou a marca; o main confirma o papel na conta antes de pedir
+    (`contas-claude:rodizio-tirar`). Para valer numa máquina: a conta-api publicada com a marca (staging e produção
+    falam com a mesma máquina, então o super admin de qualquer um dos dois ambientes tira), o provisionador
+    reinstalado (`scripts/provisionador-instalar.mjs`), o intermediário atualizado (aba "Claude Code Global") e o
+    backend do usuário na 1.18.20.
   - O global de cada box: a cada volta (1 min) o provisionador confere que toda box ativa do registro dele tem a
     chave do global nos dois lados (`cgConferirSh`) e religa só a que ficou sem. Numa box de cliente, desligar o
     global pela aba do admin não dura um minuto: quem deve sair sai pela suspensão do acesso.

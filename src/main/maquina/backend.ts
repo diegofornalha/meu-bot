@@ -8,8 +8,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { lerCotaJson } from "../agente/espaco-core";
-import type { AlertPrefs, AccountStatus, ClaudeSessionRef, BackendModel, ContaClaude, ContasClaudeView, EntregaDeConta, LicenseView, LimiaresClaude, ToolEvent } from "../../shared/ipc";
-import { entregaDaResposta } from "./contas-entrega-core";
+import type { AlertPrefs, AccountStatus, ClaudeSessionRef, BackendModel, ContaClaude, ContasClaudeView, EntregaDeConta, LicenseView, LimiaresClaude, RetiradaDoRodizio, ToolEvent } from "../../shared/ipc";
+import { entregaDaResposta, retiradaDaResposta } from "./contas-entrega-core";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { persistConversations, saveTranscript, setConversationModel, type BackendMessage, type Conversation } from "../conversa/conversation";
 import { lerProvedores, recuoDoTurno, tempoLimiteMs } from "../../shared/modelos";
@@ -408,21 +408,33 @@ export const limiaresContasClaude = (host: string, limiares: Partial<LimiaresCla
  * código é `sem-resposta`. A lista de contas é relida no fim, aceita ou não.
  */
 export async function compartilharContaClaude(host: string, id: string, descartar: boolean): Promise<EntregaDeConta> {
-  let tunnel: { localPort: number; apiKey: string };
-  try { tunnel = await readyTunnel(host, null); } catch { return entregaDaResposta(null, null); }
-  const payload = Buffer.from(JSON.stringify({ descartar }), "utf8");
-  const r = await new Promise<{ status: number; corpo: unknown } | null>((resolve) => {
-    // A máquina fala com a Anthropic antes de responder (o perfil e a renovação do login): o prazo é maior que o de uma leitura.
-    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: contaPath(id, "/compartilhar"), method: "POST", headers: { Authorization: `Bearer ${tunnel.apiKey}`, "Content-Type": "application/json", "Content-Length": String(payload.length) }, timeout: 60_000 }, (res) => {
+  // A máquina fala com a Anthropic antes de responder (o perfil e a renovação do login): o prazo é maior que o de uma leitura.
+  const r = await backendComStatus(host, "POST", contaPath(id, "/compartilhar"), { descartar }, 60_000);
+  return entregaDaResposta(r, r !== null && r.status === 200 ? null : await fetchContasClaude(host));
+}
+/**
+ * Super admin: tira do rodízio do Claude Code Global a conta de número `n` (DELETE …/rodizio/<n>). Quem decide se ele
+ * pode é a máquina; a recusa dela chega com o código e o motivo. A lista de contas é relida depois de uma recusa.
+ */
+export async function tirarDoRodizioClaude(host: string, n: number): Promise<RetiradaDoRodizio> {
+  if (!Number.isInteger(n) || n < 1 || n > 999) throw new Error("conta inválida");
+  const r = await backendComStatus(host, "DELETE", `/v1/meu-bot/contas-claude/rodizio/${n}`, undefined, 30_000);
+  return retiradaDaResposta(n, r, r !== null && r.status === 200 ? null : await fetchContasClaude(host));
+}
+/** Um pedido ao backend que devolve o status e o corpo como vieram (o `backendJson` só diria "não respondeu"); null sem túnel ou sem resposta. */
+function backendComStatus(host: string, method: "POST" | "DELETE", pathname: string, body: unknown, timeoutMs: number): Promise<{ status: number; corpo: unknown } | null> {
+  return readyTunnel(host, null).then((tunnel) => new Promise<{ status: number; corpo: unknown } | null>((resolve) => {
+    const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), "utf8");
+    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: pathname, method, headers: { Authorization: `Bearer ${tunnel.apiKey}`, ...(payload === null ? {} : { "Content-Type": "application/json", "Content-Length": String(payload.length) }) }, timeout: timeoutMs }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () => { let corpo: unknown = null; try { corpo = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { corpo = null; } resolve({ status: res.statusCode ?? 0, corpo }); });
     });
     req.on("error", () => resolve(null));
     req.on("timeout", () => { req.destroy(); resolve(null); });
-    req.write(payload); req.end();
-  });
-  return entregaDaResposta(r, r !== null && r.status === 200 ? null : await fetchContasClaude(host));
+    if (payload !== null) req.write(payload);
+    req.end();
+  }), () => null);
 }
 
 /** Avisos de segurança gravados na máquina (alertas.json): null = backend antigo/fora do ar. */

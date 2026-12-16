@@ -458,3 +458,37 @@ test("entregar: manda o login da conta ao intermediário com a chave do usuário
     assert.ok(reg.conta(presa.id), "a conta continua na lista, e a pessoa foi avisada");
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
+
+test("tirar do rodízio: o pedido vai ao intermediário com a chave do usuário e o número; a recusa volta com o motivo", async () => {
+  const { home, reg } = ambiente();
+  try {
+    assert.deepEqual(contasClaude.lerRodizio([{ n: 1, estado: "ok", tira: false }, { n: 2, estado: "bloqueada", tira: true }, { n: 3, estado: "ok", tira: "sim" }]).map((c) => [c.n, c.tira === true, "tira" in c]), [[1, false, false], [2, true, true], [3, false, false]], "a marca só passa como `true`");
+    const pedidos = [];
+    let responder = async () => ({ status: 200, json: async () => ({ n: 3 }) });
+    let rodizio = [{ n: 1, estado: "ok" }, { n: 3, estado: "bloqueada", tira: true }];
+    const dep = { fetch: async (url, opts = {}) => { pedidos.push({ url, method: opts.method || "GET", auth: opts.headers.authorization, body: opts.body ?? null }); if (url.endsWith("/meu-bot/rodizio")) return { status: 200, json: async () => ({ contas: rodizio }) }; return responder(); } };
+    const codigo = async (n) => { const r = await reg.tirarDoRodizio(n, dep); return r.ok ? `ok ${r.n}` : `${r.status} ${r.codigo}`; };
+    for (const ruim of [0, -3, 1.5, 1000, "3", null, undefined]) assert.equal(await codigo(ruim), "400 conta");
+    assert.equal(await codigo(3), "409 sem_global");
+    assert.deepEqual(pedidos, [], "sem número válido ou sem o global, nada sai daqui");
+    const arq = path.join(home, ".local", "share", "meu-bot", "claude-global.json");
+    mkdirSync(path.dirname(arq), { recursive: true }); writeFileSync(arq, JSON.stringify({ url: "http://127.0.0.1:18780", chave: "B".repeat(40) }));
+    await reg.atualizarRodizio({ ...dep, forcar: true }); pedidos.length = 0;
+    // Aceita: o DELETE leva só o número e a chave; a lista é relida na hora e a conta já não está lá.
+    rodizio = [{ n: 1, estado: "ok" }];
+    assert.equal(await codigo(3), "ok 3");
+    assert.deepEqual(pedidos[0], { url: "http://127.0.0.1:18780/meu-bot/rodizio/contas/3", method: "DELETE", auth: `Bearer ${"B".repeat(40)}`, body: null });
+    assert.equal(pedidos[1].url, "http://127.0.0.1:18780/meu-bot/rodizio");
+    assert.deepEqual(reg.rodizio().map((c) => c.n), [1]);
+    // Recusas: a do intermediário (com o motivo dele), a de um intermediário de antes (403 sem o nosso corpo) e a queda.
+    responder = async () => ({ status: 403, json: async () => ({ erro: { codigo: "so_super", mensagem: "só um super admin tira uma conta do rodízio desta máquina" } }) });
+    assert.deepEqual(await reg.tirarDoRodizio(1, dep), { ok: false, status: 403, codigo: "so_super", mensagem: "só um super admin tira uma conta do rodízio desta máquina" });
+    responder = async () => ({ status: 403, json: async () => ({ type: "error", error: { type: "permission_error", message: "o Claude Code Global só atende conversas" } }) });
+    const antigo = await reg.tirarDoRodizio(1, dep);
+    assert.equal(antigo.codigo, "antigo"); assert.match(antigo.mensagem, /o admin precisa atualizá-lo/);
+    responder = async () => ({ status: 500, json: async () => { throw new Error("não é json"); } });
+    assert.deepEqual(await reg.tirarDoRodizio(1, dep), { ok: false, status: 500, codigo: "erro", mensagem: "o Claude Code Global respondeu 500" });
+    responder = async () => { throw new Error("ECONNREFUSED"); };
+    assert.equal(await codigo(1), "502 rede");
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});

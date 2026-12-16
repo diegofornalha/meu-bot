@@ -119,6 +119,7 @@ async function intermediarioFalso(estado) {
       const responder = (status, j) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(j)); };
       if (req.method === "GET" && req.url === "/meu-bot/rodizio") return responder(200, estado.rodizio);
       if (req.method === "POST" && req.url === "/meu-bot/rodizio/contas") return responder(estado.entrega.status, estado.entrega.corpo);
+      if (req.method === "DELETE" && /^\/meu-bot\/rodizio\/contas\/\d+$/.test(req.url) && estado.tirar) return responder(estado.tirar.status, estado.tirar.corpo);
       return responder(403, { type: "error", error: { type: "permission_error", message: "o Claude Code Global só atende conversas" } });
     });
   });
@@ -181,4 +182,42 @@ test("Compartilhado: sem a conta própria no rodízio o turno para em conta_exig
     assert.deepEqual((await s.api("GET", "/v1/meu-bot/contas-claude")).json.contas.map((x) => x.id), ["global", "padrao"]);
     assert.equal(existsSync(path.join(d.home, ".credentials.json")), false);
   } finally { await s.parar(); falso.fechar(); }
+});
+
+test("Super admin: tirar uma conta do rodízio pelo backend passa o pedido ao intermediário e devolve a lista relida", { timeout: 60_000 }, async () => {
+  const estado = { rodizio: { contas: [{ n: 1, estado: "ok" }, { n: 3, estado: "bloqueada", tira: true }], aceitaContas: true, exige: false, emDia: true, suas: 0, cortesiaAte: null }, entrega: { status: 500, corpo: {} }, tirar: null };
+  const falso = await intermediarioFalso(estado);
+  const s = await subir();
+  try {
+    const chave = "g".repeat(48);
+    // Sem o global ligado para este usuário, não há a quem pedir.
+    const semGlobal = await s.api("DELETE", "/v1/meu-bot/contas-claude/rodizio/3");
+    assert.equal(semGlobal.status, 409); assert.equal(semGlobal.json.error.code, "sem_global");
+    mkdirSync(path.join(s.home, ".local", "share", "meu-bot"), { recursive: true });
+    writeFileSync(path.join(s.home, ".local", "share", "meu-bot", "claude-global.json"), JSON.stringify({ url: falso.url, chave }));
+    // A tela recebe a marca de cada conta que o super admin pode tirar.
+    const lista = (await s.api("GET", "/v1/meu-bot/contas-claude")).json;
+    assert.deepEqual(lista.contas[0].rodizio.map((x) => [x.rotulo, x.tira === true]), [["Conta 1", false], ["Conta 3", true]]);
+    // Intermediário de antes desta rota (403 "só atende conversas"): a recusa explica.
+    const antigo = await s.api("DELETE", "/v1/meu-bot/contas-claude/rodizio/3");
+    assert.equal(antigo.status, 403); assert.equal(antigo.json.error.code, "antigo");
+    // Quem não é super admin: a recusa do intermediário chega inteira.
+    estado.tirar = { status: 403, corpo: { erro: { codigo: "so_super", mensagem: "só um super admin tira uma conta do rodízio desta máquina" } } };
+    const recusa = await s.api("DELETE", "/v1/meu-bot/contas-claude/rodizio/3");
+    assert.equal(recusa.status, 403); assert.deepEqual(recusa.json.error, { message: "só um super admin tira uma conta do rodízio desta máquina", type: "invalid_request_error", code: "so_super" });
+    // Aceita: o DELETE viajou com a chave do usuário e só o número; a lista volta relida, sem a conta.
+    estado.tirar = { status: 200, corpo: { n: 3 } };
+    estado.rodizio = { ...estado.rodizio, contas: [{ n: 1, estado: "ok" }] };
+    const ok = await s.api("DELETE", "/v1/meu-bot/contas-claude/rodizio/3");
+    assert.equal(ok.status, 200); assert.deepEqual(ok.json.tirada, { n: 3 });
+    assert.deepEqual(ok.json.contas[0].rodizio.map((x) => x.rotulo), ["Conta 1"]);
+    const pedidos = falso.pedidos.filter((p) => p.method === "DELETE");
+    assert.deepEqual(pedidos.map((p) => [p.url, p.auth, p.corpo]), Array(3).fill(["/meu-bot/rodizio/contas/3", `Bearer ${chave}`, ""]));
+    // Fora da régua não vira pedido ao intermediário: cai na rota das contas desta máquina, que não a conhece.
+    for (const fora of ["0", "1000", "abc", "3/x"]) assert.equal((await s.api("DELETE", `/v1/meu-bot/contas-claude/rodizio/${fora}`)).status, 404, fora);
+    assert.equal(falso.pedidos.filter((p) => p.method === "DELETE").length, 3);
+    // As outras rotas das contas seguem como eram: "rodizio" não é id de conta.
+    assert.equal((await s.api("PATCH", "/v1/meu-bot/contas-claude/rodizio/3", { ativa: false })).status, 404);
+  } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; }
+  finally { await s.parar(); falso.fechar(); }
 });

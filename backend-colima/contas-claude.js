@@ -63,7 +63,8 @@ const ESTADOS_DO_RODIZIO = ['ok', 'aviso', 'esgotada', 'bloqueada', 'desconhecid
 /**
  * As contas do root atrás da conta "global", como o intermediário as conta (GET /meu-bot/rodizio). Dado de fora: só
  * número, estado conhecido e percentual entram; o rótulo é refeito aqui ("Conta 2"), nunca o texto que veio. null =
- * resposta fora do formato (intermediário antigo ou fora do ar).
+ * resposta fora do formato (intermediário antigo ou fora do ar). `tira` só vai quando o intermediário disse que este
+ * usuário (o super admin) pode tirar aquela conta do rodízio.
  */
 function lerRodizio(bruto) {
   if (!Array.isArray(bruto)) return null;
@@ -76,7 +77,7 @@ function lerRodizio(bruto) {
     const n = Number(x.n);
     if (!Number.isInteger(n) || n < 1 || n > MAX_NUMERO || vistos.has(n)) continue;
     vistos.add(n);
-    lista.push({ n, rotulo: `Conta ${n}`, estado: ESTADOS_DO_RODIZIO.includes(x.estado) ? x.estado : 'desconhecida', sessao: janela(x.sessao), semanal: janela(x.semanal), ate: int(x.ate), vistoEm: int(x.vistoEm), atual: x.atual === true, sua: x.sua === true });
+    lista.push({ n, rotulo: `Conta ${n}`, estado: ESTADOS_DO_RODIZIO.includes(x.estado) ? x.estado : 'desconhecida', sessao: janela(x.sessao), semanal: janela(x.semanal), ate: int(x.ate), vistoEm: int(x.vistoEm), atual: x.atual === true, sua: x.sua === true, ...(x.tira === true ? { tira: true } : {}) });
   }
   return lista;
 }
@@ -257,6 +258,32 @@ function abrir(opts = {}) {
     }
     await atualizarRodizio({ ...dep, forcar: true });
     return { ok: true, n: j && Number.isInteger(j.n) ? j.n : null, ...(aviso !== null ? { aviso } : {}) };
+  }
+
+  /**
+   * O super admin tira do rodízio do Claude Code Global a conta de número `n` (DELETE no intermediário, com a chave
+   * deste usuário). Quem decide se ele pode é o intermediário, pelo que a conta-api disse à máquina; aqui só vai o
+   * pedido. Devolve {ok: true, n} ou {ok: false, status, codigo, mensagem}, e a lista do rodízio é relida na hora.
+   */
+  async function tirarDoRodizio(n, dep = {}) {
+    const buscar = dep.fetch || globalThis.fetch;
+    const nao = (status, codigo, mensagem) => ({ ok: false, status, codigo, mensagem });
+    if (!Number.isInteger(n) || n < 1 || n > MAX_NUMERO) return nao(400, 'conta', 'conta inválida');
+    const g = lerGlobal();
+    if (!g) return nao(409, 'sem_global', 'esta máquina não tem o Claude Code Global ligado para você');
+    let r; let j = null;
+    try {
+      r = await buscar(`${g.url}${ROTA_CONTAS}/${n}`, { method: 'DELETE', headers: { authorization: `Bearer ${g.chave}`, accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+      j = await r.json().catch(() => null);
+    } catch (_) { return nao(502, 'rede', 'o Claude Code Global desta máquina não respondeu; tente de novo'); }
+    if (r.status !== 200) {
+      const e = j && j.erro && typeof j.erro === 'object' ? j.erro : {};
+      // 403 sem o nosso corpo = intermediário de antes disto ("só atende conversas").
+      const antigo = r.status === 403 && typeof e.codigo !== 'string';
+      return nao(r.status, antigo ? 'antigo' : typeof e.codigo === 'string' ? e.codigo.slice(0, 40) : 'erro', antigo ? 'o Claude Code Global desta máquina ainda não tira contas pelo app (o admin precisa atualizá-lo)' : typeof e.mensagem === 'string' ? e.mensagem.slice(0, 300) : `o Claude Code Global respondeu ${r.status}`);
+    }
+    await atualizarRodizio({ ...dep, forcar: true });
+    return { ok: true, n };
   }
 
   function carregar() {
@@ -599,7 +626,7 @@ function abrir(opts = {}) {
     } catch (_) { return []; }
   }
 
-  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
+  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
 }
 
 /**

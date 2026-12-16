@@ -10,7 +10,7 @@ import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
-import { atualizarContaClaude, compartilharContaClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
+import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp } from "../licenca/acesso";
@@ -25,7 +25,7 @@ import { numerosOk } from "../navegador/navegador-whatsapp-hermes-core";
 import { crmCriarPipeline, crmDefinirPadrao, crmLocal } from "../crm/crm-local";
 import { caps } from "../app/variant";
 import { papelConfirmado } from "../conta/conta";
-import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../../shared/conta-claude-trava";
+import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../../shared/conta-claude-trava";
 import { eventoHook } from "../app/depuracao";
 import { disableSshCheck, restoreLastPolicy } from "../maquina/tailscale";
 import { cancelPairing, esquecerWhatsapp, pairingInProgress, runSsh, setDmPolicy, setTypingMode, startPairing, whatsappBranch, whatsappEscolherAgente, whatsappLogout, whatsappSetDono, whatsappStatus, whatsappUazapi } from "../whatsapp/whatsapp";
@@ -619,6 +619,17 @@ export function registerClientIpc(): void {
     const id = contaId(payload);
     if (id === "padrao") throw new Error("o login desta máquina não vai para o rodízio: adicione a conta pelo botão do rodízio");
     return compartilharContaClaude(h.host, id, (payload as { descartar?: unknown } | null)?.descartar === true);
+  });
+  // Tirar uma conta do rodízio de todos pelo app: só o super admin. O papel é confirmado na conta agora (não o que
+  // está guardado), e a máquina confere de novo pelo que a conta-api disse a ela.
+  handleClient("contas-claude:rodizio-tirar", async (event, payload: unknown) => {
+    const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");
+    const n = (payload as { n?: unknown } | null)?.n;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 999) throw new Error("conta inválida");
+    const p = await papelConfirmado();
+    if (p === null) throw new Error("não consegui confirmar a sua conta agora (entre na conta e confira a internet)");
+    if (!tiraContaDoRodizio(p.admin)) throw new Error(SO_SUPER_TIRA_CONTA);
+    return tirarDoRodizioClaude(h.host, n);
   });
   handleClient("contas-claude:limiares", (event, payload: unknown) => {
     const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");

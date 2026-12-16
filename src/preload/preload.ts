@@ -211,6 +211,7 @@ const clientApi: MeuBotClientApi = {
   contasClaudeConferir: (id: string) => ipcRenderer.invoke("contas-claude:conferir", { id }),
   contasClaudeLimiares: (limiares: { sessao?: number; semanal?: number }) => ipcRenderer.invoke("contas-claude:limiares", limiares),
   contasClaudeCompartilhar: (id: string, descartar: boolean) => ipcRenderer.invoke("contas-claude:compartilhar", { id, descartar }),
+  contasClaudeTirarDoRodizio: (n: number) => ipcRenderer.invoke("contas-claude:rodizio-tirar", { n }),
   getLicense: () => ipcRenderer.invoke("license:get", {}),
   disableTailscaleCheck: () => ipcRenderer.invoke("tailscale:disable-check", {}),
   restoreTailscalePolicy: () => ipcRenderer.invoke("tailscale:restore", {}),

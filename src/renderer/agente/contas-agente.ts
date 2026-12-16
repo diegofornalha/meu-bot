@@ -1,8 +1,8 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { type TomDoRecado, AVISO_DO_RODIZIO, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, usoTexto } from "../lib/contas-claude.js";
+import { type TomDoRecado, AVISO_DO_RODIZIO, DICA_SUPER_TIRA, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
-import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../lib/pagina-unica.js";
+import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../lib/pagina-unica.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { hostLabel } from "../lib/probe-text.js";
@@ -264,6 +264,18 @@ async function entregarAoRodizio(id: string, descartar: boolean): Promise<void> 
   } catch (err) { contasMsg = { text: `✗ ${ipcErrorText(err)}`, tom: "bad" }; }
   finally { contasOcupado = false; paintClaudeLine(); ctx.paintGuide(); void refreshClaudeLine(); }
 }
+/** Super admin: tira do rodízio de todos a conta de número `n` e mostra o resultado no cartão. Quem decide é a máquina. */
+async function tirarDoRodizio(n: number): Promise<void> {
+  if (contasOcupado) return;
+  contasOcupado = true; contasMsg = { text: `Tirando a Conta ${n} do rodízio…`, tom: "andamento" }; ctx.paintGuide();
+  try {
+    const r = await window.meuBot.contasClaudeTirarDoRodizio(n);
+    if (r.contas !== null) contasClaude = r.contas;
+    const t = textoDaRetirada(r);
+    contasMsg = { text: t.text, tom: t.ok ? "ok" : "bad" };
+  } catch (err) { contasMsg = { text: `✗ ${ipcErrorText(err)}`, tom: "bad" }; }
+  finally { contasOcupado = false; paintClaudeLine(); ctx.paintGuide(); void refreshClaudeLine(); }
+}
 /** "Adicionar a minha conta ao rodízio": cria a conta isolada (ou retoma a que ficou sem login), abre o login e, logada, entrega. */
 async function adicionarAoRodizio(): Promise<void> {
   if (contasOcupado || clState.running) return;
@@ -348,12 +360,23 @@ export function renderContasClaude(box: HTMLElement): void {
       row.append(head);
       // As contas do admin atrás do global, pelo número: a pessoa vê quanto de cada uma já foi, nunca de quem é.
       const rodizio = linhasDoRodizio(c.rodizio);
+      // Super admin: a máquina marca as contas que ele pode tirar do rodízio (`tira`); o botão pede as duas coisas, o
+      // papel na conta e a marca da máquina. Para os demais a lista segue sem controles.
+      const superTira = tiraContaDoRodizio(papelDaConta()) && rodizio.some((l) => l.tira);
       for (const l of rodizio) {
-        const linha = el("div", "conta-rodizio");
+        const linha = el("div", superTira ? "conta-rodizio conta-rodizio-acao" : "conta-rodizio");
         linha.append(el("span", "conta-rodizio-nome", l.uso !== "" ? `${l.nome} · ${l.uso}` : l.nome), el("span", `conta-claude-estado ${l.tone}`, l.estado));
+        if (superTira && l.tira) {
+          const rem = el("button", "btn btn-ghost btn-small conta-rodizio-tirar", "Remover"); rem.type = "button"; rem.disabled = contasOcupado;
+          rem.title = `Tira a Conta ${l.n} do rodízio desta máquina. Se ela for de um participante, ele entra de novo com ela para voltar`;
+          rem.addEventListener("click", () => ctx.armConfirm(rem, "Confirmar? tira do rodízio", () => { void tirarDoRodizio(l.n); }));
+          linha.append(rem);
+        }
         row.append(linha);
       }
-      row.append(el("div", "hint", compartilhado
+      row.append(el("div", "hint", superTira
+        ? `Respondem por todos nesta máquina, em rodízio.${compartilhado ? " As marcadas como «sua» foram postas por você." : ""} ${DICA_SUPER_TIRA}`
+        : compartilhado
         ? "Respondem por todos nesta máquina, em rodízio. As marcadas como «sua» foram postas por você; só o administrador tira uma conta do rodízio."
         : rodizio.length > 1
         ? "Do admin: respondem primeiro por todos nesta máquina, em rodízio (quando uma chega ao limite, a próxima assume). As suas contas abaixo são a reserva quando todas chegam ao limite."

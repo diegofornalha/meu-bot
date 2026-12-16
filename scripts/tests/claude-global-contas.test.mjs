@@ -219,3 +219,56 @@ test("entrega: a renovação falha e a conta nova não fica reservada; a de quem
     assert.equal(JSON.parse(readFileSync(path.join(conta.home, ".credentials.json"), "utf8")).claudeAiOauth.refreshToken, `${TOKEN("A")}-novo`, "o login que já estava lá não é trocado por um que não renovou");
   } finally { a.fim(); }
 });
+
+test("tirar do rodízio: só quem a conta-api marcou (o super admin), pelo número da tela; a do login do root não sai", () => {
+  const exigencia = cu.lerExigencia({ usuarios: { "box-1": { exige: false, tiraContas: true }, "box-c3": { exige: true }, "box-c5": { exige: false, tiraContas: "sim" }, "box-c7": { exige: false, tiraContas: 1 } } });
+  assert.deepEqual(exigencia.get("box-1"), { exige: false, cortesiaAte: null, tiraContas: true });
+  assert.deepEqual(exigencia.get("box-c3"), { exige: true, cortesiaAte: null }, "nos demais o campo nem existe");
+  assert.deepEqual([cu.podeTirar("box-1", exigencia), cu.podeTirar("box-c3", exigencia), cu.podeTirar("box-c5", exigencia), cu.podeTirar("box-c7", exigencia), cu.podeTirar("box-c9", exigencia)], [true, false, false, false, false], "só `true` vale; usuário sem regra não tira");
+
+  const registro = () => {
+    const contas = [
+      { id: "global", global: true },
+      { id: "padrao", numero: 1, ativa: true },
+      { id: "c-aaaaaaaa", numero: 2, ativa: true, dono: "box-c3" },
+      { id: "c-bbbbbbbb", numero: 5, ativa: false },
+      { id: "c-cccccccc", ativa: true },
+    ];
+    const removidas = [];
+    return { contas, removidas, listar: () => ({ contas: [...contas] }), remover: (id) => { if (id === "c-quebrada") throw new Error("disco cheio"); const i = contas.findIndex((c) => c.id === id); if (i < 0) return false; contas.splice(i, 1); removidas.push(id); return true; } };
+  };
+  const cs = registro();
+  assert.deepEqual(cu.numeradas(cs.listar().contas).map((x) => [x.c.id, x.n, x.fixo]), [["padrao", 1, true], ["c-aaaaaaaa", 2, true], ["c-bbbbbbbb", 5, true], ["c-cccccccc", 4, false]], "o número gravado; sem ele, a posição (a global não conta)");
+  assert.deepEqual(cu.numeradas(cs.listar().contas).map((x) => cu.saiPeloApp(x)), [false, true, true, false], "a do login do root e a de número pela posição não saem pelo app");
+  assert.deepEqual(cu.numeradas(null), []);
+  const tirar = (usuario, n, reg = cs) => cu.tirar({ usuario, n, cs: reg, exigencia });
+  const codigo = (r) => (r.status === 200 ? "ok" : `${r.status} ${r.corpo.erro.codigo}`);
+  // Quem não é super admin não tira nem a própria conta; nada sai.
+  assert.equal(codigo(tirar("box-c3", 2)), "403 so_super");
+  assert.equal(codigo(tirar("box-c9", 2)), "403 so_super");
+  assert.equal(codigo(tirar("root", 2)), "403 so_super");
+  assert.deepEqual(cs.removidas, []);
+  // O super admin: número que não existe, número fora da régua e a conta do login do root.
+  assert.equal(codigo(tirar("box-1", 3)), "404 conta");
+  for (const ruim of [0, -1, 1.5, NaN, "2", null]) assert.equal(codigo(tirar("box-1", ruim)), "400 conta");
+  const fixa = tirar("box-1", 1);
+  assert.equal(codigo(fixa), "409 fixa"); assert.match(fixa.corpo.erro.mensagem, /login do root/);
+  assert.deepEqual(cs.removidas, []);
+  // Sai a conta de um participante (o log sabe de quem era) e uma desligada do rodízio.
+  assert.deepEqual(tirar("box-1", 2), { status: 200, corpo: { n: 2 }, id: "c-aaaaaaaa", dono: "box-c3" });
+  assert.deepEqual(tirar("box-1", 5), { status: 200, corpo: { n: 5 }, id: "c-bbbbbbbb", dono: null });
+  assert.deepEqual(cs.removidas, ["c-aaaaaaaa", "c-bbbbbbbb"]);
+  assert.equal(codigo(tirar("box-1", 5)), "404 conta", "de novo: já saiu");
+  // A conta sem número gravado (registro de antes) passou a ocupar a posição 2: pelo número da posição ninguém tira.
+  assert.equal(codigo(tirar("box-1", 2)), "409 sem_numero");
+  assert.deepEqual(cs.removidas, ["c-aaaaaaaa", "c-bbbbbbbb"]);
+  // O registro falhou ou não achou a conta: a recusa diz, e nada lança.
+  const quebrado = registro(); quebrado.contas.push({ id: "c-quebrada", numero: 9, ativa: true });
+  const falha = tirar("box-1", 9, quebrado);
+  assert.equal(codigo(falha), "500 registro"); assert.match(falha.corpo.erro.mensagem, /disco cheio/);
+  assert.equal(codigo(tirar("box-1", 2, { listar: () => { throw new Error("registro ilegível"); }, remover: () => true })), "500 registro");
+  assert.equal(codigo(tirar("box-1", 2, { listar: () => ({ contas: [{ id: "c-sumiu", numero: 2 }] }), remover: () => false })), "404 conta");
+  // A rota: só um número de 1 a 999 depois de /contas/.
+  for (const [url, n] of [["/meu-bot/rodizio/contas/3", "3"], ["/meu-bot/rodizio/contas/999", "999"]]) assert.equal(cu.ROTA_TIRAR_RE.exec(url)[1], n);
+  for (const url of ["/meu-bot/rodizio/contas", "/meu-bot/rodizio/contas/", "/meu-bot/rodizio/contas/0", "/meu-bot/rodizio/contas/03", "/meu-bot/rodizio/contas/1000", "/meu-bot/rodizio/contas/3/x", "/meu-bot/rodizio/contas/c-aaaaaaaa", "/meu-bot/rodizio/contas/3?x=1", "/meu-bot/rodizio/contas/padrao"]) assert.equal(cu.ROTA_TIRAR_RE.test(url), false, url);
+});

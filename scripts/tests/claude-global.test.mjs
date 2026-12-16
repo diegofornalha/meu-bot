@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -595,4 +595,39 @@ test("coluna Conta própria: em dia, em cortesia até a data, sem conta (barrado
   assert.deepEqual(v.contaPropriaTexto(u(null), true, NOW), { text: "—", tone: "muted" });
   assert.deepEqual(v.contaPropriaTexto(u(null, 1, 1), true, NOW), { text: "1 no rodízio", tone: "muted" });
   assert.deepEqual(v.contaPropriaTexto({}, true, NOW), { text: "—", tone: "muted" }, "estado de um app de antes");
+});
+
+test("super admin tira uma conta do rodízio pela rota; os demais são recusados e a do login do root não sai", async () => {
+  const m = await intermediario({ config: { contribuicao: true }, exigencia: { "box-1": { exige: false, tiraContas: true }, "box-c3": { exige: true } } });
+  try {
+    assert.equal((await m.entregar("box-c3")).status, 200);
+    const tirar = (usuario, n) => m.pedir(usuario, `/meu-bot/rodizio/contas/${n}`, { method: "DELETE" });
+    // A lista do super admin marca o que ele pode tirar (a do login do root, não); a dos outros nem traz a marca.
+    assert.deepEqual((await m.rodizio("box-1")).contas.map((c) => [c.rotulo, c.tira === true]), [["Conta 1", false], ["Conta 2", true]]);
+    assert.doesNotMatch(JSON.stringify(await m.rodizio("box-c3")), /tira/);
+    assert.doesNotMatch(JSON.stringify(await m.rodizio("box-c1")), /tira/);
+    // Sem chave, sem a marca da conta-api (mesmo o dono da conta) e usuário sem regra: nada sai.
+    const origem = new URL((await m.pedir("box-c3", "/saude")).url).origin;
+    assert.equal((await fetch(`${origem}/meu-bot/rodizio/contas/2`, { method: "DELETE" })).status, 401);
+    const dono = await tirar("box-c3", 2);
+    assert.equal(dono.status, 403); assert.equal(dono.headers.get("cache-control"), "no-store");
+    assert.deepEqual((await dono.json()).erro, { codigo: "so_super", mensagem: "só um super admin tira uma conta do rodízio desta máquina" });
+    assert.equal((await (await tirar("box-c1", 2)).json()).erro.codigo, "so_super");
+    assert.equal(m.cs.listar().contas.filter((c) => c.dono === "box-c3").length, 1);
+    // O super admin: a conta do login do root fica, número que não existe é 404, e o que não é número nem chega à rota.
+    assert.equal((await (await tirar("box-1", 1)).json()).erro.codigo, "fixa");
+    assert.equal((await (await tirar("box-1", 7)).json()).erro.codigo, "conta");
+    for (const fora of ["0", "2/x", "padrao", "c-07467750"]) assert.equal((await tirar("box-1", fora)).status, 403, `${fora}: cai no "só atende conversas"`);
+    // Sai a Conta 2: o registro do root a esquece, a pasta do login some e quem era atendido por ela muda de conta.
+    const conta = m.cs.listar().contas.find((c) => c.dono === "box-c3");
+    relay.ultimaContaDe.set("box-c1", conta.id); relay.ultimaContaDe.set("box-c3", "padrao");
+    const ok = await tirar("box-1", 2);
+    assert.equal(ok.status, 200); assert.deepEqual(await ok.json(), { n: 2 });
+    assert.equal(m.cs.listar().contas.some((c) => c.id === conta.id), false);
+    assert.equal(existsSync(path.join(conta.home, ".credentials.json")), false, "o login guardado do participante não fica na máquina");
+    assert.equal(relay.ultimaContaDe.has("box-c1"), false); assert.equal(relay.ultimaContaDe.get("box-c3"), "padrao");
+    assert.deepEqual((await m.rodizio("box-1")).contas.map((c) => c.rotulo), ["Conta 1"]);
+    assert.equal((await m.rodizio("box-c3")).suas, 0);
+    assert.equal((await (await tirar("box-1", 2)).json()).erro.codigo, "conta", "de novo: já saiu");
+  } finally { relay.ultimaContaDe.clear(); m.fim(); }
 });

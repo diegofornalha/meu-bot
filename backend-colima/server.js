@@ -1020,6 +1020,15 @@ const server = http.createServer(async (req, res) => {
       if (url.pathname === '/v1/meu-bot/contas-claude/limiares' && req.method === 'PUT') { contas.definirLimiares(p); return json(res, 200, contas.listar()); }
       // A ordem manual acabou (responde sempre a conta com mais folga): o app de antes ainda chama, e recebe a lista como está.
       if (url.pathname === '/v1/meu-bot/contas-claude/ordem' && req.method === 'PUT') return json(res, 200, contas.listar());
+      // O super admin tira uma conta do rodízio do Claude Code Global pelo número dela ("Conta 3"). Quem decide se
+      // este usuário pode é o intermediário (o que a conta-api disse à máquina); aqui o pedido só passa adiante.
+      const tira = req.method === 'DELETE' ? /^\/v1\/meu-bot\/contas-claude\/rodizio\/([1-9]\d{0,2})$/.exec(url.pathname) : null;
+      if (tira !== null) {
+        const r = await contas.tirarDoRodizio(Number(tira[1]));
+        if (!r.ok) return json(res, r.status >= 400 && r.status < 600 ? r.status : 502, { error: { message: r.mensagem, type: 'invalid_request_error', code: r.codigo } });
+        auditar('conta-claude.tirada-do-rodizio', `Conta ${r.n}`);
+        return json(res, 200, { ...contas.listar(), tirada: { n: r.n } });
+      }
       const m = /^\/v1\/meu-bot\/contas-claude\/(padrao|c-[a-f0-9]{8})(?:\/(usar-agora|conferir|compartilhar))?$/.exec(url.pathname);
       if (m === null) return json(res, 404, { error: { message: 'conta inválida', type: 'invalid_request_error' } });
       const c = contas.conta(m[1]);
