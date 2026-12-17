@@ -17,7 +17,7 @@ import { alreadySeenPrefix, buildSummaryRequest, estimateTokens, planContext, to
 import { applyOps, buildMemoryRequest, getMemory, memorySystemMessage, NOTAS_MAX, parseOps, PERFIL_MAX, setMemory } from "../conversa/memory";
 import { getBackendModel, getBackendPort, getContextBudget, getMemoryEveryTurns } from "../app/settings";
 import { ensureTunnel, execNaMaquina, markDegraded, TunnelFatalError } from "./tunnel";
-import { COMANDO_LOG_BACKEND, classificarPreflight, detalheTentativa, dicaDoLog, erroFinal, podeDiagnosticar, textoPreflight, type FalhaPreflight } from "./preflight-core";
+import { COMANDO_LOG_BACKEND, SEM_CONEXAO_PARA_O_LOG, classificarPreflight, conexaoConferida, detalheTentativa, deveDiagnosticar, dicaDoLog, erroFinal, logFoiLido, textoPreflight, type FalhaPreflight } from "./preflight-core";
 import { evento } from "../app/depuracao";
 import { netState, noteNetworkError } from "../app/net";
 import { browserAgentPort } from "../navegador/browser";
@@ -232,11 +232,13 @@ const diagnosticoEm = new Map<string, number>();
 /**
  * O backend não respondeu na porta com o túnel de pé: lê na máquina o estado do serviço e as últimas linhas do log
  * (journalctl ou backend.log; no Mac, backend-local.log), grava tudo no meu-bot.log, manda o resumo à faixa de depuração
- * e devolve a dica ("MODULE_NOT_FOUND ./gmail") para a mensagem de erro. Nunca lança.
+ * e devolve a dica ("MODULE_NOT_FOUND ./gmail") para a mensagem de erro. Nunca lança. Se o comando não chegou à
+ * máquina (o exec falhou ou voltou vazio), o resumo diz isso e ninguém acusa o backend: o que caiu foi a conexão.
  */
 async function diagnosticarBackend(host: string, porta: number): Promise<string | null> {
   const t0 = Date.now();
   let linhas: string[];
+  let semConexao: string | null = null;
   try {
     if (host === LOCAL_HOST) {
       const p = path.join(app.getPath("userData"), "backend-local.log");
@@ -244,9 +246,15 @@ async function diagnosticarBackend(host: string, porta: number): Promise<string 
     } else {
       const r = await execNaMaquina(host, COMANDO_LOG_BACKEND, 10_000);
       linhas = `${r.stdout}\n${r.stderr}`.split("\n");
+      if (!logFoiLido(r.code, r.stdout.split("\n").filter((l) => l.trim() !== ""))) semConexao = `exec ${String(r.code ?? "timeout")}`;
     }
   } catch (e) {
-    linhas = [`(não consegui ler o log do backend: ${e instanceof Error ? e.message : String(e)})`];
+    linhas = []; semConexao = e instanceof Error ? e.message : String(e);
+  }
+  if (semConexao !== null) {
+    log(`[${host}] ${SEM_CONEXAO_PARA_O_LOG} (porta ${porta}; ${semConexao.slice(0, 160)})`);
+    evento({ origem: "main", dono: null, rota: `backend/log ${host}`, ok: false, ms: Date.now() - t0, resumo: SEM_CONEXAO_PARA_O_LOG, detalhe: { porta, motivo: semConexao.slice(0, 300) } });
+    return null;
   }
   linhas = linhas.map((l) => l.trimEnd()).filter((l) => l !== "");
   const dica = dicaDoLog(linhas);
@@ -294,13 +302,14 @@ async function readyTunnel(host: string, out: Sender | null, signal?: AbortSigna
       lastErr = err; sshErr = err instanceof Error ? err.message : String(err);
     }
     attempt += 1;
-    const texto = falha !== null ? textoPreflight(falha, porta, local) : sshErr ?? "preflight";
+    const texto = falha !== null ? textoPreflight(falha, porta, local, conexaoConferida(attempt, local)) : sshErr ?? "preflight";
     markDegraded(host, texto);
     // Sem internet não adianta insistir 75 s culpando a VM: a faixa OFFLINE explica, e a volta da rede reabre.
     if (lastErr !== null && (await noteNetworkError(lastErr))) throw Object.assign(new Error(offlineMessage("tunnel")), { code: "OFFLINE" });
     if (netState().online === false) throw Object.assign(new Error(offlineMessage("tunnel")), { code: "OFFLINE" });
-    // Backend parado com o túnel de pé: busca o erro real do serviço uma vez por episódio, sem segurar o laço.
-    if (falha !== null && dica === null && podeDiagnosticar(diagnosticoEm.get(host) ?? null, Date.now())) { diagnosticoEm.set(host, Date.now()); dica = diagnosticarBackend(host, porta); }
+    // Backend parado com o túnel de pé: busca o erro real do serviço uma vez por episódio, sem segurar o laço. Só
+    // depois de a conexão ter sido conferida (preflight-core › deveDiagnosticar): um túnel morto também fica mudo.
+    if (dica === null && deveDiagnosticar({ falha, tentativa: attempt, local, ultimoEm: diagnosticoEm.get(host) ?? null, agora: Date.now() })) { diagnosticoEm.set(host, Date.now()); dica = diagnosticarBackend(host, porta); }
     const left = deadline - Date.now();
     if (!interactive ? attempt >= 2 : left <= 0) break;
     const wait = Math.min(RECONNECT_DELAYS_MS[Math.min(attempt - 1, RECONNECT_DELAYS_MS.length - 1)]!, Math.max(left, 1_000));

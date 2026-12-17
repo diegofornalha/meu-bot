@@ -18,6 +18,7 @@ import { provaDoNavegador } from "./navegador/nav-prova";
 import { encerrarSuporteRemoto, ligarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
 import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
+import { TIQUE_MS, saltoDoRelogio } from "./maquina/sono-core";
 import { loadConversations } from "./conversa/conversation";
 import { getAceleracaoHardware, getLastHost, getQuickEntry, getTheme, loadSettings, setLastHost, setQuickEntryStatusProvider } from "./app/settings";
 import { applyQuickEntryShortcut, disposeQuickEntry, initQuickEntry, quickEntryStatus } from "./app/quickEntry";
@@ -291,6 +292,16 @@ app.whenReady().then(() => {
   powerMonitor.on("suspend", () => markSuspect());
   powerMonitor.on("resume", () => { scheduleRevalidate(); void checkNetNow(true); checkUpdateIfStale("acordou"); });
   powerMonitor.on("unlock-screen", () => { scheduleRevalidate(); void checkNetNow(true); checkUpdateIfStale("acordou"); });
+  // Sono que o sistema não avisa (despertar curto do macOS, processo suspenso): o tique chega atrasado.
+  let ultimoTique = Date.now();
+  setInterval(() => {
+    const agora = Date.now();
+    const salto = saltoDoRelogio(ultimoTique, agora);
+    ultimoTique = agora;
+    if (salto === 0) return;
+    log(`o relógio saltou ${Math.round(salto / 1000)} s (o computador dormiu sem avisar)`);
+    markSuspect(); scheduleRevalidate();
+  }, TIQUE_MS).unref();
 });
 
 app.on("window-all-closed", () => {

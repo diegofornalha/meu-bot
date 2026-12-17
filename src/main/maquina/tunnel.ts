@@ -267,10 +267,21 @@ function onForwardExit(h: HostTunnel, child: ChildProcess): void {
   }, 1000);
 }
 
+/**
+ * Enquanto o forward novo abre (até 20 s), o túnel pode ter sido desmontado ou refeito por outro caminho (`teardown`,
+ * o orçamento de reinícios, o fim do app). Gravar no `h.live` de antes lançava "Cannot set properties of undefined
+ * (setting 'forward')" e deixava o ssh recém-aberto sem dono; agora ele é encerrado e quem refez o túnel fica valendo.
+ */
 async function rebuildForward(h: HostTunnel, remotePort: number): Promise<void> {
-  if (h.live === undefined) return;
-  const forward = await startForward(h, h.live.localPort, remotePort);
-  h.live.forward = forward;
+  const live = h.live;
+  if (live === undefined) return;
+  const forward = await startForward(h, live.localPort, remotePort);
+  if (h.live !== live || h.stopping) {
+    log(`[${h.host}] forward reaberto tarde demais (o túnel mudou enquanto abria): encerrado`);
+    forward.stdin?.end(); forward.kill();
+    return;
+  }
+  live.forward = forward;
   setState(h, "ready", "forward reaberto");
 }
 
