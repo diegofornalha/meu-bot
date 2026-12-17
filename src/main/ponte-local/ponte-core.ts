@@ -645,14 +645,42 @@ export function ponteRemota(a: { homeRemota: string; ligada: boolean; portaRemot
 /**
  * Grava o ponte.json (e, com a ponte ligada, o known_hosts) na máquina. O conteúdo vai em base64: nome de pasta com
  * aspas ou acento não vira código do shell de lá. Troca por `mv`, para o agente nunca ler um arquivo pela metade.
+ * O arquivo de passagem leva o pid do shell (`$$`): duas gravações ao mesmo tempo usavam o mesmo `.novo`, e a que
+ * chegava depois ao `mv` falhava com "cannot stat" (visto em 14 dez 2026, quando o túnel de volta subiu duas vezes
+ * no mesmo segundo).
  */
 export function comandoGravarRemoto(estado: PonteRemota, knownHosts: string | null): string {
   const b64 = (s: string): string => Buffer.from(s, "utf8").toString("base64");
-  const grava = (nome: string, conteudo: string): string => `printf %s ${b64(conteudo)} | base64 -d > "$D/${nome}.novo" && mv "$D/${nome}.novo" "$D/${nome}"`;
+  const grava = (nome: string, conteudo: string): string => `printf %s ${b64(conteudo)} | base64 -d > "$D/${nome}.novo.$$" && mv "$D/${nome}.novo.$$" "$D/${nome}"`;
   const partes = [`set -e; umask 077; D="$HOME/${DIR_REMOTO}"; mkdir -p "$D"`];
   if (knownHosts !== null) partes.push(grava("known_hosts", knownHosts));
   partes.push(grava("ponte.json", `${JSON.stringify(estado, null, 2)}\n`), "echo gravado");
   return `bash -c ${aspasSh(partes.join("; "))}`;
+}
+
+/**
+ * Uma execução por vez, e só a do último pedido: quem chega com uma em andamento entra na espera, e um pedido mais
+ * novo toma o lugar do que esperava. É o que a gravação do estado na máquina precisa: o túnel de volta pode subir,
+ * cair e subir de novo em um segundo, e o que tem de ficar gravado é o estado do fim, não o da gravação que terminou
+ * por último. A promessa devolvida assenta quando a fila esvazia. `rodar` que lança não trava a fila.
+ */
+export function filaDoUltimo<T>(rodar: (pedido: T) => Promise<void>): (pedido: T) => Promise<void> {
+  let rodando: Promise<void> | null = null;
+  let espera: { pedido: T } | null = null;
+  const esvaziar = async (): Promise<void> => {
+    try {
+      while (espera !== null) {
+        const { pedido } = espera;
+        espera = null;
+        try { await rodar(pedido); } catch { /* quem roda registra a própria falha */ }
+      }
+    } finally { rodando = null; }
+  };
+  return (pedido) => {
+    espera = { pedido };
+    rodando ??= esvaziar();
+    return rodando;
+  };
 }
 
 // ---- a escolha guardada neste computador

@@ -33,7 +33,7 @@ import { compartilhaConexao, opcoesDoTunel } from "./ssh-opcoes-core";
 import { backendResponde } from "./backend-responde";
 // conta/device.ts importa o `log` daqui: o ciclo é inofensivo, os dois lados só se chamam dentro de funções.
 import { deviceIdentidade } from "../conta/device";
-import { especReversa, pedidoReverso, portaReservaReversa, sondaReversa, type AlvoReverso, type ReversoPedido, type SondaReversa, reversoPossivel } from "./tunel-reverso-core";
+import { especReversa, pedidoReverso, portaReservaReversa, sondaReversa, vagasDeReverso, type AlvoReverso, type ReversoPedido, type SondaReversa, reversoPossivel } from "./tunel-reverso-core";
 const BACKEND_KEY_NAME = "OPENAI_COMPAT_KEY";
 const CONTROL_PERSIST_S = 600;
 const FORWARD_RESTART_BUDGET = 5;
@@ -456,6 +456,17 @@ function startReverseKeeper(): void {
   }, 30_000);
   reverseKeeper.unref?.();
 }
+const vagasReverso = vagasDeReverso();
+/**
+ * Registra o `-R` que acabou de abrir. Se o túnel foi desmontado ou refeito enquanto ele abria, o registro de antes
+ * não vale mais: o filho é encerrado em vez de ficar rodando sem dono, e ninguém é avisado de "up".
+ */
+function adotarReverso(h: HostTunnel, live: Live, chave: string, rev: Reverse): boolean {
+  if (h.live === live && !h.stopping) { live.reverses.set(chave, rev); return true; }
+  log(`[${h.host}] reverso ${chave} abriu tarde demais (o túnel mudou enquanto abria): encerrado`);
+  rev.child.stdin?.end(); rev.child.kill();
+  return false;
+}
 async function reconcileReverse(h: HostTunnel): Promise<void> {
   if (h.reverseBusy) return;
   h.reverseBusy = true;
@@ -468,16 +479,17 @@ async function reconcileReverse(h: HostTunnel): Promise<void> {
     }
     if (live === undefined || h.state !== "ready") return;
     for (const [chave, q] of [...h.reverseWanted]) {
-      if (reversoVivo(live, chave)) continue;
+      // Vivo, ou já sendo reaberto pelo caminho da queda (onReverseExit): não abre um segundo para a mesma chave.
+      if (reversoVivo(live, chave) || !vagasReverso.pegar(h.host, chave)) continue;
       try {
         tellReverse(h.host, chave, "connecting", null);
         const rev = await startReverse(h, chave, q, 0);
-        live.reverses.set(chave, rev);
+        if (!adotarReverso(h, live, chave, rev)) continue;
         tellReverse(h.host, chave, "up", rev.remotePort);
       } catch (e) {
         log(`[${h.host}] reverso ${chave}: ${e instanceof Error ? e.message : String(e)}`);
         tellReverse(h.host, chave, "down", null);
-      }
+      } finally { vagasReverso.soltar(h.host, chave); }
     }
   } finally { h.reverseBusy = false; }
 }
@@ -555,7 +567,12 @@ function onReverseExit(h: HostTunnel, rev: Reverse, code: number | null): void {
   setTimeout(() => {
     const q2 = h.reverseWanted.get(chave);
     if (h.stopping || h.live !== live || q2 === undefined) return;
-    startReverse(h, chave, q2, restarts).then((r) => { live.reverses.set(chave, r); tellReverse(h.host, chave, "up", r.remotePort); }).catch((e: unknown) => { log(`[${h.host}] reverso ${chave} não voltou: ${e instanceof Error ? e.message : String(e)}`); tellReverse(h.host, chave, "down", null); });
+    // O reconcile já reabriu, ou está reabrindo, este mesmo túnel de volta: ele avisa o fim.
+    if (reversoVivo(live, chave) || !vagasReverso.pegar(h.host, chave)) return;
+    startReverse(h, chave, q2, restarts)
+      .then((r) => { if (adotarReverso(h, live, chave, r)) tellReverse(h.host, chave, "up", r.remotePort); })
+      .catch((e: unknown) => { log(`[${h.host}] reverso ${chave} não voltou: ${e instanceof Error ? e.message : String(e)}`); tellReverse(h.host, chave, "down", null); })
+      .finally(() => { vagasReverso.soltar(h.host, chave); });
   }, Math.min(1000 * 2 ** restarts, 8000));
 }
 async function stopReverse(host: string, l: Live, chave: string): Promise<void> {

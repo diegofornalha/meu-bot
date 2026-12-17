@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { pedidoReverso, especReversa, sondaReversa, portaReservaReversa, reversoPossivel } = createRequire(import.meta.url)("../../dist/main/maquina/tunel-reverso-core.js");
+const { pedidoReverso, especReversa, sondaReversa, portaReservaReversa, reversoPossivel, vagasDeReverso } = createRequire(import.meta.url)("../../dist/main/maquina/tunel-reverso-core.js");
 
 test("socket Unix: o pedido de sempre (Navegador e Gmail) não muda", () => {
   assert.deepEqual(pedidoReverso("/tmp/meu-bot-503/nav-host.sock"), { destino: "/tmp/meu-bot-503/nav-host.sock", sonda: { tipo: "http", rota: "/abas" } });
@@ -57,4 +57,18 @@ test("reversoPossivel: socket Unix só com conexão compartilhada; porta TCP (a 
   assert.equal(reversoPossivel(false, "/tmp/x.sock"), false, "Windows: sem master não há socket Unix");
   assert.equal(reversoPossivel(false, { porta: 22990 }), true, "Windows: a ponte aponta para uma porta de 127.0.0.1");
   assert.equal(reversoPossivel(true, { porta: 22990 }), true);
+});
+
+test("vagasDeReverso: uma abertura por vez para cada máquina e chave; chaves e máquinas diferentes não se esperam", () => {
+  const v = vagasDeReverso();
+  assert.equal(v.pegar("box", "ponte"), true);
+  assert.equal(v.pegar("box", "ponte"), false, "o segundo caminho desiste: já há um abrindo");
+  assert.equal(v.pegar("box", "nav"), true);
+  assert.equal(v.pegar("outra", "ponte"), true);
+  v.soltar("box", "ponte");
+  assert.equal(v.pegar("box", "ponte"), true, "solta, a próxima abertura entra");
+  v.soltar("box", "ponte"); v.soltar("box", "ponte");
+  assert.equal(v.pegar("box", "ponte"), true, "soltar duas vezes não quebra");
+  // Cada túnel do app tem o seu conjunto: o de um não prende o do outro.
+  assert.equal(vagasDeReverso().pegar("box", "ponte"), true);
 });
