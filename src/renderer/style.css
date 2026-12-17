@@ -788,6 +788,17 @@ body.topbar-hidden .topbar { display: none; }
 .mode-icon .m-eye, .mode-icon .m-mouth { fill: var(--bg); }
 .mode-menu { position: absolute; left: 0; bottom: calc(100% + 8px); width: 320px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.25); padding: 6px; z-index: 20; }
 .mode-menu[hidden] { display: none; }
+/* Modelo do Claude: o segundo círculo, com a inicial do modelo que responde agora. Anel discreto; âmbar quando o
+   limite de uso tirou o turno do modelo escolhido. */
+.claude-model-wrap { position: relative; display: flex; }
+.claude-model-wrap[hidden] { display: none; }
+.claude-model-btn { border-color: var(--line-strong); }
+.claude-model-btn.no-limite { border-color: var(--warn); }
+.claude-model-letter { font-size: 14px; font-weight: 700; line-height: 1; }
+.claude-model-btn.no-limite .claude-model-letter { color: var(--warn); }
+.mode-nota { margin: 4px 0 2px; padding: 6px 10px 4px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+/* A janela estreita (iPhone Duo fechado, 360 px): o menu não passa da borda. */
+.claude-model-wrap .mode-menu, .mode-wrap .mode-menu { max-width: calc(100vw - 24px); }
 .mode-title { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 6px 10px 4px; }
 .mode-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .mode-item { display: grid; grid-template-columns: 16px 1fr; column-gap: 8px; align-items: start; padding: 7px 10px; border-radius: 8px; cursor: pointer; }

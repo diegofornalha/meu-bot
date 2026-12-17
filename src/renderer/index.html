@@ -275,7 +275,7 @@
   <footer class="composer">
     <!-- Alça de gaveta: recolhe a barra de escrever (Cmd+B recolhe junto com a lateral e a barra de cima). -->
     <button type="button" id="composer-toggle" class="composer-toggle" title="Recolher a barra de escrever" aria-label="Recolher a barra de escrever"><span data-icone="chevron-down" data-icone-tam="14"></span></button>
-    <!-- Os dois círculos empilhados: modo do agente em cima, atalho da lista embaixo. -->
+    <!-- Os círculos empilhados: modo do agente em cima, modelo do Claude no meio, atalho da lista embaixo. -->
     <div class="composer-modos">
     <div class="mode-wrap">
       <!-- Só o mascote na cor do modo: o nome vive no title, no menu e no toast ao trocar. -->
@@ -293,6 +293,16 @@
         <option value="ollama-local">Modo grátis · Qwen 2.5 no Ollama do computador do bot</option>
       </select>
     </div>
+      <!-- Modelo do Claude desta máquina (Fable, Opus, Sonnet, Haiku): só em conversa do Claude, e só quando o backend
+           da máquina tem o seletor. A letra é a inicial do modelo que responde agora. -->
+      <div class="claude-model-wrap" id="claude-model-wrap" hidden>
+        <button type="button" id="claude-model-btn" class="mode-btn claude-model-btn" title="Modelo do Claude nesta máquina" aria-label="Modelo do Claude nesta máquina" aria-haspopup="listbox" aria-expanded="false"><span id="claude-model-letter" class="claude-model-letter" aria-hidden="true"></span></button>
+        <div id="claude-model-menu" class="mode-menu" hidden>
+          <div class="mode-title">Modelo do Claude nesta máquina</div>
+          <ul id="claude-model-list" class="mode-list" role="listbox"></ul>
+          <p class="mode-nota">No limite de uso, o bot desce sozinho para o modelo de baixo e avisa na conversa.</p>
+        </div>
+      </div>
       <!-- Atalho da lista lateral, para não precisar subir o mouse até o alternador do topo. -->
       <button type="button" id="list-mode-btn" class="mode-btn list-mode-btn" aria-label="Trocar a lista entre o meu-bot e o WhatsApp" hidden><span class="mode-icon" aria-hidden="true">💬</span></button>
     </div>
