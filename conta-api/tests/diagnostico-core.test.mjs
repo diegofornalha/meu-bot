@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DIAG_MAX_BYTES, DIAG_MAX_LINHA, DIAG_MAX_LINHAS, resumoParaGravar, validaDiagnostico } from "../dist/diagnostico-core.js";
 
-const base = { v: 1, app: "meu-bot-staging", versao: "1.3.0-staging.9", commit: "bc566fa1", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: null, ponte: null, atualizacao: null, erros: [] };
+const base = { v: 1, app: "meu-bot-staging", versao: "1.3.0-staging.9", commit: "bc566fa1", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: null, ponte: null, atualizacao: null, erros: [], ambiente: [] };
 
 test("diagnóstico válido passa inteiro; campo desconhecido é descartado", () => {
   const d = validaDiagnostico({ ...base, segredo: "x", wsl: { estado: "sem-sshd", texto: "Falta preparar", extra: 1, preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", em: "2026-12-02T03:00:00.000Z", log: ["a", "b"] } }, erros: ["2026-12-02 erro x"] });
@@ -51,4 +51,24 @@ test("a ponte Este computador: passa saneada; fase desconhecida tira o bloco; o 
   assert.ok(new TextEncoder().encode(JSON.stringify(g)).length <= DIAG_MAX_BYTES);
   assert.ok(g.ponte.log.length > 0 && g.ponte.log.length < 40);
   assert.equal(g.ponte.log.at(-1).slice(0, 2), "39", "ficam as mais novas");
+});
+
+test("rede e sono: o campo ambiente passa saneado, app antigo que não manda vira lista vazia, e não conta como erro", () => {
+  const d = validaDiagnostico({ ...base, erros: ["e1"], ambiente: ["sem internet", 7, "", "com\u0000controle", "x".repeat(1000)] });
+  assert.deepEqual(d.ambiente.slice(0, 2), ["sem internet", "com controle"]);
+  assert.equal(d.ambiente[2].length, DIAG_MAX_LINHA);
+  assert.deepEqual(resumoParaGravar(d), { wslEstado: null, preparoOk: null, erros: 1 });
+  const { ambiente: _fora, ...antigo } = base;
+  assert.deepEqual(validaDiagnostico(antigo).ambiente, []);
+  assert.deepEqual(validaDiagnostico({ ...base, ambiente: "sem internet" }).ambiente, []);
+  assert.equal(validaDiagnostico({ ...base, ambiente: Array.from({ length: 100 }, (_, i) => `a${i}`) }).ambiente.length, DIAG_MAX_LINHAS);
+});
+
+test("rede e sono: no teto de bytes, as linhas de ambiente saem antes de qualquer linha de erro", () => {
+  const gordas = Array.from({ length: 40 }, (_, i) => `${i}`.padStart(2, "0") + "ç".repeat(DIAG_MAX_LINHA));
+  const g = validaDiagnostico({ ...base, erros: gordas.slice(0, 15), ambiente: gordas });
+  assert.ok(new TextEncoder().encode(JSON.stringify(g)).length <= DIAG_MAX_BYTES);
+  assert.equal(g.erros.length, 15, "os erros ficam inteiros");
+  assert.ok(g.ambiente.length > 0 && g.ambiente.length < 40);
+  assert.equal(g.ambiente.at(-1).slice(0, 2), "39", "ficam as mais novas");
 });

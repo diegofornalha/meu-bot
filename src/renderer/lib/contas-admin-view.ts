@@ -112,5 +112,7 @@ export function blocosDoDiagnostico(d: DiagnosticoLido, quando = ""): { titulo: 
     ] });
   }
   blocos.push({ titulo: d.erros.length === 0 ? "Erros no log" : `Erros no log (${d.erros.length})`, linhas: d.erros.length === 0 ? ["nenhum nas últimas linhas"] : d.erros });
+  // O que veio de fora do app (sem rede, o computador dormiu): fica à vista, mas não entra na contagem de erros.
+  if (d.ambiente.length > 0) blocos.push({ titulo: `Rede e sono (${d.ambiente.length})`, linhas: d.ambiente });
   return blocos;
 }
