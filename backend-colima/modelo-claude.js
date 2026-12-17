@@ -7,6 +7,11 @@
  * o degrau no limite, o primeiro abaixo que não está. O degrau da própria conta sai sem `--model`: vale o que o
  * settings.json diz, com o sufixo dele (`[1m]`). Limite de uso não é o `--fallback-model` da CLI, que só cobre modelo
  * ocupado ou fora do ar: quem desce aqui é o server.js, refazendo o turno com `--model`.
+ *
+ * O degrau do topo é um adicional pago no Claude Code Compartilhado (17 dez 2026): quem não o contratou não parte dele
+ * nem do padrão desconhecido da conta (`semTopo`), e o Claude Code Global da máquina recusa o pedido que o nomeia
+ * (`ehDoTopo`, usado em claude-global-contas.js). Quando sair um modelo acima do Fable, ele entra no começo da ESCADA
+ * e o adicional passa a valer para ele.
  */
 
 /** Do mais capaz para o mais barato. `id` é o que vai em `--model`; `re` reconhece a família num nome qualquer. */
@@ -19,6 +24,9 @@ const ESCADA = [
 /** Conta sem modelo fixo, ou com um nome que não é de nenhuma família: o degrau dela é este, e abaixo dele vem o Opus. */
 const PADRAO = 'padrao';
 
+/** O degrau do topo: o modelo mais avançado, o que o adicional do Compartilhado libera. */
+const TOPO = ESCADA[0].chave;
+
 const limpo = (v) => String(v == null ? '' : v).trim().toLowerCase().replace(/\[[^\]]*\]$/, '');
 /** A família (chave da escada) de um nome de modelo: apelido ("opus"), nome inteiro ou com sufixo ("…[1m]"); null = nenhuma. */
 function familia(modelo) {
@@ -27,6 +35,9 @@ function familia(modelo) {
   const d = ESCADA.find((x) => x.re.test(m));
   return d ? d.chave : null;
 }
+
+/** O nome é de um modelo do degrau do topo? (apelido, nome inteiro ou com sufixo; nome de família nenhuma não é.) */
+const ehDoTopo = (modelo) => familia(modelo) === TOPO;
 
 /** O nome para a pessoa ler: "claude-fable-5-2[1m]" → "Fable 5.2"; apelido → "Opus"; o que não reconhece volta como veio. */
 function rotulo(modelo) {
@@ -61,14 +72,21 @@ function criar({ reserva } = {}) {
 
   /**
    * O plano de um turno. `pedido` = chave que o app mandou (ou null); `daConta` = o `model` do settings.json da conta
-   * ('' = não tem); `limitado(chave)` = esse degrau desta conta está no limite agora?
-   * Devolve `{ chave, model, desceu, semSaida }`: `chave` é o degrau que responde ('padrao' = o da conta, desconhecido),
-   * `model` o que vai em `--model` (undefined = o da conta), `desceu` quando o limite tirou o turno do degrau de
-   * partida, `semSaida` quando o de partida e todos os de baixo estão no limite (o turno tenta o de partida assim mesmo).
+   * ('' = não tem); `limitado(chave)` = esse degrau desta conta está no limite agora? `semTopo` = a conta não pode usar
+   * o modelo mais avançado (o adicional do Compartilhado não foi contratado).
+   * Devolve `{ chave, model, desceu, semSaida, barrado, porRegra }`: `chave` é o degrau que responde ('padrao' = o da conta,
+   * desconhecido), `model` o que vai em `--model` (undefined = o da conta), `desceu` quando o limite tirou o turno do
+   * degrau de partida, `semSaida` quando o de partida e todos os de baixo estão no limite (o turno tenta o de partida
+   * assim mesmo), `barrado` quando o turno queria o topo (pedido, ou o da conta) e partiu de baixo por falta do adicional,
+   * `porRegra` quando foi a falta do adicional que escolheu a partida (o topo pedido, ou o padrão desconhecido).
+   * Com `semTopo`, o padrão desconhecido da conta também não serve de partida: sem `--model` a CLI escolhe o modelo, e
+   * pode ser o do topo. O turno parte do degrau logo abaixo do topo, com `--model` explícito.
    */
-  function plano({ pedido, daConta, limitado }) {
+  function plano({ pedido, daConta, limitado, semTopo }) {
     const daFamilia = familia(daConta);
-    const partida = pedido || daFamilia || PADRAO;
+    const queria = pedido || daFamilia || PADRAO;
+    const fora = semTopo === true && (queria === TOPO || queria === PADRAO);
+    const partida = fora ? abaixo(TOPO) : queria;
     const noLimite = typeof limitado === 'function' ? limitado : () => false;
     let chave = partida;
     while (chave !== null && noLimite(chave)) chave = abaixo(chave);
@@ -76,7 +94,7 @@ function criar({ reserva } = {}) {
     if (semSaida) chave = partida;
     // O degrau da própria conta não leva --model: vale o settings.json dela, com o sufixo que tiver.
     const model = chave === PADRAO || chave === daFamilia ? undefined : idDe(chave);
-    return { chave, model, desceu: chave !== partida, semSaida };
+    return { chave, model, desceu: chave !== partida, semSaida, barrado: fora && queria === TOPO, porRegra: fora };
   }
 
   /** O nome do modelo de um plano, para a status line e os avisos: o `--model`, ou o da conta. */
@@ -88,4 +106,4 @@ function criar({ reserva } = {}) {
   return { degraus, idDe, abaixo, plano, rotuloDoPlano, lista };
 }
 
-module.exports = { ESCADA, PADRAO, familia, rotulo, lerPedido, criar };
+module.exports = { ESCADA, PADRAO, TOPO, familia, ehDoTopo, rotulo, lerPedido, criar };

@@ -104,3 +104,32 @@ test("porteiro: sem o node ou sem o .js do porteiro, o shim ainda roda o claude 
   assert.equal(r.status, 0, r.stderr); assert.equal(m.log()[0].split("|")[1], "");
   m.limpar();
 });
+
+// ---- O modelo mais avançado como adicional do Claude Code Compartilhado (17 dez 2026)
+
+test("porteiro: a conta global sem o adicional sai com o Opus no ambiente, a menos que a pessoa tenha escolhido um modelo", () => {
+  const { modeloSemAdicional } = require(path.join(RAIZ, "backend-colima/claude-porteiro.js"));
+  const modeloClaude = require(path.join(RAIZ, "backend-colima/modelo-claude.js"));
+  const global = { id: "global", global: true };
+  const sem = { exige: false, modeloAvancado: false };
+  const base = { conta: global, regras: sem, args: ["-p", "oi"], env: {}, daConta: "", modeloClaude };
+  const OPUS = { ANTHROPIC_MODEL: "claude-opus-5-5" };
+  // Sem modelo no settings.json a CLI escolheria (e pode ser o do topo); fixando o do topo, idem.
+  assert.deepEqual(modeloSemAdicional(base), OPUS);
+  assert.deepEqual(modeloSemAdicional({ ...base, daConta: "claude-fable-5-2[1m]" }), OPUS);
+  assert.deepEqual(modeloSemAdicional({ ...base, daConta: "um-modelo-desconhecido" }), OPUS);
+  assert.deepEqual(modeloSemAdicional({ ...base, args: [], env: { ANTHROPIC_MODEL: "  " } }), OPUS);
+  // O settings.json da pessoa num degrau de baixo: fica o dela.
+  assert.deepEqual(modeloSemAdicional({ ...base, daConta: "sonnet" }), {});
+  // Ela escolheu nesta chamada (linha de comando ou ambiente): não troca; se for o topo, a recusa do intermediário explica.
+  for (const args of [["--model", "fable"], ["-p", "--model=claude-fable-5-2"], ["--model", "haiku", "-p"]]) assert.deepEqual(modeloSemAdicional({ ...base, args }), {}, args.join(" "));
+  assert.deepEqual(modeloSemAdicional({ ...base, env: { ANTHROPIC_MODEL: "claude-fable-5-2" } }), {});
+  // Com o adicional, sem a regra (adicional fora do catálogo, intermediário de antes) e fora da conta global: nada muda.
+  for (const regras of [{ modeloAvancado: true }, { exige: true }, null, undefined]) assert.deepEqual(modeloSemAdicional({ ...base, regras }), {});
+  for (const conta of [{ id: "padrao" }, { id: "c-1", global: false }, null]) assert.deepEqual(modeloSemAdicional({ ...base, conta }), {});
+});
+
+test("porteiro: carregar o arquivo como módulo não roda o claude nem escreve nada", () => {
+  const r = spawnSync(process.execPath, ["-e", `const p = require(${JSON.stringify(path.join(RAIZ, "backend-colima/claude-porteiro.js"))}); process.stdout.write(Object.keys(p).join(","));`], { encoding: "utf8" });
+  assert.equal(r.status, 0); assert.equal(r.stdout, "modeloSemAdicional"); assert.equal(r.stderr, "");
+});

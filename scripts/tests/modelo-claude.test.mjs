@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { ESCADA_CLAUDE, botaoDoModeloClaude, degrauPedido, ehModeloClaude, escolhaAoClicar, lerModelosClaude, menuDeModelosClaude } from "../../dist/shared/modelo-claude.js";
+import { ADDON_MODELO_AVANCADO, ESCADA_CLAUDE, SLUG_MODELO_AVANCADO, botaoDoModeloClaude, degrauPedido, ehModeloClaude, escolhaAoClicar, escolhaBloqueada, lerModelosClaude, menuDeModelosClaude } from "../../dist/shared/modelo-claude.js";
 import { normalizeSettings } from "../../dist/main/app/settings-normalize.js";
 
 const require = createRequire(import.meta.url);
@@ -36,14 +36,14 @@ test("backend: o pedido do app só vale se for um degrau da escada", () => {
 test("backend: o plano do turno parte do pedido ou da conta, e o degrau da conta sai sem --model", () => {
   const e = mc.criar();
   const fable = "claude-fable-5-2[1m]";
-  assert.deepEqual(e.plano({ pedido: null, daConta: fable }), { chave: "fable", model: undefined, desceu: false, semSaida: false });
-  assert.deepEqual(e.plano({ pedido: "fable", daConta: fable }), { chave: "fable", model: undefined, desceu: false, semSaida: false });
-  assert.deepEqual(e.plano({ pedido: "haiku", daConta: fable }), { chave: "haiku", model: "claude-haiku-5-5", desceu: false, semSaida: false });
+  assert.deepEqual(e.plano({ pedido: null, daConta: fable }), { chave: "fable", model: undefined, desceu: false, semSaida: false, barrado: false, porRegra: false });
+  assert.deepEqual(e.plano({ pedido: "fable", daConta: fable }), { chave: "fable", model: undefined, desceu: false, semSaida: false, barrado: false, porRegra: false });
+  assert.deepEqual(e.plano({ pedido: "haiku", daConta: fable }), { chave: "haiku", model: "claude-haiku-5-5", desceu: false, semSaida: false, barrado: false, porRegra: false });
   // Conta no Opus: pedir o Fable sobe (com o nome do modelo), pedir o Opus é o da conta.
   assert.equal(e.plano({ pedido: "fable", daConta: "opus" }).model, "claude-fable-5-2");
   assert.equal(e.plano({ pedido: "opus", daConta: "opus" }).model, undefined);
   // Conta que não fixa modelo: sem pedido, o turno vai como sempre foi.
-  assert.deepEqual(e.plano({ pedido: null, daConta: "" }), { chave: "padrao", model: undefined, desceu: false, semSaida: false });
+  assert.deepEqual(e.plano({ pedido: null, daConta: "" }), { chave: "padrao", model: undefined, desceu: false, semSaida: false, barrado: false, porRegra: false });
   assert.equal(e.rotuloDoPlano(e.plano({ pedido: null, daConta: "" }), ""), null);
   assert.equal(e.rotuloDoPlano(e.plano({ pedido: "sonnet", daConta: fable }), fable), "Sonnet 5.5");
   assert.equal(e.rotuloDoPlano(e.plano({ pedido: null, daConta: fable }), fable), "Fable 5.2");
@@ -53,16 +53,16 @@ test("backend: no limite o plano desce só o que está no limite, um degrau por 
   const e = mc.criar();
   const fable = "claude-fable-5-2";
   const com = (...ks) => (k) => ks.includes(k);
-  assert.deepEqual(e.plano({ pedido: null, daConta: fable, limitado: com("fable") }), { chave: "opus", model: "claude-opus-5-5", desceu: true, semSaida: false });
+  assert.deepEqual(e.plano({ pedido: null, daConta: fable, limitado: com("fable") }), { chave: "opus", model: "claude-opus-5-5", desceu: true, semSaida: false, barrado: false, porRegra: false });
   assert.equal(e.plano({ pedido: null, daConta: fable, limitado: com("fable", "opus") }).chave, "sonnet");
   // O limite de um degrau de baixo não mexe em quem está acima dele.
-  assert.deepEqual(e.plano({ pedido: null, daConta: fable, limitado: com("sonnet") }), { chave: "fable", model: undefined, desceu: false, semSaida: false });
+  assert.deepEqual(e.plano({ pedido: null, daConta: fable, limitado: com("sonnet") }), { chave: "fable", model: undefined, desceu: false, semSaida: false, barrado: false, porRegra: false });
   // Descendo, volta ao degrau da conta sem --model (conta no Opus, pedido Fable no limite).
-  assert.deepEqual(e.plano({ pedido: "fable", daConta: "opus", limitado: com("fable") }), { chave: "opus", model: undefined, desceu: true, semSaida: false });
+  assert.deepEqual(e.plano({ pedido: "fable", daConta: "opus", limitado: com("fable") }), { chave: "opus", model: undefined, desceu: true, semSaida: false, barrado: false, porRegra: false });
   // Padrão desconhecido no limite: Opus, a reserva de sempre.
-  assert.deepEqual(e.plano({ pedido: null, daConta: "", limitado: com("padrao") }), { chave: "opus", model: "claude-opus-5-5", desceu: true, semSaida: false });
+  assert.deepEqual(e.plano({ pedido: null, daConta: "", limitado: com("padrao") }), { chave: "opus", model: "claude-opus-5-5", desceu: true, semSaida: false, barrado: false, porRegra: false });
   // Tudo no limite: tenta o de partida assim mesmo e avisa que não há para onde descer.
-  assert.deepEqual(e.plano({ pedido: "sonnet", daConta: fable, limitado: com("sonnet", "haiku") }), { chave: "sonnet", model: "claude-sonnet-5-5", desceu: false, semSaida: true });
+  assert.deepEqual(e.plano({ pedido: "sonnet", daConta: fable, limitado: com("sonnet", "haiku") }), { chave: "sonnet", model: "claude-sonnet-5-5", desceu: false, semSaida: true, barrado: false, porRegra: false });
   assert.equal(e.abaixo("haiku"), null); assert.equal(e.abaixo("fable"), "opus"); assert.equal(e.abaixo("padrao"), "opus");
 });
 
@@ -75,14 +75,19 @@ test("backend: a lista do botão usa o nome do modelo da conta no degrau dela, e
   assert.equal(mc.criar({ reserva: "modelo-da-casa" }).idDe("opus"), "claude-opus-5-5", "reserva fora da escada não troca degrau nenhum");
 });
 
-const STATUS = { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.5" }, { chave: "sonnet", rotulo: "Sonnet 5.5" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "fable", limitados: [] };
+const STATUS = { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.5" }, { chave: "sonnet", rotulo: "Sonnet 5.5" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "fable", limitados: [], bloqueados: [] };
 
 test("app: lê o campo `modelos` do /status; backend antigo ou lixo = sem botão", () => {
   assert.deepEqual(lerModelosClaude(STATUS), STATUS);
   for (const v of [undefined, null, "x", {}, { lista: [] }, { lista: [{ chave: "gpt" }] }]) assert.equal(lerModelosClaude(v), null, JSON.stringify(v));
   // Campo torto não derruba: degrau repetido ou desconhecido sai, rótulo vazio vira o nome, o resto ganha o padrão.
   assert.deepEqual(lerModelosClaude({ lista: [{ chave: "opus", rotulo: "  " }, { chave: "opus", rotulo: "outro" }, { chave: "x" }, null], padrao: "gpt", emUso: 7, limitados: ["opus", "x", 3] }),
-    { lista: [{ chave: "opus", rotulo: "Opus" }], padrao: null, emUso: "padrao", limitados: ["opus"] });
+    { lista: [{ chave: "opus", rotulo: "Opus" }], padrao: null, emUso: "padrao", limitados: ["opus"], bloqueados: [] });
+  // Backend de antes do adicional não manda `bloqueados`: nenhum degrau com cadeado.
+  const { bloqueados: _b, ...antigo } = STATUS;
+  assert.deepEqual(lerModelosClaude(antigo).bloqueados, []);
+  assert.deepEqual(lerModelosClaude({ ...STATUS, bloqueados: ["fable", "gpt", 3] }).bloqueados, ["fable"]);
+  assert.deepEqual(lerModelosClaude({ ...STATUS, bloqueados: ["fable", "opus", "sonnet", "haiku"] }).bloqueados, [], "a escada inteira bloqueada é resposta torta: o menu não tranca");
   assert.deepEqual([...ESCADA_CLAUDE], ["fable", "opus", "sonnet", "haiku"]);
   assert.ok(ehModeloClaude("haiku")); assert.ok(!ehModeloClaude("padrao")); assert.ok(!ehModeloClaude(null));
 });
@@ -124,4 +129,83 @@ test("preferências: o modelo do Claude por máquina só guarda degrau da escada
   assert.deepEqual(s.claudeModelByHost, { colima: "opus", outra: "haiku" });
   assert.deepEqual(normalizeSettings({}).claudeModelByHost, {});
   assert.deepEqual(normalizeSettings({ claudeModelByHost: "x" }).claudeModelByHost, {});
+});
+
+// ---- O modelo do topo como adicional pago no Claude Code Compartilhado (17 dez 2026)
+
+test("backend: sem o adicional, o turno não parte do topo nem do padrão desconhecido da conta, e sai com --model do degrau de baixo", () => {
+  const e = mc.criar();
+  const fable = "claude-fable-5-2[1m]";
+  assert.equal(mc.TOPO, "fable");
+  // Conta sem modelo fixo: sem --model a CLI escolheria, e pode ser o topo. Parte do Opus, com o nome dele.
+  assert.deepEqual(e.plano({ pedido: null, daConta: "", semTopo: true }), { chave: "opus", model: "claude-opus-5-5", desceu: false, semSaida: false, barrado: false, porRegra: true });
+  // O topo pedido pelo app, ou fixado no settings.json da conta: parte de baixo e diz que foi barrado.
+  assert.deepEqual(e.plano({ pedido: "fable", daConta: "", semTopo: true }), { chave: "opus", model: "claude-opus-5-5", desceu: false, semSaida: false, barrado: true, porRegra: true });
+  assert.deepEqual(e.plano({ pedido: null, daConta: fable, semTopo: true }), { chave: "opus", model: "claude-opus-5-5", desceu: false, semSaida: false, barrado: true, porRegra: true });
+  // Degrau de baixo escolhido, ou fixado na conta: a regra não mexe (o da conta segue sem --model).
+  assert.deepEqual(e.plano({ pedido: "sonnet", daConta: fable, semTopo: true }), { chave: "sonnet", model: "claude-sonnet-5-5", desceu: false, semSaida: false, barrado: false, porRegra: false });
+  assert.deepEqual(e.plano({ pedido: null, daConta: "opus[1m]", semTopo: true }), { chave: "opus", model: undefined, desceu: false, semSaida: false, barrado: false, porRegra: false });
+  // O limite continua descendo a partir do degrau de partida.
+  assert.deepEqual(e.plano({ pedido: null, daConta: "", semTopo: true, limitado: (k) => k === "opus" }), { chave: "sonnet", model: "claude-sonnet-5-5", desceu: true, semSaida: false, barrado: false, porRegra: true });
+  // Com o adicional (ou fora do Compartilhado) nada muda.
+  for (const semTopo of [false, undefined, "sim"]) assert.deepEqual(e.plano({ pedido: null, daConta: "", semTopo }), { chave: "padrao", model: undefined, desceu: false, semSaida: false, barrado: false, porRegra: false });
+  assert.equal(e.plano({ pedido: "fable", daConta: "", semTopo: false }).model, "claude-fable-5-2");
+});
+
+test("backend: o que é do topo (o que o Claude Code Global recusa a quem não tem o adicional)", () => {
+  for (const m of ["fable", "claude-fable-5-2", "claude-fable-5-2[1m]", "claude-mythos-5-2", "Claude-Fable-5-2-20261101"]) assert.equal(mc.ehDoTopo(m), true, m);
+  for (const m of ["opus", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-3-5-haiku-20241022", "", null, undefined, "modelo-qualquer"]) assert.equal(mc.ehDoTopo(m), false, String(m));
+});
+
+const SEM_ADICIONAL = { ...STATUS, padrao: null, emUso: "opus", bloqueados: ["fable"] };
+
+test("app: o degrau que pede o adicional sai com cadeado e preço, não é a escolha, e quem não escolheu está no primeiro livre", () => {
+  const m = lerModelosClaude(SEM_ADICIONAL);
+  assert.equal(degrauPedido(m, null), "opus");
+  assert.equal(degrauPedido(m, "fable"), "opus", "escolha antiga num degrau bloqueado não vale");
+  assert.equal(degrauPedido(m, "haiku"), "haiku");
+  const itens = menuDeModelosClaude(m, null, "R$ 97");
+  assert.deepEqual(itens.map((i) => [i.chave, i.atual, i.bloqueado]), [["fable", false, true], ["opus", true, false], ["sonnet", false, false], ["haiku", false, false]], "sem o item Padrão da conta: o padrão de quem não tem o adicional é o primeiro livre");
+  assert.equal(itens[0].desc, "o mais capaz · adicional de R$ 97 por mês · toque para contratar");
+  assert.equal(menuDeModelosClaude(m, null)[0].desc, "o mais capaz · adicional pago · toque para contratar", "sem o preço do catálogo, não inventa um");
+  assert.equal(menuDeModelosClaude({ ...m, limitados: ["fable"] }, null)[0].limitado, false, "bloqueado não aparece como no limite");
+  // A conta que fixa o topo no settings.json: o padrão dela também não vale.
+  const fixa = lerModelosClaude({ ...SEM_ADICIONAL, padrao: "fable" });
+  assert.equal(degrauPedido(fixa, null), "opus");
+  assert.deepEqual(menuDeModelosClaude(fixa, null).filter((i) => i.atual).map((i) => i.chave), ["opus"]);
+  // O botão mostra o que responde, sem dizer "no limite".
+  assert.deepEqual(botaoDoModeloClaude(m, null), { letra: "O", titulo: "Modelo do Claude nesta máquina: Opus 5.5", noLimite: false });
+  assert.deepEqual(botaoDoModeloClaude(m, "fable"), { letra: "O", titulo: "Modelo do Claude nesta máquina: Opus 5.5", noLimite: false });
+  assert.equal(botaoDoModeloClaude({ ...m, emUso: "sonnet", limitados: ["opus"] }, null).noLimite, true, "o limite do degrau livre ainda aparece");
+});
+
+test("app: clicar no degrau bloqueado não grava escolha; a escolha antiga nele é desfeita", () => {
+  const m = lerModelosClaude(SEM_ADICIONAL);
+  assert.equal(escolhaAoClicar(m, "fable", null), null);
+  assert.equal(escolhaAoClicar(m, "fable", "sonnet"), "sonnet", "fica a escolha que estava");
+  assert.equal(escolhaAoClicar(m, "fable", "fable"), null);
+  assert.equal(escolhaAoClicar(m, "opus", "sonnet"), null, "o primeiro livre é o padrão de quem não tem o adicional: volta a não escolher");
+  assert.equal(escolhaAoClicar(m, "haiku", null), "haiku");
+  assert.equal(escolhaBloqueada(m, "fable"), true);
+  assert.equal(escolhaBloqueada(m, "opus"), false);
+  assert.equal(escolhaBloqueada(m, null), false);
+  // Sem bloqueio, tudo como antes.
+  const livre = lerModelosClaude(STATUS);
+  assert.equal(escolhaAoClicar(livre, "fable"), null);
+  assert.equal(escolhaAoClicar(livre, "opus"), "opus");
+  assert.equal(escolhaBloqueada(livre, "fable"), false);
+  assert.equal(menuDeModelosClaude(livre, null).some((i) => i.bloqueado), false);
+});
+
+test("o adicional tem o mesmo nome no app e no backend da máquina", async () => {
+  const { createRequire } = await import("node:module");
+  const req = createRequire(import.meta.url);
+  const { ADDONS } = req("../../dist/main/app/variant-core.js");
+  const licenca = req("../../backend-colima/licenca.js");
+  assert.equal(ADDON_MODELO_AVANCADO, "meu-bot-modelo-avancado");
+  const a = ADDONS.find((x) => x.nome === ADDON_MODELO_AVANCADO);
+  assert.ok(a, "o adicional está em ADDONS do app");
+  assert.deepEqual([a.modulos, a.semLicenca], [false, false], "não traz módulos: quem aplica é a máquina compartilhada");
+  assert.ok(licenca.ADDONS.includes(ADDON_MODELO_AVANCADO), "e em ADDONS do backend");
+  assert.match(SLUG_MODELO_AVANCADO, /^[a-z0-9-]+$/);
 });

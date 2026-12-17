@@ -8,6 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,14 +18,17 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND = path.join(AQUI, "..", "..", "backend-colima");
 const portaLivre = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 
-async function subir({ modeloDaConta = "claude-fable-5-2[1m]", env = "" } = {}) {
+async function subir({ modeloDaConta = "claude-fable-5-2[1m]", env = "", global = null, loginProprio = global === null } = {}) {
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), "meu-bot-modelo-")));
   const root = path.join(home, "backend"); cpSync(BACKEND, root, { recursive: true });
   const fake = path.join(AQUI, "fixtures", "claude-falso-modelo.sh"); chmodSync(fake, 0o755);
   const fakeDir = path.join(home, "fake"); mkdirSync(fakeDir);
   mkdirSync(path.join(home, ".claude", "projects"), { recursive: true });
-  writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ oauthAccount: { emailAddress: "padrao@x.y" }, hasCompletedOnboarding: true }));
+  // No Compartilhado a pessoa não tem login próprio na box (`loginProprio: false`): só a conta global responde.
+  writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ ...(loginProprio ? { oauthAccount: { emailAddress: "padrao@x.y" } } : {}), hasCompletedOnboarding: true }));
   if (modeloDaConta !== null) writeFileSync(path.join(home, ".claude", "settings.json"), JSON.stringify({ model: modeloDaConta }));
+  // Com o Claude Code Global ligado para este usuário (o Compartilhado), a conta que responde é a do rodízio do root.
+  if (global !== null) { mkdirSync(path.join(home, ".local", "share", "meu-bot"), { recursive: true }); writeFileSync(path.join(home, ".local", "share", "meu-bot", "claude-global.json"), JSON.stringify(global)); }
   const port = await portaLivre();
   writeFileSync(path.join(root, ".env"), `OPENAI_COMPAT_KEY=k\nPORT=${port}\nHOST=127.0.0.1\nCLAUDE_BIN=${fake}\nWORKSPACE=${path.join(home, "ws")}\nAGENT_WORKSPACE=${path.join(home, "ws-agente")}\n${env}`);
   const child = spawn(process.execPath, [path.join(root, "server.js")], { cwd: root, env: { ...process.env, HOME: home, FAKE_DIR: fakeDir, OPENAI_COMPAT_SESSIONS_PATH: path.join(root, "data", "sessions.json") }, stdio: ["ignore", "pipe", "pipe"] });
@@ -45,9 +49,11 @@ async function subir({ modeloDaConta = "claude-fable-5-2[1m]", env = "" } = {}) 
     const corpo = await r.text();
     if (r.status !== 200) return { status: r.status, erro: JSON.parse(corpo).error, texto: "", avisos: [] };
     const linhas = corpo.split("\n").filter((l) => l.startsWith("data: ") && l !== "data: [DONE]").map((l) => JSON.parse(l.slice(6)));
-    return { status: r.status, texto: linhas.map((c) => c.choices?.[0]?.delta?.content ?? "").join(""), avisos: linhas.filter((c) => c.x_meu_bot?.fallback).map((c) => [c.x_meu_bot.fallback.from, c.x_meu_bot.fallback.to]) };
+    return { status: r.status, texto: linhas.map((c) => c.choices?.[0]?.delta?.content ?? "").join(""), avisos: linhas.filter((c) => c.x_meu_bot?.fallback).map((c) => [c.x_meu_bot.fallback.from, c.x_meu_bot.fallback.to]), motivos: linhas.filter((c) => c.x_meu_bot?.fallback).map((c) => c.x_meu_bot.fallback.reason) };
   };
   const limitar = (familias) => writeFileSync(path.join(fakeDir, "limitados"), familias);
+  /** As famílias que o Claude Code Global recusa (o modelo mais avançado, a quem não tem o adicional). */
+  const recusar = (familias) => writeFileSync(path.join(fakeDir, "recusados"), familias);
   /** As chamadas à CLI desde a última leitura: a família que respondeu e o `--model` que recebeu ("" = nenhum). */
   let lidas = 0;
   const chamadas = () => {
@@ -60,16 +66,16 @@ async function subir({ modeloDaConta = "claude-fable-5-2[1m]", env = "" } = {}) 
     child.kill("SIGTERM"); await saiu;
     rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   };
-  return { status, turno, limitar, chamadas, parar, saida: () => saida };
+  return { status, turno, limitar, recusar, chamadas, parar, saida: () => saida };
 }
-const comSaida = async (s, f) => { try { await f(); } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; } finally { await s.parar(); } };
+const comSaida = async (s, f, depois = () => {}) => { try { await f(); } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; } finally { await s.parar(); depois(); } };
 
 test("escolha do app: o degrau da conta sai sem --model, os outros com o nome do modelo, e o /status acompanha", { timeout: 60_000 }, async () => {
   const s = await subir();
   await comSaida(s, async () => {
     const st = await s.status();
     assert.equal(st.model, "Fable 5.2", "o nome sai do settings.json da conta, sem o sufixo [1m]");
-    assert.deepEqual(st.modelos, { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.5" }, { chave: "sonnet", rotulo: "Sonnet 5.5" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "fable", limitados: [] });
+    assert.deepEqual(st.modelos, { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.5" }, { chave: "sonnet", rotulo: "Sonnet 5.5" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "fable", limitados: [], bloqueados: [] });
 
     const semEscolha = await s.turno();
     assert.equal(semEscolha.texto, "resposta do conta"); assert.deepEqual(semEscolha.avisos, []);
@@ -147,4 +153,113 @@ test("conta sem modelo fixo e MODEL_FALLBACK do .env: o padrão desce para o Opu
     assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-4-8"]]);
     assert.equal((await s.status()).modelos.emUso, "opus");
   });
+});
+
+// ---- O modelo mais avançado como adicional do Claude Code Compartilhado (17 dez 2026)
+
+/** O Claude Code Global de mentira: responde o rodízio com a regra do adicional que o teste escolher (`estado.modeloAvancado`). */
+async function globalFalso(estado) {
+  let leituras = 0;
+  const srv = http.createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      if (req.method !== "GET" || req.url !== "/meu-bot/rodizio") { res.writeHead(403, { "content-type": "application/json" }); return res.end("{}"); }
+      leituras++;
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ contas: [{ n: 1, estado: "ok" }], aceitaContas: false, exige: false, emDia: true, suas: 0, cortesiaAte: null, ...(typeof estado.modeloAvancado === "boolean" ? { modeloAvancado: estado.modeloAvancado } : {}) }));
+    });
+  });
+  await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+  return { global: { url: `http://127.0.0.1:${srv.address().port}`, chave: "g".repeat(48) }, leituras: () => leituras, fechar: () => { srv.close(); srv.closeAllConnections?.(); } };
+}
+const MOTIVO = "o modelo mais avançado é um adicional do Claude Code Compartilhado, contratado no Marketplace";
+
+test("Compartilhado sem o adicional: o turno parte do Opus com --model, o /status tranca o Fable e o limite segue descendo", { timeout: 60_000 }, async () => {
+  const falso = await globalFalso({ modeloAvancado: false });
+  const s = await subir({ global: falso.global });
+  await comSaida(s, async () => {
+    const st = await s.status();
+    assert.equal(st.model, "Opus 5.5", "o nome do que responde, não o do settings.json da conta");
+    assert.deepEqual(st.modelos, { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.5" }, { chave: "sonnet", rotulo: "Sonnet 5.5" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "opus", limitados: [], bloqueados: ["fable"] });
+
+    // A conta fixa o Fable no settings.json: sem --model a CLI iria nele. O turno sai com o Opus e a conversa diz por quê.
+    const t = await s.turno();
+    assert.equal(t.status, 200); assert.equal(t.texto, "resposta do opus");
+    assert.deepEqual(t.avisos, [["Fable 5.2", "Opus 5.5"]]); assert.deepEqual(t.motivos, [MOTIVO]);
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-5"]]);
+
+    // App de antes (ou escolha antiga) pedindo o Fable: mesmo caminho, e o aviso não se repete a cada mensagem.
+    const pedeTopo = await s.turno("fable");
+    assert.equal(pedeTopo.texto, "resposta do opus"); assert.deepEqual(pedeTopo.avisos, []);
+    assert.equal((await s.status("fable")).modelos.emUso, "opus");
+    // Os degraus de baixo seguem à escolha.
+    assert.equal((await s.turno("haiku")).texto, "resposta do haiku");
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-5"], ["haiku", "claude-haiku-5-5"]]);
+
+    // O limite continua descendo a partir do Opus, e nunca sobe para o Fable.
+    s.limitar("opus");
+    const desce = await s.turno();
+    assert.equal(desce.texto, "resposta do sonnet"); assert.deepEqual(desce.avisos, [["Opus 5.5", "Sonnet 5.5"]]);
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-5"], ["sonnet", "claude-sonnet-5-5"]]);
+    const depois = await s.status();
+    assert.deepEqual([depois.modelos.emUso, depois.modelos.limitados, depois.modelos.bloqueados], ["sonnet", ["opus"], ["fable"]]);
+  }, falso.fechar);
+});
+
+test("Compartilhado com o adicional, ou sem a regra (adicional fora do catálogo): o Fable da conta responde como antes", { timeout: 60_000 }, async () => {
+  for (const modeloAvancado of [true, undefined]) {
+    const falso = await globalFalso({ modeloAvancado });
+    const s = await subir({ global: falso.global });
+    await comSaida(s, async () => {
+      const st = await s.status();
+      assert.equal(st.model, "Fable 5.2"); assert.deepEqual([st.modelos.emUso, st.modelos.bloqueados], ["fable", []]);
+      const t = await s.turno();
+      assert.equal(t.texto, "resposta do conta"); assert.deepEqual(t.avisos, []);
+      assert.equal((await s.turno("fable")).texto, "resposta do conta");
+      assert.deepEqual(s.chamadas(), [["conta", ""], ["conta", ""]]);
+    }, falso.fechar);
+  }
+});
+
+test("regra atrasada: o Claude Code Global recusa o Fable no meio do turno, que recomeça no Opus sem marcar limite", { timeout: 60_000 }, async () => {
+  // A box leu o rodízio quando a pessoa ainda tinha o adicional; ele venceu, e o intermediário já recusa.
+  const estado = { modeloAvancado: true };
+  const falso = await globalFalso(estado);
+  const s = await subir({ global: falso.global });
+  await comSaida(s, async () => {
+    assert.deepEqual((await s.status()).modelos.bloqueados, []);
+    estado.modeloAvancado = false; s.recusar("conta fable");
+    const t = await s.turno();
+    assert.equal(t.status, 200); assert.equal(t.texto, "resposta do opus");
+    assert.deepEqual(t.avisos, [["Fable 5.2", "Opus 5.5"]]); assert.deepEqual(t.motivos, [MOTIVO]);
+    assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-5-5"]]);
+    // A recusa fez a box reler as regras: o botão já mostra o cadeado, e nenhum degrau ficou "no limite".
+    const st = await s.status();
+    assert.deepEqual([st.modelos.emUso, st.modelos.limitados, st.modelos.bloqueados], ["opus", [], ["fable"]]);
+    // O turno seguinte nem tenta o Fable.
+    assert.equal((await s.turno()).texto, "resposta do opus");
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-5"]]);
+  }, falso.fechar);
+});
+
+test("a conta do Claude da própria pessoa não é trancada: fora do Compartilhado, e na box dele quando a global bate o limite", { timeout: 60_000 }, async () => {
+  const s = await subir();
+  await comSaida(s, async () => {
+    assert.deepEqual((await s.status()).modelos.bloqueados, []);
+    assert.equal((await s.turno("fable")).texto, "resposta do conta");
+    assert.deepEqual(s.chamadas(), [["conta", ""]]);
+  });
+  // No Compartilhado, com login próprio na box: a global sem o adicional parte do Opus; no limite dele, a conversa
+  // continua na conta da pessoa, que não passa pelo Claude Code Global e usa o modelo dela (o Fable do settings.json).
+  const falso = await globalFalso({ modeloAvancado: false });
+  const c = await subir({ global: falso.global, loginProprio: true });
+  await comSaida(c, async () => {
+    assert.deepEqual((await c.status()).modelos.bloqueados, ["fable"]);
+    c.limitar("opus");
+    const t = await c.turno();
+    assert.equal(t.texto, "resposta do conta");
+    assert.deepEqual(c.chamadas(), [["opus", "claude-opus-5-5"], ["conta", ""]]);
+    const st = await c.status();
+    assert.deepEqual([st.model, st.modelos.bloqueados], ["Fable 5.2", []], "o /status passa a descrever a conta que respondeu");
+  }, falso.fechar);
 });

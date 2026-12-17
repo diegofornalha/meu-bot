@@ -14,6 +14,10 @@
  *                      nasce num processo novo, que vem parar aqui e sai na próxima conta com o mesmo --resume).
  *                      Limite antes de qualquer conteúdo (o caso do Claude Code Global esgotado): troca de conta no
  *                      mesmo turno, relançando o claude com os mesmos argumentos, sem a pessoa ver o erro.
+ * Modelo mais avançado (17 dez 2026): no Claude Code Compartilhado ele é um adicional, e o Claude Code Global recusa
+ * o pedido de quem não o contratou. Para a pessoa não bater na recusa a cada `claude`, a conta global sem o adicional
+ * sai com o modelo logo abaixo (ANTHROPIC_MODEL), a menos que ela tenha escolhido um modelo na linha de comando ou no
+ * ambiente (`modeloSemAdicional`).
  * Regra de ouro: nunca bloquear. Qualquer erro aqui → claude real com o login padrão, como sem o porteiro.
  * Sem dependências npm. Mesmo arquivo em backend-colima/ e backend-vm/services/ (copiar, não editar só um).
  */
@@ -51,11 +55,45 @@ function escolherConta(contas) {
   return { conta: contas.conta('padrao'), semLivre: true };
 }
 
-function modoEnv() {
+/**
+ * O que a conta global sem o adicional do modelo mais avançado leva a mais no ambiente: { ANTHROPIC_MODEL } com o
+ * modelo logo abaixo do topo, ou {} quando não é o caso. Não é o caso: conta que não é a global; regra que não diz
+ * `modeloAvancado: false`; modelo escolhido pela pessoa nesta chamada (`--model` nos argumentos ou ANTHROPIC_MODEL no
+ * ambiente: aí ela lê a recusa do intermediário, que explica o adicional); e o settings.json dela fixando um modelo
+ * de outro degrau. Com o settings.json sem modelo, ou fixando o do topo, o ANTHROPIC_MODEL (que vale mais que o
+ * settings.json) leva a conversa para o de baixo. Pura: `regras` = contas.regrasDoRodizio(), `daConta` = o `model`
+ * do settings.json ('' = não tem).
+ */
+function modeloSemAdicional({ conta, regras, args, env, daConta, modeloClaude }) {
+  if (!conta || conta.global !== true || !regras || regras.modeloAvancado !== false) return {};
+  if ((args || []).some((a) => a === '--model' || String(a).startsWith('--model='))) return {};
+  if (typeof (env || {}).ANTHROPIC_MODEL === 'string' && env.ANTHROPIC_MODEL.trim() !== '') return {};
+  const f = modeloClaude.familia(daConta);
+  if (f !== null && f !== modeloClaude.TOPO) return {};
+  const escada = modeloClaude.criar();
+  const id = escada.idDe(escada.abaixo(modeloClaude.TOPO));
+  return id ? { ANTHROPIC_MODEL: id } : {};
+}
+/** O mesmo, lendo o que falta: as regras do rodízio (uma leitura curta do intermediário) e o settings.json. Nunca lança. */
+async function ambienteDoModelo(contas, conta) {
+  try {
+    if (!conta || conta.global !== true) return {};
+    const modeloClaude = require(path.join(__dirname, 'modelo-claude.js'));
+    // A leitura já tem teto de 3 s; aqui 1,5 s basta (é local) e, sem resposta, o claude sai como sempre saiu.
+    await Promise.race([contas.atualizarRodizio(), new Promise((ok) => { const t = setTimeout(ok, 1500); if (t.unref) t.unref(); })]);
+    let daConta = '';
+    try { daConta = String(JSON.parse(fs.readFileSync(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json'), 'utf8')).model || ''); } catch (_) { daConta = ''; }
+    const extra = modeloSemAdicional({ conta, regras: contas.regrasDoRodizio(), args: ARGS, env: process.env, daConta, modeloClaude });
+    if (extra.ANTHROPIC_MODEL) aviso(`o modelo mais avançado é um adicional do Claude Code Compartilhado (Marketplace do meu-bot); seguindo no ${modeloClaude.rotulo(extra.ANTHROPIC_MODEL)}`);
+    return extra;
+  } catch (_) { return {}; }
+}
+
+async function modoEnv() {
   const contas = abrirContas();
   if (contas === null) { process.stdout.write(`${exportar(ENV_FILHO)}\n`); return 0; }
   const { conta, semLivre } = escolherConta(contas);
-  const env = { ...ENV_FILHO, ...contas.ambiente(conta) };
+  const env = { ...ENV_FILHO, ...contas.ambiente(conta), ...(await ambienteDoModelo(contas, conta)) };
   if (semLivre) {
     const volta = contas.proximaDisponivelEm();
     aviso(`todas as contas do Claude estão no limite${volta ? ` (a próxima volta ${new Date(volta * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })})` : ''}; seguindo na conta padrão`);
@@ -64,11 +102,11 @@ function modoEnv() {
   return 0;
 }
 
-function modoRun() {
+async function modoRun() {
   const contas = abrirContas();
   const escolha = contas === null ? null : escolherConta(contas);
   const conta = escolha === null ? null : escolha.conta;
-  const env = { ...process.env, ...ENV_FILHO, ...(contas === null || conta === null ? {} : contas.ambiente(conta)) };
+  const env = { ...process.env, ...ENV_FILHO, ...(contas === null || conta === null ? {} : { ...contas.ambiente(conta), ...(await ambienteDoModelo(contas, conta)) }) };
   if (escolha !== null && escolha.semLivre) aviso('todas as contas do Claude estão no limite; seguindo na conta padrão');
   const contasClaude = (() => { try { return require(path.join(__dirname, 'contas-claude.js')); } catch (_) { return null; } })();
   // MEU_BOT_FORCAR_LIMITE=<id>: teste de rodízio sem gastar cota (mesma semântica do backend): esta chamada dessa conta vira rejeitada.
@@ -113,6 +151,8 @@ function modoRun() {
         const antigo = child; child = null;
         try { antigo.kill('SIGTERM'); } catch (_) { /* já saiu */ }
         fila = []; rejeitado = false; resets = null;
+        // A troca de conta no meio do turno não relê as regras: a próxima conta raramente é a global, e, se for, a
+        // recusa do intermediário chega como resposta em vez de travar a troca.
         contaAtual = proxima; envAtual = { ...process.env, ...ENV_FILHO, ...contas.ambiente(proxima) };
         lancar();
         return;
@@ -160,11 +200,16 @@ function modoRun() {
   return null;
 }
 
-try {
-  if (MODO === '--env') process.exitCode = modoEnv();
-  else if (MODO === '--run' && REAL) modoRun();
-  else { process.stderr.write('uso: claude-porteiro.js --env args… | --run REAL args…\n'); process.exitCode = 2; }
-} catch (e) {
-  // Nunca bloquear: em --env, sem exports = claude real com o login padrão; em --run, o shim nem chega aqui.
+/** Nunca bloquear: em --env, sem exports = claude real com o login padrão; em --run, o shim nem chega aqui. */
+function falhou(e) {
   if (MODO === '--env') { process.stdout.write(`${exportar(ENV_FILHO)}\n`); process.exitCode = 0; } else { aviso(`porteiro falhou (${e && e.message}); rode MEU_BOT_PORTEIRO=0 claude`); process.exitCode = 1; }
 }
+if (require.main === module) {
+  try {
+    if (MODO === '--env') modoEnv().then((c) => { process.exitCode = c; }, falhou);
+    else if (MODO === '--run' && REAL) modoRun().catch(falhou);
+    else { process.stderr.write('uso: claude-porteiro.js --env args… | --run REAL args…\n'); process.exitCode = 2; }
+  } catch (e) { falhou(e); }
+}
+
+module.exports = { modeloSemAdicional };

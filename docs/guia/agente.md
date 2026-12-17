@@ -186,7 +186,8 @@
   e cada leitura do `/v1/meu-bot/status` leva o cabeçalho `X-Meu-Bot-Claude-Model` (`fable`, `opus`, `sonnet` ou
   `haiku`). No backend, `backend-colima/modelo-claude.js` resolve o plano do turno: o pedido do app, ou o `model` do
   settings.json da conta; o degrau da própria conta sai **sem** `--model` (vale o que a conta fixou, com o `[1m]`
-  dela), os outros com o nome do modelo. O `/status` devolve `modelos` (`lista`, `padrao`, `emUso`, `limitados`);
+  dela), os outros com o nome do modelo. O `/status` devolve `modelos` (`lista`, `padrao`, `emUso`, `limitados`,
+  `bloqueados`);
   backend que não manda o campo não ganha o botão.
 - **Limite.** A escada é Fable → Opus → Sonnet → Haiku. O degrau no limite fica marcado por conta
   (`<conta>:<degrau>`, por `LIMIT_HOLD_MS`) e só ele é pulado: o limite do Sonnet não tira ninguém do Opus. Com a
@@ -195,6 +196,32 @@
   de resposta, e quem refaz o turno é o `server.js`.
 - `MODEL_FALLBACK` no `.env` segue valendo: vira o nome do degrau da família dele (quem fixou `claude-opus-4-8`
   continua caindo nele). `MODEL_FALLBACK_LABEL` não é mais lido: o nome sai do próprio modelo.
+- **O degrau do topo é um adicional no Claude Code Compartilhado (17 dez 2026).** Add-on `meu-bot-modelo-avancado`
+  ("Modelo mais avançado", adicional do `meu-bot-compartilhado`; a venda e a regra estão em `docs/MARKETPLACE.md`,
+  "Quando o item é um adicional de outro app"). Vale só para a conta **global** da box (as contas do rodízio do root);
+  a conta do Claude da própria pessoa não passa pelo Claude Code Global e segue com o modelo que quiser.
+  - **Quem barra** é o Claude Code Global (`claude-global.js`, `modeloBarrado` em `claude-global-contas.js`): pedido
+    de conversa que nomeia um modelo do topo (`ehDoTopo`: Fable e Mythos, por apelido, nome inteiro ou com sufixo),
+    de usuário cuja regra diz `modeloAvancado: false`, recebe 403 `permission_error` com `MSG_SEM_MODELO`, antes de
+    qualquer conta do rodízio. Para esse usuário, corpo que não se lê como JSON recebe 400 (o `content-encoding`
+    segue para a Anthropic, e o que o intermediário não abre passaria com o modelo que fosse). Regra sem o campo, ou
+    com `true`, não tem o corpo lido. A regra vem da conta (seção do rodízio em `docs/guia/maquinas.md`) e só existe
+    quando o adicional está no catálogo daquele ambiente: é o catálogo que liga a trava.
+  - **A box não bate na recusa.** `lerRegrasDoRodizio` (`contas-claude.js`) lê o direito na resposta de
+    `GET /meu-bot/rodizio`; sem ele, `plano({ semTopo })` parte do degrau logo abaixo do topo com `--model`
+    explícito, tanto para o topo pedido quanto para o padrão desconhecido da conta (sem `--model` a CLI escolhe, e
+    pode ser o topo). O `/status` devolve `modelos.bloqueados` (`["fable"]`), e o app mostra o degrau com cadeado, o
+    preço do catálogo (`modulos:oferta`) e leva ao Marketplace no clique; a escolha gravada no degrau bloqueado é
+    desfeita. No terminal e no WhatsApp, o porteiro (`claude-porteiro.js`, `modeloSemAdicional`) põe
+    `ANTHROPIC_MODEL` com o degrau de baixo quando a pessoa não escolheu modelo na linha de comando nem no
+    ambiente; `claude --model fable` chega ao intermediário e a pessoa lê a recusa, que explica o adicional.
+  - **Regra atrasada.** A box relê as regras a cada minuto. Se o intermediário recusa o topo no meio de um turno
+    (`analisarErroGlobal` → `sem_modelo`, erro `modelo_barrado`), o `server.js` relê as regras e refaz o turno uma
+    vez no degrau de baixo, sem marcar limite em conta nem em degrau.
+  - **Limite conhecido.** Um subagente ou ferramenta do Claude Code que peça o modelo do topo por conta própria é
+    recusado do mesmo jeito para quem não tem o adicional.
+- **Antes do primeiro turno**, o `/status` descreve a conta que responderia agora (a mesma escolha do turno), não a
+  padrão: no Compartilhado é a conta global, e é dela que saem o modelo em uso e o cadeado.
 
 ## Limite do Fable: o turno refaz com o Opus 5.5 (19 out 2026)
 

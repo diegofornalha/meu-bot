@@ -811,6 +811,9 @@ body.topbar-hidden .topbar { display: none; }
 /* Vista simples: modo que este bot não oferece nem aparece (o modo grátis fica: é um convite a instalar). */
 body.simples:not(.admin-mode) .mode-item.off:not([data-modo="ollama-local"]) { display: none; }
 .mode-item.current .name { color: var(--accent); }
+/* Degrau que pede um adicional (o modelo do topo no Compartilhado): cadeado no lugar do visto, e o clique leva ao Marketplace. */
+.mode-item.adicional .tick { font-size: 11px; }
+.mode-item.adicional .name { color: var(--muted); }
 /* Estado do WhatsApp: o que falta vem em linhas (uma por item). */
 .wa-status { white-space: pre-line; }
 /* Pareado: no lugar do QR, o círculo verde entra com mola, o ✓ se desenha por dentro e uma onda verde se abre. */

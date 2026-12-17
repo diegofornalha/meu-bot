@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 
 const require = createRequire(import.meta.url);
 const cu = require("../../backend-colima/claude-global-contas.js");
@@ -292,4 +293,55 @@ test("tirar do rodízio: só quem a conta-api marcou (o super admin), pelo núme
   // A rota: só um número de 1 a 999 depois de /contas/.
   for (const [url, n] of [["/meu-bot/rodizio/contas/3", "3"], ["/meu-bot/rodizio/contas/999", "999"]]) assert.equal(cu.ROTA_TIRAR_RE.exec(url)[1], n);
   for (const url of ["/meu-bot/rodizio/contas", "/meu-bot/rodizio/contas/", "/meu-bot/rodizio/contas/0", "/meu-bot/rodizio/contas/03", "/meu-bot/rodizio/contas/1000", "/meu-bot/rodizio/contas/3/x", "/meu-bot/rodizio/contas/c-aaaaaaaa", "/meu-bot/rodizio/contas/3?x=1", "/meu-bot/rodizio/contas/padrao"]) assert.equal(cu.ROTA_TIRAR_RE.test(url), false, url);
+});
+
+// ---- O modelo mais avançado como adicional (17 dez 2026)
+
+test("exigência: o direito ao modelo mais avançado só entra como true ou false; sem o campo, a regra fica como era", () => {
+  const e = cu.lerExigencia({ usuarios: { "box-c1": { exige: false, modeloAvancado: false }, "box-c2": { exige: true, modeloAvancado: true }, "box-c3": { exige: true }, "box-c4": { exige: false, modeloAvancado: "não" }, "box-c5": { exige: false, modeloAvancado: 0 }, "box-c6": { exige: false, modeloAvancado: null } } });
+  assert.deepEqual(e.get("box-c1"), { exige: false, cortesiaAte: null, modeloAvancado: false });
+  assert.deepEqual(e.get("box-c2"), { exige: true, cortesiaAte: null, modeloAvancado: true });
+  for (const u of ["box-c3", "box-c4", "box-c5", "box-c6"]) assert.equal("modeloAvancado" in e.get(u), false, `${u}: valor torto não barra ninguém`);
+  assert.deepEqual(["box-c1", "box-c2", "box-c3", "box-c9"].map((u) => cu.modeloAvancadoDe(u, e)), [false, true, null, null]);
+});
+
+test("modelo barrado: só o degrau do topo, e só para quem a regra diz que não tem o adicional", () => {
+  const sem = { exige: false, cortesiaAte: null, modeloAvancado: false };
+  const corpo = (model, extra = {}) => Buffer.from(JSON.stringify({ model, max_tokens: 10, messages: [{ role: "user", content: "oi" }], ...extra }));
+  // O topo, pelo nome inteiro, com sufixo, com data, pelo apelido, e o irmão dele.
+  for (const m of ["claude-fable-5-2", "claude-fable-5-2[1m]", "claude-fable-5-2-20261101", "fable", "Claude-Fable-5-2", "claude-mythos-5-2"]) assert.deepEqual(cu.modeloBarrado(sem, corpo(m)), { modelo: m }, m);
+  // Os degraus de baixo, modelo de outra família e pedido sem modelo seguem (a Anthropic responde o que for).
+  for (const m of ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-3-5-haiku-20241022", "modelo-novo-x", ""]) assert.equal(cu.modeloBarrado(sem, corpo(m)), null, m);
+  assert.equal(cu.modeloBarrado(sem, Buffer.from(JSON.stringify({ messages: [] }))), null);
+  assert.equal(cu.modeloBarrado(sem, Buffer.from(JSON.stringify({ model: 7 }))), null);
+  // O nome do topo dentro da conversa (texto, ferramenta, subagente pedido) não é o modelo do pedido.
+  const conversa = { messages: [{ role: "user", content: "use o claude-fable-5-2" }, { role: "assistant", content: [{ type: "tool_use", id: "t1", name: "Agent", input: { model: "fable", prompt: "x" } }] }], metadata: { model: "claude-fable-5-2" } };
+  assert.equal(cu.modeloBarrado(sem, corpo("claude-opus-5-5", conversa)), null);
+  // Chave repetida: vale a última, como para quem lê o JSON depois.
+  assert.deepEqual(cu.modeloBarrado(sem, Buffer.from('{"model":"claude-opus-5-5","model":"claude-fable-5-2"}')), { modelo: "claude-fable-5-2" });
+  assert.equal(cu.modeloBarrado(sem, Buffer.from('{"model":"claude-fable-5-2","model":"claude-opus-5-5"}')), null);
+  assert.equal(cu.modeloBarrado(sem, corpo(`claude-fable-${"x".repeat(200)}`)).modelo.length, 80, "o nome que vai para o log tem teto");
+  // Quem tem o adicional, quem não tem regra e regra sem o campo: o corpo nem é lido.
+  for (const regra of [{ ...sem, modeloAvancado: true }, { exige: true, cortesiaAte: null }, undefined, null]) {
+    assert.equal(cu.modeloBarrado(regra, corpo("claude-fable-5-2")), null);
+    assert.equal(cu.modeloBarrado(regra, Buffer.from("isto não é JSON")), null);
+  }
+});
+
+test("modelo barrado: corpo comprimido é aberto; o que não se lê não segue para quem não tem o adicional", () => {
+  const sem = { exige: false, cortesiaAte: null, modeloAvancado: false };
+  const j = Buffer.from(JSON.stringify({ model: "claude-fable-5-2", messages: [] }));
+  const opus = Buffer.from(JSON.stringify({ model: "claude-opus-5-5", messages: [] }));
+  for (const [enc, f] of [["gzip", zlib.gzipSync], ["br", zlib.brotliCompressSync], ["deflate", zlib.deflateSync], ["GZIP", zlib.gzipSync]]) {
+    assert.deepEqual(cu.modeloBarrado(sem, f(j), enc), { modelo: "claude-fable-5-2" }, enc);
+    assert.equal(cu.modeloBarrado(sem, f(opus), enc), null, enc);
+  }
+  assert.equal(cu.modeloBarrado(sem, opus, "identity"), null);
+  // O `content-encoding` segue para a Anthropic: o que este arquivo não abre passaria com o modelo que fosse.
+  for (const [b, enc] of [[j, "zstd"], [j, "gzip, br"], [j, "gzip"], [Buffer.from("texto"), ""], [Buffer.from(""), ""], [Buffer.from("[1,2]"), ""], [Buffer.from('"claude-fable-5-2"'), ""], [Buffer.from("null"), ""]]) assert.deepEqual(cu.modeloBarrado(sem, b, enc), { ilegivel: true }, `${enc}: ${b.toString().slice(0, 12)}`);
+  // Corpo que abre além do teto não derruba o intermediário: é tratado como ilegível.
+  const bomba = zlib.gzipSync(Buffer.alloc(70 * 1024 * 1024, 32));
+  assert.ok(bomba.length < 1024 * 1024);
+  assert.deepEqual(cu.modeloBarrado(sem, bomba, "gzip"), { ilegivel: true });
+  assert.match(cu.MSG_SEM_MODELO, /adicional do Claude Code Compartilhado/);
 });

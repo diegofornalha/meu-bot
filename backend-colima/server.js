@@ -380,6 +380,12 @@ function log(...a) { console.log(new Date().toISOString(), '[backend]', ...a); }
 let lastLimitsWhy = null;
 /** Conta do Claude que respondeu por último (id); é a que o /status descreve. */
 let ultimaConta = 'padrao';
+/**
+ * Algum turno já respondeu desde que o backend subiu? Antes disso o /status descreve a conta que responderia agora
+ * (a mesma escolha do turno), não a padrão: no Claude Code Compartilhado é a conta global, e é dela que saem o modelo
+ * em uso e o cadeado do modelo mais avançado que o botão do app mostra logo ao abrir.
+ */
+let algumaRespondeu = false;
 /** O que a pessoa lê quando precisa de uma conta própria no rodízio do Compartilhado e não tem (erro `conta_exigida`). */
 const MSG_CONTA_EXIGIDA = 'falta a sua conta do Claude no rodízio: entre com ela para usar o Claude Code Compartilhado';
 /**
@@ -499,18 +505,36 @@ function modeloDaConta(conta) {
   const dir = contas.configDir(conta) || path.join(os.homedir(), '.claude');
   try { return String(JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).model || ''); } catch (_) { return ''; }
 }
-/** O plano do modelo para um turno desta conta: o pedido do app (ou o da conta), descendo o que está no limite. */
-function planoDoModelo(conta, pedido) {
+/**
+ * O modelo mais avançado é um adicional pago no Claude Code Compartilhado (17 dez 2026). A conta global desta box não
+ * pode usá-lo quando a regra do rodízio diz `modeloAvancado: false` (contas-claude.js, `lerRegrasDoRodizio`); quem
+ * barra de verdade é o Claude Code Global, e aqui o turno já parte do modelo de baixo para não bater na recusa. Só a
+ * conta global: a conta do Claude da própria pessoa não passa pelo intermediário e segue com o modelo que quiser.
+ */
+const semModeloAvancado = (conta) => !!conta && conta.global === true && contas.regrasDoRodizio().modeloAvancado === false;
+/** O que a conversa diz quando o modelo do topo foi pedido sem o adicional. */
+const MOTIVO_SEM_MODELO = 'o modelo mais avançado é um adicional do Claude Code Compartilhado, contratado no Marketplace';
+/**
+ * Quando a conversa foi avisada pela última vez (0 = nunca, desde que o backend subiu). Não é um aviso por mensagem: o
+ * app de antes pode pedir o topo em todo turno (um aviso por hora), e o settings.json da conta que fixa o topo pede
+ * sempre (um aviso só; o app novo já conta uma vez, no botão de modelo).
+ */
+let avisouSemModeloEm = 0;
+/**
+ * O plano do modelo para um turno desta conta: o pedido do app (ou o da conta), descendo o que está no limite.
+ * `recusado`: o intermediário acabou de recusar o topo neste turno (a regra lida aqui estava atrasada).
+ */
+function planoDoModelo(conta, pedido, recusado = false) {
   const contaId = conta ? conta.id : 'padrao';
-  return escada.plano({ pedido, daConta: modeloDaConta(conta), limitado: (chave) => limiteModeloAtivo(contaId, chave) });
+  return escada.plano({ pedido, daConta: modeloDaConta(conta), limitado: (chave) => limiteModeloAtivo(contaId, chave), semTopo: semModeloAvancado(conta) || (recusado && !!conta && conta.global === true) });
 }
 /** Nome legível do modelo que responderia agora ("Fable 5.2"; o degrau de baixo durante o limite); null = a conta não diz. */
 const currentModelLabel = (conta, pedido) => escada.rotuloDoPlano(planoDoModelo(conta, pedido), modeloDaConta(conta));
-/** Para o botão de modelo do app: os degraus, o da conta, o que responde agora e os que estão no limite. */
+/** Para o botão de modelo do app: os degraus, o da conta, o que responde agora, os que estão no limite e os que pedem o adicional (`bloqueados`). */
 function modelosParaOApp(conta, pedido) {
   const contaId = conta ? conta.id : 'padrao';
   const daConta = modeloDaConta(conta);
-  return { lista: escada.lista(daConta), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)) };
+  return { lista: escada.lista(daConta), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)), bloqueados: semModeloAvancado(conta) ? [modeloClaude.TOPO] : [] };
 }
 
 function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos }) {
@@ -622,6 +646,8 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
           const doGlobal = contaId === 'global' ? contasClaude.analisarErroGlobal(resultText) : null;
           // O intermediário barrou por falta da conta própria (a leitura daqui estava atrasada): relê e devolve o mesmo erro.
           if (doGlobal !== null && doGlobal.tipo === 'sem_conta') { contas.atualizarRodizio({ forcar: true }).catch(() => {}); fail('conta_exigida', MSG_CONTA_EXIGIDA); return; }
+          // O intermediário recusou o modelo do topo (sem o adicional): o chamador refaz o turno no modelo de baixo.
+          if (doGlobal !== null && doGlobal.tipo === 'sem_modelo') { fail('modelo_barrado', MOTIVO_SEM_MODELO); return; }
           if (doGlobal !== null) {
             const semLogin = doGlobal.tipo === 'sem_login';
             fail('conta_limite', semLogin ? 'o Claude Code Global está sem login: o admin precisa entrar de novo' : String(resultText).split(' · ').pop().slice(0, 200), {
@@ -843,10 +869,19 @@ async function chatCompletions(req, res) {
         e.code = 'sem_conta'; throw e;
       }
       // O modelo do turno: o que a pessoa escolheu no app (ou o da conta), já no degrau de baixo se o dele está no limite.
-      let pm = planoDoModelo(conta, pedidoDeModelo);
+      let recusouModelo = false;
+      let pm = planoDoModelo(conta, pedidoDeModelo, recusouModelo);
       let model = pm.model;
+      // O topo foi pedido (pelo app, ou pelo settings.json da conta) sem o adicional: a conversa diz, sem repetir a cada mensagem.
+      const avisarSemModelo = () => {
+        const pedidoDoApp = pedidoDeModelo === modeloClaude.TOPO;
+        if (avisouSemModeloEm !== 0 && (!pedidoDoApp || Date.now() - avisouSemModeloEm < LIMIT_HOLD_MS)) return;
+        avisouSemModeloEm = Date.now();
+        avisar(modeloClaude.rotulo(escada.idDe(modeloClaude.TOPO)), escada.rotuloDoPlano(pm, modeloDaConta(conta)), MOTIVO_SEM_MODELO);
+      };
+      if (pm.barrado) avisarSemModelo();
       // Fora do modelo da conta, o modelo sabe qual é (a identidade padrão não diz o modelo).
-      const withModel = (p) => (model ? { ...p, system: `${p.system}\n\nNeste turno o modelo é o ${modeloClaude.rotulo(model)} (${model})${pm.desceu ? ': o modelo de antes bateu o limite de uso.' : ', escolhido no app.'}` } : p);
+      const withModel = (p) => (model ? { ...p, system: `${p.system}\n\nNeste turno o modelo é o ${modeloClaude.rotulo(model)} (${model})${pm.desceu ? ': o modelo de antes bateu o limite de uso.' : pm.porRegra ? ': o modelo mais avançado é um adicional que esta conta não tem.' : ', escolhido no app.'}` } : p);
       // Com o Navegador, cada clique, leitura e print é um passo: 30 acabava no meio de um formulário (Cloudflare, 22 out).
       const maxTurns = Math.max(browser ? Math.max(profile.maxTurns, BROWSER_MAX_TURNS) : profile.maxTurns, acao && acao.maxTurns ? acao.maxTurns : 0);
       let mcpModulos = null;
@@ -872,9 +907,19 @@ async function chatCompletions(req, res) {
             if (proxima !== null) {
               log(`conta ${conta.id} (${conta.rotulo}) com o login vencido; continuando na conta ${proxima.id} (${proxima.rotulo})`);
               avisar(conta.rotulo, proxima.rotulo, 'login vencido nesta conta; a conversa continua na próxima conta', 'conta');
-              conta = proxima; pm = planoDoModelo(conta, pedidoDeModelo); model = pm.model;
+              conta = proxima; pm = planoDoModelo(conta, pedidoDeModelo, recusouModelo); model = pm.model;
               continue;
             }
+          }
+          // O Claude Code Global recusou o modelo do topo (a regra lida aqui estava atrasada): relê as regras e refaz
+          // o turno uma vez, partindo do modelo de baixo. Não é limite: nenhuma conta nem degrau é marcado.
+          if (e.code === 'modelo_barrado' && !firstDeltaAt && !recusouModelo) {
+            recusouModelo = true;
+            await contas.atualizarRodizio({ forcar: true }).catch(() => {});
+            pm = planoDoModelo(conta, pedidoDeModelo, true); model = pm.model;
+            log(`o Claude Code Global recusou o modelo mais avançado (sem o adicional); refazendo com ${model || 'o modelo da conta'}`);
+            avisarSemModelo();
+            continue;
           }
           const limite = e.code === 'conta_limite' || e.code === 'model_limit';
           if (limite && !firstDeltaAt && tries < 8) {
@@ -886,7 +931,7 @@ async function chatCompletions(req, res) {
               contas.marcar(conta.id, 'esgotada', e.code === 'conta_limite' ? e.message : `limite do modelo: ${e.message}`, e.code === 'conta_limite' ? e.resets : Math.floor((Date.now() + LIMIT_HOLD_MS) / 1000));
               log(`conta ${conta.id} (${conta.rotulo}) no limite (${e.message}); continuando na conta ${proxima.id} (${proxima.rotulo})`);
               avisar(conta.rotulo, proxima.rotulo, e.aviso || 'limite de uso da conta; a conversa continua na próxima conta', 'conta');
-              conta = proxima; pm = planoDoModelo(conta, pedidoDeModelo); model = pm.model;
+              conta = proxima; pm = planoDoModelo(conta, pedidoDeModelo, recusouModelo); model = pm.model;
               continue;
             }
             // 2) Sem outra conta: o degrau de baixo nesta mesma conta (Fable → Opus → Sonnet → Haiku), que fica valendo
@@ -894,7 +939,7 @@ async function chatCompletions(req, res) {
             if (!e.semReserva) {
               const caiu = escada.rotuloDoPlano(pm, modeloDaConta(conta)) || (/your ([\w .-]{1,30}?) limit/i.exec(e.message) || [])[1] || 'modelo da conta';
               limiteModelo.set(`${conta.id}:${pm.chave}`, { until: Date.now() + LIMIT_HOLD_MS, what: e.message });
-              const novo = planoDoModelo(conta, pedidoDeModelo);
+              const novo = planoDoModelo(conta, pedidoDeModelo, recusouModelo);
               // Sem degrau livre abaixo (o Haiku também bateu): o erro segue, e quem chamou desce de provedor.
               if (!novo.semSaida) {
                 pm = novo; model = pm.model;
@@ -950,7 +995,7 @@ async function chatCompletions(req, res) {
     // Um turno do WhatsApp respondido prova que o Claude voltou, sem esperar a sonda.
     if (model === 'whatsapp') semClaudeVoltou();
     if (usedKey && out.sessionId) sessions.put(usedKey, { sessionId: out.sessionId, cwd: usedProfile.cwd, sysHash: hash, seen: convoCount(messages) + 1, contaId: contaUsada ? contaUsada.id : 'padrao' });
-    if (contaUsada !== null) ultimaConta = contaUsada.id;
+    if (contaUsada !== null) { ultimaConta = contaUsada.id; algumaRespondeu = true; }
     log(`${used}${used !== model ? ` (fallback de ${model})` : ''}${contaUsada ? ` conta=${contaUsada.id}` : ''} ${live ? 'live' : stream ? 'stream' : 'json'} resumed=${resumed} first_delta_ms=${firstDeltaAt ? firstDeltaAt - t0 : '-'} total_ms=${Date.now() - t0} chars=${out.text.length} deltas=${out.deltas}`);
     // Fora do Claude Code não há .jsonl: o diário é a transcrição desta conversa na máquina.
     if (!MODELS[used] && convId) appendAppTranscript(convId, messages, model, used, out.text);
@@ -1011,7 +1056,7 @@ const server = http.createServer(async (req, res) => {
   // quando está velho (o claude -p não roda a status line); o motivo de não renovar vai ao log quando muda.
   if (url.pathname === '/v1/meu-bot/status' && req.method === 'GET') {
     // A conta descrita é a que respondeu por último (ou a que responderia agora): e-mail e limites dela.
-    const c = contas.conta(ultimaConta) || contas.escolher({ permitirAviso: true }) || contas.conta('padrao');
+    const c = (algumaRespondeu ? contas.conta(ultimaConta) : null) || contas.escolher({ permitirAviso: true, preferir: ultimaConta }) || contas.conta('padrao');
     // O app manda o modelo que a pessoa escolheu: o nome e o "em uso" da resposta são os do turno que ele faria agora.
     const pedidoStatus = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
     Promise.all([atualizarUsoPelaApi(c), c.global ? contas.atualizarRodizio() : null]).then(([why]) => {
