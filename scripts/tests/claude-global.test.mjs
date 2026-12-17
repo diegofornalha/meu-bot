@@ -622,6 +622,64 @@ test("exigência: pagante sem conta válida não conversa; em dia, em cortesia e
   } finally { m.fim(); }
 });
 
+test("modelo mais avançado: quem não tem o adicional recebe 403 com o motivo antes de qualquer conta; quem tem, e os outros modelos, seguem", async () => {
+  // Não depende de `exigirConta`: a regra do modelo só chega com o adicional à venda no ambiente da conta.
+  const m = await intermediario({ config: { contribuicao: true, exigirConta: false }, exigencia: { "box-c3": { exige: false, modeloAvancado: false }, "box-c1": { exige: false, modeloAvancado: true } } });
+  try {
+    const pedir = (usuario, corpo, opts = {}) => m.pedir(usuario, opts.caminho || "/v1/messages?beta=true", { method: "POST", body: typeof corpo === "string" || Buffer.isBuffer(corpo) ? corpo : JSON.stringify(corpo), headers: opts.headers || {} });
+    const conversa = (model) => ({ model, max_tokens: 10, messages: [{ role: "user", content: "oi" }] });
+    // Sem o adicional: o topo é recusado, na conversa e na contagem de tokens, com o texto que o backend da box reconhece.
+    for (const caminho of ["/v1/messages?beta=true", "/v1/messages/count_tokens"]) {
+      const r = await pedir("box-c3", conversa("claude-fable-5-2[1m]"), { caminho });
+      assert.equal(r.status, 403);
+      const j = await r.json();
+      assert.deepEqual(j, { type: "error", error: { type: "permission_error", message: contasDeUsuarios.MSG_SEM_MODELO } });
+      assert.deepEqual(contasClaude.analisarErroGlobal(`API Error: 403 ${JSON.stringify(j)}`), { tipo: "sem_modelo", resets: null });
+    }
+    // Os degraus de baixo chegam ao laço das contas (aqui, sem conta nenhuma para responder: 429, não 403).
+    const seguiu = async (r) => { const t = await r.text(); return r.status !== 400 && !t.includes(contasDeUsuarios.MSG_SEM_MODELO) && !t.includes("não conseguiu ler o pedido"); };
+    for (const modelo of ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]) assert.equal(await seguiu(await pedir("box-c3", conversa(modelo))), true, modelo);
+    // Corpo que não se lê não segue para quem não tem o adicional (o content-encoding iria junto para a Anthropic).
+    for (const [corpo, headers] of [["isto não é JSON", {}], [JSON.stringify(conversa("claude-fable-5-2")), { "content-encoding": "zstd" }]]) {
+      const r = await pedir("box-c3", corpo, { headers });
+      assert.equal(r.status, 400); assert.equal((await r.json()).error.type, "invalid_request_error");
+    }
+    // A lista de modelos (GET, sem corpo) continua aberta.
+    assert.notEqual((await m.pedir("box-c3", "/v1/models")).status, 400);
+    // Quem tem o adicional e quem está fora das regras (a box do dono) usam o topo; para eles o corpo nem é lido.
+    for (const u of ["box-c1", "box-1"]) {
+      assert.equal(await seguiu(await pedir(u, conversa("claude-fable-5-2"))), true, u);
+      assert.equal(await seguiu(await pedir(u, "isto não é JSON")), true, u);
+    }
+    // O rodízio conta o direito à tela de cada um; quem não tem regra do modelo não recebe o campo.
+    assert.equal((await m.rodizio("box-c3")).modeloAvancado, false);
+    assert.equal((await m.rodizio("box-c1")).modeloAvancado, true);
+    assert.equal("modeloAvancado" in (await m.rodizio("box-1")), false);
+  } finally { m.fim(); }
+});
+
+test("modelo mais avançado: o pedido de quem tem o adicional chega à Anthropic como veio; o de quem não tem não toca conta nenhuma", async () => {
+  const home = mkdtempSync(path.join(tmpdir(), "cg-modelo-"));
+  mkdirSync(path.join(etc, "chaves"), { recursive: true });
+  const chaves = { "box-c3": "3".repeat(48), "box-c1": "1".repeat(48) };
+  for (const [u, k] of Object.entries(chaves)) writeFileSync(path.join(etc, "chaves", u), k);
+  const enviados = [];
+  const contas = { escolher: ({ excluir }) => (excluir.includes("padrao") ? null : { id: "padrao" }), marcar() {}, proximaDisponivelEm: () => null, listar: () => ({ contas: [] }) };
+  const srv = relay.servir(0, {
+    contas, config: () => contasDeUsuarios.lerConfig({}), exigencia: () => contasDeUsuarios.lerExigencia({ usuarios: { "box-c3": { exige: false, modeloAvancado: false }, "box-c1": { exige: false, modeloAvancado: true } } }),
+    tokenDe: async () => "TOKEN", enviar: async (req, corpo) => { enviados.push(JSON.parse(corpo.toString("utf8")).model); return fluxo(200, { "content-type": "application/json" }, ['{"ok":true}']); },
+  });
+  await new Promise((ok) => srv.once("listening", ok));
+  const pedir = (usuario, model) => fetch(`http://127.0.0.1:${srv.address().port}/v1/messages?beta=true`, { method: "POST", headers: { authorization: `Bearer ${chaves[usuario]}`, "content-type": "application/json" }, body: JSON.stringify({ model, messages: [] }) });
+  try {
+    assert.equal((await pedir("box-c1", "claude-fable-5-2")).status, 200);
+    assert.equal((await pedir("box-c3", "claude-opus-5-5")).status, 200);
+    assert.equal((await pedir("box-c3", "claude-fable-5-2")).status, 403);
+    assert.equal((await pedir("box-c3", "claude-mythos-5-2")).status, 403);
+    assert.deepEqual(enviados, ["claude-fable-5-2", "claude-opus-5-5"], "o pedido recusado não gastou conta do rodízio");
+  } finally { srv.close(); srv.closeAllConnections?.(); rmSync(home, { recursive: true, force: true }); }
+});
+
 test("interruptores: o arquivo é relido quando muda, sem reiniciar o serviço; ausente ou quebrado, tudo desligado", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "cg-vivo-"));
   try {

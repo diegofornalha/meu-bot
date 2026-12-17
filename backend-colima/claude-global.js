@@ -341,6 +341,13 @@ const configViva = arquivoVivo(path.join(ETC, 'config.json'), contasDeUsuarios.l
 const exigenciaViva = arquivoVivo(path.join(ETC, 'exigencia.json'), contasDeUsuarios.lerExigencia);
 const MAX_ENTREGA = 32 * 1024;
 const entregando = new Set();
+/** Um aviso por usuário a cada 10 min no log: quem pede o modelo mais avançado sem o adicional pode insistir. */
+const semModeloEm = new Map();
+function anotarSemModelo(usuario, modelo) {
+  const agora = Date.now();
+  if (agora - (semModeloEm.get(usuario) || 0) < 10 * 60_000) return;
+  semModeloEm.set(usuario, agora); log(`${usuario}: pediu o ${modelo} sem o adicional do modelo mais avançado; pedido recusado`);
+}
 /** Um aviso por usuário a cada 10 min no log: quem está sem conta tenta de novo a cada mensagem. */
 const semContaEm = new Map();
 function anotarSemConta(usuario) {
@@ -506,7 +513,9 @@ function servir(porta, dep = {}) {
       let corpo;
       try {
         const s = contasDeUsuarios.situacaoDe(usuario, cs.listar().contas, cfg(), exg());
-        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs, contasDeUsuarios.podeTirar(usuario, exg(), cfg())), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte });
+        // O adicional do modelo mais avançado: a tela do usuário mostra o cadeado quando a regra dele diz `false`.
+        const modeloDele = contasDeUsuarios.modeloAvancadoDe(usuario, exg());
+        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs, contasDeUsuarios.podeTirar(usuario, exg(), cfg())), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte, ...(modeloDele === null ? {} : { modeloAvancado: modeloDele }) });
       } catch (e) { log(`${usuario}: rodízio: ${e.message}`); return erro(res, 500, 'api_error', 'o Claude Code Global não conseguiu ler as contas'); }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(corpo);
@@ -558,7 +567,16 @@ function servir(porta, dep = {}) {
     const partes = []; let tam = 0;
     req.on('data', (d) => { tam += d.length; if (tam > MAX_CORPO) { req.destroy(); return; } partes.push(d); });
     req.on('end', () => {
-      atender(req, res, Buffer.concat(partes), usuario).catch((e) => { log(`${usuario}: ${e.message}`); if (!res.headersSent) erro(res, 502, 'api_error', 'o Claude Code Global não conseguiu falar com a Anthropic'); else res.end(); });
+      const pedido = Buffer.concat(partes);
+      // O modelo mais avançado é um adicional: quem a regra diz que não o tem recebe a recusa aqui, antes de qualquer
+      // conta do rodízio ser tocada. Não depende de `exigirConta`: a regra só chega com o adicional à venda. Só o
+      // POST tem conversa (o GET de /v1/models vem sem corpo).
+      if (req.method === 'POST') {
+        const veto = contasDeUsuarios.modeloBarrado(exg().get(usuario), pedido, req.headers['content-encoding']);
+        if (veto !== null && veto.modelo) { anotarSemModelo(usuario, veto.modelo); return erro(res, 403, 'permission_error', contasDeUsuarios.MSG_SEM_MODELO); }
+        if (veto !== null) return erro(res, 400, 'invalid_request_error', 'o Claude Code Global não conseguiu ler o pedido: o corpo precisa ser o JSON da conversa');
+      }
+      atender(req, res, pedido, usuario, dep).catch((e) => { log(`${usuario}: ${e.message}`); if (!res.headersSent) erro(res, 502, 'api_error', 'o Claude Code Global não conseguiu falar com a Anthropic'); else res.end(); });
     });
   });
   srv.listen(porta, '127.0.0.1', () => log(`ouvindo 127.0.0.1:${porta}`));

@@ -87,12 +87,13 @@ function lerRodizio(bruto) {
 /**
  * As regras do rodízio para este usuário, como o intermediário as conta junto da lista: a máquina aceita contas de
  * usuários, ele precisa ter uma, está em dia, e até quando vai a cortesia. Intermediário de antes não manda nada: tudo
- * desligado, e ninguém é barrado.
+ * desligado, e ninguém é barrado. `modeloAvancado`: `false` quando a conta dele não tem o adicional do modelo mais
+ * avançado (o intermediário recusa o modelo do topo), `true` quando tem; sem o campo, a máquina não tem essa regra.
  */
 function lerRegrasDoRodizio(j) {
   const o = j && typeof j === 'object' ? j : {};
   const exige = o.exige === true;
-  return { aceitaContas: o.aceitaContas === true, exige, emDia: !exige || o.emDia === true, suas: Number.isInteger(o.suas) && o.suas >= 0 && o.suas <= 99 ? o.suas : 0, cortesiaAte: typeof o.cortesiaAte === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(o.cortesiaAte) ? o.cortesiaAte : null };
+  return { aceitaContas: o.aceitaContas === true, exige, emDia: !exige || o.emDia === true, suas: Number.isInteger(o.suas) && o.suas >= 0 && o.suas <= 99 ? o.suas : 0, cortesiaAte: typeof o.cortesiaAte === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(o.cortesiaAte) ? o.cortesiaAte : null, ...(typeof o.modeloAvancado === 'boolean' ? { modeloAvancado: o.modeloAvancado } : {}) };
 }
 
 const agoraS = () => Math.floor(Date.now() / 1000);
@@ -650,13 +651,15 @@ const GLOBAL_SEM_LOGIN_ESPERA_S = 10 * 60;
  * os cabeçalhos de limite, mas o Claude Code 2.1.312 não emite mais o rate_limit_event rejeitado para ele: mostra
  * "API Error: Server is temporarily limiting requests (not your usage limit) · <mensagem do intermediário>" e o turno
  * caía como cli_failed, direto no provedor de reserva, com a conta própria da pessoa logada e sem uso (1 dez 2026).
- * Reconhece pelo texto do intermediário: {tipo: 'sem_login' | 'limite' | 'sem_conta', resets (epoch s) | null}; null se não é dele.
+ * Reconhece pelo texto do intermediário: {tipo: 'sem_login' | 'limite' | 'sem_conta' | 'sem_modelo', resets (epoch s) | null}; null se não é dele.
  * O "até HH:MM" é a hora local desta máquina (o intermediário roda nela); já passada, é a de amanhã.
  */
 function analisarErroGlobal(texto, agoraMs = Date.now()) {
   const t = String(texto || '');
   // Quem precisa de conta própria no rodízio e não tem (claude-global-contas.js, MSG_SEM_CONTA): não é limite nem login do root.
   if (/falta a sua conta do Claude no rodízio/i.test(t)) return { tipo: 'sem_conta', resets: null };
+  // O modelo do topo pedido sem o adicional (claude-global-contas.js, MSG_SEM_MODELO): o turno refaz no modelo de baixo.
+  if (/modelo mais avançado do Claude é um adicional/i.test(t)) return { tipo: 'sem_modelo', resets: null };
   if (/Claude Code Global está sem login/i.test(t)) return { tipo: 'sem_login', resets: Math.floor(agoraMs / 1000) + GLOBAL_SEM_LOGIN_ESPERA_S };
   const m = /Claude Code Global está no limite(?: até (\d{2}):(\d{2}))?/i.exec(t);
   if (m === null) return null;

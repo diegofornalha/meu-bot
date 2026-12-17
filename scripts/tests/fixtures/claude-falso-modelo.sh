@@ -3,6 +3,8 @@
 # FAKE_DIR/log ganha uma linha por chamada: a família que respondeu ("conta" = sem --model) e o --model recebido.
 # FAKE_DIR/limitados lista as famílias no limite (ex.: "conta opus"): a chamada delas devolve o aviso de limite do
 # modelo como texto de resultado, que é como a CLI de verdade o entrega. `--version` não conta.
+# FAKE_DIR/recusados lista as famílias que o Claude Code Global recusa a quem não tem o adicional do modelo mais
+# avançado: a chamada delas termina em erro com o 403 do intermediário, como a CLI de verdade o mostra.
 set -u
 if [ "${1:-}" = "--version" ]; then echo "2.1.312 (Claude Code)"; exit 0; fi
 : "${FAKE_DIR:?}"
@@ -20,6 +22,10 @@ echo "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"$S\"}"
 if grep -qw "$fam" "$FAKE_DIR/limitados" 2>/dev/null; then
   echo "{\"type\":\"result\",\"subtype\":\"success\",\"session_id\":\"$S\",\"result\":\"You've reached your $fam limit · resets 5pm\"}"
   exit 0
+fi
+if grep -qw "$fam" "$FAKE_DIR/recusados" 2>/dev/null; then
+  echo "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,\"session_id\":\"$S\",\"result\":\"API Error: 403 {\\\"type\\\":\\\"error\\\",\\\"error\\\":{\\\"type\\\":\\\"permission_error\\\",\\\"message\\\":\\\"o modelo mais avançado do Claude é um adicional do Claude Code Compartilhado: contrate no Marketplace do meu-bot ou escolha outro modelo (por exemplo, claude --model opus)\\\"}}\"}"
+  exit 1
 fi
 proj="$HOME/.claude/projects/$(printf '%s' "$PWD" | sed 's/[\/.]/-/g')"
 mkdir -p "$proj"; echo '{"type":"user"}' >> "$proj/$S.jsonl"

@@ -16,6 +16,9 @@
  */
 'use strict';
 
+const zlib = require('node:zlib');
+const modeloClaude = require('./modelo-claude');
+
 /** Onde o backend de cada usuário entrega a conta que ele acabou de logar. */
 const ROTA_CONTAS = '/meu-bot/rodizio/contas';
 /** Por onde o super admin tira uma conta do rodízio (DELETE), pelo número que a tela mostra ("Conta 3"). */
@@ -35,6 +38,11 @@ const EMAIL_RE = /^[^@\s]{1,64}@[^@\s]{1,190}$/;
 const DATA_RE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/;
 /** O texto da recusa a quem precisa de conta e não tem: o backend do usuário reconhece por ele (analisarErroGlobal). */
 const MSG_SEM_CONTA = 'falta a sua conta do Claude no rodízio: entre com ela no app para usar o Claude Code Compartilhado';
+/**
+ * A recusa do modelo mais avançado a quem não tem o adicional. O backend do usuário reconhece pelo texto
+ * (`analisarErroGlobal`, contas-claude.js) e refaz o turno no modelo de baixo; no terminal, é o que a pessoa lê.
+ */
+const MSG_SEM_MODELO = 'o modelo mais avançado do Claude é um adicional do Claude Code Compartilhado: contrate no Marketplace do meu-bot ou escolha outro modelo (por exemplo, claude --model opus)';
 
 /** As credenciais de um login do Claude Code (`claudeAiOauth` do .credentials.json); null se não têm a forma certa. */
 function lerCredenciais(bruto) {
@@ -77,17 +85,47 @@ function lerConfig(j) {
 /**
  * Quem precisa ter conta no rodízio (exigencia.json, que o provisionador grava com o que a conta-api diz):
  * { usuarios: { "box-c3": { exige: true, cortesiaAte: null } } }. Entrada fora do formato cai fora. A box do super
- * admin traz `tiraContas: true`; só `true` vale.
+ * admin traz `tiraContas: true`; só `true` vale. `modeloAvancado` (true ou false) só existe quando o adicional do
+ * modelo mais avançado está à venda no ambiente da conta; sem o campo, modelo nenhum é barrado.
  */
 function lerExigencia(j) {
   const out = new Map();
   const us = j && typeof j === 'object' && j.usuarios && typeof j.usuarios === 'object' ? j.usuarios : {};
   for (const [nome, v] of Object.entries(us)) {
     if (!USUARIO_RE.test(nome) || v === null || typeof v !== 'object') continue;
-    out.set(nome, { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_RE.test(v.cortesiaAte) ? v.cortesiaAte : null, ...(v.tiraContas === true ? { tiraContas: true } : {}) });
+    out.set(nome, { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_RE.test(v.cortesiaAte) ? v.cortesiaAte : null, ...(v.tiraContas === true ? { tiraContas: true } : {}), ...(typeof v.modeloAvancado === 'boolean' ? { modeloAvancado: v.modeloAvancado } : {}) });
   }
   return out;
 }
+
+/** Até onde um corpo comprimido é aberto para se ler o modelo: acima disso, o pedido é tratado como ilegível. */
+const MAX_CORPO_ABERTO = 64 * 1024 * 1024;
+/**
+ * A conversa deste pedido pode seguir? null = segue; `{ modelo }` = nomeia o modelo mais avançado e o usuário não tem o
+ * adicional; `{ ilegivel: true }` = não deu para ler o modelo. Só olha o pedido de quem a regra diz, com todas as
+ * letras, que não tem o adicional (`modeloAvancado: false`): usuário sem regra, regra sem o campo ou com `true` seguem
+ * sem o corpo nem ser lido. O corpo é o JSON da conversa como o Claude Code o manda (`model` na raiz; com
+ * `content-encoding` gzip, br ou deflate, é aberto antes). Para quem não tem o adicional, corpo que não se lê não
+ * segue: o `content-encoding` é repassado à Anthropic, e um corpo numa codificação que este arquivo não abre passaria
+ * com o modelo que fosse. Só o degrau do topo é barrado (`ehDoTopo`): modelo de outra família, ou de família nenhuma,
+ * segue, e JSON sem `model` também (a Anthropic o recusa).
+ */
+function modeloBarrado(regra, corpo, codificacao) {
+  if (!regra || regra.modeloAvancado !== false) return null;
+  let j = null;
+  try {
+    let b = Buffer.isBuffer(corpo) ? corpo : Buffer.from(String(corpo));
+    const enc = String(codificacao || '').trim().toLowerCase();
+    const teto = { maxOutputLength: MAX_CORPO_ABERTO };
+    if (enc === 'gzip') b = zlib.gunzipSync(b, teto); else if (enc === 'br') b = zlib.brotliDecompressSync(b, teto); else if (enc === 'deflate') b = zlib.inflateSync(b, teto);
+    else if (enc !== '' && enc !== 'identity') return { ilegivel: true };
+    j = JSON.parse(b.toString('utf8'));
+  } catch (_) { return { ilegivel: true }; }
+  if (j === null || typeof j !== 'object' || Array.isArray(j)) return { ilegivel: true };
+  return typeof j.model === 'string' && modeloClaude.ehDoTopo(j.model) ? { modelo: j.model.slice(0, 80) } : null;
+}
+/** O que a tela do usuário precisa saber do modelo mais avançado: true/false quando a regra dele diz; null sem regra. */
+const modeloAvancadoDe = (usuario, exigencia) => { const r = exigencia.get(usuario); return r && typeof r.modeloAvancado === 'boolean' ? r.modeloAvancado : null; };
 
 /** A conta (como o registro a lista) serve como "a conta dele": ligada, logada e não bloqueada. No limite, serve. */
 const contaValida = (c) => !!c && c.ativa !== false && c.logada === true && (c.uso || {}).estado !== 'bloqueada';
@@ -209,4 +247,4 @@ function tirar({ usuario, n, cs, exigencia, config }) {
   return { ...resposta(200, { n }), id: achada.c.id, dono: typeof achada.c.dono === 'string' ? achada.c.dono : null };
 }
 
-module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, MAX_POR_USUARIO, MAX_TIRAM_CONTAS, PLANOS_PAGOS, MSG_SEM_CONTA, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };
+module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, MAX_POR_USUARIO, MAX_TIRAM_CONTAS, PLANOS_PAGOS, MSG_SEM_CONTA, MSG_SEM_MODELO, modeloBarrado, modeloAvancadoDe, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };

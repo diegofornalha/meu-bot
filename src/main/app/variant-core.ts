@@ -149,6 +149,7 @@ export const ADDONS: readonly Addon[] = [
   { nome: "meu-bot-grok", rotulo: "Grok (xAI)", descricao: "O Grok da xAI como mais um modelo do agente, com o login da conta xAI da pessoa e sem chave de API; pode servir de reserva quando o Claude falha. É o módulo Grok (xAI) (página Módulos).", modulos: true, semLicenca: false },
   { nome: "meu-bot-video", rotulo: "Vídeos", descricao: "Vídeos cartoon de divulgação: a pessoa conta a ideia numa frase, escolhe o estilo, e o agente escreve a história, monta o vídeo e pede o OK em cada etapa. É o módulo Vídeos (página Módulos) e o app meu-bot-video-staging.", modulos: true, semLicenca: false },
   { nome: "meu-bot-compartilhado", rotulo: "Claude Code Compartilhado", descricao: "O Claude Code numa máquina compartilhada (CCC): as contas do Claude são de todos, as do administrador e a que cada participante entra, num rodízio só. É o módulo Claude Code (página Módulos) e o app meu-bot-compartilhado-staging.", modulos: true, semLicenca: false },
+  { nome: "meu-bot-modelo-avancado", rotulo: "Modelo mais avançado", descricao: "Adicional do Claude Code Compartilhado: libera o modelo mais avançado do Claude (hoje o Fable) no botão de modelo e no terminal da máquina compartilhada. Não traz módulos nem app: quem aplica é o Claude Code Global da máquina, pela regra que a conta manda.", modulos: false, semLicenca: false },
 ];
 /** Nomes na licença que não são add-on: o admin, e o meu-bot-crm (o CRM entrou no Pro em 22 out). */
 export const NAO_ADDON: readonly string[] = ["meu-bot-admin", "meu-bot-crm"];

@@ -274,6 +274,31 @@ test("regras: só as boxes desta máquina entram, com a régua; resposta fora do
   for (const ruim of [null, {}, { usuarios: null }, { usuarios: [] }, "texto"]) assert.equal(P.lerRegras(ruim, REG2), null);
 });
 
+test("regras: o direito ao modelo mais avançado passa só como true ou false; sem o campo, a regra não o inventa", () => {
+  assert.deepEqual(P.lerRegras({ usuarios: { "box-c1": { exige: false, cortesiaAte: null, modeloAvancado: false }, "box-c3": { exige: true, modeloAvancado: true, tiraContas: true }, "box-1": { exige: false, modeloAvancado: false } } }, REG2),
+    { "box-c1": { exige: false, cortesiaAte: null, modeloAvancado: false }, "box-c3": { exige: true, cortesiaAte: null, tiraContas: true, modeloAvancado: true } });
+  // Site de antes do adicional, ou adicional fora do catálogo daquele ambiente: sem o campo, ninguém é barrado.
+  assert.deepEqual(P.lerRegras({ usuarios: { "box-c1": { exige: false }, "box-c3": { exige: true, modeloAvancado: "false" } } }, REG2), { "box-c1": { exige: false, cortesiaAte: null }, "box-c3": { exige: true, cortesiaAte: null } });
+  // O que o provisionador grava é o que o Claude Code Global lê.
+  const lidas = req("../../backend-colima/claude-global-contas.js").lerExigencia({ usuarios: P.lerRegras({ usuarios: { "box-c1": { exige: false, modeloAvancado: false } } }, REG2) });
+  assert.deepEqual(lidas.get("box-c1"), { exige: false, cortesiaAte: null, modeloAvancado: false });
+});
+
+test("regras: o adicional do modelo entra no arquivo e no log quando a conta-api o manda, e a compra muda a regra na leitura seguinte", async () => {
+  const usuarios = (c1) => ({ "box-c1": { exige: false, cortesiaAte: null, modeloAvancado: c1 }, "box-c3": { exige: true, cortesiaAte: null, modeloAvancado: false } });
+  const m = maquinaDeRegras({ resposta: { status: 200, corpo: { usuarios: usuarios(false) } } });
+  assert.equal(await P.atualizarRegras(m), "regras → 2 box(es), 1 com conta própria exigida, 2 sem o modelo mais avançado");
+  assert.deepEqual(m.gravados[0].usuarios, usuarios(false));
+  // A pessoa da box-c1 contratou: na leitura seguinte a regra dela muda, e o arquivo é o que o Claude Code Global lê.
+  m.agoraMs += P.REGRAS_CADA_MS; m.resposta = { status: 200, corpo: { usuarios: usuarios(true) } };
+  assert.equal(await P.atualizarRegras(m), "regras → 2 box(es), 1 com conta própria exigida, 1 sem o modelo mais avançado");
+  assert.equal(m.atual.usuarios["box-c1"].modeloAvancado, true);
+  // O adicional saiu do catálogo (ou o site voltou a uma versão de antes): o campo some e ninguém mais é barrado.
+  m.agoraMs += P.REGRAS_CADA_MS; m.resposta = { status: 200, corpo: { usuarios: { "box-c1": { exige: false, cortesiaAte: null }, "box-c3": { exige: true, cortesiaAte: null } } } };
+  assert.equal(await P.atualizarRegras(m), "regras → 2 box(es), 1 com conta própria exigida");
+  assert.deepEqual(m.atual.usuarios, { "box-c1": { exige: false, cortesiaAte: null }, "box-c3": { exige: true, cortesiaAte: null } });
+});
+
 test("regras: grava o que a conta-api diz a cada 5 minutos; sem resposta boa fica a regra anterior", async () => {
   const m = maquinaDeRegras();
   assert.equal(await P.atualizarRegras(m), "regras → 2 box(es), 1 com conta própria exigida");

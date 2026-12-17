@@ -489,6 +489,16 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     add-on dispensa, com o prazo; o super admin nunca é exigido; os demais são. Vão só o nome da box, a regra e o
     prazo, e só as boxes do registro do provisionador entram no arquivo. Sem resposta boa da conta, fica a regra
     anterior. O provisionador da VPS fala com a conta de produção: a rota precisa estar publicada lá.
+  - O adicional do modelo mais avançado (17 dez): quando o add-on `meu-bot-modelo-avancado` está à venda no ambiente
+    da conta (`ABACATEPAY_ADDONS`), cada regra de `GET /provisionador/regras` traz `modeloAvancado: true|false`
+    (pago em vigor, cortesia válida ou liberação do admin numa licença em dia; o super admin sempre `true`). O
+    provisionador repassa o campo ao `exigencia.json` só quando ele vem como booleano, e diz no log quantas boxes
+    ficaram sem o modelo. O intermediário recusa o modelo do topo a quem tem `false` (403, `MSG_SEM_MODELO`) e
+    conta o direito à box na resposta de `GET /meu-bot/rodizio`. Não depende de `exigirConta`. Sem o campo (adicional
+    fora do catálogo, site ou provisionador de antes), modelo nenhum é barrado; da compra ou do cancelamento até a
+    máquina passam até 5 min do provisionador e mais 1 min da leitura da box. O intermediário passa a precisar do
+    `modelo-claude.js` ao lado dele (`CLAUDE_GLOBAL_FILES`, `install-claude-global.sh`). O resto está em
+    `docs/guia/agente.md`, seção do modelo do Claude.
   - O super admin tira uma conta do rodízio pelo app (15 dez): a conta marca a box dele com `tiraContas: true` na
     regra (`regraDoRodizio`; nos demais o campo nem vai), o provisionador repassa a marca ao `exigencia.json` e o
     intermediário passa a (1) marcar com `tira: true`, na lista dele, cada conta de número fixo que não é a do login

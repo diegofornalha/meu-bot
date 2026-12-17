@@ -401,7 +401,8 @@ async function enviarUso(m) {
  * As regras que a conta-api mandou, só para as boxes desta máquina (as do registro): { <box>: { exige, cortesiaAte } }.
  * null quando a resposta não tem a forma esperada. Box sem regra fica de fora, e o Claude Code Global não a exige.
  * A box do super admin vem com `tiraContas: true` (ele tira contas do rodízio pelo app); só `true` passa, e nas outras
- * o campo nem é gravado.
+ * o campo nem é gravado. `modeloAvancado` (a conta tem o adicional do modelo mais avançado?) só passa quando a
+ * conta-api o manda como `true` ou `false`: sem o campo, o Claude Code Global não barra modelo nenhum.
  */
 function lerRegras(corpo, registro) {
   const us = corpo !== null && typeof corpo === 'object' && corpo.usuarios !== null && typeof corpo.usuarios === 'object' && !Array.isArray(corpo.usuarios) ? corpo.usuarios : null;
@@ -410,7 +411,7 @@ function lerRegras(corpo, registro) {
   for (const nome of [...new Set(Object.values(registro).map((b) => b.usuario))].sort()) {
     const v = Object.hasOwn(us, nome) ? us[nome] : null;
     if (v === null || typeof v !== 'object') continue;
-    out[nome] = { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_ISO_RE.test(v.cortesiaAte) ? v.cortesiaAte : null, ...(v.tiraContas === true ? { tiraContas: true } : {}) };
+    out[nome] = { exige: v.exige === true, cortesiaAte: typeof v.cortesiaAte === 'string' && DATA_ISO_RE.test(v.cortesiaAte) ? v.cortesiaAte : null, ...(v.tiraContas === true ? { tiraContas: true } : {}), ...(typeof v.modeloAvancado === 'boolean' ? { modeloAvancado: v.modeloAvancado } : {}) };
   }
   return out;
 }
@@ -449,7 +450,10 @@ async function atualizarRegras(m) {
   const mudou = JSON.stringify(minhas) !== JSON.stringify(minhasAntes);
   await m.gravar(doc({ ...dasOutras, ...minhas }));
   const exigidos = Object.values(minhas).filter((u) => u.exige).length;
-  return mudou ? `regras → ${Object.keys(minhas).length} box(es), ${exigidos} com conta própria exigida` : null;
+  // O adicional do modelo mais avançado só aparece no log quando a conta-api o manda (está à venda neste ambiente).
+  const comRegraDoModelo = Object.values(minhas).some((u) => typeof u.modeloAvancado === 'boolean');
+  const semModelo = Object.values(minhas).filter((u) => u.modeloAvancado === false).length;
+  return mudou ? `regras → ${Object.keys(minhas).length} box(es), ${exigidos} com conta própria exigida${comRegraDoModelo ? `, ${semModelo} sem o modelo mais avançado` : ''}` : null;
 }
 
 // ---- O Claude Code Global de cada box: a chave nos dois lados, sempre.

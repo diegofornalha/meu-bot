@@ -380,6 +380,13 @@ test("regras do rodízio: vêm com a lista e viajam na conta global; sem leitura
   assert.deepEqual(contasClaude.lerRegrasDoRodizio(null), { aceitaContas: false, exige: false, emDia: true, suas: 0, cortesiaAte: null });
   assert.deepEqual(contasClaude.lerRegrasDoRodizio({ aceitaContas: true, exige: true, emDia: false, suas: 1, cortesiaAte: "2026-12-18" }), { aceitaContas: true, exige: true, emDia: false, suas: 1, cortesiaAte: "2026-12-18" });
   assert.deepEqual(contasClaude.lerRegrasDoRodizio({ aceitaContas: "sim", exige: 1, emDia: false, suas: -2, cortesiaAte: "<b>amanhã</b>" }), { aceitaContas: false, exige: false, emDia: true, suas: 0, cortesiaAte: null }, "só `true` liga; sem exigência, está em dia");
+  // O adicional do modelo mais avançado: só true ou false entram; intermediário de antes não manda o campo e nada é trancado.
+  assert.equal(contasClaude.lerRegrasDoRodizio({ modeloAvancado: false }).modeloAvancado, false);
+  assert.equal(contasClaude.lerRegrasDoRodizio({ modeloAvancado: true }).modeloAvancado, true);
+  for (const torto of ["false", 0, null, undefined]) assert.equal("modeloAvancado" in contasClaude.lerRegrasDoRodizio({ modeloAvancado: torto }), false, String(torto));
+  // A recusa do intermediário, como a CLI a mostra, é reconhecida pelo texto; as outras recusas continuam o que eram.
+  assert.deepEqual(contasClaude.analisarErroGlobal('API Error: 403 {"type":"error","error":{"type":"permission_error","message":"o modelo mais avançado do Claude é um adicional do Claude Code Compartilhado: contrate no Marketplace do meu-bot ou escolha outro modelo (por exemplo, claude --model opus)"}}'), { tipo: "sem_modelo", resets: null });
+  assert.equal(contasClaude.analisarErroGlobal("API Error: 403 permission_error: outra coisa"), null);
   const { home, reg } = ambiente();
   try {
     const arq = path.join(home, ".local", "share", "meu-bot", "claude-global.json");
