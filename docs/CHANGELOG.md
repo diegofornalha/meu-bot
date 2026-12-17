@@ -19,6 +19,64 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 16 de dezembro de 2026 · v1.13.0
+
+### Claude Code Global: o admin marca quem remove contas do rodízio pelo app
+#### Novo
+- No meu-bot-admin, em Claude Code Global › Claude Code Compartilhado, o bloco "Quem remove contas do rodízio pelo app" mostra quem já tem o botão "Remover" (o super admin, pela conta) e deixa marcar um usuário da própria máquina. Serve para a box criada à mão, que não recebia a marca sozinha: marcada, a conta de super admin que entra por ela passa a ver o "Remover" na lista do rodízio. Vale na hora, sem reiniciar o serviço, e dá para desmarcar no mesmo lugar.
+
+### Console: a Auditoria em páginas, e o super admin limpa o registro
+#### Novo
+- Console › Auditoria: as três tabelas vêm em páginas de 25 linhas, com "Anterior" e "Próxima". O registro de ações deixa de parar nas 500 mais recentes: dá para ir até a primeira ação, e o filtro procura no registro inteiro, não só no que está na tela.
+- Console › Auditoria: o super admin pode apagar o registro de ações inteiro com "Limpar registro" (dois cliques), também em produção. Contas, assinaturas e pagamentos não mudam; fica uma linha dizendo quem limpou.
+#### Corrigido
+- Console no celular: a página não rola mais de lado quando há uma tabela larga. Só a tabela rola, dentro do próprio painel.
+
+### Contas do Claude: o aviso de que deu certo sai em verde
+#### Corrigido
+- No tutorial "Contas", o aviso "✓ A sua conta entrou no rodízio como Conta 5" aparecia em vermelho, como se fosse erro. Agora o que deu certo sai em verde, e só o erro fica em vermelho.
+
+### Seletor: instalação com barra de progresso, e o botão de instalar pisca
+#### Melhorado
+- Instalar o backend, o Claude Code e os outros itens do seletor agora mostra uma barra com a porcentagem e o tempo decorrido. A porcentagem é uma estimativa (o instalador não informa quanto falta) e só chega a 100% quando ele termina.
+- Quando a máquina escolhida ainda precisa de instalação, o botão "Instalar backend" (e os equivalentes, como "Instalar Claude Code") pisca, para ficar claro que é ali que se clica.
+- Enquanto o app instala sozinho na sua máquina, o aviso deixa de aparecer em vermelho, como se fosse erro, e o botão de instalar dá lugar à barra.
+#### Corrigido
+- "O backend não instalou: instalador saiu com código 127": clicar em "Instalar backend" enquanto o app já instalava sozinho rodava duas instalações na mesma pasta, e uma derrubava a outra. Agora há uma instalação por máquina de cada vez; quem clica acompanha a que já está em andamento.
+
+### Contas do Claude: o e-mail da conta aparece, e o botão de adicionar não trava mais
+#### Novo
+- Na lista do rodízio, cada conta que você pôs mostra o e-mail dela embaixo do número, para distinguir uma da outra. O super admin vê o e-mail de todas as contas; os outros participantes continuam vendo só o número.
+#### Corrigido
+- O botão "Adicionar a minha conta ao rodízio" ficava apagado quando havia um login do Claude esperando o código em outro lugar do app, e parecia que só dava para pôr uma conta. Agora ele avisa do login pendente e, ao clicar, cancela aquele login e começa o da conta nova.
+
+### Claude Code Global: conta recusada pela Anthropic não derruba mais a conversa
+#### Corrigido
+- Quando a Anthropic recusava uma conta do rodízio (por exemplo, a organização dela desligou o uso da assinatura no Claude Code), a conversa de quem caía nessa conta falhava com "agente falhou" e a resposta vinha do modelo de reserva. Agora a máquina passa para a próxima conta na mesma hora, e a conta recusada sai do rodízio sozinha, com o motivo à vista do administrador.
+
+### Claude Code Compartilhado: a tela do participante fica mais limpa
+#### Mudou
+- No Claude Code Compartilhado, a lista conta a conta do rodízio (Conta 1, Conta 2, com os percentuais de sessão e de semana) sai do tutorial "Contas" para o participante. Ele continua vendo a conta que ele mesmo pôs no rodízio e se ela está pronta ou caiu. O super admin segue vendo a lista inteira ali, com o "Remover".
+- A linha "Troca de conta ao passar de…" (os limiares de sessão e de semana) passa a aparecer só para o super admin no Compartilhado.
+- A lista das contas do rodízio sai da lateral, embaixo de "Claude Code · global", em todas as máquinas: ela repetia o que o tutorial "Contas" já mostra.
+
+### Contas do Claude: o super admin remove uma conta do rodízio pelo próprio app
+#### Novo
+- No tutorial "Contas", quem é super admin vê o botão "Remover" ao lado de cada conta do rodízio do Claude Code Global (por exemplo, uma "Conta 3" que ficou fora do rodízio) e a tira dali com dois cliques, sem abrir o meu-bot-admin. A conta do login do administrador da máquina não sai por esse botão. Para os outros participantes nada muda: a lista segue sem botões.
+
+### Mensagens do Suporte Claude dentro do chat
+#### Novo
+- O suporte do meu-bot pode responder dentro da sua conversa: a mensagem aparece como "Suporte Claude", com cor própria, e chega com uma notificação. O agente não responde a ela, mas leva em conta o que o suporte disse na próxima resposta.
+- No meu-bot-admin, a conversa da pessoa no espelho ganhou o campo "Responder como Suporte Claude", e cada mensagem enviada mostra se já chegou ao app dela.
+
+### Uso do compartilhado: cada conta do Claude com o número do app e o e-mail
+#### Novo
+- Na tela "Uso do compartilhado" (console e meu-bot-admin-gestao, só super admin), cada conta do Claude do rodízio aparece com o mesmo número que o app mostra ("Conta 4") e o e-mail dela embaixo.
+#### Corrigido
+- Conta que o administrador desligou do rodízio aparecia como "disponível" nessa tela. Agora aparece como "desligada".
+
+---
+
 ## 13 de dezembro de 2026 · v1.12.0
 
 ### Agente: até 250 passos por mensagem
