@@ -11,7 +11,7 @@ import type { ClaudeAuthInfo, ClaudeLoginEvent } from "../../shared/ipc";
 import { log } from "../maquina/backend";
 import { findClaude, LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
-import { CONFIG_DIR_RE, comandoEncerrarLogin, comandoLogin } from "./claude-login-core";
+import { CONFIG_DIR_RE, LOGIN_TETO_S, comandoEncerrarLogin, comandoLogin } from "./claude-login-core";
 
 const SSH_OPTS = [
   "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3",
@@ -174,7 +174,7 @@ function encerrarNaMaquina(host: string, marca: string, configDir: string | unde
     const child = spawn("ssh", [...SSH_OPTS, "--", host, comandoEncerrarLogin(marca, configDir)], { windowsHide: true, stdio: "ignore" });
     const timer = setTimeout(() => child.kill("SIGKILL"), 20_000);
     child.on("error", (e) => { clearTimeout(timer); log(`[claude-login] ${host}: não encerrei o login na máquina: ${e.message}`); });
-    child.on("close", (code) => { clearTimeout(timer); log(`[claude-login] ${host}: login encerrado na máquina (${String(code)})`); });
+    child.on("close", (code) => { clearTimeout(timer); log(code === 0 ? `[claude-login] ${host}: login encerrado na máquina` : `[claude-login] ${host}: não consegui encerrar o login na máquina (ssh saiu com ${String(code)}); o teto de ${String(LOGIN_TETO_S / 60)} min ou o próximo login da conta o encerra`); });
   } catch (e) { log(`[claude-login] ${host}: não encerrei o login na máquina: ${e instanceof Error ? e.message : String(e)}`); }
 }
 
