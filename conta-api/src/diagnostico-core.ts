@@ -21,6 +21,8 @@ export interface DiagnosticoPonte { fase: string; acesso: "pasta" | "completo"; 
 export interface Diagnostico {
   v: 1; app: string; versao: string; commit: string; origem: string; plataforma: string; arch: string; so: string; empacotado: boolean;
   wsl: DiagnosticoWsl | null; ponte: DiagnosticoPonte | null; atualizacao: string | null; erros: string[];
+  /** Rede e sono: o que o app separou dos erros por ter causa fora dele. App de antes disso não manda; vira []. */
+  ambiente: string[];
 }
 /** O que a lista do admin mostra sem abrir o corpo. */
 export interface ResumoDiagnostico { em: string; app: string; versao: string; wsl: string | null; preparoOk: boolean | null; erros: number }
@@ -68,12 +70,14 @@ export function validaDiagnostico(raw: unknown): Diagnostico | { erro: string } 
   const atualizacao = curto(raw["atualizacao"], DIAG_MAX_LINHA);
   const d: Diagnostico = {
     v: 1, app, versao, commit: curto(raw["commit"], 40), origem: curto(raw["origem"], 40), plataforma, arch: curto(raw["arch"], 20), so: curto(raw["so"], 80),
-    empacotado: raw["empacotado"] === true, wsl: wsl(raw["wsl"]), ponte: ponte(raw["ponte"]), atualizacao: atualizacao === "" ? null : atualizacao, erros: linhas(raw["erros"]),
+    empacotado: raw["empacotado"] === true, wsl: wsl(raw["wsl"]), ponte: ponte(raw["ponte"]), atualizacao: atualizacao === "" ? null : atualizacao, erros: linhas(raw["erros"]), ambiente: linhas(raw["ambiente"]),
   };
   // O teto do total: tira as linhas mais antigas (as do começo) até caber.
   const bytes = (): number => new TextEncoder().encode(JSON.stringify(d)).length;
-  // Sai primeiro da lista mais longa entre o log do preparo, o log da ponte e os erros.
+  // Saem primeiro as linhas de rede e sono (contexto); depois, da lista mais longa entre o log do preparo, o log da
+  // ponte e os erros.
   while (bytes() > DIAG_MAX_BYTES) {
+    if (d.ambiente.length > 0) { d.ambiente.shift(); continue; }
     const listas = [d.wsl?.preparo?.log, d.ponte?.log, d.erros].filter((l): l is string[] => l !== undefined && l.length > 0);
     if (listas.length === 0) break;
     listas.reduce((a, b) => (b.length > a.length ? b : a)).shift();

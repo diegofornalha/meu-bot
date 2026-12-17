@@ -118,7 +118,7 @@ test("diagnóstico: a aba Com problema junta as contas com um computador parado 
 });
 
 test("diagnóstico: o painel sai em blocos de texto, com o Este Windows só quando veio", () => {
-  const d = { app: "meu-bot-staging", em: null, versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: { estado: "sem-sshd", texto: "Falta preparar", preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", log: ["l1", "l2"] } }, atualizacao: "versão 1.3.0-staging.11 baixada, esperando para entrar", erros: ["e1"] };
+  const d = { app: "meu-bot-staging", em: null, versao: "1.3.0-staging.10", commit: "abc1234", origem: "release", plataforma: "win32", arch: "x64", so: "10.0.26100", empacotado: true, wsl: { estado: "sem-sshd", texto: "Falta preparar", preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", log: ["l1", "l2"] } }, atualizacao: "versão 1.3.0-staging.11 baixada, esperando para entrar", erros: ["e1"], ambiente: [] };
   assert.deepEqual(blocosDoDiagnostico(d, "há 2 min"), [
     { titulo: "Computador", linhas: ["meu-bot-staging 1.3.0-staging.10 · commit abc1234 · release", "Windows 10.0.26100 · x64", "recebido há 2 min", "atualização: versão 1.3.0-staging.11 baixada, esperando para entrar"] },
     { titulo: "Este Windows", linhas: ["falta preparar o Ubuntu · Falta preparar", 'último preparo: parou em "sem-sshd" · apt falhou', "l1", "l2"] },
@@ -136,9 +136,15 @@ test("diagnóstico: o painel sai em blocos de texto, com o Este Windows só quan
 test("diagnóstico: a ponte Este computador sai igual no app e no console da conta", async () => {
   const console_ = await import("../../conta-api/public/console/admin-core.js");
   assert.deepEqual({ ...ROTULO_PONTE }, console_.ROTULO_PONTE);
-  const d = { app: "meu-bot-compartilhado", em: null, versao: "1.9.0", commit: "", origem: "", plataforma: "win32", arch: "x64", so: "", empacotado: true, wsl: null, atualizacao: null, erros: [] };
+  const d = { app: "meu-bot-compartilhado", em: null, versao: "1.9.0", commit: "", origem: "", plataforma: "win32", arch: "x64", so: "", empacotado: true, wsl: null, atualizacao: null, erros: [], ambiente: [] };
   for (const ponte of [null, { fase: "ligada", acesso: "pasta", pasta: true, detalhe: "", erro: null, log: [] }, { fase: "erro", acesso: "completo", pasta: false, detalhe: "x", erro: "y", log: ["l"] }])
     assert.deepEqual(blocosDoDiagnostico({ ...d, ponte }), console_.blocosDoDiagnostico({ ...d, ponte }), JSON.stringify(ponte));
+  // Rede e sono: o mesmo bloco, no mesmo lugar, nos dois; a leitura trata o campo como dado de fora.
+  const rs = { ...d, ponte: null, erros: ["e1"], ambiente: ["sem internet", "falhou após acordar"] };
+  assert.deepEqual(blocosDoDiagnostico(rs), console_.blocosDoDiagnostico(rs));
+  assert.deepEqual(blocosDoDiagnostico(rs).slice(-2), [{ titulo: "Erros no log (1)", linhas: ["e1"] }, { titulo: "Rede e sono (2)", linhas: ["sem internet", "falhou após acordar"] }]);
+  const comAmbiente = parseDiagnosticosDoAdmin(200, { diagnosticos: [{ app: "meu-bot", em: null, corpo: { erros: ["e1"], ambiente: ["sem internet", 3, "", "dormiu"] } }, { app: "meu-bot", em: null, corpo: { ambiente: "sem internet" } }] });
+  assert.deepEqual(comAmbiente.diagnosticos.map((x) => x.ambiente), [["sem internet", "dormiu"], []]);
   const lido = parseDiagnosticosDoAdmin(200, { diagnosticos: [{ app: "meu-bot", em: null, corpo: { ponte: { fase: "erro", acesso: "root", pasta: 1, detalhe: 7, erro: "WSL ausente", log: ["a", 3, "b"] } } }] });
   assert.deepEqual(lido.diagnosticos[0].ponte, { fase: "erro", acesso: "pasta", pasta: false, detalhe: "", erro: "WSL ausente", log: ["a", "b"] });
 });
@@ -167,7 +173,7 @@ test("diagnóstico: a visão traz o resumo de cada device, e a leitura do conte�
   assert.deepEqual(lido.diagnosticos[0].wsl, { estado: "sem-sshd", texto: "Falta", preparo: { ok: false, estado: "sem-sshd", erro: "apt falhou", log: ["a", "b"] } });
   assert.equal(lido.diagnosticos[0].erros.length, 40);
   assert.equal(lido.diagnosticos[0].erros[0], "e20");
-  assert.deepEqual(lido.diagnosticos[1], { app: "meu-bot", em: null, versao: "", commit: "", origem: "", plataforma: "", arch: "", so: "", empacotado: true, wsl: null, ponte: null, atualizacao: null, erros: [] });
+  assert.deepEqual(lido.diagnosticos[1], { app: "meu-bot", em: null, versao: "", commit: "", origem: "", plataforma: "", arch: "", so: "", empacotado: true, wsl: null, ponte: null, atualizacao: null, erros: [], ambiente: [] });
   assert.match(parseDiagnosticosDoAdmin(404, null).motivo, /ainda não tem o diagnóstico/);
   assert.match(parseDiagnosticosDoAdmin(403, { erro: "só admin" }).motivo, /não é de admin/);
   assert.match(parseDiagnosticosDoAdmin(200, { diagnosticos: "x" }).motivo, /fora do formato/);

@@ -351,7 +351,7 @@ export function parseDiagnosticosDoAdmin(status: number, corpo: unknown): Diagno
       app: curto(l.app, 40), em: iso(l.em), versao: curto(c.versao, 40), commit: curto(c.commit, 40), origem: curto(c.origem, 40), plataforma: curto(c.plataforma, 20), arch: curto(c.arch, 20), so: curto(c.so, 80), empacotado: c.empacotado !== false,
       wsl: w === null || typeof w.estado !== "string" ? null : { estado: w.estado.slice(0, 40), texto: curto(w.texto, LINHA_DIAG), preparo: p === null || typeof p.ok !== "boolean" ? null : { ok: p.ok, estado: curto(p.estado, 40), erro: erro === "" ? null : erro, log: linhasDiag(p.log) } },
       ponte: pt === null || typeof pt.fase !== "string" ? null : { fase: pt.fase.slice(0, 20), acesso: pt.acesso === "completo" ? "completo" : "pasta", pasta: pt.pasta === true, detalhe: curto(pt.detalhe, LINHA_DIAG), erro: erroPonte === "" ? null : erroPonte, log: linhasDiag(pt.log) },
-      atualizacao: atualizacao === "" ? null : atualizacao, erros: linhasDiag(c.erros),
+      atualizacao: atualizacao === "" ? null : atualizacao, erros: linhasDiag(c.erros), ambiente: linhasDiag(c.ambiente),
     }];
   });
   return { estado: "ok", diagnosticos };

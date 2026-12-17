@@ -115,4 +115,9 @@ test("diagnóstico do device: o painel sai em blocos de texto, com o Este Window
   assert.deepEqual(pt.find((b) => b.titulo === "Este computador").linhas, ["não ligou · acesso completo", "não ligou: WSL ausente", "p1"]);
   assert.deepEqual(blocosDoDiagnostico({ ...c, ponte: { fase: "subindo", acesso: "pasta", pasta: false, detalhe: "Preparando…", erro: null, log: [] } }).find((b) => b.titulo === "Este computador").linhas, ["ligando · só a pasta · nenhuma pasta escolhida · Preparando…"]);
   assert.equal(Object.keys(ROTULO_PONTE).length, 4);
+  // Rede e sono: bloco à parte, depois dos erros, só quando veio; a contagem dos erros não muda.
+  const rs = blocosDoDiagnostico({ ...c, wsl: null, atualizacao: null, erros: ["e1"], ambiente: ["sem internet", "falhou após acordar"] });
+  assert.deepEqual(rs.slice(-2), [{ titulo: "Erros no log (1)", linhas: ["e1"] }, { titulo: "Rede e sono (2)", linhas: ["sem internet", "falhou após acordar"] }]);
+  assert.deepEqual(blocosDoDiagnostico({ ...c, erros: [], ambiente: ["sem internet"] }).slice(-2).map((b) => b.titulo), ["Erros no log", "Rede e sono (1)"]);
+  for (const semNada of [[], undefined, "sem internet", null]) assert.equal(blocosDoDiagnostico({ ...c, ambiente: semNada }).some((b) => b.titulo.startsWith("Rede e sono")), false);
 });

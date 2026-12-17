@@ -253,6 +253,8 @@ export interface DiagnosticoLido {
   /** A ponte "Este computador"; null = app de antes dela, ou sem a ponte. */
   ponte: { fase: string; acesso: "pasta" | "completo"; pasta: boolean; detalhe: string; erro: string | null; log: string[] } | null;
   atualizacao: string | null; erros: string[];
+  /** Rede e sono: erros com causa fora do app, que o app manda à parte. Vazio em diagnóstico de app antigo. */
+  ambiente: string[];
 }
 export type DiagnosticosDoDevice = { estado: "ok"; diagnosticos: DiagnosticoLido[] } | { estado: "sem-resposta"; motivo: string };
 /** `diagnostico`: null = o app daquele computador nunca mandou (versão antiga, dados de uso desligados, ou API de antes dele). */

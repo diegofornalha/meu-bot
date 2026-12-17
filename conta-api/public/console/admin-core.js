@@ -145,6 +145,9 @@ export function blocosDoDiagnostico(c, quando = "") {
   }
   const erros = Array.isArray(c.erros) ? c.erros : [];
   blocos.push({ titulo: erros.length === 0 ? "Erros no log" : `Erros no log (${erros.length})`, linhas: erros.length === 0 ? ["nenhum nas últimas linhas"] : erros });
+  // O que veio de fora do app (sem rede, o computador dormiu): fica à vista, mas não entra na contagem de erros.
+  const ambiente = Array.isArray(c.ambiente) ? c.ambiente : [];
+  if (ambiente.length > 0) blocos.push({ titulo: `Rede e sono (${ambiente.length})`, linhas: ambiente });
   return blocos;
 }
 
