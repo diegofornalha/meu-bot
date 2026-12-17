@@ -511,6 +511,15 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
  * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026).
  */
 export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado" };
+/**
+ * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
+ * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina
+ * do add-on base). O modelo mais avançado do Claude é um adicional do Claude Code Compartilhado: quem lê é a regra do
+ * rodízio (`MAQUINAS_DE_ACESSO[…].modeloAvancado`, acesso-core.ts), e os dois nomes têm de bater.
+ */
+export const ADICIONAIS: Readonly<Record<string, { base: string }>> = { "meu-bot-modelo-avancado": { base: "meu-bot-compartilhado" } };
+/** O add-on base de um adicional; null para o Pro e para os add-ons que valem sozinhos. */
+export const baseDoAdicional = (produto: string | null): string | null => (produto !== null && Object.hasOwn(ADICIONAIS, produto) ? ADICIONAIS[produto]!.base : null);
 /** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */
 export const catalogoComCortesia = (aVenda: readonly string[]): string[] => [...new Set([...aVenda, ...Object.keys(ADDONS_SO_CORTESIA)])];
 /**

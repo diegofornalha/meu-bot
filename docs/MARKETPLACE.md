@@ -33,6 +33,27 @@ ficha e sem produto no catálogo do ambiente não aparece, e `/marketplace/<slug
   `conta-api/src/apps-pagina.ts`.
 - O dono decidiu o preço mensal. Sem preço, pare aqui.
 
+## Quando o item é um adicional de outro app
+
+O "Modelo mais avançado" (`meu-bot-modelo-avancado`, 17 dez 2026) não é um app: é um adicional do Claude Code
+Compartilhado, que libera o modelo do topo (hoje o Fable) nas contas do Claude da máquina compartilhada. Um adicional
+entra em `ADICIONAIS` (`conta-api/src/pagamento-core.ts`) com o add-on `base`, e o checklist muda nisto:
+
+- **Pré-requisitos:** não há app derivado, `produto.json` nem página de download. O nome entra em `ADDONS` de
+  `backend-colima/licenca.js` e de `src/main/app/variant-core.ts` como os outros.
+- **Quem compra:** só quem tem o add-on base valendo (pago, de cortesia ou concedido). O checkout recusa sem ele, e o
+  console mostra "Precisa do <app base>" no lugar do botão (`adicionalDe` do item, `estadoDoItem`).
+- **Não existe "Liberar na máquina":** a primeira cobrança não abre o pedido para o suporte. Quem aplica é a máquina
+  do add-on base: o site diz, em `GET /provisionador/regras`, quem tem o adicional (`modeloAvancado` na regra de cada
+  usuário), o provisionador repassa a cada 5 min e o Claude Code Global da máquina obedece.
+- **O catálogo do ambiente é o interruptor.** Com o adicional fora de `ABACATEPAY_ADDONS` (ou com os pagamentos
+  desligados), a regra não leva o campo e a máquina não barra ninguém. No passo 3 (staging) e no passo 7 (produção), pôr
+  o produto no catálogo **liga a trava para todos os participantes daquele ambiente**: quem não tem o adicional passa a
+  conversar do Opus para baixo em até 5 minutos depois de o site ser publicado. Antes do passo 8, dê a cortesia do
+  adicional a quem deve manter o modelo sem pagar (o super admin sempre tem).
+- **A compra de teste** troca o passo 4 da lista abaixo por: o botão de modelo do app passa a oferecer o modelo do
+  topo sem cadeado e a conversa responde por ele (o modelo fica na transcrição do Claude Code da box).
+
 ## A compra de teste
 
 No staging a loja está no Modo Teste: nenhum dinheiro de verdade passa. Com uma conta de teste:

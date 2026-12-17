@@ -496,3 +496,30 @@ test("console: o cartão Plano usa os selos nas duas telas e o admin vê a conta
   assert.ok(js.includes("v.totais.porAddon?.[id] ?? 0"), "a contagem vem dos totais do servidor, não da lista (que tem busca e teto de 500)");
   assert.ok(js.includes("NOMES_DOS_APPS[p] ?? p"), "add-on fora do catálogo do ambiente aparece pelo nome da ficha");
 });
+
+test("adicional de outro app (modelo mais avançado): só é oferecido a quem tem o app base, e não fala em liberar na máquina", async () => {
+  const { situacaoDoApp } = await import("../public/console/plano-core.js");
+  const CCC = "meu-bot-compartilhado", MOD = "meu-bot-modelo-avancado";
+  const item = { tipo: "app", id: MOD, adicionalDe: { id: CCC, nome: "Claude Code Compartilhado" } };
+  const conta = (produtos, mais = {}) => ({ licenca: { plan: "free", status: "free", produtos }, liberacoes: [], ...mais });
+  assert.deepEqual(estadoDoItem(conta([]), item), { chave: "precisa-base", texto: "Precisa do Claude Code Compartilhado", tom: "" });
+  assert.equal(estadoDoItem(undefined, item).chave, "precisa-base");
+  assert.equal(estadoDoItem(conta([CCC]), item).chave, "disponivel");
+  assert.equal(estadoDoItem(conta([CCC, MOD]), item).chave, "tem");
+  assert.equal(estadoDoItem(conta([CCC, MOD], { liberacoes: [{ produto: MOD, aberta: true }] }), item).chave, "tem", "um pedido de liberação antigo não vira 'falta liberar' num adicional");
+  assert.equal(estadoDoItem({ licenca: { plan: "pro", status: "active", semPrazo: true, produtos: [] } }, item).chave, "tem", "o super admin tem");
+  // O app comum segue igual: sem `adicionalDe`, quem não tem vê "Disponível".
+  assert.equal(estadoDoItem(conta([]), { tipo: "app", id: "meu-bot-finance" }).chave, "disponivel");
+  // Na volta do pagamento: ativo e valendo no app base, sem o segundo passo.
+  const volta = avisoAddonPago("Modelo mais avançado", MOD, [], true, "Claude Code Compartilhado");
+  assert.deepEqual(volta, { estado: "adicional", texto: "Pagamento confirmado: o Modelo mais avançado está ativo nesta conta. Ele passa a valer no Claude Code Compartilhado em até 5 minutos, sem nada para instalar." });
+  assert.equal(avisoAddonPago("Modelo mais avançado", MOD, [{ produto: MOD, aberta: true }], false, "Claude Code Compartilhado"), null, "fora da volta do pagamento não há painel");
+  assert.doesNotMatch(volta.texto, /suporte|libera|Módulos/);
+  const contratar = situacaoDoApp("Modelo mais avançado", "Claude Code Compartilhado");
+  assert.match(contratar, /^Assinatura mensal, somada à do Claude Code Compartilhado\./);
+  assert.doesNotMatch(contratar, /suporte|R\$/);
+  assert.match(situacaoDoApp("Finanças"), /o suporte ainda o libera na sua máquina/, "o app comum não muda");
+  const { readFile } = await import("node:fs/promises");
+  const js = await readFile(new URL("../public/console/console.js", import.meta.url), "utf8");
+  assert.match(js, /if \(!tem && base !== null && !l\.produtos\.includes\(base\.id\)\) continue;/, "sem o app base, o painel de contratar não aparece");
+});

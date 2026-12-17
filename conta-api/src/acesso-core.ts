@@ -7,9 +7,13 @@
  * chave do host; o app monta o alias no ~/.ssh/config e abre. Quem perde o direito é suspenso depois de uma carência.
  */
 
-/** As máquinas a que se pede acesso por aqui, pelo alias da ficha do app, e o add-on que dá direito a cada uma. */
-export const MAQUINAS_DE_ACESSO: Readonly<Record<string, { addon: string }>> = {
-  "meu-box-compartilhado": { addon: "meu-bot-compartilhado" },
+/**
+ * As máquinas a que se pede acesso por aqui, pelo alias da ficha do app, e o add-on que dá direito a cada uma.
+ * `modeloAvancado`: o adicional que libera, nas contas do Claude desta máquina, o modelo mais avançado (o degrau do
+ * topo da escada de modelos; hoje o Fable). Sem ele a pessoa conversa do Opus para baixo (`regraDoRodizio`).
+ */
+export const MAQUINAS_DE_ACESSO: Readonly<Record<string, { addon: string; modeloAvancado?: string }>> = {
+  "meu-box-compartilhado": { addon: "meu-bot-compartilhado", modeloAvancado: "meu-bot-modelo-avancado" },
 };
 export const maquinaDeAcesso = (x: unknown): string | null => (typeof x === "string" && Object.hasOwn(MAQUINAS_DE_ACESSO, x) ? x : null);
 
@@ -53,13 +57,30 @@ export function temDireito(p: { canal: Canal; papel: Papel; produtos: readonly s
  *
  * `tiraContas` (decisão do dono, 15 dez 2026): o super admin tira uma conta do rodízio pelo próprio app, sem passar pelo
  * meu-bot-admin. Só ele leva a marca, e quem obedece é o Claude Code Global da máquina; nos demais o campo nem vai.
+ *
+ * `modeloAvancado` (decisão do dono, 17 dez 2026): o modelo mais avançado do Claude é um adicional pago da máquina
+ * (`MAQUINAS_DE_ACESSO[…].modeloAvancado`). Quem chama passa `true` ou `false` (a conta tem o adicional valendo?) só
+ * quando o adicional está à venda no ambiente; aí o campo vai para todo usuário, e o super admin sempre tem. Sem o
+ * adicional à venda (`null` ou ausente) o campo não vai, e a máquina não barra ninguém: é o catálogo do ambiente que
+ * liga a regra.
  */
-export interface RegraDoRodizio { exige: boolean; cortesiaAte: string | null; tiraContas?: true }
-export function regraDoRodizio(p: { superAdmin: boolean; cortesiaAte: string | null; agoraMs: number }): RegraDoRodizio {
-  if (p.superAdmin) return { exige: false, cortesiaAte: null, tiraContas: true };
+export interface RegraDoRodizio { exige: boolean; cortesiaAte: string | null; tiraContas?: true; modeloAvancado?: boolean }
+export function regraDoRodizio(p: { superAdmin: boolean; cortesiaAte: string | null; agoraMs: number; modeloAvancado?: boolean | null }): RegraDoRodizio {
+  const modelo = typeof p.modeloAvancado === "boolean" ? { modeloAvancado: p.superAdmin || p.modeloAvancado } : {};
+  if (p.superAdmin) return { exige: false, cortesiaAte: null, tiraContas: true, ...modelo };
   const t = p.cortesiaAte === null ? NaN : Date.parse(p.cortesiaAte);
-  if (Number.isFinite(t) && t > p.agoraMs) return { exige: false, cortesiaAte: new Date(t).toISOString() };
-  return { exige: true, cortesiaAte: null };
+  if (Number.isFinite(t) && t > p.agoraMs) return { exige: false, cortesiaAte: new Date(t).toISOString(), ...modelo };
+  return { exige: true, cortesiaAte: null, ...modelo };
+}
+/**
+ * O add-on que o admin gravou nos `produtos` da licença vale agora? Só com a licença em dia: vencida, com o prazo
+ * passado ou com o teste acabado, não (a regra de `contasPorAddon`, pagamento-core.ts). É para as regras da máquina,
+ * que leem todos os usuários de uma vez e não montam a licença em vigor de cada conta: o Pro que vem de uma
+ * organização ou de uma cortesia não entra aqui. Quem deve ter um adicional sem pagar recebe a cortesia do adicional.
+ */
+export function concessaoVale(l: { status: string; expiresAt: string | null; trialEnd: string | null }, agoraMs: number): boolean {
+  const passou = (iso: string | null): boolean => iso !== null && !Number.isNaN(Date.parse(iso)) && Date.parse(iso) < agoraMs;
+  return !(l.status === "expired" || passou(l.expiresAt) || (l.status === "trialing" && passou(l.trialEnd)));
 }
 /** O nome de usuário que a máquina devolveu para um acesso (a box da conta): só ele vira chave nas regras. */
 export const USUARIO_DE_ACESSO_RE = /^[a-z_][a-z0-9_-]{0,31}$/;

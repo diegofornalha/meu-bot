@@ -5,6 +5,7 @@
  *   primeiro mês (PROMO_CUPOM, direitoPromo) recebe o checkout do Pro só no cartão e com o cupom, a não ser que peça
  *   `{semPromo: true}` (quem prefere o Pix: preço cheio, métodos normais, sem cupom); com `{produto: "extra-maquina"}`
  *   o checkout é de UMA máquina extra (ABACATEPAY_EXTRAS): exige o Pro valendo e pode ser pedido mais de uma vez;
+ *   o add-on que é um adicional de outro (`ADICIONAIS`) exige o add-on base valendo na conta;
  * - `POST /conta/assinatura/cancelar` (logado, `{id: "subs_…"}`): cancela na AbacatePay a assinatura da própria conta;
  *   o acesso continua até o fim do período já pago;
  * - `DELETE /admin/vendas/assinaturas/:id` (super admin): cancela a cobrança na AbacatePay e apaga a assinatura daqui
@@ -18,9 +19,9 @@ import { assentosDaOrg, donaComPro, membroPor, orgPorSlug, limiteDeDevicesComExt
 import { ASSENTOS_MAX, DEVICE_LIMITE_MAX, agoraIso, janelaMinuto, uuid, validaSlug } from "../sessao-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
 import { gaIds } from "../analytics-core.js";
-import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, catalogoComCortesia } from "../pagamento-core.js";
+import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, baseDoAdicional, catalogoComCortesia } from "../pagamento-core.js";
 import { MAQUINA_LIMITE_MAX } from "../licenca-core.js";
-import { itensDoMarketplace, type ItemMarketplace } from "../marketplace-core.js";
+import { itensDoMarketplace, nomesDosApps, type ItemMarketplace } from "../marketplace-core.js";
 import type { OfertaFerramenta } from "../ferramentas-core.js";
 import { ofertasAVendaNoBanco } from "../ferramentas-ofertas-db.js";
 
@@ -178,6 +179,9 @@ export async function postAssinatura(auth: Autenticado, env: Env, req: Request):
     const ativa = await env.DB.prepare("SELECT id FROM assinaturas WHERE conta_id = ?1 AND status = 'ACTIVE' AND produto = ?2 LIMIT 1").bind(auth.conta.id, addon.nome).first<{ id: string }>();
     const emDia = (await addonsPagos(env.DB, auth.conta.id)).some((p) => p.produto === addon.nome && Date.parse(p.expiresAt) > agoraMs);
     if (ativa !== null && emDia) return json({ erro: `você já tem uma assinatura ativa do ${addon.rotulo}` }, 409);
+    // O adicional só serve a quem tem o add-on base valendo (pago, de cortesia ou concedido): sem ele não entregaria nada.
+    const base = baseDoAdicional(addon.nome);
+    if (base !== null && !(await licencaDaConta(env.DB, auth.conta, papel, catalogoAddons(env))).produtos.includes(base)) return json({ erro: `o ${addon.rotulo} vale junto com o ${nomesDosApps()[base] ?? base}; contrate-o primeiro` }, 409);
   }
   // Promoção do primeiro mês: só o Pro, nunca um add-on. Quem decide o direito é este servidor (a AbacatePay não
   // limita cupom por cliente). Se a tela mostrou a promoção (`promo: true`) e o direito acabou nesse meio-tempo, o
@@ -394,8 +398,8 @@ async function aplicar(env: Env, d: Decisao, devMode: boolean, agora: string, es
   if (conta === null) { await auditar(env.DB, quem, "pagamento.sem-conta", ck.conta_id, d.pagamentoId); return "conta apagada"; }
   // A primeira cobrança avisa o admin (console › Suporte); o pedido fecha sozinho se a pessoa aplicar a licença na
   // máquina pelo app (rotas/maquinas.ts). A máquina extra não avisa: ela só abre uma vaga, que a própria conta usa, e
-  // não há o que o admin liberar.
-  if (d.primeira && tipoDoExtra(ck.produto) === null) await env.DB.prepare("INSERT INTO pedidos (id, conta_id, tipo, detalhe, maquina_id, criado_em) VALUES (?1, ?2, 'pagamento.liberar', ?3, NULL, ?4)").bind(uuid(), ck.conta_id, detalheLiberar(ck.produto), agora).run();
+  // não há o que o admin liberar. O adicional de outro add-on também não: quem o aplica é a máquina do add-on base.
+  if (d.primeira && tipoDoExtra(ck.produto) === null && baseDoAdicional(ck.produto) === null) await env.DB.prepare("INSERT INTO pedidos (id, conta_id, tipo, detalhe, maquina_id, criado_em) VALUES (?1, ?2, 'pagamento.liberar', ?3, NULL, ?4)").bind(uuid(), ck.conta_id, detalheLiberar(ck.produto), agora).run();
   if (ck.produto !== null) return tipoDoExtra(ck.produto) !== null ? liberarExtra(env, ck, ck.produto, d, quem, agora, espera) : liberarAddon(env, ck, ck.produto, d, quem, agora, espera);
   // Base gravada, não a em vigor: os add-ons pagos têm tabela própria e não entram em licencas.produtos.
   const atual = await licencaGravada(env.DB, conta);

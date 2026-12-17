@@ -188,10 +188,14 @@ export function podeAdicionarMaquina(licenca, agoraMs = Date.now()) {
  * - sem pedido conhecido (API antiga, add-on concedido pelo admin): só na volta do pagamento, sem afirmar em que pé
  *   está a máquina.
  * Devolve null quando não há o que mostrar. Nenhum texto promete prazo nem aviso (não existe envio automático).
+ *
+ * `base`: o nome do app base, quando o add-on é um adicional de outro (`adicionalDe` do item do Marketplace). O
+ * adicional não tem o segundo passo: vale no app base sozinho, e o painel só aparece na volta do pagamento.
  */
-export function avisoAddonPago(rotulo, nome, liberacoes, voltou) {
+export function avisoAddonPago(rotulo, nome, liberacoes, voltou, base = null) {
   const l = (Array.isArray(liberacoes) ? liberacoes : []).find((x) => x && x.produto === nome) ?? null;
   const pago = `Pagamento confirmado: o ${rotulo} está ativo nesta conta.`;
+  if (typeof base === "string" && base !== "") return voltou === true ? { estado: "adicional", texto: `${pago} Ele passa a valer no ${base} em até 5 minutos, sem nada para instalar.` } : null;
   if (l !== null && l.aberta === true) return { estado: "falta-maquina", texto: `${pago} Falta um passo para ele aparecer no app: a liberação na sua máquina. O pedido já está com o suporte. Quando for liberado, ele aparece na página Módulos do app.` };
   if (voltou !== true) return null;
   if (l !== null && l.aberta === false) return { estado: "liberado", texto: `${pago} O suporte já marcou a liberação na sua máquina como feita: ele deve aparecer na página Módulos do app. Se não aparecer, fale com o suporte.` };
@@ -275,8 +279,12 @@ export function situacaoDaUnidade(tipo, vagas, pendentes = 0) {
   const fila = tipo === "device" && pendentes > 0 ? ` Você tem ${pendentes} Mac${pendentes === 1 ? "" : "s"} esperando vaga: com o pagamento confirmado, o que pediu primeiro entra sozinho.` : "";
   return `${cobre}${fila} O pagamento é feito na página segura da AbacatePay, a vaga abre assim que ele é confirmado, e você cancela quando quiser.`;
 }
-/** O texto do painel de contratar um app, na página do item: o que a ficha não diz (como paga, quando entra, como cancela). */
-export function situacaoDoApp(rotulo) {
+/**
+ * O texto do painel de contratar um app, na página do item: o que a ficha não diz (como paga, quando entra, como cancela).
+ * `base`: o nome do app base, quando o item é um adicional dele (não há liberação na máquina da pessoa).
+ */
+export function situacaoDoApp(rotulo, base = null) {
+  if (typeof base === "string" && base !== "") return `Assinatura mensal, somada à do ${base}. O pagamento é feito na página segura da AbacatePay, e o ${rotulo} passa a valer no ${base} em até 5 minutos depois de confirmado, sem nada para instalar. Você cancela quando quiser e ele continua até o fim do mês pago.`;
   return `Assinatura à parte do Pro. O pagamento é feito na página segura da AbacatePay, e o ${rotulo} entra nesta conta assim que o pagamento é confirmado; para ele aparecer no app, o suporte ainda o libera na sua máquina. Você cancela quando quiser e o acesso continua até o fim do mês pago.`;
 }
 
@@ -310,13 +318,15 @@ export function estadoDoItem(conta, item, data = (iso) => iso.slice(0, 10), agor
     if (Number.isInteger(nc) && nc > 0) return tem(`${nc} de cortesia`);
     return podeAdicionarMaquina(l) ? disponivel : { chave: "precisa-pro", texto: "Precisa do Pro", tom: "" };
   }
-  if (!(Array.isArray(l.produtos) ? l.produtos : []).includes(item?.id)) return disponivel;
+  const produtos = Array.isArray(l.produtos) ? l.produtos : [];
+  // O adicional de outro app só é oferecido a quem tem o app base (o checkout recusa sem ele).
+  if (!produtos.includes(item?.id)) return item?.adicionalDe && !produtos.includes(item.adicionalDe.id) ? { chave: "precisa-base", texto: `Precisa do ${item.adicionalDe.nome}`, tom: "" } : disponivel;
   // O app de cortesia (e não pago): o selo diz até quando; a pessoa pode contratar para continuar depois.
   const pago = pagoValendo(conta, item.id, agoraMs);
   const cort = cortesiasValendo(conta, agoraMs).filter((c) => c.tipo === "addon" && c.produto === item.id).sort((a, b) => Date.parse(b.fim) - Date.parse(a.fim))[0];
   if (!pago && cort !== undefined) return cortesia(cort.fim);
   const lib = (Array.isArray(conta?.liberacoes) ? conta.liberacoes : []).find((x) => x && x.produto === item.id);
-  return lib && lib.aberta === true ? { chave: "falta-liberar", texto: "Falta liberar na máquina", tom: "" } : tem();
+  return lib && lib.aberta === true && !item.adicionalDe ? { chave: "falta-liberar", texto: "Falta liberar na máquina", tom: "" } : tem();
 }
 
 /**

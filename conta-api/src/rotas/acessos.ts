@@ -10,7 +10,8 @@
  * - `POST /provisionador/acessos/:id`: o que fez.
  * - `POST /provisionador/uso`: quanto cada usuário da máquina gastou das contas do Claude (rotas/uso.ts).
  * - `GET /provisionador/regras?maquina=`: por usuário da máquina, se ele precisa ter uma conta do Claude própria no
- *   rodízio (`regraDoRodizio`): cortesia válida do add-on dispensa, com o prazo; os demais são exigidos.
+ *   rodízio (`regraDoRodizio`): cortesia válida do add-on dispensa, com o prazo; os demais são exigidos. Com o
+ *   adicional do modelo mais avançado à venda no ambiente, vai também se cada um o tem (`modeloAvancado`).
  *
  * O admin: `GET /admin/acessos`, quem pediu, quem tem direito e em que pé está.
  */
@@ -19,9 +20,9 @@ import { auditar, contarLimite, devicePor, licencaDaConta, papelAdmin } from "..
 import { json, lerJson, type Autenticado } from "../http.js";
 import { segredoConfere } from "../lead-core.js";
 import { APP_RE, UUID_RE, agoraIso, ehAdminInicial, janelaMinuto, uuid } from "../sessao-core.js";
-import { catalogoAddons } from "./pagamentos.js";
+import { addonsAVenda, catalogoAddons } from "./pagamentos.js";
 import { postUsoDoProvisionador } from "./uso.js";
-import { CHAVES_POR_ACESSO, MAQUINAS_DE_ACESSO, USUARIO_DE_ACESSO_RE, aplicarResultado, chavePublica, estadoGravado, estadoParaOApp, maquinaDeAcesso, regraDoRodizio, tarefaDoAcesso, temDireito, validaResultado, type AcessoBase, type RegraDoRodizio } from "../acesso-core.js";
+import { CHAVES_POR_ACESSO, MAQUINAS_DE_ACESSO, USUARIO_DE_ACESSO_RE, aplicarResultado, chavePublica, concessaoVale, estadoGravado, estadoParaOApp, maquinaDeAcesso, regraDoRodizio, tarefaDoAcesso, temDireito, validaResultado, type AcessoBase, type RegraDoRodizio } from "../acesso-core.js";
 
 const PEDIDOS_POR_MIN = 10, LEITURAS_POR_MIN = 30, PROVISIONADOR_POR_MIN = 120;
 /**
@@ -134,12 +135,17 @@ async function pendentes(env: Env, url: URL): Promise<Response> {
  * seja a máquina: os acessos com usuário (de conta viva), as cortesias do add-on que valem agora e os super admins. Vai
  * só o nome do usuário na máquina, a regra e o prazo da cortesia: nenhum e-mail nem id de conta. Conta apagada fica de
  * fora (sem regra a máquina não exige; o acesso dela está sendo suspenso).
+ *
+ * O modelo mais avançado (`MAQUINAS_DE_ACESSO[…].modeloAvancado`): só quando o adicional está à venda neste ambiente,
+ * mais três consultas (também fixas) dizem quem o tem, e a regra de cada usuário leva `modeloAvancado`. Fora do
+ * catálogo, nenhuma consulta e nenhum campo: a máquina não barra ninguém.
  */
 async function regras(env: Env, url: URL): Promise<Response> {
   const maquina = maquinaDeAcesso(url.searchParams.get("maquina"));
   if (maquina === null) return json({ erro: "máquina desconhecida" }, 400);
-  const addon = MAQUINAS_DE_ACESSO[maquina]!.addon;
+  const { addon, modeloAvancado: adicional } = MAQUINAS_DE_ACESSO[maquina]!;
   const agoraMs = Date.now(), agora = agoraIso(agoraMs);
+  const comModelo = adicional !== undefined && addonsAVenda(env).some((a) => a.nome === adicional) ? await contasComOAddon(env, maquina, adicional, agoraMs) : null;
   const [acessos, cortesias, admins] = await Promise.all([
     env.DB.prepare("SELECT a.usuario AS usuario, a.conta_id AS conta_id, c.email AS email FROM acessos a JOIN contas c ON c.id = a.conta_id WHERE a.maquina = ?1 AND a.usuario IS NOT NULL AND c.apagada_em IS NULL").bind(maquina).all<{ usuario: string; conta_id: string; email: string }>(),
     env.DB.prepare("SELECT x.conta_id AS conta_id, MAX(x.fim) AS fim FROM cortesias x JOIN acessos a ON a.conta_id = x.conta_id AND a.maquina = ?1 WHERE x.tipo = 'addon' AND x.produto = ?2 AND x.encerrada_em IS NULL AND x.fim > ?3 GROUP BY x.conta_id").bind(maquina, addon, agora).all<{ conta_id: string; fim: string }>(),
@@ -152,9 +158,32 @@ async function regras(env: Env, url: URL): Promise<Response> {
   const usuarios: Record<string, RegraDoRodizio> = {};
   for (const a of acessos.results) {
     if (!USUARIO_DE_ACESSO_RE.test(a.usuario)) continue;
-    usuarios[a.usuario] = regraDoRodizio({ superAdmin: ehSuper(a.email), cortesiaAte: cortesiaDe.get(a.conta_id) ?? null, agoraMs });
+    usuarios[a.usuario] = regraDoRodizio({ superAdmin: ehSuper(a.email), cortesiaAte: cortesiaDe.get(a.conta_id) ?? null, agoraMs, modeloAvancado: comModelo === null ? null : comModelo.has(a.conta_id) });
   }
   return json({ maquina, usuarios });
+}
+/**
+ * As contas com acesso à máquina que têm um add-on valendo agora, em três consultas para a máquina inteira: o pago em
+ * dia (`addons_pagos`), a cortesia válida e o concedido pelo admin nos `produtos` de uma licença em dia
+ * (`concessaoVale`). É a regra de `licencaComAddons`, sem montar a licença de cada conta (o que custaria umas oito
+ * consultas por usuário, acima do que o Worker aguenta numa leitura). O super admin não entra aqui: quem chama sabe.
+ */
+async function contasComOAddon(env: Env, maquina: string, produto: string, agoraMs: number): Promise<Set<string>> {
+  const agora = agoraIso(agoraMs);
+  const [pagos, cortesias, concedidos] = await Promise.all([
+    env.DB.prepare("SELECT p.conta_id AS conta_id, p.expires_at AS expires_at FROM addons_pagos p JOIN acessos a ON a.conta_id = p.conta_id AND a.maquina = ?1 WHERE p.produto = ?2").bind(maquina, produto).all<{ conta_id: string; expires_at: string }>(),
+    env.DB.prepare("SELECT DISTINCT x.conta_id AS conta_id FROM cortesias x JOIN acessos a ON a.conta_id = x.conta_id AND a.maquina = ?1 WHERE x.tipo = 'addon' AND x.produto = ?2 AND x.encerrada_em IS NULL AND x.fim > ?3").bind(maquina, produto, agora).all<{ conta_id: string }>(),
+    env.DB.prepare("SELECT l.conta_id AS conta_id, l.status AS status, l.expires_at AS expires_at, l.trial_end AS trial_end, l.produtos AS produtos FROM licencas l JOIN acessos a ON a.conta_id = l.conta_id AND a.maquina = ?1 WHERE instr(l.produtos, ?2) > 0").bind(maquina, JSON.stringify(produto)).all<{ conta_id: string; status: string; expires_at: string | null; trial_end: string | null; produtos: string }>(),
+  ]);
+  const tem = new Set<string>();
+  for (const p of pagos.results) if (Date.parse(p.expires_at) > agoraMs) tem.add(p.conta_id);
+  for (const c of cortesias.results) tem.add(c.conta_id);
+  for (const l of concedidos.results) {
+    let lista: unknown = null;
+    try { lista = JSON.parse(l.produtos); } catch { lista = null; }
+    if (Array.isArray(lista) && lista.includes(produto) && concessaoVale({ status: l.status, expiresAt: l.expires_at, trialEnd: l.trial_end }, agoraMs)) tem.add(l.conta_id);
+  }
+  return tem;
 }
 
 async function gravarResultado(env: Env, id: string, req: Request): Promise<Response> {

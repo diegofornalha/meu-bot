@@ -1608,13 +1608,16 @@ function pintarAddons(l, voltouDe, liberacoes, caixaId = "pl-addons", lista = AD
   if (cfg.pagamentos !== "1") return;
   for (const a of lista) {
     const tem = l.produtos.includes(a.nome);
-    const pago = tem ? avisoAddonPago(a.rotulo, a.nome, liberacoes, voltouDe === a.nome) : null;
+    // O adicional de outro app (`adicionalDe`): sem o app base na conta não há o que contratar aqui (a ficha diz o que falta).
+    const base = MKT.find((i) => i.id === a.nome)?.adicionalDe ?? null;
+    if (!tem && base !== null && !l.produtos.includes(base.id)) continue;
+    const pago = tem ? avisoAddonPago(a.rotulo, a.nome, liberacoes, voltouDe === a.nome, base?.nome ?? null) : null;
     if (tem && pago === null) continue;
     const painel = el("div", "painel"); const aviso = el("p", "sub"); aviso.setAttribute("role", "status");
     // O painel fica abaixo da ficha do item, que já diz o nome, o que é e o preço: aqui só o que falta (plano-core.js).
     painel.append(el("h2", "", tem ? "Situação" : "Contratar"));
     if (pago !== null) { aviso.textContent = pago.texto; painel.append(aviso); caixa.append(painel); continue; }
-    painel.append(el("p", "", situacaoDoApp(a.rotulo)));
+    painel.append(el("p", "", situacaoDoApp(a.rotulo, base?.nome ?? null)));
     if (voltouDe === a.nome) aviso.textContent = `Recebemos você de volta. Assim que a AbacatePay confirmar o pagamento, o ${a.rotulo} aparece aqui (costuma levar alguns segundos).`;
     const p = el("p"); const b = el("button", "btn btn-primary", `Assinar por ${reais(a.centavos)}/mês`); b.type = "button"; b.addEventListener("click", () => { void assinar(a.nome, b, aviso); }); p.append(b);
     painel.append(aviso, p); caixa.append(painel);
@@ -1648,7 +1651,7 @@ const avatarDe = (item) => el("div", "mk-avatar", item.nome.replace(/^Mais um[a]
 const TIPO_ITEM = { plano: "Plano", app: "App", unidade: "Extra", ferramenta: "Ferramenta" };
 /** O que o cartão de uma ferramenta diz do grupo dela (ferramentas-core.ts no Worker). */
 const ROTULO_GRUPO = { pronta: "Pronta para uso", conectar: "Conectar com um clique" };
-const tipoDoItem = (x) => [TIPO_ITEM[x.tipo] ?? "", ROTULO_GRUPO[x.grupo] ?? ""].filter((t) => t !== "").join(" · ");
+const tipoDoItem = (x) => [x.adicionalDe ? "Adicional" : TIPO_ITEM[x.tipo] ?? "", ROTULO_GRUPO[x.grupo] ?? ""].filter((t) => t !== "").join(" · ");
 /** A linha do preço de um item: "De R$ 997 por R$ 97 por mês" quando há preço de tabela; senão "R$ 97 por mês". */
 function precoDoItem(item, classe) {
   const p = el("p", classe), dp = deParaDoExtra(item);
@@ -1704,7 +1707,12 @@ function pintarMarketplace(c) {
   // O que fazer agora, por tipo: o Pro usa o painel de assinar (pintarAssinar já o trouxe para cá); sem oferta, diz o que a conta tem.
   if (item.tipo === "plano" && $("pl-assinar").hidden) painel.append(el("p", "sub", e.chave === "disponivel" ? "A assinatura do Pro não está disponível neste momento." : semPrazo(l) ? "A sua conta já tem o Pro, sem prazo." : `A sua conta já tem o Pro${l.expiresAt ? ` até ${data(l.expiresAt)}` : ""}. A assinatura e o prazo ficam na página Plano.`));
   if (item.tipo === "unidade" && e.chave === "precisa-pro") painel.append(el("p", "sub", "Esta unidade vale junto com o Pro: assine o Pro primeiro, e ela aparece aqui para contratar."));
-  if (item.tipo === "app" && e.chave === "tem") painel.append(el("p", "sub", "A sua conta já tem este app. Ele aparece na página Módulos do app."));
+  if (item.tipo === "app" && e.chave === "tem") painel.append(el("p", "sub", item.adicionalDe ? `A sua conta já tem este adicional. Ele vale no ${item.adicionalDe.nome}, sem nada para instalar.` : "A sua conta já tem este app. Ele aparece na página Módulos do app."));
+  if (e.chave === "precisa-base") {
+    const base = MKT.find((i) => i.id === item.adicionalDe.id) ?? null, p = el("p", "sub", `Este adicional vale junto com o ${item.adicionalDe.nome}: contrate-o primeiro, e o adicional aparece aqui para contratar.`);
+    if (base !== null) { const a = el("a", "", `Ver o ${base.nome}`); a.href = `/account/marketplace/${base.slug}`; a.addEventListener("click", (ev) => irPara(ev, a.getAttribute("href"))); p.append(" ", a); }
+    painel.append(p);
+  }
   ficha.append(voltar, painel);
   // O que a conta paga por este item: a situação, até quando vale e o "Cancelar", como em Plano › Suas assinaturas.
   const minhas = assinaturasDoItem(c.assinaturas, item.id);

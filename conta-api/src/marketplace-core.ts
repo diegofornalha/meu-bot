@@ -4,7 +4,7 @@
  * do catálogo do ambiente (`ABACATEPAY_PRODUTO`, `ABACATEPAY_ADDONS`, `ABACATEPAY_EXTRAS`). Item sem produto no
  * catálogo do ambiente não entra na lista: o Marketplace só mostra o que se vende ali.
  */
-import type { OfertaAddon, OfertaExtra } from "./pagamento-core.js";
+import { ADICIONAIS, type OfertaAddon, type OfertaExtra } from "./pagamento-core.js";
 import { ROTULO_GRUPO, idDaFerramenta, type Ferramenta, type GrupoFerramenta, type OfertaFerramenta } from "./ferramentas-core.js";
 
 /**
@@ -78,6 +78,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["App meu-bot-compartilhado para Mac e Windows", "Claude Code na máquina compartilhada, com o rodízio de contas de todos os participantes", "Quando uma conta chega ao limite, a próxima assume e a conversa continua"],
     exige: "Depois do pagamento, o módulo Claude Code libera no app. Para conversar, entre também com uma conta do Claude sua (Pro, Max ou Team): ela vai para o rodízio que atende todos.",
   },
+  "meu-bot-modelo-avancado": {
+    slug: "modelo-avancado", tipo: "app", nome: "Modelo mais avançado",
+    resumo: "O modelo mais avançado do Claude (hoje, o Fable) nas suas conversas do Claude Code Compartilhado.",
+    descricao: "No Claude Code Compartilhado, as conversas respondem do Opus para baixo. Com este adicional você escolhe também o modelo mais avançado do Claude, hoje o Fable, no botão de modelo do app e no terminal da máquina. Quando sair um modelo acima, o adicional passa a valer para ele. É uma assinatura mensal, somada à do Claude Code Compartilhado.",
+    inclui: ["O modelo mais avançado do Claude (hoje, o Fable) no botão de modelo do app", "O mesmo modelo no terminal da máquina compartilhada", "No limite de uso, a conversa desce para o modelo de baixo e continua"],
+    exige: "É preciso ter o Claude Code Compartilhado ativo na mesma conta. O modelo libera em até 5 minutos depois do pagamento, sem nada para instalar.",
+  },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",
@@ -117,8 +124,16 @@ export function fichaDaFerramenta(f: Ferramenta): Ficha {
 /** "Pronta para uso" ou "Conectar com um clique", para o cartão e a página de uma ferramenta; null nos outros itens. */
 export const rotuloDoGrupo = (i: { grupo?: GrupoFerramenta | undefined }): string | null => (i.grupo === undefined ? null : ROTULO_GRUPO[i.grupo]);
 
-/** Um item à venda no ambiente: a ficha mais o preço. `id` é o nome técnico (o `produto` do checkout; "pro" para o plano). */
-export interface ItemMarketplace extends Ficha { id: string; centavos: number; deCentavos: number | null }
+/**
+ * Um item à venda no ambiente: a ficha mais o preço. `id` é o nome técnico (o `produto` do checkout; "pro" para o plano).
+ * `adicionalDe`: só no app que é um adicional de outro (`ADICIONAIS`, pagamento-core.ts), o app base, com o nome da
+ * ficha dele: o console só oferece o adicional a quem tem o base e não fala em "liberar na máquina".
+ */
+export interface ItemMarketplace extends Ficha { id: string; centavos: number; deCentavos: number | null; adicionalDe?: { id: string; nome: string } }
+const adicionalDe = (id: string): { adicionalDe?: { id: string; nome: string } } => {
+  const base = Object.hasOwn(ADICIONAIS, id) ? ADICIONAIS[id]!.base : null;
+  return base === null ? {} : { adicionalDe: { id: base, nome: FICHAS[base]?.nome ?? base } };
+};
 
 /** Ficha de reserva para um item do catálogo que ainda não tem texto: aparece pelo rótulo, em vez de sumir da venda. */
 const fichaDeReserva = (id: string, rotulo: string, tipo: TipoItem): Ficha => ({ slug: id.replace(/^meu-bot-/, "").replace(/[^a-z0-9-]/g, "-"), tipo, nome: rotulo, resumo: `${rotulo}, em assinatura mensal.`, descricao: `${rotulo}, em assinatura mensal à parte do plano.`, inclui: [], exige: tipo === "unidade" ? COM_O_PRO : null });
@@ -132,7 +147,7 @@ export function itensDoMarketplace(p: { precoPro: number | null; addons: readonl
   if (p.precoPro === null) return [];
   const de = (cobrado: number, tabela: number | null | undefined): number | null => (typeof tabela === "number" && tabela > cobrado ? tabela : null);
   const out: ItemMarketplace[] = [{ ...FICHAS[ITEM_PRO]!, id: ITEM_PRO, centavos: p.precoPro, deCentavos: de(p.precoPro, PRO_DE_CENTAVOS) }];
-  for (const a of p.addons) out.push({ ...(FICHAS[a.nome] ?? fichaDeReserva(a.nome, a.rotulo, "app")), id: a.nome, centavos: a.centavos, deCentavos: null });
+  for (const a of p.addons) out.push({ ...(FICHAS[a.nome] ?? fichaDeReserva(a.nome, a.rotulo, "app")), id: a.nome, centavos: a.centavos, deCentavos: null, ...adicionalDe(a.nome) });
   for (const x of p.extras) out.push({ ...(FICHAS[x.nome] ?? fichaDeReserva(x.nome, x.rotulo, "unidade")), id: x.nome, centavos: x.centavos, deCentavos: de(x.centavos, x.deCentavos) });
   for (const f of p.ferramentas ?? []) out.push({ ...fichaDaFerramenta(f.ferramenta), id: idDaFerramenta(f.ferramenta.slug), centavos: f.centavos, deCentavos: null });
   return out;
