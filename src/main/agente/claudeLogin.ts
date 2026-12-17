@@ -5,11 +5,13 @@
  * processo. No fim confere com `claude auth status`.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { shell } from "electron";
 import type { ClaudeAuthInfo, ClaudeLoginEvent } from "../../shared/ipc";
 import { log } from "../maquina/backend";
 import { findClaude, LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
+import { CONFIG_DIR_RE, LOGIN_TETO_S, comandoEncerrarLogin, comandoLogin } from "./claude-login-core";
 
 const SSH_OPTS = [
   "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3",
@@ -18,11 +20,9 @@ const SSH_OPTS = [
 const REMOTE_PATH = "export PATH=$HOME/.local/bin:$HOME/bin:$PATH";
 const URL_RE = /https:\/\/claude\.com\/[^\s"']+/;
 
-let current: { host: string; child: ChildProcess } | null = null;
+let current: { host: string; child: ChildProcess; configDir: string | undefined; marca: string } | null = null;
 
 const strip = (s: string): string => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r/g, "\n");
-/** Pasta de uma conta isolada (CLAUDE_CONFIG_DIR): absoluta e só com caracteres seguros para ir num comando por SSH. */
-const CONFIG_DIR_RE = /^\/[A-Za-z0-9._\/-]{1,300}$/;
 /**
  * `configDir` = conta isolada (contas-claude.js): o `claude` roda com CLAUDE_CONFIG_DIR nessa pasta, local ou por SSH.
  * Sem ele, a conta padrão (~/.claude), como sempre.
@@ -115,9 +115,11 @@ export function startClaudeLogin(host: string, send: (ev: ClaudeLoginEvent) => v
   if (configDir !== undefined && !CONFIG_DIR_RE.test(configDir)) { send({ kind: "done", ok: false, text: "pasta da conta inválida" }); return Promise.resolve(); }
   if (current !== null) { send({ kind: "done", ok: false, text: `já há um login em andamento em ${current.host}` }); return Promise.resolve(); }
   return new Promise((resolve) => {
-    const child = spawnFor(host, "claude auth login 2>&1", ["auth", "login"], configDir);
+    // Na máquina remota o login anota o próprio pid, encerra a sobra de um anterior e tem teto (claude-login-core).
+    const marca = randomBytes(8).toString("hex");
+    const child = spawnFor(host, comandoLogin(marca, configDir), ["auth", "login"], configDir);
     if (child === null) { send({ kind: "done", ok: false, text: "Claude Code não encontrado neste Mac" }); resolve(); return; }
-    current = { host, child };
+    current = { host, child, configDir, marca };
     let buf = ""; let urlSent = false;
     send({ kind: "log", text: host === LOCAL_HOST ? "iniciando claude auth login neste Mac" : `conectando a ${host} e iniciando claude auth login` });
     const onData = (d: Buffer): void => {
@@ -137,7 +139,7 @@ export function startClaudeLogin(host: string, send: (ev: ClaudeLoginEvent) => v
     child.stdout?.on("data", onData);
     child.stderr?.on("data", onData);
     child.stdin?.on("error", () => { /* processo já saiu */ });
-    const timer = setTimeout(() => { send({ kind: "log", text: "tempo esgotado (10 min)" }); child.kill("SIGTERM"); }, 600_000);
+    const timer = setTimeout(() => { send({ kind: "log", text: "tempo esgotado (10 min)" }); encerrarNaMaquina(host, marca, configDir); child.kill("SIGTERM"); }, 600_000);
     child.on("error", (e) => { send({ kind: "done", ok: false, text: `não consegui iniciar: ${e.message}` }); });
     child.on("close", (code) => {
       clearTimeout(timer);
@@ -161,7 +163,23 @@ export function submitClaudeLoginCode(code: string): boolean {
   return true;
 }
 
+/**
+ * Encerra o `claude auth login` que ficou na máquina remota. O SIGTERM no ssh daqui não chega lá: o processo seguia
+ * rodando depois de a pessoa cancelar (16 de uma vez na máquina compartilhada em 16 dez 2026). Melhor esforço, por
+ * uma conexão própria e curta; no "Este Mac" o filho é o próprio `claude`, e o SIGTERM basta.
+ */
+function encerrarNaMaquina(host: string, marca: string, configDir: string | undefined): void {
+  if (host === LOCAL_HOST) return;
+  try {
+    const child = spawn("ssh", [...SSH_OPTS, "--", host, comandoEncerrarLogin(marca, configDir)], { windowsHide: true, stdio: "ignore" });
+    const timer = setTimeout(() => child.kill("SIGKILL"), 20_000);
+    child.on("error", (e) => { clearTimeout(timer); log(`[claude-login] ${host}: não encerrei o login na máquina: ${e.message}`); });
+    child.on("close", (code) => { clearTimeout(timer); log(code === 0 ? `[claude-login] ${host}: login encerrado na máquina` : `[claude-login] ${host}: não consegui encerrar o login na máquina (ssh saiu com ${String(code)}); o teto de ${String(LOGIN_TETO_S / 60)} min ou o próximo login da conta o encerra`); });
+  } catch (e) { log(`[claude-login] ${host}: não encerrei o login na máquina: ${e instanceof Error ? e.message : String(e)}`); }
+}
+
 export function cancelClaudeLogin(): void {
   if (current === null) return;
+  encerrarNaMaquina(current.host, current.marca, current.configDir);
   try { current.child.kill("SIGTERM"); } catch { /* ok */ }
 }
