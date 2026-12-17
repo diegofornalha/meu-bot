@@ -1,7 +1,7 @@
 // Acesso à máquina compartilhada (src/acesso-core.ts): quem tem direito, o que o app lê e o que o provisionador faz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARENCIA_MS, MAQUINAS_DE_ACESSO, aplicarResultado, chavePublica, conexaoDe, estadoParaOApp, maquinaDeAcesso, regraDoRodizio, tarefaDoAcesso, temDireito, validaResultado } from "../dist/acesso-core.js";
+import { CARENCIA_MS, MAQUINAS_DE_ACESSO, aplicarResultado, chavePublica, concessaoVale, conexaoDe, estadoParaOApp, maquinaDeAcesso, regraDoRodizio, tarefaDoAcesso, temDireito, validaResultado } from "../dist/acesso-core.js";
 
 const M = "meu-box-compartilhado", CCC = "meu-bot-compartilhado";
 const corpo = (n) => Buffer.concat([Buffer.from([0, 0, 0, 11]), Buffer.from("ssh-ed25519"), Buffer.from([0, 0, 0, 32]), Buffer.alloc(32, n)]).toString("base64");
@@ -108,4 +108,38 @@ test("regra do rodízio: cortesia válida dispensa até o prazo; o super admin n
   assert.deepEqual(regraDoRodizio({ superAdmin: true, cortesiaAte: null, agoraMs }), { exige: false, cortesiaAte: null, tiraContas: true });
   assert.deepEqual(regraDoRodizio({ superAdmin: true, cortesiaAte: "2026-12-18", agoraMs }), { exige: false, cortesiaAte: null, tiraContas: true }, "a cortesia de um super admin não muda nada");
   for (const cortesiaAte of [null, "2026-12-18", "2026-12-12T11:59:59.000Z"]) assert.equal("tiraContas" in regraDoRodizio({ superAdmin: false, cortesiaAte, agoraMs }), false, "pagante ou por cortesia: o campo nem vai");
+});
+
+test("regra do rodízio: o modelo mais avançado só vai quando quem chama diz se a conta o tem; o super admin sempre tem", () => {
+  const agoraMs = Date.parse("2026-12-17T12:00:00.000Z");
+  for (const modeloAvancado of [undefined, null]) for (const superAdmin of [true, false]) assert.equal("modeloAvancado" in regraDoRodizio({ superAdmin, cortesiaAte: null, agoraMs, modeloAvancado }), false, "adicional fora do catálogo: o campo não vai");
+  assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: null, agoraMs, modeloAvancado: false }), { exige: true, cortesiaAte: null, modeloAvancado: false });
+  assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: null, agoraMs, modeloAvancado: true }), { exige: true, cortesiaAte: null, modeloAvancado: true });
+  assert.deepEqual(regraDoRodizio({ superAdmin: false, cortesiaAte: "2026-12-18", agoraMs, modeloAvancado: false }), { exige: false, cortesiaAte: "2026-12-18T00:00:00.000Z", modeloAvancado: false }, "a cortesia do Compartilhado não dá o modelo");
+  assert.deepEqual(regraDoRodizio({ superAdmin: true, cortesiaAte: null, agoraMs, modeloAvancado: false }), { exige: false, cortesiaAte: null, tiraContas: true, modeloAvancado: true });
+});
+
+test("o adicional do modelo é da máquina do Compartilhado, e os catálogos batem", async () => {
+  const { ADICIONAIS, baseDoAdicional } = await import("../dist/pagamento-core.js");
+  const { FICHAS, itensDoMarketplace } = await import("../dist/marketplace-core.js");
+  const m = MAQUINAS_DE_ACESSO[M];
+  assert.equal(m.modeloAvancado, "meu-bot-modelo-avancado");
+  assert.deepEqual(ADICIONAIS[m.modeloAvancado], { base: m.addon }, "o adicional da máquina é adicional do add-on que dá acesso a ela");
+  assert.equal(baseDoAdicional(m.modeloAvancado), CCC);
+  for (const p of [null, CCC, "meu-bot-finance", "extra-device", "toString"]) assert.equal(baseDoAdicional(p), null);
+  for (const [nome, a] of Object.entries(ADICIONAIS)) { assert.equal(FICHAS[nome]?.tipo, "app", `${nome}: ficha de app`); assert.equal(FICHAS[a.base]?.tipo, "app", `${nome}: a base tem ficha`); }
+  const itens = itensDoMarketplace({ precoPro: 9700, addons: [{ nome: CCC, produto: "prod_x", centavos: 24900, rotulo: "Claude Code Compartilhado" }, { nome: m.modeloAvancado, produto: "prod_y", centavos: 9700, rotulo: "Modelo mais avançado" }], extras: [] });
+  assert.deepEqual(itens.find((i) => i.id === m.modeloAvancado).adicionalDe, { id: CCC, nome: "Claude Code Compartilhado" });
+  assert.equal("adicionalDe" in itens.find((i) => i.id === CCC), false);
+});
+
+test("concessão do admin: vale com a licença em dia; vencida, com prazo passado ou teste acabado, não", () => {
+  const agoraMs = Date.parse("2026-12-17T12:00:00.000Z"), ontem = "2026-12-16T12:00:00.000Z", amanha = "2026-12-18T12:00:00.000Z";
+  assert.equal(concessaoVale({ status: "free", expiresAt: null, trialEnd: null }, agoraMs), true);
+  assert.equal(concessaoVale({ status: "active", expiresAt: amanha, trialEnd: null }, agoraMs), true);
+  assert.equal(concessaoVale({ status: "active", expiresAt: ontem, trialEnd: null }, agoraMs), false);
+  assert.equal(concessaoVale({ status: "expired", expiresAt: null, trialEnd: null }, agoraMs), false);
+  assert.equal(concessaoVale({ status: "trialing", expiresAt: null, trialEnd: ontem }, agoraMs), false);
+  assert.equal(concessaoVale({ status: "trialing", expiresAt: null, trialEnd: amanha }, agoraMs), true);
+  assert.equal(concessaoVale({ status: "active", expiresAt: "sem data", trialEnd: null }, agoraMs), true, "data que não se lê não derruba (a regra de contasPorAddon)");
 });

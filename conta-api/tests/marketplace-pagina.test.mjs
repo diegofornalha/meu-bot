@@ -131,3 +131,17 @@ test("corpoDoItem: o item que tem app próprio linka a página de download dele;
   assert.equal(paginaDoAppDoItem({ ...base, id: "financas" }), null);
   assert.ok(!corpoDoItem({ ...base, id: "financas" }).includes("Baixar o app"));
 });
+
+test("adicional de outro app: a página pública sai com a etiqueta Adicional, o preço e o que é preciso; o app base segue App", () => {
+  const itens = itensDoMarketplace({ precoPro: 9700, addons: [{ nome: "meu-bot-compartilhado", produto: "prod_x", centavos: 24900, rotulo: "Claude Code Compartilhado" }, { nome: "meu-bot-modelo-avancado", produto: "prod_y", centavos: 9700, rotulo: "Modelo mais avançado" }], extras: [] });
+  const mod = itens.find((i) => i.id === "meu-bot-modelo-avancado"), ccc = itens.find((i) => i.id === "meu-bot-compartilhado");
+  const html = paginaDoMarketplace(modelo, itens, mod);
+  assert.ok(!html.includes("<!--"), "nenhum marcador sobra");
+  assert.match(html, /› Adicional</);
+  assert.ok(html.includes("<strong>R$ 97</strong> por mês"));
+  assert.ok(html.includes("É preciso ter o Claude Code Compartilhado ativo na mesma conta."));
+  assert.ok(html.includes('href="/marketplace/modelo-avancado"') || html.includes(`${SITE_CANONICO}/marketplace/modelo-avancado`));
+  assert.equal(caminhoDeContratar(mod), "/account/marketplace/modelo-avancado");
+  assert.match(paginaDoMarketplace(modelo, itens, ccc), /› App</);
+  assert.doesNotMatch(html, /liberad[oa] na sua máquina|suporte libera/i, "o adicional não tem liberação na máquina");
+});

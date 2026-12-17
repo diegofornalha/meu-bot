@@ -13,7 +13,7 @@ export const SITE_CANONICO = "https://agentesgrok.com";
 /** Título, descrição e caminho da página da lista: os mesmos que estão escritos no modelo (o teste confere). */
 export const LISTA = { titulo: "Marketplace do meu-bot · apps e extras para o seu agente de IA", descricao: "O que dá para somar ao meu-bot: apps como o Finanças, mais máquinas para o agente e mais Macs na conta. Preço de cada item e como contratar.", caminho: "/marketplace" } as const;
 /** Data da última mudança de texto das páginas do Marketplace (lastmod do sitemap); quem mexer nas fichas atualiza. */
-export const REVISAO_MARKETPLACE = "2026-12-10";
+export const REVISAO_MARKETPLACE = "2026-12-17";
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** "R$ 97" para valor redondo, "R$ 97,50" para o resto. */
@@ -21,7 +21,8 @@ export const reais = (centavos: number): string => `R$ ${centavos % 100 === 0 ? 
 const precoHtml = (i: ItemMarketplace): string => (i.deCentavos !== null ? `De <s>${reais(i.deCentavos)}</s> por <strong>${reais(i.centavos)}</strong> por mês` : `<strong>${reais(i.centavos)}</strong> por mês`);
 const TIPO = { plano: "Plano", app: "App", unidade: "Extra", ferramenta: "Ferramenta" } as const;
 /** "Ferramenta · Pronta para uso" nas ferramentas; nos outros itens, só o tipo. */
-const tipoHtml = (i: ItemMarketplace): string => { const g = rotuloDoGrupo(i); return g === null ? TIPO[i.tipo] : `${TIPO[i.tipo]} · ${esc(g)}`; };
+/** O adicional de outro app (`adicionalDe`) não é um app: a etiqueta diz "Adicional". */
+const tipoHtml = (i: ItemMarketplace): string => { const g = rotuloDoGrupo(i), t = i.adicionalDe === undefined ? TIPO[i.tipo] : "Adicional"; return g === null ? t : `${t} · ${esc(g)}`; };
 /** Onde o botão de contratar leva: o Pro se assina na página Plano do console; o resto, na página do próprio item no Marketplace do console (é lá que fica o painel de contratar). O site redireciona /account* para o console do ambiente. */
 export const caminhoDeContratar = (i: ItemMarketplace): string => (i.id === ITEM_PRO ? "/account/plan" : `/account/marketplace/${i.slug}`);
 
