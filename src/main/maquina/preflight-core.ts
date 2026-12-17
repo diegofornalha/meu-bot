@@ -23,12 +23,25 @@ export function classificarPreflight(err: { code?: string; message?: string; nam
 
 const maquina = (local: boolean): string => (local ? "deste Mac" : "desta máquina");
 
-/** Uma frase, sem ponto final, para a pill, a faixa e o log. */
-export function textoPreflight(f: FalhaPreflight, porta: number, local = false): string {
+/**
+ * Uma sonda sem resposta numa máquina remota só culpa o backend depois de a conexão ter sido conferida: até lá o
+ * silêncio pode ser o túnel morto (o computador dormiu e o SSH caiu). Em 16 dez 2026 um Mac que dormia a noite toda
+ * gravou 30 vezes "backend parado" com o backend de pé desde cedo. A conexão está conferida na 2ª tentativa em
+ * diante (o `ensureTunnel` revalida ou reconstrói o túnel degradado antes dela) e sempre no backend local.
+ */
+export const conexaoConferida = (tentativa: number, local: boolean): boolean => local || tentativa >= 2;
+
+/**
+ * Uma frase, sem ponto final, para a pill, a faixa e o log. `conferida` = a conexão com a máquina já foi posta à
+ * prova (`conexaoConferida`); sem isso o timeout não acusa o backend.
+ */
+export function textoPreflight(f: FalhaPreflight, porta: number, local = false, conferida = true): string {
   switch (f.tipo) {
     case "cortada": return `o backend ${maquina(local)} não está respondendo na porta ${porta} (${f.codigo}: o túnel entrou, mas ninguém escuta nessa porta)`;
     case "recusada": return `o túnel SSH não está escutando na porta local (${f.codigo})`;
-    case "timeout": return `o backend ${maquina(local)} não respondeu na porta ${porta} em 8 s (travado, ou a VM pausada)`;
+    case "timeout": return conferida || local
+      ? `o backend ${maquina(local)} não respondeu na porta ${porta} em 8 s (travado, ou a VM pausada)`
+      : `sem resposta na porta ${porta} em 8 s; conferindo a conexão com a máquina`;
     case "http": return `o backend ${maquina(local)} respondeu ${f.codigo} na porta ${porta}`;
   }
 }
@@ -36,7 +49,7 @@ export function textoPreflight(f: FalhaPreflight, porta: number, local = false):
 /** O `detail` do backend:status enquanto insiste. Com erro de SSH mantém o texto de sempre (a VM é mesmo a suspeita). */
 export function detalheTentativa(falha: FalhaPreflight | null, sshErr: string | null, porta: number, esperaS: number, vez: number, local = false): string {
   const fim = `tentando de novo em ${esperaS} s (${vez}ª vez)…`;
-  if (falha !== null) return `${textoPreflight(falha, porta, local)}; ${fim}`;
+  if (falha !== null) return `${textoPreflight(falha, porta, local, conexaoConferida(vez, local))}; ${fim}`;
   if (sshErr !== null && sshErr !== "") return `VM sem resposta (${sshErr.slice(0, 80)}); ${fim}`;
   return `VM sem resposta; ${fim}`;
 }
@@ -99,3 +112,20 @@ export function dicaDoLog(linhas: readonly string[]): string | null {
 
 /** Um diagnóstico por episódio: não repete dentro de `minMs` (o log não muda e o ssh custa). */
 export const podeDiagnosticar = (ultimoEm: number | null, agora: number, minMs = 120_000): boolean => ultimoEm === null || agora - ultimoEm >= minMs;
+
+/**
+ * Vale ler o log do serviço agora? Só quando a falha aponta para o backend: a porta local recusada é o forward (o
+ * túnel), e o timeout só conta com a conexão conferida. O piso por episódio é o de `podeDiagnosticar`.
+ */
+export function deveDiagnosticar(p: { falha: FalhaPreflight | null; tentativa: number; local: boolean; ultimoEm: number | null; agora: number }): boolean {
+  if (p.falha === null || !podeDiagnosticar(p.ultimoEm, p.agora)) return false;
+  if (p.local) return true;
+  if (p.falha.tipo === "recusada") return false;
+  if (p.falha.tipo === "timeout") return conexaoConferida(p.tentativa, false);
+  return true;
+}
+
+/** O comando do log rodou na máquina e trouxe alguma coisa? Saída vazia ou código diferente de 0 = não chegou lá. */
+export const logFoiLido = (codigo: number | null, linhas: readonly string[]): boolean => codigo === 0 && linhas.length > 0;
+/** O resumo do diagnóstico quando o log não pôde ser lido: a culpa é da conexão, não do backend. */
+export const SEM_CONEXAO_PARA_O_LOG = "sem conexão com a máquina: não li o log do backend";

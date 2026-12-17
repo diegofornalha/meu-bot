@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { COMANDO_LOG_BACKEND, classificarPreflight, detalheTentativa, dicaDoLog, erroFinal, podeDiagnosticar, textoPreflight } from "../../dist/main/maquina/preflight-core.js";
+import { COMANDO_LOG_BACKEND, SEM_CONEXAO_PARA_O_LOG, classificarPreflight, conexaoConferida, detalheTentativa, deveDiagnosticar, dicaDoLog, erroFinal, logFoiLido, podeDiagnosticar, textoPreflight } from "../../dist/main/maquina/preflight-core.js";
 
 test("classificarPreflight: cortada (reset/hang up/EPIPE), recusada, timeout (local, AbortError) e HTTP 5xx", () => {
   assert.deepEqual(classificarPreflight({ code: "ECONNRESET" }, null), { tipo: "cortada", codigo: "ECONNRESET", status: null });
@@ -91,4 +91,50 @@ test("COMANDO_LOG_BACKEND: usuário lê a unidade --user (e a de sistema se exis
   assert.match(u2, /unidade=usuario/); assert.match(u2, /unidade=sistema/); assert.match(u2, /^J -u meu-bot-backend/m);
   const r = rodar(maquina(0, { backendLog: false }));
   assert.match(r, /^unidade=sistema ActiveState=failed NRestarts=176/); assert.match(r, /^J -u meu-bot-backend -n 40/m); assert.ok(!/--user|backend\.log/.test(r));
+});
+
+// 16 dez 2026: um Mac dormia, o SSH caía e o app gravava "backend parado" a cada despertar, com o backend de pé.
+const TIMEOUT = { tipo: "timeout", codigo: "ETIMEDOUT_LOCAL", status: null };
+test("conexaoConferida: local sempre; máquina remota só da 2ª tentativa em diante", () => {
+  assert.equal(conexaoConferida(1, true), true);
+  assert.equal(conexaoConferida(1, false), false);
+  assert.equal(conexaoConferida(2, false), true);
+});
+
+test("textoPreflight: timeout sem a conexão conferida não acusa o backend; conferida (ou local) acusa", () => {
+  assert.equal(textoPreflight(TIMEOUT, 19104, false, false), "sem resposta na porta 19104 em 8 s; conferindo a conexão com a máquina");
+  assert.equal(textoPreflight(TIMEOUT, 19104, false, true), "o backend desta máquina não respondeu na porta 19104 em 8 s (travado, ou a VM pausada)");
+  assert.equal(textoPreflight(TIMEOUT, 8080, true, false), "o backend deste Mac não respondeu na porta 8080 em 8 s (travado, ou a VM pausada)");
+  // Os outros tipos não mudam: a porta que corta ou responde 5xx já prova que o túnel chegou lá.
+  assert.match(textoPreflight({ tipo: "cortada", codigo: "ECONNRESET", status: null }, 8083, false, false), /ninguém escuta nessa porta/);
+});
+
+test("detalheTentativa: a 1ª vez de um timeout remoto diz 'conferindo a conexão'; a 2ª já fala do backend", () => {
+  assert.equal(detalheTentativa(TIMEOUT, null, 19104, 3, 1), "sem resposta na porta 19104 em 8 s; conferindo a conexão com a máquina; tentando de novo em 3 s (1ª vez)…");
+  assert.match(detalheTentativa(TIMEOUT, null, 19104, 5, 2), /^o backend desta máquina não respondeu na porta 19104/);
+  assert.match(detalheTentativa(TIMEOUT, null, 8080, 3, 1, true), /^o backend deste Mac não respondeu/);
+});
+
+test("deveDiagnosticar: timeout remoto espera a conexão conferida; porta local recusada nunca é o backend", () => {
+  const base = { falha: TIMEOUT, tentativa: 1, local: false, ultimoEm: null, agora: 1_000_000 };
+  assert.equal(deveDiagnosticar(base), false);
+  assert.equal(deveDiagnosticar({ ...base, tentativa: 2 }), true);
+  assert.equal(deveDiagnosticar({ ...base, local: true }), true);
+  assert.equal(deveDiagnosticar({ ...base, falha: null, tentativa: 3 }), false);
+  assert.equal(deveDiagnosticar({ ...base, tentativa: 3, falha: { tipo: "recusada", codigo: "ECONNREFUSED", status: null } }), false);
+  // Cortada e 5xx provam o túnel na própria resposta: diagnostica já na 1ª.
+  assert.equal(deveDiagnosticar({ ...base, falha: { tipo: "cortada", codigo: "ECONNRESET", status: null } }), true);
+  assert.equal(deveDiagnosticar({ ...base, falha: { tipo: "http", codigo: "HTTP 502", status: 502 } }), true);
+  // O piso por episódio continua valendo.
+  assert.equal(deveDiagnosticar({ ...base, tentativa: 2, ultimoEm: 1_000_000 - 60_000 }), false);
+  assert.equal(deveDiagnosticar({ ...base, tentativa: 2, ultimoEm: 1_000_000 - 121_000 }), true);
+});
+
+test("logFoiLido: só com código 0 e alguma linha; exec que estourou ou voltou vazio não leu nada", () => {
+  assert.equal(logFoiLido(0, ["unidade=usuario ActiveState=active"]), true);
+  assert.equal(logFoiLido(0, []), false);
+  assert.equal(logFoiLido(null, []), false);
+  assert.equal(logFoiLido(255, ["ssh: connect to host"]), false);
+  assert.match(SEM_CONEXAO_PARA_O_LOG, /^sem conexão com a máquina/);
+  assert.doesNotMatch(SEM_CONEXAO_PARA_O_LOG, /parado/);
 });
