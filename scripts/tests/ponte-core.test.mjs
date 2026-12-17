@@ -177,7 +177,7 @@ test("máquina remota: a privada nasce lá, o ponte.json diz onde conectar, e o 
   assert.equal(ponteRemota({ homeRemota: "/home/box", ligada: true, portaRemota: null, usuario: "ana", pasta: "/x", app: "a", agora }).ligada, false, "sem porta não está ligada");
   const cmd = comandoGravarRemoto(ligada, linhaKnownHosts(43117, PUB));
   assert.equal(cmd.includes("d'água"), false, "o nome da pasta não aparece cru no comando");
-  assert.ok(cmd.includes('"$D/known_hosts.novo" && mv')); assert.ok(cmd.includes('"$D/ponte.json.novo" && mv'));
+  assert.ok(cmd.includes('"$D/known_hosts.novo.$$" && mv')); assert.ok(cmd.includes('"$D/ponte.json.novo.$$" && mv'));
   assert.equal(comandoGravarRemoto(desl, null).includes("known_hosts"), false);
   // O comando roda de verdade num shell (bash e base64 existem no Linux da máquina e aqui): confere o que ficou gravado.
   const casa = fs.mkdtempSync(path.join(os.tmpdir(), "ponte-remota-"));
@@ -185,7 +185,55 @@ test("máquina remota: a privada nasce lá, o ponte.json diz onde conectar, e o 
     execFileSync("/bin/sh", ["-c", cmd], { env: { ...process.env, HOME: casa } });
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(casa, DIR_REMOTO, "ponte.json"), "utf8")), ligada);
     assert.equal(fs.readFileSync(path.join(casa, DIR_REMOTO, "known_hosts"), "utf8"), linhaKnownHosts(43117, PUB));
+    assert.deepEqual(fs.readdirSync(path.join(casa, DIR_REMOTO)).sort(), ["known_hosts", "ponte.json"], "o arquivo de passagem não sobra");
   } finally { fs.rmSync(casa, { recursive: true, force: true }); }
+});
+
+test("gravar o estado na máquina: gravações ao mesmo tempo não se atropelam (cada uma com o seu arquivo de passagem)", async () => {
+  // 14 dez 2026: o túnel de volta subiu duas vezes no mesmo segundo e a segunda gravação morreu em
+  // "mv: cannot stat '….novo'", porque as duas escreviam no mesmo arquivo de passagem.
+  const { spawn } = await import("node:child_process");
+  const agora = new Date("2026-12-14T22:52:55.000Z");
+  const casa = fs.mkdtempSync(path.join(os.tmpdir(), "ponte-remota-junta-"));
+  try {
+    const portas = Array.from({ length: 12 }, (_, i) => 41000 + i);
+    const saidas = await Promise.all(portas.map((porta) => new Promise((resolve) => {
+      const est = core.ponteRemota({ homeRemota: casa, ligada: true, portaRemota: porta, usuario: "ana", pasta: "/x", app: "a", agora });
+      const f = spawn("/bin/sh", ["-c", core.comandoGravarRemoto(est, core.linhaKnownHosts(porta, PUB))], { env: { ...process.env, HOME: casa }, stdio: ["ignore", "ignore", "pipe"] });
+      let err = ""; f.stderr.on("data", (d) => { err += String(d); });
+      f.on("close", (codigo) => resolve({ codigo, err }));
+    })));
+    assert.deepEqual(saidas.filter((x) => x.codigo !== 0), [], "nenhuma gravação falha");
+    const ficou = JSON.parse(fs.readFileSync(path.join(casa, DIR_REMOTO, "ponte.json"), "utf8"));
+    assert.ok(portas.includes(ficou.porta), "o arquivo que ficou é inteiro, de uma das gravações");
+    assert.deepEqual(fs.readdirSync(path.join(casa, DIR_REMOTO)).sort(), ["known_hosts", "ponte.json"]);
+  } finally { fs.rmSync(casa, { recursive: true, force: true }); }
+});
+
+test("filaDoUltimo: uma por vez; quem espera dá lugar ao pedido mais novo; falha não trava a fila", async () => {
+  const feitos = []; let juntos = 0, pico = 0; const soltar = [];
+  const fila = core.filaDoUltimo(async (x) => {
+    juntos += 1; pico = Math.max(pico, juntos);
+    await new Promise((r) => soltar.push(r));
+    juntos -= 1;
+    if (x === "quebra") throw new Error("falhou");
+    feitos.push(x);
+  });
+  const p1 = fila("porta 19364");
+  const p2 = fila("porta 41131"); const p3 = fila("desligada"); const p4 = fila("porta 50925");
+  assert.equal(soltar.length, 1, "só a primeira começou");
+  soltar.shift()();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(feitos, ["porta 19364"]);
+  assert.equal(soltar.length, 1, "das três que esperavam, roda uma: a última");
+  soltar.shift()();
+  await Promise.all([p1, p2, p3, p4]);
+  assert.deepEqual(feitos, ["porta 19364", "porta 50925"]);
+  assert.equal(pico, 1);
+  // Fila vazia: o pedido seguinte roda na hora; um que lança não impede o próximo.
+  const p5 = fila("quebra"); soltar.shift()(); await p5;
+  const p6 = fila("porta 33599"); soltar.shift()(); await p6;
+  assert.deepEqual(feitos, ["porta 19364", "porta 50925", "porta 33599"]);
 });
 
 test("escolha guardada: lixo vira vazio; ligada só com pasta; acesso completo só com \"completo\" escrito", () => {

@@ -85,3 +85,19 @@ export function portaReservaReversa(host: string, chave: string, semente: string
   for (const ch of `${host}/${chave}/${semente}`) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
   return 19000 + (h % 1000);
 }
+
+/**
+ * Uma abertura por vez para cada túnel de volta (máquina e chave). Dois caminhos reabrem um `-R` que caiu: o que
+ * espera um segundo depois da queda e o reconcile (o vigia, ou o túnel principal voltando a "ready"). Depois de o
+ * computador acordar os dois corriam juntos: subiam dois `ssh -R` para a mesma chave, cada um com a sua porta, o
+ * segundo tomava o lugar do primeiro no registro e o primeiro ficava rodando sem dono (14 dez 2026: o "Este
+ * computador" gravou duas portas na máquina no mesmo segundo). Quem não pega a vaga desiste: o outro avisa o fim.
+ */
+export function vagasDeReverso(): { pegar: (host: string, chave: string) => boolean; soltar: (host: string, chave: string) => void } {
+  const abrindo = new Set<string>();
+  const k = (host: string, chave: string): string => `${host}\u0000${chave}`;
+  return {
+    pegar: (host, chave) => { if (abrindo.has(k(host, chave))) return false; abrindo.add(k(host, chave)); return true; },
+    soltar: (host, chave) => { abrindo.delete(k(host, chave)); },
+  };
+}

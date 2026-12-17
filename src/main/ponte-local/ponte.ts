@@ -22,7 +22,7 @@ import { execNaMaquina, log, onReverseState, onTunnelState, setReverseWanted } f
 import { AVISO_ACESSO_COMPLETO, AVISO_DA_PONTE, PONTE_INDISPONIVEL, TITULO_ACESSO_COMPLETO, type PonteErro, type PonteEstado } from "../../shared/ponte-local";
 import { faxinarWindows, subirPonteWindows } from "./ponte-windows";
 import { conferirPastaWindows } from "./ponte-windows-core";
-import { ancestrais, caminhosDaPonte, comandoAutoteste, comandoGravarRemoto, comandoPrepararRemoto, conferirPasta, faxinaSh, involucroSh, lerAutoteste, lerGuardada, lerPreparoRemoto, lerPublica, linhaAuthorizedKeys, linhaKnownHosts, pastaProtegida, perfilSandbox, ponteRemota, sshdConfig, vigiaSh, type Acesso, type CaminhosDaPonte, type PonteGuardada, type PontePlano } from "./ponte-core";
+import { ancestrais, caminhosDaPonte, comandoAutoteste, comandoGravarRemoto, filaDoUltimo, comandoPrepararRemoto, conferirPasta, faxinaSh, involucroSh, lerAutoteste, lerGuardada, lerPreparoRemoto, lerPublica, linhaAuthorizedKeys, linhaKnownHosts, pastaProtegida, perfilSandbox, ponteRemota, sshdConfig, vigiaSh, type Acesso, type CaminhosDaPonte, type PonteGuardada, type PontePlano } from "./ponte-core";
 
 const CHAVE = "ponte";
 const WIN = process.platform === "win32";
@@ -180,8 +180,13 @@ async function autoteste(plano: PontePlano): Promise<PonteErro | null> {
   }
 }
 
-/** Deixa na máquina o known_hosts e o ponte.json (o agente lê de lá onde conectar). Melhor esforço. */
-async function gravarNaMaquina(v: Viva, ligada: boolean): Promise<void> {
+/**
+ * Deixa na máquina o known_hosts e o ponte.json (o agente lê de lá onde conectar). Melhor esforço. Uma gravação por
+ * vez, e a que esperava dá lugar à mais nova (`filaDoUltimo`): o estado é lido na hora de gravar, então fica o do fim.
+ */
+const filaDeGravacao = filaDoUltimo<{ v: Viva; ligada: boolean }>(({ v, ligada }) => gravarAgora(v, ligada));
+const gravarNaMaquina = (v: Viva, ligada: boolean): Promise<void> => filaDeGravacao({ v, ligada });
+async function gravarAgora(v: Viva, ligada: boolean): Promise<void> {
   if (v.remoto === null) return;
   const est = ponteRemota({ homeRemota: v.remoto.home, ligada, portaRemota: v.portaRemota, usuario: v.usuario, pasta: v.pastaRemota, acesso: v.plano.acesso ?? "pasta", app: caps().nome, agora: new Date(), sistema: WIN ? "windows" : "macos", pastaNoComputador: v.plano.pasta });
   const kh = est.ligada && est.porta !== null ? linhaKnownHosts(est.porta, v.chaveHostPub) : null;
