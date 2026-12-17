@@ -41,6 +41,7 @@ const semClaude = require('./sem-claude');
 const modulos = require('./modulos');
 const { readClaudeStatus, refreshRateLimits } = require('./account-status');
 const contasClaude = require('./contas-claude');
+const modeloClaude = require('./modelo-claude');
 const licenca = require('./licenca');
 const { createCrmApi } = require('./crm-api');
 const saudeMaquina = require('./saude-maquina');
@@ -473,34 +474,43 @@ function sysHash(messages) {
 /**
  * Limite do modelo da conta (ex.: "You've reached your Fable limit"): a CLI devolve isso como texto de resposta.
  * Reconhecido antes de chegar ao cliente (as primeiras ~120 letras ficam retidas até descartar a hipótese) e vira
- * erro `model_limit`; o chamador refaz o turno com o modelo reserva (MODEL_FALLBACK, padrão Opus 5.5) e fica nele
- * até o limite passar (LIMIT_HOLD_MS), sem bater de novo no limite a cada mensagem.
+ * erro `model_limit`; o chamador refaz o turno um degrau abaixo na escada do modelo-claude.js (Fable → Opus → Sonnet
+ * → Haiku) e fica nele até o limite passar (LIMIT_HOLD_MS), sem bater de novo no limite a cada mensagem.
  */
 const LIMIT_RE = /you(?:'|’)?ve (?:reached|hit) your [\w .-]{1,40}limit/i;
-const MODEL_FALLBACK = process.env.MODEL_FALLBACK || 'claude-opus-5-5';
-const MODEL_FALLBACK_LABEL = process.env.MODEL_FALLBACK_LABEL || 'Opus 5.5';
+/** A escada desta máquina. MODEL_FALLBACK (o .env de antes da escada) segue valendo como o nome do degrau da família dele. */
+const escada = modeloClaude.criar({ reserva: ENV.MODEL_FALLBACK || process.env.MODEL_FALLBACK });
 const LIMIT_HOLD_MS = Number(process.env.LIMIT_HOLD_MS) > 0 ? Number(process.env.LIMIT_HOLD_MS) : 60 * 60 * 1000;
-/** Limite do modelo por conta (id → {until, what}): o reserva de uma conta não vaza para as outras. */
+/** Degraus no limite, por conta (`<id da conta>:<degrau>` → {until, what}): o limite de uma conta não vaza para as outras. */
 const limiteModelo = new Map();
-const limiteModeloAtivo = (contaId) => { const l = limiteModelo.get(contaId); return !!l && Date.now() < l.until; };
+const limiteModeloAtivo = (contaId, chave) => { const l = limiteModelo.get(`${contaId}:${chave}`); return !!l && Date.now() < l.until; };
 /**
  * Contas do Claude Code desta máquina (contas-claude.js): a padrão (~/.claude) e as isoladas, com rodízio ao bater
- * o limite. A ordem de reação num turno é: próxima conta (mesmo modelo, mesma sessão) → Opus na mesma conta → o
- * próximo provedor da corrente, se a máquina tiver um (providers.json ou módulo).
+ * o limite. A ordem de reação num turno é: próxima conta (mesmo modelo, mesma sessão) → o degrau de baixo na mesma
+ * conta, até o Haiku → o próximo provedor da corrente, se a máquina tiver um (providers.json ou módulo).
  */
 const contas = contasClaude.abrir({ log });
 /** Só para teste: MEU_BOT_FORCAR_LIMITE=<id da conta>[:<n>] faz a n-ésima chamada daquela conta (padrão: a 1ª) parecer "limite atingido". */
 const forcar = /^(padrao|c-[a-f0-9]{8})(?::(\d+))?$/.exec(ENV.MEU_BOT_FORCAR_LIMITE || process.env.MEU_BOT_FORCAR_LIMITE || '');
 let forcarLimite = forcar ? forcar[1] : '';
 let forcarNa = forcar && forcar[2] ? Number(forcar[2]) : 1;
-/** Nome legível do modelo que o Claude Code usa agora: o reserva durante o limite; senão o da conta (settings.json). */
-const MODEL_LABELS = { fable: 'Fable 5.1', 'claude-fable-5-1': 'Fable 5.1', opus: 'Opus 5.5', 'claude-opus-5-5': 'Opus 5.5', sonnet: 'Sonnet 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5', haiku: 'Haiku 5.5', 'claude-haiku-5-5': 'Haiku 5.5' };
-function currentModelLabel(conta) {
-  if (limiteModeloAtivo(conta ? conta.id : 'padrao')) return MODEL_FALLBACK_LABEL;
+/** O `model` do settings.json da conta ('' = ela não fixa modelo): é o degrau de partida de quem não escolheu no app. */
+function modeloDaConta(conta) {
   const dir = contas.configDir(conta) || path.join(os.homedir(), '.claude');
-  let m = ''; try { m = String(JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).model || ''); } catch (_) { /* sem settings */ }
-  const k = m.toLowerCase().replace(/\[.*\]$/, '');
-  return MODEL_LABELS[k] || (m || null);
+  try { return String(JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).model || ''); } catch (_) { return ''; }
+}
+/** O plano do modelo para um turno desta conta: o pedido do app (ou o da conta), descendo o que está no limite. */
+function planoDoModelo(conta, pedido) {
+  const contaId = conta ? conta.id : 'padrao';
+  return escada.plano({ pedido, daConta: modeloDaConta(conta), limitado: (chave) => limiteModeloAtivo(contaId, chave) });
+}
+/** Nome legível do modelo que responderia agora ("Fable 5.2"; o degrau de baixo durante o limite); null = a conta não diz. */
+const currentModelLabel = (conta, pedido) => escada.rotuloDoPlano(planoDoModelo(conta, pedido), modeloDaConta(conta));
+/** Para o botão de modelo do app: os degraus, o da conta, o que responde agora e os que estão no limite. */
+function modelosParaOApp(conta, pedido) {
+  const contaId = conta ? conta.id : 'padrao';
+  const daConta = modeloDaConta(conta);
+  return { lista: escada.lista(daConta), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)) };
 }
 
 function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos }) {
@@ -695,6 +705,8 @@ async function chatCompletions(req, res) {
   if (!messages.some((m) => m.role === 'user')) return json(res, 400, { error: { message: 'messages precisa ter ao menos um user', type: 'invalid_request_error' } });
   const stream = body.stream === true;
   const live = stream && String(req.headers['x-stream-mode'] || '').toLowerCase() === 'live';
+  // Modelo do Claude que a pessoa escolheu no app (botão embaixo do balão): vale para os perfis do Claude deste turno.
+  const pedidoDeModelo = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
 
   // Navegador do agente (módulo Pro): só com a porta válida, licença Pro ativa e o MCP instalado na máquina.
   let browser = null;
@@ -830,10 +842,11 @@ async function chatCompletions(req, res) {
         const e = new Error(volta ? `todas as contas do Claude estão no limite; a próxima volta às ${horaLocal(volta)}` : 'nenhuma conta do Claude logada nesta máquina');
         e.code = 'sem_conta'; throw e;
       }
-      // Limite do modelo desta conta recente: vai direto ao reserva até passar.
-      let model = limiteModeloAtivo(conta.id) ? MODEL_FALLBACK : undefined;
-      // No reserva, o modelo sabe que é ele (a identidade padrão não diz o modelo).
-      const withModel = (p) => (model ? { ...p, system: `${p.system}\n\nNeste turno o modelo é o ${MODEL_FALLBACK_LABEL} (${MODEL_FALLBACK}): o modelo padrão da conta bateu o limite de uso.` } : p);
+      // O modelo do turno: o que a pessoa escolheu no app (ou o da conta), já no degrau de baixo se o dele está no limite.
+      let pm = planoDoModelo(conta, pedidoDeModelo);
+      let model = pm.model;
+      // Fora do modelo da conta, o modelo sabe qual é (a identidade padrão não diz o modelo).
+      const withModel = (p) => (model ? { ...p, system: `${p.system}\n\nNeste turno o modelo é o ${modeloClaude.rotulo(model)} (${model})${pm.desceu ? ': o modelo de antes bateu o limite de uso.' : ', escolhido no app.'}` } : p);
       // Com o Navegador, cada clique, leitura e print é um passo: 30 acabava no meio de um formulário (Cloudflare, 22 out).
       const maxTurns = Math.max(browser ? Math.max(profile.maxTurns, BROWSER_MAX_TURNS) : profile.maxTurns, acao && acao.maxTurns ? acao.maxTurns : 0);
       let mcpModulos = null;
@@ -859,11 +872,11 @@ async function chatCompletions(req, res) {
             if (proxima !== null) {
               log(`conta ${conta.id} (${conta.rotulo}) com o login vencido; continuando na conta ${proxima.id} (${proxima.rotulo})`);
               avisar(conta.rotulo, proxima.rotulo, 'login vencido nesta conta; a conversa continua na próxima conta', 'conta');
-              conta = proxima; model = limiteModeloAtivo(conta.id) ? MODEL_FALLBACK : undefined;
+              conta = proxima; pm = planoDoModelo(conta, pedidoDeModelo); model = pm.model;
               continue;
             }
           }
-          const limite = e.code === 'conta_limite' || (e.code === 'model_limit' && model === undefined);
+          const limite = e.code === 'conta_limite' || e.code === 'model_limit';
           if (limite && !firstDeltaAt && tries < 8) {
             tentadas.push(conta.id);
             const proxima = contas.escolher({ excluir: tentadas, permitirAviso: true });
@@ -873,19 +886,24 @@ async function chatCompletions(req, res) {
               contas.marcar(conta.id, 'esgotada', e.code === 'conta_limite' ? e.message : `limite do modelo: ${e.message}`, e.code === 'conta_limite' ? e.resets : Math.floor((Date.now() + LIMIT_HOLD_MS) / 1000));
               log(`conta ${conta.id} (${conta.rotulo}) no limite (${e.message}); continuando na conta ${proxima.id} (${proxima.rotulo})`);
               avisar(conta.rotulo, proxima.rotulo, e.aviso || 'limite de uso da conta; a conversa continua na próxima conta', 'conta');
-              conta = proxima; model = limiteModeloAtivo(conta.id) ? MODEL_FALLBACK : undefined;
+              conta = proxima; pm = planoDoModelo(conta, pedidoDeModelo); model = pm.model;
               continue;
             }
-            // 2) Sem outra conta: o reserva (Opus) nesta mesma conta, como antes. O global recusando não tem reserva:
-            //    o outro modelo passaria pelo mesmo intermediário.
-            if (model === undefined && !e.semReserva) {
-              limiteModelo.set(conta.id, { until: Date.now() + LIMIT_HOLD_MS, what: e.message });
-              log(`limite (${e.message}) e nenhuma outra conta; refazendo com ${MODEL_FALLBACK} e mantendo por ${Math.round(LIMIT_HOLD_MS / 60000)} min`);
-              model = MODEL_FALLBACK;
-              // Aviso curto em português: "Fable falhou (limite de uso da conta); respondendo com Opus 5.5".
-              const which = (/your ([\w .-]{1,30}?) limit/i.exec(e.message) || [])[1] || 'modelo da conta';
-              avisar(which, MODEL_FALLBACK_LABEL, `limite de uso da conta; o ${MODEL_FALLBACK_LABEL} segue por ${Math.round(LIMIT_HOLD_MS / 60000)} min`);
-              continue;
+            // 2) Sem outra conta: o degrau de baixo nesta mesma conta (Fable → Opus → Sonnet → Haiku), que fica valendo
+            //    por LIMIT_HOLD_MS. O global recusando não tem reserva: o outro modelo passaria pelo mesmo intermediário.
+            if (!e.semReserva) {
+              const caiu = escada.rotuloDoPlano(pm, modeloDaConta(conta)) || (/your ([\w .-]{1,30}?) limit/i.exec(e.message) || [])[1] || 'modelo da conta';
+              limiteModelo.set(`${conta.id}:${pm.chave}`, { until: Date.now() + LIMIT_HOLD_MS, what: e.message });
+              const novo = planoDoModelo(conta, pedidoDeModelo);
+              // Sem degrau livre abaixo (o Haiku também bateu): o erro segue, e quem chamou desce de provedor.
+              if (!novo.semSaida) {
+                pm = novo; model = pm.model;
+                const para = escada.rotuloDoPlano(pm, modeloDaConta(conta));
+                log(`limite (${e.message}) e nenhuma outra conta; refazendo com ${model || 'o modelo da conta'} e mantendo por ${Math.round(LIMIT_HOLD_MS / 60000)} min`);
+                // Aviso curto em português: "Fable 5.2 falhou (limite de uso da conta); respondendo com Opus 5.5".
+                avisar(caiu, para, `limite de uso da conta; o ${para} segue por ${Math.round(LIMIT_HOLD_MS / 60000)} min`);
+                continue;
+              }
             }
           }
           throw e;
@@ -994,9 +1012,11 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/v1/meu-bot/status' && req.method === 'GET') {
     // A conta descrita é a que respondeu por último (ou a que responderia agora): e-mail e limites dela.
     const c = contas.conta(ultimaConta) || contas.escolher({ permitirAviso: true }) || contas.conta('padrao');
+    // O app manda o modelo que a pessoa escolheu: o nome e o "em uso" da resposta são os do turno que ele faria agora.
+    const pedidoStatus = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
     Promise.all([atualizarUsoPelaApi(c), c.global ? contas.atualizarRodizio() : null]).then(([why]) => {
       if (why !== lastLimitsWhy) { lastLimitsWhy = why; if (why !== 'fresh') log(`limites da conta ${c.id}: ${why}`); }
-      json(res, 200, { claude: c.global ? statusGlobal(c) : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c), providers: PROVIDERS.map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
+      json(res, 200, { claude: c.global ? statusGlobal(c) : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), providers: PROVIDERS.map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
     });
     return;
   }

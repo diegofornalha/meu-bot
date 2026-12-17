@@ -179,6 +179,23 @@
 - O que ficou no app é genérico: a lista de modelos vem da máquina (`src/shared/modelos.ts`) e o primário e a reserva
   saem da corrente que o backend informa (`lib/fallback.ts`), como descrito nas duas primeiras seções deste guia.
 
+## Modelo do Claude: a pessoa escolhe, e o limite desce a escada (17 dez 2026)
+
+- **Escolha.** O botão embaixo do balão do modo (`src/renderer/conversa/modelo-claude.ts`, parte pura em
+  `src/shared/modelo-claude.ts`) grava um degrau por máquina (`claudeModelByHost` do settings.json do app). Cada turno
+  e cada leitura do `/v1/meu-bot/status` leva o cabeçalho `X-Meu-Bot-Claude-Model` (`fable`, `opus`, `sonnet` ou
+  `haiku`). No backend, `backend-colima/modelo-claude.js` resolve o plano do turno: o pedido do app, ou o `model` do
+  settings.json da conta; o degrau da própria conta sai **sem** `--model` (vale o que a conta fixou, com o `[1m]`
+  dela), os outros com o nome do modelo. O `/status` devolve `modelos` (`lista`, `padrao`, `emUso`, `limitados`);
+  backend que não manda o campo não ganha o botão.
+- **Limite.** A escada é Fable → Opus → Sonnet → Haiku. O degrau no limite fica marcado por conta
+  (`<conta>:<degrau>`, por `LIMIT_HOLD_MS`) e só ele é pulado: o limite do Sonnet não tira ninguém do Opus. Com a
+  escada inteira no limite, o erro `model_limit` segue e a corrente de provedores decide, como antes.
+- **Não é o `--fallback-model` da CLI.** Aquele cobre modelo ocupado ou fora do ar; limite de uso chega como texto
+  de resposta, e quem refaz o turno é o `server.js`.
+- `MODEL_FALLBACK` no `.env` segue valendo: vira o nome do degrau da família dele (quem fixou `claude-opus-4-8`
+  continua caindo nele). `MODEL_FALLBACK_LABEL` não é mais lido: o nome sai do próprio modelo.
+
 ## Limite do Fable: o turno refaz com o Opus 5.5 (19 out 2026)
 
 - A CLI do Claude Code devolve "You've reached your Fable limit…" como **texto de resposta**. `runClaude` retém as
@@ -186,8 +203,9 @@
   vira erro `model_limit`. O provedor refaz o mesmo turno com `--model ${MODEL_FALLBACK}` (padrão
   `claude-opus-5-5`, rótulo `MODEL_FALLBACK_LABEL`), emite o chunk de fallback ("Fable falhou (limite de uso da conta; o Opus 5.5 segue por 60 min)", o app
   mostra como os outros fallbacks) e fica no reserva por `LIMIT_HOLD_MS` (1 h) sem tentar o padrão a cada
-  mensagem. No reserva, o system prompt diz ao modelo qual ele é. Se o reserva também bater limite, segue a
-  corrente normal: o próximo provedor que aceita ser reserva, se houver (no produto base não há).
+  mensagem. No reserva, o system prompt diz ao modelo qual ele é. Se o reserva também bater limite, o turno
+  desce mais um degrau (seção acima, 17 dez 2026); só com a escada inteira no limite segue a corrente normal: o
+  próximo provedor que aceita ser reserva, se houver (no produto base não há).
 - Verificado na `agente-box` com o limite real ativo: resposta veio do Opus 5.5, o aviso de limite não apareceu,
   log "limite do modelo (…); refazendo com claude-opus-5-5".
 - (19/10) Status line: o segmento do modelo mostra o nome do modelo que responde de fato (`/v1/meu-bot/status › model`: o reserva durante o limite, senão o `model` do ~/.claude/settings.json da máquina, em nome legível); provedor que não é Claude e backend antigo continuam com o modo.

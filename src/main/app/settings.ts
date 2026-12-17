@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { BackendModel, NavWorkspaces, QuickEntryStatus, SettingsUpdate, SettingsView, Theme } from "../../shared/ipc";
 import { parseAccelerator } from "./accelerator";
+import { ehModeloClaude, type ModeloClaude } from "../../shared/modelo-claude";
 import { clampZoom } from "./zoom-core";
 import {
   defaultSettings, emptyWorkspaces, isAbaFixa, isBackendModel, isBudget, isEvery, isOnboarding, isPort, isTheme, isValidHost, normalizeNavWorkspaces, normalizeSettings,
@@ -78,6 +79,8 @@ export function setLastHost(host: string | null): void {
 }
 
 /** Modelo padrão para conversas novas: o da máquina, se definido; senão o global. */
+/** Modelo do Claude que a pessoa escolheu para a máquina; null = o da conta dela (o turno vai sem o cabeçalho). */
+export const getClaudeModel = (host?: string): ModeloClaude | null => (host !== undefined ? file.claudeModelByHost[host] : undefined) ?? null;
 export const getBackendModel = (host?: string): BackendModel => (host !== undefined ? file.defaultModelByHost[host] : undefined) ?? file.backendModel;
 /** Porta do backend: a da máquina, se definida; senão a padrão. */
 export const getBackendPort = (host?: string): number => (host !== undefined ? file.backendPortByHost[host] : undefined) ?? file.backendPort;
@@ -245,6 +248,7 @@ export const settingsView = (host?: string): SettingsView => ({
   lastHost: file.lastHost,
   backendModel: file.backendModel,
   backendModelForHost: getBackendModel(host),
+  claudeModelForHost: getClaudeModel(host),
   backendPort: file.backendPort,
   backendPortForHost: getBackendPort(host),
   zoomLevel: file.zoomLevel,
@@ -292,6 +296,11 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.backendModelForHost !== undefined && host !== undefined) {
     if (!isBackendModel(update.backendModelForHost)) throw new Error("Modelo do backend inválido.");
     file.defaultModelByHost[host] = update.backendModelForHost;
+  }
+  if (update.claudeModelForHost !== undefined && host !== undefined) {
+    if (update.claudeModelForHost === null) delete file.claudeModelByHost[host];
+    else if (!ehModeloClaude(update.claudeModelForHost)) throw new Error("Modelo do Claude inválido.");
+    else file.claudeModelByHost[host] = update.claudeModelForHost;
   }
   if (update.backendPort !== undefined) {
     if (!isPort(update.backendPort)) throw new Error("Porta do backend inválida (1 a 65535).");

@@ -118,8 +118,8 @@ export function ligarEnvio(): void {
     if (tab !== null && tab.host === st.host) ctx.paintStatus(st.host);
   });
   window.meuBot.on("settings:changed", (view: SettingsView) => {
-    // Outra janela salvou: fonte/tema/notificações valem para todas; o modelo padrão vem resolvido pela máquina.
-    ctx.applySettings({ ...view, backendModelForHost: ctx.settings?.backendModelForHost ?? view.backendModelForHost });
+    // Outra janela salvou: fonte/tema/notificações valem para todas; o modelo padrão e o modelo do Claude são os desta máquina.
+    ctx.applySettings({ ...view, backendModelForHost: ctx.settings?.backendModelForHost ?? view.backendModelForHost, claudeModelForHost: ctx.settings !== null ? ctx.settings.claudeModelForHost : view.claudeModelForHost });
   });
 }
 

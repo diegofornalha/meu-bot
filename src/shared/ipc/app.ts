@@ -2,6 +2,7 @@ import type { Compilacao } from "./depuracao";
 /** Contrato IPC · Janela, configurações, variante do produto e capacidades. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { PlanName } from "./licenca";
 import type { NavWorkspaces } from "./navegador";
+import type { ModeloClaude } from "../modelo-claude";
 
 /**
  * Nome do modelo de uma conversa: um perfil do Claude ou um provedor que o backend da máquina informa (os do
@@ -27,6 +28,8 @@ export interface SettingsView {
   backendModel: BackendModel;
   /** Modelo padrão já resolvido para a máquina da janela que pediu (por máquina vence o global). */
   backendModelForHost: BackendModel;
+  /** Modelo do Claude escolhido para a máquina da janela (botão embaixo do balão); null = o da conta dela. */
+  claudeModelForHost: ModeloClaude | null;
   /** Porta padrão do backend (máquinas sem porta própria). */
   backendPort: number;
   /** Porta já resolvida para a máquina da janela que pediu (por máquina vence a padrão). */
@@ -85,6 +88,8 @@ export interface SettingsUpdate {
   backendModel?: BackendModel;
   /** Modelo padrão só para a máquina da janela que salvou. */
   backendModelForHost?: BackendModel;
+  /** Modelo do Claude só para a máquina da janela que salvou; null volta ao da conta dela. */
+  claudeModelForHost?: ModeloClaude | null;
   backendPort?: number;
   /** Porta só para a máquina da janela que salvou (igual à padrão tira a exceção). */
   backendPortForHost?: number;
