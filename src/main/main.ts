@@ -18,7 +18,7 @@ import { provaDoNavegador } from "./navegador/nav-prova";
 import { encerrarSuporteRemoto, ligarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
 import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
-import { TIQUE_MS, saltoDoRelogio } from "./maquina/sono-core";
+import { TIQUE_MS, saltoDoRelogio, sonoFoiAvisado } from "./maquina/sono-core";
 import { loadConversations } from "./conversa/conversation";
 import { getAceleracaoHardware, getLastHost, getQuickEntry, getTheme, loadSettings, setLastHost, setQuickEntryStatusProvider } from "./app/settings";
 import { applyQuickEntryShortcut, disposeQuickEntry, initQuickEntry, quickEntryStatus } from "./app/quickEntry";
@@ -289,7 +289,8 @@ app.whenReady().then(() => {
     if (resumeTimer !== null) clearTimeout(resumeTimer);
     resumeTimer = setTimeout(() => { resumeTimer = null; void revalidate(); }, 2000);
   };
-  powerMonitor.on("suspend", () => markSuspect());
+  let suspensoEm: number | null = null;
+  powerMonitor.on("suspend", () => { suspensoEm = Date.now(); markSuspect(); });
   powerMonitor.on("resume", () => { scheduleRevalidate(); void checkNetNow(true); checkUpdateIfStale("acordou"); });
   powerMonitor.on("unlock-screen", () => { scheduleRevalidate(); void checkNetNow(true); checkUpdateIfStale("acordou"); });
   // Sono que o sistema não avisa (despertar curto do macOS, processo suspenso): o tique chega atrasado.
@@ -297,8 +298,11 @@ app.whenReady().then(() => {
   setInterval(() => {
     const agora = Date.now();
     const salto = saltoDoRelogio(ultimoTique, agora);
+    const avisado = sonoFoiAvisado(ultimoTique, suspensoEm);
     ultimoTique = agora;
     if (salto === 0) return;
+    // Sono que o sistema avisou: o `suspend` já marcou os túneis e o `resume` revalida. Aqui só o que veio sem aviso.
+    if (avisado) return;
     log(`o relógio saltou ${Math.round(salto / 1000)} s (o computador dormiu sem avisar)`);
     markSuspect(); scheduleRevalidate();
   }, TIQUE_MS).unref();

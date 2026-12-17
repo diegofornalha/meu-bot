@@ -252,6 +252,8 @@ async function diagnosticarBackend(host: string, porta: number): Promise<string 
     linhas = []; semConexao = e instanceof Error ? e.message : String(e);
   }
   if (semConexao !== null) {
+    // Nada foi lido: a marca do episódio sai, para a leitura seguinte (com a conexão refeita) não esperar os 2 min.
+    diagnosticoEm.delete(host);
     log(`[${host}] ${SEM_CONEXAO_PARA_O_LOG} (porta ${porta}; ${semConexao.slice(0, 160)})`);
     evento({ origem: "main", dono: null, rota: `backend/log ${host}`, ok: false, ms: Date.now() - t0, resumo: SEM_CONEXAO_PARA_O_LOG, detalhe: { porta, motivo: semConexao.slice(0, 300) } });
     return null;
