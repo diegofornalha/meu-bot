@@ -796,6 +796,8 @@ tira dos dois; ninguém instala nada na conta (Claude Code, login e backend fica
 - **Como ela volta:** a marca é refeita a cada leitura da aba Usuários e, sem ninguém abrir a aba, pela varredura
   (`conferirSuspensas`: um SSH por máquina-raiz com boxes no seletor, 1 min depois de abrir o admin e a cada 30 min).
   Reativada no provisionador, a box volta à lista em até 30 min, ou na hora ao abrir a aba Usuários da máquina.
+  A marca guarda o id da raiz que a disse (`suspensaPor`): se essa raiz sai da lista ou desliga o suporte, a marca cai
+  na varredura seguinte, porque ninguém mais saberia desfazê-la.
 - **O que fica de fora:** o seletor do meu-bot de cliente lê o `~/.ssh/config` e não tem a visão do root; o alias
   de uma box suspensa continua lá e a sondagem dele ainda é recusada.
 

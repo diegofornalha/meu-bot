@@ -42,7 +42,7 @@ import { idDaMaquina } from "../licenca/licenca-conta";
 
 /** `superAdmin`: este app lê a central de auditoria (página Auditoria). `backupDestinatario`: chave age pública do super admin (backups). */
 interface AdminConfig { admin: string; superAdmin: boolean; backupDestinatario: string; inbox: { alias: string }; /** Só no app do super admin: os admins inscritos (nome + pública), os que ele pode autorizar em cada box. */ admins: SupportAdmin[] }
-interface Stored { code: SupportCode; seenAt: string; source: "caixa" | "colado"; archived: boolean; /** Apelido que o admin deu (vence o nome do código; vazio = nenhum). */ nickname: string; /** Último plano visto da conta (cache para o selo do seletor, sem SSH); ausente = desconhecido. */ plan?: PlanName; /** A última ligação vista entre esta máquina e uma conta (página Suporte): o uuid do maquina.json dela, o id e o e-mail da conta. Cache, sem SSH: é por ele que a janela Contas casa a conta com a pessoa. */ vinculo?: VinculoDaPessoa; /** Entrou por "ssh <host>" (conta do admin, sem o meu-bot dela): o admin prepara Claude Code, login e backend. */ adotada?: true; /** Usuário de login criado/visto na aba "Usuários" da máquina com este id (a raiz): só aparece, ninguém o prepara. */ usuarioDe?: string; /** A raiz disse que esta conta está suspensa (expirada): fora da lista e da varredura até a raiz dizer que voltou. */ suspensa?: true }
+interface Stored { code: SupportCode; seenAt: string; source: "caixa" | "colado"; archived: boolean; /** Apelido que o admin deu (vence o nome do código; vazio = nenhum). */ nickname: string; /** Último plano visto da conta (cache para o selo do seletor, sem SSH); ausente = desconhecido. */ plan?: PlanName; /** A última ligação vista entre esta máquina e uma conta (página Suporte): o uuid do maquina.json dela, o id e o e-mail da conta. Cache, sem SSH: é por ele que a janela Contas casa a conta com a pessoa. */ vinculo?: VinculoDaPessoa; /** Entrou por "ssh <host>" (conta do admin, sem o meu-bot dela): o admin prepara Claude Code, login e backend. */ adotada?: true; /** Usuário de login criado/visto na aba "Usuários" da máquina com este id (a raiz): só aparece, ninguém o prepara. */ usuarioDe?: string; /** A raiz com este id disse que esta conta está suspensa (expirada): fora da lista e da varredura até ela dizer que voltou. Sem essa raiz por perto (excluída, suporte desligado) a marca cai: ninguém mais saberia desfazê-la. */ suspensaPor?: string }
 
 const configPath = (): string => (app.isPackaged ? path.join(process.resourcesPath, "config", "suporte.json") : path.join(app.getAppPath(), "build", "suporte", "suporte.json"));
 /** A caixa de entrada deste admin (alias no ~/.ssh/config; "" = sem caixa) e o nome dele, para o recado do "Nova VPS". */
@@ -84,7 +84,7 @@ export function pessoasPorMaquina(): Map<string, { nome: string; alias: string; 
 }
 function load(): Map<string, Stored> {
   try {
-    const raw = JSON.parse(fs.readFileSync(storePath(), "utf8")) as Record<string, { code?: unknown; seenAt?: unknown; source?: unknown; archived?: unknown; nickname?: unknown; plan?: unknown; adotada?: unknown; usuarioDe?: unknown; vinculo?: unknown; suspensa?: unknown }>;
+    const raw = JSON.parse(fs.readFileSync(storePath(), "utf8")) as Record<string, { code?: unknown; seenAt?: unknown; source?: unknown; archived?: unknown; nickname?: unknown; plan?: unknown; adotada?: unknown; usuarioDe?: unknown; vinculo?: unknown; suspensaPor?: unknown }>;
     const m = new Map<string, Stored>();
     for (const [id, v] of Object.entries(raw)) {
       const d = typeof v.code === "string" ? decodeSupportCode(v.code) : null;
@@ -93,7 +93,7 @@ function load(): Map<string, Stored> {
       const key = machineId(d.code);
       const prev = m.get(key);
       if (prev !== undefined && prev.seenAt >= (typeof v.seenAt === "string" ? v.seenAt : "")) continue;
-      m.set(key, { code: d.code, seenAt: typeof v.seenAt === "string" ? v.seenAt : "", source: v.source === "colado" ? "colado" : "caixa", archived: v.archived === true, nickname: typeof v.nickname === "string" ? v.nickname.slice(0, 40) : "", ...(v.plan === "pro" || v.plan === "free" ? { plan: v.plan } : {}), ...(v.adotada === true ? { adotada: true as const } : {}), ...(typeof v.usuarioDe === "string" && /^[0-9a-f]{12}$/.test(v.usuarioDe) ? { usuarioDe: v.usuarioDe } : {}), ...(parseVinculo(v.vinculo) === null ? {} : { vinculo: parseVinculo(v.vinculo)! }), ...(v.suspensa === true ? { suspensa: true as const } : {}) });
+      m.set(key, { code: d.code, seenAt: typeof v.seenAt === "string" ? v.seenAt : "", source: v.source === "colado" ? "colado" : "caixa", archived: v.archived === true, nickname: typeof v.nickname === "string" ? v.nickname.slice(0, 40) : "", ...(v.plan === "pro" || v.plan === "free" ? { plan: v.plan } : {}), ...(v.adotada === true ? { adotada: true as const } : {}), ...(typeof v.usuarioDe === "string" && /^[0-9a-f]{12}$/.test(v.usuarioDe) ? { usuarioDe: v.usuarioDe } : {}), ...(parseVinculo(v.vinculo) === null ? {} : { vinculo: parseVinculo(v.vinculo)! }), ...(typeof v.suspensaPor === "string" && /^[0-9a-f]{12}$/.test(v.suspensaPor) ? { suspensaPor: v.suspensaPor } : {}) });
     }
     return m;
   } catch {
@@ -101,8 +101,8 @@ function load(): Map<string, Stored> {
   }
 }
 function save(m: Map<string, Stored>): void {
-  const out: Record<string, { code: string; seenAt: string; source: string; archived: boolean; nickname: string; plan?: PlanName; adotada?: true; usuarioDe?: string; vinculo?: VinculoDaPessoa; suspensa?: true }> = {};
-  for (const [id, s] of m) out[id] = { code: encode(s.code), seenAt: s.seenAt, source: s.source, archived: s.archived, nickname: s.nickname, ...(s.plan === undefined ? {} : { plan: s.plan }), ...(s.adotada === true ? { adotada: true as const } : {}), ...(s.usuarioDe === undefined ? {} : { usuarioDe: s.usuarioDe }), ...(s.vinculo === undefined ? {} : { vinculo: s.vinculo }), ...(s.suspensa === true ? { suspensa: true as const } : {}) };
+  const out: Record<string, { code: string; seenAt: string; source: string; archived: boolean; nickname: string; plan?: PlanName; adotada?: true; usuarioDe?: string; vinculo?: VinculoDaPessoa; suspensaPor?: string }> = {};
+  for (const [id, s] of m) out[id] = { code: encode(s.code), seenAt: s.seenAt, source: s.source, archived: s.archived, nickname: s.nickname, ...(s.plan === undefined ? {} : { plan: s.plan }), ...(s.adotada === true ? { adotada: true as const } : {}), ...(s.usuarioDe === undefined ? {} : { usuarioDe: s.usuarioDe }), ...(s.vinculo === undefined ? {} : { vinculo: s.vinculo }), ...(s.suspensaPor === undefined ? {} : { suspensaPor: s.suspensaPor }) };
   fs.writeFileSync(storePath(), JSON.stringify(out, null, 2), { mode: 0o600 });
 }
 const encode = (c: SupportCode): string => `MBS1.${Buffer.from(JSON.stringify(c), "utf8").toString("base64url")}`;
@@ -161,12 +161,12 @@ async function pullInbox(): Promise<{ lidos: { key: string; code: SupportCode; s
 function juntarCaixa(m: Map<string, Stored>, lidos: { key: string; code: SupportCode; seenAt: string }[]): void {
   for (const { key, code, seenAt } of lidos) {
     const prev = m.get(key);
-    if (prev === undefined || seenAt >= prev.seenAt) m.set(key, { code, seenAt, source: "caixa", archived: prev?.archived === true, nickname: prev?.nickname ?? "", ...(prev?.usuarioDe === undefined ? {} : { usuarioDe: prev.usuarioDe }), ...(prev?.suspensa === true ? { suspensa: true as const } : {}) });
+    if (prev === undefined || seenAt >= prev.seenAt) m.set(key, { code, seenAt, source: "caixa", archived: prev?.archived === true, nickname: prev?.nickname ?? "", ...(prev?.usuarioDe === undefined ? {} : { usuarioDe: prev.usuarioDe }), ...(prev?.suspensaPor === undefined ? {} : { suspensaPor: prev.suspensaPor }) });
   }
 }
 
 const isLocalAddr = (h: string): boolean => /^(localhost|127\.|::1$)/.test(h);
-const toPerson = (s: Stored): SupportPerson => ({ alias: supportAlias(s.code), name: s.nickname !== "" ? s.nickname : s.code.name, machine: s.code.machine ?? null, hostname: s.code.hostname, port: s.code.port, local: isLocalAddr(s.code.hostname), on: s.code.state === "on", seenAt: s.seenAt, source: s.source, archived: s.archived, plan: s.plan ?? null, conta: s.vinculo?.email ?? null, suspensa: s.suspensa === true });
+const toPerson = (s: Stored): SupportPerson => ({ alias: supportAlias(s.code), name: s.nickname !== "" ? s.nickname : s.code.name, machine: s.code.machine ?? null, hostname: s.code.hostname, port: s.code.port, local: isLocalAddr(s.code.hostname), on: s.code.state === "on", seenAt: s.seenAt, source: s.source, archived: s.archived, plan: s.plan ?? null, conta: s.vinculo?.email ?? null, suspensa: s.suspensaPor !== undefined });
 
 /** Guarda o último plano visto da pessoa (pelo alias) para o selo do seletor; só grava se mudou. */
 function rememberPlan(alias: string, plan: PlanName): void {
@@ -449,12 +449,12 @@ export function suspensasNoSeletor(rootAlias: string, suspensas: ReadonlySet<str
   try { raiz = raizDe(rootAlias); } catch { return false; }
   const m = load();
   const daMaquina = [...m].filter(([id, s]) => id !== raiz.id && s.code.hostKey === raiz.code.hostKey && s.code.port === raiz.code.port && s.code.hostname === raiz.code.hostname);
-  const mudancas = mudancasDeSuspensa(daMaquina.map(([id, s]) => ({ id, usuario: s.code.user, suspensa: s.suspensa === true })), suspensas);
+  const mudancas = mudancasDeSuspensa(daMaquina.map(([id, s]) => ({ id, usuario: s.code.user, suspensa: s.suspensaPor !== undefined })), suspensas);
   if (mudancas.length === 0) return false;
   for (const x of mudancas) {
     const s = m.get(x.id);
     if (s === undefined) continue;
-    if (x.suspensa) { s.suspensa = true; closeTunnel(supportAlias(s.code)); } else delete s.suspensa;
+    if (x.suspensa) { s.suspensaPor = raiz.id; closeTunnel(supportAlias(s.code)); } else delete s.suspensaPor;
     log(`[usuarios] ${rootAlias}: ${x.usuario} ${x.suspensa ? "está suspensa na máquina: sai da lista e ninguém tenta entrar nela" : "voltou (a conta deixou de estar suspensa)"}`);
   }
   save(m);
@@ -600,13 +600,22 @@ const VARREDURA_MS = 30 * 60_000;
 /**
  * Antes de entrar em cada pessoa, a varredura pergunta à raiz de cada máquina com boxes no seletor quais contas estão
  * suspensas (um SSH por máquina, como root). É por aqui que a box reativada volta sozinha à lista, sem o admin abrir a
- * aba Usuários. Raiz com o suporte desligado ou leitura que falhou: fica como estava.
+ * aba Usuários. Leitura que falhou: fica como estava.
  */
 async function conferirSuspensas(): Promise<void> {
   const m = load();
-  for (const id of new Set([...m.values()].map((s) => s.usuarioDe).filter((x): x is string => x !== undefined))) {
+  const ativa = (id: string): boolean => m.get(id)?.code.state === "on";
+  // Quem marcou não está mais aqui para desmarcar (raiz excluída ou com o suporte desligado): a marca cai e a box volta
+  // à lista, em vez de ficar escondida para sempre.
+  const orfas = [...m.values()].filter((s) => s.suspensaPor !== undefined && !ativa(s.suspensaPor));
+  if (orfas.length > 0) {
+    for (const s of orfas) { delete s.suspensaPor; log(`[suporte] varredura: ${supportAlias(s.code)} deixa de contar como suspensa (a raiz que disse isso saiu da lista ou desligou o suporte)`); }
+    save(m);
+  }
+  const raizes = new Set([...m.values()].flatMap((s) => [s.usuarioDe, s.suspensaPor]).filter((x): x is string => x !== undefined && ativa(x)));
+  for (const id of raizes) {
     const raiz = m.get(id);
-    if (raiz === undefined || raiz.code.state !== "on") continue;
+    if (raiz === undefined) continue;
     const alias = supportAlias(raiz.code);
     try {
       const lidas = lerSuspensas((await runSsh(alias, `${SUSPENSAS_SH}\n`, 30_000)).stdout);
