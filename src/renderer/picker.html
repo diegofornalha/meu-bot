@@ -42,7 +42,8 @@
   <label id="pk-busca" class="pk-busca"><span data-icone="search" aria-hidden="true"></span><input id="pk-filter" type="search" placeholder="Buscar…" autocomplete="off" /></label>
   <ul id="pk-list" class="list" role="listbox"></ul>
   <section id="pk-detail" class="detail" hidden>
-    <p id="pk-status" class="status"></p>
+    <!-- O estado da máquina selecionada: pronta, a grade dos fatos; aviso, erro e andamento, o texto por extenso. -->
+    <div id="pk-status" class="status" role="status"></div>
     <div id="pk-progresso" class="progresso" hidden></div>
     <div class="actions">
       <button type="button" id="pk-install" class="btn btn-ghost" hidden>Instalar backend</button>

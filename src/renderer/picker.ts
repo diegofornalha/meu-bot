@@ -2,13 +2,13 @@
 import type { ContaView, HostProbe, PickerApi, PickerInit, SshSyncResult, SupportPerson, PlanName } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
 import { el } from "./lib/dom.js";
-import { pintarIcones } from "./lib/icones.js";
+import { icone, pintarIcones, type NomeIcone } from "./lib/icones.js";
 import { montarMenuConta } from "./lib/conta-menu.js";
 import { resumoPlano } from "./lib/conta-resumo.js";
-import { ESTE_MAC_MAQUINA, maquinasParaAdotar, personSuffix } from "./lib/admin-view.js";
+import { ESTE_MAC_MAQUINA, maquinasParaAdotar, personMeta } from "./lib/admin-view.js";
 import { mountAdminPickerChrome } from "./admin/picker-chrome.js";
 import { ipcErrorText } from "./lib/ipc-error.js";
-import { describeProbe, enderecoLabel, hostLabel, setAliasWsl, setApelidoMaquina, setHostNicknames, type ProbeText } from "./lib/probe-text.js";
+import { describeProbe, enderecoLabel, hostLabel, setAliasWsl, setApelidoMaquina, setHostNicknames, type FatosDaMaquina, type ProbeKind, type ProbeText } from "./lib/probe-text.js";
 import { avisoChaveFaltando, ehWindows, textoDaPlataforma } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { pctDaInstalacao, rotuloDoProgresso, type OQueInstala } from "./lib/progresso-instalacao.js";
@@ -42,7 +42,7 @@ pagarBtn.addEventListener("click", () => {
 const detailEl = $<HTMLElement>("pk-detail");
 /** A segunda metade do detalhe ("Mais opções", Tailscale, renomear), abaixo da linha de ferramentas. */
 const manutencaoEl = $<HTMLElement>("pk-manutencao");
-const statusEl = $<HTMLParagraphElement>("pk-status");
+const statusEl = $<HTMLElement>("pk-status");
 const installBtn = $<HTMLButtonElement>("pk-install");
 const copiarErroBtn = $<HTMLButtonElement>("pk-copiar-erro");
 const reliefShortcutBtn = $<HTMLButtonElement>("pk-relief-shortcut");
@@ -96,7 +96,7 @@ const instaBtn = $<HTMLButtonElement>("pk-insta");
 /** O ✨ colado no Intro: aceso = modo instagramável ligado (aria-pressed). */
 const pintarInsta = (on: boolean): void => { instaBtn.classList.toggle("on", on); instaBtn.setAttribute("aria-pressed", String(on)); };
 
-interface Row { host: string; li: HTMLLIElement; badgeEl: HTMLSpanElement; shortcutBtn: HTMLButtonElement; relieveBtn: HTMLButtonElement }
+interface Row { host: string; li: HTMLLIElement; nomeEl: HTMLSpanElement; subEl: HTMLElement; badgeEl: HTMLSpanElement; shortcutBtn: HTMLButtonElement; relieveBtn: HTMLButtonElement }
 let shortcuts = new Map<string, string | null>();
 let reliefShortcuts = new Set<string>();
 /** Como o atalho aparece na mesa: "agente-box.app" no macOS; no Windows só o nome (o Explorador não mostra o ".lnk"). */
@@ -180,16 +180,24 @@ function showError(prefix: string, err: unknown): void {
 const accentOf = (host: string): string => hostAccent(personOf(host)?.machine ?? host);
 
 /**
- * Depois do nome, menor: o nome SSH quando há apelido (é por ele que se entra) e o endereço do ~/.ssh/config (IP ou
- * DNS, e o usuário se o alias não o diz). Duas máquinas com o mesmo apelido se distinguem pelo endereço.
+ * A sublinha de uma máquina, menor e em fonte fixa. No meu-bot: o nome SSH quando há apelido (é por ele que se entra) e
+ * o endereço do ~/.ssh/config (IP ou DNS, e o usuário se o alias não o diz); duas máquinas com o mesmo apelido se
+ * distinguem por ele. No admin: a máquina como a pessoa a chama, o endereço e a conta. "este Mac" não tem sublinha.
  */
-function pintarNomeSsh(host: string, nameEl: HTMLElement): void {
-  nameEl.querySelector(".ssh-nome")?.remove();
-  nameEl.querySelector(".endereco")?.remove();
-  if (personOf(host) !== undefined || host === "local") return;
-  const endereco = enderecoLabel(host, enderecos[host]);
-  if (endereco !== "") nameEl.firstChild?.after(el("span", "seen endereco", endereco));
-  if (rowLabel(host) !== host) nameEl.firstChild?.after(el("span", "seen ssh-nome", ` · ${host}`));
+function pintarSub(host: string): void {
+  const r = rows.get(host);
+  if (r === undefined) return;
+  const person = personOf(host);
+  const meta = person === undefined ? null : personMeta(person);
+  const partes = meta !== null ? meta.linha
+    : host === "local" ? []
+    : [...(rowLabel(host) !== host ? [host] : []), ...enderecoLabel(host, enderecos[host]).split(" · ").filter((x) => x.trim() !== "")];
+  const texto = partes.join(" · ");
+  r.subEl.replaceChildren(texto);
+  // Janela estreita: o "visto há" sai da direita da linha e vem para o fim da sublinha (picker.css).
+  if (meta !== null && meta.visto !== "") r.subEl.append(el("span", "visto-sub", ` · ${meta.visto}`));
+  r.subEl.title = texto;
+  r.subEl.hidden = texto === "";
 }
 
 function buildRows(): void {
@@ -200,13 +208,18 @@ function buildRows(): void {
     li.setAttribute("role", "option");
     const dot = el("span", "dot");
     dot.style.background = accentOf(host);
-    const name = el("span", "name", rowLabel(host));
-    pintarNomeSsh(host, name);
+    // Duas alturas: em cima o nome e o selo do plano; embaixo a sublinha.
+    const nomeEl = el("span", "name", rowLabel(host));
+    const topo = el("div", "row-top"); topo.append(nomeEl);
     const person = personOf(host);
-    { const plan = person?.plan ?? plans.get(host) ?? null; if (plan === "pro") name.append(el("span", "badge pro", "PRO")); }
-    if (person !== undefined) name.append(el("span", "seen", personSuffix(person)));
+    { const plan = person?.plan ?? plans.get(host) ?? null; if (plan === "pro") topo.append(el("span", "badge pro", "PRO")); }
+    const subEl = el("div", "row-sub");
+    const principal = el("div", "row-main"); principal.append(topo, subEl);
+    // À direita: "janela aberta" e, no admin, o "visto há" da pessoa.
     const badge = el("span", "badge open", "janela aberta");
     badge.hidden = !openHosts.has(host);
+    const lado = el("div", "row-lado"); lado.append(badge);
+    { const visto = person === undefined ? "" : personMeta(person).visto; if (visto !== "") lado.append(el("span", "visto", visto)); }
     // Só num computador do Grok Bot: aliviar agora (abre a janela de alívio e fecha o seletor).
     const relieveBtn = el("button", "relieve", "🧯");
     relieveBtn.type = "button";
@@ -217,12 +230,13 @@ function buildRows(): void {
     shortcutBtn.type = "button";
     shortcutBtn.hidden = !atalhosMesa;
     shortcutBtn.addEventListener("click", (ev) => { ev.stopPropagation(); void toggleShortcut(host, shortcutBtn); });
-    li.append(dot, name, badge, relieveBtn, shortcutBtn);
+    li.append(dot, principal, lado, relieveBtn, shortcutBtn);
     li.addEventListener("click", () => select(host));
     li.addEventListener("dblclick", () => { select(host); void open(); });
     li.style.setProperty("--i", String(rows.size)); // ordem, para a chegada escalonar as linhas
     listEl.appendChild(li);
-    rows.set(host, { host, li, badgeEl: badge, shortcutBtn, relieveBtn });
+    rows.set(host, { host, li, nomeEl, subEl, badgeEl: badge, shortcutBtn, relieveBtn });
+    pintarSub(host);
     paintShortcut(host);
     paintPod(host);
   }
@@ -240,7 +254,7 @@ function paintShortcut(host: string): void {
   if (btn === undefined) return;
   const has = shortcuts.has(host);
   const emoji = shortcuts.get(host) ?? null;
-  btn.textContent = has ? (emoji ?? "★") : "+";
+  btn.replaceChildren(has ? (emoji ?? "★") : icone("plus"));
   btn.classList.toggle("on", has);
   btn.setAttribute("aria-label", has ? "remover atalho da área de trabalho" : "criar atalho na área de trabalho");
   btn.title = has ? `Remover "${naMesa(host)}" da área de trabalho` : `Criar "${naMesa(host)}" na área de trabalho, que abre direto a janela de ${hostLabel(host)}`;
@@ -365,6 +379,33 @@ function paintState(host: string): void {
   if (host === selected) paintDetail();
 }
 
+/** O texto por extenso do cartão de estado, como a sondagem o escreveu (com o ✓/⚠/✗): é o que "Copiar erro" leva. */
+let textoDoStatus = "";
+const ICONE_DO_STATUS: Record<ProbeKind | "andamento", NomeIcone> = { ok: "check", warn: "triangle-alert", bad: "x", andamento: "loader-circle" };
+function iconeDoStatus(kind: ProbeKind | "andamento"): HTMLElement {
+  const ico = el("span", "status-ico"); ico.append(icone(ICONE_DO_STATUS[kind], 14));
+  return ico;
+}
+/** Cartão de estado com o texto por extenso: aviso, erro e andamento ("verificando…", "instalando…"). O sinal do começo do texto vira o ícone. */
+function pintarStatus(kind: ProbeKind | "andamento", texto: string, dica = ""): void {
+  textoDoStatus = texto;
+  statusEl.className = `status ${kind}`;
+  statusEl.title = dica;
+  statusEl.replaceChildren(iconeDoStatus(kind), el("p", "status-texto", texto.replace(/^[✓⚠✗]\s*/u, "")));
+}
+/** Cartão de estado de uma máquina pronta: quem e onde em cima, e a grade dos fatos (sistema, arquitetura, backend, modelos). */
+function pintarFatos(f: FatosDaMaquina, texto: string): void {
+  textoDoStatus = texto;
+  statusEl.className = "status ok fatos";
+  statusEl.title = "";
+  const topo = el("div", "status-topo"); topo.append(iconeDoStatus("ok"), el("strong", "status-quem", f.quem));
+  if (f.endereco !== null) topo.append(el("span", "status-end", f.endereco));
+  const grade = el("dl", "status-grade");
+  for (const i of f.itens) { const par = el("div"), dd = el("dd", i.ponto === true ? "ponto" : "", i.valor); par.append(el("dt", "", i.rotulo), dd); grade.append(par); }
+  if (f.modelos.length > 0) { const par = el("div"), dd = el("dd", "etqs"); dd.append(...f.modelos.map((m) => el("span", "etq", m))); par.append(el("dt", "", "Modelos"), dd); grade.append(par); }
+  statusEl.replaceChildren(topo, grade);
+}
+
 function paintDetail(): void {
   if (selected === null) { detailEl.hidden = true; manutencaoEl.hidden = true; openBtn.disabled = true; return; }
   detailEl.hidden = false; manutencaoEl.hidden = false;
@@ -392,19 +433,18 @@ function paintDetail(): void {
   }
   if (t === undefined) {
     copiarErroBtn.hidden = true;
-    statusEl.className = "status";
-    statusEl.textContent = `verificando ${hostLabel(selected)}…`;
+    pintarStatus("andamento", `verificando ${hostLabel(selected)}…`);
     openBtn.disabled = true;
     claudeLoginBtn.hidden = true;
     modoGratisBtn.hidden = true;
     return;
   }
-  statusEl.className = `status ${t.kind}`;
   // Vista simples: com tudo certo basta "pronto"; o detalhe técnico (sistema, versões, modelos) fica na dica. Aviso e
-  // erro continuam por extenso: é o texto que a pessoa copia para o suporte.
+  // erro continuam por extenso: é o texto que a pessoa copia para o suporte. Fora dela, a máquina pronta mostra a grade.
   const resumido = t.kind === "ok" && document.body.classList.contains("simples");
-  statusEl.textContent = resumido ? "✓ Pronto para abrir" : t.text;
-  statusEl.title = resumido ? t.text : "";
+  if (resumido) pintarStatus("ok", "Pronto para abrir", t.text);
+  else if (t.fatos !== undefined) pintarFatos(t.fatos, t.text);
+  else pintarStatus(t.kind, t.text);
   copiarErroBtn.hidden = t.kind !== "bad" || installing;
   copiarErroBtn.textContent = "Copiar erro";
   openBtn.disabled = !t.canOpen || installing;
@@ -425,7 +465,7 @@ copiarErroBtn.addEventListener("click", () => {
   if (selected === null) return;
   const versao = document.getElementById("pk-version")?.textContent ?? "";
   const registro = logEl.hidden ? "" : (logEl.textContent?.trim() ?? "");
-  const texto = [`meu-bot ${versao} · ${navigator.platform}`, `máquina: ${hostLabel(selected)}`, statusEl.textContent ?? "", ...(registro === "" ? [] : ["", "registro:", registro])].join("\n");
+  const texto = [`meu-bot ${versao} · ${navigator.platform}`, `máquina: ${hostLabel(selected)}`, results.get(selected)?.text ?? textoDoStatus, ...(registro === "" ? [] : ["", "registro:", registro])].join("\n");
   void navigator.clipboard.writeText(texto).then(() => { copiarErroBtn.textContent = "Copiado ✓"; }, () => { copiarErroBtn.textContent = "Não consegui copiar"; });
 });
 
@@ -438,6 +478,8 @@ function select(host: string | null): void {
   pintarProgresso();
 }
 
+/** A sondagem sem a grade: para quando o seletor troca o texto dela por outro (a grade diria uma coisa e o texto, outra). */
+function semFatos(t: ProbeText): ProbeText { const { fatos: _fatos, ...resto } = t; return resto; }
 /** Máquinas cuja porta a sondagem já ajustou sozinha nesta sessão (uma vez só: se não resolver, fica o botão). */
 const portaAdotada = new Set<string>();
 /** Hosts que a última sondagem não alcançou: "Excluir máquina" não perde tempo tentando limpar o WhatsApp lá. */
@@ -464,7 +506,7 @@ async function probe(host: string, force = false): Promise<void> {
     // sondagem procura; o "sem o backend do meu-bot" seria falso. Entrou por SSH: está tudo certo para o suporte.
     const t0 = describeProbe(p);
     const t = personOf(host)?.machine === ESTE_MAC_MAQUINA && p.reachable
-      ? { ...t0, kind: "ok" as const, text: `✓ este Mac · entra por SSH · ${p.claudeLoggedIn ? "Claude Code logado" : "Claude Code deslogado"} · o backend é o de cada app meu-bot (sobe quando o app abre)`, canOpen: true }
+      ? { ...semFatos(t0), kind: "ok" as const, text: `✓ este Mac · entra por SSH · ${p.claudeLoggedIn ? "Claude Code logado" : "Claude Code deslogado"} · o backend é o de cada app meu-bot (sobe quando o app abre)`, canOpen: true }
       : t0;
     // O backend desta conta está em outra porta (outra conta da máquina tem a do app): a sondagem leu a porta no
     // .env do próprio backend, então é a certa. Grava só para esta máquina e sonda de novo, sem pedir o clique.
@@ -480,8 +522,8 @@ async function probe(host: string, force = false): Promise<void> {
     if (p.reachable) { if (p.grokPod) pods.add(host); else pods.delete(host); paintPod(host); anotarTipo(host, p.user); }
     // Apelido gravado na máquina (o admin dá na aba Usuários): aparece no lugar do nome SSH, se este Mac não deu um seu.
     if (p.reachable && setApelidoMaquina(host, p.apelido)) {
-      const nameEl = rows.get(host)?.li.querySelector<HTMLElement>(".name") ?? null;
-      if (nameEl !== null && nameEl.firstChild?.nodeType === Node.TEXT_NODE) { nameEl.firstChild.textContent = rowLabel(host); pintarNomeSsh(host, nameEl); }
+      const r = rows.get(host);
+      if (r !== undefined) { r.nomeEl.textContent = rowLabel(host); pintarSub(host); }
     }
   } catch (err) {
     results.set(host, { kind: "bad", text: `✗ ${hostLabel(host)}: ${ipcErrorText(err)}`, install: null, canOpen: false });
@@ -511,8 +553,7 @@ async function prepararWsl(host: string): Promise<void> {
   installBtn.hidden = true;
   logEl.hidden = false;
   logEl.textContent = "";
-  statusEl.className = "status";
-  statusEl.textContent = "preparando este Windows… (na primeira vez baixa ~350 MB e leva alguns minutos)";
+  pintarStatus("andamento", "preparando este Windows… (na primeira vez baixa ~350 MB e leva alguns minutos)");
   openBtn.disabled = true;
   try {
     const r = await window.picker.wslPreparar();
@@ -548,14 +589,13 @@ async function install(): Promise<void> {
   installBtn.hidden = true;
   logEl.hidden = false;
   logEl.textContent = "";
-  statusEl.className = "status";
-  statusEl.textContent = what === "statusline" ? `instalando a status line em ${hostLabel(host)}…`
+  pintarStatus("andamento", what === "statusline" ? `instalando a status line em ${hostLabel(host)}…`
     : what === "transcricao" ? `ativando a transcrição de áudio em ${hostLabel(host)}… (na primeira vez baixa ~500 MB)`
     : what === "guarda" ? `ativando a guarda do WhatsApp em ${hostLabel(host)}… (plugin no OpenClaw; sem reiniciar)`
     : what === "claude" ? `instalando o Claude Code em ${hostLabel(host)}… (instalador oficial, em ~/.local/bin)`
     : what === "mac" ? "instalando o que falta neste Mac… (baixa da internet para a sua pasta; leva alguns minutos e não pede senha)"
     : what === "porta" ? `ajustando ${hostLabel(host)} para a porta ${port ?? "?"}…`
-    : `instalando o backend em ${hostLabel(host)}${port !== undefined ? ` na porta ${port}` : ""}… (pode levar alguns minutos)`;
+    : `instalando o backend em ${hostLabel(host)}${port !== undefined ? ` na porta ${port}` : ""}… (pode levar alguns minutos)`);
   openBtn.disabled = true;
   const failed = (why: string): void => { results.set(host, { kind: "bad", text: `✗ ${what === "porta" ? "ajuste da porta" : "instalação"} falhou: ${why}`, install: what, canOpen: statusLine, ...(port !== undefined ? { port } : {}) }); paintState(host); };
   try {
@@ -898,8 +938,7 @@ tailscaleBtn.addEventListener("click", () => {
   if (selected === null) return;
   const host = selected;
   tailscaleBtn.disabled = true;
-  statusEl.className = "status";
-  statusEl.textContent = `abri o link de verificação no navegador; esperando você aprovar para ${host} (até 4 min)…`;
+  pintarStatus("andamento", `abri o link de verificação no navegador; esperando você aprovar para ${host} (até 4 min)…`);
   void window.picker.approveTailscale(host).then(async (r) => {
     if (!r.ok) { results.set(host, { kind: "bad", text: `✗ ${host}: ${r.detail}`, install: null, canOpen: false }); paintState(host); return; }
     needsCheck.delete(host);
@@ -911,8 +950,7 @@ function note(kind: "ok" | "warn" | "bad", text: string): void { noteEl.hidden =
 
 async function runDisableCheck(host: string): Promise<void> {
   tailscaleBtn.disabled = true; tailscaleOffBtn.disabled = true;
-  statusEl.className = "status";
-  statusEl.textContent = "editando a política do tailnet pela API do Tailscale…";
+  pintarStatus("andamento", "editando a política do tailnet pela API do Tailscale…");
   try {
     const r = await window.picker.disableTailscaleCheck(host);
     if (!r.ok) { note("bad", `✗ ${r.detail}`); paintDetail(); return; }

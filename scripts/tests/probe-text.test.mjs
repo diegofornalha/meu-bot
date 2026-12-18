@@ -227,3 +227,27 @@ test("este Mac sem o Claude Code: o modo grátis abre a máquina ou é oferecido
   assert.equal(remota.gratis, undefined);
   assert.equal(remota.login, true);
 });
+
+
+test("fatos: a máquina pronta sai em campos para a grade do seletor; aviso e erro ficam só no texto", () => {
+  const pronta = describeProbe({ ...base, host: "agente", hostName: "203.0.113.7", user: "root", backendInstalled: true, backendListening: true, gateway: "hermes", models: ["claudecode", "agente"] });
+  assert.deepEqual(pronta.fatos, {
+    quem: "root@agente", endereco: "203.0.113.7",
+    itens: [{ rotulo: "Sistema", valor: "Debian 13" }, { rotulo: "Arquitetura", valor: "x86_64" }, { rotulo: "Hermes", valor: "backend instalado e ouvindo", ponto: true }],
+    modelos: ["claudecode", "agente"],
+  });
+  // O texto por extenso continua inteiro: é o que se copia e o que a vista simples põe na dica.
+  assert.match(pronta.text, /^✓ root@agente \(203\.0\.113\.7\) · Debian 13 · x86_64 · Hermes · backend instalado e ouvindo · modelos: claudecode, agente/);
+  // Sem agente de WhatsApp o rótulo é "Backend"; sem HostName próprio, sem endereço; pod do Grok Bot ganha o campo "Tipo".
+  const semAgente = describeProbe({ ...base, hostName: null, backendInstalled: true, backendListening: true, grokPod: true, os: null }).fatos;
+  assert.equal(semAgente.endereco, null);
+  assert.deepEqual(semAgente.itens, [{ rotulo: "Arquitetura", valor: "x86_64" }, { rotulo: "Tipo", valor: "computador do Grok Bot" }, { rotulo: "Backend", valor: "instalado e ouvindo", ponto: true }]);
+  assert.deepEqual(semAgente.modelos, []);
+  // "este Mac": Node, Claude Code e o backend, que sobe com a janela (ou já está no ar).
+  const mac = describeProbe({ ...base, host: "local", user: "ana", os: "macOS 26", arch: "arm64" }).fatos;
+  assert.equal(mac.quem, "ana@mac");
+  assert.deepEqual(mac.itens.map((i) => `${i.rotulo}: ${i.valor}`), ["Sistema: macOS 26", "Arquitetura: arm64", "Node: v24", "Claude Code: logado", "Backend: sobe com a janela"]);
+  assert.deepEqual(describeProbe({ ...base, host: "local", backendListening: true }).fatos.itens.at(-1), { rotulo: "Backend", valor: "no ar agora", ponto: true });
+  // O que não está pronto não tem grade: o cartão mostra o texto.
+  for (const p of [{ ...base, reachable: false, error: "timeout" }, { ...base, backendInstalled: true }, { ...base, backendInstalled: true, backendListening: true, claudeLoggedIn: false }, { ...base, host: "local", claudePath: null }]) assert.equal(describeProbe(p).fatos, undefined);
+});
