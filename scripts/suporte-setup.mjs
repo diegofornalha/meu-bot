@@ -89,7 +89,8 @@ if (!existsSync(backupId)) {
 const backupDestinatario = await age.identityToRecipient(readFileSync(backupId, "utf8").split("\n").find((l) => l.startsWith("AGE-SECRET-KEY-")).trim());
 // O app de cada admin: nome, se é super admin, o alias da caixa (o meu-bot-admin lê a caixa por aqui) e a pública de backup.
 mkdirSync(join(dir, "admins"), { recursive: true });
-for (const a of admins) writeFileSync(join(dir, "admins", `${a.nome}.json`), `${JSON.stringify({ admin: a.nome, superAdmin: a.super === true, backupDestinatario, inbox }, null, 2)}\n`);
+// Só o app do super admin leva a lista dos admins (nome + pública): é ele que autoriza cada um por box (aba Usuários, "Quem entra").
+for (const a of admins) writeFileSync(join(dir, "admins", `${a.nome}.json`), `${JSON.stringify({ admin: a.nome, superAdmin: a.super === true, backupDestinatario, inbox, ...(a.super === true ? { admins: admins.map((x) => ({ nome: x.nome, chave: x.chave })) } : {}) }, null, 2)}\n`);
 
 step(`auditoria: usuário "auditoria" e chaves em ${root_}`);
 const auditoria = readFileSync(join(root, "backend-colima", "meu-bot-auditoria"), "utf8");

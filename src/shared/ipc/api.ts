@@ -16,7 +16,7 @@ import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, Mod
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
 import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWhatsappInfo, NavWorkspaces } from "./navegador";
 import type { RecursoEvento, RecursoInfo } from "./recurso";
-import type { MotorNovoUsuario, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, SuporteMensagem, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
+import type { MotorNovoUsuario, AcessosVisao, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, SuporteMensagem, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
 import type { TypingChoice, WaMarkPatch, WhatsappAlvo, WhatsappArchive, WhatsappChat, WhatsappEvent, WhatsappGroupAgent, WhatsappGroupArchive, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappGroups, WhatsappMenuAction, WhatsappAgente, WhatsappReplyChoice, WhatsappStatus, WhatsappSugestaoPedido, WhatsappSugestoes, WhatsappThreadMessage, UazapiAcao, UazapiEntrada, UazapiInfo } from "./whatsapp";
 
 export interface MainEvents {
@@ -713,6 +713,17 @@ export interface MeuBotAdminApi {
   adminUsuarioNosSeletores(nome: string): Promise<{ alias: string; novo: boolean; aviso: string | null }>;
   /** Os usuários comuns com a chave deste Mac que faltam em algum seletor entram (ao abrir a aba). */
   adminUsuariosSincronizar(): Promise<{ entraram: string[]; chavePosta: string[]; falhas: { nome: string; motivo: string }[] }>;
+  /** Quem entra em cada conta da máquina (root incluído): as chaves SSH e de quem são. */
+  adminAcessos(): Promise<AcessosVisao>;
+  /** Só o super admin: autoriza um admin conhecido numa box (arquivo do root) e revoga (`conta` "*" = de tudo, root incluído). */
+  adminAcessoAutorizar(conta: string, nome: string): Promise<AcessosVisao>;
+  adminAcessoRevogar(conta: string, nome: string): Promise<AcessosVisao>;
+  /** Só o super admin: tira de uma conta uma chave que não é deste Mac nem do cliente, pela impressão digital. */
+  adminAcessoRemoverChave(conta: string, impressao: string): Promise<AcessosVisao>;
+  /** Só o super admin: dá nome de admin a uma chave que já está numa conta. */
+  adminAcessoReconhecer(conta: string, impressao: string, nome: string): Promise<AcessosVisao>;
+  /** Só o super admin: o código `MBS1.…` da box, para o admin autorizado colar em "Adicionar pessoa". */
+  adminAcessoCodigo(conta: string): Promise<{ codigo: string }>;
   /** O que ocupa espaço na pasta do usuário, e apagar um item escolhido (para baixar o limite). */
   adminUsuarioMaiores(nome: string): Promise<{ home: string | null; itens: { kb: number; pasta: boolean; caminho: string }[] }>;
   adminUsuarioApagarItem(nome: string, caminho: string): Promise<{ home: string | null; itens: { kb: number; pasta: boolean; caminho: string }[] }>;
