@@ -884,6 +884,35 @@ as boxes, com o mesmo comentário para todos, e nada dizia de quem era cada chav
   root não tem chave.
 - **Conferido na VM `meu` (Debian 13) em 18 dez:** uma chave descartável autorizada na box-4 entrou na box-4 e foi
   recusada na box-1, na box-c1 e no root; revogada, foi recusada na box-4. Senha desligada: `Permission denied (publickey)`.
-- **Falta (fase 2):** um vigia do root que registre cada entrada de admin pelo journal do sshd (o nome vindo da
-  chave, não do que o app declara), avise de chave desconhecida numa box e tire a chave de admin plantada fora do
-  arquivo do root. Hoje o nome na auditoria ainda é o que o app do admin diz.
+- **Vigia de acessos (fase 2, 18 dez):** item do "Preparar máquina" (`acessos-vigia`, entra no "Aplicar o que
+  falta"). É um programa do root (`VIGIA_PY`, em `src/main/admin/acessos-vigia-core.ts`; vai embutido no app, não é
+  componente do backend) em `/opt/meu-bot-acessos-vigia`, com o `auditoria.py` ao lado, rodado a cada 5 minutos pelo
+  timer `meu-bot-acessos-vigia` (estado em `/var/lib/meu-bot-acessos-vigia`). Ele grava no registro de auditoria do
+  root, como `sistema · vigia de acessos`:
+  - `acesso.entrou`: lido do journal do sshd (`Accepted publickey … SHA256:…`). O nome vem da linha da chave nos
+    arquivos do root (`/root/.ssh/authorized_keys` e `/etc/ssh/meu-bot-admin/<conta>`), nunca do que o app de quem
+    entrou declara. Conta toda entrada como root, a do admin na box em que o root o autorizou e a de uma chave da
+    própria conta que não é do cliente nem de entrega ("chave não autorizada", ou "admin Fulano (sem autorização do
+    root)" quando a chave é de um admin autorizado em outra box). Uma linha por chave, conta e IP a cada sessão
+    (entradas com menos de 1 h entre si são a mesma). Chave do root entrando numa box não conta.
+  - `acesso.chave-desconhecida`: chave no `authorized_keys` de uma conta que não é do cliente, de entrega nem do
+    root. Só avisa, uma vez por chave (o dono da conta pode ter posto); quem tira é o super admin, no cartão
+    "Quem entra".
+  - `acesso.chave-plantada`: a chave de um admin autorizado numa conta apareceu também no `authorized_keys` dela
+    (a cópia que sobreviveria à revogação). O vigia tira a cópia e guarda o arquivo de antes ao lado
+    (`authorized_keys.antes-<data>`). É a única coisa que ele muda na máquina, e faz isso num processo filho
+    que larga o root e vira a conta: só arquivo regular, sem seguir link, com troca atômica. Se não conseguir,
+    avisa como chave desconhecida em vez de insistir.
+  Linha que o `auditoria.py` não conseguiu gravar (disco cheio) fica na fila do estado, com a hora em que aconteceu,
+  e é tentada de novo a cada rodada; o instalador devolve erro quando o vigia roda e não consegue gravar.
+  As linhas chegam à central quando o super admin abre a janela do root (a entrega de sempre). `python3
+  /opt/meu-bot-acessos-vigia/acessos-vigia.py --simular` mostra o que ele gravaria, sem escrever nada. Para tirar:
+  `systemctl disable --now meu-bot-acessos-vigia.timer` e apagar as duas pastas e as duas unidades. Programa novo
+  sobe `VIGIA_VERSAO` (e o `VERSAO` de dentro dele): a máquina com versão menor volta a aparecer como "falta".
+- **Limites do vigia:** quem tem o root pode parar o timer ou apagar linhas do registro da máquina (a cópia central
+  acusa o que sumiu, mas só do que já foi entregue); ele não diz de quem é uma chave desconhecida; e não tira chave
+  de admin que o root nunca autorizou em lugar nenhum (para a máquina ela é só uma chave desconhecida).
+- **Conferido na VM `meu` em 18 dez:** instalado pelo script do passo (`VIGIA=ok v1`, timer ativo); a primeira rodada
+  gravou as entradas como root da última hora; uma chave descartável autorizada numa box entrou e virou
+  `acesso.entrou` com o nome do arquivo do root; a cópia dela posta no `authorized_keys` da box saiu na rodada
+  seguinte (`acesso.chave-plantada`) e a entrada pelo arquivo do root continuou valendo.

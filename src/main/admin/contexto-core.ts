@@ -5,7 +5,7 @@
  * regra do Navegador: regravado inteiro a cada aplicação, nunca toca no resto do arquivo. Puro: só texto e script.
  */
 
-export const CONTEXTO_VERSAO = 2;
+export const CONTEXTO_VERSAO = 3;
 export const CONTEXTO_START = `<!-- meu-bot:maquina v${CONTEXTO_VERSAO} inicio -->`;
 export const CONTEXTO_END = `<!-- meu-bot:maquina v${CONTEXTO_VERSAO} fim -->`;
 
@@ -19,6 +19,7 @@ export const CONTEXTO_MD = [
   "- **/opt/hermes, /opt/openclaw, /opt/transcriber:** Hermes, OpenClaw e o transcritor de áudio para todos (dono root, só leitura para os outros); atalhos em `/usr/local/bin/{hermes,openclaw,gh}`.",
   "- **Memória e disco:** `/swapfile` de 8 GB com `/etc/sysctl.d/90-meu-bot-swap.conf`; `usrquota` no `/`; `user.slice` com `MemoryMax` (reserva para o sistema) e `MemorySwapMax`/`MemoryLow`/`CPUWeight` por box.",
   "- **Rede:** `/etc/systemd/resolved.conf.d/meu-bot-sem-llmnr.conf` (LLMNR desligado de propósito; o resolvedor não responde na porta 5355).",
+  "- **Acessos por SSH:** `/etc/ssh/sshd_config.d/01-meu-bot.conf` (SSH só por chave, sem senha) e `01-meu-bot-admin-chaves.conf` (o sshd também lê `/etc/ssh/meu-bot-admin/<conta>`, onde o root autoriza cada admin numa box). O vigia de acessos fica em `/opt/meu-bot-acessos-vigia`, com o timer `meu-bot-acessos-vigia` e o estado em `/var/lib/meu-bot-acessos-vigia`: lê o journal do sshd, registra na auditoria do root quem entrou e tira de uma conta a cópia da chave de um admin que o root já autorizou nela. Não desligue nem apague.",
   "- **Gateway do OpenClaw por conta:** `systemd --user openclaw-gateway.service`, drop-in `openclaw-gateway.service.d/meu-bot-leve.conf` (heap do Node limitada) e `plugins.allow` enxuto; o plugin `meu-bot-guarda` e o timer `meu-bot-vigia-gateway` são do meu-bot.",
   "- **Pacotes:** jq, ffmpeg, xvfb, x11-utils, openbox, x11vnc, novnc, python3-websockify, xdotool, scrot (a tela do bot), opcionalmente chromium; nginx e cloudflared (Link Público Global) e o serviço do Claude Code Global, quando ligados.",
   "- **Docker**, quando presente, é do provedor ou de testes do admin; os containers não são do meu-bot.",
