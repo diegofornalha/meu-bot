@@ -30,9 +30,7 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  * mensagem diz o que decidir. `addon` = item que existe só no ambiente `so` (do catálogo `catalogo`; sem ele, o dos
  * add-ons); `chave` = var preenchida só no ambiente `so` (no outro, vazia). Cada uma só vale na forma descrita: outra diferença na mesma chave reprova.
  */
-const TEMPORARIAS_DO_REPO = [
-  { addon: "meu-bot-modelo-avancado", so: "staging", ate: "2027-01-31", motivo: "o adicional do modelo mais avançado está na compra de teste no staging; o produto de produção ainda não foi criado, e pôr o item no catálogo de produção tira o modelo do topo de quem não contratou", decidir: "ponha o add-on em [vars] com o produto de produção (é o lançamento), tire-o do staging, ou renove a validade aqui com o motivo" },
-];
+const TEMPORARIAS_DO_REPO = [];
 
 const OUTRO = { staging: "producao", producao: "staging" };
 const vencida = (t, hoje) => hoje > t.ate;
