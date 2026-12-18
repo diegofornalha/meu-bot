@@ -242,3 +242,11 @@ test("healthLines: status line do meu-bot, de outra origem (a global de um Mac) 
   assert.deepEqual(linha({ statusLine: true, statusLineAlheia: true }), { text: "status line instalada", ok: true });
 });
 
+
+test("notaDasSuspensas: diz quantas e quais boxes suspensas ficaram fora da lista; arquivada e suporte desligado não contam", async () => {
+  const { notaDasSuspensas } = await import("../../dist/renderer/lib/admin-view.js");
+  const p = (name, suspensa, extra = {}) => ({ name, suspensa, archived: false, on: true, ...extra });
+  assert.equal(notaDasSuspensas([p("box-1", false), p("box-2", false)]), null);
+  assert.equal(notaDasSuspensas([p("box-1", false), p("box-3", true)]), "1 box suspensa na máquina, fora da lista: box-3. Volta sozinha quando for reativada.");
+  assert.equal(notaDasSuspensas([p("box-3", true), p("box-5", true), p("box-6", true, { archived: true }), p("box-7", true, { on: false })]), "2 boxes suspensas na máquina, fora da lista: box-3, box-5. Voltam sozinhas quando forem reativadas.");
+});

@@ -438,3 +438,52 @@ test("apagar: uma segunda rodada só quando o userdel ainda viu sessão do usuá
   assert.equal(sessaoAindaAberta("ERRO=box-1 tem sudo: tire o sudo antes de apagar\n"), false);
   assert.equal(sessaoAindaAberta("ERRO=não existe o usuário box-1\n"), false);
 });
+
+test("usuários: conta suspensa (expirada no shadow) vem em linha própria (S), rodando o script de verdade", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const fs = await import("node:fs"); const os = await import("node:os"); const path = await import("node:path");
+  const c = createRequire(import.meta.url)("../../dist/main/admin/usuarios-core.js");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "suspensa-"));
+  const casa = (n) => { const h = path.join(dir, n); fs.mkdirSync(path.join(h, ".local/share/meu-bot/backend"), { recursive: true }); for (const [f, t] of [[".env", "X=1\n"], ["server.js", ""], ["VERSION", "1.0.0\n"]]) fs.writeFileSync(path.join(h, ".local/share/meu-bot/backend", f), t); return h; };
+  const passwd = path.join(dir, "passwd"); const shadow = path.join(dir, "shadow");
+  fs.writeFileSync(passwd, ["box-a", "box-b", "box-c", "box-d"].map((n, i) => `${n}:x:${1001 + i}:${1001 + i}::${casa(n)}:/bin/bash`).join("\n") + "\n");
+  // box-a: suspensa pelo provisionador (usermod --expiredate 1); box-b: validade no futuro; box-c: sem validade; box-d: 0, que o shadow(5) não trata como vencida.
+  const futuro = Math.floor(Date.now() / 86_400_000) + 30;
+  fs.writeFileSync(shadow, `root:*:19000:0:99999:7:::\nbox-a:!:19000:0:99999:7::1:\nbox-b:!:19000:0:99999:7::${futuro}:\nbox-c:!:19000:0:99999:7:::\nbox-d:!:19000:0:99999:7::0:\n`);
+  const sh = c.LISTAR_SH.replace('[ "$(id -u)" = 0 ]', "true").replaceAll("/etc/passwd", passwd).replaceAll("/etc/shadow", shadow);
+  const out = execFileSync("bash", ["-s"], { input: sh, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] });
+  assert.match(out, /^S\tbox-a$/m); assert.match(out, /^SUSPENSAS=ok$/m);
+  const r = c.lerUsuarios(out);
+  assert.deepEqual(r.usuarios.map((u) => [u.nome, u.suspensa]), [["box-a", true], ["box-b", false], ["box-c", false], ["box-d", false]]);
+  // O "Atualizar todas" e a sincronização dos seletores entram pela conta: a suspensa fica de fora dos dois, e é citada à parte.
+  assert.deepEqual(c.boxesDesatualizadas(r.usuarios, "2.0.0"), ["box-b", "box-c", "box-d"]);
+  assert.deepEqual(c.suspensasDesatualizadas(r.usuarios, "2.0.0"), ["box-a"]);
+  assert.deepEqual(c.suspensasDesatualizadas(r.usuarios, "1.0.0"), [], "suspensa em dia não é citada");
+  assert.deepEqual(c.candidatosAoSeletor(r.usuarios).map((u) => u.nome), ["box-b", "box-c", "box-d"]);
+  // O mesmo trecho sozinho (a varredura do admin): shadow ilegível não diz "ninguém suspenso", diz que não leu.
+  const so = (arquivo) => execFileSync("bash", ["-s"], { input: c.SUSPENSAS_SH.replaceAll("/etc/shadow", arquivo), encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] });
+  assert.deepEqual([...c.lerSuspensas(so(shadow))], ["box-a"]);
+  assert.equal(c.lerSuspensas(so(path.join(dir, "nao-existe"))), null);
+});
+
+test("usuários: leitura sem a marca SUSPENSAS=ok não suspende ninguém, e nome fora do formato não entra", () => {
+  const c = createRequire(import.meta.url)("../../dist/main/admin/usuarios-core.js");
+  const u = (n, uid) => `U\t${n}\t${uid}\t/home/${n}\t/bin/bash\t0\t1\t1\t\t\t0\tinfinity\tinfinity\t`;
+  const semMarca = c.lerUsuarios(`ROOT\nS\tbox-1\n${u("box-1", 1000)}\n`);
+  assert.deepEqual(semMarca.usuarios.map((x) => x.suspensa), [false], "máquina antiga ou awk que falhou: sem a marca, nada");
+  // E quem chama precisa distinguir "não li" de "ninguém suspenso": com null, a marca das pessoas no seletor não é desfeita.
+  assert.equal(semMarca.suspensas, null);
+  const comMarca = c.lerUsuarios(`ROOT\nS\tbox-1\nSUSPENSAS=ok\n${u("box-1", 1000)}\n${u("box-2", 1001)}\n`);
+  assert.deepEqual(comMarca.usuarios.map((x) => x.suspensa), [true, false]);
+  assert.deepEqual([...comMarca.suspensas], ["box-1"]);
+  assert.deepEqual([...c.lerUsuarios(`ROOT\nSUSPENSAS=ok\n${u("box-1", 1000)}\n`).suspensas], [], "leitura inteira sem ninguém suspenso: conjunto vazio, não null");
+  assert.deepEqual([...c.lerSuspensas("S\tNome Ruim\nS\tbox-1\textra\nS\tbox-2\nSUSPENSAS=ok\n")], ["box-2"]);
+  assert.equal(c.lerSuspensas("S\tbox-1\n"), null);
+});
+
+test("usuários: mudancasDeSuspensa devolve só quem trocou de estado (a suspensa nova e a que voltou)", () => {
+  const { mudancasDeSuspensa } = createRequire(import.meta.url)("../../dist/main/admin/usuarios-core.js");
+  const pessoas = [{ id: "a", usuario: "box-1", suspensa: false }, { id: "b", usuario: "box-2", suspensa: true }, { id: "c", usuario: "box-3", suspensa: false }, { id: "d", usuario: "box-4", suspensa: true }];
+  assert.deepEqual(mudancasDeSuspensa(pessoas, new Set(["box-1", "box-2"])), [{ id: "a", usuario: "box-1", suspensa: true }, { id: "d", usuario: "box-4", suspensa: false }]);
+  assert.deepEqual(mudancasDeSuspensa(pessoas, new Set(["box-2", "box-4"])), []);
+});

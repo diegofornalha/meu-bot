@@ -51,6 +51,20 @@ export const HERMES_ESTADO_SH = `if grep -q meu-bot-hermes-global /usr/local/bin
 export const TRANSCRITOR_ESTADO_SH = `if grep -q meu-bot-transcritor /opt/transcriber/bin/transcrever 2>/dev/null && [ -x /opt/transcriber/bin/transcrever-texto ]; then echo TRANSCRITOR=1; else echo TRANSCRITOR=0; fi`;
 /** `OPENCLAW=global|root|nenhum`: o de todos (/usr/local/bin/openclaw nosso + /opt/openclaw), só o do root (qualquer outro no PATH do root), ou nenhum. */
 export const OPENCLAW_ESTADO_SH = `if grep -q meu-bot-openclaw-global /usr/local/bin/openclaw 2>/dev/null && [ -f /opt/openclaw/lib/node_modules/openclaw/dist/index.js ]; then echo OPENCLAW=global; elif command -v openclaw >/dev/null 2>&1 || [ -x /root/.local/bin/openclaw ]; then echo OPENCLAW=root; else echo OPENCLAW=nenhum; fi`;
+/**
+ * Uma linha `S\t<nome>` por conta expirada (campo 8 do /etc/shadow no passado): é assim que o provisionador suspende
+ * uma box (`usermod --expiredate 1`), e o sshd a recusa até com a chave certa. Só o root lê o shadow. O 0 fica de fora
+ * (o shadow(5) o trata como "sem validade"). Termina com `SUSPENSAS=ok`: sem essa linha a leitura não vale (ninguém é
+ * dado por reativado porque o comando falhou).
+ */
+export const SUSPENSAS_SH = `awk -F: -v h="$(( $(date +%s) / 86400 ))" '$8 ~ /^[0-9]+$/ && $8+0 > 0 && $8+0 <= h+0 {print "S\\t"$1}' /etc/shadow 2>/dev/null && echo SUSPENSAS=ok || true`;
+/** As contas suspensas que o SUSPENSAS_SH listou; null = a leitura não chegou ao fim (não é root, shadow ilegível, ssh caiu). */
+export function lerSuspensas(out: string): Set<string> | null {
+  if (!/^SUSPENSAS=ok$/m.test(out)) return null;
+  const s = new Set<string>();
+  for (const l of out.split("\n")) { const c = l.split("\t"); if (c[0] === "S" && c.length === 2 && NOME_USUARIO_RE.test(c[1] ?? "")) s.add(c[1]!); }
+  return s;
+}
 export const LISTAR_SH = `[ "$(id -u)" = 0 ] || { echo "NAOROOT"; exit 0; }
 echo ROOT
 echo "DISCO=$(df -k --output=size / 2>/dev/null | tail -1 | tr -d ' ')"
@@ -62,6 +76,7 @@ echo "CPUS=$(nproc 2>/dev/null)"
 US=/sys/fs/cgroup/user.slice; [ -f "$US/memory.max" ] && echo "USERSLICE=$(cat $US/memory.max 2>/dev/null) $(cat $US/memory.current 2>/dev/null) $(awk '$1=="anon"{print $2}' $US/memory.stat 2>/dev/null) $(cat $US/memory.low 2>/dev/null)"
 ${HERMES_ESTADO_SH}
 ${OPENCLAW_ESTADO_SH}
+${SUSPENSAS_SH}
 awk -F: '$3>=1000 && $3<60000 && $7 !~ /(nologin|false)$/ {split($5, g, ","); ap = (substr(g[1], 1, 8) == "meu-bot=") ? substr(g[1], 9) : ""; print $1"\\t"$3"\\t"$6"\\t"$7"\\t"ap}' /etc/passwd | while IFS="$(printf '\\t')" read -r n u h s ap; do
   g=" $(id -nG "$n" 2>/dev/null) "; case "$g" in *" sudo "*|*" wheel "*|*" admin "*) su=1 ;; *) su=0 ;; esac
   [ -d "$h/.local/share/meu-bot" ] && mb=1 || mb=0
@@ -101,7 +116,7 @@ export function lerBox(c: readonly (string | undefined)[]): PressaoBox | null {
     cpuPeriodos: b(c[10]), cpuEstrangulados: b(c[11]), cpuEstranguladoUsec: b(c[12]),
   };
 }
-export type ListaUsuarios = { root: boolean; discoKb: number | null; cota: boolean; ram: { totalKb: number; usoKb: number; rootKb: number; swapKb: number; swapUsoKb: number } | null; userSlice: { maxKb: number | null; usoKb: number; anonKb: number; lowKb: number } | null; cpus: number | null; hermes: HermesNaMaquina | null; openclaw: OpenclawNaMaquina | null; usuarios: UsuarioMaquina[] };
+export type ListaUsuarios = { root: boolean; discoKb: number | null; cota: boolean; ram: { totalKb: number; usoKb: number; rootKb: number; swapKb: number; swapUsoKb: number } | null; userSlice: { maxKb: number | null; usoKb: number; anonKb: number; lowKb: number } | null; cpus: number | null; hermes: HermesNaMaquina | null; openclaw: OpenclawNaMaquina | null; usuarios: UsuarioMaquina[]; /** As contas suspensas que a máquina listou; null = essa parte da leitura não chegou ao fim (não vale para desmarcar ninguém). */ suspensas: Set<string> | null };
 export function lerUsuarios(out: string): ListaUsuarios {
   const root = /^ROOT$/m.test(out);
   const discoKb = kb(/^DISCO=(\d+)$/m.exec(out)?.[1]);
@@ -119,6 +134,9 @@ export function lerUsuarios(out: string): ListaUsuarios {
     const c = l.split("\t");
     if (c[0] === "B" && NOME_USUARIO_RE.test(c[1] ?? "")) backends.set(c[1]!, /^\d+(\.\d+)*$/.test(c[2] ?? "") ? c[2]! : null);
   }
+  // Linha própria também para a conta suspensa (`S\t<nome>`), pelo mesmo motivo. Leitura que não chegou ao fim (null):
+  // a tela não mostra o selo, mas quem chama não pode tomar isso por "ninguém suspenso" (`suspensas` vai junto).
+  const suspensas = lerSuspensas(out);
   const usuarios: UsuarioMaquina[] = [];
   for (const l of out.split("\n")) {
     const c = l.split("\t");
@@ -133,22 +151,29 @@ export function lerUsuarios(out: string): ListaUsuarios {
       swapMaxMb: ramMaxDe(c[17]), lowMb: c[18] === undefined || c[18] === "" || c[18] === "0" ? null : ramMaxDe(c[18]), cpuWeight: kb(c[19]),
       box, pressao: pressaoDe(box, ramMaxMb),
       apelido: (c[13] ?? "").trim(), ligado: c[14] !== "0", pronto: c[15] === "1",
-      backendInstalado: backends.has(c[1]!), backendVersao: backends.get(c[1]!) ?? null,
+      backendInstalado: backends.has(c[1]!), backendVersao: backends.get(c[1]!) ?? null, suspensa: suspensas?.has(c[1]!) ?? false,
     });
   }
   const hm = /^HERMES=(global|sem-transcritor|root|nenhum)$/m.exec(out)?.[1];
   const hermes = hm === "global" || hm === "sem-transcritor" || hm === "root" || hm === "nenhum" ? hm : null;
   const oc = /^OPENCLAW=(global|root|nenhum)$/m.exec(out)?.[1];
   const openclaw = oc === "global" || oc === "root" || oc === "nenhum" ? oc : null;
-  return { root, discoKb, cota, ram, userSlice, cpus, hermes, openclaw, usuarios: usuarios.sort((a, b) => a.uid - b.uid) };
+  return { root, discoKb, cota, ram, userSlice, cpus, hermes, openclaw, usuarios: usuarios.sort((a, b) => a.uid - b.uid), suspensas };
 }
 
 /**
  * Boxes cujo backend do meu-bot está atrás do que este app traz (`deveAtualizar`: só sobe, nunca desce; sem versão
  * gravada conta como antigo). Sem backend, com sudo ou protegidas ficam de fora. `doApp` null (app sem VERSION) = nenhuma.
+ * A suspensa também fica de fora: a atualização entra pela conta dela, e o sshd recusa conta expirada; cada tentativa
+ * conta como falha de login do IP do admin, e a máquina passa a derrubar as conexões boas dele.
  */
+const backendDesatualizado = (u: UsuarioMaquina, doApp: string | null): boolean => u.backendInstalado && !u.sudo && !RESERVADOS.has(u.nome) && !PROTEGIDOS.has(u.nome) && deveAtualizar(u.backendVersao, doApp);
 export function boxesDesatualizadas(usuarios: readonly UsuarioMaquina[], doApp: string | null): string[] {
-  return usuarios.filter((u) => u.backendInstalado && !u.sudo && !RESERVADOS.has(u.nome) && !PROTEGIDOS.has(u.nome) && deveAtualizar(u.backendVersao, doApp)).map((u) => u.nome);
+  return usuarios.filter((u) => !u.suspensa && backendDesatualizado(u, doApp)).map((u) => u.nome);
+}
+/** As suspensas com o backend atrás: o "Atualizar todas" não entra nelas, só diz que ficaram para quando voltarem. */
+export function suspensasDesatualizadas(usuarios: readonly UsuarioMaquina[], doApp: string | null): string[] {
+  return usuarios.filter((u) => u.suspensa && backendDesatualizado(u, doApp)).map((u) => u.nome);
 }
 
 /** O que aconteceu desde a leitura anterior, dentro da janela: é isso que pinta a box, não o acumulado. */
@@ -763,7 +788,15 @@ echo "$ACAO=$N"`;
  * quem põe é a sincronização, como root, antes de entrar.
  */
 export const podeIrAoSeletor = (u: UsuarioMaquina): boolean => !u.sudo && !RESERVADOS.has(u.nome) && !PROTEGIDOS.has(u.nome);
-export const candidatosAoSeletor = (usuarios: UsuarioMaquina[]): UsuarioMaquina[] => usuarios.filter(podeIrAoSeletor);
+/**
+ * O que muda nas pessoas de uma máquina no seletor do admin quando a raiz diz quem está suspenso: só quem trocou de
+ * estado (a suspensa nova e a que voltou). Quem a raiz não cita está ativo.
+ */
+export function mudancasDeSuspensa(pessoas: readonly { id: string; usuario: string; suspensa: boolean }[], suspensas: ReadonlySet<string>): { id: string; usuario: string; suspensa: boolean }[] {
+  return pessoas.filter((p) => p.suspensa !== suspensas.has(p.usuario)).map((p) => ({ id: p.id, usuario: p.usuario, suspensa: !p.suspensa }));
+}
+/** Quem a sincronização põe nos seletores sozinha. A suspensa não: entrar no seletor do admin exige entrar na conta, e o sshd a recusa. */
+export const candidatosAoSeletor = (usuarios: UsuarioMaquina[]): UsuarioMaquina[] => usuarios.filter((u) => podeIrAoSeletor(u) && !u.suspensa);
 
 /**
  * Tira do ~/.ssh/config só o bloco que o admin escreveu para `alias` (`blocoSshUsuario`): o comentário-marca, a linha

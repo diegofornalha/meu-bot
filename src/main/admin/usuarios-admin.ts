@@ -9,13 +9,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { MotorNovoUsuario, UsuariosVisao } from "../../shared/ipc";
-import { RECURSOS_PADRAO, pressaoDe, recentesDe, type MarcaBox, conferirMinimo, pctMinimo, motivoSsh, PREFIXO_USUARIO, boxesDesatualizadas, capacidadeDe, governancaDe, isolamentoTodosSh, reservaDe, reservaHostSh, nomeParaCriar, motorDe, openclawSemearSh, usuarioComChavesSh, lingerSh, aliasDoUsuario, blocoSshUsuario, candidatosAoSeletor, podeIrAoSeletor, configTemHost, removerBlocoUsuario, apelidoSh, apelidoValido, swapLigarSh, recursosSh, apagarItemSh, caminhoDentro, lerMaiores, maioresSh, apagarSh, sessaoAindaAberta, hermesGlobalSh, openclawGlobalSh, transcritorSh, COTA_LIGAR_SH, limiteKbDe, limiteSh, LISTAR_SH, lerUsuarios, NOME_USUARIO_RE, PROTEGIDOS, RESERVADOS, whatsappAlvoSh } from "./usuarios-core";
+import { RECURSOS_PADRAO, pressaoDe, recentesDe, type MarcaBox, conferirMinimo, pctMinimo, motivoSsh, PREFIXO_USUARIO, boxesDesatualizadas, suspensasDesatualizadas, capacidadeDe, governancaDe, isolamentoTodosSh, reservaDe, reservaHostSh, nomeParaCriar, motorDe, openclawSemearSh, usuarioComChavesSh, lingerSh, aliasDoUsuario, blocoSshUsuario, candidatosAoSeletor, podeIrAoSeletor, configTemHost, removerBlocoUsuario, apelidoSh, apelidoValido, swapLigarSh, recursosSh, apagarItemSh, caminhoDentro, lerMaiores, maioresSh, apagarSh, sessaoAindaAberta, hermesGlobalSh, openclawGlobalSh, transcritorSh, COTA_LIGAR_SH, limiteKbDe, limiteSh, LISTAR_SH, lerUsuarios, NOME_USUARIO_RE, PROTEGIDOS, RESERVADOS, whatsappAlvoSh } from "./usuarios-core";
 import { runSsh } from "../whatsapp/whatsapp";
 import { registrar } from "../auditoria/auditoria";
 import { log } from "../maquina/backend";
 import { adminKeyComment } from "../suporte/support-code";
 import { impressaoDe } from "./acessos-core";
-import { adminName, adicionarUsuario, apelidoDoUsuarioNoSeletor, esquecerUsuario, fecharConexaoDoUsuario, pessoasPorMaquina, usuariosNoSeletor } from "./support-admin";
+import { adminName, adicionarUsuario, apelidoDoUsuarioNoSeletor, esquecerUsuario, fecharConexaoDoUsuario, pessoasPorMaquina, suspensasNoSeletor, usuariosNoSeletor } from "./support-admin";
 import { closeTunnel } from "../maquina/tunnel";
 import { refreshPickerIfOpen, resondarNoSeletor } from "../maquina/picker";
 import { bundledBackendVersion, fusoDesteMac, installBackend, installClaudeCode, installStatusLine, pausaPluginFonte, probeHost } from "../maquina/hostProbe";
@@ -82,6 +82,9 @@ export async function usuariosDaMaquina(host: string): Promise<UsuariosVisao> {
   }
   // O apelido da máquina é a fonte: o seletor do admin acompanha (inclusive os dados antes desta versão).
   for (const u of l.usuarios) if (u.apelido !== "") apelidoDoUsuarioNoSeletor(host, u.nome, u.apelido);
+  // A raiz também é a fonte de quem está suspenso: a box suspensa sai do seletor do admin (e volta quando for reativada).
+  // Só com a leitura inteira: sem a marca SUSPENSAS=ok, "ninguém suspenso" seria desmarcar todas porque o comando falhou.
+  if (l.suspensas !== null && suspensasNoSeletor(host, l.suspensas)) refreshPickerIfOpen();
   return { usuarios: l.usuarios, hostname: a?.hostname ?? null, port: a?.port ?? null, chave: a?.arquivo ?? null, discoKb: l.discoKb, cota: l.cota, hermes: l.hermes, openclaw: l.openclaw, ram: l.ram, userSlice: l.userSlice, cpus: l.cpus, capacidade, governanca: governancaDe(l), backendDoApp: bundledBackendVersion(), pctMinimo: l.discoKb === null ? null : pctMinimo(l.discoKb) };
 }
 
@@ -128,6 +131,7 @@ export async function atualizarBackends(host: string, onLine?: (line: string) =>
       void registrar(host, "backend.instalar", nome, `${want}, porta ${porta}`);
       feito("atualizada", `${probe.backendVersion ?? "sem versão"} → ${want}`);
     }
+    for (const nome of suspensasDesatualizadas(v.usuarios, want)) { atualizacao.push({ nome, estado: "pulada", motivo: "conta suspensa: fica para quando for reativada" }); onLine?.(`· ${nome}: conta suspensa, fica para quando for reativada`); }
     return { ...await usuariosDaMaquina(host), atualizacao };
   } finally {
     atualizandoEm.delete(host);
@@ -519,6 +523,7 @@ export async function nosSeletores(host: string, nome: unknown): Promise<{ alias
   const u = v.usuarios.find((x) => x.nome === n);
   if (u === undefined) throw new Error(`não existe o usuário ${n}`);
   if (!podeIrAoSeletor(u)) throw new Error(`${n} tem sudo ou é do sistema: não entra no seletor por aqui`);
+  if (u.suspensa) throw new Error(`${n} está suspensa na máquina (conta expirada): o SSH a recusa até com a chave certa; ela entra nos seletores quando for reativada`);
   await chaveDesteMacNaConta(host, n);
   return porNosSeletores(host, n);
 }
