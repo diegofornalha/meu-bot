@@ -106,14 +106,15 @@ test("acessos: tirar uma chave mexe só nela, deixa cópia do arquivo da conta e
   writeFileSync(ak("box-c1"), `${cliente.corpo} meu-bot-cliente:c21c:507f\n${fulano.corpo} meu-bot-admin\n`);
   writeFileSync(join(q.adm, "box-c1"), `no-agent-forwarding,no-X11-forwarding ${fulano.corpo} meu-bot-admin:Fulano\n`);
   writeFileSync(ak("box-c2"), `${mac.pub}\n`);
-  assert.match(q.rodar(tirarChaveSh(["root", "box-c1", "box-c2"], fulano.corpo)), /^REMOVIDAS=3$/m);
+  writeFileSync(join(q.adm, "box-c2"), `no-agent-forwarding,no-X11-forwarding ${fulano.corpo} meu-bot-admin:Fulano\nno-agent-forwarding,no-X11-forwarding ${estranha.corpo} meu-bot-admin:Outra\n`);
+  assert.match(q.rodar(tirarChaveSh(["root", "box-c1", "box-c2"], fulano.corpo)), /^REMOVIDAS=4$/m);
   assert.equal(readFileSync(ak("root"), "utf8"), `${mac.pub}\n`);
   assert.equal(readFileSync(ak("box-c1"), "utf8"), `${cliente.corpo} meu-bot-cliente:c21c:507f\n`);
-  assert.equal(readFileSync(join(q.adm, "box-c1"), "utf8"), "");
+  assert.equal(readFileSync(join(q.adm, "box-c2"), "utf8"), `no-agent-forwarding,no-X11-forwarding ${estranha.corpo} meu-bot-admin:Outra\n`);
   assert.equal(readFileSync(ak("box-c2"), "utf8"), `${mac.pub}\n`);
-  // Cópia ao lado do arquivo da conta; a pasta do root (uma entrada por conta) não ganha arquivo a mais.
+  // Cópia ao lado do arquivo da conta; na pasta do root, o arquivo que ficou vazio some e nenhum a mais aparece.
   assert.equal(readdirSync(join(q.casa("box-c1"), ".ssh")).filter((f) => f.startsWith("authorized_keys.antes-")).length, 1);
-  assert.deepEqual(readdirSync(q.adm), ["box-c1"]);
+  assert.deepEqual(readdirSync(q.adm), ["box-c2"]);
   assert.equal(existsSync(`${ak("box-c2")}.meu-bot.tmp`), false);
   // A última chave do root não sai: a máquina ficaria sem entrada.
   assert.match(q.rodar(tirarChaveSh(["root"], mac.pub)), /^ERRO=o root ficaria sem nenhuma chave SSH$/m);

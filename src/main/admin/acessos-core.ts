@@ -191,7 +191,8 @@ echo "AUTORIZADO=$N"`;
 
 /**
  * Tira uma chave (pelo corpo) das contas dadas: do arquivo do root de cada uma e do authorized_keys da própria conta
- * (com cópia `…antes-<data>` ao lado; o arquivo do root não ganha cópia, a pasta dele só tem contas). Com `root` na
+ * (com cópia `…antes-<data>` ao lado; o arquivo do root não ganha cópia e some quando fica vazio: a pasta dele só
+ * tem contas com alguém autorizado). Com `root` na
  * lista, recusa se o root ficaria sem nenhuma chave. Saída: `REMOVIDAS=<quantos arquivos mudaram>` ou `ERRO=<motivo>`.
  */
 export function tirarChaveSh(contas: readonly string[], chave: string): string {
@@ -201,7 +202,7 @@ export function tirarChaveSh(contas: readonly string[], chave: string): string {
   return `${SO_ROOT}
 K='${corpo}'; T=0; TS=$(date +%Y%m%d-%H%M%S)
 ${TIRAR_FN(true)}
-tirar_root() { [ -f "$1" ] || return 0; grep -qF -- "$K" "$1" || return 0; grep -vF -- "$K" "$1" > "$1.meu-bot.tmp" || true; cat "$1.meu-bot.tmp" > "$1"; rm -f "$1.meu-bot.tmp"; T=$((T+1)); }
+tirar_root() { [ -f "$1" ] || return 0; grep -qF -- "$K" "$1" || return 0; grep -vF -- "$K" "$1" > "$1.meu-bot.tmp" || true; cat "$1.meu-bot.tmp" > "$1"; rm -f "$1.meu-bot.tmp"; [ -s "$1" ] || rm -f "$1"; T=$((T+1)); }
 for N in ${lista.map((c) => `'${c}'`).join(" ")}; do
   H=$(getent passwd "$N" | cut -d: -f6); [ -n "$H" ] || continue
   if [ "$N" = root ] && ! grep -vF -- "$K" "$H/.ssh/authorized_keys" 2>/dev/null | grep -qE '^[^#]*(ssh-|ecdsa-|sk-)'; then echo "ERRO=o root ficaria sem nenhuma chave SSH"; exit 0; fi
