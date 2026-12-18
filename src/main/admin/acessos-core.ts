@@ -143,15 +143,18 @@ if [ "$LIGADO" = 1 ]; then echo "ACESSOS=ok novo"; else rm -f "$F"; ${RECARREGAR
 }
 
 /**
- * SSH só por chave: desliga a senha e o teclado interativo e deixa o root entrar só por chave. Só roda se o root já
- * tem alguma chave (senão a máquina ficaria sem entrada). `sshd -t` antes do reload; desfaz se não pegou.
- * Saída: `SSHCHAVE=ok ja|novo` ou `ERRO=<motivo>`.
+ * SSH só por chave: desliga a senha e o teclado interativo e deixa o root entrar só por chave. Só roda se uma das
+ * chaves deste Mac (`chavesDesteMac`, os corpos das públicas) está no authorized_keys do root: outra chave lá (a de
+ * entrega, a de outro admin) não serve, porque sem a senha este Mac ficaria de fora. `sshd -t` antes do reload;
+ * desfaz se não pegou. Saída: `SSHCHAVE=ok ja|novo` ou `ERRO=<motivo>`.
  */
-export function senhaDesligarSh(): string {
+export function senhaDesligarSh(chavesDesteMac: readonly string[]): string {
+  const meus = chavesDesteMac.map(corpoSeguro);
   return `${SO_ROOT}
 command -v sshd >/dev/null 2>&1 || { echo "ERRO=esta máquina não tem o sshd no PATH do root"; exit 0; }
 if [ "$(sshd -T 2>/dev/null | sed -n 's/^passwordauthentication //p')" = no ]; then echo "SSHCHAVE=ok ja"; exit 0; fi
-grep -qE '^[^#]*(ssh-|ecdsa-|sk-)' /root/.ssh/authorized_keys 2>/dev/null || { echo "ERRO=o root não tem nenhuma chave SSH: sem a senha ninguém entraria"; exit 0; }
+MEU=0; for K in ${meus.map((k) => `'${k}'`).join(" ")}; do for A in /root/.ssh/authorized_keys /root/.ssh/authorized_keys2; do grep -v '^[[:space:]]*#' "$A" 2>/dev/null | grep -qF -- "$K" && MEU=1; done; done
+[ "$MEU" = 1 ] || { echo "ERRO=a chave deste Mac não está no root: sem a senha você não entraria mais"; exit 0; }
 ${TEM_INCLUDE} || { echo "ERRO=o sshd desta máquina não lê /etc/ssh/sshd_config.d (falta o Include no sshd_config)"; exit 0; }
 F=${SENHA_DROPIN}
 printf '%s\\n' "# meu-bot: SSH só por chave. Vem antes do 50-cloud-init.conf, que ligava a senha. Para voltar, apague este arquivo e recarregue o sshd." "PasswordAuthentication no" "KbdInteractiveAuthentication no" "PermitRootLogin prohibit-password" > "$F"

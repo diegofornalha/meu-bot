@@ -224,7 +224,7 @@ echo "GH=ok $(/usr/local/bin/gh --version | head -1 | awk '{print $3}')"`;
  * Os passos do "aplicar" para os ids pedidos, na ORDEM_PREPARAR: ids desconhecidos e o link público caem; o Chromium
  * só entra quando pedido e quando não é passo humano; a governança vira só o que falta (reserva precisa da RAM lida).
  */
-export function passosPreparar(ids: readonly string[], v: PrepararLido): PassoPreparar[] {
+export function passosPreparar(ids: readonly string[], v: PrepararLido, o: { chavesDesteMac?: readonly string[] } = {}): PassoPreparar[] {
   const pedidos = new Set(ids);
   const estado = (id: PrepararId): ItemPreparar["estado"] | null => v.itens.find((i) => i.id === id)?.estado ?? null;
   const passos: PassoPreparar[] = [];
@@ -240,7 +240,7 @@ export function passosPreparar(ids: readonly string[], v: PrepararLido): PassoPr
       if (!temReserva && v.ramKb !== null) { const { capMb, lowMb } = reservaDe(v.ramKb); passos.push({ id, titulo: "Reserva de memória para o sistema", sh: reservaHostSh(capMb, lowMb), ok: /^RESERVA=ok /m, timeoutMs: 30_000, acao: "maquina.reserva", alvo: ultimo(/^RESERVA=ok (\d+)/m) }); }
       if (v.semIsolamento.length > 0) passos.push({ id, titulo: "Isolamento das boxes", sh: isolamentoTodosSh(), ok: /^ISOLAMENTO=ok /m, timeoutMs: 60_000, acao: "maquina.isolamento", alvo: ultimo(/^ISOLAMENTO=ok (.*)$/m) });
     } else if (id === "llmnr") passos.push({ id, titulo: TITULOS.llmnr, sh: LLMNR_DESLIGAR_SH, ok: /^LLMNR=ok /m, timeoutMs: 60_000, acao: "maquina.llmnr", alvo: ultimo(/^LLMNR=ok (\S+)/m) });
-    else if (id === "ssh-chave" && estado("ssh-chave") === "falta") passos.push({ id, titulo: TITULOS["ssh-chave"], sh: senhaDesligarSh(), ok: /^SSHCHAVE=ok /m, timeoutMs: 60_000, acao: "maquina.ssh-so-chave", alvo: ultimo(/^SSHCHAVE=ok (\S+)/m) });
+    else if (id === "ssh-chave" && estado("ssh-chave") === "falta") passos.push({ id, titulo: TITULOS["ssh-chave"], sh: senhaDesligarSh(o.chavesDesteMac ?? []), ok: /^SSHCHAVE=ok /m, timeoutMs: 60_000, acao: "maquina.ssh-so-chave", alvo: ultimo(/^SSHCHAVE=ok (\S+)/m) });
     else if (id === "pacotes") passos.push({ id, titulo: TITULOS.pacotes, sh: pacotesSh([...PACOTES_BASE, ...PACOTES_TELA]), ok: /^PACOTES=ok/m, timeoutMs: 10 * 60_000, acao: "maquina.pacotes", alvo: ultimo(/^PACOTES=ok \d+ ?(.*)$/m) });
     else if (id === "gh") passos.push({ id, titulo: TITULOS.gh, sh: GH_GLOBAL_SH, ok: /^GH=ok /m, timeoutMs: 2 * 60_000, acao: "maquina.gh", alvo: ultimo(/^GH=ok (\S+)/m) });
     else if (id === "hermes") passos.push({ id, titulo: TITULOS.hermes, sh: comoRoot(hermesGlobalSh()), ok: /^HERMES=ok /m, timeoutMs: 15 * 60_000, acao: "maquina.hermes-global", alvo: ultimo(/^HERMES=ok (\S+)/m) });

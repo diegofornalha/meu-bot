@@ -7,6 +7,7 @@
 import type { PrepararId, PrepararVisao } from "../../shared/ipc";
 import { ORDEM_PREPARAR, PREPARAR_ESTADO_SH, TITULOS, faltamAoCriarUsuario, lerPreparar, passosPreparar, type PrepararLido } from "./preparar-core";
 import { runSsh } from "../whatsapp/whatsapp";
+import { chavesDesteMac } from "./acessos-admin";
 import { registrar } from "../auditoria/auditoria";
 import { log } from "../maquina/backend";
 import { installClaudeGlobal, installOllamaGlobal, installVozGlobal } from "../maquina/hostProbe";
@@ -35,7 +36,7 @@ export async function aplicarPreparar(host: string, ids?: unknown, onLine?: (lin
   try {
     const v = await estadoPreparar(host);
     const pedidos: PrepararId[] = Array.isArray(ids) ? ids.filter(isId) : v.faltam;
-    const passos = passosPreparar(pedidos, v);
+    const passos = passosPreparar(pedidos, v, { chavesDesteMac: chavesDesteMac() });
     if (passos.length === 0) { onLine?.("nada a aplicar: a máquina já está preparada"); return visaoDe(v); }
     const falhas: NonNullable<PrepararVisao["falhas"]>[number][] = [];
     const feitos: string[] = [];

@@ -69,9 +69,27 @@ test("acessos: só conta comum recebe admin; os scripts recusam nome ou chave qu
   assert.match(sh, /\[ "\$LIGADO" = 1 \] \|\| \{ echo "ERRO=a autorização por box ainda não está ligada/);
   assert.match(sh, /grep -qxE 'sudo\|wheel\|admin'/);
   // Ligar e desligar a senha: conferem a sintaxe antes do reload e desfazem se o sshd não obedeceu.
-  for (const s of [acessosLigarSh(), senhaDesligarSh()]) { assert.match(s, /sshd -t/); assert.match(s, /systemctl reload ssh/); assert.match(s, /rm -f "\$F"/); assert.match(s, /^\[ "\$\(id -u\)" = 0 \]/); }
+  for (const s of [acessosLigarSh(), senhaDesligarSh([mac.corpo])]) { assert.match(s, /sshd -t/); assert.match(s, /systemctl reload ssh/); assert.match(s, /rm -f "\$F"/); assert.match(s, /^\[ "\$\(id -u\)" = 0 \]/); }
   assert.match(acessosLigarSh(), new RegExp(`AuthorizedKeysFile \\$A ${ADMIN_CHAVES_DIR}/%u`));
-  assert.match(senhaDesligarSh(), /o root não tem nenhuma chave SSH/);
+  assert.match(senhaDesligarSh([mac.corpo]), /a chave deste Mac não está no root/);
+  assert.ok(senhaDesligarSh([mac.corpo]).includes(`for K in '${mac.corpo}'; do`));
+  assert.throws(() => senhaDesligarSh(["não é chave"]), /chave pública inválida/);
+});
+
+test("acessos: desligar a senha recusa quando a chave deste Mac não está no root, mesmo com outra chave lá", () => {
+  const q = maquina();
+  writeFileSync(join(q.m, "bin", "sshd"), "#!/bin/sh\necho 'passwordauthentication yes'\n");
+  const ak = join(q.casa("root"), ".ssh", "authorized_keys");
+  const recusa = /^ERRO=a chave deste Mac não está no root: sem a senha você não entraria mais$/m;
+  // Só a chave de entrega, ou a deste Mac comentada: recusa antes de escrever qualquer coisa.
+  writeFileSync(ak, `restrict ${estranha.corpo} meu-bot-entrega\n# ${mac.pub}\n`);
+  assert.match(q.rodar(senhaDesligarSh([mac.corpo])), recusa);
+  // Sem chave nenhuma deste Mac para conferir, também recusa.
+  writeFileSync(ak, `${mac.pub}\n`);
+  assert.match(q.rodar(senhaDesligarSh([])), recusa);
+  // Com a senha já desligada não há o que conferir.
+  writeFileSync(join(q.m, "bin", "sshd"), "#!/bin/sh\necho 'passwordauthentication no'\n");
+  assert.match(q.rodar(senhaDesligarSh([])), /^SSHCHAVE=ok ja$/m);
 });
 
 /** Roda um script do core numa máquina de mentira: sem o guard de root, com /etc/passwd, /root, a pasta do root e o sshd trocados. */

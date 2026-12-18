@@ -35,7 +35,7 @@ function admins(): SupportAdmin[] {
   return out;
 }
 /** As públicas deste Mac (a do suporte e as pessoais): o que a tela chama de "você". */
-function chavesDesteMac(): string[] {
+export function chavesDesteMac(): string[] {
   const out: string[] = [];
   for (const f of ["meu-bot-admin", "id_ed25519", "id_rsa", "id_ecdsa"]) {
     try { const c = publicKeyBody(fs.readFileSync(path.join(os.homedir(), ".ssh", `${f}.pub`), "utf8")); if (c !== null) out.push(c); } catch { /* este Mac não tem essa */ }
