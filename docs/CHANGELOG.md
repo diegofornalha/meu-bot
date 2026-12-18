@@ -19,6 +19,43 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 18 de dezembro de 2026 · v1.14.0
+
+### Diagnóstico do computador: rede e sono não contam mais como erro do app
+#### Mudou
+- No console (Devices) e no meu-bot-admin-gestao (Contas), o diagnóstico que o app envia separa o que veio de fora do app: computador sem internet, dormindo ou com a conexão com a máquina cortada. Essas linhas aparecem num bloco próprio, "Rede e sono", e o selo "N erros no log" passa a contar só as falhas do app. Vale para os diagnósticos enviados pela versão nova do app.
+
+### Login do Claude: cancelar encerra o login também na máquina
+#### Corrigido
+- Cancelar o login do Claude (ou fechar a janela dele) parava só a conexão deste computador: na máquina, o login seguia rodando, esperando um código que nunca viria, e os abandonados se acumulavam. Agora o cancelamento encerra o login na máquina, um login novo da mesma conta encerra a sobra do anterior, e todo login tem prazo: sai sozinho depois de 11 minutos.
+
+### Marketplace de staging: o adicional "Modelo mais avançado" à venda por R$ 97/mês
+#### Novo
+- No staging, o adicional "Modelo mais avançado" do Claude Code Compartilhado entra no Marketplace e no console por R$ 97 por mês, com o produto do Modo Teste da AbacatePay, para a compra de teste. Em produção ele ainda não está à venda e nada muda.
+
+### Conversa: o botão de modelo mostra a conta certa logo ao abrir
+#### Corrigido
+- Logo depois de a máquina reiniciar, o botão de modelo e o estado da conta do Claude descreviam o login padrão da máquina, e só passavam a mostrar a conta que responde depois da primeira mensagem. Agora mostram desde o começo a conta que vai responder.
+
+### Este computador: o endereço gravado na máquina é sempre o da conexão que ficou
+#### Corrigido
+- Depois de o computador acordar, a conexão de volta do "Este computador" podia subir duas vezes no mesmo segundo. Uma das gravações do endereço na máquina falhava ("não gravei o estado na máquina"), o agente podia ficar com o endereço da conexão errada e uma conexão sobrava rodando sem uso. Agora só uma conexão sobe por vez e o que fica gravado é o estado final.
+
+### Conversa: botão para escolher o modelo do Claude, e a queda no limite desce até o Haiku
+#### Novo
+- Embaixo do balão do modo, um segundo botão mostra a inicial do modelo do Claude que responde agora (F, O, S ou H). Clique para escolher entre Fable, Opus, Sonnet e Haiku. A escolha vale para a máquina da janela, em todas as conversas, e fica guardada. O botão aparece nas conversas do Claude, quando o backend da máquina é o 1.18.23 ou mais novo.
+#### Mudou
+- Quando o modelo em uso bate o limite e não há outra conta no rodízio, o bot desce um degrau por vez (Fable, Opus, Sonnet, Haiku) e avisa na conversa. Antes ele só caía do Fable para o Opus e parava ali. O degrau de baixo segue por 1 hora; o botão fica âmbar e o menu diz qual modelo está no limite.
+- O rodapé da conversa mostra o nome do modelo ("Fable 5.2") em vez do nome técnico ("claude-fable-5-2[1m]").
+
+### Máquina remota: o app não acusa "backend parado" quando só a conexão caiu
+#### Corrigido
+- Depois de o computador dormir, o app podia mostrar e gravar no log "backend parado" com o backend da máquina funcionando: o que tinha caído era a conexão. Agora ele confere a conexão antes de culpar o backend, e quando não consegue ler o log da máquina diz "sem conexão com a máquina".
+- O app percebe o sono que o macOS não avisa (os despertares curtos de tampa fechada) e confere os túneis antes de usá-los.
+- Some do log o erro "rebuild do forward falhou: Cannot set properties of undefined", que aparecia quando a conexão era refeita enquanto o app reabria o encaminhamento.
+
+---
+
 ## 16 de dezembro de 2026 · v1.13.0
 
 ### Claude Code Global: o admin marca quem remove contas do rodízio pelo app
