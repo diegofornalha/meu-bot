@@ -10,6 +10,8 @@ body { --pk-margem: 20px; font: var(--t-3) var(--sans); background: var(--bg); c
 body.seletor { --pk-margem: max(20px, calc((100vw - 720px) / 2)); }
 @media (max-width: 400px) { body, body.seletor { --pk-margem: 14px; } }
 button, input, ul, section, pre, kbd, label.switch, .pk-busca, .pk-ferramentas { -webkit-app-region: no-drag; }
+/* Janela baixa: quem cede altura é a lista (que rola); abas, busca e barras não encolhem. */
+.head, .pk-tipos, .pk-busca, .detail, .pk-ferramentas, .add-person, .note, .foot { flex: none; }
 
 /* ---------- cabeçalho ---------- */
 .head { padding: 44px var(--pk-margem) var(--s-2); }
