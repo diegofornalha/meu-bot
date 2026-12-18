@@ -79,3 +79,20 @@ test("meu-bot-auditoria (central): carimba quem entregou pela chave, não duplic
   const c = a.conferir([m[0], m[2]], reg.map((r) => r.bruto));
   assert.equal(c.faltamNaMaquina.length, 1); assert.equal(c.maquinaQuebraEm, 1); assert.equal(c.centralQuebraEm, null);
 });
+
+test("limpar a tela: a marca arquiva até o registro dela, só vale com o hash guardado e a limpeza tem texto próprio", () => {
+  const h = (c) => c.repeat(64);
+  const central = [{ n: 1, hash: h("a") }, { n: 2, hash: h("b") }, { n: 3, hash: h("c") }];
+  assert.equal(a.arquivadosAte(central, null), 0);
+  assert.equal(a.arquivadosAte(central, { ateN: 2, hash: h("b"), em: "2026-12-18T21:00:00Z" }), 2);
+  assert.equal(a.arquivadosAte(central, { ateN: 3, hash: h("c"), em: "" }), 3); // tudo arquivado: a tela fica vazia
+  // Central recriada (o nº existe com outro hash) ou mais curta que a marca: mostra tudo de novo.
+  assert.equal(a.arquivadosAte(central, { ateN: 2, hash: h("f"), em: "" }), 0);
+  assert.equal(a.arquivadosAte(central, { ateN: 9, hash: h("c"), em: "" }), 0);
+  assert.equal(a.arquivadosAte([], { ateN: 1, hash: h("a"), em: "" }), 0);
+  // A marca lida do disco: só número inteiro e hash de verdade.
+  assert.deepEqual(a.lerMarca({ ateN: 2, hash: h("b"), em: "x" }), { ateN: 2, hash: h("b"), em: "x" });
+  for (const ruim of [null, [], {}, { ateN: "2", hash: h("b") }, { ateN: 0, hash: h("b") }, { ateN: 1.5, hash: h("b") }, { ateN: 2, hash: "b" }]) assert.equal(a.lerMarca(ruim), null);
+  assert.ok(a.isAcao("auditoria.limpar"));
+  assert.equal(a.textoDaLinha({ acao: "auditoria.limpar", alvo: "320 registros", detalhe: "" }), "limpou a tela da auditoria (320 registros): os registros continuam guardados na central e na máquina");
+});

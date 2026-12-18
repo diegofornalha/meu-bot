@@ -14,7 +14,7 @@ import { adminAction, adminBotChats, adminBotDelete, adminBotThread, adminSuport
 import { hostFromEvent, windowFromEvent } from "../ipc/context";
 import { handleAdmin } from "../ipc/registry";
 import { listProdutos } from "./produtos";
-import { auditoriaDaJanela, auditoriaExportarDaJanela, auditoriaVisivel } from "./auditoria-admin";
+import { auditoriaDaJanela, auditoriaExportarDaJanela, auditoriaLimparDaJanela, auditoriaVisivel } from "./auditoria-admin";
 import { contaEditarClaudeGlobal, contaNovaClaudeGlobal, contaRemoverClaudeGlobal, contaUsarAgoraClaudeGlobal, entrarClaudeGlobal, estadoClaudeGlobal, instalarClaudeGlobal, interruptoresClaudeGlobal, tiraContasClaudeGlobal, limiaresClaudeGlobal, usuarioClaudeGlobal } from "./claude-global-admin";
 import { entrarLinkPublico, estadoLinkPublico, instalarLinkPublico, publicarLinkPublico, removerLinkPublico, tunelLinkPublico, usuarioLinkPublico } from "./link-publico-admin";
 import { aplicarGovernanca, prepararUsuarioDeNovo, manterLigado, nosSeletores, sincronizarSeletores, definirApelido, ligarSwap, instalarHermesGlobal, instalarOpenclawGlobal, definirRecursos, apagarItemDoUsuario, apagarUsuario, criarUsuario, definirLimite, maioresDoUsuario, usuariosDaMaquina, usuariosVisivel, atualizarBackends, definirAlvoDoUsuario } from "./usuarios-admin";
@@ -35,7 +35,8 @@ export function registerAdminIpc(): void {
   handleAdmin("admin:health", (event) => adminHealth(adminHost(event)));
   // Auditoria (só o super admin): o registro da máquina desta janela, na aba própria abaixo de Suporte.
   handleAdmin("admin:auditoria-visivel", () => auditoriaVisivel());
-  handleAdmin("admin:auditoria", (event) => auditoriaDaJanela(adminHost(event)));
+  handleAdmin("admin:auditoria", (event, payload: unknown) => auditoriaDaJanela(adminHost(event), (payload as { arquivadas?: unknown } | null)?.arquivadas === true));
+  handleAdmin("admin:auditoria-limpar", (event) => auditoriaLimparDaJanela(adminHost(event)));
   handleAdmin("admin:auditoria-exportar", (event) => auditoriaExportarDaJanela(adminHost(event)));
   // Usuários (máquina em que o admin entra como root): listar e criar usuários comuns com a chave deste Mac.
   handleAdmin("admin:usuarios-visivel", (event) => usuariosVisivel(adminHost(event)));

@@ -637,7 +637,9 @@ export interface MeuBotAdminApi {
   /** meu-bot-admin: a aba Auditoria aparece (só o super admin). */
   adminAuditoriaVisivel(): Promise<boolean>;
   /** Registro de auditoria da máquina desta janela (central conferida com a cópia da máquina). */
-  adminAuditoria(): Promise<AuditoriaVisao>;
+  adminAuditoria(o?: { arquivadas?: boolean }): Promise<AuditoriaVisao>;
+  /** Limpa a tela da auditoria desta máquina: os registros de até agora ficam guardados (central e máquina) e fora da tela; a limpeza vira um registro. */
+  adminAuditoriaLimpar(): Promise<AuditoriaVisao>;
   /** Salva a prova (JSON com os hashes + CSV legível); null = cancelou. */
   adminAuditoriaExportar(): Promise<{ path: string } | null>;
   /** Aba Usuários: só numa máquina em que o admin entra como root. */

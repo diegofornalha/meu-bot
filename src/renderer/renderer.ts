@@ -2208,7 +2208,7 @@ void (async () => {
     $<HTMLButtonElement>("suporte-line").addEventListener("click", () => suportePage.open());
     // Auditoria (só o super admin): aba própria logo abaixo de Suporte, com o registro desta máquina.
     const auditoriaLine = $<HTMLButtonElement>("auditoria-line");
-    const auditoriaPage = mountAuditoriaPage({ who: info.person ?? windowHost, panelsEl, definePage, openPage, api: window.meuBot });
+    const auditoriaPage = mountAuditoriaPage({ who: info.person ?? windowHost, panelsEl, definePage, openPage, armConfirm, api: window.meuBot });
     auditoriaLine.addEventListener("click", () => auditoriaPage.open());
     // Usuários: só quando o admin entra como root nesta máquina (o main confirma com `id -u`).
     const usuariosLine = $<HTMLButtonElement>("usuarios-line");
