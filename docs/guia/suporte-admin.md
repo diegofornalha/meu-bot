@@ -802,8 +802,12 @@ tira dos dois; ninguém instala nada na conta (Claude Code, login e backend fica
   plano de toda pessoa ligada por SSH, a suspensa inclusive: uma recusa por minuto no journal da máquina, mesmo com
   ela fora da lista. Quem decide agora é `podeContatar` (`support-code.ts`: suporte ligado e sem `suspensaPor`), usado
   também para não retomar o preparo de uma conta adotada que esteja suspensa.
-- **O que fica de fora:** o seletor do meu-bot de cliente lê o `~/.ssh/config` e não tem a visão do root; o alias
-  de uma box suspensa continua lá e a sondagem dele ainda é recusada.
+- **O seletor do meu-bot e do staging (correção do mesmo dia):** eles leem o `~/.ssh/config` e sondam todo `Host`
+  ao abrir, então o alias `<máquina>-<box>` que o admin escreveu seguia rendendo recusas a cada abertura. A cada
+  leitura inteira das suspensas (aba Usuários ou varredura), `registrarAoLerSuspensas` tira do arquivo o bloco delas
+  (`tirarDoSshConfig`: só o bloco com a marca do admin, com cópia `config.antes-de-remover-<alias>`). Reativada, a
+  sincronização ao abrir a aba Usuários a põe de volta. Um `Host` que a pessoa escreveu à mão para a mesma conta não
+  é tocado, e continua sendo sondado.
 
 ## Faixa de depuração ligada por padrão no admin (3 nov 2026)
 

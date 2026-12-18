@@ -814,6 +814,15 @@ export function removerBlocoUsuario(texto: string, alias: string): { texto: stri
 }
 
 /**
+ * Das contas suspensas, quais ainda têm no ~/.ssh/config o bloco que o admin escreveu (`aliasDe(nome)` com a marca
+ * logo acima): são as que saem do arquivo. `Host` escrito à mão para a mesma conta não conta, e quem já saiu também
+ * não (a segunda leitura não acha nada para tirar).
+ */
+export function suspensasNoSshConfig(texto: string, suspensas: Iterable<string>, aliasDe: (nome: string) => string): string[] {
+  return [...suspensas].filter((n) => removerBlocoUsuario(texto, aliasDe(n)).removido);
+}
+
+/**
  * Grava (ou apaga, com `alvoJson` null) o whatsapp-alvo.json de um usuário da máquina, como root: onde vive o WhatsApp
  * dele (conta e agente num gateway de outro usuário). Dono do formato: src/main/whatsapp/whatsapp-capacidades.ts.
  */
