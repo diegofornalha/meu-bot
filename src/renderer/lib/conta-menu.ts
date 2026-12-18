@@ -18,16 +18,25 @@ export interface ContaMenuDeps {
   aoMudar: (v: ContaView) => void;
   /** Itens depois do bloco da conta (Configurações, Tutoriais, Novidades…). */
   extras?: () => ItemExtra[];
+  /** Avatar com duas iniciais (nome e sobrenome) em vez de uma: no rodapé do seletor, onde ele é maior. */
+  duasIniciais?: boolean;
 }
 
 export const inicialDe = (c: ContaView["conta"]): string => (c === null ? "?" : (c.nome ?? c.email).trim().charAt(0).toUpperCase() || "?");
+/** Primeira letra do nome e a do último sobrenome ("Ana Lima" → "AL"); com um nome só, ou só o e-mail, uma letra. */
+export function iniciaisDe(c: ContaView["conta"]): string {
+  const partes = (c?.nome ?? "").trim().split(/\s+/).filter((p) => p !== "");
+  const [primeira, ultima] = [partes[0], partes.at(-1)];
+  if (primeira === undefined || ultima === undefined || partes.length < 2) return inicialDe(c);
+  return `${[...primeira][0] ?? ""}${[...ultima][0] ?? ""}`.toUpperCase();
+}
 const fotoOk = (v: ContaView): string | null => (v.foto !== null && v.foto.startsWith("data:image/") ? v.foto : null);
 /** A foto dentro do elemento; se não carregar (bloqueio, bytes ruins), fica a inicial do nome no lugar. */
-function porFoto(alvo: HTMLElement, v: ContaView): void {
+function porFoto(alvo: HTMLElement, v: ContaView, letras: (c: ContaView["conta"]) => string = inicialDe): void {
   const foto = fotoOk(v);
-  if (foto === null) { alvo.textContent = inicialDe(v.conta); return; }
+  if (foto === null) { alvo.textContent = letras(v.conta); return; }
   const img = document.createElement("img"); img.src = foto; img.alt = "";
-  img.addEventListener("error", () => { alvo.replaceChildren(); alvo.textContent = inicialDe(v.conta); });
+  img.addEventListener("error", () => { alvo.replaceChildren(); alvo.textContent = letras(v.conta); });
   alvo.replaceChildren(img);
 }
 
@@ -43,7 +52,7 @@ export function montarMenuConta(botoes: HTMLButtonElement[], deps: ContaMenuDeps
       const c = v.conta;
       if (v.situacao === "dentro" && c !== null) {
         b.classList.remove("fora");
-        porFoto(b, v);
+        porFoto(b, v, deps.duasIniciais === true ? iniciaisDe : inicialDe);
         b.title = `${c.email} · ${resumoPlano(c).rotulo}`;
       } else { b.classList.add("fora"); b.textContent = "⚇"; b.title = v.situacao === "entrando" ? "Aguardando o login no navegador…" : "Entrar com sua conta meu-bot"; }
     }

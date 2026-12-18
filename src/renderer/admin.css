@@ -1,5 +1,5 @@
 /* Variante: admin. O que só o meu-bot-admin desenha: na janela principal (body.admin-mode) esconde o que é do
-   meu-bot normal e estiliza a página "Suporte"; no seletor (body.admin) o rodapé sem o que é do cliente, as
+   meu-bot normal e estiliza a página "Suporte"; no seletor (body.admin) a barra de ações no lugar das ferramentas da pessoa, as
    pessoas com endereço e "visto há", e o "Adicionar pessoa". Carregado depois de style.css / picker.css. */
 
 /* ---------- janela principal ---------- */
@@ -51,27 +51,31 @@ body.admin-mode #suporte-line[hidden] { display: flex !important; }
 .bot-tool { align-self: flex-start; font-size: 12px; color: var(--muted); padding: 0 10px; }
 
 /* ---------- seletor de pessoas ---------- */
-/* No admin o ⇅ "sincronizar ssh" fica na linha de "Adicionar" (picker-chrome.ts), no lugar do antigo "Atualizar"; o do rodapé e os interruptores Intro/Onboarding (da pessoa) ficam escondidos. */
-body.admin .foot-caption, body.admin #pk-sync, body.admin .foot .switch { display: none; }
-body.admin .add-actions { align-items: center; }
-body.admin .add-actions .foot-caption { display: inline; margin-left: auto; }
-body.admin .logo { filter: hue-rotate(185deg) saturate(1.4); }
+/* No admin o "Sincronizar ssh" fica na barra de ações abaixo da lista (picker-chrome.ts); a linha de ferramentas e a de
+   teclas, que são da pessoa, ficam escondidas. A cor do app (verde) vem do tokens.css. */
+body.admin .pk-ferramentas, body.admin .teclas { display: none; }
+.add-actions .foot-caption { margin-left: auto; }
 .row .seen { color: var(--muted); font-weight: 400; font-size: 12px; }
 .row.empty { color: var(--muted); font-size: 13px; cursor: default; white-space: normal; }
-.add-person { display: flex; flex-direction: column; gap: 6px; padding: 6px 16px 0; }
-.add-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.add-person { display: flex; flex-direction: column; gap: var(--s-2); margin: var(--s-2) var(--pk-margem, 16px) 0; }
+.add-actions { display: flex; gap: var(--s-2); flex-wrap: wrap; align-items: center; }
+/* A barra de ações do seletor: cinco botões numa linha de 640 px; em janela estreita, quebra. */
+.pk-barra { gap: 6px; }
+.pk-barra .btn { padding-inline: 9px; font-size: var(--t-2); white-space: nowrap; }
+.pk-barra .btn .icone:not(.seta) { width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; }
 .add-form { display: flex; flex-direction: column; gap: 6px; }
 .add-person > .btn, .add-form > .btn { align-self: flex-start; }
 .add-msg { margin: 0; font-size: 12px; color: var(--muted); white-space: pre-wrap; }
 /* "Nova VPS": o progresso do job (últimas linhas) e o bloco sugerido para o config/ssh-hosts.conf. */
 .vps-form .switch-row { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .vps-log, .vps-bloco { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--tint); font-size: 11px; line-height: 1.4; white-space: pre-wrap; max-height: 180px; overflow: auto; }
-.add-form input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; }
+.add-form input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--card); color: inherit; }
 /* Produtos no seletor: a mesma vista da página, dentro da coluna do seletor. */
 .produtos-box { max-height: 60vh; overflow: auto; gap: 10px; }
 .produtos-box .admin-card { padding: 10px 12px; gap: 6px; }
 .produtos-box .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
-.add-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; padding: 8px; border-radius: 8px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; resize: vertical; }
+.add-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 12px; padding: 8px 10px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--card); color: inherit; resize: vertical; }
+.add-form input[type="text"]:focus-visible, .add-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Auditoria (meu-bot-admin do super admin, no seletor) */
 .auditoria-detalhe { margin: 6px 0 10px; }
@@ -113,7 +117,7 @@ body.produtos-janela { display: flex; flex-direction: column; height: 100%; }
 body.produtos-janela .produtos-box { flex: 1; min-height: 0; max-height: none; overflow: auto; display: flex; flex-direction: column; padding: 4px 20px 20px; -webkit-app-region: no-drag; }
 body.produtos-janela .head .add-actions { margin-top: 8px; }
 /* Janela Contas (contas.html): a mesma moldura da Produtos; as abas e a busca ficam fixas acima da tabela, que rola. */
-body.contas-janela #ct-busca { margin: 8px 20px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; -webkit-app-region: no-drag; }
+/* A busca é o campo do seletor (.pk-busca, picker.css). */
 body.contas-janela .pk-tipos { -webkit-app-region: no-drag; }
 body.contas-janela .produtos-box { padding-top: 10px; }
 .contas-tabela td { padding: 6px; }

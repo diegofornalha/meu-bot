@@ -2,6 +2,7 @@
 import type { ContaView, HostProbe, PickerApi, PickerInit, SshSyncResult, SupportPerson, PlanName } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
 import { el } from "./lib/dom.js";
+import { pintarIcones } from "./lib/icones.js";
 import { montarMenuConta } from "./lib/conta-menu.js";
 import { resumoPlano } from "./lib/conta-resumo.js";
 import { ESTE_MAC_MAQUINA, maquinasParaAdotar, personSuffix } from "./lib/admin-view.js";
@@ -17,6 +18,8 @@ declare global { interface Window { picker: PickerApi } }
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const listEl = $<HTMLUListElement>("pk-list");
 const filterEl = $<HTMLInputElement>("pk-filter");
+/** O campo de busca inteiro (lupa e caixa): é ele que some no app de máquina fixa. */
+const buscaEl = $<HTMLElement>("pk-busca");
 const errorEl = $<HTMLParagraphElement>("pk-error");
 // "Abrir o pagamento": reabre o checkout do add-on se a pessoa fechou a página sem pagar.
 const pagarEl = $<HTMLElement>("pk-pagar"), pagarBtn = $<HTMLButtonElement>("pk-pagar-btn");
@@ -37,6 +40,8 @@ pagarBtn.addEventListener("click", () => {
     .finally(() => { setTimeout(() => { pagarBtn.disabled = false; pagarBtn.textContent = "Assinar agora"; }, 4000); });
 });
 const detailEl = $<HTMLElement>("pk-detail");
+/** A segunda metade do detalhe ("Mais opções", Tailscale, renomear), abaixo da linha de ferramentas. */
+const manutencaoEl = $<HTMLElement>("pk-manutencao");
 const statusEl = $<HTMLParagraphElement>("pk-status");
 const installBtn = $<HTMLButtonElement>("pk-install");
 const copiarErroBtn = $<HTMLButtonElement>("pk-copiar-erro");
@@ -61,15 +66,15 @@ const needsCheck = new Set<string>();
 const logEl = $<HTMLPreElement>("pk-log");
 const noteEl = $<HTMLParagraphElement>("pk-note");
 const openBtn = $<HTMLButtonElement>("pk-open");
-const glowEl = $<HTMLDivElement>("pk-glow");
-const logoEl = document.getElementById("pk-logo") as unknown as SVGSVGElement;
+const logoEl = $<HTMLElement>("pk-logo");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+pintarIcones(document);
 let firstInit = true;
 
 /**
- * Chegada (shot "particle-news-splash"), só na primeira abertura da sessão: o logo nasce grande no centro da janela e
- * encolhe subindo até a casa dele no cabeçalho (FLIP: medimos a casa e transformamos a partir dela), enquanto o brilho de
- * cor acende e título, filtro, máquinas e rodapé chegam em sequência. Sem chegada: só tira o `pre` e tudo aparece de vez.
+ * Chegada (shot "particle-news-splash"), só na primeira abertura da sessão: o ícone nasce grande no centro da janela e
+ * encolhe subindo até a casa dele no cabeçalho (FLIP: medimos a casa e transformamos a partir dela), enquanto título,
+ * abas, busca, máquinas e rodapé chegam em sequência. Sem chegada: só tira o `pre` e tudo aparece de vez.
  */
 function arrive(animate: boolean): void {
   const body = document.body;
@@ -83,12 +88,6 @@ function arrive(animate: boolean): void {
   setTimeout(() => body.classList.remove("arrive"), 900); // linhas criadas depois (sincronizar ssh) não repetem a entrada
 }
 
-/** Brilho atrás do cabeçalho: a cor da máquina em foco e a de uma vizinha. */
-function paintGlow(primary: string): void {
-  glowEl.style.setProperty("--g1", accentOf(primary));
-  glowEl.style.setProperty("--g2", accentOf(hosts.find((h) => h !== primary) ?? primary));
-  glowEl.classList.add("on");
-}
 const cancelBtn = $<HTMLButtonElement>("pk-cancel");
 const syncBtn = $<HTMLButtonElement>("pk-sync");
 const directCheck = $<HTMLInputElement>("pk-direct");
@@ -338,7 +337,7 @@ function pintarTipos(): void {
     b.setAttribute("aria-selected", String(t === tipoAtivo));
     // A primeira aba: máquinas em que se entra com usuário comum (o par de "Root"). A deste computador, no Windows, é "Este Windows".
     b.dataset["rotulo"] = t === "pessoa" ? "Usuário" : t === "mac" && ehWindows() ? "Este Windows" : (b.dataset["rotulo"] ?? b.textContent ?? "");
-    b.replaceChildren(b.dataset["rotulo"], ...(n > 0 ? [el("span", "n", String(n))] : []));
+    b.replaceChildren(el("span", "rot", b.dataset["rotulo"]), ...(n > 0 ? [el("span", "n", String(n))] : []));
   }
 }
 tiposEl.addEventListener("click", (ev) => {
@@ -367,8 +366,8 @@ function paintState(host: string): void {
 }
 
 function paintDetail(): void {
-  if (selected === null) { detailEl.hidden = true; openBtn.disabled = true; return; }
-  detailEl.hidden = false;
+  if (selected === null) { detailEl.hidden = true; manutencaoEl.hidden = true; openBtn.disabled = true; return; }
+  detailEl.hidden = false; manutencaoEl.hidden = false;
   const t = results.get(selected);
   installBtn.hidden = true;
   removeBtn.hidden = selected === "local" || selected === wslAlias || support !== null;
@@ -432,7 +431,6 @@ copiarErroBtn.addEventListener("click", () => {
 
 function select(host: string | null): void {
   selected = host;
-  if (host !== null) glowEl.style.setProperty("--g1", accentOf(host)); // o brilho acompanha a máquina em foco
   for (const r of rows.values()) r.li.classList.toggle("selected", r.host === host);
   if (host !== null) rows.get(host)?.li.scrollIntoView({ block: "nearest" });
   logEl.hidden = true;
@@ -609,7 +607,7 @@ function syncSummary(r: SshSyncResult): { kind: "ok" | "warn"; text: string } {
 /**
  * No admin a lista é de pessoas: toda máquina que o meu-bot mostraria neste Mac (o ~/.ssh/config inteiro, Includes
  * dentro, mais o que o sync acabou de acrescentar) vira pessoa pelo mesmo caminho de "Adicionar pessoa" com o nome
- * SSH, uma a uma, para o clique no ⇅ dar o mesmo resultado que no meu-bot: a máquina aparece na lista. Quem não entra
+ * SSH, uma a uma, para o clique em "Sincronizar ssh" dar o mesmo resultado que no meu-bot: a máquina aparece na lista. Quem não entra
  * (máquina fora, usuário que não existe mais, sem a chave) é relatado e volta a ser tentado no próximo clique.
  */
 async function adotarMaquinasDoProjeto(r: SshSyncResult, texto: string): Promise<string[]> {
@@ -739,7 +737,6 @@ function init(payload: PickerInit, keepSelected: string | null = null): void {
   setHostNicknames(payload.names);
   if (support !== null) { adminChrome.paint(support); adminChrome.refreshPeopleOnce(); }
   if (firstInit) { firstInit = false; arrive(payload.arrival); }
-  paintGlow(keepSelected !== null && hosts.includes(keepSelected) ? keepSelected : (payload.preselect ?? ""));
   openHosts = new Set(payload.open);
   shortcuts = new Map(payload.shortcuts.map((s) => [s.host, s.emoji]));
   reliefShortcuts = new Set(payload.reliefShortcuts);
@@ -770,7 +767,7 @@ function init(payload: PickerInit, keepSelected: string | null = null): void {
   // Com um erro na tela (o pagamento não abriu), a linha "esperando o pagamento" sai: as duas se contradiriam.
   $<HTMLElement>("pk-pagar-espera").hidden = payload.error !== null;
   // App de máquina fixa: sem busca nem lista (há uma máquina só, e ela abre sozinha quando o acesso está pronto).
-  filterEl.hidden = payload.semLista;
+  buscaEl.hidden = payload.semLista;
   listEl.hidden = payload.semLista;
   pintarTipos();
   buildRows();
@@ -802,8 +799,9 @@ const portaoCancelar = document.getElementById("pk-portao-cancelar") as HTMLButt
 const portaoReabrir = document.getElementById("pk-portao-reabrir") as HTMLButtonElement;
 const portaoTitulo = document.getElementById("pk-portao-titulo") as HTMLElement;
 const contaTexto = document.getElementById("pk-conta-texto") as HTMLElement;
+const contaNome = $<HTMLElement>("pk-conta-nome"), contaPrazo = $<HTMLElement>("pk-conta-prazo");
 const menuConta = montarMenuConta([document.getElementById("pk-avatar") as HTMLButtonElement], {
-  api: window.picker, view: () => conta, aoMudar: (v) => contaMudou(v),
+  api: window.picker, view: () => conta, aoMudar: (v) => contaMudou(v), duasIniciais: true,
   extras: () => [{ ico: "📣", texto: "Novidades", acao: () => { void window.picker.openExternal("https://github.com/diegofornalha/meu-bot/blob/main/docs/CHANGELOG.md").catch(() => undefined); } }],
 });
 function contaMudou(v: ContaView): void {
@@ -819,7 +817,7 @@ function contaMudou(v: ContaView): void {
     portaoErro.hidden = !(v.situacao === "erro" && v.erro !== null); portaoErro.textContent = v.erro ?? "";
   }
   contaTexto.hidden = !dentro;
-  if (dentro && v.conta !== null) { const r = resumoPlano(v.conta); contaTexto.textContent = `${v.conta.nome ?? v.conta.email} · ${r.prazo ?? r.rotulo}`; }
+  if (dentro && v.conta !== null) { const r = resumoPlano(v.conta); contaNome.textContent = v.conta.nome ?? v.conta.email; contaPrazo.textContent = r.prazo ?? r.rotulo; contaTexto.title = `${contaNome.textContent} · ${contaPrazo.textContent}`; }
   menuConta.fechar(); menuConta.pintar();
 }
 portaoEntrar.addEventListener("click", () => { portaoEntrar.disabled = true; void window.picker.contaEntrar().then(contaMudou).catch((err: unknown) => { portaoEntrar.disabled = false; portaoErro.hidden = false; portaoErro.textContent = `Não consegui abrir o login: ${ipcErrorText(err)}`; }); });
@@ -859,7 +857,7 @@ const renameForm = el("div", "add-form"); renameForm.hidden = true;
 const renameInput = el("input"); renameInput.type = "text"; renameInput.maxLength = 40; renameInput.placeholder = "Apelido (vazio volta ao nome SSH)";
 const renameSave = el("button", "btn btn-primary btn-small", "Salvar"); renameSave.type = "button";
 renameForm.append(renameInput, renameSave);
-detailEl.append(renameForm);
+manutencaoEl.append(renameForm);
 renameBtn.addEventListener("click", () => {
   if (selected === null) return;
   renameForm.hidden = !renameForm.hidden;
