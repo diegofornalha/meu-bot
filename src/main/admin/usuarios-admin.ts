@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { MotorNovoUsuario, UsuariosVisao } from "../../shared/ipc";
-import { RECURSOS_PADRAO, pressaoDe, recentesDe, type MarcaBox, conferirMinimo, pctMinimo, motivoSsh, PREFIXO_USUARIO, boxesDesatualizadas, suspensasDesatualizadas, capacidadeDe, governancaDe, isolamentoTodosSh, reservaDe, reservaHostSh, nomeParaCriar, motorDe, openclawSemearSh, usuarioComChavesSh, lingerSh, aliasDoUsuario, blocoSshUsuario, candidatosAoSeletor, podeIrAoSeletor, configTemHost, removerBlocoUsuario, apelidoSh, apelidoValido, swapLigarSh, recursosSh, apagarItemSh, caminhoDentro, lerMaiores, maioresSh, apagarSh, sessaoAindaAberta, hermesGlobalSh, openclawGlobalSh, transcritorSh, COTA_LIGAR_SH, limiteKbDe, limiteSh, LISTAR_SH, lerUsuarios, NOME_USUARIO_RE, PROTEGIDOS, RESERVADOS, whatsappAlvoSh } from "./usuarios-core";
+import { RECURSOS_PADRAO, pressaoDe, recentesDe, type MarcaBox, conferirMinimo, pctMinimo, motivoSsh, PREFIXO_USUARIO, boxesDesatualizadas, suspensasDesatualizadas, capacidadeDe, governancaDe, isolamentoTodosSh, reservaDe, reservaHostSh, nomeParaCriar, motorDe, openclawSemearSh, usuarioComChavesSh, lingerSh, aliasDoUsuario, blocoSshUsuario, candidatosAoSeletor, podeIrAoSeletor, configTemHost, removerBlocoUsuario, suspensasNoSshConfig, apelidoSh, apelidoValido, swapLigarSh, recursosSh, apagarItemSh, caminhoDentro, lerMaiores, maioresSh, apagarSh, sessaoAindaAberta, hermesGlobalSh, openclawGlobalSh, transcritorSh, COTA_LIGAR_SH, limiteKbDe, limiteSh, LISTAR_SH, lerUsuarios, NOME_USUARIO_RE, PROTEGIDOS, RESERVADOS, whatsappAlvoSh } from "./usuarios-core";
 import { runSsh } from "../whatsapp/whatsapp";
 import { registrar } from "../auditoria/auditoria";
 import { log } from "../maquina/backend";
@@ -85,7 +85,7 @@ export async function usuariosDaMaquina(host: string): Promise<UsuariosVisao> {
   // A raiz também é a fonte de quem está suspenso: a box suspensa sai do seletor do admin (e volta quando for reativada).
   // Só com a leitura inteira: sem a marca SUSPENSAS=ok, "ninguém suspenso" seria desmarcar todas porque o comando falhou.
   if (l.suspensas !== null && suspensasNoSeletor(host, l.suspensas)) refreshPickerIfOpen();
-  return { usuarios: l.usuarios, hostname: a?.hostname ?? null, port: a?.port ?? null, chave: a?.arquivo ?? null, discoKb: l.discoKb, cota: l.cota, hermes: l.hermes, openclaw: l.openclaw, ram: l.ram, userSlice: l.userSlice, cpus: l.cpus, capacidade, governanca: governancaDe(l), backendDoApp: bundledBackendVersion(), pctMinimo: l.discoKb === null ? null : pctMinimo(l.discoKb) };
+  return { usuarios: l.usuarios, avisoSuspensas: avisosDasSuspensas.get(host) ?? null, hostname: a?.hostname ?? null, port: a?.port ?? null, chave: a?.arquivo ?? null, discoKb: l.discoKb, cota: l.cota, hermes: l.hermes, openclaw: l.openclaw, ram: l.ram, userSlice: l.userSlice, cpus: l.cpus, capacidade, governanca: governancaDe(l), backendDoApp: bundledBackendVersion(), pctMinimo: l.discoKb === null ? null : pctMinimo(l.discoKb) };
 }
 
 /**
@@ -502,13 +502,23 @@ function tirarDoSshConfig(host: string, n: string): boolean {
  * cópia antes; bloco de outra origem fica. Reativada, a sincronização ao abrir a aba Usuários a põe de volta
  * (`candidatosAoSeletor` volta a incluí-la). Vale para a leitura da aba e para a varredura do suporte.
  */
+const avisosDasSuspensas = new Map<string, string>();
 registrarAoLerSuspensas((host, suspensas) => {
-  let tirou = false;
-  for (const n of suspensas) {
-    if (!tirarDoSshConfig(host, n)) continue;
-    closeTunnel(aliasNoMeuBot(host, n).alias); tirou = true;
-    log(`[usuarios] ${host}: ${n} está suspensa: o alias dela saiu do ~/.ssh/config deste Mac (volta pela aba Usuários quando for reativada)`);
+  let tirou = false; const falhas: string[] = [];
+  // Uma por vez, e a falha de uma (disco, permissão, a cópia de antes) não deixa as outras no arquivo.
+  for (const n of suspensasNoSshConfig(lerSshConfig().texto, suspensas, (x) => aliasNoMeuBot(host, x).alias)) {
+    try {
+      if (!tirarDoSshConfig(host, n)) continue;
+      closeTunnel(aliasNoMeuBot(host, n).alias); tirou = true;
+      log(`[usuarios] ${host}: ${n} está suspensa: o alias dela saiu do ~/.ssh/config deste Mac (volta pela aba Usuários quando for reativada)`);
+    } catch (e) {
+      const motivo = e instanceof Error ? e.message : String(e);
+      falhas.push(`${n} (${motivo})`); log(`[usuarios] ${host}: ${n} está suspensa, mas não saiu do ~/.ssh/config: ${motivo}`);
+    }
   }
+  // A aba Usuários mostra: sem isso a falha ficava só no log e o meu-bot deste Mac seguia tentando entrar na conta.
+  if (falhas.length > 0) avisosDasSuspensas.set(host, `Não consegui tirar do ~/.ssh/config deste Mac o atalho de: ${falhas.join(", ")}. O meu-bot daqui ainda vai tentar entrar ${falhas.length === 1 ? "nela" : "nelas"}.`);
+  else avisosDasSuspensas.delete(host);
   if (tirou) refreshPickerIfOpen();
 });
 

@@ -487,3 +487,18 @@ test("usuários: mudancasDeSuspensa devolve só quem trocou de estado (a suspens
   assert.deepEqual(mudancasDeSuspensa(pessoas, new Set(["box-1", "box-2"])), [{ id: "a", usuario: "box-1", suspensa: true }, { id: "d", usuario: "box-4", suspensa: false }]);
   assert.deepEqual(mudancasDeSuspensa(pessoas, new Set(["box-2", "box-4"])), []);
 });
+
+test("suspensasNoSshConfig: sai só a suspensa com o bloco que o admin escreveu; Host à mão fica; a segunda leitura não acha nada", () => {
+  const { suspensasNoSshConfig, removerBlocoUsuario, blocoSshUsuario } = createRequire(import.meta.url)("../../dist/main/admin/usuarios-core.js");
+  const aliasDe = (n) => `maq-${n}`;
+  const bloco = (n) => blocoSshUsuario({ alias: aliasDe(n), hostname: "198.51.100.7", port: "22", user: n, chave: "~/.ssh/id_ed25519", maquina: "maq" });
+  // box-a e box-b: blocos do admin; box-c: a pessoa escreveu o Host à mão (sem a marca); box-d: suspensa sem nada no arquivo.
+  const aMao = "Host maq-box-c\n    HostName 198.51.100.7\n    User box-c\n";
+  const texto = `Host outra\n    HostName exemplo\n${bloco("box-a")}${bloco("box-b")}\n${aMao}`;
+  assert.deepEqual(suspensasNoSshConfig(texto, new Set(["box-a", "box-c", "box-d"]), aliasDe), ["box-a"]);
+  assert.deepEqual(suspensasNoSshConfig(texto, new Set(), aliasDe), []);
+  // Tirado o bloco (o que o admin grava), a leitura seguinte não tem mais o que tirar, e o resto do arquivo ficou como estava.
+  const depois = removerBlocoUsuario(texto, aliasDe("box-a")).texto;
+  assert.deepEqual(suspensasNoSshConfig(depois, new Set(["box-a", "box-c", "box-d"]), aliasDe), []);
+  assert.match(depois, /^Host maq-box-b$/m); assert.match(depois, /^Host maq-box-c$/m); assert.match(depois, /^Host outra$/m); assert.doesNotMatch(depois, /maq-box-a/);
+});
