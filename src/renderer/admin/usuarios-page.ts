@@ -5,7 +5,7 @@
  * de quem já ocupa mais não corta às cegas: a aba mostra o que ocupa espaço e o admin escolhe o que apagar.
  * O main acha a máquina pela janela e confere tudo; a tela só pede. Fábrica como auditoria-page.ts.
  */
-import { backendAtras, pctDe, textoDoLimite } from "../lib/admin-view.js";
+import { SUSPENSA_TITULO, backendAtras, pctDe, textoDoLimite } from "../lib/admin-view.js";
 import type { MeuBotApi, UsuarioMaquina, UsuariosVisao } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
@@ -232,7 +232,7 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
     // Backend por box: quem está atrás da versão deste app ganha o botão de reinstalar em todas (uma por vez; quem
     // está com chat em andamento é pulado e aparece na mensagem final).
     const doApp = visao?.backendDoApp ?? null;
-    const atrasadas = visao === null || doApp === null ? [] : visao.usuarios.filter((u) => u.backendInstalado && !u.sudo && backendAtras(u.backendVersao, doApp));
+    const atrasadas = visao === null || doApp === null ? [] : visao.usuarios.filter((u) => u.backendInstalado && !u.sudo && !u.suspensa && backendAtras(u.backendVersao, doApp));
     if (atrasadas.length > 0) {
       const ab = el("button", "btn btn-primary btn-small", ocupado === "backends" ? "Atualizando… (alguns minutos)" : `Atualizar todas (${atrasadas.length})`); ab.type = "button"; ab.disabled = ocupado !== null;
       ab.title = `Reinstala o backend do meu-bot ${visao?.backendDoApp ?? ""} em: ${atrasadas.map((u) => u.nome).join(", ")}. O serviço de cada uma reinicia; quem está com chat em andamento é pulado.`;
@@ -355,7 +355,7 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
           const tdAp = el("td", "usuarios-acoes");
           // "Nos seletores": refaz, para este usuário, o que criar e a sincronização ao abrir a aba já fazem (meu-bot e admin).
           // Vale para toda conta comum, preparada ou não: é a nova tentativa quando a sincronização falhou. Põe a chave deste Mac antes.
-          if (!u.sudo && !PROTEGIDOS.has(u.nome)) {
+          if (!u.sudo && !u.suspensa && !PROTEGIDOS.has(u.nome)) {
             const ab = el("button", "btn btn-ghost btn-small", ocupado === `abrir:${u.nome}` ? "…" : "Nos seletores"); ab.type = "button"; ab.disabled = ocupado !== null;
             ab.title = `Autoriza a chave deste Mac na conta (como root, se ainda falta) e põe este usuário no seletor do meu-bot e do staging (~/.ssh/config deste Mac, com cópia antes) e no do admin, sem instalar nada na conta`;
             ab.addEventListener("click", () => {
@@ -368,7 +368,7 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
             tdAp.append(ab, " ");
           }
           // Conta sem o onboarding completo (criada antes dele, ou um passo falhou): retoma de onde parou.
-          if (!u.pronto && !u.sudo && !PROTEGIDOS.has(u.nome)) {
+          if (!u.pronto && !u.sudo && !u.suspensa && !PROTEGIDOS.has(u.nome)) {
             const pp = el("button", "btn btn-ghost btn-small", ocupado === `preparar:${u.nome}` ? "Preparando… (alguns minutos)" : "Preparar"); pp.type = "button"; pp.disabled = ocupado !== null;
             pp.title = "Instala o Claude Code e o backend do meu-bot na conta dele e deixa o agente do WhatsApp dela (Hermes ou OpenClaw) com a transcrição da máquina; o que já está feito passa direto";
             pp.addEventListener("click", () => { void rodar(`preparar:${u.nome}`, () => deps.api.adminUsuarioPreparar(u.nome), `✓ ${u.nome} está pronto: falta só entrar no Claude e ler o QR do WhatsApp.`); });
@@ -410,6 +410,8 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
             setTimeout(() => ia.focus(), 0);
           } else {
             if (u.apelido !== "") tdNome.append(el("strong", "", u.apelido), el("br"), el("span", "hint", u.nome)); else tdNome.append(u.nome);
+            // Conta expirada na máquina (é como o provisionador suspende uma box): o app não tenta entrar nela.
+            if (u.suspensa) { const ss = el("span", "usuarios-suspensa", "suspensa"); ss.title = SUSPENSA_TITULO; tdNome.append(" ", ss); }
             const ed = el("button", "linkish", " ✎"); ed.type = "button"; ed.title = "Apelido (nome de exibição): o login e a pasta não mudam"; ed.disabled = ocupado !== null;
             ed.addEventListener("click", () => { editandoApelido = u.nome; apelidoTxt = u.apelido; render(); });
             tdNome.append(ed);
@@ -418,8 +420,9 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
           const tdAcesso = el("td"); if (acesso !== "") tdAcesso.append(el("code", "usuarios-ssh", acesso));
           // Backend: a versão gravada na conta dela; "desatualizado" quando este app traz uma mais nova ("Atualizar todas" no topo).
           const atras = u.backendInstalado && v.backendDoApp !== null && backendAtras(u.backendVersao, v.backendDoApp);
-          const tdBk = el("td", atras ? "notice-warn" : "", !u.backendInstalado ? "—" : `${u.backendVersao ?? "sem versão"}${atras ? " · desatualizado" : ""}`);
-          if (atras) tdBk.title = `este app traz o backend ${v.backendDoApp}; "Atualizar todas" reinstala (o serviço dela reinicia; com chat em andamento ela é pulada)`;
+          // Suspensa e atrás: não é pendência do admin (o "Atualizar todas" não a conta); atualiza quando voltar.
+          const tdBk = el("td", atras && !u.suspensa ? "notice-warn" : "", !u.backendInstalado ? "—" : `${u.backendVersao ?? "sem versão"}${atras ? (u.suspensa ? " · atualiza quando voltar" : " · desatualizado") : ""}`);
+          if (atras) tdBk.title = u.suspensa ? `este app traz o backend ${v.backendDoApp}, mas a conta está suspensa: o "Atualizar todas" a deixa de fora até ela ser reativada` : `este app traz o backend ${v.backendDoApp}; "Atualizar todas" reinstala (o serviço dela reinicia; com chat em andamento ela é pulada)`;
           tr.append(tdNome, el("td", "", u.sudo ? "sim" : "não"), el("td", "", u.meuBot ? "instalado" : "—"), tdBk, tdRamUso, tdPr, tdRam, tdCpu, tdUsado, tdLimite, tdPct, tdAcesso, tdAp);
           t.append(tr);
         }

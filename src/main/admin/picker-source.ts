@@ -19,7 +19,7 @@ import { vpsNova } from "./vps-nova-admin";
 
 export const adminPickerSource: PickerSource = {
   title: "meu-bot-admin-gestao · escolher pessoa",
-  hosts: () => [...(caps().hostLocal && aliasDoEsteMac() === null ? [LOCAL_HOST] : []), ...knownPeople().filter((p) => p.on).map((p) => p.alias)],
+  hosts: () => [...(caps().hostLocal && aliasDoEsteMac() === null ? [LOCAL_HOST] : []), ...knownPeople().filter((p) => p.on && !p.suspensa).map((p) => p.alias)],
   abrirComo: async (host) => (host === LOCAL_HOST ? esteMacComoPessoa() : host),
   support: () => ({ people: knownPeople(), adminKey: adminKeyExists() }),
   registerIpc: ({ fromPicker, progressoLivre }) => {

@@ -776,6 +776,29 @@ tira dos dois; ninguém instala nada na conta (Claude Code, login e backend fica
   mensagem final lista puladas e falhas. O guard do `admin:action` aceita `install-backend`, e um teste em
   `admin-view.test.mjs` confere todo id de `ADMIN_ACTIONS` contra o main.
 
+## Box suspensa: o admin não tenta entrar nela (18 dez 2026)
+
+- **Problema:** o provisionador suspende uma box expirando a conta (`usermod --expiredate 1`): o sshd a recusa até
+  com a chave certa. O admin não sabia disso e continuava entrando nela: o "Atualizar todas (1)" terminava em
+  "0 atualizada(s) · box-…: Connection closed by …", a varredura de 30 min e a sondagem do seletor batiam na conta, e
+  cada recusa conta como falha de login do IP do admin. Com várias seguidas o sshd (`PerSourcePenalties`) derrubava
+  também as conexões boas daquele IP: a central de auditoria e o root davam "Connection closed" sem motivo aparente.
+- **Agora a raiz é a fonte:** `LISTAR_SH` inclui o `SUSPENSAS_SH`, que lê o campo 8 do `/etc/shadow` e imprime
+  `S\t<nome>` por conta expirada, mais `SUSPENSAS=ok` no fim (sem essa marca a leitura não vale: ninguém é dado por
+  reativado porque o comando falhou). `lerUsuarios` preenche `UsuarioMaquina.suspensa`.
+- **Aba Usuários:** selo **suspensa** ao lado do nome; a coluna Backend diz "atualiza quando voltar" em vez de
+  "desatualizado"; "Nos seletores" e "Preparar" somem da linha (os dois entram na conta). `boxesDesatualizadas` e
+  `candidatosAoSeletor` deixam a suspensa de fora, então o "Atualizar todas (N)" não a conta e a sincronização ao
+  abrir a aba não a adota; se o botão roda por causa de outra box, ela aparece como pulada ("conta suspensa").
+- **Seletor do admin:** `suspensasNoSeletor` grava a marca na pessoa (`pessoas.json`), fecha o túnel dela e a tira
+  dos hosts (`picker-source.ts`), como quem desligou o suporte: sem linha na lista não há sondagem, selo de plano nem
+  "Abrir". Uma nota abaixo da lista diz quantas e quais ficaram de fora (`notaDasSuspensas`).
+- **Como ela volta:** a marca é refeita a cada leitura da aba Usuários e, sem ninguém abrir a aba, pela varredura
+  (`conferirSuspensas`: um SSH por máquina-raiz com boxes no seletor, 1 min depois de abrir o admin e a cada 30 min).
+  Reativada no provisionador, a box volta à lista em até 30 min, ou na hora ao abrir a aba Usuários da máquina.
+- **O que fica de fora:** o seletor do meu-bot de cliente lê o `~/.ssh/config` e não tem a visão do root; o alias
+  de uma box suspensa continua lá e a sondagem dele ainda é recusada.
+
 ## Faixa de depuração ligada por padrão no admin (3 nov 2026)
 
 - `padraoDaVariante()` (`src/main/app/depuracao.ts`) passa a valer para o meu-bot-admin além do staging: a janela de

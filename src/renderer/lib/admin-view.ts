@@ -254,6 +254,17 @@ export const personSuffix = (p: SupportPerson, now: number = Date.now()): string
   ` · ${p.machine !== null ? `${p.machine} · ` : ""}${p.hostname}${p.port !== 22 ? `:${p.port}` : ""}${p.local ? " · só alcançável deste Mac" : ""}${p.conta ? ` · ${p.conta}` : ""}${p.seenAt !== "" ? ` · ${timeAgo(p.seenAt, now)}` : ""}`;
 
 export const EMPTY_PEOPLE_TEXT = "Ninguém ainda. Clique em ⇅ para trazer as máquinas do seu ~/.ssh/config, ou use Adicionar pessoa com o código dela ou um host (ssh agente-box). Com a caixa de entrada configurada (scripts/suporte-setup.mjs), quem ligar \"Permitir suporte\" no meu-bot aparece aqui sozinho.";
+/** Título do selo "suspensa" (aba Usuários) e da nota do seletor: o que é e por que o app não entra nela. */
+export const SUSPENSA_TITULO = "A conta está expirada na máquina: é assim que uma box é suspensa. O SSH a recusa até com a chave certa, então o app não tenta entrar nela (nem atualizar o backend). Ela volta sozinha quando for reativada.";
+/**
+ * A nota do seletor do admin para as boxes suspensas, que ficam fora da lista: quantas e quais (arquivada não conta,
+ * já estava escondida). null = nenhuma. Sem a nota, a box sumia da lista sem dizer por quê.
+ */
+export function notaDasSuspensas(people: readonly Pick<SupportPerson, "name" | "suspensa" | "archived" | "on">[]): string | null {
+  const nomes = people.filter((p) => p.suspensa && p.on && !p.archived).map((p) => p.name);
+  if (nomes.length === 0) return null;
+  return `${nomes.length === 1 ? "1 box suspensa" : `${nomes.length} boxes suspensas`} na máquina, fora da lista: ${nomes.join(", ")}. ${nomes.length === 1 ? "Volta sozinha quando for reativada." : "Voltam sozinhas quando forem reativadas."}`;
+}
 /**
  * Máquinas do ~/.ssh/config deste Mac que o ⇅ do admin ainda precisa pôr na lista: todo alias que o meu-bot mostraria
  * (menos "local"), tirando os aliases de suporte (`suporte-…`, são as próprias pessoas) e as máquinas que já são

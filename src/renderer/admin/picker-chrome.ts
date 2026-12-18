@@ -7,7 +7,7 @@
 import type { PickerApi, PickerInit } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { EMPTY_PEOPLE_TEXT, MISSING_ADMIN_KEY_TEXT } from "../lib/admin-view.js";
+import { EMPTY_PEOPLE_TEXT, MISSING_ADMIN_KEY_TEXT, SUSPENSA_TITULO, notaDasSuspensas } from "../lib/admin-view.js";
 
 export interface AdminPickerChromeDeps {
   listEl: HTMLElement;
@@ -50,6 +50,8 @@ export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPicker
   const archivedBox = el("input"); archivedBox.type = "checkbox";
   archivedSwitch.append(archivedBox, el("span", "track"), el("span", "switch-label", "mostrar arquivadas"));
   archivedBox.addEventListener("change", () => deps.setShowArchived(archivedBox.checked));
+  // Boxes suspensas na máquina ficam fora da lista (ninguém entra nelas); a nota diz quais, para não sumirem sem aviso.
+  const suspensasNota = el("p", "suspensas-nota"); suspensasNota.hidden = true; suspensasNota.title = SUSPENSA_TITULO;
   let peopleRefreshed = false;
 
   async function refreshPeople(): Promise<void> {
@@ -74,6 +76,8 @@ export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPicker
       if (!support.adminKey) { deps.noteEl.hidden = false; deps.noteEl.textContent = MISSING_ADMIN_KEY_TEXT; }
       // O interruptor só aparece quando há alguém arquivado.
       archivedSwitch.hidden = !support.people.some((p) => p.archived);
+      const suspensas = notaDasSuspensas(support.people);
+      suspensasNota.hidden = suspensas === null; suspensasNota.textContent = suspensas ?? "";
       if (addBox.isConnected) return;
       addBox.className = "add-person";
       const open = el("button", "btn btn-ghost btn-small", "Adicionar"); open.type = "button";
@@ -135,7 +139,7 @@ export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPicker
       const contasBtn = el("button", "btn btn-ghost btn-small", "◉ Contas ↗"); contasBtn.type = "button"; contasBtn.title = "Abre a janela Contas: toda conta, com ou sem máquina, separada por Mac, Windows e Linux";
       contasBtn.addEventListener("click", () => { void deps.api.contasAbrir().catch((err: unknown) => deps.showError("contas", err)); });
       const row = el("div", "add-actions"); row.append(open, vpsBtn, el("span", "foot-caption", "sincronizar ssh"), syncBtn, prodBtn, contasBtn);
-      addBox.append(row, form, msg, vpsForm, archivedSwitch);
+      addBox.append(row, form, msg, vpsForm, archivedSwitch, suspensasNota);
       deps.listEl.after(addBox);
     },
     refreshPeopleOnce: () => {
