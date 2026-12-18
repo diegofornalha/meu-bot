@@ -72,7 +72,8 @@ export function mountAuditoriaPage(deps: AuditoriaPageDeps): { open: () => void 
     if (v.arquivadas > 0) {
       const nota = el("p", "hint auditoria-arquivo", `Tela limpa${v.arquivadoEm !== null ? ` em ${quando(v.arquivadoEm)}` : ""}: ${v.arquivadas} ${v.arquivadas === 1 ? "registro guardado" : "registros guardados"} na central e na máquina. `);
       const ver = el("button", "btn btn-ghost btn-small", verArquivadas ? "Ocultar" : "Ver"); ver.type = "button";
-      ver.addEventListener("click", () => { verArquivadas = !verArquivadas; pagina = 0; void ler(); });
+      // A leitura falhou (central fora): o botão volta ao que a tela mostra, em vez de dizer "Ocultar" sem lista.
+      ver.addEventListener("click", () => { const antes = verArquivadas; verArquivadas = !antes; pagina = 0; void ler().then(() => { if (erro !== null) { verArquivadas = antes; render(); } }); });
       nota.append(ver);
       box.append(nota);
     }
