@@ -31,6 +31,7 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  * add-ons); `chave` = var preenchida só no ambiente `so` (no outro, vazia). Cada uma só vale na forma descrita: outra diferença na mesma chave reprova.
  */
 const TEMPORARIAS_DO_REPO = [
+  { addon: "meu-bot-modelo-avancado", so: "staging", ate: "2027-01-31", motivo: "o adicional do modelo mais avançado está na compra de teste no staging; o produto de produção ainda não foi criado, e pôr o item no catálogo de produção tira o modelo do topo de quem não contratou", decidir: "ponha o add-on em [vars] com o produto de produção (é o lançamento), tire-o do staging, ou renove a validade aqui com o motivo" },
 ];
 
 const OUTRO = { staging: "producao", producao: "staging" };
@@ -122,10 +123,11 @@ test("paridade: valor diferente, chave num ambiente só e add-on desigual reprov
 });
 
 test("paridade: exceção temporária vale até a data e falha depois, dizendo o que decidir", () => {
-  // Hoje não há exceção no repositório: o caso usa uma de exemplo, com o staging vendendo um add-on a mais.
+  // O caso usa uma exceção de exemplo, com o staging vendendo um add-on a mais, ao lado das que o repositório tiver
+  // (que seguem valendo nas datas do exemplo, ou o primeiro teste deste arquivo já teria reprovado).
   const base = varsDoWrangler(TOML), extra = { produto: "prod_teste", centavos: 100, rotulo: "Teste" };
   const vars = { ...base, staging: { ...base.staging, [ADDONS]: JSON.stringify({ ...JSON.parse(base.staging[ADDONS]), "meu-bot-teste": extra }) } };
-  const temp = [{ addon: "meu-bot-teste", so: "staging", ate: "2026-12-31", motivo: "exemplo", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" }];
+  const temp = [...TEMPORARIAS_DO_REPO.map((t) => ({ ...t, ate: "9999-12-31" })), { addon: "meu-bot-teste", so: "staging", ate: "2026-12-31", motivo: "exemplo", decidir: "crie o produto de produção e ponha o add-on em [vars], tire-o do staging, ou renove a validade aqui com o motivo" }];
   assert.deepEqual(divergencias(vars, "2026-12-31", temp), [], "o último dia ainda vale");
   const depois = divergencias(vars, "2027-01-01", temp).join("\n");
   assert.match(depois, /add-on meu-bot-teste só em staging: a exceção temporária venceu em 2026-12-31/);
