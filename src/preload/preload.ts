@@ -399,6 +399,12 @@ const adminApi: MeuBotAdminApi = {
   adminLinkPublicoRemover: (nome: string, item: string) => ipcRenderer.invoke("admin:link-publico-remover", { nome, item }),
   adminUsuarioNosSeletores: (nome: string) => ipcRenderer.invoke("admin:usuario-seletores", { nome }),
   adminUsuariosSincronizar: () => ipcRenderer.invoke("admin:usuarios-sincronizar", {}),
+  adminAcessos: () => ipcRenderer.invoke("admin:acessos", {}),
+  adminAcessoAutorizar: (conta: string, nome: string) => ipcRenderer.invoke("admin:acesso-autorizar", { conta, nome }),
+  adminAcessoRevogar: (conta: string, nome: string) => ipcRenderer.invoke("admin:acesso-revogar", { conta, nome }),
+  adminAcessoRemoverChave: (conta: string, impressao: string) => ipcRenderer.invoke("admin:acesso-remover-chave", { conta, impressao }),
+  adminAcessoReconhecer: (conta: string, impressao: string, nome: string) => ipcRenderer.invoke("admin:acesso-reconhecer", { conta, impressao, nome }),
+  adminAcessoCodigo: (conta: string) => ipcRenderer.invoke("admin:acesso-codigo", { conta }),
   adminUsuarioMaiores: (nome: string) => ipcRenderer.invoke("admin:usuario-maiores", { nome }),
   adminUsuarioApagarItem: (nome: string, caminho: string) => ipcRenderer.invoke("admin:usuario-apagar-item", { nome, caminho }),
 };

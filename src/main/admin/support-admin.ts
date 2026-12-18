@@ -19,7 +19,7 @@ import { HERMES_RESTART_SH } from "../whatsapp/whatsapp-hermes-core";
 import { APP_CONVERSAS_DIR, APP_CONV_ID_RE, PROJECT_DIR_RE, SESSION_ID_RE, isBotChatId, parseAppTranscript, parseBotChatList, parseClaudeTranscript } from "../conversa/bot-chats";
 import { anotarApagadaSh } from "../conversa/apagadas-core";
 import { LER_CAIXA_SH, SUPORTE_BACKEND_MIN, SUPORTE_CONV_RECENTE, anexarSuporteSh, backendSemSuporte, convDaSessao, doSuporteNaConversa, lerCaixaDoSuporte, linhaDoSuporte, novoIdSuporte, partesDaLeitura, textoDoSuporte, type SuporteMensagem, type SuporteVia } from "../suporte/suporte-mensagens-core";
-import { SHARE_FILE, SUPPORT_BLOCK_FILE, adminSshBlock, adoptScript, authorizedKeysScript, decodeSupportCode, knownHostsLine, legacyMachineId, machineId, parseAdoptHostKey, parseSshAddTarget, parseSshG, parseSupportProgress, parseSupportShare, removeDeliverySh, supportAlias, type SupportCode } from "../suporte/support-code";
+import { SHARE_FILE, SUPPORT_BLOCK_FILE, adminSshBlock, adoptScript, authorizedKeysScript, decodeSupportCode, knownHostsLine, legacyMachineId, machineId, parseAdoptHostKey, parseSshAddTarget, parseSshG, parseSupportProgress, parseSupportShare, publicKeyBody, removeDeliverySh, supportAlias, USER_RE, type SupportAdmin, type SupportCode } from "../suporte/support-code";
 import { entregar, registrar, registroSh } from "../auditoria/auditoria";
 import type { Acao } from "../auditoria/auditoria-core";
 import { esquecerWhatsapp, runSsh, whatsappChats, whatsappClearSessions, whatsappStatus } from "../whatsapp/whatsapp";
@@ -41,7 +41,7 @@ import { juntarVinculo, parseVinculo, type VinculoDaPessoa } from "./vinculo-cor
 import { idDaMaquina } from "../licenca/licenca-conta";
 
 /** `superAdmin`: este app lê a central de auditoria (página Auditoria). `backupDestinatario`: chave age pública do super admin (backups). */
-interface AdminConfig { admin: string; superAdmin: boolean; backupDestinatario: string; inbox: { alias: string } }
+interface AdminConfig { admin: string; superAdmin: boolean; backupDestinatario: string; inbox: { alias: string }; /** Só no app do super admin: os admins inscritos (nome + pública), os que ele pode autorizar em cada box. */ admins: SupportAdmin[] }
 interface Stored { code: SupportCode; seenAt: string; source: "caixa" | "colado"; archived: boolean; /** Apelido que o admin deu (vence o nome do código; vazio = nenhum). */ nickname: string; /** Último plano visto da conta (cache para o selo do seletor, sem SSH); ausente = desconhecido. */ plan?: PlanName; /** A última ligação vista entre esta máquina e uma conta (página Suporte): o uuid do maquina.json dela, o id e o e-mail da conta. Cache, sem SSH: é por ele que a janela Contas casa a conta com a pessoa. */ vinculo?: VinculoDaPessoa; /** Entrou por "ssh <host>" (conta do admin, sem o meu-bot dela): o admin prepara Claude Code, login e backend. */ adotada?: true; /** Usuário de login criado/visto na aba "Usuários" da máquina com este id (a raiz): só aparece, ninguém o prepara. */ usuarioDe?: string }
 
 const configPath = (): string => (app.isPackaged ? path.join(process.resourcesPath, "config", "suporte.json") : path.join(app.getAppPath(), "build", "suporte", "suporte.json"));
@@ -53,16 +53,19 @@ export function caixaDeEntrada(): { alias: string; admin: string } {
 
 function adminConfig(): AdminConfig {
   try {
-    const raw = JSON.parse(fs.readFileSync(configPath(), "utf8")) as { admin?: unknown; superAdmin?: unknown; backupDestinatario?: unknown; inbox?: { alias?: unknown } };
+    const raw = JSON.parse(fs.readFileSync(configPath(), "utf8")) as { admin?: unknown; superAdmin?: unknown; backupDestinatario?: unknown; inbox?: { alias?: unknown }; admins?: unknown };
+    const admins = (Array.isArray(raw.admins) ? raw.admins : []).flatMap((a: unknown): SupportAdmin[] => { const o = (a ?? {}) as { nome?: unknown; chave?: unknown }; return typeof o.nome === "string" && o.nome.trim() !== "" && typeof o.chave === "string" && publicKeyBody(o.chave) !== null ? [{ nome: o.nome.trim().slice(0, 40), chave: publicKeyBody(o.chave)! }] : []; });
     const alias = raw.inbox?.alias;
     const dest = typeof raw.backupDestinatario === "string" && /^age1[0-9a-z]{58}$/.test(raw.backupDestinatario) ? raw.backupDestinatario : "";
-    return { admin: typeof raw.admin === "string" ? raw.admin : "suporte", superAdmin: raw.superAdmin === true, backupDestinatario: dest, inbox: { alias: typeof alias === "string" && isValidHost(alias) ? alias : "" } };
+    return { admin: typeof raw.admin === "string" ? raw.admin : "suporte", superAdmin: raw.superAdmin === true, backupDestinatario: dest, inbox: { alias: typeof alias === "string" && isValidHost(alias) ? alias : "" }, admins };
   } catch {
-    return { admin: "suporte", superAdmin: false, backupDestinatario: "", inbox: { alias: "" } };
+    return { admin: "suporte", superAdmin: false, backupDestinatario: "", inbox: { alias: "" }, admins: [] };
   }
 }
 export const adminName = (): string => adminConfig().admin;
 export const isSuperAdmin = (): boolean => adminConfig().superAdmin;
+/** Os admins que o `scripts/suporte-setup.mjs` inscreveu (vêm no suporte.json do app do super admin; vazio nos outros). */
+export const adminsInscritos = (): SupportAdmin[] => adminConfig().admins;
 export const backupDestinatario = (): string => adminConfig().backupDestinatario;
 /**
  * ssh para a central de auditoria (usuário "auditoria" na caixa, pelo alias do admin): a chave deste admin, que
@@ -835,6 +838,17 @@ export async function adicionarUsuario(rootAlias: string, meuBotAlias: string, n
   if (r.code !== 0) throw new Error(`entrou na lista, mas a chave do admin não entrou: ${lastLine(r)}`);
   log(`[usuarios] ${rootAlias}: ${nome} entrou no seletor do admin como ${supportAlias(code)}`);
   return { alias: supportAlias(code), novo: true };
+}
+
+/**
+ * O código de suporte (`MBS1.…`) de um usuário da máquina-raiz: mesmo endereço, porta e chave do servidor, outro
+ * usuário. É o que o super admin manda ao admin que ele autorizou na box; o admin cola em "Adicionar pessoa" e entra
+ * com a chave dele. Sem segredo: o código só diz onde a conta fica.
+ */
+export function codigoDoUsuario(rootAlias: string, nome: string): string {
+  const raiz = raizDe(rootAlias);
+  if (!USER_RE.test(nome)) throw new Error("usuário inválido");
+  return encode({ ...raiz.code, name: nome.slice(0, 40), user: nome, state: "on", at: new Date().toISOString() });
 }
 
 /** O usuário apagado sai do seletor do admin (pela identidade: chave do servidor + usuário + porta), sem SSH na conta que não existe mais. */
