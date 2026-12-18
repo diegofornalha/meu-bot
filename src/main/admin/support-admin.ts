@@ -440,6 +440,13 @@ export function apelidoDoUsuarioNoSeletor(rootAlias: string, nome: string, apeli
 }
 
 /**
+ * Quem mais age a cada leitura inteira das contas suspensas de uma máquina: a aba Usuários tira o alias delas do
+ * ~/.ssh/config deste Mac. Registro, e não import: usuarios-admin.ts já importa este módulo.
+ */
+let aoLerSuspensas: ((rootAlias: string, suspensas: ReadonlySet<string>) => void) | null = null;
+export function registrarAoLerSuspensas(f: (rootAlias: string, suspensas: ReadonlySet<string>) => void): void { aoLerSuspensas = f; }
+
+/**
  * O que a raiz disse das contas suspensas (expiradas) vale para as pessoas desta máquina no seletor do admin: a
  * suspensa sai da lista, da sondagem e da varredura, e a que voltou entra de novo. Entrar numa conta expirada não
  * funciona nem com a chave certa, e cada tentativa é uma falha de login do IP deste Mac: com várias seguidas o sshd
@@ -448,6 +455,8 @@ export function apelidoDoUsuarioNoSeletor(rootAlias: string, nome: string, apeli
 export function suspensasNoSeletor(rootAlias: string, suspensas: ReadonlySet<string>): boolean {
   let raiz: { id: string; code: SupportCode };
   try { raiz = raizDe(rootAlias); } catch { return false; }
+  // A cada leitura inteira, não só quando a marca muda: o outro seletor (o ~/.ssh/config) pode ter ficado para trás.
+  try { aoLerSuspensas?.(rootAlias, suspensas); } catch (e) { log(`[usuarios] ${rootAlias}: não tirei as suspensas do ~/.ssh/config: ${e instanceof Error ? e.message : String(e)}`); }
   const m = load();
   const daMaquina = [...m].filter(([id, s]) => id !== raiz.id && s.code.hostKey === raiz.code.hostKey && s.code.port === raiz.code.port && s.code.hostname === raiz.code.hostname);
   const mudancas = mudancasDeSuspensa(daMaquina.map(([id, s]) => ({ id, usuario: s.code.user, suspensa: s.suspensaPor !== undefined })), suspensas);

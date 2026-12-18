@@ -15,7 +15,7 @@ import { registrar } from "../auditoria/auditoria";
 import { log } from "../maquina/backend";
 import { adminKeyComment } from "../suporte/support-code";
 import { impressaoDe } from "./acessos-core";
-import { adminName, adicionarUsuario, apelidoDoUsuarioNoSeletor, esquecerUsuario, fecharConexaoDoUsuario, pessoasPorMaquina, suspensasNoSeletor, usuariosNoSeletor } from "./support-admin";
+import { adminName, adicionarUsuario, apelidoDoUsuarioNoSeletor, esquecerUsuario, fecharConexaoDoUsuario, pessoasPorMaquina, registrarAoLerSuspensas, suspensasNoSeletor, usuariosNoSeletor } from "./support-admin";
 import { closeTunnel } from "../maquina/tunnel";
 import { refreshPickerIfOpen, resondarNoSeletor } from "../maquina/picker";
 import { bundledBackendVersion, fusoDesteMac, installBackend, installClaudeCode, installStatusLine, pausaPluginFonte, probeHost } from "../maquina/hostProbe";
@@ -495,6 +495,22 @@ function tirarDoSshConfig(host: string, n: string): boolean {
   log(`[usuarios] ${host}: ${n} saiu do ~/.ssh/config (${alias})`);
   return true;
 }
+
+/**
+ * Box suspensa sai também do seletor do meu-bot e do staging deste Mac: eles sondam todo Host do ~/.ssh/config ao abrir,
+ * e o sshd recusa a conta expirada (cada recusa conta contra o IP deste Mac). Só o bloco que o admin escreveu, com
+ * cópia antes; bloco de outra origem fica. Reativada, a sincronização ao abrir a aba Usuários a põe de volta
+ * (`candidatosAoSeletor` volta a incluí-la). Vale para a leitura da aba e para a varredura do suporte.
+ */
+registrarAoLerSuspensas((host, suspensas) => {
+  let tirou = false;
+  for (const n of suspensas) {
+    if (!tirarDoSshConfig(host, n)) continue;
+    closeTunnel(aliasNoMeuBot(host, n).alias); tirou = true;
+    log(`[usuarios] ${host}: ${n} está suspensa: o alias dela saiu do ~/.ssh/config deste Mac (volta pela aba Usuários quando for reativada)`);
+  }
+  if (tirou) refreshPickerIfOpen();
+});
 
 /** O usuário nos dois seletores: o do meu-bot (~/.ssh/config) e o do admin (pessoa marcada, sem preparar a conta). */
 async function porNosSeletores(host: string, n: string): Promise<{ alias: string; aliasAdmin: string | null; novo: boolean; aviso: string | null }> {
