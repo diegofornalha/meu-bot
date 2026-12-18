@@ -27,7 +27,7 @@ root. O nome de cada chave vem dos arquivos do root (/root/.ssh/authorized_keys 
 nunca do que um app declara. Roda pelo timer meu-bot-acessos-vigia; o estado fica em /var/lib/meu-bot-acessos-vigia.
 Com --simular só imprime o que gravaria: não escreve no registro, não mexe em chave e não guarda estado.
 """
-import base64, fcntl, hashlib, json, os, re, subprocess, sys, time
+import base64, fcntl, hashlib, json, os, re, stat, subprocess, sys, time
 
 VERSAO = 1
 ADM = os.environ.get("MEUBOT_VIGIA_ADM", "/etc/ssh/meu-bot-admin")
@@ -65,7 +65,7 @@ def chaves(arq):
 
 
 def contas():
-    """root e as contas de login (uid >= 1000 com shell), com a pasta de cada uma."""
+    """A pasta do root e as contas de login (uid >= 1000 com shell): nome, pasta, uid e gid."""
     root, out = "/root", []
     for l in open(PASSWD, encoding="utf-8", errors="replace"):
         p = l.rstrip("\n").split(":")
@@ -74,7 +74,7 @@ def contas():
         if p[0] == "root":
             root = p[5]
         elif int(p[2]) >= 1000 and p[0] != "nobody" and not p[6].endswith(("nologin", "false")) and re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", p[0]):
-            out.append((p[0], p[5]))
+            out.append((p[0], p[5], int(p[2]), int(p[3]) if p[3].isdigit() else int(p[2])))
     return root, out
 
 
@@ -117,40 +117,71 @@ def porta_do_sshd():
         return "22"
 
 
-FALHAS = []
+PENDENTES = []
 
 
-def gravar(acao, alvo, detalhe):
-    """Uma linha no registro do root. O auditoria.py tira o id da máquina do usuário e da porta do SSH: sem sessão
-    SSH (aqui é o systemd), vão os mesmos que o app do admin vê ao entrar como root."""
+def escrever(acao, alvo, detalhe):
+    """Uma linha no registro do root; False se o auditoria.py não gravou. O auditoria.py tira o id da máquina do
+    usuário e da porta do SSH: sem sessão SSH (aqui é o systemd), vão os mesmos que o app do admin vê como root."""
     e = {"quem": {"tipo": "sistema", "nome": "vigia de acessos"}, "app": "backend", "acao": acao, "alvo": alvo, "detalhe": detalhe}
-    if SIMULAR:
-        print("GRAVARIA " + acao + " | " + alvo + " | " + detalhe)
-        return
     b64 = base64.urlsafe_b64encode(json.dumps(e, ensure_ascii=False).encode("utf-8")).decode().rstrip("=")
     amb = dict(os.environ, USER="root", LOGNAME="root", SSH_CONNECTION="0.0.0.0 0 0.0.0.0 " + PORTA[0])
     try:
-        subprocess.run([sys.executable, os.path.join(AQUI, "auditoria.py"), "gravar", b64], stdout=subprocess.DEVNULL, env=amb, check=True, timeout=60)
-    except (OSError, subprocess.SubprocessError) as erro:
-        FALHAS.append(str(erro)[:120])
+        subprocess.run([sys.executable, os.path.join(AQUI, "auditoria.py"), "gravar", b64], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=amb, check=True, timeout=60)
+        return True
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def gravar(acao, alvo, detalhe):
+    """Grava a linha; a que não gravou (disco cheio, registro travado) fica na fila do estado, com a hora em que
+    aconteceu, e é tentada de novo no começo da próxima rodada: nada se perde calado."""
+    if SIMULAR:
+        print("GRAVARIA " + acao + " | " + alvo + " | " + detalhe)
+    elif not escrever(acao, alvo, detalhe):
+        PENDENTES.append([acao, alvo, (detalhe + " · aconteceu em " + time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime()))[:300]])
 
 
 PORTA = ["22"]
 
 
-def tirar(arq, corpo):
-    """Tira do arquivo as linhas com a chave, guardando o de antes ao lado; dono e modo do arquivo ficam."""
-    if SIMULAR:
-        return
-    texto = open(arq, encoding="utf-8", errors="replace").read()
-    st = os.stat(arq)
+def regravar_sem(arq, corpo):
+    """Tira do arquivo as linhas com a chave, guardando o de antes ao lado. Só arquivo regular, sem seguir link, e a
+    troca é atômica (um arquivo novo que toma o lugar do antigo): se o processo morrer no meio, a conta não fica
+    com o authorized_keys vazio."""
+    st = os.lstat(arq)
+    if not stat.S_ISREG(st.st_mode):
+        raise OSError("o authorized_keys não é um arquivo regular")
+    with open(os.open(arq, os.O_RDONLY | os.O_NOFOLLOW), encoding="utf-8", errors="replace") as f:
+        texto = f.read()
     copia = arq + ".antes-" + time.strftime("%Y%m%d-%H%M%S")
-    with open(os.open(copia, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as c:
+    with open(os.open(copia, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w", encoding="utf-8") as c:
         c.write(texto)
-    os.chown(copia, st.st_uid, st.st_gid)
     fica = [l for l in texto.split("\n") if corpo not in " ".join(l.split())]
-    with open(arq, "w", encoding="utf-8") as f:
+    novo = arq + ".meu-bot-novo"
+    with open(os.open(novo, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, st.st_mode & 0o777), "w", encoding="utf-8") as f:
         f.write("\n".join(fica))
+    os.replace(novo, arq)
+
+
+def tirar(arq, corpo, uid, gid):
+    """Roda o regravar_sem COMO A CONTA (processo filho que larga o root): a pasta ~/.ssh é da conta, e o que ela
+    apontar por link para fora dali o filho não alcança, porque o kernel só o deixa mexer no que é da conta. True se
+    tirou."""
+    if SIMULAR:
+        return True
+    filho = os.fork()
+    if filho == 0:
+        try:
+            if os.geteuid() == 0:
+                os.setgroups([])
+                os.setgid(gid)
+                os.setuid(uid)
+            regravar_sem(arq, corpo)
+            os._exit(0)
+        except BaseException:
+            os._exit(1)
+    return os.waitpid(filho, 0)[1] == 0
 
 
 def main():
@@ -171,12 +202,16 @@ def main():
     avisadas = set(estado.get("avisadas") if isinstance(estado.get("avisadas"), list) else [])
 
     PORTA[0] = porta_do_sshd()
+    # O que não gravou na rodada passada vai primeiro (se falhar de novo, volta para a fila).
+    for p in (estado.get("pendentes") if isinstance(estado.get("pendentes"), list) else [])[:500]:
+        if isinstance(p, list) and len(p) == 3 and all(isinstance(x, str) for x in p) and not SIMULAR and not escrever(p[0], p[1], p[2]):
+            PENDENTES.append(p)
     casa_root, logins = contas()
     do_root = chaves(os.path.join(casa_root, ".ssh", "authorized_keys")) + chaves(os.path.join(casa_root, ".ssh", "authorized_keys2"))
     fp_root = {k["fp"]: nome_da(k) for k in do_root}
-    autorizadas = {c: chaves(os.path.join(ADM, c)) for c, _ in logins}
+    autorizadas = {c: chaves(os.path.join(ADM, c)) for c, _, _, _ in logins}
     admin_de = {k["corpo"]: nome_da(k) for ks in autorizadas.values() for k in ks}
-    proprias = {c: {k["fp"]: k for a in ("authorized_keys", "authorized_keys2") for k in chaves(os.path.join(casa, ".ssh", a))} for c, casa in logins}
+    proprias = {c: {k["fp"]: k for a in ("authorized_keys", "authorized_keys2") for k in chaves(os.path.join(casa, ".ssh", a))} for c, casa, _, _ in logins}
 
     # 1. Quem entrou: toda entrada como root; a de um admin na box em que o root o autorizou; e a de uma chave da própria
     # conta que não é do cliente nem de entrega (ninguém a autorizou pelo meu-bot). Chave do root que entra numa box não
@@ -205,37 +240,36 @@ def main():
 
     # 2 e 3. As chaves no authorized_keys de cada conta.
     n_desconhecidas, n_plantadas, presentes = 0, 0, set()
-    for conta, casa in logins:
+    for conta, casa, uid, gid in logins:
         suas = {k["corpo"] for k in autorizadas.get(conta, [])}
         for nome_arq in ("authorized_keys", "authorized_keys2"):
             arq = os.path.join(casa, ".ssh", nome_arq)
             for k in chaves(arq):
+                ficou = False
                 if k["corpo"] in suas:
                     # A autorização deste admin nesta conta vale pelo arquivo do root: a cópia aqui sobreviveria à revogação.
-                    try:
-                        tirar(arq, k["corpo"])
+                    if tirar(arq, k["corpo"], uid, gid):
                         gravar("acesso.chave-plantada", conta, (admin_de[k["corpo"]] + " · " + k["fp"])[:300])
                         n_plantadas += 1
-                    except OSError:
-                        pass
-                    continue
-                if k["fp"] in fp_root or NOSSAS.match(k["comentario"]):
+                        continue
+                    ficou = True
+                elif k["fp"] in fp_root or NOSSAS.match(k["comentario"]):
                     continue
                 marca = conta + "|" + k["fp"]
                 presentes.add(marca)
                 if marca in avisadas:
                     continue
-                de_quem = ("do admin " + admin_de[k["corpo"]] + ", que o root não autorizou nesta conta") if k["corpo"] in admin_de else (k["comentario"][:80] or "sem comentário")
+                de_quem = ("cópia da chave do admin " + admin_de[k["corpo"]] + " que o vigia não conseguiu tirar (o arquivo não é regular ou a conta não pode regravá-lo)") if ficou else ("do admin " + admin_de[k["corpo"]] + ", que o root não autorizou nesta conta") if k["corpo"] in admin_de else (k["comentario"][:80] or "sem comentário")
                 gravar("acesso.chave-desconhecida", conta, (de_quem + " · " + k["fp"])[:300])
                 n_desconhecidas += 1
 
     if not SIMULAR:
-        novo = {"v": VERSAO, "cursor": cursor, "visto": visto, "avisadas": sorted(presentes)}
+        novo = {"v": VERSAO, "cursor": cursor, "visto": visto, "avisadas": sorted(presentes), "pendentes": PENDENTES[-500:]}
         tmp = arq_estado + ".tmp"
         with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
             json.dump(novo, f)
         os.replace(tmp, arq_estado)
-    print("VIGIA=ok entradas=%d desconhecidas=%d plantadas=%d falhas=%d" % (n_entradas, n_desconhecidas, n_plantadas, len(FALHAS)))
+    print("VIGIA=ok entradas=%d desconhecidas=%d plantadas=%d falhas=%d" % (n_entradas, n_desconhecidas, n_plantadas, len(PENDENTES)))
 
 
 if __name__ == "__main__":
@@ -301,5 +335,9 @@ chmod 644 /etc/systemd/system/${VIGIA_UNIDADE}.service /etc/systemd/system/${VIG
 systemctl daemon-reload
 systemctl enable --now ${VIGIA_UNIDADE}.timer >/dev/null 2>&1 || { echo "ERRO=não consegui ligar o timer do vigia"; exit 0; }
 R=$(python3 ${VIGIA_DIR}/acessos-vigia.py 2>&1 | tail -1)
-case "$R" in VIGIA=ok*|VIGIA=ocupado) echo "VIGIA=ok v${VIGIA_VERSAO}" ;; *) echo "ERRO=o vigia não rodou: $R" ;; esac`;
+case "$R" in
+  VIGIA=ok*falhas=0|VIGIA=ocupado) echo "VIGIA=ok v${VIGIA_VERSAO}" ;;
+  VIGIA=ok*) echo "ERRO=o vigia está instalado, mas não conseguiu gravar na auditoria do root (\${R##* }): veja o disco e /root/.local/share/meu-bot" ;;
+  *) echo "ERRO=o vigia não rodou: $R" ;;
+esac`;
 }

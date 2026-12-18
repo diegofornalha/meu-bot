@@ -892,7 +892,11 @@ as boxes, com o mesmo comentário para todos, e nada dizia de quem era cada chav
     "Quem entra".
   - `acesso.chave-plantada`: a chave de um admin autorizado numa conta apareceu também no `authorized_keys` dela
     (a cópia que sobreviveria à revogação). O vigia tira a cópia e guarda o arquivo de antes ao lado
-    (`authorized_keys.antes-<data>`). É a única coisa que ele muda na máquina.
+    (`authorized_keys.antes-<data>`). É a única coisa que ele muda na máquina, e faz isso num processo filho
+    que larga o root e vira a conta: só arquivo regular, sem seguir link, com troca atômica. Se não conseguir,
+    avisa como chave desconhecida em vez de insistir.
+  Linha que o `auditoria.py` não conseguiu gravar (disco cheio) fica na fila do estado, com a hora em que aconteceu,
+  e é tentada de novo a cada rodada; o instalador devolve erro quando o vigia roda e não consegue gravar.
   As linhas chegam à central quando o super admin abre a janela do root (a entrega de sempre). `python3
   /opt/meu-bot-acessos-vigia/acessos-vigia.py --simular` mostra o que ele gravaria, sem escrever nada. Para tirar:
   `systemctl disable --now meu-bot-acessos-vigia.timer` e apagar as duas pastas e as duas unidades. Programa novo

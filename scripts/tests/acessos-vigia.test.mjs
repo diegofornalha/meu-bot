@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const req = createRequire(import.meta.url);
@@ -125,6 +125,35 @@ test("vigia: avisa uma vez da chave que ninguém autorizou e tira a cópia da ch
   assert.equal(q.rodar(), "VIGIA=ok entradas=0 desconhecidas=1 plantadas=0 falhas=0");
 });
 
+test("vigia: não segue link no authorized_keys (avisa em vez de regravar) e a linha que não gravou fica na fila até gravar", () => {
+  const q = maquina();
+  writeFileSync(q.ak("root"), `${dono.corpo} meu-bot-admin:Dono\n`);
+  writeFileSync(join(q.adm, "box-c1"), `no-agent-forwarding,no-X11-forwarding ${fulano.corpo} meu-bot-admin:Fulano\n`);
+  // A conta aponta o authorized_keys para outro arquivo: o vigia não o regrava, nem o alvo, e avisa uma vez.
+  const alvo = join(q.m, "alvo-do-link"), conteudo = `${fulano.corpo} copia\n`;
+  writeFileSync(alvo, conteudo); symlinkSync(alvo, q.ak("box-c1"));
+  assert.equal(q.rodar(), "VIGIA=ok entradas=0 desconhecidas=1 plantadas=0 falhas=0");
+  assert.equal(readFileSync(alvo, "utf8"), conteudo); assert.equal(lstatSync(q.ak("box-c1")).isSymbolicLink(), true);
+  assert.deepEqual(readdirSync(join(q.casa("box-c1"), ".ssh")), ["authorized_keys"]);
+  const r = q.registro();
+  assert.deepEqual(r.map((l) => [l.acao, l.alvo]), [["acesso.chave-desconhecida", "box-c1"]]);
+  assert.match(r[0].detalhe, /^cópia da chave do admin Fulano que o vigia não conseguiu tirar/);
+  assert.equal(q.rodar(), "VIGIA=ok entradas=0 desconhecidas=0 plantadas=0 falhas=0");
+  // O registro não aceita gravar (o auditoria.py sumiu): a linha vai para a fila do estado, com a hora, e sai dela
+  // na rodada em que o registro volta. O journal anda normalmente: nada é contado duas vezes.
+  const t0 = Math.floor(Date.now() / 1000) - 60, py = join(q.m, "opt", "auditoria.py");
+  q.journal([[t0, aceito("root", "198.51.100.1", dono)]]);
+  renameSync(py, `${py}.fora`);
+  assert.equal(q.rodar(), "VIGIA=ok entradas=1 desconhecidas=0 plantadas=0 falhas=1");
+  assert.equal(q.rodar(), "VIGIA=ok entradas=0 desconhecidas=0 plantadas=0 falhas=1");
+  const fila = JSON.parse(readFileSync(join(q.m, "var", "estado.json"), "utf8")).pendentes;
+  assert.equal(fila.length, 1); assert.deepEqual(fila[0].slice(0, 2), ["acesso.entrou", "Dono → root · IP 198.51.100.1"]); assert.match(fila[0][2], / · aconteceu em \d{4}-\d\d-\d\dT\d\d:\d\dZ$/);
+  renameSync(`${py}.fora`, py);
+  assert.equal(q.rodar(), "VIGIA=ok entradas=0 desconhecidas=0 plantadas=0 falhas=0");
+  assert.deepEqual(q.registro().slice(1).map((l) => [l.acao, l.alvo]), [["acesso.entrou", "Dono → root · IP 198.51.100.1"]]);
+  assert.deepEqual(JSON.parse(readFileSync(join(q.m, "var", "estado.json"), "utf8")).pendentes, []);
+});
+
 test("vigia no Preparar máquina: falta quando não há, está velho ou o timer parou; o passo leva o programa e o auditoria.py", () => {
   assert.deepEqual(lerVigia("VIGIA=0 0\n"), { versao: 0, ativo: false, ok: false });
   assert.deepEqual(lerVigia(`x\nVIGIA=${VIGIA_VERSAO} 1\n`), { versao: VIGIA_VERSAO, ativo: true, ok: true });
@@ -149,6 +178,8 @@ test("vigia no Preparar máquina: falta quando não há, está velho ou o timer 
   assert.match(sh, /^\[ "\$\(id -u\)" = 0 \]/); assert.ok(sh.includes(VIGIA_PY.trimEnd())); assert.ok(sh.includes(AUDITORIA_PY.trimEnd()));
   assert.ok(sh.includes(`${VIGIA_DIR}/acessos-vigia.py`)); assert.match(sh, new RegExp(`systemctl enable --now ${VIGIA_UNIDADE}\\.timer`)); assert.match(sh, /OnUnitActiveSec=5min/); assert.match(sh, /py_compile/);
   assert.throws(() => vigiaInstalarSh("x\nMEUBOT_VIGIA_PY\n"), /marcador/);
+  // Instalado mas sem conseguir gravar na auditoria: vira erro na tela de quem aplica, não um "ok".
+  assert.match(sh, /VIGIA=ok\*falhas=0\|VIGIA=ocupado\) echo "VIGIA=ok v\d+"/); assert.match(sh, /não conseguiu gravar na auditoria do root/);
   // O instalador é um script de shell válido (só a sintaxe: nada roda).
   execFileSync("bash", ["-n"], { input: sh });
 });
