@@ -11,6 +11,7 @@ import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { fatiar } from "../lib/paginas.js";
 
 export interface AuditoriaPageDeps {
   /** Nome da pessoa (ou o alias da máquina) para o título da aba. */
@@ -82,10 +83,10 @@ export function mountAuditoriaPage(deps: AuditoriaPageDeps): { open: () => void 
     const t = el("table", "auditoria-tabela auditoria-registro");
     const cab = el("tr"); for (const h of ["Quando", "Quem", "O quê", "Entregue por", "Máquina"]) cab.append(el("th", "", h));
     t.append(cab);
-    const paginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA));
-    pagina = Math.min(Math.max(0, pagina), paginas - 1);
-    const ini = pagina * POR_PAGINA;
-    for (const l of linhas.slice(ini, ini + POR_PAGINA)) {
+    const f = fatiar(linhas.length, POR_PAGINA, pagina);
+    pagina = f.pagina;
+    const paginas = f.paginas;
+    for (const l of linhas.slice(f.ini, f.fim)) {
       const tr = el("tr", `${l.naMaquina === false ? "apagada" : ""}${l.arquivada ? " arquivada" : ""}`.trim());
       const o = el("td", "", l.texto); if (l.detalhe !== "") o.title = l.detalhe;
       tr.append(el("td", "", quando(l.em)), el("td", "", `${l.quemNome || "—"} (${TIPOS[l.quemTipo] ?? l.quemTipo})`), o, el("td", "hint", `${l.via} · ${quando(l.recebidoEm)}`), el("td", l.naMaquina === false ? "" : "auditoria-normal", l.naMaquina === null ? "—" : l.naMaquina ? "✓" : "apagada"));
@@ -95,7 +96,7 @@ export function mountAuditoriaPage(deps: AuditoriaPageDeps): { open: () => void 
     if (paginas > 1) {
       const nav = el("div", "auditoria-paginas");
       const ir = (rotulo: string, para: number): HTMLButtonElement => { const b = el("button", "btn btn-ghost btn-small", rotulo) as HTMLButtonElement; b.type = "button"; b.disabled = para < 0 || para >= paginas; b.addEventListener("click", () => { pagina = para; render(); page?.panel.querySelector(".auditoria-barra")?.scrollIntoView({ block: "nearest" }); }); return b; };
-      nav.append(ir("‹ Mais novos", pagina - 1), el("span", "hint", `${ini + 1}–${Math.min(ini + POR_PAGINA, linhas.length)} de ${linhas.length} · página ${pagina + 1} de ${paginas}`), ir("Mais antigos ›", pagina + 1));
+      nav.append(ir("‹ Mais novos", pagina - 1), el("span", "hint", f.texto), ir("Mais antigos ›", pagina + 1));
       box.append(nav);
     }
   };

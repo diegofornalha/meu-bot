@@ -59,7 +59,8 @@ export async function auditoriaLimparDaJanela(alias: string): Promise<AuditoriaV
   const ate = central[fim >= 0 ? fim : central.length - 1]?.registro;
   if (ate === undefined) throw new Error("a central não tem registros desta máquina");
   const marca: AuditoriaMarca = { ateN: ate.n, hash: ate.hash, em: new Date().toISOString() };
-  fs.writeFileSync(marcasPath(), `${JSON.stringify({ ...marcas(), [maquina]: marca }, null, 1)}\n`, { mode: 0o600 });
+  try { fs.writeFileSync(marcasPath(), `${JSON.stringify({ ...marcas(), [maquina]: marca }, null, 1)}\n`, { mode: 0o600 }); }
+  catch { throw new Error("a limpeza foi registrada, mas não consegui guardar a marca neste Mac: a tela segue como estava"); }
   return auditoriaRegistro(maquina);
 }
 
