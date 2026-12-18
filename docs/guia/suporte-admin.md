@@ -621,9 +621,17 @@ detalhe, prev, hash }`.
   "Auditoria · <pessoa>" (`src/renderer/admin/auditoria-page.ts`). Mostra:
   - a história da máquina desta janela, com filtros por tipo e texto;
   - os selos "central íntegra" e "cópia da máquina íntegra", e as linhas "apagadas da máquina";
-  - **Exportar prova**: JSON com os hashes e um CSV legível.
+  - **Exportar prova**: JSON com os hashes e um CSV legível (leva tudo, arquivado ou não);
+  - **Limpar** (dois cliques, 18 dez): tira da tela os registros de até agora e **não apaga nada**. A limpeza é
+    um registro (`auditoria.limpar`, gravado na máquina e entregue à central); o app guarda neste Mac, em
+    `userData/auditoria-arquivada.json`, o número e o hash desse registro na central, e a tela passa a mostrar só o
+    que vem depois dele. "Ver" traz os arquivados de volta, esmaecidos. A marca só vale enquanto o registro daquele
+    número tem o mesmo hash (central recriada mostra tudo de novo), e sem conseguir registrar a limpeza (suporte
+    desligado, central fora) nada é arquivado. A marca é deste Mac: outro Mac do super admin continua vendo tudo;
+  - **páginas** de 25 linhas (como na Auditoria do console), a mais nova primeiro, depois dos filtros. No Duo fechado cada registro vira um bloco
+    (quando e quem em cima, o quê embaixo) em vez de cinco colunas.
   O main acha a máquina pelo alias da janela (`pessoasPorMaquina`); canais `admin:auditoria-visivel|auditoria|
-  auditoria-exportar`. Até 26 out ficava no seletor, com a lista das máquinas da central; saiu para limpar a
+  auditoria-exportar|auditoria-limpar`. Até 26 out ficava no seletor, com a lista das máquinas da central; saiu para limpar a
   primeira tela (o `maquinas` da central continua, sem uso no app).
 - Os outros admins não veem a linha, e a central recusa a leitura deles.
 

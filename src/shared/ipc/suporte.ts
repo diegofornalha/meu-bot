@@ -131,6 +131,8 @@ export interface AuditoriaLinhaView {
   via: string; recebidoEm: string;
   /** false = a central tem e a máquina não tem mais (apagada lá); null = a máquina não foi lida. */
   naMaquina: boolean | null;
+  /** O super admin limpou a tela depois desta linha: ela só vem quando ele pede para ver as arquivadas. */
+  arquivada: boolean;
 }
 /**
  * O que o cgroup da fatia do usuário diz agora (cgroup v2; null = máquina sem isso): memória total (com cache) e só a
@@ -199,6 +201,8 @@ export interface ItemPreparar { id: PrepararId; titulo: string; estado: Preparar
 export interface PrepararVisao { root: boolean; itens: ItemPreparar[]; /** Ids em falta que o botão aplica (sem opcionais, sem link público), na ordem de dependência. */ faltam: PrepararId[]; /** Só na resposta de aplicar: o que falhou e por quê (o resto seguiu). */ falhas?: { id: PrepararId; motivo: string }[] }
 export interface AuditoriaVisao {
   maquina: string; nome: string | null; linhas: AuditoriaLinhaView[];
+  /** Quantos registros a limpeza tirou da tela (continuam na central e na máquina) e quando foi; 0 e null = nunca limpou. */
+  arquivadas: number; arquivadoEm: string | null;
   /** Corrente da central: null = íntegra; senão o nº do primeiro registro adulterado. */
   centralQuebraEm: number | null;
   /** A cópia da máquina: lida (suporte ligado) ou não, e onde a corrente dela quebra. */

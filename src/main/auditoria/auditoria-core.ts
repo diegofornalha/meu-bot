@@ -32,6 +32,7 @@ export const ACOES = {
   "maquina.desatribuir": (a: string) => `desfez a atribuição desta máquina à conta${a ? ` ${a}` : ""}`,
   "device.liberar": (a: string) => `liberou o device${a ? ` ${a}` : ""}`,
   "aberturas.zerar": () => "zerou o histórico de aberturas do app",
+  "auditoria.limpar": (a: string) => `limpou a tela da auditoria${a ? ` (${a})` : ""}: os registros continuam guardados na central e na máquina`,
   "device.revogar": (a: string) => `revogou o device${a ? ` ${a}` : ""}`,
   "device.novo": (a: string) => `um Mac novo usou o meu-bot${a ? `: ${a}` : ""}`,
   "device.pedido": (a: string) => `pedido de device a mais${a ? `: ${a}` : ""}`,
@@ -246,6 +247,25 @@ export function conferir(maquina: readonly Record<string, unknown>[], central: r
   const faltam = central.map((r) => (isObj(r.linha) ? str(r.linha.hash) : "")).filter((h) => h !== "" && !naMaquina.has(h));
   const asCorrente = (xs: readonly Record<string, unknown>[]): { prev: string; hash: string }[] => xs as unknown as { prev: string; hash: string }[];
   return { maquinaQuebraEm: quebraDaCorrente(asCorrente(maquina)), centralQuebraEm: quebraDaCorrente(asCorrente(central)), faltamNaMaquina: faltam };
+}
+
+/**
+ * Marca de "limpar" da tela da auditoria (fica no Mac do super admin): os registros da central até o nº `ateN`
+ * estão arquivados, isto é, guardados onde sempre estiveram e fora da tela. `hash` é o do registro nº `ateN`.
+ */
+export interface AuditoriaMarca { ateN: number; hash: string; em: string }
+export function lerMarca(v: unknown): AuditoriaMarca | null {
+  if (!isObj(v) || typeof v.ateN !== "number" || !Number.isInteger(v.ateN) || v.ateN < 1 || !/^[0-9a-f]{64}$/.test(str(v.hash))) return null;
+  return { ateN: v.ateN, hash: str(v.hash), em: str(v.em) };
+}
+/**
+ * Quantos registros do começo da central a marca arquiva. Ela só vale enquanto o registro nº `ateN` tem o hash
+ * guardado: central recriada ou trocada volta a mostrar tudo, que é o lado seguro para um registro de auditoria.
+ */
+export function arquivadosAte(central: readonly { n: number; hash: string }[], marca: AuditoriaMarca | null): number {
+  if (marca === null) return 0;
+  const i = central.findIndex((r) => r.n === marca.ateN);
+  return i >= 0 && central[i]!.hash === marca.hash ? i + 1 : 0;
 }
 
 /** Script que grava uma linha na máquina: o auditoria.py vai pela entrada padrão (a máquina não precisa tê-lo). */

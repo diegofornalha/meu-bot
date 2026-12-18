@@ -84,6 +84,18 @@ body.admin .logo { filter: hue-rotate(185deg) saturate(1.4); }
 .auditoria-tabela { width: 100%; border-collapse: collapse; font-size: 12px; }
 .auditoria-tabela th, .auditoria-tabela td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--tint); vertical-align: top; }
 .auditoria-tabela tr.apagada td { color: var(--bad); text-decoration: line-through; }
+.auditoria-tabela tr.arquivada td { opacity: .6; }
+.auditoria-arquivo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; }
+.auditoria-paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
+/* Duo fechado: o registro vira uma linha por bloco (quando e quem em cima, o quê embaixo), sem colunas a espremer. */
+body.duo-fechado .auditoria-registro, body.duo-fechado .auditoria-registro tbody, body.duo-fechado .auditoria-registro tr, body.duo-fechado .auditoria-registro td { display: block; }
+body.duo-fechado .auditoria-registro tr:first-child:has(th) { display: none; }
+body.duo-fechado .auditoria-registro tr { padding: 6px 0; border-bottom: 1px solid var(--tint); }
+body.duo-fechado .auditoria-registro td { border: 0; padding: 1px 0; overflow-wrap: anywhere; }
+body.duo-fechado .auditoria-registro td:nth-child(1), body.duo-fechado .auditoria-registro td:nth-child(2) { display: inline; color: var(--muted, inherit); }
+body.duo-fechado .auditoria-registro td:nth-child(2)::before { content: " · "; }
+body.duo-fechado .auditoria-registro td.auditoria-normal { display: none; }
+body.duo-fechado .auditoria-registro td:nth-child(5)::before { content: "na máquina: "; }
 /* Aba Usuários: a tabela rola de lado dentro do cartão; o comando ssh e os botões não quebram no meio. */
 .usuarios-rolo { overflow-x: auto; max-width: 100%; }
 .usuarios-rolo td, .usuarios-rolo th { white-space: nowrap; }
