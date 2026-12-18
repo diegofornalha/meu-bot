@@ -89,6 +89,11 @@ body.admin .logo { filter: hue-rotate(185deg) saturate(1.4); }
 .usuarios-rolo td, .usuarios-rolo th { white-space: nowrap; }
 .usuarios-ssh { user-select: all; font-size: 11px; }
 .usuarios-acoes .btn { display: block; width: 100%; margin-bottom: 4px; }
+/* Cartão "Quem entra": uma conta por linha, que quebra em janela estreita (iPhone Duo fechado, 360 px); sem tabela. */
+.acessos-conta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint); }
+.acessos-conta > strong { min-width: 110px; overflow-wrap: anywhere; }
+.acessos-chave { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: 100%; }
+.acessos-chave .contas-selo { overflow-wrap: anywhere; }
 /* Janela Produtos (produtos.html): cabeçalho fixo e a lista rolando abaixo, sem o limite da antiga caixa do seletor. */
 body.produtos-janela { display: flex; flex-direction: column; height: 100%; }
 /* -webkit-app-region: no-drag: o body do picker.css é área de arrastar a janela, e o Electron não entrega a rodinha do

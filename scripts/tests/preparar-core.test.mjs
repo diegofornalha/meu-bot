@@ -7,14 +7,14 @@ const { COTA_ESTADO_SH, HERMES_ESTADO_SH, OPENCLAW_ESTADO_SH, openclawGlobalSh }
 const todos = [...PACOTES_BASE, ...PACOTES_TELA, "chromium"];
 const pacotes = (faltam = []) => todos.map((p) => `${p}=${faltam.includes(p) ? 0 : 1}`).join(" ");
 const saida = (o = {}) => [
-  "ROOT", `RAM=${o.ram ?? 32000000}`, `SWAP=${o.swap ?? 8388604}`, `COTA=${o.cota ?? 1}`, `LLMNR=${o.llmnr ?? "off"}`, `RESERVA=${o.reserva ?? 1}`, `SEMISO=${o.semiso ?? ""}`,
+  "ROOT", `RAM=${o.ram ?? 32000000}`, `SWAP=${o.swap ?? 8388604}`, `COTA=${o.cota ?? 1}`, `LLMNR=${o.llmnr ?? "off"}`, ...(o.sshsenha === null ? [] : [`SSHSENHA=${o.sshsenha ?? "no"}`]), `RESERVA=${o.reserva ?? 1}`, `SEMISO=${o.semiso ?? ""}`,
   `PACOTES=${o.pacotes ?? pacotes()}`, `GH=${o.gh ?? "2.103.3"}`, `HERMES=${o.hermes ?? "global"}`, `TRANSCRITOR=${o.transcritor ?? 1}`, `OPENCLAW=${o.openclaw ?? "global"}`, `OCLEVE=${o.ocleve ?? "2 2"}`, `CONTEXTO=${o.contexto ?? "2 2"}`, `CG=${o.cg ?? "1 1 1"}`, `OG=${o.og ?? "1 1 1"}`, `VG=${o.vg ?? "1 1"}`, `LP=${o.lp ?? "1 1 1 1 agentesgrok.com"}`, `OS=${o.os ?? "debian"}`,
 ].join("\n") + "\n";
 
 test("preparar: máquina pronta → tudo ok, nada a aplicar; NAOROOT → root=false", () => {
   const v = lerPreparar(saida());
   assert.equal(v.root, true);
-  assert.deepEqual(v.itens.map((i) => [i.id, i.estado]), [["swap", "ok"], ["cota", "ok"], ["governanca", "ok"], ["llmnr", "ok"], ["pacotes", "ok"], ["gh", "ok"], ["hermes", "ok"], ["transcritor", "ok"], ["openclaw", "ok"], ["openclaw-leve", "ok"], ["claude-global", "ok"], ["ollama", "ok"], ["voz", "ok"], ["contexto", "ok"], ["link-publico", "ok"], ["chromium", "ok"]]);
+  assert.deepEqual(v.itens.map((i) => [i.id, i.estado]), [["swap", "ok"], ["cota", "ok"], ["governanca", "ok"], ["llmnr", "ok"], ["ssh-chave", "ok"], ["pacotes", "ok"], ["gh", "ok"], ["hermes", "ok"], ["transcritor", "ok"], ["openclaw", "ok"], ["openclaw-leve", "ok"], ["claude-global", "ok"], ["ollama", "ok"], ["voz", "ok"], ["contexto", "ok"], ["link-publico", "ok"], ["chromium", "ok"]]);
   assert.deepEqual(v.faltam, []);
   assert.equal(v.ramKb, 32000000);
   assert.match(v.itens.find((i) => i.id === "link-publico").detalhe, /agentesgrok\.com/);
@@ -87,9 +87,9 @@ test("preparar: pacotesSh valida nomes e protege contra o lock do apt; GH_GLOBAL
 test("preparar: o script de estado começa pelo guard de root, reaproveita os trechos de cota e Hermes e tem uma chave por item", () => {
   assert.match(PREPARAR_ESTADO_SH, /^\[ "\$\(id -u\)" = 0 \] \|\| \{ echo "NAOROOT"; exit 0; \}/);
   assert.ok(PREPARAR_ESTADO_SH.includes(COTA_ESTADO_SH)); assert.ok(PREPARAR_ESTADO_SH.includes(HERMES_ESTADO_SH)); assert.ok(PREPARAR_ESTADO_SH.includes(OPENCLAW_ESTADO_SH));
-  for (const k of ["RAM=", "SWAP=", "LLMNR=", "RESERVA=", "SEMISO=", "PACOTES=", "GH=", "TRANSCRITOR=", "OCLEVE=", "CONTEXTO=", "CG=", "OG=", "VG=", "LP=", "OS="]) assert.ok(PREPARAR_ESTADO_SH.includes(k), k);
+  for (const k of ["RAM=", "SWAP=", "LLMNR=", "SSHSENHA=", "RESERVA=", "SEMISO=", "PACOTES=", "GH=", "TRANSCRITOR=", "OCLEVE=", "CONTEXTO=", "CG=", "OG=", "VG=", "LP=", "OS="]) assert.ok(PREPARAR_ESTADO_SH.includes(k), k);
   assert.match(PREPARAR_ESTADO_SH, /\/usr\/local\/bin\/gh --version/); assert.match(PREPARAR_ESTADO_SH, /dpkg-query/);
-  assert.deepEqual([...ORDEM_PREPARAR], ["swap", "cota", "governanca", "llmnr", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "chromium"]);
+  assert.deepEqual([...ORDEM_PREPARAR], ["swap", "cota", "governanca", "llmnr", "ssh-chave", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "chromium"]);
 });
 
 test("preparar: modo grátis para todos é opcional (não entra no 'aplicar o que falta'), e o passo vai por scp com 40 min", () => {
@@ -222,4 +222,20 @@ test("preparar: voz para todos é opcional (não entra no 'aplicar o que falta')
   const p = passosPreparar(["voz"], v);
   assert.deepEqual([p[0].id, p[0].sh, p[0].timeoutMs, p[0].acao], ["voz", null, 40 * 60_000, "maquina.voz-global"]);
   assert.ok(p[0].ok.test("VOZ_GLOBAL=ok\n"));
+});
+
+test("preparar: SSH só por chave é opcional (nunca no aplicar o que falta); pedido, vira o passo que desliga a senha", () => {
+  const v = lerPreparar(saida({ sshsenha: "yes" }));
+  const item = v.itens.find((i) => i.id === "ssh-chave");
+  assert.equal(item.estado, "falta"); assert.equal(item.opcional, true);
+  assert.match(item.detalhe, /quem só entra por senha perde o acesso/);
+  // Opcional: quem só entra por senha ficaria de fora, então o "Aplicar o que falta" e o "Criar usuário" não o levam.
+  assert.equal(v.faltam.includes("ssh-chave"), false);
+  const p = passosPreparar(["ssh-chave"], v);
+  assert.deepEqual(p.map((x) => [x.id, x.acao]), [["ssh-chave", "maquina.ssh-so-chave"]]);
+  assert.match(p[0].sh, /PasswordAuthentication no/); assert.match(p[0].sh, /sshd -t/);
+  assert.equal(p[0].ok.test("SSHCHAVE=ok novo\n"), true); assert.equal(p[0].alvo("SSHCHAVE=ok novo\n"), "novo");
+  // Já sem senha, ou sshd que não respondeu (saída antiga): nada a fazer, e pedir não gera passo.
+  for (const sshsenha of ["no", null]) { const w = lerPreparar(saida({ sshsenha })); assert.equal(w.itens.find((i) => i.id === "ssh-chave").estado, "ok"); assert.deepEqual(passosPreparar(["ssh-chave"], w), []); }
+  assert.match(PREPARAR_ESTADO_SH, /SSHSENHA=\$\(sshd -T/);
 });

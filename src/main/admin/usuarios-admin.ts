@@ -13,7 +13,9 @@ import { RECURSOS_PADRAO, pressaoDe, recentesDe, type MarcaBox, conferirMinimo, 
 import { runSsh } from "../whatsapp/whatsapp";
 import { registrar } from "../auditoria/auditoria";
 import { log } from "../maquina/backend";
-import { adicionarUsuario, apelidoDoUsuarioNoSeletor, esquecerUsuario, fecharConexaoDoUsuario, pessoasPorMaquina, usuariosNoSeletor } from "./support-admin";
+import { adminKeyComment } from "../suporte/support-code";
+import { impressaoDe } from "./acessos-core";
+import { adminName, adicionarUsuario, apelidoDoUsuarioNoSeletor, esquecerUsuario, fecharConexaoDoUsuario, pessoasPorMaquina, usuariosNoSeletor } from "./support-admin";
 import { closeTunnel } from "../maquina/tunnel";
 import { refreshPickerIfOpen, resondarNoSeletor } from "../maquina/picker";
 import { bundledBackendVersion, fusoDesteMac, installBackend, installClaudeCode, installStatusLine, pausaPluginFonte, probeHost } from "../maquina/hostProbe";
@@ -41,7 +43,7 @@ const sshG = (host: string): Promise<string> => new Promise((resolve) => {
  */
 export function chaveDesteMac(candidatos: readonly string[] = []): { chave: string; arquivo: string } {
   for (const f of [...candidatos, path.join(os.homedir(), ".ssh/id_ed25519"), path.join(os.homedir(), ".ssh/id_rsa")]) {
-    try { const pub = fs.readFileSync(`${f}.pub`, "utf8").trim(); if (/^(ssh-|ecdsa-)\S+ \S+/.test(pub)) return { chave: pub.split(/\s+/).slice(0, 2).join(" ") + " meu-bot-admin", arquivo: f.replace(os.homedir(), "~") }; } catch { /* próximo */ }
+    try { const pub = fs.readFileSync(`${f}.pub`, "utf8").trim(); if (/^(ssh-|ecdsa-)\S+ \S+/.test(pub)) return { chave: `${pub.split(/\s+/).slice(0, 2).join(" ")} ${adminKeyComment(adminName())}`, arquivo: f.replace(os.homedir(), "~") }; } catch { /* próximo */ }
   }
   throw new Error("não achei a chave pública SSH deste Mac (~/.ssh/id_ed25519.pub)");
 }
@@ -532,7 +534,7 @@ async function chaveDesteMacNaConta(host: string, n: string): Promise<boolean> {
   if (erro !== undefined) throw new Error(erro);
   if (!/^JAEXISTIA=/m.test(r.stdout)) throw new Error(`não consegui pôr a chave deste Mac em ${n}: ${(r.stderr.trim() || r.stdout.trim()).split("\n").pop() ?? "sem resposta"}`);
   const posta = Number(/^CHAVES_NOVAS=(\d+)$/m.exec(r.stdout)?.[1] ?? "0") > 0;
-  if (posta) { log(`[usuarios] ${host}: chave deste Mac em ${n}`); void registrar(host, "usuarios.chave", n); }
+  if (posta) { log(`[usuarios] ${host}: chave deste Mac em ${n}`); void registrar(host, "usuarios.chave", n, `${impressaoDe(chave)} · ${adminName()}`); }
   return posta;
 }
 

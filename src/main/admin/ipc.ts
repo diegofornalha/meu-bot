@@ -17,6 +17,7 @@ import { listProdutos } from "./produtos";
 import { auditoriaDaJanela, auditoriaExportarDaJanela, auditoriaVisivel } from "./auditoria-admin";
 import { contaEditarClaudeGlobal, contaNovaClaudeGlobal, contaRemoverClaudeGlobal, contaUsarAgoraClaudeGlobal, entrarClaudeGlobal, estadoClaudeGlobal, instalarClaudeGlobal, interruptoresClaudeGlobal, tiraContasClaudeGlobal, limiaresClaudeGlobal, usuarioClaudeGlobal } from "./claude-global-admin";
 import { entrarLinkPublico, estadoLinkPublico, instalarLinkPublico, publicarLinkPublico, removerLinkPublico, tunelLinkPublico, usuarioLinkPublico } from "./link-publico-admin";
+import { acessosDaMaquina, autorizarAdmin, codigoDeAcesso, reconhecerAdmin, removerChave, revogarAdmin } from "./acessos-admin";
 import { aplicarGovernanca, prepararUsuarioDeNovo, manterLigado, nosSeletores, sincronizarSeletores, definirApelido, ligarSwap, instalarHermesGlobal, instalarOpenclawGlobal, definirRecursos, apagarItemDoUsuario, apagarUsuario, criarUsuario, definirLimite, maioresDoUsuario, usuariosDaMaquina, usuariosVisivel, atualizarBackends, definirAlvoDoUsuario } from "./usuarios-admin";
 import { conferirRestauracao, criarBackup, listarBackups, restaurarBackup, trocarWhatsapp } from "./backup-admin";
 
@@ -48,6 +49,13 @@ export function registerAdminIpc(): void {
   // Usuário de login nos dois seletores (meu-bot pelo ~/.ssh/config e admin), sem preparar a conta: um ou todos os que faltam.
   handleAdmin("admin:usuario-seletores", (event, payload: unknown) => nosSeletores(adminHost(event), (payload as { nome?: unknown } | null)?.nome));
   handleAdmin("admin:usuarios-sincronizar", (event) => sincronizarSeletores(adminHost(event)));
+  // Quem entra (as chaves de cada conta) e a autorização de admins por box: ler é de quem tem root; mudar, só do super admin.
+  handleAdmin("admin:acessos", (event) => acessosDaMaquina(adminHost(event)));
+  handleAdmin("admin:acesso-autorizar", (event, payload: unknown) => { const p = (payload ?? {}) as { conta?: unknown; nome?: unknown }; return autorizarAdmin(adminHost(event), p.conta, p.nome); });
+  handleAdmin("admin:acesso-revogar", (event, payload: unknown) => { const p = (payload ?? {}) as { conta?: unknown; nome?: unknown }; return revogarAdmin(adminHost(event), p.conta, p.nome); });
+  handleAdmin("admin:acesso-remover-chave", (event, payload: unknown) => { const p = (payload ?? {}) as { conta?: unknown; impressao?: unknown }; return removerChave(adminHost(event), p.conta, p.impressao); });
+  handleAdmin("admin:acesso-reconhecer", (event, payload: unknown) => { const p = (payload ?? {}) as { conta?: unknown; impressao?: unknown; nome?: unknown }; return reconhecerAdmin(adminHost(event), p.conta, p.impressao, p.nome); });
+  handleAdmin("admin:acesso-codigo", (event, payload: unknown) => codigoDeAcesso(adminHost(event), (payload as { conta?: unknown } | null)?.conta));
   handleAdmin("admin:usuario-apelido", (event, payload: unknown) => { const p = (payload ?? {}) as { nome?: unknown; apelido?: unknown }; return definirApelido(adminHost(event), p.nome, p.apelido); });
   handleAdmin("admin:claude-global", (event) => estadoClaudeGlobal(adminHost(event)));
   handleAdmin("admin:claude-global-instalar", (event) => instalarClaudeGlobal(adminHost(event)));

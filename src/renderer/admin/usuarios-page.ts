@@ -12,13 +12,14 @@ import { carregando as espera } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { proximoBox } from "../lib/usuarios-nome.js";
+import { mountAcessosCartao, type AcessosApi } from "./acessos-cartao.js";
 
 export interface UsuariosPageDeps {
   who: string;
   panelsEl: HTMLElement;
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
-  api: Pick<MeuBotApi, "adminUsuarios" | "adminUsuarioCriar" | "adminUsuarioLimite" | "adminUsuarioApagar" | "adminUsuarioMaiores" | "adminUsuarioApagarItem" | "adminUsuarioRecursos" | "adminSwapLigar" | "adminGovernanca" | "adminBackendsAtualizar" | "adminHermesGlobal" | "adminOpenclawGlobal" | "adminUsuarioApelido" | "adminUsuarioManterLigado" | "adminUsuarioPreparar" | "on" | "adminUsuarioNosSeletores" | "adminUsuariosSincronizar">;
+  api: Pick<MeuBotApi, "adminUsuarios" | "adminUsuarioCriar" | "adminUsuarioLimite" | "adminUsuarioApagar" | "adminUsuarioMaiores" | "adminUsuarioApagarItem" | "adminUsuarioRecursos" | "adminSwapLigar" | "adminGovernanca" | "adminBackendsAtualizar" | "adminHermesGlobal" | "adminOpenclawGlobal" | "adminUsuarioApelido" | "adminUsuarioManterLigado" | "adminUsuarioPreparar" | "on" | "adminUsuarioNosSeletores" | "adminUsuariosSincronizar"> & AcessosApi;
 }
 const NOME_RE = /^[a-z][a-z0-9_-]{1,31}$/;
 /** O prefixo fixo dos usuários criados aqui (cópia de PREFIXO_USUARIO, src/main/admin/usuarios-core.ts). */
@@ -60,6 +61,8 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
   let sincronia: string | null = null;
   /** Log do último job de criar/preparar (ao vivo enquanto roda; fica na tela depois para se ver o que aconteceu). */
   let jobLog: string[] = [];
+  /** "Quem entra": as chaves de cada conta e a autorização de admins por box (cartão próprio, acima da lista). */
+  const acessos = mountAcessosCartao(deps.api, () => { render(); });
   deps.api.on("admin:usuarios-progresso", (p) => {
     if (ocupado === null || !(ocupado === "criar" || ocupado === "backends" || ocupado.startsWith("preparar:"))) return;
     // A instalação do backend despeja o `systemctl status` inteiro: só as linhas que dizem algo.
@@ -77,11 +80,13 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
       if (r.chavePosta.length > 0) partes.push(`Chave deste Mac autorizada em: ${r.chavePosta.join(", ")}.`);
       for (const f of r.falhas) partes.push(`${f.nome}: ${f.motivo}.`);
       sincronia = partes.length > 0 ? partes.join(" ") : null;
-      if (r.entraram.length > 0) await ler(); else render();
+      // A sincronização pode ter posto a chave deste Mac em alguma conta: o "Quem entra" relê.
+      if (r.entraram.length > 0) await ler(); else { render(); if (r.chavePosta.length > 0) void acessos.ler(); }
     } catch (e) { sincronia = `Não consegui conferir os seletores: ${ipcErrorText(e)}`; render(); }
   }
   async function ler(): Promise<void> {
     erro = null; render();
+    void acessos.ler();
     try { visao = await deps.api.adminUsuarios(); } catch (e) { erro = ipcErrorText(e); }
     render();
   }
@@ -220,6 +225,7 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
     panel.append(form);
 
     if (visao !== null) { const c = cartaoLiberar(visao); if (c !== null) panel.append(c); }
+    panel.append(acessos.cartao());
 
     const lista = el("div", "admin-card");
     const topo = el("div", "admin-actions"); topo.append(el("strong", "grow", "Usuários de login"));

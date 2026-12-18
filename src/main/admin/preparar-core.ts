@@ -12,6 +12,7 @@ import { CONTEXTO_ESTADO_SH, CONTEXTO_VERSAO, contextoSh } from "./contexto-core
 import { lerOcLeve, OPENCLAW_LEVE, OPENCLAW_LEVE_ESTADO_SH, openclawLeveSh } from "./openclaw-leve-core";
 import { COTA_ESTADO_SH, COTA_LIGAR_SH, HERMES_ESTADO_SH, OPENCLAW_ESTADO_SH, TRANSCRITOR_ESTADO_SH, hermesGlobalSh, isolamentoTodosSh, openclawGlobalSh, reservaDe, reservaHostSh, swapLigarSh, transcritorSh } from "./usuarios-core";
 import { CG_DIR, CG_SERVICO } from "./claude-global-core";
+import { senhaDesligarSh } from "./acessos-core";
 import { OG_ESTADO_SH } from "./ollama-global-core";
 import { VG_ESTADO_SH } from "./voz-global-core";
 import { LP_ETC } from "./link-publico-core";
@@ -28,11 +29,11 @@ export const PACOTES_TELA = ["xvfb", "x11-utils", "openbox", "x11vnc", "novnc", 
 export const PACOTE_CHROMIUM = "chromium";
 export const PACOTE_RE = /^[a-z0-9][a-z0-9.+-]{1,60}$/;
 /** Ordem de aplicação (dependências): swap e cota antes de qualquer apt; pacotes antes do gh; Hermes antes do transcritor (só para reaproveitar o modelo; o transcritor vale para OpenClaw e Hermes) e do Claude Global (usa o Node de /opt/hermes). */
-export const ORDEM_PREPARAR: readonly PrepararId[] = ["swap", "cota", "governanca", "llmnr", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "chromium"];
+export const ORDEM_PREPARAR: readonly PrepararId[] = ["swap", "cota", "governanca", "llmnr", "ssh-chave", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "chromium"];
 /** Ordem da lista na tela: o link público entre o Claude Global e o Chromium (os dois humanos juntos). */
-export const ORDEM_LISTA: readonly PrepararId[] = ["swap", "cota", "governanca", "llmnr", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "link-publico", "chromium"];
+export const ORDEM_LISTA: readonly PrepararId[] = ["swap", "cota", "governanca", "llmnr", "ssh-chave", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "link-publico", "chromium"];
 export const TITULOS: Record<PrepararId, string> = {
-  swap: "Memória de reserva (swap de 8 GB)", cota: "Cota de disco por usuário", governanca: "Governança de RAM/CPU", llmnr: "Rede: LLMNR desligado (o resolvedor não responde na porta 5355)", pacotes: "Pacotes do sistema (jq, ffmpeg e a tela do bot)",
+  swap: "Memória de reserva (swap de 8 GB)", cota: "Cota de disco por usuário", governanca: "Governança de RAM/CPU", llmnr: "Rede: LLMNR desligado (o resolvedor não responde na porta 5355)", "ssh-chave": "SSH só por chave (senha desligada)", pacotes: "Pacotes do sistema (jq, ffmpeg e a tela do bot)",
   gh: "GitHub CLI para todos (/usr/local/bin/gh)", hermes: "Hermes para todos (/opt/hermes)", transcritor: "Transcritor de áudio para todos (/opt/transcriber)",
   openclaw: "OpenClaw para todos (/opt/openclaw)", "openclaw-leve": "OpenClaw leve (só os plugins usados, heap do Node limitada)",
   "claude-global": "Claude Code Global", ollama: "Modo grátis para todos (Ollama da máquina)", voz: "Voz para todos (Kokoro da máquina)", contexto: "Contexto para os agentes (o que é do meu-bot nesta máquina)", "link-publico": "Link Público Global", chromium: "Navegador na tela do bot (Chromium)",
@@ -76,6 +77,7 @@ echo "RAM=$(free -k | awk '/^Mem:/ {print $2}')"
 echo "SWAP=$(free -k | awk '/^Swap:/ {print $2}')"
 ${COTA_ESTADO_SH}
 ${LLMNR_ESTADO_SH}
+echo "SSHSENHA=$(sshd -T 2>/dev/null | sed -n 's/^passwordauthentication //p')"
 R=$(systemctl show user.slice -p MemoryMax --value 2>/dev/null); if [ -n "$R" ] && [ "$R" != infinity ]; then echo RESERVA=1; else echo RESERVA=0; fi
 S=""; for n in $(awk -F: '$3>=1000 && $3<60000 && $7 !~ /(nologin|false)$/ {print $1}' /etc/passwd); do case "$n" in openclaw|hermes|auditoria) continue;; esac; g=" $(id -nG "$n" 2>/dev/null) "; case "$g" in *" sudo "*|*" wheel "*|*" admin "*) continue;; esac; u=$(id -u "$n" 2>/dev/null); [ -d "/sys/fs/cgroup/user.slice/user-$u.slice" ] || continue; [ "$(systemctl show "user-$u.slice" -p MemorySwapMax --value 2>/dev/null)" = infinity ] && S="$S $n"; done; echo "SEMISO=\${S# }"
 P=""; for p in ${TODOS_PACOTES.join(" ")}; do if dpkg-query -W -f='\${Status}' "$p" 2>/dev/null | grep -q "install ok installed"; then P="$P $p=1"; else P="$P $p=0"; fi; done; echo "PACOTES=\${P# }"
@@ -134,6 +136,10 @@ export function lerPreparar(out: string): PrepararLido {
   // Sem systemd-resolved (ou saída antiga sem a chave) não se aplica; ligado é falta (1 s sem DNS para desligar).
   porId.set("llmnr", llmnr === "on" ? item("llmnr", "falta", "o resolvedor responde a qualquer vizinho da rede na porta 5355 (LLMNR poisoning); desligar custa < 1 s de DNS, nada do meu-bot sente")
     : llmnr === "off" ? item("llmnr", "ok", "o resolvedor não anuncia LLMNR nem escuta na 5355") : item("llmnr", "ok", "não se aplica: esta máquina não usa o systemd-resolved"));
+  // Opcional: quem só entra por senha perderia o acesso, então nunca vai no "Aplicar o que falta" nem no "Criar usuário".
+  const sshSenha = /^SSHSENHA=(yes|no)$/m.exec(out)?.[1] ?? null;
+  porId.set("ssh-chave", sshSenha === "yes" ? item("ssh-chave", "falta", "o SSH aceita senha: qualquer um na internet pode ficar tentando adivinhar a do root; desligar deixa só as chaves (quem só entra por senha perde o acesso)", { opcional: true })
+    : item("ssh-chave", "ok", sshSenha === "no" ? "o SSH só aceita chave" : "não se aplica: não consegui ler o sshd desta máquina", { opcional: true }));
   porId.set("pacotes", faltamPacotes.length === 0 ? item("pacotes", "ok", "jq, ffmpeg e a tela do bot") : item("pacotes", "falta", `faltam: ${faltamPacotes.join(", ")}`));
   porId.set("gh", gh !== "" ? item("gh", "ok", `gh ${gh}`) : item("gh", "falta", "cada conta teria de instalar o seu em ~/.local/bin"));
   // Máquina de OpenClaw (para todos) sem nenhum Hermes: o Hermes vira opcional, como o Chromium. O "Aplicar o que falta",
@@ -234,6 +240,7 @@ export function passosPreparar(ids: readonly string[], v: PrepararLido): PassoPr
       if (!temReserva && v.ramKb !== null) { const { capMb, lowMb } = reservaDe(v.ramKb); passos.push({ id, titulo: "Reserva de memória para o sistema", sh: reservaHostSh(capMb, lowMb), ok: /^RESERVA=ok /m, timeoutMs: 30_000, acao: "maquina.reserva", alvo: ultimo(/^RESERVA=ok (\d+)/m) }); }
       if (v.semIsolamento.length > 0) passos.push({ id, titulo: "Isolamento das boxes", sh: isolamentoTodosSh(), ok: /^ISOLAMENTO=ok /m, timeoutMs: 60_000, acao: "maquina.isolamento", alvo: ultimo(/^ISOLAMENTO=ok (.*)$/m) });
     } else if (id === "llmnr") passos.push({ id, titulo: TITULOS.llmnr, sh: LLMNR_DESLIGAR_SH, ok: /^LLMNR=ok /m, timeoutMs: 60_000, acao: "maquina.llmnr", alvo: ultimo(/^LLMNR=ok (\S+)/m) });
+    else if (id === "ssh-chave" && estado("ssh-chave") === "falta") passos.push({ id, titulo: TITULOS["ssh-chave"], sh: senhaDesligarSh(), ok: /^SSHCHAVE=ok /m, timeoutMs: 60_000, acao: "maquina.ssh-so-chave", alvo: ultimo(/^SSHCHAVE=ok (\S+)/m) });
     else if (id === "pacotes") passos.push({ id, titulo: TITULOS.pacotes, sh: pacotesSh([...PACOTES_BASE, ...PACOTES_TELA]), ok: /^PACOTES=ok/m, timeoutMs: 10 * 60_000, acao: "maquina.pacotes", alvo: ultimo(/^PACOTES=ok \d+ ?(.*)$/m) });
     else if (id === "gh") passos.push({ id, titulo: TITULOS.gh, sh: GH_GLOBAL_SH, ok: /^GH=ok /m, timeoutMs: 2 * 60_000, acao: "maquina.gh", alvo: ultimo(/^GH=ok (\S+)/m) });
     else if (id === "hermes") passos.push({ id, titulo: TITULOS.hermes, sh: comoRoot(hermesGlobalSh()), ok: /^HERMES=ok /m, timeoutMs: 15 * 60_000, acao: "maquina.hermes-global", alvo: ultimo(/^HERMES=ok (\S+)/m) });

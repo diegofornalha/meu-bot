@@ -831,3 +831,51 @@ tira dos dois; ninguém instala nada na conta (Claude Code, login e backend fica
   `agente-box@187.127.41.175`, fora do ar). O recado final do job diz onde a caixa está (ou que não há) e o comando
   para recriá-la nesta VPS: `node scripts/suporte-setup.mjs --caixa <nome>-box-1 --root <nome>-root --nome <admin>` e
   uma release nova (os .dmg das pessoas levam o `suporte.json`).
+
+## Quem entra: admin só onde o super admin autoriza (18 dez)
+
+Decisão do dono em 18 dez 2026: **o admin só entra no que o super admin autorizar**, e quem impõe isso é a máquina,
+não a tela. Até aqui, a sincronização da aba Usuários punha a chave de qualquer admin que entrasse como root em todas
+as boxes, com o mesmo comentário para todos, e nada dizia de quem era cada chave.
+
+- **Onde a autorização mora:** `/etc/ssh/meu-bot-admin/<box>`, arquivo do root (644), uma linha por admin
+  (`no-agent-forwarding,no-X11-forwarding <chave> meu-bot-admin:<Nome>`). O sshd o lê pelo drop-in
+  `/etc/ssh/sshd_config.d/01-meu-bot-admin-chaves.conf` (`AuthorizedKeysFile <o que já valia> /etc/ssh/meu-bot-admin/%u`).
+  A box lê o arquivo, mas não o muda: revogar é tirar a linha. Fica em `/etc/ssh` e não em `/etc/meu-bot` porque o
+  sshd o lê como o usuário da conta, e `/etc/meu-bot` guarda segredos.
+- **O que isso limita e o que não limita:** dentro da box autorizada o admin é o dono dela (terminal incluído) e não
+  enxerga as outras. Quem tem chave no **root** entra em tudo e nenhuma autorização o segura: a tela avisa quando
+  alguma chave que não é deste Mac entra como root. Limite por ação dentro da box (sem terminal) não existe.
+- **Código** (`src/main/admin/acessos-core.ts`, puro e testado; IO em `acessos-admin.ts`): `ACESSOS_SH` lê, numa
+  viagem, todas as chaves do root e das contas de login (a linha vem em base64; a impressão digital é calculada no
+  app, igual à do `ssh-keygen -l` e à do journal do sshd). `classificar` decide de quem é pelo **corpo** da chave:
+  deste Mac ("você") ou de um admin conhecido. Cliente e entrega saem do comentário da linha, que o dono da conta
+  escreve como quiser: é o que a linha diz ser, não uma prova. O resto é **desconhecida**, inclusive uma chave que só
+  se diz `meu-bot-admin:Fulano` no comentário.
+- **Admins conhecidos:** os do `build/suporte/admins.json` (o `suporte-setup.mjs` passou a gravar a lista no
+  `admins/<super>.json`, que só o app do super admin leva) mais os reconhecidos na tela
+  (`userData/admins-reconhecidos.json`): "É um admin…" dá nome a uma chave que já está na máquina. Para a central de
+  auditoria carimbar as linhas de um admin pela chave ele ainda precisa do `--admin "Fulano" --chave "…"`.
+- **Tela:** cartão "Quem entra" na aba Usuários (`src/renderer/admin/acessos-cartao.ts`), acima da lista, uma conta
+  por linha (sem tabela: cabe no iPhone Duo fechado). Ler é de quem tem root; **só o super admin** autoriza, revoga
+  (de uma box ou "de tudo", root incluído), tira uma chave desconhecida e copia o código de acesso. Tirar e revogar
+  pedem dois cliques. A chave deste Mac, a do cliente e a de entrega não saem por ali, e a última chave do root nunca sai.
+- **Como o admin chega na box autorizada:** "Copiar código" dá o `MBS1.…` da box (`codigoDoUsuario`: o código da
+  raiz com outro usuário; sem segredo). Ele cola em "Adicionar pessoa", o fluxo "colado" de sempre.
+- **Autorizar** liga a autorização por box na primeira vez (`acessosLigarSh`: `sshd -t` antes do reload, que não
+  derruba sessão; desfaz se o sshd não passou a ler a pasta) e tira a mesma chave do `authorized_keys` da própria
+  conta, para a autorização viver num lugar só. Revogar e tirar valem para entradas novas; sessão aberta segue até fechar.
+- **Canais:** `admin:acessos`, `admin:acesso-autorizar|revogar|remover-chave|reconhecer|codigo`. Auditoria:
+  `acesso.autorizar`, `acesso.revogar`, `acesso.remover-chave`, `acesso.reconhecer`, `maquina.acessos`.
+- **A chave deste Mac ganhou nome:** `chaveDesteMac` grava `meu-bot-admin:<nome do admin>` (era `meu-bot-admin` puro,
+  igual para todos os admins) e a linha `usuarios.chave` leva a impressão digital. As linhas antigas ficam como estão.
+- **SSH só por chave:** item opcional novo do "Preparar máquina" (`ssh-chave`, `senhaDesligarSh`): drop-in
+  `01-meu-bot.conf` com `PasswordAuthentication no`, `KbdInteractiveAuthentication no` e
+  `PermitRootLogin prohibit-password`; o `01-` vence o `50-cloud-init.conf`, que ligava a senha. Opcional porque quem
+  só entra por senha perderia o acesso: nunca vai no "Aplicar o que falta" nem no "Criar usuário". Recusa quando o
+  root não tem chave.
+- **Conferido na VM `meu` (Debian 13) em 18 dez:** uma chave descartável autorizada na box-4 entrou na box-4 e foi
+  recusada na box-1, na box-c1 e no root; revogada, foi recusada na box-4. Senha desligada: `Permission denied (publickey)`.
+- **Falta (fase 2):** um vigia do root que registre cada entrada de admin pelo journal do sshd (o nome vindo da
+  chave, não do que o app declara), avise de chave desconhecida numa box e tire a chave de admin plantada fora do
+  arquivo do root. Hoje o nome na auditoria ainda é o que o app do admin diz.
