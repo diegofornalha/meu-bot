@@ -145,8 +145,8 @@ ABACATEPAY_PRECO_CENTAVOS = "9700"
 ABACATEPAY_METODOS = "CARD,PIX"
 # Apps vendidos à parte, cada um com produto mensal e preço próprios (lerAddons, src/pagamento-core.ts). App novo: criar
 # o produto de assinatura mensal na AbacatePay e acrescentar aqui; o nome é o do add-on da licença (meu-bot-<app>).
-# Vídeos (meu-bot-video, o app meu-bot-video-staging): "meu-bot Vídeos mensal", R$ 997 desde 10 dez 2026 (produto novo no
-# Modo Teste; o de R$ 197, de 30 nov 2026, ficou sem uso).
+# Vídeos (meu-bot-video, o app meu-bot-video-staging): "meu-bot Vídeos mensal", R$ 997, assinatura mensal, criado no
+# Modo Teste em 10 dez 2026.
 # Claude Code Compartilhado (meu-bot-compartilhado, o app meu-bot-compartilhado-staging): "meu-bot Claude Code Compartilhado
 # mensal", R$ 249, assinatura mensal, criado no Modo Teste em 10 dez 2026 (o de produção também: prod_G0KxwSafxuUZFyh5M55DbpGF).
 # Modelo mais avançado (meu-bot-modelo-avancado, adicional do Claude Code Compartilhado): "meu-bot Modelo mais avançado
