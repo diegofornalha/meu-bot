@@ -10,8 +10,11 @@ body { --pk-margem: 20px; font: var(--t-3) var(--sans); background: var(--bg); c
 body.seletor { --pk-margem: max(20px, calc((100vw - 720px) / 2)); }
 @media (max-width: 400px) { body, body.seletor { --pk-margem: 14px; } }
 button, input, ul, section, pre, kbd, label.switch, .pk-busca, .pk-ferramentas { -webkit-app-region: no-drag; }
-/* Janela baixa: quem cede altura é a lista (que rola); abas, busca e barras não encolhem. */
+/* Janela baixa: quem cede altura é a lista (que rola); abas, busca e barras não encolhem. Quando nem assim cabe
+   (a janela vai até 420 px de altura), a página rola e o rodapé, com o Abrir, fica preso embaixo. */
 .head, .pk-tipos, .pk-busca, .detail, .pk-ferramentas, .add-person, .note, .foot { flex: none; }
+body.seletor { overflow-y: auto; }
+body.seletor > .foot { position: sticky; bottom: 0; z-index: 2; }
 
 /* ---------- cabeçalho ---------- */
 .head { padding: 44px var(--pk-margem) var(--s-2); }
@@ -27,6 +30,12 @@ h1 { margin: 0; font-size: var(--t-5); line-height: 1.2; font-weight: 700; lette
 /* Versão deste app, numa pílula no canto do cabeçalho. Vazia (janelas pequenas, antes do init) não aparece. */
 .app-version { margin: 2px 0 0 auto; align-self: flex-start; flex: none; font: 11px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 3px 9px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--card); color: var(--fg-2); }
 .app-version:empty { display: none; }
+/* Windows em janela estreita: os botões da janela tomam 138 px do topo e não sobra linha para título e versão; a versão desce para baixo do título. */
+@media (max-width: 520px) {
+  .botoes-na-barra .head-title { flex-wrap: wrap; row-gap: 6px; }
+  .botoes-na-barra .head-texto { flex-basis: calc(100% - 40px - var(--s-3)); }
+  .botoes-na-barra .app-version { margin: 0 0 0 calc(40px + var(--s-3)); }
+}
 .sub { margin: 2px 0 0; color: var(--muted); font-size: var(--t-2); }
 /* Nas janelas pequenas o subtítulo vem abaixo do título, fora da linha dele. */
 .head > .sub { margin-top: var(--s-1); }
