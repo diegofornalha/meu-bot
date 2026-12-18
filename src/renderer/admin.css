@@ -119,6 +119,9 @@ body.produtos-janela .head .add-actions { margin-top: 8px; }
 /* Janela Contas (contas.html): a mesma moldura da Produtos; as abas e a busca ficam fixas acima da tabela, que rola. */
 /* A busca é o campo do seletor (.pk-busca, picker.css). */
 body.contas-janela .pk-tipos { -webkit-app-region: no-drag; }
+/* Seis abas numa janela de 560 px: cada uma tem a largura do seu rótulo e o contador vai sem pílula; o rótulo ainda encolhe com reticências se faltar. */
+body.contas-janela .pk-tipos button { flex: 1 1 auto; gap: 5px; padding: 0 6px; }
+body.contas-janela .pk-tipos button .n { min-width: 0; padding: 0; background: none; font-size: var(--t-1); }
 body.contas-janela .produtos-box { padding-top: 10px; }
 .contas-tabela td { padding: 6px; }
 .contas-tabela .btn { white-space: nowrap; }
