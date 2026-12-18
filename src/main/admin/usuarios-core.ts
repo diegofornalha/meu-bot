@@ -116,7 +116,7 @@ export function lerBox(c: readonly (string | undefined)[]): PressaoBox | null {
     cpuPeriodos: b(c[10]), cpuEstrangulados: b(c[11]), cpuEstranguladoUsec: b(c[12]),
   };
 }
-export type ListaUsuarios = { root: boolean; discoKb: number | null; cota: boolean; ram: { totalKb: number; usoKb: number; rootKb: number; swapKb: number; swapUsoKb: number } | null; userSlice: { maxKb: number | null; usoKb: number; anonKb: number; lowKb: number } | null; cpus: number | null; hermes: HermesNaMaquina | null; openclaw: OpenclawNaMaquina | null; usuarios: UsuarioMaquina[] };
+export type ListaUsuarios = { root: boolean; discoKb: number | null; cota: boolean; ram: { totalKb: number; usoKb: number; rootKb: number; swapKb: number; swapUsoKb: number } | null; userSlice: { maxKb: number | null; usoKb: number; anonKb: number; lowKb: number } | null; cpus: number | null; hermes: HermesNaMaquina | null; openclaw: OpenclawNaMaquina | null; usuarios: UsuarioMaquina[]; /** As contas suspensas que a máquina listou; null = essa parte da leitura não chegou ao fim (não vale para desmarcar ninguém). */ suspensas: Set<string> | null };
 export function lerUsuarios(out: string): ListaUsuarios {
   const root = /^ROOT$/m.test(out);
   const discoKb = kb(/^DISCO=(\d+)$/m.exec(out)?.[1]);
@@ -134,8 +134,9 @@ export function lerUsuarios(out: string): ListaUsuarios {
     const c = l.split("\t");
     if (c[0] === "B" && NOME_USUARIO_RE.test(c[1] ?? "")) backends.set(c[1]!, /^\d+(\.\d+)*$/.test(c[2] ?? "") ? c[2]! : null);
   }
-  // Linha própria também para a conta suspensa (`S\t<nome>`), pelo mesmo motivo. Leitura que não chegou ao fim = ninguém suspenso.
-  const suspensas = lerSuspensas(out) ?? new Set<string>();
+  // Linha própria também para a conta suspensa (`S\t<nome>`), pelo mesmo motivo. Leitura que não chegou ao fim (null):
+  // a tela não mostra o selo, mas quem chama não pode tomar isso por "ninguém suspenso" (`suspensas` vai junto).
+  const suspensas = lerSuspensas(out);
   const usuarios: UsuarioMaquina[] = [];
   for (const l of out.split("\n")) {
     const c = l.split("\t");
@@ -150,14 +151,14 @@ export function lerUsuarios(out: string): ListaUsuarios {
       swapMaxMb: ramMaxDe(c[17]), lowMb: c[18] === undefined || c[18] === "" || c[18] === "0" ? null : ramMaxDe(c[18]), cpuWeight: kb(c[19]),
       box, pressao: pressaoDe(box, ramMaxMb),
       apelido: (c[13] ?? "").trim(), ligado: c[14] !== "0", pronto: c[15] === "1",
-      backendInstalado: backends.has(c[1]!), backendVersao: backends.get(c[1]!) ?? null, suspensa: suspensas.has(c[1]!),
+      backendInstalado: backends.has(c[1]!), backendVersao: backends.get(c[1]!) ?? null, suspensa: suspensas?.has(c[1]!) ?? false,
     });
   }
   const hm = /^HERMES=(global|sem-transcritor|root|nenhum)$/m.exec(out)?.[1];
   const hermes = hm === "global" || hm === "sem-transcritor" || hm === "root" || hm === "nenhum" ? hm : null;
   const oc = /^OPENCLAW=(global|root|nenhum)$/m.exec(out)?.[1];
   const openclaw = oc === "global" || oc === "root" || oc === "nenhum" ? oc : null;
-  return { root, discoKb, cota, ram, userSlice, cpus, hermes, openclaw, usuarios: usuarios.sort((a, b) => a.uid - b.uid) };
+  return { root, discoKb, cota, ram, userSlice, cpus, hermes, openclaw, usuarios: usuarios.sort((a, b) => a.uid - b.uid), suspensas };
 }
 
 /**

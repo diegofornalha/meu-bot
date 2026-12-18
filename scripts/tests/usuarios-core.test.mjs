@@ -469,8 +469,14 @@ test("usuários: conta suspensa (expirada no shadow) vem em linha própria (S), 
 test("usuários: leitura sem a marca SUSPENSAS=ok não suspende ninguém, e nome fora do formato não entra", () => {
   const c = createRequire(import.meta.url)("../../dist/main/admin/usuarios-core.js");
   const u = (n, uid) => `U\t${n}\t${uid}\t/home/${n}\t/bin/bash\t0\t1\t1\t\t\t0\tinfinity\tinfinity\t`;
-  assert.deepEqual(c.lerUsuarios(`ROOT\nS\tbox-1\n${u("box-1", 1000)}\n`).usuarios.map((x) => x.suspensa), [false], "máquina antiga ou awk que falhou: sem a marca, nada");
-  assert.deepEqual(c.lerUsuarios(`ROOT\nS\tbox-1\nSUSPENSAS=ok\n${u("box-1", 1000)}\n${u("box-2", 1001)}\n`).usuarios.map((x) => x.suspensa), [true, false]);
+  const semMarca = c.lerUsuarios(`ROOT\nS\tbox-1\n${u("box-1", 1000)}\n`);
+  assert.deepEqual(semMarca.usuarios.map((x) => x.suspensa), [false], "máquina antiga ou awk que falhou: sem a marca, nada");
+  // E quem chama precisa distinguir "não li" de "ninguém suspenso": com null, a marca das pessoas no seletor não é desfeita.
+  assert.equal(semMarca.suspensas, null);
+  const comMarca = c.lerUsuarios(`ROOT\nS\tbox-1\nSUSPENSAS=ok\n${u("box-1", 1000)}\n${u("box-2", 1001)}\n`);
+  assert.deepEqual(comMarca.usuarios.map((x) => x.suspensa), [true, false]);
+  assert.deepEqual([...comMarca.suspensas], ["box-1"]);
+  assert.deepEqual([...c.lerUsuarios(`ROOT\nSUSPENSAS=ok\n${u("box-1", 1000)}\n`).suspensas], [], "leitura inteira sem ninguém suspenso: conjunto vazio, não null");
   assert.deepEqual([...c.lerSuspensas("S\tNome Ruim\nS\tbox-1\textra\nS\tbox-2\nSUSPENSAS=ok\n")], ["box-2"]);
   assert.equal(c.lerSuspensas("S\tbox-1\n"), null);
 });

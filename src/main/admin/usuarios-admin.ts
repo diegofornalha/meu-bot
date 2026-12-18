@@ -83,7 +83,8 @@ export async function usuariosDaMaquina(host: string): Promise<UsuariosVisao> {
   // O apelido da máquina é a fonte: o seletor do admin acompanha (inclusive os dados antes desta versão).
   for (const u of l.usuarios) if (u.apelido !== "") apelidoDoUsuarioNoSeletor(host, u.nome, u.apelido);
   // A raiz também é a fonte de quem está suspenso: a box suspensa sai do seletor do admin (e volta quando for reativada).
-  if (suspensasNoSeletor(host, new Set(l.usuarios.filter((u) => u.suspensa).map((u) => u.nome)))) refreshPickerIfOpen();
+  // Só com a leitura inteira: sem a marca SUSPENSAS=ok, "ninguém suspenso" seria desmarcar todas porque o comando falhou.
+  if (l.suspensas !== null && suspensasNoSeletor(host, l.suspensas)) refreshPickerIfOpen();
   return { usuarios: l.usuarios, hostname: a?.hostname ?? null, port: a?.port ?? null, chave: a?.arquivo ?? null, discoKb: l.discoKb, cota: l.cota, hermes: l.hermes, openclaw: l.openclaw, ram: l.ram, userSlice: l.userSlice, cpus: l.cpus, capacidade, governanca: governancaDe(l), backendDoApp: bundledBackendVersion(), pctMinimo: l.discoKb === null ? null : pctMinimo(l.discoKb) };
 }
 
