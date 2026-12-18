@@ -217,6 +217,7 @@ diferença reprova o `npm test` do `conta-api`, antes de todo deploy.
 | `API_ORIGIN`, `AUTH_ORIGIN`, `CONSOLE_ORIGIN`, `SITE_ORIGIN`, `FIREBASE_AUTH_DOMAIN` | hosts com `-staging` | hosts de produção | o endereço de cada ambiente |
 | `GA_ID` | `G-FCKW62SB1K` | `G-12CJ787RGJ` | uma propriedade do Analytics por ambiente, para o ensaio não sujar os números |
 | `ABACATEPAY_PRODUTO` e o `produto` de cada add-on | ids do Modo Teste | ids da loja de produção | cada loja tem os seus ids; preço e nome têm de ser iguais |
+| Add-on `meu-bot-modelo-avancado` | à venda (R$ 97) | não existe | exceção **temporária, até 31/01/2027**: a compra de teste vem antes. No staging o item liga a trava do modelo mais avançado para os participantes de staging do Compartilhado; a produção só muda no lançamento. Depois dessa data o teste falha até alguém decidir. |
 | Banco D1 | `conta-staging` | `conta` | dados separados; as migrações são as mesmas |
 | Secrets (chave da AbacatePay, webhook, HMAC da sessão…) | os do Modo Teste | os de produção | postos por ambiente com `wrangler secret put`, fora do repositório |
 | Sessão do app (refresh) | 7 dias | 90 dias | `refreshTtlS` em `sessao-core.ts`: no staging o cofre do app é só ofuscação |
@@ -276,6 +277,24 @@ confere, entre de um usuário do macOS só para o teste (o meu-bot-admin-mac cri
 | Pôr a conta no rodízio | "Mais contas do Claude" › entrar com uma conta Claude paga | Antes, o aviso de que a conta vai atender todos (`AVISO_DO_RODIZIO`). Depois, "✓ A sua conta entrou no rodízio como Conta N." e o chat volta a responder. A conta aparece no gestão, na lista do rodízio. |
 | Cortesia | app › sair › Entrar com `…ccc-cortesia` | Sem cartão de oferta, ganha a box e conversa sem conta própria, mesmo com a exigência ligada: "Você está em cortesia até DD/MM: por enquanto usa o rodízio sem conta própria. Depois dessa data, entre com a sua conta do Claude para continuar." |
 | Devolver a exigência | gestão › a chave volta para como estava antes do teste | Se estava desligada, os participantes da produção voltam a conversar sem conta própria. Se já estava ligada, fica ligada: desligar aqui mudaria a regra da produção. |
+
+### O adicional "Modelo mais avançado" (R$ 97 por mês)
+
+O modelo do topo do Claude (hoje o Fable) é um adicional do Compartilhado. A regra sai do site só no ambiente em que
+o adicional está no catálogo, e vale para a conta global da box (as contas do rodízio); o resto está em
+`docs/guia/agente.md`, seção do modelo do Claude.
+
+**Antes**, na máquina `meu-box-compartilhado`: o provisionador e o Claude Code Global são da versão que conhece o
+adicional (o log do provisionador de staging diz "…, N sem o modelo mais avançado" quando a regra muda), e o backend
+da box é o 1.18.24 ou mais novo. Use a conta `…ccc-pago`, já com o Compartilhado pago e a box criada.
+
+| O que fazer | Onde | Resultado esperado |
+|---|---|---|
+| Sem o adicional | app › conversa do Claude › botão de modelo, embaixo do balão | A letra do botão é "O". No menu, o Fable vem com cadeado e "o mais capaz · adicional de R$ 97 por mês · toque para contratar"; o Opus está marcado. A conversa responde pelo Opus. |
+| Pedir o Fable no terminal | app › Terminal da box › `claude --model fable -p oi` | Recusa: "o modelo mais avançado do Claude é um adicional do Claude Code Compartilhado: contrate no Marketplace do meu-bot ou escolha outro modelo". `claude -p oi`, sem modelo, responde pelo Opus. |
+| Sem o Compartilhado | console de staging › Marketplace › "Modelo mais avançado", com uma conta sem o Compartilhado | "Precisa do Claude Code Compartilhado", com o link para ele, e nenhum botão de assinar. |
+| Contratar | toque no Fable com cadeado (abre o console no item) › "Assinar por R$ 97/mês" › AbacatePay no Modo Teste | "Pagamento confirmado". Nenhum pedido "Liberar na máquina" é aberto. Em até 6 minutos (5 do provisionador, 1 da box) o cadeado some, o Fable pode ser escolhido e responde. |
+| Cancelar | console › Plano › cancelar o adicional | O Fable segue até o fim do período pago; depois a box volta ao Opus e o cadeado reaparece. |
 
 ## Ainda não verificado por ninguém
 
