@@ -185,6 +185,12 @@ export function adminSshBlock(c: SupportCode, identityFile: string): string {
 
 /** Linha do known_hosts do admin (pelo HostKeyAlias: endereço pode mudar sem quebrar a confiança). */
 export const knownHostsLine = (c: SupportCode): string => `${supportAlias(c)} ${c.hostKey}`;
+/**
+ * O admin pode abrir conexão com esta pessoa por conta própria (ler o plano, a saúde, retomar um preparo)? Só com o
+ * suporte ligado e a conta não suspensa: conta suspensa é recusada pelo sshd até com a chave certa, e cada recusa é uma
+ * falha de login do IP do admin (com várias seguidas a máquina passa a derrubar as conexões boas dele).
+ */
+export const podeContatar = (p: { code: Pick<SupportCode, "state">; suspensaPor?: string }): boolean => p.code.state === "on" && p.suspensaPor === undefined;
 /** É um alias de pessoa do suporte (os `Host suporte-…` que o meu-bot-admin põe no ~/.ssh)? */
 export const isSupportAlias = (h: string): boolean => /^suporte-[a-z0-9-]+-[0-9a-f]{4}$/.test(h);
 

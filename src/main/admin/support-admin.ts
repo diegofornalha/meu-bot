@@ -19,7 +19,7 @@ import { HERMES_RESTART_SH } from "../whatsapp/whatsapp-hermes-core";
 import { APP_CONVERSAS_DIR, APP_CONV_ID_RE, PROJECT_DIR_RE, SESSION_ID_RE, isBotChatId, parseAppTranscript, parseBotChatList, parseClaudeTranscript } from "../conversa/bot-chats";
 import { anotarApagadaSh } from "../conversa/apagadas-core";
 import { LER_CAIXA_SH, SUPORTE_BACKEND_MIN, SUPORTE_CONV_RECENTE, anexarSuporteSh, backendSemSuporte, convDaSessao, doSuporteNaConversa, lerCaixaDoSuporte, linhaDoSuporte, novoIdSuporte, partesDaLeitura, textoDoSuporte, type SuporteMensagem, type SuporteVia } from "../suporte/suporte-mensagens-core";
-import { SHARE_FILE, SUPPORT_BLOCK_FILE, adminSshBlock, adoptScript, authorizedKeysScript, decodeSupportCode, knownHostsLine, legacyMachineId, machineId, parseAdoptHostKey, parseSshAddTarget, parseSshG, parseSupportProgress, parseSupportShare, publicKeyBody, removeDeliverySh, supportAlias, USER_RE, type SupportAdmin, type SupportCode } from "../suporte/support-code";
+import { SHARE_FILE, SUPPORT_BLOCK_FILE, adminSshBlock, adoptScript, authorizedKeysScript, decodeSupportCode, podeContatar, knownHostsLine, legacyMachineId, machineId, parseAdoptHostKey, parseSshAddTarget, parseSshG, parseSupportProgress, parseSupportShare, publicKeyBody, removeDeliverySh, supportAlias, USER_RE, type SupportAdmin, type SupportCode } from "../suporte/support-code";
 import { entregar, registrar, registroSh } from "../auditoria/auditoria";
 import type { Acao } from "../auditoria/auditoria-core";
 import { esquecerWhatsapp, runSsh, whatsappChats, whatsappClearSessions, whatsappStatus } from "../whatsapp/whatsapp";
@@ -200,8 +200,9 @@ export async function supportPeople(): Promise<{ people: SupportPerson[]; warnin
   const pull = await pullInbox().catch((e: unknown) => ({ lidos: [], warning: e instanceof Error ? e.message : String(e) }));
   const warning = pull.warning;
   const ligados = new Map<string, string>();
-  { const antes = load(); juntarCaixa(antes, pull.lidos); for (const [id, s] of antes) if (s.code.state === "on") ligados.set(id, supportAlias(s.code)); }
+  { const antes = load(); juntarCaixa(antes, pull.lidos); for (const [id, s] of antes) if (podeContatar(s)) ligados.set(id, supportAlias(s.code)); }
   // Atualiza o plano em cache de cada pessoa ligada (melhor esforço, para o selo "PRO" do seletor refletir a conta).
+  // Box suspensa fica de fora: o seletor visível chama isto a cada 60 s, e era uma recusa de login por minuto na máquina.
   const planos = new Map<string, PlanName>();
   await Promise.all([...ligados].map(async ([id, alias]) => { const plan = await readPlan(alias); if (plan !== null) planos.set(id, plan); }));
   const m = load();
@@ -210,7 +211,7 @@ export async function supportPeople(): Promise<{ people: SupportPerson[]; warnin
   save(m);
   writeSshFiles(m);
   // Contas adotadas que ainda não ficaram prontas retomam sozinhas, uma vez por sessão (sem adicionar de novo).
-  for (const s of m.values()) if (s.adotada === true && s.code.state === "on" && !prepareTried.has(supportAlias(s.code))) startPrepare(supportAlias(s.code));
+  for (const s of m.values()) if (s.adotada === true && podeContatar(s) && !prepareTried.has(supportAlias(s.code))) startPrepare(supportAlias(s.code));
   return { people: [...m.values()].map(toPerson).sort((a, b) => a.name.localeCompare(b.name)), warning };
 }
 
