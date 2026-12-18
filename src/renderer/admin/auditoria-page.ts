@@ -22,8 +22,8 @@ export interface AuditoriaPageDeps {
   armConfirm(btn: HTMLButtonElement, label: string, run: () => void): void;
   api: Pick<MeuBotApi, "adminAuditoria" | "adminAuditoriaExportar" | "adminAuditoriaLimpar">;
 }
-/** Linhas por página: o que cabe ler de uma vez no Duo fechado sem a tela virar uma rolagem sem fim. */
-export const POR_PAGINA = 50;
+/** Linhas por página, as mesmas 25 da Auditoria do console: no Duo fechado cada registro é um bloco de três linhas. */
+export const POR_PAGINA = 25;
 const TIPOS: Record<string, string> = { dono: "dono", admin: "admin", agente: "agente", sistema: "sistema", legado: "antigo" };
 const quando = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 

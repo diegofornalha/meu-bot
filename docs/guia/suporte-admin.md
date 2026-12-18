@@ -628,7 +628,7 @@ detalhe, prev, hash }`.
     que vem depois dele. "Ver" traz os arquivados de volta, esmaecidos. A marca só vale enquanto o registro daquele
     número tem o mesmo hash (central recriada mostra tudo de novo), e sem conseguir registrar a limpeza (suporte
     desligado, central fora) nada é arquivado. A marca é deste Mac: outro Mac do super admin continua vendo tudo;
-  - **páginas** de 50 linhas, a mais nova primeiro, depois dos filtros. No Duo fechado cada registro vira um bloco
+  - **páginas** de 25 linhas (como na Auditoria do console), a mais nova primeiro, depois dos filtros. No Duo fechado cada registro vira um bloco
     (quando e quem em cima, o quê embaixo) em vez de cinco colunas.
   O main acha a máquina pelo alias da janela (`pessoasPorMaquina`); canais `admin:auditoria-visivel|auditoria|
   auditoria-exportar|auditoria-limpar`. Até 26 out ficava no seletor, com a lista das máquinas da central; saiu para limpar a
