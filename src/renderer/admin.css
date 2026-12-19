@@ -70,10 +70,6 @@ body.duo-fechado .auditoria-barra select { flex: 0 0 auto; }
 .auditoria-tabela tr.apagada td { color: var(--bad); text-decoration: line-through; }
 .auditoria-tabela tr.arquivada td { opacity: .6; }
 .auditoria-paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
-/* Duo fechado: o registro vira uma linha por bloco (quando e quem em cima, o quê embaixo), sem colunas a espremer. */
-/* Tabela que rola de lado dentro do cartão (Claude Code Global e Link Público, até ganharem a caixa da tabela nova). */
-.usuarios-rolo { overflow-x: auto; max-width: 100%; }
-.usuarios-rolo td, .usuarios-rolo th { white-space: nowrap; }
 /* Aba Usuários: o comando ssh se copia inteiro com um clique. As chaves de "Quem entra" quebram juntas com os botões. */
 .usuarios-ssh { user-select: all; font-size: 11px; }
 .acessos-chave { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: 100%; }
@@ -296,6 +292,8 @@ body.duo-fechado .adm-linha-nome { width: 100%; }
 .adm-tabela td { padding: var(--s-2) var(--s-3); vertical-align: middle; white-space: nowrap; border-bottom: 1px solid var(--line); }
 .adm-tabela tr:last-child td { border-bottom: 0; }
 .adm-tabela td.adm-quebra { white-space: normal; overflow-wrap: anywhere; }
+/* Na janela larga a coluna do nome que pode quebrar não some espremida pelas outras. */
+body:not(.duo-fechado) .adm-tabela td.adm-nome.adm-quebra { min-width: 160px; }
 .adm-tabela .usuarios-pressao-dica { white-space: normal; }
 .adm-acoes-celula .btn { margin-right: 4px; }
 .adm-tabela tr.apagada td { color: var(--bad); text-decoration: line-through; }
@@ -319,6 +317,15 @@ body.duo-fechado .auditoria-registro td:nth-child(2)::before { content: " · "; 
 body.duo-fechado .auditoria-registro td.auditoria-normal { display: none; }
 body.duo-fechado .auditoria-entrega > span { display: inline; font-size: var(--t-1); }
 body.duo-fechado .auditoria-entrega > span + span::before { content: " · "; }
+/* Linha aberta embaixo de outra (os itens no ar de um usuário): a tabela de dentro ocupa a largura toda. */
+.adm-tabela tr.adm-sublinha > td { padding: var(--s-2) var(--s-3) var(--s-3); background: var(--tint-fraco); white-space: normal; }
+.adm-tabela tr.adm-sublinha .adm-tabela th { padding-top: 6px; padding-bottom: 6px; }
+body.duo-fechado .adm-tabela.em-cartoes tr.adm-sublinha { display: block; padding: 0; background: none; border: 0; }
+body.duo-fechado .adm-tabela.em-cartoes tr.adm-sublinha > td { display: block; padding: 0 0 0 var(--s-3); background: none; border-left: 2px solid var(--line); border-radius: 0; }
+/* Endereço para copiar: fonte fixa, quebra em qualquer ponto, seleciona inteiro com um clique. */
+.adm-codigo { flex: 1 1 220px; min-width: 0; padding: 6px 10px; font: var(--t-1) var(--mono); overflow-wrap: anywhere; user-select: all; background: var(--tint); border-radius: var(--r-2); }
+.adm-pagina .conta-claude-limiares { gap: var(--s-2) var(--s-4); font-size: var(--t-2); }
+.adm-tabela a { color: var(--accent); overflow-wrap: anywhere; }
 /* Selos de integridade e a nota da tela limpa. */
 .adm-selos { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Duo fechado: a tabela marcada `em-cartoes` vira um cartão por linha; cada célula diz o nome da sua coluna. */

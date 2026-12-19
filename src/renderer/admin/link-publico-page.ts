@@ -3,13 +3,15 @@
  * `https://<nome>.<domínio>/` servido pela pasta dele, atrás de um Cloudflare Tunnel do root (sem abrir porta). A gestão
  * é só daqui: instalar (nginx + cloudflared com o domínio), entrar na Cloudflare (o link abre no navegador deste Mac;
  * esta aba confirma sozinha), subir o túnel e ligar ou desligar o link por usuário. O nome do link cada pessoa troca
- * no meu-bot dela (tutorial 12). Fábrica como claude-global-page.ts; o main confere tudo como root.
+ * no meu-bot dela (tutorial 12). Montada com as peças do desenho (pecas.ts). Fábrica como claude-global-page.ts; o
+ * main confere tudo como root.
  */
 import type { LpAgente, LpAviso, LpEstado, LpItem, LpUsuario, MeuBotApi } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { botaoAtualizar, cabecalhoDaPagina, caixaDaTabela, cartao, faixaDeAviso, faixaDoResultado, linhasDeEstado, marcarPagina, tabela } from "./pecas.js";
 
 export interface LinkPublicoPageDeps {
   who: string;
@@ -102,22 +104,30 @@ export function mountLinkPublicoPage(deps: LinkPublicoPageDeps): { open: () => v
     b.type = "button"; b.disabled = ocupado !== null; return b;
   };
 
+  const td = (classe: string, ...conteudo: (string | Node)[]): HTMLTableCellElement => { const c = el("td", classe) as HTMLTableCellElement; c.append(...conteudo); return c; };
+  const acoes = (...itens: (string | Node)[]): HTMLElement => { const d = el("div", "adm-acoes"); d.append(...itens); return d; };
+  /** Um link para copiar: o endereço em fonte fixa (quebra onde precisar), "Copiar o link" e, se pedido, "Abrir". */
+  const linkParaCopiar = (u: string, comAbrir: boolean): HTMLElement => {
+    const copy = el("button", "btn btn-ghost btn-small", "Copiar o link"); copy.type = "button";
+    copy.addEventListener("click", () => { void navigator.clipboard.writeText(u).then(() => { copy.textContent = "Copiado"; window.setTimeout(() => { copy.textContent = "Copiar o link"; }, 1500); }); });
+    const row = acoes(el("code", "adm-codigo", u), copy);
+    if (comAbrir) { const abrir = el("a", "btn btn-ghost btn-small", "Abrir") as HTMLAnchorElement; abrir.href = u; abrir.target = "_blank"; abrir.rel = "noopener"; row.append(abrir); }
+    return row;
+  };
+
   function render(): void {
     if (page === null) return;
     const panel = page.panel; panel.replaceChildren();
-    const head = el("div", "guide-head"); const hb = el("div", "tut-body");
-    hb.append(el("span", "tut-badge", "link público global"), el("h2", "", `Link Público Global · ${deps.who}`),
-      el("p", "", "Cada usuário desta máquina ganha um link público próprio (https://<nome>.<domínio>/) servido pela pasta ~/publico dele, atrás de um túnel da Cloudflare do root: a máquina não abre porta nenhuma. O agente de cada um dá links com o comando `publicar`; o nome do link a pessoa troca no meu-bot dela (tutorial 12)."));
-    head.append(hb); panel.append(head);
-    if (estado === null) { panel.append(erro !== null ? el("p", "hint bad-hint", `✗ ${erro}`) : espera("Lendo o Link Público Global…")); return; }
+    panel.append(cabecalhoDaPagina("link público global", `Link Público Global · ${deps.who}`, "Cada usuário desta máquina ganha um link público próprio (https://<nome>.<domínio>/) servido pela pasta ~/publico dele, atrás de um túnel da Cloudflare do root: a máquina não abre porta nenhuma. O agente de cada um dá links com o comando `publicar`; o nome do link a pessoa troca no meu-bot dela (tutorial 12)."));
+    if (estado === null) { panel.append(erro !== null ? faixaDeAviso("erro", erro) : espera("Lendo o Link Público Global…")); return; }
     const e = estado; const etapa = etapaLp(e);
 
     // 1. Instalação (nginx + cloudflared) com o domínio.
-    const inst = el("div", "admin-card"); inst.append(el("strong", "", "1. Domínio e instalação"));
+    const { raiz: inst } = cartao("1. Domínio e instalação");
     if (!e.instalado) {
       inst.append(el("p", "hint", "O domínio precisa estar numa conta da Cloudflare (DNS dela): os links serão <nome>.<domínio>. Instala o nginx (só em 127.0.0.1) e o cloudflared."));
-      const row = el("div", "admin-actions");
-      const i = el("input") as HTMLInputElement; i.type = "text"; i.placeholder = DOMINIO_SUGERIDO; i.value = dominio ?? DOMINIO_SUGERIDO; i.style.width = "220px"; i.disabled = ocupado !== null;
+      const row = el("div", "adm-form");
+      const i = el("input", "adm-campo-largo") as HTMLInputElement; i.type = "text"; i.placeholder = DOMINIO_SUGERIDO; i.value = dominio ?? DOMINIO_SUGERIDO; i.disabled = ocupado !== null; i.setAttribute("aria-label", "Domínio dos links");
       i.addEventListener("input", () => { dominio = i.value; });
       const b = botao("Instalar o Link Público Global", "instalar", true);
       b.addEventListener("click", () => {
@@ -127,79 +137,69 @@ export function mountLinkPublicoPage(deps: LinkPublicoPageDeps): { open: () => v
       });
       row.append(i, b); inst.append(row);
     } else {
-      inst.append(el("p", "", `Links em https://<nome>.${e.dominio ?? "?"}/ · nginx ${e.nginx ? "no ar (127.0.0.1)" : "parado"}`));
+      inst.append(linhasDeEstado([{ text: `Links em https://<nome>.${e.dominio ?? "?"}/`, ok: null }, { text: `nginx ${e.nginx ? "no ar (127.0.0.1)" : "parado"}`, ok: e.nginx }]));
       const b = botao("Atualizar a instalação", "instalar"); b.title = "Refaz nginx, cloudflared, comandos e modelos (idempotente) e atualiza a skill e o CLAUDE.md de quem já tem o link ligado";
       b.addEventListener("click", () => { if (e.dominio !== null) void rodar("instalar", () => deps.api.adminLinkPublicoInstalar(e.dominio!), "✓ Instalação atualizada: skill e CLAUDE.md refeitos para quem tem o link ligado."); });
-      inst.append(b);
+      inst.append(acoes(b));
     }
     panel.append(inst);
 
     // 2. Login do root na Cloudflare.
     if (e.instalado) {
-      const cf = el("div", "admin-card"); cf.append(el("strong", "", "2. Conta da Cloudflare do root"));
+      const { raiz: cf } = cartao("2. Conta da Cloudflare do root");
       if (!e.login) {
         cf.append(el("p", "hint", "O login abre no navegador deste Mac: entre na conta que tem o domínio, escolha a zona dele e autorize. A máquina baixa o certificado sozinha e esta aba confirma."));
         const b = botao(e.loginUrl !== null || loginUrl !== null ? "Abrir o login de novo" : "Entrar na Cloudflare", "entrar", true);
         b.addEventListener("click", () => { void rodar("entrar", async () => { loginUrl = (await deps.api.adminLinkPublicoEntrar()).url; }, "Login aberto no navegador. Esta aba confirma sozinha quando terminar.").then((ok) => { if (ok) vigiar(); }); });
-        cf.append(b);
+        cf.append(acoes(b));
         const u = loginUrl ?? e.loginUrl;
-        if (u !== null) {
-          const row = el("div", "audio-row");
-          const code = el("code", "conta-codigo", u); code.style.wordBreak = "break-all";
-          const copy = el("button", "btn btn-ghost btn-small", "Copiar o link"); copy.type = "button";
-          copy.addEventListener("click", () => { void navigator.clipboard.writeText(u).then(() => { copy.textContent = "Copiado"; window.setTimeout(() => { copy.textContent = "Copiar o link"; }, 1500); }); });
-          row.append(code, copy); cf.append(el("p", "hint", "Se o navegador não abriu, copie o link:"), row);
-        }
-      } else cf.append(el("p", "", "✓ O root está logado na Cloudflare (certificado em /root/.cloudflared)."));
+        if (u !== null) cf.append(el("p", "hint", "Se o navegador não abriu, copie o link:"), linkParaCopiar(u, false));
+      } else cf.append(linhasDeEstado([{ text: "O root está logado na Cloudflare (certificado em /root/.cloudflared).", ok: true }]));
       panel.append(cf);
     }
 
     // 3. Túnel e rota curinga.
     if (e.instalado && e.login) {
-      const tn = el("div", "admin-card"); tn.append(el("strong", "", "3. Túnel"));
+      const { raiz: tn } = cartao("3. Túnel");
       if (etapa === "tunel") {
         tn.append(el("p", "hint", `Cria o túnel "meu-bot-publico", aponta *.${e.dominio ?? "?"} para ele no DNS da Cloudflare e sobe o serviço (cloudflared) que religa sozinho.`));
         const b = botao("Subir o túnel", "tunel", true);
         b.addEventListener("click", () => { void rodar("tunel", () => deps.api.adminLinkPublicoTunel(), "✓ Túnel no ar. Os links dos usuários ligados já funcionam."); });
-        tn.append(b);
+        tn.append(acoes(b));
       } else {
-        tn.append(el("p", "", `✓ Túnel ${e.tunel ?? "?"} no ar · DNS *.${e.dominio ?? "?"} ${e.rota ? "apontado" : "ainda não resolve (propagando?)"}`));
+        tn.append(linhasDeEstado([{ text: `Túnel ${e.tunel ?? "?"} no ar`, ok: true }, { text: `DNS *.${e.dominio ?? "?"} ${e.rota ? "apontado" : "ainda não resolve (propagando?)"}`, ok: e.rota ? true : null }]));
         const b = botao("Conferir o túnel", "tunel"); b.title = "Regrava a configuração, a rota e reinicia o serviço";
         b.addEventListener("click", () => { void rodar("tunel", () => deps.api.adminLinkPublicoTunel(), "✓ Túnel conferido."); });
-        tn.append(b);
+        tn.append(acoes(b));
       }
       panel.append(tn);
     }
 
     // 4. Usuários: link, estado do agente, o que está no ar (abre uma linha com os itens) e as ações, sempre como o usuário.
     if (e.instalado) {
-      const us = el("div", "admin-card");
-      const cab = el("div", "admin-actions"); cab.append(el("strong", "", "Usuários com link"));
-      const atualizar = botao("Atualizar", "ler"); atualizar.addEventListener("click", () => { void ler(); });
-      cab.append(atualizar); us.append(cab);
+      const atualizar = botaoAtualizar("", () => { void ler(); }); atualizar.disabled = ocupado !== null;
+      const { raiz: us } = cartao("Usuários com link", [atualizar]);
       if (etapa !== "pronto") us.append(el("p", "hint", "Dá para ligar já; os links só abrem na internet depois do túnel."));
       if (e.usuarios.length === 0) us.append(el("p", "hint", "Nenhum usuário de login além do root."));
       else {
-        const tu = el("table", "usuarios-tabela");
-        const hu = el("tr"); for (const h of ["Usuário", "Link", "Agente", "No ar", ""]) hu.append(el("th", "", h)); tu.append(hu);
+        const { t: tu, linha } = tabela(["Usuário", "Link", "Agente", "No ar", ""], true);
         for (const u of e.usuarios) {
-          const tr = el("tr");
           const link = u.ligado && u.link !== null ? `https://${u.link}.${e.dominio ?? "?"}/` : null;
-          const tdLink = el("td", "");
+          const tdLink = td("larga");
           if (link !== null) { const a = el("a", "", link) as HTMLAnchorElement; a.href = link; a.target = "_blank"; a.rel = "noopener"; tdLink.append(a); } else tdLink.append(el("span", "hint", "desligado"));
           const ag = resumoAgente(u.agente);
-          const tdAg = el("td", ""); const sAg = el("span", ag.falta ? "hint bad-hint" : "hint", ag.texto); sAg.title = ag.titulo; tdAg.append(sAg);
-          const tdAr = el("td", "");
-          if (!u.ligado) tdAr.append(el("span", "", "—"));
+          const sAg = el("span", ag.falta ? "hint bad-hint" : "hint", ag.texto); sAg.title = ag.titulo;
+          const tdAr = td("");
+          if (!u.ligado) tdAr.append("—");
           else if (u.arquivos === 0) tdAr.append(el("span", "hint", "nada"));
           else {
             const ab = el("button", "btn btn-ghost btn-small", `${u.arquivos} ${u.arquivos === 1 ? "item" : "itens"} ${aberto === u.nome ? "▴" : "▾"}`) as HTMLButtonElement; ab.type = "button";
             ab.title = aberto === u.nome ? "Fechar a lista" : "Ver o que está no ar, abrir ou tirar do ar";
+            ab.setAttribute("aria-expanded", String(aberto === u.nome));
             ab.addEventListener("click", () => { aberto = aberto === u.nome ? null : u.nome; itemArmado = null; render(); });
             tdAr.append(ab);
           }
-          tr.append(el("td", "", u.nome), tdLink, tdAg, tdAr);
-          const td = el("td", "");
+          const tdAcoes = td("adm-acoes-celula larga");
           if (u.ligado) {
             const pb = botao("Publicar arquivo…", `publicar:${u.nome}`);
             pb.title = "Escolhe um arquivo deste Mac e publica no link dele, como ele: um .md vira página; até 100 MB; um item com o mesmo nome é substituído";
@@ -211,7 +211,7 @@ export function mountLinkPublicoPage(deps: LinkPublicoPageDeps): { open: () => v
                 return { estado: r.estado, texto: `✓ No ar no link de ${u.nome}:` };
               }, "");
             });
-            td.append(pb, " ");
+            tdAcoes.append(pb);
           }
           const b = botao(u.ligado ? "Desligar" : "Ligar", `usuario:${u.nome}`, !u.ligado);
           b.title = u.ligado ? "O link sai do ar (os arquivos ficam guardados); a skill e o comando somem para o agente dele" : "Cria a pasta ~/publico dele, a skill do Hermes e o bloco no CLAUDE.md; o agente dele passa a dar links";
@@ -222,38 +222,29 @@ export function mountLinkPublicoPage(deps: LinkPublicoPageDeps): { open: () => v
               return r.avisos.length === 0 ? { estado: r.estado, texto: `✓ Link de ${u.nome} ligado: o agente dele já dá links com \`publicar\`.` } : { estado: r.estado, texto: `✓ Link de ${u.nome} ligado, mas ${textoAvisosLp(r.avisos)}.`, bad: true };
             }, "");
           });
-          td.append(b); tr.append(td); tu.append(tr);
+          tdAcoes.append(b);
+          linha([td("adm-nome larga mono", u.nome), tdLink, td("adm-quebra", sAg), tdAr, tdAcoes]);
           if (aberto === u.nome && u.ligado) tu.append(linhaItens(u, e.dominio));
         }
-        const rolo = el("div", "usuarios-rolo"); rolo.append(tu); us.append(rolo);
+        us.append(caixaDaTabela(tu));
       }
       panel.append(us);
     }
     if (msg !== null) {
-      panel.append(el("p", `hint ${msg.bad ? "bad-hint" : "audio-ok"}`, msg.text));
-      if (ultimaUrl !== null) {
-        const u = ultimaUrl; const row = el("div", "audio-row");
-        const code = el("code", "conta-codigo", u); code.style.wordBreak = "break-all";
-        const copy = el("button", "btn btn-ghost btn-small", "Copiar o link"); copy.type = "button";
-        copy.addEventListener("click", () => { void navigator.clipboard.writeText(u).then(() => { copy.textContent = "Copiado"; window.setTimeout(() => { copy.textContent = "Copiar o link"; }, 1500); }); });
-        const abrir = el("a", "btn btn-ghost btn-small", "Abrir") as HTMLAnchorElement; abrir.href = u; abrir.target = "_blank"; abrir.rel = "noopener";
-        row.append(code, copy, abrir); panel.append(row);
-      }
+      panel.append(faixaDoResultado(msg));
+      if (ultimaUrl !== null) panel.append(linkParaCopiar(ultimaUrl, true));
     }
   }
 
   /** A linha aberta embaixo do usuário: os itens no ar (até 50), com abrir e tirar do ar em dois cliques. */
   function linhaItens(u: LpUsuario, dominio: string | null): HTMLElement {
-    const tr = el("tr"); const td = el("td", "") as HTMLTableCellElement; td.colSpan = 5;
-    if (u.itens.length === 0) td.append(el("p", "hint", "Nada com nome no padrão (só pelo terminal)."));
+    const tr = el("tr", "adm-sublinha"); const cel = td("larga"); cel.colSpan = 5;
+    if (u.itens.length === 0) cel.append(el("p", "hint", "Nada com nome no padrão (só pelo terminal)."));
     else {
-      const t = el("table", "auditoria-tabela");
-      const cab = el("tr"); for (const h of ["Item", "Tamanho", "Quando", ""]) cab.append(el("th", "", h)); t.append(cab);
+      const { t, linha } = tabela(["Item", "Tamanho", "Quando", ""], true);
       for (const it of u.itens) {
         const url = urlDoItem(u.link ?? u.nome, dominio ?? "?", it);
-        const r = el("tr");
         const a = el("a", "", `${icone(it.tipo)} ${it.nome}${it.tipo === "arquivo" ? "" : "/"}`) as HTMLAnchorElement; a.href = url; a.target = "_blank"; a.rel = "noopener"; a.title = url;
-        const tdNome = el("td", ""); tdNome.append(a);
         const chave = `${u.nome}/${it.nome}`;
         const rb = el("button", "btn btn-ghost btn-small", ocupado === `remover:${chave}` ? "Tirando…" : itemArmado === chave ? "Confirmar? sai do ar" : "Tirar do ar") as HTMLButtonElement; rb.type = "button"; rb.disabled = ocupado !== null;
         rb.addEventListener("click", () => {
@@ -261,21 +252,19 @@ export function mountLinkPublicoPage(deps: LinkPublicoPageDeps): { open: () => v
           itemArmado = null;
           void rodar(`remover:${chave}`, () => deps.api.adminLinkPublicoRemover(u.nome, it.nome), `✓ ${it.nome} saiu do ar no link de ${u.nome}.`);
         });
-        const tdB = el("td", ""); tdB.append(rb);
-        r.append(tdNome, el("td", "", it.bytes === null ? "—" : tamanho(it.bytes)), el("td", "", it.mtime > 0 ? new Date(it.mtime * 1000).toLocaleString("pt-BR") : "—"), tdB);
-        t.append(r);
+        linha([td("adm-nome larga adm-quebra", a), td("", it.bytes === null ? "—" : tamanho(it.bytes)), td("", it.mtime > 0 ? new Date(it.mtime * 1000).toLocaleString("pt-BR") : "—"), td("adm-acoes-celula larga", rb)]);
       }
-      td.append(t);
+      cel.append(t);
     }
     const fora = u.arquivos - u.itens.length;
-    if (fora > 0) td.append(el("p", "hint", `+${fora} ${fora === 1 ? "item" : "itens"} com nome fora do padrão (só pelo terminal).`));
-    tr.append(td); return tr;
+    if (fora > 0) cel.append(el("p", "hint", `+${fora} ${fora === 1 ? "item" : "itens"} com nome fora do padrão (só pelo terminal).`));
+    tr.append(cel); return tr;
   }
 
   return {
     open: () => {
       if (page === null) {
-        const panel = el("section", "acervo-panel usuarios-panel"); panel.hidden = true; deps.panelsEl.append(panel);
+        const panel = el("section", "acervo-panel usuarios-panel"); marcarPagina(panel); panel.hidden = true; deps.panelsEl.append(panel);
         page = deps.definePage("link-publico", `Link Público Global · ${deps.who}`, panel, () => { render(); void ler(); });
       }
       deps.openPage(page);
