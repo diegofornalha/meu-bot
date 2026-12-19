@@ -69,7 +69,7 @@ test("lateral e oferta: as linhas somem sem acesso, e o bloqueio vende o Google 
   assert.match(licenca, /googleAccess\(license, ctx\.windowHost, ctx\.caps\.planoExigido, ctx\.caps\.produto\) !== "ok"; for \(const l of googleLines\) l\.hidden = sem;/);
   assert.match(licenca, /paintComputadorLine\(\);\n  paintGoogleLines\(\);/);
   // App sem conversa (o admin-mac) não lê licença: as linhas ficam à vista, como eram; no admin, o admin.css as esconde.
-  assert.match(licenca, /const sem = ctx\.caps\.chat && googleAccess\(/);
+  assert.match(licenca, /const sem = ctx\.caps\.chat && !soComAdicional\(ctx\.caps\) && googleAccess\(/);
   assert.match(licenca, /if \(!ctx\.caps\.chat\) \{ license = null; navLicenseAsked = true; setPlanBadge\(false\); paintGoogleLines\(\);/);
   const html = fonte("src/renderer/index.html");
   assert.match(html, /id="conta-google-line" class="wa-line acervo-line" hidden /, "escondida até a licença chegar");
