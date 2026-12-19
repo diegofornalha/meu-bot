@@ -1668,6 +1668,12 @@ body.portao-addon #btn-palette { display: none !important; }
 .conta-cartao.com-lado .conta-acoes { flex: 0 0 104px; }
 .conta-cartao.muitas-acoes .conta-acoes { flex: 1 1 100%; }
 .conta-nota { font-size: var(--t-1); color: var(--muted); white-space: nowrap; }
+/* «Ocultas»: uma linha por conta escondida, o "Mostrar" à direita (em 360 px o título quebra, o botão fica). */
+.guia-contas .contas-ocultas .adm-recolhido-corpo { gap: var(--s-2); }
+.conta-oculta { display: flex; align-items: center; gap: var(--s-2); min-width: 0; padding: var(--s-2) 0; border-top: 1px solid var(--line); }
+.conta-oculta .conta-avatar { width: 28px; height: 28px; }
+.conta-oculta .conta-linha { flex: 1 1 0; }
+.conta-oculta .btn { flex: none; }
 .btn.conta-adicionar { display: flex; width: 100%; justify-content: center; padding: 10px 14px; font-weight: 600; border-radius: var(--r-ctl); background: var(--ok); border-color: var(--ok); color: var(--accent-fg); }
 .btn.conta-adicionar[hidden] { display: none; }
 .guia-contas .adm-recolhido-corpo > .adm-secao { align-self: stretch; }

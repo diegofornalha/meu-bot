@@ -411,3 +411,20 @@ test("linhasDoRodizio: as duas janelas vêm prontas para a barra, com o teto de 
   assert.deepEqual([l[0].sessao, l[0].semanal], [{ pct: 100, nivel: "bad", prazo: null }, { pct: 0, nivel: null, prazo: "10min" }]);
   assert.deepEqual([l[1].sessao, l[1].semanal], [null, null]);
 });
+
+test("ocultar: a chave do cartão, a leitura do guardado e a separação das ocultas", async () => {
+  const { chaveDoCartao, lerOcultas, separarOcultas } = await import("../../dist/renderer/lib/contas-claude.js");
+  const k = (tipo, n, id) => ({ tipo, n, id, iniciais: "XX", titulo: "x", sub: null, selos: [], emUso: false, sua: false, sessao: null, semanal: null, acoes: [], nota: null });
+  assert.equal(chaveDoCartao(k("rodizio", 3, null)), "rodizio:3");
+  assert.equal(chaveDoCartao(k("propria", null, "c2")), "propria:c2");
+  assert.equal(chaveDoCartao(k("global", null, null)), null, "o Claude Code Global inteiro não se oculta");
+  assert.deepEqual([...lerOcultas('["rodizio:3","propria:c2",7,"outra"]')], ["rodizio:3", "propria:c2"]);
+  assert.equal(lerOcultas("{lixo").size, 0);
+  assert.equal(lerOcultas(null).size, 0);
+  const tela = { rodizio: [k("rodizio", 1, null), k("rodizio", 3, null)], dica: null, proprias: [k("propria", null, "c2")], completo: true, compartilhado: true };
+  const r = separarOcultas(tela, new Set(["rodizio:3", "propria:c2"]));
+  assert.deepEqual(r.tela.rodizio.map((c) => c.n), [1]);
+  assert.equal(r.tela.proprias.length, 0);
+  assert.deepEqual(r.ocultas.map(chaveDoCartao), ["rodizio:3", "propria:c2"]);
+  assert.equal(tela.rodizio.length, 2, "não mexe na tela original (a contagem do topo segue com todas)");
+});
