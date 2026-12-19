@@ -61,6 +61,20 @@ entra em `ADICIONAIS` (`conta-api/src/pagamento-core.ts`) com o add-on `base`, e
 - **A compra de teste** troca o passo 4 da lista abaixo por: o botão de modelo do app passa a oferecer o modelo do
   topo sem cadeado e a conversa responde por ele (o modelo fica na transcrição do Claude Code da box).
 
+## Quando o item vale pela licença da conta
+
+Os "Anexos na conversa" (`meu-bot-anexos`, 19 dez 2026) são um add-on que o próprio app aplica: não há módulos, app
+derivado nem nada a gravar na máquina, e não dependem de outro app. O checklist muda nisto:
+
+- **Pré-requisitos:** o nome entra em `ADDONS` (`backend-colima/licenca.js` e `src/main/app/variant-core.ts`) e em
+  `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`). Sem página de download.
+- **Não existe "Liberar na máquina":** a primeira cobrança não abre o pedido para o suporte (`semLiberarNaMaquina`).
+  O app relê a conta e libera o recurso (licença da conta, `licencaDaConta`).
+- **Cortesia antes da venda:** está em `ADDONS_SO_CORTESIA`, então o dono pode liberá-lo por cortesia (e o super admin
+  já o tem) antes de o produto existir na AbacatePay.
+- **A compra de teste** troca o passo 4 da lista abaixo por: o clipe ao lado do Novo deixa de mostrar a oferta e abre
+  o seletor de arquivos, sem reiniciar o app.
+
 ## A compra de teste
 
 No staging a loja está no Modo Teste: nenhum dinheiro de verdade passa. Com uma conta de teste:

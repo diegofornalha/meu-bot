@@ -85,6 +85,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["O modelo mais avançado do Claude (hoje, o Fable) no botão de modelo do app", "O mesmo modelo no terminal da máquina compartilhada", "No limite de uso, a conversa desce para o modelo de baixo e continua"],
     exige: "É preciso ter o Claude Code Compartilhado ativo na mesma conta. O modelo libera em até 5 minutos depois do pagamento, sem nada para instalar.",
   },
+  "meu-bot-anexos": {
+    slug: "anexos", tipo: "app", nome: "Anexos na conversa",
+    resumo: "Imagens, PDFs e qualquer arquivo na conversa com o agente, pelo clipe ou arrastando para a caixa.",
+    descricao: "Anexe imagens, PDFs, textos e qualquer outro arquivo à conversa, pelo clipe ao lado do Novo ou arrastando para a caixa de escrever. O agente lê cada arquivo antes de responder, no computador onde ele roda: se for outra máquina, o app leva o arquivo até lá. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
+    inclui: ["O clipe ao lado do Novo e o arrastar para a caixa", "Até 10 arquivos de até 30 MB por mensagem", "Imagens, PDFs e textos lidos direto; outros formatos, o agente abre com as ferramentas dele"],
+    exige: "Libera no app sozinho depois do pagamento, sem nada para instalar.",
+  },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

@@ -6,7 +6,7 @@ import type { ReleasePublicada, UpdateState } from "./atualizacao";
 import type { ContaView } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
-import type { ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -314,7 +314,14 @@ export interface MeuBotSharedApi {
 
 /** Variante: cliente. Só o meu-bot normal: conversar com o agente, parear e mexer no WhatsApp, logins, instalar, suporte do lado da pessoa. */
 export interface MeuBotClientApi {
-  send(conversationId: string, text: string): Promise<void>;
+  /** `anexos`: caminhos deste computador (add-on meu-bot-anexos); com eles o texto pode ir vazio. */
+  send(conversationId: string, text: string, anexos?: readonly string[]): Promise<void>;
+  /** O clipe da barra de escrever: liberado, ou a oferta do add-on de anexos. */
+  anexosEstado(): Promise<AnexosEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado do clipe. */
+  anexosConferir(): Promise<AnexosEstado>;
+  /** O seletor de arquivos do sistema; lista vazia = cancelou. */
+  anexosEscolher(): Promise<AnexoEscolhido[]>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;
   newConversation(): Promise<ConversationRef>;

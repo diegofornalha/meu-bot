@@ -1305,3 +1305,37 @@ herdam a casca e ganham os cartões nas PRs seguintes (interruptores; Espaço, S
   tom, medidor); a tela os desenha e o `licenseSummary` do admin passa a sair deles em texto corrido.
 - **Testes**: `sua-conta-view.test.mjs` (campos, selo, aparelho, frases) e `config-nav.test.mjs` (lista ou assunto ao
   abrir, e as regras de CSS que alternam os dois).
+
+## Anexos na conversa: o clipe e o arrastar (19 dez 2026)
+
+Adicional pago à parte (`meu-bot-anexos`, R$ 47/mês, decisão do dono), no molde do "Modelo mais avançado": não traz
+módulos nem app, vale pela **licença da conta** em qualquer app com conversa (o meu-bot-compartilhado incluído) e não
+tem o passo "Liberar na máquina".
+
+- **O anexo é a referência ao arquivo, como no Claude Code.** O caminho vai no fim do texto da mensagem
+  (`blocoDosAnexos`, `src/main/conversa/anexos-core.ts`) e o Claude Code da máquina lê o arquivo com a ferramenta Read.
+  O app não guarda o arquivo nem faz prévia; a mensagem guarda `anexos: [{ nome, caminho }]`.
+- **Bot neste Mac:** o caminho vai como está. **Bot em outra máquina:** o main copia cada arquivo por scp para
+  `~/.local/share/meu-bot/anexos/<conversa>/<lote>/` (nome limpo, `nomeNaMaquina`) e manda o caminho de lá. Lotes com
+  mais de 7 dias saem no envio seguinte para a mesma máquina.
+- **Modo Conversa:** o Claude Code roda com `--permission-mode default` em `~/chat-workspace` e recusa ler fora dali.
+  O app manda os caminhos também à parte (`x_meu_bot_anexos`), e o backend (1.18.25, `backend-colima/anexos.js`) põe
+  uma regra `--allowedTools "Read(//<caminho>)"` por arquivo: libera aquele arquivo e nenhum vizinho da pasta (testado
+  com o `claude -p`; `--add-dir` liberaria a pasta inteira). Backend antigo ignora o campo: no modo Agente a leitura
+  passa igual, no Conversa o Claude Code pede permissão e responde que não conseguiu ler.
+- **Limites:** até 10 arquivos por mensagem, até 30 MB cada (`src/shared/anexos.ts`). Pasta não entra como anexo. O
+  modo grátis (Ollama) recusa anexo, porque não tem a ferramenta Read.
+- **Três camadas:** a janela (o clipe abre a oferta sem o adicional), o main (`assertAnexos` no `chat:send`, pela
+  licença da conta) e o checkout do site. A recusa do main é erro do invoke, não `chat:error`: a janela tira a bolha e
+  devolve o texto e os chips para a caixa.
+- **Compra:** o clipe sem o adicional mostra o cartão "Anexos na conversa · R$ 47/mês"; "Assinar" abre a página
+  `/account/marketplace/anexos` no navegador (`contaAbrirConsole`) e a janela relê a conta a cada 15 s por 10 min, na
+  volta do foco e em `conta:changed` (canais `anexos:estado`, `anexos:conferir`, `anexos:escolher`). Os canais
+  `modulos:*` não servem: exigem app com módulos.
+- **Arrastar sem o adicional** segue escrevendo o caminho no texto (`lib/soltar-caminho.ts`); com ele, o arrastar vira
+  chip (`conversa/anexos.ts`) e a caixa fica com a borda tracejada enquanto o arquivo passa.
+- **No site:** `meu-bot-anexos` está em `ADDONS_SO_CORTESIA` (dá para liberar por cortesia antes de estar à venda) e
+  em `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`): o pagamento não abre o pedido "Liberar na máquina".
+- **Fora por enquanto:** anexo pela entrada rápida e pelo MCP `conversa_enviar` (só texto), e o meu-bot-video, que é
+  de página única e não tem conversa.
+

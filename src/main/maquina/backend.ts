@@ -14,7 +14,8 @@ import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { persistConversations, saveTranscript, setConversationModel, type BackendMessage, type Conversation } from "../conversa/conversation";
 import { lerProvedores, recuoDoTurno, tempoLimiteMs } from "../../shared/modelos";
 import { CABECALHO_MODELO_CLAUDE, lerModelosClaude } from "../../shared/modelo-claude";
-import { alreadySeenPrefix, buildSummaryRequest, estimateTokens, planContext, toWire, validateSummary, type OutgoingMessage } from "../conversa/context";
+import { alreadySeenPrefix, buildSummaryRequest, caminhosDosAnexos, estimateTokens, planContext, toWire, validateSummary, type OutgoingMessage } from "../conversa/context";
+import type { AnexoGuardado } from "../conversa/anexos-core";
 import { applyOps, buildMemoryRequest, getMemory, memorySystemMessage, NOTAS_MAX, parseOps, PERFIL_MAX, setMemory } from "../conversa/memory";
 import { getBackendModel, getBackendPort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
 import { ensureTunnel, execNaMaquina, markDegraded, TunnelFatalError } from "./tunnel";
@@ -190,7 +191,9 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
 const IDLE_MS = 60_000;
 
 async function postWithReconnect(host: string, localPort: number, apiKey: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<HttpReply> {
-  const body = JSON.stringify({ model, messages: toWire(messages), stream: true });
+  // Anexos: os caminhos também vão à parte, para o backend liberar a leitura das pastas deles (backend antigo ignora).
+  const anexos = caminhosDosAnexos(messages);
+  const body = JSON.stringify({ model, messages: toWire(messages), stream: true, ...(anexos.length === 0 ? {} : { x_meu_bot_anexos: anexos }) });
   const opts: PostOptions = { overallMs: timeoutFor(model), idleMs: IDLE_MS, signal, onDelta, onNotice, onTool, extraHeaders };
   const started = Date.now();
   try {
@@ -630,8 +633,8 @@ function maybeExtractMemory(out: Sender, conv: Conversation): void {
  * responde `model_not_found`), a conversa volta para o modelo padrão, avisa uma vez e a mesma pergunta é refeita
  * nele: a pessoa não fica presa num modelo que não responde.
  */
-export async function runBackendTurn(conv: Conversation, userText: string): Promise<void> {
-  const recuo = await turno(conv, userText, true);
+export async function runBackendTurn(conv: Conversation, userText: string, anexos: readonly AnexoGuardado[] = []): Promise<void> {
+  const recuo = await turno(conv, userText, true, anexos);
   if (recuo === null) return;
   const sumiu = conv.model;
   setConversationModel(conv.id, recuo);
@@ -639,11 +642,11 @@ export async function runBackendTurn(conv: Conversation, userText: string): Prom
   const out = new Sender(conv.host);
   out.send("chat:model", { conversationId: conv.id, model: recuo });
   out.send("chat:notice", { conversationId: conv.id, text: `⚠ O modelo ${sumiu} não existe mais nesta máquina. A conversa passou para o ${recuo}, que responde esta mensagem; para usar outro, troque no menu de modos.` });
-  await turno(conv, userText, false);
+  await turno(conv, userText, false, anexos);
 }
 
 /** Devolve o modelo de recuo quando o turno parou porque a máquina não tem o modelo da conversa (só com `podeRecuar`); senão null. */
-async function turno(conv: Conversation, userText: string, podeRecuar: boolean): Promise<BackendModel | null> {
+async function turno(conv: Conversation, userText: string, podeRecuar: boolean, anexos: readonly AnexoGuardado[]): Promise<BackendModel | null> {
   const out = new Sender(conv.host);
   const host = conv.host;
   const model = conv.model;
@@ -660,7 +663,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean):
   const note = notes.length === 0 ? undefined : notes.join("\n\n");
   const troca = conv.pendingSwitch;
   delete conv.pendingSwitch;
-  const userMsg: BackendMessage = { role: "user", content: userText, ...(note === undefined ? {} : { note }) };
+  const userMsg: BackendMessage = { role: "user", content: userText, ...(note === undefined ? {} : { note }), ...(anexos.length === 0 ? {} : { anexos: [...anexos] }) };
   conv.backendMessages.push(userMsg);
   // Na segunda passada (recuo) a bolha da resposta já está aberta na tela.
   if (podeRecuar) out.send("chat:assistant-start", { conversationId });

@@ -14,6 +14,9 @@ import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, co
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp } from "../licenca/acesso";
+import { ehPerfilClaude } from "../../shared/modelos";
+import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
+import { assertAnexos, conferirAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector } from "../inspector/inspector";
 import { despacharExtInvoke } from "../extensao/extensao-core";
@@ -711,10 +714,13 @@ export function registerClientIpc(): void {
   // Conversas com o agente.
   handleClient("chat:send", async (event, payload: unknown) => {
     const ctx = hostFromEvent(event);
-    const p = payload as { conversationId?: unknown; text?: unknown };
+    const p = payload as { conversationId?: unknown; text?: unknown; anexos?: unknown };
     const text = typeof p?.text === "string" ? p.text.trim() : "";
     const conv = typeof p?.conversationId === "string" ? getConversation(p.conversationId) : undefined;
-    if (ctx === null || text === "" || conv === undefined || conv.host !== ctx.host) return;
+    // Anexos (add-on meu-bot-anexos): caminhos deste computador; com eles a mensagem pode ir sem texto. A recusa dos
+    // anexos é um erro do invoke (não um chat:error): a janela devolve a mensagem e os chips para a caixa.
+    const caminhos = caminhosDoPedido(p?.anexos);
+    if (ctx === null || (text === "" && caminhos.length === 0) || conv === undefined || conv.host !== ctx.host) return;
     if (conv.busy) {
       ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: "Espere a resposta atual terminar." });
       return;
@@ -725,12 +731,23 @@ export function registerClientIpc(): void {
     try {
       // Portão do add-on (app de produto pago com máquina fixa): sem a assinatura liberada na máquina, não há conversa.
       try { await assertAddonDoApp(ctx.host); } catch { ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: ADDON_REQUIRED_MSG }); return; }
-      await runBackendTurn(conv, text);
+      let anexos: AnexoGuardado[] = [];
+      if (caminhos.length > 0) {
+        assertAnexos();
+        if (!ehPerfilClaude(conv.model)) throw new Error(ANEXOS_SEM_CLAUDE_MSG);
+        if (ctx.host !== LOCAL_HOST) ctx.win.webContents.send("backend:status", { host: ctx.host, state: "connecting", detail: `mandando ${caminhos.length === 1 ? "o anexo" : `${caminhos.length} anexos`} para a máquina…` });
+        anexos = await levarAnexos(ctx.host, conv.id, caminhos);
+      }
+      await runBackendTurn(conv, text, anexos);
     } finally {
       conv.busy = false;
     }
     if (!conv.closed) void rememberClaudeSession(conv);
   });
+  // Anexos na conversa (add-on meu-bot-anexos): o estado do clipe, o seletor de arquivos e a releitura depois da compra.
+  handleClient("anexos:estado", async () => estadoDosAnexos());
+  handleClient("anexos:conferir", async () => conferirAnexos());
+  handleClient("anexos:escolher", async (event) => { const ctx = hostFromEvent(event); return escolherAnexos(ctx?.win ?? null); });
   // "Copiar ID": a sessão do Claude Code (o .jsonl na máquina); guardada, ou lida agora do backend.
   handleClient("chat:reference", async (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);

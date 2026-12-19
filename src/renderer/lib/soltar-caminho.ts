@@ -5,8 +5,9 @@
  */
 import { inserirNoCursor, textoDosCaminhos } from "./soltar-caminho-core.js";
 
-export function ligarSoltarCaminho(caixa: HTMLTextAreaElement, caminhoDe: (arquivo: File) => string): void {
-  const trazArquivos = (ev: DragEvent): boolean => ev.dataTransfer?.types.includes("Files") === true;
+export function ligarSoltarCaminho(caixa: HTMLTextAreaElement, caminhoDe: (arquivo: File) => string, outroAssume: () => boolean = () => false): void {
+  // `outroAssume`: com o adicional de anexos, o arquivo solto vira anexo (conversa/anexos.ts) e o caminho não entra no texto.
+  const trazArquivos = (ev: DragEvent): boolean => !outroAssume() && ev.dataTransfer?.types.includes("Files") === true;
   caixa.addEventListener("dragover", (ev) => {
     if (!trazArquivos(ev) || ev.dataTransfer === null) return;
     ev.preventDefault();
