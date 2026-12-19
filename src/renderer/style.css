@@ -375,12 +375,15 @@ dialog details.group textarea, dialog details.group input, dialog details.group 
 /* Controle remoto (MCP): token e porta em monoespaçado; a linha de botões alinha com o campo. */
 /* Configurações em página: navegação à esquerda, um assunto por vez à direita. Os assuntos continuam sendo
    `details.group`; só o aberto aparece e o título vira cabeçalho (quem troca é a navegação, configuracoes.ts). */
-#settings-dialog { width: min(820px, 94vw); }
-#settings-dialog form { padding: 0; gap: 0; display: grid; grid-template-columns: 208px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: min(600px, 84vh); }
+#settings-dialog { width: min(1040px, 94vw); }
+#settings-dialog form { padding: 0; gap: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: min(760px, 90vh); }
 #settings-dialog .config-lado { grid-row: 1 / 3; background: var(--bg); border-right: 1px solid var(--line); padding: var(--s-4) var(--s-2); overflow-y: auto; display: flex; flex-direction: column; gap: var(--s-2); }
-#settings-dialog .config-lado h2 { margin: 0 var(--s-2) var(--s-1); font-size: var(--t-4); }
+#settings-dialog .config-lado h2 { margin: 0 var(--s-2) var(--s-1); font-size: var(--t-5); font-weight: 700; }
 #settings-nav { display: flex; flex-direction: column; gap: 2px; }
-.config-nav-item { display: flex; align-items: center; gap: var(--s-2); height: var(--h-2); padding: 0 var(--s-2); border: none; border-radius: var(--r-2); background: transparent; color: var(--fg-2); font: inherit; font-size: var(--t-2); text-align: left; cursor: pointer; }
+.config-nav-item { display: flex; align-items: center; gap: var(--s-2); height: var(--h-3); padding: 0 var(--s-2); border: none; border-radius: var(--r-2); background: transparent; color: var(--fg-2); font: inherit; font-size: var(--t-3); text-align: left; cursor: pointer; }
+/* A seta do fim da linha é do Duo fechado, onde tocar leva a outra tela; na janela larga o assunto abre ao lado. */
+.config-nav-item > .icone:last-child { display: none; margin-left: auto; }
+.config-voltar { display: none; }
 /* O `display: flex` acima venceria o atributo `hidden`: assunto que esta janela não tem (conta, espaço, suporte) apareceria na lista. */
 .config-nav-item[hidden], .config-nav-titulo[hidden] { display: none; }
 .config-nav-item .icone { flex: none; color: var(--muted); }
@@ -388,14 +391,14 @@ dialog details.group textarea, dialog details.group input, dialog details.group 
 .config-nav-item[aria-current="page"] { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: var(--sombra-1); }
 .config-nav-item[aria-current="page"] .icone { color: var(--accent); }
 .config-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.config-nav-titulo { margin: var(--s-3) var(--s-2) 2px; font-size: var(--t-1); color: var(--muted); }
-#settings-dialog .config-conteudo { overflow-y: auto; padding: var(--s-5) var(--s-5) var(--s-3); display: flex; flex-direction: column; gap: var(--s-3); }
+.config-nav-titulo { margin: var(--s-3) var(--s-2) 2px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+#settings-dialog .config-conteudo { overflow-y: auto; padding: var(--s-5) 32px var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); }
 #settings-dialog .dialog-actions { margin: 0; padding: var(--s-3) var(--s-5); border-top: 1px solid var(--line); }
 #settings-dialog details.group { border: none; border-radius: 0; padding: 0; background: transparent; }
 #settings-dialog details.group:not([open]) { display: none; }
-#settings-dialog details.group > summary { cursor: default; padding: 0 0 var(--s-2); font-size: var(--t-5); flex-direction: column; align-items: flex-start; gap: 2px; pointer-events: none; }
+#settings-dialog details.group > summary { cursor: default; padding: 0 0 var(--s-2); font-size: 24px; font-weight: 700; line-height: 1.2; flex-direction: column; align-items: flex-start; gap: var(--s-1); pointer-events: none; }
 #settings-dialog details.group > summary::before { content: none; }
-#settings-dialog details.group .sum-hint { font-size: var(--t-2); }
+#settings-dialog details.group .sum-hint { font-size: var(--t-3); line-height: 1.4; overflow-wrap: anywhere; }
 #settings-dialog details.group > :not(summary) { margin-top: var(--s-3); }
 #settings-dialog details.group textarea, #settings-dialog details.group input, #settings-dialog details.group select { background: var(--bg); }
 /* Linha de ajuste: o nome à esquerda, o interruptor à direita, a explicação logo abaixo. Uma linha fina separa os ajustes. */
@@ -419,12 +422,96 @@ dialog details.group textarea, dialog details.group input, dialog details.group 
 /* No admin a vista é sempre a completa: o interruptor não teria efeito. */
 body.admin-mode #recursos-avancados-linha { display: none; }
 body.admin-mode #recursos-avancados-linha + .switch-row { border-top: none; padding-top: 0; }
-@media (max-width: 640px) {
-  #settings-dialog form { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-  #settings-dialog .config-lado { grid-row: auto; border-right: none; border-bottom: 1px solid var(--line); padding: var(--s-3); }
-  #settings-nav { flex-direction: row; flex-wrap: wrap; }
-  .config-nav-titulo { display: none; }
-}
+/* Duo fechado (uma coluna): as Configurações sobem como uma folha que toma a janela, deixando a barra do topo (e o
+   semáforo) à vista. A tela é a lista dos assuntos OU o assunto: `lista-na-tela` no form diz qual (configuracoes.ts). */
+body.duo-fechado #settings-dialog { width: 100vw; max-width: 100vw; height: calc(100dvh - 36px); max-height: none; margin: 36px 0 0; border-width: 1px 0 0; border-radius: var(--r-4) var(--r-4) 0 0; }
+body.duo-fechado #settings-dialog form { height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+body.duo-fechado #settings-dialog .config-lado { grid-row: 1 / 3; border-right: 0; padding: var(--s-4) var(--s-3); }
+body.duo-fechado #settings-dialog .config-conteudo { grid-row: 2; padding: var(--s-4) var(--s-3); }
+body.duo-fechado #settings-dialog .dialog-actions { grid-row: 3; padding: var(--s-3); }
+body.duo-fechado #settings-dialog form.lista-na-tela > .config-conteudo, body.duo-fechado #settings-dialog form:not(.lista-na-tela) > .config-lado { display: none; }
+body.duo-fechado #settings-dialog form:not(.lista-na-tela) > .config-voltar { grid-row: 1; display: flex; align-items: center; gap: var(--s-1); height: 44px; padding: 0 var(--s-3); border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--accent); font: inherit; font-size: var(--t-3); text-align: left; cursor: pointer; }
+body.duo-fechado .config-voltar:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+body.duo-fechado #settings-nav { gap: 0; }
+body.duo-fechado .config-nav-item { height: 44px; padding: 0 var(--s-2); border-radius: 0; border-bottom: 1px solid var(--line); }
+body.duo-fechado .config-nav-item > .icone:last-child { display: block; }
+/* Na lista não há assunto "atual": todas as linhas são iguais, e a que foi aberta só guarda o foco na volta. */
+body.duo-fechado .config-nav-item[aria-current="page"] { background: transparent; font-weight: 400; box-shadow: none; }
+body.duo-fechado .config-nav-item[aria-current="page"] .icone { color: var(--muted); }
+body.duo-fechado #settings-dialog details.group > summary { font-size: var(--t-5); }
+
+/* ---------- Peças das Configurações (configuracoes/pecas-config.ts): cartões, tabela de campos, medidor, faixa de
+   destaque, avatar e linha de aparelho. O desenho de base é o do Duo fechado; `body:not(.duo-fechado)` alarga. ---------- */
+.cfg-pagina { display: flex; flex-direction: column; gap: var(--s-4); }
+.cfg-pagina .btn { border-radius: var(--r-ctl); }
+.cfg-pagina .btn-primary { font-weight: 600; }
+.cfg-pagina .hint { line-height: 1.45; }
+.cfg-cartao { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); }
+.cfg-cartao.cfg-solto { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4); font-size: var(--t-3); }
+.cfg-cartao-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); }
+.cfg-cartao-topo > strong { flex: 1 1 auto; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+.cfg-cartao-corpo > * { border-top: 1px solid var(--line); }
+.cfg-linha { padding: var(--s-3) var(--s-4); }
+.cfg-contagem { font-size: var(--t-2); color: var(--muted); }
+.cfg-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.cfg-selo-ponto { gap: 6px; }
+.cfg-selo-ponto::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+/* Tabela de campos: rótulo apagado, valor ao lado; os selos do valor quebram de linha quando não cabem. */
+.cfg-campos { margin: 0; }
+.cfg-campo { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: baseline; gap: var(--s-3); padding: 10px var(--s-4); font-size: var(--t-3); }
+.cfg-campo + .cfg-campo { border-top: 1px solid var(--line); }
+.cfg-campo > dt { font-size: var(--t-2); color: var(--muted); }
+.cfg-campo > dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-2); min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.cfg-mais { color: var(--muted); }
+.cfg-ruim { color: var(--bad); }
+.cfg-medidor { display: inline-block; flex: none; width: 120px; max-width: 100%; height: 4px; overflow: hidden; background: var(--tint); border-radius: 2px; }
+.cfg-medidor > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.cfg-medidor.warn > span { background: var(--warn); }
+.cfg-medidor.bad > span { background: var(--bad); }
+/* Faixa de destaque: o botão embaixo (o principal na largura toda); na janela larga vai para o lado do texto. */
+.cfg-maquina { display: flex; flex-direction: column; gap: var(--s-2); }
+.cfg-destaque { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--accent-suave); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-radius: var(--r-4); }
+.cfg-destaque-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--t-3); line-height: 1.45; }
+.cfg-destaque-texto > strong { font-size: var(--t-1); color: color-mix(in srgb, var(--accent) 80%, var(--fg)); }
+.cfg-destaque-texto > p { margin: 0; overflow-wrap: anywhere; }
+.cfg-destaque-acoes { display: flex; }
+.cfg-destaque-acoes > .btn { min-height: var(--h-3); }
+.cfg-destaque-acoes > .btn-primary { flex: 1 1 auto; }
+.cfg-destaque.alerta { background: var(--warn-suave); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); }
+.cfg-destaque.alerta .cfg-destaque-texto > strong { color: var(--warn); }
+/* Cartão da conta: avatar, e-mail e nome à esquerda, Sair à direita. */
+.cfg-conta-topo { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.cfg-conta-topo > .btn { flex: none; margin-left: auto; }
+.cfg-conta-quem { display: flex; align-items: center; gap: var(--s-3); flex: 1 1 0; min-width: 0; }
+.cfg-avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; background: var(--accent-suave); color: color-mix(in srgb, var(--accent) 80%, var(--fg)); font-size: var(--t-4); font-weight: 700; }
+.cfg-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cfg-conta-textos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cfg-conta-textos > strong { overflow-wrap: anywhere; }
+.cfg-conta-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: var(--t-2); color: var(--muted); }
+/* Linha de aparelho: o estado desce para baixo do nome; na janela larga vai para a direita, antes da seta. */
+.cfg-aparelho-topo { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ico quem seta" "ico estado seta"; align-items: center; gap: 2px var(--s-3); padding: var(--s-3) var(--s-4); list-style: none; }
+summary.cfg-aparelho-topo { cursor: pointer; }
+.cfg-aparelho-topo::-webkit-details-marker { display: none; }
+.cfg-aparelho-topo:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--r-2); }
+.cfg-aparelho-ico { grid-area: ico; align-self: start; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-ctl); background: var(--tint-fraco); color: var(--fg-2); }
+.cfg-aparelho-quem { grid-area: quem; min-width: 0; }
+.cfg-aparelho-nome { margin: 0; font-size: var(--t-3); overflow-wrap: anywhere; }
+.cfg-aparelho-nome > span { color: var(--fg-2); white-space: pre-wrap; }
+.cfg-aparelho-resumo { margin: 0; font-size: var(--t-1); color: var(--muted); overflow-wrap: anywhere; }
+.cfg-aparelho-estado { grid-area: estado; display: flex; flex-wrap: wrap; align-items: center; min-width: 0; font-size: var(--t-1); color: var(--fg-2); }
+.cfg-aparelho-visto { color: var(--muted); white-space: pre-wrap; }
+.cfg-aparelho-seta { grid-area: seta; display: grid; color: var(--muted); transition: transform var(--d-2); }
+.cfg-aparelho[open] .cfg-aparelho-seta { transform: rotate(180deg); }
+.cfg-aparelho-apps { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 var(--s-4) var(--s-3); }
+.cfg-app { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; max-width: 100%; box-sizing: border-box; padding: 2px 8px; font: var(--t-1) var(--mono); color: var(--fg); background: var(--tint-fraco); border: 1px solid var(--line); border-radius: var(--r-2); overflow-wrap: anywhere; }
+.cfg-app > small { font-size: 11px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .cfg-aparelho-seta { transition: none; } }
+body:not(.duo-fechado) .cfg-campo { grid-template-columns: 180px minmax(0, 1fr); }
+body:not(.duo-fechado) .cfg-destaque { flex-direction: row; align-items: center; gap: var(--s-4); }
+body:not(.duo-fechado) .cfg-destaque-texto { flex: 1 1 0; }
+body:not(.duo-fechado) .cfg-destaque-acoes > .btn-primary { flex: none; padding: 0 var(--s-4); }
+body:not(.duo-fechado) .cfg-aparelho-topo { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "ico quem estado seta"; }
+body:not(.duo-fechado) .cfg-aparelho-apps { padding-left: calc(var(--s-4) + 36px + var(--s-3)); }
 dialog input.mono { font-family: var(--mono); font-size: 12px; flex: 1; min-width: 0; }
 dialog details.group label > .row { align-items: center; }
 #mcp-porta { width: 110px; }
@@ -433,6 +520,7 @@ dialog details.group label > .row { align-items: center; }
 .rest { position: absolute; inset: 0; background: var(--bg); }
 .rest[hidden] { display: none; }
 .rest-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rest-canvas[hidden] { display: none; }
 .onboard { position: absolute; left: 50%; top: calc(50% + 24px); transform: translate(-50%, -50%); width: min(480px, calc(100% - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px 14px; box-shadow: var(--sombra-2); z-index: 5; display: flex; flex-direction: column; gap: 6px; }
 .onboard[hidden] { display: none; }
 /* Vídeo do tour: roda antes do passo "1 de 4", no lugar do cartão. Uma coluna, do Duo fechado ao Mac largo: a largura

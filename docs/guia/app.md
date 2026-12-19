@@ -2,6 +2,32 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## Jogo da cobrinha vira módulo; a tela sem abas é a página Módulos (19 dez 2026)
+
+Decisão do dono: a cobrinha deixou de ser a tela vazia de todo mundo. Ela é um módulo do bloco "Já incluído" da página
+Módulos, desligado por padrão, e a tela de quando todas as abas fecham passou a ser a própria página Módulos.
+
+- **A escolha** é do app, não da máquina (o jogo roda neste computador): `settings.cobrinha` (`settings-normalize.ts`,
+  nasce `false`), gravada por `setSettings({ cobrinha })` e levada às outras janelas pelo `settings:changed`.
+- **A regra** (`src/renderer/modulos/modulos-cobrinha.ts`, pura, testada em `modulos.test.mjs`): `telaVazia({ cobrinha,
+  temModulos })` devolve `"modulos"` (o padrão), `"cobrinha"` (módulo ligado, ou app sem a página Módulos, onde não há
+  como escolher e nada muda) ou `"nada"` (a janela ainda está abrindo: `aberturaPronta` falso ou configurações não lidas).
+- **Quem aplica:** `syncRest` (`inicio/inicio.ts`). Sem aba nenhuma e com `"modulos"`, chama `ctx.abrirModulos()` (a aba
+  Módulos entra e fica na frente; fechá-la quando é a única a traz de volta, como a página de nova aba de um navegador).
+  Com `"cobrinha"`, o `#rest` aparece e o jogo começa. No Duo fechado (até 760 px) a lista de conversas continua sendo a
+  tela ao fechar a última conversa, e Módulos fica atrás dela (o ‹ leva a Módulos).
+- **O cartão** (`modulos-page.ts`, `cartaoDaCobrinha`): selo Ligado/Desligado, a linha "Ao fechar todas as abas: …",
+  "Ligar"/"Desligar" e "Como funciona" (abre o tutorial 22). O bloco "Já incluído" passou a aparecer também sem o CRM
+  (`deps.crm` nulo), e a página Módulos existe em todo app com abas, até em "Este Mac" sem produto (`paginaModulos`
+  ganhou `cobrinha`); só o app de página única sem produto fica sem ela.
+- **Coluna vazia da tela dividida** (`paginas.ts`, `novaVazia`): só tem a cobrinha com `telaVazia() === "cobrinha"`;
+  senão fica a dica. `pintarVazias()` troca as colunas à vista quando a pessoa liga ou desliga.
+- **Tutorial 22 "Jogo da cobrinha"** (`cobrinha`, fonte `cobrinha`, `needsCobrinha`: some onde não há a página Módulos):
+  passo 1 "Ligar o módulo" (`cobrinha-ligar`; segue o estado, `lembrar` e `refazer`), passo 2 "Fechar todas as abas e
+  jogar" (a flag `cobrinhaJogou` é gravada por `cobrinhaApareceu()`, em `modulos/cobrinha-guia.ts`, quando o jogo
+  aparece com o módulo ligado), passo 3 "Tirar o módulo e voltar ao padrão" (`cobrinha-tirar`; "Entendi"). Tirar o
+  módulo não reabre o tutorial.
+
 ## Janela de conversa: caixa em cartão, linha de uso em barras e depuração no rodapé (18 dez 2026)
 
 Primeira de duas PRs do desenho novo da janela de conversa (a partir de uma imagem do usuário; a segunda cuida da
@@ -82,7 +108,9 @@ partes: a moldura do guia, que é um código só e vale nos 20 tutoriais, e a li
 - A frase "N contas suas estão no rodízio" (`situacaoNoRodizio` com tom ok) não aparece mais na lista: o passo
   concluído, a contagem e o selo «sua» já dizem. O que pede ação (falta a conta, a conta caiu) vai em faixa de aviso.
 - "Últimas trocas" e os limiares ficam no cartão recolhido "Ajustes e histórico". O aberto/fechado mora em
-  `ajustesAbertos` (variável do módulo), porque o guia repinta a cada leitura da máquina.
+  `ajustesAbertos` (variável do módulo), porque o guia repinta a cada leitura da máquina. Quem grava é o `aoMudar` do
+  `cartaoRecolhido`, no próprio clique: só com o evento `toggle`, que chega depois, uma repintura no mesmo instante
+  fazia o cartão recém-fechado reabrir.
 - Selo, faixa, cartão recolhido e botão com ícone são as peças de `admin/pecas.ts` (o `admin.css` é carregado nas duas
   variantes). O que é só do guia está no `style.css`: `.guia-explica*`, `.contas-*`, `.conta-cartao`, `.conta-avatar`,
   `.conta-medida*`, `.conta-barra`, `.conta-acoes`, `.conta-adicionar`.
@@ -1296,3 +1324,39 @@ nele): a barra lateral ganha o botão **Inspector** e a janela abre nessa págin
   `providers.json` local o que o app antigo deixou. O módulo não cobre "Este Mac".
 - As seções mais antigas deste guia que citam o tutorial da xAI (os mapas de renumeração da trilha, por exemplo)
   ficam como registro da época.
+
+## Configurações no desenho novo: casca e "Sua conta" (19 dez 2026)
+
+Primeira de quatro PRs que levam o desenho novo (cartão, selo, estado com ponto, faixa de aviso: `admin/pecas.ts`) às
+Configurações, a partir de uma imagem do dono. Esta faz a casca do diálogo e o assunto "Sua conta"; os outros assuntos
+herdam a casca e ganham os cartões nas PRs seguintes (interruptores; Espaço, Sobre e Suporte; Controle externo).
+
+- **Casca** (`style.css`, bloco `#settings-dialog`): o diálogo cresce para `min(1040px, 94vw)` × `min(760px, 90vh)`,
+  com a lateral de 240 px, o título do assunto em 24 px e o "Avançado" da lateral em caixa alta.
+- **Duo fechado** (`body.duo-fechado`, no lugar do antigo `@media (max-width: 640px)`): o diálogo vira uma folha que
+  toma a janela, 36 px abaixo do topo (a barra do topo e o semáforo ficam à vista). A tela é a lista dos assuntos **ou**
+  o assunto: a classe `lista-na-tela` no `#settings-form` diz qual, e o `#settings-voltar` ("‹ Configurações") devolve a
+  lista. Abrir pelo botão ou pelo atalho começa na lista; deep link para um assunto que a janela tem vai direto a ele
+  (`listaNaTelaAoAbrir`, `lib/config-nav.ts`). Sempre há um assunto aberto por baixo, então alargar a janela mostra os
+  dois lados sem passo a mais.
+- **Peças das Configurações** (`configuracoes/pecas-config.ts`, classes `.cfg-*`): o que as `.adm-*` não cobrem. Cartão
+  de linhas (título em cima, linhas de borda a borda), tabela de campos, medidor, faixa de destaque com botão, avatar
+  e a linha de aparelho que abre. O CSS de base é o do Duo fechado; `body:not(.duo-fechado)` alarga.
+- **"Sua conta"** (`configuracoes/sua-conta.ts`): `desenharSuaConta(dados, acoes)` recebe tudo por parâmetro (conta,
+  licença, janela local ou de máquina, add-ons, o que está aberto) e não lê o `ctx`; `configuracoes.ts` junta os dados e
+  repinta (primeiro com a licença que a janela já tem, depois com a leitura nova). O bloco antigo saiu de
+  `conta/conta.ts`, que ficou com o estado, os ouvintes, o menu e as ações `entrarNaConta`/`cancelarEntrada`/`sairDaConta`.
+  - Cartão da conta: avatar (foto ou inicial, `porFoto` do menu da conta), e-mail, nome, selo "admin" e Sair. A
+    identidade e o e-mail do resumo do título levam a classe `conta-quem` e somem no modo gravação.
+  - Faixa da máquina, só em janela de máquina: "Usar o meu Pro neste bot" quando a conta tem licença que a máquina não
+    usa; "Tirar o Pro deste bot" (dois toques) quando ela já usa, em tom de aviso se a renovação foi recusada. Sem
+    nenhum dos dois, a linha "Plano da conta: …" vai apagada no cartão da conta.
+  - "Licença deste bot": selo do estado (`seloDaLicenca`: "Expirado" também quando a validade passou) e os campos em
+    tabela, com os add-ons em selos e os aparelhos com medidor.
+  - "Seus aparelhos": uma linha por aparelho (`aparelhoEmPartes`), que abre para mostrar cada app com a versão. O
+    primeiro com apps nasce aberto; o que a pessoa abre ou fecha é guardado enquanto a janela vive, para o repinte não
+    mexer.
+- **Uma fonte para a licença**: `camposDaLicenca` (`lib/admin-view.ts`) devolve os campos (rótulo, valor, selos, nota,
+  tom, medidor); a tela os desenha e o `licenseSummary` do admin passa a sair deles em texto corrido.
+- **Testes**: `sua-conta-view.test.mjs` (campos, selo, aparelho, frases) e `config-nav.test.mjs` (lista ou assunto ao
+  abrir, e as regras de CSS que alternam os dois).

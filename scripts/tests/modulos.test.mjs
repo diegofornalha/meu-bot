@@ -221,12 +221,29 @@ test("ficha do módulo (renderer): selo, tempo e passos pelo estado", async () =
   assert.equal(passoFeito({ id: "m", conclui: "manual" }, base, ["m"]), true);
 });
 
-test("página Módulos (renderer): abre com produto de módulos ou em máquina por SSH; Este Mac sem produto fica de fora", async () => {
+test("página Módulos (renderer): abre com produto de módulos, em máquina por SSH ou no app com abas (o módulo da cobrinha); página única sem produto fica de fora", async () => {
   const { paginaModulos } = await import("../../dist/renderer/modulos/modulos-crm.js");
-  assert.deepEqual(paginaModulos({ produtoFixo: true, addonEmVigor: false, remoto: false }), { visivel: true, temProdutos: true }, "produto fixo do app, até em Este Mac");
-  assert.deepEqual(paginaModulos({ produtoFixo: false, addonEmVigor: true, remoto: true }), { visivel: true, temProdutos: true }, "add-on com módulos em vigor");
-  assert.deepEqual(paginaModulos({ produtoFixo: false, addonEmVigor: false, remoto: true }), { visivel: true, temProdutos: false }, "só o CRM: máquina por SSH sem produto");
-  assert.deepEqual(paginaModulos({ produtoFixo: false, addonEmVigor: false, remoto: false }), { visivel: false, temProdutos: false }, "Este Mac sem produto");
+  assert.deepEqual(paginaModulos({ produtoFixo: true, addonEmVigor: false, remoto: false, cobrinha: false }), { visivel: true, temProdutos: true }, "produto fixo do app, até em Este Mac");
+  assert.deepEqual(paginaModulos({ produtoFixo: false, addonEmVigor: true, remoto: true, cobrinha: true }), { visivel: true, temProdutos: true }, "add-on com módulos em vigor");
+  assert.deepEqual(paginaModulos({ produtoFixo: false, addonEmVigor: false, remoto: true, cobrinha: false }), { visivel: true, temProdutos: false }, "só o CRM: máquina por SSH sem produto");
+  assert.deepEqual(paginaModulos({ produtoFixo: false, addonEmVigor: false, remoto: false, cobrinha: true }), { visivel: true, temProdutos: false }, "Este Mac sem produto: a página existe pelo módulo da cobrinha (e é a tela sem abas)");
+  assert.deepEqual(paginaModulos({ produtoFixo: false, addonEmVigor: false, remoto: false, cobrinha: false }), { visivel: false, temProdutos: false }, "página única sem produto");
+});
+
+test("módulo Jogo da cobrinha (renderer): a tela sem abas é a página Módulos por padrão; a cobrinha só com o módulo ligado ou onde não há Módulos", async () => {
+  const { telaVazia, cartaoCobrinha, COBRINHA } = await import("../../dist/renderer/modulos/modulos-cobrinha.js");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: true }), "modulos", "o padrão: fechar todas as abas traz Módulos");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: true }), "cobrinha", "a pessoa ligou o módulo");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: false }), "cobrinha", "app sem a página Módulos: não há onde escolher, fica como sempre foi");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: false }), "cobrinha");
+  assert.equal(telaVazia({ cobrinha: null, temModulos: true }), "nada", "configurações ainda não lidas: nem uma nem outra");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: null }), "nada", "janela abrindo: ainda não se sabe se há Módulos");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: null }), "cobrinha", "ligado, é a cobrinha com ou sem Módulos");
+  const off = cartaoCobrinha(false), on = cartaoCobrinha(true);
+  assert.deepEqual(off.selo, { texto: "Desligado", classe: "" }); assert.deepEqual(off.acao, { rotulo: "Ligar", ligar: true }); assert.match(off.linha, /esta página \(o padrão\)/);
+  assert.deepEqual(on.selo, { texto: "Ligado", classe: "pill-on" }); assert.deepEqual(on.acao, { rotulo: "Desligar", ligar: false }); assert.match(on.linha, /a cobrinha/);
+  const { TUTORIAIS } = await import("../../dist/renderer/lib/tutoriais.js");
+  assert.ok(TUTORIAIS.some((t) => t.id === COBRINHA.tutorial), "o \"Como funciona\" do cartão abre um tutorial que existe");
 });
 
 test("cartão do CRM em Já incluído (renderer): situação, plano, Este Mac e números", async () => {

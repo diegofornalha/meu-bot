@@ -30,12 +30,12 @@ test("trilha numerada: números 1..N únicos na ordem; `after` aponta para um tu
   // Streak no resto, nunca juntas).
   // O 4 (entrar na xAI) saiu em nov 2026, quando o Grok virou módulo. Os outros NÃO foram renumerados: textos do app, da
   // máquina (nivel-ferramentas.js cita o tutorial 7) e do guia citam os números. Fica o buraco no 4.
-  assert.deepEqual(TUTORIAIS.map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 18, 19, 20, 21]);
-  assert.deepEqual(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21], "a lista sai em ordem; o 4 ficou vago e o 19 (Este computador, dez 2026) entrou depois dos ocultos");
+  assert.deepEqual(TUTORIAIS.map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 18, 19, 20, 21, 22]);
+  assert.deepEqual(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => x.number), [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22], "a lista sai em ordem; o 4 ficou vago e o 19 (Este computador, dez 2026) entrou depois dos ocultos");
   // Nenhum tutorial que ficou mudou de id nem de número (o que a pessoa já concluiu, pulou ou viu é guardado pelo id).
   assert.deepEqual(Object.fromEntries(TUTORIAIS.filter((x) => x.oculto !== true).map((x) => [x.id, x.number])), {
     "claude-login": 1, "contas-claude": 2, "whatsapp-openclaw": 3, "fallback-contas": 5, suporte: 6, "whatsapp-objetivo": 7, "guarda-whatsapp": 8, navegador: 9,
-    "whatsapp-grupos": 10, "contas-cli": 11, "link-publico": 12, "entrada-rapida": 13, gmail: 14, "digitando-whatsapp": 15, "ollama-local": 16, "este-computador": 19, "acesso-completo": 20, "whatsapp-uazapi": 21,
+    "whatsapp-grupos": 10, "contas-cli": 11, "link-publico": 12, "entrada-rapida": 13, gmail: 14, "digitando-whatsapp": 15, "ollama-local": 16, "este-computador": 19, "acesso-completo": 20, "whatsapp-uazapi": 21, cobrinha: 22,
   });
   assert.equal(TUTORIAIS.some((x) => x.id === "xai-login"), false); assert.equal(tutorialNumber("xai-login"), null);
   for (let i = 1; i < TUTORIAIS.length; i++) assert.ok(TUTORIAIS[i - 1].number <= TUTORIAIS[i].number, `${TUTORIAIS[i].id} fora da ordem dos números`);
@@ -484,6 +484,28 @@ test("tutorial 12 (link público): só na conta que pode ter link; ligado pelo a
   assert.equal(guideView(t, null, emptyFlags(), ctx({ ...lp, arquivos: 2, nome: "daniel", url: "https://daniel.agentesgrok.com/" })).finished, true, "nome trocado");
   assert.equal(guideView(t, null, { ...emptyFlags(), linkNomeVisto: true }, ctx({ ...lp, arquivos: 1 })).finished, true, "deixou como está");
   assert.equal(tutorialKnown(t, emptyContext()), false, "sem a consulta, verificando");
+});
+
+test("tutorial 22 (jogo da cobrinha): só onde há a página Módulos; ligar segue o estado e fica lembrado; jogar se marca sozinho; tirar é opcional", () => {
+  const t = TUTORIAIS.find((x) => x.id === "cobrinha");
+  assert.equal(t.number, 22); assert.equal(t.needsCobrinha, true); assert.equal(t.after, undefined); assert.deepEqual(t.needs, ["cobrinha"]);
+  const c = (possivel, ligada) => ({ ...emptyContext(), cobrinha: { possivel, ligada }, known: { ...emptyContext().known, cobrinha: possivel !== null && ligada !== null } });
+  const tem = (ctx) => visibleTutorials(ctx).some((x) => x.id === "cobrinha");
+  assert.equal(tem(c(true, false)), true);
+  assert.equal(tem(c(false, false)), false, "app sem a página Módulos: não há onde ligar");
+  assert.equal(tem(c(null, null)), false, "janela ainda abrindo: o cartão não aparece para sumir depois");
+  assert.equal(tutorialKnown(t, c(null, null)), false);
+  assert.equal(guideView(t, null, emptyFlags(), c(true, false)).current, 0, "desligado é o padrão: passo 1");
+  assert.equal(guideView(t, null, emptyFlags(), c(true, true)).current, 1, "ligado: fechar as abas e jogar");
+  assert.equal(guideView(t, null, { ...emptyFlags(), cobrinhaJogou: true }, c(true, true)).current, 2, "a cobrinha apareceu: resta saber como tirar");
+  assert.equal(guideView(t, null, { ...emptyFlags(), cobrinhaJogou: true, cobrinhaVolta: true }, c(true, true)).finished, true);
+  // Tirar o módulo (o passo 3 ensina) não reabre o tutorial: o passo 1 fica lembrado em `feitos`.
+  assert.equal(guideView(t, null, { ...emptyFlags(), cobrinhaJogou: true, cobrinhaVolta: true }, c(true, false)).current, 0, "sem a lembrança, voltaria ao passo 1");
+  assert.equal(guideView(t, null, { ...emptyFlags(), cobrinhaJogou: true, cobrinhaVolta: true, feitos: ["ligar"] }, c(true, false)).finished, true);
+  assert.equal(t.steps[0].lembrar, true); assert.equal(t.steps[0].refazer, true);
+  assert.equal(t.steps[0].resumo(c(true, true)), "Módulo ligado"); assert.equal(t.steps[0].resumo(c(true, false)), "Agora: desligado (o padrão)");
+  assert.equal(t.steps[1].manual, undefined, "o passo de jogar não tem botão: quem marca é o app, quando a cobrinha aparece");
+  assert.match(t.steps[2].text, /página Módulos, que é a tela padrão/);
 });
 
 test("registro de passos (tutoriais/passos.ts): cada body dos tutoriais tem quem desenhe; repetir é erro; `false` devolve o botão de ação", async () => {

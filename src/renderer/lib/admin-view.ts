@@ -109,19 +109,46 @@ export function fmtDate(iso: string | null): string {
 export type AddonRotulo = { nome: string; rotulo: string };
 /** Nome do add-on para ler ("Financeiro"); MVP fora do catálogo fica com o id. */
 export const produtoLabel = (id: string, addons: readonly AddonRotulo[] = []): string => addons.find((a) => a.nome === id)?.rotulo ?? id;
-export function licenseSummary(view: LicenseView, now: number = Date.now(), addons: readonly AddonRotulo[] = []): HealthLine[] {
+/**
+ * A licença em campos (rótulo, valor e o que acompanha o valor), a fonte das duas telas: as Configurações › Sua conta
+ * desenham cada campo numa linha da tabela (add-ons em selos, aparelhos com medidor) e o admin lê o texto corrido de
+ * `licenseSummary`. `ok` é o tom: true = certo, false = pede atenção, null = só informa.
+ */
+export interface CampoDaLicenca {
+  id: "plano" | "status" | "desde" | "ciclo" | "trial" | "expira" | "aparelhos";
+  rotulo: string;
+  valor: string;
+  /** Add-ons contratados por cima do plano, já com o nome de ler (só no campo "plano"). */
+  selos: string[];
+  /** O que vem depois do valor ("2 pedido(s) de aparelho"); "" = nada. */
+  nota: string;
+  ok: boolean | null;
+  /** Quanto do limite está em uso, de 0 a 100 (só no campo "aparelhos"); null = sem medidor. */
+  pct: number | null;
+}
+export function camposDaLicenca(view: LicenseView, now: number = Date.now(), addons: readonly AddonRotulo[] = []): CampoDaLicenca[] {
   const l = view.license;
-  const lines: HealthLine[] = [
-    // `produtos` pode faltar num backend antigo (licença sem o campo): trata como nenhum.
-    { text: `Plano: ${PLAN_LABEL[l.plan]}${(l.produtos ?? []).length > 0 ? ` + ${l.produtos.map((p) => produtoLabel(p, addons)).join(", ")}` : ""}`, ok: l.plan !== "free" || (l.produtos ?? []).length > 0 ? true : null },
-    { text: `Status: ${STATUS_LABEL[l.status]}`, ok: l.status === "active" ? true : l.status === "expired" ? false : null },
-    { text: `Membro desde: ${fmtDate(l.memberSince)}`, ok: null },
-    { text: `Ciclo de cobrança: ${billingCycleText(l.interval)}`, ok: null },
+  // `produtos` pode faltar num backend antigo (licença sem o campo): trata como nenhum.
+  const produtos = (l.produtos ?? []).map((p) => produtoLabel(p, addons));
+  const campo = (id: CampoDaLicenca["id"], rotulo: string, valor: string, ok: boolean | null): CampoDaLicenca => ({ id, rotulo, valor, selos: [], nota: "", ok, pct: null });
+  const campos: CampoDaLicenca[] = [
+    { ...campo("plano", "Plano", PLAN_LABEL[l.plan], l.plan !== "free" || produtos.length > 0 ? true : null), selos: produtos },
+    campo("status", "Status", STATUS_LABEL[l.status], l.status === "active" ? true : l.status === "expired" ? false : null),
+    campo("desde", "Membro desde", fmtDate(l.memberSince), null),
+    campo("ciclo", "Ciclo de cobrança", billingCycleText(l.interval), null),
   ];
-  if (l.status === "trialing" && l.trialEnd !== null) lines.push({ text: `Trial termina: ${fmtDate(l.trialEnd)}`, ok: null });
-  if (l.expiresAt !== null) lines.push({ text: `Expira: ${fmtDate(l.expiresAt)}`, ok: Date.parse(l.expiresAt) < now ? false : null });
-  lines.push({ text: `Aparelhos: ${view.activeCount}/${view.deviceLimit} ativos${view.pendingCount > 0 ? ` · ${view.pendingCount} pedido(s) de aparelho` : ""}`, ok: view.pendingCount > 0 ? false : null });
-  return lines;
+  if (l.status === "trialing" && l.trialEnd !== null) campos.push(campo("trial", "Trial termina", fmtDate(l.trialEnd), null));
+  if (l.expiresAt !== null) campos.push(campo("expira", "Expira", fmtDate(l.expiresAt), Date.parse(l.expiresAt) < now ? false : null));
+  campos.push({
+    ...campo("aparelhos", "Aparelhos", `${view.activeCount}/${view.deviceLimit} ativos`, view.pendingCount > 0 ? false : null),
+    nota: view.pendingCount > 0 ? `${view.pendingCount} pedido(s) de aparelho` : "",
+    pct: view.deviceLimit > 0 ? Math.min(100, Math.max(0, Math.round((view.activeCount * 100) / view.deviceLimit))) : null,
+  });
+  return campos;
+}
+/** Os mesmos campos em texto corrido, uma linha cada ("Plano: Pro + Finanças", "Aparelhos: 1/2 ativos · 1 pedido(s) de aparelho"). */
+export function licenseSummary(view: LicenseView, now: number = Date.now(), addons: readonly AddonRotulo[] = []): HealthLine[] {
+  return camposDaLicenca(view, now, addons).map((c) => ({ text: `${c.rotulo}: ${c.valor}${c.selos.length > 0 ? ` + ${c.selos.join(", ")}` : ""}${c.nota !== "" ? ` · ${c.nota}` : ""}`, ok: c.ok }));
 }
 
 /** ISO → "2027-10-15" para preencher um <input type=date>; "" quando nulo/inválido. */

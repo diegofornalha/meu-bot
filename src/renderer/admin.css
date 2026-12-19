@@ -141,7 +141,9 @@ body.contas-janela .produtos-box { padding-top: 10px; }
 /* ---------- peças do desenho das páginas do admin (admin/pecas.ts, 19 dez 2026) ----------
    Página, cartão, campo, faixa de aviso, selo, bloco de número e tabela. Só tokens do tokens.css. Desenhadas primeiro
    para o iPhone Duo fechado (uma coluna, até 760 px, `body.duo-fechado`); a janela larga herda. */
-.adm-pagina { gap: var(--s-4); padding: var(--s-5); }
+/* A página é o contêiner das consultas de largura: a tabela vira cartões pela largura da PÁGINA, não da janela (com a
+   lateral aberta a página é bem mais estreita que a janela). */
+.adm-pagina { gap: var(--s-4); padding: var(--s-5); container: adm-pagina / inline-size; }
 body.duo-fechado .adm-pagina { gap: var(--s-3); padding: var(--s-4) var(--s-3); }
 .adm-pagina .hint { max-width: none; line-height: 1.45; }
 .adm-cabecalho .tut-body p { color: var(--fg-2); line-height: 1.45; }
@@ -294,6 +296,11 @@ body.duo-fechado .adm-linha-nome { width: 100%; }
 .adm-tabela td.adm-quebra { white-space: normal; overflow-wrap: anywhere; }
 /* Na janela larga a coluna do nome que pode quebrar não some espremida pelas outras. */
 body:not(.duo-fechado) .adm-tabela td.adm-nome.adm-quebra { min-width: 160px; }
+/* Em tabela o selo fica numa linha só: com `overflow-wrap: anywhere` a coluna perde a largura mínima e, espremida pelas
+   outras, quebra o selo letra a letra. Quem quebra é o cartão da página estreita, mais abaixo. */
+.adm-tabela td .adm-selo.quebra { white-space: nowrap; border-radius: var(--r-pill); }
+/* Nome em duas linhas: o que identifica em cima, o detalhe (e-mail, de quem é) embaixo, quebrando entre palavras. */
+.adm-nome-sub { display: block; font-size: var(--t-1); font-weight: 400; color: var(--muted); overflow-wrap: break-word; }
 .adm-tabela .usuarios-pressao-dica { white-space: normal; }
 .adm-acoes-celula .btn { margin-right: 4px; }
 .adm-tabela tr.apagada td { color: var(--bad); text-decoration: line-through; }
@@ -320,28 +327,35 @@ body.duo-fechado .auditoria-entrega > span + span::before { content: " · "; }
 /* Linha aberta embaixo de outra (os itens no ar de um usuário): a tabela de dentro ocupa a largura toda. */
 .adm-tabela tr.adm-sublinha > td { padding: var(--s-2) var(--s-3) var(--s-3); background: var(--tint-fraco); white-space: normal; }
 .adm-tabela tr.adm-sublinha .adm-tabela th { padding-top: 6px; padding-bottom: 6px; }
-body.duo-fechado .adm-tabela.em-cartoes tr.adm-sublinha { display: block; padding: 0; background: none; border: 0; }
-body.duo-fechado .adm-tabela.em-cartoes tr.adm-sublinha > td { display: block; padding: 0 0 0 var(--s-3); background: none; border-left: 2px solid var(--line); border-radius: 0; }
+@container adm-pagina (width < 900px) {
+  body .adm-pagina .adm-tabela.em-cartoes tr.adm-sublinha { display: block; padding: 0; background: none; border: 0; }
+  body .adm-pagina .adm-tabela.em-cartoes tr.adm-sublinha > td { display: block; padding: 0 0 0 var(--s-3); background: none; border-left: 2px solid var(--line); border-radius: 0; }
+}
 /* Endereço para copiar: fonte fixa, quebra em qualquer ponto, seleciona inteiro com um clique. */
 .adm-codigo { flex: 1 1 220px; min-width: 0; padding: 6px 10px; font: var(--t-1) var(--mono); overflow-wrap: anywhere; user-select: all; background: var(--tint); border-radius: var(--r-2); }
 .adm-pagina .conta-claude-limiares { gap: var(--s-2) var(--s-4); font-size: var(--t-2); }
 .adm-tabela a { color: var(--accent); overflow-wrap: anywhere; }
 /* Selos de integridade e a nota da tela limpa. */
 .adm-selos { display: flex; flex-wrap: wrap; gap: 6px; }
-/* Duo fechado: a tabela marcada `em-cartoes` vira um cartão por linha; cada célula diz o nome da sua coluna. */
-body.duo-fechado .adm-tabela-caixa:has(> .em-cartoes) { overflow: visible; background: none; border: 0; border-radius: 0; }
-body.duo-fechado .adm-tabela.em-cartoes, body.duo-fechado .adm-tabela.em-cartoes tbody { display: flex; flex-direction: column; gap: var(--s-2); }
-body.duo-fechado .adm-tabela.em-cartoes tr:has(> th) { display: none; }
-body.duo-fechado .adm-tabela.em-cartoes tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px var(--s-3); padding: var(--s-3); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-3); }
-body.duo-fechado .adm-tabela.em-cartoes td { min-width: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; border: 0; }
-body.duo-fechado .adm-tabela.em-cartoes td:empty { display: none; }
-body.duo-fechado .adm-tabela.em-cartoes td.larga { grid-column: 1 / -1; }
-body.duo-fechado .adm-tabela.em-cartoes td[data-rotulo]::before { content: attr(data-rotulo); display: block; margin-bottom: 3px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-body.duo-fechado .adm-tabela.em-cartoes td.adm-nome { font-size: var(--t-3); }
-body.duo-fechado .adm-tabela.em-cartoes td.adm-nome::before { display: none; }
-body.duo-fechado .adm-tabela.em-cartoes td.adm-acoes-celula:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
-body.duo-fechado .adm-tabela.em-cartoes td.adm-campo-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-body.duo-fechado .adm-tabela.em-cartoes td.adm-campo-celula::before { flex: 0 0 100%; margin-bottom: 0; }
-body.duo-fechado .adm-tabela.em-cartoes input.adm-campo-num { width: 74px; }
-body.duo-fechado .adm-tabela.em-cartoes td.adm-acoes-celula .btn { margin: 0; }
-body.duo-fechado .adm-tabela.em-cartoes .usuarios-ssh { white-space: normal; overflow-wrap: anywhere; }
+/* Página estreita (o Duo fechado, ou a janela larga com a lateral aberta): a tabela marcada `em-cartoes` vira um cartão
+   por linha e cada célula diz o nome da sua coluna. Abaixo de 900 px de página nenhuma das tabelas com botões cabe
+   inteira. `body .adm-pagina` mantém o peso que o `body.duo-fechado` dava a estas regras. */
+@container adm-pagina (width < 900px) {
+  body .adm-pagina .adm-tabela-caixa:has(> .em-cartoes) { overflow: visible; background: none; border: 0; border-radius: 0; }
+  body .adm-pagina .adm-tabela.em-cartoes, body .adm-pagina .adm-tabela.em-cartoes tbody { display: flex; flex-direction: column; gap: var(--s-2); }
+  body .adm-pagina .adm-tabela.em-cartoes tr:has(> th) { display: none; }
+  body .adm-pagina .adm-tabela.em-cartoes tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px var(--s-3); padding: var(--s-3); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-3); }
+  body .adm-pagina .adm-tabela.em-cartoes td { min-width: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; border: 0; }
+  body .adm-pagina .adm-tabela.em-cartoes td:empty { display: none; }
+  body .adm-pagina .adm-tabela.em-cartoes td.larga { grid-column: 1 / -1; }
+  body .adm-pagina .adm-tabela.em-cartoes td[data-rotulo]::before { content: attr(data-rotulo); display: block; margin-bottom: 3px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  body .adm-pagina .adm-tabela.em-cartoes td.adm-nome { min-width: 0; font-size: var(--t-3); }
+  body .adm-pagina .adm-tabela.em-cartoes td.adm-nome::before { display: none; }
+  body .adm-pagina .adm-tabela.em-cartoes td.adm-acoes-celula:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+  body .adm-pagina .adm-tabela.em-cartoes td.adm-campo-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  body .adm-pagina .adm-tabela.em-cartoes td.adm-campo-celula::before { flex: 0 0 100%; margin-bottom: 0; }
+  body .adm-pagina .adm-tabela.em-cartoes input.adm-campo-num { width: 74px; }
+  body .adm-pagina .adm-tabela.em-cartoes td.adm-acoes-celula .btn { margin: 0; }
+  body .adm-pagina .adm-tabela.em-cartoes .usuarios-ssh { white-space: normal; overflow-wrap: anywhere; }
+  body .adm-pagina .adm-tabela.em-cartoes td .adm-selo.quebra { white-space: normal; overflow-wrap: anywhere; border-radius: var(--r-3); }
+}
