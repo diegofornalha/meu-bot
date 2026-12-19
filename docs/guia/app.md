@@ -382,6 +382,16 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   "Intro" (ligado = abertura animada; grava `openDirect` invertido) e "Onboarding" (ligado = guia na
   próxima janela; grava `onboarding` pending/done invertido). Ligado = tem. O `label.switch` precisa de
   `-webkit-app-region: no-drag`: o seletor inteiro é região de arrasto e o clique no rótulo virava arrasto.
+- Desenho novo do seletor (18 dez 2026, a partir de duas imagens do usuário): cabeçalho com o ícone num quadrado
+  tingido da cor do app, título curto ("Escolha" / "Suporte") e a versão numa pílula; teclas em `kbd`; abas com o
+  contador numa pílula; busca com lupa; rodapé em faixa, com avatar, nome e prazo. "Sincronizar ssh", "Intro" e
+  "Onboarding" saíram do rodapé para uma linha própria (`#pk-ferramentas`), fora do detalhe da máquina, porque valem
+  também com a lista vazia; no admin essa linha some e o sync mora na barra de ações. A cor identifica o app nos dois
+  temas: `body.admin` e `body.admin-mode` trocam `--accent` no `tokens.css` (admin verde, meu-bot azul); os tingidos
+  (`--accent-suave` e afins) são declarados no `body`, e não no `:root`, para acompanhar essa troca. Saíram o brilho
+  atrás do cabeçalho e o brilho correndo no "Abrir"; ficaram a chegada, o "Abrindo… ✓" e o piscar do "Instalar
+  backend". Acima de 760 px a coluna do seletor para em 720 px e fica centrada (`--pk-margem`, só em `body.seletor`:
+  Produtos e Contas usam a mesma folha e querem a largura toda).
 - Onboarding: "pular" virou texto pequeno em cinza (não se clica por reflexo); pular mostra o cartão
   "Onboarding pulado" por 4,5 s com o caminho para refazer (`SKIPPED_MESSAGE`). A lista de conversas
   entra deslizando com um brilho azul (`.sidebar.reveal`), para quem aperta Cmd+B olhando o teclado.

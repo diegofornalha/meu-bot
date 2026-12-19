@@ -1,159 +1,210 @@
 /* `hidden` sempre vence: regras com display (flex, grid) não podem reexibir o que o código escondeu. */
 [hidden] { display: none !important; }
-/* Cores do brilho registradas para transicionarem (trocar a máquina selecionada muda a cor suavemente). */
-@property --g1 { syntax: "<color>"; inherits: false; initial-value: transparent; }
-@property --g2 { syntax: "<color>"; inherits: false; initial-value: transparent; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-body { position: relative; z-index: 0; font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; -webkit-app-region: drag; }
-button, input, ul, section, pre, label.switch { -webkit-app-region: no-drag; }
-.head { padding: 44px 20px 8px; }
+/* --pk-margem: a margem lateral de tudo o que fica direto no body (cabeçalho, abas, busca, lista, detalhe, rodapé). */
+body { --pk-margem: 20px; font: var(--t-3) var(--sans); background: var(--bg); color: var(--fg); display: flex; flex-direction: column; -webkit-app-region: drag; }
+/* iPhone Duo first: o seletor abre com 640 px, o Duo fechado (uma coluna). Acima de 760 px (Duo aberto, Mac largo) a
+   coluna para em 720 px e fica centrada, em vez de esticar linhas e cartões pela janela. Só o seletor: Produtos e
+   Contas, que usam esta folha, têm tabela e querem a largura toda. */
+body.seletor { --pk-margem: max(20px, calc((100vw - 720px) / 2)); }
+@media (max-width: 400px) { body, body.seletor { --pk-margem: 14px; } }
+button, input, ul, section, pre, kbd, label.switch, .pk-busca, .pk-ferramentas { -webkit-app-region: no-drag; }
+/* Janela baixa: quem cede altura é a lista (que rola); abas, busca e barras não encolhem. Quando nem assim cabe
+   (a janela vai até 420 px de altura), a página rola e o rodapé, com o Abrir, fica preso embaixo. */
+.head, .pk-tipos, .pk-busca, .detail, .pk-ferramentas, .add-person, .note, .foot { flex: none; }
+body.seletor { overflow-y: auto; }
+body.seletor > .foot { position: sticky; bottom: 0; z-index: 2; }
+
+/* ---------- cabeçalho ---------- */
+.head { padding: 44px var(--pk-margem) var(--s-2); }
 /* Fora do macOS a moldura do sistema já ocupa o topo: sem a folga da barra de título escondida. */
 .sem-semaforo .head { padding-top: 16px; }
 /* Windows: os botões da janela ficam por cima do canto direito do topo; o título e a versão param antes deles. */
 .botoes-na-barra .head-title { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) - 8px); }
-.head-title { display: flex; align-items: center; gap: 10px; }
-.logo { width: 26px; height: 18px; flex: none; transform-origin: center; }
-h1 { margin: 0; font-size: 18px; }
-/* Versão deste app ao lado do título (como à esquerda do PRO nas janelas). */
-.app-version { font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
-/* Brilho de cor atrás do cabeçalho (shot "particle-news-splash"): a cor da máquina selecionada e a de uma vizinha, borradas,
-   derivando devagar. Baixa opacidade: ambiente, não protagonista. z-index -1 num body com stacking context = atrás do conteúdo. */
-.glow { position: fixed; left: -20%; right: -20%; top: -25%; height: 62%; z-index: -1; pointer-events: none; opacity: 0; filter: blur(48px);
-  background: radial-gradient(42% 58% at 28% 40%, var(--g1), transparent 72%), radial-gradient(36% 52% at 72% 34%, var(--g2), transparent 72%);
-  transition: opacity .8s ease, --g1 .6s ease, --g2 .6s ease; animation: glow-drift 9s ease-in-out infinite alternate; }
-.glow.on { opacity: .26; }
-@media (prefers-color-scheme: dark) { .glow.on { opacity: .34; } }
-@keyframes glow-drift { from { transform: translate(-3%, -2%) rotate(-2deg); } to { transform: translate(3%, 2%) rotate(2deg); } }
-/* Chegada, só na primeira abertura da sessão: `pre` esconde tudo até o init medir; `arriving` põe o logo grande no centro da
-   janela (FLIP: --dx/--dy medidos da casa dele no cabeçalho); `arrive` manda o logo para casa com ease-out e faz título, filtro,
-   máquinas (35 ms cada) e rodapé chegarem em sequência. ~600 ms. Nas aberturas seguintes nada disto roda. */
-body.pre > :not(.glow) { opacity: 0; }
-body.arriving .head-title > h1, body.arriving .sub, body.arriving #pk-filter, body.arriving .list, body.arriving .foot, body.arriving .detail, body.arriving .note { opacity: 0; }
-body.arriving .logo { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(2.9); }
+.head-title { display: flex; align-items: center; gap: var(--s-3); }
+.head-texto { flex: 1; min-width: 0; }
+/* O ícone do seletor: um quadrado tingido do destaque do app (azul no meu-bot, verde no admin). */
+.logo { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: var(--r-3); background: var(--accent-suave); color: var(--accent); transform-origin: center; }
+h1 { margin: 0; font-size: var(--t-5); line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+/* Versão deste app, numa pílula no canto do cabeçalho. Vazia (janelas pequenas, antes do init) não aparece. */
+.app-version { margin: 2px 0 0 auto; align-self: flex-start; flex: none; font: 11px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 3px 9px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--card); color: var(--fg-2); }
+.app-version:empty { display: none; }
+/* Windows em janela estreita: os botões da janela tomam 138 px do topo e não sobra linha para título e versão; a versão desce para baixo do título. */
+@media (max-width: 520px) {
+  .botoes-na-barra .head-title { flex-wrap: wrap; row-gap: 6px; }
+  .botoes-na-barra .head-texto { flex-basis: calc(100% - 40px - var(--s-3)); }
+  .botoes-na-barra .app-version { margin: 0 0 0 calc(40px + var(--s-3)); }
+}
+.sub { margin: 2px 0 0; color: var(--muted); font-size: var(--t-2); }
+/* Nas janelas pequenas o subtítulo vem abaixo do título, fora da linha dele. */
+.head > .sub { margin-top: var(--s-1); }
+/* As teclas do seletor, cada uma no seu `kbd`. */
+.teclas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: var(--s-3) 0 0; font-size: var(--t-1); color: var(--muted); }
+kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; font: 11px var(--sans); color: var(--fg-2); background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--r-1); box-shadow: 0 1px 0 var(--line-strong); }
+/* Chegada, só na primeira abertura da sessão: `pre` esconde tudo até o init medir; `arriving` põe o ícone grande no centro da
+   janela (FLIP: --dx/--dy medidos da casa dele no cabeçalho); `arrive` manda o ícone para casa com ease-out e faz título, abas,
+   busca, máquinas (35 ms cada), detalhe e rodapé chegarem em sequência. ~600 ms. Nas aberturas seguintes nada disto roda. */
+body.pre > * { opacity: 0; }
+body.arriving .head-texto, body.arriving .app-version, body.arriving .teclas, body.arriving .pk-tipos, body.arriving .pk-busca, body.arriving .list, body.arriving .foot, body.arriving .detail, body.arriving .pk-ferramentas, body.arriving .add-person, body.arriving .note { opacity: 0; }
+body.arriving .logo { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(2.4); }
 body.arrive .logo { transition: transform .48s cubic-bezier(.2, .8, .2, 1); }
-body.arrive .head-title > h1, body.arrive .sub, body.arrive #pk-filter, body.arrive .foot, body.arrive .detail, body.arrive .note { animation: arrive-fade .3s ease-out both; }
-body.arrive .head-title > h1 { animation-delay: .1s; } body.arrive .sub { animation-delay: .16s; } body.arrive #pk-filter { animation-delay: .22s; } body.arrive .foot { animation-delay: .44s; }
+body.arrive .head-texto, body.arrive .app-version, body.arrive .teclas, body.arrive .pk-tipos, body.arrive .pk-busca, body.arrive .foot, body.arrive .detail, body.arrive .pk-ferramentas, body.arrive .add-person, body.arrive .note { animation: arrive-fade .3s ease-out both; }
+body.arrive .head-texto { animation-delay: .1s; } body.arrive .app-version, body.arrive .teclas { animation-delay: .16s; } body.arrive .pk-tipos, body.arrive .pk-busca { animation-delay: .22s; }
+body.arrive .detail, body.arrive .pk-ferramentas, body.arrive .add-person, body.arrive .note { animation-delay: .36s; } body.arrive .foot { animation-delay: .44s; }
 body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: calc(.26s + var(--i, 0) * 35ms); }
 @keyframes arrive-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes arrive-row { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .glow { animation: none; } }
-.sub { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
-.error { margin: 8px 0 0; color: var(--bad); font-size: 12px; }
+.error { margin: var(--s-2) 0 0; color: var(--bad); font-size: var(--t-1); }
 /* Instalação em andamento não é erro: o mesmo parágrafo, sem o vermelho. */
 .error.andamento { color: var(--fg); }
 /* Barra de progresso das instalações: porcentagem estimada (lib/progresso-instalacao.ts) e tempo decorrido. */
 .progresso { display: flex; align-items: center; gap: 10px; }
-#pk-progresso-topo { margin: 8px 0 0; }
-.progresso-trilho { flex: 1; min-width: 0; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+#pk-progresso-topo { margin: var(--s-2) 0 0; }
+.progresso-trilho { flex: 1; min-width: 0; height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
 .progresso-barra { height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .6s ease; }
 .progresso-rotulo { flex: none; min-width: 14ch; text-align: right; font: 11px var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .progresso-barra { transition: none; } }
-/* meu-bot-admin: abas por tipo de máquina, no mesmo desenho do "meu-bot | WhatsApp" da janela. */
-.pk-tipos { display: flex; margin: 8px 20px 0; padding: 3px; gap: 3px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); }
+
+/* ---------- abas, busca, lista ---------- */
+/* Abas por tipo de máquina (e as das janelas Produtos e Contas): um controle segmentado, com o contador numa pílula. */
+.pk-tipos { display: flex; gap: 3px; margin: var(--s-2) var(--pk-margem) 0; padding: 3px; border-radius: var(--r-3); background: var(--tint-fraco); border: 1px solid var(--line); }
 .pk-tipos[hidden], .pk-tipos button[hidden] { display: none; }
-.pk-tipos button { flex: 1; font: inherit; font-size: 12px; padding: 5px 8px; border: none; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.pk-tipos button { flex: 1; min-width: 0; min-height: var(--h-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 var(--s-2); font: inherit; font-size: var(--t-2); border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; white-space: nowrap; transition: background var(--d-1), color var(--d-1); }
+/* Janela estreita: o rótulo encolhe com reticências; o contador fica inteiro. */
+.pk-tipos .rot { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pk-tipos button:hover { color: var(--fg); }
-.pk-tipos button.on { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
-.pk-tipos .n { margin-left: 4px; font-weight: 400; opacity: .7; }
-#pk-filter { margin: 8px 20px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; }
-.list { list-style: none; margin: 8px 20px 0; padding: 0; flex: 1; overflow: auto; min-height: 120px; }
-.row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; cursor: default; border: 1px solid transparent; }
+.pk-tipos button.on { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: var(--sombra-1); }
+.pk-tipos button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pk-tipos .n { flex: none; min-width: 20px; padding: 1px 6px; border-radius: var(--r-pill); background: var(--tint); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: center; }
+.pk-tipos button.on .n { background: var(--accent-suave); color: var(--accent); }
+/* No escuro o cartão quase não se destaca do trilho: a aba ativa sobe um degrau. */
+@media (prefers-color-scheme: dark) { .pk-tipos button.on { background: var(--control-hover); } }
+/* Campo de busca: a lupa e a caixa dentro da mesma borda. */
+.pk-busca { display: flex; align-items: center; gap: var(--s-2); height: 40px; margin: var(--s-2) var(--pk-margem) 0; padding: 0 var(--s-3); border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: text; transition: border-color var(--d-1); }
+/* A busca nasce com o foco (é só digitar): o foco muda a borda de leve, sem anel, que ficaria aceso o tempo todo. */
+.pk-busca:focus-within { border-color: var(--line-strong); }
+.pk-busca input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; }
+.pk-busca input::placeholder { color: var(--muted); }
+.pk-busca .icone { flex: none; display: block; }
+.list { list-style: none; margin: var(--s-2) var(--pk-margem) 0; padding: 0; flex: 1; overflow: auto; min-height: 120px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 10px var(--s-3); border-radius: var(--r-3); cursor: default; border: 1px solid transparent; }
 .row:hover { background: var(--card); }
 .row.selected { background: var(--card); border-color: var(--accent); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.badge { font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); flex: none; }
+.badge { font-size: 10px; padding: 1px 6px; border-radius: var(--r-pill); border: 1px solid var(--line); color: var(--muted); flex: none; }
 .badge.open { color: var(--accent); border-color: var(--accent); }
 .state { font-size: 11px; color: var(--muted); flex: none; }
 .state.ok { color: var(--ok); } .state.warn { color: var(--warn); } .state.bad { color: var(--bad); }
-.detail { margin: 8px 20px 0; display: flex; flex-direction: column; gap: 8px; }
-.status { margin: 0; font-size: 12px; color: var(--muted); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+
+/* ---------- detalhe da máquina ---------- */
+.detail { margin: var(--s-2) var(--pk-margem) 0; display: flex; flex-direction: column; gap: var(--s-2); }
+/* A segunda metade ("Mais opções", Tailscale, renomear) some inteira quando não tem nada à mostra: sem margem sobrando. */
+#pk-manutencao:not(:has(> :not([hidden]))) { display: none; }
+.status { margin: 0; font-size: var(--t-1); color: var(--muted); padding: 10px var(--s-3); border-radius: var(--r-3); border: 1px solid var(--line); background: var(--card); }
 .status.ok { color: var(--ok); border-color: var(--ok); }
 .status.warn { color: var(--fg); border-color: var(--warn); }
 .status.bad { color: var(--bad); border-color: var(--bad); }
-.log { margin: 0; max-height: 140px; overflow: auto; font: 11px var(--mono); padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--muted); white-space: pre-wrap; }
-.foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px 16px; }
+.log { margin: 0; max-height: 140px; overflow: auto; font: 11px var(--mono); padding: 6px 9px; border-radius: var(--r-2); border: 1px solid var(--line); background: var(--card); color: var(--muted); white-space: pre-wrap; }
+/* Ferramentas de quem programa: "Sincronizar ssh" à esquerda, os interruptores à direita; em janela estreita, duas linhas. */
+.pk-ferramentas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: var(--s-2) var(--pk-margem) 0; }
+/* Os dois interruptores andam juntos: quando a linha quebra, descem os dois. */
+.pk-chaves { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); }
+.pk-intro { display: inline-flex; align-items: center; gap: 2px; }
+
+/* ---------- rodapé ---------- */
+/* Uma faixa com borda no topo: a conta à esquerda (avatar, nome e prazo), Cancelar e Abrir à direita. */
+.foot { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-3) var(--pk-margem) var(--s-4); border-top: 1px solid var(--line); background: var(--card); }
+.foot .btn { min-height: 40px; padding: 0 20px; }
+.foot .btn-primary { font-weight: 600; }
 .spacer { flex: 1; }
+.foot-caption { font-size: 11px; color: var(--muted); }
+
+/* ---------- botões ---------- */
 .shortcut { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font: 15px/1 inherit; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; flex: none; }
 .shortcut:hover { color: var(--fg); border-color: var(--accent); background: var(--card); }
 .shortcut.on { border-color: transparent; background: var(--card); }
 .shortcut:disabled { opacity: .5; cursor: default; }
-.foot-caption { font-size: 11px; color: var(--muted); }
-.btn { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+/* O botão do seletor e das janelas pequenas. O :where() deixa o hover com o peso de uma classe: as variantes
+   (principal, perigo) declaradas abaixo vencem sem precisar repetir o :not(:disabled). */
+.btn { font: inherit; min-height: var(--h-3); padding: 6px 14px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--control); color: var(--fg); cursor: pointer; transition: background var(--d-1), border-color var(--d-1), filter var(--d-1); }
+.btn:hover:where(:not(:disabled)) { background: var(--control-hover); border-color: var(--line-strong); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn:disabled { opacity: .5; cursor: default; }
+/* Ícone à esquerda do rótulo; a seta de "abre outra janela" (.seta) à direita, menor e apagada. */
+.btn .icone { vertical-align: -3px; margin-right: 6px; }
+.btn .icone.seta { margin: 0 0 0 5px; vertical-align: -1px; opacity: .65; }
+.btn-ghost { background: transparent; }
 .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
-/* Abrir (shot "opal-hold-to-commit", sem o gesto de segurar): parado e habilitado, um brilho luminoso corre devagar pelo
-   botão; no clique, o preenchimento avança da esquerda para a direita com "Abrindo…" e o botão fecha em branco com ✓ no
-   instante em que a janela abre. */
+.btn-primary:hover:where(:not(:disabled)) { background: var(--accent); border-color: var(--accent); filter: brightness(1.07); }
+/* Abrir (shot "opal-hold-to-commit", sem o gesto de segurar): no clique, o preenchimento avança da esquerda para a direita
+   com "Abrindo…" e o botão fecha em branco com ✓ no instante em que a janela abre. Parado, é um botão liso. */
 #pk-open { position: relative; overflow: hidden; }
 #pk-open > span { position: relative; z-index: 1; }
-#pk-open:not(:disabled) { background: linear-gradient(110deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 62%, #fff) 45%, var(--accent) 70%); background-size: 220% 100%; animation: open-shine 2.6s ease-in-out infinite, open-glow 2.6s ease-in-out infinite; }
-@keyframes open-shine { 0% { background-position: 110% 0; } 100% { background-position: -110% 0; } }
-@keyframes open-glow { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent); } 50% { box-shadow: 0 0 18px 2px color-mix(in srgb, var(--accent) 45%, transparent); } }
 #pk-open::before { content: ""; position: absolute; inset: 0; width: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 70%, #fff), color-mix(in srgb, var(--accent) 45%, #fff)); }
-#pk-open.committing, #pk-open.committed { opacity: 1; animation: none; }
+#pk-open.committing, #pk-open.committed { opacity: 1; }
 #pk-open.committing::before { width: 100%; transition: width .34s cubic-bezier(.2, .8, .2, 1); }
 #pk-open.committed { background: #fff; color: var(--accent); border-color: #fff; }
 #pk-open.committed::before { opacity: 0; transition: opacity .12s ease; }
-@media (prefers-reduced-motion: reduce) { #pk-open:not(:disabled) { animation: none; background: var(--accent); } #pk-open.committing::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #pk-open.committing::before { transition: none; } }
 /* "Instalar backend" (e os outros rótulos do mesmo botão) pisca enquanto está à mostra: é o próximo passo da pessoa, e
    sem isso ele passava por um botão secundário qualquer abaixo do aviso. Some sozinho: instalando, o botão fica hidden. */
 #pk-install:not([hidden]):not(:disabled) { border-color: var(--accent); animation: install-pisca 1.2s ease-in-out infinite; }
 #pk-install:not([hidden]):not(:disabled):hover, #pk-install:not([hidden]):not(:disabled):focus-visible { animation-play-state: paused; }
 @keyframes install-pisca { 0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); background-color: color-mix(in srgb, var(--accent) 22%, transparent); } 50% { opacity: .55; box-shadow: 0 0 0 6px transparent; background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { #pk-install:not([hidden]):not(:disabled) { animation: none; background-color: color-mix(in srgb, var(--accent) 22%, transparent); } }
-.btn-ghost { background: transparent; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions { display: flex; gap: var(--s-2); flex-wrap: wrap; }
 .actions:empty { display: none; }
 /* "Mais opções": a manutenção da máquina (renomear, remover, Tailscale, alívio) a um clique. */
-.pk-mais > summary { cursor: pointer; font-size: 12px; color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border-radius: 6px; }
+.pk-mais > summary { cursor: pointer; font-size: var(--t-2); color: var(--muted); list-style: none; display: inline-flex; align-items: center; gap: var(--s-1); padding: 2px 0; border-radius: var(--r-1); }
 .pk-mais > summary::-webkit-details-marker { display: none; }
-.pk-mais > summary::before { content: "›"; display: inline-block; transition: transform .15s; }
-.pk-mais[open] > summary::before { transform: rotate(90deg); }
+.pk-mais > summary .icone { transition: transform var(--d-2); }
+.pk-mais[open] > summary .icone { transform: rotate(90deg); }
 .pk-mais > summary:hover { color: var(--fg); }
 .pk-mais > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pk-mais > .actions { margin-top: 8px; }
+.pk-mais > .actions { margin-top: var(--s-2); }
+@media (prefers-reduced-motion: reduce) { .pk-mais > summary .icone, .btn, .pk-tipos button, .pk-busca { transition: none; } }
 /* Vista simples (Configurações › Avançado desligado): somem os endereços, a lista de teclas e os interruptores de quem programa. */
 body.simples .so-avancado, body.simples .row .endereco, body.simples .row .ssh-nome { display: none; }
 /* Botão "aliviar agora" na linha de um computador do Grok Bot. */
 .relieve { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font: 14px/1 inherit; border-radius: 50%; border: 1px solid var(--bad); background: transparent; cursor: pointer; flex: none; }
 .relieve:hover { background: var(--bad); }
 .relieve:disabled { opacity: .5; cursor: default; }
-.note { margin: 8px 20px 0; font-size: 12px; color: var(--muted); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); white-space: pre-wrap; }
+.note { margin: var(--s-2) var(--pk-margem) 0; font-size: var(--t-1); color: var(--muted); padding: 10px var(--s-3); border-radius: var(--r-3); border: 1px solid var(--line); background: var(--card); white-space: pre-wrap; }
 .note.ok { color: var(--ok); border-color: var(--ok); }
 .note.warn { color: var(--fg); border-color: var(--warn); }
 .note.bad { color: var(--bad); border-color: var(--bad); }
 /* display explícito acima vence o [hidden] do navegador; sem isto o 🧯 aparece em toda linha. */
 .relieve[hidden], .shortcut[hidden], .btn[hidden] { display: none; }
-/* Interruptores do rodapé: o mesmo .switch da lista de conversas (padrão do app para marcar/desmarcar). */
-.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); cursor: pointer; user-select: none; margin-left: 10px; position: relative; }
+/* Interruptores: o mesmo .switch da lista de conversas (padrão do app para marcar/desmarcar). */
+.switch { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--t-2); color: var(--fg-2); cursor: pointer; user-select: none; position: relative; }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
-.switch .track { width: 28px; height: 16px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; flex: none; }
-.switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
+.switch .track { width: 32px; height: 18px; border-radius: var(--r-pill); background: var(--line-strong); position: relative; transition: background var(--d-2); flex: none; }
+.switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform var(--d-2); }
 .switch input:checked + .track { background: var(--accent); }
-.switch input:checked + .track::after { transform: translateX(12px); }
+.switch input:checked + .track::after { transform: translateX(14px); }
 .switch input:checked ~ .switch-label { color: var(--fg); }
-.switch input:focus-visible + .track { box-shadow: 0 0 0 2px var(--accent); }
+.switch input:focus-visible + .track { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 .switch:hover .switch-label { color: var(--fg); }
 .btn-danger { color: var(--bad); border-color: var(--bad); }
-.btn-danger:hover { background: var(--bad); color: #fff; }
+.btn-danger:hover:where(:not(:disabled)) { background: var(--bad); border-color: var(--bad); color: var(--on-solid); }
 /* Formulário do OAuth client do Tailscale (inline, no detalhe da máquina). */
-.ts-form { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+.ts-form { display: flex; flex-direction: column; gap: var(--s-2); padding: 10px; border-radius: var(--r-3); border: 1px solid var(--line); background: var(--card); }
 .ts-form[hidden] { display: none; }
-.ts-form input { font: inherit; font-size: 13px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
-.ts-hint { margin: 0; font-size: 12px; color: var(--muted); }
-.btn-small { padding: 4px 10px; font-size: 12px; }
+.ts-form input { font: inherit; font-size: var(--t-2); padding: 7px 9px; border-radius: var(--r-2); border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.ts-hint { margin: 0; font-size: var(--t-1); color: var(--muted); }
+.btn-small { min-height: var(--h-1); padding: 3px 10px; font-size: var(--t-1); border-radius: var(--r-2); }
 
 
-/* Selo de conta Pro no seletor. */
-.badge.pro { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 700; letter-spacing: .04em; }
+/* Selo de conta Pro no seletor: tingido do azul do plano (--pro), que não muda com a cor do app. */
+.badge.pro { color: var(--pro); background: var(--pro-suave); border-color: transparent; font-weight: 700; letter-spacing: .04em; }
 /* Dentro do nome da máquina, o selo respira: espaço do texto e alinhado ao meio da linha. */
 .name .badge.pro { margin-left: 8px; vertical-align: 2px; }
 
 /* Portão da conta (cobre a lista até a pessoa entrar) e o avatar no rodapé. */
 /* No portão só o cartão: o cabeçalho "Abrir o meu-bot em…" e o resto aparecem depois de entrar. */
-body.portao > :not(.glow):not(.portao) { display: none !important; }
+body.portao > :not(.portao) { display: none !important; }
 .portao { flex: 1; display: grid; place-items: center; padding: 16px 20px 24px; -webkit-app-region: no-drag; }
 .portao-cartao { width: 100%; max-width: 380px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.12); }
 .portao-marca { width: 48px; height: 48px; margin: 0 auto 10px; border-radius: 13px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-weight: 700; }
@@ -161,8 +212,13 @@ body.portao > :not(.glow):not(.portao) { display: none !important; }
 .portao-sub { margin: 0; color: var(--muted); font-size: 13px; }
 .portao-acoes { display: flex; gap: 8px; justify-content: center; margin: 16px 0 10px; }
 .portao-nota { margin: 0; color: var(--muted); font-size: 11.5px; }
-.foot .conta-btn { -webkit-app-region: no-drag; }
-.foot-conta { font-size: 12px; color: var(--muted); max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foot .conta-btn { -webkit-app-region: no-drag; width: 36px; height: 36px; flex: none; font-size: var(--t-2); background: var(--tint); color: var(--fg-2); border-color: transparent; }
+/* Nome em cima, prazo do plano embaixo; os dois encolhem com reticências antes de empurrar os botões. */
+.foot-conta { display: flex; flex-direction: column; min-width: 0; margin-left: 2px; line-height: 1.3; }
+.foot-conta strong { font-size: var(--t-2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foot-prazo { display: flex; align-items: center; gap: 2px; min-width: 0; font-size: var(--t-1); color: var(--muted); }
+.foot-prazo > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foot-prazo > span:empty { display: none; }
 /* Modo instagramável: o ✨ colado no Intro. Apagado (cinza, translúcido) = desligado; aceso = ligado. */
 .insta-selo { -webkit-app-region: no-drag; margin-left: 2px; padding: 0 3px; border: 0; background: none; font-size: 12px; line-height: 1; cursor: pointer; filter: grayscale(1); opacity: .35; transition: opacity .15s, filter .15s, transform .15s; }
 .insta-selo:hover { opacity: .7; }

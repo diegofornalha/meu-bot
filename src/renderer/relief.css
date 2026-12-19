@@ -1,17 +1,17 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-body { font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; -webkit-app-region: drag; }
+body { font: var(--t-3) var(--sans); background: var(--bg); color: var(--fg); display: flex; flex-direction: column; -webkit-app-region: drag; }
 button { -webkit-app-region: no-drag; }
 .head { display: flex; gap: 14px; align-items: center; padding: 44px 24px 10px; }
 /* Fora do macOS a moldura do sistema já ocupa o topo: sem a folga da barra de título escondida. */
 .sem-semaforo .head { padding-top: 16px; }
 /* Windows: os botões da janela ficam por cima do canto direito do topo; o cabeçalho para antes deles. */
 .botoes-na-barra .head { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 12px); }
-.badge { width: 48px; height: 48px; border-radius: 12px; background: hsl(4 75% 48%); display: flex; align-items: center; justify-content: center; font-size: 26px; flex: none; }
-h1 { margin: 0; font-size: 18px; }
-.sub { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.badge { width: 48px; height: 48px; border-radius: var(--r-3); background: hsl(4 75% 48%); display: flex; align-items: center; justify-content: center; font-size: 26px; flex: none; }
+h1 { margin: 0; font-size: var(--t-5); line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: var(--t-2); }
 .steps { list-style: none; margin: 10px 24px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.steps li { display: grid; grid-template-columns: 22px 1fr; column-gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+.steps li { display: grid; grid-template-columns: 22px 1fr; column-gap: 10px; align-items: center; padding: 8px var(--s-3); border-radius: var(--r-3); background: var(--card); border: 1px solid var(--line); color: var(--muted); }
 .steps li .label { font-weight: 600; }
 .steps li .detail { grid-column: 2; font-size: 11px; color: var(--muted); min-height: 0; }
 .steps li .detail:empty { display: none; }
@@ -24,17 +24,22 @@ h1 { margin: 0; font-size: 18px; }
 .steps li.fail .mark { border-color: var(--bad); background: var(--bad); box-shadow: inset 0 0 0 3px var(--card); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .stats { display: flex; align-items: center; gap: 12px; margin: 14px 24px 0; }
-.card { flex: 1; padding: 10px 12px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+.card { flex: 1; padding: 10px var(--s-3); border-radius: var(--r-3); background: var(--card); border: 1px solid var(--line); }
 .card .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .card .v { font: 600 16px var(--mono); margin-top: 2px; }
 .card .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .arrow { color: var(--muted); font-size: 18px; }
-.result { margin: 14px 24px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 13px; }
+.result { margin: 14px 24px 0; padding: 10px var(--s-3); border-radius: var(--r-3); border: 1px solid var(--line); background: var(--card); font-size: 13px; }
 .result.ok { color: var(--ok); border-color: var(--ok); }
 .result.bad { color: var(--bad); border-color: var(--bad); }
-.foot { margin-top: auto; display: flex; justify-content: flex-end; padding: 12px 24px 16px; }
-.btn { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+/* A janela é fixa (560×520): a faixa do rodapé é baixa para as quatro etapas, os números e o resultado caberem. */
+.foot { margin-top: auto; display: flex; justify-content: flex-end; padding: 10px 24px var(--s-3); border-top: 1px solid var(--line); background: var(--card); }
+/* Os mesmos botões do seletor (picker.css): raio de controle, hover com o peso de uma classe. */
+.btn { font: inherit; min-height: var(--h-2); padding: 6px var(--s-4); border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--control); color: var(--fg); cursor: pointer; transition: background var(--d-1), border-color var(--d-1); }
+.btn:hover:where(:not(:disabled)) { background: var(--control-hover); border-color: var(--line-strong); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn-ghost { background: transparent; }
-.btn-danger { color: var(--bad); border-color: var(--bad); margin-right: 8px; }
-.btn-danger:hover { background: var(--bad); color: #fff; }
+.btn-danger { color: var(--bad); border-color: var(--bad); margin-right: var(--s-2); }
+.btn-danger:hover:where(:not(:disabled)) { background: var(--bad); border-color: var(--bad); color: var(--on-solid); }
 .btn[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } }

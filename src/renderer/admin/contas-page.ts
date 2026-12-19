@@ -128,9 +128,9 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     const n = contarContas(contas, pessoas);
     deps.abasEl.replaceChildren();
     for (const [id, rotulo] of ABAS_CONTAS) {
-      const b = el("button", id === aba ? "on" : "", rotulo); b.type = "button"; b.setAttribute("role", "tab"); b.dataset["aba"] = id;
+      const b = el("button", id === aba ? "on" : ""); b.type = "button"; b.setAttribute("role", "tab"); b.dataset["aba"] = id;
       b.setAttribute("aria-selected", String(id === aba));
-      b.append(el("span", "n", String(n[id])));
+      b.append(el("span", "rot", rotulo), el("span", "n", String(n[id])));
       b.addEventListener("click", () => { aba = id; pintar(); });
       deps.abasEl.append(b);
     }

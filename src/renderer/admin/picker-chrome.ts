@@ -1,11 +1,12 @@
 /**
- * Variante: admin. O que o seletor do meu-bot-admin tem a mais: textos de "pessoas", o "Adicionar pessoa"
- * (colar o código MBS1.… ou um host do ~/.ssh/config), o ⇅ "sincronizar ssh" na mesma linha (no lugar do antigo
- * "Atualizar"), a leitura da caixa de entrada na primeira abertura e a linha vazia. O picker.ts
+ * Variante: admin. O que o seletor do meu-bot-admin tem a mais: textos de "pessoas", a barra de ações abaixo da lista
+ * ("Adicionar", que cola o código MBS1.… ou um host do ~/.ssh/config, "Nova VPS", "Sincronizar ssh", Produtos e
+ * Contas), a leitura da caixa de entrada na primeira abertura e a linha vazia. O picker.ts
  * continua dono da lista e das linhas; aqui só o que é exclusivo do admin.
  */
 import type { PickerApi, PickerInit } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
+import { icone, type NomeIcone } from "../lib/icones.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { EMPTY_PEOPLE_TEXT, MISSING_ADMIN_KEY_TEXT, SUSPENSA_TITULO, notaDasSuspensas } from "../lib/admin-view.js";
 
@@ -14,7 +15,7 @@ export interface AdminPickerChromeDeps {
   filterEl: HTMLInputElement;
   noteEl: HTMLElement;
   api: Pick<PickerApi, "supportAdd" | "supportRefresh" | "list" | "produtosAbrir" | "contasAbrir" | "vpsNova" | "on">;
-  /** O ⇅ do meu-bot (picker.ts): enche o ~/.ssh/config com as máquinas do projeto e, no admin, põe cada uma na lista. */
+  /** O "Sincronizar ssh" do meu-bot (picker.ts): enche o ~/.ssh/config com as máquinas do projeto e, no admin, põe cada uma na lista. */
   syncSsh(): Promise<void>;
   /** Interruptor "arquivadas": mostrar ou não as pessoas arquivadas na lista. */
   setShowArchived(show: boolean): void;
@@ -32,14 +33,21 @@ export interface AdminPickerChrome {
   emptyRow(): HTMLLIElement;
 }
 
+/** Botão da barra: ícone à esquerda, rótulo e, quando abre outra janela, a seta à direita. */
+function botaoDaBarra(nome: NomeIcone, rotulo: string, abreJanela = false): HTMLButtonElement {
+  const b = el("button", "btn btn-ghost"); b.type = "button";
+  b.append(icone(nome), rotulo);
+  if (abreJanela) { const seta = icone("arrow-up-right", 12); seta.classList.add("seta"); b.append(seta); }
+  return b;
+}
+
 export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPickerChrome {
   const addBox = document.createElement("div");
   let refreshing = false;
-  // No lugar do antigo "Atualizar": o mesmo ⇅ "sincronizar ssh" do meu-bot. A caixa de entrada continua sendo lida
-  // sozinha (ao abrir e a cada 60 s) e também neste clique, antes do sync, para nada se perder.
-  const syncBtn = el("button", "shortcut sync", "⇅"); syncBtn.type = "button";
+  // O mesmo "Sincronizar ssh" do meu-bot. A caixa de entrada continua sendo lida sozinha (ao abrir e a cada 60 s) e
+  // também neste clique, antes do sync, para nada se perder.
+  const syncBtn = botaoDaBarra("arrow-up-down", "Sincronizar ssh");
   syncBtn.title = "Sincronizar ssh: acrescenta ao ~/.ssh/config deste Mac as máquinas do projeto que ainda faltam e põe cada uma na lista (lê a caixa de entrada antes)";
-  syncBtn.setAttribute("aria-label", "sincronizar ssh");
   let syncing = false;
   syncBtn.addEventListener("click", () => {
     if (syncing) return;
@@ -69,8 +77,8 @@ export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPicker
   return {
     paint: (support) => {
       document.body.classList.add("admin");
-      const h1 = document.querySelector("h1"); if (h1 !== null) h1.textContent = "Suporte: escolha uma pessoa";
-      const sub = document.querySelector(".sub"); if (sub !== null) sub.textContent = "Cada pessoa é uma janela de suporte. ↑↓ escolhe · Enter abre · Esc fecha";
+      const h1 = document.querySelector("h1"); if (h1 !== null) h1.textContent = "Suporte";
+      const sub = document.querySelector(".sub"); if (sub !== null) sub.textContent = "Cada um desses é uma janela de suporte.";
       deps.filterEl.placeholder = "filtrar pessoas…";
       document.title = "meu-bot-admin-gestao · escolher pessoa";
       if (!support.adminKey) { deps.noteEl.hidden = false; deps.noteEl.textContent = MISSING_ADMIN_KEY_TEXT; }
@@ -79,8 +87,10 @@ export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPicker
       const suspensas = notaDasSuspensas(support.people);
       suspensasNota.hidden = suspensas === null; suspensasNota.textContent = suspensas ?? "";
       if (addBox.isConnected) return;
+      // No admin a linha de ferramentas do meu-bot não aparece (admin.css); o ✨ dela vem para o lado do prazo, no rodapé.
+      { const insta = document.getElementById("pk-insta"), prazo = document.getElementById("pk-conta-prazo"); if (insta !== null && prazo !== null) prazo.after(insta); }
       addBox.className = "add-person";
-      const open = el("button", "btn btn-ghost btn-small", "Adicionar"); open.type = "button";
+      const open = botaoDaBarra("plus", "Adicionar");
       const form = el("div", "add-form"); form.hidden = true;
       const input = el("textarea"); input.rows = 2; input.placeholder = "Cole o código de suporte (MBS1.…) que a pessoa mandou, ou um host do seu ~/.ssh/config (ssh agente-box-lv)";
       const add = el("button", "btn btn-primary btn-small", "Adicionar"); add.type = "button";
@@ -96,7 +106,7 @@ export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPicker
       form.append(input, add);
       // "Nova VPS": a VPS nasceu com a chave deste Mac cadastrada no painel; daqui um clique a leva ao fluxo inteiro
       // (alias root neste Mac, pessoa na lista, Preparar máquina, primeiro usuário). Progresso linha a linha abaixo.
-      const vpsBtn = el("button", "btn btn-ghost btn-small", "Nova VPS"); vpsBtn.type = "button";
+      const vpsBtn = botaoDaBarra("server", "Nova VPS");
       vpsBtn.title = "Leva uma VPS recém-criada ao fluxo do meu-bot: alias root no ~/.ssh/config deste Mac, pessoa na lista, Preparar máquina e o primeiro usuário. A VPS precisa ter a chave ~/.ssh/id_ed25519.pub deste Mac cadastrada no painel do provedor";
       const vpsForm = el("div", "add-form vps-form"); vpsForm.hidden = true;
       const campo = (placeholder: string, valor = ""): HTMLInputElement => { const i = el("input"); i.type = "text"; i.placeholder = placeholder; i.value = valor; i.spellcheck = false; return i; };
@@ -132,13 +142,13 @@ export function mountAdminPickerChrome(deps: AdminPickerChromeDeps): AdminPicker
       });
       vpsForm.append(endereco, nome, porta, dominio, chromium.wrap, usuario1.wrap, reinstalada.wrap, go, vpsLog, vpsMsg, bloco, copiar);
       // Produtos (MVPs de bots verticais) moram numa janela própria (main/admin/produtos-janela.ts); daqui só se abre.
-      const prodBtn = el("button", "btn btn-ghost btn-small", "◆ Produtos ↗"); prodBtn.type = "button"; prodBtn.title = "Abre a janela Produtos: registrar um novo bot personalizado (MVP) e ver o que já sai deste código";
+      const prodBtn = botaoDaBarra("diamond", "Produtos", true); prodBtn.title = "Abre a janela Produtos: registrar um novo bot personalizado (MVP) e ver o que já sai deste código";
       prodBtn.addEventListener("click", () => { void deps.api.produtosAbrir().catch((err: unknown) => deps.showError("produtos", err)); });
       // Contas: quem tem conta e não tem máquina alcançável (só o app num Windows, por exemplo) não entra nesta lista;
       // a janela Contas (main/admin/contas-janela.ts) mostra todos, por sistema.
-      const contasBtn = el("button", "btn btn-ghost btn-small", "◉ Contas ↗"); contasBtn.type = "button"; contasBtn.title = "Abre a janela Contas: toda conta, com ou sem máquina, separada por Mac, Windows e Linux";
+      const contasBtn = botaoDaBarra("circle-dot", "Contas", true); contasBtn.title = "Abre a janela Contas: toda conta, com ou sem máquina, separada por Mac, Windows e Linux";
       contasBtn.addEventListener("click", () => { void deps.api.contasAbrir().catch((err: unknown) => deps.showError("contas", err)); });
-      const row = el("div", "add-actions"); row.append(open, vpsBtn, el("span", "foot-caption", "sincronizar ssh"), syncBtn, prodBtn, contasBtn);
+      const row = el("div", "add-actions pk-barra"); row.append(open, vpsBtn, el("span", "spacer"), syncBtn, prodBtn, contasBtn);
       addBox.append(row, form, msg, vpsForm, archivedSwitch, suspensasNota);
       deps.listEl.after(addBox);
     },
