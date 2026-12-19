@@ -403,6 +403,10 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
 - Onboarding: "pular" virou texto pequeno em cinza (não se clica por reflexo); pular mostra o cartão
   "Onboarding pulado" por 4,5 s com o caminho para refazer (`SKIPPED_MESSAGE`). A lista de conversas
   entra deslizando com um brilho azul (`.sidebar.reveal`), para quem aperta Cmd+B olhando o teclado.
+- Barra de escrever recolhida (19 dez 2026): a faixa "⌃ Escrever" só aparece com uma conversa na frente. Com uma
+  página na frente (Usuários, Suporte, Auditoria, Tutoriais…) a caixa fica desligada (`syncComposer`, sem aba ativa),
+  e a faixa oferecia trazer de volta o que não dá para usar: `paginas.ts` marca o body com `pagina-na-frente` a cada
+  troca e o `style.css` esconde a `.composer-mini`. A barra volta pelo Cmd+B ou ao voltar para a conversa.
 
 ## Mapa de variantes: meu-bot e meu-bot-admin (16 out 2026)
 

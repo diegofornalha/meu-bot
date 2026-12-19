@@ -69,6 +69,13 @@ function pintarLinhaAtiva(): void {
   if (alvo !== null) document.getElementById(alvo)?.setAttribute("aria-current", "page");
 }
 
+/**
+ * O body sabe quando o que está na frente é uma página e não uma conversa (`pagina-na-frente`). É por essa classe que
+ * o style.css esconde a faixa "⌃ Escrever" da barra de escrever recolhida: sem conversa na frente a caixa fica
+ * desligada, então numa página (Usuários, Suporte, Auditoria…) a faixa só oferecia trazer de volta o que não dá para usar.
+ */
+function pintarFrente(): void { document.body.classList.toggle("pagina-na-frente", pageActive !== null); }
+
 export function definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab {
   const page: PageTab = { id, title, panel, render, tabEl: null };
   pages.set(id, page);
@@ -99,6 +106,7 @@ export function activatePage(page: PageTab): void {
   } else { pageActive.panel.hidden = true; pageActive.tabEl?.classList.remove("active"); }
   ctx.activeId = null;
   pageActive = page;
+  pintarFrente();
   for (const t of ctx.tabs.values()) { t.tabEl.classList.remove("active"); t.messagesEl.hidden = true; }
   page.tabEl?.classList.add("active");
   page.panel.hidden = false;
@@ -119,6 +127,7 @@ export function deactivatePage(): void {
   pageActive.panel.hidden = true;
   pageActive.tabEl?.classList.remove("active");
   pageActive = null;
+  pintarFrente();
   pintarLinhaAtiva();
   relayoutSplit();
   ctx.paintGuideTargets();

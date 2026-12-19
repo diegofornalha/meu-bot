@@ -259,6 +259,8 @@ body.composer-hidden .composer { display: none; }
 .composer-mini { display: flex; justify-content: center; padding: 2px 0 4px; }
 .composer-mini .mini-btn { display: inline-flex; align-items: center; gap: 4px; }
 .composer-mini[hidden] { display: none; }
+/* Página na frente (não uma conversa): a caixa está desligada, a faixa "⌃ Escrever" não tem o que trazer de volta. */
+body.pagina-na-frente .composer-mini { display: none; }
 .composer textarea {
   flex: 1; min-width: 0; resize: none; font: inherit; font-size: var(--chat-font); padding: 10px 14px; border-radius: var(--r-4);
   border: 1px solid var(--line); background: var(--card); color: var(--fg);
