@@ -27,30 +27,34 @@
   <div class="console" id="console" hidden>
     <aside class="lateral">
       <div class="logo"><span class="marca" aria-hidden="true">mb</span><span>meu-bot</span><span class="canal" id="canal"></span></div>
+      <!-- Os grupos seguem GRUPOS (nav-core.js); o rótulo de um grupo sem item visível some. Os ícones vêm de ICONES_DO_MENU. -->
       <nav class="menu" id="menu">
-        <a href="/account/overview" data-secao="overview"><span class="ico" aria-hidden="true">▦</span>Visão geral</a>
-        <a href="/account/profile" data-secao="profile"><span class="ico" aria-hidden="true">◉</span>Perfil</a>
-        <a href="/account/devices" data-secao="devices"><span class="ico" aria-hidden="true">▭</span>Devices</a>
-        <a href="/account/plan" data-secao="plan"><span class="ico" aria-hidden="true">▤</span>Plano</a>
-        <a href="/account/marketplace" data-secao="marketplace"><span class="ico" aria-hidden="true">⊞</span>Marketplace</a>
-        <a href="/account/support" data-secao="support"><span class="ico" aria-hidden="true">?</span>Suporte</a>
-        <a href="/account/sales" data-secao="sales" id="menu-sales" hidden><span class="ico" aria-hidden="true">$</span>Assinaturas</a>
-        <a href="/account/access" data-secao="access" id="menu-access" hidden><span class="ico" aria-hidden="true">⚙</span>Perfis de acesso</a>
-        <a href="/support-window" data-secao="janelas" id="menu-janelas" hidden><span class="ico" aria-hidden="true">◧</span>Janelas de suporte</a>
-        <a href="/account/usage" data-secao="usage" id="menu-usage" hidden><span class="ico" aria-hidden="true">◔</span>Uso do compartilhado</a>
-        <a href="/account/audit" data-secao="audit" id="menu-audit" hidden><span class="ico" aria-hidden="true">≡</span>Auditoria</a>
-        <div class="grupo">Organizações</div>
+        <a href="/account/overview" data-secao="overview"><span class="ico" aria-hidden="true"></span>Visão geral</a>
+        <a href="/account/marketplace" data-secao="marketplace"><span class="ico" aria-hidden="true"></span>Marketplace</a>
+        <a href="/account/plan" data-secao="plan"><span class="ico" aria-hidden="true"></span>Plano</a>
+        <div class="grupo" data-grupo="conta">Conta</div>
+        <a href="/account/profile" data-secao="profile"><span class="ico" aria-hidden="true"></span>Perfil</a>
+        <a href="/account/devices" data-secao="devices"><span class="ico" aria-hidden="true"></span>Devices</a>
+        <a href="/account/sales" data-secao="sales" id="menu-sales" hidden><span class="ico" aria-hidden="true"></span>Assinaturas</a>
+        <div class="grupo" data-grupo="suporte">Suporte e uso</div>
+        <a href="/account/support" data-secao="support"><span class="ico" aria-hidden="true"></span>Suporte</a>
+        <a href="/support-window" data-secao="janelas" id="menu-janelas" hidden><span class="ico" aria-hidden="true"></span>Janelas de suporte</a>
+        <a href="/account/usage" data-secao="usage" id="menu-usage" hidden><span class="ico" aria-hidden="true"></span>Uso do compartilhado</a>
+        <div class="grupo" data-grupo="admin">Administração</div>
+        <a href="/account/access" data-secao="access" id="menu-access" hidden><span class="ico" aria-hidden="true"></span>Perfis de acesso</a>
+        <a href="/account/audit" data-secao="audit" id="menu-audit" hidden><span class="ico" aria-hidden="true"></span>Auditoria</a>
+        <div class="grupo" data-grupo="orgs">Organizações</div>
         <div id="menu-orgs"></div>
-        <a href="/organizations/new" data-secao="org-nova"><span class="ico" aria-hidden="true">+</span>Criar organização</a>
-        <a href="/account/organizations" data-secao="orgs" id="menu-orgs-todas" hidden><span class="ico" aria-hidden="true">▣</span>Todas as organizações</a>
+        <a href="/organizations/new" data-secao="org-nova"><span class="ico" aria-hidden="true"></span>Criar organização</a>
+        <a href="/account/organizations" data-secao="orgs" id="menu-orgs-todas" hidden><span class="ico" aria-hidden="true"></span>Todas as organizações</a>
       </nav>
-      <label class="tema" for="tema">Tema<select id="tema"><option value="claro">Claro</option><option value="escuro">Escuro</option><option value="sistema">Igual ao sistema</option></select></label>
-      <div class="quem">
+      <!-- A conta: no largo, o bloco no pé da lateral; no celular, só o avatar no topo. Abre o menu da conta. -->
+      <button type="button" class="quem" id="conta-abrir" aria-haspopup="dialog" aria-controls="menu-conta">
         <img id="quem-foto" alt="" hidden>
         <span class="avatar" id="quem-inicial" aria-hidden="true">?</span>
-        <div class="quem-texto"><strong id="quem-nome"></strong><span id="quem-email"></span></div>
-        <button type="button" class="btn btn-ghost btn-sair" id="btn-sair" title="Sair">Sair</button>
-      </div>
+        <span class="quem-texto"><strong id="quem-nome"></strong><span id="quem-email"></span></span>
+        <span class="ico quem-setas" data-icone="setas" aria-hidden="true"></span>
+      </button>
     </aside>
 
     <main class="conteudo">
@@ -310,6 +314,33 @@
         </div>
       </section>
     </main>
+
+    <!-- Celular (até 760 px): as abas fixas embaixo, desenhadas por pintarNav a partir do #menu. -->
+    <nav class="abas-moveis" id="abas-moveis" aria-label="Seções"></nav>
+
+    <!-- Folhas: <dialog> aberto com showModal (foco preso, Esc fecha, fundo escurecido). O toque no fundo e o × fecham. -->
+    <dialog class="folha" id="folha-mais" aria-labelledby="folha-mais-titulo">
+      <div class="folha-corpo">
+        <div class="folha-puxador" aria-hidden="true"></div>
+        <header class="folha-topo"><h2 id="folha-mais-titulo">Mais</h2><button type="button" class="folha-fechar" data-fechar aria-label="Fechar">×</button></header>
+        <div id="folha-mais-grupos"></div>
+      </div>
+    </dialog>
+    <!-- O menu da conta: a folha que sobe no celular e, no largo, o cartão acima do botão da conta. -->
+    <dialog class="folha" id="menu-conta" aria-labelledby="mc-nome">
+      <div class="folha-corpo">
+        <div class="folha-puxador" aria-hidden="true"></div>
+        <header class="folha-topo mc-topo">
+          <img id="mc-foto" alt="" hidden><span class="avatar" id="mc-inicial" aria-hidden="true">?</span>
+          <div class="quem-texto"><strong id="mc-nome"></strong><span id="mc-email"></span></div>
+          <button type="button" class="folha-fechar" data-fechar aria-label="Fechar">×</button>
+        </header>
+        <div class="folha-grupo">
+          <label class="folha-linha" for="tema"><span class="ico" data-icone="tema" aria-hidden="true"></span>Tema<select id="tema"><option value="claro">Claro</option><option value="escuro">Escuro</option><option value="sistema">Igual ao sistema</option></select></label>
+          <button type="button" class="folha-linha perigo" id="btn-sair"><span class="ico" data-icone="sair" aria-hidden="true"></span>Sair</button>
+        </div>
+      </div>
+    </dialog>
   </div>
 
   <script src="/config.js"></script>

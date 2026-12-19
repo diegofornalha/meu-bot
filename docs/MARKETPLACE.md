@@ -9,6 +9,11 @@ que prova que quem paga recebe.
 preço e o que está à venda vêm do catálogo do ambiente (`ABACATEPAY_ADDONS`, em `conta-api/wrangler.toml`). Item com
 ficha e sem produto no catálogo do ambiente não aparece, e `/marketplace/<slug>` responde 404 ali.
 
+**No celular.** Até 760 px o console mostra a vitrine compacta: a faixa sem os ícones, a busca, os filtros numa linha
+que rola de lado e cartões curtos (ícone, nome, categoria, selo, resumo, preço e ›, sem os benefícios nem o botão).
+Os benefícios e o "Contratar" ficam na página do item. A navegação do console no celular (abas embaixo e a folha
+"Mais") sai de `conta-api/public/console/nav-core.js`; confira um item novo também em 360 px.
+
 ## O checklist
 
 | # | Passo | Quem | Onde | Prova |

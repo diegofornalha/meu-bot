@@ -1,16 +1,16 @@
-/* Tema: o console é claro por padrão, como o site. A pessoa pode escolher Escuro ou Sistema (console › barra
-   lateral); a escolha fica em data-tema no <html> (tema.js, antes da primeira pintura). O claro é a base; o escuro
+/* Tema: o console é claro por padrão, como o site. A pessoa pode escolher Escuro ou Sistema (console › menu
+   da conta); a escolha fica em data-tema no <html> (tema.js, antes da primeira pintura). O claro é a base; o escuro
    entra pela escolha "escuro" ou por "sistema" num sistema em modo escuro. Sem o tema.js, fica claro. */
 :root {
   color-scheme: light;
   --fundo: #f5f6f8; --cartao: #ffffff; --texto: #1b1f24; --sub: #5a6270; --borda: #dfe3e8;
   --primario: #1f6feb; --primario-texto: #ffffff; --ghost: #eef1f5; --codigo: #f0f2f5;
-  --lateral: #ffffff; --lateral-texto: #1b1f24; --lateral-sub: #5a6270; --lateral-ativo: #eef1f5; --lateral-linha: #dfe3e8; --ok: #1a7f37; --ok-fundo: #dafbe1; --mau: #b35c00; --mau-fundo: #fff1d6;
+  --lateral: #ffffff; --lateral-texto: #1b1f24; --lateral-sub: #5a6270; --lateral-ativo: #eef1f5; --lateral-linha: #dfe3e8; --ok: #1a7f37; --ok-fundo: #dafbe1; --mau: #b35c00; --mau-fundo: #fff1d6; --perigo: #cf222e;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-tema="sistema"] { color-scheme: dark; --fundo: #0f1115; --cartao: #171a20; --texto: #e8eaed; --sub: #9aa3ad; --borda: #2a2f37; --primario: #3b82f6; --ghost: #232833; --codigo: #0f1115; --lateral: #0b0d11; --lateral-texto: #e8eaed; --lateral-sub: #9aa3ad; --lateral-ativo: #1b1f27; --lateral-linha: rgba(255,255,255,.1); --ok: #7ee2a0; --ok-fundo: #12301d; --mau: #ffc46b; --mau-fundo: #3a2a0c; }
+  :root[data-tema="sistema"] { color-scheme: dark; --fundo: #0f1115; --cartao: #171a20; --texto: #e8eaed; --sub: #9aa3ad; --borda: #2a2f37; --primario: #3b82f6; --ghost: #232833; --codigo: #0f1115; --lateral: #0b0d11; --lateral-texto: #e8eaed; --lateral-sub: #9aa3ad; --lateral-ativo: #1b1f27; --lateral-linha: rgba(255,255,255,.1); --ok: #7ee2a0; --ok-fundo: #12301d; --mau: #ffc46b; --mau-fundo: #3a2a0c; --perigo: #f85149; }
 }
-:root[data-tema="escuro"] { color-scheme: dark; --fundo: #0f1115; --cartao: #171a20; --texto: #e8eaed; --sub: #9aa3ad; --borda: #2a2f37; --primario: #3b82f6; --ghost: #232833; --codigo: #0f1115; --lateral: #0b0d11; --lateral-texto: #e8eaed; --lateral-sub: #9aa3ad; --lateral-ativo: #1b1f27; --lateral-linha: rgba(255,255,255,.1); --ok: #7ee2a0; --ok-fundo: #12301d; --mau: #ffc46b; --mau-fundo: #3a2a0c; }
+:root[data-tema="escuro"] { color-scheme: dark; --fundo: #0f1115; --cartao: #171a20; --texto: #e8eaed; --sub: #9aa3ad; --borda: #2a2f37; --primario: #3b82f6; --ghost: #232833; --codigo: #0f1115; --lateral: #0b0d11; --lateral-texto: #e8eaed; --lateral-sub: #9aa3ad; --lateral-ativo: #1b1f27; --lateral-linha: rgba(255,255,255,.1); --ok: #7ee2a0; --ok-fundo: #12301d; --mau: #ffc46b; --mau-fundo: #3a2a0c; --perigo: #f85149; }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body { font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--fundo); color: var(--texto); min-height: 100vh; }
@@ -43,23 +43,26 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--codigo); border: 
 .lateral { background: var(--lateral); color: var(--lateral-texto); border-right: 1px solid var(--lateral-linha); display: flex; flex-direction: column; padding: 16px 12px; gap: 16px; position: sticky; top: 0; height: 100vh; }
 .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; padding: 4px 8px; }
 .logo .canal { color: var(--lateral-sub); margin-left: auto; }
-.menu { display: flex; flex-direction: column; gap: 2px; }
-.menu a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: var(--lateral-texto); text-decoration: none; font-weight: 500; border: 1px solid transparent; }
+.menu { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
+.menu a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; color: var(--lateral-texto); text-decoration: none; font-weight: 500; }
 .menu a:hover { background: var(--lateral-ativo); }
-.menu a.ativo { background: var(--lateral-ativo); border-color: var(--primario); }
-.menu .ico { width: 18px; text-align: center; color: var(--lateral-sub); }
-.quem { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 8px; border-top: 1px solid var(--lateral-linha); }
-/* Escolha do tema, acima de quem está logado. */
-.tema { margin-top: auto; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 13px; color: var(--lateral-sub); }
-.tema select { flex: 1; min-width: 0; font: inherit; color: var(--lateral-texto); background: var(--lateral-ativo); border: 1px solid var(--lateral-linha); border-radius: 8px; padding: 5px 8px; }
-.tema + .quem { margin-top: 0; }
-.quem img, .avatar { width: 32px; height: 32px; border-radius: 50%; flex: none; object-fit: cover; }
+/* O item aberto: pílula azul clara, com o texto e o ícone na cor primária. */
+.menu a.ativo { background: color-mix(in srgb, var(--primario) 12%, var(--lateral)); color: var(--primario); font-weight: 600; }
+/* Ícones de traço do menu (ICONES_DO_MENU, nav-core.js), no desenho dos ícones da vitrine. */
+svg.ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu svg.ico { color: var(--lateral-sub); }
+.menu a.ativo svg.ico { color: var(--primario); }
+/* A conta no pé da lateral: um botão só (avatar, nome, e-mail e as setas) que abre o menu da conta (#menu-conta). */
+.quem { margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--lateral-ativo); color: var(--lateral-texto); font: inherit; text-align: left; cursor: pointer; }
+.quem:hover { background: color-mix(in srgb, var(--lateral-texto) 7%, var(--lateral-ativo)); }
+.quem:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+.quem .quem-setas { margin-left: auto; width: 16px; height: 16px; color: var(--lateral-sub); }
+.quem img, .mc-topo img, .avatar { width: 32px; height: 32px; border-radius: 50%; flex: none; object-fit: cover; }
 .avatar { background: var(--primario); color: var(--primario-texto); display: grid; place-items: center; font-weight: 700; }
 .avatar.grande { width: 56px; height: 56px; font-size: 22px; }
 .quem-texto { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
 .quem-texto strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quem-texto span { color: var(--lateral-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.btn-sair { margin-left: auto; padding: 6px 10px; font-size: 13px; background: transparent; color: var(--lateral-sub); border-color: var(--lateral-linha); }
 /* min-width 0: sem ele a coluna cresce até a tabela mais larga e a página inteira rola de lado no celular, em vez de a tabela rolar dentro do painel (.tabela-rolagem). */
 .conteudo { padding: 20px 28px 40px; max-width: 1100px; width: 100%; min-width: 0; }
 .cabecalho { display: flex; align-items: baseline; gap: 14px; padding-bottom: 14px; border-bottom: 2px solid var(--primario); margin-bottom: 20px; }
@@ -97,9 +100,6 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--codigo); border: 
 .tabela tr:last-child td { border-bottom: 0; }
 @media (max-width: 760px) {
   .console { grid-template-columns: 1fr; }
-  .lateral { position: static; height: auto; }
-  .menu { flex-direction: row; flex-wrap: wrap; }
-  .conteudo { padding: 16px; }
 }
 .admin { margin-top: 28px; padding-top: 18px; border-top: 1px dashed var(--borda); }
 .admin h2 { display: flex; align-items: center; gap: 8px; }
@@ -339,3 +339,100 @@ pre.diagnostico { contain: inline-size; margin: 0; padding: 8px 10px; border-rad
 .uso-tabela tr.uso-outros td { color: var(--sub); }
 .uso-tabela tr.uso-detalhe-linha > td { padding-top: 0; white-space: normal; }
 .uso-detalhe { width: 100%; font-size: 13px; }
+
+/* Abas de baixo, folha "Mais" e menu da conta (nav-core.js). As abas e a folha "Mais" só existem até 760 px; o menu da
+   conta é o mesmo <dialog> nas duas larguras: folha que sobe no celular, cartão acima do botão da conta no largo. */
+.abas-moveis { display: none; }
+.folha { padding: 0; border: 0; color: var(--texto); background: var(--fundo); }
+.folha::backdrop { background: rgba(0, 0, 0, .45); }
+.folha-corpo { padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); }
+.folha-puxador { width: 36px; height: 5px; border-radius: 3px; background: var(--borda); margin: 0 auto 10px; }
+.folha-topo { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.folha-topo h2 { margin: 0; font-size: 20px; }
+.folha-fechar { margin-left: auto; width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--ghost); color: var(--sub); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.folha-secao h3 { margin: 18px 4px 8px; font-size: 13px; font-weight: 600; color: var(--sub); }
+.folha-secao:first-child h3 { margin-top: 4px; }
+.folha-grupo { background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; overflow: hidden; }
+.folha-linha { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; background: none; color: var(--texto); font: inherit; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+.folha-linha + .folha-linha { border-top: 1px solid var(--borda); }
+.folha-linha:hover { background: var(--ghost); }
+.folha-linha svg.ico { color: var(--sub); }
+.folha-linha[aria-current="page"], .folha-linha[aria-current="page"] svg.ico { color: var(--primario); }
+.folha-rotulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folha-linha .selo { font-size: 11px; }
+.folha-linha .folha-seta { width: 18px; height: 18px; }
+.folha-linha select { margin-left: auto; min-width: 0; max-width: 60%; font: inherit; font-size: 14px; color: var(--texto); background: var(--ghost); border: 1px solid var(--borda); border-radius: 8px; padding: 5px 8px; }
+.folha-linha.perigo, .folha-linha.perigo svg.ico { color: var(--perigo); }
+.mc-topo .quem-texto { font-size: 15px; }
+.mc-topo .quem-texto span { color: var(--sub); }
+.mc-topo img, .mc-topo .avatar { width: 44px; height: 44px; }
+@media (min-width: 761px) {
+  /* O menu da conta no largo: um cartão logo acima do botão da conta, sem escurecer o fundo (Esc e o clique fora fecham). */
+  #menu-conta { position: fixed; inset: auto auto 76px 12px; margin: 0; width: 216px; max-width: calc(100vw - 24px); border: 1px solid var(--borda); border-radius: 14px; background: var(--cartao); box-shadow: 0 12px 32px rgba(0, 0, 0, .18); }
+  #menu-conta::backdrop { background: transparent; }
+  #menu-conta .folha-corpo { padding: 12px 6px 6px; }
+  #menu-conta .folha-puxador, #menu-conta .folha-fechar, #menu-conta .mc-topo .avatar, #menu-conta .mc-topo img { display: none; }
+  #menu-conta .mc-topo { margin: 0 8px; padding-bottom: 10px; border-bottom: 1px solid var(--borda); }
+  #menu-conta .mc-topo .quem-texto { font-size: 13px; }
+  #menu-conta .folha-grupo { border: 0; border-radius: 0; background: none; padding-top: 4px; }
+  #menu-conta .folha-linha { min-height: 40px; padding: 8px; border-top: 0; border-radius: 8px; font-size: 14px; }
+  #menu-conta .folha-linha select { max-width: 110px; font-size: 13px; }
+}
+@media (max-width: 760px) {
+  /* A lateral vira a barra do topo (logo, canal e o avatar); o menu mora nas abas de baixo e na folha "Mais". */
+  .lateral { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 16px 8px; border-right: 0; border-bottom: 1px solid var(--lateral-linha); }
+  .lateral .menu { display: none; }
+  .logo { padding: 0; }
+  .logo .marca { width: 32px; height: 32px; border-radius: 9px; }
+  .logo .canal { margin-left: 2px; padding: 2px 7px; border-radius: 6px; background: var(--lateral-ativo); font-weight: 600; }
+  .logo .canal:empty { display: none; }
+  .quem { margin: 0 0 0 auto; width: auto; padding: 4px; border-radius: 50%; background: none; }
+  .quem .quem-texto, .quem .quem-setas { display: none; }
+  /* O fim do conteúdo não fica embaixo das abas. */
+  .conteudo { padding: 16px 16px calc(84px + env(safe-area-inset-bottom)); }
+  .cabecalho { align-items: center; flex-wrap: wrap; border-bottom: 0; padding-bottom: 0; margin-bottom: 16px; }
+  .cabecalho h1 { font-size: 26px; letter-spacing: -.3px; }
+  .abas-moveis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 6px 0 env(safe-area-inset-bottom); background: var(--lateral); border-top: 1px solid var(--lateral-linha); }
+  .aba-movel { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 52px; padding: 2px 0; border: 0; background: none; color: var(--lateral-sub); font: inherit; font-size: 11px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .aba-movel svg.ico { box-sizing: content-box; width: 22px; height: 22px; padding: 3px 14px; border-radius: 999px; }
+  .aba-movel span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .aba-movel.ativo { color: var(--primario); }
+  .aba-movel.ativo svg.ico { background: color-mix(in srgb, var(--primario) 14%, var(--lateral)); }
+  .folha { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%; max-height: 85dvh; border-radius: 20px 20px 0 0; overflow-y: auto; overscroll-behavior: contain; }
+
+  /* Marketplace compacto: a faixa sem os ícones, a busca com a lupa, os filtros numa linha que rola, "o que a conta
+     tem" com o texto inteiro e os cartões curtos (ícone ao lado do nome, selo à direita, resumo, preço e ›). A ordem muda só
+     aqui, sem mexer no DOM. */
+  #mk-lista { display: flex; flex-direction: column; }
+  #mk-lista > * { order: 4; }
+  #mk-lista > .mk-hero { order: 0; gap: 0; padding: 18px 16px; margin-bottom: 14px; }
+  #mk-lista > .mk-busca { order: 1; }
+  #mk-lista > .mk-filtros { order: 2; }
+  #mk-lista > .mk-tem { order: 3; }
+  .mk-hero-icones { display: none; }
+  .mk-hero-titulo { font-size: 21px; }
+  .mk-hero .sub { font-size: 14px; }
+  #mk-lista .mk-busca input { max-width: none; padding-left: 42px; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a0' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 14px center; background-size: 18px; }
+  .mk-filtros { flex-direction: row; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 12px -16px 0; padding: 2px 16px; }
+  .mk-filtros::-webkit-scrollbar { display: none; }
+  .mk-chips, .mk-seg { flex: none; overflow: visible; }
+  .mk-tem { gap: 10px; padding: 10px 12px; margin: 12px 0 4px; }
+  .mk-tem-ico { width: 24px; height: 24px; border-radius: 8px; font-size: 13px; }
+  .mk-tem > div { min-width: 0; }
+  .mk-tem-rotulo { font-size: 11px; }
+  .mk-secao { margin-top: 22px; }
+  .mk-secao-cabeca h3 { font-size: 16px; }
+  #mk-lista .mk-cartao { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "icone nome selo" "icone tipo selo" "resumo resumo resumo" "exige exige exige" "rodape rodape rodape"; gap: 2px 12px; padding: 14px; border-radius: 16px; }
+  #mk-lista .mk-topo, #mk-lista .mk-corpo { display: contents; }
+  #mk-lista .mk-icone { grid-area: icone; align-self: center; width: 40px; height: 40px; border-radius: 12px; }
+  #mk-lista .mk-icone svg { width: 20px; height: 20px; }
+  #mk-lista .mk-topo > .selo { grid-area: selo; align-self: start; }
+  #mk-lista .mk-cartao h3 { grid-area: nome; align-self: end; font-size: 16px; }
+  #mk-lista .mk-tipo { grid-area: tipo; align-self: start; font-size: 11px; }
+  #mk-lista .mk-resumo { grid-area: resumo; margin-top: 8px; -webkit-line-clamp: 2; }
+  #mk-lista .mk-exige { grid-area: exige; }
+  #mk-lista .mk-beneficios, #mk-lista .mk-cartao .btn-cartao { display: none; }
+  #mk-lista .mk-rodape { grid-area: rodape; flex-wrap: nowrap; margin-top: 10px; padding-top: 10px; }
+  #mk-lista .mk-preco strong { font-size: 17px; }
+  #mk-lista a.mk-cartao .mk-rodape::after { content: "›"; font-size: 24px; line-height: 1; color: var(--sub); }
+}
