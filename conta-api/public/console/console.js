@@ -1,6 +1,6 @@
 import { ABAS_SISTEMA, blocosDoDiagnostico, seloDiagnostico, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
 import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, addonsSemSelo, selosDoPlano, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
-import { filtrarItens } from "./busca-core.js";
+import { SITUACOES, beneficiosDo, buscaComFiltro, categoriaDoItem, categoriasPresentes, comPrevistos, destaquesDa, filtroDaUrl, iconeDo, linhaDaDependencia, montarVitrine, situacaoDoItem } from "./vitrine-core.js";
 import { POR_PAGINA, estadoDoPaginador, fatiaDaPagina, prenderPagina } from "./paginas-core.js";
 import { LEGENDA_DO_USO, PERIODOS_DO_USO, colunasDaCurva, contasDoUso, estadoDoUso, linhasDoUso } from "./uso-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
@@ -1647,7 +1647,13 @@ function pintarExtras(c, voltouDe, so = null) {
 let mkMedido = null;
 /** Navega dentro do console sem recarregar (os cartões e o "voltar" do Marketplace). */
 function irPara(ev, caminho) { ev.preventDefault(); history.pushState(null, "", caminho); if (conta !== null) mostrarConsole(conta); }
-const avatarDe = (item) => el("div", "mk-avatar", item.nome.replace(/^Mais um[a]? /, "").slice(0, 1).toUpperCase());
+/** O ícone de um item (vitrine-core.js, iconeDo): o desenho num quadrado tingido com a cor do item. */
+function iconeDoItem(item, classe = "mk-icone") {
+  const { caminho, cor } = iconeDo(item), caixa = el("div", `${classe} cor-${cor}`), ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", caminho);
+  svg.append(path); caixa.append(svg); return caixa;
+}
 const TIPO_ITEM = { plano: "Plano", app: "App", unidade: "Extra", ferramenta: "Ferramenta" };
 /** O que o cartão de uma ferramenta diz do grupo dela (ferramentas-core.ts no Worker). */
 const ROTULO_GRUPO = { pronta: "Pronta para uso", conectar: "Conectar com um clique" };
@@ -1657,6 +1663,65 @@ function precoDoItem(item, classe) {
   const p = el("p", classe), dp = deParaDoExtra(item);
   if (dp !== null) p.append("De ", el("s", "", dp.de), " por ", el("strong", "", dp.por), " por mês"); else p.append(el("strong", "", reaisCurto(item.centavos)), " por mês");
   return p;
+}
+/** O cartão de um item na vitrine: ícone, selo, nome, tipo, resumo, até 3 benefícios, a dependência e o rodapé. */
+function cartaoDaVitrine(c, x, situacao) {
+  const previsto = x.previsto === true, a = el(previsto ? "div" : "a", `mk-cartao${previsto ? " previsto" : ""}${x.tipo === "plano" ? " largo" : ""}`);
+  const topo = el("div", "mk-topo"), e = previsto ? { texto: "Em breve", tom: "" } : estadoDoItem(c, x, data);
+  if (!previsto) { a.href = `/account/marketplace/${x.slug}`; a.addEventListener("click", (ev) => { ga.evento("select_item", { item_list_id: "marketplace", items: [itemGa(x)] }); irPara(ev, a.getAttribute("href")); }); }
+  topo.append(iconeDoItem(x), selo(e.texto, previsto ? "breve" : e.tom));
+  const corpo = el("div", "mk-corpo");
+  corpo.append(el("p", "mk-tipo", categoriaDoItem(x) === "modulos" ? "Módulo" : tipoDoItem(x)), el("h3", "", x.nome), el("p", "mk-resumo", x.resumo ?? ""));
+  const beneficios = beneficiosDo(x);
+  if (beneficios.length > 0) { const ul = el("ul", "mk-beneficios"); ul.append(...beneficios.map((b) => el("li", "", b))); corpo.append(ul); }
+  const dep = linhaDaDependencia(x);
+  if (dep !== null) corpo.append(el("p", "mk-exige", dep));
+  const rodape = el("div", "mk-rodape");
+  rodape.append(precoDoItem(x, "mk-preco"));
+  // A vitrine não vende: o botão leva à página do item, onde fica o contratar. "Contratar" só no que a conta pode
+  // contratar agora; o que ela tem, ou que pede outra coisa antes, fica com "Ver detalhes"; o previsto não tem botão.
+  if (!previsto) rodape.append(el("span", situacao === "disponivel" && e.chave === "disponivel" ? "btn btn-primary btn-cartao" : "btn btn-cartao", situacao === "disponivel" && e.chave === "disponivel" ? "Contratar" : "Ver detalhes"));
+  a.append(topo, corpo, rodape);
+  return a;
+}
+/**
+ * A vitrine: seções por categoria (Plano, Módulos, Apps, Adicionais, Extras), os chips de categoria e o filtro de
+ * situação, que combinam com a busca (vitrine-core.js). O filtro fica no endereço (?categoria=&situacao=), para mandar
+ * o link; a busca fica no campo entre as repinturas.
+ */
+function pintarVitrine(c) {
+  const itens = comPrevistos(MKT), busca = $("mk-busca"), filtro = filtroDaUrl(location.search);
+  const situacaoDe = (x) => situacaoDoItem(x, x.previsto ? null : estadoDoItem(c, x, data).chave);
+  const v = montarVitrine(itens, { busca: busca.value, ...filtro }, situacaoDe);
+  const mudar = (novo) => { history.replaceState(null, "", `${location.pathname}${buscaComFiltro(location.search, { ...filtro, ...novo })}`); pintarVitrine(c); };
+  if (!busca.dataset.ligada) {
+    busca.dataset.ligada = "1"; busca.addEventListener("input", () => pintarVitrine(c));
+    $("mk-limpar").addEventListener("click", () => { busca.value = ""; history.replaceState(null, "", `${location.pathname}${buscaComFiltro(location.search, { categoria: "todos", situacao: "todos" })}`); pintarVitrine(c); });
+  }
+  // O topo: os ícones dos itens à venda, como uma vitrine em miniatura.
+  $("mk-hero-icones").replaceChildren(...itens.filter((x) => !x.previsto).slice(0, 8).map((x) => iconeDoItem(x, "mk-hero-icone")));
+  const chip = (rotulo, n, ativo, ao) => { const b = el("button", `mk-chip${ativo ? " ativo" : ""}`); b.type = "button"; b.setAttribute("aria-pressed", String(ativo)); b.append(rotulo); if (n !== null) b.append(el("span", "mk-conta", String(n))); b.addEventListener("click", ao); return b; };
+  $("mk-categorias").replaceChildren(
+    chip("Todos", v.todas, filtro.categoria === "todos", () => mudar({ categoria: "todos" })),
+    ...categoriasPresentes(itens).map((k) => chip(k.rotulo, v.contagens[k.chave], filtro.categoria === k.chave, () => mudar({ categoria: k.chave }))),
+  );
+  $("mk-situacoes").replaceChildren(...SITUACOES.map((s) => chip(s.rotulo, null, filtro.situacao === s.chave, () => mudar({ situacao: s.chave }))));
+  $("mk-busca-vazio").hidden = v.total > 0;
+  // "Mais procurados": só na vitrine sem filtro, e só com os módulos em destaque que o ambiente já vende.
+  const semFiltro = busca.value.trim() === "" && filtro.categoria === "todos" && filtro.situacao === "todos", destaques = semFiltro ? destaquesDa(itens) : [];
+  const faixa = $("mk-destaques"); faixa.replaceChildren();
+  if (destaques.length > 0) {
+    const sec = el("section", "mk-secao mk-destaque"), cab = el("div", "mk-secao-cabeca"), grade = el("div", "mk-grade");
+    cab.append(el("h3", "", "Mais procurados"), el("p", "sub", "Os módulos que mais combinam com o agente no dia a dia."));
+    grade.append(...destaques.map((x) => cartaoDaVitrine(c, x, situacaoDe(x)))); sec.append(cab, grade); faixa.append(sec);
+  }
+  $("mk-grade").replaceChildren(...v.secoes.map((s) => {
+    const sec = el("section", "mk-secao"), cab = el("div", "mk-secao-cabeca"), titulo = el("h3", "", s.rotulo), grade = el("div", "mk-grade");
+    titulo.append(el("span", "mk-conta", String(s.itens.length)));
+    cab.append(titulo, el("p", "sub", s.texto));
+    grade.append(...s.itens.map((x) => cartaoDaVitrine(c, x, situacaoDe(x))));
+    sec.append(cab, grade); return sec;
+  }));
 }
 /**
  * A página Marketplace. Sem item no caminho é a vitrine: o que a conta tem e um cartão por item à venda no ambiente,
@@ -1683,22 +1748,12 @@ function pintarMarketplace(c) {
     const nomes = Object.fromEntries(MKT.map((x) => [x.id, x.nome]));
     const tem = semPrazo(l) ? [`Pro ${INFINITO}`, TODOS_ADDONS] : oQueAContaTem(c, nomes);
     $("mk-tem").textContent = tem.length === 0 ? "Ainda nada além da conta gratuita. Comece pelo Pro." : `${tem.join(" · ")}.`;
-    // A busca filtra a vitrine; o que foi digitado fica no campo entre as repinturas (a página é repintada várias vezes).
-    const busca = $("mk-busca"), visiveis = filtrarItens(MKT, busca.value);
-    if (!busca.dataset.ligada) { busca.dataset.ligada = "1"; busca.addEventListener("input", () => pintarMarketplace(c)); }
-    $("mk-busca-vazio").hidden = visiveis.length > 0;
-    $("mk-grade").replaceChildren(...visiveis.map((x) => {
-      const a = el("a", "mk-cartao"), topo = el("div", "mk-topo"), e = estadoDoItem(c, x, data);
-      a.href = `/account/marketplace/${x.slug}`; a.addEventListener("click", (ev) => { ga.evento("select_item", { item_list_id: "marketplace", items: [itemGa(x)] }); irPara(ev, a.getAttribute("href")); });
-      topo.append(avatarDe(x), selo(e.texto, e.tom));
-      a.append(topo, el("h3", "", x.nome), el("p", "mk-tipo", tipoDoItem(x)), el("p", "mk-resumo", x.resumo ?? ""), precoDoItem(x, "mk-preco"));
-      return a;
-    }));
+    pintarVitrine(c);
     return;
   }
   const e = estadoDoItem(c, item, data), ficha = $("mk-ficha"), painel = el("div", "painel"), cabeca = el("div", "mk-cabeca"), voltar = el("a", "mk-voltar", "← Marketplace");
   voltar.href = "/account/marketplace"; voltar.addEventListener("click", (ev) => irPara(ev, "/account/marketplace"));
-  cabeca.append(avatarDe(item), el("h2", "", item.nome), selo(e.texto, e.tom));
+  cabeca.append(iconeDoItem(item), el("h2", "", item.nome), selo(e.texto, e.tom));
   painel.append(cabeca, el("p", "", item.resumo ?? ""), precoDoItem(item, "oferta"));
   if (item.descricao) painel.append(el("h3", "", "Como funciona"), el("p", "", item.descricao));
   if (item.exemplo) painel.append(el("h3", "", "O que dá para pedir"), el("p", "", `Por exemplo: “${item.exemplo}”`));
