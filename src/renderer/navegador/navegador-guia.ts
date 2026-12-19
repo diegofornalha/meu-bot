@@ -5,7 +5,7 @@
 import { el } from "../lib/dom.js";
 import { esperaOuFalha, SEM_RESPOSTA } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { CAMINHO_NAVEGADOR_DO_AGENTE, acessoModulos, navegadorAccess, planoLiberaPro, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
+import { CAMINHO_NAVEGADOR_DO_AGENTE, acessoModulos, navegadorAccess, proEmVigor, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
 import { ADDON_NAVEGADOR } from "../../shared/sem-paginas.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { hostLabel } from "../lib/probe-text.js";
@@ -57,7 +57,7 @@ export function renderNavPro(container: HTMLElement): void {
   const a = navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
   if (a === "ok") {
     // Liberado pelo adicional (sem o Pro): diz isso, não "plano Pro".
-    const peloAdicional = acessoModulos(ctx.license, ctx.windowHost, ADDON_NAVEGADOR) === "ok" && !(ctx.license !== null && planoLiberaPro(ctx.license.license.plan));
+    const peloAdicional = acessoModulos(ctx.license, ctx.windowHost, ADDON_NAVEGADOR) === "ok" && !proEmVigor(ctx.license?.license);
     box.append(el("p", "audio-ok", peloAdicional ? `✓ Navegador do agente ativo em ${hostLabel(ctx.windowHost)}` : ctx.caps.planoExigido === "free" ? `✓ plano Pro ativo em ${hostLabel(ctx.windowHost)}` : `✓ assinatura do ${ctx.caps.produto} ativa em ${hostLabel(ctx.windowHost)}`));
     container.append(box); return;
   }

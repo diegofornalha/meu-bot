@@ -38,7 +38,7 @@ import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
-import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
+import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
@@ -2505,7 +2505,7 @@ void (async () => {
     const suportePage = mountSuportePage({
       addons: () => caps.addons,
       who: { host: windowHost, person: info.person, machine: info.machine }, panelsEl, definePage, openPage, armConfirm, fmtPhone, api: window.meuBot, cache: { read: cacheRead, write: cacheWrite },
-      onPlan: (plan) => setPlanBadge(plan !== null && planoLiberaPro(plan)),
+      onPlan: (l) => setPlanBadge(proEmVigor(l)),
       onWhatsapp: (st) => {
         if (st === null) { if (waTimer !== null) { clearTimeout(waTimer); waTimer = null; } waStatus = null; }
         else { waStatus = comPareamento(st); if (waTimer === null) void refreshWhatsapp(); }

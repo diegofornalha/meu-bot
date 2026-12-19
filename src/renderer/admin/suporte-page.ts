@@ -6,7 +6,7 @@
  * por `onWhatsapp`, o estado do WhatsApp que a saúde traz (é ele quem pinta a lateral).
  */
 import { mountBackupCard } from "./backup-card.js";
-import type { AdminAction, AdminHealth, MeuBotApi, WhatsappStatus, PlanName } from "../../shared/ipc";
+import type { AdminAction, AdminHealth, License, MeuBotApi, WhatsappStatus, PlanName } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
@@ -31,8 +31,8 @@ export interface SuportePageDeps {
   api: Pick<MeuBotApi, "adminHealth" | "adminLogs" | "adminAberturasZerar" | "adminMaquinaAtribuir" | "adminAction" | "setLicense" | "approveDevice" | "removeDevice" | "adminProdutos" | "adminBackupListar" | "adminBackupCriar" | "adminBackupConferir" | "adminBackupRestaurar" | "adminBackupWhatsapp" | "on">;
   /** A saúde trouxe o WhatsApp da máquina (null = ela não compartilha ou não tem): o renderer atualiza a lateral. */
   onWhatsapp(status: WhatsappStatus | null): void;
-  /** O plano da conta (do card de licença): o renderer pinta o selo "PRO" no canto superior. */
-  onPlan(plan: PlanName | null): void;
+  /** A licença da conta (do card de licença): o renderer pinta o selo "PRO" no canto superior, só com o Pro em vigor. */
+  onPlan(licenca: License | null): void;
   /** Cache desta janela (lib/cache.ts, por máquina): a saúde da última vez aparece na hora, com "há X min". */
   cache: { read<T>(name: string): Cached<T> | null; write(name: string, value: unknown): void };
 }
@@ -49,7 +49,7 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
   const state: State = { mvps: [], health: null, healthAt: null, healthErr: null, logs: null, busy: null, msg: null, licBusy: false, licMsg: null, usoBusy: false, usoErr: null, contaErro: null, atribBusy: false, atribMsg: null, desligado: false };
   // A saúde da última vez aparece na hora (com a idade); a consulta real troca por baixo.
   const cachedHealth = deps.cache.read<AdminHealth>("health");
-  if (cachedHealth !== null) { state.health = cachedHealth.value; state.healthAt = cachedHealth.at; deps.onWhatsapp(cachedHealth.value.whatsapp); deps.onPlan(cachedHealth.value.license?.license.plan ?? null); }
+  if (cachedHealth !== null) { state.health = cachedHealth.value; state.healthAt = cachedHealth.at; deps.onWhatsapp(cachedHealth.value.whatsapp); deps.onPlan(cachedHealth.value.license?.license ?? null); }
   let page: PageTab | null = null;
   /** Registros recolhidos por padrão: só lê o journal da máquina quando a pessoa abre. */
   let logsOpen = false;
@@ -65,7 +65,7 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
       state.contaErro = null;
       if (state.health.conta?.estado === "sem-resposta" && antes?.estado === "ok") { state.contaErro = state.health.conta.motivo; state.health.conta = antes; } state.healthAt = Date.now(); deps.cache.write("health", state.health);
       deps.onWhatsapp(state.health.whatsapp);
-      deps.onPlan(state.health.license?.license.plan ?? null);
+      deps.onPlan(state.health.license?.license ?? null);
     } catch (err) { state.healthErr = ipcErrorText(err); }
     finally { state.busy = null; render(); }
   }

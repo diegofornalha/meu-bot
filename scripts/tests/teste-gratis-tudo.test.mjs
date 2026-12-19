@@ -51,3 +51,19 @@ test("main: os anexos e a fila leem o teste da licença da conta", () => {
   assert.match(ler("src/main/conversa/anexos.ts"), /testeOk\(l\.license\)/);
   assert.match(ler("src/main/conversa/fila.ts"), /testeOk\(lic\.license\)/);
 });
+
+test("selo PRO do topo: só com o Pro em vigor (o teste vencido continua plan pro + trialing)", async () => {
+  const { proEmVigor } = await import("../../dist/renderer/lib/pro.js");
+  assert.equal(proEmVigor(lic({}), HOJE), true, "teste em vigor: aceso");
+  assert.equal(proEmVigor(lic({ expiresAt: ONTEM, trialEnd: ONTEM }), HOJE), false, "teste vencido: apagado");
+  assert.equal(proEmVigor(lic({ expiresAt: null, trialEnd: ONTEM }), HOJE), false, "teste vencido só pelo trialEnd: apagado");
+  assert.equal(proEmVigor(lic({ status: "active", expiresAt: "2027-01-19T00:00:00Z", trialEnd: ONTEM }), HOJE), true, "Pro ativo (trialEnd antigo não conta): aceso");
+  assert.equal(proEmVigor(lic({ status: "active", expiresAt: null }), HOJE), true, "Pro sem prazo (super admin): aceso");
+  assert.equal(proEmVigor(lic({ status: "active", expiresAt: ONTEM }), HOJE), false, "Pro vencido: apagado");
+  assert.equal(proEmVigor(lic({ plan: "free", status: "free", expiresAt: null, trialEnd: null }), HOJE), false, "Free");
+  assert.equal(proEmVigor(null, HOJE), false);
+  assert.equal(proEmVigor(undefined, HOJE), false);
+  // Quem pinta o selo usa a regra do prazo, não só o plano.
+  assert.match(ler("src/renderer/licenca/licenca.ts"), /setPlanBadge\(proEmVigor\(license\?\.license\)\)/);
+  assert.match(ler("src/renderer/renderer.ts"), /onPlan: \(l\) => setPlanBadge\(proEmVigor\(l\)\)/);
+});
