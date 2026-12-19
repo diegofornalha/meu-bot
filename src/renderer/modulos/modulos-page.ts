@@ -1,8 +1,8 @@
 /**
  * Página "Módulos": o produto fixo do app (caps.modulos, como no meu-bot-diego-staging) e os add-ons com módulos na
  * licença da máquina. As vistas:
- * - a lista: o bloco "Já incluído" (o que é do próprio meu-bot, hoje o CRM: um cartão com instalar, abrir e configurar,
- *   que não é um módulo) e um bloco por produto, com de onde os módulos vieram (o repositório dele, baixado com git) e um cartão por módulo;
+ * - a lista: o bloco "Já incluído" (o que é do próprio meu-bot: o CRM, um cartão com instalar, abrir e configurar, que
+ *   não é um módulo, e o "Jogo da cobrinha", que a pessoa liga e desliga ali) e um bloco por produto, com de onde os módulos vieram (o repositório dele, baixado com git) e um cartão por módulo;
  * - "Meus módulos": importar pelo link do repositório de um módulo (de qualquer dono: o fork de alguém vale igual), com
  *   a prévia antes de instalar, e os importados com Atualizar e Remover;
  * - a faixa "Para quem cria" no alto da lista e o guia "Como criar um módulo" que ela abre (modulos-vitrine.ts);
@@ -20,6 +20,7 @@ import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
+import { COBRINHA, cartaoCobrinha } from "./modulos-cobrinha.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
@@ -50,6 +51,12 @@ export interface ModulosPageDeps {
    * módulos dele (quem monta passa `crm: null`, sem o "Já incluído"). null = todos os produtos da máquina.
    */
   soDoProduto: string | null;
+  /**
+   * O módulo "Jogo da cobrinha" do bloco "Já incluído" (modulos-cobrinha.ts): a escolha é do app, gravada pelo renderer.
+   * `tutorial` abre o guia que mostra como pôr e tirar (null = este app não mostra esse tutorial). null = app de página
+   * única, que não tem tela sem abas.
+   */
+  cobrinha: { ligada(): boolean; mudar(ligar: boolean): Promise<void>; tutorial: (() => void) | null } | null;
   /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
   maquinaCompartilhada: boolean;
 }
@@ -434,14 +441,45 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     return c;
   }
 
+  /* ---------- o módulo "Jogo da cobrinha" (Já incluído): ligar e desligar gravam a escolha do app ---------- */
+  let cobrinhaOcupada = false;
+  let cobrinhaErro: string | null = null;
+  async function mudarCobrinha(cb: NonNullable<ModulosPageDeps["cobrinha"]>, ligar: boolean): Promise<void> {
+    if (cobrinhaOcupada) return;
+    cobrinhaOcupada = true; cobrinhaErro = null; render();
+    try { await cb.mudar(ligar); } catch (e) { cobrinhaErro = `Não deu para gravar a escolha: ${ipcErrorText(e)}`; }
+    cobrinhaOcupada = false; render();
+  }
+  function cartaoDaCobrinha(cb: NonNullable<ModulosPageDeps["cobrinha"]>): HTMLElement {
+    const v = cartaoCobrinha(cb.ligada());
+    const c = el("div", "modulo-cartao modulo-cartao-fixo");
+    const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "J"), el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
+    c.append(topo, el("strong", "", COBRINHA.rotulo), el("span", "hint", COBRINHA.categoria), el("p", "hint modulo-cartao-desc", COBRINHA.descricao), el("span", "", v.linha));
+    if (cobrinhaErro !== null) c.append(el("p", "hint bad-hint", cobrinhaErro));
+    const a = el("div", "admin-actions");
+    a.append(btn(v.acao.rotulo, v.acao.ligar ? "btn-primary" : "btn-ghost", () => { void mudarCobrinha(cb, v.acao.ligar); }, cobrinhaOcupada));
+    const tutorial = cb.tutorial;
+    if (tutorial !== null) a.append(btn("Como funciona", "btn-ghost", tutorial));
+    c.append(a);
+    return c;
+  }
+
   /**
-   * "Já incluído": o que é do próprio meu-bot e não de um produto de módulos. Hoje só o CRM. O cartão não abre ficha:
-   * mostra a situação na máquina e leva a instalar, ao Gmail e ao guia do CRM.
+   * "Já incluído": o que é do próprio meu-bot e não de um produto de módulos: o CRM e o jogo da cobrinha. Os cartões
+   * não abrem ficha: o do CRM mostra a situação na máquina e leva a instalar, ao Gmail e ao guia do CRM; o da cobrinha
+   * liga e desliga o jogo da tela sem abas.
    */
-  function blocoIncluido(crm: NonNullable<ModulosPageDeps["crm"]>): HTMLElement {
-    const v = cartaoCrm(crm.estado());
+  function blocoIncluido(): HTMLElement {
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Já incluído"), el("p", "hint modulos-origem", "Vem com o meu-bot: sem licença à parte e sem repositório para baixar."));
+    const grade = el("div", "modulo-cartoes");
+    if (deps.crm !== null) grade.append(cartaoDoCrm(deps.crm));
+    if (deps.cobrinha !== null) grade.append(cartaoDaCobrinha(deps.cobrinha));
+    box.append(grade);
+    return box;
+  }
+  function cartaoDoCrm(crm: NonNullable<ModulosPageDeps["crm"]>): HTMLElement {
+    const v = cartaoCrm(crm.estado());
     const c = el("div", "modulo-cartao modulo-cartao-fixo");
     const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "C"));
     if (v.selo !== null) topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
@@ -458,9 +496,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       }
       c.append(a);
     }
-    const grade = el("div", "modulo-cartoes"); grade.append(c);
-    box.append(grade);
-    return box;
+    return c;
   }
 
   /* ---------- Visão geral ---------- */
@@ -702,7 +738,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // Sem produto de módulos nesta máquina: só o que já vem no meu-bot, sem "Atualizar módulos" e sem lista para ler.
     if (!temProdutos) {
       faixa();
-      if (deps.crm !== null) panel.append(blocoIncluido(deps.crm));
+      if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
       if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
       if (listas === null && lendo) panel.append(carregando("Lendo os módulos da máquina…"));
       meus(listas?.find((x) => x.produto === IMPORTADOS));
@@ -711,7 +747,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (baixando) panel.append(carregando("Conferindo os repositórios dos módulos…"));
     if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
     faixa();
-    if (deps.crm !== null) panel.append(blocoIncluido(deps.crm));
+    if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
     if (listas === null) { if (lendo) panel.append(carregando("Lendo os módulos da máquina…")); return; }
     // O SSH é um só para todos os produtos: o erro da máquina aparece uma vez, em cima.
     const erroMaquina = listas.find((x) => x.erroMaquina !== null)?.erroMaquina ?? null;

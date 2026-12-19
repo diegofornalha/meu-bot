@@ -36,15 +36,30 @@ export function cartao(titulo: string, acoes: readonly HTMLElement[] = []): { ra
 
 /**
  * Cartão que abre e fecha (os Registros): a seta gira, o título e os extras ficam no topo e o conteúdo entra em
- * `corpo`. Quem usa ouve o `toggle` de `raiz`.
+ * `corpo`. Quem usa ouve o `toggle` de `raiz`, ou passa `aoMudar` quando a tela é remontada com frequência (o guia dos
+ * tutoriais repinta a cada leitura da máquina) e precisa guardar o aberto/fechado fora do nó: `aoMudar` roda no próprio
+ * clique, antes de qualquer repintura. O `toggle` chega depois e, numa tela remontada no mesmo instante, chegava de um
+ * nó que já tinha saído da página: o cartão que a pessoa acabou de fechar reabria.
  */
-export function cartaoRecolhido(titulo: string, aberto: boolean, extras: readonly HTMLElement[] = []): { raiz: HTMLDetailsElement; corpo: HTMLElement } {
+export function cartaoRecolhido(titulo: string, aberto: boolean, extras: readonly HTMLElement[] = [], aoMudar?: (aberto: boolean) => void): { raiz: HTMLDetailsElement; corpo: HTMLElement } {
   const raiz = el("details", "adm-cartao adm-recolhido"); raiz.open = aberto;
   const topo = el("summary", "adm-cartao-topo");
   topo.append(icone("chevron-right", 14), el("strong", "", titulo), ...extras);
   const corpo = el("div", "adm-recolhido-corpo");
   raiz.append(topo, corpo);
+  if (aoMudar !== undefined) ouvirRecolhido(raiz, topo, aoMudar);
   return { raiz, corpo };
+}
+/** O que `ouvirRecolhido` precisa do `<details>` e do `<summary>`: só o estado e os eventos (o teste passa objetos simples). */
+interface NoRecolhido { open: boolean; isConnected: boolean; addEventListener(tipo: string, ouvinte: (ev: Event) => void): void }
+/**
+ * Avisa `aoMudar` do aberto/fechado de um cartão recolhido. No clique do título (o Enter e o espaço viram clique) o
+ * estado ainda não trocou, então o que vale é o contrário do de agora. O `toggle` cobre o que abre por outro caminho
+ * (a busca da página abre o que casa) e só vale de um nó que ainda está na tela.
+ */
+export function ouvirRecolhido(raiz: NoRecolhido, topo: Pick<NoRecolhido, "addEventListener">, aoMudar: (aberto: boolean) => void): void {
+  topo.addEventListener("click", (ev) => { if (!ev.defaultPrevented) aoMudar(!raiz.open); });
+  raiz.addEventListener("toggle", () => { if (raiz.isConnected) aoMudar(raiz.open); });
 }
 
 /** Uma parte de um cartão com o seu rótulo em caixa alta; a segunda em diante ganha a linha que a separa da anterior. */
