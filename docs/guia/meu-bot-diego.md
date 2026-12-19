@@ -215,3 +215,13 @@ Lista em cartões (inicial, nome, categoria, situação) e, ao abrir um, a ficha
 conexão**; **O que dá para pedir**; abas **Visão geral** (configurar e ligar, a conexão e o guia em resumo),
 **Ferramentas** (do último teste), **Guia** e **Primeiros passos** (concluídos pelo estado ou à mão, por máquina); e a
 coluna **Detalhes** (situação, categoria, versão, acesso, onde roda, identificador e origem).
+
+Desde 19 dez 2026 (desenho do dono) a lista é uma vitrine: o topo com "Atualizar módulos" e "Ver o Marketplace" ao
+lado do título, a faixa **Para quem cria** (o convite, os três passos e o × que a fecha neste app, guardado em
+`localStorage`), cada produto e "Meus módulos" num cartão, o repositório e o commit em destaque na linha de origem, e o
+guia **Como criar um módulo**, uma vista no mesmo painel. As peças são `src/renderer/modulos/modulos-vitrine.ts`; os
+textos e as regras, `modulos-vitrine-core.ts` (o teste confere que o `modulos.json` de exemplo do guia passa no
+`moduloDoRepo`). A faixa só promete o que o app faz: publicar no Marketplace e vender suporte (fase 3 de
+`docs/planos/marketplace-skills.md`) aparece como "em breve", sem ação. As colunas abrem pela largura do **painel**
+(`@container modulos`), não da janela: uma coluna até 620 px, os três passos lado a lado a partir de 700 px e a arte
+da faixa a partir de 860 px.
