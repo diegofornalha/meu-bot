@@ -101,8 +101,14 @@ admin** (o super admin recebe o catálogo inteiro).
   Compartilhado continua com `"navegador"` em `semPaginas`; a cada licença lida, `paginasDaLicenca` (`renderer.ts`)
   tira a página do `semPaginas` da janela quando o add-on está liberado (`semPaginasComAddons`), e a linha volta à
   lateral. O controle externo e o `pagina_abrir` (main) ainda seguem só a ficha.
-- **Site:** ficha `navegador-do-agente` no Marketplace e o produto em `ABACATEPAY_ADDONS` dos dois ambientes
-  (`centavos: 9700`). Não é `ADICIONAIS`: compra-se sem nenhum outro add-on.
+- **Site:** ficha `navegador-do-agente` no Marketplace e o produto em `ABACATEPAY_ADDONS` **só do staging**
+  (`prod_LPpR3DYPwE1FSqsMDjHTBxF0`, `centavos: 9700`; exceção em `TEMPORARIAS_DO_REPO` até 31 jan 2027). A produção
+  (`prod_XaWHjLg6GBs2GcJdggHQBGLZ`) vai numa PR à parte, depois da compra de teste e das máquinas no backend 1.18.26.
+  Não é `ADICIONAIS`: compra-se sem nenhum outro add-on. Fica também em `ADDONS_SO_CORTESIA`: o super admin sempre o
+  tem, mesmo com o catálogo do ambiente vazio.
+- **Este Mac:** a licença é a da conta; o adicional vale lá também (`acessoModulos` no main e na janela).
+- **Oferta:** o bloqueio do Navegador vende o Navegador do agente (ou o Pro) e o "Assinar pelo site" abre a página dele
+  no Marketplace (`CAMINHO_NAVEGADOR_DO_AGENTE`).
 - **Módulo do Compartilhado:** o `regras.md` do Claude Code deixa de mandar ignorar o navegador, e o módulo
   `navegador` (repositório meu-bot-compartilhado) dá as regras a quem tem o add-on e testa a máquina.
 

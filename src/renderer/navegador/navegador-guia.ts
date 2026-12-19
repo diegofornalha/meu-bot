@@ -5,7 +5,8 @@
 import { el } from "../lib/dom.js";
 import { esperaOuFalha, SEM_RESPOSTA } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { navegadorAccess, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
+import { CAMINHO_NAVEGADOR_DO_AGENTE, acessoModulos, navegadorAccess, planoLiberaPro, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
+import { ADDON_NAVEGADOR } from "../../shared/sem-paginas.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { ctx, ehRemoto } from "../app/ctx.js";
@@ -54,11 +55,16 @@ export function renderNavInstall(container: HTMLElement): void {
 export function renderNavPro(container: HTMLElement): void {
   const box = el("div", "audio-controls");
   const a = navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
-  if (a === "ok") { box.append(el("p", "audio-ok", ctx.caps.planoExigido === "free" ? `✓ plano Pro ativo em ${hostLabel(ctx.windowHost)}` : `✓ assinatura do ${ctx.caps.produto} ativa em ${hostLabel(ctx.windowHost)}`)); container.append(box); return; }
+  if (a === "ok") {
+    // Liberado pelo adicional (sem o Pro): diz isso, não "plano Pro".
+    const peloAdicional = acessoModulos(ctx.license, ctx.windowHost, ADDON_NAVEGADOR) === "ok" && !(ctx.license !== null && planoLiberaPro(ctx.license.license.plan));
+    box.append(el("p", "audio-ok", peloAdicional ? `✓ Navegador do agente ativo em ${hostLabel(ctx.windowHost)}` : ctx.caps.planoExigido === "free" ? `✓ plano Pro ativo em ${hostLabel(ctx.windowHost)}` : `✓ assinatura do ${ctx.caps.produto} ativa em ${hostLabel(ctx.windowHost)}`));
+    container.append(box); return;
+  }
   const t = proBlockText(a, ctx.license, "navegador", ctx.caps.produto);
   box.append(el("p", "hint", t.text));
   const pg = pagamentoDoBloqueio(a, ctx.license);
-  if (pg !== null) box.append(blocoPagamento(pg));
+  if (pg !== null) box.append(blocoPagamento(pg, ctx.caps.planoExigido === "free" ? CAMINHO_NAVEGADOR_DO_AGENTE : undefined));
   const row = el("div", "audio-row");
   if (t.askAdmin) {
     const b = el("button", "btn btn-primary btn-small", ctx.navAskedPro ? "Pedido enviado ao admin ✓" : a === "assinatura" ? "Avisar o admin" : "Pedir o Pro ao admin"); b.type = "button"; b.disabled = ctx.navAskedPro;

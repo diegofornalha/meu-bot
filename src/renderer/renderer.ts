@@ -38,7 +38,7 @@ import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
-import { acessoAddon, browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
+import { acessoModulos, navegadorAccess, browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
@@ -92,7 +92,7 @@ import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, ins
 import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge } from "./licenca/licenca.js";
 import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
 import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
-import { comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
+import { ADDON_NAVEGADOR, comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
@@ -2267,17 +2267,20 @@ function abrirModulos(): boolean {
   return pageActive?.id === "modulos";
 }
 /** Botão "Módulos" da lateral. A etiqueta "Custom" é dos produtos sob medida: quem só tem o CRM (do Pro) não a vê. */
+/** O `semPaginas` da ficha, como veio (caps.semPaginas passa a ser o que vale com a licença lida: paginasDaLicenca). */
+let semPaginasDaFicha: readonly string[] = [];
 /**
- * Página que a ficha tirou (caps.semPaginas) e que a licença da máquina devolve (o Navegador, com o adicional
- * Navegador do agente): sai do semPaginas desta janela e a linha volta à lateral. Só devolve: a licença que deixar de
- * ter o add-on deixa a página no bloqueio de assinatura, como o Pro vencido. Chamado a cada licença lida.
+ * Página que a ficha tirou (semPaginasDaFicha) e que o acesso devolve: o Navegador volta com o mesmo acesso que abre a
+ * aba (navegadorAccess: o Pro ou o adicional Navegador do agente) e sai de novo quando ele cai. Recalculado da ficha a
+ * cada licença lida; a linha da lateral acompanha.
  */
 function paginasDaLicenca(): void {
-  const ficam = semPaginasComAddons(caps.semPaginas, (nome) => acessoAddon(license, windowHost, nome) === "ok");
-  if (ficam.length === caps.semPaginas.length) return;
-  const voltam = caps.semPaginas.filter((p) => !ficam.includes(p));
+  const temAcesso = (addon: string): boolean => (addon === ADDON_NAVEGADOR ? navegadorAccess(license, windowHost, caps.planoExigido, caps.produto) : acessoModulos(license, windowHost, addon)) === "ok";
+  const ficam = semPaginasComAddons(semPaginasDaFicha, temAcesso);
+  if (ficam.length === caps.semPaginas.length && ficam.every((p) => caps.semPaginas.includes(p))) return;
   caps = { ...caps, semPaginas: ficam };
-  for (const linha of linhasEscondidas(voltam)) document.getElementById(linha)?.removeAttribute("data-sem-pagina");
+  const escondidas = new Set(linhasEscondidas(ficam));
+  for (const linha of linhasEscondidas(semPaginasDaFicha)) document.getElementById(linha)?.toggleAttribute("data-sem-pagina", escondidas.has(linha));
 }
 function paintModulosLine(): void {
   if (modulosPage === null) return;
@@ -2347,6 +2350,7 @@ void (async () => {
   if (info === null) throw new Error("janela sem máquina registrada");
   windowHost = info.host;
   caps = info.caps;
+  semPaginasDaFicha = caps.semPaginas;
   // App de página única: o CSS tira a lateral, as abas de conversa, o compositor e a paleta (style.css, body.pagina-unica).
   document.body.classList.toggle("pagina-unica", caps.paginaUnica !== null);
   // Lateral nova (19 dez 2026): vale no meu-bot e nos derivados. O admin e o app de página única ficam com a de antes:

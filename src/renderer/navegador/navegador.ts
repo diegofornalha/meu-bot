@@ -3,7 +3,7 @@ import { el, byId as $ } from "../lib/dom.js";
 import { favLabel, favOf, favTitleFor } from "../lib/favoritos.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { PageTab } from "../lib/pages-types.js";
-import { type ProAccess, proBlockText, tabLabel, displayUrl, navegadorAccess, pagamentoDoBloqueio } from "../lib/pro.js";
+import { type ProAccess, CAMINHO_NAVEGADOR_DO_AGENTE, proBlockText, tabLabel, displayUrl, navegadorAccess, pagamentoDoBloqueio } from "../lib/pro.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { aoMudarConta, contaAtual, contaEntrou } from "../conta/conta.js";
 import { hostLabel } from "../lib/probe-text.js";
@@ -474,9 +474,9 @@ export function paintNav(): void {
   if (blocked) {
     const a = navAccess === null || navAccess === "ok" ? "unknown" : navAccess;
     const t = proBlockText(a, ctx.license, "navegador", ctx.caps.produto);
-    e.block.replaceChildren(...(ctx.caps.planoExigido === "free" ? [el("span", "nav-pro-badge", "módulo Pro")] : []), el("h2", "", t.title), el("p", "", t.text));
+    e.block.replaceChildren(...(ctx.caps.planoExigido === "free" ? [el("span", "nav-pro-badge", "Navegador do agente ou Pro")] : []), el("h2", "", t.title), el("p", "", t.text));
     const pg = pagamentoDoBloqueio(a, ctx.license);
-    if (pg !== null) e.block.append(blocoPagamento(pg));
+    if (pg !== null) e.block.append(blocoPagamento(pg, ctx.caps.planoExigido === "free" ? CAMINHO_NAVEGADOR_DO_AGENTE : undefined));
     const row = el("div", "actions");
     // Sem conta meu-bot neste Mac: "Entrar" primeiro (a conta é o caminho para o plano: é nela que a assinatura fica).
     if (a !== "unknown" && contaAtual() !== null && !contaEntrou()) {

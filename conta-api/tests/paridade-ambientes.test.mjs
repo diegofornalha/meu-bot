@@ -30,7 +30,9 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  * mensagem diz o que decidir. `addon` = item que existe só no ambiente `so` (do catálogo `catalogo`; sem ele, o dos
  * add-ons); `chave` = var preenchida só no ambiente `so` (no outro, vazia). Cada uma só vale na forma descrita: outra diferença na mesma chave reprova.
  */
-const TEMPORARIAS_DO_REPO = [];
+const TEMPORARIAS_DO_REPO = [
+  { addon: "meu-bot-navegador", so: "staging", ate: "2027-01-31", motivo: "Navegador do agente à venda só no staging até a compra de teste (docs/MARKETPLACE.md)", decidir: "com a compra de teste feita e as máquinas no backend 1.18.26, ponha prod_XaWHjLg6GBs2GcJdggHQBGLZ em [vars] e tire esta linha, ou renove a validade com o motivo" },
+];
 
 const OUTRO = { staging: "producao", producao: "staging" };
 const vencida = (t, hoje) => hoje > t.ate;

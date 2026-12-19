@@ -5,7 +5,7 @@
  * por variante: só por caps().planoExigido e caps().produto.
  */
 import { lerLicenca, lerLicencaDaMaquina } from "./licenca-maquina";
-import { acessoAddon, acessoProduto, crmProprioOk, portaoDoAddonFechado, proOk } from "./licenca";
+import { acessoAddon, acessoModulos, acessoProduto, crmProprioOk, portaoDoAddonFechado, proOk } from "./licenca";
 import { temPortaoDoAddon } from "../app/variant-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
@@ -32,7 +32,8 @@ export async function assertAcesso(host: string): Promise<void> {
  * (licenca.js › navegadorOk).
  */
 export async function assertNavegador(host: string): Promise<void> {
-  if (isValidHost(host) && acessoAddon(await lerLicenca(host), host, ADDON_NAVEGADOR) === "ok") return;
+  // acessoModulos, e não acessoAddon: em Este Mac a licença é a da conta, onde o adicional também vale.
+  if (isValidHost(host) && acessoModulos(await lerLicenca(host), host, ADDON_NAVEGADOR) === "ok") return;
   await assertAcesso(host);
 }
 

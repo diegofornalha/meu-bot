@@ -32,7 +32,8 @@ export const relerPlano = (): Promise<void> => contexto?.aoLiberar() ?? Promise.
 let avisouPagamento = false;
 const DEVICES = "/account/devices";
 
-export function blocoPagamento(p: Pagamento): HTMLElement {
+/** `rota`: a página do console onde se assina o que falta (o plano, ou um item do Marketplace como o Navegador do agente). */
+export function blocoPagamento(p: Pagamento, rota: string = CAMINHO_ASSINATURA): HTMLElement {
   const box = el("div", "plano-pagamento");
   const row = el("div", "actions");
   const nota = el("p", "hint"); nota.hidden = true;
@@ -43,7 +44,7 @@ export function blocoPagamento(p: Pagamento): HTMLElement {
     row.append(b);
     return b;
   };
-  if (p.padrao === true) pintarPadrao(p, box, row, botao, dizer);
+  if (p.padrao === true) pintarPadrao(p, box, row, botao, dizer, rota);
   else pintarDoAdmin(p, box, botao, dizer);
   box.append(row, nota);
   return box;
@@ -93,7 +94,7 @@ async function usarDaConta(b: HTMLButtonElement, row: HTMLElement, dizer: (t: st
 }
 
 /** O caminho padrão: a própria pessoa assina pelo site e aplica o plano da conta, sem o admin. */
-function pintarPadrao(p: Pagamento, box: HTMLElement, row: HTMLElement, botao: Botao, dizer: (t: string) => void): void {
+function pintarPadrao(p: Pagamento, box: HTMLElement, row: HTMLElement, botao: Botao, dizer: (t: string) => void, rota: string): void {
   const c = contexto?.conta() ?? null;
   const pro = c?.conta !== null && c?.conta !== undefined && planoLiberaPro(c.conta.licenca.plan);
   if (caminho() === "usar-da-conta") {
@@ -105,7 +106,7 @@ function pintarPadrao(p: Pagamento, box: HTMLElement, row: HTMLElement, botao: B
   }
   box.append(el("strong", "", "Como assinar"));
   if (p.instrucoes !== "") box.append(el("p", "plano-pagamento-texto", p.instrucoes));
-  botao("Assinar pelo site", "btn-primary", () => abrirConsole(CAMINHO_ASSINATURA));
+  botao("Assinar pelo site", "btn-primary", () => abrirConsole(rota));
   if (contexto === null) return;
   const ctx = contexto;
   botao("Já assinei", "btn-ghost", (b) => {

@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { ADDON_NAVEGADOR, PAGINAS_DO_ADDON, semPaginasComAddons, paginaDoApp } from "../../dist/shared/sem-paginas.js";
-import { navegadorAccess, browserAccess } from "../../dist/renderer/lib/pro.js";
+import { navegadorAccess, browserAccess, acessoModulos, proBlockText, CAMINHO_NAVEGADOR_DO_AGENTE } from "../../dist/renderer/lib/pro.js";
+const fe = createRequire(import.meta.url)("../../dist/main/licenca/licenca.js");
 
 const req = createRequire(import.meta.url);
 const be = req("../../backend-colima/licenca.js");
@@ -64,4 +65,40 @@ test("as travas do Navegador usam a regra do adicional; as dos outros módulos P
   // A janela devolve a página a cada licença lida.
   assert.match(fonte("src/renderer/licenca/licenca.ts"), /ctx\.paginasDaLicenca\(\);\n  ctx\.paintModulosLine\(\);/);
   for (const f of ["src/renderer/navegador/navegador.ts", "src/renderer/app/paginas.ts", "src/renderer/navegador/navegador-guia.ts"]) assert.doesNotMatch(fonte(f), /browserAccess\(/, `${f}: o Navegador segue navegadorAccess`);
+});
+
+test("Este Mac: a licença é a da conta, e o adicional vale lá como numa máquina", () => {
+  const so = lic({ produtos: [ADDON_NAVEGADOR] });
+  assert.equal(navegadorAccess(so, "local"), "ok");
+  assert.equal(acessoModulos(so, "local", ADDON_NAVEGADOR), "ok");
+  assert.equal(acessoModulos(lic({ produtos: [ADDON_NAVEGADOR], status: "expired" }), "local", ADDON_NAVEGADOR), "expirada");
+  assert.equal(acessoModulos(null, "local", ADDON_NAVEGADOR), "unknown");
+  // O main decide igual (acesso.ts › assertNavegador usa acessoModulos).
+  assert.equal(fe.acessoModulos(so, "local", ADDON_NAVEGADOR), "ok");
+  assert.match(fonte("src/main/licenca/acesso.ts"), /acessoModulos\(await lerLicenca\(host\), host, ADDON_NAVEGADOR\) === "ok"\) return;/);
+});
+
+test("oferta do bloqueio: vende o Navegador do agente e leva à página dele no Marketplace", () => {
+  const t = proBlockText("free", lic({}), "navegador");
+  assert.equal(t.title, "Navegador do agente");
+  assert.match(t.text, /Assine o Navegador do agente no Marketplace \(ou o plano Pro\)/);
+  assert.equal(proBlockText("unknown", null, "navegador").title, "Navegador");
+  assert.equal(proBlockText("free", lic({}), "google").title, "Conta Google é do plano Pro", "os outros módulos Pro não mudam");
+  assert.equal(CAMINHO_NAVEGADOR_DO_AGENTE, "/account/marketplace/navegador-do-agente");
+  for (const f of ["src/renderer/navegador/navegador.ts", "src/renderer/navegador/navegador-guia.ts"]) assert.match(fonte(f), /blocoPagamento\(pg, ctx\.caps\.planoExigido === "free" \? CAMINHO_NAVEGADOR_DO_AGENTE : undefined\)/, f);
+  assert.match(fonte("src/renderer/lib/aviso-pagamento.ts"), /botao\("Assinar pelo site", "btn-primary", \(\) => abrirConsole\(rota\)\);/);
+  assert.match(fonte("src/renderer/navegador/navegador-guia.ts"), /✓ Navegador do agente ativo em/);
+});
+
+test("Compartilhado: a página segue o acesso ao Navegador (Pro ou adicional), recalculada da ficha, nos dois sentidos", () => {
+  const r = fonte("src/renderer/renderer.ts");
+  const f = r.slice(r.indexOf("function paginasDaLicenca(): void {"), r.indexOf("function paintModulosLine(): void {"));
+  assert.match(f, /addon === ADDON_NAVEGADOR \? navegadorAccess\(license, windowHost, caps\.planoExigido, caps\.produto\)/);
+  assert.match(f, /semPaginasComAddons\(semPaginasDaFicha, temAcesso\)/, "parte sempre da ficha");
+  assert.match(f, /toggleAttribute\("data-sem-pagina", escondidas\.has\(linha\)\)/, "a linha volta e sai de novo");
+  assert.match(r, /caps = info\.caps;\n  semPaginasDaFicha = caps\.semPaginas;/);
+  // A regra em si: com o acesso, sai do semPaginas; sem ele, volta.
+  const ficha = ["navegador", "whatsapp"];
+  assert.deepEqual(semPaginasComAddons(ficha, () => true), ["whatsapp"]);
+  assert.deepEqual(semPaginasComAddons(ficha, () => false), ficha);
 });
