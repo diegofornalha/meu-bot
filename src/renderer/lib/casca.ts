@@ -28,6 +28,17 @@ export function resumoAgente(linhas: readonly LinhaAgente[]): ResumoAgente {
   return { total, prontos, texto: `${prontos} de ${total} ${prontos === 1 ? "pronto" : "prontos"}`, tom, modo: "resumo" };
 }
 
+/** A linha de resumo do cartão do pé leva o título do grupo junto: "Agente · 0 de 2 prontos". */
+export const rotuloDoResumo = (titulo: string, texto: string): string => titulo === "" ? texto : `${titulo} · ${texto}`;
+
+/**
+ * O grupo de páginas da lateral, aberto ou recolhido (localStorage da janela). A lateral nova tem a chave dela e nasce
+ * aberta (as páginas rolam junto com as conversas, não tomam mais a altura da lista); a de antes (admin) segue com a
+ * chave antiga e nasce recolhida. A chave antiga não serve de escolha para a nova: o app a gravava sozinho ao abrir.
+ */
+export const CHAVE_PAGINAS = { nova: "paginasAbertas", antiga: "atalhosAbertos" } as const;
+export const paginasAbertas = (guardado: string | null, lateralNova: boolean): boolean => lateralNova ? guardado !== "0" : guardado === "1";
+
 /** O que o app tem das linhas do grupo (a ficha de um derivado tira o WhatsApp e o modo grátis, e pede a ponte local). */
 export interface GrupoAgenteEntrada { whatsapp: boolean; modoGratis: boolean; ponte: boolean }
 /**

@@ -59,6 +59,44 @@ Segunda parte do desenho novo da janela (a primeira é a seção acima).
   filho de `.messages` (`:only-child`): com a primeira mensagem, ou com um aviso de limite logo na abertura, volta
   a ser a linha discreta. Na janela do próprio computador (`bot === null`) não há etiqueta.
 
+## Barra lateral nova: desenho (19 dez 2026)
+
+Primeira de três PRs da lateral (as outras: gaveta no Duo fechado e trilho de ícones). Vale no meu-bot e nos
+derivados; o admin e o app de página única ficam com a de antes.
+
+- **Quem liga**: o `<body>` nasce com a classe `lateral-nova` (para a janela não trocar de desenho no meio da
+  abertura) e o arranque do `renderer.ts` a tira quando `caps.supportAdmin` ou `caps.paginaUnica`. Todo o CSS novo
+  fica sob `body.lateral-nova`, no fim do `style.css`.
+- **HTML em três andares**: `.sidebar-head` (o cartão `#lateral-maquina`, `#list-mode`, a busca em
+  `.lateral-busca`), `.lateral-rola` (`#atalhos-toggle`, `#atalhos` e `#sidebar-list`, que rolam juntos) e o pé
+  (`.sidebar-foot` com o interruptor das arquivadas e `.lateral-pe` com `#agente-grupo`). O grupo Agente fica fora
+  do `.sidebar-foot` porque `paintArquivadas` esconde esse rodapé inteiro quando não há conversa arquivada.
+- **O admin como era**: sem `lateral-nova`, `.sidebar-head`, `.lateral-rola` e `.lateral-busca` viram
+  `display: contents` e cada peça ganha `order` e margem que repetem a ordem e o espaçamento de antes (seção
+  "Lateral de antes" do `style.css`). Conferido por captura antes/depois, pixel a pixel. Quem mexer na lateral
+  precisa olhar os dois lados.
+- **Grade da janela**: sob `lateral-nova` o `body` tem duas colunas (`auto minmax(0, 1fr)`); `body > *` atravessa
+  as duas, `.body` vira `display: contents`, a lateral ocupa a coluna 1 nas linhas 6 a 8 (ao lado da conversa, da
+  linha de uso e da caixa) e `.content`, `.ctx-row` e `.composer` ficam na coluna 2. O cartão que embrulhava lista
+  e conversa some; quem tem borda e canto é `.content > .panels`. Faixa nova na janela não precisa de nada: já
+  atravessa as duas colunas pelo `> *`.
+- **Cartão da máquina**: `#lateral-maquina` chama `openPicker()`. Com `caps.maquinaFixa` o arranque troca o botão
+  por um `<div class="lateral-maquina fixa">` (rótulo, sem clique nem setas). O nome é pintado por
+  `paintTopbarHost`, junto com o da barra e o `#atalhos-host` (que só o admin mostra).
+- **Páginas**: o `#atalhos-toggle` mostra o rótulo "Páginas" e recolhe a seção. A preferência da lateral nova é a
+  chave `paginasAbertas` do localStorage e nasce aberta; a de antes segue em `atalhosAbertos`, recolhida
+  (`paginasAbertas` e `CHAVE_PAGINAS`, `lib/casca.ts`). A chave antiga não foi aproveitada porque o app a gravava
+  sozinho em toda abertura; agora o arranque aplica a preferência sem gravar.
+- **Agente**: no cartão do pé o resumo leva o título do grupo (`rotuloDoResumo`: "Agente · 0 de 2 prontos") e o
+  texto das linhas quebra em vez de cortar o estado com reticências. `#sidebar [data-sem-pagina]` (antes
+  `#atalhos …`) esconde as linhas que a ficha tirou, nas páginas e no pé.
+- **Botão da lista**: `#btn-sidebar-topo` (barra do topo) e `#btn-sidebar-mini` (barra recolhida), os dois com a
+  classe `bt-lista`; `#btn-sidebar` continua na linha das abas, só para o admin. `botoesDaLista` no `renderer.ts`
+  liga os três. Até 420 px a barra recolhida esconde a versão para o botão caber.
+- **O que não mudou nesta PR**: no Duo fechado a lista ainda é uma tela inteira (o botão vira ‹) e recolher ainda
+  esconde a lateral. O fundo do painel da conversa continua `--bg`, não branco como na imagem de referência: as
+  páginas desenham cartões brancos sobre ele.
+
 ## Controle externo (MCP) embutido no app (6 nov 2026)
 
 Desenho do Remote Control do Rambox (lido do `app.asar` dele; os textos da tela são nossos): um servidor MCP
