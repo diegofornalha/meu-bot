@@ -292,7 +292,8 @@ export async function restartTour(): Promise<void> {
  * o passo "1 de 4". Enquanto roda não há passo valendo (`onboard` fica null): abrir a lista ou a paleta não conta.
  */
 function startOnboarding(): void {
-  // Duo fechado (janela de uma coluna): a lista ocupa a tela inteira e o tour ficava atrás dela, invisível. Ele começa
+  // Duo fechado (janela de uma coluna): a lista fica por cima da conversa (gaveta; no admin, a tela inteira) e o tour
+  // ficava atrás dela. Ele começa
   // com a lista fora da tela; o primeiro passo é justamente abri-la.
   ctx.fecharListaNoDuo();
   if (!tourComecaPeloVideo({ menosMovimento: prefersReducedMotion })) { anotarTela("tour", "começou sem o vídeo (Reduzir movimento ligado no sistema)"); comecarPassos(); return; }

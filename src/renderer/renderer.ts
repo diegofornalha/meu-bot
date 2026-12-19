@@ -1108,7 +1108,8 @@ function setInterfaceRecolhida(recolhida: boolean): void {
   setTopbarHidden(recolhida);
   // Ao mostrar de volta, o grupo volta ao que a pessoa escolheu, não forçado aberto: a preferência dela manda.
   setAtalhosAbertos(recolhida ? false : atalhosLembrado(), { lembrar: recolhida ? false : true });
-  toggleSidebar(!recolhida);
+  // Na gaveta, mostrar tudo de volta não abre a lista por cima da conversa: ela só abre quando a pessoa pede.
+  if (recolhida || !gaveta()) toggleSidebar(!recolhida);
   setComposerHidden(recolhida);
 }
 /**
@@ -1330,38 +1331,72 @@ function applyZoomState(st: ZoomState, announce: boolean): void {
 window.meuBot.on("window:zoom-changed", (st) => applyZoomState(st, true));
 
 /* Duo fechado ("iPhone Duo first", lib/dobra.ts): janela até 760 px CSS (o zoom entra na conta) é o iPhone Duo fechado,
- * uma coluna só. A lista de conversas vira uma tela inteira no lugar da conversa: tocar numa conversa (ou em qualquer
- * página) troca de tela, e o ‹ (o mesmo #btn-sidebar) ou Cmd+B volta para a lista. A preferência da lista
- * (localStorage) fica como estava: ao alargar, a janela volta ao Duo aberto, lista ao lado se ela estava visível. */
+ * uma coluna só. Na lateral nova a lista de conversas é uma gaveta por cima da conversa (19 dez 2026): abre pelo botão
+ * da barra ou Cmd+B e fecha no ×, no véu, com Esc e ao tocar numa conversa ou página. No admin ela ainda é uma tela
+ * inteira no lugar da conversa, e o ‹ (o #btn-sidebar) volta para a lista. A preferência da lista (localStorage) fica
+ * como estava: ao alargar, a janela volta ao Duo aberto, lista ao lado se ela estava visível. */
 const duoFechadoMq = window.matchMedia(mediaDuoFechado);
 let sidebarAutoHidden = false;
 const duoFechado = (): boolean => document.body.classList.contains(CLASSE_DUO_FECHADO);
+/** Duo fechado na lateral nova: a lista é uma gaveta por cima da conversa (no admin, ainda a tela inteira no lugar dela). */
+const gaveta = (): boolean => duoFechado() && lateralNova();
+const lateralVeu = $<HTMLElement>("lateral-veu");
+const lateralFechar = $<HTMLButtonElement>("lateral-fechar");
+/** O que a gaveta deixou inerte atrás dela. Só isso volta ao fechar: o portão do add-on também põe `inert` na caixa. */
+const inertesDaGaveta = new Set<HTMLElement>();
+function pintarGaveta(aberta: boolean): void {
+  lateralVeu.hidden = !aberta;
+  if (aberta) {
+    for (const sel of [".content", ".ctx-row", ".composer"]) { const e = document.querySelector<HTMLElement>(sel); if (e !== null && !e.inert) { e.inert = true; inertesDaGaveta.add(e); } }
+  } else { for (const e of inertesDaGaveta) e.inert = false; inertesDaGaveta.clear(); }
+}
+/** O rótulo e o estado dos botões da lista: "voltar" só onde a lista ainda troca de tela com a conversa (admin no Duo fechado). */
+function pintarBotoesDaLista(): void {
+  const rotulo = duoFechado() && !lateralNova() ? "Voltar para a lista" : "Mostrar ou ocultar a lista";
+  for (const bt of botoesDaLista) { bt.title = rotulo; bt.setAttribute("aria-label", rotulo); bt.setAttribute("aria-expanded", String(!sidebarEl.hidden)); }
+}
+/** O botão da lista que está na tela agora (um por barra do topo; no admin, o da linha das abas). */
+const botaoDaListaNaTela = (): HTMLButtonElement | undefined => botoesDaLista.find((b) => b.offsetWidth > 0);
+/** Fecha a gaveta por um gesto da pessoa (×, véu, Esc) e devolve o foco ao botão que a abre. */
+function fecharGaveta(): void {
+  if (!gaveta() || sidebarEl.hidden) return;
+  mostrarListaNoDuo(false);
+  botaoDaListaNaTela()?.focus();
+}
+/** O botão da lista ou Cmd+B: alterna a lista; na gaveta, o foco entra nela ao abrir e volta ao botão ao fechar. */
+function alternarLista(): void {
+  toggleSidebar();
+  if (!gaveta()) return;
+  if (sidebarEl.hidden) botaoDaListaNaTela()?.focus(); else lateralFechar.focus();
+}
 const nadaNaFrente = (): boolean => activeId === null && pageActive === null;
 function applyNarrow(): void {
   const fechado = duoFechadoMq.matches;
   if (fechado === duoFechado()) return;
   document.body.classList.toggle(CLASSE_DUO_FECHADO, fechado);
-  const rotulo = fechado ? "Voltar para a lista" : "Mostrar ou ocultar a lista";
-  for (const bt of botoesDaLista) { bt.title = rotulo; bt.setAttribute("aria-label", rotulo); }
   if (fechado) {
     if (!sidebarEl.hidden) sidebarAutoHidden = true;
-    // Uma coluna: com nada na frente, a tela é a lista; com uma conversa ou página, é ela.
+    // Uma coluna: com nada na frente, a lista aparece sozinha (na gaveta, a pessoa pode fechá-la); com uma conversa ou página, é ela.
     mostrarListaNoDuo(nadaNaFrente());
   } else {
+    pintarGaveta(false);
     // Abriu o Duo: a lista fica ao lado se estava visível antes de fechar ou se era ela que estava na tela.
     const listaNaTela = document.body.classList.contains(CLASSE_LISTA_NA_TELA);
     document.body.classList.remove(CLASSE_LISTA_NA_TELA);
     sidebarEl.classList.remove("peek");
     sidebarEl.hidden = !(sidebarAutoHidden || listaNaTela);
     sidebarAutoHidden = false;
+    pintarBotoesDaLista();
   }
 }
 duoFechadoMq.addEventListener("change", applyNarrow);
-/** No Duo fechado: a lista na tela (true) ou a conversa/página (false). Não grava preferência. */
+/** No Duo fechado: a lista à mostra (true; gaveta por cima da conversa, ou a tela inteira no admin) ou fora (false). Não grava preferência. */
 function mostrarListaNoDuo(lista: boolean): void {
   sidebarEl.hidden = !lista;
   sidebarEl.classList.toggle("peek", lista);
   document.body.classList.toggle(CLASSE_LISTA_NA_TELA, lista);
+  pintarGaveta(lista && lateralNova());
+  pintarBotoesDaLista();
   if (lista) onboardEvent("sidebar");
 }
 /** Uma conversa ou página tomou a frente: no Duo fechado a lista sai da tela (no aberto, nada muda). */
@@ -1369,9 +1404,10 @@ function fecharListaNoDuo(): void {
   if (duoFechado() && !sidebarEl.hidden) mostrarListaNoDuo(false);
 }
 function toggleSidebar(force?: boolean): void {
-  if (duoFechado()) { mostrarListaNoDuo(listaNaTelaDoDuo(force, !sidebarEl.hidden, nadaNaFrente())); return; }
+  if (duoFechado()) { mostrarListaNoDuo(listaNaTelaDoDuo(force, !sidebarEl.hidden, nadaNaFrente(), lateralNova())); return; }
   const hidden = force === undefined ? !sidebarEl.hidden : !force;
   sidebarEl.hidden = hidden;
+  pintarBotoesDaLista();
   if (!hidden) {
     // Entra deslizando com um brilho curto: quem apertou Cmd+B olhando o teclado percebe que ela apareceu.
     sidebarEl.classList.remove("reveal");
@@ -1912,7 +1948,10 @@ panelsEl.addEventListener("click", (ev) => {
   }
 });
 
-for (const bt of botoesDaLista) bt.addEventListener("click", () => toggleSidebar());
+for (const bt of botoesDaLista) bt.addEventListener("click", () => alternarLista());
+// A gaveta fecha no ×, no clique fora dela (o véu) e com Esc (no keydown do documento, abaixo).
+lateralFechar.addEventListener("click", () => fecharGaveta());
+lateralVeu.addEventListener("click", () => fecharGaveta());
 // O cartão da máquina, no alto da lateral, abre o seletor de máquinas (no app de máquina fixa ele vira rótulo no arranque).
 document.getElementById("lateral-maquina")?.addEventListener("click", () => { void window.meuBot.openPicker(); });
 composerToggle.addEventListener("click", () => { if (composerHidden()) setComposerHidden(false, { focar: true }); else setComposerHidden(true); });
@@ -2030,6 +2069,8 @@ inputEl.addEventListener("keydown", (ev) => {
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && !modeMenu.hidden) { modeMenu.hidden = true; return; }
+  // Esc fecha a gaveta da lista, depois do que estiver por cima dela (diálogo, paleta, busca na página).
+  if (ev.key === "Escape" && gaveta() && !sidebarEl.hidden && paletteEl.hidden && !buscaAberta() && document.querySelector("dialog[open]") === null) { ev.preventDefault(); fecharGaveta(); return; }
   // Com o terminal focado, Ctrl+* é do shell (Ctrl+C, Ctrl+W, Ctrl+N…); só Cmd+* continua do app.
   // Sem a ⌘ (caps.teclaCmd falso), a tecla do app é a Ctrl, e no terminal Ctrl+Shift (teclas-core.ts).
   const inTerm = (ev.target as HTMLElement | null)?.closest?.(".term-panel") != null;
@@ -2067,7 +2108,7 @@ document.addEventListener("keydown", (ev) => {
   if (mod && ev.key === "n" && !ev.shiftKey) { ev.preventDefault(); void newTab(); } // Cmd+Shift+N é a janela nova (menu)
   if (mod && ev.shiftKey && (ev.key === "b" || ev.key === "B")) { ev.preventDefault(); setInterfaceRecolhida(!interfaceRecolhida()); return; }
   // Cmd+B é o padrão único: recolhe tudo. Cmd+Shift+B (acima) continua valendo como atalho antigo, para a mesma coisa.
-  if (mod && ev.key === "b") { ev.preventDefault(); if (duoFechado()) toggleSidebar(); else setInterfaceRecolhida(!interfaceRecolhida()); }
+  if (mod && ev.key === "b") { ev.preventDefault(); if (duoFechado()) alternarLista(); else setInterfaceRecolhida(!interfaceRecolhida()); }
   if (mod && ev.key === "\\") { ev.preventDefault(); toggleSplit(); return; }
   if (mod && ev.shiftKey && (ev.key === "f" || ev.key === "F") && navPage !== null && pageShown(navPage)) { ev.preventDefault(); toggleFavsBar(); return; }
   if (mod && ev.key === "w" && pageActive !== null) { ev.preventDefault(); closePage(pageActive); return; }
@@ -2202,7 +2243,11 @@ void (async () => {
   // Lateral nova (19 dez 2026): vale no meu-bot e nos derivados. O admin e o app de página única ficam com a de antes:
   // o HTML nasce com a classe (para a janela não trocar de desenho no meio da abertura) e aqui ela sai para eles, com o
   // grupo de páginas de volta à preferência de antes.
-  if (caps.supportAdmin || caps.paginaUnica !== null) { document.body.classList.remove("lateral-nova"); setAtalhosAbertos(atalhosLembrado(), { lembrar: false }); }
+  if (caps.supportAdmin || caps.paginaUnica !== null) {
+    document.body.classList.remove("lateral-nova"); setAtalhosAbertos(atalhosLembrado(), { lembrar: false });
+    // A janela pode ter nascido estreita, já como gaveta: sem a lateral nova, a lista volta a ser a tela inteira (sem véu, nada inerte).
+    if (duoFechado()) mostrarListaNoDuo(!sidebarEl.hidden || nadaNaFrente()); else pintarBotoesDaLista();
+  }
   // App de máquina fixa: não há outra máquina para escolher, então o cartão é só o nome (um rótulo, não um botão).
   if (caps.maquinaFixa !== null) {
     const bt = document.getElementById("lateral-maquina");
