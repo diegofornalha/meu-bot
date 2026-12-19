@@ -130,7 +130,7 @@ export interface PickerInit {
   /** Apelidos das máquinas (host → nome mostrado). */
   names: Record<string, string>;
   openDirect: boolean;
-  /** Vista simples (Configurações › Avançado desligado, fora do admin): o seletor esconde endereços, teclas e interruptores de quem programa. */
+  /** Vista simples (Configurações › Avançado desligado, fora do admin): o seletor esconde endereços e interruptores de quem programa. */
   simples: boolean;
   /** O ✨ colado no Intro, no rodapé: cursores com nomes da organização no show da depuração. */
   instagramavel: boolean;
