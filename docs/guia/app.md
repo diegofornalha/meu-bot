@@ -42,6 +42,23 @@ barra do topo, da aba e da conversa vazia). Vale para o meu-bot e para os deriva
   e no Windows (a regra de `.botoes-na-barra` que a punha abaixo da barra saiu). A lista das últimas ações abre para
   cima. As seções de 1 nov 2026, abaixo, descrevem a faixa "no topo": o conteúdo é o mesmo, só o lugar mudou.
 
+## Janela de conversa: barra do topo, aba e conversa vazia (19 dez 2026)
+
+Segunda parte do desenho novo da janela (a primeira é a seção acima).
+
+- **Barra do topo**: `#conta-btn` vem depois de `#btn-settings` (na barra recolhida, `#conta-btn-mini` depois de
+  `#mini-dep`). Versão, PRO, DEPURAÇÃO e "verificando atualizações" continuam antes do Buscar. Os ids não mudaram:
+  o menu da conta (`conta/conta.ts`) acha os dois botões por eles. `.topbar-host` em `--t-3` (14 px). Os degraus de
+  largura (700 e 560 px; 840, 700 e 460 px com os botões da janela no Windows) escondem as mesmas peças de antes.
+- **Aba**: `.tab-model` é uma pílula tingida com `--hue` de `matizDoModelo` (`src/shared/modelos.ts`), posta em
+  `buildTab` e em `refreshTabBadges`; a fórmula de cor é a mesma de `.ctx-line .seg-model` (o teste compara as
+  duas). O modo gravação e a vista simples continuam achando a aba de conversa por `.tab-model`.
+- **Conversa vazia**: `partesNovaConversa(bot, neste)` (`lib/casca.ts`) devolve a frase e o nome do bot;
+  `textoNovaConversa` é montada a partir dela. `addNoticeNova` desenha `.notice.notice-nova` (ícone
+  `message-square-more` + frase + o bot num `<code>`). O CSS só o centra e mostra o ícone enquanto ele é o único
+  filho de `.messages` (`:only-child`): com a primeira mensagem, ou com um aviso de limite logo na abertura, volta
+  a ser a linha discreta. Na janela do próprio computador (`bot === null`) não há etiqueta.
+
 ## Controle externo (MCP) embutido no app (6 nov 2026)
 
 Desenho do Remote Control do Rambox (lido do `app.asar` dele; os textos da tela são nossos): um servidor MCP

@@ -42,8 +42,8 @@
     <span id="mini-text" class="mini-text"></span>
     <span id="mini-version" class="app-version"></span>
     <span id="mini-plan" class="badge pro" title="Conta Pro" hidden>PRO</span>
-    <button type="button" id="conta-btn-mini" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <button type="button" id="mini-dep" class="badge dep" title="Modo de depuração: clique para ligar ou desligar (faixa no rodapé com build, batimento do processo principal, túnel e o que chega de fora)" hidden>DEPURAÇÃO</button>
+    <button type="button" id="conta-btn-mini" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <button type="button" id="btn-topbar-show" class="mini-btn" title="Mostrar a barra" aria-label="Mostrar a barra"><span data-icone="chevron-down" data-icone-tam="14"></span></button>
   </div>
   <!-- Internet deste Mac (como no Rambox): a pessoa vê que o problema é na conexão dela, não no app. -->
@@ -93,11 +93,12 @@
     <!-- Versão deste app, à esquerda do PRO (nas duas barras): quem dá suporte vê de cara qual build está aberto. -->
     <span id="app-version" class="app-version"></span>
     <span id="plan-badge" class="badge pro" title="Conta Pro" hidden>PRO</span>
-    <!-- Conta meu-bot (molde Rambox): avatar com o menu da conta (perfil, plano, devices no console; configurações; sair). -->
-    <button type="button" id="conta-btn" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <button type="button" id="dep-badge" class="badge dep" title="Modo de depuração: clique para ligar ou desligar (faixa no rodapé com build, batimento do processo principal, túnel e o que chega de fora)" hidden>DEPURAÇÃO</button>
     <button id="btn-palette" class="btn btn-ghost" type="button" title="Buscar conversas, ações e configurações"><span data-icone="search"></span><span>Buscar</span></button>
     <button id="btn-settings" class="btn btn-ghost" type="button" title="Configurações" aria-label="Configurações"><span data-icone="settings"></span><span>Configurações</span></button>
+    <!-- Conta meu-bot (molde Rambox): avatar com o menu da conta (perfil, plano, devices no console; configurações; sair).
+         Fica no fim, depois de Configurações: os selos (versão, PRO, depuração) vêm antes do Buscar. -->
+    <button type="button" id="conta-btn" class="conta-btn" title="Sua conta" aria-haspopup="menu" aria-expanded="false" hidden></button>
     <button id="btn-topbar-hide" class="btn btn-ghost mini-btn" type="button" title="Recolher tudo: a barra e a lista" aria-label="Recolher tudo"><span data-icone="chevron-up" data-icone-tam="14"></span></button>
   </header>
 

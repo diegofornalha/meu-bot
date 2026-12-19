@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resumoAgente, grupoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, iconeDoModo, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
+import { resumoAgente, grupoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, partesNovaConversa, iconeDoModo, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
 
 const ler = (arquivo) => readFileSync(new URL(`../../src/renderer/${arquivo}`, import.meta.url), "utf8");
 const l = (visivel, pronto) => ({ visivel, pronto });
@@ -130,6 +130,48 @@ test("a janela fala a língua de quem conversa: sem jargão nos textos fixos nem
   assert.equal(textoNovaConversa(null, "neste Windows"), "Nova conversa. O seu bot responde daqui, neste Windows.");
   assert.equal(textoNovaConversa("box-1"), "Nova conversa com o seu bot (box-1).");
   assert.equal(`Agente${SEM_MODO}`.replace(SEM_MODO_RE, ""), "Agente");
+});
+
+test("barra do topo: os selos antes do Buscar, a conta no fim, depois de Configurações (nas duas barras)", () => {
+  const html = ler("index.html");
+  const pos = (id) => { const i = html.indexOf(`id="${id}"`); assert.notEqual(i, -1, `falta #${id}`); return i; };
+  const ordem = ["topbar-host", "update-check-dot", "app-version", "plan-badge", "dep-badge", "btn-palette", "btn-settings", "conta-btn", "btn-topbar-hide"];
+  assert.deepEqual([...ordem].sort((a, b) => pos(a) - pos(b)), ordem);
+  const mini = ["mini-text", "mini-version", "mini-plan", "mini-dep", "conta-btn-mini", "btn-topbar-show"];
+  assert.deepEqual([...mini].sort((a, b) => pos(a) - pos(b)), mini);
+  // O menu da conta acha os dois botões pelo id (conta/conta.ts): a ordem mudou, os ids não.
+  assert.match(readFileSync(new URL("../../src/renderer/conta/conta.ts", import.meta.url), "utf8"), /\["conta-btn", "conta-btn-mini"\]/);
+  assert.match(ler("style.css"), /\.topbar \.topbar-host \{[^}]*font-size: var\(--t-3\)/, "o nome da máquina em 14 px");
+});
+
+test("aba: o modo numa pílula tingida da cor dele, a mesma conta da pílula da linha de uso", () => {
+  const css = ler("style.css");
+  const tinta = (sel) => css.match(new RegExp(`${sel} \\{[^}]*background: (hsl\\([^;]+\\)); color: (hsl\\([^;]+\\));`));
+  const aba = tinta("\\.tab-model"), linha = tinta("\\.ctx-line \\.seg-model");
+  assert.ok(aba !== null && linha !== null);
+  assert.deepEqual([aba[1], aba[2]], [linha[1], linha[2]], "as duas pílulas usam a mesma fórmula de cor");
+  const renderer = ler("renderer.ts");
+  assert.match(renderer, /el\("span", "tab-model", model\); modelEl\.style\.setProperty\("--hue", String\(matizDoModelo\(model\)\)\)/, "nasce com a cor do modo");
+  assert.match(renderer, /t\.modelEl\.textContent = t\.model; t\.modelEl\.style\.setProperty\("--hue", String\(matizDoModelo\(t\.model\)\)\)/, "trocou o modo, troca a cor");
+  // O modo gravação e a vista simples seguem achando a aba de conversa por .tab-model.
+  assert.match(css, /body\.gravando \.tab:has\(\.tab-model\) \.tab-title/);
+});
+
+test("conversa vazia: o aviso de abertura em partes, centrado só enquanto é a única coisa na conversa", () => {
+  assert.deepEqual(partesNovaConversa("box-1"), { frase: "Nova conversa com o seu bot", bot: "box-1" });
+  assert.deepEqual(partesNovaConversa(null), { frase: "Nova conversa. O seu bot responde daqui, neste Mac.", bot: null });
+  assert.deepEqual(partesNovaConversa(null, "neste Windows"), { frase: "Nova conversa. O seu bot responde daqui, neste Windows.", bot: null }, "sem bot, sem etiqueta");
+  for (const [bot, neste] of [["box-1", undefined], [null, undefined], [null, "neste Windows"]]) {
+    const p = partesNovaConversa(bot, neste);
+    assert.equal(textoNovaConversa(bot, neste), p.bot === null ? p.frase : `${p.frase} (${p.bot}).`, "o texto corrido sai das mesmas partes");
+  }
+  const css = ler("style.css"), renderer = ler("renderer.ts");
+  assert.match(css, /\.messages:has\(> \.notice-nova:only-child\) \{ justify-content: center; \}/);
+  assert.match(css, /\.notice-nova-ic \{ display: none; \}/, "com mensagens, o ícone some e o aviso é a linha discreta");
+  assert.match(css, /\.notice-nova:only-child \.notice-nova-ic \{ display: grid;/);
+  assert.match(renderer, /addNoticeNova\(tab, partesNovaConversa\(host === "local" \? null : hostLabel\(host\), nesteComputador\(\)\)\)/);
+  assert.match(renderer, /el\("code", undefined, partes\.bot\)/, "o nome do bot entra como texto, numa etiqueta");
+  assert.match(ler("lib/icones.ts"), /"message-square-more":/);
 });
 
 test("grupo de estado da lateral: \"Agente\" no meu-bot, \"Claude Code\" no app da ponte local, e a dica só cita o que o app tem", () => {
