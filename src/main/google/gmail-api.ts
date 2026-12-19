@@ -17,7 +17,7 @@ import { nesteComputador } from "../app/computador";
 import { isGmailAgentHost, setGmailAgentHost } from "../app/settings";
 import { registrarAcao } from "../app/depuracao";
 import { sendToHost } from "../app/windows";
-import { assertAcesso } from "../licenca/acesso";
+import { assertGoogle } from "../licenca/acesso";
 import { caps } from "../app/variant";
 import { log, onReverseState, onTunnelState, reversePort, setReverseWanted } from "../maquina/tunnel";
 import { DONO_SEM_IDENTIDADE, parseDono, type Dono } from "../navegador/nav-donos-core";
@@ -108,8 +108,8 @@ async function handle(host: string, senha: string | null, req: http.IncomingMess
   if (!vistos.has(dono.id)) { vistos.add(dono.id); log(`[gmail ${host}] conversa nova usando o Gmail: ${dono.origem} · ${dono.id} · ${dono.rotulo}`); }
   const t0 = Date.now();
   try {
-    // Recurso Pro: a mesma trava da página. Sem o plano, a máquina recebe 403 e o agente avisa a pessoa.
-    if (route !== "/status") await assertAcesso(host).catch((e: unknown) => { throw erro(e instanceof Error ? e.message : String(e), 403); });
+    // Recurso Pro (ou do adicional Google e E-mail): a mesma trava da página. Sem eles, a máquina recebe 403 e o agente avisa a pessoa.
+    if (route !== "/status") await assertGoogle(host).catch((e: unknown) => { throw erro(e instanceof Error ? e.message : String(e), 403); });
     const r = await act(host, route, body, dono);
     send(200, r);
     registrarAcao({ origem: "gmail", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: r });
@@ -179,9 +179,9 @@ export const gmailAgentePort = (host: string): number | null => {
 export async function gmailAgenteReligar(host: string): Promise<void> {
   if (!caps().agenteNavegador || !isGmailAgentHost(host) || agentOn.has(host) || !contaStatus(host).conectado) return;
   // Mesmo portão do botão: sem o Pro na máquina a ponte não sobe sozinha (o botão explica, a página mostra o bloqueio).
-  try { await assertAcesso(host); } catch { return; }
+  try { await assertGoogle(host); } catch { return; }
   if (agentOn.has(host)) return;
-  log(`[gmail ${host}] agente do chat ligado sozinho (conta conectada, Pro em vigor)`);
+  log(`[gmail ${host}] agente do chat ligado sozinho (conta conectada, Pro ou adicional Google e E-mail em vigor)`);
   ligar(host);
 }
 onTunnelState((host, state) => { if (state === "ready") void gmailAgenteReligar(host); });

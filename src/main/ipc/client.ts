@@ -14,7 +14,7 @@ import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, co
 import { getTunnelState } from "../maquina/tunnel";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
-import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertNavegador } from "../licenca/acesso";
+import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertGoogle, assertNavegador } from "../licenca/acesso";
 import { ehPerfilClaude } from "../../shared/modelos";
 import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
 import { assertAnexos, conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
@@ -412,7 +412,7 @@ export function registerClientIpc(): void {
   handleClient("gmail:agent", exigeCap("agenteNavegador", async (event, payload: unknown) => {
     const h = ctxOf(event); const on = (payload as { on?: unknown } | null)?.on;
     if (typeof on !== "boolean") { await gmailAgenteReligar(h.host); return gmailAgenteInfo(h.host); }
-    if (on) await assertAcesso(h.host);
+    if (on) await assertGoogle(h.host);
     return gmailAgente(h.host, on);
   }));
   // Ponte local (ficha `ponteLocal`): o agente da máquina remota trabalhando numa pasta deste computador. Cada função

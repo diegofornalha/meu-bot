@@ -6,7 +6,7 @@
  */
 import type { GoogleContaStatus } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
-import { browserAccess, pagamentoDoBloqueio, proBlockText } from "../lib/pro.js";
+import { CAMINHO_GOOGLE, googleAccess, pagamentoDoBloqueio, proBlockText } from "../lib/pro.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { ctx } from "../app/ctx.js";
@@ -29,7 +29,7 @@ export async function refreshGmailGuia(): Promise<void> {
   try { status = await window.meuBot.googleContaStatus(); } catch { /* sem resposta: fica o que havia */ }
   ctx.paintGuide();
 }
-const acesso = (): ReturnType<typeof browserAccess> | null => !ctx.navLicenseAsked ? null : browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
+const acesso = (): ReturnType<typeof googleAccess> | null => !ctx.navLicenseAsked ? null : googleAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
 
 /** Passo 1: o plano desta máquina e o pedido ao admin (o mesmo desenho do Navegador). */
 function renderGmailPro(txt: HTMLElement): void {
@@ -40,7 +40,7 @@ function renderGmailPro(txt: HTMLElement): void {
   const t = proBlockText(a, ctx.license, "google", ctx.caps.produto);
   box.append(el("p", "hint", t.text));
   const pg = pagamentoDoBloqueio(a, ctx.license);
-  if (pg !== null) box.append(blocoPagamento(pg));
+  if (pg !== null) box.append(blocoPagamento(pg, ctx.caps.planoExigido === "free" ? CAMINHO_GOOGLE : undefined));
   const row = el("div", "audio-row");
   if (t.askAdmin) {
     const b = el("button", "btn btn-primary btn-small", proPedido ? "Pedido enviado ao admin ✓" : a === "assinatura" ? "Avisar o admin" : "Pedir o Pro ao admin"); b.type = "button"; b.disabled = proPedido;
