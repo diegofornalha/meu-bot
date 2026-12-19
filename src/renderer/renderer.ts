@@ -95,7 +95,7 @@ import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, ins
 import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge, pintarLinhasDaLicenca } from "./licenca/licenca.js";
 import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
 import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
-import { ADDON_NAVEGADOR, comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
+import { ADDON_ACERVO, ADDON_NAVEGADOR, comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
 import { PAGINAS_DE_ADICIONAL, paginaDeAdicionalPresente, paginasALembrar, paginasLembradas, semPaginasDaJanela, soComAdicional } from "../shared/paginas-de-adicional.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
@@ -1958,7 +1958,8 @@ const acervoPage = definePage("acervo", "Acervo", $<HTMLElement>("acervo-panel")
       acervoList.append(item);
     }
   }
-  if (objectiveState?.available === true) {
+  // Só no app que tem o WhatsApp: no Claude Code Compartilhado (a ficha tira o WhatsApp) a seção e o tutorial 7 não existem.
+  if (objectiveState?.available === true && temWhatsapp(caps.semPaginas)) {
     acervoList.append(el("div", "tut-group", `Skills do agente do WhatsApp em ${hostLabel(windowHost)}`));
     if (machine.length === 0) acervoList.append(el("div", "acervo-empty", "O agente do WhatsApp ainda não tem skills próprias. O tutorial 7 cria a primeira: o objetivo dele no WhatsApp."));
     for (const sk of machine) {
@@ -2340,7 +2341,9 @@ let semPaginasDaFicha: readonly string[] = [];
  */
 const chaveDasLembradas = (): string => `paginasDeAdicional:${windowHost}`;
 function paginasDaLicenca(): void {
-  const temAcesso = (addon: string): boolean => (addon === ADDON_NAVEGADOR ? navegadorAccess(license, windowHost, caps.planoExigido, caps.produto) : acessoModulos(license, windowHost, addon)) === "ok";
+  // O que a ficha tirou volta com o acesso à página: o Navegador pela regra dele, o Acervo pela das páginas de adicional
+  // (o adicional ou o Pro).
+  const temAcesso = (addon: string): boolean => (addon === ADDON_NAVEGADOR ? navegadorAccess(license, windowHost, caps.planoExigido, caps.produto) : addon === ADDON_ACERVO ? acessoDaPagina("acervo", license, windowHost, caps.planoExigido, caps.produto) : acessoModulos(license, windowHost, addon)) === "ok";
   const daFicha = semPaginasComAddons(semPaginasDaFicha, temAcesso);
   const soAdicional = soComAdicional(caps);
   let lembradas: string[] | null = null;

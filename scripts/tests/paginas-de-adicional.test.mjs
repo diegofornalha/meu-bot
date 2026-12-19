@@ -105,7 +105,7 @@ test("o que a janela tem: no Free ficam Tutoriais e Módulos; cada adicional dev
   for (const item of ["a:tutoriais", "a:tut:claude-login", "a:new", "a:terminal", "a:whatsapp"]) assert.equal(comandoDoApp(free, item), true, item);
   assert.deepEqual(semPaginasDaJanela([], true, () => true), [], "Pro ou super admin: tudo");
   assert.deepEqual(semPaginasDaJanela([], true, (p) => p === "navegador").sort(), ["acervo", "computador", "conta-google", "gmail"], "só o Navegador do agente");
-  // Derivado: só a ficha (o Compartilhado continua sem estas páginas mesmo com o Pro; o Navegador volta pelo passo da ficha).
+  // Derivado: só a ficha (o Navegador e o Acervo voltam pelo passo da ficha, semPaginasComAddons; o resto não).
   assert.deepEqual(semPaginasDaJanela(["acervo", "whatsapp"], false, () => false), ["acervo", "whatsapp"]);
   assert.deepEqual(semPaginasDaJanela([], false, () => false), []);
   assert.deepEqual(semPaginasDaJanela(["acervo"], true, () => false).filter((p) => p === "acervo"), ["acervo"], "não repete o que a ficha já tirou");
@@ -133,3 +133,36 @@ test("a janela: recalcula da ficha a cada licença e a cada mudança de conta, f
   // Botão que levaria a uma página que a janela não tem não é desenhado.
   assert.match(fonte("src/renderer/agente/objetivo-guia.ts"), /&& paginaDoApp\(ctx\.caps\.semPaginas, "acervo"\)\) \{/);
 });
+
+test("Compartilhado: o Acervo volta com o adicional dele ou o Pro (super admin pela cortesia) e sai de novo sem eles", async () => {
+  const { semPaginasComAddons, PAGINAS_DO_ADDON } = await import("../../dist/shared/sem-paginas.js");
+  const ficha = ["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"];
+  const h = "meu-box-compartilhado";
+  assert.equal(PAGINAS_DO_ADDON.acervo, ADDON_ACERVO);
+  // A mesma regra que a janela usa (renderer.ts › paginasDaLicenca): para o Acervo, acessoDaPagina.
+  const janela = (l) => semPaginasComAddons(ficha, (addon) => (addon === ADDON_NAVEGADOR ? navegadorAccess(l, h, "free", "meu-bot", now) : acesso("acervo", l, h)) === "ok");
+  assert.equal(paginaDoApp(janela(lic({ produtos: [ADDON_ACERVO] })), "acervo"), true, "com o adicional");
+  assert.equal(paginaDoApp(janela(lic(pro)), "acervo"), true, "com o Pro");
+  assert.equal(paginaDoApp(janela(lic({})), "acervo"), false, "sem nenhum dos dois");
+  assert.equal(paginaDoApp(janela(lic({ produtos: [ADDON_ACERVO], status: "expired" })), "acervo"), false, "vencido sai de novo");
+  assert.equal(paginaDoApp(janela(null), "acervo"), false, "antes da licença chegar, fica como a ficha");
+  const soAcervo = janela(lic({ produtos: [ADDON_ACERVO] }));
+  for (const p of ["navegador", "computador", "gmail", "conta-google", "whatsapp", "modo-gratis"]) assert.equal(paginaDoApp(soAcervo, p), false, `${p} segue fora`);
+  assert.deepEqual(linhasEscondidas(soAcervo).includes("acervo-line"), false, "a linha da lateral volta");
+  // A janela usa essa regra para o Acervo, e o super admin o tem pela cortesia (conta-api, ADDONS_SO_CORTESIA).
+  const r = fonte("src/renderer/renderer.ts");
+  const f = r.slice(r.indexOf("function paginasDaLicenca(): void {"), r.indexOf("function paintModulosLine(): void {"));
+  assert.match(f, /addon === ADDON_ACERVO \? acessoDaPagina\("acervo", license, windowHost, caps\.planoExigido, caps\.produto\)/);
+  assert.match(fonte("conta-api/src/pagamento-core.ts"), /"meu-bot-acervo": "Acervo"/);
+});
+
+test("Acervo: a seção do agente do WhatsApp só aparece no app que tem WhatsApp", async () => {
+  const { temWhatsapp } = await import("../../dist/shared/sem-paginas.js");
+  assert.equal(temWhatsapp(["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"]), false, "Compartilhado: a seção some");
+  assert.equal(temWhatsapp([]), true, "meu-bot: nada muda");
+  const r = fonte("src/renderer/renderer.ts");
+  const i = r.indexOf("Skills do agente do WhatsApp em");
+  assert.ok(i > 0);
+  assert.match(r.slice(r.lastIndexOf("\n  if (", i), i), /if \(objectiveState\?\.available === true && temWhatsapp\(caps\.semPaginas\)\) \{/);
+});
+

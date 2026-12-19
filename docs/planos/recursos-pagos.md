@@ -183,4 +183,5 @@ admin** (o super admin recebe o catálogo inteiro).
   produção (`prod_ypTC34cTG3ZNaqmjHCTSfhCG`) entra numa PR à parte, depois da compra de teste. Na vitrine é um Módulo e
   está em `MODULOS_PREVISTOS` ("Em breve" onde o catálogo ainda não o vende). Segue em `ADDONS_SO_CORTESIA`: o super
   admin sempre o tem.
-- **Compartilhado:** fora de `PAGINAS_DO_ADDON`: a ficha de lá continua tirando o Acervo.
+- **Compartilhado:** em `PAGINAS_DO_ADDON`, como o Navegador: a ficha de lá tira o Acervo, e ele volta para quem tem o
+  adicional ou o Pro (o super admin, pela cortesia). A regra é a da página (`acessoDaPagina`).

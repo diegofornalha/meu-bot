@@ -31,7 +31,8 @@ mas não são o mesmo produto:
 a **instalação do agente** (Hermes ou OpenClaw); o Terminal fica, porque o login do Claude Code passa por ele. O
 **Acervo**, a **Conta Google**, o **E-mail**, o **Computador** e o **Navegador** são adicionais: a página só existe na
 janela de quem tem o adicional dela ou o Pro, que libera as cinco. Quem não comprou não vê a página em lugar nenhum
-(lateral, paleta, aba fixada). O super admin vê todas. No código: `src/shared/paginas-de-adicional.ts`; o desenho dos
+(lateral, paleta, aba fixada). O super admin vê todas. No Claude Code Compartilhado, cuja ficha tira essas páginas, o
+Navegador e o Acervo voltam do mesmo jeito, com o adicional deles ou o Pro. No código: `src/shared/paginas-de-adicional.ts`; o desenho dos
 adicionais e os preços estão em [planos/recursos-pagos.md](planos/recursos-pagos.md).
 
 **Customizar é pelos módulos.** O que foge do básico entra como módulo, ligado um a um na página Módulos, e não como
