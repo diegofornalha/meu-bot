@@ -3,12 +3,13 @@
  * falta ou o que é humano (com o botão para a aba certa); um botão aplica tudo que falta, com o log ao vivo do job
  * (o mesmo canal do "Criar usuário"). Fábrica como claude-global-page.ts; o main confere tudo como root.
  */
-import type { MeuBotApi, PrepararId, PrepararVisao } from "../../shared/ipc";
+import type { ItemPreparar, MeuBotApi, PrepararId, PrepararVisao } from "../../shared/ipc";
 import { linhasPreparar } from "../lib/admin-view.js";
 import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { botaoAtualizar, cabecalhoDaPagina, cartao, faixaDeAviso, faixaDoResultado, linhasDeEstado, marcarPagina, selo, type Tom } from "./pecas.js";
 
 export interface PrepararPageDeps {
   who: string;
@@ -54,48 +55,40 @@ export function mountPrepararPage(deps: PrepararPageDeps): { open: () => void } 
   function render(): void {
     if (page === null) return;
     const panel = page.panel; panel.replaceChildren();
-    const head = el("div", "guide-head"); const hb = el("div", "tut-body");
-    hb.append(el("span", "tut-badge", "preparar máquina"), el("h2", "", `Preparar máquina · ${deps.who}`),
-      el("p", "", "Tudo que uma máquina precisa antes da primeira box, numa lista só: o que está ok, o que falta e o que depende de você (os logins do root). \"Criar usuário\" aplica sozinho o que falta; aqui você vê e aplica quando quiser. Nada reinicia o que já está no ar."));
-    head.append(hb); panel.append(head);
-    if (visao === null) { panel.append(erro !== null ? el("p", "hint bad-hint", `✗ ${erro}`) : espera("Lendo a máquina…")); return; }
+    panel.append(cabecalhoDaPagina("preparar máquina", `Preparar máquina · ${deps.who}`, "Tudo que uma máquina precisa antes da primeira box, numa lista só: o que está ok, o que falta e o que depende de você (os logins do root). \"Criar usuário\" aplica sozinho o que falta; aqui você vê e aplica quando quiser. Nada reinicia o que já está no ar."));
+    if (visao === null) { panel.append(erro !== null ? faixaDeAviso("erro", erro) : espera("Lendo a máquina…")); return; }
     const v = visao;
 
-    const card = el("div", "admin-card");
-    const topo = el("div", "admin-card-head"); topo.append(el("strong", "", "O que a máquina precisa"));
-    const at = el("button", "btn btn-ghost btn-small", "Atualizar"); at.type = "button"; at.disabled = ocupado; at.addEventListener("click", () => { void ler(); }); topo.append(at);
-    card.append(topo);
-    const ul = el("ul", "admin-health");
-    const linhas = linhasPreparar(v);
-    v.itens.forEach((it, i) => {
-      const l = linhas[i]!;
-      const li = el("li", l.ok === true ? "ok" : l.ok === false ? "bad" : "");
-      li.append(l.text);
-      if (l.step !== undefined) li.append(el("span", "admin-step", l.step));
+    const at = botaoAtualizar("", () => { void ler(); }); at.disabled = ocupado;
+    const { raiz: card } = cartao("O que a máquina precisa", [at]);
+    // Cada item: ✓, ✗ ou ponto na frente; à direita o selo do estado e, no passo humano, o botão para a aba certa.
+    const SELO: Record<ItemPreparar["estado"], [string, Tom]> = { ok: ["ok", "ok"], falta: ["falta", "erro"], humano: ["com você", "aviso"] };
+    card.append(linhasDeEstado(linhasPreparar(v), (i) => {
+      const it = v.itens[i]!;
+      const lado: Node[] = [selo(...SELO[it.estado])];
       if (it.pagina !== undefined && it.estado !== "ok") {
-        const b = el("button", "btn btn-ghost btn-small", `Abrir ${it.pagina === "claude-global" ? "Claude Code Global" : "Link Público Global"}`); b.type = "button"; b.style.marginLeft = "8px";
+        const b = el("button", "btn btn-ghost btn-small", `Abrir ${it.pagina === "claude-global" ? "Claude Code Global" : "Link Público Global"}`); b.type = "button";
         const pagina = it.pagina; b.addEventListener("click", () => deps.abrirPagina(pagina));
-        li.append(b);
+        lado.push(b);
       }
-      ul.append(li);
-    });
-    card.append(ul);
+      return lado;
+    }));
 
     const chrom = v.itens.find((i) => i.id === "chromium");
     const podeChromium = chrom !== undefined && chrom.estado === "falta";
     if (podeChromium) {
-      const lab = el("label", "hint"); const cb = el("input") as HTMLInputElement; cb.type = "checkbox"; cb.checked = chromium; cb.disabled = ocupado;
+      const lab = el("label", "adm-marcar"); const cb = el("input") as HTMLInputElement; cb.type = "checkbox"; cb.checked = chromium; cb.disabled = ocupado;
       cb.addEventListener("change", () => { chromium = cb.checked; render(); });
-      lab.append(cb, " Instalar também o Chromium para a tela do bot (opcional; 300 a 600 MB de RAM por janela)");
+      lab.append(cb, "Instalar também o Chromium para a tela do bot (opcional; 300 a 600 MB de RAM por janela)");
       card.append(lab);
     }
     const n = v.faltam.length + (podeChromium && chromium ? 1 : 0);
-    const acoes = el("div", "admin-actions");
+    const acoes = el("div", "adm-acoes");
     const b = el("button", "btn btn-primary btn-small", ocupado ? "Aplicando… (pode levar minutos)" : n === 0 ? "Nada a aplicar" : `Aplicar o que falta (${n})`); b.type = "button"; b.disabled = ocupado || n === 0;
     b.title = n === 0 ? "Tudo que dá para aplicar daqui já está feito; o resto é humano" : `Aplica na ordem: ${[...v.faltam, ...(podeChromium && chromium ? ["chromium"] : [])].join(" → ")}`;
     b.addEventListener("click", () => { void aplicar(podeChromium && chromium ? [...v.faltam, "chromium"] : undefined); });
     acoes.append(b); card.append(acoes);
-    if (msg !== null) card.append(el("p", `hint ${msg.bad ? "bad-hint" : "audio-ok"}`, msg.text));
+    if (msg !== null) card.append(faixaDoResultado(msg));
     if (jobLog.length > 0) { const log = el("ul", "support-log"); for (const l of jobLog) log.append(el("li", "", l)); card.append(log); }
     panel.append(card);
   }
@@ -103,7 +96,7 @@ export function mountPrepararPage(deps: PrepararPageDeps): { open: () => void } 
   return {
     open: () => {
       if (page === null) {
-        const panel = el("section", "acervo-panel usuarios-panel"); panel.hidden = true; deps.panelsEl.append(panel);
+        const panel = el("section", "acervo-panel usuarios-panel"); marcarPagina(panel); panel.hidden = true; deps.panelsEl.append(panel);
         page = deps.definePage("preparar", `Preparar máquina · ${deps.who}`, panel, () => { render(); void ler(); });
       }
       deps.openPage(page);
