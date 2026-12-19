@@ -106,6 +106,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["A página Computador na lateral do app", "A tela da máquina do bot ao vivo, com mouse e teclado", "Instalar e acordar a tela com um clique, sem abrir portas"],
     exige: "Depois do pagamento, feche e abra o app: o Computador aparece na lateral e abre liberado. Vale nas máquinas do agente, não em Este Mac.",
   },
+  "meu-bot-fila": {
+    slug: "fila", tipo: "app", nome: "Fila de mensagens",
+    resumo: "Escreva as próximas mensagens enquanto o agente ainda responde; elas entram na fila e seguem sozinhas, uma de cada vez.",
+    descricao: "Sem a fila, a caixa de escrever espera o agente terminar de responder. Com ela, você continua escrevendo: cada mensagem entra numa fila acima da caixa e segue sozinha, na ordem, quando a resposta termina. Dá para editar ou tirar uma mensagem da fila antes de ela sair, e parar a resposta pausa a fila em vez de mandar a próxima. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
+    inclui: ["Liga e desliga na página Módulos do app", "Escrever a próxima mensagem sem esperar a resposta acabar", "As mensagens saem sozinhas, uma de cada vez, na ordem", "Editar, tirar ou limpar o que está na fila; parar a resposta pausa a fila"],
+    exige: "Depois do pagamento, é só ligar em Módulos › Fila de mensagens, sem nada para instalar.",
+  },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

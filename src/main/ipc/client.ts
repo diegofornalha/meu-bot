@@ -18,6 +18,7 @@ import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, a
 import { ehPerfilClaude } from "../../shared/modelos";
 import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
 import { assertAnexos, conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
+import { assinarFila, conferirFila, estadoDaFila } from "../conversa/fila";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector } from "../inspector/inspector";
 import { despacharExtInvoke } from "../extensao/extensao-core";
@@ -761,6 +762,10 @@ export function registerClientIpc(): void {
   handleClient("anexos:conferir", async () => conferirAnexos());
   handleClient("anexos:assinar", async () => assinarAnexos());
   handleClient("anexos:escolher", async (event) => { const ctx = hostFromEvent(event); return escolherAnexos(ctx?.win ?? null); });
+  // Fila de mensagens (add-on meu-bot-fila): a fila é da janela; aqui só o estado, o checkout e a releitura depois da compra.
+  handleClient("fila:estado", async () => estadoDaFila());
+  handleClient("fila:conferir", async () => conferirFila());
+  handleClient("fila:assinar", async () => assinarFila());
   // "Copiar ID": a sessão do Claude Code (o .jsonl na máquina); guardada, ou lida agora do backend.
   handleClient("chat:reference", async (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);

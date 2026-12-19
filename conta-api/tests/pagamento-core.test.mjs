@@ -476,12 +476,13 @@ test("prazosDosAddons: o prazo mais longo de cada add-on em vigor; vencido e dat
 
 test("catalogoComCortesia: o Compartilhado entra no catálogo (cortesia e super admin) sem estar à venda, sem repetir", async () => {
   const { catalogoComCortesia, ADDONS_SO_CORTESIA } = await import("../dist/pagamento-core.js");
-  assert.deepEqual(catalogoComCortesia(["meu-bot-finance"]), ["meu-bot-finance", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-computador"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-compartilhado", "meu-bot-diego"]), ["meu-bot-compartilhado", "meu-bot-diego", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-computador"]);
-  // O Navegador do agente: o super admin o tem mesmo com o catálogo do ambiente vazio, e sem repetir quando está à venda.
-  assert.deepEqual(catalogoComCortesia([]), ["meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-computador"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-navegador"]), ["meu-bot-navegador", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-computador"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-computador"]), ["meu-bot-computador", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-finance"]), ["meu-bot-finance", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-compartilhado", "meu-bot-diego"]), ["meu-bot-compartilhado", "meu-bot-diego", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador"]);
+  // O Navegador do agente, a Fila de mensagens e o Computador: o super admin os tem mesmo com o catálogo do ambiente vazio, e sem repetir quando estão à venda.
+  assert.deepEqual(catalogoComCortesia([]), ["meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-navegador"]), ["meu-bot-navegador", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-fila", "meu-bot-computador"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-fila"]), ["meu-bot-fila", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-computador"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-computador"]), ["meu-bot-computador", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila"]);
   assert.equal(ADDONS_SO_CORTESIA["meu-bot-compartilhado"], "Claude Code Compartilhado");
   // O super admin ganha o Compartilhado mesmo sem ele estar à venda: é o que dá a ele o acesso à máquina em produção.
   const sup = licencaDoSuper({ plan: "free", status: "free", interval: null, trialEnd: null, expiresAt: null, produtos: [] }, catalogoComCortesia(["meu-bot-finance"]));

@@ -8,7 +8,7 @@ import { filtrarItens } from "./busca-core.js";
  * fica enxuto e vende módulos avulsos). O nome técnico decide, porque o catálogo só sabe "app": o Navegador do agente,
  * por exemplo, é no catálogo um adicional do Claude Code Compartilhado, e na vitrine é um módulo.
  */
-export const IDS_DE_MODULO = ["meu-bot-navegador", "meu-bot-anexos", "meu-bot-computador", "meu-bot-google", "meu-bot-crm"];
+export const IDS_DE_MODULO = ["meu-bot-navegador", "meu-bot-anexos", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm"];
 
 /**
  * Os módulos que ainda não estão à venda no ambiente: aparecem em "Módulos" como "Em breve", sem contratar e sem

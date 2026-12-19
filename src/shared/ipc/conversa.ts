@@ -82,6 +82,12 @@ export interface AnexosEstado {
   aVenda: { rotulo: string; centavos: number; slug: string | null } | null;
 }
 
+/**
+ * A fila de mensagens (add-on meu-bot-fila): o mesmo formato do estado dos anexos. Liberada e ligada, o que se escreve
+ * durante a resposta entra na fila; fora disso, a caixa espera a resposta terminar, como antes da fila.
+ */
+export type FilaEstado = AnexosEstado;
+
 /** Mensagem do Suporte Claude guardada na conversa (fora do histórico do agente, para não mexer na retomada da sessão). */
 export interface SuporteNaConversa {
   id: string;

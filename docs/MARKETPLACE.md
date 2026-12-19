@@ -63,8 +63,9 @@ entra em `ADICIONAIS` (`conta-api/src/pagamento-core.ts`) com o add-on `base`, e
 
 ## Quando o item vale pela licença da conta
 
-Os "Anexos na conversa" (`meu-bot-anexos`, 19 dez 2026) são um add-on que o próprio app aplica: não há módulos, app
-derivado nem nada a gravar na máquina, e não dependem de outro app. O checklist muda nisto:
+Os "Anexos na conversa" (`meu-bot-anexos`, 19 dez 2026) e a "Fila de mensagens" (`meu-bot-fila`, 19 dez 2026) são
+add-ons que o próprio app aplica: não há módulos, app derivado nem nada a gravar na máquina, e não dependem de outro
+app. O checklist muda nisto:
 
 - **Pré-requisitos:** o nome entra em `ADDONS` (`backend-colima/licenca.js` e `src/main/app/variant-core.ts`) e em
   `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`). Sem página de download.
@@ -73,7 +74,10 @@ derivado nem nada a gravar na máquina, e não dependem de outro app. O checklis
 - **Cortesia antes da venda:** está em `ADDONS_SO_CORTESIA`, então o dono pode liberá-lo por cortesia (e o super admin
   já o tem) antes de o produto existir na AbacatePay.
 - **A compra de teste** troca o passo 4 da lista abaixo por: o cartão "Anexos na conversa" da página Módulos passa de
-  "Assinar · R$ 97/mês" para "Ligar", sem reiniciar o app; ligado, o clipe aparece ao lado do Novo.
+  "Assinar · R$ 97/mês" para "Ligar", sem reiniciar o app; ligado, o clipe aparece ao lado do Novo. Na fila, o cartão
+  "Fila de mensagens" faz o mesmo e, ligada, a caixa de escrever segue livre durante a resposta (Enter põe na fila).
+- **Super admin:** recebe os dois ligados por padrão, sem pagar; a fila não depende nem do catálogo (o app a dá a toda
+  conta sem prazo), então um ambiente sem o produto não a tira dele.
 
 ## A compra de teste
 

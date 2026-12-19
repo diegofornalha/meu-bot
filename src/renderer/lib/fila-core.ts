@@ -1,7 +1,12 @@
 /**
  * Fila de mensagens da conversa, a parte pura: enquanto o agente responde, o que a pessoa manda entra na fila e
- * sai sozinho quando a resposta termina. Sem DOM: testável com node --test.
+ * sai sozinho quando a resposta termina. É o adicional "Fila de mensagens" (add-on meu-bot-fila): sem ele, a caixa
+ * espera a resposta acabar, como antes. Sem DOM: testável com node --test.
  */
+import type { FilaEstado } from "../../shared/ipc";
+import { SLUG_FILA } from "../../shared/fila.js";
+import type { VistaCartaoAnexos } from "./anexos-core.js";
+import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
 /** Põe o texto no fim da fila (aparado); texto vazio não entra. */
 export function enfileirar(fila: readonly string[], texto: string): string[] {
@@ -50,4 +55,38 @@ export function pausaNaVolta(fim: FimDoTurno | null, tamanho: number): boolean {
 export function tituloDaFila(n: number, pausada: boolean): string {
   // Curto, numa linha só até em 360 px: "pausada" vem primeiro para a reticência nunca cortar o que importa.
   return pausada ? `Pausada · ${n} na fila` : `${n} na fila · ${n === 1 ? "sai" : "saem"} quando a resposta terminar`;
+}
+
+/* ---------- o adicional "Fila de mensagens" (add-on meu-bot-fila) ---------- */
+
+/**
+ * A fila só existe com o adicional liberado (comprado, ou incluído para o super admin) e ligado neste app. Fora disso
+ * (sem o adicional, desligado, ou o estado ainda não lido), a caixa volta ao de antes da fila: espera a resposta acabar.
+ */
+export const filaAtiva = (e: FilaEstado | null): boolean => e !== null && e.liberado && e.ligado;
+
+export const DESCRICAO_FILA = "Escreva as próximas mensagens enquanto o agente ainda responde; elas entram na fila e seguem sozinhas, uma de cada vez.";
+
+/** O cartão "Fila de mensagens" da página Módulos (bloco Adicionais), no mesmo molde do cartão dos anexos. */
+export function cartaoFila(e: FilaEstado): VistaCartaoAnexos {
+  const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_FILA);
+  if (e.liberado) {
+    const selo = e.ligado ? { texto: "Ligado", classe: "pill-on" as const } : { texto: "Desligado", classe: "" as const };
+    const origem = e.incluido ? "Incluída na sua conta de super admin." : "Assinada na sua conta.";
+    return e.ligado
+      ? { selo, linha: `${origem} Enquanto o agente responde, o que você manda entra na fila acima da caixa.`, acoes: [{ acao: "desligar", rotulo: "Desligar", principal: false }], caminho }
+      : { selo, linha: `${origem} Ligue para escrever a próxima mensagem sem esperar a resposta acabar.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }], caminho };
+  }
+  const p = e.aVenda === null ? null : reais(e.aVenda.centavos);
+  const selo = { texto: p === null ? "Adicional" : `${p}/mês`, classe: "" as const };
+  if (!e.logado) return { selo, linha: "Entre na sua conta meu-bot para assinar.", acoes: [{ acao: "marketplace", rotulo: "Ver no Marketplace", principal: true }], caminho };
+  return {
+    selo,
+    linha: p === null ? "Adicional à parte do plano; veja no Marketplace." : `Adicional de ${p} por mês, à parte do plano. O pagamento abre no navegador; assinou, é só ligar aqui.`,
+    acoes: [
+      p === null ? { acao: "marketplace", rotulo: "Ver no Marketplace", principal: true } : { acao: "assinar", rotulo: `Assinar · ${p}/mês`, principal: true },
+      { acao: "conferir", rotulo: "Já assinei: conferir", principal: false },
+    ],
+    caminho,
+  };
 }

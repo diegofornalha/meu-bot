@@ -126,7 +126,7 @@ admin** (o super admin recebe o catálogo inteiro).
   não perde nada.
 - **Sem trava no backend:** a tela vai do app à máquina pelo SSH (comando, scp e o forward do noVNC), sem passar pelo
   `server.js`. A máquina guarda o adicional na licença como qualquer `meu-bot-*` (`parseProdutos`); o backend
-  (1.18.28) só o soma à cópia de `ADDONS`, que o teste `produtos-alinhados` compara com a do app.
+  (1.18.29) só o soma à cópia de `ADDONS`, que o teste `produtos-alinhados` compara com a do app.
 - **Lateral:** a linha Computador só aparece com o acesso; o bloqueio vende o Computador e o botão leva a
   `/account/marketplace/computador`, não ao plano.
 - **Compartilhado:** o Computador **não** volta pela licença (fora de `PAGINAS_DO_ADDON`): a máquina de lá é de todos, e
