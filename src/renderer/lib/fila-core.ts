@@ -72,7 +72,7 @@ export function cartaoFila(e: FilaEstado): VistaCartaoAnexos {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_FILA);
   if (e.liberado) {
     const selo = e.ligado ? { texto: "Ligado", classe: "pill-on" as const } : { texto: "Desligado", classe: "" as const };
-    const origem = e.incluido ? "Incluída na sua conta de super admin." : "Assinada na sua conta.";
+    const origem = e.incluido ? "Incluída na sua conta de super admin." : e.peloTeste === true ? "Incluída no seu teste grátis." : "Assinada na sua conta.";
     return e.ligado
       ? { selo, linha: `${origem} Enquanto o agente responde, o que você manda entra na fila acima da caixa.`, acoes: [{ acao: "desligar", rotulo: "Desligar", principal: false }], caminho }
       : { selo, linha: `${origem} Ligue para escrever a próxima mensagem sem esperar a resposta acabar.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }], caminho };

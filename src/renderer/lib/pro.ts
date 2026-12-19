@@ -22,6 +22,14 @@ export const planoLibera = (tem: PlanName, exige: PlanName): boolean => RANK[tem
 /** Plano que libera os módulos Pro. */
 export const planoLiberaPro = (p: PlanName): boolean => planoLibera(p, "pro");
 const vencida = (l: LicenseView["license"], now: number): boolean => l.status === "expired" || (l.expiresAt !== null && !Number.isNaN(Date.parse(l.expiresAt)) && Date.parse(l.expiresAt) < now);
+/**
+ * O Pro em vigor, para o que a pessoa vê como "você é Pro" (o selo PRO do topo, o "plano Pro ativo" dos guias): o plano
+ * e mais o prazo. O teste vencido continua `plan: "pro"`, `status: "trialing"` (ninguém o vira para free), e não é Pro.
+ * Não decide acesso: isso é do browserAccess e companhia.
+ */
+export const proEmVigor = (l: License | null | undefined, now: number = Date.now()): boolean =>
+  l !== null && l !== undefined && planoLiberaPro(l.plan) && (l.status === "active" || l.status === "trialing") && !vencida(l, now)
+  && !(l.status === "trialing" && l.trialEnd !== null && !Number.isNaN(Date.parse(l.trialEnd)) && Date.parse(l.trialEnd) < now);
 
 export type AcessoProduto = "ok" | "ausente" | "expirada" | "unknown";
 /**

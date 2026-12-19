@@ -3,7 +3,7 @@ import { MODELOS_PIPELINE, validarPipeline, etapasDoTexto, extrasDoModelo } from
 import { el } from "../lib/dom.js";
 import { carregando, esperaOuFalha } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { CAMINHO_CRM, crmAccess, planoLiberaPro, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
+import { CAMINHO_CRM, crmAccess, proEmVigor, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { ctx, ehRemoto } from "../app/ctx.js";
@@ -128,7 +128,7 @@ export async function instalarCrm(): Promise<void> {
 export function renderCrmPro(container: HTMLElement): void {
   const box = el("div", "audio-controls");
   const a = crmAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
-  if (a === "ok") { box.append(el("p", "audio-ok", ctx.caps.planoExigido === "free" ? `✓ ${ctx.license !== null && planoLiberaPro(ctx.license.license.plan) ? "plano Pro" : "CRM"} ativo em ${hostLabel(ctx.windowHost)}` : `✓ assinatura do ${ctx.caps.produto} ativa em ${hostLabel(ctx.windowHost)}`)); container.append(box); return; }
+  if (a === "ok") { box.append(el("p", "audio-ok", ctx.caps.planoExigido === "free" ? `✓ ${proEmVigor(ctx.license?.license) ? "plano Pro" : "CRM"} ativo em ${hostLabel(ctx.windowHost)}` : `✓ assinatura do ${ctx.caps.produto} ativa em ${hostLabel(ctx.windowHost)}`)); container.append(box); return; }
   const t = proBlockText(a, ctx.license, "crm", ctx.caps.produto);
   box.append(el("p", "hint", t.text));
   const pg = pagamentoDoBloqueio(a, ctx.license);

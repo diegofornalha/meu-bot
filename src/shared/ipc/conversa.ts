@@ -77,6 +77,8 @@ export interface AnexosEstado {
   ligado: boolean;
   /** Conta de super admin: o adicional vem incluído (sem preço, sem Assinar). */
   incluido: boolean;
+  /** Liberado só pelo teste grátis do Pro (sem o adicional): sai quando o teste acaba. */
+  peloTeste?: true;
   /** Há conta meu-bot entrada no app (sem ela, a oferta leva ao login). */
   logado: boolean;
   aVenda: { rotulo: string; centavos: number; slug: string | null } | null;

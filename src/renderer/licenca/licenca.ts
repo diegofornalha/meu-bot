@@ -1,6 +1,6 @@
 import type { LicenseView } from "../../shared/ipc";
 import { byId as $ } from "../lib/dom.js";
-import { computadorAccess, crmProprioOk, googleAccess, planoLiberaPro } from "../lib/pro.js";
+import { computadorAccess, crmProprioOk, googleAccess, proEmVigor } from "../lib/pro.js";
 import { ctx } from "../app/ctx.js";
 import { soComAdicional } from "../../shared/paginas-de-adicional.js";
 
@@ -37,7 +37,7 @@ export async function refreshLicense(): Promise<LicenseView | null> {
   if (!ctx.caps.chat) { license = null; navLicenseAsked = true; setPlanBadge(false); paintGoogleLines(); ctx.paintEtiquetasPro(); return null; }
   try { license = await window.meuBot.getLicense(); } catch { /* backend antigo/fora do ar: fica o que havia */ }
   navLicenseAsked = true;
-  setPlanBadge(license !== null && planoLiberaPro(license.license.plan));
+  setPlanBadge(proEmVigor(license?.license));
   ctx.paginasDaLicenca();
   ctx.paintModulosLine();
   paintComputadorLine();

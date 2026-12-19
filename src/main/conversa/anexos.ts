@@ -15,31 +15,36 @@ import type { AnexoEscolhido, AnexosEstado } from "../../shared/ipc";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { atualizarConta, contaView } from "../conta/conta";
-import { acessoAddonNaLicenca } from "../licenca/licenca";
+import { acessoAddonNaLicenca, testeOk } from "../licenca/licenca";
 import { licencaDaConta } from "../licenca/licenca-maquina";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
 import { getAnexosEscolha } from "../app/settings";
 import { runSsh, scpPara } from "../whatsapp/whatsapp";
 import type { ModuloAssinarResultado } from "../../shared/ipc";
-import { ADDON_ANEXOS, ANEXO_MAX_BYTES, ANEXOS_DESLIGADO_MSG, ANEXOS_MAX, ANEXOS_REQUIRED_MSG, anexosLigados, homeDoLote, nomeDoCaminho, nomeNaMaquina, nomesSemRepetir, pastaDoLote, scriptDoLote, type AnexoGuardado } from "./anexos-core";
+import { ADDON_ANEXOS, ANEXO_MAX_BYTES, ANEXOS_DESLIGADO_MSG, ANEXOS_MAX, ANEXOS_REQUIRED_MSG, acessoAosAnexos, homeDoLote, nomeDoCaminho, nomeNaMaquina, nomesSemRepetir, pastaDoLote, scriptDoLote, type AnexoGuardado } from "./anexos-core";
 
-/** A conta tem o add-on em dia (a cópia da licença que o app tem; `atualizarConta` a relê). */
-export const anexosLiberados = (): boolean => acessoAddonNaLicenca(licencaDaConta(), ADDON_ANEXOS) === "ok";
-
-/** Conta de super admin (o Pro sem prazo): o adicional vem incluído e, sem escolha da pessoa, ligado. */
-const incluido = (): boolean => contaView().conta?.licenca.semPrazo === true;
-const ligados = (): boolean => anexosLigados(getAnexosEscolha(), incluido());
+/**
+ * Os anexos nesta conta (a regra pura em anexos-core.ts › acessoAosAnexos): o add-on em dia, o teste grátis do Pro
+ * (licenca.ts › testeOk) e o super admin (o Pro sem prazo), pela cópia da licença que o app tem (`atualizarConta` a relê).
+ */
+function acessoAqui(): ReturnType<typeof acessoAosAnexos> {
+  const l = licencaDaConta();
+  return acessoAosAnexos(acessoAddonNaLicenca(l, ADDON_ANEXOS), contaView().conta?.licenca.semPrazo === true, getAnexosEscolha(), l !== null && testeOk(l.license));
+}
+export const anexosLiberados = (): boolean => acessoAqui().liberado;
 
 /** Segunda camada (a janela só mostra o clipe com o adicional ligado): sem ele, a mensagem com anexos não sai. */
 export function assertAnexos(): void {
-  if (!anexosLiberados()) throw new Error(ANEXOS_REQUIRED_MSG);
-  if (!ligados()) throw new Error(ANEXOS_DESLIGADO_MSG);
+  const a = acessoAqui();
+  if (!a.liberado) throw new Error(ANEXOS_REQUIRED_MSG);
+  if (!a.ligado) throw new Error(ANEXOS_DESLIGADO_MSG);
 }
 
 /** O cartão da página Módulos e a caixa de escrever: liberado e ligado, ou a oferta do catálogo (preço e página do Marketplace). */
 export async function estadoDosAnexos(): Promise<AnexosEstado> {
   const logado = contaView().conta !== null;
-  if (anexosLiberados()) return { liberado: true, ligado: ligados(), incluido: incluido(), logado, aVenda: null };
+  const a = acessoAqui();
+  if (a.liberado) return { ...a, logado, aVenda: null };
   const o = await ofertaDoProduto(LOCAL_HOST, ADDON_ANEXOS).catch(() => null);
   return { liberado: false, ligado: false, incluido: false, logado, aVenda: o?.aVenda ?? null };
 }

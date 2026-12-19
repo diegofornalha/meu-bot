@@ -89,6 +89,12 @@ const RANK: Record<PlanName, number> = { free: 0, pro: 1 };
 export const planoLibera = (tem: PlanName, exige: PlanName): boolean => RANK[tem] >= RANK[exige];
 /** Módulos Pro do meu-bot (Navegador, CRM no Gmail e no WhatsApp): plano pro em vigor. */
 export const proOk = (l: License, now: number = Date.now()): boolean => planoLibera(l.plan, "pro") && isActive(l, now);
+/**
+ * O teste grátis do Pro em vigor (a conta nova nasce com ele, TRIAL no conta-api): nele a pessoa testa com todos os
+ * recursos, inclusive os adicionais que o Pro não traz (Anexos, Fila de mensagens). Acabou o teste, volta ao Free.
+ */
+export const testeOk = (l: License, now: number = Date.now()): boolean =>
+  l.status === "trialing" && proOk(l, now) && !(l.trialEnd !== null && !Number.isNaN(Date.parse(l.trialEnd)) && Date.parse(l.trialEnd) < now);
 
 export type AcessoProduto = "ok" | "ausente" | "expirada" | "unknown";
 /**

@@ -10,7 +10,7 @@
 import type { ContaView, Pagamento, PlanoDaContaResultado } from "../../shared/ipc";
 import { el } from "./dom.js";
 import { ipcErrorText } from "./ipc-error.js";
-import { CAMINHO_ASSINATURA, caminhoDoPlano, planoLiberaPro } from "./pro.js";
+import { CAMINHO_ASSINATURA, caminhoDoPlano, proEmVigor } from "./pro.js";
 
 /** O que o bloco precisa saber da janela; sem `ligarAvisoPlano` (testes, seletor) vale o caminho "assinar". */
 export interface ContextoPlano {
@@ -96,7 +96,7 @@ async function usarDaConta(b: HTMLButtonElement, row: HTMLElement, dizer: (t: st
 /** O caminho padrão: a própria pessoa assina pelo site e aplica o plano da conta, sem o admin. */
 function pintarPadrao(p: Pagamento, box: HTMLElement, row: HTMLElement, botao: Botao, dizer: (t: string) => void, rota: string): void {
   const c = contexto?.conta() ?? null;
-  const pro = c?.conta !== null && c?.conta !== undefined && planoLiberaPro(c.conta.licenca.plan);
+  const pro = proEmVigor(c?.conta?.licenca);
   if (caminho() === "usar-da-conta") {
     box.append(el("strong", "", pro ? "A sua conta já tem o Pro" : "A sua conta já tem esta assinatura"));
     box.append(el("p", "plano-pagamento-texto", "Falta só usá-la nesta máquina. A licença da conta vale em uma máquina por vez, e você pode trocar quando quiser."));
