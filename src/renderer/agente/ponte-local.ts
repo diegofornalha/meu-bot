@@ -40,7 +40,10 @@ function pintar(): void {
   if (l.acesso !== null) {
     acessoLinha.title = l.acesso.dica;
     for (const seg of segmentos) { seg.bt.setAttribute("aria-pressed", String(seg.nivel === l.acesso.nivel)); seg.bt.disabled = pedindo; }
-    acessoPastaLinha.hidden = !l.acesso.mostrarPasta;
+    // Com acesso completo o nome da pasta sai da vista, mas "Escolher pasta" fica quando a linha pede (a ponte que
+    // não ligou): sem ele não haveria como trocar a pasta.
+    acessoPastaLinha.hidden = !l.acesso.mostrarPasta && !l.trocarPasta;
+    acessoTexto.hidden = !l.acesso.mostrarPasta;
     acessoTexto.textContent = l.acesso.pasta;
   }
   if (!l.visivel) { nota.hidden = true; escolherLinha.hidden = true; return; }

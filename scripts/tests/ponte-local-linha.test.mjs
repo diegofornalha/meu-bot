@@ -98,6 +98,10 @@ test("nível de acesso: o padrão é só a pasta; com acesso completo a linha nu
     assert.equal(l.acesso.dica, `${NOTA_ACESSO_COMPLETO}\n\nComeça na pasta: /Users/ana/Projetos/site`);
     assert.doesNotMatch(`${l.texto}\n${l.dica}\n${l.acesso.dica}`, /só nela|só nesta pasta|só alcança essa pasta/, `${e.fase}: nada promete o limite da pasta`);
   }
+  // Acesso completo que não ligou: o nome da pasta sai da vista, mas "Escolher pasta" continua ao alcance.
+  assert.equal(linhaDaPonte({ ...C, fase: "erro", erro: { motivo: "m", oQueFazer: "f", tcc: false } }).trocarPasta, true);
+  const donoPintar = readFileSync(new URL("../../src/renderer/agente/ponte-local.ts", import.meta.url), "utf8");
+  assert.match(donoPintar, /acessoPastaLinha\.hidden = !l\.acesso\.mostrarPasta && !l\.trocarPasta;\s*acessoTexto\.hidden = !l\.acesso\.mostrarPasta;/);
   // Valor estranho no estado não vira acesso completo na tela.
   const estranho = linhaDaPonte({ ...BASE, fase: "ligada", acesso: "tudo" }); assert.deepEqual([estranho.tom, estranho.acesso.nivel, estranho.acesso.mostrarPasta], ["on", "pasta", true]);
   // Os dois segmentos do seletor, na ordem da tela; o do acesso completo avisa que o sistema pede confirmação.
