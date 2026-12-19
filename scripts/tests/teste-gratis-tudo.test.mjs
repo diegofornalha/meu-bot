@@ -47,9 +47,26 @@ test("cartões de Módulos dizem que veio do teste", () => {
   assert.match(janelaAnexos.cartaoAnexos(estado({})).linha, /^Assinado na sua conta\./);
 });
 
-test("main: os anexos e a fila leem o teste da licença da conta", () => {
-  assert.match(ler("src/main/conversa/anexos.ts"), /testeOk\(l\.license\)/);
-  assert.match(ler("src/main/conversa/fila.ts"), /testeOk\(lic\.license\)/);
+test("Anexos na conversa: teste, add-on, super admin, teste vencido e Free", () => {
+  const { acessoAosAnexos } = require("../../dist/main/conversa/anexos-core.js");
+  // Teste em vigor, sem o add-on: liberado e ligado sem escolha; desligar à mão vale.
+  assert.deepEqual(acessoAosAnexos("ausente", false, null, true), { liberado: true, ligado: true, incluido: false, peloTeste: true });
+  assert.deepEqual(acessoAosAnexos("ausente", false, false, true), { liberado: true, ligado: false, incluido: false, peloTeste: true });
+  assert.deepEqual(acessoAosAnexos("unknown", false, null, true), { liberado: true, ligado: true, incluido: false, peloTeste: true }, "add-on fora do catálogo do ambiente");
+  // Add-on em dia: ligado só com a escolha (no teste também: vale o que foi comprado).
+  assert.deepEqual(acessoAosAnexos("ok", false, null, false), { liberado: true, ligado: false, incluido: false });
+  assert.deepEqual(acessoAosAnexos("ok", false, true, false), { liberado: true, ligado: true, incluido: false });
+  assert.deepEqual(acessoAosAnexos("ok", false, null, true), { liberado: true, ligado: false, incluido: false });
+  // Super admin: incluído e ligado sem escolha; desligar à mão vale.
+  assert.deepEqual(acessoAosAnexos("ok", true, null, false), { liberado: true, ligado: true, incluido: true });
+  assert.deepEqual(acessoAosAnexos("ok", true, false, false), { liberado: true, ligado: false, incluido: true });
+  // Teste vencido (testeOk falso) e Free, com ou sem a escolha antiga gravada: a oferta.
+  for (const escolha of [null, true, false]) {
+    assert.deepEqual(acessoAosAnexos("ausente", false, escolha, false), { liberado: false, ligado: false, incluido: false });
+    assert.deepEqual(acessoAosAnexos("expirada", false, escolha, false), { liberado: false, ligado: false, incluido: false });
+  }
+  // A ponta: o teste vencido não passa no testeOk que alimenta `teste`.
+  assert.equal(testeOk(lic({ expiresAt: ONTEM, trialEnd: ONTEM }), HOJE), false);
 });
 
 test("selo PRO do topo: só com o Pro em vigor (o teste vencido continua plan pro + trialing)", async () => {

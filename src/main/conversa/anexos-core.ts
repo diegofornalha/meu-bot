@@ -6,6 +6,7 @@
  */
 
 import { ANEXOS_MAX } from "../../shared/anexos";
+import type { AcessoProduto } from "../licenca/licenca";
 export { ADDON_ANEXOS, ANEXOS_MAX, ANEXO_MAX_BYTES, SLUG_ANEXOS } from "../../shared/anexos";
 
 /** Pasta de passagem na máquina, relativa ao home dela: `<conversa>/<lote>/<arquivo>`. */
@@ -23,6 +24,23 @@ export const ANEXOS_DESLIGADO_MSG = "Os anexos estão desligados neste app: ligu
  * compra liga), menos para o super admin, que já tem o adicional incluído e o recebe ligado.
  */
 export const anexosLigados = (escolha: boolean | null, incluido: boolean): boolean => escolha ?? incluido;
+
+/** O que o cartão da página Módulos e a caixa de escrever precisam saber dos anexos (molde: AcessoAFila, fila-core.ts). */
+export interface AcessoAosAnexos { liberado: boolean; ligado: boolean; incluido: boolean; peloTeste?: true }
+/**
+ * Quem tem os anexos neste app, pela licença da conta:
+ * - o add-on em dia ("ok"): liberado, e ligado só quando a pessoa liga na página Módulos (quem compra liga);
+ * - sem o add-on, no teste grátis do Pro (`teste`, licenca.ts › testeOk): liberado e, sem escolha, ligado, para a pessoa
+ *   testar com todos os recursos; acabou o teste, sai junto;
+ * - super admin: incluído e, sem escolha, ligado. O que o libera continua sendo o add-on, que a API dá a ele com o
+ *   catálogo inteiro;
+ * - o resto (ausente, vencido, sem licença lida): a oferta.
+ */
+export function acessoAosAnexos(addon: AcessoProduto, superAdmin: boolean, escolha: boolean | null, teste: boolean): AcessoAosAnexos {
+  const peloTeste = addon !== "ok" && teste;
+  if (addon !== "ok" && !peloTeste) return { liberado: false, ligado: false, incluido: false };
+  return { liberado: true, ligado: anexosLigados(escolha, superAdmin || peloTeste), incluido: superAdmin, ...(peloTeste && !superAdmin ? { peloTeste: true as const } : {}) };
+}
 /** O modo grátis (Ollama) não lê arquivos: não tem a ferramenta Read do Claude Code. */
 export const ANEXOS_SEM_CLAUDE_MSG = "O modo grátis não lê arquivos. Troque para Conversa ou Agente (botão redondo, à esquerda da caixa) e envie de novo.";
 
