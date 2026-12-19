@@ -3,6 +3,7 @@ import { TUTORIAIS } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
 import { backendStatusVisto, offerBackendInstall } from "./backend-falta.js";
+import { encerrarFerramentas } from "./atividade.js";
 import { CAMINHO_DEVICE, DEVICE_PENDENTE_TEXTO, DEVICE_PENDENTE_TITULO, ehDevicePendente, resultadoDaConferencia } from "../lib/device-pendente.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { el } from "../lib/dom.js";
@@ -99,6 +100,7 @@ export function ligarEnvio(): void {
     else { ctx.setSendPhase(tab, "done"); setTimeout(() => { if (ctx.sendPhase.get(tab.id) === "done") ctx.setSendPhase(tab, null); }, 900); }
     if (done.ms !== undefined) { tab.lastTurn = { ms: done.ms, completion: done.usage?.completion ?? 0 }; if (tab.id === ctx.activeId) ctx.paintContext(tab); }
     if (tab.renderTimer !== null) { clearTimeout(tab.renderTimer); ctx.flushRender(tab); }
+    encerrarFerramentas(tab);
     if (tab.currentAssistant !== null && tab.pendingText === "") tab.currentAssistant.remove();
     if (done.stopReason === "cancelled") ctx.addNotice(tab, "Resposta interrompida.", "warn");
     if (done.refusal !== undefined) {
@@ -131,6 +133,7 @@ export function ligarEnvio(): void {
     fimDoTurno(tab, "erro");
     ctx.setSendPhase(tab, null);
     if (tab.renderTimer !== null) { clearTimeout(tab.renderTimer); ctx.flushRender(tab); }
+    encerrarFerramentas(tab);
     if (tab.currentAssistant !== null && tab.pendingText === "") tab.currentAssistant.remove();
     const limite = avisoLimiteNoChat(e.code);
     if (ehDevicePendente(e.code)) avisarDevicePendente(tab);

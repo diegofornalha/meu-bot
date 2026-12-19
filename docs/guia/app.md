@@ -2,6 +2,25 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## Ferramentas do agente num cartão "Usou N ferramentas", ao vivo numa linha (19 dez 2026)
+
+Antes, cada ferramenta que o agente usava virava uma linha solta na conversa ("rodou …", ou o nome cru com o JSON da
+entrada). Agora as ferramentas de uma resposta ficam juntas num cartão só, **recolhido por padrão**:
+
+- **Enquanto o agente trabalha**, o cartão é uma linha única e animada com o que está sendo feito agora, trocando a
+  cada ferramenta: "Lendo um arquivo  /…/package.json", "Conectando por SSH  usuario@host", "Rodando comandos  pwd".
+- **Quando a resposta acaba**, vira "Usou 7 ferramentas · leu 1 arquivo · conectou por SSH · rodou 3 lotes de
+  comandos" (até três partes). O ponto fica verde, ou vermelho se alguma ferramenta falhou.
+- **Aberto**, uma linha por ferramenta: ícone, verbo em português, o alvo em letra de código e o ponto de estado. Cada
+  uma abre o detalhe: o nome técnico (`mcp__computador__ssh_exec_batch`), a sessão, os comandos com `$`, o resultado e
+  o botão Copiar.
+
+Os rótulos saem do resumo que o backend já mandava (`backend-colima/tool-events.js` não mudou); as ferramentas do MCP
+chegam com a entrada em JSON cortado em 240 caracteres, e a leitura tolera o corte. A parte pura está em
+`src/renderer/conversa/ferramentas-core.ts` (testada em `scripts/tests/ferramentas-agrupadas.test.mjs`) e o desenho em
+`src/renderer/conversa/atividade.ts`. A aba "Agente · atividade" segue igual. As ferramentas continuam sem ficar no
+histórico: ao reabrir a conversa, só o texto das respostas volta.
+
 ## Jogo da cobrinha vira módulo; a tela sem abas é a página Módulos (19 dez 2026)
 
 Decisão do dono: a cobrinha deixou de ser a tela vazia de todo mundo. Ela é um módulo do bloco "Já incluído" da página
