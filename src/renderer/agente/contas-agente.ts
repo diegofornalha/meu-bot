@@ -498,8 +498,7 @@ export function renderContasClaude(box: HTMLElement): void {
   const trocas = (v.eventos ?? []).slice(-5).reverse();
   const comLimiares = rodizioParaQuem([], { compartilhado, superAdmin }).limiares;
   if (!comLimiares && trocas.length === 0) return;
-  const ajustes = cartaoRecolhido("Ajustes e histórico", ajustesAbertos);
-  ajustes.raiz.addEventListener("toggle", () => { ajustesAbertos = ajustes.raiz.open; });
+  const ajustes = cartaoRecolhido("Ajustes e histórico", ajustesAbertos, [], (aberto) => { ajustesAbertos = aberto; });
   if (comLimiares) {
     const limiares = el("div", "conta-claude-limiares");
     const num = (label: string, key: "sessao" | "semanal"): HTMLLabelElement => {
