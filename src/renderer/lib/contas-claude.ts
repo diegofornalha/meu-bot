@@ -1,6 +1,6 @@
 /** Textos da seção "Contas do Claude" (tutorial 1): estado, uso e aviso de "todas no limite". Puro: testável. */
 import type { ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView, EntregaDeConta, RegrasDoRodizio, RetiradaDoRodizio } from "../../shared/ipc";
-import { AGORA, timeUntil } from "./status-line.js";
+import { AGORA, nivelDoPct, timeUntil } from "./status-line.js";
 
 /** "17:05" no fuso deste Mac para um epoch em segundos. */
 export const horaLocal = (epochS: number): string => new Date(epochS * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -28,7 +28,14 @@ export function usoTexto(c: ContaClaude, nowMs = Date.now()): string {
 }
 
 /** Uma conta do admin atrás do Claude Code Global, pronta para a tela: `curta` é a linha da lateral. */
-export interface LinhaDoRodizio { /** O número fixo da conta na máquina ("Conta 3"). */ n: number; nome: string; uso: string; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. */ tira: boolean; /** O e-mail da conta, quando a máquina o mandou: nas contas da própria pessoa e, para o super admin, em todas. */ email: string | null }
+/** Uma janela de uso pronta para a barra: o percentual (0 a 100), a cor perto do limite e em quanto tempo ela zera. */
+export interface MedidaDeUso { pct: number; nivel: "warn" | "bad" | null; prazo: string | null }
+const medidaDeUso = (w: { pct: number; resets: number | null } | null, nowMs: number): MedidaDeUso | null => {
+  if (w === null || !Number.isFinite(w.pct)) return null;
+  const pct = Math.max(0, Math.min(100, Math.round(w.pct)));
+  return { pct, nivel: nivelDoPct(pct) ?? null, prazo: w.resets !== null && w.resets * 1000 > nowMs ? timeUntil(w.resets, nowMs) : null };
+};
+export interface LinhaDoRodizio { /** O número fixo da conta na máquina ("Conta 3"). */ n: number; nome: string; uso: string; /** As duas janelas, para as barras do cartão; null sem dado e na conta fora do rodízio. */ sessao: MedidaDeUso | null; semanal: MedidaDeUso | null; estado: string; tone: "ok" | "warn" | "err" | "muted"; atual: boolean; /** Foi este usuário quem pôs a conta no rodízio. */ sua: boolean; /** A máquina deixa este usuário (o super admin) tirar esta conta do rodízio. */ tira: boolean; /** O e-mail da conta, quando a máquina o mandou: nas contas da própria pessoa e, para o super admin, em todas. */ email: string | null }
 const EMAIL_DO_RODIZIO_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,120}$/;
 const ESTADOS_DO_RODIZIO: readonly ContaClaudeEstado[] = ["ok", "aviso", "esgotada", "bloqueada", "desconhecida"];
 /**
@@ -70,7 +77,8 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
     const sua = x.sua === true;
     const nome = sua ? `Conta ${n} · sua` : `Conta ${n}`;
     const email = typeof x.email === "string" && EMAIL_DO_RODIZIO_RE.test(x.email) ? x.email : null;
-    out.push({ n, nome, uso, estado: st.text, tone: st.tone, atual, sua, tira: x.tira === true, email });
+    const fora = estado === "bloqueada";
+    out.push({ n, nome, uso, sessao: fora ? null : medidaDeUso(sessao, nowMs), semanal: fora ? null : medidaDeUso(semanal, nowMs), estado: st.text, tone: st.tone, atual, sua, tira: x.tira === true, email });
   }
   return out;
 }
@@ -111,7 +119,7 @@ export function situacaoNoRodizio(r: RegrasDoRodizio | null, nowMs = Date.now())
   if (!r.exige && r.cortesiaAte !== null && Date.parse(r.cortesiaAte) > nowMs) {
     return { tone: "muted", text: `Você está em cortesia até ${diaMes(r.cortesiaAte)}: por enquanto usa o rodízio sem conta própria${r.suas > 0 ? ` (${tem})` : ""}. Depois dessa data, entre com a sua conta do Claude para continuar.` };
   }
-  if (r.suas > 0) return { tone: "ok", text: `${tem.charAt(0).toUpperCase()}${tem.slice(1)} e atende você e os outros participantes.` };
+  if (r.suas > 0) return { tone: "ok", text: `${tem.charAt(0).toUpperCase()}${tem.slice(1)} e ${r.suas === 1 ? "atende" : "atendem"} você e os outros participantes.` };
   if (!r.aceitaContas) return null;
   return { tone: "muted", text: "Você pode pôr uma conta do Claude sua no rodízio: ela passa a atender você e os outros participantes." };
 }
@@ -171,6 +179,154 @@ export const DICA_DO_PARTICIPANTE = (suas: number): string => suas > 0
  * frase de sempre (quem tira é o administrador).
  */
 export const DICA_SUPER_TIRA = "Você é super admin: «Remover» tira a conta do rodízio desta máquina. Se ela for de um participante, ele entra de novo com ela para voltar.";
+
+// ---- O tutorial "Mais contas do Claude" no desenho de 19 dez 2026: cartões de explicação e um cartão por conta.
+/** Um cartão de explicação do rodízio (ícone, título e uma frase). */
+export interface ExplicacaoDoRodizio { icone: "arrow-right-left" | "globe" | "users-round"; titulo: string; texto: string }
+/**
+ * Os cartões de explicação que valem para esta máquina: a troca automática sempre; o Claude Code Global só quando ele
+ * está na lista; o Claude Code Compartilhado só quando a máquina aceita no rodízio a conta de cada participante.
+ */
+export function explicacoesDoRodizio(view: ContasClaudeView | null): ExplicacaoDoRodizio[] {
+  const global = view?.contas.some((c) => c.global === true) === true;
+  const compartilhado = regrasDoRodizio(view)?.aceitaContas === true;
+  const out: ExplicacaoDoRodizio[] = [{
+    icone: "arrow-right-left", titulo: "Responde a conta com mais folga",
+    texto: compartilhado
+      ? "Quando uma chega ao limite, a próxima assume sozinha, e a conversa continua do ponto em que parou."
+      : "Quando uma bate o limite, a próxima assume sozinha no app, no WhatsApp e no Terminal. A conversa continua do ponto em que parou.",
+  }];
+  if (global) out.push({
+    icone: "globe", titulo: "Claude Code Global",
+    texto: compartilhado
+      ? "As contas do rodízio respondem por todos nesta máquina, uma de cada vez."
+      : "As contas do admin respondem primeiro por todos nesta máquina. As suas são a reserva quando elas chegam ao limite.",
+  });
+  if (compartilhado) out.push({ icone: "users-round", titulo: "Claude Code Compartilhado", texto: "A conta em que você entra vai para o rodízio de todos: atende você e os outros participantes." });
+  return out;
+}
+
+/** O que dá para fazer numa conta, na ordem em que os botões aparecem. Quem desenha liga cada um à ação dele. */
+export type AcaoDaConta = "tirar" | "por-no-rodizio" | "entrar-no-rodizio" | "entrar" | "usar-agora" | "conferir" | "desligar" | "ligar" | "sair" | "remover";
+export type TomDoSelo = "ok" | "aviso" | "erro" | "neutro";
+/** Uma conta pronta para o cartão dela: avatar, título, selos, as duas barras e os botões. */
+export interface CartaoDeConta {
+  /** `rodizio`: uma conta atrás do Claude Code Global; `propria`: uma conta desta pessoa nesta máquina; `global`: o Claude Code Global inteiro, quando a máquina não conta as contas dele. */
+  tipo: "rodizio" | "propria" | "global";
+  /** O número da conta no rodízio (para tirá-la de lá); null fora dele. */
+  n: number | null;
+  /** O id da conta desta máquina (para entrar, conferir, desligar…); null nas do rodízio. */
+  id: string | null;
+  iniciais: string; titulo: string; sub: string | null;
+  selos: { texto: string; tom: TomDoSelo }[];
+  emUso: boolean; sua: boolean;
+  sessao: MedidaDeUso | null; semanal: MedidaDeUso | null;
+  acoes: AcaoDaConta[];
+  /** O que aparece no lugar do botão quando não há o que fazer ("conta do admin"). */
+  nota: string | null;
+}
+/** As contas na ordem da tela: as do rodízio, a frase que as explica e as contas da própria pessoa nesta máquina. */
+export interface ContasNaTela { rodizio: CartaoDeConta[]; dica: string | null; proprias: CartaoDeConta[]; /** A pessoa vê o rodízio inteiro (fora do Compartilhado, ou super admin). */ completo: boolean; compartilhado: boolean }
+
+const TOM_DO_SELO: Record<"ok" | "warn" | "err" | "muted", TomDoSelo> = { ok: "ok", warn: "aviso", err: "erro", muted: "neutro" };
+/** "pronta" é o estado de sempre: sai sem cor, para o verde ficar com a conta que está respondendo. */
+const seloDoEstado = (text: string, tone: "ok" | "warn" | "err" | "muted"): { texto: string; tom: TomDoSelo } => ({ texto: text, tom: text === "pronta" ? "neutro" : TOM_DO_SELO[tone] });
+/** As letras do avatar: as duas primeiras do e-mail; sem e-mail, a inicial do rótulo e o número ("Conta 3" → "C3", "Login padrão" → "LP"). */
+export function iniciaisDaConta(email: string | null, rotulo: string): string {
+  const doEmail = email === null ? "" : (email.split("@")[0] ?? "").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2);
+  if (doEmail !== "") return doEmail.toUpperCase();
+  const p = rotulo.trim().split(/\s+/).map((x) => x.replace(/[^\p{L}\p{N}]/gu, "")).filter((x) => x !== "");
+  const segunda = p[1] === undefined ? "" : /^\d+$/.test(p[1]) ? p[1].slice(0, 2) : (p[1][0] ?? "");
+  return `${p[0]?.[0] ?? "?"}${segunda}`.toUpperCase();
+}
+/**
+ * O modelo da lista "Contas do Claude nesta máquina": um cartão por conta. As do rodízio do Claude Code Global passam
+ * por `linhasDoRodizio` e `rodizioParaQuem`, então a regra de privacidade é a de sempre: o e-mail só entra quando a
+ * máquina o mandou, e o participante do Compartilhado só recebe as contas dele. `tiraDoRodizio` é o papel na conta
+ * (super admin); o botão "tirar" pede também a marca da máquina em cada conta. `travada`: máquina do produto, onde só o
+ * super admin sai do login padrão ou remove uma conta.
+ */
+export function cartoesDeConta(view: ContasClaudeView, p: { superAdmin: boolean; tiraDoRodizio: boolean; travada: boolean }, nowMs = Date.now()): ContasNaTela {
+  const compartilhado = regrasDoRodizio(view)?.aceitaContas === true;
+  const out: ContasNaTela = { rodizio: [], dica: null, proprias: [], completo: !compartilhado || p.superAdmin, compartilhado };
+  for (const c of view.contas) {
+    if (c.global === true) {
+      const quem = rodizioParaQuem(linhasDoRodizio(c.rodizio, nowMs), { compartilhado, superAdmin: p.superAdmin });
+      const linhas = quem.tutorial;
+      const superTira = p.tiraDoRodizio && linhas.some((l) => l.tira);
+      for (const l of linhas) {
+        const doAdmin = !l.sua && (superTira ? !l.tira : !compartilhado);
+        const selos: CartaoDeConta["selos"] = [];
+        if (l.atual && l.estado !== "em uso") selos.push({ texto: "em uso", tom: "ok" });
+        selos.push(seloDoEstado(l.estado, l.tone));
+        if (l.sua) selos.push({ texto: "sua", tom: "neutro" });
+        const partes = [l.email !== null ? `Conta ${l.n}` : null, doAdmin ? "admin" : null].filter((x): x is string => x !== null);
+        out.rodizio.push({
+          tipo: "rodizio", n: l.n, id: null, iniciais: iniciaisDaConta(l.email, `Conta ${l.n}`), titulo: l.email ?? `Conta ${l.n}`, sub: partes.length > 0 ? partes.join(" · ") : null,
+          selos, emUso: l.atual, sua: l.sua, sessao: l.sessao, semanal: l.semanal,
+          acoes: superTira && l.tira ? ["tirar"] : [], nota: superTira && !l.tira ? "conta do admin" : null,
+        });
+      }
+      if (linhas.length === 0) {
+        // A máquina não contou as contas (intermediário de antes) ou a pessoa não vê nenhuma: o global inteiro, com o estado dele.
+        const st = estadoTexto(c, view.atual, nowMs);
+        out.rodizio.push({
+          tipo: "global", n: null, id: null, iniciais: "CG", titulo: "Claude Code Global", sub: "do administrador", selos: [seloDoEstado(st.text, st.tone)],
+          emUso: st.text === "em uso", sua: false, sessao: c.logada ? medidaDeUso(c.uso.sessao, nowMs) : null, semanal: c.logada ? medidaDeUso(c.uso.semanal, nowMs) : null, acoes: [], nota: null,
+        });
+      }
+      out.dica = !quem.completo
+        ? DICA_DO_PARTICIPANTE(linhas.length)
+        : superTira
+        ? `Respondem por todos nesta máquina, em rodízio.${compartilhado ? " As marcadas como «sua» foram postas por você." : ""} ${DICA_SUPER_TIRA}`
+        : compartilhado
+        ? "Respondem por todos nesta máquina, em rodízio. As marcadas como «sua» foram postas por você; só o administrador tira uma conta do rodízio."
+        : linhas.length > 1
+        ? "Do admin: respondem primeiro por todos nesta máquina, em rodízio (quando uma chega ao limite, a próxima assume). As suas contas abaixo são a reserva quando todas chegam ao limite."
+        : "Do admin: responde primeiro por todos nesta máquina. As suas contas abaixo são a reserva quando ele chega ao limite.";
+      continue;
+    }
+    // No Compartilhado o login da máquina não é caminho: deslogado, não aparece (a conta entra pelo botão do rodízio).
+    if (compartilhado && c.padrao && !c.logada) continue;
+    // Conta que está aqui e ainda não foi para o rodízio (a entrega não terminou, ou o login ficou pela metade).
+    const isoladaDoRodizio = compartilhado && !c.padrao;
+    const st = estadoTexto(c, view.atual, nowMs);
+    const acoes: AcaoDaConta[] = [];
+    if (isoladaDoRodizio) acoes.push(c.logada ? "por-no-rodizio" : "entrar-no-rodizio");
+    else if (!c.logada || c.uso.estado === "bloqueada") acoes.push("entrar");
+    if (c.uso.estado === "esgotada") acoes.push("usar-agora");
+    acoes.push("conferir");
+    if (!isoladaDoRodizio) acoes.push(c.ativa ? "desligar" : "ligar");
+    if (c.padrao && c.logada && !p.travada) acoes.push("sair");
+    if (!c.padrao && !p.travada) acoes.push("remover");
+    out.proprias.push({
+      tipo: "propria", n: null, id: c.id, iniciais: iniciaisDaConta(c.email, c.rotulo), titulo: c.email ?? c.rotulo, sub: c.email !== null && !c.rotulo.includes(c.email) ? c.rotulo : null,
+      selos: [isoladaDoRodizio ? { texto: c.logada ? "ainda fora do rodízio" : "login não concluído", tom: "aviso" } : seloDoEstado(st.text, st.tone)],
+      emUso: !isoladaDoRodizio && st.text === "em uso", sua: true, sessao: c.logada ? medidaDeUso(c.uso.sessao, nowMs) : null, semanal: c.logada ? medidaDeUso(c.uso.semanal, nowMs) : null, acoes, nota: null,
+    });
+  }
+  return out;
+}
+/**
+ * Os números do topo da lista: "4 contas", "2 suas", "1 em uso". Número que seria zero não aparece; "suas" só quando
+ * não são todas. Quem não vê o rodízio inteiro (participante do Compartilhado) não lê um total que seria só o dele.
+ */
+export function contagemDasContas(t: ContasNaTela): string[] {
+  const contas = [...t.rodizio, ...t.proprias].filter((c) => c.tipo !== "global");
+  const suas = contas.filter((c) => c.sua).length, emUso = contas.filter((c) => c.emUso).length;
+  const out: string[] = [];
+  if (t.completo && contas.length > 0) out.push(contas.length === 1 ? "1 conta" : `${contas.length} contas`);
+  if (suas > 0 && (!t.completo || suas < contas.length)) out.push(suas === 1 ? "1 sua" : `${suas} suas`);
+  if (emUso > 0) out.push(`${emUso} em uso`);
+  return out;
+}
+/** A linha do passo concluído do tutorial 2: quantas contas a pessoa pôs. null sem nenhuma. */
+export function resumoDasContas(claude: { contasExtras: number; global: boolean }): string | null {
+  const n = claude.contasExtras;
+  if (!Number.isInteger(n) || n <= 0) return null;
+  if (claude.global) return n === 1 ? "1 conta sua no rodízio" : `${n} contas suas no rodízio`;
+  return n === 1 ? "1 conta além da principal" : `${n} contas além da principal`;
+}
 
 /**
  * O tom do recado do cartão das contas, e a classe que o pinta: o que deu certo em verde, o erro em vermelho e o que

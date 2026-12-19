@@ -1,4 +1,5 @@
 import { byId as $, el } from "../lib/dom.js";
+import { icone } from "../lib/icones.js";
 import { contaDoClaudeTravada } from "../lib/pagina-unica.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
@@ -283,21 +284,27 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
   t.steps.forEach((step, i) => {
     const done = view.done[i] === true;
     const cur = i === view.current;
+    // Cada passo é um cartão (desenho de 19 dez 2026): o círculo (✓ no que está feito), o título, a linha do resultado
+    // e, à direita, o botão que reabre o passo.
     const li = el("li", done ? "done" : cur ? "current" : "pending");
-    const num = el("span", "tut-num", done ? "✓" : String(i + 1));
+    const num = el("span", "tut-num");
+    if (done) num.append(icone("check", 14)); else num.textContent = String(i + 1);
     const txt = el("div", "tut-step");
     txt.append(el("strong", "", step.title));
     const reaberto = done && step.refazer === true && passoReaberto?.tut === t.id && passoReaberto.step === step.id;
+    let refazer: HTMLButtonElement | null = null;
     if (done) {
-      // A linha da etapa feita diz o resultado ("Grupo: status · Trocar"); sem resumo, "concluído".
-      const linha = el("p", "", step.resumo?.(ctx.guideCtx(), ctx.waStatus) ?? "concluído");
+      // A linha da etapa feita diz o resultado ("concluído · Grupo: status"); sem resumo, só "concluído".
+      const resumo = step.resumo?.(ctx.guideCtx(), ctx.waStatus) ?? null;
+      txt.append(el("p", "tut-feito", resumo === null ? "concluído" : `concluído · ${resumo}`));
       if (step.refazer === true) {
-        const b = el("button", "linkish", reaberto ? "Pronto" : "Trocar"); b.type = "button";
-        b.title = reaberto ? "Fecha o passo; o que você marcou já vale" : "Reabre este passo para trocar a escolha, sem recomeçar o tutorial";
-        b.addEventListener("click", () => { passoReaberto = reaberto ? null : { tut: t.id, step: step.id, marca: marcaDoPasso() }; paintGuide(); });
-        linha.append(" · ", b);
+        const rotulo = step.rotuloRefazer ?? "Trocar";
+        refazer = el("button", "btn btn-ghost btn-small tut-refazer", reaberto ? "Pronto" : rotulo); refazer.type = "button";
+        refazer.title = reaberto
+          ? (step.body === undefined ? "Fecha o passo" : "Fecha o passo; o que você marcou já vale")
+          : step.body === undefined ? "Reabre a explicação deste passo; nada muda na máquina" : "Reabre este passo para trocar a escolha, sem recomeçar o tutorial";
+        refazer.addEventListener("click", () => { passoReaberto = reaberto ? null : { tut: t.id, step: step.id, marca: marcaDoPasso() }; paintGuide(); });
       }
-      txt.append(linha);
     }
     if (cur || reaberto) {
       txt.append(el("p", "", step.text));
@@ -331,9 +338,18 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
       }
     }
     li.append(num, txt);
+    if (reaberto) li.classList.add("reaberto");
+    if (refazer !== null) li.append(refazer);
     steps.append(li);
   });
   panel.append(steps);
+  // Mais contas do Claude: a lista fica logo abaixo do passo, em andamento ou concluído (antes ela era o corpo do passo
+  // e, concluído, mudava de lugar). Concluído, só com `install`, como os outros painéis de gerência.
+  if (t.id === "contas-claude" && (!view.finished || ctx.caps.install)) {
+    const manage = el("div", "guide-manage");
+    ctx.renderContasClaude(manage);
+    panel.append(manage);
+  }
   // Concluído: o guia vira painel de gerência (o "editar" do CRUD): o que foi escolhido nos passos continua
   // ajustável aqui, sem refazer nada.
   if (view.finished && ctx.caps.install) {
@@ -364,11 +380,6 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
       if (contaDoClaudeTravada(ctx.caps, papelDaConta())) row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}.`);
       else row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}. `, swap);
       manage.append(row);
-      panel.append(manage);
-    } else if (t.id === "contas-claude") {
-      // Concluído: a lista (adicionar, ordem, conferir, desligar) e as últimas trocas ficam aqui.
-      const manage = el("div", "guide-manage");
-      ctx.renderContasClaude(manage);
       panel.append(manage);
     } else if (t.id === "contas-cli") {
       // Concluído, os passos viram só "concluído": trocar de conta, reconectar e sair ficam aqui.

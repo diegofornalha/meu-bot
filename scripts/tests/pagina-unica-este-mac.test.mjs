@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { paginaPermitida, paginaFecha, produtoSoDoApp, listasDoApp, contaDoClaudeTravada, SO_SUPER_TIRA_CONTA } from "../../dist/renderer/lib/pagina-unica.js";
+import { cartoesDeConta } from "../../dist/renderer/lib/contas-claude.js";
 const { aberturaSoEsteMac, hostsDoSeletor } = createRequire(import.meta.url)("../../dist/main/maquina/so-este-mac-core.js");
 
 const abertura = (o) => aberturaSoEsteMac({ soEsteMac: true, hostLocal: true, contaEntrada: true, host: null, hostLocalNome: "local", ...o });
@@ -112,8 +113,13 @@ test("conta do Claude: no app que abre direto na máquina do produto só o super
   // de sair tem a própria guarda.
   const tela = readFileSync(new URL("../../src/renderer/agente/contas-agente.ts", import.meta.url), "utf8");
   assert.ok(tela.includes("const travada = contaDoClaudeTravada(ctx.caps, papelDaConta());"));
-  assert.ok(tela.includes("if (c.padrao && c.logada && !travada) {"), "Sair do login padrão");
-  assert.match(tela, /if \(!travada\) \{\s+const rem = btn\("Remover"/, "Remover da conta isolada");
+  assert.match(tela, /cartoesDeConta\(v, \{[^}]*\btravada\b[^}]*\}\)/, "a trava vai para quem decide os botões");
+  // Quem decide os botões de cada conta é `cartoesDeConta` (lib/contas-claude.ts): travada, nem "sair" nem "remover".
+  const base = { email: null, home: null, ordem: 0, ativa: true, logada: true, uso: { sessao: null, semanal: null, estado: "ok", motivo: null, ate: null, vistoEm: null } };
+  const visao = { contas: [{ ...base, id: "padrao", rotulo: "Login padrão", padrao: true }, { ...base, id: "c-1", rotulo: "Conta 2", padrao: false }], limiares: { sessao: 90, semanal: 95 }, atual: "padrao", proximaEm: null };
+  const botoes = (travada) => cartoesDeConta(visao, { superAdmin: false, tiraDoRodizio: false, travada }).proprias.map((k) => k.acoes);
+  assert.deepEqual(botoes(true), [["conferir", "desligar"], ["conferir", "desligar"]], "travada: sem Sair e sem Remover");
+  assert.deepEqual(botoes(false), [["conferir", "desligar", "sair"], ["conferir", "desligar", "remover"]]);
   assert.match(tela, /async function sairDoLoginPadrao\(\): Promise<void> \{\s+if \(contasOcupado \|\| clState\.running\) return;\s+if \(contaDoClaudeTravada\(ctx\.caps, papelDaConta\(\)\)\) return;/);
   const cliente = readFileSync(new URL("../../src/main/ipc/client.ts", import.meta.url), "utf8");
   for (const canal of ["claude-login:logout", "contas-claude:remover"]) {

@@ -42,6 +42,61 @@ barra do topo, da aba e da conversa vazia). Vale para o meu-bot e para os deriva
   e no Windows (a regra de `.botoes-na-barra` que a punha abaixo da barra saiu). A lista das últimas ações abre para
   cima. As seções de 1 nov 2026, abaixo, descrevem a faixa "no topo": o conteúdo é o mesmo, só o lugar mudou.
 
+## Guia dos tutoriais e tutorial 2 "Mais contas do Claude" no desenho novo (19 dez 2026)
+
+A partir de uma imagem do dono (o tutorial 2 no meu-bot do Claude Code Compartilhado, visto pelo super admin). Duas
+partes: a moldura do guia, que é um código só e vale nos 20 tutoriais, e a lista de contas do tutorial 2.
+
+**Moldura do guia** (`tutoriais/tutoriais.ts` `renderGuide`, CSS no bloco "O guia no desenho de 19 dez 2026" do
+`style.css`, tudo sob `.guide-panel`):
+
+- Cabeçalho sem a linha embaixo. No iPhone Duo fechado o ícone encolhe e fica ao lado do selo.
+- Cada passo (`ol.tut-steps > li`) é um cartão: `done` com ✓ e a linha `p.tut-feito` ("concluído · <resumo>"),
+  `current` com a borda verde, `pending` apagado.
+- O passo com `refazer` ganha um botão à direita (`.tut-refazer`), não mais um link no meio do texto. O nome dele é
+  `GuideStep.rotuloRefazer`; sem isso, "Trocar" (os passos que guardam uma escolha: WhatsApp, grupos, ponte, UAZAPI).
+- Só `p.tut-feito` é verde. Antes todo `p` de um passo concluído saía verde, inclusive o texto do passo reaberto.
+- Passo reaberto (`li.reaberto`): o `li` vira grade e o `.tut-step` fica `display: contents`, para o botão "Pronto"
+  ocupar só a altura do título e o texto usar a largura toda embaixo (em 360 px o texto ficava espremido ao lado dele).
+- O cartão tem respiro por dentro, então o que tinha largura fixa no corpo de um passo precisa encolher: o campo do
+  código do tutorial 1 (`.guide-login .row input`, antes `min-width: 220px`) agora encolhe e o botão quebra de linha.
+
+**Tutorial 2** (`lib/tutoriais.ts`, `agente/contas-agente.ts` `renderContasClaude`, regras em `lib/contas-claude.ts`):
+
+- O resumo é uma frase. O detalhe de cada modo está nos cartões de `explicacoesDoRodizio(view)`, que só mostram o que
+  vale para a máquina: a troca automática sempre, "Claude Code Global" com a conta global na lista, "Claude Code
+  Compartilhado" com `aceitaContas`.
+- A lista deixou de ser corpo do passo (`body: "contas-claude"` saiu): o guia a desenha logo abaixo do passo, em
+  andamento ou concluído. Por isso "Refazer" só reabre a explicação e não desenha a lista duas vezes. Concluído, a
+  lista pede `caps.install`, como os outros painéis de gerência.
+- `cartoesDeConta(view, { superAdmin, tiraDoRodizio, travada })` devolve o modelo da tela: `rodizio` (as contas atrás
+  do Claude Code Global), `dica` (a frase de quem cuida delas) e `proprias` (as contas da pessoa nesta máquina). Cada
+  cartão traz iniciais, título, selos, as duas medidas (`MedidaDeUso`: percentual, cor a partir de 80% e 95%, prazo) e
+  `acoes`, a lista dos botões na ordem. Quem decide qual botão existe é esta função, com teste; `botaoDaAcao`, na
+  tela, só liga cada nome à ação de sempre (mesmos textos de dica, mesmos dois cliques).
+- Privacidade igual à de antes, porque o modelo passa por `linhasDoRodizio` e `rodizioParaQuem`: o e-mail só vira
+  título quando a máquina o mandou (contas da própria pessoa; todas para o super admin) e o participante do
+  Compartilhado só recebe as contas dele. Sem e-mail, o título é "Conta 3" e o avatar, "C3".
+- "pronta" sai sem cor, para o verde ficar com a conta em uso (borda, avatar e selo). `contagemDasContas` não mostra
+  total a quem não vê o rodízio inteiro, nem "suas" quando todas são da pessoa.
+- A frase "N contas suas estão no rodízio" (`situacaoNoRodizio` com tom ok) não aparece mais na lista: o passo
+  concluído, a contagem e o selo «sua» já dizem. O que pede ação (falta a conta, a conta caiu) vai em faixa de aviso.
+- "Últimas trocas" e os limiares ficam no cartão recolhido "Ajustes e histórico". O aberto/fechado mora em
+  `ajustesAbertos` (variável do módulo), porque o guia repinta a cada leitura da máquina.
+- Selo, faixa, cartão recolhido e botão com ícone são as peças de `admin/pecas.ts` (o `admin.css` é carregado nas duas
+  variantes). O que é só do guia está no `style.css`: `.guia-explica*`, `.contas-*`, `.conta-cartao`, `.conta-avatar`,
+  `.conta-medida*`, `.conta-barra`, `.conta-acoes`, `.conta-adicionar`.
+- Largura: o cartão da conta quebra sozinho (`flex-wrap`), sem depender de `body.duo-fechado`; os cartões de
+  explicação usam `@container` no `.guia-contas`. A largura que conta é a do painel: com a lista de conversas ao lado
+  (Duo aberto), o painel é estreito numa janela larga.
+
+Como ver sem o app: o módulo `agente/contas-agente.js` carrega num HTML de bancada com os `#cl-*` do `index.html`,
+um `window.meuBot` falso e o `ctx` preenchido à mão (`caps`, `account`, `paintGuide`, `armConfirm`); a moldura entra
+como DOM igual ao do `renderGuide`. Foi assim que os estados abaixo foram conferidos em 360, 760, 900 e 1200 px:
+super admin e participante do Compartilhado (com e sem conta, em cortesia), Global sem Compartilhado, intermediário
+de antes, máquina pessoal, todas no limite, lista indisponível, passo reaberto, aviso "Antes de entrar", recolhido
+aberto, ação que falha e a confirmação do "Remover".
+
 ## Janela de conversa: barra do topo, aba e conversa vazia (19 dez 2026)
 
 Segunda parte do desenho novo da janela (a primeira é a seção acima).
