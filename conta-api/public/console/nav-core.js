@@ -3,14 +3,14 @@
 // (#menu) continua sendo a fonte do que a conta vê: o console.js esconde os itens por papel e passa os que sobram aqui.
 
 /** As abas fixas embaixo, no celular. O resto do menu mora na folha "Mais". */
-export const ABAS = ["overview", "marketplace", "plan", "support"];
+export const ABAS = ["marketplace", "overview", "plan", "support"];
 
 /**
  * Os grupos do menu, na ordem da lateral (o index.html segue esta tabela; o teste confere). `rotulo` é o da lateral,
  * `noMais` o da folha "Mais"; o primeiro grupo não tem rótulo. Na folha, as seções de ABAS ficam de fora.
  */
 export const GRUPOS = [
-  { chave: "inicio", rotulo: null, noMais: null, secoes: ["overview", "marketplace", "plan"] },
+  { chave: "inicio", rotulo: null, noMais: null, secoes: ["marketplace", "overview", "plan"] },
   { chave: "conta", rotulo: "Conta", noMais: "Sua conta", secoes: ["profile", "devices", "sales"] },
   { chave: "suporte", rotulo: "Suporte e uso", noMais: "Suporte e uso", secoes: ["support", "janelas", "usage"] },
   { chave: "admin", rotulo: "Administração", noMais: "Administração", secoes: ["access", "audit"] },

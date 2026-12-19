@@ -20,9 +20,11 @@ const secoesDe = (grupos) => grupos.map((g) => [g.rotulo, g.itens.map((i) => i.s
 
 test("nav: conta comum vê as quatro abas e, no Mais, só Perfil, Devices e Organizações", () => {
   const m = navegacaoMovel(itensDoMenu({ orgs: ["coflow"] }), "overview");
-  assert.deepEqual(m.abas.map((a) => [a.secao, a.rotulo]), [["overview", "Visão geral"], ["marketplace", "Marketplace"], ["plan", "Plano"], ["support", "Suporte"]]);
+  assert.deepEqual(m.abas.map((a) => [a.secao, a.rotulo]), [["marketplace", "Marketplace"], ["overview", "Visão geral"], ["plan", "Plano"], ["support", "Suporte"]]);
   assert.deepEqual(secoesDe(m.grupos), [["Sua conta", ["profile", "devices"]], ["Organizações", ["coflow", "org-nova"]]]);
   assert.equal(m.ativa, "overview");
+  // O Marketplace vem primeiro (pedido do dono, 19 dez 2026), mas entrar no console continua abrindo a Visão geral.
+  assert.equal(abaDa(null), "overview");
 });
 
 test("nav: super admin vê todos os grupos do Mais, na ordem da referência, sem as seções que são abas", () => {
@@ -38,7 +40,7 @@ test("nav: super admin vê todos os grupos do Mais, na ordem da referência, sem
 
 test("nav: na lateral o Suporte fica em \"Suporte e uso\" e grupo sem item visível some", () => {
   const comum = gruposVisiveis(itensDoMenu());
-  assert.deepEqual(secoesDe(comum), [[null, ["overview", "marketplace", "plan"]], ["Conta", ["profile", "devices"]], ["Suporte e uso", ["support"]], ["Organizações", ["org-nova"]]]);
+  assert.deepEqual(secoesDe(comum), [[null, ["marketplace", "overview", "plan"]], ["Conta", ["profile", "devices"]], ["Suporte e uso", ["support"]], ["Organizações", ["org-nova"]]]);
   assert.equal(comum.some((g) => g.chave === "admin"), false, "conta comum não vê Administração");
   assert.deepEqual(gruposVisiveis(itensDoMenu({ superAdmin: true })).map((g) => g.rotulo), [null, "Conta", "Suporte e uso", "Administração", "Organizações"]);
 });
