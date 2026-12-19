@@ -897,6 +897,13 @@ as boxes, com o mesmo comentário para todos, e nada dizia de quem era cada chav
   `admins/<super>.json`, que só o app do super admin leva) mais os reconhecidos na tela
   (`userData/admins-reconhecidos.json`): "É um admin…" dá nome a uma chave que já está na máquina. Para a central de
   auditoria carimbar as linhas de um admin pela chave ele ainda precisa do `--admin "Fulano" --chave "…"`.
+- **Rótulos dos selos** (`rotulosDeAcesso`, `src/renderer/lib/admin-view.ts`): uma chave só da classe fica com o
+  rótulo curto ("você", "cliente", "entrega"). Duas ou mais na mesma conta ganham o que as distingue, porque
+  "você você" e "cliente cliente" pareciam a mesma chave repetida: "você · app admin" (`~/.ssh/meu-bot-admin`) e
+  "você · chave pessoal" (`~/.ssh/id_…`; `ChaveDeAcesso.desteMac`, que o main preenche); "cliente · aparelho 1/2"
+  para aparelhos da mesma conta e "cliente · conta xxxx" quando a box tem clientes de contas diferentes (a conta e o
+  aparelho vêm do comentário `meu-bot-cliente:<conta>:<aparelho>`); "entrega · caixa/ponte/auditoria". O título do
+  selo traz a impressão, a conta e o aparelho inteiros.
 - **Tela:** cartão "Quem entra" na aba Usuários (`src/renderer/admin/acessos-cartao.ts`), acima da lista, uma conta
   por linha (sem tabela: cabe no iPhone Duo fechado). Ler é de quem tem root; **só o super admin** autoriza, revoga
   (de uma box ou "de tudo", root incluído), tira uma chave desconhecida e copia o código de acesso. Tirar e revogar

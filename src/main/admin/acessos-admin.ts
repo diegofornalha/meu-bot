@@ -34,15 +34,12 @@ function admins(): SupportAdmin[] {
   for (const a of [...adminsInscritos(), ...reconhecidos()]) if (!out.some((x) => x.chave === a.chave)) out.push(a);
   return out;
 }
+const publicaDesteMac = (f: string): string | null => { try { return publicKeyBody(fs.readFileSync(path.join(os.homedir(), ".ssh", `${f}.pub`), "utf8")); } catch { return null; /* este Mac não tem essa */ } };
 /** As públicas deste Mac (a do suporte e as pessoais): o que a tela chama de "você". */
 export function chavesDesteMac(): string[] {
-  const out: string[] = [];
-  for (const f of ["meu-bot-admin", "id_ed25519", "id_rsa", "id_ecdsa"]) {
-    try { const c = publicKeyBody(fs.readFileSync(path.join(os.homedir(), ".ssh", `${f}.pub`), "utf8")); if (c !== null) out.push(c); } catch { /* este Mac não tem essa */ }
-  }
-  return out;
+  return ["meu-bot-admin", "id_ed25519", "id_rsa", "id_ecdsa"].map(publicaDesteMac).filter((c): c is string => c !== null);
 }
-const conhecidas = (): Conhecidas => { const meu = chavesDesteMac(); return { esteMac: meu, admins: admins().filter((a) => !meu.includes(a.chave)) }; };
+const conhecidas = (): Conhecidas => { const meu = chavesDesteMac(); return { esteMac: meu, esteMacApp: publicaDesteMac("meu-bot-admin"), admins: admins().filter((a) => !meu.includes(a.chave)) }; };
 const nomeDeAdmin = (v: unknown): string => {
   const n = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
   if (!/^[\p{L}\p{N} ._-]{1,40}$/u.test(n)) throw new Error("nome de admin inválido (letras, números, espaço, ponto, - ou _; até 40)");
