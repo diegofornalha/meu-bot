@@ -696,6 +696,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
 
   function render(): void {
     if (page === null) return;
+    // O pedido de foco no campo do link vale só para esta pintura: se ela não chegar a "Meus módulos" (ficha aberta,
+    // lista ainda lendo), ele se perde em vez de puxar o foco numa repintura qualquer depois.
+    const focar = focarImportar; focarImportar = false;
     panel.replaceChildren();
     const l = aberto === null ? undefined : listaDo(aberto);
     const m = l?.modulos.find((x) => x.id === aberto);
@@ -730,8 +733,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const faixa = (): void => { if (!faixaFechada()) panel.append(faixaParaQuemCria({ aoPasso: (a) => { if (a === "guia") abrirGuia(); else irAoImportar(); }, aoMarketplace: (b) => abrirMarketplace(b, null), aoFechar: fecharFaixa })); };
     const meus = (l: ModulosLista | undefined): void => {
       panel.append(blocoMeus(l));
-      if (!focarImportar) return;
-      focarImportar = false;
+      if (!focar) return;
       campoImportar?.scrollIntoView({ block: "center" });
       campoImportar?.focus({ preventScroll: true });
     };
