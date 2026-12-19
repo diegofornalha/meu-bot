@@ -17,12 +17,17 @@ export const statuslineAtiva = (e: StatuslineEstado | null, janela: ProAccess): 
 
 export const DESCRICAO_STATUSLINE = "A linha de uso embaixo da conversa: modelo, contexto, conta, sessão, semana e espaço, sempre à vista.";
 
-/** O cartão "Status line" da página Módulos (bloco Adicionais): liberada (sem ligar e desligar) ou a oferta. */
-export function cartaoStatusline(e: StatuslineEstado): VistaCartaoAnexos {
+/**
+ * O cartão "Status line" da página Módulos (bloco Adicionais): liberada (sem ligar e desligar) ou a oferta. Liberada,
+ * `podeEscolher` (o app instala na máquina, caps.install) põe "Escolher o que aparece", que abre o guia statusline: ele
+ * está fora da lista de Tutoriais, e é o caminho de quem comprou até a escolha que a ficha do Marketplace promete.
+ */
+export function cartaoStatusline(e: StatuslineEstado, podeEscolher = false): VistaCartaoAnexos {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_STATUSLINE);
   if (e.liberado) {
     const origem = e.incluido ? "Incluída na sua conta de super admin." : e.peloPro ? "Incluída no seu plano Pro." : "Assinada na sua conta.";
-    return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${origem} A linha de uso aparece embaixo de cada conversa.`, acoes: [], caminho };
+    const acoes = podeEscolher ? [{ acao: "configurar" as const, rotulo: "Escolher o que aparece", principal: false }] : [];
+    return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${origem} A linha de uso aparece embaixo de cada conversa.`, acoes, caminho };
   }
   const p = e.aVenda === null ? null : reais(e.aVenda.centavos);
   const selo = { texto: p === null ? "Adicional" : `${p}/mês`, classe: "" as const };

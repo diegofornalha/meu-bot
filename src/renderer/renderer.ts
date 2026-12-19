@@ -2596,7 +2596,11 @@ void (async () => {
       // Adicional "Fila de mensagens" (bloco Adicionais), no mesmo molde: o estado é o da caixa de escrever (conversa/fila.ts).
       fila: !caps.chat ? null : { estado: estadoDaFila, assinar: assinarFila, conferir: conferirFila, mudar: mudarFila },
       // Adicional "Status line" (bloco Adicionais), no mesmo molde, sem ligar e desligar: o estado é o da linha de uso (conversa/statusline.ts).
-      statusline: !caps.chat ? null : { estado: estadoDaStatusline, assinar: assinarStatusline, conferir: conferirStatusline, mudar: mudarStatusline },
+      // "Escolher o que aparece" abre o guia statusline, que segue fora da lista (oculto), como o "Configurar" do CRM.
+      statusline: !caps.chat ? null : {
+        estado: estadoDaStatusline, assinar: assinarStatusline, conferir: conferirStatusline, mudar: mudarStatusline,
+        configurar: !caps.install ? null : () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); },
+      },
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
       crm: !caps.install || soDoProduto !== null ? null : {

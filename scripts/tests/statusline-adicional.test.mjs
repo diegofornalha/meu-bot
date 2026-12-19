@@ -72,13 +72,24 @@ test("o cartão da página Módulos: oferta com preço e Assinar, e liberada sem
   }
 });
 
+test("o cartão leva quem tem até \"Escolher o que aparece\" (o guia está fora da lista); sem a Status line, só a oferta", () => {
+  const liberada = janela.cartaoStatusline(estado({ liberado: true, ligado: true, aVenda: null }), true);
+  assert.deepEqual(liberada.acoes, [{ acao: "configurar", rotulo: "Escolher o que aparece", principal: false }]);
+  assert.deepEqual(janela.cartaoStatusline(estado({ liberado: true, ligado: true, aVenda: null }), false).acoes, [], "app sem caps.install: o guia não instala, sem a ação");
+  for (const o of [{}, { logado: false }, { aVenda: null }]) assert.ok(!janela.cartaoStatusline(estado(o), true).acoes.some((a) => a.acao === "configurar"), "sem a Status line não há o que escolher");
+  const r = ler("src/renderer/renderer.ts");
+  assert.match(r, /configurar: !caps\.install \? null : \(\) => \{ const t = TUTORIAIS\.find\(\(x\) => x\.id === "statusline"\); if \(t !== undefined\) openGuide\(t\); \}/);
+  assert.match(ler("src/renderer/modulos/modulos-page.ts"), /if \(acao === "configurar"\) \{ ad\.configurar\?\.\(\); return; \}/);
+  assert.match(ler("src/renderer/lib/tutoriais.ts"), /id: "statusline",[^}]*?oculto: true/, "o guia continua fora da lista");
+});
+
 test("a janela: a linha só com o adicional; os avisos de limite e de espaço não passam por ela", () => {
   const r = ler("src/renderer/renderer.ts");
   const pinta = r.slice(r.indexOf("function paintContext("), r.indexOf("function checkSessionThreshold("));
   assert.match(pinta, /if \(!comStatusline\(\)\) tab = null;/);
   assert.doesNotMatch(pinta, /checkSessionThreshold\(\)|checkEspacoThreshold\(\)/, "os avisos são chamados fora da linha");
   assert.match(r, /paintContext\(active\(\)\); checkSessionThreshold\(\); checkEspacoThreshold\(\);/);
-  assert.match(r, /statusline: !caps\.chat \? null : \{ estado: estadoDaStatusline/);
+  assert.match(r, /statusline: !caps\.chat \? null : \{\s*estado: estadoDaStatusline/);
   assert.match(ler("src/renderer/modulos/modulos-page.ts"), /deps\.statusline === null \? null : novoAdicional\("Status line"/);
 });
 
