@@ -491,7 +491,7 @@ test("catalogoComCortesia: o Compartilhado entra no catálogo (cortesia e super 
   assert.ok(sup.produtos.includes("meu-bot-compartilhado"));
   assert.ok(sup.produtos.includes("meu-bot-navegador"));
   assert.ok(sup.produtos.includes("meu-bot-computador"));
-  assert.ok(sup.produtos.includes("meu-bot-acervo"), "o Acervo, só de cortesia por enquanto");
+  assert.ok(sup.produtos.includes("meu-bot-acervo"), "o super admin sempre tem o Acervo, à venda ou não");
 });
 
 test("contasPorAddon: conta quem tem o add-on por pagamento em dia, cortesia válida ou concessão com a licença em dia", () => {

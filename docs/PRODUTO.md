@@ -44,7 +44,7 @@ tela fixa do app. A dinâmica do Marketplace:
 
 **O que o app ainda não segue** (19 dez 2026; cada item vira cartão no quadro):
 
-1. O Acervo já é um adicional (`meu-bot-acervo`), mas ainda sem preço: por enquanto só é dado por cortesia, ou vem com o Pro.
+1. O Acervo (`meu-bot-acervo`, R$ 97/mês) está à venda só no staging: na produção ele entra depois da compra de teste; até lá, vem por cortesia ou com o Pro.
 2. Não existe "instalar e testar" por módulo: o período de teste é só o do Pro, na conta.
 3. O Marketplace vende só o catálogo da casa: ainda não há como outra pessoa publicar um módulo, de graça ou com suporte.
 4. As dicas das linhas da lateral ainda dizem "(plano Pro)", e não o adicional.

@@ -8,7 +8,7 @@ import { filtrarItens } from "./busca-core.js";
  * fica enxuto e vende módulos avulsos). O nome técnico decide, porque o catálogo só sabe "app": o Navegador do agente,
  * por exemplo, é no catálogo um adicional do Claude Code Compartilhado, e na vitrine é um módulo.
  */
-export const IDS_DE_MODULO = ["meu-bot-navegador", "meu-bot-anexos", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso"];
+export const IDS_DE_MODULO = ["meu-bot-navegador", "meu-bot-anexos", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo"];
 
 /**
  * Os módulos que ainda não estão à venda no ambiente: aparecem em "Módulos" como "Em breve", sem contratar e sem
@@ -21,6 +21,7 @@ export const MODULOS_PREVISTOS = [
   { id: "meu-bot-computador", nome: "Computador", resumo: "A tela da máquina do bot ao vivo, para ver e controlar o que o agente faz.", centavos: 9700 },
   { id: "meu-bot-google", nome: "Google e E-mail", resumo: "A Conta Google no app: e-mails, Agenda e planilhas, com o agente fazendo por você.", centavos: 9700 },
   { id: "meu-bot-crm-avulso", nome: "CRM", resumo: "O agente anota no CRM o que acontece nas conversas do WhatsApp e no Gmail.", centavos: 9700 },
+  { id: "meu-bot-acervo", nome: "Acervo", resumo: "A página com tudo o que o seu agente sabe fazer, e a biblioteca para pedir habilidades novas.", centavos: 9700 },
 ];
 
 /** Os itens da vitrine: os do catálogo, mais os módulos previstos que o catálogo ainda não vende (`previsto: true`). */
@@ -140,11 +141,12 @@ const P = {
   notebook: "M5 5h14v10H5zM2 19h20",
   maisPessoa: "M10 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM3.5 20c.7-3.4 3.3-5.5 6.5-5.5 1.6 0 3 .5 4.2 1.4M19 14v6M16 17h6",
   tomada: "M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4",
+  livro: "M4 5h6a2 2 0 012 2v12a2 2 0 00-2-2H4zM20 5h-6a2 2 0 00-2 2v12a2 2 0 012-2h6z",
 };
 const ICONES = {
   pro: [P.estrela, "azul"], "meu-bot-compartilhado": [P.terminal, "grafite"], "meu-bot-diego": [P.blocos, "roxo"], "meu-bot-finance": [P.grafico, "verde"],
   "meu-bot-video": [P.play, "rosa"], "meu-bot-modelo-avancado": [P.brilho, "laranja"], "meu-bot-navegador": [P.globo, "azul"], "meu-bot-anexos": [P.clipe, "verde-agua"],
-  "meu-bot-computador": [P.monitor, "grafite"], "meu-bot-google": [P.email, "vermelho"], "meu-bot-crm-avulso": [P.pessoas, "roxo"],
+  "meu-bot-computador": [P.monitor, "grafite"], "meu-bot-google": [P.email, "vermelho"], "meu-bot-crm-avulso": [P.pessoas, "roxo"], "meu-bot-acervo": [P.livro, "laranja"],
   "extra-maquina": [P.servidor, "grafite"], "extra-device": [P.notebook, "azul"], "extra-assento": [P.maisPessoa, "verde"],
 };
 const POR_CATEGORIA = { plano: [P.estrela, "azul"], modulos: [P.blocos, "verde-agua"], apps: [P.blocos, "roxo"], adicionais: [P.brilho, "laranja"], extras: [P.servidor, "grafite"], ferramentas: [P.tomada, "verde-agua"] };

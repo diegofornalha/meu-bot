@@ -15,8 +15,8 @@ import { ADDON_ACERVO, ADDON_COMPUTADOR, ADDON_GOOGLE, ADDON_NAVEGADOR } from ".
 
 /**
  * O adicional que libera cada página, pelo nome que ele tem em ADDONS (src/main/app/variant-core.ts). A Conta Google e
- * o E-mail são um adicional só (o E-mail lê a Conta Google da máquina). Os quatro estão no catálogo; o do Acervo ainda
- * não tem preço, e por enquanto só é dado por cortesia (docs/planos/recursos-pagos.md).
+ * o E-mail são um adicional só (o E-mail lê a Conta Google da máquina). Os cinco estão no catálogo (o Acervo, por
+ * enquanto, só no staging: docs/planos/recursos-pagos.md).
  */
 export const ADICIONAL_DA_PAGINA: Readonly<Record<string, string>> = {
   acervo: ADDON_ACERVO,
