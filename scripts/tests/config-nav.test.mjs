@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { NAVEGACAO, ordemDaNavegacao, primeiroAssunto } = await import("../../dist/renderer/lib/config-nav.js");
+const { NAVEGACAO, listaNaTelaAoAbrir, ordemDaNavegacao, primeiroAssunto } = await import("../../dist/renderer/lib/config-nav.js");
 const { ehIcone } = await import("../../dist/renderer/lib/icones.js");
 const html = readFileSync(new URL("../../src/renderer/index.html", import.meta.url), "utf8");
 const dialogo = html.slice(html.indexOf('id="settings-dialog"'), html.indexOf("</dialog>", html.indexOf('id="settings-dialog"')));
@@ -41,4 +41,18 @@ test("os assuntos do deep link existem na página", async () => {
 test("linha da navegação escondida some de verdade (o display da classe não vence o hidden)", () => {
   const css = readFileSync(new URL("../../src/renderer/style.css", import.meta.url), "utf8");
   assert.match(css, /\.config-nav-item\[hidden\][^{]*\{\s*display:\s*none;/);
+});
+
+test("Duo fechado: abrir pelo botão mostra a lista; deep link para um assunto que a janela tem vai direto a ele", () => {
+  assert.equal(listaNaTelaAoAbrir(["conta", "aparencia"], null), true);
+  assert.equal(listaNaTelaAoAbrir(["conta", "aparencia"], "conta"), false);
+  assert.equal(listaNaTelaAoAbrir(["aparencia"], "conta"), true, "assunto escondido nesta janela: começa pela lista");
+  assert.equal(listaNaTelaAoAbrir(["aparencia"], "nao-existe"), true);
+});
+
+test("Duo fechado: a lista e o assunto se alternam pela classe do form, e o voltar existe na página", () => {
+  const css = readFileSync(new URL("../../src/renderer/style.css", import.meta.url), "utf8");
+  assert.match(dialogo, /id="settings-voltar"/);
+  assert.match(css, /body\.duo-fechado #settings-dialog form\.lista-na-tela > \.config-conteudo, body\.duo-fechado #settings-dialog form:not\(\.lista-na-tela\) > \.config-lado \{ display: none; \}/);
+  assert.match(css, /\n\.config-voltar \{ display: none; \}/, "fora do Duo fechado o voltar não aparece");
 });

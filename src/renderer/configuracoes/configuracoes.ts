@@ -1,24 +1,38 @@
-import { licenseSummary, deviceLine } from "../lib/admin-view.js";
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { icone, type NomeIcone } from "../lib/icones.js";
-import { ordemDaNavegacao, primeiroAssunto } from "../lib/config-nav.js";
-import { ctx } from "../app/ctx.js";
+import { listaNaTelaAoAbrir, ordemDaNavegacao, primeiroAssunto } from "../lib/config-nav.js";
+import { CLASSE_DUO_FECHADO } from "../lib/dobra.js";
+import { resumoDaPagina } from "../lib/sua-conta-view.js";
+import { hostLabel } from "../lib/probe-text.js";
+import { relerPlano } from "../lib/aviso-pagamento.js";
+import { ctx, ehRemoto } from "../app/ctx.js";
 import { paintEspaco } from "./espaco.js";
 import { carregarControleRemoto, ligarControleRemoto } from "./controle-remoto.js";
-import { aoMudarConta, blocoConta, contaAtual } from "../conta/conta.js";
+import { aoMudarConta, cancelarEntrada, contaAtual, entrarNaConta, sairDaConta } from "../conta/conta.js";
+import { desenharSuaConta, type AcoesSuaConta, type DadosSuaConta } from "./sua-conta.js";
 
-function openSettings(): void {
+/** Abre as Configurações; `pedido` é o assunto que um deep link quer ver (sem ele, o primeiro que a janela tem). */
+function openSettings(pedido: string | null = null): void {
   if (ctx.dialog.open) return;
   ctx.paintSupport(); void ctx.refreshSupportState(); void loadAlertPrefs(); paintEspaco(ctx.account?.cota); if (ctx.caps.controleRemoto) carregarControleRemoto();
   void window.meuBot.updateState().then(ctx.paintUpdateState).catch(() => undefined);
   ctx.settingsError.hidden = true;
-  mostrarAssunto(null);
+  mostrarAssunto(pedido);
+  listaNaTela(listaNaTelaAoAbrir(visiveis(), pedido));
   ctx.dialog.showModal();
 }
 
 /* ---------- Navegação: um assunto por vez (a ordem e os nomes vêm de lib/config-nav.ts) ---------- */
 const navEl = $<HTMLElement>("settings-nav");
+const formEl = $<HTMLElement>("settings-form");
+const voltarBtn = $<HTMLButtonElement>("settings-voltar");
+/**
+ * No Duo fechado (uma coluna) a tela é a lista dos assuntos OU o assunto, com "‹ Configurações" para voltar; a classe
+ * diz qual dos dois. Na janela larga os dois aparecem lado a lado e a classe não muda nada.
+ */
+const listaNaTela = (sim: boolean): void => { formEl.classList.toggle("lista-na-tela", sim); };
+const duoFechado = (): boolean => document.body.classList.contains(CLASSE_DUO_FECHADO);
 const botoesNav = new Map<string, HTMLButtonElement>();
 const tituloAvancado = el("p", "config-nav-titulo", "Avançado");
 const grupoDe = (id: string): HTMLDetailsElement | undefined => ctx.settingsGroups.find((g) => g.dataset["group"] === id);
@@ -28,7 +42,7 @@ function mostrarAssunto(id: string | null): void {
   const alvo = primeiroAssunto(visiveis(), id);
   for (const g of ctx.settingsGroups) g.open = g.dataset["group"] === alvo;
   pintarNav();
-  $<HTMLElement>("settings-form").querySelector<HTMLElement>(".config-conteudo")?.scrollTo({ top: 0 });
+  formEl.querySelector<HTMLElement>(".config-conteudo")?.scrollTo({ top: 0 });
 }
 /** Acompanha o que a janela tem: assunto que aparece ou some (espaço, suporte, conta) entra ou sai da navegação. */
 function pintarNav(): void {
@@ -48,11 +62,17 @@ function montarNav(): void {
     const b = el("button", "config-nav-item");
     b.type = "button";
     if (item.avancado) b.dataset["avancado"] = "1";
-    b.append(icone(item.icone as NomeIcone), el("span", "", item.nome));
-    b.addEventListener("click", () => mostrarAssunto(item.id));
+    // A seta do fim da linha só aparece no Duo fechado, onde tocar leva a outra tela (style.css).
+    b.append(icone(item.icone as NomeIcone), el("span", "config-nav-nome", item.nome), icone("chevron-right", 16));
+    b.addEventListener("click", () => { mostrarAssunto(item.id); listaNaTela(false); if (duoFechado()) voltarBtn.focus(); });
     botoesNav.set(item.id, b);
     navEl.append(b);
   }
+  voltarBtn.addEventListener("click", () => {
+    listaNaTela(true);
+    // O foco volta à linha do assunto de onde a pessoa saiu, para o teclado continuar dali.
+    for (const [id, b] of botoesNav) if (grupoDe(id)?.open === true) b.focus();
+  });
   for (const g of ctx.settingsGroups) {
     // O título do assunto não abre nem fecha nada: é só o cabeçalho da página.
     const sum = g.querySelector<HTMLElement>(":scope > summary");
@@ -83,31 +103,41 @@ const alertWa = $<HTMLInputElement>("alert-wa");
 const alertsHint = $<HTMLElement>("alerts-hint");
 let alertPrefsLoaded: { whatsapp: boolean } | null = null;
 /**
- * Grupo "Sua conta" (lado da pessoa), o último das Configurações e recolhido como os outros: plano, status, membro
- * desde, ciclo e os devices da conta, só leitura, como as telas de billing do Rambox. Quem muda isso é o admin
- * (pela página Suporte). O grupo é fixo no HTML; aqui só o corpo e o resumo da linha do título.
+ * Assunto "Sua conta" (lado da pessoa): a conta meu-bot deste Mac e, nas máquinas, a licença e os aparelhos dela, só
+ * leitura, como as telas de billing do Rambox. Quem muda a licença é o admin (pela página Suporte). O grupo é fixo no
+ * HTML; aqui se juntam os dados e a frase de resumo do título, e o desenho fica em sua-conta.ts.
  */
 const licensePanel = $<HTMLDetailsElement>("license-panel");
 const licenseBody = $<HTMLElement>("license-body");
 const licenseSum = $<HTMLElement>("license-sum");
+/** Aparelhos que a pessoa deixou abertos na lista, para um repinte não os fechar; null = ainda não mexeu (o primeiro abre). */
+let aparelhosAbertos: Set<string> | null = null;
+const acoesDaConta: AcoesSuaConta = {
+  entrar: entrarNaConta, cancelar: cancelarEntrada, sair: sairDaConta,
+  usarDaConta: () => window.meuBot.planoUsarDaConta(),
+  tirarDaConta: () => window.meuBot.planoTirarDaConta(),
+  aoMudarPlano: async () => { await relerPlano(); pintarSuaConta(licencaDaJanela()); },
+  aoAlternarAparelho: (id, aberto) => { aparelhosAbertos ??= new Set(); if (aberto) aparelhosAbertos.add(id); else aparelhosAbertos.delete(id); },
+};
+/** A licença que a página mostra agora: a janela deste Mac não tem licença de máquina; nas outras, a última lida. */
+const licencaDaJanela = (): DadosSuaConta["licenca"] => (ctx.windowHost === "local" ? undefined : ctx.license);
+function pintarSuaConta(licenca: DadosSuaConta["licenca"]): void {
+  const conta = contaAtual();
+  const email = conta !== null && conta.situacao === "dentro" && conta.conta !== null ? conta.conta.email : null;
+  // O e-mail vai num trecho próprio, que some no modo gravação (`body.gravando .conta-quem`), como o cartão da conta.
+  const resumo = resumoDaPagina(email, licenca === "lendo" ? null : licenca);
+  const sep = resumo.resto !== "" ? " · " : "";
+  licenseSum.replaceChildren(...(email !== null ? [el("span", "conta-quem", `${resumo.quem}${sep}`), resumo.resto] : [`${resumo.quem}${sep}${resumo.resto}`]));
+  licenseBody.replaceChildren(...desenharSuaConta({ conta, licenca, remoto: ehRemoto(), onde: hostLabel(ctx.windowHost), addons: ctx.caps.addons, abertos: aparelhosAbertos }, acoesDaConta));
+}
 async function loadLicensePanel(): Promise<void> {
   // A conta meu-bot é deste Mac: aparece em toda janela da pessoa (também em "este Mac"). A licença abaixo é da máquina.
   if (!ctx.caps.chat) { licensePanel.hidden = true; return; }
   licensePanel.hidden = false;
-  const conta = contaAtual();
-  const contaTxt = conta !== null && conta.situacao === "dentro" && conta.conta !== null ? conta.conta.email : "entrar";
-  const bloco = blocoConta();
-  if (ctx.windowHost === "local") { licenseSum.textContent = contaTxt; licenseBody.replaceChildren(bloco); return; }
-  const view = await ctx.refreshLicense();
-  if (view === null) { licenseSum.textContent = `${contaTxt} · plano e aparelhos`; licenseBody.replaceChildren(bloco, el("p", "hint strong-hint", "Licença deste bot"), el("p", "hint", "A máquina ainda não tem o backend novo: reinstale o backend para ver o plano e os devices.")); return; }
-  const l = view.license;
-  licenseSum.textContent = `${contaTxt} · ${l.plan === "pro" ? "Pro" : "Free"} · ${view.devices.length} aparelho${view.devices.length === 1 ? "" : "s"}`;
-  const ul = el("ul", "admin-health");
-  for (const line of licenseSummary(view, Date.now(), ctx.caps.addons)) ul.append(el("li", line.ok === null ? "" : line.ok ? "ok" : "bad", line.text));
-  const devs = el("ul", "admin-health");
-  for (const d of view.devices) { const dl = deviceLine(d); devs.append(el("li", d.status === "pending" ? "bad" : "ok", d.status === "pending" ? `${dl.text} · pedido enviado ao admin` : dl.text)); }
-  if (view.devices.length === 0) devs.append(el("li", "", "Nenhum aparelho ainda."));
-  licenseBody.replaceChildren(bloco, el("p", "hint strong-hint", "Licença deste bot"), ul, el("p", "hint strong-hint", "Seus aparelhos"), devs);
+  if (ctx.windowHost === "local") { pintarSuaConta(undefined); return; }
+  // Primeiro o que a janela já sabe (a licença lida na abertura), para a página não abrir vazia; depois a leitura nova.
+  pintarSuaConta(ctx.license ?? "lendo");
+  pintarSuaConta(await ctx.refreshLicense());
 }
 async function loadAlertPrefs(): Promise<void> {
   void loadLicensePanel();
@@ -142,8 +172,9 @@ export function ligarConfiguracoes(): void {
   // Deep link `meu-bot://app/v1/settings?id=…`: abre (ou mantém aberto) e expande a seção; seção escondida nesta
   // janela (sem cota, sem suporte, sem licença) ou id desconhecido = só as Configurações.
   window.meuBot.on("ui:settings", ({ grupo }) => {
-    openSettings();
+    openSettings(grupo);
     mostrarAssunto(grupo);
+    listaNaTela(listaNaTelaAoAbrir(visiveis(), grupo));
   });
   window.meuBot.on("chat:notice", ({ conversationId, text }) => { const tab = ctx.tabs.get(conversationId); if (tab !== undefined) { ctx.addNotice(tab, text, "warn"); ctx.offerClaudeLogin(tab, text); } });
   window.meuBot.on("chat:account", ({ host, status }) => {
