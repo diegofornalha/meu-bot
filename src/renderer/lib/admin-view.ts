@@ -2,8 +2,9 @@
  * Variante: admin. Textos e linhas da página "Suporte" do meu-bot-admin e do seletor de pessoas, sem DOM.
  * Puro: testável com node --test. O desenho fica em admin/suporte-page.ts e admin/picker-chrome.ts.
  */
-import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, SupportPerson, SupportProgress } from "../../shared/ipc";
+import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, SupportPerson, SupportProgress, UsuariosVisao } from "../../shared/ipc";
 import { tutorialNumber } from "./tutoriais.js";
+import { tam, toneEspaco } from "./espaco.js";
 
 /** Preparar máquina: um item por linha; ok → ✓, falta → ✗ com o detalhe, humano → • com o que a pessoa faz. */
 export function linhasPreparar(v: Pick<PrepararVisao, "itens">): HealthLine[] {
@@ -333,3 +334,69 @@ export function maquinasParaAdotar(aliases: readonly string[], people: readonly 
 }
 
 export const MISSING_ADMIN_KEY_TEXT = "⚠ falta a chave ~/.ssh/meu-bot-admin neste Mac: rode node scripts/suporte-setup.mjs no projeto.";
+
+/**
+ * Um bloco de número da aba Usuários (Disco, RAM, Boxes, CPU): o valor grande, o resto da frase ao lado dele, a barra
+ * (0 a 100, ou null), as linhas de detalhe e o tom do bloco. `alerta` é a linha que explica o tom.
+ */
+export interface BlocoDeNumero {
+  id: "disco" | "ram" | "boxes" | "cpu";
+  rotulo: string; valor: string; resto: string;
+  barraPct: number | null; nivel: "warn" | "bad" | null;
+  detalhe: string[]; alerta: string | null; tom: "aviso" | "erro" | null;
+  /** Explicação longa, para a dica do bloco. */
+  dica: string;
+}
+/** "2,8 GB" de "7,8 GB" vira "2,8" de "7,8 GB": a unidade igual não se repete. */
+const semUnidadeRepetida = (parte: string, todo: string): string => { const [n, u] = parte.split(" "); return u !== undefined && todo.endsWith(` ${u}`) ? n! : parte; };
+const DICA_CAPACIDADE = "Cabem = teto dos usuários ÷ teto padrão por box (RECURSOS_PADRAO). CPU prometida acima dos núcleos é normal: as boxes ficam ociosas quase sempre (o Claude roda na API); o peso de CPU divide por igual quando disputam.";
+
+/**
+ * Os blocos da máquina na aba Usuários, na ordem da tela. Bloco sem dado (disco não lido, RAM não lida, máquina sem
+ * capacidade calculada, núcleos desconhecidos) não aparece. Disco distribuído acima de 100% é erro (os limites
+ * prometem mais do que existe); mais boxes do que cabem na RAM é aviso (a coluna Pressão mostra o efeito).
+ */
+export function blocosDaMaquina(v: Pick<UsuariosVisao, "usuarios" | "discoKb" | "cota" | "ram" | "capacidade">): BlocoDeNumero[] {
+  const out: BlocoDeNumero[] = [];
+  if (v.discoKb !== null) {
+    const distribuido = v.usuarios.reduce((s, u) => s + (pctDe(u.limiteKb, v.discoKb) ?? 0), 0);
+    const passou = distribuido > 100;
+    out.push({
+      id: "disco", rotulo: "Disco", valor: tam(v.discoKb), resto: "", barraPct: null, nivel: null,
+      detalhe: [`distribuído: ${distribuido}% · livre: ${Math.max(0, 100 - distribuido)}%`, ...(v.cota ? [] : ["cota de disco ainda desligada nesta máquina"])],
+      alerta: passou ? "passou de 100%: se todos encherem, o disco acaba antes dos limites" : null, tom: passou ? "erro" : null,
+      dica: "O limite de cada usuário é uma fatia (%) do disco. Distribuído é a soma das fatias; livre é o que ainda dá para prometer.",
+    });
+  }
+  if (v.ram !== null) {
+    const pct = Math.round((v.ram.usoKb * 100) / Math.max(1, v.ram.totalKb));
+    const total = tam(v.ram.totalKb);
+    const usuarios = v.usuarios.reduce((s, u) => s + u.ramKb, 0);
+    out.push({
+      id: "ram", rotulo: "RAM", valor: semUnidadeRepetida(tam(v.ram.usoKb), total), resto: `de ${total} (${pct}%)`,
+      barraPct: Math.min(100, Math.max(0, pct)), nivel: toneEspaco(pct),
+      detalhe: [`root: ${tam(v.ram.rootKb)} · usuários: ${tam(usuarios)} · swap: ${v.ram.swapKb > 0 ? `${tam(v.ram.swapUsoKb)} de ${tam(v.ram.swapKb)}` : "nenhuma"}`],
+      alerta: null, tom: null,
+      dica: "Os agentes (OpenClaw, Hermes, Claude) ficam ligados e cada um usa centenas de MB. A coluna RAM da tabela diz quem usa quanto.",
+    });
+  }
+  const c = v.capacidade;
+  if (c !== null) {
+    const passou = c.boxes > c.cabem;
+    out.push({
+      id: "boxes", rotulo: "Boxes", valor: String(c.boxes), resto: `de ${c.cabem}`, barraPct: null, nivel: null,
+      detalhe: [`${c.padraoMb} MB de RAM cada, teto dos usuários ${tam(c.capMb * 1024)}`, ...(c.reservaAplicada ? [] : ["reserva do sistema ainda não aplicada"])],
+      alerta: passou ? "mais boxes do que cabem na RAM: acompanhe a coluna Pressão" : null, tom: passou ? "aviso" : null,
+      dica: DICA_CAPACIDADE,
+    });
+    const nucleos = c.cpuNucleos ?? 0;
+    if (nucleos > 0) {
+      const prometidos = Math.round(c.cpuPrometidoPct / 100);
+      out.push({
+        id: "cpu", rotulo: "CPU", valor: String(nucleos), resto: nucleos === 1 ? "núcleo" : "núcleos", barraPct: null, nivel: null,
+        detalhe: [`${prometidos} ${prometidos === 1 ? "prometido" : "prometidos"}`], alerta: null, tom: null, dica: DICA_CAPACIDADE,
+      });
+    }
+  }
+  return out;
+}

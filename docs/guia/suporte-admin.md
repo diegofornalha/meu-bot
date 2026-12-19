@@ -956,3 +956,38 @@ as boxes, com o mesmo comentário para todos, e nada dizia de quem era cada chav
   gravou as entradas como root da última hora; uma chave descartável autorizada numa box entrou e virou
   `acesso.entrou` com o nome do arquivo do root; a cópia dela posta no `authorized_keys` da box saiu na rodada
   seguinte (`acesso.chave-plantada`) e a entrada pelo arquivo do root continuou valendo.
+
+## Desenho das páginas do admin: as peças (19 dez 2026)
+
+O dono mandou a imagem de como quer a página Usuários, no mesmo padrão do seletor e da conversa. Em vez de cada página
+montar o seu cartão e o seu aviso à mão, o desenho virou peças: `src/renderer/admin/pecas.ts` monta os nós e
+`src/renderer/admin.css` (classes `.adm-*`, só com os tokens do `tokens.css`) os desenha. A página Usuários
+(`usuarios-page.ts`) e o cartão "Quem entra" (`acessos-cartao.ts`) já usam todas; as outras páginas do admin trocam
+para elas uma a uma, sem mudar o que cada botão faz.
+
+| Peça | Função em `pecas.ts` | Quando usar |
+|---|---|---|
+| Página | `marcarPagina(panel)` | uma vez no painel: respiro e distância entre cartões (menor no Duo fechado) |
+| Cabeçalho | `cabecalhoDaPagina(selo, título, texto)` | o topo de toda página |
+| Cartão | `cartao(título, ações)` | cada bloco de assunto; as ações (Atualizar) ficam à direita do título |
+| Botão com ícone | `botaoAtualizar`, `botaoComIcone`, `botaoSoIcone` | o rótulo fica em `.rot`, para `rotular` trocar o texto sem apagar o ícone |
+| Faixa de aviso | `faixaDeAviso(tom, …)`, `faixaDoResultado(msg)` | aviso, erro ou resultado de uma ação no nível do cartão; `strong` no caminho que a pessoa deve seguir |
+| Selo | `selo(texto, tom)`, `estadoComPonto(texto)` | estado curto: chave de acesso, "suspensa", pressão, "instalado" |
+| Bloco de número | `blocos(itens)` | um número que se lê de relance, com barra opcional |
+| Nota | `nota(assunto, texto)` | uma linha com o assunto em negrito; trecho entre crases vira `code` |
+| Tabela | `tabela(colunas, emCartoes)` + `caixaDaTabela(t)` | cabeçalho em caixa alta dentro de uma caixa; larga demais, rola de lado dentro da caixa |
+
+- **Texto solto (`hint`) continua** para a frase de apoio de um cartão e para a explicação ao lado de um botão
+  (`.adm-acao-com-texto`). Aviso que pede atenção vai em faixa, não em texto colorido.
+- **Blocos da máquina**: a conta é do `blocosDaMaquina` (`lib/admin-view.ts`, testado). Disco prometido acima de 100%
+  pinta o bloco de erro; mais boxes do que cabem na RAM, de aviso; a barra da RAM segue `toneEspaco` (âmbar em 80%,
+  vermelha em 95%). Bloco sem dado não aparece.
+- **iPhone Duo fechado (até 760 px)**: os blocos ficam dois por linha, o nome da conta de "Quem entra" ocupa a linha
+  inteira e a tabela marcada `emCartoes` vira **um cartão por linha**: cada célula mostra o nome da coluna
+  (`data-rotulo`, posto pelo `linha()` da peça), célula com a classe `larga` ocupa a largura toda e célula vazia some.
+  O cartão usa quantas colunas couberem (duas em 360 px, quatro ou cinco perto de 760 px).
+- **Faixa de depuração**: é a do `index.html` (rodapé, desde a conversa nova); com `body.admin-mode` ela fica colada
+  na base da janela, conferido na folha em janela larga e estreita.
+- **Como ver sem o app**: a página compilada abre num HTML de bancada com `window.meuBot` trocado por dados de exemplo
+  (`mountUsuariosPage` recebe a `api` por parâmetro), no Chrome sem tela, em 360, 460, 760, 900 e 1200 px, claro e
+  escuro.

@@ -58,6 +58,8 @@ const TRACOS = {
   "cpu": [["rect", {"width": "16", "height": "16", "x": "4", "y": "4", "rx": "2"}], ["rect", {"width": "6", "height": "6", "x": "9", "y": "9", "rx": "1"}], ["path", {"d": "M15 2v2"}], ["path", {"d": "M15 20v2"}], ["path", {"d": "M2 15h2"}], ["path", {"d": "M2 9h2"}], ["path", {"d": "M20 15h2"}], ["path", {"d": "M20 9h2"}], ["path", {"d": "M9 2v2"}], ["path", {"d": "M9 20v2"}]],
   "triangle-alert": [["path", {"d": "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"}], ["path", {"d": "M12 9v4"}], ["path", {"d": "M12 17h.01"}]],
   "loader-circle": [["path", {"d": "M21 12a9 9 0 1 1-6.219-8.56"}]],
+  "pencil": [["path", {"d": "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"}], ["path", {"d": "m15 5 4 4"}]],
+  "rotate-cw": [["path", {"d": "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"}], ["path", {"d": "M21 3v5h-5"}]],
 } satisfies Record<string, readonly No[]>;
 
 export type NomeIcone = keyof typeof TRACOS;

@@ -1,0 +1,139 @@
+/**
+ * Variante: admin. As peças do desenho das páginas do meu-bot-admin (19 dez 2026, a partir da imagem do dono):
+ * cabeçalho da página, cartão com título e ações, botão com ícone, faixa de aviso, selo, bloco de número e a caixa da
+ * tabela. Cada página monta a tela com estas peças em vez de repetir classes e medidas; o desenho mora em admin.css
+ * (classes `.adm-*`, só com os tokens do tokens.css). Sem estado: recebe o que mostrar e devolve o nó.
+ */
+import type { BlocoDeNumero } from "../lib/admin-view.js";
+import { el } from "../lib/dom.js";
+import { icone, type NomeIcone } from "../lib/icones.js";
+
+export type Tom = "ok" | "aviso" | "erro" | "neutro";
+type Conteudo = string | Node;
+
+/** A página inteira: respiro e distância entre os cartões. Chame uma vez no painel da página. */
+export function marcarPagina(panel: HTMLElement): void { panel.classList.add("adm-pagina"); }
+
+/** Selo em caixa alta, título e a frase de apoio, com a linha embaixo. */
+export function cabecalhoDaPagina(selo: string, titulo: string, texto: string): HTMLElement {
+  const head = el("div", "guide-head adm-cabecalho");
+  const corpo = el("div", "tut-body");
+  corpo.append(el("span", "tut-badge", selo), el("h2", "", titulo), el("p", "", texto));
+  head.append(corpo);
+  return head;
+}
+
+/** Cartão com o título à esquerda e as ações à direita. O conteúdo entra em `raiz`, abaixo do topo. */
+export function cartao(titulo: string, acoes: readonly HTMLElement[] = []): { raiz: HTMLElement; topo: HTMLElement } {
+  const raiz = el("div", "adm-cartao");
+  const topo = el("div", "adm-cartao-topo");
+  topo.append(el("strong", "", titulo), ...acoes);
+  raiz.append(topo);
+  return { raiz, topo };
+}
+
+/** Botão pequeno com ícone e rótulo (o rótulo fica em `.rot`, para `rotular` trocar o texto sem apagar o desenho). */
+export function botaoComIcone(nome: NomeIcone, rotulo: string, classe = "btn btn-ghost btn-small"): HTMLButtonElement {
+  const b = el("button", `${classe} adm-btn-icone`); b.type = "button";
+  b.append(icone(nome, 14), el("span", "rot", rotulo));
+  return b;
+}
+
+/** Botão só de ícone, discreto (o lápis do apelido). `rotulo` vira a dica e o nome para leitor de tela. */
+export function botaoSoIcone(nome: NomeIcone, rotulo: string): HTMLButtonElement {
+  const b = el("button", "adm-btn-so-icone"); b.type = "button"; b.title = rotulo; b.setAttribute("aria-label", rotulo);
+  b.append(icone(nome, 13));
+  return b;
+}
+
+/** O "Atualizar" do canto do cartão. */
+export function botaoAtualizar(titulo: string, onClick: () => void): HTMLButtonElement {
+  const b = botaoComIcone("rotate-cw", "Atualizar");
+  b.title = titulo;
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+const ICONE_DO_TOM: Record<"ok" | "aviso" | "erro", NomeIcone> = { ok: "check", aviso: "triangle-alert", erro: "triangle-alert" };
+
+/** Faixa de aviso: ícone, fundo tingido e o texto (com `strong` onde o caminho merece destaque). */
+export function faixaDeAviso(tom: "ok" | "aviso" | "erro", ...conteudo: Conteudo[]): HTMLElement {
+  const f = el("div", `adm-aviso ${tom}`);
+  f.setAttribute("role", tom === "erro" ? "alert" : "status");
+  const texto = el("span");
+  texto.append(...conteudo);
+  f.append(icone(ICONE_DO_TOM[tom], 16), texto);
+  return f;
+}
+
+/** O resultado de uma ação (o `msg` das páginas): verde ou vermelho, sem repetir o ✓/✗ que o ícone já diz. */
+export function faixaDoResultado(msg: { text: string; bad: boolean }): HTMLElement {
+  return faixaDeAviso(msg.bad ? "erro" : "ok", msg.text.replace(/^[✓✗]\s*/, ""));
+}
+
+/** Selo em pílula. `quebra`: texto longo (comentário de uma chave) pode quebrar de linha em vez de vazar. */
+export function selo(texto: string, tom: Tom = "neutro", quebra = false): HTMLElement {
+  return el("span", `adm-selo${tom === "neutro" ? "" : ` ${tom}`}${quebra ? " quebra" : ""}`, texto);
+}
+
+/** Estado com ponto colorido na frente ("● instalado"). */
+export function estadoComPonto(texto: string, tom: Tom = "ok"): HTMLElement {
+  return el("span", `adm-estado ${tom}`, texto);
+}
+
+/** Um bloco de número (lib/admin-view.ts `blocosDaMaquina`): rótulo, valor, barra e detalhe. */
+export function blocoDeNumero(b: BlocoDeNumero): HTMLElement {
+  const c = el("div", `adm-bloco${b.tom === null ? "" : ` ${b.tom}`}`);
+  c.title = b.dica;
+  const valor = el("div", "adm-bloco-valor", b.valor);
+  if (b.resto !== "") valor.append(el("small", "", b.resto));
+  c.append(el("div", "adm-bloco-rotulo", b.rotulo), valor);
+  if (b.barraPct !== null) {
+    const barra = el("div", `adm-bloco-barra${b.nivel === null ? "" : ` ${b.nivel}`}`);
+    const cheio = el("span"); cheio.style.width = `${b.barraPct}%`;
+    barra.append(cheio); c.append(barra);
+  }
+  for (const d of b.detalhe) c.append(el("p", "adm-bloco-detalhe", d));
+  if (b.alerta !== null) c.append(el("p", "adm-bloco-detalhe alerta", b.alerta));
+  return c;
+}
+
+/** A fileira de blocos. */
+export function blocos(itens: readonly BlocoDeNumero[]): HTMLElement {
+  const g = el("div", "adm-blocos");
+  for (const b of itens) g.append(blocoDeNumero(b));
+  return g;
+}
+
+/** Nota de uma linha com o assunto em negrito: "Hermes e transcritor: um só para todos…". Caminhos entre crases viram `code`. */
+export function nota(assunto: string, texto: string): HTMLElement {
+  const p = el("p", "adm-nota");
+  p.append(el("strong", "", `${assunto}:`), " ");
+  for (const [i, parte] of texto.split("`").entries()) p.append(i % 2 === 1 ? el("code", "", parte) : parte);
+  return p;
+}
+
+/**
+ * Tabela do admin: cabeçalho em caixa alta e, com `emCartoes`, um cartão por linha no Duo fechado (cada célula leva o
+ * nome da coluna em `data-rotulo`; célula `larga` ocupa a linha inteira do cartão).
+ */
+export function tabela(colunas: readonly string[], emCartoes = false): { t: HTMLTableElement; linha: (celulas: readonly HTMLTableCellElement[]) => HTMLTableRowElement } {
+  const t = el("table", `adm-tabela${emCartoes ? " em-cartoes" : ""}`);
+  const cab = el("tr");
+  for (const h of colunas) cab.append(el("th", "", h));
+  t.append(cab);
+  const linha = (celulas: readonly HTMLTableCellElement[]): HTMLTableRowElement => {
+    const tr = el("tr");
+    for (const [i, td] of celulas.entries()) { const r = colunas[i] ?? ""; if (r !== "") td.dataset["rotulo"] = r; tr.append(td); }
+    t.append(tr);
+    return tr;
+  };
+  return { t, linha };
+}
+
+/** A caixa com borda em volta da tabela; larga demais, a tabela rola de lado dentro dela. */
+export function caixaDaTabela(t: HTMLTableElement): HTMLElement {
+  const c = el("div", "adm-tabela-caixa");
+  c.append(t);
+  return c;
+}

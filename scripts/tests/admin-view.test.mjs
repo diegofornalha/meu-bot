@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deviceParts, deviceLine, pctDe, textoDoLimite, ADMIN_ACTIONS, actionResultText, agoText, dateInputToIso, gb, healthLines, isoToDateInput, licenseSummary, personMeta, personSuffix, progressLines, timeAgo, transcriptionNote, visibleActions } from "../../dist/renderer/lib/admin-view.js";
+import { blocosDaMaquina, deviceParts, deviceLine, pctDe, textoDoLimite, ADMIN_ACTIONS, actionResultText, agoText, dateInputToIso, gb, healthLines, isoToDateInput, licenseSummary, personMeta, personSuffix, progressLines, timeAgo, transcriptionNote, visibleActions } from "../../dist/renderer/lib/admin-view.js";
 
 const probe = { reachable: true, user: "box", os: "Ubuntu", error: null, backendInstalled: true, backendListening: false, claudeLoggedIn: true, statusLine: false };
 const fmt = (d) => (d === null ? "" : `+${d}`);
@@ -278,4 +278,60 @@ test("rotulosDeAcesso: uma chave da classe fica com o rótulo curto; duas ou mai
   // O título diz qual chave é: a conta e o aparelho do cliente, e de onde vem cada chave deste Mac.
   const d = rotulosDeAcesso([k("voce", "", "app"), k("voce", "", "pessoal"), k("cliente", "meu-bot-cliente:5d401a74:260ebfeb-0e40")]).map((r) => r.detalhe);
   assert.match(d[0], /meu-bot-admin/); assert.match(d[1], /pessoal/); assert.match(d[2], /conta 5d401a74 · aparelho 260ebfeb-0e40/);
+});
+
+// Blocos de número da aba Usuários (Disco, RAM, Boxes, CPU): a conta que antes ficava no meio do desenho da página.
+const GB = 1024 * 1024;
+const usuarioDoBloco = (limiteKb, ramKb = 0) => ({ limiteKb, ramKb });
+const maquinaDoBloco = (o = {}) => ({ usuarios: [], discoKb: 100 * GB, cota: true, ram: { totalKb: 7.8 * GB, usoKb: 2.8 * GB, rootKb: 1.7 * GB, swapKb: 4 * GB, swapUsoKb: 1.6 * GB }, capacidade: { boxes: 0, cabem: 1, capMb: 4915, padraoMb: 3072, reservaAplicada: true, cpuNucleos: 2, cpuPrometidoPct: 0 }, ...o });
+
+test("blocosDaMaquina: os quatro blocos, na ordem da tela, com os números da imagem do desenho", () => {
+  const b = blocosDaMaquina(maquinaDoBloco({ discoKb: 98.2 * GB, cota: false, usuarios: [usuarioDoBloco(null, 1.1 * GB)] }));
+  assert.deepEqual(b.map((x) => x.id), ["disco", "ram", "boxes", "cpu"]);
+  const [disco, ram, boxes, cpu] = b;
+  assert.equal(disco.valor, "98,2 GB");
+  assert.deepEqual(disco.detalhe, ["distribuído: 0% · livre: 100%", "cota de disco ainda desligada nesta máquina"]);
+  assert.equal(disco.tom, null);
+  // a unidade igual não se repete: "2,8 de 7,8 GB (36%)"
+  assert.equal(`${ram.valor} ${ram.resto}`, "2,8 de 7,8 GB (36%)");
+  assert.equal(ram.barraPct, 36);
+  assert.equal(ram.nivel, null);
+  assert.deepEqual(ram.detalhe, ["root: 1,7 GB · usuários: 1,1 GB · swap: 1,6 GB de 4,0 GB"]);
+  assert.equal(`${boxes.valor} ${boxes.resto}`, "0 de 1");
+  assert.deepEqual(boxes.detalhe, ["3072 MB de RAM cada, teto dos usuários 4,8 GB"]);
+  assert.equal(`${cpu.valor} ${cpu.resto}`, "2 núcleos");
+  assert.deepEqual(cpu.detalhe, ["0 prometidos"]);
+});
+
+test("blocosDaMaquina: disco prometido acima de 100% é erro; com cota ligada a linha da cota some", () => {
+  const [disco] = blocosDaMaquina(maquinaDoBloco({ usuarios: [usuarioDoBloco(60 * GB), usuarioDoBloco(50 * GB)] }));
+  assert.deepEqual(disco.detalhe, ["distribuído: 110% · livre: 0%"]);
+  assert.equal(disco.tom, "erro");
+  assert.match(disco.alerta, /passou de 100%/);
+});
+
+test("blocosDaMaquina: RAM perto do fim muda a barra (80% âmbar, 95% vermelho); sem swap diz 'nenhuma'; unidades diferentes ficam", () => {
+  const ram = (usoKb, o = {}) => blocosDaMaquina(maquinaDoBloco({ ram: { totalKb: 16 * GB, usoKb, rootKb: 900 * 1024, swapKb: 0, swapUsoKb: 0, ...o } })).find((x) => x.id === "ram");
+  assert.equal(ram(8 * GB).nivel, null);
+  assert.equal(ram(13 * GB).nivel, "warn");
+  assert.equal(ram(15.5 * GB).nivel, "bad");
+  assert.match(ram(8 * GB).detalhe[0], /swap: nenhuma$/);
+  assert.equal(`${ram(600 * 1024).valor} ${ram(600 * 1024).resto}`, "600 MB de 16,0 GB (4%)");
+  assert.equal(ram(20 * GB).barraPct, 100);
+});
+
+test("blocosDaMaquina: mais boxes do que cabem é aviso; reserva não aplicada aparece; um núcleo no singular", () => {
+  const b = blocosDaMaquina(maquinaDoBloco({ capacidade: { boxes: 4, cabem: 3, capMb: 12288, padraoMb: 3072, reservaAplicada: false, cpuNucleos: 1, cpuPrometidoPct: 100 } }));
+  const boxes = b.find((x) => x.id === "boxes"); const cpu = b.find((x) => x.id === "cpu");
+  assert.equal(boxes.tom, "aviso");
+  assert.match(boxes.alerta, /mais boxes do que cabem na RAM/);
+  assert.deepEqual(boxes.detalhe, ["3072 MB de RAM cada, teto dos usuários 12,0 GB", "reserva do sistema ainda não aplicada"]);
+  assert.equal(`${cpu.valor} ${cpu.resto}`, "1 núcleo");
+  assert.deepEqual(cpu.detalhe, ["1 prometido"]);
+});
+
+test("blocosDaMaquina: bloco sem dado não aparece (disco não lido, RAM não lida, sem capacidade, núcleos desconhecidos)", () => {
+  assert.deepEqual(blocosDaMaquina(maquinaDoBloco({ discoKb: null, ram: null, capacidade: null })), []);
+  assert.deepEqual(blocosDaMaquina(maquinaDoBloco({ discoKb: null, ram: null })).map((x) => x.id), ["boxes", "cpu"]);
+  assert.deepEqual(blocosDaMaquina(maquinaDoBloco({ capacidade: { boxes: 1, cabem: 2, capMb: 8192, padraoMb: 3072, reservaAplicada: true, cpuNucleos: null, cpuPrometidoPct: 0 } })).map((x) => x.id), ["disco", "ram", "boxes"]);
 });
