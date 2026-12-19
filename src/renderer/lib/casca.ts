@@ -93,5 +93,14 @@ export const SEM_MODO_RE = / · não disponível aqui$/;
  * `bot` null = a janela é do próprio computador (`neste` = "neste Mac" / "neste Windows").
  */
 export function textoNovaConversa(bot: string | null, neste: string = "neste Mac"): string {
-  return bot === null ? `Nova conversa. O seu bot responde daqui, ${neste}.` : `Nova conversa com o seu bot (${bot}).`;
+  const p = partesNovaConversa(bot, neste);
+  return p.bot === null ? p.frase : `${p.frase} (${p.bot}).`;
+}
+
+/**
+ * O mesmo aviso em partes, para a tela desenhar o nome do bot numa etiqueta: `frase` é o texto corrido e `bot` o
+ * nome que vai na etiqueta (null na janela do próprio computador, em que a frase já diz tudo e não há etiqueta).
+ */
+export function partesNovaConversa(bot: string | null, neste: string = "neste Mac"): { frase: string; bot: string | null } {
+  return bot === null ? { frase: `Nova conversa. O seu bot responde daqui, ${neste}.`, bot: null } : { frase: "Nova conversa com o seu bot", bot };
 }

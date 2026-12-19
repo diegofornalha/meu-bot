@@ -102,7 +102,7 @@ body.dragging webview, body.dragging .term-box, body.dragging iframe { pointer-e
 .drag-region { position: absolute; inset: 0; -webkit-app-region: drag; }
 .topbar > *:not(.drag-region) { position: relative; -webkit-app-region: no-drag; }
 /* Nome da máquina da janela, com a bolinha na cor dela; continua servindo para arrastar a janela. */
-.topbar .topbar-host { -webkit-app-region: drag; font-size: 12px; font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 45%; }
+.topbar .topbar-host { -webkit-app-region: drag; font-size: var(--t-3); font-weight: 600; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 45%; }
 .topbar .topbar-host::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--host-accent, var(--accent)); }
 .topbar .topbar-host:empty { display: none; }
 /* Com a lista à mostra, o nome mora ao lado da seta dos atalhos (.atalhos-host); aqui ele só aparece sem a lista. */
@@ -141,7 +141,10 @@ body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
 .tab:hover { background: var(--control-hover); }
 .tab.active { background: var(--card); color: var(--fg); box-shadow: var(--sombra-1); }
 .tab-title { overflow: hidden; text-overflow: ellipsis; }
-.tab-model { font: 10px var(--mono); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); flex: none; }
+/* O modo da conversa numa pílula tingida da cor dele (--hue vem de matizDoModelo), a mesma da pílula da linha de uso. */
+.tab-model { font: 600 10px/1.5 var(--mono); padding: 0 6px; border-radius: var(--r-pill); background: hsl(var(--hue, 45) 85% 50% / .16); color: hsl(var(--hue, 45) 75% 27%); flex: none; }
+@media (prefers-color-scheme: dark) { .tab-model { color: hsl(var(--hue, 45) 80% 76%); } }
+.tab:not(.active) .tab-model { opacity: .72; }
 .tab-rename { font: inherit; width: 160px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--card); color: var(--fg); outline: none; }
 .tab-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex: none; }
 .tab-dot[hidden] { display: none; }
@@ -230,6 +233,16 @@ body.simples:not(.admin-mode) .si-rosto .si-tab { display: none; }
 .msg-assistant { align-self: flex-start; background: var(--assistant); border: 1px solid var(--line); }
 .msg-assistant:empty::after { content: "…"; color: var(--muted); }
 .notice { align-self: center; font-size: calc(var(--chat-font) - 2px); color: var(--muted); text-align: center; max-width: 90%; }
+/* Conversa vazia: o aviso de abertura, enquanto é o único filho, fica no meio da tela com o ícone num quadrado tingido
+   e o nome do bot numa etiqueta. Com a primeira mensagem (ou um aviso de limite logo na abertura) deixa de ser o único
+   e volta a ser a linha discreta do alto, sem o ícone. */
+.notice-nova-ic { display: none; }
+/* A etiqueta do bot não quebra no meio do nome: desce inteira para a linha de baixo e, se nem assim cabe, encurta com reticências. */
+.notice-nova code { display: inline-block; max-width: 100%; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 .92em var(--mono); padding: 1px 6px; border-radius: var(--r-1); background: var(--tint); color: var(--fg-2); }
+.messages:has(> .notice-nova:only-child) { justify-content: center; }
+.notice-nova:only-child { display: flex; flex-direction: column; align-items: center; gap: var(--s-3); font-size: var(--chat-font); }
+.notice-nova:only-child .notice-nova-txt { min-width: 0; max-width: 100%; }
+.notice-nova:only-child .notice-nova-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-3); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .notice-error { color: var(--bad); }
 .notice-warn { color: var(--warn); }
 /* Aviso com botões (o Mac acima do limite de devices): os botões ficam centralizados embaixo do texto. */

@@ -32,7 +32,7 @@ import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
-import { SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, placeholderDaCaixa, resumoAgente, textoNovaConversa } from "./lib/casca.js";
+import { SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, partesNovaConversa, placeholderDaCaixa, resumoAgente } from "./lib/casca.js";
 import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
@@ -485,6 +485,20 @@ function addNotice(tab: Tab, text: string, kind: "info" | "error" | "warn" = "in
   scrollToBottom(tab, false);
 }
 
+/**
+ * O aviso que abre uma conversa nova. Enquanto é a única coisa na conversa, o CSS o põe no meio da tela, com o ícone
+ * (`.notice-nova:only-child`); com a primeira mensagem ou outro aviso, volta a ser a linha discreta do alto.
+ */
+function addNoticeNova(tab: Tab, partes: { frase: string; bot: string | null }): void {
+  const aviso = el("div", "notice notice-nova");
+  const quadro = el("span", "notice-nova-ic"); quadro.setAttribute("aria-hidden", "true"); quadro.append(icone("message-square-more", 22));
+  const texto = el("span", "notice-nova-txt", partes.frase);
+  if (partes.bot !== null) texto.append(" ", el("code", undefined, partes.bot));
+  aviso.append(quadro, texto);
+  tab.messagesEl.appendChild(aviso);
+  scrollToBottom(tab, false);
+}
+
 /** Resposta do assistente: Markdown sanitizado. Mensagens do usuário continuam texto puro. */
 function renderAssistant(target: HTMLElement, text: string): void {
   let body = target.querySelector<HTMLElement>(":scope > .md-body");
@@ -747,7 +761,7 @@ function setTabModel(tab: Tab, model: BackendModel): void {
 /** Badge da aba: o modelo; a máquina é a da janela inteira. */
 function refreshTabBadges(): void {
   for (const t of tabs.values()) {
-    t.modelEl.textContent = t.model;
+    t.modelEl.textContent = t.model; t.modelEl.style.setProperty("--hue", String(matizDoModelo(t.model)));
     t.tabEl.title = `Bot: ${hostLabel(t.host)} · modo: ${t.model}`;
   }
 }
@@ -1603,7 +1617,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   const dotEl = el("span", "tab-dot");
   dotEl.hidden = true;
   const titleEl = el("span", "tab-title", `Conversa ${tabCount}`);
-  const modelEl = el("span", "tab-model", model);
+  const modelEl = el("span", "tab-model", model); modelEl.style.setProperty("--hue", String(matizDoModelo(model)));
   const closeBtn = el("button", "tab-close", "×");
   closeBtn.type = "button";
   closeBtn.title = "Fechar aba";
@@ -1674,7 +1688,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
     const first = restored.messages.find((m) => m.role === "user");
     if (first !== undefined) setTitle(tab, first.content);
   } else if (restored?.fromWhatsapp === undefined) {
-    addNotice(tab, textoNovaConversa(host === "local" ? null : hostLabel(host), nesteComputador()));
+    addNoticeNova(tab, partesNovaConversa(host === "local" ? null : hostLabel(host), nesteComputador()));
   }
   if (restored?.title !== undefined && restored.title !== "") applyCustomTitle(tab, restored.title);
   return tab;
