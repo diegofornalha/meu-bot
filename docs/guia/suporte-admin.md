@@ -962,8 +962,9 @@ as boxes, com o mesmo comentário para todos, e nada dizia de quem era cada chav
 O dono mandou a imagem de como quer a página Usuários, no mesmo padrão do seletor e da conversa. Em vez de cada página
 montar o seu cartão e o seu aviso à mão, o desenho virou peças: `src/renderer/admin/pecas.ts` monta os nós e
 `src/renderer/admin.css` (classes `.adm-*`, só com os tokens do `tokens.css`) os desenha. A página Usuários
-(`usuarios-page.ts`) e o cartão "Quem entra" (`acessos-cartao.ts`) já usam todas; as outras páginas do admin trocam
-para elas uma a uma, sem mudar o que cada botão faz.
+(`usuarios-page.ts`), o cartão "Quem entra" (`acessos-cartao.ts`), a página Suporte (`suporte-page.ts`) e o cartão de
+backup (`backup-card.ts`) já as usam; as outras páginas do admin trocam para elas uma a uma, sem mudar o que cada
+botão faz.
 
 | Peça | Função em `pecas.ts` | Quando usar |
 |---|---|---|
@@ -976,9 +977,16 @@ para elas uma a uma, sem mudar o que cada botão faz.
 | Bloco de número | `blocos(itens)` | um número que se lê de relance, com barra opcional |
 | Nota | `nota(assunto, texto)` | uma linha com o assunto em negrito; trecho entre crases vira `code` |
 | Tabela | `tabela(colunas, emCartoes)` + `caixaDaTabela(t)` | cabeçalho em caixa alta dentro de uma caixa; larga demais, rola de lado dentro da caixa |
+| Cartão que abre e fecha | `cartaoRecolhido(título, aberto, extras)` | o que pesa para ler e pouco se olha (os Registros): a seta gira, o conteúdo entra em `corpo` |
+| Seção | `secao(rótulo, …)` | as partes de um cartão comprido (Conta, Licença, Devices, Ajustes): rótulo em caixa alta e uma linha entre elas |
+| Linhas de estado | `linhasDeEstado(linhas)` | lista de `HealthLine` (saúde, licença, progresso, uso): ✓ verde, ✗ vermelho ou ponto no que só informa |
 
 - **Texto solto (`hint`) continua** para a frase de apoio de um cartão e para a explicação ao lado de um botão
   (`.adm-acao-com-texto`). Aviso que pede atenção vai em faixa, não em texto colorido.
+- **Linhas de estado não ficam só na cor**: o ✓ e o ✗ são ícones diferentes, para quem não distingue verde de
+  vermelho. Device com a mão levantada leva selo de aviso (âmbar), não de erro: ele espera uma aprovação.
+- **Campo com os botões dele**: `.adm-acoes.com-campo` (rótulo em cima do campo, botões alinhados pela base). Em janela
+  estreita os botões descem para a linha de baixo.
 - **Blocos da máquina**: a conta é do `blocosDaMaquina` (`lib/admin-view.ts`, testado). Disco prometido acima de 100%
   pinta o bloco de erro; mais boxes do que cabem na RAM, de aviso; a barra da RAM segue `toneEspaco` (âmbar em 80%,
   vermelha em 95%). Bloco sem dado não aparece.

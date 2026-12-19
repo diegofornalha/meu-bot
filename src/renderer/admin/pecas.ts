@@ -4,7 +4,7 @@
  * tabela. Cada página monta a tela com estas peças em vez de repetir classes e medidas; o desenho mora em admin.css
  * (classes `.adm-*`, só com os tokens do tokens.css). Sem estado: recebe o que mostrar e devolve o nó.
  */
-import type { BlocoDeNumero } from "../lib/admin-view.js";
+import type { BlocoDeNumero, HealthLine } from "../lib/admin-view.js";
 import { el } from "../lib/dom.js";
 import { icone, type NomeIcone } from "../lib/icones.js";
 
@@ -30,6 +30,43 @@ export function cartao(titulo: string, acoes: readonly HTMLElement[] = []): { ra
   topo.append(el("strong", "", titulo), ...acoes);
   raiz.append(topo);
   return { raiz, topo };
+}
+
+/**
+ * Cartão que abre e fecha (os Registros): a seta gira, o título e os extras ficam no topo e o conteúdo entra em
+ * `corpo`. Quem usa ouve o `toggle` de `raiz`.
+ */
+export function cartaoRecolhido(titulo: string, aberto: boolean, extras: readonly HTMLElement[] = []): { raiz: HTMLDetailsElement; corpo: HTMLElement } {
+  const raiz = el("details", "adm-cartao adm-recolhido"); raiz.open = aberto;
+  const topo = el("summary", "adm-cartao-topo");
+  topo.append(icone("chevron-right", 14), el("strong", "", titulo), ...extras);
+  const corpo = el("div", "adm-recolhido-corpo");
+  raiz.append(topo, corpo);
+  return { raiz, corpo };
+}
+
+/** Uma parte de um cartão com o seu rótulo em caixa alta; a segunda em diante ganha a linha que a separa da anterior. */
+export function secao(rotulo: string, ...conteudo: Conteudo[]): HTMLElement {
+  const s = el("div", "adm-secao");
+  s.append(el("span", "adm-secao-rotulo", rotulo), ...conteudo);
+  return s;
+}
+
+/**
+ * Linhas de estado (saúde, licença, progresso, uso): ✓ verde no que está certo, ✗ vermelho no que falhou e um ponto no
+ * que só informa. O desenho não fica só na cor: quem não distingue verde de vermelho lê a forma. `step` (o passo do
+ * tutorial em que a pessoa parou) vem apagado, depois do texto.
+ */
+export function linhasDeEstado(linhas: readonly HealthLine[]): HTMLUListElement {
+  const ul = el("ul", "adm-estados");
+  for (const l of linhas) {
+    const li = el("li", l.ok === null ? "" : l.ok ? "ok" : "bad");
+    const texto = el("span", "", l.text);
+    if (l.step !== undefined) texto.append(el("span", "adm-passo", l.step));
+    li.append(l.ok === null ? el("span", "adm-ponto") : icone(l.ok ? "check" : "x", 14), texto);
+    ul.append(li);
+  }
+  return ul;
 }
 
 /** Botão pequeno com ícone e rótulo (o rótulo fica em `.rot`, para `rotular` trocar o texto sem apagar o desenho). */

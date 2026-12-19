@@ -20,30 +20,14 @@ body.admin-mode #suporte-line[hidden] { display: flex !important; }
    o topo do rótulo), e em janela estreita quebram para a linha de baixo. */
 .admin-actions { align-items: flex-end; }
 .admin-actions > .admin-field { flex: 1 1 200px; min-width: 160px; max-width: 320px; }
-/* Conta da pessoa lida da API (bloco no topo de "Conta e licença"), separada da licença gravada na máquina. */
-.admin-conta { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .admin-actions > .btn { flex: none; }
 .admin-field textarea { resize: vertical; }
-/* Devices da conta: nome em destaque, sistema/apps em cinza (encolhem com reticências), status e o botão sempre à direita. */
-.admin-devices { display: flex; flex-direction: column; gap: 6px; }
-.admin-device-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.admin-device-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
-.admin-device-name { flex: none; }
-.admin-device-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-device-status { flex: none; font-size: 12px; }
-.admin-device-status.ok { color: var(--ok); } .admin-device-status.bad { color: var(--bad); }
-.admin-device-row > .btn { flex: none; }
 .admin-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 .admin-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .admin-health { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .admin-health li::before { content: "•"; margin-right: 8px; color: var(--muted); }
 .admin-health li.ok::before { content: "✓"; color: var(--ok); }
 .admin-health li.bad::before { content: "✗"; color: var(--bad); }
-.admin-logs-card > summary { cursor: pointer; list-style: none; }
-.admin-logs-card > summary::-webkit-details-marker { display: none; }
-.admin-logs-card > summary strong::before { content: "▸"; display: inline-block; width: 16px; color: var(--muted); transition: transform .15s; }
-.admin-logs-card[open] > summary strong::before { transform: rotate(90deg); }
-.admin-logs-card > .btn { align-self: flex-start; }
 .admin-step { color: var(--muted); }
 .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-logs { margin: 0; max-height: 320px; overflow: auto; font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
@@ -184,6 +168,31 @@ body.duo-fechado .adm-cartao { padding: 14px; }
 .adm-cartao-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .adm-cartao-topo > strong { flex: 1 1 auto; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
 
+/* Cartão que abre e fecha (pecas.ts `cartaoRecolhido`): a seta gira; o conteúdo fica em `.adm-recolhido-corpo`. */
+.adm-recolhido { display: block; }
+.adm-recolhido > summary { cursor: pointer; list-style: none; }
+.adm-recolhido > summary::-webkit-details-marker { display: none; }
+.adm-recolhido > summary > .icone { flex: none; color: var(--muted); transition: transform .15s; }
+.adm-recolhido[open] > summary > .icone { transform: rotate(90deg); }
+.adm-recolhido > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--r-1); }
+.adm-recolhido-corpo { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); margin-top: var(--s-3); }
+.adm-recolhido-corpo > pre { align-self: stretch; }
+@media (prefers-reduced-motion: reduce) { .adm-recolhido > summary > .icone { transition: none; } }
+/* Partes de um cartão (pecas.ts `secao`): rótulo em caixa alta; da segunda em diante, uma linha separa. */
+.adm-secao { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.adm-secao + .adm-secao { padding-top: var(--s-3); border-top: 1px solid var(--line); }
+.adm-secao-rotulo { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+/* Linhas de estado (pecas.ts `linhasDeEstado`): ✓, ✗ ou ponto na frente de cada uma. */
+.adm-estados { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-2); line-height: 1.45; }
+.adm-estados li { display: flex; align-items: flex-start; gap: var(--s-2); min-width: 0; }
+.adm-estados li > .icone, .adm-estados li > .adm-ponto { flex: none; width: 14px; margin-top: 2px; }
+.adm-estados li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.adm-estados li.ok > .icone { color: var(--ok); }
+.adm-estados li.bad > .icone { color: var(--bad); }
+.adm-ponto { display: inline-flex; align-items: center; justify-content: center; height: 14px; }
+.adm-ponto::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.adm-passo { color: var(--muted); }
+
 /* Botões e campos dentro da página: o raio dos controles e a altura em escala. */
 .adm-pagina .btn { border-radius: var(--r-ctl); }
 .adm-pagina .btn-primary { font-weight: 600; }
@@ -213,6 +222,11 @@ body.duo-fechado .adm-campo-prefixo, body.duo-fechado .adm-form select { flex: 1
 /* Botões lado a lado, e o botão com a frase que o explica. */
 .adm-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
 .adm-acao-com-texto { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; }
+/* Campo com rótulo em cima e os botões dele ao lado (validade, trial, ciclo, limite): os botões alinham pela base. */
+.adm-acoes.com-campo { align-items: flex-end; }
+.adm-acoes > .admin-field { flex: 1 1 180px; min-width: 150px; max-width: 280px; }
+.adm-acoes > .btn { flex: none; }
+.adm-form input.adm-campo-largo { flex: 1 1 220px; min-width: 0; max-width: 340px; }
 .adm-acao-com-texto > .btn { flex: none; }
 .adm-acao-com-texto > .hint { flex: 1 1 220px; min-width: 0; }
 
@@ -269,6 +283,11 @@ body.duo-fechado .adm-bloco { padding: 10px var(--s-3); }
 .adm-linha:last-child { padding-bottom: 0; }
 .adm-linha-nome { flex: none; width: 132px; font: 600 var(--t-2) var(--mono); overflow-wrap: anywhere; }
 body.duo-fechado .adm-linha-nome { width: 100%; }
+/* Linha com nome e detalhe à esquerda, selo e botão à direita (os devices da licença). */
+.adm-linha-principal { flex: 1 1 200px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-2); font-size: var(--t-2); }
+.adm-linha-principal > .hint { min-width: 0; overflow-wrap: anywhere; }
+.adm-linha > .btn { flex: none; }
+.adm-secao > .adm-linhas > .adm-linha:first-child { border-top: 0; padding-top: 0; }
 
 /* Tabela dentro de uma caixa: cabeçalho em caixa alta, linhas com respiro; larga demais, rola de lado dentro da caixa. */
 .adm-tabela-caixa { max-width: 100%; overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-3); }
