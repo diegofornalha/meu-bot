@@ -53,17 +53,19 @@ export function secao(rotulo: string, ...conteudo: Conteudo[]): HTMLElement {
 }
 
 /**
- * Linhas de estado (saúde, licença, progresso, uso): ✓ verde no que está certo, ✗ vermelho no que falhou e um ponto no
- * que só informa. O desenho não fica só na cor: quem não distingue verde de vermelho lê a forma. `step` (o passo do
- * tutorial em que a pessoa parou) vem apagado, depois do texto.
+ * Linhas de estado (saúde, licença, progresso, uso, checklist): ✓ verde no que está certo, ✗ vermelho no que falhou e um
+ * ponto no que só informa. O desenho não fica só na cor: quem não distingue verde de vermelho lê a forma. `step` (o
+ * passo do tutorial em que a pessoa parou, ou o que falta num item) vem apagado, depois do texto. `aoLado` põe, à
+ * direita de cada linha, o selo e o botão dela (o checklist do Preparar máquina); em janela estreita eles descem.
  */
-export function linhasDeEstado(linhas: readonly HealthLine[]): HTMLUListElement {
-  const ul = el("ul", "adm-estados");
-  for (const l of linhas) {
+export function linhasDeEstado(linhas: readonly HealthLine[], aoLado?: (indice: number) => readonly Node[]): HTMLUListElement {
+  const ul = el("ul", `adm-estados${aoLado === undefined ? "" : " com-lado"}`);
+  for (const [i, l] of linhas.entries()) {
     const li = el("li", l.ok === null ? "" : l.ok ? "ok" : "bad");
-    const texto = el("span", "", l.text);
+    const texto = el("span", "adm-estado-texto", l.text);
     if (l.step !== undefined) texto.append(el("span", "adm-passo", l.step));
     li.append(l.ok === null ? el("span", "adm-ponto") : icone(l.ok ? "check" : "x", 14), texto);
+    if (aoLado !== undefined) li.append(...aoLado(i));
     ul.append(li);
   }
   return ul;

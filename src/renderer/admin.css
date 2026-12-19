@@ -62,27 +62,15 @@ body.admin .pk-ferramentas { display: none; }
 
 /* Auditoria (meu-bot-admin do super admin, no seletor) */
 .auditoria-detalhe { margin: 6px 0 10px; }
-.auditoria-selos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-.auditoria-selo { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--tint); }
-.auditoria-selo.ok { color: var(--ok, #1a7f37); }
-.auditoria-selo.bad { color: var(--bad); font-weight: 600; }
 .auditoria-barra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
 .auditoria-barra input[type=search] { flex: 1; min-width: 140px; }
+body.duo-fechado .auditoria-barra select { flex: 0 0 auto; }
 .auditoria-tabela { width: 100%; border-collapse: collapse; font-size: 12px; }
 .auditoria-tabela th, .auditoria-tabela td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--tint); vertical-align: top; }
 .auditoria-tabela tr.apagada td { color: var(--bad); text-decoration: line-through; }
 .auditoria-tabela tr.arquivada td { opacity: .6; }
-.auditoria-arquivo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; }
 .auditoria-paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
 /* Duo fechado: o registro vira uma linha por bloco (quando e quem em cima, o quê embaixo), sem colunas a espremer. */
-body.duo-fechado .auditoria-registro, body.duo-fechado .auditoria-registro tbody, body.duo-fechado .auditoria-registro tr, body.duo-fechado .auditoria-registro td { display: block; }
-body.duo-fechado .auditoria-registro tr:first-child:has(th) { display: none; }
-body.duo-fechado .auditoria-registro tr { padding: 6px 0; border-bottom: 1px solid var(--tint); }
-body.duo-fechado .auditoria-registro td { border: 0; padding: 1px 0; overflow-wrap: anywhere; }
-body.duo-fechado .auditoria-registro td:nth-child(1), body.duo-fechado .auditoria-registro td:nth-child(2) { display: inline; color: var(--muted, inherit); }
-body.duo-fechado .auditoria-registro td:nth-child(2)::before { content: " · "; }
-body.duo-fechado .auditoria-registro td.auditoria-normal { display: none; }
-body.duo-fechado .auditoria-registro td:nth-child(5)::before { content: "na máquina: "; }
 /* Tabela que rola de lado dentro do cartão (Claude Code Global e Link Público, até ganharem a caixa da tabela nova). */
 .usuarios-rolo { overflow-x: auto; max-width: 100%; }
 .usuarios-rolo td, .usuarios-rolo th { white-space: nowrap; }
@@ -186,7 +174,19 @@ body.duo-fechado .adm-cartao { padding: 14px; }
 .adm-estados { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--t-2); line-height: 1.45; }
 .adm-estados li { display: flex; align-items: flex-start; gap: var(--s-2); min-width: 0; }
 .adm-estados li > .icone, .adm-estados li > .adm-ponto { flex: none; width: 14px; margin-top: 2px; }
-.adm-estados li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.adm-estado-texto { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* Com selo e botão à direita de cada linha (o checklist): linhas com respiro e uma linha fina entre elas. */
+.adm-estados.com-lado { gap: 0; }
+.adm-estados.com-lado li { flex-wrap: wrap; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.adm-estados.com-lado li:first-child { padding-top: 0; border-top: 0; }
+.adm-estados.com-lado li > .icone, .adm-estados.com-lado li > .adm-ponto { margin-top: 0; }
+.adm-estados.com-lado .adm-estado-texto { flex: 1 1 0; min-width: 120px; }
+.adm-estados.com-lado li > .btn, .adm-estados.com-lado li > .adm-selo { flex: none; }
+/* Duo fechado: o selo fica na linha do texto; o botão, que não cabe ao lado, desce alinhado com o texto. */
+body.duo-fechado .adm-estados.com-lado li > .btn { margin-left: 22px; }
+/* Caixa de marcar com a frase dela. */
+.adm-marcar { display: flex; align-items: flex-start; gap: var(--s-2); font-size: var(--t-2); line-height: 1.45; color: var(--fg-2); cursor: pointer; }
+.adm-marcar > input { flex: none; margin: 3px 0 0; }
 .adm-estados li.ok > .icone { color: var(--ok); }
 .adm-estados li.bad > .icone { color: var(--bad); }
 .adm-ponto { display: inline-flex; align-items: center; justify-content: center; height: 14px; }
@@ -298,6 +298,29 @@ body.duo-fechado .adm-linha-nome { width: 100%; }
 .adm-tabela td.adm-quebra { white-space: normal; overflow-wrap: anywhere; }
 .adm-tabela .usuarios-pressao-dica { white-space: normal; }
 .adm-acoes-celula .btn { margin-right: 4px; }
+.adm-tabela tr.apagada td { color: var(--bad); text-decoration: line-through; }
+.adm-tabela tr.apagada td .adm-selo { text-decoration: none; }
+.adm-tabela tr.arquivada td { opacity: .6; }
+.adm-tabela td > .icone.ok { display: block; color: var(--ok); }
+/* "O quê" não encolhe abaixo de 180 px. "Entregue por" empilha quem entregou e quando: a coluna fica estreita e a
+   tabela cabe sem rolar de lado logo acima de 760 px. */
+.auditoria-registro td.adm-quebra { min-width: 180px; }
+.auditoria-entrega > span { display: block; }
+.auditoria-entrega > span + span { font-size: var(--t-1); }
+/* Registro da Auditoria no Duo fechado: lista compacta dentro da caixa (quando · quem, o quê, por quem veio), sem
+   virar um cartão por linha: são 25 registros por página. A coluna "Máquina" só aparece quando a linha foi apagada. */
+body.duo-fechado .auditoria-registro, body.duo-fechado .auditoria-registro tbody, body.duo-fechado .auditoria-registro tr, body.duo-fechado .auditoria-registro td { display: block; }
+body.duo-fechado .auditoria-registro tr:has(> th) { display: none; }
+body.duo-fechado .auditoria-registro tr { padding: 10px var(--s-3); border-bottom: 1px solid var(--line); }
+body.duo-fechado .auditoria-registro tr:last-child { border-bottom: 0; }
+body.duo-fechado .auditoria-registro td { padding: 1px 0; white-space: normal; overflow-wrap: anywhere; border: 0; }
+body.duo-fechado .auditoria-registro td:nth-child(1), body.duo-fechado .auditoria-registro td:nth-child(2) { display: inline; font-size: var(--t-1); color: var(--muted); }
+body.duo-fechado .auditoria-registro td:nth-child(2)::before { content: " · "; }
+body.duo-fechado .auditoria-registro td.auditoria-normal { display: none; }
+body.duo-fechado .auditoria-entrega > span { display: inline; font-size: var(--t-1); }
+body.duo-fechado .auditoria-entrega > span + span::before { content: " · "; }
+/* Selos de integridade e a nota da tela limpa. */
+.adm-selos { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Duo fechado: a tabela marcada `em-cartoes` vira um cartão por linha; cada célula diz o nome da sua coluna. */
 body.duo-fechado .adm-tabela-caixa:has(> .em-cartoes) { overflow: visible; background: none; border: 0; border-radius: 0; }
 body.duo-fechado .adm-tabela.em-cartoes, body.duo-fechado .adm-tabela.em-cartoes tbody { display: flex; flex-direction: column; gap: var(--s-2); }

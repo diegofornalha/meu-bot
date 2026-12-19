@@ -963,7 +963,7 @@ O dono mandou a imagem de como quer a página Usuários, no mesmo padrão do sel
 montar o seu cartão e o seu aviso à mão, o desenho virou peças: `src/renderer/admin/pecas.ts` monta os nós e
 `src/renderer/admin.css` (classes `.adm-*`, só com os tokens do `tokens.css`) os desenha. A página Usuários
 (`usuarios-page.ts`), o cartão "Quem entra" (`acessos-cartao.ts`), a página Suporte (`suporte-page.ts`) e o cartão de
-backup (`backup-card.ts`) já as usam; as outras páginas do admin trocam para elas uma a uma, sem mudar o que cada
+backup (`backup-card.ts`), a Auditoria (`auditoria-page.ts`) e o Preparar máquina (`preparar-page.ts`) já as usam; as outras páginas do admin trocam para elas uma a uma, sem mudar o que cada
 botão faz.
 
 | Peça | Função em `pecas.ts` | Quando usar |
@@ -979,12 +979,16 @@ botão faz.
 | Tabela | `tabela(colunas, emCartoes)` + `caixaDaTabela(t)` | cabeçalho em caixa alta dentro de uma caixa; larga demais, rola de lado dentro da caixa |
 | Cartão que abre e fecha | `cartaoRecolhido(título, aberto, extras)` | o que pesa para ler e pouco se olha (os Registros): a seta gira, o conteúdo entra em `corpo` |
 | Seção | `secao(rótulo, …)` | as partes de um cartão comprido (Conta, Licença, Devices, Ajustes): rótulo em caixa alta e uma linha entre elas |
-| Linhas de estado | `linhasDeEstado(linhas)` | lista de `HealthLine` (saúde, licença, progresso, uso): ✓ verde, ✗ vermelho ou ponto no que só informa |
+| Linhas de estado | `linhasDeEstado(linhas, aoLado?)` | lista de `HealthLine` (saúde, licença, progresso, uso): ✓ verde, ✗ vermelho ou ponto no que só informa; `aoLado` põe o selo e o botão de cada linha à direita (o checklist do Preparar máquina) |
 
 - **Texto solto (`hint`) continua** para a frase de apoio de um cartão e para a explicação ao lado de um botão
   (`.adm-acao-com-texto`). Aviso que pede atenção vai em faixa, não em texto colorido.
 - **Linhas de estado não ficam só na cor**: o ✓ e o ✗ são ícones diferentes, para quem não distingue verde de
   vermelho. Device com a mão levantada leva selo de aviso (âmbar), não de erro: ele espera uma aprovação.
+- **Registro da Auditoria**: usa a `tabela` sem `emCartoes`. São 25 registros por página, e um cartão por registro
+  dobraria a altura no Duo fechado; lá ele vira uma lista compacta dentro da caixa (quando · quem, o quê, por quem
+  veio), e a coluna "Máquina" só aparece na linha apagada. Na janela larga, "Entregue por" empilha quem entregou e
+  quando, para a tabela caber sem rolar de lado logo acima de 760 px.
 - **Campo com os botões dele**: `.adm-acoes.com-campo` (rótulo em cima do campo, botões alinhados pela base). Em janela
   estreita os botões descem para a linha de baixo.
 - **Blocos da máquina**: a conta é do `blocosDaMaquina` (`lib/admin-view.ts`, testado). Disco prometido acima de 100%
