@@ -145,8 +145,9 @@ let feedbackTimer: number | null = null;
 function paintOnboard(feedback?: Feedback): void {
   const step = onboard === null ? undefined : ONBOARD_STEPS[onboard.step];
   // O botão do passo atual pulsa em azul (e pode ser clicado); os outros ficam normais.
-  const targets: Record<string, HTMLButtonElement> = { sidebar: ctx.sidebarBtn, palette: ctx.paletteBtn, settings: ctx.settingsBtn, new: ctx.newBtn };
-  for (const [id, btn] of Object.entries(targets)) btn.classList.toggle("attention", step?.id === id);
+  // O botão da lista tem um gêmeo em cada barra do topo (e o da linha das abas, no admin): pulsam todos, a folha de estilo mostra o da vez.
+  const targets: Record<string, readonly HTMLButtonElement[]> = { sidebar: ctx.botoesDaLista, palette: [ctx.paletteBtn], settings: [ctx.settingsBtn], new: [ctx.newBtn] };
+  for (const [id, btns] of Object.entries(targets)) for (const btn of btns) btn.classList.toggle("attention", step?.id === id);
   if (onboard === null || step === undefined) { obCartao = false; pintarCartao(); return; }
   obCartao = true; pintarCartao();
   // Número do passo em negrito e azul, para a mudança de passo ser percebida.
