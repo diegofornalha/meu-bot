@@ -10,7 +10,7 @@ import { temPortaoDoAddon } from "../app/variant-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
 import { caps } from "../app/variant";
-import { ADDON_NAVEGADOR } from "../../shared/sem-paginas";
+import { ADDON_COMPUTADOR, ADDON_NAVEGADOR } from "../../shared/sem-paginas";
 
 export async function assertAcesso(host: string): Promise<void> {
   const exige = caps().planoExigido;
@@ -34,6 +34,15 @@ export async function assertAcesso(host: string): Promise<void> {
 export async function assertNavegador(host: string): Promise<void> {
   // acessoModulos, e não acessoAddon: em Este Mac a licença é a da conta, onde o adicional também vale.
   if (isValidHost(host) && acessoModulos(await lerLicenca(host), host, ADDON_NAVEGADOR) === "ok") return;
+  await assertAcesso(host);
+}
+
+/**
+ * O Computador (a tela do bot ao vivo): o adicional Computador na licença da máquina libera como o Pro; sem ele, a
+ * regra dos módulos pagos (assertAcesso). Mesma regra do renderer (lib/pro.ts › computadorAccess).
+ */
+export async function assertComputador(host: string): Promise<void> {
+  if (isValidHost(host) && acessoModulos(await lerLicenca(host), host, ADDON_COMPUTADOR) === "ok") return;
   await assertAcesso(host);
 }
 

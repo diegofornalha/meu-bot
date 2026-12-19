@@ -122,6 +122,13 @@ export function comandoDoApp(semPaginas: readonly string[], itemId: string): boo
  * qualquer app da pessoa. No Claude Code Compartilhado, cujo app tira o Navegador pela ficha, é ele que o devolve.
  */
 export const ADDON_NAVEGADOR = "meu-bot-navegador";
+/**
+ * Adicional "Computador" (add-on de ADDONS em src/main/app/variant-core.ts, com a cópia em backend-colima/licenca.js):
+ * libera a página Computador, a tela do bot ao vivo, como o Pro. A tela vai do app à máquina pelo SSH, sem o backend:
+ * a trava é a do app (renderer e main). Não está em PAGINAS_DO_ADDON: o app cuja ficha tira o Computador (o Claude Code
+ * Compartilhado, numa máquina de todos) continua sem ele.
+ */
+export const ADDON_COMPUTADOR = "meu-bot-computador";
 /** Página que a ficha tirou e que volta quando a licença da máquina traz o add-on dela. */
 export const PAGINAS_DO_ADDON: Readonly<Record<string, string>> = { navegador: ADDON_NAVEGADOR };
 /** O `semPaginas` que ainda vale com a licença lida: sai a página cujo add-on `temAddon` diz que está liberado. */
