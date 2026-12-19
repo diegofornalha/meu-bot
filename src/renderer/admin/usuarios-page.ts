@@ -245,6 +245,7 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
     else if (visao === null) lista.append(espera("Lendo os usuários da máquina…"));
     else {
       const v = visao;
+      if (v.avisoSuspensas !== null) lista.append(el("p", "hint bad-hint", v.avisoSuspensas));
       const distribuido = v.usuarios.reduce((s, u) => s + (pctDe(u.limiteKb, v.discoKb) ?? 0), 0);
       const apertados = v.usuarios.filter((u) => nivelUso(u.usadoKb, u.limiteKb) !== "ok").length;
       if (v.discoKb !== null) lista.append(el("p", `hint ${distribuido > 100 ? "bad-hint" : ""}`, `Disco: ${tam(v.discoKb)} · distribuído: ${distribuido}% · livre: ${Math.max(0, 100 - distribuido)}%${distribuido > 100 ? " (passou de 100%: se todos encherem, o disco acaba antes dos limites)" : ""}${v.cota ? "" : " · cota de disco ainda desligada nesta máquina"}`));

@@ -159,3 +159,10 @@ test("adicionar por host do ~/.ssh/config: alvo, ssh -G, script e chave do servi
   const hk = execFileSync("bash", ["-c", sh], { env: { ...process.env, HOME: home, PREFIX: prefix }, encoding: "utf8" });
   assert.match(hk, /^HOSTKEY ssh-ed25519 AAAA/m);
 });
+
+test("podeContatar: só com o suporte ligado e a conta não suspensa (a suspensa não é sondada, nem para ler o plano)", () => {
+  assert.equal(m.podeContatar({ code: { state: "on" } }), true);
+  assert.equal(m.podeContatar({ code: { state: "off" } }), false);
+  assert.equal(m.podeContatar({ code: { state: "on" }, suspensaPor: "0123456789ab" }), false);
+  assert.equal(m.podeContatar({ code: { state: "off" }, suspensaPor: "0123456789ab" }), false);
+});

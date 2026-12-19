@@ -798,8 +798,16 @@ tira dos dois; ninguém instala nada na conta (Claude Code, login e backend fica
   Reativada no provisionador, a box volta à lista em até 30 min, ou na hora ao abrir a aba Usuários da máquina.
   A marca guarda o id da raiz que a disse (`suspensaPor`): se essa raiz sai da lista ou desliga o suporte, a marca cai
   na varredura seguinte, porque ninguém mais saberia desfazê-la.
-- **O que fica de fora:** o seletor do meu-bot de cliente lê o `~/.ssh/config` e não tem a visão do root; o alias
-  de uma box suspensa continua lá e a sondagem dele ainda é recusada.
+- **Releitura do plano (correção do mesmo dia):** `supportPeople`, que o seletor visível chama a cada 60 s, lia o
+  plano de toda pessoa ligada por SSH, a suspensa inclusive: uma recusa por minuto no journal da máquina, mesmo com
+  ela fora da lista. Quem decide agora é `podeContatar` (`support-code.ts`: suporte ligado e sem `suspensaPor`), usado
+  também para não retomar o preparo de uma conta adotada que esteja suspensa.
+- **O seletor do meu-bot e do staging (correção do mesmo dia):** eles leem o `~/.ssh/config` e sondam todo `Host`
+  ao abrir, então o alias `<máquina>-<box>` que o admin escreveu seguia rendendo recusas a cada abertura. A cada
+  leitura inteira das suspensas (aba Usuários ou varredura), `registrarAoLerSuspensas` tira do arquivo o bloco delas
+  (`tirarDoSshConfig`: só o bloco com a marca do admin, com cópia `config.antes-de-remover-<alias>`). Reativada, a
+  sincronização ao abrir a aba Usuários a põe de volta. Um `Host` que a pessoa escreveu à mão para a mesma conta não
+  é tocado, e continua sendo sondado.
 
 ## Faixa de depuração ligada por padrão no admin (3 nov 2026)
 
