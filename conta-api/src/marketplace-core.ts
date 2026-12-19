@@ -87,11 +87,12 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
   },
   "meu-bot-navegador": {
     slug: "navegador-do-agente", tipo: "app", nome: "Navegador do agente",
-    resumo: "O Navegador de volta ao Claude Code Compartilhado, e o agente navegando por você nele.",
-    descricao: "No Claude Code Compartilhado o app não tem o Navegador. Com este adicional ele volta, na lateral do app, com abas e os seus logins, e o agente passa a abrir sites, ler, clicar e preencher por você ali, sempre pedindo a sua confirmação antes de comprar, pagar, enviar ou publicar. É uma assinatura mensal, somada à do Claude Code Compartilhado.",
+    resumo: "O Navegador dentro do app, e o agente navegando por você nele.",
+    descricao: "Um navegador dentro do app, com abas e os seus logins, e o agente abrindo sites, lendo, clicando e preenchendo por você ali, sempre pedindo a sua confirmação antes de comprar, pagar, enviar ou publicar. Vale no meu-bot e no Claude Code Compartilhado, pelo chat e, no meu-bot, também pelo WhatsApp. É uma assinatura mensal, para quem quer só o Navegador.",
     inclui: ["O Navegador na lateral do app, com abas e os seus logins", "O agente navegando por você, com o botão 🤖 do Navegador", "Confirmação sua antes de comprar, pagar, enviar ou publicar"],
-    exige: "É preciso ter o Claude Code Compartilhado ativo na mesma conta. Depois do pagamento, feche e abra o app: o Navegador aparece na lateral.",
+    exige: "Depois do pagamento, feche e abra o app: o Navegador aparece na lateral e abre liberado.",
   },
+
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

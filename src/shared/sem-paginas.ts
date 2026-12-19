@@ -118,8 +118,8 @@ export function comandoDoApp(semPaginas: readonly string[], itemId: string): boo
 
 /**
  * Adicional "Navegador do agente" (add-on de ADDONS em src/main/app/variant-core.ts; a cópia do backend é
- * `ADDON_NAVEGADOR` de backend-colima/licenca.js): libera o Navegador, a aba e o agente navegando, como o Pro. É vendido
- * como adicional do Claude Code Compartilhado, cujo app tira o Navegador pela ficha.
+ * `ADDON_NAVEGADOR` de backend-colima/licenca.js): libera o Navegador, a aba e o agente navegando, como o Pro, em
+ * qualquer app da pessoa. No Claude Code Compartilhado, cujo app tira o Navegador pela ficha, é ele que o devolve.
  */
 export const ADDON_NAVEGADOR = "meu-bot-navegador";
 /** Página que a ficha tirou e que volta quando a licença da máquina traz o add-on dela. */

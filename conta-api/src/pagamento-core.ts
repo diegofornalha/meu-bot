@@ -508,23 +508,16 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
 /**
  * Add-ons que o dono libera à mão (cortesia; o super admin já os tem) mesmo sem estarem à venda no ambiente, com o
  * nome que o console mostra. O Claude Code Compartilhado entra assim antes de ter produto na AbacatePay: em produção, a
- * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026). O Navegador
- * do agente entra assim enquanto não tem produto na AbacatePay (19 dez 2026): o super admin já o tem e o admin o dá
- * por cortesia; com o produto no catálogo do ambiente, ele passa a ser vendido (R$ 97/mês) e continua aqui.
+ * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026).
  */
-export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-navegador": "Navegador do agente" };
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado" };
 /**
  * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
  * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina
  * do add-on base). O modelo mais avançado do Claude é um adicional do Claude Code Compartilhado: quem lê é a regra do
  * rodízio (`MAQUINAS_DE_ACESSO[…].modeloAvancado`, acesso-core.ts), e os dois nomes têm de bater.
  */
-export const ADICIONAIS: Readonly<Record<string, { base: string }>> = {
-  "meu-bot-modelo-avancado": { base: "meu-bot-compartilhado" },
-  // O Navegador do agente (19 dez 2026): quem aplica é a licença que o app leva à máquina compartilhada (o backend
-  // confere `navegadorOk`); a página Navegador do app volta com ele. No meu-bot, o Navegador já vem no Pro.
-  "meu-bot-navegador": { base: "meu-bot-compartilhado" },
-};
+export const ADICIONAIS: Readonly<Record<string, { base: string }>> = { "meu-bot-modelo-avancado": { base: "meu-bot-compartilhado" } };
 /** O add-on base de um adicional; null para o Pro e para os add-ons que valem sozinhos. */
 export const baseDoAdicional = (produto: string | null): string | null => (produto !== null && Object.hasOwn(ADICIONAIS, produto) ? ADICIONAIS[produto]!.base : null);
 /** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */

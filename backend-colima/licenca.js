@@ -175,7 +175,7 @@ const moduloOk = (license, nome, now = Date.now()) => MODULOS_SEM_LICENCA.includ
 const financeOk = (license, now = Date.now()) => produtoOk(license, 'meu-bot-finance', now);
 /** O adicional Navegador do agente (cópia de ADDON_NAVEGADOR em src/shared/sem-paginas.ts; o teste produtos-alinhados confere). */
 const ADDON_NAVEGADOR = 'meu-bot-navegador';
-/** O Navegador do agente nesta máquina: o Pro em vigor, ou o adicional dele (vendido com o Claude Code Compartilhado). */
+/** O Navegador do agente nesta máquina: o Pro em vigor, ou o adicional dele (vendido avulso, R$ 97/mês). */
 const navegadorOk = (license, now = Date.now()) => proOk(license, now) || produtoOk(license, ADDON_NAVEGADOR, now);
 
 const PRODUTO_RE = /^meu-bot(-[a-z0-9-]{1,30})?$/;
