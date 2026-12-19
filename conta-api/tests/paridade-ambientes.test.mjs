@@ -32,6 +32,7 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  */
 const TEMPORARIAS_DO_REPO = [
   { addon: "meu-bot-anexos", so: "staging", ate: "2027-01-31", motivo: "Anexos na conversa à venda só no staging até a compra de teste (docs/STAGING.md)", decidir: "com a compra de teste feita, crie o produto de produção, ponha-o em [vars] e tire esta linha, ou renove a validade com o motivo" },
+  { addon: "meu-bot-navegador", so: "staging", ate: "2027-01-31", motivo: "Navegador do agente à venda só no staging até a compra de teste (docs/MARKETPLACE.md)", decidir: "com a compra de teste feita e as máquinas no backend 1.18.27, ponha prod_XaWHjLg6GBs2GcJdggHQBGLZ em [vars] e tire esta linha, ou renove a validade com o motivo" },
 ];
 
 const OUTRO = { staging: "producao", producao: "staging" };

@@ -14,7 +14,7 @@ import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, co
 import { getTunnelState } from "../maquina/tunnel";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
-import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp } from "../licenca/acesso";
+import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertNavegador } from "../licenca/acesso";
 import { ehPerfilClaude } from "../../shared/modelos";
 import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
 import { assertAnexos, conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
@@ -245,12 +245,12 @@ export function registerClientIpc(): void {
     if (h === null) throw new Error("origem inválida");
     return installStatusLine(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("statusline:progress", { line }), eventoHook("statusline:progress", line)); });
   });
-  // Aba "Navegador" (módulo Pro): a sessão é da máquina da janela; abrir exige plano Pro (o renderer já bloqueia;
-  // aqui é a defesa). Os <webview> são do renderer; o main só prepara a sessão e cuida das extensões.
+  // Aba "Navegador" (módulo Pro): a sessão é da máquina da janela; abrir exige o Pro ou o adicional Navegador do agente
+  // (o renderer já bloqueia; aqui é a defesa). Os <webview> são do renderer; o main só prepara a sessão e cuida das extensões.
   const ctxOf = (event: Electron.IpcMainInvokeEvent) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return h; };
   handleClient("browser:open", async (event) => {
     const h = ctxOf(event);
-    await assertAcesso(h.host);
+    await assertNavegador(h.host);
     return browserOpen(h.win, h.host, await lerLicencaDaMaquina(h.host).catch(() => null)); // a extensão do CRM segue a licença e o backend
   });
   handleClient("browser:extensions", (event) => browserExtensions(ctxOf(event).host));
@@ -263,12 +263,19 @@ export function registerClientIpc(): void {
     if (typeof on !== "boolean") return navWhatsappInfo(h.host);
     // `numeros` = a lista marcada pelo dono (só onde ela é do app: Hermes); no OpenClaw quem pode vem da config do gateway.
     const numeros = Array.isArray(p?.numeros) ? numerosOk(p.numeros) : undefined;
-    await assertAcesso(h.host);
+    await assertNavegador(h.host);
     const r = await setNavWhatsapp(h.host, on, numeros);
     void registrar(h.host, !on ? "navegador.whatsapp-desligar" : numeros !== undefined ? "navegador.whatsapp-numeros" : "navegador.whatsapp-ligar", r.liberados.map((n) => `+${n}`).join(", "));
     return r;
   }));
-  handleClient("browser:agent", exigeCap("agenteNavegador", (event, payload: unknown) => { const h = ctxOf(event); browserAgent(h.host, (payload as { on?: unknown } | null)?.on === true); return browserAgentInfo(h.host); }));
+  // Ligar o agente numa máquina sem o lado dela (MCP + regra) o prepara, como o 📱 do WhatsApp: o app que não tem o
+  // tutorial do Navegador (o Claude Code Compartilhado) não teria outro caminho para isso.
+  handleClient("browser:agent", exigeCap("agenteNavegador", (event, payload: unknown) => {
+    const h = ctxOf(event); const on = (payload as { on?: unknown } | null)?.on === true;
+    browserAgent(h.host, on);
+    if (on) void navegadorInstalled(h.host).then((pronto) => (pronto === false ? installNavegador(h.host) : undefined)).catch(() => undefined);
+    return browserAgentInfo(h.host);
+  }));
   onClient("browser:active", (event, payload: unknown) => { const h = hostFromEvent(event); const id = (payload as { wcId?: unknown } | null)?.wcId; if (h !== null && typeof id === "number") browserSetActive(h.host, id); });
   handleClient("browser:remove-extension", (event, payload: unknown) => { const id = (payload as { extId?: unknown } | null)?.extId; if (typeof id !== "string" || !/^[a-p]{32}$/.test(id)) throw new Error("id de extensão inválido"); return browserRemoveExtension(ctxOf(event).host, id); });
   handleClient("browser:favorite-add", (event, payload: unknown) => { const p = payload as { titulo?: unknown; url?: unknown } | null; if (typeof p?.url !== "string") throw new Error("falta url"); return browserFavoriteAdd(ctxOf(event).host, { titulo: typeof p.titulo === "string" ? p.titulo : "", url: p.url }); });

@@ -1,0 +1,120 @@
+# Recursos pagos: o que o agente faz a mais, vendido por cima do Free
+
+Plano em andamento (19 dez 2026). O primeiro item, o **Navegador do agente**, foi decidido pelo dono e está feito: veja
+"Navegador do agente: o que foi feito". Os outros candidatos seguem em discussão. Este arquivo é o registro do desenho e das decisões;
+o que entrar no código aponta para cá. O procedimento de venda é o de `docs/MARKETPLACE.md`, seção "Quando o item é um
+adicional de outro app".
+
+## De onde veio
+
+O pedido foi deixar o meu-bot tão enxuto quanto o meu-bot-compartilhado. O compartilhado não tem código próprio: é o
+meu-bot com a ficha `produto.json` (`semPaginas`, `tutoriais`, `maquinaFixa`). O caminho escolhido não foi copiar a
+ficha, e sim transformar em adicional pago o que o agente faz a mais, deixando a tela de quem não paga mais limpa.
+
+## O que já é pago hoje
+
+O Pro (R$ 97/mês, `ABACATEPAY_PRECO_CENTAVOS` em `conta-api/wrangler.toml`) já trava quatro módulos
+(`ProModule` em `src/renderer/lib/pro.ts`, pela `browserAccess`):
+
+- Navegador (a aba e o agente navegando)
+- CRM
+- Conta Google (e, por ela, o E-mail)
+- Computador (a tela da máquina ao vivo)
+
+Catálogo de referência, nos dois ambientes: Modelo mais avançado R$ 97; Máquina extra R$ 97; Device extra e Usuário de
+organização "de R$ 97 por R$ 47"; Claude Code Compartilhado R$ 249; Finanças, Vídeos e Módulos do Diego R$ 997.
+
+## Candidatos
+
+| Recurso | O que vira pago | Situação hoje |
+|---|---|---|
+| Navegador do agente | o agente navegando no chat (`agenteNavegador`) e no WhatsApp (`navegador-whatsapp*.ts`); a aba fica como está | no Pro, travado no app e na máquina |
+| Computador | a tela da máquina ao vivo e o controle remoto | no Pro |
+| Google + E-mail | Conta Google e E-mail; Gmail, Agenda, planilhas e backup pelo agente | no Pro; saem juntas pelo `semPaginas` |
+| Voz | voz "sempre" e escolha de voz | só nas máquinas OpenClaw (`docs/PRODUTO.md`, camada Evolução) |
+| Grupos do WhatsApp | o agente respondendo em grupos | só nas máquinas OpenClaw |
+| CRM | o CRM ligado às conversas | no Pro |
+
+O Navegador não é só uma página: o login da Conta Google, o E-mail, a extensão do Gmail, o controle remoto e o agente
+do WhatsApp dependem do motor de `src/main/navegador/` (perto de 2 mil linhas), e as skills `agendar-shorts` e
+`pictory-mp3` também. O que se cobra é **o agente usar o navegador**, não a aba.
+
+## Fica de fora, sempre
+
+- A conversa, as Configurações, o Terminal e os guias de tutorial: o login do Claude Code passa por eles.
+- O WhatsApp básico e o modo grátis: são a porta de entrada sem custo.
+- A trava por remetente e o anti-loop: são proteção contra ban e abuso, e o `docs/PRODUTO.md` os põe como pré-requisito
+  para abrir a camada Essencial a clientes.
+
+## Achados que mudam o desenho
+
+1. **A trava do Navegador do agente já mora na máquina.** No turno, `backend-colima/server.js` só liga o navegador
+   (pelo chat e pelo WhatsApp), o Gmail e as Ferramentas com `licenca.proOk` em vigor; sem o Pro, registra no log e
+   segue sem. Um adicional solto entra nesse mesmo ponto: `proOk(lic) || produtoOk(lic, '<add-on>')`.
+2. **O `semPaginas` não esconde por assinatura.** Ele é da ficha, decidido quando o app é montado; no meu-bot é fixo e
+   vazio (`CLIENT` em `src/main/app/variant-core.ts`). Sumir da lateral para quem não assinou pede código novo: a
+   lateral perguntando à licença, com `paginaDoApp` (`src/shared/sem-paginas.ts`) como modelo.
+3. **Voz e Grupos não existem na camada Essencial (Hermes).** Antes de virar adicional, precisam ser feitos lá; até
+   então, "pagar por voz" é trocar de máquina.
+
+## Preço (recomendação, a decidir)
+
+Um item solto a R$ 97 custaria o mesmo que o Pro, que dá quatro deles juntos; um pacote de R$ 297 cobraria o triplo
+do Pro pelo que ele já inclui. A recomendação:
+
+- **O Pro continua sendo o pacote com tudo**, a R$ 97, e ganha Voz e Grupos quando existirem na camada Essencial.
+- **Item solto a R$ 47** ("de R$ 97 por R$ 47", como o Device extra), para quem está no Free e quer só uma parte.
+- **Ninguém perde nada**: nada sai do Pro. Se o dono decidir tirar algo do Pro, quem já assinava mantém para sempre.
+
+## Decisões pendentes do dono
+
+- [ ] Os recursos continuam no Pro (com venda solta a R$ 47 no Free) ou saem do Pro?
+- [ ] Preço do item solto: R$ 47 em todos, ou R$ 97 nos maiores?
+- [ ] Quem não assinou: cadeado na lateral (como o Fable) ou o item some e aparece só no Marketplace?
+- [ ] Qual candidato vai primeiro (a sugestão é o Navegador do agente).
+
+## Ordem, depois das decisões
+
+1. Se houver adicional novo: `ADDONS` em `variant-core.ts` e `backend-colima/licenca.js`; a trava do turno em
+   `server.js` e a do app (`browserAccess`, `src/renderer/lib/pro.ts`) passam a aceitar o Pro **ou** o adicional, com
+   teste; ficha em `conta-api/src/marketplace-core.ts`; preço em `ABACATEPAY_ADDONS` do staging (o produto do Modo
+   Teste da AbacatePay é o dono quem cria).
+2. Atualizar as máquinas para o backend com a trava nova antes de pôr o item no catálogo.
+3. Compra de teste no staging (`docs/MARKETPLACE.md`, passo 5).
+4. Produção do site só com o "aprovado" do dono: o catálogo do ambiente é o que liga a trava, então nada some para
+   ninguém antes disso.
+
+## Navegador do agente: o que foi feito (19 dez 2026)
+
+Decisão do dono: deixar o meu-bot tão enxuto quanto o Compartilhado, e a pessoa compra cada módulo conforme a
+necessidade. O primeiro é o **Navegador do agente**, vendido avulso no Marketplace, R$ 97/mês, no meu-bot e no
+Claude Code Compartilhado. Até o dono decidir se quem já paga o Pro continua com ele, vale **Pro OU o adicional OU
+admin** (o super admin recebe o catálogo inteiro).
+
+- **Nome do add-on:** `meu-bot-navegador` (`ADDON_NAVEGADOR`, `src/shared/sem-paginas.ts`), em `ADDONS` do app
+  (`variant-core.ts`) e do backend (`licenca.js`).
+- **Máquina (backend 1.18.27):** `licenca.navegadorOk` = Pro em vigor **ou** o add-on; o turno do chat e o do WhatsApp
+  usam essa regra. Gmail, Ferramentas e CRM continuam só com o Pro.
+- **App, main:** `assertNavegador` (`licenca/acesso.ts`) no abrir do Navegador e no 📱 do WhatsApp. Ligar o 🤖 numa
+  máquina sem o lado do agente instala o MCP (`installNavegador`): o Compartilhado não tem o tutorial do Navegador.
+- **App, janela:** `navegadorAccess` (`lib/pro.ts`) no lugar de `browserAccess` nas telas do Navegador. A ficha do
+  Compartilhado continua com `"navegador"` em `semPaginas`; a cada licença lida, `paginasDaLicenca` (`renderer.ts`)
+  tira a página do `semPaginas` da janela quando o add-on está liberado (`semPaginasComAddons`), e a linha volta à
+  lateral. O controle externo e o `pagina_abrir` (main) ainda seguem só a ficha.
+- **Site:** ficha `navegador-do-agente` no Marketplace e o produto em `ABACATEPAY_ADDONS` **só do staging**
+  (`prod_LPpR3DYPwE1FSqsMDjHTBxF0`, `centavos: 9700`; exceção em `TEMPORARIAS_DO_REPO` até 31 jan 2027). A produção
+  (`prod_XaWHjLg6GBs2GcJdggHQBGLZ`) vai numa PR à parte, depois da compra de teste e das máquinas no backend 1.18.27.
+  Não é `ADICIONAIS`: compra-se sem nenhum outro add-on. Fica também em `ADDONS_SO_CORTESIA`: o super admin sempre o
+  tem, mesmo com o catálogo do ambiente vazio.
+- **Este Mac:** a licença é a da conta; o adicional vale lá também (`acessoModulos` no main e na janela).
+- **Oferta:** o bloqueio do Navegador vende o Navegador do agente (ou o Pro) e o "Assinar pelo site" abre a página dele
+  no Marketplace (`CAMINHO_NAVEGADOR_DO_AGENTE`).
+- **Módulo do Compartilhado:** o `regras.md` do Claude Code deixa de mandar ignorar o navegador, e o módulo
+  `navegador` (repositório meu-bot-compartilhado) dá as regras a quem tem o add-on e testa a máquina.
+
+### Falta
+
+1. Ver na tela: o Navegador voltar à lateral do app compartilhado com o add-on, e o agente navegar.
+2. Compra de teste no staging (`docs/MARKETPLACE.md`, passo 5), depois a produção do site com o "aprovado" do dono.
+3. Máquinas no backend 1.18.27 e app com esta versão.
+4. Decisão do dono: quem já paga o Pro continua com o Navegador?

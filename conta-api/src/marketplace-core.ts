@@ -85,6 +85,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["O modelo mais avançado do Claude (hoje, o Fable) no botão de modelo do app", "O mesmo modelo no terminal da máquina compartilhada", "No limite de uso, a conversa desce para o modelo de baixo e continua"],
     exige: "É preciso ter o Claude Code Compartilhado ativo na mesma conta. O modelo libera em até 5 minutos depois do pagamento, sem nada para instalar.",
   },
+  "meu-bot-navegador": {
+    slug: "navegador-do-agente", tipo: "app", nome: "Navegador do agente",
+    resumo: "O agente navega na web sozinho para pesquisar, preencher e conferir páginas.",
+    descricao: "Um navegador dentro do app, com abas e os seus logins, e o agente abrindo sites, lendo, clicando e preenchendo por você ali, sempre pedindo a sua confirmação antes de comprar, pagar, enviar ou publicar. Vale pelo chat em qualquer app com conversa e, no meu-bot, também pelo WhatsApp. É uma assinatura mensal, para quem quer só o Navegador.",
+    inclui: ["O Navegador na lateral do app, com abas e os seus logins", "O agente navegando por você, com o botão 🤖 do Navegador", "Confirmação sua antes de comprar, pagar, enviar ou publicar"],
+    exige: "Depois do pagamento, feche e abra o app: o Navegador aparece na lateral e abre liberado.",
+  },
   "meu-bot-anexos": {
     slug: "anexos", tipo: "app", nome: "Anexos na conversa",
     resumo: "Imagens, PDFs e qualquer arquivo na conversa com o agente, pelo clipe ou arrastando para a caixa.",

@@ -508,9 +508,11 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
 /**
  * Add-ons que o dono libera à mão (cortesia; o super admin já os tem) mesmo sem estarem à venda no ambiente, com o
  * nome que o console mostra. O Claude Code Compartilhado entra assim antes de ter produto na AbacatePay: em produção, a
- * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026).
+ * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026). O Navegador
+ * do agente fica aqui também (19 dez 2026): à venda ou não no ambiente, o super admin sempre o tem e o admin o dá por
+ * cortesia. O console só o lista como "de cortesia" onde ele não está à venda (`addonsCortesia`, index.ts).
  */
-export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa" };
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente" };
 /**
  * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
  * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina
