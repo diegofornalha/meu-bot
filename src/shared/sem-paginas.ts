@@ -135,6 +135,13 @@ export const ADDON_GOOGLE = "meu-bot-google";
  * Compartilhado, numa máquina de todos) continua sem ele.
  */
 export const ADDON_COMPUTADOR = "meu-bot-computador";
+/**
+ * Adicional "CRM" (add-on de ADDONS em src/main/app/variant-core.ts; a cópia do backend é `ADDON_CRM` de
+ * backend-colima/licenca.js, e a do job do WhatsApp, a de backend-colima/crm/licenca-crm.mjs): libera o CRM próprio
+ * (no Gmail e no WhatsApp) como o Pro. Não é `meu-bot-crm`: esse nome é do app antigo e do add-on de antes de 22 out
+ * (NAO_ADDON), que a máquina descarta e só usa para migrar licenças velhas.
+ */
+export const ADDON_CRM = "meu-bot-crm-avulso";
 /** Página que a ficha tirou e que volta quando a licença da máquina traz o add-on dela. */
 export const PAGINAS_DO_ADDON: Readonly<Record<string, string>> = { navegador: ADDON_NAVEGADOR };
 /** O `semPaginas` que ainda vale com a licença lida: sai a página cujo add-on `temAddon` diz que está liberado. */

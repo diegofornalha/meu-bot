@@ -160,7 +160,8 @@ test("em vigor: o que não confere não dá Pro (assinatura mexida, outra máqui
 test("em vigor: Pro do admin continua valendo, e os add-ons se somam", () => {
   const adminPro = { ...FREE, plan: "pro", status: "active", produtos: ["meu-bot-diego"] };
   const r = emVigor(adminPro, arquivo());
-  assert.equal(r.origem, "admin"); assert.equal(r.license.plan, "pro"); assert.equal(r.exp, null);
+  // A conta vale (soma o meu-bot-finance): o prazo dela vai junto, para o espelho em vigor do job do CRM (server.js).
+  assert.equal(r.origem, "admin"); assert.equal(r.license.plan, "pro"); assert.equal(typeof r.exp, "string");
   assert.deepEqual(r.license.produtos, ["meu-bot-diego", "meu-bot-finance"]);
   // A conta ficou free (cancelou): a máquina segue com o que o admin deu, sem perder nada.
   const semPro = emVigor(adminPro, arquivo({ licenca: lic({ plan: "free", status: "free", produtos: [] }) }));

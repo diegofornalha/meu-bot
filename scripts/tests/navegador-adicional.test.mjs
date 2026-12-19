@@ -84,7 +84,7 @@ test("oferta do bloqueio: vende o Navegador do agente e leva à página dele no 
   assert.equal(t.title, "Navegador do agente");
   assert.match(t.text, /Assine o Navegador do agente no Marketplace \(ou o plano Pro\)/);
   assert.equal(proBlockText("unknown", null, "navegador").title, "Navegador");
-  assert.equal(proBlockText("free", lic({}), "crm").title, "CRM pelo WhatsApp é do plano Pro", "os módulos Pro sem adicional não mudam");
+  assert.equal(proBlockText("free", lic({}), "crm").title, "CRM", "cada módulo vende o próprio adicional (os quatro do Pro são vendidos avulsos)");
   assert.equal(CAMINHO_NAVEGADOR_DO_AGENTE, "/account/marketplace/navegador-do-agente");
   for (const f of ["src/renderer/navegador/navegador.ts", "src/renderer/navegador/navegador-guia.ts"]) assert.match(fonte(f), /blocoPagamento\(pg, ctx\.caps\.planoExigido === "free" \? CAMINHO_NAVEGADOR_DO_AGENTE : undefined\)/, f);
   assert.match(fonte("src/renderer/lib/aviso-pagamento.ts"), /botao\("Assinar pelo site", "btn-primary", \(\) => abrirConsole\(rota\)\);/);

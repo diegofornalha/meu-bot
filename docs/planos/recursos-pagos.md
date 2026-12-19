@@ -155,3 +155,20 @@ admin** (o super admin recebe o catálogo inteiro).
 - **Site:** ficha `google-e-email`, produto do Modo Teste só no staging; a produção numa PR à parte (exceção em
   `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, segue em `MODULOS_PREVISTOS`, como o Computador: o `comPrevistos`
   o tira onde o catálogo vende.
+
+## CRM: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-crm-avulso`** ("CRM", R$ 97/mês, `modulos: false`). Não é `meu-bot-crm`: esse nome é do app
+  antigo (que o meu-bot sucedeu, `SUCEDE`) e do add-on de antes de 22 out; está em `NAO_ADDON`, a máquina o descarta
+  (`parseProdutos`) e só o usa para migrar licenças velhas (`legadoCrmContratado`).
+- **Regra Pro OU o adicional:** `crmAccess`/`crmProprioOk` (renderer), `crmProprioOk`/`assertCrm` (main: `crm:*` e a
+  configuração em `crm.ts`; `assertCrmProprio` segue pelo `crmProprioOk`), `crmOk` (API `/v1/crm/*` da máquina) e
+  `crmProprio` em `crm/licenca-crm.mjs` (o job do WhatsApp). Backend 1.18.31.
+- **Espelho em vigor:** o job do WhatsApp lê `licenca-vigor.json`, que antes só existia com o Pro da conta. Agora o
+  espelho sai sempre que a licença da conta vale (o Pro ou só os add-ons dela), com a mesma validade cortada
+  (`licencaEmVigor` devolve `exp` também quando a origem é a do admin; a cópia em `licenca-assinada-core.ts` acompanha).
+- **Navegador:** o CRM não depende dele. O WhatsApp e o `crm.mjs` do agente rodam na máquina; só a extensão do Gmail
+  mora no Navegador (que vem com o Navegador do agente ou o Pro). A ficha diz isso, e a vitrine deixou de mostrar
+  "Exige o Navegador do agente".
+- **Lateral:** o CRM não tem linha própria; ele mora no tutorial 18, no cartão de Módulos e no Navegador. O bloqueio
+  do tutorial vende o CRM e leva a `/account/marketplace/crm`.
