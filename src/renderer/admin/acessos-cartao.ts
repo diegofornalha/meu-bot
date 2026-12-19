@@ -8,6 +8,7 @@ import type { AcessosVisao, ChaveDeAcesso, MeuBotApi } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { rotulosDeAcesso, type RotuloDeAcesso } from "../lib/admin-view.js";
 
 export type AcessosApi = Pick<MeuBotApi, "adminAcessos" | "adminAcessoAutorizar" | "adminAcessoRevogar" | "adminAcessoRemoverChave" | "adminAcessoReconhecer" | "adminAcessoCodigo">;
 /** Conta em que um admin pode ser autorizado (espelha contaAutorizavel, src/main/admin/acessos-core.ts; o main confere de novo). */
@@ -50,16 +51,12 @@ export function mountAcessosCartao(api: AcessosApi, pedirRender: () => void): { 
     return b;
   }
 
-  function chave(conta: string, k: ChaveDeAcesso, superAdmin: boolean): HTMLElement {
+  function chave(conta: string, k: ChaveDeAcesso, superAdmin: boolean, r: RotuloDeAcesso | null): HTMLElement {
     const s = el("span", "acessos-chave");
     const id = `${conta}:${k.impressao}`;
     const titulo = `${k.impressao}${k.comentario !== "" ? ` · ${k.comentario}` : ""}`;
-    if (k.classe === "voce") { const c = el("span", "contas-selo ok", "você"); c.title = `${titulo} · chave deste Mac`; s.append(c); return s; }
-    if (k.classe === "cliente" || k.classe === "entrega") {
-      const c = el("span", "contas-selo", k.classe === "cliente" ? "cliente" : "entrega");
-      c.title = `${titulo} · ${k.classe === "cliente" ? "o app da pessoa (é o que a linha diz ser)" : "chave de entrega: caixa, ponte ou auditoria (é o que a linha diz ser)"}`;
-      s.append(c); return s;
-    }
+    // Você, cliente e entrega: o rótulo vem do rotulosDeAcesso, que distingue duas chaves da mesma classe na mesma conta.
+    if (r !== null) { const c = el("span", `contas-selo${k.classe === "voce" ? " ok" : ""}`, r.rotulo); c.title = `${titulo} · ${r.detalhe}`; s.append(c); return s; }
     if (k.classe === "admin" && k.admin !== null) {
       const nome = k.admin;
       const autorizado = k.origem === "root";
@@ -118,7 +115,8 @@ export function mountAcessosCartao(api: AcessosApi, pedirRender: () => void): { 
       const linha = el("div", "acessos-conta");
       linha.append(el("strong", "", x.conta));
       if (x.chaves.length === 0) linha.append(el("span", "hint", "nenhuma chave"));
-      for (const k of x.chaves) linha.append(chave(x.conta, k, visao.superAdmin));
+      const rotulos = rotulosDeAcesso(x.chaves);
+      for (const [i, k] of x.chaves.entries()) linha.append(chave(x.conta, k, visao.superAdmin, rotulos[i] ?? null));
       if (visao.superAdmin && autorizavel(x.conta)) {
         const faltam = visao.admins.filter((a) => !x.chaves.some((k) => k.impressao === a.impressao));
         if (faltam.length > 0) {

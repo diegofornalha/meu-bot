@@ -144,3 +144,12 @@ test("acessos: as ações novas estão no catálogo da auditoria, com o texto qu
   assert.equal(textoDaLinha({ acao: "acesso.autorizar", alvo: "Fulano em box-c1", detalhe: "" }), "autorizou o admin Fulano em box-c1");
   assert.equal(textoDaLinha({ acao: "acesso.revogar", alvo: "Fulano de tudo", detalhe: "" }), "revogou o admin Fulano de tudo");
 });
+
+test("chavesDaConta: diz qual chave deste Mac é a do app admin e qual é pessoal (só muda o rótulo do selo)", () => {
+  const pessoal = par("pessoal");
+  const c = { esteMac: [mac.pub, pessoal.pub], esteMacApp: mac.pub, admins: [{ nome: "Fulano", chave: fulano.corpo }] };
+  const lidas = [{ origem: "conta", opcoes: "", corpo: pessoal.corpo, comentario: "eu@mac", impressao: impressaoDe(pessoal.corpo) }, { origem: "conta", opcoes: "", corpo: mac.corpo, comentario: "meu-bot-admin:eu", impressao: impressaoDe(mac.corpo) }, { origem: "root", opcoes: "", corpo: fulano.corpo, comentario: "meu-bot-admin:Fulano", impressao: impressaoDe(fulano.corpo) }];
+  assert.deepEqual(chavesDaConta(lidas, c).map((k) => [k.classe, k.desteMac]), [["voce", "pessoal"], ["voce", "app"], ["admin", null]]);
+  // Sem saber qual é a do app (Conhecidas de antes), toda chave deste Mac conta como pessoal: o rótulo só perde a distinção.
+  assert.deepEqual(chavesDaConta(lidas, { esteMac: [mac.pub, pessoal.pub], admins: [] }).map((k) => [k.classe, k.desteMac]), [["voce", "pessoal"], ["voce", "pessoal"], ["desconhecida", null]]);
+});

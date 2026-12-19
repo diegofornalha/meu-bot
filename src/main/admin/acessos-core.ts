@@ -84,7 +84,7 @@ export function lerAcessos(out: string): AcessosLidos {
 }
 
 /** As chaves que o app reconhece sem olhar o comentário: as deste Mac e as dos admins inscritos (nome + pública). */
-export interface Conhecidas { esteMac: readonly string[]; admins: readonly { nome: string; chave: string }[] }
+export interface Conhecidas { esteMac: readonly string[]; admins: readonly { nome: string; chave: string }[]; /** Das deste Mac, a que o app admin usa (~/.ssh/meu-bot-admin); as outras são as pessoais. Só muda o rótulo do selo. */ esteMacApp?: string | null }
 
 /** De quem é a chave. Este Mac vence admin inscrito (o super admin está na lista de admins com a chave deste Mac). */
 export function classificar(k: Pick<ChaveLida, "corpo" | "comentario">, c: Conhecidas): { classe: ClasseChave; admin: string | null } {
@@ -101,7 +101,9 @@ export function chavesDaConta(chaves: readonly ChaveLida[], c: Conhecidas): Chav
   const out: ChaveDeAcesso[] = [];
   for (const k of [...chaves].sort((a, b) => (a.origem === b.origem ? 0 : a.origem === "root" ? -1 : 1))) {
     if (out.some((x) => x.impressao === k.impressao)) continue;
-    out.push({ impressao: k.impressao, comentario: k.comentario, origem: k.origem, ...classificar(k, c) });
+    const de = classificar(k, c);
+    const doApp = c.esteMacApp != null && publicKeyBody(c.esteMacApp) === k.corpo;
+    out.push({ impressao: k.impressao, comentario: k.comentario, origem: k.origem, ...de, desteMac: de.classe !== "voce" ? null : doApp ? "app" : "pessoal" });
   }
   const ordem: Record<ClasseChave, number> = { voce: 0, admin: 1, cliente: 2, entrega: 3, desconhecida: 4 };
   return out.sort((a, b) => ordem[a.classe] - ordem[b.classe]);

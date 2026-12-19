@@ -2,7 +2,7 @@
  * Variante: admin. Textos e linhas da página "Suporte" do meu-bot-admin e do seletor de pessoas, sem DOM.
  * Puro: testável com node --test. O desenho fica em admin/suporte-page.ts e admin/picker-chrome.ts.
  */
-import type { Abertura, AdminAction, AdminHealth, LicenseDevice, LicenseView, PrepararVisao, SupportPerson, SupportProgress } from "../../shared/ipc";
+import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, SupportPerson, SupportProgress } from "../../shared/ipc";
 import { tutorialNumber } from "./tutoriais.js";
 
 /** Preparar máquina: um item por linha; ok → ✓, falta → ✗ com o detalhe, humano → • com o que a pessoa faz. */
@@ -254,6 +254,50 @@ export const personSuffix = (p: SupportPerson, now: number = Date.now()): string
   ` · ${p.machine !== null ? `${p.machine} · ` : ""}${p.hostname}${p.port !== 22 ? `:${p.port}` : ""}${p.local ? " · só alcançável deste Mac" : ""}${p.conta ? ` · ${p.conta}` : ""}${p.seenAt !== "" ? ` · ${timeAgo(p.seenAt, now)}` : ""}`;
 
 export const EMPTY_PEOPLE_TEXT = "Ninguém ainda. Clique em \"Sincronizar ssh\" para trazer as máquinas do seu ~/.ssh/config, ou use \"Adicionar\" com o código dela ou um host (ssh agente-box). Com a caixa de entrada configurada (scripts/suporte-setup.mjs), quem ligar \"Permitir suporte\" no meu-bot aparece aqui sozinho.";
+/** O que um selo do cartão "Quem entra" mostra: o rótulo e o que o título (ao passar o mouse) acrescenta sobre a chave. */
+export interface RotuloDeAcesso { rotulo: string; detalhe: string }
+type ChaveParaRotulo = Pick<ChaveDeAcesso, "classe" | "comentario" | "desteMac">;
+/** `meu-bot-cliente:<conta>:<aparelho>`: a conta e o aparelho que a linha do cliente diz ter (vazio = não diz). */
+const clienteDe = (comentario: string): { conta: string; aparelho: string } => { const m = /^meu-bot-cliente:([^:]*):?(.*)$/.exec(comentario); return { conta: m?.[1] ?? "", aparelho: m?.[2] ?? "" }; };
+const entregaDe = (comentario: string): string => (comentario === "meu-bot-entrega" ? "caixa" : comentario === "meu-bot-ponte-local" ? "ponte" : comentario.startsWith("meu-bot-auditoria:") ? "auditoria" : "outra");
+/**
+ * Os rótulos das chaves de uma conta no cartão "Quem entra" (você, cliente e entrega; as outras classes devolvem null
+ * e o cartão as escreve com o nome do admin ou a impressão). Uma chave só da classe fica com o rótulo curto; duas ou
+ * mais ganham o que as distingue, porque "você você" e "cliente cliente" pareciam a mesma chave repetida:
+ * - você: a chave do app admin e a pessoal deste Mac;
+ * - cliente: a conta (quando a box tem clientes de contas diferentes) e o aparelho, numerado na ordem do arquivo;
+ * - entrega: caixa, ponte ou auditoria.
+ * O que ainda ficar igual na mesma conta é numerado.
+ */
+export function rotulosDeAcesso(chaves: readonly ChaveParaRotulo[]): (RotuloDeAcesso | null)[] {
+  const quantas = (classe: ChaveParaRotulo["classe"]): number => chaves.filter((k) => k.classe === classe).length;
+  const contasDeCliente = new Set(chaves.filter((k) => k.classe === "cliente").map((k) => clienteDe(k.comentario).conta));
+  const out = chaves.map((k): RotuloDeAcesso | null => {
+    if (k.classe === "voce") {
+      const app = k.desteMac === "app";
+      return { rotulo: quantas("voce") < 2 ? "você" : app ? "você · app admin" : "você · chave pessoal", detalhe: app ? "a chave que o app admin deste Mac usa (~/.ssh/meu-bot-admin)" : "chave pessoal deste Mac (~/.ssh/id_…)" };
+    }
+    if (k.classe === "cliente") {
+      const { conta, aparelho } = clienteDe(k.comentario);
+      return { rotulo: contasDeCliente.size > 1 && conta !== "" ? `cliente · conta ${conta.slice(0, 4)}` : "cliente", detalhe: `o app da pessoa (é o que a linha diz ser)${conta !== "" ? ` · conta ${conta}` : ""}${aparelho !== "" ? ` · aparelho ${aparelho}` : ""}` };
+    }
+    if (k.classe === "entrega") {
+      const tipo = entregaDe(k.comentario);
+      return { rotulo: quantas("entrega") < 2 || tipo === "outra" ? "entrega" : `entrega · ${tipo}`, detalhe: `chave de entrega (é o que a linha diz ser): ${tipo === "caixa" ? "a caixa de entrada do suporte" : tipo === "ponte" ? "a ponte com o computador da pessoa" : tipo === "auditoria" ? "a central de auditoria" : "caixa, ponte ou auditoria"}` };
+    }
+    return null;
+  });
+  // O que sobrou igual na mesma conta (dois aparelhos da mesma conta, duas chaves pessoais): numera na ordem em que aparecem.
+  const vistos = new Map<string, number>();
+  const repetidos = new Set(out.map((r) => r?.rotulo).filter((r, i, todos): r is string => r !== undefined && todos.indexOf(r) !== i));
+  for (const [i, r] of out.entries()) {
+    if (r === null || !repetidos.has(r.rotulo)) continue;
+    const n = (vistos.get(r.rotulo) ?? 0) + 1; vistos.set(r.rotulo, n);
+    r.rotulo = chaves[i]!.classe === "cliente" ? `${r.rotulo} · aparelho ${n}` : `${r.rotulo} ${n}`;
+  }
+  return out;
+}
+
 /** Título do selo "suspensa" (aba Usuários) e da nota do seletor: o que é e por que o app não entra nela. */
 export const SUSPENSA_TITULO = "A conta está expirada na máquina: é assim que uma box é suspensa. O SSH a recusa até com a chave certa, então o app não tenta entrar nela (nem atualizar o backend). Ela volta sozinha quando for reativada.";
 /**

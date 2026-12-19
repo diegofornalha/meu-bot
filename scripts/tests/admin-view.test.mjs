@@ -250,3 +250,26 @@ test("notaDasSuspensas: diz quantas e quais boxes suspensas ficaram fora da list
   assert.equal(notaDasSuspensas([p("box-1", false), p("box-3", true)]), "1 box suspensa na máquina, fora da lista: box-3. Volta sozinha quando for reativada.");
   assert.equal(notaDasSuspensas([p("box-3", true), p("box-5", true), p("box-6", true, { archived: true }), p("box-7", true, { on: false })]), "2 boxes suspensas na máquina, fora da lista: box-3, box-5. Voltam sozinhas quando forem reativadas.");
 });
+
+test("rotulosDeAcesso: uma chave da classe fica com o rótulo curto; duas ou mais ganham o que as distingue", async () => {
+  const { rotulosDeAcesso } = await import("../../dist/renderer/lib/admin-view.js");
+  const k = (classe, comentario = "", desteMac = null) => ({ classe, comentario, desteMac });
+  const rot = (chaves) => rotulosDeAcesso(chaves).map((r) => r?.rotulo ?? null);
+  // Uma de cada: como era.
+  assert.deepEqual(rot([k("voce", "", "app"), k("cliente", "meu-bot-cliente:5d401a74:260e"), k("entrega", "meu-bot-entrega")]), ["você", "cliente", "entrega"]);
+  // O root com as duas chaves do Mac do super admin: antes "você você".
+  assert.deepEqual(rot([k("voce", "x@mac", "pessoal"), k("voce", "meu-bot-admin:x", "app")]), ["você · chave pessoal", "você · app admin"]);
+  // A box com dois aparelhos da mesma conta: antes "cliente cliente".
+  assert.deepEqual(rot([k("voce", "", "app"), k("cliente", "meu-bot-cliente:5d401a74:260e"), k("cliente", "meu-bot-cliente:5d401a74:9eb5")]), ["você", "cliente · aparelho 1", "cliente · aparelho 2"]);
+  // Clientes de contas diferentes na mesma box: a conta distingue; dois aparelhos da mesma conta ainda são numerados.
+  assert.deepEqual(rot([k("cliente", "meu-bot-cliente:5d401a74:a"), k("cliente", "meu-bot-cliente:c21c8b85:b")]), ["cliente · conta 5d40", "cliente · conta c21c"]);
+  assert.deepEqual(rot([k("cliente", "meu-bot-cliente:5d401a74:a"), k("cliente", "meu-bot-cliente:c21c8b85:b"), k("cliente", "meu-bot-cliente:5d401a74:c")]), ["cliente · conta 5d40 · aparelho 1", "cliente · conta c21c", "cliente · conta 5d40 · aparelho 2"]);
+  // Entregas: caixa, ponte e auditoria; duas pessoais do Mac (id_ed25519 e id_rsa) são numeradas.
+  assert.deepEqual(rot([k("entrega", "meu-bot-entrega"), k("entrega", "meu-bot-auditoria:entrega"), k("entrega", "meu-bot-ponte-local")]), ["entrega · caixa", "entrega · auditoria", "entrega · ponte"]);
+  assert.deepEqual(rot([k("voce", "", "pessoal"), k("voce", "", "pessoal"), k("voce", "", "app")]), ["você · chave pessoal 1", "você · chave pessoal 2", "você · app admin"]);
+  // Admin e desconhecida continuam com o cartão (nome do admin, impressão), e não entram na conta das repetidas.
+  assert.deepEqual(rot([k("admin", "meu-bot-admin:Fulano"), k("desconhecida", "alguem@mac"), k("cliente", "meu-bot-cliente:5d401a74:a")]), [null, null, "cliente"]);
+  // O título diz qual chave é: a conta e o aparelho do cliente, e de onde vem cada chave deste Mac.
+  const d = rotulosDeAcesso([k("voce", "", "app"), k("voce", "", "pessoal"), k("cliente", "meu-bot-cliente:5d401a74:260ebfeb-0e40")]).map((r) => r.detalhe);
+  assert.match(d[0], /meu-bot-admin/); assert.match(d[1], /pessoal/); assert.match(d[2], /conta 5d401a74 · aparelho 260ebfeb-0e40/);
+});
