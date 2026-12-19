@@ -181,4 +181,5 @@ admin** (o super admin recebe o catálogo inteiro).
 - **Ainda sem preço:** entra só em `ADDONS_SO_CORTESIA` (o super admin o tem, o admin o dá por cortesia), com a ficha
   `acervo` pronta no Marketplace. Não está em `MODULOS_PREVISTOS` nem no `wrangler.toml`: falta o dono dizer o preço e
   criar o produto na AbacatePay (`docs/MARKETPLACE.md`).
-- **Compartilhado:** fora de `PAGINAS_DO_ADDON`: a ficha de lá continua tirando o Acervo.
+- **Compartilhado:** em `PAGINAS_DO_ADDON`, como o Navegador: a ficha de lá tira o Acervo, e ele volta para quem tem o
+  adicional ou o Pro (o super admin, pela cortesia). A regra é a da página (`acessoDaPagina`).
