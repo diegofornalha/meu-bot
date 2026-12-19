@@ -1,4 +1,4 @@
-// Vitrine do Marketplace no console (parte pura, testada em scripts/tests/console-vitrine.test.mjs): a categoria e a
+// Vitrine do Marketplace no console (parte pura, testada em conta-api/tests/console-vitrine.test.mjs): a categoria e a
 // situação de cada item, os módulos previstos, os filtros (com o endereço que dá para mandar) e as seções da página.
 // Só apresentação: o que está à venda e o preço continuam vindo do catálogo do ambiente (config.js, marketplace-core.ts).
 import { filtrarItens } from "./busca-core.js";

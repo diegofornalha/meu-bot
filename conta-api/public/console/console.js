@@ -1680,7 +1680,8 @@ function cartaoDaVitrine(c, x, situacao) {
   rodape.append(precoDoItem(x, "mk-preco"));
   // A vitrine não vende: o botão leva à página do item, onde fica o contratar. "Contratar" só no que a conta pode
   // contratar agora; o que ela tem, ou que pede outra coisa antes, fica com "Ver detalhes"; o previsto não tem botão.
-  if (!previsto) rodape.append(el("span", situacao === "disponivel" && e.chave === "disponivel" ? "btn btn-primary btn-cartao" : "btn btn-cartao", situacao === "disponivel" && e.chave === "disponivel" ? "Contratar" : "Ver detalhes"));
+  const contratavel = situacao === "disponivel" && e.chave === "disponivel";
+  if (!previsto) rodape.append(el("span", contratavel ? "btn btn-primary btn-cartao" : "btn btn-cartao", contratavel ? "Contratar" : "Ver detalhes"));
   a.append(topo, corpo, rodape);
   return a;
 }
