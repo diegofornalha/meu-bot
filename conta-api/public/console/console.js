@@ -1795,7 +1795,6 @@ function pintarMarketplace(c) {
     const nomes = Object.fromEntries(MKT.map((x) => [x.id, x.nome]));
     const tem = semPrazo(l) ? [`Pro ${INFINITO}`, TODOS_ADDONS] : oQueAContaTem(c, nomes);
     $("mk-tem").textContent = tem.length === 0 ? "Ainda nada além da conta gratuita. Comece pelo Pro." : `${tem.join(" · ")}.`;
-    $("mk-tem").title = $("mk-tem").textContent; // no celular a faixa é uma linha só, cortada com reticências
     pintarVitrine(c);
     return;
   }

@@ -392,8 +392,8 @@ pre.diagnostico { contain: inline-size; margin: 0; padding: 8px 10px; border-rad
   .conteudo { padding: 16px 16px calc(84px + env(safe-area-inset-bottom)); }
   .cabecalho { align-items: center; flex-wrap: wrap; border-bottom: 0; padding-bottom: 0; margin-bottom: 16px; }
   .cabecalho h1 { font-size: 26px; letter-spacing: -.3px; }
-  .abas-moveis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 6px 4px env(safe-area-inset-bottom); background: var(--lateral); border-top: 1px solid var(--lateral-linha); }
-  .aba-movel { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 52px; padding: 2px; border: 0; background: none; color: var(--lateral-sub); font: inherit; font-size: 11px; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .abas-moveis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 6px 0 env(safe-area-inset-bottom); background: var(--lateral); border-top: 1px solid var(--lateral-linha); }
+  .aba-movel { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 52px; padding: 2px 0; border: 0; background: none; color: var(--lateral-sub); font: inherit; font-size: 11px; font-weight: 600; text-decoration: none; cursor: pointer; }
   .aba-movel svg.ico { box-sizing: content-box; width: 22px; height: 22px; padding: 3px 14px; border-radius: 999px; }
   .aba-movel span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .aba-movel.ativo { color: var(--primario); }
@@ -401,7 +401,7 @@ pre.diagnostico { contain: inline-size; margin: 0; padding: 8px 10px; border-rad
   .folha { position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: 100%; max-height: 85dvh; border-radius: 20px 20px 0 0; overflow-y: auto; overscroll-behavior: contain; }
 
   /* Marketplace compacto: a faixa sem os ícones, a busca com a lupa, os filtros numa linha que rola, "o que a conta
-     tem" numa linha e os cartões curtos (ícone ao lado do nome, selo à direita, resumo, preço e ›). A ordem muda só
+     tem" com o texto inteiro e os cartões curtos (ícone ao lado do nome, selo à direita, resumo, preço e ›). A ordem muda só
      aqui, sem mexer no DOM. */
   #mk-lista { display: flex; flex-direction: column; }
   #mk-lista > * { order: 4; }
@@ -412,15 +412,14 @@ pre.diagnostico { contain: inline-size; margin: 0; padding: 8px 10px; border-rad
   .mk-hero-icones { display: none; }
   .mk-hero-titulo { font-size: 21px; }
   .mk-hero .sub { font-size: 14px; }
-  #mk-lista .mk-busca input { max-width: none; padding-left: 42px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a0' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 14px center; background-size: 18px; }
+  #mk-lista .mk-busca input { max-width: none; padding-left: 42px; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a93a0' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 14px center; background-size: 18px; }
   .mk-filtros { flex-direction: row; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 12px -16px 0; padding: 2px 16px; }
   .mk-filtros::-webkit-scrollbar { display: none; }
   .mk-chips, .mk-seg { flex: none; overflow: visible; }
-  .mk-tem { align-items: center; gap: 10px; padding: 10px 12px; margin: 12px 0 4px; }
+  .mk-tem { gap: 10px; padding: 10px 12px; margin: 12px 0 4px; }
   .mk-tem-ico { width: 24px; height: 24px; border-radius: 8px; font-size: 13px; }
-  .mk-tem > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-  .mk-tem-rotulo { flex: none; }
-  .mk-tem #mk-tem { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+  .mk-tem > div { min-width: 0; }
+  .mk-tem-rotulo { font-size: 11px; }
   .mk-secao { margin-top: 22px; }
   .mk-secao-cabeca h3 { font-size: 16px; }
   #mk-lista .mk-cartao { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "icone nome selo" "icone tipo selo" "resumo resumo resumo" "exige exige exige" "rodape rodape rodape"; gap: 2px 12px; padding: 14px; border-radius: 16px; }
