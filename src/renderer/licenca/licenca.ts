@@ -2,6 +2,7 @@ import type { LicenseView } from "../../shared/ipc";
 import { byId as $ } from "../lib/dom.js";
 import { computadorAccess, crmProprioOk, planoLiberaPro } from "../lib/pro.js";
 import { ctx } from "../app/ctx.js";
+import { soComAdicional } from "../../shared/paginas-de-adicional.js";
 
 export let license: LicenseView | null = null;
 /** CRM próprio nesta máquina, pela licença (Pro ou superior, ou o produto meu-bot-crm); fechado enquanto a licença não chegou. */
@@ -15,7 +16,9 @@ const miniPlan = $<HTMLElement>("mini-plan");
 export function setPlanBadge(pro: boolean): void { const show = pro && ctx.caps.planoExigido === "free"; planBadge.hidden = !show; miniPlan.hidden = !show; }
 /** Linha "Computador" na lateral: só com o Pro ou o adicional Computador em dia; sem eles (ou antes da licença chegar) fica escondida. */
 const computadorLine = $<HTMLElement>("computador-line");
-function paintComputadorLine(): void { computadorLine.hidden = !ctx.caps.telaComputador || computadorAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; }
+// No meu-bot quem tira a página de quem não tem o acesso é a regra das páginas de adicional (paginasDaLicenca,
+// renderer.ts), que deixa o super admin vê-la: lá a linha só segue a máquina (ter tela para mostrar).
+function paintComputadorLine(): void { computadorLine.hidden = !ctx.caps.telaComputador || (!soComAdicional(ctx.caps) && computadorAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"); }
 export let navLicenseAsked = false;
 export async function refreshLicense(): Promise<LicenseView | null> {
   if (!ctx.caps.chat) { license = null; navLicenseAsked = true; setPlanBadge(false); ctx.paintEtiquetasPro(); return null; }
