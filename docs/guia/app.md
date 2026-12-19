@@ -1380,6 +1380,13 @@ herdam a casca e ganham os cartões nas PRs seguintes (interruptores; Espaço, S
 - **Testes**: `sua-conta-view.test.mjs` (campos, selo, aparelho, frases) e `config-nav.test.mjs` (lista ou assunto ao
   abrir, e as regras de CSS que alternam os dois).
 
+### Assuntos de ajuste em cartões (PR 2 da série, 19 dez 2026)
+
+Aparência, Notificações, Texto, Segurança, Recursos e Avançado: o HTML fixo do `index.html` foi reagrupado em
+`section.cfg-cartao` com uma `.cfg-ajuste` por ajuste (o interruptor `.switch-row` ou `.cfg-ajuste-topo` com título e
+controle, e a explicação embaixo), mantendo todos os ids. A lista de Recursos (`recursos/recursos-config.ts`) usa a
+mesma peça, `linhaDeAjuste` (`configuracoes/pecas-config.ts`). As classes `config-bloco` e `config-rotulo` saíram.
+
 ## Anexos na conversa: o clipe, o arrastar e o cartão em Módulos (19 dez 2026)
 
 Adicional pago à parte (`meu-bot-anexos`, R$ 97/mês, decisão do dono), no molde do "Modelo mais avançado": não traz
@@ -1420,4 +1427,3 @@ tem o passo "Liberar na máquina".
   em `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`): o pagamento não abre o pedido "Liberar na máquina".
 - **Fora por enquanto:** anexo pela entrada rápida e pelo MCP `conversa_enviar` (só texto), e o meu-bot-video, que é
   de página única e não tem conversa.
-

@@ -74,8 +74,9 @@ import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agen
 import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
-import { ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
+import { despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
 import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
+import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
@@ -326,6 +327,7 @@ const ctxImpl = {
   get supportState() { return supportState; }, set supportState(v) { supportState = v; },
   get svgIcon() { return svgIcon; },
   get syncComposer() { return syncComposer; },
+  get paintFila() { return paintFila; },
   get syncRest() { return syncRest; },
   get tabs() { return tabs; },
   get tabsEl() { return tabsEl; },
@@ -376,6 +378,7 @@ Object.defineProperties(ctx, Object.getOwnPropertyDescriptors(ctxImpl));
 const tabsEl = $<HTMLElement>("tabs");
 const panelsEl = $<HTMLElement>("panels");
 const inputEl = $<HTMLTextAreaElement>("input");
+const filaEl = $<HTMLElement>("fila");
 const sendBtn = $<HTMLButtonElement>("btn-send");
 /** Contagem "Enviando em 3…" em andamento (startAutoSend); null fora dela. */
 let autoSend: { timer: number; tab: Tab } | null = null;
@@ -470,6 +473,12 @@ export interface Tab {
   context: ContextEvent | null;
   /** Último turno concluído (status line). */
   lastTurn: { ms: number; completion: number } | null;
+  /** Mensagens escritas durante a resposta: saem sozinhas, na ordem, quando ela termina bem (lib/fila-core.ts). */
+  fila: string[];
+  /** Parar, recusa ou erro pausam a fila: as mensagens ficam e a pessoa manda quando quiser. */
+  filaPausada: boolean;
+  /** Como o último turno terminou (null enquanto roda ou sem aviso do main): decide se a fila anda. */
+  fimDoTurno: FimDoTurno | null;
 }
 
 const tabs = new Map<string, Tab>();
@@ -544,9 +553,11 @@ function scheduleRender(tab: Tab): void {
 function syncComposer(): void {
   const tab = active();
   const busy = tab?.busy ?? true;
-  inputEl.disabled = busy;
+  // Durante a resposta a caixa segue livre: o que se manda entra na fila da conversa (paintFila).
+  inputEl.disabled = tab === null;
   // O exemplo fala da máquina desta janela ("neste Mac" ou "na máquina"); "na VM" era mentira na janela local.
-  inputEl.placeholder = placeholderDaCaixa(windowHost, nesteComputador());
+  inputEl.placeholder = tab !== null && busy ? "Escreva a próxima: Enter põe na fila…" : placeholderDaCaixa(windowHost, nesteComputador());
+  paintFila(tab);
   // Enviar (shot "cred-button-loading-to-tick"): clique → ponto pulsando até a resposta começar; aí Parar; ao terminar, ✓.
   const phase = tab === null ? "idle" : (sendPhase.get(tab.id) ?? (busy ? "streaming" : "idle"));
   sendBtn.disabled = tab === null;
@@ -563,6 +574,39 @@ function syncComposer(): void {
   paintContext(tab);
   pintarAnexos();
   if (!busy) inputEl.focus();
+}
+
+/** Bloco da fila acima do campo: o que a conversa ativa vai mandar quando a resposta terminar. */
+function paintFila(tab: Tab | null): void {
+  const fila = tab?.fila ?? [];
+  filaEl.hidden = fila.length === 0;
+  if (tab === null || fila.length === 0) { filaEl.replaceChildren(); return; }
+  const topo = el("div", "fila-topo");
+  topo.append(el("span", "fila-titulo", tituloDaFila(fila.length, tab.filaPausada)));
+  if (tab.filaPausada && !tab.busy) {
+    const agora = el("button", "btn btn-ghost btn-small", "Enviar agora"); agora.type = "button";
+    agora.addEventListener("click", () => despacharFila(tab));
+    topo.append(agora);
+  }
+  const limpar = el("button", "btn btn-ghost btn-small", "Limpar"); limpar.type = "button";
+  limpar.addEventListener("click", () => { tab.fila = []; tab.filaPausada = false; paintFila(tab); inputEl.focus(); });
+  topo.append(limpar);
+  const lista = el("ol", "fila-lista");
+  fila.forEach((texto, i) => {
+    const item = el("li", "fila-item");
+    const t = el("span", "fila-texto", texto); t.title = texto;
+    const editar = el("button", "fila-acao", "✎"); editar.type = "button"; editar.title = "Editar: volta para a caixa"; editar.setAttribute("aria-label", "Editar esta mensagem da fila");
+    editar.addEventListener("click", () => {
+      tab.fila = removerDaFila(tab.fila, i);
+      inputEl.value = inputEl.value.trim() === "" ? texto : `${inputEl.value}\n${texto}`;
+      paintFila(tab); inputEl.focus();
+    });
+    const tirar = el("button", "fila-acao", "✕"); tirar.type = "button"; tirar.title = "Tirar da fila"; tirar.setAttribute("aria-label", "Tirar esta mensagem da fila");
+    tirar.addEventListener("click", () => { tab.fila = removerDaFila(tab.fila, i); paintFila(tab); inputEl.focus(); });
+    item.append(t, editar, tirar);
+    lista.append(item);
+  });
+  filaEl.replaceChildren(topo, lista);
 }
 
 function describeContext(c: ContextEvent): string {
@@ -1745,7 +1789,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   messagesEl.addEventListener("scroll", () => { tab.followBottom = nearBottom(messagesEl); }, { passive: true });
   const tab: Tab = {
     id: conversationId, model, host, tabEl, titleEl, modelEl, dotEl, messagesEl, followBottom: true, currentAssistant: null,
-    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, draft: "", titled: false, customTitle: false, context: null, lastTurn: null,
+    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fila: [], filaPausada: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null,
   };
   tabs.set(conversationId, tab);
   // Voltando do disco, na ordem salva; aberta agora, entra na frente (depois da fixada) e a ordem nova fica salva.
