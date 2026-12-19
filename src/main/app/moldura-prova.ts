@@ -116,7 +116,7 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
       conferir(`${px} px`, await medir(win));
       if (px === LARGURA_MIN_JANELA) {
         await fotografar(path.join(pasta, "moldura-360.png"));
-        // Duo fechado: a lista toma a tela no lugar da conversa.
+        // Duo fechado: a lista é uma gaveta por cima da conversa e da caixa (no admin, a tela inteira no lugar delas).
         await lateral(true);
         conferir(`${px} px com a lista`, await medir(win));
         await fotografar(path.join(pasta, "moldura-360-lista.png"));
