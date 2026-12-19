@@ -26,3 +26,27 @@ export const mediaDuoFechado = `(max-width: ${LIMITE_DUO_FECHADO}px)`;
  */
 export const listaNaTelaDoDuo = (pedido: boolean | undefined, listaVisivel: boolean, nadaNaFrente: boolean, gaveta = false): boolean =>
   (!gaveta && nadaNaFrente) || (pedido ?? !listaVisivel);
+
+/**
+ * A lateral no Duo aberto (lateral nova, 19 dez 2026). Recolher a lista não a esconde: fica o trilho de ícones (a
+ * máquina, a busca, as páginas, as conversas e o agente). Quem esconde a lateral inteira é o "recolher tudo" (Cmd+B),
+ * e ao voltar ela reaparece como estava lembrada. No Duo fechado não há trilho: a lista é a gaveta, aberta ou não.
+ */
+export type PreferenciaDaLateral = "aberta" | "trilho";
+export type EstadoDaLateral = PreferenciaDaLateral | "gaveta" | "escondida";
+/** Classe do `#sidebar` enquanto ele é o trilho. */
+export const CLASSE_TRILHO = "trilho";
+/** Chaves do localStorage: a preferência, o "recolher tudo" e a chave de antes do trilho (lida uma vez, na falta da nova). */
+export const CHAVE_LATERAL = { preferencia: "lateral", escondida: "lateralEscondida", antiga: "sidebarShown" } as const;
+
+/** A preferência guardada. Sem a chave nova vale a antiga: lista à mostra ("1") segue aberta, o resto vira trilho. */
+export const preferenciaDaLateral = (guardada: string | null, antiga: string | null): PreferenciaDaLateral =>
+  guardada === "aberta" || guardada === "trilho" ? guardada : antiga === "1" ? "aberta" : "trilho";
+
+/** O que a lateral mostra agora. `gavetaAberta` só conta no Duo fechado. */
+export const estadoDaLateral = (preferencia: PreferenciaDaLateral, duo: EstadoDuo, tudoRecolhido: boolean, gavetaAberta = false): EstadoDaLateral =>
+  duo === "fechado" ? (gavetaAberta ? "gaveta" : "escondida") : tudoRecolhido ? "escondida" : preferencia;
+
+/** O botão da lista no Duo aberto: aberta e trilho se alternam; escondida volta ao que estava lembrado. */
+export const proximaLateral = (estado: EstadoDaLateral, preferencia: PreferenciaDaLateral): PreferenciaDaLateral =>
+  estado === "aberta" ? "trilho" : estado === "trilho" ? "aberta" : preferencia;

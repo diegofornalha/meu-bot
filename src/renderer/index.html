@@ -124,6 +124,8 @@
           <button type="button" data-mode="whatsapp" role="tab">WhatsApp</button>
         </div>
         <label class="lateral-busca"><span class="lateral-busca-ic" data-icone="search"></span><input id="sidebar-search" type="search" placeholder="Buscar conversas…" aria-label="Buscar conversas" autocomplete="off" /></label>
+        <!-- Só no trilho de ícones (lateral recolhida): abre a lateral com o cursor na busca. -->
+        <button type="button" id="trilho-busca" class="trilho-bt" title="Buscar conversas" aria-label="Buscar conversas"><span data-icone="search" data-icone-tam="18"></span></button>
       </div>
       <div class="lateral-rola">
         <!-- O título "Páginas" recolhe e mostra as linhas de página; a escolha fica no localStorage da janela. No admin
@@ -155,6 +157,8 @@
           <button type="button" id="claude-global-line" class="wa-line acervo-line" title="A assinatura do root respondendo por todos os usuários desta máquina" hidden><span class="acervo-icon" data-icone="sparkles"></span><span class="grow">Claude Code Global</span></button>
           <button type="button" id="link-publico-line" class="wa-line acervo-line" title="Um link público por usuário desta máquina (https://<nome>.<domínio>/), atrás de um túnel da Cloudflare do root" hidden><span class="acervo-icon" data-icone="link"></span><span class="grow">Link Público Global</span></button>
         </div>
+        <!-- Só no trilho: as conversas ficam atrás deste ícone, que abre a lateral. -->
+        <button type="button" id="trilho-historico" class="trilho-bt" title="Conversas: mostrar a lista" aria-label="Conversas: mostrar a lista"><span data-icone="history" data-icone-tam="18"></span></button>
         <div id="sidebar-list" class="sidebar-list"></div>
       </div>
       <div class="sidebar-foot">
@@ -181,6 +185,8 @@
             <div id="ponte-acesso" class="ponte-acesso" hidden><span id="ponte-acesso-texto" class="grow"></span><button type="button" id="ponte-line-pasta" class="btn btn-ghost btn-small" title="Trocar a pasta em que o Claude trabalha (desliga a ponte)" hidden>Escolher pasta</button><button type="button" id="ponte-acesso-btn" class="btn btn-ghost btn-small"></button></div>
           </div>
         </div>
+        <!-- Só no trilho: o estado do agente num ícone, com um ponto âmbar quando falta algo; abre a lateral no cartão do Agente (pintarAgente). -->
+        <button type="button" id="trilho-agente" class="trilho-bt trilho-agente" hidden><span data-icone="bot" data-icone-tam="18"></span><span class="trilho-ponto" aria-hidden="true"></span></button>
       </div>
       <!-- Quem/onde/como desta janela. Recolhido por padrão: verde não precisa aparecer; só abre quando o túnel está em erro ou instável. -->
       <div id="sidebar-status" class="sidebar-status" hidden>

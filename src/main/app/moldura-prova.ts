@@ -74,9 +74,10 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
       await win.webContents.executeJavaScript(`(() => { const recolhida = document.body.classList.contains("topbar-hidden"); if (recolhida === ${String(aMostra)}) document.getElementById(recolhida ? "btn-topbar-show" : "btn-topbar-hide")?.click(); })()`, true);
       await espera(700);
     };
-    /** A lateral à mostra ou escondida, pelo botão da lista que estiver na tela (na barra do topo, na recolhida ou na linha das abas). */
+    /** A lista à mostra ou não, pelo botão da lista que estiver na tela (na barra do topo, na recolhida ou na linha das abas).
+     *  Na lateral nova, "não" é o trilho de ícones no Duo aberto e a gaveta fechada no Duo fechado. */
     const lateral = async (aMostra: boolean): Promise<void> => {
-      await win.webContents.executeJavaScript(`(() => { const l = document.getElementById("sidebar"); if (l !== null && l.hidden === ${String(aMostra)}) [...document.querySelectorAll(".bt-lista, #btn-sidebar")].find((b) => b.offsetWidth > 0)?.click(); })()`, true);
+      await win.webContents.executeJavaScript(`(() => { const l = document.getElementById("sidebar"); const aberta = l !== null && !l.hidden && !l.classList.contains("trilho"); if (l !== null && aberta !== ${String(aMostra)}) [...document.querySelectorAll(".bt-lista, #btn-sidebar")].find((b) => b.offsetWidth > 0)?.click(); })()`, true);
       await espera(900);
     };
     /** A janela com esta largura, no canto da tela (a do runner tem 1024 px). */
@@ -93,6 +94,9 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
     conferir("claro com a lateral", await medir(win));
     await fotografar(path.join(pasta, "moldura-lateral.png"));
     await lateral(false);
+    // Recolhida, a lista vira o trilho de ícones (lateral nova): ele também cabe na janela.
+    conferir("claro com o trilho", await medir(win));
+    await fotografar(path.join(pasta, "moldura-trilho.png"));
     // O atalho que só existe no menu (Configurações): sem a barra de título o menu não aparece, e o atalho tem de valer.
     win.webContents.sendInputEvent({ type: "keyDown", keyCode: ",", modifiers: ["control"] });
     win.webContents.sendInputEvent({ type: "keyUp", keyCode: ",", modifiers: ["control"] });
