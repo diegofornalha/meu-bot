@@ -34,7 +34,7 @@ export const toWire = (outgoing: readonly OutgoingMessage[]): { role: OutgoingMe
     const corpo = bloco === "" ? m.content : m.content === "" ? bloco : `${m.content}\n\n${bloco}`;
     return { role: m.role, content: m.note !== undefined && m.note !== "" ? `${m.note}\n\n${corpo}` : corpo };
   });
-/** Os caminhos anexados no que vai ao backend: ele libera a pasta de cada um para a leitura (`--add-dir`). */
+/** Os caminhos anexados no que vai ao backend (`x_meu_bot_anexos`): ele libera a leitura de cada arquivo, e só dele (`--allowedTools Read(//caminho)`, backend-colima/anexos.js). */
 export const caminhosDosAnexos = (outgoing: readonly OutgoingMessage[]): string[] =>
   [...new Set(outgoing.flatMap((m) => (m.anexos ?? []).map((a) => a.caminho)))];
 

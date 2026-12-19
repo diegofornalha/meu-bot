@@ -11,8 +11,13 @@ const fs = require('fs');
 /** Arquivos por mensagem (o mesmo limite do app, src/shared/anexos.ts). */
 const ANEXOS_MAX = 10;
 
-/** Caracteres que a regra de caminho do Claude Code lê como padrão (sintaxe do gitignore): vão escapados. */
-const escaparPadrao = (c) => c.replace(/[\\*?[\]!#]/g, (x) => `\\${x}`);
+/**
+ * Caracteres que a regra de caminho do Claude Code lê como padrão (sintaxe do gitignore) ou como o fim da regra
+ * (`(` e `)`, comuns em "Captura de Tela (1).png"): vão escapados. A CLI ainda corta o valor de `--allowedTools` num
+ * `)` seguido de espaço ("foto (2) final.png"), escapado ou não; esse espaço vira `?` (um caractere qualquer), que
+ * casa o arquivo sem fechar a regra antes da hora (conferido no Claude Code 2.1.353).
+ */
+const escaparPadrao = (c) => c.replace(/[\\*?[\]!#()]/g, (x) => `\\${x}`).replace(/(\\\))\s/g, '$1?');
 
 /**
  * As regras de leitura dos anexos: só caminhos absolutos de arquivos comuns que existem nesta máquina, sem repetir,

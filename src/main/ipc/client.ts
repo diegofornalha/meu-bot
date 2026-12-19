@@ -11,6 +11,7 @@ import { abrirMenu } from "../app/menu-aberto";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
 import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
+import { getTunnelState } from "../maquina/tunnel";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp } from "../licenca/acesso";
@@ -736,7 +737,11 @@ export function registerClientIpc(): void {
         assertAnexos();
         if (!ehPerfilClaude(conv.model)) throw new Error(ANEXOS_SEM_CLAUDE_MSG);
         if (ctx.host !== LOCAL_HOST) ctx.win.webContents.send("backend:status", { host: ctx.host, state: "connecting", detail: `mandando ${caminhos.length === 1 ? "o anexo" : `${caminhos.length} anexos`} para a máquina…` });
-        anexos = await levarAnexos(ctx.host, conv.id, caminhos);
+        // Se o scp/ssh falhar, o erro volta ao invoke; a faixa não pode ficar em "mandando o anexo…": volta ao túnel.
+        try { anexos = await levarAnexos(ctx.host, conv.id, caminhos); } catch (e) {
+          if (ctx.host !== LOCAL_HOST) { const state = getTunnelState(ctx.host); ctx.win.webContents.send("backend:status", { host: ctx.host, state, detail: state === "ready" ? "túnel ativo" : "não deu para mandar o anexo" }); }
+          throw e;
+        }
       }
       await runBackendTurn(conv, text, anexos);
     } finally {

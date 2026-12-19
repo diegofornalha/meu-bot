@@ -173,6 +173,9 @@ test("backend: uma regra Read por arquivo que existe, com o caminho absoluto e o
   const existe = (c) => !c.includes("sumiu");
   assert.deepEqual(backend.regrasDosAnexos(["/home/p/a b.png", "/home/p/a b.png", "relativo", "/home/p/sumiu.png", "/x/../etc/passwd", 3, "/home/p/[1]*.txt"], existe),
     ["Read(//home/p/a b.png)", "Read(//home/p/\\[1\\]\\*.txt)"]);
+  // Parênteses ("Captura de Tela (1).png") vão escapados; um ")" seguido de espaço cortaria o --allowedTools: o espaço vira "?".
+  assert.deepEqual(backend.regrasDosAnexos(["/h/Captura de Tela (1).png", "/h/foto (2) final.jpg"], existe),
+    ["Read(//h/Captura de Tela \\(1\\).png)", "Read(//h/foto \\(2\\)?final.jpg)"]);
   assert.deepEqual(backend.regrasDosAnexos(undefined), []);
   assert.equal(backend.regrasDosAnexos(Array.from({ length: 15 }, (_, i) => `/f${i}`), () => true).length, backend.ANEXOS_MAX);
   // Sem `existe` injetado, confere o disco: arquivo sim, pasta não.
