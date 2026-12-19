@@ -123,7 +123,8 @@ test("pagamentoDoBloqueio: só mostra a orientação quando pagar resolve; a do 
 test("proBlockText: módulo Computador tem texto próprio e manda assinar pelo site", () => {
   const t = proBlockText("free", lic({}), "computador");
   assert.match(t.title, /Computador/);
-  assert.equal(t.askAdmin, false); assert.match(t.text, /Assine o Pro pelo site/);
+  // Também vendido sozinho (o adicional Computador): a oferta é ele, com o Pro como a outra via.
+  assert.equal(t.askAdmin, false); assert.match(t.text, /Assine o Computador no Marketplace \(ou o plano Pro\)/);
 });
 
 test("modulosNaLicenca: só add-on com módulos e liberado nesta máquina traz a página Módulos", () => {

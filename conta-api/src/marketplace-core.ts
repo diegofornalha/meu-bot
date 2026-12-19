@@ -99,6 +99,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Liga e desliga na página Módulos do app", "O clipe ao lado do Novo e o arrastar para a caixa", "Até 10 arquivos de até 30 MB por mensagem", "Imagens, PDFs e textos lidos direto; outros formatos, o agente abre com as ferramentas dele"],
     exige: "Depois do pagamento, é só ligar em Módulos › Anexos na conversa, sem nada para instalar.",
   },
+  "meu-bot-computador": {
+    slug: "computador", tipo: "app", nome: "Computador",
+    resumo: "A tela da máquina do bot ao vivo, para ver e controlar o que o agente faz.",
+    descricao: "A página Computador mostra, dentro do app, a tela da máquina onde o seu agente roda, ao vivo: você vê o que ele está fazendo e pode mexer você mesmo, com o mouse e o teclado. A tela roda só dentro da máquina e chega ao app pelo túnel seguro, sem abrir portas. É uma assinatura mensal, para quem quer só o Computador.",
+    inclui: ["A página Computador na lateral do app", "A tela da máquina do bot ao vivo, com mouse e teclado", "Instalar e acordar a tela com um clique, sem abrir portas"],
+    exige: "Depois do pagamento, feche e abra o app: o Computador aparece na lateral e abre liberado. Vale nas máquinas do agente, não em Este Mac.",
+  },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

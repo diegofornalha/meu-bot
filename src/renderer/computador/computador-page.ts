@@ -1,11 +1,11 @@
 /**
- * Página "Computador" (módulo Pro): a tela da máquina do bot ao vivo, via noVNC num <webview> pelo túnel SSH.
+ * Página "Computador" (módulo Pro, ou o adicional Computador): a tela da máquina do bot ao vivo, via noVNC num <webview> pelo túnel SSH.
  * O estado (texto e ação) vem de lib/computador-core.ts; a url e a partição vêm do main (computador:url), que também
  * recusa qualquer outra coisa no <webview>. Sem consulta periódica: relê ao abrir, ao voltar o foco e ao tentar de novo.
  * Fábrica com dependências explícitas, como conta-google-page.ts.
  */
 import type { LicenseView, MeuBotApi, PlanName, TelaStatus } from "../../shared/ipc";
-import { browserAccess, pagamentoDoBloqueio, proBlockText } from "../lib/pro.js";
+import { CAMINHO_COMPUTADOR, computadorAccess, pagamentoDoBloqueio, proBlockText } from "../lib/pro.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { PINTOU_INTERVALO_MS, PINTOU_TENTATIVAS, estadoComputador, registrarQueda, type AcaoComputador, type FaseComputador } from "../lib/computador-core.js";
 import { el } from "../lib/dom.js";
@@ -49,7 +49,7 @@ export function mountComputador(deps: ComputadorDeps): { open: () => void; repin
   let wv: TelaWebview | null = null;
   let geracao = 0;
 
-  const acesso = (): ReturnType<typeof browserAccess> => browserAccess(deps.license(), deps.host(), deps.planoExigido, deps.produto);
+  const acesso = (): ReturnType<typeof computadorAccess> => computadorAccess(deps.license(), deps.host(), deps.planoExigido, deps.produto);
   const btn = (label: string, cls: string, run: () => void): HTMLButtonElement => { const b = el("button", `btn ${cls}`, label); b.type = "button"; b.addEventListener("click", run); return b; };
 
   function fecharTela(): void { geracao += 1; wv?.remove(); wv = null; }
@@ -139,7 +139,7 @@ export function mountComputador(deps: ComputadorDeps): { open: () => void; repin
       const t = proBlockText(a, deps.license(), "computador", deps.produto);
       const c = el("div", "admin-card"); c.append(el("strong", "", t.title), el("p", "", t.text));
       const pg = pagamentoDoBloqueio(a, deps.license());
-      if (pg !== null) c.append(blocoPagamento(pg));
+      if (pg !== null) c.append(blocoPagamento(pg, deps.planoExigido === "free" ? CAMINHO_COMPUTADOR : undefined));
       if (t.askAdmin) {
         const b = btn(proPedido ? "Pedido enviado ao admin ✓" : a === "expired" ? "Pedir a renovação ao admin" : a === "assinatura" ? "Avisar o admin" : "Pedir o Pro ao admin", pg !== null ? "btn-ghost" : "btn-primary", () => { b.disabled = true; void deps.api.browserRequestPro().then(() => { proPedido = true; render(); }, () => { b.disabled = false; }); });
         b.disabled = proPedido; c.append(b);

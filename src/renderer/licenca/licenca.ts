@@ -1,6 +1,6 @@
 import type { LicenseView } from "../../shared/ipc";
 import { byId as $ } from "../lib/dom.js";
-import { browserAccess, crmProprioOk, planoLiberaPro } from "../lib/pro.js";
+import { computadorAccess, crmProprioOk, planoLiberaPro } from "../lib/pro.js";
 import { ctx } from "../app/ctx.js";
 
 export let license: LicenseView | null = null;
@@ -13,9 +13,9 @@ export const motorCrm = (): "proprio" | "streak" => ctx.crmState?.motor ?? (ctx.
 const planBadge = $<HTMLElement>("plan-badge");
 const miniPlan = $<HTMLElement>("mini-plan");
 export function setPlanBadge(pro: boolean): void { const show = pro && ctx.caps.planoExigido === "free"; planBadge.hidden = !show; miniPlan.hidden = !show; }
-/** Linha "Computador" na lateral: só para quem tem o Pro em dia; sem o plano (ou antes da licença chegar) fica escondida. */
+/** Linha "Computador" na lateral: só com o Pro ou o adicional Computador em dia; sem eles (ou antes da licença chegar) fica escondida. */
 const computadorLine = $<HTMLElement>("computador-line");
-function paintComputadorLine(): void { computadorLine.hidden = !ctx.caps.telaComputador || browserAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; }
+function paintComputadorLine(): void { computadorLine.hidden = !ctx.caps.telaComputador || computadorAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; }
 export let navLicenseAsked = false;
 export async function refreshLicense(): Promise<LicenseView | null> {
   if (!ctx.caps.chat) { license = null; navLicenseAsked = true; setPlanBadge(false); ctx.paintEtiquetasPro(); return null; }
