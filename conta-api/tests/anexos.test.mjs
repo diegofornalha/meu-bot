@@ -6,7 +6,7 @@ const { ADDONS_DA_CONTA, ADDONS_SO_CORTESIA, semLiberarNaMaquina } = await impor
 const { FICHAS, itensDoMarketplace } = await import("../dist/marketplace-core.js");
 
 test("o pagamento dos anexos não abre o pedido de liberar na máquina; o de um add-on de máquina abre", () => {
-  assert.deepEqual(ADDONS_DA_CONTA, ["meu-bot-anexos"]);
+  assert.deepEqual(ADDONS_DA_CONTA, ["meu-bot-anexos", "meu-bot-fila"]);
   assert.equal(semLiberarNaMaquina("meu-bot-anexos"), true);
   assert.equal(semLiberarNaMaquina("meu-bot-modelo-avancado"), true, "o adicional também não");
   assert.equal(semLiberarNaMaquina("meu-bot-video"), false);
