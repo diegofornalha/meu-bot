@@ -6,6 +6,7 @@
 import type { BackupIndiceView, BackupRestauracao, MeuBotApi } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { cartao, faixaDeAviso, faixaDoResultado } from "./pecas.js";
 
 export interface BackupCardDeps {
   api: Pick<MeuBotApi, "adminBackupListar" | "adminBackupCriar" | "adminBackupConferir" | "adminBackupRestaurar" | "adminBackupWhatsapp" | "on">;
@@ -17,7 +18,8 @@ const mb = (n: number): string => `${(n / 1048576).toFixed(n > 100 * 1048576 ? 0
 const quando = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 
 export function mountBackupCard(deps: BackupCardDeps): { el: HTMLElement; refresh(permitido: boolean): void } {
-  const card = el("div", "admin-card");
+  const { raiz: card, topo } = cartao("Backup e mudança de máquina");
+  const rotulo = (texto: string): HTMLElement => el("span", "adm-secao-rotulo", texto);
   let permitido = false;
   let doDestino: BackupIndiceView[] = []; let todos: BackupIndiceView[] = [];
   let podeRestaurar = false; let podeCriar = false; let carregado = false;
@@ -34,10 +36,10 @@ export function mountBackupCard(deps: BackupCardDeps): { el: HTMLElement; refres
     carregado = true; desenhar();
   }
   function desenhar(): void {
-    card.replaceChildren(el("strong", "", "Backup e mudança de máquina"));
+    card.replaceChildren(topo);
     card.append(el("p", "hint", "Leva tudo o que é dela nesta máquina (WhatsApp, conversas e memória do agente, CRM, logins, licença) para outra. O pacote fica cifrado e só o super admin abre."));
     // Fazer backup
-    const acoes = el("div", "admin-actions");
+    const acoes = el("div", "adm-acoes");
     const criar = el("button", "btn btn-ghost btn-small", busy === "criar" ? `Copiando… ${mb(bytes)}` : "Fazer backup agora"); criar.type = "button";
     criar.disabled = busy !== null || !permitido || !podeCriar;
     criar.title = !permitido ? `${deps.who} ainda não liberou o backup (Configurações › Suporte, no meu-bot dela)` : !podeCriar ? "este meu-bot-admin não tem o destinatário de backup (suporte-setup)" : "O gateway e o backend param por ~1 min durante a cópia";
@@ -50,7 +52,7 @@ export function mountBackupCard(deps: BackupCardDeps): { el: HTMLElement; refres
     card.append(acoes);
     if (!permitido) card.append(el("p", "hint", `${deps.who} precisa ligar "Permitir backup completo pelo admin" em Configurações › Suporte.`));
     if (doDestino.length > 0) {
-      card.append(el("p", "hint strong-hint", "Backups desta máquina"));
+      card.append(rotulo("Backups desta máquina"));
       const ul = el("ul", "support-log");
       for (const b of doDestino) ul.append(el("li", "", `${quando(b.criadoEm)} · ${b.arquivos} arquivos · ${mb(b.tamanho)} · por ${b.por}`));
       card.append(ul);
@@ -58,7 +60,7 @@ export function mountBackupCard(deps: BackupCardDeps): { el: HTMLElement; refres
     // Restaurar aqui (super admin)
     if (podeRestaurar) {
       const outros = todos.filter((b) => !doDestino.some((x) => x.arquivo === b.arquivo));
-      card.append(el("p", "hint strong-hint", "Restaurar um backup NESTA máquina (mudança)"));
+      card.append(rotulo("Restaurar um backup NESTA máquina (mudança)"));
       if (outros.length === 0) card.append(el("p", "hint", "Nenhum backup de outra máquina neste Mac."));
       else {
         const sel = el("select") as HTMLSelectElement;
@@ -72,7 +74,7 @@ export function mountBackupCard(deps: BackupCardDeps): { el: HTMLElement; refres
         card.append(sel, sub);
         if (busy === "conferir") card.append(el("p", "hint", "Conferindo esta máquina…"));
         if (pre !== null) {
-          for (const x of pre.bloqueios) card.append(el("p", "hint guide-pair-note", `✗ ${x}`));
+          for (const x of pre.bloqueios) card.append(faixaDeAviso("erro", x));
           for (const x of pre.avisos) card.append(el("p", "hint", `• ${x}`));
           const rest = el("button", "btn btn-bad btn-small", busy === "restaurar" ? "Restaurando…" : "Restaurar aqui"); rest.type = "button";
           rest.disabled = busy !== null || pre.bloqueios.length > 0;
@@ -81,7 +83,8 @@ export function mountBackupCard(deps: BackupCardDeps): { el: HTMLElement; refres
             void deps.api.adminBackupRestaurar(escolhido, substituir).then(() => { restaurado = escolhido; msg = { text: "✓ restaurado; o WhatsApp continua desligado aqui até a troca", bad: false }; })
               .catch((err: unknown) => { msg = { text: ipcErrorText(err), bad: true }; }).finally(() => { busy = null; desenhar(); });
           }));
-          card.append(rest);
+          const linha = el("div", "adm-acoes"); linha.append(rest);
+          card.append(linha);
         }
         if (restaurado !== "") {
           const antiga = el("label", "switch switch-row"); const ab = el("input"); ab.type = "checkbox"; ab.id = "backup-antiga";
@@ -92,12 +95,13 @@ export function mountBackupCard(deps: BackupCardDeps): { el: HTMLElement; refres
             void deps.api.adminBackupWhatsapp(restaurado, ab.checked).then((r) => { linhas.push(...r.log); msg = { text: "✓ o WhatsApp agora responde nesta máquina", bad: false }; })
               .catch((err: unknown) => { msg = { text: ipcErrorText(err), bad: true }; }).finally(() => { busy = null; desenhar(); });
           }));
-          card.append(antiga, troca);
+          const linha = el("div", "adm-acoes"); linha.append(troca);
+          card.append(antiga, linha);
         }
       }
     }
     if (linhas.length > 0) { const ul = el("ul", "support-log"); for (const l of linhas.slice(-30)) ul.append(el("li", "", l)); card.append(ul); }
-    if (msg !== null) card.append(el("p", `hint ${msg.bad ? "guide-pair-note" : "audio-ok"}`, msg.text));
+    if (msg !== null) card.append(faixaDoResultado(msg));
   }
   async function conferir(): Promise<void> {
     busy = "conferir"; pre = null; desenhar();

@@ -1,6 +1,7 @@
 /**
  * Variante: admin. A página "Suporte" da janela de uma pessoa no meu-bot-admin: saúde da máquina, progresso
- * nos tutoriais, ações de suporte (dois cliques) e os registros (recolhidos; só lê o journal ao abrir). Fábrica
+ * nos tutoriais, ações de suporte (dois cliques) e os registros (recolhidos; só lê o journal ao abrir). Montada com as
+ * peças do desenho (pecas.ts): cartões, seções, linhas de estado e faixas de aviso. Fábrica
  * com dependências explícitas, no padrão de snake.ts: o renderer.ts dá o sistema de páginas e recebe de volta,
  * por `onWhatsapp`, o estado do WhatsApp que a saúde traz (é ele quem pinta a lateral).
  */
@@ -11,9 +12,10 @@ import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { cacheAgeText, type Cached } from "../lib/cache.js";
-import { actionResultText, dateInputToIso, deviceParts, healthLines, isoToDateInput, licenseSummary, progressEmptyText, progressLines, progressUpdatedText, transcriptionNote, visibleActions, usoResumo, aberturaTexto, USO_VAZIO_TEXTO, ESTE_MAC_MAQUINA, ESTE_MAC_BACKEND_TEXTO, produtoLabel, type HealthLine, type AddonRotulo } from "../lib/admin-view.js";
+import { actionResultText, dateInputToIso, deviceParts, healthLines, isoToDateInput, licenseSummary, progressEmptyText, progressLines, progressUpdatedText, transcriptionNote, visibleActions, usoResumo, aberturaTexto, USO_VAZIO_TEXTO, ESTE_MAC_MAQUINA, ESTE_MAC_BACKEND_TEXTO, produtoLabel, type AddonRotulo } from "../lib/admin-view.js";
 import type { ContaDaPessoa, LicensePatch, LicenseView } from "../../shared/ipc";
 import { atribuicaoDaTela, contaLinhas, contaSemDadosTexto, diferencasDaConta } from "../lib/conta-view.js";
+import { botaoAtualizar, botaoComIcone, cabecalhoDaPagina, cartao, cartaoRecolhido, faixaDeAviso, faixaDoResultado, linhasDeEstado, marcarPagina, secao, selo } from "./pecas.js";
 
 export interface SuportePageDeps {
   /** Catálogo de add-ons (caps.addons): rótulos e o que dá para incluir na licença. */
@@ -107,86 +109,67 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
     finally { state.usoBusy = false; render(); }
   }
 
-  const list = (lines: HealthLine[]): HTMLUListElement => {
-    const ul = el("ul", "admin-health");
-    for (const l of lines) {
-      const li = el("li", l.ok === null ? "" : l.ok ? "ok" : "bad", l.text);
-      if (l.step !== undefined) li.append(el("span", "admin-step", l.step));
-      ul.append(li);
-    }
-    return ul;
-  };
-  const smallBtn = (label: string, onClick: () => void): HTMLButtonElement => {
-    const b = el("button", "btn btn-ghost btn-small", label); b.type = "button"; b.disabled = state.busy !== null;
-    b.addEventListener("click", onClick);
-    return b;
-  };
-
   function render(): void {
     if (page === null) return;
     const panel = page.panel;
     panel.replaceChildren();
-    const head = el("div", "guide-head");
-    const body = el("div", "tut-body");
-    body.append(el("span", "tut-badge", "suporte · espelho só leitura"), el("h2", "", who), el("p", "", `Máquina ${deps.who.machine ?? deps.who.host}. As ações abaixo ficam registradas para ${who} ver nas Configurações dela. Se ela desligar o suporte, o acesso acaba na hora.`));
-    head.append(body);
-    panel.append(head);
+    panel.append(cabecalhoDaPagina("suporte · espelho só leitura", who, `Máquina ${deps.who.machine ?? deps.who.host}. As ações abaixo ficam registradas para ${who} ver nas Configurações dela. Se ela desligar o suporte, o acesso acaba na hora.`));
 
     // Saúde
-    const h = el("div", "admin-card");
-    const hHead = el("div", "admin-card-head"); hHead.append(el("strong", "", "Saúde da máquina"));
-    if (state.health !== null && state.healthAt !== null && (state.busy === "health" || Date.now() - state.healthAt > 90_000)) hHead.append(el("span", "hint", state.busy === "health" ? `como estava ${cacheAgeText(state.healthAt)} · atualizando…` : `como estava ${cacheAgeText(state.healthAt)}`));
-    // Enquanto consulta, o aviso "como estava … · atualizando…" já diz; o botão só fica desabilitado (smallBtn).
-    hHead.append(smallBtn("Atualizar", () => { void refreshHealth(); }));
-    h.append(hHead);
+    // Enquanto consulta, o aviso "como estava … · atualizando…" já diz; o botão só fica desabilitado.
+    const atualizar = botaoAtualizar("", () => { void refreshHealth(); }); atualizar.disabled = state.busy !== null;
+    const idade = state.health !== null && state.healthAt !== null && (state.busy === "health" || Date.now() - state.healthAt > 90_000)
+      ? [el("span", "hint", state.busy === "health" ? `como estava ${cacheAgeText(state.healthAt)} · atualizando…` : `como estava ${cacheAgeText(state.healthAt)}`)] : [];
+    const { raiz: h } = cartao("Saúde da máquina", [...idade, atualizar]);
     const hp = state.health;
-    if (state.healthErr !== null) h.append(el("p", "hint guide-pair-note", state.healthErr));
+    if (state.healthErr !== null) h.append(faixaDeAviso("erro", state.healthErr));
     else if (hp === null) h.append(carregando("Consultando a máquina dela…", "suporte-saude"));
     else {
       const lines = healthLines(hp, deps.fmtPhone);
       if (!hp.share.whatsapp) lines.push({ text: `WhatsApp: ${who} preferiu não compartilhar`, ok: null });
-      h.append(list(lines));
+      h.append(linhasDeEstado(lines));
     }
     panel.append(h);
 
     // Conta e licença: plano, status, membro desde, ciclo e os devices (a visão por conta, como o Rambox).
-    const lc = el("div", "admin-card");
-    lc.append(el("strong", "", "Conta e licença"));
+    const { raiz: lc } = cartao("Conta e licença");
     const view = hp?.license ?? null;
     // A conta da pessoa lida da API, com os textos do console; o que vem depois é a licença gravada na máquina.
     const conta: ContaDaPessoa | undefined = hp?.conta;
     if (conta !== undefined) {
-      const bloco = el("div", "admin-conta");
-      bloco.append(el("span", "hint", "Conta (como no console)"));
+      const bloco = secao("Conta (como no console)");
       if (conta.estado === "ok") {
-        bloco.append(list([...contaLinhas(conta, Date.now(), deps.addons()), ...diferencasDaConta(conta, view)]));
+        bloco.append(linhasDeEstado([...contaLinhas(conta, Date.now(), deps.addons()), ...diferencasDaConta(conta, view)]));
         const lida = new Date(conta.lidaEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
         bloco.append(el("p", "hint", state.contaErro !== null ? `Lido às ${lida}. Agora a API da conta não respondeu: ${state.contaErro}.` : `Lido da API da conta às ${lida}. "Atualizar" lê de novo.`));
       } else bloco.append(el("p", "hint", contaSemDadosTexto(conta, who)));
       // Atribuir a máquina a uma conta: só exibição no console da pessoa; a licença gravada aqui embaixo não muda.
       const at = atribuicaoDaTela(conta, hp?.aberturas);
       if (at.modo !== "ligada") {
-        const linha = el("div", "actions");
+        const linha = el("div", "adm-form");
         if (at.modo === "atribuida") {
           linha.append(el("span", "hint", `Atribuída a ${at.email}.`));
           const desf = el("button", "btn btn-ghost btn-small", state.atribBusy ? "Desfazendo…" : "Desfazer"); desf.type = "button"; desf.disabled = state.atribBusy;
           desf.addEventListener("click", () => deps.armConfirm(desf, "Confirmar: desfazer", () => { void atribuir(at.email, true); }));
           linha.append(desf);
         } else {
-          const campo = el("input", "input") as HTMLInputElement; campo.type = "email"; campo.placeholder = "e-mail da conta"; campo.value = at.sugestao; campo.disabled = state.atribBusy; campo.setAttribute("aria-label", "E-mail da conta a que esta máquina pertence");
+          const campo = el("input", "input adm-campo-largo") as HTMLInputElement; campo.type = "email"; campo.placeholder = "e-mail da conta"; campo.value = at.sugestao; campo.disabled = state.atribBusy; campo.setAttribute("aria-label", "E-mail da conta a que esta máquina pertence");
           const btn = el("button", "btn btn-ghost btn-small", state.atribBusy ? "Atribuindo…" : "Atribuir a esta conta"); btn.type = "button"; btn.disabled = state.atribBusy;
           btn.addEventListener("click", () => { const v = campo.value.trim(); if (v === "") { campo.focus(); return; } void atribuir(v, false); });
           linha.append(campo, btn);
         }
         bloco.append(linha);
-        if (state.atribMsg !== null) bloco.append(el("p", state.atribMsg.bad ? "error" : "hint", state.atribMsg.text));
+        if (state.atribMsg !== null) bloco.append(faixaDoResultado(state.atribMsg));
       }
-      lc.append(bloco, el("span", "hint", "Licença gravada nesta máquina"));
+      lc.append(bloco);
     }
-    if (hp === null) lc.append(carregando("Consultando a licença…", "suporte-licenca"));
-    else if (view === null) lc.append(el("p", "hint", "Máquina fora do ar ou backend antigo (sem a rota de licença)."));
+    // Com a conta em cima, a licença ganha o seu rótulo; sem ela (backend antigo), o cartão é só a licença.
+    const lic = conta !== undefined ? secao("Licença gravada nesta máquina") : el("div", "adm-secao");
+    lc.append(lic);
+    if (hp === null) lic.append(carregando("Consultando a licença…", "suporte-licenca"));
+    else if (view === null) lic.append(el("p", "hint", "Máquina fora do ar ou backend antigo (sem a rota de licença)."));
     else {
-      lc.append(list(licenseSummary(view, Date.now(), deps.addons())));
+      lic.append(linhasDeEstado(licenseSummary(view, Date.now(), deps.addons())));
       const licBtn = (label: string, run: () => void): HTMLButtonElement => {
         const b = el("button", "btn btn-ghost btn-small", label); b.type = "button"; b.disabled = state.licBusy;
         b.addEventListener("click", run);
@@ -202,39 +185,36 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
       // Validade/trial/active são do plano pago: de free sobem para pro.
       const pago: PlanName = "pro";
       // Devices da conta: "Aprovar" nos que levantaram a mão, "Revogar" nos ativos (volta no próximo hello se couber).
-      const devs = el("div", "admin-devices");
+      const devs = el("div", "adm-linhas");
       for (const d of view.devices) {
-        const row = el("div", "admin-device-row");
+        const row = el("div", "adm-linha");
         const dp = deviceParts(d);
-        const main = el("div", "admin-device-main");
-        main.append(el("strong", "admin-device-name", dp.name), el("span", "admin-device-meta hint", dp.meta));
-        const st = el("span", `admin-device-status ${dp.ok ? "ok" : "bad"}`, dp.seen !== "" ? `${dp.status} · ${dp.seen}` : dp.status);
-        row.append(main, st);
+        const main = el("div", "adm-linha-principal");
+        main.append(el("strong", "", dp.name), el("span", "hint", dp.meta));
+        row.append(main, selo(dp.seen !== "" ? `${dp.status} · ${dp.seen}` : dp.status, dp.ok ? "ok" : "aviso"));
         if (d.status === "pending") row.append(licBtn(state.licBusy ? "Liberando…" : "Aprovar", () => { void runLicense(`device ${d.name || d.id} liberado`, () => deps.api.approveDevice(d.id)); }));
         else row.append(licBtnConfirm(state.licBusy ? "Revogando…" : "Revogar", "Confirmar? ela perde o acesso até aprovar de novo", () => { void runLicense(`device ${d.name || d.id} revogado`, () => deps.api.removeDevice(d.id)); }));
         devs.append(row);
       }
-      if (view.devices.length === 0) devs.append(el("p", "hint", "Nenhum device registrado ainda."));
-      lc.append(devs);
+      const devices = secao("Devices", view.devices.length === 0 ? el("p", "hint", "Nenhum device registrado ainda.") : devs);
       // Campo com rótulo + <input>; a função devolve o input para o botão ler o valor na hora do clique.
       const field = (label: string, input: HTMLInputElement | HTMLSelectElement): HTMLElement => {
         const wrap = el("label", "admin-field"); input.disabled = state.licBusy;
         wrap.append(el("span", "hint", label), input);
         return wrap;
       };
+      const linhaDeCampo = (...itens: HTMLElement[]): HTMLElement => { const d = el("div", "adm-acoes com-campo"); d.append(...itens); return d; };
       const dateInput = (iso: string | null): HTMLInputElement => { const i = el("input") as HTMLInputElement; i.type = "date"; i.value = isoToDateInput(iso); return i; };
       // Validade (expiresAt): estende a licença; vazio + "Remover validade" limpa.
       const exp = dateInput(view.license.expiresAt);
-      const expCtl = el("div", "admin-actions");
-      expCtl.append(
+      const expCtl = linhaDeCampo(
         field("Validade", exp),
         licBtn("Salvar validade", () => setLic("validade", { status: "active", plan: pago, expiresAt: dateInputToIso(exp.value) })),
         licBtnConfirm("Remover validade", "Confirmar? tira a data de validade", () => setLic("validade removida", { expiresAt: null })),
       );
       // Trial (trialEnd).
       const tri = dateInput(view.license.trialEnd);
-      const triCtl = el("div", "admin-actions");
-      triCtl.append(
+      const triCtl = linhaDeCampo(
         field("Trial termina", tri),
         licBtn("Salvar trial", () => setLic("trial", { status: "trialing", plan: pago, trialEnd: dateInputToIso(tri.value) })),
       );
@@ -242,18 +222,16 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
       const cycle = el("select") as HTMLSelectElement; cycle.disabled = state.licBusy;
       const cycleOpts: [string, string][] = [["", "nenhum"], ["month", "mensal"], ["year", "anual"]];
       for (const [v, t] of cycleOpts) { const o = el("option", "", t) as HTMLOptionElement; o.value = v; if ((view.license.interval ?? "") === v) o.selected = true; cycle.append(o); }
-      const cycleCtl = el("div", "admin-actions");
-      cycleCtl.append(field("Ciclo", cycle), licBtn("Salvar ciclo", () => setLic("ciclo", { interval: (cycle.value === "month" || cycle.value === "year") ? cycle.value : null })));
+      const cycleCtl = linhaDeCampo(field("Ciclo", cycle), licBtn("Salvar ciclo", () => setLic("ciclo", { interval: (cycle.value === "month" || cycle.value === "year") ? cycle.value : null })));
       // Limite exato de devices.
       const lim = el("input") as HTMLInputElement; lim.type = "number"; lim.min = "1"; lim.max = "100"; lim.value = String(view.deviceLimit); lim.disabled = state.licBusy;
-      const limCtl = el("div", "admin-actions");
-      limCtl.append(
+      const limCtl = linhaDeCampo(
         field("Limite de devices", lim),
         licBtn("Salvar limite", () => { const n = Number.parseInt(lim.value, 10); setLic("limite de devices", { deviceLimit: Number.isInteger(n) ? n : view.deviceLimit }); }),
         licBtn("+1", () => setLic("limite de devices", { deviceLimit: view.deviceLimit + 1 })),
       );
       // Plano e status rápidos.
-      const ctl = el("div", "admin-actions");
+      const ctl = el("div", "adm-acoes");
       ctl.append(
         ...(view.license.plan !== "free" ? [licBtnConfirm("Mudar para Free", "Confirmar? ela perde o Pro agora", () => setLic("plano Free", { plan: "free", status: "free" }))] : []),
         ...(view.license.plan !== "pro" ? [licBtn("Mudar para Pro", () => setLic("plano Pro", { plan: "pro", status: "active" }))] : []),
@@ -262,37 +240,38 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
         licBtnConfirm("Marcar Expirado", "Confirmar? a licença expira agora", () => setLic("status Expirado", { status: "expired" })),
       );
       // Add-ons, acumulativos por cima do plano (com ou sem o Pro): o Financeiro e os MVPs registrados em Produtos.
-      const prodCtl = el("div", "admin-actions");
+      const prodCtl = el("div", "adm-acoes");
       const contratados = view.license.produtos ?? [];
       const candidatos = [...new Set([...deps.addons().map((a) => a.nome), ...state.mvps])].filter((n) => !contratados.includes(n));
       // Os chips dizem tudo: "× nome" é contratado (tira), "＋ nome" é disponível (inclui). Texto só quando não há nenhum.
       prodCtl.append(el("span", "hint", contratados.length === 0 && candidatos.length === 0 ? "Add-ons: nenhum (só o plano)" : "Add-ons (por cima do plano):"));
       for (const nome of contratados) prodCtl.append(licBtnConfirm(`× ${produtoLabel(nome, deps.addons())}`, `Confirmar? tira o ${produtoLabel(nome, deps.addons())} dela`, () => setLic(`produto ${nome} tirado`, { produtos: contratados.filter((x) => x !== nome) })));
       for (const nome of candidatos) prodCtl.append(licBtn(`＋ ${produtoLabel(nome, deps.addons())}`, () => setLic(`produto ${nome} incluído`, { produtos: [...contratados, nome] })));
+      const ajustes = secao("Ajustes da licença", expCtl, triCtl, cycleCtl, limCtl, prodCtl, ctl);
       // Orientação de pagamento ("Como pagar" e link): não se grava mais por aqui, porque a pessoa assina pelo site. Uma
       // máquina que ainda tem uma antiga continua mostrando-a no aviso de plano (com "Peça ao admin"), então ela aparece
       // aqui só para ser apagada; depois disso o aviso volta ao caminho normal, "Assinar pelo site".
       const pg0 = view.license.pagamento ?? null;
-      const pagCtl = el("div", "admin-actions");
       if (pg0 !== null) {
+        const pagCtl = el("div", "adm-acao-com-texto");
         pagCtl.append(
-          el("span", "hint", `Orientação de pagamento antiga nesta máquina: “${pg0.instrucoes.trim() === "" ? "(sem texto)" : pg0.instrucoes.trim().slice(0, 200)}”${pg0.link !== null ? ` · ${pg0.link}` : ""}. A pessoa ainda a vê no aviso de plano.`),
           licBtnConfirm("Apagar orientação", "Confirmar? o aviso volta a \"Assinar pelo site\"", () => setLic("orientação de pagamento apagada", { pagamento: null })),
+          el("span", "hint", `Orientação de pagamento antiga nesta máquina: “${pg0.instrucoes.trim() === "" ? "(sem texto)" : pg0.instrucoes.trim().slice(0, 200)}”${pg0.link !== null ? ` · ${pg0.link}` : ""}. A pessoa ainda a vê no aviso de plano.`),
         );
+        ajustes.append(pagCtl);
       }
-      lc.append(expCtl, triCtl, cycleCtl, limCtl, prodCtl, ctl, pagCtl);
-      if (state.licMsg !== null) lc.append(el("p", `hint ${state.licMsg.bad ? "guide-pair-note" : "audio-ok"}`, state.licMsg.text));
+      lc.append(devices, ajustes);
+      if (state.licMsg !== null) lc.append(faixaDoResultado(state.licMsg));
     }
     panel.append(lc);
 
     // Uso do app: qual app (produção ou staging) e qual versão abriram nesta máquina, e o histórico das aberturas.
     if (hp !== null) {
-      const uso = el("div", "admin-card");
-      uso.append(el("strong", "", "Uso do app"));
+      const { raiz: uso } = cartao("Uso do app");
       const ab = hp.aberturas ?? null;
       if (ab === null || ab.length === 0) uso.append(el("p", "hint", USO_VAZIO_TEXTO));
       else {
-        uso.append(list(usoResumo(ab)));
+        uso.append(linhasDeEstado(usoResumo(ab)));
         const hist = el("details", "admin-uso-hist");
         // "Zerar" ao lado do título, como o da Auditoria do console: dois cliques, o segundo confirma.
         const zerar = el("button", "btn btn-ghost btn-small admin-uso-zerar", state.usoBusy ? "Zerando…" : "Zerar"); zerar.type = "button"; zerar.disabled = state.usoBusy;
@@ -305,24 +284,22 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
         hist.append(ul);
         uso.append(hist);
       }
-      if (state.usoErr !== null) uso.append(el("p", "hint guide-pair-note", state.usoErr));
+      if (state.usoErr !== null) uso.append(faixaDeAviso("erro", state.usoErr));
       panel.append(uso);
     }
 
     // Progresso nos tutoriais (onde a pessoa está e onde travou)
-    const pg = el("div", "admin-card");
-    pg.append(el("strong", "", "Progresso nos tutoriais"));
+    const { raiz: pg } = cartao("Progresso nos tutoriais");
     const prog = hp?.progress ?? null;
     if (hp === null) pg.append(carregando("Consultando o progresso…", "suporte-progresso"));
     else if (!hp.share.progress) pg.append(el("p", "hint", `${who} preferiu não compartilhar o progresso nos tutoriais.`));
     else if (prog === null) pg.append(el("p", "hint", progressEmptyText(who)));
-    else pg.append(list(progressLines(prog)), el("p", "hint", progressUpdatedText(prog.at)));
+    else pg.append(linhasDeEstado(progressLines(prog)), el("p", "hint", progressUpdatedText(prog.at)));
     panel.append(pg);
 
     // Ações
-    const a = el("div", "admin-card");
-    a.append(el("strong", "", "Ações de suporte"));
-    const acts = el("div", "admin-actions");
+    const { raiz: a } = cartao("Ações de suporte");
+    const acts = el("div", "adm-acoes");
     const esteMac = deps.who.machine === ESTE_MAC_MAQUINA;
     for (const o of visibleActions(hp, esteMac, state.desligado)) {
       const b = el("button", "btn btn-ghost btn-small", state.busy === o.id ? "Rodando…" : o.label); b.type = "button"; b.disabled = state.busy !== null;
@@ -339,7 +316,7 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
     if (esteMac) a.append(el("p", "hint", ESTE_MAC_BACKEND_TEXTO));
     const note = transcriptionNote(hp);
     if (note !== null) a.append(el("p", "hint", note));
-    if (state.msg !== null) a.append(el("p", `hint ${state.msg.bad ? "guide-pair-note" : "audio-ok"}`, state.msg.text));
+    if (state.msg !== null) a.append(faixaDoResultado(state.msg));
     panel.append(a);
     // Backup e mudança de máquina (backup-card.ts): só com a permissão dela; restaurar só no app do super admin.
     backup.refresh(hp?.share.backup === true);
@@ -347,15 +324,11 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
 
     // Registros: recolhido por padrão (é o que menos se olha e o mais pesado de ler). Só se ela compartilha.
     if (hp !== null && !hp.share.logs) {
-      const nr = el("div", "admin-card"); nr.append(el("strong", "", "Registros (gateway e backend)"), el("p", "hint", `${who} preferiu não compartilhar os registros.`));
+      const { raiz: nr } = cartao("Registros (gateway e backend)"); nr.append(el("p", "hint", `${who} preferiu não compartilhar os registros.`));
       panel.append(nr, el("p", "hint", "As conversas do WhatsApp dela estão na lateral (só leitura)."));
       return;
     }
-    const r = el("details", "admin-card admin-logs-card");
-    r.open = logsOpen;
-    const sum = el("summary", "admin-card-head");
-    sum.append(el("strong", "", "Registros (gateway e backend)"), el("span", "hint", logsOpen ? "" : "clique para abrir"));
-    r.append(sum);
+    const { raiz: r, corpo } = cartaoRecolhido("Registros (gateway e backend)", logsOpen, logsOpen ? [] : [el("span", "hint", "clique para abrir")]);
     r.addEventListener("toggle", () => {
       if (r.open === logsOpen) return;
       logsOpen = r.open;
@@ -363,7 +336,9 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
     });
     if (logsOpen) {
       const pre = el("pre", "admin-logs", state.logs ?? "Lendo…");
-      r.append(smallBtn(state.busy === "logs" ? "Lendo…" : "Atualizar", () => { void refreshLogs(); }), pre);
+      const reler = botaoComIcone("rotate-cw", state.busy === "logs" ? "Lendo…" : "Atualizar"); reler.disabled = state.busy !== null;
+      reler.addEventListener("click", () => { void refreshLogs(); });
+      corpo.append(reler, pre);
       requestAnimationFrame(() => { pre.scrollTop = pre.scrollHeight; });
     }
     panel.append(r);
@@ -373,7 +348,7 @@ export function mountSuportePage(deps: SuportePageDeps): SuportePage {
   return {
     open: () => {
       if (page === null) {
-        const panel = el("section", "acervo-panel admin-panel"); panel.hidden = true;
+        const panel = el("section", "acervo-panel admin-panel"); marcarPagina(panel); panel.hidden = true;
         deps.panelsEl.append(panel);
         page = deps.definePage("suporte", `Suporte · ${who}`, panel, render);
         void deps.api.adminProdutos().then((l) => { state.mvps = l.map((p) => p.nome); render(); }).catch(() => { /* sem MVPs: só o meu-bot-crm */ });
