@@ -38,7 +38,7 @@ import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
-import { acessoModulos, navegadorAccess, browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
+import { acessoDaPagina, acessoModulos, navegadorAccess, browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
@@ -92,10 +92,11 @@ import { ligarEntradaRapidaGuia } from "./configuracoes/entrada-rapida-guia.js";
 import { ligarObjetivoGuia, objectiveBusy, objectiveDo, objectiveDraft, objectiveMsg, objectiveState, refreshObjective, setObjectiveDraft, setObjectiveMsg, setObjectiveState } from "./agente/objetivo-guia.js";
 import { ligarCatalogo, setTutNext, tutNext, tutoriaisPage } from "./tutoriais/catalogo.js";
 import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, instalarCrm, ligarCrmGuia, refreshCrm } from "./crm/crm-guia.js";
-import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge } from "./licenca/licenca.js";
+import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge, pintarLinhasDaLicenca } from "./licenca/licenca.js";
 import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
 import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
 import { ADDON_NAVEGADOR, comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
+import { PAGINAS_DE_ADICIONAL, paginaDeAdicionalPresente, paginasALembrar, paginasLembradas, semPaginasDaJanela, soComAdicional } from "../shared/paginas-de-adicional.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
@@ -111,7 +112,7 @@ import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pa
 import { dica, usarTeclaCmd } from "./lib/teclas.js";
 import { ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
 import { ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
-import { aoMudarConta, contaAtual, ligarConta } from "./conta/conta.js";
+import { aoMudarConta, contaAtual, ligarConta, papelDaConta } from "./conta/conta.js";
 import { ligarAvisoPlano } from "./lib/aviso-pagamento.js";
 import { paintEspaco } from "./configuracoes/espaco.js";
 import { tam as tamEspaco } from "./lib/espaco.js";
@@ -2328,17 +2329,36 @@ function abrirModulos(): boolean {
 /** O `semPaginas` da ficha, como veio (caps.semPaginas passa a ser o que vale com a licença lida: paginasDaLicenca). */
 let semPaginasDaFicha: readonly string[] = [];
 /**
- * Página que a ficha tirou (semPaginasDaFicha) e que o acesso devolve: o Navegador volta com o mesmo acesso que abre a
- * aba (navegadorAccess: o Pro ou o adicional Navegador do agente) e sai de novo quando ele cai. Recalculado da ficha a
- * cada licença lida; a linha da lateral acompanha.
+ * As páginas que esta janela tem, pela licença lida. Parte sempre da ficha (semPaginasDaFicha), em dois passos:
+ * - página que a ficha tirou e que o acesso devolve: o Navegador volta ao Claude Code Compartilhado com o mesmo acesso
+ *   que abre a aba (navegadorAccess: o Pro ou o adicional Navegador do agente) e sai de novo quando ele cai;
+ * - no meu-bot (soComAdicional), as páginas de adicional (Acervo, Conta Google, E-mail, Computador, Navegador) só
+ *   existem para quem tem o acesso; o super admin vê as cinco. Sem licença para ler vale o que a última leitura
+ *   deixou lembrado (paginaDeAdicionalPresente, shared/paginas-de-adicional.ts).
+ * Recalculado a cada licença lida e quando a conta muda; a linha da lateral acompanha, e a aba aberta de uma página
+ * que saiu é fechada.
  */
+const chaveDasLembradas = (): string => `paginasDeAdicional:${windowHost}`;
 function paginasDaLicenca(): void {
   const temAcesso = (addon: string): boolean => (addon === ADDON_NAVEGADOR ? navegadorAccess(license, windowHost, caps.planoExigido, caps.produto) : acessoModulos(license, windowHost, addon)) === "ok";
-  const ficam = semPaginasComAddons(semPaginasDaFicha, temAcesso);
+  const daFicha = semPaginasComAddons(semPaginasDaFicha, temAcesso);
+  const soAdicional = soComAdicional(caps);
+  let lembradas: string[] | null = null;
+  if (soAdicional) { try { lembradas = paginasLembradas(localStorage.getItem(chaveDasLembradas())); } catch { /* sem lembrança */ } }
+  const superAdmin = papelDaConta() === "super";
+  const acesso = (pagina: string): string => acessoDaPagina(pagina, license, windowHost, caps.planoExigido, caps.produto);
+  const presente = (pagina: string): boolean => paginaDeAdicionalPresente({ acesso: acesso(pagina), lembradas, perguntou: navLicenseAsked, superAdmin }, pagina);
+  const ficam = semPaginasDaJanela(daFicha, soAdicional, presente);
+  // Licença lida: o que ela libera é o que a próxima abertura mostra antes de a licença chegar (sem o papel de super
+  // admin: a lembrança é da máquina, e a próxima pessoa a abrir o app nela pode não ser ele).
+  if (soAdicional && license !== null) { try { localStorage.setItem(chaveDasLembradas(), JSON.stringify(paginasALembrar(acesso))); } catch { /* sem lembrança */ } }
   if (ficam.length === caps.semPaginas.length && ficam.every((p) => caps.semPaginas.includes(p))) return;
+  const sairam = ficam.filter((p) => !caps.semPaginas.includes(p));
+  // A aba aberta de uma página que saiu fecha antes: o closePage ainda precisa vê-la como página do app.
+  for (const id of sairam) { const pg = pages.get(id); if (pg !== undefined && pg.tabEl !== null) closePage(pg); }
   caps = { ...caps, semPaginas: ficam };
   const escondidas = new Set(linhasEscondidas(ficam));
-  for (const linha of linhasEscondidas(semPaginasDaFicha)) document.getElementById(linha)?.toggleAttribute("data-sem-pagina", escondidas.has(linha));
+  for (const linha of linhasEscondidas([...semPaginasDaFicha, ...(soAdicional ? PAGINAS_DE_ADICIONAL : [])])) document.getElementById(linha)?.toggleAttribute("data-sem-pagina", escondidas.has(linha));
 }
 function paintModulosLine(): void {
   if (modulosPage === null) return;
@@ -2409,6 +2429,9 @@ void (async () => {
   windowHost = info.host;
   caps = info.caps;
   semPaginasDaFicha = caps.semPaginas;
+  // Páginas de adicional (só no meu-bot): antes de a licença chegar, a janela abre com o que a última leitura lembrou.
+  paginasDaLicenca();
+  pintarLinhasDaLicenca();
   // App de página única: o CSS tira a lateral, as abas de conversa, o compositor e a paleta (style.css, body.pagina-unica).
   document.body.classList.toggle("pagina-unica", caps.paginaUnica !== null);
   // Lateral nova (19 dez 2026): vale no meu-bot e nos derivados. O admin e o app de página única ficam com a de antes:
@@ -2617,7 +2640,7 @@ void (async () => {
   // da janela É o da conta, então entrar, sair ou pagar muda o que abre; numa máquina, muda o que o aviso oferece.
   window.meuBot.on("license:changed", () => { void relerLicenca(); });
   let planoDaConta = JSON.stringify(contaAtual()?.conta?.licenca ?? null);
-  aoMudarConta(() => { portaoAddon?.repintar(); const agora = JSON.stringify(contaAtual()?.conta?.licenca ?? null); if (agora === planoDaConta) return; planoDaConta = agora; void relerLicenca(); });
+  aoMudarConta(() => { portaoAddon?.repintar(); paginasDaLicenca(); const agora = JSON.stringify(contaAtual()?.conta?.licenca ?? null); if (agora === planoDaConta) return; planoDaConta = agora; void relerLicenca(); });
   void refreshNavInst();
   void refreshCrm();
   const intro = playIntro(); // cobre a janela enquanto as abas voltam; some sozinha

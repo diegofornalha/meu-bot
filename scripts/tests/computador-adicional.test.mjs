@@ -39,7 +39,7 @@ test("computadorAccess: o adicional libera como o Pro; sem ele, a regra do Pro d
 });
 
 test("as travas do Computador usam a regra do adicional: a linha da lateral, a página e o main", () => {
-  assert.match(fonte("src/renderer/licenca/licenca.ts"), /computadorLine\.hidden = !ctx\.caps\.telaComputador \|\| computadorAccess\(license, ctx\.windowHost, ctx\.caps\.planoExigido, ctx\.caps\.produto\) !== "ok";/);
+  assert.match(fonte("src/renderer/licenca/licenca.ts"), /computadorLine\.hidden = !ctx\.caps\.telaComputador \|\| \(!soComAdicional\(ctx\.caps\) && computadorAccess\(license, ctx\.windowHost, ctx\.caps\.planoExigido, ctx\.caps\.produto\) !== "ok"\);/);
   const pagina = fonte("src/renderer/computador/computador-page.ts");
   assert.match(pagina, /const acesso = \(\): ReturnType<typeof computadorAccess> => computadorAccess\(deps\.license\(\), deps\.host\(\), deps\.planoExigido, deps\.produto\);/);
   assert.doesNotMatch(pagina, /browserAccess\(/);

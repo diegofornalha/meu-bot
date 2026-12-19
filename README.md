@@ -19,6 +19,13 @@ ele pede confirmação antes de qualquer coisa importante.
 - 🌐 **Usa o navegador por você**, ao vivo numa janela do app, e nunca compra, paga ou envia formulário sem você.
 - 🧠 **Aprende o seu processo**: o que deu certo uma vez vira passo a passo para a próxima.
 
+## Dois produtos, uma base
+
+O **meu-bot** é o instalador de agentes: você escolhe e instala o seu (Hermes ou OpenClaw) e soma o que precisar pelos
+módulos e adicionais. O **Claude Code Compartilhado** usa a mesma base, mas é outro produto, para outro público: não
+instala agentes, só abre o Claude Code numa máquina compartilhada, com os tokens divididos entre os participantes. O que
+cada um é, o que não é e como se customiza pelos módulos está em [docs/PRODUTO.md](docs/PRODUTO.md).
+
 ## Como testar
 
 **3 dias grátis, sem cartão**, no seu número. Depois, R$ 97 por mês com um chip da Coflow, ou sob cotação com o seu

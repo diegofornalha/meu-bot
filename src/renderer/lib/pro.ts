@@ -12,6 +12,7 @@
 import type { License, LicenseView, Pagamento, PlanName } from "../../shared/ipc";
 import { textoDaPlataforma } from "./plataforma.js";
 import { ADDON_COMPUTADOR, ADDON_GOOGLE, ADDON_NAVEGADOR } from "../../shared/sem-paginas.js";
+import { adicionalDaPagina } from "../../shared/paginas-de-adicional.js";
 
 export type ProAccess = "ok" | "free" | "expired" | "unknown" | "assinatura";
 
@@ -61,6 +62,17 @@ export const crmProprioOk = (view: LicenseView | null, host: string, now: number
  */
 export const modulosNaLicenca = (view: LicenseView | null, host: string, addons: readonly { nome: string; modulos: boolean }[], now: number = Date.now()): boolean =>
   addons.some((a) => a.modulos && acessoAddon(view, host, a.nome, now) === "ok");
+
+/**
+ * Uma página de adicional do meu-bot (Acervo, Conta Google, E-mail, Computador, Navegador; `ADICIONAL_DA_PAGINA`,
+ * shared/paginas-de-adicional.ts) existe para esta licença? O adicional da página libera como o Pro; sem ele, a regra
+ * dos módulos Pro (browserAccess). `acessoModulos`, e não `acessoAddon`: em Este Mac a licença é a da conta, onde o
+ * adicional também vale. Decide o que a janela mostra; cada página segue com o próprio bloqueio.
+ */
+export function acessoDaPagina(pagina: string, view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess {
+  const adicional = adicionalDaPagina(pagina);
+  return adicional !== null && acessoModulos(view, host, adicional, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
+}
 
 export function browserAccess(view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess {
   if (exige !== "free") { const a = acessoProduto(view, host, exige, produto, now); return a === "ok" ? "ok" : a === "unknown" ? "unknown" : "assinatura"; }

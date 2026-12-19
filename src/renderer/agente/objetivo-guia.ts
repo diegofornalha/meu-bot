@@ -8,6 +8,7 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { LEVEL_OPTIONS, OBJECTIVE_OPTIONS } from "../lib/objetivo.js";
 import { ctx, ehRemoto } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
+import { paginaDoApp } from "../../shared/sem-paginas.js";
 import { registrarPassos } from "../tutoriais/passos.js";
 
 export let objectiveState: ObjectiveInfo | null = null;
@@ -101,7 +102,8 @@ export function renderObjectiveSkill(container: HTMLElement): void {
   save.disabled = objectiveBusy || st?.objective === null || st?.level === null;
   save.addEventListener("click", () => { void objectiveDo(async () => { const r = await window.meuBot.saveObjectiveSkill(); objectiveMsg = { text: r.detail, bad: false }; return r; }, "skill salva"); });
   const row = el("div", "support-name"); row.append(save);
-  if (st?.savedAt !== null && st?.savedAt !== undefined) {
+  // Sem a página Acervo nesta janela (página de adicional, ou a ficha do app a tirou), o botão não leva a lugar nenhum.
+  if (st?.savedAt !== null && st?.savedAt !== undefined && paginaDoApp(ctx.caps.semPaginas, "acervo")) {
     const open = el("button", "btn btn-ghost btn-small", "Abrir o Acervo"); open.type = "button";
     open.addEventListener("click", () => ctx.openPage(ctx.acervoPage));
     row.append(open);

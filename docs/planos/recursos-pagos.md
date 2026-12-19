@@ -54,6 +54,9 @@ do WhatsApp dependem do motor de `src/main/navegador/` (perto de 2 mil linhas), 
 2. **O `semPaginas` não esconde por assinatura.** Ele é da ficha, decidido quando o app é montado; no meu-bot é fixo e
    vazio (`CLIENT` em `src/main/app/variant-core.ts`). Sumir da lateral para quem não assinou pede código novo: a
    lateral perguntando à licença, com `paginaDoApp` (`src/shared/sem-paginas.ts`) como modelo.
+   **Feito (19 dez 2026):** `src/shared/paginas-de-adicional.ts`. No meu-bot, Acervo, Conta Google, E-mail,
+   Computador e Navegador só existem na janela de quem tem o adicional da página ou o Pro; o super admin vê as cinco;
+   os derivados seguem a ficha. A diretriz está em `docs/PRODUTO.md`, "O que somos, o que não somos…".
 3. **Voz e Grupos não existem na camada Essencial (Hermes).** Antes de virar adicional, precisam ser feitos lá; até
    então, "pagar por voz" é trocar de máquina.
 
