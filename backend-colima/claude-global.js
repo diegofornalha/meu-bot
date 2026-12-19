@@ -34,6 +34,7 @@ const zlib = require('node:zlib');
 const contasClaude = require('./contas-claude');
 const medicao = require('./claude-global-uso');
 const contasDeUsuarios = require('./claude-global-contas');
+const { janelasDoUso } = require('./account-status');
 
 const ETC = process.env.MEU_BOT_CLAUDE_GLOBAL_ETC || '/etc/meu-bot/claude-global';
 const CHAVES = path.join(ETC, 'chaves');
@@ -362,6 +363,15 @@ async function perfilDe(accessToken) {
   if (!r.ok) throw new Error(`perfil: HTTP ${r.status}`);
   return r.json();
 }
+/**
+ * O uso da conta na Anthropic agora (sessão de 5 h e semana), para o "Conferir tudo" do super admin. Ler o uso não
+ * gasta limite. Resposta que não é 200 é erro: quem chama conta a falha e deixa a conta como estava.
+ */
+async function usoDe(accessToken) {
+  const r = await fetch(`https://${UPSTREAM}/api/oauth/usage`, { headers: { authorization: `Bearer ${accessToken}`, 'anthropic-beta': 'oauth-2025-04-20', accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error(`uso: HTTP ${r.status}`);
+  return janelasDoUso(await r.json());
+}
 /** Renova um login que ainda não está em disco (o que o usuário entregou); devolve as credenciais novas. */
 async function renovarCredenciais(cred) {
   const r = await fetch(TOKEN_URL, {
@@ -387,6 +397,10 @@ function gravarConta(home, cred, perfil) {
   writeJsonAtomico(arq, doc);
 }
 const ENTREGA = { perfil: perfilDe, renovar: renovarCredenciais, gravar: gravarConta };
+/** O "Conferir tudo" do super admin: o token de cada conta e a leitura do uso; a falha de uma conta só vai para o log. */
+const CONFERENCIA = { token: (c) => tokenDe(c), uso: usoDe, falhou: (c, e) => log(`conta ${c.id}: uso não lido (${e && e.message ? e.message : 'erro'}); fica como estava`) };
+/** A última conferência desta máquina (um pedido por vez, e outro só 30 s depois: claude-global-contas.js). */
+const conferencia = { em: 0, rodando: false };
 
 // ---- o rodízio visto pelo usuário ----
 /** Onde o backend de cada usuário pergunta quais contas do root respondem por ele (o mesmo caminho que ele chama). */
@@ -515,7 +529,9 @@ function servir(porta, dep = {}) {
         const s = contasDeUsuarios.situacaoDe(usuario, cs.listar().contas, cfg(), exg());
         // O adicional do modelo mais avançado: a tela do usuário mostra o cadeado quando a regra dele diz `false`.
         const modeloDele = contasDeUsuarios.modeloAvancadoDe(usuario, exg());
-        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs, contasDeUsuarios.podeTirar(usuario, exg(), cfg())), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte, ...(modeloDele === null ? {} : { modeloAvancado: modeloDele }) });
+        // `confere`: este usuário tira contas, então também manda reler o uso de todas (o "Conferir tudo" da tela dele).
+        const tira = contasDeUsuarios.podeTirar(usuario, exg(), cfg());
+        corpo = JSON.stringify({ contas: rodizioPara(usuario, cs, tira), aceitaContas: s.aceitaContas, exige: s.exige, emDia: s.emDia, suas: s.suas, cortesiaAte: s.cortesiaAte, ...(tira ? { confere: true } : {}), ...(modeloDele === null ? {} : { modeloAvancado: modeloDele }) });
       } catch (e) { log(`${usuario}: rodízio: ${e.message}`); return erro(res, 500, 'api_error', 'o Claude Code Global não conseguiu ler as contas'); }
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(corpo);
@@ -554,6 +570,15 @@ function servir(porta, dep = {}) {
       } else log(`${usuario}: tirar a Conta ${tirar[1]} do rodízio → ${r.status} (${r.corpo.erro.codigo})`);
       res.writeHead(r.status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
       return res.end(JSON.stringify(r.corpo));
+    }
+    // O super admin manda reler agora o uso de todas as contas do rodízio (claude-global-contas.js: quem pode é quem tira contas).
+    if (req.method === 'POST' && req.url === contasDeUsuarios.ROTA_CONFERIR) {
+      req.resume();
+      const responder = (r) => { res.writeHead(r.status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(r.corpo)); };
+      contasDeUsuarios.conferirTudo({ usuario, cs, exigencia: exg(), config: cfg(), dep: dep.conferencia || CONFERENCIA, estado: dep.estadoDaConferencia || conferencia })
+        .then((r) => { log(`${usuario}: conferir as contas do rodízio → ${r.status}${r.status === 200 ? ` (${r.corpo.conferidas} lida(s), ${r.corpo.falhas} sem resposta)` : ` (${r.corpo.erro.codigo})`}`); responder(r); })
+        .catch((e) => { log(`${usuario}: conferir as contas do rodízio: ${e.message}`); responder({ status: 500, corpo: { erro: { codigo: 'erro', mensagem: 'o Claude Code Global não conseguiu conferir as contas' } } }); });
+      return undefined;
     }
     if (!PERMITIDO.some((re) => re.test(req.url))) { log(`${usuario}: recusado ${req.method} ${req.url}`); return erro(res, 403, 'permission_error', 'o Claude Code Global só atende conversas'); }
     // Quem precisa ter conta no rodízio e não tem uma válida não conversa: o app dele mostra o login.

@@ -46,6 +46,8 @@ const MAX_CONTAS = 12;
 const MAX_RODIZIO = 40;
 /** Onde o backend entrega ao intermediário a conta que o usuário acabou de logar (claude-global-contas.js). */
 const ROTA_CONTAS = '/meu-bot/rodizio/contas';
+/** Onde o backend pede ao intermediário para reler o uso de todas as contas do rodízio (o "Conferir tudo" do super admin). */
+const ROTA_CONFERIR = '/meu-bot/rodizio/conferir';
 const DONO_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
 /** Recusas da entrega que não mudam tentando de novo: a conta criada só para entrar no rodízio é apagada (`entregar`). */
 const RECUSAS_QUE_DESCARTAM = ['plano', 'repetida', 'cheio'];
@@ -89,11 +91,13 @@ function lerRodizio(bruto) {
  * usuários, ele precisa ter uma, está em dia, e até quando vai a cortesia. Intermediário de antes não manda nada: tudo
  * desligado, e ninguém é barrado. `modeloAvancado`: `false` quando a conta dele não tem o adicional do modelo mais
  * avançado (o intermediário recusa o modelo do topo), `true` quando tem; sem o campo, a máquina não tem essa regra.
+ * `confere`: só vem (`true`) quando o intermediário disse que este usuário (o super admin) pode mandar reler o uso de
+ * todas as contas; intermediário de antes não diz, e a tela não mostra o "Conferir tudo".
  */
 function lerRegrasDoRodizio(j) {
   const o = j && typeof j === 'object' ? j : {};
   const exige = o.exige === true;
-  return { aceitaContas: o.aceitaContas === true, exige, emDia: !exige || o.emDia === true, suas: Number.isInteger(o.suas) && o.suas >= 0 && o.suas <= 99 ? o.suas : 0, cortesiaAte: typeof o.cortesiaAte === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(o.cortesiaAte) ? o.cortesiaAte : null, ...(typeof o.modeloAvancado === 'boolean' ? { modeloAvancado: o.modeloAvancado } : {}) };
+  return { aceitaContas: o.aceitaContas === true, exige, emDia: !exige || o.emDia === true, suas: Number.isInteger(o.suas) && o.suas >= 0 && o.suas <= 99 ? o.suas : 0, cortesiaAte: typeof o.cortesiaAte === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(o.cortesiaAte) ? o.cortesiaAte : null, ...(o.confere === true ? { confere: true } : {}), ...(typeof o.modeloAvancado === 'boolean' ? { modeloAvancado: o.modeloAvancado } : {}) };
 }
 
 const agoraS = () => Math.floor(Date.now() / 1000);
@@ -288,6 +292,32 @@ function abrir(opts = {}) {
     }
     await atualizarRodizio({ ...dep, forcar: true });
     return { ok: true, n };
+  }
+
+  /**
+   * O super admin manda o intermediário reler agora o uso de todas as contas do rodízio (POST, com a chave deste
+   * usuário). Quem decide se ele pode é o intermediário; aqui só vai o pedido. Devolve {ok: true, conferidas, falhas}
+   * ou {ok: false, status, codigo, mensagem}; a lista do rodízio é relida na hora, com os percentuais novos.
+   */
+  async function conferirRodizio(dep = {}) {
+    const buscar = dep.fetch || globalThis.fetch;
+    const nao = (status, codigo, mensagem) => ({ ok: false, status, codigo, mensagem });
+    const g = lerGlobal();
+    if (!g) return nao(409, 'sem_global', 'esta máquina não tem o Claude Code Global ligado para você');
+    let r; let j = null;
+    try {
+      r = await buscar(`${g.url}${ROTA_CONFERIR}`, { method: 'POST', headers: { authorization: `Bearer ${g.chave}`, accept: 'application/json' }, signal: AbortSignal.timeout(60_000) });
+      j = await r.json().catch(() => null);
+    } catch (_) { return nao(502, 'rede', 'o Claude Code Global desta máquina não respondeu; tente de novo'); }
+    if (r.status !== 200) {
+      const e = j && j.erro && typeof j.erro === 'object' ? j.erro : {};
+      // 403 sem o nosso corpo = intermediário de antes disto ("só atende conversas").
+      const antigo = r.status === 403 && typeof e.codigo !== 'string';
+      return nao(r.status, antigo ? 'antigo' : typeof e.codigo === 'string' ? e.codigo.slice(0, 40) : 'erro', antigo ? 'o Claude Code Global desta máquina ainda não confere as contas pelo app (o admin precisa atualizá-lo)' : typeof e.mensagem === 'string' ? e.mensagem.slice(0, 300) : `o Claude Code Global respondeu ${r.status}`);
+    }
+    await atualizarRodizio({ ...dep, forcar: true });
+    const inteiro = (v) => (Number.isInteger(v) && v >= 0 && v <= MAX_NUMERO ? v : 0);
+    return { ok: true, conferidas: inteiro(j && j.conferidas), falhas: inteiro(j && j.falhas) };
   }
 
   function carregar() {
@@ -630,7 +660,7 @@ function abrir(opts = {}) {
     } catch (_) { return []; }
   }
 
-  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
+  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, conferirRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
 }
 
 /**

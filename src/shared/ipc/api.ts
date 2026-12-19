@@ -1,6 +1,6 @@
 /** Contrato IPC · A superfície exposta às telas (window.meuBot) e os eventos do main. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./depuracao";
-import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
+import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, ConferenciaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
 import type { AlertPrefs, BackendModel, ClienteMcp, ControleRemotoView, DonoInfo, NetState, SettingsUpdate, SettingsView, WindowInfo, ZoomAction, ZoomState } from "./app";
 import type { ReleasePublicada, UpdateState } from "./atualizacao";
 import type { ContaView } from "./conta";
@@ -618,6 +618,12 @@ export interface MeuBotClientApi {
    * os demais, as duas recusam. A conta sai inteira: se era de um participante, ele entra de novo com ela para voltar.
    */
   contasClaudeTirarDoRodizio(n: number): Promise<RetiradaDoRodizio>;
+  /**
+   * Super admin: relê agora o uso (sessão e semana) de todas as contas, o "Conferir tudo" do topo da lista. As do
+   * rodízio do Claude Code Global só mudam sozinhas quando uma resposta passa por elas; aqui a máquina pergunta o uso
+   * de cada uma à Anthropic (não gasta limite). O main confirma o papel na conta e a máquina confere de novo.
+   */
+  contasClaudeConferirTudo(): Promise<ConferenciaDoRodizio>;
   /** Modo grátis no Mac (tutorial 16): o Ollama do meu-bot; null = a máquina desta janela não é este Mac. */
   ollamaStatus(): Promise<OllamaStatus | null>;
   /** Baixa o programa (versão fixa, sha256), sobe o serve, baixa o modelo e aponta o backend; progresso em ollama:event. */

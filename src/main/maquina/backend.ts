@@ -8,8 +8,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { lerCotaJson } from "../agente/espaco-core";
-import type { AlertPrefs, AccountStatus, ClaudeSessionRef, BackendModel, ContaClaude, ContasClaudeView, EntregaDeConta, LicenseView, LimiaresClaude, RetiradaDoRodizio, ToolEvent } from "../../shared/ipc";
-import { entregaDaResposta, retiradaDaResposta } from "./contas-entrega-core";
+import type { AlertPrefs, AccountStatus, ClaudeSessionRef, BackendModel, ContaClaude, ConferenciaDoRodizio, ContasClaudeView, EntregaDeConta, LicenseView, LimiaresClaude, RetiradaDoRodizio, ToolEvent } from "../../shared/ipc";
+import { conferenciaDaResposta, entregaDaResposta, retiradaDaResposta } from "./contas-entrega-core";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { persistConversations, saveTranscript, setConversationModel, type BackendMessage, type Conversation } from "../conversa/conversation";
 import { lerProvedores, recuoDoTurno, tempoLimiteMs } from "../../shared/modelos";
@@ -435,6 +435,16 @@ export async function tirarDoRodizioClaude(host: string, n: number): Promise<Ret
   if (!Number.isInteger(n) || n < 1 || n > 999) throw new Error("conta inválida");
   const r = await backendComStatus(host, "DELETE", `/v1/meu-bot/contas-claude/rodizio/${n}`, undefined, 30_000);
   return retiradaDaResposta(n, r, r !== null && r.status === 200 ? null : await fetchContasClaude(host));
+}
+/**
+ * Super admin: manda reler agora o uso de todas as contas (POST …/rodizio/conferir): as do rodízio do Claude Code
+ * Global, que a máquina pergunta à Anthropic uma a uma, e as desta máquina com login. Quem decide se ele pode é a
+ * máquina; a recusa dela chega com o código e o motivo. A lista de contas é relida depois de uma recusa.
+ */
+export async function conferirRodizioClaude(host: string): Promise<ConferenciaDoRodizio> {
+  // A máquina fala com a Anthropic uma vez por conta antes de responder: o prazo é bem maior que o de uma leitura.
+  const r = await backendComStatus(host, "POST", "/v1/meu-bot/contas-claude/rodizio/conferir", {}, 90_000);
+  return conferenciaDaResposta(r, r !== null && r.status === 200 ? null : await fetchContasClaude(host));
 }
 /** Um pedido ao backend que devolve o status e o corpo como vieram (o `backendJson` só diria "não respondeu"); null sem túnel ou sem resposta. */
 function backendComStatus(host: string, method: "POST" | "DELETE", pathname: string, body: unknown, timeoutMs: number): Promise<{ status: number; corpo: unknown } | null> {

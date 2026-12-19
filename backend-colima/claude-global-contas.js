@@ -8,6 +8,7 @@
  * - `situacaoDe`: se a máquina aceita contas de usuários, se este usuário precisa ter uma e se está em dia.
  * - `receber`: a entrega. Recebe as dependências (perfil, renovação, gravação), então o teste encena tudo.
  * - `tirar`: o super admin tira uma conta do rodízio pelo número dela, do app dele, sem passar pelo meu-bot-admin.
+ * - `conferirTudo`: o super admin manda reler agora o uso de todas as contas do rodízio ("Conferir tudo" do app dele).
  *
  * Quem liga e desliga é o admin, em /etc/meu-bot/claude-global/config.json: `contribuicao` (aceita contas de usuários) e
  * `exigirConta` (aplica a exigência). Quem precisa de conta vem da conta-api pelo provisionador, em exigencia.json:
@@ -23,6 +24,13 @@ const modeloClaude = require('./modelo-claude');
 const ROTA_CONTAS = '/meu-bot/rodizio/contas';
 /** Por onde o super admin tira uma conta do rodízio (DELETE), pelo número que a tela mostra ("Conta 3"). */
 const ROTA_TIRAR_RE = /^\/meu-bot\/rodizio\/contas\/([1-9]\d{0,2})$/;
+/** Por onde o super admin manda reler o uso de todas as contas do rodízio (POST), o "Conferir tudo" da tela dele. */
+const ROTA_CONFERIR = '/meu-bot/rodizio/conferir';
+/** Um "Conferir tudo" a cada 30 s na máquina; até 6 contas lidas juntas, 12 s cada, 40 s ao todo. */
+const CONFERIR_INTERVALO_MS = 30_000;
+const CONFERIR_JUNTAS = 6;
+const CONFERIR_PRAZO_DA_CONTA_MS = 12_000;
+const CONFERIR_PRAZO_MS = 40_000;
 /**
  * Os planos que rodam o Claude Code (`organization.organization_type` do perfil). O gratuito não entra. O perfil também
  * marca `account.has_claude_pro` e `has_claude_max`: qualquer um dos dois vale como pago, para um nome de plano que
@@ -244,4 +252,57 @@ function tirar({ usuario, n, cs, exigencia, config }) {
   return { ...resposta(200, { n }), id: achada.c.id, dono: typeof achada.c.dono === 'string' ? achada.c.dono : null };
 }
 
-module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, MAX_TIRAM_CONTAS, PLANOS_PAGOS, MSG_SEM_CONTA, MSG_SEM_MODELO, modeloBarrado, modeloAvancadoDe, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };
+/** Uma janela de uso que dá para gravar: tem percentual. */
+const temJanela = (w) => !!w && typeof w === 'object' && typeof w.pct === 'number' && Number.isFinite(w.pct);
+/** A promessa `p` com prazo: passou de `ms`, rejeita (a leitura de uma conta não segura as outras). */
+const comPrazo = (p, ms) => new Promise((ok, falha) => {
+  const t = setTimeout(() => falha(new Error('prazo')), ms);
+  Promise.resolve(p).then((v) => { clearTimeout(t); ok(v); }, (e) => { clearTimeout(t); falha(e); });
+});
+
+/**
+ * O super admin manda reler agora o uso (sessão e semana) de todas as contas do rodízio. Sem isto o uso de uma conta
+ * só muda quando uma resposta passa por ela (`anotarUsoDaConta`), e conta parada mostra o percentual de horas atrás.
+ * Pode quem tira contas (`podeTirar`): quem decide é o exigencia.json ou a marca do admin, nunca o que o app afirma.
+ * `dep`:
+ * - `token(c)` → o accessToken da conta (renovado se preciso);
+ * - `uso(accessToken)` → as janelas `{sessao, semanal}` da API de uso da Anthropic (ler o uso não gasta limite);
+ * - `falhou(c, e)` (opcional) → para o log de quem chama; `agoraMs()` e os prazos (opcionais) → para o teste.
+ * `estado` (`{em, rodando}`) é de quem chama e vale para a máquina inteira: um pedido por vez, e outro só 30 s depois.
+ * Só as contas ligadas e com login são lidas. A leitura que dá certo vai para o registro (`registrarUso`, com a regra
+ * de sempre: esgotada com prazo e recusada pela Anthropic continuam fora). A que falha não muda nada na conta, ninguém
+ * sai do rodízio por causa daqui, e só entra na contagem das falhas. Devolve `{status, corpo: {conferidas, falhas}}`,
+ * sem nada que identifique conta; nunca lança.
+ */
+async function conferirTudo({ usuario, cs, exigencia, config, dep, estado }) {
+  if (!podeTirar(usuario, exigencia, config)) return recusa(403, 'so_super', 'só um super admin confere as contas do rodízio desta máquina');
+  const relogio = dep.agoraMs || Date.now;
+  const inicio = relogio();
+  if (estado.rodando) return recusa(429, 'ocupado', 'as contas já estão sendo conferidas; aguarde');
+  const falta = CONFERIR_INTERVALO_MS - (inicio - estado.em);
+  if (estado.em !== 0 && falta > 0) return recusa(429, 'cedo', `as contas acabaram de ser conferidas; tente de novo em ${Math.ceil(falta / 1000)} s`);
+  let fila;
+  try { fila = numeradas(cs.listar().contas).map((x) => x.c).filter((c) => c.ativa !== false && c.logada === true); }
+  catch (e) { return recusa(500, 'registro', `não consegui ler as contas do rodízio (${e instanceof Error ? e.message : 'erro'})`); }
+  estado.rodando = true; estado.em = inicio;
+  const prazoDaConta = dep.prazoDaContaMs || CONFERIR_PRAZO_DA_CONTA_MS; const prazo = dep.prazoMs || CONFERIR_PRAZO_MS;
+  let conferidas = 0; let falhas = 0;
+  const falhou = (c, e) => { falhas++; if (typeof dep.falhou === 'function') { try { dep.falhou(c, e); } catch (_) { /* o log é cortesia */ } } };
+  const umaPorVez = async () => {
+    for (let c = fila.shift(); c !== undefined; c = fila.shift()) {
+      // Passou do prazo do pedido: as que faltam ficam como estavam e contam como não lidas.
+      if (relogio() - inicio > prazo) { falhou(c, new Error('prazo do pedido')); continue; }
+      try {
+        const j = await comPrazo(Promise.resolve().then(() => dep.token(c)).then((t) => dep.uso(t)), prazoDaConta);
+        if (!j || (!temJanela(j.sessao) && !temJanela(j.semanal))) { falhou(c, new Error('a resposta veio sem as janelas de uso')); continue; }
+        cs.registrarUso(c.id, { sessao: temJanela(j.sessao) ? j.sessao : undefined, semanal: temJanela(j.semanal) ? j.semanal : undefined });
+        conferidas++;
+      } catch (e) { falhou(c, e); }
+    }
+  };
+  try { await Promise.all(Array.from({ length: Math.min(CONFERIR_JUNTAS, fila.length) }, umaPorVez)); }
+  finally { estado.rodando = false; }
+  return resposta(200, { conferidas, falhas });
+}
+
+module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, ROTA_CONFERIR, conferirTudo, MAX_TIRAM_CONTAS, PLANOS_PAGOS, MSG_SEM_CONTA, MSG_SEM_MODELO, modeloBarrado, modeloAvancadoDe, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };

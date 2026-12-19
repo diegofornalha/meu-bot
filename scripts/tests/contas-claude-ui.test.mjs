@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, AVISO_DO_RODIZIO, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, rodizioParaQuem, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto, cartoesDeConta, contagemDasContas, explicacoesDoRodizio, iniciaisDaConta, resumoDasContas } from "../../dist/renderer/lib/contas-claude.js";
+import { LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, AVISO_DO_RODIZIO, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, rodizioParaQuem, avisoContaExigidaNoChat, avisoLimiteNoChat, avisoSemConta, classeDoRecado, estadoTexto, faltaAContaPropria, linhasDoRodizio, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaConferencia, textoDaEntrega, textoDaRetirada, usoTexto, cartoesDeConta, contagemDasContas, explicacoesDoRodizio, iniciaisDaConta, resumoDasContas } from "../../dist/renderer/lib/contas-claude.js";
 
 const NOW = 1_800_000_000_000;
 const conta = (over = {}) => ({ id: "c-00000001", rotulo: "Conta 2", email: "b@x.y", padrao: false, home: "/h", ordem: 1, ativa: true, logada: true, uso: { sessao: { pct: 42, resets: NOW / 1000 + 4800 }, semanal: { pct: 10, resets: NOW / 1000 + 3 * 86400 + 7200 }, estado: "ok", motivo: null, ate: null, vistoEm: null }, ...over });
@@ -427,4 +427,44 @@ test("ocultar: a chave do cartão, a leitura do guardado e a separação das ocu
   assert.equal(r.tela.proprias.length, 0);
   assert.deepEqual(r.ocultas.map(chaveDoCartao), ["rodizio:3", "propria:c2"]);
   assert.equal(tela.rodizio.length, 2, "não mexe na tela original (a contagem do topo segue com todas)");
+});
+
+test("Conferir tudo: o botão pede o papel de super admin e a marca da máquina; o recado diz quantas contas foram lidas", async () => {
+  const COM = { ...REGRAS, confere: true };
+  const SUPER_CONFERE = { ...SUPER, confere: true };
+  assert.deepEqual(regrasDoRodizio(vista([globalCom(RODIZIO, COM)])), COM);
+  for (const ruim of ["sim", 1, null, false]) assert.equal("confere" in regrasDoRodizio(vista([globalCom(RODIZIO, { ...REGRAS, confere: ruim })])), false, "só `true` liga");
+  // As duas coisas juntas, como o "Remover": o papel na conta e a marca que a máquina manda.
+  assert.equal(cartoesDeConta(vista([globalCom(RODIZIO, COM)]), SUPER_CONFERE, NOW).confereTudo, true);
+  assert.equal(cartoesDeConta(vista([globalCom(RODIZIO, REGRAS)]), SUPER_CONFERE, NOW).confereTudo, false, "máquina de antes (sem a marca): sem botão");
+  assert.equal(cartoesDeConta(vista([globalCom(RODIZIO, COM)]), SUPER, NOW).confereTudo, false, "sem o papel de super admin");
+  assert.equal(cartoesDeConta(vista([globalCom(RODIZIO, COM)]), { ...COMUM, confere: false }, NOW).confereTudo, false, "participante");
+  assert.equal(cartoesDeConta(vista([conta({ id: "padrao", padrao: true })], "padrao"), SUPER_CONFERE, NOW).confereTudo, false, "máquina sem o Claude Code Global");
+  // O "Ocultar" não leva o botão embora: a vista filtrada guarda a marca.
+  const { separarOcultas } = await import("../../dist/renderer/lib/contas-claude.js");
+  assert.equal(separarOcultas(cartoesDeConta(vista([globalCom(RODIZIO, COM)]), SUPER_CONFERE, NOW), new Set(["rodizio:2"])).tela.confereTudo, true);
+  // A tela e o main usam a mesma regra de papel.
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { confereContasDoRodizio, SO_SUPER_CONFERE_CONTAS } = require("../../dist/shared/conta-claude-trava.js");
+  assert.deepEqual(["super", "admin", null, undefined].map((p) => confereContasDoRodizio(p)), [true, false, false, false]);
+  assert.match(SO_SUPER_CONFERE_CONTAS, /super admin/);
+  // O recado.
+  assert.deepEqual(textoDaConferencia({ ok: true, conferidas: 10, falhas: 0, contas: null }), { ok: true, text: "✓ Limites atualizados: 10 contas." });
+  assert.deepEqual(textoDaConferencia({ ok: true, conferidas: 1, falhas: 0, contas: null }), { ok: true, text: "✓ Limites atualizados: 1 conta." });
+  assert.deepEqual(textoDaConferencia({ ok: true, conferidas: 9, falhas: 1, contas: null }), { ok: true, text: "✓ Limites atualizados em 9 de 10 contas; 1 não respondeu e ficou como estava." });
+  assert.deepEqual(textoDaConferencia({ ok: true, conferidas: 7, falhas: 3, contas: null }), { ok: true, text: "✓ Limites atualizados em 7 de 10 contas; 3 não responderam e ficaram como estavam." });
+  assert.deepEqual(textoDaConferencia({ ok: true, conferidas: 0, falhas: 4, contas: null }), { ok: false, text: "✗ Nenhuma conta respondeu agora (4 contas): os limites ficaram como estavam." });
+  assert.deepEqual(textoDaConferencia({ ok: true, conferidas: 0, falhas: 0, contas: null }), { ok: false, text: "✗ Nenhuma conta com login para conferir." });
+  assert.deepEqual(textoDaConferencia({ ok: false, codigo: "cedo", mensagem: "as contas acabaram de ser conferidas; tente de novo em 12 s", contas: null }), { ok: false, text: "✗ Os limites não foram conferidos: as contas acabaram de ser conferidas; tente de novo em 12 s." });
+  // O que a máquina respondeu ao pedido, sem confiar no corpo.
+  const { conferenciaDaResposta } = require("../../dist/main/maquina/contas-entrega-core.js");
+  const relidas = { contas: [], limiares: { sessao: 90, semanal: 95 }, atual: null, proximaEm: null };
+  assert.deepEqual(conferenciaDaResposta(null, relidas), { ok: false, codigo: "sem-resposta", mensagem: "a máquina não respondeu; tente de novo", contas: relidas });
+  const veio = { contas: [{ id: "global" }], limiares: { sessao: 90, semanal: 95 }, atual: "global", proximaEm: null, conferido: { conferidas: 9, falhas: 1 } };
+  assert.deepEqual(conferenciaDaResposta({ status: 200, corpo: veio }, null), { ok: true, conferidas: 9, falhas: 1, contas: veio });
+  assert.deepEqual(conferenciaDaResposta({ status: 200, corpo: { conferido: { conferidas: "9", falhas: -2 } } }, relidas), { ok: true, conferidas: 0, falhas: 0, contas: relidas }, "contagem fora da régua vira zero; sem a lista, vale a relida");
+  assert.deepEqual(conferenciaDaResposta({ status: 403, corpo: { error: { message: "só um super admin confere as contas do rodízio desta máquina", code: "so_super" } } }, relidas), { ok: false, codigo: "so_super", mensagem: "só um super admin confere as contas do rodízio desta máquina", contas: relidas });
+  assert.deepEqual(conferenciaDaResposta({ status: 404, corpo: { error: { message: "conta inválida" } } }, null), { ok: false, codigo: "backend-antigo", mensagem: "o backend desta máquina ainda não confere todas as contas de uma vez (atualize o backend no seletor)", contas: null });
+  assert.deepEqual(conferenciaDaResposta({ status: 500, corpo: { error: { message: "<b>x</b>", code: "CÓDIGO RUIM" } } }, null), { ok: false, codigo: "erro", mensagem: "a máquina respondeu 500", contas: null });
 });

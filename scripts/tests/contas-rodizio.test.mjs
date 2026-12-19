@@ -130,6 +130,7 @@ async function intermediarioFalso(estado) {
       if (req.method === "GET" && req.url === "/meu-bot/rodizio") return responder(200, estado.rodizio);
       if (req.method === "POST" && req.url === "/meu-bot/rodizio/contas") return responder(estado.entrega.status, estado.entrega.corpo);
       if (req.method === "DELETE" && /^\/meu-bot\/rodizio\/contas\/\d+$/.test(req.url) && estado.tirar) return responder(estado.tirar.status, estado.tirar.corpo);
+      if (req.method === "POST" && req.url === "/meu-bot/rodizio/conferir" && estado.conferir) return responder(estado.conferir.status, estado.conferir.corpo);
       return responder(403, { type: "error", error: { type: "permission_error", message: "o Claude Code Global só atende conversas" } });
     });
   });
@@ -228,6 +229,47 @@ test("Super admin: tirar uma conta do rodízio pelo backend passa o pedido ao in
     assert.equal(falso.pedidos.filter((p) => p.method === "DELETE").length, 3);
     // As outras rotas das contas seguem como eram: "rodizio" não é id de conta.
     assert.equal((await s.api("PATCH", "/v1/meu-bot/contas-claude/rodizio/3", { ativa: false })).status, 404);
+  } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; }
+  finally { await s.parar(); falso.fechar(); }
+});
+
+test("Super admin: conferir tudo pelo backend passa o pedido ao intermediário e devolve a lista com os números novos", { timeout: 60_000 }, async () => {
+  const estado = { rodizio: { contas: [{ n: 1, estado: "ok", sessao: { pct: 0, resets: null } }, { n: 3, estado: "ok", tira: true }], aceitaContas: true, exige: false, emDia: true, suas: 0, cortesiaAte: null, confere: true }, entrega: { status: 500, corpo: {} }, tirar: null, conferir: null };
+  const falso = await intermediarioFalso(estado);
+  const s = await subir();
+  try {
+    const chave = "g".repeat(48);
+    const conferir = () => s.api("POST", "/v1/meu-bot/contas-claude/rodizio/conferir", {});
+    // Como no Compartilhado, o login desta máquina não tem conta: só as do rodízio entram na contagem.
+    writeFileSync(path.join(s.home, ".claude.json"), JSON.stringify({ hasCompletedOnboarding: true }));
+    // Sem o global ligado para este usuário, não há a quem pedir.
+    const semGlobal = await conferir();
+    assert.equal(semGlobal.status, 409); assert.equal(semGlobal.json.error.code, "sem_global");
+    mkdirSync(path.join(s.home, ".local", "share", "meu-bot"), { recursive: true });
+    writeFileSync(path.join(s.home, ".local", "share", "meu-bot", "claude-global.json"), JSON.stringify({ url: falso.url, chave }));
+    // A tela recebe a marca que mostra o botão ao super admin.
+    assert.equal((await s.api("GET", "/v1/meu-bot/contas-claude")).json.contas[0].regras.confere, true);
+    // Intermediário de antes desta rota (403 "só atende conversas"): a recusa explica.
+    const antigo = await conferir();
+    assert.equal(antigo.status, 403); assert.equal(antigo.json.error.code, "antigo");
+    // Quem não é super admin, e o pedido cedo demais: a recusa do intermediário chega inteira.
+    estado.conferir = { status: 403, corpo: { erro: { codigo: "so_super", mensagem: "só um super admin confere as contas do rodízio desta máquina" } } };
+    const recusa = await conferir();
+    assert.equal(recusa.status, 403); assert.deepEqual(recusa.json.error, { message: "só um super admin confere as contas do rodízio desta máquina", type: "invalid_request_error", code: "so_super" });
+    estado.conferir = { status: 429, corpo: { erro: { codigo: "cedo", mensagem: "as contas acabaram de ser conferidas; tente de novo em 12 s" } } };
+    const cedo = await conferir();
+    assert.equal(cedo.status, 429); assert.equal(cedo.json.error.code, "cedo");
+    // Aceito: o POST viajou com a chave do usuário e sem corpo; a lista volta relida, com o que o intermediário leu.
+    estado.conferir = { status: 200, corpo: { conferidas: 2, falhas: 0 } };
+    estado.rodizio = { ...estado.rodizio, contas: [{ n: 1, estado: "ok", sessao: { pct: 26, resets: null } }, { n: 3, estado: "esgotada", sessao: { pct: 100, resets: null }, tira: true }] };
+    const ok = await conferir();
+    assert.equal(ok.status, 200); assert.deepEqual(ok.json.conferido, { conferidas: 2, falhas: 0 }, "a contagem é a do intermediário; o login desta máquina, sem conta, não entra");
+    assert.deepEqual(ok.json.contas[0].rodizio.map((x) => [x.rotulo, x.estado, x.sessao.pct]), [["Conta 1", "ok", 26], ["Conta 3", "esgotada", 100]]);
+    const pedidos = falso.pedidos.filter((p) => p.method === "POST" && p.url === "/meu-bot/rodizio/conferir");
+    assert.deepEqual(pedidos.map((p) => [p.auth, p.corpo]), Array(4).fill([`Bearer ${chave}`, ""]));
+    // As outras rotas seguem como eram: o caminho só vale no POST exato.
+    assert.equal((await s.api("PATCH", "/v1/meu-bot/contas-claude/rodizio/conferir", { ativa: false })).status, 404);
+    assert.equal((await s.api("POST", "/v1/meu-bot/contas-claude/rodizio/conferir/x", {})).status, 404);
   } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; }
   finally { await s.parar(); falso.fechar(); }
 });

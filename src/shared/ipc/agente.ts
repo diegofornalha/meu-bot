@@ -81,9 +81,10 @@ export interface ContaDoRodizio { n: number; rotulo: string; estado: ContaClaude
 /**
  * As regras do rodízio do Claude Code Compartilhado para este usuário, como a máquina as conta: ela aceita contas de
  * usuários (`aceitaContas`), ele precisa ter uma (`exige`), está em dia (`emDia`), quantas dele estão lá (`suas`) e,
- * em cortesia, até quando ela vai (`cortesiaAte`, ISO). Quem não é exigido está sempre em dia.
+ * em cortesia, até quando ela vai (`cortesiaAte`, ISO). Quem não é exigido está sempre em dia. `confere`: a máquina
+ * deixa este usuário (o super admin) mandar reler o uso de todas as contas; ausente nos demais e em máquina de antes.
  */
-export interface RegrasDoRodizio { aceitaContas: boolean; exige: boolean; emDia: boolean; suas: number; cortesiaAte: string | null }
+export interface RegrasDoRodizio { aceitaContas: boolean; exige: boolean; emDia: boolean; suas: number; cortesiaAte: string | null; confere?: boolean }
 /**
  * O resultado de pôr uma conta no rodízio (`contasClaudeCompartilhar`). Aceita: o número que ela ganhou e, se ela não
  * saiu da lista desta máquina, o `aviso`. Recusada: o motivo da máquina, e `descartada` quando o login feito só para
@@ -98,6 +99,14 @@ export type EntregaDeConta =
  */
 export type RetiradaDoRodizio =
   | { ok: true; n: number; contas: ContasClaudeView | null }
+  | { ok: false; codigo: string; mensagem: string; contas: ContasClaudeView | null };
+/**
+ * O resultado de o super admin mandar conferir todas as contas (`contasClaudeConferirTudo`): quantas tiveram o uso
+ * relido agora e quantas não responderam (essas ficam como estavam). Recusada: o motivo da máquina (não é super admin,
+ * acabou de conferir, máquina de antes). `contas` é a lista relida, com os percentuais novos.
+ */
+export type ConferenciaDoRodizio =
+  | { ok: true; conferidas: number; falhas: number; contas: ContasClaudeView | null }
   | { ok: false; codigo: string; mensagem: string; contas: ContasClaudeView | null };
 /** Uma conta do Claude Code na máquina (contas-claude.js no backend). `padrao` = o login normal de ~/.claude. */
 export interface ContaClaude {

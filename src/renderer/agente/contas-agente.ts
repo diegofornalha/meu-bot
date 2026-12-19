@@ -1,10 +1,10 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { type AcaoDaConta, type CartaoDeConta, type MedidaDeUso, type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, cartoesDeConta, chaveDoCartao, lerOcultas, separarOcultas, contagemDasContas, explicacoesDoRodizio, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, eventoTexto, faltaAContaPropria, rodizioParaQuem, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada } from "../lib/contas-claude.js";
+import { type AcaoDaConta, type CartaoDeConta, type MedidaDeUso, type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, cartoesDeConta, chaveDoCartao, lerOcultas, separarOcultas, contagemDasContas, explicacoesDoRodizio, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, eventoTexto, faltaAContaPropria, rodizioParaQuem, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaConferencia, textoDaEntrega, textoDaRetirada } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { botaoComIcone, cartaoRecolhido, faixaDeAviso, faixaDoResultado, secao, selo } from "../admin/pecas.js";
-import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../lib/pagina-unica.js";
+import { confereContasDoRodizio, contaDoClaudeTravada, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../lib/pagina-unica.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { hostLabel } from "../lib/probe-text.js";
@@ -205,7 +205,10 @@ export async function refreshClaudeLine(): Promise<void> {
 /** A vista atual, para o guia (tutorial das contas) saber quantas extras estão logadas e se já houve troca. */
 export const contasClaudeView = (): ContasClaudeView | null => contasClaude;
 /** O recado do cartão das contas, com o tom: o que deu certo sai em verde, o erro em vermelho (classeDoRecado). */
-let contasMsg: { text: string; tom: TomDoRecado } | null = null;
+/** O recado da última ação. `noTopo`: sai logo abaixo do título, junto do botão que o causou ("Conferir tudo"), e não no fim da lista. */
+let contasMsg: { text: string; tom: TomDoRecado; noTopo?: true } | null = null;
+/** O "Conferir tudo" está rodando: o botão diz isso enquanto a máquina lê as contas. */
+let conferindo = false;
 let contasOcupado = false;
 /** O botão de adicionar está no meio do caminho dele (soltando um login pendente, criando a conta, no login dela, entregando). */
 let adicionando = false;
@@ -294,6 +297,22 @@ async function tirarDoRodizio(n: number): Promise<void> {
     contasMsg = { text: t.text, tom: t.ok ? "ok" : "bad" };
   } catch (err) { contasMsg = { text: `✗ ${ipcErrorText(err)}`, tom: "bad" }; }
   finally { contasOcupado = false; paintClaudeLine(); ctx.paintGuide(); void refreshClaudeLine(); }
+}
+/**
+ * Super admin: "Conferir tudo". A máquina relê agora o uso (sessão e semana) de todas as contas e a lista volta com os
+ * números novos. Quem decide se ele pode é a máquina; conta que não respondeu fica como estava.
+ */
+async function conferirTudo(): Promise<void> {
+  if (contasOcupado) return;
+  // O recado fica no topo, ao lado do botão: no fim da lista, com dez contas no meio, a pessoa não o veria.
+  contasOcupado = true; conferindo = true; contasMsg = { text: "A máquina está lendo o uso de cada conta; leva alguns segundos.", tom: "andamento", noTopo: true }; ctx.paintGuide();
+  try {
+    const r = await window.meuBot.contasClaudeConferirTudo();
+    if (r.contas !== null) contasClaude = r.contas;
+    const t = textoDaConferencia(r);
+    contasMsg = { text: t.text, tom: t.ok ? "ok" : "bad", noTopo: true };
+  } catch (err) { contasMsg = { text: `✗ ${ipcErrorText(err)}`, tom: "bad", noTopo: true }; }
+  finally { contasOcupado = false; conferindo = false; paintClaudeLine(); ctx.paintGuide(); void refreshClaudeLine(); }
 }
 /** "Adicionar a minha conta ao rodízio": cria a conta isolada (ou retoma a que ficou sem login), abre o login e, logada, entrega. */
 async function adicionarAoRodizio(): Promise<void> {
@@ -486,14 +505,27 @@ export function renderContasClaude(box: HTMLElement): void {
   const superAdmin = papelDaConta() === "super";
   // No Compartilhado, a lista inteira é só do super admin; o participante vê só as contas que ele pôs. O "Remover" do
   // rodízio pede as duas coisas: o papel na conta e a marca da máquina em cada conta.
-  const tela = cartoesDeConta(v, { superAdmin, tiraDoRodizio: tiraContaDoRodizio(papelDaConta()), travada });
+  const tela = cartoesDeConta(v, { superAdmin, tiraDoRodizio: tiraContaDoRodizio(papelDaConta()), travada, confere: confereContasDoRodizio(papelDaConta()) });
   titulo.append(el("p", "", compartilhado
     ? "As contas são de todos: cada participante entra com a dele, e qualquer uma responde por qualquer um."
     : v.contas.some((c) => c.global === true)
     ? "As do admin respondem primeiro; as suas entram quando elas chegam ao limite."
     : "Valem para as conversas do app, para o agente do WhatsApp e para o Terminal desta máquina."));
   const numeros = contagemDasContas(tela);
-  if (numeros.length > 0) { const chips = el("div", "adm-selos contas-numeros"); for (const n of numeros) chips.append(selo(n)); topo.append(chips); }
+  // Ao lado do título: a contagem e, para o super admin (com a marca da máquina), o "Conferir tudo".
+  const lado = el("div", "contas-lado");
+  if (numeros.length > 0) { const chips = el("div", "adm-selos contas-numeros"); for (const n of numeros) chips.append(selo(n)); lado.append(chips); }
+  if (tela.confereTudo) {
+    const conf = botaoComIcone("rotate-cw", conferindo ? "Conferindo…" : "Conferir tudo", "btn btn-ghost btn-small contas-conferir");
+    conf.title = "Relê agora o uso (sessão e semana) de todas as contas. Sem isto, o de uma conta só muda quando ela responde a alguém";
+    conf.disabled = contasOcupado;
+    conf.addEventListener("click", () => { void conferirTudo(); });
+    lado.append(conf);
+  }
+  if (lado.childElementCount > 0) topo.append(lado);
+  // O recado da ação: o que deu certo e o erro em faixa; o que ainda está em andamento, numa linha sem cor.
+  const recado = (m: NonNullable<typeof contasMsg>): HTMLElement => (m.tom === "andamento" ? el("p", classeDoRecado(m.tom), m.text) : faixaDoResultado({ text: m.text, bad: m.tom === "bad" }));
+  if (contasMsg !== null && contasMsg.noTopo === true) box.append(recado(contasMsg));
   // A situação da pessoa no rodízio: o que pede ação vai em faixa; cortesia e convite, numa linha. "N contas suas estão
   // no rodízio" (tom ok) não se repete aqui: o passo concluído, a contagem e o selo «sua» já dizem.
   const situacao = situacaoNoRodizio(regras);
@@ -522,8 +554,7 @@ export function renderContasClaude(box: HTMLElement): void {
   add.addEventListener("click", () => { if (compartilhado) { avisoDoRodizio = { conta: null }; contasMsg = null; ctx.paintGuide(); } else void adicionarContaClaude(); });
   box.append(add);
   if (!add.hidden && botaoAdd.dica !== null) box.append(el("p", "hint", botaoAdd.dica));
-  // O recado da ação: o que deu certo e o erro em faixa; o que ainda está em andamento, numa linha sem cor.
-  if (contasMsg !== null) box.append(contasMsg.tom === "andamento" ? el("p", classeDoRecado(contasMsg.tom), contasMsg.text) : faixaDoResultado({ text: contasMsg.text, bad: contasMsg.tom === "bad" }));
+  if (contasMsg !== null && contasMsg.noTopo !== true) box.append(recado(contasMsg));
   if (ocultas.length > 0) box.append(areaDasOcultas(ocultas));
   // O que se mexe pouco fica recolhido: os limiares de troca (no Compartilhado, só do super admin) e as trocas feitas
   // fora do app (porteiro do claude): a pessoa vê que o WhatsApp ou o Terminal mudaram de conta e por quê.
