@@ -74,6 +74,8 @@
   Semanal: 37% · 5d0h | há 12 min`. Cores: modelo amarelo, Ctx/Sessão ciano, conta verde, Semanal
   magenta. Conta e limites só aparecem em perfis do Claude (`ehPerfilClaude`), não num provedor `openai`. Puro em
   `lib/status-line.ts` (`buildSegments`, `timeUntil`, `fmtK`, `thresholdToWarn`), testado.
+  Desde 18 dez 2026 a janela não desenha mais os `|`: o modo vai numa pílula e os limites em barras (ver
+  "Janela de conversa" em [app.md](app.md)); o texto de cada segmento continua o mesmo, com "agora" no lugar de "now".
 - Dados: `GET /v1/meu-bot/status` nos dois backends (`account-status.js`, cópia idêntica) lê
   `~/.cache/claude-statusline/{profile,ratelimits}.json`, que o statusline.sh do Claude Code interativo
   mantém na máquina; `updated` vira "há N min". No backend do meu-bot o mesmo endpoint traz `providers`, a corrente

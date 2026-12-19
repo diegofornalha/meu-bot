@@ -71,7 +71,7 @@ function pintarLinhaAtiva(): void {
 
 /**
  * O body sabe quando o que está na frente é uma página e não uma conversa (`pagina-na-frente`). É por essa classe que
- * o style.css esconde a faixa "⌃ Escrever" da barra de escrever recolhida: sem conversa na frente a caixa fica
+ * o style.css esconde a seta "⌃ Escrever" da barra de escrever recolhida: sem conversa na frente a caixa fica
  * desligada, então numa página (Usuários, Suporte, Auditoria…) a faixa só oferecia trazer de volta o que não dá para usar.
  */
 function pintarFrente(): void { document.body.classList.toggle("pagina-na-frente", pageActive !== null); }

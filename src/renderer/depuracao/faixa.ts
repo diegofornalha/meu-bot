@@ -1,5 +1,5 @@
 /**
- * Faixa de depuração no topo da janela (31 out): esquerda o build (versão · branch · commit), centro a última ação que
+ * Faixa de depuração, a barra de status no rodapé da janela (31 out): esquerda o build (versão · branch · commit), centro a última ação que
  * chegou de fora (fase 2 traz o fluxo inteiro), direita a saúde: batimento do main, túnel e reversos. Ligada no
  * staging; nas outras variantes pela paleta ou `--depuracao`. Molde: app/rede.ts (faixa OFFLINE).
  */
@@ -80,5 +80,5 @@ export function ligarFaixaDepuracao(): void {
 export async function alternarDepuracao(): Promise<void> {
   const ligar = !ligada;
   aplicarEstado(await window.meuBot.depuracaoLigar(ligar));
-  ctx.showTextToast(ligar ? "Modo de depuração ligado" : "Modo de depuração desligado", ligar ? "A faixa no topo mostra o build, o batimento do processo principal, o túnel e o que chega de fora." : "A faixa some; o selo ao lado do PRO liga de novo.");
+  ctx.showTextToast(ligar ? "Modo de depuração ligado" : "Modo de depuração desligado", ligar ? "A faixa no rodapé mostra o build, o batimento do processo principal, o túnel e o que chega de fora." : "A faixa some; o selo ao lado do PRO liga de novo.");
 }

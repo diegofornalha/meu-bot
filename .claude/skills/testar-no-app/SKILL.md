@@ -62,7 +62,7 @@ O app caiu ou há erro novo no log: pare e mostre o trecho do log.
 ## 5. Testar na tela
 
 0. **Ligue o modo de depuração** (no staging já vem ligado): selo DEPURAÇÃO ao lado do PRO, item na paleta, ou a
-   ferramenta `depuracao` do app-mcp. A faixa no topo mostra o build que está rodando (confira se é o seu), o batimento
+   ferramenta `depuracao` do app-mcp. A faixa no rodapé da janela mostra o build que está rodando (confira se é o seu), o batimento
    do processo principal (vermelha = main preso: leia a última marca), o túnel e cada ação que chega pelos sockets.
    Antes de cada passo seu, anuncie com `nota` (app-mcp) ou `POST /nota` no `term.sock`: a pessoa acompanha de fora.
    Com o controle externo ligado (Configurações › Controle externo (MCP)), as mesmas ferramentas valem por HTTP:

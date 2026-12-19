@@ -3,15 +3,44 @@ import type { AccountStatus, StatusLineSegments } from "../../shared/ipc";
 import { tam } from "./espaco.js";
 import { ehPerfilClaude } from "../../shared/modelos.js";
 
-export interface Segment { kind: "model" | "ctx" | "turn" | "account" | "session" | "weekly" | "age" | "espaco"; text: string; title?: string; /** Cor de aviso (amarelo) ou de perigo (vermelho): o Espaço a partir de 80% e 95%. */ tone?: "warn" | "bad" }
+export interface Segment {
+  kind: "model" | "ctx" | "turn" | "account" | "session" | "weekly" | "age" | "espaco";
+  /** O segmento inteiro numa frase ("Sessão: 79% · 1h35m"): a prévia de Tutoriais, os testes e o leitor de tela. */
+  text: string;
+  title?: string;
+  /** Cor de aviso (amarelo) ou de perigo (vermelho): o Espaço a partir de 80% e 95%. */
+  tone?: "warn" | "bad";
+  /** As partes de um segmento com percentual, para a janela desenhar rótulo, barra, número e o resto em separado. */
+  rotulo?: string;
+  pct?: number;
+  resto?: string;
+  /** A barra muda de cor perto do limite (`nivelDoPct`). Não é o `tone`: a vista simples só mostra a linha com `tone`. */
+  nivel?: "warn" | "bad";
+}
+
+/** A cor da barra de um limite: âmbar a partir de 80%, vermelha a partir de 95%. */
+export const nivelDoPct = (pct: number): "warn" | "bad" | undefined => (pct >= 95 ? "bad" : pct >= 80 ? "warn" : undefined);
+
+/**
+ * A linha de uso é uma linha só e tem a largura da conversa, que muda com a janela e com a lista aberta: em vez de
+ * adivinhar pela largura da janela, a tela mede. Cada degrau de aperto tira peças menos importantes (o CSS diz quais,
+ * `.ctx-line.aperto-N`); devolve o primeiro degrau em que a linha deixa de transbordar, ou o último.
+ */
+export const APERTO_MAX = 6;
+export function apertoQueCabe(transborda: (aperto: number) => boolean, max: number = APERTO_MAX): number {
+  let n = 0;
+  while (n < max && transborda(n)) n += 1;
+  return n;
+}
 
 /** 1234 → "1.2k", 2500000 → "2.5M" (igual ao fmt do statusline.sh). */
 export const fmtK = (n: number): string => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
 
-/** Tempo até um epoch (s): "now", "35min", "1h35m", "4d23h". */
+/** Tempo até um epoch (s): "agora", "35min", "1h35m", "4d23h". */
+export const AGORA = "agora";
 export function timeUntil(resetEpochSec: number, nowMs = Date.now()): string {
   const mins = Math.floor((resetEpochSec * 1000 - nowMs) / 60_000);
-  if (mins <= 0) return "now";
+  if (mins <= 0) return AGORA;
   if (mins >= 1440) return `${Math.floor(mins / 1440)}d${Math.floor((mins % 1440) / 60)}h`;
   if (mins >= 60) return `${Math.floor(mins / 60)}h${mins % 60}m`;
   return `${mins}min`;
@@ -75,7 +104,8 @@ export function buildSegments(input: StatusInput): Segment[] {
   const out: Segment[] = on("model") ? [{ kind: "model", text: real ?? input.model }] : [];
   if (on("ctx") && input.ctx !== null && input.ctx.budget > 0) {
     const pct = Math.min(999, Math.round((input.ctx.tokens / input.ctx.budget) * 100));
-    out.push({ kind: "ctx", text: `Ctx: ${pct}% · ${fmtK(input.ctx.tokens)}/${fmtK(input.ctx.budget)}`, title: "tokens estimados enviados ao backend / orçamento de contexto" });
+    const resto = `${fmtK(input.ctx.tokens)}/${fmtK(input.ctx.budget)}`;
+    out.push({ kind: "ctx", text: `Ctx: ${pct}% · ${resto}`, title: "tokens estimados enviados ao backend / orçamento de contexto", rotulo: "Ctx", pct, resto });
   }
   if (input.turn !== null && input.turn.ms > 0) {
     const tps = input.turn.completion > 0 ? ` · ${Math.round(input.turn.completion / (input.turn.ms / 1000))} t/s` : "";
@@ -86,14 +116,20 @@ export function buildSegments(input: StatusInput): Segment[] {
     // Global do admin: a conta não é da pessoa, então nada de e-mail; só qual conta do rodízio respondeu, se a máquina contou.
     if (on("account") && a.assento === "global") out.push({ kind: "account", text: a.contaDoGlobal != null ? `Claude Code Global · ${a.contaDoGlobal}` : "Claude Code Global", title: "As contas do Claude Code Global são do admin desta máquina e respondem em rodízio" });
     else if (on("account") && a.email !== null) out.push({ kind: "account", text: a.assento !== null ? `${a.email} (${a.assento})` : a.email });
-    if (on("session") && a.sessionPct !== null) out.push({ kind: "session", text: `Sessão: ${Math.round(a.sessionPct)}%${a.sessionResets !== null ? ` · ${timeUntil(a.sessionResets, now)}` : ""}`, title: "limite de 5 horas do Claude" });
-    if (on("weekly") && a.weeklyPct !== null) out.push({ kind: "weekly", text: `Semanal: ${Math.round(a.weeklyPct)}%${a.weeklyResets !== null ? ` · ${timeUntil(a.weeklyResets, now)}` : ""}`, title: "limite de 7 dias do Claude" });
+    const limite = (kind: "session" | "weekly", rotulo: string, valor: number, resets: number | null, title: string): Segment => {
+      const pct = Math.round(valor);
+      const resto = resets !== null ? timeUntil(resets, now) : undefined;
+      const nivel = nivelDoPct(pct);
+      return { kind, text: `${rotulo}: ${pct}%${resto !== undefined ? ` · ${resto}` : ""}`, title, rotulo, pct, ...(resto !== undefined ? { resto } : {}), ...(nivel !== undefined ? { nivel } : {}) };
+    };
+    if (on("session") && a.sessionPct !== null) out.push(limite("session", "Sessão", a.sessionPct, a.sessionResets, "limite de 5 horas do Claude"));
+    if (on("weekly") && a.weeklyPct !== null) out.push(limite("weekly", "Semanal", a.weeklyPct, a.weeklyResets, "limite de 7 dias do Claude"));
     const age = ageText(a.updated, now);
     if (age !== "" && (a.sessionPct !== null || a.weeklyPct !== null)) out.push({ kind: "age", text: age, title: "idade do cache do statusline.sh na máquina" });
   }
   // Espaço da conta na máquina (cota de disco), de qualquer modelo: é da máquina, não do Claude.
   const c = input.account?.cota ?? null;
-  if (on("espaco") && c !== null) out.push({ kind: "espaco", text: `Espaço: ${c.pct}%`, title: `espaço da sua conta na máquina: ${tam(c.usadoKb)} de ${tam(c.limiteKb)} (Configurações › Espaço)`, ...(c.pct >= 95 ? { tone: "bad" as const } : c.pct >= 80 ? { tone: "warn" as const } : {}) });
+  if (on("espaco") && c !== null) out.push({ kind: "espaco", text: `Espaço: ${c.pct}%`, rotulo: "Espaço", pct: c.pct, title: `espaço da sua conta na máquina: ${tam(c.usadoKb)} de ${tam(c.limiteKb)} (Configurações › Espaço)`, ...(c.pct >= 95 ? { tone: "bad" as const } : c.pct >= 80 ? { tone: "warn" as const } : {}) });
   return out;
 }
 

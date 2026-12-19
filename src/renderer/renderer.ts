@@ -1,6 +1,6 @@
 import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, SuporteNaConversa, TabMenuAction, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
-import { byId as $, el } from "./lib/dom.js";
+import { byId as $, el, rotular } from "./lib/dom.js";
 import { icone, pintarIcones } from "./lib/icones.js";
 import { CLASSE_DUO_FECHADO, CLASSE_LISTA_NA_TELA, listaNaTelaDoDuo, mediaDuoFechado } from "./lib/dobra.js";
 import { deviceLine, licenseSummary } from "./lib/admin-view.js";
@@ -32,7 +32,7 @@ import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
-import { SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, placeholderDaCaixa, resumoAgente, textoNovaConversa } from "./lib/casca.js";
+import { SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, placeholderDaCaixa, resumoAgente, textoNovaConversa } from "./lib/casca.js";
 import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
@@ -54,7 +54,7 @@ import { clampSplitRatio, maxColunas, minDireita, parseSplitPref, splitAdd, spli
 import { recorteOculto, recorteTitulo, recortesPara, parseRecortesPref, type Recorte, type RecortesPref } from "./lib/recortes.js";
 import { favLabel, favOf, favTitleFor } from "./lib/favoritos.js";
 import { rankPalette, type PaletteItem } from "./lib/palette-rank.js";
-import { ESPACO_THRESHOLDS, buildSegments, previewLine, SL_TEST_COMMAND, thresholdToWarn, timeUntil } from "./lib/status-line.js";
+import { AGORA, APERTO_MAX, ESPACO_THRESHOLDS, apertoQueCabe, buildSegments, previewLine, SL_TEST_COMMAND, thresholdToWarn, timeUntil, type Segment } from "./lib/status-line.js";
 import { advanceOnboard, FINAL_MESSAGE, SKIPPED_MESSAGE, TOUR_INVITE, initialOnboardState, pickFeedback, welcomeMessage, type Feedback, type OnboardEvent, type OnboardState } from "./lib/onboarding.js";
 import { firstReplyOnHost, FALLBACK_TUTORIAL, clAuth, enterClaude, ligarContasAgente, logoutClaude, navHostsIn, offerClaudeLogin, offerContaExigida, offerSkillFromTurn, refreshClaudeLine, refreshContasClaude, renderContasClaude, contasClaudeView } from "./agente/contas-agente.js";
 import { ctx, ehRemoto } from "./app/ctx.js";
@@ -421,7 +421,7 @@ const modeIcon = $<HTMLSpanElement>("mode-icon");
 const modeMenu = $<HTMLDivElement>("mode-menu");
 const modeList = $<HTMLUListElement>("mode-list");
 const topbarMini = $<HTMLElement>("topbar-mini");
-const composerMini = $<HTMLElement>("composer-mini");
+const composerToggle = $<HTMLButtonElement>("composer-toggle");
 const miniText = $<HTMLSpanElement>("mini-text");
 const topbarHost = $<HTMLSpanElement>("topbar-host");
 const atalhosHost = $<HTMLSpanElement>("atalhos-host");
@@ -525,11 +525,10 @@ function syncComposer(): void {
   const phase = tab === null ? "idle" : (sendPhase.get(tab.id) ?? (busy ? "streaming" : "idle"));
   sendBtn.disabled = tab === null;
   if (autoSend !== null && phase === "idle") return; // contagem "Enviando em 3…" no botão; sai com cancelAutoSend
-  sendBtn.textContent = phase === "streaming" ? "Parar" : "Enviar";
+  rotular(sendBtn, phase === "streaming" ? "Parar" : "Enviar");
   sendBtn.classList.toggle("btn-bad", phase === "streaming");
   sendBtn.classList.toggle("is-sending", phase === "sending");
   sendBtn.classList.toggle("is-done", phase === "done");
-  sendBtn.classList.toggle("shine", tab !== null && phase === "idle" && inputEl.value.trim().length >= 2);
   modelSelect.disabled = tab === null;
   syncModelos();
   keyPill.textContent = tab === null ? "modo" : `modo · ${tab.model}`;
@@ -551,7 +550,38 @@ let account: AccountStatus | null = null;
 /** Último limiar de sessão já avisado nesta janela (80, 90 ou 95); zera quando a sessão renova. */
 let warnedThreshold = 0;
 
-/** Status line no rodapé da conversa, no modelo do statusline.sh da box: modelo | Ctx | conta | Sessão | Semanal. */
+/**
+ * Um segmento da linha de uso. O modo vai numa pílula tingida da cor dele; o que tem percentual (contexto, sessão,
+ * semanal, espaço) sai em partes: rótulo, barra (só os dois limites do Claude), número em negrito e o resto.
+ */
+function noDoSegmento(s: Segment, modo: string): HTMLElement {
+  const span = el("span", `seg seg-${s.kind}${s.tone !== undefined ? ` seg-${s.tone}` : ""}${s.nivel !== undefined ? ` nivel-${s.nivel}` : ""}`);
+  if (s.title !== undefined) span.title = s.title;
+  if (s.kind === "model") span.style.setProperty("--hue", String(matizDoModelo(modo)));
+  if (s.rotulo === undefined || s.pct === undefined) { span.textContent = s.text; if (s.kind === "account" && s.title === undefined) span.title = s.text; return span; }
+  span.append(el("span", "seg-rot", s.rotulo));
+  if (s.kind === "session" || s.kind === "weekly") {
+    const barra = el("span", "seg-barra"); barra.setAttribute("aria-hidden", "true");
+    if (s.pct > 0) { const cheio = el("i"); cheio.style.width = `${Math.min(100, s.pct)}%`; barra.append(cheio); }
+    span.append(barra);
+  }
+  span.append(el("b", "seg-pct", `${s.pct}%`));
+  if (s.resto !== undefined) span.append(el("span", "seg-resto", s.resto));
+  return span;
+}
+
+/**
+ * A linha de uso nunca quebra nem corta um segmento no meio: se não cabe, sobe um degrau de aperto de cada vez (turno e
+ * detalhe do contexto, conta, idade e prazos, contexto, barras) até caber. Medido na linha, não na janela: com a lista
+ * aberta ao lado a conversa é mais estreita que a janela.
+ */
+function apertarLinhaDeUso(): void {
+  const aplica = (n: number): void => { for (let i = 1; i <= APERTO_MAX; i += 1) ctxLine.classList.toggle(`aperto-${i}`, i <= n); };
+  aplica(apertoQueCabe((n) => { aplica(n); return ctxLine.scrollWidth > ctxLine.clientWidth; }));
+}
+new ResizeObserver(() => apertarLinhaDeUso()).observe(ctxLine);
+
+/** Linha de uso acima da caixa de escrever, com os segmentos do statusline.sh da box: modo, Ctx, conta, Sessão, Semanal. */
 function paintContext(tab: Tab | null): void {
   // Zoom da janela fora de 100%: um segmento no fim (clique volta ao tamanho real), como a entrada de status do Cursor.
   const zoomSeg = (): HTMLElement => {
@@ -565,18 +595,16 @@ function paintContext(tab: Tab | null): void {
   if (!aberturaPronta) tab = null;
   if (tab === null) {
     if (zoomLevel === 0) { ctxLine.hidden = true; return; }
-    ctxLine.hidden = false; ctxLine.replaceChildren(zoomSeg()); ctxLine.title = ""; return;
+    ctxLine.hidden = false; ctxLine.replaceChildren(zoomSeg()); ctxLine.title = ""; apertarLinhaDeUso(); return;
   }
   const ctx = tab.context !== null && tab.context.tokens !== undefined && tab.context.budget !== undefined ? { tokens: tab.context.tokens, budget: tab.context.budget } : null;
   const segs = buildSegments({ model: tab.model, ctx, turn: tab.lastTurn, account, segments: statusLineSegs ?? account?.segments ?? null });
   ctxLine.hidden = false;
-  const nodes = segs.flatMap((s, i) => {
-    const span = el("span", `seg seg-${s.kind}${s.tone !== undefined ? ` seg-${s.tone}` : ""}`, s.text);
-    if (s.title !== undefined) span.title = s.title;
-    return i === 0 ? [span] : [el("span", "seg-sep", "|"), span];
-  });
-  if (zoomLevel !== 0) nodes.push(...(nodes.length > 0 ? [el("span", "seg-sep", "|")] : []), zoomSeg());
+  const modo = tab.model;
+  const nodes = segs.map((s) => noDoSegmento(s, modo));
+  if (zoomLevel !== 0) nodes.push(zoomSeg());
   ctxLine.replaceChildren(...nodes);
+  apertarLinhaDeUso();
   if (tab.context !== null && tab.context.total > 0) ctxLine.title = describeContext(tab.context);
 }
 
@@ -589,7 +617,8 @@ function checkSessionThreshold(): void {
   warnedThreshold = t;
   const tab = active();
   if (tab === null) return;
-  const renew = account.sessionResets !== null ? ` Renova em ${timeUntil(account.sessionResets)}.` : "";
+  const falta = account.sessionResets !== null ? timeUntil(account.sessionResets) : null;
+  const renew = falta === null ? "" : falta === AGORA ? " Renova agora." : ` Renova em ${falta}.`;
   addNotice(tab, `⚠ Sessão do Claude em ${Math.round(pct ?? 0)}% do limite de 5 h.${renew}`, "warn");
 }
 
@@ -1037,7 +1066,7 @@ function paintAtalhosAviso(): void {
  * faz o mesmo, por hábito antigo.
  *
  * Cada peça continua tendo o controle dela no clique, para quem quer granularidade: o ☰ para a lista, o botão
- * Atalhos para o grupo e a alça ⌄ para a barra de escrever.
+ * Atalhos para o grupo e a seta ⌄ (no fim da linha de uso) para a barra de escrever.
  */
 /**
  * Windows (caps.botoesNaBarra): os botões da janela são nativos e ficam por cima da faixa do topo (a barra, ou a
@@ -1066,13 +1095,16 @@ function setInterfaceRecolhida(recolhida: boolean): void {
   setComposerHidden(recolhida);
 }
 /**
- * Barra de escrever recolhida: vira a faixa fina "⌃ Escrever" (como a topbar-mini). Volta pelo clique, pelo Cmd+B
- * ou simplesmente começando a digitar fora de um campo: a tecla já cai na caixa. A escolha fica no localStorage.
+ * Barra de escrever recolhida: some o cartão e a seta do fim da linha de uso vira para cima, com o nome "Escrever".
+ * Volta pelo clique nela, pelo Cmd+B ou simplesmente começando a digitar fora de um campo: a tecla já cai na caixa.
+ * A escolha fica no localStorage.
  */
 const composerHidden = (): boolean => document.body.classList.contains("composer-hidden");
 function setComposerHidden(hidden: boolean, opts: { focar?: boolean } = {}): void {
   document.body.classList.toggle("composer-hidden", hidden);
-  composerMini.hidden = !hidden;
+  composerToggle.title = hidden ? "Mostrar a barra de escrever" : "Recolher a barra de escrever";
+  composerToggle.setAttribute("aria-label", composerToggle.title);
+  composerToggle.setAttribute("aria-expanded", String(!hidden));
   try { localStorage.setItem("composerShown", hidden ? "0" : "1"); } catch { /* opcional */ }
   if (!hidden && opts.focar === true) inputEl.focus();
 }
@@ -1182,15 +1214,11 @@ function paintMini(): void {
 function paintModeButton(): void {
   const cur = modelSelect.selectedOptions[0];
   const text = cur?.textContent?.replace(SEM_MODO_RE, "") ?? modelSelect.value;
-  // O botão é só o mascote na cor do modo (o mesmo ícone e a mesma cor do toast de troca).
-  const tpl = $<HTMLTemplateElement>("intro-mascot-tpl");
-  const icon = (tpl.content.firstElementChild as SVGSVGElement).cloneNode(true) as SVGSVGElement;
-  icon.removeAttribute("class");
-  modeIcon.replaceChildren(icon);
-  // A cor do modo vive no anel do botão; o mascote fica na cor do texto, para contrastar no escuro.
-  modeBtn.style.setProperty("--hue", String(matizDoModelo(modelSelect.value)));
+  // O botão é só o ícone do modo, na cor do texto (o mesmo do menu e do aviso de troca). A cor do modo fica na pílula
+  // da aba e da linha de uso.
+  modeIcon.replaceChildren(icone(iconeDoModo(modelSelect.value)));
   modeBtn.title = `Como o seu bot trabalha nesta conversa: ${text}`;
-  modeBtn.setAttribute("aria-label", modeBtn.title); // o botão é só o mascote: sem isto o leitor de tela diz "botão"
+  modeBtn.setAttribute("aria-label", modeBtn.title); // o botão é só o ícone: sem isto o leitor de tela diz "botão"
   modeBtn.disabled = modelSelect.disabled;
 }
 function paintModeMenu(): void {
@@ -1202,25 +1230,32 @@ function paintModeMenu(): void {
     const li = el("li", `mode-item${opt.disabled ? " off" : ""}${opt.value === modelSelect.value ? " current" : ""}`);
     li.setAttribute("role", "option");
     li.dataset["modo"] = opt.value;
-    li.append(el("span", "tick", opt.value === modelSelect.value ? "✓" : ""), el("span", "name", name ?? opt.value), el("span", "desc", rest.join(" · ")));
-    if (!opt.disabled) li.addEventListener("click", () => { modelSelect.value = opt.value; modelSelect.dispatchEvent(new Event("change")); modeMenu.hidden = true; paintModeButton(); });
+    // O ícone do modo (o do botão) e um ponto na cor dele (a da pílula da aba e da linha de uso), ao lado do nome.
+    const nome = el("span", "name");
+    const ponto = el("span", "ponto-modo"); ponto.style.setProperty("--hue", String(matizDoModelo(opt.value)));
+    nome.append(icone(iconeDoModo(opt.value), 14), document.createTextNode(name ?? opt.value), ponto);
+    li.append(el("span", "tick", opt.value === modelSelect.value ? "✓" : ""), nome, el("span", "desc", rest.join(" · ")));
+    if (!opt.disabled) li.addEventListener("click", () => { modelSelect.value = opt.value; modelSelect.dispatchEvent(new Event("change")); abrirMenuDeModos(false); paintModeButton(); });
     modeList.appendChild(li);
   }
 }
-modeBtn.addEventListener("click", (ev) => { ev.stopPropagation(); if (modeMenu.hidden) { paintModeMenu(); modeMenu.hidden = false; } else modeMenu.hidden = true; });
-document.addEventListener("click", (ev) => { if (!modeMenu.hidden && !(ev.target as HTMLElement).closest(".mode-wrap")) modeMenu.hidden = true; });
+function abrirMenuDeModos(abrir: boolean): void {
+  if (abrir) paintModeMenu();
+  modeMenu.hidden = !abrir;
+  modeBtn.setAttribute("aria-expanded", String(abrir));
+}
+modeBtn.addEventListener("click", (ev) => { ev.stopPropagation(); abrirMenuDeModos(modeMenu.hidden !== false); });
+document.addEventListener("click", (ev) => { if (!modeMenu.hidden && !(ev.target as HTMLElement).closest(".mode-wrap")) abrirMenuDeModos(false); });
 
 const modeToast = $<HTMLElement>("mode-toast");
 let modeToastTimer: ReturnType<typeof setTimeout> | null = null;
-/** Toast de modo (shot "telegram-copy-link-toast"): sobe acima da caixa com mola, o mascote-ícone nasce girando na cor do modo e pisca, e sai descendo 2 s depois. */
+/** Toast de modo (shot "telegram-copy-link-toast"): sobe acima da caixa com mola, com o ícone do modo e um ponto na cor dele, e sai descendo 2 s depois. */
 function showModeToast(model: string): void {
   const opt = [...modelSelect.options].find((o) => o.value === model);
   const label = (opt?.textContent ?? model).replace(SEM_MODO_RE, "");
   const [name, ...rest] = label.split(" · ");
-  const tpl = $<HTMLTemplateElement>("intro-mascot-tpl");
-  const icon = (tpl.content.firstElementChild as SVGSVGElement).cloneNode(true) as SVGSVGElement;
-  icon.removeAttribute("class"); icon.style.setProperty("--hue", String(matizDoModelo(model)));
-  modeToast.querySelector(".mt-icon")?.replaceChildren(icon);
+  const ponto = el("span", "ponto-modo"); ponto.style.setProperty("--hue", String(matizDoModelo(model)));
+  modeToast.querySelector(".mt-icon")?.replaceChildren(icone(iconeDoModo(model)), ponto);
   const nameEl = modeToast.querySelector(".mt-name"); if (nameEl !== null) nameEl.textContent = `modo ${name ?? model}`;
   const descEl = modeToast.querySelector(".mt-desc"); if (descEl !== null) descEl.textContent = rest.join(" · ");
   if (modeToastTimer !== null) clearTimeout(modeToastTimer);
@@ -1228,12 +1263,9 @@ function showModeToast(model: string): void {
   modeToast.classList.add("in");
   modeToastTimer = setTimeout(() => { modeToast.classList.remove("in"); modeToastTimer = setTimeout(() => { modeToast.hidden = true; modeToastTimer = null; }, 240); }, 2000);
 }
-/** O mesmo toast com um texto qualquer (zoom da janela): mascote na cor neutra, nome e descrição. */
+/** O mesmo toast com um texto qualquer (zoom da janela, modo de depuração): ícone de informação, nome e descrição. */
 function showTextToast(name: string, desc: string): void {
-  const tpl = $<HTMLTemplateElement>("intro-mascot-tpl");
-  const icon = (tpl.content.firstElementChild as SVGSVGElement).cloneNode(true) as SVGSVGElement;
-  icon.removeAttribute("class"); icon.style.setProperty("--hue", "200");
-  modeToast.querySelector(".mt-icon")?.replaceChildren(icon);
+  modeToast.querySelector(".mt-icon")?.replaceChildren(icone("info"));
   const nameEl = modeToast.querySelector(".mt-name"); if (nameEl !== null) nameEl.textContent = name;
   const descEl = modeToast.querySelector(".mt-desc"); if (descEl !== null) descEl.textContent = desc;
   if (modeToastTimer !== null) clearTimeout(modeToastTimer);
@@ -1357,9 +1389,9 @@ function buildPaletteItems(): PaletteItem[] {
   add({ id: "a:tutoriais", kind: "action", label: "Tutoriais: passo a passo do meu-bot", detail: ((c) => c.todo === 0 ? "tudo feito" : `${c.todo} para fazer`)(tutCounts()), keywords: ["tutorial", "tutoriais", "ajuda", "como"] }, () => openPage(tutoriaisPage));
   add({ id: "a:sidebar", kind: "action", label: "Mostrar ou ocultar lista de conversas", detail: "Cmd+B" }, () => toggleSidebar());
   add({ id: "a:topbar", kind: "action", label: "Recolher ou mostrar tudo (barra, atalhos, lista e barra de escrever)", detail: "Cmd+B" }, () => setInterfaceRecolhida(!interfaceRecolhida()));
-  add({ id: "a:depuracao", kind: "action", label: faixaLigada() ? "Modo de depuração: desligar" : "Modo de depuração: ligar", detail: "faixa no topo com build, batimento do processo principal, túnel e o que chega de fora", keywords: ["debug", "depuração", "depuracao", "faixa", "log"] }, () => { void alternarDepuracao(); });
+  add({ id: "a:depuracao", kind: "action", label: faixaLigada() ? "Modo de depuração: desligar" : "Modo de depuração: ligar", detail: "faixa no rodapé com build, batimento do processo principal, túnel e o que chega de fora", keywords: ["debug", "depuração", "depuracao", "faixa", "log"] }, () => { void alternarDepuracao(); });
   add({ id: "a:instagramavel", kind: "action", label: instagramavelLigado() ? "Modo instagramável: desligar" : "Modo instagramável: ligar", detail: "com a depuração ligada, marca na página os elementos que o agente leu, com o número de cada um", keywords: ["instagram", "instagramável", "instagramavel", "cursores", "show", "video"] }, () => { void alternarInstagramavel(); });
-  add({ id: "a:composer", kind: "action", label: "Mostrar ou ocultar barra de escrever", detail: "alça ⌄ na barra", keywords: ["escrever", "caixa", "composer", "barra de baixo", "recolher"] }, () => setComposerHidden(!composerHidden(), { focar: true }));
+  add({ id: "a:composer", kind: "action", label: "Mostrar ou ocultar barra de escrever", detail: "seta ⌄ no fim da linha de uso", keywords: ["escrever", "caixa", "composer", "barra de baixo", "recolher"] }, () => setComposerHidden(!composerHidden(), { focar: true }));
   add({ id: "a:zoom-in", kind: "action", label: "Aumentar zoom da janela", detail: "Cmd+= (fora da página do Navegador)", keywords: ["zoom", "ampliar", "maior", "aumentar", "fonte"] }, () => zoomWindow({ action: "step", delta: 1 }));
   add({ id: "a:zoom-out", kind: "action", label: "Diminuir zoom da janela", detail: "Cmd+-", keywords: ["zoom", "reduzir", "menor", "diminuir", "fonte"] }, () => zoomWindow({ action: "step", delta: -1 }));
   add({ id: "a:zoom-reset", kind: "action", label: "Restaurar zoom da janela (100%)", detail: "Cmd+0", keywords: ["zoom", "restaurar", "100", "tamanho real"] }, () => zoomWindow({ action: "reset" }));
@@ -1859,8 +1891,7 @@ panelsEl.addEventListener("click", (ev) => {
 });
 
 sidebarBtn.addEventListener("click", () => toggleSidebar());
-$<HTMLButtonElement>("composer-toggle").addEventListener("click", () => setComposerHidden(true));
-$<HTMLButtonElement>("composer-show").addEventListener("click", () => setComposerHidden(false, { focar: true }));
+composerToggle.addEventListener("click", () => { if (composerHidden()) setComposerHidden(false, { focar: true }); else setComposerHidden(true); });
 sidebarSearch.addEventListener("input", () => renderSidebar());
 sidebarArchived.addEventListener("change", () => renderSidebar());
 // Os assuntos das Configurações: um aberto por vez, escolhido na navegação (configuracoes/configuracoes.ts).
@@ -1962,7 +1993,7 @@ sendBtn.addEventListener("click", () => {
   cancelAutoSend();
   void sendMessage();
 });
-inputEl.addEventListener("input", () => { cancelAutoSend(); const t = active(); sendBtn.classList.toggle("shine", t !== null && !t.busy && (sendPhase.get(t.id) ?? "idle") === "idle" && inputEl.value.trim().length >= 2); });
+inputEl.addEventListener("input", () => cancelAutoSend());
 // Arrastar um arquivo ou pasta do Finder para a caixa escreve o endereço dele no texto, como no terminal.
 ligarSoltarCaminho(inputEl, (f) => window.meuBot.caminhoDoArquivo(f));
 inputEl.addEventListener("keydown", (ev) => {
@@ -2018,25 +2049,13 @@ document.addEventListener("keydown", (ev) => {
   if (mod && ev.key === "w" && pageActive !== null) { ev.preventDefault(); closePage(pageActive); return; }
   if (mod && ev.key === "w" && activeId !== null) { ev.preventDefault(); void closeTab(activeId); }
 });
-/** Novo (shot "x-campaign grok-bot like button"): afunda e volta com mola; bolhas-mascote saltam em leque enquanto a aba nova aparece. */
-function burstNew(): void {
+/** Novo: o retorno do clique. O botão afunda e volta com mola, cheio do destaque por um instante, enquanto a aba nova aparece. */
+function pressNew(): void {
   if (prefersReducedMotion) return;
   newBtn.classList.remove("pressed"); void newBtn.offsetWidth; newBtn.classList.add("pressed");
   setTimeout(() => newBtn.classList.remove("pressed"), 500);
-  const tpl = $<HTMLTemplateElement>("intro-mascot-tpl");
-  const hues = [220, 145, 40, 330, 270];
-  for (let i = 0; i < 5; i++) {
-    const el = (tpl.content.firstElementChild as SVGSVGElement).cloneNode(true) as SVGSVGElement;
-    el.setAttribute("class", "burst-m");
-    const ang = ((-150 + i * 30 + (Math.random() - 0.5) * 14) * Math.PI) / 180; // leque para cima
-    const d = 34 + Math.random() * 22;
-    el.style.setProperty("--bx", `${Math.round(Math.cos(ang) * d)}px`); el.style.setProperty("--by", `${Math.round(Math.sin(ang) * d)}px`);
-    el.style.setProperty("--hue", String(hues[i])); el.style.setProperty("--d", `${i * 40}ms`);
-    newBtn.append(el);
-    setTimeout(() => el.remove(), 1000);
-  }
 }
-newBtn.addEventListener("click", () => { burstNew(); void newTab(); });
+newBtn.addEventListener("click", () => { pressNew(); void newTab(); });
 
 /** Abre as Configurações (botão ou Cmd+,): sempre com as seções recolhidas e a memória recém-lida. */
 /**

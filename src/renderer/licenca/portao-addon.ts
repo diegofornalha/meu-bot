@@ -31,7 +31,7 @@ export interface PortaoDoAddon {
   travado: () => boolean;
 }
 /** O que fica fora de alcance com o portão fechado: o corpo da janela e a barra de escrever (a de cima segue à mão). */
-const POR_BAIXO = [".body", "#ctx-line", ".composer", "#composer-mini"];
+const POR_BAIXO = [".body", ".ctx-row", ".composer"];
 
 export function ligarPortaoAddon(deps: DepsDoPortao): PortaoDoAddon {
   const tela = $<HTMLElement>("addon-portao");

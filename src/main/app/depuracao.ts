@@ -1,6 +1,6 @@
 /**
  * Modo de depuração (31 out): o main conta à janela o que está acontecendo, para quem depura de fora (o agente da
- * máquina pelos sockets, o Claude Code pelo app-mcp, os hooks) ver na faixa do topo em vez de ler o log.
+ * máquina pelos sockets, o Claude Code pelo app-mcp, os hooks) ver na faixa do rodapé em vez de ler o log.
  * - `batimento`: tique de 1 s por broadcast. Uma chamada síncrona (safeStorage com o diálogo do Chaveiro na tela,
  *   spawn do ssh) prende o fio de JS do main e o tique para junto; a janela acusa "main sem responder há N s".
  * - `marcar`: a última coisa síncrona que o main anunciou antes de fazer; vai no tique (e num tique imediato), então

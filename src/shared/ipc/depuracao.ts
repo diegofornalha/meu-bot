@@ -1,5 +1,5 @@
 /**
- * Modo de depuração (31 out): uma faixa no topo da janela mostra o build, o batimento do processo principal, o
+ * Modo de depuração (31 out): uma faixa no rodapé da janela mostra o build, o batimento do processo principal, o
  * túnel e o que chega de fora (ações do agente nos sockets, do Claude Code, hooks). Ligado por padrão no staging;
  * nas outras variantes pela paleta ou `--depuracao`.
  */
