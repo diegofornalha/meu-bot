@@ -29,3 +29,10 @@ export function primeiroAssunto(visiveis: readonly string[], pedido: string | nu
   if (pedido !== null && visiveis.includes(pedido)) return pedido;
   return NAVEGACAO.find((i) => visiveis.includes(i.id))?.id ?? null;
 }
+
+/**
+ * No Duo fechado (uma coluna) as Configurações mostram a lista dos assuntos OU um assunto, com voltar. Ao abrir: quem
+ * chega pedindo um assunto que esta janela mostra (deep link) vai direto a ele; quem abre pelo botão, pelo atalho ou com
+ * um pedido que a janela não tem começa pela lista.
+ */
+export const listaNaTelaAoAbrir = (visiveis: readonly string[], pedido: string | null): boolean => pedido === null || !visiveis.includes(pedido);

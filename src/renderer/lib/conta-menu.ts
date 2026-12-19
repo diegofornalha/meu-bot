@@ -32,7 +32,7 @@ export function iniciaisDe(c: ContaView["conta"]): string {
 }
 const fotoOk = (v: ContaView): string | null => (v.foto !== null && v.foto.startsWith("data:image/") ? v.foto : null);
 /** A foto dentro do elemento; se não carregar (bloqueio, bytes ruins), fica a inicial do nome no lugar. */
-function porFoto(alvo: HTMLElement, v: ContaView, letras: (c: ContaView["conta"]) => string = inicialDe): void {
+export function porFoto(alvo: HTMLElement, v: ContaView, letras: (c: ContaView["conta"]) => string = inicialDe): void {
   const foto = fotoOk(v);
   if (foto === null) { alvo.textContent = letras(v.conta); return; }
   const img = document.createElement("img"); img.src = foto; img.alt = "";

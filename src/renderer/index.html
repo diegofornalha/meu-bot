@@ -411,11 +411,14 @@
   <dialog id="settings-dialog">
     <form id="settings-form" method="dialog">
       <!-- Página em duas colunas: a navegação (montada em configuracoes.ts, na ordem de lá) e um assunto por vez. Cada
-           assunto continua sendo um <details class="group">; só o aberto aparece, e quem abre é a navegação. -->
+           assunto continua sendo um <details class="group">; só o aberto aparece, e quem abre é a navegação. No Duo
+           fechado (uma coluna) a tela é a lista OU o assunto: a classe `lista-na-tela` do form diz qual, e o
+           "‹ Configurações" volta à lista. -->
       <div class="config-lado">
         <h2>Configurações</h2>
         <nav id="settings-nav" aria-label="Assuntos das Configurações"></nav>
       </div>
+      <button type="button" id="settings-voltar" class="config-voltar"><span data-icone="chevron-left"></span><span>Configurações</span></button>
       <div class="config-conteudo">
 
       <!-- Aparência: o tema já existia nas preferências (e no controle externo); aqui ganha o controle na tela. Vale na hora. -->
@@ -555,10 +558,10 @@
         <div id="suporte-remoto-body" hidden></div>
         <div id="support-body"></div>
       </details>
-      <!-- Último grupo: a conta (plano, status, devices), só leitura; o renderer preenche e mostra em máquinas com backend. -->
+      <!-- A conta meu-bot deste Mac e, nas máquinas, a licença e os aparelhos, em cartões (configuracoes/sua-conta.ts). -->
       <details class="group" data-group="conta" id="license-panel" hidden>
         <summary>Sua conta <span class="sum-hint" id="license-sum">plano e aparelhos</span></summary>
-        <div id="license-body"></div>
+        <div id="license-body" class="cfg-pagina"></div>
       </details>
 
       <p id="settings-error" class="error" hidden></p>
