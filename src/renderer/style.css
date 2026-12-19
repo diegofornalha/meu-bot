@@ -461,7 +461,8 @@ body.duo-fechado #settings-dialog details.group > summary { font-size: var(--t-5
 .cfg-ajuste-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); font-size: var(--t-3); color: var(--fg); }
 .cfg-ajuste-titulo { min-width: 0; overflow-wrap: anywhere; }
 .cfg-ajuste-topo > .btn { flex: none; border-radius: var(--r-ctl); }
-#settings-dialog .cfg-ajuste > .hint { max-width: 76ch; margin: 0; padding-right: 50px; line-height: 1.45; }
+/* Mais específica que `.switch-row + .hint` (52ch), que deixava a explicação estreita logo abaixo de um interruptor. */
+#settings-dialog .cfg-ajuste > .hint, #settings-dialog .cfg-ajuste > .switch-row + .hint { max-width: 76ch; margin: 0; padding-right: 50px; line-height: 1.45; }
 .cfg-ajuste > .hint:empty, .cfg-solto > .hint:empty { display: none; }
 .cfg-ajuste > .hint.bad { color: var(--bad); }
 .cfg-selo-ponto { gap: 6px; }
