@@ -4,6 +4,52 @@
 > [ARQUITETURA.md](ARQUITETURA.md). Este arquivo diz **para quem** é cada coisa e **por quê**; quando o código e este
 > texto discordarem, atualize os dois.
 
+## O que somos, o que não somos e a quem cada produto atende
+
+> Diretriz do dono (19 dez 2026). Com estes conceitos claros fica mais fácil dizer até onde a nossa solução vai e o que
+> ainda precisa mudar no app; a lista do que ainda não segue a diretriz está no fim da seção.
+
+**De onde viemos.** O agentesgrok nasceu do REA (a engenharia reversa do Grok Bot, contada em
+[guia/historia.md](guia/historia.md)). O que nos fez construir outro caminho: num serviço de agente ou de bot alugado,
+quem para de pagar perde tudo. Aqui não. O agente roda na máquina da pessoa, e o que ela construiu (skills, dados,
+módulos) continua dela. Quem deixa de pagar um adicional perde a página dele no app, não o que está na máquina, e a
+página volta quando o adicional volta.
+
+**Uma base, dois produtos, dois públicos.** O meu-bot e o Claude Code Compartilhado dividem a mesma infraestrutura e o
+mesmo jeito de desenvolver (o Compartilhado é o meu-bot com uma ficha `produto.json`, [guia/derivados.md](guia/derivados.md)),
+mas não são o mesmo produto:
+
+| | **meu-bot** | **Claude Code Compartilhado** |
+|---|---|---|
+| O que é | O instalador de agentes: a pessoa escolhe e instala o Hermes ou o OpenClaw | O acesso aos tokens do Claude divididos entre os participantes, numa máquina pronta |
+| O que não é | Não tem os tokens compartilhados | Não oferece agentes: não instala Hermes nem OpenClaw |
+| Como começa | Pelo seletor, com várias opções de máquina e de agente | Sem seletor: o app prepara a máquina e abre para a pessoa usar |
+| Para quem | Quem quer um agente próprio (Hermes ou OpenClaw) | Quem quer usar os tokens compartilhados, na dinâmica do rodízio de contas que já funciona |
+| O que aparece | O Free e os adicionais, abaixo | O que a ficha do app deixa (`semPaginas`) |
+
+**O Free do meu-bot é curto de propósito.** Quem chega vê só o que resolve o começo: os **Tutoriais**, os **Módulos** e
+a **instalação do agente** (Hermes ou OpenClaw); o Terminal fica, porque o login do Claude Code passa por ele. O
+**Acervo**, a **Conta Google**, o **E-mail**, o **Computador** e o **Navegador** são adicionais: a página só existe na
+janela de quem tem o adicional dela ou o Pro, que libera as cinco. Quem não comprou não vê a página em lugar nenhum
+(lateral, paleta, aba fixada). O super admin vê todas. No código: `src/shared/paginas-de-adicional.ts`; o desenho dos
+adicionais e os preços estão em [planos/recursos-pagos.md](planos/recursos-pagos.md).
+
+**Customizar é pelos módulos.** O que foge do básico entra como módulo, ligado um a um na página Módulos, e não como
+tela fixa do app. A dinâmica do Marketplace:
+
+- a pessoa **instala e testa** o módulo;
+- para **continuar usando, paga**, e é esse pagamento que garante o **suporte**. É por isso que, no Compartilhado, quando
+  a pessoa escreve "permitir suporte" na conversa, conseguimos entrar e ajudar de fato;
+- quem cria os próprios módulos pode **deixá-los de graça** no Marketplace ou **vendê-los com suporte**.
+
+**O que o app ainda não segue** (19 dez 2026; cada item vira cartão no quadro):
+
+1. O Acervo já é um adicional (`meu-bot-acervo`), mas ainda sem preço: por enquanto só é dado por cortesia, ou vem com o Pro.
+2. Não existe "instalar e testar" por módulo: o período de teste é só o do Pro, na conta.
+3. O Marketplace vende só o catálogo da casa: ainda não há como outra pessoa publicar um módulo, de graça ou com suporte.
+4. As dicas das linhas da lateral ainda dizem "(plano Pro)", e não o adicional.
+5. O controle externo (`pagina_abrir`) não avisa quando a página pedida não existe para aquela licença: só não abre.
+
 ## O meu-bot é agnóstico
 
 O meu-bot é **um app e um instalador só**, que não se prende a um agente nem a um gateway de WhatsApp. Ele detecta o

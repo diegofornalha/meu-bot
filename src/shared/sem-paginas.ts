@@ -122,9 +122,36 @@ export function comandoDoApp(semPaginas: readonly string[], itemId: string): boo
  * qualquer app da pessoa. No Claude Code Compartilhado, cujo app tira o Navegador pela ficha, é ele que o devolve.
  */
 export const ADDON_NAVEGADOR = "meu-bot-navegador";
+/**
+ * Adicional "Google e E-mail" (add-on de ADDONS em src/main/app/variant-core.ts; a cópia do backend é `ADDON_GOOGLE` de
+ * backend-colima/licenca.js): libera, como o Pro, as páginas Conta Google e E-mail e o Gmail do agente. Não está em
+ * PAGINAS_DO_ADDON: o app cuja ficha tira essas páginas (o Claude Code Compartilhado, numa máquina de todos) continua sem elas.
+ */
+export const ADDON_GOOGLE = "meu-bot-google";
+/**
+ * Adicional "Computador" (add-on de ADDONS em src/main/app/variant-core.ts, com a cópia em backend-colima/licenca.js):
+ * libera a página Computador, a tela do bot ao vivo, como o Pro. A tela vai do app à máquina pelo SSH, sem o backend:
+ * a trava é a do app (renderer e main). Não está em PAGINAS_DO_ADDON: o app cuja ficha tira o Computador (o Claude Code
+ * Compartilhado, numa máquina de todos) continua sem ele.
+ */
+export const ADDON_COMPUTADOR = "meu-bot-computador";
+/**
+ * Adicional "CRM" (add-on de ADDONS em src/main/app/variant-core.ts; a cópia do backend é `ADDON_CRM` de
+ * backend-colima/licenca.js, e a do job do WhatsApp, a de backend-colima/crm/licenca-crm.mjs): libera o CRM próprio
+ * (no Gmail e no WhatsApp) como o Pro. Não é `meu-bot-crm`: esse nome é do app antigo e do add-on de antes de 22 out
+ * (NAO_ADDON), que a máquina descarta e só usa para migrar licenças velhas.
+ */
+export const ADDON_CRM = "meu-bot-crm-avulso";
 /** Página que a ficha tirou e que volta quando a licença da máquina traz o add-on dela. */
 export const PAGINAS_DO_ADDON: Readonly<Record<string, string>> = { navegador: ADDON_NAVEGADOR };
 /** O `semPaginas` que ainda vale com a licença lida: sai a página cujo add-on `temAddon` diz que está liberado. */
 export function semPaginasComAddons(semPaginas: readonly string[], temAddon: (nome: string) => boolean): string[] {
   return semPaginas.filter((p) => { const addon = PAGINAS_DO_ADDON[p]; return addon === undefined || !temAddon(addon); });
 }
+
+/**
+ * Adicional "Acervo" (add-on de ADDONS em src/main/app/variant-core.ts, com a cópia em backend-colima/licenca.js):
+ * libera, como o Pro, a página Acervo no meu-bot (paginas-de-adicional.ts). É só a página: as skills são do bot e
+ * continuam com ele sem o adicional. Não está em PAGINAS_DO_ADDON: o app cuja ficha tira o Acervo continua sem ele.
+ */
+export const ADDON_ACERVO = "meu-bot-acervo";

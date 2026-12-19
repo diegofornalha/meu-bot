@@ -526,7 +526,7 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     `conta-claude.rodizio-conferido`), que também relê as contas daquela máquina com login. No app, o botão pede o
     papel de super admin na conta e a marca da máquina (`confereTudo`, em `src/renderer/lib/contas-claude.ts`), e o
     main confirma o papel antes de pedir (`contas-claude:rodizio-conferir`). Para valer numa máquina: o
-    intermediário atualizado (aba "Claude Code Global") e o backend do usuário na 1.18.29; sem o intermediário novo
+    intermediário atualizado (aba "Claude Code Global") e o backend do usuário na 1.18.33; sem o intermediário novo
     a marca não vem e o botão não aparece.
   - Box feita à mão (16 dez): a marca da conta só chega às boxes que o provisionador criou (as do `boxes.json` dele).
     A `box-compartilhado`, criada à mão, não está em registro nenhum, e o super admin que entra por ela não via o

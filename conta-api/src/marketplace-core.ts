@@ -99,6 +99,20 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Liga e desliga na página Módulos do app", "O clipe ao lado do Novo e o arrastar para a caixa", "Até 10 arquivos de até 30 MB por mensagem", "Imagens, PDFs e textos lidos direto; outros formatos, o agente abre com as ferramentas dele"],
     exige: "Depois do pagamento, é só ligar em Módulos › Anexos na conversa, sem nada para instalar.",
   },
+  "meu-bot-acervo": {
+    slug: "acervo", tipo: "app", nome: "Acervo",
+    resumo: "A página com tudo o que o seu agente sabe fazer, e a biblioteca para pedir habilidades novas.",
+    descricao: "O Acervo é a página do meu-bot que mostra as habilidades (skills) do seu agente: as que já vêm com ele, as que você criou e uma biblioteca para pedir novas. Sem ele o agente continua sabendo o que sabe; o que entra é a página para ver, organizar e pedir. É para quem quer só o Acervo; o plano Pro também o libera.",
+    inclui: ["A página Acervo na lateral do meu-bot", "As habilidades do agente, as suas e a biblioteca para pedir novas", "Instalar uma habilidade é pedir ao agente, na conversa"],
+    exige: "Depois de liberado, feche e abra o app: o Acervo aparece na lateral.",
+  },
+  "meu-bot-computador": {
+    slug: "computador", tipo: "app", nome: "Computador",
+    resumo: "A tela da máquina do bot ao vivo, para ver e controlar o que o agente faz.",
+    descricao: "A página Computador mostra, dentro do app, a tela da máquina onde o seu agente roda, ao vivo: você vê o que ele está fazendo e pode mexer você mesmo, com o mouse e o teclado. A tela roda só dentro da máquina e chega ao app pelo túnel seguro, sem abrir portas. É uma assinatura mensal, para quem quer só o Computador.",
+    inclui: ["A página Computador na lateral do app", "A tela da máquina do bot ao vivo, com mouse e teclado", "Instalar e acordar a tela com um clique, sem abrir portas"],
+    exige: "Depois do pagamento, feche e abra o app: o Computador aparece na lateral e abre liberado.",
+  },
   "meu-bot-fila": {
     slug: "fila", tipo: "app", nome: "Fila de mensagens",
     resumo: "Escreva as próximas mensagens enquanto o agente ainda responde; elas entram na fila e seguem sozinhas, uma de cada vez.",
@@ -106,6 +120,21 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Liga e desliga na página Módulos do app", "Escrever a próxima mensagem sem esperar a resposta acabar", "As mensagens saem sozinhas, uma de cada vez, na ordem", "Editar, tirar ou limpar o que está na fila; parar a resposta pausa a fila"],
     exige: "Depois do pagamento, é só ligar em Módulos › Fila de mensagens, sem nada para instalar.",
   },
+  "meu-bot-google": {
+    slug: "google-e-email", tipo: "app", nome: "Google e E-mail",
+    resumo: "A Conta Google no app: e-mails, Agenda e planilhas, com o agente fazendo por você.",
+    descricao: "Conecte a sua Conta Google à máquina do agente: a página E-mail mostra os seus e-mails dentro do app, para ler, buscar e mandar para a lixeira, e o agente lê o Gmail, a Agenda e as planilhas por você, pedindo a sua confirmação antes de enviar ou apagar. É uma assinatura mensal, para quem quer só o Google e E-mail.",
+    inclui: ["As páginas Conta Google e E-mail na lateral do app", "O agente lendo e respondendo o Gmail pela conversa", "Agenda e planilhas do Google pelo agente"],
+    exige: "Depois do pagamento, feche e abra o app: a Conta Google e o E-mail aparecem na lateral. Conecte a sua conta Google em Conta Google.",
+  },
+  "meu-bot-crm-avulso": {
+    slug: "crm", tipo: "app", nome: "CRM",
+    resumo: "O agente anota no CRM o que acontece nas conversas do WhatsApp e no Gmail.",
+    descricao: "Um CRM próprio, guardado na máquina do agente: pipelines, etapas, contatos e anotações. O agente anota sozinho o que acontece nas conversas do WhatsApp e pede a sua confirmação antes de mudar alguém de etapa. Com o Navegador (o Navegador do agente ou o Pro), o CRM aparece também ao lado dos e-mails, no Gmail. É uma assinatura mensal, para quem quer só o CRM.",
+    inclui: ["O CRM próprio da máquina, sem conta em outro serviço", "O agente anotando as conversas do WhatsApp", "No Gmail, pela extensão do Navegador (com o Navegador do agente ou o Pro)"],
+    exige: "Depois do pagamento, feche e abra o app e siga Tutoriais › CRM no Gmail e no WhatsApp para instalar o CRM na máquina.",
+  },
+
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

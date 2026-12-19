@@ -105,7 +105,7 @@ const LICENSE_FILE = path.join(MEU_BOT_DIR, 'licenca.json');
 const LICENSE_CONTA_FILE = path.join(MEU_BOT_DIR, 'licenca-conta.json');
 /** O id desta máquina ({id: uuid}), que o app cria ao aplicar a licença da conta; a licença assinada é presa a ele. */
 const MAQUINA_FILE = path.join(MEU_BOT_DIR, 'maquina.json');
-/** Espelho da licença em vigor para quem lê arquivo cru (o job do CRM); só existe quando o Pro vem da conta. */
+/** Espelho da licença em vigor para quem lê arquivo cru (o job do CRM); só existe quando a licença da conta vale. */
 const LICENSE_VIGOR_FILE = path.join(MEU_BOT_DIR, 'licenca-vigor.json');
 /**
  * Versão mínima do meu-bot que este backend atende (vai na resposta do hello e no /health): abaixo dela o app
@@ -120,7 +120,7 @@ function appMinima() {
   const v = readJson(APP_MINIMA_FILE, {}).versao;
   return typeof v === 'string' && VERSAO_RE.test(v) ? v : APP_MINIMA;
 }
-/** CRM próprio: rotas /v1/crm/* sobre ~/.local/share/meu-bot/crm/db (crm-api.js); exige o plano Pro (licenca.crmOk). */
+/** CRM próprio: rotas /v1/crm/* sobre ~/.local/share/meu-bot/crm/db (crm-api.js); exige o Pro ou o adicional CRM (licenca.crmOk). */
 const CRM_CONFIG = path.join(MEU_BOT_DIR, 'crm.json');
 const CRM_DB = process.env.MEU_BOT_CRM_DB || path.join(MEU_BOT_DIR, 'crm', 'db');
 const readJson = (f, fallback) => { try { const v = JSON.parse(fs.readFileSync(f, 'utf8')); return v && typeof v === 'object' ? v : fallback; } catch (_) { return fallback; } };
@@ -192,12 +192,13 @@ let vigorGravado = null;
 let ultimoErroVigor = null;
 /**
  * O job do CRM (um plugin do OpenClaw, longe deste processo) e o motor do CRM leem a licença de um arquivo cru. Quando
- * o Pro vem da conta, o backend deixa a licença em vigor em `licenca-vigor.json` para eles; com a validade cortada no
- * prazo da emissão, para o espelho não valer mais que a licença assinada. Só do admin: o espelho sai.
+ * a licença da conta vale (o Pro, ou só os add-ons dela, como o CRM avulso), o backend deixa a licença em vigor em
+ * `licenca-vigor.json` para eles; com a validade cortada no prazo da emissão, para o espelho não valer mais que a
+ * licença assinada. Só do admin: o espelho sai.
  */
 function espelharVigor(r) {
   try {
-    if (r.origem !== 'conta') { if (vigorGravado !== '') { fs.rmSync(LICENSE_VIGOR_FILE, { force: true }); vigorGravado = ''; } return; }
+    if (r.exp === null) { if (vigorGravado !== '') { fs.rmSync(LICENSE_VIGOR_FILE, { force: true }); vigorGravado = ''; } return; }
     const ate = r.license.expiresAt === null || Date.parse(r.exp) < Date.parse(r.license.expiresAt) ? r.exp : r.license.expiresAt;
     const txt = JSON.stringify({ ...r.license, expiresAt: ate });
     if (txt === vigorGravado) return;
@@ -756,12 +757,13 @@ async function chatCompletions(req, res) {
     else if (!fs.existsSync(NAVEGADOR_MCP)) log(`navegador no whatsapp, mas ${NAVEGADOR_MCP} não existe; ignorado`);
     else { browser = turnoWa.browser; log(`navegador no whatsapp: ligado neste turno para +${turnoWa.numero}`); }
   }
-  // Gmail do agente (módulo Pro, 31 out): a mesma regra do Navegador, com o próprio MCP e a própria porta.
+  // Gmail do agente (módulo Pro, 31 out, ou o adicional Google e E-mail): a regra do Navegador, com o próprio MCP e a
+  // própria porta (licenca.googleOk).
   let gmail = null;
   const gmailPort = gmailPonte.parseGmailPort(req.headers['x-meu-bot-gmail-port']);
   if (gmailPort !== null) {
     const lic = licenseView().license;
-    if (!licenca.proOk(lic)) log(`gmail pedido sem Pro (plano ${lic.plan}/${lic.status}); ignorado`);
+    if (!licenca.googleOk(lic)) log(`gmail pedido sem Pro nem o adicional (plano ${lic.plan}/${lic.status}); ignorado`);
     else if (!fs.existsSync(GMAIL_MCP)) log(`gmail pedido, mas ${GMAIL_MCP} não existe; ignorado`);
     else gmail = { port: gmailPort };
   }

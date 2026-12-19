@@ -29,7 +29,7 @@ organização "de R$ 97 por R$ 47"; Claude Code Compartilhado R$ 249; Finanças,
 | Recurso | O que vira pago | Situação hoje |
 |---|---|---|
 | Navegador do agente | o agente navegando no chat (`agenteNavegador`) e no WhatsApp (`navegador-whatsapp*.ts`); a aba fica como está | no Pro, travado no app e na máquina |
-| Computador | a tela da máquina ao vivo e o controle remoto | no Pro |
+| Computador | a tela da máquina ao vivo (ver e mexer, pelo noVNC) | no Pro, e avulso (`meu-bot-computador`, 19 dez 2026) |
 | Google + E-mail | Conta Google e E-mail; Gmail, Agenda, planilhas e backup pelo agente | no Pro; saem juntas pelo `semPaginas` |
 | Voz | voz "sempre" e escolha de voz | só nas máquinas OpenClaw (`docs/PRODUTO.md`, camada Evolução) |
 | Grupos do WhatsApp | o agente respondendo em grupos | só nas máquinas OpenClaw |
@@ -54,6 +54,9 @@ do WhatsApp dependem do motor de `src/main/navegador/` (perto de 2 mil linhas), 
 2. **O `semPaginas` não esconde por assinatura.** Ele é da ficha, decidido quando o app é montado; no meu-bot é fixo e
    vazio (`CLIENT` em `src/main/app/variant-core.ts`). Sumir da lateral para quem não assinou pede código novo: a
    lateral perguntando à licença, com `paginaDoApp` (`src/shared/sem-paginas.ts`) como modelo.
+   **Feito (19 dez 2026):** `src/shared/paginas-de-adicional.ts`. No meu-bot, Acervo, Conta Google, E-mail,
+   Computador e Navegador só existem na janela de quem tem o adicional da página ou o Pro; o super admin vê as cinco;
+   os derivados seguem a ficha. A diretriz está em `docs/PRODUTO.md`, "O que somos, o que não somos…".
 3. **Voz e Grupos não existem na camada Essencial (Hermes).** Antes de virar adicional, precisam ser feitos lá; até
    então, "pagar por voz" é trocar de máquina.
 
@@ -118,3 +121,64 @@ admin** (o super admin recebe o catálogo inteiro).
 2. Compra de teste no staging (`docs/MARKETPLACE.md`, passo 5), depois a produção do site com o "aprovado" do dono.
 3. Máquinas no backend 1.18.27 e app com esta versão.
 4. Decisão do dono: quem já paga o Pro continua com o Navegador?
+
+## Computador: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-computador`** ("Computador", R$ 97/mês, `modulos: false`): libera a página Computador como o
+  Pro. A regra é **Pro OU o adicional** (`computadorAccess` no renderer, `assertComputador` no main); quem paga o Pro
+  não perde nada.
+- **Sem trava no backend:** a tela vai do app à máquina pelo SSH (comando, scp e o forward do noVNC), sem passar pelo
+  `server.js`. A máquina guarda o adicional na licença como qualquer `meu-bot-*` (`parseProdutos`); o backend
+  (1.18.29) só o soma à cópia de `ADDONS`, que o teste `produtos-alinhados` compara com a do app.
+- **Lateral:** a linha Computador só aparece com o acesso; o bloqueio vende o Computador e o botão leva a
+  `/account/marketplace/computador`, não ao plano.
+- **Compartilhado:** o Computador **não** volta pela licença (fora de `PAGINAS_DO_ADDON`): a máquina de lá é de todos, e
+  mostrar a tela dela a cada participante é outra decisão.
+- **Fora deste adicional:** o controle remoto do app (o MCP de Configurações) e a tela que o agente usa sozinho
+  (`tela-agente.sh`) não eram do Pro e continuam como estão: travá-los tiraria algo de quem não paga.
+- **Site:** ficha `computador`, produto do Modo Teste só no staging; a produção vai numa PR à parte, depois da compra de
+  teste (exceção em `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, o Computador continua em `MODULOS_PREVISTOS`:
+  o `comPrevistos` o tira sozinho onde o catálogo vende (o staging) e ele segue "Em breve" na produção.
+
+## Google e E-mail: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-google`** ("Google e E-mail", R$ 97/mês, `modulos: false`): libera, como o Pro, as páginas Conta
+  Google e E-mail e o Gmail do agente. Regra **Pro OU o adicional** nas três camadas: `googleAccess` (renderer),
+  `assertGoogle` (main: conectar, adotar a conta, os canais `gmail:*`, o 🤖 do Gmail e a ponte do agente em
+  `gmail-api.ts`) e `licenca.googleOk` (backend 1.18.30, o Gmail do agente no turno). As Ferramentas e o CRM seguem só
+  com o Pro.
+- **Lateral:** as linhas Conta Google e E-mail passam a sumir sem acesso (antes ficavam à vista com a oferta); o
+  bloqueio vende o Google e E-mail e leva a `/account/marketplace/google-e-email`.
+- **Compartilhado:** fora de `PAGINAS_DO_ADDON`, como o Computador: a ficha de lá continua tirando as duas páginas.
+- **Fora deste adicional, como antes:** Agenda e planilhas pelos canais `google-conta:agenda*`/`planilha*` e a cópia dos
+  dados no Drive não tinham trava de plano; seguem iguais.
+- **Site:** ficha `google-e-email`, produto do Modo Teste só no staging; a produção numa PR à parte (exceção em
+  `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, segue em `MODULOS_PREVISTOS`, como o Computador: o `comPrevistos`
+  o tira onde o catálogo vende.
+
+## CRM: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-crm-avulso`** ("CRM", R$ 97/mês, `modulos: false`). Não é `meu-bot-crm`: esse nome é do app
+  antigo (que o meu-bot sucedeu, `SUCEDE`) e do add-on de antes de 22 out; está em `NAO_ADDON`, a máquina o descarta
+  (`parseProdutos`) e só o usa para migrar licenças velhas (`legadoCrmContratado`).
+- **Regra Pro OU o adicional:** `crmAccess`/`crmProprioOk` (renderer), `crmProprioOk`/`assertCrm` (main: `crm:*` e a
+  configuração em `crm.ts`; `assertCrmProprio` segue pelo `crmProprioOk`), `crmOk` (API `/v1/crm/*` da máquina) e
+  `crmProprio` em `crm/licenca-crm.mjs` (o job do WhatsApp). Backend 1.18.31.
+- **Espelho em vigor:** o job do WhatsApp lê `licenca-vigor.json`, que antes só existia com o Pro da conta. Agora o
+  espelho sai sempre que a licença da conta vale (o Pro ou só os add-ons dela), com a mesma validade cortada
+  (`licencaEmVigor` devolve `exp` também quando a origem é a do admin; a cópia em `licenca-assinada-core.ts` acompanha).
+- **Navegador:** o CRM não depende dele. O WhatsApp e o `crm.mjs` do agente rodam na máquina; só a extensão do Gmail
+  mora no Navegador (que vem com o Navegador do agente ou o Pro). A ficha diz isso, e a vitrine deixou de mostrar
+  "Exige o Navegador do agente".
+- **Lateral:** o CRM não tem linha própria; ele mora no tutorial 18, no cartão de Módulos e no Navegador. O bloqueio
+  do tutorial vende o CRM e leva a `/account/marketplace/crm`.
+
+## Acervo: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-acervo`** ("Acervo", `modulos: false`): libera, como o Pro, a página Acervo no meu-bot. É só a
+  página (`ADICIONAL_DA_PAGINA`, `src/shared/paginas-de-adicional.ts`): as skills são do bot e continuam com ele; por
+  isso não há trava no main nem no backend, só a lista de add-ons alinhada (backend 1.18.32).
+- **Ainda sem preço:** entra só em `ADDONS_SO_CORTESIA` (o super admin o tem, o admin o dá por cortesia), com a ficha
+  `acervo` pronta no Marketplace. Não está em `MODULOS_PREVISTOS` nem no `wrangler.toml`: falta o dono dizer o preço e
+  criar o produto na AbacatePay (`docs/MARKETPLACE.md`).
+- **Compartilhado:** fora de `PAGINAS_DO_ADDON`: a ficha de lá continua tirando o Acervo.

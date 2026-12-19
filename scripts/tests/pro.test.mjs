@@ -43,10 +43,11 @@ test("add-on (meu-bot-finance…): acumulativo por cima do plano, com ou sem o P
 
 const PIX = { pagamento: { instrucoes: "Pix do admin", link: null } };
 test("proBlockText: a pessoa assina pelo site; só pede ao admin quando ele gravou um Como pagar próprio", () => {
+  // O CRM também se vende sozinho (o adicional CRM): a oferta é ele, com o Pro como a outra via.
   const f = proBlockText("free", lic({}), "crm");
-  assert.equal(f.askAdmin, false); assert.match(f.text, /Assine o Pro pelo site/); assert.doesNotMatch(f.text, /admin/);
+  assert.equal(f.askAdmin, false); assert.match(f.text, /Assine o CRM no Marketplace \(ou o plano Pro\)/); assert.doesNotMatch(f.text, /admin/);
   const fa = proBlockText("free", lic(PIX), "crm");
-  assert.equal(fa.askAdmin, true); assert.match(fa.text, /Peça o Pro ao admin/);
+  assert.equal(fa.askAdmin, true); assert.match(fa.text, /Peça ao admin/);
   // O Navegador (o padrão) também se vende sozinho: a oferta é o Navegador do agente, com o Pro como a outra via.
   const n = proBlockText("free", lic({}));
   assert.equal(n.askAdmin, false); assert.match(n.text, /Assine o Navegador do agente no Marketplace \(ou o plano Pro\)/); assert.doesNotMatch(n.text, /admin/);
@@ -104,9 +105,9 @@ test("crmProprioOk: plano Pro em vigor; nunca neste Mac nem sem licença", () =>
   assert.equal(crmProprioOk(null, "agente-box"), false);
 });
 
-test("proBlockText: Conta Google é módulo Pro, com o mesmo pedido ao admin", () => {
+test("proBlockText: Conta Google (o adicional Google e E-mail, ou o Pro), com o mesmo pedido ao admin", () => {
   const t = proBlockText("free", lic({ pagamento: { instrucoes: "Pix do admin", link: null } }), "google", "meu-bot");
-  assert.ok(t.title.includes("Conta Google") && t.askAdmin, t.title);
+  assert.ok(t.title === "Google e E-mail" && t.askAdmin, t.title);
   assert.ok(proBlockText("expired", lic({ plan: "pro", status: "expired" }), "google").title.includes("venceu"));
 });
 
@@ -123,7 +124,8 @@ test("pagamentoDoBloqueio: só mostra a orientação quando pagar resolve; a do 
 test("proBlockText: módulo Computador tem texto próprio e manda assinar pelo site", () => {
   const t = proBlockText("free", lic({}), "computador");
   assert.match(t.title, /Computador/);
-  assert.equal(t.askAdmin, false); assert.match(t.text, /Assine o Pro pelo site/);
+  // Também vendido sozinho (o adicional Computador): a oferta é ele, com o Pro como a outra via.
+  assert.equal(t.askAdmin, false); assert.match(t.text, /Assine o Computador no Marketplace \(ou o plano Pro\)/);
 });
 
 test("modulosNaLicenca: só add-on com módulos e liberado nesta máquina traz a página Módulos", () => {

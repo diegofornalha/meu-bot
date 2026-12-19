@@ -22,7 +22,11 @@ test("vitrine: os módulos previstos entram como Em breve e saem quando o catál
   const com = comPrevistos([pro, comp, nav]);
   assert.equal(com.filter((i) => i.id === "meu-bot-navegador").length, 1, "o do catálogo fica, o previsto sai");
   assert.equal(com.find((i) => i.id === "meu-bot-navegador").previsto, undefined);
-  assert.equal(linhaDaDependencia(sem.find((i) => i.id === "meu-bot-crm")), "Exige o Navegador do agente");
+  // O CRM não exige o Navegador (o WhatsApp e o crm.mjs do agente não o usam; só a extensão do Gmail mora nele).
+  assert.equal(sem.find((i) => i.id === "meu-bot-crm-avulso").exigeNome, undefined);
+  // A dependência entre previstos continua: o nome do que ele exige vira a linha.
+  const dep = comPrevistos([], [{ id: "a", nome: "A", resumo: "", centavos: 9700 }, { id: "b", nome: "B", resumo: "", centavos: 9700, exige: "a" }]);
+  assert.equal(linhaDaDependencia(dep.find((i) => i.id === "b")), "Exige o A");
   assert.deepEqual(destaquesDa(sem), [], "sem o catálogo vender, a faixa Mais procurados some");
   assert.deepEqual(destaquesDa(com).map((i) => i.id), ["meu-bot-navegador"]);
 });
@@ -42,7 +46,7 @@ test("vitrine: seções na ordem, filtros e busca combinam, seção vazia some",
   assert.deepEqual(tem.secoes.map((s) => s.chave), ["plano", "apps"]);
   assert.equal(tem.contagens.modulos, 0, "o chip conta o que se veria com a situação escolhida");
   assert.deepEqual(montarVitrine(itens, { categoria: "modulos", situacao: "em-breve" }, sit).secoes.map((s) => s.itens.length), [5]);
-  assert.deepEqual(montarVitrine(itens, { categoria: "modulos", busca: "crm" }, sit).secoes[0].itens.map((i) => i.id), ["meu-bot-crm"]);
+  assert.deepEqual(montarVitrine(itens, { categoria: "modulos", busca: "crm" }, sit).secoes[0].itens.map((i) => i.id), ["meu-bot-crm-avulso"]);
   assert.equal(montarVitrine(itens, { categoria: "plano", situacao: "em-breve" }, sit).total, 0);
   assert.deepEqual(categoriasPresentes(itens).map((c) => c.chave), ["plano", "modulos", "apps", "adicionais", "extras"]);
 });

@@ -9,10 +9,10 @@ import { runSsh } from "../whatsapp/whatsapp";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
 import { log } from "../maquina/backend";
-import { assertAcesso } from "../licenca/acesso";
+import { assertCrm } from "../licenca/acesso";
 
 const lastLine = (r: { stdout: string; stderr: string }): string => (r.stderr.trim() || r.stdout.trim()).split("\n").pop() || "ssh falhou";
-const requirePro = (host: string): Promise<void> => assertAcesso(host);
+const requirePro = (host: string): Promise<void> => assertCrm(host);
 
 export async function crmInfo(host: string): Promise<CrmInfo> {
   const none: CrmInfo = { available: false, installed: false, configured: false, streakKey: false, motor: null, pipelineKey: null, pipelineName: null, silencioMin: 10, criarSemPerguntar: false, savedAt: null };
