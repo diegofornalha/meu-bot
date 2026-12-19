@@ -7,6 +7,7 @@ import { CAMINHO_DEVICE, DEVICE_PENDENTE_TEXTO, DEVICE_PENDENTE_TITULO, ehDevice
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { el } from "../lib/dom.js";
 import { avisoLimiteNoChat } from "../lib/contas-claude.js";
+import { deveDespachar, enfileirar, pausaAFila, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
 
 export async function sendText(tab: Tab, raw: string): Promise<void> {
   const text = raw.trim();
@@ -17,6 +18,7 @@ export async function sendText(tab: Tab, raw: string): Promise<void> {
   if (!tab.titled) ctx.setTitle(tab, text);
   ctx.patchIndex(tab.id, { messages: [...(cur?.messages ?? []), { role: "user", content: text }], openAsTab: true });
   ctx.scrollToBottom(tab);
+  tab.fimDoTurno = null;
   ctx.setBusy(tab, true);
   tab.currentAssistant = null;
   tab.pendingText = "";
@@ -26,18 +28,44 @@ export async function sendText(tab: Tab, raw: string): Promise<void> {
   } catch (err) {
     ctx.addNotice(tab, err instanceof Error ? err.message : String(err), "error");
     ctx.setSendPhase(tab, null);
+    fimDoTurno(tab, "erro");
   } finally {
-    if (ctx.tabs.has(tab.id)) { ctx.setBusy(tab, false); if (ctx.sendPhase.get(tab.id) !== "done") ctx.setSendPhase(tab, null); }
+    if (ctx.tabs.has(tab.id)) {
+      ctx.setBusy(tab, false);
+      if (ctx.sendPhase.get(tab.id) !== "done") ctx.setSendPhase(tab, null);
+      // O chat:done/chat:error chegam antes da resposta do invoke: aqui já se sabe como o turno terminou.
+      if (deveDespachar(tab.fimDoTurno, tab.filaPausada)) despacharFila(tab);
+    }
   }
+}
+
+/** Anota como o turno terminou; tudo que não terminou bem pausa a fila que houver (Parar mantém a fila). */
+function fimDoTurno(tab: Tab, fim: FimDoTurno): void {
+  tab.fimDoTurno = fim;
+  if (pausaAFila(fim) && tab.fila.length > 0) { tab.filaPausada = true; if (tab.id === ctx.activeId) ctx.paintFila(tab); }
+}
+
+/** Manda a primeira da fila (a resposta anterior terminou bem, ou a pessoa clicou "Enviar agora"). */
+export function despacharFila(tab: Tab): void {
+  if (tab.busy || !ctx.tabs.has(tab.id)) return;
+  const prox = proximaDaFila(tab.fila);
+  if (prox === null) return;
+  tab.fila = prox.resto;
+  tab.filaPausada = false;
+  void sendText(tab, prox.texto);
 }
 
 export async function sendMessage(): Promise<void> {
   const tab = ctx.active();
   if (tab === null) return;
   const text = ctx.inputEl.value;
-  if (text.trim() === "" || tab.busy) return;
+  if (text.trim() === "") return;
   ctx.inputEl.value = "";
   tab.draft = "";
+  // Resposta em andamento: a mensagem entra na fila e sai quando ela terminar.
+  if (tab.busy) { tab.fila = enfileirar(tab.fila, text); ctx.paintFila(tab); return; }
+  // Mandar à mão tira a pausa: a fila volta a andar depois desta resposta.
+  tab.filaPausada = false;
   await sendText(tab, text);
 }
 
@@ -66,6 +94,7 @@ export function ligarEnvio(): void {
   window.meuBot.on("chat:done", (done: DoneEvent) => {
     const tab = ctx.tabs.get(done.conversationId);
     if (tab === undefined) return;
+    fimDoTurno(tab, done.stopReason === "cancelled" ? "cancelado" : done.refusal !== undefined ? "recusado" : "ok");
     if (done.stopReason === "cancelled" || done.refusal !== undefined) ctx.setSendPhase(tab, null);
     else { ctx.setSendPhase(tab, "done"); setTimeout(() => { if (ctx.sendPhase.get(tab.id) === "done") ctx.setSendPhase(tab, null); }, 900); }
     if (done.ms !== undefined) { tab.lastTurn = { ms: done.ms, completion: done.usage?.completion ?? 0 }; if (tab.id === ctx.activeId) ctx.paintContext(tab); }
@@ -99,6 +128,7 @@ export function ligarEnvio(): void {
   window.meuBot.on("chat:error", (e: ErrorEvent) => {
     const tab = ctx.tabs.get(e.conversationId);
     if (tab === undefined) return;
+    fimDoTurno(tab, "erro");
     ctx.setSendPhase(tab, null);
     if (tab.renderTimer !== null) { clearTimeout(tab.renderTimer); ctx.flushRender(tab); }
     if (tab.currentAssistant !== null && tab.pendingText === "") tab.currentAssistant.remove();

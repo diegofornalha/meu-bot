@@ -287,6 +287,17 @@ body.composer-hidden .composer { display: none; }
 /* O campo fica quase sempre focado (a conversa devolve o foco a ele): o foco só troca a cor da borda, sem anel. */
 .composer-caixa { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-4); transition: border-color var(--d-1); }
 .composer-caixa:has(#input:focus) { border-color: var(--accent); }
+/* Fila de mensagens (escritas durante a resposta): uma coluna acima do campo; uns três itens à vista, depois rola. */
+.fila { padding: var(--s-2) var(--s-3) 0; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+.fila[hidden] { display: none; }
+.fila-topo { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.fila-topo .btn { flex: none; }
+.fila-titulo { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 7.5em; overflow-y: auto; }
+.fila-item { display: flex; align-items: center; gap: var(--s-1); min-width: 0; padding: 2px var(--s-2); border: 1px dashed var(--line); border-radius: var(--r-1); }
+.fila-texto { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-acao { flex: none; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 4px; font: inherit; }
+.fila-acao:hover { color: var(--fg); background: var(--line); }
 /* O campo cresce com o texto, de duas a oito linhas; depois rola. */
 .composer textarea {
   display: block; width: 100%; min-width: 0; resize: none; font: inherit; font-size: var(--chat-font); line-height: 1.5;
