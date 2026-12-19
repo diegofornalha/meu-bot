@@ -301,6 +301,8 @@
     <!-- Um cartão só: o campo em cima, sem borda própria; embaixo, à esquerda o controle segmentado (modo do agente,
          modelo do Claude, atalho da lista) e à direita Novo e Enviar. -->
     <div class="composer-caixa">
+    <!-- Anexos da mensagem (add-on meu-bot-anexos): um chip por arquivo, numa linha só que rola de lado; some sem anexo. -->
+    <div id="anexos-faixa" class="anexos-faixa" hidden></div>
     <!-- Fila: o que se escreve durante a resposta sai sozinho quando ela termina (paintFila, lib/fila-core.ts). -->
     <div id="fila" class="fila" aria-live="polite" hidden></div>
     <textarea id="input" rows="2" placeholder="Pergunte algo ou peça uma tarefa…"></textarea>
@@ -338,6 +340,8 @@
     <!-- Novo antes de Enviar: a ação principal fica no canto, onde a mão (e o Tab) termina. O rótulo de cada um vive
          num span próprio, para trocar o texto (Parar, "Enviando em 3") sem apagar o ícone. -->
     <div class="composer-acoes">
+      <!-- Clipe ao lado do Novo: anexa arquivos à mensagem (com o adicional); sem ele, abre a oferta na conversa. -->
+      <button id="btn-attach" class="btn btn-ghost btn-attach" type="button" hidden title="Anexar arquivos" aria-label="Anexar arquivos"><span data-icone="paperclip"></span></button>
       <button id="btn-new" class="btn btn-ghost btn-new" type="button" title="Nova conversa" aria-label="Nova conversa"><span data-icone="plus"></span><span class="rot">Novo</span></button>
       <button id="btn-send" class="btn btn-primary" type="button"><span class="rot">Enviar</span><span class="seta" data-icone="arrow-right"></span></button>
     </div>

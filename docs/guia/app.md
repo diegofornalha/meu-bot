@@ -1386,3 +1386,44 @@ Aparência, Notificações, Texto, Segurança, Recursos e Avançado: o HTML fixo
 `section.cfg-cartao` com uma `.cfg-ajuste` por ajuste (o interruptor `.switch-row` ou `.cfg-ajuste-topo` com título e
 controle, e a explicação embaixo), mantendo todos os ids. A lista de Recursos (`recursos/recursos-config.ts`) usa a
 mesma peça, `linhaDeAjuste` (`configuracoes/pecas-config.ts`). As classes `config-bloco` e `config-rotulo` saíram.
+
+## Anexos na conversa: o clipe, o arrastar e o cartão em Módulos (19 dez 2026)
+
+Adicional pago à parte (`meu-bot-anexos`, R$ 97/mês, decisão do dono), no molde do "Modelo mais avançado": não traz
+módulos nem app, vale pela **licença da conta** em qualquer app com conversa (o meu-bot-compartilhado incluído) e não
+tem o passo "Liberar na máquina".
+
+- **O anexo é a referência ao arquivo, como no Claude Code.** O caminho vai no fim do texto da mensagem
+  (`blocoDosAnexos`, `src/main/conversa/anexos-core.ts`) e o Claude Code da máquina lê o arquivo com a ferramenta Read.
+  O app não guarda o arquivo nem faz prévia; a mensagem guarda `anexos: [{ nome, caminho }]`.
+- **Bot neste Mac:** o caminho vai como está. **Bot em outra máquina:** o main copia cada arquivo por scp para
+  `~/.local/share/meu-bot/anexos/<conversa>/<lote>/` (nome limpo, `nomeNaMaquina`) e manda o caminho de lá. Lotes com
+  mais de 7 dias saem no envio seguinte para a mesma máquina.
+- **Modo Conversa:** o Claude Code roda com `--permission-mode default` em `~/chat-workspace` e recusa ler fora dali.
+  O app manda os caminhos também à parte (`x_meu_bot_anexos`), e o backend (1.18.26, `backend-colima/anexos.js`) põe
+  uma regra `--allowedTools "Read(//<caminho>)"` por arquivo: libera aquele arquivo e nenhum vizinho da pasta (testado
+  com o `claude -p`; `--add-dir` liberaria a pasta inteira). Backend antigo ignora o campo: no modo Agente a leitura
+  passa igual, no Conversa o Claude Code pede permissão e responde que não conseguiu ler.
+- **Limites:** até 10 arquivos por mensagem, até 30 MB cada (`src/shared/anexos.ts`). Pasta não entra como anexo. O
+  modo grátis (Ollama) recusa anexo, porque não tem a ferramenta Read.
+- **Ligar em Módulos:** a página Módulos tem o bloco "Adicionais" com o cartão "Anexos na conversa"
+  (`cartaoAnexos`, `src/renderer/lib/anexos-core.ts`), em todo app com conversa, também no de um produto só (o
+  Compartilhado, que não mostra o "Já incluído"). Sem a compra: "Assinar · R$ 97/mês" (o checkout no navegador, canal
+  `anexos:assinar` → `assinarProduto`) e "Já assinei: conferir", com a espera de 5 s por 10 min da própria página.
+  Comprado: Ligar/Desligar, gravado no setting `anexos` do app (null = nunca escolheu). O padrão é desligado, menos
+  para o super admin: a licença dele já traz o adicional (`ADDONS_SO_CORTESIA`) e, sem escolha, nasce ligado
+  (`anexosLigados`, `src/main/conversa/anexos-core.ts`, pelo `semPrazo` da conta).
+- **O clipe só existe comprado e ligado** (`clipeVisivel`); fora disso a caixa fica como antes.
+- **Três camadas:** a janela (sem clipe e sem arrastar sem o adicional ligado), o main (`assertAnexos` no `chat:send`,
+  pela licença da conta e pelo setting) e o checkout do site. A recusa do main é erro do invoke, não `chat:error`: a janela tira a bolha e
+  devolve o texto e os chips para a caixa.
+- **Canais:** `anexos:estado`, `anexos:conferir`, `anexos:assinar` e `anexos:escolher`. Os canais `modulos:*` não
+  servem: exigem app com módulos.
+- **Arrastar é do adicional** (decisão do dono, 19 dez 2026): o "arrastar escreve o caminho" da #549
+  (`lib/soltar-caminho.ts`) saiu. Ligado, o arquivo solto vira chip e a caixa fica com a borda tracejada enquanto ele
+  passa; sem o adicional, aparece na conversa o aviso com o preço e "Abrir Módulos"; comprado e desligado, o aviso
+  pede para ligar (`vistaDoSoltar`, `avisoDoSoltar`).
+- **No site:** `meu-bot-anexos` está em `ADDONS_SO_CORTESIA` (dá para liberar por cortesia antes de estar à venda) e
+  em `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`): o pagamento não abre o pedido "Liberar na máquina".
+- **Fora por enquanto:** anexo pela entrada rápida e pelo MCP `conversa_enviar` (só texto), e o meu-bot-video, que é
+  de página única e não tem conversa.

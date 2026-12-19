@@ -75,6 +75,7 @@ import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } fr
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
 import { despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
+import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
 import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
@@ -108,7 +109,6 @@ import { aceleracaoInput, atualizarOciosoInput, avancadosInput, corretorInput, l
 import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pararBusca, type AlvoWebview } from "./busca/busca.js";
 import { dica, usarTeclaCmd } from "./lib/teclas.js";
 import { ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
-import { ligarSoltarCaminho } from "./lib/soltar-caminho.js";
 import { ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
 import { aoMudarConta, contaAtual, ligarConta } from "./conta/conta.js";
 import { ligarAvisoPlano } from "./lib/aviso-pagamento.js";
@@ -572,6 +572,7 @@ function syncComposer(): void {
   hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
   paintStatus(windowHost);
   paintContext(tab);
+  pintarAnexos();
   if (!busy) inputEl.focus();
 }
 
@@ -897,6 +898,7 @@ function detachTab(id: string): void {
 /** Depois de fechar/arquivar/excluir: ativa a aba vizinha. Sem nenhuma, a tela fica vazia (sem aba
  *  automática): Novo, Cmd+N ou a lista lateral abrem a próxima. */
 function afterTabGone(id: string): void {
+  limparAnexos(id);
   if (activeId !== id) { renderSidebar(); return; }
   const last = [...tabs.keys()].at(-1);
   if (last !== undefined) { activate(last); return; }
@@ -1724,10 +1726,10 @@ function paintProviderLabel(node: HTMLElement, model: string, provider: string |
   if (fallback !== undefined) tag.title = fallback;
   node.appendChild(tag);
 }
-function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined }): HTMLElement {
+function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined; anexos?: readonly { nome: string }[] | undefined }): HTMLElement {
   const node = el("div", role === "user" ? "msg msg-user" : "msg msg-assistant");
   node.dataset["index"] = String(indexInHistory);
-  if (role === "user") node.textContent = content;
+  if (role === "user") { node.textContent = content; if (meta?.anexos !== undefined && meta.anexos.length > 0) node.appendChild(anexosNaBolha(meta.anexos)); }
   else { renderAssistant(node, content); if (meta !== undefined) paintProviderLabel(node, tab.model, meta.provider, meta.fallback); }
   const actions = el("div", "msg-actions");
   const copy = iconButton("copy", "Copiar", ICON_COPY);
@@ -1841,7 +1843,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
     const suporte = [...(restored.suporte ?? [])].sort((a, b) => a.depoisDe - b.depoisDe);
     restored.messages.forEach((m, i) => {
       while (suporte.length > 0 && suporte[0]!.depoisDe <= i) appendSuporte(tab, suporte.shift()!);
-      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback });
+      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback, anexos: m.anexos });
     });
     for (const s of suporte) appendSuporte(tab, s);
     const first = restored.messages.find((m) => m.role === "user");
@@ -1897,8 +1899,11 @@ async function restoreTabs(): Promise<void> {
 function applySettings(view: SettingsView): void {
   // O módulo da cobrinha mudou (nesta janela ou em outra): a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
   const cobrinhaMudou = settings !== null && settings.cobrinha !== view.cobrinha;
+  // Os anexos foram ligados ou desligados (nesta janela ou em outra): o clipe e o cartão releem o estado.
+  const anexosMudou = settings !== null && settings.anexos !== view.anexos;
   settings = view;
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
+  if (anexosMudou) void relerAnexos();
   setHostNicknames(view.hostNames);
   paintTopbarHost();
   rethemeTerminals();
@@ -2180,7 +2185,8 @@ sendBtn.addEventListener("click", () => {
 });
 inputEl.addEventListener("input", () => cancelAutoSend());
 // Arrastar um arquivo ou pasta do Finder para a caixa escreve o endereço dele no texto, como no terminal.
-ligarSoltarCaminho(inputEl, (f) => window.meuBot.caminhoDoArquivo(f));
+// Com o adicional de anexos, o arrastar vira chip (conversa/anexos.ts) e esta caixa sai da frente.
+ligarAnexos();
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
   if (ev.key === "Enter" && !ev.shiftKey) {
@@ -2523,6 +2529,8 @@ void (async () => {
         mudar: mudarCobrinha,
         tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
       },
+      // Adicional "Anexos na conversa" (bloco Adicionais): o estado é o do clipe (conversa/anexos.ts), em todo app com conversa.
+      anexos: !caps.chat ? null : { estado: estadoDosAnexos, assinar: assinarAnexos, conferir: conferirAnexos, mudar: mudarAnexos },
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
       crm: !caps.install || soDoProduto !== null ? null : {
@@ -2534,6 +2542,8 @@ void (async () => {
       },
     });
     aoMudarCrm(() => modulosPage?.repintarLista());
+    aoMudarAnexos(() => modulosPage?.repintarLista());
+    aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.
     // Planilha: só um cartão de confirmação acima da página do módulo (nada é lido sem a pessoa clicar).

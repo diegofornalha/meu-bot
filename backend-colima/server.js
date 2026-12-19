@@ -48,6 +48,7 @@ const saudeMaquina = require('./saude-maquina');
 const cotaMod = require('./cota');
 const { faxinar } = require('./faxina');
 const suporteMensagens = require('./suporte-mensagens');
+const { regrasDosAnexos } = require('./anexos');
 
 const ROOT = __dirname;
 const ENV = loadEnv(path.join(ROOT, '.env'));
@@ -537,7 +538,7 @@ function modelosParaOApp(conta, pedido) {
   return { lista: escada.lista(daConta), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)), bloqueados: semModeloAvancado(conta) ? [modeloClaude.TOPO] : [] };
 }
 
-function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos }) {
+function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras }) {
   return new Promise((resolve, reject) => {
     const contaId = conta ? conta.id : 'padrao';
     // Limite forçado (teste): a conta parece esgotada antes de a CLI subir.
@@ -549,6 +550,8 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
     // Módulos de produto ligados para este perfil (modulos.js): os MCPs deles vêm de um arquivo 0600 do turno.
     if (mcpModulos) args.push('--mcp-config', mcpModulos);
     if (Array.isArray(bloqueadas) && bloqueadas.length > 0) args.push('--disallowedTools', bloqueadas.join(','));
+    // Anexos do app (anexos.js): uma regra Read(...) por arquivo, cada uma um argumento (o caminho pode ter espaço).
+    if (Array.isArray(leituras) && leituras.length > 0) args.push('--allowedTools', ...leituras);
     if (system) args.push('--append-system-prompt', system);
     if (resume) args.push('--resume', resume);
     if (model) args.push('--model', model);
@@ -729,6 +732,8 @@ async function chatCompletions(req, res) {
   const turnoWa = model === 'whatsapp' ? navWhatsapp.resolverTurno({ messages, dir: MEU_BOT_DIR, agoraMs: Date.now() }) : null;
   if (turnoWa !== null) messages = turnoWa.messages;
   if (!messages.some((m) => m.role === 'user')) return json(res, 400, { error: { message: 'messages precisa ter ao menos um user', type: 'invalid_request_error' } });
+  // Anexos do app: a leitura de cada arquivo anexado fica liberada neste turno (só nos perfis do Claude Code).
+  const leituras = regrasDosAnexos(body.x_meu_bot_anexos);
   const stream = body.stream === true;
   const live = stream && String(req.headers['x-stream-mode'] || '').toLowerCase() === 'live';
   // Modelo do Claude que a pessoa escolheu no app (botão embaixo do balão): vale para os perfis do Claude deste turno.
@@ -887,7 +892,7 @@ async function chatCompletions(req, res) {
       let mcpModulos = null;
       if (Object.keys(doModulo.mcp).length > 0) { try { mcpModulos = modulos.arquivoMcp(doModulo.mcp); } catch (e) { log(`módulos: MCP do turno não gravado (${e.message})`); } }
       if (doModulo.ids.length > 0) log(`módulos no turno ${name}: ${doModulo.ids.join(', ')}${acao ? ' (ação)' : ''}${doModulo.bloqueadas.length > 0 ? ` (sem ${doModulo.bloqueadas.join(', ')})` : ''}`);
-      const call = () => runClaude({ ...withModel(plan), cwd: profile.cwd, maxTurns, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos });
+      const call = () => runClaude({ ...withModel(plan), cwd: profile.cwd, maxTurns, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras });
       let out;
       try {
       for (let tries = 0; ; tries++) {

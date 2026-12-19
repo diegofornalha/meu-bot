@@ -336,6 +336,27 @@ body.pagina-na-frente.composer-hidden .composer-toggle { display: none; }
 @media (prefers-reduced-motion: reduce) { .composer .btn-new.pressed { animation: none; } }
 /* Janela estreita (Duo fechado, 360 px): o Novo fica só com o ícone; o nome continua no title e no aria-label. */
 @media (max-width: 420px) { .composer #btn-new { width: var(--h-3); padding: 0; } .composer #btn-new .rot { display: none; } }
+/* Anexos (add-on meu-bot-anexos). O clipe é só o ícone, do tamanho do Novo estreito, ao lado dele, em qualquer largura. */
+.composer .btn-attach { width: var(--h-3); padding: 0; color: var(--muted); }
+.composer .btn-attach:hover { background: var(--control-hover); color: var(--fg); }
+/* Sem o adicional ligado (página Módulos) o clipe não existe: a caixa fica como antes. */
+.composer .btn-attach[hidden] { display: none; }
+/* Os chips em cima do campo: uma linha só, que rola de lado (no Duo fechado e em 360 px não come a conversa). */
+.anexos-faixa { display: flex; gap: 6px; overflow-x: auto; padding: var(--s-2) var(--s-3) 0; scrollbar-width: thin; }
+.anexos-faixa[hidden] { display: none; }
+.anexo-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; height: 28px; padding: 0 2px 0 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--tint-fraco); font-size: 12px; }
+.anexo-chip > span { display: inline-flex; flex: none; color: var(--muted); }
+.anexo-chip .anexo-nome { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.anexo-chip-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); cursor: pointer; }
+.anexo-chip-x:hover { color: var(--bad); background: var(--control-hover); }
+.anexo-chip-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Arrastando arquivos sobre a caixa (com o adicional): borda tracejada no destaque, como a tela dividida. */
+.composer-caixa.soltando { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+/* Na bolha da pessoa: os arquivos que foram com a mensagem. */
+.msg-anexos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.msg-anexo { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 8px; border-radius: var(--r-ctl); background: color-mix(in srgb, currentColor 12%, transparent); font-size: 12px; }
+.msg-anexo > span { display: inline-flex; flex: none; }
+.msg-anexo .anexo-nome { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Enviar (shot "cred-button-loading-to-tick"): no clique o texto some e um ponto pulsa até a resposta começar; aí vira
    Parar (a saída continua à mão); ao terminar, um ✓ entra com mola e, 900 ms depois, volta a Enviar. A forma não muda.
    A seta só acompanha o "Enviar": em Parar e na contagem ela sai (enviando e no ✓ some junto com o texto). */

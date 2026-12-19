@@ -7,6 +7,7 @@ import { trocaPendente } from "../../shared/modelos";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { nextOrderAmong, reorderWithin } from "./order";
 import type { SummaryState } from "./context";
+import { anexosGuardados, type AnexoGuardado } from "./anexos-core";
 
 export interface BackendMessage {
   role: "user" | "assistant";
@@ -17,6 +18,8 @@ export interface BackendMessage {
   provider?: string;
   /** Aviso de fallback do backend neste turno, guardado para a tela. Não vai ao backend. */
   fallback?: string;
+  /** Arquivos anexados (add-on meu-bot-anexos): o caminho é o da máquina do bot; vai ao backend no fim do texto. */
+  anexos?: AnexoGuardado[];
 }
 
 export interface Conversation {
@@ -180,6 +183,7 @@ export function loadConversations(): void {
         ...(typeof m.note === "string" ? { note: m.note } : {}),
         ...(typeof m.provider === "string" && m.provider !== "" ? { provider: m.provider } : {}),
         ...(typeof m.fallback === "string" && m.fallback !== "" ? { fallback: m.fallback } : {}),
+        ...((): { anexos?: AnexoGuardado[] } => { const a = anexosGuardados(m.anexos); return a.length === 0 ? {} : { anexos: a }; })(),
       }));
       const now = new Date().toISOString();
       const host = typeof item.host === "string" && isValidHost(item.host) ? item.host : (getLastHost() ?? LOCAL_HOST);
