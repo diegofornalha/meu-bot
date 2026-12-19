@@ -308,6 +308,31 @@ export function cartoesDeConta(view: ContasClaudeView, p: { superAdmin: boolean;
   return out;
 }
 /**
+ * A chave de um cartão para "Ocultar": a conta do rodízio pelo número fixo dela, a conta desta pessoa pelo id. O cartão
+ * "Claude Code Global" inteiro (a máquina não contou as contas) não se oculta: null.
+ */
+export function chaveDoCartao(k: CartaoDeConta): string | null {
+  if (k.tipo === "rodizio" && k.n !== null) return `rodizio:${k.n}`;
+  if (k.tipo === "propria" && k.id !== null) return `propria:${k.id}`;
+  return null;
+}
+/** As chaves ocultas guardadas (JSON de lista de textos); lixo vira lista vazia. */
+export function lerOcultas(bruto: string | null): Set<string> {
+  try {
+    const v = JSON.parse(bruto ?? "[]") as unknown;
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && /^(rodizio|propria):\S{1,80}$/.test(x)).slice(0, 200) : []);
+  } catch { return new Set(); }
+}
+/**
+ * Tira da lista os cartões que a pessoa ocultou neste computador e os devolve à parte, para a área "Ocultas". Só a
+ * vista muda: a conta segue no rodízio e na contagem do topo.
+ */
+export function separarOcultas(t: ContasNaTela, ocultas: ReadonlySet<string>): { tela: ContasNaTela; ocultas: CartaoDeConta[] } {
+  const fora: CartaoDeConta[] = [];
+  const filtra = (l: CartaoDeConta[]): CartaoDeConta[] => l.filter((k) => { const c = chaveDoCartao(k); if (c !== null && ocultas.has(c)) { fora.push(k); return false; } return true; });
+  return { tela: { ...t, rodizio: filtra(t.rodizio), proprias: filtra(t.proprias) }, ocultas: fora };
+}
+/**
  * Os números do topo da lista: "4 contas", "2 suas", "1 em uso". Número que seria zero não aparece; "suas" só quando
  * não são todas. Quem não vê o rodízio inteiro (participante do Compartilhado) não lê um total que seria só o dele.
  */

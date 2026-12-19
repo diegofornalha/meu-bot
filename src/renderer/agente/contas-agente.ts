@@ -1,6 +1,6 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { type AcaoDaConta, type CartaoDeConta, type MedidaDeUso, type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, cartoesDeConta, contagemDasContas, explicacoesDoRodizio, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, eventoTexto, faltaAContaPropria, rodizioParaQuem, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada } from "../lib/contas-claude.js";
+import { type AcaoDaConta, type CartaoDeConta, type MedidaDeUso, type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, cartoesDeConta, chaveDoCartao, lerOcultas, separarOcultas, contagemDasContas, explicacoesDoRodizio, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, eventoTexto, faltaAContaPropria, rodizioParaQuem, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { botaoComIcone, cartaoRecolhido, faixaDeAviso, faixaDoResultado, secao, selo } from "../admin/pecas.js";
@@ -350,6 +350,23 @@ export function offerContaExigida(tab: Tab, code: string | undefined): boolean {
 
 /** "Ajustes e histórico" aberto: o guia repinta a cada leitura da máquina, e o cartão não pode fechar sozinho. */
 let ajustesAbertos = false;
+/** A área "Ocultas" aberta (mesmo motivo do `ajustesAbertos`). */
+let ocultasAbertas = false;
+/**
+ * As contas que a pessoa ocultou da lista, por máquina e só neste computador (localStorage): é a vista dela, a conta
+ * segue no rodízio. A chave é a de `chaveDoCartao`.
+ */
+const chaveDasOcultas = (): string => `contasOcultas:${ctx.windowHost}`;
+function contasOcultas(): Set<string> { try { return lerOcultas(localStorage.getItem(chaveDasOcultas())); } catch { return new Set(); } }
+function marcarOculta(chave: string, oculta: boolean): void {
+  const s = contasOcultas();
+  if (oculta) s.add(chave); else s.delete(chave);
+  try { if (s.size === 0) localStorage.removeItem(chaveDasOcultas()); else localStorage.setItem(chaveDasOcultas(), JSON.stringify([...s])); } catch { /* opcional */ }
+  if (!oculta && s.size === 0) ocultasAbertas = false;
+  ctx.paintGuide();
+}
+/** Quantos botões o cartão terá: as ações e o "Ocultar" (todo cartão de uma conta tem). */
+const botoesDoCartao = (k: CartaoDeConta): number => k.acoes.length + (chaveDoCartao(k) !== null ? 1 : 0);
 
 /** Uma barra de uso do cartão da conta: "Sessão ▓▓░░ 42% · 1h20m". null sem dado. */
 function medidaDaConta(rotulo: string, m: MedidaDeUso | null): HTMLElement | null {
@@ -407,7 +424,16 @@ function botaoDaAcao(a: AcaoDaConta, k: CartaoDeConta, v: ContasClaudeView): HTM
  */
 function cartaoDaConta(k: CartaoDeConta, v: ContasClaudeView, comLado: boolean): HTMLElement {
   const botoes = k.acoes.map((a) => botaoDaAcao(a, k, v)).filter((b): b is HTMLButtonElement => b !== null);
-  const card = el("div", `conta-cartao${k.emUso ? " em-uso" : ""}${botoes.length > 1 ? " muitas-acoes" : comLado ? " com-lado" : ""}`);
+  // "Ocultar" ao lado das ações: tira o cartão só desta lista, neste computador (a conta segue no rodízio).
+  const chave = chaveDoCartao(k);
+  if (chave !== null) {
+    const oc = el("button", "btn btn-ghost btn-small", "Ocultar"); oc.type = "button";
+    oc.title = "Esconde esta conta da lista neste computador; ela continua no rodízio. Volta em «Ocultas», no fim da lista";
+    oc.addEventListener("click", () => marcarOculta(chave, true));
+    botoes.unshift(oc);
+  }
+  const muitas = botoes.length > 1 || (botoes.length > 0 && k.nota !== null);
+  const card = el("div", `conta-cartao${k.emUso ? " em-uso" : ""}${muitas ? " muitas-acoes" : comLado ? " com-lado" : ""}`);
   const avatar = el("span", "conta-avatar", k.iniciais); avatar.setAttribute("aria-hidden", "true");
   const info = el("div", "conta-info");
   const linha = el("div", "conta-linha");
@@ -472,13 +498,15 @@ export function renderContasClaude(box: HTMLElement): void {
   // Com as contas do Claude no limite, quem responde é a reserva que a corrente desta máquina tiver (se tiver).
   const aviso = avisoSemConta(v, fallbackReserve(MODELO_PADRAO, ctx.account?.providers ?? [])[0] ?? null);
   if (aviso !== null) box.append(faixaDeAviso("aviso", aviso));
-  const todas = [...tela.rodizio, ...tela.proprias];
-  const comLado = todas.some((k) => k.nota !== null || k.acoes.length === 1);
+  // O que a pessoa ocultou sai da lista e vai para «Ocultas», no fim; a contagem do topo segue com todas.
+  const { tela: visiveis, ocultas } = separarOcultas(tela, contasOcultas());
+  const todas = [...visiveis.rodizio, ...visiveis.proprias];
+  const comLado = todas.some((k) => k.nota !== null || botoesDoCartao(k) === 1);
   const lista = el("div", "contas-lista");
-  for (const k of tela.rodizio) lista.append(cartaoDaConta(k, v, comLado));
+  for (const k of visiveis.rodizio) lista.append(cartaoDaConta(k, v, comLado));
   // A frase de quem cuida do rodízio fica entre as contas dele e as da pessoa ("as suas contas abaixo").
   if (tela.dica !== null) lista.append(el("p", "hint contas-dica", tela.dica));
-  for (const k of tela.proprias) lista.append(cartaoDaConta(k, v, comLado));
+  for (const k of visiveis.proprias) lista.append(cartaoDaConta(k, v, comLado));
   box.append(lista);
   if (travada && !compartilhado && v.contas.some((c) => c.global !== true && (!c.padrao || c.logada))) box.append(el("p", "hint", `${SO_SUPER_TIRA_CONTA} Para tirar uma conta do rodízio sem removê-la, use "Desligar".`));
   if (compartilhado && avisoDoRodizio !== null) renderAvisoDoRodizio(box, avisoDoRodizio);
@@ -493,6 +521,7 @@ export function renderContasClaude(box: HTMLElement): void {
   if (!add.hidden && botaoAdd.dica !== null) box.append(el("p", "hint", botaoAdd.dica));
   // O recado da ação: o que deu certo e o erro em faixa; o que ainda está em andamento, numa linha sem cor.
   if (contasMsg !== null) box.append(contasMsg.tom === "andamento" ? el("p", classeDoRecado(contasMsg.tom), contasMsg.text) : faixaDoResultado({ text: contasMsg.text, bad: contasMsg.tom === "bad" }));
+  if (ocultas.length > 0) box.append(areaDasOcultas(ocultas));
   // O que se mexe pouco fica recolhido: os limiares de troca (no Compartilhado, só do super admin) e as trocas feitas
   // fora do app (porteiro do claude): a pessoa vê que o WhatsApp ou o Terminal mudaram de conta e por quê.
   const trocas = (v.eventos ?? []).slice(-5).reverse();
@@ -511,6 +540,27 @@ export function renderContasClaude(box: HTMLElement): void {
   }
   if (trocas.length > 0) ajustes.corpo.append(secao("Últimas trocas", ...trocas.map((ev) => el("div", "hint conta-troca", eventoTexto(ev)))));
   box.append(ajustes.raiz);
+}
+
+/** «Ocultas (N)», recolhido: uma linha por conta escondida, com o estado e o "Mostrar" que a devolve à lista. */
+function areaDasOcultas(ocultas: CartaoDeConta[]): HTMLElement {
+  const area = cartaoRecolhido(`Ocultas (${ocultas.length})`, ocultasAbertas, [], (aberto) => { ocultasAbertas = aberto; });
+  area.raiz.classList.add("contas-ocultas");
+  area.corpo.append(el("p", "hint", "Escondidas só desta lista, neste computador: continuam no rodízio, respondendo normalmente."));
+  for (const k of ocultas) {
+    const chave = chaveDoCartao(k);
+    if (chave === null) continue;
+    const linha = el("div", "conta-oculta");
+    const avatar = el("span", "conta-avatar", k.iniciais); avatar.setAttribute("aria-hidden", "true");
+    const info = el("div", "conta-linha"); info.append(el("strong", "conta-titulo", k.titulo));
+    for (const s of k.selos) info.append(selo(s.texto, s.tom));
+    const mostrar = el("button", "btn btn-ghost btn-small", "Mostrar"); mostrar.type = "button";
+    mostrar.title = "Devolve esta conta à lista";
+    mostrar.addEventListener("click", () => marcarOculta(chave, false));
+    linha.append(avatar, info, mostrar);
+    area.corpo.append(linha);
+  }
+  return area.raiz;
 }
 
 /** Sai da conta do Claude Code nesta máquina; com `relogin`, já leva ao login (tutorial 1 ou modal). */
