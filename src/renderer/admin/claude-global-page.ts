@@ -133,7 +133,12 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
           r.addEventListener("click", () => { void rodar(`remover:${c.id}`, () => deps.api.adminClaudeGlobalContaRemover(c.id), "✓ Conta removida do rodízio."); });
           celAcoes.append(r);
         }
-        linha([td("adm-nome larga adm-quebra", `${typeof c.numero === "number" ? `Conta ${c.numero} · ` : ""}${c.email ?? c.rotulo}${dono !== null ? ` · de ${dono}` : ""}`), td("", pct(c.sessaoPct)), td("", pct(c.semanalPct)), td("", selo(c.ativa ? estadoConta(c) : "desligada do rodízio", tomDaConta(c), true)), celAcoes]);
+        // O número é o nome que todos veem; o e-mail e de quem é a conta ficam na linha de baixo, sem partir no meio.
+        const quem = c.email ?? c.rotulo, comNumero = typeof c.numero === "number";
+        const detalhe = [comNumero ? quem : null, dono !== null ? `de ${dono}` : null].filter((x): x is string => x !== null).join(" · ");
+        const celConta = td("adm-nome larga adm-quebra", el("strong", "", comNumero ? `Conta ${c.numero}` : quem));
+        if (detalhe !== "") celConta.append(el("span", "adm-nome-sub", detalhe));
+        linha([celConta, td("", pct(c.sessaoPct)), td("", pct(c.semanalPct)), td("", selo(c.ativa ? estadoConta(c) : "desligada do rodízio", tomDaConta(c), true)), celAcoes]);
       }
       rod.append(caixaDaTabela(t));
       const nova = botao("Adicionar conta ao rodízio", "nova");
