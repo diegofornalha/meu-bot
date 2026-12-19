@@ -521,12 +521,12 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 .onboard-lead[hidden] { display: none; }
 /* Linha de uso: o modo numa pílula tingida da cor dele, a conta em fonte fixa, e cada limite com rótulo, barra e
    percentual (sessão ciano, semanal magenta; a barra fica âmbar a partir de 80% e vermelha a partir de 95%). Uma linha
-   só: nunca quebra; quem cede largura é o e-mail, com reticências. */
+   só: nunca quebra; quem cede largura primeiro é o e-mail, com reticências, até um mínimo legível. */
 .ctx-line { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s-3); overflow: hidden; white-space: nowrap; }
 .ctx-line .seg { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .ctx-line .seg-model { padding: 1px var(--s-2); border-radius: var(--r-pill); font: 600 11px/1.5 var(--mono); background: hsl(var(--hue, 45) 85% 50% / .16); color: hsl(var(--hue, 45) 75% 27%); }
 @media (prefers-color-scheme: dark) { .ctx-line .seg-model { color: hsl(var(--hue, 45) 80% 76%); } }
-.ctx-line .seg-account { flex: 0 1 auto; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); color: var(--fg-2); }
+.ctx-line .seg-account { flex: 0 1 auto; min-width: 12ch; display: block; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); color: var(--fg-2); }
 .ctx-line .seg-session, .ctx-line .seg-ctx { --seg-cor: var(--seg-ctx); }
 .ctx-line .seg-weekly { --seg-cor: var(--seg-weekly); }
 .ctx-line .seg.nivel-warn, .ctx-line .seg-warn { --seg-cor: var(--warn); }
@@ -535,9 +535,16 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 .ctx-line .seg-barra i { display: block; height: 100%; min-width: 3px; border-radius: inherit; background: var(--seg-cor, var(--muted)); }
 .ctx-line .seg-pct { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--seg-cor, var(--fg-2)); }
 .ctx-line .seg-resto::before { content: "· "; }
-/* Estreita: primeiro saem o turno e o detalhe do contexto; no Duo fechado ficam a pílula e os dois limites, sem barra. */
-@media (max-width: 640px) { .ctx-line .seg-turn, .ctx-line .seg-ctx .seg-resto { display: none; } }
-@media (max-width: 420px) { .ctx-line { gap: var(--s-2); } .ctx-line .seg-account, .ctx-line .seg-age, .ctx-line .seg-ctx, .ctx-line .seg-barra, .ctx-line .seg-resto { display: none; } }
+/* Estreita: a tela mede a linha (apertarLinhaDeUso, renderer.ts) e sobe um degrau de cada vez até caber, do menos para
+   o mais importante. Não é @media: a linha tem a largura da conversa, que no Duo aberto é a janela menos a lista. No
+   último degrau ficam a pílula e os percentuais dos limites. */
+.ctx-line.aperto-1 .seg-turn, .ctx-line.aperto-1 .seg-ctx .seg-resto { display: none; }
+.ctx-line.aperto-2 .seg-account { display: none; }
+.ctx-line.aperto-3 .seg-age, .ctx-line.aperto-3 .seg-resto { display: none; }
+.ctx-line.aperto-4 .seg-ctx { display: none; }
+.ctx-line.aperto-5 .seg-barra { display: none; }
+.ctx-line.aperto-6 { gap: var(--s-2); }
+.ctx-line.aperto-6 .seg-espaco:not(.seg-warn, .seg-bad) { display: none; }
 /* Modo gravação (controle remoto ui_gravacao): o vídeo sai sem o e-mail da conta nem a prévia das conversas. */
 body.gravando .ctx-line .seg-account { display: none; }
 body.gravando .si-previa { visibility: hidden; }

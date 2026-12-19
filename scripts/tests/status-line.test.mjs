@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSegments, fmtK, timeUntil, ageText, thresholdToWarn, previewLine, nivelDoPct, ESPACO_THRESHOLDS } from "../../dist/renderer/lib/status-line.js";
+import { buildSegments, fmtK, timeUntil, ageText, thresholdToWarn, previewLine, nivelDoPct, apertoQueCabe, APERTO_MAX, ESPACO_THRESHOLDS } from "../../dist/renderer/lib/status-line.js";
 
 const NOW = 1_792_037_681_000; // 2026-10-15 ~01:14 BRT em ms
 const account = { email: "m6@databutton.com.br", assento: "Premium", sessionPct: 37, weeklyPct: 37, sessionResets: 1_792_043_400, weeklyResets: 1_792_472_400, updated: 1_792_037_681, providers: [] };
@@ -100,4 +100,23 @@ test("Claude Code Global: a conta é do admin, então a linha diz qual conta do 
   assert.deepEqual(todos.map((s) => s.kind), ["model", "account", "session", "weekly", "age"], "os limites seguem aparecendo");
   // Conta própria: como sempre.
   assert.equal(conta(account).text, "m6@databutton.com.br (Premium)");
+});
+
+test("linha de uso estreita: sobe um degrau de aperto de cada vez até caber, e cada degrau tem a sua regra no CSS", async () => {
+  const vistos = [];
+  assert.equal(apertoQueCabe((n) => { vistos.push(n); return false; }), 0, "cabe: nada sai");
+  assert.equal(apertoQueCabe((n) => n < 3), 3, "para no primeiro degrau em que cabe");
+  assert.equal(apertoQueCabe(() => true), APERTO_MAX, "nunca coube: fica no último, sem laço infinito");
+  assert.deepEqual(vistos, [0], "mede o estado sem aperto antes de tirar qualquer coisa");
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../../src/renderer/style.css", import.meta.url), "utf8");
+  for (let i = 1; i <= APERTO_MAX; i += 1) assert.match(css, new RegExp(`\\.ctx-line\\.aperto-${i}\\b`), `degrau ${i} sem regra`);
+  assert.doesNotMatch(css, /\.ctx-line\.aperto-7\b/, "degrau no CSS que a tela nunca aplica");
+  assert.doesNotMatch(css, /@media \((?:max|min)-width[^{]*\{\s*\.ctx-line/, "a linha tem a largura da conversa, não a da janela: nada de @media");
+  // A ordem é a da importância: a conta sai antes dos prazos, o contexto antes das barras, e os percentuais nunca.
+  const degrau = (sel) => Number(css.match(new RegExp(`\\.ctx-line\\.aperto-(\\d) ${sel}`))[1]);
+  assert.ok(degrau("\\.seg-turn") < degrau("\\.seg-account") && degrau("\\.seg-account") < degrau("\\.seg-age") && degrau("\\.seg-ctx \\{") > degrau("\\.seg-age") && degrau("\\.seg-barra") > degrau("\\.seg-ctx \\{"));
+  assert.doesNotMatch(css, /\.ctx-line\.aperto-\d[^{]*\.seg-(pct|model|session|weekly)\b/, "pílula e percentuais ficam até o fim");
+  const renderer = await readFile(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8");
+  assert.match(renderer, /new ResizeObserver\(\(\) => apertarLinhaDeUso\(\)\)\.observe\(ctxLine\)/, "reajusta quando a conversa muda de largura");
 });

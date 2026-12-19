@@ -22,8 +22,12 @@ barra do topo, da aba e da conversa vazia). Vale para o meu-bot e para os deriva
   e sessão e semanal com rótulo, barra e percentual em negrito. `Segment` (`lib/status-line.ts`) ganhou `rotulo`,
   `pct`, `resto` e `nivel` (a barra fica âmbar a partir de 80% e vermelha a partir de 95%, `nivelDoPct`); `text`
   continua igual, para a prévia de Tutoriais e os testes. `nivel` não é `tone`: a vista simples só mostra a linha
-  com `tone` (`.seg-warn`, `.seg-bad`), e isso não mudou. A linha nunca quebra: quem cede largura é o e-mail; até
-  640 px saem o turno e o detalhe do contexto; até 420 px ficam a pílula e os dois limites, sem barra.
+  com `tone` (`.seg-warn`, `.seg-bad`), e isso não mudou. A linha nunca quebra nem corta um segmento no
+  meio: quem cede largura primeiro é o e-mail (até 12 caracteres); se ainda não cabe, a tela mede e sobe um degrau
+  de aperto de cada vez (`apertarLinhaDeUso` no renderer, `apertoQueCabe` em `lib/status-line.ts`, regras
+  `.ctx-line.aperto-1` a `aperto-6`): turno e detalhe do contexto, conta, idade e prazos, contexto, barras; no
+  fim ficam a pílula e os percentuais. É medido na linha e não por `@media` porque ela tem a largura da conversa:
+  no Duo aberto, a janela menos a lista.
 - **"agora" no lugar de "now"** (`timeUntil`, constante `AGORA`): `lib/contas-claude.ts` e o aviso de limite da
   sessão comparavam com o texto antigo e mudaram junto (senão sairia "volta em agora").
 - **Recolher a caixa**: a seta mora no fim da linha de uso (`#composer-toggle`), fora do cartão. Recolhida a caixa,

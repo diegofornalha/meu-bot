@@ -54,7 +54,7 @@ import { clampSplitRatio, maxColunas, minDireita, parseSplitPref, splitAdd, spli
 import { recorteOculto, recorteTitulo, recortesPara, parseRecortesPref, type Recorte, type RecortesPref } from "./lib/recortes.js";
 import { favLabel, favOf, favTitleFor } from "./lib/favoritos.js";
 import { rankPalette, type PaletteItem } from "./lib/palette-rank.js";
-import { AGORA, ESPACO_THRESHOLDS, buildSegments, previewLine, SL_TEST_COMMAND, thresholdToWarn, timeUntil, type Segment } from "./lib/status-line.js";
+import { AGORA, APERTO_MAX, ESPACO_THRESHOLDS, apertoQueCabe, buildSegments, previewLine, SL_TEST_COMMAND, thresholdToWarn, timeUntil, type Segment } from "./lib/status-line.js";
 import { advanceOnboard, FINAL_MESSAGE, SKIPPED_MESSAGE, TOUR_INVITE, initialOnboardState, pickFeedback, welcomeMessage, type Feedback, type OnboardEvent, type OnboardState } from "./lib/onboarding.js";
 import { firstReplyOnHost, FALLBACK_TUTORIAL, clAuth, enterClaude, ligarContasAgente, logoutClaude, navHostsIn, offerClaudeLogin, offerContaExigida, offerSkillFromTurn, refreshClaudeLine, refreshContasClaude, renderContasClaude, contasClaudeView } from "./agente/contas-agente.js";
 import { ctx, ehRemoto } from "./app/ctx.js";
@@ -570,6 +570,17 @@ function noDoSegmento(s: Segment, modo: string): HTMLElement {
   return span;
 }
 
+/**
+ * A linha de uso nunca quebra nem corta um segmento no meio: se não cabe, sobe um degrau de aperto de cada vez (turno e
+ * detalhe do contexto, conta, idade e prazos, contexto, barras) até caber. Medido na linha, não na janela: com a lista
+ * aberta ao lado a conversa é mais estreita que a janela.
+ */
+function apertarLinhaDeUso(): void {
+  const aplica = (n: number): void => { for (let i = 1; i <= APERTO_MAX; i += 1) ctxLine.classList.toggle(`aperto-${i}`, i <= n); };
+  aplica(apertoQueCabe((n) => { aplica(n); return ctxLine.scrollWidth > ctxLine.clientWidth; }));
+}
+new ResizeObserver(() => apertarLinhaDeUso()).observe(ctxLine);
+
 /** Linha de uso acima da caixa de escrever, com os segmentos do statusline.sh da box: modo, Ctx, conta, Sessão, Semanal. */
 function paintContext(tab: Tab | null): void {
   // Zoom da janela fora de 100%: um segmento no fim (clique volta ao tamanho real), como a entrada de status do Cursor.
@@ -584,7 +595,7 @@ function paintContext(tab: Tab | null): void {
   if (!aberturaPronta) tab = null;
   if (tab === null) {
     if (zoomLevel === 0) { ctxLine.hidden = true; return; }
-    ctxLine.hidden = false; ctxLine.replaceChildren(zoomSeg()); ctxLine.title = ""; return;
+    ctxLine.hidden = false; ctxLine.replaceChildren(zoomSeg()); ctxLine.title = ""; apertarLinhaDeUso(); return;
   }
   const ctx = tab.context !== null && tab.context.tokens !== undefined && tab.context.budget !== undefined ? { tokens: tab.context.tokens, budget: tab.context.budget } : null;
   const segs = buildSegments({ model: tab.model, ctx, turn: tab.lastTurn, account, segments: statusLineSegs ?? account?.segments ?? null });
@@ -593,6 +604,7 @@ function paintContext(tab: Tab | null): void {
   const nodes = segs.map((s) => noDoSegmento(s, modo));
   if (zoomLevel !== 0) nodes.push(zoomSeg());
   ctxLine.replaceChildren(...nodes);
+  apertarLinhaDeUso();
   if (tab.context !== null && tab.context.total > 0) ctxLine.title = describeContext(tab.context);
 }
 

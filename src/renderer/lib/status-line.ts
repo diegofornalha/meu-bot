@@ -21,6 +21,18 @@ export interface Segment {
 /** A cor da barra de um limite: âmbar a partir de 80%, vermelha a partir de 95%. */
 export const nivelDoPct = (pct: number): "warn" | "bad" | undefined => (pct >= 95 ? "bad" : pct >= 80 ? "warn" : undefined);
 
+/**
+ * A linha de uso é uma linha só e tem a largura da conversa, que muda com a janela e com a lista aberta: em vez de
+ * adivinhar pela largura da janela, a tela mede. Cada degrau de aperto tira peças menos importantes (o CSS diz quais,
+ * `.ctx-line.aperto-N`); devolve o primeiro degrau em que a linha deixa de transbordar, ou o último.
+ */
+export const APERTO_MAX = 6;
+export function apertoQueCabe(transborda: (aperto: number) => boolean, max: number = APERTO_MAX): number {
+  let n = 0;
+  while (n < max && transborda(n)) n += 1;
+  return n;
+}
+
 /** 1234 → "1.2k", 2500000 → "2.5M" (igual ao fmt do statusline.sh). */
 export const fmtK = (n: number): string => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
 
