@@ -47,13 +47,19 @@ export function cartaoRecolhido(titulo: string, aberto: boolean, extras: readonl
   topo.append(icone("chevron-right", 14), el("strong", "", titulo), ...extras);
   const corpo = el("div", "adm-recolhido-corpo");
   raiz.append(topo, corpo);
-  if (aoMudar !== undefined) {
-    // O clique (e o Enter ou o espaço no título, que viram clique) ainda não trocou o estado: o que vale é o contrário.
-    topo.addEventListener("click", (ev) => { if (!ev.defaultPrevented) aoMudar(!raiz.open); });
-    // Aberto por outro caminho (a busca da página abre o que casa): só vale de um nó que ainda está na tela.
-    raiz.addEventListener("toggle", () => { if (raiz.isConnected) aoMudar(raiz.open); });
-  }
+  if (aoMudar !== undefined) ouvirRecolhido(raiz, topo, aoMudar);
   return { raiz, corpo };
+}
+/** O que `ouvirRecolhido` precisa do `<details>` e do `<summary>`: só o estado e os eventos (o teste passa objetos simples). */
+interface NoRecolhido { open: boolean; isConnected: boolean; addEventListener(tipo: string, ouvinte: (ev: Event) => void): void }
+/**
+ * Avisa `aoMudar` do aberto/fechado de um cartão recolhido. No clique do título (o Enter e o espaço viram clique) o
+ * estado ainda não trocou, então o que vale é o contrário do de agora. O `toggle` cobre o que abre por outro caminho
+ * (a busca da página abre o que casa) e só vale de um nó que ainda está na tela.
+ */
+export function ouvirRecolhido(raiz: NoRecolhido, topo: Pick<NoRecolhido, "addEventListener">, aoMudar: (aberto: boolean) => void): void {
+  topo.addEventListener("click", (ev) => { if (!ev.defaultPrevented) aoMudar(!raiz.open); });
+  raiz.addEventListener("toggle", () => { if (raiz.isConnected) aoMudar(raiz.open); });
 }
 
 /** Uma parte de um cartão com o seu rótulo em caixa alta; a segunda em diante ganha a linha que a separa da anterior. */
