@@ -155,3 +155,13 @@ admin** (o super admin recebe o catálogo inteiro).
 - **Site:** ficha `google-e-email`, produto do Modo Teste só no staging; a produção numa PR à parte (exceção em
   `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, segue em `MODULOS_PREVISTOS`, como o Computador: o `comPrevistos`
   o tira onde o catálogo vende.
+
+## Acervo: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-acervo`** ("Acervo", `modulos: false`): libera, como o Pro, a página Acervo no meu-bot. É só a
+  página (`ADICIONAL_DA_PAGINA`, `src/shared/paginas-de-adicional.ts`): as skills são do bot e continuam com ele; por
+  isso não há trava no main nem no backend, só a lista de add-ons alinhada (backend 1.18.31).
+- **Ainda sem preço:** entra só em `ADDONS_SO_CORTESIA` (o super admin o tem, o admin o dá por cortesia), com a ficha
+  `acervo` pronta no Marketplace. Não está em `MODULOS_PREVISTOS` nem no `wrangler.toml`: falta o dono dizer o preço e
+  criar o produto na AbacatePay (`docs/MARKETPLACE.md`).
+- **Compartilhado:** fora de `PAGINAS_DO_ADDON`: a ficha de lá continua tirando o Acervo.
