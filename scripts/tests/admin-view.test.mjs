@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deviceParts, deviceLine, pctDe, textoDoLimite, ADMIN_ACTIONS, actionResultText, agoText, dateInputToIso, gb, healthLines, isoToDateInput, licenseSummary, personSuffix, progressLines, timeAgo, transcriptionNote, visibleActions } from "../../dist/renderer/lib/admin-view.js";
+import { deviceParts, deviceLine, pctDe, textoDoLimite, ADMIN_ACTIONS, actionResultText, agoText, dateInputToIso, gb, healthLines, isoToDateInput, licenseSummary, personMeta, personSuffix, progressLines, timeAgo, transcriptionNote, visibleActions } from "../../dist/renderer/lib/admin-view.js";
 
 const probe = { reachable: true, user: "box", os: "Ubuntu", error: null, backendInstalled: true, backendListening: false, claudeLoggedIn: true, statusLine: false };
 const fmt = (d) => (d === null ? "" : `+${d}`);
@@ -78,6 +78,12 @@ test("timeAgo e personSuffix", () => {
   assert.equal(personSuffix(p, now), " · 203.0.113.7:2222 · visto há 30 min");
   assert.equal(personSuffix({ ...p, port: 22, local: true, seenAt: "" }, now), " · 203.0.113.7 · só alcançável deste Mac");
   assert.equal(personSuffix({ ...p, machine: "colima", port: 22, seenAt: "" }, now), " · colima · 203.0.113.7");
+  // As mesmas partes, separadas: a sublinha da linha em duas alturas e o "visto há" que vai à direita.
+  assert.deepEqual(personMeta(p, now), { linha: ["203.0.113.7:2222"], visto: "visto há 30 min" });
+  assert.deepEqual(personMeta({ ...p, machine: "colima", port: 22, local: true, conta: "bia@exemplo.com", seenAt: "" }, now), { linha: ["colima", "203.0.113.7", "só alcançável deste Mac", "bia@exemplo.com"], visto: "" });
+  assert.equal(personSuffix({ ...p, machine: "colima", port: 22, conta: "bia@exemplo.com" }, now), " · colima · 203.0.113.7 · bia@exemplo.com · visto há 30 min");
+  // Data que não se lê: sem "visto há", e sem o " · " solto no fim.
+  assert.equal(personSuffix({ ...p, port: 22, seenAt: "lixo" }, now), " · 203.0.113.7");
   // A conta que a página Suporte achou para a máquina (cache): o e-mail entra antes do "visto há".
   assert.equal(personSuffix({ ...p, conta: "bia@exemplo.com" }, now), " · 203.0.113.7:2222 · bia@exemplo.com · visto há 30 min");
   assert.equal(personSuffix({ ...p, conta: null, port: 22, seenAt: "" }, now), " · 203.0.113.7");

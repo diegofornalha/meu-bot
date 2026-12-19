@@ -249,9 +249,19 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
   return t === "" ? "" : `visto ${t}`;
 }
 
-/** O que vai depois do nome da pessoa na lista do seletor: endereço, alcance e "visto há". */
-export const personSuffix = (p: SupportPerson, now: number = Date.now()): string =>
-  ` · ${p.machine !== null ? `${p.machine} · ` : ""}${p.hostname}${p.port !== 22 ? `:${p.port}` : ""}${p.local ? " · só alcançável deste Mac" : ""}${p.conta ? ` · ${p.conta}` : ""}${p.seenAt !== "" ? ` · ${timeAgo(p.seenAt, now)}` : ""}`;
+/**
+ * A pessoa na lista do seletor, em partes: a sublinha (máquina como ela a chama, endereço, alcance e conta) e o
+ * "visto há", que vai à direita da linha. "" em `visto` quando não há data, ou ela não se lê.
+ */
+export function personMeta(p: SupportPerson, now: number = Date.now()): { linha: string[]; visto: string } {
+  const linha = [...(p.machine !== null ? [p.machine] : []), `${p.hostname}${p.port !== 22 ? `:${p.port}` : ""}`, ...(p.local ? ["só alcançável deste Mac"] : []), ...(p.conta ? [p.conta] : [])];
+  return { linha, visto: p.seenAt !== "" ? timeAgo(p.seenAt, now) : "" };
+}
+/** As mesmas partes numa linha só, cada uma depois de " · " (o texto corrido de antes das duas alturas). */
+export const personSuffix = (p: SupportPerson, now: number = Date.now()): string => {
+  const m = personMeta(p, now);
+  return [...m.linha, ...(m.visto !== "" ? [m.visto] : [])].map((x) => ` · ${x}`).join("");
+};
 
 export const EMPTY_PEOPLE_TEXT = "Ninguém ainda. Clique em \"Sincronizar ssh\" para trazer as máquinas do seu ~/.ssh/config, ou use \"Adicionar\" com o código dela ou um host (ssh agente-box). Com a caixa de entrada configurada (scripts/suporte-setup.mjs), quem ligar \"Permitir suporte\" no meu-bot aparece aqui sozinho.";
 /** O que um selo do cartão "Quem entra" mostra: o rótulo e o que o título (ao passar o mouse) acrescenta sobre a chave. */
