@@ -526,7 +526,7 @@ const contasClaude = require("../../backend-colima/contas-claude.js");
 const UUID_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const loginDoCliente = () => ({ accessToken: `sk-ant-${"a".repeat(40)}`, refreshToken: `sk-ant-${"r".repeat(40)}`, expiresAt: Date.now() + 3600_000, scopes: ["user:inference"] });
 /** O intermediário de pé com um registro do root de verdade (pasta descartável), as regras encenadas e sem rede. */
-async function intermediario({ config, exigencia = {}, perfil = { account: { uuid: UUID_A, email: "cliente@exemplo.com" }, organization: { organization_type: "claude_max" } } }) {
+async function intermediario({ config, exigencia = {}, conferencia, perfil = { account: { uuid: UUID_A, email: "cliente@exemplo.com" }, organization: { organization_type: "claude_max" } } }) {
   const home = mkdtempSync(path.join(tmpdir(), "cg-root-"));
   const cs = contasClaude.abrir({ base: path.join(home, ".local", "share", "meu-bot"), claudeHome: path.join(home, ".claude"), claudeJson: path.join(home, ".claude.json"), maxContas: 40 });
   mkdirSync(path.join(etc, "chaves"), { recursive: true });
@@ -536,7 +536,7 @@ async function intermediario({ config, exigencia = {}, perfil = { account: { uui
   const entrega = { perfil: async () => perfil, renovar: async (c) => ({ ...c, refreshToken: `${c.refreshToken}-novo` }), gravar: relay.gravarConta };
   // Para o laço das conversas, o registro não escolhe ninguém: o que importa aqui é se o pedido chega ao laço.
   const contas = { ...cs, escolher: () => null, proximaDisponivelEm: () => null };
-  const srv = relay.servir(0, { contas, config: () => contasDeUsuarios.lerConfig(cfg), exigencia: () => contasDeUsuarios.lerExigencia({ usuarios: exigencia }), entrega });
+  const srv = relay.servir(0, { contas, config: () => contasDeUsuarios.lerConfig(cfg), exigencia: () => contasDeUsuarios.lerExigencia({ usuarios: exigencia }), entrega, conferencia, estadoDaConferencia: { em: 0, rodando: false } });
   await new Promise((ok) => srv.once("listening", ok));
   const base = `http://127.0.0.1:${srv.address().port}`;
   const pedir = (usuario, caminho, opts = {}) => fetch(`${base}${caminho}`, { ...opts, headers: { authorization: `Bearer ${chaves[usuario]}`, "content-type": "application/json", ...(opts.headers || {}) } });
@@ -868,5 +868,42 @@ test("quem o admin marcou na máquina tira pela rota, mesmo sem regra da conta; 
     const ok = await m.pedir("box-1", "/meu-bot/rodizio/contas/2", { method: "DELETE" });
     assert.equal(ok.status, 200); assert.deepEqual(await ok.json(), { n: 2 });
     assert.deepEqual((await m.rodizio("box-1")).contas.map((c) => c.rotulo), ["Conta 1"]);
+  } finally { relay.ultimaContaDe.clear(); m.fim(); }
+});
+
+test("super admin confere todas as contas pela rota: o uso lido agora aparece na lista; os demais são recusados e nem veem a marca", async () => {
+  const lidos = [];
+  const conferencia = { token: async (c) => `tok-${c.id}`, uso: async (t) => { lidos.push(t); return { sessao: { pct: 37, resets: 1_900_000_000 }, semanal: { pct: 81, resets: 1_900_400_000 } }; } };
+  const m = await intermediario({ config: { contribuicao: true }, exigencia: { "box-1": { exige: false, tiraContas: true }, "box-c3": { exige: true } }, conferencia });
+  try {
+    assert.equal((await m.entregar("box-c3")).status, 200);
+    const conferir = (usuario, opts = { method: "POST" }) => m.pedir(usuario, "/meu-bot/rodizio/conferir", opts);
+    // A marca que faz o app mostrar o "Conferir tudo" só vai para quem pode; nos demais o campo nem existe.
+    assert.equal((await m.rodizio("box-1")).confere, true);
+    assert.doesNotMatch(JSON.stringify(await m.rodizio("box-c3")), /confere/);
+    assert.doesNotMatch(JSON.stringify(await m.rodizio("box-c1")), /confere/);
+    // Sem chave, sem a marca (mesmo o dono da conta) e fora do POST exato: nada é lido.
+    const origem = new URL((await m.pedir("box-c3", "/saude")).url).origin;
+    assert.equal((await fetch(`${origem}/meu-bot/rodizio/conferir`, { method: "POST" })).status, 401);
+    const dono = await conferir("box-c3");
+    assert.equal(dono.status, 403); assert.equal(dono.headers.get("cache-control"), "no-store");
+    assert.deepEqual((await dono.json()).erro, { codigo: "so_super", mensagem: "só um super admin confere as contas do rodízio desta máquina" });
+    assert.equal((await (await conferir("box-c1")).json()).erro.codigo, "so_super");
+    assert.equal((await conferir("box-1", { method: "GET" })).status, 403, 'GET cai no "só atende conversas"');
+    assert.equal((await m.pedir("box-1", "/meu-bot/rodizio/conferir/2", { method: "POST" })).status, 403);
+    assert.deepEqual(lidos, []);
+    // O super admin: a conta com login é lida (a do login do root, aqui sem login, fica de fora) e a lista muda na hora.
+    const antes = (await m.rodizio("box-1")).contas.find((c) => c.rotulo === "Conta 2");
+    assert.deepEqual([antes.sessao, antes.semanal], [null, null]);
+    const ok = await conferir("box-1");
+    assert.equal(ok.status, 200); assert.equal(ok.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await ok.json(), { conferidas: 1, falhas: 0 });
+    assert.equal(lidos.length, 1);
+    const depois = (await m.rodizio("box-1")).contas.find((c) => c.rotulo === "Conta 2");
+    assert.deepEqual([depois.sessao, depois.semanal, depois.estado], [{ pct: 37, resets: 1_900_000_000 }, { pct: 81, resets: 1_900_400_000 }, "ok"]);
+    // De novo em seguida: a máquina segura 30 s entre um pedido e outro.
+    const cedo = await conferir("box-1");
+    assert.equal(cedo.status, 429); assert.equal((await cedo.json()).erro.codigo, "cedo");
+    assert.equal(lidos.length, 1);
   } finally { relay.ultimaContaDe.clear(); m.fim(); }
 });

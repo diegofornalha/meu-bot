@@ -1102,6 +1102,21 @@ const server = http.createServer(async (req, res) => {
         auditar('conta-claude.tirada-do-rodizio', `Conta ${r.n}`);
         return json(res, 200, { ...contas.listar(), tirada: { n: r.n } });
       }
+      // "Conferir tudo" do super admin: o intermediário relê o uso de todas as contas do rodízio (quem decide se este
+      // usuário pode é ele) e, de quebra, as contas daqui com login são relidas também. A lista volta com os números novos.
+      if (url.pathname === '/v1/meu-bot/contas-claude/rodizio/conferir' && req.method === 'POST') {
+        const r = await contas.conferirRodizio();
+        if (!r.ok) return json(res, r.status >= 400 && r.status < 600 ? r.status : 502, { error: { message: r.mensagem, type: 'invalid_request_error', code: r.codigo } });
+        let conferidas = r.conferidas; let falhas = r.falhas;
+        for (const c of contas.listar().contas) {
+          if (c.global || !c.logada) continue;
+          contas.conferir(c.id);
+          const why = await atualizarUsoPelaApi(contas.conta(c.id), 0);
+          if (why === 'updated' || why === 'fresh') conferidas++; else falhas++;
+        }
+        auditar('conta-claude.rodizio-conferido', `${conferidas} conta(s)`);
+        return json(res, 200, { ...contas.listar(), conferido: { conferidas, falhas } });
+      }
       const m = /^\/v1\/meu-bot\/contas-claude\/(padrao|c-[a-f0-9]{8})(?:\/(usar-agora|conferir|compartilhar))?$/.exec(url.pathname);
       if (m === null) return json(res, 404, { error: { message: 'conta inválida', type: 'invalid_request_error' } });
       const c = contas.conta(m[1]);

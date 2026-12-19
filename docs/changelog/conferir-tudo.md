@@ -1,0 +1,3 @@
+### Contas do Claude: "Conferir tudo" para o super admin
+#### Adicionado
+- Na lista "Contas do Claude nesta máquina", ao lado da contagem ("10 contas"), o super admin ganhou o botão "Conferir tudo": a máquina relê na hora o uso da sessão e da semana de todas as contas do rodízio, e a lista volta com os números de agora. Antes, o uso de uma conta só mudava quando ela respondia a alguém, e conta parada mostrava o percentual de horas atrás. Conferir não gasta o limite de nenhuma conta; a que não responder fica como estava, e o recado diz quantas foram lidas. O botão aparece depois que o Claude Code Global da máquina for atualizado.

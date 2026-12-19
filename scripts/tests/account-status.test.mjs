@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
-const { readClaudeStatus, refreshRateLimits, readAccessToken, servicoKeychain } = require("../../backend-colima/account-status.js");
+const { readClaudeStatus, refreshRateLimits, janelasDoUso, readAccessToken, servicoKeychain } = require("../../backend-colima/account-status.js");
 import { createHash } from "node:crypto";
 
 /** HOME descartável com os arquivos dados em ~/.cache/claude-statusline/. */
@@ -110,4 +110,10 @@ test("refreshRateLimits: sem login ou token vencido não chama a API", async () 
   const vencido = homeWithLogin(now - 7200_000);
   try { assert.equal(await refreshRateLimits({ home: vencido, fetchImpl: fakeFetch(calls), now }), "no-token"); assert.equal(calls.length, 0); }
   finally { rmSync(vencido, { recursive: true, force: true }); }
+});
+
+test("janelasDoUso: as duas janelas da API de uso, com percentual inteiro e a volta em epoch; sem janela nenhuma, null", () => {
+  assert.deepEqual(janelasDoUso({ five_hour: { utilization: 26.4, resets_at: "2027-01-15T08:00:00Z" }, seven_day: { utilization: 15, resets_at: null } }), { sessao: { pct: 26, resets: Date.parse("2027-01-15T08:00:00Z") / 1000 }, semanal: { pct: 15, resets: null } });
+  assert.deepEqual(janelasDoUso({ seven_day: { utilization: 99.6 } }), { sessao: { pct: null, resets: null }, semanal: { pct: 100, resets: null } }, "janela que não veio fica sem percentual");
+  for (const nada of [null, undefined, "x", {}, { five_hour: null, seven_day: null }]) assert.equal(janelasDoUso(nada), null);
 });

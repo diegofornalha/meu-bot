@@ -512,3 +512,39 @@ test("tirar do rodízio: o pedido vai ao intermediário com a chave do usuário 
     assert.equal(await codigo(1), "502 rede");
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
+
+test("conferir o rodízio: o pedido vai ao intermediário com a chave do usuário, a lista é relida e a recusa volta com o motivo", async () => {
+  const { home, reg } = ambiente();
+  try {
+    assert.deepEqual([contasClaude.lerRegrasDoRodizio({ confere: true }).confere, "confere" in contasClaude.lerRegrasDoRodizio({ confere: "sim" }), "confere" in contasClaude.lerRegrasDoRodizio(null)], [true, false, false], "a marca só passa como `true`");
+    const pedidos = [];
+    let responder = async () => ({ status: 200, json: async () => ({ conferidas: 9, falhas: 1 }) });
+    let rodizio = [{ n: 1, estado: "ok", sessao: { pct: 0, resets: null } }];
+    const dep = { fetch: async (url, opts = {}) => { pedidos.push({ url, method: opts.method || "GET", auth: opts.headers.authorization, body: opts.body ?? null }); if (url.endsWith("/meu-bot/rodizio")) return { status: 200, json: async () => ({ contas: rodizio, confere: true }) }; return responder(); } };
+    assert.deepEqual(await reg.conferirRodizio(dep), { ok: false, status: 409, codigo: "sem_global", mensagem: "esta máquina não tem o Claude Code Global ligado para você" });
+    assert.deepEqual(pedidos, [], "sem o global, nada sai daqui");
+    const arq = path.join(home, ".local", "share", "meu-bot", "claude-global.json");
+    mkdirSync(path.dirname(arq), { recursive: true }); writeFileSync(arq, JSON.stringify({ url: "http://127.0.0.1:18780", chave: "B".repeat(40) }));
+    await reg.atualizarRodizio({ ...dep, forcar: true }); pedidos.length = 0;
+    assert.equal(reg.regrasDoRodizio().confere, true);
+    // Aceito: o POST leva só a chave; a lista é relida na hora (sem esperar o minuto do cache) com os números novos.
+    rodizio = [{ n: 1, estado: "ok", sessao: { pct: 26, resets: null } }];
+    assert.deepEqual(await reg.conferirRodizio(dep), { ok: true, conferidas: 9, falhas: 1 });
+    assert.deepEqual(pedidos[0], { url: "http://127.0.0.1:18780/meu-bot/rodizio/conferir", method: "POST", auth: `Bearer ${"B".repeat(40)}`, body: null });
+    assert.equal(pedidos[1].url, "http://127.0.0.1:18780/meu-bot/rodizio");
+    assert.equal(reg.rodizio()[0].sessao.pct, 26);
+    // Contagem fora da régua não vai para a tela.
+    responder = async () => ({ status: 200, json: async () => ({ conferidas: "muitas", falhas: -1 }) });
+    assert.deepEqual(await reg.conferirRodizio(dep), { ok: true, conferidas: 0, falhas: 0 });
+    // Recusas: a do intermediário (com o motivo dele), a de um intermediário de antes (403 sem o nosso corpo) e a queda.
+    responder = async () => ({ status: 403, json: async () => ({ erro: { codigo: "so_super", mensagem: "só um super admin confere as contas do rodízio desta máquina" } }) });
+    assert.deepEqual(await reg.conferirRodizio(dep), { ok: false, status: 403, codigo: "so_super", mensagem: "só um super admin confere as contas do rodízio desta máquina" });
+    responder = async () => ({ status: 429, json: async () => ({ erro: { codigo: "cedo", mensagem: "as contas acabaram de ser conferidas; tente de novo em 12 s" } }) });
+    assert.equal((await reg.conferirRodizio(dep)).codigo, "cedo");
+    responder = async () => ({ status: 403, json: async () => ({ type: "error", error: { type: "permission_error", message: "o Claude Code Global só atende conversas" } }) });
+    const antigo = await reg.conferirRodizio(dep);
+    assert.equal(antigo.codigo, "antigo"); assert.match(antigo.mensagem, /o admin precisa atualizá-lo/);
+    responder = async () => { throw new Error("ECONNREFUSED"); };
+    assert.deepEqual([(await reg.conferirRodizio(dep)).status, (await reg.conferirRodizio(dep)).codigo], [502, "rede"]);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});

@@ -10,7 +10,7 @@ import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
-import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
+import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { getTunnelState } from "../maquina/tunnel";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
@@ -30,7 +30,7 @@ import { numerosOk } from "../navegador/navegador-whatsapp-hermes-core";
 import { crmCriarPipeline, crmDefinirPadrao, crmLocal } from "../crm/crm-local";
 import { caps } from "../app/variant";
 import { papelConfirmado } from "../conta/conta";
-import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../../shared/conta-claude-trava";
+import { confereContasDoRodizio, contaDoClaudeTravada, SO_SUPER_CONFERE_CONTAS, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../../shared/conta-claude-trava";
 import { eventoHook } from "../app/depuracao";
 import { disableSshCheck, restoreLastPolicy } from "../maquina/tailscale";
 import { cancelPairing, esquecerWhatsapp, pairingInProgress, runSsh, setDmPolicy, setTypingMode, startPairing, whatsappBranch, whatsappEscolherAgente, whatsappLogout, whatsappSetDono, whatsappStatus, whatsappUazapi } from "../whatsapp/whatsapp";
@@ -642,6 +642,15 @@ export function registerClientIpc(): void {
     if (p === null) throw new Error("não consegui confirmar a sua conta agora (entre na conta e confira a internet)");
     if (!tiraContaDoRodizio(p.admin)) throw new Error(SO_SUPER_TIRA_CONTA);
     return tirarDoRodizioClaude(h.host, n);
+  });
+  // "Conferir tudo": reler o uso de todas as contas do rodízio de uma vez, só o super admin. Como no "tirar", o papel
+  // é confirmado na conta agora, e a máquina confere de novo pelo que a conta-api disse a ela.
+  handleClient("contas-claude:rodizio-conferir", async (event) => {
+    const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");
+    const p = await papelConfirmado();
+    if (p === null) throw new Error("não consegui confirmar a sua conta agora (entre na conta e confira a internet)");
+    if (!confereContasDoRodizio(p.admin)) throw new Error(SO_SUPER_CONFERE_CONTAS);
+    return conferirRodizioClaude(h.host);
   });
   handleClient("contas-claude:limiares", (event, payload: unknown) => {
     const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");

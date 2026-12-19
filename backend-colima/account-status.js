@@ -98,6 +98,18 @@ function readAccessToken(home = os.homedir(), now = Date.now(), keychain = proce
 const toEpoch = (iso) => { const t = typeof iso === 'string' ? Date.parse(iso) : NaN; return Number.isFinite(t) ? Math.floor(t / 1000) : null; };
 const pct = (v) => { const n = num(v); return n === null ? null : Math.round(n); };
 
+/**
+ * As duas janelas da resposta da API de uso (`five_hour` e `seven_day`): o percentual inteiro e a volta em epoch s.
+ * null = a resposta não traz janela nenhuma. É a mesma leitura para o cache de limites daqui e para o intermediário
+ * do Claude Code Global, quando o super admin manda conferir as contas do rodízio (claude-global-contas.js).
+ */
+function janelasDoUso(u) {
+  const fh = u && typeof u === 'object' ? u.five_hour : null;
+  const sd = u && typeof u === 'object' ? u.seven_day : null;
+  if (!fh && !sd) return null;
+  return { sessao: { pct: pct(fh && fh.utilization), resets: toEpoch(fh && fh.resets_at) }, semanal: { pct: pct(sd && sd.utilization), resets: toEpoch(sd && sd.resets_at) } };
+}
+
 const inflight = new Map(); // arquivo de cache → Promise em andamento
 /**
  * Renova o cache de limites (ratelimits.json) pela API de uso da conta quando ele tem mais de `maxAgeS` segundos
@@ -119,13 +131,11 @@ async function refreshRateLimits({ home = os.homedir(), maxAgeS = RATELIMITS_MAX
     try {
       const r = await fetchImpl(USAGE_URL, { headers: { Authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20' }, signal: AbortSignal.timeout(8000) });
       if (!r.ok) return `http-${r.status}`;
-      const u = await r.json();
-      const fh = u && typeof u === 'object' ? u.five_hour : null;
-      const sd = u && typeof u === 'object' ? u.seven_day : null;
-      if (!fh && !sd) return 'no-limits';
+      const j = janelasDoUso(await r.json());
+      if (j === null) return 'no-limits';
       const out = {
-        session_pct: pct(fh && fh.utilization), session_resets: toEpoch(fh && fh.resets_at),
-        weekly_pct: pct(sd && sd.utilization), weekly_resets: toEpoch(sd && sd.resets_at),
+        session_pct: j.sessao.pct, session_resets: j.sessao.resets,
+        weekly_pct: j.semanal.pct, weekly_resets: j.semanal.resets,
         updated: Math.floor(now / 1000),
       };
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -141,4 +151,4 @@ async function refreshRateLimits({ home = os.homedir(), maxAgeS = RATELIMITS_MAX
   return p;
 }
 
-module.exports = { readClaudeStatus, readSegments, refreshRateLimits, readAccessToken, servicoKeychain, SEGMENT_KEYS, RATELIMITS_MAX_AGE_S };
+module.exports = { readClaudeStatus, readSegments, refreshRateLimits, janelasDoUso, readAccessToken, servicoKeychain, SEGMENT_KEYS, RATELIMITS_MAX_AGE_S, USAGE_URL };

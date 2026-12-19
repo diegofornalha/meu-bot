@@ -1,5 +1,5 @@
 /** Textos da seção "Contas do Claude" (tutorial 1): estado, uso e aviso de "todas no limite". Puro: testável. */
-import type { ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView, EntregaDeConta, RegrasDoRodizio, RetiradaDoRodizio } from "../../shared/ipc";
+import type { ConferenciaDoRodizio, ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView, EntregaDeConta, RegrasDoRodizio, RetiradaDoRodizio } from "../../shared/ipc";
 import { AGORA, nivelDoPct, timeUntil } from "./status-line.js";
 
 /** "17:05" no fuso deste Mac para um epoch em segundos. */
@@ -87,7 +87,7 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
 /**
  * As regras do rodízio para este usuário, como vieram na conta global da lista. O dado é da máquina: só `true` liga, e
  * quem não é exigido está em dia. null = a máquina não manda regras (backend ou intermediário de antes): a tela segue
- * como era.
+ * como era. `confere` só entra quando a máquina disse `true`: este usuário manda reler o uso de todas as contas.
  */
 export function regrasDoRodizio(view: ContasClaudeView | null): RegrasDoRodizio | null {
   const g = view?.contas.find((c) => c.global === true);
@@ -96,7 +96,7 @@ export function regrasDoRodizio(view: ContasClaudeView | null): RegrasDoRodizio 
   const exige = r.exige === true;
   const suas = typeof r.suas === "number" && Number.isInteger(r.suas) && r.suas >= 0 && r.suas <= 99 ? r.suas : 0;
   const cortesiaAte = typeof r.cortesiaAte === "string" && !Number.isNaN(Date.parse(r.cortesiaAte)) ? r.cortesiaAte : null;
-  return { aceitaContas: r.aceitaContas === true, exige, emDia: !exige || r.emDia === true, suas, cortesiaAte };
+  return { aceitaContas: r.aceitaContas === true, exige, emDia: !exige || r.emDia === true, suas, cortesiaAte, ...(r.confere === true ? { confere: true } : {}) };
 }
 /** A pessoa precisa de uma conta própria no rodízio e não tem uma valendo: o Claude não responde até ela entrar. */
 export const faltaAContaPropria = (r: RegrasDoRodizio | null): boolean => r !== null && r.exige && !r.emDia;
@@ -158,6 +158,17 @@ export function textoDaEntrega(r: EntregaDeConta): { text: string; ok: boolean }
 export function textoDaRetirada(r: RetiradaDoRodizio): { text: string; ok: boolean } {
   if (r.ok) return { ok: true, text: `✓ Conta ${r.n} removida do rodízio.` };
   return { ok: false, text: `✗ A conta não saiu do rodízio: ${r.mensagem}.` };
+}
+/**
+ * O recado depois do "Conferir tudo" do super admin: quantas contas tiveram o uso relido, quantas não responderam (e
+ * ficaram como estavam), ou o motivo de a máquina não ter conferido.
+ */
+export function textoDaConferencia(r: ConferenciaDoRodizio): { text: string; ok: boolean } {
+  if (!r.ok) return { ok: false, text: `✗ Os limites não foram conferidos: ${r.mensagem}.` };
+  const contas = (n: number): string => (n === 1 ? "1 conta" : `${n} contas`);
+  if (r.conferidas === 0) return { ok: false, text: r.falhas === 0 ? "✗ Nenhuma conta com login para conferir." : `✗ Nenhuma conta respondeu agora (${contas(r.falhas)}): os limites ficaram como estavam.` };
+  if (r.falhas === 0) return { ok: true, text: `✓ Limites atualizados: ${contas(r.conferidas)}.` };
+  return { ok: true, text: `✓ Limites atualizados em ${r.conferidas} de ${contas(r.conferidas + r.falhas)}; ${r.falhas === 1 ? "1 não respondeu e ficou como estava" : `${r.falhas} não responderam e ficaram como estavam`}.` };
 }
 /**
  * O que cada pessoa vê do rodízio do Claude Code Global no tutorial "Contas" (decisão do dono, 16 dez 2026). No Claude
@@ -226,7 +237,7 @@ export interface CartaoDeConta {
   nota: string | null;
 }
 /** As contas na ordem da tela: as do rodízio, a frase que as explica e as contas da própria pessoa nesta máquina. */
-export interface ContasNaTela { rodizio: CartaoDeConta[]; dica: string | null; proprias: CartaoDeConta[]; /** A pessoa vê o rodízio inteiro (fora do Compartilhado, ou super admin). */ completo: boolean; compartilhado: boolean }
+export interface ContasNaTela { rodizio: CartaoDeConta[]; dica: string | null; proprias: CartaoDeConta[]; /** A pessoa vê o rodízio inteiro (fora do Compartilhado, ou super admin). */ completo: boolean; compartilhado: boolean; /** O "Conferir tudo" do topo: super admin na conta e a máquina disse que ele pode (`confere` nas regras). */ confereTudo: boolean }
 
 const TOM_DO_SELO: Record<"ok" | "warn" | "err" | "muted", TomDoSelo> = { ok: "ok", warn: "aviso", err: "erro", muted: "neutro" };
 /** "pronta" é o estado de sempre: sai sem cor, para o verde ficar com a conta que está respondendo. */
@@ -244,11 +255,13 @@ export function iniciaisDaConta(email: string | null, rotulo: string): string {
  * por `linhasDoRodizio` e `rodizioParaQuem`, então a regra de privacidade é a de sempre: o e-mail só entra quando a
  * máquina o mandou, e o participante do Compartilhado só recebe as contas dele. `tiraDoRodizio` é o papel na conta
  * (super admin); o botão "tirar" pede também a marca da máquina em cada conta. `travada`: máquina do produto, onde só o
- * super admin sai do login padrão ou remove uma conta.
+ * super admin sai do login padrão ou remove uma conta. `confere`: o papel na conta deixa conferir todas (super admin);
+ * o "Conferir tudo" pede também a marca da máquina nas regras do rodízio, como o "tirar".
  */
-export function cartoesDeConta(view: ContasClaudeView, p: { superAdmin: boolean; tiraDoRodizio: boolean; travada: boolean }, nowMs = Date.now()): ContasNaTela {
-  const compartilhado = regrasDoRodizio(view)?.aceitaContas === true;
-  const out: ContasNaTela = { rodizio: [], dica: null, proprias: [], completo: !compartilhado || p.superAdmin, compartilhado };
+export function cartoesDeConta(view: ContasClaudeView, p: { superAdmin: boolean; tiraDoRodizio: boolean; travada: boolean; confere?: boolean }, nowMs = Date.now()): ContasNaTela {
+  const regras = regrasDoRodizio(view);
+  const compartilhado = regras?.aceitaContas === true;
+  const out: ContasNaTela = { rodizio: [], dica: null, proprias: [], completo: !compartilhado || p.superAdmin, compartilhado, confereTudo: p.confere === true && regras?.confere === true };
   for (const c of view.contas) {
     if (c.global === true) {
       const quem = rodizioParaQuem(linhasDoRodizio(c.rodizio, nowMs), { compartilhado, superAdmin: p.superAdmin });

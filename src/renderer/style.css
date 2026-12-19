@@ -1718,6 +1718,9 @@ body.portao-addon #btn-palette { display: none !important; }
 .contas-titulo h3 { margin: 0; font-size: var(--t-4); font-weight: 700; }
 .contas-titulo p { margin: 0; font-size: var(--t-2); line-height: 1.45; color: var(--muted); }
 .contas-numeros { flex: none; }
+/* A contagem e o "Conferir tudo" do super admin: juntos à direita do título; na coluna estreita descem para baixo dele. */
+.contas-lado { flex: none; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.contas-conferir { flex: none; }
 .contas-lista { display: flex; flex-direction: column; gap: var(--s-2); }
 .contas-lista > .contas-dica { max-width: none; padding: 2px; line-height: 1.45; }
 .conta-cartao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); }

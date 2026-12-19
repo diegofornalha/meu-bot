@@ -513,6 +513,21 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     falam com a mesma máquina, então o super admin de qualquer um dos dois ambientes tira), o provisionador
     reinstalado (`scripts/provisionador-instalar.mjs`), o intermediário atualizado (aba "Claude Code Global") e o
     backend do usuário na 1.18.20.
+  - O super admin confere todas as contas de uma vez (19 dez, "Conferir tudo" ao lado da contagem): o uso de uma
+    conta do rodízio só mudava quando uma resposta passava por ela (`anotarUsoDaConta` lê os cabeçalhos de limite),
+    então conta parada mostrava o percentual de horas atrás. Quem tira contas (`podeTirar`) recebe `confere: true`
+    junto da lista (`GET /meu-bot/rodizio`) e pode chamar `POST /meu-bot/rodizio/conferir` (`conferirTudo`, em
+    `claude-global-contas.js`): o intermediário pergunta o uso de cada conta ligada e com login à Anthropic
+    (`GET /api/oauth/usage`, a mesma leitura das contas próprias; não gasta limite), até 6 juntas, 12 s cada e 40 s
+    ao todo, e grava o que leu (`registrarUso`). Falha de uma conta não muda nada nela (ninguém sai do rodízio por
+    aqui) e só entra na contagem. Um pedido por vez e outro só 30 s depois (429 `ocupado`/`cedo`); os demais
+    recebem 403 `so_super`. A resposta é só `{conferidas, falhas}`. No backend do usuário a rota é
+    `POST /v1/meu-bot/contas-claude/rodizio/conferir` (`conferirRodizio`, em `contas-claude.js`; auditoria
+    `conta-claude.rodizio-conferido`), que também relê as contas daquela máquina com login. No app, o botão pede o
+    papel de super admin na conta e a marca da máquina (`confereTudo`, em `src/renderer/lib/contas-claude.ts`), e o
+    main confirma o papel antes de pedir (`contas-claude:rodizio-conferir`). Para valer numa máquina: o
+    intermediário atualizado (aba "Claude Code Global") e o backend do usuário na 1.18.33; sem o intermediário novo
+    a marca não vem e o botão não aparece.
   - Box feita à mão (16 dez): a marca da conta só chega às boxes que o provisionador criou (as do `boxes.json` dele).
     A `box-compartilhado`, criada à mão, não está em registro nenhum, e o super admin que entra por ela não via o
     "Remover". Para ela o admin marca o usuário na própria máquina: aba "Claude Code Global" › Claude Code

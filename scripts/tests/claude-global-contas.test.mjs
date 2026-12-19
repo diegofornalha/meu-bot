@@ -342,3 +342,82 @@ test("modelo barrado: corpo comprimido é aberto; o que não se lê não segue p
   assert.deepEqual(cu.modeloBarrado(sem, bomba, "gzip"), { ilegivel: true });
   assert.match(cu.MSG_SEM_MODELO, /adicional do Claude Code Compartilhado/);
 });
+
+test("conferir tudo: só quem tira contas; lê as contas ligadas e com login, grava as janelas e não mexe na que falhou", async () => {
+  const exigencia = cu.lerExigencia({ usuarios: { "box-1": { exige: false, tiraContas: true }, "box-c3": { exige: true } } });
+  const contas = [
+    { id: "global", global: true, ativa: true, logada: true },
+    { id: "padrao", numero: 1, ativa: true, logada: true },
+    { id: "c-aaaaaaaa", numero: 2, ativa: true, logada: true, dono: "box-c3" },
+    { id: "c-bbbbbbbb", numero: 3, ativa: false, logada: true },
+    { id: "c-cccccccc", numero: 4, ativa: true, logada: false },
+    { id: "c-dddddddd", numero: 5, ativa: true, logada: true },
+    { id: "c-eeeeeeee", numero: 6, ativa: true, logada: true },
+  ];
+  const gravadas = []; const lidas = []; const falhas = []; const marcadas = [];
+  const cs = { listar: () => ({ contas }), registrarUso: (id, j) => gravadas.push([id, j]), marcar: (...a) => marcadas.push(a) };
+  let relogio = 1_800_000_000_000;
+  const dep = {
+    token: async (c) => { if (c.id === "c-dddddddd") throw Object.assign(new Error("renovação recusada (400)"), { login: true }); return `tok-${c.id}`; },
+    uso: async (t) => {
+      lidas.push(t);
+      if (t === "tok-c-eeeeeeee") return null;
+      return t === "tok-padrao" ? { sessao: { pct: 100, resets: 1_800_005_400 }, semanal: { pct: 65, resets: 1_800_500_000 } } : { sessao: { pct: null, resets: null }, semanal: { pct: 29, resets: 1_800_600_000 } };
+    },
+    falhou: (c, e) => falhas.push([c.id, e.message]),
+    agoraMs: () => relogio,
+  };
+  const estado = { em: 0, rodando: false };
+  const conferir = (usuario, e = estado, d = dep, reg = cs) => cu.conferirTudo({ usuario, cs: reg, exigencia, config: cu.lerConfig({}), dep: d, estado: e });
+  assert.equal(cu.ROTA_CONFERIR, "/meu-bot/rodizio/conferir");
+
+  // Participante (mesmo dono de uma conta) e usuário sem regra: recusados antes de qualquer leitura.
+  for (const u of ["box-c3", "box-c9", "root"]) assert.deepEqual(await conferir(u), { status: 403, corpo: { erro: { codigo: "so_super", mensagem: "só um super admin confere as contas do rodízio desta máquina" } } });
+  assert.deepEqual([lidas, gravadas, estado], [[], [], { em: 0, rodando: false }], "a recusa não lê nada nem gasta o intervalo");
+
+  // O super admin: as quatro ligadas e com login são tentadas; a desligada, a sem login e a global ficam de fora.
+  assert.deepEqual(await conferir("box-1"), { status: 200, corpo: { conferidas: 2, falhas: 2 } });
+  assert.deepEqual(lidas.slice().sort(), ["tok-c-aaaaaaaa", "tok-c-eeeeeeee", "tok-padrao"]);
+  assert.deepEqual(gravadas.slice().sort((a, b) => a[0].localeCompare(b[0])), [
+    ["c-aaaaaaaa", { sessao: undefined, semanal: { pct: 29, resets: 1_800_600_000 } }],
+    ["padrao", { sessao: { pct: 100, resets: 1_800_005_400 }, semanal: { pct: 65, resets: 1_800_500_000 } }],
+  ], "janela sem percentual não é gravada");
+  assert.deepEqual(falhas.slice().sort((a, b) => a[0].localeCompare(b[0])), [["c-dddddddd", "renovação recusada (400)"], ["c-eeeeeeee", "a resposta veio sem as janelas de uso"]]);
+  assert.deepEqual(marcadas, [], "nem o login recusado tira a conta do rodízio por aqui");
+  assert.deepEqual(estado, { em: relogio, rodando: false });
+
+  // Um pedido a cada 30 s na máquina: antes disso, a recusa diz quanto falta e nada é lido.
+  lidas.length = 0;
+  assert.deepEqual((await conferir("box-1")).corpo.erro, { codigo: "cedo", mensagem: "as contas acabaram de ser conferidas; tente de novo em 30 s" });
+  relogio += 29_001;
+  assert.deepEqual((await conferir("box-1")).corpo.erro, { codigo: "cedo", mensagem: "as contas acabaram de ser conferidas; tente de novo em 1 s" });
+  assert.deepEqual(lidas, []);
+  relogio += 999;
+  assert.equal((await conferir("box-1")).status, 200);
+  assert.equal(lidas.length, 3);
+
+  // Um por vez; registro que não se lê; e a resposta não leva nada que identifique conta.
+  assert.deepEqual(await conferir("box-1", { em: 0, rodando: true }), { status: 429, corpo: { erro: { codigo: "ocupado", mensagem: "as contas já estão sendo conferidas; aguarde" } } });
+  const quebrado = await conferir("box-1", { em: 0, rodando: false }, dep, { listar: () => { throw new Error("disco"); } });
+  assert.deepEqual([quebrado.status, quebrado.corpo.erro.codigo], [500, "registro"]);
+  assert.doesNotMatch(JSON.stringify(await conferir("box-1", { em: 0, rodando: false })), /padrao|c-[a-f]{8}|box-|tok-/);
+});
+
+test("conferir tudo: conta que não responde no prazo não segura as outras, e o prazo do pedido deixa o resto como estava", async () => {
+  const exigencia = cu.lerExigencia({ usuarios: { "box-1": { exige: false, tiraContas: true } } });
+  const contas = ["padrao", "c-aaaaaaaa", "c-bbbbbbbb"].map((id, i) => ({ id, numero: i + 1, ativa: true, logada: true }));
+  const gravadas = [];
+  const cs = { listar: () => ({ contas }), registrarUso: (id) => gravadas.push(id) };
+  const janelas = { sessao: { pct: 10, resets: null }, semanal: { pct: 20, resets: null } };
+  // A segunda conta nunca responde: passa do prazo dela, conta como falha, e o pedido termina.
+  const e1 = { em: 0, rodando: false };
+  const lenta = { token: async (c) => c.id, uso: (t) => (t === "c-aaaaaaaa" ? new Promise(() => {}) : Promise.resolve(janelas)), prazoDaContaMs: 30 };
+  assert.deepEqual(await cu.conferirTudo({ usuario: "box-1", cs, exigencia, dep: lenta, estado: e1 }), { status: 200, corpo: { conferidas: 2, falhas: 1 } });
+  assert.deepEqual([gravadas.slice().sort(), e1.rodando], [["c-bbbbbbbb", "padrao"], false]);
+  // Prazo do pedido estourado: as que ainda não foram lidas nem são tentadas.
+  gravadas.length = 0;
+  let t = 0; const tentadas = [];
+  const tarde = { token: async (c) => { tentadas.push(c.id); return c.id; }, uso: async () => janelas, agoraMs: () => (t += 100), prazoMs: 150 };
+  assert.deepEqual(await cu.conferirTudo({ usuario: "box-1", cs, exigencia, dep: tarde, estado: { em: 0, rodando: false } }), { status: 200, corpo: { conferidas: 1, falhas: 2 } });
+  assert.deepEqual([tentadas, gravadas], [["padrao"], ["padrao"]]);
+});
