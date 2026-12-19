@@ -614,8 +614,9 @@ não aparece, mas os atalhos dele continuam valendo (provado com o `Ctrl+,`). A 
 mostra e recolhida) se o conteúdo da faixa acaba antes dos botões, se os botões têm a altura dela e se a página não
 passa da janela (no Windows isso vira barra de rolagem na janela inteira; no macOS a rolagem é escondida e ninguém
 vê: foi assim que a prova achou a faixa de depuração empurrando a página com o erro do túnel), aperta
-`Ctrl+,` e fotografa a tela inteira (`moldura-clara.png`, `-configuracoes`, `-escura`, `-recolhida`, `-360`,
-`-360-recolhida`, no artefato). Arrastar a janela pela barra e encaixar (Snap) não são provados lá: são do sistema.
+`Ctrl+,` e fotografa a tela inteira (`moldura-clara.png`, `-lateral`, `-configuracoes`, `-escura`, `-recolhida`,
+`-360`, `-360-lista`, `-360-recolhida`, no artefato; desde 19 dez 2026 também mede a janela com a lateral à mostra,
+larga e em 360 px). Arrastar a janela pela barra e encaixar (Snap) não são provados lá: são do sistema.
 **Textos por plataforma** (13 dez 2026): os textos da tela são escritos para o macOS ("Cmd+K", "⌘K", "Option+clique",
 "neste Mac", "no Finder") e passam por uma regra na hora em que são criados. Teclas: `dica(texto)` e `rotulo("⌘⇧B")`
 (`src/renderer/lib/teclas.ts`, sobre o `teclas-core.ts`; com `noTerminal`, o atalho apertado dentro do terminal ganha

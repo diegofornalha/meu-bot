@@ -2,8 +2,8 @@
  * A prova da moldura do Windows num Windows de verdade (o workflow "Windows", `-f moldura=true`): com
  * `MEU_BOT_FUMACA_MOLDURA=<pasta>` a fumaça abre a janela de uma máquina (que não existe: só a moldura importa), mede
  * a folga que a barra guarda para os botões da janela, aperta Ctrl+vírgula (o atalho que só existe no menu, que lá não
- * tem onde aparecer) e fotografa a tela inteira em cada estado: tema claro, escuro, barra recolhida e janela estreita
- * (360 px), e mede a barra em cada degrau de largura até lá. As fotos ficam na pasta, para quem revisa olhar; o que dá para conferir sem olhar reprova a fumaça.
+ * tem onde aparecer) e fotografa a tela inteira em cada estado: tema claro, com a lateral à mostra, escuro, barra recolhida
+ * e janela estreita (360 px, com a conversa e com a lista), e mede a barra em cada degrau de largura até lá. As fotos ficam na pasta, para quem revisa olhar; o que dá para conferir sem olhar reprova a fumaça.
  */
 import { desktopCapturer, nativeTheme, screen, type BrowserWindow } from "electron";
 import fs from "node:fs";
@@ -74,6 +74,11 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
       await win.webContents.executeJavaScript(`(() => { const recolhida = document.body.classList.contains("topbar-hidden"); if (recolhida === ${String(aMostra)}) document.getElementById(recolhida ? "btn-topbar-show" : "btn-topbar-hide")?.click(); })()`, true);
       await espera(700);
     };
+    /** A lateral à mostra ou escondida, pelo botão da lista que estiver na tela (na barra do topo, na recolhida ou na linha das abas). */
+    const lateral = async (aMostra: boolean): Promise<void> => {
+      await win.webContents.executeJavaScript(`(() => { const l = document.getElementById("sidebar"); if (l !== null && l.hidden === ${String(aMostra)}) [...document.querySelectorAll(".bt-lista, #btn-sidebar")].find((b) => b.offsetWidth > 0)?.click(); })()`, true);
+      await espera(900);
+    };
     /** A janela com esta largura, no canto da tela (a do runner tem 1024 px). */
     const largura = async (px: number): Promise<void> => { win.setBounds({ x: 8, y: 8, width: px, height: 640 }); await espera(700); };
     nativeTheme.themeSource = "light";
@@ -83,6 +88,11 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
     await barra(true);
     conferir("claro", await medir(win));
     await fotografar(path.join(pasta, "moldura-clara.png"));
+    // A lateral é uma coluna da janela (lateral nova): à mostra, nada pode passar da janela nem invadir os botões dela.
+    await lateral(true);
+    conferir("claro com a lateral", await medir(win));
+    await fotografar(path.join(pasta, "moldura-lateral.png"));
+    await lateral(false);
     // O atalho que só existe no menu (Configurações): sem a barra de título o menu não aparece, e o atalho tem de valer.
     win.webContents.sendInputEvent({ type: "keyDown", keyCode: ",", modifiers: ["control"] });
     win.webContents.sendInputEvent({ type: "keyUp", keyCode: ",", modifiers: ["control"] });
@@ -104,7 +114,14 @@ export async function provaDaMoldura(pasta: string): Promise<WslNaFumaca> {
       await largura(px);
       await barra(true);
       conferir(`${px} px`, await medir(win));
-      if (px === LARGURA_MIN_JANELA) await fotografar(path.join(pasta, "moldura-360.png"));
+      if (px === LARGURA_MIN_JANELA) {
+        await fotografar(path.join(pasta, "moldura-360.png"));
+        // Duo fechado: a lista toma a tela no lugar da conversa.
+        await lateral(true);
+        conferir(`${px} px com a lista`, await medir(win));
+        await fotografar(path.join(pasta, "moldura-360-lista.png"));
+        await lateral(false);
+      }
       await barra(false);
       conferir(`${px} px recolhida`, await medir(win));
       if (px === LARGURA_MIN_JANELA) await fotografar(path.join(pasta, "moldura-360-recolhida.png"));
