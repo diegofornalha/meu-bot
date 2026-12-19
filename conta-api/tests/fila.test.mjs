@@ -38,3 +38,9 @@ test("à venda só no staging (R$ 97, produto do Modo Teste) até a compra de te
   assert.equal(producao["meu-bot-fila"], undefined, "produção numa PR à parte, depois da compra de teste");
   assert.deepEqual(staging["meu-bot-fila"], { produto: "prod_cr0UZ0efn3x2WtTeK6maTLZS", centavos: 9700, rotulo: "Fila de mensagens" });
 });
+
+test("na vitrine do console, a fila é um módulo (como os anexos), não um app", async () => {
+  const { categoriaDoItem, MODULOS_PREVISTOS } = await import("../public/console/vitrine-core.js");
+  assert.equal(categoriaDoItem({ id: "meu-bot-fila", tipo: "app" }), "modulos");
+  assert.equal(MODULOS_PREVISTOS.some((p) => p.id === "meu-bot-fila"), false, "já está à venda no staging: não é previsto");
+});

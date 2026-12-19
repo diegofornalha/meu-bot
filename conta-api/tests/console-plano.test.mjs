@@ -286,7 +286,8 @@ test("Marketplace: a vitrine não vende, leva à página do item; o endereço do
   const { readFile } = await import("node:fs/promises");
   const js = await readFile(new URL("../public/console/console.js", import.meta.url), "utf8");
   assert.match(js, /\/account\\\/marketplace\\\/\(\[a-z0-9-\]\{1,60\}\)/, "rota /account/marketplace/<slug>");
-  const vitrine = js.slice(js.indexOf('$("mk-grade").replaceChildren'), js.indexOf("const e = estadoDoItem(c, item, data), ficha"));
+  const vitrine = js.slice(js.indexOf("function cartaoDaVitrine("), js.indexOf("const e = estadoDoItem(c, item, data), ficha"));
+  assert.ok(vitrine.includes('$("mk-grade").replaceChildren'));
   assert.ok(vitrine.length > 100 && !vitrine.includes("assinar("), "nenhum botão de compra na vitrine");
 });
 
@@ -339,7 +340,7 @@ test("Devices: o aviso da lista vazia diz o app do ambiente; a Visão geral resu
 test("os scripts do console e do site passam na checagem de sintaxe do Node", async () => {
   const { execFileSync } = await import("node:child_process");
   const { fileURLToPath } = await import("node:url");
-  for (const f of ["../public/console/console.js", "../public/console/plano-core.js", "../public/site/site.js", "../public/site/celular.js", "../public/analytics.js"]) {
+  for (const f of ["../public/console/console.js", "../public/console/plano-core.js", "../public/console/vitrine-core.js", "../public/site/site.js", "../public/site/celular.js", "../public/analytics.js"]) {
     assert.doesNotThrow(() => execFileSync(process.execPath, ["--check", fileURLToPath(new URL(f, import.meta.url))], { stdio: "pipe" }), f);
   }
 });

@@ -151,11 +151,23 @@
       <section data-secao="marketplace" hidden>
         <details class="pessoal" open><summary>Minha conta</summary>
         <div id="mk-lista">
-          <p class="sub">O Pro é a base. Os apps e as unidades a mais são assinaturas à parte. Toque num item para saber mais.</p>
-          <div class="painel"><h2>O que a sua conta tem</h2><p id="mk-tem"></p></div>
+          <header class="mk-hero">
+            <div class="mk-hero-texto">
+              <p class="mk-sobretitulo">Marketplace do meu-bot</p>
+              <h2 class="mk-hero-titulo">Ligue só o que o seu agente precisa</h2>
+              <p class="sub">O Pro é a base. Os apps e as unidades a mais são assinaturas à parte. Toque num item para saber mais.</p>
+            </div>
+            <div class="mk-hero-icones" id="mk-hero-icones" aria-hidden="true"></div>
+          </header>
+          <div class="mk-tem"><span class="mk-tem-ico" aria-hidden="true">✓</span><div><p class="mk-tem-rotulo">O que a sua conta tem</p><p id="mk-tem"></p></div></div>
           <p class="mk-busca"><input type="search" id="mk-busca" placeholder="Buscar no Marketplace: Gmail, planilha, agenda…" aria-label="Buscar no Marketplace" autocomplete="off"></p>
-          <p class="sub" id="mk-busca-vazio" hidden>Nada no Marketplace combina com essa busca.</p>
-          <div class="mk-grade" id="mk-grade"></div>
+          <div class="mk-filtros">
+            <div class="mk-chips" id="mk-categorias" role="group" aria-label="Categoria"></div>
+            <div class="mk-seg" id="mk-situacoes" role="group" aria-label="Situação"></div>
+          </div>
+          <div class="mk-vazio" id="mk-busca-vazio" hidden><p>Nada no Marketplace combina com esses filtros.</p><button type="button" class="btn btn-ghost" id="mk-limpar">Limpar filtros</button></div>
+          <div id="mk-destaques"></div>
+          <div class="mk-secoes" id="mk-grade"></div>
         </div>
         <div id="mk-ficha" hidden></div>
         <div id="mk-assinar-vaga" hidden></div>

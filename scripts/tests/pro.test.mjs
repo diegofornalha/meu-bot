@@ -43,10 +43,14 @@ test("add-on (meu-bot-finance…): acumulativo por cima do plano, com ou sem o P
 
 const PIX = { pagamento: { instrucoes: "Pix do admin", link: null } };
 test("proBlockText: a pessoa assina pelo site; só pede ao admin quando ele gravou um Como pagar próprio", () => {
-  const f = proBlockText("free", lic({}));
+  const f = proBlockText("free", lic({}), "crm");
   assert.equal(f.askAdmin, false); assert.match(f.text, /Assine o Pro pelo site/); assert.doesNotMatch(f.text, /admin/);
-  const fa = proBlockText("free", lic(PIX));
+  const fa = proBlockText("free", lic(PIX), "crm");
   assert.equal(fa.askAdmin, true); assert.match(fa.text, /Peça o Pro ao admin/);
+  // O Navegador (o padrão) também se vende sozinho: a oferta é o Navegador do agente, com o Pro como a outra via.
+  const n = proBlockText("free", lic({}));
+  assert.equal(n.askAdmin, false); assert.match(n.text, /Assine o Navegador do agente no Marketplace \(ou o plano Pro\)/); assert.doesNotMatch(n.text, /admin/);
+  assert.match(proBlockText("free", lic(PIX)).text, /Peça ao admin/);
   assert.equal(proBlockText("unknown", null).askAdmin, false);
   const e = proBlockText("expired", lic({ plan: "pro", status: "expired", expiresAt: "2026-09-30T12:00:00Z" }));
   assert.equal(e.askAdmin, false); assert.match(e.text, /venceu em \d{2}\/\d{2}\/\d{4}/); assert.match(e.text, /Renove pelo site/);

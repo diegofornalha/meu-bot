@@ -739,19 +739,20 @@ async function chatCompletions(req, res) {
   // Modelo do Claude que a pessoa escolheu no app (botão embaixo do balão): vale para os perfis do Claude deste turno.
   const pedidoDeModelo = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
 
-  // Navegador do agente (módulo Pro): só com a porta válida, licença Pro ativa e o MCP instalado na máquina.
+  // Navegador do agente (módulo Pro, ou o adicional dele): só com a porta válida, a licença que o libera
+  // (licenca.navegadorOk) e o MCP instalado na máquina.
   let browser = null;
   const browserPort = navegador.parseBrowserPort(req.headers['x-meu-bot-browser-port']);
   if (browserPort !== null) {
     const lic = licenseView().license;
-    if (!licenca.proOk(lic)) log(`navegador pedido sem Pro (plano ${lic.plan}/${lic.status}); ignorado`);
+    if (!licenca.navegadorOk(lic)) log(`navegador pedido sem Pro nem o adicional (plano ${lic.plan}/${lic.status}); ignorado`);
     else if (!fs.existsSync(NAVEGADOR_MCP)) log(`navegador pedido, mas ${NAVEGADOR_MCP} não existe; ignorado`);
     else browser = { port: browserPort };
   } else if (turnoWa !== null && (turnoWa.browser !== null || turnoWa.motivo !== null)) {
-    // Navegador do dono para quem ele marcou no app (navegador-whatsapp.js): a mesma regra de Pro e de MCP instalado.
+    // Navegador do dono para quem ele marcou no app (navegador-whatsapp.js): a mesma regra de licença e de MCP instalado.
     const lic = licenseView().license;
     if (turnoWa.browser === null) log(`navegador no whatsapp: negado (${turnoWa.motivo})`);
-    else if (!licenca.proOk(lic)) log(`navegador no whatsapp sem Pro (plano ${lic.plan}/${lic.status}); ignorado`);
+    else if (!licenca.navegadorOk(lic)) log(`navegador no whatsapp sem Pro nem o adicional (plano ${lic.plan}/${lic.status}); ignorado`);
     else if (!fs.existsSync(NAVEGADOR_MCP)) log(`navegador no whatsapp, mas ${NAVEGADOR_MCP} não existe; ignorado`);
     else { browser = turnoWa.browser; log(`navegador no whatsapp: ligado neste turno para +${turnoWa.numero}`); }
   }

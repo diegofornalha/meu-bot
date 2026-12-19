@@ -208,6 +208,102 @@ code { padding: 2px 6px; border-radius: 6px; background: var(--codigo); border: 
 .mk-titulo { font-size: 16px; margin: 22px 0 0; }
 .mk-cartao .btn { align-self: flex-start; margin-top: 10px; }
 div.mk-cartao:hover { border-color: var(--borda); }
+
+/* Vitrine do Marketplace (vitrine-core.js). Desenhada primeiro para a coluna estreita (iPhone Duo fechado, até 760 px,
+   conferida em 360 px): os filtros rolam de lado numa linha só, os cartões ficam numa coluna e nada passa da largura.
+   No largo, as seções ganham a grade. A cor de cada item tinge o fundo do ícone; o texto fica nos tons do tema (AA). */
+.cor-azul { --cor: #2563eb; } .cor-roxo { --cor: #7c3aed; } .cor-verde { --cor: #15803d; } .cor-rosa { --cor: #db2777; }
+.cor-laranja { --cor: #c2410c; } .cor-grafite { --cor: #334155; } .cor-verde-agua { --cor: #0f766e; } .cor-vermelho { --cor: #dc2626; }
+:root[data-tema="escuro"] .cor-azul { --cor: #60a5fa; } :root[data-tema="escuro"] .cor-roxo { --cor: #a78bfa; } :root[data-tema="escuro"] .cor-verde { --cor: #4ade80; } :root[data-tema="escuro"] .cor-rosa { --cor: #f472b6; }
+:root[data-tema="escuro"] .cor-laranja { --cor: #fb923c; } :root[data-tema="escuro"] .cor-grafite { --cor: #cbd5e1; } :root[data-tema="escuro"] .cor-verde-agua { --cor: #2dd4bf; } :root[data-tema="escuro"] .cor-vermelho { --cor: #f87171; }
+@media (prefers-color-scheme: dark) {
+  :root[data-tema="sistema"] .cor-azul { --cor: #60a5fa; } :root[data-tema="sistema"] .cor-roxo { --cor: #a78bfa; } :root[data-tema="sistema"] .cor-verde { --cor: #4ade80; } :root[data-tema="sistema"] .cor-rosa { --cor: #f472b6; }
+  :root[data-tema="sistema"] .cor-laranja { --cor: #fb923c; } :root[data-tema="sistema"] .cor-grafite { --cor: #cbd5e1; } :root[data-tema="sistema"] .cor-verde-agua { --cor: #2dd4bf; } :root[data-tema="sistema"] .cor-vermelho { --cor: #f87171; }
+}
+.mk-icone, .mk-hero-icone { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; flex: none; color: var(--cor, var(--primario)); background: color-mix(in srgb, var(--cor, var(--primario)) 14%, var(--cartao)); border: 1px solid color-mix(in srgb, var(--cor, var(--primario)) 22%, var(--cartao)); }
+.mk-icone svg, .mk-hero-icone svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* O topo: título com uma frase de valor, o texto do Pro e os ícones do que se vende. */
+.mk-hero { display: flex; flex-direction: column; gap: 18px; padding: 22px 20px; margin: 0 0 16px; border-radius: 18px; border: 1px solid var(--borda); background: linear-gradient(135deg, color-mix(in srgb, var(--primario) 12%, var(--cartao)) 0%, var(--cartao) 70%); overflow: hidden; }
+.mk-hero-texto { min-width: 0; }
+.mk-sobretitulo { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; color: var(--primario); }
+.mk-hero-titulo { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -.3px; }
+.mk-hero .sub { margin-top: 10px; font-size: 15px; max-width: 56ch; }
+.mk-hero-icones { display: flex; gap: 10px; overflow: hidden; }
+.mk-hero-icones:empty { display: none; }
+.mk-hero-icone { width: 40px; height: 40px; border-radius: 12px; background: var(--cartao); box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+.mk-hero-icone svg { width: 20px; height: 20px; }
+/* O que a conta tem: uma faixa curta, no lugar de um painel com título. */
+.mk-tem { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--primario) 7%, var(--cartao)); border: 1px solid color-mix(in srgb, var(--primario) 20%, var(--borda)); margin: 0 0 18px; }
+.mk-tem-ico { width: 28px; height: 28px; border-radius: 9px; background: var(--primario); color: var(--primario-texto); display: grid; place-items: center; font-weight: 700; flex: none; }
+.mk-tem-rotulo { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--sub); }
+.mk-tem #mk-tem { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+#mk-lista .mk-busca { margin: 0; }
+#mk-lista .mk-busca input { width: 100%; max-width: 560px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); font: inherit; }
+#mk-lista .mk-busca input:focus { outline: 2px solid color-mix(in srgb, var(--primario) 40%, transparent); border-color: var(--primario); }
+/* Os dois filtros: chips de categoria e o segmentado da situação; cada um numa linha que rola de lado no estreito. */
+.mk-filtros { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 6px; min-width: 0; }
+.mk-chips, .mk-seg { display: flex; gap: 8px; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; min-width: 0; padding: 2px; margin: -2px; }
+.mk-chips::-webkit-scrollbar, .mk-seg::-webkit-scrollbar { display: none; }
+.mk-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--borda); background: var(--cartao); color: var(--texto); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.mk-chip:hover { border-color: var(--primario); }
+.mk-chip.ativo { background: var(--primario); border-color: var(--primario); color: var(--primario-texto); }
+.mk-conta { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--ghost); color: var(--sub); font-size: 12px; font-weight: 600; text-align: center; line-height: 18px; }
+.mk-chip.ativo .mk-conta { background: rgba(255,255,255,.22); color: var(--primario-texto); }
+.mk-seg { gap: 2px; padding: 3px; margin: 0; border-radius: 12px; background: var(--ghost); align-self: flex-start; max-width: 100%; }
+.mk-seg .mk-chip { border: 0; background: transparent; color: var(--sub); padding: 6px 12px; border-radius: 9px; font-size: 13px; }
+.mk-seg .mk-chip.ativo { background: var(--cartao); color: var(--texto); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.mk-vazio { margin: 18px 0; padding: 22px 18px; border: 1px dashed var(--borda); border-radius: 14px; text-align: center; color: var(--sub); }
+.mk-vazio p { margin: 0 0 12px; }
+/* As seções por categoria. */
+.mk-secao { margin: 26px 0 0; }
+.mk-secao-cabeca { margin: 0 0 12px; }
+.mk-secao-cabeca h3 { margin: 0; font-size: 19px; display: flex; align-items: center; gap: 8px; letter-spacing: -.2px; }
+.mk-secao-cabeca .sub { margin-top: 2px; }
+.mk-destaque { padding: 18px; border-radius: 18px; background: color-mix(in srgb, var(--primario) 6%, var(--fundo)); border: 1px solid color-mix(in srgb, var(--primario) 18%, var(--borda)); }
+#mk-lista .mk-grade { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); margin: 0; align-items: stretch; }
+/* O cartão: altura igual na linha (a grade estica), o corpo cresce e o rodapé (preço e botão) fica embaixo. */
+#mk-lista .mk-cartao { gap: 12px; padding: 20px; border-radius: 18px; min-width: 0; transition: border-color .15s, box-shadow .15s, transform .15s; }
+#mk-lista a.mk-cartao:hover, #mk-lista a.mk-cartao:focus-visible { border-color: color-mix(in srgb, var(--primario) 55%, var(--borda)); box-shadow: 0 10px 28px rgba(0,0,0,.08); transform: translateY(-2px); }
+#mk-lista a.mk-cartao:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+#mk-lista .mk-topo { margin: 0; align-items: flex-start; }
+.mk-corpo { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+#mk-lista .mk-tipo { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--sub); }
+#mk-lista .mk-cartao h3 { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+#mk-lista .mk-resumo { margin: 0; font-size: 14px; line-height: 1.5; }
+.mk-beneficios { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.mk-beneficios li { position: relative; padding-left: 22px; overflow-wrap: anywhere; }
+.mk-beneficios li::before { content: "✓"; position: absolute; left: 2px; top: 0; color: var(--ok); font-weight: 700; }
+.mk-exige { margin: 4px 0 0; font-size: 13px; color: var(--sub); display: flex; gap: 6px; align-items: baseline; }
+.mk-exige::before { content: "↳"; color: var(--sub); }
+.mk-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--borda); }
+#mk-lista .mk-preco { margin: 0; font-size: 13px; color: var(--sub); }
+#mk-lista .mk-preco strong { font-size: 22px; color: var(--texto); letter-spacing: -.3px; }
+#mk-lista .mk-cartao .btn-cartao { margin: 0; align-self: center; padding: 8px 12px; font-size: 14px; flex: none; }
+.mk-cartao.previsto { border-style: dashed; background: color-mix(in srgb, var(--cartao) 70%, var(--fundo)); }
+.mk-cartao.previsto .mk-icone { filter: saturate(.7); }
+.selo.breve { background: transparent; border: 1px dashed var(--borda); color: var(--sub); }
+@media (min-width: 761px) {
+  .mk-hero { flex-direction: row; align-items: center; justify-content: space-between; padding: 30px 32px; }
+  .mk-hero-titulo { font-size: 30px; }
+  .mk-hero-icones { display: grid; grid-template-columns: repeat(4, 48px); gap: 12px; flex: none; padding: 4px 4px 14px; }
+  .mk-hero-icone { width: 48px; height: 48px; border-radius: 14px; }
+  .mk-hero-icone:nth-child(even) { transform: translateY(10px); }
+  .mk-filtros { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  /* O plano ocupa a linha: o texto de um lado, o preço e o botão do outro. */
+  #mk-lista .mk-cartao.largo { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icone corpo rodape"; align-items: center; gap: 20px; }
+  .mk-cartao.largo .mk-topo { grid-area: icone; flex-direction: column; align-items: center; gap: 8px; }
+  .mk-cartao.largo .mk-corpo { grid-area: corpo; }
+  .mk-cartao.largo .mk-rodape { grid-area: rodape; border-top: 0; padding: 16px 18px; border-radius: 14px; background: var(--ghost); flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 760px) {
+  #mk-lista .mk-preco strong { font-size: 20px; }
+  /* No estreito, dois benefícios bastam: o cartão não vira uma página. */
+  .mk-beneficios li:nth-child(n+3) { display: none; }
+  .mk-destaque { padding: 14px 12px; margin-left: -4px; margin-right: -4px; }
+  .mk-hero-icones { gap: 8px; }
+  .mk-hero-icone { width: 36px; height: 36px; border-radius: 11px; }
+  .mk-hero-icone:nth-child(n+7) { display: none; }
+}
 /* Encerrar com motivo (admin): o motivo, o detalhe e os botões ficam ao lado do Encerrar, e quebram linha quando falta espaço. */
 .encerrar-motivo { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
 .encerrar-motivo input { min-width: 0; width: min(260px, 100%); }

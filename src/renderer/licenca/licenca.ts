@@ -22,6 +22,7 @@ export async function refreshLicense(): Promise<LicenseView | null> {
   try { license = await window.meuBot.getLicense(); } catch { /* backend antigo/fora do ar: fica o que havia */ }
   navLicenseAsked = true;
   setPlanBadge(license !== null && planoLiberaPro(license.license.plan));
+  ctx.paginasDaLicenca();
   ctx.paintModulosLine();
   paintComputadorLine();
   ctx.paintEtiquetasPro();
