@@ -14,7 +14,7 @@ import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, co
 import { getTunnelState } from "../maquina/tunnel";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
-import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertCrm, assertNavegador } from "../licenca/acesso";
+import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
 import { ehPerfilClaude } from "../../shared/modelos";
 import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
 import { assertAnexos, conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
@@ -349,8 +349,8 @@ export function registerClientIpc(): void {
     void registrar(h.host, "modulo.opcoes", id);
     return r;
   });
-  // Computador (módulo Pro): a tela do bot ao vivo. O plano é conferido aqui de novo, não só na tela.
-  const comp = async (event: Electron.IpcMainInvokeEvent): Promise<string> => { if (!caps().telaComputador) throw new Error(SEM_CAPACIDADE_MSG); const h = ctxOf(event); await assertAcesso(h.host); return h.host; };
+  // Computador (módulo Pro, ou o adicional Computador): a tela do bot ao vivo. O acesso é conferido aqui de novo, não só na tela.
+  const comp = async (event: Electron.IpcMainInvokeEvent): Promise<string> => { if (!caps().telaComputador) throw new Error(SEM_CAPACIDADE_MSG); const h = ctxOf(event); await assertComputador(h.host); return h.host; };
   handleClient("computador:status", async (event) => telaStatus(await comp(event)));
   handleClient("computador:acordar", async (event) => { const host = await comp(event); const st = await telaAcordar(host); log(`[computador] ${host}: acordar → ${st.erro ?? (st.rodando ? "no ar" : "parada")}`); return st; });
   handleClient("computador:instalar", async (event) => { const host = await comp(event); const r = await installTela(host); void registrar(host, "computador.instalar", "", r.ok ? "ok" : `código ${r.codigo ?? "timeout"}`); return r; });
@@ -412,7 +412,7 @@ export function registerClientIpc(): void {
   handleClient("gmail:agent", exigeCap("agenteNavegador", async (event, payload: unknown) => {
     const h = ctxOf(event); const on = (payload as { on?: unknown } | null)?.on;
     if (typeof on !== "boolean") { await gmailAgenteReligar(h.host); return gmailAgenteInfo(h.host); }
-    if (on) await assertAcesso(h.host);
+    if (on) await assertGoogle(h.host);
     return gmailAgente(h.host, on);
   }));
   // Ponte local (ficha `ponteLocal`): o agente da máquina remota trabalhando numa pasta deste computador. Cada função

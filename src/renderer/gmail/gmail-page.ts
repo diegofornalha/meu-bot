@@ -8,7 +8,7 @@
  */
 import type { GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GmailMensagem, GoogleContaStatus, MeuBotApi } from "../../shared/ipc";
 import type { LicenseView, PlanName } from "../../shared/ipc";
-import { browserAccess, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
+import { CAMINHO_GOOGLE, googleAccess, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { el } from "../lib/dom.js";
 import { cabecalho } from "../lib/pagina.js";
@@ -135,12 +135,12 @@ export function mountGmail(deps: GmailDeps): { open: () => void; refresh: () => 
     panel.append(cabecalho("E-mail", status !== null ? `Seus e-mails da Conta Google da máquina ${status.maquina}. O que vai para a lixeira pode voltar por 30 dias.` : "Seus e-mails da Conta Google desta máquina."));
     // Módulo Pro: sem o plano, a página é o bloqueio (como a Conta Google), com o pedido ao admin.
     if (!deps.licenseKnown()) { panel.append(carregando("Consultando a licença desta máquina…")); return; }
-    const acesso = browserAccess(deps.license(), deps.host(), deps.planoExigido, deps.produto);
+    const acesso = googleAccess(deps.license(), deps.host(), deps.planoExigido, deps.produto);
     if (acesso !== "ok") {
       const t = proBlockText(acesso, deps.license(), "google", deps.produto);
       const c = card(t.title); c.append(el("p", "", t.text));
       const pg = pagamentoDoBloqueio(acesso, deps.license());
-      if (pg !== null) c.append(blocoPagamento(pg));
+      if (pg !== null) c.append(blocoPagamento(pg, deps.planoExigido === "free" ? CAMINHO_GOOGLE : undefined));
       if (t.askAdmin) {
         const b = btn(proPedido ? "Pedido enviado ao admin ✓" : acesso === "assinatura" ? "Avisar o admin" : acesso === "expired" ? "Pedir a renovação ao admin" : "Pedir o Pro ao admin", "btn-primary", () => { void agir(async () => { await deps.api.browserRequestPro(); proPedido = true; }, "pedido enviado ao admin; assim que ele liberar, esta página abre"); });
         b.disabled = busy || proPedido; const pa = el("div", "admin-actions"); pa.append(b); c.append(pa);

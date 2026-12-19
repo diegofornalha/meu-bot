@@ -53,7 +53,7 @@ import { changeWindowZoom, currentZoom } from "../app/zoom";
 import { parseZoomAction } from "../app/zoom-core";
 import { caps, compilacao } from "../app/variant";
 import { whatsappArchiveToCrm, whatsappGroupArchiveToCrm } from "../crm/whatsapp-crm";
-import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertCrmProprio } from "../licenca/acesso";
+import { ADDON_REQUIRED_MSG, assertAddonDoApp, assertCrmProprio, assertGoogle } from "../licenca/acesso";
 import { waGroupAgente, waGroupDeleted, waGroupMenuTemplate, waMenuState, waMenuTemplate, type WaMenuCaps, type WaMenuEntry } from "../whatsapp/wa-menu";
 import { capacidadesDe } from "../whatsapp/whatsapp-capacidades";
 
@@ -137,10 +137,10 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
     void garantirFotoPerfil(host).then((r) => { if (r !== null) sendToHost(host, "google-conta:changed", r); }).catch(() => { /* sem foto a tela so fica sem avatar */ });
     return { ...contaStatus(host), busca };
   });
-  // Conta Google é do plano Pro: conectar (ou adotar a conta antiga) passa pelo mesmo portão do Navegador.
-  handleShared("google-conta:adotar-do-mac", async (event) => { const host = hostConta(event); await assertAcesso(host); const r = await adotarContaDoMac(host); sendToHost(host, "google-conta:changed", r); if (r.conectado && !r.precisaReconectar) dispararDadosAoDrive(); return r; });
+  // Conta Google é do plano Pro ou do adicional Google e E-mail: conectar (ou adotar a conta antiga) passa por assertGoogle.
+  handleShared("google-conta:adotar-do-mac", async (event) => { const host = hostConta(event); await assertGoogle(host); const r = await adotarContaDoMac(host); sendToHost(host, "google-conta:changed", r); if (r.conectado && !r.precisaReconectar) dispararDadosAoDrive(); return r; });
   handleShared("google-conta:conectar", async (event) => {
-    const host = hostConta(event); await assertAcesso(host); const r = await contaConectar(host); sendToHost(host, "google-conta:changed", r);
+    const host = hostConta(event); await assertGoogle(host); const r = await contaConectar(host); sendToHost(host, "google-conta:changed", r);
     if (r.conectado && !r.precisaReconectar) dispararDadosAoDrive(); // a cópia que falhou "sem conta" sai agora
     return r;
   });
@@ -196,17 +196,17 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
     setDadosNoDrive((payload as { ligado?: unknown } | null)?.ligado === true);
     return { ligado: getDadosNoDrive(), temSenha: temSenhaBackup(), ...estadoDadosDrive(h.host) };
   });
-  // Página Gmail (31 out): recurso Pro, como a Conta Google. Ler e buscar valem com a autorização antiga; a lixeira
+  // Página Gmail (31 out): recurso Pro (ou do adicional Google e E-mail), como a Conta Google. Ler e buscar valem com a autorização antiga; a lixeira
   // pede gmail.modify (GMAIL_SEM_PERMISSAO → a tela oferece Reconectar).
   const idDe = (payload: unknown): string => { const id = validaId((payload as { id?: unknown } | null)?.id); if (id === null) throw new Error("id de mensagem inválido"); return id; };
   handleShared("gmail:listar", async (event, payload: unknown) => {
-    const host = hostConta(event); await assertAcesso(host);
+    const host = hostConta(event); await assertGoogle(host);
     const p = (payload ?? {}) as Record<string, unknown>;
     return gmailListar(host, { busca: validaBusca(p["busca"]), max: validaMax(p["max"]), pagina: validaPagina(p["pagina"]) });
   });
-  handleShared("gmail:ler", async (event, payload: unknown) => { const host = hostConta(event); await assertAcesso(host); return gmailLer(host, idDe(payload)); });
-  handleShared("gmail:apagar", async (event, payload: unknown) => { const host = hostConta(event); await assertAcesso(host); return gmailApagar(host, idDe(payload)); });
-  handleShared("gmail:restaurar", async (event, payload: unknown) => { const host = hostConta(event); await assertAcesso(host); return gmailRestaurar(host, idDe(payload)); });
+  handleShared("gmail:ler", async (event, payload: unknown) => { const host = hostConta(event); await assertGoogle(host); return gmailLer(host, idDe(payload)); });
+  handleShared("gmail:apagar", async (event, payload: unknown) => { const host = hostConta(event); await assertGoogle(host); return gmailApagar(host, idDe(payload)); });
+  handleShared("gmail:restaurar", async (event, payload: unknown) => { const host = hostConta(event); await assertGoogle(host); return gmailRestaurar(host, idDe(payload)); });
   handleShared("google-conta:agenda", (event, payload: unknown) => { const d = (payload as { dias?: unknown } | null)?.dias; return agendaProximos(hostConta(event), typeof d === "number" ? d : 7); });
   handleShared("google-conta:agenda-criar", (event, payload: unknown) => {
     const p = (payload ?? {}) as Record<string, unknown>;

@@ -55,7 +55,8 @@ test("backend navegadorOk: Pro em vigor ou o adicional; nada mais", () => {
 test("as travas do Navegador usam a regra do adicional; as dos outros módulos Pro, não", () => {
   const server = fonte("backend-colima/server.js");
   assert.equal(server.split("licenca.navegadorOk(lic)").length - 1, 2, "chat e WhatsApp");
-  assert.match(server, /if \(!licenca\.proOk\(lic\)\) log\(`gmail pedido sem Pro/);
+  // O Gmail tem o adicional dele (googleOk, google-adicional.test.mjs); as Ferramentas seguem só com o Pro.
+  assert.match(server, /if \(!licenca\.proOk\(lic\)\) log\(`ferramentas pedidas sem Pro/);
   const client = fonte("src/main/ipc/client.ts");
   const abrir = client.slice(client.indexOf('handleClient("browser:open"'), client.indexOf('handleClient("browser:extensions"'));
   assert.match(abrir, /await assertNavegador\(h\.host\);/);
@@ -83,7 +84,7 @@ test("oferta do bloqueio: vende o Navegador do agente e leva à página dele no 
   assert.equal(t.title, "Navegador do agente");
   assert.match(t.text, /Assine o Navegador do agente no Marketplace \(ou o plano Pro\)/);
   assert.equal(proBlockText("unknown", null, "navegador").title, "Navegador");
-  assert.equal(proBlockText("free", lic({}), "google").title, "Conta Google é do plano Pro", "os outros módulos Pro não mudam");
+  assert.equal(proBlockText("free", lic({}), "crm").title, "CRM", "cada módulo vende o próprio adicional (os quatro do Pro são vendidos avulsos)");
   assert.equal(CAMINHO_NAVEGADOR_DO_AGENTE, "/account/marketplace/navegador-do-agente");
   for (const f of ["src/renderer/navegador/navegador.ts", "src/renderer/navegador/navegador-guia.ts"]) assert.match(fonte(f), /blocoPagamento\(pg, ctx\.caps\.planoExigido === "free" \? CAMINHO_NAVEGADOR_DO_AGENTE : undefined\)/, f);
   assert.match(fonte("src/renderer/lib/aviso-pagamento.ts"), /botao\("Assinar pelo site", "btn-primary", \(\) => abrirConsole\(rota\)\);/);

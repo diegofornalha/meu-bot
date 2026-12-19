@@ -169,7 +169,7 @@ const crmOk = (license, now = Date.now()) => proOk(license, now) || produtoOk(li
  * Add-ons que este backend conhece (cópia de ADDONS em src/main/app/variant-core.ts; o teste produtos-alinhados confere).
  * O backend roda na máquina, sem acesso ao código do app: por isso a cópia.
  */
-const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-video', 'meu-bot-compartilhado', 'meu-bot-modelo-avancado', 'meu-bot-anexos', 'meu-bot-navegador', 'meu-bot-fila', 'meu-bot-crm-avulso'];
+const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-video', 'meu-bot-compartilhado', 'meu-bot-modelo-avancado', 'meu-bot-anexos', 'meu-bot-navegador', 'meu-bot-fila', 'meu-bot-computador', 'meu-bot-google', 'meu-bot-crm-avulso'];
 /**
  * Produtos de módulos que não pedem o add-on na licença: a trava é o acesso git ao repositório privado (cópia de
  * `Addon.semLicenca` em src/main/app/variant-core.ts; o teste produtos-alinhados confere).
@@ -183,6 +183,10 @@ const financeOk = (license, now = Date.now()) => produtoOk(license, 'meu-bot-fin
 const ADDON_NAVEGADOR = 'meu-bot-navegador';
 /** O Navegador do agente nesta máquina: o Pro em vigor, ou o adicional dele (vendido avulso, R$ 97/mês). */
 const navegadorOk = (license, now = Date.now()) => proOk(license, now) || produtoOk(license, ADDON_NAVEGADOR, now);
+/** O adicional Google e E-mail (cópia de ADDON_GOOGLE em src/shared/sem-paginas.ts; o teste produtos-alinhados confere). */
+const ADDON_GOOGLE = 'meu-bot-google';
+/** O Gmail do agente nesta máquina: o Pro em vigor, ou o adicional Google e E-mail (vendido avulso, R$ 97/mês). */
+const googleOk = (license, now = Date.now()) => proOk(license, now) || produtoOk(license, ADDON_GOOGLE, now);
 
 const PRODUTO_RE = /^meu-bot(-[a-z0-9-]{1,30})?$/;
 /**
@@ -316,6 +320,8 @@ module.exports = {
   financeOk,
   navegadorOk,
   ADDON_NAVEGADOR,
+  googleOk,
+  ADDON_GOOGLE,
   legadoCrmContratado,
   parseProdutos,
   mergeApps,
