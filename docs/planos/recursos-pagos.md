@@ -1,6 +1,7 @@
 # Recursos pagos: o que o agente faz a mais, vendido por cima do Free
 
-Plano em discussão, **ainda não aprovado pelo dono** (19 dez 2026). Este arquivo é o registro do desenho e das decisões;
+Plano em andamento (19 dez 2026). O primeiro item, o **Navegador do agente**, foi decidido pelo dono e está feito: veja
+"Navegador do agente: o que foi feito". Os outros candidatos seguem em discussão. Este arquivo é o registro do desenho e das decisões;
 o que entrar no código aponta para cá. O procedimento de venda é o de `docs/MARKETPLACE.md`, seção "Quando o item é um
 adicional de outro app".
 
@@ -82,3 +83,31 @@ do Pro pelo que ele já inclui. A recomendação:
 3. Compra de teste no staging (`docs/MARKETPLACE.md`, passo 5).
 4. Produção do site só com o "aprovado" do dono: o catálogo do ambiente é o que liga a trava, então nada some para
    ninguém antes disso.
+
+## Navegador do agente: o que foi feito (19 dez 2026)
+
+Decisão do dono: o Navegador do agente é um **adicional pago do Claude Code Compartilhado**, R$ 97/mês no Marketplace,
+no molde do Modelo mais avançado; quem administra usa sem pagar. No meu-bot nada muda: o Navegador segue no Pro.
+
+- **Nome do add-on:** `meu-bot-navegador` (`ADDON_NAVEGADOR`, `src/shared/sem-paginas.ts`), em `ADDONS` do app
+  (`variant-core.ts`) e do backend (`licenca.js`).
+- **Máquina (backend 1.18.26):** `licenca.navegadorOk` = Pro em vigor **ou** o add-on; o turno do chat e o do WhatsApp
+  usam essa regra. Gmail, Ferramentas e CRM continuam só com o Pro.
+- **App, main:** `assertNavegador` (`licenca/acesso.ts`) no abrir do Navegador e no 📱 do WhatsApp. Ligar o 🤖 numa
+  máquina sem o lado do agente instala o MCP (`installNavegador`), porque o Compartilhado não tem o tutorial do Navegador.
+- **App, janela:** `navegadorAccess` (`lib/pro.ts`) no lugar de `browserAccess` nas telas do Navegador. A ficha do
+  Compartilhado continua com `"navegador"` em `semPaginas`; a cada licença lida, `paginasDaLicenca` (`renderer.ts`)
+  tira a página do `semPaginas` da janela quando o add-on está liberado (`semPaginasComAddons`), e a linha volta à
+  lateral. O controle externo e o `pagina_abrir` (main) ainda seguem só a ficha.
+- **Site:** `ADICIONAIS` (base `meu-bot-compartilhado`), ficha `navegador-do-agente` no Marketplace e
+  `ADDONS_SO_CORTESIA`: o super admin já o recebe e o admin o dá por cortesia, antes de haver produto na loja.
+- **Módulo do Compartilhado:** o `regras.md` do Claude Code deixa o agente usar o Navegador quando as ferramentas
+  `mcp__navegador__*` vierem no turno, e o módulo `navegador` (repositório meu-bot-compartilhado) explica, testa e dá
+  as regras a quem tem o add-on.
+
+### Falta, com o dono
+
+1. Criar o produto "meu-bot Navegador do agente mensal" (R$ 97) no **Modo Teste** da AbacatePay e passar o id `prod_…`.
+2. PR do staging com a entrada em `ABACATEPAY_ADDONS` (`centavos: 9700`) e a compra de teste (`docs/MARKETPLACE.md`).
+3. Máquina compartilhada no backend 1.18.26 e app com esta versão, antes de pôr o item à venda.
+4. Produção da loja e do site, com o "aprovado" do dono.

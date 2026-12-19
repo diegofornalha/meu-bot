@@ -11,6 +11,7 @@
  */
 import type { License, LicenseView, Pagamento, PlanName } from "../../shared/ipc";
 import { textoDaPlataforma } from "./plataforma.js";
+import { ADDON_NAVEGADOR } from "../../shared/sem-paginas.js";
 
 export type ProAccess = "ok" | "free" | "expired" | "unknown" | "assinatura";
 
@@ -59,6 +60,12 @@ export function browserAccess(view: LicenseView | null, host: string, exige: Pla
   if (vencida(l, now)) return "expired";
   return "ok";
 }
+/**
+ * O Navegador (a aba e o agente): o adicional Navegador do agente na licença da máquina libera como o Pro; sem ele, a
+ * regra dos módulos Pro (browserAccess). Mesma regra do main (acesso.ts › assertNavegador) e do backend (navegadorOk).
+ */
+export const navegadorAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
+  acessoAddon(view, host, ADDON_NAVEGADOR, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
 
 /** Texto do bloqueio, por situação. */
 export type ProModule = "navegador" | "crm" | "google" | "computador";

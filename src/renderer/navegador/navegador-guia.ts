@@ -5,7 +5,7 @@
 import { el } from "../lib/dom.js";
 import { esperaOuFalha, SEM_RESPOSTA } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { browserAccess, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
+import { navegadorAccess, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { ctx, ehRemoto } from "../app/ctx.js";
@@ -53,7 +53,7 @@ export function renderNavInstall(container: HTMLElement): void {
 /** Tutorial 9, passo 1: o plano desta máquina e o pedido ao admin. */
 export function renderNavPro(container: HTMLElement): void {
   const box = el("div", "audio-controls");
-  const a = browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
+  const a = navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
   if (a === "ok") { box.append(el("p", "audio-ok", ctx.caps.planoExigido === "free" ? `✓ plano Pro ativo em ${hostLabel(ctx.windowHost)}` : `✓ assinatura do ${ctx.caps.produto} ativa em ${hostLabel(ctx.windowHost)}`)); container.append(box); return; }
   const t = proBlockText(a, ctx.license, "navegador", ctx.caps.produto);
   box.append(el("p", "hint", t.text));
@@ -93,7 +93,7 @@ export function renderNavOpen(container: HTMLElement, url?: string): void {
 export function ligarNavegadorGuia(): void {
   registrarFonte("navegador", () => ({
     known: ctx.navLicenseAsked && (navInstState !== null || !ehRemoto()),
-    dados: { navegador: { access: !ctx.navLicenseAsked ? null : browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto), installed: ehRemoto() ? navInstState : true, tabs: ctx.navTabs.filter((t) => t.url !== "" && !t.url.startsWith("about:")).length, extensions: ctx.navExtensions.length, agentOn: ctx.navAgent.on && ctx.navAgent.state === "up", servicos: ctx.navServicosCount(), extensaoEmbutida: ctx.navExtensions.some((x) => x.embutida === true) } },
+    dados: { navegador: { access: !ctx.navLicenseAsked ? null : navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto), installed: ehRemoto() ? navInstState : true, tabs: ctx.navTabs.filter((t) => t.url !== "" && !t.url.startsWith("about:")).length, extensions: ctx.navExtensions.length, agentOn: ctx.navAgent.on && ctx.navAgent.state === "up", servicos: ctx.navServicosCount(), extensaoEmbutida: ctx.navExtensions.some((x) => x.embutida === true) } },
   }));
   registrarPassos({
     "navegador-pro": (txt) => renderNavPro(txt),

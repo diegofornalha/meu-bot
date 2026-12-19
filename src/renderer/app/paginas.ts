@@ -1,7 +1,7 @@
 import { el, byId as $ } from "../lib/dom.js";
 import type { AbaFixa } from "../../shared/ipc";
 import type { PageTab } from "../lib/pages-types.js";
-import { browserAccess } from "../lib/pro.js";
+import { navegadorAccess } from "../lib/pro.js";
 import { linhaDaPagina } from "../lib/casca.js";
 import { ehIcone, icone } from "../lib/icones.js";
 import { splitPrefPageIds, maxColunas, clampSplitRatio, SPLIT_MIN_PX, minDireita, splitLayout, splitAdd, parseSplitPref } from "../lib/split.js";
@@ -389,7 +389,7 @@ export function toggleSplit(): void {
   if (splitOnAny()) { splitOff(); return; }
   const candidate = pageActive ?? [...pages.values()].filter((p) => p.tabEl !== null).at(-1) ?? null;
   if (candidate !== null) { splitOn(candidate); return; }
-  if (ctx.caps.chat && browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) === "ok") void ctx.openNavTab().then(() => { if (ctx.navPage !== null) splitOn(ctx.navPage); });
+  if (ctx.caps.chat && navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) === "ok") void ctx.openNavTab().then(() => { if (ctx.navPage !== null) splitOn(ctx.navPage); });
   else void ctx.openTerminalTab("new").then((t) => { if (t !== null) splitOn(t.page); });
 }
 
@@ -423,7 +423,7 @@ export async function restoreSplit(): Promise<void> {
   splitRatio = pref.ratio;
   for (const id of pref.pageIds) {
     try {
-      if (id === "navegador") { if (!ctx.caps.chat) continue; await ctx.refreshLicense(); if (browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok") continue; await ctx.openNavTab(); if (ctx.navPage !== null) splitOn(ctx.navPage); }
+      if (id === "navegador") { if (!ctx.caps.chat) continue; await ctx.refreshLicense(); if (navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok") continue; await ctx.openNavTab(); if (ctx.navPage !== null) splitOn(ctx.navPage); }
       else if (id.startsWith("term-")) { const t = await ctx.openTerminalTab("new"); if (t !== null) splitOn(t.page); }
       else if (id === "atividade") splitOn(ctx.activityPage());
       else if (id === "tutoriais") { openPage(ctx.tutoriaisPage); splitOn(ctx.tutoriaisPage); }

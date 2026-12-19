@@ -3,7 +3,7 @@ import type { ContaEstado, ContaEvento, ContaId } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { esperaOuFalha, SEM_RESPOSTA } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { browserAccess } from "../lib/pro.js";
+import { navegadorAccess } from "../lib/pro.js";
 import { ctx, ehRemoto } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { abrirLinkDoChat } from "../navegador/navegador-guia.js";
@@ -20,7 +20,7 @@ export async function refreshContas(): Promise<void> {
   ctx.paintGuide();
 }
 /** O link do login abre no Navegador do app: é por ele que o retorno do Cloudflare chega ao localhost da máquina. */
-const navegadorPronto = (): boolean => ctx.caps.chat && ctx.caps.navegador && browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) === "ok";
+const navegadorPronto = (): boolean => ctx.caps.chat && ctx.caps.navegador && navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) === "ok";
 async function entrarConta(id: ContaId, trocar = false): Promise<void> {
   if (contaLogin?.rodando === true) return;
   contaLogin = { id, trocar, url: null, codigo: null, texto: "Pedindo o login na máquina…", rodando: true, ok: null };

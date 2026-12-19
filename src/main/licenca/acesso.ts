@@ -10,6 +10,7 @@ import { temPortaoDoAddon } from "../app/variant-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
 import { caps } from "../app/variant";
+import { ADDON_NAVEGADOR } from "../../shared/sem-paginas";
 
 export async function assertAcesso(host: string): Promise<void> {
   const exige = caps().planoExigido;
@@ -23,6 +24,16 @@ export async function assertAcesso(host: string): Promise<void> {
     return;
   }
   if (lic === null || !proOk(lic.license)) throw new Error("PRO_REQUIRED");
+}
+
+/**
+ * O Navegador (a aba e o agente): o adicional Navegador do agente na licença da máquina libera como o Pro; sem ele, a
+ * regra dos módulos pagos (assertAcesso). Mesma regra do renderer (lib/pro.ts › navegadorAccess) e do backend
+ * (licenca.js › navegadorOk).
+ */
+export async function assertNavegador(host: string): Promise<void> {
+  if (isValidHost(host) && acessoAddon(await lerLicenca(host), host, ADDON_NAVEGADOR) === "ok") return;
+  await assertAcesso(host);
 }
 
 /** O recado do main quando o portão do add-on está fechado (a tela de bloqueio da janela já mostra a oferta). */

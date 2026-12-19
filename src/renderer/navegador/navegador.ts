@@ -3,7 +3,7 @@ import { el, byId as $ } from "../lib/dom.js";
 import { favLabel, favOf, favTitleFor } from "../lib/favoritos.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { PageTab } from "../lib/pages-types.js";
-import { type ProAccess, proBlockText, tabLabel, displayUrl, browserAccess, pagamentoDoBloqueio } from "../lib/pro.js";
+import { type ProAccess, proBlockText, tabLabel, displayUrl, navegadorAccess, pagamentoDoBloqueio } from "../lib/pro.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { aoMudarConta, contaAtual, contaEntrou } from "../conta/conta.js";
 import { hostLabel } from "../lib/probe-text.js";
@@ -463,7 +463,7 @@ aoMudarConta(() => { if (navEls !== null && navAccess !== "ok") paintNav(); });
 export function navReavaliar(): void {
   if (navEls === null) return;
   if (navAccess !== "ok" && navEls.block.offsetParent !== null) { void openNavTab(); return; }
-  navAccess = browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
+  navAccess = navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
   paintNav();
 }
 export function paintNav(): void {
@@ -562,7 +562,7 @@ export function paintNav(): void {
  * licença da janela, não o `navAccess`, que só existe depois de o Navegador abrir; refreshLicense repinta.
  */
 export function paintNavCount(): void {
-  const acesso = ctx.navLicenseAsked ? browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) : null;
+  const acesso = ctx.navLicenseAsked ? navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) : null;
   $<HTMLElement>("navegador-count").textContent = contagemNavegador(navTabs.length, etiquetaPro(ctx.caps.planoExigido, acesso));
 }
 function paintNavMenu(): void {
@@ -712,7 +712,7 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
   }
   ctx.openPage(navPage, frente);
   await ctx.refreshLicense();
-  navAccess = browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
+  navAccess = navegadorAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
   paintNav();
   if (navAccess === "ok" && navPartition === null) {
     try { const info = await window.meuBot.browserOpen(); navPartition = info.partition; navExtensions = info.extensions; ctx.navAgent = info.agent; navFavs = info.favoritos; navWs = info.espacos; paintNavActions(); paintNavFavs(); navMountWorkspace(false); }

@@ -38,7 +38,7 @@ import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
-import { browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
+import { acessoAddon, browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
@@ -92,7 +92,7 @@ import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, ins
 import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge } from "./licenca/licenca.js";
 import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
 import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
-import { comandoDoApp, linhasEscondidas, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
+import { comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
@@ -246,6 +246,7 @@ const ctxImpl = {
   get paintAcervoCount() { return paintAcervoCount; },
   get paintContext() { return paintContext; },
   get paintModulosLine() { return paintModulosLine; },
+  get paginasDaLicenca() { return paginasDaLicenca; },
   get paintEtiquetasPro() { return paintEtiquetasPro; },
   get paintGuide() { return paintGuide; },
   get paintGuideTargets() { return paintGuideTargets; },
@@ -2266,6 +2267,18 @@ function abrirModulos(): boolean {
   return pageActive?.id === "modulos";
 }
 /** Botão "Módulos" da lateral. A etiqueta "Custom" é dos produtos sob medida: quem só tem o CRM (do Pro) não a vê. */
+/**
+ * Página que a ficha tirou (caps.semPaginas) e que a licença da máquina devolve (o Navegador, com o adicional
+ * Navegador do agente): sai do semPaginas desta janela e a linha volta à lateral. Só devolve: a licença que deixar de
+ * ter o add-on deixa a página no bloqueio de assinatura, como o Pro vencido. Chamado a cada licença lida.
+ */
+function paginasDaLicenca(): void {
+  const ficam = semPaginasComAddons(caps.semPaginas, (nome) => acessoAddon(license, windowHost, nome) === "ok");
+  if (ficam.length === caps.semPaginas.length) return;
+  const voltam = caps.semPaginas.filter((p) => !ficam.includes(p));
+  caps = { ...caps, semPaginas: ficam };
+  for (const linha of linhasEscondidas(voltam)) document.getElementById(linha)?.removeAttribute("data-sem-pagina");
+}
 function paintModulosLine(): void {
   if (modulosPage === null) return;
   const m = modulosAqui();

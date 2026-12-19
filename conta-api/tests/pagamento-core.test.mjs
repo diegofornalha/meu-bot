@@ -476,12 +476,15 @@ test("prazosDosAddons: o prazo mais longo de cada add-on em vigor; vencido e dat
 
 test("catalogoComCortesia: o Compartilhado entra no catálogo (cortesia e super admin) sem estar à venda, sem repetir", async () => {
   const { catalogoComCortesia, ADDONS_SO_CORTESIA } = await import("../dist/pagamento-core.js");
-  assert.deepEqual(catalogoComCortesia(["meu-bot-finance"]), ["meu-bot-finance", "meu-bot-compartilhado"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-compartilhado", "meu-bot-diego"]), ["meu-bot-compartilhado", "meu-bot-diego"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-finance"]), ["meu-bot-finance", "meu-bot-compartilhado", "meu-bot-navegador"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-compartilhado", "meu-bot-diego"]), ["meu-bot-compartilhado", "meu-bot-diego", "meu-bot-navegador"]);
   assert.equal(ADDONS_SO_CORTESIA["meu-bot-compartilhado"], "Claude Code Compartilhado");
+  // O Navegador do agente (adicional do Compartilhado): o super admin o tem e o admin o dá por cortesia, antes da venda.
+  assert.equal(ADDONS_SO_CORTESIA["meu-bot-navegador"], "Navegador do agente");
   // O super admin ganha o Compartilhado mesmo sem ele estar à venda: é o que dá a ele o acesso à máquina em produção.
   const sup = licencaDoSuper({ plan: "free", status: "free", interval: null, trialEnd: null, expiresAt: null, produtos: [] }, catalogoComCortesia(["meu-bot-finance"]));
   assert.ok(sup.produtos.includes("meu-bot-compartilhado"));
+  assert.ok(sup.produtos.includes("meu-bot-navegador"));
 });
 
 test("contasPorAddon: conta quem tem o add-on por pagamento em dia, cortesia válida ou concessão com a licença em dia", () => {
