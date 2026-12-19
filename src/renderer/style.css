@@ -1497,11 +1497,13 @@ body.portao-addon #btn-palette { display: none !important; }
 
 /* Selo "PRO" no canto superior direito quando a conta é Pro. */
 .app-version { font-size: 11px; color: var(--muted); align-self: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.badge.pro { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-fg); align-self: center; }
+/* Selos da barra (19 dez 2026): suaves, como no seletor; quem chama a atenção é a conversa, não a etiqueta do plano.
+   PRO no tom do Pro; DEPURAÇÃO ligada em âmbar (é um modo fora do comum, não um destaque azul como os botões). */
+.badge.pro { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 999px; background: var(--pro-suave); color: var(--pro); align-self: center; }
 /* Selo do modo de depuração (1 nov): discreto apagado, aceso quando o modo está ligado; o clique alterna. */
 .badge.dep { font: inherit; font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); opacity: .6; cursor: pointer; align-self: center; }
 .badge.dep:hover { opacity: 1; }
-.badge.dep.on { opacity: 1; color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.badge.dep.on { opacity: 1; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: var(--warn-suave); }
 .badge.dep[hidden] { display: none; }
 /* Recortes do Navegador (partes do site ocultas): botão aceso = visível, apagado = oculto. */
 .nav-cut { font-size: 14px; }
