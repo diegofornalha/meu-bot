@@ -114,6 +114,8 @@ export function setDadosNoDrive(ligado: boolean): void { if (file.dadosNoDrive =
 export const getModulosRepo = (): string => file.modulosRepo;
 /** Adicional "Anexos na conversa": a escolha deste app na página Módulos (null = nunca escolheu). */
 export const getAnexosEscolha = (): boolean | null => file.anexos;
+/** Adicional "Fila de mensagens": a escolha deste app na página Módulos (null = nunca escolheu). */
+export const getFilaEscolha = (): boolean | null => file.fila;
 export const getControleRemoto = (): { ligado: boolean; execucao: boolean; porta: number | null; token: string } => ({ ligado: file.mcpLigado, execucao: file.mcpExecucao, porta: file.mcpPorta, token: file.mcpToken });
 export function setControleRemoto(patch: { ligado?: boolean; execucao?: boolean; porta?: number | null; token?: string }): void {
   if (patch.ligado !== undefined) file.mcpLigado = patch.ligado;
@@ -277,6 +279,7 @@ export const settingsView = (host?: string): SettingsView => ({
   abaFixa: file.abaFixa,
   cobrinha: file.cobrinha,
   anexos: file.anexos,
+  fila: file.fila,
   modulosRepo: file.modulosRepo,
 });
 /**
@@ -348,6 +351,7 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.aceleracaoHardware !== undefined) file.aceleracaoHardware = update.aceleracaoHardware === true;
   if (update.cobrinha !== undefined) file.cobrinha = update.cobrinha === true;
   if (update.anexos !== undefined) file.anexos = update.anexos === true;
+  if (update.fila !== undefined) file.fila = update.fila === true;
   if (update.modulosRepo !== undefined) {
     const url = typeof update.modulosRepo === "string" ? update.modulosRepo.trim() : "";
     if (url !== "" && !repoValido(url)) throw new Error("Endereço do repositório inválido: use https://…, ssh://… ou git@servidor:dono/nome.git.");

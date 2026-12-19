@@ -164,7 +164,8 @@ test("main: ligado é a escolha da pessoa; sem escolha, só o super admin nasce 
 
 test("Módulos: o bloco Adicionais aparece também no app de um produto só (o Compartilhado)", () => {
   const pg = ler("src/renderer/modulos/modulos-page.ts");
-  assert.equal((pg.match(/if \(deps\.anexos !== null\) panel\.append\(blocoAdicionais\(deps\.anexos\)\);/g) ?? []).length, 2, "com e sem produtos de módulos, fora da condição do Já incluído");
+  assert.equal((pg.match(/const adicionais = blocoAdicionais\(\); if \(adicionais !== null\) panel\.append\(adicionais\);/g) ?? []).length, 2, "com e sem produtos de módulos, fora da condição do Já incluído");
+  assert.match(pg, /deps\.anexos === null \? null : novoAdicional\("Anexos na conversa"/, "o cartão dos anexos sai de deps.anexos");
   assert.match(ler("src/renderer/renderer.ts"), /anexos: !caps\.chat \? null : \{/);
   assert.doesNotMatch(ler("src/renderer/renderer.ts"), /ligarSoltarCaminho/, "o caminho escrito de graça acabou");
 });

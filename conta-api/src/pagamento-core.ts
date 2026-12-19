@@ -510,7 +510,7 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
  * nome que o console mostra. O Claude Code Compartilhado entra assim antes de ter produto na AbacatePay: em produção, a
  * cortesia é o jeito manual de dar a alguém o acesso à máquina compartilhada (decisão do dono, 9 dez 2026).
  */
-export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa" };
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-fila": "Fila de mensagens" };
 /**
  * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
  * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina
@@ -522,10 +522,11 @@ export const ADICIONAIS: Readonly<Record<string, { base: string }>> = { "meu-bot
 export const baseDoAdicional = (produto: string | null): string | null => (produto !== null && Object.hasOwn(ADICIONAIS, produto) ? ADICIONAIS[produto]!.base : null);
 /**
  * Add-ons que o app aplica pela licença da conta, sem nada a gravar na máquina da pessoa (decisão do dono, 19 dez
- * 2026): os anexos da conversa, que o app leva sozinho até a máquina do bot. Como o adicional, não abrem o pedido
- * "Liberar na máquina". O nome tem de bater com `ADDON_ANEXOS` (src/shared/anexos.ts, no app).
+ * 2026): os anexos da conversa, que o app leva sozinho até a máquina do bot, e a fila de mensagens, que é só da janela
+ * do app. Como o adicional, não abrem o pedido "Liberar na máquina". Os nomes têm de bater com `ADDON_ANEXOS`
+ * (src/shared/anexos.ts) e `ADDON_FILA` (src/shared/fila.ts), no app.
  */
-export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos"];
+export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos", "meu-bot-fila"];
 /** O pagamento deste produto não pede ao admin para liberar nada na máquina: adicional de outro app, ou add-on da conta. */
 export const semLiberarNaMaquina = (produto: string | null): boolean => produto !== null && (baseDoAdicional(produto) !== null || ADDONS_DA_CONTA.includes(produto));
 /** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */

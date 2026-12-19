@@ -6,7 +6,7 @@ import type { ReleasePublicada, UpdateState } from "./atualizacao";
 import type { ContaView } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
-import type { AnexoEscolhido, AnexosEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, FilaEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -324,6 +324,12 @@ export interface MeuBotClientApi {
   /** "Assinar" do cartão em Módulos: o checkout do adicional de anexos no navegador. */
   anexosAssinar(): Promise<ModuloAssinarResultado>;
   anexosEscolher(): Promise<AnexoEscolhido[]>;
+  /** O adicional da fila de mensagens: liberada e ligada (escrever durante a resposta), ou a oferta. */
+  filaEstado(): Promise<FilaEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado da fila. */
+  filaConferir(): Promise<FilaEstado>;
+  /** "Assinar" do cartão em Módulos: o checkout do adicional da fila no navegador. */
+  filaAssinar(): Promise<ModuloAssinarResultado>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;
   newConversation(): Promise<ConversationRef>;

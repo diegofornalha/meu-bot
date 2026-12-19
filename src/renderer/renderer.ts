@@ -77,6 +77,7 @@ import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, res
 import { despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
 import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
 import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
+import { aoMudarFila, assinarFila, comFila, conferirFila, estadoDaFila, ligarFila, mudarFila, relerFila } from "./conversa/fila.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
@@ -553,10 +554,12 @@ function scheduleRender(tab: Tab): void {
 function syncComposer(): void {
   const tab = active();
   const busy = tab?.busy ?? true;
-  // Durante a resposta a caixa segue livre: o que se manda entra na fila da conversa (paintFila).
-  inputEl.disabled = tab === null;
+  // Com o adicional "Fila de mensagens" ligado, a caixa segue livre durante a resposta: o que se manda entra na fila da
+  // conversa (paintFila). Sem ele, a caixa espera a resposta acabar, como antes da fila (conversa/fila.ts).
+  const fila = comFila();
+  inputEl.disabled = tab === null || (busy && !fila);
   // O exemplo fala da máquina desta janela ("neste Mac" ou "na máquina"); "na VM" era mentira na janela local.
-  inputEl.placeholder = tab !== null && busy ? "Escreva a próxima: Enter põe na fila…" : placeholderDaCaixa(windowHost, nesteComputador());
+  inputEl.placeholder = tab !== null && busy && fila ? "Escreva a próxima: Enter põe na fila…" : placeholderDaCaixa(windowHost, nesteComputador());
   paintFila(tab);
   // Enviar (shot "cred-button-loading-to-tick"): clique → ponto pulsando até a resposta começar; aí Parar; ao terminar, ✓.
   const phase = tab === null ? "idle" : (sendPhase.get(tab.id) ?? (busy ? "streaming" : "idle"));
@@ -1900,9 +1903,12 @@ function applySettings(view: SettingsView): void {
   const cobrinhaMudou = settings !== null && settings.cobrinha !== view.cobrinha;
   // Os anexos foram ligados ou desligados (nesta janela ou em outra): o clipe e o cartão releem o estado.
   const anexosMudou = settings !== null && settings.anexos !== view.anexos;
+  // A fila de mensagens também (a caixa e o cartão releem).
+  const filaMudou = settings !== null && settings.fila !== view.fila;
   settings = view;
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
   if (anexosMudou) void relerAnexos();
+  if (filaMudou) void relerFila();
   setHostNicknames(view.hostNames);
   paintTopbarHost();
   rethemeTerminals();
@@ -2186,6 +2192,9 @@ inputEl.addEventListener("input", () => cancelAutoSend());
 // Arrastar um arquivo ou pasta do Finder para a caixa escreve o endereço dele no texto, como no terminal.
 // Com o adicional de anexos, o arrastar vira chip (conversa/anexos.ts) e esta caixa sai da frente.
 ligarAnexos();
+// O adicional "Fila de mensagens": a caixa durante a resposta acompanha o estado dele (ligado, desligado, comprado).
+aoMudarFila(() => syncComposer());
+ligarFila();
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
   if (ev.key === "Enter" && !ev.shiftKey) {
@@ -2530,6 +2539,8 @@ void (async () => {
       },
       // Adicional "Anexos na conversa" (bloco Adicionais): o estado é o do clipe (conversa/anexos.ts), em todo app com conversa.
       anexos: !caps.chat ? null : { estado: estadoDosAnexos, assinar: assinarAnexos, conferir: conferirAnexos, mudar: mudarAnexos },
+      // Adicional "Fila de mensagens" (bloco Adicionais), no mesmo molde: o estado é o da caixa de escrever (conversa/fila.ts).
+      fila: !caps.chat ? null : { estado: estadoDaFila, assinar: assinarFila, conferir: conferirFila, mudar: mudarFila },
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
       crm: !caps.install || soDoProduto !== null ? null : {
@@ -2542,6 +2553,7 @@ void (async () => {
     });
     aoMudarCrm(() => modulosPage?.repintarLista());
     aoMudarAnexos(() => modulosPage?.repintarLista());
+    aoMudarFila(() => modulosPage?.repintarLista());
     aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.

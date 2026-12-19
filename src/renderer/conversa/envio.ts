@@ -12,6 +12,7 @@ import type { AnexoEscolhido } from "../../shared/ipc";
 import { podeEnviar } from "../lib/anexos-core.js";
 import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
 import { deveDespachar, enfileirar, pausaAFila, pausaNaVolta, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
+import { comFila } from "./fila.js";
 
 /** `anexos`: os chips da aba (add-on meu-bot-anexos); com eles a mensagem pode ir sem texto. */
 export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEscolhido[] = []): Promise<void> {
@@ -78,10 +79,11 @@ export async function sendMessage(): Promise<void> {
   const text = ctx.inputEl.value;
   const anexos = anexosDaAba(tab.id);
   if (!podeEnviar(text, anexos.length)) return;
-  // Resposta em andamento: a mensagem entra na fila e sai quando ela terminar. A fila só leva texto: com anexos,
-  // texto e chips ficam na caixa até a resposta acabar.
+  // Resposta em andamento: com o adicional "Fila de mensagens" ligado, a mensagem entra na fila e sai quando ela
+  // terminar; sem ele, nada sai até a resposta acabar (como antes da fila). A fila só leva texto: com anexos, texto e
+  // chips ficam na caixa até a resposta acabar.
   if (tab.busy) {
-    if (anexos.length > 0) return;
+    if (anexos.length > 0 || !comFila()) return;
     ctx.inputEl.value = "";
     tab.draft = "";
     tab.fila = enfileirar(tab.fila, text);
