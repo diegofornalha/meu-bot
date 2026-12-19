@@ -181,7 +181,7 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
           chaves.append(acoes(estadoComPonto(`${rotulo}: ${ligado ? "ligado" : "desligado"}`, ligado ? "ok" : "neutro"), b), el("p", "hint", dica));
         };
         const aceita = e.contribuicao === true, exige = e.exigirConta === true;
-        interruptor("Contas dos participantes no rodízio", aceita, "contribuicao", "Ligado, a conta que um participante entrar pelo app vai para o rodízio de todos. Vale conta com plano pago (Pro, Max ou Team), até 3 por participante.", aceita && exige ? "Desligue antes a exigência da conta própria" : null);
+        interruptor("Contas dos participantes no rodízio", aceita, "contribuicao", "Ligado, a conta que um participante entrar pelo app vai para o rodízio de todos. Vale conta com plano pago (Pro, Max ou Team), quantas o participante quiser.", aceita && exige ? "Desligue antes a exigência da conta própria" : null);
         interruptor("Exigir a conta de cada participante", exige, "exigirConta", "Ligado, quem paga o módulo só conversa com uma conta própria válida no rodízio; quem está em cortesia continua sem precisar, até o prazo dela. Ligue só depois de os participantes estarem na versão do app que mostra o login da conta.", !aceita && !exige ? "Ligue antes as contas dos participantes no rodízio" : null);
 
         // Quem tira contas do rodízio pelo app: o super admin (a conta manda a marca para a box que o provisionador

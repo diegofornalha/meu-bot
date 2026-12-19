@@ -447,8 +447,7 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     botão de adicionar conta apagado, sem motivo à vista, e parecia que só dava para pôr uma conta. Agora só o
     trabalho do próprio cartão segura o botão (`botaoDeAdicionar`, em `src/renderer/lib/contas-claude.ts`); com um
     login pendente em outro lugar, a dica avisa e o clique cancela aquele login antes de abrir o da conta nova
-    (`soltarLoginPendente`, em `contas-agente.ts`). O teto continua o da máquina: 3 contas por pessoa
-    (`MAX_POR_USUARIO`).
+    (`soltarLoginPendente`, em `contas-agente.ts`). Não há teto de contas por pessoa (o de 3, `MAX_POR_USUARIO`, saiu em 19 dez).
   - De onde vem: `GET /meu-bot/rodizio` no intermediário, com a chave do usuário (`rodizioPara`, em
     `claude-global.js`). O backend do usuário relê no máximo uma vez por minuto (`atualizarRodizio`, em
     `contas-claude.js`) e entrega a lista na conta `global` de `/v1/meu-bot/contas-claude` (campo `rodizio`) e o

@@ -161,16 +161,13 @@ test("entrega: a mesma conta de outro dono é recusada; do mesmo dono, troca o l
   } finally { a.fim(); }
 });
 
-test("entrega: no máximo três contas por usuário; a quarta é recusada antes de girar o login dela", async () => {
-  const letras = ["a", "b", "c", "d"];
+test("entrega: sem limite de contas por usuário; outro usuário também entra com a dele", async () => {
+  const letras = ["a", "b", "c", "d", "e"];
   const a = ambiente({ perfis: Object.fromEntries(letras.map((l) => [TOKEN(l), perfilDe(l, `${l}@exemplo.com`)])) });
   try {
-    for (const l of letras.slice(0, cu.MAX_POR_USUARIO)) assert.equal((await a.receber("box-c3", { claudeAiOauth: login(l) })).status, 200);
-    const r = await a.receber("box-c3", { claudeAiOauth: login("d") });
-    assert.deepEqual([r.status, r.corpo.erro.codigo], [409, "cheio"]);
-    assert.equal(a.chamadas.renovar.includes(TOKEN("D")), false, "recusada, a conta continua valendo com o dono dela");
-    // O limite é por usuário: outro ainda entra com a dele.
-    assert.equal((await a.receber("box-c1", { claudeAiOauth: login("d") })).status, 200);
+    for (const l of letras.slice(0, 4)) assert.equal((await a.receber("box-c3", { claudeAiOauth: login(l) })).status, 200);
+    assert.equal(a.cs.listar().contas.filter((c) => c.dono === "box-c3").length, 4);
+    assert.equal((await a.receber("box-c1", { claudeAiOauth: login("e") })).status, 200);
   } finally { a.fim(); }
 });
 
