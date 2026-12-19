@@ -60,6 +60,8 @@ test("oferta do bloqueio: vende o Computador e leva à página dele no Marketpla
   assert.equal(proBlockText("free", lic({}), "crm").title, "CRM pelo WhatsApp é do plano Pro", "os módulos Pro sem adicional não mudam");
   assert.equal(CAMINHO_COMPUTADOR, "/account/marketplace/computador");
   assert.match(fonte("src/renderer/computador/computador-page.ts"), /blocoPagamento\(pg, deps\.planoExigido === "free" \? CAMINHO_COMPUTADOR : undefined\)/);
+  // O pedido ao admin não cita o Pro (a oferta é o Computador ou o Pro), como no Navegador.
+  assert.match(fonte("src/renderer/computador/computador-page.ts"), /deps\.planoExigido === "free" \? "Pedir ao admin" : "Pedir o Pro ao admin"/);
 });
 
 test("o app cuja ficha tira o Computador (o Compartilhado, numa máquina de todos) continua sem ele", () => {

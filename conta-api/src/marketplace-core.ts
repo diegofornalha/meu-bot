@@ -104,7 +104,7 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     resumo: "A tela da máquina do bot ao vivo, para ver e controlar o que o agente faz.",
     descricao: "A página Computador mostra, dentro do app, a tela da máquina onde o seu agente roda, ao vivo: você vê o que ele está fazendo e pode mexer você mesmo, com o mouse e o teclado. A tela roda só dentro da máquina e chega ao app pelo túnel seguro, sem abrir portas. É uma assinatura mensal, para quem quer só o Computador.",
     inclui: ["A página Computador na lateral do app", "A tela da máquina do bot ao vivo, com mouse e teclado", "Instalar e acordar a tela com um clique, sem abrir portas"],
-    exige: "Depois do pagamento, feche e abra o app: o Computador aparece na lateral e abre liberado. Vale nas máquinas do agente, não em Este Mac.",
+    exige: "Depois do pagamento, feche e abra o app: o Computador aparece na lateral e abre liberado.",
   },
   "meu-bot-fila": {
     slug: "fila", tipo: "app", nome: "Fila de mensagens",

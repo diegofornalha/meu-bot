@@ -141,7 +141,7 @@ export function mountComputador(deps: ComputadorDeps): { open: () => void; repin
       const pg = pagamentoDoBloqueio(a, deps.license());
       if (pg !== null) c.append(blocoPagamento(pg, deps.planoExigido === "free" ? CAMINHO_COMPUTADOR : undefined));
       if (t.askAdmin) {
-        const b = btn(proPedido ? "Pedido enviado ao admin ✓" : a === "expired" ? "Pedir a renovação ao admin" : a === "assinatura" ? "Avisar o admin" : "Pedir o Pro ao admin", pg !== null ? "btn-ghost" : "btn-primary", () => { b.disabled = true; void deps.api.browserRequestPro().then(() => { proPedido = true; render(); }, () => { b.disabled = false; }); });
+        const b = btn(proPedido ? "Pedido enviado ao admin ✓" : a === "expired" ? "Pedir a renovação ao admin" : a === "assinatura" ? "Avisar o admin" : deps.planoExigido === "free" ? "Pedir ao admin" : "Pedir o Pro ao admin", pg !== null ? "btn-ghost" : "btn-primary", () => { b.disabled = true; void deps.api.browserRequestPro().then(() => { proPedido = true; render(); }, () => { b.disabled = false; }); });
         b.disabled = proPedido; c.append(b);
       }
       estadoBox.replaceChildren(head, c);
