@@ -13,6 +13,7 @@ import type { License, LicenseView, Pagamento, PlanName } from "../../shared/ipc
 import { textoDaPlataforma } from "./plataforma.js";
 import { ADDON_COMPUTADOR, ADDON_CRM, ADDON_GOOGLE, ADDON_NAVEGADOR } from "../../shared/sem-paginas.js";
 import { adicionalDaPagina } from "../../shared/paginas-de-adicional.js";
+import { ADDON_STATUSLINE } from "../../shared/statusline.js";
 
 export type ProAccess = "ok" | "free" | "expired" | "unknown" | "assinatura";
 
@@ -106,6 +107,13 @@ export const computadorAccess = (view: LicenseView | null, host: string, exige: 
  */
 export const crmAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
   acessoModulos(view, host, ADDON_CRM, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
+/**
+ * A Status line (a linha de uso embaixo da conversa e o tutorial dela) pela licença da máquina desta janela: o adicional
+ * libera como o Pro; sem ele, a regra dos módulos Pro (browserAccess). A conta soma o dela (statusline-adicional-core.ts,
+ * no renderer e no main). Mesma regra do main (agente/statusline-adicional.ts › assertStatusline).
+ */
+export const statuslineAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
+  acessoModulos(view, host, ADDON_STATUSLINE, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
 
 /** Texto do bloqueio, por situação. */
 export type ProModule = "navegador" | "crm" | "google" | "computador";

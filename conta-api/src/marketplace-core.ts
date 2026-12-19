@@ -120,6 +120,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Liga e desliga na página Módulos do app", "Escrever a próxima mensagem sem esperar a resposta acabar", "As mensagens saem sozinhas, uma de cada vez, na ordem", "Editar, tirar ou limpar o que está na fila; parar a resposta pausa a fila"],
     exige: "Depois do pagamento, é só ligar em Módulos › Fila de mensagens, sem nada para instalar.",
   },
+  "meu-bot-statusline": {
+    slug: "statusline", tipo: "app", nome: "Status line",
+    resumo: "A linha de uso embaixo da conversa: modelo, contexto, sessão, semana e espaço, sempre à vista.",
+    descricao: "Embaixo de cada conversa, uma linha mostra o modelo que está respondendo, quanto do contexto já foi usado, a conta do Claude, quanto da sessão de 5 horas e da semana você já gastou e o espaço da máquina. Você escolhe o que aparece, e a mesma linha vale no Claude Code do terminal da máquina. Os avisos de limite continuam para todo mundo; o adicional é a linha sempre à vista. É uma assinatura mensal, para quem quer só a Status line; o plano Pro também a libera.",
+    inclui: ["A linha de uso embaixo de cada conversa", "Modelo, contexto, conta, sessão (5 h), semana (7 dias) e espaço", "Escolher o que aparece, no app e no terminal da máquina"],
+    exige: "Depois do pagamento, a linha aparece embaixo da conversa, sem nada para instalar.",
+  },
   "meu-bot-google": {
     slug: "google-e-email", tipo: "app", nome: "Google e E-mail",
     resumo: "A Conta Google no app: e-mails, Agenda e planilhas, com o agente fazendo por você.",

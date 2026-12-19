@@ -38,7 +38,7 @@ import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
-import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
+import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
@@ -78,6 +78,8 @@ import { despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/env
 import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
 import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
 import { aoMudarFila, assinarFila, comFila, conferirFila, estadoDaFila, ligarFila, mudarFila, relerFila } from "./conversa/fila.js";
+import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
+import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
@@ -657,6 +659,9 @@ function apertarLinhaDeUso(): void {
 }
 new ResizeObserver(() => apertarLinhaDeUso()).observe(ctxLine);
 
+/** A linha de uso aparece? O adicional Status line pela conta (estado do main) ou pela licença da máquina desta janela. */
+const comStatusline = (): boolean => statuslineAtiva(estadoDaStatusline(), statuslineAccess(license, windowHost, caps.planoExigido, caps.produto));
+
 /** Linha de uso acima da caixa de escrever, com os segmentos do statusline.sh da box: modo, Ctx, conta, Sessão, Semanal. */
 function paintContext(tab: Tab | null): void {
   // Zoom da janela fora de 100%: um segmento no fim (clique volta ao tamanho real), como a entrada de status do Cursor.
@@ -669,6 +674,9 @@ function paintContext(tab: Tab | null): void {
   // Só com uma conversa na frente, e só depois da abertura: antes disso a conversa restaurada acendia a linha e a aba
   // fixada (Tutoriais) a apagava logo em seguida.
   if (!aberturaPronta) tab = null;
+  // A linha é o adicional Status line (Pro ou o adicional): sem ele, fica só o zoom. Os avisos de limite
+  // (checkSessionThreshold) e as Contas Claude leem a conta do Claude por conta própria e continuam para todos.
+  if (!comStatusline()) tab = null;
   if (tab === null) {
     if (zoomLevel === 0) { ctxLine.hidden = true; return; }
     ctxLine.hidden = false; ctxLine.replaceChildren(zoomSeg()); ctxLine.title = ""; apertarLinhaDeUso(); return;
@@ -2198,6 +2206,9 @@ ligarAnexos();
 // O adicional "Fila de mensagens": a caixa durante a resposta acompanha o estado dele (ligado, desligado, comprado).
 aoMudarFila(() => syncComposer());
 ligarFila();
+// O adicional "Status line": a linha de uso embaixo da conversa acompanha o estado dele (comprado, Pro, troca de conta).
+aoMudarStatusline(() => paintContext(active()));
+ligarStatusline();
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
   if (ev.key === "Enter" && !ev.shiftKey) {
@@ -2584,6 +2595,12 @@ void (async () => {
       anexos: !caps.chat ? null : { estado: estadoDosAnexos, assinar: assinarAnexos, conferir: conferirAnexos, mudar: mudarAnexos },
       // Adicional "Fila de mensagens" (bloco Adicionais), no mesmo molde: o estado é o da caixa de escrever (conversa/fila.ts).
       fila: !caps.chat ? null : { estado: estadoDaFila, assinar: assinarFila, conferir: conferirFila, mudar: mudarFila },
+      // Adicional "Status line" (bloco Adicionais), no mesmo molde, sem ligar e desligar: o estado é o da linha de uso (conversa/statusline.ts).
+      // "Escolher o que aparece" abre o guia statusline, que segue fora da lista (oculto), como o "Configurar" do CRM.
+      statusline: !caps.chat ? null : {
+        estado: estadoDaStatusline, assinar: assinarStatusline, conferir: conferirStatusline, mudar: mudarStatusline,
+        configurar: !caps.install ? null : () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); },
+      },
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
       crm: !caps.install || soDoProduto !== null ? null : {
@@ -2597,6 +2614,7 @@ void (async () => {
     aoMudarCrm(() => modulosPage?.repintarLista());
     aoMudarAnexos(() => modulosPage?.repintarLista());
     aoMudarFila(() => modulosPage?.repintarLista());
+    aoMudarStatusline(() => modulosPage?.repintarLista());
     aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.

@@ -513,7 +513,7 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
  * cortesia. O console só o lista como "de cortesia" onde ele não está à venda (`addonsCortesia`, index.ts).
  * O Acervo (19 dez 2026) entra só assim por enquanto: ainda não tem preço nem produto na AbacatePay.
  */
-export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente", "meu-bot-fila": "Fila de mensagens", "meu-bot-computador": "Computador", "meu-bot-google": "Google e E-mail", "meu-bot-crm-avulso": "CRM", "meu-bot-acervo": "Acervo" };
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente", "meu-bot-fila": "Fila de mensagens", "meu-bot-computador": "Computador", "meu-bot-google": "Google e E-mail", "meu-bot-crm-avulso": "CRM", "meu-bot-acervo": "Acervo", "meu-bot-statusline": "Status line" };
 /**
  * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
  * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina
@@ -525,11 +525,12 @@ export const ADICIONAIS: Readonly<Record<string, { base: string }>> = { "meu-bot
 export const baseDoAdicional = (produto: string | null): string | null => (produto !== null && Object.hasOwn(ADICIONAIS, produto) ? ADICIONAIS[produto]!.base : null);
 /**
  * Add-ons que o app aplica pela licença da conta, sem nada a gravar na máquina da pessoa (decisão do dono, 19 dez
- * 2026): os anexos da conversa, que o app leva sozinho até a máquina do bot, e a fila de mensagens, que é só da janela
- * do app. Como o adicional, não abrem o pedido "Liberar na máquina". Os nomes têm de bater com `ADDON_ANEXOS`
- * (src/shared/anexos.ts) e `ADDON_FILA` (src/shared/fila.ts), no app.
+ * 2026): os anexos da conversa, que o app leva sozinho até a máquina do bot, a fila de mensagens, que é só da janela
+ * do app, e a status line, cuja linha de uso a janela mostra com a coleta que toda máquina já faz. Como o adicional, não
+ * abrem o pedido "Liberar na máquina". Os nomes têm de bater com `ADDON_ANEXOS` (src/shared/anexos.ts), `ADDON_FILA`
+ * (src/shared/fila.ts) e `ADDON_STATUSLINE` (src/shared/statusline.ts), no app.
  */
-export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos", "meu-bot-fila"];
+export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos", "meu-bot-fila", "meu-bot-statusline"];
 /** O pagamento deste produto não pede ao admin para liberar nada na máquina: adicional de outro app, ou add-on da conta. */
 export const semLiberarNaMaquina = (produto: string | null): boolean => produto !== null && (baseDoAdicional(produto) !== null || ADDONS_DA_CONTA.includes(produto));
 /** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */

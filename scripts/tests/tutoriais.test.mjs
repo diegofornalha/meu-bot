@@ -20,7 +20,7 @@ test("tutoriais: ids únicos e cada passo com título, texto, alvo e regra de co
 test("selo: número, passos e minutos; sem número, só os dois", () => {
   assert.equal(tutorialBadge(t), "Tutorial 3 · 5 passos · 4 min");
   assert.equal(tutorialBadge({ ...t, minutes: 1, steps: [t.steps[0]] }, false), "1 passo · 1 min");
-  assert.equal(tutorialBadge(byId("statusline")), "Tutorial 17 · 4 passos · 3 min");
+  assert.equal(tutorialBadge(byId("statusline")), "Tutorial 17 · 5 passos · 3 min");
 });
 
 test("trilha numerada: números 1..N únicos na ordem; `after` aponta para um tutorial anterior; só o suporte exige o pacote", () => {
@@ -300,21 +300,25 @@ test("tutorial do suporte: some sem o pacote; passos pelo estado real; conclui q
   for (const st of sup.steps) assert.doesNotMatch(`${st.title} ${st.text}`, /Lucas|\{admin\}/, "sem o nome de quem dá o suporte");
 });
 
-test("tutorial da status line: oculto da lista (o admin instala ao criar a conta); o guia continua existindo: instalar, depois os limites no rodapé", async () => {
+test("tutorial da status line: oculto da lista (o admin instala ao criar a conta); o guia continua existindo: o adicional, instalar, depois os limites no rodapé", async () => {
   const sl = TUTORIAIS.find((x) => x.id === "statusline");
   assert.equal(sl.number, 17); assert.equal(sl.oculto, true);
   assert.ok(!visibleTutorials(emptyContext()).includes(sl), "sem o 1 concluído não aparece");
   assert.ok(!visibleTutorials(emptyContext(), (x) => x.id === "claude-login").includes(sl), "nem com o 1 concluído: saiu da lista em 30 out");
   assert.ok(!visibleTutorials(emptyContext(), () => true).includes(sl));
   const ALL = { model: true, ctx: true, account: true, session: true, weekly: true };
-  const c = (installed, limits, segments = null) => ({ ...emptyContext(), statusLine: { installed, limits, segments } });
-  assert.equal(guideView(sl, null, emptyFlags(), c(null, false)).current, 0, "ainda não consultado");
-  assert.equal(guideView(sl, null, emptyFlags(), c(false, true)).current, 0);
-  assert.equal(guideView(sl, null, emptyFlags(), c(true, false)).current, 1, "instalada: falta escolher o que aparece");
-  assert.equal(guideView(sl, null, emptyFlags(), c(true, false, ALL)).current, 2, "escolheu: falta conferir no terminal");
-  assert.equal(guideView(sl, null, { ...emptyFlags(), statusTested: true }, c(true, false, ALL)).current, 3, "conferiu: faltam os limites");
+  const c = (installed, limits, segments = null, liberado = true) => ({ ...emptyContext(), statusLine: { installed, limits, segments, liberado } });
+  // O passo 1 é o adicional Status line (ou o Pro): sem ele o guia para na oferta, mesmo com a coleta instalada pelo admin.
+  assert.equal(sl.steps[0].body, "statusline-adicional");
+  assert.equal(guideView(sl, null, emptyFlags(), c(true, true, ALL, null)).current, 0, "estado do adicional ainda não lido");
+  assert.equal(guideView(sl, null, emptyFlags(), c(true, true, ALL, false)).current, 0, "sem o adicional nem o Pro: a oferta");
+  assert.equal(guideView(sl, null, emptyFlags(), c(null, false)).current, 1, "ainda não consultado");
+  assert.equal(guideView(sl, null, emptyFlags(), c(false, true)).current, 1);
+  assert.equal(guideView(sl, null, emptyFlags(), c(true, false)).current, 2, "instalada: falta escolher o que aparece");
+  assert.equal(guideView(sl, null, emptyFlags(), c(true, false, ALL)).current, 3, "escolheu: falta conferir no terminal");
+  assert.equal(guideView(sl, null, { ...emptyFlags(), statusTested: true }, c(true, false, ALL)).current, 4, "conferiu: faltam os limites");
   assert.equal(guideView(sl, null, { ...emptyFlags(), statusTested: true }, c(true, true, ALL)).finished, true);
-  assert.equal(guideView(sl, null, { ...emptyFlags(), statusTested: true }, c(true, true)).current, 1, "sem escolher não pula");
+  assert.equal(guideView(sl, null, { ...emptyFlags(), statusTested: true }, c(true, true)).current, 2, "sem escolher não pula");
   const { GUIDE_ACTION_LABEL } = await import("../../dist/renderer/lib/tutoriais.js");
   assert.equal(sl.steps.at(-1).target, "chat", "o último passo leva à conversa, onde a status line aparece");
   assert.equal(GUIDE_ACTION_LABEL.chat, "Ir para a conversa");

@@ -4,6 +4,9 @@ import { esperaOuFalha } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { previewLine, SL_TEST_COMMAND } from "../lib/status-line.js";
+import { cartaoStatusline, statuslineAtiva } from "../lib/statusline-adicional-core.js";
+import { statuslineAccess } from "../lib/pro.js";
+import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../conversa/statusline.js";
 import { ctx } from "../app/ctx.js";
 import { pintarSuporteRemoto } from "../agente/suporte-remoto.js";
 import { registrarPassos } from "./passos.js";
@@ -90,6 +93,41 @@ export function renderStatusLineTest(container: HTMLElement): void {
   const b = el("button", "btn btn-primary btn-small", "Testar no terminal"); b.type = "button";
   b.addEventListener("click", () => { void ctx.runInTerminal(SL_TEST_COMMAND, "bash", true); });
   container.append(b);
+}
+/** O adicional Status line nesta janela: pela conta (estado do main) ou pela licença da máquina. null = estado não lido. */
+const statuslineLiberada = (): boolean | null => {
+  const janela = statuslineAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
+  return janela === "ok" || estadoDaStatusline() !== null ? statuslineAtiva(estadoDaStatusline(), janela) : null;
+};
+let statuslineCompraMsg: { text: string; bad: boolean } | null = null;
+let statuslineCompraBusy = false;
+/** Passo "Ter a Status line": liberada (e por quê), ou a oferta do cartão de Módulos (cartaoStatusline). */
+export function renderStatusLineAdicional(container: HTMLElement): void {
+  const box = el("div", "audio-controls");
+  const e = estadoDaStatusline();
+  if (statuslineLiberada() === true) {
+    box.append(el("p", "audio-ok", e?.liberado === true && !e.peloPro && !e.incluido ? "✓ Status line assinada na sua conta" : "✓ Status line incluída no seu plano"));
+    container.append(box); return;
+  }
+  if (e === null) { box.append(el("p", "hint", "Vendo a sua conta…")); container.append(box); return; }
+  const v = cartaoStatusline(e);
+  box.append(el("p", "hint", v.linha));
+  const row = el("div", "audio-row");
+  for (const x of v.acoes) {
+    const b = el("button", `btn ${x.principal ? "btn-primary" : "btn-ghost"} btn-small`, statuslineCompraBusy && x.acao === "conferir" ? "Conferindo…" : x.rotulo); b.type = "button"; b.disabled = statuslineCompraBusy;
+    b.addEventListener("click", () => {
+      if (x.acao === "marketplace") { void window.meuBot.contaAbrirConsole(v.caminho).catch((err: unknown) => { statuslineCompraMsg = { text: `Não consegui abrir o Marketplace: ${ipcErrorText(err)}`, bad: true }; ctx.paintGuide(); }); return; }
+      statuslineCompraBusy = true; statuslineCompraMsg = null; ctx.paintGuide();
+      const feito = x.acao === "assinar"
+        ? assinarStatusline().then((r) => { statuslineCompraMsg = r.ok ? { text: "O pagamento abriu no navegador. Pagou? Toque em \"Já assinei: conferir\".", bad: false } : r.motivo === "ja-tem" ? null : { text: `Não deu para abrir o pagamento: ${r.erro}.`, bad: true }; if (!r.ok && r.motivo === "ja-tem") return conferirStatusline().then(() => undefined); return undefined; })
+        : conferirStatusline().then((n) => { if (!n.liberado) statuslineCompraMsg = { text: "A assinatura ainda não chegou à sua conta. A confirmação do pagamento pode levar alguns minutos; confira de novo daqui a pouco.", bad: false }; });
+      void feito.catch((err: unknown) => { statuslineCompraMsg = { text: ipcErrorText(err), bad: true }; }).finally(() => { statuslineCompraBusy = false; ctx.paintGuide(); });
+    });
+    row.append(b);
+  }
+  box.append(row);
+  if (statuslineCompraMsg !== null) box.append(el("p", `hint ${statuslineCompraMsg.bad ? "guide-pair-note" : ""}`, statuslineCompraMsg.text));
+  container.append(box);
 }
 /** Passo "Instalar a status line": Instalar (ou ✓ + Reinstalar), progresso do instalador e erro no próprio passo. */
 export function renderStatusLineInstall(container: HTMLElement): void {
@@ -257,9 +295,11 @@ let supportLogAll = false;
 
 /** Liga eventos e registra os passos sem dono próprio (status line, suporte); o renderer.ts chama uma vez. */
 export function ligarGuiaSecoes(): void {
-  registrarFonte("statusline", () => ({ known: statusLineState !== null || !ctx.caps.install || ctx.windowHost === "", dados: { statusLine: { installed: statusLineState, limits: accountHasLimits(), segments: ctx.statusLineSegs } } }));
+  registrarFonte("statusline", () => ({ known: statusLineState !== null || !ctx.caps.install || ctx.windowHost === "", dados: { statusLine: { installed: statusLineState, limits: accountHasLimits(), segments: ctx.statusLineSegs, liberado: statuslineLiberada() } } }));
+  aoMudarStatusline(() => ctx.paintGuide());
   registrarFonte("support", () => ({ known: ctx.supportState !== null || !ctx.caps.supportClient || ctx.windowHost === "" || ctx.windowHost === "local", dados: { support: ctx.supportState } }));
   registrarPassos({
+    "statusline-adicional": (txt) => renderStatusLineAdicional(txt),
     "statusline-install": (txt) => renderStatusLineInstall(txt),
     "statusline-segments": (txt) => renderStatusLineSegments(txt),
     "statusline-test": (txt) => renderStatusLineTest(txt),

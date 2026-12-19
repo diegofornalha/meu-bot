@@ -19,6 +19,7 @@ import { ehPerfilClaude } from "../../shared/modelos";
 import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
 import { assertAnexos, conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
 import { assinarFila, conferirFila, estadoDaFila } from "../conversa/fila";
+import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector } from "../inspector/inspector";
 import { despacharExtInvoke } from "../extensao/extensao-core";
@@ -241,9 +242,11 @@ export function registerClientIpc(): void {
     if (h.host === LOCAL_HOST) return instalarPrerequisitosMac(progresso);
     return instalarBackendDaMaquina(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("backend:install-progress", { line }), eventoHook("backend:install-progress", line)); });
   });
-  handleClient("statusline:install", (event) => {
+  // Instalar pelo tutorial é do adicional Status line (Pro ou o adicional); o seletor e o admin instalam por outro caminho.
+  handleClient("statusline:install", async (event) => {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");
+    await assertStatusline(h.host);
     return installStatusLine(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("statusline:progress", { line }), eventoHook("statusline:progress", line)); });
   });
   // Aba "Navegador" (módulo Pro): a sessão é da máquina da janela; abrir exige o Pro ou o adicional Navegador do agente
@@ -444,11 +447,16 @@ export function registerClientIpc(): void {
     if (h === null) throw new Error("origem inválida");
     return readSegments(h.host);
   });
-  handleClient("statusline:set-segments", (event, payload: unknown) => {
+  handleClient("statusline:set-segments", async (event, payload: unknown) => {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");
+    await assertStatusline(h.host);
     return writeSegments(h.host, payload);
   });
+  // Status line como adicional (meu-bot-statusline): o estado pela conta, o checkout e a releitura depois da compra.
+  handleClient("statusline:estado", async () => estadoDaStatusline());
+  handleClient("statusline:conferir", async () => conferirStatusline());
+  handleClient("statusline:assinar", async () => assinarStatusline());
   handleClient("statusline:uninstall", (event) => {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");

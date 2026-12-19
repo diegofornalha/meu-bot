@@ -43,5 +43,7 @@ export async function refreshLicense(): Promise<LicenseView | null> {
   paintComputadorLine();
   paintGoogleLines();
   ctx.paintEtiquetasPro();
+  // A linha de uso embaixo da conversa depende do Pro ou do adicional Status line (renderer.ts › comStatusline).
+  ctx.paintContext(ctx.active());
   return license;
 }

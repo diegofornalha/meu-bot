@@ -64,7 +64,7 @@ export const CLIENT_CHANNELS = [
   "cota:status", "cota:maiores", "cota:apagar-item", "cota:pedir-mais",
   // instalar e configurar a máquina
   "backend:presente", "backend:install",
-  "statusline:status", "statusline:install", "statusline:segments", "statusline:set-segments", "statusline:uninstall",
+  "statusline:status", "statusline:install", "statusline:segments", "statusline:set-segments", "statusline:uninstall", "statusline:estado", "statusline:conferir", "statusline:assinar",
   "guarda:status", "guarda:install", "guarda:uninstall", "navegador:status", "navegador:install", "gmail:agent", "gmail:status", "gmail:install", "ponte:estado", "ponte:escolher-pasta", "ponte:ligar", "ponte:desligar", "ponte:acesso", "ponte:abrir-ajustes", "suporte-remoto:estado", "suporte-remoto:ligar", "suporte-remoto:desligar", "modulos:atualizar-fonte", "modulos:abrir-pagina", "modulos:planilha", "modulos:testar", "modulos:listar", "modulos:ligar", "modulos:desligar", "modulos:credenciais", "modulos:opcoes", "modulos:oferta", "modulos:assinar", "modulos:conferir-compra", "modulos:previa", "modulos:importar", "modulos:remover", "crm:info", "crm:local", "crm:pipeline-criar", "crm:pipeline-padrao", "crm:install", "crm:set", "crm:test", "crm:reset",
   // aba Navegador (módulo Pro)
   "browser:open", "browser:permissao", "browser:permissoes-esquecer", "browser:agent-whatsapp", "browser:extensions", "browser:remove-extension", "browser:request-pro", "plano:avisar-pagamento", "plano:usar-da-conta", "plano:conferir-device", "plano:tirar-da-conta", "computador:status", "computador:acordar", "computador:instalar", "computador:url", "inspector:abrir", "browser:agent", "browser:active", "browser:favorite-add", "browser:favorite-remove", "browser:workspaces-set",
