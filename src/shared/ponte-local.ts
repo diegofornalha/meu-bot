@@ -39,19 +39,26 @@ export interface LinhaDaPonte {
   visivel: boolean;
   texto: string;
   dica: string;
-  /** Classe da linha, como as outras do grupo Agente: "on" = pronta; "alerta" = pronta com acesso completo (em destaque). */
+  /** Classe da linha, como as outras do grupo Agente: "on" = pronta; "alerta" = pronta com acesso completo (o nome em negrito). */
   tom: "on" | "off" | "warn" | "alerta";
-  /** O botão da direita; null = sem botão. */
+  /**
+   * O controle da direita; null = sem controle. "escolher" é um botão ("Escolher pasta"); "ligar" e "desligar" são as
+   * duas posições do interruptor da linha (`chaveDaPonte`), e o `rotulo` é o nome dele para leitor de tela.
+   */
   botao: { rotulo: string; acao: "escolher" | "ligar" | "desligar"; desligado: boolean } | null;
-  /** Mostrar também o botão "Escolher pasta" (trocar a pasta), que fica na faixa do nível de acesso. */
+  /** Mostrar também o botão "Escolher pasta" (trocar a pasta), que fica ao lado do nome da pasta, abaixo do seletor de acesso. */
   trocarPasta: boolean;
   /**
-   * A faixa do nível de acesso, abaixo da linha, numa linha só: o que vale agora (`texto`: o nome da pasta, ou "acesso completo"; `dica` explica) e o
-   * botão que volta para só a pasta (o acesso completo se liga pelo tutorial 20, não pela lateral: `botao` null);
-   * null = não aparece (sem pasta). `alerta` = acesso completo escolhido: fica em azul (a cor de destaque).
+   * O nível de acesso, abaixo da linha: o seletor de dois segmentos (`SEGMENTOS_DE_ACESSO`) com o `nivel` que vale
+   * agora e, em "só a pasta", o nome da `pasta` logo abaixo (`mostrarPasta`; no acesso completo a pasta é só onde ele
+   * começa, e fica na `dica`). null = não aparece (sem pasta).
    */
-  acesso: { texto: string; dica: string; alerta: boolean; botao: { rotulo: string; para: "pasta"; dica: string } | null } | null;
+  acesso: { nivel: "pasta" | "completo"; pasta: string; dica: string; mostrarPasta: boolean } | null;
 }
+
+/** A posição do interruptor da linha: ligado quando o clique desliga (inclusive enquanto a ponte sobe). null = a linha não tem interruptor. */
+export const chaveDaPonte = (l: LinhaDaPonte): { ligada: boolean; rotulo: string } | null =>
+  l.botao === null || l.botao.acao === "escolher" ? null : { ligada: l.botao.acao === "desligar", rotulo: l.botao.acao === "desligar" ? "Desligar Este computador" : "Ligar Este computador" };
 
 /** A janela de confirmação ao ligar o acesso completo (o botão padrão é Cancelar). */
 export const TITULO_ACESSO_COMPLETO = "Dar ao Claude acesso completo a este computador?";
@@ -61,12 +68,19 @@ export const AVISO_ACESSO_COMPLETO = [
   "O macOS pode pedir permissão na primeira vez que ele mexer na Mesa, em Documentos ou em outro aplicativo: os pedidos aparecem em nome deste app.",
   "Ao desligar, o app encerra o que o Claude deixou rodando. Um aplicativo que ele abriu continua aberto, e um programa que ele tenha desligado da sessão de propósito pode continuar rodando.",
 ].join("\n\n");
-/** A dica da faixa do nível de acesso; na faixa vai só o nome do nível (a explicação longa mora no tutorial 19). */
+/** A dica do bloco do nível de acesso, por nível (a explicação longa mora nos tutoriais 19 e 20). */
 export const NOTA_ACESSO_COMPLETO = "Acesso completo: o Claude roda qualquer comando neste computador, com os seus poderes, e quem administra a máquina compartilhada também alcança.";
 export const NOTA_SO_A_PASTA = "O Claude só alcança a pasta escolhida.";
-/** O rótulo do botão que escolhe (ou troca) a pasta, na linha e na faixa. */
+/** O rótulo do botão que escolhe (ou troca) a pasta, na linha e abaixo do seletor de acesso. */
 export const ESCOLHER_PASTA = "Escolher pasta";
-const BOTAO_PASTA = { rotulo: "só a pasta", para: "pasta" as const, dica: "O Claude volta a alcançar só a pasta escolhida. A conexão cai e religa: o que estiver rodando é encerrado." };
+/**
+ * Os dois segmentos do seletor de acesso, na ordem em que aparecem. "Acesso completo" pede a confirmação do sistema
+ * (no main, com Cancelar de padrão); "Só a pasta" vale no clique.
+ */
+export const SEGMENTOS_DE_ACESSO = [
+  { nivel: "completo", rotulo: "Acesso completo", dica: "O Claude passa a rodar qualquer comando neste computador, com os seus poderes. Antes de trocar, o sistema pede a sua confirmação. A conexão cai e religa: o que estiver rodando é encerrado." },
+  { nivel: "pasta", rotulo: "Só a pasta", dica: "O Claude volta a alcançar só a pasta escolhida. A conexão cai e religa: o que estiver rodando é encerrado." },
+] as const;
 
 /**
  * Os links que o Claude do chat oferece quando a pessoa pede para trocar o nível de acesso ("pode mudar para acesso
@@ -92,7 +106,7 @@ export function acessoDoLink(url: string): "pasta" | "completo" | null {
  */
 export function avisoDaTrocaDeAcesso(pedido: "pasta" | "completo", atual: "pasta" | "completo"): { texto: string; tom: "info" | "warn" } {
   if (atual !== pedido) return { texto: `O acesso continua em ${atual === "completo" ? "acesso completo" : "só a pasta"}.`, tom: "warn" };
-  return { texto: pedido === "completo" ? "Acesso completo escolhido: o Claude roda qualquer comando neste computador. \"só a pasta\", na lateral, devolve o limite." : "Acesso de volta para só a pasta.", tom: "info" };
+  return { texto: pedido === "completo" ? "Acesso completo escolhido: o Claude roda qualquer comando neste computador. \"Só a pasta\", na lateral, devolve o limite." : "Acesso de volta para só a pasta.", tom: "info" };
 }
 
 /** O que a pessoa precisa saber antes de escolher a pasta (janela de escolha e de confirmação). */
@@ -115,11 +129,11 @@ export function linhaDaPonte(e: PonteEstado): LinhaDaPonte {
   const nome = nomeDaPasta(e.pasta);
   const links = e.linksDuros !== null && e.linksDuros > 0 ? `\n\nAtenção: ${e.linksDuros === 1 ? "1 arquivo desta pasta tem" : `${e.linksDuros} arquivos desta pasta têm`} link duro (outro nome fora dela); o Claude alcança ${e.linksDuros === 1 ? "esse arquivo" : "esses arquivos"}.` : "";
   const completo = e.acesso === "completo";
-  // A lateral tem 260 px: a linha leva só o nome (a bolinha e o botão dizem se está ligado) e o que foge do normal
-  // ("ligando…", "não ligou"); a pasta e o nível de acesso ficam na faixa de baixo (`acesso`).
+  // A lateral tem 260 px: a linha leva só o nome (a bolinha e o interruptor dizem se está ligado) e o que foge do
+  // normal ("ligando…", "não ligou"); o nível de acesso e a pasta ficam abaixo dela (`acesso`).
   const onde = completo ? `Começa na pasta: ${e.pasta}` : `Pasta: ${e.pasta}`;
-  const acesso = completo ? { texto: "acesso completo", dica: `${NOTA_ACESSO_COMPLETO}\n\n${onde}`, alerta: true, botao: BOTAO_PASTA } : { texto: nome, dica: `${NOTA_SO_A_PASTA}\n\n${onde}`, alerta: false, botao: null };
-  if (e.fase === "ligada" && completo) return { visivel: true, texto: base, dica: `O Claude pode rodar qualquer comando neste computador, com os seus poderes. Quem administra a máquina compartilhada também alcança. "desligar" corta o acesso na hora; "só a pasta" devolve o limite.\n\n${onde}`, tom: "alerta", botao: { rotulo: "desligar", acao: "desligar", desligado: false }, trocarPasta: false, acesso };
+  const acesso = { nivel: completo ? "completo" as const : "pasta" as const, pasta: nome, dica: `${completo ? NOTA_ACESSO_COMPLETO : NOTA_SO_A_PASTA}\n\n${onde}`, mostrarPasta: !completo };
+  if (e.fase === "ligada" && completo) return { visivel: true, texto: base, dica: `O Claude pode rodar qualquer comando neste computador, com os seus poderes. Quem administra a máquina compartilhada também alcança. Desligar corta o acesso na hora; "Só a pasta" devolve o limite.\n\n${onde}`, tom: "alerta", botao: { rotulo: "desligar", acao: "desligar", desligado: false }, trocarPasta: false, acesso };
   if (e.fase === "ligada") return { visivel: true, texto: base, dica: `O Claude está trabalhando nesta pasta, e só nela. Quem administra a máquina compartilhada também alcança o que estiver nela. Desligar corta o acesso na hora.\n\n${onde}${links}`, tom: "on", botao: { rotulo: "desligar", acao: "desligar", desligado: false }, trocarPasta: true, acesso };
   if (e.fase === "subindo") return { visivel: true, texto: `${base} · ligando…`, dica: `${e.detalhe === "" ? "Ligando a ponte" : e.detalhe}\n\n${onde}`, tom: "warn", botao: { rotulo: "desligar", acao: "desligar", desligado: false }, trocarPasta: false, acesso };
   if (e.fase === "erro" && e.erro !== null) return { visivel: true, texto: `${base} · não ligou`, dica: `${e.erro.motivo}\n\n${e.erro.oQueFazer}\n\n${onde}`, tom: "warn", botao: { rotulo: "ligar", acao: "ligar", desligado: false }, trocarPasta: true, acesso };

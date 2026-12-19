@@ -32,7 +32,7 @@ import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
-import { CHAVE_PAGINAS, SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, paginasAbertas, partesNovaConversa, placeholderDaCaixa, resumoAgente, rotuloDoResumo } from "./lib/casca.js";
+import { CHAVE_PAGINAS, SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, paginasAbertas, partesNovaConversa, placeholderDaCaixa, resumoAgente } from "./lib/casca.js";
 import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
@@ -1169,8 +1169,7 @@ function pintarAgente(): void {
   resumo.hidden = r.modo !== "resumo";
   resumo.className = `wa-line agente-resumo ${r.tom === "ok" ? "on" : "warn"}`;
   resumo.setAttribute("aria-expanded", aberto ? "true" : "false");
-  // O resumo leva o título do grupo na própria linha ("Agente · 0 de 2 prontos"): no cartão do pé não há título à parte.
-  texto.textContent = r.modo === "resumo" ? rotuloDoResumo(document.getElementById("agente-titulo")?.textContent ?? "", r.texto) : r.texto;
+  texto.textContent = r.texto;
   linhas.hidden = !aberto;
 }
 function ligarAgente(): void {

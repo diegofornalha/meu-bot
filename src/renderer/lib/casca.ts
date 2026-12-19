@@ -28,9 +28,6 @@ export function resumoAgente(linhas: readonly LinhaAgente[]): ResumoAgente {
   return { total, prontos, texto: `${prontos} de ${total} ${prontos === 1 ? "pronto" : "prontos"}`, tom, modo: "resumo" };
 }
 
-/** A linha de resumo do cartão do pé leva o título do grupo junto: "Agente · 0 de 2 prontos". */
-export const rotuloDoResumo = (titulo: string, texto: string): string => titulo === "" ? texto : `${titulo} · ${texto}`;
-
 /**
  * O grupo de páginas da lateral, aberto ou recolhido (localStorage da janela). A lateral nova tem a chave dela e nasce
  * aberta (as páginas rolam junto com as conversas, não tomam mais a altura da lista); a de antes (admin) segue com a

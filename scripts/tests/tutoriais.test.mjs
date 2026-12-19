@@ -613,7 +613,7 @@ test("tutorial 19 · Este computador: entender → escolher a pasta → ligar �
   assert.match(guia, /if \(t\.id === "este-computador"\) \{\n[^\n]*\n\s+if \(!ctx\.guideCtx\(\)\.ponte\.ligada\) \{[^\n]*return; \}\n\s+void ctx\.goToChatFromGuide\("Crie uma pasta chamada teste com um arquivo ola\.txt de boas-vindas\.", "[^"]+", "agente"\);/);
   assert.match(t19.steps[3].text, /Crie uma pasta chamada teste com um arquivo ola\.txt de boas-vindas/);
   // Os limites, em uma frase, no último passo.
-  assert.match(t19.steps[4].text, /só alcança essa pasta, "desligar" corta o acesso na hora, e quem administra a máquina compartilhada alcança/); assert.match(t19.steps[4].text, /o tutorial 20 mostra o acesso completo/);
+  assert.match(t19.steps[4].text, /só alcança essa pasta, desligar o interruptor corta o acesso na hora, e quem administra a máquina compartilhada alcança/); assert.match(t19.steps[4].text, /o tutorial 20 mostra o acesso completo/);
   // Linguagem de leigo: sem jargão.
   assert.doesNotMatch(JSON.stringify([t19.title, t19.summary, t19.steps.map((s) => [s.title, s.text])]), /VPS|SSH|sshd|sandbox|ponte|túnel|backend|servidor/i);
   // Visível só onde a ponte existe (ficha `ponteLocal`, num Mac), depois do tutorial 1.
@@ -658,7 +658,7 @@ test("tutorial 20 · Acesso completo: entender → ligar → pedir fora da pasta
   assert.equal(guideView(t20, null, f({ completoEntendi: true, completoPedido: true, completoVolta: true, feitos: ["ligar", "pedido"] }), c({ ligada: true })).finished, true);
   // O que a lateral deixou de dizer está aqui, em palavras de quem usa.
   const texto = t20.steps.map((s) => s.text).join("\n");
-  for (const dito of [/qualquer comando no seu computador, com os seus poderes/, /Quem administra a máquina compartilhada também alcança/, /confirme na janela que abre/, /a linha "Este computador" fica azul/, /"só a pasta"/, /"desligar" corta todo o acesso na hora/, /Abra a Calculadora/]) assert.match(texto, dito);
+  for (const dito of [/qualquer comando no seu computador, com os seus poderes/, /Quem administra a máquina compartilhada também alcança/, /confirme na janela que abre/, /"Acesso completo" marcado no seletor/, /"Só a pasta", no seletor/, /Desligar o interruptor corta todo o acesso na hora/, /Abra a Calculadora/]) assert.match(texto, dito);
   assert.doesNotMatch(JSON.stringify([t20.title, t20.summary, texto]), /VPS|SSH|sshd|sandbox|ponte|túnel|backend|servidor/i);
   // O botão do passo 3 leva o pedido ao chat, e avisa em vez de mandar se o acesso completo não está ligado.
   const guia = readFileSync(new URL("../../src/renderer/tutoriais/tutoriais.ts", import.meta.url), "utf8");

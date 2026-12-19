@@ -122,12 +122,12 @@ derivados; o admin e o app de página única ficam com a de antes.
 - **Quem liga**: o `<body>` nasce com a classe `lateral-nova` (para a janela não trocar de desenho no meio da
   abertura) e o arranque do `renderer.ts` a tira quando `caps.supportAdmin` ou `caps.paginaUnica`. Todo o CSS novo
   fica sob `body.lateral-nova`, no fim do `style.css`.
-- **HTML em três andares**: `.sidebar-head` (o cartão `#lateral-maquina`, `#list-mode`, a busca em
-  `.lateral-busca`), `.lateral-rola` (`#atalhos-toggle`, `#atalhos` e `#sidebar-list`, que rolam juntos) e o pé
-  (`.sidebar-foot` com o interruptor das arquivadas e `.lateral-pe` com `#agente-grupo`). O grupo Agente fica fora
-  do `.sidebar-foot` porque `paintArquivadas` esconde esse rodapé inteiro quando não há conversa arquivada.
-- **O admin como era**: sem `lateral-nova`, `.sidebar-head`, `.lateral-rola` e `.lateral-busca` viram
-  `display: contents` e cada peça ganha `order` e margem que repetem a ordem e o espaçamento de antes (seção
+- **HTML em três andares**: `.sidebar-head` (o cartão `#lateral-maquina`), `.lateral-rola` (`.lateral-agente` com
+  `#agente-grupo`, `#atalhos-toggle`, `#atalhos`, `.lateral-lista-topo` com `#list-mode` e a busca em
+  `.lateral-busca`, e `#sidebar-list`, que rolam juntos) e o pé (`.sidebar-foot`, o interruptor das arquivadas). A
+  `.lateral-lista-topo` é `position: sticky`: o seletor de lista e a busca grudam no alto quando as conversas rolam.
+- **O admin como era**: sem `lateral-nova`, `.sidebar-head`, `.lateral-rola`, `.lateral-lista-topo`,
+  `.lateral-busca` e `.agente-cartao` viram `display: contents` e cada peça ganha `order` e margem que repetem a ordem e o espaçamento de antes (seção
   "Lateral de antes" do `style.css`). Conferido por captura antes/depois, pixel a pixel. Quem mexer na lateral
   precisa olhar os dois lados.
 - **Grade da janela**: sob `lateral-nova` o `body` tem duas colunas (`auto minmax(0, 1fr)`); `body > *` atravessa
@@ -142,9 +142,20 @@ derivados; o admin e o app de página única ficam com a de antes.
   chave `paginasAbertas` do localStorage e nasce aberta; a de antes segue em `atalhosAbertos`, recolhida
   (`paginasAbertas` e `CHAVE_PAGINAS`, `lib/casca.ts`). A chave antiga não foi aproveitada porque o app a gravava
   sozinho em toda abertura; agora o arranque aplica a preferência sem gravar.
-- **Agente**: no cartão do pé o resumo leva o título do grupo (`rotuloDoResumo`: "Agente · 0 de 2 prontos") e o
-  texto das linhas quebra em vez de cortar o estado com reticências. `#sidebar [data-sem-pagina]` (antes
-  `#atalhos …`) esconde as linhas que a ficha tirou, nas páginas e no pé.
+- **Agente** (desenho de 19 dez 2026, `lateral-cartao`): logo abaixo da máquina, o título da seção (`#agente-titulo`,
+  "Agente" ou "Claude Code") e um cartão (`.agente-cartao`) com as linhas separadas por fio: o resumo ("2 de 2
+  prontos", só a contagem), depois cada linha de estado. O texto das linhas quebra em vez de cortar o estado com
+  reticências. "Claude Code · global" vira nome e etiqueta: `paintClaudeLine` monta `#cl-line-text` com
+  `.linha-sep` e `.linha-etiqueta`, o texto corrido continua o mesmo (o admin e o MCP leem igual) e a lateral nova
+  esconde o separador e desenha a pílula. `#sidebar [data-sem-pagina]` esconde as linhas que a ficha tirou.
+- **Este computador**: com pasta, a linha tem um interruptor (`.chave`, `button role="switch"`) cuja posição é o
+  `aria-checked` que vem do estado (`chaveDaPonte`, `shared/ponte-local.ts`): o clique pede ligar ou desligar e ele
+  só muda quando o main responde. Sem pasta, "Escolher pasta" numa linha própria (`#ponte-escolher`). Abaixo, o
+  rótulo "Acesso" e o seletor `.segmentos` (botões com `aria-pressed`; `SEGMENTOS_DE_ACESSO`): "Só a pasta" vale no
+  clique e "Acesso completo" passa pela confirmação do sistema em `ponteDefinirAcesso` (main, Cancelar de padrão),
+  a mesma do tutorial 20 e do link do chat. Em "Só a pasta" o nome da pasta e "Escolher pasta" ficam logo abaixo.
+  `.segmentos` é a mesma peça visual do `#list-mode` (o nome `.seg` já é dos pedaços da linha de uso).
+- **Página na frente**: `aria-current="page"` pinta a linha com `--accent-suave`, nome em negrito e ícone na cor.
 - **Botão da lista**: `#btn-sidebar-topo` (barra do topo) e `#btn-sidebar-mini` (barra recolhida), os dois com a
   classe `bt-lista`; `#btn-sidebar` continua na linha das abas, só para o admin. `botoesDaLista` no `renderer.ts`
   liga os três. Até 420 px a barra recolhida esconde a versão para o botão caber.

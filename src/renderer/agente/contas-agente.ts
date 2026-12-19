@@ -174,7 +174,10 @@ function paintClaudeLine(): void {
     const regras = regrasDoRodizio(contasClaude);
     const falta = faltaAContaPropria(regras);
     if (falta) clLine.className = "wa-line cl-line off";
-    clLineText.textContent = falta ? "Claude Code · falta a sua conta" : "Claude Code · global";
+    // "global" é uma etiqueta na ponta da linha (lateral nova). O texto corrido continua "Claude Code · global": o
+    // separador fica no DOM (a lateral nova o esconde, a de antes mostra a frase como sempre) e é o que um leitor lê.
+    if (falta) clLineText.textContent = "Claude Code · falta a sua conta";
+    else clLineText.replaceChildren("Claude Code", el("span", "linha-sep", " · "), el("span", "linha-etiqueta", "global"));
     clLine.title = falta ? "Para usar o Claude Code Compartilhado, entre com a sua conta do Claude. Clique para ver como."
       : regras?.aceitaContas === true ? "Esta máquina responde pelo rodízio do Claude Code Compartilhado: as contas de todos os participantes. Clique para ver as contas."
       : "Esta máquina responde pelo Claude Code Global do admin. Só o admin mexe nele; uma conta própria fica como reserva (tutorial 2).";
