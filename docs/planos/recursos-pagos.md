@@ -156,11 +156,28 @@ admin** (o super admin recebe o catálogo inteiro).
   `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, segue em `MODULOS_PREVISTOS`, como o Computador: o `comPrevistos`
   o tira onde o catálogo vende.
 
+## CRM: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-crm-avulso`** ("CRM", R$ 97/mês, `modulos: false`). Não é `meu-bot-crm`: esse nome é do app
+  antigo (que o meu-bot sucedeu, `SUCEDE`) e do add-on de antes de 22 out; está em `NAO_ADDON`, a máquina o descarta
+  (`parseProdutos`) e só o usa para migrar licenças velhas (`legadoCrmContratado`).
+- **Regra Pro OU o adicional:** `crmAccess`/`crmProprioOk` (renderer), `crmProprioOk`/`assertCrm` (main: `crm:*` e a
+  configuração em `crm.ts`; `assertCrmProprio` segue pelo `crmProprioOk`), `crmOk` (API `/v1/crm/*` da máquina) e
+  `crmProprio` em `crm/licenca-crm.mjs` (o job do WhatsApp). Backend 1.18.31.
+- **Espelho em vigor:** o job do WhatsApp lê `licenca-vigor.json`, que antes só existia com o Pro da conta. Agora o
+  espelho sai sempre que a licença da conta vale (o Pro ou só os add-ons dela), com a mesma validade cortada
+  (`licencaEmVigor` devolve `exp` também quando a origem é a do admin; a cópia em `licenca-assinada-core.ts` acompanha).
+- **Navegador:** o CRM não depende dele. O WhatsApp e o `crm.mjs` do agente rodam na máquina; só a extensão do Gmail
+  mora no Navegador (que vem com o Navegador do agente ou o Pro). A ficha diz isso, e a vitrine deixou de mostrar
+  "Exige o Navegador do agente".
+- **Lateral:** o CRM não tem linha própria; ele mora no tutorial 18, no cartão de Módulos e no Navegador. O bloqueio
+  do tutorial vende o CRM e leva a `/account/marketplace/crm`.
+
 ## Acervo: o que foi feito (19 dez 2026)
 
 - **Adicional `meu-bot-acervo`** ("Acervo", `modulos: false`): libera, como o Pro, a página Acervo no meu-bot. É só a
   página (`ADICIONAL_DA_PAGINA`, `src/shared/paginas-de-adicional.ts`): as skills são do bot e continuam com ele; por
-  isso não há trava no main nem no backend, só a lista de add-ons alinhada (backend 1.18.31).
+  isso não há trava no main nem no backend, só a lista de add-ons alinhada (backend 1.18.32).
 - **Ainda sem preço:** entra só em `ADDONS_SO_CORTESIA` (o super admin o tem, o admin o dá por cortesia), com a ficha
   `acervo` pronta no Marketplace. Não está em `MODULOS_PREVISTOS` nem no `wrangler.toml`: falta o dono dizer o preço e
   criar o produto na AbacatePay (`docs/MARKETPLACE.md`).

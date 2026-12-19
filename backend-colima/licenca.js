@@ -157,13 +157,18 @@ function produtoOk(license, nome, now = Date.now()) {
   if (lic.expiresAt !== null && Date.parse(lic.expiresAt) < now) return false;
   return lic.produtos.includes(nome);
 }
-/** O CRM próprio (no Gmail e no WhatsApp) faz parte do Pro. */
-const crmOk = proOk;
+/**
+ * O adicional CRM (cópia de ADDON_CRM em src/shared/sem-paginas.ts e em crm/licenca-crm.mjs; os testes produtos-alinhados
+ * e crm-regras conferem). Não é o meu-bot-crm de NAO_ADDON (o app antigo e o add-on de antes de 22 out).
+ */
+const ADDON_CRM = 'meu-bot-crm-avulso';
+/** O CRM próprio nesta máquina: o Pro em vigor, ou o adicional CRM (vendido avulso, R$ 97/mês). */
+const crmOk = (license, now = Date.now()) => proOk(license, now) || produtoOk(license, ADDON_CRM, now);
 /**
  * Add-ons que este backend conhece (cópia de ADDONS em src/main/app/variant-core.ts; o teste produtos-alinhados confere).
  * O backend roda na máquina, sem acesso ao código do app: por isso a cópia.
  */
-const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-video', 'meu-bot-compartilhado', 'meu-bot-modelo-avancado', 'meu-bot-anexos', 'meu-bot-navegador', 'meu-bot-fila', 'meu-bot-computador', 'meu-bot-google', 'meu-bot-acervo'];
+const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-video', 'meu-bot-compartilhado', 'meu-bot-modelo-avancado', 'meu-bot-anexos', 'meu-bot-navegador', 'meu-bot-fila', 'meu-bot-computador', 'meu-bot-google', 'meu-bot-crm-avulso', 'meu-bot-acervo'];
 /**
  * Produtos de módulos que não pedem o add-on na licença: a trava é o acesso git ao repositório privado (cópia de
  * `Addon.semLicenca` em src/main/app/variant-core.ts; o teste produtos-alinhados confere).
@@ -297,7 +302,8 @@ function licencaEmVigor(admin, rawConta, maquina, opts = {}) {
   // A da conta entra quando dá o que a do admin não dá: o Pro, ou (sem Pro em nenhuma) add-ons com a do admin vencida.
   const usaConta = proOk(base, now) ? false : proOk(conta, now) || (vencida(base, now) && !vencida(conta, now));
   const deviceLimit = vencida(conta, now) ? base.deviceLimit : Math.max(base.deviceLimit, conta.deviceLimit);
-  if (!usaConta) return { license: { ...base, deviceLimit, produtos }, origem: 'admin', exp: null };
+  // Sem o Pro da conta, os add-ons dela ainda entram: `exp` vai junto para o espelho em vigor do job do CRM (server.js).
+  if (!usaConta) return { license: { ...base, deviceLimit, produtos }, origem: 'admin', exp: v.payload.exp };
   return { license: { ...conta, deviceLimit, pagamento: base.pagamento, produtos }, origem: 'conta', exp: v.payload.exp };
 }
 
@@ -309,6 +315,7 @@ module.exports = {
   proOk,
   produtoOk,
   crmOk,
+  ADDON_CRM,
   financeOk,
   navegadorOk,
   ADDON_NAVEGADOR,

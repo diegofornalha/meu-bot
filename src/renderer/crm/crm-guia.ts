@@ -3,7 +3,7 @@ import { MODELOS_PIPELINE, validarPipeline, etapasDoTexto, extrasDoModelo } from
 import { el } from "../lib/dom.js";
 import { carregando, esperaOuFalha } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { browserAccess, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
+import { CAMINHO_CRM, crmAccess, planoLiberaPro, proBlockText, pagamentoDoBloqueio } from "../lib/pro.js";
 import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { ctx, ehRemoto } from "../app/ctx.js";
@@ -124,15 +124,15 @@ export async function instalarCrm(): Promise<void> {
   // Instalou: os pipelines do CRM próprio passam a existir; relê para o guia e para o cartão.
   if (crmInstErro === null && crmState?.installed === true) await refreshCrm();
 }
-/** Passo 1: o plano (mesmo gate do Navegador, texto do CRM). */
+/** Passo 1: o acesso (o Pro ou o adicional CRM). */
 export function renderCrmPro(container: HTMLElement): void {
   const box = el("div", "audio-controls");
-  const a = browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
-  if (a === "ok") { box.append(el("p", "audio-ok", ctx.caps.planoExigido === "free" ? `✓ plano Pro ativo em ${hostLabel(ctx.windowHost)}` : `✓ assinatura do ${ctx.caps.produto} ativa em ${hostLabel(ctx.windowHost)}`)); container.append(box); return; }
+  const a = crmAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto);
+  if (a === "ok") { box.append(el("p", "audio-ok", ctx.caps.planoExigido === "free" ? `✓ ${ctx.license !== null && planoLiberaPro(ctx.license.license.plan) ? "plano Pro" : "CRM"} ativo em ${hostLabel(ctx.windowHost)}` : `✓ assinatura do ${ctx.caps.produto} ativa em ${hostLabel(ctx.windowHost)}`)); container.append(box); return; }
   const t = proBlockText(a, ctx.license, "crm", ctx.caps.produto);
   box.append(el("p", "hint", t.text));
   const pg = pagamentoDoBloqueio(a, ctx.license);
-  if (pg !== null) box.append(blocoPagamento(pg));
+  if (pg !== null) box.append(blocoPagamento(pg, ctx.caps.planoExigido === "free" ? CAMINHO_CRM : undefined));
   const row = el("div", "audio-row");
   if (t.askAdmin) {
     const b = el("button", "btn btn-primary btn-small", ctx.navAskedPro ? "Pedido enviado ao admin ✓" : a === "assinatura" ? "Avisar o admin" : "Pedir o Pro ao admin"); b.type = "button"; b.disabled = ctx.navAskedPro;
@@ -255,7 +255,7 @@ export function ligarCrmGuia(): void {
     const proprio = ctx.crmProprio() && ctx.motorCrm() === "proprio";
     return {
       known: ctx.navLicenseAsked && (crmState !== null || !ehRemoto()) && (!ctx.crmProprio() || !ehRemoto() || crmLocalState !== null),
-      dados: { crm: { access: !ctx.navLicenseAsked ? null : browserAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto), info: crmState, local: crmLocalState }, produto: { planoExigido: ctx.caps.planoExigido, crmProprio: proprio, crmStreak: !proprio } },
+      dados: { crm: { access: !ctx.navLicenseAsked ? null : crmAccess(ctx.license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto), info: crmState, local: crmLocalState }, produto: { planoExigido: ctx.caps.planoExigido, crmProprio: proprio, crmStreak: !proprio } },
     };
   });
   registrarPassos({
