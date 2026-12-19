@@ -88,13 +88,25 @@ body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: ca
 .pk-busca input::placeholder { color: var(--muted); }
 .pk-busca .icone { flex: none; display: block; }
 .list { list-style: none; margin: var(--s-2) var(--pk-margem) 0; padding: 0; flex: 1; overflow: auto; min-height: 120px; }
-.row { display: flex; align-items: center; gap: 10px; padding: 10px var(--s-3); border-radius: var(--r-3); cursor: default; border: 1px solid transparent; }
+/* Linha de máquina em duas alturas: o nome e o selo do plano em cima; embaixo, menor e em fonte fixa, o endereço (no
+   admin: máquina, endereço e conta). À direita, "janela aberta" sobre o "visto há", e os botões da linha. */
+.row { display: flex; align-items: center; gap: var(--s-3); min-height: 56px; padding: var(--s-2) var(--s-3); border-radius: var(--r-3); cursor: default; border: 1px solid transparent; }
 .row:hover { background: var(--card); }
 .row.selected { background: var(--card); border-color: var(--accent); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.row-top { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.name { min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-sub { font: var(--t-1) var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-lado { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.row-lado:empty, .row-lado:not(:has(> :not([hidden]))) { display: none; }
+.visto { font-size: var(--t-1); color: var(--muted); white-space: nowrap; }
+/* O "visto há" numa terceira linha só existe em janela estreita, no lugar do da direita. */
+.visto-sub { display: none; font-size: var(--t-1); color: var(--muted); }
 .badge { font-size: 10px; padding: 1px 6px; border-radius: var(--r-pill); border: 1px solid var(--line); color: var(--muted); flex: none; }
-.badge.open { color: var(--accent); border-color: var(--accent); }
+/* "janela aberta": uma pílula neutra com o ponto verde de "no ar". */
+.badge.open { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 11px; color: var(--fg-2); border-color: var(--line-strong); background: var(--card); }
+.badge.open::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .state { font-size: 11px; color: var(--muted); flex: none; }
 .state.ok { color: var(--ok); } .state.warn { color: var(--warn); } .state.bad { color: var(--bad); }
 
@@ -102,10 +114,35 @@ body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: ca
 .detail { margin: var(--s-2) var(--pk-margem) 0; display: flex; flex-direction: column; gap: var(--s-2); }
 /* A segunda metade ("Mais opções", Tailscale, renomear) some inteira quando não tem nada à mostra: sem margem sobrando. */
 #pk-manutencao:not(:has(> :not([hidden]))) { display: none; }
-.status { margin: 0; font-size: var(--t-1); color: var(--muted); padding: 10px var(--s-3); border-radius: var(--r-3); border: 1px solid var(--line); background: var(--card); }
-.status.ok { color: var(--ok); border-color: var(--ok); }
-.status.warn { color: var(--fg); border-color: var(--warn); }
-.status.bad { color: var(--bad); border-color: var(--bad); }
+/* Cartão de estado: tingido do tom (pronto, aviso, erro; neutro em andamento), com o ícone do tom num círculo. Aviso,
+   erro e andamento trazem o texto por extenso (é o que se copia para o suporte); a máquina pronta, a grade (.fatos). */
+.status { --tom: var(--muted); display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: var(--s-3) 14px; font-size: var(--t-2); color: var(--fg); border-radius: var(--r-3); border: 1px solid color-mix(in srgb, var(--tom) 32%, var(--line)); background: var(--card); }
+.status.ok { --tom: var(--ok); background: var(--ok-suave); }
+.status.warn { --tom: var(--warn); background: var(--warn-suave); }
+.status.bad { --tom: var(--bad); background: var(--bad-suave); }
+.status.andamento { color: var(--muted); }
+.status-ico { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--tom) 18%, transparent); color: var(--tom); }
+.status.andamento .status-ico .icone { animation: status-gira 1s linear infinite; }
+@keyframes status-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .status.andamento .status-ico .icone { animation: none; } }
+.status-texto { flex: 1; min-width: 0; margin: 0; padding-top: 3px; line-height: 1.4; overflow-wrap: anywhere; user-select: text; }
+.status.fatos { flex-direction: column; align-items: stretch; gap: var(--s-3); }
+.status-topo { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.status-quem { font: 600 var(--t-2) var(--mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.status-end { flex: none; font: var(--t-1) var(--mono); color: var(--muted); user-select: text; }
+.status-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px var(--s-5); margin: 0; }
+.status-grade > div { min-width: 0; }
+.status-grade dt { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: color-mix(in srgb, var(--tom) 45%, var(--muted)); }
+.status-grade dd { margin: 2px 0 0; overflow-wrap: anywhere; user-select: text; }
+.status-grade dd.ponto::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--ok); vertical-align: 2px; }
+.status-grade dd.etqs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.etq { font: 11.5px var(--mono); padding: 1px 7px; border-radius: var(--r-1); border: 1px solid var(--line); background: var(--card); }
+/* Janela estreita (iPhone Duo fechado até 360 px): a grade vira uma coluna e o "visto há" desce para uma linha própria. */
+@media (max-width: 520px) {
+  .status-grade { grid-template-columns: 1fr; }
+  .visto { display: none; }
+  .visto-sub { display: block; }
+}
 .log { margin: 0; max-height: 140px; overflow: auto; font: 11px var(--mono); padding: 6px 9px; border-radius: var(--r-2); border: 1px solid var(--line); background: var(--card); color: var(--muted); white-space: pre-wrap; }
 /* Ferramentas de quem programa: "Sincronizar ssh" à esquerda, os interruptores à direita; em janela estreita, duas linhas. */
 .pk-ferramentas { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: var(--s-2) var(--pk-margem) 0; }
@@ -122,9 +159,11 @@ body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: ca
 .foot-caption { font-size: 11px; color: var(--muted); }
 
 /* ---------- botões ---------- */
-.shortcut { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font: 15px/1 inherit; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; flex: none; }
-.shortcut:hover { color: var(--fg); border-color: var(--accent); background: var(--card); }
-.shortcut.on { border-color: transparent; background: var(--card); }
+/* O botão de cada linha: `+` cria o atalho da máquina na mesa; com o atalho criado, mostra a estrela ou o emoji dele. */
+.shortcut { width: var(--h-3); height: var(--h-3); padding: 0; display: inline-flex; align-items: center; justify-content: center; font: 15px/1 inherit; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--control); color: var(--fg-2); cursor: pointer; flex: none; transition: background var(--d-1), border-color var(--d-1); }
+.shortcut:hover:where(:not(:disabled)) { color: var(--fg); border-color: var(--line-strong); background: var(--control-hover); }
+.shortcut:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shortcut.on { border-color: transparent; background: var(--tint); }
 .shortcut:disabled { opacity: .5; cursor: default; }
 /* O botão do seletor e das janelas pequenas. O :where() deixa o hover com o peso de uma classe: as variantes
    (principal, perigo) declaradas abaixo vencem sem precisar repetir o :not(:disabled). */
@@ -166,9 +205,9 @@ body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: ca
 .pk-mais > .actions { margin-top: var(--s-2); }
 @media (prefers-reduced-motion: reduce) { .pk-mais > summary .icone, .btn, .pk-tipos button, .pk-busca { transition: none; } }
 /* Vista simples (Configurações › Avançado desligado): somem os endereços, a lista de teclas e os interruptores de quem programa. */
-body.simples .so-avancado, body.simples .row .endereco, body.simples .row .ssh-nome { display: none; }
+body.simples .so-avancado, body.simples .row-sub { display: none; }
 /* Botão "aliviar agora" na linha de um computador do Grok Bot. */
-.relieve { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font: 14px/1 inherit; border-radius: 50%; border: 1px solid var(--bad); background: transparent; cursor: pointer; flex: none; }
+.relieve { width: var(--h-3); height: var(--h-3); padding: 0; display: inline-flex; align-items: center; justify-content: center; font: 14px/1 inherit; border-radius: var(--r-ctl); border: 1px solid var(--bad); background: transparent; cursor: pointer; flex: none; }
 .relieve:hover { background: var(--bad); }
 .relieve:disabled { opacity: .5; cursor: default; }
 .note { margin: var(--s-2) var(--pk-margem) 0; font-size: var(--t-1); color: var(--muted); padding: 10px var(--s-3); border-radius: var(--r-3); border: 1px solid var(--line); background: var(--card); white-space: pre-wrap; }
@@ -199,8 +238,7 @@ body.simples .so-avancado, body.simples .row .endereco, body.simples .row .ssh-n
 
 /* Selo de conta Pro no seletor: tingido do azul do plano (--pro), que não muda com a cor do app. */
 .badge.pro { color: var(--pro); background: var(--pro-suave); border-color: transparent; font-weight: 700; letter-spacing: .04em; }
-/* Dentro do nome da máquina, o selo respira: espaço do texto e alinhado ao meio da linha. */
-.name .badge.pro { margin-left: 8px; vertical-align: 2px; }
+/* (O selo fica ao lado do nome, na linha de cima: o espaço entre os dois é o `gap` do .row-top.) */
 
 /* Portão da conta (cobre a lista até a pessoa entrar) e o avatar no rodapé. */
 /* No portão só o cartão: o cabeçalho "Abrir o meu-bot em…" e o resto aparecem depois de entrar. */

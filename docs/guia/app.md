@@ -27,7 +27,8 @@ barra do topo, da aba e da conversa vazia). Vale para o meu-bot e para os deriva
 - **"agora" no lugar de "now"** (`timeUntil`, constante `AGORA`): `lib/contas-claude.ts` e o aviso de limite da
   sessão comparavam com o texto antigo e mudaram junto (senão sairia "volta em agora").
 - **Recolher a caixa**: a seta mora no fim da linha de uso (`#composer-toggle`), fora do cartão. Recolhida a caixa,
-  a mesma seta vira para cima e ganha o nome "Escrever"; a faixa `#composer-mini` deixou de existir. Quem escondia
+  a mesma seta vira para cima e ganha o nome "Escrever"; a faixa `#composer-mini` deixou de existir (com uma página
+  na frente e a caixa recolhida a seta some, como a faixa sumia: `body.pagina-na-frente.composer-hidden`). Quem escondia
   a linha de uso (Duo fechado com a lista na tela, portão do add-on) passou a tratar a `.ctx-row`; página única e
   admin escondem a seta junto com a caixa.
 - **Movimento sóbrio**: saíram o brilho correndo no Enviar e no Novo e os mascotes que saltavam do Novo. Ficaram o
@@ -427,9 +428,21 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   atrás do cabeçalho e o brilho correndo no "Abrir"; ficaram a chegada, o "Abrindo… ✓" e o piscar do "Instalar
   backend". Acima de 760 px a coluna do seletor para em 720 px e fica centrada (`--pk-margem`, só em `body.seletor`:
   Produtos e Contas usam a mesma folha e querem a largura toda).
+- Linhas e cartão do seletor (18 dez 2026, segunda etapa do desenho novo): cada linha tem duas alturas, o nome em
+  cima e, embaixo, em mono, o endereço (no admin: máquina · endereço · conta, de `personMeta`, `lib/admin-view.ts`);
+  à direita, "janela aberta" sobre o "visto há…". A máquina pronta sai num cartão em grade (Sistema, Arquitetura, o
+  agente ou Backend, Modelos em etiquetas), montado a partir de `fatos` (`describeProbe`, `lib/probe-text.ts`); o
+  `text` da sondagem não mudou e continua sendo o que "Copiar erro" e a dica da vista simples usam. Aviso, erro,
+  "verificando…" e instalação usam o mesmo cartão no tom do estado, sempre por `pintarStatus` (`picker.ts`): nada
+  escreve direto no `#pk-status`. Até 520 px a grade vira uma coluna e o "visto há" desce para uma terceira linha; na vista
+  simples a sublinha some e o cartão diz só "Pronto para abrir".
 - Onboarding: "pular" virou texto pequeno em cinza (não se clica por reflexo); pular mostra o cartão
   "Onboarding pulado" por 4,5 s com o caminho para refazer (`SKIPPED_MESSAGE`). A lista de conversas
   entra deslizando com um brilho azul (`.sidebar.reveal`), para quem aperta Cmd+B olhando o teclado.
+- Barra de escrever recolhida (19 dez 2026): a faixa "⌃ Escrever" só aparece com uma conversa na frente. Com uma
+  página na frente (Usuários, Suporte, Auditoria, Tutoriais…) a caixa fica desligada (`syncComposer`, sem aba ativa),
+  e a faixa oferecia trazer de volta o que não dá para usar: `paginas.ts` marca o body com `pagina-na-frente` a cada
+  troca e o `style.css` esconde a `.composer-mini`. A barra volta pelo Cmd+B ou ao voltar para a conversa.
 
 ## Mapa de variantes: meu-bot e meu-bot-admin (16 out 2026)
 

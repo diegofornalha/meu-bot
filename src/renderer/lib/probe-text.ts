@@ -2,9 +2,25 @@
 import type { HostProbe } from "../../shared/ipc";
 
 export type ProbeKind = "ok" | "warn" | "bad";
+/**
+ * Os fatos de uma máquina pronta, um por campo, para o cartão de detalhe em grade do seletor. O `text` diz o mesmo
+ * por extenso e continua sendo o que se copia e o que a vista simples põe na dica.
+ */
+export interface FatosDaMaquina {
+  /** `usuário@host`, como no começo do `text`. */
+  quem: string;
+  /** HostName do ~/.ssh/config (IP ou DNS) quando difere do alias; null sem ele. */
+  endereco: string | null;
+  /** A grade, na ordem de leitura. `ponto`: o valor é um estado no ar (ganha a bolinha verde). */
+  itens: { rotulo: string; valor: string; ponto?: true }[];
+  /** Modelos do backend, um por etiqueta; vazio em "este Mac" e em backend que não informou. */
+  modelos: string[];
+}
 export interface ProbeText {
   kind: ProbeKind;
   text: string;
+  /** Só nos estados prontos (`ok`) que o cartão sabe mostrar em grade; sem ele o cartão mostra o `text`. */
+  fatos?: FatosDaMaquina;
   /** O que o botão de ação faz; "porta" = "Usar porta N" (o backend da máquina está em outra porta); "wsl" = "Preparar este Windows"; "mac" = instalar o Node e/ou o Claude Code em este Mac (o rótulo vem em `rotulo`). */
   install: "install" | "reinstall" | "statusline" | "transcricao" | "guarda" | "claude" | "porta" | "wsl" | "mac" | null;
   canOpen: boolean;
@@ -55,6 +71,17 @@ export function enderecoLabel(alias: string, endereco: { hostName: string | null
   return ` · ${endereco.hostName}${user}`;
 }
 
+const NOME_DO_GATEWAY = { hermes: "Hermes", openclaw: "OpenClaw", picoclaw: "PicoClaw" } as const;
+
+/** Sistema, arquitetura e "computador do Grok Bot": o começo da grade de qualquer máquina pronta. */
+function fatosDeBase(p: HostProbe): FatosDaMaquina {
+  const itens: FatosDaMaquina["itens"] = [];
+  if (p.os) itens.push({ rotulo: "Sistema", valor: p.os });
+  if (p.arch) itens.push({ rotulo: "Arquitetura", valor: p.arch });
+  if (p.grokPod) itens.push({ rotulo: "Tipo", valor: "computador do Grok Bot" });
+  return { quem: `${p.user ?? "?"}@${p.host === "local" ? "mac" : p.host}`, endereco: p.hostName !== null && p.hostName !== p.host ? p.hostName : null, itens, modelos: [] };
+}
+
 export function describeProbe(p: HostProbe): ProbeText {
   const endereco = p.hostName !== null && p.hostName !== p.host ? ` (${p.hostName})` : "";
   const who = `${p.user ?? "?"}@${p.host === "local" ? "mac" : p.host}${endereco}${p.os ? ` · ${p.os}` : ""}${p.arch ? ` · ${p.arch}` : ""}${p.grokPod ? " · computador do Grok Bot" : ""}${p.gateway === "openclaw" ? " · OpenClaw" : p.gateway === "hermes" ? " · Hermes" : p.gateway === "picoclaw" ? " · PicoClaw" : ""}`;
@@ -73,7 +100,9 @@ export function describeProbe(p: HostProbe): ProbeText {
       if (p.error === null && p.modoGratis === "possivel") return { kind: "bad", text: `✗ este Mac · ${why}.${comoInstala} Sem assinatura de IA? "Usar o modo grátis" instala um modelo que roda neste Mac.`, ...instalar, canOpen: false, login, gratis: true };
       return { kind: "bad", text: `✗ este Mac · ${oQue}${comoInstala}`, ...instalar, canOpen: false, login };
     }
-    return { kind: "ok", text: `✓ ${who} · Node ${p.node ?? "?"} · Claude Code logado · backend sobe com a janela${p.backendListening ? " (no ar agora)" : ""}${slNote(p)}`, install: slInstall(p), canOpen: true };
+    const f = fatosDeBase(p);
+    f.itens.push({ rotulo: "Node", valor: p.node ?? "?" }, { rotulo: "Claude Code", valor: "logado" }, p.backendListening ? { rotulo: "Backend", valor: "no ar agora", ponto: true } : { rotulo: "Backend", valor: "sobe com a janela" });
+    return { kind: "ok", text: `✓ ${who} · Node ${p.node ?? "?"} · Claude Code logado · backend sobe com a janela${p.backendListening ? " (no ar agora)" : ""}${slNote(p)}`, install: slInstall(p), canOpen: true, fatos: f };
   }
   if (!p.reachable && p.tailscaleCheck) return { kind: "warn", text: `⚠ ${p.host}: o Tailscale SSH pede uma verificação extra no navegador. Clique em "Aprovar verificação do Tailscale": o link abre e a máquina entra quando você aprovar.`, install: null, canOpen: false };
   if (!p.reachable && p.hostKeyChanged) return { kind: "bad", text: `✗ ${p.host}${endereco}: a chave SSH da máquina mudou. Ou o sistema foi reinstalado, ou outra máquina responde nesse endereço. Confira no painel da hospedagem; se for esperado, rode no Terminal: ssh-keygen -R ${p.hostName ?? p.host}`, install: null, canOpen: false };
@@ -92,7 +121,11 @@ export function describeProbe(p: HostProbe): ProbeText {
   if (p.backendInstalled && p.backendListening) {
     // Backend no ar mas Claude deslogado: dá para abrir (outro modelo da máquina pode responder), mas avisa e oferece o login.
     if (p.claudePath !== null && !p.claudeLoggedIn) return { kind: "warn", text: `⚠ ${who} · backend no ar, mas o Claude Code está deslogado nesta máquina. "Entrar no Claude Code" abre a janela já no login.`, install: null, canOpen: true, login: true };
-    return { kind: "ok", text: `✓ ${who} · backend instalado e ouvindo${p.models.length > 0 ? ` · modelos: ${p.models.join(", ")}` : ""}${slNote(p)}`, install: slInstall(p), canOpen: true };
+    // Com agente de WhatsApp na máquina, o rótulo é o nome dele (o backend é o que o atende); sem, "Backend".
+    const f = fatosDeBase(p);
+    f.itens.push(p.gateway !== null && p.gateway !== undefined ? { rotulo: NOME_DO_GATEWAY[p.gateway], valor: "backend instalado e ouvindo", ponto: true } : { rotulo: "Backend", valor: "instalado e ouvindo", ponto: true });
+    f.modelos = [...p.models];
+    return { kind: "ok", text: `✓ ${who} · backend instalado e ouvindo${p.models.length > 0 ? ` · modelos: ${p.models.join(", ")}` : ""}${slNote(p)}`, install: slInstall(p), canOpen: true, fatos: f };
   }
   if (p.backendInstalled) return { kind: "warn", text: `⚠ ${who} · backend instalado mas parado. Reinstalar sobe o serviço de novo.`, install: "reinstall", canOpen: true };
   // Conta sem Claude Code (outro usuário da mesma máquina, por exemplo): o seletor instala; depois vêm o login e o backend.

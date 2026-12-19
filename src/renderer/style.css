@@ -278,6 +278,9 @@ body.composer-hidden .composer { display: none; }
 .composer-toggle > span { display: inline-flex; }
 .composer-toggle .ic-mostrar, .composer-toggle .rot, body.composer-hidden .composer-toggle .ic-recolher { display: none; }
 body.composer-hidden .composer-toggle .ic-mostrar, body.composer-hidden .composer-toggle .rot { display: inline-flex; }
+/* Página na frente (não uma conversa): a caixa está desligada, e recolhida não há o que a seta "Escrever" traga de
+   volta; a barra volta pelo Cmd+B. */
+body.pagina-na-frente.composer-hidden .composer-toggle { display: none; }
 /* Modo do agente, modelo do Claude e atalho da lista: um trilho segmentado, no padrão das abas do seletor. Os menus se
    ancoram no trilho (e não em cada botão): em 360 px o do modelo, que é o segundo, não passa da borda. */
 .composer-modos { position: relative; display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: var(--r-ctl); background: var(--tint-fraco); flex: none; }
