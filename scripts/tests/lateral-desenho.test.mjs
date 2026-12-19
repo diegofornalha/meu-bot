@@ -24,10 +24,10 @@ test("o botão da lista mora nas duas barras do topo, logo no começo; o da linh
   assert.match(html, /<div id="topbar-mini"[^>]*>\s*<div class="drag-region"><\/div>\s*(?:<!--[\s\S]*?-->\s*)?<button id="btn-sidebar-mini"[^>]*aria-label="[^"]+"/);
   assert.match(html, /<div class="tabs-menu-cell">\s*<button id="btn-sidebar"/);
   assert.match(css, /body\.lateral-nova #btn-sidebar \{ display: none; \}/);
-  assert.match(css, /body:not\(\.lateral-nova\) :is\([^)]*#btn-sidebar-topo, #btn-sidebar-mini\) \{ display: none; \}/);
+  assert.match(css, /body:not\(\.lateral-nova\) :is\([^)]*#btn-sidebar-topo, #btn-sidebar-mini(?:, [^)]*)?\) \{ display: none; \}/);
   // Os três fazem o mesmo e trocam de rótulo juntos no Duo fechado; o onboarding pulsa os três.
   assert.match(fonte, /for \(const bt of botoesDaLista\) bt\.addEventListener\("click", \(\) => alternarLista\(\)\);/);
-  assert.match(fonte, /for \(const bt of botoesDaLista\) \{ bt\.title = rotulo; bt\.setAttribute\("aria-label", rotulo\); bt\.setAttribute\("aria-expanded", String\(!sidebarEl\.hidden\)\); \}/);
+  assert.match(fonte, /for \(const bt of botoesDaLista\) \{ bt\.title = rotulo; bt\.setAttribute\("aria-label", rotulo\); bt\.setAttribute\("aria-expanded", String\(listaAberta\(\)\)\); \}/);
   assert.match(ler("inicio/inicio.ts"), /sidebar: ctx\.botoesDaLista/);
 });
 

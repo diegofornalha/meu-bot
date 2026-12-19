@@ -584,6 +584,6 @@ export function ligarConversas(): void {
   // A barra de cima não volta: quem está no modo limpo (Cmd+B) continua nele, só com a lista à mostra.
   listModeBtn.addEventListener("click", () => {
     setListMode(getListMode() === "whatsapp" ? "bot" : "whatsapp");
-    if (ctx.sidebarEl.hidden) ctx.toggleSidebar(true);
+    if (!ctx.listaAberta()) ctx.toggleSidebar(true);
   });
 }

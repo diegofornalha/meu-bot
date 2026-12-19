@@ -67,8 +67,8 @@ test("a gaveta fecha no ×, no véu e com Esc, e o foco volta para o botão que 
 });
 
 test("mostrar tudo de volta não abre a gaveta por cima da conversa; o admin que nasce estreito não fica com gaveta", () => {
-  assert.match(corpo("setInterfaceRecolhida"), /if \(recolhida \|\| !gaveta\(\)\) toggleSidebar\(!recolhida\);/);
-  assert.match(fonte, /document\.body\.classList\.remove\("lateral-nova"\); setAtalhosAbertos\(atalhosLembrado\(\), \{ lembrar: false \}\);\s*\/\/[^\n]*\n\s*if \(duoFechado\(\)\) mostrarListaNoDuo\(!sidebarEl\.hidden \|\| nadaNaFrente\(\)\); else pintarBotoesDaLista\(\);/);
+  assert.match(corpo("setInterfaceRecolhida"), /if \(duoFechado\(\)\) \{ lembrarLateralEscondida\(recolhida\); if \(recolhida\) toggleSidebar\(false\); \}/);
+  assert.match(fonte, /if \(duoFechado\(\)\) \{ sidebarAutoHidden = mostrada; mostrarListaNoDuo\(!sidebarEl\.hidden \|\| nadaNaFrente\(\)\); \}/);
   // "Voltar para a lista" só onde a lista ainda troca de tela com a conversa.
   assert.match(corpo("pintarBotoesDaLista"), /const rotulo = duoFechado\(\) && !lateralNova\(\) \? "Voltar para a lista" : "Mostrar ou ocultar a lista";/);
 });

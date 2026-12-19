@@ -148,8 +148,8 @@ derivados; o admin e o app de página única ficam com a de antes.
 - **Botão da lista**: `#btn-sidebar-topo` (barra do topo) e `#btn-sidebar-mini` (barra recolhida), os dois com a
   classe `bt-lista`; `#btn-sidebar` continua na linha das abas, só para o admin. `botoesDaLista` no `renderer.ts`
   liga os três. Até 420 px a barra recolhida esconde a versão para o botão caber.
-- **O que não mudou nesta PR**: no Duo fechado a lista ainda é uma tela inteira (o botão vira ‹) e recolher ainda
-  esconde a lateral. O fundo do painel da conversa continua `--bg`, não branco como na imagem de referência: as
+- **O que não mudou nesta PR** (veio depois, nas seções da gaveta e do trilho): no Duo fechado a lista ainda era uma
+  tela inteira (o botão vira ‹) e recolher ainda escondia a lateral. O fundo do painel da conversa continua `--bg`, não branco como na imagem de referência: as
   páginas desenham cartões brancos sobre ele.
 
 ## Barra lateral nova: gaveta no Duo fechado (19 dez 2026)
@@ -182,6 +182,30 @@ da conversa e virou uma gaveta por cima dela. Vale onde vale a lateral nova; no 
   tour fica atrás do véu até a pessoa fechá-la (antes ficava atrás da lista inteira).
 - **Para ver sem abrir o app**: `scripts/tests/lateral-gaveta.test.mjs` amarra o HTML, o CSS e as funções; a prova
   do Windows (`moldura-360-lista.png`) fotografa a gaveta aberta em 360 px.
+
+## Barra lateral nova: trilho de ícones (19 dez 2026)
+
+Terceira e última PR da lateral. No Duo aberto, recolher a lista não a esconde mais: fica um trilho de 64 px com os
+ícones. O admin e a página única não mudam (lá a lista só aparece ou some, `sidebarShown`).
+
+- **Três estados e quem decide**: `lib/dobra.ts` tem as regras puras, `preferenciaDaLateral` (a chave `lateral`,
+  "aberta" ou "trilho"; sem ela, a antiga `sidebarShown`: "1" segue aberta, o resto vira trilho), `estadoDaLateral`
+  (no Duo fechado só gaveta ou escondida; no aberto a preferência, ou escondida com o "recolher tudo") e
+  `proximaLateral` (o botão alterna aberta ↔ trilho). Testes em `scripts/tests/lateral-trilho.test.mjs`.
+- **Renderer**: `pintarLateral()` aplica o lembrado sem gravar; `definirLateral()` é o gesto (grava `lateral` e
+  `lateralEscondida`). O botão da lista e `toggleSidebar()` passam por ela; `setInterfaceRecolhida` (Cmd+B) esconde a
+  lateral inteira e a devolve como estava. `applyNarrow` tira o trilho ao entrar no Duo fechado e repinta o lembrado
+  ao sair; a gaveta não muda a preferência. Quem fora do renderer perguntava "a lista está à mostra?" usa agora
+  `ctx.listaAberta()` (o trilho não é a lista): o modo dividido (`paginas.ts`) e o atalho de lista do WhatsApp.
+- **Mesmo DOM**: o trilho é `#sidebar.trilho`. O CSS esconde o que é texto (busca, título "Páginas", conversas,
+  arquivadas, cartão do Agente) e tira da vista, sem tirar de quem ouve a tela, o nome da máquina e o das páginas.
+  As páginas aparecem mesmo com a seção "Páginas" recolhida na lateral aberta; da contagem só fica o selo de
+  tutoriais por fazer. Três botões só do trilho (`.trilho-bt`): `#trilho-busca` (abre com o cursor na busca),
+  `#trilho-historico` (abre a lista) e `#trilho-agente` (abre com o cartão do Agente aberto e o foco nele; ponto âmbar
+  com o mesmo tom do resumo, nome pintado por `pintarAgente`).
+- **Barra do topo**: com o trilho, o nome da máquina volta para a barra (`:not(.trilho)` na regra do `:has`).
+- **Prova do Windows**: a moldura também mede e fotografa o trilho (`moldura-trilho.png`); o "lista à mostra" dela
+  conta o trilho como fechado.
 
 ## Controle externo (MCP) embutido no app (6 nov 2026)
 
@@ -701,7 +725,7 @@ mostra e recolhida) se o conteúdo da faixa acaba antes dos botões, se os botõ
 passa da janela (no Windows isso vira barra de rolagem na janela inteira; no macOS a rolagem é escondida e ninguém
 vê: foi assim que a prova achou a faixa de depuração empurrando a página com o erro do túnel), aperta
 `Ctrl+,` e fotografa a tela inteira (`moldura-clara.png`, `-lateral`, `-configuracoes`, `-escura`, `-recolhida`,
-`-360`, `-360-lista`, `-360-recolhida`, no artefato; desde 19 dez 2026 também mede a janela com a lateral à mostra,
+`-360`, `-360-lista`, `-360-recolhida` e, desde o trilho, `-trilho`, no artefato; desde 19 dez 2026 também mede a janela com a lateral à mostra,
 larga e em 360 px). Arrastar a janela pela barra e encaixar (Snap) não são provados lá: são do sistema.
 **Textos por plataforma** (13 dez 2026): os textos da tela são escritos para o macOS ("Cmd+K", "⌘K", "Option+clique",
 "neste Mac", "no Finder") e passam por uma regra na hora em que são criados. Teclas: `dica(texto)` e `rotulo("⌘⇧B")`

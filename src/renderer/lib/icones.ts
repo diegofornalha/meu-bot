@@ -36,6 +36,7 @@ const TRACOS = {
   "chevron-up": [["path", {"d": "m18 15-6-6-6 6"}]],
   "chevron-down": [["path", {"d": "m6 9 6 6 6-6"}]],
   "x": [["path", {"d": "M18 6 6 18"}], ["path", {"d": "m6 6 12 12"}]],
+  "history": [["path", {"d": "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"}], ["path", {"d": "M3 3v5h5"}], ["path", {"d": "M12 7v5l4 2"}]],
   "chevrons-up-down": [["path", {"d": "m7 15 5 5 5-5"}], ["path", {"d": "m7 9 5-5 5 5"}]],
   "message-circle": [["path", {"d": "M7.9 20A9 9 0 1 0 4 16.1L2 22Z"}]],
   "user-round": [["circle", {"cx": "12", "cy": "8", "r": "5"}], ["path", {"d": "M20 21a8 8 0 0 0-16 0"}]],

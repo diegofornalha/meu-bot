@@ -2,7 +2,8 @@ import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, Na
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el, rotular } from "./lib/dom.js";
 import { icone, pintarIcones } from "./lib/icones.js";
-import { CLASSE_DUO_FECHADO, CLASSE_LISTA_NA_TELA, listaNaTelaDoDuo, mediaDuoFechado } from "./lib/dobra.js";
+import { CHAVE_LATERAL, CLASSE_DUO_FECHADO, CLASSE_LISTA_NA_TELA, CLASSE_TRILHO, estadoDaLateral, listaNaTelaDoDuo, mediaDuoFechado, preferenciaDaLateral, proximaLateral } from "./lib/dobra.js";
+import type { PreferenciaDaLateral } from "./lib/dobra.js";
 import { deviceLine, licenseSummary } from "./lib/admin-view.js";
 import type { PageTab } from "./lib/pages-types.js";
 import { produtoSoDoApp } from "./lib/pagina-unica.js";
@@ -322,6 +323,7 @@ const ctxImpl = {
   get tabs() { return tabs; },
   get tabsEl() { return tabsEl; },
   get themeNow() { return themeNow; },
+  get listaAberta() { return listaAberta; },
   get toggleSidebar() { return toggleSidebar; },
   get toggleSplit() { return toggleSplit; },
   get TUT_GRUPOS() { return TUT_GRUPOS; },
@@ -1108,8 +1110,10 @@ function setInterfaceRecolhida(recolhida: boolean): void {
   setTopbarHidden(recolhida);
   // Ao mostrar de volta, o grupo volta ao que a pessoa escolheu, não forçado aberto: a preferência dela manda.
   setAtalhosAbertos(recolhida ? false : atalhosLembrado(), { lembrar: recolhida ? false : true });
-  // Na gaveta, mostrar tudo de volta não abre a lista por cima da conversa: ela só abre quando a pessoa pede.
-  if (recolhida || !gaveta()) toggleSidebar(!recolhida);
+  // Lateral nova: recolher tudo esconde a lateral inteira (o trilho também) e mostrar a devolve como estava lembrada,
+  // aberta ou no trilho. Na gaveta, mostrar tudo não abre a lista por cima da conversa: ela só abre quando a pessoa pede.
+  if (lateralNova()) { if (duoFechado()) { lembrarLateralEscondida(recolhida); if (recolhida) toggleSidebar(false); } else definirLateral(recolhida ? "escondida" : preferenciaLateral); }
+  else toggleSidebar(!recolhida);
   setComposerHidden(recolhida);
 }
 /**
@@ -1173,11 +1177,25 @@ function pintarAgente(): void {
   // O resumo leva o título do grupo na própria linha ("Agente · 0 de 2 prontos"): no cartão do pé não há título à parte.
   texto.textContent = r.modo === "resumo" ? rotuloDoResumo(document.getElementById("agente-titulo")?.textContent ?? "", r.texto) : r.texto;
   linhas.hidden = !aberto;
+  // No trilho o grupo é um ícone: o ponto âmbar repete o tom do resumo e o nome diz o que o cartão diria.
+  const titulo = document.getElementById("agente-titulo")?.textContent ?? "";
+  const rotulo = r.modo === "resumo" ? rotuloDoResumo(titulo, r.texto) : rotuloDoResumo(titulo, r.tom === "ok" ? "pronto" : "falta conectar");
+  trilhoAgente.hidden = r.modo === "grupo-vazio";
+  trilhoAgente.classList.toggle("warn", r.tom !== "ok");
+  trilhoAgente.title = `${rotulo}: mostrar na lateral`;
+  trilhoAgente.setAttribute("aria-label", trilhoAgente.title);
 }
 function ligarAgente(): void {
   document.getElementById("agente-resumo")?.addEventListener("click", () => {
     try { localStorage.setItem("agenteAberto", agenteAberto() ? "0" : "1"); } catch { /* opcional */ }
     pintarAgente();
+  });
+  // Trilho: o ícone do agente abre a lateral com o cartão aberto, e o foco vai para ele.
+  trilhoAgente.addEventListener("click", () => {
+    try { localStorage.setItem("agenteAberto", "1"); } catch { /* opcional */ }
+    definirLateral("aberta");
+    pintarAgente();
+    document.querySelector<HTMLElement>("#agente-resumo:not([hidden]), #agente-linhas button:not([hidden])")?.focus();
   });
   // Cada linha é pintada pelo seu dono (hidden e classe on/off): observar as três, e só elas, evita avisar em cada
   // um. Não observa o contêiner: pintarAgente mexe no hidden dele e se chamaria de volta.
@@ -1350,10 +1368,54 @@ function pintarGaveta(aberta: boolean): void {
     for (const sel of [".content", ".ctx-row", ".composer"]) { const e = document.querySelector<HTMLElement>(sel); if (e !== null && !e.inert) { e.inert = true; inertesDaGaveta.add(e); } }
   } else { for (const e of inertesDaGaveta) e.inert = false; inertesDaGaveta.clear(); }
 }
+/* Lateral nova no Duo aberto (lib/dobra.ts): a lista inteira ("aberta") ou o trilho de ícones, como a pessoa deixou, e
+ * escondida só enquanto vale o "recolher tudo" (Cmd+B). As três coisas ficam no localStorage da janela. No admin nada
+ * disso vale: lá a lista só aparece ou some (`sidebarShown`). */
+let preferenciaLateral: PreferenciaDaLateral = "trilho";
+let lateralEscondida = false;
+const trilhoBusca = $<HTMLButtonElement>("trilho-busca");
+const trilhoHistorico = $<HTMLButtonElement>("trilho-historico");
+const trilhoAgente = $<HTMLButtonElement>("trilho-agente");
+/** A lista de conversas está à mostra: nem escondida, nem só o trilho. */
+const listaAberta = (): boolean => !sidebarEl.hidden && !sidebarEl.classList.contains(CLASSE_TRILHO);
+function lerLateral(): void {
+  try {
+    preferenciaLateral = preferenciaDaLateral(localStorage.getItem(CHAVE_LATERAL.preferencia), localStorage.getItem(CHAVE_LATERAL.antiga));
+    lateralEscondida = localStorage.getItem(CHAVE_LATERAL.escondida) === "1";
+  } catch { /* sem localStorage: trilho, à mostra */ }
+}
+function lembrarLateralEscondida(escondida: boolean): void {
+  lateralEscondida = escondida;
+  try { localStorage.setItem(CHAVE_LATERAL.escondida, escondida ? "1" : "0"); } catch { /* opcional */ }
+}
+/** Pinta a lateral nova do Duo aberto a partir do que está lembrado. Não grava nada. */
+function pintarLateral(): void {
+  const estado = estadoDaLateral(preferenciaLateral, "aberto", lateralEscondida);
+  sidebarEl.hidden = estado === "escondida";
+  sidebarEl.classList.toggle(CLASSE_TRILHO, estado === "trilho");
+  pintarBotoesDaLista();
+}
+/** Um gesto da pessoa no Duo aberto: a lista inteira, o trilho ou (recolher tudo) nada. Grava e pinta. */
+function definirLateral(estado: PreferenciaDaLateral | "escondida"): void {
+  const estavaAberta = listaAberta();
+  const estavaEscondida = sidebarEl.hidden;
+  if (estado !== "escondida") { preferenciaLateral = estado; try { localStorage.setItem(CHAVE_LATERAL.preferencia, estado); } catch { /* opcional */ } }
+  lembrarLateralEscondida(estado === "escondida");
+  pintarLateral();
+  // Voltando do "recolher tudo", entra deslizando com um brilho curto: quem apertou Cmd+B olhando o teclado percebe.
+  if (estavaEscondida && !sidebarEl.hidden) revelarLateral();
+  if (!estavaAberta && listaAberta()) onboardEvent("sidebar");
+}
+function revelarLateral(): void {
+  sidebarEl.classList.remove("reveal");
+  void sidebarEl.offsetWidth; // reinicia a animação
+  sidebarEl.classList.add("reveal");
+  window.setTimeout(() => sidebarEl.classList.remove("reveal"), 3700);
+}
 /** O rótulo e o estado dos botões da lista: "voltar" só onde a lista ainda troca de tela com a conversa (admin no Duo fechado). */
 function pintarBotoesDaLista(): void {
   const rotulo = duoFechado() && !lateralNova() ? "Voltar para a lista" : "Mostrar ou ocultar a lista";
-  for (const bt of botoesDaLista) { bt.title = rotulo; bt.setAttribute("aria-label", rotulo); bt.setAttribute("aria-expanded", String(!sidebarEl.hidden)); }
+  for (const bt of botoesDaLista) { bt.title = rotulo; bt.setAttribute("aria-label", rotulo); bt.setAttribute("aria-expanded", String(listaAberta())); }
 }
 /** O botão da lista que está na tela agora (um por barra do topo; no admin, o da linha das abas). */
 const botaoDaListaNaTela = (): HTMLButtonElement | undefined => botoesDaLista.find((b) => b.offsetWidth > 0);
@@ -1375,18 +1437,20 @@ function applyNarrow(): void {
   if (fechado === duoFechado()) return;
   document.body.classList.toggle(CLASSE_DUO_FECHADO, fechado);
   if (fechado) {
-    if (!sidebarEl.hidden) sidebarAutoHidden = true;
+    // No Duo fechado não há trilho: a lista é a gaveta (ou, no admin, a tela inteira).
+    if (lateralNova()) sidebarEl.classList.remove(CLASSE_TRILHO); else if (!sidebarEl.hidden) sidebarAutoHidden = true;
     // Uma coluna: com nada na frente, a lista aparece sozinha (na gaveta, a pessoa pode fechá-la); com uma conversa ou página, é ela.
     mostrarListaNoDuo(nadaNaFrente());
   } else {
     pintarGaveta(false);
-    // Abriu o Duo: a lista fica ao lado se estava visível antes de fechar ou se era ela que estava na tela.
     const listaNaTela = document.body.classList.contains(CLASSE_LISTA_NA_TELA);
     document.body.classList.remove(CLASSE_LISTA_NA_TELA);
     sidebarEl.classList.remove("peek");
-    sidebarEl.hidden = !(sidebarAutoHidden || listaNaTela);
+    // Abriu o Duo. Lateral nova: volta como estava lembrada (aberta, trilho ou escondida), a gaveta não muda a escolha.
+    // Admin: a lista fica ao lado se estava visível antes de fechar ou se era ela que estava na tela.
+    if (lateralNova()) pintarLateral();
+    else { sidebarEl.hidden = !(sidebarAutoHidden || listaNaTela); pintarBotoesDaLista(); }
     sidebarAutoHidden = false;
-    pintarBotoesDaLista();
   }
 }
 duoFechadoMq.addEventListener("change", applyNarrow);
@@ -1405,18 +1469,18 @@ function fecharListaNoDuo(): void {
 }
 function toggleSidebar(force?: boolean): void {
   if (duoFechado()) { mostrarListaNoDuo(listaNaTelaDoDuo(force, !sidebarEl.hidden, nadaNaFrente(), lateralNova())); return; }
+  // Lateral nova: o botão alterna a lista inteira e o trilho (escondida pelo "recolher tudo", volta como estava);
+  // quem pede a lista (true) a abre, e quem pede espaço (false) deixa só o trilho.
+  if (lateralNova()) { definirLateral(force === undefined ? proximaLateral(estadoDaLateral(preferenciaLateral, "aberto", lateralEscondida), preferenciaLateral) : force ? "aberta" : "trilho"); return; }
   const hidden = force === undefined ? !sidebarEl.hidden : !force;
   sidebarEl.hidden = hidden;
   pintarBotoesDaLista();
   if (!hidden) {
     // Entra deslizando com um brilho curto: quem apertou Cmd+B olhando o teclado percebe que ela apareceu.
-    sidebarEl.classList.remove("reveal");
-    void sidebarEl.offsetWidth; // reinicia a animação
-    sidebarEl.classList.add("reveal");
-    window.setTimeout(() => sidebarEl.classList.remove("reveal"), 3700);
+    revelarLateral();
     onboardEvent("sidebar");
   }
-  try { localStorage.setItem("sidebarShown", hidden ? "0" : "1"); } catch { /* opcional */ }
+  try { localStorage.setItem(CHAVE_LATERAL.antiga, hidden ? "0" : "1"); } catch { /* opcional */ }
 }
 
 /* ---------- Paleta de comandos ---------- */
@@ -1952,6 +2016,10 @@ for (const bt of botoesDaLista) bt.addEventListener("click", () => alternarLista
 // A gaveta fecha no ×, no clique fora dela (o véu) e com Esc (no keydown do documento, abaixo).
 lateralFechar.addEventListener("click", () => fecharGaveta());
 lateralVeu.addEventListener("click", () => fecharGaveta());
+// Trilho de ícones: a lupa abre a lateral com o cursor na busca; o relógio abre a lista de conversas. O botão clicado
+// some junto com o trilho, então o foco vai para o botão da lista (os itens da lista ainda não recebem foco).
+trilhoBusca.addEventListener("click", () => { definirLateral("aberta"); sidebarSearch.focus(); });
+trilhoHistorico.addEventListener("click", () => { definirLateral("aberta"); botaoDaListaNaTela()?.focus(); });
 // O cartão da máquina, no alto da lateral, abre o seletor de máquinas (no app de máquina fixa ele vira rótulo no arranque).
 document.getElementById("lateral-maquina")?.addEventListener("click", () => { void window.meuBot.openPicker(); });
 composerToggle.addEventListener("click", () => { if (composerHidden()) setComposerHidden(false, { focar: true }); else setComposerHidden(true); });
@@ -2226,8 +2294,10 @@ ligarConta();
 { const faltam = conferirFontes(); if (faltam.length > 0) console.error("fontes do guia sem registro:", faltam.join(", ")); }
 
 void (async () => {
-  // Lista de conversas oculta por padrão (Cmd+B ou ☰ mostra); só fica visível se a pessoa a abriu antes.
-  try { sidebarEl.hidden = localStorage.getItem("sidebarShown") !== "1"; } catch { sidebarEl.hidden = true; }
+  // A lateral nasce como a pessoa a deixou: a lista inteira ou, por padrão, o trilho de ícones (o admin, que só se
+  // revela quando o main responde, volta à lista de antes logo abaixo: oculta por padrão, `sidebarShown`).
+  lerLateral();
+  pintarLateral();
   // A barra de título compensa os semáforos pelo fator de zoom: lê o atual já na primeira pintura (o main confirma em seguida).
   try { document.documentElement.style.setProperty("--zoom-factor", String(window.meuBot.zoomFactorNow())); } catch { /* fica em 1 */ }
   applyNarrow();
@@ -2245,8 +2315,12 @@ void (async () => {
   // grupo de páginas de volta à preferência de antes.
   if (caps.supportAdmin || caps.paginaUnica !== null) {
     document.body.classList.remove("lateral-nova"); setAtalhosAbertos(atalhosLembrado(), { lembrar: false });
-    // A janela pode ter nascido estreita, já como gaveta: sem a lateral nova, a lista volta a ser a tela inteira (sem véu, nada inerte).
-    if (duoFechado()) mostrarListaNoDuo(!sidebarEl.hidden || nadaNaFrente()); else pintarBotoesDaLista();
+    // Sem a lateral nova não há trilho nem gaveta: a lista aparece ou some pela preferência de antes (oculta por
+    // padrão) e, na janela que nasceu estreita, volta a ser a tela inteira (sem véu, nada inerte).
+    let mostrada = false;
+    try { mostrada = localStorage.getItem(CHAVE_LATERAL.antiga) === "1"; } catch { /* oculta */ }
+    sidebarEl.classList.remove(CLASSE_TRILHO);
+    if (duoFechado()) { sidebarAutoHidden = mostrada; mostrarListaNoDuo(!sidebarEl.hidden || nadaNaFrente()); } else { sidebarEl.hidden = !mostrada; pintarBotoesDaLista(); }
   }
   // App de máquina fixa: não há outra máquina para escolher, então o cartão é só o nome (um rótulo, não um botão).
   if (caps.maquinaFixa !== null) {
