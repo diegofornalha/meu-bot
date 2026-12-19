@@ -27,7 +27,7 @@ async function subir() {
   writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ oauthAccount: { emailAddress: "padrao@x.y" }, hasCompletedOnboarding: true }));
   const port = await portaLivre();
   writeFileSync(path.join(root, ".env"), `OPENAI_COMPAT_KEY=k\nPORT=${port}\nHOST=127.0.0.1\nCLAUDE_BIN=${fake}\nWORKSPACE=${path.join(home, "ws")}\nAGENT_WORKSPACE=${path.join(home, "ws-agente")}\n`);
-  const child = spawn(process.execPath, [path.join(root, "server.js")], { cwd: root, env: { ...process.env, HOME: home, FAKE_DIR: fakeDir, OPENAI_COMPAT_SESSIONS_PATH: path.join(root, "data", "sessions.json") }, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [path.join(root, "server.js")], { cwd: root, env: { ...process.env, HOME: home, PYTHONDONTWRITEBYTECODE: "1", FAKE_DIR: fakeDir, OPENAI_COMPAT_SESSIONS_PATH: path.join(root, "data", "sessions.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   let saida = "";
   child.stdout.on("data", (d) => { saida += d.toString(); }); child.stderr.on("data", (d) => { saida += d.toString(); });
   await new Promise((resolve, reject) => {
@@ -42,11 +42,21 @@ async function subir() {
     const linhas = (await r.text()).split("\n").filter((l) => l.startsWith("data: ") && l !== "data: [DONE]").map((l) => JSON.parse(l.slice(6)));
     return { status: r.status, resumed: r.headers.get("x-session-resumed"), texto: linhas.map((c) => c.choices?.[0]?.delta?.content ?? "").join(""), avisos: linhas.filter((c) => c.x_meu_bot?.fallback).map((c) => c.x_meu_bot.fallback) };
   };
-  // Espera o processo sair antes de apagar a pasta: ele ainda grava (sessões, auditoria) ao receber o SIGTERM.
+  // Espera o processo sair antes de apagar a pasta: ele ainda grava (sessões, auditoria) ao receber o SIGTERM. O backend
+  // roda no próprio grupo de processos (detached), e o sinal vai para o grupo inteiro: o `claude` falso que ele lançou
+  // não fica órfão gravando no HOME. Se o grupo não sai em 6 s (a suíte inteira deixa a máquina lenta), vai o SIGKILL.
+  // Sem isso o rmSync dava ENOTEMPTY no hook de rebuild e o origin/main não era reinstalado. O PYTHONDONTWRITEBYTECODE,
+  // no spawn, faz o mesmo pelo python3 que o backend lança: ele gravava o cache em $HOME/Library/Caches/com.apple.python
+  // no meio da remoção (era o que sobrava nas pastas que o rmSync não conseguia apagar).
+  const sinal = (s) => { try { process.kill(-child.pid, s); } catch { /* o grupo já saiu */ } };
+  const saiu = (ms) => new Promise((resolve) => { if (child.exitCode !== null || child.signalCode !== null) return resolve(true); child.once("exit", () => resolve(true)); setTimeout(() => resolve(false), ms).unref(); });
   const parar = async () => {
-    const saiu = new Promise((resolve) => { child.once("exit", resolve); setTimeout(resolve, 6000).unref(); });
-    child.kill("SIGTERM"); await saiu;
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    sinal("SIGTERM");
+    if (!(await saiu(6000))) { sinal("SIGKILL"); await saiu(3000); }
+    sinal("SIGKILL"); // o que sobrou do grupo (o python3 da auditoria, um filho que ignorou o SIGTERM)
+    // O kill só entrega o sinal: espera o grupo sumir de verdade (ESRCH) antes de apagar, até 3 s.
+    for (let i = 0; i < 60; i++) { try { process.kill(-child.pid, 0); } catch { break; } await new Promise((r) => setTimeout(r, 50)); }
+    rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { home, fakeDir, api, turno, parar, saida: () => saida };
 }

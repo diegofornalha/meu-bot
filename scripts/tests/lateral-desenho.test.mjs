@@ -24,18 +24,18 @@ test("o botão da lista mora nas duas barras do topo, logo no começo; o da linh
   assert.match(html, /<div id="topbar-mini"[^>]*>\s*<div class="drag-region"><\/div>\s*(?:<!--[\s\S]*?-->\s*)?<button id="btn-sidebar-mini"[^>]*aria-label="[^"]+"/);
   assert.match(html, /<div class="tabs-menu-cell">\s*<button id="btn-sidebar"/);
   assert.match(css, /body\.lateral-nova #btn-sidebar \{ display: none; \}/);
-  assert.match(css, /body:not\(\.lateral-nova\) :is\([^)]*#btn-sidebar-topo, #btn-sidebar-mini\) \{ display: none; \}/);
+  assert.match(css, /body:not\(\.lateral-nova\) :is\([^)]*#btn-sidebar-topo, #btn-sidebar-mini(?:, [^)]*)?\) \{ display: none; \}/);
   // Os três fazem o mesmo e trocam de rótulo juntos no Duo fechado; o onboarding pulsa os três.
-  assert.match(fonte, /for \(const bt of botoesDaLista\) bt\.addEventListener\("click", \(\) => toggleSidebar\(\)\);/);
-  assert.match(fonte, /for \(const bt of botoesDaLista\) \{ bt\.title = rotulo; bt\.setAttribute\("aria-label", rotulo\); \}/);
+  assert.match(fonte, /for \(const bt of botoesDaLista\) bt\.addEventListener\("click", \(\) => alternarLista\(\)\);/);
+  assert.match(fonte, /for \(const bt of botoesDaLista\) \{ bt\.title = rotulo; bt\.setAttribute\("aria-label", rotulo\); bt\.setAttribute\("aria-expanded", String\(listaAberta\(\)\)\); \}/);
   assert.match(ler("inicio/inicio.ts"), /sidebar: ctx\.botoesDaLista/);
 });
 
 test("a janela nasce com a lateral nova; o admin e a página única ficam com a de antes", () => {
   assert.match(html, /<body class="lateral-nova">/);
-  assert.match(fonte, /if \(caps\.supportAdmin \|\| caps\.paginaUnica !== null\) \{ document\.body\.classList\.remove\("lateral-nova"\);/);
+  assert.match(fonte, /if \(caps\.supportAdmin \|\| caps\.paginaUnica !== null\) \{\s*document\.body\.classList\.remove\("lateral-nova"\);/);
   // Sem a classe os andares se desfazem e as peças voltam à ordem de antes: seta com o nome, páginas, seletor, busca, lista.
-  assert.match(css, /body:not\(\.lateral-nova\) :is\(\.sidebar-head, \.lateral-rola, \.lateral-busca\) \{ display: contents; \}/);
+  assert.match(css, /body:not\(\.lateral-nova\) :is\(\.sidebar-head, \.lateral-topo, \.lateral-rola, \.lateral-busca\) \{ display: contents; \}/);
   const ord = (sel) => { const m = new RegExp(`body:not\\(\\.lateral-nova\\) ${sel} \\{ order: (\\d+);`).exec(css); assert.ok(m, sel); return Number(m[1]); };
   assert.ok(crescente([ord("#atalhos-toggle"), ord("#atalhos"), ord("#list-mode"), ord("#sidebar-search"), ord("#sidebar-list"), ord("\\.sidebar-foot"), ord("\\.lateral-pe"), ord("#sidebar-status")].map((n) => n)));
 });
@@ -49,7 +49,7 @@ test("lateral nova: coluna da janela, da barra do topo ao rodapé, e o painel da
   assert.match(css, /body\.lateral-nova \.content \{ grid-column: 2; grid-row: 6; \}/);
   assert.match(css, /body\.lateral-nova > \.ctx-row, body\.lateral-nova > \.composer \{ grid-column: 2; \}/);
   assert.match(css, /body\.lateral-nova \.content > \.panels \{[^}]*border: 1px solid var\(--line\); border-radius: var\(--r-4\);/);
-  // Duo fechado, nesta etapa: a lista ainda é a tela inteira (as duas colunas).
+  // Duo fechado: a gaveta sai da coluna dela e fica por cima das duas (scripts/tests/lateral-gaveta.test.mjs).
   assert.match(css, /body\.lateral-nova\.duo-fechado \.sidebar\.peek:not\(\[hidden\]\) \{[^}]*grid-column: 1 \/ -1;/);
 });
 

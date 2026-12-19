@@ -23,8 +23,6 @@ const modeloClaude = require('./modelo-claude');
 const ROTA_CONTAS = '/meu-bot/rodizio/contas';
 /** Por onde o super admin tira uma conta do rodízio (DELETE), pelo número que a tela mostra ("Conta 3"). */
 const ROTA_TIRAR_RE = /^\/meu-bot\/rodizio\/contas\/([1-9]\d{0,2})$/;
-/** Quantas contas um usuário pode pôr no rodízio. */
-const MAX_POR_USUARIO = 3;
 /**
  * Os planos que rodam o Claude Code (`organization.organization_type` do perfil). O gratuito não entra. O perfil também
  * marca `account.has_claude_pro` e `has_claude_max`: qualquer um dos dois vale como pago, para um nome de plano que
@@ -169,16 +167,15 @@ async function receber({ usuario, corpo, cs, config, dep }) {
     }
   }
   if (!perfil.pago) return recusa(422, 'plano', 'esta conta não tem um plano pago do Claude, que é o que roda o Claude Code: entre com uma conta Pro, Max ou Team');
-  // A mesma conta do Claude já no rodízio (pelo uuid ou pelo e-mail) e quantas este usuário já tem.
+  // A mesma conta do Claude já no rodízio (pelo uuid ou pelo e-mail). Não há limite de contas por usuário.
   const conferir = () => {
     const contas = cs.listar().contas.filter((c) => !c.global);
     const mesma = contas.find((c) => (typeof c.contaUuid === 'string' && c.contaUuid === perfil.uuid) || (perfil.email !== null && typeof c.email === 'string' && c.email.toLowerCase() === perfil.email)) || null;
     if (mesma !== null && mesma.dono !== usuario) return { mesma, recusa: recusa(409, 'repetida', 'esta conta já está no rodízio desta máquina: entre com outra') };
-    if (mesma === null && contas.filter((c) => c.dono === usuario).length >= MAX_POR_USUARIO) return { mesma, recusa: recusa(409, 'cheio', `você já tem ${MAX_POR_USUARIO} contas no rodízio`) };
     return { mesma, recusa: null };
   };
-  const { mesma, recusa: repetidaOuCheio } = conferir();
-  if (repetidaOuCheio !== null) return repetidaOuCheio;
+  const { mesma, recusa: repetida } = conferir();
+  if (repetida !== null) return repetida;
   // Conta nova: o lugar dela é reservado antes de girar o login. Sem login ela ainda não responde a ninguém, e outro
   // usuário que entregue a mesma conta nesse meio tempo já a encontra aqui e é recusado sem perder o login dele.
   let c = mesma;
@@ -247,4 +244,4 @@ function tirar({ usuario, n, cs, exigencia, config }) {
   return { ...resposta(200, { n }), id: achada.c.id, dono: typeof achada.c.dono === 'string' ? achada.c.dono : null };
 }
 
-module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, MAX_POR_USUARIO, MAX_TIRAM_CONTAS, PLANOS_PAGOS, MSG_SEM_CONTA, MSG_SEM_MODELO, modeloBarrado, modeloAvancadoDe, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };
+module.exports = { ROTA_CONTAS, ROTA_TIRAR_RE, MAX_TIRAM_CONTAS, PLANOS_PAGOS, MSG_SEM_CONTA, MSG_SEM_MODELO, modeloBarrado, modeloAvancadoDe, lerCredenciais, lerPerfil, lerConfig, lerExigencia, contaValida, situacaoDe, receber, numeradas, podeTirar, contaFixa, saiPeloApp, tirar };

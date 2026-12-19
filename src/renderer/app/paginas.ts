@@ -332,8 +332,8 @@ export function splitOn(page: PageTab, modo: "coluna" | "trocar" = "coluna"): vo
   page.render();
   if (ocupar) splitAlvo = page;
   layoutSplit();
-  // Janela estreita com a lateral aberta: esconde a lateral para a coluna caber (Cmd+B traz de volta).
-  if (contentEl.classList.contains("split-collapsed") && !ctx.sidebarEl.hidden) { ctx.toggleSidebar(false); applySplitRatio(); }
+  // Janela estreita com a lista aberta: ela dá lugar à coluna (na lateral nova fica o trilho de ícones; o botão da lista a traz de volta).
+  if (contentEl.classList.contains("split-collapsed") && ctx.listaAberta()) { ctx.toggleSidebar(false); applySplitRatio(); }
   if (!ehVazia(page)) focusSplit(page);
   saveSplit();
   ctx.syncComposer(); ctx.renderSidebar(); ctx.syncRest(); ctx.paintGuideTargets();

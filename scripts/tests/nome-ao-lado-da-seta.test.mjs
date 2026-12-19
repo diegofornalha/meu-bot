@@ -23,5 +23,5 @@ test("o mesmo nome é pintado na barra de cima, ao lado da seta e no cartão da 
 });
 
 test("com a lista à mostra, a barra de cima não repete o nome", () => {
-  assert.match(ler("style.css"), /body:has\(#sidebar:not\(\[hidden\]\)\) \.topbar \.topbar-host \{ display: none; \}/);
+  assert.match(ler("style.css"), /body:has\(#sidebar:not\(\[hidden\]\):not\(\.trilho\)\) \.topbar \.topbar-host \{ display: none; \}/);
 });

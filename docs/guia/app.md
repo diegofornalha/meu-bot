@@ -176,9 +176,64 @@ derivados; o admin e o app de página única ficam com a de antes.
 - **Botão da lista**: `#btn-sidebar-topo` (barra do topo) e `#btn-sidebar-mini` (barra recolhida), os dois com a
   classe `bt-lista`; `#btn-sidebar` continua na linha das abas, só para o admin. `botoesDaLista` no `renderer.ts`
   liga os três. Até 420 px a barra recolhida esconde a versão para o botão caber.
-- **O que não mudou nesta PR**: no Duo fechado a lista ainda é uma tela inteira (o botão vira ‹) e recolher ainda
-  esconde a lateral. O fundo do painel da conversa continua `--bg`, não branco como na imagem de referência: as
+- **O que não mudou nesta PR** (veio depois, nas seções da gaveta e do trilho): no Duo fechado a lista ainda era uma
+  tela inteira (o botão vira ‹) e recolher ainda escondia a lateral. O fundo do painel da conversa continua `--bg`, não branco como na imagem de referência: as
   páginas desenham cartões brancos sobre ele.
+
+## Barra lateral nova: gaveta no Duo fechado (19 dez 2026)
+
+Segunda das três PRs da lateral. Até 760 px (`LIMITE_DUO_FECHADO`) a lista deixou de ser uma tela inteira no lugar
+da conversa e virou uma gaveta por cima dela. Vale onde vale a lateral nova; no admin a lista segue em tela inteira.
+
+- **Quem decide**: `gaveta()` no `renderer.ts` (`duoFechado() && lateralNova()`). A regra pura é
+  `listaNaTelaDoDuo(pedido, listaVisivel, nadaNaFrente, gaveta)` em `lib/dobra.ts`: sem gaveta, com nada na frente
+  a lista não sai da tela (não há outra tela para mostrar); com gaveta ela pode fechar, e atrás fica a tela de início.
+  Sem nada na frente a gaveta ainda abre sozinha ao estreitar a janela.
+- **Desenho**: a lateral continua na grade do `body` (linhas 6 a 8, da conversa à caixa), agora atravessando as duas
+  colunas com `justify-self: start` e `width: min(86vw, 320px)`; `#lateral-veu` cobre as mesmas linhas por baixo
+  dela. A barra do topo e a faixa de depuração ficam de fora, e por isso o botão da lista continua clicável com a
+  gaveta aberta. O `×` (`#lateral-fechar`, em `.lateral-topo`, ao lado do cartão da máquina) só aparece na gaveta.
+- **Abrir e fechar**: `alternarLista()` (botão da barra e `Cmd+B`), `fecharGaveta()` (`×`, véu e `Esc`) e
+  `fecharListaNoDuo()` (abrir conversa ou página). O `Esc` só fecha a gaveta com a paleta, a busca e os diálogos
+  fechados. `pintarGaveta()` mostra o véu e põe `inert` em `.content`, `.ctx-row` e `.composer`; ela guarda em
+  `inertesDaGaveta` só o que ela mesma travou, porque o portão do add-on também usa `inert` nas mesmas peças.
+- **Foco**: ao abrir, vai para o `×`; ao fechar, volta para o botão da lista que estiver na tela
+  (`botaoDaListaNaTela()`). Os botões levam `aria-controls="sidebar"` e `aria-expanded`
+  (`pintarBotoesDaLista()`), e o rótulo "Voltar para a lista" ficou só para o admin.
+- **A caixa não some mais**: `lista-na-tela` só esconde `.composer` e `.ctx-row` sem `lateral-nova`. Na gaveta elas
+  ficam atrás do véu.
+- **Recolher tudo**: `setInterfaceRecolhida(false)` não reabre a lista quando ela é gaveta (voltaria por cima da
+  conversa que a pessoa quis ver).
+- **Faixa de depuração**: até 460 px cada parte fica numa linha (build, saúde e última ação), e o build e a saúde
+  quebram em vez de cortar com reticências. Essa vale em todo app, admin incluído.
+- **Tour**: no Duo fechado o tour já começava com a lista fechada. Ao abrir a gaveta no passo da lista, o cartão do
+  tour fica atrás do véu até a pessoa fechá-la (antes ficava atrás da lista inteira).
+- **Para ver sem abrir o app**: `scripts/tests/lateral-gaveta.test.mjs` amarra o HTML, o CSS e as funções; a prova
+  do Windows (`moldura-360-lista.png`) fotografa a gaveta aberta em 360 px.
+
+## Barra lateral nova: trilho de ícones (19 dez 2026)
+
+Terceira e última PR da lateral. No Duo aberto, recolher a lista não a esconde mais: fica um trilho de 64 px com os
+ícones. O admin e a página única não mudam (lá a lista só aparece ou some, `sidebarShown`).
+
+- **Três estados e quem decide**: `lib/dobra.ts` tem as regras puras, `preferenciaDaLateral` (a chave `lateral`,
+  "aberta" ou "trilho"; sem ela, a antiga `sidebarShown`: "1" segue aberta, o resto vira trilho), `estadoDaLateral`
+  (no Duo fechado só gaveta ou escondida; no aberto a preferência, ou escondida com o "recolher tudo") e
+  `proximaLateral` (o botão alterna aberta ↔ trilho). Testes em `scripts/tests/lateral-trilho.test.mjs`.
+- **Renderer**: `pintarLateral()` aplica o lembrado sem gravar; `definirLateral()` é o gesto (grava `lateral` e
+  `lateralEscondida`). O botão da lista e `toggleSidebar()` passam por ela; `setInterfaceRecolhida` (Cmd+B) esconde a
+  lateral inteira e a devolve como estava. `applyNarrow` tira o trilho ao entrar no Duo fechado e repinta o lembrado
+  ao sair; a gaveta não muda a preferência. Quem fora do renderer perguntava "a lista está à mostra?" usa agora
+  `ctx.listaAberta()` (o trilho não é a lista): o modo dividido (`paginas.ts`) e o atalho de lista do WhatsApp.
+- **Mesmo DOM**: o trilho é `#sidebar.trilho`. O CSS esconde o que é texto (busca, título "Páginas", conversas,
+  arquivadas, cartão do Agente) e tira da vista, sem tirar de quem ouve a tela, o nome da máquina e o das páginas.
+  As páginas aparecem mesmo com a seção "Páginas" recolhida na lateral aberta; da contagem só fica o selo de
+  tutoriais por fazer. Três botões só do trilho (`.trilho-bt`): `#trilho-busca` (abre com o cursor na busca),
+  `#trilho-historico` (abre a lista) e `#trilho-agente` (abre com o cartão do Agente aberto e o foco nele; ponto âmbar
+  com o mesmo tom do resumo, nome pintado por `pintarAgente`).
+- **Barra do topo**: com o trilho, o nome da máquina volta para a barra (`:not(.trilho)` na regra do `:has`).
+- **Prova do Windows**: a moldura também mede e fotografa o trilho (`moldura-trilho.png`); o "lista à mostra" dela
+  conta o trilho como fechado.
 
 ## Controle externo (MCP) embutido no app (6 nov 2026)
 
@@ -698,7 +753,7 @@ mostra e recolhida) se o conteúdo da faixa acaba antes dos botões, se os botõ
 passa da janela (no Windows isso vira barra de rolagem na janela inteira; no macOS a rolagem é escondida e ninguém
 vê: foi assim que a prova achou a faixa de depuração empurrando a página com o erro do túnel), aperta
 `Ctrl+,` e fotografa a tela inteira (`moldura-clara.png`, `-lateral`, `-configuracoes`, `-escura`, `-recolhida`,
-`-360`, `-360-lista`, `-360-recolhida`, no artefato; desde 19 dez 2026 também mede a janela com a lateral à mostra,
+`-360`, `-360-lista`, `-360-recolhida` e, desde o trilho, `-trilho`, no artefato; desde 19 dez 2026 também mede a janela com a lateral à mostra,
 larga e em 360 px). Arrastar a janela pela barra e encaixar (Snap) não são provados lá: são do sistema.
 **Textos por plataforma** (13 dez 2026): os textos da tela são escritos para o macOS ("Cmd+K", "⌘K", "Option+clique",
 "neste Mac", "no Finder") e passam por uma regra na hora em que são criados. Teclas: `dica(texto)` e `rotulo("⌘⇧B")`
@@ -1319,7 +1374,7 @@ tem o passo "Liberar na máquina".
   `~/.local/share/meu-bot/anexos/<conversa>/<lote>/` (nome limpo, `nomeNaMaquina`) e manda o caminho de lá. Lotes com
   mais de 7 dias saem no envio seguinte para a mesma máquina.
 - **Modo Conversa:** o Claude Code roda com `--permission-mode default` em `~/chat-workspace` e recusa ler fora dali.
-  O app manda os caminhos também à parte (`x_meu_bot_anexos`), e o backend (1.18.25, `backend-colima/anexos.js`) põe
+  O app manda os caminhos também à parte (`x_meu_bot_anexos`), e o backend (1.18.26, `backend-colima/anexos.js`) põe
   uma regra `--allowedTools "Read(//<caminho>)"` por arquivo: libera aquele arquivo e nenhum vizinho da pasta (testado
   com o `claude -p`; `--add-dir` liberaria a pasta inteira). Backend antigo ignora o campo: no modo Agente a leitura
   passa igual, no Conversa o Claude Code pede permissão e responde que não conseguiu ler.

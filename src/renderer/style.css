@@ -32,6 +32,13 @@ body {
    o que no Windows vira barra de rolagem na janela inteira (no macOS a rolagem é escondida e ninguém via). */
 .dep-saude { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dep-feed { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Janela estreita (até 460 px): cada parte numa linha, em vez de três cortadas com reticências lado a lado. O build e
+   a saúde quebram (o erro do túnel fica inteiro); a última ação segue numa linha só. */
+@media (max-width: 460px) {
+  .depuracao-bar { grid-template-columns: minmax(0, 1fr); }
+  .dep-build, .dep-feed, .dep-saude { grid-row: auto; }
+  .dep-build, .dep-saude { white-space: normal; overflow-wrap: anywhere; }
+}
 .depuracao-bar.dep-travado { background: color-mix(in srgb, var(--bad) 22%, var(--card)); color: var(--fg); }
 .depuracao-bar.dep-travado .dep-saude { color: var(--bad); font-weight: 600; }
 /* Linha de uso e, no fim dela, a seta que recolhe a caixa de escrever. A linha não tem altura própria: com a linha de
@@ -43,12 +50,13 @@ dialog h3 { margin: 8px 0 0; font-size: 14px; }
 dialog textarea { font: inherit; font-size: 13px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); resize: vertical; }
 .count { font-size: 11px; color: var(--muted); float: right; }
 .body { display: flex; min-height: 0; position: relative; margin: 0 var(--s-1); border: 1px solid var(--line); border-radius: var(--r-4); overflow: hidden; background: var(--bg); }
-/* Duo fechado ("iPhone Duo first", lib/dobra.ts): uma coluna. A lista é uma tela inteira no lugar da conversa; enquanto
- * ela está na tela, a barra de escrever e a linha de contexto (fora da .body) saem junto. O ☰ vira ‹ (voltar à lista). */
+/* Duo fechado ("iPhone Duo first", lib/dobra.ts): uma coluna. Na lateral nova a lista é uma gaveta por cima da conversa
+ * (regras no fim da folha, "Gaveta"). No admin ela ainda é uma tela inteira no lugar da conversa: enquanto está na tela,
+ * a barra de escrever e a linha de contexto (fora da .body) saem junto, e o ☰ vira ‹ (voltar à lista). */
 body.duo-fechado .sidebar.peek:not([hidden]) { position: absolute; inset: 0; width: auto; z-index: 40; border-right: 0; }
-body.duo-fechado.lista-na-tela .composer, body.duo-fechado.lista-na-tela .ctx-row { display: none; }
-.tabs-menu .ic-voltar, body.duo-fechado .tabs-menu .ic-lista, .bt-lista .ic-voltar, body.duo-fechado .bt-lista .ic-lista { display: none; }
-body.duo-fechado .tabs-menu .ic-voltar, body.duo-fechado .bt-lista .ic-voltar { display: contents; }
+body.duo-fechado.lista-na-tela:not(.lateral-nova) .composer, body.duo-fechado.lista-na-tela:not(.lateral-nova) .ctx-row { display: none; }
+.tabs-menu .ic-voltar, body.duo-fechado .tabs-menu .ic-lista { display: none; }
+body.duo-fechado .tabs-menu .ic-voltar { display: contents; }
 .content { flex: 1; min-width: 0; display: grid; grid-template-rows: auto 1fr; grid-template-columns: 1fr 0 0; min-height: 0; }
 .content > .tabs-row { grid-column: 1 / -1; }
 /* Modo dividido: #panels vira um grid (o que está na frente | divisor | colunas); nada muda de lugar no DOM. */
@@ -106,7 +114,7 @@ body.dragging webview, body.dragging .term-box, body.dragging iframe { pointer-e
 .topbar .topbar-host::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--host-accent, var(--accent)); }
 .topbar .topbar-host:empty { display: none; }
 /* Com a lista à mostra, o nome mora ao lado da seta dos atalhos (.atalhos-host); aqui ele só aparece sem a lista. */
-body:has(#sidebar:not([hidden])) .topbar .topbar-host { display: none; }
+body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: none; }
 .pill-host { color: var(--host-accent, var(--accent)); border-color: var(--host-accent, var(--accent)); font-weight: 600; }
 .spacer { flex: 1; }
 .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
@@ -1714,6 +1722,9 @@ table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: var(--muted); }
 .modulos-oferta-venda { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
 .modulo-cartao { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; cursor: pointer; }
 .modulo-cartao:hover { border-color: var(--accent); }
+.modulos-bloco .modulo-cartao { box-shadow: var(--sombra-1); transition: border-color var(--d-1), transform var(--d-1); }
+.modulos-bloco button.modulo-cartao:hover { transform: translateY(-1px); }
+.modulos-bloco button.modulo-cartao:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Cartão que não abre ficha (o CRM, em "Já incluído"): os botões ficam dentro dele. */
 .modulo-cartao-fixo, .modulo-cartao-fixo:hover { cursor: default; border-color: var(--line); }
 .modulo-cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1851,8 +1862,11 @@ body.simples:not(.admin-mode) .ctx-line:not(:has(.seg-warn, .seg-bad)) { display
 .suporte-remoto-linha .hint { flex: 1; margin: 0; }
 #suporte-remoto-body[hidden] { display: none; }
 /* Módulos › Meus módulos: importar pelo link (uma coluna no Duo fechado; o campo quebra a linha em 360 px). */
-.modulo-importar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.modulo-importar input { flex: 1 1 200px; min-width: 0; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.modulo-importar { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-1); }
+.modulo-importar-campo { display: flex; align-items: center; gap: var(--s-2); flex: none; min-width: 0; min-height: var(--h-3); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--bg); color: var(--muted); cursor: text; }
+.modulo-importar-campo:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-suave); }
+.modulo-importar-campo .icone { flex: none; }
+.modulo-importar-campo input { flex: 1 1 auto; min-width: 0; padding: 0; border: 0; background: none; outline: none; font: var(--t-2) var(--mono); color: var(--fg); }
 .modulo-previa { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 14px; border: 1px solid var(--accent, var(--line)); border-radius: 12px; background: var(--card); min-width: 0; }
 .modulo-previa .modulo-dl { margin: 4px 0; }
 .modulo-previa .modulo-dl dd { overflow-wrap: anywhere; }
@@ -1863,14 +1877,115 @@ body.simples:not(.admin-mode) .ctx-line:not(:has(.seg-warn, .seg-bad)) { display
 .modulo-meu { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .modulo-meu .modulo-cartao { flex: 1; }
 .modulo-meu-origem { overflow-wrap: anywhere; }
+/* Página Módulos, a vitrine (19 dez 2026, desenho do dono): topo com botões, faixa "Para quem cria", blocos em cartão,
+   vistos e estado vazio de "Meus módulos" e o guia de criar módulo (modulos-vitrine.ts). iPhone Duo first: o que vem
+   aqui é a coluna única (Duo fechado, 360 px); os @container do fim abrem as colunas pela largura do PAINEL, não da
+   janela: a lateral e a tela dividida tiram largura da página sem a janela mudar. */
+.modulos-panel { container: modulos / inline-size; }
+.modulos-panel.modulos-lista { gap: var(--s-4); }
+.modulos-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--h-3); padding: 0 14px; font-size: var(--t-2); font-weight: 600; border-radius: var(--r-ctl); white-space: nowrap; }
+.modulos-btn.btn-ghost { background: var(--control); }
+.modulos-btn.btn-ghost:hover:not(:disabled) { background: var(--control-hover); }
+.modulos-btn.btn-small { min-height: var(--h-1); padding: 0 10px; font-size: var(--t-1); font-weight: 500; }
+.modulos-btn .icone { flex: none; }
+.modulos-btn:focus-visible, .modulos-faixa-fechar:focus-visible, button.modulos-faixa-passo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.modulos-topo { display: flex; flex: none; flex-direction: column; gap: var(--s-3); }
+.modulos-topo .pagina-cab { min-width: 0; padding-bottom: 0; }
+.modulos-topo .pagina-cab h2 { font-size: 26px; letter-spacing: -.01em; }
+.modulos-topo-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.modulos-topo > .mk-erro { flex-basis: 100%; max-width: none; }
+.modulos-faixa { position: relative; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding: 20px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); box-shadow: var(--sombra-1); }
+.modulos-faixa-corpo { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); min-width: 0; padding-right: 28px; }
+.modulos-faixa-selo { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--accent-suave); color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.modulos-faixa-selo .icone, .modulos-arte-brilho .icone { fill: currentColor; }
+.modulos-faixa-titulo { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; }
+.modulos-faixa-titulo .destaque { color: var(--accent); }
+.modulos-faixa-texto { margin: 0; max-width: 540px; font-size: var(--t-3); line-height: 1.5; color: var(--fg-2); }
+.modulos-faixa-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.modulos-faixa-acoes .modulos-btn { min-height: 40px; padding: 0 18px; font-size: var(--t-3); }
+.modulos-faixa-acoes .btn-primary { box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent); }
+.modulos-faixa-fechar { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-2); background: var(--control); color: var(--muted); cursor: pointer; }
+.modulos-faixa-fechar:hover { color: var(--fg); background: var(--control-hover); }
+.modulos-faixa-passos { position: relative; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+.modulos-faixa-passos li { display: flex; min-width: 0; }
+.modulos-faixa-passo { display: flex; align-items: center; gap: var(--s-3); box-sizing: border-box; width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--bg); color: var(--fg); font: inherit; font-size: var(--t-3); text-align: left; }
+button.modulos-faixa-passo { cursor: pointer; transition: border-color var(--d-1); }
+button.modulos-faixa-passo:hover { border-color: var(--accent); }
+.modulos-faixa-passo.sem-acao { color: var(--fg-2); }
+.modulos-faixa-n { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); font-size: var(--t-2); font-weight: 700; }
+.modulos-faixa-passo.sem-acao .modulos-faixa-n, .modulos-guia-passo.em-breve .modulos-faixa-n { background: var(--tint); color: var(--muted); }
+.modulos-faixa-rotulo { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.modulos-em-breve { display: inline-block; margin-left: var(--s-2); white-space: nowrap; font-weight: 500; vertical-align: middle; }
+/* A arte só aparece quando o painel tem largura para ela (o último @container). */
+.modulos-arte { display: none; position: relative; width: 300px; height: 210px; justify-self: end; }
+.modulos-arte::before { content: ""; position: absolute; right: -90px; top: -70px; width: 350px; height: 350px; border-radius: 50%; background: var(--accent-suave); }
+.modulos-arte::after { content: ""; position: absolute; right: -80px; top: -100px; width: 170px; height: 170px; border-radius: 50%; background: var(--accent-suave); }
+.modulos-arte-grade { position: absolute; left: 46px; top: 70px; display: grid; grid-template-columns: repeat(2, 34px); gap: 10px; padding: 20px; border: 2px solid color-mix(in srgb, var(--accent) 35%, var(--card)); border-radius: 18px; background: var(--card); }
+.modulos-arte-grade span { height: 34px; border-radius: var(--r-2); background: color-mix(in srgb, var(--accent) 30%, var(--card)); }
+.modulos-arte-grade span:first-child { background: var(--accent); }
+.modulos-arte-fone { position: absolute; left: 158px; top: 16px; display: flex; align-items: center; justify-content: center; width: 108px; height: 108px; border-radius: 22px; background: var(--accent); color: var(--accent-fg); transform: rotate(8deg); box-shadow: var(--sombra-2); }
+.modulos-arte-fone .icone { width: 56px; height: 56px; }
+.modulos-arte-gratis { position: absolute; left: 192px; top: 152px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--card); font-size: var(--t-3); font-weight: 700; box-shadow: var(--sombra-1); }
+.modulos-arte-gratis .icone { color: var(--ok); stroke-width: 3; }
+.modulos-arte-brilho { position: absolute; color: color-mix(in srgb, var(--accent) 55%, var(--card)); }
+.modulos-arte-brilho .icone { display: block; }
+.modulos-arte-brilho.um { left: 20px; top: 38px; }
+.modulos-arte-brilho.dois { left: 286px; top: 142px; }
+.modulos-bloco { display: flex; flex: none; flex-direction: column; gap: var(--s-2); min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); }
+.modulos-bloco h3 { margin: 0; font-size: 17px; font-weight: 700; }
+.modulos-bloco-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.modulos-bloco .modulo-cartoes { margin-top: var(--s-2); }
+.modulos-bloco .modulos-oferta { margin: var(--s-1) 0; }
+.modulos-bloco .modulos-oferta-venda { background: var(--bg); }
+.modulos-bloco .modulo-previa { background: var(--bg); }
+.modulos-panel .modulos-origem { max-width: none; font-size: var(--t-2); line-height: 1.8; }
+.modulos-repo { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0 8px; border-radius: var(--r-1); background: var(--tint); color: var(--fg-2); vertical-align: bottom; }
+.modulos-repo .icone { flex: none; }
+.modulos-repo code, .modulos-commit { padding: 0; background: none; font-family: var(--mono); font-size: var(--t-1); }
+.modulos-repo code { min-width: 0; overflow-wrap: anywhere; }
+.modulos-commit { color: var(--fg); font-weight: 600; }
+.modulos-vistos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px var(--s-4); font-size: var(--t-2); color: var(--fg-2); }
+.modulos-vistos li { display: inline-flex; align-items: center; gap: 6px; }
+.modulos-vistos .icone { flex: none; color: var(--ok); }
+.modulos-vazio { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); margin-top: var(--s-2); padding: 22px 16px; border: 1px dashed var(--line-strong); border-radius: var(--r-3); text-align: center; color: var(--fg-2); }
+.modulos-vazio p { margin: 0; font-size: var(--t-3); }
+.modulos-vazio-icone { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: var(--r-2); background: var(--tint); color: var(--muted); }
+.modulos-guia { max-width: 760px; }
+.modulos-guia-passos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.modulos-guia-passo { display: flex; gap: var(--s-3); min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); }
+.modulos-guia-corpo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--s-2); font-size: var(--t-3); }
+.modulos-guia-corpo h3 { display: flex; flex-wrap: wrap; align-items: center; margin: 0; min-height: 28px; font-size: var(--t-4); }
+.modulos-guia-corpo p { margin: 0; max-width: none; line-height: 1.5; }
+.modulos-guia-itens { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
+.modulos-guia-itens code { font-family: var(--mono); font-size: var(--t-1); font-weight: 600; }
+.modulos-guia-codigo { max-height: none; overflow-x: auto; white-space: pre; color: var(--fg-2); background: var(--bg); }
+@container modulos (min-width: 620px) {
+  .modulos-topo { flex-direction: row; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; }
+  .modulos-topo .pagina-cab { flex: 1 1 240px; }
+  .modulos-topo-acoes { flex: none; padding-top: 6px; }
+  .modulos-topo > .mk-erro { text-align: right; }
+  .modulos-faixa { padding: 28px; }
+  .modulos-faixa-titulo { font-size: 28px; }
+  .modulo-importar { flex-direction: row; }
+  .modulo-importar-campo { flex: 1 1 240px; }
+  .modulos-bloco { padding: 22px; }
+}
+@container modulos (min-width: 700px) {
+  .modulos-faixa-passos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+}
+@container modulos (min-width: 860px) {
+  .modulos-faixa { grid-template-columns: minmax(0, 1fr) 300px; }
+  .modulos-arte { display: block; }
+  .modulos-faixa-passos { grid-column: 1 / -1; }
+}
 
 /* ── Lateral de antes (meu-bot-admin) ─────────────────────────────────────────────────────────────────────────────
    O HTML da lateral tem três andares (cabeça, meio que rola, pé) para a lateral nova, abaixo. Sem `lateral-nova` no
    body (o renderer tira no admin; a página única nem mostra a lateral) os andares se desfazem (`display: contents`) e
    as peças voltam à ordem e ao espaçamento de sempre: a seta com o nome da máquina, as páginas, o seletor de lista, a
    busca e a lista. As margens repetem o `padding: 8px; gap: 6px` que a cabeça tinha. */
-body:not(.lateral-nova) :is(.sidebar-head, .lateral-rola, .lateral-busca) { display: contents; }
-body:not(.lateral-nova) :is(#lateral-maquina, .lateral-busca-ic, .atalhos-rotulo, #btn-sidebar-topo, #btn-sidebar-mini) { display: none; }
+body:not(.lateral-nova) :is(.sidebar-head, .lateral-topo, .lateral-rola, .lateral-busca) { display: contents; }
+body:not(.lateral-nova) :is(#lateral-maquina, #lateral-fechar, #lateral-veu, .lateral-busca-ic, .atalhos-rotulo, #btn-sidebar-topo, #btn-sidebar-mini, .trilho-bt) { display: none; }
 body:not(.lateral-nova) :is(#atalhos-toggle, #atalhos, #list-mode, #sidebar-search) { flex: none; margin: 6px 8px 0; }
 body:not(.lateral-nova) #atalhos-toggle { order: 1; width: auto; margin-top: 8px; }
 body:not(.lateral-nova) #atalhos { order: 2; }
@@ -1908,10 +2023,23 @@ body.lateral-nova .tabs { padding-left: 0; }
 /* Na barra recolhida de uma janela estreita o botão da lista toma o lugar da versão (que segue na barra aberta e na
    faixa de depuração): sem isso a seta de mostrar a barra saía pela direita em 360 px. */
 @media (max-width: 420px) { body.lateral-nova .topbar-mini .app-version { display: none; } }
-/* Duo fechado: nesta etapa a lista ainda é uma tela inteira no lugar da conversa e da caixa (as duas colunas, até o rodapé). */
-body.lateral-nova.duo-fechado .sidebar.peek:not([hidden]) { position: relative; inset: auto; grid-column: 1 / -1; width: auto; background: var(--frame); border-right: 0; }
+/* Gaveta (Duo fechado, 19 dez 2026): a lista abre por cima da conversa e da caixa, da barra do topo ao rodapé, com um
+   véu no resto. A barra do topo e a faixa de depuração ficam de fora: o botão da barra abre e fecha a gaveta. Fecha
+   também no ×, no véu, com Esc e ao abrir uma conversa ou página (renderer.ts, mostrarListaNoDuo). */
+body.lateral-nova.duo-fechado .sidebar.peek:not([hidden]) { position: relative; inset: auto; grid-column: 1 / -1; justify-self: start; width: min(86vw, 320px); z-index: 40; background: var(--frame); border-right: 1px solid var(--line); box-shadow: var(--sombra-2); animation: gaveta-entra var(--d-2) ease-out; }
+.lateral-veu { display: none; }
+body.lateral-nova.duo-fechado .lateral-veu:not([hidden]) { display: block; grid-column: 1 / -1; grid-row: 6 / 9; z-index: 39; background: var(--veu); animation: gaveta-veu var(--d-2) ease-out; }
+@keyframes gaveta-entra { from { transform: translateX(-24px); opacity: 0; } }
+@keyframes gaveta-veu { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.lateral-nova.duo-fechado .sidebar.peek:not([hidden]), body.lateral-nova.duo-fechado .lateral-veu:not([hidden]) { animation: none; } }
 
-/* Cabeça: a máquina desta janela num cartão (abre o seletor) e a busca. */
+/* Cabeça: a máquina desta janela num cartão (abre o seletor) e a busca. Na gaveta, o × fica ao lado do cartão. */
+.lateral-topo { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.lateral-topo > .lateral-maquina { flex: 1; width: auto; }
+.lateral-fechar { display: none; flex: none; place-items: center; width: var(--h-2); height: var(--h-2); padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: var(--r-2); cursor: pointer; }
+.lateral-fechar:hover { background: var(--control-hover); color: var(--fg); }
+.lateral-fechar:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+body.lateral-nova.duo-fechado .lateral-fechar { display: inline-grid; }
 body.lateral-nova .sidebar-head { padding: var(--s-2) var(--s-3); gap: var(--s-2); }
 .lateral-maquina { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-width: 0; height: var(--h-3); padding: 0 var(--s-2) 0 var(--s-3); font: inherit; font-size: var(--t-3); font-weight: 600; text-align: left; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
 .lateral-maquina:hover { border-color: var(--line-strong); }
@@ -1978,3 +2106,37 @@ body.lateral-nova .agente-resumo:not([hidden]) + .agente-linhas { padding-left: 
 /* O cartão fica no pé e abre para cima: fechado a seta aponta para baixo, aberto para cima. */
 body.lateral-nova .agente-seta { transform: rotate(90deg); }
 body.lateral-nova .agente-resumo[aria-expanded="true"] .agente-seta { transform: rotate(-90deg); }
+
+/* ── Trilho de ícones (19 dez 2026): a lateral recolhida no Duo aberto ─────────────────────────────────────────────
+   Recolher a lista não some com a lateral: fica uma coluna de 64 px só com os ícones (a máquina, a busca, as páginas,
+   as conversas e, no pé, o agente). É o mesmo DOM da lateral aberta sob `.sidebar.trilho` (renderer.ts, pintarLateral):
+   o que é texto some da vista, e três botões que só existem aqui (`.trilho-bt`) abrem a lateral no lugar certo. No Duo
+   fechado não há trilho (a lista é a gaveta) e o "recolher tudo" (Cmd+B) continua escondendo a lateral inteira. */
+.trilho-bt { display: none; }
+body.lateral-nova .sidebar.trilho { width: 64px; }
+body.lateral-nova .sidebar.trilho :is(.lateral-busca, #list-mode, #atalhos-toggle, #sidebar-list, .sidebar-foot, #agente-grupo, #sidebar-status, .lateral-maquina-setas) { display: none; }
+/* O nome continua para quem ouve a tela (o botão não fica sem nome); só sai da vista. */
+body.lateral-nova .sidebar.trilho :is(.lateral-maquina-nome, #atalhos .wa-line > .grow) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.lateral-nova .sidebar.trilho .trilho-bt:not([hidden]) { position: relative; display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; color: var(--fg-2); background: transparent; border: 0; border-radius: var(--r-ctl); cursor: pointer; }
+body.lateral-nova .sidebar.trilho .trilho-bt:hover { background: var(--control-hover); color: var(--fg); }
+body.lateral-nova .sidebar.trilho :is(.trilho-bt, #atalhos .wa-line):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Cabeça: a máquina vira um cartão quadrado só com o ponto dela; embaixo, a lupa. */
+body.lateral-nova .sidebar.trilho .sidebar-head { padding: var(--s-2) 0; align-items: center; gap: var(--s-1); }
+body.lateral-nova .sidebar.trilho .lateral-maquina { position: relative; flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; }
+body.lateral-nova .sidebar.trilho .lateral-maquina-ponto { width: 10px; height: 10px; }
+/* Meio: as páginas entre duas linhas finas, mesmo com a seção "Páginas" recolhida na lateral aberta (aqui elas são
+   o caminho até cada página), e o ícone das conversas. Rola sem barra: ela comeria um quarto da largura. */
+body.lateral-nova .sidebar.trilho .lateral-rola { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: 0 0 var(--s-2); overflow-x: hidden; scrollbar-width: none; }
+body.lateral-nova .sidebar.trilho #atalhos { display: flex; flex: none; align-items: center; gap: var(--s-1); width: 40px; padding: var(--s-2) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+body.lateral-nova .sidebar.trilho #atalhos .wa-line { position: relative; flex: none; width: 40px; height: 40px; min-height: 0; padding: 0; gap: 0; justify-content: center; border-radius: var(--r-ctl); }
+body.lateral-nova .sidebar.trilho #atalhos .acervo-icon { width: 18px; }
+body.lateral-nova .sidebar.trilho #atalhos .acervo-icon svg { width: 18px; height: 18px; }
+/* Da contagem só fica o selo de pendências (os tutoriais por fazer), no canto do ícone; "2 skills" e afins saem. */
+body.lateral-nova .sidebar.trilho #atalhos .acervo-count { display: none; }
+body.lateral-nova .sidebar.trilho #atalhos .acervo-count.tut-badge-n { display: inline-flex; position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 1; }
+/* Pé: o agente num cartão quadrado; o ponto âmbar aparece quando falta algo (o mesmo tom do resumo, pintarAgente). */
+body.lateral-nova .sidebar.trilho .lateral-pe:has(> .lateral-grupo:not([hidden])) { display: flex; justify-content: center; max-height: none; overflow: visible; padding: 0 0 var(--s-3); }
+body.lateral-nova .sidebar.trilho .trilho-agente:not([hidden]) { color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-3); }
+body.lateral-nova .sidebar.trilho .trilho-agente:hover { background: var(--card); border-color: var(--line-strong); }
+.trilho-ponto { display: none; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--frame); }
+.trilho-agente.warn .trilho-ponto { display: block; }
