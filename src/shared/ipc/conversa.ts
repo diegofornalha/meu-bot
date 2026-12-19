@@ -71,7 +71,12 @@ export interface ChatMessage {
 export interface AnexoEscolhido { caminho: string; nome: string; bytes: number }
 /** O clipe da barra de escrever: a conta tem o add-on, ou a oferta do catálogo (null = não está à venda pelo app agora). */
 export interface AnexosEstado {
+  /** A conta tem o adicional (comprado, ou incluído para o super admin). */
   liberado: boolean;
+  /** Ligado neste app (página Módulos): só liberado e ligado, o clipe aparece e o arrastar vira anexo. */
+  ligado: boolean;
+  /** Conta de super admin: o adicional vem incluído (sem preço, sem Assinar). */
+  incluido: boolean;
   /** Há conta meu-bot entrada no app (sem ela, a oferta leva ao login). */
   logado: boolean;
   aVenda: { rotulo: string; centavos: number; slug: string | null } | null;

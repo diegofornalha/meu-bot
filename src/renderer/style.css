@@ -328,6 +328,8 @@ body.pagina-na-frente.composer-hidden .composer-toggle { display: none; }
 /* Anexos (add-on meu-bot-anexos). O clipe é só o ícone, do tamanho do Novo estreito, ao lado dele, em qualquer largura. */
 .composer .btn-attach { width: var(--h-3); padding: 0; color: var(--muted); }
 .composer .btn-attach:hover { background: var(--control-hover); color: var(--fg); }
+/* Sem o adicional ligado (página Módulos) o clipe não existe: a caixa fica como antes. */
+.composer .btn-attach[hidden] { display: none; }
 /* Os chips em cima do campo: uma linha só, que rola de lado (no Duo fechado e em 360 px não come a conversa). */
 .anexos-faixa { display: flex; gap: 6px; overflow-x: auto; padding: var(--s-2) var(--s-3) 0; scrollbar-width: thin; }
 .anexos-faixa[hidden] { display: none; }

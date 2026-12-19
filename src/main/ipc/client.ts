@@ -16,7 +16,7 @@ import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp } from "../licenca/acesso";
 import { ehPerfilClaude } from "../../shared/modelos";
 import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
-import { assertAnexos, conferirAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
+import { assertAnexos, conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector } from "../inspector/inspector";
 import { despacharExtInvoke } from "../extensao/extensao-core";
@@ -747,6 +747,7 @@ export function registerClientIpc(): void {
   // Anexos na conversa (add-on meu-bot-anexos): o estado do clipe, o seletor de arquivos e a releitura depois da compra.
   handleClient("anexos:estado", async () => estadoDosAnexos());
   handleClient("anexos:conferir", async () => conferirAnexos());
+  handleClient("anexos:assinar", async () => assinarAnexos());
   handleClient("anexos:escolher", async (event) => { const ctx = hostFromEvent(event); return escolherAnexos(ctx?.win ?? null); });
   // "Copiar ID": a sessão do Claude Code (o .jsonl na máquina); guardada, ou lida agora do backend.
   handleClient("chat:reference", async (event, payload: unknown) => {

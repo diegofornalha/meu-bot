@@ -13,8 +13,16 @@ export const ANEXOS_DIR = ".local/share/meu-bot/anexos";
 /** Lotes mais velhos que isso são apagados no envio seguinte para a mesma máquina. */
 export const ANEXOS_DIAS = 7;
 
-/** O recado do main quando a conta não tem o add-on (a janela já mostra a oferta no clipe). */
-export const ANEXOS_REQUIRED_MSG = "Anexar arquivos é o adicional \"Anexos na conversa\": assine pelo clipe, ao lado do Novo, e a mensagem segue com os arquivos.";
+/** O recado do main quando a conta não tem o add-on (a janela só mostra o clipe com ele ligado). */
+export const ANEXOS_REQUIRED_MSG = "Anexar arquivos é o adicional \"Anexos na conversa\": assine na página Módulos (lateral › Módulos) e a mensagem segue com os arquivos.";
+/** Comprado, mas desligado neste app. */
+export const ANEXOS_DESLIGADO_MSG = "Os anexos estão desligados neste app: ligue em Módulos › Anexos na conversa e envie de novo.";
+
+/**
+ * Ligado neste app: a escolha da pessoa na página Módulos; sem escolha ainda, o padrão. O padrão é desligado (quem
+ * compra liga), menos para o super admin, que já tem o adicional incluído e o recebe ligado.
+ */
+export const anexosLigados = (escolha: boolean | null, incluido: boolean): boolean => escolha ?? incluido;
 /** O modo grátis (Ollama) não lê arquivos: não tem a ferramenta Read do Claude Code. */
 export const ANEXOS_SEM_CLAUDE_MSG = "O modo grátis não lê arquivos. Troque para Conversa ou Agente (botão redondo, à esquerda da caixa) e envie de novo.";
 

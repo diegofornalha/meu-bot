@@ -89,8 +89,8 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     slug: "anexos", tipo: "app", nome: "Anexos na conversa",
     resumo: "Imagens, PDFs e qualquer arquivo na conversa com o agente, pelo clipe ou arrastando para a caixa.",
     descricao: "Anexe imagens, PDFs, textos e qualquer outro arquivo à conversa, pelo clipe ao lado do Novo ou arrastando para a caixa de escrever. O agente lê cada arquivo antes de responder, no computador onde ele roda: se for outra máquina, o app leva o arquivo até lá. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
-    inclui: ["O clipe ao lado do Novo e o arrastar para a caixa", "Até 10 arquivos de até 30 MB por mensagem", "Imagens, PDFs e textos lidos direto; outros formatos, o agente abre com as ferramentas dele"],
-    exige: "Libera no app sozinho depois do pagamento, sem nada para instalar.",
+    inclui: ["Liga e desliga na página Módulos do app", "O clipe ao lado do Novo e o arrastar para a caixa", "Até 10 arquivos de até 30 MB por mensagem", "Imagens, PDFs e textos lidos direto; outros formatos, o agente abre com as ferramentas dele"],
+    exige: "Depois do pagamento, é só ligar em Módulos › Anexos na conversa, sem nada para instalar.",
   },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",

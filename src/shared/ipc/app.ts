@@ -77,6 +77,8 @@ export interface SettingsView {
   abaFixa: AbaFixa;
   /** Módulo "Jogo da cobrinha": com todas as abas fechadas, a cobrinha ocupa a tela; desligado (o padrão), quem aparece é a página Módulos. */
   cobrinha: boolean;
+  /** Adicional "Anexos na conversa" ligado neste app; null = nunca escolhido (o padrão: ligado só para o super admin). O que vale é o `ligado` de AnexosEstado. */
+  anexos: boolean | null;
   /** Repositório de módulos (só nos apps com módulos); "" = o padrão do produto. */
   modulosRepo: string;
 }
@@ -110,6 +112,7 @@ export interface SettingsUpdate {
   notificacaoSom?: boolean;
   recursosAvancados?: boolean;
   cobrinha?: boolean;
+  anexos?: boolean;
   aceleracaoHardware?: boolean;
   abaFixa?: AbaFixa;  /** Modo de depuração: true/false grava; null volta ao padrão da variante. */
   depuracao?: boolean | null;

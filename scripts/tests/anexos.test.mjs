@@ -107,7 +107,10 @@ test("janela: juntar sem repetir, até 10, cada um até 30 MB, com o motivo de q
   assert.equal(janela.juntarAnexos([], [{ caminho: "", nome: "sem", bytes: 1 }]).lista.length, 0);
 });
 
-test("janela: tamanho no chip, quando pode enviar e o que o clipe faz", () => {
+const E = (o) => ({ liberado: false, ligado: false, incluido: false, logado: true, aVenda: null, ...o });
+const VENDA = { rotulo: "Anexos na conversa", centavos: 9700, slug: "anexos" };
+
+test("janela: tamanho no chip e quando pode enviar", () => {
   assert.equal(janela.rotuloDoTamanho(820), "820 B");
   assert.equal(janela.rotuloDoTamanho(340 * 1024), "340 KB");
   assert.equal(janela.rotuloDoTamanho(1.25 * 1024 * 1024), "1,3 MB");
@@ -115,21 +118,55 @@ test("janela: tamanho no chip, quando pode enviar e o que o clipe faz", () => {
   assert.equal(janela.podeEnviar("  ", 0), false);
   assert.equal(janela.podeEnviar("  ", 1), true);
   assert.equal(janela.podeEnviar("oi", 0), true);
-  assert.equal(janela.acaoDoClipe(null), "lendo");
-  assert.equal(janela.acaoDoClipe({ liberado: true, logado: true, aVenda: null }), "anexar");
-  assert.equal(janela.acaoDoClipe({ liberado: false, logado: true, aVenda: null }), "oferta");
 });
 
-test("janela: a oferta mostra o preço do catálogo e leva à página do adicional", () => {
-  const v = janela.ofertaDosAnexos({ liberado: false, logado: true, aVenda: { rotulo: "Anexos na conversa", centavos: 4700, slug: "anexos" } });
-  assert.equal(v.titulo, "Anexos na conversa · R$ 47/mês");
-  assert.equal(v.assinar, "Assinar por R$ 47/mês");
-  assert.equal(v.caminho, "/account/marketplace/anexos");
-  assert.match(v.texto, /R\$ 47 por mês/);
-  const sem = janela.ofertaDosAnexos({ liberado: false, logado: true, aVenda: null });
-  assert.equal(sem.assinar, "Ver no Marketplace");
-  assert.equal(sem.caminho, "/account/marketplace/anexos");
-  assert.match(janela.ofertaDosAnexos({ liberado: false, logado: false, aVenda: null }).texto, /entre na sua conta/);
+test("janela: o clipe só existe comprado e ligado; o arquivo solto vira chip, pede para ligar ou mostra a oferta", () => {
+  assert.equal(janela.clipeVisivel(null), false);
+  assert.equal(janela.clipeVisivel(E({})), false, "sem o adicional: a caixa como antes");
+  assert.equal(janela.clipeVisivel(E({ liberado: true })), false, "comprado e desligado");
+  assert.equal(janela.clipeVisivel(E({ liberado: true, ligado: true })), true);
+  assert.equal(janela.vistaDoSoltar(null), "lendo");
+  assert.equal(janela.vistaDoSoltar(E({ aVenda: VENDA })), "oferta", "arrastar deixou de ser de graça");
+  assert.equal(janela.vistaDoSoltar(E({ liberado: true })), "ligar");
+  assert.equal(janela.vistaDoSoltar(E({ liberado: true, ligado: true })), "anexar");
+  const o = janela.avisoDoSoltar(E({ aVenda: VENDA }), "oferta");
+  assert.equal(o.titulo, "Anexos na conversa · R$ 97/mês");
+  assert.match(o.texto, /R\$ 97 por mês/);
+  assert.equal(o.botao, "Abrir Módulos");
+  assert.match(janela.avisoDoSoltar(E({ liberado: true }), "ligar").texto, /Ligue em Módulos/);
+});
+
+test("Módulos: o cartão dos anexos assina sem a compra e liga e desliga com ela", () => {
+  const venda = janela.cartaoAnexos(E({ aVenda: VENDA }));
+  assert.equal(venda.selo.texto, "R$ 97/mês");
+  assert.deepEqual(venda.acoes.map((a) => [a.acao, a.rotulo]), [["assinar", "Assinar · R$ 97/mês"], ["conferir", "Já assinei: conferir"]]);
+  assert.equal(venda.caminho, "/account/marketplace/anexos");
+  assert.deepEqual(janela.cartaoAnexos(E({})).acoes.map((a) => a.acao), ["marketplace", "conferir"], "sem preço no catálogo: o Marketplace");
+  assert.deepEqual(janela.cartaoAnexos(E({ logado: false, aVenda: VENDA })).acoes.map((a) => a.acao), ["marketplace"]);
+  const desl = janela.cartaoAnexos(E({ liberado: true }));
+  assert.deepEqual([desl.selo.texto, desl.acoes.map((a) => a.acao)], ["Desligado", ["ligar"]]);
+  const lig = janela.cartaoAnexos(E({ liberado: true, ligado: true }));
+  assert.deepEqual([lig.selo.texto, lig.selo.classe, lig.acoes.map((a) => a.acao)], ["Ligado", "pill-on", ["desligar"]]);
+  assert.match(janela.cartaoAnexos(E({ liberado: true, ligado: true, incluido: true })).linha, /super admin/);
+});
+
+test("main: ligado é a escolha da pessoa; sem escolha, só o super admin nasce ligado", () => {
+  assert.equal(core.anexosLigados(null, false), false, "quem compra liga");
+  assert.equal(core.anexosLigados(null, true), true, "super admin: incluído e ligado");
+  assert.equal(core.anexosLigados(false, true), false, "o super admin pode desligar");
+  assert.equal(core.anexosLigados(true, false), true);
+  const { normalizeSettings } = require("../../dist/main/app/settings-normalize.js");
+  assert.equal(normalizeSettings({}).anexos, null);
+  assert.equal(normalizeSettings({ anexos: true }).anexos, true);
+  assert.equal(normalizeSettings({ anexos: false }).anexos, false);
+  assert.equal(normalizeSettings({ anexos: "sim" }).anexos, null);
+});
+
+test("Módulos: o bloco Adicionais aparece também no app de um produto só (o Compartilhado)", () => {
+  const pg = ler("src/renderer/modulos/modulos-page.ts");
+  assert.equal((pg.match(/if \(deps\.anexos !== null\) panel\.append\(blocoAdicionais\(deps\.anexos\)\);/g) ?? []).length, 2, "com e sem produtos de módulos, fora da condição do Já incluído");
+  assert.match(ler("src/renderer/renderer.ts"), /anexos: !caps\.chat \? null : \{/);
+  assert.doesNotMatch(ler("src/renderer/renderer.ts"), /ligarSoltarCaminho/, "o caminho escrito de graça acabou");
 });
 
 test("backend: uma regra Read por arquivo que existe, com o caminho absoluto e os padrões escapados", () => {
@@ -159,5 +196,6 @@ test("a caixa tem o clipe ao lado do Novo, com nome para leitor de tela, e a fai
   assert.ok(ordem.every((i) => i >= 0));
   assert.deepEqual(ordem, [...ordem].sort((a, b) => a - b));
   assert.match(caixa, /<button[^>]*id="btn-attach"[^>]*aria-label="[^"]+"/);
+  assert.match(caixa, /<button[^>]*id="btn-attach"[^>]*\shidden[\s>]/, "nasce escondido: só aparece com o adicional ligado");
   assert.match(ler("src/renderer/style.css"), /\.anexos-faixa \{[^}]*overflow-x: auto/);
 });

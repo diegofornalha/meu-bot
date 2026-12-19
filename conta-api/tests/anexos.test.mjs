@@ -21,8 +21,8 @@ test("a ficha do Marketplace: app próprio (não adicional de outro), com a pág
   const f = FICHAS["meu-bot-anexos"];
   assert.equal(f.slug, "anexos");
   assert.equal(f.tipo, "app");
-  const [, item] = itensDoMarketplace({ precoPro: 9700, addons: [{ nome: "meu-bot-anexos", produto: "prod_x", centavos: 4700, rotulo: "Anexos na conversa" }], extras: [] });
+  const [, item] = itensDoMarketplace({ precoPro: 9700, addons: [{ nome: "meu-bot-anexos", produto: "prod_x", centavos: 9700, rotulo: "Anexos na conversa" }], extras: [] });
   assert.equal(item.id, "meu-bot-anexos");
-  assert.equal(item.centavos, 4700);
+  assert.equal(item.centavos, 9700);
   assert.equal(item.adicionalDe, undefined, "vale em qualquer app, sem um app base");
 });

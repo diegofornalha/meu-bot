@@ -72,8 +72,8 @@ derivado nem nada a gravar na máquina, e não dependem de outro app. O checklis
   O app relê a conta e libera o recurso (licença da conta, `licencaDaConta`).
 - **Cortesia antes da venda:** está em `ADDONS_SO_CORTESIA`, então o dono pode liberá-lo por cortesia (e o super admin
   já o tem) antes de o produto existir na AbacatePay.
-- **A compra de teste** troca o passo 4 da lista abaixo por: o clipe ao lado do Novo deixa de mostrar a oferta e abre
-  o seletor de arquivos, sem reiniciar o app.
+- **A compra de teste** troca o passo 4 da lista abaixo por: o cartão "Anexos na conversa" da página Módulos passa de
+  "Assinar · R$ 97/mês" para "Ligar", sem reiniciar o app; ligado, o clipe aparece ao lado do Novo.
 
 ## A compra de teste
 

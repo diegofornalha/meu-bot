@@ -182,6 +182,7 @@ const clientApi: MeuBotClientApi = {
   anexosEstado: () => ipcRenderer.invoke("anexos:estado", {}),
   anexosConferir: () => ipcRenderer.invoke("anexos:conferir", {}),
   anexosEscolher: () => ipcRenderer.invoke("anexos:escolher", {}),
+  anexosAssinar: () => ipcRenderer.invoke("anexos:assinar", {}),
   cancel: (conversationId: string) => ipcRenderer.invoke("chat:cancel", { conversationId }),
   newConversation: (): Promise<ConversationRef> => ipcRenderer.invoke("chat:new", {}),
   closeConversation: (conversationId: string) => ipcRenderer.invoke("chat:close", { conversationId }),

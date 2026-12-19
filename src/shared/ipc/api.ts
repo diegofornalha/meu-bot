@@ -316,11 +316,13 @@ export interface MeuBotSharedApi {
 export interface MeuBotClientApi {
   /** `anexos`: caminhos deste computador (add-on meu-bot-anexos); com eles o texto pode ir vazio. */
   send(conversationId: string, text: string, anexos?: readonly string[]): Promise<void>;
-  /** O clipe da barra de escrever: liberado, ou a oferta do add-on de anexos. */
+  /** O adicional de anexos: liberado e ligado (cartão em Módulos, clipe e arrastar), ou a oferta. */
   anexosEstado(): Promise<AnexosEstado>;
   /** Relê a conta (depois da compra no Marketplace) e devolve o estado do clipe. */
   anexosConferir(): Promise<AnexosEstado>;
   /** O seletor de arquivos do sistema; lista vazia = cancelou. */
+  /** "Assinar" do cartão em Módulos: o checkout do adicional de anexos no navegador. */
+  anexosAssinar(): Promise<ModuloAssinarResultado>;
   anexosEscolher(): Promise<AnexoEscolhido[]>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;

@@ -1361,9 +1361,9 @@ herdam a casca e ganham os cartões nas PRs seguintes (interruptores; Espaço, S
 - **Testes**: `sua-conta-view.test.mjs` (campos, selo, aparelho, frases) e `config-nav.test.mjs` (lista ou assunto ao
   abrir, e as regras de CSS que alternam os dois).
 
-## Anexos na conversa: o clipe e o arrastar (19 dez 2026)
+## Anexos na conversa: o clipe, o arrastar e o cartão em Módulos (19 dez 2026)
 
-Adicional pago à parte (`meu-bot-anexos`, R$ 47/mês, decisão do dono), no molde do "Modelo mais avançado": não traz
+Adicional pago à parte (`meu-bot-anexos`, R$ 97/mês, decisão do dono), no molde do "Modelo mais avançado": não traz
 módulos nem app, vale pela **licença da conta** em qualquer app com conversa (o meu-bot-compartilhado incluído) e não
 tem o passo "Liberar na máquina".
 
@@ -1380,15 +1380,23 @@ tem o passo "Liberar na máquina".
   passa igual, no Conversa o Claude Code pede permissão e responde que não conseguiu ler.
 - **Limites:** até 10 arquivos por mensagem, até 30 MB cada (`src/shared/anexos.ts`). Pasta não entra como anexo. O
   modo grátis (Ollama) recusa anexo, porque não tem a ferramenta Read.
-- **Três camadas:** a janela (o clipe abre a oferta sem o adicional), o main (`assertAnexos` no `chat:send`, pela
-  licença da conta) e o checkout do site. A recusa do main é erro do invoke, não `chat:error`: a janela tira a bolha e
+- **Ligar em Módulos:** a página Módulos tem o bloco "Adicionais" com o cartão "Anexos na conversa"
+  (`cartaoAnexos`, `src/renderer/lib/anexos-core.ts`), em todo app com conversa, também no de um produto só (o
+  Compartilhado, que não mostra o "Já incluído"). Sem a compra: "Assinar · R$ 97/mês" (o checkout no navegador, canal
+  `anexos:assinar` → `assinarProduto`) e "Já assinei: conferir", com a espera de 5 s por 10 min da própria página.
+  Comprado: Ligar/Desligar, gravado no setting `anexos` do app (null = nunca escolheu). O padrão é desligado, menos
+  para o super admin: a licença dele já traz o adicional (`ADDONS_SO_CORTESIA`) e, sem escolha, nasce ligado
+  (`anexosLigados`, `src/main/conversa/anexos-core.ts`, pelo `semPrazo` da conta).
+- **O clipe só existe comprado e ligado** (`clipeVisivel`); fora disso a caixa fica como antes.
+- **Três camadas:** a janela (sem clipe e sem arrastar sem o adicional ligado), o main (`assertAnexos` no `chat:send`,
+  pela licença da conta e pelo setting) e o checkout do site. A recusa do main é erro do invoke, não `chat:error`: a janela tira a bolha e
   devolve o texto e os chips para a caixa.
-- **Compra:** o clipe sem o adicional mostra o cartão "Anexos na conversa · R$ 47/mês"; "Assinar" abre a página
-  `/account/marketplace/anexos` no navegador (`contaAbrirConsole`) e a janela relê a conta a cada 15 s por 10 min, na
-  volta do foco e em `conta:changed` (canais `anexos:estado`, `anexos:conferir`, `anexos:escolher`). Os canais
-  `modulos:*` não servem: exigem app com módulos.
-- **Arrastar sem o adicional** segue escrevendo o caminho no texto (`lib/soltar-caminho.ts`); com ele, o arrastar vira
-  chip (`conversa/anexos.ts`) e a caixa fica com a borda tracejada enquanto o arquivo passa.
+- **Canais:** `anexos:estado`, `anexos:conferir`, `anexos:assinar` e `anexos:escolher`. Os canais `modulos:*` não
+  servem: exigem app com módulos.
+- **Arrastar é do adicional** (decisão do dono, 19 dez 2026): o "arrastar escreve o caminho" da #549
+  (`lib/soltar-caminho.ts`) saiu. Ligado, o arquivo solto vira chip e a caixa fica com a borda tracejada enquanto ele
+  passa; sem o adicional, aparece na conversa o aviso com o preço e "Abrir Módulos"; comprado e desligado, o aviso
+  pede para ligar (`vistaDoSoltar`, `avisoDoSoltar`).
 - **No site:** `meu-bot-anexos` está em `ADDONS_SO_CORTESIA` (dá para liberar por cortesia antes de estar à venda) e
   em `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`): o pagamento não abre o pedido "Liberar na máquina".
 - **Fora por enquanto:** anexo pela entrada rápida e pelo MCP `conversa_enviar` (só texto), e o meu-bot-video, que é

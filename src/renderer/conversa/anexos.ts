@@ -1,13 +1,14 @@
 /**
  * Anexos na conversa (add-on meu-bot-anexos), a parte da janela: o clipe ao lado do Novo, os chips em cima do campo
- * (um conjunto por aba, como o rascunho), o arrastar de arquivos para a caixa e o cartão da oferta. A regra pura está
- * em lib/anexos-core.ts; quem leva o arquivo à máquina e confere o adicional de novo é o main (conversa/anexos.ts).
+ * (um conjunto por aba, como o rascunho), o arrastar de arquivos para a caixa e o estado do adicional que o cartão da
+ * página Módulos mostra (modulos-page.ts, bloco Adicionais). A regra pura está em lib/anexos-core.ts; quem leva o
+ * arquivo à máquina e confere o adicional de novo é o main (conversa/anexos.ts).
  *
- * Sem o adicional, o clipe abre a oferta na conversa e o arrastar continua escrevendo o caminho no texto, como antes
- * (lib/soltar-caminho.ts). Comprou no Marketplace, a conta relida libera o clipe sem reiniciar o app.
+ * O clipe só aparece com o adicional comprado e ligado em Módulos. Arquivo solto na caixa sem ele não escreve mais o
+ * caminho no texto: aparece um aviso na conversa que leva à página Módulos (assinar, ou ligar).
  */
-import type { AnexoEscolhido, AnexosEstado } from "../../shared/ipc";
-import { acaoDoClipe, juntarAnexos, ofertaDosAnexos, rotuloDoTamanho, tituloDoClipe } from "../lib/anexos-core.js";
+import type { AnexoEscolhido, AnexosEstado, ModuloAssinarResultado } from "../../shared/ipc";
+import { avisoDoSoltar, clipeVisivel, juntarAnexos, rotuloDoTamanho, vistaDoSoltar } from "../lib/anexos-core.js";
 import { byId as $, el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
@@ -28,19 +29,28 @@ export function devolverAnexos(id: string, anexos: readonly AnexoEscolhido[]): v
   porAba.set(id, juntarAnexos(anexos, anexosDaAba(id)).lista);
   pintarAnexos();
 }
-/** Com o adicional, arrastar arquivos para a caixa vira anexo; sem ele, o caminho vai no texto (soltar-caminho.ts). */
-export const anexosAssumemOArrastar = (): boolean => estado?.liberado === true;
+/** O estado lido por último (null = ainda não chegou): o cartão da página Módulos desenha a partir dele. */
+export const estadoDosAnexos = (): AnexosEstado | null => estado;
+const ouvintes: (() => void)[] = [];
+/** A página Módulos repinta o cartão quando o estado muda (compra conferida, ligar, troca de conta). */
+export function aoMudarAnexos(fn: () => void): void { ouvintes.push(fn); }
+let abrirModulos: (() => void) | null = null;
+/** O botão "Abrir Módulos" do aviso de arrastar; o renderer.ts liga quando monta a página. */
+export function aoAbrirModulos(fn: () => void): void { abrirModulos = fn; }
 
-/** Repinta os chips da aba da frente e o title do clipe: na troca de aba, ao anexar e ao tirar. */
+/** Repinta os chips da aba da frente e o clipe: na troca de aba, ao anexar e ao tirar, e quando o adicional muda. */
 export function pintarAnexos(): void {
   const f = document.getElementById("anexos-faixa");
   if (f === null) return;
+  const pode = clipeVisivel(estado);
+  // Desligou (ou a assinatura acabou): os chips que esperavam saem, como o clipe.
+  if (!pode && estado !== null) porAba.clear();
   const id = ctx.activeId;
-  const lista = id === null ? [] : anexosDaAba(id);
+  const lista = id === null || !pode ? [] : anexosDaAba(id);
   f.replaceChildren(...lista.map((a) => chip(a, id!)));
   f.hidden = lista.length === 0;
   const b = document.getElementById("btn-attach");
-  if (b !== null) { const t = tituloDoClipe(estado); b.title = t; b.setAttribute("aria-label", t); }
+  if (b !== null) b.hidden = !pode;
 }
 
 function chip(a: AnexoEscolhido, id: string): HTMLElement {
@@ -82,94 +92,79 @@ function anexar(novos: readonly AnexoEscolhido[]): void {
   ctx.inputEl.focus();
 }
 
-async function lerEstado(): Promise<AnexosEstado | null> {
-  try { estado = await window.meuBot.anexosEstado(); } catch { /* sem resposta: o clipe tenta de novo no clique */ }
+function mudou(e: AnexosEstado): void {
+  estado = e;
   pintarAnexos();
+  for (const fn of ouvintes) fn();
+}
+
+/** Lê o estado de novo (sem reler a conta na API). */
+export async function relerAnexos(): Promise<AnexosEstado | null> {
+  try { mudou(await window.meuBot.anexosEstado()); } catch { /* sem resposta: fica o último */ }
   return estado;
+}
+/** "Já assinei: conferir" e a espera do pagamento: relê a conta na API. */
+export async function conferirAnexos(): Promise<AnexosEstado> {
+  const e = await window.meuBot.anexosConferir();
+  mudou(e);
+  return e;
+}
+export const assinarAnexos = (): Promise<ModuloAssinarResultado> => window.meuBot.anexosAssinar();
+/** Ligar ou desligar neste app (setting `anexos`); as outras janelas ficam sabendo por settings:changed. */
+export async function mudarAnexos(ligar: boolean): Promise<void> {
+  await window.meuBot.setSettings({ anexos: ligar });
+  await relerAnexos();
 }
 
 async function aoClicarNoClipe(): Promise<void> {
-  const e = estado ?? await lerEstado();
-  const acao = acaoDoClipe(e);
-  if (acao === "lendo") { const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, "Não consegui saber agora se a sua conta tem os anexos. Tente de novo em instantes.", "warn"); return; }
-  if (acao === "oferta") { mostrarOferta(e!); return; }
+  if (!clipeVisivel(estado)) return;
   try { anexar(await window.meuBot.anexosEscolher()); }
   catch (err) { const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, ipcErrorText(err), "warn"); }
 }
 
-/** O cartão da oferta fica um por aba: clicar de novo no clipe leva até ele em vez de empilhar outro. */
-const cartoes = new Map<string, HTMLElement>();
-let espera: number | null = null;
-
-function mostrarOferta(e: AnexosEstado): void {
+/** O aviso de arrastar fica um por aba: soltar de novo leva até ele em vez de empilhar outro. */
+const avisos = new Map<string, HTMLElement>();
+function avisarSoltar(e: AnexosEstado, v: "ligar" | "oferta"): void {
   const tab = ctx.active();
-  if (tab === null) { void window.meuBot.contaAbrirConsole(ofertaDosAnexos(e).caminho).catch(() => undefined); return; }
-  const antigo = cartoes.get(tab.id);
-  if (antigo !== undefined && antigo.isConnected) { antigo.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
-  const v = ofertaDosAnexos(e);
+  if (tab === null) { abrirModulos?.(); return; }
+  const antigo = avisos.get(tab.id);
+  if (antigo !== undefined && antigo.isConnected) { antigo.remove(); }
+  const a = avisoDoSoltar(e, v);
   const box = el("div", "notice notice-oferta-anexos");
-  const texto = el("p", "", v.texto);
-  const resultado = el("p", "hint"); resultado.setAttribute("role", "status");
-  const assinar = el("button", "btn btn-primary btn-small", v.assinar); assinar.type = "button";
-  assinar.addEventListener("click", () => {
-    void window.meuBot.contaAbrirConsole(v.caminho)
-      .then(() => { resultado.textContent = "O Marketplace abriu no navegador. Assim que o pagamento for confirmado, o clipe libera aqui."; esperarCompra(); })
-      .catch((err: unknown) => { resultado.textContent = `Não consegui abrir o Marketplace: ${ipcErrorText(err)}`; });
-  });
-  const conferir = el("button", "btn btn-ghost btn-small", "Já assinei: conferir"); conferir.type = "button";
-  conferir.addEventListener("click", () => {
-    conferir.disabled = true; resultado.textContent = "Conferindo a sua conta…";
-    void conferirCompra().then((ok) => { resultado.textContent = ok ? "" : "A assinatura ainda não chegou à sua conta. Se você acabou de pagar, espere um minuto e confira de novo."; })
-      .finally(() => { conferir.disabled = false; });
-  });
-  const acoes = el("div", "notice-actions"); acoes.append(assinar, conferir);
-  box.append(el("strong", "", v.titulo), texto, acoes, resultado);
+  const acoes = el("div", "notice-actions");
+  if (abrirModulos !== null) {
+    const b = el("button", "btn btn-primary btn-small", a.botao); b.type = "button";
+    const abrir = abrirModulos;
+    b.addEventListener("click", () => abrir());
+    acoes.append(b);
+  }
+  box.append(el("strong", "", a.titulo), el("p", "", a.texto), acoes);
   tab.messagesEl.appendChild(box);
-  cartoes.set(tab.id, box);
+  avisos.set(tab.id, box);
   ctx.scrollToBottom(tab, false);
 }
 
-/** Relê a conta; liberou, os cartões abertos viram o aviso de pronto. */
-async function conferirCompra(): Promise<boolean> {
-  try { estado = await window.meuBot.anexosConferir(); } catch { return false; }
-  pintarAnexos();
-  if (estado.liberado) liberou();
-  return estado.liberado;
-}
-
-function liberou(): void {
-  if (espera !== null) { clearInterval(espera); espera = null; }
-  for (const box of cartoes.values()) {
-    if (!box.isConnected) continue;
-    box.replaceChildren(el("strong", "", "Anexos liberados"), el("p", "", "Toque no clipe, ao lado do Novo, ou arraste arquivos para a caixa."));
-  }
-  cartoes.clear();
-}
-
-/** Depois do "Assinar": confere a conta a cada 15 s por 10 min (e a cada volta do foco à janela, em `ligarAnexos`). */
-function esperarCompra(): void {
-  if (espera !== null) return;
-  let vezes = 0;
-  espera = window.setInterval(() => {
-    if (++vezes > 40 || estado?.liberado === true) { if (espera !== null) clearInterval(espera); espera = null; return; }
-    void conferirCompra();
-  }, 15_000);
-}
-
-/** Arrastar arquivos para a caixa, com o adicional: realce enquanto passa e um chip por arquivo ao soltar. */
+/**
+ * Arrastar arquivos para a caixa: o arrastar é sempre dos anexos (nada de caminho escrito no texto, nem o Chromium
+ * abrindo o arquivo na janela). Ligado: realce enquanto passa e um chip por arquivo; senão, o aviso que leva a Módulos.
+ */
 function ligarArrastar(caixa: HTMLElement): void {
-  const trazArquivos = (ev: DragEvent): boolean => anexosAssumemOArrastar() && ev.dataTransfer?.types.includes("Files") === true;
+  const trazArquivos = (ev: DragEvent): boolean => ev.dataTransfer?.types.includes("Files") === true;
   caixa.addEventListener("dragover", (ev) => {
     if (!trazArquivos(ev) || ev.dataTransfer === null) return;
     ev.preventDefault();
-    ev.dataTransfer.dropEffect = "copy";
-    caixa.classList.add("soltando");
+    const pode = clipeVisivel(estado);
+    ev.dataTransfer.dropEffect = pode ? "copy" : "none";
+    caixa.classList.toggle("soltando", pode);
   });
   caixa.addEventListener("dragleave", (ev) => { if (!(ev.relatedTarget instanceof Node) || !caixa.contains(ev.relatedTarget)) caixa.classList.remove("soltando"); });
   caixa.addEventListener("drop", (ev) => {
     caixa.classList.remove("soltando");
     if (!trazArquivos(ev) || ev.dataTransfer === null) return;
     ev.preventDefault();
+    const v = vistaDoSoltar(estado);
+    if (v === "lendo") { void relerAnexos(); const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, "Não consegui saber agora se a sua conta tem os anexos. Tente de novo em instantes.", "warn"); return; }
+    if (v !== "anexar") { avisarSoltar(estado!, v); return; }
     const itens = Array.from(ev.dataTransfer.items);
     const pastas = itens.filter((i) => i.kind === "file" && i.webkitGetAsEntry()?.isDirectory === true).length;
     const arquivos = itens.filter((i) => i.kind === "file" && i.webkitGetAsEntry()?.isDirectory !== true).map((i) => i.getAsFile()).filter((f): f is File => f !== null);
@@ -184,10 +179,8 @@ export function ligarAnexos(): void {
   clipe().addEventListener("click", () => { void aoClicarNoClipe(); });
   const caixa = document.querySelector<HTMLElement>(".composer-caixa");
   if (caixa !== null) ligarArrastar(caixa);
-  // A conta ou a licença mudou (login, troca de conta, compra conferida por outra tela): o clipe relê.
-  window.meuBot.on("conta:changed", () => { void lerEstado().then((e) => { if (e?.liberado === true) liberou(); }); });
-  window.meuBot.on("license:changed", () => { void lerEstado(); });
-  // Voltou do navegador depois de pagar: confere a conta, se há uma oferta esperando.
-  window.addEventListener("focus", () => { if (espera !== null) void conferirCompra(); });
-  void lerEstado();
+  // A conta ou a licença mudou (login, troca de conta, compra conferida): o clipe e o cartão releem.
+  window.meuBot.on("conta:changed", () => { void relerAnexos(); });
+  window.meuBot.on("license:changed", () => { void relerAnexos(); });
+  void relerAnexos();
 }

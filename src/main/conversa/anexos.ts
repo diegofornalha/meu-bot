@@ -17,25 +17,35 @@ import { log } from "../maquina/tunnel";
 import { atualizarConta, contaView } from "../conta/conta";
 import { acessoAddonNaLicenca } from "../licenca/licenca";
 import { licencaDaConta } from "../licenca/licenca-maquina";
-import { ofertaDoProduto } from "../modulos/modulos-assinar";
+import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
+import { getAnexosEscolha } from "../app/settings";
 import { runSsh, scpPara } from "../whatsapp/whatsapp";
-import { ADDON_ANEXOS, ANEXO_MAX_BYTES, ANEXOS_MAX, ANEXOS_REQUIRED_MSG, homeDoLote, nomeDoCaminho, nomeNaMaquina, nomesSemRepetir, pastaDoLote, scriptDoLote, type AnexoGuardado } from "./anexos-core";
+import type { ModuloAssinarResultado } from "../../shared/ipc";
+import { ADDON_ANEXOS, ANEXO_MAX_BYTES, ANEXOS_DESLIGADO_MSG, ANEXOS_MAX, ANEXOS_REQUIRED_MSG, anexosLigados, homeDoLote, nomeDoCaminho, nomeNaMaquina, nomesSemRepetir, pastaDoLote, scriptDoLote, type AnexoGuardado } from "./anexos-core";
 
 /** A conta tem o add-on em dia (a cópia da licença que o app tem; `atualizarConta` a relê). */
 export const anexosLiberados = (): boolean => acessoAddonNaLicenca(licencaDaConta(), ADDON_ANEXOS) === "ok";
 
-/** Segunda camada (a janela já mostra a oferta no clipe): sem o add-on, a mensagem com anexos não sai. */
+/** Conta de super admin (o Pro sem prazo): o adicional vem incluído e, sem escolha da pessoa, ligado. */
+const incluido = (): boolean => contaView().conta?.licenca.semPrazo === true;
+const ligados = (): boolean => anexosLigados(getAnexosEscolha(), incluido());
+
+/** Segunda camada (a janela só mostra o clipe com o adicional ligado): sem ele, a mensagem com anexos não sai. */
 export function assertAnexos(): void {
   if (!anexosLiberados()) throw new Error(ANEXOS_REQUIRED_MSG);
+  if (!ligados()) throw new Error(ANEXOS_DESLIGADO_MSG);
 }
 
-/** O que o clipe mostra: liberado, ou a oferta do catálogo (preço e página do Marketplace). */
+/** O cartão da página Módulos e a caixa de escrever: liberado e ligado, ou a oferta do catálogo (preço e página do Marketplace). */
 export async function estadoDosAnexos(): Promise<AnexosEstado> {
   const logado = contaView().conta !== null;
-  if (anexosLiberados()) return { liberado: true, logado, aVenda: null };
+  if (anexosLiberados()) return { liberado: true, ligado: ligados(), incluido: incluido(), logado, aVenda: null };
   const o = await ofertaDoProduto(LOCAL_HOST, ADDON_ANEXOS).catch(() => null);
-  return { liberado: false, logado, aVenda: o?.aVenda ?? null };
+  return { liberado: false, ligado: false, incluido: false, logado, aVenda: o?.aVenda ?? null };
 }
+
+/** "Assinar" do cartão: o checkout do adicional no navegador, o mesmo caminho do "Assinar" dos módulos. */
+export const assinarAnexos = (): Promise<ModuloAssinarResultado> => assinarProduto(ADDON_ANEXOS);
 
 /** "Já assinei, conferir" (e a volta do foco à janela): relê a conta na API e diz o estado de novo. */
 export async function conferirAnexos(): Promise<AnexosEstado> {
