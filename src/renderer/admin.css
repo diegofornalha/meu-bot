@@ -99,16 +99,12 @@ body.duo-fechado .auditoria-registro td:nth-child(1), body.duo-fechado .auditori
 body.duo-fechado .auditoria-registro td:nth-child(2)::before { content: " · "; }
 body.duo-fechado .auditoria-registro td.auditoria-normal { display: none; }
 body.duo-fechado .auditoria-registro td:nth-child(5)::before { content: "na máquina: "; }
-/* Aba Usuários: a tabela rola de lado dentro do cartão; o comando ssh e os botões não quebram no meio. */
+/* Tabela que rola de lado dentro do cartão (Claude Code Global e Link Público, até ganharem a caixa da tabela nova). */
 .usuarios-rolo { overflow-x: auto; max-width: 100%; }
 .usuarios-rolo td, .usuarios-rolo th { white-space: nowrap; }
+/* Aba Usuários: o comando ssh se copia inteiro com um clique. As chaves de "Quem entra" quebram juntas com os botões. */
 .usuarios-ssh { user-select: all; font-size: 11px; }
-.usuarios-acoes .btn { display: block; width: 100%; margin-bottom: 4px; }
-/* Cartão "Quem entra": uma conta por linha, que quebra em janela estreita (iPhone Duo fechado, 360 px); sem tabela. */
-.acessos-conta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint); }
-.acessos-conta > strong { min-width: 110px; overflow-wrap: anywhere; }
 .acessos-chave { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: 100%; }
-.acessos-chave .contas-selo { overflow-wrap: anywhere; }
 /* Janela Produtos (produtos.html): cabeçalho fixo e a lista rolando abaixo, sem o limite da antiga caixa do seletor. */
 body.produtos-janela { display: flex; flex-direction: column; height: 100%; }
 /* -webkit-app-region: no-drag: o body do picker.css é área de arrastar a janela, e o Electron não entrega a rodinha do
@@ -135,14 +131,6 @@ body.contas-janela .produtos-box { padding-top: 10px; }
 .pr-abas { margin: 10px 0 6px; }
 /* meu-bot-admin-mac: a senha da conta nova, mostrada uma vez (fonte fixa para não confundir l/1, O/0). */
 .mac-senha { flex: 1; min-width: 240px; font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); letter-spacing: .5px; }
-/* Criar usuário: o "box-" fixo grudado no campo do nome. */
-.usuarios-nome { display: inline-flex; align-items: center; }
-.usuarios-prefixo { padding: 4px 2px 4px 8px; font: 12px var(--mono, monospace); color: var(--muted); border: 1px solid var(--line); border-right: none; border-radius: 6px 0 0 6px; background: var(--bg); }
-.usuarios-nome input { border-top-left-radius: 0; border-bottom-left-radius: 0; }
-
-.usuarios-pressao { font-weight: 600; }
-/* Conta suspensa (expirada na máquina): selo ao lado do nome; o app não entra nela. */
-.usuarios-suspensa { display: inline-block; font-size: 11px; font-weight: 600; line-height: 16px; padding: 0 6px; border: 1px solid currentColor; border-radius: 999px; color: var(--warn); white-space: nowrap; }
 /* Seletor do admin: as boxes suspensas, que ficam fora da lista. */
 .suspensas-nota { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .usuarios-pressao-dica { font-weight: 400; max-width: 22em; margin: 2px 0 4px; white-space: normal; }
@@ -181,3 +169,130 @@ body.contas-janela .produtos-box { padding-top: 10px; }
 .uso-detalhe { margin: 0 0 8px; }
 .uso-detalhe td { padding: 3px 6px; }
 .uso-legenda { margin-top: 12px; }
+
+/* ---------- peças do desenho das páginas do admin (admin/pecas.ts, 19 dez 2026) ----------
+   Página, cartão, campo, faixa de aviso, selo, bloco de número e tabela. Só tokens do tokens.css. Desenhadas primeiro
+   para o iPhone Duo fechado (uma coluna, até 760 px, `body.duo-fechado`); a janela larga herda. */
+.adm-pagina { gap: var(--s-4); padding: var(--s-5); }
+body.duo-fechado .adm-pagina { gap: var(--s-3); padding: var(--s-4) var(--s-3); }
+.adm-pagina .hint { max-width: none; line-height: 1.45; }
+.adm-cabecalho .tut-body p { color: var(--fg-2); line-height: 1.45; }
+.adm-pagina .mono { font-family: var(--mono); }
+
+.adm-cartao { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); }
+body.duo-fechado .adm-cartao { padding: 14px; }
+.adm-cartao-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.adm-cartao-topo > strong { flex: 1 1 auto; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
+
+/* Botões e campos dentro da página: o raio dos controles e a altura em escala. */
+.adm-pagina .btn { border-radius: var(--r-ctl); }
+.adm-pagina .btn-primary { font-weight: 600; }
+.adm-btn-icone { display: inline-flex; align-items: center; gap: 6px; }
+.adm-btn-icone .icone { flex: none; }
+.adm-btn-so-icone { display: inline-flex; align-items: center; margin-left: 4px; padding: 3px; vertical-align: -3px; color: var(--muted); background: none; border: 0; border-radius: var(--r-1); cursor: pointer; }
+.adm-btn-so-icone:hover:not(:disabled) { color: var(--fg); background: var(--tint); }
+.adm-btn-so-icone:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.adm-btn-so-icone:disabled { opacity: .5; cursor: default; }
+.adm-pagina input:not([type="checkbox"]):not([type="radio"]), .adm-pagina select { box-sizing: border-box; height: var(--h-1); max-width: 100%; padding: 0 10px; font: inherit; font-size: var(--t-2); color: var(--fg); background: var(--control); border: 1px solid var(--line); border-radius: var(--r-2); }
+.adm-pagina input:focus-visible, .adm-pagina select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.adm-pagina input:disabled, .adm-pagina select:disabled { opacity: .55; }
+.adm-pagina input.adm-campo-num { width: 76px; }
+.adm-pagina input.adm-campo-medio { width: 140px; }
+/* Formulário de uma linha (Criar usuário): controles de 36 px; em janela estreita o nome e a seleção dividem a largura. */
+.adm-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.adm-form input:not([type="checkbox"]):not([type="radio"]), .adm-form select, .adm-form .btn { height: var(--h-3); border-radius: var(--r-ctl); }
+.adm-form .btn { padding: 0 var(--s-4); }
+.adm-form input.adm-campo-curto { width: 110px; }
+.adm-form select { flex: 0 1 auto; }
+/* Campo com prefixo fixo ("box-") dentro da mesma moldura. */
+.adm-campo-prefixo { display: inline-flex; align-items: center; flex: 0 1 190px; min-width: 130px; box-sizing: border-box; height: var(--h-3); padding-left: 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--control); }
+.adm-campo-prefixo > span { flex: none; font: var(--t-2) var(--mono); color: var(--muted); }
+.adm-campo-prefixo > input:not([type="checkbox"]):not([type="radio"]) { flex: 1; min-width: 0; width: 100%; height: 100%; padding: 0 10px 0 4px; border: 0; background: transparent; outline: none; }
+.adm-campo-prefixo:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+body.duo-fechado .adm-campo-prefixo, body.duo-fechado .adm-form select { flex: 1 1 150px; }
+/* Botões lado a lado, e o botão com a frase que o explica. */
+.adm-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.adm-acao-com-texto { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; }
+.adm-acao-com-texto > .btn { flex: none; }
+.adm-acao-com-texto > .hint { flex: 1 1 220px; min-width: 0; }
+
+/* Faixa de aviso: aviso (âmbar), erro (vermelho), ok (verde). */
+.adm-aviso { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) var(--s-4); font-size: var(--t-2); line-height: 1.45; color: var(--fg); background: var(--warn-suave); border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); border-radius: var(--r-3); }
+.adm-aviso > .icone { flex: none; margin-top: 1px; color: var(--warn); }
+.adm-aviso > span { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.adm-aviso.erro { background: var(--bad-suave); border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+.adm-aviso.erro > .icone { color: var(--bad); }
+.adm-aviso.ok { background: var(--ok-suave); border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
+.adm-aviso.ok > .icone { color: var(--ok); }
+body.duo-fechado .adm-aviso { padding: 10px var(--s-3); gap: var(--s-2); }
+
+/* Selo (pílula) e estado com ponto. */
+.adm-selo { display: inline-flex; align-items: center; max-width: 100%; box-sizing: border-box; padding: 0 8px; font-size: 11px; font-weight: 500; line-height: 18px; white-space: nowrap; color: var(--muted); background: var(--tint-fraco); border: 1px solid var(--line); border-radius: var(--r-pill); }
+.adm-selo.quebra { white-space: normal; overflow-wrap: anywhere; border-radius: var(--r-3); }
+.adm-selo.ok { color: var(--ok); background: var(--ok-suave); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.adm-selo.aviso { color: var(--warn); background: var(--warn-suave); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.adm-selo.erro { color: var(--bad); background: var(--bad-suave); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.adm-estado { display: inline-flex; align-items: center; gap: 6px; }
+.adm-estado::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.adm-estado.ok::before { background: var(--ok); }
+.adm-estado.aviso::before { background: var(--warn); }
+.adm-estado.erro::before { background: var(--bad); }
+
+/* Blocos de número: quatro por linha na janela larga, dois no Duo fechado. */
+.adm-blocos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--s-2); }
+body.duo-fechado .adm-blocos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.adm-bloco { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: var(--s-3) 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-3); }
+body.duo-fechado .adm-bloco { padding: 10px var(--s-3); }
+.adm-bloco-rotulo { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.adm-bloco-valor { font-size: var(--t-5); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.adm-bloco-valor small { margin-left: 5px; font-size: var(--t-2); font-weight: 400; color: var(--fg-2); }
+.adm-bloco-barra { height: 4px; margin: 2px 0; overflow: hidden; background: var(--tint); border-radius: 2px; }
+.adm-bloco-barra > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.adm-bloco-barra.warn > span { background: var(--warn); }
+.adm-bloco-barra.bad > span { background: var(--bad); }
+.adm-bloco-detalhe { margin: 0; font-size: var(--t-1); line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.adm-bloco.aviso { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.adm-bloco.aviso .adm-bloco-detalhe.alerta { color: var(--warn); }
+.adm-bloco.erro { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.adm-bloco.erro .adm-bloco-detalhe.alerta { color: var(--bad); }
+
+/* Nota de uma linha com o assunto em negrito. */
+.adm-nota { margin: 0; font-size: var(--t-1); line-height: 1.45; color: var(--fg-2); }
+.adm-nota strong { color: var(--fg); }
+.adm-nota code { font: 11px var(--mono); }
+.adm-notas { display: flex; flex-direction: column; gap: 6px; }
+.adm-notas:empty { display: none; }
+
+/* Lista de linhas (Quem entra): o nome numa coluna fixa, o resto quebra. No Duo fechado o nome ocupa a linha. */
+.adm-linhas { display: flex; flex-direction: column; }
+.adm-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-2); padding: 10px 0; border-top: 1px solid var(--line); }
+.adm-linha:last-child { padding-bottom: 0; }
+.adm-linha-nome { flex: none; width: 132px; font: 600 var(--t-2) var(--mono); overflow-wrap: anywhere; }
+body.duo-fechado .adm-linha-nome { width: 100%; }
+
+/* Tabela dentro de uma caixa: cabeçalho em caixa alta, linhas com respiro; larga demais, rola de lado dentro da caixa. */
+.adm-tabela-caixa { max-width: 100%; overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-3); }
+.adm-tabela { width: 100%; border-collapse: collapse; font-size: var(--t-2); }
+.adm-tabela th { padding: 10px var(--s-3); text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--muted); border-bottom: 1px solid var(--line); }
+.adm-tabela td { padding: var(--s-2) var(--s-3); vertical-align: middle; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.adm-tabela tr:last-child td { border-bottom: 0; }
+.adm-tabela td.adm-quebra { white-space: normal; overflow-wrap: anywhere; }
+.adm-tabela .usuarios-pressao-dica { white-space: normal; }
+.adm-acoes-celula .btn { margin-right: 4px; }
+/* Duo fechado: a tabela marcada `em-cartoes` vira um cartão por linha; cada célula diz o nome da sua coluna. */
+body.duo-fechado .adm-tabela-caixa:has(> .em-cartoes) { overflow: visible; background: none; border: 0; border-radius: 0; }
+body.duo-fechado .adm-tabela.em-cartoes, body.duo-fechado .adm-tabela.em-cartoes tbody { display: flex; flex-direction: column; gap: var(--s-2); }
+body.duo-fechado .adm-tabela.em-cartoes tr:has(> th) { display: none; }
+body.duo-fechado .adm-tabela.em-cartoes tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px var(--s-3); padding: var(--s-3); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-3); }
+body.duo-fechado .adm-tabela.em-cartoes td { min-width: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; border: 0; }
+body.duo-fechado .adm-tabela.em-cartoes td:empty { display: none; }
+body.duo-fechado .adm-tabela.em-cartoes td.larga { grid-column: 1 / -1; }
+body.duo-fechado .adm-tabela.em-cartoes td[data-rotulo]::before { content: attr(data-rotulo); display: block; margin-bottom: 3px; font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+body.duo-fechado .adm-tabela.em-cartoes td.adm-nome { font-size: var(--t-3); }
+body.duo-fechado .adm-tabela.em-cartoes td.adm-nome::before { display: none; }
+body.duo-fechado .adm-tabela.em-cartoes td.adm-acoes-celula:not(:empty) { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+body.duo-fechado .adm-tabela.em-cartoes td.adm-campo-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+body.duo-fechado .adm-tabela.em-cartoes td.adm-campo-celula::before { flex: 0 0 100%; margin-bottom: 0; }
+body.duo-fechado .adm-tabela.em-cartoes input.adm-campo-num { width: 74px; }
+body.duo-fechado .adm-tabela.em-cartoes td.adm-acoes-celula .btn { margin: 0; }
+body.duo-fechado .adm-tabela.em-cartoes .usuarios-ssh { white-space: normal; overflow-wrap: anywhere; }

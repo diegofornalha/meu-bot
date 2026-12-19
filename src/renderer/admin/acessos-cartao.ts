@@ -9,6 +9,7 @@ import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { rotulosDeAcesso, type RotuloDeAcesso } from "../lib/admin-view.js";
+import { botaoAtualizar, cartao as cartaoDe, faixaDeAviso, faixaDoResultado, selo } from "./pecas.js";
 
 export type AcessosApi = Pick<MeuBotApi, "adminAcessos" | "adminAcessoAutorizar" | "adminAcessoRevogar" | "adminAcessoRemoverChave" | "adminAcessoReconhecer" | "adminAcessoCodigo">;
 /** Conta em que um admin pode ser autorizado (espelha contaAutorizavel, src/main/admin/acessos-core.ts; o main confere de novo). */
@@ -56,11 +57,11 @@ export function mountAcessosCartao(api: AcessosApi, pedirRender: () => void): { 
     const id = `${conta}:${k.impressao}`;
     const titulo = `${k.impressao}${k.comentario !== "" ? ` · ${k.comentario}` : ""}`;
     // Você, cliente e entrega: o rótulo vem do rotulosDeAcesso, que distingue duas chaves da mesma classe na mesma conta.
-    if (r !== null) { const c = el("span", `contas-selo${k.classe === "voce" ? " ok" : ""}`, r.rotulo); c.title = `${titulo} · ${r.detalhe}`; s.append(c); return s; }
+    if (r !== null) { const c = selo(r.rotulo, k.classe === "voce" ? "ok" : "neutro"); c.title = `${titulo} · ${r.detalhe}`; s.append(c); return s; }
     if (k.classe === "admin" && k.admin !== null) {
       const nome = k.admin;
       const autorizado = k.origem === "root";
-      const c = el("span", `contas-selo ${autorizado ? "ok" : "aviso"}`, autorizado ? `admin ${nome}` : `admin ${nome} · sem autorização`);
+      const c = selo(autorizado ? `admin ${nome}` : `admin ${nome} · sem autorização`, autorizado ? "ok" : "aviso");
       c.title = autorizado ? `${titulo} · autorizado por você (arquivo do root; a conta não muda)` : `${titulo} · a chave está no authorized_keys da própria conta, sem autorização sua`;
       s.append(c);
       if (!superAdmin) return s;
@@ -68,13 +69,13 @@ export function mountAcessosCartao(api: AcessosApi, pedirRender: () => void): { 
       s.append(doisCliques(`rev:${id}`, "Revogar", `Tira a chave de ${nome} de ${conta}. Vale para as próximas entradas; uma sessão já aberta segue até fechar`, () => api.adminAcessoRevogar(conta, nome), `✓ ${nome} não entra mais em ${conta}.`));
       return s;
     }
-    const c = el("span", "contas-selo mau", `desconhecida${k.comentario !== "" ? `: ${k.comentario}` : ""} · ${curta(k.impressao)}`);
+    const c = selo(`desconhecida${k.comentario !== "" ? `: ${k.comentario}` : ""} · ${curta(k.impressao)}`, "erro", true);
     c.title = `${titulo} · não é deste Mac nem de um admin que este app conheça`;
     s.append(c);
     if (!superAdmin) return s;
     if (nomeando !== null && nomeando.conta === conta && nomeando.impressao === k.impressao) {
       const n = nomeando;
-      const i = el("input") as HTMLInputElement; i.type = "text"; i.maxLength = 40; i.placeholder = "nome do admin"; i.value = n.texto; i.style.width = "130px";
+      const i = el("input") as HTMLInputElement; i.type = "text"; i.maxLength = 40; i.placeholder = "nome do admin"; i.value = n.texto; i.className = "adm-campo-medio";
       i.addEventListener("input", () => { n.texto = i.value; });
       const salvar = (): void => { const nome = n.texto.trim(); nomeando = null; void rodar(`nome:${id}`, () => api.adminAcessoReconhecer(conta, k.impressao, nome), `✓ Essa chave agora é do admin ${nome}. Autorize nas boxes em que ele deve entrar e revogue do resto.`); };
       i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") salvar(); if (ev.key === "Escape") { nomeando = null; pedirRender(); } });
@@ -89,31 +90,29 @@ export function mountAcessosCartao(api: AcessosApi, pedirRender: () => void): { 
   }
 
   function cartao(): HTMLElement {
-    const c = el("div", "admin-card");
-    const topo = el("div", "admin-actions"); topo.append(el("strong", "grow", "Quem entra"));
-    const at = botao("Atualizar", "Lê de novo as chaves de cada conta", () => { void ler(); }); topo.append(at);
-    c.append(topo);
+    const c = cartaoDe("Quem entra", [botaoAtualizar("Lê de novo as chaves de cada conta", () => { void ler(); })]).raiz;
     c.append(el("p", "hint", "As chaves SSH que abrem cada conta desta máquina. Um admin só entra nas boxes em que você o autorizar; quem tem a chave no root entra em tudo."));
-    if (erro !== null) { c.append(el("p", "hint bad-hint", erro)); return c; }
+    if (erro !== null) { c.append(faixaDeAviso("erro", erro)); return c; }
     if (v === null) { c.append(espera("Lendo quem entra em cada conta…")); return c; }
     const visao = v;
-    if (visao.senha === true) c.append(el("p", "hint notice-warn", "O SSH desta máquina aceita senha: qualquer um na internet pode ficar tentando adivinhar. Desligue em Preparar máquina › SSH só por chave."));
+    if (visao.senha === true) c.append(faixaDeAviso("aviso", "O SSH desta máquina aceita senha: qualquer um na internet pode ficar tentando adivinhar. Desligue em ", el("strong", "", "Preparar máquina › SSH só por chave"), "."));
     if (!visao.superAdmin) c.append(el("p", "hint", "Só o super admin autoriza, revoga e tira chaves."));
     const root = visao.contas.find((x) => x.conta === "root");
     const estranhasNoRoot = root?.chaves.filter((k) => k.classe !== "voce").length ?? 0;
-    if (estranhasNoRoot > 0) c.append(el("p", "hint notice-warn", `${estranhasNoRoot === 1 ? "1 chave que não é deste Mac entra" : `${estranhasNoRoot} chaves que não são deste Mac entram`} como root: quem entra como root lê e muda todas as boxes, e nenhuma autorização daqui o limita.`));
+    if (estranhasNoRoot > 0) c.append(faixaDeAviso("aviso", `${estranhasNoRoot === 1 ? "1 chave que não é deste Mac entra" : `${estranhasNoRoot} chaves que não são deste Mac entram`} como root: quem entra como root lê e muda todas as boxes, e nenhuma autorização daqui o limita.`));
     // Por admin: onde ele entra hoje, e o botão que o tira de tudo de uma vez.
+    const linhas = el("div", "adm-linhas");
     for (const a of visao.admins) {
       const onde = visao.contas.filter((x) => x.chaves.some((k) => k.impressao === a.impressao)).map((x) => x.conta);
-      const linha = el("div", "acessos-conta");
-      const nome = el("strong", "", `admin ${a.nome}`); nome.title = a.impressao;
+      const linha = el("div", "adm-linha");
+      const nome = el("strong", "adm-linha-nome", `admin ${a.nome}`); nome.title = a.impressao;
       linha.append(nome, el("span", "hint", onde.length === 0 ? "não entra em nenhuma conta desta máquina" : `entra em: ${onde.join(", ")}`));
       if (visao.superAdmin && onde.length > 0) linha.append(doisCliques(`tudo:${a.nome}`, "Revogar de tudo", `Tira a chave de ${a.nome} de todas as contas desta máquina, root incluído`, () => api.adminAcessoRevogar("*", a.nome), `✓ ${a.nome} não entra mais em nenhuma conta desta máquina.`));
-      c.append(linha);
+      linhas.append(linha);
     }
     for (const x of visao.contas) {
-      const linha = el("div", "acessos-conta");
-      linha.append(el("strong", "", x.conta));
+      const linha = el("div", "adm-linha");
+      linha.append(el("strong", "adm-linha-nome", x.conta));
       if (x.chaves.length === 0) linha.append(el("span", "hint", "nenhuma chave"));
       const rotulos = rotulosDeAcesso(x.chaves);
       for (const [i, k] of x.chaves.entries()) linha.append(chave(x.conta, k, visao.superAdmin, rotulos[i] ?? null));
@@ -133,9 +132,10 @@ export function mountAcessosCartao(api: AcessosApi, pedirRender: () => void): { 
           linha.append(cp);
         }
       }
-      c.append(linha);
+      linhas.append(linha);
     }
-    if (msg !== null) c.append(el("p", `hint ${msg.bad ? "bad-hint" : "audio-ok"}`, msg.text));
+    c.append(linhas);
+    if (msg !== null) c.append(faixaDoResultado(msg));
     return c;
   }
 
