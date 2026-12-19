@@ -432,6 +432,9 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   atrás do cabeçalho e o brilho correndo no "Abrir"; ficaram a chegada, o "Abrindo… ✓" e o piscar do "Instalar
   backend". Acima de 760 px a coluna do seletor para em 720 px e fica centrada (`--pk-margem`, só em `body.seletor`:
   Produtos e Contas usam a mesma folha e querem a largura toda).
+- Seletor sem a linha das teclas (18 dez 2026, pedido do usuário ao ver o desenho novo): saiu do cabeçalho o
+  "↑ ↓ escolhe · Enter abre · Esc fecha" (`<p class="teclas">` e as regras de `.teclas` e `kbd`). As teclas continuam
+  valendo (`picker.ts`, o `keydown` do documento); só deixaram de ser anunciadas.
 - Linhas e cartão do seletor (18 dez 2026, segunda etapa do desenho novo): cada linha tem duas alturas, o nome em
   cima e, embaixo, em mono, o endereço (no admin: máquina · endereço · conta, de `personMeta`, `lib/admin-view.ts`);
   à direita, "janela aberta" sobre o "visto há…". A máquina pronta sai num cartão em grade (Sistema, Arquitetura, o

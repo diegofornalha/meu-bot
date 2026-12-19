@@ -9,7 +9,7 @@ body { --pk-margem: 20px; font: var(--t-3) var(--sans); background: var(--bg); c
    Contas, que usam esta folha, têm tabela e querem a largura toda. */
 body.seletor { --pk-margem: max(20px, calc((100vw - 720px) / 2)); }
 @media (max-width: 400px) { body, body.seletor { --pk-margem: 14px; } }
-button, input, ul, section, pre, kbd, label.switch, .pk-busca, .pk-ferramentas { -webkit-app-region: no-drag; }
+button, input, ul, section, pre, label.switch, .pk-busca, .pk-ferramentas { -webkit-app-region: no-drag; }
 /* Janela baixa: quem cede altura é a lista (que rola); abas, busca e barras não encolhem. Quando nem assim cabe
    (a janela vai até 420 px de altura), a página rola e o rodapé, com o Abrir, fica preso embaixo. */
 .head, .pk-tipos, .pk-busca, .detail, .pk-ferramentas, .add-person, .note, .foot { flex: none; }
@@ -39,18 +39,15 @@ h1 { margin: 0; font-size: var(--t-5); line-height: 1.2; font-weight: 700; lette
 .sub { margin: 2px 0 0; color: var(--muted); font-size: var(--t-2); }
 /* Nas janelas pequenas o subtítulo vem abaixo do título, fora da linha dele. */
 .head > .sub { margin-top: var(--s-1); }
-/* As teclas do seletor, cada uma no seu `kbd`. */
-.teclas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: var(--s-3) 0 0; font-size: var(--t-1); color: var(--muted); }
-kbd { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; font: 11px var(--sans); color: var(--fg-2); background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--r-1); box-shadow: 0 1px 0 var(--line-strong); }
 /* Chegada, só na primeira abertura da sessão: `pre` esconde tudo até o init medir; `arriving` põe o ícone grande no centro da
    janela (FLIP: --dx/--dy medidos da casa dele no cabeçalho); `arrive` manda o ícone para casa com ease-out e faz título, abas,
    busca, máquinas (35 ms cada), detalhe e rodapé chegarem em sequência. ~600 ms. Nas aberturas seguintes nada disto roda. */
 body.pre > * { opacity: 0; }
-body.arriving .head-texto, body.arriving .app-version, body.arriving .teclas, body.arriving .pk-tipos, body.arriving .pk-busca, body.arriving .list, body.arriving .foot, body.arriving .detail, body.arriving .pk-ferramentas, body.arriving .add-person, body.arriving .note { opacity: 0; }
+body.arriving .head-texto, body.arriving .app-version, body.arriving .pk-tipos, body.arriving .pk-busca, body.arriving .list, body.arriving .foot, body.arriving .detail, body.arriving .pk-ferramentas, body.arriving .add-person, body.arriving .note { opacity: 0; }
 body.arriving .logo { transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(2.4); }
 body.arrive .logo { transition: transform .48s cubic-bezier(.2, .8, .2, 1); }
-body.arrive .head-texto, body.arrive .app-version, body.arrive .teclas, body.arrive .pk-tipos, body.arrive .pk-busca, body.arrive .foot, body.arrive .detail, body.arrive .pk-ferramentas, body.arrive .add-person, body.arrive .note { animation: arrive-fade .3s ease-out both; }
-body.arrive .head-texto { animation-delay: .1s; } body.arrive .app-version, body.arrive .teclas { animation-delay: .16s; } body.arrive .pk-tipos, body.arrive .pk-busca { animation-delay: .22s; }
+body.arrive .head-texto, body.arrive .app-version, body.arrive .pk-tipos, body.arrive .pk-busca, body.arrive .foot, body.arrive .detail, body.arrive .pk-ferramentas, body.arrive .add-person, body.arrive .note { animation: arrive-fade .3s ease-out both; }
+body.arrive .head-texto { animation-delay: .1s; } body.arrive .app-version { animation-delay: .16s; } body.arrive .pk-tipos, body.arrive .pk-busca { animation-delay: .22s; }
 body.arrive .detail, body.arrive .pk-ferramentas, body.arrive .add-person, body.arrive .note { animation-delay: .36s; } body.arrive .foot { animation-delay: .44s; }
 body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: calc(.26s + var(--i, 0) * 35ms); }
 @keyframes arrive-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -204,7 +201,7 @@ body.arrive .row { animation: arrive-row .26s ease-out both; animation-delay: ca
 .pk-mais > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pk-mais > .actions { margin-top: var(--s-2); }
 @media (prefers-reduced-motion: reduce) { .pk-mais > summary .icone, .btn, .pk-tipos button, .pk-busca { transition: none; } }
-/* Vista simples (Configurações › Avançado desligado): somem os endereços, a lista de teclas e os interruptores de quem programa. */
+/* Vista simples (Configurações › Avançado desligado): somem os endereços e os interruptores de quem programa. */
 body.simples .so-avancado, body.simples .row-sub { display: none; }
 /* Botão "aliviar agora" na linha de um computador do Grok Bot. */
 .relieve { width: var(--h-3); height: var(--h-3); padding: 0; display: inline-flex; align-items: center; justify-content: center; font: 14px/1 inherit; border-radius: var(--r-ctl); border: 1px solid var(--bad); background: transparent; cursor: pointer; flex: none; }

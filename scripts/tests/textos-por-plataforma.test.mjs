@@ -116,3 +116,11 @@ test("HTML: texto fixo que cita o Mac ou uma tecla dele está num title, num pla
   // As três janelas passam os textos fixos pela mesma função ao abrir.
   for (const nome of ["renderer.ts", "picker.ts"]) assert.match(fs.readFileSync(path.join(raiz, "src/renderer", nome), "utf8"), /textosDaPagina\(\)/);
 });
+
+test("o seletor não lista as teclas no cabeçalho (elas continuam valendo: setas, Enter e Esc)", () => {
+  const ler = (nome) => fs.readFileSync(path.join(raiz, "src/renderer", nome), "utf8");
+  assert.doesNotMatch(ler("picker.html"), /<kbd|class="teclas/);
+  assert.doesNotMatch(ler("picker.css") + ler("admin.css"), /\.teclas\b|\bkbd\b/, "nenhuma regra sobrando para a linha que saiu");
+  // O teclado do seletor não mudou: quem conhece as teclas segue usando.
+  for (const tecla of ['"Escape"', '"Enter"', '"ArrowDown"', '"ArrowUp"']) assert.ok(ler("picker.ts").includes(`ev.key === ${tecla}`), tecla);
+});

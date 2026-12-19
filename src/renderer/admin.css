@@ -51,9 +51,9 @@ body.admin-mode #suporte-line[hidden] { display: flex !important; }
 .bot-tool { align-self: flex-start; font-size: 12px; color: var(--muted); padding: 0 10px; }
 
 /* ---------- seletor de pessoas ---------- */
-/* No admin o "Sincronizar ssh" fica na barra de ações abaixo da lista (picker-chrome.ts); a linha de ferramentas e a de
-   teclas, que são da pessoa, ficam escondidas. A cor do app (verde) vem do tokens.css. */
-body.admin .pk-ferramentas, body.admin .teclas { display: none; }
+/* No admin o "Sincronizar ssh" fica na barra de ações abaixo da lista (picker-chrome.ts); a linha de ferramentas, que é
+   da pessoa, fica escondida. A cor do app (verde) vem do tokens.css. */
+body.admin .pk-ferramentas { display: none; }
 .add-actions .foot-caption { margin-left: auto; }
 .row.empty { color: var(--muted); font-size: 13px; cursor: default; white-space: normal; }
 .add-person { display: flex; flex-direction: column; gap: var(--s-2); margin: var(--s-2) var(--pk-margem, 16px) 0; }
