@@ -436,21 +436,33 @@
       <!-- Aparência: o tema já existia nas preferências (e no controle externo); aqui ganha o controle na tela. Vale na hora. -->
       <details class="group" data-group="aparencia">
         <summary>Aparência <span class="sum-hint">claro, escuro ou igual ao do computador</span></summary>
-        <p class="config-rotulo" id="tema-rotulo">Tema</p>
-        <div class="list-mode" id="tema-escolha" role="radiogroup" aria-labelledby="tema-rotulo">
-          <button type="button" role="radio" data-tema="system">Igual ao do computador</button>
-          <button type="button" role="radio" data-tema="light">Claro</button>
-          <button type="button" role="radio" data-tema="dark">Escuro</button>
-        </div>
-        <p class="hint">Vale na hora, em todas as janelas do app.</p>
+        <!-- Cada assunto de ajustes é um cartão de linhas (peça "linha de ajuste", configuracoes/pecas-config.ts): o nome
+             e o controle em cima, a explicação embaixo. Os ids dos controles não mudam. -->
+        <section class="cfg-cartao">
+          <div class="cfg-ajuste">
+            <div class="cfg-ajuste-topo">
+              <span class="cfg-ajuste-titulo" id="tema-rotulo">Tema</span>
+              <div class="list-mode" id="tema-escolha" role="radiogroup" aria-labelledby="tema-rotulo">
+                <button type="button" role="radio" data-tema="system">Igual ao do computador</button>
+                <button type="button" role="radio" data-tema="light">Claro</button>
+                <button type="button" role="radio" data-tema="dark">Escuro</button>
+              </div>
+            </div>
+            <p class="hint">Vale na hora, em todas as janelas do app.</p>
+          </div>
+        </section>
       </details>
 
       <!-- Segurança (do REA do Rambox: aviso de login numa máquina nova). Só no meu-bot; a máquina avisa. -->
       <details class="group" data-group="seguranca" id="alerts-group">
         <summary>Segurança <span class="sum-hint">aviso quando um computador novo usar o seu meu-bot</span></summary>
-        <p class="hint">Quando um computador que nunca usou o seu meu-bot abrir ele pela primeira vez, você recebe um aviso. Fica também no registro do suporte.</p>
-        <label class="switch switch-row"><input id="alert-wa" type="checkbox" checked disabled title="Por enquanto, sempre ligado" /><span class="track"></span><span class="switch-label">Avisar pelo meu WhatsApp (mensagem para o meu próprio número)</span></label>
-        <p id="alerts-hint" class="hint"></p>
+        <section class="cfg-cartao">
+          <div class="cfg-ajuste">
+            <label class="switch switch-row"><input id="alert-wa" type="checkbox" checked disabled title="Por enquanto, sempre ligado" /><span class="track"></span><span class="switch-label">Avisar pelo meu WhatsApp</span></label>
+            <p class="hint">Quando um computador que nunca usou o seu meu-bot abrir ele pela primeira vez, você recebe uma mensagem no seu próprio número. Fica também no registro do suporte.</p>
+            <p id="alerts-hint" class="hint"></p>
+          </div>
+        </section>
       </details>
 
       <!-- Espaço da conta na máquina (cota de disco): o medidor, o que ocupa, Liberar espaço e Aumentar espaço. O backend dela lê e avisa no WhatsApp a 80/95%. -->
@@ -486,38 +498,62 @@
       <!-- Texto: o corretor vale para as janelas abertas daqui em diante. -->
       <details class="group" data-group="texto">
         <summary>Texto <span class="sum-hint" id="texto-sum">correção da ortografia enquanto você digita</span></summary>
-        <label class="switch switch-row"><input id="corretor-ortografico" type="checkbox" /><span class="track"></span><span class="switch-label">Corrigir a ortografia enquanto eu digito</span></label>
-        <p class="hint">O erro fica sublinhado e o botão direito mostra as sugestões, no idioma do seu computador. Vale nas janelas abertas a partir de agora.</p>
+        <section class="cfg-cartao">
+          <div class="cfg-ajuste">
+            <label class="switch switch-row"><input id="corretor-ortografico" type="checkbox" /><span class="track"></span><span class="switch-label">Corrigir a ortografia enquanto eu digito</span></label>
+            <p class="hint">O erro fica sublinhado e o botão direito mostra as sugestões, no idioma do seu computador. Vale nas janelas abertas a partir de agora.</p>
+          </div>
+        </section>
       </details>
 
       <!-- Notificações: avisar quando o agente responde com a janela fora de foco, com ou sem o som do sistema. -->
       <details class="group" data-group="notificacoes">
         <summary>Notificações <span class="sum-hint" id="notificacoes-sum">aviso e som quando o agente responde</span></summary>
-        <label class="switch switch-row"><input id="notificacoes-ligadas" type="checkbox" /><span class="track"></span><span class="switch-label">Avisar quando o agente responder</span></label>
-        <p class="hint">Só quando você não está olhando a conversa; clicar no aviso abre ela. Se não aparecer, permita as notificações deste app nos ajustes do computador.</p>
-        <label class="switch switch-row"><input id="notificacao-som" type="checkbox" /><span class="track"></span><span class="switch-label">Tocar o som da notificação</span></label>
-        <p class="hint">Desligado, o aviso aparece em silêncio.</p>
-        <p><button type="button" id="notificacao-testar" class="btn btn-ghost btn-small">Testar</button> <span class="hint" id="notificacao-teste-linha" role="status"></span></p>
+        <section class="cfg-cartao">
+          <div class="cfg-ajuste">
+            <label class="switch switch-row"><input id="notificacoes-ligadas" type="checkbox" /><span class="track"></span><span class="switch-label">Avisar quando o agente responder</span></label>
+            <p class="hint">Só quando você não está olhando a conversa; clicar no aviso abre ela.</p>
+          </div>
+          <div class="cfg-ajuste">
+            <label class="switch switch-row"><input id="notificacao-som" type="checkbox" /><span class="track"></span><span class="switch-label">Tocar o som da notificação</span></label>
+            <p class="hint">Desligado, o aviso aparece em silêncio.</p>
+          </div>
+          <div class="cfg-ajuste">
+            <div class="cfg-ajuste-topo">
+              <span class="cfg-ajuste-titulo">Enviar um aviso de teste</span>
+              <button type="button" id="notificacao-testar" class="btn btn-ghost btn-small">Testar</button>
+            </div>
+            <p class="hint">Se não aparecer, permita as notificações deste app nos ajustes do computador.</p>
+            <p class="hint" id="notificacao-teste-linha" role="status"></p>
+          </div>
+        </section>
       </details>
 
       <!-- Recursos do app (docs/guia/recursos.md): um interruptor por recurso que este app leva; vêm desligados e valem
            na hora. Escondido no app que não leva nenhum. A lista é pintada por recursos/recursos-config.ts. -->
       <details class="group" data-group="recursos" id="recursos-app-group" hidden>
         <summary>Recursos <span class="sum-hint">funções a mais, para ligar se você quiser</span></summary>
-        <div id="recursos-app-lista"></div>
+        <section id="recursos-app-lista" class="cfg-cartao"></section>
       </details>
 
       <!-- Avançado: o que só interessa a quem dá suporte ou programa. A aceleração só vale ao reabrir o app. -->
       <details class="group" data-group="avancado">
         <summary>Avançado <span class="sum-hint">para quem dá suporte ou programa</span></summary>
-        <div id="recursos-avancados-linha" class="config-bloco">
-        <label class="switch switch-row"><input id="recursos-avancados" type="checkbox" /><span class="track"></span><span class="switch-label">Mostrar recursos avançados</span></label>
-        <p class="hint">Ligado, a janela mostra também a versão do app, o modelo de cada conversa e a linha de uso embaixo. Desligado, fica só o essencial; avisos de limite continuam aparecendo.</p>
-        </div>
-        <label class="switch switch-row"><input id="aceleracao-hardware" type="checkbox" /><span class="track"></span><span class="switch-label">Usar aceleração por hardware</span></label>
-        <p class="hint" data-do-mac>Deixe ligada. Desligue só se a janela piscar, rasgar ou ficar preta neste Mac: sem aceleração o app fica menos fluido e gasta mais bateria. <strong>Só vale depois de fechar e abrir o app.</strong></p>
-        <p class="hint" data-do-mac>Esta janela é da máquina mostrada no topo. Para outra máquina: Arquivo › Nova janela em outra máquina (Cmd+Shift+N).</p>
-        <p id="last-host" class="hint"></p>
+        <section class="cfg-cartao">
+          <div id="recursos-avancados-linha" class="cfg-ajuste">
+            <label class="switch switch-row"><input id="recursos-avancados" type="checkbox" /><span class="track"></span><span class="switch-label">Mostrar recursos avançados</span></label>
+            <p class="hint">Ligado, a janela mostra também a versão do app, o modelo de cada conversa e a linha de uso embaixo. Desligado, fica só o essencial; avisos de limite continuam aparecendo.</p>
+          </div>
+          <div class="cfg-ajuste">
+            <label class="switch switch-row"><input id="aceleracao-hardware" type="checkbox" /><span class="track"></span><span class="switch-label">Usar aceleração por hardware</span></label>
+            <p class="hint" data-do-mac>Deixe ligada. Desligue só se a janela piscar, rasgar ou ficar preta neste Mac: sem aceleração o app fica menos fluido e gasta mais bateria. <strong>Só vale depois de fechar e abrir o app.</strong></p>
+          </div>
+        </section>
+        <section class="cfg-cartao cfg-solto">
+          <strong>Esta janela</strong>
+          <p class="hint" data-do-mac>É da máquina mostrada no topo. Para outra máquina: Arquivo › Nova janela em outra máquina (Cmd+Shift+N).</p>
+          <p id="last-host" class="hint"></p>
+        </section>
       </details>
 
       <!-- Controle externo (MCP), no desenho do Remote Control do Rambox: um servidor em 127.0.0.1 para um cliente MCP deste

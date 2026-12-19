@@ -1379,3 +1379,10 @@ herdam a casca e ganham os cartões nas PRs seguintes (interruptores; Espaço, S
   tom, medidor); a tela os desenha e o `licenseSummary` do admin passa a sair deles em texto corrido.
 - **Testes**: `sua-conta-view.test.mjs` (campos, selo, aparelho, frases) e `config-nav.test.mjs` (lista ou assunto ao
   abrir, e as regras de CSS que alternam os dois).
+
+### Assuntos de ajuste em cartões (PR 2 da série, 19 dez 2026)
+
+Aparência, Notificações, Texto, Segurança, Recursos e Avançado: o HTML fixo do `index.html` foi reagrupado em
+`section.cfg-cartao` com uma `.cfg-ajuste` por ajuste (o interruptor `.switch-row` ou `.cfg-ajuste-topo` com título e
+controle, e a explicação embaixo), mantendo todos os ids. A lista de Recursos (`recursos/recursos-config.ts`) usa a
+mesma peça, `linhaDeAjuste` (`configuracoes/pecas-config.ts`). As classes `config-bloco` e `config-rotulo` saíram.
