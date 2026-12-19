@@ -27,7 +27,7 @@ organização "de R$ 97 por R$ 47"; Claude Code Compartilhado R$ 249; Finanças,
 
 | Recurso | O que vira pago | Situação hoje |
 |---|---|---|
-| Navegador do agente | o agente navegando no chat (`agenteNavegador`) e no WhatsApp (`navegador-whatsapp*.ts`); a aba fica como está | no Pro, travado **só no app** |
+| Navegador do agente | o agente navegando no chat (`agenteNavegador`) e no WhatsApp (`navegador-whatsapp*.ts`); a aba fica como está | no Pro, travado no app e na máquina |
 | Computador | a tela da máquina ao vivo e o controle remoto | no Pro |
 | Google + E-mail | Conta Google e E-mail; Gmail, Agenda, planilhas e backup pelo agente | no Pro; saem juntas pelo `semPaginas` |
 | Voz | voz "sempre" e escolha de voz | só nas máquinas OpenClaw (`docs/PRODUTO.md`, camada Evolução) |
@@ -47,9 +47,9 @@ do WhatsApp dependem do motor de `src/main/navegador/` (perto de 2 mil linhas), 
 
 ## Achados que mudam o desenho
 
-1. **A trava do Navegador hoje é só da tela.** `backend-colima/navegador.js`, `navegador-mcp.mjs` e
-   `navegador-whatsapp.js` não consultam a licença. Como no Modelo mais avançado, a trava tem de morar na máquina
-   (backend, `licenca.js`); o app só mostra o cadeado. Isso vale com ou sem adicional novo, e é o primeiro passo.
+1. **A trava do Navegador do agente já mora na máquina.** No turno, `backend-colima/server.js` só liga o navegador
+   (pelo chat e pelo WhatsApp), o Gmail e as Ferramentas com `licenca.proOk` em vigor; sem o Pro, registra no log e
+   segue sem. Um adicional solto entra nesse mesmo ponto: `proOk(lic) || produtoOk(lic, '<add-on>')`.
 2. **O `semPaginas` não esconde por assinatura.** Ele é da ficha, decidido quando o app é montado; no meu-bot é fixo e
    vazio (`CLIENT` em `src/main/app/variant-core.ts`). Sumir da lateral para quem não assinou pede código novo: a
    lateral perguntando à licença, com `paginaDoApp` (`src/shared/sem-paginas.ts`) como modelo.
@@ -74,9 +74,11 @@ do Pro pelo que ele já inclui. A recomendação:
 
 ## Ordem, depois das decisões
 
-1. Trava do Navegador do agente na máquina (backend e `licenca.js`), com teste; o app só mostra o estado.
-2. Se houver adicional novo: `ADDONS` em `variant-core.ts` e `backend-colima/licenca.js`, ficha em
-   `conta-api/src/marketplace-core.ts`, preço em `ABACATEPAY_ADDONS` do staging.
+1. Se houver adicional novo: `ADDONS` em `variant-core.ts` e `backend-colima/licenca.js`; a trava do turno em
+   `server.js` e a do app (`browserAccess`, `src/renderer/lib/pro.ts`) passam a aceitar o Pro **ou** o adicional, com
+   teste; ficha em `conta-api/src/marketplace-core.ts`; preço em `ABACATEPAY_ADDONS` do staging (o produto do Modo
+   Teste da AbacatePay é o dono quem cria).
+2. Atualizar as máquinas para o backend com a trava nova antes de pôr o item no catálogo.
 3. Compra de teste no staging (`docs/MARKETPLACE.md`, passo 5).
 4. Produção do site só com o "aprovado" do dono: o catálogo do ambiente é o que liga a trava, então nada some para
    ninguém antes disso.
