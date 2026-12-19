@@ -82,7 +82,9 @@ partes: a moldura do guia, que é um código só e vale nos 20 tutoriais, e a li
 - A frase "N contas suas estão no rodízio" (`situacaoNoRodizio` com tom ok) não aparece mais na lista: o passo
   concluído, a contagem e o selo «sua» já dizem. O que pede ação (falta a conta, a conta caiu) vai em faixa de aviso.
 - "Últimas trocas" e os limiares ficam no cartão recolhido "Ajustes e histórico". O aberto/fechado mora em
-  `ajustesAbertos` (variável do módulo), porque o guia repinta a cada leitura da máquina.
+  `ajustesAbertos` (variável do módulo), porque o guia repinta a cada leitura da máquina. Quem grava é o `aoMudar` do
+  `cartaoRecolhido`, no próprio clique: só com o evento `toggle`, que chega depois, uma repintura no mesmo instante
+  fazia o cartão recém-fechado reabrir.
 - Selo, faixa, cartão recolhido e botão com ícone são as peças de `admin/pecas.ts` (o `admin.css` é carregado nas duas
   variantes). O que é só do guia está no `style.css`: `.guia-explica*`, `.contas-*`, `.conta-cartao`, `.conta-avatar`,
   `.conta-medida*`, `.conta-barra`, `.conta-acoes`, `.conta-adicionar`.
