@@ -8,7 +8,7 @@ import type { FilaEstado, ModuloAssinarResultado } from "../../shared/ipc";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { atualizarConta, contaView } from "../conta/conta";
-import { acessoAddonNaLicenca } from "../licenca/licenca";
+import { acessoAddonNaLicenca, testeOk } from "../licenca/licenca";
 import { licencaDaConta } from "../licenca/licenca-maquina";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
 import { getFilaEscolha } from "../app/settings";
@@ -16,8 +16,8 @@ import { ADDON_FILA, acessoAFila } from "./fila-core";
 
 /** O cartão da página Módulos e a caixa de escrever: liberada e ligada, ou a oferta do catálogo (preço e página do Marketplace). */
 export async function estadoDaFila(): Promise<FilaEstado> {
-  const conta = contaView().conta;
-  const a = acessoAFila(acessoAddonNaLicenca(licencaDaConta(), ADDON_FILA), conta?.licenca.semPrazo === true, getFilaEscolha());
+  const conta = contaView().conta, lic = licencaDaConta();
+  const a = acessoAFila(acessoAddonNaLicenca(lic, ADDON_FILA), conta?.licenca.semPrazo === true, getFilaEscolha(), lic !== null && testeOk(lic.license));
   const logado = conta !== null;
   if (a.liberado) return { ...a, logado, aVenda: null };
   const o = await ofertaDoProduto(LOCAL_HOST, ADDON_FILA).catch(() => null);

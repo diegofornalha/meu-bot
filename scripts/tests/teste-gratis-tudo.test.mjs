@@ -1,0 +1,53 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+
+// Teste grátis do meu-bot (decisão do dono, 19 dez 2026): nos 3 dias a pessoa testa com todos os recursos, inclusive
+// os adicionais que o Pro não traz (Anexos, Fila de mensagens); acabou o teste, volta ao Free.
+const { testeOk, proOk } = require("../../dist/main/licenca/licenca.js");
+const fila = require("../../dist/main/conversa/fila-core.js");
+const janelaFila = await import("../../dist/renderer/lib/fila-core.js");
+const janelaAnexos = await import("../../dist/renderer/lib/anexos-core.js");
+const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
+const ler = (rel) => fs.readFileSync(path.join(raiz, rel), "utf8");
+
+const HOJE = Date.parse("2026-12-19T12:00:00Z");
+const FIM_TESTE = "2026-12-21T12:00:00Z", ONTEM = "2026-12-18T12:00:00Z";
+const lic = (o) => ({ plan: "pro", status: "trialing", interval: null, expiresAt: FIM_TESTE, trialEnd: FIM_TESTE, produtos: [], deviceLimit: 2, ...o });
+
+test("testeOk: só o Pro em teste, dentro do prazo", () => {
+  assert.equal(testeOk(lic({}), HOJE), true, "conta nova (expiresAt = trialEnd, db.ts)");
+  assert.equal(testeOk(lic({ expiresAt: null }), HOJE), true, "teste sem expiresAt vale pelo trialEnd");
+  assert.equal(testeOk(lic({ expiresAt: null, trialEnd: ONTEM }), HOJE), false, "trialEnd passado: acabou");
+  assert.equal(testeOk(lic({ expiresAt: ONTEM, trialEnd: ONTEM }), HOJE), false, "depois do 3º dia");
+  assert.equal(testeOk(lic({ status: "active" }), HOJE), false, "o Pro assinado não é teste");
+  assert.equal(testeOk(lic({ plan: "free", status: "free", expiresAt: null, trialEnd: null }), HOJE), false, "Free");
+  assert.equal(testeOk(lic({ status: "expired" }), HOJE), false);
+  // O teste continua valendo como Pro para os módulos que o Pro traz (Navegador, Google, Computador, CRM, Status line, Acervo).
+  assert.equal(proOk(lic({}), HOJE), true);
+  assert.equal(proOk(lic({ expiresAt: ONTEM, trialEnd: ONTEM }), HOJE), false);
+});
+
+test("Fila de mensagens: no teste, liberada e ligada sem escolha; fora dele, como antes", () => {
+  assert.deepEqual(fila.acessoAFila("ausente", false, null, true), { liberado: true, ligado: true, incluido: false, peloTeste: true });
+  assert.deepEqual(fila.acessoAFila("ausente", false, false, true), { liberado: true, ligado: false, incluido: false, peloTeste: true }, "desligar à mão vale");
+  assert.deepEqual(fila.acessoAFila("ausente", false, true), { liberado: false, ligado: false, incluido: false }, "teste acabou: sai");
+  assert.deepEqual(fila.acessoAFila("ok", false, null, true), { liberado: true, ligado: false, incluido: false }, "comprou no teste: vale o adicional");
+  assert.deepEqual(fila.acessoAFila("ausente", true, null, true), { liberado: true, ligado: true, incluido: true }, "super admin como antes");
+});
+
+const estado = (o = {}) => ({ liberado: true, ligado: true, incluido: false, logado: true, aVenda: null, ...o });
+
+test("cartões de Módulos dizem que veio do teste", () => {
+  assert.match(janelaFila.cartaoFila(estado({ peloTeste: true })).linha, /^Incluída no seu teste grátis\./);
+  assert.match(janelaAnexos.cartaoAnexos(estado({ peloTeste: true })).linha, /^Incluído no seu teste grátis\./);
+  assert.match(janelaAnexos.cartaoAnexos(estado({})).linha, /^Assinado na sua conta\./);
+});
+
+test("main: os anexos e a fila leem o teste da licença da conta", () => {
+  assert.match(ler("src/main/conversa/anexos.ts"), /testeOk\(l\.license\)/);
+  assert.match(ler("src/main/conversa/fila.ts"), /testeOk\(lic\.license\)/);
+});

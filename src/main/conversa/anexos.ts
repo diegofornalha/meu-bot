@@ -15,7 +15,7 @@ import type { AnexoEscolhido, AnexosEstado } from "../../shared/ipc";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { atualizarConta, contaView } from "../conta/conta";
-import { acessoAddonNaLicenca } from "../licenca/licenca";
+import { acessoAddonNaLicenca, testeOk } from "../licenca/licenca";
 import { licencaDaConta } from "../licenca/licenca-maquina";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
 import { getAnexosEscolha } from "../app/settings";
@@ -24,11 +24,15 @@ import type { ModuloAssinarResultado } from "../../shared/ipc";
 import { ADDON_ANEXOS, ANEXO_MAX_BYTES, ANEXOS_DESLIGADO_MSG, ANEXOS_MAX, ANEXOS_REQUIRED_MSG, anexosLigados, homeDoLote, nomeDoCaminho, nomeNaMaquina, nomesSemRepetir, pastaDoLote, scriptDoLote, type AnexoGuardado } from "./anexos-core";
 
 /** A conta tem o add-on em dia (a cópia da licença que o app tem; `atualizarConta` a relê). */
-export const anexosLiberados = (): boolean => acessoAddonNaLicenca(licencaDaConta(), ADDON_ANEXOS) === "ok";
+const comAddon = (): boolean => acessoAddonNaLicenca(licencaDaConta(), ADDON_ANEXOS) === "ok";
+/** Sem o add-on, no teste grátis do Pro (licenca.ts › testeOk): a pessoa testa com todos os recursos, e os anexos saem com o fim do teste. */
+const peloTeste = (): boolean => { const l = licencaDaConta(); return !comAddon() && l !== null && testeOk(l.license); };
+export const anexosLiberados = (): boolean => comAddon() || peloTeste();
 
 /** Conta de super admin (o Pro sem prazo): o adicional vem incluído e, sem escolha da pessoa, ligado. */
 const incluido = (): boolean => contaView().conta?.licenca.semPrazo === true;
-const ligados = (): boolean => anexosLigados(getAnexosEscolha(), incluido());
+/** Ligado sem escolha: o super admin e quem está no teste (para testar, sem procurar o interruptor). */
+const ligados = (): boolean => anexosLigados(getAnexosEscolha(), incluido() || peloTeste());
 
 /** Segunda camada (a janela só mostra o clipe com o adicional ligado): sem ele, a mensagem com anexos não sai. */
 export function assertAnexos(): void {
@@ -39,7 +43,7 @@ export function assertAnexos(): void {
 /** O cartão da página Módulos e a caixa de escrever: liberado e ligado, ou a oferta do catálogo (preço e página do Marketplace). */
 export async function estadoDosAnexos(): Promise<AnexosEstado> {
   const logado = contaView().conta !== null;
-  if (anexosLiberados()) return { liberado: true, ligado: ligados(), incluido: incluido(), logado, aVenda: null };
+  if (anexosLiberados()) return { liberado: true, ligado: ligados(), incluido: incluido(), ...(peloTeste() && !incluido() ? { peloTeste: true as const } : {}), logado, aVenda: null };
   const o = await ofertaDoProduto(LOCAL_HOST, ADDON_ANEXOS).catch(() => null);
   return { liberado: false, ligado: false, incluido: false, logado, aVenda: o?.aVenda ?? null };
 }

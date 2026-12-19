@@ -69,7 +69,7 @@ export function cartaoAnexos(e: AnexosEstado): VistaCartaoAnexos {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_ANEXOS);
   if (e.liberado) {
     const selo = e.ligado ? { texto: "Ligado", classe: "pill-on" as const } : { texto: "Desligado", classe: "" as const };
-    const origem = e.incluido ? "Incluído na sua conta de super admin." : "Assinado na sua conta.";
+    const origem = e.incluido ? "Incluído na sua conta de super admin." : e.peloTeste === true ? "Incluído no seu teste grátis." : "Assinado na sua conta.";
     return e.ligado
       ? { selo, linha: `${origem} O clipe está ao lado do Novo e arrastar um arquivo para a caixa vira anexo.`, acoes: [{ acao: "desligar", rotulo: "Desligar", principal: false }], caminho }
       : { selo, linha: `${origem} Ligue para o clipe aparecer ao lado do Novo.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }], caminho };
