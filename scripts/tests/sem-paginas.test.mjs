@@ -137,7 +137,8 @@ test("ponto único: abrir, ativar e pôr ao lado perguntam ao paginaAbre; a pale
   assert.match(fonte("renderer/renderer.ts"), /for \(const linha of linhasEscondidas\(caps\.semPaginas\)\)/);
   assert.match(fonte("renderer/navegador/navegador.ts"), /if \(!paginaDoApp\(ctx\.caps\.semPaginas, "navegador"\)\) return;/);
   assert.match(fonte("main/terminal/term-api.ts"), /if \(!paginaDoApp\(caps\(\)\.semPaginas, pagina\)\) throw new Error/);
-  assert.match(fonte("renderer/style.css"), /#atalhos \[data-sem-pagina\] \{ display: none !important; \}/);
+  // A lateral toda: as linhas de página ficam em #atalhos e as de estado do agente no pé (fora dele).
+  assert.match(fonte("renderer/style.css"), /#sidebar \[data-sem-pagina\] \{ display: none !important; \}/);
 });
 
 test("modo grátis fora do app: sem linha do Ollama, sem a opção no menu de modos, sem tutorial, sem consulta e sem turno", () => {

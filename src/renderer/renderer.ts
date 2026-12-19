@@ -32,7 +32,7 @@ import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
-import { SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, partesNovaConversa, placeholderDaCaixa, resumoAgente } from "./lib/casca.js";
+import { CHAVE_PAGINAS, SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, paginasAbertas, partesNovaConversa, placeholderDaCaixa, resumoAgente, rotuloDoResumo } from "./lib/casca.js";
 import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
@@ -306,7 +306,7 @@ const ctxImpl = {
   get showModeToast() { return showModeToast; },
   get showTextToast() { return showTextToast; },
   get sidebarArchived() { return sidebarArchived; },
-  get sidebarBtn() { return sidebarBtn; },
+  get botoesDaLista() { return botoesDaLista; },
   get sidebarEl() { return sidebarEl; },
   get sidebarList() { return sidebarList; },
   get sidebarSearch() { return sidebarSearch; },
@@ -411,7 +411,9 @@ const ctxLine = $<HTMLElement>("ctx-line");
 /** A janela terminou de abrir (abas restauradas e a fixada na frente): a status line pode aparecer. */
 let aberturaPronta = false;
 const sidebarEl = $<HTMLElement>("sidebar");
-const sidebarBtn = $<HTMLButtonElement>("btn-sidebar");
+// O botão da lista: na lateral nova ele mora na barra do topo e na recolhida; o da linha das abas ficou para o admin.
+// A folha de estilo mostra o da vez (style.css, body.lateral-nova); os três fazem o mesmo.
+const botoesDaLista: readonly HTMLButtonElement[] = [$<HTMLButtonElement>("btn-sidebar"), $<HTMLButtonElement>("btn-sidebar-topo"), $<HTMLButtonElement>("btn-sidebar-mini")];
 const sidebarSearch = $<HTMLInputElement>("sidebar-search");
 const sidebarArchived = $<HTMLInputElement>("sidebar-archived");
 const sidebarList = $<HTMLElement>("sidebar-list");
@@ -425,6 +427,7 @@ const composerToggle = $<HTMLButtonElement>("composer-toggle");
 const miniText = $<HTMLSpanElement>("mini-text");
 const topbarHost = $<HTMLSpanElement>("topbar-host");
 const atalhosHost = $<HTMLSpanElement>("atalhos-host");
+const lateralMaquinaNome = $<HTMLSpanElement>("lateral-maquina-nome");
 const topbarHideBtn = $<HTMLButtonElement>("btn-topbar-hide");
 const topbarShowBtn = $<HTMLButtonElement>("btn-topbar-show");
 const paletteEl = $<HTMLElement>("palette");
@@ -1051,7 +1054,7 @@ function setAtalhosAbertos(abertos: boolean, opts: { lembrar: boolean } = { lemb
   grupo.hidden = !abertos;
   bt.setAttribute("aria-expanded", abertos ? "true" : "false");
   // `lembrar: false` quando quem fechou foi o Cmd+B: recolher tudo não deve apagar a escolha do grupo.
-  if (opts.lembrar) { try { localStorage.setItem("atalhosAbertos", abertos ? "1" : "0"); } catch { /* opcional */ } }
+  if (opts.lembrar) { try { localStorage.setItem(chaveDasPaginas(), abertos ? "1" : "0"); } catch { /* opcional */ } }
   paintAtalhosAviso();
 }
 /**
@@ -1122,9 +1125,12 @@ function setComposerHidden(hidden: boolean, opts: { focar?: boolean } = {}): voi
   try { localStorage.setItem("composerShown", hidden ? "0" : "1"); } catch { /* opcional */ }
   if (!hidden && opts.focar === true) inputEl.focus();
 }
-/** O que a pessoa escolheu para o grupo; padrão recolhido. */
+/** A lateral nova (meu-bot e derivados) está valendo; no admin e na página única o arranque tira a classe. */
+const lateralNova = (): boolean => document.body.classList.contains("lateral-nova");
+const chaveDasPaginas = (): string => lateralNova() ? CHAVE_PAGINAS.nova : CHAVE_PAGINAS.antiga;
+/** O que a pessoa escolheu para o grupo de páginas; sem escolha, aberto na lateral nova e recolhido na de antes. */
 function atalhosLembrado(): boolean {
-  try { return localStorage.getItem("atalhosAbertos") === "1"; } catch { return false; }
+  try { return paginasAbertas(localStorage.getItem(chaveDasPaginas()), lateralNova()); } catch { return lateralNova(); }
 }
 
 function ligarAtalhos(): void {
@@ -1133,9 +1139,8 @@ function ligarAtalhos(): void {
   if (bt === null || grupo === null) return;
   // `hidden` no DOM moderno é `boolean | string` (por causa de hidden="until-found"): normaliza antes de inverter.
   bt.addEventListener("click", () => { setAtalhosAbertos(Boolean(grupo.hidden)); });
-  let abertos = false;
-  try { abertos = localStorage.getItem("atalhosAbertos") === "1"; } catch { /* padrão: recolhido */ }
-  setAtalhosAbertos(abertos);
+  // Sem gravar: o padrão não é escolha da pessoa (gravado, ele valeria como escolha na próxima abertura).
+  setAtalhosAbertos(atalhosLembrado(), { lembrar: false });
   // Os números são escritos em vários lugares; observar o grupo evita ter que lembrar de avisar em cada um.
   new MutationObserver(() => { paintAtalhosAviso(); }).observe(grupo, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
 }
@@ -1164,7 +1169,8 @@ function pintarAgente(): void {
   resumo.hidden = r.modo !== "resumo";
   resumo.className = `wa-line agente-resumo ${r.tom === "ok" ? "on" : "warn"}`;
   resumo.setAttribute("aria-expanded", aberto ? "true" : "false");
-  texto.textContent = r.texto;
+  // O resumo leva o título do grupo na própria linha ("Agente · 0 de 2 prontos"): no cartão do pé não há título à parte.
+  texto.textContent = r.modo === "resumo" ? rotuloDoResumo(document.getElementById("agente-titulo")?.textContent ?? "", r.texto) : r.texto;
   linhas.hidden = !aberto;
 }
 function ligarAgente(): void {
@@ -1208,13 +1214,15 @@ function setTopbarHidden(hidden: boolean): void {
   paintMini();
 }
 /**
- * O nome da máquina (ou da pessoa, na janela de suporte): o mesmo que a barra recolhida mostra. Fica ao lado da seta
- * dos atalhos, na lateral; a barra de cima só o mostra quando a lista está escondida (style.css decide pelo `:has`).
+ * O nome da máquina (ou da pessoa, na janela de suporte): o mesmo que a barra recolhida mostra. Na lateral ele fica no
+ * cartão da máquina (no admin, ao lado da seta dos atalhos); a barra de cima só o mostra quando a lista está escondida
+ * (style.css decide pelo `:has`).
  */
 function paintTopbarHost(): void {
   const nome = windowHost === "" ? "" : windowPersonName ?? hostLabel(windowHost);
   topbarHost.textContent = nome;
   atalhosHost.textContent = nome;
+  lateralMaquinaNome.textContent = nome;
 }
 function paintMini(): void {
   if (topbarMini.hidden) return;
@@ -1334,7 +1342,7 @@ function applyNarrow(): void {
   if (fechado === duoFechado()) return;
   document.body.classList.toggle(CLASSE_DUO_FECHADO, fechado);
   const rotulo = fechado ? "Voltar para a lista" : "Mostrar ou ocultar a lista";
-  sidebarBtn.title = rotulo; sidebarBtn.setAttribute("aria-label", rotulo);
+  for (const bt of botoesDaLista) { bt.title = rotulo; bt.setAttribute("aria-label", rotulo); }
   if (fechado) {
     if (!sidebarEl.hidden) sidebarAutoHidden = true;
     // Uma coluna: com nada na frente, a tela é a lista; com uma conversa ou página, é ela.
@@ -1904,7 +1912,9 @@ panelsEl.addEventListener("click", (ev) => {
   }
 });
 
-sidebarBtn.addEventListener("click", () => toggleSidebar());
+for (const bt of botoesDaLista) bt.addEventListener("click", () => toggleSidebar());
+// O cartão da máquina, no alto da lateral, abre o seletor de máquinas (no app de máquina fixa ele vira rótulo no arranque).
+document.getElementById("lateral-maquina")?.addEventListener("click", () => { void window.meuBot.openPicker(); });
 composerToggle.addEventListener("click", () => { if (composerHidden()) setComposerHidden(false, { focar: true }); else setComposerHidden(true); });
 sidebarSearch.addEventListener("input", () => renderSidebar());
 sidebarArchived.addEventListener("change", () => renderSidebar());
@@ -2189,6 +2199,15 @@ void (async () => {
   caps = info.caps;
   // App de página única: o CSS tira a lateral, as abas de conversa, o compositor e a paleta (style.css, body.pagina-unica).
   document.body.classList.toggle("pagina-unica", caps.paginaUnica !== null);
+  // Lateral nova (19 dez 2026): vale no meu-bot e nos derivados. O admin e o app de página única ficam com a de antes:
+  // o HTML nasce com a classe (para a janela não trocar de desenho no meio da abertura) e aqui ela sai para eles, com o
+  // grupo de páginas de volta à preferência de antes.
+  if (caps.supportAdmin || caps.paginaUnica !== null) { document.body.classList.remove("lateral-nova"); setAtalhosAbertos(atalhosLembrado(), { lembrar: false }); }
+  // App de máquina fixa: não há outra máquina para escolher, então o cartão é só o nome (um rótulo, não um botão).
+  if (caps.maquinaFixa !== null) {
+    const bt = document.getElementById("lateral-maquina");
+    if (bt !== null) { const rotulo = document.createElement("div"); rotulo.id = bt.id; rotulo.className = `${bt.className} fixa`; rotulo.append(...bt.childNodes); bt.replaceWith(rotulo); }
+  }
   // Páginas que a ficha tirou do app (caps.semPaginas): a linha de cada uma some da lateral de vez (style.css), sem
   // depender do `hidden`, que a licença e a máquina ligam e desligam; abrir, quem recusa é o paginas.ts (paginaAbre).
   for (const linha of linhasEscondidas(caps.semPaginas)) document.getElementById(linha)?.setAttribute("data-sem-pagina", "");

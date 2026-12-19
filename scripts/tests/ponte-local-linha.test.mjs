@@ -47,7 +47,7 @@ test("nome da pasta e o aviso de antes de escolher (o que a pessoa precisa saber
 
 test("a lateral tem a linha no grupo Agente, com os dois botões e a nota", () => {
   const html = readFileSync(new URL("../../src/renderer/index.html", import.meta.url), "utf8");
-  const grupo = html.slice(html.indexOf('id="agente-linhas"'), html.indexOf('<div class="sidebar-group">Páginas</div>'));
+  const grupo = html.slice(html.indexOf('id="agente-linhas"'), html.indexOf('id="sidebar-status"')); // o grupo fica no pé da lateral, antes do status
   for (const id of ["ponte-line", "ponte-line-text", "ponte-line-pasta", "ponte-line-btn", "ponte-line-nota", "ponte-line-ajustes", "ponte-acesso", "ponte-acesso-texto", "ponte-acesso-btn"]) assert.ok(grupo.includes(`id="${id}"`), id);
   assert.match(readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8"), /LINHAS_AGENTE = \[[^\]]*"ponte-line"/);
   // Lateral enxuta: na linha só o estado e ligar/desligar; "pasta…" e o nível de acesso ficam juntos na faixa de baixo,

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resumoAgente, grupoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, partesNovaConversa, iconeDoModo, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
+import { resumoAgente, grupoAgente, rotuloDoResumo, paginasAbertas, CHAVE_PAGINAS, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, partesNovaConversa, iconeDoModo, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
 
 const ler = (arquivo) => readFileSync(new URL(`../../src/renderer/${arquivo}`, import.meta.url), "utf8");
 const l = (visivel, pronto) => ({ visivel, pronto });
@@ -63,16 +63,45 @@ test("texto de exemplo da caixa segue a janela", () => {
   assert.ok(ler("index.html").includes(`placeholder="${placeholderDaCaixa("")}"`));
 });
 
-test("o grupo Agente guarda as três linhas de estado, com os ids de sempre, dentro de #atalhos", () => {
+test("o grupo Agente guarda as três linhas de estado, com os ids de sempre, no pé da lateral", () => {
   const html = ler("index.html");
-  const atalhos = /<div id="atalhos"[^>]*>([\s\S]*?)<!-- Seletor de lista/.exec(html);
-  assert.ok(atalhos, "#atalhos existe");
-  const linhas = /<div id="agente-linhas"[^>]*>([\s\S]*?)\n {12}<\/div>/.exec(atalhos[1]);
-  assert.ok(linhas, "#agente-linhas existe dentro de #atalhos");
+  const pe = /<div class="lateral-pe">([\s\S]*?)<!-- Quem\/onde\/como desta janela/.exec(html);
+  assert.ok(pe, ".lateral-pe existe, antes do #sidebar-status");
+  const linhas = /<div id="agente-linhas"[^>]*>([\s\S]*?)\n {10}<\/div>/.exec(pe[1]);
+  assert.ok(linhas, "#agente-linhas existe dentro do pé");
   for (const id of ["wa-line", "cl-line", "ollama-line", "cl-line-btn", "ollama-line-btn"]) assert.ok(linhas[1].includes(`id="${id}"`), `${id} no grupo Agente`);
-  assert.match(atalhos[1], /<button[^>]*id="agente-resumo"[^>]*aria-controls="agente-linhas"/);
+  assert.match(pe[1], /<button[^>]*id="agente-resumo"[^>]*aria-controls="agente-linhas"/);
   // As páginas ficam fora do grupo recolhível: nenhuma linha de navegação some atrás do resumo.
   assert.ok(!linhas[1].includes("acervo-line"));
+  // Fora do .sidebar-foot: paintArquivadas esconde o rodapé inteiro quando não há conversa arquivada, e levaria o cartão junto.
+  const rodape = /<div class="sidebar-foot">([\s\S]*?)\n {6}<\/div>/.exec(html);
+  assert.ok(rodape && rodape[1].includes('id="sidebar-archived"') && !rodape[1].includes("agente-grupo"));
+  // E fora de #atalhos, que recolhe com o título "Páginas".
+  const atalhos = /<div id="atalhos"[^>]*>([\s\S]*?)<div id="sidebar-list"/.exec(html);
+  assert.ok(atalhos && !atalhos[1].includes("agente-grupo") && atalhos[1].includes('id="tutoriais-line"'));
+});
+
+test("o resumo do cartão do Agente leva o título do grupo na própria linha", () => {
+  assert.equal(rotuloDoResumo("Agente", "0 de 2 prontos"), "Agente · 0 de 2 prontos");
+  assert.equal(rotuloDoResumo("Claude Code", "2 de 2 prontos"), "Claude Code · 2 de 2 prontos");
+  assert.equal(rotuloDoResumo("", "1 de 2 pronto"), "1 de 2 pronto");
+  assert.match(ler("renderer.ts"), /texto\.textContent = r\.modo === "resumo" \? rotuloDoResumo\(/);
+});
+
+test("páginas da lateral: a nova nasce aberta e tem a chave dela; a de antes nasce recolhida", () => {
+  assert.equal(paginasAbertas(null, true), true);
+  assert.equal(paginasAbertas("1", true), true);
+  assert.equal(paginasAbertas("0", true), false);
+  assert.equal(paginasAbertas(null, false), false);
+  assert.equal(paginasAbertas("0", false), false);
+  assert.equal(paginasAbertas("1", false), true);
+  // A chave antiga não vale de escolha na lateral nova: o app a gravava sozinho ("0") a cada abertura.
+  assert.notEqual(CHAVE_PAGINAS.nova, CHAVE_PAGINAS.antiga);
+  assert.equal(CHAVE_PAGINAS.antiga, "atalhosAbertos");
+  const fonte = ler("renderer.ts");
+  // O arranque aplica a preferência sem gravá-la: padrão gravado viraria escolha.
+  assert.match(fonte, /setAtalhosAbertos\(atalhosLembrado\(\), \{ lembrar: false \}\);/);
+  assert.ok(!fonte.includes('localStorage.setItem("atalhosAbertos"'));
 });
 
 test("os botões só de ícone da caixa têm nome para leitor de tela", () => {

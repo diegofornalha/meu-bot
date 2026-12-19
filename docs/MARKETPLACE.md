@@ -35,8 +35,9 @@ ficha e sem produto no catálogo do ambiente não aparece, e `/marketplace/<slug
 
 ## Quando o item é um adicional de outro app
 
-O "Modelo mais avançado" (`meu-bot-modelo-avancado`, 17 dez 2026) não é um app: é um adicional do Claude Code
-Compartilhado, que libera o modelo do topo (hoje o Fable) nas contas do Claude da máquina compartilhada. Um adicional
+O "Modelo mais avançado" (`meu-bot-modelo-avancado`, 17 dez 2026; à venda nos dois ambientes) não é um app: é um
+adicional do Claude Code Compartilhado, que libera o modelo do topo (hoje o Fable) nas contas do Claude da máquina
+compartilhada. Um adicional
 entra em `ADICIONAIS` (`conta-api/src/pagamento-core.ts`) com o add-on `base`, e o checklist muda nisto:
 
 - **Pré-requisitos:** não há app derivado, `produto.json` nem página de download. O nome entra em `ADDONS` de
@@ -51,6 +52,12 @@ entra em `ADICIONAIS` (`conta-api/src/pagamento-core.ts`) com o add-on `base`, e
   o produto no catálogo **liga a trava para todos os participantes daquele ambiente**: quem não tem o adicional passa a
   conversar do Opus para baixo em até 5 minutos depois de o site ser publicado. Antes do passo 8, dê a cortesia do
   adicional a quem deve manter o modelo sem pagar (o super admin sempre tem).
+- **Antes de ligar um ambiente, a máquina tem de estar pronta**, nesta ordem: o provisionador (as duas instâncias) e
+  o Claude Code Global na versão que conhece o adicional; **toda box daquele ambiente no backend 1.18.24 ou mais
+  novo** (o anterior não entende a recusa do Claude Code Global e mostraria o erro cru a cada turno; confira
+  `~/.local/share/meu-bot/backend/VERSION` de cada box); e, para a pessoa ver o cadeado e o "Contratar", o app na
+  versão que tem o botão de modelo (1.14.0). Atualizar as peças da máquina não muda nada enquanto o site do ambiente
+  não manda o campo.
 - **A compra de teste** troca o passo 4 da lista abaixo por: o botão de modelo do app passa a oferecer o modelo do
   topo sem cadeado e a conversa responde por ele (o modelo fica na transcrição do Claude Code da box).
 
