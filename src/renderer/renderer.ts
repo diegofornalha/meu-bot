@@ -1958,7 +1958,8 @@ const acervoPage = definePage("acervo", "Acervo", $<HTMLElement>("acervo-panel")
       acervoList.append(item);
     }
   }
-  if (objectiveState?.available === true) {
+  // Só no app que tem o WhatsApp: no Claude Code Compartilhado (a ficha tira o WhatsApp) a seção e o tutorial 7 não existem.
+  if (objectiveState?.available === true && temWhatsapp(caps.semPaginas)) {
     acervoList.append(el("div", "tut-group", `Skills do agente do WhatsApp em ${hostLabel(windowHost)}`));
     if (machine.length === 0) acervoList.append(el("div", "acervo-empty", "O agente do WhatsApp ainda não tem skills próprias. O tutorial 7 cria a primeira: o objetivo dele no WhatsApp."));
     for (const sk of machine) {

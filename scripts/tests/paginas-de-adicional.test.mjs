@@ -155,3 +155,14 @@ test("Compartilhado: o Acervo volta com o adicional dele ou o Pro (super admin p
   assert.match(f, /addon === ADDON_ACERVO \? acessoDaPagina\("acervo", license, windowHost, caps\.planoExigido, caps\.produto\)/);
   assert.match(fonte("conta-api/src/pagamento-core.ts"), /"meu-bot-acervo": "Acervo"/);
 });
+
+test("Acervo: a seção do agente do WhatsApp só aparece no app que tem WhatsApp", async () => {
+  const { temWhatsapp } = await import("../../dist/shared/sem-paginas.js");
+  assert.equal(temWhatsapp(["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"]), false, "Compartilhado: a seção some");
+  assert.equal(temWhatsapp([]), true, "meu-bot: nada muda");
+  const r = fonte("src/renderer/renderer.ts");
+  const i = r.indexOf("Skills do agente do WhatsApp em");
+  assert.ok(i > 0);
+  assert.match(r.slice(r.lastIndexOf("\n  if (", i), i), /if \(objectiveState\?\.available === true && temWhatsapp\(caps\.semPaginas\)\) \{/);
+});
+
