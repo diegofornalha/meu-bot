@@ -168,7 +168,7 @@ const crmOk = (license, now = Date.now()) => proOk(license, now) || produtoOk(li
  * Add-ons que este backend conhece (cópia de ADDONS em src/main/app/variant-core.ts; o teste produtos-alinhados confere).
  * O backend roda na máquina, sem acesso ao código do app: por isso a cópia.
  */
-const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-video', 'meu-bot-compartilhado', 'meu-bot-modelo-avancado', 'meu-bot-anexos', 'meu-bot-navegador', 'meu-bot-fila', 'meu-bot-computador', 'meu-bot-google', 'meu-bot-crm-avulso'];
+const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-video', 'meu-bot-compartilhado', 'meu-bot-modelo-avancado', 'meu-bot-anexos', 'meu-bot-navegador', 'meu-bot-fila', 'meu-bot-computador', 'meu-bot-google', 'meu-bot-crm-avulso', 'meu-bot-acervo'];
 /**
  * Produtos de módulos que não pedem o add-on na licença: a trava é o acesso git ao repositório privado (cópia de
  * `Addon.semLicenca` em src/main/app/variant-core.ts; o teste produtos-alinhados confere).

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { ADDON_COMPUTADOR, ADDON_GOOGLE, ADDON_NAVEGADOR, PAGINAS_ESCONDIVEIS, comandoDoApp, linhasEscondidas, paginaDoApp } from "../../dist/shared/sem-paginas.js";
+import { ADDON_ACERVO, ADDON_COMPUTADOR, ADDON_GOOGLE, ADDON_NAVEGADOR, PAGINAS_ESCONDIVEIS, comandoDoApp, linhasEscondidas, paginaDoApp } from "../../dist/shared/sem-paginas.js";
 import { ADICIONAL_DA_PAGINA, PAGINAS_DE_ADICIONAL, adicionalDaPagina, paginaDeAdicionalPresente, paginasALembrar, paginasLembradas, semPaginasDaJanela, soComAdicional } from "../../dist/shared/paginas-de-adicional.js";
 import { acessoDaPagina, browserAccess, computadorAccess, googleAccess, navegadorAccess } from "../../dist/renderer/lib/pro.js";
 
@@ -25,7 +25,9 @@ test("as cinco páginas e o adicional de cada uma", () => {
   assert.equal(ADICIONAL_DA_PAGINA.navegador, ADDON_NAVEGADOR);
   assert.equal(ADICIONAL_DA_PAGINA.gmail, ADICIONAL_DA_PAGINA["conta-google"], "o E-mail lê a Conta Google: um adicional só para as duas");
   for (const p of PAGINAS_DE_ADICIONAL) assert.ok(PAGINAS_ESCONDIVEIS.some((e) => e.id === p && e.tipo === "pagina"), `${p}: é uma página que pode sair`);
-  // O Navegador, o Computador e o Google e E-mail já são vendidos; o do Acervo é o nome reservado e tem de caber num nome de produto.
+  // Os quatro adicionais estão no catálogo do app e na cópia do backend (o do Acervo, por enquanto só de cortesia).
+  assert.equal(ADICIONAL_DA_PAGINA.acervo, ADDON_ACERVO);
+  for (const a of new Set(Object.values(ADICIONAL_DA_PAGINA))) { assert.ok(ADDONS.some((x) => x.nome === a && x.modulos === false && x.semLicenca === false), `${a} em ADDONS`); assert.ok(req("../../backend-colima/licenca.js").ADDONS.includes(a), `${a} no backend`); }
   assert.equal(ADICIONAL_DA_PAGINA.gmail, ADDON_GOOGLE);
   for (const p of ["navegador", "computador", "conta-google", "gmail"]) assert.ok(ADDONS.some((a) => a.nome === ADICIONAL_DA_PAGINA[p]), `${p}: o adicional está em ADDONS`);
   assert.equal(ADICIONAL_DA_PAGINA.computador, ADDON_COMPUTADOR);

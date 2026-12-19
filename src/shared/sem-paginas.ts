@@ -148,3 +148,10 @@ export const PAGINAS_DO_ADDON: Readonly<Record<string, string>> = { navegador: A
 export function semPaginasComAddons(semPaginas: readonly string[], temAddon: (nome: string) => boolean): string[] {
   return semPaginas.filter((p) => { const addon = PAGINAS_DO_ADDON[p]; return addon === undefined || !temAddon(addon); });
 }
+
+/**
+ * Adicional "Acervo" (add-on de ADDONS em src/main/app/variant-core.ts, com a cópia em backend-colima/licenca.js):
+ * libera, como o Pro, a página Acervo no meu-bot (paginas-de-adicional.ts). É só a página: as skills são do bot e
+ * continuam com ele sem o adicional. Não está em PAGINAS_DO_ADDON: o app cuja ficha tira o Acervo continua sem ele.
+ */
+export const ADDON_ACERVO = "meu-bot-acervo";

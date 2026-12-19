@@ -11,16 +11,15 @@
  * (lib/pro.ts), o main recusa (licenca/acesso.ts) e a máquina também (backend-colima/licenca.js). E nada é apagado de
  * quem deixa de ter o acesso: as skills, a conta Google conectada e os dados ficam na máquina, e a página volta com ele.
  */
-import { ADDON_COMPUTADOR, ADDON_GOOGLE, ADDON_NAVEGADOR } from "./sem-paginas.js";
+import { ADDON_ACERVO, ADDON_COMPUTADOR, ADDON_GOOGLE, ADDON_NAVEGADOR } from "./sem-paginas.js";
 
 /**
  * O adicional que libera cada página, pelo nome que ele tem em ADDONS (src/main/app/variant-core.ts). A Conta Google e
- * o E-mail são um adicional só (o E-mail lê a Conta Google da máquina). O Navegador, o Computador e o Google e E-mail
- * já estão no catálogo; o do Acervo é o nome reservado (docs/planos/recursos-pagos.md), e enquanto ele não chega ao
- * catálogo a página é só do Pro.
+ * o E-mail são um adicional só (o E-mail lê a Conta Google da máquina). Os quatro estão no catálogo; o do Acervo ainda
+ * não tem preço, e por enquanto só é dado por cortesia (docs/planos/recursos-pagos.md).
  */
 export const ADICIONAL_DA_PAGINA: Readonly<Record<string, string>> = {
-  acervo: "meu-bot-acervo",
+  acervo: ADDON_ACERVO,
   "conta-google": ADDON_GOOGLE,
   gmail: ADDON_GOOGLE,
   computador: ADDON_COMPUTADOR,
