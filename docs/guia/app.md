@@ -398,7 +398,7 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   agente ou Backend, Modelos em etiquetas), montado a partir de `fatos` (`describeProbe`, `lib/probe-text.ts`); o
   `text` da sondagem não mudou e continua sendo o que "Copiar erro" e a dica da vista simples usam. Aviso, erro,
   "verificando…" e instalação usam o mesmo cartão no tom do estado, sempre por `pintarStatus` (`picker.ts`): nada
-  escreve direto no `#pk-status`. Até 520 px a grade vira uma coluna e o "visto há" desce para a sublinha; na vista
+  escreve direto no `#pk-status`. Até 520 px a grade vira uma coluna e o "visto há" desce para uma terceira linha; na vista
   simples a sublinha some e o cartão diz só "Pronto para abrir".
 - Onboarding: "pular" virou texto pequeno em cinza (não se clica por reflexo); pular mostra o cartão
   "Onboarding pulado" por 4,5 s com o caminho para refazer (`SKIPPED_MESSAGE`). A lista de conversas

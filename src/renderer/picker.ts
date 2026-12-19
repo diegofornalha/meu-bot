@@ -194,8 +194,6 @@ function pintarSub(host: string): void {
     : [...(rowLabel(host) !== host ? [host] : []), ...enderecoLabel(host, enderecos[host]).split(" · ").filter((x) => x.trim() !== "")];
   const texto = partes.join(" · ");
   r.subEl.replaceChildren(texto);
-  // Janela estreita: o "visto há" sai da direita da linha e vem para o fim da sublinha (picker.css).
-  if (meta !== null && meta.visto !== "") r.subEl.append(el("span", "visto-sub", ` · ${meta.visto}`));
   r.subEl.title = texto;
   r.subEl.hidden = texto === "";
 }
@@ -219,7 +217,9 @@ function buildRows(): void {
     const badge = el("span", "badge open", "janela aberta");
     badge.hidden = !openHosts.has(host);
     const lado = el("div", "row-lado"); lado.append(badge);
-    { const visto = person === undefined ? "" : personMeta(person).visto; if (visto !== "") lado.append(el("span", "visto", visto)); }
+    // O "visto há" existe duas vezes e o picker.css mostra uma: à direita, ou, em janela estreita, numa terceira
+    // linha (no fim da sublinha as reticências de um e-mail comprido o cortavam).
+    { const visto = person === undefined ? "" : personMeta(person).visto; if (visto !== "") { lado.append(el("span", "visto", visto)); principal.append(el("div", "visto-sub", visto)); } }
     // Só num computador do Grok Bot: aliviar agora (abre a janela de alívio e fecha o seletor).
     const relieveBtn = el("button", "relieve", "🧯");
     relieveBtn.type = "button";
