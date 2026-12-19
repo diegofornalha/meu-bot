@@ -301,6 +301,8 @@
     <!-- Um cartão só: o campo em cima, sem borda própria; embaixo, à esquerda o controle segmentado (modo do agente,
          modelo do Claude, atalho da lista) e à direita Novo e Enviar. -->
     <div class="composer-caixa">
+    <!-- Fila: o que se escreve durante a resposta sai sozinho quando ela termina (paintFila, lib/fila-core.ts). -->
+    <div id="fila" class="fila" aria-live="polite" hidden></div>
     <textarea id="input" rows="2" placeholder="Pergunte algo ou peça uma tarefa…"></textarea>
     <div class="composer-barra">
     <div class="composer-modos">
