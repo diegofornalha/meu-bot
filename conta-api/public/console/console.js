@@ -3,6 +3,7 @@ import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, addons
 import { SITUACOES, beneficiosDo, buscaComFiltro, categoriaDoItem, categoriasPresentes, comPrevistos, destaquesDa, filtroDaUrl, iconeDo, linhaDaDependencia, montarVitrine, situacaoDoItem } from "./vitrine-core.js";
 import { POR_PAGINA, estadoDoPaginador, fatiaDaPagina, prenderPagina } from "./paginas-core.js";
 import { LEGENDA_DO_USO, PERIODOS_DO_USO, colunasDaCurva, contasDoUso, estadoDoUso, linhasDoUso } from "./uso-core.js";
+import { gruposVisiveis, iconeDaSecao, navegacaoMovel } from "./nav-core.js";
 // Console da conta meu-bot (console.agentesgrok.com/account/* e /organizations/<slug>/members|settings, molde Rambox). Entra pela mesma página de
 // login do app (auth.agentesgrok.com) com esquema=web: o console gera state + PKCE, a página devolve #code&state, e
 // POST /token {grant:"web"} vira um token de acesso de 1 h guardado neste navegador (localStorage: outra aba, inclusive
@@ -222,6 +223,7 @@ function mostrarConsole(c) {
   $("menu-janelas").hidden = !(admin && c.admin === "super");
   $("menu-audit").hidden = !(admin && c.admin === "super");
   $("menu-usage").hidden = !(admin && c.admin === "super");
+  pintarNav(r);
   for (const id of ["ad-overview", "ad-plan", "ad-devices", "ad-support"]) $(id).hidden = !admin;
   for (const d of document.querySelectorAll("details.pessoal")) d.open = pessoalAberto(admin, d.closest("section")?.dataset.secao);
   if ((secao === "access" || secao === "sales" || secao === "orgs" || secao === "janelas" || secao === "audit" || secao === "usage") && !(admin && c.admin === "super")) { history.replaceState(null, "", "/account/overview"); mostrarConsole(c); return; }
@@ -504,7 +506,8 @@ function pintarMenuOrgs(c) {
   const box = $("menu-orgs"); box.replaceChildren();
   for (const o of c.orgs ?? []) {
     const a = el("a"); a.href = `/organizations/${o.slug}/members`; a.dataset.secao = "org"; a.dataset.slug = o.slug;
-    a.append(el("span", "ico", "▣"), document.createTextNode(o.nome), selo(PAPEL_ORG[o.papel] ?? o.papel));
+    a.dataset.rotulo = o.nome; a.dataset.selo = PAPEL_ORG[o.papel] ?? o.papel;
+    a.append(svgIcone("org"), document.createTextNode(o.nome), selo(a.dataset.selo));
     box.append(a);
   }
 }
@@ -1266,6 +1269,49 @@ function pintarQuem(c) {
   $("quem-nome").textContent = c.nome ?? c.email; $("quem-email").textContent = c.nome ? c.email : (c.admin ? `admin (${c.admin})` : "");
   const foto = typeof c.foto === "string" && /^https:\/\//.test(c.foto);
   $("quem-foto").hidden = !foto; $("quem-inicial").hidden = foto; if (foto) $("quem-foto").src = c.foto; $("quem-inicial").textContent = inicial(c);
+  // O cabeçalho do menu da conta repete o botão; no celular o botão é só o avatar, e o nome vai no aria-label.
+  $("mc-nome").textContent = $("quem-nome").textContent; $("mc-email").textContent = $("quem-email").textContent;
+  $("mc-foto").hidden = !foto; $("mc-inicial").hidden = foto; if (foto) $("mc-foto").src = c.foto; $("mc-inicial").textContent = inicial(c);
+  $("conta-abrir").setAttribute("aria-label", `Sua conta: ${c.nome ?? c.email}`);
+}
+/** Um ícone de traço do menu (ICONES_DO_MENU, nav-core.js), no mesmo desenho dos ícones da vitrine. */
+function svgIcone(nome, classe = "ico") {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", classe); path.setAttribute("d", iconeDaSecao(nome));
+  svg.append(path); return svg;
+}
+/** Os itens do #menu como o nav-core os lê; os escondidos por papel vão com `visivel: false`. */
+const itensDoMenu = () => [...$("menu").querySelectorAll("a[data-secao]")].map((a) => ({
+  secao: a.dataset.secao, slug: a.dataset.slug ?? null, href: a.getAttribute("href"), rotulo: a.dataset.rotulo ?? a.textContent.trim(), selo: a.dataset.selo ?? null, visivel: !a.hidden,
+}));
+/** O rótulo de cada grupo da lateral (some o de grupo sem item visível), as abas de baixo e a folha "Mais" do celular. */
+function pintarNav(r) {
+  const itens = itensDoMenu(), vistos = new Set(gruposVisiveis(itens).map((g) => g.chave));
+  for (const g of $("menu").querySelectorAll(".grupo[data-grupo]")) g.hidden = !vistos.has(g.dataset.grupo);
+  const m = navegacaoMovel(itens, r.secao, r.slug);
+  const aba = (tag, nome, rotulo, ativa) => { const x = el(tag, `aba-movel${ativa ? " ativo" : ""}`); x.append(svgIcone(nome), el("span", "", rotulo)); return x; };
+  const abas = m.abas.map((i) => {
+    const a = aba("a", i.secao, i.rotulo, m.ativa === i.secao); a.href = i.href; a.dataset.secao = i.secao;
+    if (m.ativa === i.secao) a.setAttribute("aria-current", "page");
+    return a;
+  });
+  const mais = aba("button", "mais", "Mais", m.ativa === "mais"); mais.type = "button"; mais.id = "abas-mais";
+  mais.setAttribute("aria-haspopup", "dialog"); mais.setAttribute("aria-controls", "folha-mais");
+  $("abas-moveis").replaceChildren(...abas, mais);
+  $("folha-mais-grupos").replaceChildren(...m.grupos.map((g) => {
+    const caixa = el("section", "folha-secao"), lista = el("div", "folha-grupo");
+    if (g.rotulo) caixa.append(el("h3", "", g.rotulo));
+    for (const i of g.itens) {
+      const a = el("a", "folha-linha"); a.href = i.href; a.dataset.secao = i.secao;
+      if (i.atual) a.setAttribute("aria-current", "page");
+      a.append(svgIcone(i.secao), el("span", "folha-rotulo", i.rotulo));
+      if (i.selo) a.append(selo(i.selo));
+      a.append(svgIcone("seta", "ico folha-seta"));
+      lista.append(a);
+    }
+    caixa.append(lista);
+    return caixa;
+  }));
 }
 function cartao(ico, rotulo, ...valor) {
   const box = el("div", "cartao-info"); box.append(el("span", "ico", ico));
@@ -1749,6 +1795,7 @@ function pintarMarketplace(c) {
     const nomes = Object.fromEntries(MKT.map((x) => [x.id, x.nome]));
     const tem = semPrazo(l) ? [`Pro ${INFINITO}`, TODOS_ADDONS] : oQueAContaTem(c, nomes);
     $("mk-tem").textContent = tem.length === 0 ? "Ainda nada além da conta gratuita. Comece pelo Pro." : `${tem.join(" · ")}.`;
+    $("mk-tem").title = $("mk-tem").textContent; // no celular a faixa é uma linha só, cortada com reticências
     pintarVitrine(c);
     return;
   }
@@ -1941,6 +1988,24 @@ $("ad-perfil-form").addEventListener("submit", (ev) => { ev.preventDefault(); co
 $("ad-busca-form").addEventListener("submit", (ev) => { ev.preventDefault(); void carregarVisao($("ad-busca").value.trim()).then(() => { if (conta !== null) mostrarConsole(conta); }).catch((e) => mostrarErro(e?.message ?? String(e))); });
 // Os links do menu são caminhos reais (o Worker serve a mesma página para /account/* e /organizations/*), mas trocar de seção não precisa recarregar.
 $("menu").addEventListener("click", (ev) => { const a = ev.target.closest("a[data-secao]"); if (a === null || conta === null) return; ev.preventDefault(); history.pushState(null, "", a.getAttribute("href")); mostrarConsole(conta); });
+// Os ícones de traço do menu e do menu da conta (nav-core.js); os das organizações nascem em pintarMenuOrgs.
+for (const s of document.querySelectorAll("#menu a[data-secao] > .ico, #console [data-icone]")) s.replaceWith(svgIcone(s.dataset.icone ?? s.closest("[data-secao]").dataset.secao, s.className));
+// Folhas (o menu da conta e o "Mais" do celular): o toque no fundo (o próprio <dialog>, fora do .folha-corpo) e o × fecham.
+for (const d of [$("menu-conta"), $("folha-mais")]) d.addEventListener("click", (ev) => { if (ev.target === d || ev.target.closest("[data-fechar]") !== null) d.close(); });
+const abrirFolha = (id) => { if (!$(id).open) $(id).showModal(); };
+$("conta-abrir").addEventListener("click", () => abrirFolha("menu-conta"));
+// As abas e a folha "Mais" navegam como o menu, e a página nova começa do topo.
+$("abas-moveis").addEventListener("click", (ev) => {
+  if (ev.target.closest("#abas-mais") !== null) { abrirFolha("folha-mais"); return; }
+  const a = ev.target.closest("a[data-secao]"); if (a === null) return;
+  irPara(ev, a.getAttribute("href")); window.scrollTo(0, 0);
+});
+$("folha-mais").addEventListener("click", (ev) => {
+  const a = ev.target.closest("a[data-secao]"); if (a === null) return;
+  $("folha-mais").close(); irPara(ev, a.getAttribute("href")); window.scrollTo(0, 0);
+});
+// A folha "Mais" é só do celular: se a janela alarga com ela aberta, ela fecha (a lateral volta a mostrar o menu).
+matchMedia("(min-width: 761px)").addEventListener("change", (ev) => { if (ev.matches && $("folha-mais").open) $("folha-mais").close(); });
 $("org-abas").addEventListener("click", (ev) => { const a = ev.target.closest("a[data-aba]"); if (a === null || conta === null) return; ev.preventDefault(); history.pushState(null, "", a.getAttribute("href")); mostrarConsole(conta); });
 $("org-nova-form").addEventListener("submit", (ev) => { ev.preventDefault(); void orgCriar(); });
 $("org-nova-form").elements.nome.addEventListener("input", (ev) => { const f = $("org-nova-form"); if (f.elements.slug.dataset.auto === "1") f.elements.slug.value = slugDoNome(ev.currentTarget.value); orgNovaPrevia(); });
