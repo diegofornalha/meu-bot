@@ -1734,7 +1734,7 @@ body.lateral-nova .tabs-menu-cell:has(> .tabs-plus:not([hidden])) { padding-righ
 body.lateral-nova .tabs { padding-left: 0; }
 .bt-lista { display: inline-grid; place-items: center; flex: none; }
 .topbar-mini .bt-lista { width: 26px; height: 24px; padding: 0; }
-.topbar .btn.bt-lista { width: var(--h-1); padding: 0; }
+.topbar .btn.bt-lista { width: var(--h-1); padding: 0; justify-content: center; }
 /* Na barra recolhida de uma janela estreita o botão da lista toma o lugar da versão (que segue na barra aberta e na
    faixa de depuração): sem isso a seta de mostrar a barra saía pela direita em 360 px. */
 @media (max-width: 420px) { body.lateral-nova .topbar-mini .app-version { display: none; } }
