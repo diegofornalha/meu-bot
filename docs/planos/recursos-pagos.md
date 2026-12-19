@@ -29,7 +29,7 @@ organização "de R$ 97 por R$ 47"; Claude Code Compartilhado R$ 249; Finanças,
 | Recurso | O que vira pago | Situação hoje |
 |---|---|---|
 | Navegador do agente | o agente navegando no chat (`agenteNavegador`) e no WhatsApp (`navegador-whatsapp*.ts`); a aba fica como está | no Pro, travado no app e na máquina |
-| Computador | a tela da máquina ao vivo e o controle remoto | no Pro |
+| Computador | a tela da máquina ao vivo (ver e mexer, pelo noVNC) | no Pro, e avulso (`meu-bot-computador`, 19 dez 2026) |
 | Google + E-mail | Conta Google e E-mail; Gmail, Agenda, planilhas e backup pelo agente | no Pro; saem juntas pelo `semPaginas` |
 | Voz | voz "sempre" e escolha de voz | só nas máquinas OpenClaw (`docs/PRODUTO.md`, camada Evolução) |
 | Grupos do WhatsApp | o agente respondendo em grupos | só nas máquinas OpenClaw |
@@ -119,6 +119,24 @@ admin** (o super admin recebe o catálogo inteiro).
 3. Máquinas no backend 1.18.27 e app com esta versão.
 4. Decisão do dono: quem já paga o Pro continua com o Navegador?
 
+## Computador: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-computador`** ("Computador", R$ 97/mês, `modulos: false`): libera a página Computador como o
+  Pro. A regra é **Pro OU o adicional** (`computadorAccess` no renderer, `assertComputador` no main); quem paga o Pro
+  não perde nada.
+- **Sem trava no backend:** a tela vai do app à máquina pelo SSH (comando, scp e o forward do noVNC), sem passar pelo
+  `server.js`. A máquina guarda o adicional na licença como qualquer `meu-bot-*` (`parseProdutos`); o backend
+  (1.18.29) só o soma à cópia de `ADDONS`, que o teste `produtos-alinhados` compara com a do app.
+- **Lateral:** a linha Computador só aparece com o acesso; o bloqueio vende o Computador e o botão leva a
+  `/account/marketplace/computador`, não ao plano.
+- **Compartilhado:** o Computador **não** volta pela licença (fora de `PAGINAS_DO_ADDON`): a máquina de lá é de todos, e
+  mostrar a tela dela a cada participante é outra decisão.
+- **Fora deste adicional:** o controle remoto do app (o MCP de Configurações) e a tela que o agente usa sozinho
+  (`tela-agente.sh`) não eram do Pro e continuam como estão: travá-los tiraria algo de quem não paga.
+- **Site:** ficha `computador`, produto do Modo Teste só no staging; a produção vai numa PR à parte, depois da compra de
+  teste (exceção em `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, o Computador continua em `MODULOS_PREVISTOS`:
+  o `comPrevistos` o tira sozinho onde o catálogo vende (o staging) e ele segue "Em breve" na produção.
+
 ## Google e E-mail: o que foi feito (19 dez 2026)
 
 - **Adicional `meu-bot-google`** ("Google e E-mail", R$ 97/mês, `modulos: false`): libera, como o Pro, as páginas Conta
@@ -134,4 +152,3 @@ admin** (o super admin recebe o catálogo inteiro).
 - **Site:** ficha `google-e-email`, produto do Modo Teste só no staging; a produção numa PR à parte (exceção em
   `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, segue em `MODULOS_PREVISTOS`, como o Computador: o `comPrevistos`
   o tira onde o catálogo vende.
-

@@ -1,6 +1,6 @@
 import type { LicenseView } from "../../shared/ipc";
 import { byId as $ } from "../lib/dom.js";
-import { browserAccess, crmProprioOk, googleAccess, planoLiberaPro } from "../lib/pro.js";
+import { computadorAccess, crmProprioOk, googleAccess, planoLiberaPro } from "../lib/pro.js";
 import { ctx } from "../app/ctx.js";
 
 export let license: LicenseView | null = null;
@@ -13,9 +13,9 @@ export const motorCrm = (): "proprio" | "streak" => ctx.crmState?.motor ?? (ctx.
 const planBadge = $<HTMLElement>("plan-badge");
 const miniPlan = $<HTMLElement>("mini-plan");
 export function setPlanBadge(pro: boolean): void { const show = pro && ctx.caps.planoExigido === "free"; planBadge.hidden = !show; miniPlan.hidden = !show; }
-/** Linha "Computador" na lateral: só para quem tem o Pro em dia; sem o plano (ou antes da licença chegar) fica escondida. */
+/** Linha "Computador" na lateral: só com o Pro ou o adicional Computador em dia; sem eles (ou antes da licença chegar) fica escondida. */
 const computadorLine = $<HTMLElement>("computador-line");
-function paintComputadorLine(): void { computadorLine.hidden = !ctx.caps.telaComputador || browserAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; }
+function paintComputadorLine(): void { computadorLine.hidden = !ctx.caps.telaComputador || computadorAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; }
 /** Linhas "Conta Google" e "E-mail": só com o Pro ou o adicional Google e E-mail em dia; sem eles (ou antes da licença chegar) ficam escondidas. */
 const googleLines = [$<HTMLElement>("conta-google-line"), $<HTMLElement>("gmail-line")];
 function paintGoogleLines(): void { const sem = googleAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; for (const l of googleLines) l.hidden = sem; }
