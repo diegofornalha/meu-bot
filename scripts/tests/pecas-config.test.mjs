@@ -78,3 +78,14 @@ test("leituras da licença: uma leitura sozinha pinta, e cada contador é indepe
   assert.equal(primeira(), false);
   assert.equal(segunda(), true);
 });
+
+// A escolha do tema: "Igual ao do computador" é bem mais longo que "Claro" e "Escuro". Com os três botões da mesma
+// largura e altura fixa, ele quebrava e saía por baixo do botão (19 dez 2026). Cada botão parte da largura do próprio
+// texto, e nenhuma regra dele fixa a altura: se faltar largura, o texto quebra dentro e o botão cresce.
+test("os botões do tema partem da largura do texto e não têm altura fixa", () => {
+  const css = readFileSync(new URL("../../src/renderer/style.css", import.meta.url), "utf8");
+  const regras = [...css.matchAll(/^([^{}\n]*#tema-escolha button)\s*\{([^}]*)\}/gm)].filter((m) => !m[1].includes(":focus-visible"));
+  assert.ok(regras.length >= 1, "a regra dos botões do tema sumiu do style.css");
+  assert.ok(regras.some((m) => /flex:\s*1 1 auto/.test(m[2])), "os botões do tema voltaram a dividir a largura por igual");
+  for (const m of regras) assert.doesNotMatch(m[2], /(^|[;\s])height:/, `altura fixa em "${m[1].trim()}"`);
+});

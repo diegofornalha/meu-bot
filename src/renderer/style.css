@@ -445,10 +445,13 @@ dialog details.group textarea, dialog details.group input, dialog details.group 
 /* A explicação é texto corrido: como caixa flex, um trecho em negrito virava coluna à parte. */
 #settings-dialog details.group > p.hint { display: block; }
 #settings-dialog #tema-escolha { flex: 0 1 420px; min-width: min(300px, 100%); }
-/* No Duo fechado a escolha do tema desce para baixo do nome e ocupa a largura; "Igual ao do computador" quebra dentro do botão. */
+/* No Duo fechado a escolha do tema desce para baixo do nome e ocupa a largura. */
 body.duo-fechado #settings-dialog #tema-escolha { flex-basis: 100%; }
-body.duo-fechado #settings-dialog #tema-escolha button { height: auto; min-height: var(--h-2); padding: 4px 6px; line-height: 1.25; white-space: normal; }
-#settings-dialog #tema-escolha button { height: var(--h-1); font-size: var(--t-2); }
+/* Cada botão parte da largura do próprio texto e a sobra é dividida entre os três: com os três iguais, "Igual ao do
+   computador" não cabia no seu terço, quebrava e saía por baixo do botão, que tinha altura fixa (19 dez 2026). Sem
+   altura fixa: se um dia faltar largura, o texto quebra dentro do botão e os três crescem juntos. */
+#settings-dialog #tema-escolha button { flex: 1 1 auto; min-height: var(--h-1); font-size: var(--t-2); line-height: 1.25; }
+body.duo-fechado #settings-dialog #tema-escolha button { min-height: var(--h-2); padding: 4px 6px; }
 #settings-dialog #tema-escolha button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* No admin a vista é sempre a completa: o interruptor não teria efeito. */
 body.admin-mode #recursos-avancados-linha { display: none; }
