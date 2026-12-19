@@ -756,12 +756,13 @@ async function chatCompletions(req, res) {
     else if (!fs.existsSync(NAVEGADOR_MCP)) log(`navegador no whatsapp, mas ${NAVEGADOR_MCP} não existe; ignorado`);
     else { browser = turnoWa.browser; log(`navegador no whatsapp: ligado neste turno para +${turnoWa.numero}`); }
   }
-  // Gmail do agente (módulo Pro, 31 out): a mesma regra do Navegador, com o próprio MCP e a própria porta.
+  // Gmail do agente (módulo Pro, 31 out, ou o adicional Google e E-mail): a regra do Navegador, com o próprio MCP e a
+  // própria porta (licenca.googleOk).
   let gmail = null;
   const gmailPort = gmailPonte.parseGmailPort(req.headers['x-meu-bot-gmail-port']);
   if (gmailPort !== null) {
     const lic = licenseView().license;
-    if (!licenca.proOk(lic)) log(`gmail pedido sem Pro (plano ${lic.plan}/${lic.status}); ignorado`);
+    if (!licenca.googleOk(lic)) log(`gmail pedido sem Pro nem o adicional (plano ${lic.plan}/${lic.status}); ignorado`);
     else if (!fs.existsSync(GMAIL_MCP)) log(`gmail pedido, mas ${GMAIL_MCP} não existe; ignorado`);
     else gmail = { port: gmailPort };
   }

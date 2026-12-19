@@ -6,9 +6,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { ADDON_COMPUTADOR, ADDON_NAVEGADOR, PAGINAS_ESCONDIVEIS, comandoDoApp, linhasEscondidas, paginaDoApp } from "../../dist/shared/sem-paginas.js";
-import { ADICIONAL_DA_PAGINA, PAGINAS_DE_ADICIONAL, adicionalDaPagina, paginaDeAdicionalPresente, paginasLembradas, semPaginasDaJanela, soComAdicional } from "../../dist/shared/paginas-de-adicional.js";
-import { acessoDaPagina, browserAccess, computadorAccess, navegadorAccess } from "../../dist/renderer/lib/pro.js";
+import { ADDON_COMPUTADOR, ADDON_GOOGLE, ADDON_NAVEGADOR, PAGINAS_ESCONDIVEIS, comandoDoApp, linhasEscondidas, paginaDoApp } from "../../dist/shared/sem-paginas.js";
+import { ADICIONAL_DA_PAGINA, PAGINAS_DE_ADICIONAL, adicionalDaPagina, paginaDeAdicionalPresente, paginasALembrar, paginasLembradas, semPaginasDaJanela, soComAdicional } from "../../dist/shared/paginas-de-adicional.js";
+import { acessoDaPagina, browserAccess, computadorAccess, googleAccess, navegadorAccess } from "../../dist/renderer/lib/pro.js";
 
 const req = createRequire(import.meta.url);
 const { ADDONS, capsFor, PRODUTOS } = req("../../dist/main/app/variant-core.js");
@@ -25,8 +25,9 @@ test("as cinco páginas e o adicional de cada uma", () => {
   assert.equal(ADICIONAL_DA_PAGINA.navegador, ADDON_NAVEGADOR);
   assert.equal(ADICIONAL_DA_PAGINA.gmail, ADICIONAL_DA_PAGINA["conta-google"], "o E-mail lê a Conta Google: um adicional só para as duas");
   for (const p of PAGINAS_DE_ADICIONAL) assert.ok(PAGINAS_ESCONDIVEIS.some((e) => e.id === p && e.tipo === "pagina"), `${p}: é uma página que pode sair`);
-  // O Navegador e o Computador já são vendidos; os outros nomes são os que o plano reserva e têm de caber num nome de produto.
-  for (const p of ["navegador", "computador"]) assert.ok(ADDONS.some((a) => a.nome === ADICIONAL_DA_PAGINA[p]), `${p}: o adicional está em ADDONS`);
+  // O Navegador, o Computador e o Google e E-mail já são vendidos; o do Acervo é o nome reservado e tem de caber num nome de produto.
+  assert.equal(ADICIONAL_DA_PAGINA.gmail, ADDON_GOOGLE);
+  for (const p of ["navegador", "computador", "conta-google", "gmail"]) assert.ok(ADDONS.some((a) => a.nome === ADICIONAL_DA_PAGINA[p]), `${p}: o adicional está em ADDONS`);
   assert.equal(ADICIONAL_DA_PAGINA.computador, ADDON_COMPUTADOR);
   for (const a of Object.values(ADICIONAL_DA_PAGINA)) assert.match(a, /^meu-bot-[a-z0-9]+(?:-[a-z0-9]+)*$/, `${a}: a forma de PRODUTO_NOME_RE (src/main/licenca/licenca.ts)`);
   for (const p of ["tutoriais", "modulos", "term-1", "constructor", "toString"]) assert.equal(adicionalDaPagina(p), null, `${p}: não é de adicional`);
@@ -51,6 +52,7 @@ test("acesso: o adicional da página libera como o Pro; o de uma página não ab
   // O Navegador decide como sempre decidiu, e a página que não é de adicional segue a regra dos módulos Pro.
   for (const l of [lic({}), lic(pro), lic({ produtos: [ADDON_NAVEGADOR] }), lic({ produtos: [ADDON_NAVEGADOR], status: "expired" }), null]) assert.equal(acesso("navegador", l), navegadorAccess(l, "agente-box", "free", "meu-bot", now));
   for (const l of [lic({}), lic(pro), lic({ produtos: [ADDON_COMPUTADOR] }), null]) assert.equal(acesso("computador", l), computadorAccess(l, "agente-box", "free", "meu-bot", now), "a página some e abre pela mesma regra");
+  for (const l of [lic({}), lic(pro), lic({ produtos: [ADDON_GOOGLE] }), null]) for (const p of ["conta-google", "gmail"]) assert.equal(acesso(p, l), googleAccess(l, "agente-box", "free", "meu-bot", now), `${p}: some e abre pela mesma regra`);
   assert.equal(acesso("tutoriais", lic({ produtos: todos })), browserAccess(lic({ produtos: todos }), "agente-box", "free", "meu-bot", now));
 });
 
@@ -77,6 +79,11 @@ test("a página existe? licença lida manda; sem licença vale o que a última l
   assert.equal(paginaDeAdicionalPresente(de({ lembradas: [], perguntou: false }), "acervo"), false, "quem não comprou não vê a página nem por um instante");
   assert.equal(paginaDeAdicionalPresente(de({ perguntou: false }), "acervo"), true, "primeira abertura com a regra: fica como era até a licença chegar");
   assert.equal(paginaDeAdicionalPresente(de({ perguntou: true }), "acervo"), false, "Este Mac sem conta: nada comprado");
+  // O que se grava é o que a licença libera, sem o papel: a lembrança é da máquina, e o próximo a abrir pode não ser o super admin.
+  assert.deepEqual(paginasALembrar((p) => acesso(p, lic({}))), [], "super admin com licença grátis lida não grava as cinco");
+  assert.deepEqual(paginasALembrar((p) => acesso(p, lic({ produtos: [ADDON_NAVEGADOR] }))), ["navegador"]);
+  assert.deepEqual(paginasALembrar((p) => acesso(p, lic(pro))).sort(), [...PAGINAS_DE_ADICIONAL].sort());
+  assert.deepEqual(paginasALembrar(() => "unknown"), []);
   // A lembrança gravada.
   assert.equal(paginasLembradas(null), null);
   assert.equal(paginasLembradas("{estragado"), null);
@@ -108,15 +115,19 @@ test("a janela: recalcula da ficha a cada licença e a cada mudança de conta, f
   assert.match(f, /const daFicha = semPaginasComAddons\(semPaginasDaFicha, temAcesso\);/);
   assert.match(f, /const soAdicional = soComAdicional\(caps\);/);
   assert.match(f, /const superAdmin = papelDaConta\(\) === "super";/);
-  assert.match(f, /paginaDeAdicionalPresente\(\{ acesso: acessoDaPagina\(pagina, license, windowHost, caps\.planoExigido, caps\.produto\), lembradas, perguntou: navLicenseAsked, superAdmin \}, pagina\)/);
+  assert.match(f, /const acesso = \(pagina: string\): string => acessoDaPagina\(pagina, license, windowHost, caps\.planoExigido, caps\.produto\);/);
+  assert.match(f, /paginaDeAdicionalPresente\(\{ acesso: acesso\(pagina\), lembradas, perguntou: navLicenseAsked, superAdmin \}, pagina\)/);
   assert.match(f, /semPaginasDaJanela\(daFicha, soAdicional, presente\)/);
-  assert.match(f, /if \(soAdicional && license !== null\) \{ try \{ localStorage\.setItem\(chaveDasLembradas\(\)/, "só lembra o que uma licença lida disse");
+  assert.match(f, /if \(soAdicional && license !== null\) \{ try \{ localStorage\.setItem\(chaveDasLembradas\(\), JSON\.stringify\(paginasALembrar\(acesso\)\)\); \}/, "só lembra o que uma licença lida libera, sem o papel de super admin");
   assert.ok(f.indexOf("closePage(pg)") !== -1 && f.indexOf("closePage(pg)") < f.indexOf("caps = { ...caps, semPaginas: ficam };"), "a aba fecha antes de a página sair do app");
   assert.match(r, /const chaveDasLembradas = \(\): string => `paginasDeAdicional:\$\{windowHost\}`;/, "uma lembrança por máquina");
-  assert.match(r, /semPaginasDaFicha = caps\.semPaginas;\n  \/\/ Páginas de adicional[^\n]*\n  paginasDaLicenca\(\);/, "a janela abre já com o que foi lembrado");
+  assert.match(r, /semPaginasDaFicha = caps\.semPaginas;\n  \/\/ Páginas de adicional[^\n]*\n  paginasDaLicenca\(\);\n  pintarLinhasDaLicenca\(\);/, "a janela abre já com o que foi lembrado, inclusive as linhas que nascem escondidas no HTML");
+  assert.match(fonte("src/renderer/licenca/licenca.ts"), /export function pintarLinhasDaLicenca\(\): void \{ paintComputadorLine\(\); paintGoogleLines\(\); \}/);
+  for (const linha of ["computador-line", "conta-google-line", "gmail-line"]) assert.match(fonte("src/renderer/index.html"), new RegExp(`id="${linha}"[^>]* hidden`), `${linha} nasce escondida: por isso a pintura na abertura`);
   assert.match(r, /aoMudarConta\(\(\) => \{ portaoAddon\?\.repintar\(\); paginasDaLicenca\(\);/, "entrar ou sair da conta de super admin repinta");
   // A linha do Computador: no meu-bot quem a tira é a regra das páginas de adicional (o super admin a vê); nos outros apps, o acesso.
   assert.match(fonte("src/renderer/licenca/licenca.ts"), /computadorLine\.hidden = !ctx\.caps\.telaComputador \|\| \(!soComAdicional\(ctx\.caps\) && computadorAccess\(/);
+  assert.match(fonte("src/renderer/licenca/licenca.ts"), /const sem = ctx\.caps\.chat && !soComAdicional\(ctx\.caps\) && googleAccess\(/, "as do Google também");
   // Botão que levaria a uma página que a janela não tem não é desenhado.
   assert.match(fonte("src/renderer/agente/objetivo-guia.ts"), /&& paginaDoApp\(ctx\.caps\.semPaginas, "acervo"\)\) \{/);
 });

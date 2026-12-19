@@ -112,7 +112,14 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     descricao: "Sem a fila, a caixa de escrever espera o agente terminar de responder. Com ela, você continua escrevendo: cada mensagem entra numa fila acima da caixa e segue sozinha, na ordem, quando a resposta termina. Dá para editar ou tirar uma mensagem da fila antes de ela sair, e parar a resposta pausa a fila em vez de mandar a próxima. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
     inclui: ["Liga e desliga na página Módulos do app", "Escrever a próxima mensagem sem esperar a resposta acabar", "As mensagens saem sozinhas, uma de cada vez, na ordem", "Editar, tirar ou limpar o que está na fila; parar a resposta pausa a fila"],
     exige: "Depois do pagamento, é só ligar em Módulos › Fila de mensagens, sem nada para instalar.",
+  },  "meu-bot-google": {
+    slug: "google-e-email", tipo: "app", nome: "Google e E-mail",
+    resumo: "A Conta Google no app: e-mails, Agenda e planilhas, com o agente fazendo por você.",
+    descricao: "Conecte a sua Conta Google à máquina do agente: a página E-mail mostra os seus e-mails dentro do app, para ler, buscar e mandar para a lixeira, e o agente lê o Gmail, a Agenda e as planilhas por você, pedindo a sua confirmação antes de enviar ou apagar. É uma assinatura mensal, para quem quer só o Google e E-mail.",
+    inclui: ["As páginas Conta Google e E-mail na lateral do app", "O agente lendo e respondendo o Gmail pela conversa", "Agenda e planilhas do Google pelo agente"],
+    exige: "Depois do pagamento, feche e abra o app: a Conta Google e o E-mail aparecem na lateral. Conecte a sua conta Google em Conta Google.",
   },
+
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

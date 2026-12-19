@@ -11,18 +11,18 @@
  * (lib/pro.ts), o main recusa (licenca/acesso.ts) e a máquina também (backend-colima/licenca.js). E nada é apagado de
  * quem deixa de ter o acesso: as skills, a conta Google conectada e os dados ficam na máquina, e a página volta com ele.
  */
-import { ADDON_COMPUTADOR, ADDON_NAVEGADOR } from "./sem-paginas.js";
+import { ADDON_COMPUTADOR, ADDON_GOOGLE, ADDON_NAVEGADOR } from "./sem-paginas.js";
 
 /**
  * O adicional que libera cada página, pelo nome que ele tem em ADDONS (src/main/app/variant-core.ts). A Conta Google e
- * o E-mail são um adicional só (o E-mail lê a Conta Google da máquina). O Navegador e o Computador já estão no
- * catálogo; os outros nomes são os que o plano reserva (docs/planos/recursos-pagos.md), e enquanto o adicional não
- * chega ao catálogo a página é só do Pro.
+ * o E-mail são um adicional só (o E-mail lê a Conta Google da máquina). O Navegador, o Computador e o Google e E-mail
+ * já estão no catálogo; o do Acervo é o nome reservado (docs/planos/recursos-pagos.md), e enquanto ele não chega ao
+ * catálogo a página é só do Pro.
  */
 export const ADICIONAL_DA_PAGINA: Readonly<Record<string, string>> = {
   acervo: "meu-bot-acervo",
-  "conta-google": "meu-bot-google",
-  gmail: "meu-bot-google",
+  "conta-google": ADDON_GOOGLE,
+  gmail: ADDON_GOOGLE,
   computador: ADDON_COMPUTADOR,
   navegador: ADDON_NAVEGADOR,
 };
@@ -68,6 +68,12 @@ export function semPaginasDaJanela(daFicha: readonly string[], soAdicional: bool
   if (!soAdicional) return [...daFicha];
   return [...daFicha, ...PAGINAS_DE_ADICIONAL.filter((p) => !daFicha.includes(p) && !presente(p))];
 }
+/**
+ * O que a janela grava para a próxima abertura, com a licença lida: as páginas que a LICENÇA libera. O papel de super
+ * admin fica de fora de propósito: a lembrança é da máquina, e quem abrir o app nela depois (a mesma pessoa fora da
+ * conta de super admin, ou outra) não pode ver as cinco páginas até a licença chegar.
+ */
+export const paginasALembrar = (acesso: (pagina: string) => string): string[] => PAGINAS_DE_ADICIONAL.filter((p) => acesso(p) === "ok");
 /** Lê o que a janela lembrou (o texto gravado no localStorage); null = nada lembrado ou texto estragado. */
 export function paginasLembradas(texto: string | null): string[] | null {
   if (texto === null) return null;

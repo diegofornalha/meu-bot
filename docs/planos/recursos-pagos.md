@@ -139,3 +139,19 @@ admin** (o super admin recebe o catálogo inteiro).
 - **Site:** ficha `computador`, produto do Modo Teste só no staging; a produção vai numa PR à parte, depois da compra de
   teste (exceção em `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, o Computador continua em `MODULOS_PREVISTOS`:
   o `comPrevistos` o tira sozinho onde o catálogo vende (o staging) e ele segue "Em breve" na produção.
+
+## Google e E-mail: o que foi feito (19 dez 2026)
+
+- **Adicional `meu-bot-google`** ("Google e E-mail", R$ 97/mês, `modulos: false`): libera, como o Pro, as páginas Conta
+  Google e E-mail e o Gmail do agente. Regra **Pro OU o adicional** nas três camadas: `googleAccess` (renderer),
+  `assertGoogle` (main: conectar, adotar a conta, os canais `gmail:*`, o 🤖 do Gmail e a ponte do agente em
+  `gmail-api.ts`) e `licenca.googleOk` (backend 1.18.30, o Gmail do agente no turno). As Ferramentas e o CRM seguem só
+  com o Pro.
+- **Lateral:** as linhas Conta Google e E-mail passam a sumir sem acesso (antes ficavam à vista com a oferta); o
+  bloqueio vende o Google e E-mail e leva a `/account/marketplace/google-e-email`.
+- **Compartilhado:** fora de `PAGINAS_DO_ADDON`, como o Computador: a ficha de lá continua tirando as duas páginas.
+- **Fora deste adicional, como antes:** Agenda e planilhas pelos canais `google-conta:agenda*`/`planilha*` e a cópia dos
+  dados no Drive não tinham trava de plano; seguem iguais.
+- **Site:** ficha `google-e-email`, produto do Modo Teste só no staging; a produção numa PR à parte (exceção em
+  `TEMPORARIAS_DO_REPO` até 31 jan 2027). Na vitrine, segue em `MODULOS_PREVISTOS`, como o Computador: o `comPrevistos`
+  o tira onde o catálogo vende.

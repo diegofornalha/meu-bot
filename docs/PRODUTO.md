@@ -45,12 +45,10 @@ tela fixa do app. A dinâmica do Marketplace:
 **O que o app ainda não segue** (19 dez 2026; cada item vira cartão no quadro):
 
 1. O Acervo ainda não está no catálogo como adicional: até lá a página é só de quem tem o Pro.
-2. O Google e E-mail como adicional vendido avulso está numa PR aberta (#780); até entrar, as duas páginas são só do
-   Pro. O Computador já é vendido avulso (#778).
-3. Não existe "instalar e testar" por módulo: o período de teste é só o do Pro, na conta.
-4. O Marketplace vende só o catálogo da casa: ainda não há como outra pessoa publicar um módulo, de graça ou com suporte.
-5. As dicas das linhas da lateral ainda dizem "(plano Pro)", e não o adicional.
-6. O controle externo (`pagina_abrir`) não avisa quando a página pedida não existe para aquela licença: só não abre.
+2. Não existe "instalar e testar" por módulo: o período de teste é só o do Pro, na conta.
+3. O Marketplace vende só o catálogo da casa: ainda não há como outra pessoa publicar um módulo, de graça ou com suporte.
+4. As dicas das linhas da lateral ainda dizem "(plano Pro)", e não o adicional.
+5. O controle externo (`pagina_abrir`) não avisa quando a página pedida não existe para aquela licença: só não abre.
 
 ## O meu-bot é agnóstico
 

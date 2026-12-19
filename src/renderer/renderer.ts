@@ -92,11 +92,11 @@ import { ligarEntradaRapidaGuia } from "./configuracoes/entrada-rapida-guia.js";
 import { ligarObjetivoGuia, objectiveBusy, objectiveDo, objectiveDraft, objectiveMsg, objectiveState, refreshObjective, setObjectiveDraft, setObjectiveMsg, setObjectiveState } from "./agente/objetivo-guia.js";
 import { ligarCatalogo, setTutNext, tutNext, tutoriaisPage } from "./tutoriais/catalogo.js";
 import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, instalarCrm, ligarCrmGuia, refreshCrm } from "./crm/crm-guia.js";
-import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge } from "./licenca/licenca.js";
+import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge, pintarLinhasDaLicenca } from "./licenca/licenca.js";
 import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
 import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
 import { ADDON_NAVEGADOR, comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
-import { PAGINAS_DE_ADICIONAL, paginaDeAdicionalPresente, paginasLembradas, semPaginasDaJanela, soComAdicional } from "../shared/paginas-de-adicional.js";
+import { PAGINAS_DE_ADICIONAL, paginaDeAdicionalPresente, paginasALembrar, paginasLembradas, semPaginasDaJanela, soComAdicional } from "../shared/paginas-de-adicional.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
@@ -2346,10 +2346,12 @@ function paginasDaLicenca(): void {
   let lembradas: string[] | null = null;
   if (soAdicional) { try { lembradas = paginasLembradas(localStorage.getItem(chaveDasLembradas())); } catch { /* sem lembrança */ } }
   const superAdmin = papelDaConta() === "super";
-  const presente = (pagina: string): boolean => paginaDeAdicionalPresente({ acesso: acessoDaPagina(pagina, license, windowHost, caps.planoExigido, caps.produto), lembradas, perguntou: navLicenseAsked, superAdmin }, pagina);
+  const acesso = (pagina: string): string => acessoDaPagina(pagina, license, windowHost, caps.planoExigido, caps.produto);
+  const presente = (pagina: string): boolean => paginaDeAdicionalPresente({ acesso: acesso(pagina), lembradas, perguntou: navLicenseAsked, superAdmin }, pagina);
   const ficam = semPaginasDaJanela(daFicha, soAdicional, presente);
-  // Licença lida: o que está presente agora é o que a próxima abertura mostra antes de a licença chegar.
-  if (soAdicional && license !== null) { try { localStorage.setItem(chaveDasLembradas(), JSON.stringify(PAGINAS_DE_ADICIONAL.filter((p) => !ficam.includes(p)))); } catch { /* sem lembrança */ } }
+  // Licença lida: o que ela libera é o que a próxima abertura mostra antes de a licença chegar (sem o papel de super
+  // admin: a lembrança é da máquina, e a próxima pessoa a abrir o app nela pode não ser ele).
+  if (soAdicional && license !== null) { try { localStorage.setItem(chaveDasLembradas(), JSON.stringify(paginasALembrar(acesso))); } catch { /* sem lembrança */ } }
   if (ficam.length === caps.semPaginas.length && ficam.every((p) => caps.semPaginas.includes(p))) return;
   const sairam = ficam.filter((p) => !caps.semPaginas.includes(p));
   // A aba aberta de uma página que saiu fecha antes: o closePage ainda precisa vê-la como página do app.
@@ -2429,6 +2431,7 @@ void (async () => {
   semPaginasDaFicha = caps.semPaginas;
   // Páginas de adicional (só no meu-bot): antes de a licença chegar, a janela abre com o que a última leitura lembrou.
   paginasDaLicenca();
+  pintarLinhasDaLicenca();
   // App de página única: o CSS tira a lateral, as abas de conversa, o compositor e a paleta (style.css, body.pagina-unica).
   document.body.classList.toggle("pagina-unica", caps.paginaUnica !== null);
   // Lateral nova (19 dez 2026): vale no meu-bot e nos derivados. O admin e o app de página única ficam com a de antes:
