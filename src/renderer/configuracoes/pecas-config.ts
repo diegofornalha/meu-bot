@@ -41,6 +41,20 @@ export function camposEmTabela(campos: readonly { rotulo: string; valor: readonl
   return dl;
 }
 
+/**
+ * Linha de ajuste com interruptor, para dentro de um cartão: o nome e o interruptor em cima, a explicação embaixo. É a
+ * mesma marcação das linhas fixas do index.html (`.cfg-ajuste`). Devolve o interruptor e a explicação para quem liga.
+ */
+export function linhaDeAjuste(titulo: string, dica: string): { raiz: HTMLElement; input: HTMLInputElement; dica: HTMLElement } {
+  const raiz = el("div", "cfg-ajuste");
+  const rotulo = el("label", "switch switch-row");
+  const input = el("input"); input.type = "checkbox";
+  rotulo.append(input, el("span", "track"), el("span", "switch-label", titulo));
+  const p = el("p", "hint", dica);
+  raiz.append(rotulo, p);
+  return { raiz, input, dica: p };
+}
+
 /** Barra fina de quanto está em uso (0 a 100). O número vem escrito ao lado; a barra é só o desenho dele. */
 export function medidor(pct: number, nivel: "warn" | "bad" | null = null): HTMLElement {
   const barra = el("span", `cfg-medidor${nivel === null ? "" : ` ${nivel}`}`);
