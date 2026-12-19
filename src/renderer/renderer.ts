@@ -2307,6 +2307,7 @@ void (async () => {
     const soDoProduto = produtoSoDoApp(caps);
     modulosPage = mountModulosPage({
       panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide, soDoProduto,
+      maquinaCompartilhada: caps.maquinaFixa !== null,
       temProdutos: () => modulosAqui().temProdutos,
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
