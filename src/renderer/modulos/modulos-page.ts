@@ -12,7 +12,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { AnexosEstado, FilaEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
+import type { AnexosEstado, FilaEstado, StatuslineEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
@@ -23,6 +23,7 @@ import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { COBRINHA, cartaoCobrinha } from "./modulos-cobrinha.js";
 import { DESCRICAO_ANEXOS, cartaoAnexos, type VistaCartaoAnexos } from "../lib/anexos-core.js";
 import { DESCRICAO_FILA, cartaoFila } from "../lib/fila-core.js";
+import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicional-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
@@ -67,6 +68,8 @@ export interface ModulosPageDeps {
   anexos: { estado(): AnexosEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<AnexosEstado>; mudar(ligar: boolean): Promise<void> } | null;
   /** O adicional "Fila de mensagens" (lib/fila-core.ts › cartaoFila), no mesmo molde; o estado é o da caixa (conversa/fila.ts). */
   fila: { estado(): FilaEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<FilaEstado>; mudar(ligar: boolean): Promise<void> } | null;
+  /** O adicional "Status line" (lib/statusline-adicional-core.ts › cartaoStatusline), sem ligar e desligar; o estado é o da linha de uso. */
+  statusline: { estado(): StatuslineEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<StatuslineEstado>; mudar(ligar: boolean): Promise<void> } | null;
   /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
   maquinaCompartilhada: boolean;
 }
@@ -476,16 +479,18 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
 
   /*
-   * ---------- os adicionais (Adicionais): "Anexos na conversa" e "Fila de mensagens" ----------
+   * ---------- os adicionais (Adicionais): "Anexos na conversa", "Fila de mensagens" e "Status line" ----------
    * Os dois seguem o mesmo caminho: assinar, a espera do pagamento, ligar e desligar. Cada um guarda o seu estado de
    * tela (ocupado, espera, erro) e desenha o cartão pela vista pura (cartaoAnexos, cartaoFila).
    */
   type DepAdicional = NonNullable<ModulosPageDeps["anexos"]>;
-  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
+  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
   const novoAdicional = (rotulo: string, ic: Adicional["icone"], classe: string, descricao: string, vista: Adicional["vista"], dep: DepAdicional): Adicional =>
     ({ rotulo, icone: ic, classe, descricao, vista, dep, ocupado: false, espera: null, erro: null, info: null, timer: null });
   const ax: Adicional | null = deps.anexos === null ? null : novoAdicional("Anexos na conversa", "paperclip", "modulo-cartao-anexos", DESCRICAO_ANEXOS, cartaoAnexos, deps.anexos);
   const fx: Adicional | null = deps.fila === null ? null : novoAdicional("Fila de mensagens", "message-square-more", "modulo-cartao-fila", DESCRICAO_FILA, cartaoFila, deps.fila);
+  // A vista da Status line lê o `peloPro` do estado dela; o main sempre o manda (StatuslineEstado).
+  const sx: Adicional | null = deps.statusline === null ? null : novoAdicional("Status line", "sliders-horizontal", "modulo-cartao-statusline", DESCRICAO_STATUSLINE, (e) => cartaoStatusline({ peloPro: false, ...e }), deps.statusline);
   const pararAd = (ad: Adicional): void => { if (ad.timer !== null) clearTimeout(ad.timer); ad.timer = null; };
   async function adConferir(ad: Adicional, automatico: boolean): Promise<boolean> {
     if (!automatico) { ad.ocupado = true; ad.erro = null; ad.info = null; render(); }
@@ -543,9 +548,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (ad.info !== null) c.append(el("p", "hint", ad.info));
     return c;
   }
-  /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos e a fila de mensagens). */
+  /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens e a status line). */
   function blocoAdicionais(): HTMLElement | null {
-    const lista = [ax, fx].filter((a): a is Adicional => a !== null);
+    const lista = [ax, fx, sx].filter((a): a is Adicional => a !== null);
     if (lista.length === 0) return null;
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));

@@ -14,12 +14,13 @@ import { resumoDasContas } from "./contas-claude.js";
 
 /**
  * O que mais o guia sabe além do WhatsApp: o suporte nesta máquina (null = ainda não consultado), a status
- * line do Claude (instalada? null = não consultado; `limits` = a conta já mostra Sessão/Semanal) e a conta do
+ * line do Claude (instalada? null = não consultado; `limits` = a conta já mostra Sessão/Semanal; `liberado` = o adicional
+ * Status line ou o Pro, pela conta ou pela máquina, null = ainda não consultado) e a conta do
  * Claude Code (`loggedIn` null = não consultado; `firstReply` = alguma conversa desta máquina já teve resposta).
  */
 export interface GuideContext {
   support: SupportInfo | null;
-  statusLine: { installed: boolean | null; limits: boolean; segments: StatusLineSegments | null };
+  statusLine: { installed: boolean | null; limits: boolean; segments: StatusLineSegments | null; liberado: boolean | null };
   /** `contasExtras` = contas isoladas logadas (além do login da máquina) mais as que a pessoa pôs no rodízio do Compartilhado; `trocas` = trocas automáticas já vistas (eventos). */
   claude: { loggedIn: boolean | null; email: string | null; /** Responde pelo Claude Code Global do admin (a sessão já existe). */ global: boolean; firstReply: boolean; contasExtras: number; trocas: number };
   /** Guarda do WhatsApp: `possible` = o agente da máquina aceita a guarda (capacidade `guarda`; null = sem status ainda); `installed` = está lá? (null = não consultado). */
@@ -96,7 +97,7 @@ export const GUIDE_SOURCES: readonly GuideSource[] = ["whatsapp", "claude", "sta
 const noneKnown = (): Record<GuideSource, boolean> => ({ whatsapp: false, claude: false, statusline: false, fallback: false, support: false, objective: false, guarda: false, navegador: false, crm: false, grupos: false, contas: false, linkpublico: false, quickentry: false, google: false, ollama: false, ponte: false, uazapi: false, cobrinha: false });
 export const emptyContext = (): GuideContext => ({
   support: null,
-  statusLine: { installed: null, limits: false, segments: null },
+  statusLine: { installed: null, limits: false, segments: null, liberado: null },
   claude: { loggedIn: null, email: null, global: false, firstReply: false, contasExtras: 0, trocas: 0 },
   ollama: { possible: null, status: null },
   ponte: { possivel: null, pasta: null, ligada: false, completo: false },
@@ -138,7 +139,7 @@ export interface GuideStep {
   text: string;
   target: GuideTarget;
   /** Corpo especial do passo no guia: cartões de quem responder, áudio, suporte ou a status line. */
-  body?: "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo" | "uazapi-instancia" | "uazapi-numero" | "uazapi-webhook" | "cobrinha-ligar" | "cobrinha-tirar";
+  body?: "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-adicional" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo" | "uazapi-instancia" | "uazapi-numero" | "uazapi-webhook" | "cobrinha-ligar" | "cobrinha-tirar";
   /** Concluído pelo estado real; `null` de status = ainda não consultado. */
   done: (status: WhatsappStatus | null, flags: GuideFlags, ctx: GuideContext) => boolean;
   /** Passo que a pessoa conclui com um botão no próprio cartão ("Testei, funcionou"). */
@@ -746,6 +747,13 @@ export const TUTORIAIS: readonly Tutorial[] = [
     oculto: true,
     reset: { what: "desinstala a status line desta máquina (o settings.json anterior volta) e apaga a escolha de segmentos" },
     steps: [
+      {
+        // O que se vende é a linha de uso e este tutorial (adicional meu-bot-statusline, ou o Pro): sem eles, o passo é a
+        // oferta, no molde do cartão da Fila em Módulos (preço, Assinar, Já assinei).
+        id: "adicional", title: "Ter a Status line", target: "none", body: "statusline-adicional",
+        text: "A linha de uso embaixo da conversa é um adicional da conta (o plano Pro também a libera). Assinou, o tutorial continua sozinho.",
+        done: (_st, _f, c) => c.statusLine.liberado === true,
+      },
       {
         id: "instalar", title: "Instalar a status line nesta máquina", target: "none", body: "statusline-install",
         text: "É um pequeno script do Claude Code que anota os seus limites de uso. O meu-bot lê essa anotação e mostra no rodapé.",

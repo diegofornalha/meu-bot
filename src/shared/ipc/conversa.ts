@@ -88,6 +88,13 @@ export interface AnexosEstado {
  */
 export type FilaEstado = AnexosEstado;
 
+/**
+ * A status line como adicional (add-on meu-bot-statusline), no formato do estado dos anexos: liberada, a linha de uso
+ * aparece embaixo da conversa (não há ligar e desligar: `ligado` acompanha `liberado`). `peloPro` = liberada pelo plano
+ * Pro da conta; `incluido` = conta de super admin.
+ */
+export type StatuslineEstado = AnexosEstado & { peloPro: boolean };
+
 /** Mensagem do Suporte Claude guardada na conversa (fora do histórico do agente, para não mexer na retomada da sessão). */
 export interface SuporteNaConversa {
   id: string;

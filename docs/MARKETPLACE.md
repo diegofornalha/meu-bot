@@ -63,8 +63,8 @@ entra em `ADICIONAIS` (`conta-api/src/pagamento-core.ts`) com o add-on `base`, e
 
 ## Quando o item vale pela licença da conta
 
-Os "Anexos na conversa" (`meu-bot-anexos`, 19 dez 2026) e a "Fila de mensagens" (`meu-bot-fila`, 19 dez 2026) são
-add-ons que o próprio app aplica: não há módulos, app derivado nem nada a gravar na máquina, e não dependem de outro
+Os "Anexos na conversa" (`meu-bot-anexos`, 19 dez 2026), a "Fila de mensagens" (`meu-bot-fila`, 19 dez 2026) e a
+"Status line" (`meu-bot-statusline`, 19 dez 2026) são add-ons que o próprio app aplica: não há módulos, app derivado nem nada a gravar na máquina, e não dependem de outro
 app. O checklist muda nisto:
 
 - **Pré-requisitos:** o nome entra em `ADDONS` (`backend-colima/licenca.js` e `src/main/app/variant-core.ts`) e em
@@ -78,6 +78,12 @@ app. O checklist muda nisto:
   "Fila de mensagens" faz o mesmo e, ligada, a caixa de escrever segue livre durante a resposta (Enter põe na fila).
 - **Super admin:** recebe os dois ligados por padrão, sem pagar; a fila não depende nem do catálogo (o app a dá a toda
   conta sem prazo), então um ambiente sem o produto não a tira dele.
+- **Status line:** diferente dos dois, o Pro também a libera, e não há Ligar: liberada, a linha de uso aparece embaixo da
+  conversa. Vale pela conta (super admin, Pro ou o adicional; `agente/statusline-adicional.ts`) ou pela licença da
+  máquina da janela (o Pro ou o adicional; `statuslineAccess`). O que se vende é a linha e o tutorial Status line; a
+  coleta na máquina (`statusline.sh`, o cache de limites, `/v1/meu-bot/status`) continua de todos, porque as Contas
+  Claude e os avisos de limite dependem dela. Na compra de teste, o cartão "Status line" de Módulos passa de "Assinar ·
+  R$ 97/mês" para "Ligado" e a linha aparece embaixo da conversa, sem reiniciar o app.
 
 ## A compra de teste
 
