@@ -30,6 +30,7 @@ export interface TunnelInfo {
 import { BACKEND_DIR_CANONICAL, backendEnvSh, lerChaveEPorta } from "./backend-dir-core";
 import { pendenteUnico } from "./pendente-core";
 import { compartilhaConexao, opcoesDoTunel } from "./ssh-opcoes-core";
+import { comVagaSsh } from "./ssh-vagas";
 import { backendResponde } from "./backend-responde";
 // conta/device.ts importa o `log` daqui: o ciclo é inofensivo, os dois lados só se chamam dentro de funções.
 import { deviceIdentidade } from "../conta/device";
@@ -144,7 +145,8 @@ async function masterAlive(host: string): Promise<boolean> {
 /** Inicia o master em background (-f devolve depois de autenticar). */
 async function startMaster(host: string): Promise<void> {
   const t0 = Date.now();
-  const r = await runSsh(["-M", "-N", "-f", "-o", "ControlMaster=yes", "-o", `ControlPersist=${CONTROL_PERSIST_S}`, ...muxOpts(host)], 40_000);
+  // O master é a conexão nova do túnel (o resto pega carona nele): espera a vaga do endereço, como o `ssh` avulso.
+  const r = await comVagaSsh(host, () => runSsh(["-M", "-N", "-f", "-o", "ControlMaster=yes", "-o", `ControlPersist=${CONTROL_PERSIST_S}`, ...muxOpts(host)], 40_000));
   if (r.code !== 0) throw new Error(`SSH não conectou (${r.code ?? "timeout"}): ${lastLine(r.stderr) || "sem detalhes"}`);
   log(`[${host}] master up em ${Date.now() - t0} ms`);
 }
@@ -171,7 +173,9 @@ export async function sshMuxArgs(host: string): Promise<string[]> {
 
 /** Executa um comando remoto pelo master. */
 async function execViaMux(host: string, command: string, timeoutMs: number): Promise<RunResult> {
-  return runSsh(["-o", "ControlMaster=no", ...muxOpts(host), command], timeoutMs);
+  const rodar = (): Promise<RunResult> => runSsh(["-o", "ControlMaster=no", ...muxOpts(host), command], timeoutMs);
+  // Sem master (Windows), cada comando é uma conexão nova.
+  return COMPARTILHA ? rodar() : comVagaSsh(host, rodar);
 }
 
 /** Lê do .env do backend, direto da VM, a chave e a porta em que ele escuta. A chave nunca é logada nem persistida. */
