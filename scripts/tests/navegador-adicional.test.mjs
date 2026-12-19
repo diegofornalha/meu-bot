@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { ADDON_NAVEGADOR, PAGINAS_DO_ADDON, semPaginasComAddons, paginaDoApp } from "../../dist/shared/sem-paginas.js";
+import { ADDON_ACERVO, ADDON_NAVEGADOR, PAGINAS_DO_ADDON, semPaginasComAddons, paginaDoApp } from "../../dist/shared/sem-paginas.js";
 import { navegadorAccess, browserAccess, acessoModulos, proBlockText, CAMINHO_NAVEGADOR_DO_AGENTE } from "../../dist/renderer/lib/pro.js";
 const fe = createRequire(import.meta.url)("../../dist/main/licenca/licenca.js");
 
@@ -19,14 +19,15 @@ test("adicional: o mesmo nome no app, no backend e na página que ele devolve", 
   assert.equal(be.ADDON_NAVEGADOR, ADDON_NAVEGADOR);
   assert.ok(ADDONS.some((a) => a.nome === ADDON_NAVEGADOR && a.modulos === false && a.semLicenca === false));
   assert.ok(be.ADDONS.includes(ADDON_NAVEGADOR));
-  assert.deepEqual(PAGINAS_DO_ADDON, { navegador: ADDON_NAVEGADOR });
+  assert.deepEqual(PAGINAS_DO_ADDON, { navegador: ADDON_NAVEGADOR, acervo: ADDON_ACERVO });
 });
 
-test("semPaginasComAddons: só o Navegador volta, e só com o add-on dele liberado", () => {
+test("semPaginasComAddons: o Navegador e o Acervo voltam, cada um só com o acesso dele", () => {
   const ficha = ["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"];
   assert.deepEqual(semPaginasComAddons(ficha, () => false), ficha);
   const com = semPaginasComAddons(ficha, (n) => n === ADDON_NAVEGADOR);
   assert.deepEqual(com, ficha.filter((p) => p !== "navegador"));
+  assert.deepEqual(semPaginasComAddons(ficha, () => true), ["computador", "gmail", "conta-google", "whatsapp", "modo-gratis"], "o resto da ficha não volta");
   assert.equal(paginaDoApp(com, "navegador"), true);
   assert.equal(paginaDoApp(com, "whatsapp"), false);
   assert.deepEqual(semPaginasComAddons([], () => true), []);

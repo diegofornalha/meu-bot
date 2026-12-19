@@ -95,7 +95,7 @@ import { aoMudarCrm, crmAfterAgentKey, crmLocalState, crmSituacao, crmState, ins
 import { crmProprio, license, motorCrm, navLicenseAsked, refreshLicense, setPlanBadge, pintarLinhasDaLicenca } from "./licenca/licenca.js";
 import { ligarPortaoAddon, type PortaoDoAddon } from "./licenca/portao-addon.js";
 import { ATALHOS_TRAVADOS } from "./lib/portao-addon-core.js";
-import { ADDON_NAVEGADOR, comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
+import { ADDON_ACERVO, ADDON_NAVEGADOR, comandoDoApp, linhasEscondidas, semPaginasComAddons, temModoGratis, temWhatsapp } from "../shared/sem-paginas.js";
 import { PAGINAS_DE_ADICIONAL, paginaDeAdicionalPresente, paginasALembrar, paginasLembradas, semPaginasDaJanela, soComAdicional } from "../shared/paginas-de-adicional.js";
 import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCurrentHost, navDonoView, navEstavaAberto, navExtensions, navFavsShown, navMarcarAberto, navPage, navPartition, navServicosCount, navTabs, navReavaliar, navZoomStep, openNavTab, origemNome, paintNav, paintNavCount, toggleFavsBar } from "./navegador/navegador.js";
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, rethemeTerminals, runInTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
@@ -2340,7 +2340,9 @@ let semPaginasDaFicha: readonly string[] = [];
  */
 const chaveDasLembradas = (): string => `paginasDeAdicional:${windowHost}`;
 function paginasDaLicenca(): void {
-  const temAcesso = (addon: string): boolean => (addon === ADDON_NAVEGADOR ? navegadorAccess(license, windowHost, caps.planoExigido, caps.produto) : acessoModulos(license, windowHost, addon)) === "ok";
+  // O que a ficha tirou volta com o acesso à página: o Navegador pela regra dele, o Acervo pela das páginas de adicional
+  // (o adicional ou o Pro).
+  const temAcesso = (addon: string): boolean => (addon === ADDON_NAVEGADOR ? navegadorAccess(license, windowHost, caps.planoExigido, caps.produto) : addon === ADDON_ACERVO ? acessoDaPagina("acervo", license, windowHost, caps.planoExigido, caps.produto) : acessoModulos(license, windowHost, addon)) === "ok";
   const daFicha = semPaginasComAddons(semPaginasDaFicha, temAcesso);
   const soAdicional = soComAdicional(caps);
   let lembradas: string[] | null = null;

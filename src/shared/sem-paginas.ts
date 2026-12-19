@@ -142,16 +142,19 @@ export const ADDON_COMPUTADOR = "meu-bot-computador";
  * (NAO_ADDON), que a máquina descarta e só usa para migrar licenças velhas.
  */
 export const ADDON_CRM = "meu-bot-crm-avulso";
-/** Página que a ficha tirou e que volta quando a licença da máquina traz o add-on dela. */
-export const PAGINAS_DO_ADDON: Readonly<Record<string, string>> = { navegador: ADDON_NAVEGADOR };
+/**
+ * Adicional "Acervo" (add-on de ADDONS em src/main/app/variant-core.ts, com a cópia em backend-colima/licenca.js):
+ * libera, como o Pro, a página Acervo (paginas-de-adicional.ts no meu-bot). É só a página: as skills são do bot e
+ * continuam com ele sem o adicional. Está em PAGINAS_DO_ADDON: no Claude Code Compartilhado, cuja ficha tira o Acervo,
+ * é ele (ou o Pro) que o devolve, como o Navegador.
+ */
+export const ADDON_ACERVO = "meu-bot-acervo";
+/**
+ * Página que a ficha tirou e que volta quando a licença da máquina traz o acesso a ela: o add-on dela ou o Pro (a
+ * janela decide com a regra de cada página, renderer.ts › paginasDaLicenca). O super admin tem os dois pela cortesia.
+ */
+export const PAGINAS_DO_ADDON: Readonly<Record<string, string>> = { navegador: ADDON_NAVEGADOR, acervo: ADDON_ACERVO };
 /** O `semPaginas` que ainda vale com a licença lida: sai a página cujo add-on `temAddon` diz que está liberado. */
 export function semPaginasComAddons(semPaginas: readonly string[], temAddon: (nome: string) => boolean): string[] {
   return semPaginas.filter((p) => { const addon = PAGINAS_DO_ADDON[p]; return addon === undefined || !temAddon(addon); });
 }
-
-/**
- * Adicional "Acervo" (add-on de ADDONS em src/main/app/variant-core.ts, com a cópia em backend-colima/licenca.js):
- * libera, como o Pro, a página Acervo no meu-bot (paginas-de-adicional.ts). É só a página: as skills são do bot e
- * continuam com ele sem o adicional. Não está em PAGINAS_DO_ADDON: o app cuja ficha tira o Acervo continua sem ele.
- */
-export const ADDON_ACERVO = "meu-bot-acervo";
