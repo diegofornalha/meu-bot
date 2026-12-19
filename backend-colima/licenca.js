@@ -157,7 +157,6 @@ function produtoOk(license, nome, now = Date.now()) {
   if (lic.expiresAt !== null && Date.parse(lic.expiresAt) < now) return false;
   return lic.produtos.includes(nome);
 }
-/** O CRM próprio (no Gmail e no WhatsApp) faz parte do Pro. */
 /**
  * O adicional CRM (cópia de ADDON_CRM em src/shared/sem-paginas.ts e em crm/licenca-crm.mjs; os testes produtos-alinhados
  * e crm-regras conferem). Não é o meu-bot-crm de NAO_ADDON (o app antigo e o add-on de antes de 22 out).
