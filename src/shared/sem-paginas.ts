@@ -122,6 +122,12 @@ export function comandoDoApp(semPaginas: readonly string[], itemId: string): boo
  * qualquer app da pessoa. No Claude Code Compartilhado, cujo app tira o Navegador pela ficha, é ele que o devolve.
  */
 export const ADDON_NAVEGADOR = "meu-bot-navegador";
+/**
+ * Adicional "Google e E-mail" (add-on de ADDONS em src/main/app/variant-core.ts; a cópia do backend é `ADDON_GOOGLE` de
+ * backend-colima/licenca.js): libera, como o Pro, as páginas Conta Google e E-mail e o Gmail do agente. Não está em
+ * PAGINAS_DO_ADDON: o app cuja ficha tira essas páginas (o Claude Code Compartilhado, numa máquina de todos) continua sem elas.
+ */
+export const ADDON_GOOGLE = "meu-bot-google";
 /** Página que a ficha tirou e que volta quando a licença da máquina traz o add-on dela. */
 export const PAGINAS_DO_ADDON: Readonly<Record<string, string>> = { navegador: ADDON_NAVEGADOR };
 /** O `semPaginas` que ainda vale com a licença lida: sai a página cujo add-on `temAddon` diz que está liberado. */

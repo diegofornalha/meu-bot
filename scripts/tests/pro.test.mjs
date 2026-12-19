@@ -104,9 +104,9 @@ test("crmProprioOk: plano Pro em vigor; nunca neste Mac nem sem licença", () =>
   assert.equal(crmProprioOk(null, "agente-box"), false);
 });
 
-test("proBlockText: Conta Google é módulo Pro, com o mesmo pedido ao admin", () => {
+test("proBlockText: Conta Google (o adicional Google e E-mail, ou o Pro), com o mesmo pedido ao admin", () => {
   const t = proBlockText("free", lic({ pagamento: { instrucoes: "Pix do admin", link: null } }), "google", "meu-bot");
-  assert.ok(t.title.includes("Conta Google") && t.askAdmin, t.title);
+  assert.ok(t.title === "Google e E-mail" && t.askAdmin, t.title);
   assert.ok(proBlockText("expired", lic({ plan: "pro", status: "expired" }), "google").title.includes("venceu"));
 });
 

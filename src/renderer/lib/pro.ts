@@ -11,7 +11,7 @@
  */
 import type { License, LicenseView, Pagamento, PlanName } from "../../shared/ipc";
 import { textoDaPlataforma } from "./plataforma.js";
-import { ADDON_NAVEGADOR } from "../../shared/sem-paginas.js";
+import { ADDON_GOOGLE, ADDON_NAVEGADOR } from "../../shared/sem-paginas.js";
 
 export type ProAccess = "ok" | "free" | "expired" | "unknown" | "assinatura";
 
@@ -76,6 +76,12 @@ export function browserAccess(view: LicenseView | null, host: string, exige: Pla
  */
 export const navegadorAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
   acessoModulos(view, host, ADDON_NAVEGADOR, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
+/**
+ * Google e E-mail (as páginas Conta Google e E-mail e o Gmail do agente): o adicional na licença da máquina libera como o
+ * Pro; sem ele, a regra dos módulos Pro (browserAccess). Mesma regra do main (acesso.ts › assertGoogle) e do backend (googleOk).
+ */
+export const googleAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
+  acessoModulos(view, host, ADDON_GOOGLE, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
 
 /** Texto do bloqueio, por situação. */
 export type ProModule = "navegador" | "crm" | "google" | "computador";
@@ -132,6 +138,8 @@ export const CAMINHO_ASSINATURA = "/account/plan";
 export const CAMINHO_MARKETPLACE = "/account/marketplace";
 /** A página do adicional Navegador do agente no Marketplace do console (o slug da ficha em conta-api/src/marketplace-core.ts). */
 export const CAMINHO_NAVEGADOR_DO_AGENTE = `${CAMINHO_MARKETPLACE}/navegador-do-agente`;
+/** A página do adicional Google e E-mail no Marketplace do console (o slug da ficha em conta-api/src/marketplace-core.ts). */
+export const CAMINHO_GOOGLE = `${CAMINHO_MARKETPLACE}/google-e-email`;
 /**
  * Sem nada gravado pelo admin na licença, o aviso de plano mostra o caminho padrão: assinar pelo site. O admin só
  * precisa preencher "Como pagar" em caso especial (Pix direto, preço combinado). Sem link: o botão abre o console.
@@ -149,10 +157,12 @@ export function proBlockText(a: Exclude<ProAccess, "ok">, view: LicenseView | nu
   // `pagamento` pode faltar num backend antigo (licença sem o campo): conta como não gravado.
   const comAdmin = view !== null && view.license.pagamento != null;
   if (a === "assinatura") return { title: `${produto}: produto não liberado nesta máquina`, text: `O ${produto} é contratado por cima do seu plano${view !== null && (view.license.produtos ?? []).includes(produto) ? `, e a licença desta máquina venceu${view.license.expiresAt ? ` em ${new Date(view.license.expiresAt).toLocaleDateString("pt-BR")}` : ""}` : ", e esta máquina ainda não o tem"}. ${comAdmin ? `Fale com o admin para liberar; assim que ele gravar, ${m.back}.` : `Assine pelo site; com o pagamento confirmado, ${m.back}.`}`, askAdmin: comAdmin };
-  if (a === "unknown") return { title: modulo === "navegador" ? m.name : `${m.name} · Pro`, text: textoDaPlataforma("Não consegui ler o plano desta máquina (backend antigo, fora do ar, ou este Mac). Reinstale o backend pelo seletor e tente de novo."), askAdmin: false };
+  if (a === "unknown") return { title: modulo === "navegador" || modulo === "google" ? m.name : `${m.name} · Pro`, text: textoDaPlataforma("Não consegui ler o plano desta máquina (backend antigo, fora do ar, ou este Mac). Reinstale o backend pelo seletor e tente de novo."), askAdmin: false };
   if (a === "expired") return { title: "Seu Pro venceu", text: `O plano Pro desta máquina venceu${view?.license.expiresAt ? ` em ${new Date(view.license.expiresAt).toLocaleDateString("pt-BR")}` : ""}. ${comAdmin ? "Peça ao admin para renovar" : "Renove pelo site"} e ${m.back}.`, askAdmin: comAdmin };
   // O Navegador também é vendido sozinho (o adicional Navegador do agente): a oferta é ele, e o Pro fica como a outra via.
   if (modulo === "navegador") return { title: "Navegador do agente", text: `${m.pitch} ${comAdmin ? `Peça ao admin: ele libera e ${m.back} aqui mesmo.` : `Assine o Navegador do agente no Marketplace (ou o plano Pro) e ${m.back} aqui mesmo.`}`, askAdmin: comAdmin };
+  // A Conta Google e o E-mail também: a oferta é o adicional Google e E-mail, e o Pro fica como a outra via.
+  if (modulo === "google") return { title: "Google e E-mail", text: `${m.pitch} ${comAdmin ? `Peça ao admin: ele libera e ${m.back} aqui mesmo.` : `Assine o Google e E-mail no Marketplace (ou o plano Pro) e ${m.back} aqui mesmo.`}`, askAdmin: comAdmin };
   return { title: `${m.name} é do plano Pro`, text: `${m.pitch} ${comAdmin ? `Peça o Pro ao admin: ele libera e ${m.back} aqui mesmo.` : `Assine o Pro pelo site e ${m.back} aqui mesmo.`}`, askAdmin: comAdmin };
 }
 
