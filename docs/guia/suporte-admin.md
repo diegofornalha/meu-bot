@@ -963,8 +963,9 @@ O dono mandou a imagem de como quer a página Usuários, no mesmo padrão do sel
 montar o seu cartão e o seu aviso à mão, o desenho virou peças: `src/renderer/admin/pecas.ts` monta os nós e
 `src/renderer/admin.css` (classes `.adm-*`, só com os tokens do `tokens.css`) os desenha. A página Usuários
 (`usuarios-page.ts`), o cartão "Quem entra" (`acessos-cartao.ts`), a página Suporte (`suporte-page.ts`) e o cartão de
-backup (`backup-card.ts`), a Auditoria (`auditoria-page.ts`) e o Preparar máquina (`preparar-page.ts`) já as usam; as outras páginas do admin trocam para elas uma a uma, sem mudar o que cada
-botão faz.
+backup (`backup-card.ts`), a Auditoria (`auditoria-page.ts`), o Preparar máquina (`preparar-page.ts`), o Claude Code Global
+(`claude-global-page.ts`) e o Link Público Global (`link-publico-page.ts`) as usam: são todas as páginas da janela do
+admin. Página nova nasce com elas.
 
 | Peça | Função em `pecas.ts` | Quando usar |
 |---|---|---|
@@ -989,6 +990,13 @@ botão faz.
   dobraria a altura no Duo fechado; lá ele vira uma lista compacta dentro da caixa (quando · quem, o quê, por quem
   veio), e a coluna "Máquina" só aparece na linha apagada. Na janela larga, "Entregue por" empilha quem entregou e
   quando, para a tabela caber sem rolar de lado logo acima de 760 px.
+- **Linha aberta embaixo de outra** (os itens no ar de um usuário, no Link Público): `tr.adm-sublinha` com uma célula
+  `larga` e outra `tabela` dentro. No Duo fechado ela não vira cartão: fica recuada, com um fio à esquerda, e os itens
+  de dentro é que são os cartões.
+- **Endereço para copiar**: `code.adm-codigo` dentro de `.adm-acoes`, com o botão "Copiar o link" ao lado (quebra em
+  qualquer ponto e seleciona inteiro com um clique).
+- **Tabela larga demais** (os nove números de "Usuários no global"): entre 761 px e cerca de 1200 px ela rola de lado
+  dentro da caixa; abaixo disso vira cartões, acima cabe inteira.
 - **Campo com os botões dele**: `.adm-acoes.com-campo` (rótulo em cima do campo, botões alinhados pela base). Em janela
   estreita os botões descem para a linha de baixo.
 - **Blocos da máquina**: a conta é do `blocosDaMaquina` (`lib/admin-view.ts`, testado). Disco prometido acima de 100%
