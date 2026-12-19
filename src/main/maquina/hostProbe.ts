@@ -33,6 +33,8 @@ import { BACKEND_DIR_SH } from "./backend-dir-core";
 import { CLAUDE_INSTALAR_SH } from "./prerequisitos-mac-core";
 import { instalarPrerequisitosMac } from "./prerequisitos-mac";
 import { umaPorVez } from "./uma-por-vez";
+import { comVagaSsh } from "./ssh-vagas";
+import { hostDoComando } from "./ssh-vagas-core";
 const REMOTE_STAGE = "~/.meu-bot-install";
 /**
  * Cada instalador vai para a própria subpasta (`~/.meu-bot-install/<componente>/`), junto com os arquivos que ele lê
@@ -57,13 +59,18 @@ interface RunResult { code: number | null; stdout: string; stderr: string }
  */
 export const BASH_PELA_ENTRADA = 'S=$(cat); exec bash -c "$S" </dev/null';
 
-/** `stdin`: texto entregue ao comando pela entrada (um script para BASH_PELA_ENTRADA). */
+/**
+ * `stdin`: texto entregue ao comando pela entrada (um script para BASH_PELA_ENTRADA). `ssh` e `scp` são conexões novas:
+ * esperam a vaga do endereço (ssh-vagas.ts) e a devolvem na primeira saída ou no fim; `timeoutMs` conta do começo do
+ * comando, não da espera.
+ */
 function run(cmd: string, args: string[], timeoutMs: number, onLine?: (line: string) => void, stdin?: string): Promise<RunResult> {
-  return new Promise((resolve) => {
+  const rodar = (entrou: () => void): Promise<RunResult> => new Promise((resolve) => {
     const child = spawn(cmd, args, { windowsHide: true, stdio: [stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
     if (stdin !== undefined) { child.stdin?.on("error", () => { /* o ssh caiu antes de ler */ }); child.stdin?.end(stdin); }
     let stdout = ""; let stderr = ""; let done = false; let pending = "";
     const feed = (d: Buffer): void => {
+      entrou();
       const s = d.toString("utf8"); stdout += s;
       if (onLine === undefined) return;
       pending += s;
@@ -76,6 +83,8 @@ function run(cmd: string, args: string[], timeoutMs: number, onLine?: (line: str
     child.on("error", (e) => { if (!done) { done = true; clearTimeout(timer); resolve({ code: null, stdout, stderr: `${stderr}\n${e.message}` }); } });
     child.on("close", (code) => { if (!done) { done = true; clearTimeout(timer); if (pending !== "" && onLine) onLine(pending); resolve({ code, stdout, stderr }); } });
   });
+  const host = hostDoComando(cmd, args);
+  return host === null ? rodar(() => { /* comando deste computador: sem conexão */ }) : comVagaSsh(host, rodar);
 }
 
 const lastLine = (s: string): string => s.trim().split("\n").filter((l) => l !== "" && !l.startsWith("Warning: Permanently added")).pop() ?? "";

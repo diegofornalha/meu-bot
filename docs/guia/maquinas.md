@@ -809,3 +809,27 @@ pessoa conversa pela box dela; o root fica para as abas de admin.
   antes de apontar suspeita; nunca remover ou "corrigir" sem o admin pedir; mudar é pelo admin, não pelo shell.
   Estado `CONTEXTO=<arquivos> <com o bloco>`; subir `CONTEXTO_VERSAO` quando o texto mudar faz o item voltar a
   "falta" em toda máquina. Entra no "Criar usuário" e no "Nova VPS"; auditoria `maquina.contexto`.
+
+## Conexões SSH novas: no máximo 4 por endereço de cada vez (19 dez 2026)
+
+O sshd só deixa um punhado de conexões **em autenticação** ao mesmo tempo (`MaxStartups 10:30:100` de fábrica: a
+partir da 10ª ele descarta 30% das que chegam). Quem é descartado lê `Connection closed by … port 22` ou `Connection
+reset`, a mesma frase de uma máquina fora do ar. Numa máquina com muitas boxes o app passava disso sozinho: na subida
+ele abre o master do túnel de cada box e sonda cada linha do seletor (mais de 25 conexões em 3 s no mesmo endereço), e
+o admin lê plano, usuários e acessos de várias boxes juntas. O journal da máquina mostra a causa sem dúvida:
+`drop connection #12 from … Maxstartups`.
+
+- **A fila** (`src/main/maquina/ssh-vagas-core.ts`, puro e testado; `ssh-vagas.ts` é a instância do app): 4 conexões
+  novas por endereço, as outras esperam na ordem de chegada. A chave é o `HostName` do alias no `~/.ssh/config`, não o
+  alias: as boxes de uma máquina são aliases diferentes do mesmo sshd.
+- **A vaga vale só durante a apresentação**: volta na primeira saída do comando (a sondagem imprime `user=` logo que
+  entra), no fim dele, ou sozinha em 10 s quando o comando é calado. Instalação de minutos não segura a fila.
+- **Quem passa por ela**: o `runSsh` e o `scpPara` de todo o app (`whatsapp-ssh.ts`), os `ssh`/`scp` da sondagem e das
+  instalações (`run`, em `hostProbe.ts`) e a abertura do master do túnel (`startMaster`, em `tunnel.ts`). O que pega
+  carona no master não é conexão nova e não entra. No Windows, que não tem master, o comando do túnel também entra.
+- **O prazo de cada comando** (`timeoutMs`) conta do começo dele, não da espera na fila.
+- **4 e não 10**: a conta é por app, e o meu-bot, o staging e o admin abertos no mesmo computador somam. A fila não é
+  compartilhada entre eles.
+- **Rede ruim piora tudo**: com perda de pacotes no caminho até a máquina, cada apresentação leva de 5 a 20 s em vez
+  de 1 a 2 s, e as conexões se acumulam do lado de lá. Antes de culpar a máquina, compare `ping` até ela e até
+  `1.1.1.1`.
