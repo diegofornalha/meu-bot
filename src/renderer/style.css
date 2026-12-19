@@ -237,9 +237,11 @@ body.simples:not(.admin-mode) .si-rosto .si-tab { display: none; }
    e o nome do bot numa etiqueta. Com a primeira mensagem (ou um aviso de limite logo na abertura) deixa de ser o único
    e volta a ser a linha discreta do alto, sem o ícone. */
 .notice-nova-ic { display: none; }
-.notice-nova code { font: 600 .92em var(--mono); padding: 1px 6px; border-radius: var(--r-1); background: var(--tint); color: var(--fg-2); }
+/* A etiqueta do bot não quebra no meio do nome: desce inteira para a linha de baixo e, se nem assim cabe, encurta com reticências. */
+.notice-nova code { display: inline-block; max-width: 100%; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 .92em var(--mono); padding: 1px 6px; border-radius: var(--r-1); background: var(--tint); color: var(--fg-2); }
 .messages:has(> .notice-nova:only-child) { justify-content: center; }
 .notice-nova:only-child { display: flex; flex-direction: column; align-items: center; gap: var(--s-3); font-size: var(--chat-font); }
+.notice-nova:only-child .notice-nova-txt { min-width: 0; max-width: 100%; }
 .notice-nova:only-child .notice-nova-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-3); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
 .notice-error { color: var(--bad); }
 .notice-warn { color: var(--warn); }
