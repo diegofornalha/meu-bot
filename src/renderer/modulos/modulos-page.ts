@@ -1,10 +1,11 @@
 /**
  * Página "Módulos": o produto fixo do app (caps.modulos, como no meu-bot-diego-staging) e os add-ons com módulos na
- * licença da máquina. Duas vistas:
- * - a lista: o bloco "Já incluído" (o que é do próprio meu-bot, hoje o CRM: um cartão com instalar, abrir e configurar,
- *   que não é um módulo) e um bloco por produto, com de onde os módulos vieram (o repositório dele, baixado com git) e um cartão por módulo;
+ * licença da máquina. As vistas:
+ * - a lista: o bloco "Já incluído" (o que é do próprio meu-bot: o CRM, um cartão com instalar, abrir e configurar, que
+ *   não é um módulo, e o "Jogo da cobrinha", que a pessoa liga e desliga ali) e um bloco por produto, com de onde os módulos vieram (o repositório dele, baixado com git) e um cartão por módulo;
  * - "Meus módulos": importar pelo link do repositório de um módulo (de qualquer dono: o fork de alguém vale igual), com
  *   a prévia antes de instalar, e os importados com Atualizar e Remover;
+ * - a faixa "Para quem cria" no alto da lista e o guia "Como criar um módulo" que ela abre (modulos-vitrine.ts);
  * - a ficha de um módulo: cabeçalho com o estado e "Testar conexão", "O que dá para pedir" (vai ao chat), as abas
  *   Visão geral (configurar, ligar, conexão e o guia em resumo), Ferramentas (do último teste), Guia e Primeiros
  *   passos, e a coluna Detalhes.
@@ -13,15 +14,17 @@
  */
 import type { MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
-import { cabecalho } from "../lib/pagina.js";
+import { icone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { CAMINHO_MARKETPLACE } from "../lib/pro.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
+import { COBRINHA, cartaoCobrinha } from "./modulos-cobrinha.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
+import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
+import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
 export interface ModulosPageDeps {
   panelsEl: HTMLElement;
@@ -48,6 +51,14 @@ export interface ModulosPageDeps {
    * módulos dele (quem monta passa `crm: null`, sem o "Já incluído"). null = todos os produtos da máquina.
    */
   soDoProduto: string | null;
+  /**
+   * O módulo "Jogo da cobrinha" do bloco "Já incluído" (modulos-cobrinha.ts): a escolha é do app, gravada pelo renderer.
+   * `tutorial` abre o guia que mostra como pôr e tirar (null = este app não mostra esse tutorial). null = app de página
+   * única, que não tem tela sem abas.
+   */
+  cobrinha: { ligada(): boolean; mudar(ligar: boolean): Promise<void>; tutorial: (() => void) | null } | null;
+  /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
+  maquinaCompartilhada: boolean;
 }
 
 type Aba = "geral" | "ferramentas" | "guia" | "passos";
@@ -69,6 +80,11 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   /** Ficha aberta (id do módulo) e a aba dela; null = a lista. */
   let aberto: string | null = null;
   let aba: Aba = "geral";
+  /** O guia "Como criar um módulo" no lugar da lista. */
+  let guia = false;
+  /** O campo do link de "Meus módulos" (da última pintura) e o pedido de levar o foco a ele depois de pintar. */
+  let campoImportar: HTMLInputElement | null = null;
+  let focarImportar = false;
   /** Módulo com ação em andamento (só um por vez) e o que cada um disse por último. */
   let ocupado: string | null = null;
   const logs = new Map<string, { linhas: string[]; ruim: boolean }>();
@@ -253,7 +269,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     mudarCompra(produto, { erro: `Não deu para abrir o pagamento: ${r.erro}.` });
   }
   function abrirMarketplace(b: HTMLButtonElement, slug: string | null | undefined): void {
-    b.parentElement?.parentElement?.querySelector(".mk-erro")?.remove();
+    b.parentElement?.parentElement?.querySelector(":scope > .mk-erro")?.remove();
     void deps.api.contaAbrirConsole(caminhoDoMarketplace(slug)).catch((e: unknown) => { b.parentElement?.after(el("p", "hint bad-hint mk-erro", `Não consegui abrir o Marketplace: ${ipcErrorText(e)}`)); });
   }
   /** O lugar do antigo aviso de licença: a oferta (à venda), a espera do pagamento, ou o aviso. */
@@ -351,17 +367,31 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     card.append(acoes);
     return card;
   }
+  /* ---------- a faixa "Para quem cria" e o guia ---------- */
+  const faixaFechada = (): boolean => { try { return localStorage.getItem(CHAVE_FAIXA_FECHADA) === "1"; } catch { return false; } };
+  const fecharFaixa = (): void => { try { localStorage.setItem(CHAVE_FAIXA_FECHADA, "1"); } catch { /* sem armazenamento: fecha só até repintar */ } render(); };
+  const abrirGuia = (): void => { guia = true; render(); panel.scrollTop = 0; };
+  /** Volta à lista (se o guia estava na frente) e leva o foco ao campo do link. */
+  const irAoImportar = (): void => { guia = false; focarImportar = true; render(); };
+
   /** O bloco "Meus módulos": o campo do link, a prévia, o progresso da instalação e os importados (Atualizar, Remover). */
   function blocoMeus(l: ModulosLista | undefined): HTMLElement {
-    const box = el("div", "auditoria-detalhe modulos-produto");
-    box.append(el("h3", "", "Meus módulos"));
-    box.append(el("p", "hint modulos-origem", "Cole o link do repositório de um módulo, seu, de outra pessoa ou um fork que você mudou. Você vê o que vem antes de instalar, e o commit visto fica fixado. Não custa nada."));
+    const box = el("div", "modulos-bloco");
+    const topo = el("div", "modulos-bloco-topo");
+    topo.append(el("h3", "", "Meus módulos"));
+    // Com a faixa fechada, o guia continua a um clique daqui.
+    if (faixaFechada()) { const g = botaoComIcone("book-open", ROTULO_DO_GUIA, "btn-ghost btn-small"); g.addEventListener("click", abrirGuia); topo.append(g); }
+    box.append(topo);
+    box.append(el("p", "hint modulos-origem", "Cole o link do repositório de um módulo, seu, de outra pessoa ou um fork que você mudou."), vistosDeImportar());
     const form = el("form", "modulo-importar");
+    const caixa = el("label", "modulo-importar-campo");
     const campo = el("input"); campo.type = "text"; campo.placeholder = "https://github.com/dono/repositorio"; campo.value = imp.link; campo.spellcheck = false;
     campo.setAttribute("aria-label", "Link do repositório do módulo"); campo.disabled = imp.lendo || ocupado !== null;
     campo.addEventListener("input", () => { imp.link = campo.value; });
-    const ver = el("button", "btn btn-primary btn-small", imp.lendo ? "Baixando…" : "Importar pelo link"); ver.type = "submit"; ver.disabled = imp.lendo || ocupado !== null;
-    form.append(campo, ver);
+    caixa.append(icone("link", 14), campo);
+    campoImportar = campo;
+    const ver = botaoComIcone("download", imp.lendo ? "Baixando…" : "Importar pelo link", "btn-primary"); ver.type = "submit"; ver.disabled = imp.lendo || ocupado !== null;
+    form.append(caixa, ver);
     form.addEventListener("submit", (e) => { e.preventDefault(); void pedirPrevia(campo.value); });
     box.append(form);
     if (imp.lendo) box.append(carregando("Baixando o repositório neste computador…"));
@@ -372,7 +402,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (lg !== undefined && lg.linhas.length > 0) { const pre = el("pre", lg.ruim ? "modulo-log bad-hint" : "modulo-log hint"); pre.textContent = lg.linhas.join("\n"); box.append(pre); }
     if (l === undefined) return box;
     for (const a of l.avisos) box.append(el("p", "hint bad-hint", a));
-    if (l.modulos.length === 0) { box.append(el("p", "hint", "Nenhum módulo importado nesta máquina ainda.")); return box; }
+    if (l.modulos.length === 0) { box.append(estadoVazio("Nenhum módulo importado nesta máquina ainda.")); return box; }
     const grade = el("div", "modulo-cartoes");
     for (const m of l.modulos) {
       const item = el("div", "modulo-meu");
@@ -411,14 +441,45 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     return c;
   }
 
+  /* ---------- o módulo "Jogo da cobrinha" (Já incluído): ligar e desligar gravam a escolha do app ---------- */
+  let cobrinhaOcupada = false;
+  let cobrinhaErro: string | null = null;
+  async function mudarCobrinha(cb: NonNullable<ModulosPageDeps["cobrinha"]>, ligar: boolean): Promise<void> {
+    if (cobrinhaOcupada) return;
+    cobrinhaOcupada = true; cobrinhaErro = null; render();
+    try { await cb.mudar(ligar); } catch (e) { cobrinhaErro = `Não deu para gravar a escolha: ${ipcErrorText(e)}`; }
+    cobrinhaOcupada = false; render();
+  }
+  function cartaoDaCobrinha(cb: NonNullable<ModulosPageDeps["cobrinha"]>): HTMLElement {
+    const v = cartaoCobrinha(cb.ligada());
+    const c = el("div", "modulo-cartao modulo-cartao-fixo");
+    const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "J"), el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
+    c.append(topo, el("strong", "", COBRINHA.rotulo), el("span", "hint", COBRINHA.categoria), el("p", "hint modulo-cartao-desc", COBRINHA.descricao), el("span", "", v.linha));
+    if (cobrinhaErro !== null) c.append(el("p", "hint bad-hint", cobrinhaErro));
+    const a = el("div", "admin-actions");
+    a.append(btn(v.acao.rotulo, v.acao.ligar ? "btn-primary" : "btn-ghost", () => { void mudarCobrinha(cb, v.acao.ligar); }, cobrinhaOcupada));
+    const tutorial = cb.tutorial;
+    if (tutorial !== null) a.append(btn("Como funciona", "btn-ghost", tutorial));
+    c.append(a);
+    return c;
+  }
+
   /**
-   * "Já incluído": o que é do próprio meu-bot e não de um produto de módulos. Hoje só o CRM. O cartão não abre ficha:
-   * mostra a situação na máquina e leva a instalar, ao Gmail e ao guia do CRM.
+   * "Já incluído": o que é do próprio meu-bot e não de um produto de módulos: o CRM e o jogo da cobrinha. Os cartões
+   * não abrem ficha: o do CRM mostra a situação na máquina e leva a instalar, ao Gmail e ao guia do CRM; o da cobrinha
+   * liga e desliga o jogo da tela sem abas.
    */
-  function blocoIncluido(crm: NonNullable<ModulosPageDeps["crm"]>): HTMLElement {
-    const v = cartaoCrm(crm.estado());
-    const box = el("div", "auditoria-detalhe modulos-produto");
+  function blocoIncluido(): HTMLElement {
+    const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Já incluído"), el("p", "hint modulos-origem", "Vem com o meu-bot: sem licença à parte e sem repositório para baixar."));
+    const grade = el("div", "modulo-cartoes");
+    if (deps.crm !== null) grade.append(cartaoDoCrm(deps.crm));
+    if (deps.cobrinha !== null) grade.append(cartaoDaCobrinha(deps.cobrinha));
+    box.append(grade);
+    return box;
+  }
+  function cartaoDoCrm(crm: NonNullable<ModulosPageDeps["crm"]>): HTMLElement {
+    const v = cartaoCrm(crm.estado());
     const c = el("div", "modulo-cartao modulo-cartao-fixo");
     const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "C"));
     if (v.selo !== null) topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
@@ -435,9 +496,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       }
       c.append(a);
     }
-    const grade = el("div", "modulo-cartoes"); grade.append(c);
-    box.append(grade);
-    return box;
+    return c;
   }
 
   /* ---------- Visão geral ---------- */
@@ -619,10 +678,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
 
   /** O bloco de um produto: de onde vieram os módulos, os avisos (fonte, licença, manifesto) e um cartão por módulo. */
   function blocoDoProduto(l: ModulosLista): HTMLElement {
-    const box = el("div", "auditoria-detalhe modulos-produto");
+    const box = el("div", "modulos-bloco");
     box.append(el("h3", "", l.rotulo));
     // Origem: de qual repositório os módulos vieram, em que commit e há quanto tempo (o app não leva módulo nenhum dentro).
-    box.append(el("p", "hint modulos-origem", l.fonte.linha));
+    box.append(linhaDeOrigem(l.fonte.linha, l.fonte.repositorio));
     // Aviso da fonte: sem acesso (o bloco fica só nisso), sem rede ou sem git (com os já baixados embaixo), erro do git.
     const f = l.fonte;
     if (f.mensagem !== "" && f.estado !== "atualizado" && f.estado !== "em-dia") box.append(el("p", `hint ${f.estado === "sem-rede" && f.baixados ? "guide-pair-note" : "bad-hint"}`, f.mensagem));
@@ -637,50 +696,66 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
 
   function render(): void {
     if (page === null) return;
+    // O pedido de foco no campo do link vale só para esta pintura: se ela não chegar a "Meus módulos" (ficha aberta,
+    // lista ainda lendo), ele se perde em vez de puxar o foco numa repintura qualquer depois.
+    const focar = focarImportar; focarImportar = false;
     panel.replaceChildren();
     const l = aberto === null ? undefined : listaDo(aberto);
     const m = l?.modulos.find((x) => x.id === aberto);
     if (m !== undefined && l !== undefined) {
+      panel.classList.remove("modulos-lista");
       if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
       if (l.erroMaquina !== null) panel.append(el("p", "hint bad-hint", l.erroMaquina));
       panel.append(ficha(m, l));
       return;
     }
     aberto = null;
-    // A página junta o que já vem no meu-bot e os produtos, e cada bloco leva o seu nome. Os botões do topo ficam numa
-    // linha própria, no tamanho do texto (dentro do cabeçalho em coluna, "Ver o Marketplace" virava uma barra).
+    panel.classList.toggle("modulos-lista", !guia);
+    if (guia) { panel.append(guiaDeCriar({ aoVoltar: () => { guia = false; render(); }, aoImportar: irAoImportar })); return; }
+    // A página junta o que já vem no meu-bot e os produtos, e cada bloco leva o seu nome. Os botões do topo ficam ao lado
+    // do título, no tamanho do texto (abaixo da frase quando a página é estreita).
     const temProdutos = deps.temProdutos();
-    const head = cabecalho("Módulos", temProdutos ? "Cada módulo é uma peça à parte: ligue só o que for usar. As chaves ficam na máquina, só com você." : "O que já vem com o meu-bot nesta máquina.");
-    const body = el("div", "admin-actions");
-    // O que mais dá para contratar fica no console da conta (abre logado, no navegador).
-    const mk = el("button", "btn btn-ghost btn-small", "Ver o Marketplace"); mk.type = "button";
+    // O que mais dá para contratar fica no console da conta (abre logado, no navegador). Falha ao abrir (sem navegador
+    // padrão, IPC fora): o motivo aparece abaixo dos botões, em vez de o clique não fazer nada.
+    const mk = botaoComIcone("arrow-up-right", "Ver o Marketplace", "btn-ghost", true);
     mk.title = "Abre no site o que dá para somar à sua conta: apps, máquinas e Macs a mais";
-    // Falha ao abrir (sem navegador padrão, IPC fora): o motivo aparece ao lado do botão, em vez de o clique não fazer nada.
-    mk.addEventListener("click", () => { mk.nextElementSibling?.classList.contains("mk-erro") && mk.nextElementSibling.remove(); void deps.api.contaAbrirConsole(CAMINHO_MARKETPLACE).catch((e: unknown) => { mk.after(el("p", "hint bad-hint mk-erro", `Não consegui abrir o Marketplace: ${ipcErrorText(e)}`)); }); });
-    panel.append(head, body);
-    if (!temProdutos) body.append(mk);
+    mk.addEventListener("click", () => abrirMarketplace(mk, null));
+    const acoes: HTMLElement[] = [];
+    if (temProdutos) {
+      const b = botaoComIcone("rotate-cw", "Atualizar módulos", "btn-ghost");
+      b.disabled = baixando || lendo || ocupado !== null;
+      b.title = "Confere o repositório de cada produto de módulos (git pull) e relê o estado na máquina";
+      b.addEventListener("click", () => { void atualizar(); });
+      acoes.push(b);
+    }
+    acoes.push(mk);
+    panel.append(topoDaLista("Módulos", fraseDoTopo(temProdutos, deps.maquinaCompartilhada), acoes));
+    const faixa = (): void => { if (!faixaFechada()) panel.append(faixaParaQuemCria({ aoPasso: (a) => { if (a === "guia") abrirGuia(); else irAoImportar(); }, aoMarketplace: (b) => abrirMarketplace(b, null), aoFechar: fecharFaixa })); };
+    const meus = (l: ModulosLista | undefined): void => {
+      panel.append(blocoMeus(l));
+      if (!focar) return;
+      campoImportar?.scrollIntoView({ block: "center" });
+      campoImportar?.focus({ preventScroll: true });
+    };
     // Sem produto de módulos nesta máquina: só o que já vem no meu-bot, sem "Atualizar módulos" e sem lista para ler.
     if (!temProdutos) {
-      if (deps.crm !== null) panel.append(blocoIncluido(deps.crm));
+      faixa();
+      if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
       if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
       if (listas === null && lendo) panel.append(carregando("Lendo os módulos da máquina…"));
-      panel.append(blocoMeus(listas?.find((x) => x.produto === IMPORTADOS)));
+      meus(listas?.find((x) => x.produto === IMPORTADOS));
       return;
     }
-    const b = el("button", "btn btn-ghost btn-small", "Atualizar módulos"); b.type = "button";
-    b.disabled = baixando || lendo || ocupado !== null;
-    b.title = "Confere o repositório de cada produto de módulos (git pull) e relê o estado na máquina";
-    b.addEventListener("click", () => { void atualizar(); });
-    body.append(b, mk);
     if (baixando) panel.append(carregando("Conferindo os repositórios dos módulos…"));
     if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
-    if (deps.crm !== null) panel.append(blocoIncluido(deps.crm));
+    faixa();
+    if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
     if (listas === null) { if (lendo) panel.append(carregando("Lendo os módulos da máquina…")); return; }
     // O SSH é um só para todos os produtos: o erro da máquina aparece uma vez, em cima.
     const erroMaquina = listas.find((x) => x.erroMaquina !== null)?.erroMaquina ?? null;
     if (erroMaquina !== null) panel.append(el("p", "hint bad-hint", erroMaquina));
     for (const x of listasDoApp(listas.filter((y) => y.produto !== IMPORTADOS), deps.soDoProduto)) panel.append(blocoDoProduto(x));
-    panel.append(blocoMeus(listas.find((x) => x.produto === IMPORTADOS)));
+    meus(listas.find((x) => x.produto === IMPORTADOS));
   }
   /** O estado do CRM mudou (consulta, instalação, progresso): repinta a lista se ela está na tela; a ficha não mostra o CRM. */
   function repintarLista(): void {

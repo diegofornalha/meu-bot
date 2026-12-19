@@ -2,7 +2,8 @@ import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, Na
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el, rotular } from "./lib/dom.js";
 import { icone, pintarIcones } from "./lib/icones.js";
-import { CLASSE_DUO_FECHADO, CLASSE_LISTA_NA_TELA, listaNaTelaDoDuo, mediaDuoFechado } from "./lib/dobra.js";
+import { CHAVE_LATERAL, CLASSE_DUO_FECHADO, CLASSE_LISTA_NA_TELA, CLASSE_TRILHO, estadoDaLateral, listaNaTelaDoDuo, mediaDuoFechado, preferenciaDaLateral, proximaLateral } from "./lib/dobra.js";
+import type { PreferenciaDaLateral } from "./lib/dobra.js";
 import { deviceLine, licenseSummary } from "./lib/admin-view.js";
 import type { PageTab } from "./lib/pages-types.js";
 import { produtoSoDoApp } from "./lib/pagina-unica.js";
@@ -21,7 +22,7 @@ import { ACERVO_SKILLS, installPrompt } from "./lib/acervo.js";
 import { hostLabel, setHostNicknames } from "./lib/probe-text.js";
 import { shellBlockToPaste, xtermTheme } from "./lib/terminal.js";
 import { ID_INFO_TEXT, ID_INFO_TITLE, infoBalloon } from "./lib/info-balloon.js";
-import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
+import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, tutoriaisDoApp, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
 import { REPLY_NOTE, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replyChoiceOf } from "./lib/whatsapp-resposta.js";
 import { GRUPOS_AVISO, GRUPOS_QUEM_NOTA, grupoAlvo, quemEscolhido } from "./lib/whatsapp-grupos.js";
 import { matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
@@ -32,13 +33,15 @@ import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
-import { CHAVE_PAGINAS, SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, paginasAbertas, partesNovaConversa, placeholderDaCaixa, resumoAgente } from "./lib/casca.js";
+import { CHAVE_PAGINAS, SEM_MODO, SEM_MODO_RE, etiquetaPro, grupoAgente, iconeDoModo, paginasAbertas, partesNovaConversa, placeholderDaCaixa, resumoAgente, rotuloDoResumo } from "./lib/casca.js";
 import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
 import { browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
+import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
+import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
 import { paginaModulos } from "./modulos/modulos-crm.js";
 import { mountContaGoogle } from "./conta-google/conta-google-page.js";
 import { mountGmail } from "./gmail/gmail-page.js";
@@ -59,7 +62,7 @@ import { advanceOnboard, FINAL_MESSAGE, SKIPPED_MESSAGE, TOUR_INVITE, initialOnb
 import { firstReplyOnHost, FALLBACK_TUTORIAL, clAuth, enterClaude, ligarContasAgente, logoutClaude, navHostsIn, offerClaudeLogin, offerContaExigida, offerSkillFromTurn, refreshClaudeLine, refreshContasClaude, renderContasClaude, contasClaudeView } from "./agente/contas-agente.js";
 import { ctx, ehRemoto } from "./app/ctx.js";
 import { conferirPassos } from "./tutoriais/passos.js";
-import { abaFixaAtual, inserirAba, activatePage, closePage, deactivatePage, definePage, pintarFixada, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
+import { abaFixaAtual, inserirAba, activatePage, closePage, deactivatePage, definePage, pintarFixada, pintarVazias, paginaAbre, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
 import { acervoList, ligarAcervo, paintAcervoCount } from "./acervo/acervo.js";
 import { nomesImportados, refreshSkillsImportadas, renderMinhasSkills } from "./acervo/minhas-skills.js";
 import { activeGuide, ligarTutoriais, loadGuideFlags, openGuide, paintGuide, paintGuideTargets, paintTutCount, pintarDicaDoReset, reportProgress, resetTutorial, saveGuideFlag, tutCounts, tutorialDone, tutorialsReady, visibleNow } from "./tutoriais/tutoriais.js";
@@ -161,6 +164,11 @@ const ctxImpl = {
   get disposeNav() { return disposeNav; },
   get disposeTerminal() { return disposeTerminal; },
   get ehVazia() { return ehVazia; },
+  get telaVazia() { return telaVaziaAgora; },
+  get cobrinhaPossivel() { return cobrinhaPossivel; },
+  get mudarCobrinha() { return mudarCobrinha; },
+  get abrirModulos() { return abrirModulos; },
+  get mostrarListaNoDuo() { return mostrarListaNoDuo; },
   get enterClaude() { return enterClaude; },
   get enterOllama() { return enterOllama; },
   get refreshOllamaLine() { return refreshOllamaLine; },
@@ -322,6 +330,7 @@ const ctxImpl = {
   get tabs() { return tabs; },
   get tabsEl() { return tabsEl; },
   get themeNow() { return themeNow; },
+  get listaAberta() { return listaAberta; },
   get toggleSidebar() { return toggleSidebar; },
   get toggleSplit() { return toggleSplit; },
   get TUT_GRUPOS() { return TUT_GRUPOS; },
@@ -1108,7 +1117,10 @@ function setInterfaceRecolhida(recolhida: boolean): void {
   setTopbarHidden(recolhida);
   // Ao mostrar de volta, o grupo volta ao que a pessoa escolheu, não forçado aberto: a preferência dela manda.
   setAtalhosAbertos(recolhida ? false : atalhosLembrado(), { lembrar: recolhida ? false : true });
-  toggleSidebar(!recolhida);
+  // Lateral nova: recolher tudo esconde a lateral inteira (o trilho também) e mostrar a devolve como estava lembrada,
+  // aberta ou no trilho. Na gaveta, mostrar tudo não abre a lista por cima da conversa: ela só abre quando a pessoa pede.
+  if (lateralNova()) { if (duoFechado()) { lembrarLateralEscondida(recolhida); if (recolhida) toggleSidebar(false); } else definirLateral(recolhida ? "escondida" : preferenciaLateral); }
+  else toggleSidebar(!recolhida);
   setComposerHidden(recolhida);
 }
 /**
@@ -1171,11 +1183,25 @@ function pintarAgente(): void {
   resumo.setAttribute("aria-expanded", aberto ? "true" : "false");
   texto.textContent = r.texto;
   linhas.hidden = !aberto;
+  // No trilho o grupo é um ícone: o ponto âmbar repete o tom do resumo e o nome diz o que o cartão diria.
+  const titulo = document.getElementById("agente-titulo")?.textContent ?? "";
+  const rotulo = r.modo === "resumo" ? rotuloDoResumo(titulo, r.texto) : rotuloDoResumo(titulo, r.tom === "ok" ? "pronto" : "falta conectar");
+  trilhoAgente.hidden = r.modo === "grupo-vazio";
+  trilhoAgente.classList.toggle("warn", r.tom !== "ok");
+  trilhoAgente.title = `${rotulo}: mostrar na lateral`;
+  trilhoAgente.setAttribute("aria-label", trilhoAgente.title);
 }
 function ligarAgente(): void {
   document.getElementById("agente-resumo")?.addEventListener("click", () => {
     try { localStorage.setItem("agenteAberto", agenteAberto() ? "0" : "1"); } catch { /* opcional */ }
     pintarAgente();
+  });
+  // Trilho: o ícone do agente abre a lateral com o cartão aberto, e o foco vai para ele.
+  trilhoAgente.addEventListener("click", () => {
+    try { localStorage.setItem("agenteAberto", "1"); } catch { /* opcional */ }
+    definirLateral("aberta");
+    pintarAgente();
+    document.querySelector<HTMLElement>("#agente-resumo:not([hidden]), #agente-linhas button:not([hidden])")?.focus();
   });
   // Cada linha é pintada pelo seu dono (hidden e classe on/off): observar as três, e só elas, evita avisar em cada
   // um. Não observa o contêiner: pintarAgente mexe no hidden dele e se chamaria de volta.
@@ -1329,38 +1355,118 @@ function applyZoomState(st: ZoomState, announce: boolean): void {
 window.meuBot.on("window:zoom-changed", (st) => applyZoomState(st, true));
 
 /* Duo fechado ("iPhone Duo first", lib/dobra.ts): janela até 760 px CSS (o zoom entra na conta) é o iPhone Duo fechado,
- * uma coluna só. A lista de conversas vira uma tela inteira no lugar da conversa: tocar numa conversa (ou em qualquer
- * página) troca de tela, e o ‹ (o mesmo #btn-sidebar) ou Cmd+B volta para a lista. A preferência da lista
- * (localStorage) fica como estava: ao alargar, a janela volta ao Duo aberto, lista ao lado se ela estava visível. */
+ * uma coluna só. Na lateral nova a lista de conversas é uma gaveta por cima da conversa (19 dez 2026): abre pelo botão
+ * da barra ou Cmd+B e fecha no ×, no véu, com Esc e ao tocar numa conversa ou página. No admin ela ainda é uma tela
+ * inteira no lugar da conversa, e o ‹ (o #btn-sidebar) volta para a lista. A preferência da lista (localStorage) fica
+ * como estava: ao alargar, a janela volta ao Duo aberto, lista ao lado se ela estava visível. */
 const duoFechadoMq = window.matchMedia(mediaDuoFechado);
 let sidebarAutoHidden = false;
 const duoFechado = (): boolean => document.body.classList.contains(CLASSE_DUO_FECHADO);
+/** Duo fechado na lateral nova: a lista é uma gaveta por cima da conversa (no admin, ainda a tela inteira no lugar dela). */
+const gaveta = (): boolean => duoFechado() && lateralNova();
+const lateralVeu = $<HTMLElement>("lateral-veu");
+const lateralFechar = $<HTMLButtonElement>("lateral-fechar");
+/** O que a gaveta deixou inerte atrás dela. Só isso volta ao fechar: o portão do add-on também põe `inert` na caixa. */
+const inertesDaGaveta = new Set<HTMLElement>();
+function pintarGaveta(aberta: boolean): void {
+  lateralVeu.hidden = !aberta;
+  if (aberta) {
+    for (const sel of [".content", ".ctx-row", ".composer"]) { const e = document.querySelector<HTMLElement>(sel); if (e !== null && !e.inert) { e.inert = true; inertesDaGaveta.add(e); } }
+  } else { for (const e of inertesDaGaveta) e.inert = false; inertesDaGaveta.clear(); }
+}
+/* Lateral nova no Duo aberto (lib/dobra.ts): a lista inteira ("aberta") ou o trilho de ícones, como a pessoa deixou, e
+ * escondida só enquanto vale o "recolher tudo" (Cmd+B). As três coisas ficam no localStorage da janela. No admin nada
+ * disso vale: lá a lista só aparece ou some (`sidebarShown`). */
+let preferenciaLateral: PreferenciaDaLateral = "trilho";
+let lateralEscondida = false;
+const trilhoBusca = $<HTMLButtonElement>("trilho-busca");
+const trilhoHistorico = $<HTMLButtonElement>("trilho-historico");
+const trilhoAgente = $<HTMLButtonElement>("trilho-agente");
+/** A lista de conversas está à mostra: nem escondida, nem só o trilho. */
+const listaAberta = (): boolean => !sidebarEl.hidden && !sidebarEl.classList.contains(CLASSE_TRILHO);
+function lerLateral(): void {
+  try {
+    preferenciaLateral = preferenciaDaLateral(localStorage.getItem(CHAVE_LATERAL.preferencia), localStorage.getItem(CHAVE_LATERAL.antiga));
+    lateralEscondida = localStorage.getItem(CHAVE_LATERAL.escondida) === "1";
+  } catch { /* sem localStorage: trilho, à mostra */ }
+}
+function lembrarLateralEscondida(escondida: boolean): void {
+  lateralEscondida = escondida;
+  try { localStorage.setItem(CHAVE_LATERAL.escondida, escondida ? "1" : "0"); } catch { /* opcional */ }
+}
+/** Pinta a lateral nova do Duo aberto a partir do que está lembrado. Não grava nada. */
+function pintarLateral(): void {
+  const estado = estadoDaLateral(preferenciaLateral, "aberto", lateralEscondida);
+  sidebarEl.hidden = estado === "escondida";
+  sidebarEl.classList.toggle(CLASSE_TRILHO, estado === "trilho");
+  pintarBotoesDaLista();
+}
+/** Um gesto da pessoa no Duo aberto: a lista inteira, o trilho ou (recolher tudo) nada. Grava e pinta. */
+function definirLateral(estado: PreferenciaDaLateral | "escondida"): void {
+  const estavaAberta = listaAberta();
+  const estavaEscondida = sidebarEl.hidden;
+  if (estado !== "escondida") { preferenciaLateral = estado; try { localStorage.setItem(CHAVE_LATERAL.preferencia, estado); } catch { /* opcional */ } }
+  lembrarLateralEscondida(estado === "escondida");
+  pintarLateral();
+  // Voltando do "recolher tudo", entra deslizando com um brilho curto: quem apertou Cmd+B olhando o teclado percebe.
+  if (estavaEscondida && !sidebarEl.hidden) revelarLateral();
+  if (!estavaAberta && listaAberta()) onboardEvent("sidebar");
+}
+function revelarLateral(): void {
+  sidebarEl.classList.remove("reveal");
+  void sidebarEl.offsetWidth; // reinicia a animação
+  sidebarEl.classList.add("reveal");
+  window.setTimeout(() => sidebarEl.classList.remove("reveal"), 3700);
+}
+/** O rótulo e o estado dos botões da lista: "voltar" só onde a lista ainda troca de tela com a conversa (admin no Duo fechado). */
+function pintarBotoesDaLista(): void {
+  const rotulo = duoFechado() && !lateralNova() ? "Voltar para a lista" : "Mostrar ou ocultar a lista";
+  for (const bt of botoesDaLista) { bt.title = rotulo; bt.setAttribute("aria-label", rotulo); bt.setAttribute("aria-expanded", String(listaAberta())); }
+}
+/** O botão da lista que está na tela agora (um por barra do topo; no admin, o da linha das abas). */
+const botaoDaListaNaTela = (): HTMLButtonElement | undefined => botoesDaLista.find((b) => b.offsetWidth > 0);
+/** Fecha a gaveta por um gesto da pessoa (×, véu, Esc) e devolve o foco ao botão que a abre. */
+function fecharGaveta(): void {
+  if (!gaveta() || sidebarEl.hidden) return;
+  mostrarListaNoDuo(false);
+  botaoDaListaNaTela()?.focus();
+}
+/** O botão da lista ou Cmd+B: alterna a lista; na gaveta, o foco entra nela ao abrir e volta ao botão ao fechar. */
+function alternarLista(): void {
+  toggleSidebar();
+  if (!gaveta()) return;
+  if (sidebarEl.hidden) botaoDaListaNaTela()?.focus(); else lateralFechar.focus();
+}
 const nadaNaFrente = (): boolean => activeId === null && pageActive === null;
 function applyNarrow(): void {
   const fechado = duoFechadoMq.matches;
   if (fechado === duoFechado()) return;
   document.body.classList.toggle(CLASSE_DUO_FECHADO, fechado);
-  const rotulo = fechado ? "Voltar para a lista" : "Mostrar ou ocultar a lista";
-  for (const bt of botoesDaLista) { bt.title = rotulo; bt.setAttribute("aria-label", rotulo); }
   if (fechado) {
-    if (!sidebarEl.hidden) sidebarAutoHidden = true;
-    // Uma coluna: com nada na frente, a tela é a lista; com uma conversa ou página, é ela.
+    // No Duo fechado não há trilho: a lista é a gaveta (ou, no admin, a tela inteira).
+    if (lateralNova()) sidebarEl.classList.remove(CLASSE_TRILHO); else if (!sidebarEl.hidden) sidebarAutoHidden = true;
+    // Uma coluna: com nada na frente, a lista aparece sozinha (na gaveta, a pessoa pode fechá-la); com uma conversa ou página, é ela.
     mostrarListaNoDuo(nadaNaFrente());
   } else {
-    // Abriu o Duo: a lista fica ao lado se estava visível antes de fechar ou se era ela que estava na tela.
+    pintarGaveta(false);
     const listaNaTela = document.body.classList.contains(CLASSE_LISTA_NA_TELA);
     document.body.classList.remove(CLASSE_LISTA_NA_TELA);
     sidebarEl.classList.remove("peek");
-    sidebarEl.hidden = !(sidebarAutoHidden || listaNaTela);
+    // Abriu o Duo. Lateral nova: volta como estava lembrada (aberta, trilho ou escondida), a gaveta não muda a escolha.
+    // Admin: a lista fica ao lado se estava visível antes de fechar ou se era ela que estava na tela.
+    if (lateralNova()) pintarLateral();
+    else { sidebarEl.hidden = !(sidebarAutoHidden || listaNaTela); pintarBotoesDaLista(); }
     sidebarAutoHidden = false;
   }
 }
 duoFechadoMq.addEventListener("change", applyNarrow);
-/** No Duo fechado: a lista na tela (true) ou a conversa/página (false). Não grava preferência. */
+/** No Duo fechado: a lista à mostra (true; gaveta por cima da conversa, ou a tela inteira no admin) ou fora (false). Não grava preferência. */
 function mostrarListaNoDuo(lista: boolean): void {
   sidebarEl.hidden = !lista;
   sidebarEl.classList.toggle("peek", lista);
   document.body.classList.toggle(CLASSE_LISTA_NA_TELA, lista);
+  pintarGaveta(lista && lateralNova());
+  pintarBotoesDaLista();
   if (lista) onboardEvent("sidebar");
 }
 /** Uma conversa ou página tomou a frente: no Duo fechado a lista sai da tela (no aberto, nada muda). */
@@ -1368,18 +1474,19 @@ function fecharListaNoDuo(): void {
   if (duoFechado() && !sidebarEl.hidden) mostrarListaNoDuo(false);
 }
 function toggleSidebar(force?: boolean): void {
-  if (duoFechado()) { mostrarListaNoDuo(listaNaTelaDoDuo(force, !sidebarEl.hidden, nadaNaFrente())); return; }
+  if (duoFechado()) { mostrarListaNoDuo(listaNaTelaDoDuo(force, !sidebarEl.hidden, nadaNaFrente(), lateralNova())); return; }
+  // Lateral nova: o botão alterna a lista inteira e o trilho (escondida pelo "recolher tudo", volta como estava);
+  // quem pede a lista (true) a abre, e quem pede espaço (false) deixa só o trilho.
+  if (lateralNova()) { definirLateral(force === undefined ? proximaLateral(estadoDaLateral(preferenciaLateral, "aberto", lateralEscondida), preferenciaLateral) : force ? "aberta" : "trilho"); return; }
   const hidden = force === undefined ? !sidebarEl.hidden : !force;
   sidebarEl.hidden = hidden;
+  pintarBotoesDaLista();
   if (!hidden) {
     // Entra deslizando com um brilho curto: quem apertou Cmd+B olhando o teclado percebe que ela apareceu.
-    sidebarEl.classList.remove("reveal");
-    void sidebarEl.offsetWidth; // reinicia a animação
-    sidebarEl.classList.add("reveal");
-    window.setTimeout(() => sidebarEl.classList.remove("reveal"), 3700);
+    revelarLateral();
     onboardEvent("sidebar");
   }
-  try { localStorage.setItem("sidebarShown", hidden ? "0" : "1"); } catch { /* opcional */ }
+  try { localStorage.setItem(CHAVE_LATERAL.antiga, hidden ? "0" : "1"); } catch { /* opcional */ }
 }
 
 /* ---------- Paleta de comandos ---------- */
@@ -1743,7 +1850,10 @@ async function restoreTabs(): Promise<void> {
 }
 
 function applySettings(view: SettingsView): void {
+  // O módulo da cobrinha mudou (nesta janela ou em outra): a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
+  const cobrinhaMudou = settings !== null && settings.cobrinha !== view.cobrinha;
   settings = view;
+  if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
   setHostNicknames(view.hostNames);
   paintTopbarHost();
   rethemeTerminals();
@@ -1911,7 +2021,14 @@ panelsEl.addEventListener("click", (ev) => {
   }
 });
 
-for (const bt of botoesDaLista) bt.addEventListener("click", () => toggleSidebar());
+for (const bt of botoesDaLista) bt.addEventListener("click", () => alternarLista());
+// A gaveta fecha no ×, no clique fora dela (o véu) e com Esc (no keydown do documento, abaixo).
+lateralFechar.addEventListener("click", () => fecharGaveta());
+lateralVeu.addEventListener("click", () => fecharGaveta());
+// Trilho de ícones: a lupa abre a lateral com o cursor na busca; o relógio abre a lista de conversas. O botão clicado
+// some junto com o trilho, então o foco vai para o botão da lista (os itens da lista ainda não recebem foco).
+trilhoBusca.addEventListener("click", () => { definirLateral("aberta"); sidebarSearch.focus(); });
+trilhoHistorico.addEventListener("click", () => { definirLateral("aberta"); botaoDaListaNaTela()?.focus(); });
 // O cartão da máquina, no alto da lateral, abre o seletor de máquinas (no app de máquina fixa ele vira rótulo no arranque).
 document.getElementById("lateral-maquina")?.addEventListener("click", () => { void window.meuBot.openPicker(); });
 composerToggle.addEventListener("click", () => { if (composerHidden()) setComposerHidden(false, { focar: true }); else setComposerHidden(true); });
@@ -2029,6 +2146,8 @@ inputEl.addEventListener("keydown", (ev) => {
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && !modeMenu.hidden) { modeMenu.hidden = true; return; }
+  // Esc fecha a gaveta da lista, depois do que estiver por cima dela (diálogo, paleta, busca na página).
+  if (ev.key === "Escape" && gaveta() && !sidebarEl.hidden && paletteEl.hidden && !buscaAberta() && document.querySelector("dialog[open]") === null) { ev.preventDefault(); fecharGaveta(); return; }
   // Com o terminal focado, Ctrl+* é do shell (Ctrl+C, Ctrl+W, Ctrl+N…); só Cmd+* continua do app.
   // Sem a ⌘ (caps.teclaCmd falso), a tecla do app é a Ctrl, e no terminal Ctrl+Shift (teclas-core.ts).
   const inTerm = (ev.target as HTMLElement | null)?.closest?.(".term-panel") != null;
@@ -2066,7 +2185,7 @@ document.addEventListener("keydown", (ev) => {
   if (mod && ev.key === "n" && !ev.shiftKey) { ev.preventDefault(); void newTab(); } // Cmd+Shift+N é a janela nova (menu)
   if (mod && ev.shiftKey && (ev.key === "b" || ev.key === "B")) { ev.preventDefault(); setInterfaceRecolhida(!interfaceRecolhida()); return; }
   // Cmd+B é o padrão único: recolhe tudo. Cmd+Shift+B (acima) continua valendo como atalho antigo, para a mesma coisa.
-  if (mod && ev.key === "b") { ev.preventDefault(); if (duoFechado()) toggleSidebar(); else setInterfaceRecolhida(!interfaceRecolhida()); }
+  if (mod && ev.key === "b") { ev.preventDefault(); if (duoFechado()) alternarLista(); else setInterfaceRecolhida(!interfaceRecolhida()); }
   if (mod && ev.key === "\\") { ev.preventDefault(); toggleSplit(); return; }
   if (mod && ev.shiftKey && (ev.key === "f" || ev.key === "F") && navPage !== null && pageShown(navPage)) { ev.preventDefault(); toggleFavsBar(); return; }
   if (mod && ev.key === "w" && pageActive !== null) { ev.preventDefault(); closePage(pageActive); return; }
@@ -2101,6 +2220,7 @@ ligarGuardaGuia();
 ligarDigitandoGuia();
 ligarUazapiGuia();
 ligarEntradaRapidaGuia();
+ligarCobrinhaGuia();
 ligarGmailGuia();
 ligarBackendFalta();
 ligarModeloClaude();
@@ -2127,8 +2247,23 @@ function paintEtiquetasPro(): void {
   for (const id of ["conta-google-count", "gmail-count", "computador-count"]) $<HTMLElement>(id).textContent = etiqueta;
   paintNavCount();
 }
-/** A página Módulos nesta janela (regra em modulos-crm.ts): produto fixo do app, add-on de módulos em vigor, ou máquina por SSH (o CRM). */
-const modulosAqui = (): { visivel: boolean; temProdutos: boolean } => paginaModulos({ produtoFixo: caps.modulos !== null, addonEmVigor: modulosNaLicenca(license, windowHost, caps.addons), remoto: ehRemoto() });
+/** A página Módulos nesta janela (regra em modulos-crm.ts): produto fixo do app, add-on de módulos em vigor, máquina por SSH (o CRM), ou o app com abas (o módulo da cobrinha). */
+const modulosAqui = (): { visivel: boolean; temProdutos: boolean } => paginaModulos({ produtoFixo: caps.modulos !== null, addonEmVigor: modulosNaLicenca(license, windowHost, caps.addons), remoto: ehRemoto(), cobrinha: caps.paginaUnica === null });
+/**
+ * O módulo "Jogo da cobrinha" (modulos/modulos-cobrinha.ts). Esta janela tem onde ligá-lo? Só com a página Módulos
+ * montada e permitida no app; null enquanto a janela abre (as páginas ainda estão sendo montadas).
+ */
+const cobrinhaPossivel = (): boolean | null => (!aberturaPronta ? null : caps.paginaUnica === null && modulosPage !== null && paginaAbre("modulos"));
+/** O que a tela sem aba nenhuma mostra agora: a página Módulos (o padrão), a cobrinha (módulo ligado, ou app sem Módulos) ou nada ainda. */
+const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: settings === null ? null : settings.cobrinha, temModulos: cobrinhaPossivel() });
+/** Liga ou desliga o módulo (cartão da página Módulos e tutorial 22); a escolha é do app e chega às outras janelas pelo settings:changed. */
+async function mudarCobrinha(ligar: boolean): Promise<void> { applySettings(await window.meuBot.setSettings({ cobrinha: ligar })); }
+/** Traz a página Módulos para a frente; false = esta janela não a tem. */
+function abrirModulos(): boolean {
+  if (modulosPage === null || !paginaAbre("modulos")) return false;
+  modulosPage.open();
+  return pageActive?.id === "modulos";
+}
 /** Botão "Módulos" da lateral. A etiqueta "Custom" é dos produtos sob medida: quem só tem o CRM (do Pro) não a vê. */
 function paintModulosLine(): void {
   if (modulosPage === null) return;
@@ -2184,8 +2319,10 @@ ligarConta();
 { const faltam = conferirFontes(); if (faltam.length > 0) console.error("fontes do guia sem registro:", faltam.join(", ")); }
 
 void (async () => {
-  // Lista de conversas oculta por padrão (Cmd+B ou ☰ mostra); só fica visível se a pessoa a abriu antes.
-  try { sidebarEl.hidden = localStorage.getItem("sidebarShown") !== "1"; } catch { sidebarEl.hidden = true; }
+  // A lateral nasce como a pessoa a deixou: a lista inteira ou, por padrão, o trilho de ícones (o admin, que só se
+  // revela quando o main responde, volta à lista de antes logo abaixo: oculta por padrão, `sidebarShown`).
+  lerLateral();
+  pintarLateral();
   // A barra de título compensa os semáforos pelo fator de zoom: lê o atual já na primeira pintura (o main confirma em seguida).
   try { document.documentElement.style.setProperty("--zoom-factor", String(window.meuBot.zoomFactorNow())); } catch { /* fica em 1 */ }
   applyNarrow();
@@ -2201,7 +2338,15 @@ void (async () => {
   // Lateral nova (19 dez 2026): vale no meu-bot e nos derivados. O admin e o app de página única ficam com a de antes:
   // o HTML nasce com a classe (para a janela não trocar de desenho no meio da abertura) e aqui ela sai para eles, com o
   // grupo de páginas de volta à preferência de antes.
-  if (caps.supportAdmin || caps.paginaUnica !== null) { document.body.classList.remove("lateral-nova"); setAtalhosAbertos(atalhosLembrado(), { lembrar: false }); }
+  if (caps.supportAdmin || caps.paginaUnica !== null) {
+    document.body.classList.remove("lateral-nova"); setAtalhosAbertos(atalhosLembrado(), { lembrar: false });
+    // Sem a lateral nova não há trilho nem gaveta: a lista aparece ou some pela preferência de antes (oculta por
+    // padrão) e, na janela que nasceu estreita, volta a ser a tela inteira (sem véu, nada inerte).
+    let mostrada = false;
+    try { mostrada = localStorage.getItem(CHAVE_LATERAL.antiga) === "1"; } catch { /* oculta */ }
+    sidebarEl.classList.remove(CLASSE_TRILHO);
+    if (duoFechado()) { sidebarAutoHidden = mostrada; mostrarListaNoDuo(!sidebarEl.hidden || nadaNaFrente()); } else { sidebarEl.hidden = !mostrada; pintarBotoesDaLista(); }
+  }
   // App de máquina fixa: não há outra máquina para escolher, então o cartão é só o nome (um rótulo, não um botão).
   if (caps.maquinaFixa !== null) {
     const bt = document.getElementById("lateral-maquina");
@@ -2325,7 +2470,14 @@ void (async () => {
     const soDoProduto = produtoSoDoApp(caps);
     modulosPage = mountModulosPage({
       panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide, soDoProduto,
+      maquinaCompartilhada: caps.maquinaFixa !== null,
       temProdutos: () => modulosAqui().temProdutos,
+      // O jogo da tela sem abas é um módulo do "Já incluído"; "Como funciona" abre o tutorial dele, se este app o mostra.
+      cobrinha: caps.paginaUnica !== null ? null : {
+        ligada: () => settings?.cobrinha === true,
+        mudar: mudarCobrinha,
+        tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
+      },
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
       crm: !caps.install || soDoProduto !== null ? null : {
@@ -2440,6 +2592,9 @@ void (async () => {
   else if (fixa === "computador") computador?.open();
   else if (fixa === "navegador") void openNavTab();
   aberturaPronta = true;
+  // A janela acabou de abrir: agora se sabe se ela tem a página Módulos (a tela sem abas e o tutorial 22 dependem disso).
+  if (fixa !== "navegador") syncRest();
+  paintGuide();
   paintContext(active());
   void restoreSplit();
   for (const q of pendingQuick.splice(0)) void handleQuickSubmit(q.correlationId, q.text);

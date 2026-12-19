@@ -48,9 +48,19 @@ test("Duo fechado com nada na frente: a lista não sai da tela (nunca fica vazia
   assert.equal(listaNaTelaDoDuo(undefined, false, true), true);
 });
 
+test("gaveta (lateral nova): a pessoa sempre pode fechar a lista, mesmo com nada na frente", () => {
+  assert.equal(listaNaTelaDoDuo(undefined, true, true, true), false, "× ou Cmd+B com a gaveta aberta e nada atrás: fecha, fica a tela de início");
+  assert.equal(listaNaTelaDoDuo(false, true, true, true), false);
+  assert.equal(listaNaTelaDoDuo(undefined, false, true, true), true, "o botão da barra a traz de volta");
+  assert.equal(listaNaTelaDoDuo(true, false, false, true), true);
+  assert.equal(listaNaTelaDoDuo(undefined, true, false, true), false);
+  // Sem dizer que é gaveta, vale a regra de antes (a do admin).
+  assert.equal(listaNaTelaDoDuo(false, true, true), true);
+});
+
 test("fechar a última aba no Duo fechado põe a lista na tela", () => {
   const r = ler("src/renderer/renderer.ts");
-  assert.match(r, /listaNaTelaDoDuo\(force, !sidebarEl\.hidden, nadaNaFrente\(\)\)/);
+  assert.match(r, /listaNaTelaDoDuo\(force, !sidebarEl\.hidden, nadaNaFrente\(\), lateralNova\(\)\)/);
   const depois = r.slice(r.indexOf("function afterTabGone"), r.indexOf("async function closeTab"));
   assert.match(depois, /CLASSE_DUO_FECHADO\) && pageActive === null\) mostrarListaNoDuo\(true\)/);
 });

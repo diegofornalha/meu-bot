@@ -44,6 +44,13 @@ test("openDirect: true por padrão, respeita false", () => {
   assert.equal(normalizeSettings({ openDirect: "x" }).openDirect, true);
 });
 
+test("cobrinha: o módulo nasce desligado (a tela sem abas é a página Módulos); só true liga", () => {
+  assert.equal(defaultSettings().cobrinha, false);
+  assert.equal(normalizeSettings({}).cobrinha, false);
+  assert.equal(normalizeSettings({ cobrinha: true }).cobrinha, true);
+  for (const v of ["sim", 1, null]) assert.equal(normalizeSettings({ cobrinha: v }).cobrinha, false);
+});
+
 test("abaFixa: padrão até escolher (Tutoriais ou a do produto); conversa desafixa; lixo volta ao padrão", () => {
   assert.equal(normalizeSettings({}).abaFixa, "padrao");
   assert.equal(defaultSettings().abaFixa, "padrao");

@@ -40,7 +40,7 @@
   <div id="topbar-mini" class="topbar-mini" hidden>
     <div class="drag-region"></div>
     <!-- O botão da lista mora na barra do topo (nas duas), logo depois dos semáforos; o da linha das abas ficou para o admin. -->
-    <button id="btn-sidebar-mini" class="mini-btn bt-lista" type="button" title="Mostrar ou ocultar a lista" aria-label="Mostrar ou ocultar a lista"><span class="ic-lista" data-icone="panel-left"></span><span class="ic-voltar" data-icone="chevron-left"></span></button>
+    <button id="btn-sidebar-mini" class="mini-btn bt-lista" type="button" title="Mostrar ou ocultar a lista" aria-label="Mostrar ou ocultar a lista" aria-controls="sidebar" aria-expanded="false"><span class="ic-lista" data-icone="panel-left"></span></button>
     <span id="mini-text" class="mini-text"></span>
     <span id="mini-version" class="app-version"></span>
     <span id="mini-plan" class="badge pro" title="Conta Pro" hidden>PRO</span>
@@ -87,7 +87,7 @@
   </div>
   <header class="topbar">
     <div class="drag-region"></div>
-    <button id="btn-sidebar-topo" class="btn btn-ghost mini-btn bt-lista" type="button" title="Mostrar ou ocultar a lista" aria-label="Mostrar ou ocultar a lista"><span class="ic-lista" data-icone="panel-left"></span><span class="ic-voltar" data-icone="chevron-left"></span></button>
+    <button id="btn-sidebar-topo" class="btn btn-ghost mini-btn bt-lista" type="button" title="Mostrar ou ocultar a lista" aria-label="Mostrar ou ocultar a lista" aria-controls="sidebar" aria-expanded="false"><span class="ic-lista" data-icone="panel-left"></span></button>
     <!-- A máquina desta janela, no canto esquerdo: com várias janelas abertas, dá para saber qual é qual de relance. -->
     <span id="topbar-host" class="topbar-host" title="De quem é esta janela"></span>
     <div class="spacer"></div>
@@ -112,8 +112,14 @@
            estilo desfaz os andares e a lateral fica como era (style.css, "Lateral de antes"). -->
       <div class="sidebar-head">
         <!-- A máquina desta janela, num cartão: o clique abre o seletor de máquinas. No app de máquina fixa o renderer
-             troca o botão por um rótulo, sem clique. -->
-        <button type="button" id="lateral-maquina" class="lateral-maquina" title="Trocar de máquina: abre o seletor"><span class="lateral-maquina-ponto" aria-hidden="true"></span><span id="lateral-maquina-nome" class="lateral-maquina-nome"></span><span class="lateral-maquina-setas" data-icone="chevrons-up-down" data-icone-tam="14"></span></button>
+             troca o botão por um rótulo, sem clique. Na gaveta, o × fica ao lado dele. -->
+        <div class="lateral-topo">
+          <button type="button" id="lateral-maquina" class="lateral-maquina" title="Trocar de máquina: abre o seletor"><span class="lateral-maquina-ponto" aria-hidden="true"></span><span id="lateral-maquina-nome" class="lateral-maquina-nome"></span><span class="lateral-maquina-setas" data-icone="chevrons-up-down" data-icone-tam="14"></span></button>
+          <!-- Só na gaveta (Duo fechado): fecha a lista e devolve a conversa. Esc e o clique no véu fazem o mesmo. -->
+          <button type="button" id="lateral-fechar" class="lateral-fechar" title="Fechar a lista (Esc)" aria-label="Fechar a lista"><span data-icone="x"></span></button>
+        </div>
+        <!-- Só no trilho de ícones (lateral recolhida): abre a lateral com o cursor na busca. -->
+        <button type="button" id="trilho-busca" class="trilho-bt" title="Buscar conversas" aria-label="Buscar conversas"><span data-icone="search" data-icone-tam="18"></span></button>
       </div>
       <div class="lateral-rola">
         <!-- Grupo "Agente": as linhas de estado (WhatsApp, Claude Code, Ollama, Este computador) num cartão, logo abaixo
@@ -146,6 +152,9 @@
               </div>
             </div>
           </div>
+          <!-- Só no trilho: o estado do agente num ícone, logo abaixo da máquina como o cartão, com um ponto âmbar quando
+               falta algo; abre a lateral no cartão do Agente (pintarAgente). -->
+          <button type="button" id="trilho-agente" class="trilho-bt trilho-agente" hidden><span data-icone="bot" data-icone-tam="18"></span><span class="trilho-ponto" aria-hidden="true"></span></button>
         </div>
         <!-- O título "Páginas" recolhe e mostra as linhas de página; a escolha fica no localStorage da janela. No admin
              a faixa é a de antes: a seta com o nome da máquina ao lado (a barra de cima só o mostra com a lista escondida). -->
@@ -185,6 +194,8 @@
           </div>
           <label class="lateral-busca"><span class="lateral-busca-ic" data-icone="search"></span><input id="sidebar-search" type="search" placeholder="Buscar conversas…" aria-label="Buscar conversas" autocomplete="off" /></label>
         </div>
+        <!-- Só no trilho: as conversas ficam atrás deste ícone, que abre a lateral. -->
+        <button type="button" id="trilho-historico" class="trilho-bt" title="Conversas: mostrar a lista" aria-label="Conversas: mostrar a lista"><span data-icone="history" data-icone-tam="18"></span></button>
         <div id="sidebar-list" class="sidebar-list"></div>
       </div>
       <div class="sidebar-foot">
@@ -198,6 +209,8 @@
         <span id="status-pill" class="pill pill-neutral" hidden></span>
       </div>
     </aside>
+    <!-- Véu da gaveta (Duo fechado na lateral nova): escurece a conversa atrás da lista; o clique nele fecha a gaveta. -->
+    <div id="lateral-veu" class="lateral-veu" hidden></div>
     <div class="content" id="content-root">
       <!-- ☰ pequeno, ao lado das abas: esta linha nunca some (a barra de cima sim, com Cmd+Shift+B). -->
       <div class="tabs-row">
@@ -235,7 +248,7 @@
           <p id="tut-reset-todos-msg" class="hint" hidden></p>
           <div id="tutoriais-list" class="acervo-list"></div>
         </section>
-        <!-- Tela vazia (nenhuma aba): a cobrinha anda sozinha; setas viram, Novo ou Cmd+N abrem uma conversa. -->
+        <!-- Tela vazia (nenhuma aba) com o módulo "Jogo da cobrinha" ligado: a cobrinha anda sozinha; setas viram, Novo ou Cmd+N abrem uma conversa. Desligado (o padrão), quem vem para a frente é a página Módulos. -->
         <section id="rest" class="rest" hidden aria-label="Nenhuma conversa aberta">
           <canvas id="rest-canvas" class="rest-canvas"></canvas>
         </section>
@@ -423,11 +436,14 @@
   <dialog id="settings-dialog">
     <form id="settings-form" method="dialog">
       <!-- Página em duas colunas: a navegação (montada em configuracoes.ts, na ordem de lá) e um assunto por vez. Cada
-           assunto continua sendo um <details class="group">; só o aberto aparece, e quem abre é a navegação. -->
+           assunto continua sendo um <details class="group">; só o aberto aparece, e quem abre é a navegação. No Duo
+           fechado (uma coluna) a tela é a lista OU o assunto: a classe `lista-na-tela` do form diz qual, e o
+           "‹ Configurações" volta à lista. -->
       <div class="config-lado">
         <h2>Configurações</h2>
         <nav id="settings-nav" aria-label="Assuntos das Configurações"></nav>
       </div>
+      <button type="button" id="settings-voltar" class="config-voltar"><span data-icone="chevron-left"></span><span>Configurações</span></button>
       <div class="config-conteudo">
 
       <!-- Aparência: o tema já existia nas preferências (e no controle externo); aqui ganha o controle na tela. Vale na hora. -->
@@ -567,10 +583,10 @@
         <div id="suporte-remoto-body" hidden></div>
         <div id="support-body"></div>
       </details>
-      <!-- Último grupo: a conta (plano, status, devices), só leitura; o renderer preenche e mostra em máquinas com backend. -->
+      <!-- A conta meu-bot deste Mac e, nas máquinas, a licença e os aparelhos, em cartões (configuracoes/sua-conta.ts). -->
       <details class="group" data-group="conta" id="license-panel" hidden>
         <summary>Sua conta <span class="sum-hint" id="license-sum">plano e aparelhos</span></summary>
-        <div id="license-body"></div>
+        <div id="license-body" class="cfg-pagina"></div>
       </details>
 
       <p id="settings-error" class="error" hidden></p>

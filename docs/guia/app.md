@@ -2,6 +2,51 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## Ferramentas do agente num cartão "Usou N ferramentas", ao vivo numa linha (19 dez 2026)
+
+Antes, cada ferramenta que o agente usava virava uma linha solta na conversa ("rodou …", ou o nome cru com o JSON da
+entrada). Agora as ferramentas de uma resposta ficam juntas num cartão só, **recolhido por padrão**:
+
+- **Enquanto o agente trabalha**, o cartão é uma linha única e animada com o que está sendo feito agora, trocando a
+  cada ferramenta: "Lendo um arquivo  /…/package.json", "Conectando por SSH  usuario@host", "Rodando comandos  pwd".
+- **Quando a resposta acaba**, vira "Usou 7 ferramentas · leu 1 arquivo · conectou por SSH · rodou 3 lotes de
+  comandos" (até três partes). O ponto fica verde, ou vermelho se alguma ferramenta falhou.
+- **Aberto**, uma linha por ferramenta: ícone, verbo em português, o alvo em letra de código e o ponto de estado. Cada
+  uma abre o detalhe: o nome técnico (`mcp__computador__ssh_exec_batch`), a sessão, os comandos com `$`, o resultado e
+  o botão Copiar.
+
+Os rótulos saem do resumo que o backend já mandava (`backend-colima/tool-events.js` não mudou); as ferramentas do MCP
+chegam com a entrada em JSON cortado em 240 caracteres, e a leitura tolera o corte. A parte pura está em
+`src/renderer/conversa/ferramentas-core.ts` (testada em `scripts/tests/ferramentas-agrupadas.test.mjs`) e o desenho em
+`src/renderer/conversa/atividade.ts`. A aba "Agente · atividade" segue igual. As ferramentas continuam sem ficar no
+histórico: ao reabrir a conversa, só o texto das respostas volta.
+
+## Jogo da cobrinha vira módulo; a tela sem abas é a página Módulos (19 dez 2026)
+
+Decisão do dono: a cobrinha deixou de ser a tela vazia de todo mundo. Ela é um módulo do bloco "Já incluído" da página
+Módulos, desligado por padrão, e a tela de quando todas as abas fecham passou a ser a própria página Módulos.
+
+- **A escolha** é do app, não da máquina (o jogo roda neste computador): `settings.cobrinha` (`settings-normalize.ts`,
+  nasce `false`), gravada por `setSettings({ cobrinha })` e levada às outras janelas pelo `settings:changed`.
+- **A regra** (`src/renderer/modulos/modulos-cobrinha.ts`, pura, testada em `modulos.test.mjs`): `telaVazia({ cobrinha,
+  temModulos })` devolve `"modulos"` (o padrão), `"cobrinha"` (módulo ligado, ou app sem a página Módulos, onde não há
+  como escolher e nada muda) ou `"nada"` (a janela ainda está abrindo: `aberturaPronta` falso ou configurações não lidas).
+- **Quem aplica:** `syncRest` (`inicio/inicio.ts`). Sem aba nenhuma e com `"modulos"`, chama `ctx.abrirModulos()` (a aba
+  Módulos entra e fica na frente; fechá-la quando é a única a traz de volta, como a página de nova aba de um navegador).
+  Com `"cobrinha"`, o `#rest` aparece e o jogo começa. No Duo fechado (até 760 px) a lista de conversas continua sendo a
+  tela ao fechar a última conversa, e Módulos fica atrás dela (o ‹ leva a Módulos).
+- **O cartão** (`modulos-page.ts`, `cartaoDaCobrinha`): selo Ligado/Desligado, a linha "Ao fechar todas as abas: …",
+  "Ligar"/"Desligar" e "Como funciona" (abre o tutorial 22). O bloco "Já incluído" passou a aparecer também sem o CRM
+  (`deps.crm` nulo), e a página Módulos existe em todo app com abas, até em "Este Mac" sem produto (`paginaModulos`
+  ganhou `cobrinha`); só o app de página única sem produto fica sem ela.
+- **Coluna vazia da tela dividida** (`paginas.ts`, `novaVazia`): só tem a cobrinha com `telaVazia() === "cobrinha"`;
+  senão fica a dica. `pintarVazias()` troca as colunas à vista quando a pessoa liga ou desliga.
+- **Tutorial 22 "Jogo da cobrinha"** (`cobrinha`, fonte `cobrinha`, `needsCobrinha`: some onde não há a página Módulos):
+  passo 1 "Ligar o módulo" (`cobrinha-ligar`; segue o estado, `lembrar` e `refazer`), passo 2 "Fechar todas as abas e
+  jogar" (a flag `cobrinhaJogou` é gravada por `cobrinhaApareceu()`, em `modulos/cobrinha-guia.ts`, quando o jogo
+  aparece com o módulo ligado), passo 3 "Tirar o módulo e voltar ao padrão" (`cobrinha-tirar`; "Entendi"). Tirar o
+  módulo não reabre o tutorial.
+
 ## Janela de conversa: caixa em cartão, linha de uso em barras e depuração no rodapé (18 dez 2026)
 
 Primeira de duas PRs do desenho novo da janela de conversa (a partir de uma imagem do usuário; a segunda cuida da
@@ -82,7 +127,9 @@ partes: a moldura do guia, que é um código só e vale nos 20 tutoriais, e a li
 - A frase "N contas suas estão no rodízio" (`situacaoNoRodizio` com tom ok) não aparece mais na lista: o passo
   concluído, a contagem e o selo «sua» já dizem. O que pede ação (falta a conta, a conta caiu) vai em faixa de aviso.
 - "Últimas trocas" e os limiares ficam no cartão recolhido "Ajustes e histórico". O aberto/fechado mora em
-  `ajustesAbertos` (variável do módulo), porque o guia repinta a cada leitura da máquina.
+  `ajustesAbertos` (variável do módulo), porque o guia repinta a cada leitura da máquina. Quem grava é o `aoMudar` do
+  `cartaoRecolhido`, no próprio clique: só com o evento `toggle`, que chega depois, uma repintura no mesmo instante
+  fazia o cartão recém-fechado reabrir.
 - Selo, faixa, cartão recolhido e botão com ícone são as peças de `admin/pecas.ts` (o `admin.css` é carregado nas duas
   variantes). O que é só do guia está no `style.css`: `.guia-explica*`, `.contas-*`, `.conta-cartao`, `.conta-avatar`,
   `.conta-medida*`, `.conta-barra`, `.conta-acoes`, `.conta-adicionar`.
@@ -122,11 +169,11 @@ derivados; o admin e o app de página única ficam com a de antes.
 - **Quem liga**: o `<body>` nasce com a classe `lateral-nova` (para a janela não trocar de desenho no meio da
   abertura) e o arranque do `renderer.ts` a tira quando `caps.supportAdmin` ou `caps.paginaUnica`. Todo o CSS novo
   fica sob `body.lateral-nova`, no fim do `style.css`.
-- **HTML em três andares**: `.sidebar-head` (o cartão `#lateral-maquina`), `.lateral-rola` (`.lateral-agente` com
+- **HTML em três andares**: `.sidebar-head` (`.lateral-topo` com o cartão `#lateral-maquina` e o `×` da gaveta), `.lateral-rola` (`.lateral-agente` com
   `#agente-grupo`, `#atalhos-toggle`, `#atalhos`, `.lateral-lista-topo` com `#list-mode` e a busca em
   `.lateral-busca`, e `#sidebar-list`, que rolam juntos) e o pé (`.sidebar-foot`, o interruptor das arquivadas). A
   `.lateral-lista-topo` é `position: sticky`: o seletor de lista e a busca grudam no alto quando as conversas rolam.
-- **O admin como era**: sem `lateral-nova`, `.sidebar-head`, `.lateral-rola`, `.lateral-lista-topo`,
+- **O admin como era**: sem `lateral-nova`, `.sidebar-head`, `.lateral-topo`, `.lateral-rola`, `.lateral-lista-topo`,
   `.lateral-busca` e `.agente-cartao` viram `display: contents` e cada peça ganha `order` e margem que repetem a ordem e o espaçamento de antes (seção
   "Lateral de antes" do `style.css`). Conferido por captura antes/depois, pixel a pixel. Quem mexer na lateral
   precisa olhar os dois lados.
@@ -159,9 +206,65 @@ derivados; o admin e o app de página única ficam com a de antes.
 - **Botão da lista**: `#btn-sidebar-topo` (barra do topo) e `#btn-sidebar-mini` (barra recolhida), os dois com a
   classe `bt-lista`; `#btn-sidebar` continua na linha das abas, só para o admin. `botoesDaLista` no `renderer.ts`
   liga os três. Até 420 px a barra recolhida esconde a versão para o botão caber.
-- **O que não mudou nesta PR**: no Duo fechado a lista ainda é uma tela inteira (o botão vira ‹) e recolher ainda
-  esconde a lateral. O fundo do painel da conversa continua `--bg`, não branco como na imagem de referência: as
+- **O que não mudou nesta PR** (veio depois, nas seções da gaveta e do trilho): no Duo fechado a lista ainda era uma
+  tela inteira (o botão vira ‹) e recolher ainda escondia a lateral. O fundo do painel da conversa continua `--bg`, não branco como na imagem de referência: as
   páginas desenham cartões brancos sobre ele.
+
+## Barra lateral nova: gaveta no Duo fechado (19 dez 2026)
+
+Segunda das três PRs da lateral. Até 760 px (`LIMITE_DUO_FECHADO`) a lista deixou de ser uma tela inteira no lugar
+da conversa e virou uma gaveta por cima dela. Vale onde vale a lateral nova; no admin a lista segue em tela inteira.
+
+- **Quem decide**: `gaveta()` no `renderer.ts` (`duoFechado() && lateralNova()`). A regra pura é
+  `listaNaTelaDoDuo(pedido, listaVisivel, nadaNaFrente, gaveta)` em `lib/dobra.ts`: sem gaveta, com nada na frente
+  a lista não sai da tela (não há outra tela para mostrar); com gaveta ela pode fechar, e atrás fica a tela de início.
+  Sem nada na frente a gaveta ainda abre sozinha ao estreitar a janela.
+- **Desenho**: a lateral continua na grade do `body` (linhas 6 a 8, da conversa à caixa), agora atravessando as duas
+  colunas com `justify-self: start` e `width: min(86vw, 320px)`; `#lateral-veu` cobre as mesmas linhas por baixo
+  dela. A barra do topo e a faixa de depuração ficam de fora, e por isso o botão da lista continua clicável com a
+  gaveta aberta. O `×` (`#lateral-fechar`, em `.lateral-topo`, ao lado do cartão da máquina) só aparece na gaveta.
+- **Abrir e fechar**: `alternarLista()` (botão da barra e `Cmd+B`), `fecharGaveta()` (`×`, véu e `Esc`) e
+  `fecharListaNoDuo()` (abrir conversa ou página). O `Esc` só fecha a gaveta com a paleta, a busca e os diálogos
+  fechados. `pintarGaveta()` mostra o véu e põe `inert` em `.content`, `.ctx-row` e `.composer`; ela guarda em
+  `inertesDaGaveta` só o que ela mesma travou, porque o portão do add-on também usa `inert` nas mesmas peças.
+- **Foco**: ao abrir, vai para o `×`; ao fechar, volta para o botão da lista que estiver na tela
+  (`botaoDaListaNaTela()`). Os botões levam `aria-controls="sidebar"` e `aria-expanded`
+  (`pintarBotoesDaLista()`), e o rótulo "Voltar para a lista" ficou só para o admin.
+- **A caixa não some mais**: `lista-na-tela` só esconde `.composer` e `.ctx-row` sem `lateral-nova`. Na gaveta elas
+  ficam atrás do véu.
+- **Recolher tudo**: `setInterfaceRecolhida(false)` não reabre a lista quando ela é gaveta (voltaria por cima da
+  conversa que a pessoa quis ver).
+- **Faixa de depuração**: até 460 px cada parte fica numa linha (build, saúde e última ação), e o build e a saúde
+  quebram em vez de cortar com reticências. Essa vale em todo app, admin incluído.
+- **Tour**: no Duo fechado o tour já começava com a lista fechada. Ao abrir a gaveta no passo da lista, o cartão do
+  tour fica atrás do véu até a pessoa fechá-la (antes ficava atrás da lista inteira).
+- **Para ver sem abrir o app**: `scripts/tests/lateral-gaveta.test.mjs` amarra o HTML, o CSS e as funções; a prova
+  do Windows (`moldura-360-lista.png`) fotografa a gaveta aberta em 360 px.
+
+## Barra lateral nova: trilho de ícones (19 dez 2026)
+
+Terceira e última PR da lateral. No Duo aberto, recolher a lista não a esconde mais: fica um trilho de 64 px com os
+ícones. O admin e a página única não mudam (lá a lista só aparece ou some, `sidebarShown`).
+
+- **Três estados e quem decide**: `lib/dobra.ts` tem as regras puras, `preferenciaDaLateral` (a chave `lateral`,
+  "aberta" ou "trilho"; sem ela, a antiga `sidebarShown`: "1" segue aberta, o resto vira trilho), `estadoDaLateral`
+  (no Duo fechado só gaveta ou escondida; no aberto a preferência, ou escondida com o "recolher tudo") e
+  `proximaLateral` (o botão alterna aberta ↔ trilho). Testes em `scripts/tests/lateral-trilho.test.mjs`.
+- **Renderer**: `pintarLateral()` aplica o lembrado sem gravar; `definirLateral()` é o gesto (grava `lateral` e
+  `lateralEscondida`). O botão da lista e `toggleSidebar()` passam por ela; `setInterfaceRecolhida` (Cmd+B) esconde a
+  lateral inteira e a devolve como estava. `applyNarrow` tira o trilho ao entrar no Duo fechado e repinta o lembrado
+  ao sair; a gaveta não muda a preferência. Quem fora do renderer perguntava "a lista está à mostra?" usa agora
+  `ctx.listaAberta()` (o trilho não é a lista): o modo dividido (`paginas.ts`) e o atalho de lista do WhatsApp.
+- **Mesmo DOM**: o trilho é `#sidebar.trilho`. O CSS esconde o que é texto (busca, título "Páginas", conversas,
+  arquivadas, cartão do Agente) e tira da vista, sem tirar de quem ouve a tela, o nome da máquina e o das páginas.
+  As páginas aparecem mesmo com a seção "Páginas" recolhida na lateral aberta; da contagem só fica o selo de
+  tutoriais por fazer. Três botões só do trilho (`.trilho-bt`): `#trilho-busca` (abre com o cursor na busca),
+  `#trilho-historico` (abre a lista) e `#trilho-agente` (abre com o cartão do Agente aberto e o foco nele; ponto âmbar
+  com o mesmo tom do resumo, nome pintado por `pintarAgente`). O `#trilho-agente` mora em `.lateral-agente`, logo
+  abaixo da máquina e da lupa, como o cartão na lateral aberta (PR #769).
+- **Barra do topo**: com o trilho, o nome da máquina volta para a barra (`:not(.trilho)` na regra do `:has`).
+- **Prova do Windows**: a moldura também mede e fotografa o trilho (`moldura-trilho.png`); o "lista à mostra" dela
+  conta o trilho como fechado.
 
 ## Controle externo (MCP) embutido no app (6 nov 2026)
 
@@ -681,7 +784,7 @@ mostra e recolhida) se o conteúdo da faixa acaba antes dos botões, se os botõ
 passa da janela (no Windows isso vira barra de rolagem na janela inteira; no macOS a rolagem é escondida e ninguém
 vê: foi assim que a prova achou a faixa de depuração empurrando a página com o erro do túnel), aperta
 `Ctrl+,` e fotografa a tela inteira (`moldura-clara.png`, `-lateral`, `-configuracoes`, `-escura`, `-recolhida`,
-`-360`, `-360-lista`, `-360-recolhida`, no artefato; desde 19 dez 2026 também mede a janela com a lateral à mostra,
+`-360`, `-360-lista`, `-360-recolhida` e, desde o trilho, `-trilho`, no artefato; desde 19 dez 2026 também mede a janela com a lateral à mostra,
 larga e em 360 px). Arrastar a janela pela barra e encaixar (Snap) não são provados lá: são do sistema.
 **Textos por plataforma** (13 dez 2026): os textos da tela são escritos para o macOS ("Cmd+K", "⌘K", "Option+clique",
 "neste Mac", "no Finder") e passam por uma regra na hora em que são criados. Teclas: `dica(texto)` e `rotulo("⌘⇧B")`
@@ -1252,3 +1355,39 @@ nele): a barra lateral ganha o botão **Inspector** e a janela abre nessa págin
   `providers.json` local o que o app antigo deixou. O módulo não cobre "Este Mac".
 - As seções mais antigas deste guia que citam o tutorial da xAI (os mapas de renumeração da trilha, por exemplo)
   ficam como registro da época.
+
+## Configurações no desenho novo: casca e "Sua conta" (19 dez 2026)
+
+Primeira de quatro PRs que levam o desenho novo (cartão, selo, estado com ponto, faixa de aviso: `admin/pecas.ts`) às
+Configurações, a partir de uma imagem do dono. Esta faz a casca do diálogo e o assunto "Sua conta"; os outros assuntos
+herdam a casca e ganham os cartões nas PRs seguintes (interruptores; Espaço, Sobre e Suporte; Controle externo).
+
+- **Casca** (`style.css`, bloco `#settings-dialog`): o diálogo cresce para `min(1040px, 94vw)` × `min(760px, 90vh)`,
+  com a lateral de 240 px, o título do assunto em 24 px e o "Avançado" da lateral em caixa alta.
+- **Duo fechado** (`body.duo-fechado`, no lugar do antigo `@media (max-width: 640px)`): o diálogo vira uma folha que
+  toma a janela, 36 px abaixo do topo (a barra do topo e o semáforo ficam à vista). A tela é a lista dos assuntos **ou**
+  o assunto: a classe `lista-na-tela` no `#settings-form` diz qual, e o `#settings-voltar` ("‹ Configurações") devolve a
+  lista. Abrir pelo botão ou pelo atalho começa na lista; deep link para um assunto que a janela tem vai direto a ele
+  (`listaNaTelaAoAbrir`, `lib/config-nav.ts`). Sempre há um assunto aberto por baixo, então alargar a janela mostra os
+  dois lados sem passo a mais.
+- **Peças das Configurações** (`configuracoes/pecas-config.ts`, classes `.cfg-*`): o que as `.adm-*` não cobrem. Cartão
+  de linhas (título em cima, linhas de borda a borda), tabela de campos, medidor, faixa de destaque com botão, avatar
+  e a linha de aparelho que abre. O CSS de base é o do Duo fechado; `body:not(.duo-fechado)` alarga.
+- **"Sua conta"** (`configuracoes/sua-conta.ts`): `desenharSuaConta(dados, acoes)` recebe tudo por parâmetro (conta,
+  licença, janela local ou de máquina, add-ons, o que está aberto) e não lê o `ctx`; `configuracoes.ts` junta os dados e
+  repinta (primeiro com a licença que a janela já tem, depois com a leitura nova). O bloco antigo saiu de
+  `conta/conta.ts`, que ficou com o estado, os ouvintes, o menu e as ações `entrarNaConta`/`cancelarEntrada`/`sairDaConta`.
+  - Cartão da conta: avatar (foto ou inicial, `porFoto` do menu da conta), e-mail, nome, selo "admin" e Sair. A
+    identidade e o e-mail do resumo do título levam a classe `conta-quem` e somem no modo gravação.
+  - Faixa da máquina, só em janela de máquina: "Usar o meu Pro neste bot" quando a conta tem licença que a máquina não
+    usa; "Tirar o Pro deste bot" (dois toques) quando ela já usa, em tom de aviso se a renovação foi recusada. Sem
+    nenhum dos dois, a linha "Plano da conta: …" vai apagada no cartão da conta.
+  - "Licença deste bot": selo do estado (`seloDaLicenca`: "Expirado" também quando a validade passou) e os campos em
+    tabela, com os add-ons em selos e os aparelhos com medidor.
+  - "Seus aparelhos": uma linha por aparelho (`aparelhoEmPartes`), que abre para mostrar cada app com a versão. O
+    primeiro com apps nasce aberto; o que a pessoa abre ou fecha é guardado enquanto a janela vive, para o repinte não
+    mexer.
+- **Uma fonte para a licença**: `camposDaLicenca` (`lib/admin-view.ts`) devolve os campos (rótulo, valor, selos, nota,
+  tom, medidor); a tela os desenha e o `licenseSummary` do admin passa a sair deles em texto corrido.
+- **Testes**: `sua-conta-view.test.mjs` (campos, selo, aparelho, frases) e `config-nav.test.mjs` (lista ou assunto ao
+  abrir, e as regras de CSS que alternam os dois).

@@ -80,15 +80,20 @@ export interface GuideContext {
    */
   produto: { planoExigido: "free" | "pro"; crmProprio: boolean; crmStreak: boolean };
   /**
+   * Tutorial 22 · Jogo da cobrinha: `possivel` = esta janela tem a página Módulos, onde o módulo se liga (false esconde
+   * o tutorial; null = a janela ainda está abrindo); `ligada` = o módulo está ligado neste app (null = não lido).
+   */
+  cobrinha: { possivel: boolean | null; ligada: boolean | null };
+  /**
    * Que fontes já foram consultadas nesta janela. "Ainda não consultei" não é "não feito": um tutorial cujas fontes
    * não chegaram fica "verificando", fora da contagem e do selo, em vez de aparecer como pendente e sumir depois.
    */
   known: Record<GuideSource, boolean>;
 }
 /** De onde vêm os fatos que concluem passos; cada tutorial declara as suas em `needs`. */
-export type GuideSource = "whatsapp" | "claude" | "statusline" | "fallback" | "support" | "objective" | "guarda" | "navegador" | "crm" | "grupos" | "contas" | "linkpublico" | "quickentry" | "google" | "ollama" | "ponte" | "uazapi";
-export const GUIDE_SOURCES: readonly GuideSource[] = ["whatsapp", "claude", "statusline", "fallback", "support", "objective", "guarda", "navegador", "crm", "grupos", "contas", "linkpublico", "quickentry", "google", "ollama", "ponte", "uazapi"];
-const noneKnown = (): Record<GuideSource, boolean> => ({ whatsapp: false, claude: false, statusline: false, fallback: false, support: false, objective: false, guarda: false, navegador: false, crm: false, grupos: false, contas: false, linkpublico: false, quickentry: false, google: false, ollama: false, ponte: false, uazapi: false });
+export type GuideSource = "whatsapp" | "claude" | "statusline" | "fallback" | "support" | "objective" | "guarda" | "navegador" | "crm" | "grupos" | "contas" | "linkpublico" | "quickentry" | "google" | "ollama" | "ponte" | "uazapi" | "cobrinha";
+export const GUIDE_SOURCES: readonly GuideSource[] = ["whatsapp", "claude", "statusline", "fallback", "support", "objective", "guarda", "navegador", "crm", "grupos", "contas", "linkpublico", "quickentry", "google", "ollama", "ponte", "uazapi", "cobrinha"];
+const noneKnown = (): Record<GuideSource, boolean> => ({ whatsapp: false, claude: false, statusline: false, fallback: false, support: false, objective: false, guarda: false, navegador: false, crm: false, grupos: false, contas: false, linkpublico: false, quickentry: false, google: false, ollama: false, ponte: false, uazapi: false, cobrinha: false });
 export const emptyContext = (): GuideContext => ({
   support: null,
   statusLine: { installed: null, limits: false, segments: null },
@@ -109,6 +114,7 @@ export const emptyContext = (): GuideContext => ({
   linkPublicoPossivel: true,
   gmail: { access: null, conectado: false, precisaReconectar: false, gmailEscreve: null, lido: false, buscou: false, lixeira: false, desfez: false },
   produto: { planoExigido: "free", crmProprio: false, crmStreak: true },
+  cobrinha: { possivel: null, ligada: null },
   known: noneKnown(),
 });
 
@@ -117,13 +123,13 @@ export const emptyContext = (): GuideContext => ({
 export type GuideTarget = "wa-line" | "wa-agent" | "wa-pair" | "wa-policy" | "chat" | "none";
 
 /** O que a pessoa marcou à mão (o app não tem como ver uma mensagem de teste chegar). */
-export interface GuideFlags { policyChosen: boolean; tested: boolean; statusTested: boolean; claudeSeen: boolean; fallbackChosen: boolean; fallbackSeen: boolean; guardaSeen: boolean; navAgentUsed: boolean; crmSeen: boolean; crmImportSeen: boolean; claudeReplied: boolean; gruposTested: boolean; githubPulado: boolean; cloudflareLogado: boolean; linkNomeVisto: boolean; quickUsado: boolean; digitandoVisto: boolean; gmailLido: boolean; gmailBuscou: boolean; gmailLixeira: boolean; ollamaReplied: boolean; ponteEntendi: boolean; completoEntendi: boolean; completoPedido: boolean; completoVolta: boolean; pontePedido: boolean; ponteVisto: boolean; /** Passos `lembrar` já vistos concluídos (fato que não se desfaz: abas fechadas não reabrem o tutorial). */ feitos?: string[]; number: string | null }
-export const emptyFlags = (): GuideFlags => ({ policyChosen: false, tested: false, statusTested: false, claudeSeen: false, fallbackChosen: false, fallbackSeen: false, guardaSeen: false, navAgentUsed: false, crmSeen: false, crmImportSeen: false, claudeReplied: false, gruposTested: false, githubPulado: false, cloudflareLogado: false, linkNomeVisto: false, quickUsado: false, digitandoVisto: false, gmailLido: false, gmailBuscou: false, gmailLixeira: false, ollamaReplied: false, ponteEntendi: false, completoEntendi: false, completoPedido: false, completoVolta: false, pontePedido: false, ponteVisto: false, number: null });
+export interface GuideFlags { policyChosen: boolean; tested: boolean; statusTested: boolean; claudeSeen: boolean; fallbackChosen: boolean; fallbackSeen: boolean; guardaSeen: boolean; navAgentUsed: boolean; crmSeen: boolean; crmImportSeen: boolean; claudeReplied: boolean; gruposTested: boolean; githubPulado: boolean; cloudflareLogado: boolean; linkNomeVisto: boolean; quickUsado: boolean; digitandoVisto: boolean; gmailLido: boolean; gmailBuscou: boolean; gmailLixeira: boolean; ollamaReplied: boolean; ponteEntendi: boolean; completoEntendi: boolean; completoPedido: boolean; completoVolta: boolean; pontePedido: boolean; ponteVisto: boolean; cobrinhaJogou: boolean; cobrinhaVolta: boolean; /** Passos `lembrar` já vistos concluídos (fato que não se desfaz: abas fechadas não reabrem o tutorial). */ feitos?: string[]; number: string | null }
+export const emptyFlags = (): GuideFlags => ({ policyChosen: false, tested: false, statusTested: false, claudeSeen: false, fallbackChosen: false, fallbackSeen: false, guardaSeen: false, navAgentUsed: false, crmSeen: false, crmImportSeen: false, claudeReplied: false, gruposTested: false, githubPulado: false, cloudflareLogado: false, linkNomeVisto: false, quickUsado: false, digitandoVisto: false, gmailLido: false, gmailBuscou: false, gmailLixeira: false, ollamaReplied: false, ponteEntendi: false, completoEntendi: false, completoPedido: false, completoVolta: false, pontePedido: false, ponteVisto: false, cobrinhaJogou: false, cobrinhaVolta: false, number: null });
 /**
  * Marcações que um passo pode pedir ("Testei, funcionou") ou que o app grava sozinho (`ollamaReplied`: resposta com
  * X-Provider ollama-local; `fallbackChosen`: a pessoa escolheu o primário; `fallbackSeen`: uma resposta veio da reserva).
  */
-export type GuideFlagName = "policyChosen" | "tested" | "statusTested" | "claudeSeen" | "fallbackChosen" | "fallbackSeen" | "guardaSeen" | "navAgentUsed" | "crmSeen" | "crmImportSeen" | "claudeReplied" | "gruposTested" | "githubPulado" | "cloudflareLogado" | "linkNomeVisto" | "quickUsado" | "digitandoVisto" | "gmailLido" | "gmailBuscou" | "gmailLixeira" | "ollamaReplied" | "ponteEntendi" | "completoEntendi" | "completoPedido" | "completoVolta" | "pontePedido" | "ponteVisto";
+export type GuideFlagName = "policyChosen" | "tested" | "statusTested" | "claudeSeen" | "fallbackChosen" | "fallbackSeen" | "guardaSeen" | "navAgentUsed" | "crmSeen" | "crmImportSeen" | "claudeReplied" | "gruposTested" | "githubPulado" | "cloudflareLogado" | "linkNomeVisto" | "quickUsado" | "digitandoVisto" | "gmailLido" | "gmailBuscou" | "gmailLixeira" | "ollamaReplied" | "ponteEntendi" | "completoEntendi" | "completoPedido" | "completoVolta" | "pontePedido" | "ponteVisto" | "cobrinhaJogou" | "cobrinhaVolta";
 
 export interface GuideStep {
   id: string;
@@ -132,7 +138,7 @@ export interface GuideStep {
   text: string;
   target: GuideTarget;
   /** Corpo especial do passo no guia: cartões de quem responder, áudio, suporte ou a status line. */
-  body?: "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo" | "uazapi-instancia" | "uazapi-numero" | "uazapi-webhook";
+  body?: "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo" | "uazapi-instancia" | "uazapi-numero" | "uazapi-webhook" | "cobrinha-ligar" | "cobrinha-tirar";
   /** Concluído pelo estado real; `null` de status = ainda não consultado. */
   done: (status: WhatsappStatus | null, flags: GuideFlags, ctx: GuideContext) => boolean;
   /** Passo que a pessoa conclui com um botão no próprio cartão ("Testei, funcionou"). */
@@ -201,6 +207,8 @@ export interface Tutorial {
   needsPonte?: true;
   /** Só onde o Hermes da máquina entrega o WhatsApp pela UAZAPI (tutorial 21); null (sem status ainda) esconde. */
   needsUazapi?: true;
+  /** Só na janela que tem a página Módulos, onde o módulo da cobrinha se liga (tutorial 22); null (janela abrindo) esconde. */
+  needsCobrinha?: true;
   /** Trilha em ordem: só aparece depois que este tutorial (id) foi concluído. */
   after?: string;
   /** Fontes do contexto que os passos consultam; enquanto alguma não chegou, o tutorial está "verificando". */
@@ -969,6 +977,39 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
     ],
   },
+  {
+    // A cobrinha da tela vazia virou módulo (19 dez 2026): desligado é o padrão, e fechar todas as abas traz a página
+    // Módulos. O passo 1 segue o estado e fica lembrado: tirar o módulo (passo 3) não reabre o tutorial. O passo 2 se
+    // marca sozinho quando a cobrinha aparece (a pessoa fechou todas as abas, a do guia inclusive).
+    id: "cobrinha",
+    number: 22,
+    needs: ["cobrinha"],
+    needsCobrinha: true,
+    title: "Jogo da cobrinha",
+    short: "Cobrinha",
+    summary: "Um passatempo para quando todas as abas estão fechadas. O jogo é um módulo: você liga se quiser e tira quando cansar, e a página Módulos volta a ser a tela padrão.",
+    minutes: 1,
+    icon: "target",
+    steps: [
+      {
+        id: "ligar", title: "Ligar o módulo", target: "none", body: "cobrinha-ligar", lembrar: true, refazer: true,
+        resumo: (c) => (c.cobrinha.ligada === true ? "Módulo ligado" : "Agora: desligado (o padrão)"),
+        text: "O jogo já vem com o app, na página Módulos, no bloco \"Já incluído\". Clique em \"Ligar o módulo\" abaixo, ou em \"Ligar\" no cartão \"Jogo da cobrinha\" da página Módulos: dá no mesmo.",
+        done: (_st, _f, c) => c.cobrinha.ligada === true,
+      },
+      {
+        id: "jogar", title: "Fechar todas as abas e jogar", target: "none", lembrar: true,
+        text: dica("Feche todas as abas, esta inclusive (o × de cada aba, ou Cmd+W): com a tela sem abas, a cobrinha sai andando. As setas ou W A S D viram, e segurar a tecla acelera. Este passo se marca sozinho quando a cobrinha aparece; para voltar aqui, clique em \"Tutoriais\" na lateral."),
+        done: (_st, f) => f.cobrinhaJogou,
+      },
+      {
+        id: "tirar", title: "Tirar o módulo e voltar ao padrão", target: "none", body: "cobrinha-tirar",
+        text: "Não quer mais o jogo? Desligue o módulo, aqui ou no cartão da página Módulos. Sem ele, fechar todas as abas volta a mostrar a página Módulos, que é a tela padrão. Para jogar de novo, é só ligar outra vez.",
+        done: (_st, f) => f.cobrinhaVolta,
+        manual: { label: "Entendi", flag: "cobrinhaVolta" },
+      },
+    ],
+  },
 ];
 
 /** Selo do cartão: "TUTORIAL 3 · 4 PASSOS · 3 MIN" (o renderer põe em caixa alta); sem número, só passos e minutos. */
@@ -1062,6 +1103,7 @@ export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => b
     if (t.needsOllama === true && ctx.ollama.possible !== true) return false;
     if (t.needsPonte === true && ctx.ponte.possivel !== true) return false;
     if (t.needsUazapi === true && ctx.uazapi.possivel !== true) return false;
+    if (t.needsCobrinha === true && ctx.cobrinha.possivel !== true) return false;
     if (t.after === undefined) return true;
     const prev = TUTORIAIS.find((x) => x.id === t.after);
     if (prev !== undefined && !doApp.includes(prev)) return true;

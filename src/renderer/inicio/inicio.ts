@@ -3,6 +3,8 @@ import { planMascots } from "../lib/intro-mascots.js";
 import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, tourNaTela, telaInicialDoTour, tourComecaPeloVideo, ondeOTourComeca, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { mountSnake } from "../snake.js";
+import { CLASSE_LISTA_NA_TELA } from "../lib/dobra.js";
+import { cobrinhaApareceu } from "../modulos/cobrinha-guia.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
 import { anotarTela } from "../depuracao/tela.js";
@@ -118,7 +120,8 @@ async function onboardLeave(how: "done" | "skipped"): Promise<void> {
 }
 let onboard: OnboardState | null = null;
 
-// ---- Tela vazia: sem aba e sem onboarding, a cobrinha (snake.ts) ocupa o painel e já sai andando.
+// ---- Tela vazia: sem aba e sem onboarding. O padrão é a página Módulos vir para a frente; com o módulo "Jogo da
+// cobrinha" ligado (modulos/modulos-cobrinha.ts), a cobrinha (snake.ts) ocupa o painel e já sai andando.
 export const restEl = $<HTMLElement>("rest");
 const rest = mountSnake($<HTMLCanvasElement>("rest-canvas"));
 const tabPlus = $<HTMLButtonElement>("tab-plus");
@@ -131,12 +134,20 @@ export function syncRest(): void {
     const aberta = [...ctx.pages.values()].filter((p) => p.tabEl !== null && !ctx.ehVazia(p)).at(-1);
     if (aberta !== undefined) { ctx.activatePage(aberta); return; }
   }
-  // App de página única: a cobrinha nunca aparece (a página única está sempre na frente).
-  const show = ctx.caps.paginaUnica === null && ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && !twAberto && !obVideo;
+  // App de página única: a tela vazia nunca aparece (a página única está sempre na frente).
+  const vazio = ctx.caps.paginaUnica === null && ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && !twAberto && !obVideo;
+  const tela = vazio ? ctx.telaVazia() : "nada";
+  // Sem aba nenhuma e sem o módulo da cobrinha (o padrão): a página Módulos vem para a frente (abrir chama syncRest de
+  // novo, já com ela na frente). No Duo fechado com a lista na tela, a lista continua sendo a tela: Módulos fica atrás dela.
+  if (tela === "modulos" && !ctx.splitOnAny()) {
+    const lista = document.body.classList.contains(CLASSE_LISTA_NA_TELA);
+    if (ctx.abrirModulos()) { if (lista) ctx.mostrarListaNoDuo(true); return; }
+  }
+  const show = tela === "cobrinha";
   restEl.hidden = !show;
   // Sem nenhuma aba, o Novo é o botão da vez: cheio no destaque, parado (style.css, .btn-new.vez).
   ctx.newBtn.classList.toggle("vez", show);
-  if (show) rest.start(); else rest.stop();
+  if (show) { rest.start(); cobrinhaApareceu(); } else rest.stop();
   ctx.relayoutSplit();
 }
 let lastFeedback: Feedback | undefined;
@@ -292,8 +303,8 @@ export async function restartTour(): Promise<void> {
  * o passo "1 de 4". Enquanto roda não há passo valendo (`onboard` fica null): abrir a lista ou a paleta não conta.
  */
 function startOnboarding(): void {
-  // Duo fechado (janela de uma coluna): a lista ocupa a tela inteira e o tour ficava atrás dela, invisível. Ele começa
-  // com a lista fora da tela; o primeiro passo é justamente abri-la.
+  // Duo fechado (janela de uma coluna): a lista fica por cima da conversa (gaveta; no admin, a tela inteira) e o tour
+  // ficava atrás dela. Ele começa com a lista fora da tela; o primeiro passo é justamente abri-la.
   ctx.fecharListaNoDuo();
   if (!tourComecaPeloVideo({ menosMovimento: prefersReducedMotion })) { anotarTela("tour", "começou sem o vídeo (Reduzir movimento ligado no sistema)"); comecarPassos(); return; }
   onboard = null;

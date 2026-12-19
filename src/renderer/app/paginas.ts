@@ -209,11 +209,12 @@ export let splitPages: PageTab[] = [];
 /** Coluna onde abre a próxima página clicada (a vazia, senão a última em que a pessoa clicou). */
 let splitAlvo: PageTab | null = null;
 /**
- * Coluna vazia: a cobrinha da tela vazia num espaço reservado. Clicar numa página (aba, lateral, paleta) com a tela
- * dividida abre ali; fechar a página de uma coluna deixa a coluna vazia, desde que outra página de verdade siga ao lado.
+ * Coluna vazia: um espaço reservado, com a cobrinha quando o módulo dela está ligado (`ctx.telaVazia()`; desligado, só
+ * a dica). Clicar numa página (aba, lateral, paleta) com a tela dividida abre ali; fechar a página de uma coluna deixa
+ * a coluna vazia, desde que outra página de verdade siga ao lado.
  */
 let vaziaSeq = 0;
-const vazias = new Map<string, { stop(): void; start(): void }>();
+const vazias = new Map<string, { pintar(): void; stop(): void }>();
 export const ehVazia = (p: PageTab | null | undefined): boolean => p?.id.startsWith("vazia-") === true;
 function novaVazia(): PageTab {
   const id = `vazia-${++vaziaSeq}`;
@@ -224,11 +225,15 @@ function novaVazia(): PageTab {
   panel.append(canvas, dica, x);
   ctx.panelsEl.append(panel);
   const jogo = mountSnake(canvas);
-  vazias.set(id, jogo);
-  const page = definePage(id, "Coluna vazia", panel, () => { jogo.start(); });
+  // Sem o módulo da cobrinha a coluna fica só com a dica; `pintarVazias` troca quando a pessoa liga ou desliga.
+  const pintar = (): void => { const sim = ctx.telaVazia() === "cobrinha"; canvas.hidden = !sim; if (sim) jogo.start(); else jogo.stop(); };
+  vazias.set(id, { pintar, stop: () => { jogo.stop(); } });
+  const page = definePage(id, "Coluna vazia", panel, pintar);
   x.addEventListener("click", () => { splitOff(false, page); });
   return page;
 }
+/** O módulo da cobrinha foi ligado ou desligado: as colunas vazias à vista passam a ter (ou deixam de ter) o jogo. */
+export function pintarVazias(): void { for (const v of vazias.values()) v.pintar(); }
 function largarVazia(page: PageTab): void {
   vazias.get(page.id)?.stop(); vazias.delete(page.id);
   page.panel.remove(); pages.delete(page.id);
@@ -327,8 +332,8 @@ export function splitOn(page: PageTab, modo: "coluna" | "trocar" = "coluna"): vo
   page.render();
   if (ocupar) splitAlvo = page;
   layoutSplit();
-  // Janela estreita com a lateral aberta: esconde a lateral para a coluna caber (Cmd+B traz de volta).
-  if (contentEl.classList.contains("split-collapsed") && !ctx.sidebarEl.hidden) { ctx.toggleSidebar(false); applySplitRatio(); }
+  // Janela estreita com a lista aberta: ela dá lugar à coluna (na lateral nova fica o trilho de ícones; o botão da lista a traz de volta).
+  if (contentEl.classList.contains("split-collapsed") && ctx.listaAberta()) { ctx.toggleSidebar(false); applySplitRatio(); }
   if (!ehVazia(page)) focusSplit(page);
   saveSplit();
   ctx.syncComposer(); ctx.renderSidebar(); ctx.syncRest(); ctx.paintGuideTargets();
