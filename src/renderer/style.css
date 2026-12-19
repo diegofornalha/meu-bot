@@ -678,9 +678,11 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 /* Passo 1 do tutorial "Entrar no Claude Code": os controles do login dentro do guia (mesmo estado do modal). */
 .guide-login { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .guide-login .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.guide-login .row { display: flex; gap: 10px; align-items: flex-end; }
-.guide-login .row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-.guide-login .row input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); min-width: 220px; }
+/* O campo do código encolhe e o botão quebra de linha: dentro do cartão do passo, em 360 px, a largura fixa de 220 px
+   empurrava "Enviar código" para fora. */
+.guide-login .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.guide-login .row label { flex: 1 1 180px; min-width: 0; max-width: 320px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.guide-login .row input { width: 100%; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); }
 .guide-login .log { max-height: 120px; }
 .guide-login .btn-primary.pulse { animation: new-glow 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .guide-login .btn-primary.pulse { animation: none; } }
@@ -930,7 +932,14 @@ body.duo-fechado .guide-panel .tut-steps li { padding: var(--s-3); }
 .guide-panel .tut-steps li.done .tut-step p { color: var(--muted); }
 .guide-panel .tut-steps li.done .tut-step p.tut-feito { font-size: var(--t-2); font-weight: 500; color: var(--ok); }
 .tut-refazer { flex: none; align-self: center; }
-.guide-panel .tut-steps li.reaberto .tut-refazer { align-self: flex-start; }
+/* Passo reaberto: o botão "Pronto" fica só ao lado do título e do resultado; o texto e o corpo do passo ocupam a
+   largura toda embaixo (em 360 px, com o botão numa coluna só dele, o texto ficava com três palavras por linha). */
+.guide-panel .tut-steps li.reaberto { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 6px var(--s-3); }
+.guide-panel .tut-steps li.reaberto > .tut-num { grid-column: 1; grid-row: 1 / span 2; }
+.guide-panel .tut-steps li.reaberto > .tut-refazer { grid-column: 3; grid-row: 1 / span 2; align-self: start; }
+.guide-panel .tut-steps li.reaberto > .tut-step { display: contents; }
+.guide-panel .tut-steps li.reaberto > .tut-step > * { grid-column: 2 / -1; justify-self: start; }
+.guide-panel .tut-steps li.reaberto > .tut-step > strong, .guide-panel .tut-steps li.reaberto > .tut-step > .tut-feito { grid-column: 2; }
 .guide-cards { width: 100%; }
 .guide-cards .reply-card { padding: 14px 16px; }
 .tut-finished { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

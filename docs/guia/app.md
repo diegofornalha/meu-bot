@@ -56,6 +56,10 @@ partes: a moldura do guia, que é um código só e vale nos 20 tutoriais, e a li
 - O passo com `refazer` ganha um botão à direita (`.tut-refazer`), não mais um link no meio do texto. O nome dele é
   `GuideStep.rotuloRefazer`; sem isso, "Trocar" (os passos que guardam uma escolha: WhatsApp, grupos, ponte, UAZAPI).
 - Só `p.tut-feito` é verde. Antes todo `p` de um passo concluído saía verde, inclusive o texto do passo reaberto.
+- Passo reaberto (`li.reaberto`): o `li` vira grade e o `.tut-step` fica `display: contents`, para o botão "Pronto"
+  ocupar só a altura do título e o texto usar a largura toda embaixo (em 360 px o texto ficava espremido ao lado dele).
+- O cartão tem respiro por dentro, então o que tinha largura fixa no corpo de um passo precisa encolher: o campo do
+  código do tutorial 1 (`.guide-login .row input`, antes `min-width: 220px`) agora encolhe e o botão quebra de linha.
 
 **Tutorial 2** (`lib/tutoriais.ts`, `agente/contas-agente.ts` `renderContasClaude`, regras em `lib/contas-claude.ts`):
 
