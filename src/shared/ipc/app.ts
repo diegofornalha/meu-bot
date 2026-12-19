@@ -75,6 +75,8 @@ export interface SettingsView {
   instagramavel: boolean;
   /** Aba fixada (📌) que fica na frente ao abrir a janela. */
   abaFixa: AbaFixa;
+  /** Módulo "Jogo da cobrinha": com todas as abas fechadas, a cobrinha ocupa a tela; desligado (o padrão), quem aparece é a página Módulos. */
+  cobrinha: boolean;
   /** Repositório de módulos (só nos apps com módulos); "" = o padrão do produto. */
   modulosRepo: string;
 }
@@ -107,6 +109,7 @@ export interface SettingsUpdate {
   corretorOrtografico?: boolean;
   notificacaoSom?: boolean;
   recursosAvancados?: boolean;
+  cobrinha?: boolean;
   aceleracaoHardware?: boolean;
   abaFixa?: AbaFixa;  /** Modo de depuração: true/false grava; null volta ao padrão da variante. */
   depuracao?: boolean | null;

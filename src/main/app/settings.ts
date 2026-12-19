@@ -273,6 +273,7 @@ export const settingsView = (host?: string): SettingsView => ({
   depuracao: file.depuracao,
   instagramavel: file.instagramavel,
   abaFixa: file.abaFixa,
+  cobrinha: file.cobrinha,
   modulosRepo: file.modulosRepo,
 });
 /**
@@ -342,6 +343,7 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.notificacaoSom !== undefined) file.notificacaoSom = update.notificacaoSom === true;
   if (update.recursosAvancados !== undefined) file.recursosAvancados = update.recursosAvancados === true;
   if (update.aceleracaoHardware !== undefined) file.aceleracaoHardware = update.aceleracaoHardware === true;
+  if (update.cobrinha !== undefined) file.cobrinha = update.cobrinha === true;
   if (update.modulosRepo !== undefined) {
     const url = typeof update.modulosRepo === "string" ? update.modulosRepo.trim() : "";
     if (url !== "" && !repoValido(url)) throw new Error("Endereço do repositório inválido: use https://…, ssh://… ou git@servidor:dono/nome.git.");
