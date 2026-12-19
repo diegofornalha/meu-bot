@@ -1,6 +1,7 @@
 import type { BackendModel } from "../../shared/ipc";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
+import { rotular } from "../lib/dom.js";
 
 /** Integração A: o trecho vai para o compositor da conversa (atual ou nova) em bloco de código; a pessoa escreve a pergunta e envia. */
 /** Volta à conversa: a que estava aberta antes da página, senão a última aba; sem nenhuma, cria uma. */
@@ -38,7 +39,7 @@ export async function goToChatFromGuide(message: string, hint: string, model?: B
 function startAutoSend(tab: Tab): void {
   cancelAutoSend();
   let n = 3;
-  const paint = (): void => { ctx.sendBtn.textContent = `Enviando em ${n}`; ctx.sendBtn.classList.add("countdown"); ctx.sendBtn.classList.remove("shine"); };
+  const paint = (): void => { rotular(ctx.sendBtn, `Enviando em ${n}`); ctx.sendBtn.classList.add("countdown"); };
   paint();
   const timer = window.setInterval(() => {
     if (ctx.active() !== tab || tab.busy || ctx.inputEl.value.trim() === "") { cancelAutoSend(); return; }

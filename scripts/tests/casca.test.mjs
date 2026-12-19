@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resumoAgente, grupoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
+import { resumoAgente, grupoAgente, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, iconeDoModo, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
 
 const ler = (arquivo) => readFileSync(new URL(`../../src/renderer/${arquivo}`, import.meta.url), "utf8");
 const l = (visivel, pronto) => ({ visivel, pronto });
@@ -75,9 +75,46 @@ test("o grupo Agente guarda as três linhas de estado, com os ids de sempre, den
   assert.ok(!linhas[1].includes("acervo-line"));
 });
 
-test("os dois botões redondos da caixa têm nome para leitor de tela", () => {
+test("os botões só de ícone da caixa têm nome para leitor de tela", () => {
   const html = ler("index.html");
-  for (const id of ["mode-btn", "list-mode-btn"]) assert.match(html, new RegExp(`<button[^>]*id="${id}"[^>]*aria-label="[^"]+"`));
+  for (const id of ["mode-btn", "claude-model-btn", "list-mode-btn", "composer-toggle", "btn-new"]) assert.match(html, new RegExp(`<button[^>]*id="${id}"[^>]*aria-label="[^"]+"`));
+});
+
+test("cada modo tem o seu ícone de traço; modo que o app não conhece (de módulo) ganha a faísca", () => {
+  assert.equal(iconeDoModo("claudecode"), "message-square");
+  assert.equal(iconeDoModo("agente"), "bot");
+  assert.equal(iconeDoModo("ollama-local"), "cpu");
+  for (const outro of ["rene", "rene-dm", "modo-de-modulo", "", "toString", "constructor"]) assert.equal(iconeDoModo(outro), "sparkles", outro);
+});
+
+test("a caixa de escrever é um cartão só: o campo em cima; embaixo, os modos à esquerda e Novo antes de Enviar", () => {
+  const html = ler("index.html");
+  const caixa = /<footer class="composer">([\s\S]*?)<\/footer>/.exec(html);
+  assert.ok(caixa, "a caixa existe");
+  const ordem = ['class="composer-caixa"', 'id="input"', 'class="composer-barra"', 'class="composer-modos"', 'id="mode-btn"', 'id="claude-model-btn"', 'id="list-mode-btn"', 'class="composer-acoes"', 'id="btn-new"', 'id="btn-send"'].map((t) => caixa[1].indexOf(t));
+  assert.ok(ordem.every((i) => i >= 0), "todas as peças estão na caixa");
+  assert.deepEqual(ordem, [...ordem].sort((a, b) => a - b), "na ordem em que a pessoa lê e o Tab percorre");
+  // O texto dos dois botões fica num span próprio: quem troca o rótulo (Parar, "Enviando em 3") não apaga o ícone.
+  for (const id of ["btn-new", "btn-send"]) assert.match(caixa[1], new RegExp(`<button[^>]*id="${id}"[^>]*>(?:(?!</button>)[\\s\\S])*<span class="rot">`));
+  assert.doesNotMatch(ler("renderer.ts") + ler("conversa/ponte-chat.ts"), /sendBtn\.textContent\s*=/, "o rótulo do Enviar entra por rotular()");
+  // A seta de recolher mora no fim da linha de uso, fora da caixa: recolhida a caixa, ela continua no mesmo lugar.
+  assert.match(html, /<div class="ctx-row">\s*<div id="ctx-line"[^>]*><\/div>\s*<button[^>]*id="composer-toggle"/);
+  assert.ok(!caixa[1].includes("composer-toggle"));
+});
+
+test("movimento sóbrio: sem brilho correndo no Enviar e no Novo, sem mascotes saltando; o retorno do clique fica", () => {
+  const css = ler("style.css"), ts = ler("renderer.ts") + ler("conversa/ponte-chat.ts") + ler("inicio/inicio.ts");
+  for (const fora of [/send-shine/, /new-shine/, /burst-m/, /burst-pop/, /\.shine\b/]) assert.doesNotMatch(css, fora);
+  assert.doesNotMatch(ts, /"shine"|burst-m/);
+  for (const fica of [/@keyframes new-press/, /#btn-send\.is-sending/, /#btn-send\.is-done/, /#btn-send\.countdown/, /prefers-reduced-motion: reduce\) \{ \.composer \.btn-new\.pressed/]) assert.match(css, fica);
+});
+
+test("a faixa de depuração é a barra de status do rodapé, no macOS e no Windows", () => {
+  const css = ler("style.css");
+  assert.match(css, /\.depuracao-bar \{ grid-row: 9; \}/);
+  assert.doesNotMatch(css, /\.botoes-na-barra \.depuracao-bar/, "no Windows nenhuma regra a leva de volta ao topo");
+  assert.match(css, /grid-template-rows: auto auto auto auto auto 1fr auto auto auto;/);
+  assert.doesNotMatch(ler("index.html") + ler("renderer.ts") + ler("depuracao/faixa.ts"), /faixa no topo/);
 });
 
 test("a janela fala a língua de quem conversa: sem jargão nos textos fixos nem nos avisos da conversa", () => {

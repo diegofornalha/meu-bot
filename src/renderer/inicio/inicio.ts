@@ -134,7 +134,8 @@ export function syncRest(): void {
   // App de página única: a cobrinha nunca aparece (a página única está sempre na frente).
   const show = ctx.caps.paginaUnica === null && ctx.tabs.size === 0 && onboard === null && ctx.pageActive === null && !twAberto && !obVideo;
   restEl.hidden = !show;
-  ctx.newBtn.classList.toggle("shine", show);
+  // Sem nenhuma aba, o Novo é o botão da vez: cheio no destaque, parado (style.css, .btn-new.vez).
+  ctx.newBtn.classList.toggle("vez", show);
   if (show) rest.start(); else rest.stop();
   ctx.relayoutSplit();
 }

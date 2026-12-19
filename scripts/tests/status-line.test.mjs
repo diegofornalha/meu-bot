@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSegments, fmtK, timeUntil, ageText, thresholdToWarn, previewLine, ESPACO_THRESHOLDS } from "../../dist/renderer/lib/status-line.js";
+import { buildSegments, fmtK, timeUntil, ageText, thresholdToWarn, previewLine, nivelDoPct, ESPACO_THRESHOLDS } from "../../dist/renderer/lib/status-line.js";
 
 const NOW = 1_792_037_681_000; // 2026-10-15 ~01:14 BRT em ms
 const account = { email: "m6@databutton.com.br", assento: "Premium", sessionPct: 37, weeklyPct: 37, sessionResets: 1_792_043_400, weeklyResets: 1_792_472_400, updated: 1_792_037_681, providers: [] };
@@ -9,7 +9,7 @@ test("fmtK, timeUntil e ageText seguem o statusline.sh", () => {
   assert.equal(fmtK(950), "950"); assert.equal(fmtK(3200), "3.2k"); assert.equal(fmtK(2_500_000), "2.5M");
   assert.equal(timeUntil(1_792_043_400, NOW), "1h35m");
   assert.equal(timeUntil(1_792_472_400, NOW), "5d0h");
-  assert.equal(timeUntil(NOW / 1000 - 10, NOW), "now");
+  assert.equal(timeUntil(NOW / 1000 - 10, NOW), "agora", "a tela é em português: nada de \"now\"");
   assert.equal(ageText(1_792_037_681, NOW), "agora");
   assert.equal(ageText(1_792_037_681 - 720, NOW), "há 12 min");
   assert.equal(ageText(null, NOW), "");
@@ -23,6 +23,25 @@ test("segmentos para modelo Claude: modelo, ctx, turno, conta, sessão, semanal,
   assert.equal(segs[3].text, "m6@databutton.com.br (Premium)");
   assert.equal(segs[4].text, "Sessão: 37% · 1h35m");
   assert.equal(segs[5].text, "Semanal: 37% · 5d0h");
+});
+
+test("os segmentos com percentual trazem as partes que a janela desenha: rótulo, número, resto e a cor da barra", () => {
+  const segs = buildSegments({ model: "agente", ctx: { tokens: 3200, budget: 24000 }, turn: null, account: { ...account, sessionPct: 79.4, weeklyPct: 9, cota: { pct: 72, usadoKb: 720, limiteKb: 1000 } }, nowMs: NOW });
+  const partes = (kind) => { const { rotulo, pct, resto, nivel } = segs.find((s) => s.kind === kind); return { rotulo, pct, resto, nivel }; };
+  assert.deepEqual(partes("ctx"), { rotulo: "Ctx", pct: 13, resto: "3.2k/24.0k", nivel: undefined });
+  assert.deepEqual(partes("session"), { rotulo: "Sessão", pct: 79, resto: "1h35m", nivel: undefined });
+  assert.deepEqual(partes("weekly"), { rotulo: "Semanal", pct: 9, resto: "5d0h", nivel: undefined });
+  assert.deepEqual(partes("espaco"), { rotulo: "Espaço", pct: 72, resto: undefined, nivel: undefined });
+  // Sem a hora da renovação, o segmento fica sem o resto (e o texto sem o " · ").
+  const semHora = buildSegments({ model: "agente", ctx: null, turn: null, account: { ...account, sessionResets: null }, nowMs: NOW }).find((s) => s.kind === "session");
+  assert.equal(semHora.text, "Sessão: 37%"); assert.equal(semHora.resto, undefined);
+  // Renovação que já passou: "agora", e não um tempo negativo.
+  assert.equal(buildSegments({ model: "agente", ctx: null, turn: null, account: { ...account, sessionResets: NOW / 1000 - 10 }, nowMs: NOW }).find((s) => s.kind === "session").text, "Sessão: 37% · agora");
+  // A barra fica âmbar a partir de 80% e vermelha a partir de 95%; isso não é o `tone`, que a vista simples usa para mostrar a linha.
+  assert.deepEqual([0, 79, 80, 94, 95, 100].map(nivelDoPct), [undefined, undefined, "warn", "warn", "bad", "bad"]);
+  const perto = buildSegments({ model: "agente", ctx: null, turn: null, account: { ...account, sessionPct: 96, weeklyPct: 81 }, nowMs: NOW });
+  assert.equal(perto.find((s) => s.kind === "session").nivel, "bad"); assert.equal(perto.find((s) => s.kind === "weekly").nivel, "warn");
+  assert.equal(perto.find((s) => s.kind === "session").tone, undefined);
 });
 
 test("outro-motor não mostra conta nem limites do Claude; sem dados, só o modelo", () => {

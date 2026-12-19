@@ -3,6 +3,7 @@
  * lateral é a da página na frente, a etiqueta "Pro" e o texto de exemplo da caixa. Sem DOM: testável com node --test.
  * Regra de desenho: resumo em uma linha → clique abre o detalhe; nada some, só fica a um clique.
  */
+import type { NomeIcone } from "./icones.js";
 
 /** Uma linha de estado do grupo "Agente" (WhatsApp, Claude Code, Ollama), como o DOM a mostra agora. */
 export interface LinhaAgente { visivel: boolean; pronto: boolean }
@@ -74,6 +75,14 @@ export const contagemNavegador = (abas: number, etiqueta: string): string => (ab
 export function placeholderDaCaixa(host: string, neste: string = "neste Mac"): string {
   return `Pergunte algo ou peça uma tarefa${host === "local" ? ` ${neste}` : ""}…`;
 }
+
+/**
+ * O ícone de cada modo no controle da caixa de escrever, no menu de modos e no aviso de troca: um desenho de traço, na
+ * cor do texto. A cor do modo (`matizDoModelo`) fica na pílula da aba e da linha de uso, e num ponto ao lado do nome.
+ * Conversa é o balão, Agente o robô, o modo grátis o processador (roda no computador do bot); modo de módulo, a faísca.
+ */
+const ICONE_DO_MODO: Readonly<Record<string, NomeIcone>> = { claudecode: "message-square", agente: "bot", "ollama-local": "cpu" };
+export const iconeDoModo = (modo: string): NomeIcone => (Object.hasOwn(ICONE_DO_MODO, modo) ? ICONE_DO_MODO[modo] : undefined) ?? "sparkles";
 
 /** Sufixo do modo que o bot desta janela não oferece, na lista de modos (e a expressão que o tira de volta). */
 export const SEM_MODO = " · não disponível aqui";

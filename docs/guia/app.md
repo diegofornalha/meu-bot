@@ -2,6 +2,41 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## Janela de conversa: caixa em cartão, linha de uso em barras e depuração no rodapé (18 dez 2026)
+
+Primeira de duas PRs do desenho novo da janela de conversa (a partir de uma imagem do usuário; a segunda cuida da
+barra do topo, da aba e da conversa vazia). Vale para o meu-bot e para os derivados, que usam o mesmo `src/renderer`.
+
+- **Caixa de escrever** (`<footer class="composer">`): um cartão só (`.composer-caixa`). O campo em cima, sem borda
+  própria, crescendo de duas a oito linhas (`field-sizing: content`); embaixo (`.composer-barra`), à esquerda o
+  trilho segmentado `.composer-modos` (modo, modelo do Claude, atalho da lista) e à direita "+ Novo" e "Enviar →".
+  Os menus de modo e de modelo se ancoram no trilho, e não em cada botão: em 360 px o do modelo não passa da borda.
+  O cartão não pode ganhar `overflow: hidden` (cortaria os menus, que abrem para cima).
+- **Ícone por modo** (`iconeDoModo`, `lib/casca.ts`): Conversa é o balão, Agente o robô, o modo grátis o processador,
+  modo de módulo a faísca. O mascote saiu do botão, do menu e do aviso de troca (continua na abertura e no
+  onboarding). A cor do modo (`matizDoModelo`) fica na pílula da linha de uso e num ponto (`.ponto-modo`) ao lado
+  do nome, no menu e no aviso.
+- **Rótulo com ícone** (`rotular`, `lib/dom.ts`): o texto de Novo e Enviar vive num `span.rot`. Quem troca o texto
+  (Parar, "Enviando em 3") chama `rotular`; escrever no `textContent` do botão apagaria o ícone.
+- **Linha de uso** (`.ctx-row` embrulha `#ctx-line`): sem os `|`. O modo numa pílula tingida, a conta em fonte fixa,
+  e sessão e semanal com rótulo, barra e percentual em negrito. `Segment` (`lib/status-line.ts`) ganhou `rotulo`,
+  `pct`, `resto` e `nivel` (a barra fica âmbar a partir de 80% e vermelha a partir de 95%, `nivelDoPct`); `text`
+  continua igual, para a prévia de Tutoriais e os testes. `nivel` não é `tone`: a vista simples só mostra a linha
+  com `tone` (`.seg-warn`, `.seg-bad`), e isso não mudou. A linha nunca quebra: quem cede largura é o e-mail; até
+  640 px saem o turno e o detalhe do contexto; até 420 px ficam a pílula e os dois limites, sem barra.
+- **"agora" no lugar de "now"** (`timeUntil`, constante `AGORA`): `lib/contas-claude.ts` e o aviso de limite da
+  sessão comparavam com o texto antigo e mudaram junto (senão sairia "volta em agora").
+- **Recolher a caixa**: a seta mora no fim da linha de uso (`#composer-toggle`), fora do cartão. Recolhida a caixa,
+  a mesma seta vira para cima e ganha o nome "Escrever"; a faixa `#composer-mini` deixou de existir. Quem escondia
+  a linha de uso (Duo fechado com a lista na tela, portão do add-on) passou a tratar a `.ctx-row`; página única e
+  admin escondem a seta junto com a caixa.
+- **Movimento sóbrio**: saíram o brilho correndo no Enviar e no Novo e os mascotes que saltavam do Novo. Ficaram o
+  retorno do clique (Enviar → ponto pulsando → Parar → ✓; o Novo afunda e volta) e a contagem "Enviando em 3…". Sem
+  nenhuma aba, o Novo fica cheio no destaque, parado (`.btn-new.vez`).
+- **Faixa de depuração no rodapé**: é a última linha da grade do `body` (`.depuracao-bar { grid-row: 9 }`), no macOS
+  e no Windows (a regra de `.botoes-na-barra` que a punha abaixo da barra saiu). A lista das últimas ações abre para
+  cima. As seções de 1 nov 2026, abaixo, descrevem a faixa "no topo": o conteúdo é o mesmo, só o lugar mudou.
+
 ## Controle externo (MCP) embutido no app (6 nov 2026)
 
 Desenho do Remote Control do Rambox (lido do `app.asar` dele; os textos da tela são nossos): um servidor MCP

@@ -1,6 +1,6 @@
 /** Textos da seção "Contas do Claude" (tutorial 1): estado, uso e aviso de "todas no limite". Puro: testável. */
 import type { ContaClaudeEstado, ContaClaudeEvento, ContaClaude, ContasClaudeView, EntregaDeConta, RegrasDoRodizio, RetiradaDoRodizio } from "../../shared/ipc";
-import { timeUntil } from "./status-line.js";
+import { AGORA, timeUntil } from "./status-line.js";
 
 /** "17:05" no fuso deste Mac para um epoch em segundos. */
 export const horaLocal = (epochS: number): string => new Date(epochS * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -11,7 +11,7 @@ export function estadoTexto(c: ContaClaude, atual: string | null, nowMs = Date.n
   if (!c.logada) return { text: "não logada", tone: "err" };
   const u = c.uso;
   if (u.estado === "bloqueada") return { text: u.motivo !== null ? `bloqueada: ${u.motivo}` : "bloqueada", tone: "err" };
-  if (u.estado === "esgotada") return { text: u.ate !== null ? `no limite · volta ${timeUntil(u.ate, nowMs) === "now" ? "agora" : `em ${timeUntil(u.ate, nowMs)}`}` : "no limite", tone: "err" };
+  if (u.estado === "esgotada") return { text: u.ate !== null ? `no limite · volta ${timeUntil(u.ate, nowMs) === AGORA ? "agora" : `em ${timeUntil(u.ate, nowMs)}`}` : "no limite", tone: "err" };
   if (u.estado === "aviso") return { text: "acima do limiar", tone: "warn" };
   if (c.id === atual) return { text: "em uso", tone: "ok" };
   return { text: "pronta", tone: "ok" };
@@ -57,7 +57,7 @@ export function linhasDoRodizio(rodizio: unknown, nowMs = Date.now()): LinhaDoRo
     vistos.add(n);
     const estado = ESTADOS_DO_RODIZIO.includes(x.estado as ContaClaudeEstado) ? (x.estado as ContaClaudeEstado) : "desconhecida";
     const sessao = janela(x.sessao), semanal = janela(x.semanal), ate = inteiro(x.ate), atual = x.atual === true;
-    const volta = ate !== null ? (timeUntil(ate, nowMs) === "now" ? "volta agora" : `volta em ${timeUntil(ate, nowMs)}`) : null;
+    const volta = ate !== null ? (timeUntil(ate, nowMs) === AGORA ? "volta agora" : `volta em ${timeUntil(ate, nowMs)}`) : null;
     const st: { text: string; tone: LinhaDoRodizio["tone"] } =
       estado === "bloqueada" ? { text: "fora do rodízio", tone: "err" }
       : estado === "esgotada" ? { text: volta !== null ? `no limite · ${volta}` : "no limite", tone: "err" }
