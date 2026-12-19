@@ -76,9 +76,9 @@ test("super admin com a licença gravada expirada: Pro ativo sem prazo no consol
       assert.deepEqual([r.status, r.corpo.erro], [409, "sua conta de super admin já tem o Pro sem prazo"]);
     }
     // Assinar um add-on do catálogo: o super admin já tem todos, então também é 409 e nenhum checkout nasce. A contagem
-    // por minuto (LIMITE_POR_MIN, 5) recomeça aqui, senão um catálogo com 3 ou mais add-ons esbarra no 429 do limite.
-    await DB.prepare("DELETE FROM limites").run();
+    // por minuto (LIMITE_POR_MIN, 5) recomeça a cada add-on, senão um catálogo maior que o limite esbarra no 429.
     for (const produto of catalogo) {
+      await DB.prepare("DELETE FROM limites").run();
       r = await chamar("POST", "/conta/assinatura", { produto }, ts);
       assert.equal(r.status, 409); assert.match(r.corpo.erro, /^sua conta de super admin já tem o /);
     }
