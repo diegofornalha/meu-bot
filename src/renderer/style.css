@@ -904,9 +904,33 @@ body.simples:not(.admin-mode) .mode-item.off:not([data-modo="ollama-local"]) { d
 .guide-head { display: flex; align-items: center; gap: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .guide-head h2 { margin: 0; font-size: 22px; font-weight: 700; }
 .tut-icon.ok { background: var(--ok); color: var(--on-solid); }
-.guide-panel .tut-steps { margin: 0; padding: 4px 0 0; border-top: none; gap: 18px; }
-.guide-panel .tut-step { gap: 8px; max-width: 760px; }
-.guide-panel .tut-step > p { font-size: 14px; }
+/* O guia no desenho de 19 dez 2026 (vale nos 20 tutoriais): cabeçalho sem a linha embaixo e cada passo num cartão, com
+   o círculo (✓ no que está feito), a linha do resultado e, à direita, o botão que reabre o passo. Primeiro o iPhone
+   Duo fechado (`body.duo-fechado`): o ícone encolhe e fica ao lado do selo; a janela larga herda o resto. */
+.guide-panel .guide-head { align-items: flex-start; gap: var(--s-4); padding-bottom: 0; border-bottom: 0; }
+.guide-panel .guide-head .tut-icon { width: 52px; height: 52px; border-radius: var(--r-4); }
+.guide-panel .guide-head h2 { font-size: 24px; line-height: 1.2; }
+.guide-panel .guide-head .tut-body p { max-width: 640px; font-size: var(--t-3); line-height: 1.45; color: var(--fg-2); }
+body.duo-fechado .guide-panel .guide-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 10px; }
+body.duo-fechado .guide-panel .guide-head > .tut-body { display: contents; }
+body.duo-fechado .guide-panel .guide-head .tut-icon { width: 32px; height: 32px; border-radius: var(--r-2); }
+body.duo-fechado .guide-panel .guide-head .tut-icon svg { width: 18px; height: 18px; }
+body.duo-fechado .guide-panel .guide-head h2, body.duo-fechado .guide-panel .guide-head .tut-body p { grid-column: 1 / -1; }
+body.duo-fechado .guide-panel .guide-head h2 { font-size: var(--t-5); }
+.guide-panel .tut-steps { margin: 0; padding: 0; border-top: none; gap: var(--s-3); }
+.guide-panel .tut-steps li { gap: var(--s-3); min-width: 0; padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); }
+body.duo-fechado .guide-panel .tut-steps li { padding: var(--s-3); }
+.guide-panel .tut-steps li.current { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.guide-panel .tut-steps li.pending { opacity: .6; }
+.guide-panel .tut-num .icone { display: block; }
+.guide-panel .tut-step { gap: 6px; }
+.guide-panel .tut-step strong { font-size: 15px; overflow-wrap: anywhere; }
+.guide-panel .tut-step > p { max-width: 680px; font-size: var(--t-3); line-height: 1.45; }
+/* Só a linha do resultado fica verde: o texto do passo reaberto volta à cor de leitura (antes saía todo verde). */
+.guide-panel .tut-steps li.done .tut-step p { color: var(--muted); }
+.guide-panel .tut-steps li.done .tut-step p.tut-feito { font-size: var(--t-2); font-weight: 500; color: var(--ok); }
+.tut-refazer { flex: none; align-self: center; }
+.guide-panel .tut-steps li.reaberto .tut-refazer { align-self: flex-start; }
 .guide-cards { width: 100%; }
 .guide-cards .reply-card { padding: 14px 16px; }
 .tut-finished { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -1460,26 +1484,56 @@ body.portao-addon #btn-palette { display: none !important; }
 .gmail-corpo hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 .gmail-corpo a.gmail-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .gmail-panel .admin-field { flex: 1; min-width: 220px; }
-/* Contas do Claude (tutorial 1): lista com estado, uso e ações; limiares do rodízio. */
-.contas-claude { display: flex; flex-direction: column; gap: 6px; }
-.conta-claude-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
-.conta-claude-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 13px; }
-.conta-claude-nome { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.conta-claude-estado { font-size: 12px; white-space: nowrap; }
-.conta-claude-estado.ok { color: var(--ok); }
-.conta-claude-estado.warn { color: var(--warn); }
-.conta-claude-estado.err { color: var(--bad); }
-.conta-claude-estado.muted { color: var(--muted); }
-.conta-claude-row .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-/* As contas do admin atrás do Claude Code Global: uma linha por conta, o uso à esquerda e o estado à direita. */
-.conta-rodizio { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; font-size: 12px; color: var(--muted); }
-.conta-rodizio-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Super admin: cada conta ganha o "Remover". No Duo fechado (uma coluna estreita) o botão desce para a linha de baixo, à direita. */
-.conta-rodizio-acao { flex-wrap: wrap; align-items: center; row-gap: 4px; }
-.conta-rodizio-acao .conta-rodizio-nome { flex: 1 1 150px; }
-.conta-rodizio-tirar { flex: none; margin-left: auto; padding: 2px 8px; }
-/* O e-mail da conta, embaixo da linha dela: cabe em 360 px sem empurrar o estado nem o Remover. */
-.conta-rodizio-email { font-size: 11px; color: var(--muted); margin-top: -2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+/* Mais contas do Claude (tutorial 2), no desenho de 19 dez 2026: cartões que explicam o rodízio, o título com a contagem
+   e um cartão por conta (avatar, selos, barras de Sessão e Semanal, botão à direita). Selos, faixas e o cartão recolhido
+   são as peças de admin/pecas.ts (admin.css). Primeiro a coluna estreita: os cartões quebram sozinhos (flex-wrap) e a
+   largura que conta é a do painel, não a da janela (com a lista ao lado, o painel é estreito numa janela larga). */
+.guide-panel .guia-contas { container-type: inline-size; max-width: none; margin-top: 0; padding-top: 0; border-top: 0; gap: var(--s-3); }
+.guia-contas > .hint { max-width: none; line-height: 1.45; }
+.guia-explica { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+.guia-explica-cartao { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px var(--s-3); min-width: 0; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); }
+.guia-explica-icone { grid-row: 1 / span 2; align-self: start; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--r-2); color: var(--ok); background: var(--ok-suave); }
+.guia-explica-cartao strong { align-self: center; font-size: var(--t-3); }
+.guia-explica-cartao p { margin: 0; font-size: var(--t-2); line-height: 1.45; color: var(--muted); }
+@container (min-width: 600px) {
+  .guia-explica { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: var(--s-3); }
+  .guia-explica-cartao { display: flex; flex-direction: column; gap: 6px; padding: var(--s-4); }
+  .guia-explica-cartao strong { align-self: auto; }
+}
+.contas-topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-2) var(--s-3); margin-top: var(--s-2); }
+.contas-titulo { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.contas-titulo h3 { margin: 0; font-size: var(--t-4); font-weight: 700; }
+.contas-titulo p { margin: 0; font-size: var(--t-2); line-height: 1.45; color: var(--muted); }
+.contas-numeros { flex: none; }
+.contas-lista { display: flex; flex-direction: column; gap: var(--s-2); }
+.contas-lista > .contas-dica { max-width: none; padding: 2px; line-height: 1.45; }
+.conta-cartao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); min-width: 0; padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-4); background: var(--card); }
+/* A conta que está respondendo: a borda e o avatar em verde, além do selo "em uso" (não fica só na cor). */
+.conta-cartao.em-uso { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 60%, var(--line)); }
+.conta-avatar { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; font-size: var(--t-1); font-weight: 700; letter-spacing: .02em; color: var(--fg-2); background: var(--tint); }
+.conta-cartao.em-uso .conta-avatar { color: var(--ok); background: var(--ok-suave); }
+.conta-info { flex: 2 1 190px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.conta-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.conta-titulo { min-width: 0; font-size: var(--t-3); font-weight: 600; overflow-wrap: anywhere; user-select: text; }
+.conta-sub { font-size: var(--t-1); color: var(--muted); overflow-wrap: anywhere; }
+.conta-medidas { flex: 1 1 210px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.conta-medida { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); font-size: var(--t-1); color: var(--muted); }
+.conta-medida-valor { min-width: 82px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--fg-2); }
+.conta-barra { height: 6px; overflow: hidden; border-radius: 3px; background: var(--tint); }
+.conta-barra > span { display: block; height: 100%; border-radius: 3px; background: var(--ok); }
+.conta-barra.warn > span { background: var(--warn); }
+.conta-barra.bad > span { background: var(--bad); }
+.conta-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
+/* Um botão (ou a nota) por conta: a coluna da direita tem a mesma largura em todos os cartões, e as barras ficam alinhadas. */
+.conta-cartao.com-lado .conta-acoes { flex: 0 0 104px; }
+.conta-cartao.muitas-acoes .conta-acoes { flex: 1 1 100%; }
+.conta-nota { font-size: var(--t-1); color: var(--muted); white-space: nowrap; }
+.btn.conta-adicionar { display: flex; width: 100%; justify-content: center; padding: 10px 14px; font-weight: 600; border-radius: var(--r-ctl); background: var(--ok); border-color: var(--ok); color: var(--accent-fg); }
+.btn.conta-adicionar[hidden] { display: none; }
+.guia-contas .adm-recolhido-corpo > .adm-secao { align-self: stretch; }
+/* O aviso "Antes de entrar": os dois botões lado a lado, com respiro do texto (em 360 px eles quebram de linha). */
+.guia-contas .guide-note .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--s-2); }
+.conta-troca { max-width: none; overflow-wrap: anywhere; }
 .conta-claude-limiares { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
 .conta-claude-limiares input { width: 56px; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); }
 .conta-claude-limiares select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); }

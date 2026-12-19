@@ -1,7 +1,9 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, DICA_DO_PARTICIPANTE, DICA_SUPER_TIRA, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, estadoTexto, eventoTexto, faltaAContaPropria, linhasDoRodizio, rodizioParaQuem, nomeConta, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada, usoTexto } from "../lib/contas-claude.js";
+import { type AcaoDaConta, type CartaoDeConta, type MedidaDeUso, type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, cartoesDeConta, contagemDasContas, explicacoesDoRodizio, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, eventoTexto, faltaAContaPropria, rodizioParaQuem, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaEntrega, textoDaRetirada } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
+import { icone } from "../lib/icones.js";
+import { botaoComIcone, cartaoRecolhido, faixaDeAviso, faixaDoResultado, secao, selo } from "../admin/pecas.js";
 import { contaDoClaudeTravada, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../lib/pagina-unica.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
@@ -346,127 +348,170 @@ export function offerContaExigida(tab: Tab, code: string | undefined): boolean {
   return true;
 }
 
-export function renderContasClaude(box: HTMLElement): void {
-  const v = contasClaude;
-  box.append(el("p", "hint strong-hint", "Contas do Claude nesta máquina"));
-  if (v === null) { box.append(el("p", "hint", "Lista indisponível: a máquina está fora do ar ou o backend é antigo (atualize no seletor).")); return; }
-  // Claude Code Compartilhado: a máquina aceita no rodízio de todos a conta que cada participante entrar.
-  const regras = regrasDoRodizio(v);
-  const compartilhado = regras?.aceitaContas === true;
-  box.append(el("p", "hint", compartilhado
-    ? "No Claude Code Compartilhado as contas do Claude são de todos: cada participante entra com a dele, e qualquer uma responde por qualquer um. Responde sempre a que tem mais folga de limite; quando uma chega ao limite, a próxima assume, e a conversa continua do ponto em que parou."
-    : "Com mais de uma conta, a troca é automática quando uma bate o limite: vale para as conversas do app, para o agente do WhatsApp e para o Terminal desta máquina. A conversa continua na próxima conta, do ponto em que parou. Responde primeiro a conta com mais folga de limite."));
-  const situacao = situacaoNoRodizio(regras);
-  if (situacao !== null) box.append(el("p", situacao.tone === "warn" ? "hint guide-pair-note" : "hint", situacao.text));
-  // Com as contas do Claude no limite, quem responde é a reserva que a corrente desta máquina tiver (se tiver).
-  const aviso = avisoSemConta(v, fallbackReserve(MODELO_PADRAO, ctx.account?.providers ?? [])[0] ?? null);
-  if (aviso !== null) box.append(el("p", "hint guide-pair-note", aviso));
-  // Trocas feitas fora do app (porteiro do claude): a pessoa vê que o WhatsApp/Terminal mudaram de conta e por quê.
-  const trocas = (v.eventos ?? []).slice(-5).reverse();
-  if (trocas.length > 0) {
-    const bloco = el("div", "guide-note"); bloco.append(el("strong", "", "Últimas trocas"));
-    for (const ev of trocas) bloco.append(el("div", "hint", eventoTexto(ev)));
-    box.append(bloco);
+/** "Ajustes e histórico" aberto: o guia repinta a cada leitura da máquina, e o cartão não pode fechar sozinho. */
+let ajustesAbertos = false;
+
+/** Uma barra de uso do cartão da conta: "Sessão ▓▓░░ 42% · 1h20m". null sem dado. */
+function medidaDaConta(rotulo: string, m: MedidaDeUso | null): HTMLElement | null {
+  if (m === null) return null;
+  const linha = el("div", "conta-medida");
+  linha.title = `${rotulo}: ${m.pct}% usado${m.prazo !== null ? `; zera em ${m.prazo}` : ""}`;
+  const barra = el("div", `conta-barra${m.nivel === null ? "" : ` ${m.nivel}`}`);
+  barra.setAttribute("role", "meter"); barra.setAttribute("aria-label", rotulo);
+  barra.setAttribute("aria-valuemin", "0"); barra.setAttribute("aria-valuemax", "100"); barra.setAttribute("aria-valuenow", String(m.pct));
+  const cheio = el("span"); cheio.style.width = `${m.pct}%`;
+  barra.append(cheio);
+  linha.append(el("span", "conta-medida-rotulo", rotulo), barra, el("span", "conta-medida-valor", m.prazo !== null ? `${m.pct}% · ${m.prazo}` : `${m.pct}%`));
+  return linha;
+}
+
+/** O botão de uma ação da conta (`cartoesDeConta` diz quais e em que ordem). As ações são as de sempre; só o desenho mudou. */
+function botaoDaAcao(a: AcaoDaConta, k: CartaoDeConta, v: ContasClaudeView): HTMLButtonElement | null {
+  const btn = (label: string, title: string, run: () => void): HTMLButtonElement => { const b = el("button", "btn btn-ghost btn-small", label); b.type = "button"; b.title = title; b.disabled = contasOcupado; b.addEventListener("click", run); return b; };
+  if (a === "tirar") {
+    const n = k.n;
+    if (n === null) return null;
+    const rem = btn("Remover", `Tira a Conta ${n} do rodízio desta máquina. Se ela for de um participante, ele entra de novo com ela para voltar`, () => {});
+    rem.addEventListener("click", () => ctx.armConfirm(rem, "Confirmar? tira do rodízio", () => { void tirarDoRodizio(n); }));
+    return rem;
   }
-  const lista = el("div", "contas-claude");
-  // Máquina do produto: tirar uma conta (sair do login padrão, remover uma conta isolada) é só do super admin.
-  const travada = contaDoClaudeTravada(ctx.caps, papelDaConta());
-  for (const c of v.contas) {
-    const row = el("div", "conta-claude-row");
-    if (c.global === true) {
-      // Global do admin: primeiro da fila, sem controles aqui (a gestão é só do admin).
-      const st = estadoTexto(c, v.atual);
-      const head = el("div", "conta-claude-head");
-      head.append(el("span", "conta-claude-nome", nomeConta(c)), el("span", `conta-claude-estado ${st.tone}`, st.text));
-      row.append(head);
-      // As contas do admin atrás do global, pelo número: a pessoa vê quanto de cada uma já foi, nunca de quem é.
-      // No Compartilhado, a lista inteira é só do super admin; o participante vê só as contas que ele pôs.
-      const quem = rodizioParaQuem(linhasDoRodizio(c.rodizio), { compartilhado, superAdmin: papelDaConta() === "super" });
-      const rodizio = quem.tutorial;
-      // Super admin: a máquina marca as contas que ele pode tirar do rodízio (`tira`); o botão pede as duas coisas, o
-      // papel na conta e a marca da máquina. Para os demais a lista segue sem controles.
-      const superTira = tiraContaDoRodizio(papelDaConta()) && rodizio.some((l) => l.tira);
-      for (const l of rodizio) {
-        const linha = el("div", superTira ? "conta-rodizio conta-rodizio-acao" : "conta-rodizio");
-        linha.append(el("span", "conta-rodizio-nome", l.uso !== "" ? `${l.nome} · ${l.uso}` : l.nome), el("span", `conta-claude-estado ${l.tone}`, l.estado));
-        if (superTira && l.tira) {
-          const rem = el("button", "btn btn-ghost btn-small conta-rodizio-tirar", "Remover"); rem.type = "button"; rem.disabled = contasOcupado;
-          rem.title = `Tira a Conta ${l.n} do rodízio desta máquina. Se ela for de um participante, ele entra de novo com ela para voltar`;
-          rem.addEventListener("click", () => ctx.armConfirm(rem, "Confirmar? tira do rodízio", () => { void tirarDoRodizio(l.n); }));
-          linha.append(rem);
-        }
-        row.append(linha);
-        // O e-mail só vem da máquina nas contas da própria pessoa e, para o super admin, em todas.
-        if (l.email !== null) row.append(el("div", "conta-rodizio-email", l.email));
-      }
-      row.append(el("div", "hint", !quem.completo
-        ? DICA_DO_PARTICIPANTE(rodizio.length)
-        : superTira
-        ? `Respondem por todos nesta máquina, em rodízio.${compartilhado ? " As marcadas como «sua» foram postas por você." : ""} ${DICA_SUPER_TIRA}`
-        : compartilhado
-        ? "Respondem por todos nesta máquina, em rodízio. As marcadas como «sua» foram postas por você; só o administrador tira uma conta do rodízio."
-        : rodizio.length > 1
-        ? "Do admin: respondem primeiro por todos nesta máquina, em rodízio (quando uma chega ao limite, a próxima assume). As suas contas abaixo são a reserva quando todas chegam ao limite."
-        : "Do admin: responde primeiro por todos nesta máquina. As suas contas abaixo são a reserva quando ele chega ao limite."));
-      lista.append(row);
-      continue;
-    }
-    // No Compartilhado o login da máquina não é caminho: deslogado, não aparece (a conta entra pelo botão do rodízio).
-    if (compartilhado && c.padrao && !c.logada) continue;
-    const isoladaDoRodizio = compartilhado && !c.padrao;
-    const st = estadoTexto(c, v.atual);
-    const head = el("div", "conta-claude-head");
-    head.append(el("span", "conta-claude-nome", nomeConta(c)), el("span", `conta-claude-estado ${isoladaDoRodizio ? "warn" : st.tone}`, isoladaDoRodizio ? (c.logada ? "ainda fora do rodízio" : "login não concluído") : st.text));
-    row.append(head);
-    const uso = usoTexto(c);
-    if (uso !== "") row.append(el("div", "hint conta-claude-uso", uso));
-    const acts = el("div", "actions");
-    const btn = (label: string, title: string, run: () => void): HTMLButtonElement => { const b = el("button", "btn btn-ghost btn-small", label); b.type = "button"; b.title = title; b.disabled = contasOcupado; b.addEventListener("click", run); acts.append(b); return b; };
-    if (isoladaDoRodizio) {
-      // Conta que está aqui e ainda não foi para o rodízio (a entrega não terminou, ou o login ficou pela metade).
-      if (c.logada) btn("Pôr no rodízio", "Esta conta passa a atender você e os outros participantes; só o administrador a tira de lá", () => { avisoDoRodizio = { conta: c.id }; ctx.paintGuide(); }).classList.replace("btn-ghost", "btn-primary");
-      else btn("Entrar", "Termina o login desta conta e a põe no rodízio", () => { avisoDoRodizio = { conta: null }; ctx.paintGuide(); });
-    } else if (!c.logada || c.uso.estado === "bloqueada") btn("Entrar", "Login do Claude Code nesta conta (link + código)", () => { if (clState.running) return; openClaudeLogin(); void runClaudeLogin(c.padrao ? null : c.id); });
-    if (c.uso.estado === "esgotada") btn("Usar agora", "Volta a usar esta conta antes da hora (se o limite já passou)", () => { void acaoContaClaude(() => window.meuBot.contasClaudeUsarAgora(c.id)); });
-    btn("Conferir", "Relê login, e-mail e uso desta conta", () => { void acaoContaClaude(() => window.meuBot.contasClaudeConferir(c.id)); });
-    if (!isoladaDoRodizio) btn(c.ativa ? "Desligar" : "Ligar", c.ativa ? "Tira esta conta do rodízio (sem sair dela)" : "Devolve esta conta ao rodízio", () => { void acaoContaClaude(() => window.meuBot.contasClaudeAtualizar(c.id, { ativa: !c.ativa })); });
-    if (c.padrao && c.logada && !travada) {
+  const c = v.contas.find((x) => x.id === k.id);
+  if (c === undefined) return null;
+  switch (a) {
+    case "por-no-rodizio": { const b = btn("Pôr no rodízio", "Esta conta passa a atender você e os outros participantes; só o administrador a tira de lá", () => { avisoDoRodizio = { conta: c.id }; ctx.paintGuide(); }); b.classList.replace("btn-ghost", "btn-primary"); return b; }
+    case "entrar-no-rodizio": return btn("Entrar", "Termina o login desta conta e a põe no rodízio", () => { avisoDoRodizio = { conta: null }; ctx.paintGuide(); });
+    case "entrar": return btn("Entrar", "Login do Claude Code nesta conta (link + código)", () => { if (clState.running) return; openClaudeLogin(); void runClaudeLogin(c.padrao ? null : c.id); });
+    case "usar-agora": return btn("Usar agora", "Volta a usar esta conta antes da hora (se o limite já passou)", () => { void acaoContaClaude(() => window.meuBot.contasClaudeUsarAgora(c.id)); });
+    case "conferir": return btn("Conferir", "Relê login, e-mail e uso desta conta", () => { void acaoContaClaude(() => window.meuBot.contasClaudeConferir(c.id)); });
+    case "desligar": return btn("Desligar", "Tira esta conta do rodízio (sem sair dela)", () => { void acaoContaClaude(() => window.meuBot.contasClaudeAtualizar(c.id, { ativa: false })); });
+    case "ligar": return btn("Ligar", "Devolve esta conta ao rodízio", () => { void acaoContaClaude(() => window.meuBot.contasClaudeAtualizar(c.id, { ativa: true })); });
+    case "sair": {
       // O login padrão não tem pasta para apagar: o "remover" dele é sair do Claude Code da máquina, o mesmo que o
       // "Refazer do zero" do tutorial 1 faz (e o tutorial volta ao passo 1).
       const sair = btn("Sair", "Sai do Claude Code desta máquina (o login padrão) e volta o tutorial 1 ao passo 1; as outras contas ficam", () => {});
       sair.addEventListener("click", () => ctx.armConfirm(sair, "Confirmar? sai do login padrão", () => { void sairDoLoginPadrao(); }));
+      return sair;
     }
-    if (!c.padrao) {
-      if (!travada) {
-        const rem = btn("Remover", "Apaga a pasta desta conta nesta máquina (o histórico das conversas fica)", () => {});
-        rem.addEventListener("click", () => ctx.armConfirm(rem, "Confirmar? apaga o login desta conta", () => { void acaoContaClaude(() => window.meuBot.contasClaudeRemover(c.id)); }));
-      }
+    case "remover": {
+      const rem = btn("Remover", "Apaga a pasta desta conta nesta máquina (o histórico das conversas fica)", () => {});
+      rem.addEventListener("click", () => ctx.armConfirm(rem, "Confirmar? apaga o login desta conta", () => { void acaoContaClaude(() => window.meuBot.contasClaudeRemover(c.id)); }));
+      return rem;
     }
-    row.append(acts);
-    lista.append(row);
   }
+}
+
+/**
+ * O cartão de uma conta: avatar com as iniciais, o título (o e-mail, quando a máquina o mandou) com os selos, as barras
+ * de Sessão e Semanal e, à direita, o botão ou a nota. Com mais de um botão, eles ficam numa linha própria, embaixo.
+ * `comLado`: alguma conta da lista tem botão ou nota, então todas guardam a coluna da direita e as barras ficam alinhadas.
+ */
+function cartaoDaConta(k: CartaoDeConta, v: ContasClaudeView, comLado: boolean): HTMLElement {
+  const botoes = k.acoes.map((a) => botaoDaAcao(a, k, v)).filter((b): b is HTMLButtonElement => b !== null);
+  const card = el("div", `conta-cartao${k.emUso ? " em-uso" : ""}${botoes.length > 1 ? " muitas-acoes" : comLado ? " com-lado" : ""}`);
+  const avatar = el("span", "conta-avatar", k.iniciais); avatar.setAttribute("aria-hidden", "true");
+  const info = el("div", "conta-info");
+  const linha = el("div", "conta-linha");
+  linha.append(el("strong", "conta-titulo", k.titulo));
+  for (const s of k.selos) linha.append(selo(s.texto, s.tom));
+  info.append(linha);
+  if (k.sub !== null) info.append(el("span", "conta-sub", k.sub));
+  card.append(avatar, info);
+  const medidas = [medidaDaConta("Sessão", k.sessao), medidaDaConta("Semanal", k.semanal)].filter((m): m is HTMLElement => m !== null);
+  if (medidas.length > 0) { const m = el("div", "conta-medidas"); m.append(...medidas); card.append(m); }
+  if (botoes.length > 0 || k.nota !== null) {
+    const acoes = el("div", "conta-acoes");
+    if (k.nota !== null) acoes.append(el("span", "conta-nota", k.nota));
+    acoes.append(...botoes);
+    card.append(acoes);
+  }
+  return card;
+}
+
+/**
+ * A lista "Contas do Claude nesta máquina" do tutorial 2, no desenho de 19 dez 2026: os cartões que explicam o rodízio,
+ * o título com a contagem, os avisos em faixa, um cartão por conta, o botão de adicionar e, recolhido, o que se mexe
+ * pouco (limiares e últimas trocas). O que cada pessoa vê e pode fazer é decidido em lib/contas-claude.ts.
+ */
+export function renderContasClaude(box: HTMLElement): void {
+  box.classList.add("guia-contas");
+  const v = contasClaude;
+  const explica = el("div", "guia-explica");
+  for (const e of explicacoesDoRodizio(v)) {
+    const c = el("div", "guia-explica-cartao");
+    const ic = el("span", "guia-explica-icone"); ic.append(icone(e.icone, 18));
+    c.append(ic, el("strong", "", e.titulo), el("p", "", e.texto));
+    explica.append(c);
+  }
+  box.append(explica);
+  const topo = el("div", "contas-topo");
+  const titulo = el("div", "contas-titulo");
+  titulo.append(el("h3", "", "Contas do Claude nesta máquina"));
+  topo.append(titulo);
+  box.append(topo);
+  if (v === null) { box.append(faixaDeAviso("aviso", "Lista indisponível: a máquina está fora do ar ou o backend é antigo (atualize no seletor).")); return; }
+  // Claude Code Compartilhado: a máquina aceita no rodízio de todos a conta que cada participante entrar.
+  const regras = regrasDoRodizio(v);
+  const compartilhado = regras?.aceitaContas === true;
+  // Máquina do produto: tirar uma conta (sair do login padrão, remover uma conta isolada) é só do super admin.
+  const travada = contaDoClaudeTravada(ctx.caps, papelDaConta());
+  const superAdmin = papelDaConta() === "super";
+  // No Compartilhado, a lista inteira é só do super admin; o participante vê só as contas que ele pôs. O "Remover" do
+  // rodízio pede as duas coisas: o papel na conta e a marca da máquina em cada conta.
+  const tela = cartoesDeConta(v, { superAdmin, tiraDoRodizio: tiraContaDoRodizio(papelDaConta()), travada });
+  titulo.append(el("p", "", compartilhado
+    ? "As contas são de todos: cada participante entra com a dele, e qualquer uma responde por qualquer um."
+    : v.contas.some((c) => c.global === true)
+    ? "As do admin respondem primeiro; as suas entram quando elas chegam ao limite."
+    : "Valem para as conversas do app, para o agente do WhatsApp e para o Terminal desta máquina."));
+  const numeros = contagemDasContas(tela);
+  if (numeros.length > 0) { const chips = el("div", "adm-selos contas-numeros"); for (const n of numeros) chips.append(selo(n)); topo.append(chips); }
+  // A situação da pessoa no rodízio: o que pede ação vai em faixa; cortesia e convite, numa linha. "N contas suas estão
+  // no rodízio" (tom ok) não se repete aqui: o passo concluído, a contagem e o selo «sua» já dizem.
+  const situacao = situacaoNoRodizio(regras);
+  if (situacao !== null && situacao.tone !== "ok") box.append(situacao.tone === "warn" ? faixaDeAviso("aviso", situacao.text) : el("p", "hint", situacao.text));
+  // Com as contas do Claude no limite, quem responde é a reserva que a corrente desta máquina tiver (se tiver).
+  const aviso = avisoSemConta(v, fallbackReserve(MODELO_PADRAO, ctx.account?.providers ?? [])[0] ?? null);
+  if (aviso !== null) box.append(faixaDeAviso("aviso", aviso));
+  const todas = [...tela.rodizio, ...tela.proprias];
+  const comLado = todas.some((k) => k.nota !== null || k.acoes.length === 1);
+  const lista = el("div", "contas-lista");
+  for (const k of tela.rodizio) lista.append(cartaoDaConta(k, v, comLado));
+  // A frase de quem cuida do rodízio fica entre as contas dele e as da pessoa ("as suas contas abaixo").
+  if (tela.dica !== null) lista.append(el("p", "hint contas-dica", tela.dica));
+  for (const k of tela.proprias) lista.append(cartaoDaConta(k, v, comLado));
   box.append(lista);
   if (travada && !compartilhado && v.contas.some((c) => c.global !== true && (!c.padrao || c.logada))) box.append(el("p", "hint", `${SO_SUPER_TIRA_CONTA} Para tirar uma conta do rodízio sem removê-la, use "Desligar".`));
   if (compartilhado && avisoDoRodizio !== null) renderAvisoDoRodizio(box, avisoDoRodizio);
   // No Compartilhado há um caminho só: a conta que a pessoa entra vai para o rodízio de todos.
   // Um login esperando o código em outro lugar não apaga o botão: o clique o cancela e segue (botaoDeAdicionar).
   const botaoAdd = botaoDeAdicionar({ ocupado: contasOcupado || adicionando, loginPendente: clState.running });
-  const add = el("button", `btn ${compartilhado && faltaAContaPropria(regras) ? "btn-primary" : "btn-ghost"} btn-small`, compartilhado ? "Adicionar a minha conta ao rodízio" : "Adicionar conta"); add.type = "button"; add.disabled = botaoAdd.travado;
+  const add = botaoComIcone("plus", compartilhado ? "Adicionar a minha conta ao rodízio" : "Adicionar conta", "btn btn-primary conta-adicionar"); add.disabled = botaoAdd.travado;
   add.title = compartilhado ? "Entra com uma conta do Claude sua e a põe no rodízio de todos" : "Cria uma conta isolada nesta máquina e abre o login dela";
   add.hidden = compartilhado && avisoDoRodizio !== null;
   add.addEventListener("click", () => { if (compartilhado) { avisoDoRodizio = { conta: null }; contasMsg = null; ctx.paintGuide(); } else void adicionarContaClaude(); });
-  const limiares = el("div", "conta-claude-limiares");
-  const num = (label: string, key: "sessao" | "semanal"): HTMLLabelElement => {
-    const l = el("label", "", `${label} `); const i = el("input"); i.type = "number"; i.min = "50"; i.max = "100"; i.step = "1"; i.value = String(v.limiares[key]); i.disabled = contasOcupado;
-    i.addEventListener("change", () => { const n = Number(i.value); if (Number.isFinite(n)) void acaoContaClaude(() => window.meuBot.contasClaudeLimiares({ [key]: n })); });
-    l.append(i, "%"); return l;
-  };
-  limiares.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"));
-  // No Compartilhado, os limiares de troca são só do super admin (o participante não tem o que regular aqui).
   box.append(add);
   if (!add.hidden && botaoAdd.dica !== null) box.append(el("p", "hint", botaoAdd.dica));
-  if (rodizioParaQuem([], { compartilhado, superAdmin: papelDaConta() === "super" }).limiares) box.append(limiares);
-  if (contasMsg !== null) box.append(el("p", classeDoRecado(contasMsg.tom), contasMsg.text));
+  // O recado da ação: o que deu certo e o erro em faixa; o que ainda está em andamento, numa linha sem cor.
+  if (contasMsg !== null) box.append(contasMsg.tom === "andamento" ? el("p", classeDoRecado(contasMsg.tom), contasMsg.text) : faixaDoResultado({ text: contasMsg.text, bad: contasMsg.tom === "bad" }));
+  // O que se mexe pouco fica recolhido: os limiares de troca (no Compartilhado, só do super admin) e as trocas feitas
+  // fora do app (porteiro do claude): a pessoa vê que o WhatsApp ou o Terminal mudaram de conta e por quê.
+  const trocas = (v.eventos ?? []).slice(-5).reverse();
+  const comLimiares = rodizioParaQuem([], { compartilhado, superAdmin }).limiares;
+  if (!comLimiares && trocas.length === 0) return;
+  const ajustes = cartaoRecolhido("Ajustes e histórico", ajustesAbertos);
+  ajustes.raiz.addEventListener("toggle", () => { ajustesAbertos = ajustes.raiz.open; });
+  if (comLimiares) {
+    const limiares = el("div", "conta-claude-limiares");
+    const num = (label: string, key: "sessao" | "semanal"): HTMLLabelElement => {
+      const l = el("label", "", `${label} `); const i = el("input"); i.type = "number"; i.min = "50"; i.max = "100"; i.step = "1"; i.value = String(v.limiares[key]); i.disabled = contasOcupado;
+      i.addEventListener("change", () => { const n = Number(i.value); if (Number.isFinite(n)) void acaoContaClaude(() => window.meuBot.contasClaudeLimiares({ [key]: n })); });
+      l.append(i, "%"); return l;
+    };
+    limiares.append(el("span", "hint", "Troca de conta ao passar de"), num("sessão (5 h)", "sessao"), num("semana", "semanal"));
+    ajustes.corpo.append(secao("Quando trocar de conta", limiares));
+  }
+  if (trocas.length > 0) ajustes.corpo.append(secao("Últimas trocas", ...trocas.map((ev) => el("div", "hint conta-troca", eventoTexto(ev)))));
+  box.append(ajustes.raiz);
 }
 
 /** Sai da conta do Claude Code nesta máquina; com `relogin`, já leva ao login (tutorial 1 ou modal). */
@@ -533,7 +578,6 @@ export function ligarContasAgente(): void {
   registrarFonte("claude", () => ({ known: clAuth !== null, dados: { claude: { loggedIn: clAuth?.loggedIn ?? null, email: clAuth?.email ?? null, global: clAuth?.global === true, firstReply: firstReplyOnHost(), contasExtras: (contasClaudeView()?.contas ?? []).filter((c) => !c.padrao && c.global !== true && c.logada).length + (regrasDoRodizio(contasClaudeView())?.suas ?? 0), trocas: (contasClaudeView()?.eventos ?? []).length } } }));
   registrarFonte("fallback", () => ({ known: ctx.account !== null, dados: { fallback: { primary: ctx.settings?.backendModelForHost ?? null, chain: ctx.account?.providers ?? null } } }));
   registrarPassos({
-    "contas-claude": (txt) => renderContasClaude(txt),
     "claude-login": renderClaudeLoginPasso,
     "fallback-order": (txt) => renderFallbackOrder(txt),
   });

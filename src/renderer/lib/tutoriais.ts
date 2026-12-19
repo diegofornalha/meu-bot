@@ -10,6 +10,7 @@ import { grupoAlvo, nomeDoGrupo, quemEscolhido, quemResumo } from "./whatsapp-gr
 import { uazapiInstanciaOk, uazapiNumeroOk, uazapiServidor, uazapiWebhookBom, uazapiWebhookOk } from "./uazapi.js";
 import { porPlataforma, textoDaPlataforma } from "./plataforma.js";
 import { dica } from "./teclas.js";
+import { resumoDasContas } from "./contas-claude.js";
 
 /**
  * O que mais o guia sabe além do WhatsApp: o suporte nesta máquina (null = ainda não consultado), a status
@@ -131,7 +132,7 @@ export interface GuideStep {
   text: string;
   target: GuideTarget;
   /** Corpo especial do passo no guia: cartões de quem responder, áudio, suporte ou a status line. */
-  body?: "contas-claude" | "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo" | "uazapi-instancia" | "uazapi-numero" | "uazapi-webhook";
+  body?: "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo" | "uazapi-instancia" | "uazapi-numero" | "uazapi-webhook";
   /** Concluído pelo estado real; `null` de status = ainda não consultado. */
   done: (status: WhatsappStatus | null, flags: GuideFlags, ctx: GuideContext) => boolean;
   /** Passo que a pessoa conclui com um botão no próprio cartão ("Testei, funcionou"). */
@@ -146,6 +147,8 @@ export interface GuideStep {
    * (clicou no grupo errado), sem recomeçar o tutorial; os passos seguintes continuam como estão.
    */
   refazer?: true;
+  /** O nome do botão que reabre o passo. Sem isto, "Trocar" (o passo guarda uma escolha); "Refazer" onde não há escolha a trocar. */
+  rotuloRefazer?: string;
   /** Concluído, a linha mostra o resultado ("Grupo: status") em vez de só "concluído"; null = sem resumo. */
   resumo?: (ctx: GuideContext, status: WhatsappStatus | null) => string | null;
 }
@@ -319,16 +322,21 @@ export const TUTORIAIS: readonly Tutorial[] = [
     after: "claude-login",
     title: "Mais contas do Claude",
     short: "Contas",
-    summary: "Gerencie as suas contas. Responde primeiro a que tem mais folga de limite; quando uma bate o limite, a próxima assume sozinha (no app, no WhatsApp e no Terminal); com o Claude Code Global do admin, as suas contas são a reserva dele; no Claude Code Compartilhado, a conta em que você entra vai para o rodízio de todos.",
+    // O resumo é uma frase (19 dez 2026): o detalhe de cada modo (Global, Compartilhado) está nos cartões de explicação
+    // do guia (`explicacoesDoRodizio`), que só mostram o que vale para a máquina.
+    summary: "Entre com mais de uma conta e o agente alterna entre elas sozinho. Você nunca para por causa de limite.",
     minutes: 2,
     icon: "chat",
-    // Um passo só: a lista e as "Últimas trocas" já estão nele. Os antigos passos 2 e 3 eram só leitura
-    // ("Entendi"), sem nada para fazer, e pediam para arrastar uma lista que não aparecia neles.
+    // Um passo só. A lista das contas não é corpo do passo: o guia a desenha logo abaixo dele, em andamento ou
+    // concluído (tutoriais.ts), e as "Últimas trocas" ficam em "Ajustes e histórico", no fim dela.
     steps: [
       {
-        id: "adicionar", title: "Adicionar outra conta do Claude", target: "none", body: "contas-claude",
-        text: "Clique no botão de adicionar, aqui embaixo, e entre na conta como no tutorial 1. O histórico das conversas é um só. Com mais de uma conta, atende primeiro a que tem mais folga de limite, e cada troca aparece aqui em \"Últimas trocas\". No Claude Code Compartilhado, a conta em que você entra passa a atender você e os outros participantes.",
+        id: "adicionar", title: "Adicionar outra conta do Claude", target: "none",
+        text: "Clique no botão de adicionar, no fim da lista aqui embaixo, e entre na conta como no tutorial 1. O histórico das conversas é um só. Com mais de uma conta, atende primeiro a que tem mais folga de limite, e cada troca fica em \"Ajustes e histórico\". No Claude Code Compartilhado, a conta em que você entra passa a atender você e os outros participantes.",
         done: (_st, _f, c) => c.claude.contasExtras > 0,
+        // "Refazer" só reabre esta explicação (decisão do dono, 19 dez 2026): não mexe em conta nenhuma.
+        refazer: true, rotuloRefazer: "Refazer",
+        resumo: (c) => resumoDasContas(c.claude),
       },
     ],
   },

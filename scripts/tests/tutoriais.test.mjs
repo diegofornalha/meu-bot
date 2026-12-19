@@ -143,6 +143,15 @@ test("tutorial 2 · Mais contas do Claude: um passo só, que se marca com a prim
   assert.equal(t2.steps[0].done(null, emptyFlags(), c), false);
   assert.equal(t2.steps[0].done(null, emptyFlags(), { ...c, claude: { ...c.claude, contasExtras: 1 } }), true);
   assert.ok(!("contasOrdemVista" in emptyFlags()) && !("contasTrocaVista" in emptyFlags()), "as flags dos passos que saíram não ficam no progresso");
+  // Desenho de 19 dez 2026: resumo de uma frase; concluído, o passo diz quantas contas e "Refazer" reabre a explicação.
+  assert.equal(t2.summary, "Entre com mais de uma conta e o agente alterna entre elas sozinho. Você nunca para por causa de limite.");
+  assert.equal(t2.steps[0].refazer, true); assert.equal(t2.steps[0].rotuloRefazer, "Refazer");
+  assert.equal(t2.steps[0].body, undefined, "a lista não é corpo do passo: o guia a desenha logo abaixo dele");
+  assert.equal(t2.steps[0].resumo({ ...c, claude: { ...c.claude, contasExtras: 2, global: true } }, null), "2 contas suas no rodízio");
+  assert.equal(t2.steps[0].resumo({ ...c, claude: { ...c.claude, contasExtras: 1 } }, null), "1 conta além da principal");
+  assert.equal(t2.steps[0].resumo(c, null), null);
+  // Os outros passos que reabrem guardam uma escolha: o botão deles continua "Trocar" (sem rótulo próprio).
+  for (const tut of TUTORIAIS) for (const st of tut.steps) if (tut.id !== "contas-claude") assert.equal(st.rotuloRefazer, undefined, `${tut.id}/${st.id}`);
 });
 
 test("tutorial 5 · Fallback: outro modelo pronto → escolher primário → ver a reserva assumir (ou \"Entendi\"); sem depender de conta de fora", () => {

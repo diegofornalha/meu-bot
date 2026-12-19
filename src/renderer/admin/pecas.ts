@@ -3,6 +3,8 @@
  * cabeçalho da página, cartão com título e ações, botão com ícone, faixa de aviso, selo, bloco de número e a caixa da
  * tabela. Cada página monta a tela com estas peças em vez de repetir classes e medidas; o desenho mora em admin.css
  * (classes `.adm-*`, só com os tokens do tokens.css). Sem estado: recebe o que mostrar e devolve o nó.
+ * O guia dos tutoriais do cliente usa as mesmas peças (selo, faixa de aviso, cartão recolhido, botão com ícone) na lista
+ * "Mais contas do Claude" (agente/contas-agente.ts): o admin.css é carregado pelo index.html nas duas variantes.
  */
 import type { BlocoDeNumero, HealthLine } from "../lib/admin-view.js";
 import { el } from "../lib/dom.js";
