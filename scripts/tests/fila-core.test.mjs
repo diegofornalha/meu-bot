@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { enfileirar, proximaDaFila, removerDaFila, deveDespachar, pausaAFila, tituloDaFila } = await import("../../dist/renderer/lib/fila-core.js");
+const { enfileirar, proximaDaFila, removerDaFila, deveDespachar, pausaAFila, pausaNaVolta, tituloDaFila } = await import("../../dist/renderer/lib/fila-core.js");
 
 test("enfileirar: apara, ignora vazio e não muda a fila de entrada", () => {
   const f = ["a"];
@@ -29,6 +29,17 @@ test("deveDespachar: só depois de uma resposta que terminou bem e com a fila li
   }
   assert.equal(deveDespachar(null, false), false, "sem fim conhecido não anda");
   assert.equal(pausaAFila("ok"), false);
+});
+
+test("pausaNaVolta: mensagem que entrou na fila depois de um fim ruim não trava sem saída", () => {
+  // chat:done (cancelado) ou chat:error com a fila vazia; a pessoa escreve antes da volta do invoke.
+  for (const fim of ["cancelado", "recusado", "erro", null]) {
+    assert.equal(pausaNaVolta(fim, 1), true, `${fim} com fila pausa na volta`);
+    assert.equal(pausaNaVolta(fim, 0), false, `${fim} sem fila não pausa nada`);
+  }
+  assert.equal(pausaNaVolta("ok", 2), false, "terminou bem: a fila anda");
+  // Pausada, a fila não anda sozinha e o "Enviar agora" aparece (não fica parada sem saída).
+  assert.equal(deveDespachar("erro", pausaNaVolta("erro", 1)), false);
 });
 
 test("tituloDaFila: singular, plural e pausada", () => {

@@ -37,6 +37,15 @@ export function pausaAFila(fim: FimDoTurno): boolean {
   return fim !== "ok";
 }
 
+/**
+ * Na volta do envio (o invoke respondeu): a fila que houver fica pausada se o turno não terminou bem. Cobre a mensagem
+ * que entrou na fila depois do chat:done/chat:error, quando o fimDoTurno já tinha rodado com a fila vazia; sem isso a
+ * fila ficava parada sem o "Enviar agora". Fim desconhecido (null) também pausa: melhor esperar a pessoa que travar.
+ */
+export function pausaNaVolta(fim: FimDoTurno | null, tamanho: number): boolean {
+  return fim !== "ok" && tamanho > 0;
+}
+
 /** Cabeçalho do bloco da fila. */
 export function tituloDaFila(n: number, pausada: boolean): string {
   // Curto, numa linha só até em 360 px: "pausada" vem primeiro para a reticência nunca cortar o que importa.
