@@ -132,7 +132,8 @@ export function licencaEmVigor(admin: unknown, rawConta: unknown, maquina: strin
   // A da conta entra quando dá o que a do admin não dá: o Pro, ou (sem Pro em nenhuma) add-ons com a do admin vencida.
   const usaConta = proOk(base, now) ? false : proOk(conta, now) || (vencida(base, now) && !vencida(conta, now));
   const deviceLimit = vencida(conta, now) ? base.deviceLimit : Math.max(base.deviceLimit, conta.deviceLimit);
-  if (!usaConta) return { license: { ...base, deviceLimit, produtos }, origem: "admin", exp: null };
+  // Sem o Pro da conta, os add-ons dela ainda entram: `exp` vai junto para o espelho em vigor do job do CRM (server.js).
+  if (!usaConta) return { license: { ...base, deviceLimit, produtos }, origem: "admin", exp: v.payload.exp };
   return { license: { ...conta, deviceLimit, pagamento: base.pagamento, produtos }, origem: "conta", exp: v.payload.exp };
 }
 

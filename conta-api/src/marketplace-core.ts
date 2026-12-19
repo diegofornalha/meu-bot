@@ -105,7 +105,14 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     descricao: "Sem a fila, a caixa de escrever espera o agente terminar de responder. Com ela, você continua escrevendo: cada mensagem entra numa fila acima da caixa e segue sozinha, na ordem, quando a resposta termina. Dá para editar ou tirar uma mensagem da fila antes de ela sair, e parar a resposta pausa a fila em vez de mandar a próxima. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
     inclui: ["Liga e desliga na página Módulos do app", "Escrever a próxima mensagem sem esperar a resposta acabar", "As mensagens saem sozinhas, uma de cada vez, na ordem", "Editar, tirar ou limpar o que está na fila; parar a resposta pausa a fila"],
     exige: "Depois do pagamento, é só ligar em Módulos › Fila de mensagens, sem nada para instalar.",
+  },  "meu-bot-crm-avulso": {
+    slug: "crm", tipo: "app", nome: "CRM",
+    resumo: "O agente anota no CRM o que acontece nas conversas do WhatsApp e no Gmail.",
+    descricao: "Um CRM próprio, guardado na máquina do agente: pipelines, etapas, contatos e anotações. O agente anota sozinho o que acontece nas conversas do WhatsApp e pede a sua confirmação antes de mudar alguém de etapa. Com o Navegador (o Navegador do agente ou o Pro), o CRM aparece também ao lado dos e-mails, no Gmail. É uma assinatura mensal, para quem quer só o CRM.",
+    inclui: ["O CRM próprio da máquina, sem conta em outro serviço", "O agente anotando as conversas do WhatsApp", "No Gmail, pela extensão do Navegador (com o Navegador do agente ou o Pro)"],
+    exige: "Depois do pagamento, feche e abra o app e siga Tutoriais › CRM no Gmail e no WhatsApp para instalar o CRM na máquina.",
   },
+
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

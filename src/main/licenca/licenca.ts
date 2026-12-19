@@ -5,6 +5,7 @@
  */
 import type { License, LicenseDevice, LicensePatch, LicenseView, Pagamento, PlanName } from "../../shared/ipc";
 import { ADDONS_DO_PERSONALIZADO, NAO_ADDON } from "../app/variant-core";
+import { ADDON_CRM } from "../../shared/sem-paginas";
 
 const PLANS: License["plan"][] = ["free", "pro"];
 const STATUSES: License["status"][] = ["free", "trialing", "active", "expired"];
@@ -91,11 +92,11 @@ export const proOk = (l: License, now: number = Date.now()): boolean => planoLib
 
 export type AcessoProduto = "ok" | "ausente" | "expirada" | "unknown";
 /**
- * CRM próprio (no Gmail e no WhatsApp) nesta máquina: faz parte do plano Pro em vigor. É por máquina (a licença mora
- * nela), nunca por variante do app. Mesma regra do renderer (lib/pro.ts) e do backend (licenca.js crmOk).
+ * CRM próprio (no Gmail e no WhatsApp) nesta máquina: o plano Pro em vigor, ou o adicional CRM. É por máquina (a
+ * licença mora nela), nunca por variante do app. Mesma regra do renderer (lib/pro.ts) e do backend (licenca.js crmOk).
  */
 export const crmProprioOk = (view: LicenseView | null, host: string, now: number = Date.now()): boolean =>
-  host !== "local" && view !== null && proOk(view.license, now);
+  host !== "local" && view !== null && (proOk(view.license, now) || acessoAddon(view, host, ADDON_CRM, now) === "ok");
 /**
  * Licença da máquina com a sua origem: `viaBackend` = veio de `GET /v1/meu-bot/license` do nosso backend-colima;
  * false = lida dos arquivos por SSH (a máquina roda outro backend, o do Hermes, ou o nosso está fora do ar).

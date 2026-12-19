@@ -2,8 +2,9 @@
  * licenca-crm.mjs — a decisão de licença do CRM, pura e sem disco. O crm-job.mjs (copiado para
  * ~/.local/share/meu-bot/crm, longe do licenca.js do backend) e o streakSh do app aplicam a mesma regra no
  * licenca.json cru, sem esperar o server.js migrar o arquivo.
- * Espelha `crmOk` e `legadoCrmContratado` de backend-colima/licenca.js: "personalizado" em vigor conta como Pro;
- * o add-on antigo meu-bot-crm, sozinho, não libera. O teste crm-regras compara os dois.
+ * Espelha `crmOk` e `legadoCrmContratado` de backend-colima/licenca.js: "personalizado" em vigor conta como Pro, e o
+ * adicional CRM (meu-bot-crm-avulso) libera como ele; o add-on antigo meu-bot-crm, sozinho, não libera. O teste
+ * crm-regras compara os dois.
  */
 const PLANS = ["free", "pro"];
 const STATUSES = ["free", "trialing", "active", "expired"];
@@ -19,11 +20,17 @@ function normaliza(raw) {
   };
 }
 
-/** Plano Pro em vigor. Validade: status active/trialing e, se houver expiresAt, a data ainda não passou. */
+/** O adicional CRM (cópia de ADDON_CRM em backend-colima/licenca.js; o teste crm-regras confere). */
+export const ADDON_CRM = "meu-bot-crm-avulso";
+/**
+ * O CRM próprio: o Pro em vigor (status active/trialing e, se houver expiresAt, a data ainda não passou), ou o adicional
+ * CRM na licença não vencida (como o produtoOk do backend).
+ */
 export const crmProprio = (l, now = Date.now()) => {
   const n = normaliza(l);
-  if (n.plan !== "pro" || (n.status !== "active" && n.status !== "trialing")) return false;
-  return !(n.expiresAt !== null && Date.parse(n.expiresAt) < now);
+  const noPrazo = !(n.expiresAt !== null && Date.parse(n.expiresAt) < now);
+  if (n.plan === "pro" && (n.status === "active" || n.status === "trialing") && noPrazo) return true;
+  return n.status !== "expired" && noPrazo && Array.isArray(l?.produtos) && l.produtos.includes(ADDON_CRM);
 };
 
 /** Licença crua de antes de 22 out que tinha o CRM contratado (personalizado ou o add-on meu-bot-crm). */
