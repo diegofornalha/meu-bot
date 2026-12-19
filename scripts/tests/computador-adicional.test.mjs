@@ -57,7 +57,7 @@ test("oferta do bloqueio: vende o Computador e leva à página dele no Marketpla
   assert.equal(t.askAdmin, false);
   assert.match(proBlockText("free", lic({ pagamento: { instrucoes: "Pix do admin", link: null } }), "computador").text, /Peça ao admin/);
   assert.equal(proBlockText("unknown", null, "computador").title, "Computador");
-  assert.equal(proBlockText("free", lic({}), "google").title, "Conta Google é do plano Pro", "os outros módulos Pro não mudam");
+  assert.equal(proBlockText("free", lic({}), "crm").title, "CRM pelo WhatsApp é do plano Pro", "os módulos Pro sem adicional não mudam");
   assert.equal(CAMINHO_COMPUTADOR, "/account/marketplace/computador");
   assert.match(fonte("src/renderer/computador/computador-page.ts"), /blocoPagamento\(pg, deps\.planoExigido === "free" \? CAMINHO_COMPUTADOR : undefined\)/);
 });
