@@ -181,7 +181,7 @@ export async function gmailAgenteReligar(host: string): Promise<void> {
   // Mesmo portão do botão: sem o Pro na máquina a ponte não sobe sozinha (o botão explica, a página mostra o bloqueio).
   try { await assertGoogle(host); } catch { return; }
   if (agentOn.has(host)) return;
-  log(`[gmail ${host}] agente do chat ligado sozinho (conta conectada, Pro em vigor)`);
+  log(`[gmail ${host}] agente do chat ligado sozinho (conta conectada, Pro ou adicional Google e E-mail em vigor)`);
   ligar(host);
 }
 onTunnelState((host, state) => { if (state === "ready") void gmailAgenteReligar(host); });

@@ -16,12 +16,15 @@ export function setPlanBadge(pro: boolean): void { const show = pro && ctx.caps.
 /** Linha "Computador" na lateral: só com o Pro ou o adicional Computador em dia; sem eles (ou antes da licença chegar) fica escondida. */
 const computadorLine = $<HTMLElement>("computador-line");
 function paintComputadorLine(): void { computadorLine.hidden = !ctx.caps.telaComputador || computadorAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; }
-/** Linhas "Conta Google" e "E-mail": só com o Pro ou o adicional Google e E-mail em dia; sem eles (ou antes da licença chegar) ficam escondidas. */
+/**
+ * Linhas "Conta Google" e "E-mail": só com o Pro ou o adicional Google e E-mail em dia; sem eles (ou antes da licença
+ * chegar) ficam escondidas. App sem conversa (o admin-mac) não lê licença: as linhas ficam como eram, à vista.
+ */
 const googleLines = [$<HTMLElement>("conta-google-line"), $<HTMLElement>("gmail-line")];
-function paintGoogleLines(): void { const sem = googleAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; for (const l of googleLines) l.hidden = sem; }
+function paintGoogleLines(): void { const sem = ctx.caps.chat && googleAccess(license, ctx.windowHost, ctx.caps.planoExigido, ctx.caps.produto) !== "ok"; for (const l of googleLines) l.hidden = sem; }
 export let navLicenseAsked = false;
 export async function refreshLicense(): Promise<LicenseView | null> {
-  if (!ctx.caps.chat) { license = null; navLicenseAsked = true; setPlanBadge(false); ctx.paintEtiquetasPro(); return null; }
+  if (!ctx.caps.chat) { license = null; navLicenseAsked = true; setPlanBadge(false); paintGoogleLines(); ctx.paintEtiquetasPro(); return null; }
   try { license = await window.meuBot.getLicense(); } catch { /* backend antigo/fora do ar: fica o que havia */ }
   navLicenseAsked = true;
   setPlanBadge(license !== null && planoLiberaPro(license.license.plan));
