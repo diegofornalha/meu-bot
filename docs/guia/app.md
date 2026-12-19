@@ -2,6 +2,32 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## Jogo da cobrinha vira módulo; a tela sem abas é a página Módulos (19 dez 2026)
+
+Decisão do dono: a cobrinha deixou de ser a tela vazia de todo mundo. Ela é um módulo do bloco "Já incluído" da página
+Módulos, desligado por padrão, e a tela de quando todas as abas fecham passou a ser a própria página Módulos.
+
+- **A escolha** é do app, não da máquina (o jogo roda neste computador): `settings.cobrinha` (`settings-normalize.ts`,
+  nasce `false`), gravada por `setSettings({ cobrinha })` e levada às outras janelas pelo `settings:changed`.
+- **A regra** (`src/renderer/modulos/modulos-cobrinha.ts`, pura, testada em `modulos.test.mjs`): `telaVazia({ cobrinha,
+  temModulos })` devolve `"modulos"` (o padrão), `"cobrinha"` (módulo ligado, ou app sem a página Módulos, onde não há
+  como escolher e nada muda) ou `"nada"` (a janela ainda está abrindo: `aberturaPronta` falso ou configurações não lidas).
+- **Quem aplica:** `syncRest` (`inicio/inicio.ts`). Sem aba nenhuma e com `"modulos"`, chama `ctx.abrirModulos()` (a aba
+  Módulos entra e fica na frente; fechá-la quando é a única a traz de volta, como a página de nova aba de um navegador).
+  Com `"cobrinha"`, o `#rest` aparece e o jogo começa. No Duo fechado (até 760 px) a lista de conversas continua sendo a
+  tela ao fechar a última conversa, e Módulos fica atrás dela (o ‹ leva a Módulos).
+- **O cartão** (`modulos-page.ts`, `cartaoDaCobrinha`): selo Ligado/Desligado, a linha "Ao fechar todas as abas: …",
+  "Ligar"/"Desligar" e "Como funciona" (abre o tutorial 22). O bloco "Já incluído" passou a aparecer também sem o CRM
+  (`deps.crm` nulo), e a página Módulos existe em todo app com abas, até em "Este Mac" sem produto (`paginaModulos`
+  ganhou `cobrinha`); só o app de página única sem produto fica sem ela.
+- **Coluna vazia da tela dividida** (`paginas.ts`, `novaVazia`): só tem a cobrinha com `telaVazia() === "cobrinha"`;
+  senão fica a dica. `pintarVazias()` troca as colunas à vista quando a pessoa liga ou desliga.
+- **Tutorial 22 "Jogo da cobrinha"** (`cobrinha`, fonte `cobrinha`, `needsCobrinha`: some onde não há a página Módulos):
+  passo 1 "Ligar o módulo" (`cobrinha-ligar`; segue o estado, `lembrar` e `refazer`), passo 2 "Fechar todas as abas e
+  jogar" (a flag `cobrinhaJogou` é gravada por `cobrinhaApareceu()`, em `modulos/cobrinha-guia.ts`, quando o jogo
+  aparece com o módulo ligado), passo 3 "Tirar o módulo e voltar ao padrão" (`cobrinha-tirar`; "Entendi"). Tirar o
+  módulo não reabre o tutorial.
+
 ## Janela de conversa: caixa em cartão, linha de uso em barras e depuração no rodapé (18 dez 2026)
 
 Primeira de duas PRs do desenho novo da janela de conversa (a partir de uma imagem do usuário; a segunda cuida da

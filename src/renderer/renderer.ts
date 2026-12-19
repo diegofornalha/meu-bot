@@ -21,7 +21,7 @@ import { ACERVO_SKILLS, installPrompt } from "./lib/acervo.js";
 import { hostLabel, setHostNicknames } from "./lib/probe-text.js";
 import { shellBlockToPaste, xtermTheme } from "./lib/terminal.js";
 import { ID_INFO_TEXT, ID_INFO_TITLE, infoBalloon } from "./lib/info-balloon.js";
-import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
+import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, tutoriaisDoApp, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
 import { REPLY_NOTE, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replyChoiceOf } from "./lib/whatsapp-resposta.js";
 import { GRUPOS_AVISO, GRUPOS_QUEM_NOTA, grupoAlvo, quemEscolhido } from "./lib/whatsapp-grupos.js";
 import { matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
@@ -39,6 +39,8 @@ import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
 import { browserAccess, displayUrl, planoLiberaPro, proBlockText, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
+import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
+import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
 import { paginaModulos } from "./modulos/modulos-crm.js";
 import { mountContaGoogle } from "./conta-google/conta-google-page.js";
 import { mountGmail } from "./gmail/gmail-page.js";
@@ -59,7 +61,7 @@ import { advanceOnboard, FINAL_MESSAGE, SKIPPED_MESSAGE, TOUR_INVITE, initialOnb
 import { firstReplyOnHost, FALLBACK_TUTORIAL, clAuth, enterClaude, ligarContasAgente, logoutClaude, navHostsIn, offerClaudeLogin, offerContaExigida, offerSkillFromTurn, refreshClaudeLine, refreshContasClaude, renderContasClaude, contasClaudeView } from "./agente/contas-agente.js";
 import { ctx, ehRemoto } from "./app/ctx.js";
 import { conferirPassos } from "./tutoriais/passos.js";
-import { abaFixaAtual, inserirAba, activatePage, closePage, deactivatePage, definePage, pintarFixada, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
+import { abaFixaAtual, inserirAba, activatePage, closePage, deactivatePage, definePage, pintarFixada, pintarVazias, paginaAbre, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
 import { acervoList, ligarAcervo, paintAcervoCount } from "./acervo/acervo.js";
 import { nomesImportados, refreshSkillsImportadas, renderMinhasSkills } from "./acervo/minhas-skills.js";
 import { activeGuide, ligarTutoriais, loadGuideFlags, openGuide, paintGuide, paintGuideTargets, paintTutCount, pintarDicaDoReset, reportProgress, resetTutorial, saveGuideFlag, tutCounts, tutorialDone, tutorialsReady, visibleNow } from "./tutoriais/tutoriais.js";
@@ -161,6 +163,11 @@ const ctxImpl = {
   get disposeNav() { return disposeNav; },
   get disposeTerminal() { return disposeTerminal; },
   get ehVazia() { return ehVazia; },
+  get telaVazia() { return telaVaziaAgora; },
+  get cobrinhaPossivel() { return cobrinhaPossivel; },
+  get mudarCobrinha() { return mudarCobrinha; },
+  get abrirModulos() { return abrirModulos; },
+  get mostrarListaNoDuo() { return mostrarListaNoDuo; },
   get enterClaude() { return enterClaude; },
   get enterOllama() { return enterOllama; },
   get refreshOllamaLine() { return refreshOllamaLine; },
@@ -1744,7 +1751,10 @@ async function restoreTabs(): Promise<void> {
 }
 
 function applySettings(view: SettingsView): void {
+  // O módulo da cobrinha mudou (nesta janela ou em outra): a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
+  const cobrinhaMudou = settings !== null && settings.cobrinha !== view.cobrinha;
   settings = view;
+  if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
   setHostNicknames(view.hostNames);
   paintTopbarHost();
   rethemeTerminals();
@@ -2102,6 +2112,7 @@ ligarGuardaGuia();
 ligarDigitandoGuia();
 ligarUazapiGuia();
 ligarEntradaRapidaGuia();
+ligarCobrinhaGuia();
 ligarGmailGuia();
 ligarBackendFalta();
 ligarModeloClaude();
@@ -2128,8 +2139,23 @@ function paintEtiquetasPro(): void {
   for (const id of ["conta-google-count", "gmail-count", "computador-count"]) $<HTMLElement>(id).textContent = etiqueta;
   paintNavCount();
 }
-/** A página Módulos nesta janela (regra em modulos-crm.ts): produto fixo do app, add-on de módulos em vigor, ou máquina por SSH (o CRM). */
-const modulosAqui = (): { visivel: boolean; temProdutos: boolean } => paginaModulos({ produtoFixo: caps.modulos !== null, addonEmVigor: modulosNaLicenca(license, windowHost, caps.addons), remoto: ehRemoto() });
+/** A página Módulos nesta janela (regra em modulos-crm.ts): produto fixo do app, add-on de módulos em vigor, máquina por SSH (o CRM), ou o app com abas (o módulo da cobrinha). */
+const modulosAqui = (): { visivel: boolean; temProdutos: boolean } => paginaModulos({ produtoFixo: caps.modulos !== null, addonEmVigor: modulosNaLicenca(license, windowHost, caps.addons), remoto: ehRemoto(), cobrinha: caps.paginaUnica === null });
+/**
+ * O módulo "Jogo da cobrinha" (modulos/modulos-cobrinha.ts). Esta janela tem onde ligá-lo? Só com a página Módulos
+ * montada e permitida no app; null enquanto a janela abre (as páginas ainda estão sendo montadas).
+ */
+const cobrinhaPossivel = (): boolean | null => (!aberturaPronta ? null : caps.paginaUnica === null && modulosPage !== null && paginaAbre("modulos"));
+/** O que a tela sem aba nenhuma mostra agora: a página Módulos (o padrão), a cobrinha (módulo ligado, ou app sem Módulos) ou nada ainda. */
+const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: settings === null ? null : settings.cobrinha, temModulos: cobrinhaPossivel() });
+/** Liga ou desliga o módulo (cartão da página Módulos e tutorial 22); a escolha é do app e chega às outras janelas pelo settings:changed. */
+async function mudarCobrinha(ligar: boolean): Promise<void> { applySettings(await window.meuBot.setSettings({ cobrinha: ligar })); }
+/** Traz a página Módulos para a frente; false = esta janela não a tem. */
+function abrirModulos(): boolean {
+  if (modulosPage === null || !paginaAbre("modulos")) return false;
+  modulosPage.open();
+  return pageActive?.id === "modulos";
+}
 /** Botão "Módulos" da lateral. A etiqueta "Custom" é dos produtos sob medida: quem só tem o CRM (do Pro) não a vê. */
 function paintModulosLine(): void {
   if (modulosPage === null) return;
@@ -2327,6 +2353,12 @@ void (async () => {
     modulosPage = mountModulosPage({
       panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide, soDoProduto,
       temProdutos: () => modulosAqui().temProdutos,
+      // O jogo da tela sem abas é um módulo do "Já incluído"; "Como funciona" abre o tutorial dele, se este app o mostra.
+      cobrinha: caps.paginaUnica !== null ? null : {
+        ligada: () => settings?.cobrinha === true,
+        mudar: mudarCobrinha,
+        tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
+      },
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
       crm: !caps.install || soDoProduto !== null ? null : {
@@ -2441,6 +2473,9 @@ void (async () => {
   else if (fixa === "computador") computador?.open();
   else if (fixa === "navegador") void openNavTab();
   aberturaPronta = true;
+  // A janela acabou de abrir: agora se sabe se ela tem a página Módulos (a tela sem abas e o tutorial 22 dependem disso).
+  if (fixa !== "navegador") syncRest();
+  paintGuide();
   paintContext(active());
   void restoreSplit();
   for (const q of pendingQuick.splice(0)) void handleQuickSubmit(q.correlationId, q.text);

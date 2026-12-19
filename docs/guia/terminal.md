@@ -84,11 +84,12 @@ Inspirado em `~/Desktop/terminal/apps` (FastAPI + `pty` do Python + xterm.js), s
   (cheia: substitui a última, `splitAdd`); para a esquerda tira só aquela; clicar numa aba com a tela dividida troca a
   última coluna. Preferência `{pageIds, ratio}` (aceita o antigo `{pageId}`). Controle local: `/dividir` acrescenta,
   `/juntar {id|pagina}` tira uma, `/juntar {}` tira todas.
-- **Coluna vazia (a cobrinha):** página `vazia-N` sem aba, com a cobrinha da tela vazia (`mountSnake`), uma dica e ×.
+- **Coluna vazia (a cobrinha):** página `vazia-N` sem aba, com uma dica e ×, e a cobrinha (`mountSnake`) quando o
+  módulo "Jogo da cobrinha" está ligado (`ctx.telaVazia()`; desligado, o padrão desde 19 dez 2026, fica só a dica).
   A cobrinha só fica ao lado de algo de verdade: fechar a página de uma coluna deixa uma vazia no lugar
   (`vaziaNoLugar`) só se outra página de verdade continua ao lado (senão a divisão acaba); fechar a última conversa
   com a tela dividida (`semConversaNaDivisao`, em `afterTabGone`) tira as vazias, acaba a divisão e põe a página da
-  coluna alvo em tela cheia (sem página nenhuma, fica a cobrinha da tela vazia). A próxima
+  coluna alvo em tela cheia (sem página nenhuma, fica a tela sem abas: a página Módulos, ou a cobrinha com o módulo ligado). A próxima
   página aberta com a tela dividida (aba, lateral, paleta, controle local) entra na **coluna alvo** (`alvoAtual`: a
   primeira vazia, senão a última clicada, marcada com um fio no topo). Paleta "Nova coluna vazia";
   `/dividir {pagina:"vazia"}`. As vazias não entram na preferência lembrada.
