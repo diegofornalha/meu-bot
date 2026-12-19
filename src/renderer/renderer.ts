@@ -1227,8 +1227,7 @@ function pintarAgente(): void {
   resumo.hidden = r.modo !== "resumo";
   resumo.className = `wa-line agente-resumo ${r.tom === "ok" ? "on" : "warn"}`;
   resumo.setAttribute("aria-expanded", aberto ? "true" : "false");
-  // O resumo leva o título do grupo na própria linha ("Agente · 0 de 2 prontos"): no cartão do pé não há título à parte.
-  texto.textContent = r.modo === "resumo" ? rotuloDoResumo(document.getElementById("agente-titulo")?.textContent ?? "", r.texto) : r.texto;
+  texto.textContent = r.texto;
   linhas.hidden = !aberto;
   // No trilho o grupo é um ícone: o ponto âmbar repete o tom do resumo e o nome diz o que o cartão diria.
   const titulo = document.getElementById("agente-titulo")?.textContent ?? "";

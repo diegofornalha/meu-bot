@@ -28,7 +28,8 @@ export function resumoAgente(linhas: readonly LinhaAgente[]): ResumoAgente {
   return { total, prontos, texto: `${prontos} de ${total} ${prontos === 1 ? "pronto" : "prontos"}`, tom, modo: "resumo" };
 }
 
-/** A linha de resumo do cartão do pé leva o título do grupo junto: "Agente · 0 de 2 prontos". */
+/** O nome do ícone do agente no trilho leva o título do grupo junto: "Agente · 0 de 2 prontos" (o cartão da lateral
+ * aberta mostra o título à parte). */
 export const rotuloDoResumo = (titulo: string, texto: string): string => titulo === "" ? texto : `${titulo} · ${texto}`;
 
 /**

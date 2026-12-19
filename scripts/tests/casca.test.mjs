@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resumoAgente, grupoAgente, rotuloDoResumo, paginasAbertas, CHAVE_PAGINAS, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, partesNovaConversa, iconeDoModo, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
+import { resumoAgente, grupoAgente, paginasAbertas, CHAVE_PAGINAS, linhaDaPagina, etiquetaPro, contagemNavegador, placeholderDaCaixa, textoNovaConversa, partesNovaConversa, iconeDoModo, SEM_MODO, SEM_MODO_RE } from "../../dist/renderer/lib/casca.js";
 
 const ler = (arquivo) => readFileSync(new URL(`../../src/renderer/${arquivo}`, import.meta.url), "utf8");
 const l = (visivel, pronto) => ({ visivel, pronto });
@@ -63,12 +63,14 @@ test("texto de exemplo da caixa segue a janela", () => {
   assert.ok(ler("index.html").includes(`placeholder="${placeholderDaCaixa("")}"`));
 });
 
-test("o grupo Agente guarda as três linhas de estado, com os ids de sempre, no pé da lateral", () => {
+test("o grupo Agente guarda as linhas de estado, com os ids de sempre, num cartão no alto do meio que rola", () => {
   const html = ler("index.html");
-  const pe = /<div class="lateral-pe">([\s\S]*?)<!-- Quem\/onde\/como desta janela/.exec(html);
-  assert.ok(pe, ".lateral-pe existe, antes do #sidebar-status");
-  const linhas = /<div id="agente-linhas"[^>]*>([\s\S]*?)\n {10}<\/div>/.exec(pe[1]);
-  assert.ok(linhas, "#agente-linhas existe dentro do pé");
+  const pe = /<div class="lateral-agente">([\s\S]*?)<!-- O título "Páginas"/.exec(html);
+  assert.ok(pe, ".lateral-agente existe, antes das páginas");
+  assert.ok(html.indexOf('class="lateral-rola"') < html.indexOf('class="lateral-agente"'), "dentro do meio que rola");
+  assert.match(pe[1], /<div class="agente-cartao">\s*<button[^>]*id="agente-resumo"/);
+  const linhas = /<div id="agente-linhas"[^>]*>([\s\S]*?)\n {14}<\/div>/.exec(pe[1]);
+  assert.ok(linhas, "#agente-linhas existe dentro do cartão");
   for (const id of ["wa-line", "cl-line", "ollama-line", "cl-line-btn", "ollama-line-btn"]) assert.ok(linhas[1].includes(`id="${id}"`), `${id} no grupo Agente`);
   assert.match(pe[1], /<button[^>]*id="agente-resumo"[^>]*aria-controls="agente-linhas"/);
   // As páginas ficam fora do grupo recolhível: nenhuma linha de navegação some atrás do resumo.
@@ -81,11 +83,12 @@ test("o grupo Agente guarda as três linhas de estado, com os ids de sempre, no 
   assert.ok(atalhos && !atalhos[1].includes("agente-grupo") && atalhos[1].includes('id="tutoriais-line"'));
 });
 
-test("o resumo do cartão do Agente leva o título do grupo na própria linha", () => {
-  assert.equal(rotuloDoResumo("Agente", "0 de 2 prontos"), "Agente · 0 de 2 prontos");
-  assert.equal(rotuloDoResumo("Claude Code", "2 de 2 prontos"), "Claude Code · 2 de 2 prontos");
-  assert.equal(rotuloDoResumo("", "1 de 2 pronto"), "1 de 2 pronto");
-  assert.match(ler("renderer.ts"), /texto\.textContent = r\.modo === "resumo" \? rotuloDoResumo\(/);
+test("o título do grupo fica acima do cartão; o resumo é só a contagem", () => {
+  assert.match(ler("renderer.ts"), /texto\.textContent = r\.texto;/);
+  assert.match(ler("index.html"), /<div id="agente-titulo" class="sidebar-group">Agente<\/div>\s*<div class="agente-cartao">/);
+  // O "Claude Code · global" vira nome e etiqueta; o texto corrido segue o mesmo (o separador só some na lateral nova).
+  assert.match(ler("agente/contas-agente.ts"), /clLineText\.replaceChildren\("Claude Code", el\("span", "linha-sep", " · "\), el\("span", "linha-etiqueta", "global"\)\)/);
+  assert.match(ler("style.css"), /body\.lateral-nova \.linha-sep \{ display: none; \}/);
 });
 
 test("páginas da lateral: a nova nasce aberta e tem a chave dela; a de antes nasce recolhida", () => {

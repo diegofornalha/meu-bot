@@ -9,10 +9,10 @@ const html = ler("index.html"), css = ler("style.css"), fonte = ler("renderer.ts
 const ordem = (texto, ...trechos) => trechos.map((t) => texto.indexOf(t));
 const crescente = (ns) => ns.every((n, i) => n >= 0 && (i === 0 || n > ns[i - 1]));
 
-test("a lateral tem cabeça (máquina, seletor de lista, busca), meio que rola (páginas e conversas) e pé (arquivadas, Agente)", () => {
+test("a lateral tem cabeça (máquina), meio que rola (Agente, páginas, seletor de lista, busca, conversas) e pé (arquivadas)", () => {
   const lateral = /<aside id="sidebar"[^>]*>([\s\S]*?)<\/aside>/.exec(html);
   assert.ok(lateral, "#sidebar existe");
-  assert.ok(crescente(ordem(lateral[1], 'class="sidebar-head"', 'id="lateral-maquina"', 'id="list-mode"', 'id="sidebar-search"', 'class="lateral-rola"', 'id="atalhos-toggle"', 'id="atalhos"', 'id="sidebar-list"', 'class="sidebar-foot"', 'class="lateral-pe"', 'id="agente-grupo"', 'id="sidebar-status"')));
+  assert.ok(crescente(ordem(lateral[1], 'class="sidebar-head"', 'id="lateral-maquina"', 'class="lateral-rola"', 'class="lateral-agente"', 'id="agente-grupo"', 'id="atalhos-toggle"', 'id="atalhos"', 'class="lateral-lista-topo"', 'id="list-mode"', 'id="sidebar-search"', 'id="sidebar-list"', 'class="sidebar-foot"', 'id="sidebar-status"')));
   // A busca tem nome para leitor de tela (o ícone ao lado não é rótulo) e o cartão da máquina é um botão com o nome dentro.
   assert.match(html, /<input id="sidebar-search"[^>]*aria-label="Buscar conversas"/);
   assert.match(html, /<button type="button" id="lateral-maquina"[^>]*>.*id="lateral-maquina-nome".*data-icone="chevrons-up-down".*<\/button>/);
@@ -35,9 +35,9 @@ test("a janela nasce com a lateral nova; o admin e a página única ficam com a 
   assert.match(html, /<body class="lateral-nova">/);
   assert.match(fonte, /if \(caps\.supportAdmin \|\| caps\.paginaUnica !== null\) \{\s*document\.body\.classList\.remove\("lateral-nova"\);/);
   // Sem a classe os andares se desfazem e as peças voltam à ordem de antes: seta com o nome, páginas, seletor, busca, lista.
-  assert.match(css, /body:not\(\.lateral-nova\) :is\(\.sidebar-head, \.lateral-topo, \.lateral-rola, \.lateral-busca\) \{ display: contents; \}/);
+  assert.match(css, /body:not\(\.lateral-nova\) :is\(\.sidebar-head, \.lateral-topo, \.lateral-rola, \.lateral-lista-topo, \.lateral-busca, \.agente-cartao\) \{ display: contents; \}/);
   const ord = (sel) => { const m = new RegExp(`body:not\\(\\.lateral-nova\\) ${sel} \\{ order: (\\d+);`).exec(css); assert.ok(m, sel); return Number(m[1]); };
-  assert.ok(crescente([ord("#atalhos-toggle"), ord("#atalhos"), ord("#list-mode"), ord("#sidebar-search"), ord("#sidebar-list"), ord("\\.sidebar-foot"), ord("\\.lateral-pe"), ord("#sidebar-status")].map((n) => n)));
+  assert.ok(crescente([ord("#atalhos-toggle"), ord("#atalhos"), ord("#list-mode"), ord("#sidebar-search"), ord("#sidebar-list"), ord("\\.sidebar-foot"), ord("\\.lateral-agente"), ord("#sidebar-status")].map((n) => n)));
 });
 
 test("lateral nova: coluna da janela, da barra do topo ao rodapé, e o painel da conversa vira o cartão", () => {

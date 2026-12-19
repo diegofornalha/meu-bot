@@ -169,7 +169,8 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
 .sidebar { width: 260px; flex: none; background: var(--card); display: flex; flex-direction: column; min-height: 0; }
 .sidebar[hidden] { display: none; }
 .sidebar-head { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.sidebar-head input[type="search"] { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+/* O campo de busca das conversas (na lateral nova o cartão é o rótulo em volta, e esta caixa some: "Lateral nova"). */
+.lateral-busca input[type="search"] { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
 /* Nas Configurações o interruptor fica numa linha própria, com o rótulo no tamanho do formulário. */
 .switch-row { display: flex; font-size: 12px; position: relative; }
 .sidebar-list { overflow-y: auto; padding: 6px 0; }
@@ -760,6 +761,8 @@ dialog .zoom-pct { min-width: 44px; text-align: center; font-variant-numeric: ta
 .agente-resumo.warn .dot { background: var(--warn); }
 .agente-seta { color: var(--muted); font-size: 14px; line-height: 1; transition: transform .12s ease; }
 .agente-resumo[aria-expanded="true"] .agente-seta { transform: rotate(90deg); }
+/* Na lateral nova a seta é um ícone (chevron para baixo; aberto, para cima); a de antes fica com o "›". */
+.agente-seta-ic { display: none; }
 /* Abertas por baixo do resumo, as linhas recuam para se lerem como detalhe dele; sozinha (sem resumo), a linha não recua. */
 .agente-resumo:not([hidden]) + .agente-linhas { padding-left: 14px; }
 @media (prefers-reduced-motion: reduce) { .agente-seta { transition: none; } }
@@ -908,14 +911,33 @@ dialog.perguntar input { font: inherit; padding: 8px 10px; border-radius: 8px; b
 /* Ponte local: a explicação, a recusa de uma pasta ou o que não ligou ficam escritos abaixo da linha "Este computador". */
 .ponte-nota { margin: 2px 10px 6px 26px; font-size: 11px; line-height: 1.4; color: var(--muted, #8a8f98); white-space: pre-line; }
 /* Nível de acesso, numa linha só: discreto em "só a pasta"; em azul (a cor de destaque; pedido do usuário em 6 dez 2026, no lugar do laranja) enquanto o acesso completo está escolhido. */
-.ponte-acesso { display: flex; align-items: center; gap: 4px; margin: 0 10px 6px 26px; font-size: 11px; line-height: 1.4; color: var(--muted, #8a8f98); }
+/* O nível de acesso de "Este computador": o rótulo, o seletor de dois segmentos (.segmentos) e, em "só a pasta", o nome da
+   pasta com "Escolher pasta". */
+.ponte-acesso { display: flex; flex-direction: column; gap: var(--s-1); padding: 0 var(--s-2) var(--s-3); font-size: var(--t-1); line-height: 1.4; color: var(--muted); }
 .ponte-acesso[hidden], .ponte-acesso [hidden], .ponte-nota [hidden] { display: none; }
-.ponte-acesso .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ponte-acesso .btn-small { flex-shrink: 0; padding: 1px 6px; font-size: 11px; }
-.ponte-acesso.alerta { color: var(--accent); font-weight: 600; }
-.wa-line.ponte-line.alerta .dot { background: var(--accent); }
-.wa-line.ponte-line.alerta { color: var(--accent); font-weight: 600; }
-.ponte-nota .btn-small { display: block; margin-top: 4px; padding: 2px 8px; font-size: 11px; }
+.ponte-acesso-rotulo { padding: 0 var(--s-1); }
+.ponte-acesso-pasta { display: flex; align-items: center; gap: var(--s-2); min-height: var(--h-1); padding-left: var(--s-1); }
+.ponte-acesso-pasta .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ponte-acesso-pasta .btn-small { flex: none; height: var(--h-1); padding: 0 var(--s-2); font-size: var(--t-1); }
+/* Acesso completo ligado: o nome da linha em negrito (o ponto segue verde, como em toda linha pronta). */
+.wa-line.ponte-line.alerta { font-weight: 600; }
+/* Interruptor de um estado que o app confirma (button role="switch"): a posição é o `aria-checked`, que só muda quando
+   o estado muda. A área de toque passa da altura do trilho (::before). */
+.chave { position: relative; flex: none; width: 38px; height: 22px; padding: 0; border: 0; border-radius: var(--r-pill); background: var(--line-strong); cursor: pointer; transition: background var(--d-2); }
+.chave[hidden] { display: none; }
+.chave::before { content: ""; position: absolute; inset: -5px -3px; }
+.chave::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--on-solid); box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform var(--d-2); }
+.chave[aria-checked="true"] { background: var(--accent); }
+.chave[aria-checked="true"]::after { transform: translateX(16px); }
+.chave:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chave:disabled { cursor: default; opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .chave, .chave::after { transition: none; } }
+/* `:not([hidden])`: o `display` do botão não pode vencer o `hidden` ("abrir os Ajustes" só aparece no erro que pede). */
+.ponte-nota .btn-small:not([hidden]) { display: block; margin-top: 4px; padding: 2px 8px; font-size: 11px; }
+/* Sem pasta escolhida: "Escolher pasta" numa linha própria, alinhado com o texto de "Este computador". */
+.ponte-escolher { padding: 0 var(--s-3) var(--s-3) 30px; }
+.ponte-escolher[hidden] { display: none; }
+.ponte-escolher .btn-small { height: var(--h-1); padding: 0 var(--s-3); font-size: var(--t-1); }
 
 /* Rodapé da lista: interruptor discreto das arquivadas (saiu do topo para a lista ficar limpa). */
 .sidebar-foot { padding: 8px 10px; display: flex; justify-content: flex-end; }
@@ -1104,11 +1126,19 @@ body.duo-fechado .guide-panel .tut-steps li { padding: var(--s-3); }
 .pair-foot { display: flex; align-items: center; gap: 10px; width: 100%; }
 .pair-foot .wa-progress { flex: 1; }
 /* Seletor de lista na lateral: [ meu-bot | WhatsApp ], segmentado, o ativo em destaque. */
-.list-mode { display: flex; padding: 3px; gap: 3px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); }
+/* Seletor de segmentos: o da lista (meu-bot | WhatsApp, `.on`) e o genérico `.segmentos` (botões com `aria-pressed`). */
+.list-mode, .segmentos { display: flex; padding: 3px; gap: 3px; border-radius: 9px; background: var(--bg); border: 1px solid var(--line); }
 .list-mode[hidden] { display: none; }
-.list-mode button { flex: 1; font: inherit; font-size: 12px; padding: 5px 8px; border: none; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
-.list-mode button:hover { color: var(--fg); }
-.list-mode button.on { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.list-mode button, .segmentos button { flex: 1; font: inherit; font-size: 12px; padding: 5px 8px; border: none; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; }
+.list-mode button:hover, .segmentos button:hover:not(:disabled) { color: var(--fg); }
+.list-mode button.on, .segmentos button[aria-pressed="true"] { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+/* O `.segmentos` (o nome `.seg` já é dos pedaços da linha de uso) tem a altura dos outros controles da lateral e
+   segmentos da largura do texto de cada um, numa linha só. */
+.segmentos { height: var(--h-3); }
+.segmentos button { flex: 1 1 auto; padding: 0 var(--s-2); font-size: var(--t-2); white-space: nowrap; }
+.segmentos button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.segmentos button:disabled { cursor: default; opacity: .6; }
+@media (prefers-color-scheme: dark) { .segmentos button[aria-pressed="true"] { background: var(--control-hover); } }
 .sidebar-foot[hidden] { display: none; }
 .wa-item-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
 .wa-item-dot.paused { background: transparent; border: 1.5px solid var(--muted); width: 5px; height: 5px; }
@@ -2046,19 +2076,20 @@ button.modulos-faixa-passo:hover { border-color: var(--accent); }
    O HTML da lateral tem três andares (cabeça, meio que rola, pé) para a lateral nova, abaixo. Sem `lateral-nova` no
    body (o renderer tira no admin; a página única nem mostra a lateral) os andares se desfazem (`display: contents`) e
    as peças voltam à ordem e ao espaçamento de sempre: a seta com o nome da máquina, as páginas, o seletor de lista, a
-   busca e a lista. As margens repetem o `padding: 8px; gap: 6px` que a cabeça tinha. */
-body:not(.lateral-nova) :is(.sidebar-head, .lateral-topo, .lateral-rola, .lateral-busca) { display: contents; }
+   busca, a lista e, por último, o grupo Agente (sem cartão). As margens repetem o `padding: 8px; gap: 6px` que a
+   cabeça tinha. */
+body:not(.lateral-nova) :is(.sidebar-head, .lateral-topo, .lateral-rola, .lateral-lista-topo, .lateral-busca, .agente-cartao) { display: contents; }
 body:not(.lateral-nova) :is(#lateral-maquina, #lateral-fechar, #lateral-veu, .lateral-busca-ic, .atalhos-rotulo, #btn-sidebar-topo, #btn-sidebar-mini, .trilho-bt) { display: none; }
 body:not(.lateral-nova) :is(#atalhos-toggle, #atalhos, #list-mode, #sidebar-search) { flex: none; margin: 6px 8px 0; }
 body:not(.lateral-nova) #atalhos-toggle { order: 1; width: auto; margin-top: 8px; }
 body:not(.lateral-nova) #atalhos { order: 2; }
-/* O título "Páginas" virou o primeiro filho de #atalhos (o grupo Agente desceu para o pé): aqui ele guarda o respiro de antes. */
+/* O título "Páginas" virou o primeiro filho de #atalhos (o grupo Agente saiu de lá): aqui ele guarda o respiro de antes. */
 body:not(.lateral-nova) #atalhos > .sidebar-group:first-child { padding-top: 8px; }
 body:not(.lateral-nova) #list-mode { order: 3; }
 body:not(.lateral-nova) #sidebar-search { order: 4; margin-bottom: 8px; }
 body:not(.lateral-nova) #sidebar-list { order: 5; }
 body:not(.lateral-nova) .sidebar-foot { order: 6; }
-body:not(.lateral-nova) .lateral-pe { order: 7; }
+body:not(.lateral-nova) .lateral-agente { order: 7; }
 body:not(.lateral-nova) #sidebar-status { order: 8; }
 
 /* ── Lateral nova (19 dez 2026): meu-bot e derivados ──────────────────────────────────────────────────────────────
@@ -2096,14 +2127,15 @@ body.lateral-nova.duo-fechado .lateral-veu:not([hidden]) { display: block; grid-
 @keyframes gaveta-veu { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.lateral-nova.duo-fechado .sidebar.peek:not([hidden]), body.lateral-nova.duo-fechado .lateral-veu:not([hidden]) { animation: none; } }
 
-/* Cabeça: a máquina desta janela num cartão (abre o seletor) e a busca. Na gaveta, o × fica ao lado do cartão. */
+/* Cabeça: a máquina desta janela num cartão (abre o seletor). Na gaveta, o × fica ao lado do cartão. Os cartões da
+   lateral (máquina, agente, busca) têm a mesma margem, a do meio que rola. */
 .lateral-topo { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .lateral-topo > .lateral-maquina { flex: 1; width: auto; }
 .lateral-fechar { display: none; flex: none; place-items: center; width: var(--h-2); height: var(--h-2); padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: var(--r-2); cursor: pointer; }
 .lateral-fechar:hover { background: var(--control-hover); color: var(--fg); }
 .lateral-fechar:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 body.lateral-nova.duo-fechado .lateral-fechar { display: inline-grid; }
-body.lateral-nova .sidebar-head { padding: var(--s-2) var(--s-3); gap: var(--s-2); }
+body.lateral-nova .sidebar-head { padding: var(--s-2) var(--s-2) 0; gap: var(--s-2); }
 .lateral-maquina { display: flex; align-items: center; gap: var(--s-2); width: 100%; min-width: 0; height: var(--h-3); padding: 0 var(--s-2) 0 var(--s-3); font: inherit; font-size: var(--t-3); font-weight: 600; text-align: left; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-ctl); cursor: pointer; }
 .lateral-maquina:hover { border-color: var(--line-strong); }
 .lateral-maquina:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -2119,13 +2151,14 @@ body.lateral-nova .sidebar-head { padding: var(--s-2) var(--s-3); gap: var(--s-2
 .lateral-busca-ic { flex: none; display: inline-flex; }
 body.lateral-nova .lateral-busca input[type="search"] { flex: 1; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; outline: none; font-size: var(--t-2); }
 
-/* Meio: as páginas e as conversas rolam juntas; cabeça e pé ficam parados. */
+/* Meio: o cartão do agente, as páginas e as conversas rolam juntos; cabeça e pé ficam parados. */
 body.lateral-nova .lateral-rola { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--s-2) var(--s-2); }
 body.lateral-nova .sidebar-list { overflow: visible; padding: 0; }
 body.lateral-nova .sidebar-group { padding: var(--s-3) var(--s-2) var(--s-1); letter-spacing: .06em; font-weight: 600; }
 /* O título "Páginas" é o botão que recolhe a seção: a seta fica na ponta e só aparece com o mouse, o foco ou recolhida. */
 body.lateral-nova .atalhos-toggle { justify-content: flex-start; height: var(--h-2); padding: var(--s-1) var(--s-2) 0; font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 body.lateral-nova .atalhos-toggle:hover { background: transparent; }
+body.lateral-nova .lateral-agente:has(> .lateral-grupo:not([hidden])) + .atalhos-toggle { margin-top: var(--s-1); }
 body.lateral-nova .atalhos-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 body.lateral-nova .atalhos-host, body.lateral-nova #atalhos > .sidebar-group:first-child { display: none; }
 body.lateral-nova .atalhos-seta { order: 3; margin-left: auto; opacity: 0; }
@@ -2133,8 +2166,10 @@ body.lateral-nova .atalhos-toggle:is(:hover, :focus-visible, [aria-expanded="fal
 body.lateral-nova #atalhos { gap: 1px; }
 body.lateral-nova #atalhos .wa-line { min-height: var(--h-2); padding: 0 var(--s-2); gap: 10px; font-size: var(--t-3); border-radius: var(--r-2); }
 body.lateral-nova #atalhos .wa-line:hover { background: var(--control-hover); }
-body.lateral-nova #atalhos .wa-line[aria-current="page"] { background: var(--card); box-shadow: var(--sombra-1); }
+/* A página na frente: tingida com a cor de destaque, nome em negrito e ícone na cor. */
+body.lateral-nova #atalhos .wa-line[aria-current="page"] { background: var(--accent-suave); font-weight: 600; }
 body.lateral-nova #atalhos .acervo-icon { color: var(--fg-2); }
+body.lateral-nova #atalhos .wa-line[aria-current="page"] .acervo-icon { color: var(--accent); }
 body.lateral-nova #atalhos .acervo-count { font-size: var(--t-1); white-space: nowrap; }
 body.lateral-nova #atalhos .acervo-count:not(.tut-badge-n) { font-weight: 400; }
 /* Conversas: título em negrito com a data na ponta e a prévia embaixo, sem o círculo; a que está na frente vira cartão. */
@@ -2147,37 +2182,52 @@ body.lateral-nova #sidebar-list .si-avatar.wa { width: 28px; height: 28px; }
 body.lateral-nova #sidebar-list .si-rosto .si-title { font-weight: 600; }
 body.lateral-nova .sidebar-empty, body.lateral-nova .sidebar-notice { padding: var(--s-3) var(--s-2); }
 
-/* Pé: o interruptor das arquivadas e, por último, o estado do agente num cartão ("Agente · 0 de 2 prontos"). */
+/* A lista de conversas: o seletor de lista e a busca vêm depois das páginas e grudam no alto quando a lista rola (o
+   fundo é o da moldura, o mesmo da lateral, para as conversas passarem por baixo). */
+body.lateral-nova .lateral-lista-topo { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-2); padding: var(--s-2) 0; background: var(--frame); }
+
+/* Pé: o interruptor das arquivadas. */
 body.lateral-nova .sidebar-foot { padding: var(--s-1) var(--s-3); }
-/* Em janela baixa o cartão aberto não toma a lateral inteira: até metade dela, e rola por dentro. */
-body.lateral-nova .lateral-pe { flex: none; max-height: 50%; overflow-y: auto; padding: 0 var(--s-3) var(--s-2); }
-body.lateral-nova .lateral-pe:not(:has(> .lateral-grupo:not([hidden]))) { display: none; }
-body.lateral-nova #agente-grupo { gap: 0; padding: var(--s-1); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-3); }
-body.lateral-nova #agente-grupo .wa-line { border: 0; background: transparent; min-height: var(--h-2); padding: 0 var(--s-2); border-radius: var(--r-2); }
+
+/* Agente: logo abaixo da máquina, o título da seção ("Agente", "Claude Code") e um cartão com as linhas de estado
+   separadas por um fio. A primeira é o resumo ("2 de 2 prontos"), que abre e recolhe as outras. */
+body.lateral-nova #agente-grupo { gap: 0; }
+body.lateral-nova #agente-titulo { padding: var(--s-3) var(--s-2) 6px; }
+body.lateral-nova .agente-cartao { display: flex; flex-direction: column; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-3); }
+body.lateral-nova .agente-linhas { gap: 0; }
+/* Cada linha tem a altura de uma linha de texto mais o respiro (40 px); o ponto alinha com a primeira linha do texto,
+   que quebra em vez de cortar ("desconectado", "deslogado" são o que importa). Os controles da ponta (interruptor,
+   "sair") não esticam a linha: a margem negativa tira deles o que passa da altura do texto. */
+body.lateral-nova #agente-grupo .wa-line { min-height: 40px; padding: 11px var(--s-3); gap: 10px; font-size: var(--t-3); line-height: 1.3; border: 0; border-radius: 0; background: transparent; }
 body.lateral-nova #agente-grupo .wa-line .dot { align-self: flex-start; margin-top: 5px; }
-body.lateral-nova #agente-resumo .dot { align-self: center; margin-top: 0; }
+body.lateral-nova #agente-grupo .wa-line > span:not(.dot):not(.agente-seta):not(.agente-seta-ic) { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+body.lateral-nova #agente-grupo .wa-line > :is(.chave, .btn-small) { margin-block: -4px; }
 body.lateral-nova #agente-grupo button.wa-line:hover { background: var(--control-hover); }
 body.lateral-nova #agente-grupo .wa-line:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* O estado é o que importa na linha ("desconectado", "deslogado"): em vez de cortar com reticências, o texto quebra. */
-body.lateral-nova #agente-grupo .wa-line { padding-top: 6px; padding-bottom: 6px; line-height: 1.3; }
-body.lateral-nova #agente-grupo .wa-line > span:not(.dot):not(.agente-seta) { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-body.lateral-nova #agente-resumo { font-size: var(--t-2); font-weight: 600; }
-body.lateral-nova #agente-titulo { padding: var(--s-1) var(--s-2) 0; }
-/* Com o resumo à mostra o título vai na própria linha dele ("Agente · 0 de 2 prontos", pintarAgente). */
-body.lateral-nova #agente-grupo:has(> #agente-resumo:not([hidden])) > #agente-titulo { display: none; }
+body.lateral-nova #agente-linhas > .wa-line { border-top: 1px solid var(--line); }
+/* Sem o resumo (uma linha só), a primeira linha não tem fio em cima: o cartão corta o que sobe 1 px. */
+body.lateral-nova #agente-resumo[hidden] + .agente-linhas { margin-top: -1px; }
 body.lateral-nova .agente-resumo:not([hidden]) + .agente-linhas { padding-left: 0; }
-/* O cartão fica no pé e abre para cima: fechado a seta aponta para baixo, aberto para cima. */
-body.lateral-nova .agente-seta { transform: rotate(90deg); }
-body.lateral-nova .agente-resumo[aria-expanded="true"] .agente-seta { transform: rotate(-90deg); }
+body.lateral-nova #agente-resumo { font-weight: 600; }
+body.lateral-nova .agente-seta { display: none; }
+body.lateral-nova .agente-seta-ic { display: inline-flex; flex: none; color: var(--muted); transition: transform var(--d-1) ease; }
+body.lateral-nova .agente-resumo[aria-expanded="true"] .agente-seta-ic { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { body.lateral-nova .agente-seta-ic { transition: none; } }
+/* "Claude Code" com a etiqueta ("global") na ponta: o separador do texto corrido some e a etiqueta vira pílula. */
+body.lateral-nova .linha-sep { display: none; }
+body.lateral-nova #agente-grupo .wa-line > span:has(> .linha-etiqueta) { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+body.lateral-nova .linha-etiqueta { flex: none; padding: 1px var(--s-2); font-size: var(--t-1); font-weight: 400; color: var(--fg-2); background: var(--control-hover); border-radius: var(--r-1); }
+/* O recado abaixo de "Este computador" alinha com o texto da linha (depois do ponto). */
+body.lateral-nova .ponte-nota { margin: 0 var(--s-3) var(--s-2) 30px; font-size: var(--t-1); }
 
 /* ── Trilho de ícones (19 dez 2026): a lateral recolhida no Duo aberto ─────────────────────────────────────────────
-   Recolher a lista não some com a lateral: fica uma coluna de 64 px só com os ícones (a máquina, a busca, as páginas,
-   as conversas e, no pé, o agente). É o mesmo DOM da lateral aberta sob `.sidebar.trilho` (renderer.ts, pintarLateral):
+   Recolher a lista não some com a lateral: fica uma coluna de 64 px só com os ícones (a máquina, a busca, o agente, as
+   páginas e as conversas). É o mesmo DOM da lateral aberta sob `.sidebar.trilho` (renderer.ts, pintarLateral):
    o que é texto some da vista, e três botões que só existem aqui (`.trilho-bt`) abrem a lateral no lugar certo. No Duo
    fechado não há trilho (a lista é a gaveta) e o "recolher tudo" (Cmd+B) continua escondendo a lateral inteira. */
 .trilho-bt { display: none; }
 body.lateral-nova .sidebar.trilho { width: 64px; }
-body.lateral-nova .sidebar.trilho :is(.lateral-busca, #list-mode, #atalhos-toggle, #sidebar-list, .sidebar-foot, #agente-grupo, #sidebar-status, .lateral-maquina-setas) { display: none; }
+body.lateral-nova .sidebar.trilho :is(.lateral-lista-topo, #atalhos-toggle, #sidebar-list, .sidebar-foot, #agente-grupo, #sidebar-status, .lateral-maquina-setas) { display: none; }
 /* O nome continua para quem ouve a tela (o botão não fica sem nome); só sai da vista. */
 body.lateral-nova .sidebar.trilho :is(.lateral-maquina-nome, #atalhos .wa-line > .grow) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 body.lateral-nova .sidebar.trilho .trilho-bt:not([hidden]) { position: relative; display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; color: var(--fg-2); background: transparent; border: 0; border-radius: var(--r-ctl); cursor: pointer; }
@@ -2197,8 +2247,9 @@ body.lateral-nova .sidebar.trilho #atalhos .acervo-icon svg { width: 18px; heigh
 /* Da contagem só fica o selo de pendências (os tutoriais por fazer), no canto do ícone; "2 skills" e afins saem. */
 body.lateral-nova .sidebar.trilho #atalhos .acervo-count { display: none; }
 body.lateral-nova .sidebar.trilho #atalhos .acervo-count.tut-badge-n { display: inline-flex; position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 1; }
-/* Pé: o agente num cartão quadrado; o ponto âmbar aparece quando falta algo (o mesmo tom do resumo, pintarAgente). */
-body.lateral-nova .sidebar.trilho .lateral-pe:has(> .lateral-grupo:not([hidden])) { display: flex; justify-content: center; max-height: none; overflow: visible; padding: 0 0 var(--s-3); }
+/* O agente, logo abaixo da máquina como o cartão na lateral aberta, num cartão quadrado; o ponto âmbar aparece quando
+   falta algo (o mesmo tom do resumo, pintarAgente). */
+body.lateral-nova .sidebar.trilho .lateral-agente { display: flex; justify-content: center; }
 body.lateral-nova .sidebar.trilho .trilho-agente:not([hidden]) { color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-3); }
 body.lateral-nova .sidebar.trilho .trilho-agente:hover { background: var(--card); border-color: var(--line-strong); }
 .trilho-ponto { display: none; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--frame); }

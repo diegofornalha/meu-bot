@@ -107,9 +107,9 @@
 
   <div class="body">
     <aside id="sidebar" class="sidebar" hidden>
-      <!-- Três andares: a cabeça fixa (a máquina desta janela, o seletor de lista e a busca), o meio que rola (as páginas
-           e as conversas, juntas) e o pé fixo (o interruptor das arquivadas e o estado do agente). No admin a folha de estilo desfaz os
-           andares e a lateral fica como era (style.css, "Lateral de antes"). -->
+      <!-- Dois andares fixos e um que rola: a cabeça (a máquina desta janela), o meio (o cartão do agente, as páginas, a
+           busca, que gruda no alto ao rolar, e as conversas) e o pé (o interruptor das arquivadas). No admin a folha de
+           estilo desfaz os andares e a lateral fica como era (style.css, "Lateral de antes"). -->
       <div class="sidebar-head">
         <!-- A máquina desta janela, num cartão: o clique abre o seletor de máquinas. No app de máquina fixa o renderer
              troca o botão por um rótulo, sem clique. Na gaveta, o × fica ao lado dele. -->
@@ -118,16 +118,44 @@
           <!-- Só na gaveta (Duo fechado): fecha a lista e devolve a conversa. Esc e o clique no véu fazem o mesmo. -->
           <button type="button" id="lateral-fechar" class="lateral-fechar" title="Fechar a lista (Esc)" aria-label="Fechar a lista"><span data-icone="x"></span></button>
         </div>
-        <!-- Seletor de lista: conversas do meu-bot ou do WhatsApp (espelho só leitura). Só aparece com OpenClaw pronto. -->
-        <div id="list-mode" class="list-mode" role="tablist" aria-label="Qual lista mostrar" hidden>
-          <button type="button" data-mode="bot" role="tab">meu-bot</button>
-          <button type="button" data-mode="whatsapp" role="tab">WhatsApp</button>
-        </div>
-        <label class="lateral-busca"><span class="lateral-busca-ic" data-icone="search"></span><input id="sidebar-search" type="search" placeholder="Buscar conversas…" aria-label="Buscar conversas" autocomplete="off" /></label>
         <!-- Só no trilho de ícones (lateral recolhida): abre a lateral com o cursor na busca. -->
         <button type="button" id="trilho-busca" class="trilho-bt" title="Buscar conversas" aria-label="Buscar conversas"><span data-icone="search" data-icone-tam="18"></span></button>
       </div>
       <div class="lateral-rola">
+        <!-- Grupo "Agente": as linhas de estado (WhatsApp, Claude Code, Ollama, Este computador) num cartão, logo abaixo
+             da máquina. Com duas ou mais à mostra, a primeira linha do cartão é o resumo ("2 de 3 prontos", ponto verde
+             ou âmbar) e o clique abre as outras; com uma só, ela aparece direto; sem nenhuma, o grupo some (pintarAgente,
+             renderer.ts). -->
+        <div class="lateral-agente">
+          <div id="agente-grupo" class="lateral-grupo" hidden>
+            <!-- O título e a dica do resumo seguem o que o app tem (grupoAgente, lib/casca.ts): "Claude Code" no app da ponte local. -->
+            <div id="agente-titulo" class="sidebar-group">Agente</div>
+            <div class="agente-cartao">
+              <button type="button" id="agente-resumo" class="wa-line agente-resumo" aria-expanded="false" aria-controls="agente-linhas" title="Mostrar ou recolher o que o seu bot usa: WhatsApp, Claude Code e modo grátis" hidden><span class="dot"></span><span id="agente-resumo-texto" class="grow"></span><span class="agente-seta" aria-hidden="true">›</span><span class="agente-seta-ic" data-icone="chevron-down" data-icone-tam="16" aria-hidden="true"></span></button>
+              <div id="agente-linhas" class="agente-linhas">
+                <button type="button" id="wa-line" class="wa-line" hidden title="WhatsApp do seu bot: clique para ver se está conectado ou conectar um número"></button>
+                <div id="cl-line" class="wa-line cl-line" hidden title="A conta do Claude Code que o seu bot usa"><span class="dot"></span><span id="cl-line-text" class="grow"></span><button type="button" id="cl-line-btn" class="btn btn-ghost btn-small">sair</button></div>
+                <!-- Modo grátis (tutorial 16, staging): o Ollama do meu-bot neste Mac ou na máquina da janela, abaixo do Claude. -->
+                <div id="ollama-line" class="wa-line cl-line" hidden title="Modo grátis: o seu bot respondendo sem assinatura (pelo Ollama)"><span class="dot"></span><span id="ollama-line-text" class="grow"></span><button type="button" id="ollama-line-btn" class="btn btn-ghost btn-small">parar</button></div>
+                <!-- Ponte local (ficha ponteLocal): o Claude da máquina remota trabalhando numa pasta deste computador, e só nela.
+                     Com pasta, o interruptor liga e desliga; sem pasta, o botão "Escolher pasta" numa linha própria, abaixo
+                     (ao lado do nome ele não cabe nos 260 px da lateral) (ponte-local.ts). -->
+                <div id="ponte-line" class="wa-line cl-line ponte-line" hidden><span class="dot"></span><span id="ponte-line-text" class="grow"></span><button type="button" id="ponte-line-chave" class="chave" role="switch" aria-checked="false" hidden></button></div>
+                <div id="ponte-escolher" class="ponte-escolher" hidden><button type="button" id="ponte-line-btn" class="btn btn-small"></button></div>
+                <div id="ponte-line-nota" class="ponte-nota" hidden><span id="ponte-line-nota-texto"></span><button type="button" id="ponte-line-ajustes" class="btn btn-ghost btn-small" hidden>abrir os Ajustes</button></div>
+                <!-- O nível de acesso: dois segmentos ("Acesso completo" pede a confirmação do sistema, no main). Em "Só a pasta", o nome da pasta e "Escolher pasta" logo abaixo. -->
+                <div id="ponte-acesso" class="ponte-acesso" hidden>
+                  <span id="ponte-acesso-rotulo" class="ponte-acesso-rotulo">Acesso</span>
+                  <div class="segmentos" role="group" aria-labelledby="ponte-acesso-rotulo"><button type="button" id="ponte-acesso-completo" aria-pressed="false"></button><button type="button" id="ponte-acesso-pasta" aria-pressed="false"></button></div>
+                  <div id="ponte-acesso-pasta-linha" class="ponte-acesso-pasta" hidden><span id="ponte-acesso-texto" class="grow"></span><button type="button" id="ponte-line-pasta" class="btn btn-ghost btn-small" title="Trocar a pasta em que o Claude trabalha (desliga a ponte)" hidden>Escolher pasta</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- Só no trilho: o estado do agente num ícone, logo abaixo da máquina como o cartão, com um ponto âmbar quando
+               falta algo; abre a lateral no cartão do Agente (pintarAgente). -->
+          <button type="button" id="trilho-agente" class="trilho-bt trilho-agente" hidden><span data-icone="bot" data-icone-tam="18"></span><span class="trilho-ponto" aria-hidden="true"></span></button>
+        </div>
         <!-- O título "Páginas" recolhe e mostra as linhas de página; a escolha fica no localStorage da janela. No admin
              a faixa é a de antes: a seta com o nome da máquina ao lado (a barra de cima só o mostra com a lista escondida). -->
         <button type="button" id="atalhos-toggle" class="atalhos-toggle" aria-expanded="false" aria-controls="atalhos" title="Recolher ou mostrar as páginas"><span class="atalhos-seta">▾</span><span id="atalhos-host" class="atalhos-host"></span><span class="atalhos-rotulo">Páginas</span><span class="atalhos-dot" hidden></span></button>
@@ -157,36 +185,21 @@
           <button type="button" id="claude-global-line" class="wa-line acervo-line" title="A assinatura do root respondendo por todos os usuários desta máquina" hidden><span class="acervo-icon" data-icone="sparkles"></span><span class="grow">Claude Code Global</span></button>
           <button type="button" id="link-publico-line" class="wa-line acervo-line" title="Um link público por usuário desta máquina (https://<nome>.<domínio>/), atrás de um túnel da Cloudflare do root" hidden><span class="acervo-icon" data-icone="link"></span><span class="grow">Link Público Global</span></button>
         </div>
+        <!-- O que é da lista de conversas e gruda no alto quando ela rola: o seletor de lista e a busca. -->
+        <div class="lateral-lista-topo">
+          <!-- Seletor de lista: conversas do meu-bot ou do WhatsApp (espelho só leitura). Só aparece com OpenClaw pronto. -->
+          <div id="list-mode" class="list-mode" role="tablist" aria-label="Qual lista mostrar" hidden>
+            <button type="button" data-mode="bot" role="tab">meu-bot</button>
+            <button type="button" data-mode="whatsapp" role="tab">WhatsApp</button>
+          </div>
+          <label class="lateral-busca"><span class="lateral-busca-ic" data-icone="search"></span><input id="sidebar-search" type="search" placeholder="Buscar conversas…" aria-label="Buscar conversas" autocomplete="off" /></label>
+        </div>
         <!-- Só no trilho: as conversas ficam atrás deste ícone, que abre a lateral. -->
         <button type="button" id="trilho-historico" class="trilho-bt" title="Conversas: mostrar a lista" aria-label="Conversas: mostrar a lista"><span data-icone="history" data-icone-tam="18"></span></button>
         <div id="sidebar-list" class="sidebar-list"></div>
       </div>
       <div class="sidebar-foot">
         <label class="switch" title="Mostrar também as conversas arquivadas"><input id="sidebar-archived" type="checkbox" /><span class="track"></span><span class="switch-label">arquivadas</span></label>
-      </div>
-      <!-- O pé fixo: o estado do agente num cartão. Fora do .sidebar-foot, que some inteiro quando não há conversa arquivada. -->
-      <div class="lateral-pe">
-        <!-- Grupo "Agente": as linhas de estado (WhatsApp, Claude Code, Ollama). Com duas ou mais à mostra, o grupo
-             vira UMA linha de resumo ("2 de 3 prontos", ponto verde ou âmbar) e o clique abre as linhas com seus botões;
-             com uma só, ela aparece direto; sem nenhuma, o grupo some (pintarAgente, renderer.ts). -->
-        <div id="agente-grupo" class="lateral-grupo" hidden>
-          <!-- O título e a dica do resumo seguem o que o app tem (grupoAgente, lib/casca.ts): "Claude Code" no app da ponte local. -->
-          <div id="agente-titulo" class="sidebar-group">Agente</div>
-          <button type="button" id="agente-resumo" class="wa-line agente-resumo" aria-expanded="false" aria-controls="agente-linhas" title="Mostrar ou recolher o que o seu bot usa: WhatsApp, Claude Code e modo grátis" hidden><span class="dot"></span><span id="agente-resumo-texto" class="grow"></span><span class="agente-seta" aria-hidden="true">›</span></button>
-          <div id="agente-linhas" class="agente-linhas">
-            <button type="button" id="wa-line" class="wa-line" hidden title="WhatsApp do seu bot: clique para ver se está conectado ou conectar um número"></button>
-            <div id="cl-line" class="wa-line cl-line" hidden title="A conta do Claude Code que o seu bot usa"><span class="dot"></span><span id="cl-line-text" class="grow"></span><button type="button" id="cl-line-btn" class="btn btn-ghost btn-small">sair</button></div>
-            <!-- Modo grátis (tutorial 16, staging): o Ollama do meu-bot neste Mac ou na máquina da janela, abaixo do Claude. -->
-            <div id="ollama-line" class="wa-line cl-line" hidden title="Modo grátis: o seu bot respondendo sem assinatura (pelo Ollama)"><span class="dot"></span><span id="ollama-line-text" class="grow"></span><button type="button" id="ollama-line-btn" class="btn btn-ghost btn-small">parar</button></div>
-            <!-- Ponte local (ficha ponteLocal): o Claude da máquina remota trabalhando numa pasta deste computador, e só nela. -->
-            <div id="ponte-line" class="wa-line cl-line ponte-line" hidden><span class="dot"></span><span id="ponte-line-text" class="grow"></span><button type="button" id="ponte-line-btn" class="btn btn-ghost btn-small"></button></div>
-            <div id="ponte-line-nota" class="ponte-nota" hidden><span id="ponte-line-nota-texto"></span><button type="button" id="ponte-line-ajustes" class="btn btn-ghost btn-small" hidden>abrir os Ajustes</button></div>
-            <!-- Abaixo da linha, numa linha só: o nome da pasta e "Escolher pasta"; com o acesso completo (ligado pelo tutorial 20), "acesso completo" em azul e "só a pasta". -->
-            <div id="ponte-acesso" class="ponte-acesso" hidden><span id="ponte-acesso-texto" class="grow"></span><button type="button" id="ponte-line-pasta" class="btn btn-ghost btn-small" title="Trocar a pasta em que o Claude trabalha (desliga a ponte)" hidden>Escolher pasta</button><button type="button" id="ponte-acesso-btn" class="btn btn-ghost btn-small"></button></div>
-          </div>
-        </div>
-        <!-- Só no trilho: o estado do agente num ícone, com um ponto âmbar quando falta algo; abre a lateral no cartão do Agente (pintarAgente). -->
-        <button type="button" id="trilho-agente" class="trilho-bt trilho-agente" hidden><span data-icone="bot" data-icone-tam="18"></span><span class="trilho-ponto" aria-hidden="true"></span></button>
       </div>
       <!-- Quem/onde/como desta janela. Recolhido por padrão: verde não precisa aparecer; só abre quando o túnel está em erro ou instável. -->
       <div id="sidebar-status" class="sidebar-status" hidden>
