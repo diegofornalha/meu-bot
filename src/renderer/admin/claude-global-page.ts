@@ -35,6 +35,15 @@ function tomDaConta(c: CgConta): Tom {
   if (!c.ativa || !c.logada) return "neutro";
   return c.estado === "esgotada" || c.estado === "bloqueada" ? "erro" : c.estado === "aviso" ? "aviso" : "ok";
 }
+/**
+ * O nome de uma conta do rodízio em duas linhas: o número ("Conta 4") é o que todos veem e vai em cima; o e-mail (ou o
+ * rótulo) e de quem é a conta vão embaixo. Sem número, o e-mail sobe para o título. `detalhe` vazio: sem segunda linha.
+ */
+export function nomeDaConta(c: Pick<CgConta, "numero" | "email" | "rotulo">, dono: string | null): { titulo: string; detalhe: string } {
+  const quem = c.email ?? c.rotulo, comNumero = typeof c.numero === "number";
+  const detalhe = [comNumero ? quem : null, dono !== null ? `de ${dono}` : null].filter((x): x is string => x !== null).join(" · ");
+  return { titulo: comNumero ? `Conta ${c.numero}` : quem, detalhe };
+}
 const td = (classe: string, ...conteudo: (string | Node)[]): HTMLTableCellElement => { const c = el("td", classe) as HTMLTableCellElement; c.append(...conteudo); return c; };
 
 export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () => void } {
@@ -133,7 +142,11 @@ export function mountClaudeGlobalPage(deps: ClaudeGlobalPageDeps): { open: () =>
           r.addEventListener("click", () => { void rodar(`remover:${c.id}`, () => deps.api.adminClaudeGlobalContaRemover(c.id), "✓ Conta removida do rodízio."); });
           celAcoes.append(r);
         }
-        linha([td("adm-nome larga adm-quebra", `${typeof c.numero === "number" ? `Conta ${c.numero} · ` : ""}${c.email ?? c.rotulo}${dono !== null ? ` · de ${dono}` : ""}`), td("", pct(c.sessaoPct)), td("", pct(c.semanalPct)), td("", selo(c.ativa ? estadoConta(c) : "desligada do rodízio", tomDaConta(c), true)), celAcoes]);
+        // O número é o nome que todos veem; o e-mail e de quem é a conta ficam na linha de baixo, sem partir no meio.
+        const nome = nomeDaConta(c, dono);
+        const celConta = td("adm-nome larga adm-quebra", el("strong", "", nome.titulo));
+        if (nome.detalhe !== "") celConta.append(el("span", "adm-nome-sub", nome.detalhe));
+        linha([celConta, td("", pct(c.sessaoPct)), td("", pct(c.semanalPct)), td("", selo(c.ativa ? estadoConta(c) : "desligada do rodízio", tomDaConta(c), true)), celAcoes]);
       }
       rod.append(caixaDaTabela(t));
       const nova = botao("Adicionar conta ao rodízio", "nova");
