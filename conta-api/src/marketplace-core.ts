@@ -102,9 +102,9 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
   "meu-bot-acervo": {
     slug: "acervo", tipo: "app", nome: "Acervo",
     resumo: "A página com tudo o que o seu agente sabe fazer, e a biblioteca para pedir habilidades novas.",
-    descricao: "O Acervo é a página do meu-bot que mostra as habilidades (skills) do seu agente: as que já vêm com ele, as que você criou e uma biblioteca para pedir novas. Sem ele o agente continua sabendo o que sabe; o que entra é a página para ver, organizar e pedir. É para quem quer só o Acervo; o plano Pro também o libera.",
+    descricao: "O Acervo é a página do meu-bot que mostra as habilidades (skills) do seu agente: as que já vêm com ele, as que você criou e uma biblioteca para pedir novas. Sem ele o agente continua sabendo o que sabe; o que entra é a página para ver, organizar e pedir. É uma assinatura mensal, para quem quer só o Acervo; o plano Pro também o libera.",
     inclui: ["A página Acervo na lateral do meu-bot", "As habilidades do agente, as suas e a biblioteca para pedir novas", "Instalar uma habilidade é pedir ao agente, na conversa"],
-    exige: "Depois de liberado, feche e abra o app: o Acervo aparece na lateral.",
+    exige: "Depois do pagamento, feche e abra o app: o Acervo aparece na lateral.",
   },
   "meu-bot-computador": {
     slug: "computador", tipo: "app", nome: "Computador",

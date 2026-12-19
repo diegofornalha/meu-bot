@@ -41,12 +41,13 @@ test("vitrine: seções na ordem, filtros e busca combinam, seção vazia some",
   const todos = montarVitrine(itens, {}, sit);
   assert.deepEqual(todos.secoes.map((s) => s.chave), ["plano", "modulos", "apps", "adicionais", "extras"]);
   assert.equal(todos.total, itens.length);
-  assert.equal(todos.contagens.modulos, 5);
+  assert.equal(todos.contagens.modulos, MODULOS_PREVISTOS.length, "os seis módulos, Acervo incluído");
   const tem = montarVitrine(itens, { situacao: "tem" }, sit);
   assert.deepEqual(tem.secoes.map((s) => s.chave), ["plano", "apps"]);
   assert.equal(tem.contagens.modulos, 0, "o chip conta o que se veria com a situação escolhida");
-  assert.deepEqual(montarVitrine(itens, { categoria: "modulos", situacao: "em-breve" }, sit).secoes.map((s) => s.itens.length), [5]);
+  assert.deepEqual(montarVitrine(itens, { categoria: "modulos", situacao: "em-breve" }, sit).secoes.map((s) => s.itens.length), [MODULOS_PREVISTOS.length]);
   assert.deepEqual(montarVitrine(itens, { categoria: "modulos", busca: "crm" }, sit).secoes[0].itens.map((i) => i.id), ["meu-bot-crm-avulso"]);
+  assert.deepEqual(montarVitrine(itens, { categoria: "modulos", busca: "acervo" }, sit).secoes[0].itens.map((i) => i.id), ["meu-bot-acervo"], "o Acervo é um Módulo");
   assert.equal(montarVitrine(itens, { categoria: "plano", situacao: "em-breve" }, sit).total, 0);
   assert.deepEqual(categoriasPresentes(itens).map((c) => c.chave), ["plano", "modulos", "apps", "adicionais", "extras"]);
 });

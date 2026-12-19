@@ -178,8 +178,10 @@ admin** (o super admin recebe o catálogo inteiro).
 - **Adicional `meu-bot-acervo`** ("Acervo", `modulos: false`): libera, como o Pro, a página Acervo no meu-bot. É só a
   página (`ADICIONAL_DA_PAGINA`, `src/shared/paginas-de-adicional.ts`): as skills são do bot e continuam com ele; por
   isso não há trava no main nem no backend, só a lista de add-ons alinhada (backend 1.18.32).
-- **Ainda sem preço:** entra só em `ADDONS_SO_CORTESIA` (o super admin o tem, o admin o dá por cortesia), com a ficha
-  `acervo` pronta no Marketplace. Não está em `MODULOS_PREVISTOS` nem no `wrangler.toml`: falta o dono dizer o preço e
-  criar o produto na AbacatePay (`docs/MARKETPLACE.md`).
+- **À venda no staging (19 dez 2026):** R$ 97/mês, como os outros módulos. Produto do Modo Teste
+  `prod_Qx0PCGaPB0BUt3GMBhFDADR0` só em `[env.staging.vars]` (exceção em `TEMPORARIAS_DO_REPO` até 31 jan 2027); o de
+  produção (`prod_ypTC34cTG3ZNaqmjHCTSfhCG`) entra numa PR à parte, depois da compra de teste. Na vitrine é um Módulo e
+  está em `MODULOS_PREVISTOS` ("Em breve" onde o catálogo ainda não o vende). Segue em `ADDONS_SO_CORTESIA`: o super
+  admin sempre o tem.
 - **Compartilhado:** em `PAGINAS_DO_ADDON`, como o Navegador: a ficha de lá tira o Acervo, e ele volta para quem tem o
   adicional ou o Pro (o super admin, pela cortesia). A regra é a da página (`acessoDaPagina`).
