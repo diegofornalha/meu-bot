@@ -4,8 +4,8 @@
  * interruptor volta e o motivo aparece na linha do recurso.
  */
 import type { MeuBotApi, RecursoInfo } from "../../shared/ipc";
-import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { linhaDeAjuste } from "../configuracoes/pecas-config.js";
 
 /** A frase de baixo de cada recurso: a descrição, e o aviso quando ele está ligado e não carregou. */
 export const linhaDoRecurso = (i: Pick<RecursoInfo, "descricao" | "ligado" | "falhou">): string =>
@@ -15,11 +15,9 @@ export function pintarRecursos(grupo: HTMLElement, lista: HTMLElement, infos: Re
   grupo.hidden = infos.length === 0;
   lista.replaceChildren();
   for (const i of infos) {
-    const bloco = el("div", "config-bloco");
-    const rotulo = el("label", "switch switch-row");
-    const input = el("input"); input.type = "checkbox"; input.checked = i.ligado; input.dataset["recurso"] = i.id;
-    const dica = el("p", `hint${i.ligado && i.falhou ? " bad" : ""}`, linhaDoRecurso(i));
-    rotulo.append(input, el("span", "track"), el("span", "switch-label", i.rotulo));
+    const { raiz, input, dica } = linhaDeAjuste(i.rotulo, linhaDoRecurso(i));
+    input.checked = i.ligado; input.dataset["recurso"] = i.id;
+    if (i.ligado && i.falhou) dica.classList.add("bad");
     input.addEventListener("change", () => {
       input.disabled = true;
       // Deu certo: o `recursos:mudou` repinta a lista inteira, nesta janela e nas outras.
@@ -28,7 +26,6 @@ export function pintarRecursos(grupo: HTMLElement, lista: HTMLElement, infos: Re
         dica.textContent = `Não mudou: ${ipcErrorText(err)}`; dica.className = "hint bad";
       });
     });
-    bloco.append(rotulo, dica);
-    lista.append(bloco);
+    lista.append(raiz);
   }
 }

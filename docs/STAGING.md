@@ -224,7 +224,8 @@ diferença reprova o `npm test` do `conta-api`, antes de todo deploy.
 | Analytics | `debug_mode` em todo evento | sem | para o DebugView mostrar na hora |
 | Download do Mac | a release de staging | a estável | cada site entrega o app do seu canal |
 | Buscadores | `x-robots-tag: noindex, nofollow` | indexado | o staging não compete com o site |
-| Add-on `meu-bot-navegador` (Navegador do agente) | à venda (R$ 97) | ainda não | até a compra de teste ([`MARKETPLACE.md`](MARKETPLACE.md), passo 5); a produção vai numa PR à parte, com as máquinas no backend 1.18.26. Validade em `TEMPORARIAS_DO_REPO`: 31 jan 2027 |
+| Add-on `meu-bot-anexos` (Anexos na conversa) | à venda (R$ 97) | ainda não | até a compra de teste; a produção vai numa PR à parte. Validade em `TEMPORARIAS_DO_REPO`: 31 jan 2027 |
+| Add-on `meu-bot-navegador` (Navegador do agente) | à venda (R$ 97) | ainda não | até a compra de teste ([`MARKETPLACE.md`](MARKETPLACE.md), passo 5); a produção vai numa PR à parte, com as máquinas no backend 1.18.27. Validade em `TEMPORARIAS_DO_REPO`: 31 jan 2027 |
 | Site | faixa na home, selo "staging" ao lado da marca e " · staging" no título (`site.js`) | sem | para ninguém confundir; o HTML servido é o mesmo nos dois, e não há página só do staging |
 | Console e login | a palavra "staging" ao lado da marca | sem | idem |
 | "Zerar a Auditoria" | o botão aparece para o super admin (`console.js`) | botão escondido, e a rota responde 403 | zerar cancela assinaturas e apaga pagamentos e contas: só serve para dado de teste. "Limpar registro", que apaga só o registro de ações, existe nos dois |

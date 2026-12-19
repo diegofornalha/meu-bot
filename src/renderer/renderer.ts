@@ -74,7 +74,9 @@ import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agen
 import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
-import { ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
+import { despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
+import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
+import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
@@ -107,7 +109,6 @@ import { aceleracaoInput, atualizarOciosoInput, avancadosInput, corretorInput, l
 import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pararBusca, type AlvoWebview } from "./busca/busca.js";
 import { dica, usarTeclaCmd } from "./lib/teclas.js";
 import { ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
-import { ligarSoltarCaminho } from "./lib/soltar-caminho.js";
 import { ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
 import { aoMudarConta, contaAtual, ligarConta } from "./conta/conta.js";
 import { ligarAvisoPlano } from "./lib/aviso-pagamento.js";
@@ -327,6 +328,7 @@ const ctxImpl = {
   get supportState() { return supportState; }, set supportState(v) { supportState = v; },
   get svgIcon() { return svgIcon; },
   get syncComposer() { return syncComposer; },
+  get paintFila() { return paintFila; },
   get syncRest() { return syncRest; },
   get tabs() { return tabs; },
   get tabsEl() { return tabsEl; },
@@ -377,6 +379,7 @@ Object.defineProperties(ctx, Object.getOwnPropertyDescriptors(ctxImpl));
 const tabsEl = $<HTMLElement>("tabs");
 const panelsEl = $<HTMLElement>("panels");
 const inputEl = $<HTMLTextAreaElement>("input");
+const filaEl = $<HTMLElement>("fila");
 const sendBtn = $<HTMLButtonElement>("btn-send");
 /** Contagem "Enviando em 3…" em andamento (startAutoSend); null fora dela. */
 let autoSend: { timer: number; tab: Tab } | null = null;
@@ -471,6 +474,12 @@ export interface Tab {
   context: ContextEvent | null;
   /** Último turno concluído (status line). */
   lastTurn: { ms: number; completion: number } | null;
+  /** Mensagens escritas durante a resposta: saem sozinhas, na ordem, quando ela termina bem (lib/fila-core.ts). */
+  fila: string[];
+  /** Parar, recusa ou erro pausam a fila: as mensagens ficam e a pessoa manda quando quiser. */
+  filaPausada: boolean;
+  /** Como o último turno terminou (null enquanto roda ou sem aviso do main): decide se a fila anda. */
+  fimDoTurno: FimDoTurno | null;
 }
 
 const tabs = new Map<string, Tab>();
@@ -545,9 +554,11 @@ function scheduleRender(tab: Tab): void {
 function syncComposer(): void {
   const tab = active();
   const busy = tab?.busy ?? true;
-  inputEl.disabled = busy;
+  // Durante a resposta a caixa segue livre: o que se manda entra na fila da conversa (paintFila).
+  inputEl.disabled = tab === null;
   // O exemplo fala da máquina desta janela ("neste Mac" ou "na máquina"); "na VM" era mentira na janela local.
-  inputEl.placeholder = placeholderDaCaixa(windowHost, nesteComputador());
+  inputEl.placeholder = tab !== null && busy ? "Escreva a próxima: Enter põe na fila…" : placeholderDaCaixa(windowHost, nesteComputador());
+  paintFila(tab);
   // Enviar (shot "cred-button-loading-to-tick"): clique → ponto pulsando até a resposta começar; aí Parar; ao terminar, ✓.
   const phase = tab === null ? "idle" : (sendPhase.get(tab.id) ?? (busy ? "streaming" : "idle"));
   sendBtn.disabled = tab === null;
@@ -562,7 +573,41 @@ function syncComposer(): void {
   hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
   paintStatus(windowHost);
   paintContext(tab);
+  pintarAnexos();
   if (!busy) inputEl.focus();
+}
+
+/** Bloco da fila acima do campo: o que a conversa ativa vai mandar quando a resposta terminar. */
+function paintFila(tab: Tab | null): void {
+  const fila = tab?.fila ?? [];
+  filaEl.hidden = fila.length === 0;
+  if (tab === null || fila.length === 0) { filaEl.replaceChildren(); return; }
+  const topo = el("div", "fila-topo");
+  topo.append(el("span", "fila-titulo", tituloDaFila(fila.length, tab.filaPausada)));
+  if (tab.filaPausada && !tab.busy) {
+    const agora = el("button", "btn btn-ghost btn-small", "Enviar agora"); agora.type = "button";
+    agora.addEventListener("click", () => despacharFila(tab));
+    topo.append(agora);
+  }
+  const limpar = el("button", "btn btn-ghost btn-small", "Limpar"); limpar.type = "button";
+  limpar.addEventListener("click", () => { tab.fila = []; tab.filaPausada = false; paintFila(tab); inputEl.focus(); });
+  topo.append(limpar);
+  const lista = el("ol", "fila-lista");
+  fila.forEach((texto, i) => {
+    const item = el("li", "fila-item");
+    const t = el("span", "fila-texto", texto); t.title = texto;
+    const editar = el("button", "fila-acao", "✎"); editar.type = "button"; editar.title = "Editar: volta para a caixa"; editar.setAttribute("aria-label", "Editar esta mensagem da fila");
+    editar.addEventListener("click", () => {
+      tab.fila = removerDaFila(tab.fila, i);
+      inputEl.value = inputEl.value.trim() === "" ? texto : `${inputEl.value}\n${texto}`;
+      paintFila(tab); inputEl.focus();
+    });
+    const tirar = el("button", "fila-acao", "✕"); tirar.type = "button"; tirar.title = "Tirar da fila"; tirar.setAttribute("aria-label", "Tirar esta mensagem da fila");
+    tirar.addEventListener("click", () => { tab.fila = removerDaFila(tab.fila, i); paintFila(tab); inputEl.focus(); });
+    item.append(t, editar, tirar);
+    lista.append(item);
+  });
+  filaEl.replaceChildren(topo, lista);
 }
 
 function describeContext(c: ContextEvent): string {
@@ -854,6 +899,7 @@ function detachTab(id: string): void {
 /** Depois de fechar/arquivar/excluir: ativa a aba vizinha. Sem nenhuma, a tela fica vazia (sem aba
  *  automática): Novo, Cmd+N ou a lista lateral abrem a próxima. */
 function afterTabGone(id: string): void {
+  limparAnexos(id);
   if (activeId !== id) { renderSidebar(); return; }
   const last = [...tabs.keys()].at(-1);
   if (last !== undefined) { activate(last); return; }
@@ -1182,8 +1228,7 @@ function pintarAgente(): void {
   resumo.hidden = r.modo !== "resumo";
   resumo.className = `wa-line agente-resumo ${r.tom === "ok" ? "on" : "warn"}`;
   resumo.setAttribute("aria-expanded", aberto ? "true" : "false");
-  // O resumo leva o título do grupo na própria linha ("Agente · 0 de 2 prontos"): no cartão do pé não há título à parte.
-  texto.textContent = r.modo === "resumo" ? rotuloDoResumo(document.getElementById("agente-titulo")?.textContent ?? "", r.texto) : r.texto;
+  texto.textContent = r.texto;
   linhas.hidden = !aberto;
   // No trilho o grupo é um ícone: o ponto âmbar repete o tom do resumo e o nome diz o que o cartão diria.
   const titulo = document.getElementById("agente-titulo")?.textContent ?? "";
@@ -1681,10 +1726,10 @@ function paintProviderLabel(node: HTMLElement, model: string, provider: string |
   if (fallback !== undefined) tag.title = fallback;
   node.appendChild(tag);
 }
-function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined }): HTMLElement {
+function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined; anexos?: readonly { nome: string }[] | undefined }): HTMLElement {
   const node = el("div", role === "user" ? "msg msg-user" : "msg msg-assistant");
   node.dataset["index"] = String(indexInHistory);
-  if (role === "user") node.textContent = content;
+  if (role === "user") { node.textContent = content; if (meta?.anexos !== undefined && meta.anexos.length > 0) node.appendChild(anexosNaBolha(meta.anexos)); }
   else { renderAssistant(node, content); if (meta !== undefined) paintProviderLabel(node, tab.model, meta.provider, meta.fallback); }
   const actions = el("div", "msg-actions");
   const copy = iconButton("copy", "Copiar", ICON_COPY);
@@ -1744,7 +1789,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   messagesEl.addEventListener("scroll", () => { tab.followBottom = nearBottom(messagesEl); }, { passive: true });
   const tab: Tab = {
     id: conversationId, model, host, tabEl, titleEl, modelEl, dotEl, messagesEl, followBottom: true, currentAssistant: null,
-    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, draft: "", titled: false, customTitle: false, context: null, lastTurn: null,
+    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fila: [], filaPausada: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null,
   };
   tabs.set(conversationId, tab);
   // Voltando do disco, na ordem salva; aberta agora, entra na frente (depois da fixada) e a ordem nova fica salva.
@@ -1798,7 +1843,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
     const suporte = [...(restored.suporte ?? [])].sort((a, b) => a.depoisDe - b.depoisDe);
     restored.messages.forEach((m, i) => {
       while (suporte.length > 0 && suporte[0]!.depoisDe <= i) appendSuporte(tab, suporte.shift()!);
-      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback });
+      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback, anexos: m.anexos });
     });
     for (const s of suporte) appendSuporte(tab, s);
     const first = restored.messages.find((m) => m.role === "user");
@@ -1854,8 +1899,11 @@ async function restoreTabs(): Promise<void> {
 function applySettings(view: SettingsView): void {
   // O módulo da cobrinha mudou (nesta janela ou em outra): a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
   const cobrinhaMudou = settings !== null && settings.cobrinha !== view.cobrinha;
+  // Os anexos foram ligados ou desligados (nesta janela ou em outra): o clipe e o cartão releem o estado.
+  const anexosMudou = settings !== null && settings.anexos !== view.anexos;
   settings = view;
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
+  if (anexosMudou) void relerAnexos();
   setHostNicknames(view.hostNames);
   paintTopbarHost();
   rethemeTerminals();
@@ -2137,7 +2185,8 @@ sendBtn.addEventListener("click", () => {
 });
 inputEl.addEventListener("input", () => cancelAutoSend());
 // Arrastar um arquivo ou pasta do Finder para a caixa escreve o endereço dele no texto, como no terminal.
-ligarSoltarCaminho(inputEl, (f) => window.meuBot.caminhoDoArquivo(f));
+// Com o adicional de anexos, o arrastar vira chip (conversa/anexos.ts) e esta caixa sai da frente.
+ligarAnexos();
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
   if (ev.key === "Enter" && !ev.shiftKey) {
@@ -2496,6 +2545,8 @@ void (async () => {
         mudar: mudarCobrinha,
         tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
       },
+      // Adicional "Anexos na conversa" (bloco Adicionais): o estado é o do clipe (conversa/anexos.ts), em todo app com conversa.
+      anexos: !caps.chat ? null : { estado: estadoDosAnexos, assinar: assinarAnexos, conferir: conferirAnexos, mudar: mudarAnexos },
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
       crm: !caps.install || soDoProduto !== null ? null : {
@@ -2507,6 +2558,8 @@ void (async () => {
       },
     });
     aoMudarCrm(() => modulosPage?.repintarLista());
+    aoMudarAnexos(() => modulosPage?.repintarLista());
+    aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.
     // Planilha: só um cartão de confirmação acima da página do módulo (nada é lido sem a pessoa clicar).

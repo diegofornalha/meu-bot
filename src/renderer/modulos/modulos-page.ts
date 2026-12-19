@@ -12,7 +12,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
+import type { AnexosEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
@@ -21,6 +21,7 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { COBRINHA, cartaoCobrinha } from "./modulos-cobrinha.js";
+import { DESCRICAO_ANEXOS, cartaoAnexos } from "../lib/anexos-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
@@ -57,6 +58,12 @@ export interface ModulosPageDeps {
    * única, que não tem tela sem abas.
    */
   cobrinha: { ligada(): boolean; mudar(ligar: boolean): Promise<void>; tutorial: (() => void) | null } | null;
+  /**
+   * O adicional "Anexos na conversa" (bloco Adicionais, lib/anexos-core.ts › cartaoAnexos): sem a compra, Assinar;
+   * comprado (ou incluído para o super admin), Ligar e Desligar. O estado é o do clipe (conversa/anexos.ts); null =
+   * app sem conversa. Aparece também no app de um produto só (o Compartilhado), que não mostra o "Já incluído".
+   */
+  anexos: { estado(): AnexosEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<AnexosEstado>; mudar(ligar: boolean): Promise<void> } | null;
   /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
   maquinaCompartilhada: boolean;
 }
@@ -268,9 +275,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (r.motivo === "ja-tem") { await conferir(produto, false, `${r.erro.charAt(0).toUpperCase()}${r.erro.slice(1)}.`); return; }
     mudarCompra(produto, { erro: `Não deu para abrir o pagamento: ${r.erro}.` });
   }
-  function abrirMarketplace(b: HTMLButtonElement, slug: string | null | undefined): void {
+  function abrirMarketplace(b: HTMLButtonElement, slug: string | null | undefined): void { abrirMarketplaceEm(b, caminhoDoMarketplace(slug)); }
+  function abrirMarketplaceEm(b: HTMLButtonElement, caminho: string): void {
     b.parentElement?.parentElement?.querySelector(":scope > .mk-erro")?.remove();
-    void deps.api.contaAbrirConsole(caminhoDoMarketplace(slug)).catch((e: unknown) => { b.parentElement?.after(el("p", "hint bad-hint mk-erro", `Não consegui abrir o Marketplace: ${ipcErrorText(e)}`)); });
+    void deps.api.contaAbrirConsole(caminho).catch((e: unknown) => { b.parentElement?.after(el("p", "hint bad-hint mk-erro", `Não consegui abrir o Marketplace: ${ipcErrorText(e)}`)); });
   }
   /** O lugar do antigo aviso de licença: a oferta (à venda), a espera do pagamento, ou o aviso. */
   function blocoOferta(l: ModulosLista): HTMLElement {
@@ -462,6 +470,75 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (tutorial !== null) a.append(btn("Como funciona", "btn-ghost", tutorial));
     c.append(a);
     return c;
+  }
+
+  /* ---------- o adicional "Anexos na conversa" (Adicionais): assinar, a espera do pagamento, ligar e desligar ---------- */
+  const ax: { ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null } = { ocupado: false, espera: null, erro: null, info: null, timer: null };
+  const pararAx = (): void => { if (ax.timer !== null) clearTimeout(ax.timer); ax.timer = null; };
+  async function axConferir(an: NonNullable<ModulosPageDeps["anexos"]>, automatico: boolean): Promise<boolean> {
+    if (!automatico) { ax.ocupado = true; ax.erro = null; ax.info = null; render(); }
+    try {
+      const e = await an.conferir();
+      if (e.liberado) { pararAx(); ax.espera = null; ax.info = null; }
+      else if (!automatico) ax.info = "A assinatura ainda não chegou à sua conta. A confirmação do pagamento pode levar alguns minutos; confira de novo daqui a pouco.";
+      return e.liberado;
+    } catch (e) { if (!automatico) ax.erro = `Não consegui conferir a sua conta: ${ipcErrorText(e)}`; return false; }
+    finally { if (!automatico) ax.ocupado = false; render(); }
+  }
+  function axAgendar(an: NonNullable<ModulosPageDeps["anexos"]>): void {
+    pararAx();
+    if (ax.espera === null || ax.espera.fase !== "aguardando") return;
+    const ms = proximaConferencia(ax.espera.desde, Date.now());
+    if (ms === null) { ax.espera = { fase: "esgotada" }; render(); return; }
+    ax.timer = setTimeout(() => { ax.timer = null; void axConferir(an, true).then((ok) => { if (!ok) axAgendar(an); }); }, ms);
+  }
+  async function axAcao(an: NonNullable<ModulosPageDeps["anexos"]>, acao: string, caminho: string, b: HTMLButtonElement): Promise<void> {
+    if (acao === "marketplace") { abrirMarketplaceEm(b, caminho); return; }
+    if (acao === "conferir") { await axConferir(an, false); return; }
+    ax.ocupado = true; ax.erro = null; ax.info = null; render();
+    try {
+      if (acao === "ligar" || acao === "desligar") await an.mudar(acao === "ligar");
+      else {
+        const r = await an.assinar();
+        if (r.ok) { ax.espera = { fase: "aguardando", desde: Date.now() }; axAgendar(an); }
+        else if (r.motivo === "ja-tem") { ax.ocupado = false; await axConferir(an, false); return; }
+        else ax.erro = `Não deu para abrir o pagamento: ${r.erro}.`;
+      }
+    } catch (e) { ax.erro = acao === "assinar" ? `Não deu para abrir o pagamento: ${ipcErrorText(e)}` : `Não deu para gravar a escolha: ${ipcErrorText(e)}`; }
+    ax.ocupado = false; render();
+  }
+  function cartaoDosAnexos(an: NonNullable<ModulosPageDeps["anexos"]>): HTMLElement {
+    const c = el("div", "modulo-cartao modulo-cartao-fixo modulo-cartao-anexos");
+    const e = an.estado();
+    const topo = el("div", "modulo-cartao-topo"); const av = el("span", "modulo-avatar"); av.append(icone("paperclip", 16)); topo.append(av);
+    if (e === null) { c.append(topo, el("strong", "", "Anexos na conversa"), carregando("Vendo a sua conta…")); return c; }
+    const v = cartaoAnexos(e);
+    topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
+    c.append(topo, el("strong", "", "Anexos na conversa"), el("span", "hint", "Conversa"), el("p", "hint modulo-cartao-desc", DESCRICAO_ANEXOS));
+    if (ax.espera !== null && !e.liberado) {
+      c.append(el("p", "hint", textoDaEspera(ax.espera, "Anexos na conversa").replace("os módulos liberam aqui", "o cartão passa a Ligar")));
+      const a = el("div", "admin-actions");
+      a.append(btn(ax.ocupado ? "Conferindo…" : "Já paguei, conferir", "btn-primary", () => { void axConferir(an, false); }, ax.ocupado));
+      a.append(btn("Voltar à oferta", "btn-ghost", () => { pararAx(); ax.espera = null; render(); }));
+      c.append(a);
+    } else {
+      c.append(el("span", "", v.linha));
+      const a = el("div", "admin-actions");
+      for (const x of v.acoes) { const b: HTMLButtonElement = btn(x.rotulo, x.principal ? "btn-primary" : "btn-ghost", () => { void axAcao(an, x.acao, v.caminho, b); }, ax.ocupado); a.append(b); }
+      c.append(a);
+    }
+    if (ax.erro !== null) c.append(el("p", "hint bad-hint", ax.erro));
+    if (ax.info !== null) c.append(el("p", "hint", ax.info));
+    return c;
+  }
+  /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (hoje, os anexos). */
+  function blocoAdicionais(an: NonNullable<ModulosPageDeps["anexos"]>): HTMLElement {
+    const box = el("div", "modulos-bloco");
+    box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));
+    const grade = el("div", "modulo-cartoes");
+    grade.append(cartaoDosAnexos(an));
+    box.append(grade);
+    return box;
   }
 
   /**
@@ -741,6 +818,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (!temProdutos) {
       faixa();
       if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
+    if (deps.anexos !== null) panel.append(blocoAdicionais(deps.anexos));
       if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
       if (listas === null && lendo) panel.append(carregando("Lendo os módulos da máquina…"));
       meus(listas?.find((x) => x.produto === IMPORTADOS));
@@ -750,6 +828,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
     faixa();
     if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
+    if (deps.anexos !== null) panel.append(blocoAdicionais(deps.anexos));
     if (listas === null) { if (lendo) panel.append(carregando("Lendo os módulos da máquina…")); return; }
     // O SSH é um só para todos os produtos: o erro da máquina aparece uma vez, em cima.
     const erroMaquina = listas.find((x) => x.erroMaquina !== null)?.erroMaquina ?? null;

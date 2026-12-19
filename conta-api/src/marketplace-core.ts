@@ -87,12 +87,18 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
   },
   "meu-bot-navegador": {
     slug: "navegador-do-agente", tipo: "app", nome: "Navegador do agente",
-    resumo: "O Navegador dentro do app, e o agente navegando por você nele.",
-    descricao: "Um navegador dentro do app, com abas e os seus logins, e o agente abrindo sites, lendo, clicando e preenchendo por você ali, sempre pedindo a sua confirmação antes de comprar, pagar, enviar ou publicar. Vale no meu-bot e no Claude Code Compartilhado, pelo chat e, no meu-bot, também pelo WhatsApp. É uma assinatura mensal, para quem quer só o Navegador.",
+    resumo: "O agente navega na web sozinho para pesquisar, preencher e conferir páginas.",
+    descricao: "Um navegador dentro do app, com abas e os seus logins, e o agente abrindo sites, lendo, clicando e preenchendo por você ali, sempre pedindo a sua confirmação antes de comprar, pagar, enviar ou publicar. Vale pelo chat em qualquer app com conversa e, no meu-bot, também pelo WhatsApp. É uma assinatura mensal, para quem quer só o Navegador.",
     inclui: ["O Navegador na lateral do app, com abas e os seus logins", "O agente navegando por você, com o botão 🤖 do Navegador", "Confirmação sua antes de comprar, pagar, enviar ou publicar"],
     exige: "Depois do pagamento, feche e abra o app: o Navegador aparece na lateral e abre liberado.",
   },
-
+  "meu-bot-anexos": {
+    slug: "anexos", tipo: "app", nome: "Anexos na conversa",
+    resumo: "Imagens, PDFs e qualquer arquivo na conversa com o agente, pelo clipe ou arrastando para a caixa.",
+    descricao: "Anexe imagens, PDFs, textos e qualquer outro arquivo à conversa, pelo clipe ao lado do Novo ou arrastando para a caixa de escrever. O agente lê cada arquivo antes de responder, no computador onde ele roda: se for outra máquina, o app leva o arquivo até lá. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
+    inclui: ["Liga e desliga na página Módulos do app", "O clipe ao lado do Novo e o arrastar para a caixa", "Até 10 arquivos de até 30 MB por mensagem", "Imagens, PDFs e textos lidos direto; outros formatos, o agente abre com as ferramentas dele"],
+    exige: "Depois do pagamento, é só ligar em Módulos › Anexos na conversa, sem nada para instalar.",
+  },
   "extra-maquina": {
     slug: "maquina-extra", tipo: "unidade", nome: "Mais uma máquina para o agente",
     resumo: "Mais um computador remoto para o agente rodar; não é um Mac a mais com o app.",

@@ -63,6 +63,23 @@ export interface ChatMessage {
   provider?: string;
   /** Houve fallback de provedor neste turno: o aviso do backend, guardado ("agente falhou (…); respondendo com ollama-local"). */
   fallback?: string;
+  /** Arquivos anexados (add-on meu-bot-anexos): o nome que a bolha mostra; o caminho é o da máquina do bot. */
+  anexos?: { nome: string; caminho?: string }[];
+}
+
+/** Um arquivo escolhido para anexar, ainda neste computador (o chip da barra de escrever). */
+export interface AnexoEscolhido { caminho: string; nome: string; bytes: number }
+/** O clipe da barra de escrever: a conta tem o add-on, ou a oferta do catálogo (null = não está à venda pelo app agora). */
+export interface AnexosEstado {
+  /** A conta tem o adicional (comprado, ou incluído para o super admin). */
+  liberado: boolean;
+  /** Ligado neste app (página Módulos): só liberado e ligado, o clipe aparece e o arrastar vira anexo. */
+  ligado: boolean;
+  /** Conta de super admin: o adicional vem incluído (sem preço, sem Assinar). */
+  incluido: boolean;
+  /** Há conta meu-bot entrada no app (sem ela, a oferta leva ao login). */
+  logado: boolean;
+  aVenda: { rotulo: string; centavos: number; slug: string | null } | null;
 }
 
 /** Mensagem do Suporte Claude guardada na conversa (fora do histórico do agente, para não mexer na retomada da sessão). */

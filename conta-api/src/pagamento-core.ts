@@ -512,7 +512,7 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
  * do agente fica aqui também (19 dez 2026): à venda ou não no ambiente, o super admin sempre o tem e o admin o dá por
  * cortesia. O console só o lista como "de cortesia" onde ele não está à venda (`addonsCortesia`, index.ts).
  */
-export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-navegador": "Navegador do agente" };
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente" };
 /**
  * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
  * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina
@@ -522,6 +522,14 @@ export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-c
 export const ADICIONAIS: Readonly<Record<string, { base: string }>> = { "meu-bot-modelo-avancado": { base: "meu-bot-compartilhado" } };
 /** O add-on base de um adicional; null para o Pro e para os add-ons que valem sozinhos. */
 export const baseDoAdicional = (produto: string | null): string | null => (produto !== null && Object.hasOwn(ADICIONAIS, produto) ? ADICIONAIS[produto]!.base : null);
+/**
+ * Add-ons que o app aplica pela licença da conta, sem nada a gravar na máquina da pessoa (decisão do dono, 19 dez
+ * 2026): os anexos da conversa, que o app leva sozinho até a máquina do bot. Como o adicional, não abrem o pedido
+ * "Liberar na máquina". O nome tem de bater com `ADDON_ANEXOS` (src/shared/anexos.ts, no app).
+ */
+export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos"];
+/** O pagamento deste produto não pede ao admin para liberar nada na máquina: adicional de outro app, ou add-on da conta. */
+export const semLiberarNaMaquina = (produto: string | null): boolean => produto !== null && (baseDoAdicional(produto) !== null || ADDONS_DA_CONTA.includes(produto));
 /** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */
 export const catalogoComCortesia = (aVenda: readonly string[]): string[] => [...new Set([...aVenda, ...Object.keys(ADDONS_SO_CORTESIA)])];
 /**

@@ -93,7 +93,7 @@ admin** (o super admin recebe o catálogo inteiro).
 
 - **Nome do add-on:** `meu-bot-navegador` (`ADDON_NAVEGADOR`, `src/shared/sem-paginas.ts`), em `ADDONS` do app
   (`variant-core.ts`) e do backend (`licenca.js`).
-- **Máquina (backend 1.18.26):** `licenca.navegadorOk` = Pro em vigor **ou** o add-on; o turno do chat e o do WhatsApp
+- **Máquina (backend 1.18.27):** `licenca.navegadorOk` = Pro em vigor **ou** o add-on; o turno do chat e o do WhatsApp
   usam essa regra. Gmail, Ferramentas e CRM continuam só com o Pro.
 - **App, main:** `assertNavegador` (`licenca/acesso.ts`) no abrir do Navegador e no 📱 do WhatsApp. Ligar o 🤖 numa
   máquina sem o lado do agente instala o MCP (`installNavegador`): o Compartilhado não tem o tutorial do Navegador.
@@ -103,7 +103,7 @@ admin** (o super admin recebe o catálogo inteiro).
   lateral. O controle externo e o `pagina_abrir` (main) ainda seguem só a ficha.
 - **Site:** ficha `navegador-do-agente` no Marketplace e o produto em `ABACATEPAY_ADDONS` **só do staging**
   (`prod_LPpR3DYPwE1FSqsMDjHTBxF0`, `centavos: 9700`; exceção em `TEMPORARIAS_DO_REPO` até 31 jan 2027). A produção
-  (`prod_XaWHjLg6GBs2GcJdggHQBGLZ`) vai numa PR à parte, depois da compra de teste e das máquinas no backend 1.18.26.
+  (`prod_XaWHjLg6GBs2GcJdggHQBGLZ`) vai numa PR à parte, depois da compra de teste e das máquinas no backend 1.18.27.
   Não é `ADICIONAIS`: compra-se sem nenhum outro add-on. Fica também em `ADDONS_SO_CORTESIA`: o super admin sempre o
   tem, mesmo com o catálogo do ambiente vazio.
 - **Este Mac:** a licença é a da conta; o adicional vale lá também (`acessoModulos` no main e na janela).
@@ -116,5 +116,5 @@ admin** (o super admin recebe o catálogo inteiro).
 
 1. Ver na tela: o Navegador voltar à lateral do app compartilhado com o add-on, e o agente navegar.
 2. Compra de teste no staging (`docs/MARKETPLACE.md`, passo 5), depois a produção do site com o "aprovado" do dono.
-3. Máquinas no backend 1.18.26 e app com esta versão.
+3. Máquinas no backend 1.18.27 e app com esta versão.
 4. Decisão do dono: quem já paga o Pro continua com o Navegador?

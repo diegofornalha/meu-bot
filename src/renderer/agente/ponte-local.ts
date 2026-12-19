@@ -1,25 +1,30 @@
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { acessoDoLink, avisoDaTrocaDeAcesso, linhaDaPonte, PONTE_INDISPONIVEL, type PonteEstado } from "../../shared/ponte-local.js";
+import { acessoDoLink, avisoDaTrocaDeAcesso, chaveDaPonte, linhaDaPonte, PONTE_INDISPONIVEL, SEGMENTOS_DE_ACESSO, type PonteEstado } from "../../shared/ponte-local.js";
 import { ctx } from "../app/ctx.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { registrarPassos } from "../tutoriais/passos.js";
 import { TUTORIAIS } from "../lib/tutoriais.js";
 
 // ---- Ponte local (ficha `ponteLocal`): a linha "Este computador" do grupo Agente. O Claude roda na máquina remota do
-// app e, com a ponte ligada, trabalha numa pasta deste computador, e só nela. Aqui: escolher a pasta, ligar e desligar.
+// app e, com a ponte ligada, trabalha numa pasta deste computador, e só nela. Aqui: escolher a pasta, ligar e desligar
+// (o interruptor da linha) e trocar o nível de acesso (o seletor de dois segmentos, abaixo dela).
 // O texto de cada estado é puro (shared/ponte-local.ts); o trabalho é do main (src/main/ponte-local).
 
 const linha = $<HTMLDivElement>("ponte-line");
 const texto = $<HTMLSpanElement>("ponte-line-text");
 const btnPasta = $<HTMLButtonElement>("ponte-line-pasta");
 const btn = $<HTMLButtonElement>("ponte-line-btn");
+const escolherLinha = $<HTMLDivElement>("ponte-escolher");
+const chave = $<HTMLButtonElement>("ponte-line-chave");
 const nota = $<HTMLDivElement>("ponte-line-nota");
 const notaTexto = $<HTMLSpanElement>("ponte-line-nota-texto");
 const btnAjustes = $<HTMLButtonElement>("ponte-line-ajustes");
 const acessoLinha = $<HTMLDivElement>("ponte-acesso");
 const acessoTexto = $<HTMLSpanElement>("ponte-acesso-texto");
-const acessoBtn = $<HTMLButtonElement>("ponte-acesso-btn");
+const acessoPastaLinha = $<HTMLDivElement>("ponte-acesso-pasta-linha");
+/** Os dois segmentos do seletor de acesso, com o nível que cada um pede. */
+const segmentos = SEGMENTOS_DE_ACESSO.map((seg) => ({ ...seg, bt: $<HTMLButtonElement>(`ponte-acesso-${seg.nivel}`) }));
 
 let estado: PonteEstado = PONTE_INDISPONIVEL;
 /** O main já disse o estado uma vez: antes disso o guia não sabe se a ponte existe aqui (tutorial 19 "verificando"). */
@@ -33,18 +38,26 @@ function pintar(): void {
   linha.hidden = !l.visivel;
   acessoLinha.hidden = !l.visivel || l.acesso === null;
   if (l.acesso !== null) {
-    acessoLinha.className = `ponte-acesso${l.acesso.alerta ? " alerta" : ""}`;
-    acessoTexto.textContent = l.acesso.texto; acessoLinha.title = l.acesso.dica;
-    acessoBtn.hidden = l.acesso.botao === null;
-    if (l.acesso.botao !== null) { acessoBtn.textContent = l.acesso.botao.rotulo; acessoBtn.title = l.acesso.botao.dica; acessoBtn.disabled = pedindo; }
+    acessoLinha.title = l.acesso.dica;
+    for (const seg of segmentos) { seg.bt.setAttribute("aria-pressed", String(seg.nivel === l.acesso.nivel)); seg.bt.disabled = pedindo; }
+    // Com acesso completo o nome da pasta sai da vista, mas "Escolher pasta" fica quando a linha pede (a ponte que
+    // não ligou): sem ele não haveria como trocar a pasta.
+    acessoPastaLinha.hidden = !l.acesso.mostrarPasta && !l.trocarPasta;
+    acessoTexto.hidden = !l.acesso.mostrarPasta;
+    acessoTexto.textContent = l.acesso.pasta;
   }
-  if (!l.visivel) { nota.hidden = true; return; }
-  // "alerta" (acesso completo ligado) conta como pronta no resumo do grupo (classe `on`) e ganha o azul de destaque.
+  if (!l.visivel) { nota.hidden = true; escolherLinha.hidden = true; return; }
+  // "alerta" (acesso completo ligado) conta como pronta no resumo do grupo (classe `on`) e fica com o nome em negrito.
   linha.className = `wa-line cl-line ponte-line ${l.tom === "alerta" ? "on alerta" : l.tom}`;
   linha.title = l.dica;
   texto.textContent = l.texto;
-  btn.hidden = l.botao === null;
-  if (l.botao !== null) { btn.textContent = pedindo ? "…" : l.botao.rotulo; btn.dataset.acao = l.botao.acao; btn.disabled = pedindo || l.botao.desligado; }
+  // Sem pasta, o botão "Escolher pasta" (na linha de baixo); com pasta, o interruptor. Ele só muda de posição quando
+  // o main responde (`pedindo` o deixa parado no meio do pedido), para nunca mostrar ligado o que ainda não ligou.
+  const pos = chaveDaPonte(l);
+  escolherLinha.hidden = l.botao === null || pos !== null;
+  if (l.botao !== null && pos === null) { btn.textContent = pedindo ? "…" : l.botao.rotulo; btn.disabled = pedindo || l.botao.desligado; }
+  chave.hidden = pos === null;
+  if (pos !== null) { chave.setAttribute("aria-checked", String(pos.ligada)); chave.setAttribute("aria-label", pos.rotulo); chave.title = pos.rotulo; chave.disabled = pedindo; chave.setAttribute("aria-busy", String(pedindo)); }
   btnPasta.hidden = !l.trocarPasta;
   btnPasta.disabled = pedindo;
   // O que não ligou (e o que a pessoa faz) e a recusa de uma pasta ficam escritos abaixo da linha, não só na dica.
@@ -75,7 +88,7 @@ const guiaLigar = (() => {
   ajustesBtn.addEventListener("click", () => { void window.meuBot.ponteAbrirAjustes().catch(() => undefined); });
   return { box, status, ligarBtn, ajustesBtn };
 })();
-// ---- passo 2 do tutorial 20 ("Acesso completo"): o único lugar que liga o acesso completo (pede confirmação no main) ----
+// ---- passo 2 do tutorial 20 ("Acesso completo"): liga o acesso completo com a explicação ao lado (o seletor da lateral e o link do chat pedem a mesma confirmação, no main) ----
 const guiaCompleto = (() => {
   const box = el("div", "guide-login");
   const status = el("p", "hint");
@@ -153,18 +166,22 @@ export function trocarAcessoPeloLink(url: string): boolean {
 
 /** Liga os botões e pede o estado; chamado quando as capacidades da janela chegam. Sem a ponte na ficha não faz nada. */
 export function iniciarPonteLocal(): void {
-  if (!ctx.caps.ponteLocalPedida) { linha.hidden = true; nota.hidden = true; acessoLinha.hidden = true; return; }
+  if (!ctx.caps.ponteLocalPedida) { linha.hidden = true; nota.hidden = true; escolherLinha.hidden = true; acessoLinha.hidden = true; return; }
   window.meuBot.on("ponte:estado", (e) => { estado = e; consultado = true; pintarTudo(); });
-  btn.addEventListener("click", (ev) => {
+  btn.addEventListener("click", () => { void escolher(); });
+  // O interruptor pede o contrário do que a linha mostra agora (a posição vem do estado, não do clique).
+  chave.addEventListener("click", (ev) => {
     ev.stopPropagation();
-    const acao = btn.dataset.acao;
-    if (acao === "escolher") void escolher();
-    else if (acao === "ligar") void pedir(() => window.meuBot.ponteLigar());
-    else if (acao === "desligar") void pedir(() => window.meuBot.ponteDesligar());
+    const pos = chaveDaPonte(linhaDaPonte(estado));
+    if (pos !== null) void pedir(() => (pos.ligada ? window.meuBot.ponteDesligar() : window.meuBot.ponteLigar()));
   });
   btnPasta.addEventListener("click", (ev) => { ev.stopPropagation(); void escolher(); });
-  // Na lateral só a volta ("só a pasta", vale no clique); o acesso completo se liga pelo passo 2 do tutorial 20.
-  acessoBtn.addEventListener("click", () => { void pedir(() => window.meuBot.ponteDefinirAcesso("pasta")); });
+  // O seletor de acesso: "Só a pasta" vale no clique; "Acesso completo" abre a confirmação do sistema (no main, com
+  // Cancelar de padrão) e só troca se a pessoa confirmar. O segmento que já vale não pede nada.
+  for (const seg of segmentos) {
+    seg.bt.textContent = seg.rotulo; seg.bt.title = seg.dica;
+    seg.bt.addEventListener("click", () => { if (estado.acesso !== seg.nivel) void pedir(() => window.meuBot.ponteDefinirAcesso(seg.nivel)); });
+  }
   btnAjustes.addEventListener("click", (ev) => { ev.stopPropagation(); void window.meuBot.ponteAbrirAjustes().catch(() => undefined); });
   // A explicação mora nos tutoriais 19 ("Este computador") e 20 ("Acesso completo"): o clique na linha abre o guia, em vez de despejar o texto na lateral.
   // Onde a ponte ainda não existe (Windows), o tutorial ofereceria "Escolher pasta" e o botão só diria que não há ponte:

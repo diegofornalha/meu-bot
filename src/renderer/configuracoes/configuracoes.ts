@@ -4,6 +4,7 @@ import { icone, type NomeIcone } from "../lib/icones.js";
 import { listaNaTelaAoAbrir, ordemDaNavegacao, primeiroAssunto } from "../lib/config-nav.js";
 import { CLASSE_DUO_FECHADO } from "../lib/dobra.js";
 import { resumoDaPagina } from "../lib/sua-conta-view.js";
+import { leiturasEmOrdem } from "../lib/leitura-mais-nova.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { relerPlano } from "../lib/aviso-pagamento.js";
 import { ctx, ehRemoto } from "../app/ctx.js";
@@ -130,14 +131,18 @@ function pintarSuaConta(licenca: DadosSuaConta["licenca"]): void {
   licenseSum.replaceChildren(...(email !== null ? [el("span", "conta-quem", `${resumo.quem}${sep}`), resumo.resto] : [`${resumo.quem}${sep}${resumo.resto}`]));
   licenseBody.replaceChildren(...desenharSuaConta({ conta, licenca, remoto: ehRemoto(), onde: hostLabel(ctx.windowHost), addons: ctx.caps.addons, abertos: aparelhosAbertos }, acoesDaConta));
 }
+/** Cada leitura ganha um número; a resposta de uma leitura que outra mais nova já passou não pinta (revisão da #761). */
+const leiturasDaLicenca = leiturasEmOrdem();
 async function loadLicensePanel(): Promise<void> {
+  const aindaAMaisNova = leiturasDaLicenca.comecar();
   // A conta meu-bot é deste Mac: aparece em toda janela da pessoa (também em "este Mac"). A licença abaixo é da máquina.
   if (!ctx.caps.chat) { licensePanel.hidden = true; return; }
   licensePanel.hidden = false;
   if (ctx.windowHost === "local") { pintarSuaConta(undefined); return; }
   // Primeiro o que a janela já sabe (a licença lida na abertura), para a página não abrir vazia; depois a leitura nova.
   pintarSuaConta(ctx.license ?? "lendo");
-  pintarSuaConta(await ctx.refreshLicense());
+  const lida = await ctx.refreshLicense();
+  if (aindaAMaisNova()) pintarSuaConta(lida);
 }
 async function loadAlertPrefs(): Promise<void> {
   void loadLicensePanel();

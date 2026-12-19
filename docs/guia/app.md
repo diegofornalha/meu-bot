@@ -169,12 +169,12 @@ derivados; o admin e o app de página única ficam com a de antes.
 - **Quem liga**: o `<body>` nasce com a classe `lateral-nova` (para a janela não trocar de desenho no meio da
   abertura) e o arranque do `renderer.ts` a tira quando `caps.supportAdmin` ou `caps.paginaUnica`. Todo o CSS novo
   fica sob `body.lateral-nova`, no fim do `style.css`.
-- **HTML em três andares**: `.sidebar-head` (o cartão `#lateral-maquina`, `#list-mode`, a busca em
-  `.lateral-busca`), `.lateral-rola` (`#atalhos-toggle`, `#atalhos` e `#sidebar-list`, que rolam juntos) e o pé
-  (`.sidebar-foot` com o interruptor das arquivadas e `.lateral-pe` com `#agente-grupo`). O grupo Agente fica fora
-  do `.sidebar-foot` porque `paintArquivadas` esconde esse rodapé inteiro quando não há conversa arquivada.
-- **O admin como era**: sem `lateral-nova`, `.sidebar-head`, `.lateral-rola` e `.lateral-busca` viram
-  `display: contents` e cada peça ganha `order` e margem que repetem a ordem e o espaçamento de antes (seção
+- **HTML em três andares**: `.sidebar-head` (`.lateral-topo` com o cartão `#lateral-maquina` e o `×` da gaveta), `.lateral-rola` (`.lateral-agente` com
+  `#agente-grupo`, `#atalhos-toggle`, `#atalhos`, `.lateral-lista-topo` com `#list-mode` e a busca em
+  `.lateral-busca`, e `#sidebar-list`, que rolam juntos) e o pé (`.sidebar-foot`, o interruptor das arquivadas). A
+  `.lateral-lista-topo` é `position: sticky`: o seletor de lista e a busca grudam no alto quando as conversas rolam.
+- **O admin como era**: sem `lateral-nova`, `.sidebar-head`, `.lateral-topo`, `.lateral-rola`, `.lateral-lista-topo`,
+  `.lateral-busca` e `.agente-cartao` viram `display: contents` e cada peça ganha `order` e margem que repetem a ordem e o espaçamento de antes (seção
   "Lateral de antes" do `style.css`). Conferido por captura antes/depois, pixel a pixel. Quem mexer na lateral
   precisa olhar os dois lados.
 - **Grade da janela**: sob `lateral-nova` o `body` tem duas colunas (`auto minmax(0, 1fr)`); `body > *` atravessa
@@ -189,9 +189,20 @@ derivados; o admin e o app de página única ficam com a de antes.
   chave `paginasAbertas` do localStorage e nasce aberta; a de antes segue em `atalhosAbertos`, recolhida
   (`paginasAbertas` e `CHAVE_PAGINAS`, `lib/casca.ts`). A chave antiga não foi aproveitada porque o app a gravava
   sozinho em toda abertura; agora o arranque aplica a preferência sem gravar.
-- **Agente**: no cartão do pé o resumo leva o título do grupo (`rotuloDoResumo`: "Agente · 0 de 2 prontos") e o
-  texto das linhas quebra em vez de cortar o estado com reticências. `#sidebar [data-sem-pagina]` (antes
-  `#atalhos …`) esconde as linhas que a ficha tirou, nas páginas e no pé.
+- **Agente** (desenho de 19 dez 2026, `lateral-cartao`): logo abaixo da máquina, o título da seção (`#agente-titulo`,
+  "Agente" ou "Claude Code") e um cartão (`.agente-cartao`) com as linhas separadas por fio: o resumo ("2 de 2
+  prontos", só a contagem), depois cada linha de estado. O texto das linhas quebra em vez de cortar o estado com
+  reticências. "Claude Code · global" vira nome e etiqueta: `paintClaudeLine` monta `#cl-line-text` com
+  `.linha-sep` e `.linha-etiqueta`, o texto corrido continua o mesmo (o admin e o MCP leem igual) e a lateral nova
+  esconde o separador e desenha a pílula. `#sidebar [data-sem-pagina]` esconde as linhas que a ficha tirou.
+- **Este computador**: com pasta, a linha tem um interruptor (`.chave`, `button role="switch"`) cuja posição é o
+  `aria-checked` que vem do estado (`chaveDaPonte`, `shared/ponte-local.ts`): o clique pede ligar ou desligar e ele
+  só muda quando o main responde. Sem pasta, "Escolher pasta" numa linha própria (`#ponte-escolher`). Abaixo, o
+  rótulo "Acesso" e o seletor `.segmentos` (botões com `aria-pressed`; `SEGMENTOS_DE_ACESSO`): "Só a pasta" vale no
+  clique e "Acesso completo" passa pela confirmação do sistema em `ponteDefinirAcesso` (main, Cancelar de padrão),
+  a mesma do tutorial 20 e do link do chat. Em "Só a pasta" o nome da pasta e "Escolher pasta" ficam logo abaixo.
+  `.segmentos` é a mesma peça visual do `#list-mode` (o nome `.seg` já é dos pedaços da linha de uso).
+- **Página na frente**: `aria-current="page"` pinta a linha com `--accent-suave`, nome em negrito e ícone na cor.
 - **Botão da lista**: `#btn-sidebar-topo` (barra do topo) e `#btn-sidebar-mini` (barra recolhida), os dois com a
   classe `bt-lista`; `#btn-sidebar` continua na linha das abas, só para o admin. `botoesDaLista` no `renderer.ts`
   liga os três. Até 420 px a barra recolhida esconde a versão para o botão caber.
@@ -249,7 +260,8 @@ Terceira e última PR da lateral. No Duo aberto, recolher a lista não a esconde
   As páginas aparecem mesmo com a seção "Páginas" recolhida na lateral aberta; da contagem só fica o selo de
   tutoriais por fazer. Três botões só do trilho (`.trilho-bt`): `#trilho-busca` (abre com o cursor na busca),
   `#trilho-historico` (abre a lista) e `#trilho-agente` (abre com o cartão do Agente aberto e o foco nele; ponto âmbar
-  com o mesmo tom do resumo, nome pintado por `pintarAgente`).
+  com o mesmo tom do resumo, nome pintado por `pintarAgente`). O `#trilho-agente` mora em `.lateral-agente`, logo
+  abaixo da máquina e da lupa, como o cartão na lateral aberta (PR #769).
 - **Barra do topo**: com o trilho, o nome da máquina volta para a barra (`:not(.trilho)` na regra do `:has`).
 - **Prova do Windows**: a moldura também mede e fotografa o trilho (`moldura-trilho.png`); o "lista à mostra" dela
   conta o trilho como fechado.
@@ -1379,3 +1391,51 @@ herdam a casca e ganham os cartões nas PRs seguintes (interruptores; Espaço, S
   tom, medidor); a tela os desenha e o `licenseSummary` do admin passa a sair deles em texto corrido.
 - **Testes**: `sua-conta-view.test.mjs` (campos, selo, aparelho, frases) e `config-nav.test.mjs` (lista ou assunto ao
   abrir, e as regras de CSS que alternam os dois).
+
+### Assuntos de ajuste em cartões (PR 2 da série, 19 dez 2026)
+
+Aparência, Notificações, Texto, Segurança, Recursos e Avançado: o HTML fixo do `index.html` foi reagrupado em
+`section.cfg-cartao` com uma `.cfg-ajuste` por ajuste (o interruptor `.switch-row` ou `.cfg-ajuste-topo` com título e
+controle, e a explicação embaixo), mantendo todos os ids. A lista de Recursos (`recursos/recursos-config.ts`) usa a
+mesma peça, `linhaDeAjuste` (`configuracoes/pecas-config.ts`). As classes `config-bloco` e `config-rotulo` saíram.
+
+## Anexos na conversa: o clipe, o arrastar e o cartão em Módulos (19 dez 2026)
+
+Adicional pago à parte (`meu-bot-anexos`, R$ 97/mês, decisão do dono), no molde do "Modelo mais avançado": não traz
+módulos nem app, vale pela **licença da conta** em qualquer app com conversa (o meu-bot-compartilhado incluído) e não
+tem o passo "Liberar na máquina".
+
+- **O anexo é a referência ao arquivo, como no Claude Code.** O caminho vai no fim do texto da mensagem
+  (`blocoDosAnexos`, `src/main/conversa/anexos-core.ts`) e o Claude Code da máquina lê o arquivo com a ferramenta Read.
+  O app não guarda o arquivo nem faz prévia; a mensagem guarda `anexos: [{ nome, caminho }]`.
+- **Bot neste Mac:** o caminho vai como está. **Bot em outra máquina:** o main copia cada arquivo por scp para
+  `~/.local/share/meu-bot/anexos/<conversa>/<lote>/` (nome limpo, `nomeNaMaquina`) e manda o caminho de lá. Lotes com
+  mais de 7 dias saem no envio seguinte para a mesma máquina.
+- **Modo Conversa:** o Claude Code roda com `--permission-mode default` em `~/chat-workspace` e recusa ler fora dali.
+  O app manda os caminhos também à parte (`x_meu_bot_anexos`), e o backend (1.18.26, `backend-colima/anexos.js`) põe
+  uma regra `--allowedTools "Read(//<caminho>)"` por arquivo: libera aquele arquivo e nenhum vizinho da pasta (testado
+  com o `claude -p`; `--add-dir` liberaria a pasta inteira). Backend antigo ignora o campo: no modo Agente a leitura
+  passa igual, no Conversa o Claude Code pede permissão e responde que não conseguiu ler.
+- **Limites:** até 10 arquivos por mensagem, até 30 MB cada (`src/shared/anexos.ts`). Pasta não entra como anexo. O
+  modo grátis (Ollama) recusa anexo, porque não tem a ferramenta Read.
+- **Ligar em Módulos:** a página Módulos tem o bloco "Adicionais" com o cartão "Anexos na conversa"
+  (`cartaoAnexos`, `src/renderer/lib/anexos-core.ts`), em todo app com conversa, também no de um produto só (o
+  Compartilhado, que não mostra o "Já incluído"). Sem a compra: "Assinar · R$ 97/mês" (o checkout no navegador, canal
+  `anexos:assinar` → `assinarProduto`) e "Já assinei: conferir", com a espera de 5 s por 10 min da própria página.
+  Comprado: Ligar/Desligar, gravado no setting `anexos` do app (null = nunca escolheu). O padrão é desligado, menos
+  para o super admin: a licença dele já traz o adicional (`ADDONS_SO_CORTESIA`) e, sem escolha, nasce ligado
+  (`anexosLigados`, `src/main/conversa/anexos-core.ts`, pelo `semPrazo` da conta).
+- **O clipe só existe comprado e ligado** (`clipeVisivel`); fora disso a caixa fica como antes.
+- **Três camadas:** a janela (sem clipe e sem arrastar sem o adicional ligado), o main (`assertAnexos` no `chat:send`,
+  pela licença da conta e pelo setting) e o checkout do site. A recusa do main é erro do invoke, não `chat:error`: a janela tira a bolha e
+  devolve o texto e os chips para a caixa.
+- **Canais:** `anexos:estado`, `anexos:conferir`, `anexos:assinar` e `anexos:escolher`. Os canais `modulos:*` não
+  servem: exigem app com módulos.
+- **Arrastar é do adicional** (decisão do dono, 19 dez 2026): o "arrastar escreve o caminho" da #549
+  (`lib/soltar-caminho.ts`) saiu. Ligado, o arquivo solto vira chip e a caixa fica com a borda tracejada enquanto ele
+  passa; sem o adicional, aparece na conversa o aviso com o preço e "Abrir Módulos"; comprado e desligado, o aviso
+  pede para ligar (`vistaDoSoltar`, `avisoDoSoltar`).
+- **No site:** `meu-bot-anexos` está em `ADDONS_SO_CORTESIA` (dá para liberar por cortesia antes de estar à venda) e
+  em `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`): o pagamento não abre o pedido "Liberar na máquina".
+- **Fora por enquanto:** anexo pela entrada rápida e pelo MCP `conversa_enviar` (só texto), e o meu-bot-video, que é
+  de página única e não tem conversa.

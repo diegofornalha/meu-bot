@@ -38,9 +38,9 @@ test("o trilho tem a lupa, o relógio e o agente, cada um com nome", () => {
   assert.match(html, /<button type="button" id="trilho-busca" class="trilho-bt" title="Buscar conversas" aria-label="Buscar conversas">/);
   assert.match(html, /<button type="button" id="trilho-historico" class="trilho-bt" title="Conversas: mostrar a lista" aria-label="Conversas: mostrar a lista">/);
   assert.match(html, /<button type="button" id="trilho-agente" class="trilho-bt trilho-agente" hidden>/);
-  // A ordem do Tab é a da lateral aberta: máquina, busca, páginas, conversas, agente.
+  // A ordem do Tab: máquina, busca, agente (logo abaixo da máquina, como o cartão na lateral aberta), páginas, conversas.
   const ord = (s) => html.indexOf(s);
-  assert.ok(ord('id="lateral-maquina"') < ord('id="trilho-busca"') && ord('id="trilho-busca"') < ord('id="atalhos"') && ord('id="atalhos"') < ord('id="trilho-historico"') && ord('id="trilho-historico"') < ord('id="trilho-agente"'));
+  assert.ok(ord('id="lateral-maquina"') < ord('id="trilho-busca"') && ord('id="trilho-busca"') < ord('id="trilho-agente"') && ord('id="trilho-agente"') < ord('id="atalhos"') && ord('id="atalhos"') < ord('id="trilho-historico"'));
   // O agente ganha nome e ponto âmbar a cada pintura do cartão.
   const ag = corpo("pintarAgente");
   assert.match(ag, /trilhoAgente\.classList\.toggle\("warn", r\.tom !== "ok"\);/);

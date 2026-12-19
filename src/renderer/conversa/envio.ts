@@ -8,38 +8,92 @@ import { CAMINHO_DEVICE, DEVICE_PENDENTE_TEXTO, DEVICE_PENDENTE_TITULO, ehDevice
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { el } from "../lib/dom.js";
 import { avisoLimiteNoChat } from "../lib/contas-claude.js";
+import type { AnexoEscolhido } from "../../shared/ipc";
+import { podeEnviar } from "../lib/anexos-core.js";
+import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
+import { deveDespachar, enfileirar, pausaAFila, pausaNaVolta, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
 
-export async function sendText(tab: Tab, raw: string): Promise<void> {
+/** `anexos`: os chips da aba (add-on meu-bot-anexos); com eles a mensagem pode ir sem texto. */
+export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEscolhido[] = []): Promise<void> {
   const text = raw.trim();
-  if (text === "" || tab.busy) return;
+  if (!podeEnviar(text, anexos.length) || tab.busy) return;
   const cur = ctx.index.get(tab.id);
-  const userIndex = cur?.messages.length ?? 0;
-  ctx.appendMessage(tab, "user", text, userIndex);
-  if (!tab.titled) ctx.setTitle(tab, text);
-  ctx.patchIndex(tab.id, { messages: [...(cur?.messages ?? []), { role: "user", content: text }], openAsTab: true });
+  const antes = cur?.messages ?? [];
+  const userIndex = antes.length;
+  const nomes = anexos.map((a) => ({ nome: a.nome }));
+  const bolha = ctx.appendMessage(tab, "user", text, userIndex, nomes.length === 0 ? undefined : { anexos: nomes });
+  if (!tab.titled) ctx.setTitle(tab, text !== "" ? text : anexos[0]!.nome);
+  ctx.patchIndex(tab.id, { messages: [...antes, { role: "user", content: text, ...(nomes.length === 0 ? {} : { anexos: nomes }) }], openAsTab: true });
   ctx.scrollToBottom(tab);
+  tab.fimDoTurno = null;
   ctx.setBusy(tab, true);
   tab.currentAssistant = null;
   tab.pendingText = "";
   ctx.setSendPhase(tab, "sending");
   try {
-    await window.meuBot.send(tab.id, text);
+    await window.meuBot.send(tab.id, text, anexos.map((a) => a.caminho));
   } catch (err) {
-    ctx.addNotice(tab, err instanceof Error ? err.message : String(err), "error");
+    // Recusa antes do turno (os anexos: sem o adicional, arquivo que sumiu, cópia que falhou): a mensagem não entrou
+    // na conversa, então a bolha sai e o texto e os chips voltam para a caixa.
+    if (anexos.length > 0) {
+      bolha.remove();
+      ctx.patchIndex(tab.id, { messages: antes });
+      devolverAnexos(tab.id, anexos);
+      if (tab.id === ctx.activeId && ctx.inputEl.value === "") ctx.inputEl.value = text; else if (tab.id !== ctx.activeId && tab.draft === "") tab.draft = text;
+    }
+    ctx.addNotice(tab, ipcErrorText(err), "error");
     ctx.setSendPhase(tab, null);
+    fimDoTurno(tab, "erro");
   } finally {
-    if (ctx.tabs.has(tab.id)) { ctx.setBusy(tab, false); if (ctx.sendPhase.get(tab.id) !== "done") ctx.setSendPhase(tab, null); }
+    if (ctx.tabs.has(tab.id)) {
+      // A pausa vem antes do setBusy(false), que repinta a fila: assim o "Enviar agora" já aparece.
+      if (pausaNaVolta(tab.fimDoTurno, tab.fila.length)) tab.filaPausada = true;
+      ctx.setBusy(tab, false);
+      if (ctx.sendPhase.get(tab.id) !== "done") ctx.setSendPhase(tab, null);
+      // O chat:done/chat:error chegam antes da resposta do invoke: aqui já se sabe como o turno terminou.
+      if (deveDespachar(tab.fimDoTurno, tab.filaPausada)) despacharFila(tab);
+    }
   }
+}
+
+/** Anota como o turno terminou; tudo que não terminou bem pausa a fila que houver (Parar mantém a fila). */
+function fimDoTurno(tab: Tab, fim: FimDoTurno): void {
+  tab.fimDoTurno = fim;
+  if (pausaAFila(fim) && tab.fila.length > 0) { tab.filaPausada = true; if (tab.id === ctx.activeId) ctx.paintFila(tab); }
+}
+
+/** Manda a primeira da fila (a resposta anterior terminou bem, ou a pessoa clicou "Enviar agora"). */
+export function despacharFila(tab: Tab): void {
+  if (tab.busy || !ctx.tabs.has(tab.id)) return;
+  const prox = proximaDaFila(tab.fila);
+  if (prox === null) return;
+  tab.fila = prox.resto;
+  tab.filaPausada = false;
+  void sendText(tab, prox.texto);
 }
 
 export async function sendMessage(): Promise<void> {
   const tab = ctx.active();
   if (tab === null) return;
   const text = ctx.inputEl.value;
-  if (text.trim() === "" || tab.busy) return;
+  const anexos = anexosDaAba(tab.id);
+  if (!podeEnviar(text, anexos.length)) return;
+  // Resposta em andamento: a mensagem entra na fila e sai quando ela terminar. A fila só leva texto: com anexos,
+  // texto e chips ficam na caixa até a resposta acabar.
+  if (tab.busy) {
+    if (anexos.length > 0) return;
+    ctx.inputEl.value = "";
+    tab.draft = "";
+    tab.fila = enfileirar(tab.fila, text);
+    ctx.paintFila(tab);
+    return;
+  }
   ctx.inputEl.value = "";
   tab.draft = "";
-  await sendText(tab, text);
+  limparAnexos(tab.id);
+  // Mandar à mão tira a pausa: a fila volta a andar depois desta resposta.
+  tab.filaPausada = false;
+  await sendText(tab, text, anexos);
 }
 
 const markUnread = (tab: Tab): void => { if (tab.id !== ctx.activeId) tab.dotEl.hidden = false; };
@@ -67,6 +121,7 @@ export function ligarEnvio(): void {
   window.meuBot.on("chat:done", (done: DoneEvent) => {
     const tab = ctx.tabs.get(done.conversationId);
     if (tab === undefined) return;
+    fimDoTurno(tab, done.stopReason === "cancelled" ? "cancelado" : done.refusal !== undefined ? "recusado" : "ok");
     if (done.stopReason === "cancelled" || done.refusal !== undefined) ctx.setSendPhase(tab, null);
     else { ctx.setSendPhase(tab, "done"); setTimeout(() => { if (ctx.sendPhase.get(tab.id) === "done") ctx.setSendPhase(tab, null); }, 900); }
     if (done.ms !== undefined) { tab.lastTurn = { ms: done.ms, completion: done.usage?.completion ?? 0 }; if (tab.id === ctx.activeId) ctx.paintContext(tab); }
@@ -101,6 +156,7 @@ export function ligarEnvio(): void {
   window.meuBot.on("chat:error", (e: ErrorEvent) => {
     const tab = ctx.tabs.get(e.conversationId);
     if (tab === undefined) return;
+    fimDoTurno(tab, "erro");
     ctx.setSendPhase(tab, null);
     if (tab.renderTimer !== null) { clearTimeout(tab.renderTimer); ctx.flushRender(tab); }
     encerrarFerramentas(tab);

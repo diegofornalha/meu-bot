@@ -1,5 +1,6 @@
 /** Planejamento de contexto no cliente (ideias do context_compressor do Hermes). Puro e testável. */
 import type { BackendMessage } from "./conversation";
+import { blocoDosAnexos, type AnexoGuardado } from "./anexos-core";
 
 export interface OutgoingMessage {
   role: "user" | "assistant" | "system";
@@ -8,6 +9,8 @@ export interface OutgoingMessage {
   absIndex?: number;
   /** Nota do app para o backend (troca de modelo); entra no conteúdo só na hora de enviar. */
   note?: string;
+  /** Arquivos anexados: o bloco dos caminhos entra no fim do conteúdo só na hora de enviar. */
+  anexos?: AnexoGuardado[];
 }
 
 /** Quantas mensagens do começo de `outgoing` o servidor já conhece (índice absoluto < seen). */
@@ -26,7 +29,14 @@ export function alreadySeenPrefix(outgoing: readonly OutgoingMessage[], serverSe
 
 /** Remove campos internos antes de mandar ao backend; a nota do app vai antes do conteúdo. */
 export const toWire = (outgoing: readonly OutgoingMessage[]): { role: OutgoingMessage["role"]; content: string }[] =>
-  outgoing.map((m) => ({ role: m.role, content: m.note !== undefined && m.note !== "" ? `${m.note}\n\n${m.content}` : m.content }));
+  outgoing.map((m) => {
+    const bloco = blocoDosAnexos(m.anexos ?? []);
+    const corpo = bloco === "" ? m.content : m.content === "" ? bloco : `${m.content}\n\n${bloco}`;
+    return { role: m.role, content: m.note !== undefined && m.note !== "" ? `${m.note}\n\n${corpo}` : corpo };
+  });
+/** Os caminhos anexados no que vai ao backend (`x_meu_bot_anexos`): ele libera a leitura de cada arquivo, e só dele (`--allowedTools Read(//caminho)`, backend-colima/anexos.js). */
+export const caminhosDosAnexos = (outgoing: readonly OutgoingMessage[]): string[] =>
+  [...new Set(outgoing.flatMap((m) => (m.anexos ?? []).map((a) => a.caminho)))];
 
 export interface SummaryState {
   text: string;
@@ -80,7 +90,7 @@ export function planContext(
   const tailRatio = opts.tailRatio ?? 0.5;
   const minTailUserTurns = opts.minTailUserTurns ?? 2;
   const minNew = opts.minNewForSummary ?? 4;
-  const all = messages.map((m, i) => ({ role: m.role, content: m.content, absIndex: i, ...(m.note !== undefined ? { note: m.note } : {}) }) as OutgoingMessage);
+  const all = messages.map((m, i) => ({ role: m.role, content: m.content, absIndex: i, ...(m.note !== undefined ? { note: m.note } : {}), ...(m.anexos !== undefined && m.anexos.length > 0 ? { anexos: m.anexos } : {}) }) as OutgoingMessage);
   const full = (): ContextPlan => ({ outgoing: all, mode: "full", tailStart: 0, sentCount: all.length, needsSummary: false, summarizeRange: [0, 0] });
   if (messagesTokens(messages) <= budgetTokens) return full();
 
