@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 // Controle externo (MCP) (add-on meu-bot-controle-externo): vale pela licença da conta, sem o passo "Liberar na máquina"; o Pro também o libera.
 const { ADDONS_DA_CONTA, ADDONS_SO_CORTESIA, catalogoComCortesia, licencaDoSuper, semLiberarNaMaquina } = await import("../dist/pagamento-core.js");
@@ -27,6 +28,15 @@ test("a ficha do Marketplace: app próprio, com a página /controle-externo, os 
   assert.equal(item.id, "meu-bot-controle-externo");
   assert.equal(item.centavos, 9700);
   assert.equal(item.adicionalDe, undefined, "vale em qualquer app, sem um app base");
+});
+
+test("à venda só no staging (R$ 97, produto do Modo Teste) até a compra de teste", () => {
+  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const catalogos = [...toml.matchAll(/^ABACATEPAY_ADDONS = '(.*)'$/gm)].map((m) => JSON.parse(m[1]));
+  assert.equal(catalogos.length, 2, "produção ([vars]) e staging");
+  const [producao, staging] = catalogos;
+  assert.equal(producao["meu-bot-controle-externo"], undefined, "produção numa PR à parte, depois da compra de teste");
+  assert.deepEqual(staging["meu-bot-controle-externo"], { produto: "prod_qXEnf4J3MK5umeEUULpQqTdY", centavos: 9700, rotulo: "Controle externo (MCP)" });
 });
 
 test("na vitrine do console, o controle externo é um módulo com ícone próprio, \"Em breve\" onde não está à venda", async () => {
