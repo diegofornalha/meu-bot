@@ -73,23 +73,30 @@ echo "FIM=1"
 const GIT_FALHA: Record<string, string> = {
   "sem-git": "esta máquina não tem o git instalado",
   "sem-rede": "a máquina não alcançou o repositório (sem rede ou endereço errado)",
-  "sem-acesso": "a máquina não tem acesso a esse repositório: confira o link e, se ele for privado, conecte o GitHub nesta máquina",
   erro: "o git não conseguiu baixar o repositório",
 };
+/**
+ * Repositório que a máquina não lê: quase sempre é um repositório privado. O que resolve sempre é deixá-lo público, e
+ * a frase diz isso primeiro; conectar o GitHub na máquina só entra onde o app tem essa tela (o tutorial "Conectar
+ * contas na máquina"; o Claude Code Compartilhado, por exemplo, não tem).
+ */
+export const fraseSemAcesso = (conectaGithub: boolean): string =>
+  `a máquina não tem acesso a esse repositório. Se ele é privado, deixe-o público no GitHub (no repositório: Settings › Danger Zone › Change visibility) e tente de novo${conectaGithub ? "; para mantê-lo privado, conecte o GitHub nesta máquina pelo tutorial \"Conectar contas na máquina\"" : ""}. Se já é público, confira o link.`;
 const linha = (out: string, k: string): string | null => { const l = out.split("\n").find((x) => x.startsWith(`${k}=`)); return l === undefined ? null : l.slice(k.length + 1).trim(); };
 /** Falha do git ou do script dita para a pessoa; null = não houve. */
-function falhaDe(out: string): string | null {
+function falhaDe(out: string, conectaGithub: boolean): string | null {
   if (linha(out, "ERRO") === "sem-git") return GIT_FALHA["sem-git"]!;
   const rc = linha(out, "GIT_RC");
   if (rc === null) return null;
   const stderr = linha(out, "GIT_ERR") ?? "";
   const r = lerResultado({ code: Number(rc) || 1, stdout: "", stderr });
+  if (r === "sem-acesso") return fraseSemAcesso(conectaGithub);
   return r === "erro" && stderr !== "" ? `${GIT_FALHA.erro}: ${stderr.slice(0, 200)}` : GIT_FALHA[r === "ok" ? "erro" : r]!;
 }
 
 /** Lê a saída do `previaSh`: a prévia para a tela, ou o motivo de não dar para importar. */
-export function parsePrevia(out: string, url: string): SkillPreviaResultado {
-  const falha = falhaDe(out);
+export function parsePrevia(out: string, url: string, conectaGithub = true): SkillPreviaResultado {
+  const falha = falhaDe(out, conectaGithub);
   if (falha !== null) return { ok: false, erro: falha };
   const commit = linha(out, "COMMIT") ?? "";
   if (linha(out, "FIM") !== "1" || !COMMIT_RE.test(commit)) return { ok: false, erro: "não consegui ler o repositório na máquina" };
@@ -168,8 +175,8 @@ const ERRO_INSTALAR: Record<string, string> = {
   links: "o repositório tem atalhos (symlinks); uma skill importada só pode ter arquivos comuns",
 };
 /** Lê a saída do `instalarSh`: onde a skill ficou, ou o motivo de não ter instalado. */
-export function parseInstalar(out: string): { ok: true; destinos: SkillDestino[]; atualizou: boolean } | { ok: false; erro: string } {
-  const falha = falhaDe(out);
+export function parseInstalar(out: string, conectaGithub = true): { ok: true; destinos: SkillDestino[]; atualizou: boolean } | { ok: false; erro: string } {
+  const falha = falhaDe(out, conectaGithub);
   if (falha !== null) return { ok: false, erro: falha };
   const erro = linha(out, "ERRO");
   if (erro !== null) {

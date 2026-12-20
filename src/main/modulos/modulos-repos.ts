@@ -46,7 +46,7 @@ export type RepoBaixado = { ok: true; dir: string; commit: string; data: string 
 const FRASE: Record<Exclude<ResultadoGit, "ok">, string> = {
   "sem-git": "este computador não tem o git, que baixa os módulos",
   "sem-rede": "este computador não alcançou o repositório (sem rede ou endereço errado)",
-  "sem-acesso": "este computador não tem acesso a esse repositório: confira o link e, se ele for privado, conecte o GitHub neste computador",
+  "sem-acesso": "este computador não tem acesso a esse repositório. Se ele é privado, deixe-o público no GitHub (no repositório: Settings › Danger Zone › Change visibility) e tente de novo, ou conecte o GitHub neste computador. Se já é público, confira o link.",
   erro: "o git não conseguiu baixar o repositório",
 };
 /** A falha do `garantirRepo` dita para a pessoa. */
