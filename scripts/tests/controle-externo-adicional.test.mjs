@@ -164,6 +164,18 @@ test("a janela: a oferta com preço e Assinar; liberado, o cartão leva a Config
     assert.equal(v.selo.texto, "Liberado"); assert.match(v.linha, texto);
     assert.deepEqual(v.acoes, [{ acao: "configurar", rotulo: "Escolher o que ele vê", principal: false }]);
   }
+  // Na seção, a oferta tem frase própria (sem repetir "adicional" nem mandar a Configurações) e o subtítulo diz que é adicional.
+  const secao = janela.ofertaDaSecao(estado());
+  assert.equal((secao.match(/adicional/gi) ?? []).length, 1);
+  assert.doesNotMatch(secao, /Configurações/);
+  assert.match(secao, /R\$ 97 por mês/);
+  assert.match(janela.ofertaDaSecao(estado({ logado: false })), /Entre na sua conta/);
+  assert.equal(janela.resumoDaOferta(estado()), "adicional · R$ 97/mês");
+  assert.equal(janela.resumoDaOferta(estado({ aVenda: null })), "adicional");
+  const secaoJs = ler("src/renderer/configuracoes/controle-remoto.ts");
+  assert.match(secaoJs, /if \(e !== null && !e\.liberado\) \{ sumEl\.textContent = resumoDaOferta\(e\); return; \}/, "sem o adicional, o subtítulo não diz 'ligado em'");
+  assert.match(secaoJs, /avisoTimer = null; avisoEl\.hidden = true;/, "a linha de retorno de antes some quando a oferta entra");
+  assert.match(ler("src/renderer/style.css"), /#settings-dialog \.mcp-grupos \.switch-row \{ display: flex; width: 100%; \}/, "os grupos na linha inteira, como a da execução");
   assert.deepEqual(janela.gruposDoApp(CAPS).map((g) => g.id), ["conversas", "interface", "navegador", "terminais", "estado"]);
   const enxuto = { ...CAPS, semPaginas: ["navegador"] };
   assert.deepEqual(janela.gruposDoApp(enxuto).map((g) => g.id), ["conversas", "interface", "terminais", "estado"], "sem o Navegador, sem o grupo");

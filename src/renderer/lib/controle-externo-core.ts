@@ -36,6 +36,20 @@ export function cartaoControleExterno(e: ControleExternoEstado, podeConfigurar =
   };
 }
 
+/**
+ * A oferta dentro da própria seção de Configurações: frase própria (o cartão manda ligar "em Configurações", e aqui a
+ * pessoa já está nelas). As ações e o caminho são os do cartão.
+ */
+export function ofertaDaSecao(e: ControleExternoEstado): string {
+  if (!e.logado) return "O Controle externo (MCP) é um adicional. Entre na sua conta meu-bot para assinar.";
+  const p = e.aVenda === null ? null : reais(e.aVenda.centavos);
+  return p === null
+    ? "O Controle externo (MCP) é um adicional: vale com o plano Pro ou assinado à parte; veja no Marketplace."
+    : `O Controle externo (MCP) é um adicional: vale com o plano Pro ou por ${p} por mês, à parte. O pagamento abre no navegador; assinou, os controles aparecem aqui.`;
+}
+/** O subtítulo da seção sem o adicional (no lugar de "ligado em …", que contradiria a oferta). */
+export const resumoDaOferta = (e: ControleExternoEstado): string => (e.aVenda === null ? "adicional" : `adicional · ${reais(e.aVenda.centavos)}/mês`);
+
 /** Na seção, sem o adicional: a frase de quem já estava ligado (a porta, a chave e os clientes ficam como estavam). */
 export const AVISO_DE_QUEM_ESTAVA_LIGADO = "O seu controle continua guardado, com a mesma porta e a mesma chave: assinou, o Claude Code ou o Cursor volta a funcionar sem reinstalar.";
 

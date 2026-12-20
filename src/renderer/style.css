@@ -448,7 +448,13 @@ dialog details.group textarea, dialog details.group input, dialog details.group 
 #mcp-controles > p.hint, .mcp-grupos > p.hint, .mcp-oferta > p.hint { display: block; max-width: 52ch; }
 .mcp-grupos { margin-top: var(--s-3); }
 .mcp-grupos-titulo { margin: var(--s-3) 0 0; font-weight: 600; font-size: var(--t-3); color: var(--fg); }
+/* Os interruptores dos grupos como a linha "Executar comandos e código": a linha inteira, o interruptor na direita (o
+   `.switch` inline-flex, mais abaixo neste arquivo, encolhia o rótulo à largura do texto). */
+#settings-dialog .mcp-grupos .switch-row { display: flex; width: 100%; }
 #settings-dialog .mcp-grupos .switch-label { min-width: 0; overflow-wrap: anywhere; }
+/* O aviso de reconectar vale pelo bloco dos grupos, não pelo último: respiro em cima e embaixo. */
+#settings-dialog .mcp-grupos > p.mcp-grupos-aviso { margin: var(--s-4) 0 var(--s-4); }
+.mcp-oferta > p.hint + p.hint { margin-top: var(--s-3); }
 .mcp-oferta-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
 #settings-dialog #tema-escolha { flex: 0 1 420px; min-width: min(300px, 100%); }
 /* No Duo fechado a escolha do tema desce para baixo do nome e ocupa a largura. */

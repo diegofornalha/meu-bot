@@ -8,7 +8,7 @@
 import type { ClienteMcp, ControleRemotoView, EstadoClienteMcp } from "../../shared/ipc";
 import { AVISO_RECONECTAR, GRUPOS_MCP, grupoLigado, normalizarGruposMcp, type GrupoMcp } from "../../shared/controle-externo.js";
 import { byId as $, el } from "../lib/dom.js";
-import { AVISO_DE_QUEM_ESTAVA_LIGADO, cartaoControleExterno, gruposDoApp } from "../lib/controle-externo-core.js";
+import { AVISO_DE_QUEM_ESTAVA_LIGADO, cartaoControleExterno, gruposDoApp, ofertaDaSecao, resumoDaOferta } from "../lib/controle-externo-core.js";
 import { aoMudarControleExterno, assinarControleExterno, conferirControleExterno, estadoDoControleExterno, relerControleExterno } from "./controle-externo.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { textosDoControle } from "../lib/controle-texto.js";
@@ -49,7 +49,6 @@ function pintar(v: ControleRemotoView): void {
   view = v;
   pintarClientes(v);
   pintarGrupos(v);
-  pintarAdicional();
   ligadoInput.checked = v.ligado;
   execucaoInput.checked = v.execucao;
   const comToken = v.token !== "";
@@ -59,9 +58,10 @@ function pintar(v: ControleRemotoView): void {
   if (document.activeElement !== portaInput) portaInput.value = String(v.porta);
   portaHint.textContent = v.porta === v.portaPadrao ? `padrão deste app: ${v.portaPadrao}` : `padrão deste app: ${v.portaPadrao} (em uso: ${v.porta})`;
   portaHint.className = "hint";
-  if (!v.ligado) { statusEl.textContent = comToken ? "Desligado. A chave continua guardada para quando religar." : "Desligado."; statusEl.className = "hint"; sumEl.textContent = SUM_PADRAO; }
-  else if (v.rodando) { statusEl.textContent = `Ligado em ${v.url} (servidor "${v.nome}")${v.execucao ? ", com comandos e código liberados" : ", só leitura e navegação"}.`; statusEl.className = "hint ok"; sumEl.textContent = `ligado em ${v.url}`; }
-  else { statusEl.textContent = `Ligado, mas o servidor não subiu: ${v.erro ?? "motivo desconhecido"}.`; statusEl.className = "hint bad"; sumEl.textContent = "ligado, mas sem subir"; }
+  if (!v.ligado) { statusEl.textContent = comToken ? "Desligado. A chave continua guardada para quando religar." : "Desligado."; statusEl.className = "hint"; }
+  else if (v.rodando) { statusEl.textContent = `Ligado em ${v.url} (servidor "${v.nome}")${v.execucao ? ", com comandos e código liberados" : ", só leitura e navegação"}.`; statusEl.className = "hint ok"; }
+  else { statusEl.textContent = `Ligado, mas o servidor não subiu: ${v.erro ?? "motivo desconhecido"}.`; statusEl.className = "hint bad"; }
+  pintarAdicional();
 }
 const TEXTO_ESTADO: Record<EstadoClienteMcp, string> = { ausente: "não instalado", instalado: "instalado", desatualizado: "desatualizado (outra chave ou porta)", ilegivel: "config ilegível" };
 /** Uma linha por cliente: o estado e o botão certo (Instalar, Atualizar ou nada a fazer). */
@@ -111,7 +111,7 @@ function montarGrupos(): void {
       void agir(() => window.meuBot.controleRemotoGrupos(normalizarGruposMcp(lista)), `${g.rotulo}: ${input.checked ? "ligado" : "desligado"}. ${AVISO_RECONECTAR}`);
     });
   }
-  gruposEl.append(el("p", "hint", AVISO_RECONECTAR));
+  gruposEl.append(el("p", "hint mcp-grupos-aviso", AVISO_RECONECTAR));
 }
 function pintarGrupos(v: ControleRemotoView): void {
   montarGrupos();
@@ -121,15 +121,25 @@ function pintarGrupos(v: ControleRemotoView): void {
 /* ---------- O adicional: com ele, os controles; sem ele (nem o Pro), a oferta no lugar ---------- */
 let ofertaInfo: string | null = null;
 let ofertaOcupada = false;
+/** O subtítulo da seção: o estado do servidor da pessoa, ou, sem o adicional, que é um adicional (e o preço). */
+function pintarResumo(e: ReturnType<typeof estadoDoControleExterno>): void {
+  if (e !== null && !e.liberado) { sumEl.textContent = resumoDaOferta(e); return; }
+  const v = view;
+  sumEl.textContent = v === null || !v.ligado ? SUM_PADRAO : v.rodando ? `ligado em ${v.url}` : "ligado, mas sem subir";
+}
 function pintarAdicional(): void {
   const e = estadoDoControleExterno();
   const liberado = e !== null && e.liberado;
   controlesEl.hidden = !liberado;
   ofertaEl.hidden = liberado;
+  pintarResumo(e);
   if (liberado) { ofertaInfo = null; return; }
+  // A linha de retorno de uma ação nos controles ("Terminais: ligado…") não vale mais embaixo da oferta.
+  if (avisoTimer !== null) clearTimeout(avisoTimer);
+  avisoTimer = null; avisoEl.hidden = true;
   if (e === null) { ofertaEl.replaceChildren(el("p", "hint", "Vendo a sua conta…")); return; }
   const v = cartaoControleExterno(e);
-  const partes: HTMLElement[] = [el("p", "hint", `Controle externo (MCP) é um adicional: ${v.linha}`)];
+  const partes: HTMLElement[] = [el("p", "hint", ofertaDaSecao(e))];
   if (view?.ligado === true) partes.push(el("p", "hint", AVISO_DE_QUEM_ESTAVA_LIGADO));
   const acoes = el("div", "mcp-oferta-acoes");
   for (const a of v.acoes) {
