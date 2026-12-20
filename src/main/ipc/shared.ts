@@ -40,8 +40,10 @@ import { garantirClientesGoogle } from "../google/cliente-release";
 import { dispararDadosAoDrive, enviarDadosAoDrive, estadoDadosDrive, listarCopias, pastaBackupDados, restaurarDoDrive } from "../google/dados-drive";
 import { definirSenhaBackup, limparSenhaBackup, temSenhaBackup } from "../google/senha-backup";
 import { getControleRemoto, getDadosNoDrive, setControleRemoto, setDadosNoDrive } from "../app/settings";
-import { estadoControleRemoto, portaControleRemoto, reiniciarControleRemoto, startControleRemoto, stopControleRemoto } from "../controle-remoto/controle-remoto";
-import { type ClienteMcp, PORTA_MAX, PORTA_MIN, gerarToken, isClienteMcp, isPortaMcp } from "../controle-remoto/controle-remoto-core";
+import { desligarPelaPessoa, estadoControleRemoto, portaControleRemoto, reiniciarControleRemoto, startControleRemoto } from "../controle-remoto/controle-remoto";
+import { type ClienteMcp, ERRO_SEM_ADICIONAL, PORTA_MAX, PORTA_MIN, gerarToken, isClienteMcp, isPortaMcp } from "../controle-remoto/controle-remoto-core";
+import { assinarControleExterno, conferirControleExterno, controleExternoLiberado, estadoDoControleExterno } from "../controle-remoto/controle-externo-adicional";
+import { normalizarGruposMcp } from "../../shared/controle-externo";
 import { instalarCliente, removerCliente } from "../controle-remoto/clientes-mcp";
 import { produto } from "../app/variant";
 import { agendaCriar, agendaProximos, gmailApagar, gmailLer, gmailListar, gmailRestaurar, planilhaEscrever, planilhaLer } from "../google/apis";
@@ -618,12 +620,25 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
   // porta e token novos reiniciam na hora. Cada mudança avisa as outras janelas.
   const mcpAvisar = (): ControleRemotoView => { const v = estadoControleRemoto(); broadcast("controle-remoto:changed", v); return v; };
   handleShared("controle-remoto:status", exigeCap("controleRemoto", () => estadoControleRemoto()));
+  // Ligar é do adicional Controle externo (MCP): Pro, o adicional ou super admin (a seção já mostra a oferta; aqui é a
+  // defesa). Desligar vale sempre. O Inspector e os derivados não passam por aqui (chave interna).
   handleShared("controle-remoto:ligar", exigeCap("controleRemoto", async (_event, payload: unknown) => {
     const ligado = (payload as { ligado?: unknown } | null)?.ligado === true;
-    if (ligado) { setControleRemoto({ ligado: true, ...(getControleRemoto().token === "" ? { token: gerarToken() } : {}) }); await startControleRemoto(); }
-    else { stopControleRemoto(); setControleRemoto({ ligado: false }); }
+    if (ligado) {
+      if (!controleExternoLiberado()) throw new Error(`${ERRO_SEM_ADICIONAL.charAt(0).toUpperCase()}${ERRO_SEM_ADICIONAL.slice(1)}.`);
+      setControleRemoto({ ligado: true, ...(getControleRemoto().token === "" ? { token: gerarToken() } : {}) }); await startControleRemoto();
+    } else desligarPelaPessoa();
     return mcpAvisar();
   }));
+  // Os grupos de ferramentas que o cliente da pessoa vê (null = todos): lidos a cada pedido, sem reiniciar.
+  handleShared("controle-remoto:grupos", exigeCap("controleRemoto", (_event, payload: unknown) => {
+    setControleRemoto({ grupos: normalizarGruposMcp((payload as { grupos?: unknown } | null)?.grupos) });
+    return mcpAvisar();
+  }));
+  // O adicional em si: o estado pela conta (ou a oferta), o checkout e a releitura depois da compra.
+  handleShared("controle-externo:estado", exigeCap("controleRemoto", () => estadoDoControleExterno()));
+  handleShared("controle-externo:conferir", exigeCap("controleRemoto", () => conferirControleExterno()));
+  handleShared("controle-externo:assinar", exigeCap("controleRemoto", () => assinarControleExterno()));
   // Execução (terminal_digitar, nav_js) é lida a cada pedido pelo servidor: não precisa reiniciar.
   handleShared("controle-remoto:execucao", exigeCap("controleRemoto", (_event, payload: unknown) => {
     setControleRemoto({ execucao: (payload as { ligado?: unknown } | null)?.ligado === true });

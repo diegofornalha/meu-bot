@@ -3,6 +3,7 @@ import type { Compilacao } from "./depuracao";
 import type { PlanName } from "./licenca";
 import type { NavWorkspaces } from "./navegador";
 import type { ModeloClaude } from "../modelo-claude";
+import type { GrupoMcp } from "../controle-externo";
 
 /**
  * Nome do modelo de uma conversa: um perfil do Claude ou um provedor que o backend da máquina informa (os do
@@ -133,6 +134,8 @@ export interface ControleRemotoView {
   ligado: boolean;
   /** Ferramentas que executam comando no terminal e código nas páginas liberadas (interruptor próprio, desligado por padrão). */
   execucao: boolean;
+  /** Os grupos de ferramentas que o cliente da pessoa vê (null = todos); o básico (app, uso, nota) fica sempre. */
+  grupos: GrupoMcp[] | null;
   porta: number;
   /** A porta padrão desta variante (Produto.portaMcp). */
   portaPadrao: number;

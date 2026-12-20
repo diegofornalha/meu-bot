@@ -6,7 +6,8 @@ import type { ReleasePublicada, UpdateState } from "./atualizacao";
 import type { ContaView } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
-import type { AnexoEscolhido, AnexosEstado, FilaEstado, StatuslineEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { GrupoMcp } from "../controle-externo";
+import type { AnexoEscolhido, AnexosEstado, FilaEstado, StatuslineEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -266,6 +267,14 @@ export interface MeuBotSharedApi {
   controleRemotoInstalar(cliente: ClienteMcp): Promise<ControleRemotoView>;
   /** Tira este app do Claude Code (`claude mcp remove --scope user`). */
   controleRemotoRemover(cliente: ClienteMcp): Promise<ControleRemotoView>;
+  /** Os grupos de ferramentas que o cliente da pessoa vê (null = todos). */
+  controleRemotoGrupos(grupos: GrupoMcp[] | null): Promise<ControleRemotoView>;
+  /** O adicional Controle externo (MCP): liberado (super admin, Pro ou o adicional na conta), ou a oferta. */
+  controleExternoEstado(): Promise<ControleExternoEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado do adicional. */
+  controleExternoConferir(): Promise<ControleExternoEstado>;
+  /** "Assinar" da seção e do cartão em Módulos: o checkout do adicional no navegador. */
+  controleExternoAssinar(): Promise<ModuloAssinarResultado>;
   /** Conta Google geral deste Mac (login + Gmail + Agenda + Sheets): estado, conectar/desconectar e as APIs. */
   /** `forcar`: repete a busca do client na release agora, mesmo tendo tentado há pouco. */
   googleContaStatus(forcar?: boolean): Promise<GoogleContaStatus>;

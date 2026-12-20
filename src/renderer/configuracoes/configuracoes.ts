@@ -167,6 +167,13 @@ async function saveAlertPrefs(): Promise<void> {
 }
 
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
+/** Abre as Configurações direto num assunto (o cartão do Controle externo na página Módulos), como o deep link. */
+export function abrirConfiguracoesEm(grupo: string | null): void {
+  openSettings(grupo);
+  mostrarAssunto(grupo);
+  listaNaTela(listaNaTelaAoAbrir(visiveis(), grupo));
+}
+
 export function ligarConfiguracoes(): void {
   ligarControleRemoto();
   montarNav();
@@ -176,11 +183,7 @@ export function ligarConfiguracoes(): void {
   window.meuBot.on("ui:toggle-settings", () => { if (ctx.dialog.open) ctx.dialog.close(); else openSettings(); });
   // Deep link `meu-bot://app/v1/settings?id=…`: abre (ou mantém aberto) e expande a seção; seção escondida nesta
   // janela (sem cota, sem suporte, sem licença) ou id desconhecido = só as Configurações.
-  window.meuBot.on("ui:settings", ({ grupo }) => {
-    openSettings(grupo);
-    mostrarAssunto(grupo);
-    listaNaTela(listaNaTelaAoAbrir(visiveis(), grupo));
-  });
+  window.meuBot.on("ui:settings", ({ grupo }) => abrirConfiguracoesEm(grupo));
   window.meuBot.on("chat:notice", ({ conversationId, text }) => { const tab = ctx.tabs.get(conversationId); if (tab !== undefined) { ctx.addNotice(tab, text, "warn"); ctx.offerClaudeLogin(tab, text); } });
   window.meuBot.on("chat:account", ({ host, status }) => {
     if (host !== ctx.windowHost) return;

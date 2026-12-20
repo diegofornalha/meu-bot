@@ -6,6 +6,7 @@ import type { BackendModel, NavWorkspaces, QuickEntryStatus, SettingsUpdate, Set
 import { parseAccelerator } from "./accelerator";
 import { ehModeloClaude, type ModeloClaude } from "../../shared/modelo-claude";
 import { clampZoom } from "./zoom-core";
+import { normalizarGruposMcp, type GrupoMcp } from "../../shared/controle-externo";
 import {
   defaultSettings, emptyWorkspaces, isAbaFixa, isBackendModel, isBudget, isEvery, isOnboarding, isPort, isTheme, isValidHost, normalizeNavWorkspaces, normalizeSettings,
   type SettingsFile,
@@ -56,10 +57,9 @@ export function loadSettings(): void {
     if (deAntesDoControle) file.mcpLigado = false;
     if (restaurado !== raw || semChave || deAntesDoControle) persist();
   } catch {
-    // Instalação nova (nem há settings.json): o controle externo (MCP) já nasce ligado, só em 127.0.0.1 e com token.
-    // Quem já tinha o app (arquivo existe, com ou sem a chave) segue com o que está gravado, que é desligado.
-    const novo = !fs.existsSync(settingsPath());
-    file = { ...defaultSettings(), ...(novo ? { mcpLigado: true } : {}) };
+    // Instalação nova (nem há settings.json): os padrões. O controle externo (MCP) nasce desligado desde que virou
+    // adicional (20 dez 2026); antes nascia ligado, e quem ficou ligado assim segue com o que está gravado.
+    file = defaultSettings();
   }
 }
 
@@ -116,11 +116,12 @@ export const getModulosRepo = (): string => file.modulosRepo;
 export const getAnexosEscolha = (): boolean | null => file.anexos;
 /** Adicional "Fila de mensagens": a escolha deste app na página Módulos (null = nunca escolheu). */
 export const getFilaEscolha = (): boolean | null => file.fila;
-export const getControleRemoto = (): { ligado: boolean; execucao: boolean; porta: number | null; token: string } => ({ ligado: file.mcpLigado, execucao: file.mcpExecucao, porta: file.mcpPorta, token: file.mcpToken });
-export function setControleRemoto(patch: { ligado?: boolean; execucao?: boolean; porta?: number | null; token?: string }): void {
+export const getControleRemoto = (): { ligado: boolean; execucao: boolean; porta: number | null; grupos: GrupoMcp[] | null; token: string } => ({ ligado: file.mcpLigado, execucao: file.mcpExecucao, porta: file.mcpPorta, grupos: file.mcpGrupos, token: file.mcpToken });
+export function setControleRemoto(patch: { ligado?: boolean; execucao?: boolean; porta?: number | null; grupos?: GrupoMcp[] | null; token?: string }): void {
   if (patch.ligado !== undefined) file.mcpLigado = patch.ligado;
   if (patch.execucao !== undefined) file.mcpExecucao = patch.execucao;
   if (patch.porta !== undefined) file.mcpPorta = patch.porta;
+  if (patch.grupos !== undefined) file.mcpGrupos = normalizarGruposMcp(patch.grupos);
   if (patch.token !== undefined) file.mcpToken = patch.token;
   persist();
 }

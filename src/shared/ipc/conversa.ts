@@ -97,6 +97,13 @@ export type FilaEstado = AnexosEstado;
  */
 export type StatuslineEstado = AnexosEstado & { peloPro: boolean };
 
+/**
+ * O Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), no mesmo formato: liberado, o cliente MCP
+ * da pessoa entra com a chave dela (ligar e desligar continuam em Configurações: `ligado` acompanha `liberado`).
+ * `peloPro` = liberado pelo plano Pro da conta (o teste grátis conta); `incluido` = conta de super admin.
+ */
+export type ControleExternoEstado = AnexosEstado & { peloPro: boolean };
+
 /** Mensagem do Suporte Claude guardada na conversa (fora do histórico do agente, para não mexer na retomada da sessão). */
 export interface SuporteNaConversa {
   id: string;
