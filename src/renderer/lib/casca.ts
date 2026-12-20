@@ -59,12 +59,13 @@ const COM_LINHA = new Set(["tutoriais", "acervo", "conta-google", "gmail", "comp
  * tem linha (conversa do WhatsApp, atividade do agente, coluna vazia). Páginas filhas realçam a linha de onde saíram:
  * o guia de um tutorial (`tut-…`), cada terminal (`term-…`) e a página de um módulo (`modulo-…`).
  */
-export function linhaDaPagina(pageId: string | null): string | null {
+export function linhaDaPagina(pageId: string | null, temLinha: (id: string) => boolean = () => false): string | null {
   if (pageId === null) return null;
   if (COM_LINHA.has(pageId)) return `${pageId}-line`;
   if (pageId.startsWith("tut-")) return "tutoriais-line";
   if (pageId.startsWith("term-")) return "terminal-line";
-  if (pageId.startsWith("modulo-")) return "modulos-line";
+  // A página de um módulo com "Mostrar na lateral" realça a linha dele; sem ela, a de Módulos.
+  if (pageId.startsWith("modulo-")) return temLinha(`${pageId}-line`) ? `${pageId}-line` : "modulos-line";
   return null;
 }
 

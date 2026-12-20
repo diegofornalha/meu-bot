@@ -1,0 +1,71 @@
+// "Mostrar na lateral" de cada módulo: a regra pura (src/renderer/modulos/modulos-lateral-core.ts) e onde a tela a usa.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as L from "../../dist/renderer/modulos/modulos-lateral-core.js";
+import { linhaDaPagina } from "../../dist/renderer/lib/casca.js";
+
+const fonte = (rel) => readFileSync(new URL(`../../src/${rel}`, import.meta.url), "utf8");
+
+test("lateral: o que está guardado é lido com cuidado (id válido, nome curto, sem repetir)", () => {
+  assert.deepEqual(L.lerDaLateral(null), []);
+  assert.deepEqual(L.lerDaLateral("{estragado"), []);
+  assert.deepEqual(L.lerDaLateral('{"id":"x"}'), []);
+  assert.deepEqual(L.lerDaLateral(JSON.stringify([{ id: "video-biblia", rotulo: "  Vídeo   bíblico " }, { id: "video-biblia", rotulo: "outro" }, { id: "../x", rotulo: "mau" }, { id: "crm" }])),
+    [{ id: "video-biblia", rotulo: "Vídeo bíblico" }, { id: "crm", rotulo: "crm" }]);
+  const muitos = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, rotulo: `M${i}` }));
+  assert.equal(L.lerDaLateral(JSON.stringify(muitos)).length, L.MAX_NA_LATERAL);
+  assert.equal(L.chaveDaLateral("meu-box-compartilhado"), "modulos:lateral:meu-box-compartilhado");
+  assert.equal(L.idDaLinha("video-biblia"), "modulo-video-biblia-line");
+});
+
+test("lateral: marcar, desmarcar e acertar o nome pelo manifesto", () => {
+  let l = L.marcarNaLateral([], { id: "a", rotulo: "A" }, true);
+  l = L.marcarNaLateral(l, { id: "b", rotulo: "B" }, true);
+  assert.deepEqual(l.map((x) => x.id), ["a", "b"]);
+  assert.ok(L.estaNaLateral(l, "a"));
+  l = L.marcarNaLateral(l, { id: "a", rotulo: "A" }, false);
+  assert.deepEqual(l, [{ id: "b", rotulo: "B" }]);
+  assert.deepEqual(L.renomearNaLateral(l, [{ id: "b", rotulo: "Bê" }]), [{ id: "b", rotulo: "Bê" }]);
+  assert.deepEqual(L.renomearNaLateral(l, []), l, "módulo que sumiu da máquina fica, com o nome de antes");
+});
+
+test("lateral: módulo ligado entra marcado da primeira vez; quem desmarcou não volta", () => {
+  const mods = [{ id: "video-biblia", rotulo: "Vídeo bíblico", ligado: true }, { id: "financas", rotulo: "Finanças", ligado: false }];
+  const r = L.incluirLigados([], [], mods);
+  assert.deepEqual(r.lista, [{ id: "video-biblia", rotulo: "Vídeo bíblico" }]);
+  assert.deepEqual(r.decididos, ["video-biblia"]);
+  assert.equal(r.mudou, true);
+  // Desmarcou: fica decidido e fora.
+  const sem = L.marcarNaLateral(r.lista, mods[0], false);
+  const de2 = L.incluirLigados(sem, r.decididos, mods);
+  assert.deepEqual(de2.lista, []);
+  assert.equal(de2.mudou, false);
+  // Ligou outro depois: entra.
+  const de3 = L.incluirLigados(de2.lista, de2.decididos, [...mods.slice(0, 1), { ...mods[1], ligado: true }]);
+  assert.deepEqual(de3.lista.map((x) => x.id), ["financas"]);
+  assert.deepEqual(L.lerDecididos(JSON.stringify(["a", "a", "../x", 3])), ["a"]);
+});
+
+test("lateral: a linha abre a página do módulo quando pode; senão a ficha; sumiu, a lista", () => {
+  assert.equal(L.destinoDaLinha({ pagina: { rotulo: "Estúdio" }, ligado: true }, true), "pagina");
+  assert.equal(L.destinoDaLinha({ pagina: { rotulo: "Estúdio" }, ligado: false }, true), "ficha");
+  assert.equal(L.destinoDaLinha({ pagina: { rotulo: "Estúdio" }, ligado: true }, false), "ficha");
+  assert.equal(L.destinoDaLinha({ pagina: null, ligado: true }, true), "ficha");
+  assert.equal(L.destinoDaLinha(null, true), "lista");
+});
+
+test("lateral: a página do módulo realça a linha dele, se existe; senão a de Módulos", () => {
+  assert.equal(linhaDaPagina("modulo-video-biblia", (id) => id === "modulo-video-biblia-line"), "modulo-video-biblia-line");
+  assert.equal(linhaDaPagina("modulo-video-biblia", () => false), "modulos-line");
+  assert.equal(linhaDaPagina("modulo-crm"), "modulos-line");
+});
+
+test("lateral: o checkbox fica ao lado do Testar conexão e a lateral desenha as linhas", () => {
+  const pg = fonte("renderer/modulos/modulos-page.ts");
+  assert.match(pg, /"↻ Testar conexão"[^\n]*\n\s*cab\.append\(caixaDaLateral\(m\)\);/);
+  assert.match(pg, /"Mostrar na lateral"/);
+  const r = fonte("renderer/renderer.ts");
+  assert.match(r, /aoMudarLateral: \(lista\) => pintarModulosNaLateral\(lista\)/);
+  assert.match(r, /pintarModulosNaLateral\(modulosPage\.naLateral\(\)\);/);
+});
