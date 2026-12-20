@@ -8,6 +8,8 @@ import { cartaoStatusline, statuslineAtiva } from "../lib/statusline-adicional-c
 import { statuslineAccess } from "../lib/pro.js";
 import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../conversa/statusline.js";
 import { ctx } from "../app/ctx.js";
+import { semTerminal } from "../terminal/terminal.js";
+import { SO_SUPER_ABRE_TERMINAL } from "../lib/pagina-unica.js";
 import { pintarSuporteRemoto } from "../agente/suporte-remoto.js";
 import { registrarPassos } from "./passos.js";
 import { registrarFonte } from "./fontes.js";
@@ -90,6 +92,8 @@ export function renderStatusLineSegments(container: HTMLElement): void {
 }
 /** Passo "Conferir no terminal": digita o teste do script num terminal desta máquina; a pessoa dá Enter. */
 export function renderStatusLineTest(container: HTMLElement): void {
+  // Máquina do produto, sem ser super admin: não há terminal; o passo diz por quê em vez de oferecer o botão.
+  if (semTerminal()) { container.append(el("p", "hint", SO_SUPER_ABRE_TERMINAL)); return; }
   const b = el("button", "btn btn-primary btn-small", "Testar no terminal"); b.type = "button";
   b.addEventListener("click", () => { void ctx.runInTerminal(SL_TEST_COMMAND, "bash", true); });
   container.append(b);

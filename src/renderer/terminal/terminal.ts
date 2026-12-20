@@ -5,6 +5,8 @@ import type { PageTab } from "../lib/pages-types.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { xtermTheme, shellBlockToPaste } from "../lib/terminal.js";
 import { ctx } from "../app/ctx.js";
+import { aoMudarConta, contaAtual, papelDaConta } from "../conta/conta.js";
+import { terminalTravado } from "../lib/pagina-unica.js";
 import { temTeclaDoApp } from "../lib/teclas-core.js";
 import { dica } from "../lib/teclas.js";
 
@@ -41,10 +43,29 @@ function paintTerminalCount(): void {
   $<HTMLElement>("terminal-count").textContent = n === 0 ? "" : n === 1 ? "1 aberto" : `${n} abertos`;
 }
 
+/**
+ * Máquina do produto (app com maquinaFixa): o terminal é só do super admin (shared/terminal-trava.ts). Antes de a
+ * conta chegar o papel é desconhecido e o terminal fica fechado; o main confere de novo no servidor a cada abertura.
+ */
+export const semTerminal = (): boolean => terminalTravado(ctx.caps, papelDaConta());
+/**
+ * Acompanha a conta: o CSS tira o "Rodar no terminal" dos blocos de código (body.sem-terminal), e quem saiu da conta
+ * ou entrou com uma que não é de super admin não fica com o shell da anterior aberto. Enquanto o login está no meio
+ * (entrando, erro) nada fecha.
+ */
+export function pintarTravaDoTerminal(): void {
+  const travado = semTerminal();
+  document.body.classList.toggle("sem-terminal", travado);
+  const situacao = contaAtual()?.situacao;
+  if (travado && (situacao === "fora" || situacao === "dentro")) for (const [pageId, t] of [...terminals]) { ctx.closePage(t.page); if (terminals.has(pageId)) disposeTerminal(pageId); }
+}
+
 /** Abre um terminal novo ("new"), ou foca o último vivo ("focus"; abre um se não há). Devolve a aba. */
 export async function openTerminalTab(mode: "new" | "focus" = "new"): Promise<TermTab | null> {
   // App de página única: sem terminal (Cmd+J, paleta, controle externo); nem o shell sobe.
   if (ctx.caps.paginaUnica !== null) return null;
+  // Máquina do produto, sem ser super admin: o mesmo, por todos os caminhos.
+  if (semTerminal()) return null;
   if (mode === "focus") {
     const live = [...terminals.values()].filter((t) => t.exited === null && t.id !== null).at(-1);
     if (live !== undefined) { ctx.openPage(live.page); live.term?.focus(); return live; }
@@ -217,4 +238,5 @@ export function ligarTerminal(): void {
     for (const t of terminals.values()) if (t.id === id) { t.exited = { code, detail }; paintTermHead(t); paintTerminalCount(); return; }
   });
   window.meuBot.on("term:ask", () => { void openTerminalTab("new"); });
+  aoMudarConta(pintarTravaDoTerminal);
 }

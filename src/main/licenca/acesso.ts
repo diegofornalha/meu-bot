@@ -10,6 +10,8 @@ import { temPortaoDoAddon } from "../app/variant-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
 import { caps } from "../app/variant";
+import { papelConfirmado } from "../conta/conta";
+import { SO_SUPER_ABRE_TERMINAL, terminalTravado } from "../../shared/terminal-trava";
 import { ADDON_COMPUTADOR, ADDON_CRM, ADDON_GOOGLE, ADDON_NAVEGADOR } from "../../shared/sem-paginas";
 
 export async function assertAcesso(host: string): Promise<void> {
@@ -78,6 +80,19 @@ export async function assertAddonDoApp(host: string): Promise<void> {
   if (!isValidHost(host)) throw new Error("ADDON_REQUIRED");
   // "unknown" (a máquina não respondeu) não é recusa: sem ela no ar a conversa e o terminal já não abrem.
   if (portaoDoAddonFechado(acessoAddon(await lerLicenca(host), host, c.addon))) throw new Error("ADDON_REQUIRED");
+}
+
+/**
+ * Terminal na máquina do produto (app com `maquinaFixa`): só o super admin abre (shared/terminal-trava.ts). A tela já
+ * não oferece o terminal a quem não é; aqui a recusa vale para qualquer outro caminho (`term:open`, controle externo).
+ * O papel vem do servidor na hora (papelConfirmado), não do que está guardado: sem sessão ou sem rede, não abre.
+ * Nos outros apps não faz nada, nem chama a API.
+ */
+export async function assertTerminalDoSuper(): Promise<void> {
+  if (caps().maquinaFixa === null) return;
+  const p = await papelConfirmado();
+  if (p === null) throw new Error("não consegui confirmar a sua conta agora (entre na conta e confira a internet)");
+  if (terminalTravado(caps(), p.admin)) throw new Error(SO_SUPER_ABRE_TERMINAL);
 }
 
 /**

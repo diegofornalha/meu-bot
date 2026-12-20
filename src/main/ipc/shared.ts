@@ -53,7 +53,7 @@ import { changeWindowZoom, currentZoom } from "../app/zoom";
 import { parseZoomAction } from "../app/zoom-core";
 import { caps, compilacao } from "../app/variant";
 import { whatsappArchiveToCrm, whatsappGroupArchiveToCrm } from "../crm/whatsapp-crm";
-import { ADDON_REQUIRED_MSG, assertAddonDoApp, assertCrmProprio, assertGoogle } from "../licenca/acesso";
+import { ADDON_REQUIRED_MSG, assertAddonDoApp, assertTerminalDoSuper, assertCrmProprio, assertGoogle } from "../licenca/acesso";
 import { waGroupAgente, waGroupDeleted, waGroupMenuTemplate, waMenuState, waMenuTemplate, type WaMenuCaps, type WaMenuEntry } from "../whatsapp/wa-menu";
 import { capacidadesDe } from "../whatsapp/whatsapp-capacidades";
 
@@ -483,6 +483,8 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
     if (h.host === LOCAL_HOST && !caps().terminalLocal) throw new Error(SEM_CAPACIDADE_MSG);
     // Portão do add-on (app de produto pago com máquina fixa): sem a assinatura liberada na máquina, não há terminal.
     await assertAddonDoApp(h.host).catch(() => { throw new Error(ADDON_REQUIRED_MSG); });
+    // Máquina do produto (app com maquinaFixa): o shell nela é só do super admin, conferido no servidor a cada abertura.
+    await assertTerminalDoSuper();
     const p = payload as { cols?: unknown; rows?: unknown } | null;
     const id = await openTerminal(h.win, h.host, typeof p?.cols === "number" ? p.cols : 80, typeof p?.rows === "number" ? p.rows : 24);
     if (caps().supportAdmin && isSupportAlias(h.host)) void registrar(h.host, "terminal.abrir");
