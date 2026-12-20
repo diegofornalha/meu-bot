@@ -5,7 +5,9 @@
  * sockets que o app já publica (term-api.ts, com as rotas do terminal e do app; nav-api.ts), exatamente como o
  * scripts/app-mcp.mjs faz de fora: o selo de quem mexeu, a posse das abas e o registro de depuração são os mesmos.
  * Desligado até a pessoa ligar em Configurações; o token fica gravado ao desligar (religar não obriga a reconfigurar
- * os clientes; "Gerar outro" é o que invalida).
+ * os clientes; "Gerar outro" é o que invalida). O cliente da pessoa é o adicional Controle externo (MCP): sem ele (nem
+ * o Pro), a chave dela é recusada com o aviso de onde assinar, e o que ela vê segue os grupos que escolheu. O "Permitir
+ * suporte" e a chave interna (Inspector, página própria dos derivados) usam o mesmo servidor e não passam por isso.
  */
 import { app, type BrowserWindow } from "electron";
 import http from "node:http";
@@ -18,6 +20,7 @@ import { log } from "../maquina/backend";
 import { navAberto, navAtender } from "../navegador/nav-api";
 import { termSocketPath } from "../terminal/term-api";
 import { estadoClientes } from "./clientes-mcp";
+import { controleExternoLiberado } from "./controle-externo-adicional";
 import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, ficaDepoisDoSuporte, configCursor, decidirNavegador, donoDe, entradaDoControle, erroRpc, gerarToken, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
 import { atenderNoApp } from "../terminal/term-api";
 
@@ -28,6 +31,23 @@ let erroAtual: string | null = null;
 let tokenSuporte = "";
 /** O servidor subiu só por causa do suporte (a pessoa não ligou o controle externo): desce quando o suporte desliga. */
 let soParaSuporte = false;
+/**
+ * Chave interna, só desta sessão do app (nunca gravada): o Inspector e a página própria dos derivados falam com o
+ * controle por ela, sem ligar o controle da pessoa nem depender do adicional. "" = ninguém pediu ainda.
+ */
+let tokenInterno = "";
+
+/**
+ * O Inspector e a página própria de um derivado (garantir.ts) precisam do controle de pé: sobe o servidor se não está
+ * (sem gravar "ligado" nas configurações da pessoa) e devolve a porta e a chave interna. Lança se o servidor não subiu.
+ * Depois de aberto, o servidor fica de pé até o app fechar.
+ */
+export async function abrirParaUsoInterno(): Promise<{ porta: number; token: string }> {
+  if (tokenInterno === "") tokenInterno = gerarToken();
+  if (servidor === null) await startControleRemoto();
+  if (servidor === null) throw new Error(erroAtual ?? "o controle do app não subiu");
+  return { porta: portaAtiva, token: tokenInterno };
+}
 
 /**
  * "Permitir suporte" (suporte-remoto.ts): o servidor fica de pé (sobe se a pessoa não o ligou) e aceita também o
@@ -46,7 +66,12 @@ export async function abrirParaSuporte(token: string): Promise<number> {
  */
 export function fecharParaSuporte(): void {
   tokenSuporte = "";
-  if (soParaSuporte) { soParaSuporte = false; if (!ficaDepoisDoSuporte(getControleRemoto().ligado, caps().controleRemoto)) stopControleRemoto(); }
+  if (soParaSuporte) { soParaSuporte = false; if (!ficaDepoisDoSuporte(getControleRemoto().ligado, caps().controleRemoto) && tokenInterno === "") stopControleRemoto(); }
+}
+/** A pessoa desligou em Configurações: grava e derruba o servidor, menos se o Inspector ou um derivado o usam. */
+export function desligarPelaPessoa(): void {
+  if (tokenInterno === "") stopControleRemoto();
+  setControleRemoto({ ligado: false });
 }
 
 /** Porta em uso (ou a que vai ser usada): a gravada, senão a padrão da variante. */
@@ -57,7 +82,7 @@ export function estadoControleRemoto(): ControleRemotoView {
   const porta = portaControleRemoto();
   const nome = appTitle().replace(/\s.*$/, ""); // "meu-bot-staging 0.80.0" → "meu-bot-staging"
   return {
-    ligado: c.ligado, execucao: c.execucao, porta, portaPadrao: produto().portaMcp, token: c.token, rodando: servidor !== null, erro: erroAtual, url: urlMcp(porta), nome,
+    ligado: c.ligado, execucao: c.execucao, grupos: c.grupos, porta, portaPadrao: produto().portaMcp, token: c.token, rodando: servidor !== null, erro: erroAtual, url: urlMcp(porta), nome,
     configClaudeCode: c.token === "" ? "" : configClaudeCode(nome, porta, c.token, process.platform === "win32"),
     configCursor: c.token === "" ? "" : configCursor(nome, porta, c.token),
     clientes: estadoClientes(nome, porta, c.token),
@@ -92,23 +117,27 @@ export function stopControleRemoto(): void {
   s.close();
   log("[mcp] controle externo desligado");
 }
-/** Porta ou token novos: derruba e sobe de novo (só se está ligado). */
+/** Porta ou token novos: derruba e sobe de novo (só se está ligado, ou se o Inspector ou um derivado o usam). */
 export async function reiniciarControleRemoto(): Promise<void> {
   stopControleRemoto();
   erroAtual = null;
-  if (getControleRemoto().ligado) await startControleRemoto();
+  if (getControleRemoto().ligado || tokenInterno !== "") await startControleRemoto();
 }
 
 async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   // Só estes cabeçalhos: nada de CORS. Uma página no navegador não deve conseguir falar com o servidor.
   const send = (code: number, body: unknown): void => { const s = JSON.stringify(body); res.writeHead(code, { "Content-Type": "application/json; charset=UTF-8", "Content-Length": Buffer.byteLength(s) }); res.end(s); };
   // Sem a capacidade neste app, a chave gravada da pessoa não abre nada (o servidor só está de pé pelo suporte).
+  // O portão do adicional (Pro, o adicional ou super admin, pela licença guardada da conta) é lido a cada pedido:
+  // sem ele, a chave certa recebe o aviso de onde assinar (ERRO_SEM_ADICIONAL), e nada do que está gravado muda.
   const gravado = getControleRemoto();
-  const c = { ...gravado, ligado: gravado.ligado && caps().controleRemoto };
-  const entrada = entradaDoControle(req, portaAtiva, c, tokenSuporte);
+  const c = { ...gravado, ligado: gravado.ligado && caps().controleRemoto, liberado: controleExternoLiberado() };
+  const entrada = entradaDoControle(req, portaAtiva, c, tokenSuporte, tokenInterno);
   // A sonda da máquina (o -R do suporte chegou ao app): 200 vazio, sem registro.
   if (entrada.tipo === "vivo") { send(200, { ok: true }); return; }
   const suporte = entrada.tipo === "suporte";
+  // O suporte e a chave interna veem todas as ferramentas do app; só o cliente da pessoa segue os grupos dela.
+  const todas = suporte || entrada.tipo === "interno";
   const ok = entrada.tipo === "recusa" ? { ok: false as const, status: entrada.status, erro: entrada.erro } : { ok: true as const };
   if (!ok.ok) {
     if (ok.status === 405) res.setHeader("Allow", "POST");
@@ -123,7 +152,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   try { msg = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); } catch { send(400, erroRpc(null, -32700, "JSON inválido")); return; }
   // O suporte age na interface (a pessoa confirmou isso ao ligar): as ferramentas de execução valem para ele.
   const dono = suporte ? DONO_SUPORTE : donoDe(req.headers["x-meu-bot-cliente"]);
-  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), app: { caps: caps(), execucao: suporte || c.execucao, suporte, windows: process.platform === "win32" } });
+  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), app: { caps: caps(), execucao: suporte || c.execucao, suporte, windows: process.platform === "win32", grupos: todas ? null : c.grupos } });
   if (r === null) { res.writeHead(202); res.end(); return; }
   send(200, r);
 }

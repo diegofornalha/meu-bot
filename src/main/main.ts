@@ -218,6 +218,8 @@ app.whenReady().then(() => {
   iniciarRecursos();
   // Mensagens do Suporte Claude: o app da pessoa busca as que o admin deixou na máquina (client/suporte-mensagens.ts).
   iniciarSuporteMensagens();
+  // Sobe com o que está gravado, com ou sem o adicional: sem ele, o servidor de pé é o que responde ao cliente da
+  // pessoa que o Controle externo (MCP) agora é um adicional e onde assinar (o portão é por pedido, controle-remoto.ts).
   if (controle && getControleRemoto().ligado) void startControleRemoto().catch((e: unknown) => { log(`[mcp] não subiu: ${e instanceof Error ? e.message : String(e)}`); });
   onBackOnline(() => {
     markSuspect(); void revalidate();

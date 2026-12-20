@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
+import type { GrupoMcp } from "../shared/controle-externo";
 import type { CrmPipelineExtras, BackupRestauroPedido, ClienteMcp, AdminAction, AlertPrefs, AudioSetup, BackendModel, SupportProgress, SupportShare, ConversationRef, ExportFormat, FreedomLevel, LicensePatch, MainEventChannel, MainEvents, MemoryView, ObjectiveChoice, MeuBotApi, MeuBotAdminApi, MeuBotClientApi, MeuBotSharedApi, SettingsUpdate, SettingsView, StoredConversationView, TabMenuAction, WaMarkPatch, WhatsappGroupAgent, WhatsappGroupPatch, TypingChoice, UazapiAcao, UazapiEntrada, WindowInfo, StatusLineSegments, ContaId, ZoomAction, ZoomState, WhatsappAlvo, WhatsappSugestaoPedido } from "../shared/ipc";
 
 // Preload roda em sandbox: não pode importar módulos do app, por isso a lista fica aqui.
@@ -145,6 +146,10 @@ const sharedApi: MeuBotSharedApi = {
   controleRemotoRegenerar: () => ipcRenderer.invoke("controle-remoto:regenerar", {}),
   controleRemotoInstalar: (cliente: ClienteMcp) => ipcRenderer.invoke("controle-remoto:instalar", { cliente }),
   controleRemotoRemover: (cliente: ClienteMcp) => ipcRenderer.invoke("controle-remoto:remover", { cliente }),
+  controleRemotoGrupos: (grupos: GrupoMcp[] | null) => ipcRenderer.invoke("controle-remoto:grupos", { grupos }),
+  controleExternoEstado: () => ipcRenderer.invoke("controle-externo:estado", {}),
+  controleExternoConferir: () => ipcRenderer.invoke("controle-externo:conferir", {}),
+  controleExternoAssinar: () => ipcRenderer.invoke("controle-externo:assinar", {}),
   googleContaStatus: (forcar?: boolean) => ipcRenderer.invoke("google-conta:status", { forcar }),
   googleContaConectar: () => ipcRenderer.invoke("google-conta:conectar", {}),
   googleContaDesconectar: () => ipcRenderer.invoke("google-conta:desconectar", {}),

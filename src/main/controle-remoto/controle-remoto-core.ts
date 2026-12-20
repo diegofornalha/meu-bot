@@ -13,6 +13,7 @@ import type { Capabilities } from "../../shared/ipc";
 import { paginaDoApp, temModoGratis, temWhatsapp } from "../../shared/sem-paginas";
 import { entradasLocais, lerConfig, objeto } from "../claude-code/config-core";
 import { autorizado, hostOk } from "../extensao-gmail/extensao-api-core";
+import { GRUPOS_MCP, grupoLigado, type GrupoMcp } from "../../shared/controle-externo";
 
 export const CAMINHO = "/mcp";
 /** Corpo máximo de um pedido (as chamadas são pequenas; o Rambox aceita 8 MB). */
@@ -119,8 +120,12 @@ export const FERRAMENTAS_EXECUCAO: readonly string[] = ["terminal_digitar", "nav
  * enxuto sai enxuto porque a ficha dele diz o que ele não tem.
  */
 export type CapsDoControle = Pick<Capabilities, "chat" | "navegador" | "agenteNavegador" | "telaComputador" | "inspector" | "extensao" | "modulos" | "addons" | "install" | "paginaUnica" | "semPaginas" | "soEsteMac" | "maquinaFixa" | "ponteLocal" | "teclaCmd" | "supportAdmin">;
-/** Quem pergunta e em que app: `execucao` = as ferramentas de execução valem; `suporte` = sessão do "Permitir suporte"; `windows` = o app roda no Windows. */
-export interface AppDoControle { caps: CapsDoControle; execucao: boolean; suporte: boolean; windows: boolean }
+/**
+ * Quem pergunta e em que app: `execucao` = as ferramentas de execução valem; `suporte` = sessão do "Permitir suporte";
+ * `windows` = o app roda no Windows; `grupos` = os grupos que a pessoa deixou o cliente dela ver (null ou ausente =
+ * todos: o suporte e a chave interna do Inspector e dos derivados não passam pela escolha).
+ */
+export interface AppDoControle { caps: CapsDoControle; execucao: boolean; suporte: boolean; windows: boolean; grupos?: readonly string[] | null }
 
 const umaPaginaSo = (c: CapsDoControle): boolean => c.paginaUnica !== null;
 /** O app tem o Navegador? (a mesma conta do openNavTab do renderer: app da pessoa, de mais de uma página, sem a ficha o tirar.) */
@@ -154,15 +159,37 @@ export function partesDoEstado(semPaginas: readonly string[]): { whatsapp: boole
   return { whatsapp: temWhatsapp(semPaginas), ollama: temModoGratis(semPaginas), google: paginaDoApp(semPaginas, "conta-google") };
 }
 
+/**
+ * O grupo de cada ferramenta, para a pessoa ligar e desligar (Configurações › Controle externo (MCP)). Fora daqui fica
+ * sempre: o básico (`app`, `uso`, `nota`), com que o cliente se orienta e anuncia o que vai fazer, e as que já têm regra
+ * própria (`tela_print`, só do suporte; `suporte_*`, só do admin).
+ */
+export const GRUPO_DA_FERRAMENTA: Readonly<Record<string, GrupoMcp>> = {
+  conversas_listar: "conversas", conversa_ler: "conversas", conversa_exportar: "conversas", conversa_enviar: "conversas",
+  janela_abrir: "interface", pagina_abrir: "interface", tema: "interface", print_janela: "interface", ui_ler: "interface", ui_clicar: "interface", ui_digitar: "interface", ui_tecla: "interface", ui_gravacao: "interface", comando_listar: "interface", comando_rodar: "interface", menu_ler: "interface", menu_escolher: "interface",
+  nav_abas: "navegador", nav_abrir: "navegador", nav_ler: "navegador", nav_clicar: "navegador", nav_digitar: "navegador", nav_tecla: "navegador", nav_print: "navegador", nav_recarregar: "navegador", nav_voltar: "navegador", nav_js: "navegador", nav_fechar: "navegador",
+  terminais: "terminais", terminal_abrir: "terminais", terminal_ler: "terminais", terminal_digitar: "terminais", terminal_fechar: "terminais", tela_dividir: "terminais", tela_juntar: "terminais",
+  estado: "estado", diagnostico: "estado", ponte_estado: "estado", erros_ler: "estado", log_ler: "estado", depuracao: "estado",
+};
+/** Por que o grupo desta ferramenta não vale (a pessoa o desligou), em pt-BR; null = vale (ou a ferramenta não tem grupo). */
+export function motivoDoGrupo(nome: string, grupos: readonly string[] | null | undefined): string | null {
+  const g = GRUPO_DA_FERRAMENTA[nome];
+  if (g === undefined || grupos === undefined || grupoLigado(grupos, g)) return null;
+  const rotulo = GRUPOS_MCP.find((x) => x.id === g)?.rotulo ?? g;
+  return `o grupo "${rotulo}" está desligado; a pessoa liga em Configurações › Controle externo (MCP)`;
+}
+
 const DE_TERMINAL: readonly string[] = ["terminais", "terminal_abrir", "terminal_ler", "terminal_digitar", "terminal_fechar", "tela_dividir", "tela_juntar"];
 const DE_CONVERSA: readonly string[] = ["conversa_enviar", "conversas_listar", "conversa_ler", "conversa_exportar"];
 /**
- * Por que esta ferramenta não está disponível aqui, em pt-BR (o app não a tem, ou ela só vale numa sessão de suporte);
- * null = está. É a regra única: a mesma para o `tools/list`
+ * Por que esta ferramenta não está disponível aqui, em pt-BR (o app não a tem, ela só vale numa sessão de suporte, ou a
+ * pessoa desligou o grupo dela); null = está. É a regra única: a mesma para o `tools/list`
  * (a que não está disponível não aparece) e para o `tools/call` (que responde na hora com o motivo, em vez de
  * esperar 15 s por uma aba que o app nunca vai abrir).
  */
-export function motivoDaFalta(nome: string, app: AppDoControle): string | null {
+export const motivoDaFalta = (nome: string, app: AppDoControle): string | null => motivoDoApp(nome, app) ?? motivoDoGrupo(nome, app.grupos);
+/** O que o app (a ficha, a plataforma, a sessão) não tem; o grupo fica para `motivoDoGrupo`. */
+function motivoDoApp(nome: string, app: AppDoControle): string | null {
   const c = app.caps;
   if (nome.startsWith("nav_")) {
     if (!temNavegadorNoApp(c)) return "este app não tem o Navegador";
@@ -311,18 +338,28 @@ export function pedidoDoSuporte(req: PedidoHttp, tokenSuporte: string): boolean 
  * a sonda cai no python, que só entende resposta de sucesso.
  */
 export const ROTA_SUPORTE_VIVO = "/suporte-vivo";
-export type Entrada = { tipo: "vivo" } | { tipo: "suporte" } | { tipo: "pessoa" } | { tipo: "recusa"; status: number; erro: string };
+export type Entrada = { tipo: "vivo" } | { tipo: "suporte" } | { tipo: "interno" } | { tipo: "pessoa" } | { tipo: "recusa"; status: number; erro: string };
+/**
+ * O que o cliente da pessoa recebe quando a chave dela está certa mas a conta não tem o adicional (nem o Pro): o
+ * controle externo virou adicional em 20 dez 2026. A porta, a chave e o que estava ligado ficam gravados; assinou, a
+ * mesma chave volta a valer, sem reinstalar no cliente.
+ */
+export const ERRO_SEM_ADICIONAL = "o Controle externo (MCP) agora é um adicional: vale com o plano Pro ou com o adicional Controle externo (MCP), de R$ 97 por mês. Assine no app, em Configurações › Controle externo (MCP), ou no Marketplace da sua conta meu-bot; assinou, esta mesma chave volta a valer";
 /**
  * Quem está batendo no controle do app, e se entra. Com o suporte ligado: a sonda da máquina (GET na rota de vida) e
- * o suporte com o token da sessão. Fora isso vale a entrada de sempre (`pedidoOk`), e só se a pessoa ligou o controle
- * externo: com o servidor de pé só por causa do suporte, o token dela não abre nada.
+ * o suporte com o token da sessão. A chave interna (`tokenInterno`, só em memória: o Inspector e a página própria dos
+ * derivados) entra como a da pessoa (`pedidoOk`), sem depender de ela ter ligado nem do adicional. Fora isso vale a
+ * entrada de sempre, e só se a pessoa ligou o controle externo (com o servidor de pé só pelo suporte ou pela chave
+ * interna, o token dela não abre nada) e a conta tem o adicional (`liberado`; ausente = tem).
  */
-export function entradaDoControle(req: PedidoHttp, porta: number, c: { ligado: boolean; token: string }, tokenSuporte: string): Entrada {
+export function entradaDoControle(req: PedidoHttp, porta: number, c: { ligado: boolean; token: string; liberado?: boolean }, tokenSuporte: string, tokenInterno = ""): Entrada {
   if (tokenSuporte !== "" && req.method === "GET" && (req.url ?? "/").split("?")[0] === ROTA_SUPORTE_VIVO) return { tipo: "vivo" };
   if (pedidoDoSuporte(req, tokenSuporte)) return { tipo: "suporte" };
+  if (tokenInterno !== "" && pedidoOk(req, porta, tokenInterno).ok) return { tipo: "interno" };
   if (!c.ligado) return { tipo: "recusa", status: 401, erro: "o controle externo está desligado neste app" };
   const p = pedidoOk(req, porta, c.token);
-  return p.ok ? { tipo: "pessoa" } : { tipo: "recusa", status: p.status, erro: p.erro };
+  if (!p.ok) return { tipo: "recusa", status: p.status, erro: p.erro };
+  return c.liberado === false ? { tipo: "recusa", status: 403, erro: ERRO_SEM_ADICIONAL } : { tipo: "pessoa" };
 }
 /** Depois do suporte o servidor fica de pé? Só onde subiria sozinho: a pessoa ligou o controle externo e o app o tem. */
 export const ficaDepoisDoSuporte = (ligado: boolean, temControle: boolean): boolean => ligado && temControle;

@@ -113,7 +113,8 @@ import { aceleracaoInput, atualizarOciosoInput, avancadosInput, corretorInput, l
 import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pararBusca, type AlvoWebview } from "./busca/busca.js";
 import { dica, usarTeclaCmd } from "./lib/teclas.js";
 import { ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
-import { ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
+import { abrirConfiguracoesEm, ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
+import { aoMudarControleExterno, assinarControleExterno, conferirControleExterno, estadoDoControleExterno, ligarControleExterno, mudarControleExterno } from "./configuracoes/controle-externo.js";
 import { aoMudarConta, contaAtual, ligarConta, papelDaConta } from "./conta/conta.js";
 import { ligarAvisoPlano } from "./lib/aviso-pagamento.js";
 import { paintEspaco } from "./configuracoes/espaco.js";
@@ -2476,6 +2477,8 @@ void (async () => {
   portaoAddon = ligarPortaoAddon({ caps, host: () => windowHost, license: () => license, licenseKnown: () => navLicenseAsked, conta: contaAtual, api: window.meuBot, reler: () => relerLicencaDaJanela() });
   portaoAddon.repintar();
   $<HTMLElement>("mcp-group").hidden = !caps.controleRemoto;
+  // O adicional Controle externo (MCP): a seção e o cartão em Módulos acompanham o estado dele pela conta.
+  if (caps.controleRemoto) ligarControleExterno();
   // Fora do macOS: a barra não guarda a folga dos semáforos, e os atalhos escritos na tela dizem Ctrl em vez de ⌘.
   document.body.classList.toggle("sem-semaforo", !caps.semaforoNaBarra);
   document.body.classList.toggle("botoes-na-barra", caps.botoesNaBarra);
@@ -2601,6 +2604,12 @@ void (async () => {
         estado: estadoDaStatusline, assinar: assinarStatusline, conferir: conferirStatusline, mudar: mudarStatusline,
         configurar: !caps.install ? null : () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); },
       },
+      // Adicional "Controle externo (MCP)" (bloco Adicionais), no molde da Status line: ligar e escolher o que o cliente vê
+      // ficam na seção de Configurações, que o "Escolher o que ele vê" abre.
+      controleExterno: !caps.controleRemoto ? null : {
+        estado: estadoDoControleExterno, assinar: assinarControleExterno, conferir: conferirControleExterno, mudar: mudarControleExterno,
+        configurar: () => abrirConfiguracoesEm("mcp"),
+      },
       // Cartão do CRM ("Já incluído"): o estado e a instalação são os do guia do CRM (crm-guia.ts), um caminho só.
       // "Configurar" abre o guia direto (o tutorial segue fora da lista): o do Gmail no CRM próprio, o do Streak no outro.
       crm: !caps.install || soDoProduto !== null ? null : {
@@ -2615,6 +2624,7 @@ void (async () => {
     aoMudarAnexos(() => modulosPage?.repintarLista());
     aoMudarFila(() => modulosPage?.repintarLista());
     aoMudarStatusline(() => modulosPage?.repintarLista());
+    aoMudarControleExterno(() => modulosPage?.repintarLista());
     aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.

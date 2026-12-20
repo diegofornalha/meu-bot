@@ -1,11 +1,15 @@
 /**
  * Configurações › Controle externo (MCP): a seção que liga o servidor MCP do app para um cliente deste computador (Claude
  * Code, Cursor). Tudo vale na hora (sem Salvar): ligar gera a chave na primeira vez e desligar a mantém; "Gerar
- * outra" e trocar a porta reiniciam o servidor; o interruptor de execução libera terminal_digitar e nav_js. A visão
- * vem do main (ControleRemotoView) e chega também por `controle-remoto:changed` quando outra janela mexe.
+ * outra" e trocar a porta reiniciam o servidor; o interruptor de execução libera terminal_digitar e nav_js; os grupos
+ * dizem o que o cliente vê. A visão vem do main (ControleRemotoView) e chega também por `controle-remoto:changed` quando
+ * outra janela mexe. É o adicional Controle externo (MCP): sem ele (nem o Pro), a oferta toma o lugar dos controles.
  */
 import type { ClienteMcp, ControleRemotoView, EstadoClienteMcp } from "../../shared/ipc";
-import { byId as $ } from "../lib/dom.js";
+import { AVISO_RECONECTAR, GRUPOS_MCP, grupoLigado, normalizarGruposMcp, type GrupoMcp } from "../../shared/controle-externo.js";
+import { byId as $, el } from "../lib/dom.js";
+import { AVISO_DE_QUEM_ESTAVA_LIGADO, cartaoControleExterno, gruposDoApp } from "../lib/controle-externo-core.js";
+import { aoMudarControleExterno, assinarControleExterno, conferirControleExterno, estadoDoControleExterno, relerControleExterno } from "./controle-externo.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { textosDoControle } from "../lib/controle-texto.js";
 import { paginaDoApp, temWhatsapp } from "../../shared/sem-paginas.js";
@@ -29,6 +33,9 @@ const instalarClaudeBtn = $<HTMLButtonElement>("mcp-instalar-claude");
 const removerClaudeBtn = $<HTMLButtonElement>("mcp-remover-claude");
 const cursorEstadoEl = $<HTMLElement>("mcp-cursor-estado");
 const instalarCursorBtn = $<HTMLButtonElement>("mcp-instalar-cursor");
+const ofertaEl = $<HTMLElement>("mcp-oferta");
+const controlesEl = $<HTMLElement>("mcp-controles");
+const gruposEl = $<HTMLElement>("mcp-grupos");
 const SUM_PADRAO = "o Claude Code ou o Cursor usando este app por você";
 
 let view: ControleRemotoView | null = null;
@@ -41,6 +48,8 @@ export const tokenMascarado = (token: string): string => (token === "" ? "" : `$
 function pintar(v: ControleRemotoView): void {
   view = v;
   pintarClientes(v);
+  pintarGrupos(v);
+  pintarAdicional();
   ligadoInput.checked = v.ligado;
   execucaoInput.checked = v.execucao;
   const comToken = v.token !== "";
@@ -84,6 +93,71 @@ function copiar(texto: string, oQue: string): void {
   void navigator.clipboard.writeText(texto).then(() => avisar(`${oQue} copiado. Cole no cliente e reconecte.`), () => avisar("Não consegui copiar.", false));
 }
 
+/* ---------- O que o cliente vê: um interruptor por grupo de ferramentas deste app ---------- */
+const gruposInputs = new Map<GrupoMcp, HTMLInputElement>();
+function montarGrupos(): void {
+  if (gruposInputs.size > 0) return;
+  gruposEl.append(el("p", "mcp-grupos-titulo", "O que o cliente vê"));
+  for (const g of gruposDoApp(ctx.caps)) {
+    const rotulo = el("label", "switch switch-row");
+    const input = el("input"); input.type = "checkbox"; input.dataset["grupo"] = g.id;
+    rotulo.append(input, el("span", "track"), el("span", "switch-label", g.rotulo));
+    gruposEl.append(rotulo, el("p", "hint", g.libera));
+    gruposInputs.set(g.id, input);
+    input.addEventListener("change", () => {
+      // Os grupos que este app nem mostra seguem como estavam (as ferramentas deles já não existem aqui).
+      const atuais = view?.grupos ?? null;
+      const lista = GRUPOS_MCP.map((x) => x.id).filter((id) => { const i = gruposInputs.get(id); return i === undefined ? grupoLigado(atuais, id) : i.checked; });
+      void agir(() => window.meuBot.controleRemotoGrupos(normalizarGruposMcp(lista)), `${g.rotulo}: ${input.checked ? "ligado" : "desligado"}. ${AVISO_RECONECTAR}`);
+    });
+  }
+  gruposEl.append(el("p", "hint", AVISO_RECONECTAR));
+}
+function pintarGrupos(v: ControleRemotoView): void {
+  montarGrupos();
+  for (const [id, input] of gruposInputs) input.checked = grupoLigado(v.grupos, id);
+}
+
+/* ---------- O adicional: com ele, os controles; sem ele (nem o Pro), a oferta no lugar ---------- */
+let ofertaInfo: string | null = null;
+let ofertaOcupada = false;
+function pintarAdicional(): void {
+  const e = estadoDoControleExterno();
+  const liberado = e !== null && e.liberado;
+  controlesEl.hidden = !liberado;
+  ofertaEl.hidden = liberado;
+  if (liberado) { ofertaInfo = null; return; }
+  if (e === null) { ofertaEl.replaceChildren(el("p", "hint", "Vendo a sua conta…")); return; }
+  const v = cartaoControleExterno(e);
+  const partes: HTMLElement[] = [el("p", "hint", `Controle externo (MCP) é um adicional: ${v.linha}`)];
+  if (view?.ligado === true) partes.push(el("p", "hint", AVISO_DE_QUEM_ESTAVA_LIGADO));
+  const acoes = el("div", "mcp-oferta-acoes");
+  for (const a of v.acoes) {
+    const b = el("button", `btn ${a.principal ? "btn-primary" : "btn-ghost"} btn-small`, a.rotulo); b.type = "button"; b.disabled = ofertaOcupada;
+    b.addEventListener("click", () => { void agirNaOferta(a.acao, v.caminho); });
+    acoes.append(b);
+  }
+  partes.push(acoes);
+  if (ofertaInfo !== null) partes.push(el("p", "hint", ofertaInfo));
+  ofertaEl.replaceChildren(...partes);
+}
+async function agirNaOferta(acao: string, caminho: string): Promise<void> {
+  ofertaOcupada = true; ofertaInfo = null; pintarAdicional();
+  try {
+    if (acao === "marketplace") await window.meuBot.contaAbrirConsole(caminho);
+    else if (acao === "assinar") {
+      const r = await assinarControleExterno();
+      if (r.ok) ofertaInfo = "O pagamento abriu no navegador. Depois de pagar, clique em Já assinei: conferir.";
+      else if (r.motivo === "ja-tem") { const e = await conferirControleExterno(); if (!e.liberado) ofertaInfo = "A sua conta já tem o adicional, mas ainda não chegou aqui; confira de novo daqui a pouco."; }
+      else ofertaInfo = `Não deu para abrir o pagamento: ${r.erro}.`;
+    } else if (acao === "conferir") {
+      const e = await conferirControleExterno();
+      if (!e.liberado) ofertaInfo = "A assinatura ainda não chegou à sua conta. A confirmação do pagamento pode levar alguns minutos; confira de novo daqui a pouco.";
+    }
+  } catch (err) { ofertaInfo = `Não consegui: ${ipcErrorText(err)}`; }
+  ofertaOcupada = false; pintarAdicional();
+}
+
 /** A explicação da seção fala só do que este app tem (sem o Navegador ou o WhatsApp que a ficha tirou). */
 function pintarTextos(): void {
   const c = ctx.caps;
@@ -96,6 +170,8 @@ function pintarTextos(): void {
 /** Ao abrir as Configurações: lê o estado atual (o main é a fonte da verdade). */
 export function carregarControleRemoto(): void {
   pintarTextos();
+  pintarAdicional();
+  void relerControleExterno();
   void window.meuBot.controleRemotoStatus().then(pintar).catch((err: unknown) => { statusEl.textContent = `Não consegui ler: ${ipcErrorText(err)}`; statusEl.className = "hint bad"; });
 }
 
@@ -128,4 +204,5 @@ export function ligarControleRemoto(): void {
   // Instalar no Cursor termina lá (a pessoa confirma): ao voltar para o app, relê o estado das configs.
   window.addEventListener("focus", () => { if (view !== null) carregarControleRemoto(); });
   window.meuBot.on("controle-remoto:changed", pintar);
+  aoMudarControleExterno(pintarAdicional);
 }

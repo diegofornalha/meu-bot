@@ -1,0 +1,45 @@
+/**
+ * Controle externo (MCP) como adicional (add-on `meu-bot-controle-externo`), lado do main: se o cliente da pessoa
+ * entra (lido a cada pedido pelo servidor, controle-remoto.ts), o estado que a seção de Configurações e o cartão da
+ * página Módulos leem, o "Assinar" e a releitura da conta depois da compra, no molde da Status line
+ * (agente/statusline-adicional.ts). Vale pela licença da conta guardada no app (`licencaDaConta`): sem internet, vale a
+ * última lida, e não há consulta a cada pedido.
+ */
+import type { ControleExternoEstado, ModuloAssinarResultado } from "../../shared/ipc";
+import { LOCAL_HOST } from "../maquina/localBackend";
+import { log } from "../maquina/tunnel";
+import { atualizarConta, contaView } from "../conta/conta";
+import { acessoAddonNaLicenca, proOk } from "../licenca/licenca";
+import { licencaDaConta } from "../licenca/licenca-maquina";
+import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
+import { caps } from "../app/variant";
+import { ADDON_CONTROLE_EXTERNO, origemDoControleExterno, type OrigemDoControleExterno } from "./controle-externo-adicional-core";
+
+/**
+ * A origem pela conta meu-bot: super admin, Pro ou o adicional. O meu-bot-admin conta como super admin: é a ferramenta
+ * de quem administra (suporte_mensagens e suporte_enviar só existem nele), não um produto à venda.
+ */
+function origemPelaConta(): OrigemDoControleExterno {
+  const conta = contaView().conta, lic = licencaDaConta();
+  return origemDoControleExterno(acessoAddonNaLicenca(lic, ADDON_CONTROLE_EXTERNO), lic !== null && proOk(lic.license), conta?.licenca.semPrazo === true || caps().supportAdmin);
+}
+
+/** O cliente MCP da pessoa pode entrar? O portão único do servidor (controle-remoto.ts › handle) e do "ligar". */
+export const controleExternoLiberado = (): boolean => origemPelaConta() !== null;
+
+/** A seção de Configurações e o cartão da página Módulos: liberado (e por quê), ou a oferta do catálogo. */
+export async function estadoDoControleExterno(): Promise<ControleExternoEstado> {
+  const origem = origemPelaConta(), logado = contaView().conta !== null;
+  if (origem !== null) return { liberado: true, ligado: true, incluido: origem === "super", peloPro: origem === "pro", logado, aVenda: null };
+  const o = await ofertaDoProduto(LOCAL_HOST, ADDON_CONTROLE_EXTERNO).catch(() => null);
+  return { liberado: false, ligado: false, incluido: false, peloPro: false, logado, aVenda: o?.aVenda ?? null };
+}
+
+/** "Assinar" da seção e do cartão: o checkout do adicional no navegador, o mesmo caminho do "Assinar" dos módulos. */
+export const assinarControleExterno = (): Promise<ModuloAssinarResultado> => assinarProduto(ADDON_CONTROLE_EXTERNO);
+
+/** "Já assinei: conferir" (e a espera do pagamento): relê a conta na API e diz o estado de novo. */
+export async function conferirControleExterno(): Promise<ControleExternoEstado> {
+  await atualizarConta().catch((e: unknown) => { log(`[mcp] não reli a conta: ${e instanceof Error ? e.message : String(e)}`); });
+  return estadoDoControleExterno();
+}

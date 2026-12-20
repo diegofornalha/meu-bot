@@ -14,10 +14,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import type { InspectorAbrir } from "../../shared/ipc";
-import { getControleRemoto, setControleRemoto } from "../app/settings";
-import { broadcast } from "../app/windows";
-import { estadoControleRemoto, portaControleRemoto, startControleRemoto } from "../controle-remoto/controle-remoto";
-import { gerarToken } from "../controle-remoto/controle-remoto-core";
+import { abrirParaUsoInterno } from "../controle-remoto/controle-remoto";
 import { findNode } from "../maquina/localBackend";
 import { log } from "../maquina/backend";
 import { INSPECTOR_VERSAO, PARTICAO_INSPECTOR, PRAZO_SUBIDA_MS, acharNpx, ambienteNpx, argsNpx, erroDaSubida, erroNodeAntigo, lerSaida, nodeServe, sessaoJson, urlPagina } from "./inspector-core";
@@ -47,22 +44,19 @@ function matar(child: ChildProcess): void {
   try { process.kill(-pid, "SIGTERM"); } catch { try { child.kill("SIGTERM"); } catch { /* já saiu */ } }
 }
 
-/** Liga o controle externo se ainda não está de pé; devolve o erro em pt-BR quando ele não sobe (porta ocupada…). */
-async function garantirControle(): Promise<string | null> {
-  if (!estadoControleRemoto().rodando) {
-    const c = getControleRemoto();
-    if (!c.ligado || c.token === "") setControleRemoto({ ligado: true, ...(c.token === "" ? { token: gerarToken() } : {}) });
-    await startControleRemoto();
-    broadcast("controle-remoto:changed", estadoControleRemoto());
-  }
-  const e = estadoControleRemoto();
-  return e.rodando ? null : `O controle externo (MCP) deste app não subiu: ${e.erro ?? "motivo desconhecido"}. Veja em Configurações › Controle externo (MCP).`;
+/**
+ * O controle do app de pé, pela chave interna da sessão (controle-remoto.ts › abrirParaUsoInterno): não liga o controle
+ * externo da pessoa nem depende do adicional. Devolve a porta e a chave, ou o erro em pt-BR (porta ocupada…).
+ */
+async function garantirControle(): Promise<{ porta: number; token: string } | { erro: string }> {
+  try { return await abrirParaUsoInterno(); }
+  catch (e) { return { erro: `O controle externo (MCP) deste app não subiu: ${e instanceof Error ? e.message : String(e)}. Veja em Configurações › Controle externo (MCP).` }; }
 }
 
 async function subir(): Promise<InspectorAbrir> {
-  const semControle = await garantirControle();
-  if (semControle !== null) return { ok: false, erro: semControle };
-  const portaMcp = portaControleRemoto(); const tokenMcp = getControleRemoto().token;
+  const controle = await garantirControle();
+  if ("erro" in controle) return { ok: false, erro: controle.erro };
+  const portaMcp = controle.porta; const tokenMcp = controle.token;
   // Já de pé e apontado para a porta e a chave de agora: a mesma interface serve a todas as janelas.
   if (vivo !== null && vivo.portaMcp === portaMcp && vivo.tokenMcp === tokenMcp) return { ok: true, url: urlPagina(vivo.porta, portaMcp, vivo.tokenApi), particao: PARTICAO_INSPECTOR, versao: INSPECTOR_VERSAO };
   pararInspector(); // a chave ou a porta mudaram em Configurações: sobe de novo com o arquivo de sessão novo

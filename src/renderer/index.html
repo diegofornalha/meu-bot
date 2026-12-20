@@ -581,10 +581,15 @@
       <details class="group" data-group="mcp" id="mcp-group">
         <summary>Controle externo (MCP) <span class="sum-hint" id="mcp-sum">o Claude Code ou o Cursor usando este app por você</span></summary>
         <p class="hint" id="mcp-oque">Um cliente MCP rodando neste computador (Claude Code, Cursor…) passa a ver e usar o app: abre janelas e páginas, lê os terminais e as abas do Navegador, clica, tira print e troca o tema. Só aceita conexões deste próprio computador, e cada ação aparece no app com o selo de quem a fez.</p>
+        <!-- Sem o adicional Controle externo (MCP) nem o Pro: a oferta no lugar dos controles (configuracoes/controle-remoto.ts). -->
+        <div id="mcp-oferta" class="mcp-oferta" hidden></div>
+        <div id="mcp-controles">
         <label class="switch switch-row"><input id="mcp-ligado" type="checkbox" /><span class="track"></span><span class="switch-label">Deixar um cliente MCP deste computador usar o app</span></label>
         <p id="mcp-status" class="hint">Desligado.</p>
         <label class="switch switch-row"><input id="mcp-execucao" type="checkbox" /><span class="track"></span><span class="switch-label" id="mcp-execucao-rotulo">Executar comandos e código, e agir na interface do app (digitar no terminal, JavaScript nas páginas, clicar e digitar no app, mandar mensagem ao agente)</span></label>
         <p class="hint" id="mcp-execucao-hint">Desligado, o cliente só lê, navega, clica nas páginas do Navegador e abre coisas. Ligado, ele também roda comandos no seu terminal, JavaScript nas páginas em que você já está logado, clica, digita e tecla na própria interface do app, roda os comandos da paleta e manda mensagem ao agente (desconectar o WhatsApp, sair da conta…), como você faria.</p>
+        <!-- O que o cliente vê, por grupo de ferramentas (shared/controle-externo.ts); o JS monta um interruptor por grupo deste app. -->
+        <div id="mcp-grupos" class="mcp-grupos"></div>
         <label>Chave de acesso (token Bearer)
           <div class="row">
             <input id="mcp-token" type="text" class="mono" readonly placeholder="Aparece quando você liga" />
@@ -613,6 +618,7 @@
           <span id="mcp-cursor-estado" class="hint"></span>
           <button type="button" id="mcp-instalar-cursor" class="btn btn-primary btn-small">Instalar</button>
           <button type="button" id="mcp-copiar-cursor" class="btn btn-ghost btn-small" title="Trecho do mcp.json do Cursor">Copiar mcp.json</button>
+        </div>
         </div>
         <p id="mcp-aviso" class="hint" hidden></p>
       </details>

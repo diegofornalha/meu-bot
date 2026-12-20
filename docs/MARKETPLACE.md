@@ -69,7 +69,7 @@ entra em `ADICIONAIS` (`conta-api/src/pagamento-core.ts`) com o add-on `base`, e
 ## Quando o item vale pela licença da conta
 
 Os "Anexos na conversa" (`meu-bot-anexos`, 19 dez 2026), a "Fila de mensagens" (`meu-bot-fila`, 19 dez 2026) e a
-"Status line" (`meu-bot-statusline`, 19 dez 2026) são add-ons que o próprio app aplica: não há módulos, app derivado nem nada a gravar na máquina, e não dependem de outro
+"Status line" (`meu-bot-statusline`, 19 dez 2026) e o "Controle externo (MCP)" (`meu-bot-controle-externo`, 20 dez 2026) são add-ons que o próprio app aplica: não há módulos, app derivado nem nada a gravar na máquina, e não dependem de outro
 app. O checklist muda nisto:
 
 - **Pré-requisitos:** o nome entra em `ADDONS` (`backend-colima/licenca.js` e `src/main/app/variant-core.ts`) e em

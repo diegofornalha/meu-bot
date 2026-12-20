@@ -11,6 +11,7 @@ import { parseAccelerator } from "./accelerator";
 import { isZoomLevel } from "./zoom-core";
 import { isPortaMcp, isToken } from "../controle-remoto/controle-remoto-core";
 import { ID_DE_RECURSO_RE } from "../recursos/recursos-core";
+import { normalizarGruposMcp, type GrupoMcp } from "../../shared/controle-externo";
 
 /**
  * Modelo gravado: vale qualquer nome de provedor bem formado. Aqui não há máquina para perguntar o que ela tem; o
@@ -93,7 +94,11 @@ export interface SettingsFile {
   anexos: boolean | null;
   /** Adicional "Fila de mensagens" ligado neste app (página Módulos › Adicionais). null = nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
   fila: boolean | null;
-  /** Controle externo (MCP): servidor em 127.0.0.1 para um cliente MCP deste computador controlar o app. Instalação nova nasce ligada (settings.ts loadSettings, 10 nov 2026); arquivo existente sem a chave fica desligado. */
+  /**
+   * Controle externo (MCP): servidor em 127.0.0.1 para um cliente MCP deste computador controlar o app. Desde que virou
+   * adicional (20 dez 2026), instalação nova nasce desligada como qualquer arquivo sem a chave; quem já estava ligado
+   * segue gravado assim, e sem o adicional o servidor recusa a chave com o aviso de onde assinar.
+   */
   mcpLigado: boolean;
   /**
    * Marca de que este arquivo já é de uma versão em que o controle externo existe também no Windows. Sempre true ao
@@ -104,6 +109,8 @@ export interface SettingsFile {
   mcpExecucao: boolean;
   /** Porta do controle externo; null = a padrão da variante (Produto.portaMcp). */
   mcpPorta: number | null;
+  /** Os grupos de ferramentas que o cliente da pessoa vê (shared/controle-externo.ts); null = todos, o padrão. */
+  mcpGrupos: GrupoMcp[] | null;
   /** Bearer token do controle externo (64 hex); "" = nenhum (gerado ao ligar; fica gravado ao desligar, "Gerar outro" troca). */
   mcpToken: string;
   /** URL do repositório de módulos escolhida em Configurações; "" = a padrão do produto (modulos-fonte-core.ts). */
@@ -201,7 +208,7 @@ export const defaultSettings = (): SettingsFile => ({
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
   quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", cobrinha: false, anexos: null, fila: null,
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
-  mcpLigado: false, mcpRevisto: true, mcpExecucao: true, mcpPorta: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
+  mcpLigado: false, mcpRevisto: true, mcpExecucao: true, mcpPorta: null, mcpGrupos: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
 });
 
 /** Aceita qualquer JSON (inclusive o formato v2 com `sshHost`) e devolve um SettingsFile válido. */
@@ -265,6 +272,7 @@ export function normalizeSettings(input: unknown): SettingsFile {
     mcpRevisto: true,
     mcpExecucao: typeof p["mcpExecucao"] === "boolean" ? p["mcpExecucao"] : true,
     mcpPorta: isPortaMcp(p["mcpPorta"]) ? p["mcpPorta"] : null,
+    mcpGrupos: normalizarGruposMcp(p["mcpGrupos"]),
     mcpToken: isToken(p["mcpToken"]) ? p["mcpToken"] : "",
     modulosRepo: repoValido(p["modulosRepo"]) ? p["modulosRepo"] : "",
   };

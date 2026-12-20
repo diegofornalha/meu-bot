@@ -18,6 +18,7 @@ import { caps, produto } from "../app/variant";
 import { log, onReverseState, setReverseWanted } from "../maquina/tunnel";
 import { abrirParaSuporte, estadoControleRemoto, fecharParaSuporte, reiniciarControleRemoto } from "../controle-remoto/controle-remoto";
 import { ROTA_SUPORTE_VIVO, gerarToken } from "../controle-remoto/controle-remoto-core";
+import { controleExternoLiberado } from "../controle-remoto/controle-externo-adicional";
 import { suporteRemotoNaConta } from "../conta/conta";
 import { marcarSuporte } from "./suporte-estado";
 import { AVISO_PERMITIR_SUPORTE, SUPORTE_DESLIGADO, SUPORTE_REGISTRO_MS, SUPORTE_RENOVA_MS, SUPORTE_TENTA_MS, TITULO_PERMITIR_SUPORTE, aposRenovar, type SuporteRemotoEstado } from "../../shared/suporte-remoto";
@@ -175,8 +176,15 @@ async function provaDoControleDaPessoa(passo: (l: string) => void): Promise<void
     const estado = estadoControleRemoto();
     if (!estado.rodando) throw new Error(`controle externo da pessoa não subiu: ${estado.erro ?? "sem motivo"}`);
     const ligado = await pedir(estado.porta, estado.token);
-    if (ligado.status !== 200 || !ligado.nomes.includes("app")) throw new Error(`controle externo da pessoa, ligado: HTTP ${ligado.status}, ${ligado.nomes.length} ferramentas`);
-    passo(`controle externo da pessoa, ligado: ${ligado.nomes.length} ferramentas em 127.0.0.1:${estado.porta}`);
+    // Sem o adicional Controle externo (MCP) nem o Pro, a chave certa da pessoa recebe a recusa do adicional (403): o
+    // canal chegou ao app e respondeu, que é o que a prova quer saber.
+    if (!controleExternoLiberado()) {
+      if (ligado.status !== 403) throw new Error(`controle externo da pessoa, sem o adicional: HTTP ${ligado.status}, esperava a recusa do adicional (403)`);
+      passo(`controle externo da pessoa, sem o adicional: recusado como devia (HTTP 403) em 127.0.0.1:${estado.porta}`);
+    } else {
+      if (ligado.status !== 200 || !ligado.nomes.includes("app")) throw new Error(`controle externo da pessoa, ligado: HTTP ${ligado.status}, ${ligado.nomes.length} ferramentas`);
+      passo(`controle externo da pessoa, ligado: ${ligado.nomes.length} ferramentas em 127.0.0.1:${estado.porta}`);
+    }
     setControleRemoto({ ligado: false });
     await reiniciarControleRemoto();
     const desligado = await pedir(estado.porta, estado.token);

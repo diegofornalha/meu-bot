@@ -127,6 +127,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["A linha de uso embaixo de cada conversa", "Modelo, contexto, conta, sessão (5 h), semana (7 dias) e espaço", "Escolher o que aparece, no app e no terminal da máquina"],
     exige: "Depois do pagamento, a linha aparece embaixo da conversa, sem nada para instalar.",
   },
+  "meu-bot-controle-externo": {
+    slug: "controle-externo", tipo: "app", nome: "Controle externo (MCP)",
+    resumo: "O Claude Code ou o Cursor do seu computador usando o app por você, e você escolhe o que ele vê e faz.",
+    descricao: "Ligue o Claude Code ou o Cursor do seu computador ao app: ele passa a ler as conversas, abrir páginas, usar o Navegador e os terminais e acompanhar o estado da máquina, com cada ação aparecendo na tela com o nome dele. O controle é seu: em Configurações › Controle externo (MCP) você liga e desliga cada grupo (Conversas, Interface do app, Navegador, Terminais e tela dividida, Estado e diagnóstico) e decide se ele pode executar comandos e código. Só aceita conexões do próprio computador, com uma chave sua. É uma assinatura mensal, para quem quer só o Controle externo; o plano Pro também o libera.",
+    inclui: ["Instalar no Claude Code ou no Cursor com um clique", "Escolher o que o cliente vê, por grupo de ferramentas", "Liberar ou não comandos e código", "Cada ação aparece no app com o nome de quem fez"],
+    exige: "Depois do pagamento, é só ligar em Configurações › Controle externo (MCP), sem nada para instalar na máquina.",
+  },
   "meu-bot-google": {
     slug: "google-e-email", tipo: "app", nome: "Google e E-mail",
     resumo: "A Conta Google no app: e-mails, Agenda e planilhas, com o agente fazendo por você.",
