@@ -176,6 +176,7 @@ test("a janela: a oferta com preço e Assinar; liberado, o cartão leva a Config
   assert.match(secaoJs, /if \(e !== null && !e\.liberado\) \{ sumEl\.textContent = resumoDaOferta\(e\); return; \}/, "sem o adicional, o subtítulo não diz 'ligado em'");
   assert.match(secaoJs, /avisoTimer = null; avisoEl\.hidden = true;/, "a linha de retorno de antes some quando a oferta entra");
   assert.match(ler("src/renderer/style.css"), /#settings-dialog \.mcp-grupos \.switch-row \{ display: flex; width: 100%; \}/, "os grupos na linha inteira, como a da execução");
+  assert.match(ler("src/renderer/style.css"), /#settings-dialog #mcp-aviso\[hidden\] \{ display: none; \}/, "o hidden da linha de retorno vence o display das explicações do grupo");
   assert.deepEqual(janela.gruposDoApp(CAPS).map((g) => g.id), ["conversas", "interface", "navegador", "terminais", "estado"]);
   const enxuto = { ...CAPS, semPaginas: ["navegador"] };
   assert.deepEqual(janela.gruposDoApp(enxuto).map((g) => g.id), ["conversas", "interface", "terminais", "estado"], "sem o Navegador, sem o grupo");

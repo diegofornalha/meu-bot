@@ -455,6 +455,9 @@ dialog details.group textarea, dialog details.group input, dialog details.group 
 /* O aviso de reconectar vale pelo bloco dos grupos, não pelo último: respiro em cima e embaixo. */
 #settings-dialog .mcp-grupos > p.mcp-grupos-aviso { margin: var(--s-4) 0 var(--s-4); }
 .mcp-oferta > p.hint + p.hint { margin-top: var(--s-3); }
+/* A linha de retorno das ações da seção some com `hidden` (depois do tempo e quando a oferta entra): o `display` das
+   explicações do grupo (`details.group > p.hint`) vencia o atributo e a deixava à vista. */
+#settings-dialog #mcp-aviso[hidden] { display: none; }
 .mcp-oferta-acoes { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-2); }
 #settings-dialog #tema-escolha { flex: 0 1 420px; min-width: min(300px, 100%); }
 /* No Duo fechado a escolha do tema desce para baixo do nome e ocupa a largura. */
