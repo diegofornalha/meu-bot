@@ -9,7 +9,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { app } from "electron";
-import { type ResultadoGit, type SaidaGit, ambienteGit, cloneArgs, lerResultado } from "./modulos-fonte-core";
+import { type ResultadoGit, type SaidaGit, FRASE_SEM_ACESSO_LOCAL, ambienteGit, cloneArgs, lerResultado } from "./modulos-fonte-core";
 import { COMMIT_RE } from "./modulos-core";
 import { type ArquivoDoRepo, COPIA_MAX_ARQUIVOS, buscarCommitArgs, conferirCopia, dataArgs, headArgs, irAoCommitArgs, moduloDoRepo, pastaDoRepo } from "./modulos-importar-core";
 import { apagarPasta, trocarPasta } from "./pasta-teimosa";
@@ -46,7 +46,7 @@ export type RepoBaixado = { ok: true; dir: string; commit: string; data: string 
 const FRASE: Record<Exclude<ResultadoGit, "ok">, string> = {
   "sem-git": "este computador não tem o git, que baixa os módulos",
   "sem-rede": "este computador não alcançou o repositório (sem rede ou endereço errado)",
-  "sem-acesso": "este computador não tem acesso a esse repositório. Se ele é privado, deixe-o público no GitHub (no repositório: Settings › Danger Zone › Change visibility) e tente de novo, ou conecte o GitHub neste computador. Se já é público, confira o link.",
+  "sem-acesso": FRASE_SEM_ACESSO_LOCAL,
   erro: "o git não conseguiu baixar o repositório",
 };
 /** A falha do `garantirRepo` dita para a pessoa. */

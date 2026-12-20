@@ -81,6 +81,12 @@ const SEM_REDE_RE = /could not resolve host|couldn't resolve host|failed to conn
 const SEM_ACESSO_RE = /repository not found|authentication failed|could not read username|could not read password|terminal prompts disabled|permission denied|invalid username or (password|token)|access denied|returned error: 40[134]|could not read from remote repository|does not appear to be a git repository|host key verification failed/i;
 
 export type ResultadoGit = "ok" | "sem-git" | "sem-rede" | "sem-acesso" | "erro";
+/**
+ * Repositório que o git DESTE computador não lê (módulo importado pelo link): quase sempre é privado. Deixá-lo público
+ * resolve sempre e vem primeiro; a outra saída é o git deste computador logado no GitHub, que não é tela do app (o
+ * tutorial "Conectar contas na máquina" conecta a máquina, não este computador), então a frase diz o comando.
+ */
+export const FRASE_SEM_ACESSO_LOCAL = "este computador não tem acesso a esse repositório. Se ele é privado, deixe-o público no GitHub (no repositório: Settings › Danger Zone › Change visibility) e tente de novo; para mantê-lo privado, o git deste computador precisa estar logado no GitHub (no terminal dele: gh auth login). Se já é público, confira o link.";
 export interface SaidaGit { code: number | null; stdout: string; stderr: string; naoAchou?: boolean }
 /**
  * Lê o resultado de um `git clone`/`git pull`. A rede vem antes do acesso: sem internet o ssh também diz "could not
