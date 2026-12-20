@@ -67,6 +67,7 @@ import { errosDaJanela, lerLog } from "../app/erros-janela";
 import { suporteLigado } from "../suporte-remoto/suporte-estado";
 import { ponteParaDiagnostico } from "../ponte-local/ponte";
 import { colherDiagnostico } from "../conta/diagnostico";
+import { assertTerminalDoSuper } from "../licenca/acesso";
 import { enviarMensagem, LISTAR_COMANDOS, rodarComando } from "./ui-acoes-core";
 import { conversasDaMaquina, estadoDaMaquina, exportarConversa, lerConversa } from "../controle-remoto/estado";
 import { escolherNoMenu, menuAberto } from "../app/menu-aberto";
@@ -138,6 +139,8 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     case "/abrir": {
       // App de uma página só: o renderer nem abre o terminal; responde já, sem esperar a aba que não vem.
       if (caps().paginaUnica !== null) throw new Error("este app é de uma página só: não tem terminal");
+      // Máquina do produto: quem não é super admin não abre terminal; responde já com o motivo, sem esperar a aba que não vem.
+      await assertTerminalDoSuper();
       const w = janela(b.maquina);
       const antes = new Set(liveTerminals().map((t) => t.id));
       w.webContents.send("term:ask", { kind: "new" });
