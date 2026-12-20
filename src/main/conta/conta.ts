@@ -243,6 +243,34 @@ export async function atribuirMaquinaNaConta(id: string, email: string, apelido:
   return parseAtribuicao(r.status, r.corpo);
 }
 
+/**
+ * Recados do meu-bot (recados.ts): `GET /conta/recados` com a sessão desta conta. null = nem tentou (sem sessão, ou
+ * o admin, que manda e não recebe); senão o status e o corpo, para a parte pura ler.
+ */
+export async function pedirRecados(): Promise<{ status: number; corpo: unknown } | null> {
+  if (lerSessao() === null) return null;
+  const token = await tokenDeAcesso();
+  if (token === null) return null;
+  return api("GET", "/conta/recados", null, token);
+}
+/** A pessoa fechou o cartão (`dispensado`) ou tocou no botão (`clicado`). Falha em silêncio: o cartão some do mesmo jeito. */
+export async function marcarRecado(id: string, marca: "dispensado" | "clicado"): Promise<number | null> {
+  if (lerSessao() === null) return null;
+  const token = await tokenDeAcesso();
+  if (token === null) return null;
+  return (await api("POST", `/conta/recados/${id}/${marca}`, {}, token)).status;
+}
+/**
+ * meu-bot-admin-gestao: as chamadas de recados do admin (`/admin/recados…`). Só com conta de admin; nunca lança: sem
+ * sessão volta um status 401 com o motivo, para a parte pura (recados-core.ts) transformar no resultado da tela.
+ */
+export async function chamarRecadosDoAdmin(metodo: "GET" | "POST", rota: string, corpo: unknown = null): Promise<{ status: number; corpo: unknown }> {
+  if (lerSessao()?.conta.admin == null) return { status: 401, corpo: { erro: "entre com a conta de admin" } };
+  const token = await tokenDeAcesso();
+  if (token === null) return { status: 401, corpo: { erro: "a sessão do admin não vale mais: entre de novo" } };
+  return api(metodo, rota, corpo, token);
+}
+
 /** "Entrar": abre a página de login no navegador do sistema e fica esperando o deep link. */
 export async function entrar(): Promise<ContaView> {
   erro = null;

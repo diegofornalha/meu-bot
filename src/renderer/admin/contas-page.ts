@@ -5,11 +5,12 @@
  * cortesia ou device continua no console: "Console ↗" leva à ficha da conta. Fábrica com dependências
  * explícitas, como produtos-page.ts; as regras ficam em lib/contas-admin-view.ts.
  */
-import type { AmbienteContas, ContaAdminDevice, ContaAdminResumo, ContasJanelaApi, DiagnosticosDoDevice, PessoaDoSuporte, StagingDoAdmin, UsoCompartilhadoLido, VisaoContasAdmin } from "../../shared/ipc";
+import type { AmbienteContas, ContaAdminDevice, ContaAdminResumo, ContasJanelaApi, DiagnosticosDoDevice, PessoaDoSuporte, RecadosDoAdmin, StagingDoAdmin, UsoCompartilhadoLido, VisaoContasAdmin } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { agoText, timeAgo } from "../lib/admin-view.js";
 import { pintarUsoCompartilhado } from "./uso-compartilhado-page.js";
+import { envioParaSegmento, formularioDeRecado, listaDeRecados } from "./recados-page.js";
 import { ABAS_CONTAS, blocosDoDiagnostico, contarContas, deviceTexto, seloDiagnostico, filtrarContas, maquinasSemPessoa, pessoasDaConta, semMaquinaNoSuporte, usoDeDevices, type AbaContas } from "../lib/contas-admin-view.js";
 
 export interface ContasViewDeps {
@@ -38,20 +39,26 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   let ambiente: AmbienteContas = "estavel";
   let stg: StagingDoAdmin | null = null;
   // O que a janela mostra: a lista de contas ou quem mais pesa nas contas do Claude que os clientes dividem.
-  let modo: "contas" | "uso" = "contas";
+  let modo: "contas" | "uso" | "recados" = "contas";
+  // Recados do meu-bot: os enviados (vista Recados), o formulário aberto numa conta e o do segmento. Os formulários são
+  // guardados entre repinturas (a lista é relida a cada minuto) para o texto digitado não se perder.
+  let recadosLidos: RecadosDoAdmin | null = null;
+  let recadoDaConta: { conta: string; form: HTMLElement } | null = null;
+  let recadoDoSegmento: HTMLElement | null = null;
+  let recadoOk: string | null = null;
   let uso: UsoCompartilhadoLido | null = null;
   let diasDoUso = 7;
   const abertosNoUso = new Set<string>();
 
   function pintarVisao(): void {
     deps.visaoEl.replaceChildren();
-    for (const [id, rotulo, dica] of [["contas", "Contas", "Quem tem conta, pelo computador onde abre o app"], ["uso", "Uso do compartilhado", "Quem mais pesa nas contas do Claude que os clientes do Compartilhado dividem (só o super admin lê)"]] as const) {
+    for (const [id, rotulo, dica] of [["contas", "Contas", "Quem tem conta, pelo computador onde abre o app"], ["uso", "Uso do compartilhado", "Quem mais pesa nas contas do Claude que os clientes do Compartilhado dividem (só o super admin lê)"], ["recados", "Recados", "Avisos do meu-bot no app das pessoas: mandar para um segmento e ver os enviados"]] as const) {
       const b = el("button", `btn btn-ghost btn-small${id === modo ? " on" : ""}`, rotulo); b.type = "button"; b.title = dica;
       b.setAttribute("aria-pressed", String(id === modo));
       b.addEventListener("click", () => { if (modo === id) return; modo = id; aviso = null; void refresh(); });
       deps.visaoEl.append(b);
     }
-    deps.abasEl.hidden = modo === "uso"; deps.buscaEl.hidden = modo === "uso";
+    deps.abasEl.hidden = modo !== "contas"; deps.buscaEl.hidden = modo !== "contas";
   }
   function pintarUso(box: HTMLElement): void {
     deps.abasEl.replaceChildren();
@@ -64,6 +71,20 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
       aoAbrir: (chave) => { if (!abertosNoUso.delete(chave)) abertosNoUso.add(chave); pintar(); },
       aoAbrirConsole: (contaId) => { aviso = null; void deps.api.abrirConsole(contaId, ambiente).catch((e: unknown) => { aviso = `Não abri o console: ${ipcErrorText(e)}`; pintar(); }); },
     });
+  }
+  function pintarRecados(box: HTMLElement): void {
+    deps.abasEl.replaceChildren();
+    if (ambiente === "staging") { deps.statusEl.textContent = "Staging"; box.append(el("p", "hint", "Recados saem só pela produção: troque para Produção.")); return; }
+    deps.statusEl.textContent = lendo ? "Produção · relendo…" : "Produção";
+    if (aviso !== null) box.append(el("p", "hint bad-hint", aviso));
+    if (recadoOk !== null) box.append(el("p", "hint", recadoOk));
+    if (recadosLidos?.estado === "ok" && recadoDoSegmento === null) {
+      const segmentos = recadosLidos.segmentos;
+      recadoDoSegmento = envioParaSegmento({ api: deps.api, segmentos: () => segmentos, aoEnviado: (n) => { recadoOk = `✓ Recado enviado para ${n} conta${n === 1 ? "" : "s"}.`; recadosLidos = null; void refresh(); } });
+    }
+    if (recadoDoSegmento !== null) box.append(recadoDoSegmento);
+    box.append(el("p", "hint", "Para uma pessoa só, use \"Recado\" na linha dela, em Contas."));
+    box.append(listaDeRecados(recadosLidos, deps.api, () => { recadosLidos = null; void refresh(); }));
   }
   function pintarAmbiente(): void {
     deps.ambienteEl.replaceChildren();
@@ -179,6 +200,24 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
       void deps.api.abrirConsole(c.id, ambiente).catch((e: unknown) => { aviso = `Não abri o console: ${ipcErrorText(e)}`; pintar(); }).finally(() => { abrir.disabled = false; });
     });
     acoes.append(abrir);
+    // Recado do meu-bot para esta conta: só na produção (a sessão de staging da janela é de leitura).
+    if (ambiente === "estavel") {
+      const aberto = recadoDaConta?.conta === c.id;
+      const rec = el("button", "btn btn-ghost btn-small", aberto ? "Fechar recado" : "Recado"); rec.type = "button";
+      rec.title = "Manda um aviso que aparece no app desta pessoa (notificação e cartão), sem depender de máquina ou suporte";
+      rec.addEventListener("click", () => {
+        if (aberto) { recadoDaConta = null; pintar(); return; }
+        recadoOk = null;
+        recadoDaConta = { conta: c.id, form: formularioDeRecado({
+          alvo: () => ({ tipo: "conta", conta: c.id }), para: c.nome ?? c.email, api: deps.api,
+          aoEnviado: () => { recadoDaConta = null; recadoOk = `✓ Recado enviado para ${c.nome ?? c.email}.`; pintar(); },
+          aoCancelar: () => { recadoDaConta = null; pintar(); },
+        }) };
+        pintar();
+      });
+      acoes.append(el("br"), rec);
+      if (aberto && recadoDaConta !== null) paineis.push(recadoDaConta.form);
+    }
     tr.append(quem, el("td", "", usoDeDevices(c)), devices, maq, acoes);
     if (paineis.length === 0) return [tr];
     const sob = el("tr", "contas-diag-linha"); const td = el("td"); td.colSpan = 5; td.append(...paineis); sob.append(td);
@@ -187,6 +226,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
   function pintar(): void {
     const box = deps.container; box.replaceChildren();
     pintarAmbiente(); pintarVisao();
+    if (modo === "recados") { pintarRecados(box); return; }
     if (modo === "uso") {
       // Staging sem sessão: em vez do erro da leitura, o que falta para ler.
       if (portaoDoStaging(box)) { deps.abasEl.replaceChildren(); deps.statusEl.textContent = "Staging"; return; }
@@ -200,6 +240,7 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     pintarAbas(visao.contas, visao.pessoas);
     deps.statusEl.textContent = `${visao.ambiente === "staging" ? "Staging" : "Produção"} · ${lendo ? "relendo… · " : ""}lido ${agoText(visao.lidaEm)}${visao.contas.length >= 500 ? " · só as 500 contas mais novas" : ""}`;
     if (aviso !== null) box.append(el("p", "hint bad-hint", aviso));
+    if (recadoOk !== null) box.append(el("p", "hint", recadoOk));
     const contas = filtrarContas(visao.contas, aba, deps.buscaEl.value, visao.pessoas);
     if (contas.length === 0) { box.append(el("p", "hint", visao.contas.length === 0 ? "Ninguém entrou ainda." : "Nenhuma conta nesta aba com essa busca.")); return; }
     const t = el("table", "auditoria-tabela contas-tabela");
@@ -215,7 +256,11 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
     const mudou = (): boolean => pedido !== ambiente || pedidoModo !== modo || (pedidoModo === "uso" && pedidoDias !== diasDoUso);
     try {
       const st = pedido === "staging" ? deps.api.staging() : Promise.resolve(null);
-      if (pedidoModo === "uso") {
+      if (pedidoModo === "recados") {
+        const r = pedido === "staging" ? null : await deps.api.recados(null, pedido);
+        if (mudou()) return;
+        recadosLidos = r; stg = await st;
+      } else if (pedidoModo === "uso") {
         const [u, s] = await Promise.all([deps.api.lerUsoCompartilhado(pedidoDias, pedido), st]);
         if (mudou()) return; // trocou de ambiente, de visão ou de período no meio: a leitura que vale é a outra
         uso = u; stg = s;
@@ -225,13 +270,14 @@ export function mountContasView(deps: ContasViewDeps): { refresh: () => Promise<
         visao = v; stg = s;
       }
     }
-    catch (e) { const falha = { estado: "sem-resposta", motivo: ipcErrorText(e) } as const; if (pedidoModo === "uso") uso = falha; else visao = falha; }
+    catch (e) { const falha = { estado: "sem-resposta", motivo: ipcErrorText(e) } as const; if (pedidoModo === "uso") uso = falha; else if (pedidoModo === "recados") recadosLidos = falha; else visao = falha; }
     // Trocou durante a leitura: lê o outro agora (o clique não pôde, havia uma leitura em curso).
     finally { lendo = false; if (mudou()) void refresh(); else pintar(); }
   }
   deps.buscaEl.addEventListener("input", () => pintar());
   // O login de staging termina no navegador: o main avisa quando a sessão muda.
   deps.api.aoMudarStaging(() => { if (ambiente === "staging") void refresh(); });
-  setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, RELER_MS);
+  // Com um formulário de recado aberto a releitura espera: o foco e a seleção no campo não se perdem.
+  setInterval(() => { if (document.visibilityState === "visible" && !document.activeElement?.closest(".recado-form")) void refresh(); }, RELER_MS);
   return { refresh };
 }

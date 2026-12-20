@@ -3,7 +3,7 @@ import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./dep
 import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, ConferenciaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
 import type { AlertPrefs, BackendModel, ClienteMcp, ControleRemotoView, DonoInfo, NetState, SettingsUpdate, SettingsView, WindowInfo, ZoomAction, ZoomState } from "./app";
 import type { ReleasePublicada, UpdateState } from "./atualizacao";
-import type { ContaView } from "./conta";
+import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
@@ -91,6 +91,8 @@ export interface MainEvents {
   "contas:evento": ContaEvento;
   /** Conta meu-bot deste Mac mudou (entrou, saiu, erro no retorno do login, cópia relida). */
   "conta:changed": ContaView;
+  /** Os recados do meu-bot pendentes desta conta mudaram (chegou um, ou a pessoa dispensou). */
+  "recados:mudou": RecadoApp[];
   /** A licença desta máquina mudou por baixo (a da conta foi renovada ou tirada): a janela relê. */
   "license:changed": Record<string, never>;
   /** Terminal: bytes crus do shell (o xterm decodifica) e o fim da sessão. */
@@ -254,6 +256,12 @@ export interface MeuBotSharedApi {
   contaSair(): Promise<ContaView>;
   /** Abre o console da conta no navegador já entrado (código de uso único emitido com a sessão do app). */
   contaAbrirConsole(caminho: string): Promise<void>;
+  /** Recados do meu-bot pendentes desta conta (o cartão no topo); vazio no admin. */
+  recadosLista(): Promise<RecadoApp[]>;
+  /** Fecha o cartão: some em toda janela e não volta. */
+  recadosDispensar(id: string): Promise<RecadoApp[]>;
+  /** O botão do cartão: abre o link (https) no navegador. */
+  recadosAbrir(id: string): Promise<void>;
   /** Link público desta pessoa na máquina (tutorial 12): `info` null = desligado, máquina fora ou este Mac; `possivel` false = conta root (sem link por desenho). */
   linkPublico(): Promise<LinkPublicoStatus>;
   setSettings(update: SettingsUpdate): Promise<SettingsView>;

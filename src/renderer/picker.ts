@@ -4,6 +4,7 @@ import { hostAccent } from "./lib/host-color.js";
 import { el } from "./lib/dom.js";
 import { icone, pintarIcones, type NomeIcone } from "./lib/icones.js";
 import { montarMenuConta } from "./lib/conta-menu.js";
+import { ligarRecados } from "./lib/recado-cartao.js";
 import { resumoPlano } from "./lib/conta-resumo.js";
 import { ESTE_MAC_MAQUINA, maquinasParaAdotar, personMeta } from "./lib/admin-view.js";
 import { mountAdminPickerChrome } from "./admin/picker-chrome.js";
@@ -864,6 +865,8 @@ portaoEntrar.addEventListener("click", () => { portaoEntrar.disabled = true; voi
 portaoCancelar.addEventListener("click", () => { void window.picker.contaCancelar().then(contaMudou).catch(() => undefined); });
 portaoReabrir.addEventListener("click", () => { portaoReabrir.disabled = true; void window.picker.contaEntrar().then(contaMudou).catch(() => { portaoReabrir.disabled = false; }); });
 window.picker.on("conta:changed", (p) => contaMudou(p as ContaView));
+// Recado do meu-bot para esta conta: cartão no topo do seletor até a pessoa dispensar.
+ligarRecados($<HTMLElement>("pk-recados"), window.picker, (cb) => { window.picker.on("recados:mudou", cb); });
 void window.picker.contaGet().then(contaMudou).catch(() => undefined);
 window.picker.on("picker:install-progress", (p) => {
   const ev = p as { host: string; line: string };

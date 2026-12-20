@@ -80,3 +80,25 @@ export interface ContaView {
   /** Console da conta no navegador (perfil, plano, devices): o menu da conta leva até lá. */
   urlConsole: string;
 }
+
+/** Um recado do meu-bot para esta conta (GET /conta/recados): aparece como notificação e cartão até a pessoa dispensar. */
+export interface RecadoApp {
+  id: string;
+  texto: string;
+  /** Botão opcional; o link é sempre https. */
+  botao: { rotulo: string; url: string } | null;
+}
+
+/** Para quem o admin manda um recado: uma conta, ou um segmento (só o super admin; `versao` no app-antigo). */
+export type RecadoAlvo = { tipo: "conta"; conta: string } | { tipo: "segmento"; segmento: string; versao?: string };
+export interface RecadoPedido { texto: string; botao: { rotulo: string; url: string } | null; alvo: RecadoAlvo; dias?: number }
+export type RecadoEnvioResultado = { ok: true; contas: number } | { ok: false; erro: string };
+/** Um recado já enviado, como a vista Recados do admin mostra. */
+export interface RecadoEnviado {
+  id: string; texto: string; botao: { rotulo: string; url: string } | null;
+  alvo: { tipo: "conta"; conta: string; email: string | null } | { tipo: "segmento"; segmento: string };
+  criadoPor: string; criadoEm: string; expiraEm: string; canceladoEm: string | null;
+  contas: number; entregues: number; dispensados: number; clicados: number;
+}
+export type RecadosDoAdmin = { estado: "ok"; segmentos: { nome: string; rotulo: string }[]; recados: RecadoEnviado[] } | { estado: "sem-resposta"; motivo: string };
+export type PreviaDoSegmento = { estado: "ok"; rotulo: string; recebem: number; noSegmento: number; recusaram: number; travadas: number } | { estado: "sem-resposta"; motivo: string };

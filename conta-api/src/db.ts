@@ -26,7 +26,7 @@ export async function upsertConta(db: D1Database, u: UsuarioFirebase, agora = ag
     const provedores = unirProvedores("[]", novos);
     await db.prepare("INSERT INTO contas (id, firebase_uid, email, email_verificado, nome, foto, criada_em, atualizada_em, provedores) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?8)")
       .bind(id, u.uid, u.email, u.emailVerificado ? 1 : 0, u.nome, u.foto, agora, provedores).run();
-    return { id, firebase_uid: u.uid, email: u.email, email_verificado: u.emailVerificado ? 1 : 0, nome: u.nome, foto: u.foto, criada_em: agora, atualizada_em: agora, apagada_em: null, nome_proprio: null, sobrenome: null, provedores, dados_uso: 1 };
+    return { id, firebase_uid: u.uid, email: u.email, email_verificado: u.emailVerificado ? 1 : 0, nome: u.nome, foto: u.foto, criada_em: agora, atualizada_em: agora, apagada_em: null, nome_proprio: null, sobrenome: null, provedores, dados_uso: 1, recados_ofertas: 1 };
   }
   const provedores = unirProvedores(atual.provedores, novos);
   await db.prepare("UPDATE contas SET email = ?2, email_verificado = ?3, nome = ?4, foto = ?5, atualizada_em = ?6, provedores = ?7 WHERE id = ?1")
@@ -42,10 +42,11 @@ export async function gravarPerfilConta(db: D1Database, conta: ContaLinha, patch
     nome_proprio: patch.nomeProprio !== undefined ? patch.nomeProprio : conta.nome_proprio,
     sobrenome: patch.sobrenome !== undefined ? patch.sobrenome : conta.sobrenome,
     dados_uso: patch.dadosUso !== undefined ? (patch.dadosUso ? 1 : 0) : conta.dados_uso,
+    recados_ofertas: patch.recadosOfertas !== undefined ? (patch.recadosOfertas ? 1 : 0) : conta.recados_ofertas,
     atualizada_em: agora,
   };
-  await db.prepare("UPDATE contas SET nome_proprio = ?2, sobrenome = ?3, dados_uso = ?4, atualizada_em = ?5 WHERE id = ?1")
-    .bind(conta.id, nova.nome_proprio, nova.sobrenome, nova.dados_uso, agora).run();
+  await db.prepare("UPDATE contas SET nome_proprio = ?2, sobrenome = ?3, dados_uso = ?4, recados_ofertas = ?6, atualizada_em = ?5 WHERE id = ?1")
+    .bind(conta.id, nova.nome_proprio, nova.sobrenome, nova.dados_uso, agora, nova.recados_ofertas).run();
   if (conta.dados_uso === 1 && nova.dados_uso === 0) await limparDadosDeUso(db, conta.id);
   return nova;
 }
@@ -609,7 +610,7 @@ export async function montarContaApi(db: D1Database, conta: ContaLinha, admin: P
     try { const a: unknown = JSON.parse(d.apps); if (a !== null && typeof a === "object") apps = a as DeviceApi["apps"]; } catch { apps = {}; }
     return { id: d.id, alias: d.alias_legado, name: d.name ?? "", user: d.user ?? "", platform: d.platform ?? "", status: d.status === "pending" ? "pending" : "active", requestedAt: d.requested_at, firstSeen: d.first_seen, lastSeen: d.last_seen, apps, este: deviceAtual !== null && (d.id === deviceAtual || d.alias_legado === deviceAtual) };
   });
-  return { id: conta.id, email: conta.email, nome: nomeExibicao(conta), nomeLogin: conta.nome, foto: conta.foto, perfil: perfilDaLinha(conta), provedores: parseProvedores(conta.provedores), dadosUso: conta.dados_uso !== 0, admin, licenca, devices: ds, maquinas: maquinas.map(maquinaApi), maquinasVistas: vistas, maquinaLimite: limiteMaq.limite, maquinaExtras: limiteMaq.extras, maquinaCortesias: limiteMaq.cortesias, deviceExtras, deviceCortesias, addonsAte: prazosDosAddons([...pagos, ...addonsDeCortesia(cs)], agora), pedidos, liberacoes, assinaturas, orgs, proPelaOrg: pelaOrg && cobertura !== null ? { slug: cobertura.slug, nome: cobertura.nome, ate: cobertura.ate } : null, origemDoPro: origemDoPro({ papel: admin, licenca, pelaOrg, porCortesia, pagou, agoraMs }), cortesias: cortesiasParaAConta(cs, agoraMs), orgCriar: { limite: criar.limite, donaDe: criar.donaDe, motivo: podeCriarOrg({ licenca: comCortesia, papel: admin, donaDe: criar.donaDe, limite: criar.limite, agoraMs })?.motivo ?? null }, promo: await promoDaConta(db, conta, promo, admin, Date.now(), gravada) };
+  return { id: conta.id, email: conta.email, nome: nomeExibicao(conta), nomeLogin: conta.nome, foto: conta.foto, perfil: perfilDaLinha(conta), provedores: parseProvedores(conta.provedores), dadosUso: conta.dados_uso !== 0, recadosOfertas: conta.recados_ofertas !== 0, admin, licenca, devices: ds, maquinas: maquinas.map(maquinaApi), maquinasVistas: vistas, maquinaLimite: limiteMaq.limite, maquinaExtras: limiteMaq.extras, maquinaCortesias: limiteMaq.cortesias, deviceExtras, deviceCortesias, addonsAte: prazosDosAddons([...pagos, ...addonsDeCortesia(cs)], agora), pedidos, liberacoes, assinaturas, orgs, proPelaOrg: pelaOrg && cobertura !== null ? { slug: cobertura.slug, nome: cobertura.nome, ate: cobertura.ate } : null, origemDoPro: origemDoPro({ papel: admin, licenca, pelaOrg, porCortesia, pagou, agoraMs }), cortesias: cortesiasParaAConta(cs, agoraMs), orgCriar: { limite: criar.limite, donaDe: criar.donaDe, motivo: podeCriarOrg({ licenca: comCortesia, papel: admin, donaDe: criar.donaDe, limite: criar.limite, agoraMs })?.motivo ?? null }, promo: await promoDaConta(db, conta, promo, admin, Date.now(), gravada) };
 }
 
 // ---- Admin: a visão de todas as contas. `busca` filtra por e-mail ou nome (LIKE, escapado); até 500 contas.

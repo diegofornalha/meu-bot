@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { ContaView, HostProbe, InstallBackendResult, PickerApi, PickerAdminApi, PickerClientApi, PickerSharedApi, PickerInit, SshSyncResult, TailscaleCredentialState, TailscaleSshResult, WslEstadoView, WslPreparoResult } from "../shared/ipc";
+import type { ContaView, RecadoApp, HostProbe, InstallBackendResult, PickerApi, PickerAdminApi, PickerClientApi, PickerSharedApi, PickerInit, SshSyncResult, TailscaleCredentialState, TailscaleSshResult, WslEstadoView, WslPreparoResult } from "../shared/ipc";
 
-const EVENTS = ["picker:init", "picker:install-progress", "picker:vps-nova-progresso", "conta:changed"] as const;
+const EVENTS = ["picker:init", "picker:install-progress", "picker:vps-nova-progresso", "conta:changed", "recados:mudou"] as const;
 
 /** Os dois apps. */
 const sharedApi: PickerSharedApi = {
@@ -27,6 +27,9 @@ const sharedApi: PickerSharedApi = {
   contaSair: (): Promise<ContaView> => ipcRenderer.invoke("conta:sair", {}),
   contaAbrirConsole: (caminho: string): Promise<void> => ipcRenderer.invoke("conta:console", { caminho }),
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke("shell:open-external", { url }),
+  recadosLista: (): Promise<RecadoApp[]> => ipcRenderer.invoke("recados:lista", {}),
+  recadosDispensar: (id: string): Promise<RecadoApp[]> => ipcRenderer.invoke("recados:dispensar", { id }),
+  recadosAbrir: (id: string): Promise<void> => ipcRenderer.invoke("recados:abrir", { id }),
   on: (channel, callback) => {
     if (!(EVENTS as readonly string[]).includes(channel)) throw new Error(`Canal não permitido: ${String(channel)}`);
     const listener = (_event: Electron.IpcRendererEvent, payload: unknown): void => callback(payload);

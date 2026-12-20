@@ -19,9 +19,10 @@ export async function patchConta(auth: Autenticado, env: Env, req: Request): Pro
   const patch = validaPatchPerfil(await lerJson(req));
   if ("erro" in patch) return json({ erro: patch.erro }, 400);
   const nova = await gravarPerfilConta(env.DB, auth.conta, patch);
-  const { dadosUso, ...perfil } = patch;
+  const { dadosUso, recadosOfertas, ...perfil } = patch;
   if (Object.keys(perfil).length > 0) await auditar(env.DB, auth.conta.email, "perfil.alterado", auth.conta.id, Object.keys(perfil).join(", "));
   if (dadosUso !== undefined && (auth.conta.dados_uso !== 0) !== dadosUso) await auditar(env.DB, auth.conta.email, "dados-uso.alterado", auth.conta.id, dadosUso ? "ligado" : "desligado");
+  if (recadosOfertas !== undefined && (auth.conta.recados_ofertas !== 0) !== recadosOfertas) await auditar(env.DB, auth.conta.email, "recados-ofertas.alterado", auth.conta.id, recadosOfertas ? "ligado" : "desligado");
   const adm = await papelAdmin(env.DB, nova.email, env.ADMIN_BOOTSTRAP_EMAIL);
   return json(await montarContaApi(env.DB, nova, adm, catalogoAddons(env), auth.claims.dev, promoLigada(env)));
 }
