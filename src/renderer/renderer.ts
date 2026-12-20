@@ -40,6 +40,7 @@ import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
 import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
+import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
 import { paginaModulos } from "./modulos/modulos-crm.js";
@@ -2380,7 +2381,26 @@ function paintModulosLine(): void {
   const m = modulosAqui();
   $<HTMLButtonElement>("modulos-line").hidden = !m.visivel;
   $<HTMLElement>("modulos-count").textContent = caps.planoExigido === "free" && m.temProdutos ? "Custom" : "";
+  pintarModulosNaLateral(modulosPage.naLateral());
   modulosPage.repintarLista();
+}
+/**
+ * Os módulos com "Mostrar na lateral" (ficha do módulo, modulos-lateral-core.ts): uma linha cada, logo abaixo de
+ * Módulos, na ordem das escolhas. Só onde a página Módulos aparece; a linha abre a página do módulo ou a ficha.
+ */
+function pintarModulosNaLateral(lista: ModuloNaLateral[]): void {
+  for (const b of document.querySelectorAll(".modulo-lateral-line")) b.remove();
+  const base = $<HTMLButtonElement>("modulos-line");
+  if (base.hidden || modulosPage === null) return;
+  const pg = modulosPage;
+  let depois: HTMLElement = base;
+  for (const m of lista) {
+    const b = el("button", "wa-line acervo-line modulo-lateral-line"); b.type = "button"; b.id = idDaLinha(m.id);
+    b.title = `${m.rotulo}: abre a página do módulo (ou a ficha, se ele não tem página). Para tirar daqui, desmarque "Mostrar na lateral" na ficha.`;
+    b.append(el("span", "acervo-icon modulo-lateral-letra", (m.rotulo.trim()[0] ?? "?").toUpperCase()), el("span", "grow", m.rotulo));
+    b.addEventListener("click", () => { void pg.abrirDaLateral(m.id); });
+    depois.after(b); depois = b;
+  }
 }
 ligarNavegador();
 ligarTerminal();
@@ -2590,6 +2610,7 @@ void (async () => {
       panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide, soDoProduto,
       maquinaCompartilhada: caps.maquinaFixa !== null,
       temProdutos: () => modulosAqui().temProdutos,
+      aoMudarLateral: (lista) => pintarModulosNaLateral(lista),
       // O jogo da tela sem abas é um módulo do "Já incluído"; "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
         ligada: () => settings?.cobrinha === true,

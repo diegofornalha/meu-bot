@@ -28,6 +28,7 @@ import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/contro
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
+import { chaveDaLateral, chaveDosDecididos, destinoDaLinha, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
 export interface ModulosPageDeps {
@@ -75,6 +76,8 @@ export interface ModulosPageDeps {
   controleExterno: { estado(): ControleExternoEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<ControleExternoEstado>; mudar(ligar: boolean): Promise<void>; /** "Escolher o que ele vê": abre Configurações › Controle externo (MCP). */ configurar: () => void } | null;
   /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
   maquinaCompartilhada: boolean;
+  /** Os módulos marcados com "Mostrar na lateral" mudaram (ou os nomes deles): a lateral se repinta. */
+  aoMudarLateral?: (lista: ModuloNaLateral[]) => void;
 }
 
 type Aba = "geral" | "ferramentas" | "guia" | "passos";
@@ -84,7 +87,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; naLateral: () => ModuloNaLateral[]; abrirDaLateral: (id: string) => Promise<void> } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -131,11 +134,32 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     try { localStorage.setItem(chaveMarcas(m), JSON.stringify([...s])); } catch { /* opcional */ }
   };
 
+  /* ---------- "Mostrar na lateral" (por máquina, neste computador; modulos-lateral-core.ts) ---------- */
+  const naLateral = (): ModuloNaLateral[] => { try { return lerDaLateral(localStorage.getItem(chaveDaLateral(deps.host()))); } catch { return []; } };
+  const gravarLateral = (lista: ModuloNaLateral[]): void => {
+    try { localStorage.setItem(chaveDaLateral(deps.host()), JSON.stringify(lista)); } catch { /* opcional */ }
+    deps.aoMudarLateral?.(lista);
+  };
+  const decididos = (): string[] => { try { return lerDecididos(localStorage.getItem(chaveDosDecididos(deps.host()))); } catch { return []; } };
+  const gravarDecididos = (ids: string[]): void => { try { localStorage.setItem(chaveDosDecididos(deps.host()), JSON.stringify(ids)); } catch { /* opcional */ } };
+  /**
+   * A máquina respondeu: o nome de cada módulo marcado segue o do manifesto de agora, e o módulo que aparece ligado pela
+   * primeira vez entra na lateral (o padrão; quem desmarcou não volta).
+   */
+  const acertarNomes = (): void => {
+    if (listas === null) return;
+    const todos = listas.flatMap((l) => l.modulos);
+    const antes = naLateral();
+    const padrao = incluirLigados(renomearNaLateral(antes, todos), decididos(), todos.map((m) => ({ id: m.id, rotulo: m.rotulo, ligado: m.estado.ligado })));
+    if (padrao.mudou) gravarDecididos(padrao.decididos);
+    if (JSON.stringify(antes) !== JSON.stringify(padrao.lista)) gravarLateral(padrao.lista);
+  };
+
   /* ---------- dados ---------- */
   async function ler(): Promise<void> {
     lendo = true; erro = null; render();
     try { listas = await deps.api.modulosListar(); } catch (e) { erro = ipcErrorText(e); }
-    lendo = false; render();
+    lendo = false; acertarNomes(); render();
   }
   /** Confere o repositório de cada produto (clone na primeira vez, pull depois) e relê a máquina. */
   async function atualizar(): Promise<void> {
@@ -145,7 +169,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (!deps.temProdutos()) { listas = null; await ler(); return; }
     baixando = true; erro = null; render();
     try { listas = await deps.api.modulosAtualizarFonte(); } catch (e) { erro = ipcErrorText(e); }
-    baixando = false; render();
+    baixando = false; acertarNomes(); render();
   }
   async function acao(id: string, rodar: () => Promise<{ ok: boolean; log: string[] }>): Promise<void> {
     ocupado = id; logs.set(id, { linhas: [], ruim: false }); render();
@@ -748,6 +772,19 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     return col;
   }
 
+  /** "Mostrar na lateral": em todo módulo, ligado ou não (a linha abre a ficha até ele ter a página aberta). */
+  function caixaDaLateral(m: ModuloVista): HTMLElement {
+    const rot = el("label", "modulo-na-lateral");
+    const cx = document.createElement("input"); cx.type = "checkbox"; cx.checked = estaNaLateral(naLateral(), m.id);
+    rot.title = m.pagina !== null ? `Uma linha em Páginas, na lateral, que abre ${m.pagina.rotulo}` : "Uma linha em Páginas, na lateral, que abre este módulo";
+    cx.addEventListener("change", () => {
+      gravarDecididos([...new Set([...decididos(), m.id])]);
+      gravarLateral(marcarNaLateral(naLateral(), m, cx.checked));
+    });
+    rot.append(cx, el("span", "", "Mostrar na lateral"));
+    return rot;
+  }
+
   function ficha(m: ModuloVista, l: ModulosLista): HTMLElement {
     const f = el("div", "modulo-ficha");
     const voltar = el("button", "btn btn-ghost btn-small modulo-voltar", "← Módulos"); voltar.type = "button";
@@ -760,6 +797,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     cab.append(avatar(m), tit);
     if (m.pagina !== null) { const pg = m.pagina; const ab = btn(`Abrir ${pg.rotulo}`, "btn-primary", () => { void abrirPagina(m); }, !m.estado.ligado || l.erroMaquina !== null || !l.liberado); if (!m.estado.ligado) ab.title = "Ligue o módulo para abrir a página dele"; cab.append(ab); }
     if (m.testar !== null) cab.append(btn(ocupado === m.id ? "Testando…" : "↻ Testar conexão", "btn-ghost modulo-testar", () => { void testar(m); }, !m.estado.ligado || l.erroMaquina !== null));
+    cab.append(caixaDaLateral(m));
     f.append(voltar, cab);
     if (m.exemplos.length > 0) {
       const ex = el("div", "modulo-exemplos"); ex.append(el("span", "hint", "O que dá para pedir"));
@@ -868,12 +906,25 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (!panel.hidden && aberto === null) render();
   }
 
+  const abrirLista = (): void => {
+    if (page === null) { page = deps.definePage("modulos", "Módulos", panel, render); void atualizar(); }
+    deps.openPage(page);
+  };
+  /** A linha de um módulo na lateral: a página dele quando pode abrir; senão a ficha; sumiu da máquina, a lista. */
+  async function abrirDaLateral(id: string): Promise<void> {
+    if (listas === null) { abrirLista(); while (listas === null && (lendo || baixando)) await new Promise((r) => setTimeout(r, 150)); }
+    const l = listaDo(id); const m = l?.modulos.find((x) => x.id === id) ?? null;
+    const destino = destinoDaLinha(m === null ? null : { pagina: m.pagina, ligado: m.estado.ligado }, l !== undefined && l.liberado && l.erroMaquina === null);
+    if (destino === "pagina" && m !== null) { await abrirPagina(m); return; }
+    aberto = destino === "ficha" && m !== null ? m.id : null; aba = "geral"; guia = false;
+    abrirLista(); render();
+  }
+
   return {
     pedirPlanilha,
     repintarLista,
-    open: () => {
-      if (page === null) { page = deps.definePage("modulos", "Módulos", panel, render); void atualizar(); }
-      deps.openPage(page);
-    },
+    naLateral,
+    abrirDaLateral,
+    open: abrirLista,
   };
 }
