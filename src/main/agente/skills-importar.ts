@@ -10,7 +10,10 @@ import { isValidHost } from "../app/settings";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/backend";
 import { registrar } from "../auditoria/auditoria";
+import { caps } from "../app/variant";
 
+/** O app tem a tela de conectar o GitHub na máquina (tutorial "Conectar contas na máquina")? A ficha de um derivado pode tirá-la. */
+const conectaGithub = (): boolean => { const t = caps().tutoriais; return t === null || t.includes("contas-cli"); };
 const hostOk = (host: string): boolean => host === LOCAL_HOST || isValidHost(host);
 const lastLine = (r: { stdout: string; stderr: string }): string => (r.stderr.trim() || r.stdout.trim()).split("\n").pop() || "sem resposta da máquina";
 /** A última prévia de cada máquina e quando foi pedida: é ela que o "Instalar" instala. */
@@ -31,7 +34,7 @@ export async function skillPrevia(host: string, link: unknown): Promise<SkillPre
   previas.delete(host);
   const r = await runSsh(host, previaSh(url), 150_000);
   if (r.code === null && r.stdout.trim() === "") return { ok: false, erro: `a máquina não respondeu a tempo: ${lastLine(r)}` };
-  const res = parsePrevia(r.stdout, url);
+  const res = parsePrevia(r.stdout, url, conectaGithub());
   if (res.ok) previas.set(host, { previa: res.previa, em: Date.now() });
   return res;
 }
@@ -41,7 +44,7 @@ export async function skillInstalar(host: string, commit: unknown): Promise<Skil
   const p = previas.get(host);
   if (p === undefined || p.previa.commit !== commit || Date.now() - p.em > PREVIA_VALE_MS) throw new Error("a prévia venceu; peça a prévia de novo antes de instalar");
   const r = await runSsh(host, instalarSh(p.previa.url, p.previa.commit, p.previa.nome, new Date().toISOString()), 180_000);
-  const res = parseInstalar(r.stdout);
+  const res = parseInstalar(r.stdout, conectaGithub());
   if (!res.ok) throw new Error(res.erro === "a instalação não concluiu" ? `a instalação não concluiu: ${lastLine(r)}` : res.erro);
   previas.delete(host);
   log(`[skills] ${host}: ${p.previa.nome} importada de ${p.previa.rotulo} (${p.previa.commit.slice(0, 7)}) em ${res.destinos.map((d) => d.agente).join(", ")}`);

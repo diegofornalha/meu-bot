@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -58,4 +59,12 @@ test("produtos de módulos da máquina: o fixo do app sempre, depois os add-ons 
   assert.equal(F.appTemModulos(null, [{ modulos: false }]), false);
   assert.equal(F.appTemModulos(null, [{ modulos: true }]), true);
   assert.equal(F.appTemModulos("meu-bot-diego", []), true);
+});
+
+test("módulo importado de repositório privado: a frase manda deixá-lo público e diz como logar o git deste computador", () => {
+  // Deixar público resolve sempre e vem primeiro; a outra saída é um comando, não uma tela que o app pode não ter.
+  assert.match(F.FRASE_SEM_ACESSO_LOCAL, /não tem acesso.*deixe-o público no GitHub.*gh auth login.*confira o link/);
+  assert.doesNotMatch(F.FRASE_SEM_ACESSO_LOCAL, /conecte o GitHub/, "não manda a pessoa a uma tela de contas");
+  // É essa a frase que o garantirRepo devolve (modulos-repos.ts).
+  assert.match(readFileSync(new URL("../../src/main/modulos/modulos-repos.ts", import.meta.url), "utf8"), /"sem-acesso": FRASE_SEM_ACESSO_LOCAL,/);
 });

@@ -45,7 +45,12 @@ test("scripts: pedido inválido nem vira shell", () => {
 test("parsePrevia e parseInstalar: as falhas viram frases para a pessoa", () => {
   const u = "https://github.com/a/b.git";
   assert.match(c.parsePrevia("ERRO=sem-git\n", u).erro, /não tem o git/);
-  assert.match(c.parsePrevia("GIT_RC=128\nGIT_ERR=remote: Repository not found. fatal: repository 'x' not found\n", u).erro, /não tem acesso.*conecte o GitHub/);
+  // Repositório privado: a frase manda deixá-lo público, que resolve sempre; conectar o GitHub só onde o app tem essa tela.
+  const semAcesso = "GIT_RC=128\nGIT_ERR=remote: Repository not found. fatal: repository 'x' not found\n";
+  assert.match(c.parsePrevia(semAcesso, u).erro, /não tem acesso.*deixe-o público no GitHub.*conecte o GitHub nesta máquina.*confira o link/);
+  assert.match(c.parsePrevia(semAcesso, u, false).erro, /não tem acesso.*deixe-o público no GitHub.*confira o link/);
+  assert.doesNotMatch(c.parsePrevia(semAcesso, u, false).erro, /conecte o GitHub/, "o app sem a tela de contas não manda conectar");
+  assert.doesNotMatch(c.parseInstalar(semAcesso, false).erro, /conecte o GitHub/);
   assert.match(c.parsePrevia("GIT_RC=128\nGIT_ERR=fatal: unable to access: Could not resolve host: github.com\n", u).erro, /não alcançou/);
   assert.match(c.parsePrevia(`COMMIT=${"b".repeat(40)}\nMD=\nLINKS=0\nN=1\nBYTES=10\nFIM=1\n`, u).erro, /não tem um SKILL.md na raiz/);
   assert.match(c.parsePrevia("", u).erro, /não consegui ler/);
