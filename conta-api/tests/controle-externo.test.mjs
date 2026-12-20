@@ -37,6 +37,7 @@ test("à venda só no staging (R$ 97, produto do Modo Teste) até a compra de te
   const [producao, staging] = catalogos;
   assert.equal(producao["meu-bot-controle-externo"], undefined, "produção numa PR à parte, depois da compra de teste");
   assert.deepEqual(staging["meu-bot-controle-externo"], { produto: "prod_qXEnf4J3MK5umeEUULpQqTdY", centavos: 9700, rotulo: "Controle externo (MCP)" });
+  assert.match(toml, /^# .*prod_XrWaU3NQ50xBd3FZeX6WMfYM/m, "o id de produção fica no comentário");
 });
 
 test("na vitrine do console, o controle externo é um módulo com ícone próprio, \"Em breve\" onde não está à venda", async () => {
