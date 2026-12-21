@@ -1,6 +1,7 @@
 import { byId as $, el } from "../lib/dom.js";
 import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { claudeResponde } from "../lib/contas-claude.js";
 import type { OllamaEvento, OllamaStatus } from "../../shared/ipc";
 import { ctx } from "../app/ctx.js";
 import { linhaOllama, modoOllama, type ModoOllama } from "../lib/modo-ollama.js";
@@ -129,7 +130,7 @@ async function prepareOllama(): Promise<void> {
     if (ollamaStatus?.pronto !== true) { st.status = `✗ a instalação terminou mas o Ollama não respondeu; feche e abra a janela ${daqui()}.`; st.result = "fail"; return; }
     st.result = "ok"; st.status = `✓ Modo grátis pronto: ${ollamaStatus.modelo ?? ""}.`;
     // Sem o Claude, o modelo padrão desta máquina vira o ollama-local (quem responde nas conversas novas).
-    if (ctx.clAuth?.loggedIn !== true) { try { ctx.applySettings(await window.meuBot.setSettings({ backendModelForHost: "ollama-local" })); } catch { /* fica o padrão */ } }
+    if (claudeResponde(ctx.clAuth) !== true) { try { ctx.applySettings(await window.meuBot.setSettings({ backendModelForHost: "ollama-local" })); } catch { /* fica o padrão */ } }
   } catch (err) { st.status = `✗ ${ipcErrorText(err)}`; st.result = "fail"; }
   finally { st.preparing = false; paintOllamaGuide(); paintOllamaLine(); ctx.paintGuide(); }
 }

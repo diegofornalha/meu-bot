@@ -25,6 +25,7 @@ import { app, shell } from "electron";
 import os from "node:os";
 import type { VozId, AudioSetup, HostProbe, InstallBackendResult, MaquinaAlerta, OllamaStatus } from "../../shared/ipc";
 import { claudeLoggedIn, findClaude, findNode, LOCAL_HOST, localBackendAlive } from "./localBackend";
+import { CLAUDE_LOGIN_SH } from "../agente/claude-responde-core";
 import { isValidHost } from "../app/settings";
 import { modoGratisLocal } from "../agente/ollamaLocal";
 import { OLLAMA_STATUS_SH, envDoInstalador, lerStatusRemoto, ollamaLigarSh } from "../agente/ollamaRemoto-core";
@@ -150,7 +151,8 @@ function probeScript(port: number): string {
     // Primeira porta livre acima da do app, para o seletor instalar sem conflito.
     `F=; q=$((${port}+1)); while [ $q -le $((${port}+30)) ]; do echo "$L" | grep -q ":$q " || { F=$q; break; }; q=$((q+1)); done; echo "freeport=$F"`,
     `C=$(command -v claude 2>/dev/null); [ -z "$C" ] && [ -x "$HOME/.local/bin/claude" ] && C="$HOME/.local/bin/claude"; echo "claude=$C"`,
-    `{ grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null || grep -q '"chave"' "$HOME/.local/share/meu-bot/claude-global.json" 2>/dev/null; } && echo login=1 || echo login=0`,
+    // O Claude responde aqui: login padrão, Claude Code Global ou alguma conta adicionada pronta (claude-responde-core.ts).
+    CLAUDE_LOGIN_SH,
     // Status line nossa: o statusline.sh que grava o cache de limites lido em /v1/meu-bot/status.
     STATUSLINE_SH,
     // Guarda do WhatsApp (plugin meu-bot-guarda do OpenClaw): a cópia que o install-guarda.sh registra por --link.

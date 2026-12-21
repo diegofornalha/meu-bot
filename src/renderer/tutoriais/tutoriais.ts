@@ -1,6 +1,7 @@
 import { byId as $, el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { contaDoClaudeTravada } from "../lib/pagina-unica.js";
+import { soPelasContas } from "../lib/contas-claude.js";
 import { aoMudarConta, papelDaConta } from "../conta/conta.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import type { PageTab } from "../lib/pages-types.js";
@@ -377,7 +378,10 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
       const swap = el("button", "btn btn-ghost btn-small", "Sair e entrar com outra conta"); swap.type = "button";
       swap.addEventListener("click", () => ctx.armConfirm(swap, "Confirmar? o agente para até entrar de novo", () => { void ctx.logoutClaude(true); }));
       // Máquina do produto: a conta é de todos que usam o app, e só o super admin sai dela por aqui.
-      if (contaDoClaudeTravada(ctx.caps, papelDaConta())) row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}.`);
+      // Só com as contas adicionadas não há login da máquina para trocar: elas se mexem no tutorial 2.
+      const contas = soPelasContas(ctx.clAuth);
+      if (contas > 0) row.append(`Claude Code · ${contas === 1 ? "1 conta adicionada responde" : `${contas} contas adicionadas respondem`} por esta máquina. Elas ficam no tutorial 2, "Mais contas do Claude".`);
+      else if (contaDoClaudeTravada(ctx.caps, papelDaConta())) row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}.`);
       else row.append(`Claude Code · ${ctx.clAuth?.email ?? "logado"}. `, swap);
       manage.append(row);
       panel.append(manage);

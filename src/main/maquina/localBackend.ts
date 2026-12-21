@@ -16,6 +16,7 @@ import { semProviderDoPadraoAntigo, semProviderDoProxyAntigo, temChaveXai, temGr
 import { ehNossoOrfao, pidsDoLsof } from "./backend-local-orfao-core";
 import { produto } from "../app/variant";
 import { temOllamaNoProviders } from "../agente/ollamaLocal-core";
+import { contasProntasEm } from "../agente/claude-responde-core";
 
 export const LOCAL_HOST = "local";
 /**
@@ -65,8 +66,10 @@ export const findNode = (): string | null => {
 export const findClaude = (): string | null => findBinary("claude", [
   path.join(HOME, ".local", "bin", "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
 ]);
+/** O Claude responde neste Mac: o login padrão, ou alguma conta adicionada pronta (claude-responde-core.ts). */
 export function claudeLoggedIn(): boolean {
-  try { return fs.readFileSync(path.join(HOME, ".claude.json"), "utf8").includes("\"oauthAccount\""); } catch { return false; }
+  try { if (fs.readFileSync(path.join(HOME, ".claude.json"), "utf8").includes("\"oauthAccount\"")) return true; } catch { /* sem o login padrão: valem as contas */ }
+  return contasProntasEm(HOME) > 0;
 }
 
 const dir = (): string => path.join(app.getPath("userData"), "backend-local");

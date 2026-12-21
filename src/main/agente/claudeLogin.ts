@@ -6,12 +6,14 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import os from "node:os";
 import { shell } from "electron";
 import type { ClaudeAuthInfo, ClaudeLoginEvent } from "../../shared/ipc";
 import { log } from "../maquina/backend";
 import { findClaude, LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
 import { CONFIG_DIR_RE, LOGIN_TETO_S, comandoEncerrarLogin, comandoLogin } from "./claude-login-core";
+import { CONTAS_PRONTAS_ECHO_SH, contasProntasEm, lerAuthInfo } from "./claude-responde-core";
 
 const SSH_OPTS = [
   "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=3",
@@ -65,27 +67,24 @@ try:
     ok=re.match(r"^http://127\\.0\\.0\\.1:\\d{2,5}$",str(g.get("url"))) and re.match(r"^[A-Za-z0-9]{32,128}$",str(g.get("chave")))
     print("GLOBAL=1" if ok else "")
 except Exception: pass' 2>/dev/null`;
-/** Conta logada (e-mail do oauthAccount em ~/.claude.json) e estado do `claude auth status`. null se não deu para consultar. */
+/**
+ * Conta logada (e-mail do oauthAccount em ~/.claude.json), estado do `claude auth status` e quantas contas adicionadas
+ * estão prontas (claude-responde-core.ts). null se não deu para consultar.
+ */
 export function claudeAuthInfo(host: string): Promise<ClaudeAuthInfo | null> {
   const emailCmd = "python3 -c 'import json,os;print(json.load(open(os.path.expanduser(\"~/.claude.json\"))).get(\"oauthAccount\",{}).get(\"emailAddress\",\"\"))' 2>/dev/null";
   return new Promise((resolve) => {
     const child = host === LOCAL_HOST
       ? spawn("bash", ["-c", `${findClaude() === null ? "echo '{}'" : `'${findClaude()}' auth status 2>/dev/null`}; echo __EMAIL__; ${emailCmd}`], { stdio: ["ignore", "pipe", "pipe"] })
-      : spawn("ssh", [...SSH_OPTS, "--", host, `${REMOTE_PATH}; claude auth status 2>/dev/null; echo __EMAIL__; ${emailCmd}; echo __GLOBAL__; ${GLOBAL_CMD}`], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      : spawn("ssh", [...SSH_OPTS, "--", host, `${REMOTE_PATH}; claude auth status 2>/dev/null; echo __EMAIL__; ${emailCmd}; echo __GLOBAL__; ${GLOBAL_CMD}; echo __CONTAS__; ${CONTAS_PRONTAS_ECHO_SH}`], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), 30_000);
     child.stdout.on("data", (d: Buffer) => { out += d.toString("utf8"); });
     child.on("error", () => { clearTimeout(timer); resolve(null); });
     child.on("close", () => {
       clearTimeout(timer);
-      const [statusPart, resto] = out.split("__EMAIL__");
-      const [emailPart, globalPart] = (resto ?? "").split("__GLOBAL__");
-      let loggedIn = false;
-      try { loggedIn = (JSON.parse(statusPart ?? "") as { loggedIn?: unknown }).loggedIn === true; } catch { if (statusPart === undefined) { resolve(null); return; } }
-      const email = (emailPart ?? "").trim();
-      // Global do admin: a máquina responde pela conta do root mesmo sem login próprio. Sem e-mail: a conta é do admin.
-      if (/^GLOBAL=1\b/m.test(globalPart ?? "")) { resolve({ loggedIn: true, email: null, global: true }); return; }
-      resolve({ loggedIn, email: /^[^@\s]+@[^@\s]+$/.test(email) ? email : null });
+      // Este Mac conta as contas adicionadas direto no disco; a máquina remota as conta no próprio comando.
+      resolve(lerAuthInfo(out, host === LOCAL_HOST ? contasProntasEm(os.homedir()) : null));
     });
   });
 }

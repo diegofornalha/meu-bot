@@ -1,6 +1,6 @@
 import type { BackendModel, ClaudeAuthInfo, ContasClaudeView, ClaudeLoginEvent } from "../../shared/ipc";
 import { MODELO_PADRAO, ehPerfilClaude } from "../../shared/modelos.js";
-import { type AcaoDaConta, type CartaoDeConta, type MedidaDeUso, type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, cartoesDeConta, chaveDoCartao, lerOcultas, separarOcultas, contagemDasContas, explicacoesDoRodizio, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, eventoTexto, faltaAContaPropria, rodizioParaQuem, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaConferencia, textoDaEntrega, textoDaRetirada } from "../lib/contas-claude.js";
+import { type AcaoDaConta, type CartaoDeConta, type MedidaDeUso, type TomDoRecado, AVISO_DO_RODIZIO, LOGIN_PENDENTE_NAO_PAROU, botaoDeAdicionar, cartoesDeConta, chaveDoCartao, claudeResponde, linhaDoClaude, soPelasContas, lerOcultas, separarOcultas, contagemDasContas, explicacoesDoRodizio, avisoContaExigidaNoChat, avisoSemConta, classeDoRecado, eventoTexto, faltaAContaPropria, rodizioParaQuem, regrasDoRodizio, sairEConferir, situacaoNoRodizio, textoDaConferencia, textoDaEntrega, textoDaRetirada } from "../lib/contas-claude.js";
 import { byId as $, el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { botaoComIcone, cartaoRecolhido, faixaDeAviso, faixaDoResultado, secao, selo } from "../admin/pecas.js";
@@ -57,9 +57,12 @@ export function paintLoginControls(c: LoginControls, variant: "modal" | "guide")
 }
 function paintClaudeLogin(): void { paintLoginControls(clModal, "modal"); paintLoginControls(clGuide, "guide"); }
 
+/** A conta do login em andamento (ou do último): null = o login padrão da máquina. */
+let loginDaConta: string | null = null;
 /** Login do Claude Code na máquina; com `contaId`, numa conta isolada (CLAUDE_CONFIG_DIR dela), mesmo fluxo de link + código. */
 async function runClaudeLogin(contaId: string | null = null): Promise<void> {
   if (clState.running) return;
+  loginDaConta = contaId;
   clState.running = true; clState.result = null; clState.url = null; clState.needCode = false; clState.log = []; clState.status = "Iniciando o login na máquina…";
   paintClaudeLogin();
   try { if (contaId === null) await window.meuBot.claudeLogin(); else await window.meuBot.contasClaudeEntrar(contaId); } catch (err) { clState.status = `✗ ${ipcErrorText(err)}`; clState.result = "fail"; }
@@ -166,7 +169,8 @@ let contasClaude: ContasClaudeView | null = null;
 function paintClaudeLine(): void {
   if (clAuth === null) { clLine.hidden = true; return; }
   clLine.hidden = false;
-  clLine.className = `wa-line cl-line ${clAuth.loggedIn ? "on" : "off"}`;
+  // Ligada quando o Claude responde: o login padrão, o Global ou as contas adicionadas (claudeResponde).
+  clLine.className = `wa-line cl-line ${claudeResponde(clAuth) === true ? "on" : "off"}`;
   // Global do admin: mostra que está nele, sem "sair" (a gestão é do admin) e sem e-mail: as contas são do admin e
   // aparecem embaixo só pelo número.
   if (clAuth.global === true) {
@@ -184,12 +188,14 @@ function paintClaudeLine(): void {
     clLineBtn.hidden = true;
     return;
   }
-  // Máquina do produto (app que abre direto nela): logada, a linha só oferece "sair" ao super admin.
-  clLineBtn.hidden = clAuth.loggedIn && contaDoClaudeTravada(ctx.caps, papelDaConta());
-  clLine.title = "Conta do Claude Code nesta máquina";
-  clLineText.textContent = clAuth.loggedIn ? `Claude Code · ${clAuth.email ?? "logado"}` : "Claude Code · deslogado";
-  clLineBtn.textContent = clAuth.loggedIn ? "sair" : "entrar";
-  clLineBtn.title = clAuth.loggedIn ? "Sai da conta do Claude Code nesta máquina e abre o login para entrar com outra" : "Abre o login do Claude Code nesta máquina";
+  // Máquina do produto (app que abre direto nela): logada, a linha só oferece "sair" ao super admin. Só com as contas
+  // adicionadas (sem o login padrão) não há botão: o Claude já responde e o clique na linha abre as contas.
+  const linha = linhaDoClaude(clAuth);
+  clLineBtn.hidden = linha.botao === null || (clAuth.loggedIn && contaDoClaudeTravada(ctx.caps, papelDaConta()));
+  clLine.title = linha.dica;
+  clLineText.textContent = linha.texto;
+  clLineBtn.textContent = linha.botao ?? "";
+  clLineBtn.title = linha.botao === "sair" ? "Sai da conta do Claude Code nesta máquina e abre o login para entrar com outra" : "Abre o login do Claude Code nesta máquina";
 }
 
 /** Consulta a conta na máquina; o tutorial 1 e a lateral seguem o resultado (é aqui que o e-mail chega). */
@@ -197,8 +203,9 @@ export async function refreshClaudeLine(): Promise<void> {
   try { clAuth = await window.meuBot.claudeAuth(); } catch { clAuth = null; }
   paintClaudeLine();
   if (ctx.tutorialsReady) ctx.paintGuide();
-  // No global, a lista das contas do rodízio vem junto com as contas da máquina.
-  if (clAuth?.global === true) void refreshContasClaude();
+  // No global, a lista das contas do rodízio vem junto com as contas da máquina. Com contas adicionadas, a lista
+  // também vem já: é dela que o tutorial 2 sabe que está concluído, sem esperar alguém abri-lo.
+  if (clAuth?.global === true || (clAuth?.contas ?? 0) > 0) void refreshContasClaude();
 }
 
 // ---- Contas do Claude na máquina: lista e controles no guia do tutorial 1.
@@ -625,7 +632,7 @@ export function renderFallbackOrder(container: HTMLElement): void {
   const box = el("div", "audio-controls");
   const accounts = el("div", "sl-switches");
   const line = (ok: boolean | null, text: string): HTMLElement => el("div", `hint${ok === true ? " ok" : ok === false ? " bad" : ""}`, `${ok === true ? "✓" : ok === false ? "✗" : "•"} ${text}`);
-  accounts.append(line(ctx.clAuth?.loggedIn ?? null, `Claude Code${ctx.clAuth?.email ? `: ${ctx.clAuth.email}` : ""} → modelo agente`));
+  accounts.append(line(claudeResponde(ctx.clAuth), `Claude Code${ctx.clAuth?.email ? `: ${ctx.clAuth.email}` : ""} → modelo agente`));
   const chain = ctx.account?.providers ?? null;
   for (const p of chain ?? []) {
     if (ehPerfilClaude(p.name)) continue;
@@ -658,7 +665,7 @@ export function renderFallbackOrder(container: HTMLElement): void {
 /** Alguma conversa desta máquina já teve resposta do agente (o index só tem conversas do windowHost): tutorial 1, passo 3. */
 export const firstReplyOnHost = (): boolean => [...ctx.index.values()].some((c) => c.messages.some((m) => m.role === "assistant"));
 export function ligarContasAgente(): void {
-  registrarFonte("claude", () => ({ known: clAuth !== null, dados: { claude: { loggedIn: clAuth?.loggedIn ?? null, email: clAuth?.email ?? null, global: clAuth?.global === true, firstReply: firstReplyOnHost(), contasExtras: (contasClaudeView()?.contas ?? []).filter((c) => !c.padrao && c.global !== true && c.logada).length + (regrasDoRodizio(contasClaudeView())?.suas ?? 0), trocas: (contasClaudeView()?.eventos ?? []).length } } }));
+  registrarFonte("claude", () => ({ known: clAuth !== null, dados: { claude: { loggedIn: claudeResponde(clAuth), email: clAuth?.email ?? null, global: clAuth?.global === true, soContas: soPelasContas(clAuth) > 0, firstReply: firstReplyOnHost(), contasExtras: (contasClaudeView()?.contas ?? []).filter((c) => !c.padrao && c.global !== true && c.logada).length + (regrasDoRodizio(contasClaudeView())?.suas ?? 0), trocas: (contasClaudeView()?.eventos ?? []).length } } }));
   registrarFonte("fallback", () => ({ known: ctx.account !== null, dados: { fallback: { primary: ctx.settings?.backendModelForHost ?? null, chain: ctx.account?.providers ?? null } } }));
   registrarPassos({
     "claude-login": renderClaudeLoginPasso,
@@ -688,7 +695,10 @@ export function ligarContasAgente(): void {
           // A conta que vai para o rodízio ainda não responde: o recado na conversa é o da entrega, logo depois.
           if (tab !== null && !loginParaORodizio) ctx.addNotice(tab, "✓ Claude Code logado nesta máquina. Pode mandar a próxima mensagem.", "info");
           void window.meuBot.getAccountStatus().then((s) => { ctx.account = s; ctx.paintContext(ctx.active()); ctx.paintGuide(); });
-          clAuth = { loggedIn: true, email: clAuth?.email ?? null }; paintClaudeLine(); ctx.paintGuide(); // otimista: o ✓ do passo 1 não espera o SSH
+          // Otimista: o ✓ do passo 1 não espera o SSH. Só no login padrão: o de uma conta adicionada não muda o
+          // `loggedIn` (a releitura logo abaixo traz a contagem nova).
+          if (loginDaConta === null) clAuth = { loggedIn: true, email: clAuth?.email ?? null, ...(clAuth?.contas !== undefined ? { contas: clAuth.contas } : {}) };
+          paintClaudeLine(); ctx.paintGuide();
           void refreshClaudeLine();
           void refreshContasClaude();
           // Deu certo: o modal se fecha sozinho; o aviso fica na conversa.
@@ -700,12 +710,12 @@ export function ligarContasAgente(): void {
   });
   clClose.addEventListener("click", () => { if (clState.running) void window.meuBot.claudeLoginCancel(); clDialog.close(); });
   window.meuBot.on("ui:claude-login", () => enterClaude());
-  // Clique na linha (fora do botão) abre o tutorial da conta, como a linha do WhatsApp: o das contas (15) quando já
-  // logado e ele está na trilha; senão o 1, "Entrar no Claude Code".
+  // Clique na linha (fora do botão) abre o tutorial da conta, como a linha do WhatsApp: o das contas (2) quando o
+  // Claude já responde e ele está na trilha; senão o 1, "Entrar no Claude Code".
   clLine.addEventListener("click", () => {
     // Falta a conta própria no rodízio (Compartilhado): a linha leva direto ao aviso e ao login dela.
     if (faltaAContaPropria(regrasDoRodizio(contasClaude))) { abrirAdicionarAoRodizio(); return; }
-    const quer = clAuth?.loggedIn === true && ctx.visibleNow().some((t) => t.id === "contas-claude") ? "contas-claude" : "claude-login";
+    const quer = claudeResponde(clAuth) === true && ctx.visibleNow().some((t) => t.id === "contas-claude") ? "contas-claude" : "claude-login";
     const t = TUTORIAIS.find((x) => x.id === quer) ?? TUTORIAIS.find((x) => x.id === "claude-login");
     if (t !== undefined) ctx.openGuide(t);
   });

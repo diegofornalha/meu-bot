@@ -2,6 +2,7 @@ import { byId as $, el } from "../lib/dom.js";
 import { planMascots } from "../lib/intro-mascots.js";
 import { type OnboardState, type Feedback, ONBOARD_STEPS, initialOnboardState, FINAL_MESSAGE, SKIPPED_MESSAGE, welcomeMessage, type OnboardEvent, advanceOnboard, pickFeedback, tourNaTela, telaInicialDoTour, tourComecaPeloVideo, ondeOTourComeca, TOUR_INVITE, AI_CHOICE_INVITE, AI_NONE_INFO, type AiChoice, comModoGratis, AI_CHOICES, parseAiChoice, preselecao, pularEscolhaIa, tutorialDaEscolha } from "../lib/onboarding.js";
 import { hostLabel } from "../lib/probe-text.js";
+import { claudeResponde } from "../lib/contas-claude.js";
 import { mountSnake } from "../snake.js";
 import { CLASSE_LISTA_NA_TELA } from "../lib/dobra.js";
 import { cobrinhaApareceu } from "../modulos/cobrinha-guia.js";
@@ -365,7 +366,8 @@ async function finishOnboarding(how: "done" | "skipped"): Promise<void> {
  */
 async function showWelcome(tab: Tab): Promise<void> {
   await ctx.refreshClaudeLine();
-  const loggedIn = ctx.clAuth === null ? null : ctx.clAuth.loggedIn;
+  // "Falta entrar" só quando nada responde: as contas adicionadas e o Global também contam (claudeResponde).
+  const loggedIn = claudeResponde(ctx.clAuth);
   const bubble = el("div", "msg msg-assistant msg-welcome");
   ctx.renderAssistant(bubble, welcomeMessage(hostLabel(ctx.windowHost), loggedIn));
   if (loggedIn === false) {
