@@ -27,3 +27,21 @@ export const enviarMensagem = (texto: string): string => `(() => {
   botao.click();
   return true;
 })()`;
+
+/** O que a janela responde ao pedido de mandar numa conversa pelo id (o evento `meu-bot:enviar`, em conversa/envio.ts). */
+export type EnvioPorId = "ok" | "fechada" | "ocupada" | "desconhecida";
+
+/**
+ * Manda a mensagem na conversa desse id (de conversas_listar) sem trazê-la para a frente: a pessoa segue na tela em que
+ * está, a bolha aparece na aba dela e o ponto de "não lida" acende. Só vale para conversa aberta como aba; fechada,
+ * arquivada ou com o agente respondendo é erro, com o que fazer.
+ */
+export const enviarNaConversa = (id: string, texto: string): string => `(() => {
+  const d = { id: ${literalJs(id)}, texto: ${literalJs(texto)} };
+  document.dispatchEvent(new CustomEvent("meu-bot:enviar", { detail: d }));
+  if (d.resultado === "ok") return true;
+  if (d.resultado === "ocupada") throw new Error("o agente ainda está respondendo nesta conversa: espere (conversa_ler diz ocupada)");
+  if (d.resultado === "fechada") throw new Error("esta conversa não está aberta como aba: abra com comando_rodar c:" + d.id + " e mande de novo");
+  if (d.resultado === "desconhecida") throw new Error("conversa não encontrada nesta janela: veja os ids em conversas_listar");
+  throw new Error("a interface não respondeu: a janela ainda está carregando, ou este app é de antes do envio por id");
+})()`;

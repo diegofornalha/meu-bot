@@ -127,6 +127,21 @@ export function despacharFila(tab: Tab): void {
   void sendText(tab, prox.texto);
 }
 
+/**
+ * Manda `texto` na conversa `id` pelo mesmo caminho de um envio à mão, esteja ela na frente ou não. Só conversa aberta
+ * como aba e sem resposta em andamento; a recusa diz qual das duas faltou.
+ */
+function enviarPorId(id: string, texto: string): "ok" | "fechada" | "ocupada" | "desconhecida" {
+  const tab = ctx.tabs.get(id);
+  if (tab === undefined) return ctx.index.has(id) ? "fechada" : "desconhecida";
+  if (tab.busy) return "ocupada";
+  if (!podeEnviar(texto, 0)) return "desconhecida";
+  // Como no envio à mão: tira a pausa da fila, que volta a andar depois desta resposta.
+  tab.filaPausada = false;
+  void sendText(tab, texto);
+  return "ok";
+}
+
 export async function sendMessage(): Promise<void> {
   const tab = ctx.active();
   if (tab === null) return;
@@ -258,6 +273,12 @@ export function ligarEnvio(): void {
   window.meuBot.on("settings:changed", (view: SettingsView) => {
     // Outra janela salvou: fonte/tema/notificações valem para todas; o modelo padrão e o modelo do Claude são os desta máquina.
     ctx.applySettings({ ...view, backendModelForHost: ctx.settings?.backendModelForHost ?? view.backendModelForHost, claudeModelForHost: ctx.settings !== null ? ctx.settings.claudeModelForHost : view.claudeModelForHost });
+  });
+  // Controle externo (conversa_enviar com id): o processo principal dispara este evento na página e lê a resposta no
+  // `detail` (src/main/terminal/ui-acoes-core.ts). A mensagem vai à conversa pedida sem trocar a que está na frente.
+  document.addEventListener("meu-bot:enviar", (ev) => {
+    const d = (ev as CustomEvent<{ id?: unknown; texto?: unknown; resultado?: string }>).detail;
+    d.resultado = enviarPorId(typeof d.id === "string" ? d.id : "", typeof d.texto === "string" ? d.texto : "");
   });
 }
 

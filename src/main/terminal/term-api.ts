@@ -31,7 +31,8 @@
  * · POST /estado {maquina?}: o retrato da máquina (configurações, WhatsApp, Claude, Ollama, Google, backup, licença, módulos)
  * · POST /conversas {maquina?}: as conversas da máquina · POST /conversa/ler {id, ultimas?}: as últimas mensagens de uma
  * · POST /comandos {maquina?}: tudo o que a paleta de comandos oferece (ações, conversas, tutoriais), com o id de cada item
- * · POST /comando {id}: roda um deles · POST /conversa/enviar {texto}: manda a mensagem na conversa da frente
+ * · POST /comando {id}: roda um deles · POST /conversa/enviar {texto, id?}: manda a mensagem na conversa da frente,
+ *   ou na conversa desse id sem trazê-la para a frente
  * · Só no meu-bot-admin: POST /suporte/mensagens {maquina, conversa} e POST /suporte/enviar {maquina, conversa, texto}: as
  *   mensagens do Suporte Claude numa conversa do espelho e mandar uma nova (vai ao chat da pessoa; fica no registro)
  * · POST /ui/tecla {tecla}. Agir na interface é execução (um clique desconecta o WhatsApp ou sai da conta): o controle
@@ -56,7 +57,7 @@ import { PAGINAS_APP, paginasDeDividir, paginasDoControle } from "../controle-re
 import { paginaDoApp } from "../../shared/sem-paginas";
 import { closeTerminal, liveTerminals, replayTerminal, terminalById, waitNewTerminal, writeTerminal } from "./terminal";
 import { entradaDigitar, textoDoTerminal } from "./term-api-core";
-import { anyConversationBusy } from "../conversa/conversation";
+import { anyConversationBusy, getConversation } from "../conversa/conversation";
 import { decideUso, USO_LIMITE_SEG } from "../app/uso-core";
 import { parseDono, type Dono } from "../navegador/nav-donos-core";
 import { GRAVACAO_CONTROLE, GRAVACAO_DESLIGAR, GRAVACAO_ESTADO, GRAVACAO_LIGAR, respostaGravacao } from "./gravacao-scripts";
@@ -68,7 +69,7 @@ import { suporteLigado } from "../suporte-remoto/suporte-estado";
 import { ponteParaDiagnostico } from "../ponte-local/ponte";
 import { colherDiagnostico } from "../conta/diagnostico";
 import { assertTerminalDoSuper } from "../licenca/acesso";
-import { enviarMensagem, LISTAR_COMANDOS, rodarComando } from "./ui-acoes-core";
+import { enviarMensagem, enviarNaConversa, LISTAR_COMANDOS, rodarComando } from "./ui-acoes-core";
 import { conversasDaMaquina, estadoDaMaquina, exportarConversa, lerConversa } from "../controle-remoto/estado";
 import { escolherNoMenu, menuAberto } from "../app/menu-aberto";
 import { browserWebContents } from "../navegador/browser";
@@ -314,6 +315,14 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     case "/conversa/enviar": {
       const texto = typeof b.texto === "string" ? b.texto.trim() : "";
       if (texto === "") throw new Error("falta texto");
+      // Com id: a mensagem vai àquela conversa, na janela da máquina dela, sem trazê-la para a frente.
+      if (b.id !== undefined) {
+        const conv = typeof b.id === "string" ? getConversation(b.id) : undefined;
+        if (conv === undefined || (typeof b.maquina === "string" && b.maquina !== "" && b.maquina !== conv.host)) throw new Error("conversa não encontrada nesta máquina: veja os ids em conversas_listar");
+        const w = janela(conv.host);
+        await naJanela(w, enviarNaConversa(conv.id, texto));
+        return { ok: true, maquina: conv.host, id: conv.id };
+      }
       const w = janela(b.maquina);
       await naJanela(w, enviarMensagem(texto));
       return { ok: true, maquina: hostOfWindow(w) };

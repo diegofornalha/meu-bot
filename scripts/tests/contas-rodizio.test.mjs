@@ -40,7 +40,7 @@ async function subir() {
   const turno = async (conv, texto, seen) => {
     const r = await fetch(`${base}/v1/chat/completions`, { method: "POST", headers: { Authorization: "Bearer k", "Content-Type": "application/json", "X-Stream-Mode": "live", "X-Conversation-Id": conv, "X-Conversation-Seen": String(seen) }, body: JSON.stringify({ model: "claudecode", stream: true, messages: texto }) });
     const linhas = (await r.text()).split("\n").filter((l) => l.startsWith("data: ") && l !== "data: [DONE]").map((l) => JSON.parse(l.slice(6)));
-    return { status: r.status, resumed: r.headers.get("x-session-resumed"), texto: linhas.map((c) => c.choices?.[0]?.delta?.content ?? "").join(""), avisos: linhas.filter((c) => c.x_meu_bot?.fallback).map((c) => c.x_meu_bot.fallback) };
+    return { status: r.status, resumed: r.headers.get("x-session-resumed"), texto: linhas.map((c) => c.choices?.[0]?.delta?.content ?? "").join(""), avisos: linhas.filter((c) => c.x_meu_bot?.fallback).map((c) => c.x_meu_bot.fallback), erro: linhas.map((c) => c.x_meu_bot?.erro).find(Boolean) ?? null };
   };
   // Espera o processo sair antes de apagar a pasta: ele ainda grava (sessões, auditoria) ao receber o SIGTERM. O backend
   // roda no próprio grupo de processos (detached), e o sinal vai para o grupo inteiro: o `claude` falso que ele lançou
@@ -137,6 +137,74 @@ async function intermediarioFalso(estado) {
   await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
   return { url: `http://127.0.0.1:${srv.address().port}`, pedidos, fechar: () => { srv.close(); srv.closeAllConnections?.(); } };
 }
+
+/** Cria a conta isolada "Segunda" já logada (o oauthAccount na pasta dela) e devolve o registro. */
+async function contaSegunda(s) {
+  const c = (await s.api("POST", "/v1/meu-bot/contas-claude", { rotulo: "Segunda" })).json.conta;
+  const f = path.join(c.home, ".claude.json");
+  writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, "utf8")), oauthAccount: { emailAddress: "segunda@x.y" } }));
+  await s.api("POST", `/v1/meu-bot/contas-claude/${c.id}/conferir`);
+  return c;
+}
+const lerLog = (s) => readFileSync(path.join(s.fakeDir, "log"), "utf8").trim().split("\n");
+const lerPrompt = (s, n) => readFileSync(path.join(s.fakeDir, `prompt-${n}`), "utf8");
+
+test("limite no meio da resposta, com outra conta livre: o mesmo turno segue nela, retomando a sessão com o pedido de continuar", { timeout: 60_000 }, async () => {
+  const s = await subir();
+  try {
+    const c = await contaSegunda(s);
+    writeFileSync(path.join(s.fakeDir, "roteiro"), "1:meio\n");
+    const msgs = [{ role: "user", content: "faça o trabalho longo" }];
+    const t1 = await s.turno("meio1", msgs, 0);
+    assert.equal(t1.status, 200);
+    // O trecho da 1ª conta e a continuação da 2ª chegam na mesma resposta, em parágrafos separados e sem "[erro …]".
+    assert.match(t1.texto, /começo da chamada 1 em .*ficou por escrever\n\nolá da chamada 2 em padrao$/s);
+    assert.doesNotMatch(t1.texto, /\[erro/);
+    assert.equal(t1.erro, null);
+    assert.deepEqual(t1.avisos.map((a) => [a.from, a.to, a.tipo]), [["Segunda", "Login padrão", "conta"]]);
+    const log = lerLog(s);
+    assert.equal(log.length, 2);
+    assert.doesNotMatch(log[0], /--resume/, "a 1ª chamada abre a sessão");
+    assert.match(log[1], /^2\|\|.*--resume sess-0001-aaaa/, "a 2ª retoma a sessão que a 1ª deixou, na conta padrão");
+    // O pedido da pessoa não é repetido: a 2ª chamada recebe só o pedido fixo de continuar.
+    assert.match(lerPrompt(s, 1), /faça o trabalho longo/);
+    assert.match(lerPrompt(s, 2), /^A resposta anterior parou no meio/);
+    assert.doesNotMatch(lerPrompt(s, 2), /trabalho longo/);
+    const isolada = (await s.api("GET", "/v1/meu-bot/contas-claude")).json.contas.find((x) => x.id === c.id);
+    assert.equal(isolada.uso.estado, "esgotada"); assert.ok(isolada.uso.ate > Math.floor(Date.now() / 1000) + 3000, "ate vem do resetsAt do evento");
+
+    // O turno seguinte retoma a mesma sessão, na conta que terminou a resposta.
+    msgs.push({ role: "assistant", content: t1.texto }, { role: "user", content: "e depois?" });
+    const t2 = await s.turno("meio1", msgs, 2);
+    assert.equal(t2.resumed, "true"); assert.match(t2.texto, /chamada 3 em padrao/);
+    assert.equal(lerPrompt(s, 3), "e depois?");
+  } finally { await s.parar(); }
+});
+
+test("limite no meio da resposta, sem outra conta: o fim do turno diz o código e a hora da volta, e a sessão fica guardada", { timeout: 60_000 }, async () => {
+  const s = await subir();
+  try {
+    writeFileSync(path.join(s.fakeDir, "roteiro"), "1:meio\n");
+    const msgs = [{ role: "user", content: "faça o trabalho longo" }];
+    const antes = Math.floor(Date.now() / 1000);
+    const t1 = await s.turno("meio2", msgs, 0);
+    assert.equal(t1.status, 200);
+    assert.match(t1.texto, /começo da chamada 1 em padrao.*\n\n\[erro claudecode: limite de uso da conta \(five_hour\)\]$/s);
+    assert.equal(t1.erro.code, "conta_limite");
+    assert.ok(t1.erro.resets >= antes + 3590 && t1.erro.resets <= antes + 3700, `resets vem do resetsAt do evento (${t1.erro.resets})`);
+    assert.deepEqual(t1.avisos, []);
+    assert.equal(lerLog(s).length, 1, "sem outra conta, nada é refeito por conta própria");
+
+    // A pessoa (ou o app, na hora da volta) escreve "continue": a sessão do turno que parou é retomada, e só a
+    // mensagem nova vai para a CLI. Antes, um 1º turno parado assim perdia a sessão e recomeçava de um resumo.
+    msgs.push({ role: "assistant", content: t1.texto }, { role: "user", content: "continue" });
+    const t2 = await s.turno("meio2", msgs, 2);
+    assert.equal(t2.status, 200); assert.equal(t2.resumed, "true");
+    assert.match(lerLog(s)[1], /^2\|\|.*--resume sess-0001-aaaa/);
+    assert.equal(lerPrompt(s, 2), "continue");
+    assert.equal(t2.erro, null);
+  } finally { await s.parar(); }
+});
 
 test("Compartilhado: sem a conta própria no rodízio o turno para em conta_exigida; entregue a conta, ela sai daqui", { timeout: 60_000 }, async () => {
   const estado = {

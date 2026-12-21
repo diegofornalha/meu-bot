@@ -489,6 +489,9 @@ const LIMIT_RE = /you(?:'|’)?ve (?:reached|hit) your [\w .-]{1,40}limit/i;
 /** A escada desta máquina. MODEL_FALLBACK (o .env de antes da escada) segue valendo como o nome do degrau da família dele. */
 const escada = modeloClaude.criar({ reserva: ENV.MODEL_FALLBACK || process.env.MODEL_FALLBACK });
 const LIMIT_HOLD_MS = Number(process.env.LIMIT_HOLD_MS) > 0 ? Number(process.env.LIMIT_HOLD_MS) : 60 * 60 * 1000;
+// O que a próxima conta recebe quando o limite corta a resposta no meio: a sessão retomada já tem o pedido da pessoa
+// e o que foi feito, então o pedido não é repetido.
+const CONTINUAR_TURNO = 'A resposta anterior parou no meio porque a conta bateu o limite de uso; a conversa segue agora em outra conta. Continue exatamente de onde parou, sem repetir o que já escreveu. Se havia um comando ou um ajudante (subagente) em andamento, confira o que ficou feito e refaça só o que faltar.';
 /** Degraus no limite, por conta (`<id da conta>:<degrau>` → {until, what}): o limite de uma conta não vaza para as outras. */
 const limiteModelo = new Map();
 const limiteModeloAtivo = (contaId, chave) => { const l = limiteModelo.get(`${contaId}:${chave}`); return !!l && Date.now() < l.until; };
@@ -581,6 +584,8 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
       setTimeout(() => { try { child.kill('SIGKILL'); } catch (_) {} }, 3000).unref();
       const e = new Error(msg); e.code = code; e.stderr = stderr.slice(-2000);
       if (code === 'conta_limite' && limiteVisto && limiteVisto.resets) e.resets = limiteVisto.resets;
+      // A sessão em que a CLI estava: quem chama retoma dali quando o limite corta a resposta no meio.
+      if (sessionId) e.sessionId = sessionId;
       if (extra) Object.assign(e, extra);
       reject(e);
     }
@@ -686,6 +691,13 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
 function looksLikeResumeFailure(ev, stderr) {
   const s = `${ev && ev.result ? ev.result : ''}\n${stderr || ''}`;
   return /no conversation found|session.*not found|could not resume|invalid session|unable to resume/i.test(s);
+}
+
+/** Quando vale tentar de novo depois do limite (epoch s): o reset da conta que parou ou a volta de outra, o que vier antes; null sem hora. */
+function voltaDoLimite(resets) {
+  const agora = Math.floor(Date.now() / 1000);
+  const horas = [resets, contas.proximaDisponivelEm()].filter((n) => typeof n === 'number' && n > agora);
+  return horas.length ? Math.min(...horas) : null;
 }
 
 /** Decide prompt e --resume a partir dos cabeçalhos de conversa (mesma regra do backend original). */
@@ -929,6 +941,22 @@ async function chatCompletions(req, res) {
             avisarSemModelo();
             continue;
           }
+          // Limite no meio da resposta (já saiu texto para o cliente): a conta sai de rotação e o mesmo turno segue na
+          // próxima, retomando a sessão que a CLI deixou, com o pedido fixo de continuar. Sem isso o turno acabava em
+          // "[erro …: limite de uso da conta]" e a conversa ficava parada até alguém escrever, mesmo com outra conta livre.
+          if (e.code === 'conta_limite' && firstDeltaAt && e.sessionId && tries < 8) {
+            tentadas.push(conta.id);
+            const proxima = contas.escolher({ excluir: tentadas, permitirAviso: true });
+            if (proxima !== null) {
+              contas.marcar(conta.id, 'esgotada', e.message, e.resets);
+              log(`conta ${conta.id} (${conta.rotulo}) no limite no meio da resposta (${e.message}); retomando a sessão na conta ${proxima.id} (${proxima.rotulo})`);
+              avisar(conta.rotulo, proxima.rotulo, 'limite de uso da conta no meio da resposta; a conversa continua na próxima conta', 'conta');
+              conta = proxima; pm = planoDoModelo(conta, pedidoDeModelo, recusouModelo); model = pm.model;
+              plan = { ...plan, prompt: CONTINUAR_TURNO, resume: e.sessionId };
+              onDelta('\n\n'); // a continuação começa num parágrafo novo
+              continue;
+            }
+          }
           const limite = e.code === 'conta_limite' || e.code === 'model_limit';
           if (limite && !firstDeltaAt && tries < 8) {
             tentadas.push(conta.id);
@@ -959,6 +987,9 @@ async function chatCompletions(req, res) {
               }
             }
           }
+          // O limite cortou a resposta e não há conta para seguir: a sessão fica guardada como num turno que terminou,
+          // para o "continue" seguinte retomar dali (um 1º turno parado assim perdia a sessão e recomeçava de um resumo).
+          if (e.code === 'conta_limite' && firstDeltaAt && e.sessionId && key) sessions.put(key, { sessionId: e.sessionId, cwd: profile.cwd, sysHash: hash, seen: convoCount(messages) + 1, contaId: conta.id });
           throw e;
         }
       }
@@ -991,7 +1022,11 @@ async function chatCompletions(req, res) {
       if (e.code === 'aborted') { log(`abortado pelo cliente após ${Date.now() - t0} ms`); try { res.end(); } catch (_) {} return; }
       log(`erro: ${e.code || '?'} ${e.message}${e.stderr ? ` | stderr: ${e.stderr.slice(-300).replace(/\s+/g, ' ')}` : ''}`);
       if (headersSent) {
-        res.write(`data: ${JSON.stringify(chunk(id, created, used, { content: `\n\n[erro ${used}: ${e.message}]` }, 'stop'))}\n\n`);
+        // O texto "[erro …]" segue igual (app antigo); o app novo lê o código e, no limite, a hora em que vale tentar de novo.
+        const fim = chunk(id, created, used, { content: `\n\n[erro ${used}: ${e.message}]` }, 'stop');
+        const volta = e.code === 'conta_limite' ? voltaDoLimite(e.resets) : null;
+        fim.x_meu_bot = { erro: { code: e.code || 'cli_failed', ...(volta === null ? {} : { resets: volta }) } };
+        res.write(`data: ${JSON.stringify(fim)}\n\n`);
         res.write('data: [DONE]\n\n'); res.end(); return;
       }
       // WhatsApp sem nenhum provedor: marca para o plugin de pausa segurar as próximas mensagens (silêncio para o contato).

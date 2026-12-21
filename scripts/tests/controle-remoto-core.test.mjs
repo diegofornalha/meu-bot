@@ -76,6 +76,10 @@ test("roteador: tudo vai para um socket do app (terminal, com as rotas do app, o
   assert.deepEqual(roteador("comando_listar", {}), { alvo: "terminal", rota: "comandos", corpo: {} });
   assert.deepEqual(roteador("comando_rodar", { id: "a:settings" }), { alvo: "terminal", rota: "comando", corpo: { id: "a:settings" } });
   assert.deepEqual(roteador("conversa_enviar", { texto: "oi", maquina: "local" }), { alvo: "terminal", rota: "conversa/enviar", corpo: { texto: "oi", maquina: "local" } });
+  // Com id, a mensagem vai àquela conversa sem trazê-la para a frente; o id segue no corpo.
+  assert.deepEqual(roteador("conversa_enviar", { texto: "oi", id: "c1" }), { alvo: "terminal", rota: "conversa/enviar", corpo: { texto: "oi", id: "c1" } });
+  assert.deepEqual(Object.keys(FERRAMENTAS.find((f) => f.name === "conversa_enviar").inputSchema.properties).sort(), ["id", "maquina", "texto"]);
+  assert.deepEqual(FERRAMENTAS.find((f) => f.name === "conversa_enviar").inputSchema.required, ["texto"]);
   assert.deepEqual(roteador("estado", { maquina: "local" }), { alvo: "terminal", rota: "estado", corpo: { maquina: "local" } });
   assert.deepEqual(roteador("conversas_listar", {}), { alvo: "terminal", rota: "conversas", corpo: {} });
   assert.deepEqual(roteador("conversa_ler", { id: "c1", ultimas: 5 }), { alvo: "terminal", rota: "conversa/ler", corpo: { id: "c1", ultimas: 5 } });
