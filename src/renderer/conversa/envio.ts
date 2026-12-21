@@ -13,11 +13,14 @@ import { podeEnviar } from "../lib/anexos-core.js";
 import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
 import { deveDespachar, enfileirar, pausaAFila, pausaNaVolta, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
 import { comFila } from "./fila.js";
+import { TEXTO_RETOMADA, avisoDaNovaTentativa, avisoDaRetomada, novaTentativa, passoDaRetomada } from "../../shared/retomada.js";
 
 /** `anexos`: os chips da aba (add-on meu-bot-anexos); com eles a mensagem pode ir sem texto. */
 export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEscolhido[] = []): Promise<void> {
   const text = raw.trim();
   if (!podeEnviar(text, anexos.length) || tab.busy) return;
+  // Qualquer mensagem nova consome a retomada que estava marcada (o main faz o mesmo ao começar o turno).
+  desmarcarRetomada(tab, null);
   const cur = ctx.index.get(tab.id);
   const antes = cur?.messages ?? [];
   const userIndex = antes.length;
@@ -44,6 +47,7 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
     }
     ctx.addNotice(tab, ipcErrorText(err), "error");
     ctx.setSendPhase(tab, null);
+    tab.retomando = false;
     fimDoTurno(tab, "erro");
   } finally {
     if (ctx.tabs.has(tab.id)) {
@@ -61,6 +65,56 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
 function fimDoTurno(tab: Tab, fim: FimDoTurno): void {
   tab.fimDoTurno = fim;
   if (pausaAFila(fim) && tab.fila.length > 0) { tab.filaPausada = true; if (tab.id === ctx.activeId) ctx.paintFila(tab); }
+}
+
+/* ---------- retomada sozinha depois do limite de uso (src/shared/retomada.ts) ---------- */
+
+/** Tira a retomada marcada da aba. `texto`: o que fica escrito no lugar do aviso; null apaga o aviso. */
+function desmarcarRetomada(tab: Tab, texto: string | null): void {
+  tab.retomarEm = null;
+  const aviso = tab.retomadaEl;
+  tab.retomadaEl = null;
+  if (aviso === null) return;
+  if (texto === null) aviso.remove(); else aviso.replaceChildren(el("p", "", texto));
+}
+
+/** O aviso da retomada na conversa: o que vai acontecer, a que horas, e o Cancelar. Troca o aviso anterior, se houver. */
+function mostrarRetomada(tab: Tab, em: number, texto: string): void {
+  tab.retomadaEl?.remove();
+  const box = el("div", "notice notice-warn");
+  const cancelar = el("button", "btn btn-ghost btn-small", "Cancelar"); cancelar.type = "button";
+  cancelar.addEventListener("click", () => {
+    desmarcarRetomada(tab, "Retomada automática cancelada. Para seguir, mande \"continue\".");
+    tab.retomando = false; tab.retomadaTentativas = 0;
+    void window.meuBot.cancelarRetomada(tab.id).catch(() => { /* a aba já desmarcou; o main desmarca no próximo envio */ });
+  });
+  const acoes = el("div", "notice-actions"); acoes.append(cancelar);
+  box.append(el("p", "", texto), acoes);
+  tab.messagesEl.appendChild(box);
+  tab.retomarEm = em; tab.retomadaEl = box;
+  ctx.scrollToBottom(tab, false);
+}
+
+/** Chegou a hora de alguma retomada? Roda de tempo em tempo (o relógio manda, não um timer longo: o computador dorme). */
+function conferirRetomadas(): void {
+  const agora = Date.now();
+  for (const tab of ctx.tabs.values()) {
+    if (tab.retomarEm === null) continue;
+    // Aba que voltou do disco com a retomada marcada: o aviso entra agora.
+    if (tab.retomadaEl === null) mostrarRetomada(tab, tab.retomarEm, avisoDaRetomada(tab.retomarEm, agora));
+    const passo = passoDaRetomada({ agora, em: tab.retomarEm, ocupada: tab.busy });
+    if (passo === "esperar") continue;
+    if (passo === "vencida") {
+      desmarcarRetomada(tab, "A retomada automática venceu: a hora passou com o computador parado. Para seguir, mande \"continue\".");
+      void window.meuBot.cancelarRetomada(tab.id).catch(() => { /* fica para o próximo envio */ });
+      continue;
+    }
+    desmarcarRetomada(tab, "O limite de uso voltou: retomei sozinho de onde parei.");
+    tab.retomando = true;
+    // A retomada vale como um envio à mão: a fila que o limite pausou volta a andar depois desta resposta.
+    tab.filaPausada = false;
+    void sendText(tab, TEXTO_RETOMADA);
+  }
 }
 
 /** Manda a primeira da fila (a resposta anterior terminou bem, ou a pessoa clicou "Enviar agora"). */
@@ -123,8 +177,12 @@ export function ligarEnvio(): void {
   window.meuBot.on("chat:done", (done: DoneEvent) => {
     const tab = ctx.tabs.get(done.conversationId);
     if (tab === undefined) return;
-    fimDoTurno(tab, done.stopReason === "cancelled" ? "cancelado" : done.refusal !== undefined ? "recusado" : "ok");
-    if (done.stopReason === "cancelled" || done.refusal !== undefined) ctx.setSendPhase(tab, null);
+    // Resposta que parou no limite de uso não terminou bem: a fila pausa, e a retomada (se houver hora) a solta depois.
+    const noLimite = done.limite !== undefined && done.stopReason !== "cancelled";
+    fimDoTurno(tab, done.stopReason === "cancelled" ? "cancelado" : done.refusal !== undefined ? "recusado" : noLimite ? "erro" : "ok");
+    tab.retomando = false;
+    if (!noLimite) tab.retomadaTentativas = 0;
+    if (done.stopReason === "cancelled" || done.refusal !== undefined || noLimite) ctx.setSendPhase(tab, null);
     else { ctx.setSendPhase(tab, "done"); setTimeout(() => { if (ctx.sendPhase.get(tab.id) === "done") ctx.setSendPhase(tab, null); }, 900); }
     if (done.ms !== undefined) { tab.lastTurn = { ms: done.ms, completion: done.usage?.completion ?? 0 }; if (tab.id === ctx.activeId) ctx.paintContext(tab); }
     if (tab.renderTimer !== null) { clearTimeout(tab.renderTimer); ctx.flushRender(tab); }
@@ -149,6 +207,12 @@ export function ligarEnvio(): void {
       if (done.fallback !== undefined && !ctx.loadGuideFlags(ctx.FALLBACK_TUTORIAL).fallbackSeen) { ctx.saveGuideFlag(ctx.FALLBACK_TUTORIAL, "fallbackSeen"); ctx.paintGuide(); }
       if (!had || ollamaNow) ctx.paintGuide(); // primeira resposta nesta máquina (tutorial 1) / primeira do modo grátis (tutorial 16)
     }
+    if (noLimite && done.limite !== undefined) {
+      const em = done.limite.retomarEm;
+      const limite = avisoLimiteNoChat("conta_limite");
+      if (em !== null) mostrarRetomada(tab, em, avisoDaRetomada(em, Date.now()));
+      else if (limite !== null) ctx.addNotice(tab, `${limite.title}. ${limite.text}`, "warn");
+    }
     markUnread(tab);
     ctx.maybeNotify(tab, tab.pendingText);
     if (tab.navSitesTurn.size > 0) { ctx.offerSkillFromTurn(tab); tab.navSitesTurn = new Set(); }
@@ -167,11 +231,24 @@ export function ligarEnvio(): void {
     if (ehDevicePendente(e.code)) avisarDevicePendente(tab);
     else if (ctx.offerContaExigida(tab, e.code)) { /* o cartão já diz o motivo e leva ao login da conta */ }
     else ctx.addNotice(tab, limite !== null ? `${limite.title}. ${limite.text}` : e.message, limite !== null ? "warn" : "error");
+    // O "continue" da retomada não teve resposta (túnel caído, limite que ainda não voltou): tenta de novo mais tarde,
+    // algumas vezes, antes de deixar com a pessoa.
+    if (tab.retomando) {
+      tab.retomando = false;
+      const agora = Date.now();
+      const em = novaTentativa({ agora, feitas: tab.retomadaTentativas });
+      tab.retomadaTentativas += 1;
+      if (em !== null) mostrarRetomada(tab, em, avisoDaNovaTentativa(em, agora));
+      else { tab.retomadaTentativas = 0; ctx.addNotice(tab, avisoDaNovaTentativa(null, agora), "warn"); }
+    }
     ctx.offerClaudeLogin(tab, e.message);
     offerBackendInstall(tab, e.message);
     markUnread(tab);
     ctx.maybeNotify(tab, e.message);
   });
+  // As abas que voltaram do disco com retomada marcada ganham o aviso logo; depois, o relógio é conferido de tempo em tempo.
+  setTimeout(conferirRetomadas, 3000);
+  setInterval(conferirRetomadas, 20_000);
   window.meuBot.on("backend:status", (st: BackendStatusEvent) => {
     ctx.hostStatus.set(st.host, st);
     backendStatusVisto(st);

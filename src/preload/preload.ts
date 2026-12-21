@@ -199,6 +199,7 @@ const clientApi: MeuBotClientApi = {
   statuslineConferir: () => ipcRenderer.invoke("statusline:conferir", {}),
   statuslineAssinar: () => ipcRenderer.invoke("statusline:assinar", {}),
   cancel: (conversationId: string) => ipcRenderer.invoke("chat:cancel", { conversationId }),
+  cancelarRetomada: (conversationId: string): Promise<void> => ipcRenderer.invoke("chat:retomada-cancelar", { conversationId }),
   newConversation: (): Promise<ConversationRef> => ipcRenderer.invoke("chat:new", {}),
   closeConversation: (conversationId: string) => ipcRenderer.invoke("chat:close", { conversationId }),
   listConversations: (): Promise<StoredConversationView[]> => ipcRenderer.invoke("chat:list", {}),

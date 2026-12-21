@@ -23,6 +23,7 @@ import { COMANDO_LOG_BACKEND, SEM_CONEXAO_PARA_O_LOG, classificarPreflight, cone
 import { evento } from "../app/depuracao";
 import { netState, noteNetworkError } from "../app/net";
 import { browserAgentPort } from "../navegador/browser";
+import { lerErroDoTurno, planoDeRetomada, type ErroDoTurno } from "../../shared/retomada";
 import { gmailAgentePort } from "../google/gmail-api";
 import { looksLikeOffline, offlineMessage } from "../app/net-core";
 import { broadcast, sendToHost } from "../app/windows";
@@ -93,6 +94,8 @@ interface HttpReply {
   streamed: string;
   finishReason: string | null;
   headers: http.IncomingHttpHeaders;
+  /** O turno acabou em erro com texto já entregue (chunk final `x_meu_bot.erro`): o código e, no limite, a hora da volta (epoch s). */
+  erro?: ErroDoTurno | undefined;
 }
 
 interface PostOptions {
@@ -128,6 +131,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
         let finishReason: string | null = null;
         let usage: { prompt: number; completion: number } | undefined;
         let streamError: Error | null = null;
+        let erro: ErroDoTurno | undefined;
         let idle: NodeJS.Timeout | null = null;
         const bumpIdle = (): void => {
           if (idle !== null) clearTimeout(idle);
@@ -138,7 +142,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
             if (!line.startsWith("data:")) continue;
             const data = line.slice(5).trim();
             if (data === "[DONE]") return;
-            let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; error?: { message?: string }; x_meu_bot?: { fallback?: { from: string; to: string; reason: string; tipo?: string }; tool?: ToolEvent }; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+            let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; error?: { message?: string }; x_meu_bot?: { fallback?: { from: string; to: string; reason: string; tipo?: string }; tool?: ToolEvent; erro?: unknown }; usage?: { prompt_tokens?: number; completion_tokens?: number } };
             try { chunk = JSON.parse(data) as typeof chunk; } catch { continue; }
             const fb = chunk.x_meu_bot?.fallback;
             if (fb !== undefined) {
@@ -147,6 +151,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
             }
             const tool = chunk.x_meu_bot?.tool;
             if (tool !== undefined && (tool.kind === "use" || tool.kind === "result")) opts.onTool?.(tool);
+            erro = lerErroDoTurno(chunk.x_meu_bot?.erro) ?? erro;
             const choice = chunk.choices?.[0];
             if (typeof choice?.delta?.content === "string" && choice.delta.content !== "") {
               streamed += choice.delta.content;
@@ -172,7 +177,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
           if (idle !== null) clearTimeout(idle);
           if (isSse && buffer.trim() !== "") handleEvent(buffer);
           if (streamError !== null && streamed === "") { reject(streamError); return; }
-          resolve({ status: res.statusCode ?? 0, body: isSse ? "" : Buffer.concat(chunks).toString("utf8"), streamed, finishReason, headers: res.headers, usage });
+          resolve({ status: res.statusCode ?? 0, body: isSse ? "" : Buffer.concat(chunks).toString("utf8"), streamed, finishReason, headers: res.headers, usage, erro });
         });
         res.on("error", reject);
         bumpIdle();
@@ -328,7 +333,7 @@ async function readyTunnel(host: string, out: Sender | null, signal?: AbortSigna
 }
 
 /** Uma chamada completa ao backend (túnel pronto + POST + parse). Reutilizada pelo chat e pelas tarefas de fundo. */
-export async function chatCompletion(host: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<{ text: string; finishReason: string; streamed: boolean; resumed: boolean; provider: string; usage?: { prompt: number; completion: number } | undefined }> {
+export async function chatCompletion(host: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<{ text: string; finishReason: string; streamed: boolean; resumed: boolean; provider: string; usage?: { prompt: number; completion: number } | undefined; erro?: ErroDoTurno | undefined }> {
   const tunnel = await readyTunnel(host, out, signal);
   out?.send("backend:status", { host, state: "ready", detail: `túnel ativo · ${model}` });
   const t0 = Date.now();
@@ -339,7 +344,7 @@ export async function chatCompletion(host: string, model: BackendModel, messages
   const providerHdr = res.headers["x-provider"];
   const provider = typeof providerHdr === "string" && providerHdr !== "" ? providerHdr : model;
   log(`POST ${model} ${res.status} em ${Date.now() - t0} ms (${messages.length} msgs, ${streamed ? `sse ${res.streamed.length} chars` : `${res.body.length} bytes`}${resumed ? ", sessão retomada" : ""})`);
-  if (streamed) return { text: res.streamed, finishReason: res.finishReason ?? "stop", streamed: true, resumed, provider, usage: res.usage };
+  if (streamed) return { text: res.streamed, finishReason: res.finishReason ?? "stop", streamed: true, resumed, provider, usage: res.usage, erro: res.erro };
   let data: ChatCompletion = {};
   try { data = JSON.parse(res.body) as ChatCompletion; } catch { data = {}; }
   if (res.status < 200 || res.status >= 300) {
@@ -675,6 +680,8 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
   delete conv.pendingSwitch;
   const userMsg: BackendMessage = { role: "user", content: userText, ...(note === undefined ? {} : { note }), ...(anexos.length === 0 ? {} : { anexos: [...anexos] }) };
   conv.backendMessages.push(userMsg);
+  // Qualquer mensagem nova (da pessoa ou da própria retomada) consome a retomada que estava marcada.
+  if (conv.retomarEm !== undefined) { delete conv.retomarEm; persistConversations(); }
   // Na segunda passada (recuo) a bolha da resposta já está aberta na tela.
   if (podeRecuar) out.send("chat:assistant-start", { conversationId });
   try {
@@ -696,7 +703,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
     log(`contexto ${conversationId}: modo=${plan.mode} enviadas=${plan.sentCount}/${conv.backendMessages.length}${memory === undefined ? "" : " +memória"} seen=${seen}`);
     let fallbackNote: string | undefined;
-    const { text, finishReason, streamed, resumed, provider, usage } = await chatCompletion(host, model, outgoing, out, abort.signal, (delta) => {
+    const { text, finishReason, streamed, resumed, provider, usage, erro } = await chatCompletion(host, model, outgoing, out, abort.signal, (delta) => {
       partial += delta;
       if (!cancelled()) out.send("chat:delta", { conversationId, text: delta });
     }, headers, (notice, tipo) => {
@@ -714,7 +721,20 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     conv.serverSeen = conv.backendMessages.length;
     conv.lastResumed = resumed;
     if (!streamed) out.send("chat:delta", { conversationId, text });
-    out.send("chat:done", { conversationId, stopReason: finishReason, resumed, ms: Date.now() - t0, provider, ...(fallbackNote === undefined ? {} : { fallback: fallbackNote }), ...(usage === undefined ? {} : { usage }) });
+    // A conta bateu o limite no meio da resposta e não havia outra para seguir: a conversa guarda a hora de retomar
+    // sozinha (a janela manda o "continue" quando ela chega). Uma resposta que termina bem zera a contagem.
+    let limite: { retomarEm: number | null } | undefined;
+    if (erro?.code === "conta_limite") {
+      conv.limitesSeguidos = (conv.limitesSeguidos ?? 0) + 1;
+      const em = planoDeRetomada({ agora: Date.now(), resets: erro.resets ?? null, seguidas: conv.limitesSeguidos });
+      if (em !== null) conv.retomarEm = em;
+      limite = { retomarEm: em };
+      log(`limite ${conversationId}: a resposta parou no limite de uso (${conv.limitesSeguidos}ª seguida); ${em === null ? "sem retomada automática" : `retomada marcada para ${new Date(em).toISOString()}`}`);
+      persistConversations();
+    } else {
+      conv.limitesSeguidos = 0;
+    }
+    out.send("chat:done", { conversationId, stopReason: finishReason, resumed, ms: Date.now() - t0, provider, ...(fallbackNote === undefined ? {} : { fallback: fallbackNote }), ...(usage === undefined ? {} : { usage }), ...(limite === undefined ? {} : { limite }) });
     // Status line: conta e limites do Claude, atualizados depois de cada turno.
     void fetchAccountStatus(host).then((status) => { if (!cancelled()) out.send("chat:account", { host, status }); });
     if (provider !== model) log(`provedor ${conversationId}: pedido ${model}, respondeu ${provider}`);

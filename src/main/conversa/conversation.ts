@@ -4,6 +4,7 @@ import path from "node:path";
 import type { ClaudeSessionRef, BackendModel, SuporteNaConversa, WhatsappOrigin, WhatsappThreadMessage } from "../../shared/ipc";
 import { getBackendModel, getLastHost, isBackendModel, isValidHost } from "../app/settings";
 import { trocaPendente } from "../../shared/modelos";
+import { retomarEmGuardado } from "../../shared/retomada";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { nextOrderAmong, reorderWithin } from "./order";
 import type { SummaryState } from "./context";
@@ -47,6 +48,10 @@ export interface Conversation {
   pendingNote?: string;
   /** Sessão do Claude Code na máquina (o .jsonl), lida do backend depois de um turno; para "Copiar ID". */
   claude?: ClaudeSessionRef;
+  /** A resposta parou no limite de uso: quando a janela retoma sozinha (epoch ms, src/shared/retomada.ts). */
+  retomarEm?: number;
+  /** Quantas respostas seguidas pararam no limite (transitório: decide quando parar de insistir). */
+  limitesSeguidos?: number;
   /** Mensagens do Suporte Claude (fora de backendMessages: o histórico do agente e os índices dele não mudam). */
   suporte?: SuporteNaConversa[];
   /** Resumo do meio da conversa, gerado em background. */
@@ -82,6 +87,7 @@ export interface StoredConversation {
   fromWhatsapp?: WhatsappOrigin;
   pendingNote?: string;
   claude?: ClaudeSessionRef;
+  retomarEm?: number;
   suporte?: SuporteNaConversa[];
   summary?: SummaryState;
   userTurnsSinceMemory?: number;
@@ -103,6 +109,7 @@ const toStored = (c: Conversation): StoredConversation => ({
   ...(c.fromWhatsapp === undefined ? {} : { fromWhatsapp: c.fromWhatsapp }),
   ...(c.pendingNote === undefined ? {} : { pendingNote: c.pendingNote }),
   ...(c.claude === undefined ? {} : { claude: c.claude }),
+  ...(c.retomarEm === undefined ? {} : { retomarEm: c.retomarEm }),
   ...(c.suporte === undefined || c.suporte.length === 0 ? {} : { suporte: c.suporte.map((m) => ({ ...m })) }),
   ...(c.summary === undefined ? {} : { summary: c.summary }),
   userTurnsSinceMemory: c.userTurnsSinceMemory,
@@ -210,6 +217,7 @@ export function loadConversations(): void {
           const c = item.claude as Partial<ClaudeSessionRef> | undefined;
           return c !== undefined && c !== null && typeof c.sessionId === "string" && typeof c.file === "string" && typeof c.profile === "string" ? { claude: { sessionId: c.sessionId, file: c.file, profile: c.profile } } : {};
         })(),
+        ...((): { retomarEm?: number } => { const em = retomarEmGuardado(item.retomarEm); return em === undefined ? {} : { retomarEm: em }; })(),
         ...((): { suporte?: SuporteNaConversa[] } => { const sp = suporteGuardado(item.suporte, messages.length); return sp.length === 0 ? {} : { suporte: sp }; })(),
         ...((): { summary?: SummaryState } => { const sm = validSummary(item.summary, messages.length); return sm === undefined ? {} : { summary: sm }; })(),
         userTurnsSinceMemory: typeof item.userTurnsSinceMemory === "number" ? item.userTurnsSinceMemory : 0,
@@ -355,6 +363,14 @@ export function receberDoSuporte(host: string, m: { id: string; conv: string; te
 export function listConversationsForHost(host: string): StoredConversation[] {
   return [...conversations.values()].filter((c) => c.host === host)
     .sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt)).map(toStored);
+}
+
+/** A pessoa cancelou a retomada marcada (ou ela venceu): a conversa volta a esperar por ela. */
+export function cancelarRetomada(id: string): void {
+  const conv = conversations.get(id);
+  if (conv === undefined || conv.retomarEm === undefined) return;
+  delete conv.retomarEm;
+  persistConversations();
 }
 
 export function touchConversation(conv: Conversation): void {

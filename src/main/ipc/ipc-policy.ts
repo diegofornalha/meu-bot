@@ -46,7 +46,7 @@ export const SHARED_CHANNELS = [
 /** Só o meu-bot normal: tudo que conversa com o agente ou escreve na máquina. */
 export const CLIENT_CHANNELS = [
   // conversas com o agente
-  "chat:send", "chat:cancel", "chat:new", "chat:list", "chat:rename", "chat:set-model", "chat:reorder", "chat:close",
+  "chat:send", "chat:cancel", "chat:retomada-cancelar", "chat:new", "chat:list", "chat:rename", "chat:set-model", "chat:reorder", "chat:close",
   "chat:delete", "chat:apagadas", "chat:open", "chat:archive", "chat:duplicate", "chat:branch", "chat:export", "chat:reference", "anexos:estado", "anexos:conferir", "anexos:assinar", "anexos:escolher", "fila:estado", "fila:conferir", "fila:assinar", "ui:tab-menu", "ui:notify", "ui:notify-test", "alerts:get", "alerts:set", "license:get",
   "backend:account",
   // entrada rápida (quickEntry.ts registra sozinho, e só sobe com caps.chat)

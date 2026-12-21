@@ -35,6 +35,11 @@ export interface DoneEvent {
   provider?: string;
   /** Houve fallback de provedor neste turno (aviso do backend), para ficar gravado na mensagem. */
   fallback?: string;
+  /**
+   * A resposta parou no limite de uso das contas (com texto já entregue e sem outra conta para seguir). `retomarEm`:
+   * quando a janela manda o "continue" sozinha (epoch ms); null = não retoma sozinha (limite longe demais, ou muitas seguidas).
+   */
+  limite?: { retomarEm: number | null };
 }
 
 export type ErrorKind = "backend" | "unknown";
@@ -132,6 +137,8 @@ export interface StoredConversationView {
   fromWhatsapp?: WhatsappOrigin;
   /** O trecho trazido ainda não foi ao agente (vai com a primeira mensagem). */
   pendingNote?: string;
+  /** A resposta parou no limite de uso: a janela retoma sozinha nesta hora (epoch ms). */
+  retomarEm?: number;
   /** Mensagens do Suporte Claude nesta conversa. */
   suporte?: SuporteNaConversa[];
 }
