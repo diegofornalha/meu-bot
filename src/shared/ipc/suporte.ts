@@ -1,7 +1,7 @@
 /** Contrato IPC · Suporte e meu-bot-admin: saúde, espelho, auditoria, produtos, backup. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { ClaudeAuthInfo } from "./agente";
 import type { LicenseView, PlanName } from "./licenca";
-import type { ContaInfo } from "./conta";
+import type { ContaInfo, PreviaDoSegmento, RecadoEnvioResultado, RecadoPedido, RecadosDoAdmin } from "./conta";
 import type { HostProbe } from "./maquina";
 import type { WhatsappStatus } from "./whatsapp";
 
@@ -319,6 +319,14 @@ export interface ContasJanelaApi {
   lerDiagnostico(contaId: string, deviceId: string, ambiente: AmbienteContas): Promise<DiagnosticosDoDevice>;
   /** Quem mais pesa nas contas do Claude que os clientes dividem, em 1, 7 ou 30 dias. Só o super admin lê. */
   lerUsoCompartilhado(dias: number, ambiente: AmbienteContas): Promise<UsoCompartilhadoLido>;
+  /** Recados do meu-bot enviados (todos, ou os que chegaram a uma conta), com as contagens. Só na produção. */
+  recados(conta: string | null, ambiente: AmbienteContas): Promise<RecadosDoAdmin>;
+  /** Quantas contas um segmento pegaria agora (só o super admin). */
+  recadoPrevia(segmento: string, versao: string | null, ambiente: AmbienteContas): Promise<PreviaDoSegmento>;
+  /** Manda um recado para uma conta (admin) ou para um segmento (só o super admin). */
+  recadoEnviar(pedido: RecadoPedido, ambiente: AmbienteContas): Promise<RecadoEnvioResultado>;
+  /** Tira o recado do app de quem ainda não dispensou. */
+  recadoCancelar(id: string, ambiente: AmbienteContas): Promise<RecadoEnvioResultado>;
   /** A sessão de staging deste admin: as contas de quem usa um app de staging (hoje, todo o Windows) ficam lá. */
   staging(): Promise<StagingDoAdmin>;
   /** Abre o login do ambiente de teste no navegador; a sessão chega pelo retorno ao app. */

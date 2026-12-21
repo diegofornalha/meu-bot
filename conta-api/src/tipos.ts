@@ -74,6 +74,8 @@ export interface ContaLinha {
   provedores: string;
   /** 1 = a conta guarda nome, usuário, plataforma e apps dos devices; 0 = só id e status. */
   dados_uso: number;
+  /** 0 = não quer recados de segmento (ofertas) no app (0031_recados.sql). */
+  recados_ofertas: number;
 }
 /** O perfil editável (console › Perfil), como a API devolve e recebe (`PATCH /conta`). */
 export interface PerfilApi { nomeProprio: string | null; sobrenome: string | null }
@@ -153,6 +155,8 @@ export interface ContaApi {
   provedores: string[];
   /** Console › "Dados de uso do produto": false = a conta guarda só id e status dos devices. */
   dadosUso: boolean;
+  /** Aceita recados de segmento (ofertas e novidades) no app. */
+  recadosOfertas: boolean;
   admin: "super" | "admin" | null;
   licenca: License;
   devices: DeviceApi[];

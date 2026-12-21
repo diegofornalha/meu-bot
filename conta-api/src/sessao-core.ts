@@ -234,7 +234,7 @@ export function validaPatchLicenca(raw: unknown): PatchLicenca | { erro: string 
 }
 // ---- Perfil da conta (console › Perfil), molde Rambox.
 /** `PATCH /conta`: campos omitidos ficam; null ou "" limpa; texto livre até 80 sem caracteres de controle. */
-export interface PatchPerfil { nomeProprio?: string | null; sobrenome?: string | null; dadosUso?: boolean }
+export interface PatchPerfil { nomeProprio?: string | null; sobrenome?: string | null; dadosUso?: boolean; recadosOfertas?: boolean }
 const TEXTOS_PERFIL = ["nomeProprio", "sobrenome"] as const;
 export function validaPatchPerfil(raw: unknown): PatchPerfil | { erro: string } {
   if (!isObj(raw)) return { erro: "corpo inválido" };
@@ -247,6 +247,7 @@ export function validaPatchPerfil(raw: unknown): PatchPerfil | { erro: string } 
     const t = v.trim(); p[k] = t === "" ? null : t;
   }
   if (raw.dadosUso !== undefined) { if (typeof raw.dadosUso !== "boolean") return { erro: "dadosUso: true ou false" }; p.dadosUso = raw.dadosUso; }
+  if (raw.recadosOfertas !== undefined) { if (typeof raw.recadosOfertas !== "boolean") return { erro: "recadosOfertas: true ou false" }; p.recadosOfertas = raw.recadosOfertas; }
   if (Object.keys(p).length === 0) return { erro: "nada para mudar" };
   return p;
 }

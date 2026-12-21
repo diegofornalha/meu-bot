@@ -15,6 +15,8 @@ import { posicaoNoCanto } from "../app/janela-core";
 import { abrirConsole, lerDiagnosticoDoAdmin, lerUsoCompartilhadoDoAdmin, lerVisaoDoAdmin } from "../conta/conta";
 import { abrirFichaNoStaging, aoMudarStaging, entrarNoStaging, lerDiagnosticoDoStaging, lerUsoCompartilhadoDoStaging, lerVisaoDoStaging, sairDoStaging, stagingDoAdmin } from "../conta/conta-staging";
 import { caminhoDaFicha } from "../conta/conta-core";
+import { chamarRecadosDoAdmin } from "../conta/conta";
+import { parseEnvioDoRecado, parsePreviaDoSegmento, parseRecadosDoAdmin } from "../conta/recados-core";
 
 let contasWin: BrowserWindow | null = null;
 const soDaJanela = (event: Electron.IpcMainInvokeEvent): void => {
@@ -57,6 +59,35 @@ export function registerContasIpc(): void {
     soDaJanela(event);
     const dias = (payload as { dias?: unknown } | null)?.dias;
     return ehStaging(payload) ? lerUsoCompartilhadoDoStaging(dias) : lerUsoCompartilhadoDoAdmin(dias);
+  });
+  // Recados do meu-bot: só na produção (a sessão de staging da janela é de leitura). A API confere quem pode o quê.
+  const soProducao = (payload: unknown): void => { if (ehStaging(payload)) throw new Error("recados só pela produção"); };
+  handleAdmin("contas:recados", async (event, payload: unknown) => {
+    soDaJanela(event); soProducao(payload);
+    const conta = (payload as { conta?: unknown } | null)?.conta;
+    const q = typeof conta === "string" && /^[0-9a-f-]{36}$/.test(conta) ? `?conta=${conta}` : "";
+    const r = await chamarRecadosDoAdmin("GET", `/admin/recados${q}`);
+    return parseRecadosDoAdmin(r.status, r.corpo);
+  });
+  handleAdmin("contas:recado-previa", async (event, payload: unknown) => {
+    soDaJanela(event); soProducao(payload);
+    const p = payload as { segmento?: unknown; versao?: unknown } | null;
+    const q = new URLSearchParams({ segmento: typeof p?.segmento === "string" ? p.segmento : "" });
+    if (typeof p?.versao === "string" && p.versao !== "") q.set("versao", p.versao);
+    const r = await chamarRecadosDoAdmin("GET", `/admin/recados/previa?${q.toString()}`);
+    return parsePreviaDoSegmento(r.status, r.corpo);
+  });
+  handleAdmin("contas:recado-enviar", async (event, payload: unknown) => {
+    soDaJanela(event); soProducao(payload);
+    const r = await chamarRecadosDoAdmin("POST", "/admin/recados", (payload as { pedido?: unknown } | null)?.pedido ?? null);
+    return parseEnvioDoRecado(r.status, r.corpo);
+  });
+  handleAdmin("contas:recado-cancelar", async (event, payload: unknown) => {
+    soDaJanela(event); soProducao(payload);
+    const id = (payload as { id?: unknown } | null)?.id;
+    if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) return { ok: false, erro: "recado fora do formato" };
+    const r = await chamarRecadosDoAdmin("POST", `/admin/recados/${id}/cancelar`);
+    return parseEnvioDoRecado(r.status, r.corpo);
   });
   handleAdmin("contas:staging", (event) => { soDaJanela(event); return stagingDoAdmin(); });
   handleAdmin("contas:staging-entrar", async (event) => { soDaJanela(event); return entrarNoStaging(); });

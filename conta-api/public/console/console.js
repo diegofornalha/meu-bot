@@ -1376,6 +1376,8 @@ function pintarPerfil(c) {
   if (cfg.passkey === "1") { const dd = el("dd"); dd.id = "pf-passkeys"; dl.append(el("dt", "", "Passkey"), dd); void passkeysPintar(); }
   // Dados de uso
   const cb = $("pf-dados-uso"); cb.checked = c.dadosUso !== false; cb.disabled = false;
+  // Recados de segmento (ofertas e novidades) no app
+  const rc = $("pf-recados-ofertas"); rc.checked = c.recadosOfertas !== false; rc.disabled = false;
   // Apagar
   const ap = $("pf-apagar"); ap.disabled = c.admin !== null; ap.dataset.confirma = ""; ap.textContent = "Apagar minha conta";
   ap.title = c.admin !== null ? "Um admin não apaga a própria conta: peça ao super admin para remover seu perfil de acesso antes." : "";
@@ -1400,6 +1402,15 @@ async function dadosUsoMudar(cb) {
   if (r.status !== 200) { cb.checked = !querido; cb.disabled = false; mostrarErro(erroDe(r)); return; }
   mostrarErro(null);
   ga.evento("dados_uso_alterado", { ligado: querido });
+  mostrarConsole(r.corpo);
+}
+async function recadosOfertasMudar(cb) {
+  const s = sessaoGuardada(); if (s === null) return;
+  const querido = cb.checked; cb.disabled = true;
+  const r = await api("PATCH", "/conta", { recadosOfertas: querido }, s.acesso);
+  if (r.status !== 200) { cb.checked = !querido; cb.disabled = false; mostrarErro(erroDe(r)); return; }
+  mostrarErro(null);
+  ga.evento("recados_ofertas_alterado", { ligado: querido });
   mostrarConsole(r.corpo);
 }
 async function senhaPedir(botao, email) {
@@ -1982,6 +1993,7 @@ $("btn-entrar").addEventListener("click", () => { $("btn-entrar").disabled = tru
 $("btn-sair").addEventListener("click", () => { void sair(); });
 $("pf-form").addEventListener("submit", (ev) => { ev.preventDefault(); void perfilSalvar(); });
 $("pf-dados-uso").addEventListener("change", (ev) => { void dadosUsoMudar(ev.currentTarget); });
+$("pf-recados-ofertas").addEventListener("change", (ev) => { void recadosOfertasMudar(ev.currentTarget); });
 $("pf-apagar").addEventListener("click", (ev) => { void contaApagar(ev.currentTarget); });
 $("ad-perfil-form").addEventListener("submit", (ev) => { ev.preventDefault(); const email = $("ad-perfil-email").value.trim().toLowerCase(); if (!email) return; void perfilGravar(email, $("ad-perfil-papel").value, $("ad-perfil-form").querySelector("button")).then(() => { $("ad-perfil-email").value = ""; }); });
 $("ad-busca-form").addEventListener("submit", (ev) => { ev.preventDefault(); void carregarVisao($("ad-busca").value.trim()).then(() => { if (conta !== null) mostrarConsole(conta); }).catch((e) => mostrarErro(e?.message ?? String(e))); });

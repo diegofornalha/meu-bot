@@ -1,6 +1,6 @@
 /** Contrato IPC · Janela do seletor de máquinas (picker). Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { PlanName } from "./licenca";
-import type { ContaView } from "./conta";
+import type { ContaView, RecadoApp } from "./conta";
 import type { HostProbe, InstallBackendResult, PickerInit, SshSyncResult, TailscaleCredentialState, TailscaleSshResult, WslEstadoView, WslPreparoResult } from "./maquina";
 import type { SupportPerson, VpsNovaResultado } from "./suporte";
 
@@ -41,7 +41,11 @@ export interface PickerSharedApi {
   contaSair(): Promise<ContaView>;
   contaAbrirConsole(caminho: string): Promise<void>;
   openExternal(url: string): Promise<void>;
-  on(channel: "picker:init" | "picker:install-progress" | "picker:vps-nova-progresso" | "conta:changed", callback: (payload: unknown) => void): () => void;
+  /** Recados do meu-bot pendentes desta conta (o cartão no topo do seletor). */
+  recadosLista(): Promise<RecadoApp[]>;
+  recadosDispensar(id: string): Promise<RecadoApp[]>;
+  recadosAbrir(id: string): Promise<void>;
+  on(channel: "picker:init" | "picker:install-progress" | "picker:vps-nova-progresso" | "conta:changed" | "recados:mudou", callback: (payload: unknown) => void): () => void;
 }
 
 /** Variante: cliente. Seletor do meu-bot normal: instalar, renomear, remover, Tailscale. */

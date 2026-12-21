@@ -17,3 +17,16 @@
 .conta-menu .cm-sep { height: 1px; background: var(--line); margin: 6px 4px; }
 .conta-menu .cm-dica { color: var(--muted); font-size: 11px; padding: 4px 10px 6px; }
 .conta-menu .cm-atalho { margin-left: auto; color: var(--muted); font-size: 11px; }
+
+/* Recado do meu-bot (lib/recado-cartao.ts): cartão no topo do seletor e faixa na janela principal. Uma coluna: o texto
+   quebra e os botões ficam embaixo dele, do iPhone Duo fechado (360 px) ao Mac largo. */
+.recado { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.recado[hidden] { display: none; }
+.recado-cab { display: flex; align-items: center; gap: 8px; }
+.recado-selo { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.recado-mais { font-size: 11px; color: var(--muted); }
+.recado-texto { margin: 0; font-size: 13px; line-height: 1.45; color: var(--fg); white-space: pre-line; overflow-wrap: anywhere; }
+.recado-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Na janela principal é uma faixa: sem margem de cartão, colada às outras faixas do topo. */
+.recado-faixa { margin: 0; border-radius: 0; border-width: 0 0 1px; padding: 10px 16px; }
+@media (min-width: 761px) { .recado-faixa { flex-direction: row; align-items: center; gap: 14px; } .recado-faixa .recado-texto { flex: 1; } }

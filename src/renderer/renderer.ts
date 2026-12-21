@@ -106,6 +106,7 @@ import type { XTermCtor } from "./terminal/terminal.js";
 import { askAgentAbout, cancelAutoSend, goToChatFromGuide, preencherChat } from "./conversa/ponte-chat.js";
 import { activityPage, ligarAtividade } from "./conversa/atividade.js";
 import { ligarRede, net, paintNet, setNet } from "./app/rede.js";
+import { ligarRecados } from "./lib/recado-cartao.js";
 import { alternarDepuracao, faixaLigada, ligarFaixaDepuracao } from "./depuracao/faixa.js";
 import { ligarTelaDepuracao } from "./depuracao/tela.js";
 import { alternarInstagramavel, instagramavelLigado, ligarInstagramavel } from "./depuracao/instagramavel.js";
@@ -2435,6 +2436,8 @@ ligarAtividade();
 /** A máquina desta janela é este próprio Mac (colima): sem internet o túnel segue, só o Claude não responde. */
 let hostLocalAddr = false;
 ligarRede();
+// Recado do meu-bot para esta conta: faixa sob a barra da janela até a pessoa dispensar.
+ligarRecados(document.getElementById("recado-bar") as HTMLElement, window.meuBot, (cb) => { window.meuBot.on("recados:mudou", cb); });
 ligarFaixaDepuracao();
 ligarTelaDepuracao();
 ligarInstagramavel();

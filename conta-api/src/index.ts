@@ -35,6 +35,7 @@ import { postLeadRef, rotaLeads } from "./rotas/leads.js";
 import { deleteDeviceDaConta, deleteSuporteRemoto, postDiagnostico, postSuporteRemoto } from "./rotas/devices.js";
 import { getAcesso, getAdminAcessos, postAcesso, rotaProvisionador } from "./rotas/acessos.js";
 import { getAdminUsoCompartilhado } from "./rotas/uso.js";
+import { getAdminRecados, getPreviaSegmento, getRecados, postCancelarRecado, postMarcaRecado, postRecado } from "./rotas/recados.js";
 import { deleteMaquina, deleteMaquinaVista, postMaquina, postMaquinaVista, postRenovarLicenca } from "./rotas/maquinas.js";
 import { marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
 import { itemPorSlug, nomesDosApps, selosDePlano } from "./marketplace-core.js";
@@ -141,7 +142,7 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
   else if (rota.startsWith("GET /provisionador/") || rota.startsWith("POST /provisionador/")) return comCabecalhos((await rotaProvisionador(rota, req, env, url)) ?? json({ erro: "rota desconhecida" }, 404), {});
   // Webhook da AbacatePay: sem login (prova a origem pelo secret e o corpo pela assinatura) e sem CORS.
   else if (rota === "POST /pagamentos/abacatepay") return comCabecalhos(await postWebhookAbacate(req, env, url, espera), {});
-  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^POST \/conta\/devices\//.test(rota) || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
+  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^(GET|POST) \/conta\/recados(\/|$)/.test(rota) || /^POST \/conta\/devices\//.test(rota) || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
     const auth = await autenticar(req, env);
     const atender = /^POST \/admin\/pedidos\/([A-Za-z0-9-]{1,40})\/atender$/.exec(rota);
     const licenca = /^PATCH \/admin\/contas\/([A-Za-z0-9-]{1,40})\/licenca$/.exec(rota);
@@ -172,6 +173,8 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     const org = /^(GET|PATCH|DELETE) \/orgs\/([a-z0-9-]{1,40})$/.exec(rota);
     const membroNovo = /^POST \/orgs\/([a-z0-9-]{1,40})\/membros$/.exec(rota);
     const membro = /^(PATCH|DELETE) \/orgs\/([a-z0-9-]{1,40})\/membros\/([^/]{3,200})$/.exec(rota);
+    const marcaRecado = /^POST \/conta\/recados\/([0-9a-f-]{36})\/(dispensado|clicado)$/.exec(rota);
+    const cancelarRecado = /^POST \/admin\/recados\/([0-9a-f-]{36})\/cancelar$/.exec(rota);
     const adminOrg = /^PATCH \/admin\/orgs\/([a-z0-9-]{1,40})$/.exec(rota);
     if (auth === null) res = json({ erro: "entre de novo" }, 401, { "www-authenticate": "Bearer" });
     else if (rota === "GET /orgs") res = await getOrgs(auth, env);
@@ -181,6 +184,12 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     else if (membro !== null) res = membro[1] === "PATCH" ? await patchMembro(auth, env, membro[2]!, membro[3]!, req) : await deleteMembro(auth, env, membro[2]!, membro[3]!);
     else if (adminOrg !== null) res = await patchAdminOrg(auth, env, adminOrg[1]!, req);
     else if (rota === "GET /conta") res = await getConta(auth, env);
+    else if (rota === "GET /conta/recados") res = await getRecados(auth, env);
+    else if (marcaRecado !== null) res = await postMarcaRecado(auth, env, marcaRecado[1]!, marcaRecado[2] === "clicado" ? "clicado" : "dispensado");
+    else if (rota === "GET /admin/recados") res = await getAdminRecados(auth, env, url);
+    else if (rota === "GET /admin/recados/previa") res = await getPreviaSegmento(auth, env, url);
+    else if (rota === "POST /admin/recados") res = await postRecado(auth, env, req);
+    else if (cancelarRecado !== null) res = await postCancelarRecado(auth, env, cancelarRecado[1]!);
     else if (rota === "PATCH /conta") res = await patchConta(auth, env, req);
     else if (rota === "DELETE /conta") res = await deleteConta(auth, env);
     else if (rota === "POST /conta/senha") res = await postSenha(auth, env);

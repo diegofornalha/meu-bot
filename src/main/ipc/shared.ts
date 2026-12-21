@@ -51,6 +51,7 @@ import { validaBusca, validaId, validaMax, validaPagina } from "../google/gmail-
 import { CONJUNTOS_DADOS } from "../google/google-core";
 import { gmailAgenteParar } from "../google/gmail-api";
 import { abrirConsole, atualizarConta, cancelarEntrada, contaView, entrar as contaEntrar, sair as contaSair } from "../conta/conta";
+import { abrirRecado, dispensarRecado, recadosAgora } from "../conta/recados";
 import { changeWindowZoom, currentZoom } from "../app/zoom";
 import { parseZoomAction } from "../app/zoom-core";
 import { caps, compilacao } from "../app/variant";
@@ -118,6 +119,9 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
   handleShared("conta:entrar", () => contaEntrar());
   handleShared("conta:cancelar", () => cancelarEntrada());
   handleShared("conta:sair", () => contaSair());
+  handleShared("recados:lista", () => recadosAgora());
+  handleShared("recados:dispensar", (_event, payload: unknown) => dispensarRecado((payload as { id?: unknown } | null)?.id));
+  handleShared("recados:abrir", (_event, payload: unknown) => abrirRecado((payload as { id?: unknown } | null)?.id));
   handleShared("conta:console", (_event, payload: unknown) => abrirConsole(typeof (payload as { caminho?: unknown } | null)?.caminho === "string" ? (payload as { caminho: string }).caminho : "/account/overview"));
   // O que a pessoa fez na interface (origem "tela"): vai ao fluxo e ao log com a máquina da janela. Só com o modo ligado.
   handleShared("depuracao:tela", (event, payload: unknown) => {

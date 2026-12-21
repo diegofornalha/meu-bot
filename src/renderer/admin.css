@@ -359,3 +359,12 @@ body.duo-fechado .auditoria-entrega > span + span::before { content: " · "; }
   body .adm-pagina .adm-tabela.em-cartoes .usuarios-ssh { white-space: normal; overflow-wrap: anywhere; }
   body .adm-pagina .adm-tabela.em-cartoes td .adm-selo.quebra { white-space: normal; overflow-wrap: anywhere; border-radius: var(--r-3); }
 }
+
+/* Recados do meu-bot (admin/recados-page.ts): formulário na linha da conta e na vista Recados. */
+.recado-form, .recado-segmento { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; max-width: 640px; }
+.recado-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); resize: vertical; }
+.recado-form input[type="text"], .recado-form input[type="url"], .recado-segmento input[type="text"], .recado-form select, .recado-segmento select { font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.recado-form-botao { display: flex; flex-wrap: wrap; gap: 6px; }
+.recado-form-botao input { flex: 1 1 180px; min-width: 0; }
+.recado-form-chave { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.recado-segmento { border-bottom: 1px solid var(--line); margin-bottom: 8px; }
