@@ -2,7 +2,7 @@
  * Variante: admin. Textos e linhas da página "Suporte" do meu-bot-admin e do seletor de pessoas, sem DOM.
  * Puro: testável com node --test. O desenho fica em admin/suporte-page.ts e admin/picker-chrome.ts.
  */
-import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, SupportPerson, SupportProgress, UsuariosVisao } from "../../shared/ipc";
+import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, MedidorDaBox, MedidorVisao, SupportPerson, SupportProgress, UsuariosVisao } from "../../shared/ipc";
 import { tutorialNumber } from "./tutoriais.js";
 import { tam, toneEspaco } from "./espaco.js";
 
@@ -367,7 +367,7 @@ export const MISSING_ADMIN_KEY_TEXT = "⚠ falta a chave ~/.ssh/meu-bot-admin ne
  * (0 a 100, ou null), as linhas de detalhe e o tom do bloco. `alerta` é a linha que explica o tom.
  */
 export interface BlocoDeNumero {
-  id: "disco" | "ram" | "boxes" | "cpu";
+  id: "disco" | "ram" | "boxes" | "cpu" | "gargalo";
   rotulo: string; valor: string; resto: string;
   barraPct: number | null; nivel: "warn" | "bad" | null;
   detalhe: string[]; alerta: string | null; tom: "aviso" | "erro" | null;
@@ -426,4 +426,56 @@ export function blocosDaMaquina(v: Pick<UsuariosVisao, "usuarios" | "discoKb" | 
     }
   }
   return out;
+}
+
+const mbTexto = (mb: number): string => tam(Math.round(mb) * 1024);
+const DICA_GARGALO = "Pelo uso medido de minuto em minuto pelo medidor de recursos desta máquina, não pela soma dos tetos: teto não é reserva, a memória que um usuário não usa fica livre para os outros. Memória: o pior momento da memória própria de todos os usuários juntos contra o teto deles. Processador: a carga em 95% do tempo contra os núcleos.";
+/**
+ * O bloco "Gargalo" da aba Usuários: onde a máquina aperta primeiro, pelo histórico do medidor. null = nada a mostrar
+ * (quem não é o super admin não recebe o histórico). Sem medidor ou sem leitura ainda, o bloco diz o que falta.
+ */
+export function blocoGargalo(r: MedidorVisao | null): BlocoDeNumero | null {
+  if (r === null) return null;
+  const vazio = (resto: string, detalhe: string): BlocoDeNumero => ({ id: "gargalo", rotulo: "Gargalo", valor: "—", resto, barraPct: null, nivel: null, detalhe: [detalhe], alerta: null, tom: null, dica: DICA_GARGALO });
+  if (r.resumo.estado === "sem-medidor") return vazio("sem histórico", "O medidor de recursos ainda não está nesta máquina: instale em Preparar máquina.");
+  const g = r.gargalo;
+  if (r.resumo.estado === "vazio" || g === null) return vazio("medindo", "O medidor acabou de ser ligado: a primeira leitura sai em 1 minuto.");
+  const nome = g.recurso === "ram" ? "a memória" : "o processador";
+  const horas = g.desde !== null && g.ate !== null ? Math.max(1, Math.round((g.ate - g.desde) / 3_600_000)) : null;
+  const periodo = horas === null ? "" : horas < 48 ? `${horas} h` : `${Math.round(horas / 24)} dias`;
+  const detalhe = [g.nivel === "ok" ? `sem gargalo: o recurso mais usado é ${nome}` : `o gargalo é ${nome}`, ...g.itens.map((i) => i.texto)];
+  if (g.cabemMais !== null && g.tipicoMb !== null) detalhe.push(`${g.cabemMais === 0 ? "não cabe mais nenhum usuário" : g.cabemMais === 1 ? "cabe mais 1 usuário" : `cabem mais ${g.cabemMais} usuários`} como os de hoje (uso típico: ${mbTexto(g.tipicoMb)} cada)`);
+  if (g.apertadas.length > 0) detalhe.push(`ficaram sem folga no período: ${g.apertadas.join(", ")}`);
+  if (periodo !== "") detalhe.push(`medido em ${periodo}, ${g.leituras} leituras`);
+  return {
+    id: "gargalo", rotulo: "Gargalo", valor: `${g.usoPct}%`, resto: g.recurso === "ram" ? "da memória no pior momento" : "do processador em 95% do tempo",
+    barraPct: Math.min(100, Math.max(0, g.usoPct)), nivel: g.nivel === "erro" ? "bad" : g.nivel === "aviso" ? "warn" : null, detalhe,
+    alerta: g.nivel === "erro" ? "a máquina está no limite para os usuários que tem: mais um usuário pesado trava os outros" : g.nivel === "aviso" ? "a máquina está ficando pequena: planeje antes de pôr mais usuários" : null,
+    tom: g.nivel === "erro" ? "erro" : g.nivel === "aviso" ? "aviso" : null, dica: DICA_GARGALO,
+  };
+}
+
+/** Uma barra do histórico de um usuário: a altura (0 a 100), se passou de 85% do aperto, e o que dizer ao passar o mouse. */
+export interface BarraDoHistorico { pct: number | null; alto: boolean; titulo: string }
+export interface HistoricoDaBox { barras: BarraDoHistorico[]; /** Onde fica o aperto na mesma escala (0 a 100); null = sem teto. */ linhaPct: number | null; texto: string; titulo: string }
+/**
+ * O histórico de memória de um usuário para a célula RAM: 24 barras (o maior valor de cada hora), a linha do aperto, uma
+ * frase curta e o título com todos os números (é ele que faz as vezes de tabela). null sem leitura nas últimas 24 h.
+ */
+export function historicoDaBox(b: MedidorDaBox | undefined): HistoricoDaBox | null {
+  if (b === undefined || b.serie24h.every((v) => v === null)) return null;
+  const maior = Math.max(...b.serie24h.map((v) => v ?? 0), b.propriaMaxMb ?? 0);
+  const escala = Math.max(b.apertoMb ?? 0, maior, 1);
+  const n = b.serie24h.length;
+  const barras = b.serie24h.map((v, i): BarraDoHistorico => {
+    const ha = n - 1 - i, quando = ha === 0 ? "na última hora" : ha === 1 ? "há 1 h" : `há ${ha} h`;
+    return v === null ? { pct: null, alto: false, titulo: `${quando}: sem leitura` } : { pct: Math.round((v * 100) / escala), alto: b.apertoMb !== null && v >= b.apertoMb * 0.85, titulo: `${quando}: até ${mbTexto(v)}` };
+  });
+  const partes = [`Memória própria, o maior valor de cada hora nas últimas 24 h${b.apertoMb !== null ? ` (a linha é o aperto, ${mbTexto(b.apertoMb)})` : ""}`];
+  if (b.propriaP50Mb !== null && b.propriaP95Mb !== null && b.propriaMaxMb !== null) partes.push(`no período: metade do tempo até ${mbTexto(b.propriaP50Mb)}, 95% do tempo até ${mbTexto(b.propriaP95Mb)}, pico de ${mbTexto(b.propriaMaxMb)}`);
+  partes.push(b.minutosApertada === 0 ? "nenhum minuto sem folga" : `${b.minutosApertada} min sem folga`);
+  if (b.conversasMax !== null && b.conversasMax > 0) partes.push(`até ${b.conversasMax} ${b.conversasMax === 1 ? "conversa" : "conversas"} ao mesmo tempo${b.mbPorConversa !== null ? `, cerca de ${mbTexto(b.mbPorConversa)} por conversa` : ""}`);
+  if (b.estranguladoPct !== null && b.estranguladoPct >= 1) partes.push(`processador segurado pela cota em ${b.estranguladoPct}% do tempo`);
+  if (b.mortes > 0) partes.push(`${b.mortes} ${b.mortes === 1 ? "processo morto" : "processos mortos"} por falta de memória`);
+  return { barras, linhaPct: b.apertoMb === null ? null : Math.round((b.apertoMb * 100) / escala), texto: `pico ${mbTexto(maior)}${b.minutosApertada > 0 ? ` · ${b.minutosApertada} min sem folga` : ""}`, titulo: `${partes.join(" · ")}.` };
 }

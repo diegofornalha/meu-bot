@@ -5,7 +5,7 @@
  * regra do Navegador: regravado inteiro a cada aplicação, nunca toca no resto do arquivo. Puro: só texto e script.
  */
 
-export const CONTEXTO_VERSAO = 3;
+export const CONTEXTO_VERSAO = 4;
 export const CONTEXTO_START = `<!-- meu-bot:maquina v${CONTEXTO_VERSAO} inicio -->`;
 export const CONTEXTO_END = `<!-- meu-bot:maquina v${CONTEXTO_VERSAO} fim -->`;
 
@@ -18,6 +18,7 @@ export const CONTEXTO_MD = [
   "- **Usuários de sistema que pacotes criam:** `nova` (UID < 1000, home `/var/lib/nova` inexistente, senha travada) vem do pacote `novnc` da tela do bot, por herança do OpenStack; `auditoria` é a central de auditoria do meu-bot. Não apague nem \"conserte\".",
   "- **/opt/hermes, /opt/openclaw, /opt/transcriber:** Hermes, OpenClaw e o transcritor de áudio para todos (dono root, só leitura para os outros); atalhos em `/usr/local/bin/{hermes,openclaw,gh}`.",
   "- **Memória e disco:** `/swapfile` de 8 GB com `/etc/sysctl.d/90-meu-bot-swap.conf`; `usrquota` no `/`; `user.slice` com `MemoryMax` (reserva para o sistema) e `MemorySwapMax`/`MemoryLow`/`CPUWeight` por box.",
+  "- **Medidor de recursos:** `/opt/meu-bot-medidor`, com o timer `meu-bot-medidor` (a cada minuto) e o histórico em `/var/lib/meu-bot-medidor` (um CSV por dia, 30 dias): lê os cgroups e grava a memória e o processador de cada usuário para o painel do admin. Só mede: não muda teto nem mata processo.",
   "- **Rede:** `/etc/systemd/resolved.conf.d/meu-bot-sem-llmnr.conf` (LLMNR desligado de propósito; o resolvedor não responde na porta 5355).",
   "- **Acessos por SSH:** `/etc/ssh/sshd_config.d/01-meu-bot.conf` (SSH só por chave, sem senha) e `01-meu-bot-admin-chaves.conf` (o sshd também lê `/etc/ssh/meu-bot-admin/<conta>`, onde o root autoriza cada admin numa box). O vigia de acessos fica em `/opt/meu-bot-acessos-vigia`, com o timer `meu-bot-acessos-vigia` e o estado em `/var/lib/meu-bot-acessos-vigia`: lê o journal do sshd, registra na auditoria do root quem entrou e tira de uma conta a cópia da chave de um admin que o root já autorizou nela. Não desligue nem apague.",
   "- **Gateway do OpenClaw por conta:** `systemd --user openclaw-gateway.service`, drop-in `openclaw-gateway.service.d/meu-bot-leve.conf` (heap do Node limitada) e `plugins.allow` enxuto; o plugin `meu-bot-guarda` e o timer `meu-bot-vigia-gateway` são do meu-bot.",

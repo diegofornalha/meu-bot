@@ -6,7 +6,7 @@
  * O guia dos tutoriais do cliente usa as mesmas peças (selo, faixa de aviso, cartão recolhido, botão com ícone) na lista
  * "Mais contas do Claude" (agente/contas-agente.ts): o admin.css é carregado pelo index.html nas duas variantes.
  */
-import type { BlocoDeNumero, HealthLine } from "../lib/admin-view.js";
+import type { BlocoDeNumero, HealthLine, HistoricoDaBox } from "../lib/admin-view.js";
 import { el } from "../lib/dom.js";
 import { icone, type NomeIcone } from "../lib/icones.js";
 
@@ -192,4 +192,34 @@ export function caixaDaTabela(t: HTMLTableElement): HTMLElement {
   const c = el("div", "adm-tabela-caixa");
   c.append(t);
   return c;
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+/**
+ * O histórico de um usuário em barras (uma por hora, a mais nova à direita), com a linha do aperto e a frase curta
+ * embaixo. Cada barra diz o valor ao passar o mouse; o título do conjunto traz todos os números. Uma série só: sem
+ * legenda. A barra que passou de 85% do aperto muda de cor, e a frase ao lado diz o mesmo em palavras.
+ */
+export function historicoEmBarras(h: HistoricoDaBox): HTMLElement {
+  const L = 4, A = 20, largura = h.barras.length * L;
+  const caixa = el("div", "adm-historico"); caixa.title = h.titulo;
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${largura} ${A}`); svg.setAttribute("width", String(largura)); svg.setAttribute("height", String(A));
+  svg.setAttribute("role", "img"); svg.setAttribute("aria-label", h.titulo);
+  h.barras.forEach((b, i) => {
+    const r = document.createElementNS(SVG, "rect");
+    const alt = b.pct === null ? 1 : Math.max(1, Math.round((Math.min(100, b.pct) * A) / 100));
+    r.setAttribute("x", String(i * L)); r.setAttribute("y", String(A - alt)); r.setAttribute("width", String(L - 1)); r.setAttribute("height", String(alt)); r.setAttribute("rx", "1");
+    r.setAttribute("class", b.pct === null ? "sem" : b.alto ? "alto" : "");
+    const t = document.createElementNS(SVG, "title"); t.textContent = b.titulo; r.append(t);
+    svg.append(r);
+  });
+  if (h.linhaPct !== null && h.linhaPct <= 100) {
+    const y = Math.min(A - 0.5, Math.max(0.5, A - (h.linhaPct * A) / 100));
+    const l = document.createElementNS(SVG, "line");
+    l.setAttribute("x1", "0"); l.setAttribute("x2", String(largura)); l.setAttribute("y1", String(y)); l.setAttribute("y2", String(y)); l.setAttribute("class", "aperto");
+    svg.append(l);
+  }
+  caixa.append(svg, el("span", "hint", h.texto));
+  return caixa;
 }

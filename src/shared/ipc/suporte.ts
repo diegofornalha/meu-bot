@@ -150,6 +150,35 @@ export interface Pressao {
 }
 /** Quantas boxes cabem na RAM com o teto padrão por box, e quanta CPU já está prometida. */
 export interface Capacidade { boxes: number; cabem: number; capMb: number; padraoMb: number; reservaAplicada: boolean; cpuNucleos: number | null; cpuPrometidoPct: number }
+/**
+ * Histórico de recursos (medidor de root, src/main/admin/medidor-core.ts): o que cada usuário usou nos últimos dias.
+ * Memória "própria" é a anônima (a que o kernel não solta); MB; null = sem dado (sem teto, máquina sem o arquivo).
+ */
+export interface MedidorDaBox {
+  nome: string; leituras: number; propriaP50Mb: number | null; propriaP95Mb: number | null; propriaMaxMb: number | null;
+  /** Teto e aperto em vigor na última leitura (null = sem teto). */ tetoMb: number | null; apertoMb: number | null;
+  /** Maior espera por memória e por processador (% de um minuto com processo parado esperando). */ esperaMemMax: number | null; esperaCpuMax: number | null;
+  /** Leituras (≈ minutos) com espera por memória de 10% ou mais, ou a memória própria a 85% do aperto. */ minutosApertada: number;
+  /** % do período em que o kernel segurou o processador dele pela cota. */ estranguladoPct: number | null;
+  bateuNoTeto: number; mortes: number; /** Mais respostas do agente ao mesmo tempo. */ conversasMax: number | null;
+  /** MB a mais por conversa a mais (null = sem leituras ou sem variação para estimar). */ mbPorConversa: number | null;
+  /** Maior memória própria por hora nas últimas 24 h, e a cada 6 h nos últimos 7 dias (null = sem leitura no intervalo). */ serie24h: (number | null)[]; serie7d: (number | null)[];
+}
+export interface MedidorResumo {
+  /** ok; sem-medidor (ainda não instalado nesta máquina); vazio (instalado, sem leitura no período). */ estado: "ok" | "sem-medidor" | "vazio";
+  /** Primeira e última leitura do período (ms) e quantas foram. */ desde: number | null; ate: number | null; leituras: number;
+  maquina: { totalMb: number | null; /** Teto de todos os usuários juntos (user.slice); null = sem a reserva aplicada. */ tetoUsuariosMb: number | null; propriaP50Mb: number | null; propriaP95Mb: number | null; propriaMaxMb: number | null; disponivelMinMb: number | null; esperaMemMax: number | null; esperaCpuP95: number | null; cargaP95: number | null; nucleos: number | null } | null;
+  boxes: MedidorDaBox[];
+}
+/** Onde a máquina aperta primeiro, pelo uso medido (gargaloDe em medidor-core.ts). */
+export interface GargaloVisao {
+  recurso: "ram" | "cpu"; usoPct: number; nivel: "ok" | "aviso" | "erro"; itens: { recurso: "ram" | "cpu"; usoPct: number; texto: string }[];
+  /** Uso típico (p95) de um usuário ativo, e quantos como ele ainda cabem na RAM; null sem medida para estimar. */ tipicoMb: number | null; cabemMais: number | null;
+  /** Usuários que ficaram apertados ou tiveram processo morto por memória no período. */ apertadas: string[];
+  desde: number | null; ate: number | null; leituras: number;
+}
+/** O que o canal `admin:medidor` devolve: null para quem não é o super admin (o histórico é só dele, como a Auditoria). */
+export interface MedidorVisao { resumo: MedidorResumo; gargalo: GargaloVisao | null }
 /** Aba "Usuários" do admin (máquina em que se entra como root): um usuário Linux de login. */
 export interface UsuarioMaquina { nome: string; uid: number; home: string; shell: string; sudo: boolean; meuBot: boolean; chave: boolean; /** Conta expirada na máquina (é como o provisionador suspende uma box): o sshd a recusa até com a chave certa, então o admin não tenta entrar nela. */ suspensa: boolean; /** Disco usado e limite macio (KB), pela cota; null = cota desligada (usado) ou sem limite (limite). `hardKb` = limite duro (folga de 7 dias); null = máquina antiga. */ usadoKb: number | null; limiteKb: number | null; hardKb: number | null; /** RAM dos processos dele agora (KB). */ ramKb: number; /** Tetos do systemd: RAM (MB) e CPU (% de um núcleo); null = sem teto. */ ramMaxMb: number | null; cpuMaxPct: number | null; /** Isolamento (systemd): swap máxima (MB; null = sem teto), memória protegida (MB) e peso de CPU; null = nunca aplicado / máquina antiga. */ swapMaxMb: number | null; lowMb: number | null; cpuWeight: number | null; /** O cgroup dele agora e a leitura; null = sem cgroup v2 / máquina antiga. */ box: PressaoBox | null; pressao: Pressao | null; /** Nome de exibição (descrição do usuário no Linux); "" = sem. */ apelido: string; /** Linger: o agente dele segue rodando sem ele conectado e volta ao reiniciar. */ ligado: boolean; /** A conta passou pelo onboarding: backend do meu-bot instalado e o Hermes como agente do WhatsApp. */ pronto: boolean; /** Backend do meu-bot na pasta própria dela (~/.local/share/meu-bot/backend) e a versão gravada; null = instalado antes do VERSION (conta como antigo). */ backendInstalado: boolean; backendVersao: string | null }
 /** A lista e como este Mac chega à máquina (para mostrar `ssh nome@endereço`). */
@@ -196,7 +225,7 @@ export type ClasseChave = "voce" | "admin" | "cliente" | "entrega" | "desconheci
 export interface ChaveDeAcesso { impressao: string; comentario: string; origem: "root" | "conta"; classe: ClasseChave; /** Nome do admin inscrito (só na classe "admin"). */ admin: string | null; /** Qual chave deste Mac (só na classe "voce"): a do app admin (~/.ssh/meu-bot-admin) ou uma pessoal (~/.ssh/id_…). */ desteMac: "app" | "pessoal" | null }
 /** "Quem entra" na aba Usuários: as chaves de cada conta (root primeiro) e os admins que o super admin pode autorizar. */
 export interface AcessosVisao { /** Este app é o do super admin (só ele autoriza, revoga e remove). */ superAdmin: boolean; /** O sshd já consulta o arquivo do root de cada conta. */ ligado: boolean; /** O SSH aceita senha (null = não leu). */ senha: boolean | null; admins: { nome: string; impressao: string }[]; contas: { conta: string; chaves: ChaveDeAcesso[] }[] }
-export type PrepararId = "swap" | "cota" | "governanca" | "llmnr" | "pacotes" | "gh" | "hermes" | "transcritor" | "openclaw" | "openclaw-leve" | "claude-global" | "ollama" | "voz" | "contexto" | "link-publico" | "chromium" | "ssh-chave" | "acessos-vigia";
+export type PrepararId = "swap" | "cota" | "governanca" | "llmnr" | "pacotes" | "gh" | "hermes" | "transcritor" | "openclaw" | "openclaw-leve" | "claude-global" | "ollama" | "voz" | "contexto" | "link-publico" | "chromium" | "ssh-chave" | "acessos-vigia" | "medidor";
 /** ok; falta (o botão aplica); humano (login do root, domínio: resolve na aba apontada por `pagina`). */
 export type PrepararEstado = "ok" | "falta" | "humano";
 export interface ItemPreparar { id: PrepararId; titulo: string; estado: PrepararEstado; /** O que falta ou o que a pessoa precisa fazer. */ detalhe: string; /** Desligado por padrão no "aplicar" a não ser que o admin marque (Chromium). */ opcional: boolean; /** Passo humano que se resolve em outra aba do admin. */ pagina?: "claude-global" | "link-publico" }

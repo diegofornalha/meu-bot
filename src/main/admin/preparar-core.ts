@@ -14,6 +14,7 @@ import { COTA_ESTADO_SH, COTA_LIGAR_SH, HERMES_ESTADO_SH, OPENCLAW_ESTADO_SH, TR
 import { CG_DIR, CG_SERVICO } from "./claude-global-core";
 import { senhaDesligarSh } from "./acessos-core";
 import { VIGIA_ESTADO_SH, VIGIA_VERSAO, lerVigia, vigiaInstalarSh } from "./acessos-vigia-core";
+import { MEDIDOR_ESTADO_SH, MEDIDOR_VERSAO, lerMedidor, medidorInstalarSh } from "./medidor-core";
 import { OG_ESTADO_SH } from "./ollama-global-core";
 import { VG_ESTADO_SH } from "./voz-global-core";
 import { LP_ETC } from "./link-publico-core";
@@ -30,11 +31,11 @@ export const PACOTES_TELA = ["xvfb", "x11-utils", "openbox", "x11vnc", "novnc", 
 export const PACOTE_CHROMIUM = "chromium";
 export const PACOTE_RE = /^[a-z0-9][a-z0-9.+-]{1,60}$/;
 /** Ordem de aplicação (dependências): swap e cota antes de qualquer apt; pacotes antes do gh; Hermes antes do transcritor (só para reaproveitar o modelo; o transcritor vale para OpenClaw e Hermes) e do Claude Global (usa o Node de /opt/hermes). */
-export const ORDEM_PREPARAR: readonly PrepararId[] = ["swap", "cota", "governanca", "llmnr", "ssh-chave", "acessos-vigia", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "chromium"];
+export const ORDEM_PREPARAR: readonly PrepararId[] = ["swap", "cota", "governanca", "llmnr", "ssh-chave", "acessos-vigia", "medidor", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "chromium"];
 /** Ordem da lista na tela: o link público entre o Claude Global e o Chromium (os dois humanos juntos). */
-export const ORDEM_LISTA: readonly PrepararId[] = ["swap", "cota", "governanca", "llmnr", "ssh-chave", "acessos-vigia", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "link-publico", "chromium"];
+export const ORDEM_LISTA: readonly PrepararId[] = ["swap", "cota", "governanca", "llmnr", "ssh-chave", "acessos-vigia", "medidor", "pacotes", "gh", "hermes", "transcritor", "openclaw", "openclaw-leve", "claude-global", "ollama", "voz", "contexto", "link-publico", "chromium"];
 export const TITULOS: Record<PrepararId, string> = {
-  swap: "Memória de reserva (swap de 8 GB)", cota: "Cota de disco por usuário", governanca: "Governança de RAM/CPU", llmnr: "Rede: LLMNR desligado (o resolvedor não responde na porta 5355)", "ssh-chave": "SSH só por chave (senha desligada)", "acessos-vigia": "Vigia de acessos (quem entrou por SSH, chaves que ninguém autorizou)", pacotes: "Pacotes do sistema (jq, ffmpeg e a tela do bot)",
+  swap: "Memória de reserva (swap de 8 GB)", cota: "Cota de disco por usuário", governanca: "Governança de RAM/CPU", llmnr: "Rede: LLMNR desligado (o resolvedor não responde na porta 5355)", "ssh-chave": "SSH só por chave (senha desligada)", "acessos-vigia": "Vigia de acessos (quem entrou por SSH, chaves que ninguém autorizou)", "medidor": "Medidor de recursos (histórico de memória e processador por usuário)", pacotes: "Pacotes do sistema (jq, ffmpeg e a tela do bot)",
   gh: "GitHub CLI para todos (/usr/local/bin/gh)", hermes: "Hermes para todos (/opt/hermes)", transcritor: "Transcritor de áudio para todos (/opt/transcriber)",
   openclaw: "OpenClaw para todos (/opt/openclaw)", "openclaw-leve": "OpenClaw leve (só os plugins usados, heap do Node limitada)",
   "claude-global": "Claude Code Global", ollama: "Modo grátis para todos (Ollama da máquina)", voz: "Voz para todos (Kokoro da máquina)", contexto: "Contexto para os agentes (o que é do meu-bot nesta máquina)", "link-publico": "Link Público Global", chromium: "Navegador na tela do bot (Chromium)",
@@ -80,6 +81,7 @@ ${COTA_ESTADO_SH}
 ${LLMNR_ESTADO_SH}
 echo "SSHSENHA=$(sshd -T 2>/dev/null | sed -n 's/^passwordauthentication //p')"
 ${VIGIA_ESTADO_SH}
+${MEDIDOR_ESTADO_SH}
 R=$(systemctl show user.slice -p MemoryMax --value 2>/dev/null); if [ -n "$R" ] && [ "$R" != infinity ]; then echo RESERVA=1; else echo RESERVA=0; fi
 S=""; for n in $(awk -F: '$3>=1000 && $3<60000 && $7 !~ /(nologin|false)$/ {print $1}' /etc/passwd); do case "$n" in openclaw|hermes|auditoria) continue;; esac; g=" $(id -nG "$n" 2>/dev/null) "; case "$g" in *" sudo "*|*" wheel "*|*" admin "*) continue;; esac; u=$(id -u "$n" 2>/dev/null); [ -d "/sys/fs/cgroup/user.slice/user-$u.slice" ] || continue; [ "$(systemctl show "user-$u.slice" -p MemorySwapMax --value 2>/dev/null)" = infinity ] && S="$S $n"; done; echo "SEMISO=\${S# }"
 P=""; for p in ${TODOS_PACOTES.join(" ")}; do if dpkg-query -W -f='\${Status}' "$p" 2>/dev/null | grep -q "install ok installed"; then P="$P $p=1"; else P="$P $p=0"; fi; done; echo "PACOTES=\${P# }"
@@ -147,6 +149,11 @@ export function lerPreparar(out: string): PrepararLido {
   porId.set("acessos-vigia", vigia === null ? item("acessos-vigia", "ok", "não se aplica: esta máquina não respondeu sobre o vigia")
     : vigia.ok ? item("acessos-vigia", "ok", `v${vigia.versao}, a cada 5 minutos: entradas por SSH e chaves sem autorização vão para a auditoria do root`)
     : item("acessos-vigia", "falta", vigia.versao === 0 ? "ninguém registra quem entra por SSH nesta máquina: o nome na auditoria é só o que o app de cada admin declara" : vigia.versao < VIGIA_VERSAO ? `o vigia instalado é o v${vigia.versao}; o deste app é o v${VIGIA_VERSAO}` : "o vigia está instalado, mas o timer dele está parado"));
+  // Medidor de recursos: o histórico por usuário que diz onde a máquina aperta. Sem systemd ou sem resposta, não se aplica.
+  const medidor = lerMedidor(out);
+  porId.set("medidor", medidor === null ? item("medidor", "ok", "não se aplica: esta máquina não respondeu sobre o medidor")
+    : medidor.ok ? item("medidor", "ok", `v${medidor.versao}, a cada minuto: memória e processador de cada usuário, guardados por 30 dias (aba Usuários, bloco Gargalo)`)
+    : item("medidor", "falta", medidor.versao === 0 ? "a aba Usuários só mostra o instante: sem o histórico não dá para dizer onde a máquina aperta quando entram mais usuários" : medidor.versao < MEDIDOR_VERSAO ? `o medidor instalado é o v${medidor.versao}; o deste app é o v${MEDIDOR_VERSAO}` : "o medidor está instalado, mas o timer dele está parado"));
   porId.set("pacotes", faltamPacotes.length === 0 ? item("pacotes", "ok", "jq, ffmpeg e a tela do bot") : item("pacotes", "falta", `faltam: ${faltamPacotes.join(", ")}`));
   porId.set("gh", gh !== "" ? item("gh", "ok", `gh ${gh}`) : item("gh", "falta", "cada conta teria de instalar o seu em ~/.local/bin"));
   // Máquina de OpenClaw (para todos) sem nenhum Hermes: o Hermes vira opcional, como o Chromium. O "Aplicar o que falta",
@@ -249,6 +256,7 @@ export function passosPreparar(ids: readonly string[], v: PrepararLido, o: { cha
     } else if (id === "llmnr") passos.push({ id, titulo: TITULOS.llmnr, sh: LLMNR_DESLIGAR_SH, ok: /^LLMNR=ok /m, timeoutMs: 60_000, acao: "maquina.llmnr", alvo: ultimo(/^LLMNR=ok (\S+)/m) });
     else if (id === "ssh-chave" && estado("ssh-chave") === "falta") passos.push({ id, titulo: TITULOS["ssh-chave"], sh: senhaDesligarSh(o.chavesDesteMac ?? []), ok: /^SSHCHAVE=ok /m, timeoutMs: 60_000, acao: "maquina.ssh-so-chave", alvo: ultimo(/^SSHCHAVE=ok (\S+)/m) });
     else if (id === "acessos-vigia" && estado("acessos-vigia") === "falta" && o.auditoriaPy !== undefined) passos.push({ id, titulo: TITULOS["acessos-vigia"], sh: vigiaInstalarSh(o.auditoriaPy), ok: /^VIGIA=ok /m, timeoutMs: 2 * 60_000, acao: "maquina.acessos-vigia", alvo: ultimo(/^VIGIA=ok (\S+)/m) });
+    else if (id === "medidor" && estado("medidor") === "falta") passos.push({ id, titulo: TITULOS["medidor"], sh: medidorInstalarSh(), ok: /^MEDIDOR=ok /m, timeoutMs: 2 * 60_000, acao: "maquina.medidor", alvo: ultimo(/^MEDIDOR=ok (\S+)/m) });
     else if (id === "pacotes") passos.push({ id, titulo: TITULOS.pacotes, sh: pacotesSh([...PACOTES_BASE, ...PACOTES_TELA]), ok: /^PACOTES=ok/m, timeoutMs: 10 * 60_000, acao: "maquina.pacotes", alvo: ultimo(/^PACOTES=ok \d+ ?(.*)$/m) });
     else if (id === "gh") passos.push({ id, titulo: TITULOS.gh, sh: GH_GLOBAL_SH, ok: /^GH=ok /m, timeoutMs: 2 * 60_000, acao: "maquina.gh", alvo: ultimo(/^GH=ok (\S+)/m) });
     else if (id === "hermes") passos.push({ id, titulo: TITULOS.hermes, sh: comoRoot(hermesGlobalSh()), ok: /^HERMES=ok /m, timeoutMs: 15 * 60_000, acao: "maquina.hermes-global", alvo: ultimo(/^HERMES=ok (\S+)/m) });

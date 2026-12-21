@@ -4,6 +4,7 @@
  * registro vira recusa (ipc/registry.ts).
  */
 import { aplicarPreparar, estadoPreparar } from "./preparar-admin";
+import { medidorDaMaquina } from "./medidor-admin";
 import { Menu } from "electron";
 import type { BotMenuAction } from "../../shared/ipc";
 import { isSupportAlias } from "../suporte/support-code";
@@ -42,6 +43,8 @@ export function registerAdminIpc(): void {
   // Usuários (máquina em que o admin entra como root): listar e criar usuários comuns com a chave deste Mac.
   handleAdmin("admin:usuarios-visivel", (event) => usuariosVisivel(adminHost(event)));
   handleAdmin("admin:usuarios", (event) => usuariosDaMaquina(adminHost(event)));
+  // Histórico de recursos e gargalo: só o super admin recebe (os outros, null).
+  handleAdmin("admin:medidor", (event) => medidorDaMaquina(adminHost(event)));
   // O job de criar/preparar manda cada passo à janela que pediu (log ao vivo na aba Usuários).
   const progresso = (event: Electron.IpcMainInvokeEvent) => (line: string): void => { if (!event.sender.isDestroyed()) event.sender.send("admin:usuarios-progresso", { line }); };
   handleAdmin("admin:usuario-criar", (event, payload: unknown) => { const p = (payload ?? {}) as { nome?: unknown; pct?: unknown; motor?: unknown }; return criarUsuario(adminHost(event), p.nome, p.pct, progresso(event), p.motor); });

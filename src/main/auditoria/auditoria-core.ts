@@ -130,6 +130,7 @@ export const ACOES = {
   "acesso.chave-desconhecida": (a: string) => `o vigia achou na conta ${a} uma chave SSH que ninguém autorizou pelo meu-bot`,
   "acesso.chave-plantada": (a: string) => `o vigia tirou da conta ${a} a cópia da chave de um admin (a autorização dele vale só pelo arquivo do root)`,
   "maquina.acessos-vigia": (a: string) => `instalou o vigia de acessos desta máquina${a ? ` (${a})` : ""}`,
+  "maquina.medidor": (a: string) => `instalou o medidor de recursos desta máquina${a ? ` (${a})` : ""}`,
   "maquina.acessos": () => "ligou a autorização de admins por box nesta máquina (o sshd lê o arquivo do root de cada conta)",
   "maquina.ssh-so-chave": (a: string) => `deixou o SSH desta máquina só por chave (senha desligada)${a === "ja" ? " (já estava)" : ""}`,
   "usuarios.apelido": (a: string) => `mudou o apelido do usuário ${a}`,

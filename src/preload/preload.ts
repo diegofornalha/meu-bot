@@ -386,6 +386,7 @@ const adminApi: MeuBotAdminApi = {
   adminAuditoriaExportar: () => ipcRenderer.invoke("admin:auditoria-exportar", {}),
   adminUsuariosVisivel: () => ipcRenderer.invoke("admin:usuarios-visivel", {}),
   adminUsuarios: () => ipcRenderer.invoke("admin:usuarios", {}),
+  adminMedidor: () => ipcRenderer.invoke("admin:medidor", {}),
   adminUsuarioCriar: (nome: string, pct?: number, motor?: "hermes" | "openclaw") => ipcRenderer.invoke("admin:usuario-criar", { nome, pct, motor }),
   adminUsuarioLimite: (nome: string, pct: number) => ipcRenderer.invoke("admin:usuario-limite", { nome, pct }),
   adminUsuarioApagar: (nome: string) => ipcRenderer.invoke("admin:usuario-apagar", { nome }),

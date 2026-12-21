@@ -824,6 +824,29 @@ pessoa conversa pela box dela; o root fica para as abas de admin.
   Estado `CONTEXTO=<arquivos> <com o bloco>`; subir `CONTEXTO_VERSAO` quando o texto mudar faz o item voltar a
   "falta" em toda máquina. Entra no "Criar usuário" e no "Nova VPS"; auditoria `maquina.contexto`.
 
+## Medidor de recursos: o histórico por usuário e o bloco Gargalo (21 dez 2026)
+
+- **Motivo:** a aba Usuários só mostra o instante da leitura. Uma máquina travou com 9 a 10 conversas de um usuário só
+  (teto de 3 GB, espera por memória a 99%), e não havia como ver depois o que aconteceu nem dizer, com mais usuários
+  chegando, onde ela aperta primeiro. O desenho inteiro (freio de conversas, teto elástico só do super admin) está em
+  `docs/planos/memoria-elastica.md`; esta é a fase 1.
+- **Agora:** item "Medidor de recursos" no Preparar máquina (`medidor`, entra no "Aplicar o que falta"). É um
+  programa do root (`MEDIDOR_PY`, em `src/main/admin/medidor-core.ts`; vai embutido no app) em
+  `/opt/meu-bot-medidor`, rodado a cada minuto pelo timer `meu-bot-medidor`. Ele lê o cgroup de cada usuário de login
+  (`user-<uid>.slice`: memória própria e com cache, aperto e teto, espera por memória e processador, contadores de teto
+  batido, mortes e processador segurado) e conta as respostas do agente em andamento (processos `claude -p`); grava uma
+  linha por usuário e uma da máquina em `/var/lib/meu-bot-medidor/AAAA-MM-DD.csv` (UTC, só do root) e apaga os dias
+  com mais de 30. **Só mede**: não muda teto, não mata processo, não fala com a rede.
+- **Na tela, só para o super admin** (canal `admin:medidor`, recusado no processo principal para os outros): o bloco
+  "Gargalo" (`gargaloDe`: o pior momento da memória própria de todos os usuários contra o teto deles, e a carga em 95%
+  do tempo contra os núcleos; o recurso mais usado é o gargalo, com aviso a 75% e erro a 90%) e, na coluna RAM, 24 barras
+  com o maior valor de cada hora. O resumo é calculado na máquina (`medidor.py --resumo 7`); o painel não baixa o CSV.
+- **Conferir à mão, como root:** `python3 /opt/meu-bot-medidor/medidor.py --resumo 1` imprime o resumo de um dia;
+  `tail -3 /var/lib/meu-bot-medidor/$(date -u +%F).csv` mostra as últimas linhas. Para tirar:
+  `systemctl disable --now meu-bot-medidor.timer` e apagar as duas pastas e as duas unidades.
+- Mudou o programa: suba `MEDIDOR_VERSAO` (e o `VERSAO` dentro dele); a máquina com versão menor volta a "falta".
+  Auditoria `maquina.medidor`. O texto de "Contexto para os agentes" lista o medidor (`CONTEXTO_VERSAO` 4).
+
 ## Conexões SSH novas: no máximo 4 por endereço de cada vez (19 dez 2026)
 
 O sshd só deixa um punhado de conexões **em autenticação** ao mesmo tempo (`MaxStartups 10:30:100` de fábrica: a

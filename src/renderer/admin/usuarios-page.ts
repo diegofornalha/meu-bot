@@ -5,8 +5,8 @@
  * de quem já ocupa mais não corta às cegas: a aba mostra o que ocupa espaço e o admin escolhe o que apagar.
  * O main acha a máquina pela janela e confere tudo; a tela só pede. Fábrica como auditoria-page.ts.
  */
-import { SUSPENSA_TITULO, backendAtras, blocosDaMaquina, pctDe, textoDoLimite } from "../lib/admin-view.js";
-import type { MeuBotApi, UsuarioMaquina, UsuariosVisao } from "../../shared/ipc";
+import { SUSPENSA_TITULO, backendAtras, blocoGargalo, blocosDaMaquina, historicoDaBox, pctDe, textoDoLimite } from "../lib/admin-view.js";
+import type { MeuBotApi, MedidorVisao, UsuarioMaquina, UsuariosVisao } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
@@ -14,14 +14,14 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { proximoBox } from "../lib/usuarios-nome.js";
 import { mountAcessosCartao, type AcessosApi } from "./acessos-cartao.js";
 import { tam } from "../lib/espaco.js";
-import { blocos, botaoAtualizar, botaoSoIcone, cabecalhoDaPagina, caixaDaTabela, cartao, estadoComPonto, faixaDeAviso, faixaDoResultado, marcarPagina, nota, selo, tabela } from "./pecas.js";
+import { blocos, historicoEmBarras, botaoAtualizar, botaoSoIcone, cabecalhoDaPagina, caixaDaTabela, cartao, estadoComPonto, faixaDeAviso, faixaDoResultado, marcarPagina, nota, selo, tabela } from "./pecas.js";
 
 export interface UsuariosPageDeps {
   who: string;
   panelsEl: HTMLElement;
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
-  api: Pick<MeuBotApi, "adminUsuarios" | "adminUsuarioCriar" | "adminUsuarioLimite" | "adminUsuarioApagar" | "adminUsuarioMaiores" | "adminUsuarioApagarItem" | "adminUsuarioRecursos" | "adminSwapLigar" | "adminGovernanca" | "adminBackendsAtualizar" | "adminHermesGlobal" | "adminOpenclawGlobal" | "adminUsuarioApelido" | "adminUsuarioManterLigado" | "adminUsuarioPreparar" | "on" | "adminUsuarioNosSeletores" | "adminUsuariosSincronizar"> & AcessosApi;
+  api: Pick<MeuBotApi, "adminUsuarios" | "adminMedidor" | "adminUsuarioCriar" | "adminUsuarioLimite" | "adminUsuarioApagar" | "adminUsuarioMaiores" | "adminUsuarioApagarItem" | "adminUsuarioRecursos" | "adminSwapLigar" | "adminGovernanca" | "adminBackendsAtualizar" | "adminHermesGlobal" | "adminOpenclawGlobal" | "adminUsuarioApelido" | "adminUsuarioManterLigado" | "adminUsuarioPreparar" | "on" | "adminUsuarioNosSeletores" | "adminUsuariosSincronizar"> & AcessosApi;
 }
 const NOME_RE = /^[a-z][a-z0-9_-]{1,31}$/;
 /** O prefixo fixo dos usuários criados aqui (cópia de PREFIXO_USUARIO, src/main/admin/usuarios-core.ts). */
@@ -39,6 +39,8 @@ type Maiores = { home: string | null; itens: { kb: number; pasta: boolean; camin
 export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } {
   let page: PageTab | null = null;
   let visao: UsuariosVisao | null = null;
+  /** Histórico de recursos e gargalo (medidor de root); null enquanto não chega ou para quem não é o super admin. */
+  let medidor: MedidorVisao | null = null;
   let erro: string | null = null;
   let ocupado: string | null = null;
   /** O agente do WhatsApp escolhido para a próxima conta (Hermes é o padrão de sempre). */
@@ -89,6 +91,9 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
     erro = null; render();
     void acessos.ler();
     try { visao = await deps.api.adminUsuarios(); } catch (e) { erro = ipcErrorText(e); }
+    render();
+    // O histórico vem depois e à parte: é outra viagem à máquina, e a lista não espera por ele. Só o super admin o recebe.
+    try { medidor = await deps.api.adminMedidor(); } catch { medidor = null; }
     render();
   }
   async function rodar(chave: string, f: () => Promise<UsuariosVisao>, ok: string): Promise<boolean> {
@@ -240,7 +245,8 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
       const v = visao;
       if (v.avisoSuspensas !== null) lista.append(faixaDeAviso("erro", v.avisoSuspensas));
       // Disco, RAM, boxes e CPU: os números da máquina em blocos (a conta é do blocosDaMaquina, testada).
-      const numeros = blocosDaMaquina(v);
+      const gargalo = blocoGargalo(medidor);
+      const numeros = gargalo === null ? blocosDaMaquina(v) : [...blocosDaMaquina(v), gargalo];
       if (numeros.length > 0) lista.append(blocos(numeros));
       const apertados = v.usuarios.filter((u) => nivelUso(u.usadoKb, u.limiteKb) !== "ok").length;
       if (apertados > 0) lista.append(faixaDeAviso("aviso", `${apertados === 1 ? "1 usuário está" : `${apertados} usuários estão`} perto do limite de disco (a pessoa já foi avisada no WhatsApp a 80%): no limite ainda grava por 7 dias com a folga, depois trava. Use "Liberar espaço" ou aumente o %.`));
@@ -307,6 +313,9 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
           // RAM: a memória própria (anon) do cgroup, que o kernel não solta; sem cgroup, a soma dos processos (RSS).
           const tdRamUso = el("td", "", u.box !== null ? tam(u.box.anonKb) : u.ramKb > 0 ? tam(u.ramKb) : "—");
           if (u.box !== null) tdRamUso.title = `processos (RSS): ${tam(u.ramKb)} · com cache do Linux: ${tam(u.box.usoKb)} (ele solta quando aperta) · pico desde que subiu: ${u.box.picoKb === null ? "—" : tam(u.box.picoKb)} · swap: ${tam(u.box.swapKb)}`;
+          // Histórico (só o super admin recebe): uma barra por hora das últimas 24 h, com a linha do aperto.
+          const hist = historicoDaBox(medidor?.resumo.boxes.find((b) => b.nome === u.nome));
+          if (hist !== null) tdRamUso.append(historicoEmBarras(hist));
           // Pressão: folgada / apertada / estrangulada, com o motivo e o que fazer no título.
           const pr = u.pressao;
           const tdPr = el("td", pr !== null && pr.estado !== "folgada" && pr.dica !== "" ? "larga" : "");
