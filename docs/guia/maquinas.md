@@ -824,6 +824,27 @@ pessoa conversa pela box dela; o root fica para as abas de admin.
   Estado `CONTEXTO=<arquivos> <com o bloco>`; subir `CONTEXTO_VERSAO` quando o texto mudar faz o item voltar a
   "falta" em toda máquina. Entra no "Criar usuário" e no "Nova VPS"; auditoria `maquina.contexto`.
 
+## Freio de conversas: sem memória na box, o turno novo espera a vez (21 dez 2026)
+
+- **Motivo:** uma box com teto de 3 GB travou inteira com 9 a 10 conversas ao mesmo tempo (espera por memória a 99%,
+  nem o SSH respondia). Cada conversa do agente é um processo de 250 a 440 MB, e nada segurava a seguinte de começar.
+- **Agora** (backend 1.18.37, `FilaDeFolga` e `folgaParaConversa` em `backend-colima/saude-maquina.js`): o turno do app
+  que chega com a box sem folga entra numa fila. Sem folga = a memória própria (anônima) a 80% do aperto (`MemoryHigh`),
+  contando 350 MB para cada conversa que começou no último minuto e ainda não ocupou a memória dela, ou 10% do último
+  minuto esperando memória (PSI). A fila é olhada a cada 5 s e solta **uma** conversa por vez, a mais antiga. Depois de
+  15 min sem folga o turno termina com o erro `box_sem_folga`. Conversa em andamento nunca é tocada.
+- **Na conversa:** o SSE abre na hora, com o aviso `x_meu_bot.fallback` de `tipo: "espera"`; o app mostra "Sua box está
+  no limite de memória: esta conversa começa quando outra terminar" e não marca o backend como degradado nem grava o
+  aviso na mensagem. App anterior a esta versão mostra a frase no formato antigo de troca de provedor.
+- **Nunca segura a única conversa:** com nenhum turno do app em andamento, o que chega passa mesmo com a box cheia. A
+  memória pode estar ocupada por outra coisa (navegador, gateway), e não haveria "outra terminar" para esperar. O
+  turno conta como em andamento do momento em que passa pelo freio até a resposta fechar.
+- **Fica de fora:** o WhatsApp (um turno por vez, e o contato não vê aviso) e a box sem teto ou sem cgroup v2 (não há
+  o que proteger). Quantos turnos esperam vai no `/health` (`esperando`).
+- **Teste:** `MEU_BOT_BOX_DIR=<pasta>` troca a fatia do cgroup por uma pasta com os mesmos arquivos e
+  `MEU_BOT_FREIO_CONFERIR_MS` encurta o passo da fila (`scripts/tests/freio-conversas.test.mjs` sobe o backend assim,
+  com um `claude` de mentira que segura uma chamada enquanto existir `$FAKE_DIR/segura-N`).
+
 ## Conexões SSH novas: no máximo 4 por endereço de cada vez (19 dez 2026)
 
 O sshd só deixa um punhado de conexões **em autenticação** ao mesmo tempo (`MaxStartups 10:30:100` de fábrica: a

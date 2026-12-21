@@ -123,3 +123,70 @@ test("Vigia: a própria box no limite só avisa na 3ª leitura seguida (OOM na h
   const z = new s.Vigia(); z.registrar({ ...ok, box: null }, 40); z.registrar({ ...ok, box: null }, 41);
   assert.deepEqual(z.registrar({ ...ok, box: null }, 42), { alerta: null, avisar: [] });
 });
+
+test("freio: folgaParaConversa pela memória própria contra o aperto, pela espera por memória e pelas largadas recentes", () => {
+  const box = (anonMB, o = {}) => ({ usoMB: anonMB + 100, anonMB, altoMB: 3000, tetoMB: 3334, psiMem60: 0, psiCpu60: 0, ...o });
+  // Sem leitura (fora do Linux, root) ou sem teto não há o que proteger: sempre há folga.
+  for (const b of [null, undefined, box(9000, { altoMB: null }), box(9000, { altoMB: 0 })]) assert.deepEqual(s.folgaParaConversa(b), { ok: true });
+  assert.deepEqual(s.folgaParaConversa(box(2399)), { ok: true });
+  assert.deepEqual(s.folgaParaConversa(box(2400)), { ok: false, motivo: "memória própria em 2400 MB de 3000 MB" }); // 80% do aperto
+  assert.deepEqual(s.folgaParaConversa(box(500, { psiMem60: 10 })), { ok: false, motivo: "10% do último minuto esperando memória" });
+  assert.deepEqual(s.folgaParaConversa(box(500, { psiMem60: 9.9 })), { ok: true });
+  // Quem acabou de começar ainda não ocupou a memória dela: cada largada do último minuto conta 350 MB.
+  assert.deepEqual(s.folgaParaConversa(box(1700, { }), { recentes: 1 }), { ok: true }); // 2050 < 2400
+  assert.deepEqual(s.folgaParaConversa(box(1700), { recentes: 2 }), { ok: false, motivo: "memória própria em 1700 MB (mais 2 conversas começando) de 3000 MB" });
+  assert.equal(s.folgaParaConversa(box(2100), { recentes: 1 }).motivo, "memória própria em 2100 MB (mais 1 conversa começando) de 3000 MB");
+  // Os limiares são opções (o teste de ponta a ponta e uma box diferente podem trocar).
+  assert.deepEqual(s.folgaParaConversa(box(2400), { boxPct: 90 }), { ok: true });
+});
+
+test("freio: a fila deixa passar com folga, segura sem ela, solta uma por passo na ordem e desiste depois do prazo", async () => {
+  let anon = 500;
+  const fila = new s.FilaDeFolga(() => ({ anonMB: anon, altoMB: 3000, psiMem60: 0 }));
+  const t0 = 1_000_000;
+  // Com folga e fila vazia passa na hora; a largada conta como recente e a conversa como em andamento, até o `fim`.
+  const p = fila.entrar(t0);
+  assert.equal(p.espera, false); assert.equal(typeof p.fim, "function"); assert.equal(fila.esperando, 0); assert.equal(fila.emCurso, 1);
+  // Sem folga entra na fila, com o motivo que a conversa mostra.
+  anon = 2600;
+  const a = fila.entrar(t0 + 1000), b = fila.entrar(t0 + 2000);
+  assert.equal(a.espera, true); assert.equal(a.motivo, s.MOTIVO_FILA); assert.equal(fila.esperando, 2);
+  fila.passo(t0 + 5000); assert.equal(fila.esperando, 2, "sem folga ninguém sai");
+  // A folga voltou: quem chega agora não fura a fila, e cada passo solta uma só, a mais antiga.
+  anon = 500;
+  const c = fila.entrar(t0 + 6000); assert.equal(c.espera, true); assert.equal(fila.esperando, 3);
+  fila.passo(t0 + 10_000); assert.equal(fila.esperando, 2); assert.equal((await a.promessa).esperouMs, 9000);
+  fila.passo(t0 + 15_000); assert.equal(fila.esperando, 1); assert.equal((await b.promessa).esperouMs, 13_000);
+  assert.equal(fila.emCurso, 3);
+  // As largadas recentes seguram a seguinte: 1500 MB + 3 começando (1050 MB) passa de 80% de 3000.
+  anon = 1500;
+  fila.passo(t0 + 20_000); assert.equal(fila.esperando, 1, "três largadas no último minuto contam como memória");
+  fila.passo(t0 + 61_000); assert.equal(fila.esperando, 0, "a largada de t0 saiu da janela de 1 min"); await c.promessa;
+  // Quem desiste (o cliente fechou) sai da fila com o erro dado; quem espera o prazo inteiro sai com erro claro.
+  anon = 2900;
+  const d = fila.entrar(t0 + 100_000), e = fila.entrar(t0 + 101_000);
+  d.sair(Object.assign(new Error("abortado"), { code: "aborted" })); assert.equal(fila.esperando, 1);
+  await assert.rejects(d.promessa, (x) => x.code === "aborted");
+  fila.passo(t0 + 101_000 + s.FREIO.esperaMaxMs - 1); assert.equal(fila.esperando, 1);
+  fila.passo(t0 + 101_000 + s.FREIO.esperaMaxMs); assert.equal(fila.esperando, 0);
+  await assert.rejects(e.promessa, (x) => x.code === "box_sem_folga" && /15 min sem memória livre/.test(x.message));
+  // Leitura que estoura não trava ninguém: sem leitura, há folga.
+  const semLeitura = new s.FilaDeFolga(() => { throw new Error("cgroup sumiu"); });
+  semLeitura.entrar(t0); assert.equal(semLeitura.entrar(t0).espera, false);
+});
+
+test("freio: com nenhuma conversa em andamento ninguém espera, mesmo com a box cheia; a fila anda quando a última termina", async () => {
+  const fila = new s.FilaDeFolga(() => ({ anonMB: 2950, altoMB: 3000, psiMem60: 40 }));
+  const t0 = 1_000_000;
+  // Box cheia por outro motivo (navegador, gateway) e nenhuma conversa: a primeira passa, não haveria "outra terminar".
+  const a = fila.entrar(t0); assert.equal(a.espera, false);
+  // Com uma em andamento, a segunda e a terceira esperam.
+  const b = fila.entrar(t0 + 1000), c = fila.entrar(t0 + 2000); assert.equal(b.espera, true); assert.equal(fila.esperando, 2);
+  fila.passo(t0 + 5000); assert.equal(fila.esperando, 2);
+  // A que rodava terminou (chamar o fim duas vezes não desconta duas): a mais antiga da fila começa, a outra segue esperando por ela.
+  a.fim(); a.fim(); assert.equal(fila.emCurso, 0);
+  fila.passo(t0 + 10_000); assert.equal(fila.esperando, 1);
+  const rb = await b.promessa; assert.equal(rb.esperouMs, 9000); assert.equal(fila.emCurso, 1);
+  fila.passo(t0 + 15_000); assert.equal(fila.esperando, 1, "com uma em andamento e a box cheia, a seguinte espera");
+  rb.fim(); fila.passo(t0 + 20_000); assert.equal(fila.esperando, 0); (await c.promessa).fim(); assert.equal(fila.emCurso, 0);
+});

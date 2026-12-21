@@ -109,4 +109,72 @@ class Vigia {
   }
 }
 
-module.exports = { lerMeminfo, discoLivrePct, caminhoDaBox, lerBox, Vigia, PADRAO };
+/**
+ * Freio de conversas: quando a box não tem folga de memória, a conversa nova espera a vez em vez de começar e travar
+ * as que já rodam (21 dez 2026: uma box com teto de 3 GB travou inteira com 9 a 10 conversas, espera por memória a
+ * 99%, nem o SSH respondia). Desenho em docs/planos/memoria-elastica.md, fase 2.
+ * - boxPct: sem folga com a memória própria (anônima) a partir deste % do aperto (MemoryHigh);
+ * - psiMem: ou com a espera por memória do último minuto a partir deste %;
+ * - mbPorConversa e recenteMs: a conversa que acabou de começar ainda não ocupou a memória dela, então cada largada do
+ *   último minuto conta como este tanto (medido: de 250 a 440 MB por conversa);
+ * - esperaMaxMs: depois disso a conversa desiste com erro claro; conferirMs: de quanto em quanto a fila é olhada.
+ */
+const FREIO = Object.freeze({ boxPct: 80, psiMem: 10, mbPorConversa: 350, recenteMs: 60_000, esperaMaxMs: 15 * 60_000, conferirMs: 5000 });
+const MOTIVO_FILA = 'limite de memória: esta conversa começa quando outra terminar';
+
+/**
+ * Há folga para mais uma conversa? `box` é a leitura do lerBox (null = sem cgroup: fora do Linux, root, máquina antiga).
+ * Sem leitura ou sem teto não há o que proteger: sempre há folga. `recentes` = largadas do último minuto.
+ * Devolve { ok: true } ou { ok: false, motivo }.
+ */
+function folgaParaConversa(box, o = {}) {
+  const c = { ...FREIO, ...o };
+  if (!box || box.altoMB === null || box.altoMB === undefined || !(box.altoMB > 0)) return { ok: true };
+  const previsto = box.anonMB + (c.recentes || 0) * c.mbPorConversa;
+  if (previsto >= (box.altoMB * c.boxPct) / 100) return { ok: false, motivo: `memória própria em ${box.anonMB} MB${c.recentes ? ` (mais ${c.recentes} conversa${c.recentes === 1 ? '' : 's'} começando)` : ''} de ${box.altoMB} MB` };
+  if (box.psiMem60 >= c.psiMem) return { ok: false, motivo: `${box.psiMem60}% do último minuto esperando memória` };
+  return { ok: true };
+}
+
+/**
+ * A fila do freio. `entrar(agora)` deixa passar na hora (havendo folga e ninguém na frente) ou devolve a promessa da
+ * vez; `passo(agora)` (chamado de conferirMs em conferirMs) solta UMA conversa por vez, a mais antiga, quando a folga
+ * volta, e encerra com erro quem esperou esperaMaxMs. Conversa em andamento nunca é tocada: o freio só segura largadas.
+ * Quem passa recebe `fim`, a chamar quando a conversa termina: com nenhuma em andamento o freio não segura ninguém
+ * (a box pode estar cheia por outro motivo, e não haveria "outra terminar" para esperar).
+ */
+class FilaDeFolga {
+  constructor(ler, opts = {}) { this.ler = ler; this.o = { ...FREIO, ...opts }; this.fila = []; this.largadas = []; this.emCurso = 0; }
+  get esperando() { return this.fila.length; }
+  folga(agora) {
+    this.largadas = this.largadas.filter((t) => agora - t < this.o.recenteMs);
+    if (this.emCurso === 0) return { ok: true };
+    let box = null; try { box = this.ler(); } catch (_) { box = null; }
+    return folgaParaConversa(box, { ...this.o, recentes: this.largadas.length });
+  }
+  /** Marca a largada e devolve o `fim` dela (chamar duas vezes não desconta duas). */
+  largar(agora) {
+    this.largadas.push(agora); this.emCurso += 1;
+    let feito = false;
+    return () => { if (!feito) { feito = true; this.emCurso -= 1; } };
+  }
+  entrar(agora = Date.now()) {
+    if (this.fila.length === 0 && this.folga(agora).ok) return { espera: false, fim: this.largar(agora) };
+    const item = { desde: agora };
+    const promessa = new Promise((resolver, rejeitar) => { item.resolver = resolver; item.rejeitar = rejeitar; });
+    this.fila.push(item);
+    return { espera: true, motivo: MOTIVO_FILA, promessa, sair: (erro) => { const i = this.fila.indexOf(item); if (i >= 0) { this.fila.splice(i, 1); item.rejeitar(erro); } } };
+  }
+  passo(agora = Date.now()) {
+    for (const item of [...this.fila]) {
+      if (agora - item.desde < this.o.esperaMaxMs) continue;
+      this.fila.splice(this.fila.indexOf(item), 1);
+      item.rejeitar(Object.assign(new Error(`a sua box ficou ${Math.round(this.o.esperaMaxMs / 60_000)} min sem memória livre para começar esta conversa: espere as outras terminarem ou peça ao admin mais memória para a box`), { code: 'box_sem_folga' }));
+    }
+    if (this.fila.length === 0 || !this.folga(agora).ok) return;
+    const item = this.fila.shift();
+    item.resolver({ esperouMs: agora - item.desde, fim: this.largar(agora) });
+  }
+}
+
+module.exports = { lerMeminfo, discoLivrePct, caminhoDaBox, lerBox, Vigia, PADRAO, FREIO, MOTIVO_FILA, folgaParaConversa, FilaDeFolga };
