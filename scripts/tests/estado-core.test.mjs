@@ -27,6 +27,9 @@ test("resumoDaConversa: título dado ou a primeira mensagem da pessoa; conta e e
   assert.deepEqual(resumoDaConversa(conversa, true), { id: "c1", titulo: "qual a previsão de hoje?", maquina: "local", modelo: "claude", mensagens: 2, atualizadaEm: "2026-11-25T10:00:00Z", arquivada: false, aberta: true, ocupada: true });
   assert.equal(resumoDaConversa({ ...conversa, title: "Previsão" }, false).titulo, "Previsão");
   assert.equal(resumoDaConversa({ ...conversa, messages: [] }, false).titulo, "(sem mensagens)");
+  // A resposta parou no limite de uso: a lista diz quando o app retoma sozinho; sem retomada marcada, o campo não vem.
+  assert.equal(resumoDaConversa({ ...conversa, retomarEm: Date.UTC(2026, 11, 21, 11, 21) }, false).retomaEm, "2026-12-21T11:21:00.000Z");
+  assert.equal("retomaEm" in resumoDaConversa(conversa, false), false);
 });
 
 test("ultimasMensagens: as últimas N com a posição, de quem é, e o corte marcado", () => {

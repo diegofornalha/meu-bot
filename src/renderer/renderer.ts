@@ -487,6 +487,13 @@ export interface Tab {
   filaPausada: boolean;
   /** Como o último turno terminou (null enquanto roda ou sem aviso do main): decide se a fila anda. */
   fimDoTurno: FimDoTurno | null;
+  /** A resposta parou no limite de uso: quando a janela manda o "continue" sozinha (epoch ms; conversa/envio.ts). */
+  retomarEm: number | null;
+  /** O aviso da retomada na conversa (com o Cancelar), enquanto ela espera a hora. */
+  retomadaEl: HTMLElement | null;
+  /** O turno em andamento é o "continue" da retomada; e quantas vezes ele já falhou sem resposta. */
+  retomando: boolean;
+  retomadaTentativas: number;
 }
 
 const tabs = new Map<string, Tab>();
@@ -1805,6 +1812,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   const tab: Tab = {
     id: conversationId, model, host, tabEl, titleEl, modelEl, dotEl, messagesEl, followBottom: true, currentAssistant: null,
     pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fila: [], filaPausada: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null,
+    retomarEm: restored?.retomarEm ?? null, retomadaEl: null, retomando: false, retomadaTentativas: 0,
   };
   tabs.set(conversationId, tab);
   // Voltando do disco, na ordem salva; aberta agora, entra na frente (depois da fixada) e a ordem nova fica salva.

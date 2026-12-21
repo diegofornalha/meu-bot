@@ -355,6 +355,8 @@ export interface MeuBotClientApi {
   statuslineAssinar(): Promise<ModuloAssinarResultado>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;
+  /** Desmarca a retomada sozinha desta conversa (a resposta parou no limite de uso; src/shared/retomada.ts). */
+  cancelarRetomada(conversationId: string): Promise<void>;
   newConversation(): Promise<ConversationRef>;
   closeConversation(conversationId: string): Promise<void>;
   /** Conversas salvas, em ordem de criação, para reabrir as abas. */

@@ -25,12 +25,12 @@ export function semSegredos(v: unknown, fundo = 0): unknown {
 }
 
 interface Mensagem { role: string; content: string }
-interface Guardada { id: string; title?: string; host: string; model: string; messages: readonly Mensagem[]; updatedAt: string; archived: boolean; openAsTab: boolean }
+interface Guardada { id: string; title?: string; host: string; model: string; messages: readonly Mensagem[]; updatedAt: string; archived: boolean; openAsTab: boolean; retomarEm?: number }
 
-/** Uma linha por conversa: o bastante para escolher qual ler. */
+/** Uma linha por conversa: o bastante para escolher qual ler. `retomaEm`: a resposta parou no limite de uso e o app manda o "continue" sozinho nessa hora. */
 export function resumoDaConversa(c: Guardada, ocupada: boolean): Record<string, unknown> {
   const primeira = c.messages.find((m) => m.role === "user")?.content ?? "";
-  return { id: c.id, titulo: c.title ?? (primeira.replace(/\s+/g, " ").trim().slice(0, 60) || "(sem mensagens)"), maquina: c.host, modelo: c.model, mensagens: c.messages.length, atualizadaEm: c.updatedAt, arquivada: c.archived, aberta: c.openAsTab, ocupada };
+  return { id: c.id, titulo: c.title ?? (primeira.replace(/\s+/g, " ").trim().slice(0, 60) || "(sem mensagens)"), maquina: c.host, modelo: c.model, mensagens: c.messages.length, atualizadaEm: c.updatedAt, arquivada: c.archived, aberta: c.openAsTab, ocupada, ...(c.retomarEm === undefined ? {} : { retomaEm: new Date(c.retomarEm).toISOString() }) };
 }
 
 /** App sem conversa com o agente (um dedicado só de módulos, por exemplo) recusa as três leituras de conversa. */

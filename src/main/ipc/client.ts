@@ -45,7 +45,7 @@ import { isContaId } from "../agente/contas-cli-core";
 import { linkPublicoLista, linkPublicoNome, linkPublicoPublicar, linkPublicoRemover } from "../agente/link-publico";
 import { cotaApagarItem, cotaMaiores, cotaStatus } from "../agente/espaco";
 import {
-  archiveConversation, branchConversation, closeTab, createConversation, dropConversation, duplicateConversation, getConversation,
+  archiveConversation, branchConversation, cancelarRetomada, closeTab, createConversation, dropConversation, duplicateConversation, getConversation,
   getStoredConversation, listConversationsForHost, openConversation, persistConversations, renameConversation, reorderConversations, setConversationModel,
 } from "../conversa/conversation";
 import { APAGADAS_FILE, conversasApagadas, parseApagadas } from "../conversa/apagadas-core";
@@ -792,6 +792,10 @@ export function registerClientIpc(): void {
   handleClient("chat:cancel", (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);
     owned?.conv.abort?.abort();
+  });
+  handleClient("chat:retomada-cancelar", (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload);
+    if (owned !== null) cancelarRetomada(owned.conv.id);
   });
   handleClient("chat:new", (event) => {
     const ctx = hostFromEvent(event);

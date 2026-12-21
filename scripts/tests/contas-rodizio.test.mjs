@@ -195,6 +195,12 @@ test("limite no meio da resposta, sem outra conta: o fim do turno diz o código 
     assert.deepEqual(t1.avisos, []);
     assert.equal(lerLog(s).length, 1, "sem outra conta, nada é refeito por conta própria");
 
+    // O contrato com o app: o que o backend escreveu é o que a janela lê para marcar a retomada (src/shared/retomada.ts).
+    const { lerErroDoTurno, planoDeRetomada, MARGEM_MS } = await import("../../dist/shared/retomada.js");
+    const lido = lerErroDoTurno(t1.erro);
+    assert.deepEqual(lido, { code: "conta_limite", resets: t1.erro.resets });
+    assert.equal(planoDeRetomada({ agora: Date.now(), resets: lido.resets, seguidas: 1 }), lido.resets * 1000 + MARGEM_MS, "a retomada sai na hora do reset que o backend informou");
+
     // A pessoa (ou o app, na hora da volta) escreve "continue": a sessão do turno que parou é retomada, e só a
     // mensagem nova vai para a CLI. Antes, um 1º turno parado assim perdia a sessão e recomeçava de um resumo.
     msgs.push({ role: "assistant", content: t1.texto }, { role: "user", content: "continue" });
