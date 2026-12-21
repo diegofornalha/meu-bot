@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const contasClaude = require("../../backend-colima/contas-claude.js");
 const { CLAUDE_LOGIN_SH, CONTAS_PRONTAS_ECHO_SH, claudeRespondeSh, contasProntasEm, lerAuthInfo } = require("../../dist/main/agente/claude-responde-core.js");
 const { cartoesDeConta, claudeResponde, contagemDasContas, linhaDoClaude, resumoDasContas, soPelasContas } = await import("../../dist/renderer/lib/contas-claude.js");
-const { TUTORIAIS, emptyContext, emptyFlags, guideView } = await import("../../dist/renderer/lib/tutoriais.js");
+const { TUTORIAIS, emptyContext, emptyFlags, guideView, visibleTutorials } = await import("../../dist/renderer/lib/tutoriais.js");
 const { welcomeMessage } = await import("../../dist/renderer/lib/onboarding.js");
 
 const SHELLS = ["/bin/sh", "/bin/bash", "/bin/zsh"].filter((s) => existsSync(s));
@@ -193,13 +193,17 @@ test("tutorial 1 e boas-vindas: com as contas adicionadas respondendo, ninguém 
   const feito = (claude, flags = emptyFlags()) => t1.steps.map((s) => s.done(null, flags, { ...base, claude: { ...base.claude, ...claude } }));
   // Deslogado de tudo: os três passos pendentes.
   assert.deepEqual(feito({ loggedIn: false }), [false, false, false]);
-  // Só as contas adicionadas: "entrar" e "conferir" feitos (não há e-mail na linha para ver); falta só a primeira resposta.
-  assert.deepEqual(feito({ loggedIn: true, soContas: true }), [true, true, false]);
-  assert.deepEqual(feito({ loggedIn: true, soContas: true, firstReply: true }), [true, true, true]);
+  // Só as contas adicionadas: tudo feito, como no Global. Não há e-mail na linha para conferir, e quem tem contas
+  // adicionadas já passou pelo tutorial 1 (o 2 só abre depois dele): pendente, ele esconderia o tutorial das contas.
+  assert.deepEqual(feito({ loggedIn: true, soContas: true }), [true, true, true]);
   // O login padrão segue como era: sem e-mail, "conferir" espera o "Vi minha conta".
   assert.deepEqual(feito({ loggedIn: true, firstReply: true }), [true, false, true]);
   assert.deepEqual(feito({ loggedIn: true, email: "a@b.c", firstReply: true }), [true, true, true]);
-  assert.equal(guideView(t1, null, emptyFlags(), { ...base, claude: { ...base.claude, loggedIn: true, soContas: true, firstReply: true } }).finished, true);
+  assert.equal(guideView(t1, null, emptyFlags(), { ...base, claude: { ...base.claude, loggedIn: true, soContas: true } }).finished, true);
+  // Com o tutorial 1 concluído, o das contas entra na trilha (é ele que a linha da lateral abre).
+  const visiveis = (claude) => visibleTutorials({ ...base, claude: { ...base.claude, ...claude } }, (t) => guideView(t, null, emptyFlags(), { ...base, claude: { ...base.claude, ...claude } }).finished).map((t) => t.id);
+  assert.ok(visiveis({ loggedIn: true, soContas: true }).includes("contas-claude"));
+  assert.ok(!visiveis({ loggedIn: false }).includes("contas-claude"));
 
   assert.match(welcomeMessage("box", claudeResponde({ loggedIn: false, email: null })), /falta \*\*entrar no Claude Code\*\*/);
   assert.doesNotMatch(welcomeMessage("box", claudeResponde({ loggedIn: false, email: null, contas: 10 })), /falta \*\*entrar/);

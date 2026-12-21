@@ -322,7 +322,9 @@ export const TUTORIAIS: readonly Tutorial[] = [
         // A primeira resposta é um fato que não se desfaz: fica lembrada na flag (apagar as conversas não reabre o
         // tutorial). "Não exibir" marca a mesma flag à mão, para quem não quer passar por aqui.
         // Com o global do admin a sessão já existe e responde: o tutorial 1 só confirma, sem pedir a primeira resposta.
-        done: (_st, f, c) => c.claude.loggedIn === true && (c.claude.global || c.claude.firstReply || f.claudeReplied),
+        // Só com as contas adicionadas, também: o tutorial 2 só abre depois deste, então quem as tem já passou por
+        // aqui (o "Sair" do Login padrão é que o trouxe de volta), e pendente ele esconderia o tutorial das contas.
+        done: (_st, f, c) => c.claude.loggedIn === true && (c.claude.global || c.claude.soContas === true || c.claude.firstReply || f.claudeReplied),
         manual: { label: "Não exibir", flag: "claudeReplied" },
       },
     ],

@@ -203,8 +203,9 @@ export async function refreshClaudeLine(): Promise<void> {
   try { clAuth = await window.meuBot.claudeAuth(); } catch { clAuth = null; }
   paintClaudeLine();
   if (ctx.tutorialsReady) ctx.paintGuide();
-  // No global, a lista das contas do rodízio vem junto com as contas da máquina.
-  if (clAuth?.global === true) void refreshContasClaude();
+  // No global, a lista das contas do rodízio vem junto com as contas da máquina. Com contas adicionadas, a lista
+  // também vem já: é dela que o tutorial 2 sabe que está concluído, sem esperar alguém abri-lo.
+  if (clAuth?.global === true || (clAuth?.contas ?? 0) > 0) void refreshContasClaude();
 }
 
 // ---- Contas do Claude na máquina: lista e controles no guia do tutorial 1.
