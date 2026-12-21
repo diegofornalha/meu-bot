@@ -87,6 +87,13 @@ test("recados: conta, segmento, busca do app, dispensar, clicar, cancelar e a tr
     assert.equal((await chamar("POST", `/admin/recados/${segEnviado.corpo.id}/cancelar`, ta)).status, 403);
     assert.equal((await chamar("POST", `/admin/recados/${segEnviado.corpo.id}/cancelar`, ts)).status, 200);
     assert.deepEqual((await chamar("GET", "/conta/recados", tr)).corpo.recados, []);
+
+    // Erro e depois um diagnóstico limpo do mesmo app: o novo substitui o antigo (um por device e app) e a conta sai
+    // do sem-backend.
+    assert.equal((await chamar("GET", "/admin/recados/previa?segmento=sem-backend", ts)).corpo.noSegmento, 1);
+    const limpo = { v: 1, app: "meu-bot", versao: "1.14.0", commit: "abc1234", origem: "release", plataforma: "darwin", arch: "arm64", so: "22.5.0", empacotado: true, wsl: null, atualizacao: null, erros: [] };
+    assert.equal((await chamar("POST", "/conta/devices/a1b2c3d4e5f6/diagnostico", tr, limpo)).status, 200);
+    assert.equal((await chamar("GET", "/admin/recados/previa?segmento=sem-backend", ts)).corpo.noSegmento, 0, "instalou o backend: sai do segmento");
   } finally {
     await px.dispose();
     rmSync(persist, { recursive: true, force: true });

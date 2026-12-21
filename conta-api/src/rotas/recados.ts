@@ -48,6 +48,12 @@ export async function postMarcaRecado(auth: Autenticado, env: Env, id: string, m
 }
 
 /** Cada conta não apagada com o que os segmentos precisam (licença, recusa, último recado de segmento, diagnóstico, apps). */
+/*
+ * sem-backend: devices_diagnostico guarda só o último diagnóstico de cada app em cada computador (PK conta, device, app),
+ * e o próximo envio substitui a linha. Então a linha que ainda tem o erro é a situação atual daquele app; um diagnóstico
+ * limpo depois (backend instalado) apaga o erro e a conta sai do segmento. A tabela tem uma linha por device e app,
+ * então o LIKE a percorre inteira sem pesar.
+ */
 async function contasParaSegmento(env: Env, agoraMs: number): Promise<ContaParaSegmento[]> {
   const desde = new Date(agoraMs - SEM_BACKEND_DIAS * 86_400_000).toISOString();
   const like = SEM_BACKEND_PADROES.map((_, i) => `d.corpo LIKE ?${i + 2}`).join(" OR ");
