@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { enfileirar, proximaDaFila, removerDaFila, deveDespachar, pausaAFila, pausaNaVolta, tituloDaFila } = await import("../../dist/renderer/lib/fila-core.js");
+const { enfileirar, proximaDaFila, removerDaFila, deveDespachar, pausaAFila, pausaNaVolta, tituloDaFila, faseAoTerminar } = await import("../../dist/renderer/lib/fila-core.js");
+
+test("faseAoTerminar: com a aba fechada no meio da resposta, a fase do botão Enviar não fica guardada", () => {
+  assert.equal(faseAoTerminar(false, "streaming"), null, "senão a conversa reabre com o botão em Parar para sempre");
+  assert.equal(faseAoTerminar(false, "sending"), null);
+  assert.equal(faseAoTerminar(false, "done"), null);
+  assert.equal(faseAoTerminar(false, undefined), null);
+  assert.equal(faseAoTerminar(true, "streaming"), null, "aba aberta: a resposta acabou, o botão volta a Enviar");
+  assert.equal(faseAoTerminar(true, "done"), "done", "aba aberta: o ✓ de 900 ms continua");
+});
 
 test("enfileirar: apara, ignora vazio e não muda a fila de entrada", () => {
   const f = ["a"];
