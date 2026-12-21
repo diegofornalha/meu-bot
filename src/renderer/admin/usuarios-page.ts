@@ -5,7 +5,7 @@
  * de quem já ocupa mais não corta às cegas: a aba mostra o que ocupa espaço e o admin escolhe o que apagar.
  * O main acha a máquina pela janela e confere tudo; a tela só pede. Fábrica como auditoria-page.ts.
  */
-import { SUSPENSA_TITULO, backendAtras, blocoGargalo, blocosDaMaquina, historicoDaBox, pctDe, textoDoLimite } from "../lib/admin-view.js";
+import { SUSPENSA_TITULO, backendAtras, blocoGargalo, blocosDaMaquina, elasticaDaLinha, elasticaDoModo, historicoDaBox, pctDe, textoDoLimite } from "../lib/admin-view.js";
 import type { MeuBotApi, MedidorVisao, UsuarioMaquina, UsuariosVisao } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { carregando as espera } from "../lib/carregando.js";
@@ -21,7 +21,7 @@ export interface UsuariosPageDeps {
   panelsEl: HTMLElement;
   definePage(id: string, title: string, panel: HTMLElement, render: () => void): PageTab;
   openPage(page: PageTab): void;
-  api: Pick<MeuBotApi, "adminUsuarios" | "adminMedidor" | "adminUsuarioCriar" | "adminUsuarioLimite" | "adminUsuarioApagar" | "adminUsuarioMaiores" | "adminUsuarioApagarItem" | "adminUsuarioRecursos" | "adminSwapLigar" | "adminGovernanca" | "adminBackendsAtualizar" | "adminHermesGlobal" | "adminOpenclawGlobal" | "adminUsuarioApelido" | "adminUsuarioManterLigado" | "adminUsuarioPreparar" | "on" | "adminUsuarioNosSeletores" | "adminUsuariosSincronizar"> & AcessosApi;
+  api: Pick<MeuBotApi, "adminUsuarios" | "adminMedidor" | "adminElasticaMarcar" | "adminElasticaModo" | "adminUsuarioCriar" | "adminUsuarioLimite" | "adminUsuarioApagar" | "adminUsuarioMaiores" | "adminUsuarioApagarItem" | "adminUsuarioRecursos" | "adminSwapLigar" | "adminGovernanca" | "adminBackendsAtualizar" | "adminHermesGlobal" | "adminOpenclawGlobal" | "adminUsuarioApelido" | "adminUsuarioManterLigado" | "adminUsuarioPreparar" | "on" | "adminUsuarioNosSeletores" | "adminUsuariosSincronizar"> & AcessosApi;
 }
 const NOME_RE = /^[a-z][a-z0-9_-]{1,31}$/;
 /** O prefixo fixo dos usuários criados aqui (cópia de PREFIXO_USUARIO, src/main/admin/usuarios-core.ts). */
@@ -56,6 +56,8 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
   const rascunho = new Map<string, string>();
   /** Tetos digitados na linha (RAM em MB, CPU em %), antes de salvar. */
   const rascunhoRec = new Map<string, { ram: string; cpu: string }>();
+  /** Memória elástica digitada na linha (só o super admin vê): a marca e a faixa em MB, antes de salvar. */
+  const rascunhoEl = new Map<string, { ligada: boolean; base: string; max: string }>();
   /** Usuário com o apelido em edição (o campo aparece no lugar do nome). */
   let editandoApelido: string | null = null; let apelidoTxt = "";
   /** Liberar espaço: o usuário, o % pedido e o que ocupa espaço na pasta dele. */
@@ -130,6 +132,19 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
     if (!Number.isInteger(ram) || ram < 0 || !Number.isInteger(cpu) || cpu < 0) { msg = { text: "Tetos: RAM em MB e CPU em % de um núcleo, números inteiros (vazio = sem teto).", bad: true }; render(); return; }
     if (ram > 0 && ram < 256) { msg = { text: "RAM máxima muito baixa: com menos de 256 MB o agente nem sobe.", bad: true }; render(); return; }
     if (await rodar(`recursos:${u.nome}`, () => deps.api.adminUsuarioRecursos(u.nome, ram, cpu), `✓ Tetos de ${u.nome}: RAM ${ram === 0 ? "sem teto" : `${ram} MB`}, CPU ${cpu === 0 ? "sem teto" : `${cpu}%`}.`)) rascunhoRec.delete(u.nome);
+  }
+  /** Como o `rodar`, para o que devolve o medidor (memória elástica): a lista de usuários não muda. */
+  async function rodarMedidor(chave: string, f: () => Promise<MedidorVisao>, ok: string): Promise<boolean> {
+    ocupado = chave; msg = null; render();
+    try { medidor = await f(); msg = { text: ok, bad: false }; return true; }
+    catch (e) { msg = { text: `✗ ${ipcErrorText(e)}`, bad: true }; return false; }
+    finally { ocupado = null; render(); }
+  }
+  async function salvarElastica(u: UsuarioMaquina, r: { ligada: boolean; base: string; max: string }): Promise<void> {
+    if (!r.ligada) { if (await rodarMedidor(`elastica:${u.nome}`, () => deps.api.adminElasticaMarcar(u.nome, false), `✓ ${u.nome} voltou ao teto fixo, no valor em que está.`)) rascunhoEl.delete(u.nome); return; }
+    const base = Number(r.base), max = Number(r.max);
+    if (r.base.trim() === "" || r.max.trim() === "" || !Number.isInteger(base) || !Number.isInteger(max) || base < 512 || max < base) { msg = { text: "Memória elástica: base e máximo em MB, números inteiros, com o base de 512 para cima e o máximo igual ou maior que o base.", bad: true }; render(); return; }
+    if (await rodarMedidor(`elastica:${u.nome}`, () => deps.api.adminElasticaMarcar(u.nome, true, base, max), `✓ Memória elástica de ${u.nome}: de ${base} a ${max} MB.`)) rascunhoEl.delete(u.nome);
   }
   async function salvarLimite(u: UsuarioMaquina): Promise<void> {
     // O mesmo texto que o campo mostra: sem rascunho, o % atual (Salvar sem editar não pode virar "sem limite").
@@ -248,6 +263,18 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
       const gargalo = blocoGargalo(medidor);
       const numeros = gargalo === null ? blocosDaMaquina(v) : [...blocosDaMaquina(v), gargalo];
       if (numeros.length > 0) lista.append(blocos(numeros));
+      // Memória elástica (só o super admin recebe): o modo da máquina, com a troca. Aparece quando há box marcada.
+      const modoEl = elasticaDoModo(medidor?.elastica ?? null);
+      if (modoEl !== null) {
+        const me = el("div", "adm-acao-com-texto");
+        for (const b of modoEl.botoes) {
+          const bt = el("button", "btn btn-ghost btn-small", ocupado === `elastica-modo:${b.modo}` ? "…" : b.rotulo); bt.type = "button"; bt.disabled = ocupado !== null; bt.title = b.dica;
+          bt.addEventListener("click", () => { void rodarMedidor(`elastica-modo:${b.modo}`, () => deps.api.adminElasticaModo(b.modo), b.modo === "ligado" ? "✓ Memória elástica ligada: o teto das boxes marcadas passa a acompanhar o uso." : b.modo === "simulacao" ? "✓ Memória elástica em simulação: só registra o que faria." : "✓ Memória elástica desligada: os tetos ficam como estão."); });
+          me.append(bt);
+        }
+        me.append(el("span", "hint", modoEl.texto));
+        lista.append(me);
+      }
       const apertados = v.usuarios.filter((u) => nivelUso(u.usadoKb, u.limiteKb) !== "ok").length;
       if (apertados > 0) lista.append(faixaDeAviso("aviso", `${apertados === 1 ? "1 usuário está" : `${apertados} usuários estão`} perto do limite de disco (a pessoa já foi avisada no WhatsApp a 80%): no limite ainda grava por 7 dias com a folga, depois trava. Use "Liberar espaço" ou aumente o %.`));
       const pressionadas = v.usuarios.filter((u) => u.pressao !== null && u.pressao.estado !== "folgada");
@@ -391,6 +418,35 @@ export function mountUsuariosPage(deps: UsuariosPageDeps): { open: () => void } 
           sr.title = u.sudo ? "quem tem sudo não leva teto por aqui" : "grava os tetos de RAM e CPU";
           sr.addEventListener("click", () => { void salvarRecursos(u); });
           tdRam.append(iram); tdCpu.append(icpu, " ", sr);
+          // Memória elástica (só o super admin recebe): a marca, a faixa e o que o teto fez. Os outros usuários têm teto fixo.
+          const ev = u.sudo ? null : elasticaDaLinha(medidor?.elastica ?? null, u.nome, u.ramMaxMb, Date.now());
+          if (ev !== null) {
+            const rs = rascunhoEl.get(u.nome) ?? { ligada: ev.marcada, base: String(ev.baseMb), max: String(ev.maxMb) };
+            const caixa = el("div", "adm-elastica"); caixa.title = ev.titulo;
+            const rot = el("label", "adm-elastica-marca"); const cb = el("input") as HTMLInputElement; cb.type = "checkbox"; cb.checked = rs.ligada; cb.disabled = ocupado !== null;
+            cb.addEventListener("change", () => { rascunhoEl.set(u.nome, { ...rs, ligada: cb.checked }); render(); });
+            rot.append(cb, " elástica"); caixa.append(rot);
+            if (rs.ligada) {
+              const faixa = el("div", "adm-elastica-faixa");
+              const campo = (valor: string, dica: string, aoMudar: (v: string) => void): HTMLInputElement => {
+                const i = el("input") as HTMLInputElement; i.type = "number"; i.min = "512"; i.step = "1024"; i.className = "adm-campo-num"; i.value = valor; i.title = dica; i.disabled = ocupado !== null;
+                i.addEventListener("input", () => { aoMudar(i.value); });
+                i.addEventListener("keydown", (k) => { if (k.key === "Enter") void salvarElastica(u, rascunhoEl.get(u.nome) ?? rs); });
+                return i;
+              };
+              const ib = campo(rs.base, "Base em MB: o teto nunca fica abaixo dele", (v) => { rascunhoEl.set(u.nome, { ...(rascunhoEl.get(u.nome) ?? rs), base: v }); });
+              const im = campo(rs.max, "Máximo em MB: o teto nunca passa dele", (v) => { rascunhoEl.set(u.nome, { ...(rascunhoEl.get(u.nome) ?? rs), max: v }); });
+              faixa.append("de ", ib, " a ", im, " MB"); caixa.append(faixa);
+            }
+            // Salvar aparece quando há o que gravar: a marca mudou, ou a box marcada está com a faixa em edição.
+            if (rs.ligada !== ev.marcada || rs.ligada) {
+              const se = el("button", "btn btn-ghost btn-small", ocupado === `elastica:${u.nome}` ? "…" : rs.ligada ? (ev.marcada ? "Salvar faixa" : "Ligar elástica") : "Tirar elástica"); se.type = "button"; se.disabled = ocupado !== null;
+              se.addEventListener("click", () => { void salvarElastica(u, rascunhoEl.get(u.nome) ?? rs); });
+              caixa.append(se);
+            }
+            if (ev.texto !== null) caixa.append(el("div", `hint adm-elastica-estado${ev.tom === "erro" ? " notice-error" : ev.tom === "aviso" ? " notice-warn" : ""}`, ev.texto));
+            tdRam.append(caixa);
+          }
           // Usuário: o apelido em destaque e o login embaixo; ✎ edita o apelido (o login e a pasta não mudam).
           const tdNome = el("td", "larga adm-nome");
           if (editandoApelido === u.nome) {

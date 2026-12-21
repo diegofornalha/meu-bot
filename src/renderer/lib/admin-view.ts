@@ -2,7 +2,7 @@
  * Variante: admin. Textos e linhas da página "Suporte" do meu-bot-admin e do seletor de pessoas, sem DOM.
  * Puro: testável com node --test. O desenho fica em admin/suporte-page.ts e admin/picker-chrome.ts.
  */
-import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, MedidorDaBox, MedidorVisao, SupportPerson, SupportProgress, UsuariosVisao } from "../../shared/ipc";
+import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, MedidorDaBox, MedidorVisao, ElasticaVisao, ElasticaModo, SupportPerson, SupportProgress, UsuariosVisao } from "../../shared/ipc";
 import { tutorialNumber } from "./tutoriais.js";
 import { tam, toneEspaco } from "./espaco.js";
 
@@ -453,6 +453,52 @@ export function blocoGargalo(r: MedidorVisao | null): BlocoDeNumero | null {
     alerta: g.nivel === "erro" ? "a máquina está no limite para os usuários que tem: mais um usuário pesado trava os outros" : g.nivel === "aviso" ? "a máquina está ficando pequena: planeje antes de pôr mais usuários" : null,
     tom: g.nivel === "erro" ? "erro" : g.nivel === "aviso" ? "aviso" : null, dica: DICA_GARGALO,
   };
+}
+
+/** A faixa que a tela propõe ao marcar uma box como elástica (MB): a mesma de ELASTICA_PADRAO, no processo principal. */
+export const ELASTICA_FAIXA_PADRAO = { baseMb: 3072, maxMb: 10240 } as const;
+/** O que a linha de um usuário mostra da memória elástica: se está marcada, a faixa, a frase do estado e o detalhe do título. */
+export interface ElasticaDaLinha { marcada: boolean; baseMb: number; maxMb: number; texto: string | null; titulo: string; tom: "aviso" | "erro" | null }
+const VERBO: Record<string, [string, string]> = { sobe: ["subiu", "subiria"], desce: ["desceu", "desceria"], cede: ["cedeu", "cederia"], ajuste: ["foi ajustado", "seria ajustado"], erro: ["não mudou", "não mudaria"] };
+const horaCurta = (ms: number, agora: number): string => {
+  const d = new Date(ms), p = (n: number): string => String(n).padStart(2, "0");
+  return agora - ms < 20 * 3_600_000 ? `às ${p(d.getHours())}:${p(d.getMinutes())}` : `em ${p(d.getDate())}/${p(d.getMonth() + 1)}`;
+};
+/**
+ * A memória elástica na linha de um usuário (só o super admin recebe `e`; null = nada a mostrar). `tetoMb` é o teto de
+ * agora na máquina. Em simulação a frase diz o que o teto seria; ligado, o teto e a última mudança, com o motivo.
+ * Mais de 3 pedidos de subida negados em 24 h viram aviso: a máquina ficou pequena para os usuários que tem.
+ */
+export function elasticaDaLinha(e: ElasticaVisao | null, nome: string, tetoMb: number | null, agora: number): ElasticaDaLinha | null {
+  if (e === null) return null;
+  const b = e.boxes.find((x) => x.nome === nome);
+  if (b === undefined) return { marcada: false, ...ELASTICA_FAIXA_PADRAO, texto: null, titulo: "Memória elástica: o teto de RAM desta box acompanha o uso, entre o base e o máximo, um degrau de 1024 MB por vez. Sem a marca, o teto é fixo.", tom: null };
+  const partes: string[] = [];
+  if (e.modo === "desligado") partes.push("desligada na máquina");
+  else if (e.modo === "simulacao") partes.push(b.simuladoMb === null ? "simulação: esperando a primeira leitura" : `simulação: o teto seria ${b.simuladoMb} MB`);
+  else partes.push(tetoMb === null ? "sem teto agora" : `teto em ${tetoMb} MB`);
+  const u = b.ultima;
+  if (u !== null && e.modo !== "desligado") {
+    const v = VERBO[u.tipo]?.[u.modo === "simulacao" ? 1 : 0] ?? u.tipo;
+    partes.push(u.tipo === "erro" ? `${horaCurta(u.quando, agora)}: ${u.motivo}` : `${v} para ${u.paraMb} MB ${horaCurta(u.quando, agora)}${u.motivo !== "" ? ` (${u.motivo})` : ""}`);
+  }
+  const pequena = b.negados24h > 3;
+  if (b.negados24h > 0) partes.push(`${b.negados24h} pedido${b.negados24h === 1 ? "" : "s"} de subida negado${b.negados24h === 1 ? "" : "s"} em 24 h por falta de folga na máquina${pequena ? ": ela ficou pequena para os usuários que tem" : ""}`);
+  return {
+    marcada: true, baseMb: b.baseMb, maxMb: b.maxMb, texto: partes.join(" · "), tom: u?.tipo === "erro" && e.modo === "ligado" ? "erro" : pequena ? "aviso" : null,
+    titulo: `Memória elástica de ${b.baseMb} a ${b.maxMb} MB: sobe um degrau de 1024 MB quando a memória própria passa de 70% do aperto ou há espera por memória, se a máquina tem folga; desce quando o uso de 30 min cabe com folga no degrau de baixo; cede quando a máquina inteira aperta. Nunca abaixo do base.`,
+  };
+}
+/** A linha do modo da memória elástica na aba Usuários: a frase e o que cada botão faz. null = nada a mostrar (sem box marcada, ou quem não é o super admin). */
+export function elasticaDoModo(e: ElasticaVisao | null): { texto: string; botoes: { modo: ElasticaModo; rotulo: string; dica: string }[] } | null {
+  if (e === null || e.boxes.length === 0) return null;
+  const n = e.boxes.length, quem = n === 1 ? `a box ${e.boxes[0]!.nome}` : `${n} boxes`;
+  const simular = { modo: "simulacao" as const, rotulo: e.modo === "ligado" ? "Voltar à simulação" : "Simular", dica: "Só registra o que faria com o teto das boxes marcadas; nada muda na máquina" };
+  const ligar = { modo: "ligado" as const, rotulo: "Ligar de verdade", dica: "O teto de RAM das boxes marcadas passa a mudar sozinho, dentro da faixa de cada uma; confira antes o que a simulação registrou" };
+  const desligar = { modo: "desligado" as const, rotulo: "Desligar", dica: "Para de simular e de mudar: cada box fica com o teto em que está" };
+  if (e.modo === "simulacao") return { texto: `Memória elástica em simulação (${quem}): registra o que faria com o teto, sem mudar nada na máquina.`, botoes: [ligar, desligar] };
+  if (e.modo === "ligado") return { texto: `Memória elástica ligada (${quem}): o teto de RAM acompanha o uso, dentro da faixa de cada box.`, botoes: [simular, desligar] };
+  return { texto: `Memória elástica desligada (${quem} marcada${n === 1 ? "" : "s"}): os tetos ficam como estão.`, botoes: [simular] };
 }
 
 /** Uma barra do histórico de um usuário: a altura (0 a 100), se passou de 85% do aperto, e o que dizer ao passar o mouse. */

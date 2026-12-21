@@ -274,6 +274,13 @@ body.duo-fechado .adm-bloco { padding: 10px var(--s-3); }
 .adm-historico rect.alto { fill: var(--warn); }
 .adm-historico rect.sem { fill: var(--line); }
 .adm-historico line.aperto { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 2; }
+/* Memória elástica na célula "RAM máx" (só o super admin): a marca, a faixa e o que o teto fez. */
+.adm-elastica { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 6px; font-weight: 400; font-size: var(--t-1); }
+.adm-elastica-marca { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.adm-elastica-faixa { display: flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--fg-2); }
+.adm-elastica-estado { min-width: 220px; max-width: 280px; white-space: normal; line-height: 1.35; }
+.adm-elastica-estado.notice-warn { color: var(--warn); }
+.adm-elastica-estado.notice-error { color: var(--bad); }
 
 /* Nota de uma linha com o assunto em negrito. */
 .adm-nota { margin: 0; font-size: var(--t-1); line-height: 1.45; color: var(--fg-2); }
@@ -362,6 +369,11 @@ body.duo-fechado .auditoria-entrega > span + span::before { content: " · "; }
   body .adm-pagina .adm-tabela.em-cartoes td.adm-campo-celula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   body .adm-pagina .adm-tabela.em-cartoes td.adm-campo-celula::before { flex: 0 0 100%; margin-bottom: 0; }
   body .adm-pagina .adm-tabela.em-cartoes input.adm-campo-num { width: 74px; }
+  /* A memória elástica ocupa a linha inteira do cartão: a marca, a faixa e o botão lado a lado, a frase embaixo. */
+  body .adm-pagina .adm-tabela.em-cartoes td.adm-campo-celula { align-content: flex-start; }
+  body .adm-pagina .adm-tabela.em-cartoes td:has(> .adm-elastica) { grid-column: 1 / -1; }
+  body .adm-pagina .adm-tabela.em-cartoes .adm-elastica { flex: 0 0 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 2px; }
+  body .adm-pagina .adm-tabela.em-cartoes .adm-elastica-estado { flex: 0 0 100%; min-width: 0; max-width: none; }
   body .adm-pagina .adm-tabela.em-cartoes td.adm-acoes-celula .btn { margin: 0; }
   body .adm-pagina .adm-tabela.em-cartoes .usuarios-ssh { white-space: normal; overflow-wrap: anywhere; }
   body .adm-pagina .adm-tabela.em-cartoes td .adm-selo.quebra { white-space: normal; overflow-wrap: anywhere; border-radius: var(--r-3); }

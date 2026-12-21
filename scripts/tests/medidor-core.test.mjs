@@ -4,11 +4,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const req = createRequire(import.meta.url);
-const { MEDIDOR_PY, MEDIDOR_VERSAO, MEDIDOR_ESTADO_SH, MEDIDOR_DIR, MEDIDOR_UNIDADE, lerMedidor, medidorInstalarSh, medidorResumoSh, lerResumo, gargaloDe } = req("../../dist/main/admin/medidor-core.js");
+const { MEDIDOR_PY, MEDIDOR_VERSAO, MEDIDOR_ESTADO_SH, MEDIDOR_DIR, MEDIDOR_UNIDADE, lerMedidor, medidorInstalarSh, medidorResumoSh, lerResumo, gargaloDe, ELASTICA_PADRAO, ELASTICA_CONF, elasticaMarcarSh, elasticaDesmarcarSh, elasticaModoSh, lerElastica } = req("../../dist/main/admin/medidor-core.js");
 const { lerPreparar, passosPreparar, PREPARAR_ESTADO_SH, ORDEM_PREPARAR, ORDEM_LISTA } = req("../../dist/main/admin/preparar-core.js");
 const { textoDaLinha, isAcao } = req("../../dist/main/auditoria/auditoria-core.js");
 
@@ -20,11 +20,29 @@ function maquina() {
   mkdirSync(us, { recursive: true }); mkdirSync(join(proc, "pressure"), { recursive: true });
   writeFileSync(join(m, "medidor.py"), MEDIDOR_PY);
   writeFileSync(join(m, "passwd"), "root:x:0:0::/root:/bin/bash\nnobody:x:65534:65534::/x:/usr/sbin/nologin\nsvc:x:1500:1500::/x:/usr/sbin/nologin\nbox-a:x:1001:1001::/home/box-a:/bin/bash\nbox-b:x:1002:1002::/home/box-b:/bin/bash\nbox-sem-fatia:x:1003:1003::/home/x:/bin/bash\n");
-  const env = { PATH: process.env.PATH, MEUBOT_MEDIDOR_CG: cg, MEUBOT_MEDIDOR_PROC: proc, MEUBOT_MEDIDOR_VAR: join(m, "var"), MEUBOT_MEDIDOR_PASSWD: join(m, "passwd"), MEUBOT_MEDIDOR_NUCLEOS: "8" };
+  // O systemctl de mentira anota o que foi pedido e faz o efeito no cgroup de mentira (memory.high e memory.max da fatia).
+  writeFileSync(join(m, "systemctl"), `#!/bin/sh
+echo "$*" >> "${m}/systemctl.log"
+[ -f "${m}/systemctl-falha" ] && exit 1
+d="${us}/$2"
+for a in "$@"; do case "$a" in
+  MemoryMax=*M) v=\${a#MemoryMax=}; echo $(( \${v%M} * ${1048576} )) > "$d/memory.max" ;;
+  MemoryHigh=*M) v=\${a#MemoryHigh=}; echo $(( \${v%M} * ${1048576} )) > "$d/memory.high" ;;
+esac; done
+`);
+  chmodSync(join(m, "systemctl"), 0o755);
+  const env = { PATH: process.env.PATH, MEUBOT_MEDIDOR_CG: cg, MEUBOT_MEDIDOR_PROC: proc, MEUBOT_MEDIDOR_VAR: join(m, "var"), MEUBOT_MEDIDOR_PASSWD: join(m, "passwd"), MEUBOT_MEDIDOR_NUCLEOS: "8", MEUBOT_MEDIDOR_CONF: join(m, "etc", "memoria-elastica.json"), MEUBOT_MEDIDOR_SYSTEMCTL: join(m, "systemctl") };
   const psi = (v) => `some avg10=0.00 avg60=${v.toFixed(2)} avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n`;
   let pids = 100;
   return {
-    m, var: join(m, "var"),
+    m, var: join(m, "var"), conf: join(m, "etc", "memoria-elastica.json"),
+    /** O teto de verdade da fatia (MB), como o systemctl de mentira deixou; null = sem teto. */
+    teto(uid) { const v = readFileSync(join(us, `user-${uid}.slice`, "memory.max"), "utf8").trim(); return v === "max" ? null : Number(v) / MB; },
+    /** O que foi pedido ao systemd, uma linha por chamada. */
+    pedidos: () => (existsSync(join(m, "systemctl.log")) ? readFileSync(join(m, "systemctl.log"), "utf8").trim().split("\n") : []),
+    falharSystemd(sim) { if (sim) writeFileSync(join(m, "systemctl-falha"), ""); else rmSync(join(m, "systemctl-falha"), { force: true }); },
+    /** O registro do teto elástico: [nome, de, para, tipo, modo] de cada linha. */
+    registro: () => (existsSync(join(m, "var", "elastico.csv")) ? readFileSync(join(m, "var", "elastico.csv"), "utf8").trim().split("\n").map((l) => l.split(",").slice(1, 6)) : []),
     /** A fatia de um usuário: memória própria e total (MB), aperto e teto (MB ou "max"), esperas, contadores, conversas. */
     box(uid, o) {
       const d = join(us, `user-${uid}.slice`); mkdirSync(d, { recursive: true });
@@ -215,3 +233,172 @@ test("medidor: o bloco Gargalo e o histórico de cada usuário na aba Usuários"
   assert.equal(livre.linhaPct, null); assert.equal(livre.barras.at(-1).pct, 100); assert.equal(livre.barras.at(-1).alto, false);
   assert.equal(historicoDaBox({ ...box, serie24h: Array(24).fill(null) }), null); assert.equal(historicoDaBox(undefined), null);
 });
+
+// ---------- Teto elástico (só nas boxes marcadas pelo super admin) ----------
+
+/** Uma máquina com box-a (teto 3072) e box-b (teto 3072, apertada o tempo todo, nunca marcada) e uma função que roda um minuto. */
+function elastica() {
+  const q = maquina(), t0 = 1_800_000_000;
+  let i = 0;
+  /** Roda o minuto seguinte: a memória própria de box-a e, se preciso, a máquina (propria e disponivel de todos) e o teto de box-a. */
+  const minuto = (propria, o = {}) => {
+    q.sistema({ propria: o.maquina ?? 3000, teto: 28000, disponivel: o.disponivel ?? 25000 });
+    q.box(1001, { propria, aperto: Math.floor((o.teto ?? q.teto(1001) ?? 3072) * 0.9), teto: o.teto ?? q.teto(1001) ?? 3072, esperaMem: o.esperaMem ?? 0 });
+    q.box(1002, { propria: 2700, aperto: 2764, teto: 3072, esperaMem: 40 });
+    q.processos({});
+    return q.rodar(t0 + 60 * i++);
+  };
+  q.sistema({ propria: 3000, teto: 28000 }); q.box(1001, { propria: 1000, aperto: 2764, teto: 3072 }); q.box(1002, { propria: 2700, aperto: 2764, teto: 3072 });
+  return { q, minuto, agora: () => t0 + 60 * (i - 1) };
+}
+
+test("elástica: a marca é gravada só para o root, validada no programa, e o painel lê o estado", () => {
+  const { q } = elastica(), t = 1_800_000_000;
+  // Sem marca: simulação por padrão, nenhuma box.
+  assert.deepEqual(lerElastica(q.rodar(t, "--elastico")), { modo: "simulacao", boxes: [] });
+  assert.equal(q.rodar(t, "--marcar", "box-a", "3072", "10240"), "ELASTICO=ok");
+  assert.equal(statSync(q.conf).mode & 0o077, 0);
+  assert.deepEqual(JSON.parse(readFileSync(q.conf, "utf8")), { boxes: { "box-a": { base: 3072, max: 10240 } }, modo: "simulacao" });
+  assert.deepEqual(lerElastica(q.rodar(t, "--elastico")), { modo: "simulacao", boxes: [{ nome: "box-a", baseMb: 3072, maxMb: 10240, simuladoMb: null, negados24h: 0, ultima: null }] });
+  // O programa recusa quem não existe, faixa invertida ou pequena demais, modo estranho e argumento que não conhece.
+  assert.equal(q.rodar(t, "--marcar", "fulano", "3072", "10240"), "ERRO=não existe o usuário fulano");
+  assert.match(q.rodar(t, "--marcar", "box-a", "4096", "3072"), /^ERRO=a faixa vai de 512 a 1048576 MB/);
+  assert.match(q.rodar(t, "--marcar", "box-a", "100", "3072"), /^ERRO=a faixa/);
+  assert.match(q.rodar(t, "--marcar", "box-a; rm -rf /", "3072", "10240"), /^ERRO=uso/);
+  assert.match(q.rodar(t, "--modo", "turbo"), /^ERRO=o modo é/);
+  assert.equal(q.rodar(t, "--apagar-tudo"), "ERRO=argumento desconhecido");
+  assert.deepEqual(JSON.parse(readFileSync(q.conf, "utf8")).boxes, { "box-a": { base: 3072, max: 10240 } }, "pedido recusado não muda a marca");
+  assert.equal(q.rodar(t, "--modo", "ligado"), "ELASTICO=ok"); assert.equal(lerElastica(q.rodar(t, "--elastico")).modo, "ligado");
+  assert.equal(q.rodar(t, "--desmarcar", "box-a"), "ELASTICO=ok"); assert.deepEqual(lerElastica(q.rodar(t, "--elastico")), { modo: "ligado", boxes: [] });
+  // Arquivo torto (alguém editou à mão): vale como sem marca, em simulação.
+  writeFileSync(q.conf, "{ isto não é json"); assert.deepEqual(lerElastica(q.rodar(t, "--elastico")), { modo: "simulacao", boxes: [] });
+});
+
+test("elástica em simulação: registra que subiria degrau a degrau e desceria depois, sem tocar no teto de ninguém", () => {
+  const { q, minuto, agora } = elastica();
+  q.rodar(1_800_000_000, "--marcar", "box-a", "3072", "10240");
+  // Folgada (1000 de 3072 MB): nada a registrar; o teto simulado parte do de verdade.
+  assert.equal(minuto(1000), "MEDIDOR=ok usuarios=2"); assert.equal(minuto(1000), "MEDIDOR=ok usuarios=2");
+  assert.equal(lerElastica(q.rodar(agora(), "--elastico")).boxes[0].simuladoMb, 3072);
+  // 2000 MB passa de 70% do aperto (1935 MB): uma leitura só não basta, a segunda seguida sobe um degrau.
+  assert.equal(minuto(2000), "MEDIDOR=ok usuarios=2");
+  assert.equal(minuto(2000), "MEDIDOR=ok usuarios=2 elastico=1");
+  assert.deepEqual(q.registro(), [["box-a", "3072", "4096", "sobe", "simulacao"]]);
+  // No teto simulado de 4096 os mesmos 2000 MB já não apertam; com 3000 MB sobe de novo, um degrau por minuto.
+  minuto(2000); assert.equal(q.registro().length, 1);
+  minuto(3000); minuto(3000);
+  assert.deepEqual(q.registro().at(-1), ["box-a", "4096", "5120", "sobe", "simulacao"]);
+  // O uso cai para 500 MB: enquanto os 30 min ainda guardam o pico, não desce; depois desce um degrau por minuto até o base.
+  for (let k = 0; k < 29; k++) minuto(500);
+  assert.equal(q.registro().length, 2, "o pico ainda está na janela de 30 min");
+  minuto(500); minuto(500); minuto(500); minuto(500);
+  assert.deepEqual(q.registro().slice(2), [["box-a", "5120", "4096", "desce", "simulacao"], ["box-a", "4096", "3072", "desce", "simulacao"]]);
+  const e = lerElastica(q.rodar(agora(), "--elastico")).boxes[0];
+  assert.equal(e.simuladoMb, 3072); assert.equal(e.ultima.tipo, "desce"); assert.equal(e.ultima.modo, "simulacao"); assert.equal(e.ultima.deMb, 4096); assert.equal(e.ultima.paraMb, 3072);
+  assert.match(e.ultima.motivo, /^o uso dos últimos 30 min \(500 MB\) cabe com folga em 3072 MB$/);
+  // Nada foi pedido ao systemd: o teto de verdade é o mesmo do começo, e o registro é só do root.
+  assert.deepEqual(q.pedidos(), []); assert.equal(q.teto(1001), 3072);
+  assert.equal(statSync(join(q.var, "elastico.csv")).mode & 0o077, 0);
+});
+
+test("elástica ligada: sobe e desce de verdade, só a box marcada, nunca fora da faixa", () => {
+  const { q, minuto } = elastica();
+  q.rodar(1_800_000_000, "--marcar", "box-a", "3072", "5120"); q.rodar(1_800_000_000, "--modo", "ligado");
+  minuto(2000); minuto(2000);
+  // O mesmo comando do painel: aperto a 90% do teto. box-b, apertada desde o começo e sem a marca, não foi tocada.
+  assert.deepEqual(q.pedidos(), ["set-property user-1001.slice MemoryHigh=3686M MemoryMax=4096M"]);
+  assert.equal(q.teto(1001), 4096); assert.equal(q.teto(1002), 3072);
+  // A espera por memória também sobe (mesmo com pouca memória própria), e o máximo da faixa segura.
+  minuto(1000, { esperaMem: 25 }); minuto(1000, { esperaMem: 25 });
+  assert.equal(q.teto(1001), 5120);
+  minuto(4000); minuto(4000); minuto(4000);
+  assert.equal(q.teto(1001), 5120, "já está no máximo da faixa"); assert.equal(q.pedidos().length, 2);
+  // Mudado à mão para fora da faixa (o campo RAM máx do painel): volta para dentro dela, com o motivo no registro.
+  minuto(1000, { teto: 8192 });
+  assert.equal(q.teto(1001), 5120); assert.deepEqual(q.registro().at(-1), ["box-a", "8192", "5120", "ajuste", "ligado"]);
+  // Depois de 30 min de uso baixo desce até o base, e para nele.
+  for (let k = 0; k < 40; k++) minuto(400);
+  assert.equal(q.teto(1001), 3072);
+  assert.deepEqual(q.registro().slice(-2).map((l) => l.slice(1, 4)), [["5120", "4096", "desce"], ["4096", "3072", "desce"]]);
+  assert.equal(q.pedidos().every((p) => p.startsWith("set-property user-1001.slice ")), true, "só a box marcada");
+  // Desligado: nem mede para decidir. A box fica com o teto em que está.
+  q.rodar(1_800_000_000, "--modo", "desligado");
+  const antes = q.pedidos().length; minuto(2900); minuto(2900); minuto(2900);
+  assert.equal(q.pedidos().length, antes); assert.equal(q.teto(1001), 3072);
+});
+
+test("elástica: sem folga na máquina o pedido é negado; com a máquina apertada, quem está acima do base cede um degrau por minuto", () => {
+  const { q, minuto, agora } = elastica();
+  q.rodar(1_800_000_000, "--marcar", "box-a", "3072", "10240"); q.rodar(1_800_000_000, "--modo", "ligado");
+  // Sobe duas vezes com folga.
+  minuto(2000); minuto(2000); minuto(2700); minuto(2700);
+  assert.equal(q.teto(1001), 5120);
+  // A máquina sem folga para mais um degrau (os usuários já usam 23000 de 28000 MB, e 85% é 23800): negado, uma vez a cada 10 min.
+  for (let k = 0; k < 12; k++) minuto(3400, { maquina: 23000 });
+  assert.equal(q.teto(1001), 5120);
+  assert.deepEqual(q.registro().filter((l) => l[3] === "negado"), [["box-a", "5120", "5120", "negado", "ligado"], ["box-a", "5120", "5120", "negado", "ligado"]]);
+  const e = lerElastica(q.rodar(agora(), "--elastico")).boxes[0];
+  assert.equal(e.negados24h, 2); assert.equal(e.ultima.tipo, "sobe", "o negado conta, mas a última mudança continua sendo a subida");
+  // A máquina inteira aperta (2000 MB disponíveis de 32768, menos de 10%): cede um degrau por minuto, até o base, e não abaixo.
+  minuto(3400, { disponivel: 2000 }); assert.equal(q.teto(1001), 4096);
+  minuto(3400, { disponivel: 2000 }); assert.equal(q.teto(1001), 3072);
+  minuto(3400, { disponivel: 2000 }); assert.equal(q.teto(1001), 3072);
+  assert.deepEqual(q.registro().slice(-2).map((l) => l.slice(1, 4)), [["5120", "4096", "cede"], ["4096", "3072", "cede"]]);
+  assert.equal(q.teto(1002), 3072, "a box de teto fixo não cede nem sobe");
+  // O systemd recusa: fica registrado como erro (uma vez a cada 10 min), o teto não muda e a medida segue saindo.
+  q.falharSystemd(true);
+  assert.equal(minuto(2500), "MEDIDOR=ok usuarios=2 elastico=1"); assert.equal(minuto(2500), "MEDIDOR=ok usuarios=2"); minuto(2500);
+  assert.equal(q.teto(1001), 3072); assert.equal(q.registro().filter((l) => l[3] === "erro").length, 1);
+});
+
+test("elástica: os comandos do painel são shell válido, validam a faixa e só existem no medidor novo", () => {
+  assert.deepEqual(ELASTICA_PADRAO, { baseMb: 3072, maxMb: 10240 }); assert.equal(ELASTICA_CONF, "/etc/meu-bot/memoria-elastica.json");
+  assert.match(MEDIDOR_PY, /^CONF = os\.environ\.get\("MEUBOT_MEDIDOR_CONF", "\/etc\/meu-bot\/memoria-elastica\.json"\)$/m);
+  for (const sh of [elasticaMarcarSh("box-a", 3072, 10240), elasticaDesmarcarSh("box-a"), elasticaModoSh("ligado"), medidorResumoSh(7)]) execFileSync("sh", ["-n"], { input: sh });
+  const sh = elasticaMarcarSh("box-a", 3072, 10240);
+  assert.ok(sh.startsWith('[ "$(id -u)" = 0 ]')); assert.match(sh, /medidor\.py --marcar 'box-a' 3072 10240/);
+  assert.match(sh, /-ge 2 \] \|\| \{ echo "ERRO=o medidor desta máquina ainda não tem a memória elástica/);
+  assert.match(medidorResumoSh(7), /-ge 2 \] && python3 \S+medidor\.py --elastico/);
+  for (const ruim of [() => elasticaMarcarSh("box-a; reboot", 3072, 10240), () => elasticaMarcarSh("box-a", 100, 10240), () => elasticaMarcarSh("box-a", 4096, 3072), () => elasticaMarcarSh("box-a", 3072.5, 10240), () => elasticaMarcarSh("box-a", Number.NaN, 10240), () => elasticaDesmarcarSh("$(id)"), () => elasticaModoSh("turbo")]) assert.throws(ruim);
+  // O leitor: medidor antigo (sem a linha) = null; nome estranho não entra; última mudança com motivo que tem tab.
+  assert.equal(lerElastica("RESUMO=ok v1 1 2 3\n"), null); assert.equal(lerElastica("ELASTICO=ok v2 turbo\n"), null);
+  const v = lerElastica("RESUMO=ok v2 1 2 3\nELASTICO=ok v2 ligado\nB\tbox-a\t3072\t10240\t\t4\t1800000000\t3072\t4096\tsobe\tligado\tmemória própria em 2000 MB\nB\tbox; rm\t1\t2\t\t0\t\t\t\t\t\t\n");
+  assert.deepEqual(v, { modo: "ligado", boxes: [{ nome: "box-a", baseMb: 3072, maxMb: 10240, simuladoMb: null, negados24h: 4, ultima: { quando: 1_800_000_000_000, deMb: 3072, paraMb: 4096, tipo: "sobe", modo: "ligado", motivo: "memória própria em 2000 MB" } }] });
+  assert.ok(isAcao("usuarios.elastica")); assert.ok(isAcao("maquina.elastica-modo"));
+  assert.equal(textoDaLinha({ acao: "usuarios.elastica", alvo: "box-a", detalhe: "" }), "mudou a memória elástica do usuário box-a");
+  assert.equal(textoDaLinha({ acao: "maquina.elastica-modo", alvo: "simulacao", detalhe: "" }), "pôs a memória elástica desta máquina em modo de simulação");
+});
+
+test("elástica na aba Usuários: só quem recebe a visão vê; a linha diz o que o teto fez e o modo oferece a troca", async () => {
+  const { elasticaDaLinha, elasticaDoModo, ELASTICA_FAIXA_PADRAO } = await import("../../dist/renderer/lib/admin-view.js");
+  assert.deepEqual({ ...ELASTICA_FAIXA_PADRAO }, { ...ELASTICA_PADRAO }, "a faixa proposta na tela é a do processo principal");
+  const agora = new Date(2026, 11, 21, 15, 0).getTime(), h1402 = new Date(2026, 11, 21, 14, 2).getTime();
+  // Quem não é o super admin (ou máquina com o medidor antigo) não recebe a visão: nada na linha, nada do modo.
+  assert.equal(elasticaDaLinha(null, "box-a", 3072, agora), null); assert.equal(elasticaDoModo(null), null);
+  const box = (o = {}) => ({ nome: "box-a", baseMb: 3072, maxMb: 10240, simuladoMb: null, negados24h: 0, ultima: null, ...o });
+  // Box sem a marca: desmarcada, com a faixa padrão para propor.
+  const fixa = elasticaDaLinha({ modo: "simulacao", boxes: [box()] }, "box-b", 3072, agora);
+  assert.equal(fixa.marcada, false); assert.equal(fixa.texto, null); assert.equal(fixa.baseMb, 3072); assert.equal(fixa.maxMb, 10240);
+  assert.equal(elasticaDoModo({ modo: "simulacao", boxes: [] }), null, "sem box marcada, o modo não aparece");
+  const sim = elasticaDaLinha({ modo: "simulacao", boxes: [box({ simuladoMb: 5120, ultima: { quando: h1402, deMb: 4096, paraMb: 5120, tipo: "sobe", modo: "simulacao", motivo: "memória própria em 3000 MB" } })] }, "box-a", 10240, agora);
+  assert.equal(sim.marcada, true); assert.equal(sim.texto, "simulação: o teto seria 5120 MB · subiria para 5120 MB às 14:02 (memória própria em 3000 MB)"); assert.equal(sim.tom, null);
+  assert.equal(elasticaDaLinha({ modo: "simulacao", boxes: [box()] }, "box-a", 3072, agora).texto, "simulação: esperando a primeira leitura");
+  const lig = elasticaDaLinha({ modo: "ligado", boxes: [box({ ultima: { quando: h1402, deMb: 5120, paraMb: 4096, tipo: "cede", modo: "ligado", motivo: "a máquina está apertada: 2000 MB disponíveis de 32768" } })] }, "box-a", 4096, agora);
+  assert.equal(lig.texto, "teto em 4096 MB · cedeu para 4096 MB às 14:02 (a máquina está apertada: 2000 MB disponíveis de 32768)");
+  // Mudança de outro dia mostra a data; mais de 3 negados em 24 h vira aviso de máquina pequena; erro do systemd fica em vermelho.
+  assert.match(elasticaDaLinha({ modo: "ligado", boxes: [box({ ultima: { quando: new Date(2026, 11, 19, 9, 0).getTime(), deMb: 3072, paraMb: 4096, tipo: "sobe", modo: "ligado", motivo: "" } })] }, "box-a", 4096, agora).texto, /subiu para 4096 MB em 19\/12$/);
+  const neg = elasticaDaLinha({ modo: "ligado", boxes: [box({ negados24h: 5 })] }, "box-a", 5120, agora);
+  assert.equal(neg.tom, "aviso"); assert.match(neg.texto, /5 pedidos de subida negados em 24 h por falta de folga na máquina: ela ficou pequena/);
+  assert.equal(elasticaDaLinha({ modo: "ligado", boxes: [box({ negados24h: 1 })] }, "box-a", 5120, agora).tom, null);
+  const err = elasticaDaLinha({ modo: "ligado", boxes: [box({ ultima: { quando: h1402, deMb: 3072, paraMb: 4096, tipo: "erro", modo: "ligado", motivo: "o systemd recusou o teto de 4096 MB (sobe)" } })] }, "box-a", 3072, agora);
+  assert.equal(err.tom, "erro"); assert.equal(err.texto, "teto em 3072 MB · às 14:02: o systemd recusou o teto de 4096 MB (sobe)");
+  assert.equal(elasticaDaLinha({ modo: "desligado", boxes: [box()] }, "box-a", 3072, agora).texto, "desligada na máquina");
+  // O modo: em simulação oferece ligar de verdade e desligar; ligado, voltar à simulação e desligar; desligado, simular.
+  const m = (modo, n = 1) => elasticaDoModo({ modo, boxes: Array.from({ length: n }, (_, k) => box({ nome: `box-${k}` })) });
+  assert.deepEqual(m("simulacao").botoes.map((b) => [b.modo, b.rotulo]), [["ligado", "Ligar de verdade"], ["desligado", "Desligar"]]);
+  assert.match(m("simulacao").texto, /^Memória elástica em simulação \(a box box-0\): registra o que faria/);
+  assert.deepEqual(m("ligado", 2).botoes.map((b) => [b.modo, b.rotulo]), [["simulacao", "Voltar à simulação"], ["desligado", "Desligar"]]);
+  assert.match(m("ligado", 2).texto, /^Memória elástica ligada \(2 boxes\)/);
+  assert.deepEqual(m("desligado").botoes.map((b) => b.rotulo), ["Simular"]);
+});
+

@@ -131,6 +131,8 @@ export const ACOES = {
   "acesso.chave-plantada": (a: string) => `o vigia tirou da conta ${a} a cópia da chave de um admin (a autorização dele vale só pelo arquivo do root)`,
   "maquina.acessos-vigia": (a: string) => `instalou o vigia de acessos desta máquina${a ? ` (${a})` : ""}`,
   "maquina.medidor": (a: string) => `instalou o medidor de recursos desta máquina${a ? ` (${a})` : ""}`,
+  "maquina.elastica-modo": (a: string) => `pôs a memória elástica desta máquina em modo ${a === "simulacao" ? "de simulação" : a}`,
+  "usuarios.elastica": (a: string) => `mudou a memória elástica do usuário ${a}`,
   "maquina.acessos": () => "ligou a autorização de admins por box nesta máquina (o sshd lê o arquivo do root de cada conta)",
   "maquina.ssh-so-chave": (a: string) => `deixou o SSH desta máquina só por chave (senha desligada)${a === "ja" ? " (já estava)" : ""}`,
   "usuarios.apelido": (a: string) => `mudou o apelido do usuário ${a}`,
