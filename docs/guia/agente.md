@@ -137,6 +137,20 @@
   ([meu-bot-diego.md](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026)).
   Modais: um botão só (Cancelar enquanto roda, Fechar depois), "Começar" some ao concluir e vira
   "Tentar de novo" se falhar; fecham sozinhos no sucesso.
+- **"O Claude responde aqui?" é uma regra só (21 dez 2026):** login padrão (`~/.claude.json` com `oauthAccount`),
+  Claude Code Global (`claude-global.json` com a chave) **ou alguma conta adicionada pronta** (conta isolada do
+  tutorial 2, logada e ligada no registro). Mora em `src/main/agente/claude-responde-core.ts`, em shell (máquina por
+  SSH: `CONTAS_PRONTAS_SH`, `claudeRespondeSh`, `CLAUDE_LOGIN_SH`) e em Node (`contasProntasEm`, este Mac), e é
+  usada pela sondagem da máquina (`login=` do `hostProbe.ts`, de onde saem o seletor, o admin e o resumo do suporte),
+  pelo `claudeLoggedIn` do backend local, pelo `oc_model_ensure` do WhatsApp (OpenClaw) e pelo `claudeAuthInfo`, que
+  passou a devolver `contas` (quantas respondem). Na tela, quem pergunta se o Claude responde usa `claudeResponde`
+  (`renderer/lib/contas-claude.ts`): a linha da lateral (`linhaDoClaude`), o tutorial 1, as boas-vindas e o modo
+  grátis. `loggedIn` sozinho fica para o que é mesmo do login padrão (o "Sair").
+  Antes as sondas só viam o login padrão e o Global: quem saía do login padrão com dez contas no rodízio lia
+  "Claude Code · deslogado" na lateral, o tutorial 1 pendente e "deslogado" no seletor, com o Claude respondendo.
+  Só com as contas adicionadas a linha diz "Claude Code · N contas", sem botão (o clique abre o tutorial 2), e o
+  cartão "Login padrão" deslogado some da lista quando outra conta responde (decisão do dono): sozinho na máquina
+  ele fica, porque é o caminho para entrar.
 - Pegadinha que o módulo herdou: `hermes auth add xai-oauth --type oauth --no-browser` sem pseudo-terminal não
   imprime nada e fica parado (o CLI exige tty). O `entrar.sh` roda direto quando está num terminal (o do app) e,
   fora de um, pede um emprestado ao `script`. Já `claude auth login` funciona sem tty.

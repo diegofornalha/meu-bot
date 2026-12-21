@@ -300,7 +300,10 @@ export function cartoesDeConta(view: ContasClaudeView, p: { superAdmin: boolean;
       continue;
     }
     // No Compartilhado o login da máquina não é caminho: deslogado, não aparece (a conta entra pelo botão do rodízio).
-    if (compartilhado && c.padrao && !c.logada) continue;
+    // Fora dele, também some quando outra conta já responde (uma adicionada logada, ou o Global): deslogado, o cartão
+    // não responde nem gasta, e o selo vermelho só sugeria um problema (decisão do dono, 21 dez 2026). Sozinho na
+    // máquina ele fica: é o caminho para entrar.
+    if (c.padrao && !c.logada && (compartilhado || view.contas.some((o) => o !== c && (o.global === true || o.logada)))) continue;
     // Conta que está aqui e ainda não foi para o rodízio (a entrega não terminou, ou o login ficou pela metade).
     const isoladaDoRodizio = compartilhado && !c.padrao;
     const st = estadoTexto(c, view.atual, nowMs);
@@ -359,10 +362,12 @@ export function contagemDasContas(t: ContasNaTela): string[] {
   return out;
 }
 /** A linha do passo concluído do tutorial 2: quantas contas a pessoa pôs. null sem nenhuma. */
-export function resumoDasContas(claude: { contasExtras: number; global: boolean }): string | null {
+export function resumoDasContas(claude: { contasExtras: number; global: boolean; soContas?: boolean }): string | null {
   const n = claude.contasExtras;
   if (!Number.isInteger(n) || n <= 0) return null;
   if (claude.global) return n === 1 ? "1 conta sua no rodízio" : `${n} contas suas no rodízio`;
+  // Sem o login padrão não há "principal": as contas adicionadas são todas as contas.
+  if (claude.soContas === true) return n === 1 ? "1 conta" : `${n} contas`;
   return n === 1 ? "1 conta além da principal" : `${n} contas além da principal`;
 }
 
@@ -427,4 +432,28 @@ export async function sairEConferir<T>(d: { sair: () => Promise<void>; aindaLoga
   await d.sair();
   if (d.aindaLogada()) throw new Error("o Claude Code não saiu da conta nesta máquina; tente de novo");
   return d.conferir();
+}
+
+/** O que estas funções leem do login da máquina (`ClaudeAuthInfo`). */
+type LoginDaMaquina = { loggedIn: boolean; email?: string | null; global?: boolean; contas?: number };
+/**
+ * O Claude responde nesta máquina? Pelo login padrão, pelo Claude Code Global ou por alguma conta adicionada pronta.
+ * null = ainda não consultado. É a pergunta da lateral, do tutorial 1, das boas-vindas e do modo grátis; o `loggedIn`
+ * sozinho só serve a quem quer saber do login padrão (o "Sair").
+ */
+export const claudeResponde = (a: LoginDaMaquina | null | undefined): boolean | null =>
+  a === null || a === undefined ? null : a.loggedIn || a.global === true || (a.contas ?? 0) > 0;
+/** Quantas contas adicionadas respondem sozinhas, sem o login padrão nem o Global. 0 = não é o caso. */
+export const soPelasContas = (a: LoginDaMaquina | null | undefined): number =>
+  a === null || a === undefined || a.loggedIn || a.global === true ? 0 : Math.max(0, a.contas ?? 0);
+/**
+ * A linha "Claude Code" da lateral fora do Global: o texto, se está ligada (ponto verde), o botão e a dica. Sem o login
+ * padrão mas com contas adicionadas prontas, a linha diz quantas e não oferece "entrar": o Claude já responde, e as
+ * contas se mexem no tutorial 2 (o clique na linha o abre).
+ */
+export function linhaDoClaude(a: LoginDaMaquina): { texto: string; ligada: boolean; botao: "sair" | "entrar" | null; dica: string } {
+  if (a.loggedIn) return { texto: `Claude Code · ${a.email ?? "logado"}`, ligada: true, botao: "sair", dica: "Conta do Claude Code nesta máquina" };
+  const n = soPelasContas(a);
+  if (n > 0) return { texto: `Claude Code · ${n === 1 ? "1 conta" : `${n} contas`}`, ligada: true, botao: null, dica: `O Claude responde ${n === 1 ? "pela conta adicionada" : `pelas ${n} contas adicionadas`} nesta máquina (tutorial 2). Clique para ver.` };
+  return { texto: "Claude Code · deslogado", ligada: false, botao: "entrar", dica: "Conta do Claude Code nesta máquina" };
 }

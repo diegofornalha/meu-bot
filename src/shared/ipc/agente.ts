@@ -70,7 +70,13 @@ export interface ObjectiveInfo {
 
 /** Conta do Claude Code na máquina. */
 /** `global`: a máquina responde pelo Claude Code Global do admin (a assinatura do root); a pessoa vê, sem mexer. */
-export interface ClaudeAuthInfo { loggedIn: boolean; email: string | null; global?: boolean }
+/**
+ * O login do Claude Code numa máquina. `loggedIn` é o login padrão dela (`~/.claude`) ou o Claude Code Global
+ * (`global`); `contas` é quantas contas adicionadas (tutorial 2) estão prontas para responder, ausente quando nenhuma.
+ * A máquina responde com qualquer um dos três: quem pergunta "o Claude responde aqui?" usa `claudeResponde`
+ * (renderer/lib/contas-claude.ts), não o `loggedIn` sozinho.
+ */
+export interface ClaudeAuthInfo { loggedIn: boolean; email: string | null; global?: boolean; contas?: number }
 
 /** Janela de uso de uma conta do Claude: % usado e quando reseta (epoch s). */
 export interface ContaClaudeJanela { pct: number; resets: number | null }

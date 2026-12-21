@@ -22,7 +22,11 @@ export interface GuideContext {
   support: SupportInfo | null;
   statusLine: { installed: boolean | null; limits: boolean; segments: StatusLineSegments | null; liberado: boolean | null };
   /** `contasExtras` = contas isoladas logadas (além do login da máquina) mais as que a pessoa pôs no rodízio do Compartilhado; `trocas` = trocas automáticas já vistas (eventos). */
-  claude: { loggedIn: boolean | null; email: string | null; /** Responde pelo Claude Code Global do admin (a sessão já existe). */ global: boolean; firstReply: boolean; contasExtras: number; trocas: number };
+  /**
+   * `loggedIn` = a máquina tem uma sessão do Claude que responde: o login dela, o Claude Code Global ou alguma conta
+   * adicionada pronta (`claudeResponde`). `soContas` = responde só pelas contas adicionadas, sem o login da máquina.
+   */
+  claude: { loggedIn: boolean | null; email: string | null; soContas?: boolean; /** Responde pelo Claude Code Global do admin (a sessão já existe). */ global: boolean; firstReply: boolean; contasExtras: number; trocas: number };
   /** Guarda do WhatsApp: `possible` = o agente da máquina aceita a guarda (capacidade `guarda`; null = sem status ainda); `installed` = está lá? (null = não consultado). */
   guarda: { installed: boolean | null; possible: boolean | null };
   /** Tutorial 15: o agente da máquina aceita ligar/desligar o "digitando…" (capacidade `digitando`; null = sem status ainda). */
@@ -295,7 +299,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
     needs: ["claude"],
     title: "Entrar no Claude Code",
     short: "Claude",
-    summary: "Confirma que esta máquina tem uma sessão do Claude: a sua conta ou o Claude Code Global do admin. Com o global, já vem concluído.",
+    summary: "Confirma que esta máquina tem uma sessão do Claude: a sua conta, as contas adicionadas ou o Claude Code Global do admin. Com o global, já vem concluído.",
     minutes: 2,
     icon: "chat",
     reset: { what: "sai da conta do Claude Code nesta máquina (o agente para de responder até entrar de novo)" },
@@ -308,7 +312,8 @@ export const TUTORIAIS: readonly Tutorial[] = [
       {
         id: "conferir", title: "Conferir quem está logado", target: "none",
         text: "Na lateral, a linha \"Claude Code\" passa a mostrar o e-mail da conta. É essa conta que paga as respostas do agente nesta máquina.",
-        done: (_st, f, c) => c.claude.loggedIn === true && (c.claude.email !== null || f.claudeSeen),
+        // Só com as contas adicionadas não há e-mail na linha para conferir (ela diz quantas contas respondem).
+        done: (_st, f, c) => c.claude.loggedIn === true && (c.claude.email !== null || f.claudeSeen || c.claude.soContas === true),
         manual: { label: "Vi minha conta", flag: "claudeSeen" },
       },
       {

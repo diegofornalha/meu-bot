@@ -3,6 +3,7 @@
  * política, trava do dono) e o parse do que eles imprimem. Nada aqui fala com a máquina; whatsapp-openclaw.ts é o IO.
  */
 import { OC_LEVE_ENSURE_SH } from "../admin/openclaw-leve-core";
+import { claudeRespondeSh } from "../agente/claude-responde-core";
 import type { TypingMode, VoiceReplyMode, WhatsappAgenteParado, WhatsappAlvo, WhatsappDmPolicy, WhatsappStatus } from "../../shared/ipc";
 import { TYPING_MODES } from "../../shared/ipc/whatsapp";
 import { DESCONHECIDO_DENY, NAV_DENY } from "../navegador/navegador-whatsapp-core";
@@ -103,8 +104,9 @@ gw_fix() {
 oc_model_ensure() {
   M=$(openclaw config get agents.defaults.model 2>&1 || true)
   case "$M" in *unset*|"") ;; *) return 0 ;; esac
-  # Login próprio do Claude, ou o Claude Code Global (claude-global.json com a chave: a conta responde pelo porteiro).
-  { [ -s "$HOME/.claude/.credentials.json" ] || grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null || grep -q '"chave"' "$HOME/.local/share/meu-bot/claude-global.json" 2>/dev/null; } || return 0
+  # Login próprio do Claude, o Claude Code Global (claude-global.json com a chave) ou alguma conta adicionada pronta:
+  # nos dois últimos a conta responde pelo porteiro (claude-responde-core.ts).
+  ${claudeRespondeSh(true)} || return 0
   openclaw config set agents.defaults.models '{"anthropic/claude-opus-5-5":{"agentRuntime":{"id":"claude-cli"}},"anthropic/claude-sonnet-5-5":{"agentRuntime":{"id":"claude-cli"}},"anthropic/claude-haiku-5-5":{"agentRuntime":{"id":"claude-cli"}}}' --strict-json >/dev/null 2>&1 || return 1
   openclaw config set agents.defaults.model '{"primary":"anthropic/claude-opus-5-5"}' --strict-json >/dev/null 2>&1 || return 1
   echo set
