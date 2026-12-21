@@ -693,7 +693,6 @@ function looksLikeResumeFailure(ev, stderr) {
   return /no conversation found|session.*not found|could not resume|invalid session|unable to resume/i.test(s);
 }
 
-/** Decide prompt e --resume a partir dos cabeçalhos de conversa (mesma regra do backend original). */
 /** Quando vale tentar de novo depois do limite (epoch s): o reset da conta que parou ou a volta de outra, o que vier antes; null sem hora. */
 function voltaDoLimite(resets) {
   const agora = Math.floor(Date.now() / 1000);
@@ -701,6 +700,7 @@ function voltaDoLimite(resets) {
   return horas.length ? Math.min(...horas) : null;
 }
 
+/** Decide prompt e --resume a partir dos cabeçalhos de conversa (mesma regra do backend original). */
 function planPrompt({ messages, convId, seenHdr, key, cwd, hash }) {
   const flat = flatten(messages);
   const fallback = { prompt: flat.prompt, system: flat.system, resume: null };
