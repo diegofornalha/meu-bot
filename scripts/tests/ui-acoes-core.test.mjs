@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LISTAR_COMANDOS, enviarMensagem, rodarComando } from "../../dist/main/terminal/ui-acoes-core.js";
+import { LISTAR_COMANDOS, enviarMensagem, enviarNaConversa, rodarComando } from "../../dist/main/terminal/ui-acoes-core.js";
 
 // Roda o trecho contra um `document` de mentira, do jeito que a janela do app responderia.
 function rodar(script, doc) { return new Function("document", "CustomEvent", "Event", `return ${script}`)(doc, class { constructor(t, o) { this.type = t; this.detail = o?.detail; } }, class { constructor(t) { this.type = t; } }); }
@@ -33,4 +33,16 @@ test("conversa_enviar: põe o texto, avisa o campo e clica Enviar; não interrom
   // Uma página (o Navegador) na frente: não há conversa ativa e o botão fica desligado.
   assert.throws(() => rodar(enviarMensagem("oi"), { getElementById: (id) => (id === "input" ? { ...campo, disabled: true } : { ...botao, disabled: true }) }), /nenhuma conversa na frente/);
   assert.throws(() => rodar(enviarMensagem("oi"), { getElementById: () => null }), /não tem conversa/);
+});
+
+test("conversa_enviar com id: o pedido vai à janela pelo evento, com o id e o texto como JSON; cada recusa diz o que fazer", () => {
+  let visto = null;
+  const responde = (resultado) => ({ dispatchEvent: (e) => { assert.equal(e.type, "meu-bot:enviar"); visto = { id: e.detail.id, texto: e.detail.texto }; if (resultado !== undefined) e.detail.resultado = resultado; } });
+  assert.equal(rodar(enviarNaConversa('c-"1"', 'diga "oi"\nem duas linhas'), responde("ok")), true);
+  assert.deepEqual(visto, { id: 'c-"1"', texto: 'diga "oi"\nem duas linhas' });
+  assert.throws(() => rodar(enviarNaConversa("c1", "oi"), responde("ocupada")), /ainda está respondendo/);
+  assert.throws(() => rodar(enviarNaConversa("c1", "oi"), responde("fechada")), /não está aberta como aba: abra com comando_rodar c:c1/);
+  assert.throws(() => rodar(enviarNaConversa("c1", "oi"), responde("desconhecida")), /não encontrada/);
+  // A janela não ouviu o evento (ainda carregando, ou um app de antes): erro, não um "ok" mudo.
+  assert.throws(() => rodar(enviarNaConversa("c1", "oi"), responde(undefined)), /não respondeu/);
 });
