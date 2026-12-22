@@ -101,3 +101,22 @@ test("literalJs: o texto do agente vira literal que não fecha o script e volta 
     assert.equal(new Function(`return ${lit}`)(), t);
   }
 });
+
+test("abrir em segundo plano: só a conversa que a pessoa acompanha traz a aba para a frente", async () => {
+  const { abreEmSegundoPlano } = createRequire(import.meta.url)("../../dist/main/navegador/nav-donos-core.js");
+  const conv = (id) => ({ id: `meu-bot:${id}`, rotulo: "v157", origem: "meu-bot" });
+  // A conversa acompanhada abre na frente, como sempre; as outras, em silêncio.
+  assert.equal(abreEmSegundoPlano(conv("2026-12-22T14-36-38-022Z-1"), "2026-12-22T14-36-38-022Z-1"), false);
+  assert.equal(abreEmSegundoPlano(conv("2026-12-22T07-59-06-042Z-6"), "2026-12-22T14-36-38-022Z-1"), true);
+  // Nenhuma conversa na frente (a janela abriu numa página): todas em silêncio.
+  assert.equal(abreEmSegundoPlano(conv("2026-12-22T07-59-06-042Z-6"), null), true);
+  // A janela ainda não disse (ou o app não tem conversas): regra de antes, na frente.
+  assert.equal(abreEmSegundoPlano(conv("2026-12-22T07-59-06-042Z-6"), undefined), false);
+  // WhatsApp: sempre em segundo plano. Claude Code deste Mac, pedido sem dono e sem identidade: na frente, como antes.
+  assert.equal(abreEmSegundoPlano({ id: "agent:main:whatsapp:dm:1", rotulo: "WhatsApp", origem: "whatsapp" }, "x"), true);
+  assert.equal(abreEmSegundoPlano({ id: "mcp:1", rotulo: "Claude Code", origem: "claude-code" }, null), false);
+  assert.equal(abreEmSegundoPlano(null, null), false);
+  assert.equal(abreEmSegundoPlano(DONO_SEM_IDENTIDADE, null), false);
+  // Um id que só começa igual não é a mesma conversa.
+  assert.equal(abreEmSegundoPlano(conv("2026-12-22T14-36-38-022Z-10"), "2026-12-22T14-36-38-022Z-1"), true);
+});

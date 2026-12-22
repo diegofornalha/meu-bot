@@ -444,6 +444,8 @@ export interface MeuBotClientApi {
   crmDefinirPadrao(key: string): Promise<CrmLocal>;
   /** Qual aba interna está ativa (id do webContents): as ações do agente sem `aba` caem nela. */
   browserActive(wcId: number): void;
+  /** A conversa que a pessoa acompanha nesta janela (null = nenhuma): só o agente dela abre aba do Navegador na frente. */
+  browserConversa(id: string | null): void;
   browserRemoveExtension(extId: string): Promise<BrowserExtensionInfo[]>;
   /** Free pediu o Pro: fica no registro do suporte da máquina. */
   browserRequestPro(): Promise<void>;

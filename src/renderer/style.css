@@ -1230,6 +1230,8 @@ body.duo-fechado .guide-panel .tut-steps li { padding: var(--s-3); }
 .admin-mode #navegador-line { display: none; } /* o Navegador é do meu-bot da pessoa; o admin não tem licença nem conversas */
 .nav-panel { position: absolute; inset: 0; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
 .nav-panel[hidden] { display: none; }
+/* O Navegador fora da vista com um agente trabalhando nele: o painel fica montado no mesmo lugar, invisível. */
+.nav-panel[hidden].nav-painel-fundo { display: flex; z-index: -1; opacity: 0; pointer-events: none; }
 .nav-tabs { display: flex; align-items: center; gap: 4px; padding: 6px 8px 0; overflow-x: auto; flex: none; scrollbar-width: none; }
 .nav-tab { display: inline-flex; align-items: center; gap: 6px; max-width: 200px; padding: 4px 8px; border: 1px solid var(--line); border-bottom: none; border-radius: 8px 8px 0 0; background: var(--card); color: var(--muted); font-size: 12px; cursor: pointer; white-space: nowrap; }
 .nav-tab.active { color: var(--fg); background: var(--bg); }
@@ -1319,6 +1321,9 @@ body.duo-fechado .guide-panel .tut-steps li { padding: var(--s-3); }
    (a de entrada do Gmail, 10 nov 2026) mostrava o tema escuro do app por trás, com o texto escuro sumindo. */
 .nav-view { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: flex; background: #fff; }
 .nav-view[hidden] { display: none; }
+/* Aba em uso por um agente, fora da vista: montada atrás da aba da frente (com display:none a página fica 0×0 e o
+   print do agente sai vazio). Fora do alcance da pessoa: sem ponteiro aqui, sem foco pelo `inert` (navAplicarFundo). */
+.nav-view[hidden].nav-view-fundo { display: flex; z-index: -1; pointer-events: none; }
 /* Divisão dentro do Navegador: a aba ativa à esquerda, a "ao lado" à direita, divisor arrastável no meio. */
 .nav-box.lado { display: grid; grid-template-columns: minmax(200px, var(--nav-split, 50%)) 6px minmax(200px, 1fr); }
 .nav-box.lado > .nav-view-esq { position: relative; inset: auto; grid-column: 1; }
