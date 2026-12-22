@@ -116,3 +116,59 @@ export function codigoDaTecla(tecla: unknown): string {
 export function apertar(wc: WebContents, code: string): void {
   wc.sendInputEvent({ type: "keyDown", keyCode: code }); if (code.length === 1 || code === "Return") wc.sendInputEvent({ type: "char", keyCode: code }); wc.sendInputEvent({ type: "keyUp", keyCode: code });
 }
+
+/**
+ * A ajuda da pessoa (nav-pessoa.ts): descrever o elemento em que ela clicou ou em que está digitando, com o mesmo tipo
+ * e o mesmo nome que a leitura dá (`readScript`), o número dele na última leitura do agente e um seletor que ache só
+ * ele. Nunca o conteúdo: de um campo sai o rótulo (aria-label, placeholder, título, label), não o `value` nem o texto
+ * digitado; campo de senha volta só como `senha: true`. Só leitura: nada na página é tocado nem fica ouvindo.
+ */
+const DESCREVER = `
+  const interativo = "a[href], button, input, textarea, select, [role=button], [role=link], [role=tab], [role=menuitem], [role=textbox], [contenteditable=true], summary, label";
+  const limpo = (s) => String(s || "").replace(/\\s+/g, " ").trim().slice(0, 60);
+  const acima = (e) => e.parentElement || (e.getRootNode && e.getRootNode().host) || null;
+  const descrever = (alvo) => {
+    if (!alvo || alvo === document.body || alvo === document.documentElement) return null;
+    let e = alvo; while (e && !(e.matches && e.matches(interativo))) e = acima(e);
+    const achou = !!e; if (!e) e = alvo;
+    if (e.tagName === "LABEL" && e.control) e = e.control;
+    const tag = e.tagName.toLowerCase(); const type = (e.getAttribute("type") || "").toLowerCase();
+    if (tag === "input" && type === "password") return { senha: true };
+    const kind = !achou ? "elemento" : tag === "a" ? "link" : tag === "input" ? (type === "checkbox" || type === "radio" ? type : type === "submit" || type === "button" || type === "reset" ? "botão" : "campo") : tag === "textarea" || e.getAttribute("contenteditable") === "true" || e.getAttribute("role") === "textbox" ? "campo" : tag === "select" ? "seleção" : "botão";
+    const rotulo = e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.getAttribute("title") || e.getAttribute("alt") || (e.labels && e.labels[0] && e.labels[0].innerText) || "";
+    const nome = limpo(rotulo || (kind === "campo" || kind === "seleção" ? e.getAttribute("name") : tag === "input" ? e.value : e.innerText));
+    const n = (window.__meuBotEls || []).indexOf(e) + 1 || null;
+    const raiz = e.getRootNode ? e.getRootNode() : document;
+    const esc = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/[^\\w-]/g, "\\\\$&"));
+    const unico = (s) => { try { const l = document.querySelectorAll(s); return l.length === 1 && l[0] === e; } catch (_) { return false; } };
+    let seletor = null;
+    if (raiz === document) {
+      const tenta = [];
+      if (e.id) tenta.push("#" + esc(e.id));
+      for (const a of ["data-testid", "data-test-id", "test-id", "aria-label", "name"]) { const v = e.getAttribute(a); if (v && v.length <= 80) tenta.push(tag + "[" + a + "=" + JSON.stringify(v) + "]"); }
+      seletor = tenta.find(unico) || null;
+      if (!seletor) {
+        const partes = []; let p = e;
+        for (let i = 0; p && p !== document.body && i < 5; i++) {
+          if (p.id) { partes.unshift("#" + esc(p.id)); break; }
+          const irmaos = p.parentElement ? [...p.parentElement.children].filter((c) => c.tagName === p.tagName) : [p];
+          partes.unshift(p.tagName.toLowerCase() + (irmaos.length > 1 ? ":nth-of-type(" + (irmaos.indexOf(p) + 1) + ")" : ""));
+          p = p.parentElement;
+        }
+        const s = partes.join(" > "); if (s.length <= 200 && unico(s)) seletor = s;
+      }
+    }
+    return { tipo: kind, nome, n, seletor };
+  };`;
+/** O elemento que está no ponto (x, y) da janela da página, em pixels de CSS; atravessa shadow DOM aberto. */
+export const descreverPontoScript = (x: number, y: number): string => `(() => {${DESCREVER}
+  let e = document.elementFromPoint(${Number(x) || 0}, ${Number(y) || 0});
+  for (let i = 0; e && e.shadowRoot && i < 8; i++) { const d = e.shadowRoot.elementFromPoint(${Number(x) || 0}, ${Number(y) || 0}); if (!d || d === e) break; e = d; }
+  return descrever(e);
+})()`;
+/** O elemento com o foco (onde a pessoa está digitando); atravessa shadow DOM aberto. */
+export const DESCREVER_FOCO_SCRIPT = `(() => {${DESCREVER}
+  let e = document.activeElement;
+  for (let i = 0; e && e.shadowRoot && e.shadowRoot.activeElement && i < 8; i++) e = e.shadowRoot.activeElement;
+  return descrever(e);
+})()`;

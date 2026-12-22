@@ -4,8 +4,18 @@ const str = (v: unknown, n = 80): string => (typeof v === "string" ? v : v === u
 const num = (v: unknown): string => (typeof v === "number" ? String(v) : "");
 const texto = (v: unknown): number => (typeof v === "string" ? v.length : 0);
 
+/** A ação entregou ao agente o que mudou na aba dele sem ser por ele (nav-pessoa-core.ts, `comAjuda`): a linha diz quantos atos. */
+const avisouDaPessoa = (resultado: unknown): string => {
+  const p = resultado !== null && typeof resultado === "object" ? (resultado as Corpo)["pessoa"] : null;
+  const q = p !== null && typeof p === "object" ? (p as Corpo)["quantos"] : null;
+  return typeof q === "number" && q > 0 ? ` · avisou ${q} ${q === 1 ? "ato" : "atos"} na aba` : "";
+};
 /** Uma linha curta que diz o que a ação fez, a partir do pedido e da resposta (ou do erro). */
 export function resumoAcao(origem: string, rota: string, corpo: Corpo, resultado: unknown, erro: string | null): string {
+  const s = resumoDaRota(origem, rota, corpo, resultado, erro);
+  return erro === null && origem === "navegador" ? `${s}${avisouDaPessoa(resultado)}` : s;
+}
+function resumoDaRota(origem: string, rota: string, corpo: Corpo, resultado: unknown, erro: string | null): string {
   // A linha da faixa já marca o erro com ✗ depois da rota: aqui vai só a mensagem.
   if (erro !== null) return erro.slice(0, 160);
   const r = (resultado ?? {}) as Corpo;

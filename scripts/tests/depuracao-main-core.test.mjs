@@ -45,3 +45,11 @@ test("ação da tela: só rota conhecida e resumo de uma linha, até 160; o rest
   assert.equal(acaoDaTela("tecla", "x".repeat(500)).resumo.length, 160);
   for (const [rota, resumo] of [["/clicar", "x"], ["terminal", "x"], ["clique", ""], ["clique", "   "], ["clique", 3], [null, "x"], ["clique", null]]) assert.equal(acaoDaTela(rota, resumo), null);
 });
+
+test("ajuda da pessoa: a ação que entregou o aviso diz quantos atos (só no Navegador, só sem erro)", () => {
+  assert.match(resumoAcao("navegador", "/ler", {}, { aba: 6, title: "Studio", elements: [], pessoa: { quantos: 2 } }, null), / · avisou 2 atos na aba$/);
+  assert.match(resumoAcao("navegador", "/js", { codigo: "1" }, { resultado: "1", pessoa: { quantos: 1, aviso: "…", atos: ["…"] } }, null), / · avisou 1 ato na aba$/);
+  assert.doesNotMatch(resumoAcao("navegador", "/ler", {}, { aba: 6, title: "Studio", elements: [] }, null), /avisou/);
+  assert.doesNotMatch(resumoAcao("terminal", "/ler", { id: "t1" }, { pessoa: { quantos: 3 } }, null), /avisou/);
+  assert.equal(resumoAcao("navegador", "/clicar", { n: 3 }, null, "Não fiz esta ação"), "Não fiz esta ação");
+});

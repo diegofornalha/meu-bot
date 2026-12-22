@@ -28,6 +28,8 @@ import { registrarAcao } from "../app/depuracao";
 import { alvoDeClique, alvoDeDigitacao, apertar, clicarScript, codigoDaTecla, DESMARCAR_SCRIPT, focarScript, MARCAR_SCRIPT, READ_SCRIPT } from "./nav-scripts";
 import type { AlvoReverso } from "../maquina/tunel-reverso-core";
 import { entradaDoServico, novaSenha } from "./porta-do-agente-core";
+import { ROTAS_QUE_AGEM, ROTAS_QUE_AVISAM, comAjuda, recusaPorAjuda } from "./nav-pessoa-core";
+import { agenteComeca, agenteTermina, colher, haAjuda, ligarPosses } from "./nav-pessoa";
 import { escutarEmPortaLocal, servicoPorPorta } from "./porta-do-agente";
 
 const sanit = (h: string): string => h.replace(/[^A-Za-z0-9_-]/g, "_");
@@ -97,7 +99,9 @@ const settle = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, m
 
 /** Posse das abas por máquina (wcId → conversa) e a fila por aba: ações que mexem na mesma aba esperam a anterior. */
 const posses = new Map<string, Map<number, Posse>>();
-const possesDe = (host: string): Map<number, Posse> => { let m = posses.get(host); if (m === undefined) { m = new Map(); posses.set(host, m); } return m; };
+const possesDe = (host: string): Map<number, Posse> => { let m = posses.get(host); if (m === undefined) { m = new Map(); posses.set(host, m); ligarPosses(host, m); } return m; };
+/** Enquanto o agente mexe numa aba, a entrada e as mudanças de página dela são dele, não ajuda da pessoa (nav-pessoa.ts). */
+async function comoAgente<T>(wcId: number, fn: () => Promise<T>): Promise<T> { agenteComeca(wcId); try { return await fn(); } finally { agenteTermina(wcId); } }
 const filas = new Map<string, Promise<void>>();
 async function naFila<T>(host: string, wcId: number, fn: () => Promise<T>): Promise<T> {
   const k = `${host}|${wcId}`;
@@ -131,7 +135,7 @@ function alvo(host: string, dono: Dono | null, aba: unknown, tipo: Tipo): WebCon
 async function act(host: string, route: string, b: Req, dono: Dono | null): Promise<unknown> {
   const active = browserActiveWcId(host);
   const ler = (): WebContents => alvo(host, dono, b.aba, "leitura");
-  const mexer = <T>(fn: (wc: WebContents) => Promise<T>): Promise<T> => { const wc = alvo(host, dono, b.aba, "mexe"); return naFila(host, wc.id, () => fn(wc)); };
+  const mexer = <T>(fn: (wc: WebContents) => Promise<T>): Promise<T> => { const wc = alvo(host, dono, b.aba, "mexe"); return naFila(host, wc.id, () => comoAgente(wc.id, () => fn(wc))); };
   switch (route) {
     case "/abas": { const m = possesDe(host); limpar(m, tabsOf(host).map((w) => w.id), Date.now()); return { abas: tabsOf(host).map((w) => ({ ...tabInfo(w, active), dono: donoTexto(m, w.id, dono) })) }; }
     case "/diag": {
@@ -154,12 +158,13 @@ async function act(host: string, route: string, b: Req, dono: Dono | null): Prom
         if (!browserAsk(host, { kind: "new-tab", url, fundo })) throw new Error("a aba Navegador não está aberta no app");
         wc = await new Promise<WebContents>((resolve, reject) => { const t0 = Date.now(); const tick = (): void => { const n = tabsOf(host).find((w) => !before.has(w.id)); if (n !== undefined) resolve(n); else if (Date.now() - t0 > 25_000) reject(new Error("a aba nova não apareceu: o Navegador do app pode estar sem acesso (plano) ou travado; chame 'abas' e tente de novo")); else setTimeout(tick, 100); }; tick(); });
         tomar(m, wc.id, dono, Date.now()); publicar(host);
+        // A carga da aba que o agente acabou de abrir é dele.
+        await comoAgente(wc.id, async () => { await waitLoad(wc); await settle(300); });
       } else {
         wc = list.find((w) => w.id === d.aba)!;
         tomar(m, wc.id, dono, Date.now()); publicar(host);
-        await naFila(host, wc.id, async () => { if (!fundo) browserAsk(host, { kind: "activate", wcId: wc.id }); await wc.loadURL(url).catch(() => { /* erro de carga aparece no título/url */ }); });
+        await naFila(host, wc.id, () => comoAgente(wc.id, async () => { if (!fundo) browserAsk(host, { kind: "activate", wcId: wc.id }); await wc.loadURL(url).catch(() => { /* erro de carga aparece no título/url */ }); await waitLoad(wc); await settle(300); }));
       }
-      await waitLoad(wc); await settle(300);
       return { ...tabInfo(alive(wc), browserActiveWcId(host)), dono: donoTexto(m, wc.id, dono) };
     }
     case "/fechar": {
@@ -247,7 +252,16 @@ async function atender(host: string, route: string, body: Req, dono: Dono | null
   if (dono !== null && !vistos.has(dono.id)) { vistos.add(dono.id); log(`[navegador ${host}] conversa nova usando o Navegador: ${dono.origem} · ${dono.id} · ${dono.rotulo}`); }
   const t0 = Date.now();
   // O `ponto` (onde a ação aconteceu) e as `marcas` (onde está cada elemento lido) são só para a faixa de depuração.
-  try { const r = await act(host, route, body, dono); registrarAcao({ origem: "navegador", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: r }); return { status: 200, corpo: semDepuracao(r) }; }
+  try {
+    // A pessoa mexeu numa aba desta conversa desde a última ação dela (nav-pessoa.ts): clicar ou digitar pelo que foi
+    // lido antes seria às cegas, então a ação não é feita e o agente recebe o que ela fez; nas outras, o aviso vai junto.
+    if (dono !== null && ROTAS_QUE_AGEM.has(route) && haAjuda(host, dono.id)) { const ajuda = await colher(host, dono.id); if (ajuda !== null) throw Object.assign(new Error(recusaPorAjuda(ajuda)), { status: 409 }); }
+    let r = await act(host, route, body, dono);
+    const ajuda = dono !== null && ROTAS_QUE_AVISAM.has(route) ? await colher(host, dono.id) : null;
+    if (ajuda !== null) r = comAjuda(route, r, ajuda);
+    registrarAcao({ origem: "navegador", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: r });
+    return { status: 200, corpo: semDepuracao(r) };
+  }
   catch (e) {
     const st = (e as { status?: number }).status ?? 400;
     const msg = (e instanceof Error ? e.message : String(e)) || "a ação falhou sem mensagem (a aba pode ter mudado); chame 'abas' e tente de novo";
