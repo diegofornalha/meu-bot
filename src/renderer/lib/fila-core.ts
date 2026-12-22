@@ -51,7 +51,8 @@ export function pausaNaVolta(fim: FimDoTurno | null, tamanho: number): boolean {
   return fim !== "ok" && tamanho > 0;
 }
 
-/** Cabeçalho do bloco da fila. */
+export type FaseDoEnvio = "sending" | "streaming" | "done";
+
 /**
  * A fase do botão Enviar que fica guardada quando a resposta termina. Com a aba aberta, quem decide é o fim do turno
  * (o "done" de 900 ms continua). Com a aba fechada no meio da resposta, não há o que pintar: a fase sai, senão a
@@ -61,8 +62,8 @@ export function faseAoTerminar(abaAberta: boolean, fase: FaseDoEnvio | undefined
   if (!abaAberta) return null;
   return fase === "done" ? "done" : null;
 }
-export type FaseDoEnvio = "sending" | "streaming" | "done";
 
+/** Cabeçalho do bloco da fila. */
 export function tituloDaFila(n: number, pausada: boolean): string {
   // Curto, numa linha só até em 360 px: "pausada" vem primeiro para a reticência nunca cortar o que importa.
   return pausada ? `Pausada · ${n} na fila` : `${n} na fila · ${n === 1 ? "sai" : "saem"} quando a resposta terminar`;
