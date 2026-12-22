@@ -42,7 +42,9 @@ falso('navegador/browser.js', {
 const navApi = require(path.join(DIST, 'navegador/nav-api.js'));
 
 const COR = { '/vermelho': 'rgb(255,0,0)', '/verde': 'rgb(0,255,0)', '/azul': 'rgb(0,0,255)', '/amarelo': 'rgb(255,255,0)' };
-const PAGINA = (rota) => `<!doctype html><meta charset=utf8><title>${rota.slice(1)}</title><body style="margin:0;background:${COR[rota] || 'white'}"><button>Programar</button></body>`;
+// As páginas são fixas, montadas uma vez: nada do pedido (a rota) é devolvido no HTML.
+const PAGINAS = new Map(Object.entries(COR).map(([rota, cor]) => [rota, `<!doctype html><meta charset=utf8><title>${rota.slice(1)}</title><body style="margin:0;background:${cor}"><button>Programar</button></body>`]));
+const EM_BRANCO = '<!doctype html><meta charset=utf8><title>em branco</title><body></body>';
 // A tela: a conversa (o que a pessoa vê quando o Navegador não é a página à vista) e o painel do Navegador por baixo.
 const TELA = `<!doctype html><meta charset=utf8><style>${fs.readFileSync(path.join(RAIZ, 'src', 'renderer', 'style.css'), 'utf8')}</style>
 <body style="margin:0"><div style="position:relative;width:1000px;height:760px">
@@ -72,7 +74,7 @@ const corDoMeio = (img) => { const s = img.getSize(); if (s.width === 0) return 
 const perto = (cor, alvo) => { const a = cor.split(',').map(Number), b = alvo.split(',').map(Number); return a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) <= 12); };
 
 app.whenReady().then(async () => {
-  const srv = http.createServer((q, s) => { s.writeHead(200, { 'Content-Type': 'text/html; charset=utf8' }); s.end(q.url === '/tela' ? TELA : PAGINA(q.url)); });
+  const srv = http.createServer((q, s) => { s.writeHead(200, { 'Content-Type': 'text/html; charset=utf8' }); s.end(q.url === '/tela' ? TELA : PAGINAS.get(q.url) ?? EM_BRANCO); });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${srv.address().port}`;
   win = new BrowserWindow({ show: false, width: 1000, height: 760, useContentSize: true, webPreferences: { webviewTag: true } });
