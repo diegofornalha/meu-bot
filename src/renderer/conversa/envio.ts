@@ -11,7 +11,7 @@ import { avisoLimiteNoChat } from "../lib/contas-claude.js";
 import type { AnexoEscolhido } from "../../shared/ipc";
 import { podeEnviar } from "../lib/anexos-core.js";
 import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
-import { deveDespachar, enfileirar, pausaAFila, pausaNaVolta, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
+import { deveDespachar, enfileirar, faseAoTerminar, pausaAFila, pausaNaVolta, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
 import { comFila } from "./fila.js";
 import { TEXTO_RETOMADA, avisoDaNovaTentativa, avisoDaRetomada, novaTentativa, passoDaRetomada } from "../../shared/retomada.js";
 
@@ -54,9 +54,13 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
       // A pausa vem antes do setBusy(false), que repinta a fila: assim o "Enviar agora" já aparece.
       if (pausaNaVolta(tab.fimDoTurno, tab.fila.length)) tab.filaPausada = true;
       ctx.setBusy(tab, false);
-      if (ctx.sendPhase.get(tab.id) !== "done") ctx.setSendPhase(tab, null);
+      if (faseAoTerminar(true, ctx.sendPhase.get(tab.id)) === null) ctx.setSendPhase(tab, null);
       // O chat:done/chat:error chegam antes da resposta do invoke: aqui já se sabe como o turno terminou.
       if (deveDespachar(tab.fimDoTurno, tab.filaPausada)) despacharFila(tab);
+    } else if (faseAoTerminar(false, ctx.sendPhase.get(tab.id)) === null) {
+      // A aba foi fechada no meio da resposta: sem isto a fase "streaming" ficava guardada pelo id da conversa, e ela
+      // reabria com o botão em "Parar" (o controle externo recusava mandar mensagem) até o app reiniciar.
+      ctx.sendPhase.delete(tab.id);
     }
   }
 }
