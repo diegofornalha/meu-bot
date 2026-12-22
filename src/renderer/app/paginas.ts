@@ -442,12 +442,13 @@ export function ligarPaginas(): void {
   // Divisor: arrasto com pointer events; webview/xterm perdem o mouse durante o arrasto (body.dragging). O arrastarAlca
   // garante o fim do arrasto mesmo sem o pointerup (senão a página ao lado fica sem clique e a alça segue o mouse).
   splitHandle.addEventListener("pointerdown", (ev) => {
-    contentEl.classList.add("dragging");
     const rect = contentEl.getBoundingClientRect();
     arrastarAlca(splitHandle, ev, {
       mover: (e) => { const r = clampSplitRatio((e.clientX - rect.left) / rect.width, rect.width, SPLIT_MIN_PX, minDireita(splitVisiveis())); if (r !== null) { splitRatio = r; applySplitRatio(); } },
       soltar: () => { contentEl.classList.remove("dragging"); saveSplit(); },
     });
+    // Depois da chamada: se havia um arrasto preso nesta alça, o arrastarAlca roda o `soltar` dele antes de começar este.
+    contentEl.classList.add("dragging");
   });
   new ResizeObserver(() => { if (splitOnAny()) applySplitRatio(); }).observe(contentEl);
    splitDrop.hidden = true;

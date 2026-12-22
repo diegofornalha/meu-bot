@@ -50,8 +50,10 @@ test("movimento sem botão apertado termina o arrasto e não mexe na divisória 
 });
 
 test("um arrasto novo na mesma alça termina o anterior que ficou preso", () => {
-  const c = cena(); c.comeca(7); c.comeca(8);
-  assert.equal(c.soltou(), 1, "o primeiro terminou"); assert.ok(c.classes.has("dragging"), "o segundo está em curso");
+  const c = cena(); c.comeca(7);
+  let soltouAntesDeVoltar = null; const fim2 = c.comeca(8); soltouAntesDeVoltar = c.soltou();
+  assert.equal(soltouAntesDeVoltar, 1, "o `soltar` do primeiro roda dentro da chamada do segundo: quem liga estado próprio liga depois dela");
+  assert.equal(typeof fim2, "function"); assert.ok(c.classes.has("dragging"), "o segundo está em curso");
   c.mexe(c.amb.documento, "pointermove", { buttons: 1, clientX: 130 });
   assert.deepEqual(c.movimentos, [130], "um ouvinte só, não dois");
   c.mexe(c.alca, "pointerup");
