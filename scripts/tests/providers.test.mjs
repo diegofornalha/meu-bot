@@ -148,3 +148,17 @@ test("provedores de módulos: entram depois dos da máquina, não substituem um 
 test("providers.js: a cópia do backend-vm é idêntica à do backend-colima", () => {
   assert.equal(readFileSync(new URL("../../backend-vm/services/providers.js", import.meta.url), "utf8"), readFileSync(new URL("../../backend-colima/providers.js", import.meta.url), "utf8"));
 });
+
+test("tentaOProximo: o agente cortado pelo limite do turno depois de trabalhar não cai para o provedor de reserva", () => {
+  const t = (o) => providers.tentaOProximo({ code: "cli_failed", saiuTexto: false, usouFerramenta: false, haProximo: true, ...o });
+  // O caso comum: o provedor falhou antes de qualquer coisa e há outro na corrente.
+  assert.equal(t({}), true); assert.equal(t({ code: undefined }), true); assert.equal(t({ code: "conta_limite" }), true);
+  // Definitivos de sempre: sem próximo, texto já enviado, cliente fechou, conta própria exigida.
+  assert.equal(t({ haProximo: false }), false); assert.equal(t({ saiuTexto: true }), false);
+  assert.equal(t({ code: "aborted" }), false); assert.equal(t({ code: "conta_exigida" }), false);
+  // Limite do turno (2 h, ou 15 min calado) com ferramenta já usada: o erro vai para a conversa, com o "mande continua".
+  assert.equal(t({ code: "timeout", usouFerramenta: true }), false);
+  // Limite do turno sem nada feito (a CLI travou de saída) e falha comum depois de ferramenta: a reserva ainda responde.
+  assert.equal(t({ code: "timeout" }), true); assert.equal(t({ usouFerramenta: true }), true);
+});
+

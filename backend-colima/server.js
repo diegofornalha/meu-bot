@@ -816,7 +816,7 @@ async function chatCompletions(req, res) {
     res.on('close', () => { if (!res.writableFinished) abort.abort(); });
 
     let used = model; let resumed = false; let usedKey = null; let usedProfile = null; let contaUsada = null;
-    let headersSent = false; let heartbeat = null; let firstDeltaAt = 0;
+    let headersSent = false; let heartbeat = null; let firstDeltaAt = 0; let usouFerramenta = false;
     const pendingNotes = []; // fallbacks ocorridos antes de abrir o SSE ({from, to, reason, tipo?})
 
     const startSse = () => {
@@ -833,7 +833,7 @@ async function chatCompletions(req, res) {
     };
     const onDelta = live ? (t) => { if (!firstDeltaAt) firstDeltaAt = Date.now(); startSse(); res.write(`data: ${JSON.stringify(chunk(id, created, used, { content: t }))}\n\n`); } : null;
     // Atividade do agente (ferramentas): só no modo live, como chunk próprio; não conta como texto para o fallback.
-    const onTool = live ? (t) => { startSse(); res.write(`data: ${JSON.stringify(toolEvents.toolChunk(id, created, used, t))}\n\n`); } : null;
+    const onTool = live ? (t) => { usouFerramenta = true; startSse(); res.write(`data: ${JSON.stringify(toolEvents.toolChunk(id, created, used, t))}\n\n`); } : null;
 
     /** Aviso de troca (provedor, modelo ou conta) no stream, ou guardado até abrir o SSE. */
     const avisar = (from, to, reason, tipo) => {
@@ -1011,8 +1011,8 @@ async function chatCompletions(req, res) {
           else { resumed = false; usedKey = null; usedProfile = null; out = await providers.openaiCompletion({ provider: providers.byName(PROVIDERS, name), env, messages, signal: abort.signal, onDelta }); }
           break;
         } catch (e) {
-          // Já saiu texto para o cliente, ou não há próximo: o erro é definitivo.
-          if (e.code === 'aborted' || e.code === 'conta_exigida' || firstDeltaAt || next === undefined) throw e;
+          // Já saiu texto para o cliente, não há próximo, ou o agente foi cortado pelo limite do turno no meio do trabalho: o erro é definitivo.
+          if (!providers.tentaOProximo({ code: e.code, saiuTexto: Boolean(firstDeltaAt), usouFerramenta, haProximo: next !== undefined })) throw e;
           log(`${name} falhou (${e.code || '?'}: ${e.message}); caindo para ${next}`);
           const note = { from: name, to: next, reason: e.message };
           if (headersSent) res.write(`data: ${JSON.stringify(providers.fallbackChunk(id, created, next, note.from, note.to, note.reason))}\n\n`);
