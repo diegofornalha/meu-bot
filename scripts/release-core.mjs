@@ -671,5 +671,29 @@ export function motivoDaFalhaDerivados(saida) {
   const texto = ultima.slice(2).trim();
   return texto.length > 180 ? `${texto.slice(0, 179)}…` : texto;
 }
+/**
+ * O que a conferência (`release-derivados.mjs --estavel --conferir --versao X.Y.Z`) diz que falta publicar: uma entrada
+ * por linha "publicaria <nome> <versão> em <repositório> (…)", sem o parêntese do fim. Vazia = nada falta.
+ */
+export function derivadosQueFaltam(saida) {
+  return String(saida ?? "").split("\n").map((l) => /^\s*publicaria (.+?)(?:\s+\(.*\))?\s*$/.exec(l)).filter((m) => m !== null).map((m) => m[1]);
+}
+/**
+ * O que o agente faz com o app estável dos derivados na estável mais nova do core. A pergunta é "o repositório de cada
+ * derivado já tem a vX.Y.Z?", e não "o worktree está no commit da tag?": a estável promovida à mão (o "aprovado") não
+ * passa pela promoção do agente, e na rodada seguinte o main já andou com o PR da base. Era assim que a 1.12.0, a
+ * 1.13.0 e a 1.15.0 dos derivados ficaram sem sair, sem aviso.
+ * - `versao`: a estável mais nova do core (`X.Y.Z`), ou null se ainda não há nenhuma;
+ * - `conferiu`: a conferência saiu 0; `faltam`: quantos derivados ela diz que publicaria;
+ * - `falhouNa`/`falhouEm`: a versão e a hora da última tentativa que falhou (do estado), ou null.
+ * Devolve `publicar` (empacota no commit da tag), `esperar` (falhou há pouco nesta versão: empacotar e notarizar de
+ * novo a cada 10 min não muda o resultado), `falhou` (a conferência não passou e nada há a publicar) ou `nada`.
+ */
+export function decideDerivadosEstavel({ versao, conferiu, faltam, falhouNa = null, falhouEm = null, agora, esperaMs }) {
+  if (versao === null) return { acao: "nada", motivo: "o core ainda não tem estável" };
+  if (faltam === 0) return conferiu ? { acao: "nada", motivo: `derivados estáveis em dia na ${versao}` } : { acao: "falhou", motivo: `a conferência dos derivados estáveis da ${versao} não passou` };
+  if (falhouNa === versao && typeof falhouEm === "number" && agora - falhouEm < esperaMs) return { acao: "esperar", motivo: `a ${versao} dos derivados falhou há pouco; tento de novo em ${Math.max(1, Math.ceil((esperaMs - (agora - falhouEm)) / 60_000))} min` };
+  return { acao: "publicar", motivo: `${faltam} derivado(s) sem a estável ${versao}` };
+}
 /** A chave da release e o Developer ID só entram quando há o que publicar de verdade: na conferência ou com tudo em dia, o Chaveiro nem é tocado. */
 export const precisaDaChave = ({ conferir, faltam }) => !conferir && faltam > 0;
