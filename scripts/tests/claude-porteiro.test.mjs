@@ -113,7 +113,7 @@ test("porteiro: a conta global sem o adicional sai com o Opus no ambiente, a men
   const global = { id: "global", global: true };
   const sem = { exige: false, modeloAvancado: false };
   const base = { conta: global, regras: sem, args: ["-p", "oi"], env: {}, daConta: "", modeloClaude };
-  const OPUS = { ANTHROPIC_MODEL: "claude-opus-5-5" };
+  const OPUS = { ANTHROPIC_MODEL: "claude-opus-5-6" };
   // Sem modelo no settings.json a CLI escolheria (e pode ser o do topo); fixando o do topo, idem.
   assert.deepEqual(modeloSemAdicional(base), OPUS);
   assert.deepEqual(modeloSemAdicional({ ...base, daConta: "claude-fable-5-2[1m]" }), OPUS);

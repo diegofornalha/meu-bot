@@ -100,6 +100,10 @@ test("peso: a proporção dos preços públicos, por tipo de token e por modelo"
   assert.deepEqual(uso.precoDe("claude-opus-5"), [5, 0.1]);
   assert.deepEqual(uso.precoDe("claude-opus-4-8"), [5, 0.1]);
   assert.deepEqual(uso.precoDe("claude-sonnet-5-5"), [2, 0.05]);
+  // Os 5.6 (22 dez 2026) têm o preço dos 5.5: caem na linha geral da família.
+  assert.deepEqual(uso.precoDe("claude-opus-5-6"), [4, 0.05]);
+  assert.deepEqual(uso.precoDe("claude-sonnet-5-6"), [2, 0.05]);
+  assert.equal(uso.pesoDe(t({ entrada: M, saida: M }), "claude-opus-5-6"), uso.pesoDe(t({ entrada: M, saida: M }), "claude-opus-5-5"));
   assert.deepEqual(uso.precoDe("claude-sonnet-5"), [2, 0.1]);
   assert.deepEqual(uso.precoDe("claude-sonnet-4-6"), [3, 0.1]);
   assert.deepEqual(uso.precoDe("claude-haiku-5-5"), [0.1, 0.1]);
