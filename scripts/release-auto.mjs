@@ -204,7 +204,12 @@ function publicarDerivadosEstavel(sha) {
       ok = r.status === 0;
     }
     // De volta ao commit da rodada, com as dependências dele: é de lá que o agente roda e que saem os derivados de teste.
-    if (shaDaTag !== sha && !prepararWorktree(sha)) rodar("git", ["checkout", "-q", "--detach", "-f", sha], WT);
+    // Se nem o checkout simples volta, avisa: a publicação em si não falhou (o `ok` é dela), mas o worktree parado na
+    // tag é de onde a próxima rodada partiria. Ela tenta o checkout de novo ao começar.
+    if (shaDaTag !== sha && !prepararWorktree(sha) && !rodar("git", ["checkout", "-q", "--detach", "-f", sha], WT)) {
+      log(`worktree ${WT} não voltou para ${sha.slice(0, 12)} depois dos derivados estáveis: ficou no commit da ${tag}`);
+      avisar("worktree da release fora do lugar", `Ficou no commit da ${tag} depois dos derivados estáveis; não voltou para ${sha.slice(0, 12)}. A próxima rodada tenta de novo (log: ~/Library/Logs/meu-bot-release.log)`);
+    }
     log(`=== derivados estáveis ${ok ? "ok" : "FALHOU"}`);
     if (ok) avisar("derivados na estável", `v${versao}: o app estável de cada derivado saiu junto com a do core.`);
   } else if (d.acao === "falhou") appendFileSync(LOG, conferencia);
