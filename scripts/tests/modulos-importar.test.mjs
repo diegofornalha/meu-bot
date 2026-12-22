@@ -65,6 +65,21 @@ test("montarPrevia: recusa o que não é o repositório de UM módulo", () => {
   assert.equal(previa({ commit: "abc" }).ok, false);
 });
 
+test("montarPrevia: cabe o repositório que guarda junto o que foi feito com o módulo; os limites dizem o total e nunca empatam na frase", () => {
+  const muitos = (n, bytesCada) => Array.from({ length: n }, (_, k) => ({ caminho: `historias/${String(k).padStart(5, "0")}.js`, bytes: bytesCada, link: false }));
+  // O meu-bot-video-biblia no commit fe70976: 5018 arquivos e 314,6 MB (o módulo são 2 MB; o resto, as histórias da série).
+  const serie = previa({ arquivos: arquivos(muitos(5015, 62_727)) });
+  assert.equal(serie.ok, true, serie.erro);
+  assert.deepEqual([serie.previa.total, serie.previa.bytes > 300 * 1024 * 1024], [5018, true], "passava dos 5000 arquivos e dos 300 MB de antes");
+  assert.deepEqual([c.MODULO_MAX_ARQUIVOS, c.MODULO_MAX_BYTES], [20000, 500 * 1024 * 1024]);
+  // Exatamente no limite cabe; um a mais é recusa, com o total e o limite na frase (os 3 arquivos de `arquivos()` somam 450 bytes).
+  assert.equal(previa({ arquivos: arquivos(muitos(c.MODULO_MAX_ARQUIVOS - 3, 1)) }).ok, true);
+  assert.match(previa({ arquivos: arquivos(muitos(c.MODULO_MAX_ARQUIVOS - 2, 1)) }).erro, /tem 20001 arquivos; o limite de um módulo é 20000/);
+  assert.equal(previa({ arquivos: arquivos([{ caminho: "grande.bin", bytes: c.MODULO_MAX_BYTES - 450, link: false }]) }).ok, true);
+  // Passou por 1 byte: a frase arredonda para cima (com `Math.round` saía "tem 500 MB; o limite de um módulo é 500 MB").
+  assert.match(previa({ arquivos: arquivos([{ caminho: "grande.bin", bytes: c.MODULO_MAX_BYTES - 449, link: false }]) }).erro, /tem 501 MB; o limite de um módulo é 500 MB/);
+});
+
 test("conflito: mesmo repositório atualiza; fork (outro dono) ou produto com o mesmo id substitui; porta de outro módulo é recusa", () => {
   const p = previa().previa;
   const orig = { url: "https://github.com/diegofornalha/meu-bot-video-colagem.git", repositorio: "diegofornalha/meu-bot-video-colagem", commit: SHA2, em: null };
@@ -286,7 +301,8 @@ test("download: lista cortada no limite é recusada, mesmo com o atalho perigoso
   assert.match(c.conferirCopia(cortada, limite), /mais de 10 arquivos/);
   // Com o limite de verdade a lista é completa e o atalho é recusado pelo que é.
   assert.match(c.conferirCopia(repos.arquivosDaCopia(raiz, c.COPIA_MAX_ARQUIVOS)), /zz-fim\/chaves .*absoluto/);
-  assert.equal(c.COPIA_MAX_ARQUIVOS, c.MODULO_MAX_ARQUIVOS * 4);
+  assert.equal(c.COPIA_MAX_ARQUIVOS, c.MODULO_MAX_ARQUIVOS, "o download barra no mesmo número da prévia: a lista que a prévia lê nunca vem cortada");
+  assert.match(c.conferirCopia(Array.from({ length: c.COPIA_MAX_ARQUIVOS + 1 }, (_, k) => ({ caminho: `f${k}`, bytes: 1, link: false }))), /mais de 20000 arquivos; um módulo leva no máximo 20000/);
   // Exatamente no limite ainda vale (a lista está inteira).
   assert.equal(c.conferirCopia(base, base.length), null);
 });

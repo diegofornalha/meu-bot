@@ -14,9 +14,15 @@ import { linkDoRepo, repoValido, rotuloRepo } from "./modulos-fonte-core";
 export const linkDoModulo = linkDoRepo;
 
 const ID_RE = /^[a-z][a-z0-9-]{1,40}$/;
-/** Limites do que se importa: um módulo leva scripts, serviço e página, não um acervo de mídia. */
-export const MODULO_MAX_ARQUIVOS = 5000;
-export const MODULO_MAX_BYTES = 300 * 1024 * 1024;
+/**
+ * Limites do que se importa, medidos no repositório inteiro (a cópia baixada neste computador; para a máquina vai só a
+ * pasta do módulo). Têm folga para o repositório que guarda junto o que foi feito com o módulo: o meu-bot-video-biblia
+ * leva o código de cada história da série (uns 70 arquivos e 1,5 MB por história) e passou dos 5000 arquivos e 300 MB
+ * de antes. Seguem barrando acervo de mídia: o clone tem 2 min (`git`, modulos-repos.ts), a lista de arquivos é lida de
+ * uma vez no processo principal e cada commit em uso guarda a sua cópia em disco.
+ */
+export const MODULO_MAX_ARQUIVOS = 20000;
+export const MODULO_MAX_BYTES = 500 * 1024 * 1024;
 
 /**
  * A pasta da cópia de um repositório num commit, dentro de <userData>/modulos-fonte/repos: "dono-nome-<commit>". O
@@ -52,8 +58,13 @@ export function moduloDoRepo(raw: unknown): { produto: string; modulo: Modulo } 
  */
 export interface ArquivoDoRepo { caminho: string; bytes: number; link: boolean; alvo?: string }
 
-/** Arquivos que a cópia de um repositório pode ter, no download (a prévia é mais estrita: MODULO_MAX_ARQUIVOS). */
-export const COPIA_MAX_ARQUIVOS = MODULO_MAX_ARQUIVOS * 4;
+/**
+ * Arquivos que a cópia de um repositório pode ter, no download: os mesmos de um módulo (o número do download não mudou;
+ * foi o da prévia que subiu até ele). Vale em todo caminho que baixa (a prévia, a entrada `repo` de um agregador, a
+ * cópia refeita), e a prévia, que lê até MODULO_MAX_ARQUIVOS, nunca recebe a lista cortada: o total que ela diz é o
+ * de verdade.
+ */
+export const COPIA_MAX_ARQUIVOS = MODULO_MAX_ARQUIVOS;
 /**
  * A cópia recém-baixada pode valer? `lista` é o `arquivosDaCopia(dir, limite)`, que para em `limite`+1: passou disso, a
  * lista está cortada e os atalhos depois do corte não foram vistos, então a cópia é recusada (nunca vale sem conferir
@@ -142,7 +153,8 @@ export function montarPrevia(i: { url: string; commit: string; data: string | nu
   const total = i.arquivos.length;
   const bytes = i.arquivos.reduce((s, a) => s + a.bytes, 0);
   if (total > MODULO_MAX_ARQUIVOS) return { ok: false, erro: `o repositório tem ${total} arquivos; o limite de um módulo é ${MODULO_MAX_ARQUIVOS}` };
-  if (bytes > MODULO_MAX_BYTES) return { ok: false, erro: `o repositório tem ${Math.round(bytes / 1024 / 1024)} MB; o limite de um módulo é ${MODULO_MAX_BYTES / 1024 / 1024} MB` };
+  // Arredonda para cima: quem passou por pouco lê "501 MB; o limite é 500 MB", nunca o mesmo número dos dois lados.
+  if (bytes > MODULO_MAX_BYTES) return { ok: false, erro: `o repositório tem ${Math.ceil(bytes / 1024 / 1024)} MB; o limite de um módulo é ${MODULO_MAX_BYTES / 1024 / 1024} MB` };
   const atalhos = conferirAtalhos(i.arquivos);
   if (atalhos !== null) return { ok: false, erro: atalhos };
   const pasta = `${lido.modulo.pasta}/`;
