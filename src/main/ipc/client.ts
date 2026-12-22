@@ -76,7 +76,7 @@ import { exigeCap, handleClient, onClient } from "./registry";
 import { SEM_CAPACIDADE_MSG } from "./ipc-policy";
 import { SEM_MODO_GRATIS_MSG, modeloDoApp, temModoGratis } from "../../shared/sem-paginas";
 import { setObservadorStatus } from "./shared";
-import { browserAgent, browserAgentInfo, browserExtensions, browserOpen, browserRemoveExtension, browserSetActive, browserSincronizarCrm, browserFavoriteAdd, browserFavoriteRemove, browserWorkspacesSet } from "../navegador/browser";
+import { browserAgent, browserAgentInfo, browserExtensions, browserOpen, browserRemoveExtension, browserSetActive, browserSetConversa, browserSincronizarCrm, browserFavoriteAdd, browserFavoriteRemove, browserWorkspacesSet } from "../navegador/browser";
 import { registrar } from "../auditoria/auditoria";
 import { assinarProduto, conferirCompra, ofertaDoProduto } from "../modulos/modulos-assinar";
 import { moduloInstalar, moduloPrevia, moduloRemover } from "../modulos/modulos-importar";
@@ -280,6 +280,7 @@ export function registerClientIpc(): void {
     if (on) void navegadorInstalled(h.host).then((pronto) => (pronto === false ? installNavegador(h.host) : undefined)).catch(() => undefined);
     return browserAgentInfo(h.host);
   }));
+  onClient("browser:conversa", (event, payload: unknown) => { const h = hostFromEvent(event); const id = (payload as { id?: unknown } | null)?.id; if (h !== null && (id === null || (typeof id === "string" && id.length <= 200))) browserSetConversa(h.host, id); });
   onClient("browser:active", (event, payload: unknown) => { const h = hostFromEvent(event); const id = (payload as { wcId?: unknown } | null)?.wcId; if (h !== null && typeof id === "number") browserSetActive(h.host, id); });
   handleClient("browser:remove-extension", (event, payload: unknown) => { const id = (payload as { extId?: unknown } | null)?.extId; if (typeof id !== "string" || !/^[a-p]{32}$/.test(id)) throw new Error("id de extensão inválido"); return browserRemoveExtension(ctxOf(event).host, id); });
   handleClient("browser:favorite-add", (event, payload: unknown) => { const p = payload as { titulo?: unknown; url?: unknown } | null; if (typeof p?.url !== "string") throw new Error("falta url"); return browserFavoriteAdd(ctxOf(event).host, { titulo: typeof p.titulo === "string" ? p.titulo : "", url: p.url }); });

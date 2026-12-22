@@ -35,6 +35,20 @@ export function parseDono(header: unknown): Dono | null {
  */
 export const DONO_SEM_IDENTIDADE: Dono = { id: "meu-bot:sem-identificacao", rotulo: "sem identificação", origem: "meu-bot" };
 
+/**
+ * O `abrir` desta conversa fica em segundo plano (a tela da pessoa não muda)? WhatsApp: sempre, ninguém está olhando.
+ * Conversa do meu-bot: sim, a não ser que seja a que a pessoa acompanha nesta janela (a última conversa que ela pôs na
+ * frente). Antes toda conversa trazia a janela, a página Navegador e a aba para a frente a cada `abrir`: com sete
+ * conversas de vídeo abrindo quadros, a pessoa não conseguia usar o Navegador (22 dez 2026). `acompanhada` undefined =
+ * a janela ainda não disse qual é (ou é um app sem conversas): regra de antes, na frente. Sem identidade: idem.
+ */
+export function abreEmSegundoPlano(dono: Dono | null, acompanhada: string | null | undefined): boolean {
+  if (dono === null) return false;
+  if (dono.origem === "whatsapp") return true;
+  if (dono.origem !== "meu-bot" || dono.id === DONO_SEM_IDENTIDADE.id || acompanhada === undefined) return false;
+  return dono.id !== `meu-bot:${acompanhada}`;
+}
+
 /** Tira do mapa as abas fechadas e as posses vencidas. */
 export function limpar(posses: Map<number, Posse>, vivas: readonly number[], agora: number): void {
   const v = new Set(vivas);

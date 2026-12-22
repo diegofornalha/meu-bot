@@ -9,6 +9,7 @@ import { blocoPagamento } from "../lib/aviso-pagamento.js";
 import { aoMudarConta, contaAtual, contaEntrou } from "../conta/conta.js";
 import { hostLabel } from "../lib/probe-text.js";
 import { contagemNavegador, etiquetaPro } from "../lib/casca.js";
+import { cortarSelo, nomeDaConversa } from "../lib/nav-selo.js";
 import { type RecortesPref, parseRecortesPref, recortesPara, recorteOculto, type Recorte, recorteTitulo } from "../lib/recortes.js";
 import { NAV_ZOOM_STEPS, caberAuto, larguraMinima, zoomParaCaber } from "../lib/nav-caber-core.js";
 import { barraCompacta } from "../lib/nav-barra-core.js";
@@ -387,6 +388,27 @@ function navAplicarLado(): void {
     t.wv.classList.toggle("nav-view-esq", lado !== null && t.id === navActive);
     t.wv.classList.toggle("nav-view-dir", lado !== null && t.id === lado.id);
   }
+  navAplicarFundo();
+}
+/**
+ * Aba em uso por um agente que não está à vista continua montada, atrás da aba da frente; e o painel inteiro, invisível,
+ * quando o Navegador não é a página à vista. Com `display:none` a página fica com 0×0: o print do agente sai vazio e o
+ * site se rearruma para largura zero (Electron 44, medido em 22 dez 2026: escondida por `visibility`, fora da tela ou
+ * por `clip-path`, a captura dá erro; atrás de outra aba ou com opacidade 0, funciona). É o que deixa a conversa que
+ * a pessoa não está acompanhando trabalhar sem tomar a tela dela. A pessoa não vê nem alcança essas abas (`inert`).
+ */
+function navAplicarFundo(): void {
+  let alguma = false;
+  for (const t of navTabs) {
+    let wc: number | null = null; try { wc = t.wv.getWebContentsId(); } catch { /* ainda não anexada */ }
+    const comDono = wc !== null && navDonos[wc] !== undefined;
+    const fundo = comDono && t.wv.hidden === true;
+    t.wv.classList.toggle("nav-view-fundo", fundo); t.wv.inert = fundo;
+    alguma ||= comDono;
+  }
+  const painel = navPage?.panel ?? null; if (painel === null) return;
+  const fundo = alguma && painel.hidden && navAccess === "ok";
+  painel.classList.toggle("nav-painel-fundo", fundo); painel.inert = fundo;
 }
 function navLadoToggle(id: string): void {
   if (navLado === id) navLado = null;
@@ -408,13 +430,14 @@ function navSelect(id: string): void {
 let navDonos: Record<number, DonoInfo> = {};
 /**
  * A conversa dona de uma aba, como aparece no app: no WhatsApp, o nome do contato/grupo e os 8 primeiros caracteres da
- * sessão do OpenClaw (o mesmo "ID" da aba da conversa); no meu-bot, o título e o começo do id da conversa.
+ * sessão do OpenClaw (o mesmo "ID" da aba da conversa); no meu-bot, o título da conversa (lib/nav-selo.ts: o começo do
+ * id era a data, igual em todas).
  */
 export function navDonoView(d: DonoInfo): { icone: string; nome: string; curto: string; sessao: string | null } {
   if (d.origem === "claude-code") return { icone: "✳️", nome: d.rotulo, curto: "", sessao: null };
   // Quem chamou sem se identificar (DONO_SEM_IDENTIDADE, nav-donos-core.ts): o selo diz isso, não um pedaço do id.
   if (d.id === "meu-bot:sem-identificacao") return { icone: "❔", nome: d.rotulo, curto: "", sessao: null };
-  if (d.origem === "meu-bot") { const conv = d.id.replace(/^meu-bot:/, ""); return { icone: "🤖", nome: d.rotulo, curto: conv.slice(0, 8), sessao: null }; }
+  if (d.origem === "meu-bot") return { icone: "🤖", nome: nomeDaConversa(d.rotulo, d.id.replace(/^meu-bot:/, "")), curto: "", sessao: null };
   const grupo = ctx.waGroups?.grupos.find((g) => g.sessionKey === d.id);
   if (grupo !== undefined) return { icone: "📱", nome: ctx.waGroupTitle(grupo), curto: grupo.sessionId?.slice(0, 8) ?? "", sessao: grupo.sessionId };
   const chat = ctx.waChats.find((c) => c.sessionKeys.includes(d.id));
@@ -508,7 +531,7 @@ export function paintNav(): void {
       const d = navDonos[wcId];
       const v = d === undefined ? (t.rotulo !== undefined ? { icone: "🎓", nome: t.rotulo, curto: "", sessao: null } : null) : navDonoView(d);
       const ref = `navegador · ${hostLabel(ctx.windowHost)} · aba ${wcId} · ${t.url}${d === undefined ? (t.rotulo !== undefined ? ` · aberta pelo ${t.rotulo}` : " · da pessoa") : ` · dono: ${origemNome(d.origem)} ${v!.nome} · ${d.id}${v!.sessao !== null ? ` · sessão ${v!.sessao}` : ""}`}`;
-      const chip = el("button", `nav-tab-id${d !== undefined ? ` dono ${d.origem}` : t.rotulo !== undefined ? " dono tutorial" : ""}`, v === null ? `aba ${wcId}` : `${v.icone} ${v.curto || v.nome}`); chip.type = "button";
+      const chip = el("button", `nav-tab-id${d !== undefined ? ` dono ${d.origem}` : t.rotulo !== undefined ? " dono tutorial" : ""}`, v === null ? `aba ${wcId}` : `${v.icone} ${v.curto || cortarSelo(v.nome)}`); chip.type = "button";
       chip.title = `${v === null ? `Aba ${wcId} (da pessoa)` : d === undefined ? `Aba ${wcId} · aberta pelo ${t.rotulo}` : `Aba ${wcId} · em uso por ${v.nome}${v.curto !== "" ? ` · ID ${v.curto}` : ""}\n\nO que você fizer nesta aba é contado a essa conversa: o nome do que clicou e do campo em que digitou, nunca o texto.`}\n\nClique para copiar o ID`;
       chip.addEventListener("click", (ev) => { ev.stopPropagation(); ctx.copyReference(ref); });
       tabEl.append(chip);
@@ -707,6 +730,8 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && navPopupFor !== null) navClosePopup(); });
     new ResizeObserver(() => navRefitSoon()).observe(box);
     navPage = ctx.definePage("navegador", "Navegador", panel, () => { paintNav(); });
+    // O painel some e volta por `hidden` (paginas.ts): a cada troca, as abas com dono passam para trás ou voltam.
+    new MutationObserver(() => navAplicarFundo()).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   }
   ctx.openPage(navPage, frente);
   await ctx.refreshLicense();
@@ -1019,7 +1044,7 @@ function navAtenderPedidos(): void {
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
 export function ligarNavegador(): void {
   try { localStorage.removeItem("navFavsShown"); } catch { /* opcional */ }
-  window.meuBot.on("browser:donos", ({ donos }) => { navDonos = donos; paintNav(); });
+  window.meuBot.on("browser:donos", ({ donos }) => { navDonos = donos; navAplicarFundo(); paintNav(); });
   window.meuBot.on("browser:workspaces", (w) => { navWs = w; navMountWorkspace(false); paintNav(); });
   window.meuBot.on("browser:extensions", (list) => { navExtensions = list; paintNavActions(); if (navEls !== null && !navEls.menu.hidden) paintNavMenu(); });
   window.meuBot.on("browser:open-url", ({ url }) => { if (navPage !== null && navPartition !== null) { navNewTab(url); } });

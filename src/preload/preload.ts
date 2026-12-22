@@ -257,6 +257,7 @@ const clientApi: MeuBotClientApi = {
   crmDefinirPadrao: (key: string) => ipcRenderer.invoke("crm:pipeline-padrao", { key }),
   browserAgentWhatsapp: (on?: boolean, numeros?: string[]) => ipcRenderer.invoke("browser:agent-whatsapp", on === undefined ? {} : numeros === undefined ? { on } : { on, numeros }),
   browserActive: (wcId: number) => ipcRenderer.send("browser:active", { wcId }),
+  browserConversa: (id: string | null) => ipcRenderer.send("browser:conversa", { id }),
   browserRemoveExtension: (extId: string) => ipcRenderer.invoke("browser:remove-extension", { extId }),
   browserRequestPro: () => ipcRenderer.invoke("browser:request-pro", {}),
   planoAvisarPagamento: () => ipcRenderer.invoke("plano:avisar-pagamento", {}),

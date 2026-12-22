@@ -236,6 +236,33 @@ copia a referência: máquina, aba, url e dono, com chave e sessão. A máquina 
 - **Fica de fora:** agente parado não é acordado (o aviso chega na próxima ação dele); o WhatsApp e o Hermes recebem o
   campo `pessoa` nas respostas em JSON, sem texto próprio.
 
+## A conversa que a pessoa não acompanha trabalha em silêncio (22 dez 2026)
+
+Sete conversas de vídeo abriam quadros (JPG num endereço local) no Navegador para olhar com `print`, e cada `abrir`
+trazia a janela, a página Navegador e a aba para a frente: a pessoa, que usava o Navegador para outra tarefa, perdia a
+tela toda hora. E o selo de todas as abas dizia "2026-12-" (os 8 primeiros caracteres do id da conversa, que é a data).
+
+- **Quem abre na frente:** só a conversa que a pessoa **acompanha** nesta janela, a última que ela pôs na frente (uma
+  página por cima da conversa não muda isso). O renderer avisa o main a cada troca (`browserConversa`, canal
+  `browser:conversa`); a regra é `abreEmSegundoPlano` (`nav-donos-core.ts`, testada). As outras conversas do meu-bot
+  e o WhatsApp abrem e carregam em segundo plano: a aba nasce sem ser escolhida e `abrir` numa aba já aberta não a
+  ativa. Claude Code deste Mac, pedido sem identidade e janela que ainda não disse a conversa seguem a regra de antes.
+- **A aba em segundo plano continua montada.** Escondida com `display:none` a página fica com 0×0: o site se rearruma
+  para largura zero e o `print` sai vazio. Medido no Electron 44: atrás de outra aba (`z-index: -1`) ou dentro de um
+  painel com `opacity: 0`, a captura funciona; com `visibility: hidden`, fora da tela ou com `clip-path`, dá
+  "UnknownVizError". Por isso a aba **com dono** que não está à vista ganha `nav-view-fundo` (montada atrás da aba da
+  frente) e, se o Navegador inteiro não é a página à vista, o painel ganha `nav-painel-fundo` (montado no mesmo lugar,
+  invisível): `navAplicarFundo`, no renderer, chamado quando os donos mudam, quando a aba ativa muda e quando o painel
+  some ou volta. A pessoa não vê nem alcança essas abas (sem ponteiro, `inert`). Aba sem dono segue com `display:none`.
+- **Print que não pode sair avisa.** Janela minimizada ou aba sem desenho: o `print` responde "o print não saiu: a aba
+  não está desenhada agora…" em vez de imagem vazia ou do erro cru do compositor (e não espera mais de 10 s).
+- **O selo** de uma conversa do meu-bot mostra o título dela (`lib/nav-selo.ts`), cortado em 18 caracteres na faixa de
+  abas e inteiro na dica; sem título próprio, "conversa das 11:36" (a hora em que ela começou, lida do id).
+- **Fora desta mudança:** clicar, digitar e ler nunca traziam a aba para a frente e continuam assim. O servidor do
+  Navegador na máquina (`navegador-mcp.mjs`) não muda.
+- **Prova:** `scripts/prova-nav-em-silencio.cjs` (Electron de verdade, janela escondida, o `nav-api` compilado e a
+  folha de estilo do app; a tela é um painel mínimo com um espelho do `navAplicarFundo`).
+
 ## Fechar a aba do agente recarrega a aba da pessoa no mesmo site (31 out)
 
 - **O que acontecia:** a pessoa pedia ao agente para tirar uma frase do site dela (dalefit.cloud). O agente editava,

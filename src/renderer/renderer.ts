@@ -742,6 +742,17 @@ function setBusy(tab: Tab, value: boolean): void {
   if (tab.id === activeId) syncComposer();
 }
 
+/**
+ * A conversa que a pessoa acompanha nesta janela: a última que ela pôs na frente (uma página por cima não muda isso).
+ * O main usa para o Navegador: só o agente dela abre aba na frente; os das outras conversas trabalham em silêncio.
+ */
+let conversaAcompanhada: string | null | undefined;
+function acompanhar(id: string | null): void {
+  if (conversaAcompanhada === id) return;
+  conversaAcompanhada = id;
+  window.meuBot.browserConversa(id);
+}
+
 function activate(id: string): void {
   // App de página única: nenhuma conversa toma a frente (nem a de uma notificação).
   if (caps.paginaUnica !== null) return;
@@ -755,6 +766,7 @@ function activate(id: string): void {
     if (on) t.dotEl.hidden = true;
   }
   activeId = id;
+  acompanhar(id);
   const tab = tabs.get(id);
   inputEl.value = tab?.draft ?? "";
   if (tab !== undefined) scrollToBottom(tab);
@@ -922,6 +934,7 @@ function detachTab(id: string): void {
  *  automática): Novo, Cmd+N ou a lista lateral abrem a próxima. */
 function afterTabGone(id: string): void {
   limparAnexos(id);
+  if (conversaAcompanhada === id) acompanhar(null); // fechou a que acompanhava: se outra tomar a frente, o activate avisa
   if (activeId !== id) { renderSidebar(); return; }
   const last = [...tabs.keys()].at(-1);
   if (last !== undefined) { activate(last); return; }
@@ -2763,6 +2776,9 @@ void (async () => {
   else if (fixa === "computador") computador?.open();
   else if (fixa === "navegador") void openNavTab();
   aberturaPronta = true;
+  // Abriu sem conversa na frente (uma página fixada, ou nenhuma aba): o main fica sabendo que a pessoa não acompanha
+  // nenhuma, e as conversas que trabalham sozinhas não tomam a tela dela pelo Navegador.
+  if (caps.paginaUnica === null && conversaAcompanhada === undefined) acompanhar(null);
   // A janela acabou de abrir: agora se sabe se ela tem a página Módulos (a tela sem abas e o tutorial 22 dependem disso).
   if (fixa !== "navegador") syncRest();
   paintGuide();

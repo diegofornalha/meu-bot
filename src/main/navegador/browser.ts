@@ -448,6 +448,10 @@ export const browserAgentPort = (host: string): number | null => {
 const activeByHost = new Map<string, number>();
 export const browserSetActive = (host: string, wcId: number): void => { activeByHost.set(host, wcId); };
 export const browserActiveWcId = (host: string): number | null => activeByHost.get(host) ?? null;
+/** A conversa que a pessoa acompanha em cada host (o renderer avisa; null = nenhuma): só ela abre aba na frente. */
+const conversaByHost = new Map<string, string | null>();
+export const browserSetConversa = (host: string, id: string | null): void => { conversaByHost.set(host, id); };
+export const browserConversa = (host: string): string | null | undefined => conversaByHost.get(host);
 /** Os webContents vivos dos webviews do navegador, por host (as ações do agente só alcançam estes). */
 const views = new Map<number, { wc: WebContents; host: string; winId: number }>();
 /** Últimas mensagens de console (avisos/erros) de cada webview: diagnóstico de extensões que não desenham. */

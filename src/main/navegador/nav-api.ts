@@ -21,8 +21,8 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import type { WebContents } from "electron";
-import { DONO_SEM_IDENTIDADE, abasParaRecarregar, decidirAbrir, donoTexto, escolherAba, limpar, parseDono, podeFechar, tomar, abasDe, type Dono, type Posse, type Tipo } from "./nav-donos-core";
-import { browserActiveWcId, browserAsk, browserDonos, browserConsole, browserExtensions, browserFavoriteAdd, browserFavoriteRemove, browserFavorites, browserServiceWorkers, browserWebContents } from "./browser";
+import { DONO_SEM_IDENTIDADE, abasParaRecarregar, abreEmSegundoPlano, decidirAbrir, donoTexto, escolherAba, limpar, parseDono, podeFechar, tomar, abasDe, type Dono, type Posse, type Tipo } from "./nav-donos-core";
+import { browserActiveWcId, browserAsk, browserConversa, browserDonos, browserConsole, browserExtensions, browserFavoriteAdd, browserFavoriteRemove, browserFavorites, browserServiceWorkers, browserWebContents } from "./browser";
 import { log } from "../maquina/tunnel";
 import { registrarAcao } from "../app/depuracao";
 import { alvoDeClique, alvoDeDigitacao, apertar, clicarScript, codigoDaTecla, DESMARCAR_SCRIPT, focarScript, MARCAR_SCRIPT, READ_SCRIPT } from "./nav-scripts";
@@ -150,8 +150,9 @@ async function act(host: string, route: string, b: Req, dono: Dono | null): Prom
       limpar(m, list.map((w) => w.id), Date.now());
       const d = decidirAbrir({ posses: m, vivas: list.map((w) => w.id), ativa: active, dono, aba: typeof b.aba === "number" ? b.aba : undefined, nova: b.nova === true });
       if ("erro" in d) throw new Error(d.erro);
-      // Pedido do WhatsApp não rouba a tela da pessoa: a aba nasce e trabalha em segundo plano.
-      const fundo = dono?.origem === "whatsapp";
+      // Só a conversa que a pessoa acompanha traz a aba para a frente; as outras (e o WhatsApp) trabalham em segundo
+      // plano, sem mudar a tela dela. A aba fica montada atrás da que está à vista (navAplicarFundo, no renderer).
+      const fundo = abreEmSegundoPlano(dono, browserConversa(host));
       let wc: WebContents;
       if (d.modo === "nova") {
         const before = new Set(list.map((w) => w.id));
@@ -218,7 +219,13 @@ async function act(host: string, route: string, b: Req, dono: Dono | null): Prom
         if (n === 0) { await wc.executeJavaScript(DESMARCAR_SCRIPT, true); throw new Error("sem elementos numerados à vista: leia a página antes (nav_ler)"); }
         await settle(120); // um quadro para as marcas serem pintadas
       }
-      try { const img = await wc.capturePage(); return { png_base64: img.resize({ width: Math.min(1280, img.getSize().width) }).toPNG().toString("base64") }; }
+      try {
+        // Aba que não está desenhada (janela minimizada, Navegador sem acesso): a captura volta vazia, dá erro do
+        // compositor ("UnknownVizError") ou não volta. Em vez de imagem vazia ou erro cru, um aviso que diz o que fazer.
+        const img = await Promise.race([wc.capturePage().catch(() => null), new Promise<null>((r) => { setTimeout(() => r(null), 10_000); })]);
+        if (img === null || img.isEmpty()) throw new Error("o print não saiu: a aba não está desenhada agora (a janela do app pode estar minimizada). Use ler, ou tente de novo com a janela aberta");
+        return { png_base64: img.resize({ width: Math.min(1280, img.getSize().width) }).toPNG().toString("base64") };
+      }
       finally { if (marcar) await wc.executeJavaScript(DESMARCAR_SCRIPT, true).catch(() => undefined); }
     }
     case "/voltar": return mexer(async (wc) => { if (wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); await settle(300); await waitLoad(wc); return tabInfo(wc, active); });
