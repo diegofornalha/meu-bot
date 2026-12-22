@@ -27,11 +27,13 @@ falso('navegador/porta-do-agente.js', { servicoPorPorta: () => true, escutarEmPo
 falso('navegador/browser.js', {
   browserWebContents: (h) => (h === HOST ? abas.filter((w) => !w.isDestroyed()) : []), browserActiveWcId: () => ativa, browserDonos: () => {}, browserConsole: () => [], browserExtensions: () => [], browserServiceWorkers: () => [],
   browserFavorites: () => [], browserFavoriteAdd: () => [], browserFavoriteRemove: () => [],
-  browserAsk: (_h, msg) => { if (msg.kind === 'new-tab') void win.webContents.executeJavaScript(`(() => { const w = document.createElement('webview'); w.src = ${JSON.stringify(msg.url)}; w.style.cssText = 'display:inline-flex;width:900px;height:650px'; document.body.append(w); })()`); return true; },
+  browserAsk: (_h, msg) => { if (msg.kind === 'new-tab') void win.webContents.executeJavaScript(`(() => { const w = document.createElement('webview'); w.src = ${literalJs(msg.url)}; w.style.cssText = 'display:inline-flex;width:900px;height:650px'; document.body.append(w); })()`); return true; },
 });
 const navApi = require(path.join(DIST, 'navegador/nav-api.js'));
 const pessoa = require(path.join(DIST, 'navegador/nav-pessoa.js'));
 const core = require(path.join(DIST, 'navegador/nav-pessoa-core.js'));
+// Texto que entra num script da página passa pelo mesmo literal do app (escapa <, >, U+2028 e U+2029 além do JSON).
+const { literalJs } = require(path.join(DIST, 'navegador/nav-donos-core.js'));
 
 const PAGINA = (titulo) => `<!doctype html><meta charset=utf8><title>${titulo}</title><body style="margin:0;font:16px sans-serif">
 <button id=agendar style="position:absolute;left:200px;top:100px;width:200px;height:60px">Programar</button>
@@ -73,8 +75,8 @@ app.whenReady().then(async () => {
   });
   const cdp = new Map();
   const depurador = (wc) => { if (!cdp.has(wc.id)) { wc.debugger.attach('1.3'); cdp.set(wc.id, true); } return wc.debugger; };
-  const centro = (wc, sel) => wc.executeJavaScript(`(() => { let e = document.querySelector(${JSON.stringify(sel)}); if (e.shadowRoot) e = e.shadowRoot.querySelector('button'); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
-  const pessoaClica = async (wc, sel) => { const p = await centro(wc, sel); for (const type of ['mousePressed', 'mouseReleased']) await depurador(wc).sendCommand('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); await espera(350); };
+  const centro = (wc, sel) => wc.executeJavaScript(`(() => { let e = document.querySelector(${literalJs(sel)}); if (e.shadowRoot) e = e.shadowRoot.querySelector('button'); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const pessoaClica = async (wc, sel, semEsperar = false) => { const p = await centro(wc, sel); for (const type of ['mousePressed', 'mouseReleased']) await depurador(wc).sendCommand('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 }); if (!semEsperar) await espera(350); };
   const pessoaDigita = async (wc, texto) => { for (const ch of texto) { await depurador(wc).sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', key: ch, text: ch }); await depurador(wc).sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', key: ch }); } await espera(350); };
   const temAviso = (r) => typeof r.text === 'string' && r.text.startsWith(core.CABECALHO);
   try {
@@ -97,6 +99,11 @@ app.whenReady().then(async () => {
     confere('2. o resto da leitura continua lá', lido.text.includes('Um parágrafo qualquer') && lido.pessoa.quantos === 1);
     lido = await pede(A, 'ler', {});
     confere('2. a leitura seguinte não repete', !temAviso(lido) && lido.pessoa === undefined);
+
+    // 2b. O agente age no instante seguinte ao clique: o aviso espera o nome do elemento, não sai "um ponto sem elemento".
+    await pessoaClica(wc, '#agendar', true);
+    lido = await pede(A, 'ler', {});
+    confere('2b. leitura imediatamente depois do clique já traz o nome', temAviso(lido) && lido.text.split('\n')[1].includes('clicou em [botão] "Programar"'), lido.text.split('\n\n')[0]);
 
     // 3. A pessoa clica no campo e digita; o agente tenta clicar pelo que leu antes: recusado uma vez, sem o texto digitado.
     await pessoaClica(wc, 'input[aria-label="Título"]'); await pessoaDigita(wc, 'segredo123');
@@ -125,7 +132,7 @@ app.whenReady().then(async () => {
     confere('5. texto solto vira [elemento] com seletor', t5.includes('clicou em [elemento] "Um parágrafo qualquer"') && t5.includes('seletor: #texto'), t5);
     confere('5. dentro de shadow DOM: nome sem seletor', /clicou em \[botão\] "Dentro da sombra"(?! \([^)]*seletor)/.test(t5), t5);
     const seletorDoBotao = (/"Salvar rascunho" \(n \d+ da sua última leitura; seletor: (.*button)\)$/m.exec(t5) || [])[1];
-    confere('5. o seletor entregue acha exatamente o botão clicado', (await wc.executeJavaScript(`(() => { const l = document.querySelectorAll(${JSON.stringify(seletorDoBotao || 'x-nada')}); return l.length === 1 && l[0].innerText; })()`)) === 'Salvar rascunho', seletorDoBotao);
+    confere('5. o seletor entregue acha exatamente o botão clicado', (await wc.executeJavaScript(`(() => { const l = document.querySelectorAll(${literalJs(seletorDoBotao || 'x-nada')}); return l.length === 1 && l[0].innerText; })()`)) === 'Salvar rascunho', seletorDoBotao);
 
     // 6. A pessoa clica num link: o aviso diz para onde levou. O print não consome o aviso.
     await pessoaClica(wc, 'a[href="/dois"]'); await espera(600);
@@ -142,7 +149,7 @@ app.whenReady().then(async () => {
     confere('7. a conversa dona recebe', temAviso(lido) && lido.text.includes('clicou em [botão] "Programar"'));
 
     // 8. Aba sem dono (da pessoa): nada é registrado.
-    await win.webContents.executeJavaScript(`(() => { const w = document.createElement('webview'); w.src = ${JSON.stringify(base + '/')}; w.style.cssText = 'display:inline-flex;width:900px;height:650px'; document.body.append(w); })()`);
+    await win.webContents.executeJavaScript(`(() => { const w = document.createElement('webview'); w.src = ${literalJs(base + '/')}; w.style.cssText = 'display:inline-flex;width:900px;height:650px'; document.body.append(w); })()`);
     await espera(1500);
     const daPessoa = abas.find((w) => w.id !== wc.id);
     const nDep = depuracao.length;

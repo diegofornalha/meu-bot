@@ -232,7 +232,7 @@ copia a referência: máquina, aba, url e dono, com chave e sessão. A máquina 
 - **Na tela:** a faixa de depuração mostra `/pessoa: você clicou em … na aba 6: o agente fica sabendo na próxima ação
   dele`, e a ação que entregou ganha "· avisou N atos na aba". A dica do selo da aba avisa que o que se faz nela é contado à conversa.
 - **Prova:** `npx electron scripts/prova-ajuda-da-pessoa.cjs` (depois do `npm run build`): um Electron escondido, o
-  nav-api e o nav-pessoa compilados, um webview de verdade e a "pessoa" pelo CDP; 29 conferências, sem tocar no mouse.
+  nav-api e o nav-pessoa compilados, um webview de verdade e a "pessoa" pelo CDP; 30 conferências, sem tocar no mouse.
 - **Fica de fora:** agente parado não é acordado (o aviso chega na próxima ação dele); o WhatsApp e o Hermes recebem o
   campo `pessoa` nas respostas em JSON, sem texto próprio.
 

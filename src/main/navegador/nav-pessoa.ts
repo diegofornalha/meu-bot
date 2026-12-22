@@ -19,6 +19,10 @@ import { evento } from "../app/depuracao";
 const posses = new Map<string, ReadonlyMap<number, Posse>>();
 /** A ajuda guardada por aba, com a conversa que era a dona quando ela aconteceu: é a essa conversa que se entrega. */
 const ajudas = new Map<number, { host: string; donoId: string; ajuda: Ajuda }>();
+/** Descrições ainda a caminho por aba (o nome do elemento de um ato já guardado): quem colhe espera por elas. */
+const descrevendo = new Map<number, Set<Promise<void>>>();
+/** Quanto `colher` espera por uma descrição a caminho antes de entregar o ato sem nome (página travada, aba fechando). */
+const ESPERA_DESCRICAO_MS = 600;
 const janelas = new Map<number, JanelaDoAgente>();
 const enderecos = new Map<number, string>();
 /** A digitação em curso por aba: teclas seguidas no mesmo campo viram um ato só. */
@@ -59,10 +63,17 @@ async function descrever(wc: WebContents, script: string): Promise<ReturnType<ty
   catch { return lerDescricao(null); }
 }
 
-/** Guarda o ato já e completa com o nome do elemento quando a página responder (um instante depois). */
+/**
+ * Guarda o ato já (a ordem e a causa de uma mudança de página dependem de ele estar lá) e completa com o nome do
+ * elemento quando a página responder, um instante depois. A descrição a caminho fica anotada: `colher` espera por ela,
+ * para o agente que age logo em seguida não receber "um ponto sem elemento reconhecível".
+ */
 function guardarDescrevendo(host: string, dono: Posse, wc: WebContents, ato: AtoDaPessoa, script: string): void {
   guardar(host, dono, ato);
-  void descrever(wc, script).then((d) => { Object.assign(ato, d); anunciar(dono, ato); });
+  const aba = ato.aba;
+  const p: Promise<void> = descrever(wc, script).then((d) => { Object.assign(ato, d); anunciar(dono, ato); }).finally(() => { const s = descrevendo.get(aba); if (s !== undefined) { s.delete(p); if (s.size === 0) descrevendo.delete(aba); } });
+  let s = descrevendo.get(aba); if (s === undefined) { s = new Set(); descrevendo.set(aba, s); }
+  s.add(p);
 }
 
 const novoAto = (aba: number, tipo: AtoDaPessoa["tipo"], em: number): AtoDaPessoa => ({ em, aba, tipo, alvo: null, n: null, seletor: null, tecla: null, url: null, sozinha: false, recarregou: false });
@@ -123,7 +134,7 @@ export function aoNavegar(host: string, wcId: number, url: string, naPagina: boo
 }
 
 /** A aba fechou. */
-export function aoFechar(wcId: number): void { ajudas.delete(wcId); janelas.delete(wcId); enderecos.delete(wcId); rajadas.delete(wcId); }
+export function aoFechar(wcId: number): void { ajudas.delete(wcId); janelas.delete(wcId); enderecos.delete(wcId); rajadas.delete(wcId); descrevendo.delete(wcId); }
 
 /** Há ato da pessoa (não só a página mudando) esperando esta conversa? É o que faz um clicar/digitar ser recusado. */
 export function haAjuda(host: string, donoId: string): boolean {
@@ -131,13 +142,19 @@ export function haAjuda(host: string, donoId: string): boolean {
   return false;
 }
 
-/** O que aconteceu nas abas desta conversa desde a última vez (atos da pessoa e mudanças de página); entrega e esquece. null = nada. */
-export function colher(host: string, donoId: string): AvisoDaAjuda | null {
-  const minhas: Ajuda[] = [];
-  for (const [aba, g] of ajudas) {
-    if (g.host !== host || g.donoId !== donoId) continue;
+/**
+ * O que aconteceu nas abas desta conversa desde a última vez (atos da pessoa e mudanças de página); entrega e esquece.
+ * null = nada. Espera (pouco) as descrições a caminho dessas abas: o ato já está guardado, falta só o nome do elemento.
+ */
+export async function colher(host: string, donoId: string): Promise<AvisoDaAjuda | null> {
+  const minhas = (): number[] => [...ajudas].filter(([, g]) => g.host === host && g.donoId === donoId).map(([aba]) => aba);
+  const aCaminho = minhas().flatMap((aba) => [...(descrevendo.get(aba) ?? [])]);
+  if (aCaminho.length > 0) await Promise.race([Promise.allSettled(aCaminho), new Promise((r) => setTimeout(r, ESPERA_DESCRICAO_MS))]);
+  const entregues: Ajuda[] = [];
+  for (const aba of minhas()) {
+    const g = ajudas.get(aba)!;
     ajudas.delete(aba); rajadas.delete(aba);
-    if (g.ajuda.atos.length > 0) minhas.push(g.ajuda);
+    if (g.ajuda.atos.length > 0) entregues.push(g.ajuda);
   }
-  return minhas.length === 0 ? null : avisoPara(minhas, Date.now());
+  return entregues.length === 0 ? null : avisoPara(entregues, Date.now());
 }

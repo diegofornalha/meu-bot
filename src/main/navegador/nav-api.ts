@@ -255,9 +255,9 @@ async function atender(host: string, route: string, body: Req, dono: Dono | null
   try {
     // A pessoa mexeu numa aba desta conversa desde a última ação dela (nav-pessoa.ts): clicar ou digitar pelo que foi
     // lido antes seria às cegas, então a ação não é feita e o agente recebe o que ela fez; nas outras, o aviso vai junto.
-    if (dono !== null && ROTAS_QUE_AGEM.has(route) && haAjuda(host, dono.id)) { const ajuda = colher(host, dono.id); if (ajuda !== null) throw Object.assign(new Error(recusaPorAjuda(ajuda)), { status: 409 }); }
+    if (dono !== null && ROTAS_QUE_AGEM.has(route) && haAjuda(host, dono.id)) { const ajuda = await colher(host, dono.id); if (ajuda !== null) throw Object.assign(new Error(recusaPorAjuda(ajuda)), { status: 409 }); }
     let r = await act(host, route, body, dono);
-    const ajuda = dono !== null && ROTAS_QUE_AVISAM.has(route) ? colher(host, dono.id) : null;
+    const ajuda = dono !== null && ROTAS_QUE_AVISAM.has(route) ? await colher(host, dono.id) : null;
     if (ajuda !== null) r = comAjuda(route, r, ajuda);
     registrarAcao({ origem: "navegador", dono, rota: route, corpo: body as Record<string, unknown>, t0, resultado: r });
     return { status: 200, corpo: semDepuracao(r) };
