@@ -8,22 +8,33 @@
  * O programa é Python (a máquina já o tem) e vai embutido aqui, no molde do acessos-vigia-core.ts. O desenho inteiro
  * (freio de conversas, teto elástico só do super admin) está em docs/planos/memoria-elastica.md. Puro: texto e leitura.
  */
-import type { GargaloVisao, MedidorDaBox, MedidorResumo } from "../../shared/ipc";
+import type { ElasticaDaBox, ElasticaModo, ElasticaVisao, GargaloVisao, MedidorDaBox, MedidorResumo } from "../../shared/ipc";
 
 /** Sobe quando o programa muda: a máquina com versão menor aparece como "falta" no Preparar máquina. */
-export const MEDIDOR_VERSAO = 1;
+export const MEDIDOR_VERSAO = 2;
 export const MEDIDOR_DIR = "/opt/meu-bot-medidor";
 export const MEDIDOR_VAR = "/var/lib/meu-bot-medidor";
 export const MEDIDOR_UNIDADE = "meu-bot-medidor";
 /** Quantos dias o resumo da tela cobre. */
 export const RESUMO_DIAS = 7;
+/** Onde fica a marca de memória elástica (só do root): o modo e a faixa de cada box marcada. */
+export const ELASTICA_CONF = "/etc/meu-bot/memoria-elastica.json";
+/** A faixa que o painel propõe ao marcar uma box (MB), os limites aceitos e o degrau do teto. */
+export const ELASTICA_PADRAO = { baseMb: 3072, maxMb: 10240 } as const;
+export const ELASTICA_FAIXA = { minMb: 512, maxMb: 1_048_576, degrauMb: 1024 } as const;
+export const ELASTICA_MODOS: readonly ElasticaModo[] = ["desligado", "simulacao", "ligado"];
 
 export const MEDIDOR_PY = String.raw`#!/usr/bin/env python3
 """
 meu-bot-medidor (root): mede a memória e o processador de cada usuário de login e da máquina, de minuto em minuto,
-pelo cgroup da fatia de cada um (user-<uid>.slice). Só lê: não muda teto, não mata processo, não fala com a rede.
+pelo cgroup da fatia de cada um (user-<uid>.slice). Não mata processo nem fala com a rede.
 Grava em /var/lib/meu-bot-medidor/AAAA-MM-DD.csv (UTC), uma linha por usuário e uma da máquina, e apaga os dias com
 mais de 30. Roda pelo timer meu-bot-medidor. Com --resumo [dias] imprime o agregado para o painel do admin.
+
+Teto elástico: só nas boxes marcadas em /etc/meu-bot/memoria-elastica.json (quem marca é o super admin, pelo painel),
+o teto de memória acompanha o uso dentro da faixa da box (base e máximo), um degrau de 1024 MB por vez. Box sem a marca
+nunca tem o teto mexido por aqui. Em modo de simulação (o padrão) nada muda na máquina: o que ele faria fica em
+elastico.csv. --elastico imprime o estado; --marcar, --desmarcar e --modo mudam a marca.
 
 Linha de usuário: quando,U,nome,uid,propria_mb,uso_mb,aperto_mb,teto_mb,espera_mem,espera_cpu,cpu_usec,
   estrangulado_usec,bateu_teto,mortes,conversas,cpu_cota_pct,swap_mb
@@ -33,9 +44,9 @@ Linha da máquina: quando,M,total_mb,disponivel_mb,usuarios_propria_mb,usuarios_
 memória anônima, a que o kernel não solta; "uso" inclui o cache de arquivos, que ele solta quando falta. bateu_teto,
 mortes, cpu_usec e estrangulado_usec são os contadores acumulados do kernel: quem resume tira a diferença.
 """
-import fcntl, os, re, sys, time
+import fcntl, json, os, re, subprocess, sys, time
 
-VERSAO = 1
+VERSAO = 2
 CG = os.environ.get("MEUBOT_MEDIDOR_CG", "/sys/fs/cgroup")
 PROC = os.environ.get("MEUBOT_MEDIDOR_PROC", "/proc")
 VAR = os.environ.get("MEUBOT_MEDIDOR_VAR", "/var/lib/meu-bot-medidor")
@@ -43,6 +54,21 @@ PASSWD = os.environ.get("MEUBOT_MEDIDOR_PASSWD", "/etc/passwd")
 AGORA = int(os.environ.get("MEUBOT_MEDIDOR_AGORA") or time.time())
 GUARDA_DIAS = 30
 MB = 1048576
+CONF = os.environ.get("MEUBOT_MEDIDOR_CONF", "/etc/meu-bot/memoria-elastica.json")
+SYSTEMCTL = os.environ.get("MEUBOT_MEDIDOR_SYSTEMCTL", "systemctl")
+NOME = r"[a-z_][a-z0-9_-]{0,31}"
+MODOS = ("desligado", "simulacao", "ligado")
+# Teto elástico. O gatilho de subida (70% do aperto) fica abaixo do freio de conversas do backend (80%): o teto sobe
+# antes de a conversa nova ter de esperar. A descida pede o uso de 30 min abaixo da metade do degrau de baixo.
+DEGRAU = 1024
+FAIXA_MIN, FAIXA_MAX = 512, 1048576
+JANELA = 1800
+SOBE_PCT, ESPERA_PCT = 70, 10
+DESCE_PCT, DESCE_LEITURAS = 50, 20
+MAQ_DISP_MIN_PCT, MAQ_USO_MAX_PCT = 10, 90
+SOBE_DISP_MIN_PCT, SOBE_USO_MAX_PCT = 15, 85
+NEGADO_CADA = 600
+REGISTRO_MAX = 4000
 
 
 def ler(*caminho):
@@ -85,7 +111,7 @@ def logins():
         p = l.split(":")
         if len(p) < 7 or not p[2].isdigit():
             continue
-        if 1000 <= int(p[2]) < 60000 and not p[6].endswith(("nologin", "false")) and re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", p[0]):
+        if 1000 <= int(p[2]) < 60000 and not p[6].endswith(("nologin", "false")) and re.fullmatch(NOME, p[0]):
             out.append((p[0], int(p[2])))
     return out
 
@@ -178,7 +204,11 @@ def gravar():
                 os.unlink(os.path.join(VAR, nome))
             except OSError:
                 pass
-    print("MEDIDOR=ok usuarios=%d" % n)
+    try:
+        mudou = elastico()
+    except Exception as e:  # a medida não falha por causa do teto elástico
+        mudou = "erro:" + type(e).__name__
+    print("MEDIDOR=ok usuarios=%d%s" % (n, " elastico=%s" % mudou if mudou else ""))
 
 
 def num(s):
@@ -271,10 +301,268 @@ def resumo(dias):
                          serie([(x[0], x[1]) for x in b], fim, 3600, 24), serie([(x[0], x[1]) for x in b], fim, 6 * 3600, 28)]))
 
 
+def faixa_ok(base, maximo):
+    return all(isinstance(v, int) and not isinstance(v, bool) for v in (base, maximo)) and FAIXA_MIN <= base <= maximo <= FAIXA_MAX
+
+
+def ler_json(caminho):
+    try:
+        d = json.loads(ler(caminho) or "{}")
+    except ValueError:
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def gravar_json(caminho, d):
+    os.makedirs(os.path.dirname(caminho), mode=0o755, exist_ok=True)
+    novo = caminho + ".novo"
+    with open(os.open(novo, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        json.dump(d, f, sort_keys=True)
+    os.replace(novo, caminho)
+
+
+def ler_conf():
+    """A marca de memória elástica: {"modo", "boxes": {nome: {"base", "max"}}} (MB). Sem arquivo: simulação, nenhuma box."""
+    d = ler_json(CONF)
+    boxes = {}
+    for nome, b in (d.get("boxes") if isinstance(d.get("boxes"), dict) else {}).items():
+        if isinstance(b, dict) and re.fullmatch(NOME, nome) and faixa_ok(b.get("base"), b.get("max")):
+            boxes[nome] = {"base": b["base"], "max": b["max"]}
+    return {"modo": d.get("modo") if d.get("modo") in MODOS else "simulacao", "boxes": boxes}
+
+
+def apertada(leitura, teto):
+    """Uma leitura (propria_mb, espera_mem) pede mais teto: memória própria a SOBE_PCT do aperto (90% do teto) ou espera por memória."""
+    propria, esp = leitura
+    return (esp is not None and esp >= ESPERA_PCT) or (propria is not None and propria >= teto * 0.9 * SOBE_PCT / 100)
+
+
+def decidir(boxes, maq):
+    """
+    As regras do teto elástico, puras. boxes: [{nome, base, max, teto, leituras: [(propria_mb, espera_mem)] dos últimos
+    30 min, da mais antiga para a mais nova}], só as marcadas. maq: {total, disponivel, propria, limite} em MB (propria e
+    limite são de todos os usuários juntos; limite None = sem reserva, vale o total).
+    Devolve [(nome, de, para, tipo, motivo)], tipo em sobe / desce / cede / negado. No máximo um degrau por box por vez.
+    - Máquina apertada: ninguém sobe, e quem está mais acima do base cede um degrau (o extra é sempre sobra da máquina).
+    - Sobe: as 2 últimas leituras apertadas, teto abaixo do máximo e a máquina com folga para o degrau.
+    - Desce: teto acima do base e o uso de 30 min (percentil 95) cabendo com folga no degrau de baixo.
+    """
+    out = []
+    total, disp = maq.get("total"), maq.get("disponivel")
+    if not total or disp is None:
+        return out
+    limite, usada = maq.get("limite") or total, maq.get("propria") or 0
+    if disp < total * MAQ_DISP_MIN_PCT / 100 or usada > limite * MAQ_USO_MAX_PCT / 100:
+        acima = sorted((b for b in boxes if b["teto"] > b["base"]), key=lambda b: (b["base"] - b["teto"], b["nome"]))
+        if acima:
+            b = acima[0]
+            out.append((b["nome"], b["teto"], max(b["base"], b["teto"] - DEGRAU), "cede", "a máquina está apertada: %d MB disponíveis de %d" % (disp, total)))
+        return out
+    prometido = 0
+    for b in sorted(boxes, key=lambda b: b["nome"]):
+        ult = b["leituras"][-2:]
+        if b["teto"] < b["max"] and len(ult) == 2 and all(apertada(l, b["teto"]) for l in ult):
+            novo = min(b["max"], b["teto"] + DEGRAU)
+            d = novo - b["teto"]
+            if usada + prometido + d <= limite * SOBE_USO_MAX_PCT / 100 and disp - prometido - d >= total * SOBE_DISP_MIN_PCT / 100:
+                prometido += d
+                esp, propria = ult[-1][1], ult[-1][0]
+                out.append((b["nome"], b["teto"], novo, "sobe", ("%d%% do último minuto esperando memória" % esp) if esp is not None and esp >= ESPERA_PCT else "memória própria em %d MB" % (propria or 0)))
+            else:
+                out.append((b["nome"], b["teto"], b["teto"], "negado", "a máquina não tem folga para mais %d MB" % d))
+            continue
+        if b["teto"] > b["base"] and len(b["leituras"]) >= DESCE_LEITURAS and not any(l[1] is not None and l[1] >= ESPERA_PCT for l in b["leituras"]):
+            abaixo = max(b["base"], b["teto"] - DEGRAU)
+            p95 = percentil([l[0] for l in b["leituras"] if l[0] is not None], 95)
+            if p95 is not None and p95 < abaixo * DESCE_PCT / 100:
+                out.append((b["nome"], b["teto"], abaixo, "desce", "o uso dos últimos 30 min (%d MB) cabe com folga em %d MB" % (p95, abaixo)))
+    return out
+
+
+def recentes(nomes, desde):
+    """Do CSV: as leituras desde "desde" das boxes pedidas ({nome: [(quando, propria, espera_mem, teto, uid)]}) e a última linha da máquina."""
+    hist, maq = {}, None
+    for dia in sorted({arquivo_do_dia(desde), arquivo_do_dia(AGORA)}):
+        for l in ler(dia).split("\n"):
+            c = l.split(",")
+            if len(c) < 12 or not c[0].isdigit() or not (desde <= int(c[0]) <= AGORA):
+                continue
+            if c[1] == "U" and len(c) >= 17 and c[2] in nomes and c[3].isdigit():
+                hist.setdefault(c[2], []).append((int(c[0]), num(c[4]), num(c[8]), num(c[7]), int(c[3])))
+            elif c[1] == "M":
+                maq = (int(c[0]), {"total": num(c[2]), "disponivel": num(c[3]), "propria": num(c[4]), "limite": num(c[5])})
+    for h in hist.values():
+        h.sort()
+    return hist, maq
+
+
+def aplicar(uid, teto):
+    """O mesmo comando do painel (aperto a 90% do teto), só a memória. True = o systemd aceitou."""
+    try:
+        r = subprocess.run([SYSTEMCTL, "set-property", "user-%d.slice" % uid, "MemoryHigh=%dM" % int(teto * 0.9), "MemoryMax=%dM" % teto],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+        return r.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def registrar(linhas):
+    """elastico.csv: quando,nome,de,para,tipo,modo,motivo (uma mudança, um pedido negado ou um erro por linha); guarda as últimas."""
+    arq = os.path.join(VAR, "elastico.csv")
+    antes = [l for l in ler(arq).split("\n") if l]
+    todas = antes + [",".join(str("" if c is None else c).replace(",", ";").replace("\n", " ") for c in l) for l in linhas]
+    if len(todas) > REGISTRO_MAX:
+        todas = todas[-REGISTRO_MAX // 2:]
+        with open(os.open(arq + ".novo", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+            f.write("\n".join(todas) + "\n")
+        os.replace(arq + ".novo", arq)
+    else:
+        with open(os.open(arq, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
+            f.write("\n".join(todas[len(antes):]) + "\n")
+
+
+def elastico():
+    """
+    Roda depois de cada medida. Só olha as boxes marcadas em CONF; as outras nunca têm o teto mexido por aqui.
+    Em simulação nada muda na máquina: o teto que cada box teria fica em elastico-estado.json e o que ele faria vai
+    para o registro. Ligado, aplica pelo systemd, e o teto de verdade é a referência (mudado à mão, segue dali).
+    """
+    conf = ler_conf()
+    if conf["modo"] == "desligado" or not conf["boxes"]:
+        return 0
+    arq_estado = os.path.join(VAR, "elastico-estado.json")
+    estado = ler_json(arq_estado)
+    so = lambda chave: {k: v for k, v in estado[chave].items() if k in conf["boxes"] and isinstance(v, int)} if isinstance(estado.get(chave), dict) else {}
+    virtual, negado, falhou = so("virtual"), so("negado"), so("erro")
+    hist, maq = recentes(set(conf["boxes"]), AGORA - JANELA)
+    if maq is None or maq[0] != AGORA:
+        return 0
+    ligado = conf["modo"] == "ligado"
+    boxes = []
+    for nome in sorted(conf["boxes"]):
+        c, h = conf["boxes"][nome], hist.get(nome)
+        if not h or h[-1][0] != AGORA:
+            continue  # sem fatia agora (a pessoa saiu e não tem serviço rodando): nada a medir nem a mudar
+        real = None if h[-1][3] is None else int(h[-1][3])
+        partida = real if ligado else virtual.get(nome, real)
+        teto = min(c["max"], max(c["base"], c["max"] if partida is None else partida))
+        boxes.append({"nome": nome, "uid": h[-1][4], "base": c["base"], "max": c["max"], "teto": teto, "real": real, "leituras": [(x[1], x[2]) for x in h]})
+    decisoes = {d[0]: d for d in decidir(boxes, maq[1])}
+    linhas = []
+    for b in boxes:
+        d = decisoes.get(b["nome"])
+        para, tipo, motivo = (d[2], d[3], d[4]) if d else (b["teto"], None, "")
+        if tipo == "negado":
+            if AGORA - negado.get(b["nome"], 0) >= NEGADO_CADA:
+                negado[b["nome"]] = AGORA
+                linhas.append((AGORA, b["nome"], b["teto"], b["teto"], "negado", conf["modo"], motivo))
+            para, tipo = b["teto"], None
+        if not ligado:
+            virtual[b["nome"]] = para
+            if tipo is not None:
+                linhas.append((AGORA, b["nome"], b["teto"], para, tipo, "simulacao", motivo))
+            continue
+        if para == b["real"]:
+            continue
+        if tipo is None:
+            tipo, motivo = "ajuste", "o teto estava fora da faixa da box (de %d a %d MB)" % (b["base"], b["max"])
+        if aplicar(b["uid"], para):
+            linhas.append((AGORA, b["nome"], b["real"], para, tipo, "ligado", motivo))
+        elif AGORA - falhou.get(b["nome"], 0) >= NEGADO_CADA:
+            falhou[b["nome"]] = AGORA
+            linhas.append((AGORA, b["nome"], b["real"], para, "erro", "ligado", "o systemd recusou o teto de %d MB (%s)" % (para, tipo)))
+    if linhas:
+        registrar(linhas)
+    novo = {"virtual": {} if ligado else virtual, "negado": negado, "erro": falhou}
+    if novo != estado:
+        gravar_json(arq_estado, novo)
+    return len(linhas)
+
+
+def elastico_estado():
+    """Para o painel: o modo e, por box marcada, a faixa, o teto simulado, os pedidos negados em 24 h e a última linha do registro."""
+    conf = ler_conf()
+    estado = ler_json(os.path.join(VAR, "elastico-estado.json"))
+    virtual = estado.get("virtual") if isinstance(estado.get("virtual"), dict) else {}
+    ultima, negados = {}, {}
+    for l in ler(os.path.join(VAR, "elastico.csv")).split("\n"):
+        c = l.split(",", 6)
+        if len(c) < 7 or not c[0].isdigit():
+            continue
+        if c[4] == "negado":
+            if int(c[0]) >= AGORA - 86400:
+                negados[c[1]] = negados.get(c[1], 0) + 1
+        else:
+            ultima[c[1]] = c
+    print("ELASTICO=ok v%d %s" % (VERSAO, conf["modo"]))
+    for nome in sorted(conf["boxes"]):
+        b, u = conf["boxes"][nome], ultima.get(nome)
+        v = virtual.get(nome) if conf["modo"] == "simulacao" else None
+        print("\t".join(["B", nome, str(b["base"]), str(b["max"]), "" if not isinstance(v, int) else str(v), str(negados.get(nome, 0))] + (["", "", "", "", "", ""] if u is None else [u[0], u[2], u[3], u[4], u[5], u[6]])))
+
+
+def com_trava_da_conf(f):
+    os.makedirs(VAR, mode=0o700, exist_ok=True)
+    with open(os.path.join(VAR, "trava-conf"), "w") as t:
+        fcntl.flock(t, fcntl.LOCK_EX)
+        d = ler_json(CONF)
+        if not isinstance(d.get("boxes"), dict):
+            d["boxes"] = {}
+        if d.get("modo") not in MODOS:
+            d["modo"] = "simulacao"
+        erro = f(d)
+        if erro:
+            print("ERRO=" + erro)
+            return
+        gravar_json(CONF, d)
+        print("ELASTICO=ok")
+
+
+def marcar(args):
+    """--marcar nome base max: a box passa a ser elástica nessa faixa (MB). Não muda o teto de agora: a regra segue dele."""
+    def f(d):
+        if len(args) != 3 or not re.fullmatch(NOME, args[0]) or not args[1].isdigit() or not args[2].isdigit():
+            return "uso: --marcar nome base max"
+        if args[0] not in [n for n, _ in logins()]:
+            return "não existe o usuário " + args[0]
+        if not faixa_ok(int(args[1]), int(args[2])):
+            return "a faixa vai de %d a %d MB, com o base até o máximo" % (FAIXA_MIN, FAIXA_MAX)
+        d["boxes"][args[0]] = {"base": int(args[1]), "max": int(args[2])}
+    com_trava_da_conf(f)
+
+
+def desmarcar(args):
+    """--desmarcar nome: a box volta a ter teto fixo, no valor em que está (quem quiser outro muda no painel)."""
+    def f(d):
+        if len(args) != 1 or not re.fullmatch(NOME, args[0]):
+            return "uso: --desmarcar nome"
+        d["boxes"].pop(args[0], None)
+    com_trava_da_conf(f)
+
+
+def mudar_modo(args):
+    def f(d):
+        if len(args) != 1 or args[0] not in MODOS:
+            return "o modo é desligado, simulacao ou ligado"
+        d["modo"] = args[0]
+    com_trava_da_conf(f)
+
+
 if __name__ == "__main__":
-    if "--resumo" in sys.argv[1:]:
-        i = sys.argv.index("--resumo")
-        resumo(int(sys.argv[i + 1]) if len(sys.argv) > i + 1 and sys.argv[i + 1].isdigit() and 1 <= int(sys.argv[i + 1]) <= 30 else 7)
+    a = sys.argv[1:]
+    if "--resumo" in a:
+        i = a.index("--resumo")
+        resumo(int(a[i + 1]) if len(a) > i + 1 and a[i + 1].isdigit() and 1 <= int(a[i + 1]) <= 30 else 7)
+    elif a[:1] == ["--elastico"]:
+        elastico_estado()
+    elif a[:1] == ["--marcar"]:
+        marcar(a[1:])
+    elif a[:1] == ["--desmarcar"]:
+        desmarcar(a[1:])
+    elif a[:1] == ["--modo"]:
+        mudar_modo(a[1:])
+    elif a:
+        print("ERRO=argumento desconhecido")
     else:
         gravar()
 `;
@@ -347,7 +635,61 @@ export function medidorResumoSh(dias: number = RESUMO_DIAS): string {
   if (!Number.isInteger(dias) || dias < 1 || dias > 30) throw new Error("o resumo cobre de 1 a 30 dias");
   return `${SO_ROOT}
 [ -f ${MEDIDOR_DIR}/medidor.py ] || { echo "RESUMO=sem-medidor"; exit 0; }
-python3 ${MEDIDOR_DIR}/medidor.py --resumo ${dias} 2>/dev/null || echo "ERRO=o medidor não conseguiu resumir"`;
+python3 ${MEDIDOR_DIR}/medidor.py --resumo ${dias} 2>/dev/null || echo "ERRO=o medidor não conseguiu resumir"
+${VERSAO_SH}; [ "\${V:-0}" -ge 2 ] && python3 ${MEDIDOR_DIR}/medidor.py --elastico 2>/dev/null; true`;
+}
+
+/** A versão do programa instalado, em $V (vazio = não tem). */
+const VERSAO_SH = `V=$(sed -n 's/^VERSAO = \\([0-9][0-9]*\\)$/\\1/p' ${MEDIDOR_DIR}/medidor.py 2>/dev/null | head -1)`;
+/** Os comandos da memória elástica só existem no medidor a partir da versão 2 (o antigo ignoraria o argumento e mediria). */
+const SO_COM_ELASTICA = `${SO_ROOT}
+${VERSAO_SH}; [ "\${V:-0}" -ge 2 ] || { echo "ERRO=o medidor desta máquina ainda não tem a memória elástica: atualize em Preparar máquina"; exit 0; }`;
+const NOME_DE_BOX = /^[a-z_][a-z0-9_-]{0,31}$/;
+const nomeDeBox = (nome: string): string => { if (!NOME_DE_BOX.test(nome)) throw new Error("nome de usuário inválido"); return nome; };
+
+/**
+ * Marca uma box como elástica na faixa dada (MB): o teto de memória dela passa a acompanhar o uso entre o base e o
+ * máximo. Não muda o teto de agora (a regra parte dele). Saída `ELASTICO=ok` ou `ERRO=`.
+ */
+export function elasticaMarcarSh(nome: string, baseMb: number, maxMb: number): string {
+  const f = ELASTICA_FAIXA;
+  if (!Number.isInteger(baseMb) || !Number.isInteger(maxMb) || baseMb < f.minMb || maxMb > f.maxMb || baseMb > maxMb) throw new Error(`memória elástica: base e máximo em MB inteiros, de ${f.minMb} a ${f.maxMb}, com o base até o máximo`);
+  return `${SO_COM_ELASTICA}
+python3 ${MEDIDOR_DIR}/medidor.py --marcar '${nomeDeBox(nome)}' ${baseMb} ${maxMb} 2>/dev/null || echo "ERRO=o medidor não conseguiu gravar a marca"`;
+}
+
+/** Tira a marca: a box volta a ter teto fixo, no valor em que está agora. */
+export function elasticaDesmarcarSh(nome: string): string {
+  return `${SO_COM_ELASTICA}
+python3 ${MEDIDOR_DIR}/medidor.py --desmarcar '${nomeDeBox(nome)}' 2>/dev/null || echo "ERRO=o medidor não conseguiu tirar a marca"`;
+}
+
+/** Troca o modo da máquina: simulação (só registra), ligado (aplica) ou desligado. */
+export function elasticaModoSh(modo: ElasticaModo): string {
+  if (!ELASTICA_MODOS.includes(modo)) throw new Error("memória elástica: o modo é desligado, simulacao ou ligado");
+  return `${SO_COM_ELASTICA}
+python3 ${MEDIDOR_DIR}/medidor.py --modo ${modo} 2>/dev/null || echo "ERRO=o medidor não conseguiu trocar o modo"`;
+}
+
+/** A saída do `--elastico`: o modo e as boxes marcadas. null = o medidor desta máquina ainda não tem a memória elástica. */
+export function lerElastica(out: string): ElasticaVisao | null {
+  const c = /^ELASTICO=ok v\d+ (desligado|simulacao|ligado)$/m.exec(out);
+  if (c === null) return null;
+  const boxes: ElasticaDaBox[] = [];
+  const TIPOS = ["sobe", "desce", "cede", "ajuste", "erro"] as const;
+  for (const l of out.split("\n")) {
+    const p = l.split("\t");
+    // Os campos vazios do fim (box sem nenhuma mudança ainda) podem chegar cortados: o que falta vale como vazio.
+    if (p[0] !== "B" || p.length < 4 || !NOME_DE_BOX.test(p[1] ?? "")) continue;
+    const base = n(p[2]), max = n(p[3]);
+    if (base === null || max === null) continue;
+    const quando = n(p[6]), para = n(p[8]), tipo = TIPOS.find((t) => t === p[9]), modo = ELASTICA_MODOS.find((m) => m === p[10]);
+    boxes.push({
+      nome: p[1]!, baseMb: base, maxMb: max, simuladoMb: n(p[4]), negados24h: n(p[5]) ?? 0,
+      ultima: quando === null || para === null || tipo === undefined || modo === undefined ? null : { quando: quando * 1000, deMb: n(p[7]), paraMb: para, tipo, modo, motivo: p.slice(11).join(" ").trim() },
+    });
+  }
+  return { modo: c[1] as ElasticaModo, boxes };
 }
 
 const n = (v: string | undefined): number | null => (v !== undefined && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : null);

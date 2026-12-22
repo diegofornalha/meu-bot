@@ -7,7 +7,7 @@ const { COTA_ESTADO_SH, HERMES_ESTADO_SH, OPENCLAW_ESTADO_SH, openclawGlobalSh }
 const todos = [...PACOTES_BASE, ...PACOTES_TELA, "chromium"];
 const pacotes = (faltam = []) => todos.map((p) => `${p}=${faltam.includes(p) ? 0 : 1}`).join(" ");
 const saida = (o = {}) => [
-  "ROOT", `RAM=${o.ram ?? 32000000}`, `SWAP=${o.swap ?? 8388604}`, `COTA=${o.cota ?? 1}`, `LLMNR=${o.llmnr ?? "off"}`, ...(o.sshsenha === null ? [] : [`SSHSENHA=${o.sshsenha ?? "no"}`]), `VIGIA=${o.vigia ?? "1 1"}`, `MEDIDOR=${o.medidor ?? "1 1"}`, `RESERVA=${o.reserva ?? 1}`, `SEMISO=${o.semiso ?? ""}`,
+  "ROOT", `RAM=${o.ram ?? 32000000}`, `SWAP=${o.swap ?? 8388604}`, `COTA=${o.cota ?? 1}`, `LLMNR=${o.llmnr ?? "off"}`, ...(o.sshsenha === null ? [] : [`SSHSENHA=${o.sshsenha ?? "no"}`]), `VIGIA=${o.vigia ?? "1 1"}`, `MEDIDOR=${o.medidor ?? "2 1"}`, `RESERVA=${o.reserva ?? 1}`, `SEMISO=${o.semiso ?? ""}`,
   `PACOTES=${o.pacotes ?? pacotes()}`, `GH=${o.gh ?? "2.103.3"}`, `HERMES=${o.hermes ?? "global"}`, `TRANSCRITOR=${o.transcritor ?? 1}`, `OPENCLAW=${o.openclaw ?? "global"}`, `OCLEVE=${o.ocleve ?? "2 2"}`, `CONTEXTO=${o.contexto ?? "2 2"}`, `CG=${o.cg ?? "1 1 1"}`, `OG=${o.og ?? "1 1 1"}`, `VG=${o.vg ?? "1 1"}`, `LP=${o.lp ?? "1 1 1 1 agentesgrok.com"}`, `OS=${o.os ?? "debian"}`,
 ].join("\n") + "\n";
 

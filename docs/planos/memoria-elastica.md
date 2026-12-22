@@ -1,7 +1,7 @@
 # Memória adaptativa por usuário e o gargalo da máquina
 
 Plano em andamento (21 dez 2026). Este arquivo é o registro do desenho e das decisões; o que entrar no código aponta
-para cá. A fase 1 (medir) está feita; as outras seguem na ordem.
+para cá. As fases 1 (medir), 2 (freio de conversas) e 3 (teto elástico, em simulação) estão feitas; a 4 é só desenho.
 
 ## De onde veio
 
@@ -69,24 +69,42 @@ Quando a box não tem folga, a conversa nova espera na fila com aviso, em vez de
   andamento nunca é interrompida.
 - `/health` informa quantas esperam; o histórico e o bloco Gargalo mostram essa fila.
 
-## Fase 3: teto elástico, só nas boxes marcadas pelo super admin
+## Fase 3: teto elástico, só nas boxes marcadas pelo super admin (feita, entra em simulação)
 
-O medidor ganha o modo de agir, apenas sobre as boxes marcadas. Regras numa função pura, testada:
+O medidor (versão 2) ganhou o modo de agir, apenas sobre as boxes marcadas. As regras são a função pura `decidir` do
+programa (`MEDIDOR_PY`, em `src/main/admin/medidor-core.ts`), testada em `scripts/tests/medidor-core.test.mjs`:
 
-- **Faixa:** base (padrão 3072 MB) e máximo (padrão 10240 MB), em degraus de 1024 MB.
-- **O extra é sempre sobra da máquina:** a subida só acontece se ainda couber o uso real de todas as boxes de teto fixo,
-  com margem.
-- **Sobe um degrau** com a box apertada em 2 leituras seguidas, o teto abaixo do máximo e folga na máquina (memória
-  própria de todos mais o degrau até 85% do limite conjunto, e 15% de memória disponível).
-- **Desce um degrau** com o teto acima do base e o uso dos últimos 30 min cabendo com folga no degrau de baixo (p95
-  abaixo de 60% dele). Nunca abaixo do base.
+- **Faixa:** base (padrão 3072 MB) e máximo (padrão 10240 MB), em degraus de 1024 MB. Um degrau por box por minuto.
+- **O extra é sempre sobra da máquina:** a subida só acontece se a memória própria de todos os usuários mais o degrau
+  ficar até 85% do limite conjunto e ainda sobrarem 15% de memória disponível. Assim o uso real das boxes de teto fixo
+  cabe com margem.
+- **Sobe um degrau** com a box apertada em 2 leituras seguidas (memória própria a 70% do aperto, ou 10% do último
+  minuto esperando memória), o teto abaixo do máximo e folga na máquina. Sem folga, o pedido é **negado** e fica no
+  registro (no máximo um a cada 10 min por box).
+- **Desce um degrau** com o teto acima do base e o uso dos últimos 30 min (percentil 95, com pelo menos 20 leituras e
+  nenhuma espera por memória) abaixo da metade do degrau de baixo. Nunca abaixo do base.
 - **Máquina apertada** (memória disponível abaixo de 10% ou usuários acima de 90% do limite conjunto): nenhuma elástica
-  sobe; as que estão acima do base descem um degrau por minuto, começando por quem mais passou. As de teto fixo não são
-  tocadas.
-- Aplica com o mesmo comando do painel (`recursosSh`). Cada mudança vai para a auditoria e aparece na linha do usuário.
-- Entra em modo de simulação: por alguns dias só registra o que faria; liga de verdade por um interruptor no painel.
-- Aviso ao admin quando a subida é negada por falta de folga da máquina mais de 3 vezes num dia: a máquina ficou
-  pequena.
+  sobe, e a que está mais acima do base cede um degrau por minuto, até a folga voltar ou todas chegarem ao base. As de
+  teto fixo não são tocadas.
+- **Aplica** com o mesmo comando do painel, só a memória (`systemctl set-property user-<uid>.slice MemoryHigh=<90%>
+  MemoryMax=<teto>`). O teto de verdade é a referência: mudado à mão no painel, a regra segue dele; fora da faixa,
+  volta para dentro dela (registro `ajuste`).
+- **Três modos por máquina:** simulação (o padrão: nada muda, o teto que a box teria fica em `elastico-estado.json` e o
+  que ele faria em `elastico.csv`), ligado e desligado. Desligar ou tirar a marca deixa a box com o teto em que está.
+- **Só o super admin** marca, desmarca e troca o modo (canais `admin:elastica-marcar` e `admin:elastica-modo`,
+  recusados no processo principal para os outros, antes de qualquer comando na máquina). Essas ações vão para a
+  auditoria do app (`usuarios.elastica`, `maquina.elastica-modo`). As mudanças que o serviço faz sozinho ficam no
+  registro dele na máquina (`/var/lib/meu-bot-medidor/elastico.csv`: quando, box, de, para, tipo, modo, motivo) e a
+  última aparece na linha do usuário, com o motivo.
+- **Máquina pequena:** mais de 3 pedidos negados em 24 h viram aviso na linha da box.
+
+O que mudou em relação ao desenho inicial, e por quê:
+
+- O gatilho de subida era 85% do aperto e ficou em **70%**. O freio de conversas (fase 2) segura a conversa nova a 80%
+  do aperto; com o gatilho acima disso, o freio seguraria as conversas antes de o teto subir, e a box elástica nunca
+  cresceria. A descida passou de 60% para **50%** do degrau de baixo, para não voltar a subir logo depois de descer.
+- As mudanças automáticas não vão para a auditoria do app (o serviço roda na máquina, sem o app aberto): ficam no
+  registro da máquina e na tela. O aviso de máquina pequena é na tela, não por WhatsApp.
 
 Só memória nesta fase; processador continua manual, mas medido.
 
