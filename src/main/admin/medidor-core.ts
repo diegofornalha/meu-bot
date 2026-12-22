@@ -4,7 +4,9 @@
  * usuários é preciso o que aconteceu entre uma leitura e outra (o pico de ontem à noite, quantas conversas rodavam).
  * Um timer do systemd roda o programa a cada minuto e ele acrescenta uma linha por usuário e uma da máquina num CSV por
  * dia em /var/lib/meu-bot-medidor (só do root, 30 dias). Com `--resumo` o mesmo programa devolve o agregado dos
- * últimos dias, já pronto para a tela: o painel nunca baixa o CSV. Nesta versão ele só mede: não muda teto de ninguém.
+ * últimos dias, já pronto para a tela: o painel nunca baixa o CSV.
+ * Desde a versão 2 ele também cuida do teto elástico: só nas boxes que o super admin marcou, e só com o modo "ligado".
+ * O padrão é simulação (registra o que faria e não mexe em nada); box sem a marca nunca tem o teto mudado por ele.
  * O programa é Python (a máquina já o tem) e vai embutido aqui, no molde do acessos-vigia-core.ts. O desenho inteiro
  * (freio de conversas, teto elástico só do super admin) está em docs/planos/memoria-elastica.md. Puro: texto e leitura.
  */
