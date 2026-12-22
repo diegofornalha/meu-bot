@@ -30,6 +30,7 @@ import { sshMuxArgs } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { caps } from "../app/variant";
 import { ganchoAoFechar, ganchoAoNavegar, ganchosDaSessao } from "./nav-ganchos";
+import { aoEntrada as pessoaAoEntrada, aoFechar as pessoaAoFechar, aoNavegar as pessoaAoNavegar } from "./nav-pessoa";
 
 const PART_PREFIX = "persist:navegador-";
 const sanit = (host: string): string => host.replace(/[^A-Za-z0-9_-]/g, "_");
@@ -532,8 +533,11 @@ function onWindowCreated(_e: Electron.Event, win: BrowserWindow): void {
     googleLoginUa(wc);
     retornoParaMaquina(wc, host);
     wc.on("did-finish-load", () => { void rodarAoChegar(wc, host); });
-    wc.on("did-navigate", () => { ganchoAoNavegar(host, wc.id); });
-    wc.on("destroyed", () => { views.delete(wc.id); consoleLog.delete(wc.id); esquecerAba(wc.id); ganchoAoFechar(host, wc.id); });
+    wc.on("did-navigate", (_e, url) => { ganchoAoNavegar(host, wc.id); pessoaAoNavegar(host, wc.id, url, false); });
+    wc.on("did-navigate-in-page", (_e, url, quadroPrincipal) => { if (quadroPrincipal) pessoaAoNavegar(host, wc.id, url, true); });
+    // A ajuda da pessoa numa aba que uma conversa está usando (nav-pessoa.ts): o agente fica sabendo o que ela fez.
+    wc.on("input-event", (_e, input) => { pessoaAoEntrada(host, wc, input); });
+    wc.on("destroyed", () => { views.delete(wc.id); consoleLog.delete(wc.id); esquecerAba(wc.id); ganchoAoFechar(host, wc.id); pessoaAoFechar(wc.id); });
     wc.on("console-message", (ev) => {
       if (ev.level !== "warning" && ev.level !== "error") return;
       const list = consoleLog.get(wc.id) ?? [];

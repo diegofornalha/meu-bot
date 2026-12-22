@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MARCAR_SCRIPT, READ_SCRIPT, alvoDeClique, clicarScript, cliqueDireitoScript, alvoDeDigitacao, codigoDaTecla, comErro, digitarValorScript, readScript, valorOuErro } from "../../dist/main/navegador/nav-scripts.js";
+import { DESCREVER_FOCO_SCRIPT, MARCAR_SCRIPT, READ_SCRIPT, alvoDeClique, clicarScript, cliqueDireitoScript, alvoDeDigitacao, codigoDaTecla, comErro, descreverPontoScript, digitarValorScript, readScript, valorOuErro } from "../../dist/main/navegador/nav-scripts.js";
 
 test("leitura: a do Navegador lê a página inteira; a da interface do app pula webviews e terminais", () => {
   assert.equal(READ_SCRIPT, readScript());
@@ -111,4 +111,19 @@ test("clique por texto: item da paleta (role=option) também é clicável", () =
   const e = new Function("document", `return ${alvoDeClique({ texto: "Tour do meu-bot (rever onboarding)" })}`)({ querySelectorAll: (s) => { seletor = s; return [item]; } });
   assert.equal(e, item);
   assert.match(seletor, /\[role=option\]/, "a busca inclui os itens de lista que agem no clique");
+});
+
+test("ajuda da pessoa: descrever o clicado e o campo em foco sem ler conteúdo digitado", () => {
+  const ponto = descreverPontoScript(300.5, 140);
+  // Expressões JavaScript válidas, com o ponto como número (nada de texto do evento dentro do script).
+  for (const s of [ponto, DESCREVER_FOCO_SCRIPT]) assert.doesNotThrow(() => new Function(`return ${s}`));
+  assert.ok(ponto.includes("document.elementFromPoint(300.5, 140)"));
+  assert.ok(descreverPontoScript(Number.NaN, undefined).includes("elementFromPoint(0, 0)"));
+  assert.ok(DESCREVER_FOCO_SCRIPT.includes("document.activeElement"));
+  // Campo de senha volta só como { senha: true }, e o valor de um campo nunca é o nome dele: `value` só para botão (input).
+  assert.ok(ponto.includes('type === "password") return { senha: true }'));
+  assert.ok(ponto.includes('kind === "campo" || kind === "seleção" ? e.getAttribute("name")'));
+  // O número é o da última leitura do agente, e o seletor só vale se achar exatamente esse elemento.
+  assert.ok(ponto.includes("(window.__meuBotEls || []).indexOf(e) + 1"));
+  assert.ok(ponto.includes("l.length === 1 && l[0] === e"));
 });

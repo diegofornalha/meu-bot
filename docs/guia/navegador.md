@@ -198,6 +198,44 @@ Regras em `src/main/nav-donos-core.ts` (testadas), aplicadas em `nav-api.ts`:
 copia a referência: máquina, aba, url e dono, com chave e sessão. A máquina com o servidor v1 é atualizada sozinha
 (`navegadorInstalled` e `mcpfile` conferem o marcador `NAV_MCP_VERSAO`, hoje `meu-bot-navegador v6`; o arquivo traz também o `v5`, para o app anterior não o trocar de volta).
 
+## O agente fica sabendo o que a pessoa fez na aba dele (22 dez 2026)
+
+- **O que acontecia:** a pessoa ajudava o agente clicando na aba que ele estava usando (adiantava um passo do
+  agendamento no YouTube Studio) e ele não ficava sabendo. Nada registrava o que ela fazia dentro da página: o agente
+  só via o resultado na leitura seguinte, sem saber que tinha sido ela, e refazia o passo, estranhava a tela ou
+  deixava de anotar o que ela adiantou. O jeito era avisar no chat à mão.
+- **Agora:** a ação seguinte do agente no Navegador traz um aviso do app: "A pessoa mexeu na sua aba… não refaça estes
+  passos", com uma linha por ato: `clicou em [botão] "Programar" (n 14 da sua última leitura; seletor: #agendar)`,
+  `digitou em [campo] "Título" (o texto não é registrado)`, `→ a página foi para …`. O nome é o mesmo que a leitura
+  dá ao elemento, e o seletor acha só ele: o agente pode repetir o caminho que funcionou e levá-lo para a skill da
+  tarefa. No `ler` o aviso abre o texto (o `navegador-mcp.mjs` v6 das máquinas mostra sem ser trocado); nas outras
+  respostas vai no campo `pessoa`.
+- **Clicar às cegas não acontece:** `clicar`, `digitar` e `tecla` agem sobre o que o agente leu antes. Com ato da
+  pessoa pendente, a ação não é feita (409, "Não fiz esta ação: a pessoa mexeu na aba…") e ele lê de novo; a recusa já
+  entrega o aviso, então repetir funciona. Evita o "Programar" clicado duas vezes e o número que passou a apontar para
+  outra coisa. Página que só mudou sozinha não recusa nada: fica para a leitura seguinte, com um aviso neutro.
+- **Regras** (`nav-pessoa-core.ts`, testado):
+  - só abas com dono, isto é, as que mostram o selo de uma conversa (`nav-donos-core.ts`), e só para a conversa que era
+    a dona quando o ato aconteceu; nas abas da pessoa nada é registrado. Vale enquanto o selo está na aba, mesmo com a
+    posse de 10 min vencida (ela só sai do mapa, e o selo da tela, na ação seguinte de alguma conversa): o agente que
+    parou para a pessoa conferir e volta 15 min depois é justamente quem mais precisa do aviso;
+  - nomes, nunca conteúdo: o texto digitado não é guardado, e campo de senha sai como "um campo de senha", sem nome nem seletor;
+  - o que o agente faz não entra: o clique dele é por script e não gera entrada; as teclas dele geram, por isso a
+    janela da ação dele (e 300 ms depois) é ignorada inteira. Um clique da pessoa nesse exato instante se perde;
+  - mudança de página: se a pessoa clicou até 5 s antes, é efeito do clique ("→ a página foi para"); até 5 s depois de
+    uma ação do agente, é dele; fora disso o aviso é neutro ("sem clique dela registrado": barra de endereço, voltar
+    ou o próprio site), e se só houve isso o cabeçalho não diz que ela ajudou. Nunca se atribui à pessoa o que não se viu;
+  - até 20 atos por aba, 30 min de validade; `print` não consome o aviso (só devolve imagem), `abas` também não.
+- **Como:** `webContents.on("input-event")` de cada aba (`browser.ts`), que é a entrada de verdade chegando à página.
+  Os webviews continuam sem preload: a página não fala com o app; o nome do elemento sai de um script de leitura
+  (`descreverPontoScript`, `nav-scripts.ts`). O ponto do evento vem na medida da janela e é dividido pelo zoom da aba.
+- **Na tela:** a faixa de depuração mostra `/pessoa: você clicou em … na aba 6: o agente fica sabendo na próxima ação
+  dele`, e a ação que entregou ganha "· avisou N atos na aba". A dica do selo da aba avisa que o que se faz nela é contado à conversa.
+- **Prova:** `npx electron scripts/prova-ajuda-da-pessoa.cjs` (depois do `npm run build`): um Electron escondido, o
+  nav-api e o nav-pessoa compilados, um webview de verdade e a "pessoa" pelo CDP; 29 conferências, sem tocar no mouse.
+- **Fica de fora:** agente parado não é acordado (o aviso chega na próxima ação dele); o WhatsApp e o Hermes recebem o
+  campo `pessoa` nas respostas em JSON, sem texto próprio.
+
 ## Fechar a aba do agente recarrega a aba da pessoa no mesmo site (31 out)
 
 - **O que acontecia:** a pessoa pedia ao agente para tirar uma frase do site dela (dalefit.cloud). O agente editava,

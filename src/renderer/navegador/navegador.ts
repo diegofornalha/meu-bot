@@ -509,7 +509,7 @@ export function paintNav(): void {
       const v = d === undefined ? (t.rotulo !== undefined ? { icone: "🎓", nome: t.rotulo, curto: "", sessao: null } : null) : navDonoView(d);
       const ref = `navegador · ${hostLabel(ctx.windowHost)} · aba ${wcId} · ${t.url}${d === undefined ? (t.rotulo !== undefined ? ` · aberta pelo ${t.rotulo}` : " · da pessoa") : ` · dono: ${origemNome(d.origem)} ${v!.nome} · ${d.id}${v!.sessao !== null ? ` · sessão ${v!.sessao}` : ""}`}`;
       const chip = el("button", `nav-tab-id${d !== undefined ? ` dono ${d.origem}` : t.rotulo !== undefined ? " dono tutorial" : ""}`, v === null ? `aba ${wcId}` : `${v.icone} ${v.curto || v.nome}`); chip.type = "button";
-      chip.title = `${v === null ? `Aba ${wcId} (da pessoa)` : d === undefined ? `Aba ${wcId} · aberta pelo ${t.rotulo}` : `Aba ${wcId} · em uso por ${v.nome}${v.curto !== "" ? ` · ID ${v.curto}` : ""}`}\n\nClique para copiar o ID`;
+      chip.title = `${v === null ? `Aba ${wcId} (da pessoa)` : d === undefined ? `Aba ${wcId} · aberta pelo ${t.rotulo}` : `Aba ${wcId} · em uso por ${v.nome}${v.curto !== "" ? ` · ID ${v.curto}` : ""}\n\nO que você fizer nesta aba é contado a essa conversa: o nome do que clicou e do campo em que digitou, nunca o texto.`}\n\nClique para copiar o ID`;
       chip.addEventListener("click", (ev) => { ev.stopPropagation(); ctx.copyReference(ref); });
       tabEl.append(chip);
     }
