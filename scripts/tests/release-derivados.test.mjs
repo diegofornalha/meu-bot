@@ -146,3 +146,31 @@ test("derivado que sai para Windows sem o .ico ao lado do .icns: recusado antes 
   assert.match(recusaIcoDoWindows(est, () => false), /falta \/tmp\/d\/assets\/icon-estavel\.ico para o instalador Windows de meu-bot-compartilhado/);
   assert.equal(recusaIcoDoWindows({ ...est, windows: false }, () => false), null, "sem Windows, o .ico não é pedido");
 });
+
+test("derivados estáveis: o agente publica o que falta na estável mais nova do core, onde quer que o worktree esteja", async () => {
+  const { decideDerivadosEstavel, derivadosQueFaltam } = await import("../release-core.mjs");
+  // A saída de verdade da conferência de 22 dez 2026, com a 1.15.0 do core promovida à mão e o main já na 1.16.0.
+  const conferencia = [
+    "", "▶ diegofornalha/meu-bot-diego-app", '  meu-bot-diego-staging não tem app estável (sem o bloco "estavel" na ficha): pulado',
+    "", "▶ diegofornalha/meu-bot-video-app", "  publicaria meu-bot-video 1.15.0 em diegofornalha/meu-bot-video-app (ficha do commit 3bbb6a85ccc2, core 5952e2c6)",
+    "", "▶ diegofornalha/meu-bot-compartilhado-app", "  publicaria meu-bot-compartilhado 1.15.0 em diegofornalha/meu-bot-compartilhado-app (ficha do commit 5e60e60f29d0, core 5952e2c6)",
+    "", "✓ 3 derivado(s) conferido(s); nada foi publicado", "",
+  ].join("\n");
+  assert.deepEqual(derivadosQueFaltam(conferencia), ["meu-bot-video 1.15.0 em diegofornalha/meu-bot-video-app", "meu-bot-compartilhado 1.15.0 em diegofornalha/meu-bot-compartilhado-app"]);
+  const emDia = "  meu-bot-video 1.15.0 já está em diegofornalha/meu-bot-video-app: em dia\n✓ 3 derivado(s) conferido(s); nada foi publicado\n";
+  for (const nada of [emDia, "", null, undefined, "  falta publicar meu-bot-video 1.15.0 em x/y"]) assert.deepEqual(derivadosQueFaltam(nada), [], String(nada));
+
+  const agora = Date.parse("2026-12-22T15:00:00Z"), esperaMs = 60 * 60 * 1000;
+  const d = (o) => decideDerivadosEstavel({ versao: "1.15.0", conferiu: true, faltam: 0, agora, esperaMs, ...o }).acao;
+  assert.equal(d({ versao: null }), "nada", "core sem estável nenhuma");
+  assert.equal(d({}), "nada", "todos os derivados já têm a estável");
+  assert.equal(d({ faltam: 2 }), "publicar", "falta em dois: empacota no commit da tag");
+  assert.equal(d({ faltam: 1, conferiu: false }), "publicar", "um derivado recusado na conferência não segura o que dá para publicar");
+  assert.equal(d({ conferiu: false }), "falhou", "a conferência não passou e nada há a publicar: só avisa");
+  // Depois de uma falha na mesma versão, espera 1 h; estável nova ou a hora passada tentam de novo.
+  assert.equal(d({ faltam: 2, falhouNa: "1.15.0", falhouEm: agora - 10 * 60_000 }), "esperar");
+  assert.match(decideDerivadosEstavel({ versao: "1.15.0", conferiu: true, faltam: 2, falhouNa: "1.15.0", falhouEm: agora - 10 * 60_000, agora, esperaMs }).motivo, /em 50 min/);
+  assert.equal(d({ faltam: 2, falhouNa: "1.15.0", falhouEm: agora - esperaMs }), "publicar");
+  assert.equal(d({ faltam: 2, falhouNa: "1.14.0", falhouEm: agora - 60_000 }), "publicar", "a falha era de outra versão");
+  assert.equal(d({ faltam: 2, falhouNa: "1.15.0", falhouEm: null }), "publicar", "estado antigo, sem a hora da falha");
+});

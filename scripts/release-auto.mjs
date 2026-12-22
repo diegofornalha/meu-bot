@@ -6,6 +6,8 @@
 //   promover    → staging no ar há 24 h e confirmado no meu-bot-staging deste Mac (release-saude.mjs): npm run release
 //   subir-base  → depois da estável: PR "Versão: base sobe" (package.json + CHANGELOG datado), mergeado sozinho
 //   aguardar    → nada; se o staging ainda não foi confirmado, abre o meu-bot-staging escondido para ele se atualizar
+//                 e confere os derivados: o app de teste na staging do HEAD e o estável na estável mais nova do core
+//                 (este vai ao commit da tag vX.Y.Z só quando falta, e volta: a estável promovida à mão também chega)
 // Antes disso, toda rodada cuida do site (Worker conta-api), na ordem main → staging → produção:
 //   staging do site  → acompanha a main: conta-api/ mudou entre o commit que está no staging (o /health dele) e o
 //                      origin/main → scripts/site-publicar.mjs --so-staging (desfaz se a conferência falhar)
@@ -29,7 +31,7 @@ import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commitNoAr, dataPorExtenso, decideRodada, decideSite, decideSiteStaging, dirDoEstado, estavelMaisNova, fecharChangelog, plistDoAgente, QUIETUDE_MS, quietudeMinDoAmbiente, proximaBase, SITE_NO_AR, stagingMaisNovo, travaOrfa, versaoDasTags, versaoEstavelDasTags, decideAvisoDerivado, motivoDaFalhaDerivados } from "./release-core.mjs";
+import { commitNoAr, dataPorExtenso, decideRodada, decideSite, decideSiteStaging, dirDoEstado, estavelMaisNova, fecharChangelog, plistDoAgente, QUIETUDE_MS, quietudeMinDoAmbiente, proximaBase, SITE_NO_AR, stagingMaisNovo, travaOrfa, versaoDasTags, decideAvisoDerivado, decideDerivadosEstavel, derivadosQueFaltam, motivoDaFalhaDerivados } from "./release-core.mjs";
 import { bundleDoStaging, saudeDesteMac } from "./release-saude.mjs";
 import { arquivosDeFragmento, lerFragmentos } from "./changelog-fragmentos.mjs";
 
@@ -163,33 +165,58 @@ function publicarDerivados() {
 function promover(sha, base) {
   if (!prepararWorktree(sha)) return "não preparei o worktree da release";
   if (!rodar("npm", ["run", "release"], WT)) return "npm run release falhou (veja o log)";
-  publicarDerivadosEstavel();
+  publicarDerivadosEstavel(sha);
   return null;
 }
 
 /**
- * O app ESTÁVEL dos derivados que têm um (bloco "estavel" na ficha), na versão que o core acabou de promover: sai junto
- * com a estável do core, do mesmo commit (decisão do dono em 6 dez 2026: um produto de módulos tem teste e estável como
- * o meu-bot). Passo à parte, como o dos de teste: a estável do core já está publicada, e a falha de um derivado só
- * avisa. Só roda com o worktree no commit da tag vX.Y.Z: enquanto o main não anda (o PR da base), cada rodada tenta de
- * novo; depois disso o aviso traz o comando para publicar à mão daquele commit.
+ * O app ESTÁVEL dos derivados que têm um (bloco "estavel" na ficha), na estável mais nova do core: sai junto com ela,
+ * do mesmo commit (decisão do dono em 6 dez 2026: um produto de módulos tem teste e estável como o meu-bot). Passo à
+ * parte, como o dos de teste: a estável do core já está publicada, e a falha de um derivado só avisa.
+ *
+ * Quem manda é o que falta no repositório de cada derivado, não onde o worktree está: a conferência (barata, sem chave)
+ * roda de onde ele estiver, e só quando ela diz que falta alguém o worktree vai ao commit da tag vX.Y.Z, empacota e
+ * volta para `sha` (o commit da rodada). Assim a estável promovida à mão também chega aos derivados: antes, o passo só
+ * rodava com o worktree parado na tag, e o PR da base já tinha levado o main adiante na rodada seguinte.
  */
-function publicarDerivadosEstavel() {
+function publicarDerivadosEstavel(sha) {
   if (!existsSync(join(WT, "scripts", "release-derivados.mjs"))) return;
-  const versao = versaoEstavelDasTags((shOu("git", ["tag", "--points-at", "HEAD"], WT) ?? "").split("\n"));
-  if (versao === null) return;
-  log(`$ node scripts/release-derivados.mjs --estavel  (em ${WT})`);
-  const r = spawnSync("node", ["scripts/release-derivados.mjs", "--estavel"], { cwd: WT, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
-  const saida = `${r.stdout ?? ""}${r.stderr ?? ""}`;
-  appendFileSync(LOG, saida);
-  const estado = lerEstado();
-  const acao = decideAvisoDerivado({ versao, falhouAntes: estado.derivadosEstavelFalhou, ok: r.status === 0 });
-  if (acao === "limpar") { log(`derivados estáveis em dia na ${versao}`); gravarEstado({ ...lerEstado(), derivadosEstavelFalhou: null }); }
+  const tag = estavelMaisNova((shOu("git", ["tag", "-l", "v*"]) ?? "").split("\n"));
+  if (tag === null) return;
+  const versao = tag.slice(1);
+  const opts = { cwd: WT, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 256 * 1024 * 1024 };
+  const c = spawnSync("node", ["scripts/release-derivados.mjs", "--estavel", "--conferir", "--versao", versao], opts);
+  const conferencia = `${c.stdout ?? ""}${c.stderr ?? ""}`;
+  const antes = lerEstado();
+  const d = decideDerivadosEstavel({ versao, conferiu: c.status === 0, faltam: derivadosQueFaltam(conferencia).length, falhouNa: antes.derivadosEstavelFalhou ?? null, falhouEm: antes.derivadosEstavelFalhouEm ?? null, agora: Date.now(), esperaMs: ESPERA_FALHA_MS });
+  if (d.acao === "esperar") return;
+  let ok = d.acao === "nada", saida = conferencia;
+  if (d.acao === "publicar") {
+    log(`=== derivados estáveis (${d.motivo}) no commit da ${tag}`);
+    appendFileSync(LOG, conferencia);
+    const shaDaTag = shOu("git", ["rev-list", "-n", "1", tag]);
+    if (shaDaTag === null || !prepararWorktree(shaDaTag)) saida = `✗ não preparei o worktree da release no commit da ${tag}`;
+    else {
+      log(`$ node scripts/release-derivados.mjs --estavel  (em ${WT})`);
+      const r = spawnSync("node", ["scripts/release-derivados.mjs", "--estavel"], opts);
+      saida = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+      appendFileSync(LOG, saida);
+      ok = r.status === 0;
+    }
+    // De volta ao commit da rodada, com as dependências dele: é de lá que o agente roda e que saem os derivados de teste.
+    if (shaDaTag !== sha && !prepararWorktree(sha)) rodar("git", ["checkout", "-q", "--detach", "-f", sha], WT);
+    log(`=== derivados estáveis ${ok ? "ok" : "FALHOU"}`);
+    if (ok) avisar("derivados na estável", `v${versao}: o app estável de cada derivado saiu junto com a do core.`);
+  } else if (d.acao === "falhou") appendFileSync(LOG, conferencia);
+  const acao = decideAvisoDerivado({ versao, falhouAntes: antes.derivadosEstavelFalhou, ok });
+  if (acao === "limpar") { log(`derivados estáveis em dia na ${versao}`); gravarEstado({ ...lerEstado(), derivadosEstavelFalhou: null, derivadosEstavelFalhouEm: null }); }
+  if (ok) return;
+  // A hora da falha segura a próxima tentativa por 1 h; o aviso sai uma vez por versão, dizendo a causa.
+  gravarEstado({ ...lerEstado(), derivadosEstavelFalhou: versao, derivadosEstavelFalhouEm: Date.now() });
   if (acao !== "avisar") return;
   const motivo = motivoDaFalhaDerivados(saida) ?? "o script parou sem dizer por quê";
   log(`release estável dos derivados falhou na ${versao} (${motivo})`);
-  gravarEstado({ ...lerEstado(), derivadosEstavelFalhou: versao });
-  avisar("derivado estável não saiu", `${versao}: ${motivo}. Para publicar à mão, do commit da v${versao}: node scripts/release-derivados.mjs --estavel (log: ~/Library/Logs/meu-bot-release.log)`);
+  avisar("derivado estável não saiu", `${versao}: ${motivo}. Tento de novo em 1 h. À mão, do commit da v${versao}: node scripts/release-derivados.mjs --estavel (log: ~/Library/Logs/meu-bot-release.log)`);
 }
 
 function subirBase(sha, base) {
@@ -306,7 +333,7 @@ function rodada() {
       }
       if (/voltou para a anterior/.test(decisao.motivo) && estado.avisadoVolta !== tag) { avisar("staging não ficou de pé", decisao.motivo); gravarEstado({ ...lerEstado(), avisadoVolta: tag }); }
       publicarDerivados();
-      publicarDerivadosEstavel();
+      publicarDerivadosEstavel(sha);
       return;
     }
     const segurada = decisao.acao === "promover" ? motivoSegurar() : null;

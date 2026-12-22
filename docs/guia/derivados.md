@@ -328,9 +328,14 @@ estável no commit promovido, com a versão `X.Y.Z` do core, assina, notariza e 
 derivado como a release mais nova (`--latest`; as de teste continuam `--prerelease`, e o atualizador de cada app só vê
 as do canal dele). Derivado sem o bloco é pulado.
 
-- Só roda com o worktree da release no commit que tem a tag `vX.Y.Z`; fora dele, recusa (à mão, `--versao X.Y.Z`).
-- A falha não desfaz a estável do core: o Mac avisa uma vez por versão, com o comando para repetir, e o agente tenta
-  de novo a cada rodada enquanto o worktree estiver nesse commit.
+- O script só publica do commit que tem a tag `vX.Y.Z`; fora dele, recusa. Quem leva o worktree até lá é o agente.
+- **A estável promovida à mão também chega aos derivados.** A cada rodada sem nada a fazer no core, o agente pergunta
+  (`--estavel --conferir --versao X.Y.Z`, sem chave) se o repositório de cada derivado já tem a estável mais nova do
+  core. Se falta, leva o worktree ao commit da tag, publica e volta para o `origin/main`. Antes ele só publicava logo
+  depois da própria promoção: com o "aprovado" dado à mão o passo era pulado, o PR da base levava o `main` adiante e
+  os derivados ficavam na estável anterior, sem aviso (foi assim na 1.12.0, na 1.13.0 e na 1.15.0).
+- A falha não desfaz a estável do core: o Mac avisa uma vez por versão, com a causa e o comando para repetir, e o
+  agente tenta de novo em 1 h.
 - `node scripts/release-derivados.mjs --estavel --conferir --versao X.Y.Z` diz o que publicaria, sem publicar.
 - O estável fala com o servidor de contas de produção: o add-on dele precisa estar à venda (ou liberado) lá antes de
   alguém de fora usar.
