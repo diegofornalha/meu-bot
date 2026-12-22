@@ -18,11 +18,12 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND = path.join(AQUI, "..", "..", "backend-colima");
 const portaLivre = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 
-async function subir({ modeloDaConta = "claude-fable-5-2[1m]", env = "", global = null, loginProprio = global === null } = {}) {
-  const home = realpathSync(mkdtempSync(path.join(tmpdir(), "meu-bot-modelo-")));
+/** `casa`: o HOME de um backend que já rodou (parado com `parar(true)`), para ver o que fica de uma subida para outra. */
+async function subir({ modeloDaConta = "claude-fable-5-2[1m]", env = "", global = null, loginProprio = global === null, casa = null } = {}) {
+  const home = casa ?? realpathSync(mkdtempSync(path.join(tmpdir(), "meu-bot-modelo-")));
   const root = path.join(home, "backend"); cpSync(BACKEND, root, { recursive: true });
   const fake = path.join(AQUI, "fixtures", "claude-falso-modelo.sh"); chmodSync(fake, 0o755);
-  const fakeDir = path.join(home, "fake"); mkdirSync(fakeDir);
+  const fakeDir = path.join(home, "fake"); mkdirSync(fakeDir, { recursive: true });
   mkdirSync(path.join(home, ".claude", "projects"), { recursive: true });
   // No Compartilhado a pessoa não tem login próprio na box (`loginProprio: false`): só a conta global responde.
   writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ ...(loginProprio ? { oauthAccount: { emailAddress: "padrao@x.y" } } : {}), hasCompletedOnboarding: true }));
@@ -61,12 +62,14 @@ async function subir({ modeloDaConta = "claude-fable-5-2[1m]", env = "", global 
     const novas = todas.slice(lidas); lidas = todas.length;
     return novas.map((l) => l.split("|"));
   };
-  const parar = async () => {
+  /** O nome de modelo que a "Anthropic" devolve nas respostas daqui em diante ("" = o próprio --model recebido). */
+  const responder = (nome) => writeFileSync(path.join(fakeDir, "real"), nome);
+  const parar = async (manter = false) => {
     const saiu = new Promise((resolve) => { child.once("exit", resolve); setTimeout(resolve, 6000).unref(); });
     child.kill("SIGTERM"); await saiu;
-    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    if (!manter) rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   };
-  return { status, turno, limitar, recusar, chamadas, parar, saida: () => saida };
+  return { status, turno, limitar, recusar, responder, chamadas, parar, home, saida: () => saida };
 }
 const comSaida = async (s, f, depois = () => {}) => { try { await f(); } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; } finally { await s.parar(); depois(); } };
 
@@ -75,7 +78,7 @@ test("escolha do app: o degrau da conta sai sem --model, os outros com o nome do
   await comSaida(s, async () => {
     const st = await s.status();
     assert.equal(st.model, "Fable 5.2", "o nome sai do settings.json da conta, sem o sufixo [1m]");
-    assert.deepEqual(st.modelos, { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.5" }, { chave: "sonnet", rotulo: "Sonnet 5.5" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "fable", limitados: [], bloqueados: [] });
+    assert.deepEqual(st.modelos, { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.6" }, { chave: "sonnet", rotulo: "Sonnet 5.6" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "fable", limitados: [], bloqueados: [] });
 
     const semEscolha = await s.turno();
     assert.equal(semEscolha.texto, "resposta do conta"); assert.deepEqual(semEscolha.avisos, []);
@@ -87,9 +90,9 @@ test("escolha do app: o degrau da conta sai sem --model, os outros com o nome do
 
     const sonnet = await s.turno("sonnet");
     assert.equal(sonnet.texto, "resposta do sonnet"); assert.deepEqual(sonnet.avisos, []);
-    assert.deepEqual(s.chamadas(), [["sonnet", "claude-sonnet-5-5"]]);
+    assert.deepEqual(s.chamadas(), [["sonnet", "claude-sonnet-5-6"]]);
     const stSonnet = await s.status("sonnet");
-    assert.equal(stSonnet.model, "Sonnet 5.5"); assert.equal(stSonnet.modelos.emUso, "sonnet"); assert.equal(stSonnet.modelos.padrao, "fable");
+    assert.equal(stSonnet.model, "Sonnet 5.6"); assert.equal(stSonnet.modelos.emUso, "sonnet"); assert.equal(stSonnet.modelos.padrao, "fable");
 
     // Pedido que não é da escada (lixo, ou um app de outra versão) vale como "sem pedido".
     assert.equal((await s.turno("gpt-9; rm -rf")).texto, "resposta do conta");
@@ -103,21 +106,21 @@ test("limite: o mesmo turno desce Fable → Opus → Sonnet, avisa cada troca e 
     s.limitar("conta opus");
     const t = await s.turno();
     assert.equal(t.status, 200); assert.equal(t.texto, "resposta do sonnet");
-    assert.deepEqual(t.avisos, [["Fable 5.2", "Opus 5.5"], ["Opus 5.5", "Sonnet 5.5"]]);
-    assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-5-5"], ["sonnet", "claude-sonnet-5-5"]]);
+    assert.deepEqual(t.avisos, [["Fable 5.2", "Opus 5.6"], ["Opus 5.6", "Sonnet 5.6"]]);
+    assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-5-6"], ["sonnet", "claude-sonnet-5-6"]]);
 
     // O turno seguinte não bate de novo nos dois limites: vai direto ao Sonnet, sem aviso.
     const t2 = await s.turno();
     assert.equal(t2.texto, "resposta do sonnet"); assert.deepEqual(t2.avisos, []);
-    assert.deepEqual(s.chamadas(), [["sonnet", "claude-sonnet-5-5"]]);
+    assert.deepEqual(s.chamadas(), [["sonnet", "claude-sonnet-5-6"]]);
     const st = await s.status();
-    assert.equal(st.model, "Sonnet 5.5");
+    assert.equal(st.model, "Sonnet 5.6");
     assert.equal(st.modelos.emUso, "sonnet"); assert.deepEqual(st.modelos.limitados, ["fable", "opus"]); assert.equal(st.modelos.padrao, "fable");
 
     // Quem pede o Opus (no limite) também cai no Sonnet; quem pede o Haiku fica no Haiku, que é mais baixo.
     assert.equal((await s.turno("opus")).texto, "resposta do sonnet");
     assert.equal((await s.turno("haiku")).texto, "resposta do haiku");
-    assert.deepEqual(s.chamadas(), [["sonnet", "claude-sonnet-5-5"], ["haiku", "claude-haiku-5-5"]]);
+    assert.deepEqual(s.chamadas(), [["sonnet", "claude-sonnet-5-6"], ["haiku", "claude-haiku-5-5"]]);
     assert.equal((await s.status("haiku")).modelos.emUso, "haiku");
   });
 });
@@ -127,8 +130,8 @@ test("limite no modelo escolhido: desce a partir dele, e com a escada inteira no
   await comSaida(s, async () => {
     s.limitar("sonnet");
     const t = await s.turno("sonnet");
-    assert.equal(t.texto, "resposta do haiku"); assert.deepEqual(t.avisos, [["Sonnet 5.5", "Haiku 5.5"]]);
-    assert.deepEqual(s.chamadas(), [["sonnet", "claude-sonnet-5-5"], ["haiku", "claude-haiku-5-5"]]);
+    assert.equal(t.texto, "resposta do haiku"); assert.deepEqual(t.avisos, [["Sonnet 5.6", "Haiku 5.5"]]);
+    assert.deepEqual(s.chamadas(), [["sonnet", "claude-sonnet-5-6"], ["haiku", "claude-haiku-5-5"]]);
     // O limite do Sonnet não mexe em quem está acima dele: sem escolha, o Fable da conta responde.
     assert.equal((await s.turno()).texto, "resposta do conta");
     assert.deepEqual(s.chamadas(), [["conta", ""]]);
@@ -137,7 +140,7 @@ test("limite no modelo escolhido: desce a partir dele, e com a escada inteira no
     const fim = await s.turno();
     assert.equal(fim.status, 503); assert.equal(fim.erro.code, "model_limit");
     // Fable e Opus batem agora; o Sonnet já estava marcado e é pulado; o Haiku bate e não há mais para onde descer.
-    assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-5-5"], ["haiku", "claude-haiku-5-5"]]);
+    assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-5-6"], ["haiku", "claude-haiku-5-5"]]);
   });
 });
 
@@ -146,12 +149,62 @@ test("conta sem modelo fixo e MODEL_FALLBACK do .env: o padrão desce para o Opu
   await comSaida(s, async () => {
     const st = await s.status();
     assert.equal(st.model, null); assert.equal(st.modelos.padrao, null); assert.equal(st.modelos.emUso, "padrao");
-    assert.deepEqual(st.modelos.lista.map((d) => d.rotulo), ["Fable 5.2", "Opus 4.8", "Sonnet 5.5", "Haiku 5.5"]);
+    assert.deepEqual(st.modelos.lista.map((d) => d.rotulo), ["Fable 5.2", "Opus 4.8", "Sonnet 5.6", "Haiku 5.5"]);
     s.limitar("conta");
     const t = await s.turno();
     assert.equal(t.texto, "resposta do opus"); assert.deepEqual(t.avisos, [["conta", "Opus 4.8"]]);
     assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-4-8"]]);
     assert.equal((await s.status()).modelos.emUso, "opus");
+  });
+});
+
+test("conta só com o apelido (o Compartilhado): o turno leva a versão da escada, e o menu mostra quem respondeu de fato", { timeout: 90_000 }, async () => {
+  const s = await subir({ modeloDaConta: "opus" });
+  let parado = false;
+  try {
+    const st = await s.status();
+    assert.equal(st.model, "Opus 5.6", "a versão sai da escada do backend, não do Claude Code da máquina");
+    assert.deepEqual(st.modelos, { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.6" }, { chave: "sonnet", rotulo: "Sonnet 5.6" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "opus", emUso: "opus", limitados: [], bloqueados: [] });
+    assert.equal((await s.turno()).texto, "resposta do opus");
+    assert.equal((await s.turno("opus")).texto, "resposta do opus");
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-6"], ["opus", "claude-opus-5-6"]], "sem escolha ou escolhendo o da conta, vai o --model da escada");
+    assert.equal((await s.status()).model, "Opus 5.6");
+    assert.doesNotMatch(s.saida(), /modelo: pedi/);
+
+    // A máquina responde com outra versão (algo nela troca o modelo): o menu e o rodapé dizem a verdade, e o log avisa.
+    s.responder("claude-opus-5-5");
+    await s.turno();
+    const troca = await s.status();
+    assert.equal(troca.model, "Opus 5.5");
+    assert.deepEqual(troca.modelos.lista.map((d) => d.rotulo), ["Fable 5.2", "Opus 5.5", "Sonnet 5.6", "Haiku 5.5"]);
+    assert.match(s.saida(), /modelo: pedi claude-opus-5-6, respondeu claude-opus-5-5/);
+    // No limite, desce para o Sonnet da escada e o aviso usa o nome de quem respondia.
+    s.responder(""); s.limitar("opus");
+    const desce = await s.turno();
+    assert.equal(desce.texto, "resposta do sonnet"); assert.deepEqual(desce.avisos, [["Opus 5.5", "Sonnet 5.6"]]);
+    s.limitar(""); s.responder("claude-opus-5-5");
+    await s.parar(true); parado = true;
+
+    // Reiniciado, o nome de quem respondeu continua valendo antes de qualquer conversa.
+    const outra = await subir({ modeloDaConta: "opus", casa: s.home });
+    await comSaida(outra, async () => {
+      const st2 = await outra.status();
+      assert.equal(st2.modelos.lista[1].rotulo, "Opus 5.5");
+      assert.equal(st2.modelos.lista[2].rotulo, "Sonnet 5.6");
+    });
+  } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; if (!parado) await s.parar(); throw e; }
+});
+
+test("conta que deixa a versão com a CLI (apelido com sufixo): sai sem --model, e o nome passa a ser o de quem respondeu", { timeout: 60_000 }, async () => {
+  const s = await subir({ modeloDaConta: "opus[1m]" });
+  await comSaida(s, async () => {
+    assert.equal((await s.status()).model, "Opus", "ninguém respondeu ainda: só o que a conta diz");
+    s.responder("claude-opus-5-5");
+    assert.equal((await s.turno()).texto, "resposta do conta");
+    assert.deepEqual(s.chamadas(), [["conta", ""]]);
+    const st = await s.status();
+    assert.equal(st.model, "Opus 5.5"); assert.equal(st.modelos.lista[1].rotulo, "Opus 5.5");
+    assert.doesNotMatch(s.saida(), /modelo: pedi/, "sem --model não há o que comparar");
   });
 });
 
@@ -179,14 +232,14 @@ test("Compartilhado sem o adicional: o turno parte do Opus com --model, o /statu
   const s = await subir({ global: falso.global });
   await comSaida(s, async () => {
     const st = await s.status();
-    assert.equal(st.model, "Opus 5.5", "o nome do que responde, não o do settings.json da conta");
-    assert.deepEqual(st.modelos, { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.5" }, { chave: "sonnet", rotulo: "Sonnet 5.5" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "opus", limitados: [], bloqueados: ["fable"] });
+    assert.equal(st.model, "Opus 5.6", "o nome do que responde, não o do settings.json da conta");
+    assert.deepEqual(st.modelos, { lista: [{ chave: "fable", rotulo: "Fable 5.2" }, { chave: "opus", rotulo: "Opus 5.6" }, { chave: "sonnet", rotulo: "Sonnet 5.6" }, { chave: "haiku", rotulo: "Haiku 5.5" }], padrao: "fable", emUso: "opus", limitados: [], bloqueados: ["fable"] });
 
     // A conta fixa o Fable no settings.json: sem --model a CLI iria nele. O turno sai com o Opus e a conversa diz por quê.
     const t = await s.turno();
     assert.equal(t.status, 200); assert.equal(t.texto, "resposta do opus");
-    assert.deepEqual(t.avisos, [["Fable 5.2", "Opus 5.5"]]); assert.deepEqual(t.motivos, [MOTIVO]);
-    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-5"]]);
+    assert.deepEqual(t.avisos, [["Fable 5.2", "Opus 5.6"]]); assert.deepEqual(t.motivos, [MOTIVO]);
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-6"]]);
 
     // App de antes (ou escolha antiga) pedindo o Fable: mesmo caminho, e o aviso não se repete a cada mensagem.
     const pedeTopo = await s.turno("fable");
@@ -194,13 +247,13 @@ test("Compartilhado sem o adicional: o turno parte do Opus com --model, o /statu
     assert.equal((await s.status("fable")).modelos.emUso, "opus");
     // Os degraus de baixo seguem à escolha.
     assert.equal((await s.turno("haiku")).texto, "resposta do haiku");
-    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-5"], ["haiku", "claude-haiku-5-5"]]);
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-6"], ["haiku", "claude-haiku-5-5"]]);
 
     // O limite continua descendo a partir do Opus, e nunca sobe para o Fable.
     s.limitar("opus");
     const desce = await s.turno();
-    assert.equal(desce.texto, "resposta do sonnet"); assert.deepEqual(desce.avisos, [["Opus 5.5", "Sonnet 5.5"]]);
-    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-5"], ["sonnet", "claude-sonnet-5-5"]]);
+    assert.equal(desce.texto, "resposta do sonnet"); assert.deepEqual(desce.avisos, [["Opus 5.6", "Sonnet 5.6"]]);
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-6"], ["sonnet", "claude-sonnet-5-6"]]);
     const depois = await s.status();
     assert.deepEqual([depois.modelos.emUso, depois.modelos.limitados, depois.modelos.bloqueados], ["sonnet", ["opus"], ["fable"]]);
   }, falso.fechar);
@@ -231,14 +284,14 @@ test("regra atrasada: o Claude Code Global recusa o Fable no meio do turno, que 
     estado.modeloAvancado = false; s.recusar("conta fable");
     const t = await s.turno();
     assert.equal(t.status, 200); assert.equal(t.texto, "resposta do opus");
-    assert.deepEqual(t.avisos, [["Fable 5.2", "Opus 5.5"]]); assert.deepEqual(t.motivos, [MOTIVO]);
-    assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-5-5"]]);
+    assert.deepEqual(t.avisos, [["Fable 5.2", "Opus 5.6"]]); assert.deepEqual(t.motivos, [MOTIVO]);
+    assert.deepEqual(s.chamadas(), [["conta", ""], ["opus", "claude-opus-5-6"]]);
     // A recusa fez a box reler as regras: o botão já mostra o cadeado, e nenhum degrau ficou "no limite".
     const st = await s.status();
     assert.deepEqual([st.modelos.emUso, st.modelos.limitados, st.modelos.bloqueados], ["opus", [], ["fable"]]);
     // O turno seguinte nem tenta o Fable.
     assert.equal((await s.turno()).texto, "resposta do opus");
-    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-5"]]);
+    assert.deepEqual(s.chamadas(), [["opus", "claude-opus-5-6"]]);
   }, falso.fechar);
 });
 
@@ -258,7 +311,7 @@ test("a conta do Claude da própria pessoa não é trancada: fora do Compartilha
     c.limitar("opus");
     const t = await c.turno();
     assert.equal(t.texto, "resposta do conta");
-    assert.deepEqual(c.chamadas(), [["opus", "claude-opus-5-5"], ["conta", ""]]);
+    assert.deepEqual(c.chamadas(), [["opus", "claude-opus-5-6"], ["conta", ""]]);
     const st = await c.status();
     assert.deepEqual([st.model, st.modelos.bloqueados], ["Fable 5.2", []], "o /status passa a descrever a conta que respondeu");
   }, falso.fechar);

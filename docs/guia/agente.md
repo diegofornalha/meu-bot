@@ -204,10 +204,24 @@
   `src/shared/modelo-claude.ts`) grava um degrau por máquina (`claudeModelByHost` do settings.json do app). Cada turno
   e cada leitura do `/v1/meu-bot/status` leva o cabeçalho `X-Meu-Bot-Claude-Model` (`fable`, `opus`, `sonnet` ou
   `haiku`). No backend, `backend-colima/modelo-claude.js` resolve o plano do turno: o pedido do app, ou o `model` do
-  settings.json da conta; o degrau da própria conta sai **sem** `--model` (vale o que a conta fixou, com o `[1m]`
-  dela), os outros com o nome do modelo. O `/status` devolve `modelos` (`lista`, `padrao`, `emUso`, `limitados`,
+  settings.json da conta; o degrau da própria conta sai **sem** `--model` quando ela fixa um nome inteiro (vale o
+  que a conta fixou, com o `[1m]` dela), os outros com o nome do modelo. O `/status` devolve `modelos` (`lista`, `padrao`, `emUso`, `limitados`,
   `bloqueados`);
   backend que não manda o campo não ganha o botão.
+- **Quem decide a versão é o backend (22 dez 2026).** A `ESCADA` de `modelo-claude.js` diz o modelo de cada degrau
+  (Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5). Saiu versão nova de uma família: troca-se o `id` nessa lista e
+  sobe-se a versão do backend; o menu, o rodapé e os avisos tiram o nome dali. Conta que diz só o apelido no
+  settings.json (`"model": "opus"`, o caso do Compartilhado) também leva o `--model` da escada (`ehApelido`; o
+  plano sai com `apelido: true` e o system prompt diz "o padrão desta máquina"). Antes ela saía sem `--model` e a
+  versão ficava com o Claude Code instalado na máquina: o do Compartilhado, de outubro (2.1.312), resolvia "opus"
+  para o 5.5 enquanto o menu dizia só "Opus". Nome inteiro (`claude-opus-4-8`) ou apelido com sufixo (`opus[1m]`)
+  continua saindo sem `--model`: é escolha de quem configurou a conta. Claude Code antigo aceita o modelo novo pelo
+  nome (escreve `unrecognized_model` no stderr e segue); atualizar o Claude Code da máquina continua recomendável.
+- **O nome mostrado é o de quem respondeu.** `runClaude` guarda o `model` que a Anthropic devolve na resposta do
+  turno principal (`anotarModeloVisto`; chave = o pedido à CLI, `pedidoDe`: o `--model`, ou `conta:<modelo da
+  conta>` quando vai sem) em `~/.local/share/meu-bot/modelos-vistos.json`. `lista()` e `rotuloDoPlano()` preferem
+  esse nome ao suposto: a conta em `opus[1m]` mostra "Opus" até a primeira resposta e depois "Opus 5.5" (ou o que
+  for). Pedido com `--model` que volta com outra versão vai ao log uma vez: `modelo: pedi …, respondeu …`.
 - **Limite.** A escada é Fable → Opus → Sonnet → Haiku. O degrau no limite fica marcado por conta
   (`<conta>:<degrau>`, por `LIMIT_HOLD_MS`) e só ele é pulado: o limite do Sonnet não tira ninguém do Opus. Com a
   escada inteira no limite, o erro `model_limit` segue e a corrente de provedores decide, como antes.
@@ -243,6 +257,8 @@
   padrão: no Compartilhado é a conta global, e é dela que saem o modelo em uso e o cadeado.
 
 ## Limite do Fable: o turno refaz com o Opus 5.5 (19 out 2026)
+
+(Histórico: desde 22 dez 2026 o degrau do Opus é o 5.6; ver "Quem decide a versão é o backend" na seção acima.)
 
 - A CLI do Claude Code devolve "You've reached your Fable limit…" como **texto de resposta**. `runClaude` retém as
   primeiras ~120 letras de cada turno até descartar a hipótese (`LIMIT_RE`), então o aviso nunca chega à conversa:
