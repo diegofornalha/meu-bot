@@ -146,7 +146,9 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
             try { chunk = JSON.parse(data) as typeof chunk; } catch { continue; }
             const fb = chunk.x_meu_bot?.fallback;
             if (fb !== undefined) {
-              if (fb.tipo === "conta") opts.onNotice?.(`conta "${fb.from}" no limite de uso; a conversa continua na conta "${fb.to}"`, "conta");
+              // Freio de conversas do backend: a box está sem folga de memória e este turno espera a vez (o motivo já é a frase inteira).
+              if (fb.tipo === "espera") opts.onNotice?.(`${fb.from} está no ${fb.reason}`, "espera");
+              else if (fb.tipo === "conta") opts.onNotice?.(`conta "${fb.from}" no limite de uso; a conversa continua na conta "${fb.to}"`, "conta");
               else opts.onNotice?.(`${fb.from} falhou (${fb.reason}); respondendo com ${fb.to}`);
             }
             const tool = chunk.x_meu_bot?.tool;
@@ -709,11 +711,13 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     }, headers, (notice, tipo) => {
       // Fallback de provedor no backend: aviso na conversa e no pill, sem interromper a resposta; fica gravado na mensagem.
       // Troca de conta do Claude (tipo "conta"): só o aviso na conversa; o serviço não está degradado.
-      log(`fallback ${conversationId}: ${notice}`);
-      fallbackNote = notice;
+      // Espera pelo freio de conversas (tipo "espera"): a box está sem folga de memória e o turno aguarda a vez. Também só
+      // o aviso: ninguém respondeu no lugar de ninguém, então não fica gravado na mensagem como fallback.
+      log(`${tipo === "espera" ? "espera" : "fallback"} ${conversationId}: ${notice}`);
+      if (tipo !== "espera") fallbackNote = notice;
       if (cancelled()) return;
       out.send("chat:notice", { conversationId, text: `⚠ ${notice}` });
-      if (tipo !== "conta") out.send("backend:status", { host, state: "degraded", detail: notice });
+      if (tipo !== "conta" && tipo !== "espera") out.send("backend:status", { host, state: "degraded", detail: notice });
     }, (tool) => { if (!cancelled()) out.send("chat:tool", { conversationId, tool }); });
     if (cancelled()) return null;
     // Quem respondeu fica na mensagem (a bolha mostra, o export leva, e sobrevive ao fechar/abrir).

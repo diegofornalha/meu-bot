@@ -118,6 +118,20 @@ const openaiModels = (providers) => providers.filter((p) => p.type === 'openai' 
 
 /** Chunk SSE que avisa o cliente da troca de provedor (delta vazio; o aviso vai em x_meu_bot). */
 /** Aviso de troca no stream. `tipo` opcional ('conta' = outra conta do Claude, mesma conversa; sem tipo = outro provedor/modelo). */
+/**
+ * Depois do erro de um provedor, vale tentar o próximo da corrente? Não quando o cliente fechou, quando a conta própria
+ * é exigida, quando já saiu texto ou quando não há próximo. E não quando o agente foi encerrado pelo limite do turno
+ * (`timeout`: 15 min calado ou 2 h numa mensagem só) depois de já ter usado ferramenta: ele estava trabalhando, outro
+ * provedor não continua aquele trabalho, e a resposta dele esconderia o erro que manda dizer "continua" (21 dez 2026:
+ * conversas de vídeo cortadas nas 2 h ganhavam um "vou continuar" do modelo local, que não fazia nada).
+ */
+function tentaOProximo({ code, saiuTexto, usouFerramenta, haProximo }) {
+  if (!haProximo || saiuTexto) return false;
+  if (code === 'aborted' || code === 'conta_exigida') return false;
+  if (code === 'timeout' && usouFerramenta) return false;
+  return true;
+}
+
 function fallbackChunk(id, created, model, from, to, reason, tipo) {
   return {
     id, object: 'chat.completion.chunk', created, model,
@@ -211,4 +225,4 @@ function openaiCompletion({ provider, env = process.env, messages, signal, onDel
   });
 }
 
-module.exports = { load, chain, available, byName, openaiModels, fallbackChunk, openaiCompletion, resolveKey, DEFAULT_PROVIDERS };
+module.exports = { load, chain, available, byName, openaiModels, fallbackChunk, tentaOProximo, openaiCompletion, resolveKey, DEFAULT_PROVIDERS };

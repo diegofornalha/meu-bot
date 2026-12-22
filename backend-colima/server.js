@@ -816,7 +816,7 @@ async function chatCompletions(req, res) {
     res.on('close', () => { if (!res.writableFinished) abort.abort(); });
 
     let used = model; let resumed = false; let usedKey = null; let usedProfile = null; let contaUsada = null;
-    let headersSent = false; let heartbeat = null; let firstDeltaAt = 0;
+    let headersSent = false; let heartbeat = null; let firstDeltaAt = 0; let usouFerramenta = false;
     const pendingNotes = []; // fallbacks ocorridos antes de abrir o SSE ({from, to, reason, tipo?})
 
     const startSse = () => {
@@ -833,7 +833,7 @@ async function chatCompletions(req, res) {
     };
     const onDelta = live ? (t) => { if (!firstDeltaAt) firstDeltaAt = Date.now(); startSse(); res.write(`data: ${JSON.stringify(chunk(id, created, used, { content: t }))}\n\n`); } : null;
     // Atividade do agente (ferramentas): só no modo live, como chunk próprio; não conta como texto para o fallback.
-    const onTool = live ? (t) => { startSse(); res.write(`data: ${JSON.stringify(toolEvents.toolChunk(id, created, used, t))}\n\n`); } : null;
+    const onTool = live ? (t) => { usouFerramenta = true; startSse(); res.write(`data: ${JSON.stringify(toolEvents.toolChunk(id, created, used, t))}\n\n`); } : null;
 
     /** Aviso de troca (provedor, modelo ou conta) no stream, ou guardado até abrir o SSE. */
     const avisar = (from, to, reason, tipo) => {
@@ -1000,6 +1000,8 @@ async function chatCompletions(req, res) {
 
     let out;
     try {
+      // Freio de conversas: sem folga de memória na box, o turno do app espera a vez (o SSE abre já, para o aviso aparecer e o ping manter a conexão).
+      if (live && model !== 'whatsapp') await esperarFolga({ avisar: (motivo) => { startSse(); avisar('Sua box', 'a fila de espera', motivo, 'espera'); }, signal: abort.signal, res });
       for (let i = 0; i < attempts.length; i++) {
         const name = attempts[i];
         const next = attempts[i + 1];
@@ -1009,8 +1011,8 @@ async function chatCompletions(req, res) {
           else { resumed = false; usedKey = null; usedProfile = null; out = await providers.openaiCompletion({ provider: providers.byName(PROVIDERS, name), env, messages, signal: abort.signal, onDelta }); }
           break;
         } catch (e) {
-          // Já saiu texto para o cliente, ou não há próximo: o erro é definitivo.
-          if (e.code === 'aborted' || e.code === 'conta_exigida' || firstDeltaAt || next === undefined) throw e;
+          // Já saiu texto para o cliente, não há próximo, ou o agente foi cortado pelo limite do turno no meio do trabalho: o erro é definitivo.
+          if (!providers.tentaOProximo({ code: e.code, saiuTexto: Boolean(firstDeltaAt), usouFerramenta, haProximo: next !== undefined })) throw e;
           log(`${name} falhou (${e.code || '?'}: ${e.message}); caindo para ${next}`);
           const note = { from: name, to: next, reason: e.message };
           if (headersSent) res.write(`data: ${JSON.stringify(providers.fallbackChunk(id, created, next, note.from, note.to, note.reason))}\n\n`);
@@ -1078,7 +1080,7 @@ async function chatCompletions(req, res) {
 let chatsAtivos = 0;
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname === '/health' && req.method === 'GET') return json(res, 200, { ok: true, models: listedModels().map((m) => m.id), ativos: chatsAtivos, appMinima: appMinima(), ...(vigia.ultima ? { maquina: vigia.ultima } : {}), ...(vigiaCota.ultima ? { cota: vigiaCota.ultima } : {}) });
+  if (url.pathname === '/health' && req.method === 'GET') return json(res, 200, { ok: true, models: listedModels().map((m) => m.id), ativos: chatsAtivos, esperando: filaDeFolga.esperando, appMinima: appMinima(), ...(vigia.ultima ? { maquina: vigia.ultima } : {}), ...(vigiaCota.ultima ? { cota: vigiaCota.ultima } : {}) });
   if (!authOk(req)) return json(res, 401, { error: { message: 'chave inválida', type: 'authentication_error', code: 'invalid_api_key' } });
   // Módulos de produto (MODULOS_KEY): só a rota de aviso. Manda texto (e um arquivo) pelo WhatsApp da máquina ao dono
   // ou a um número; quem decide o destino é a opção do módulo, gravada pela pessoa no app.
@@ -1289,11 +1291,34 @@ const vigia = new saudeMaquina.Vigia({ ...(memMinTeste > 0 ? { memMinPct: memMin
 const vigiaCota = new cotaMod.VigiaCota(avisosGravados.cota && typeof avisosGravados.cota === 'object' ? avisosGravados.cota : {});
 /** Os dois vigias dividem o arquivo: os tipos do vigia da máquina na raiz e os níveis da cota em `cota`. */
 function gravarAvisos() { try { writeJson(SAUDE_AVISOS, { ...vigia.avisadoEm, cota: vigiaCota.avisado }); } catch (_) { /* sem disco: avisa mesmo assim */ } }
-const BOX_DIR = (() => { try { const p = saudeMaquina.caminhoDaBox(fs.readFileSync('/proc/self/cgroup', 'utf8')); return p ? `/sys/fs/cgroup${p}` : null; } catch (_) { return null; } })();
+// Só para teste: MEU_BOT_BOX_DIR aponta para uma pasta com os arquivos do cgroup (memory.current, memory.stat…), no lugar da fatia de verdade.
+const BOX_DIR = ENV.MEU_BOT_BOX_DIR || process.env.MEU_BOT_BOX_DIR || (() => { try { const p = saudeMaquina.caminhoDaBox(fs.readFileSync('/proc/self/cgroup', 'utf8')); return p ? `/sys/fs/cgroup${p}` : null; } catch (_) { return null; } })();
 function lerBoxAgora() {
   if (BOX_DIR === null) return null;
   const ler = (f) => { try { return fs.readFileSync(`${BOX_DIR}/${f}`, 'utf8'); } catch (_) { return ''; } };
   return saudeMaquina.lerBox({ current: ler('memory.current'), stat: ler('memory.stat'), high: ler('memory.high'), max: ler('memory.max'), swapCurrent: ler('memory.swap.current'), events: ler('memory.events'), pressure: ler('memory.pressure'), cpuPressure: ler('cpu.pressure'), cpuStat: ler('cpu.stat') });
+}
+/**
+ * Freio de conversas (saude-maquina.js, FilaDeFolga): o turno do app que chega com a box sem folga de memória espera a
+ * vez, com aviso na conversa, em vez de começar e travar as que já rodam; com nenhuma em andamento, passa. O WhatsApp fica de fora (um turno por vez, e
+ * o contato não vê aviso). Quantas esperam vai no /health (`esperando`). Só para teste: MEU_BOT_FREIO_CONFERIR_MS.
+ */
+const freioConferirMs = Number(ENV.MEU_BOT_FREIO_CONFERIR_MS || process.env.MEU_BOT_FREIO_CONFERIR_MS || '') || saudeMaquina.FREIO.conferirMs;
+const filaDeFolga = new saudeMaquina.FilaDeFolga(() => lerBoxAgora());
+setInterval(() => { if (filaDeFolga.esperando > 0) filaDeFolga.passo(Date.now()); }, freioConferirMs).unref();
+async function esperarFolga({ avisar, signal, res }) {
+  const p = filaDeFolga.entrar(Date.now());
+  let fim = p.fim;
+  if (p.espera) {
+    log(`freio: conversa na fila (${filaDeFolga.esperando} esperando memória na box)`);
+    avisar(p.motivo);
+    const aoAbortar = () => p.sair(Object.assign(new Error('abortado pelo cliente na fila do freio'), { code: 'aborted' }));
+    if (signal.aborted) aoAbortar(); else signal.addEventListener('abort', aoAbortar, { once: true });
+    try { const r = await p.promessa; fim = r.fim; log(`freio: conversa liberada depois de ${Math.round(r.esperouMs / 1000)} s na fila`); }
+    finally { signal.removeEventListener('abort', aoAbortar); }
+  }
+  // A conversa conta como em andamento até a resposta fechar (terminou, deu erro ou a pessoa fechou).
+  if (res.destroyed || res.writableEnded) fim(); else res.once('close', fim);
 }
 const atraso = require('node:perf_hooks').monitorEventLoopDelay({ resolution: 50 });
 atraso.enable();

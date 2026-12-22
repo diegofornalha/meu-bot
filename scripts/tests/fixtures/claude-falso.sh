@@ -6,12 +6,14 @@
 # $FAKE_DIR/roteiro troca esse roteiro: uma linha por chamada fora do normal, "N:antes" (o limite chega antes de
 # qualquer texto, como a 2ª do roteiro padrão) ou "N:meio" (sai um trecho da resposta e só então o limite).
 # O prompt de cada chamada (stdin) fica em $FAKE_DIR/prompt-N.
+# Enquanto existir $FAKE_DIR/segura-N, a chamada N não responde (um turno em andamento, para o teste do freio).
 set -u
 if [ "${1:-}" = "--version" ]; then echo "2.1.310 (Claude Code)"; exit 0; fi
 : "${FAKE_DIR:?}"
 n=$(( $(cat "$FAKE_DIR/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FAKE_DIR/n"
 printf '%s|%s|%s\n' "$n" "${CLAUDE_CONFIG_DIR:-}" "$*" >> "$FAKE_DIR/log"
 cat > "$FAKE_DIR/prompt-$n"  # o prompt vem no stdin
+while [ -f "$FAKE_DIR/segura-$n" ]; do sleep 0.1; done
 S="sess-0001-aaaa"
 resets=$(( $(date +%s) + 3600 ))
 if [ -f "$FAKE_DIR/roteiro" ]; then passo=$(sed -n "s/^$n://p" "$FAKE_DIR/roteiro" | head -1); elif [ "$n" -eq 2 ]; then passo=antes; else passo=; fi
