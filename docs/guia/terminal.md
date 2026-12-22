@@ -75,6 +75,13 @@ Inspirado em `~/Desktop/terminal/apps` (FastAPI + `pty` do Python + xterm.js), s
   (ativa | divisor `.nav-split-handle` | lado) e marca os webviews com `nav-view-esq`/`nav-view-dir`; a barra de
   endereço, ←/→ e ★ seguem a ativa. Lembrado em `navAbas:<host>` (`lado`). A barra de favoritos sempre começa à
   vista: esconder vale só até fechar o app (`navFavsShown` só em memória; a chave antiga `navFavsShown` é apagada).
+- **O arrasto das divisórias sempre termina** (`src/renderer/lib/arrasto.ts`, `arrastarAlca`; dez/2026): durante o
+  arrasto o `body` leva `dragging`, que tira o mouse de webviews, terminais e iframes. O código antigo só terminava no
+  `pointerup` da própria alça, e esse evento se perde (a captura do ponteiro nem sempre pega; a alça some quando a tela
+  recolhe; a janela perde o foco): a classe ficava para sempre, nenhuma página embutida aceitava clique (clicar nelas só
+  pintava a seleção azul por cima) e a alça seguia o mouse sem botão apertado. Agora o movimento e o fim são ouvidos no
+  documento, e o arrasto também termina em `pointercancel`, `lostpointercapture`, `blur` da janela, movimento sem botão
+  e arrasto novo na mesma alça. Toda divisória nova usa o `arrastarAlca`, nunca `body.classList.add("dragging")` à mão.
 - **Várias colunas:** `splitPages` (lista) em vez de uma página só. **Nada muda de lugar no DOM** (mover um
   `<webview>` recarrega o Navegador): com a divisão ligada, `#panels` vira um grid (`--grade`: o que está na frente |
   divisor | colunas) e cada painel à vista ganha `split-cell` + `grid-column`; `layoutSplit()` deriva o layout inteiro

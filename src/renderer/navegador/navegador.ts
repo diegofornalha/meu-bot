@@ -1,4 +1,5 @@
 import type { BrowserExtensionInfo, NavFavorito, NavWorkspaces, DonoInfo, NavWorkspace, NavService, NavWhatsappInfo } from "../../shared/ipc";
+import { arrastarAlca } from "../lib/arrasto.js";
 import { el, byId as $ } from "../lib/dom.js";
 import { favLabel, favOf, favTitleFor } from "../lib/favoritos.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
@@ -652,11 +653,8 @@ export async function openNavTab(url?: string, frente = true, rotulo?: string): 
     // Divisor da divisão interna (aba ativa | aba ao lado): arrasto com pointer events; os webviews perdem o mouse (body.dragging).
     const navHandle = el("div", "nav-split-handle"); navHandle.title = "Arraste para redimensionar"; box.append(navHandle);
     navHandle.addEventListener("pointerdown", (ev) => {
-      ev.preventDefault(); navHandle.setPointerCapture(ev.pointerId); document.body.classList.add("dragging");
       const rect = box.getBoundingClientRect();
-      const move = (e: PointerEvent): void => { const r = Math.min(0.8, Math.max(0.2, (e.clientX - rect.left) / rect.width)); box.style.setProperty("--nav-split", `${(r * 100).toFixed(2)}%`); };
-      const up = (): void => { document.body.classList.remove("dragging"); navHandle.removeEventListener("pointermove", move); navHandle.removeEventListener("pointerup", up); navHandle.removeEventListener("pointercancel", up); };
-      navHandle.addEventListener("pointermove", move); navHandle.addEventListener("pointerup", up); navHandle.addEventListener("pointercancel", up);
+      arrastarAlca(navHandle, ev, { mover: (e) => { const r = Math.min(0.8, Math.max(0.2, (e.clientX - rect.left) / rect.width)); box.style.setProperty("--nav-split", `${(r * 100).toFixed(2)}%`); } });
     });
     const block = el("div", "nav-block"); block.hidden = true;
     // Trilho dos espaços de trabalho à esquerda; a coluna da direita é o navegador de sempre.

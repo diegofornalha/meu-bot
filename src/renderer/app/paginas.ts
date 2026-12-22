@@ -1,4 +1,5 @@
 import { el, byId as $ } from "../lib/dom.js";
+import { arrastarAlca } from "../lib/arrasto.js";
 import type { AbaFixa } from "../../shared/ipc";
 import type { PageTab } from "../lib/pages-types.js";
 import { navegadorAccess } from "../lib/pro.js";
@@ -438,17 +439,16 @@ export async function restoreSplit(): Promise<void> {
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
 export function ligarPaginas(): void {
   ctx.panelsEl.append(splitHandle);
-  // Divisor: arrasto com pointer events; webview/xterm perdem o mouse durante o arrasto (body.dragging).
+  // Divisor: arrasto com pointer events; webview/xterm perdem o mouse durante o arrasto (body.dragging). O arrastarAlca
+  // garante o fim do arrasto mesmo sem o pointerup (senão a página ao lado fica sem clique e a alça segue o mouse).
   splitHandle.addEventListener("pointerdown", (ev) => {
-    ev.preventDefault();
-    splitHandle.setPointerCapture(ev.pointerId);
-    document.body.classList.add("dragging"); contentEl.classList.add("dragging");
     const rect = contentEl.getBoundingClientRect();
-    const move = (e: PointerEvent): void => { const r = clampSplitRatio((e.clientX - rect.left) / rect.width, rect.width, SPLIT_MIN_PX, minDireita(splitVisiveis())); if (r !== null) { splitRatio = r; applySplitRatio(); } };
-    const up = (): void => { document.body.classList.remove("dragging"); contentEl.classList.remove("dragging"); splitHandle.removeEventListener("pointermove", move); splitHandle.removeEventListener("pointerup", up); splitHandle.removeEventListener("pointercancel", up); saveSplit(); };
-    splitHandle.addEventListener("pointermove", move);
-    splitHandle.addEventListener("pointerup", up);
-    splitHandle.addEventListener("pointercancel", up);
+    arrastarAlca(splitHandle, ev, {
+      mover: (e) => { const r = clampSplitRatio((e.clientX - rect.left) / rect.width, rect.width, SPLIT_MIN_PX, minDireita(splitVisiveis())); if (r !== null) { splitRatio = r; applySplitRatio(); } },
+      soltar: () => { contentEl.classList.remove("dragging"); saveSplit(); },
+    });
+    // Depois da chamada: se havia um arrasto preso nesta alça, o arrastarAlca roda o `soltar` dele antes de começar este.
+    contentEl.classList.add("dragging");
   });
   new ResizeObserver(() => { if (splitOnAny()) applySplitRatio(); }).observe(contentEl);
    splitDrop.hidden = true;
