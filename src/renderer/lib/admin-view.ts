@@ -2,7 +2,7 @@
  * Variante: admin. Textos e linhas da página "Suporte" do meu-bot-admin e do seletor de pessoas, sem DOM.
  * Puro: testável com node --test. O desenho fica em admin/suporte-page.ts e admin/picker-chrome.ts.
  */
-import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, SupportPerson, SupportProgress, UsuariosVisao } from "../../shared/ipc";
+import type { Abertura, AdminAction, AdminHealth, ChaveDeAcesso, LicenseDevice, LicenseView, PrepararVisao, MedidorDaBox, MedidorVisao, ElasticaVisao, ElasticaModo, SupportPerson, SupportProgress, UsuariosVisao } from "../../shared/ipc";
 import { tutorialNumber } from "./tutoriais.js";
 import { tam, toneEspaco } from "./espaco.js";
 
@@ -367,7 +367,7 @@ export const MISSING_ADMIN_KEY_TEXT = "⚠ falta a chave ~/.ssh/meu-bot-admin ne
  * (0 a 100, ou null), as linhas de detalhe e o tom do bloco. `alerta` é a linha que explica o tom.
  */
 export interface BlocoDeNumero {
-  id: "disco" | "ram" | "boxes" | "cpu";
+  id: "disco" | "ram" | "boxes" | "cpu" | "gargalo";
   rotulo: string; valor: string; resto: string;
   barraPct: number | null; nivel: "warn" | "bad" | null;
   detalhe: string[]; alerta: string | null; tom: "aviso" | "erro" | null;
@@ -426,4 +426,102 @@ export function blocosDaMaquina(v: Pick<UsuariosVisao, "usuarios" | "discoKb" | 
     }
   }
   return out;
+}
+
+const mbTexto = (mb: number): string => tam(Math.round(mb) * 1024);
+const DICA_GARGALO = "Pelo uso medido de minuto em minuto pelo medidor de recursos desta máquina, não pela soma dos tetos: teto não é reserva, a memória que um usuário não usa fica livre para os outros. Memória: o pior momento da memória própria de todos os usuários juntos contra o teto deles. Processador: a carga em 95% do tempo contra os núcleos.";
+/**
+ * O bloco "Gargalo" da aba Usuários: onde a máquina aperta primeiro, pelo histórico do medidor. null = nada a mostrar
+ * (quem não é o super admin não recebe o histórico). Sem medidor ou sem leitura ainda, o bloco diz o que falta.
+ */
+export function blocoGargalo(r: MedidorVisao | null): BlocoDeNumero | null {
+  if (r === null) return null;
+  const vazio = (resto: string, detalhe: string): BlocoDeNumero => ({ id: "gargalo", rotulo: "Gargalo", valor: "—", resto, barraPct: null, nivel: null, detalhe: [detalhe], alerta: null, tom: null, dica: DICA_GARGALO });
+  if (r.resumo.estado === "sem-medidor") return vazio("sem histórico", "O medidor de recursos ainda não está nesta máquina: instale em Preparar máquina.");
+  const g = r.gargalo;
+  if (r.resumo.estado === "vazio" || g === null) return vazio("medindo", "O medidor acabou de ser ligado: a primeira leitura sai em 1 minuto.");
+  const nome = g.recurso === "ram" ? "a memória" : "o processador";
+  const horas = g.desde !== null && g.ate !== null ? Math.max(1, Math.round((g.ate - g.desde) / 3_600_000)) : null;
+  const periodo = horas === null ? "" : horas < 48 ? `${horas} h` : `${Math.round(horas / 24)} dias`;
+  const detalhe = [g.nivel === "ok" ? `sem gargalo: o recurso mais usado é ${nome}` : `o gargalo é ${nome}`, ...g.itens.map((i) => i.texto)];
+  if (g.cabemMais !== null && g.tipicoMb !== null) detalhe.push(`${g.cabemMais === 0 ? "não cabe mais nenhum usuário" : g.cabemMais === 1 ? "cabe mais 1 usuário" : `cabem mais ${g.cabemMais} usuários`} como os de hoje (uso típico: ${mbTexto(g.tipicoMb)} cada)`);
+  if (g.apertadas.length > 0) detalhe.push(`ficaram sem folga no período: ${g.apertadas.join(", ")}`);
+  if (periodo !== "") detalhe.push(`medido em ${periodo}, ${g.leituras} leituras`);
+  return {
+    id: "gargalo", rotulo: "Gargalo", valor: `${g.usoPct}%`, resto: g.recurso === "ram" ? "da memória no pior momento" : "do processador em 95% do tempo",
+    barraPct: Math.min(100, Math.max(0, g.usoPct)), nivel: g.nivel === "erro" ? "bad" : g.nivel === "aviso" ? "warn" : null, detalhe,
+    alerta: g.nivel === "erro" ? "a máquina está no limite para os usuários que tem: mais um usuário pesado trava os outros" : g.nivel === "aviso" ? "a máquina está ficando pequena: planeje antes de pôr mais usuários" : null,
+    tom: g.nivel === "erro" ? "erro" : g.nivel === "aviso" ? "aviso" : null, dica: DICA_GARGALO,
+  };
+}
+
+/** A faixa que a tela propõe ao marcar uma box como elástica (MB): a mesma de ELASTICA_PADRAO, no processo principal. */
+export const ELASTICA_FAIXA_PADRAO = { baseMb: 3072, maxMb: 10240 } as const;
+/** O que a linha de um usuário mostra da memória elástica: se está marcada, a faixa, a frase do estado e o detalhe do título. */
+export interface ElasticaDaLinha { marcada: boolean; baseMb: number; maxMb: number; texto: string | null; titulo: string; tom: "aviso" | "erro" | null }
+const VERBO: Record<string, [string, string]> = { sobe: ["subiu", "subiria"], desce: ["desceu", "desceria"], cede: ["cedeu", "cederia"], ajuste: ["foi ajustado", "seria ajustado"], erro: ["não mudou", "não mudaria"] };
+const horaCurta = (ms: number, agora: number): string => {
+  const d = new Date(ms), p = (n: number): string => String(n).padStart(2, "0");
+  return agora - ms < 20 * 3_600_000 ? `às ${p(d.getHours())}:${p(d.getMinutes())}` : `em ${p(d.getDate())}/${p(d.getMonth() + 1)}`;
+};
+/**
+ * A memória elástica na linha de um usuário (só o super admin recebe `e`; null = nada a mostrar). `tetoMb` é o teto de
+ * agora na máquina. Em simulação a frase diz o que o teto seria; ligado, o teto e a última mudança, com o motivo.
+ * Mais de 3 pedidos de subida negados em 24 h viram aviso: a máquina ficou pequena para os usuários que tem.
+ */
+export function elasticaDaLinha(e: ElasticaVisao | null, nome: string, tetoMb: number | null, agora: number): ElasticaDaLinha | null {
+  if (e === null) return null;
+  const b = e.boxes.find((x) => x.nome === nome);
+  if (b === undefined) return { marcada: false, ...ELASTICA_FAIXA_PADRAO, texto: null, titulo: "Memória elástica: o teto de RAM desta box acompanha o uso, entre o base e o máximo, um degrau de 1024 MB por vez. Sem a marca, o teto é fixo.", tom: null };
+  const partes: string[] = [];
+  if (e.modo === "desligado") partes.push("desligada na máquina");
+  else if (e.modo === "simulacao") partes.push(b.simuladoMb === null ? "simulação: esperando a primeira leitura" : `simulação: o teto seria ${b.simuladoMb} MB`);
+  else partes.push(tetoMb === null ? "sem teto agora" : `teto em ${tetoMb} MB`);
+  const u = b.ultima;
+  if (u !== null && e.modo !== "desligado") {
+    const v = VERBO[u.tipo]?.[u.modo === "simulacao" ? 1 : 0] ?? u.tipo;
+    partes.push(u.tipo === "erro" ? `${horaCurta(u.quando, agora)}: ${u.motivo}` : `${v} para ${u.paraMb} MB ${horaCurta(u.quando, agora)}${u.motivo !== "" ? ` (${u.motivo})` : ""}`);
+  }
+  const pequena = b.negados24h > 3;
+  if (b.negados24h > 0) partes.push(`${b.negados24h} pedido${b.negados24h === 1 ? "" : "s"} de subida negado${b.negados24h === 1 ? "" : "s"} em 24 h por falta de folga na máquina${pequena ? ": ela ficou pequena para os usuários que tem" : ""}`);
+  return {
+    marcada: true, baseMb: b.baseMb, maxMb: b.maxMb, texto: partes.join(" · "), tom: u?.tipo === "erro" && e.modo === "ligado" ? "erro" : pequena ? "aviso" : null,
+    titulo: `Memória elástica de ${b.baseMb} a ${b.maxMb} MB: sobe um degrau de 1024 MB quando a memória própria passa de 70% do aperto ou há espera por memória, se a máquina tem folga; desce quando o uso de 30 min cabe com folga no degrau de baixo; cede quando a máquina inteira aperta. Nunca abaixo do base.`,
+  };
+}
+/** A linha do modo da memória elástica na aba Usuários: a frase e o que cada botão faz. null = nada a mostrar (sem box marcada, ou quem não é o super admin). */
+export function elasticaDoModo(e: ElasticaVisao | null): { texto: string; botoes: { modo: ElasticaModo; rotulo: string; dica: string }[] } | null {
+  if (e === null || e.boxes.length === 0) return null;
+  const n = e.boxes.length, quem = n === 1 ? `a box ${e.boxes[0]!.nome}` : `${n} boxes`;
+  const simular = { modo: "simulacao" as const, rotulo: e.modo === "ligado" ? "Voltar à simulação" : "Simular", dica: "Só registra o que faria com o teto das boxes marcadas; nada muda na máquina" };
+  const ligar = { modo: "ligado" as const, rotulo: "Ligar de verdade", dica: "O teto de RAM das boxes marcadas passa a mudar sozinho, dentro da faixa de cada uma; confira antes o que a simulação registrou" };
+  const desligar = { modo: "desligado" as const, rotulo: "Desligar", dica: "Para de simular e de mudar: cada box fica com o teto em que está" };
+  if (e.modo === "simulacao") return { texto: `Memória elástica em simulação (${quem}): registra o que faria com o teto, sem mudar nada na máquina.`, botoes: [ligar, desligar] };
+  if (e.modo === "ligado") return { texto: `Memória elástica ligada (${quem}): o teto de RAM acompanha o uso, dentro da faixa de cada box.`, botoes: [simular, desligar] };
+  return { texto: `Memória elástica desligada (${quem} marcada${n === 1 ? "" : "s"}): os tetos ficam como estão.`, botoes: [simular] };
+}
+
+/** Uma barra do histórico de um usuário: a altura (0 a 100), se passou de 85% do aperto, e o que dizer ao passar o mouse. */
+export interface BarraDoHistorico { pct: number | null; alto: boolean; titulo: string }
+export interface HistoricoDaBox { barras: BarraDoHistorico[]; /** Onde fica o aperto na mesma escala (0 a 100); null = sem teto. */ linhaPct: number | null; texto: string; titulo: string }
+/**
+ * O histórico de memória de um usuário para a célula RAM: 24 barras (o maior valor de cada hora), a linha do aperto, uma
+ * frase curta e o título com todos os números (é ele que faz as vezes de tabela). null sem leitura nas últimas 24 h.
+ */
+export function historicoDaBox(b: MedidorDaBox | undefined): HistoricoDaBox | null {
+  if (b === undefined || b.serie24h.every((v) => v === null)) return null;
+  const maior = Math.max(...b.serie24h.map((v) => v ?? 0), b.propriaMaxMb ?? 0);
+  const escala = Math.max(b.apertoMb ?? 0, maior, 1);
+  const n = b.serie24h.length;
+  const barras = b.serie24h.map((v, i): BarraDoHistorico => {
+    const ha = n - 1 - i, quando = ha === 0 ? "na última hora" : ha === 1 ? "há 1 h" : `há ${ha} h`;
+    return v === null ? { pct: null, alto: false, titulo: `${quando}: sem leitura` } : { pct: Math.round((v * 100) / escala), alto: b.apertoMb !== null && v >= b.apertoMb * 0.85, titulo: `${quando}: até ${mbTexto(v)}` };
+  });
+  const partes = [`Memória própria, o maior valor de cada hora nas últimas 24 h${b.apertoMb !== null ? ` (a linha é o aperto, ${mbTexto(b.apertoMb)})` : ""}`];
+  if (b.propriaP50Mb !== null && b.propriaP95Mb !== null && b.propriaMaxMb !== null) partes.push(`no período: metade do tempo até ${mbTexto(b.propriaP50Mb)}, 95% do tempo até ${mbTexto(b.propriaP95Mb)}, pico de ${mbTexto(b.propriaMaxMb)}`);
+  partes.push(b.minutosApertada === 0 ? "nenhum minuto sem folga" : `${b.minutosApertada} min sem folga`);
+  if (b.conversasMax !== null && b.conversasMax > 0) partes.push(`até ${b.conversasMax} ${b.conversasMax === 1 ? "conversa" : "conversas"} ao mesmo tempo${b.mbPorConversa !== null ? `, cerca de ${mbTexto(b.mbPorConversa)} por conversa` : ""}`);
+  if (b.estranguladoPct !== null && b.estranguladoPct >= 1) partes.push(`processador segurado pela cota em ${b.estranguladoPct}% do tempo`);
+  if (b.mortes > 0) partes.push(`${b.mortes} ${b.mortes === 1 ? "processo morto" : "processos mortos"} por falta de memória`);
+  return { barras, linhaPct: b.apertoMb === null ? null : Math.round((b.apertoMb * 100) / escala), texto: `pico ${mbTexto(maior)}${b.minutosApertada > 0 ? ` · ${b.minutosApertada} min sem folga` : ""}`, titulo: `${partes.join(" · ")}.` };
 }

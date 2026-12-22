@@ -824,6 +824,55 @@ pessoa conversa pela box dela; o root fica para as abas de admin.
   Estado `CONTEXTO=<arquivos> <com o bloco>`; subir `CONTEXTO_VERSAO` quando o texto mudar faz o item voltar a
   "falta" em toda máquina. Entra no "Criar usuário" e no "Nova VPS"; auditoria `maquina.contexto`.
 
+## Memória elástica: o teto de RAM que acompanha o uso, só nas boxes do super admin (21 dez 2026)
+
+- **Motivo:** o teto de RAM de uma box era fixo e mudado à mão. Em 21 dez 2026 foi preciso subir o de uma box três
+  vezes no mesmo dia (3 → 4 → 10 GB) para o trabalho dela voltar. Decisão do dono: o teto muda sozinho numa faixa, e
+  **só para o super admin**; os outros usuários seguem com teto fixo (mais adiante poderão comprar).
+- **Agora:** o medidor de recursos (versão 2; "Preparar máquina" mostra o item como "falta" até atualizar) olha, depois
+  de cada medida, as boxes marcadas em `/etc/meu-bot/memoria-elastica.json` (só do root) e sobe, desce ou cede um
+  degrau de 1024 MB dentro da faixa da box. As regras e os números estão em `docs/planos/memoria-elastica.md`, fase 3.
+  Box sem a marca nunca tem o teto mexido por ele.
+- **Entra em simulação:** o modo padrão só registra o que faria (`/var/lib/meu-bot-medidor/elastico.csv`) e guarda o
+  teto que a box teria; nada muda na máquina. O super admin confere a linha da box por alguns dias e então clica em
+  "Ligar de verdade". Dá para voltar à simulação ou desligar; a box fica com o teto em que está.
+- **Na tela, só para o super admin:** na coluna "RAM máx" de cada usuário comum, a caixa "elástica" com a faixa (de …
+  a … MB) e a frase do que o teto fez ("subiu para 5120 MB às 14:02 (memória própria em 3900 MB)"). Acima da tabela,
+  quando há box marcada, a linha do modo com a troca. Os canais `admin:elastica-marcar` e `admin:elastica-modo` são
+  recusados no processo principal para quem não é o super admin (`medidor-admin.ts`).
+- **O campo "RAM máx" continua valendo:** numa box elástica ligada, o valor salvo à mão é de onde a regra segue (se
+  ficar fora da faixa, volta para dentro dela no minuto seguinte). Para mudar o piso ou o topo, mude a faixa.
+- **Com o freio de conversas:** o teto sobe a 70% do aperto e o freio segura a conversa nova a 80%; numa box elástica
+  com folga na máquina, o teto cresce antes de alguém esperar. Quando a máquina nega a subida, vale o freio.
+- **Quando a máquina inteira aperta:** a box elástica cede um degrau por minuto até o base, mesmo que esteja usando
+  mais que isso. Ela fica apertada (o freio segura as conversas novas dela) para as boxes de teto fixo não pagarem
+  pelo extra: o que passa do base é sempre sobra da máquina.
+- **Conferir à mão, como root:** `python3 /opt/meu-bot-medidor/medidor.py --elastico` (o modo e as boxes marcadas) e
+  `tail /var/lib/meu-bot-medidor/elastico.csv` (quando, box, de, para, tipo, modo, motivo).
+
+## Medidor de recursos: o histórico por usuário e o bloco Gargalo (21 dez 2026)
+
+- **Motivo:** a aba Usuários só mostra o instante da leitura. Uma máquina travou com 9 a 10 conversas de um usuário só
+  (teto de 3 GB, espera por memória a 99%), e não havia como ver depois o que aconteceu nem dizer, com mais usuários
+  chegando, onde ela aperta primeiro. O desenho inteiro (freio de conversas, teto elástico só do super admin) está em
+  `docs/planos/memoria-elastica.md`; esta é a fase 1.
+- **Agora:** item "Medidor de recursos" no Preparar máquina (`medidor`, entra no "Aplicar o que falta"). É um
+  programa do root (`MEDIDOR_PY`, em `src/main/admin/medidor-core.ts`; vai embutido no app) em
+  `/opt/meu-bot-medidor`, rodado a cada minuto pelo timer `meu-bot-medidor`. Ele lê o cgroup de cada usuário de login
+  (`user-<uid>.slice`: memória própria e com cache, aperto e teto, espera por memória e processador, contadores de teto
+  batido, mortes e processador segurado) e conta as respostas do agente em andamento (processos `claude -p`); grava uma
+  linha por usuário e uma da máquina em `/var/lib/meu-bot-medidor/AAAA-MM-DD.csv` (UTC, só do root) e apaga os dias
+  com mais de 30. Não mata processo nem fala com a rede, e só muda o teto das boxes marcadas como elásticas (seção acima).
+- **Na tela, só para o super admin** (canal `admin:medidor`, recusado no processo principal para os outros): o bloco
+  "Gargalo" (`gargaloDe`: o pior momento da memória própria de todos os usuários contra o teto deles, e a carga em 95%
+  do tempo contra os núcleos; o recurso mais usado é o gargalo, com aviso a 75% e erro a 90%) e, na coluna RAM, 24 barras
+  com o maior valor de cada hora. O resumo é calculado na máquina (`medidor.py --resumo 7`); o painel não baixa o CSV.
+- **Conferir à mão, como root:** `python3 /opt/meu-bot-medidor/medidor.py --resumo 1` imprime o resumo de um dia;
+  `tail -3 /var/lib/meu-bot-medidor/$(date -u +%F).csv` mostra as últimas linhas. Para tirar:
+  `systemctl disable --now meu-bot-medidor.timer` e apagar as duas pastas e as duas unidades.
+- Mudou o programa: suba `MEDIDOR_VERSAO` (e o `VERSAO` dentro dele); a máquina com versão menor volta a "falta".
+  Auditoria `maquina.medidor`. O texto de "Contexto para os agentes" lista o medidor (`CONTEXTO_VERSAO` 4).
+
 ## Freio de conversas: sem memória na box, o turno novo espera a vez (21 dez 2026)
 
 - **Motivo:** uma box com teto de 3 GB travou inteira com 9 a 10 conversas ao mesmo tempo (espera por memória a 99%,
