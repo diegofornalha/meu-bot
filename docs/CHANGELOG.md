@@ -19,6 +19,358 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 22 de dezembro de 2026 · v1.15.0
+
+### Acervo à venda no Marketplace
+#### Novo
+- O Acervo, a página com tudo o que o seu agente sabe fazer, agora é vendido sozinho no Marketplace, por R$ 97 por mês, entre os Módulos. O plano Pro continua incluindo o Acervo.
+
+### Acervo: adicional do meu-bot
+#### Novo
+- O Acervo passa a ser um adicional do meu-bot: quem não tem o plano Pro pode ter só a página Acervo. Ele ainda não está à venda no Marketplace: por enquanto é liberado por cortesia.
+
+### Acervo no Claude Code Compartilhado
+#### Novo
+- No Claude Code Compartilhado, o Acervo aparece na lateral para quem tem o adicional Acervo ou o plano Pro, como já acontece com o Navegador. Sem eles, continua fora.
+- No Acervo do Claude Code Compartilhado não aparece mais a seção das skills do agente do WhatsApp, que lá não existe.
+
+### Quem entra: os selos dizem qual chave é cada uma
+#### Melhorado
+- No cartão "Quem entra", duas chaves do mesmo tipo na mesma conta apareciam como "você você" ou "cliente cliente", e parecia repetição. Agora cada selo diz qual é: "você · app admin" e "você · chave pessoal", "cliente · aparelho 1" e "cliente · aparelho 2", "entrega · caixa" e "entrega · auditoria". Com uma chave só, o rótulo continua curto.
+
+### Vigia de acessos: a máquina registra quem entrou por SSH
+#### Novo
+- Preparar máquina ganhou o "Vigia de acessos": a própria máquina passa a registrar na auditoria do root quem entrou por SSH (como root, ou um admin numa box), com o nome vindo da chave que o super admin autorizou, e não do que o app de quem entrou diz.
+- O vigia avisa quando aparece numa conta uma chave que ninguém autorizou pelo meu-bot, e tira a cópia que um admin autorizado deixar na própria conta para continuar entrando depois de revogado.
+
+### Admin só entra nas boxes que o super admin autorizar
+#### Novo
+- meu-bot-admin-gestao, aba Usuários: o cartão "Quem entra" mostra as chaves que abrem cada conta da máquina (root incluído) e de quem é cada uma: você, um admin, o cliente ou uma chave desconhecida. Avisa quando alguma chave que não é sua entra como root.
+- O super admin autoriza e revoga cada admin por box, tira uma chave desconhecida e copia o código de acesso da box para mandar ao admin autorizado. A autorização fica num arquivo da máquina que a box não consegue mudar; revogar vale para as próximas entradas.
+- Preparar máquina ganhou o item opcional "SSH só por chave", que desliga a senha no SSH da máquina.
+#### Mudou
+- A chave que o meu-bot-admin põe numa conta passa a levar o nome do admin, e o registro de auditoria dessa ação mostra a impressão digital da chave.
+
+### Admin: Auditoria e Preparar máquina no desenho novo
+#### Mudou
+- A Auditoria do meu-bot-admin segue o desenho das outras páginas: os selos dizem se a central e a cópia da máquina estão íntegras, a tabela fica numa caixa com mais respiro e o texto de cada registro ocupa a largura que sobra. Em janela estreita o registro continua uma lista compacta.
+- O Preparar máquina mostra cada item com ✓ ou ✗ na frente e um selo à direita ("ok", "falta" ou "com você"); o resultado de "Aplicar o que falta" aparece numa faixa com ícone.
+
+### Admin: Claude Code Global e Link Público no desenho novo
+#### Mudou
+- As páginas Claude Code Global e Link Público Global do meu-bot-admin seguem o desenho das outras: o estado de cada conta do rodízio aparece num selo colorido, "ligado" e "desligado" ganham um ponto, as tabelas ficam numa caixa com mais respiro e o resultado de cada ação aparece numa faixa com ícone.
+- Em janela estreita (iPhone Duo fechado), cada conta do rodízio, cada usuário e cada item no ar vira um cartão com os mesmos botões, em vez de uma tabela que rolava de lado.
+
+### Admin: a página Suporte no desenho novo
+#### Mudou
+- A página Suporte do meu-bot-admin segue o desenho da página Usuários: a saúde da máquina, a licença, o uso do app e o progresso nos tutoriais mostram ✓ ou ✗ na frente de cada linha, o cartão "Conta e licença" ficou dividido em partes com título (conta, licença gravada na máquina, devices e ajustes), cada device mostra o estado num selo e os erros e resultados das ações aparecem numa faixa com ícone.
+- O cartão de backup e os Registros ganharam o mesmo desenho; os botões e o que cada um faz continuam iguais.
+
+### Admin: a página Usuários no desenho novo
+#### Mudou
+- A página Usuários do meu-bot-admin ficou mais fácil de ler: disco, RAM, boxes e CPU aparecem em blocos com o número em destaque (a RAM com barra), os avisos ganharam uma faixa com ícone, as chaves de "Quem entra" e a pressão de cada box viraram selos, e a tabela dos usuários tem cabeçalho e linhas com mais respiro.
+- Em janela estreita (iPhone Duo fechado), cada usuário vira um cartão com os mesmos campos e botões, em vez de uma tabela que rolava de lado.
+
+### Anexos na conversa: arquivos na conversa, um adicional que se liga na página Módulos
+#### Novo
+- Anexos na conversa: com o adicional ligado, um clipe ao lado do Novo anexa imagens, PDFs e qualquer arquivo à mensagem, e arrastar arquivos para a caixa de escrever também anexa. Cada arquivo vira uma etiqueta em cima do campo, com o nome, o tamanho e um × para tirar, e a mensagem pode ir só com os anexos.
+- O bot lê cada arquivo antes de responder, nos modos Conversa e Agente. Quando o bot roda em outra máquina, o app leva os arquivos até lá antes de mandar a mensagem.
+- Os anexos são o adicional "Anexos na conversa", R$ 97 por mês, à parte do plano, no meu-bot e no Claude Code Compartilhado. Ele fica no novo bloco "Adicionais" da página Módulos: sem o adicional, o cartão tem "Assinar", com o pagamento no navegador; depois do pagamento, o cartão passa a "Ligar", sem reiniciar o app. Desligado, o clipe some e a caixa fica como antes.
+#### Mudou
+- Arrastar um arquivo para a caixa de escrever deixou de escrever o caminho dele no texto. Com os anexos ligados, o arquivo vira anexo; sem eles, aparece na conversa um aviso com o botão que abre a página Módulos.
+
+### Auditoria no admin: limpar a tela e páginas
+#### Novo
+- A aba Auditoria do meu-bot-admin-gestao ganhou o botão "Limpar": a tela fica vazia e passa a mostrar só o que acontecer dali em diante. Nada é apagado: os registros continuam guardados na central e na máquina, "Ver" os traz de volta e a prova exportada leva todos. A própria limpeza fica registrada.
+- Histórico grande vem em páginas de 25 registros, com "Mais novos" e "Mais antigos".
+#### Melhorado
+- Em janela estreita, cada registro da auditoria aparece num bloco, sem colunas espremidas.
+
+### Admin: box suspensa deixa de derrubar as conexões da máquina
+#### Corrigido
+- "Atualizar todas" terminava em "0 atualizada(s) · … Connection closed" quando uma box estava suspensa: o admin tentava entrar numa conta que a máquina recusa de propósito. Agora a aba Usuários mostra o selo "suspensa", o botão não a conta, e ela atualiza sozinha quando for reativada.
+- A box suspensa sai da lista do seletor do admin (uma nota diz quais ficaram de fora) e da varredura de saúde. As tentativas repetidas nela faziam a máquina recusar também as conexões boas do admin, e telas como a Auditoria falhavam com "Connection closed".
+
+### Conversa: as ferramentas do agente num cartão só
+#### Mudou
+- As ferramentas que o agente usa numa resposta aparecem juntas num cartão recolhido. Enquanto ele trabalha, uma linha mostra ao vivo o que está fazendo; no fim, vira "Usou N ferramentas" com um resumo, e cada ferramenta se abre para mostrar os comandos e o resultado.
+
+### Contas do Claude: a máquina que responde pelas contas adicionadas não aparece mais como "deslogada"
+#### Corrigido
+- Quem saía do Login padrão e ficava só com as contas adicionadas via "Claude Code · deslogado" na lateral, o tutorial 1 de volta a pendente e a boas-vindas pedindo para entrar no Claude Code, com o Claude respondendo normalmente. Agora a lateral diz "Claude Code · N contas" e o tutorial 1 fica concluído.
+- O seletor de máquinas e o resumo do suporte também deixam de dizer "Claude Code deslogado" numa máquina em que as contas adicionadas respondem.
+- No WhatsApp pelo OpenClaw, o agente recém-instalado passa a usar o Claude também quando a máquina responde só pelas contas adicionadas.
+
+#### Mudado
+- Na lista "Contas do Claude nesta máquina", o cartão "Login padrão" deslogado não aparece mais quando outra conta já responde. Ele continua aparecendo quando está logado, ou quando é a única conta da máquina.
+- No tutorial "Mais contas do Claude", o resumo diz "N contas" (sem "além da principal") quando a máquina não tem o Login padrão.
+
+### Computador: à venda avulso no Marketplace
+#### Novo
+- O Computador, a tela da máquina do bot ao vivo, agora também é vendido sozinho no Marketplace, por R$ 97 por mês: com ele, a página Computador aparece na lateral e abre liberada. O Pro continua incluindo o Computador.
+- Sem o Pro nem o Computador, a página mostra a oferta e o botão leva direto ao Computador no Marketplace.
+
+### Contas do Claude: "Conferir tudo" para o super admin
+#### Adicionado
+- Na lista "Contas do Claude nesta máquina", ao lado da contagem ("10 contas"), o super admin ganhou o botão "Conferir tudo": a máquina relê na hora o uso da sessão e da semana de todas as contas do rodízio, e a lista volta com os números de agora. Antes, o uso de uma conta só mudava quando ela respondia a alguém, e conta parada mostrava o percentual de horas atrás. Conferir não gasta o limite de nenhuma conta; a que não responder fica como estava, e o recado diz quantas foram lidas. O botão aparece depois que o Claude Code Global da máquina for atualizado.
+
+### Configurações: Aparência, Notificações, Texto, Segurança, Recursos e Avançado em cartões
+#### Mudou
+- Cada ajuste dessas páginas fica numa linha de um cartão: o nome e o interruptor em cima, a explicação logo abaixo, sem passar por baixo do interruptor.
+- Em Notificações, o "Testar" virou uma linha própria, "Enviar um aviso de teste", com a dica de permitir as notificações caso o aviso não apareça.
+- Em janela estreita, a escolha do tema ocupa a largura toda e "Igual ao do computador" cabe no botão.
+#### Corrigido
+- Em "Sua conta", duas leituras da licença feitas em seguida não deixam mais a resposta mais antiga pintar por cima da nova.
+
+### Configurações com desenho novo: janela maior e "Sua conta" em cartões
+#### Mudou
+- As Configurações abrem numa janela maior, com a lista dos assuntos mais folgada à esquerda.
+- "Sua conta" foi redesenhada em cartões: a conta com a foto (ou a inicial), o e-mail e o botão Sair; a licença deste bot numa tabela, com o estado em destaque, os add-ons em etiquetas e uma barra de quantos aparelhos estão em uso; e os aparelhos numa lista, um por linha, que abre para mostrar os apps e as versões de cada um.
+- O aviso de que a sua conta tem uma licença para usar neste bot virou uma faixa em destaque, com o botão ao lado.
+- Em janela estreita, as Configurações ocupam a janela inteira: primeiro a lista dos assuntos e, ao tocar em um, o assunto com "‹ Configurações" para voltar.
+#### Corrigido
+- No modo gravação, o e-mail da conta também some da linha de resumo de "Sua conta".
+
+### Console: o Marketplace vem primeiro
+#### Mudou
+- No console da conta, o Marketplace passou a ser o primeiro item do menu, antes da Visão geral, no celular e no computador; ao entrar, a Visão geral continua sendo a página que abre.
+
+### Console da conta no celular
+#### Melhorado
+- O console da conta no celular ganhou abas embaixo e o menu "Mais"; o Marketplace ficou mais fácil de ler em tela pequena.
+- No computador, o menu lateral do console ganhou ícones novos e grupos, e o Tema e o Sair ficam no menu da conta, aberto pelo seu nome no pé da lateral.
+
+### Tutorial 2: "Ajustes e histórico" fica como você deixou
+#### Corrigido
+- No tutorial "Mais contas do Claude", o cartão "Ajustes e histórico" podia reabrir sozinho logo depois de fechado, quando a lista de contas era relida no mesmo instante. Agora ele fica fechado.
+
+### Contas do Claude: ocultar uma conta da lista
+#### Adicionado
+- Cada conta da lista "Contas do Claude nesta máquina" ganhou o botão "Ocultar", ao lado do "Remover": ela some da lista só neste computador e continua no rodízio. As ocultas ficam em "Ocultas", no fim da lista, com o botão "Mostrar" para trazê-las de volta.
+
+### Controle externo (MCP): mandar mensagem a uma conversa pelo id
+#### Novo
+- `conversa_enviar` aceita o `id` da conversa (de `conversas_listar`): a mensagem vai àquela conversa sem trazê-la para a frente, e a tela de quem está usando o app não muda. Antes só dava para mandar na conversa da frente, e quem tocava várias conversas por fora precisava trocar a aba da pessoa a cada mensagem.
+
+### Controle externo (MCP): agora um adicional, e você escolhe o que o Claude Code ou o Cursor vê
+#### Novo
+- O Controle externo (MCP), que deixa o Claude Code ou o Cursor do seu computador usar o app por você, agora é um adicional de R$ 97 por mês, entre os Módulos do Marketplace. O plano Pro e o teste grátis de 3 dias continuam incluindo.
+- Em Configurações › Controle externo (MCP), você liga e desliga o que o cliente vê, por grupo: Conversas, Interface do app, Navegador, Terminais e tela dividida, Estado e diagnóstico. Depois de mudar, reconecte o Claude Code ou o Cursor para ele ver a lista nova.
+- Em Módulos › Adicionais, um cartão novo mostra se o Controle externo está liberado e leva direto à escolha.
+#### Mudou
+- Sem o Pro e sem o adicional, o Claude Code ou o Cursor recebe um aviso de que o Controle externo agora é um adicional e de onde assinar. A porta, a chave e o que estava ligado ficam guardados: assinou, volta a funcionar sem reinstalar.
+- Numa instalação nova, o Controle externo começa desligado.
+- O Permitir suporte e o Inspector continuam funcionando para todo mundo, e abrir o Inspector não liga mais o seu Controle externo.
+
+### Conversa: caixa de escrever e linha de uso com desenho novo
+#### Mudou
+- A caixa de escrever virou um cartão só: o campo em cima, que cresce com o texto, e embaixo os botões de modo à esquerda e "Novo" e "Enviar" à direita.
+- A linha de uso, acima da caixa, mostra o modo numa etiqueta colorida e os limites de sessão e da semana em barras, com o percentual em destaque. A barra fica amarela perto do limite e vermelha quando ele está no fim. Em janela estreita a linha tira primeiro o que importa menos e nunca corta um item no meio.
+- O tempo até a renovação do limite aparece como "agora" (antes, "now").
+- A seta que recolhe a caixa de escrever fica no fim da linha de uso; com a caixa recolhida, a mesma seta a traz de volta.
+- Os botões de modo usam ícones simples (balão para Conversa, robô para Agente), no lugar do mascote.
+- Menos movimento: saíram o brilho que corria nos botões "Enviar" e "Novo" e os mascotes que saltavam do "Novo".
+- No modo de depuração, a faixa com a versão e o estado do app passou do alto para o rodapé da janela.
+
+### Conversa: barra do topo, aba e conversa vazia com desenho novo
+#### Mudou
+- Na barra do topo, o avatar da sua conta passou para o fim, depois de "Configurações"; a versão e os selos ficam antes do "Buscar". O nome da máquina ficou um pouco maior.
+- Na aba da conversa, o modo aparece numa etiqueta colorida, da mesma cor da etiqueta da linha de uso.
+- Uma conversa nova, ainda sem mensagens, mostra o aviso de abertura no meio da tela, com um ícone e o nome do bot em destaque. Depois da primeira mensagem ele volta a ser a linha discreta do alto.
+
+### CRM: à venda avulso no Marketplace
+#### Novo
+- O CRM próprio, com o agente anotando as conversas do WhatsApp, agora também é vendido sozinho no Marketplace, por R$ 97 por mês. O Pro continua incluindo o CRM. No Gmail, o CRM aparece pela extensão do Navegador, que vem com o Navegador do agente ou com o Pro.
+- Sem o Pro nem o CRM, o tutorial do CRM leva direto ao CRM no Marketplace.
+
+### A faixa "Escrever" só aparece numa conversa
+#### Melhorado
+- Com a barra de escrever recolhida (Cmd+B), a faixa "⌃ Escrever" aparecia também em páginas como Usuários, Suporte e Auditoria, onde não há o que escrever. Agora ela só aparece com uma conversa na frente; nas páginas, a barra volta pelo Cmd+B.
+
+### Fila de mensagens: um adicional que se liga na página Módulos
+#### Mudou
+- Escrever a próxima mensagem enquanto o agente ainda responde passou a ser o adicional "Fila de mensagens", R$ 97 por mês, à parte do plano, no meu-bot e no Claude Code Compartilhado. Com ele ligado, o que você manda durante a resposta entra na fila acima da caixa e segue sozinho, uma mensagem de cada vez.
+- Sem o adicional (ou com ele desligado), a caixa de escrever espera a resposta terminar, como era antes da fila.
+- O cartão "Fila de mensagens" fica no bloco "Adicionais" da página Módulos, ao lado dos Anexos: sem o adicional, "Assinar", com o pagamento no navegador; depois do pagamento, "Ligar", sem reiniciar o app. Na conta de super admin, a fila já vem incluída e ligada.
+
+### Conversa: dá para escrever enquanto o agente responde
+#### Melhorado
+- A caixa de escrever não trava mais durante a resposta: o que você manda entra numa fila acima da caixa e sai sozinho, na ordem, quando a resposta termina.
+- Cada mensagem da fila pode ser editada (volta para a caixa) ou tirada; "Limpar" esvazia a fila.
+- Parar a resposta, ou uma resposta com erro, pausa a fila em vez de mandar a próxima: as mensagens ficam, e "Enviar agora" retoma.
+
+### Admin: rodízio de contas legível com a lateral aberta
+#### Corrigido
+- Em Claude Code Global, com a lista lateral aberta, o estado de cada conta ("disponível", "no limite até…") aparecia partido letra a letra e o e-mail quebrava no meio. Agora a conta mostra o número em cima e o e-mail embaixo, o estado fica numa linha só e, quando a página fica estreita, cada conta vira um cartão (o mesmo vale para as tabelas de Usuários e Link Público).
+
+### Google e E-mail: à venda avulso no Marketplace
+#### Novo
+- A Conta Google e o E-mail agora também são vendidos juntos, sozinhos, no Marketplace, por R$ 97 por mês: com eles, as páginas Conta Google e E-mail aparecem na lateral e o agente lê o Gmail por você. O Pro continua incluindo os dois.
+- Sem o Pro nem o Google e E-mail, as duas linhas saem da lateral; o bloqueio leva direto ao Google e E-mail no Marketplace.
+
+### Barra lateral: cartão do Claude Code no alto, com interruptor e nível de acesso
+#### Mudou
+- O estado do agente (WhatsApp, Claude Code, modo grátis, Este computador) subiu do pé da lateral para um cartão logo abaixo da máquina, com o título da seção acima e cada linha separada por um fio.
+- "Claude Code · global" agora mostra o nome e a etiqueta "global" na ponta da linha.
+- "Este computador" liga e desliga por um interruptor, no lugar dos botões "ligar" e "desligar".
+- Abaixo dele, o nível de acesso é um seletor com "Acesso completo" e "Só a pasta". Escolher "Acesso completo" abre a mesma confirmação do sistema do tutorial 20; "Só a pasta" vale na hora e mostra a pasta logo abaixo.
+- A busca de conversas desceu para depois das Páginas e fica grudada no alto quando a lista rola.
+- A página aberta aparece em azul claro, com o ícone azul e o nome em negrito.
+
+### Barra lateral com desenho novo
+#### Mudou
+- A barra lateral agora é uma coluna da janela, do alto até o rodapé, ao lado da conversa e da caixa de escrever. A conversa fica num cartão próprio.
+- No alto da lateral, a máquina desta janela aparece num cartão: clicar nele abre o seletor de máquinas. Logo abaixo vem a busca.
+- As páginas (Tutoriais, Acervo, Navegador…) ficam numa seção "Páginas", já aberta, que rola junto com as conversas. O título recolhe e mostra a seção.
+- As conversas aparecem com o título em negrito, a data na ponta e a prévia embaixo, sem o círculo com a inicial. A conversa que está na frente fica em destaque.
+- O estado do agente (WhatsApp, Claude Code, modo grátis) desceu para um cartão no pé da lateral: "Agente · 0 de 2 prontos".
+- O botão que mostra e esconde a lista saiu da linha das abas e foi para a barra do topo, logo no começo.
+
+### Janela estreita: a lista abre como gaveta
+#### Mudou
+- Com a janela estreita (até 760 px), a lista de conversas não toma mais a tela inteira: ela abre por cima da conversa, como uma gaveta, e o resto fica escurecido atrás.
+- A gaveta fecha no ×, ao lado do nome da máquina, clicando fora dela, com Esc ou ao abrir uma conversa ou página. O botão da lista na barra do topo (ou Cmd+B) abre e fecha.
+- Sem nenhuma conversa aberta a gaveta já vem aberta, e agora dá para fechá-la e ver a tela de início.
+- Na janela estreita, a faixa de depuração mostra cada informação numa linha, sem cortar o texto com reticências.
+
+### Barra lateral recolhida vira uma coluna de ícones
+#### Mudou
+- Recolher a lista de conversas não some mais com a barra lateral: fica uma coluna estreita com os ícones da máquina, da busca, de cada página (com o número de tutoriais por fazer), das conversas e do agente.
+- Clicar num ícone abre a lateral no lugar dele: a lupa já com o cursor na busca, o agente com o cartão aberto. A bolinha da máquina abre o seletor de máquinas.
+- O ícone do agente ganha um ponto âmbar quando falta conectar algo.
+- O botão da lista alterna entre a lateral inteira e a coluna de ícones, e o app lembra a escolha. "Recolher tudo" (Cmd+B) continua escondendo a lateral inteira e, ao voltar, ela aparece como estava.
+
+### Console: o Marketplace organizado por categoria, com filtros e cartões novos
+#### Melhorado
+- O Marketplace do console abre com um topo novo e mostra os itens em seções (Plano, Módulos, Apps, Adicionais e Extras), cada uma com a sua contagem.
+- Dá para filtrar por categoria e por situação (Você tem, Disponível, Em breve), junto com a busca; o filtro fica no endereço, para mandar o link.
+- A seção Módulos mostra também os módulos que estão chegando (Navegador do agente, Anexos na conversa, Computador, Google e E-mail, CRM), como "Em breve" até entrarem à venda.
+- Os cartões ganharam ícone, até três benefícios, a linha do que é preciso ter antes ("Exige o Claude Code Compartilhado"), o preço em destaque e o botão Contratar no que a conta ainda não tem, com o rodapé sempre alinhado embaixo.
+- No celular (360 px) os filtros rolam de lado numa linha só e os cartões ficam numa coluna; claro e escuro.
+
+### Claude Code Compartilhado: o modelo mais avançado vira um adicional de R$ 97 por mês
+#### Novo
+- No Claude Code Compartilhado, o modelo mais avançado do Claude (hoje o Fable) passa a ser um adicional de R$ 97 por mês, contratado no Marketplace. Quem não contrata conversa do Opus para baixo: no botão de modelo, embaixo do balão, o Fable aparece com cadeado e o preço, e o toque abre o Marketplace no item. O adicional vale em até 5 minutos depois do pagamento.
+- Quem usa a própria conta do Claude (o meu-bot comum e o "Este Mac") continua escolhendo o Fable sem pagar nada a mais.
+
+### Jogo da cobrinha vira módulo, e Módulos é a tela de quando todas as abas fecham
+#### Novo
+- O jogo da cobrinha agora é um módulo que você escolhe ter ou não: em Módulos, no bloco "Já incluído", o cartão "Jogo da cobrinha" tem "Ligar" e "Desligar".
+- Tutorial 22 "Jogo da cobrinha": mostra como ligar o módulo, jogar e tirá-lo quando não quiser mais.
+#### Alterado
+- Ao fechar todas as abas, a página Módulos aparece no lugar da cobrinha. Com o módulo ligado, a cobrinha volta a ocupar a tela sem abas.
+- A página Módulos passa a existir também em "Este Mac".
+
+### Módulos: escolha quais aparecem na lateral
+#### Novo
+- Na ficha de cada módulo, ao lado de "Testar conexão", há o "Mostrar na lateral". Marcado, o módulo ganha uma linha em Páginas, na lateral, que abre a página dele (o Estúdio, por exemplo) ou, se ele não tem página, a ficha. Todo módulo ligado já entra marcado; desmarque o que não quiser ver ali, e ele não volta sozinho. A escolha vale por máquina.
+
+### Módulos: página redesenhada, com o convite e o guia para criar o seu módulo
+#### Adicionado
+- A página Módulos ganhou a faixa "Para quem cria" e o guia "Como criar um módulo", que explica o que o repositório precisa ter, como importar pelo link e como compartilhar. Publicar no Marketplace e vender suporte aparece como "em breve".
+#### Alterado
+- Módulos ficou mais fácil de ler: os botões do topo ao lado do título, cada produto e "Meus módulos" em cartões, o repositório e o commit em destaque na linha de origem, e os três vistos do que acontece ao importar pelo link. Em janela estreita tudo vira uma coluna só.
+
+### meu-bot: a lateral mostra só o que você tem
+#### Mudou
+- No meu-bot, o Acervo, a Conta Google, o E-mail, o Computador e o Navegador passam a ser adicionais: a página só aparece para quem tem o adicional dela ou o plano Pro. No plano grátis ficam os Tutoriais, os Módulos e a instalação do agente. Nada é apagado: as skills, a conta Google conectada e os dados continuam na máquina, e a página volta quando o adicional volta.
+
+### Importar skill ou módulo: o recado de repositório privado diz o que fazer
+#### Corrigido
+- Ao importar uma skill ou um módulo de um repositório privado, o recado só dizia que a máquina não tinha acesso e mandava conectar o GitHub, mesmo no app que não tem essa tela (como o Claude Code Compartilhado). Agora ele diz para deixar o repositório público no GitHub e tentar de novo, e só oferece conectar o GitHub onde o app tem como fazer isso; no caso dos módulos, diz o comando para logar o git do seu computador.
+
+### Recados do meu-bot no app
+#### Novo
+- O meu-bot pode deixar um recado para você: ele chega como notificação e fica num cartão "meu-bot" no topo do app (no seletor e na janela) até você tocar em "Dispensar". Quando o recado tem um botão, ele abre o link no navegador.
+- No console, em Perfil, a nova chave "Recados no app" desliga as ofertas e novidades. Os recados que o suporte escreve só para você continuam chegando.
+- No meu-bot-admin-gestao, cada conta da janela Contas ganhou o botão "Recado", e a nova vista "Recados" manda para um grupo (teste grátis acabou, em teste, Free, máquina sem backend, app antigo), com a contagem antes do envio e o que chegou, foi clicado e foi dispensado. Quem já recebeu um recado de grupo nos últimos 7 dias fica de fora do próximo.
+
+### Navegador do agente: à venda avulso no Marketplace
+#### Novo
+- O Navegador do agente agora também é vendido sozinho no Marketplace, por R$ 97 por mês: com ele, a página Navegador abre liberada e o agente navega por você, no meu-bot e no Claude Code Compartilhado. O Pro continua incluindo o Navegador.
+- No Claude Code Compartilhado, a página Navegador só aparece na lateral para quem tem o adicional. Quem administra já o tem.
+- Ligar o 🤖 do Navegador numa máquina que ainda não tinha o lado do agente agora o prepara sozinho, como o 📱 do WhatsApp já fazia.
+
+### Limite de uso: a conversa retoma sozinha quando o limite volta
+#### Novo
+- Quando as contas do Claude chegam no limite com a resposta pela metade, a conversa avisa "Retomo sozinho às 08:21, de onde parei" e, nessa hora, manda "Continue de onde parou." por você. O aviso tem um Cancelar. Se o computador estava dormindo na hora, a retomada sai quando ele acorda (até 12 horas depois).
+- Se a retomada não tiver resposta (a máquina fora do ar, o limite ainda não voltou), o app tenta de novo em 5, 15 e 30 minutos antes de deixar com você.
+#### Mudou
+- Uma resposta que para no limite de uso pausa a fila de mensagens, como qualquer resposta que não terminou bem; a retomada solta a fila de novo.
+- Controle externo (MCP): `conversas_listar` mostra `retomaEm` nas conversas que vão retomar sozinhas.
+
+### Limite de uso no meio da resposta: a conversa segue na próxima conta
+#### Corrigido
+- Quando a conta do Claude batia o limite de uso com a resposta já pela metade, a conversa acabava em "[erro … limite de uso da conta]" e ficava parada até alguém escrever, mesmo com outra conta livre na máquina. Agora a resposta continua na próxima conta, de onde parou, com o aviso de troca de conta na conversa.
+- Sem outra conta livre, a resposta ainda para no limite, mas o trabalho feito até ali fica guardado: ao mandar "continue", o agente retoma do ponto em que estava em vez de recomeçar de um resumo da conversa.
+
+### Claude Code Compartilhado: sem limite de contas por participante
+#### Mudou
+- Cada participante pode pôr no rodízio quantas contas do Claude quiser; antes a quarta era recusada ("você já tem 3 contas no rodízio"). Vale com o backend 1.18.25.
+
+### Seletor com desenho novo
+#### Mudou
+- A tela de escolher o bot ficou mais limpa: cabeçalho com ícone e a versão num selo, abas com a contagem de máquinas, busca com lupa e um rodapé que mostra a sua conta e o prazo do plano.
+- "Sincronizar ssh", "Intro" e "Onboarding" saíram do rodapé e ganharam uma linha própria, acima de "Mais opções".
+- No meu-bot-admin a cor de destaque passou a ser verde (o meu-bot continua azul), para dar para saber em qual app se está só de olhar. Os botões abaixo da lista (Adicionar, Nova VPS, Sincronizar ssh, Produtos, Contas) ganharam ícones.
+- As janelas Produtos, Contas, Contas deste Mac e a de alívio acompanham os mesmos botões, abas e campo de busca.
+- Saíram o brilho colorido atrás do título e o brilho que corria no botão "Abrir".
+
+### Seletor: lista e detalhe da máquina mais fáceis de ler
+#### Mudou
+- Cada máquina da lista ocupa duas linhas: o nome em destaque e, embaixo, o endereço. À direita aparecem "janela aberta", quando ela já está aberta, e há quanto tempo a máquina foi vista.
+- Ao escolher uma máquina pronta, o estado dela aparece num cartão organizado (sistema, arquitetura, o agente instalado e os modelos), em vez de uma frase corrida. Aviso e erro usam o mesmo cartão, em amarelo e vermelho, com um ícone.
+- Em janela estreita o cartão passa para uma coluna e nada fica cortado.
+
+### Seletor: cabeçalho mais limpo, sem a linha das teclas
+#### Mudou
+- Saiu do alto do seletor a linha "↑ ↓ escolhe · Enter abre · Esc fecha". As teclas continuam funcionando como antes.
+
+### Selos PRO e DEPURAÇÃO mais discretos
+#### Mudou
+- Na barra do topo, o selo PRO ficou num azul suave, como no seletor de máquinas, e o selo DEPURAÇÃO, quando ligado, aparece em âmbar.
+
+### Máquina com muitas boxes: o app não derruba mais as próprias conexões
+#### Corrigido
+- Com muitas boxes na mesma máquina, abrir o app ou o seletor podia mostrar "inacessível por SSH: Connection closed" (ou "reset") numa box que estava no ar, e o admin podia falhar numa leitura com o mesmo erro. O app abria dezenas de conexões de uma vez no mesmo endereço, e a máquina descarta as que passam do limite dela. Agora ele abre no máximo 4 conexões novas por endereço ao mesmo tempo e as outras esperam a vez.
+
+### Status line à venda no Marketplace
+#### Novo
+- A Status line, a linha embaixo da conversa que mostra o modelo, o contexto, a sessão, a semana e o espaço, agora é um adicional de R$ 97 por mês, entre os Módulos do Marketplace. O plano Pro continua incluindo a Status line.
+- Sem o Pro e sem o adicional, a linha não aparece. Os avisos de limite do Claude e a página Contas Claude continuam para todo mundo.
+
+### Admin: box suspensa sai também do seletor do meu-bot deste Mac
+#### Corrigido
+- A box suspensa continuava no seletor do meu-bot e do staging do Mac do admin, que tentavam entrar nela a cada abertura. Agora o admin tira o atalho dela do `~/.ssh/config` (com cópia antes) e o põe de volta, pela aba Usuários, quando ela é reativada.
+
+### Admin: o seletor aberto não tenta mais entrar na box suspensa
+#### Corrigido
+- Com o seletor do admin na tela, o app ainda tentava ler o plano da box suspensa a cada minuto, e a máquina seguia contando recusas de login deste Mac. Agora a box suspensa não é contatada por nenhum caminho automático.
+
+### Configurações: a escolha do tema cabe nos botões
+#### Corrigido
+- Em Configurações › Aparência, o texto "Igual ao do computador" quebrava em duas linhas e saía por baixo do botão. Agora cada botão tem a largura do próprio texto e os três ficam enquadrados, na janela larga e na estreita.
+
+### Claude Code Compartilhado: o terminal da máquina é só do super admin
+#### Mudou
+- No app que abre direto na máquina do produto (como o Claude Code Compartilhado), só o super admin abre o terminal. Para as outras contas, o Cmd+J, o "Terminal" da paleta, o "Rodar no terminal" dos blocos de código e o "Testar no terminal" dos tutoriais não aparecem ou não abrem, e o app recusa por baixo qualquer outro caminho. Nos apps em que a máquina é sua, o terminal segue como sempre.
+
+### Teste grátis: nos 3 dias, todos os recursos
+#### Mudou
+- Durante os 3 dias de teste grátis, os Anexos na conversa e a Fila de mensagens também ficam liberados (e já ligados), como o resto do Pro. Quando o teste acaba, eles saem junto, e voltam se você assinar o adicional.
+
+### Tutoriais: desenho novo do guia e do tutorial 2 "Mais contas do Claude"
+#### Mudou
+- O guia de todos os tutoriais ficou mais limpo: cada passo aparece num cartão, o que já foi feito ganha um ✓ com a linha "concluído" e o botão de reabrir o passo fica à direita, em vez de um link no meio do texto.
+- No tutorial 2, cada conta do Claude aparece num cartão com as iniciais, o estado num selo colorido ("em uso", "quase no limite", "no limite"), duas barras com o uso da sessão e da semana e os botões à direita. A conta que está respondendo fica destacada.
+- Três cartões curtos explicam como o rodízio funciona na sua máquina, no lugar do parágrafo comprido de antes, e o topo da lista mostra quantas contas há, quantas são suas e quantas estão em uso.
+- "Adicionar conta" virou um botão largo no fim da lista. As últimas trocas de conta e os percentuais de troca ficam em "Ajustes e histórico", que abre com um clique.
+- Em janela estreita (iPhone Duo fechado), cada cartão empilha o nome, as barras e os botões, sem nada cortado.
+#### Corrigido
+- Com duas ou mais contas suas no rodízio, a frase dizia "estão no rodízio e atende". Agora concorda: "atendem".
+
+---
+
 ## 18 de dezembro de 2026 · v1.14.0
 
 ### Diagnóstico do computador: rede e sono não contam mais como erro do app
