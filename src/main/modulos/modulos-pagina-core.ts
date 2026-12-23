@@ -7,6 +7,8 @@
  * (0600, `MODULO_PAGINA_TOKEN`, que o instalador recebe) e o passa na URL ao abrir; sem ele, outro processo deste Mac
  * que ache a porta do forward não usa a página. O IO é o modulos.ts.
  */
+import fs from "node:fs";
+import path from "node:path";
 import type { ModuloPagina } from "../../shared/ipc";
 
 /** A mesma pasta de estado do modulos-core.ts (repetida aqui para o modulos-core poder importar o parsePagina). */
@@ -114,8 +116,14 @@ export function urlNaOrigem(url: string, origem: string): boolean {
  * - `planilha`: pede para ler uma planilha do Google Sheets com a Conta Google da máquina. O app só pergunta: nada é
  *   lido sem a pessoa confirmar no cartão acima da página (modulos-page.ts), e o que for lido vai só para o serviço do
  *   módulo (POST /__meu-bot/planilha, com o token), que devolve a prévia e importa.
+ * - `pasta`: abre no Finder (ou Explorer) uma pasta deste computador. Só mostra: a página não recebe nada de volta, nem
+ *   se a pasta existe. O que pode abrir está em `pastaParaAbrir`.
+ * - `audio`: toca um mp3 deste computador numa caixa do próprio app (a página de um módulo pode rodar em outra
+ *   máquina e não alcança o arquivo). Só toca: os bytes vão para a janela do app, nunca de volta para a página. O que
+ *   pode tocar está em `audioParaTocar`. `titulo` é o que a caixa mostra; `texto`, se vier, é o pedido que o botão
+ *   "Aprovado" da caixa põe no chat (como a ação `chat`: só preenche, quem envia é a pessoa).
  */
-export type AcaoPagina = { acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string };
+export type AcaoPagina = { acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string } | { acao: "pasta"; caminho: string } | { acao: "audio"; caminho: string; titulo: string; texto: string };
 export const CAMINHO_ACAO = "/__meu-bot/acao";
 export const TEXTO_DO_CHAT_MAX = 4000;
 export function lerAcao(url: string, origem: string): AcaoPagina | null {
@@ -133,7 +141,51 @@ export function lerAcao(url: string, origem: string): AcaoPagina | null {
     if (link === "" || !/^[a-z]{1,20}$/.test(tipo)) return null;
     return { acao: "planilha", link, aba, tipo };
   }
+  if (u.searchParams.get("acao") === "pasta") {
+    const caminho = u.searchParams.get("caminho") ?? "";
+    return /^~\/[^\u0000-\u001f\u007f]{1,400}$/.test(caminho) ? { acao: "pasta", caminho } : null;
+  }
+  if (u.searchParams.get("acao") === "audio") {
+    const caminho = u.searchParams.get("caminho") ?? "";
+    if (!/^~\/[^\u0000-\u001f\u007f]{1,400}$/.test(caminho) || !/\.mp3$/i.test(caminho)) return null;
+    const limpo = (v: string | null, max: number): string => (v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+    return { acao: "audio", caminho, titulo: limpo(u.searchParams.get("titulo"), 200), texto: limpo(u.searchParams.get("texto"), TEXTO_DO_CHAT_MAX) };
+  }
   return null;
+}
+
+/**
+ * A pasta que a página pediu, pronta para abrir, ou null. A página vem de um módulo que pode rodar em outra máquina, então
+ * só vale pasta que existe dentro da pasta pessoal, já com os atalhos resolvidos. Ficam de fora as ocultas (.ssh) e
+ * qualquer nome com extensão: no macOS um .app também é uma pasta, e "abrir" um deles executaria o programa.
+ */
+export function pastaParaAbrir(caminho: string, casa: string): string | null {
+  try {
+    const raiz = fs.realpathSync(casa);
+    const real = fs.realpathSync(path.join(raiz, caminho.replace(/^~\//, "")));
+    const rel = path.relative(raiz, real);
+    if (rel === "" || path.isAbsolute(rel) || rel.split(path.sep).some((p) => p.includes("."))) return null;
+    return fs.statSync(real).isDirectory() ? real : null;
+  } catch { return null; }
+}
+
+/** O maior mp3 que a caixa do app toca (uma narração tem 1 ou 2 MB; o arquivo inteiro vai para a janela). */
+export const AUDIO_MAX_BYTES = 40 * 1024 * 1024;
+/**
+ * O mp3 que a página pediu para tocar, já lido, ou null. Vale o mesmo cuidado de `pastaParaAbrir`: só o que existe dentro
+ * da pasta pessoal, com os atalhos resolvidos (um "x.mp3" que aponta para outro arquivo não passa: conta o nome de
+ * verdade), nada em pasta oculta, só arquivo comum terminado em .mp3 e até AUDIO_MAX_BYTES.
+ */
+export function audioParaTocar(caminho: string, casa: string): { nome: string; dados: Buffer } | null {
+  try {
+    const raiz = fs.realpathSync(casa);
+    const real = fs.realpathSync(path.join(raiz, caminho.replace(/^~\//, "")));
+    const rel = path.relative(raiz, real), partes = rel.split(path.sep);
+    if (rel === "" || path.isAbsolute(rel) || partes.some((p) => p.startsWith(".")) || !/\.mp3$/i.test(partes[partes.length - 1] ?? "")) return null;
+    const st = fs.statSync(real);
+    if (!st.isFile() || st.size === 0 || st.size > AUDIO_MAX_BYTES) return null;
+    return { nome: path.basename(real), dados: fs.readFileSync(real) };
+  } catch { return null; }
 }
 
 /** O que o módulo devolve de POST /__meu-bot/planilha, como o app mostra (texto puro, cortado). null = resposta estranha. */

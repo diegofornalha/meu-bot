@@ -824,6 +824,15 @@ dialog .zoom-pct { min-width: 44px; text-align: center; font-variant-numeric: ta
 .atalhos-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .atalhos-dot[hidden] { display: none; }
 /* Caixa de pergunta (substitui window.prompt, que o Electron não tem). */
+/* A caixa que toca o áudio pedido pela página de um módulo (modulos-audio.ts). */
+dialog.modulo-audio { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); padding: 20px 22px 18px; width: min(520px, calc(100vw - 48px)); }
+dialog.modulo-audio::backdrop { background: var(--veu); }
+dialog.modulo-audio h2 { margin: 0 0 4px; font-size: 16px; }
+dialog.modulo-audio .modulo-audio-titulo { margin: 0 0 14px; font-size: 14px; overflow-wrap: anywhere; }
+dialog.modulo-audio audio { display: block; width: 100%; margin: 0 0 6px; }
+dialog.modulo-audio .hint { margin: 0 0 14px; overflow-wrap: anywhere; }
+dialog.modulo-audio .modulo-audio-botoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+dialog.modulo-audio .modulo-audio-botoes .hint { margin: 0 auto 0 0; flex: 1 1 200px; }
 dialog.perguntar { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); padding: 16px; min-width: 320px; }
 dialog.perguntar::backdrop { background: var(--veu); }
 dialog.perguntar form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
@@ -1858,6 +1867,15 @@ table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: var(--muted); }
 .modulo-na-lateral input { margin: 0; cursor: pointer; }
 /* A linha de um módulo na lateral: a letra do módulo no lugar do desenho, como o avatar do cartão. */
 .modulo-lateral-letra { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; border-radius: 5px; background: var(--line); color: var(--fg); height: 16px; }
+/* O × que tira a linha da lateral: irmão do botão da linha, por cima da ponta dela, sempre à vista (no toque não há hover). */
+.modulo-lateral-item { position: relative; display: flex; flex-direction: column; }
+#atalhos .modulo-lateral-item .wa-line { padding-right: 36px; }
+.modulo-lateral-item .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modulo-lateral-x { position: absolute; top: 0; right: 0; bottom: 0; width: 32px; padding: 0; border: 0; border-radius: var(--r-2); background: transparent; color: var(--muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.modulo-lateral-x:hover { background: var(--line); color: var(--fg); }
+.modulo-lateral-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* No trilho de ícones não cabe: tira-se com a lateral aberta. */
+.sidebar.trilho .modulo-lateral-x { display: none; }
 .modulo-cabecalho { display: flex; align-items: flex-start; gap: 14px; }
 /* iPhone Duo fechado e telas estreitas: os botões do cabeçalho (Abrir, Testar, Mostrar na lateral) descem para baixo do nome. */
 @media (max-width: 560px) { .modulo-cabecalho { flex-wrap: wrap; } .modulo-titulo { flex-basis: calc(100% - 60px); } }
@@ -2200,6 +2218,7 @@ body.lateral-nova .atalhos-seta { order: 3; margin-left: auto; opacity: 0; }
 body.lateral-nova .atalhos-toggle:is(:hover, :focus-visible, [aria-expanded="false"]) .atalhos-seta { opacity: 1; }
 body.lateral-nova #atalhos { gap: 1px; }
 body.lateral-nova #atalhos .wa-line { min-height: var(--h-2); padding: 0 var(--s-2); gap: 10px; font-size: var(--t-3); border-radius: var(--r-2); }
+body.lateral-nova #atalhos .modulo-lateral-item .wa-line { padding-right: 36px; }
 body.lateral-nova #atalhos .wa-line:hover { background: var(--control-hover); }
 /* A página na frente: tingida com a cor de destaque, nome em negrito e ícone na cor. */
 body.lateral-nova #atalhos .wa-line[aria-current="page"] { background: var(--accent-suave); font-weight: 600; }

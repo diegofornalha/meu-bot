@@ -63,7 +63,7 @@ import { advanceOnboard, FINAL_MESSAGE, SKIPPED_MESSAGE, TOUR_INVITE, initialOnb
 import { firstReplyOnHost, FALLBACK_TUTORIAL, clAuth, enterClaude, ligarContasAgente, logoutClaude, navHostsIn, offerClaudeLogin, offerContaExigida, offerSkillFromTurn, refreshClaudeLine, refreshContasClaude, renderContasClaude, contasClaudeView } from "./agente/contas-agente.js";
 import { ctx, ehRemoto } from "./app/ctx.js";
 import { conferirPassos } from "./tutoriais/passos.js";
-import { abaFixaAtual, inserirAba, activatePage, closePage, deactivatePage, definePage, pintarFixada, pintarVazias, paginaAbre, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
+import { abaFixaAtual, inserirAba, activatePage, closePage, pintarLinhaAtiva, deactivatePage, definePage, pintarFixada, pintarVazias, paginaAbre, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
 import { acervoList, ligarAcervo, paintAcervoCount } from "./acervo/acervo.js";
 import { nomesImportados, refreshSkillsImportadas, renderMinhasSkills } from "./acervo/minhas-skills.js";
 import { activeGuide, ligarTutoriais, loadGuideFlags, openGuide, paintGuide, paintGuideTargets, paintTutCount, pintarDicaDoReset, reportProgress, resetTutorial, saveGuideFlag, tutCounts, tutorialDone, tutorialsReady, visibleNow } from "./tutoriais/tutoriais.js";
@@ -104,6 +104,7 @@ import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCur
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, pintarTravaDoTerminal, rethemeTerminals, runInTerminal, semTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
 import { askAgentAbout, cancelAutoSend, goToChatFromGuide, preencherChat } from "./conversa/ponte-chat.js";
+import { abrirAudioDoModulo } from "./modulos/modulos-audio.js";
 import { activityPage, ligarAtividade } from "./conversa/atividade.js";
 import { ligarRede, net, paintNet, setNet } from "./app/rede.js";
 import { ligarRecados } from "./lib/recado-cartao.js";
@@ -2408,21 +2409,29 @@ function paintModulosLine(): void {
 }
 /**
  * Os módulos com "Mostrar na lateral" (ficha do módulo, modulos-lateral-core.ts): uma linha cada, logo abaixo de
- * Módulos, na ordem das escolhas. Só onde a página Módulos aparece; a linha abre a página do módulo ou a ficha.
+ * Módulos, na ordem das escolhas. Só onde a página Módulos aparece; a linha abre a página do módulo ou a ficha, e o ×
+ * ao lado (um botão irmão, sempre à vista: no toque não há hover) a tira daqui sem remover o módulo.
  */
 function pintarModulosNaLateral(lista: ModuloNaLateral[]): void {
-  for (const b of document.querySelectorAll(".modulo-lateral-line")) b.remove();
+  for (const b of document.querySelectorAll(".modulo-lateral-item")) b.remove();
   const base = $<HTMLButtonElement>("modulos-line");
   if (base.hidden || modulosPage === null) return;
   const pg = modulosPage;
   let depois: HTMLElement = base;
   for (const m of lista) {
+    const item = el("div", "modulo-lateral-item");
     const b = el("button", "wa-line acervo-line modulo-lateral-line"); b.type = "button"; b.id = idDaLinha(m.id);
-    b.title = `${m.rotulo}: abre a página do módulo (ou a ficha, se ele não tem página). Para tirar daqui, desmarque "Mostrar na lateral" na ficha.`;
+    b.title = `${m.rotulo}: abre a página do módulo (ou a ficha, se ele não tem página)`;
     b.append(el("span", "acervo-icon modulo-lateral-letra", (m.rotulo.trim()[0] ?? "?").toUpperCase()), el("span", "grow", m.rotulo));
     b.addEventListener("click", () => { void pg.abrirDaLateral(m.id); });
-    depois.after(b); depois = b;
+    const x = el("button", "modulo-lateral-x", "×"); x.type = "button";
+    x.title = 'Tirar da lateral. O módulo continua instalado; para voltar, marque "Mostrar na lateral" na ficha dele';
+    x.setAttribute("aria-label", `Tirar ${m.rotulo} da lateral`);
+    x.addEventListener("click", () => { pg.tirarDaLateral(m.id); base.focus({ preventScroll: true }); });
+    item.append(b, x);
+    depois.after(item); depois = item;
   }
+  pintarLinhaAtiva(); // as linhas são novas: o "você está aqui" volta para a da página na frente
 }
 ligarNavegador();
 ligarTerminal();
@@ -2679,6 +2688,8 @@ void (async () => {
     window.meuBot.on("modulos:acao", (a) => {
       if (a.acao === "chat") void preencherChat(a.texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`);
       else if (a.acao === "planilha") modulosPage?.pedirPlanilha(a);
+      // Áudio: a caixa toca o mp3 aqui no app; o "Aprovado" dela leva o pedido ao chat, como a ação de cima.
+      else if (a.acao === "audio") abrirAudioDoModulo(a, (texto) => void preencherChat(texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`));
     });
     paintModulosLine();
   }

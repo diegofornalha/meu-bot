@@ -28,7 +28,7 @@ import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/contro
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
-import { chaveDaLateral, chaveDosDecididos, destinoDaLinha, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { chaveDaLateral, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
 export interface ModulosPageDeps {
@@ -87,7 +87,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; naLateral: () => ModuloNaLateral[]; abrirDaLateral: (id: string) => Promise<void> } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void> } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -142,6 +142,16 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   };
   const decididos = (): string[] => { try { return lerDecididos(localStorage.getItem(chaveDosDecididos(deps.host()))); } catch { return []; } };
   const gravarDecididos = (ids: string[]): void => { try { localStorage.setItem(chaveDosDecididos(deps.host()), JSON.stringify(ids)); } catch { /* opcional */ } };
+  /** A escolha da pessoa, na ficha ou no × da linha: fica decidida, e o padrão não volta a marcar. */
+  const escolherLateral = (m: ModuloNaLateral, mostrar: boolean): void => {
+    gravarDecididos([...new Set([...decididos(), m.id])]);
+    gravarLateral(marcarNaLateral(naLateral(), m, mostrar));
+  };
+  /** O × da linha, na lateral: o módulo continua instalado; "Mostrar na lateral", na ficha, traz a linha de volta. */
+  const tirarDaLateral = (id: string): void => {
+    escolherLateral({ id, rotulo: id }, false);
+    if (aberto === id) render(); // a caixa "Mostrar na lateral" da ficha aberta acompanha
+  };
   /**
    * A máquina respondeu: o nome de cada módulo marcado segue o do manifesto de agora, e o módulo que aparece ligado pela
    * primeira vez entra na lateral (o padrão; quem desmarcou não volta).
@@ -206,6 +216,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       // O tema chega à página só pelo prefers-color-scheme, que o main faz seguir o tema do app (nativeTheme.themeSource).
       const v = document.createElement("webview");
       v.setAttribute("partition", r.particao);
+      // Sem isto o Electron barra o window.open antes do main, e os pedidos da página (/__meu-bot/acao) somem calados.
+      // Nenhuma janela abre: o setWindowOpenHandler (windows.ts) responde "deny" a tudo.
+      v.setAttribute("allowpopups", "");
       v.setAttribute("webpreferences", "contextIsolation=yes,sandbox=yes,nodeIntegration=no");
       v.className = "computador-webview";
       v.setAttribute("src", r.url);
@@ -365,7 +378,11 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   async function removerImportado(m: ModuloVista): Promise<void> {
     imp.removendo = null;
-    await acao(m.id, () => deps.api.modulosRemover(m.id));
+    await acao(m.id, async () => {
+      const r = await deps.api.modulosRemover(m.id);
+      if (r.ok) { const sem = esquecerModulo(naLateral(), decididos(), m.id); gravarDecididos(sem.decididos); gravarLateral(sem.lista); }
+      return r;
+    });
     const lg = logs.get(m.id);
     if (lg !== undefined) { imp.msg = { text: lg.linhas.at(-1) ?? "", bad: lg.ruim }; logs.delete(m.id); render(); }
   }
@@ -777,10 +794,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const rot = el("label", "modulo-na-lateral");
     const cx = document.createElement("input"); cx.type = "checkbox"; cx.checked = estaNaLateral(naLateral(), m.id);
     rot.title = m.pagina !== null ? `Uma linha em Páginas, na lateral, que abre ${m.pagina.rotulo}` : "Uma linha em Páginas, na lateral, que abre este módulo";
-    cx.addEventListener("change", () => {
-      gravarDecididos([...new Set([...decididos(), m.id])]);
-      gravarLateral(marcarNaLateral(naLateral(), m, cx.checked));
-    });
+    cx.addEventListener("change", () => { escolherLateral(m, cx.checked); });
     rot.append(cx, el("span", "", "Mostrar na lateral"));
     return rot;
   }
@@ -924,6 +938,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     pedirPlanilha,
     repintarLista,
     naLateral,
+    tirarDaLateral,
     abrirDaLateral,
     open: abrirLista,
   };

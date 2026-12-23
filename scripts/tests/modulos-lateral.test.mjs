@@ -27,7 +27,26 @@ test("lateral: marcar, desmarcar e acertar o nome pelo manifesto", () => {
   l = L.marcarNaLateral(l, { id: "a", rotulo: "A" }, false);
   assert.deepEqual(l, [{ id: "b", rotulo: "B" }]);
   assert.deepEqual(L.renomearNaLateral(l, [{ id: "b", rotulo: "Bê" }]), [{ id: "b", rotulo: "Bê" }]);
-  assert.deepEqual(L.renomearNaLateral(l, []), l, "módulo que sumiu da máquina fica, com o nome de antes");
+  assert.deepEqual(L.renomearNaLateral(l, []), l, "módulo que não veio na lista fica, com o nome de antes");
+});
+
+test("lateral: módulo removido da máquina sai, e a escolha é esquecida (instalado de novo, volta ao padrão)", () => {
+  const lista = [{ id: "video-biblia", rotulo: "Vídeo bíblico" }, { id: "b", rotulo: "B" }];
+  const r = L.esquecerModulo(lista, ["video-biblia", "b"], "video-biblia");
+  assert.deepEqual(r, { lista: [{ id: "b", rotulo: "B" }], decididos: ["b"] });
+  const volta = L.incluirLigados(r.lista, r.decididos, [{ id: "video-biblia", rotulo: "Vídeo bíblico", ligado: true }]);
+  assert.deepEqual(volta.lista.map((x) => x.id), ["b", "video-biblia"]);
+  assert.match(fonte("renderer/modulos/modulos-page.ts"), /modulosRemover\(m\.id\);\s*if \(r\.ok\) \{ const sem = esquecerModulo\(/, "só esquece quando a remoção deu certo");
+});
+
+test("lateral: cada linha tem um × que a tira dali, fora do botão da linha e sem depender do hover", () => {
+  const r = fonte("renderer/renderer.ts");
+  assert.match(r, /x\.setAttribute\("aria-label", `Tirar \$\{m\.rotulo\} da lateral`\);/);
+  assert.match(r, /pg\.tirarDaLateral\(m\.id\)/);
+  assert.match(r, /item\.append\(b, x\);/, "botão irmão: botão dentro de botão não vale");
+  const regra = /\n\.modulo-lateral-x \{([^}]*)\}/.exec(fonte("renderer/style.css"))?.[1] ?? "";
+  assert.notEqual(regra, "");
+  assert.doesNotMatch(regra, /opacity|visibility|display: none/);
 });
 
 test("lateral: módulo ligado entra marcado da primeira vez; quem desmarcou não volta", () => {
@@ -59,6 +78,11 @@ test("lateral: a página do módulo realça a linha dele, se existe; senão a de
   assert.equal(linhaDaPagina("modulo-video-biblia", (id) => id === "modulo-video-biblia-line"), "modulo-video-biblia-line");
   assert.equal(linhaDaPagina("modulo-video-biblia", () => false), "modulos-line");
   assert.equal(linhaDaPagina("modulo-crm"), "modulos-line");
+});
+
+test("página do módulo: o window.open dela chega ao main (allowpopups), que nega toda janela", () => {
+  assert.match(fonte("renderer/modulos/modulos-page.ts"), /v\.setAttribute\("allowpopups", ""\);/);
+  assert.match(fonte("main/app/windows.ts"), /lerAcao\(url, reg\.origem\)[\s\S]{0,1200}return \{ action: "deny" \};/);
 });
 
 test("lateral: o checkbox fica ao lado do Testar conexão e a lateral desenha as linhas", () => {

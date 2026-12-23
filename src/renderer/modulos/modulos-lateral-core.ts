@@ -50,11 +50,20 @@ export function marcarNaLateral(lista: readonly ModuloNaLateral[], m: { id: stri
 }
 
 /**
- * Acerta os nomes pelo que a máquina disse agora (o manifesto pode ter mudado o rótulo). Módulo que sumiu da máquina
- * (removido, outro produto) continua na lista: a linha abre a página Módulos, e a pessoa desmarca se quiser.
+ * Acerta os nomes pelo que a máquina disse agora (o manifesto pode ter mudado o rótulo). Módulo que não veio na lista
+ * continua na lateral, porque a máquina pode só não ter respondido por aquele produto: a linha abre a página Módulos, e
+ * a pessoa a tira no ×. Quem é removido pelo app sai na hora (esquecerModulo).
  */
 export function renomearNaLateral(lista: readonly ModuloNaLateral[], vistos: readonly { id: string; rotulo: string }[]): ModuloNaLateral[] {
   return lista.map((m) => { const v = vistos.find((x) => x.id === m.id); return v === undefined ? m : (limpo({ id: m.id, rotulo: v.rotulo }) ?? m); });
+}
+
+/**
+ * O módulo foi removido da máquina: a linha sai e a escolha também, para o padrão valer de novo se ele for instalado
+ * outra vez (ligado, volta para a lateral).
+ */
+export function esquecerModulo(lista: readonly ModuloNaLateral[], decididos: readonly string[], id: string): { lista: ModuloNaLateral[]; decididos: string[] } {
+  return { lista: lista.filter((m) => m.id !== id), decididos: decididos.filter((d) => d !== id) };
 }
 
 /** O que a linha faz ao ser clicada: a página do módulo, quando ele tem uma e ela pode abrir; senão a ficha. */
