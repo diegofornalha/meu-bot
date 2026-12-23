@@ -24,6 +24,11 @@ const DIFERENTES = {
 const ADDONS = "ABACATEPAY_ADDONS", EXTRAS = "ABACATEPAY_EXTRAS";
 const CATALOGOS = { [ADDONS]: "add-on", [EXTRAS]: "extra" };
 const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
+/**
+ * Ofertas de um item só, em JSON (vazio = desligada): a oferta é a mesma nos dois ambientes, e só `produto` (id da
+ * AbacatePay, próprio da loja e do Modo Teste) difere. Ligada num ambiente só reprova, como qualquer outra chave.
+ */
+const OFERTAS = { ABACATEPAY_CORTESIA_PAGA: "cortesia paga" };
 
 /**
  * Diferenças aceitas por um tempo, com validade: até `ate` (AAAA-MM-DD, inclusive) o teste aceita; depois FALHA e a
@@ -61,6 +66,11 @@ function divergencias(vars, hoje, TEMPORARIAS = TEMPORARIAS_DO_REPO) {
     const p = producao[k], s = staging[k];
     if (p === undefined || s === undefined) { erros.push(`${k} só existe em ${p === undefined ? "staging" : "produção"}: os dois ambientes declaram as mesmas chaves`); continue; }
     if (k in CATALOGOS || k in DIFERENTES || p === s) continue;
+    if (k in OFERTAS && p !== "" && s !== "") {
+      const op = lerCatalogo(k, p, "produção", erros), os = lerCatalogo(k, s, "staging", erros);
+      for (const campo of new Set([...Object.keys(op), ...Object.keys(os)])) if (campo !== "produto" && JSON.stringify(op[campo]) !== JSON.stringify(os[campo])) erros.push(`${OFERTAS[k]}: ${campo} difere (produção ${JSON.stringify(op[campo])}, staging ${JSON.stringify(os[campo])}); só o produto pode diferir`);
+      continue;
+    }
     const t = tempDaChave(k);
     const naForma = t !== null && vars[t.so][k] !== "" && vars[OUTRO[t.so]][k] === "";
     if (naForma && !vencida(t, hoje)) continue;
@@ -128,6 +138,26 @@ test("paridade: valor diferente, chave num ambiente só e add-on desigual reprov
   assert.match(sobreExtras(extras("", JSON.stringify({ outro: maq }))).join("\n"), /extra outro só existe em staging/);
   assert.match(sobreExtras(extras("", JSON.stringify({ maquina: maq }))).join("\n"), /extra maquina só existe em staging/, "sem exceção: o que se vende no staging se vende em produção");
   assert.match(sobreExtras(extras("lixo", "")).join("\n"), /ABACATEPAY_EXTRAS de produção não é um objeto JSON/);
+});
+
+test("paridade: a cortesia paga é a mesma oferta nos dois ambientes, só o produto difere", () => {
+  const CHAVE = "ABACATEPAY_CORTESIA_PAGA", dia = "2026-12-23";
+  const oferta = { produto: "prod_aaaaaaaa", addon: "meu-bot-compartilhado", dias: 3, centavos: 297 };
+  const par = (p, s) => { const v = com("staging", CHAVE, s); return { ...v, producao: { ...v.producao, [CHAVE]: p } }; };
+  const erros = (p, s) => divergencias(par(p, s), dia).filter((e) => e.includes("cortesia paga") || e.includes(CHAVE));
+  const j = JSON.stringify;
+  assert.deepEqual(erros(j(oferta), j({ ...oferta, produto: "prod_bbbbbbbb" })), [], "o id do produto pode diferir");
+  assert.deepEqual(erros("", ""), [], "desligada nos dois");
+  assert.match(erros(j(oferta), j({ ...oferta, produto: "prod_bbbbbbbb", dias: 7 })).join("\n"), /cortesia paga: dias difere \(produção 3, staging 7\)/);
+  assert.match(erros(j(oferta), j({ ...oferta, centavos: 100 })).join("\n"), /cortesia paga: centavos difere/);
+  assert.match(erros(j(oferta), j({ ...oferta, addon: "meu-bot-outro" })).join("\n"), /cortesia paga: addon difere/);
+  assert.match(erros(j(oferta), "").join("\n"), /ABACATEPAY_CORTESIA_PAGA difere/, "ligada num ambiente só reprova");
+  assert.match(erros("", j(oferta)).join("\n"), /ABACATEPAY_CORTESIA_PAGA difere/);
+  assert.match(erros(j(oferta), "lixo").join("\n"), /ABACATEPAY_CORTESIA_PAGA de staging não é um objeto JSON/);
+  // A do toml de verdade: ligada nos dois, com o id de cada loja.
+  const v = varsDoWrangler(TOML), p = JSON.parse(v.producao[CHAVE]), s = JSON.parse(v.staging[CHAVE]);
+  assert.match(p.produto, /^prod_/); assert.match(s.produto, /^prod_/);
+  assert.notEqual(p.produto, s.produto, "a loja e o Modo Teste têm produtos próprios");
 });
 
 test("paridade: exceção temporária vale até a data e falha depois, dizendo o que decidir", () => {

@@ -289,8 +289,11 @@ confere, entre de um usuário do macOS só para o teste (o meu-bot-admin-mac cri
 ### A cortesia paga da página de vendas (3 dias por R$ 3,00)
 
 A página de vendas cobra num link fixo da AbacatePay; o site dá a cortesia sozinho quando o pagamento chega
-(`ABACATEPAY_CORTESIA_PAGA`, `conta-api/README.md`, "Cortesia paga"). No staging: produto "3 dias de Compartilhado" e
-link de pagamento criados no **Modo Teste**, com o id do produto na variável do ambiente de staging.
+(`ABACATEPAY_CORTESIA_PAGA`, `conta-api/README.md`, "Cortesia paga"). No staging, o produto "Cortesia 3 dias" do
+**Modo Teste** (`prod_yTNGedk5gjQfuskLwB3XFywY`, na variável do ambiente de staging) e o link de pagamento de teste:
+<https://app.abacatepay.com/pay/bill_kz6ZuM2wqBmrYhT4Ak3Wwqsk>. Ele cobra R$ 3,00 no Pix e no cartão (o de produção dá
+1% no Pix, R$ 2,97, que é o menor valor que libera). O checkout de teste tem o botão "Preencher com dados
+fictícios"; o **e-mail** é o que decide a conta, então confira que ele é o da conta do caso antes de pagar.
 
 | O que fazer | Onde | Resultado esperado |
 |---|---|---|
