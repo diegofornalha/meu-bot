@@ -148,8 +148,7 @@ ganha no primeiro login com aquele e-mail (`POST /sessao`), até 30 dias depois;
 guarda o e-mail, e é por ela que o admin acha quem pagou com um e-mail diferente do da conta (aí a cortesia é dada à
 mão, em "Dar cortesia"). Uma por conta: compra repetida, conta que já paga o add-on, valor abaixo do combinado e
 checkout sem e-mail não liberam, viram revisão: pedido `pagamento.revisar` na conta do e-mail, quando ela existe, e
-sempre a auditoria com o e-mail do pagamento. Sem a variável, o evento
-segue ignorado e o resultado em `webhook_eventos` mostra os produtos do checkout (`(itens: prod_…)`).
+sempre a auditoria (com o e-mail do pagamento quando não há conta). Sem a variável, o evento segue ignorado e o resultado em `webhook_eventos` mostra os produtos do checkout (`(itens: prod_…)`).
 
 **Código por visita (lead do WhatsApp).** Na home, todo botão de WhatsApp para o nosso número leva no fim da mensagem
 pronta um código de seis símbolos ("cód: ABC234"), um por aba. No clique, o site grava o código por `POST /lead-ref`
