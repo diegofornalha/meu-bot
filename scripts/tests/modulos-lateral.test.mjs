@@ -82,7 +82,11 @@ test("lateral: a página do módulo realça a linha dele, se existe; senão a de
 
 test("página do módulo: o window.open dela chega ao main (allowpopups), que nega toda janela", () => {
   assert.match(fonte("renderer/modulos/modulos-page.ts"), /v\.setAttribute\("allowpopups", ""\);/);
-  assert.match(fonte("main/app/windows.ts"), /lerAcao\(url, reg\.origem\)[\s\S]{0,1200}return \{ action: "deny" \};/);
+  assert.match(fonte("main/app/windows.ts"), /lerAcao\(url, reg\.origem\)[\s\S]{0,2400}return \{ action: "deny" \};/);
+  // o áudio vai para a janela do app (a caixa do modulos-audio.ts), nunca de volta para a página
+  assert.match(fonte("main/app/windows.ts"), /a\?\.acao === "audio"[\s\S]{0,700}audioParaTocar\(a\.caminho, os\.homedir\(\)\)[\s\S]{0,300}win\.webContents\.send\("modulos:acao"/);
+  assert.match(fonte("renderer/renderer.ts"), /a\.acao === "audio"\) abrirAudioDoModulo\(a,/);
+  assert.match(fonte("renderer/index.html"), /media-src 'self' blob:;/);
 });
 
 test("lateral: o checkbox fica ao lado do Testar conexão e a lateral desenha as linhas", () => {
