@@ -288,19 +288,19 @@ confere, entre de um usuário do macOS só para o teste (o meu-bot-admin-mac cri
 
 ### A cortesia paga da página de vendas (3 dias por R$ 3,00)
 
-A página de vendas cobra num link fixo da AbacatePay; o site dá a cortesia sozinho quando o pagamento chega
-(`ABACATEPAY_CORTESIA_PAGA`, `conta-api/README.md`, "Cortesia paga"). No staging, o produto "Cortesia 3 dias" do
-**Modo Teste** (`prod_yTNGedk5gjQfuskLwB3XFywY`, na variável do ambiente de staging) e o link de pagamento de teste:
-<https://app.abacatepay.com/pay/bill_kz6ZuM2wqBmrYhT4Ak3Wwqsk>. Ele cobra R$ 3,00 no Pix e no cartão (o de produção dá
-1% no Pix, R$ 2,97, que é o menor valor que libera). O checkout de teste tem o botão "Preencher com dados
-fictícios"; o **e-mail** é o que decide a conta, então confira que ele é o da conta do caso antes de pagar.
+A página de vendas manda a pessoa a `/cortesia` no site, onde ela digita o e-mail da conta e o site cria um checkout
+só para ela; a cortesia entra sozinha quando o pagamento chega (`ABACATEPAY_CORTESIA_PAGA`, `conta-api/README.md`,
+"Cortesia paga"). No staging a página é <https://site-staging.agentesgrok.com/cortesia> e o produto é o "Cortesia 3
+dias" do **Modo Teste** (`prod_yTNGedk5gjQfuskLwB3XFywY`): o checkout abre em "Modo simulação", sem dinheiro de verdade.
 
 | O que fazer | Onde | Resultado esperado |
 |---|---|---|
-| Pagar com o e-mail de uma conta que já existe | link de pagamento do Modo Teste | Em segundos a ficha da conta (Editar › "Cortesias") mostra "Claude Code Compartilhado · cortesia até DD/MM" (hoje mais 3 dias), "por sistema: paga na página de vendas: 3 dias por R$ …". No app, a pessoa ganha a box e conversa. |
-| Pagar com um e-mail que ainda não tem conta | link de pagamento; depois, Admin › Auditoria | A auditoria mostra `cortesia-paga.pendente` com o e-mail. Nada mais muda. |
+| Abrir a página | `site-staging…/cortesia` | "3 dias por R$ 3,00", o campo do e-mail e o botão "Pagar R$ 3,00"; embaixo, "R$ 2,97 no Pix". No iPhone (360 px), uma coluna, sem rolar para o lado. |
+| Digitar o e-mail de uma conta que já existe e pagar | a página; depois o checkout de teste | O checkout cobra R$ 3,00 no cartão e R$ 2,97 no Pix. Pago, em segundos a ficha da conta (Editar › "Cortesias") mostra "Claude Code Compartilhado · cortesia até DD/MM" (hoje mais 3 dias), "por sistema: paga na página de vendas: 3 dias por R$ …". No app, a pessoa ganha a box e conversa. |
+| Digitar um e-mail que ainda não tem conta e pagar | a página; depois, Admin › Auditoria | A auditoria mostra `cortesia-paga.pendente` com o e-mail. Nada mais muda. |
 | Entrar pela primeira vez com esse e-mail | app › Entrar com o Google | A cortesia entra no login, e os 3 dias contam dali. |
-| Pagar de novo com a mesma conta | link de pagamento; depois, console › Suporte | Não entra outra cortesia: abre o pedido "cortesia paga de meu-bot-compartilhado (…): esta conta já usou a cortesia paga…" para o admin decidir. |
+| Tentar comprar de novo com o mesmo e-mail | a página | Não abre o pagamento: "Este e-mail não pode comprar esta oferta: ela vale uma vez por pessoa e não é para quem já assina o Claude Code Compartilhado. Se você já pagou os 3 dias, baixe o app e entre com ele." A frase é a mesma para quem já usou, quem já pagou e quem já assina (a página não tem login e não diz qual é o caso). |
+| Pagar pelo link fixo antigo | <https://app.abacatepay.com/pay/bill_kz6ZuM2wqBmrYhT4Ak3Wwqsk> (Modo Teste); depois, Admin › Auditoria | Não libera: a auditoria mostra `pagamento.revisar`, "cortesia paga: venda pelo link fixo, que não diz quem pagou…". O aviso do link não traz o comprador; foi o que a compra de teste de 23 dez 2026 mostrou. |
 
 ### O adicional "Modelo mais avançado" (R$ 97 por mês)
 

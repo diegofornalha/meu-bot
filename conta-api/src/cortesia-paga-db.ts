@@ -1,9 +1,42 @@
-// A cortesia paga no D1 (tabela `cortesias_pagas`, migração 0032): registra a compra que o webhook recebeu e a aplica
-// na conta do e-mail do checkout, na hora ou no primeiro login. As regras estão em cortesia-paga-core.ts.
+// A cortesia paga no D1: o pedido que nasce em /cortesia (tabela `cortesia_paga_pedidos`, migração 0033) e a compra que
+// o webhook recebeu (tabela `cortesias_pagas`, migração 0032), aplicada na conta do e-mail do pedido, na hora ou no
+// primeiro login. As regras estão em cortesia-paga-core.ts.
 import type { ContaLinha } from "./tipos.js";
 import { auditar, contaPorEmail, gravarCortesia } from "./db.js";
 import { uuid } from "./sessao-core.js";
-import { CORTESIA_PAGA_ESPERA_DIAS, CORTESIA_PAGA_POR, cortesiaPagaEntra, emailMascarado, fimDaCortesiaPaga, motivoDaCortesiaPaga, type CompraDeCortesia, type OfertaCortesiaPaga } from "./cortesia-paga-core.js";
+import { CORTESIA_PAGA_ESPERA_DIAS, CORTESIA_PAGA_POR, cortesiaPagaEntra, cortesiaPagaRecusa, emailMascarado, fimDaCortesiaPaga, motivoDaCortesiaPaga, type CompraDeCortesia, type OfertaCortesiaPaga } from "./cortesia-paga-core.js";
+
+const esperaDesde = (agora: string): string => new Date(Date.parse(agora) - CORTESIA_PAGA_ESPERA_DIAS * 24 * 60 * 60 * 1000).toISOString();
+
+/** Abre o pedido de uma pessoa: o `ref` é o externalId do checkout que vai ser criado para ela. */
+export async function abrirPedidoDeCortesia(db: D1Database, p: { ref: string; email: string; produto: string; agora: string }): Promise<void> {
+  await db.prepare("INSERT INTO cortesia_paga_pedidos (ref, email, produto, checkout_id, criado_em) VALUES (?1, ?2, ?3, NULL, ?4)").bind(p.ref, p.email, p.produto, p.agora).run();
+}
+/** Guarda o `bill_…` que a AbacatePay devolveu para o pedido. */
+export async function ligarCheckoutDoPedido(db: D1Database, ref: string, checkoutId: string | null): Promise<void> {
+  await db.prepare("UPDATE cortesia_paga_pedidos SET checkout_id = ?2 WHERE ref = ?1").bind(ref, checkoutId).run();
+}
+/** O checkout não abriu: o pedido sai, para a tabela não juntar linhas de quem nunca chegou a poder pagar. */
+export async function desfazerPedidoDeCortesia(db: D1Database, ref: string): Promise<void> {
+  await db.prepare("DELETE FROM cortesia_paga_pedidos WHERE ref = ?1 AND checkout_id IS NULL").bind(ref).run();
+}
+/** O e-mail do pedido com este externalId; null = não é um pedido de /cortesia. */
+export async function emailDoPedidoDeCortesia(db: D1Database, ref: string): Promise<string | null> {
+  return (await db.prepare("SELECT email FROM cortesia_paga_pedidos WHERE ref = ?1").bind(ref).first<{ email: string }>())?.email ?? null;
+}
+/**
+ * Antes de criar o checkout: por que este e-mail não pode comprar a oferta (`cortesiaPagaRecusa`); null = pode. Olha
+ * as compras já aplicadas (do e-mail ou da conta dele), as pagas que ainda esperam o primeiro login e o add-on pago.
+ */
+export async function recusaDaCortesiaPaga(db: D1Database, email: string, oferta: OfertaCortesiaPaga, agora: string): Promise<string | null> {
+  const conta = await contaPorEmail(db, email);
+  const [usadas, esperando, pago] = await Promise.all([
+    db.prepare("SELECT COUNT(*) AS n FROM cortesias_pagas WHERE (email = ?1 OR conta_id = ?2) AND produto = ?3 AND estado = 'aplicada'").bind(email, conta?.id ?? "", oferta.addon).first<{ n: number }>(),
+    db.prepare("SELECT COUNT(*) AS n FROM cortesias_pagas WHERE email = ?1 AND produto = ?2 AND estado = 'pendente' AND paga_em > ?3").bind(email, oferta.addon, esperaDesde(agora)).first<{ n: number }>(),
+    conta === null ? null : db.prepare("SELECT 1 AS x FROM addons_pagos WHERE conta_id = ?1 AND produto = ?2 AND expires_at > ?3").bind(conta.id, oferta.addon, agora).first(),
+  ]);
+  return cortesiaPagaRecusa({ jaAplicadas: usadas?.n ?? 0, esperando: esperando?.n ?? 0, addonPagoValendo: pago !== null }, oferta.dias);
+}
 
 interface CompraLinha { id: string; email: string; produto: string; dias: number; valor_centavos: number; checkout_id: string | null }
 
@@ -79,7 +112,7 @@ export async function receberCortesiaPaga(db: D1Database, p: { eventoId: string;
  * entram agora, a mais antiga primeiro. Devolve quantas foram resolvidas (a segunda em diante vai para revisão).
  */
 export async function aplicarCortesiasPagasPendentes(db: D1Database, conta: ContaLinha, agora: string): Promise<number> {
-  const desde = new Date(Date.parse(agora) - CORTESIA_PAGA_ESPERA_DIAS * 24 * 60 * 60 * 1000).toISOString();
+  const desde = esperaDesde(agora);
   const pendentes = (await db.prepare("SELECT id, email, produto, dias, valor_centavos, checkout_id FROM cortesias_pagas WHERE email = ?1 AND estado = 'pendente' AND paga_em > ?2 ORDER BY paga_em LIMIT 10").bind(conta.email.trim().toLowerCase(), desde).all<CompraLinha>()).results;
   for (const c of pendentes) await aplicarNaConta(db, conta, c, CORTESIA_PAGA_POR, agora);
   return pendentes.length;

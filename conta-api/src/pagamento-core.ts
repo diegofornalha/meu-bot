@@ -47,7 +47,7 @@ export interface EventoAssinatura {
   devMode: boolean;
   assinatura: { id: string; status: string; metodo: string | null; valor: number | null } | null;
   /** O nosso externalId (mb_...) e o bill_... do checkout. */
-  checkout: { id: string | null; ref: string | null; frequencia: string | null; /** Quanto entrou e a situação, no checkout avulso (não há bloco `payment`). */ pago: number | null; status: string } | null;
+  checkout: { id: string | null; ref: string | null; frequencia: string | null; /** Quanto entrou e a situação, no checkout avulso (não há bloco `payment`). */ pago: number | null; status: string; /** O valor da cobrança (`amount`): no link de pagamento é o que há, porque `paidAmount` vem null. */ valor: number | null } | null;
   /** A cobrança deste evento: card_.../char_..., quanto entrou e se está paga. */
   pagamento: { id: string; pago: number | null; status: string; quando: string | null } | null;
   /** O cliente da AbacatePay que pagou (cust_...), para pré-preencher as próximas compras; null se não veio. */
@@ -73,7 +73,7 @@ export function lerEvento(bruto: unknown): EventoAssinatura | { erro: string } {
   if (data === null) return { erro: "sem data" };
   const s = obj(data.subscription), c = obj(data.checkout), p = obj(data.payment);
   const assinatura = s !== null && txt(s.id, 100) !== null ? { id: s.id as string, status: txt(s.status, 30) ?? "", metodo: txt(s.method, 20), valor: num(s.amount) } : null;
-  const checkout = c !== null ? { id: txt(c.id, 100), ref: txt(c.externalId, 100), frequencia: txt(c.frequency, 30), pago: num(c.paidAmount), status: txt(c.status, 30) ?? "" } : null;
+  const checkout = c !== null ? { id: txt(c.id, 100), ref: txt(c.externalId, 100), frequencia: txt(c.frequency, 30), pago: num(c.paidAmount), status: txt(c.status, 30) ?? "", valor: num(c.amount) } : null;
   const pagamento = p !== null && txt(p.id, 100) !== null ? { id: p.id as string, pago: num(p.paidAmount), status: txt(p.status, 30) ?? "", quando: txt(p.updatedAt, 40) } : null;
   const itens = (Array.isArray(c?.items) ? c.items : []).slice(0, 20).map((i) => obj(i)?.id).filter((i): i is string => typeof i === "string" && /^prod_[A-Za-z0-9]{1,60}$/.test(i));
   return { id, evento, devMode: e.devMode === true, assinatura, checkout, pagamento, cliente: clienteValido(obj(data.customer)?.id) ?? clienteValido(c?.customerId), itens, email: emailDoCheckout(obj(data.customer)?.email) };

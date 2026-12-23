@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Claude Code Compartilhado: {{DIAS}} por {{PRECO}} · meu-bot</title>
+  <meta name="description" content="{{DIAS}} de Claude Code Compartilhado por {{PRECO}}, pagamento único. Você informa o e-mail da sua conta Google e a liberação é automática quando o pagamento é confirmado.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/site/icone.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site/site.css">
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="/"><span class="logo" aria-hidden="true">mb</span><span>meu-bot</span></a>
+    <nav class="links">
+      <a href="/meu-bot-compartilhado">Baixar o app</a>
+      <a href="/perguntas">Perguntas</a>
+      <a id="link-console" href="/console">Console da conta</a>
+    </nav>
+  </header>
+
+  <main class="legal" id="cortesia-comprar">
+    <p class="meta">Claude Code Compartilhado</p>
+    <h1>{{DIAS}} por {{PRECO}}</h1>
+    <p>Digite o e-mail da sua conta Google, o mesmo com que você entra no app. É nele que os {{DIAS}} são liberados, sozinhos, assim que o pagamento é confirmado.</p>
+
+    <form class="lista-form" id="cortesia-form">
+      <label class="lista-rotulo" for="cortesia-email">E-mail da sua conta Google</label>
+      <div class="lista-linha"><input id="cortesia-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="voce@gmail.com" required><button class="btn btn-primary" type="submit">Pagar {{PRECO}}</button></div>
+      <p class="lista-aviso" role="status" id="cortesia-aviso"><!--PIX-->{{PRECO_PIX}} no Pix. <!--/PIX-->O pagamento abre na AbacatePay, no Pix ou no cartão.</p>
+    </form>
+
+    <h2>Como funciona</h2>
+    <ul>
+      <li>Pagamento único de {{PRECO}}<!--PIX--> ({{PRECO_PIX}} no Pix)<!--/PIX-->. Não vira assinatura e nada mais é cobrado.</li>
+      <li>Já tem conta? Os {{DIAS}} entram nela na hora em que o pagamento é confirmado.</li>
+      <li>Ainda não tem? Pague primeiro, depois <a href="/meu-bot-compartilhado">baixe o app</a> e entre com o Google usando esse e-mail: os {{DIAS}} começam a contar nesse primeiro login.</li>
+      <li>Vale uma vez por pessoa.</li>
+    </ul>
+    <p class="meta">Digitou o e-mail errado ou pagou e não liberou? Fale com a gente pelo <a href="/console">console da conta</a>, em Suporte.</p>
+  </main>
+
+  <main class="legal" id="cortesia-paga" hidden>
+    <p class="meta">Claude Code Compartilhado</p>
+    <h1>Pagamento recebido</h1>
+    <p>Os {{DIAS}} são liberados no e-mail que você informou assim que o pagamento é confirmado, o que costuma levar alguns segundos.</p>
+    <p class="acao"><a class="btn btn-primary" href="/meu-bot-compartilhado">Baixar o app</a></p>
+    <ul>
+      <li>Já usa o app? Feche e abra de novo: a máquina compartilhada já aparece.</li>
+      <li>Vai instalar agora? Entre com o Google usando o mesmo e-mail do pagamento.</li>
+    </ul>
+    <p class="meta">Não liberou em alguns minutos? Fale com a gente pelo <a href="/console">console da conta</a>, em Suporte.</p>
+  </main>
+
+  <footer class="rodape">
+    <span>meu-bot é um produto da Coflow · CNPJ 41.490.672/0001-00</span>
+    <span><a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a></span>
+  </footer>
+  <script src="/config.js"></script>
+  <script src="/analytics.js"></script>
+  <script src="/site/site.js"></script>
+  <script src="/site/cortesia.js"></script>
+</body>
+</html>
