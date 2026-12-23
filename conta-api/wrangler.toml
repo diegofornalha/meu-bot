@@ -105,8 +105,8 @@ ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_0nZWGHEd334ZBsBbmzbpxB1
 # cortesia à conta do e-mail do checkout e, sem conta ainda, espera o primeiro login com ele. `centavos` é o menor
 # valor que libera (o do Pix). Formato: '{"produto":"prod_...","addon":"meu-bot-compartilhado","dias":3,"centavos":297}'.
 # SEM a variável = desligada: o evento segue ignorado, e o resultado dele em `webhook_eventos` mostra "(itens: prod_...)",
-# que é o id a pôr aqui. Produção: falta o id do produto "3 dias de Compartilhado" da loja (painel da AbacatePay › Produtos).
-# ABACATEPAY_CORTESIA_PAGA = '{"produto":"prod_...","addon":"meu-bot-compartilhado","dias":3,"centavos":297}'
+# que é o id a pôr aqui. Produção: o produto "Cortesia 3 dias" da loja (o do link da página de vendas, bill_jbDeA0mduReztaJeWau2zMHd).
+ABACATEPAY_CORTESIA_PAGA = '{"produto":"prod_6feSw1NfJtdTFAWnXwRDZFYU","addon":"meu-bot-compartilhado","dias":3,"centavos":297}'
 # Unidades extras vendidas à parte, uma por assinatura (lerExtras): hoje a máquina extra, que soma 1 ao limite de
 # máquinas da conta enquanto está paga. Formato: '{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}'.
 # VAZIO = não se vende (o console não mostra o painel "Máquinas"). Produto "meu-bot Máquina extra mensal" (R$ 97,
@@ -187,8 +187,9 @@ ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_PLmaXSs2SJ4Zf1hY6ugwNx4
 # cortesia à conta do e-mail do checkout e, sem conta ainda, espera o primeiro login com ele. `centavos` é o menor
 # valor que libera (o do Pix). Formato: '{"produto":"prod_...","addon":"meu-bot-compartilhado","dias":3,"centavos":297}'.
 # SEM a variável = desligada: o evento segue ignorado, e o resultado dele em `webhook_eventos` mostra "(itens: prod_...)",
-# que é o id a pôr aqui. Staging: falta criar o produto igual no Modo Teste, provar a compra e só então ligar a produção.
-# ABACATEPAY_CORTESIA_PAGA = '{"produto":"prod_...","addon":"meu-bot-compartilhado","dias":3,"centavos":297}'
+# que é o id a pôr aqui. Staging: o produto "Cortesia 3 dias" do Modo Teste; o link de teste é
+# https://app.abacatepay.com/pay/bill_kz6ZuM2wqBmrYhT4Ak3Wwqsk (sem o desconto do Pix: cobra R$ 3,00 nos dois métodos).
+ABACATEPAY_CORTESIA_PAGA = '{"produto":"prod_yTNGedk5gjQfuskLwB3XFywY","addon":"meu-bot-compartilhado","dias":3,"centavos":297}'
 # Unidades extras vendidas à parte, uma por assinatura (lerExtras): hoje a máquina extra, que soma 1 ao limite de
 # máquinas da conta enquanto está paga. Formato: '{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}'.
 # VAZIO = não se vende (o console não mostra o painel "Máquinas"). Produto "meu-bot Máquina extra mensal" (R$ 97,
