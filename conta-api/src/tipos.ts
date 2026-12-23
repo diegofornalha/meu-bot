@@ -44,6 +44,8 @@ export interface Env {
   ABACATEPAY_ADDONS?: string;
   /** Unidades extras vendidas à parte (lerExtras): `{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}`. Vazio = nada à venda. */
   ABACATEPAY_EXTRAS?: string;
+  /** A cortesia paga (cortesia-paga-core.ts): JSON `{produto, addon, dias, centavos}` do link fixo da página de vendas. Vazio = desligada. */
+  ABACATEPAY_CORTESIA_PAGA?: string;
   /** Formas de pagamento da assinatura: "CARD" ou "CARD,PIX" (Pix Automático precisa estar liberado na conta). */
   ABACATEPAY_METODOS?: string;
   /** Código do cupom da promoção do primeiro mês do Pro na AbacatePay; vazio ou ausente = promoção desligada. */

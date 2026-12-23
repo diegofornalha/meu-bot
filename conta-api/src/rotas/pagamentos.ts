@@ -21,6 +21,8 @@ import { json, lerJson, type Autenticado } from "../http.js";
 import { gaIds } from "../analytics-core.js";
 import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, baseDoAdicional, catalogoComCortesia, semLiberarNaMaquina } from "../pagamento-core.js";
 import { MAQUINA_LIMITE_MAX } from "../licenca-core.js";
+import { compraDeCortesia, lerCortesiaPaga } from "../cortesia-paga-core.js";
+import { receberCortesiaPaga } from "../cortesia-paga-db.js";
 import { itensDoMarketplace, nomesDosApps, type ItemMarketplace } from "../marketplace-core.js";
 import type { OfertaFerramenta } from "../ferramentas-core.js";
 import { ofertasAVendaNoBanco } from "../ferramentas-ofertas-db.js";
@@ -344,10 +346,22 @@ export async function postWebhookAbacate(req: Request, env: Env, url: URL, esper
   const d = avulso
     ? decidirAvulso(e, canal, doEvento.cupom_centavos, await jaPagouPro(env.DB, doEvento.conta_id, { pagamentoId: e.checkout?.id ?? "", assinaturaId: "" }))
     : decidir(e, canal, exigido);
+  // A compra da cortesia paga (o link fixo da página de vendas, cortesia-paga-core.ts): um `checkout.completed` que não
+  // nasceu aqui e traz o produto da oferta. Entra na conta do e-mail do checkout, ou espera o primeiro login dele.
+  const oferta = lerCortesiaPaga(env.ABACATEPAY_CORTESIA_PAGA);
+  const compra = doEvento === null ? compraDeCortesia(e, canal, oferta) : null;
   // Se aplicar falhar no meio, o registro do evento sai: assim a nova tentativa da AbacatePay é processada, em vez
   // de cair em "repetido" e o pagamento nunca ser aplicado.
   let resultado: string;
-  try { resultado = await aplicar(env, d, e.devMode, agora, espera); }
+  try {
+    if (compra !== null && oferta !== null) resultado = compra.acao === "ignorar" ? `ignorado: ${compra.motivo}` : await receberCortesiaPaga(env.DB, { eventoId: e.id, compra, oferta, checkoutId: e.checkout?.id ?? null, cliente: e.cliente, quem: e.devMode ? "abacatepay (teste)" : "abacatepay", agora });
+    else {
+      resultado = await aplicar(env, d, e.devMode, agora, espera);
+      // Checkout avulso de fora que ninguém trata: o resultado guarda os produtos dele, para dar para achar o id de um
+      // produto novo (o da cortesia paga, antes de configurada) sem abrir o painel da AbacatePay.
+      if (d.acao === "ignorar" && doEvento === null && e.evento === EVENTO_AVULSO && e.itens.length > 0) resultado += ` (itens: ${e.itens.join(", ")})`;
+    }
+  }
   catch (erro) {
     console.log(`[pagamento] evento ${e.id} falhou ao aplicar: ${erro instanceof Error ? erro.message : String(erro)}`);
     // Se o próprio banco é a causa, este DELETE também pode falhar: o log acima já saiu e o registro fica para o admin ver.

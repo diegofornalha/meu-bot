@@ -286,6 +286,19 @@ confere, entre de um usuário do macOS só para o teste (o meu-bot-admin-mac cri
 | Cortesia | app › sair › Entrar com `…ccc-cortesia` | Sem cartão de oferta, ganha a box e conversa sem conta própria, mesmo com a exigência ligada: "Você está em cortesia até DD/MM: por enquanto usa o rodízio sem conta própria. Depois dessa data, entre com a sua conta do Claude para continuar." |
 | Devolver a exigência | gestão › a chave volta para como estava antes do teste | Se estava desligada, os participantes da produção voltam a conversar sem conta própria. Se já estava ligada, fica ligada: desligar aqui mudaria a regra da produção. |
 
+### A cortesia paga da página de vendas (3 dias por R$ 3,00)
+
+A página de vendas cobra num link fixo da AbacatePay; o site dá a cortesia sozinho quando o pagamento chega
+(`ABACATEPAY_CORTESIA_PAGA`, `conta-api/README.md`, "Cortesia paga"). No staging: produto "3 dias de Compartilhado" e
+link de pagamento criados no **Modo Teste**, com o id do produto na variável do ambiente de staging.
+
+| O que fazer | Onde | Resultado esperado |
+|---|---|---|
+| Pagar com o e-mail de uma conta que já existe | link de pagamento do Modo Teste | Em segundos a ficha da conta (Editar › "Cortesias") mostra "Claude Code Compartilhado · cortesia até DD/MM" (hoje mais 3 dias), "por sistema: paga na página de vendas: 3 dias por R$ …". No app, a pessoa ganha a box e conversa. |
+| Pagar com um e-mail que ainda não tem conta | link de pagamento; depois, Admin › Auditoria | A auditoria mostra `cortesia-paga.pendente` com o e-mail. Nada mais muda. |
+| Entrar pela primeira vez com esse e-mail | app › Entrar com o Google | A cortesia entra no login, e os 3 dias contam dali. |
+| Pagar de novo com a mesma conta | link de pagamento; depois, console › Suporte | Não entra outra cortesia: abre o pedido "cortesia paga de meu-bot-compartilhado (…): esta conta já usou a cortesia paga…" para o admin decidir. |
+
 ### O adicional "Modelo mais avançado" (R$ 97 por mês)
 
 O modelo do topo do Claude (hoje o Fable) é um adicional do Compartilhado. A regra sai do site só no ambiente em que
