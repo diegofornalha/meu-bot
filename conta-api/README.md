@@ -139,6 +139,17 @@ presentes no `sitemap.xml` e no `llms.txt`. Item novo: produto na AbacatePay (Mo
 catálogo dos dois ambientes e ficha; o teste `marketplace-core.test.mjs` recusa item de catálogo sem ficha. O passo a
 passo de um app dedicado, do preço à produção, é o checklist de [`docs/MARKETPLACE.md`](../docs/MARKETPLACE.md).
 
+**Cortesia paga.** A página de vendas do Claude Code Compartilhado (fora deste repositório) vende "3 dias por R$ 3,00"
+num link fixo da AbacatePay. O checkout não nasce aqui, então o `checkout.completed` chega sem o nosso `externalId`:
+com `ABACATEPAY_CORTESIA_PAGA` configurada (`{produto, addon, dias, centavos}`), o webhook reconhece o produto
+(`compraDeCortesia`, `src/cortesia-paga-core.ts`) e grava a cortesia do add-on na conta cujo e-mail é o do checkout
+(`src/cortesia-paga-db.ts`, tabela `cortesias_pagas`). Os dias contam da liberação. Quem pagou antes de ter conta
+ganha no primeiro login com aquele e-mail (`POST /sessao`), até 30 dias depois; a auditoria `cortesia-paga.pendente`
+guarda o e-mail, e é por ela que o admin acha quem pagou com um e-mail diferente do da conta (aí a cortesia é dada à
+mão, em "Dar cortesia"). Uma por conta: compra repetida, conta que já paga o add-on, valor abaixo do combinado e
+checkout sem e-mail não liberam, viram revisão (pedido `pagamento.revisar` quando há conta). Sem a variável, o evento
+segue ignorado e o resultado em `webhook_eventos` mostra os produtos do checkout (`(itens: prod_…)`).
+
 **Código por visita (lead do WhatsApp).** Na home, todo botão de WhatsApp para o nosso número leva no fim da mensagem
 pronta um código de seis símbolos ("cód: ABC234"), um por aba. No clique, o site grava o código por `POST /lead-ref`
 (host do site, sem login, limite por IP; `src/rotas/leads.ts`, regras em `src/lead-core.ts`, tabela `lead_ref`,
