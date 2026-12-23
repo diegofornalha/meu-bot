@@ -15,12 +15,13 @@
  * Liga só com ABACATEPAY_KEY, ABACATEPAY_WEBHOOK_SECRET e ABACATEPAY_PRODUTO; sem eles, as duas rotas respondem 503.
  */
 import type { Env, OrgLinha } from "../tipos.js";
-import { assentosDaOrg, donaComPro, membroPor, orgPorSlug, limiteDeDevicesComExtras, promoverDevicesPendentes, addonsPagos, auditar, contaPorId, contarLimite, jaPagouPro, licencaDaConta, licencaGravada, limiteDeMaquinas, papelAdmin, promoDaConta, removerAssinatura } from "../db.js";
+import { assentosDaOrg, donaComPro, membroPor, orgPorSlug, limiteDeDevicesComExtras, promoverDevicesPendentes, addonsPagos, auditar, contaPorId, cortesiasDaConta, gravarCortesia, contarLimite, jaPagouPro, licencaDaConta, licencaGravada, limiteDeMaquinas, papelAdmin, promoDaConta, removerAssinatura } from "../db.js";
 import { ASSENTOS_MAX, DEVICE_LIMITE_MAX, agoraIso, janelaMinuto, uuid, validaSlug } from "../sessao-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
 import { gaIds } from "../analytics-core.js";
 import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, baseDoAdicional, catalogoComCortesia, semLiberarNaMaquina } from "../pagamento-core.js";
 import { MAQUINA_LIMITE_MAX } from "../licenca-core.js";
+import { CORTESIA_AO_PAGAR_DIAS, CORTESIA_AO_PAGAR_MOTIVO, CORTESIA_AO_PAGAR_POR, cortesiaAoPagar } from "../acesso-core.js";
 import { itensDoMarketplace, nomesDosApps, type ItemMarketplace } from "../marketplace-core.js";
 import type { OfertaFerramenta } from "../ferramentas-core.js";
 import { ofertasAVendaNoBanco } from "../ferramentas-ofertas-db.js";
@@ -460,7 +461,26 @@ async function liberarAddon(env: Env, ck: CheckoutLinha, produto: string, d: Ext
   await auditar(env.DB, quem, d.primeira ? "addon.pago" : "addon.renovado", ck.conta_id, `${produto} · ${d.pagamentoId} · ${d.valor} centavos · até ${ate}`);
   const rotulo = lerAddons(env.ABACATEPAY_ADDONS).find((a) => a.nome === produto)?.rotulo ?? produto;
   espera(enviarCompraGa(env, ck, d.pagamentoId, d.valor, d.primeira, { id: itemIdGa(produto), nome: `${rotulo} mensal` }));
-  return `${produto} liberado até ${ate}`;
+  return `${produto} liberado até ${ate}${await darCortesiaAoPagar(env, ck.conta_id, produto, d.primeira, quem, agora)}`;
+}
+/**
+ * A cortesia de quem acabou de pagar o add-on de uma máquina compartilhada (`cortesiaAoPagar`, acesso-core.ts). Roda
+ * depois de tudo o que libera o add-on, e a falha aqui só vai para a auditoria: o pagamento já está gravado, e um erro
+ * devolvido ao webhook não o refaria (a nova entrega cai em "pagamento já processado"). Devolve o trecho do resultado.
+ */
+async function darCortesiaAoPagar(env: Env, contaId: string, produto: string, primeira: boolean, quem: string, agora: string): Promise<string> {
+  try {
+    const dar = cortesiaAoPagar({ produto, primeira, agoraMs: Date.parse(agora), cortesias: primeira ? await cortesiasDaConta(env.DB, contaId) : [] });
+    if (dar === null) return "";
+    await gravarCortesia(env.DB, contaId, { tipo: "addon", produto, orgId: null, quantidade: 1, fim: dar.fim, motivo: CORTESIA_AO_PAGAR_MOTIVO }, CORTESIA_AO_PAGAR_POR, agora);
+    await auditar(env.DB, quem, "cortesia.dada", contaId, `addon ${produto} até ${dar.fim.slice(0, 10)} · ${CORTESIA_AO_PAGAR_MOTIVO}`);
+    return ` · cortesia de ${CORTESIA_AO_PAGAR_DIAS} dias até ${dar.fim}`;
+  } catch (e) {
+    const erro = e instanceof Error ? e.message : String(e);
+    console.log(`[pagamento] cortesia ao pagar de ${produto} não gravada para ${contaId}: ${erro}`);
+    await auditar(env.DB, quem, "cortesia.falhou", contaId, `addon ${produto} · ${erro}`.slice(0, 500)).catch(() => undefined);
+    return " · cortesia ao pagar falhou";
+  }
 }
 
 /**

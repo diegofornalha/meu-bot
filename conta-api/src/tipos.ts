@@ -141,7 +141,7 @@ export interface ContaAssinatura { id: string; produto: string | null; status: "
 /** A promoção do primeiro mês a que a conta tem direito agora (console › Plano): o preço, até quando e o código do cupom. */
 export interface PromoApi { precoCentavos: number; ate: string; cupom: string }
 /** Uma cortesia do admin como a própria pessoa a vê: o que é e até quando; `encerradaEm` quando o suporte a encerrou antes. */
-export interface CortesiaDaConta { id: string; tipo: import("./cortesia-core.js").TipoCortesia; produto: string | null; orgId: string | null; quantidade: number; inicio: string; fim: string; encerradaEm: string | null }
+export interface CortesiaDaConta { id: string; tipo: import("./cortesia-core.js").TipoCortesia; produto: string | null; orgId: string | null; quantidade: number; inicio: string; fim: string; encerradaEm: string | null; /** Só na cortesia que nasceu com a primeira cobrança do add-on (`cortesiaAoPagar`): a tela explica o prazo em vez de oferecer a contratação. */ aoPagar?: true }
 export interface ContaApi {
   id: string;
   email: string;

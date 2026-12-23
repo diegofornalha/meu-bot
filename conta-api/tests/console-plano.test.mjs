@@ -453,6 +453,11 @@ test("cortesias na tela da pessoa: vagas, organização, Marketplace, o que a co
   assert.match(linhas[2].texto, /^Cortesia: 2 máquinas a mais até /);
   assert.match(linhas[3].texto, /^Cortesia de 1 Mac a mais encerrada pelo suporte em /);
   assert.deepEqual(cortesiasNaTela({ cortesias: [] }), []);
+  // A cortesia que nasceu com o pagamento do app: a pessoa já paga, então a linha não manda contratar; diz o prazo e o que fazer.
+  const aoPagar = (dias) => cortesiasNaTela({ cortesias: [{ id: "c9", tipo: "addon", produto: "meu-bot-compartilhado", quantidade: 1, inicio: d(0), fim: d(dias), encerradaEm: null, aoPagar: true }], assinaturas: [{ produto: "meu-bot-compartilhado", status: "ACTIVE" }] }, { "meu-bot-compartilhado": "Claude Code Compartilhado" }, data, agora);
+  assert.deepEqual(aoPagar(3), [{ texto: `Cortesia: até ${d(3).slice(0, 10)} você usa o Claude Code Compartilhado sem conta do Claude própria. Depois dessa data, entre com a sua conta do Claude no app para continuar.`, acabando: false }]);
+  assert.equal(aoPagar(1)[0].acabando, true, "no último dia a linha vira aviso");
+  assert.doesNotMatch(aoPagar(1)[0].texto, /contrate/);
 });
 
 test("Suporte do admin: a situação de cada acesso à máquina compartilhada", () => {

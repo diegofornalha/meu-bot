@@ -14,6 +14,7 @@ import { UUID_RE, agoraIso } from "../sessao-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
 import { assinaturaIdValido } from "../pagamento-core.js";
 import { cortesiaValida, validaEncerramento, type MotivoEncerramento } from "../cortesia-core.js";
+import { CORTESIA_AO_PAGAR_POR } from "../acesso-core.js";
 import { cancelarNaAbacate, pagamentosLigados } from "./pagamentos.js";
 
 /** O que a resposta e a tela dizem sobre o dinheiro: o reembolso não sai daqui. */
@@ -75,8 +76,12 @@ export async function postEncerrarAddon(auth: Autenticado, env: Env, id: string,
   const parou = await pararCobrancas(env, await ativas(env, "SELECT id FROM assinaturas WHERE conta_id = ?1 AND produto = ?2 AND status = 'ACTIVE'", id, produto));
   if ("erro" in parou) return parou.erro;
   if (!(await encerrarAddonPago(env.DB, id, produto, agora))) return json({ erro: "esta conta não tem esse add-on pago em dia" }, 404);
+  // A cortesia que nasceu com o pagamento (`cortesiaAoPagar`) sai junto: sem isso o add-on reembolsado seguiria valendo
+  // até o fim dos dias dela. A que um admin deu à mão fica: tem motivo e prazo próprios, e se encerra na ficha.
+  const automaticas = (await cortesiasDaConta(env.DB, id)).filter((c) => c.tipo === "addon" && c.produto === produto && c.por === CORTESIA_AO_PAGAR_POR && cortesiaValida(c, Date.parse(agora)));
+  for (const c of automaticas) await encerrarCortesia(env.DB, id, c.id, auth.conta.email, textoMotivo(e), agora);
   await registrarEncerramento(env.DB, { contaId: id, alvo: "addon", ref: produto, motivo: e.motivo, detalhe: e.detalhe, cobranca: parou.resumo, por: auth.conta.email }, agora);
-  await auditar(env.DB, auth.conta.email, "addon.encerrado", id, `${produto} · ${textoMotivo(e)} · ${parou.resumo}`.slice(0, 500));
+  await auditar(env.DB, auth.conta.email, "addon.encerrado", id, `${produto} · ${textoMotivo(e)} · ${parou.resumo}${automaticas.length > 0 ? " · cortesia do pagamento encerrada" : ""}`.slice(0, 500));
   return json({ ok: true, cobranca: parou.resumo, aviso: REEMBOLSO });
 }
 
