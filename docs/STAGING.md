@@ -258,7 +258,8 @@ Os dois jeitos de entrar no CCC (`acessoDoApp` em `src/main/conta/conta-core.ts`
 `conta-api/src/acesso-core.ts`):
 
 - **Pago, pelo app:** R$ 249 por mês. A pessoa precisa pôr uma conta do Claude dela (Pro, Max ou Team) no rodízio,
-  que passa a atender todos.
+  que passa a atender todos. A primeira cobrança dá, sozinha, 3 dias de cortesia do app (`cortesiaAoPagar`): até lá
+  ela conversa sem conta própria, mesmo com a exigência ligada.
 - **Cortesia, pelo console:** Editar › "Dar cortesia" › Claude Code Compartilhado. A pessoa fica dispensada da conta
   própria até o fim do prazo.
 
@@ -280,7 +281,8 @@ confere, entre de um usuário do macOS só para o teste (o meu-bot-admin-mac cri
 | Entrar sem o add-on | app › Entrar com `…ccc-pago` | Cartão "Seu Claude Code pronto na nuvem", com **R$ 249** por mês e os itens da oferta (`OFERTAS_DOS_APPS`). A conversa e o terminal ficam fechados. |
 | Pagar | "Assinar" no cartão › AbacatePay no Modo Teste | O app libera sozinho, sem sair e entrar de novo, e mostra "Preparando a sua máquina… Em até 2 minutos o app abre sozinho.". |
 | A box nasce | máquina, como root: `/var/lib/meu-bot-provisionador-staging/boxes.json` | Uma `box-cN` nova, com nome e porta que a produção não usa. Em até 1 minuto o app entra na máquina. |
-| Falta a conta própria | app › Tutoriais › "Mais contas do Claude" | "Falta a sua conta do Claude no rodízio. Para usar o Claude Code Compartilhado, cada participante entra com uma conta dele (Pro, Max ou Team)." |
+| Os 3 dias de quem pagou | app › Tutoriais › "Mais contas do Claude"; console de staging › Plano; ficha da conta (Editar) | No app: "Você está em cortesia até DD/MM: por enquanto usa o rodízio sem conta própria. Depois dessa data, entre com a sua conta do Claude para continuar." (o dia é o do pagamento mais 3), e o chat responde mesmo com a exigência ligada. No Plano: "Cortesia: até DD/MM você usa o Claude Code Compartilhado sem conta do Claude própria. Depois dessa data, entre com a sua conta do Claude no app para continuar." Na ficha, em "Cortesias": "Claude Code Compartilhado · cortesia até DD/MM", "por sistema: automática na primeira cobrança…", com Renovar e Encerrar. |
+| Falta a conta própria | banco do staging: `UPDATE cortesias SET fim = <ontem> WHERE por = 'sistema'`; app › Tutoriais › "Mais contas do Claude" | "Falta a sua conta do Claude no rodízio. Para usar o Claude Code Compartilhado, cada participante entra com uma conta dele (Pro, Max ou Team)." |
 | Exigência ligada, sem conta | gestão › "Exigir a conta de cada participante" ligado; mandar uma mensagem no chat | O Claude não responde: "Falta a sua conta do Claude no rodízio" (`avisoContaExigidaNoChat`). **Esta chave vale para a máquina inteira**, produção junto: anote como ela estava antes de mexer e, se estava desligada, ligue só durante o teste, porque quem paga na produção sem conta própria também fica barrado. |
 | Pôr a conta no rodízio | "Mais contas do Claude" › entrar com uma conta Claude paga | Antes, o aviso de que a conta vai atender todos (`AVISO_DO_RODIZIO`). Depois, "✓ A sua conta entrou no rodízio como Conta N." e o chat volta a responder. A conta aparece no gestão, na lista do rodízio. |
 | Cortesia | app › sair › Entrar com `…ccc-cortesia` | Sem cartão de oferta, ganha a box e conversa sem conta própria, mesmo com a exigência ligada: "Você está em cortesia até DD/MM: por enquanto usa o rodízio sem conta própria. Depois dessa data, entre com a sua conta do Claude para continuar." |

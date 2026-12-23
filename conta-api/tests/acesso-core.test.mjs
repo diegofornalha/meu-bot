@@ -1,7 +1,7 @@
 // Acesso à máquina compartilhada (src/acesso-core.ts): quem tem direito, o que o app lê e o que o provisionador faz.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CARENCIA_MS, MAQUINAS_DE_ACESSO, aplicarResultado, chavePublica, concessaoVale, conexaoDe, estadoParaOApp, maquinaDeAcesso, regraDoRodizio, tarefaDoAcesso, temDireito, validaResultado } from "../dist/acesso-core.js";
+import { CARENCIA_MS, CORTESIA_AO_PAGAR_DIAS, MAQUINAS_DE_ACESSO, aplicarResultado, cortesiaAoPagar, chavePublica, concessaoVale, conexaoDe, estadoParaOApp, maquinaDeAcesso, regraDoRodizio, tarefaDoAcesso, temDireito, validaResultado } from "../dist/acesso-core.js";
 
 const M = "meu-box-compartilhado", CCC = "meu-bot-compartilhado";
 const corpo = (n) => Buffer.concat([Buffer.from([0, 0, 0, 11]), Buffer.from("ssh-ed25519"), Buffer.from([0, 0, 0, 32]), Buffer.alloc(32, n)]).toString("base64");
@@ -97,6 +97,20 @@ test("resultado do provisionador: formato estrito, e só o que cabe no estado", 
   assert.ok("erro" in aplicarResultado(pedido, { resultado: "suspenso" }));
   assert.ok("erro" in aplicarResultado(pedido, { resultado: "chaves", chaves: [] }));
   assert.deepEqual(aplicarResultado(pedido, { resultado: "erro", motivo: "x" }), { estado: "pedido" }, "o erro não muda o estado: o pedido continua na fila");
+});
+
+test("cortesia ao pagar: 3 dias na primeira cobrança do add-on da máquina compartilhada, e só nela", () => {
+  const agoraMs = Date.parse("2026-12-23T12:00:00.000Z"), em = (dias) => new Date(agoraMs + dias * 86400000).toISOString();
+  const cort = (fim, extra = {}) => ({ tipo: "addon", produto: CCC, fim, encerradaEm: null, ...extra });
+  assert.equal(CORTESIA_AO_PAGAR_DIAS, 3);
+  assert.deepEqual(cortesiaAoPagar({ produto: CCC, primeira: true, agoraMs, cortesias: [] }), { fim: "2026-12-26T12:00:00.000Z" });
+  assert.equal(cortesiaAoPagar({ produto: CCC, primeira: false, agoraMs, cortesias: [] }), null, "renovação não dá outra");
+  for (const produto of ["meu-bot-finance", "meu-bot-modelo-avancado", "extra-maquina"]) assert.equal(cortesiaAoPagar({ produto, primeira: true, agoraMs, cortesias: [] }), null, `${produto} não é o add-on de uma máquina compartilhada`);
+  assert.equal(cortesiaAoPagar({ produto: CCC, primeira: true, agoraMs, cortesias: [cort(em(30))] }), null, "quem já tem cortesia até mais longe não ganha outra por cima");
+  assert.equal(cortesiaAoPagar({ produto: CCC, primeira: true, agoraMs, cortesias: [cort(em(3))] }), null, "até o mesmo dia também não");
+  assert.deepEqual(cortesiaAoPagar({ produto: CCC, primeira: true, agoraMs, cortesias: [cort(em(1))] }), { fim: em(3) }, "cortesia que acaba antes dos 3 dias é coberta pela nova");
+  // O que não vale não segura a cortesia nova: encerrada, de outro add-on, de outro tipo.
+  for (const c of [cort(em(30), { encerradaEm: em(-1) }), cort(em(30), { produto: "meu-bot-finance" }), cort(em(30), { tipo: "pro", produto: null })]) assert.deepEqual(cortesiaAoPagar({ produto: CCC, primeira: true, agoraMs, cortesias: [c] }), { fim: em(3) });
 });
 
 test("regra do rodízio: cortesia válida dispensa até o prazo; o super admin nunca é exigido e tira contas; os demais são exigidos e não tiram", () => {

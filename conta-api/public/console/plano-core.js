@@ -413,12 +413,17 @@ export function oQueACortesiaDaParaAPessoa(c, nomes = {}) {
 /**
  * As linhas de cortesia para o Plano e a Visão geral: o que vale e até quando, com o aviso nos últimos
  * DIAS_PARA_OFERTAR dias, e o que o suporte encerrou antes do prazo (sem o motivo, que é só do admin). `data` formata.
- * Vazio quando não há cortesia.
+ * Vazio quando não há cortesia. A cortesia que nasceu com o pagamento do app (`aoPagar`, os dias para a pessoa pôr a
+ * conta do Claude dela no rodízio) não oferece contratação, porque ela já paga: a linha diz o que vence e o que fazer.
  */
 export function cortesiasNaTela(conta, nomes = {}, data = (iso) => iso.slice(0, 10), agoraMs = Date.now()) {
   const linhas = [];
   for (const c of cortesiasValendo(conta, agoraMs).sort((a, b) => Date.parse(a.fim) - Date.parse(b.fim))) {
     const dias = Math.ceil((Date.parse(c.fim) - agoraMs) / DIA);
+    if (c.aoPagar === true && c.tipo === "addon") {
+      linhas.push({ texto: `Cortesia: até ${data(c.fim)} você usa o ${oQueACortesiaDaParaAPessoa(c, nomes)} sem conta do Claude própria. Depois dessa data, entre com a sua conta do Claude no app para continuar.`, acabando: dias <= 1 });
+      continue;
+    }
     const acaba = dias <= DIAS_PARA_OFERTAR ? ` Acaba em ${dias} dia${dias === 1 ? "" : "s"}: para continuar, contrate antes.` : "";
     linhas.push({ texto: `Cortesia: ${oQueACortesiaDaParaAPessoa(c, nomes)} até ${data(c.fim)}.${acaba}`, acabando: acaba !== "" });
   }

@@ -51,7 +51,8 @@ export function temDireito(p: { canal: Canal; papel: Papel; produtos: readonly s
 }
 /**
  * A conta própria no rodízio do Claude Code Compartilhado (decisão do dono, 12 dez 2026): quem participa entra com uma
- * conta do Claude dele, que passa a atender todos. Quem tem o add-on por cortesia válida é dispensado até o prazo dela;
+ * conta do Claude dele, que passa a atender todos. Quem tem o add-on por cortesia válida é dispensado até o prazo dela
+ * (a que o admin dá e a de 3 dias que nasce com o pagamento, `cortesiaAoPagar`);
  * o super admin (a máquina é dele) nunca é exigido; os demais são. `cortesiaAte` é o prazo da cortesia do add-on desta
  * máquina (o mais longo entre as que valem), ou null. A máquina só aplica isto com a exigência ligada nela.
  *
@@ -64,6 +65,23 @@ export function temDireito(p: { canal: Canal; papel: Papel; produtos: readonly s
  * adicional à venda (`null` ou ausente) o campo não vai, e a máquina não barra ninguém: é o catálogo do ambiente que
  * liga a regra.
  */
+/**
+ * A cortesia que nasce sozinha quando a pessoa paga (decisão do dono, 23 dez 2026). Na primeira cobrança do add-on de
+ * uma máquina compartilhada, a conta ganha CORTESIA_AO_PAGAR_DIAS dias de cortesia desse add-on: é o prazo para ela pôr
+ * a conta do Claude dela no rodízio, e até lá `regraDoRodizio` a dispensa, como na cortesia que o admin dá à mão. Vale
+ * para cada assinatura nova (a renovação não dá outra), e quem já tem uma cortesia do add-on valendo até mais longe
+ * não ganha uma por cima. É uma linha de `cortesias` como as outras, com `por` = CORTESIA_AO_PAGAR_POR: o admin a vê,
+ * renova e encerra na ficha da conta. Devolve o prazo da cortesia a gravar, ou null.
+ */
+export const CORTESIA_AO_PAGAR_DIAS = 3;
+export const CORTESIA_AO_PAGAR_POR = "sistema";
+export const CORTESIA_AO_PAGAR_MOTIVO = `automática na primeira cobrança: ${CORTESIA_AO_PAGAR_DIAS} dias para pôr a conta do Claude no rodízio`;
+export function cortesiaAoPagar(p: { produto: string; primeira: boolean; agoraMs: number; cortesias: readonly { tipo: string; produto: string | null; fim: string; encerradaEm: string | null }[] }): { fim: string } | null {
+  if (!p.primeira || !Object.values(MAQUINAS_DE_ACESSO).some((m) => m.addon === p.produto)) return null;
+  const fim = p.agoraMs + CORTESIA_AO_PAGAR_DIAS * 24 * 60 * 60 * 1000;
+  if (p.cortesias.some((c) => c.tipo === "addon" && c.produto === p.produto && c.encerradaEm === null && Date.parse(c.fim) >= fim)) return null;
+  return { fim: new Date(fim).toISOString() };
+}
 export interface RegraDoRodizio { exige: boolean; cortesiaAte: string | null; tiraContas?: true; modeloAvancado?: boolean }
 export function regraDoRodizio(p: { superAdmin: boolean; cortesiaAte: string | null; agoraMs: number; modeloAvancado?: boolean | null }): RegraDoRodizio {
   const modelo = typeof p.modeloAvancado === "boolean" ? { modeloAvancado: p.superAdmin || p.modeloAvancado } : {};

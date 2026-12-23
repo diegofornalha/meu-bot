@@ -7,6 +7,7 @@ import type { PedidoSuporte } from "./suporte-remoto-core.js";
 import { contasPorAddon, licencaComProAte, licencaComProDaOrg, prazosDosAddons, melhorCobertura, type CoberturaOrg, direitoPromo, liberacoesPorAddon, licencaDoSuper, licencaEmVigor, tipoDoExtra, umaPorContaEProduto, type Liberacao, type Papel, type Promo } from "./pagamento-core.js";
 import { DEVICES_INCLUSOS, LICENCA_VALIDADE_MS, limiteComExtras, valeAte } from "./licenca-core.js";
 import { addonsDeCortesia, cortesiaValida, ehTipoCortesia, fimDoProDeCortesia, origemDoPro, unidadesDeCortesia, type Cortesia, type TipoCortesia } from "./cortesia-core.js";
+import { CORTESIA_AO_PAGAR_POR } from "./acesso-core.js";
 
 export async function contaPorUid(db: D1Database, uid: string): Promise<ContaLinha | null> {
   return (await db.prepare("SELECT * FROM contas WHERE firebase_uid = ?1 AND apagada_em IS NULL").bind(uid).first<ContaLinha>()) ?? null;
@@ -591,7 +592,7 @@ export async function promoDaConta(db: D1Database, conta: ContaLinha, promo: Pro
  */
 function cortesiasParaAConta(cs: readonly Cortesia[], agoraMs: number): CortesiaDaConta[] {
   const desde = agoraMs - 30 * 24 * 60 * 60 * 1000;
-  return cs.filter((c) => Date.parse(c.encerradaEm ?? c.fim) > desde).map((c) => ({ id: c.id, tipo: c.tipo, produto: c.produto, orgId: c.orgId, quantidade: c.quantidade, inicio: c.inicio, fim: c.fim, encerradaEm: c.encerradaEm }));
+  return cs.filter((c) => Date.parse(c.encerradaEm ?? c.fim) > desde).map((c) => ({ id: c.id, tipo: c.tipo, produto: c.produto, orgId: c.orgId, quantidade: c.quantidade, inicio: c.inicio, fim: c.fim, encerradaEm: c.encerradaEm, ...(c.por === CORTESIA_AO_PAGAR_POR ? { aoPagar: true as const } : {}) }));
 }
 /** A conta como o app a vê: licença, devices (com "este"), máquinas, pedidos e o papel de admin. `promo`: a configuração da promoção do primeiro mês no ambiente; só o console (`GET|PATCH /conta`) a passa. */
 export async function montarContaApi(db: D1Database, conta: ContaLinha, admin: Papel, catalogo: readonly string[], deviceAtual: string | null, promo: Promo | null = null): Promise<ContaApi> {
