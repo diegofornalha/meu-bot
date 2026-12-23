@@ -150,7 +150,7 @@ e-mail pelo `externalId` (`compraDeCortesia`, `src/cortesia-paga-core.ts`) e gra
 ganha no primeiro login com aquele e-mail (`POST /sessao`), até 30 dias depois; a auditoria `cortesia-paga.pendente`
 guarda o e-mail, e é por ela que o admin acha quem digitou um e-mail diferente do da conta (aí a cortesia é dada à
 mão, em "Dar cortesia"). Uma por pessoa: quem já usou, quem já pagou e ainda não entrou e quem já assina o add-on são
-avisados na página, antes de pagar. Valor abaixo do combinado não libera, vira revisão: pedido `pagamento.revisar` na
+avisados na página, antes de pagar, com a mesma frase nos três casos (a rota não tem login; o motivo fica no log). Valor abaixo do combinado não libera, vira revisão: pedido `pagamento.revisar` na
 conta do e-mail, quando ela existe, e auditoria sempre. **O link de pagamento fixo da AbacatePay não libera
 sozinho**: o aviso de cada venda dele chega com `status: "ACTIVE"`, `paidAmount: null` e `customer` vazio (só o nome e
 o CPF de quem pagou o Pix), então não há como saber de quem é. A venda por ele vira revisão ("venda pelo link fixo,

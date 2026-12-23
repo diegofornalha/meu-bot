@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lerEvento } from "../dist/pagamento-core.js";
-import { compraDeCortesia, cortesiaPagaEntra, cortesiaPagaRecusa, emailMascarado, fimDaCortesiaPaga, lerCortesiaPaga, motivoDaCortesiaPaga, pedidoDaCortesiaPaga } from "../dist/cortesia-paga-core.js";
+import { compraDeCortesia, cortesiaPagaEntra, cortesiaPagaRecusa, recusaDaCortesiaPagaNaPagina, emailMascarado, fimDaCortesiaPaga, lerCortesiaPaga, motivoDaCortesiaPaga, pedidoDaCortesiaPaga } from "../dist/cortesia-paga-core.js";
 import { paginaDaCortesiaPaga, precoCheioDaOferta } from "../dist/cortesia-paga-pagina.js";
 
 const BASE = { produto: "prod_tresdias1", addon: "meu-bot-compartilhado", dias: 3, centavos: 297 };
@@ -67,6 +67,8 @@ test("pedidoDaCortesiaPaga e cortesiaPagaRecusa: o checkout de uma pessoa e quem
   assert.match(cortesiaPagaRecusa({ jaAplicadas: 1, esperando: 0, addonPagoValendo: false }, 3), /já usou os 3 dias/);
   assert.match(cortesiaPagaRecusa({ jaAplicadas: 0, esperando: 1, addonPagoValendo: false }, 3), /já pagou os 3 dias: baixe o app/);
   assert.match(cortesiaPagaRecusa({ jaAplicadas: 1, esperando: 1, addonPagoValendo: true }, 3), /já assina/);
+  // O que a página pública mostra é uma frase só, que serve aos três casos sem dizer qual é.
+  assert.match(recusaDaCortesiaPagaNaPagina(3), /^este e-mail não pode comprar esta oferta: .*uma vez por pessoa.*já assina.*já pagou os 3 dias, baixe o app/);
 });
 
 test("paginaDaCortesiaPaga: a página mostra o preço e os dias da oferta do ambiente", () => {

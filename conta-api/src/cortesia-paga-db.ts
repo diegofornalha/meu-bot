@@ -16,6 +16,10 @@ export async function abrirPedidoDeCortesia(db: D1Database, p: { ref: string; em
 export async function ligarCheckoutDoPedido(db: D1Database, ref: string, checkoutId: string | null): Promise<void> {
   await db.prepare("UPDATE cortesia_paga_pedidos SET checkout_id = ?2 WHERE ref = ?1").bind(ref, checkoutId).run();
 }
+/** O checkout não abriu: o pedido sai, para a tabela não juntar linhas de quem nunca chegou a poder pagar. */
+export async function desfazerPedidoDeCortesia(db: D1Database, ref: string): Promise<void> {
+  await db.prepare("DELETE FROM cortesia_paga_pedidos WHERE ref = ?1 AND checkout_id IS NULL").bind(ref).run();
+}
 /** O e-mail do pedido com este externalId; null = não é um pedido de /cortesia. */
 export async function emailDoPedidoDeCortesia(db: D1Database, ref: string): Promise<string | null> {
   return (await db.prepare("SELECT email FROM cortesia_paga_pedidos WHERE ref = ?1").bind(ref).first<{ email: string }>())?.email ?? null;

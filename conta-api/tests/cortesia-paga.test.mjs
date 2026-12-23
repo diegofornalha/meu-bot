@@ -169,7 +169,9 @@ test("cortesia paga: o pedido de /cortesia dá os 3 dias à conta do e-mail, na 
     assert.equal(await webhook({ email: "pagador@exemplo.com", ref: ped.ref, bill: "bill_site1" }), "cortesia paga de bi***@exemplo.com esperando o primeiro login");
     assert.deepEqual((await compras("bia@exemplo.com")).map((c) => [c.estado, c.valor_centavos]), [["pendente", 297]]);
     assert.equal((await compras("pagador@exemplo.com")).length, 0);
-    assert.match((await pedir({ email: "bia@exemplo.com" })).corpo.erro, /já pagou os 3 dias: baixe o app e entre com ele/, "pagar de novo antes de entrar: avisada antes de pagar");
+    // A recusa é a MESMA frase em todo caso: a rota não tem login e não diz a um estranho o que o e-mail é.
+    const RECUSA = { status: 409, corpo: { erro: "este e-mail não pode comprar esta oferta: ela vale uma vez por pessoa e não é para quem já assina o Claude Code Compartilhado. Se você já pagou os 3 dias, baixe o app e entre com ele" } };
+    assert.deepEqual(await pedir({ email: "bia@exemplo.com" }), RECUSA, "pagar de novo antes de entrar: avisada antes de pagar");
     assert.equal((await entrar("uid-bia", "bia@exemplo.com")).status, 200);
     const bia = (await DB.prepare("SELECT id FROM contas WHERE email = 'bia@exemplo.com'").first()).id;
     cs = await cortesias(bia);
@@ -188,8 +190,9 @@ test("cortesia paga: o pedido de /cortesia dá os 3 dias à conta do e-mail, na 
     assert.equal((await cortesias(caio)).length, 1);
     // Avisados ANTES de pagar: quem já usou e quem já assina. Nenhum checkout é criado para eles.
     const antesDasRecusas = criados.length;
-    for (const [email, re] of [["caio@exemplo.com", /já usou os 3 dias/], ["Ana@exemplo.com", /já usou os 3 dias/], ["assinante@exemplo.com", /já assina o Claude Code Compartilhado/]]) { const r = await pedir({ email }); assert.equal(r.status, 409, email); assert.match(r.corpo.erro, re, email); }
+    for (const email of ["caio@exemplo.com", "Ana@exemplo.com", "assinante@exemplo.com"]) assert.deepEqual(await pedir({ email }), RECUSA, email);
     assert.equal(criados.length, antesDasRecusas);
+    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM cortesia_paga_pedidos WHERE email IN ('ana@exemplo.com', 'assinante@exemplo.com')").first()).n, 0, "recusa não abre pedido");
     // A AbacatePay recusando, ou devolvendo um valor abaixo do combinado: a pessoa não é mandada a pagar.
     abacate = () => ({ status: 500, corpo: { data: null, error: "boom", success: false } });
     assert.deepEqual(await pedir({ email: "dora@exemplo.com" }), { status: 502, corpo: { erro: "não deu para abrir o pagamento agora; tente de novo em instantes" } });
@@ -197,6 +200,10 @@ test("cortesia paga: o pedido de /cortesia dá os 3 dias à conta do e-mail, na 
     assert.equal((await pedir({ email: "dora@exemplo.com" })).status, 502, "produto cadastrado por menos que o combinado");
     abacate = () => ({ status: 200, corpo: { data: { id: "bill_fora", url: "https://evil.exemplo/pay", amount: 300 }, error: null, success: true } });
     assert.equal((await pedir({ email: "dora@exemplo.com" })).status, 502, "endereço que não é da AbacatePay");
+    globalThis.fetch = async (url, init) => { if (String(url) === "https://api.abacatepay.com/v2/checkouts/create") throw new Error("rede fora"); return comJwks(url, init); };
+    assert.deepEqual(await pedir({ email: "dora@exemplo.com" }), { status: 502, corpo: { erro: "o pagamento não respondeu; tente de novo" } });
+    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM cortesia_paga_pedidos WHERE email = 'dora@exemplo.com'").first()).n, 0, "checkout que não abriu não deixa pedido na tabela");
+    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM cortesia_paga_pedidos WHERE checkout_id IS NULL").first()).n, 0);
     // Limite por IP por minuto: em 12 pedidos seguidos do mesmo IP, algum cai no limite (a janela pode virar no meio).
     const rajada = []; for (let i = 0; i < 12; i++) rajada.push((await pedir({ email: "x" }, { ip: "198.51.100.7" })).status);
     assert.ok(rajada.includes(429) && rajada[0] === 400, rajada.join(","));

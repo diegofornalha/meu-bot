@@ -98,7 +98,10 @@ export function compraDeCortesia(e: EventoAssinatura, canal: "producao" | "stagi
 /**
  * Antes de cobrar: este e-mail ainda pode comprar a oferta? null = pode. A oferta vale uma vez por pessoa, e quem já
  * paga o add-on não precisa dela; cobrar para depois mandar à revisão seria tirar dinheiro de quem não vai receber.
+ * O motivo daqui é para o log: a página pública mostra só `RECUSA_DA_CORTESIA_PAGA`, igual nos três casos, para a rota
+ * sem login não dizer a um estranho se um e-mail tem conta, assinatura ou cortesia usada.
  */
+export const recusaDaCortesiaPagaNaPagina = (dias: number): string => `este e-mail não pode comprar esta oferta: ela vale uma vez por pessoa e não é para quem já assina o Claude Code Compartilhado. Se você já pagou os ${dias} dias, baixe o app e entre com ele`;
 export function cortesiaPagaRecusa(p: { jaAplicadas: number; esperando: number; addonPagoValendo: boolean }, dias: number): string | null {
   if (p.addonPagoValendo) return "esta conta já assina o Claude Code Compartilhado; não precisa da cortesia";
   if (p.jaAplicadas > 0) return `este e-mail já usou os ${dias} dias; a oferta vale uma vez por pessoa`;
