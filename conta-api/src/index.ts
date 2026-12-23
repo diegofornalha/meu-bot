@@ -29,8 +29,10 @@ import { appDoSite, appDoWindows, downloadDoApp, downloadMac, downloadWindows, d
 import { paginaDoApp, temPaginaDoApp } from "./apps-pagina.js";
 import { GUIAS, lerReleases, novidadesHtml, sitemapXml } from "./novidades-core.js";
 import { CSP_ADS, CSP_GA, gaIds } from "./analytics-core.js";
-import { caminhoCanonico, llmsPorPagamentos, paginaDaPromoDesligada, redirecionamentoInicial, paginaForaDoAr } from "./site-core.js";
+import { caminhoCanonico, llmsPorPagamentos, paginaDaCortesiaDesligada, paginaDaPromoDesligada, redirecionamentoInicial, paginaForaDoAr } from "./site-core.js";
 import { postListaEspera } from "./rotas/lista.js";
+import { cortesiaPagaLigada, postCortesiaCheckout } from "./rotas/cortesia-paga.js";
+import { paginaDaCortesiaPaga } from "./cortesia-paga-pagina.js";
 import { postLeadRef, rotaLeads } from "./rotas/leads.js";
 import { deleteDeviceDaConta, deleteSuporteRemoto, postDiagnostico, postSuporteRemoto } from "./rotas/devices.js";
 import { getAcesso, getAdminAcessos, postAcesso, rotaProvisionador } from "./rotas/acessos.js";
@@ -282,6 +284,8 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   // Código por visita: o clique num botão de WhatsApp grava o código que vai na mensagem pronta.
   if (url.pathname === "/lead-ref") return comCabecalhos(req.method === "POST" ? await postLeadRef(req, env) : json({ erro: "use POST" }, 405), { "cache-control": "no-store" });
   if (url.pathname === "/lista-espera") return comCabecalhos(req.method === "POST" ? await postListaEspera(req, env) : json({ erro: "use POST" }, 405), { "cache-control": "no-store" });
+  // Cortesia paga: a pessoa digita o e-mail em /cortesia e este POST cria o checkout dela (rotas/cortesia-paga.ts).
+  if (url.pathname === "/cortesia/checkout") return comCabecalhos(req.method === "POST" ? await postCortesiaCheckout(req, env) : json({ erro: "use POST" }, 405), { "cache-control": "no-store" });
   // "Console da conta" e "Não tem uma conta?" na home: sem depender de JS, o site manda ao console do ambiente certo.
   if (url.pathname === "/console" || url.pathname.startsWith("/account")) return comCabecalhos(Response.redirect(`${env.CONSOLE_ORIGIN}${url.pathname.startsWith("/account") ? url.pathname : "/account/overview"}`, 302), { "cache-control": "no-store" });
   if (url.pathname === "/download/mac" || url.pathname === "/download/mac.json") {
@@ -348,6 +352,13 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
       return comCabecalhos(new Response(paginaDoMarketplace(modelo, itens, item), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", ...(env.CANAL === "staging" ? { "x-robots-tag": "noindex, nofollow" } : {}) });
     }
   }
+  // A página da cortesia paga (noindex; quem a linka é a página de vendas, fora deste site): o preço e os dias vêm da
+  // oferta do ambiente (cortesia-paga-pagina.ts). Com a oferta desligada, /cortesia cai na 404 do site.
+  const oferta = cortesiaPagaLigada(env);
+  if (url.pathname === "/cortesia" && oferta !== null) {
+    const modelo = await env.ASSETS.fetch(new Request(new URL("/site/cortesia.html", url.origin).toString())).then((r) => r.text());
+    return comCabecalhos(new Response(paginaDaCortesiaPaga(modelo, oferta), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
+  }
   // llms.txt: as linhas da assinatura só saem com os pagamentos ligados (llmsPorPagamentos).
   if (url.pathname === "/llms.txt") {
     const t = await env.ASSETS.fetch(new Request(new URL("/site/llms.txt", url.origin).toString())).then((r) => r.text());
@@ -371,7 +382,8 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   const caminho = url.pathname === "/" ? "/site/index.html" : url.pathname === "/obrigado" ? "/site/obrigado.html" : raiz[url.pathname] ?? url.pathname;
   // O rascunho dos planos (suporte.html) não sai em nenhum ambiente, nem pelo caminho direto do arquivo; a página da
   // promoção desligada, idem. /suporte não está no mapa de páginas: cai na 404 do site.
-  const foraDoAr = paginaForaDoAr(caminho) || paginaDaPromoDesligada(caminho, promo);
+  // O modelo da cortesia paga nunca sai cru (tem as marcas do preço): só pela rota /cortesia, acima.
+  const foraDoAr = paginaForaDoAr(caminho) || paginaDaPromoDesligada(caminho, promo) || paginaDaCortesiaDesligada(caminho, false);
   let res = foraDoAr ? new Response(null, { status: 404 }) : await env.ASSETS.fetch(new Request(new URL(caminho, url.origin).toString(), { method: "GET", headers: req.headers }));
   // Caminho que não existe: a página 404 do site (com status 404), em vez do corpo vazio dos assets.
   if (res.status === 404 && (foraDoAr || !url.pathname.startsWith("/site/"))) res = new Response((await env.ASSETS.fetch(new Request(new URL("/site/404.html", url.origin).toString()))).body, { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });

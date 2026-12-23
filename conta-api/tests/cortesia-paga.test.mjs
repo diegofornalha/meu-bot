@@ -1,7 +1,8 @@
-// A cortesia paga de ponta a ponta no site: D1 local com as migrações e o handler do Worker chamado direto. O webhook
-// recebe o `checkout.completed` do link fixo da página de vendas (sem o nosso externalId) e a cortesia de 3 dias entra
-// na conta do e-mail do checkout; quem pagou antes de ter conta ganha no primeiro login (um login de verdade, com o
-// token do Firebase assinado por uma chave do teste); compra repetida e conta que já paga vão para a revisão.
+// A cortesia paga de ponta a ponta no site: D1 local com as migrações e o handler do Worker chamado direto. A pessoa
+// digita o e-mail em /cortesia, o site cria o checkout dela (a AbacatePay é simulada) e o `checkout.completed` volta
+// com o nosso externalId: a cortesia de 3 dias entra na conta desse e-mail, na hora ou no primeiro login (um login de
+// verdade, com o token do Firebase assinado por uma chave do teste). Compra repetida e conta que já paga são avisadas
+// antes de pagar; a venda do link de pagamento fixo, que não diz quem pagou, vai para a revisão.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -16,7 +17,7 @@ const req = createRequire(import.meta.url);
 const M = "meu-box-compartilhado", CCC = "meu-bot-compartilhado", PROD = "prod_tresdias1", TOKEN = "p".repeat(40), DIA = 86400000;
 const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-${String(n).repeat(12)}`;
 
-test("cortesia paga: o pagamento do link fixo dá os 3 dias à conta do e-mail, na hora ou no primeiro login; repetida vai para revisão", async () => {
+test("cortesia paga: o pedido de /cortesia dá os 3 dias à conta do e-mail, na hora ou no primeiro login; repetida e link fixo vão para revisão", async () => {
   const persist = mkdtempSync(join(tmpdir(), "conta-d1-"));
   const { getPlatformProxy } = req("wrangler");
   const px = await getPlatformProxy({ configPath: api + "/wrangler.toml", environment: "staging", persist: { path: persist } });
@@ -33,8 +34,8 @@ test("cortesia paga: o pagamento do link fixo dá os 3 dias à conta do e-mail, 
     const { JWKS_URL } = await import("../dist/firebase.js");
     const { privateKey } = generateKeyPairSync("ed25519");
     const HMAC = Buffer.from("k".repeat(32)).toString("base64"), SEGREDO = "s".repeat(40);
-    const semOferta = { ...px.env, DB, GA_ID: "", SESSAO_HMAC_KEY: HMAC, LICENCA_PRIVATE_KEY: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"), ADMIN_BOOTSTRAP_EMAIL: "ninguem@exemplo.com", PROVISIONADOR_TOKEN: TOKEN, ABACATEPAY_KEY: "abc_dev_x", ABACATEPAY_WEBHOOK_SECRET: SEGREDO, ABACATEPAY_ADDONS: JSON.stringify({ [CCC]: { produto: "prod_compartilhado1", centavos: 24900, rotulo: "Claude Code Compartilhado" } }) };
-    const env = { ...semOferta, ABACATEPAY_CORTESIA_PAGA: JSON.stringify({ produto: PROD, addon: CCC, dias: 3, centavos: 297 }) };
+    const semOferta = { ...px.env, DB, GA_ID: "", SESSAO_HMAC_KEY: HMAC, LICENCA_PRIVATE_KEY: privateKey.export({ format: "der", type: "pkcs8" }).toString("base64"), ADMIN_BOOTSTRAP_EMAIL: "ninguem@exemplo.com", PROVISIONADOR_TOKEN: TOKEN, ABACATEPAY_KEY: "abc_dev_x", ABACATEPAY_WEBHOOK_SECRET: SEGREDO, ABACATEPAY_CORTESIA_PAGA: "", ABACATEPAY_ADDONS: JSON.stringify({ [CCC]: { produto: "prod_compartilhado1", centavos: 24900, rotulo: "Claude Code Compartilhado" } }) };
+    const env = { ...semOferta, ABACATEPAY_CORTESIA_PAGA: JSON.stringify({ produto: PROD, addon: CCC, dias: 3, centavos: 297, descontoPix: 100, obrigado: "https://mkt.exemplo.com/obrigado/" }) };
     const agora = new Date().toISOString(), daqui = (d) => new Date(Date.now() + d * DIA).toISOString();
     // 2: já tem conta quando paga · 3: já paga o Compartilhado · (a Nina paga antes de ter conta)
     for (const [n, email] of [[2, "ana@exemplo.com"], [3, "assinante@exemplo.com"]]) {
@@ -51,9 +52,9 @@ test("cortesia paga: o pagamento do link fixo dá os 3 dias à conta do e-mail, 
     const cortesias = async (contaId) => (await DB.prepare("SELECT produto, fim, motivo, por FROM cortesias WHERE conta_id = ?1 ORDER BY inicio").bind(contaId).all()).results;
     const compras = async (email) => (await DB.prepare("SELECT estado, conta_id, cortesia_id, valor_centavos, detalhe FROM cortesias_pagas WHERE email = ?1 ORDER BY paga_em, id").bind(email).all()).results;
     let k = 0;
-    const webhook = async ({ email, pago = 297, itens = [PROD], e = env, devMode = true }) => {
+    const webhook = async ({ email, pago = 297, itens = [PROD], e = env, devMode = true, status = "PAID", bill = null, ref = null }) => {
       k++;
-      const corpo = JSON.stringify({ id: `log_${k}`, event: "checkout.completed", apiVersion: 2, devMode, data: { checkout: { id: `bill_${k}`, externalId: null, amount: 300, paidAmount: pago, items: itens.map((i) => ({ id: i, quantity: 1 })), status: "PAID", frequency: "ONE_TIME" }, customer: { id: `cust_cliente${k}`, name: "Quem Pagou", email, taxId: "529.***.247-**" } } });
+      const corpo = JSON.stringify({ id: `log_${k}`, event: "checkout.completed", apiVersion: 2, devMode, data: { checkout: { id: bill ?? `bill_${k}`, externalId: ref, amount: 300, paidAmount: pago, items: itens.map((i) => ({ id: i, quantity: 1 })), status, frequency: "ONE_TIME" }, customer: email === null ? { id: "", name: null, email: null, taxId: null } : { id: `cust_cliente${k}`, name: "Quem Pagou", email, taxId: "529.***.247-**" } } });
       const resp = await worker.fetch(new Request("https://api.local/pagamentos/abacatepay", { method: "POST", headers: { "content-type": "application/json", "x-webhook-secret": SEGREDO, "x-webhook-signature": await hmacBase64(CHAVE_HMAC_ABACATEPAY, corpo) }, body: corpo }), e, { waitUntil() {} });
       assert.equal(resp.status, 200);
       return (await DB.prepare("SELECT resultado FROM webhook_eventos WHERE id = ?1").bind(`log_${k}`).first())?.resultado ?? null;
@@ -129,6 +130,76 @@ test("cortesia paga: o pagamento do link fixo dá os 3 dias à conta do e-mail, 
     // Entrar de novo não dá outra.
     assert.equal((await entrar("uid-nina", "nina@exemplo.com")).status, 200);
     assert.equal((await cortesias(nina)).length, 1);
+
+    // ---- o link de pagamento fixo de verdade (os avisos de 23 dez 2026): toda venda chega com o MESMO bill_, status
+    // ACTIVE, paidAmount null e customer vazio. Não dá para saber de quem é: revisão, uma por venda, sem cortesia.
+    const LINK = { email: null, pago: null, status: "ACTIVE", bill: "bill_linkfixo" };
+    assert.equal(await webhook(LINK), "revisar: cortesia paga: venda pelo link fixo, que não diz quem pagou; ache o comprador no painel da AbacatePay e libere à mão");
+    assert.match(await webhook(LINK), /^revisar: cortesia paga: venda pelo link fixo/, "a segunda venda do mesmo link é outra venda");
+    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM cortesias_pagas WHERE checkout_id = 'bill_linkfixo' AND estado = 'revisar' AND valor_centavos = 300 AND email = ''").first()).n, 2, "o valor é o amount da cobrança");
+    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM auditoria WHERE acao = 'pagamento.revisar' AND detalhe LIKE '%link fixo%bill_linkfixo%'").first()).n, 2, "o admin vê cada venda na auditoria");
+
+    // ---- o caminho que libera sozinho: a pessoa digita o e-mail em /cortesia, o site cria o checkout DELA e o aviso
+    // de pagamento volta com o nosso externalId. A AbacatePay é simulada; o que o site manda fica em `criados`.
+    const SITE = env.SITE_ORIGIN, criados = [], comJwks = globalThis.fetch;
+    let abacate = (n) => ({ status: 200, corpo: { data: { id: `bill_site${n}`, url: `https://app.abacatepay.com/pay/bill_site${n}`, amount: 300 }, error: null, success: true } });
+    globalThis.fetch = async (url, init) => {
+      if (String(url) !== "https://api.abacatepay.com/v2/checkouts/create") return comJwks(url, init);
+      criados.push({ corpo: JSON.parse(init.body), auth: init.headers.authorization });
+      const r = abacate(criados.length);
+      return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "content-type": "application/json" } });
+    };
+    let ipN = 0;
+    const pedir = async (corpo, { e = env, metodo = "POST", ip = `203.0.113.${++ipN}` } = {}) => { const r = await worker.fetch(new Request(SITE + "/cortesia/checkout", { method: metodo, headers: { "content-type": "application/json", "cf-connecting-ip": ip }, body: metodo === "POST" ? JSON.stringify(corpo) : undefined }), e, { waitUntil() {} }); return { status: r.status, corpo: await r.json() }; };
+    const pedidoDe = async (email) => (await DB.prepare("SELECT ref, checkout_id FROM cortesia_paga_pedidos WHERE email = ?1 ORDER BY criado_em DESC LIMIT 1").bind(email).first());
+    assert.equal((await pedir({ email: "bia@exemplo.com" }, { e: semOferta })).status, 404, "sem a oferta no ambiente não há o que vender");
+    assert.equal((await pedir(undefined, { metodo: "GET" })).status, 405);
+    for (const ruim of [{}, { email: "" }, { email: "semarroba" }, { email: 7 }]) assert.deepEqual(await pedir(ruim), { status: 400, corpo: { erro: "escreva o e-mail da sua conta Google" } });
+    assert.equal(criados.length, 0, "nada foi pedido à AbacatePay até aqui");
+    // Quem ainda não tem conta: paga, e a cortesia espera o primeiro login com o e-mail digitado.
+    let p = await pedir({ email: " Bia@Exemplo.com " });
+    assert.deepEqual(p, { status: 200, corpo: { url: "https://app.abacatepay.com/pay/bill_site1" } });
+    let ped = await pedidoDe("bia@exemplo.com");
+    assert.match(ped.ref, /^mb_[0-9a-f-]{36}$/); assert.equal(ped.checkout_id, "bill_site1");
+    assert.equal(criados[0].auth, "Bearer abc_dev_x");
+    assert.deepEqual(criados[0].corpo, { items: [{ id: PROD, quantity: 1 }], methods: ["PIX", "CARD"], externalId: ped.ref, completionUrl: "https://mkt.exemplo.com/obrigado/", returnUrl: `${SITE}/cortesia`, pix: { discount: { kind: "PERCENTAGE", value: 100, stackWithCoupons: false } }, metadata: { produto: "cortesia-paga", addon: CCC } });
+    assert.doesNotMatch(JSON.stringify(criados[0].corpo), /bia@/, "o e-mail não vai à AbacatePay");
+    assert.equal((await compras("bia@exemplo.com")).length, 0, "pedido sem pagamento não dá nada");
+    // O aviso do checkout de uso único: PAID, com o valor pago; quem pagou o Pix pode ser outra pessoa (customer de outro e-mail).
+    assert.equal(await webhook({ email: "pagador@exemplo.com", ref: ped.ref, bill: "bill_site1" }), "cortesia paga de bi***@exemplo.com esperando o primeiro login");
+    assert.deepEqual((await compras("bia@exemplo.com")).map((c) => [c.estado, c.valor_centavos]), [["pendente", 297]]);
+    assert.equal((await compras("pagador@exemplo.com")).length, 0);
+    assert.match((await pedir({ email: "bia@exemplo.com" })).corpo.erro, /já pagou os 3 dias: baixe o app e entre com ele/, "pagar de novo antes de entrar: avisada antes de pagar");
+    assert.equal((await entrar("uid-bia", "bia@exemplo.com")).status, 200);
+    const bia = (await DB.prepare("SELECT id FROM contas WHERE email = 'bia@exemplo.com'").first()).id;
+    cs = await cortesias(bia);
+    assert.equal(cs.length, 1); assert.equal(cs[0].motivo, "paga na página de vendas: 3 dias por R$ 2,97 (bill_site1)");
+    assert.ok((await chamar("GET", "/conta", undefined, await tok(bia))).corpo.licenca.produtos.includes(CCC));
+    // Quem já tem conta: a cortesia entra na hora do pagamento, mesmo com o customer vazio no aviso.
+    assert.equal((await entrar("uid-caio", "caio@exemplo.com")).status, 200);
+    const caio = (await DB.prepare("SELECT id FROM contas WHERE email = 'caio@exemplo.com'").first()).id;
+    p = await pedir({ email: "caio@exemplo.com" });
+    assert.equal(p.status, 200);
+    ped = await pedidoDe("caio@exemplo.com");
+    assert.match(await webhook({ email: null, pago: 300, ref: ped.ref, bill: ped.checkout_id }), /^cortesia de 3 dias de meu-bot-compartilhado até \S+$/);
+    assert.equal((await cortesias(caio)).length, 1);
+    // O mesmo aviso de novo (a AbacatePay repete) e um externalId nosso que não é pedido de /cortesia: nada muda.
+    assert.equal(await webhook({ email: null, ref: "mb_0b0f6c1e-6d1f-4b7e-9c55-0d6a3f1c2e11" }), `ignorado: evento checkout.completed não é tratado (itens: ${PROD})`);
+    assert.equal((await cortesias(caio)).length, 1);
+    // Avisados ANTES de pagar: quem já usou e quem já assina. Nenhum checkout é criado para eles.
+    const antesDasRecusas = criados.length;
+    for (const [email, re] of [["caio@exemplo.com", /já usou os 3 dias/], ["Ana@exemplo.com", /já usou os 3 dias/], ["assinante@exemplo.com", /já assina o Claude Code Compartilhado/]]) { const r = await pedir({ email }); assert.equal(r.status, 409, email); assert.match(r.corpo.erro, re, email); }
+    assert.equal(criados.length, antesDasRecusas);
+    // A AbacatePay recusando, ou devolvendo um valor abaixo do combinado: a pessoa não é mandada a pagar.
+    abacate = () => ({ status: 500, corpo: { data: null, error: "boom", success: false } });
+    assert.deepEqual(await pedir({ email: "dora@exemplo.com" }), { status: 502, corpo: { erro: "não deu para abrir o pagamento agora; tente de novo em instantes" } });
+    abacate = () => ({ status: 200, corpo: { data: { id: "bill_barato", url: "https://app.abacatepay.com/pay/bill_barato", amount: 100 }, error: null, success: true } });
+    assert.equal((await pedir({ email: "dora@exemplo.com" })).status, 502, "produto cadastrado por menos que o combinado");
+    abacate = () => ({ status: 200, corpo: { data: { id: "bill_fora", url: "https://evil.exemplo/pay", amount: 300 }, error: null, success: true } });
+    assert.equal((await pedir({ email: "dora@exemplo.com" })).status, 502, "endereço que não é da AbacatePay");
+    // Limite por IP por minuto: em 12 pedidos seguidos do mesmo IP, algum cai no limite (a janela pode virar no meio).
+    const rajada = []; for (let i = 0; i < 12; i++) rajada.push((await pedir({ email: "x" }, { ip: "198.51.100.7" })).status);
+    assert.ok(rajada.includes(429) && rajada[0] === 400, rajada.join(","));
 
     // ---- compra velha demais (mais de 30 dias esperando) não entra sozinha
     await webhook({ email: "tarde@exemplo.com" });

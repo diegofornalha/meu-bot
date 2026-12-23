@@ -139,16 +139,22 @@ presentes no `sitemap.xml` e no `llms.txt`. Item novo: produto na AbacatePay (Mo
 catálogo dos dois ambientes e ficha; o teste `marketplace-core.test.mjs` recusa item de catálogo sem ficha. O passo a
 passo de um app dedicado, do preço à produção, é o checklist de [`docs/MARKETPLACE.md`](../docs/MARKETPLACE.md).
 
-**Cortesia paga.** A página de vendas do Claude Code Compartilhado (fora deste repositório) vende "3 dias por R$ 3,00"
-num link fixo da AbacatePay. O checkout não nasce aqui, então o `checkout.completed` chega sem o nosso `externalId`:
-com `ABACATEPAY_CORTESIA_PAGA` configurada (`{produto, addon, dias, centavos}`), o webhook reconhece o produto
-(`compraDeCortesia`, `src/cortesia-paga-core.ts`) e grava a cortesia do add-on na conta cujo e-mail é o do checkout
+**Cortesia paga.** A página de vendas do Claude Code Compartilhado (fora deste repositório) vende "3 dias por R$ 3,00".
+O botão dela abre `/cortesia` no site (`public/site/cortesia.html`, montada por `src/cortesia-paga-pagina.ts` com o
+preço e os dias de `ABACATEPAY_CORTESIA_PAGA`: `{produto, addon, dias, centavos}` e os opcionais `descontoPix` e
+`obrigado`; aceita `?email=` para vir preenchida). A pessoa digita o e-mail da conta Google, e `POST /cortesia/checkout`
+(`src/rotas/cortesia-paga.ts`, mesma origem, limite por IP) cria na AbacatePay um checkout só para ela, com o nosso
+`externalId`, guardado com o e-mail em `cortesia_paga_pedidos`. Quando o `checkout.completed` volta, o webhook acha o
+e-mail pelo `externalId` (`compraDeCortesia`, `src/cortesia-paga-core.ts`) e grava a cortesia do add-on na conta dele
 (`src/cortesia-paga-db.ts`, tabela `cortesias_pagas`). Os dias contam da liberação. Quem pagou antes de ter conta
 ganha no primeiro login com aquele e-mail (`POST /sessao`), até 30 dias depois; a auditoria `cortesia-paga.pendente`
-guarda o e-mail, e é por ela que o admin acha quem pagou com um e-mail diferente do da conta (aí a cortesia é dada à
-mão, em "Dar cortesia"). Uma por conta: compra repetida, conta que já paga o add-on, valor abaixo do combinado e
-checkout sem e-mail não liberam, viram revisão: pedido `pagamento.revisar` na conta do e-mail, quando ela existe, e
-sempre a auditoria (com o e-mail do pagamento quando não há conta). Sem a variável, o evento segue ignorado e o resultado em `webhook_eventos` mostra os produtos do checkout (`(itens: prod_…)`).
+guarda o e-mail, e é por ela que o admin acha quem digitou um e-mail diferente do da conta (aí a cortesia é dada à
+mão, em "Dar cortesia"). Uma por pessoa: quem já usou, quem já pagou e ainda não entrou e quem já assina o add-on são
+avisados na página, antes de pagar. Valor abaixo do combinado não libera, vira revisão: pedido `pagamento.revisar` na
+conta do e-mail, quando ela existe, e auditoria sempre. **O link de pagamento fixo da AbacatePay não libera
+sozinho**: o aviso de cada venda dele chega com `status: "ACTIVE"`, `paidAmount: null` e `customer` vazio (só o nome e
+o CPF de quem pagou o Pix), então não há como saber de quem é. A venda por ele vira revisão ("venda pelo link fixo,
+que não diz quem pagou") e o admin libera à mão, achando o comprador no painel da AbacatePay.
 
 **Código por visita (lead do WhatsApp).** Na home, todo botão de WhatsApp para o nosso número leva no fim da mensagem
 pronta um código de seis símbolos ("cód: ABC234"), um por aba. No clique, o site grava o código por `POST /lead-ref`
