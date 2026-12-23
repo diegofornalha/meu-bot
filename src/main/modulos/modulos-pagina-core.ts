@@ -108,19 +108,22 @@ export function urlNaOrigem(url: string, origem: string): boolean {
  * Ações que a página de um módulo pode pedir ao app (a única ponte: a página não tem preload nem IPC). A página abre
  * `/__meu-bot/acao?…` na própria origem (window.open); o main intercepta antes de abrir qualquer janela, lê com
  * `lerAcao` e entrega à janela do app. Lista fechada; tudo o mais é recusado.
- * - `chat`: põe um texto (até 500 caracteres) na caixa do chat do agente. Só preenche: quem envia é a pessoa.
+ * - `chat`: põe um texto (até TEXTO_DO_CHAT_MAX caracteres) na caixa do chat do agente. Só preenche: quem envia é a
+ *   pessoa, que lê o pedido inteiro antes. O limite já foi 500 e cortava no meio os pedidos dos botões dos módulos (de
+ *   800 a 1.300 caracteres, com os cuidados no fim): o agente recebia a instrução sem os cuidados.
  * - `planilha`: pede para ler uma planilha do Google Sheets com a Conta Google da máquina. O app só pergunta: nada é
  *   lido sem a pessoa confirmar no cartão acima da página (modulos-page.ts), e o que for lido vai só para o serviço do
  *   módulo (POST /__meu-bot/planilha, com o token), que devolve a prévia e importa.
  */
 export type AcaoPagina = { acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string };
 export const CAMINHO_ACAO = "/__meu-bot/acao";
+export const TEXTO_DO_CHAT_MAX = 4000;
 export function lerAcao(url: string, origem: string): AcaoPagina | null {
   let u: URL;
   try { u = new URL(url); } catch { return null; }
   if (u.origin !== origem || u.pathname !== CAMINHO_ACAO) return null;
   if (u.searchParams.get("acao") === "chat") {
-    const texto = (u.searchParams.get("texto") ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 500);
+    const texto = (u.searchParams.get("texto") ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, TEXTO_DO_CHAT_MAX);
     return texto === "" ? null : { acao: "chat", texto };
   }
   if (u.searchParams.get("acao") === "planilha") {
