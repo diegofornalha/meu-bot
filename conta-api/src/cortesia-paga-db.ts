@@ -54,7 +54,16 @@ export async function receberCortesiaPaga(db: D1Database, p: { eventoId: string;
     .bind(linha.id, email, linha.produto, linha.dias, linha.valor_centavos, linha.checkout_id, p.cliente, agora, compra.acao === "revisar" ? "revisar" : "pendente", compra.acao === "revisar" ? agora : null, compra.acao === "revisar" ? compra.motivo : null).run();
   // Evento que falhou no meio e voltou: a linha já existe, e a aplicação abaixo só anda se ela ainda estiver pendente.
   if (compra.acao === "revisar") {
-    if ((novo.meta.changes ?? 0) > 0) await auditar(db, p.quem, "pagamento.revisar", null, `${compra.motivo} · ${email === "" ? "sem e-mail" : email}${p.checkoutId !== null ? ` · ${p.checkoutId}` : ""}`.slice(0, 500), agora);
+    if ((novo.meta.changes ?? 0) === 0) return `revisar: ${compra.motivo}`;
+    // Com a conta do e-mail existindo, a revisão vira pedido nela (console › Suporte), como a compra repetida; sem
+    // conta (ou sem e-mail), fica só na auditoria, que guarda o e-mail do pagamento.
+    const dona = email === "" ? null : await contaPorEmail(db, email);
+    const detalhe = `${compra.motivo} · ${email === "" ? "sem e-mail" : email}${p.checkoutId !== null ? ` · ${p.checkoutId}` : ""}`;
+    if (dona !== null) {
+      await db.prepare("UPDATE cortesias_pagas SET conta_id = ?2 WHERE id = ?1").bind(linha.id, dona.id).run();
+      await db.prepare("INSERT INTO pedidos (id, conta_id, tipo, detalhe, maquina_id, criado_em) VALUES (?1, ?2, 'pagamento.revisar', ?3, NULL, ?4)").bind(uuid(), dona.id, `${compra.motivo} · ${oferta.addon}${p.checkoutId !== null ? ` · ${p.checkoutId}` : ""}`.slice(0, 200), agora).run();
+    }
+    await auditar(db, p.quem, "pagamento.revisar", dona?.id ?? null, detalhe.slice(0, 500), agora);
     return `revisar: ${compra.motivo}`;
   }
   const conta = await contaPorEmail(db, email);

@@ -91,7 +91,11 @@ test("cortesia paga: o pagamento do link fixo dá os 3 dias à conta do e-mail, 
     assert.match(await webhook({ email: "assinante@exemplo.com" }), /^revisar: esta conta já paga o add-on/);
     assert.deepEqual(await cortesias(id(3)), []);
     assert.equal(await webhook({ email: "barato@exemplo.com", pago: 100 }), "revisar: cortesia paga: pago 100 centavos, abaixo de 297");
-    assert.equal((await compras("barato@exemplo.com"))[0].estado, "revisar");
+    assert.deepEqual((await compras("barato@exemplo.com")).map((c) => [c.estado, c.conta_id]), [["revisar", null]], "sem conta, a revisão fica só na auditoria");
+    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM auditoria WHERE acao = 'pagamento.revisar' AND conta_id IS NULL AND detalhe LIKE '%barato@exemplo.com%'").first()).n, 1);
+    // Valor abaixo com a conta do e-mail existindo: o pedido aparece em Suporte, na conta dela.
+    assert.equal(await webhook({ email: "assinante@exemplo.com", pago: 100 }), "revisar: cortesia paga: pago 100 centavos, abaixo de 297");
+    assert.equal((await DB.prepare("SELECT COUNT(*) AS n FROM pedidos WHERE conta_id = ?1 AND tipo = 'pagamento.revisar' AND detalhe LIKE 'cortesia paga: pago 100 centavos%'").bind(id(3)).first()).n, 1);
 
     // ---- quem paga antes de ter conta: a compra espera, e entra no primeiro login com o e-mail do checkout
     w = await webhook({ email: "nina@exemplo.com" });
