@@ -149,6 +149,9 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
 .tab:hover { background: var(--control-hover); }
 .tab.active { background: var(--card); color: var(--fg); box-shadow: var(--sombra-1); }
 .tab-title { overflow: hidden; text-overflow: ellipsis; }
+/* O clique na aba de um módulo copiou o ID dela (paginas.ts): o título vira "✓ ID copiado" por um instante. */
+.tab.tab-copiada .tab-title { color: var(--ok); overflow: visible; }
+.tab.tab-copiada .tab-title::before { content: none; }
 /* O modo da conversa numa pílula tingida da cor dele (--hue vem de matizDoModelo), a mesma da pílula da linha de uso. */
 .tab-model { font: 600 10px/1.5 var(--mono); padding: 0 6px; border-radius: var(--r-pill); background: hsl(var(--hue, 45) 85% 50% / .16); color: hsl(var(--hue, 45) 75% 27%); flex: none; }
 @media (prefers-color-scheme: dark) { .tab-model { color: hsl(var(--hue, 45) 80% 76%); } }

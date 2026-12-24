@@ -18,6 +18,7 @@ import { icone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { moduloReferenceText } from "../lib/reference.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { COBRINHA, cartaoCobrinha } from "./modulos-cobrinha.js";
@@ -42,6 +43,8 @@ export interface ModulosPageDeps {
   goToChat(message: string, hint: string): Promise<void>;
   /** Máquina desta janela (as marcações dos primeiros passos são por máquina); lida na hora, não na montagem. */
   host(): string;
+  /** O nome da máquina como o app o mostra (apelido incluído), para o ID da página do módulo (lib/reference.ts). */
+  maquina(): string;
   /**
    * O CRM do meu-bot, para o cartão do bloco "Já incluído": o estado é o do guia do CRM (crm-guia.ts), montado no
    * renderer; instalar, abrir e configurar são os mesmos caminhos do guia. null = app sem máquina para instalar.
@@ -206,6 +209,15 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       const aviso = el("div", "modulo-pagina-aviso"); const caixa = el("div", "modulo-pagina-tela");
       painel.append(aviso, caixa); deps.panelsEl.append(painel);
       p = { page: deps.definePage(`modulo-${m.id}`, m.pagina.rotulo, painel, () => { /* o <webview> se desenha sozinho */ }), caixa, aviso };
+      // O ID que o clique na aba copia: o módulo como está agora na lista (versão e commit mudam ao atualizar) e a tela
+      // em que o <webview> está. Sem a lista (a máquina não respondeu), vale o módulo de quando a página abriu.
+      p.page.referencia = () => {
+        const dono = listas?.find((l) => l.modulos.some((x) => x.id === m.id));
+        const atual = dono?.modulos.find((x) => x.id === m.id) ?? m;
+        let endereco: string | null = null;
+        try { endereco = (caixa.querySelector("webview") as (HTMLElement & { getURL?: () => string }) | null)?.getURL?.() ?? null; } catch { /* ainda não anexado */ }
+        return moduloReferenceText(atual, deps.maquina(), dono?.fonte ?? null, endereco);
+      };
       paginas.set(m.id, p);
     }
     const { page: aba, caixa, aviso } = p;

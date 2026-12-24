@@ -1042,10 +1042,11 @@ function sidebarNotice(text: string): void {
   sidebarList.prepend(n);
   window.setTimeout(() => n.remove(), 1500);
 }
-/** Copia e avisa; em erro de clipboard, avisa também (sem caixa). */
-function copyReference(text: string): void {
+/** Copia e avisa; em erro de clipboard, avisa também (sem caixa). `aoCopiar` roda só se copiou (o aviso de quem pediu). */
+function copyReference(text: string, aoCopiar?: () => void): void {
   void navigator.clipboard.writeText(text).then(() => {
     sidebarNotice("✓ ID copiado");
+    aoCopiar?.();
     // O ⓘ do item: na primeira cópia neste Mac, o balão explica o que o ID é; depois, só copia.
     let seen = false; try { seen = localStorage.getItem("idInfoSeen") === "1"; } catch { /* opcional */ }
     if (!seen) { infoBalloon(ID_INFO_TITLE, ID_INFO_TEXT); try { localStorage.setItem("idInfoSeen", "1"); } catch { /* opcional */ } }
@@ -2640,7 +2641,7 @@ void (async () => {
     // App de página única ou de máquina fixa, com produto fixo: a página só tem os módulos dele (sem o CRM nem outros add-ons).
     const soDoProduto = produtoSoDoApp(caps);
     modulosPage = mountModulosPage({
-      panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide, soDoProduto,
+      panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, maquina: () => hostLabel(windowHost), goToChat: goToChatFromGuide, soDoProduto,
       maquinaCompartilhada: caps.maquinaFixa !== null,
       temProdutos: () => modulosAqui().temProdutos,
       aoMudarLateral: (lista) => pintarModulosNaLateral(lista),
