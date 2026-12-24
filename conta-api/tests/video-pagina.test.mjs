@@ -27,7 +27,7 @@ test("página do meu-bot-video: sem estilo nem script embutido (a CSP barra), o 
 
 test("vídeo do site: o pedido parcial responde 206 (o Safari não toca sem isso); sem Range, o arquivo inteiro", async () => {
   const pedir = (r) => comIntervalo(new Response("0123456789", { headers: { "content-type": "video/mp4" } }), r);
-  for (const [r, status, corpo, intervalo] of [["bytes=0-1", 206, "01", "bytes 0-1/10"], ["bytes=4-", 206, "456789", "bytes 4-9/10"], ["bytes=-3", 206, "789", "bytes 7-9/10"], ["bytes=8-99", 206, "89", "bytes 8-9/10"], ["bytes=10-", 416, "", "bytes */10"], [null, 200, "0123456789", null], ["bytes=0-1,3-4", 200, "0123456789", null]]) {
+  for (const [r, status, corpo, intervalo] of [["bytes=0-1", 206, "01", "bytes 0-1/10"], ["bytes=4-", 206, "456789", "bytes 4-9/10"], ["bytes=-3", 206, "789", "bytes 7-9/10"], ["bytes=8-99", 206, "89", "bytes 8-9/10"], ["bytes=10-", 416, "", "bytes */10"], ["bytes=5-2", 200, "0123456789", null], [null, 200, "0123456789", null], ["bytes=0-1,3-4", 200, "0123456789", null]]) {
     const res = await pedir(r);
     assert.deepEqual([res.status, await res.text(), res.headers.get("content-range")], [status, corpo, intervalo], String(r));
     assert.equal(res.headers.get("accept-ranges"), "bytes");

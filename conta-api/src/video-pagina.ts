@@ -15,15 +15,17 @@ export function paginaDoVideo(modelo: string, centavos: number): string {
 }
 
 /**
- * Um vídeo do site com pedido parcial (Range). Os static assets respondem sempre 200 com o arquivo inteiro, e o Safari
- * (Mac e iPhone) não toca vídeo de servidor que não devolve 206. Só um intervalo por pedido; o que não for entendido
- * recebe o arquivo inteiro, como manda o HTTP.
+ * CONTORNO #9 (Cloudflare): os static assets respondem 200 com o arquivo inteiro a um pedido parcial (Range), e o
+ * Safari (Mac e iPhone) não toca vídeo de servidor que não devolve 206 (sem issue).
+ * O que fazemos: o Worker corta o intervalo do vídeo; intervalo inválido ou múltiplo recebe o arquivo inteiro (RFC 9110).
+ * Sai quando: `env.ASSETS.fetch` com `Range: bytes=0-99` num .mp4 responder 206.
+ * Tabela: docs/guia/contornos.md.
  */
 export async function comIntervalo(res: Response, range: string | null): Promise<Response> {
   if (res.status !== 200) return res;
   const h = new Headers(res.headers); h.set("accept-ranges", "bytes");
   const m = /^bytes=(\d*)-(\d*)$/.exec(range ?? "");
-  if (m === null || (m[1] === "" && m[2] === "")) return new Response(res.body, { status: 200, headers: h });
+  if (m === null || (m[1] === "" && m[2] === "") || (m[1] !== "" && m[2] !== "" && Number(m[1]) > Number(m[2]))) return new Response(res.body, { status: 200, headers: h });
   const dados = await res.arrayBuffer(), total = dados.byteLength;
   const ini = m[1] === "" ? Math.max(0, total - Number(m[2])) : Number(m[1]);
   const fim = m[1] === "" || m[2] === "" ? total - 1 : Math.min(Number(m[2]), total - 1);
