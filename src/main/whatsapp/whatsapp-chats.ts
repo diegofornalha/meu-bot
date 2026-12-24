@@ -292,6 +292,11 @@ export function politicaGravada(stdout: string): { dmPolicy: string; allowFrom: 
   if (m === null) return null;
   try { const a = JSON.parse(m[2]!) as unknown; return { dmPolicy: m[1]!, allowFrom: Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : [] }; } catch { return null; }
 }
+/** O gravado é exatamente o pedido (mesma dmPolicy, mesmos números em qualquer ordem)? Para confirmar uma gravação que passou do prazo. */
+export function politicaIgual(g: { dmPolicy: string; allowFrom: string[] }, dmPolicy: string, allowFrom: readonly string[]): boolean {
+  const a = new Set(g.allowFrom); const b = new Set(allowFrom);
+  return g.dmPolicy === dmPolicy && a.size === b.size && [...a].every((n) => b.has(n));
+}
 /** O que ficou gravado não bate com a escolha? Devolve o motivo (open sem "*" descarta tudo), ou null se bate. */
 export function politicaNaoBate(escolha: "open" | "self" | "list", g: { dmPolicy: string; allowFrom: string[] }): string | null {
   if (escolha === "open") return g.dmPolicy !== "open" ? `dmPolicy ficou "${g.dmPolicy}"` : g.allowFrom.includes("*") ? null : "allowFrom sem \"*\" (todas as mensagens seriam descartadas)";
