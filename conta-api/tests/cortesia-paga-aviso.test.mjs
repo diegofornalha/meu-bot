@@ -66,8 +66,8 @@ test("avisos do fim da cortesia paga: nascem na busca do app, um por momento, e 
     const agora = new Date().toISOString(), em = (ms) => new Date(Date.now() + ms).toISOString();
     const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-${String(n).repeat(12)}`;
     // 1: a Ana, que comprou os 3 dias · 2: o Beto, que comprou e desligou os recados de oferta · 3: a Cris, que só abre o app
-    // uma semana depois do fim · 4: a Dani, com a cortesia encerrada depois de vencida
-    for (const [n, email, ofertas] of [[1, "ana@exemplo.com", 1], [2, "beto@exemplo.com", 0], [3, "cris@exemplo.com", 1], [4, "dani@exemplo.com", 1]]) {
+    // uma semana depois do fim · 4: a Dani, com a cortesia encerrada depois de vencida · 5: o Edu, com o banco falhando
+    for (const [n, email, ofertas] of [[1, "ana@exemplo.com", 1], [2, "beto@exemplo.com", 0], [3, "cris@exemplo.com", 1], [4, "dani@exemplo.com", 1], [5, "edu@exemplo.com", 1]]) {
       await DB.prepare("INSERT INTO contas (id, firebase_uid, email, email_verificado, criada_em, atualizada_em, recados_ofertas) VALUES (?1, ?2, ?3, 1, ?4, ?4, ?5)").bind(id(n), "uid-" + n, email, agora, ofertas).run();
       await DB.prepare("INSERT INTO licencas (conta_id, plan, status, interval, member_since, expires_at, device_limit, produtos, updated_at, updated_by) VALUES (?1, 'free', 'free', NULL, ?2, NULL, 2, '[]', ?2, 'system')").bind(id(n), agora).run();
     }
@@ -137,6 +137,18 @@ test("avisos do fim da cortesia paga: nascem na busca do app, um por momento, e 
     await DB.prepare("UPDATE cortesias SET encerrada_em = ?2 WHERE id = ?1").bind(daDani, em(-1 * HORA)).run();
     assert.equal((await recados(4)).length, 1);
     assert.equal((await doSistema(4)).length, 1, "um 'acabou' só");
+    // ---- o banco falha no meio da gravação: nada fica pela metade, a marca não anda e a busca seguinte avisa
+    await comprar(5, em(5 * HORA));
+    await DB.prepare("CREATE TRIGGER quebra_entrega BEFORE INSERT ON recados_entrega BEGIN SELECT RAISE(ABORT, 'banco fora'); END").run();
+    assert.deepEqual(await recados(5), [], "a falha do aviso não derruba a busca dos recados");
+    assert.equal((await doSistema(5)).length, 0, "nenhum recado sem entrega");
+    assert.equal((await DB.prepare("SELECT avisada_vespera FROM cortesias_pagas WHERE id = 'log_5'").first()).avisada_vespera, null, "a marca não andou");
+    await DB.prepare("DROP TRIGGER quebra_entrega").run();
+    // ---- e duas buscas ao mesmo tempo criam um aviso só
+    const juntas = await Promise.all([recados(5), recados(5), recados(5)]);
+    assert.equal((await doSistema(5)).length, 1, "um recado, não três");
+    assert.equal((await recados(5)).length, 1);
+    assert.ok(juntas.every((r) => r.length <= 1));
     // ---- acabou há mais de uma semana e a pessoa só abre o app agora: nenhum aviso velho
     await comprar(3, em(-8 * DIA));
     assert.deepEqual(await recados(3), []);

@@ -156,16 +156,19 @@ export async function avisarFimDaCortesiaPaga(db: D1Database, conta: ContaLinha,
     if (momento === null || oferta === undefined) continue;
     const recado = recadoDoAviso(momento, { addon: c.produto, fim, centavos: oferta.centavos, consoleOrigin: p.consoleOrigin });
     if (recado === null) continue;
-    // A marca vai antes do recado e só anda se este fim ainda não foi avisado: duas buscas ao mesmo tempo não criam dois.
+    // Tudo numa transação só (db.batch): o aviso anterior sai, o recado entra e a marca anda juntos, ou nada acontece e a
+    // próxima busca tenta de novo. Cada passo só vale se este fim ainda não foi avisado; a marca é o último, então duas
+    // buscas ao mesmo tempo não criam dois recados (a segunda já encontra a marca).
     const coluna = momento === "vespera" ? "avisada_vespera" : "avisada_fim";
-    const marca = await db.prepare(`UPDATE cortesias_pagas SET ${coluna} = ?2 WHERE id = ?1 AND (${coluna} IS NULL OR ${coluna} <> ?2)`).bind(c.id, fim).run();
-    if ((marca.meta.changes ?? 0) === 0) continue;
-    await cancelar();
+    const falta = `EXISTS (SELECT 1 FROM cortesias_pagas WHERE id = ?1 AND (${coluna} IS NULL OR ${coluna} <> ?2))`;
     const id = uuid();
-    await db.batch([
-      db.prepare("INSERT INTO recados (id, texto, botao_rotulo, botao_url, alvo_tipo, alvo, criado_por, criado_em, expira_em) VALUES (?1, ?2, ?3, ?4, 'conta', ?5, ?6, ?7, ?8)").bind(id, recado.texto, recado.botaoRotulo, recado.botaoUrl, conta.id, AVISO_POR, p.agora, recado.expiraEm),
-      db.prepare("INSERT INTO recados_entrega (recado_id, conta_id, criado_em) VALUES (?1, ?2, ?3)").bind(id, conta.id, p.agora),
+    const feito = await db.batch([
+      db.prepare(`UPDATE recados SET cancelado_em = ?5 WHERE criado_por = ?3 AND alvo_tipo = 'conta' AND alvo = ?4 AND cancelado_em IS NULL AND expira_em > ?5 AND ${falta}`).bind(c.id, fim, AVISO_POR, conta.id, p.agora),
+      db.prepare(`INSERT INTO recados (id, texto, botao_rotulo, botao_url, alvo_tipo, alvo, criado_por, criado_em, expira_em) SELECT ?3, ?4, ?5, ?6, 'conta', ?7, ?8, ?9, ?10 WHERE ${falta}`).bind(c.id, fim, id, recado.texto, recado.botaoRotulo, recado.botaoUrl, conta.id, AVISO_POR, p.agora, recado.expiraEm),
+      db.prepare("INSERT INTO recados_entrega (recado_id, conta_id, criado_em) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM recados WHERE id = ?1)").bind(id, conta.id, p.agora),
+      db.prepare(`UPDATE cortesias_pagas SET ${coluna} = ?2 WHERE id = ?1 AND (${coluna} IS NULL OR ${coluna} <> ?2)`).bind(c.id, fim),
     ]);
+    if ((feito[3]?.meta.changes ?? 0) === 0) continue;
     await auditar(db, AVISO_POR, "recado.enviado", conta.id, `conta · fim da cortesia de ${c.produto} (${momento === "vespera" ? "véspera" : "acabou"}) · ${recado.texto.slice(0, 60)}`, p.agora);
     criados++;
   }
