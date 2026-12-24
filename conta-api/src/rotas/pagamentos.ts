@@ -21,8 +21,8 @@ import { json, lerJson, type Autenticado } from "../http.js";
 import { gaIds } from "../analytics-core.js";
 import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, baseDoAdicional, catalogoComCortesia, semLiberarNaMaquina } from "../pagamento-core.js";
 import { MAQUINA_LIMITE_MAX } from "../licenca-core.js";
-import { compraDeCortesia, lerCortesiaPaga } from "../cortesia-paga-core.js";
-import { emailDoPedidoDeCortesia, receberCortesiaPaga } from "../cortesia-paga-db.js";
+import { compraDeCortesia, ofertaDosItens } from "../cortesia-paga-core.js";
+import { pedidoDeCortesia, receberCortesiaPaga } from "../cortesia-paga-db.js";
 import { itensDoMarketplace, nomesDosApps, type ItemMarketplace } from "../marketplace-core.js";
 import type { OfertaFerramenta } from "../ferramentas-core.js";
 import { ofertasAVendaNoBanco } from "../ferramentas-ofertas-db.js";
@@ -349,9 +349,10 @@ export async function postWebhookAbacate(req: Request, env: Env, url: URL, esper
   // A compra da cortesia paga (cortesia-paga-core.ts): o `checkout.completed` do pedido que a pessoa abriu em /cortesia
   // (o externalId acha o e-mail que ela digitou) entra na conta desse e-mail, ou espera o primeiro login dele. A venda
   // do link fixo antigo, que não diz quem pagou, vai para a revisão do admin.
-  const oferta = lerCortesiaPaga(env.ABACATEPAY_CORTESIA_PAGA);
-  const emailDoPedido = oferta !== null && doEvento === null && refValida(refEv) && e.evento === EVENTO_AVULSO ? await emailDoPedidoDeCortesia(env.DB, refEv) : null;
-  const compra = doEvento === null ? compraDeCortesia(e, canal, oferta, emailDoPedido) : null;
+  // Há mais de uma oferta (OFERTAS_DE_CORTESIA): a desta compra é a do produto que está no checkout.
+  const oferta = ofertaDosItens(env, e.itens);
+  const pedidoPago = oferta !== null && doEvento === null && refValida(refEv) && e.evento === EVENTO_AVULSO ? await pedidoDeCortesia(env.DB, refEv) : null;
+  const compra = doEvento === null ? compraDeCortesia(e, canal, oferta, pedidoPago?.email ?? null, pedidoPago?.produto ?? null) : null;
   // Se aplicar falhar no meio, o registro do evento sai: assim a nova tentativa da AbacatePay é processada, em vez
   // de cair em "repetido" e o pagamento nunca ser aplicado.
   let resultado: string;

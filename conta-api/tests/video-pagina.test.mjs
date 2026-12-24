@@ -16,6 +16,19 @@ test("página do meu-bot-video: o preço e a conta por vídeo saem do valor do M
   assert.ok(p.includes('href="/account/marketplace/videos"') && p.includes('href="/meu-bot-video"'));
 });
 
+const SEMANA = { produto: "prod_semana1", addon: "meu-bot-video", dias: 7, centavos: 9603, descontoPix: 100, obrigado: null };
+test("página do meu-bot-video: com a primeira semana ligada, ela é a oferta e a assinatura vem depois, dita na tela", () => {
+  const p = paginaDoVideo(ler("lp-meu-bot-video.html"), 99700, SEMANA), so = paginaDoVideo(ler("lp-meu-bot-video.html"), 99700);
+  assert.ok(p.includes("<span>R$ 97</span><small>por 7 dias</small>") && p.includes("R$ 96,03 no Pix"));
+  assert.ok(p.includes("Depois, <b>R$ 997 por mês</b>, só se você assinar. Nada é cobrado sozinho."), "o preço cheio no mesmo cartão");
+  assert.equal(p.match(/class="btn main" href="\/cortesia\/videos"/g).length, 2);
+  assert.equal(p.match(/href="\/account\/marketplace\/videos"/g).length, 1, "a assinatura direta segue na página");
+  assert.ok(p.indexOf("confira se o seu Mac está pronto") < p.indexOf('href="/cortesia/videos"'), "os requisitos antes do botão de pagar");
+  // Desligada, nada da semana aparece: é a página só com a assinatura.
+  assert.ok(!/cortesia|R\$ 97\b|7 dias|primeira semana/i.test(so) && so.includes("<span>R$ 997</span><small>por mês</small>"));
+  for (const x of [p, so]) assert.ok(!/\{\{|<!--\/?(SEMANA|MENSAL)/.test(x), "sem marca sobrando");
+});
+
 test("página do meu-bot-video: sem estilo nem script embutido (a CSP barra), o modelo cru fora do ar e os arquivos no lugar", () => {
   const html = ler("lp-meu-bot-video.html"), js = ler("video.js");
   assert.ok(!/\sstyle=|<style|\son\w+=/i.test(html) && (html.match(/<script\b/gi) ?? []).length === (html.match(/<script src="\//g) ?? []).length && !/style="/.test(js));

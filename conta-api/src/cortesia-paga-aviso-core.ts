@@ -37,6 +37,14 @@ export function quandoEmBrasilia(iso: string): string {
 /** "R$ 249" (sem centavos quando redondo), para caber no botão. */
 export const precoNoBotao = (centavos: number): string => `R$ ${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: centavos % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })}`;
 
+/** Onde se assina o add-on: a página do item no Marketplace do console. null = add-on sem ficha. É também o que diz de qual add-on é um aviso já enviado. */
+export const enderecoDeAssinar = (addon: string, consoleOrigin: string): string | null => { const f = FICHAS[addon]; return f === undefined ? null : `${consoleOrigin}/account/marketplace/${f.slug}`; };
+/** O que a pessoa ganha ao assinar, na véspera e depois do fim. O Compartilhado tem a máquina e os arquivos dela; os outros, o que fazem. */
+const CONTINUAR: Readonly<Record<string, { vespera: string; fim: string }>> = {
+  "meu-bot-video": { vespera: "Assine para continuar criando os seus vídeos.", fim: "Assine para voltar a criar os seus vídeos." },
+};
+const CONTINUAR_NA_MAQUINA = { vespera: "Assine para continuar com a sua máquina e os seus arquivos.", fim: "Assine para voltar à sua máquina, de onde parou." };
+
 export interface RecadoDoAviso { texto: string; botaoRotulo: string; botaoUrl: string; expiraEm: string }
 /**
  * O recado de um momento; null se o add-on não tem página no Marketplace (não há onde assinar). O botão leva à página
@@ -44,9 +52,10 @@ export interface RecadoDoAviso { texto: string; botaoRotulo: string; botaoUrl: s
  * "acabou"); o "acabou" fica `AVISO_FIM_DIAS` dias.
  */
 export function recadoDoAviso(momento: MomentoDoAviso, p: { addon: string; fim: string; centavos: number; consoleOrigin: string }): RecadoDoAviso | null {
-  const ficha = FICHAS[p.addon];
-  if (ficha === undefined) return null;
-  const botaoRotulo = `Assinar por ${precoNoBotao(p.centavos)}/mês`, botaoUrl = `${p.consoleOrigin}/account/marketplace/${ficha.slug}`;
-  if (momento === "vespera") return { texto: `Sua cortesia do ${ficha.nome} acaba em ${quandoEmBrasilia(p.fim)} (horário de Brasília). Assine para continuar com a sua máquina e os seus arquivos.`, botaoRotulo, botaoUrl, expiraEm: p.fim };
-  return { texto: `Sua cortesia do ${ficha.nome} acabou. Assine para voltar à sua máquina, de onde parou.`, botaoRotulo, botaoUrl, expiraEm: new Date(Date.parse(p.fim) + AVISO_FIM_DIAS * DIA_MS).toISOString() };
+  const ficha = FICHAS[p.addon], botaoUrl = enderecoDeAssinar(p.addon, p.consoleOrigin);
+  if (ficha === undefined || botaoUrl === null) return null;
+  const continuar = CONTINUAR[p.addon] ?? CONTINUAR_NA_MAQUINA;
+  const botaoRotulo = `Assinar por ${precoNoBotao(p.centavos)}/mês`;
+  if (momento === "vespera") return { texto: `Sua cortesia do ${ficha.nome} acaba em ${quandoEmBrasilia(p.fim)} (horário de Brasília). ${continuar.vespera}`, botaoRotulo, botaoUrl, expiraEm: p.fim };
+  return { texto: `Sua cortesia do ${ficha.nome} acabou. ${continuar.fim}`, botaoRotulo, botaoUrl, expiraEm: new Date(Date.parse(p.fim) + AVISO_FIM_DIAS * DIA_MS).toISOString() };
 }

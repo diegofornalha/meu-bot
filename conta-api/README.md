@@ -162,6 +162,13 @@ botão "Assinar por R$ 249/mês" (o preço do catálogo), que abre a página do 
 substitui o anterior, o mesmo fim não avisa duas vezes (`cortesias_pagas.avisada_vespera` / `avisada_fim`), quem
 assina deixa de ver o aviso, e quem desligou os recados de oferta não recebe.
 
+**A segunda oferta: a primeira semana do meu-bot-video.** O mesmo caminho vende 7 dias do Vídeos por R$ 97,00 (R$ 96,03
+no Pix): `ABACATEPAY_CORTESIA_PAGA_VIDEO`, no mesmo formato, e a página `/cortesia/videos`, do mesmo modelo. As ofertas
+e as páginas delas estão em `OFERTAS_DE_CORTESIA` (`src/cortesia-paga-core.ts`). A página manda `oferta: "videos"` no
+`POST /cortesia/checkout` (sem o campo, vale a do Compartilhado) e o webhook reconhece a oferta pelo produto do
+checkout; pedido de um add-on com o checkout de outro vai para a revisão. O "uma por pessoa" e os avisos do fim são por
+add-on. Com a variável vazia, `/cortesia/videos` é a 404 do site e `/lp-meu-bot-video` vende só a assinatura.
+
 **Código por visita (lead do WhatsApp).** Na home, todo botão de WhatsApp para o nosso número leva no fim da mensagem
 pronta um código de seis símbolos ("cód: ABC234"), um por aba. No clique, o site grava o código por `POST /lead-ref`
 (host do site, sem login, limite por IP; `src/rotas/leads.ts`, regras em `src/lead-core.ts`, tabela `lead_ref`,

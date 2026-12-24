@@ -34,6 +34,7 @@ import { caminhoCanonico, llmsPorPagamentos, paginaDaCortesiaDesligada, paginaDa
 import { postListaEspera } from "./rotas/lista.js";
 import { cortesiaPagaLigada, postCortesiaCheckout } from "./rotas/cortesia-paga.js";
 import { paginaDaCortesiaPaga } from "./cortesia-paga-pagina.js";
+import { OFERTAS_DE_CORTESIA, type NomeDaOferta } from "./cortesia-paga-core.js";
 import { postLeadRef, rotaLeads } from "./rotas/leads.js";
 import { deleteDeviceDaConta, deleteSuporteRemoto, postDiagnostico, postSuporteRemoto } from "./rotas/devices.js";
 import { getAcesso, getAdminAcessos, postAcesso, rotaProvisionador } from "./rotas/acessos.js";
@@ -328,7 +329,7 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname === CAMINHO_VIDEO) {
     const item = itemPorSlug(await marketplaceDoEnv(env), SLUG_VIDEO);
     const rm = item === null ? null : await env.ASSETS.fetch(new Request(new URL("/site/lp-meu-bot-video.html", url.origin).toString()));
-    if (item !== null && rm?.ok) return comCabecalhos(new Response(paginaDoVideo(await rm.text(), item.centavos), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", "x-robots-tag": "noindex, nofollow" });
+    if (item !== null && rm?.ok) return comCabecalhos(new Response(paginaDoVideo(await rm.text(), item.centavos, cortesiaPagaLigada(env, "videos")), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", "x-robots-tag": "noindex, nofollow" });
   }
   if (/^\/site\/video\/[a-z]+\.mp4$/.test(url.pathname) && req.method === "GET") {
     // Sem os cabeçalhos do pedido: um If-None-Match viraria 304, e o intervalo é cortado aqui.
@@ -366,8 +367,10 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   }
   // A página da cortesia paga (noindex; quem a linka é a página de vendas, fora deste site): o preço e os dias vêm da
   // oferta do ambiente (cortesia-paga-pagina.ts). Com a oferta desligada, /cortesia cai na 404 do site.
-  const oferta = cortesiaPagaLigada(env);
-  if (url.pathname === "/cortesia" && oferta !== null) {
+  // Cada oferta tem a sua página (OFERTAS_DE_CORTESIA), do mesmo modelo.
+  const nomeOferta = (Object.keys(OFERTAS_DE_CORTESIA) as NomeDaOferta[]).find((n) => OFERTAS_DE_CORTESIA[n].caminho === url.pathname);
+  const oferta = nomeOferta === undefined ? null : cortesiaPagaLigada(env, nomeOferta);
+  if (oferta !== null) {
     const modelo = await env.ASSETS.fetch(new Request(new URL("/site/cortesia.html", url.origin).toString())).then((r) => r.text());
     return comCabecalhos(new Response(paginaDaCortesiaPaga(modelo, oferta), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
   }

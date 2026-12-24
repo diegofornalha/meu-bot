@@ -46,6 +46,8 @@ export interface Env {
   ABACATEPAY_EXTRAS?: string;
   /** A cortesia paga (cortesia-paga-core.ts): JSON `{produto, addon, dias, centavos}`, mais `descontoPix` e `obrigado` opcionais, da oferta vendida em /cortesia. Vazio = desligada. */
   ABACATEPAY_CORTESIA_PAGA?: string;
+  /** A cortesia paga do Vídeos (a primeira semana do meu-bot-video), no mesmo formato, vendida em /cortesia/videos. Vazio = desligada. */
+  ABACATEPAY_CORTESIA_PAGA_VIDEO?: string;
   /** Formas de pagamento da assinatura: "CARD" ou "CARD,PIX" (Pix Automático precisa estar liberado na conta). */
   ABACATEPAY_METODOS?: string;
   /** Código do cupom da promoção do primeiro mês do Pro na AbacatePay; vazio ou ausente = promoção desligada. */

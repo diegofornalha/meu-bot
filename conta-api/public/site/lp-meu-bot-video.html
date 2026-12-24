@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>meu-bot-video: escreva uma frase, receba o vídeo pronto</title>
-<meta name="description" content="O app para Mac em que o agente escreve a história, monta o vídeo cartoon de divulgação e espera o seu OK em cada etapa. {{PRECO}} por mês, cancele quando quiser.">
+<meta name="description" content="O app para Mac em que o agente escreve a história, monta o vídeo cartoon de divulgação e espera o seu OK em cada etapa. <!--SEMANA-->{{DIAS}} por {{SEMANA}}; depois, {{PRECO}} por mês, só se você assinar.<!--/SEMANA--><!--MENSAL-->{{PRECO}} por mês, cancele quando quiser.<!--/MENSAL-->">
 <meta name="robots" content="noindex, nofollow">
 <meta property="og:title" content="meu-bot-video: escreva uma frase, receba o vídeo pronto">
 <meta property="og:image" content="https://agentesgrok.com/site/video/predio.jpg">
@@ -44,12 +44,13 @@
     <h1>Escreva uma frase. <span class="grad">Receba o vídeo pronto.</span></h1>
     <p class="lead soft">Divulgue a sua empresa sem gravar, sem editar e sem aparecer. O agente propõe a história, escreve o roteiro e monta o vídeo cartoon. <strong>Nada segue sem o seu OK.</strong></p>
     <div class="cta">
-      <a class="btn main" href="#oferta">Ver a oferta<svg class="i"><use href="#right"/></svg></a>
+      <a class="btn main" href="#oferta"><!--SEMANA-->Começar por {{SEMANA}}<svg class="i"><use href="#right"/></svg><!--/SEMANA--><!--MENSAL-->Ver a oferta<svg class="i"><use href="#right"/></svg><!--/MENSAL--></a>
       <a class="btn line" href="#galeria">Ver animações</a>
     </div>
     <ul class="ticks">
-      <li><svg class="i"><use href="#ok"/></svg>{{PRECO}} por mês</li>
-      <li><svg class="i"><use href="#ok"/></svg>Cancele quando quiser</li>
+      <li><!--SEMANA--><svg class="i"><use href="#ok"/></svg>{{DIAS}} por {{SEMANA}}</li>
+      <li><svg class="i"><use href="#ok"/></svg>Depois, {{PRECO}} por mês, só se você assinar</li><!--/SEMANA--><!--MENSAL--><svg class="i"><use href="#ok"/></svg>{{PRECO}} por mês</li>
+      <li><svg class="i"><use href="#ok"/></svg>Cancele quando quiser</li><!--/MENSAL-->
       <li><svg class="i"><use href="#ok"/></svg>Você aprova cada etapa</li>
     </ul>
     <dl class="stats">
@@ -128,11 +129,14 @@
     <p class="learn"><svg class="i"><use href="#trend"/></svg><span><strong>Ele aprende o seu gosto.</strong> O agente lê as suas avaliações antes de propor o próximo vídeo.</span></p>
   </div>
   <div class="price">
-    <h3 class="pname">Assinatura do meu-bot-video</h3>
+<!--SEMANA-->    <h3 class="pname">Sua primeira semana</h3>
+    <div class="big"><span>{{SEMANA}}</span><small>por {{DIAS}}</small></div>
+    <p class="depois">Depois, <b>{{PRECO}} por mês</b>, só se você assinar. Nada é cobrado sozinho.</p>
+<!--/SEMANA--><!--MENSAL-->    <h3 class="pname">Assinatura do meu-bot-video</h3>
     <div class="big"><span>{{PRECO}}</span><small>por mês</small></div>
     <p class="soft p15">Sem fidelidade. Se cancelar, você usa até o fim do mês pago.</p>
-    <div class="calc">
-      <label for="qtd">Se você fizer <output id="qn" for="qtd">8 vídeos</output> por mês</label>
+<!--/MENSAL-->    <div class="calc">
+      <!--SEMANA--><label for="qtd">Na assinatura, se você fizer<!--/SEMANA--><!--MENSAL--><label for="qtd">Se você fizer<!--/MENSAL--> <output id="qn" for="qtd">8 vídeos</output> por mês</label>
       <input id="qtd" type="range" min="1" max="30" value="8">
       <p>cada um sai por <b id="qv" data-preco="{{PRECO_NUM}}">{{POR_8}}</b></p>
       <small>É só a divisão da assinatura. O uso da sua conta do Claude é à parte.</small>
@@ -144,11 +148,16 @@
       <li><svg class="i"><use href="#ok"/></svg>Narração em voz local, sem outra assinatura</li>
       <li><svg class="i"><use href="#ok"/></svg>Mais cinco estúdios de vídeo e imagem</li>
     </ul>
-    <a class="btn main" href="/account/marketplace/videos" data-mk="contratar" data-item="meu-bot-video" data-nome="Vídeos" data-tipo="app" data-valor="{{PRECO_NUM}}">Assinar o meu-bot-video<svg class="i"><use href="#right"/></svg></a>
+<!--SEMANA-->    <p class="fit antes">Antes de pagar, <a href="#requisitos">confira se o seu Mac está pronto</a>: os {{DIAS}} contam da liberação.</p>
+    <a class="btn main" href="/cortesia/videos">Começar por {{SEMANA}}<svg class="i"><use href="#right"/></svg></a>
+    <p class="under">{{SEMANA_PIX}} no Pix. Pagamento único, uma vez por pessoa.</p>
+    <p class="safe"><svg class="i"><use href="#shield"/></svg>Pagamento na página segura da AbacatePay</p>
+    <p class="fit"><a href="/account/marketplace/videos" data-mk="contratar" data-item="meu-bot-video" data-nome="Vídeos" data-tipo="app" data-valor="{{PRECO_NUM}}">Assinar direto por {{PRECO}}/mês</a></p>
+<!--/SEMANA--><!--MENSAL-->    <a class="btn main" href="/account/marketplace/videos" data-mk="contratar" data-item="meu-bot-video" data-nome="Vídeos" data-tipo="app" data-valor="{{PRECO_NUM}}">Assinar o meu-bot-video<svg class="i"><use href="#right"/></svg></a>
     <p class="under">Você entra na sua conta e conclui a assinatura.</p>
     <p class="safe"><svg class="i"><use href="#shield"/></svg>Pagamento na página segura da AbacatePay</p>
     <p class="fit">Antes de assinar, <a href="#requisitos">confira se o seu Mac está pronto</a>.</p>
-  </div>
+<!--/MENSAL-->  </div>
 </div></div></section>
 
 <section id="requisitos"><div class="wrap two">
@@ -178,18 +187,20 @@
   <div>
     <details><summary>Preciso saber editar vídeo?<svg class="i"><use href="#plus"/></svg></summary><p>Não. Você escreve o pedido, escolhe a história e aprova o roteiro. O agente monta as cenas, o som e o arquivo final.</p></details>
     <details><summary>Quanto tempo leva um vídeo?<svg class="i"><use href="#plus"/></svg></summary><p>Num estilo já montado, a geração leva cerca de 2 minutos depois do roteiro aprovado. Um estilo novo leva cerca de 30 minutos para ser montado, só na primeira vez. O tempo varia com o seu Mac.</p></details>
-    <details><summary>Tem mais algum custo além dos {{PRECO}}?<svg class="i"><use href="#plus"/></svg></summary><p>A assinatura do meu-bot-video não inclui a do Claude: o agente usa a sua conta. Blender, Node e ffmpeg são gratuitos, e a narração usa uma voz que roda no próprio Mac.</p></details>
+<!--SEMANA-->    <details><summary>O que acontece depois dos {{DIAS}}?<svg class="i"><use href="#plus"/></svg></summary><p>Nada é cobrado sozinho. O app avisa um dia antes e mostra o botão para assinar por {{PRECO}} por mês. Se você não assinar, o módulo Vídeos para de abrir.</p></details>
+<!--/SEMANA-->    <details><summary>Tem mais algum custo <!--SEMANA-->além do preço?<!--/SEMANA--><!--MENSAL-->além dos {{PRECO}}?<!--/MENSAL--><svg class="i"><use href="#plus"/></svg></summary><p><!--SEMANA-->O preço do meu-bot-video não inclui o seu plano do Claude<!--/SEMANA--><!--MENSAL-->A assinatura do meu-bot-video não inclui a do Claude<!--/MENSAL-->: o agente usa a sua conta. Blender, Node e ffmpeg são gratuitos, e a narração usa uma voz que roda no próprio Mac.</p></details>
     <details><summary>Preciso assinar o plano Pro do meu-bot?<svg class="i"><use href="#plus"/></svg></summary><p>Não. O meu-bot-video é uma assinatura à parte.</p></details>
-    <details><summary>Como cancelo?<svg class="i"><use href="#plus"/></svg></summary><p>Pelo console da sua conta, quando quiser. O acesso continua até o fim do mês pago.</p></details>
-    <details><summary>O que acontece depois que eu pago?<svg class="i"><use href="#plus"/></svg></summary><p>O módulo Vídeos libera no app. <a class="g" href="/meu-bot-video">Baixe o meu-bot-video</a>, entre com a mesma conta, ligue o módulo na página Módulos e abra o Estúdio.</p></details>
+<!--SEMANA-->    <details><summary>Como cancelo?<svg class="i"><use href="#plus"/></svg></summary><p>A primeira semana é um pagamento único: não há o que cancelar. Se depois você assinar, cancele quando quiser pelo console da sua conta, e o acesso continua até o fim do mês pago.</p></details>
+<!--/SEMANA--><!--MENSAL-->    <details><summary>Como cancelo?<svg class="i"><use href="#plus"/></svg></summary><p>Pelo console da sua conta, quando quiser. O acesso continua até o fim do mês pago.</p></details>
+<!--/MENSAL-->    <details><summary>O que acontece depois que eu pago?<svg class="i"><use href="#plus"/></svg></summary><p><!--SEMANA-->O módulo Vídeos libera no e-mail que você informou, assim que o pagamento é confirmado. <a class="g" href="/meu-bot-video">Baixe o meu-bot-video</a>, entre com a conta Google desse e-mail, ligue o módulo na página Módulos e abra o Estúdio.<!--/SEMANA--><!--MENSAL-->O módulo Vídeos libera no app. <a class="g" href="/meu-bot-video">Baixe o meu-bot-video</a>, entre com a mesma conta, ligue o módulo na página Módulos e abra o Estúdio.<!--/MENSAL--></p></details>
     <details><summary>Funciona no Windows?<svg class="i"><use href="#plus"/></svg></summary><p>A assinatura é para o app de Mac. No Windows, o app só acessa uma máquina remota. Fale com a gente antes de assinar.</p></details>
   </div>
 </div></section>
 
 <section><div class="wrap"><div class="end">
   <h2>Qual vídeo a sua empresa precisa postar?</h2>
-  <p class="soft">Escreva em uma frase. O agente volta com três histórias para você escolher.</p>
-  <div class="cta"><a class="btn main" href="/account/marketplace/videos" data-mk="contratar" data-item="meu-bot-video" data-nome="Vídeos" data-tipo="app" data-valor="{{PRECO_NUM}}">Assinar por {{PRECO}}/mês<svg class="i"><use href="#right"/></svg></a><a class="btn dark" href="/meu-bot-video">Baixar o app</a></div>
+  <p class="soft">Escreva em uma frase. <!--SEMANA-->O agente volta com três histórias para você escolher. {{DIAS}} por {{SEMANA}}; depois, {{PRECO}} por mês, só se você assinar.</p><!--/SEMANA--><!--MENSAL-->O agente volta com três histórias para você escolher.</p><!--/MENSAL-->
+  <div class="cta"><!--SEMANA--><a class="btn main" href="/cortesia/videos">Começar por {{SEMANA}}<svg class="i"><use href="#right"/></svg></a><!--/SEMANA--><!--MENSAL--><a class="btn main" href="/account/marketplace/videos" data-mk="contratar" data-item="meu-bot-video" data-nome="Vídeos" data-tipo="app" data-valor="{{PRECO_NUM}}">Assinar por {{PRECO}}/mês<svg class="i"><use href="#right"/></svg></a><!--/MENSAL--><a class="btn dark" href="/meu-bot-video">Baixar o app</a></div>
 </div></div></section>
 </main>
 <footer class="rodape wrap">

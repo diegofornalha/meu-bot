@@ -45,6 +45,9 @@ test("recadoDoAviso: o texto, o botão de assinar pelo preço do catálogo e at�
   }
   assert.equal(v.expiraEm, p.fim, "a véspera some quando a cortesia acaba");
   assert.equal(f.expiraEm, "2027-01-02T23:52:19.112Z");
+  const deVideo = { ...p, addon: "meu-bot-video", centavos: 99700 };
+  assert.deepEqual([recadoDoAviso("vespera", deVideo).texto, recadoDoAviso("fim", deVideo).texto], ["Sua cortesia do Vídeos acaba em 26/12, às 20:52 (horário de Brasília). Assine para continuar criando os seus vídeos.", "Sua cortesia do Vídeos acabou. Assine para voltar a criar os seus vídeos."]);
+  assert.deepEqual([recadoDoAviso("fim", deVideo).botaoRotulo, recadoDoAviso("fim", deVideo).botaoUrl], ["Assinar por R$ 997/mês", "https://console.exemplo.com/account/marketplace/videos"]);
   assert.equal(recadoDoAviso("fim", { ...p, addon: "meu-bot-inexistente" }), null, "add-on sem página no Marketplace: não há onde assinar");
 });
 
@@ -149,6 +152,14 @@ test("avisos do fim da cortesia paga: nascem na busca do app, um por momento, e 
     assert.equal((await doSistema(5)).length, 1, "um recado, não três");
     assert.equal((await recados(5)).length, 1);
     assert.ok(juntas.every((r) => r.length <= 1));
+    // ---- duas ofertas na mesma conta: o aviso de uma não apaga o da outra, e assinar uma só tira o aviso dela
+    const VID = "meu-bot-video", comVideo = { ...env, ABACATEPAY_ADDONS: JSON.stringify({ ...JSON.parse(ADDONS), [VID]: { produto: "prod_video1", centavos: 99700, rotulo: "Vídeos" } }) };
+    await DB.prepare("INSERT INTO cortesias (id, conta_id, tipo, produto, org_id, quantidade, inicio, fim, motivo, por) VALUES ('c-video', ?1, 'addon', ?2, NULL, 1, ?3, ?4, 'paga', 'sistema')").bind(id(5), VID, agora, em(6 * HORA)).run();
+    await DB.prepare("INSERT INTO cortesias_pagas (id, email, produto, dias, valor_centavos, checkout_id, cliente, paga_em, estado, conta_id, cortesia_id, resolvida_em) VALUES ('log_v5', 'edu@exemplo.com', ?1, 7, 9603, 'bill_v', NULL, ?2, 'aplicada', ?3, 'c-video', ?2)").bind(VID, agora, id(5)).run();
+    r = await recados(5, comVideo);
+    assert.deepEqual(r.map((x) => x.botao.rotulo).sort(), ["Assinar por R$ 249/mês", "Assinar por R$ 997/mês"]);
+    await DB.prepare("INSERT INTO addons_pagos (conta_id, produto, assinatura_id, expires_at, atualizado_em) VALUES (?1, ?2, 'subs_5', ?3, ?4)").bind(id(5), CCC, em(30 * DIA), agora).run();
+    assert.deepEqual((await recados(5, comVideo)).map((x) => x.botao.rotulo), ["Assinar por R$ 997/mês"]);
     // ---- acabou há mais de uma semana e a pessoa só abre o app agora: nenhum aviso velho
     await comprar(3, em(-8 * DIA));
     assert.deepEqual(await recados(3), []);

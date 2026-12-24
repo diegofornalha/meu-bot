@@ -45,6 +45,28 @@ export function lerCortesiaPaga(v: string | undefined): OfertaCortesiaPaga | nul
   if (descontoPix !== undefined && (typeof descontoPix !== "number" || !Number.isInteger(descontoPix) || descontoPix < 1 || descontoPix > 9000)) return null;
   return { produto, addon, dias, centavos, obrigado: obrigado ?? null, descontoPix: descontoPix ?? null };
 }
+
+/** As ofertas de cortesia paga do site: o nome que a página manda no pedido, a página de compra e a variável do ambiente. */
+export const OFERTAS_DE_CORTESIA = {
+  compartilhado: { caminho: "/cortesia", variavel: "ABACATEPAY_CORTESIA_PAGA" },
+  videos: { caminho: "/cortesia/videos", variavel: "ABACATEPAY_CORTESIA_PAGA_VIDEO" },
+} as const;
+export type NomeDaOferta = keyof typeof OFERTAS_DE_CORTESIA;
+/** O nome da oferta que veio no corpo do pedido: ausente = a do Compartilhado (a primeira que existiu); desconhecido = null. */
+export const nomeDaOferta = (v: unknown): NomeDaOferta | null => (v === undefined ? "compartilhado" : typeof v === "string" && Object.hasOwn(OFERTAS_DE_CORTESIA, v) ? (v as NomeDaOferta) : null);
+type VarsDeCortesia = { ABACATEPAY_CORTESIA_PAGA?: string; ABACATEPAY_CORTESIA_PAGA_VIDEO?: string };
+/** A oferta com este nome no ambiente. A do Vídeos só vale para o add-on dele: a página dela não descreve outro. */
+export function ofertaDoAmbiente(env: VarsDeCortesia, nome: NomeDaOferta): OfertaCortesiaPaga | null {
+  const o = lerCortesiaPaga(env[OFERTAS_DE_CORTESIA[nome].variavel]);
+  return nome === "videos" && o !== null && o.addon !== "meu-bot-video" ? null : o;
+}
+/** A oferta de que este checkout é a compra, pelos produtos dele; null = nenhuma. */
+export const ofertaDosItens = (env: VarsDeCortesia, itens: readonly string[]): OfertaCortesiaPaga | null =>
+  (Object.keys(OFERTAS_DE_CORTESIA) as NomeDaOferta[]).map((n) => ofertaDoAmbiente(env, n)).find((o) => o !== null && itens.includes(o.produto)) ?? null;
+
+/** Como as páginas de compra chamam o add-on da oferta. */
+export const nomeDoAddonDaOferta = (addon: string): string => (addon === "meu-bot-video" ? "meu-bot-video" : "Claude Code Compartilhado");
+
 const urlHttps = (u: string): boolean => { if (u.length > 300) return false; try { const x = new URL(u); return x.protocol === "https:" && x.username === "" && x.password === ""; } catch { return false; } };
 
 /**
@@ -69,6 +91,7 @@ export type CompraDeCortesia =
  * O evento é a compra da oferta? null = não é (segue o caminho de sempre do webhook): sem oferta no ambiente, outro
  * evento, sem o produto da oferta entre os itens, ou checkout com o nosso externalId que não é um pedido de /cortesia
  * (é do console). `emailDoPedido` é o e-mail que a pessoa digitou no site, achado pelo externalId; null = não há pedido.
+ * `addonDoPedido` é o add-on desse pedido, que tem de ser o da oferta.
  * Sendo: o canal recusa o modo errado, checkout não pago é ignorado, e valor abaixo do combinado ou venda sem e-mail
  * vão para a revisão do admin, sem liberar.
  *
@@ -80,7 +103,7 @@ export type CompraDeCortesia =
  *   `checkout.completed`, o valor é o `amount`, e não há como saber de quem é: vai para a revisão, com esse motivo.
  *   Foi assim que a venda real e a compra de teste de 23 dez 2026 chegaram.
  */
-export function compraDeCortesia(e: EventoAssinatura, canal: "producao" | "staging", oferta: OfertaCortesiaPaga | null, emailDoPedido: string | null = null): CompraDeCortesia | null {
+export function compraDeCortesia(e: EventoAssinatura, canal: "producao" | "staging", oferta: OfertaCortesiaPaga | null, emailDoPedido: string | null = null, addonDoPedido: string | null = null): CompraDeCortesia | null {
   if (oferta === null || e.evento !== EVENTO_AVULSO || e.checkout === null || !e.itens.includes(oferta.produto)) return null;
   const doSite = refValida(e.checkout.ref);
   if (doSite && emailDoPedido === null) return null;
@@ -92,6 +115,8 @@ export function compraDeCortesia(e: EventoAssinatura, canal: "producao" | "stagi
   const email = doSite ? emailDoPedido : e.email;
   if (valor < oferta.centavos) return { acao: "revisar", motivo: `cortesia paga: pago ${valor} centavos, abaixo de ${oferta.centavos}`, email, valor };
   if (email === null) return { acao: "revisar", motivo: link ? "cortesia paga: venda pelo link fixo, que não diz quem pagou; ache o comprador no painel da AbacatePay e libere à mão" : "cortesia paga: checkout sem e-mail", email: null, valor };
+  // O pedido foi aberto para outro add-on (a oferta mudou de produto no meio): não dá para saber o que a pessoa comprou.
+  if (doSite && addonDoPedido !== null && addonDoPedido !== oferta.addon) return { acao: "revisar", motivo: `cortesia paga: o pedido era de ${addonDoPedido} e o checkout é de ${oferta.addon}`, email, valor };
   return { acao: "liberar", email, valor };
 }
 
@@ -101,9 +126,9 @@ export function compraDeCortesia(e: EventoAssinatura, canal: "producao" | "stagi
  * O motivo daqui é para o log: a página pública mostra só `RECUSA_DA_CORTESIA_PAGA`, igual nos três casos, para a rota
  * sem login não dizer a um estranho se um e-mail tem conta, assinatura ou cortesia usada.
  */
-export const recusaDaCortesiaPagaNaPagina = (dias: number): string => `este e-mail não pode comprar esta oferta: ela vale uma vez por pessoa e não é para quem já assina o Claude Code Compartilhado. Se você já pagou os ${dias} dias, baixe o app e entre com ele`;
-export function cortesiaPagaRecusa(p: { jaAplicadas: number; esperando: number; addonPagoValendo: boolean }, dias: number): string | null {
-  if (p.addonPagoValendo) return "esta conta já assina o Claude Code Compartilhado; não precisa da cortesia";
+export const recusaDaCortesiaPagaNaPagina = (dias: number, nome = "Claude Code Compartilhado"): string => `este e-mail não pode comprar esta oferta: ela vale uma vez por pessoa e não é para quem já assina o ${nome}. Se você já pagou os ${dias} dias, baixe o app e entre com ele`;
+export function cortesiaPagaRecusa(p: { jaAplicadas: number; esperando: number; addonPagoValendo: boolean }, dias: number, nome = "Claude Code Compartilhado"): string | null {
+  if (p.addonPagoValendo) return `esta conta já assina o ${nome}; não precisa da cortesia`;
   if (p.jaAplicadas > 0) return `este e-mail já usou os ${dias} dias; a oferta vale uma vez por pessoa`;
   if (p.esperando > 0) return `este e-mail já pagou os ${dias} dias: baixe o app e entre com ele que a cortesia entra sozinha`;
   return null;
