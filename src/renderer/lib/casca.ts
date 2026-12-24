@@ -64,8 +64,9 @@ export function linhaDaPagina(pageId: string | null, temLinha: (id: string) => b
   if (COM_LINHA.has(pageId)) return `${pageId}-line`;
   if (pageId.startsWith("tut-")) return "tutoriais-line";
   if (pageId.startsWith("term-")) return "terminal-line";
-  // A página de um módulo com "Mostrar na lateral" realça a linha dele; sem ela, a de Módulos.
-  if (pageId.startsWith("modulo-")) return temLinha(`${pageId}-line`) ? `${pageId}-line` : "modulos-line";
+  // A página de um módulo com "Mostrar na lateral" realça a linha dele; sem ela, a de Módulos. A aba que a página
+  // abriu (`modulo-<id>@<tela>`, modulos-lateral-core.ts) realça a mesma linha da página de onde saiu.
+  if (pageId.startsWith("modulo-")) { const mae = pageId.replace(/@.*$/, ""); return temLinha(`${mae}-line`) ? `${mae}-line` : "modulos-line"; }
   return null;
 }
 

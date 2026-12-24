@@ -220,3 +220,37 @@ test("sem token: a frase antiga, sem religar", async () => {
   await assert.rejects(P.garantirPaginaNoAr("Vídeo", x.io), /chave de acesso/);
   assert.equal(x.chamadas.religar, 0);
 });
+
+test("ação aba: só um caminho da própria página, com título, e nunca a ponte das ações", () => {
+  const o = "http://127.0.0.1:8884";
+  const url = (caminho, titulo = "Temas") => `${o}/__meu-bot/acao?acao=aba&caminho=${encodeURIComponent(caminho)}&titulo=${encodeURIComponent(titulo)}`;
+  assert.deepEqual(P.lerAcao(url("/temas"), o), { acao: "aba", caminho: "/temas", titulo: "Temas" });
+  assert.deepEqual(P.lerAcao(url("/etapas/tema_v2.html", "  Temas\ndos vídeos  "), o), { acao: "aba", caminho: "/etapas/tema_v2.html", titulo: "Temas dos vídeos" });
+  assert.equal(P.lerAcao(url("/temas", "t".repeat(90)), o).titulo.length, 40, "o título da aba não passa de 40");
+  assert.deepEqual(P.lerAcao(url("/"), o), { acao: "aba", caminho: "/", titulo: "Temas" }, "a tela inicial também é um caminho da página");
+  for (const c of ["", "temas", "//outro.exemplo/temas", "/a//b", "/../etc", "/a/../b", "/temas?x=1", "/temas#a", "/__meu-bot/acao", "/__meu-bot", "http://outro.exemplo/", "/a b", `/${"a".repeat(201)}`]) {
+    assert.equal(P.lerAcao(url(c), o), null, c);
+    assert.equal(P.caminhoDeAba(c), false, c);
+  }
+  assert.equal(P.lerAcao(url("/temas", ""), o), null, "sem título não abre");
+  assert.equal(P.lerAcao(url("/temas").replace(o, "http://127.0.0.1:9"), o), null, "de outra origem não vale");
+  assert.match(P.MARCA_DE_ABAS, /^MeuBotAbas\/\d+$/);
+});
+
+test("ação aba: o main marca o user-agent da página, limita a uma por segundo e a tela abre na origem de quem pediu", () => {
+  const janelas = readFileSync(new URL("../../src/main/app/windows.ts", import.meta.url), "utf8");
+  assert.match(janelas, /params\["useragent"\] = `\$\{win\.webContents\.getUserAgent\(\)\} \$\{MARCA_DE_ABAS\}`/);
+  assert.match(janelas, /a\?\.acao === "aba"[\s\S]{0,400}Date\.now\(\) - \(ultimaAba\.get\(pag\) \?\? 0\) >= 1000/, "uma por segundo, por página de módulo");
+  assert.match(janelas, /abrir aba \$\{a\.caminho\} \$\{cabe \? "ok" : "ignorado \(uma por segundo\)"\}/, "o pedido descartado fica no log");
+  const pagina = readFileSync(new URL("../../src/renderer/modulos/modulos-page.ts", import.meta.url), "utf8");
+  const abrir = pagina.slice(pagina.indexOf("function abrirAba("), pagina.indexOf("deps.openPage(p.page);", pagina.indexOf("function abrirAba(")));
+  assert.match(abrir, /new URL\(a\.caminho, mae\.origem\); if \(u\.origin !== mae\.origem\) return "sem-pagina";/, "o caminho é resolvido na origem da página que pediu");
+  assert.match(abrir, />= ABAS_POR_MODULO\) return "limite";/, "há limite de abas por módulo");
+  const janela = readFileSync(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8");
+  assert.match(janela, /r === "limite"\) showTextToast\("Abas demais", `Feche uma das abas de \$\{a\.rotulo\} para abrir outra\.`\)/, "a aba que passa do limite vira aviso na janela");
+  assert.match(janela, /r === "sem-pagina"\) showTextToast\("A aba não abriu"/, "a aba sem a página do módulo aberta também avisa");
+  assert.match(abrir, /p\.origem !== mae\.origem \|\| p\.caminho !== a\.caminho/, "outro caminho com o mesmo id recarrega a aba");
+  assert.match(abrir, /telaDoModulo\(mae\.particao, src,/, "a aba usa a partição da página que pediu");
+  assert.match(abrir, /referenciaDe\(mae\.modulo, caixa\)/, "a aba nova tem o ID dela");
+  assert.match(abrir, /tituloDaAba\(a\.titulo, mae\.modulo\.pagina\?\.rotulo \?\? mae\.modulo\.rotulo\)/, "o nome da aba leva o rótulo da página de onde ela saiu");
+});
