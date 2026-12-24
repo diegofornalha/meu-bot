@@ -304,6 +304,21 @@ dias" do **Modo Teste** (`prod_yTNGedk5gjQfuskLwB3XFywY`): o checkout abre em "M
 | Deixar a cortesia acabar (ou encerrá-la: console › ficha da conta › "Cortesias" › Encerrar) e abrir o app | app | O cartão passa a dizer "Sua cortesia do Claude Code Compartilhado acabou. Assine para voltar à sua máquina, de onde parou.", com o mesmo botão; embaixo, o cartão da oferta de R$ 249. Assinando, o recado some. |
 | Pagar pelo link fixo antigo | <https://app.abacatepay.com/pay/bill_kz6ZuM2wqBmrYhT4Ak3Wwqsk> (Modo Teste); depois, Admin › Auditoria | Não libera: a auditoria mostra `pagamento.revisar`, "cortesia paga: venda pelo link fixo, que não diz quem pagou…". O aviso do link não traz o comprador; foi o que a compra de teste de 23 dez 2026 mostrou. |
 
+### A primeira semana do meu-bot-video (7 dias por R$ 97,00)
+
+A mesma cortesia paga, para o Vídeos (`ABACATEPAY_CORTESIA_PAGA_VIDEO`): <https://site-staging.agentesgrok.com/lp-meu-bot-video>
+leva a <https://site-staging.agentesgrok.com/cortesia/videos>. O produto é o "Cortesia 7 dias Vídeos" do **Modo
+Teste**. Com a variável vazia, a página de vendas mostra só os R$ 997 por mês e `/cortesia/videos` dá 404.
+
+| O que fazer | Onde | Resultado esperado |
+|---|---|---|
+| Abrir a página de vendas | `site-staging…/lp-meu-bot-video` | "R$ 97 por 7 dias" e, no mesmo cartão, "Depois, R$ 997 por mês, só se você assinar. Nada é cobrado sozinho." O botão "Começar por R$ 97" abre `/cortesia/videos`. No iPhone (360 px), uma coluna, e os vídeos tocam. |
+| Digitar o e-mail de uma conta que já existe e pagar | `/cortesia/videos`; depois o checkout de teste | O checkout cobra R$ 97,00 no cartão e R$ 96,03 no Pix. Pago, a ficha da conta mostra "Vídeos · cortesia até DD/MM" (hoje mais 7 dias), e o módulo Vídeos abre no app meu-bot-video. |
+| Digitar um e-mail que ainda não tem conta e pagar | a página; depois, Admin › Auditoria | `cortesia-paga.pendente` com o e-mail; os 7 dias entram no primeiro login. |
+| Tentar comprar de novo com o mesmo e-mail | a página | Não abre o pagamento: "Este e-mail não pode comprar esta oferta: … não é para quem já assina o meu-bot-video. …" |
+| Comprar os 3 dias do Compartilhado com o e-mail que já usou a do Vídeos | `/cortesia` | Abre o pagamento de R$ 3,00: o limite é por oferta. |
+| Véspera e fim | app | "Sua cortesia do Vídeos acaba em…" e "…acabou", com o botão "Assinar por R$ 997/mês". |
+
 ### O adicional "Modelo mais avançado" (R$ 97 por mês)
 
 O modelo do topo do Claude (hoje o Fable) é um adicional do Compartilhado. A regra sai do site só no ambiente em que

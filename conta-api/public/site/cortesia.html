@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Claude Code Compartilhado: {{DIAS}} por {{PRECO}} · meu-bot</title>
-  <meta name="description" content="{{DIAS}} de Claude Code Compartilhado por {{PRECO}}, pagamento único. Você informa o e-mail da sua conta Google e a liberação é automática quando o pagamento é confirmado.">
+  <title>{{NOME}}: {{DIAS}} por {{PRECO}} · meu-bot</title>
+  <meta name="description" content="{{DIAS}} de {{NOME}} por {{PRECO}}, pagamento único. Você informa o e-mail da sua conta Google e a liberação é automática quando o pagamento é confirmado.">
   <meta name="robots" content="noindex">
   <link rel="icon" href="/site/icone.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/site/site.css">
@@ -13,14 +13,14 @@
   <header class="topo">
     <a class="marca" href="/"><span class="logo" aria-hidden="true">mb</span><span>meu-bot</span></a>
     <nav class="links">
-      <a href="/meu-bot-compartilhado">Baixar o app</a>
+      <a href="{{APP}}">Baixar o app</a>
       <a href="/perguntas">Perguntas</a>
       <a id="link-console" href="/console">Console da conta</a>
     </nav>
   </header>
 
   <main class="legal" id="cortesia-comprar">
-    <p class="meta">Claude Code Compartilhado</p>
+    <p class="meta">{{NOME}}</p>
     <h1>{{DIAS}} por {{PRECO}}</h1>
     <p>Digite o e-mail da sua conta Google, o mesmo com que você entra no app. É nele que os {{DIAS}} são liberados, sozinhos, assim que o pagamento é confirmado.</p>
 
@@ -34,19 +34,19 @@
     <ul>
       <li>Pagamento único de {{PRECO}}<!--PIX--> ({{PRECO_PIX}} no Pix)<!--/PIX-->. Não vira assinatura e nada mais é cobrado.</li>
       <li>Já tem conta? Os {{DIAS}} entram nela na hora em que o pagamento é confirmado.</li>
-      <li>Ainda não tem? Pague primeiro, depois <a href="/meu-bot-compartilhado">baixe o app</a> e entre com o Google usando esse e-mail: os {{DIAS}} começam a contar nesse primeiro login.</li>
-      <li>Vale uma vez por pessoa.</li>
+      <li>Ainda não tem? Pague primeiro, depois <a href="{{APP}}">baixe o app</a> e entre com o Google usando esse e-mail: os {{DIAS}} começam a contar nesse primeiro login.</li>
+      <li>Vale uma vez por pessoa.</li>{{MAIS}}
     </ul>
     <p class="meta">Digitou o e-mail errado ou pagou e não liberou? Fale com a gente pelo <a href="/console">console da conta</a>, em Suporte.</p>
   </main>
 
   <main class="legal" id="cortesia-paga" hidden>
-    <p class="meta">Claude Code Compartilhado</p>
+    <p class="meta">{{NOME}}</p>
     <h1>Pagamento recebido</h1>
     <p>Os {{DIAS}} são liberados no e-mail que você informou assim que o pagamento é confirmado, o que costuma levar alguns segundos.</p>
-    <p class="acao"><a class="btn btn-primary" href="/meu-bot-compartilhado">Baixar o app</a></p>
+    <p class="acao"><a class="btn btn-primary" href="{{APP}}">Baixar o app</a></p>
     <ul>
-      <li>Já usa o app? Feche e abra de novo: a máquina compartilhada já aparece.</li>
+      <li>Já usa o app? Feche e abra de novo: {{JA_USA}}.</li>
       <li>Vai instalar agora? Entre com o Google usando o mesmo e-mail do pagamento.</li>
     </ul>
     <p class="meta">Não liberou em alguns minutos? Fale com a gente pelo <a href="/console">console da conta</a>, em Suporte.</p>

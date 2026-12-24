@@ -1,4 +1,4 @@
-// A página /cortesia: manda o e-mail a POST /cortesia/checkout e leva a pessoa ao checkout que o site criou para ela.
+// As páginas /cortesia (Compartilhado) e /cortesia/videos (meu-bot-video): manda o e-mail a POST /cortesia/checkout e leva a pessoa ao checkout que o site criou para ela.
 // ?pago=1 (a volta do pagamento, quando a oferta não tem página de obrigado própria) mostra o "Pagamento recebido".
 // ?email=… preenche o campo (a página de vendas pode mandar o e-mail que a pessoa já digitou lá).
 (() => {
@@ -10,6 +10,7 @@
   const f = $("cortesia-form"), campo = $("cortesia-email"), aviso = $("cortesia-aviso");
   if (!f || !campo || !aviso) return;
   const botao = f.querySelector("button");
+  const oferta = location.pathname === "/cortesia/videos" ? { oferta: "videos" } : {};
   const padrao = aviso.textContent;
   const email = q.get("email");
   if (email && email.length <= 254 && campo.value === "") campo.value = email.trim();
@@ -19,7 +20,7 @@
     e.preventDefault();
     if (campo.value.trim() === "" || !botao || botao.disabled) return;
     botao.disabled = true; dizer("", "Abrindo o pagamento…");
-    fetch("/cortesia/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: campo.value }) })
+    fetch("/cortesia/checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: campo.value, ...oferta }) })
       .then((r) => r.json().catch(() => null).then((j) => ({ ok: r.ok, j })))
       .then(({ ok, j }) => {
         if (ok && j && typeof j.url === "string" && /^https:\/\/([a-z0-9-]+\.)*abacatepay\.com\//.test(j.url)) { location.href = j.url; return; }

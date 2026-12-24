@@ -3,15 +3,23 @@
  * O preço é o do item "videos" do Marketplace do ambiente: a página nunca anuncia um valor diferente do cobrado. Sem o
  * item à venda, o endereço cai na 404 do site. O download do app continua em /meu-bot-video (apps-pagina.ts).
  */
+import { precoCheioDaOferta } from "./cortesia-paga-pagina.js";
+import type { OfertaCortesiaPaga } from "./cortesia-paga-core.js";
 import { reais } from "./marketplace-pagina.js";
 
 export const CAMINHO_VIDEO = "/lp-meu-bot-video";
 export const SLUG_VIDEO = "videos";
 
-export function paginaDoVideo(modelo: string, centavos: number): string {
+/**
+ * `semana` é a cortesia paga do Vídeos (a primeira semana, vendida em /cortesia/videos). Com ela, saem os trechos
+ * <!--MENSAL-->; sem ela (desligada no ambiente), saem os <!--SEMANA--> e a página vende só a assinatura.
+ */
+export function paginaDoVideo(modelo: string, centavos: number, semana: OfertaCortesiaPaga | null = null): string {
   // A função no replace evita que o "$" do preço seja lido como padrão de substituição.
   const troca: Record<string, string> = { PRECO: reais(centavos), PRECO_NUM: String(centavos / 100), POR_8: reais(Math.round(centavos / 8)) };
-  return modelo.replace(/<!-- MODELO[\s\S]*?-->\n/, "").replace(/\{\{(\w+)\}\}/g, (tudo, k: string) => troca[k] ?? tudo);
+  if (semana !== null) Object.assign(troca, { SEMANA: reais(precoCheioDaOferta(semana)), SEMANA_PIX: reais(semana.centavos), DIAS: `${semana.dias} dia${semana.dias === 1 ? "" : "s"}` });
+  const fora = semana === null ? /<!--SEMANA-->[\s\S]*?<!--\/SEMANA-->/g : /<!--MENSAL-->[\s\S]*?<!--\/MENSAL-->/g;
+  return modelo.replace(fora, "").replace(/<!--\/?(?:SEMANA|MENSAL)-->/g, "").replace(/<!-- MODELO[\s\S]*?-->\n/, "").replace(/\{\{(\w+)\}\}/g, (tudo, k: string) => troca[k] ?? tudo);
 }
 
 /**

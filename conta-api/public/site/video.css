@@ -99,6 +99,8 @@ figcaption p{margin-top:5px;color:var(--mute);font-size:13px}
 .calc b{font-size:23px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .calc small{display:block;margin-top:6px;font-size:13px;line-height:1.5;color:#9aa89f}
 .fit{margin-top:14px;text-align:center;font-size:13.5px;color:var(--soft)}
+.depois{font-size:16px;color:var(--soft)}
+.antes{margin:0 0 18px}
 .under{text-align:center;margin-top:18px;font-size:13.5px;color:#7fbf9f}
 .safe{display:flex;justify-content:center;align-items:center;gap:9px;margin-top:20px;font-size:13px;color:var(--mute)}
 .safe svg{color:var(--mint)}
@@ -203,3 +205,4 @@ section{padding:60px 0}
 .a1{left:0}.a2{left:20.6%}.a3{left:57.6%}
 .rodape{padding:0 0 40px;font-size:14px;color:var(--mute);text-align:center}
 .rodape a{display:inline-block;padding:10px 4px}
+#qv{white-space:nowrap}

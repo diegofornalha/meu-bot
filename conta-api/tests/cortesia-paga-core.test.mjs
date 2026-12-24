@@ -108,7 +108,9 @@ test("a página de verdade: sem marca sobrando, fora dos buscadores e só servid
   for (const c of ["/site/cortesia.html", "/site/cortesia", "/site/cortesia/"]) assert.equal(paginaDaCortesiaDesligada(c, false), true, c);
   assert.equal(paginaDaCortesiaDesligada("/site/cortesia.js", false), false, "o script da página é servido");
   // Nenhuma outra página do site, o llms.txt ou o robots.txt leva a /cortesia: quem a linka é a página de vendas.
-  for (const f of readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.(html|txt)$/.test(f) && f !== "cortesia.html")) assert.doesNotMatch(readFileSync(new URL(f, dir), "utf8"), /["(]\/cortesia\b/, `${f} não pode linkar a página da cortesia`);
+  // A de vendas do Vídeos mora neste site: ela, e só ela, leva a /cortesia/videos (e nunca a /cortesia).
+  const texto = (f) => { const t = readFileSync(new URL(f, dir), "utf8"); return f === "lp-meu-bot-video.html" ? t.replaceAll('"/cortesia/videos"', '""') : t; };
+  for (const f of readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.(html|txt)$/.test(f) && f !== "cortesia.html")) assert.doesNotMatch(texto(f), /["(]\/cortesia\b/, `${f} não pode linkar a página da cortesia`);
 });
 
 test("cortesiaPagaEntra: uma por conta, e não para quem já paga o add-on", () => {

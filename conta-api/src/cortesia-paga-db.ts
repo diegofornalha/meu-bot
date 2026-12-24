@@ -3,10 +3,10 @@
 // primeiro login. As regras estão em cortesia-paga-core.ts.
 import type { ContaLinha } from "./tipos.js";
 import type { OfertaAddon } from "./pagamento-core.js";
-import { AVISO_POR, momentoDoAviso, recadoDoAviso } from "./cortesia-paga-aviso-core.js";
+import { AVISO_POR, enderecoDeAssinar, momentoDoAviso, recadoDoAviso } from "./cortesia-paga-aviso-core.js";
 import { auditar, contaPorEmail, gravarCortesia } from "./db.js";
 import { uuid } from "./sessao-core.js";
-import { CORTESIA_PAGA_ESPERA_DIAS, CORTESIA_PAGA_POR, cortesiaPagaEntra, cortesiaPagaRecusa, emailMascarado, fimDaCortesiaPaga, motivoDaCortesiaPaga, type CompraDeCortesia, type OfertaCortesiaPaga } from "./cortesia-paga-core.js";
+import { CORTESIA_PAGA_ESPERA_DIAS, CORTESIA_PAGA_POR, cortesiaPagaEntra, cortesiaPagaRecusa, emailMascarado, fimDaCortesiaPaga, motivoDaCortesiaPaga, nomeDoAddonDaOferta, type CompraDeCortesia, type OfertaCortesiaPaga } from "./cortesia-paga-core.js";
 
 const esperaDesde = (agora: string): string => new Date(Date.parse(agora) - CORTESIA_PAGA_ESPERA_DIAS * 24 * 60 * 60 * 1000).toISOString();
 
@@ -22,9 +22,9 @@ export async function ligarCheckoutDoPedido(db: D1Database, ref: string, checkou
 export async function desfazerPedidoDeCortesia(db: D1Database, ref: string): Promise<void> {
   await db.prepare("DELETE FROM cortesia_paga_pedidos WHERE ref = ?1 AND checkout_id IS NULL").bind(ref).run();
 }
-/** O e-mail do pedido com este externalId; null = não é um pedido de /cortesia. */
-export async function emailDoPedidoDeCortesia(db: D1Database, ref: string): Promise<string | null> {
-  return (await db.prepare("SELECT email FROM cortesia_paga_pedidos WHERE ref = ?1").bind(ref).first<{ email: string }>())?.email ?? null;
+/** O pedido com este externalId (o e-mail digitado e o add-on da oferta); null = não é um pedido de /cortesia. */
+export async function pedidoDeCortesia(db: D1Database, ref: string): Promise<{ email: string; produto: string } | null> {
+  return await db.prepare("SELECT email, produto FROM cortesia_paga_pedidos WHERE ref = ?1").bind(ref).first<{ email: string; produto: string }>();
 }
 /**
  * Antes de criar o checkout: por que este e-mail não pode comprar a oferta (`cortesiaPagaRecusa`); null = pode. Olha
@@ -37,7 +37,7 @@ export async function recusaDaCortesiaPaga(db: D1Database, email: string, oferta
     db.prepare("SELECT COUNT(*) AS n FROM cortesias_pagas WHERE email = ?1 AND produto = ?2 AND estado = 'pendente' AND paga_em > ?3").bind(email, oferta.addon, esperaDesde(agora)).first<{ n: number }>(),
     conta === null ? null : db.prepare("SELECT 1 AS x FROM addons_pagos WHERE conta_id = ?1 AND produto = ?2 AND expires_at > ?3").bind(conta.id, oferta.addon, agora).first(),
   ]);
-  return cortesiaPagaRecusa({ jaAplicadas: usadas?.n ?? 0, esperando: esperando?.n ?? 0, addonPagoValendo: pago !== null }, oferta.dias);
+  return cortesiaPagaRecusa({ jaAplicadas: usadas?.n ?? 0, esperando: esperando?.n ?? 0, addonPagoValendo: pago !== null }, oferta.dias, nomeDoAddonDaOferta(oferta.addon));
 }
 
 interface CompraLinha { id: string; email: string; produto: string; dias: number; valor_centavos: number; checkout_id: string | null }
@@ -135,13 +135,14 @@ export async function avisarFimDaCortesiaPaga(db: D1Database, conta: ContaLinha,
   ).bind(conta.id).all<{ id: string; produto: string; avisada_vespera: string | null; avisada_fim: string | null; fim_da_compra: string; encerrada_em: string | null; fim_vigente: string | null }>()).results;
   let criados = 0;
   const vistos = new Set<string>();
-  // Tira do app os avisos desta conta que ainda estavam lá: aviso novo substitui o anterior, e quem assinou não vê mais nenhum.
-  const cancelar = async (): Promise<void> => { await db.prepare("UPDATE recados SET cancelado_em = ?3 WHERE criado_por = ?1 AND alvo_tipo = 'conta' AND alvo = ?2 AND cancelado_em IS NULL AND expira_em > ?3").bind(AVISO_POR, conta.id, p.agora).run(); };
+  // Tira do app os avisos deste add-on que ainda estavam lá: aviso novo substitui o anterior, e quem assinou não vê mais
+  // nenhum. O aviso de outro add-on fica: quem o identifica é o botão, que leva à página do item no Marketplace.
+  const cancelar = async (addon: string): Promise<void> => { await db.prepare("UPDATE recados SET cancelado_em = ?3 WHERE criado_por = ?1 AND alvo_tipo = 'conta' AND alvo = ?2 AND botao_url = ?4 AND cancelado_em IS NULL AND expira_em > ?3").bind(AVISO_POR, conta.id, p.agora, enderecoDeAssinar(addon, p.consoleOrigin) ?? "").run(); };
   for (const c of compras) {
     if (vistos.has(c.produto)) continue;
     vistos.add(c.produto);
     const pago = await db.prepare("SELECT 1 AS x FROM addons_pagos WHERE conta_id = ?1 AND produto = ?2 AND expires_at > ?3").bind(conta.id, c.produto, p.agora).first();
-    if (pago !== null) { await cancelar(); continue; }
+    if (pago !== null) { await cancelar(c.produto); continue; }
     if (conta.recados_ofertas === 0) continue;
     // Até quando a pessoa tem o add-on por cortesia: o fim mais tarde entre as cortesias dela que ninguém encerrou (o
     // admin pode ter dado mais dias) e a hora em que a da compra parou de valer (encerrada antes do prazo: a hora do
@@ -151,7 +152,7 @@ export async function avisarFimDaCortesiaPaga(db: D1Database, conta: ContaLinha,
     const agoraMs = Date.parse(p.agora);
     const momento = momentoDoAviso({ fim, agoraMs, avisadaVespera: c.avisada_vespera, avisadaFim: c.avisada_fim });
     // A cortesia foi esticada depois do aviso da véspera: o "acaba em…" do prazo antigo sai do app.
-    if (momento === null && agoraMs < Date.parse(fim) && c.avisada_vespera !== null && c.avisada_vespera !== fim) await cancelar();
+    if (momento === null && agoraMs < Date.parse(fim) && c.avisada_vespera !== null && c.avisada_vespera !== fim) await cancelar(c.produto);
     const oferta = p.addons.find((a) => a.nome === c.produto);
     if (momento === null || oferta === undefined) continue;
     const recado = recadoDoAviso(momento, { addon: c.produto, fim, centavos: oferta.centavos, consoleOrigin: p.consoleOrigin });
@@ -163,7 +164,7 @@ export async function avisarFimDaCortesiaPaga(db: D1Database, conta: ContaLinha,
     const falta = `EXISTS (SELECT 1 FROM cortesias_pagas WHERE id = ?1 AND (${coluna} IS NULL OR ${coluna} <> ?2))`;
     const id = uuid();
     const feito = await db.batch([
-      db.prepare(`UPDATE recados SET cancelado_em = ?5 WHERE criado_por = ?3 AND alvo_tipo = 'conta' AND alvo = ?4 AND cancelado_em IS NULL AND expira_em > ?5 AND ${falta}`).bind(c.id, fim, AVISO_POR, conta.id, p.agora),
+      db.prepare(`UPDATE recados SET cancelado_em = ?5 WHERE criado_por = ?3 AND alvo_tipo = 'conta' AND alvo = ?4 AND botao_url = ?6 AND cancelado_em IS NULL AND expira_em > ?5 AND ${falta}`).bind(c.id, fim, AVISO_POR, conta.id, p.agora, recado.botaoUrl),
       db.prepare(`INSERT INTO recados (id, texto, botao_rotulo, botao_url, alvo_tipo, alvo, criado_por, criado_em, expira_em) SELECT ?3, ?4, ?5, ?6, 'conta', ?7, ?8, ?9, ?10 WHERE ${falta}`).bind(c.id, fim, id, recado.texto, recado.botaoRotulo, recado.botaoUrl, conta.id, AVISO_POR, p.agora, recado.expiraEm),
       db.prepare("INSERT INTO recados_entrega (recado_id, conta_id, criado_em) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM recados WHERE id = ?1)").bind(id, conta.id, p.agora),
       db.prepare(`UPDATE cortesias_pagas SET ${coluna} = ?2 WHERE id = ?1 AND (${coluna} IS NULL OR ${coluna} <> ?2)`).bind(c.id, fim),

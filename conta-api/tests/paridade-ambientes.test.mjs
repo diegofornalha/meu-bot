@@ -28,7 +28,7 @@ const CAMPOS_IGUAIS_DO_ADDON = ["centavos", "rotulo"];
  * Ofertas de um item só, em JSON (vazio = desligada): a oferta é a mesma nos dois ambientes, e só `produto` (id da
  * AbacatePay, próprio da loja e do Modo Teste) difere. Ligada num ambiente só reprova, como qualquer outra chave.
  */
-const OFERTAS = { ABACATEPAY_CORTESIA_PAGA: "cortesia paga" };
+const OFERTAS = { ABACATEPAY_CORTESIA_PAGA: "cortesia paga", ABACATEPAY_CORTESIA_PAGA_VIDEO: "cortesia paga do Vídeos" };
 
 /**
  * Diferenças aceitas por um tempo, com validade: até `ate` (AAAA-MM-DD, inclusive) o teste aceita; depois FALHA e a
