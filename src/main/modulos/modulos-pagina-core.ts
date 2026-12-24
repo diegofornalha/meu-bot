@@ -134,7 +134,7 @@ export type AcaoPagina = { acao: "chat"; texto: string } | { acao: "planilha"; l
 /** Vai no fim do user-agent do <webview> de toda página de módulo: diz à página que o app abre abas (ação `aba`). */
 export const MARCA_DE_ABAS = "MeuBotAbas/1";
 /** Um caminho da própria página, para a ação `aba`: uma barra no começo, só letras, números e `-_./`, sem `..`, sem `//` e nunca a ponte das ações. */
-export const caminhoDeAba = (c: string): boolean => /^\/[A-Za-z0-9_\-./]{1,200}$/.test(c) && !c.includes("..") && !c.includes("//") && !c.startsWith("/__meu-bot");
+export const caminhoDeAba = (c: string): boolean => /^\/[A-Za-z0-9_\-./]{0,200}$/.test(c) && !c.includes("..") && !c.includes("//") && !c.startsWith("/__meu-bot");
 export const CAMINHO_ACAO = "/__meu-bot/acao";
 export const TEXTO_DO_CHAT_MAX = 4000;
 export function lerAcao(url: string, origem: string): AcaoPagina | null {

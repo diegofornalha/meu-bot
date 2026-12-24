@@ -227,6 +227,7 @@ test("ação aba: só um caminho da própria página, com título, e nunca a pon
   assert.deepEqual(P.lerAcao(url("/temas"), o), { acao: "aba", caminho: "/temas", titulo: "Temas" });
   assert.deepEqual(P.lerAcao(url("/etapas/tema_v2.html", "  Temas\ndos vídeos  "), o), { acao: "aba", caminho: "/etapas/tema_v2.html", titulo: "Temas dos vídeos" });
   assert.equal(P.lerAcao(url("/temas", "t".repeat(90)), o).titulo.length, 40, "o título da aba não passa de 40");
+  assert.deepEqual(P.lerAcao(url("/"), o), { acao: "aba", caminho: "/", titulo: "Temas" }, "a tela inicial também é um caminho da página");
   for (const c of ["", "temas", "//outro.exemplo/temas", "/a//b", "/../etc", "/a/../b", "/temas?x=1", "/temas#a", "/__meu-bot/acao", "/__meu-bot", "http://outro.exemplo/", "/a b", `/${"a".repeat(201)}`]) {
     assert.equal(P.lerAcao(url(c), o), null, c);
     assert.equal(P.caminhoDeAba(c), false, c);
@@ -246,4 +247,5 @@ test("ação aba: o main marca o user-agent da página, limita a uma por segundo
   assert.match(abrir, />= ABAS_POR_MODULO\) return;/, "há limite de abas por módulo");
   assert.match(abrir, /telaDoModulo\(mae\.particao, src,/, "a aba usa a partição da página que pediu");
   assert.match(abrir, /referenciaDe\(mae\.modulo, caixa\)/, "a aba nova tem o ID dela");
+  assert.match(abrir, /tituloDaAba\(a\.titulo, mae\.modulo\.pagina\?\.rotulo \?\? mae\.modulo\.rotulo\)/, "o nome da aba leva o rótulo da página de onde ela saiu");
 });

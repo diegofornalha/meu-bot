@@ -278,7 +278,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       const painel = el("section", "acervo-panel modulo-pagina-panel"); painel.hidden = true;
       const aviso = el("div", "modulo-pagina-aviso"); const caixa = el("div", "modulo-pagina-tela");
       painel.append(aviso, caixa); deps.panelsEl.append(painel);
-      p = { page: deps.definePage(pid, tituloDaAba(a.titulo, mae.modulo.rotulo), painel, () => { /* o <webview> se desenha sozinho */ }), caixa, aviso, origem: null };
+      p = { page: deps.definePage(pid, tituloDaAba(a.titulo, mae.modulo.pagina?.rotulo ?? mae.modulo.rotulo), painel, () => { /* o <webview> se desenha sozinho */ }), caixa, aviso, origem: null };
       p.page.referencia = referenciaDe(mae.modulo, caixa);
       abas.set(pid, p);
     }

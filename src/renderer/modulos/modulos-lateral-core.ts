@@ -28,8 +28,8 @@ export const ABAS_POR_MODULO = 6;
  * nunca tem `@` (lib/casca.ts usa isso para realçar a linha do módulo).
  */
 export const idDaAba = (id: string, caminho: string): string => `modulo-${id}@${caminho.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "inicio"}`;
-/** O nome da aba: o que a página pediu, e de qual módulo ela é (a página não escolhe o nome inteiro). */
-export const tituloDaAba = (titulo: string, rotuloDoModulo: string): string => `${titulo} · ${rotuloDoModulo}`;
+/** O nome da aba: o que a página pediu, e de qual página de módulo ela saiu (a página não escolhe o nome inteiro). */
+export const tituloDaAba = (titulo: string, rotuloDaPagina: string): string => `${titulo} · ${rotuloDaPagina}`;
 
 const limpo = (x: unknown): ModuloNaLateral | null => {
   if (typeof x !== "object" || x === null) return null;
