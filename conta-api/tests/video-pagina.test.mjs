@@ -18,7 +18,7 @@ test("página do meu-bot-video: o preço e a conta por vídeo saem do valor do M
 
 test("página do meu-bot-video: sem estilo nem script embutido (a CSP barra), o modelo cru fora do ar e os arquivos no lugar", () => {
   const html = ler("lp-meu-bot-video.html"), js = ler("video.js");
-  assert.ok(!/\sstyle=|<style|<script>|\son\w+=/.test(html) && !/style="/.test(js));
+  assert.ok(!/\sstyle=|<style|\son\w+=/i.test(html) && (html.match(/<script\b/gi) ?? []).length === (html.match(/<script src="\//g) ?? []).length && !/style="/.test(js));
   assert.ok(paginaForaDoAr("/site/lp-meu-bot-video.html") && paginaForaDoAr("/site/lp-meu-bot-video"));
   const nomes = [...js.matchAll(/\{ a: "(\w+)"/g)].map((m) => m[1]);
   assert.equal(nomes.length, 10);
