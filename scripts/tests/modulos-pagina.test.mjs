@@ -245,6 +245,7 @@ test("ação aba: o main marca o user-agent da página, limita a uma por segundo
   const abrir = pagina.slice(pagina.indexOf("function abrirAba("), pagina.indexOf("deps.openPage(p.page);", pagina.indexOf("function abrirAba(")));
   assert.match(abrir, /new URL\(a\.caminho, mae\.origem\); if \(u\.origin !== mae\.origem\) return;/, "o caminho é resolvido na origem da página que pediu");
   assert.match(abrir, />= ABAS_POR_MODULO\) return;/, "há limite de abas por módulo");
+  assert.match(abrir, /p\.origem !== mae\.origem \|\| p\.caminho !== a\.caminho/, "outro caminho com o mesmo id recarrega a aba");
   assert.match(abrir, /telaDoModulo\(mae\.particao, src,/, "a aba usa a partição da página que pediu");
   assert.match(abrir, /referenciaDe\(mae\.modulo, caixa\)/, "a aba nova tem o ID dela");
   assert.match(abrir, /tituloDaAba\(a\.titulo, mae\.modulo\.pagina\?\.rotulo \?\? mae\.modulo\.rotulo\)/, "o nome da aba leva o rótulo da página de onde ela saiu");

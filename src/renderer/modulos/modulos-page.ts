@@ -203,7 +203,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   /** `origem` e `particao`: de onde o <webview> desta página carrega (o forward aberto pelo main); null até abrir. */
   const paginas = new Map<string, { page: PageTab; caixa: HTMLElement; aviso: HTMLElement; modulo: ModuloVista; origem: string | null; particao: string | null }>();
   /** As abas que a página de um módulo abriu (ação `aba`), pelo id da página (`modulo-<id>@<tela>`). */
-  const abas = new Map<string, { page: PageTab; caixa: HTMLElement; aviso: HTMLElement; origem: string | null }>();
+  const abas = new Map<string, { page: PageTab; caixa: HTMLElement; aviso: HTMLElement; origem: string | null; caminho: string }>();
   /** O módulo como está agora na lista (versão e commit mudam ao atualizar) e o produto dele; sem a lista, o de quando a página abriu. */
   const moduloAgora = (m: ModuloVista): { atual: ModuloVista; fonte: ModulosLista["fonte"] | null } => {
     const dono = listas?.find((l) => l.modulos.some((x) => x.id === m.id));
@@ -278,12 +278,13 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       const painel = el("section", "acervo-panel modulo-pagina-panel"); painel.hidden = true;
       const aviso = el("div", "modulo-pagina-aviso"); const caixa = el("div", "modulo-pagina-tela");
       painel.append(aviso, caixa); deps.panelsEl.append(painel);
-      p = { page: deps.definePage(pid, tituloDaAba(a.titulo, mae.modulo.pagina?.rotulo ?? mae.modulo.rotulo), painel, () => { /* o <webview> se desenha sozinho */ }), caixa, aviso, origem: null };
+      p = { page: deps.definePage(pid, tituloDaAba(a.titulo, mae.modulo.pagina?.rotulo ?? mae.modulo.rotulo), painel, () => { /* o <webview> se desenha sozinho */ }), caixa, aviso, origem: null, caminho: a.caminho };
       p.page.referencia = referenciaDe(mae.modulo, caixa);
       abas.set(pid, p);
     }
-    // Aba fechada antes, ou a página do módulo reabriu por outro túnel (a origem mudou): a tela é carregada de novo.
-    if (!aberta || p.origem !== mae.origem) { p.origem = mae.origem; p.aviso.replaceChildren(); p.caixa.replaceChildren(telaDoModulo(mae.particao, src, mae.modulo.rotulo, p.aviso)); }
+    // Aba fechada antes, a página do módulo reabriu por outro túnel (a origem mudou) ou dois caminhos deram o mesmo id
+    // (`/a-b` e `/a/b`): a tela é carregada de novo, para a aba mostrar sempre o que foi pedido.
+    if (!aberta || p.origem !== mae.origem || p.caminho !== a.caminho) { p.origem = mae.origem; p.caminho = a.caminho; p.aviso.replaceChildren(); p.caixa.replaceChildren(telaDoModulo(mae.particao, src, mae.modulo.rotulo, p.aviso)); }
     deps.openPage(p.page);
   }
 
