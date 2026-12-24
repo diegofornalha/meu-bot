@@ -84,7 +84,10 @@ test("página do módulo: o window.open dela chega ao main (allowpopups), que ne
   assert.match(fonte("renderer/modulos/modulos-page.ts"), /v\.setAttribute\("allowpopups", ""\);/);
   assert.match(fonte("main/app/windows.ts"), /lerAcao\(url, reg\.origem\)[\s\S]{0,2400}return \{ action: "deny" \};/);
   // o áudio vai para a janela do app (a caixa do modulos-audio.ts), nunca de volta para a página
-  assert.match(fonte("main/app/windows.ts"), /a\?\.acao === "audio"[\s\S]{0,700}audioParaTocar\(a\.caminho, os\.homedir\(\)\)[\s\S]{0,300}win\.webContents\.send\("modulos:acao"/);
+  assert.match(fonte("main/app/windows.ts"), /a\?\.acao === "audio"[\s\S]{0,800}void audioParaTocar\(a\.caminho, os\.homedir\(\)\)\.then\([\s\S]{0,300}win\.webContents\.send\("modulos:acao"/);
+  // a pasta que não abre vira aviso na janela do app (texto do app), e a janela mostra
+  assert.match(fonte("main/app/windows.ts"), /p\.fazer === "avisar"[^\n]*win\.webContents\.send\("modulos:acao", \{ id: reg\.id, rotulo: reg\.rotulo, acao: "aviso", \.\.\.AVISO_PASTA \}\)/);
+  assert.match(fonte("renderer/renderer.ts"), /a\.acao === "aviso"\) showTextToast\(a\.titulo, a\.texto\)/);
   assert.match(fonte("renderer/renderer.ts"), /a\.acao === "audio"\) abrirAudioDoModulo\(a,[^\n]*modulosPage\?\.responderPagina\(a\.id, a\.ref\)/);
   assert.match(fonte("renderer/index.html"), /media-src 'self' blob:;/);
 });

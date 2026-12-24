@@ -21,7 +21,7 @@ import { PARTICAO_COMPUTADOR, particaoComputador, urlTelaPermitida } from "../ma
 import { PARTICAO_INSPECTOR, mesmaOrigem, urlInspectorPermitida } from "../inspector/inspector-core";
 import { PREFIXO_PARTICAO_DE_EXTENSAO, navegacaoDeExtensaoPermitida } from "../extensao/extensao-core";
 import { webviewDaExtensao } from "../extensao/registro";
-import { PARTICAO_MODULO, audioParaTocar, lerAcao, pastaParaAbrir, urlNaOrigem } from "../modulos/modulos-pagina-core";
+import { AVISO_PASTA, PARTICAO_MODULO, audioParaTocar, lerAcao, pedidoDePasta, urlNaOrigem } from "../modulos/modulos-pagina-core";
 import { paginaRegistrada, particoesDaMaquina } from "../modulos/modulos";
 
 export type OpenOrigin = "startup" | "picker" | "notify" | "quick" | "menu" | "shortcut";
@@ -220,18 +220,24 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
         const reg = paginaRegistrada(pag);
         const a = reg === null ? null : lerAcao(url, reg.origem);
         if (a?.acao === "pasta") {
-          // Uma por segundo: a página não consegue encher a tela de janelas do Finder.
-          const pasta = Date.now() - ultimaPasta < 1000 ? null : pastaParaAbrir(a.caminho, os.homedir());
-          if (pasta !== null) { ultimaPasta = Date.now(); void shell.openPath(pasta); }
-          log(`[modulos] ${reg?.rotulo ?? "página"}: abrir pasta ${pasta === null ? "recusado" : "ok"}`);
+          // Uma por segundo. Pasta que não abre (não existe aqui, oculta, fora da pasta pessoal) vira um aviso na janela
+          // do app: sem ele a pessoa clicava e nada acontecia. A página do módulo não fica sabendo de nada.
+          const p = pedidoDePasta(a.caminho, os.homedir(), Date.now() - ultimaPasta);
+          if (p.fazer !== "ignorar") ultimaPasta = Date.now();
+          if (p.fazer === "abrir") void shell.openPath(p.pasta);
+          else if (p.fazer === "avisar" && reg !== null && !win.isDestroyed()) win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, acao: "aviso", ...AVISO_PASTA });
+          log(`[modulos] ${reg?.rotulo ?? "página"}: abrir pasta ${p.fazer === "abrir" ? "ok" : p.fazer === "avisar" ? "recusado" : "ignorado (um por segundo)"}`);
         } else if (a?.acao === "audio") {
           // Um por segundo, e só o mp3 que `audioParaTocar` aceita. A janela do app mostra a caixa (com ou sem o som: a
           // pessoa fica sabendo quando o arquivo não está neste computador); a página do módulo não recebe nada.
           if (reg !== null && Date.now() - ultimoAudio >= 1000 && !win.isDestroyed()) {
             ultimoAudio = Date.now();
-            const som = audioParaTocar(a.caminho, os.homedir());
-            win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, acao: "audio", titulo: a.titulo, texto: a.texto, ref: a.ref, nome: som?.nome ?? "", dados: som?.dados ?? null });
-            log(`[modulos] ${reg.rotulo}: tocar áudio ${som === null ? "recusado" : `ok (${som.dados.length} bytes)`}`);
+            // a leitura é assíncrona (não prende as janelas); a resposta a esta janela negada não espera por ela
+            void audioParaTocar(a.caminho, os.homedir()).then((som) => {
+              if (win.isDestroyed()) return;
+              win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, acao: "audio", titulo: a.titulo, texto: a.texto, ref: a.ref, nome: som?.nome ?? "", dados: som?.dados ?? null });
+              log(`[modulos] ${reg.rotulo}: tocar áudio ${som === null ? "recusado" : `ok (${som.dados.length} bytes)`}`);
+            });
           }
         } else if (a !== null && reg !== null) { if (!win.isDestroyed()) win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, ...a }); }
         else if (/^https:\/\//.test(url)) void shell.openExternal(url);

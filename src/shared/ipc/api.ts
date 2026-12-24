@@ -79,7 +79,7 @@ export interface MainEvents {
   /** Módulos de produto (meu-bot-diego): uma linha do instalador do módulo `id`. */
   "modulos:progress": { id: string; line: string };
   /** A página de um módulo pediu uma ação ao app (lista fechada: modulos-pagina-core.ts › lerAcao). */
-  "modulos:acao": { id: string; rotulo: string } & ({ acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string } | { acao: "audio"; titulo: string; texto: string; ref: string; nome: string; dados: Uint8Array | null });
+  "modulos:acao": { id: string; rotulo: string } & ({ acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string } | { acao: "audio"; titulo: string; texto: string; ref: string; nome: string; dados: Uint8Array | null } | { acao: "aviso"; titulo: string; texto: string });
   /** meu-bot-admin, backup e mudança de máquina: bytes recebidos ou uma linha da restauração. */
   "admin:backup-progress": { bytes?: number; line?: string };
   /** Uma linha do job de criar/preparar usuário (onboarding), para o log ao vivo da aba Usuários. */

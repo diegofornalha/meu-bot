@@ -2691,6 +2691,8 @@ void (async () => {
       // Áudio: a caixa toca o mp3 aqui no app; o "Aprovado" dela leva o pedido ao chat, como a ação de cima.
       // A página fica sabendo do clique (só dele) para mostrar na hora que o pedido foi ao chat.
       else if (a.acao === "audio") abrirAudioDoModulo(a, (texto) => { void preencherChat(texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`); modulosPage?.responderPagina(a.id, a.ref); });
+      // Aviso: o pedido da página não deu em nada (a pasta não abriu); o texto é do app, não da página.
+      else if (a.acao === "aviso") showTextToast(a.titulo, a.texto);
     });
     paintModulosLine();
   }

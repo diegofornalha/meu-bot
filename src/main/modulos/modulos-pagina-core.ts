@@ -172,23 +172,47 @@ export function pastaParaAbrir(caminho: string, casa: string): string | null {
   } catch { return null; }
 }
 
+/** Um pedido de pasta por segundo: a página não consegue encher a tela de janelas do Finder. */
+export const PASTA_INTERVALO_MS = 1000;
+/** O que a pessoa lê quando a pasta pedida não abre (o texto é do app: a página não escolhe o que aparece). */
+export const AVISO_PASTA = { titulo: "Não achei essa pasta", texto: "Ela não existe neste computador ou fica fora da sua pasta pessoal." } as const;
+/**
+ * O que fazer com o pedido de abrir uma pasta: abrir, avisar a pessoa (a pasta não existe aqui ou `pastaParaAbrir` não
+ * deixa: sem o aviso ela clicava e nada acontecia) ou ignorar (clique repetido antes de PASTA_INTERVALO_MS: a primeira
+ * já abriu, ou já avisou).
+ */
+export function pedidoDePasta(caminho: string, casa: string, desdeOUltimo: number): { fazer: "abrir"; pasta: string } | { fazer: "avisar" } | { fazer: "ignorar" } {
+  if (desdeOUltimo < PASTA_INTERVALO_MS) return { fazer: "ignorar" };
+  const pasta = pastaParaAbrir(caminho, casa);
+  return pasta === null ? { fazer: "avisar" } : { fazer: "abrir", pasta };
+}
+
 /** O maior mp3 que a caixa do app toca (uma narração tem 1 ou 2 MB; o arquivo inteiro vai para a janela). */
-export const AUDIO_MAX_BYTES = 40 * 1024 * 1024;
+export const AUDIO_MAX_BYTES = 20 * 1024 * 1024;
 /**
  * O mp3 que a página pediu para tocar, já lido, ou null. Vale o mesmo cuidado de `pastaParaAbrir`: só o que existe dentro
  * da pasta pessoal, com os atalhos resolvidos (um "x.mp3" que aponta para outro arquivo não passa: conta o nome de
  * verdade), nada em pasta oculta, só arquivo comum terminado em .mp3 e até AUDIO_MAX_BYTES.
+ *
+ * A leitura não prende o processo principal (ele atende todas as janelas). O tipo e o tamanho são conferidos no arquivo
+ * já aberto, sem seguir atalho no último nome: o que foi conferido é o que é lido, e nunca mais que o tamanho conferido.
  */
-export function audioParaTocar(caminho: string, casa: string): { nome: string; dados: Buffer } | null {
+export async function audioParaTocar(caminho: string, casa: string): Promise<{ nome: string; dados: Buffer } | null> {
+  let h: fs.promises.FileHandle | null = null;
   try {
-    const raiz = fs.realpathSync(casa);
-    const real = fs.realpathSync(path.join(raiz, caminho.replace(/^~\//, "")));
+    const raiz = await fs.promises.realpath(casa);
+    const real = await fs.promises.realpath(path.join(raiz, caminho.replace(/^~\//, "")));
     const rel = path.relative(raiz, real), partes = rel.split(path.sep);
     if (rel === "" || path.isAbsolute(rel) || partes.some((p) => p.startsWith(".")) || !/\.mp3$/i.test(partes[partes.length - 1] ?? "")) return null;
-    const st = fs.statSync(real);
+    h = await fs.promises.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const st = await h.stat();
     if (!st.isFile() || st.size === 0 || st.size > AUDIO_MAX_BYTES) return null;
-    return { nome: path.basename(real), dados: fs.readFileSync(real) };
+    const dados = Buffer.alloc(st.size);
+    let lidos = 0;
+    while (lidos < dados.length) { const { bytesRead } = await h.read(dados, lidos, dados.length - lidos, lidos); if (bytesRead === 0) break; lidos += bytesRead; }
+    return lidos === 0 ? null : { nome: path.basename(real), dados: dados.subarray(0, lidos) };
   } catch { return null; }
+  finally { await h?.close().catch(() => undefined); }
 }
 
 /** O que o módulo devolve de POST /__meu-bot/planilha, como o app mostra (texto puro, cortado). null = resposta estranha. */

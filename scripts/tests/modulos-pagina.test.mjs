@@ -89,10 +89,17 @@ test("ação pasta: só pasta que existe dentro da pasta pessoal; nada oculto, c
     assert.equal(P.pastaParaAbrir("~/vídeos/textos", casa), path.join(casa, "vídeos/textos"));
     assert.equal(P.pastaParaAbrir("~/motor", casa), path.join(casa, "real"), "atalho para dentro vale");
     for (const c of ["~/.", "~/..", "~/../fora", "~/.ssh", "~/Jogo.app", "~/Jogo.app/Contents", "~/disfarce", "~/atalho", "~/arquivo", "~/nada"]) assert.equal(P.pastaParaAbrir(c, casa), null, c);
+    // o pedido: abre; a pasta que não abre vira aviso para a pessoa (não um clique sem resposta); clique repetido é ignorado
+    assert.deepEqual(P.pedidoDePasta("~/vídeos/textos", casa, 5000), { fazer: "abrir", pasta: path.join(casa, "vídeos/textos") });
+    for (const c of ["~/nada", "~/.ssh", "~/atalho", "~/Jogo.app"]) assert.deepEqual(P.pedidoDePasta(c, casa, 5000), { fazer: "avisar" }, c);
+    assert.deepEqual(P.pedidoDePasta("~/vídeos/textos", casa, P.PASTA_INTERVALO_MS - 1), { fazer: "ignorar" });
+    assert.deepEqual(P.pedidoDePasta("~/nada", casa, 0), { fazer: "ignorar" }, "a recusa repetida também não vira uma fila de avisos");
+    assert.deepEqual(P.pedidoDePasta("~/nada", casa, P.PASTA_INTERVALO_MS), { fazer: "avisar" });
+    assert.ok(P.AVISO_PASTA.titulo !== "" && P.AVISO_PASTA.texto !== "");
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
-test("ação áudio: só mp3 que existe dentro da pasta pessoal; nada oculto, de outro tipo, vazio, grande demais ou por atalho para fora", () => {
+test("ação áudio: só mp3 que existe dentro da pasta pessoal; nada oculto, de outro tipo, vazio, grande demais ou por atalho para fora", async () => {
   const o = P.origemForward(51234), url = (c, mais = "") => `${o}/__meu-bot/acao?acao=audio&caminho=${encodeURIComponent(c)}${mais}`;
   assert.deepEqual(P.lerAcao(url("~/vídeos/2-audios/005_antes.mp3", `&titulo=${encodeURIComponent("v005 · Antes\nde Mosias")}&texto=${encodeURIComponent("Ouvi e aprovo o mp3 do v005.")}`), o),
     { acao: "audio", caminho: "~/vídeos/2-audios/005_antes.mp3", titulo: "v005 · Antes de Mosias", texto: "Ouvi e aprovo o mp3 do v005.", ref: "" });
@@ -112,10 +119,15 @@ test("ação áudio: só mp3 que existe dentro da pasta pessoal; nada oculto, de
     fs.writeFileSync(path.join(casa, "vazio.mp3"), ""); fs.writeFileSync(path.join(casa, ".ssh/chave.mp3"), "x"); fs.writeFileSync(path.join(casa, "segredo.txt"), "x"); fs.writeFileSync(path.join(base, "fora/de-fora.mp3"), "x");
     fs.symlinkSync(path.join(casa, "segredo.txt"), path.join(casa, "disfarce.mp3")); fs.symlinkSync(path.join(base, "fora/de-fora.mp3"), path.join(casa, "atalho.mp3")); fs.symlinkSync(path.join(casa, "real"), path.join(casa, "motor"));
     const grande = path.join(casa, "grande.mp3"); fs.closeSync(fs.openSync(grande, "w")); fs.truncateSync(grande, P.AUDIO_MAX_BYTES + 1);
-    const som = P.audioParaTocar("~/vídeos/2-audios/005_antes.mp3", casa);
+    const pedido = P.audioParaTocar("~/vídeos/2-audios/005_antes.mp3", casa);
+    assert.ok(pedido instanceof Promise, "a leitura não prende o processo principal");
+    const som = await pedido;
     assert.equal(som.nome, "005_antes.mp3"); assert.equal(Buffer.from(som.dados).toString(), "som");
-    assert.equal(P.audioParaTocar("~/motor/voz.MP3", casa).nome, "voz.MP3", "atalho para dentro vale");
-    for (const c of ["~/.", "~/..", "~/../fora/de-fora.mp3", "~/.ssh/chave.mp3", "~/segredo.txt", "~/disfarce.mp3", "~/atalho.mp3", "~/pasta.mp3", "~/vazio.mp3", "~/grande.mp3", "~/nada.mp3"]) assert.equal(P.audioParaTocar(c, casa), null, c);
+    assert.equal((await P.audioParaTocar("~/motor/voz.MP3", casa)).nome, "voz.MP3", "atalho para dentro vale");
+    const limite = path.join(casa, "no-limite.mp3"); fs.closeSync(fs.openSync(limite, "w")); fs.truncateSync(limite, P.AUDIO_MAX_BYTES);
+    assert.equal((await P.audioParaTocar("~/no-limite.mp3", casa)).dados.length, P.AUDIO_MAX_BYTES, "no limite ainda toca");
+    assert.ok(P.AUDIO_MAX_BYTES <= 20 * 1024 * 1024);
+    for (const c of ["~/.", "~/..", "~/../fora/de-fora.mp3", "~/.ssh/chave.mp3", "~/segredo.txt", "~/disfarce.mp3", "~/atalho.mp3", "~/pasta.mp3", "~/vazio.mp3", "~/grande.mp3", "~/nada.mp3"]) assert.equal(await P.audioParaTocar(c, casa), null, c);
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 

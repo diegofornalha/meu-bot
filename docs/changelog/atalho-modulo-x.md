@@ -8,7 +8,7 @@
 #### Corrigido
 - O botão de um módulo que põe um pedido na caixa do chat, ou que pede para ler uma planilha, não fazia nada: o app barrava o pedido sem avisar. Agora ele chega.
 #### Novo
-- A página de um módulo pode ter um botão que abre uma pasta sua no Finder. Só abre pastas da sua pasta pessoal, nunca programas nem pastas ocultas.
+- A página de um módulo pode ter um botão que abre uma pasta sua no Finder. Só abre pastas da sua pasta pessoal, nunca programas nem pastas ocultas. Se a pasta não existe neste computador, o app avisa em vez de não fazer nada.
 
 ### Páginas dos módulos: ouvir um áudio sem sair do app
 #### Novo
