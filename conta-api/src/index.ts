@@ -27,6 +27,7 @@ import { getSuporteResumos, postSuporteResumo } from "./rotas/suporte.js";
 import { deleteAdminConta, deleteDevice, getDiagnosticoDoDevice, getSuporteRemotoDoDevice, deletePerfil, getAdminAuditoria, postLimparRegistro, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
 import { appDoSite, appDoWindows, downloadDoApp, downloadMac, downloadWindows, downloadWindowsDoApp, REPO } from "./release-github.js";
 import { paginaDoApp, temPaginaDoApp } from "./apps-pagina.js";
+import { CAMINHO_VIDEO, comIntervalo, paginaDoVideo, SLUG_VIDEO } from "./video-pagina.js";
 import { GUIAS, lerReleases, novidadesHtml, sitemapXml } from "./novidades-core.js";
 import { CSP_ADS, CSP_GA, gaIds } from "./analytics-core.js";
 import { caminhoCanonico, llmsPorPagamentos, paginaDaCortesiaDesligada, paginaDaPromoDesligada, redirecionamentoInicial, paginaForaDoAr } from "./site-core.js";
@@ -323,6 +324,17 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   }
   // A página do app: agentesgrok.com/<app>. /baixar era o endereço da página do meu-bot e segue valendo, com 301.
   if (url.pathname === "/baixar") return comCabecalhos(Response.redirect(`${env.SITE_ORIGIN}/meu-bot${url.search}`, 301), {});
+  // /lp-meu-bot-video é a página de vendas, com o preço do Marketplace deste ambiente (a de download é /meu-bot-video).
+  if (url.pathname === CAMINHO_VIDEO) {
+    const item = itemPorSlug(await marketplaceDoEnv(env), SLUG_VIDEO);
+    const rm = item === null ? null : await env.ASSETS.fetch(new Request(new URL("/site/lp-meu-bot-video.html", url.origin).toString()));
+    if (item !== null && rm?.ok) return comCabecalhos(new Response(paginaDoVideo(await rm.text(), item.centavos), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", "x-robots-tag": "noindex, nofollow" });
+  }
+  if (/^\/site\/video\/[a-z]+\.mp4$/.test(url.pathname) && req.method === "GET") {
+    // Sem os cabeçalhos do pedido: um If-None-Match viraria 304, e o intervalo é cortado aqui.
+    const res = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin).toString()));
+    return comCabecalhos(await comIntervalo(res, req.headers.get("range")), { "cache-control": res.ok ? "public, max-age=86400" : "no-store" });
+  }
   const appDaPagina = appDoSite(url.pathname.slice(1));
   if (appDaPagina !== null && temPaginaDoApp(appDaPagina.slug)) {
     // Sem o modelo (assets fora): 503, em vez de responder 200 com o corpo de uma página de erro no lugar da página do app.
