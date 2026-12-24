@@ -220,3 +220,30 @@ test("sem token: a frase antiga, sem religar", async () => {
   await assert.rejects(P.garantirPaginaNoAr("Vídeo", x.io), /chave de acesso/);
   assert.equal(x.chamadas.religar, 0);
 });
+
+test("ação aba: só um caminho da própria página, com título, e nunca a ponte das ações", () => {
+  const o = "http://127.0.0.1:8884";
+  const url = (caminho, titulo = "Temas") => `${o}/__meu-bot/acao?acao=aba&caminho=${encodeURIComponent(caminho)}&titulo=${encodeURIComponent(titulo)}`;
+  assert.deepEqual(P.lerAcao(url("/temas"), o), { acao: "aba", caminho: "/temas", titulo: "Temas" });
+  assert.deepEqual(P.lerAcao(url("/etapas/tema_v2.html", "  Temas\ndos vídeos  "), o), { acao: "aba", caminho: "/etapas/tema_v2.html", titulo: "Temas dos vídeos" });
+  assert.equal(P.lerAcao(url("/temas", "t".repeat(90)), o).titulo.length, 40, "o título da aba não passa de 40");
+  for (const c of ["", "temas", "//outro.exemplo/temas", "/a//b", "/../etc", "/a/../b", "/temas?x=1", "/temas#a", "/__meu-bot/acao", "/__meu-bot", "http://outro.exemplo/", "/a b", `/${"a".repeat(201)}`]) {
+    assert.equal(P.lerAcao(url(c), o), null, c);
+    assert.equal(P.caminhoDeAba(c), false, c);
+  }
+  assert.equal(P.lerAcao(url("/temas", ""), o), null, "sem título não abre");
+  assert.equal(P.lerAcao(url("/temas").replace(o, "http://127.0.0.1:9"), o), null, "de outra origem não vale");
+  assert.match(P.MARCA_DE_ABAS, /^MeuBotAbas\/\d+$/);
+});
+
+test("ação aba: o main marca o user-agent da página, limita a uma por segundo e a tela abre na origem de quem pediu", () => {
+  const janelas = readFileSync(new URL("../../src/main/app/windows.ts", import.meta.url), "utf8");
+  assert.match(janelas, /params\["useragent"\] = `\$\{win\.webContents\.getUserAgent\(\)\} \$\{MARCA_DE_ABAS\}`/);
+  assert.match(janelas, /a\?\.acao === "aba"[\s\S]{0,260}Date\.now\(\) - ultimaAba >= 1000/);
+  const pagina = readFileSync(new URL("../../src/renderer/modulos/modulos-page.ts", import.meta.url), "utf8");
+  const abrir = pagina.slice(pagina.indexOf("function abrirAba("), pagina.indexOf("deps.openPage(p.page);", pagina.indexOf("function abrirAba(")));
+  assert.match(abrir, /new URL\(a\.caminho, mae\.origem\); if \(u\.origin !== mae\.origem\) return;/, "o caminho é resolvido na origem da página que pediu");
+  assert.match(abrir, />= ABAS_POR_MODULO\) return;/, "há limite de abas por módulo");
+  assert.match(abrir, /telaDoModulo\(mae\.particao, src,/, "a aba usa a partição da página que pediu");
+  assert.match(abrir, /referenciaDe\(mae\.modulo, caixa\)/, "a aba nova tem o ID dela");
+});

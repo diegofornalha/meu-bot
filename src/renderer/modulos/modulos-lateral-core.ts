@@ -20,6 +20,16 @@ export const chaveDaLateral = (host: string): string => `modulos:lateral:${host}
 export const chaveDosDecididos = (host: string): string => `modulos:lateral-decididos:${host}`;
 /** O id da linha da lateral de um módulo; casa com a página dele (`modulo-<id>`) para o realce de "você está aqui". */
 export const idDaLinha = (id: string): string => `modulo-${id}-line`;
+/** Quantas abas a mais a página de um módulo pode ter abertas de uma vez (ação `aba`); a página não abre abas sem fim. */
+export const ABAS_POR_MODULO = 6;
+/**
+ * O id da página de uma aba que a página do módulo abriu (ação `aba`): `modulo-<id>@<tela>`. O mesmo caminho dá o
+ * mesmo id (pedir de novo traz a aba para a frente em vez de abrir outra); o `@` separa a tela do id do módulo, que
+ * nunca tem `@` (lib/casca.ts usa isso para realçar a linha do módulo).
+ */
+export const idDaAba = (id: string, caminho: string): string => `modulo-${id}@${caminho.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "inicio"}`;
+/** O nome da aba: o que a página pediu, e de qual módulo ela é (a página não escolhe o nome inteiro). */
+export const tituloDaAba = (titulo: string, rotuloDoModulo: string): string => `${titulo} · ${rotuloDoModulo}`;
 
 const limpo = (x: unknown): ModuloNaLateral | null => {
   if (typeof x !== "object" || x === null) return null;

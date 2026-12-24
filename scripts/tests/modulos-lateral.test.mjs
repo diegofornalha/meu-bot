@@ -82,7 +82,7 @@ test("lateral: a página do módulo realça a linha dele, se existe; senão a de
 
 test("página do módulo: o window.open dela chega ao main (allowpopups), que nega toda janela", () => {
   assert.match(fonte("renderer/modulos/modulos-page.ts"), /v\.setAttribute\("allowpopups", ""\);/);
-  assert.match(fonte("main/app/windows.ts"), /lerAcao\(url, reg\.origem\)[\s\S]{0,2400}return \{ action: "deny" \};/);
+  assert.match(fonte("main/app/windows.ts"), /lerAcao\(url, reg\.origem\)[\s\S]{0,3000}return \{ action: "deny" \};/);
   // o áudio vai para a janela do app (a caixa do modulos-audio.ts), nunca de volta para a página
   assert.match(fonte("main/app/windows.ts"), /a\?\.acao === "audio"[\s\S]{0,800}void audioParaTocar\(a\.caminho, os\.homedir\(\)\)\.then\([\s\S]{0,300}win\.webContents\.send\("modulos:acao"/);
   // a pasta que não abre vira aviso na janela do app (texto do app), e a janela mostra
@@ -105,4 +105,17 @@ test("lateral: o checkbox fica ao lado do Testar conexão e a lateral desenha as
   const r = fonte("renderer/renderer.ts");
   assert.match(r, /aoMudarLateral: \(lista\) => pintarModulosNaLateral\(lista\)/);
   assert.match(r, /pintarModulosNaLateral\(modulosPage\.naLateral\(\)\);/);
+});
+
+test("aba aberta pela página do módulo: id por tela, nome com o módulo e a linha do módulo realçada", () => {
+  assert.equal(L.idDaAba("video-flovatar", "/temas"), "modulo-video-flovatar@temas");
+  assert.equal(L.idDaAba("video-flovatar", "/etapas/tema_v2.html"), "modulo-video-flovatar@etapas-tema-v2-html");
+  assert.equal(L.idDaAba("financas", "/"), "modulo-financas@inicio");
+  assert.equal(L.idDaAba("financas", "/temas"), L.idDaAba("financas", "/temas"), "o mesmo caminho dá o mesmo id");
+  assert.notEqual(L.idDaAba("financas", "/temas"), L.idDaAba("financas", "/textos"));
+  assert.equal(L.tituloDaAba("Temas", "Estúdio Flovatar · Curtos"), "Temas · Estúdio Flovatar · Curtos");
+  assert.ok(L.ABAS_POR_MODULO >= 2 && L.ABAS_POR_MODULO <= 10);
+  const tem = (id) => id === "modulo-video-flovatar-line";
+  assert.equal(linhaDaPagina("modulo-video-flovatar@temas", tem), "modulo-video-flovatar-line", "a aba realça a mesma linha da página do módulo");
+  assert.equal(linhaDaPagina("modulo-outro@temas", tem), "modulos-line", "módulo fora da lateral: a linha de Módulos, como a página dele");
 });

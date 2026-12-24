@@ -124,8 +124,17 @@ export function urlNaOrigem(url: string, origem: string): boolean {
  *   "Aprovado" da caixa põe no chat (como a ação `chat`: só preenche, quem envia é a pessoa). `ref` é um nome que a
  *   página escolhe (ex.: v005): quando a pessoa clica em Aprovado, o app devolve só ele à página, para ela mostrar na
  *   hora que o pedido foi ao chat (modulos-resposta-core.ts). É a única resposta que uma página recebe.
+ * - `aba`: abre outra tela da mesma página numa aba nova do app (ex.: o detalhe de uma etapa), para a pessoa ver as
+ *   duas ao mesmo tempo e copiar o ID de cada uma. `caminho` é um caminho da própria página (sem query, sem fragmento,
+ *   sem sair da origem: o <webview> novo usa a mesma partição e a mesma origem do forward, que o main confere de novo
+ *   ao anexar); `titulo` é o nome da aba. A página sabe que o app tem esta ação pela marca `MARCA_DE_ABAS` no
+ *   user-agent do <webview>; sem a marca (app antigo), ela navega na própria aba.
  */
-export type AcaoPagina = { acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string } | { acao: "pasta"; caminho: string } | { acao: "audio"; caminho: string; titulo: string; texto: string; ref: string };
+export type AcaoPagina = { acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string } | { acao: "pasta"; caminho: string } | { acao: "audio"; caminho: string; titulo: string; texto: string; ref: string } | { acao: "aba"; caminho: string; titulo: string };
+/** Vai no fim do user-agent do <webview> de toda página de módulo: diz à página que o app abre abas (ação `aba`). */
+export const MARCA_DE_ABAS = "MeuBotAbas/1";
+/** Um caminho da própria página, para a ação `aba`: uma barra no começo, só letras, números e `-_./`, sem `..`, sem `//` e nunca a ponte das ações. */
+export const caminhoDeAba = (c: string): boolean => /^\/[A-Za-z0-9_\-./]{1,200}$/.test(c) && !c.includes("..") && !c.includes("//") && !c.startsWith("/__meu-bot");
 export const CAMINHO_ACAO = "/__meu-bot/acao";
 export const TEXTO_DO_CHAT_MAX = 4000;
 export function lerAcao(url: string, origem: string): AcaoPagina | null {
@@ -153,6 +162,11 @@ export function lerAcao(url: string, origem: string): AcaoPagina | null {
     const limpo = (v: string | null, max: number): string => (v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
     const ref = u.searchParams.get("ref") ?? "";
     return { acao: "audio", caminho, titulo: limpo(u.searchParams.get("titulo"), 200), texto: limpo(u.searchParams.get("texto"), TEXTO_DO_CHAT_MAX), ref: /^[\w.-]{1,60}$/.test(ref) ? ref : "" };
+  }
+  if (u.searchParams.get("acao") === "aba") {
+    const caminho = u.searchParams.get("caminho") ?? "";
+    const titulo = (u.searchParams.get("titulo") ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+    return caminhoDeAba(caminho) && titulo !== "" ? { acao: "aba", caminho, titulo } : null;
   }
   return null;
 }

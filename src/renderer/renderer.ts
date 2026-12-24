@@ -2694,6 +2694,8 @@ void (async () => {
       else if (a.acao === "audio") abrirAudioDoModulo(a, (texto) => { void preencherChat(texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`); modulosPage?.responderPagina(a.id, a.ref); });
       // Aviso: o pedido da página não deu em nada (a pasta não abriu); o texto é do app, não da página.
       else if (a.acao === "aviso") showTextToast(a.titulo, a.texto);
+      // Aba: outra tela da mesma página, numa aba nova do app (o detalhe de uma etapa), com o ID dela.
+      else if (a.acao === "aba") modulosPage?.abrirAba(a);
     });
     paintModulosLine();
   }

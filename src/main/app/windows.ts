@@ -21,7 +21,7 @@ import { PARTICAO_COMPUTADOR, particaoComputador, urlTelaPermitida } from "../ma
 import { PARTICAO_INSPECTOR, mesmaOrigem, urlInspectorPermitida } from "../inspector/inspector-core";
 import { PREFIXO_PARTICAO_DE_EXTENSAO, navegacaoDeExtensaoPermitida } from "../extensao/extensao-core";
 import { webviewDaExtensao } from "../extensao/registro";
-import { AVISO_PASTA, PARTICAO_MODULO, audioParaTocar, lerAcao, pedidoDePasta, urlNaOrigem } from "../modulos/modulos-pagina-core";
+import { AVISO_PASTA, PARTICAO_MODULO, audioParaTocar, lerAcao, pedidoDePasta, urlNaOrigem, MARCA_DE_ABAS } from "../modulos/modulos-pagina-core";
 import { paginaRegistrada, particoesDaMaquina } from "../modulos/modulos";
 
 export type OpenOrigin = "startup" | "picker" | "notify" | "quick" | "menu" | "shortcut";
@@ -32,6 +32,7 @@ let lastFocusedHost: string | null = null;
 /** Quando a página de um módulo abriu a última pasta (a ação `pasta`). */
 let ultimaPasta = 0;
 let ultimoAudio = 0;
+let ultimaAba = 0;
 const graceTimers = new Map<string, NodeJS.Timeout>();
 
 /** Carência antes de derrubar o túnel de uma máquina sem janela. */
@@ -186,6 +187,8 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
     if (params.partition?.startsWith(PARTICAO_MODULO) === true) {
       const reg = paginaRegistrada(params.partition);
       if (reg === null || reg.host !== host || params.src === undefined || !urlNaOrigem(params.src, reg.origem)) { event.preventDefault(); return; }
+      // A página sabe pelo user-agent que este app abre abas (ação `aba`); sem a marca ela navega na própria aba.
+      params["useragent"] = `${win.webContents.getUserAgent()} ${MARCA_DE_ABAS}`;
       delete prefs.preload;
       prefs.nodeIntegration = false; prefs.contextIsolation = true; prefs.sandbox = true; prefs.webSecurity = true;
       return;
@@ -238,6 +241,13 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
               win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, acao: "audio", titulo: a.titulo, texto: a.texto, ref: a.ref, nome: som?.nome ?? "", dados: som?.dados ?? null });
               log(`[modulos] ${reg.rotulo}: tocar áudio ${som === null ? "recusado" : `ok (${som.dados.length} bytes)`}`);
             });
+          }
+        } else if (a?.acao === "aba") {
+          // Uma por segundo: abrir aba traz a aba para a frente, e uma página em laço não pode tomar a tela da pessoa.
+          if (reg !== null && Date.now() - ultimaAba >= 1000 && !win.isDestroyed()) {
+            ultimaAba = Date.now();
+            win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, ...a });
+            log(`[modulos] ${reg.rotulo}: abrir aba ${a.caminho}`);
           }
         } else if (a !== null && reg !== null) { if (!win.isDestroyed()) win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, ...a }); }
         else if (/^https:\/\//.test(url)) void shell.openExternal(url);

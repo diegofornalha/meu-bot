@@ -30,7 +30,7 @@ import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
 import { codigoDaResposta } from "./modulos-resposta-core.js";
-import { chaveDaLateral, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
 export interface ModulosPageDeps {
@@ -91,7 +91,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void> } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => void; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void> } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -200,7 +200,42 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
 
   /* ---------- página própria do módulo (uma aba por módulo, com o <webview> do serviço dele) ---------- */
-  const paginas = new Map<string, { page: PageTab; caixa: HTMLElement; aviso: HTMLElement }>();
+  /** `origem` e `particao`: de onde o <webview> desta página carrega (o forward aberto pelo main); null até abrir. */
+  const paginas = new Map<string, { page: PageTab; caixa: HTMLElement; aviso: HTMLElement; modulo: ModuloVista; origem: string | null; particao: string | null }>();
+  /** As abas que a página de um módulo abriu (ação `aba`), pelo id da página (`modulo-<id>@<tela>`). */
+  const abas = new Map<string, { page: PageTab; caixa: HTMLElement; aviso: HTMLElement; origem: string | null }>();
+  /** O módulo como está agora na lista (versão e commit mudam ao atualizar) e o produto dele; sem a lista, o de quando a página abriu. */
+  const moduloAgora = (m: ModuloVista): { atual: ModuloVista; fonte: ModulosLista["fonte"] | null } => {
+    const dono = listas?.find((l) => l.modulos.some((x) => x.id === m.id));
+    return { atual: dono?.modulos.find((x) => x.id === m.id) ?? m, fonte: dono?.fonte ?? null };
+  };
+  /** O ID que o clique na aba copia (lib/reference.ts): o módulo e a tela em que o <webview> daquela aba está. */
+  const referenciaDe = (m: ModuloVista, caixa: HTMLElement) => (): string => {
+    const { atual, fonte } = moduloAgora(m);
+    let endereco: string | null = null;
+    try { endereco = (caixa.querySelector("webview") as (HTMLElement & { getURL?: () => string }) | null)?.getURL?.() ?? null; } catch { /* ainda não anexado */ }
+    return moduloReferenceText(atual, deps.maquina(), fonte, endereco);
+  };
+  /**
+   * O <webview> de uma tela de módulo. Sem preload, com sandbox e só a origem do forward: o main confere tudo de novo
+   * ao anexar (windows.ts). O tema chega à página só pelo prefers-color-scheme, que o main faz seguir o tema do app.
+   */
+  function telaDoModulo(particao: string, src: string, rotulo: string, aviso: HTMLElement): HTMLElement {
+    const v = document.createElement("webview");
+    v.setAttribute("partition", particao);
+    // Sem isto o Electron barra o window.open antes do main, e os pedidos da página (/__meu-bot/acao) somem calados.
+    // Nenhuma janela abre: o setWindowOpenHandler (windows.ts) responde "deny" a tudo.
+    v.setAttribute("allowpopups", "");
+    v.setAttribute("webpreferences", "contextIsolation=yes,sandbox=yes,nodeIntegration=no");
+    v.className = "computador-webview";
+    v.setAttribute("src", src);
+    v.addEventListener("did-fail-load", (ev) => {
+      const e = ev as Event & { errorCode?: number; isMainFrame?: boolean };
+      if (e.isMainFrame === false || e.errorCode === -3) return;
+      aviso.replaceChildren(el("p", "hint bad-hint", `A página de ${rotulo} não carregou. Volte em Módulos e abra de novo.`));
+    });
+    return v;
+  }
   async function abrirPagina(m: ModuloVista): Promise<void> {
     if (m.pagina === null) return;
     let p = paginas.get(m.id);
@@ -208,40 +243,48 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       const painel = el("section", "acervo-panel modulo-pagina-panel"); painel.hidden = true;
       const aviso = el("div", "modulo-pagina-aviso"); const caixa = el("div", "modulo-pagina-tela");
       painel.append(aviso, caixa); deps.panelsEl.append(painel);
-      p = { page: deps.definePage(`modulo-${m.id}`, m.pagina.rotulo, painel, () => { /* o <webview> se desenha sozinho */ }), caixa, aviso };
-      // O ID que o clique na aba copia: o módulo como está agora na lista (versão e commit mudam ao atualizar) e a tela
-      // em que o <webview> está. Sem a lista (a máquina não respondeu), vale o módulo de quando a página abriu.
-      p.page.referencia = () => {
-        const dono = listas?.find((l) => l.modulos.some((x) => x.id === m.id));
-        const atual = dono?.modulos.find((x) => x.id === m.id) ?? m;
-        let endereco: string | null = null;
-        try { endereco = (caixa.querySelector("webview") as (HTMLElement & { getURL?: () => string }) | null)?.getURL?.() ?? null; } catch { /* ainda não anexado */ }
-        return moduloReferenceText(atual, deps.maquina(), dono?.fonte ?? null, endereco);
-      };
+      p = { page: deps.definePage(`modulo-${m.id}`, m.pagina.rotulo, painel, () => { /* o <webview> se desenha sozinho */ }), caixa, aviso, modulo: m, origem: null, particao: null };
+      p.page.referencia = referenciaDe(m, caixa);
       paginas.set(m.id, p);
     }
     const { page: aba, caixa, aviso } = p;
+    const pagina = p;
     deps.openPage(aba);
     aviso.replaceChildren(carregando(`Abrindo ${m.pagina.rotulo}…`)); caixa.replaceChildren();
     try {
       const r = await deps.api.modulosAbrirPagina(m.id);
-      // Sem preload, com sandbox e só a origem do forward: o main confere tudo de novo ao anexar (windows.ts).
-      // O tema chega à página só pelo prefers-color-scheme, que o main faz seguir o tema do app (nativeTheme.themeSource).
-      const v = document.createElement("webview");
-      v.setAttribute("partition", r.particao);
-      // Sem isto o Electron barra o window.open antes do main, e os pedidos da página (/__meu-bot/acao) somem calados.
-      // Nenhuma janela abre: o setWindowOpenHandler (windows.ts) responde "deny" a tudo.
-      v.setAttribute("allowpopups", "");
-      v.setAttribute("webpreferences", "contextIsolation=yes,sandbox=yes,nodeIntegration=no");
-      v.className = "computador-webview";
-      v.setAttribute("src", r.url);
-      v.addEventListener("did-fail-load", (ev) => {
-        const e = ev as Event & { errorCode?: number; isMainFrame?: boolean };
-        if (e.isMainFrame === false || e.errorCode === -3) return;
-        aviso.replaceChildren(el("p", "hint bad-hint", `A página de ${m.rotulo} não carregou. Volte em Módulos e abra de novo.`));
-      });
-      aviso.replaceChildren(); caixa.replaceChildren(v);
+      pagina.modulo = m; pagina.particao = r.particao;
+      try { pagina.origem = new URL(r.url).origin; } catch { pagina.origem = null; }
+      aviso.replaceChildren(); caixa.replaceChildren(telaDoModulo(r.particao, r.url, m.rotulo, aviso));
     } catch (e) { aviso.replaceChildren(el("p", "hint bad-hint", ipcErrorText(e))); }
+  }
+
+  /**
+   * A página de um módulo pediu outra tela dela numa aba nova (ação `aba`, modulos-pagina-core.ts): o detalhe de uma
+   * etapa ao lado do painel, cada aba com o seu ID. O caminho já veio conferido pelo main; aqui ele é sempre resolvido
+   * na origem da página que pediu. O mesmo caminho pedido de novo traz a aba para a frente. No máximo
+   * `ABAS_POR_MODULO` abertas por módulo: a que passar disso não abre.
+   */
+  function abrirAba(a: { id: string; caminho: string; titulo: string }): void {
+    const mae = paginas.get(a.id);
+    if (mae === undefined || mae.origem === null || mae.particao === null) return;
+    let src: string;
+    try { const u = new URL(a.caminho, mae.origem); if (u.origin !== mae.origem) return; src = u.href; } catch { return; }
+    const pid = idDaAba(a.id, a.caminho);
+    let p = abas.get(pid);
+    const aberta = p !== undefined && p.page.tabEl !== null;
+    if (!aberta && [...abas.entries()].filter(([k, x]) => k.startsWith(`modulo-${a.id}@`) && x.page.tabEl !== null).length >= ABAS_POR_MODULO) return;
+    if (p === undefined) {
+      const painel = el("section", "acervo-panel modulo-pagina-panel"); painel.hidden = true;
+      const aviso = el("div", "modulo-pagina-aviso"); const caixa = el("div", "modulo-pagina-tela");
+      painel.append(aviso, caixa); deps.panelsEl.append(painel);
+      p = { page: deps.definePage(pid, tituloDaAba(a.titulo, mae.modulo.rotulo), painel, () => { /* o <webview> se desenha sozinho */ }), caixa, aviso, origem: null };
+      p.page.referencia = referenciaDe(mae.modulo, caixa);
+      abas.set(pid, p);
+    }
+    // Aba fechada antes, ou a página do módulo reabriu por outro túnel (a origem mudou): a tela é carregada de novo.
+    if (!aberta || p.origem !== mae.origem) { p.origem = mae.origem; p.aviso.replaceChildren(); p.caixa.replaceChildren(telaDoModulo(mae.particao, src, mae.modulo.rotulo, p.aviso)); }
+    deps.openPage(p.page);
   }
 
   /** A pessoa clicou em Aprovado na caixa de áudio do app: a página do módulo recebe o aviso (modulos-resposta-core.ts). */
@@ -958,6 +1001,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   return {
     pedirPlanilha,
     responderPagina,
+    abrirAba,
     repintarLista,
     naLateral,
     tirarDaLateral,
