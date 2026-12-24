@@ -2689,7 +2689,8 @@ void (async () => {
       if (a.acao === "chat") void preencherChat(a.texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`);
       else if (a.acao === "planilha") modulosPage?.pedirPlanilha(a);
       // Áudio: a caixa toca o mp3 aqui no app; o "Aprovado" dela leva o pedido ao chat, como a ação de cima.
-      else if (a.acao === "audio") abrirAudioDoModulo(a, (texto) => void preencherChat(texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`));
+      // A página fica sabendo do clique (só dele) para mostrar na hora que o pedido foi ao chat.
+      else if (a.acao === "audio") abrirAudioDoModulo(a, (texto) => { void preencherChat(texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`); modulosPage?.responderPagina(a.id, a.ref); });
     });
     paintModulosLine();
   }

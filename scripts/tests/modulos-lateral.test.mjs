@@ -85,8 +85,14 @@ test("página do módulo: o window.open dela chega ao main (allowpopups), que ne
   assert.match(fonte("main/app/windows.ts"), /lerAcao\(url, reg\.origem\)[\s\S]{0,2400}return \{ action: "deny" \};/);
   // o áudio vai para a janela do app (a caixa do modulos-audio.ts), nunca de volta para a página
   assert.match(fonte("main/app/windows.ts"), /a\?\.acao === "audio"[\s\S]{0,700}audioParaTocar\(a\.caminho, os\.homedir\(\)\)[\s\S]{0,300}win\.webContents\.send\("modulos:acao"/);
-  assert.match(fonte("renderer/renderer.ts"), /a\.acao === "audio"\) abrirAudioDoModulo\(a,/);
+  assert.match(fonte("renderer/renderer.ts"), /a\.acao === "audio"\) abrirAudioDoModulo\(a,[^\n]*modulosPage\?\.responderPagina\(a\.id, a\.ref\)/);
   assert.match(fonte("renderer/index.html"), /media-src 'self' blob:;/);
+});
+
+test("resposta à página do módulo: só a ação, a referência que ela mandou e o clique da pessoa", async () => {
+  const R = await import("../../dist/renderer/modulos/modulos-resposta-core.js");
+  assert.equal(R.codigoDaResposta("audio", "v005", "aprovado"), 'window.dispatchEvent(new CustomEvent("meu-bot:resposta",{detail:{"acao":"audio","ref":"v005","resultado":"aprovado"}}))');
+  for (const r of ["", "a b", 'x"y', "v005;alert(1)", "</script>", "a".repeat(61)]) assert.equal(R.codigoDaResposta("audio", r, "aprovado"), null, r);
 });
 
 test("lateral: o checkbox fica ao lado do Testar conexão e a lateral desenha as linhas", () => {

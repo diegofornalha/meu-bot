@@ -28,6 +28,7 @@ import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/contro
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
+import { codigoDaResposta } from "./modulos-resposta-core.js";
 import { chaveDaLateral, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
@@ -87,7 +88,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void> } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void> } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -229,6 +230,14 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       });
       aviso.replaceChildren(); caixa.replaceChildren(v);
     } catch (e) { aviso.replaceChildren(el("p", "hint bad-hint", ipcErrorText(e))); }
+  }
+
+  /** A pessoa clicou em Aprovado na caixa de áudio do app: a página do módulo recebe o aviso (modulos-resposta-core.ts). */
+  function responderPagina(id: string, ref: string): void {
+    const v = paginas.get(id)?.caixa.querySelector("webview") as (HTMLElement & { executeJavaScript?: (codigo: string) => Promise<unknown> }) | null | undefined;
+    const codigo = codigoDaResposta("audio", ref, "aprovado");
+    if (v === null || v === undefined || codigo === null || typeof v.executeJavaScript !== "function") return;
+    try { void v.executeJavaScript(codigo).catch(() => undefined); } catch { /* a página saiu da tela */ }
   }
 
   /**
@@ -936,6 +945,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
 
   return {
     pedirPlanilha,
+    responderPagina,
     repintarLista,
     naLateral,
     tirarDaLateral,

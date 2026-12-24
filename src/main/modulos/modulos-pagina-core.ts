@@ -121,9 +121,11 @@ export function urlNaOrigem(url: string, origem: string): boolean {
  * - `audio`: toca um mp3 deste computador numa caixa do próprio app (a página de um módulo pode rodar em outra
  *   máquina e não alcança o arquivo). Só toca: os bytes vão para a janela do app, nunca de volta para a página. O que
  *   pode tocar está em `audioParaTocar`. `titulo` é o que a caixa mostra; `texto`, se vier, é o pedido que o botão
- *   "Aprovado" da caixa põe no chat (como a ação `chat`: só preenche, quem envia é a pessoa).
+ *   "Aprovado" da caixa põe no chat (como a ação `chat`: só preenche, quem envia é a pessoa). `ref` é um nome que a
+ *   página escolhe (ex.: v005): quando a pessoa clica em Aprovado, o app devolve só ele à página, para ela mostrar na
+ *   hora que o pedido foi ao chat (modulos-resposta-core.ts). É a única resposta que uma página recebe.
  */
-export type AcaoPagina = { acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string } | { acao: "pasta"; caminho: string } | { acao: "audio"; caminho: string; titulo: string; texto: string };
+export type AcaoPagina = { acao: "chat"; texto: string } | { acao: "planilha"; link: string; aba: string; tipo: string } | { acao: "pasta"; caminho: string } | { acao: "audio"; caminho: string; titulo: string; texto: string; ref: string };
 export const CAMINHO_ACAO = "/__meu-bot/acao";
 export const TEXTO_DO_CHAT_MAX = 4000;
 export function lerAcao(url: string, origem: string): AcaoPagina | null {
@@ -149,7 +151,8 @@ export function lerAcao(url: string, origem: string): AcaoPagina | null {
     const caminho = u.searchParams.get("caminho") ?? "";
     if (!/^~\/[^\u0000-\u001f\u007f]{1,400}$/.test(caminho) || !/\.mp3$/i.test(caminho)) return null;
     const limpo = (v: string | null, max: number): string => (v ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
-    return { acao: "audio", caminho, titulo: limpo(u.searchParams.get("titulo"), 200), texto: limpo(u.searchParams.get("texto"), TEXTO_DO_CHAT_MAX) };
+    const ref = u.searchParams.get("ref") ?? "";
+    return { acao: "audio", caminho, titulo: limpo(u.searchParams.get("titulo"), 200), texto: limpo(u.searchParams.get("texto"), TEXTO_DO_CHAT_MAX), ref: /^[\w.-]{1,60}$/.test(ref) ? ref : "" };
   }
   return null;
 }

@@ -230,7 +230,7 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
           if (reg !== null && Date.now() - ultimoAudio >= 1000 && !win.isDestroyed()) {
             ultimoAudio = Date.now();
             const som = audioParaTocar(a.caminho, os.homedir());
-            win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, acao: "audio", titulo: a.titulo, texto: a.texto, nome: som?.nome ?? "", dados: som?.dados ?? null });
+            win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, acao: "audio", titulo: a.titulo, texto: a.texto, ref: a.ref, nome: som?.nome ?? "", dados: som?.dados ?? null });
             log(`[modulos] ${reg.rotulo}: tocar áudio ${som === null ? "recusado" : `ok (${som.dados.length} bytes)`}`);
           }
         } else if (a !== null && reg !== null) { if (!win.isDestroyed()) win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, ...a }); }

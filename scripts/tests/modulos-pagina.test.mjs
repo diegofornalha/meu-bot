@@ -95,8 +95,10 @@ test("ação pasta: só pasta que existe dentro da pasta pessoal; nada oculto, c
 test("ação áudio: só mp3 que existe dentro da pasta pessoal; nada oculto, de outro tipo, vazio, grande demais ou por atalho para fora", () => {
   const o = P.origemForward(51234), url = (c, mais = "") => `${o}/__meu-bot/acao?acao=audio&caminho=${encodeURIComponent(c)}${mais}`;
   assert.deepEqual(P.lerAcao(url("~/vídeos/2-audios/005_antes.mp3", `&titulo=${encodeURIComponent("v005 · Antes\nde Mosias")}&texto=${encodeURIComponent("Ouvi e aprovo o mp3 do v005.")}`), o),
-    { acao: "audio", caminho: "~/vídeos/2-audios/005_antes.mp3", titulo: "v005 · Antes de Mosias", texto: "Ouvi e aprovo o mp3 do v005." });
-  assert.deepEqual(P.lerAcao(url("~/a.MP3"), o), { acao: "audio", caminho: "~/a.MP3", titulo: "", texto: "" }, "sem título nem pedido: a caixa só toca");
+    { acao: "audio", caminho: "~/vídeos/2-audios/005_antes.mp3", titulo: "v005 · Antes de Mosias", texto: "Ouvi e aprovo o mp3 do v005.", ref: "" });
+  assert.deepEqual(P.lerAcao(url("~/a.MP3"), o), { acao: "audio", caminho: "~/a.MP3", titulo: "", texto: "", ref: "" }, "sem título nem pedido: a caixa só toca");
+  assert.equal(P.lerAcao(url("~/a.mp3", "&ref=v005"), o).ref, "v005");
+  for (const r of ["a b", "x\"y", "<b>", "a".repeat(61), "v005;alert(1)"]) assert.equal(P.lerAcao(url("~/a.mp3", `&ref=${encodeURIComponent(r)}`), o).ref, "", r);
   assert.equal(P.lerAcao(url("~/a.mp3", `&titulo=${"t".repeat(300)}&texto=${"x".repeat(P.TEXTO_DO_CHAT_MAX + 50)}`), o).titulo.length, 200);
   assert.equal(P.lerAcao(url("~/a.mp3", `&texto=${"x".repeat(P.TEXTO_DO_CHAT_MAX + 50)}`), o).texto.length, P.TEXTO_DO_CHAT_MAX);
   for (const c of ["", "~", "~/", "~/a.mp4", "~/a.mp3.sh", "~/pasta", "/etc/a.mp3", "a.mp3", "~/a\nb.mp3", "file:///etc/a.mp3", `~/${"a".repeat(400)}.mp3`]) assert.equal(P.lerAcao(url(c), o), null, c);
