@@ -2,6 +2,8 @@
 // o webhook recebeu (tabela `cortesias_pagas`, migração 0032), aplicada na conta do e-mail do pedido, na hora ou no
 // primeiro login. As regras estão em cortesia-paga-core.ts.
 import type { ContaLinha } from "./tipos.js";
+import type { OfertaAddon } from "./pagamento-core.js";
+import { AVISO_POR, momentoDoAviso, recadoDoAviso } from "./cortesia-paga-aviso-core.js";
 import { auditar, contaPorEmail, gravarCortesia } from "./db.js";
 import { uuid } from "./sessao-core.js";
 import { CORTESIA_PAGA_ESPERA_DIAS, CORTESIA_PAGA_POR, cortesiaPagaEntra, cortesiaPagaRecusa, emailMascarado, fimDaCortesiaPaga, motivoDaCortesiaPaga, type CompraDeCortesia, type OfertaCortesiaPaga } from "./cortesia-paga-core.js";
@@ -116,4 +118,56 @@ export async function aplicarCortesiasPagasPendentes(db: D1Database, conta: Cont
   const pendentes = (await db.prepare("SELECT id, email, produto, dias, valor_centavos, checkout_id FROM cortesias_pagas WHERE email = ?1 AND estado = 'pendente' AND paga_em > ?2 ORDER BY paga_em LIMIT 10").bind(conta.email.trim().toLowerCase(), desde).all<CompraLinha>()).results;
   for (const c of pendentes) await aplicarNaConta(db, conta, c, CORTESIA_PAGA_POR, agora);
   return pendentes.length;
+}
+
+/**
+ * Os avisos do fim da cortesia paga desta conta (cortesia-paga-aviso-core.ts), criados quando o app dela busca os
+ * recados: na véspera e depois do fim, um recado só para ela, com o botão de assinar. Quem já assina o add-on não é
+ * avisado, e o aviso que ainda estava no app dela é cancelado (não faz sentido pedir para assinar a quem assinou).
+ * Respeita quem desligou os recados de oferta. `addons` é o catálogo à venda no ambiente: add-on fora dele não tem
+ * preço nem onde assinar, então não gera aviso. Devolve quantos recados criou.
+ */
+export async function avisarFimDaCortesiaPaga(db: D1Database, conta: ContaLinha, p: { addons: readonly OfertaAddon[]; consoleOrigin: string; agora: string }): Promise<number> {
+  const compras = (await db.prepare(
+    "SELECT p.id, p.produto, p.avisada_vespera, p.avisada_fim, c.fim AS fim_da_compra, c.encerrada_em, " +
+    "(SELECT MAX(x.fim) FROM cortesias x WHERE x.conta_id = p.conta_id AND x.tipo = 'addon' AND x.produto = p.produto AND x.encerrada_em IS NULL) AS fim_vigente " +
+    "FROM cortesias_pagas p JOIN cortesias c ON c.id = p.cortesia_id WHERE p.conta_id = ?1 AND p.estado = 'aplicada' ORDER BY p.paga_em DESC LIMIT 3",
+  ).bind(conta.id).all<{ id: string; produto: string; avisada_vespera: string | null; avisada_fim: string | null; fim_da_compra: string; encerrada_em: string | null; fim_vigente: string | null }>()).results;
+  let criados = 0;
+  const vistos = new Set<string>();
+  // Tira do app os avisos desta conta que ainda estavam lá: aviso novo substitui o anterior, e quem assinou não vê mais nenhum.
+  const cancelar = async (): Promise<void> => { await db.prepare("UPDATE recados SET cancelado_em = ?3 WHERE criado_por = ?1 AND alvo_tipo = 'conta' AND alvo = ?2 AND cancelado_em IS NULL AND expira_em > ?3").bind(AVISO_POR, conta.id, p.agora).run(); };
+  for (const c of compras) {
+    if (vistos.has(c.produto)) continue;
+    vistos.add(c.produto);
+    const pago = await db.prepare("SELECT 1 AS x FROM addons_pagos WHERE conta_id = ?1 AND produto = ?2 AND expires_at > ?3").bind(conta.id, c.produto, p.agora).first();
+    if (pago !== null) { await cancelar(); continue; }
+    if (conta.recados_ofertas === 0) continue;
+    // Até quando a pessoa tem o add-on por cortesia: o fim mais tarde entre as cortesias dela que ninguém encerrou (o
+    // admin pode ter dado mais dias) e a hora em que a da compra parou de valer (encerrada antes do prazo: a hora do
+    // encerramento; encerrada depois de vencida: o prazo dela, senão o "acabou" sairia de novo com a hora errada).
+    const daCompra = c.encerrada_em !== null && Date.parse(c.encerrada_em) < Date.parse(c.fim_da_compra) ? c.encerrada_em : c.fim_da_compra;
+    const fim = c.fim_vigente !== null && Date.parse(c.fim_vigente) > Date.parse(daCompra) ? c.fim_vigente : daCompra;
+    const agoraMs = Date.parse(p.agora);
+    const momento = momentoDoAviso({ fim, agoraMs, avisadaVespera: c.avisada_vespera, avisadaFim: c.avisada_fim });
+    // A cortesia foi esticada depois do aviso da véspera: o "acaba em…" do prazo antigo sai do app.
+    if (momento === null && agoraMs < Date.parse(fim) && c.avisada_vespera !== null && c.avisada_vespera !== fim) await cancelar();
+    const oferta = p.addons.find((a) => a.nome === c.produto);
+    if (momento === null || oferta === undefined) continue;
+    const recado = recadoDoAviso(momento, { addon: c.produto, fim, centavos: oferta.centavos, consoleOrigin: p.consoleOrigin });
+    if (recado === null) continue;
+    // A marca vai antes do recado e só anda se este fim ainda não foi avisado: duas buscas ao mesmo tempo não criam dois.
+    const coluna = momento === "vespera" ? "avisada_vespera" : "avisada_fim";
+    const marca = await db.prepare(`UPDATE cortesias_pagas SET ${coluna} = ?2 WHERE id = ?1 AND (${coluna} IS NULL OR ${coluna} <> ?2)`).bind(c.id, fim).run();
+    if ((marca.meta.changes ?? 0) === 0) continue;
+    await cancelar();
+    const id = uuid();
+    await db.batch([
+      db.prepare("INSERT INTO recados (id, texto, botao_rotulo, botao_url, alvo_tipo, alvo, criado_por, criado_em, expira_em) VALUES (?1, ?2, ?3, ?4, 'conta', ?5, ?6, ?7, ?8)").bind(id, recado.texto, recado.botaoRotulo, recado.botaoUrl, conta.id, AVISO_POR, p.agora, recado.expiraEm),
+      db.prepare("INSERT INTO recados_entrega (recado_id, conta_id, criado_em) VALUES (?1, ?2, ?3)").bind(id, conta.id, p.agora),
+    ]);
+    await auditar(db, AVISO_POR, "recado.enviado", conta.id, `conta · fim da cortesia de ${c.produto} (${momento === "vespera" ? "véspera" : "acabou"}) · ${recado.texto.slice(0, 60)}`, p.agora);
+    criados++;
+  }
+  return criados;
 }

@@ -154,7 +154,13 @@ avisados na página, antes de pagar, com a mesma frase nos três casos (a rota n
 conta do e-mail, quando ela existe, e auditoria sempre. **O link de pagamento fixo da AbacatePay não libera
 sozinho**: o aviso de cada venda dele chega com `status: "ACTIVE"`, `paidAmount: null` e `customer` vazio (só o nome e
 o CPF de quem pagou o Pix), então não há como saber de quem é. A venda por ele vira revisão ("venda pelo link fixo,
-que não diz quem pagou") e o admin libera à mão, achando o comprador no painel da AbacatePay.
+que não diz quem pagou") e o admin libera à mão, achando o comprador no painel da AbacatePay. **Avisos do fim**
+(`src/cortesia-paga-aviso-core.ts`): quem comprou recebe dois recados no app, criados em `GET /conta/recados` (o site
+não tem tarefa agendada: o aviso nasce quando o app da pessoa busca os recados): nas últimas 24 h, "Sua cortesia…
+acaba em DD/MM, às HH:MM (horário de Brasília)"; depois do fim, por até 7 dias, "Sua cortesia… acabou". Os dois têm o
+botão "Assinar por R$ 249/mês" (o preço do catálogo), que abre a página do item no Marketplace do console. Um aviso
+substitui o anterior, o mesmo fim não avisa duas vezes (`cortesias_pagas.avisada_vespera` / `avisada_fim`), quem
+assina deixa de ver o aviso, e quem desligou os recados de oferta não recebe.
 
 **Código por visita (lead do WhatsApp).** Na home, todo botão de WhatsApp para o nosso número leva no fim da mensagem
 pronta um código de seis símbolos ("cód: ABC234"), um por aba. No clique, o site grava o código por `POST /lead-ref`
