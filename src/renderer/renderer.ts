@@ -2695,7 +2695,12 @@ void (async () => {
       // Aviso: o pedido da página não deu em nada (a pasta não abriu); o texto é do app, não da página.
       else if (a.acao === "aviso") showTextToast(a.titulo, a.texto);
       // Aba: outra tela da mesma página, numa aba nova do app (o detalhe de uma etapa), com o ID dela.
-      else if (a.acao === "aba") modulosPage?.abrirAba(a);
+      else if (a.acao === "aba") {
+        // a aba que não abre vira aviso na janela do app (a página do módulo não recebe resposta)
+        const r = modulosPage?.abrirAba(a);
+        if (r === "limite") showTextToast("Abas demais", `Feche uma das abas de ${a.rotulo} para abrir outra.`);
+        else if (r === "sem-pagina") showTextToast("A aba não abriu", `Abra a página de ${a.rotulo} de novo, em Módulos, e tente outra vez.`);
+      }
     });
     paintModulosLine();
   }

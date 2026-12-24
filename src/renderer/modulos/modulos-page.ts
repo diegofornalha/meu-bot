@@ -91,7 +91,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => void; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void> } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void> } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -263,17 +263,18 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
    * A página de um módulo pediu outra tela dela numa aba nova (ação `aba`, modulos-pagina-core.ts): o detalhe de uma
    * etapa ao lado do painel, cada aba com o seu ID. O caminho já veio conferido pelo main; aqui ele é sempre resolvido
    * na origem da página que pediu. O mesmo caminho pedido de novo traz a aba para a frente. No máximo
-   * `ABAS_POR_MODULO` abertas por módulo: a que passar disso não abre.
+   * `ABAS_POR_MODULO` abertas por módulo: a que passar disso não abre. Quem chama avisa a pessoa do que não abriu
+   * ("limite", ou "sem-pagina" quando a página do módulo não está aberta nesta janela).
    */
-  function abrirAba(a: { id: string; caminho: string; titulo: string }): void {
+  function abrirAba(a: { id: string; caminho: string; titulo: string }): "aberta" | "limite" | "sem-pagina" {
     const mae = paginas.get(a.id);
-    if (mae === undefined || mae.origem === null || mae.particao === null) return;
+    if (mae === undefined || mae.origem === null || mae.particao === null) return "sem-pagina";
     let src: string;
-    try { const u = new URL(a.caminho, mae.origem); if (u.origin !== mae.origem) return; src = u.href; } catch { return; }
+    try { const u = new URL(a.caminho, mae.origem); if (u.origin !== mae.origem) return "sem-pagina"; src = u.href; } catch { return "sem-pagina"; }
     const pid = idDaAba(a.id, a.caminho);
     let p = abas.get(pid);
     const aberta = p !== undefined && p.page.tabEl !== null;
-    if (!aberta && [...abas.entries()].filter(([k, x]) => k.startsWith(`modulo-${a.id}@`) && x.page.tabEl !== null).length >= ABAS_POR_MODULO) return;
+    if (!aberta && [...abas.entries()].filter(([k, x]) => k.startsWith(`modulo-${a.id}@`) && x.page.tabEl !== null).length >= ABAS_POR_MODULO) return "limite";
     if (p === undefined) {
       const painel = el("section", "acervo-panel modulo-pagina-panel"); painel.hidden = true;
       const aviso = el("div", "modulo-pagina-aviso"); const caixa = el("div", "modulo-pagina-tela");
@@ -286,6 +287,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // (`/a-b` e `/a/b`): a tela é carregada de novo, para a aba mostrar sempre o que foi pedido.
     if (!aberta || p.origem !== mae.origem || p.caminho !== a.caminho) { p.origem = mae.origem; p.caminho = a.caminho; p.aviso.replaceChildren(); p.caixa.replaceChildren(telaDoModulo(mae.particao, src, mae.modulo.rotulo, p.aviso)); }
     deps.openPage(p.page);
+    return "aberta";
   }
 
   /** A pessoa clicou em Aprovado na caixa de áudio do app: a página do módulo recebe o aviso (modulos-resposta-core.ts). */

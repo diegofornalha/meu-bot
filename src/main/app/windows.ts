@@ -32,7 +32,8 @@ let lastFocusedHost: string | null = null;
 /** Quando a página de um módulo abriu a última pasta (a ação `pasta`). */
 let ultimaPasta = 0;
 let ultimoAudio = 0;
-let ultimaAba = 0;
+/** Quando a página de cada módulo (pela partição: uma por máquina e módulo) pediu a última aba (a ação `aba`). */
+const ultimaAba = new Map<string, number>();
 const graceTimers = new Map<string, NodeJS.Timeout>();
 
 /** Carência antes de derrubar o túnel de uma máquina sem janela. */
@@ -243,11 +244,12 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
             });
           }
         } else if (a?.acao === "aba") {
-          // Uma por segundo: abrir aba traz a aba para a frente, e uma página em laço não pode tomar a tela da pessoa.
-          if (reg !== null && Date.now() - ultimaAba >= 1000 && !win.isDestroyed()) {
-            ultimaAba = Date.now();
-            win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, ...a });
-            log(`[modulos] ${reg.rotulo}: abrir aba ${a.caminho}`);
+          // Uma por segundo por página de módulo: abrir aba traz a aba para a frente, e uma página em laço não pode tomar
+          // a tela da pessoa. O pedido descartado fica no log.
+          if (reg !== null && !win.isDestroyed()) {
+            const cabe = Date.now() - (ultimaAba.get(pag) ?? 0) >= 1000;
+            if (cabe) { ultimaAba.set(pag, Date.now()); win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, ...a }); }
+            log(`[modulos] ${reg.rotulo}: abrir aba ${a.caminho} ${cabe ? "ok" : "ignorado (uma por segundo)"}`);
           }
         } else if (a !== null && reg !== null) { if (!win.isDestroyed()) win.webContents.send("modulos:acao", { id: reg.id, rotulo: reg.rotulo, ...a }); }
         else if (/^https:\/\//.test(url)) void shell.openExternal(url);
