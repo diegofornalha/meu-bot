@@ -27,7 +27,26 @@ test("lateral: marcar, desmarcar e acertar o nome pelo manifesto", () => {
   l = L.marcarNaLateral(l, { id: "a", rotulo: "A" }, false);
   assert.deepEqual(l, [{ id: "b", rotulo: "B" }]);
   assert.deepEqual(L.renomearNaLateral(l, [{ id: "b", rotulo: "Bê" }]), [{ id: "b", rotulo: "Bê" }]);
-  assert.deepEqual(L.renomearNaLateral(l, []), l, "módulo que sumiu da máquina fica, com o nome de antes");
+  assert.deepEqual(L.renomearNaLateral(l, []), l, "módulo que não veio na lista fica, com o nome de antes");
+});
+
+test("lateral: módulo removido da máquina sai, e a escolha é esquecida (instalado de novo, volta ao padrão)", () => {
+  const lista = [{ id: "video-biblia", rotulo: "Vídeo bíblico" }, { id: "b", rotulo: "B" }];
+  const r = L.esquecerModulo(lista, ["video-biblia", "b"], "video-biblia");
+  assert.deepEqual(r, { lista: [{ id: "b", rotulo: "B" }], decididos: ["b"] });
+  const volta = L.incluirLigados(r.lista, r.decididos, [{ id: "video-biblia", rotulo: "Vídeo bíblico", ligado: true }]);
+  assert.deepEqual(volta.lista.map((x) => x.id), ["b", "video-biblia"]);
+  assert.match(fonte("renderer/modulos/modulos-page.ts"), /modulosRemover\(m\.id\);\s*if \(r\.ok\) \{ const sem = esquecerModulo\(/, "só esquece quando a remoção deu certo");
+});
+
+test("lateral: cada linha tem um × que a tira dali, fora do botão da linha e sem depender do hover", () => {
+  const r = fonte("renderer/renderer.ts");
+  assert.match(r, /x\.setAttribute\("aria-label", `Tirar \$\{m\.rotulo\} da lateral`\);/);
+  assert.match(r, /pg\.tirarDaLateral\(m\.id\)/);
+  assert.match(r, /item\.append\(b, x\);/, "botão irmão: botão dentro de botão não vale");
+  const regra = /\n\.modulo-lateral-x \{([^}]*)\}/.exec(fonte("renderer/style.css"))?.[1] ?? "";
+  assert.notEqual(regra, "");
+  assert.doesNotMatch(regra, /opacity|visibility|display: none/);
 });
 
 test("lateral: módulo ligado entra marcado da primeira vez; quem desmarcou não volta", () => {
@@ -59,6 +78,24 @@ test("lateral: a página do módulo realça a linha dele, se existe; senão a de
   assert.equal(linhaDaPagina("modulo-video-biblia", (id) => id === "modulo-video-biblia-line"), "modulo-video-biblia-line");
   assert.equal(linhaDaPagina("modulo-video-biblia", () => false), "modulos-line");
   assert.equal(linhaDaPagina("modulo-crm"), "modulos-line");
+});
+
+test("página do módulo: o window.open dela chega ao main (allowpopups), que nega toda janela", () => {
+  assert.match(fonte("renderer/modulos/modulos-page.ts"), /v\.setAttribute\("allowpopups", ""\);/);
+  assert.match(fonte("main/app/windows.ts"), /lerAcao\(url, reg\.origem\)[\s\S]{0,2400}return \{ action: "deny" \};/);
+  // o áudio vai para a janela do app (a caixa do modulos-audio.ts), nunca de volta para a página
+  assert.match(fonte("main/app/windows.ts"), /a\?\.acao === "audio"[\s\S]{0,800}void audioParaTocar\(a\.caminho, os\.homedir\(\)\)\.then\([\s\S]{0,300}win\.webContents\.send\("modulos:acao"/);
+  // a pasta que não abre vira aviso na janela do app (texto do app), e a janela mostra
+  assert.match(fonte("main/app/windows.ts"), /p\.fazer === "avisar"[^\n]*win\.webContents\.send\("modulos:acao", \{ id: reg\.id, rotulo: reg\.rotulo, acao: "aviso", \.\.\.AVISO_PASTA \}\)/);
+  assert.match(fonte("renderer/renderer.ts"), /a\.acao === "aviso"\) showTextToast\(a\.titulo, a\.texto\)/);
+  assert.match(fonte("renderer/renderer.ts"), /a\.acao === "audio"\) abrirAudioDoModulo\(a,[^\n]*modulosPage\?\.responderPagina\(a\.id, a\.ref\)/);
+  assert.match(fonte("renderer/index.html"), /media-src 'self' blob:;/);
+});
+
+test("resposta à página do módulo: só a ação, a referência que ela mandou e o clique da pessoa", async () => {
+  const R = await import("../../dist/renderer/modulos/modulos-resposta-core.js");
+  assert.equal(R.codigoDaResposta("audio", "v005", "aprovado"), 'window.dispatchEvent(new CustomEvent("meu-bot:resposta",{detail:{"acao":"audio","ref":"v005","resultado":"aprovado"}}))');
+  for (const r of ["", "a b", 'x"y', "v005;alert(1)", "</script>", "a".repeat(61)]) assert.equal(R.codigoDaResposta("audio", r, "aprovado"), null, r);
 });
 
 test("lateral: o checkbox fica ao lado do Testar conexão e a lateral desenha as linhas", () => {

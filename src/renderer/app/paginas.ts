@@ -64,7 +64,7 @@ function alternarFixada(page: PageTab): void {
  * "Você está aqui" na lateral: a linha da página que está na frente ganha aria-current="page" (o realce é do
  * style.css); com uma conversa na frente, nenhuma. Uma linha só por vez: quem a tinha antes perde.
  */
-function pintarLinhaAtiva(): void {
+export function pintarLinhaAtiva(): void {
   const alvo = linhaDaPagina(pageActive?.id ?? null, (id) => document.getElementById(id) !== null);
   for (const l of document.querySelectorAll<HTMLElement>('#atalhos [aria-current="page"]')) if (l.id !== alvo) l.removeAttribute("aria-current");
   if (alvo !== null) document.getElementById(alvo)?.setAttribute("aria-current", "page");

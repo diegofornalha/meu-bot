@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
   <!-- style-src 'unsafe-inline' só por causa do xterm.js, que injeta <style> para o renderer DOM (e volta a ele se o WebGL cair). Scripts seguem 'self'. -->
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>meu-bot</title>

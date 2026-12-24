@@ -76,6 +76,61 @@ test("ações da página: só /__meu-bot/acao na origem do forward, só chat com
   for (const u of [`${o}/__meu-bot/acao?acao=chat&texto=`, `${o}/__meu-bot/acao?acao=enviar&texto=x`, `${o}/__meu-bot/acao?acao=planilha&link=x`, `${o}/outra?acao=chat&texto=x`, `http://127.0.0.1:9/__meu-bot/acao?acao=chat&texto=x`, `https://evil.com/__meu-bot/acao?acao=chat&texto=x`, "lixo"]) assert.equal(P.lerAcao(u, o), null, u);
 });
 
+test("ação pasta: só pasta que existe dentro da pasta pessoal; nada oculto, com extensão ou por atalho para fora", () => {
+  const o = P.origemForward(51234), url = (c) => `${o}/__meu-bot/acao?acao=pasta&caminho=${encodeURIComponent(c)}`;
+  assert.deepEqual(P.lerAcao(url("~/Desktop/vídeos"), o), { acao: "pasta", caminho: "~/Desktop/vídeos" });
+  for (const c of ["", "~", "~/", "/etc", "Desktop", "~/a\nb", "file:///etc", `~/${"a".repeat(401)}`]) assert.equal(P.lerAcao(url(c), o), null, c);
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "pasta-"))), casa = path.join(base, "casa");
+  try {
+    for (const d of ["vídeos/textos", ".ssh", "Jogo.app/Contents", "real"]) fs.mkdirSync(path.join(casa, d), { recursive: true });
+    fs.mkdirSync(path.join(base, "fora")); fs.writeFileSync(path.join(casa, "arquivo"), "");
+    fs.symlinkSync(path.join(base, "fora"), path.join(casa, "atalho")); fs.symlinkSync(path.join(casa, "Jogo.app"), path.join(casa, "disfarce")); fs.symlinkSync(path.join(casa, "real"), path.join(casa, "motor"));
+    assert.equal(P.pastaParaAbrir("~/vídeos/textos", casa), path.join(casa, "vídeos/textos"));
+    assert.equal(P.pastaParaAbrir("~/motor", casa), path.join(casa, "real"), "atalho para dentro vale");
+    for (const c of ["~/.", "~/..", "~/../fora", "~/.ssh", "~/Jogo.app", "~/Jogo.app/Contents", "~/disfarce", "~/atalho", "~/arquivo", "~/nada"]) assert.equal(P.pastaParaAbrir(c, casa), null, c);
+    // o pedido: abre; a pasta que não abre vira aviso para a pessoa (não um clique sem resposta); clique repetido é ignorado
+    assert.deepEqual(P.pedidoDePasta("~/vídeos/textos", casa, 5000), { fazer: "abrir", pasta: path.join(casa, "vídeos/textos") });
+    for (const c of ["~/nada", "~/.ssh", "~/atalho", "~/Jogo.app"]) assert.deepEqual(P.pedidoDePasta(c, casa, 5000), { fazer: "avisar" }, c);
+    assert.deepEqual(P.pedidoDePasta("~/vídeos/textos", casa, P.PASTA_INTERVALO_MS - 1), { fazer: "ignorar" });
+    assert.deepEqual(P.pedidoDePasta("~/nada", casa, 0), { fazer: "ignorar" }, "a recusa repetida também não vira uma fila de avisos");
+    assert.deepEqual(P.pedidoDePasta("~/nada", casa, P.PASTA_INTERVALO_MS), { fazer: "avisar" });
+    assert.ok(P.AVISO_PASTA.titulo !== "" && P.AVISO_PASTA.texto !== "");
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
+test("ação áudio: só mp3 que existe dentro da pasta pessoal; nada oculto, de outro tipo, vazio, grande demais ou por atalho para fora", async () => {
+  const o = P.origemForward(51234), url = (c, mais = "") => `${o}/__meu-bot/acao?acao=audio&caminho=${encodeURIComponent(c)}${mais}`;
+  assert.deepEqual(P.lerAcao(url("~/vídeos/2-audios/005_antes.mp3", `&titulo=${encodeURIComponent("v005 · Antes\nde Mosias")}&texto=${encodeURIComponent("Ouvi e aprovo o mp3 do v005.")}`), o),
+    { acao: "audio", caminho: "~/vídeos/2-audios/005_antes.mp3", titulo: "v005 · Antes de Mosias", texto: "Ouvi e aprovo o mp3 do v005.", ref: "" });
+  assert.deepEqual(P.lerAcao(url("~/a.MP3"), o), { acao: "audio", caminho: "~/a.MP3", titulo: "", texto: "", ref: "" }, "sem título nem pedido: a caixa só toca");
+  assert.equal(P.lerAcao(url("~/a.mp3", "&ref=v005"), o).ref, "v005");
+  for (const r of ["a b", "x\"y", "<b>", "a".repeat(61), "v005;alert(1)"]) assert.equal(P.lerAcao(url("~/a.mp3", `&ref=${encodeURIComponent(r)}`), o).ref, "", r);
+  assert.equal(P.lerAcao(url("~/a.mp3", `&titulo=${"t".repeat(300)}&texto=${"x".repeat(P.TEXTO_DO_CHAT_MAX + 50)}`), o).titulo.length, 200);
+  assert.equal(P.lerAcao(url("~/a.mp3", `&texto=${"x".repeat(P.TEXTO_DO_CHAT_MAX + 50)}`), o).texto.length, P.TEXTO_DO_CHAT_MAX);
+  for (const c of ["", "~", "~/", "~/a.mp4", "~/a.mp3.sh", "~/pasta", "/etc/a.mp3", "a.mp3", "~/a\nb.mp3", "file:///etc/a.mp3", `~/${"a".repeat(400)}.mp3`]) assert.equal(P.lerAcao(url(c), o), null, c);
+  assert.equal(P.lerAcao(url("~/a.mp3").replace(o, "http://127.0.0.1:1"), o), null, "de outra origem não vale");
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "audio-"))), casa = path.join(base, "casa");
+  try {
+    for (const d of ["vídeos/2-audios", ".ssh", "pasta.mp3", "real"]) fs.mkdirSync(path.join(casa, d), { recursive: true });
+    fs.mkdirSync(path.join(base, "fora"));
+    fs.writeFileSync(path.join(casa, "vídeos/2-audios/005_antes.mp3"), "som"); fs.writeFileSync(path.join(casa, "real/voz.MP3"), "outro som");
+    fs.writeFileSync(path.join(casa, "vazio.mp3"), ""); fs.writeFileSync(path.join(casa, ".ssh/chave.mp3"), "x"); fs.writeFileSync(path.join(casa, "segredo.txt"), "x"); fs.writeFileSync(path.join(base, "fora/de-fora.mp3"), "x");
+    fs.symlinkSync(path.join(casa, "segredo.txt"), path.join(casa, "disfarce.mp3")); fs.symlinkSync(path.join(base, "fora/de-fora.mp3"), path.join(casa, "atalho.mp3")); fs.symlinkSync(path.join(casa, "real"), path.join(casa, "motor"));
+    const grande = path.join(casa, "grande.mp3"); fs.closeSync(fs.openSync(grande, "w")); fs.truncateSync(grande, P.AUDIO_MAX_BYTES + 1);
+    const pedido = P.audioParaTocar("~/vídeos/2-audios/005_antes.mp3", casa);
+    assert.ok(pedido instanceof Promise, "a leitura não prende o processo principal");
+    const som = await pedido;
+    assert.equal(som.nome, "005_antes.mp3"); assert.equal(Buffer.from(som.dados).toString(), "som");
+    assert.equal((await P.audioParaTocar("~/motor/voz.MP3", casa)).nome, "voz.MP3", "atalho para dentro vale");
+    const limite = path.join(casa, "no-limite.mp3"); fs.closeSync(fs.openSync(limite, "w")); fs.truncateSync(limite, P.AUDIO_MAX_BYTES);
+    assert.equal((await P.audioParaTocar("~/no-limite.mp3", casa)).dados.length, P.AUDIO_MAX_BYTES, "no limite ainda toca");
+    assert.ok(P.AUDIO_MAX_BYTES <= 20 * 1024 * 1024);
+    for (const c of ["~/.", "~/..", "~/../fora/de-fora.mp3", "~/.ssh/chave.mp3", "~/segredo.txt", "~/disfarce.mp3", "~/atalho.mp3", "~/pasta.mp3", "~/vazio.mp3", "~/grande.mp3", "~/nada.mp3"]) assert.equal(await P.audioParaTocar(c, casa), null, c);
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
 test("ação planilha: link, aba e tipo validados; a resposta do módulo vira texto puro cortado", () => {
   const o = P.origemForward(51234);
   const L = encodeURIComponent("https://docs.google.com/spreadsheets/d/abcdefghijklmnopqrstuvwxyz123/edit");
