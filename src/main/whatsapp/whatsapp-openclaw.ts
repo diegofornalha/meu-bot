@@ -201,8 +201,13 @@ PY`;
         // Sem código de saída: o prazo estourou (o runSsh matou a conexão) ou o ssh nem abriu. O script não para na
         // máquina por isso: numa máquina ocupada ele terminou de gravar 7 s depois de o app desistir e mostrar, como
         // erro, o "No change" das primeiras gravações. Então o app relê o que ficou antes de dizer qualquer coisa.
-        const depois = politicaGravada((await run(gw(host), `${confere}\n`, 20_000)).stdout);
+        const rel = await run(gw(host), `${confere}\n`, 20_000);
+        const depois = politicaGravada(rel.stdout);
         if (depois !== null && politicaIgual(depois, dm, allow)) { log(`[whatsapp] ${host}: dmPolicy=${policy} (gravada; a máquina passou dos ${prazo / 1000} s)`); return; }
+        // Nem o script nem a releitura disseram nada e há um motivo no stderr: o ssh não abriu (o `error` do spawn também
+        // chega sem código). Dizer "máquina ocupada" aí enganaria.
+        const semConexao = r.stdout.trim() === "" && rel.code === null ? (r.stderr.trim() || rel.stderr.trim()) : "";
+        if (semConexao !== "") throw new Error(`não consegui falar com a máquina para mudar a política: ${ultimaLinha(semConexao)}`);
         throw new Error(`a máquina não terminou de gravar a política em ${prazo / 1000} s (está ocupada ou com o OpenClaw reiniciando) e ${depois === null ? "não consegui ler como ficou" : "ela ainda não mudou"}. A gravação pode terminar sozinha: espere um minuto e confira antes de tentar de novo.`);
       }
       if (r.code !== 0) throw new Error(`não consegui mudar a política: ${erroOpenclaw(r.stderr) || motivoNoStdout(r.stdout) || `o script saiu com o código ${r.code} sem dizer o motivo`}`);

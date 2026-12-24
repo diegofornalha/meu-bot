@@ -349,7 +349,8 @@ export const OPENCLAW_ESPERA_MS = 6 * 5_000;
  */
 export function erroOpenclaw(stderr: string): string {
   if (/retry when it finishes|retry after maintenance finishes/.test(stderr)) return "o OpenClaw desta máquina está reiniciando (estado em manutenção); espere uns segundos e tente de novo";
-  const problema = /^\s+- (?:<root>: )?(.+)$/m.exec(stderr);
+  // Valor recusado pelo esquema ("Config validation failed: caminho: motivo"): a última linha seria só a dica de como corrigir.
+  const problema = /^\s+- (?:<root>: )?(.+)$/m.exec(stderr) ?? /^Config validation failed: (.+)$/m.exec(stderr);
   const linha = problema?.[1] ?? stderr.trim().split("\n").filter((l) => l.trim() !== "" && !/^(Audit, status, health|Inspect:|Fix:|Resolve the read error|Run "openclaw doctor)/.test(l.trim())).pop() ?? "";
   return linha.trim();
 }
@@ -366,9 +367,15 @@ export const motivoNoStdout = (stdout: string): string => {
  * Várias chaves do openclaw.json numa chamada só da CLI (`config set --batch-json`, que o OpenClaw valida e grava de uma
  * vez). Cada `openclaw config set` sobe o Node do zero: uns 3 s com a máquina livre e dezenas com ela ocupada; seis em
  * fila, numa máquina instalando a voz e reiniciando o gateway, passaram do prazo de quem mudava a política.
+ * A opção existe no OpenClaw 2026.6.1 (o mais antigo visto em campo) e no 2026.9.9 que o app instala. Uma CLI mais
+ * velha, que a recuse ("does not recognize option" / "unknown option"), recebe as mesmas chaves uma a uma, como antes;
+ * qualquer outro erro do lote sai com o stderr inteiro.
  */
-export const configLoteSh = (pares: readonly (readonly [caminho: string, valor: unknown])[]): string =>
-  `openclaw config set --batch-json '${JSON.stringify(pares.map(([path, value]) => ({ path, value }))).replace(/'/g, "")}'`;
+export const configLoteSh = (pares: readonly (readonly [caminho: string, valor: unknown])[]): string => {
+  const json = (v: unknown): string => JSON.stringify(v).replace(/'/g, "");
+  const umAUm = pares.map(([caminho, valor]) => `openclaw config set ${caminho} '${json(valor)}' --strict-json`).join(" && ");
+  return `{ LOTE_ERR=$(mktemp); if openclaw config set --batch-json '${json(pares.map(([path, value]) => ({ path, value })))}' 2>"$LOTE_ERR"; then rm -f "$LOTE_ERR"; elif grep -q "does not recognize option\\|unknown option" "$LOTE_ERR"; then rm -f "$LOTE_ERR"; ${umAUm}; else cat "$LOTE_ERR" >&2; rm -f "$LOTE_ERR"; false; fi; }`;
+};
 /**
  * Quem o agente responde nas DMs da conta, num lote só. "open" leva o `allowFrom ["*"]` junto (sem o "*", o OpenClaw
  * descarta todas as mensagens); "allowlist" leva o `selfChatMode` (as mensagens que você manda para o próprio número
