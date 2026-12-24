@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<!-- MODELO de agentesgrok.com/lp-meu-bot-video (src/video-pagina.ts põe o preço do Marketplace). Sozinha NÃO É SERVIDA: o caminho deste arquivo responde a 404. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>meu-bot-video: escreva uma frase, receba o vídeo pronto</title>
+<meta name="description" content="O app para Mac em que o agente escreve a história, monta o vídeo cartoon de divulgação e espera o seu OK em cada etapa. {{PRECO}} por mês, cancele quando quiser.">
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:title" content="meu-bot-video: escreva uma frase, receba o vídeo pronto">
+<meta property="og:image" content="https://agentesgrok.com/site/video/predio.jpg">
+<link rel="icon" href="/site/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site/video.css">
+</head>
+<body>
+
+<svg width="0" height="0" class="simbolos" aria-hidden="true">
+<symbol id="ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><path d="M7.5 7.5h.01"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="M11 4 9.2 9.2 4 11l5.2 1.8L11 18l1.8-5.2L18 11l-5.2-1.8zM19 3v4M21 5h-4M5 18v3M6.500 19.500h-3"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+<symbol id="trend" viewBox="0 0 24 24"><path d="m22 7-8.500 8.500-5-5L2 17M16 7h6v6"/></symbol>
+<symbol id="fire" viewBox="0 0 24 24"><path d="M8.500 14.500A2.500 2.500 0 0 0 11 12c0-1.400-.5-2-1-3-1.100-2.100-.2-4.100 2-6 .5 2.500 2 4.900 4 6.500s3 3.500 3 5.500a7 7 0 1 1-14 0c0-1.200.4-2.300 1-3a2.500 2.500 0 0 0 2.500 2.500z"/></symbol>
+<symbol id="dash" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-dasharray="4 3.850"/></symbol>
+<symbol id="share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></symbol>
+<symbol id="clip" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></symbol>
+<symbol id="dir" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8L10 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v6h6M8 13h8M8 17h8"/></symbol>
+<symbol id="term" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+<symbol id="som" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+<symbol id="mudo" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+
+<main>
+<section class="hero"><div class="wrap">
+  <div>
+    <span class="pill"><svg class="i"><use href="#star"/></svg>meu-bot-video · app para Mac</span>
+    <h1>Escreva uma frase. <span class="grad">Receba o vídeo pronto.</span></h1>
+    <p class="lead soft">Divulgue a sua empresa sem gravar, sem editar e sem aparecer. O agente propõe a história, escreve o roteiro e monta o vídeo cartoon. <strong>Nada segue sem o seu OK.</strong></p>
+    <div class="cta">
+      <a class="btn main" href="#oferta">Ver a oferta<svg class="i"><use href="#right"/></svg></a>
+      <a class="btn line" href="#galeria">Ver animações</a>
+    </div>
+    <ul class="ticks">
+      <li><svg class="i"><use href="#ok"/></svg>{{PRECO}} por mês</li>
+      <li><svg class="i"><use href="#ok"/></svg>Cancele quando quiser</li>
+      <li><svg class="i"><use href="#ok"/></svg>Você aprova cada etapa</li>
+    </ul>
+    <dl class="stats">
+      <div><dt>Para começar</dt><dd>1 frase</dd></div>
+      <div><dt>Histórias propostas</dt><dd>3 por ideia</dd></div>
+      <div><dt>Estilos no catálogo</dt><dd>99</dd></div>
+      <div><dt>Narração</dt><dd>Opcional</dd></div>
+    </dl>
+  </div>
+  <figure>
+    <div class="phone" id="tela">
+      <div class="bars" id="bars" aria-hidden="true"></div>
+      <video id="hv" muted playsinline preload="metadata"></video>
+      <button class="zone prev" id="hprev" aria-label="Vídeo anterior"></button>
+      <button class="zone next" id="hnext" aria-label="Próximo vídeo"></button>
+      <div class="ctl"><button id="hplay" aria-label="Pausar"><svg class="i"><use href="#pause"/></svg></button><button id="hsom" aria-label="Ligar o som"><svg class="i"><use href="#mudo"/></svg></button></div>
+    </div>
+    <figcaption><span id="hcap"></span> · <a class="g" href="#galeria">ver todos</a>
+      <p>Animações nossas, feitas fora do app. Toque nos lados para trocar.</p></figcaption>
+  </figure>
+</div></section>
+
+<section><div class="wrap proof">
+  <div>
+    <span class="eyebrow"><svg class="i"><use href="#trend"/></svg>Estudo de vídeos curtos</span>
+    <h2>Só uma boa animação não basta. A história pesa.</h2>
+    <p class="soft">Estes vídeos são de outro criador e não foram feitos com o meu-bot-video. A animação muda de um motor radial, com 36 segundos, teve <strong>143 mil visualizações</strong>. Outro vídeo do mesmo canal tinha <span class="g">duração de 15 a 17 s</span>, <span class="g">narração séria</span>, <span class="g">trocadilho de animal com veículo</span> e <span class="g">salto de +9 dB no clímax</span>. Chegou a <span class="g">39,4 milhões</span>.</p>
+    <p class="mute">É por isso que o meu-bot-video começa pela <strong>história</strong>, não pela animação: você escolhe entre três antes de qualquer cena ser montada. O resultado de cada vídeo depende do tema, do canal e do público.</p>
+  </div>
+  <div class="card">
+    <div class="chead"><span>Mesmo canal · resultados lado a lado</span><span class="mute">Auditoria de dez. 2026</span></div>
+    <div class="seg" id="metrica" role="group" aria-label="Comparar por"><button aria-pressed="true" data-m="v">Visualizações</button><button aria-pressed="false" data-m="e">Engajamento</button></div>
+    <div class="row"><svg class="i"><use href="#fire"/></svg><div>Flamborghini<small>16,4 s · 24 fps · salto de +9,3 dB · voz + trocadilho</small></div><div class="n">39,4 mi<small class="mute">7,52% engaj.</small></div><div class="bar" data-v="39.4" data-e="7.52"><i></i></div></div>
+    <div class="row"><svg class="i"><use href="#fire"/></svg><div>Cowasaki<small>14,8 s · 24 fps · salto de +8,9 dB · voz + trocadilho</small></div><div class="n">12,7 mi<small class="mute">6,77% engaj.</small></div><div class="bar" data-v="12.7" data-e="6.77"><i></i></div></div>
+    <div class="row"><svg class="i"><use href="#fire"/></svg><div>Furrari<small>17,0 s · 24 fps · salto de +8,3 dB · dia 1</small></div><div class="n">694 mil<small class="mute">8,41% engaj.</small></div><div class="bar" data-v="0.694" data-e="8.41"><i></i></div></div>
+    <div class="row off"><svg class="i"><use href="#dash"/></svg><div>Motor radial mudo (controle)<small>35,5 s · sem voz · sem trocadilho · áudio linear</small></div><div class="n">143 mil<small class="mute">2,52% engaj.</small></div><div class="bar" data-v="0.143" data-e="2.52"><i></i></div></div>
+    <p class="sum">A diferença foi de <span class="g">275× em visualizações</span>. É uma comparação entre vídeos de um canal, não uma promessa de resultado.</p>
+  </div>
+</div></section>
+
+<section id="galeria"><div class="wrap">
+  <div class="ahead">
+    <div><span class="tag">Vídeos de verdade</span><h2>Aperte o play. Tudo aqui foi desenhado por código.</h2></div>
+    <p>Animações nossas, em estilos diferentes. São exemplos do nosso trabalho com animação por código: não foram feitas com o meu-bot-video nem são os vídeos dos números acima.</p>
+  </div>
+  <div class="seg" id="filtro" role="group" aria-label="Filtrar vídeos"></div>
+  <div class="gal" id="gal"></div>
+</div></section>
+
+<section id="formula"><div class="wrap">
+  <div class="ahead">
+    <div><span class="tag">Por dentro da fórmula</span><h2>Três atos em dezesseis segundos.</h2></div>
+    <p>A sequência dos vídeos do estudo acima. Use como referência ao escrever o seu pedido: isca, explicação e virada.</p>
+  </div>
+  <div class="card tl" id="tl">
+    <div class="tltop"><button class="btn main" id="tplay"><svg class="i"><use href="#play"/></svg><span>Tocar os 16 segundos</span></button>
+      <p aria-live="polite"><b id="tact"></b><span id="tdb" class="mute"></span></p><output id="tt" for="tr">0,0 s</output></div>
+    <div class="curva"><svg viewBox="0 0 1000 170" preserveAspectRatio="none" aria-hidden="true">
+      <path id="area" fill="#57d39a22"/><path id="linha" fill="none" stroke="#57d39a" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+      <span class="lb a1">Ato 1</span><span class="lb a2">Ato 2</span><span class="lb a3">Ato 3 <b class="g">+9 dB</b></span>
+      <i id="agulha"></i><input id="tr" type="range" min="0" max="16.5" step="0.1" value="0" aria-label="Instante do vídeo, em segundos"></div>
+    <p class="mute">Arraste para percorrer o vídeo ou aperte o botão para <strong>ouvir</strong> a diferença de volume. O som é um tom de demonstração.</p>
+  </div>
+</div></section>
+
+<section><div class="wrap"><div class="offer" id="oferta">
+  <div class="deal">
+    <span class="pill"><svg class="i"><use href="#play"/></svg>Como um vídeo seu nasce</span>
+    <h2>Você decide. <span class="g">O agente faz o resto.</span></h2>
+    <blockquote class="ask"><small>Exemplo de pedido</small>“Crie um vídeo mostrando a dor de um dono de clínica que ainda responde tudo sozinho.”</blockquote>
+    <ol class="steps">
+      <li><span>1</span><div><h3>Escolha a história</h3><p>O agente sugere estilos e escreve três histórias a partir da sua frase. Você fica com a melhor.</p></div></li>
+      <li><span>2</span><div><h3>Aprove o roteiro</h3><p>Leia cena por cena, mude o que quiser e ajuste os segundos. Só depois do seu OK o vídeo é montado.</p></div></li>
+      <li><span>3</span><div><h3>Receba o vídeo</h3><p>Com trilha, efeitos e narração, se você quiser. O arquivo fica no seu Mac, pronto para postar.</p></div></li>
+    </ol>
+    <p class="learn"><svg class="i"><use href="#trend"/></svg><span><strong>Ele aprende o seu gosto.</strong> O agente lê as suas avaliações antes de propor o próximo vídeo.</span></p>
+  </div>
+  <div class="price">
+    <h3 class="pname">Assinatura do meu-bot-video</h3>
+    <div class="big"><span>{{PRECO}}</span><small>por mês</small></div>
+    <p class="soft p15">Sem fidelidade. Se cancelar, você usa até o fim do mês pago.</p>
+    <div class="calc">
+      <label for="qtd">Se você fizer <output id="qn" for="qtd">8 vídeos</output> por mês</label>
+      <input id="qtd" type="range" min="1" max="30" value="8">
+      <p>cada um sai por <b id="qv" data-preco="{{PRECO_NUM}}">{{POR_8}}</b></p>
+      <small>É só a divisão da assinatura. O uso da sua conta do Claude é à parte.</small>
+    </div>
+    <ul class="inc">
+      <li><svg class="i"><use href="#ok"/></svg>App meu-bot-video para Mac</li>
+      <li><svg class="i"><use href="#ok"/></svg>Catálogo com 99 estilos, 11 já montados</li>
+      <li><svg class="i"><use href="#ok"/></svg>História, roteiro, trilha e efeitos</li>
+      <li><svg class="i"><use href="#ok"/></svg>Narração em voz local, sem outra assinatura</li>
+      <li><svg class="i"><use href="#ok"/></svg>Mais cinco estúdios de vídeo e imagem</li>
+    </ul>
+    <a class="btn main" href="/account/marketplace/videos" data-mk="contratar" data-item="meu-bot-video" data-nome="Vídeos" data-tipo="app" data-valor="{{PRECO_NUM}}">Assinar o meu-bot-video<svg class="i"><use href="#right"/></svg></a>
+    <p class="under">Você entra na sua conta e conclui a assinatura.</p>
+    <p class="safe"><svg class="i"><use href="#shield"/></svg>Pagamento na página segura da AbacatePay</p>
+    <p class="fit">Antes de assinar, <a href="#requisitos">confira se o seu Mac está pronto</a>.</p>
+  </div>
+</div></div></section>
+
+<section id="requisitos"><div class="wrap two">
+  <div class="card">
+    <span class="eyebrow">O que vem na assinatura</span><h2>Um app, seis jeitos de criar</h2>
+    <ul class="files">
+      <li><svg class="i"><use href="#play"/></svg><div><h3>Vídeo cartoon</h3><p>O principal: vídeos de divulgação com história, som e narração opcional.</p></div></li>
+      <li><svg class="i"><use href="#play"/></svg><div><h3>Vídeo generativo</h3><p>Cenas 3D, pixel art e caracteres, a partir de uma frase.</p></div></li>
+      <li><svg class="i"><use href="#play"/></svg><div><h3>Vídeo de colagem</h3><p>Uma história real narrada em cima de um mapa, de 25 a 60 segundos.</p></div></li>
+      <li><svg class="i"><use href="#play"/></svg><div><h3>Vídeo de cinema</h3><p>Um plano curto em 3D, como um gráfico de barras ou um dominó.</p></div></li>
+      <li><svg class="i"><use href="#play"/></svg><div><h3>Vídeo de fantasia</h3><p>Bonecos 3D em uma cena de 8 a 20 segundos, sem som.</p></div></li>
+      <li><svg class="i"><use href="#play"/></svg><div><h3>Folha de quadros</h3><p>A história em uma imagem só, para ver a ideia antes do vídeo.</p></div></li>
+    </ul>
+  </div>
+  <div class="card">
+    <span class="eyebrow">Antes de assinar</span><h2>O que você precisa ter</h2>
+    <div class="need"><h3>Mac com chip Apple</h3><p>M1 ou mais novo. Mac Intel ainda não funciona.</p></div>
+    <div class="need"><h3>Claude Code com a sua conta</h3><p>É ele que escreve e monta os vídeos. O uso sai do seu plano do Claude.</p></div>
+    <div class="need"><h3>Blender 4.2 ou mais novo</h3><p>Gratuito. O Vídeo cartoon também usa o complemento MCP for Blender. Cinema e fantasia usam só o Blender.</p></div>
+    <div class="need"><h3>Node 22 e ffmpeg</h3><p>Gratuitos. Alguns estúdios pedem também o Google Chrome ou o Python.</p></div>
+    <div class="need"><h3>Ficou em dúvida?</h3><p><a class="g" href="https://wa.me/5521923670743?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20o%20meu-bot-video." rel="noopener" data-ev="falar_whatsapp" data-origem="lp-meu-bot-video">Fale com a gente no WhatsApp</a> antes de assinar.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap faq">
+  <div><span class="tag">Perguntas frequentes</span><h2>Antes de assinar o meu-bot-video</h2><p class="mute">Faltou alguma coisa? <a href="https://wa.me/5521923670743?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20o%20meu-bot-video." rel="noopener" data-ev="falar_whatsapp" data-origem="lp-meu-bot-video">Pergunte no WhatsApp</a>.</p></div>
+  <div>
+    <details><summary>Preciso saber editar vídeo?<svg class="i"><use href="#plus"/></svg></summary><p>Não. Você escreve o pedido, escolhe a história e aprova o roteiro. O agente monta as cenas, o som e o arquivo final.</p></details>
+    <details><summary>Quanto tempo leva um vídeo?<svg class="i"><use href="#plus"/></svg></summary><p>Num estilo já montado, a geração leva cerca de 2 minutos depois do roteiro aprovado. Um estilo novo leva cerca de 30 minutos para ser montado, só na primeira vez. O tempo varia com o seu Mac.</p></details>
+    <details><summary>Tem mais algum custo além dos {{PRECO}}?<svg class="i"><use href="#plus"/></svg></summary><p>A assinatura do meu-bot-video não inclui a do Claude: o agente usa a sua conta. Blender, Node e ffmpeg são gratuitos, e a narração usa uma voz que roda no próprio Mac.</p></details>
+    <details><summary>Preciso assinar o plano Pro do meu-bot?<svg class="i"><use href="#plus"/></svg></summary><p>Não. O meu-bot-video é uma assinatura à parte.</p></details>
+    <details><summary>Como cancelo?<svg class="i"><use href="#plus"/></svg></summary><p>Pelo console da sua conta, quando quiser. O acesso continua até o fim do mês pago.</p></details>
+    <details><summary>O que acontece depois que eu pago?<svg class="i"><use href="#plus"/></svg></summary><p>O módulo Vídeos libera no app. <a class="g" href="/meu-bot-video">Baixe o meu-bot-video</a>, entre com a mesma conta, ligue o módulo na página Módulos e abra o Estúdio.</p></details>
+    <details><summary>Funciona no Windows?<svg class="i"><use href="#plus"/></svg></summary><p>A assinatura é para o app de Mac. No Windows, o app só acessa uma máquina remota. Fale com a gente antes de assinar.</p></details>
+  </div>
+</div></section>
+
+<section><div class="wrap"><div class="end">
+  <h2>Qual vídeo a sua empresa precisa postar?</h2>
+  <p class="soft">Escreva em uma frase. O agente volta com três histórias para você escolher.</p>
+  <div class="cta"><a class="btn main" href="/account/marketplace/videos" data-mk="contratar" data-item="meu-bot-video" data-nome="Vídeos" data-tipo="app" data-valor="{{PRECO_NUM}}">Assinar por {{PRECO}}/mês<svg class="i"><use href="#right"/></svg></a><a class="btn dark" href="/meu-bot-video">Baixar o app</a></div>
+</div></div></section>
+</main>
+<footer class="rodape wrap">
+  <p>meu-bot é um produto da Coflow · CNPJ 41.490.672/0001-00</p>
+  <p><a href="/">meu-bot</a> · <a href="/console">Console da conta</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a></p>
+</footer>
+<dialog id="dlg" aria-labelledby="dt"><video id="dv" controls playsinline></video>
+  <div class="dinfo"><div><h3 id="dt"></h3><p id="dd" class="mute"></p></div><div class="dnav"><button id="dprev" aria-label="Vídeo anterior">←</button><button id="dnext" aria-label="Próximo vídeo">→</button><button id="dx">Fechar</button></div></div></dialog>
+
+<script src="/config.js"></script>
+<script src="/analytics.js"></script>
+<script src="/site/site.js"></script>
+<script src="/site/video.js"></script>
+</body>
+</html>

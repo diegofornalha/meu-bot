@@ -8,7 +8,7 @@ import { join } from "node:path";
 // trouxer a função, sem arqueologia.
 const RAIZ = join(import.meta.dirname, "..", "..");
 const arquivos = (dir, exts) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? (f === "node_modules" ? [] : arquivos(p, exts)) : exts.some((e) => f.endsWith(e)) ? [p] : []; });
-const fontes = [...arquivos(join(RAIZ, "src"), [".ts"]), ...arquivos(join(RAIZ, "backend-colima", "hermes-plugins"), [".py"])];
+const fontes = [...arquivos(join(RAIZ, "src"), [".ts"]), ...arquivos(join(RAIZ, "conta-api", "src"), [".ts"]), ...arquivos(join(RAIZ, "backend-colima", "hermes-plugins"), [".py"])];
 const tabela = readFileSync(join(RAIZ, "docs", "guia", "contornos.md"), "utf8");
 
 test("cada CONTORNO #N do código está na tabela, com 'Sai quando:' no cabeçalho; e cada linha da tabela tem cabeçalho no código", () => {
