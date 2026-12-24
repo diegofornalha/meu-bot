@@ -9,11 +9,11 @@ import { runSsh } from "./whatsapp-ssh";
 import { jsonOr, kvOf, phoneOf } from "./whatsapp-kv";
 import { execHostDe, gatewayByHost, namesOf, whatsappAlvoDe } from "./whatsapp-estado";
 import { log } from "../maquina/backend";
-import { chatsFromSessions, gatewayFailures, peerOfSessionKey, politicaGravada, politicaNaoBate, SAFE_KEY, sessoesDoAgente, threadFor, type SessionHistory } from "./whatsapp-chats";
+import { chatsFromSessions, gatewayFailures, peerOfSessionKey, politicaGravada, politicaIgual, politicaNaoBate, SAFE_KEY, sessoesDoAgente, threadFor, type SessionHistory } from "./whatsapp-chats";
 import { JID_RE, aplicarPatch, envolverPatch, estadoDoGrupo, gruposDaMaquina, patchGrupo, threadDoGrupo } from "./whatsapp-grupos-core";
 import { WA_MARKS_FILE, applyWaGroupMarks, applyWaMarks, donosDe, parseWaMarks, quemDe, type WaQuem } from "./whatsapp-marks";
 import { SEND_POLICY_READ_SH, localWhenText, pauseNoteSh, pauseNoteText, pauseRulePrefixes, pauseRuleSh, pausedNumbersOfPolicy, sendPolicySh, withPauseRule, type PauseBy } from "./whatsapp-pause";
-import { CONTA_EFETIVA_PY, OPENCLAW_CHATS_SH, OPENCLAW_ESPERA_MS, OPENCLAW_ESPERA_SH, OPENCLAW_GROUPS_SH, OPENCLAW_LOGOUT_SH, OPENCLAW_PAIR_SH, OPENCLAW_RESTART_SH, OPENCLAW_STATUS_SH, WA_GRUPOS_DIR, cfgDe, credsMeSh, erroOpenclaw, grupoThreadSh, openclawChatsSh, openclawGroupsSh, openclawLogoutSh, openclawPairSh, openclawStatus, openclawStatusSh, ownerLockSh, selfPolicySh, waConfigSh, workspaceSh } from "./whatsapp-openclaw-core";
+import { CONTA_EFETIVA_PY, OPENCLAW_CHATS_SH, OPENCLAW_ESPERA_MS, OPENCLAW_ESPERA_SH, OPENCLAW_GROUPS_SH, OPENCLAW_LOGOUT_SH, OPENCLAW_PAIR_SH, OPENCLAW_RESTART_SH, OPENCLAW_STATUS_SH, WA_GRUPOS_DIR, credsMeSh, dmPolicySh, erroOpenclaw, grupoThreadSh, motivoNoStdout, openclawChatsSh, openclawGroupsSh, openclawLogoutSh, openclawPairSh, openclawStatus, openclawStatusSh, ownerLockSh, waConfigSh, workspaceSh } from "./whatsapp-openclaw-core";
 import type { WhatsappAlvoResolvido } from "../../shared/ipc";
 import { donoStatus } from "./whatsapp-marks";
 
@@ -176,25 +176,17 @@ export function criarMotorOpenclaw(run: Exec = runSsh): MotorWhatsapp {
      * Quem o agente responde nas DMs. "self" = só você: `dmPolicy allowlist` com `allowFrom` vazio e `selfChatMode true` (as
      * mensagens que você manda para o próprio número entram; mais ninguém recebe resposta nem código). "open" = todo mundo:
      * `dmPolicy open` + `allowFrom ["*"]`. "list" = você e os números listados. Grupos ficam desativados nos três. O
-     * OpenClaw aplica sem reiniciar o gateway. Relê o que ficou gravado: a política só vale se dmPolicy e allowFrom batem.
+     * OpenClaw aplica sem reiniciar o gateway. Tudo num lote só da CLI (dmPolicySh). Relê o que ficou gravado: a política
+     * só vale se dmPolicy e allowFrom batem.
      */
     setDmPolicy: async (host, policy, numbers) => {
-      const a = alvo(host); const cfg = cfgDe(a);
-      let script: string;
-      if (policy === "open") {
-        const n = (await readQuem(host)).dono;
-        // O "*" antes do "open": "open" com allowFrom sem "*" descarta TODAS as mensagens (e foi o que sobrou numa máquina).
-        script = `export PATH=$HOME/.local/bin:$PATH; set -e; openclaw config set session.dmScope per-channel-peer && openclaw config set ${cfg}.allowFrom '["*"]' --strict-json && openclaw config set ${cfg}.dmPolicy open && openclaw config set ${cfg}.groupPolicy disabled && openclaw config set ${cfg}.responsePrefix '""' --strict-json${n === null ? "" : ` && ${ownerLockSh(n, a)}`}`;
-      } else if (policy === "list") {
-        // Você + os números escolhidos: allowlist com allowFrom explícito. O dono entra sempre (sem ele, a pessoa
-        // perdia o próprio agente); a trava de ferramentas continua só para o dono.
-        const quem = await readQuem(host);
-        const list = [...new Set([...donosDe(quem), ...numbers])].map((n) => `+${n}`);
-        const allow = JSON.stringify(list).replace(/'/g, "");
-        script = `export PATH=$HOME/.local/bin:$PATH; set -e; openclaw config set session.dmScope per-channel-peer && openclaw config set ${cfg}.dmPolicy allowlist && openclaw config set ${cfg}.allowFrom '${allow}' --strict-json && openclaw config set ${cfg}.selfChatMode true --strict-json && openclaw config set ${cfg}.groupPolicy disabled && openclaw config set ${cfg}.responsePrefix '""' --strict-json${quem.dono === null ? "" : ` && ${ownerLockSh(quem.dono, a)}`}`;
-      } else {
-        script = `export PATH=$HOME/.local/bin:$PATH; set -e; ${selfPolicySh(await readQuem(host), a)}`;
-      }
+      const a = alvo(host);
+      const quem = await readQuem(host);
+      // "list" = você + os números escolhidos; "self" = só os seus. O dono entra sempre (sem ele, a pessoa perdia o próprio
+      // agente); a trava de ferramentas continua só para o dono. "open" leva o "*" no mesmo lote (ver dmPolicySh).
+      const allow = policy === "open" ? ["*"] : [...new Set([...donosDe(quem), ...(policy === "list" ? numbers : [])])].map((n) => `+${n}`);
+      const dm = policy === "open" ? "open" : "allowlist";
+      const script = `export PATH=$HOME/.local/bin:$PATH; set -e; ${dmPolicySh(a, dm, allow)}${quem.dono === null ? "" : ` && ${ownerLockSh(quem.dono, a)}`}`;
       // Relê a vista efetiva da conta: a política só vale se dmPolicy e allowFrom batem com a escolha.
       const confere = `python3 - '${a.accountId}' <<'PY'
 import json, os, sys
@@ -203,8 +195,17 @@ w = efetiva(json.load(open(os.path.expanduser("~/.openclaw/openclaw.json"))), sy
 print("POLICY=%s ALLOW=%s" % (w.get("dmPolicy",""), json.dumps(w.get("allowFrom",[]))))
 PY`;
       // O gateway pode estar subindo (preparação, vigia, reinício): o `openclaw` do script espera em vez de falhar na hora.
-      const r = await run(gw(host), `${OPENCLAW_ESPERA_SH}\n${script}\n${confere}\n`, 60_000 + OPENCLAW_ESPERA_MS);
-      if (r.code !== 0) throw new Error(`não consegui mudar a política: ${erroOpenclaw(r.stderr) || ultimaLinha(r.stdout) || "ssh falhou"}`);
+      const prazo = 60_000 + OPENCLAW_ESPERA_MS;
+      const r = await run(gw(host), `${OPENCLAW_ESPERA_SH}\n${script}\n${confere}\n`, prazo);
+      if (r.code === null) {
+        // Sem código de saída: o prazo estourou (o runSsh matou a conexão) ou o ssh nem abriu. O script não para na
+        // máquina por isso: numa máquina ocupada ele terminou de gravar 7 s depois de o app desistir e mostrar, como
+        // erro, o "No change" das primeiras gravações. Então o app relê o que ficou antes de dizer qualquer coisa.
+        const depois = politicaGravada((await run(gw(host), `${confere}\n`, 20_000)).stdout);
+        if (depois !== null && politicaIgual(depois, dm, allow)) { log(`[whatsapp] ${host}: dmPolicy=${policy} (gravada; a máquina passou dos ${prazo / 1000} s)`); return; }
+        throw new Error(`a máquina não terminou de gravar a política em ${prazo / 1000} s (está ocupada ou com o OpenClaw reiniciando) e ${depois === null ? "não consegui ler como ficou" : "ela ainda não mudou"}. A gravação pode terminar sozinha: espere um minuto e confira antes de tentar de novo.`);
+      }
+      if (r.code !== 0) throw new Error(`não consegui mudar a política: ${erroOpenclaw(r.stderr) || motivoNoStdout(r.stdout) || `o script saiu com o código ${r.code} sem dizer o motivo`}`);
       const ficou = politicaGravada(r.stdout);
       const erro = ficou === null ? null : politicaNaoBate(policy, ficou);
       if (erro !== null) throw new Error(`a política não ficou gravada como escolhida: ${erro}. Tente de novo.`);
