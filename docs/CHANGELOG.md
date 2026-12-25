@@ -19,6 +19,122 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 25 de dezembro de 2026 · v1.16.0
+
+### Módulos: clicar na aba da página de um módulo copia o ID dela
+#### Novo
+- Com a página de um módulo aberta, clicar na aba dela copia o ID: uma linha com a máquina, o módulo, a versão, o repositório de onde ele veio e a tela em que você está. É para colar numa conversa com uma IA e ela saber de qual módulo você fala. A aba confirma com "✓ ID copiado".
+
+### Navegador: o agente fica sabendo quando você ajuda na aba dele
+#### Novo
+- Quando você clica ou digita numa aba que o agente está usando, ele passa a saber na ação seguinte: o que você clicou, em que campo digitou e para onde a página foi. Ele não refaz o passo que você adiantou e pode aprender o caminho que funcionou.
+- O texto que você digita nunca é registrado, só o nome do campo; campo de senha não leva nem o nome. Nas suas próprias abas nada é registrado.
+- Se você mexeu na página, o agente não clica nem digita às cegas pelo que tinha lido antes: ele lê a página de novo primeiro.
+- Com o modo de depuração ligado, a faixa mostra cada ajuda registrada ("você clicou em … o agente fica sabendo").
+
+### Lateral: tirar o atalho de um módulo
+#### Novo
+- Cada módulo que aparece em Páginas, na lateral, tem um × ao lado que tira o atalho dali. O módulo continua instalado; para o atalho voltar, marque "Mostrar na lateral" na ficha dele.
+#### Corrigido
+- Remover um módulo tira também o atalho dele da lateral. Antes o atalho ficava lá, sem ter como sair.
+
+### Páginas dos módulos: os botões que levam um pedido ao chat funcionam
+#### Corrigido
+- O botão de um módulo que põe um pedido na caixa do chat, ou que pede para ler uma planilha, não fazia nada: o app barrava o pedido sem avisar. Agora ele chega.
+#### Novo
+- A página de um módulo pode ter um botão que abre uma pasta sua no Finder. Só abre pastas da sua pasta pessoal, nunca programas nem pastas ocultas. Se a pasta não existe neste computador, o app avisa em vez de não fazer nada.
+
+### Páginas dos módulos: ouvir um áudio sem sair do app
+#### Novo
+- A página de um módulo pode ter um botão que toca um mp3 seu numa caixa do próprio app, com o botão Aprovado ali mesmo (ele põe o pedido na caixa do chat, e quem envia é você). Só toca mp3 da sua pasta pessoal, fora de pastas ocultas, e a página não recebe o arquivo.
+
+### Botão "Parar" preso depois de fechar a aba
+#### Corrigido
+- Fechar a aba de uma conversa enquanto o agente respondia deixava o botão dela preso em "Parar" depois que a resposta terminava. Ao reabrir, a conversa parecia ainda estar respondendo, e quem controla o app de fora (o MCP de controle) não conseguia mandar mensagem nela até o app reiniciar. Agora o botão volta a "Enviar" quando a resposta acaba, com a aba aberta ou não.
+
+### meu-bot-video: a primeira semana por R$ 97
+#### Novo
+- O site passa a poder vender 7 dias do meu-bot-video por R$ 97 (R$ 96,03 no Pix), num pagamento único: a pessoa digita o e-mail da conta Google, paga, e o módulo Vídeos libera sozinho. Nada é cobrado depois; o app avisa um dia antes do fim e quando acaba, com o botão para assinar.
+- Quem tem a cortesia do Vídeos e a do Compartilhado ao mesmo tempo recebe o aviso de cada uma.
+
+### Claude Code Compartilhado: os 3 dias da página de vendas entram sozinhos
+#### Novo
+- Quem compra os 3 dias de Claude Code Compartilhado não espera mais a liberação à mão. A compra ganha uma página no site: a pessoa digita o e-mail da conta Google, paga no Pix ou no cartão e a cortesia entra nesse e-mail assim que o pagamento é confirmado. Quem paga antes de ter conta ganha os 3 dias no primeiro login com esse e-mail.
+- Quem já usou a oferta ou já assina o Compartilhado é avisado na página, antes de pagar.
+- Para o administrador: a compra de valor errado não libera sozinha e aparece em Suporte; quem pagou e ainda não entrou aparece na auditoria, com o e-mail informado. A venda feita por um link de pagamento fixo da AbacatePay não libera sozinha (o aviso dele não diz quem pagou): aparece na auditoria, para liberar à mão.
+
+### Claude Code Compartilhado: o app avisa quando a cortesia de 3 dias está acabando
+#### Novo
+- Quem comprou os 3 dias de Claude Code Compartilhado recebe um aviso no app um dia antes de a cortesia acabar, com a data e a hora do fim, e outro quando ela acaba. Os dois trazem o botão para assinar e continuar com a mesma máquina e os mesmos arquivos. Quem assina deixa de ver o aviso.
+
+### Tela dividida: a divisória não fica mais presa e as páginas ao lado voltam a aceitar clique
+#### Corrigido
+- Depois de arrastar a divisória entre a conversa e a página ao lado, o app podia ficar como se o arrasto nunca tivesse terminado: a divisória ficava azul e seguia o mouse sem clicar, e nenhuma página embutida (Navegador, Vídeo bíblico, terminal) aceitava clique; clicar nelas só pintava uma sombra azul por cima. Só fechar e abrir o app resolvia. Agora o arrasto termina sempre, mesmo quando o botão é solto fora da divisória, a janela perde o foco ou a tela recolhe no meio do movimento.
+- A divisória passa a acompanhar o mouse durante todo o arrasto, mesmo quando ele sai de cima dela.
+- O mesmo vale para a divisória do "lado a lado" dentro do Navegador.
+
+### Conversas: quando a box fica sem memória, a conversa nova espera a vez em vez de travar todas
+#### Novo
+- Se a memória da sua box está no limite, a conversa que você inicia fica na fila com o aviso "Sua box está no limite de memória: esta conversa começa quando outra terminar" e começa sozinha quando há folga. As conversas em andamento não são interrompidas, e a única conversa aberta nunca fica esperando. Antes, abrir muitas conversas ao mesmo tempo podia travar a box inteira.
+- Depois de 15 minutos na fila sem a memória voltar, a conversa termina com um erro que diz o que fazer (esperar as outras terminarem ou pedir mais memória ao admin).
+#### Corrigido
+- Conversa encerrada pelo limite de 2 horas numa mensagem só (ou de 15 minutos sem sinal) no meio do trabalho mostra o aviso para mandar "continua", em vez de ganhar uma resposta do modelo de reserva, que dizia que ia continuar e não fazia nada.
+
+### Conversa: Opus e Sonnet passam à versão 5.6, e o menu de modelos mostra a versão que responde de fato
+#### Novo
+- O Opus e o Sonnet do seletor de modelo passam à versão 5.6 (o Fable segue no 5.2 e o Haiku no 5.5).
+#### Corrigido
+- No Claude Code Compartilhado o menu de modelos dizia só "Opus", sem a versão, e as respostas ainda saíam do Opus 5.5: a versão dependia do Claude Code instalado na máquina, que estava antigo. Agora quem decide a versão é o backend, igual em todas as máquinas, e o menu e o rodapé mostram o nome completo ("Opus 5.6").
+- O nome do modelo no menu e no rodapé passa a ser conferido com quem respondeu de fato: se a máquina responder com outra versão, é essa que aparece.
+#### Fica para depois
+- O agente do WhatsApp de uma conta recém-pareada ainda nasce configurado com o Opus 5.5; a troca depende de conferir o OpenClaw das máquinas.
+
+### Módulos: importar pelo link aceita repositório maior
+#### Mudou
+- Importar um módulo pelo link recusava o repositório com mais de 5000 arquivos ou 300 MB. O limite subiu para 20000 arquivos e 500 MB: agora cabe o repositório que guarda junto o que foi feito com o módulo, como as histórias do Vídeo bíblico.
+#### Corrigido
+- Quando o repositório passava do tamanho por pouco, a recusa dizia o mesmo número dos dois lados ("tem 300 MB; o limite de um módulo é 300 MB"). Agora o tamanho é arredondado para cima.
+
+### Módulos: a página de um módulo abre outra tela dela numa aba nova
+#### Adicionado
+- A página de um módulo pode abrir o detalhe de uma etapa numa aba nova do app, ao lado do painel (por exemplo "Temas · Estúdio Flovatar · Curtos"). Clicar nessa aba copia o ID dela, com a tela no fim, como nas outras abas de módulo.
+
+### Navegador: a conversa que você não está acompanhando trabalha em silêncio
+#### Corrigido
+- Uma conversa que usa o Navegador sem você estar nela não traz mais a janela, a página Navegador nem a aba para a frente a cada página que abre. Só a conversa que você acompanha (a última que você pôs na frente) abre aba na sua frente; as outras abrem e trabalham em segundo plano, e você vê o selo delas na faixa de abas quando quiser olhar.
+- O selo da aba mostra o nome da conversa. Antes mostrava o começo do código dela, que era a data ("2026-12-") igual em todas as abas.
+- O print que o agente tira de uma aba que não está à vista sai com a página de verdade. Antes podia sair vazio, e o agente abria a página de novo para conseguir ver.
+- Quando a aba não pode ser capturada (janela do app minimizada, por exemplo), o agente recebe um aviso claro em vez de uma imagem vazia.
+
+### Página de vendas do meu-bot-video
+#### Novo
+- agentesgrok.com/lp-meu-bot-video apresenta o meu-bot-video: como um vídeo nasce, o que vem na assinatura, o preço e o que é preciso ter no Mac. O download continua em agentesgrok.com/meu-bot-video.
+
+### Botões dos módulos: o pedido chega inteiro à caixa do chat
+#### Corrigido
+- O pedido que o botão de um módulo põe na caixa do chat era cortado em 500 caracteres, e os cuidados do fim (o que não fazer, quando parar) se perdiam. Agora ele chega inteiro, até 4.000 caracteres. A página continua só preenchendo a caixa: quem envia é você.
+
+### WhatsApp (OpenClaw): mudar "Quem o agente responde" ficou rápido e não mostra mais "No change" como erro
+#### Corrigido
+- Escolher "só você", "todo mundo" ou "lista" numa máquina ocupada (instalando a voz, reiniciando o OpenClaw) podia terminar em "não consegui mudar a política: No change", mesmo com a escolha gravada. Agora, quando a máquina passa do prazo, o app confere o que ficou gravado: se é a sua escolha, segue sem erro; se ainda não é, diz que a máquina está ocupada e pede para conferir em um minuto.
+#### Melhorado
+- A mudança de "Quem o agente responde" é gravada de uma vez só, em vez de seis gravações em fila: leva poucos segundos.
+
+### Admin: histórico de memória e processador por usuário, e onde a máquina aperta primeiro
+#### Novo
+- Preparar máquina ganhou o item "Medidor de recursos": a máquina passa a guardar, de minuto em minuto e por 30 dias, quanto de memória e de processador cada usuário usou e quantas conversas rodava. A medição sozinha não muda o teto de ninguém: isso só acontece nas boxes que o super admin marcar como elásticas.
+- Para o super admin, a aba Usuários mostra o bloco "Gargalo": qual recurso aperta primeiro (memória ou processador), com que folga, quem ficou sem folga no período e quantos usuários como os de hoje ainda cabem. A conta é pelo uso medido, não pela soma dos tetos.
+- Para o super admin, a coluna RAM de cada usuário mostra a memória hora a hora das últimas 24 horas contra o aperto dele; passar o mouse mostra o pico, o uso típico, o máximo de conversas ao mesmo tempo e quanto custa cada conversa.
+
+### Admin: memória elástica, o teto de RAM que acompanha o uso (só o super admin)
+#### Novo
+- O super admin pode marcar uma box como "elástica" na aba Usuários, com uma faixa (de 3072 a 10240 MB, por padrão): o teto de RAM dela sobe um degrau de 1 GB quando a memória aperta e a máquina tem folga, desce quando o uso cai e cede quando a máquina inteira aperta. Nunca fica abaixo do base. Os outros usuários continuam com teto fixo.
+- Começa em modo de simulação: nada muda na máquina, e a linha da box mostra o que o teto faria ("simulação: o teto seria 5120 MB"). Depois de conferir, "Ligar de verdade" passa a aplicar; dá para voltar à simulação ou desligar.
+- A linha da box mostra a última mudança com o motivo, e avisa quando a máquina negou a subida mais de 3 vezes em 24 horas: é o sinal de que ela ficou pequena para os usuários que tem.
+- "Preparar máquina" mostra o Medidor de recursos como "falta" até a máquina receber a versão nova dele.
+
+---
+
 ## 22 de dezembro de 2026 · v1.15.0
 
 ### Acervo à venda no Marketplace
