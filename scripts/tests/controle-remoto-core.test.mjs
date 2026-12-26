@@ -383,3 +383,13 @@ test("estado: o retrato deixa de fora o que a ficha tirou do app", () => {
   assert.deepEqual(partesDoEstado(CAPS_ENXUTO.semPaginas), { whatsapp: false, ollama: false, google: false });
   assert.deepEqual(partesDoEstado(["whatsapp"]), { whatsapp: false, ollama: true, google: true });
 });
+
+test("a ficha tira o Navegador e a licença o devolve: as nav_* voltam, o resto do app enxuto não muda", async () => {
+  const { semPaginasComAddons, ADDON_NAVEGADOR } = await import("../../dist/shared/sem-paginas.js");
+  const com = { ...CAPS_ENXUTO, semPaginas: semPaginasComAddons(CAPS_ENXUTO.semPaginas, (a) => a === ADDON_NAVEGADOR) };
+  assert.equal(motivoDaFalta("nav_ler", ENXUTO()), "este app não tem o Navegador");
+  assert.equal(motivoDaFalta("nav_ler", ENXUTO({ caps: com, windows: false })), null);
+  assert.equal(motivoDaFalta("nav_ler", ENXUTO({ caps: com, grupos: ["conversas"] }))?.includes("está desligado"), true, "o grupo desligado pela pessoa continua valendo");
+  assert.deepEqual([...paginasDoControle(com)].sort(), ["modulos", "navegador", "tutoriais"]);
+  assert.deepEqual(partesDoEstado(com.semPaginas), { whatsapp: false, ollama: false, google: false });
+});

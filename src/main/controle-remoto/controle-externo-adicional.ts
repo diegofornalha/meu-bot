@@ -6,6 +6,7 @@
  * última lida, e não há consulta a cada pedido.
  */
 import type { ControleExternoEstado, ModuloAssinarResultado } from "../../shared/ipc";
+import { ADDON_NAVEGADOR, semPaginasComAddons } from "../../shared/sem-paginas";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { atualizarConta, contaView } from "../conta/conta";
@@ -26,6 +27,18 @@ function origemPelaConta(): OrigemDoControleExterno {
 
 /** O cliente MCP da pessoa pode entrar? O portão único do servidor (controle-remoto.ts › handle) e do "ligar". */
 export const controleExternoLiberado = (): boolean => origemPelaConta() !== null;
+
+/**
+ * O `semPaginas` que vale para o controle externo: o da ficha, menos o Navegador quando a conta tem o acesso que o
+ * devolve à lateral (o Pro, o adicional ou o super admin; a mesma volta de renderer.ts › paginasDaLicenca). Sem isto, no
+ * Claude Code Compartilhado a página existia e as ferramentas nav_* não. É só a lista: quem abre o Navegador é
+ * `browser:open`, que confere a licença da máquina, e o 🤖 desligado continua barrando.
+ */
+export function semPaginasDoControle(): string[] {
+  const conta = contaView().conta, lic = licencaDaConta();
+  return semPaginasComAddons(caps().semPaginas, (addon) => addon === ADDON_NAVEGADOR
+    && origemDoControleExterno(acessoAddonNaLicenca(lic, ADDON_NAVEGADOR), lic !== null && proOk(lic.license), conta?.licenca.semPrazo === true) !== null);
+}
 
 /** A seção de Configurações e o cartão da página Módulos: liberado (e por quê), ou a oferta do catálogo. */
 export async function estadoDoControleExterno(): Promise<ControleExternoEstado> {
