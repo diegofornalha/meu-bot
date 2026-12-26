@@ -52,16 +52,23 @@ function achar(): void {
 function apiDe(id: string, registro: RegistroDeRecurso): RecursoMainApi {
   const pastaDados = path.join(app.getPath("userData"), "recursos", id);
   const pastaDownloads = app.getPath("downloads");
+  /** O caminho resolvido, se está numa das duas pastas do recurso e existe; senão, lança. */
+  const arquivoDoRecurso = (quem: string, caminho: unknown): string => {
+    const alvo = path.resolve(String(caminho));
+    if (!dentroDe(alvo, [path.resolve(pastaDownloads), path.resolve(pastaDados)], path.sep)) throw new Error(`${quem}: só arquivos da pasta Downloads ou da pasta de dados do recurso`);
+    if (!fs.existsSync(alvo)) throw new Error("o arquivo não está mais lá");
+    return alvo;
+  };
   return {
     pastaDados, pastaDownloads,
     log: (linha) => { log(`[recurso ${id}] ${String(linha)}`); },
     canal: (nome, handler) => { registro.canal(nome, handler); },
     publicar: (maquina, payload) => { paraJanelasDe(maquina, (win) => { win.webContents.send("recurso:evento", { recurso: id, payload }); }); },
-    mostrarArquivo: (caminho) => {
-      const alvo = path.resolve(String(caminho));
-      if (!dentroDe(alvo, [path.resolve(pastaDownloads), path.resolve(pastaDados)], path.sep)) throw new Error("mostrarArquivo: só arquivos da pasta Downloads ou da pasta de dados do recurso");
-      if (!fs.existsSync(alvo)) throw new Error("o arquivo não está mais lá");
-      shell.showItemInFolder(alvo);
+    mostrarArquivo: (caminho) => { shell.showItemInFolder(arquivoDoRecurso("mostrarArquivo", caminho)); },
+    jogarNaLixeira: async (caminho) => {
+      const alvo = arquivoDoRecurso("jogarNaLixeira", caminho);
+      if (!fs.lstatSync(alvo).isFile()) throw new Error("jogarNaLixeira: só arquivos, nunca uma pasta");
+      await shell.trashItem(alvo);
     },
     navegador: {
       aoResponder: (tipos, ouvinte) => { registro.aoResponder(tipos, ouvinte); },
