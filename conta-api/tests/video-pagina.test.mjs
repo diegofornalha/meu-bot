@@ -24,6 +24,8 @@ test("página do meu-bot-video: com a primeira semana ligada, ela é a oferta e 
   assert.equal(p.match(/class="btn main" href="\/cortesia\/videos"/g).length, 2);
   assert.equal(p.match(/href="\/account\/marketplace\/videos"/g).length, 1, "a assinatura direta segue na página");
   assert.ok(p.indexOf("confira se o seu Mac está pronto") < p.indexOf('href="/cortesia/videos"'), "os requisitos antes do botão de pagar");
+  assert.match(p, /<h1>[^\n]*Primeira semana por R\$ 97\./, "o preço da semana no título da página");
+  assert.ok(!p.includes('id="qtd"') && so.includes('id="qtd"'), "a conta por vídeo é da assinatura");
   // Desligada, nada da semana aparece: é a página só com a assinatura.
   assert.ok(!/cortesia|R\$ 97\b|7 dias|primeira semana/i.test(so) && so.includes("<span>R$ 997</span><small>por mês</small>"));
   for (const x of [p, so]) assert.ok(!/\{\{|<!--\/?(SEMANA|MENSAL)/.test(x), "sem marca sobrando");

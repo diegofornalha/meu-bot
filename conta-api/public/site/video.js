@@ -123,11 +123,11 @@ $("tr").addEventListener("input", e => { const t = +e.target.value; t0 = perform
 document.addEventListener("visibilitychange", () => { if (document.hidden) para(); });
 pinta(0);
 
-/* quanto sai cada vídeo */
+/* quanto sai cada vídeo (com a primeira semana à venda, a página não tem a conta) */
 const conta = () => {
   const n = +$("qtd").value, t = n + (n === 1 ? " vídeo" : " vídeos");
   $("qn").textContent = t; $("qtd").setAttribute("aria-valuetext", t);
   $("qv").textContent = "R$ " + num(+$("qv").dataset.preco / n, 2);
 };
-$("qtd").addEventListener("input", conta); conta();
+if ($("qtd")) { $("qtd").addEventListener("input", conta); conta(); }
 })();
