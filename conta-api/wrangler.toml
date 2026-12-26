@@ -112,7 +112,8 @@ ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_0nZWGHEd334ZBsBbmzbpxB1
 ABACATEPAY_CORTESIA_PAGA = '{"produto":"prod_6feSw1NfJtdTFAWnXwRDZFYU","addon":"meu-bot-compartilhado","dias":3,"centavos":297,"descontoPix":100,"obrigado":"https://mkt.agentesgrok.com/lp-cortesia-obrigado/"}'
 # A do Vídeos (a primeira semana do meu-bot-video: 7 dias por R$ 97,00, em /cortesia/videos), no mesmo formato. Vazia =
 # desligada: a página não existe e /lp-meu-bot-video mostra só a assinatura. Liga nos dois ambientes na mesma PR.
-ABACATEPAY_CORTESIA_PAGA_VIDEO = ""
+# Produção: o produto "Cortesia 7 dias Vídeos" da loja.
+ABACATEPAY_CORTESIA_PAGA_VIDEO = '{"produto":"prod_U0zYdgAA34YuJQx46cXRmeKS","addon":"meu-bot-video","dias":7,"centavos":9603,"descontoPix":100}'
 # Unidades extras vendidas à parte, uma por assinatura (lerExtras): hoje a máquina extra, que soma 1 ao limite de
 # máquinas da conta enquanto está paga. Formato: '{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}'.
 # VAZIO = não se vende (o console não mostra o painel "Máquinas"). Produto "meu-bot Máquina extra mensal" (R$ 97,
@@ -200,7 +201,8 @@ ABACATEPAY_ADDONS = '{"meu-bot-finance":{"produto":"prod_PLmaXSs2SJ4Zf1hY6ugwNx4
 ABACATEPAY_CORTESIA_PAGA = '{"produto":"prod_yTNGedk5gjQfuskLwB3XFywY","addon":"meu-bot-compartilhado","dias":3,"centavos":297,"descontoPix":100,"obrigado":"https://mkt.agentesgrok.com/lp-cortesia-obrigado/"}'
 # A do Vídeos (a primeira semana do meu-bot-video: 7 dias por R$ 97,00, em /cortesia/videos), no mesmo formato. Vazia =
 # desligada: a página não existe e /lp-meu-bot-video mostra só a assinatura. Liga nos dois ambientes na mesma PR.
-ABACATEPAY_CORTESIA_PAGA_VIDEO = ""
+# Staging: o produto "Cortesia 7 dias Vídeos" do Modo Teste.
+ABACATEPAY_CORTESIA_PAGA_VIDEO = '{"produto":"prod_LruAxMPZKS2HkPuXsnwAYPNw","addon":"meu-bot-video","dias":7,"centavos":9603,"descontoPix":100}'
 # Unidades extras vendidas à parte, uma por assinatura (lerExtras): hoje a máquina extra, que soma 1 ao limite de
 # máquinas da conta enquanto está paga. Formato: '{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}'.
 # VAZIO = não se vende (o console não mostra o painel "Máquinas"). Produto "meu-bot Máquina extra mensal" (R$ 97,
