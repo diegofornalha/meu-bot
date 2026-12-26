@@ -56,7 +56,8 @@ cópia para o `tsc` dele). `ativar(api)` roda uma vez quando o recurso é ligado
 
 **Janela** (`src/renderer/recursos/api.ts`). `montar(api)` roda em cada janela enquanto o recurso está ligado:
 `invocar(nome, payload)`, `aoEvento(ouvinte)` e, para a barra do Navegador, `navegador.botao()` (um botão e o menu
-suspenso dele, o mesmo `.nav-menu` do 🧩), `abaAtiva()`, `aoMudarAba(ouvinte)` e `nota(texto)`.
+suspenso dele, o mesmo `.nav-menu` do 🧩), `abaAtiva()`, `aoMudarAba(ouvinte)`,
+`somDaAba(aba)` (o som que a aba toca, como `MediaStream`; o microfone não entra) e `nota(texto)`.
 
 O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesma função, do mesmo módulo já carregado.
 

@@ -450,6 +450,12 @@ export const browserAgentPort = (host: string): number | null => {
 /** Aba ativa de cada host (o renderer avisa): as ações do agente sem `aba` caem nela. */
 const activeByHost = new Map<string, number>();
 export const browserSetActive = (host: string, wcId: number): void => { activeByHost.set(host, wcId); };
+/** A fonte de áudio de uma aba desta máquina, para o getUserMedia da janela que pediu (vale poucos segundos). */
+export function browserSomDaAba(host: string, wcId: number, janela: WebContents): string {
+  const v = views.get(wcId);
+  if (v === undefined || v.host !== host || v.wc.isDestroyed()) throw new Error("essa aba não está mais aberta");
+  return v.wc.getMediaSourceId(janela);
+}
 export const browserActiveWcId = (host: string): number | null => activeByHost.get(host) ?? null;
 /** A conversa que a pessoa acompanha em cada host (o renderer avisa; null = nenhuma): só ela abre aba na frente. */
 const conversaByHost = new Map<string, string | null>();
