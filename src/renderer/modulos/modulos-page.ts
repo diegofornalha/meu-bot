@@ -263,6 +263,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       if (e.isMainFrame === false || e.errorCode === -3) return;
       aviso.replaceChildren(el("p", "hint bad-hint", `A página de ${rotulo} não carregou. Volte em Módulos e abra de novo.`));
     });
+    v.addEventListener("render-process-gone", () => { aviso.replaceChildren(el("p", "hint bad-hint", `A página de ${rotulo} parou. Abra de novo pela lateral ou por Módulos.`)); });
     return v;
   }
   async function abrirPagina(m: ModuloVista): Promise<void> {
@@ -278,6 +279,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     }
     const { page: aba, caixa, aviso } = p;
     const pagina = p;
+    // A da tela sem abas volta como estava, mesmo depois do × (o <webview> fica no painel escondido): recarregar
+    // recomeçaria o jogo do zero. Módulo atualizado, ou página com erro, recarrega.
+    const noAr = caixa.childElementCount > 0 && aviso.childElementCount === 0;
+    if (noAr && daTelaVazia()?.id === m.id && pagina.modulo.versao === m.versao && pagina.modulo.origem?.commit === m.origem?.commit) { deps.openPage(aba); return; }
     deps.openPage(aba);
     aviso.replaceChildren(carregando(`Abrindo ${m.pagina.rotulo}…`)); caixa.replaceChildren();
     try {

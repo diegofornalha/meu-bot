@@ -46,6 +46,8 @@ Módulos, desligado por padrão, e a tela de quando todas as abas fecham passou 
   (`telaVazia` devolve `"modulo"`) e `syncRest` abre a aba do módulo em vez de Módulos. Na primeira vez da janela o
   `#rest` mostra "Abrindo …" enquanto `prepararTelaVazia` lê os módulos da máquina. Se a página não pode abrir, vai para
   a ficha ou para a lista, como a linha da lateral. Desligar ou remover o módulo, ou ligar a cobrinha, desfaz a escolha.
+  Enquanto a escolha vale, a página não recarrega: fechada no × e aberta de novo (`abrirPagina`), ela volta como estava,
+  porque o `<webview>` fica vivo no painel escondido. Só recarrega se o módulo mudou de versão ou commit, ou se deu erro.
 - **Tutorial 22 "Jogo da cobrinha"** (`cobrinha`, fonte `cobrinha`, `needsCobrinha`: some onde não há a página Módulos):
   passo 1 "Ligar o módulo" (`cobrinha-ligar`; segue o estado, `lembrar` e `refazer`), passo 2 "Fechar todas as abas e
   jogar" (a flag `cobrinhaJogou` é gravada por `cobrinhaApareceu()`, em `modulos/cobrinha-guia.ts`, quando o jogo
