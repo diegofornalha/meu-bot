@@ -46,5 +46,5 @@ export function parsePermissoes(v: unknown): PermissoesGuardadas {
   }
   return out;
 }
-/** "câmera", "microfone", "câmera e microfone". */
-export const nomeTipos = (tipos: readonly TipoMidia[]): string => tipos.map((t) => (t === "camera" ? "câmera" : "microfone")).join(" e ");
+/** Com o artigo, para as frases: "a câmera", "o microfone", "a câmera e o microfone". */
+export const nomeTipos = (tipos: readonly TipoMidia[]): string => tipos.map((t) => (t === "camera" ? "a câmera" : "o microfone")).join(" e ");

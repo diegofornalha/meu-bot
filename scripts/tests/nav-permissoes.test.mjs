@@ -7,7 +7,7 @@ test("origem e tipos: só http(s); vídeo = câmera, áudio = microfone, pedido 
   assert.equal(p.origemDe("https://accounts.google.com/v3/signin?x=1"), "https://accounts.google.com");
   assert.equal(p.origemDe("file:///etc/passwd"), null); assert.equal(p.origemDe("lixo"), null);
   assert.deepEqual(p.tiposDe(["video"]), ["camera"]); assert.deepEqual(p.tiposDe(["audio", "video"]), ["camera", "microfone"]); assert.deepEqual(p.tiposDe([]), ["camera", "microfone"]);
-  assert.equal(p.nomeTipos(["camera", "microfone"]), "câmera e microfone");
+  assert.equal(p.nomeTipos(["camera", "microfone"]), "a câmera e o microfone"); assert.equal(p.nomeTipos(["microfone"]), "o microfone");
 });
 
 test("decisão por origem: sempre libera, nunca bloqueia, desta vez não fica guardado; esquecer volta a perguntar", () => {

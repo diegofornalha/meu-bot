@@ -51,7 +51,7 @@ export async function pedirPermissao(host: string, win: BrowserWindow | null, wc
   const id = `p${++seq}`;
   const resposta = await new Promise<Decisao | null>((resolve) => {
     pendentes.set(id, resolve);
-    win.webContents.send("browser:permissao", { id, origem, tipos, texto: `${new URL(origem).host} quer usar a ${nomeTipos(tipos)}` });
+    win.webContents.send("browser:permissao", { id, origem, tipos, texto: `${new URL(origem).host} quer usar ${nomeTipos(tipos)}` });
     setTimeout(() => { if (pendentes.delete(id)) { resolve(null); if (!win.isDestroyed()) win.webContents.send("browser:permissao", { id, origem, tipos, texto: "", fechar: true }); } }, 120_000).unref();
   });
   if (resposta === null || resposta === "nunca") { if (resposta === "nunca") gravar(host, guardar(ler(host), origem, tipos, "nunca")); return false; }
@@ -61,7 +61,7 @@ export async function pedirPermissao(host: string, win: BrowserWindow | null, wc
 }
 async function liberar(win: BrowserWindow | null, origem: string, tipos: TipoMidia[]): Promise<boolean> {
   if (await liberadoNoMac(tipos)) return true;
-  if (win !== null && !win.isDestroyed()) win.webContents.send("browser:permissao", { id: `m${++seq}`, origem, tipos, texto: `O macOS está bloqueando a ${nomeTipos(tipos)} do meu-bot. Abra Ajustes do Sistema › Privacidade e Segurança › ${tipos.includes("camera") ? "Câmera" : "Microfone"}, ligue o meu-bot e recarregue a página.`, aviso: true });
+  if (win !== null && !win.isDestroyed()) win.webContents.send("browser:permissao", { id: `m${++seq}`, origem, tipos, texto: `O macOS está bloqueando ${nomeTipos(tipos)} do meu-bot. Abra Ajustes do Sistema › Privacidade e Segurança › ${tipos.includes("camera") ? "Câmera" : "Microfone"}, ligue o meu-bot e recarregue a página.`, aviso: true });
   return false;
 }
 /** A janela respondeu ao balão. */
