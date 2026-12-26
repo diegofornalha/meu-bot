@@ -23,3 +23,8 @@ test("decisão por origem: sempre libera, nunca bloqueia, desta vez não fica gu
   assert.equal(p.decisaoGuardada(p.esquecer(g, o), o, ["camera"]), "perguntar");
   assert.deepEqual(p.parsePermissoes({ [o]: { camera: true, x: 1 }, "file:///a": { camera: true }, ruim: 3 }), { [o]: { camera: true } });
 });
+
+test("consulta da página: microphone e camera viram os tipos daqui; o resto não é nosso", () => {
+  assert.equal(p.tipoDaConsulta("microphone"), "microfone"); assert.equal(p.tipoDaConsulta("camera"), "camera");
+  assert.equal(p.tipoDaConsulta("geolocation"), null); assert.equal(p.tipoDaConsulta(undefined), null);
+});

@@ -18,6 +18,8 @@ export function tiposDe(mediaTypes: readonly string[] | undefined): TipoMidia[] 
   for (const m of mediaTypes ?? []) { if (m === "video") t.add("camera"); else if (m === "audio") t.add("microfone"); }
   return t.size === 0 ? ["camera", "microfone"] : [...t].sort();
 }
+/** O nome em `navigator.permissions.query({ name })` → o tipo daqui; null para o que não é câmera nem microfone. */
+export const tipoDaConsulta = (nome: unknown): TipoMidia | null => (nome === "microphone" ? "microfone" : nome === "camera" ? "camera" : null);
 /** O que já foi decidido para todos os tipos pedidos: "permitir", "negar" ou "perguntar" (algum ainda sem escolha). */
 export function decisaoGuardada(g: PermissoesGuardadas, origem: string, tipos: readonly TipoMidia[]): "permitir" | "negar" | "perguntar" {
   const o = g[origem] ?? {};

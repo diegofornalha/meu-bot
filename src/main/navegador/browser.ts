@@ -17,7 +17,7 @@ import { ROTA_VIVO } from "./porta-do-agente-core";
 import { entregarSenha, recolherSenha } from "./porta-do-agente";
 import { addNavFavorito, isNavAgentHost, navEspacos, navFavoritos, removeNavFavorito, setNavAgentHost, setNavEspacos } from "../app/settings";
 import type { BrowserAgentState, DonoInfo } from "../../shared/ipc";
-import { esquecerAba, pedirPermissao, permissaoJaDada } from "./nav-permissoes";
+import { esquecerAba, estadoDaPermissao, pedirPermissao, permissaoJaDada } from "./nav-permissoes";
 import { origemDe, tiposDe } from "./nav-permissoes-core";
 import type { BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWorkspaces } from "../../shared/ipc";
 import { carregarExtensoes, extensaoEmbutida, sincronizarExtensaoCrm } from "../extensao-gmail/extensao";
@@ -232,6 +232,9 @@ function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
     });
     // Polyfill das APIs chrome.* que o Electron não tem, no service worker e nas páginas das extensões (ver ext-polyfill.ts).
     const polyfill = path.join(__dirname, "..", "..", "preload", "ext-polyfill.js");
+    // "Ainda não perguntei" na consulta de microfone e câmera (ver nav-permissoes-preload.ts).
+    try { ses.registerPreloadScript({ type: "frame", filePath: path.join(__dirname, "..", "..", "preload", "nav-permissoes-preload.js") }); }
+    catch (e) { log(`[navegador ${host}] consulta de permissões não registrada: ${e instanceof Error ? e.message : String(e)}`); }
     try { ses.registerPreloadScript({ type: "service-worker", filePath: polyfill }); ses.registerPreloadScript({ type: "frame", filePath: polyfill }); }
     catch (e) { log(`[navegador ${host}] polyfill de extensões não registrado: ${e instanceof Error ? e.message : String(e)}`); }
     ready = installChromeWebStore({
@@ -534,6 +537,8 @@ function onWindowCreated(_e: Electron.Event, win: BrowserWindow): void {
     const host = windowHosts.get(win.id);
     if (host === undefined) return;
     views.set(wc.id, { wc, host, winId: win.id });
+    // A consulta da página (nav-permissoes-preload.ts): só diz a escolha guardada para a origem de quem perguntou.
+    wc.ipc.handle("nav:permissao-estado", (ev, nome: unknown) => estadoDaPermissao(host, wc.id, ev.senderFrame?.url ?? "", nome));
     googleLoginUa(wc);
     retornoParaMaquina(wc, host);
     wc.on("did-finish-load", () => { void rodarAoChegar(wc, host); });
