@@ -18,11 +18,19 @@ export function tiposDe(mediaTypes: readonly string[] | undefined): TipoMidia[] 
   for (const m of mediaTypes ?? []) { if (m === "video") t.add("camera"); else if (m === "audio") t.add("microfone"); }
   return t.size === 0 ? ["camera", "microfone"] : [...t].sort();
 }
+/** O nome em `navigator.permissions.query({ name })` → o tipo daqui; null para o que não é câmera nem microfone. */
+export const tipoDaConsulta = (nome: unknown): TipoMidia | null => (nome === "microphone" ? "microfone" : nome === "camera" ? "camera" : null);
 /** O que já foi decidido para todos os tipos pedidos: "permitir", "negar" ou "perguntar" (algum ainda sem escolha). */
 export function decisaoGuardada(g: PermissoesGuardadas, origem: string, tipos: readonly TipoMidia[]): "permitir" | "negar" | "perguntar" {
   const o = g[origem] ?? {};
   if (tipos.some((t) => o[t] === false)) return "negar";
   return tipos.every((t) => o[t] === true) ? "permitir" : "perguntar";
+}
+/** A resposta a `navigator.permissions.query`: "desta vez" libera; senão a escolha guardada. Origem ou nome que não é nosso nega. */
+export function estadoDaConsulta(g: PermissoesGuardadas, url: string, nome: unknown, destaVez: (origem: string, tipo: TipoMidia) => boolean): "permitir" | "negar" | "perguntar" {
+  const origem = origemDe(url), tipo = tipoDaConsulta(nome);
+  if (origem === null || tipo === null) return "negar";
+  return destaVez(origem, tipo) ? "permitir" : decisaoGuardada(g, origem, [tipo]);
 }
 /** Grava "sempre"/"nunca" (o "agora" não fica guardado). */
 export function guardar(g: PermissoesGuardadas, origem: string, tipos: readonly TipoMidia[], d: Decisao): PermissoesGuardadas {
@@ -44,5 +52,5 @@ export function parsePermissoes(v: unknown): PermissoesGuardadas {
   }
   return out;
 }
-/** "câmera", "microfone", "câmera e microfone". */
-export const nomeTipos = (tipos: readonly TipoMidia[]): string => tipos.map((t) => (t === "camera" ? "câmera" : "microfone")).join(" e ");
+/** Com o artigo, para as frases: "a câmera", "o microfone", "a câmera e o microfone". */
+export const nomeTipos = (tipos: readonly TipoMidia[]): string => tipos.map((t) => (t === "camera" ? "a câmera" : "o microfone")).join(" e ");
