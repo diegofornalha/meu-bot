@@ -28,3 +28,14 @@ test("consulta da página: microphone e camera viram os tipos daqui; o resto nã
   assert.equal(p.tipoDaConsulta("microphone"), "microfone"); assert.equal(p.tipoDaConsulta("camera"), "camera");
   assert.equal(p.tipoDaConsulta("geolocation"), null); assert.equal(p.tipoDaConsulta(undefined), null);
 });
+
+test("estado da consulta: sem escolha pergunta; sempre, nunca e desta vez valem; origem ou tipo de fora nega", () => {
+  const o = "https://claude.ai", url = `${o}/chat/1`, nao = () => false;
+  assert.equal(p.estadoDaConsulta({}, url, "microphone", nao), "perguntar");
+  assert.equal(p.estadoDaConsulta({ [o]: { microfone: true } }, url, "microphone", nao), "permitir");
+  assert.equal(p.estadoDaConsulta({ [o]: { microfone: true } }, url, "camera", nao), "perguntar", "a escolha do microfone não vale para a câmera");
+  assert.equal(p.estadoDaConsulta({ [o]: { microfone: false } }, url, "microphone", nao), "negar");
+  assert.equal(p.estadoDaConsulta({}, url, "microphone", (origem, tipo) => origem === o && tipo === "microfone"), "permitir");
+  assert.equal(p.estadoDaConsulta({}, "file:///etc/passwd", "microphone", () => true), "negar");
+  assert.equal(p.estadoDaConsulta({}, url, "geolocation", () => true), "negar");
+});

@@ -6,7 +6,7 @@
 import { app, BrowserWindow, systemPreferences } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { decisaoGuardada, esquecer, guardar, nomeTipos, origemDe, parsePermissoes, tipoDaConsulta, type Decisao, type PermissoesGuardadas, type TipoMidia } from "./nav-permissoes-core";
+import { decisaoGuardada, esquecer, estadoDaConsulta, guardar, nomeTipos, parsePermissoes, type Decisao, type PermissoesGuardadas, type TipoMidia } from "./nav-permissoes-core";
 
 const sanit = (s: string): string => s.replace(/[^A-Za-z0-9._-]/g, "_");
 const arquivo = (host: string): string => path.join(app.getPath("userData"), "Navegador", sanit(host), "permissoes.json");
@@ -38,9 +38,7 @@ export function permissaoJaDada(host: string, wcId: number, origem: string, tipo
 
 /** O que responder a `navigator.permissions.query` da página: a escolha guardada, a "desta vez", ou "perguntar". */
 export function estadoDaPermissao(host: string, wcId: number, url: string, nome: unknown): "permitir" | "negar" | "perguntar" {
-  const origem = origemDe(url), tipo = tipoDaConsulta(nome);
-  if (origem === null || tipo === null) return "negar";
-  return destaVez.has(`${wcId}|${origem}|${tipo}`) ? "permitir" : decisaoGuardada(ler(host), origem, [tipo]);
+  return estadoDaConsulta(ler(host), url, nome, (origem, tipo) => destaVez.has(`${wcId}|${origem}|${tipo}`));
 }
 
 export async function pedirPermissao(host: string, win: BrowserWindow | null, wcId: number, origem: string, tipos: TipoMidia[]): Promise<boolean> {

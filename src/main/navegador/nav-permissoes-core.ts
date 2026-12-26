@@ -26,6 +26,12 @@ export function decisaoGuardada(g: PermissoesGuardadas, origem: string, tipos: r
   if (tipos.some((t) => o[t] === false)) return "negar";
   return tipos.every((t) => o[t] === true) ? "permitir" : "perguntar";
 }
+/** A resposta a `navigator.permissions.query`: "desta vez" libera; senão a escolha guardada. Origem ou nome que não é nosso nega. */
+export function estadoDaConsulta(g: PermissoesGuardadas, url: string, nome: unknown, destaVez: (origem: string, tipo: TipoMidia) => boolean): "permitir" | "negar" | "perguntar" {
+  const origem = origemDe(url), tipo = tipoDaConsulta(nome);
+  if (origem === null || tipo === null) return "negar";
+  return destaVez(origem, tipo) ? "permitir" : decisaoGuardada(g, origem, [tipo]);
+}
 /** Grava "sempre"/"nunca" (o "agora" não fica guardado). */
 export function guardar(g: PermissoesGuardadas, origem: string, tipos: readonly TipoMidia[], d: Decisao): PermissoesGuardadas {
   if (d === "agora") return g;
