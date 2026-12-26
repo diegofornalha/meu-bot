@@ -25,7 +25,8 @@ function mudar(ligar: boolean): void {
  * `destaque`: ligar é o botão principal (passo 1); no passo 3 tirar é opcional, e nada ali chama a atenção.
  */
 function botoes(txt: HTMLElement, rotulos: { ligar: string; desligar: string }, destaque: boolean): void {
-  const ligada = ctx.settings?.cobrinha === true;
+  const modulo = ctx.moduloDaTelaVazia();
+  const ligada = ctx.settings?.cobrinha === true && modulo === null;
   const linha = el("div", "admin-actions");
   const b = el("button", `btn ${destaque && !ligada ? "btn-primary" : "btn-ghost"} btn-small`, ligada ? rotulos.desligar : rotulos.ligar); b.type = "button";
   b.disabled = ocupado;
@@ -34,7 +35,7 @@ function botoes(txt: HTMLElement, rotulos: { ligar: string; desligar: string }, 
   m.title = "O cartão \"Jogo da cobrinha\" fica no bloco \"Já incluído\"";
   m.addEventListener("click", () => { ctx.abrirModulos(); });
   linha.append(b, m);
-  txt.append(el("p", "hint", ligada ? "Agora: módulo ligado. Fechar todas as abas mostra a cobrinha." : "Agora: módulo desligado. Fechar todas as abas mostra a página Módulos (o padrão)."), linha);
+  txt.append(el("p", "hint", modulo !== null ? `Agora: fechar todas as abas mostra ${modulo.rotulo}. Ligar a cobrinha a põe no lugar dele.` : ligada ? "Agora: módulo ligado. Fechar todas as abas mostra a cobrinha." : "Agora: módulo desligado. Fechar todas as abas mostra a página Módulos (o padrão)."), linha);
   if (erro !== null) txt.append(el("p", "hint bad-hint", `Não deu para gravar a escolha: ${erro}`));
 }
 
@@ -50,7 +51,7 @@ export function cobrinhaApareceu(): void {
 export function ligarCobrinhaGuia(): void {
   registrarFonte("cobrinha", () => {
     const possivel = ctx.cobrinhaPossivel();
-    return { known: ctx.settings !== null && possivel !== null, dados: { cobrinha: { possivel, ligada: ctx.settings?.cobrinha ?? null } } };
+    return { known: ctx.settings !== null && possivel !== null, dados: { cobrinha: { possivel, ligada: ctx.settings === null ? null : ctx.settings.cobrinha && ctx.moduloDaTelaVazia() === null } } };
   });
   registrarPassos({
     "cobrinha-ligar": (txt) => botoes(txt, { ligar: "Ligar o módulo", desligar: "Desligar o módulo" }, true),

@@ -100,7 +100,7 @@ test("resposta à página do módulo: só a ação, a referência que ela mandou
 
 test("lateral: o checkbox fica ao lado do Testar conexão e a lateral desenha as linhas", () => {
   const pg = fonte("renderer/modulos/modulos-page.ts");
-  assert.match(pg, /"↻ Testar conexão"[^\n]*\n\s*cab\.append\(caixaDaLateral\(m\)\);/);
+  assert.match(pg, /"↻ Testar conexão"[^\n]*\n[^\n]*\n\s*const escolhas = el\("div", "modulo-escolhas"\); escolhas\.append\(caixaDaLateral\(m\)\);/);
   assert.match(pg, /"Mostrar na lateral"/);
   const r = fonte("renderer/renderer.ts");
   assert.match(r, /aoMudarLateral: \(lista\) => pintarModulosNaLateral\(lista\)/);

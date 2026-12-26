@@ -176,6 +176,9 @@ const ctxImpl = {
   get telaVazia() { return telaVaziaAgora; },
   get cobrinhaPossivel() { return cobrinhaPossivel; },
   get mudarCobrinha() { return mudarCobrinha; },
+  get moduloDaTelaVazia() { return moduloDaTelaVazia; },
+  get prepararTelaVazia() { return prepararTelaVazia; },
+  get abrirModuloDaTelaVazia() { return abrirModuloDaTelaVazia; },
   get abrirModulos() { return abrirModulos; },
   get mostrarListaNoDuo() { return mostrarListaNoDuo; },
   get enterClaude() { return enterClaude; },
@@ -2354,9 +2357,17 @@ const modulosAqui = (): { visivel: boolean; temProdutos: boolean } => paginaModu
  */
 const cobrinhaPossivel = (): boolean | null => (!aberturaPronta ? null : caps.paginaUnica === null && modulosPage !== null && paginaAbre("modulos"));
 /** O que a tela sem aba nenhuma mostra agora: a página Módulos (o padrão), a cobrinha (módulo ligado, ou app sem Módulos) ou nada ainda. */
-const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: settings === null ? null : settings.cobrinha, temModulos: cobrinhaPossivel() });
+const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: settings === null ? null : settings.cobrinha, temModulos: cobrinhaPossivel(), modulo: moduloDaTelaVazia() !== null });
+/** O módulo que a pessoa pôs na tela sem abas desta máquina ("Abrir ao fechar todas as abas", na ficha dele); null = nenhum. */
+const moduloDaTelaVazia = (): { id: string; rotulo: string } | null => modulosPage?.daTelaVazia() ?? null;
+const prepararTelaVazia = (): Promise<void> | null => modulosPage?.prepararTelaVazia() ?? null;
+/** Abre a página dele; se não dá (desligado, sem licença, máquina fora), o mesmo caminho da linha da lateral: a ficha ou a lista. */
+function abrirModuloDaTelaVazia(): void { const m = moduloDaTelaVazia(); if (m !== null) void modulosPage?.abrirDaLateral(m.id); }
 /** Liga ou desliga o módulo (cartão da página Módulos e tutorial 22); a escolha é do app e chega às outras janelas pelo settings:changed. */
-async function mudarCobrinha(ligar: boolean): Promise<void> { applySettings(await window.meuBot.setSettings({ cobrinha: ligar })); }
+async function mudarCobrinha(ligar: boolean): Promise<void> {
+  applySettings(await window.meuBot.setSettings({ cobrinha: ligar }));
+  if (ligar) modulosPage?.escolherTelaVazia(null); // a cobrinha toma o lugar do módulo que estava na tela sem abas
+}
 /** Traz a página Módulos para a frente; false = esta janela não a tem. */
 function abrirModulos(): boolean {
   if (modulosPage === null || !paginaAbre("modulos")) return false;
@@ -2645,6 +2656,7 @@ void (async () => {
       maquinaCompartilhada: caps.maquinaFixa !== null,
       temProdutos: () => modulosAqui().temProdutos,
       aoMudarLateral: (lista) => pintarModulosNaLateral(lista),
+      aoMudarTelaVazia: () => { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); },
       // O jogo da tela sem abas é um módulo do "Já incluído"; "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
         ligada: () => settings?.cobrinha === true,

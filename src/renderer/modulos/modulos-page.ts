@@ -21,7 +21,7 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { moduloReferenceText } from "../lib/reference.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
-import { COBRINHA, cartaoCobrinha } from "./modulos-cobrinha.js";
+import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, lerTelaVazia, telaVaziaVale } from "./modulos-cobrinha.js";
 import { DESCRICAO_ANEXOS, cartaoAnexos, type VistaCartaoAnexos } from "../lib/anexos-core.js";
 import { DESCRICAO_FILA, cartaoFila } from "../lib/fila-core.js";
 import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicional-core.js";
@@ -82,6 +82,8 @@ export interface ModulosPageDeps {
   maquinaCompartilhada: boolean;
   /** Os módulos marcados com "Mostrar na lateral" mudaram (ou os nomes deles): a lateral se repinta. */
   aoMudarLateral?: (lista: ModuloNaLateral[]) => void;
+  /** O módulo da tela sem abas mudou ("Abrir ao fechar todas as abas", na ficha): a tela, as colunas vazias e o guia acompanham. */
+  aoMudarTelaVazia?: () => void;
 }
 
 type Aba = "geral" | "ferramentas" | "guia" | "passos";
@@ -91,7 +93,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void> } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -156,6 +158,30 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     escolherLateral({ id, rotulo: id }, false);
     if (aberto === id) render(); // a caixa "Mostrar na lateral" da ficha aberta acompanha
   };
+  /* ---------- "Abrir ao fechar todas as abas" (por máquina, neste computador; modulos-cobrinha.ts) ---------- */
+  const daTelaVazia = (): ModuloNaLateral | null => { try { return lerTelaVazia(localStorage.getItem(chaveDaTelaVazia(deps.host()))); } catch { return null; } };
+  function escolherTelaVazia(m: ModuloNaLateral | null): void {
+    if (daTelaVazia()?.id === m?.id) return;
+    try {
+      if (m === null) localStorage.removeItem(chaveDaTelaVazia(deps.host()));
+      else localStorage.setItem(chaveDaTelaVazia(deps.host()), JSON.stringify([{ id: m.id, rotulo: m.rotulo }]));
+    } catch { /* opcional */ }
+    deps.aoMudarTelaVazia?.();
+  }
+  /** A leitura que a tela sem abas espera, e se ela já foi tentada (falhou: a página Módulos abre e diz o porquê). */
+  let lendoTelaVazia: Promise<void> | null = null;
+  let telaVaziaLida = false;
+  /** Antes de abrir o módulo da tela sem abas: null = a lista da máquina já está aqui; senão, a leitura dela. */
+  function prepararTelaVazia(): Promise<void> | null {
+    if (listas !== null || telaVaziaLida) return null;
+    lendoTelaVazia ??= (async () => {
+      if (!lendo && !baixando) await ler();
+      while (lendo || baixando) await new Promise((r) => setTimeout(r, 150));
+      telaVaziaLida = true;
+    })();
+    return lendoTelaVazia;
+  }
+
   /**
    * A máquina respondeu: o nome de cada módulo marcado segue o do manifesto de agora, e o módulo que aparece ligado pela
    * primeira vez entra na lateral (o padrão; quem desmarcou não volta).
@@ -167,6 +193,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const padrao = incluirLigados(renomearNaLateral(antes, todos), decididos(), todos.map((m) => ({ id: m.id, rotulo: m.rotulo, ligado: m.estado.ligado })));
     if (padrao.mudou) gravarDecididos(padrao.decididos);
     if (JSON.stringify(antes) !== JSON.stringify(padrao.lista)) gravarLateral(padrao.lista);
+    // Desligado (com a máquina respondendo): sai da tela sem abas, que volta ao que era.
+    const tela = daTelaVazia();
+    if (tela !== null && !telaVaziaVale(tela, listas.filter((l) => l.erroMaquina === null).flatMap((l) => l.modulos).map((m) => ({ id: m.id, ligado: m.estado.ligado })))) escolherTelaVazia(null);
   };
 
   /* ---------- dados ---------- */
@@ -447,7 +476,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     imp.removendo = null;
     await acao(m.id, async () => {
       const r = await deps.api.modulosRemover(m.id);
-      if (r.ok) { const sem = esquecerModulo(naLateral(), decididos(), m.id); gravarDecididos(sem.decididos); gravarLateral(sem.lista); }
+      if (r.ok) { const sem = esquecerModulo(naLateral(), decididos(), m.id); gravarDecididos(sem.decididos); gravarLateral(sem.lista); if (daTelaVazia()?.id === m.id) escolherTelaVazia(null); }
       return r;
     });
     const lg = logs.get(m.id);
@@ -576,7 +605,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     cobrinhaOcupada = false; render();
   }
   function cartaoDaCobrinha(cb: NonNullable<ModulosPageDeps["cobrinha"]>): HTMLElement {
-    const v = cartaoCobrinha(cb.ligada());
+    const v = cartaoCobrinha(cb.ligada(), daTelaVazia()?.rotulo ?? null);
     const c = el("div", "modulo-cartao modulo-cartao-fixo");
     const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "J"), el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
     c.append(topo, el("strong", "", COBRINHA.rotulo), el("span", "hint", COBRINHA.categoria), el("p", "hint modulo-cartao-desc", COBRINHA.descricao), el("span", "", v.linha));
@@ -866,6 +895,16 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     return rot;
   }
 
+  /** "Abrir ao fechar todas as abas": em módulo com página própria, no app que tem tela sem abas; desligado, não dá para marcar. */
+  function caixaDaTelaVazia(m: ModuloVista): HTMLElement {
+    const rot = el("label", "modulo-na-lateral");
+    const cx = document.createElement("input"); cx.type = "checkbox"; cx.checked = daTelaVazia()?.id === m.id; cx.disabled = !m.estado.ligado;
+    rot.title = m.estado.ligado ? "Com todas as abas fechadas, a página deste módulo aparece no lugar de Módulos (ou da cobrinha)" : "Ligue o módulo para escolher";
+    cx.addEventListener("change", () => { escolherTelaVazia(cx.checked ? m : null); });
+    rot.append(cx, el("span", "", "Abrir ao fechar todas as abas"));
+    return rot;
+  }
+
   function ficha(m: ModuloVista, l: ModulosLista): HTMLElement {
     const f = el("div", "modulo-ficha");
     const voltar = el("button", "btn btn-ghost btn-small modulo-voltar", "← Módulos"); voltar.type = "button";
@@ -878,7 +917,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     cab.append(avatar(m), tit);
     if (m.pagina !== null) { const pg = m.pagina; const ab = btn(`Abrir ${pg.rotulo}`, "btn-primary", () => { void abrirPagina(m); }, !m.estado.ligado || l.erroMaquina !== null || !l.liberado); if (!m.estado.ligado) ab.title = "Ligue o módulo para abrir a página dele"; cab.append(ab); }
     if (m.testar !== null) cab.append(btn(ocupado === m.id ? "Testando…" : "↻ Testar conexão", "btn-ghost modulo-testar", () => { void testar(m); }, !m.estado.ligado || l.erroMaquina !== null));
-    cab.append(caixaDaLateral(m));
+    // As duas escolhas, uma embaixo da outra: lado a lado espremiam a descrição do módulo.
+    const escolhas = el("div", "modulo-escolhas"); escolhas.append(caixaDaLateral(m));
+    if (m.pagina !== null && deps.cobrinha !== null) escolhas.append(caixaDaTelaVazia(m));
+    cab.append(escolhas);
     f.append(voltar, cab);
     if (m.exemplos.length > 0) {
       const ex = el("div", "modulo-exemplos"); ex.append(el("span", "hint", "O que dá para pedir"));
@@ -1009,6 +1051,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     naLateral,
     tirarDaLateral,
     abrirDaLateral,
+    daTelaVazia,
+    escolherTelaVazia,
+    prepararTelaVazia,
     open: abrirLista,
   };
 }

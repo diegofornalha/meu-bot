@@ -41,6 +41,11 @@ Módulos, desligado por padrão, e a tela de quando todas as abas fecham passou 
   ganhou `cobrinha`); só o app de página única sem produto fica sem ela.
 - **Coluna vazia da tela dividida** (`paginas.ts`, `novaVazia`): só tem a cobrinha com `telaVazia() === "cobrinha"`;
   senão fica a dica. `pintarVazias()` troca as colunas à vista quando a pessoa liga ou desliga.
+- **A página de um módulo no lugar** (26 dez 2026): a ficha de todo módulo com `pagina` tem "Abrir ao fechar todas as
+  abas". A escolha é uma por máquina, neste computador (localStorage `modulos:tela-vazia:<host>`), vem antes da cobrinha
+  (`telaVazia` devolve `"modulo"`) e `syncRest` abre a aba do módulo em vez de Módulos. Na primeira vez da janela o
+  `#rest` mostra "Abrindo …" enquanto `prepararTelaVazia` lê os módulos da máquina. Se a página não pode abrir, vai para
+  a ficha ou para a lista, como a linha da lateral. Desligar ou remover o módulo, ou ligar a cobrinha, desfaz a escolha.
 - **Tutorial 22 "Jogo da cobrinha"** (`cobrinha`, fonte `cobrinha`, `needsCobrinha`: some onde não há a página Módulos):
   passo 1 "Ligar o módulo" (`cobrinha-ligar`; segue o estado, `lembrar` e `refazer`), passo 2 "Fechar todas as abas e
   jogar" (a flag `cobrinhaJogou` é gravada por `cobrinhaApareceu()`, em `modulos/cobrinha-guia.ts`, quando o jogo

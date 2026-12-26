@@ -232,18 +232,34 @@ test("página Módulos (renderer): abre com produto de módulos, em máquina por
 
 test("módulo Jogo da cobrinha (renderer): a tela sem abas é a página Módulos por padrão; a cobrinha só com o módulo ligado ou onde não há Módulos", async () => {
   const { telaVazia, cartaoCobrinha, COBRINHA } = await import("../../dist/renderer/modulos/modulos-cobrinha.js");
-  assert.equal(telaVazia({ cobrinha: false, temModulos: true }), "modulos", "o padrão: fechar todas as abas traz Módulos");
-  assert.equal(telaVazia({ cobrinha: true, temModulos: true }), "cobrinha", "a pessoa ligou o módulo");
-  assert.equal(telaVazia({ cobrinha: false, temModulos: false }), "cobrinha", "app sem a página Módulos: não há onde escolher, fica como sempre foi");
-  assert.equal(telaVazia({ cobrinha: true, temModulos: false }), "cobrinha");
-  assert.equal(telaVazia({ cobrinha: null, temModulos: true }), "nada", "configurações ainda não lidas: nem uma nem outra");
-  assert.equal(telaVazia({ cobrinha: false, temModulos: null }), "nada", "janela abrindo: ainda não se sabe se há Módulos");
-  assert.equal(telaVazia({ cobrinha: true, temModulos: null }), "cobrinha", "ligado, é a cobrinha com ou sem Módulos");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: true, modulo: false }), "modulos", "o padrão: fechar todas as abas traz Módulos");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: true, modulo: false }), "cobrinha", "a pessoa ligou o módulo");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: false, modulo: false }), "cobrinha", "app sem a página Módulos: não há onde escolher, fica como sempre foi");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: false, modulo: false }), "cobrinha");
+  assert.equal(telaVazia({ cobrinha: null, temModulos: true, modulo: false }), "nada", "configurações ainda não lidas: nem uma nem outra");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: null, modulo: false }), "nada", "janela abrindo: ainda não se sabe se há Módulos");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: null, modulo: false }), "cobrinha", "ligado, é a cobrinha com ou sem Módulos");
   const off = cartaoCobrinha(false), on = cartaoCobrinha(true);
   assert.deepEqual(off.selo, { texto: "Desligado", classe: "" }); assert.deepEqual(off.acao, { rotulo: "Ligar", ligar: true }); assert.match(off.linha, /esta página \(o padrão\)/);
   assert.deepEqual(on.selo, { texto: "Ligado", classe: "pill-on" }); assert.deepEqual(on.acao, { rotulo: "Desligar", ligar: false }); assert.match(on.linha, /a cobrinha/);
   const { TUTORIAIS } = await import("../../dist/renderer/lib/tutoriais.js");
   assert.ok(TUTORIAIS.some((t) => t.id === COBRINHA.tutorial), "o \"Como funciona\" do cartão abre um tutorial que existe");
+});
+
+test("tela sem abas com a página de um módulo (renderer): a escolha da ficha vem antes da cobrinha e cai se o módulo for desligado", async () => {
+  const { telaVazia, cartaoCobrinha, chaveDaTelaVazia, lerTelaVazia, telaVaziaVale } = await import("../../dist/renderer/modulos/modulos-cobrinha.js");
+  for (const cobrinha of [false, true, null]) assert.equal(telaVazia({ cobrinha, temModulos: true, modulo: true }), "modulo");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: null, modulo: true }), "nada", "janela abrindo: espera");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: false, modulo: true }), "cobrinha", "app sem a página Módulos: não abre módulo");
+  const jogo = { id: "mario-realism", rotulo: "Jogo" };
+  assert.deepEqual(lerTelaVazia(JSON.stringify([jogo])), jogo);
+  for (const ruim of [null, "", "{", "[]", '[{"id":"../x"}]']) assert.equal(lerTelaVazia(ruim), null);
+  assert.notEqual(chaveDaTelaVazia("a"), chaveDaTelaVazia("b"), "a escolha é por máquina");
+  assert.equal(telaVaziaVale(jogo, [{ id: jogo.id, ligado: true }]), true);
+  assert.equal(telaVaziaVale(jogo, [{ id: jogo.id, ligado: false }]), false, "desligado: a tela volta ao que era");
+  assert.equal(telaVaziaVale(jogo, []), true, "não veio na lista: a máquina pode só não ter respondido");
+  const c = cartaoCobrinha(true, "Jogo");
+  assert.match(c.linha, /Jogo/); assert.deepEqual(c.acao, { rotulo: "Ligar", ligar: true }, "ligar a cobrinha a põe no lugar do módulo");
 });
 
 test("cartão do CRM em Já incluído (renderer): situação, plano, Este Mac e números", async () => {
