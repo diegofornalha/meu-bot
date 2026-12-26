@@ -18,7 +18,7 @@ import { entregarSenha, recolherSenha } from "./porta-do-agente";
 import { addNavFavorito, isNavAgentHost, navEspacos, navFavoritos, removeNavFavorito, setNavAgentHost, setNavEspacos } from "../app/settings";
 import type { BrowserAgentState, DonoInfo } from "../../shared/ipc";
 import { esquecerAba, estadoDaPermissao, pedirPermissao, permissaoJaDada } from "./nav-permissoes";
-import { origemDe, tiposDe } from "./nav-permissoes-core";
+import { criarCapturasDoApp, origemDe, tiposDe } from "./nav-permissoes-core";
 import type { BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWorkspaces } from "../../shared/ipc";
 import { carregarExtensoes, extensaoEmbutida, sincronizarExtensaoCrm } from "../extensao-gmail/extensao";
 import { crmDaMaquinaOk, crmProprioOk, type LicencaDaMaquina } from "../licenca/licenca";
@@ -197,6 +197,7 @@ function workerForget(host: string, extId: string): void {
   workers.delete(workerKey(host, extId));
 }
 /** Sessão da máquina pronta (uma vez por sessão): permissões, UA e Web Store. */
+const capturasDoApp = criarCapturasDoApp();
 function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
   const part = partitionOf(host);
   const ses = session.fromPartition(part);
@@ -209,6 +210,7 @@ function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
       if (allowed.has(permission)) return cb(true);
       const origem = origemDe(details.requestingUrl ?? wc.getURL());
       if (permission !== "media" || origem === null) return cb(false);
+      if (capturasDoApp.consumir(wc.id, (details as { mediaTypes?: string[] }).mediaTypes, Date.now())) return cb(true); // o som da aba, pedido pelo app
       void pedirPermissao(host, janelaDe(wc), wc.id, origem, tiposDe((details as { mediaTypes?: string[] }).mediaTypes)).then(cb, () => cb(false));
     });
     ses.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
@@ -454,6 +456,7 @@ export const browserSetActive = (host: string, wcId: number): void => { activeBy
 export function browserSomDaAba(host: string, wcId: number, janela: WebContents): string {
   const v = views.get(wcId);
   if (v === undefined || v.host !== host || v.wc.isDestroyed()) throw new Error("essa aba não está mais aberta");
+  capturasDoApp.esperar(wcId, Date.now());
   return v.wc.getMediaSourceId(janela);
 }
 export const browserActiveWcId = (host: string): number | null => activeByHost.get(host) ?? null;

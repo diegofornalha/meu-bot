@@ -26,6 +26,23 @@ export function decisaoGuardada(g: PermissoesGuardadas, origem: string, tipos: r
   if (tipos.some((t) => o[t] === false)) return "negar";
   return tipos.every((t) => o[t] === true) ? "permitir" : "perguntar";
 }
+/**
+ * As capturas de som que o próprio app pediu (`browserSomDaAba`). O Electron as entrega à aba capturada como um pedido
+ * "media" sem tipo nenhum, em nome do site: sem isto, o balão dizia que o site queria a câmera e o microfone. Vale uma
+ * vez, para aquela aba e por poucos segundos; pedido com tipo é do site e nunca passa por aqui.
+ */
+export const PRAZO_DA_CAPTURA_MS = 10_000;
+export function criarCapturasDoApp(): { esperar(wcId: number, agora: number): void; consumir(wcId: number, mediaTypes: readonly string[] | undefined, agora: number): boolean } {
+  const ate = new Map<number, number>();
+  return {
+    esperar: (wcId, agora) => { ate.set(wcId, agora + PRAZO_DA_CAPTURA_MS); },
+    consumir: (wcId, mediaTypes, agora) => {
+      if (mediaTypes === undefined || mediaTypes.length > 0) return false;
+      const prazo = ate.get(wcId); ate.delete(wcId);
+      return prazo !== undefined && agora <= prazo;
+    },
+  };
+}
 /** A resposta a `navigator.permissions.query`: "desta vez" libera; senão a escolha guardada. Origem ou nome que não é nosso nega. */
 export function estadoDaConsulta(g: PermissoesGuardadas, url: string, nome: unknown, destaVez: (origem: string, tipo: TipoMidia) => boolean): "permitir" | "negar" | "perguntar" {
   const origem = origemDe(url), tipo = tipoDaConsulta(nome);

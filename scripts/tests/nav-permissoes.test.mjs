@@ -39,3 +39,13 @@ test("estado da consulta: sem escolha pergunta; sempre, nunca e desta vez valem;
   assert.equal(p.estadoDaConsulta({}, "file:///etc/passwd", "microphone", () => true), "negar");
   assert.equal(p.estadoDaConsulta({}, url, "geolocation", () => true), "negar");
 });
+
+test("captura do app: passa uma vez, só na aba pedida e sem tipo; o pedido do site segue para o balão", () => {
+  const c = p.criarCapturasDoApp();
+  assert.equal(c.consumir(7, [], 0), false, "ninguém pediu");
+  c.esperar(7, 0);
+  assert.equal(c.consumir(7, ["audio"], 1), false, "pedido do site"); assert.equal(c.consumir(8, [], 1), false, "outra aba");
+  assert.equal(c.consumir(7, undefined, 1), false);
+  assert.equal(c.consumir(7, [], 1), true); assert.equal(c.consumir(7, [], 2), false, "uma vez só");
+  c.esperar(7, 0); assert.equal(c.consumir(7, [], p.PRAZO_DA_CAPTURA_MS + 1), false, "venceu");
+});
