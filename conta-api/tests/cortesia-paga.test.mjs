@@ -209,14 +209,14 @@ test("cortesia paga: o pedido de /cortesia dá os 3 dias à conta do e-mail, na 
     assert.ok(rajada.includes(429) && rajada[0] === 400, rajada.join(","));
 
     // ---- a segunda oferta (7 dias do Vídeos, em /cortesia/videos): mesmo caminho, cada compra libera só o seu add-on
-    const VID = "meu-bot-video", PV = "prod_semana1", duas = { ...env, ABACATEPAY_CORTESIA_PAGA_VIDEO: JSON.stringify({ produto: PV, addon: VID, dias: 7, centavos: 9603, descontoPix: 100 }) };
+    const VID = "meu-bot-video", PV = "prod_semana1", duas = { ...env, ABACATEPAY_CORTESIA_PAGA_VIDEO: JSON.stringify({ produto: PV, addon: VID, dias: 7, centavos: 9603, descontoPix: 100 }) }, semVideo = { ...env, ABACATEPAY_CORTESIA_PAGA_VIDEO: "" };
     criados.length = 0;
     abacate = (n) => ({ status: 200, corpo: { data: { id: `bill_v${n}`, url: `https://app.abacatepay.com/pay/bill_v${n}`, amount: 9700 }, error: null, success: true } });
     globalThis.fetch = async (url, init) => {
       if (String(url) !== "https://api.abacatepay.com/v2/checkouts/create") return comJwks(url, init);
       criados.push(JSON.parse(init.body)); const r = abacate(criados.length); return new Response(JSON.stringify(r.corpo), { status: r.status });
     };
-    for (const oferta of ["videos", "outra", "toString", 7, null]) assert.equal((await pedir({ email: "caio@exemplo.com", oferta })).status, 404, `${oferta}: desligada ou desconhecida`);
+    for (const oferta of ["videos", "outra", "toString", 7, null]) assert.equal((await pedir({ email: "caio@exemplo.com", oferta }, { e: semVideo })).status, 404, `${oferta}: desligada ou desconhecida`);
     assert.equal((await pedir({ email: "caio@exemplo.com", oferta: "videos" }, { e: { ...duas, ABACATEPAY_CORTESIA_PAGA_VIDEO: JSON.stringify({ produto: PV, addon: CCC, dias: 7, centavos: 9603 }) } })).status, 404, "a oferta do Vídeos só vende o Vídeos");
     assert.equal((await pedir({ email: "caio@exemplo.com", oferta: "videos" }, { e: duas })).status, 200, "quem já usou a do Compartilhado pode comprar a do Vídeos");
     assert.deepEqual([criados[0].items[0].id, criados[0].completionUrl, criados[0].returnUrl, criados[0].metadata.addon], [PV, `${SITE}/cortesia/videos?pago=1`, `${SITE}/cortesia/videos`, VID]);
@@ -244,8 +244,8 @@ test("cortesia paga: o pedido de /cortesia dá os 3 dias à conta do e-mail, na 
     const c1 = await pag("/cortesia", duas), c2 = await pag("/cortesia/videos", duas);
     assert.ok(c1.html.includes("<h1>3 dias por R$ 3,00</h1>") && c1.html.includes("Claude Code Compartilhado") && !c1.html.includes("meu-bot-video"));
     assert.ok(c2.html.includes("<h1>7 dias por R$ 97,00</h1>") && c2.html.includes('href="/meu-bot-video"') && !c2.html.includes("ompartilhad"));
-    assert.equal((await pag("/cortesia/videos", env)).status, 404);
-    assert.equal((await pag("/cortesia", env)).html, c1.html, "ligar a do Vídeos não muda a do Compartilhado");
+    assert.equal((await pag("/cortesia/videos", semVideo)).status, 404);
+    assert.equal((await pag("/cortesia", semVideo)).html, c1.html, "ligar a do Vídeos não muda a do Compartilhado");
 
     // ---- compra velha demais (mais de 30 dias esperando) não entra sozinha
     await webhook({ email: "tarde@exemplo.com" });
