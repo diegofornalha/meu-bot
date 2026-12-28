@@ -1134,7 +1134,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/v1/meu-bot/modulo-acesso' && req.method === 'GET') {
       const lic = ensureLicense();
       // `teste` e `ate`: a página avisa que o período de teste do Pro está valendo, ou que acabou.
-      return json(res, 200, { liberado: licenca.moduloOk(lic, String(url.searchParams.get('produto') || '')), teste: lic.status === 'trialing', ate: lic.expiresAt, nivelWhatsapp: nivel.nivelAtual() });
+      return json(res, 200, { liberado: licenca.moduloOk(lic, String(url.searchParams.get('produto') || '')), teste: lic.status === 'trialing', ate: lic.expiresAt ?? lic.trialEnd, nivelWhatsapp: nivel.nivelAtual() });
     }
     if (url.pathname !== '/v1/meu-bot/avisar' || req.method !== 'POST') return json(res, 403, { error: { message: 'a chave dos módulos só abre /v1/meu-bot/avisar, /v1/meu-bot/escrever e /v1/meu-bot/modulo-acesso', type: 'permission_error' } });
     let b; try { b = JSON.parse(await readBody(req, 64 * 1024)); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); }
