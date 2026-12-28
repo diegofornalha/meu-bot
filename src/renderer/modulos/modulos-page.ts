@@ -21,7 +21,7 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { moduloReferenceText } from "../lib/reference.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
-import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, lerTelaVazia, telaVaziaVale } from "./modulos-cobrinha.js";
+import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, guardarTelaVazia, lerTelaVazia, telaVaziaEhPadrao, telaVaziaPadrao, telaVaziaVale } from "./modulos-cobrinha.js";
 import { DESCRICAO_ANEXOS, cartaoAnexos, type VistaCartaoAnexos } from "../lib/anexos-core.js";
 import { DESCRICAO_FILA, cartaoFila } from "../lib/fila-core.js";
 import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicional-core.js";
@@ -160,13 +160,31 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   };
   /* ---------- "Abrir ao fechar todas as abas" (por máquina, neste computador; modulos-cobrinha.ts) ---------- */
   const daTelaVazia = (): ModuloNaLateral | null => { try { return lerTelaVazia(localStorage.getItem(chaveDaTelaVazia(deps.host()))); } catch { return null; } };
-  function escolherTelaVazia(m: ModuloNaLateral | null): void {
+  function escolherTelaVazia(m: ModuloNaLateral | null, padrao = false): void {
     if (daTelaVazia()?.id === m?.id) return;
     try {
       if (m === null) localStorage.removeItem(chaveDaTelaVazia(deps.host()));
-      else localStorage.setItem(chaveDaTelaVazia(deps.host()), JSON.stringify([{ id: m.id, rotulo: m.rotulo }]));
+      else localStorage.setItem(chaveDaTelaVazia(deps.host()), guardarTelaVazia(m, padrao));
     } catch { /* opcional */ }
     deps.aoMudarTelaVazia?.();
+  }
+  /** Os módulos por que o padrão da caixa já passou nesta máquina; null = ainda nenhuma leitura. */
+  const vistosNaTelaVazia = (): string[] | null => { try { const v = localStorage.getItem(chaveDosVistosNaTelaVazia(deps.host())); return v === null ? null : lerDecididos(v); } catch { return []; } };
+  const gravarVistosNaTelaVazia = (ids: string[]): void => { try { localStorage.setItem(chaveDosVistosNaTelaVazia(deps.host()), JSON.stringify(ids)); } catch { /* opcional */ } };
+  /** O módulo saiu (desligado ou removido): deixa a tela sem abas, e o padrão volta a valer se ele for ligado de novo. */
+  function soltarDaTelaVazia(id: string): void {
+    const v = vistosNaTelaVazia();
+    if (v !== null) gravarVistosNaTelaVazia(v.filter((x) => x !== id));
+    if (daTelaVazia()?.id === id) escolherTelaVazia(null);
+  }
+  /** O padrão: módulo com página ligado pela primeira vez entra marcado. Só com todas as listas lidas, para não tomar por novo o que só não tinha respondido. */
+  function marcarTelaVaziaPadrao(ls: ModulosLista[]): void {
+    if (deps.cobrinha === null || ls.some((l) => l.erroMaquina !== null)) return;
+    let raw: string | null = null; try { raw = localStorage.getItem(chaveDaTelaVazia(deps.host())); } catch { /* opcional */ }
+    const vistos = vistosNaTelaVazia();
+    const r = telaVaziaPadrao({ vistos, daPessoa: daTelaVazia() !== null && !telaVaziaEhPadrao(raw), cobrinha: deps.cobrinha.ligada(), modulos: ls.flatMap((l) => l.modulos).map((m) => ({ id: m.id, rotulo: m.rotulo, ligado: m.estado.ligado, temPagina: m.pagina !== null })) });
+    if (vistos === null || r.vistos.length !== vistos.length) gravarVistosNaTelaVazia(r.vistos);
+    if (r.marcar !== null) escolherTelaVazia(r.marcar, true);
   }
   /** A leitura que a tela sem abas espera, e se ela já foi tentada (falhou: a página Módulos abre e diz o porquê). */
   let lendoTelaVazia: Promise<void> | null = null;
@@ -195,7 +213,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (JSON.stringify(antes) !== JSON.stringify(padrao.lista)) gravarLateral(padrao.lista);
     // Desligado (com a máquina respondendo): sai da tela sem abas, que volta ao que era.
     const tela = daTelaVazia();
-    if (tela !== null && !telaVaziaVale(tela, listas.filter((l) => l.erroMaquina === null).flatMap((l) => l.modulos).map((m) => ({ id: m.id, ligado: m.estado.ligado })))) escolherTelaVazia(null);
+    if (tela !== null && !telaVaziaVale(tela, listas.filter((l) => l.erroMaquina === null).flatMap((l) => l.modulos).map((m) => ({ id: m.id, ligado: m.estado.ligado })))) soltarDaTelaVazia(tela.id);
+    marcarTelaVaziaPadrao(listas);
   };
 
   /* ---------- dados ---------- */
@@ -481,7 +500,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     imp.removendo = null;
     await acao(m.id, async () => {
       const r = await deps.api.modulosRemover(m.id);
-      if (r.ok) { const sem = esquecerModulo(naLateral(), decididos(), m.id); gravarDecididos(sem.decididos); gravarLateral(sem.lista); if (daTelaVazia()?.id === m.id) escolherTelaVazia(null); }
+      if (r.ok) { const sem = esquecerModulo(naLateral(), decididos(), m.id); gravarDecididos(sem.decididos); gravarLateral(sem.lista); soltarDaTelaVazia(m.id); }
       return r;
     });
     const lg = logs.get(m.id);
