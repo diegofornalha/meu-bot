@@ -215,6 +215,7 @@ const clientApi: MeuBotClientApi = {
   claudeSessoes: () => ipcRenderer.invoke("claude-import:listar", {}),
   claudePrevia: (id: string) => ipcRenderer.invoke("claude-import:previa", { id }),
   claudeImportar: (previa: string) => ipcRenderer.invoke("claude-import:importar", { previa }),
+  claudeApagar: (id: string) => ipcRenderer.invoke("claude-import:apagar", { id }),
   claudeCancelar: () => ipcRenderer.invoke("claude-import:cancelar", {}),
   exportConversation: (conversationId: string, format: ExportFormat): Promise<{ path: string } | null> => ipcRenderer.invoke("chat:export", { conversationId, format }),
   conversationReference: (conversationId: string) => ipcRenderer.invoke("chat:reference", { conversationId }),

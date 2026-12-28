@@ -383,6 +383,8 @@ export interface MeuBotClientApi {
   /** Cria a conversa da prévia mostrada (`previa`), sem mandar nada à máquina. */
   claudeImportar(previa: string): Promise<StoredConversationView>;
   claudeCancelar(): Promise<void>;
+  /** Manda a sessão do terminal para a Lixeira deste computador; recusa a que está aberta no Claude Code. */
+  claudeApagar(id: string): Promise<void>;
   /** Abre o diálogo de salvar; null se cancelado. */
   exportConversation(conversationId: string, format: ExportFormat): Promise<{ path: string } | null>;
   /** Sessão do Claude Code desta conversa (o .jsonl na máquina), para "Copiar ID"; null = ainda não há. */

@@ -1,6 +1,7 @@
 /**
  * Importar do Claude Code, lado do disco: lista as sessões deste computador (~/.claude/projects), prepara a prévia e
- * cria a conversa. Só lê; o arquivo do terminal nunca muda. A janela manda só o id: o caminho sai da listagem daqui, e
+ * cria a conversa. Importar só lê; o arquivo do terminal só sai daqui pela lixeira da lista, e vai para a Lixeira do
+ * sistema. A janela manda só o id: o caminho sai da listagem daqui, e
  * só a prévia que ela acabou de ver é importada (o molde de agente/skills-importar.ts).
  */
 import { execFile } from "node:child_process";
@@ -9,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { OrigemClaudeCode, PreviaClaudeCode, SessaoClaudeCode } from "../../shared/ipc";
+import { shell } from "electron";
 import { contaView } from "../conta/conta";
 import { getContextBudget } from "../app/settings";
 import { LOCAL_HOST } from "../maquina/localBackend";
@@ -130,6 +132,37 @@ export async function claudePrevia(host: string, id: unknown): Promise<PreviaCla
     if (abort.signal.aborted) return null;
     throw e;
   } finally { if (lendo.get(host) === abort) lendo.delete(host); }
+}
+
+/** A sessão está aberta em algum Claude Code deste computador? Ele anota cada processo em ~/.claude/sessions/<pid>.json. */
+async function emUso(id: string): Promise<boolean> {
+  const dir = path.join(os.homedir(), ".claude", "sessions");
+  for (const f of await fs.promises.readdir(dir).catch(() => [])) {
+    if (!/^\d+\.json$/.test(f)) continue;
+    try {
+      const o = JSON.parse(await fs.promises.readFile(path.join(dir, f), "utf8")) as { pid?: unknown; sessionId?: unknown };
+      if (o.sessionId !== id || typeof o.pid !== "number") continue;
+      try { process.kill(o.pid, 0); return true; } catch (e) { if ((e as NodeJS.ErrnoException).code === "EPERM") return true; }
+    } catch { /* arquivo de um processo que está saindo */ }
+  }
+  return false;
+}
+/**
+ * A lixeira da lista: manda a sessão (o .jsonl e a pasta de mesmo nome, com os ajudantes e as saídas dela) para a
+ * Lixeira do sistema, de onde dá para recuperar. Nunca apaga de vez. A conversa já importada continua no app.
+ */
+export async function claudeApagar(id: unknown): Promise<void> {
+  exigirAcesso();
+  if (typeof id !== "string" || !SESSAO_RE.test(id)) throw new Error("sessão inválida");
+  const a = (await arquivos()).find((x) => x.id === id);
+  if (a === undefined) throw new Error("não achei mais essa conversa neste computador");
+  if (doApp((await pontas(a)).cwd)) throw new Error("essa conversa já é do meu-bot");
+  if (await emUso(id)) throw new Error("ela está aberta no Claude Code; feche-a lá antes de apagar");
+  await shell.trashItem(a.caminho);
+  const pasta = a.caminho.replace(/\.jsonl$/, "");
+  const st = await fs.promises.lstat(pasta).catch(() => null);
+  if (st?.isDirectory() === true) await shell.trashItem(pasta).catch((e: unknown) => log(`importar do Claude Code: a pasta da sessão ficou: ${String(e)}`));
+  log("importar do Claude Code: uma sessão foi para a Lixeira");
 }
 
 export function claudeImportar(host: string, senha: unknown): StoredConversation {

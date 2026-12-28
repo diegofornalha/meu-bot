@@ -48,7 +48,7 @@ import {
   archiveConversation, branchConversation, cancelarRetomada, closeTab, createConversation, dropConversation, duplicateConversation, getConversation,
   getStoredConversation, listConversationsForHost, openConversation, persistConversations, renameConversation, reorderConversations, setConversationModel,
 } from "../conversa/conversation";
-import { claudeCancelar, claudeImportar, claudePrevia, claudeSessoes } from "../conversa/importar-claude";
+import { claudeApagar, claudeCancelar, claudeImportar, claudePrevia, claudeSessoes } from "../conversa/importar-claude";
 import { APAGADAS_FILE, conversasApagadas, parseApagadas } from "../conversa/apagadas-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { backendPresente, instalarBackendDaMaquina, notificacaoClicada } from "../maquina/picker";
@@ -869,6 +869,7 @@ export function registerClientIpc(): void {
   handleClient("claude-import:listar", (event) => claudeSessoes(hostDaJanela(event)));
   handleClient("claude-import:previa", (event, payload: unknown) => claudePrevia(hostDaJanela(event), (payload as { id?: unknown })?.id));
   handleClient("claude-import:importar", (event, payload: unknown) => claudeImportar(hostDaJanela(event), (payload as { previa?: unknown })?.previa));
+  handleClient("claude-import:apagar", (_event, payload: unknown) => claudeApagar((payload as { id?: unknown })?.id));
   handleClient("claude-import:cancelar", (event) => { claudeCancelar(hostDaJanela(event)); });
   handleClient("chat:export", async (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);

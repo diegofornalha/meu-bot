@@ -55,6 +55,20 @@ const botao = (texto: string, classe: string, aoClicar: () => void): HTMLButtonE
 function pintarLista(): void {
   const busca = el("input"); busca.type = "search"; busca.placeholder = "Buscar por título, projeto ou branch…"; busca.value = filtro; busca.setAttribute("aria-label", "Buscar nas conversas do Claude Code");
   const lista = el("div", "imp-lista");
+  const aviso = recado("");
+  // Direto, sem confirmar (escolha do dono): vai para a Lixeira do sistema, e de lá dá para recuperar.
+  const apagar = async (s: SessaoClaudeCode, b: HTMLButtonElement): Promise<void> => {
+    b.disabled = true;
+    try {
+      const pos = [...lista.querySelectorAll(".imp-apagar")].indexOf(b);
+      await window.meuBot.claudeApagar(s.id);
+      sessoes = sessoes.filter((x) => x.id !== s.id);
+      if (!lista.isConnected) return;
+      const rolagem = lista.scrollTop; encher(); lista.scrollTop = rolagem;
+      aviso.textContent = `"${s.titulo}" foi para a Lixeira.`; aviso.className = "hint";
+      const restam = lista.querySelectorAll<HTMLButtonElement>(".imp-apagar"); (restam[Math.min(pos, restam.length - 1)] ?? busca).focus({ preventScroll: true });
+    } catch (e) { b.disabled = false; aviso.textContent = `Não apaguei "${s.titulo}": ${ipcErrorText(e)}`; aviso.className = "hint bad"; }
+  };
   const encher = (): void => {
     const vis = filtrarSessoes(sessoes, filtro);
     lista.replaceChildren(...vis.map((s) => {
@@ -63,13 +77,17 @@ function pintarLista(): void {
       if (s.importada !== null) topo.append(el("span", "imp-selo", "importada"));
       b.append(topo, el("span", "imp-item-sub", [s.projeto, s.branch, quando(s.em)].filter((x) => x !== null).join(" · ")));
       b.addEventListener("click", () => { if (s.importada === null) void verPrevia(s); else pintarJaImportada(s, s.importada); });
-      return b;
+      const lixo = el("button", "imp-apagar"); lixo.type = "button"; lixo.append(icone("trash-2", 16));
+      lixo.title = "Mandar para a Lixeira deste computador"; lixo.setAttribute("aria-label", `Mandar ${s.titulo} para a Lixeira deste computador`);
+      lixo.addEventListener("click", () => { void apagar(s, lixo); });
+      const linha = el("div", "imp-linha"); linha.append(b, lixo);
+      return linha;
     }));
     if (vis.length === 0) lista.append(recado(sessoes.length === 0 ? "Não achei conversas do Claude Code neste computador. Elas aparecem aqui depois que você usa o Claude Code no terminal." : "Nenhuma conversa com esse texto."));
   };
   busca.addEventListener("input", () => { filtro = busca.value; encher(); });
   encher();
-  corpo.replaceChildren(busca, lista);
+  corpo.replaceChildren(busca, aviso, lista);
   busca.focus();
 }
 const voltar = (): HTMLButtonElement => botao("Voltar", "btn-ghost", () => { vez++; void window.meuBot.claudeCancelar(); pintarLista(); });

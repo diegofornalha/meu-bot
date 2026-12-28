@@ -90,10 +90,10 @@ test("tela: busca por título, projeto e branch sem acento; a prévia avisa do q
 // O disco: os módulos de verdade, com o Electron e a conta trocados por dublês, num processo com HOME próprio.
 const FILHO = `
 const Module = require("node:module"), path = require("node:path"), os = require("node:os");
-const dist = process.argv[1]; let conta = { licenca: { semPrazo: true } };
+const dist = process.argv[1]; const lixo = []; let conta = { licenca: { semPrazo: true } };
 const real = Module._load;
 Module._load = function (pedido, pai, ...r) {
-  if (pedido === "electron") return { app: { getPath: () => path.join(os.homedir(), "dados"), getName: () => "t", getVersion: () => "0", isPackaged: false, on() {}, whenReady: () => new Promise(() => {}) }, BrowserWindow: class { static getAllWindows() { return []; } }, ipcMain: { handle() {}, on() {} }, nativeTheme: {}, shell: {}, safeStorage: {}, powerMonitor: { on() {} } };
+  if (pedido === "electron") return { shell: { trashItem: async (p) => { lixo.push(path.relative(os.homedir(), p)); require("node:fs").renameSync(p, path.join(os.homedir(), "lixo-" + lixo.length)); } }, app: { getPath: () => path.join(os.homedir(), "dados"), getName: () => "t", getVersion: () => "0", isPackaged: false, on() {}, whenReady: () => new Promise(() => {}) }, BrowserWindow: class { static getAllWindows() { return []; } }, ipcMain: { handle() {}, on() {} }, nativeTheme: {}, safeStorage: {}, powerMonitor: { on() {} } };
   if (/conta\\/conta$/.test(pedido)) return { contaView: () => ({ conta }) };
   if (/maquina\\/tunnel$/.test(pedido)) return { log() {} };
   if (/maquina\\/localBackend$/.test(pedido)) return { LOCAL_HOST: "local" };
@@ -114,7 +114,10 @@ const imp = require(path.join(dist, "main/conversa/importar-claude.js")), conv =
   const [a, b] = await Promise.all([imp.claudePrevia("bot", "sessao-normal-1"), imp.claudePrevia("bot", "sessao-sem-pasta")]);
   out.corrida = [a, b && b.id];
   conv.loadConversations(); out.recarregada = conv.getStoredConversation(out.conversa.id);
-  conta = { licenca: {} };
+  const apagar = (id) => imp.claudeApagar(id).then(() => null, (e) => e.message);
+  out.apagar = {}; for (const id of ["../../../etc/passwd", "sessao-link-1", "sessao-do-app-1", "sessao-normal-1", "sessao-sem-pasta"]) out.apagar[id] = await apagar(id);
+  out.lixo = lixo; out.listaNoFim = (await imp.claudeSessoes("bot")).map((s) => s.id); out.aindaNoApp = conv.getStoredConversation(out.conversa.id) !== null;
+  conta = { licenca: {} }; out.apagarNegado = await apagar("sessao-normal-1");
   out.negado = await Promise.all([imp.claudeSessoes("bot"), imp.claudePrevia("bot", "sessao-normal-1"), (async () => imp.claudeImportar("bot", b.previa))()].map((p) => p.then(() => null, (e) => e.message)));
   console.log(JSON.stringify(out));
   process.exit(0);
@@ -133,6 +136,11 @@ test("disco: lista, prévia, conversa gravada e recarregada; o arquivo do termin
     writeFileSync(join(dir, "sessao-sem-pasta.jsonl"), [user("q", { cwd: "/nao/existe" }), user([{ type: "tool_result", content: "z".repeat(3_000_000) }]), bot("r"), j({ type: "pr-link", prRepository: "eu/antigo" }), j({ type: "ai-title", aiTitle: "Grande" })].join("\n"));
     writeFileSync(join(dir, "sessao-do-app-1.jsonl"), user("x", { cwd: join(home, "agent-workspace") }));
     writeFileSync(join(home, "fora.jsonl"), user("fora")); symlinkSync(join(home, "fora.jsonl"), join(dir, "sessao-link-1.jsonl"));
+    mkdirSync(join(dir, "sessao-sem-pasta")); writeFileSync(join(dir, "sessao-sem-pasta", "saida.txt"), "x");
+    // sessao-normal-1 está aberta num Claude Code (este processo); a outra foi de um que já saiu.
+    mkdirSync(join(home, ".claude", "sessions"));
+    writeFileSync(join(home, ".claude", "sessions", `${process.pid}.json`), j({ pid: process.pid, sessionId: "sessao-normal-1" }));
+    writeFileSync(join(home, ".claude", "sessions", "99999999.json"), j({ pid: 99999999, sessionId: "sessao-sem-pasta" }));
     const antes = [readFileSync(normal, "utf8"), statSync(normal).mtimeMs];
     const dist = fileURLToPath(new URL("../../dist", import.meta.url));
     const r = spawnSync(process.execPath, ["-e", FILHO, dist], { env: { ...process.env, HOME: home, USERPROFILE: home }, encoding: "utf8", timeout: 60_000 });
@@ -150,6 +158,12 @@ test("disco: lista, prévia, conversa gravada e recarregada; o arquivo do termin
     assert.deepEqual(o.corrida, [null, "sessao-sem-pasta"]);
     assert.deepEqual(o.recarregada.fromClaudeCode, o.conversa.fromClaudeCode);
     assert.equal(o.recarregada.pendingNote, o.conversa.pendingNote);
+    assert.match(o.apagar["sessao-normal-1"], /está aberta no Claude Code/);
+    for (const id of ["../../../etc/passwd", "sessao-link-1", "sessao-do-app-1"]) assert.equal(typeof o.apagar[id], "string", id);
+    assert.equal(o.apagar["sessao-sem-pasta"], null);
+    assert.deepEqual(o.lixo.map((p) => p.split(/[\\/]/).pop()), ["sessao-sem-pasta.jsonl", "sessao-sem-pasta"], "só ela e a pasta dela, e pela Lixeira");
+    assert.deepEqual(o.listaNoFim, ["sessao-normal-1"]); assert.equal(o.aindaNoApp, true);
+    assert.match(o.apagarNegado, /não está liberado/);
     assert.ok(o.negado.every((m) => /não está liberado/.test(m)), j(o.negado));
     assert.deepEqual([readFileSync(normal, "utf8"), statSync(normal).mtimeMs], antes);
   } finally { rmSync(home, { recursive: true, force: true }); }

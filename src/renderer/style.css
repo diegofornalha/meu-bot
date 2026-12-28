@@ -2231,6 +2231,13 @@ dialog.importar-claude[open] { display: flex; flex-direction: column; gap: var(-
 .importar-claude-corpo > input[type="search"] { flex: none; }
 .imp-lista { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
 .imp-item { display: flex; flex-direction: column; gap: 2px; flex: none; width: 100%; padding: 9px var(--s-3); font: inherit; text-align: left; color: var(--fg); background: transparent; border: 0; border-radius: var(--r-ctl); cursor: pointer; }
+.imp-linha { display: flex; flex: none; align-items: center; gap: 2px; }
+.imp-linha .imp-item { flex: 1; width: auto; min-width: 0; }
+.imp-apagar { display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: var(--r-ctl); cursor: pointer; }
+.imp-apagar:hover { color: var(--bad); background: var(--control-hover); }
+.imp-apagar:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.imp-apagar:disabled { opacity: .5; cursor: default; }
+.importar-claude-corpo > .hint:empty { display: none; }
 .imp-item:hover { background: var(--control-hover); }
 .imp-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .imp-item-topo { display: flex; align-items: center; gap: var(--s-2); }
