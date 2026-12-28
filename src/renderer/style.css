@@ -1880,6 +1880,13 @@ table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: var(--muted); }
 .modulo-lateral-x { position: absolute; top: 0; right: 0; bottom: 0; width: 32px; padding: 0; border: 0; border-radius: var(--r-2); background: transparent; color: var(--muted); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
 .modulo-lateral-x:hover { background: var(--line); color: var(--fg); }
 .modulo-lateral-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* As páginas de adicional (Acervo, Conta Google, E-mail, Computador, Navegador): a mesma linha com ×. A caixa some junto
+   com a linha (licença, ficha) e quando a pessoa a tira; sem o × (app sem a página Módulos), a linha fica como as outras. */
+.pagina-lateral:has(> .wa-line:is([hidden], [data-sem-pagina])), .pagina-lateral[data-fora] { display: none; }
+#atalhos .pagina-lateral:has(> .modulo-lateral-x[hidden]) .wa-line { padding-right: var(--s-2); }
+.modulo-lateral-x[hidden] { display: none; }
+.paginas-na-lateral { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.paginas-na-lateral .modulo-na-lateral { white-space: normal; min-height: 32px; }
 /* No trilho de ícones não cabe: tira-se com a lateral aberta. */
 .sidebar.trilho .modulo-lateral-x { display: none; }
 .modulo-cabecalho { display: flex; align-items: flex-start; gap: 14px; }
