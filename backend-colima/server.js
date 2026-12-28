@@ -56,7 +56,7 @@ const ENV = loadEnv(path.join(ROOT, '.env'));
 const KEY = ENV.OPENAI_COMPAT_KEY || process.env.OPENAI_COMPAT_KEY || '';
 /** Chave própria do agente do WhatsApp (CRM_AGENT_KEY): identifica quem chama; o CRM recusa exclusão vinda dela. */
 const AGENT_KEY = ENV.CRM_AGENT_KEY || process.env.CRM_AGENT_KEY || '';
-/** Chave dos módulos de produto (MODULOS_KEY): só abre /v1/meu-bot/avisar (modulos.js) e /v1/meu-bot/escrever (modulo-escrever.js). */
+/** Chave dos módulos de produto (MODULOS_KEY): só abre /v1/meu-bot/avisar (modulos.js), /v1/meu-bot/escrever (modulo-escrever.js) e /v1/meu-bot/modulo-acesso. */
 const MODULOS_KEY = ENV.MODULOS_KEY || process.env.MODULOS_KEY || '';
 const HOST = ENV.HOST || '127.0.0.1';
 const PORT = Number(ENV.PORT || 8080);
@@ -440,7 +440,7 @@ function json(res, status, body, extraHeaders = {}) {
 
 /**
  * Quem está chamando, pela chave que usou: 'app' (OPENAI_COMPAT_KEY), 'agente' (CRM_AGENT_KEY) ou 'modulo'
- * (MODULOS_KEY, só as rotas de aviso e de escrita). null = inválida.
+ * (MODULOS_KEY, só as rotas de aviso, de escrita e de acesso). null = inválida.
  * É o servidor que carimba a identidade; nenhum cabeçalho do cliente eleva ninguém.
  */
 function papelDe(req) {
@@ -904,7 +904,7 @@ async function chatCompletions(req, res) {
       // de "ação" (mensagem que pede uma tarefa ganha mais passos e um adendo). Sem módulos, tudo como antes.
       let doModulo = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
       // O perfil sem ferramentas também não leva MCP nem regra de módulo.
-      if (profile.semFerramentas !== true) try { const lic = licenseView().license; doModulo = modulos.paraPerfil(name, (produto) => licenca.moduloOk(lic, produto)); } catch (e) { log(`módulos: ${e.message}`); }
+      if (profile.semFerramentas !== true) try { const lic = licenseView().license; doModulo = modulos.paraPerfil(name, (produto) => licenca.moduloOk(lic, produto), { nivel: nivelTurno }); } catch (e) { log(`módulos: ${e.message}`); }
       // Ferramentas fora do turno: as do nível (só o WhatsApp tem) mais as que os módulos deste perfil pedem
       // (turno.json `bloqueadas`), em qualquer perfil Claude. Vão juntas em --disallowedTools (runClaude).
       const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas);
@@ -1130,7 +1130,13 @@ const server = http.createServer(async (req, res) => {
   // Módulos de produto (MODULOS_KEY): fora a escrita, só a rota de aviso. Manda texto (e um arquivo) pelo WhatsApp da máquina ao dono
   // ou a um número; quem decide o destino é a opção do módulo, gravada pela pessoa no app.
   if (papelDe(req) === 'modulo') {
-    if (url.pathname !== '/v1/meu-bot/avisar' || req.method !== 'POST') return json(res, 403, { error: { message: 'a chave dos módulos só abre /v1/meu-bot/avisar e /v1/meu-bot/escrever', type: 'permission_error' } });
+    // A página de um módulo pergunta se ele vale nesta máquina (só informa; quem trava é o turno) e o nível do WhatsApp.
+    if (url.pathname === '/v1/meu-bot/modulo-acesso' && req.method === 'GET') {
+      const lic = ensureLicense();
+      // `teste` e `ate`: a página avisa que o período de teste do Pro está valendo, ou que acabou.
+      return json(res, 200, { liberado: licenca.moduloOk(lic, String(url.searchParams.get('produto') || '')), teste: lic.status === 'trialing', ate: lic.expiresAt ?? lic.trialEnd, nivelWhatsapp: nivel.nivelAtual() });
+    }
+    if (url.pathname !== '/v1/meu-bot/avisar' || req.method !== 'POST') return json(res, 403, { error: { message: 'a chave dos módulos só abre /v1/meu-bot/avisar, /v1/meu-bot/escrever e /v1/meu-bot/modulo-acesso', type: 'permission_error' } });
     let b; try { b = JSON.parse(await readBody(req, 64 * 1024)); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); }
     const texto = typeof b.texto === 'string' ? b.texto.trim().slice(0, 4000) : '';
     const para = typeof b.para === 'string' ? b.para.replace(/\D/g, '') : '';

@@ -395,3 +395,33 @@ test("semCrSh: tira o CR dos scripts copiados do Windows, sem mexer em binário"
   assert.ok(core.semCrSh("~/.meu-bot-install/modulo-claude-code").startsWith("find ~/.meu-bot-install/modulo-claude-code "));
   assert.throws(() => core.semCrSh("~/x; rm -rf /"), /inválida/);
 });
+
+test("módulo do Pro (MCP): vale com o Pro em vigor, nunca pelo catálogo de add-ons", () => {
+  const lic = require("../../backend-colima/licenca.js");
+  const l = (x) => ({ plan: "pro", status: "active", produtos: [], ...x });
+  assert.deepEqual(lic.MODULOS_DO_PRO, ["meu-bot-mcp"]);
+  assert.ok(!ADDONS.some((a) => lic.MODULOS_DO_PRO.includes(a.nome)), "não se compra avulso");
+  assert.equal(lic.moduloOk(l({}), "meu-bot-mcp"), true);
+  assert.equal(lic.moduloOk(l({ status: "trialing" }), "meu-bot-mcp"), true);
+  for (const x of [{ plan: "free", status: "free" }, { status: "expired" }, { expiresAt: "2020-01-01T00:00:00Z" }]) assert.equal(lic.moduloOk(l(x), "meu-bot-mcp"), false, JSON.stringify(x));
+  assert.equal(lic.moduloOk(l({}), "meu-bot-finance"), false, "o Pro não passa a liberar os outros módulos");
+});
+
+test("mcpPorPerfil: cada MCP só no lugar dele; no WhatsApp, só no nível \"age\"", () => {
+  const base = mkdtempSync(join(tmpdir(), "mcp-perfil-"));
+  mkdirSync(join(base, "mcp")); writeFileSync(join(base, "mcp", "ligado"), "");
+  writeFileSync(join(base, "mcp.env"), "M_1=segredo\n");
+  const c = { type: "http", url: "https://x", headers: { Authorization: "${M_1}" } };
+  writeFileSync(join(base, "mcp", "turno.json"), JSON.stringify({ produto: "meu-bot-mcp", perfis: ["agente", "whatsapp"], mcpPorPerfil: { agente: { a: c, dois: c }, whatsapp: { w: c, dois: c, "nome ruim": c } } }));
+  const nomes = (perfil, nivel, ok = true) => Object.keys(mb.paraPerfil(perfil, () => ok, { base, conf: base, nivel }).mcp);
+  assert.deepEqual(nomes("agente", "age"), ["a", "dois"]);
+  assert.deepEqual(nomes("whatsapp", "age"), ["w", "dois"]);
+  for (const n of ["consulta", "conversa", undefined]) assert.deepEqual(nomes("whatsapp", n), [], `WhatsApp, nível ${n}`);
+  assert.deepEqual(nomes("agente", "conversa"), ["a", "dois"], "o nível é só do WhatsApp");
+  assert.deepEqual(nomes("agente", "age", false), [], "sem o Pro, nada");
+  assert.deepEqual(nomes("claudecode", "age"), []);
+  assert.equal(mb.paraPerfil("agente", () => true, { base, conf: base }).mcp.a.headers.Authorization, "segredo");
+  writeFileSync(join(base, "mcp", "turno.json"), JSON.stringify({ produto: "meu-bot-mcp", perfis: ["*"], mcpPorPerfil: "torto" }));
+  assert.deepEqual(nomes("agente", "age"), []);
+  assert.match(readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8"), /modulos\.paraPerfil\(name, .*\{ nivel: nivelTurno \}\)/);
+});
