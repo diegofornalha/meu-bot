@@ -71,6 +71,8 @@ export function paintListMode(): void {
   pintarContadorSugestoes();
   paintArquivadas();
   ctx.sidebarSearch.placeholder = mode === "whatsapp" ? "Buscar no WhatsApp…" : "Buscar conversas…";
+  // O "+" é da lista do meu-bot.
+  document.getElementById("btn-lateral-mais")?.toggleAttribute("hidden", mode === "whatsapp");
   if (mode === "whatsapp" && waChatsInflight === null && waChatsTimer === null) void refreshWaChats();
 }
 /**

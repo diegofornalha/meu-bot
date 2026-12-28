@@ -8,6 +8,7 @@ import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
 import type { AnexoEscolhido, AnexosEstado, FilaEstado, StatuslineEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { PreviaClaudeCode, SessaoClaudeCode } from "./importar-claude";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -375,6 +376,13 @@ export interface MeuBotClientApi {
   duplicateConversation(conversationId: string): Promise<StoredConversationView | null>;
   /** Nova conversa com o histórico até a mensagem de índice `index` (inclusive). */
   branchConversation(conversationId: string, index: number): Promise<StoredConversationView | null>;
+  /** Importar do Claude Code (só o super admin): as sessões do terminal deste computador, da mais nova à mais antiga. */
+  claudeSessoes(): Promise<SessaoClaudeCode[]>;
+  /** Lê a sessão e diz o que vai; null = cancelada por outra escolha. */
+  claudePrevia(id: string): Promise<PreviaClaudeCode | null>;
+  /** Cria a conversa da prévia mostrada (`previa`), sem mandar nada à máquina. */
+  claudeImportar(previa: string): Promise<StoredConversationView>;
+  claudeCancelar(): Promise<void>;
   /** Abre o diálogo de salvar; null se cancelado. */
   exportConversation(conversationId: string, format: ExportFormat): Promise<{ path: string } | null>;
   /** Sessão do Claude Code desta conversa (o .jsonl na máquina), para "Copiar ID"; null = ainda não há. */

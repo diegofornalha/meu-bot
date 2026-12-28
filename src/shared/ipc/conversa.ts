@@ -1,6 +1,7 @@
 /** Contrato IPC · Conversas com o meu-bot: mensagens, eventos do chat, exportação. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { BackendModel } from "./app";
 import type { WhatsappOrigin } from "./whatsapp";
+import type { OrigemClaudeCode } from "./importar-claude";
 
 export interface ContextEvent {
   conversationId: string;
@@ -135,6 +136,8 @@ export interface StoredConversationView {
   branchedFrom?: { id: string; index: number };
   /** Trazida de uma conversa do WhatsApp. */
   fromWhatsapp?: WhatsappOrigin;
+  /** Trazida de uma sessão do terminal (Importar do Claude Code). */
+  fromClaudeCode?: OrigemClaudeCode;
   /** O trecho trazido ainda não foi ao agente (vai com a primeira mensagem). */
   pendingNote?: string;
   /** A resposta parou no limite de uso: a janela retoma sozinha nesta hora (epoch ms). */
