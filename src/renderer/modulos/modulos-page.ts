@@ -82,6 +82,8 @@ export interface ModulosPageDeps {
   maquinaCompartilhada: boolean;
   /** Os módulos marcados com "Mostrar na lateral" mudaram (ou os nomes deles): a lateral se repinta. */
   aoMudarLateral?: (lista: ModuloNaLateral[]) => void;
+  /** Páginas de adicional que esta janela tem e se a linha de cada uma está na lateral (lib/paginas-na-lateral-core.ts). */
+  paginasNaLateral?: { lista(): { id: string; rotulo: string; oQueE: string; mostrar: boolean }[]; mudar(id: string, mostrar: boolean): void };
   /** O módulo da tela sem abas mudou ("Abrir ao fechar todas as abas", na ficha): a tela, as colunas vazias e o guia acompanham. */
   aoMudarTelaVazia?: () => void;
 }
@@ -727,6 +729,22 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     return box;
   }
 
+  /** "Páginas na lateral": as páginas de adicional que a pessoa tem; desmarcar tira só a linha (o × da lateral faz o mesmo). */
+  function blocoPaginas(): HTMLElement | null {
+    const lista = deps.paginasNaLateral?.lista() ?? [];
+    if (lista.length === 0) return null;
+    const box = el("div", "modulos-bloco");
+    box.append(el("h3", "", "Páginas na lateral"), el("p", "hint modulos-origem", "Deixe na lateral só o que você usa. Tirar uma página não apaga nada e não muda a sua assinatura."));
+    const itens = el("div", "paginas-na-lateral");
+    for (const p of lista) {
+      const l = el("label", "modulo-na-lateral"); const c = el("input"); c.type = "checkbox"; c.checked = p.mostrar; c.id = `pagina-na-lateral-${p.id}`;
+      c.addEventListener("change", () => { deps.paginasNaLateral?.mudar(p.id, c.checked); document.getElementById(c.id)?.focus({ preventScroll: true }); });
+      l.append(c, el("span", "", `${p.rotulo}: ${p.oQueE}`)); itens.append(l);
+    }
+    box.append(itens);
+    return box;
+  }
+
   /**
    * "Já incluído": o que é do próprio meu-bot e não de um produto de módulos: o CRM e o jogo da cobrinha. Os cartões
    * não abrem ficha: o do CRM mostra a situação na máquina e leva a instalar, ao Gmail e ao guia do CRM; o da cobrinha
@@ -1029,6 +1047,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       faixa();
       if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
     const adicionais = blocoAdicionais(); if (adicionais !== null) panel.append(adicionais);
+    const paginas = blocoPaginas(); if (paginas !== null) panel.append(paginas);
       if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
       if (listas === null && lendo) panel.append(carregando("Lendo os módulos da máquina…"));
       meus(listas?.find((x) => x.produto === IMPORTADOS));
@@ -1039,6 +1058,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     faixa();
     if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
     const adicionais = blocoAdicionais(); if (adicionais !== null) panel.append(adicionais);
+    const paginas = blocoPaginas(); if (paginas !== null) panel.append(paginas);
     if (listas === null) { if (lendo) panel.append(carregando("Lendo os módulos da máquina…")); return; }
     // O SSH é um só para todos os produtos: o erro da máquina aparece uma vez, em cima.
     const erroMaquina = listas.find((x) => x.erroMaquina !== null)?.erroMaquina ?? null;
