@@ -262,6 +262,23 @@ test("tela sem abas com a página de um módulo (renderer): a escolha da ficha v
   assert.match(c.linha, /Jogo/); assert.deepEqual(c.acao, { rotulo: "Ligar", ligar: true }, "ligar a cobrinha a põe no lugar do módulo");
 });
 
+test("abrir ao fechar todas as abas: marcado por padrão no módulo ligado pela primeira vez", async () => {
+  const { telaVaziaPadrao, telaVaziaEhPadrao, guardarTelaVazia, lerTelaVazia } = await import("../../dist/renderer/modulos/modulos-cobrinha.js");
+  const mod = (id, x = {}) => ({ id, rotulo: id.toUpperCase(), ligado: true, temPagina: true, ...x });
+  const e = { vistos: [], daPessoa: false, cobrinha: false, modulos: [mod("a")] };
+  assert.deepEqual(telaVaziaPadrao(e), { vistos: ["a"], marcar: { id: "a", rotulo: "A" } });
+  assert.deepEqual(telaVaziaPadrao({ ...e, vistos: ["a"] }), { vistos: ["a"], marcar: null }, "quem desmarcou não o vê voltar");
+  assert.deepEqual(telaVaziaPadrao({ ...e, vistos: null }), { vistos: ["a"], marcar: null }, "o que já estava ligado antes do padrão fica como está");
+  assert.deepEqual(telaVaziaPadrao({ ...e, vistos: ["a"], modulos: [mod("a"), mod("b")] }).marcar, { id: "b", rotulo: "B" }, "o mais novo troca o que era só o padrão");
+  assert.deepEqual(telaVaziaPadrao({ ...e, daPessoa: true }), { vistos: ["a"], marcar: null }, "a escolha da pessoa fica");
+  assert.equal(telaVaziaPadrao({ ...e, cobrinha: true }).marcar, null, "a cobrinha ligada fica");
+  for (const x of [{ ligado: false }, { temPagina: false }]) assert.deepEqual(telaVaziaPadrao({ ...e, modulos: [mod("a", x)] }), { vistos: [], marcar: null });
+  const m = { id: "a", rotulo: "A" };
+  assert.deepEqual(lerTelaVazia(guardarTelaVazia(m, true)), m);
+  assert.equal(telaVaziaEhPadrao(guardarTelaVazia(m, true)), true);
+  for (const raw of [guardarTelaVazia(m, false), JSON.stringify([m]), null, "{"]) assert.equal(telaVaziaEhPadrao(raw), false);
+});
+
 test("cartão do CRM em Já incluído (renderer): situação, plano, Este Mac e números", async () => {
   const { cartaoCrm, CRM_SO_SSH } = await import("../../dist/renderer/modulos/modulos-crm.js");
   const info = { available: true, installed: true, configured: false, streakKey: false, motor: null, pipelineKey: null, pipelineName: null, silencioMin: 10, criarSemPerguntar: false, savedAt: null };

@@ -6,6 +6,7 @@
  *
  * Desde 26 dez 2026 a pessoa também pode pôr ali a página de um módulo (um jogo importado pelo link, por exemplo): "Abrir
  * ao fechar todas as abas", na ficha dele. Essa escolha é por máquina, neste computador, e vem antes da cobrinha.
+ * Desde 28 dez 2026 a caixa já vem marcada no módulo com página que é ligado pela primeira vez (telaVaziaPadrao).
  */
 import { lerDaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 
@@ -17,6 +18,27 @@ export const chaveDaTelaVazia = (host: string): string => `modulos:tela-vazia:${
 export const lerTelaVazia = (raw: string | null): ModuloNaLateral | null => lerDaLateral(raw)[0] ?? null;
 /** A escolha ainda vale? Módulo que a máquina disse estar desligado sai dela; o que não veio na lista fica (a máquina pode só não ter respondido). */
 export const telaVaziaVale = (escolhido: ModuloNaLateral, vistos: readonly { id: string; ligado: boolean }[]): boolean => vistos.find((m) => m.id === escolhido.id)?.ligado !== false;
+
+export const chaveDosVistosNaTelaVazia = (host: string): string => `modulos:tela-vazia-vistos:${host}`;
+/** O que se grava: `padrao` separa o que o app marcou sozinho (um módulo mais novo o troca) da escolha da pessoa (fica). */
+export const guardarTelaVazia = (m: ModuloNaLateral, padrao: boolean): string => JSON.stringify([{ id: m.id, rotulo: m.rotulo, ...(padrao ? { padrao: true } : {}) }]);
+/** Foi o app que marcou? Escolha gravada antes de haver padrão não tem a marca: é da pessoa. */
+export function telaVaziaEhPadrao(raw: string | null): boolean {
+  if (lerTelaVazia(raw) === null) return false;
+  try { return (JSON.parse(raw ?? "[]") as { padrao?: unknown }[])[0]?.padrao === true; } catch { return false; }
+}
+
+/**
+ * O padrão da caixa: o módulo com página que aparece ligado pela primeira vez entra marcado. Cada módulo passa por aqui
+ * uma vez só (`vistos`), então quem desmarca não o vê voltar. Não toma o lugar do que a pessoa escolheu nem da cobrinha.
+ * `vistos` null = primeira leitura nesta máquina: o que já estava ligado fica como está, e só os próximos entram.
+ * `marcar` null = nada a mudar.
+ */
+export function telaVaziaPadrao(e: { vistos: readonly string[] | null; daPessoa: boolean; cobrinha: boolean; modulos: readonly { id: string; rotulo: string; ligado: boolean; temPagina: boolean }[] }): { vistos: string[]; marcar: ModuloNaLateral | null } {
+  const novos = e.modulos.filter((m) => m.ligado && m.temPagina && !(e.vistos ?? []).includes(m.id));
+  const ultimo = e.vistos === null || e.daPessoa || e.cobrinha ? undefined : novos.at(-1);
+  return { vistos: [...(e.vistos ?? []), ...novos.map((m) => m.id)], marcar: ultimo === undefined ? null : { id: ultimo.id, rotulo: ultimo.rotulo } };
+}
 
 /**
  * `cobrinha`: o módulo está ligado? (null = as configurações ainda não chegaram.) `temModulos`: esta janela tem a página
