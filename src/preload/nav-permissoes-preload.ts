@@ -1,5 +1,5 @@
 /**
- * Nas páginas do Navegador, `navigator.permissions.query` de microfone e câmera responde "prompt" enquanto a pessoa
+ * Nas páginas do Navegador, `navigator.permissions.query` de microfone, câmera e localização responde "prompt" enquanto a pessoa
  * não escolheu para aquele site. O Electron só sabe dizer sim ou não na consulta, e "ainda não perguntei" saía como
  * "denied": sites que consultam antes de pedir (a voz do claude.ai) desistiam sem o balão aparecer. Responder "sim"
  * não serve: entregaria os nomes dos aparelhos (enumerateDevices) a qualquer site. Registrado por
@@ -21,7 +21,7 @@ if (protocolo === "https:" || protocolo === "http:") {
           apply: async (alvo, este, args) => {
             const st = (await Reflect.apply(alvo, este, args)) as { state: string };
             const nome = (args[0] as { name?: unknown } | undefined)?.name;
-            if ((nome === "microphone" || nome === "camera") && st.state === "denied" && (await perguntar(nome))) Object.defineProperty(st, "state", { value: "prompt", configurable: true });
+            if ((nome === "microphone" || nome === "camera" || nome === "geolocation") && st.state === "denied" && (await perguntar(nome))) Object.defineProperty(st, "state", { value: "prompt", configurable: true });
             return st;
           },
         });

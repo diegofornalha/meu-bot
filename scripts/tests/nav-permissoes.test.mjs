@@ -24,9 +24,9 @@ test("decisão por origem: sempre libera, nunca bloqueia, desta vez não fica gu
   assert.deepEqual(p.parsePermissoes({ [o]: { camera: true, x: 1 }, "file:///a": { camera: true }, ruim: 3 }), { [o]: { camera: true } });
 });
 
-test("consulta da página: microphone e camera viram os tipos daqui; o resto não é nosso", () => {
+test("consulta da página: microphone, camera e geolocation viram os tipos daqui; o resto não é nosso", () => {
   assert.equal(p.tipoDaConsulta("microphone"), "microfone"); assert.equal(p.tipoDaConsulta("camera"), "camera");
-  assert.equal(p.tipoDaConsulta("geolocation"), null); assert.equal(p.tipoDaConsulta(undefined), null);
+  assert.equal(p.tipoDaConsulta("geolocation"), "localizacao"); assert.equal(p.tipoDaConsulta("notifications"), null); assert.equal(p.tipoDaConsulta(undefined), null);
 });
 
 test("estado da consulta: sem escolha pergunta; sempre, nunca e desta vez valem; origem ou tipo de fora nega", () => {
@@ -37,5 +37,15 @@ test("estado da consulta: sem escolha pergunta; sempre, nunca e desta vez valem;
   assert.equal(p.estadoDaConsulta({ [o]: { microfone: false } }, url, "microphone", nao), "negar");
   assert.equal(p.estadoDaConsulta({}, url, "microphone", (origem, tipo) => origem === o && tipo === "microfone"), "permitir");
   assert.equal(p.estadoDaConsulta({}, "file:///etc/passwd", "microphone", () => true), "negar");
-  assert.equal(p.estadoDaConsulta({}, url, "geolocation", () => true), "negar");
+  assert.equal(p.estadoDaConsulta({}, url, "notifications", () => true), "negar");
+});
+
+test("localização: pergunta por site, não herda a escolha do microfone e diz onde ligar no macOS", () => {
+  const o = "https://github.com", nao = () => false;
+  assert.equal(p.estadoDaConsulta({}, `${o}/settings`, "geolocation", nao), "perguntar");
+  assert.equal(p.estadoDaConsulta({ [o]: { microfone: true, camera: true } }, o, "geolocation", nao), "perguntar");
+  const g = p.guardar({}, o, ["localizacao"], "sempre");
+  assert.equal(p.estadoDaConsulta(g, o, "geolocation", nao), "permitir"); assert.equal(p.estadoDaConsulta(g, "https://outro.com", "geolocation", nao), "perguntar");
+  assert.deepEqual(p.parsePermissoes(g), g); assert.equal(p.nomeTipos(["localizacao"]), "a sua localização");
+  assert.match(p.avisoDoMac(["localizacao"], "meu-bot"), /bloqueando a localização do meu-bot.*Serviços de Localização/); assert.match(p.avisoDoMac(["camera"], "meu-bot"), /a câmera do meu-bot.*› Câmera/);
 });

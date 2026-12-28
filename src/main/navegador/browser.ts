@@ -203,18 +203,20 @@ function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
   let ready = readySessions.get(part);
   if (ready === undefined) {
     const allowed = new Set(["fullscreen", "pointerLock", "clipboard-sanitized-write"]);
-    // Câmera e microfone: como no Brave, a página pede e a janela pergunta (permitir sempre neste site, desta vez ou não).
+    // Câmera, microfone e localização: como no Brave, a página pede e a janela pergunta (permitir sempre neste site, desta vez ou não).
     const janelaDe = (wc: WebContents | null): BrowserWindow | null => { const v = wc ? views.get(wc.id) : undefined; const w = v ? BrowserWindow.fromId(v.winId) : null; return w ?? BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && windowHosts.get(x.id) === host) ?? null; };
     ses.setPermissionRequestHandler((wc, permission, cb, details) => {
       if (allowed.has(permission)) return cb(true);
       const origem = origemDe(details.requestingUrl ?? wc.getURL());
-      if (permission !== "media" || origem === null) return cb(false);
-      void pedirPermissao(host, janelaDe(wc), wc.id, origem, tiposDe((details as { mediaTypes?: string[] }).mediaTypes)).then(cb, () => cb(false));
+      if ((permission !== "media" && permission !== "geolocation") || origem === null) return cb(false);
+      const tipos = permission === "geolocation" ? ["localizacao" as const] : tiposDe((details as { mediaTypes?: string[] }).mediaTypes);
+      void pedirPermissao(host, janelaDe(wc), wc.id, origem, tipos).then(cb, () => cb(false));
     });
     ses.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
       if (allowed.has(permission)) return true;
-      if (permission !== "media") return false;
+      if (permission !== "media" && permission !== "geolocation") return false;
       const origem = origemDe(requestingOrigin); if (origem === null) return false;
+      if (permission === "geolocation") return permissaoJaDada(host, wc?.id ?? -1, origem, ["localizacao"]);
       const mt = (details as { mediaType?: string }).mediaType;
       return permissaoJaDada(host, wc?.id ?? -1, origem, mt === "video" ? ["camera"] : mt === "audio" ? ["microfone"] : ["camera", "microfone"]);
     });
@@ -232,7 +234,7 @@ function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
     });
     // Polyfill das APIs chrome.* que o Electron não tem, no service worker e nas páginas das extensões (ver ext-polyfill.ts).
     const polyfill = path.join(__dirname, "..", "..", "preload", "ext-polyfill.js");
-    // "Ainda não perguntei" na consulta de microfone e câmera (ver nav-permissoes-preload.ts).
+    // "Ainda não perguntei" na consulta de microfone, câmera e localização (ver nav-permissoes-preload.ts).
     try { ses.registerPreloadScript({ type: "frame", filePath: path.join(__dirname, "..", "..", "preload", "nav-permissoes-preload.js") }); }
     catch (e) { log(`[navegador ${host}] consulta de permissões não registrada: ${e instanceof Error ? e.message : String(e)}`); }
     try { ses.registerPreloadScript({ type: "service-worker", filePath: polyfill }); ses.registerPreloadScript({ type: "frame", filePath: polyfill }); }

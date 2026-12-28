@@ -1,12 +1,13 @@
 /**
- * Pedido de câmera/microfone de uma página do Navegador: consulta o que já foi decidido para a origem (permissoes.json
+ * Pedido de câmera, microfone ou localização de uma página do Navegador: consulta o que já foi decidido para a origem (permissoes.json
  * na pasta do Navegador da máquina), senão pergunta à janela (balão como o do Brave) e espera a resposta; com
- * "permitir", também pede ao macOS se ele ainda não liberou a câmera/o microfone para o meu-bot.
+ * "permitir", também pede ao macOS se ele ainda não liberou aquilo para o meu-bot.
  */
 import { app, BrowserWindow, systemPreferences } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { decisaoGuardada, esquecer, estadoDaConsulta, guardar, nomeTipos, parsePermissoes, type Decisao, type PermissoesGuardadas, type TipoMidia } from "./nav-permissoes-core";
+import { localizacaoLiberadaNoMac } from "./localizacao-mac";
+import { avisoDoMac, decisaoGuardada, esquecer, estadoDaConsulta, guardar, nomeTipos, parsePermissoes, type Decisao, type PermissoesGuardadas, type TipoMidia } from "./nav-permissoes-core";
 
 const sanit = (s: string): string => s.replace(/[^A-Za-z0-9._-]/g, "_");
 const arquivo = (host: string): string => path.join(app.getPath("userData"), "Navegador", sanit(host), "permissoes.json");
@@ -18,10 +19,11 @@ const destaVez = new Set<string>();
 const pendentes = new Map<string, (d: Decisao | null) => void>();
 let seq = 0;
 
-/** O macOS deixa o meu-bot usar a câmera/o microfone? Pergunta na primeira vez; false = bloqueado nos Ajustes. */
+/** O macOS deixa o meu-bot usar a câmera, o microfone ou a localização? Pergunta na primeira vez; false = bloqueado nos Ajustes. */
 async function liberadoNoMac(tipos: readonly TipoMidia[]): Promise<boolean> {
   if (process.platform !== "darwin") return true;
   for (const t of tipos) {
+    if (t === "localizacao") { if (!(await localizacaoLiberadaNoMac())) return false; continue; }
     const m = t === "camera" ? "camera" : "microphone";
     const st = systemPreferences.getMediaAccessStatus(m);
     if (st === "granted") continue;
@@ -59,7 +61,7 @@ export async function pedirPermissao(host: string, win: BrowserWindow | null, wc
 }
 async function liberar(win: BrowserWindow | null, origem: string, tipos: TipoMidia[]): Promise<boolean> {
   if (await liberadoNoMac(tipos)) return true;
-  if (win !== null && !win.isDestroyed()) win.webContents.send("browser:permissao", { id: `m${++seq}`, origem, tipos, texto: `O macOS está bloqueando ${nomeTipos(tipos)} do meu-bot. Abra Ajustes do Sistema › Privacidade e Segurança › ${tipos.includes("camera") ? "Câmera" : "Microfone"}, ligue o meu-bot e recarregue a página.`, aviso: true });
+  if (win !== null && !win.isDestroyed()) win.webContents.send("browser:permissao", { id: `m${++seq}`, origem, tipos, texto: avisoDoMac(tipos, app.getName()), aviso: true });
   return false;
 }
 /** A janela respondeu ao balão. */

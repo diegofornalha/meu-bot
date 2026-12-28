@@ -1028,7 +1028,7 @@ export function disposeNav(): void {
   desligarBarra();
   paintNavCount();
 }
-/* Câmera/microfone de um site (como o Brave): balão embaixo da barra do Navegador com as três respostas. */
+/* Câmera, microfone ou localização de um site (como o Brave): balão embaixo da barra do Navegador com as três respostas. */
 const navPermBaloes = new Map<string, HTMLElement>();
 // O agente (pelas ações do main) pede aba nova, ativar ou fechar; o DOM é nosso.
 /**
@@ -1054,7 +1054,7 @@ export function ligarNavegador(): void {
     if (navPage !== null && !ctx.pageShown(navPage)) ctx.openPage(navPage);
     const host = (navEls?.box ?? document.body);
     const b = el("div", `nav-perm${p.aviso === true ? " aviso" : ""}`); b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "Permissão do site");
-    b.append(el("span", "nav-perm-icone", p.tipos.includes("camera") ? "📷" : "🎙"), el("span", "nav-perm-texto", p.texto));
+    b.append(el("span", "nav-perm-icone", p.tipos.includes("camera") ? "📷" : p.tipos.includes("localizacao") ? "📍" : "🎙"), el("span", "nav-perm-texto", p.texto));
     const acoes = el("div", "nav-perm-acoes");
     const fechar = (): void => { b.remove(); navPermBaloes.delete(p.id); };
     const btn = (rotulo: string, cls: string, d: "sempre" | "agora" | "nunca"): HTMLButtonElement => { const x = el("button", `btn ${cls} btn-small`, rotulo); x.type = "button"; x.addEventListener("click", () => { void window.meuBot.browserPermissao(p.id, d); fechar(); }); return x; };
