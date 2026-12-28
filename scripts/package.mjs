@@ -7,6 +7,9 @@ import { avisoSemGoogle, decideGoogleConta } from "./google-client.mjs";
 import { compilarCodigo, limparCodigo } from "./derivado-codigo.mjs";
 import { limparRecursos, pastasFromArgv, prepararRecursos } from "./recursos.mjs";
 import { tmpDoPacote } from "./pacote-tmp.mjs";
+import { compilarLocalizacao } from "./nativo/compilar.mjs";
+
+const LOCALIZACAO = "O Navegador do meu-bot usa a localização quando um site pede e você permite (ex.: mapas, formulários).";
 
 // `--variant <id>` (ou `--admin`) empacota outro produto da tabela (src/main/app/variant-core.ts): mesmo código, outro
 // nome, bundle id e ícone. O app sabe qual é pelo Resources/variant.json e usa userData próprio
@@ -101,8 +104,8 @@ const paths = await packager({
     // Deep link do login da conta (`meu-bot://auth?…`): CFBundleURLTypes no Info.plist, um esquema por produto
     // (src/main/app/variant-core.ts esquemaDe), para o staging não roubar o retorno do estável.
     protocols: [{ name: name, schemes: [esquemaDe(produto)] }],
-    // Textos do aviso do macOS quando um site do Navegador pede câmera/microfone (Google, Meet…): em pt-BR.
-    extendInfo: { NSAppleEventsUsageDescription: "O meu-bot usa Apple Events para abrir o Terminal (acesso a uma VPS nova) e fechar apps ao atualizar.", NSCameraUsageDescription: "O Navegador do meu-bot usa a câmera quando um site pede e você permite (ex.: verificação do Google, videochamadas).", NSMicrophoneUsageDescription: "O Navegador do meu-bot usa o microfone quando um site pede e você permite (ex.: videochamadas, áudio)." },
+    // Textos do aviso do macOS quando um site do Navegador pede câmera, microfone ou localização (Google, Meet, mapas…): em pt-BR.
+    extendInfo: { NSAppleEventsUsageDescription: "O meu-bot usa Apple Events para abrir o Terminal (acesso a uma VPS nova) e fechar apps ao atualizar.", NSCameraUsageDescription: "O Navegador do meu-bot usa a câmera quando um site pede e você permite (ex.: verificação do Google, videochamadas).", NSMicrophoneUsageDescription: "O Navegador do meu-bot usa o microfone quando um site pede e você permite (ex.: videochamadas, áudio).", NSLocationUsageDescription: LOCALIZACAO, NSLocationWhenInUseUsageDescription: LOCALIZACAO },
   }),
   ...(versao !== null ? {
     appVersion: versao,
@@ -120,6 +123,8 @@ for (const p of paths) {
   // `origem` separa a release (`--versao`) do build local, que a tela de atualização não deve chamar de "versão mais recente".
   const git = (args) => { try { return execFileSync("git", args, { encoding: "utf8" }).trim(); } catch { return ""; } };
   writeFileSync(join(res, "build.json"), `${JSON.stringify({ commit: git(["rev-parse", "--short", "HEAD"]), branch: git(["branch", "--show-current"]), em: new Date().toISOString(), origem: versao !== null ? "release" : "local" })}\n`);
+  // Quem pede a autorização de localização ao macOS (o Electron não pede): Resources/localizacao.node, antes de assinar.
+  if (!win) compilarLocalizacao(join(res, "localizacao.node"), arch);
   // Extensões embutidas (meu-bot-crm): Resources/<pasta da extensão>/ (manifest.json, content.js, popup.js, …).
   for (const e of produto.extensoes) cpSync(join("build", e), join(res, e), { recursive: true });
   // Client OAuth do Google (Google Contatos → CRM): config/google-oauth.json local, fora do git; sem ele o app só

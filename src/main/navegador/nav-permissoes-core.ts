@@ -1,9 +1,9 @@
 /**
- * Permissões de câmera e microfone das páginas do Navegador, como o Brave e o Chrome: o site pede, a janela mostra um
+ * Permissões de câmera, microfone e localização das páginas do Navegador, como o Brave e o Chrome: o site pede, a janela mostra um
  * balão ("Permitir sempre neste site", "Permitir desta vez", "Não permitir") e a escolha permanente fica por origem
  * (https://accounts.google.com). Puro: testável com node --test. Quem pergunta e grava é nav-permissoes.ts.
  */
-export type TipoMidia = "camera" | "microfone";
+export type TipoMidia = "camera" | "microfone" | "localizacao";
 export type Decisao = "sempre" | "agora" | "nunca";
 /** origem → tipo → true (permitido sempre) | false (nunca). Ausente = perguntar. */
 export type PermissoesGuardadas = Record<string, Partial<Record<TipoMidia, boolean>>>;
@@ -18,8 +18,8 @@ export function tiposDe(mediaTypes: readonly string[] | undefined): TipoMidia[] 
   for (const m of mediaTypes ?? []) { if (m === "video") t.add("camera"); else if (m === "audio") t.add("microfone"); }
   return t.size === 0 ? ["camera", "microfone"] : [...t].sort();
 }
-/** O nome em `navigator.permissions.query({ name })` → o tipo daqui; null para o que não é câmera nem microfone. */
-export const tipoDaConsulta = (nome: unknown): TipoMidia | null => (nome === "microphone" ? "microfone" : nome === "camera" ? "camera" : null);
+/** O nome em `navigator.permissions.query({ name })` → o tipo daqui; null para o que o balão não pergunta. */
+export const tipoDaConsulta = (nome: unknown): TipoMidia | null => (nome === "microphone" ? "microfone" : nome === "camera" ? "camera" : nome === "geolocation" ? "localizacao" : null);
 /** O que já foi decidido para todos os tipos pedidos: "permitir", "negar" ou "perguntar" (algum ainda sem escolha). */
 export function decisaoGuardada(g: PermissoesGuardadas, origem: string, tipos: readonly TipoMidia[]): "permitir" | "negar" | "perguntar" {
   const o = g[origem] ?? {};
@@ -47,10 +47,16 @@ export function parsePermissoes(v: unknown): PermissoesGuardadas {
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
     if (origemDe(k) !== k || x === null || typeof x !== "object") continue;
     const o: Partial<Record<TipoMidia, boolean>> = {};
-    for (const t of ["camera", "microfone"] as const) { const b = (x as Record<string, unknown>)[t]; if (typeof b === "boolean") o[t] = b; }
+    for (const t of ["camera", "microfone", "localizacao"] as const) { const b = (x as Record<string, unknown>)[t]; if (typeof b === "boolean") o[t] = b; }
     if (Object.keys(o).length > 0) out[k] = o;
   }
   return out;
 }
-/** Com o artigo, para as frases: "a câmera", "o microfone", "a câmera e o microfone". */
-export const nomeTipos = (tipos: readonly TipoMidia[]): string => tipos.map((t) => (t === "camera" ? "a câmera" : "o microfone")).join(" e ");
+const NOMES: Record<TipoMidia, string> = { camera: "a câmera", microfone: "o microfone", localizacao: "a sua localização" };
+/** Com o artigo, para as frases: "a câmera", "o microfone", "a câmera e o microfone", "a sua localização". */
+export const nomeTipos = (tipos: readonly TipoMidia[]): string => tipos.map((t) => NOMES[t]).join(" e ");
+/** O recado quando o macOS bloqueia: onde ligar o app nos Ajustes do Sistema. */
+export function avisoDoMac(tipos: readonly TipoMidia[], app: string): string {
+  const [oQue, onde] = tipos.includes("localizacao") ? ["a localização", "Serviços de Localização"] : [nomeTipos(tipos), tipos.includes("camera") ? "Câmera" : "Microfone"];
+  return `O macOS está bloqueando ${oQue} do ${app}. Abra Ajustes do Sistema › Privacidade e Segurança › ${onde}, ligue o ${app} e recarregue a página.`;
+}
