@@ -633,6 +633,11 @@ export function registerClientIpc(): void {
     const { doPlano } = await autorizarNovaConta(h.host, await fetchContasClaude(h.host));
     const r = await criarContaClaude(h.host, rotulo, doPlano);
     if (r === null) throw new Error("o backend desta máquina não tem contas (atualize o backend no seletor)");
+    // Backend de antes do 1.18.47 ignora a marca, e a conta nunca seria pausada no fim do plano: desfaz e pede a atualização.
+    if (doPlano && r.conta.doPlano !== true) {
+      await removerContaClaude(h.host, r.conta.id);
+      throw new Error("para usar mais de uma conta, atualize o backend desta máquina no seletor");
+    }
     return r; // o renderer abre o login na conta nova (contas-claude:entrar); o backend registra na auditoria da máquina
   });
   handleClient("contas-claude:entrar", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return entrarNaConta(h, contaId(payload)); });

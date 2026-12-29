@@ -66,6 +66,31 @@ test("na máquina: a conta pausada sai do rodízio, guarda o login e volta; a qu
   assert.equal(abrir().escolher({ excluir: [antiga.id] }).id, extra.id);
 });
 
+test("a rota: PUT pausadas pausa pelos ids, um corpo inválido não pausa nada, e a lista vazia solta", { timeout: 60_000 }, async (t) => {
+  const { spawn } = await import("node:child_process"), net = await import("node:net"), pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "meu-bot-pausadas-"))), root = path.join(home, "backend"), falso = path.join(home, "claude.sh");
+  fs.cpSync(path.join(raiz, "backend-colima"), root, { recursive: true }); fs.mkdirSync(path.join(home, "wa"));
+  fs.writeFileSync(falso, "#!/bin/sh\necho '2.1.310 (Claude Code)'\n", { mode: 0o755 });
+  const port = await new Promise((r) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+  fs.writeFileSync(path.join(root, ".env"), `OPENAI_COMPAT_KEY=k\nAGENT_KEY=ag\nPORT=${port}\nHOST=127.0.0.1\nCLAUDE_BIN=${falso}\nWORKSPACE=${path.join(home, "ws")}\nAGENT_WORKSPACE=${path.join(home, "wa")}\n`);
+  const child = spawn(process.execPath, [path.join(root, "server.js")], { cwd: root, detached: true, env: { ...process.env, HOME: home, OPENAI_COMPAT_SESSIONS_PATH: path.join(home, "s.json") } });
+  let saida = ""; for (const s of [child.stdout, child.stderr]) s.on("data", (d) => { saida += d; });
+  t.after(async () => { const sinal = (s) => { try { process.kill(-child.pid, s); } catch { /* já saiu */ } }; sinal("SIGTERM"); for (let i = 0; i < 60 && child.exitCode === null && child.signalCode === null; i++) await pausa(100); sinal("SIGKILL"); await pausa(50); fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 }); });
+  for (let i = 0; !/ouvindo em/.test(saida); i++) { if (i > 300 || child.exitCode !== null) throw new Error(saida); await pausa(50); }
+  const pedir = async (metodo, rota, corpo, chave = "k") => { const r = await fetch(`http://127.0.0.1:${port}/v1/meu-bot/contas-claude${rota}`, { method: metodo, headers: { Authorization: `Bearer ${chave}`, "Content-Type": "application/json" }, ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }) }); return { status: r.status, ...(await r.json()) }; };
+  const { conta: extra } = await pedir("POST", "", { rotulo: "Extra", doPlano: true }), { conta: livre } = await pedir("POST", "", { rotulo: "Livre" });
+  assert.equal(extra.doPlano, true); assert.equal(livre.doPlano, undefined);
+  const pausadas = (r) => { assert.equal(r.status, 200); return r.contas.filter((c) => c.pausada).map((c) => c.id); };
+  const aud = () => { const f = path.join(home, ".local", "share", "meu-bot", "auditoria.jsonl"); return fs.existsSync(f) ? (fs.readFileSync(f, "utf8").match(/conta-claude\.plano/g) ?? []).length : 0; };
+  for (const corpo of [{}, { ids: extra.id }, { ids: [livre.id] }]) assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", corpo)), []);
+  assert.equal(aud(), 0, "sem mudança, nada na auditoria");
+  assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", { ids: [extra.id, livre.id] })), [extra.id]);
+  assert.notEqual((await pedir("PUT", "/pausadas", { ids: [] }, "ag")).status, 200, "o agente não solta as contas");
+  assert.deepEqual(pausadas(await pedir("GET", "")), [extra.id]);
+  assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", { ids: [] })), []);
+  assert.equal(aud(), 2);
+});
+
 const estado = (o = {}) => ({ liberado: false, ligado: false, incluido: false, peloPro: false, logado: true, aVenda: { rotulo: "Mais contas do Claude", centavos: 9700, slug: "mais-contas-do-claude" }, ...o });
 const acoes = (v) => v.acoes.map((a) => a.acao);
 
@@ -108,6 +133,7 @@ test("o tutorial 2 some de quem só pode usar a própria conta, menos se já tem
 test("o main: criar passa pela trava, a lista ajusta as pausas, e só pausa com a conta confirmada no servidor", () => {
   const c = ler("src/main/ipc/client.ts");
   assert.match(c, /const \{ doPlano \} = await autorizarNovaConta\([^\n]+\n\s+const r = await criarContaClaude\(h\.host, rotulo, doPlano\)/);
+  assert.match(c, /if \(doPlano && r\.conta\.doPlano !== true\) \{\s+await removerContaClaude\(h\.host, r\.conta\.id\);\s+throw/, "backend antigo ignora a marca: a conta não fica");
   assert.match(c, /"contas-claude:listar"[^\n]+ajustarAoPlano/);
   const a = ler("src/main/agente/contas-claude-adicional.ts");
   assert.ok(a.indexOf("papelConfirmado()) === null) return v;") > 0 && a.indexOf("papelConfirmado()) === null") < a.indexOf("await pausarContasClaude("));
