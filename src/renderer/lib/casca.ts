@@ -64,8 +64,9 @@ export function linhaDaPagina(pageId: string | null, temLinha: (id: string) => b
   if (COM_LINHA.has(pageId)) return `${pageId}-line`;
   if (pageId.startsWith("tut-")) return "tutoriais-line";
   if (pageId.startsWith("term-")) return "terminal-line";
-  // A página de um módulo com "Mostrar na lateral" realça a linha dele; sem ela, a de Módulos.
-  if (pageId.startsWith("modulo-")) return temLinha(`${pageId}-line`) ? `${pageId}-line` : "modulos-line";
+  // A página de um módulo com "Mostrar na lateral" realça a linha dele; sem ela, a de Módulos. A aba que a página
+  // abriu (`modulo-<id>@<tela>`, modulos-lateral-core.ts) realça a mesma linha da página de onde saiu.
+  if (pageId.startsWith("modulo-")) { const mae = pageId.replace(/@.*$/, ""); return temLinha(`${mae}-line`) ? `${mae}-line` : "modulos-line"; }
   return null;
 }
 
@@ -94,7 +95,7 @@ export function placeholderDaCaixa(host: string, neste: string = "neste Mac"): s
  * cor do texto. A cor do modo (`matizDoModelo`) fica na pílula da aba e da linha de uso, e num ponto ao lado do nome.
  * Conversa é o balão, Agente o robô, o modo grátis o processador (roda no computador do bot); modo de módulo, a faísca.
  */
-const ICONE_DO_MODO: Readonly<Record<string, NomeIcone>> = { claudecode: "message-square", agente: "bot", "ollama-local": "cpu" };
+const ICONE_DO_MODO: Readonly<Record<string, NomeIcone>> = { claudecode: "message-square", agente: "bot", planejar: "book-open", "ollama-local": "cpu" };
 export const iconeDoModo = (modo: string): NomeIcone => (Object.hasOwn(ICONE_DO_MODO, modo) ? ICONE_DO_MODO[modo] : undefined) ?? "sparkles";
 
 /** Sufixo do modo que o bot desta janela não oferece, na lista de modos (e a expressão que o tira de volta). */

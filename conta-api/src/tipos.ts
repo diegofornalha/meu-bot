@@ -44,6 +44,10 @@ export interface Env {
   ABACATEPAY_ADDONS?: string;
   /** Unidades extras vendidas à parte (lerExtras): `{"maquina":{"produto":"prod_...","centavos":9700,"rotulo":"Máquina extra"}}`. Vazio = nada à venda. */
   ABACATEPAY_EXTRAS?: string;
+  /** A cortesia paga (cortesia-paga-core.ts): JSON `{produto, addon, dias, centavos}`, mais `descontoPix` e `obrigado` opcionais, da oferta vendida em /cortesia. Vazio = desligada. */
+  ABACATEPAY_CORTESIA_PAGA?: string;
+  /** A cortesia paga do Vídeos (a primeira semana do meu-bot-video), no mesmo formato, vendida em /cortesia/videos. Vazio = desligada. */
+  ABACATEPAY_CORTESIA_PAGA_VIDEO?: string;
   /** Formas de pagamento da assinatura: "CARD" ou "CARD,PIX" (Pix Automático precisa estar liberado na conta). */
   ABACATEPAY_METODOS?: string;
   /** Código do cupom da promoção do primeiro mês do Pro na AbacatePay; vazio ou ausente = promoção desligada. */
@@ -52,6 +56,8 @@ export interface Env {
   PROMO_PRECO_CENTAVOS?: string;
   /** Por quantos dias depois do fim do teste grátis a promoção vale ("3"). */
   PROMO_DIAS?: string;
+  /** A promoção mensal (lerOfertaMensal, oferta-core.ts): JSON `{cupom, percentual, preco, deDia, ateDia}`. Vazio = desligada. */
+  OFERTA_MENSAL?: string;
   /** Secret: api_secret do Measurement Protocol do fluxo Web do GA4 (a compra vai ao Analytics pelo servidor). */
   GA_MP_SECRET?: string;
   /** Secret: o token de quem atende os leads do site (32+ caracteres) para ler e qualificar um código por visita. Sem ele, /leads responde 503. */
@@ -63,6 +69,8 @@ export interface Env {
    * Vazio ou ausente = passkey desligada (as rotas respondem 503 e as páginas não mostram os botões).
    */
   PASSKEY_RP_ID?: string;
+  /** As salas do "Acesso pela web" (remoto/sala.ts), uma por computador. Ausente = o recurso fica desligado (503). */
+  REMOTO?: DurableObjectNamespace;
 }
 
 export interface ContaLinha {
@@ -140,6 +148,11 @@ export interface MaquinaVistaApi { id: string; apelido: string | null; origem: "
 export interface ContaAssinatura { id: string; produto: string | null; status: "ACTIVE" | "CANCELLED"; valorCentavos: number | null; valeAte: string | null }
 /** A promoção do primeiro mês a que a conta tem direito agora (console › Plano): o preço, até quando e o código do cupom. */
 export interface PromoApi { precoCentavos: number; ate: string; cupom: string }
+/**
+ * A promoção mensal aberta agora (oferta-core.ts): o que custa `preco` sai por `precoCentavos` na primeira cobrança, até
+ * `ate`. `jaAssinou`: os itens que esta conta já assinou alguma vez ("pro" para o Pro), em que a promoção não vale.
+ */
+export interface OfertaMensalApi { cupom: string; preco: number; precoCentavos: number; ate: string; jaAssinou: string[] }
 /** Uma cortesia do admin como a própria pessoa a vê: o que é e até quando; `encerradaEm` quando o suporte a encerrou antes. */
 export interface CortesiaDaConta { id: string; tipo: import("./cortesia-core.js").TipoCortesia; produto: string | null; orgId: string | null; quantidade: number; inicio: string; fim: string; encerradaEm: string | null; /** Só na cortesia que nasceu com a primeira cobrança do add-on (`cortesiaAoPagar`): a tela explica o prazo em vez de oferecer a contratação. */ aoPagar?: true }
 export interface ContaApi {
@@ -197,6 +210,8 @@ export interface ContaApi {
   orgs: OrgResumo[];
   /** Primeiro mês do Pro pelo preço da promoção, se a conta tem direito agora; null sem direito ou com a promoção desligada. */
   promo: PromoApi | null;
+  /** A promoção mensal; null fora da janela, desligada, ou para o super admin. */
+  ofertaMensal: OfertaMensalApi | null;
 }
 /** `GET /admin/visao`: todas as contas (com licença, devices e máquinas), os pedidos abertos e os totais. Só admin. */
 export interface AdminContaResumo { id: string; email: string; nome: string | null; foto: string | null; admin: "super" | "admin" | null; criadaEm: string; /** A licença em vigor (para o super admin, o Pro sem prazo). */ licenca: License; /** Só vem para conta de super admin: o que está gravado, que o editor de licença mostra e muda. */ licencaGravada?: License; /** Add-ons pagos pela AbacatePay, com o prazo de cada um (os concedidos pelo admin estão em licenca.produtos). */ addonsPagos: { produto: string; expiresAt: string }[]; /** Unidades extras pagas (máquina extra), uma por assinatura, com o prazo de cada uma; `maquinaLimite` aqui é só o que o admin gravou, sem elas. */ extrasPagos: { assinaturaId: string; tipo: string; expiresAt: string }[]; devices: DeviceApi[]; maquinas: number; /** Os uuids das máquinas da conta: vinculadas, abertas por ela no app ou atribuídas pelo admin. */ maquinasIds: string[]; maquinaLimite: number; /** Quantas organizações a conta pode criar (licencas.org_limit). */ orgLimite: number; pedidos: number; /** Todas as cortesias que a conta recebeu, com quem liberou e o motivo. */ cortesias: import("./cortesia-core.js").Cortesia[]; /** Os últimos encerramentos feitos pelo admin nesta conta. */ encerramentos: AdminEncerramento[]; /** De onde vem o Pro (sem o de organização, que a lista não lê). */ origemDoPro: import("./cortesia-core.js").OrigemPro | null }

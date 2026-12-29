@@ -4,6 +4,7 @@
  * `POST /sessao/sair` (o app): revoga a família de refresh desta sessão.
  */
 import type { ContaLinha, Env, OrgLinha } from "../tipos.js";
+import { aplicarCortesiasPagasPendentes } from "../cortesia-paga-db.js";
 import { aceitarConvites, auditar, contarLimite, criarCodigo, houveContaApagada, iniciarTrialSeNovo, membroPor, orgPorSlug, papelAdmin, revogarFamilia, sessaoPorId, upsertConta } from "../db.js";
 import { buscaJwksGoogle, verificarIdToken } from "../firebase.js";
 import { agoraIso, CHALLENGE_RE, CODE_TTL_S, ESQUEMA_WEB, janelaMinuto, LIMITE_SESSAO_POR_MIN, maisSegundos, segredo, TOKEN_RE, validaPedidoSessao } from "../sessao-core.js";
@@ -28,6 +29,9 @@ export async function postSessao(req: Request, env: Env): Promise<Response> {
   if (aceitos > 0) await auditar(env.DB, conta.email, "org.convite-aceito", conta.id, `${aceitos} convite${aceitos === 1 ? "" : "s"}`, agora);
   const recusa = await entrarNaOrg(env, conta, org, agora);
   if (recusa !== null) return recusa;
+  // Cortesia paga (a página de vendas): quem pagou com este e-mail antes de ter conta ganha os dias agora. O login não
+  // para por causa dela: a falha vai para o log, e a compra segue pendente para a próxima entrada.
+  await aplicarCortesiasPagasPendentes(env.DB, conta, agora).catch((e: unknown) => { console.log(`[sessao] cortesia paga pendente de ${conta.id} não aplicada: ${e instanceof Error ? e.message : String(e)}`); });
   // Primeira entrada: trial do Pro (TRIAL_DIAS), como no Rambox; o admin muda depois pelo console.
   const dias = Number.parseInt(env.TRIAL_DIAS ?? "3", 10);
   // Quem apagou a conta e voltou com o mesmo e-mail não ganha outro trial.

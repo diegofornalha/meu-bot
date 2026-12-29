@@ -3,15 +3,16 @@
  * `PATCH /conta` (o perfil editável do console e o toggle de dados de uso), `DELETE /conta` (apagar a própria conta)
  * e `POST /conta/senha` (e-mail do Firebase para criar ou redefinir a senha).
  */
+import { encerrarSalasDaConta } from "../remoto/acesso.js";
 import type { ContaLinha, Env } from "../tipos.js";
 import { apagarConta, auditar, contarLimite, gravarPerfilConta, montarContaApi, orgsDaConta, papelAdmin } from "../db.js";
 import { janelaMinuto, validaPatchPerfil } from "../sessao-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
-import { catalogoAddons, promoLigada } from "./pagamentos.js";
+import { catalogoAddons, ofertaMensal, promoLigada } from "./pagamentos.js";
 
 export async function getConta(auth: Autenticado, env: Env): Promise<Response> {
   const adm = await papelAdmin(env.DB, auth.conta.email, env.ADMIN_BOOTSTRAP_EMAIL);
-  return json(await montarContaApi(env.DB, auth.conta, adm, catalogoAddons(env), auth.claims.dev, promoLigada(env)));
+  return json(await montarContaApi(env.DB, auth.conta, adm, catalogoAddons(env), auth.claims.dev, promoLigada(env), ofertaMensal(env)));
 }
 
 /** O que a pessoa muda no console › Perfil; devolve a conta inteira para a tela repintar. */
@@ -24,7 +25,7 @@ export async function patchConta(auth: Autenticado, env: Env, req: Request): Pro
   if (dadosUso !== undefined && (auth.conta.dados_uso !== 0) !== dadosUso) await auditar(env.DB, auth.conta.email, "dados-uso.alterado", auth.conta.id, dadosUso ? "ligado" : "desligado");
   if (recadosOfertas !== undefined && (auth.conta.recados_ofertas !== 0) !== recadosOfertas) await auditar(env.DB, auth.conta.email, "recados-ofertas.alterado", auth.conta.id, recadosOfertas ? "ligado" : "desligado");
   const adm = await papelAdmin(env.DB, nova.email, env.ADMIN_BOOTSTRAP_EMAIL);
-  return json(await montarContaApi(env.DB, nova, adm, catalogoAddons(env), auth.claims.dev, promoLigada(env)));
+  return json(await montarContaApi(env.DB, nova, adm, catalogoAddons(env), auth.claims.dev, promoLigada(env), ofertaMensal(env)));
 }
 
 /**
@@ -41,6 +42,7 @@ export async function deleteConta(auth: Autenticado, env: Env): Promise<Response
   const { admin, donaDe } = await impedimentosDeApagar(env, auth.conta);
   if (admin) return json({ erro: "um admin não apaga a própria conta; peça ao super admin para remover seu perfil de acesso antes" }, 403);
   if (donaDe.length > 0) return json({ erro: `você é dona de ${donaDe.join(", ")}: promova outra dona ou apague a organização antes` }, 403);
+  await encerrarSalasDaConta(env, auth.conta.id);
   await apagarConta(env.DB, auth.conta);
   await auditar(env.DB, auth.conta.email, "conta.apagada", auth.conta.id, null);
   return json({ ok: true });

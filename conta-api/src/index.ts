@@ -27,21 +27,26 @@ import { getSuporteResumos, postSuporteResumo } from "./rotas/suporte.js";
 import { deleteAdminConta, deleteDevice, getDiagnosticoDoDevice, getSuporteRemotoDoDevice, deletePerfil, getAdminAuditoria, postLimparRegistro, postVendaOculta, postZerarAuditoria, getAdminConta, getAdminFirebase, getAdminVisao, patchLicenca, postAdminSenha, postAtenderPedido,  postLiberarDevice, putAdminSenha, putPerfil, postAtribuirMaquina, deleteAtribuirMaquina } from "./rotas/admin.js";
 import { appDoSite, appDoWindows, downloadDoApp, downloadMac, downloadWindows, downloadWindowsDoApp, REPO } from "./release-github.js";
 import { paginaDoApp, temPaginaDoApp } from "./apps-pagina.js";
+import { CAMINHO_VIDEO, comIntervalo, paginaDoVideo, SLUG_VIDEO } from "./video-pagina.js";
 import { GUIAS, lerReleases, novidadesHtml, sitemapXml } from "./novidades-core.js";
 import { CSP_ADS, CSP_GA, gaIds } from "./analytics-core.js";
-import { caminhoCanonico, llmsPorPagamentos, paginaDaPromoDesligada, redirecionamentoInicial, paginaForaDoAr } from "./site-core.js";
+import { caminhoCanonico, llmsPorPagamentos, paginaDaCortesiaDesligada, paginaDaPromoDesligada, redirecionamentoInicial, paginaForaDoAr } from "./site-core.js";
 import { postListaEspera } from "./rotas/lista.js";
+import { cortesiaPagaLigada, postCortesiaCheckout } from "./rotas/cortesia-paga.js";
+import { paginaDaCortesiaPaga } from "./cortesia-paga-pagina.js";
+import { OFERTAS_DE_CORTESIA, type NomeDaOferta } from "./cortesia-paga-core.js";
 import { postLeadRef, rotaLeads } from "./rotas/leads.js";
 import { deleteDeviceDaConta, deleteSuporteRemoto, postDiagnostico, postSuporteRemoto } from "./rotas/devices.js";
 import { getAcesso, getAdminAcessos, postAcesso, rotaProvisionador } from "./rotas/acessos.js";
 import { getAdminUsoCompartilhado } from "./rotas/uso.js";
 import { getAdminRecados, getPreviaSegmento, getRecados, postCancelarRecado, postMarcaRecado, postRecado } from "./rotas/recados.js";
 import { deleteMaquina, deleteMaquinaVista, postMaquina, postMaquinaVista, postRenovarLicenca } from "./rotas/maquinas.js";
-import { marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
+import { ofertaMensal, ofertaMensalAberta, marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
 import { itemPorSlug, nomesDosApps, selosDePlano } from "./marketplace-core.js";
 import { ADDONS_SO_CORTESIA } from "./pagamento-core.js";
 import { getAdminFerramentas, postAdminFerramentasLote, putAdminFerramenta } from "./rotas/admin-ferramentas.js";
 import { REVISAO_MARKETPLACE, llmsDoMarketplace, paginaDoMarketplace } from "./marketplace-pagina.js";
+import { getComputadores, getRemotoWs, postPasse, postRegistro } from "./rotas/remoto.js";
 import { deleteMembro, deleteOrg, getOrg, getOrgPublico, getOrgs, patchAdminOrg, patchMembro, patchOrg, postMembro, postOrg } from "./rotas/orgs.js";
 
 const SEGURANCA: Record<string, string> = {
@@ -111,6 +116,11 @@ async function pagina(req: Request, env: Env, url: URL): Promise<Response> {
 /** O console não carrega Firebase: só o próprio JS e a API. */
 const cspDoConsole = (env: Env): string => ["default-src 'self'", `script-src 'self'${extraGa(env).script}`, `connect-src 'self' ${env.API_ORIGIN}${extraGa(env).connect}`, "img-src 'self' data: https:", "style-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
 /**
+ * A página do "Acesso pela web" (/remoto): mostra texto que veio do agente, então a regra é mais dura que a do console.
+ * Sem Analytics e sem imagem de fora, que levaria pedaços da conversa num endereço.
+ */
+const cspDoRemoto = (env: Env): string => ["default-src 'none'", "script-src 'self'", `connect-src ${env.API_ORIGIN} ${env.API_ORIGIN.replace(/^http/, "ws")}`, "img-src 'self' data:", "style-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join("; ");
+/**
  * O console é uma página só: /account/*, /organizations/*, /enterprise/<slug> e qualquer outro caminho servem o
  * index.html (o JS escolhe a seção pelo caminho e manda o desconhecido para a visão geral); só o que tem extensão
  * de arquivo é asset de public/console/. Antes, um caminho desconhecido era um 404 vazio, que o navegador mostra
@@ -119,10 +129,11 @@ const cspDoConsole = (env: Env): string => ["default-src 'self'", `script-src 's
 async function consolePagina(req: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname === "/robots.txt") return comCabecalhos(robotsFechado(), {});
   if (url.pathname === "/config.js") return comCabecalhos(configJs({ api: env.API_ORIGIN, auth: env.AUTH_ORIGIN, console: env.CONSOLE_ORIGIN, site: env.SITE_ORIGIN, canal: env.CANAL, ga: gaDoEnv(env), passkey: passkeyLigada(env) ? "1" : "", pagamentos: pagamentosLigados(env) ? "1" : "", cupomPix: cupomPixLigado(env) ? "1" : "", nomesDosApps: JSON.stringify(nomesDosApps()), selosDePlano: JSON.stringify(selosDePlano()), addons: JSON.stringify(addonsAVenda(env).map((a) => ({ nome: a.nome, rotulo: a.rotulo, centavos: a.centavos }))), addonsCortesia: JSON.stringify(Object.entries(ADDONS_SO_CORTESIA).filter(([nome]) => !addonsAVenda(env).some((a) => a.nome === nome)).map(([nome, rotulo]) => ({ nome, rotulo }))), extras: JSON.stringify(extrasAVenda(env).map((x) => ({ tipo: x.tipo, nome: x.nome, rotulo: x.rotulo, centavos: x.centavos, ...(x.deCentavos === undefined ? {} : { deCentavos: x.deCentavos }) }))), marketplace: JSON.stringify(await marketplaceDoEnv(env)) }), {});
-  const caminho = /\.[a-z0-9]{1,8}$/i.test(url.pathname) && !url.pathname.endsWith(".html") ? url.pathname : "/console/index.html";
+  const remoto = /^\/remoto(?:\/|$)/.test(url.pathname);
+  const caminho = /\.[a-z0-9]{1,8}$/i.test(url.pathname) && !url.pathname.endsWith(".html") ? url.pathname : remoto ? "/remoto/index.html" : "/console/index.html";
   const res = await env.ASSETS.fetch(new Request(new URL(caminho, url.origin).toString(), { method: "GET", headers: req.headers }));
   // Tudo sem cache: o console muda junto com a API, e um JS velho de 5 min já mostrou tela errada depois de um deploy.
-  return comCabecalhos(res, { "content-security-policy": cspDoConsole(env), "cache-control": "no-store" });
+  return comCabecalhos(res, { "content-security-policy": remoto ? cspDoRemoto(env) : cspDoConsole(env), "cache-control": "no-store" });
 }
 
 async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown>) => void): Promise<Response> {
@@ -136,13 +147,15 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
   else if (rota === "POST /sessao/passkey") res = await postLoginPasskey(req, env);
   else if (/^GET \/orgs\/[a-z0-9-]{1,40}\/publico$/.test(rota)) res = await getOrgPublico(env, rota.split("/")[2]!);
   else if (rota === "POST /token") res = await postToken(req, env);
+  // Acesso pela web: o passe no subprotocolo é a prova. Sai direto, porque refazer a resposta perderia o WebSocket.
+  else if (rota === "GET /remoto/ws") return await getRemotoWs(req, env);
   // Leads do site: sem login de conta (prova quem chama pelo LEADS_TOKEN) e sem CORS.
   else if (rota.startsWith("GET /leads/") || rota.startsWith("POST /leads/")) return comCabecalhos((await rotaLeads(rota, req, env)) ?? json({ erro: "rota desconhecida" }, 404), {});
   // Provisionador da máquina compartilhada: sem login de conta (prova quem chama pelo PROVISIONADOR_TOKEN) e sem CORS.
   else if (rota.startsWith("GET /provisionador/") || rota.startsWith("POST /provisionador/")) return comCabecalhos((await rotaProvisionador(rota, req, env, url)) ?? json({ erro: "rota desconhecida" }, 404), {});
   // Webhook da AbacatePay: sem login (prova a origem pelo secret e o corpo pela assinatura) e sem CORS.
   else if (rota === "POST /pagamentos/abacatepay") return comCabecalhos(await postWebhookAbacate(req, env, url, espera), {});
-  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^(GET|POST) \/conta\/recados(\/|$)/.test(rota) || /^POST \/conta\/devices\//.test(rota) || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
+  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^(GET|POST) \/conta\/recados(\/|$)/.test(rota) || /^POST \/conta\/devices\//.test(rota) || rota === "POST /conta/remoto/passe" || rota === "GET /conta/remoto/computadores" || rota === "POST /conta/remoto/registro" || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
     const auth = await autenticar(req, env);
     const atender = /^POST \/admin\/pedidos\/([A-Za-z0-9-]{1,40})\/atender$/.exec(rota);
     const licenca = /^PATCH \/admin\/contas\/([A-Za-z0-9-]{1,40})\/licenca$/.exec(rota);
@@ -208,6 +221,9 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     else if (suporteRemoto !== null) res = suporteRemoto[1] === "POST" ? await postSuporteRemoto(auth, env, suporteRemoto[2]!, req) : await deleteSuporteRemoto(auth, env, suporteRemoto[2]!, url);
     else if (suporteRemotoAdmin !== null) res = await getSuporteRemotoDoDevice(auth, env, suporteRemotoAdmin[1]!, suporteRemotoAdmin[2]!);
     else if (maquinaVista !== null) res = maquinaVista[1] === "POST" ? await postMaquinaVista(auth, env, maquinaVista[2]!, req) : await deleteMaquinaVista(auth, env, maquinaVista[2]!);
+    else if (rota === "POST /conta/remoto/passe") res = await postPasse(auth, env, req);
+    else if (rota === "GET /conta/remoto/computadores") res = await getComputadores(auth, env);
+    else if (rota === "POST /conta/remoto/registro") res = await postRegistro(auth, env, req);
     else if (rota === "GET /conta/passkeys") res = await getPasskeys(auth, env);
     else if (rota === "POST /conta/passkeys/opcoes") res = await postPasskeyOpcoes(auth, env);
     else if (rota === "POST /conta/passkeys") res = await postPasskey(auth, env, req);
@@ -277,11 +293,13 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   // "/baixar/" e afins, e "/index.html": 301 para o caminho canônico (o do sitemap e dos canonicals), com a query.
   const sem = caminhoCanonico(url.pathname);
   if (sem !== null) return comCabecalhos(Response.redirect(`${env.SITE_ORIGIN}${sem}${url.search}`, 301), {});
-  if (url.pathname === "/config.js") return comCabecalhos(configJs({ console: env.CONSOLE_ORIGIN, canal: env.CANAL, ga: gaDoEnv(env) }), {});
+  if (url.pathname === "/config.js") return comCabecalhos(configJs({ console: env.CONSOLE_ORIGIN, canal: env.CANAL, ga: gaDoEnv(env), oferta: JSON.stringify(ofertaMensalAberta(env)) }), {});
   // Lista de espera (hoje: quem chega de Windows): o único POST do site, na mesma origem das páginas.
   // Código por visita: o clique num botão de WhatsApp grava o código que vai na mensagem pronta.
   if (url.pathname === "/lead-ref") return comCabecalhos(req.method === "POST" ? await postLeadRef(req, env) : json({ erro: "use POST" }, 405), { "cache-control": "no-store" });
   if (url.pathname === "/lista-espera") return comCabecalhos(req.method === "POST" ? await postListaEspera(req, env) : json({ erro: "use POST" }, 405), { "cache-control": "no-store" });
+  // Cortesia paga: a pessoa digita o e-mail em /cortesia e este POST cria o checkout dela (rotas/cortesia-paga.ts).
+  if (url.pathname === "/cortesia/checkout") return comCabecalhos(req.method === "POST" ? await postCortesiaCheckout(req, env) : json({ erro: "use POST" }, 405), { "cache-control": "no-store" });
   // "Console da conta" e "Não tem uma conta?" na home: sem depender de JS, o site manda ao console do ambiente certo.
   if (url.pathname === "/console" || url.pathname.startsWith("/account")) return comCabecalhos(Response.redirect(`${env.CONSOLE_ORIGIN}${url.pathname.startsWith("/account") ? url.pathname : "/account/overview"}`, 302), { "cache-control": "no-store" });
   if (url.pathname === "/download/mac" || url.pathname === "/download/mac.json") {
@@ -319,6 +337,17 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   }
   // A página do app: agentesgrok.com/<app>. /baixar era o endereço da página do meu-bot e segue valendo, com 301.
   if (url.pathname === "/baixar") return comCabecalhos(Response.redirect(`${env.SITE_ORIGIN}/meu-bot${url.search}`, 301), {});
+  // /lp-meu-bot-video é a página de vendas, com o preço do Marketplace deste ambiente (a de download é /meu-bot-video).
+  if (url.pathname === CAMINHO_VIDEO) {
+    const item = itemPorSlug(await marketplaceDoEnv(env), SLUG_VIDEO);
+    const rm = item === null ? null : await env.ASSETS.fetch(new Request(new URL("/site/lp-meu-bot-video.html", url.origin).toString()));
+    if (item !== null && rm?.ok) return comCabecalhos(new Response(paginaDoVideo(await rm.text(), item.centavos, cortesiaPagaLigada(env, "videos")), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", "x-robots-tag": "noindex, nofollow" });
+  }
+  if (/^\/site\/video\/[a-z]+\.mp4$/.test(url.pathname) && req.method === "GET") {
+    // Sem os cabeçalhos do pedido: um If-None-Match viraria 304, e o intervalo é cortado aqui.
+    const res = await env.ASSETS.fetch(new Request(new URL(url.pathname, url.origin).toString()));
+    return comCabecalhos(await comIntervalo(res, req.headers.get("range")), { "cache-control": res.ok ? "public, max-age=86400" : "no-store" });
+  }
   const appDaPagina = appDoSite(url.pathname.slice(1));
   if (appDaPagina !== null && temPaginaDoApp(appDaPagina.slug)) {
     // Sem o modelo (assets fora): 503, em vez de responder 200 com o corpo de uma página de erro no lugar da página do app.
@@ -348,6 +377,15 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
       return comCabecalhos(new Response(paginaDoMarketplace(modelo, itens, item), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", ...(env.CANAL === "staging" ? { "x-robots-tag": "noindex, nofollow" } : {}) });
     }
   }
+  // A página da cortesia paga (noindex; quem a linka é a página de vendas, fora deste site): o preço e os dias vêm da
+  // oferta do ambiente (cortesia-paga-pagina.ts). Com a oferta desligada, /cortesia cai na 404 do site.
+  // Cada oferta tem a sua página (OFERTAS_DE_CORTESIA), do mesmo modelo.
+  const nomeOferta = (Object.keys(OFERTAS_DE_CORTESIA) as NomeDaOferta[]).find((n) => OFERTAS_DE_CORTESIA[n].caminho === url.pathname);
+  const oferta = nomeOferta === undefined ? null : cortesiaPagaLigada(env, nomeOferta);
+  if (oferta !== null) {
+    const modelo = await env.ASSETS.fetch(new Request(new URL("/site/cortesia.html", url.origin).toString())).then((r) => r.text());
+    return comCabecalhos(new Response(paginaDaCortesiaPaga(modelo, oferta), { headers: { "content-type": "text/html; charset=utf-8" } }), { "content-security-policy": cspDoSite(env), "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" });
+  }
   // llms.txt: as linhas da assinatura só saem com os pagamentos ligados (llmsPorPagamentos).
   if (url.pathname === "/llms.txt") {
     const t = await env.ASSETS.fetch(new Request(new URL("/site/llms.txt", url.origin).toString())).then((r) => r.text());
@@ -365,13 +403,16 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   // A página das regras da promoção do primeiro mês (noindex; só o console a linka, fora do sitemap e do llms.txt):
   // existe com a promoção ligada (PROMO_CUPOM preenchido e pagamentos ligados); desligada, /promocao cai na 404 do site.
   const promo = promoLigada(env) !== null;
+  // As regras da promoção mensal (oferta-core.ts): existe enquanto ela está configurada, dentro e fora da janela.
+  if (ofertaMensal(env) !== null) raiz["/oferta"] = "/site/oferta.html";
   if (promo) raiz["/promocao"] = "/site/promocao.html";
   const guia = /^\/guias\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];
   if (guia && (GUIAS as readonly string[]).includes(guia)) raiz[url.pathname] = `/site/guias/${guia}.html`;
   const caminho = url.pathname === "/" ? "/site/index.html" : url.pathname === "/obrigado" ? "/site/obrigado.html" : raiz[url.pathname] ?? url.pathname;
   // O rascunho dos planos (suporte.html) não sai em nenhum ambiente, nem pelo caminho direto do arquivo; a página da
   // promoção desligada, idem. /suporte não está no mapa de páginas: cai na 404 do site.
-  const foraDoAr = paginaForaDoAr(caminho) || paginaDaPromoDesligada(caminho, promo);
+  // O modelo da cortesia paga nunca sai cru (tem as marcas do preço): só pela rota /cortesia, acima.
+  const foraDoAr = paginaForaDoAr(caminho) || paginaDaPromoDesligada(caminho, promo) || paginaDaCortesiaDesligada(caminho, false);
   let res = foraDoAr ? new Response(null, { status: 404 }) : await env.ASSETS.fetch(new Request(new URL(caminho, url.origin).toString(), { method: "GET", headers: req.headers }));
   // Caminho que não existe: a página 404 do site (com status 404), em vez do corpo vazio dos assets.
   if (res.status === 404 && (foraDoAr || !url.pathname.startsWith("/site/"))) res = new Response((await env.ASSETS.fetch(new Request(new URL("/site/404.html", url.origin).toString()))).body, { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -382,6 +423,9 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   const robos = env.CANAL === "staging" ? { "x-robots-tag": "noindex, nofollow" } : {};
   return comCabecalhos(res, { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", ...robos });
 }
+
+/** A sala do "Acesso pela web": o Worker precisa exportar a classe do Durable Object (wrangler.toml). */
+export { SalaRemota } from "./remoto/sala.js";
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

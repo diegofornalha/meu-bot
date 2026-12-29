@@ -134,7 +134,7 @@ export function ligarModeloClaude(): void {
     document.getElementById("mode-menu")?.setAttribute("hidden", "");
   });
   // Na captura: o botão do modo para a propagação do clique dele, e este menu precisa fechar também nesse caso.
-  document.addEventListener("click", (ev) => { if (!menu().hidden && (ev.target as HTMLElement).closest(".claude-model-wrap") === null) fechar(); }, true);
+  document.addEventListener("click", (ev) => { if (!menu().hidden && (ev.target as HTMLElement).closest("#claude-model-wrap") === null) fechar(); }, true);
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !menu().hidden) { fechar(); btn().focus(); } });
   paintModeloClaude();
 }

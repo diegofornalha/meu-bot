@@ -5,6 +5,7 @@
  * (rotas/maquinas.ts); o admin só ATRIBUI uma máquina a uma conta (`POST|DELETE /admin/maquinas/:id/conta {email}`),
  * para ela aparecer no console da pessoa como "licença do admin": não emite licença nem ocupa vaga. Tudo fica na auditoria.
  */
+import { encerrarSala, encerrarSalasDaConta } from "../remoto/acesso.js";
 import type { Env, TipoVenda } from "../tipos.js";
 import { apagarConta, diagnosticosDoDevice, suporteRemotoDoDevice, atribuirMaquina, desatribuirMaquina, contaAtribuidaDaMaquina, limiteDeDevicesComExtras, contaPorEmail, maquinaPorId, montarContaApi, assinaturasOcultas, ativarDevice, atenderPedido, auditoriaAdmin, limparRegistro, zerarAuditoria, marcarVendaOculta, papelAdmin,  auditar, contaPorId, contarSupers, devicesDaConta, gravarCortesia, gravarLicenca, licencaGravada, removerDevice, gravarPerfil, gravarProvedor, removerPerfil, revogarSessoesDaConta, visaoAdmin } from "../db.js";
 import { consultarFirebase, definirSenhaFirebase } from "../firebase-admin.js";
@@ -119,6 +120,7 @@ export async function deleteDevice(auth: Autenticado, env: Env, id: string, devi
   if (auth.claims.adm === null) return json({ erro: "só admin" }, 403);
   if (!UUID_RE.test(id) || !DEVICE_ID_RE.test(deviceId)) return json({ erro: "id da conta ou do device fora do formato" }, 400);
   if (!(await removerDevice(env.DB, id, deviceId))) return json({ erro: "device não existe nesta conta" }, 404);
+  await encerrarSala(env, id, deviceId);
   await auditar(env.DB, auth.conta.email, "device.removido", id, deviceId);
   return json({ ok: true });
 }
@@ -181,6 +183,7 @@ export async function deleteAdminConta(auth: Autenticado, env: Env, id: string):
   const { admin, donaDe } = await impedimentosDeApagar(env, conta);
   if (admin) return json({ erro: `${conta.email} tem perfil de acesso: remova o perfil (Perfis de acesso) antes de apagar a conta` }, 403);
   if (donaDe.length > 0) return json({ erro: `${conta.email} é dona de ${donaDe.join(", ")}: promova outra dona ou apague a organização antes` }, 403);
+  await encerrarSalasDaConta(env, conta.id);
   await apagarConta(env.DB, conta);
   await auditar(env.DB, auth.conta.email, "conta.apagada", conta.id, `pelo super admin; era ${conta.email}`);
   return json({ ok: true });

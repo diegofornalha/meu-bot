@@ -8,7 +8,6 @@ import type { TypingMode, VoiceReplyMode, WhatsappAgenteParado, WhatsappAlvo, Wh
 import { TYPING_MODES } from "../../shared/ipc/whatsapp";
 import { DESCONHECIDO_DENY, NAV_DENY } from "../navegador/navegador-whatsapp-core";
 import { OPENCLAW_WA_PLUGIN_VERSAO } from "../maquina/motor-versoes";
-import { donosDe, type WaQuem } from "./whatsapp-marks";
 import { isVozId } from "./vozes-core";
 import { AUDIO_ESTADO_SH, lerAudioEstado } from "./transcritor-core";
 import { describeInstall, phoneOf } from "./whatsapp-kv";
@@ -350,20 +349,52 @@ export const OPENCLAW_ESPERA_MS = 6 * 5_000;
  */
 export function erroOpenclaw(stderr: string): string {
   if (/retry when it finishes|retry after maintenance finishes/.test(stderr)) return "o OpenClaw desta máquina está reiniciando (estado em manutenção); espere uns segundos e tente de novo";
-  const problema = /^\s+- (?:<root>: )?(.+)$/m.exec(stderr);
+  // Valor recusado pelo esquema ("Config validation failed: caminho: motivo"): a última linha seria só a dica de como corrigir.
+  const problema = /^\s+- (?:<root>: )?(.+)$/m.exec(stderr) ?? /^Config validation failed: (.+)$/m.exec(stderr);
   const linha = problema?.[1] ?? stderr.trim().split("\n").filter((l) => l.trim() !== "" && !/^(Audit, status, health|Inspect:|Fix:|Resolve the read error|Run "openclaw doctor)/.test(l.trim())).pop() ?? "";
   return linha.trim();
 }
-
-/** Política "só você" (ver setDmPolicy) da conta; também é o padrão gravado antes do primeiro login. */
-export const selfPolicyBaseSh = (a: WhatsappAlvo): string => `openclaw config set session.dmScope per-channel-peer && openclaw config set ${cfgDe(a)}.dmPolicy allowlist && openclaw config set ${cfgDe(a)}.allowFrom '[]' --strict-json && openclaw config set ${cfgDe(a)}.selfChatMode true --strict-json && openclaw config set ${cfgDe(a)}.groupPolicy disabled && openclaw config set ${cfgDe(a)}.responsePrefix '""' --strict-json`;
-export const SELF_POLICY_SH = selfPolicyBaseSh(ALVO_PADRAO);
-/** Com o número já conhecido, ele entra no allowFrom: tira o aviso "allowFrom vazio" e deixa explícito quem é "você". */
-export const selfPolicySh = (quem: WaQuem, a: WhatsappAlvo & { proprio?: boolean } = ALVO_PADRAO): string => {
-  const donos = donosDe(quem);
-  const base = selfPolicyBaseSh(a);
-  return quem.dono === null ? base : `${base.replace(`'[]'`, `'${JSON.stringify(donos.map((n) => `+${n}`))}'`)} && ${ownerLockSh(quem.dono, a)}`;
+/**
+ * A última linha do stdout só serve de motivo quando não é a CLI dizendo que deu certo ("No change", "Updated …"): um
+ * script cortado no meio mostrava "não consegui mudar a política: No change", que é o aviso de valor já gravado.
+ */
+export const motivoNoStdout = (stdout: string): string => {
+  const linha = (stdout.trim().split("\n").pop() ?? "").trim();
+  return /^(No change|Updated |Removed |Dry run )/.test(linha) ? "" : linha;
 };
+
+/**
+ * Várias chaves do openclaw.json numa chamada só da CLI (`config set --batch-json`, que o OpenClaw valida e grava de uma
+ * vez). Cada `openclaw config set` sobe o Node do zero: uns 3 s com a máquina livre e dezenas com ela ocupada; seis em
+ * fila, numa máquina instalando a voz e reiniciando o gateway, passaram do prazo de quem mudava a política.
+ * A opção existe no OpenClaw 2026.6.1 (o mais antigo visto em campo) e no 2026.9.9 que o app instala. Uma CLI mais
+ * velha, que a recuse ("does not recognize option" / "unknown option"), recebe as mesmas chaves uma a uma, como antes;
+ * qualquer outro erro do lote sai com o stderr inteiro.
+ */
+export const configLoteSh = (pares: readonly (readonly [caminho: string, valor: unknown])[]): string => {
+  const json = (v: unknown): string => JSON.stringify(v).replace(/'/g, "");
+  const umAUm = pares.map(([caminho, valor]) => `openclaw config set ${caminho} '${json(valor)}' --strict-json`).join(" && ");
+  return `{ LOTE_ERR=$(mktemp); if openclaw config set --batch-json '${json(pares.map(([path, value]) => ({ path, value })))}' 2>"$LOTE_ERR"; then rm -f "$LOTE_ERR"; elif grep -q "does not recognize option\\|unknown option" "$LOTE_ERR"; then rm -f "$LOTE_ERR"; ${umAUm}; else cat "$LOTE_ERR" >&2; rm -f "$LOTE_ERR"; false; fi; }`;
+};
+/**
+ * Quem o agente responde nas DMs da conta, num lote só. "open" leva o `allowFrom ["*"]` junto (sem o "*", o OpenClaw
+ * descarta todas as mensagens); "allowlist" leva o `selfChatMode` (as mensagens que você manda para o próprio número
+ * entram). Grupos ficam desativados nos dois.
+ */
+export const dmPolicySh = (a: WhatsappAlvo, dmPolicy: "open" | "allowlist", allowFrom: readonly string[]): string => {
+  const cfg = cfgDe(a);
+  return configLoteSh([
+    ["session.dmScope", "per-channel-peer"],
+    [`${cfg}.dmPolicy`, dmPolicy],
+    [`${cfg}.allowFrom`, dmPolicy === "open" ? ["*"] : allowFrom],
+    ...(dmPolicy === "open" ? [] : [[`${cfg}.selfChatMode`, true] as const]),
+    [`${cfg}.groupPolicy`, "disabled"],
+    [`${cfg}.responsePrefix`, ""],
+  ]);
+};
+/** Política "só você" (ver setDmPolicy) da conta; também é o padrão gravado antes do primeiro login. */
+export const selfPolicyBaseSh = (a: WhatsappAlvo): string => dmPolicySh(a, "allowlist", []);
+export const SELF_POLICY_SH = selfPolicyBaseSh(ALVO_PADRAO);
 /** Num gateway compartilhado (ou conta nomeada) a trava do dono é por união: nunca tira o `e164:` de outro usuário. */
 const travaPorUniao = (a: WhatsappAlvo & { proprio?: boolean }): boolean => a.proprio === false || a.accountId !== "default";
 

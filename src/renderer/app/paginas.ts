@@ -6,10 +6,11 @@ import { navegadorAccess } from "../lib/pro.js";
 import { linhaDaPagina } from "../lib/casca.js";
 import { ehIcone, icone } from "../lib/icones.js";
 import { splitPrefPageIds, maxColunas, clampSplitRatio, SPLIT_MIN_PX, minDireita, splitLayout, splitAdd, parseSplitPref } from "../lib/split.js";
-import { TUTORIAIS } from "../lib/tutoriais.js";
+import { TUTORIAIS, tutorialTemPagina } from "../lib/tutoriais.js";
 import { mountSnake } from "../snake.js";
 import { paginaFecha, paginaPermitida } from "../lib/pagina-unica.js";
 import { paginaDoApp } from "../../shared/sem-paginas.js";
+import { fecharCartaoConversa } from "../conversa/cartao.js";
 import { ctx } from "./ctx.js";
 
 // ---- WhatsApp do agente da máquina (Hermes ou OpenClaw): linha no topo da lista de conversas e modal de pareamento por QR.
@@ -64,7 +65,7 @@ function alternarFixada(page: PageTab): void {
  * "Você está aqui" na lateral: a linha da página que está na frente ganha aria-current="page" (o realce é do
  * style.css); com uma conversa na frente, nenhuma. Uma linha só por vez: quem a tinha antes perde.
  */
-function pintarLinhaAtiva(): void {
+export function pintarLinhaAtiva(): void {
   const alvo = linhaDaPagina(pageActive?.id ?? null, (id) => document.getElementById(id) !== null);
   for (const l of document.querySelectorAll<HTMLElement>('#atalhos [aria-current="page"]')) if (l.id !== alvo) l.removeAttribute("aria-current");
   if (alvo !== null) document.getElementById(alvo)?.setAttribute("aria-current", "page");
@@ -94,6 +95,7 @@ function pintarPaginaUnica(): void {
 
 export function activatePage(page: PageTab): void {
   if (!paginaAbre(page.id)) return;
+  fecharCartaoConversa(); // o cartão é da conversa que estava na frente
   if (splitOnAny() && !semRotaSplit && pageActive !== page) {
     // Janela estreita demais (direita recolhida): a página clicada não apareceria; sai da divisão e mostra a página.
     if (contentEl.classList.contains("split-collapsed")) splitOff();
@@ -153,11 +155,26 @@ export function openPage(page: PageTab, activateIt = true): void {
     const nomeIcone = document.getElementById(linhaDaPagina(page.id) ?? "")?.querySelector<HTMLElement>("[data-icone]")?.dataset["icone"];
     if (ehIcone(nomeIcone)) { const ic = el("span", "tab-icone"); ic.append(icone(nomeIcone, 14)); tabEl.classList.add("tab-com-icone"); tabEl.append(ic); }
     tabEl.append(titleEl, closeBtn);
-    tabEl.title = "Arraste para o lado para ver ao lado da conversa";
+    tabEl.title = page.referencia !== undefined ? "Clique para copiar o ID · arraste para o lado para ver ao lado da conversa" : "Arraste para o lado para ver ao lado da conversa";
     tabEl.draggable = true;
     tabEl.addEventListener("dragstart", (ev) => { pageDragStart(page, tabEl, ev); });
     tabEl.addEventListener("dragend", () => { pageDragEnd(tabEl); });
-    tabEl.addEventListener("click", () => activatePage(page));
+    // Aba que já está à vista (na frente ou numa coluna da divisão): o clique copia o ID dela, como o selo da aba do
+    // Navegador. Aba que está atrás: o clique só a traz para a frente.
+    let voltaTitulo: number | null = null;
+    tabEl.addEventListener("click", () => {
+      const aVista = pageActive === page || splitPages.includes(page);
+      activatePage(page);
+      const ref = aVista ? page.referencia?.() ?? null : null;
+      if (ref === null) return;
+      ctx.copyReference(ref, () => {
+        // O aviso da lateral não aparece no Duo fechado (a lista é gaveta): a própria aba confirma. Ela não encolhe (as
+        // vizinhas não pulam) e só cresce se o nome for mais curto que o aviso, que tem de dar para ler inteiro.
+        if (voltaTitulo !== null) window.clearTimeout(voltaTitulo); else tabEl.style.minWidth = `${tabEl.offsetWidth}px`;
+        tabEl.classList.add("tab-copiada"); titleEl.textContent = "✓ ID copiado";
+        voltaTitulo = window.setTimeout(() => { voltaTitulo = null; tabEl.classList.remove("tab-copiada"); tabEl.style.minWidth = ""; titleEl.textContent = page.title; }, 1500);
+      });
+    });
     closeBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       // Fecha direto, terminal inclusive (o shell vivo é encerrado ao fechar a aba).
@@ -431,7 +448,7 @@ export async function restoreSplit(): Promise<void> {
       else if (id === "acervo") { openPage(ctx.acervoPage); splitOn(ctx.acervoPage); }
       // Páginas montadas na abertura (Computador, Conta Google, Gmail; Inspector só no produto dele; a página própria de um derivado): já estão registradas; elas mesmas conferem o plano.
       else if (id === "computador" || id === "conta-google" || id === "gmail" || id === "inspector" || id === "modulos" || id === "extensao") { const p = pages.get(id); if (p !== undefined) { openPage(p); splitOn(p); } }
-      else if (id.startsWith("tut-")) { const t = TUTORIAIS.find((x) => `tut-${x.id}` === id); if (t !== undefined) { ctx.openGuide(t); const g = pages.get(id); if (g !== undefined) splitOn(g); } }
+      else if (id.startsWith("tut-")) { const t = TUTORIAIS.find((x) => `tut-${x.id}` === id); if (t !== undefined && tutorialTemPagina(t, ctx.caps.tutoriais, ctx.caps.semPaginas)) { ctx.openGuide(t); const g = pages.get(id); if (g !== undefined) splitOn(g); } }
     } catch { /* essa página não abriu: segue com as outras */ }
   }
 }

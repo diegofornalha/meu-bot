@@ -1,4 +1,5 @@
-import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, SuporteNaConversa, TabMenuAction, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
+import type { Mexeu } from "../shared/desfazer.js";
+import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el, rotular } from "./lib/dom.js";
 import { icone, pintarIcones } from "./lib/icones.js";
@@ -22,14 +23,18 @@ import { ACERVO_SKILLS, installPrompt } from "./lib/acervo.js";
 import { hostLabel, setHostNicknames } from "./lib/probe-text.js";
 import { shellBlockToPaste, xtermTheme } from "./lib/terminal.js";
 import { ID_INFO_TEXT, ID_INFO_TITLE, infoBalloon } from "./lib/info-balloon.js";
-import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, tutoriaisDoApp, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
+import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, tutoriaisDoApp, tutorialTemPagina, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
 import { REPLY_NOTE, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replyChoiceOf } from "./lib/whatsapp-resposta.js";
 import { GRUPOS_AVISO, GRUPOS_QUEM_NOTA, grupoAlvo, quemEscolhido } from "./lib/whatsapp-grupos.js";
-import { matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
+import { gruposDeAgentes, matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
 import { LEVEL_OPTIONS, OBJECTIVE_OPTIONS } from "./lib/objetivo.js";
+import { desenharBlocos } from "./lib/desenhos.js";
 import { renderMarkdown } from "./lib/markdown.js";
 import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-modelos.js";
 import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
+import { separarFixadas } from "../shared/conversa-marcas.js";
+import { linhasDoCartao } from "./lib/cartao-conversa-core.js";
+import { abrirCartaoConversa, fecharCartaoConversa } from "./conversa/cartao.js";
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
@@ -40,6 +45,7 @@ import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
 import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
+import { pintarMenuDeModos } from "./conversa/menu-modos.js";
 import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
@@ -63,7 +69,7 @@ import { advanceOnboard, FINAL_MESSAGE, SKIPPED_MESSAGE, TOUR_INVITE, initialOnb
 import { firstReplyOnHost, FALLBACK_TUTORIAL, clAuth, enterClaude, ligarContasAgente, logoutClaude, navHostsIn, offerClaudeLogin, offerContaExigida, offerSkillFromTurn, refreshClaudeLine, refreshContasClaude, renderContasClaude, contasClaudeView } from "./agente/contas-agente.js";
 import { ctx, ehRemoto } from "./app/ctx.js";
 import { conferirPassos } from "./tutoriais/passos.js";
-import { abaFixaAtual, inserirAba, activatePage, closePage, deactivatePage, definePage, pintarFixada, pintarVazias, paginaAbre, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
+import { abaFixaAtual, inserirAba, activatePage, closePage, pintarLinhaAtiva, deactivatePage, definePage, pintarFixada, pintarVazias, paginaAbre, ehVazia, ligarPaginas, openPage, pageActive, pagePrev, pageShown, pages, preencherEsquerda, relayoutSplit, restoreSplit, splitColunaVazia, splitOff, splitOn, splitOnAny, splitPages, toggleSplit } from "./app/paginas.js";
 import { acervoList, ligarAcervo, paintAcervoCount } from "./acervo/acervo.js";
 import { nomesImportados, refreshSkillsImportadas, renderMinhasSkills } from "./acervo/minhas-skills.js";
 import { activeGuide, ligarTutoriais, loadGuideFlags, openGuide, paintGuide, paintGuideTargets, paintTutCount, pintarDicaDoReset, reportProgress, resetTutorial, saveGuideFlag, tutCounts, tutorialDone, tutorialsReady, visibleNow } from "./tutoriais/tutoriais.js";
@@ -75,14 +81,22 @@ import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agen
 import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
-import { despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
+import { receberDaWeb, despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
 import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
 import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
 import { aoMudarFila, assinarFila, comFila, conferirFila, estadoDaFila, ligarFila, mudarFila, relerFila } from "./conversa/fila.js";
 import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
+import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMaisContas, ligarMaisContas, mudarMaisContas } from "./agente/contas-claude-adicional.js";
+import { aoMudarEsforco, assinarEsforco, conferirEsforco, estadoDoEsforco, ligarEsforcoAdicional, mudarEsforco } from "./conversa/esforco-adicional.js";
+import { aoMudarAcessoWeb, assinarAcessoWeb, conferirAcessoWeb, detalhesDoAcessoWeb, estadoDoAcessoWeb, ligarAcessoWeb, mudarAcessoWeb } from "./conversa/acesso-web.js";
+import { temAcessoWeb } from "../shared/acesso-web.js";
 import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
+import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claude.js";
+import { ligarPlano, paintPlano } from "./conversa/planejar.js";
+import { ligarArquivos, porFaixa } from "./conversa/arquivos.js";
+import { abrirLateral, alternarLateral, ligarLateral, paintLateral } from "./conversa/lateral.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
 import { conferirFontes, montarGuideCtx } from "./tutoriais/fontes.js";
 import { abrirLinkDoChat, ligarNavegadorGuia, refreshNavInst } from "./navegador/navegador-guia.js";
@@ -104,6 +118,7 @@ import { NAV_TUTORIAL, disposeNav, ligarNavegador, navAccess, navCurrent, navCur
 import { cssVar, disposeTerminal, ligarTerminal, openTerminalTab, pintarTravaDoTerminal, rethemeTerminals, runInTerminal, semTerminal, terminals, themeNow, xtermClass } from "./terminal/terminal.js";
 import type { XTermCtor } from "./terminal/terminal.js";
 import { askAgentAbout, cancelAutoSend, goToChatFromGuide, preencherChat } from "./conversa/ponte-chat.js";
+import { abrirAudioDoModulo } from "./modulos/modulos-audio.js";
 import { activityPage, ligarAtividade } from "./conversa/atividade.js";
 import { ligarRede, net, paintNet, setNet } from "./app/rede.js";
 import { ligarRecados } from "./lib/recado-cartao.js";
@@ -128,6 +143,7 @@ import type { CotaInfo } from "../shared/ipc";
 // Getters preguiçosos: valem a partir do momento em que o nome já existiria aqui.
 const ctxImpl = {
   get abrirLinkDoChat() { return abrirLinkDoChat; },
+  get abrirCopia() { return abrirCopia; },
   get account() { return account; }, set account(v) { account = v; syncModelos(); },
   get acervoPage() { return acervoPage; },
   get activate() { return activate; },
@@ -160,6 +176,7 @@ const ctxImpl = {
   get closePage() { return closePage; },
   get closePalette() { return closePalette; },
   get copyReference() { return copyReference; },
+  get marcarNaoLida() { return marcarNaoLida; },
   get crmAfterAgentKey() { return crmAfterAgentKey; },
   get crmKeyFromAgent() { return crmKeyFromAgent; }, set crmKeyFromAgent(v) { crmKeyFromAgent = v; },
   get crmLocalState() { return crmLocalState; },
@@ -175,6 +192,9 @@ const ctxImpl = {
   get telaVazia() { return telaVaziaAgora; },
   get cobrinhaPossivel() { return cobrinhaPossivel; },
   get mudarCobrinha() { return mudarCobrinha; },
+  get moduloDaTelaVazia() { return moduloDaTelaVazia; },
+  get prepararTelaVazia() { return prepararTelaVazia; },
+  get abrirModuloDaTelaVazia() { return abrirModuloDaTelaVazia; },
   get abrirModulos() { return abrirModulos; },
   get mostrarListaNoDuo() { return mostrarListaNoDuo; },
   get enterClaude() { return enterClaude; },
@@ -419,7 +439,7 @@ let usuariosAdmin: { open: () => void } | null = null;
 let appVersion = "";
 /** Build deste app (`WindowInfo.build`): o cache só devolve o que este mesmo build gravou. */
 let appBuild = "";
-let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, ponteLocalPedida: false, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false, botoesNaBarra: false };
+let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, ponteLocalPedida: false, custoNaConversa: false, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false, botoesNaBarra: false };
 /** Portão do add-on (licenca/portao-addon.ts): ligado quando as capacidades chegam; null até lá. */
 let portaoAddon: PortaoDoAddon | null = null;
 /** A releitura da licença da janela, com tudo o que repinta junto (definida no arranque, onde as páginas são montadas). */
@@ -442,6 +462,7 @@ const modeBtn = $<HTMLButtonElement>("mode-btn");
 const modeIcon = $<HTMLSpanElement>("mode-icon");
 const modeMenu = $<HTMLDivElement>("mode-menu");
 const modeList = $<HTMLUListElement>("mode-list");
+const modePadrao = $<HTMLButtonElement>("mode-padrao");
 const topbarMini = $<HTMLElement>("topbar-mini");
 const composerToggle = $<HTMLButtonElement>("composer-toggle");
 const miniText = $<HTMLSpanElement>("mini-text");
@@ -542,7 +563,8 @@ function renderAssistant(target: HTMLElement, text: string): void {
   // Bolha à espera da primeira palavra: três pontinhos (como o "digitando…" do WhatsApp), não uma bolha vazia.
   if (text === "" && target.classList.contains("typing")) { body.replaceChildren(el("span", "typing-dot"), el("span", "typing-dot"), el("span", "typing-dot")); return; }
   target.classList.remove("typing");
-  body.replaceChildren(renderMarkdown(text));
+  const pronto = renderMarkdown(text); desenharBlocos(pronto);
+  body.replaceChildren(pronto);
 }
 
 /** Bolha do assistente recém-aberta, antes de qualquer texto: nasce "digitando". */
@@ -585,6 +607,8 @@ function syncComposer(): void {
   sendBtn.classList.toggle("is-done", phase === "done");
   modelSelect.disabled = tab === null;
   syncModelos();
+  paintPlano();
+  paintLateral();
   keyPill.textContent = tab === null ? "modo" : `modo · ${tab.model}`;
   hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
   paintStatus(windowHost);
@@ -753,9 +777,10 @@ function acompanhar(id: string | null): void {
   window.meuBot.browserConversa(id);
 }
 
-function activate(id: string): void {
+function activate(id: string, opts: { lida?: boolean } = {}): void {
   // App de página única: nenhuma conversa toma a frente (nem a de uma notificação).
   if (caps.paginaUnica !== null) return;
+  fecharCartaoConversa();
   deactivatePage();
   const prev = active();
   if (prev !== null) prev.draft = inputEl.value;
@@ -763,9 +788,11 @@ function activate(id: string): void {
     const on = t.id === id;
     t.tabEl.classList.toggle("active", on);
     t.messagesEl.hidden = !on;
-    if (on) t.dotEl.hidden = true;
   }
   activeId = id;
+  // Abrir a conversa é lê-la: a marca de não lida (da resposta que chegou por trás, ou posta à mão) sai e fica gravado.
+  // Menos quando quem a pôs na frente foi a janela ao abrir (restoreTabs): a pessoa ainda não viu, e a marca fica.
+  if (opts.lida !== false) marcarNaoLida(id, false);
   acompanhar(id);
   const tab = tabs.get(id);
   inputEl.value = tab?.draft ?? "";
@@ -797,7 +824,24 @@ function applyCustomTitle(tab: Tab, title: string): void {
   tab.titleEl.title = title;
 }
 
-/** Dois cliques no título: campo de edição no lugar. Enter confirma, Esc cancela, vazio volta ao automático. */
+/** Grava o nome que a pessoa deu (já sem espaços sobrando): na aba, na máquina e na lista. Vazio volta ao título automático. */
+function aplicarNome(tab: Tab, value: string): void {
+  if (value === "") {
+    tab.customTitle = false;
+    tab.titled = false;
+    const firstUser = tab.messagesEl.querySelector(".msg-user");
+    if (firstUser !== null) setTitle(tab, firstUser.textContent ?? "");
+    // Sem mensagem ainda: a dica sai junto, senão ela (e o cartão, que lê o nome dela) continuaria com o nome apagado.
+    else { tab.titleEl.textContent = "Nova conversa"; tab.titleEl.title = ""; }
+  } else {
+    applyCustomTitle(tab, value);
+  }
+  void window.meuBot.renameConversation(tab.id, value);
+  const v = index.get(tab.id);
+  if (v !== undefined) patchIndex(tab.id, { title: value === "" ? undefined : value, updatedAt: v.updatedAt });
+}
+
+/** "Renomear" do menu e da paleta: campo de edição no lugar do título da aba. Enter confirma, Esc cancela, vazio volta ao automático. */
 function startRename(tab: Tab): void {
   if (tab.tabEl.querySelector("input") !== null) return;
   const input = el("input", "tab-rename");
@@ -812,20 +856,7 @@ function startRename(tab: Tab): void {
     if (finished) return;
     finished = true;
     input.replaceWith(tab.titleEl);
-    if (!commit) return;
-    const value = input.value.replace(/\s+/g, " ").trim();
-    if (value === "") {
-      tab.customTitle = false;
-      tab.titled = false;
-      const firstUser = tab.messagesEl.querySelector(".msg-user");
-      if (firstUser !== null) setTitle(tab, firstUser.textContent ?? "");
-      else tab.titleEl.textContent = "Nova conversa";
-    } else {
-      applyCustomTitle(tab, value);
-    }
-    void window.meuBot.renameConversation(tab.id, value);
-    const v = index.get(tab.id);
-    if (v !== undefined) patchIndex(tab.id, { title: value === "" ? undefined : value, updatedAt: v.updatedAt });
+    if (commit) aplicarNome(tab, input.value.replace(/\s+/g, " ").trim());
   };
   input.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") { ev.preventDefault(); finish(true); }
@@ -853,7 +884,7 @@ function setTabModel(tab: Tab, model: BackendModel): void {
 /** Badge da aba: o modelo; a máquina é a da janela inteira. */
 function refreshTabBadges(): void {
   for (const t of tabs.values()) {
-    t.modelEl.textContent = t.model; t.modelEl.style.setProperty("--hue", String(matizDoModelo(t.model)));
+    t.modelEl.textContent = rotuloDoModelo(t.model, account?.providers ?? null); t.modelEl.style.setProperty("--hue", String(matizDoModelo(t.model)));
     t.tabEl.title = `Bot: ${hostLabel(t.host)} · modo: ${t.model}`;
   }
 }
@@ -878,11 +909,14 @@ function syncProviderOptions(select: HTMLSelectElement, host: string | null): vo
 }
 /** A lista de modelos e o botão de modo acompanham a conversa ativa e a conta (os provedores chegam com o /status), sem mexer no foco. */
 function syncModelos(): void {
+  refreshTabBadges(); // o nome do modelo de um agente chega com o /status
   const tab = active();
   applyModelAvailability(modelSelect, tab === null ? null : tab.host);
   if (tab !== null) modelSelect.value = tab.model;
   paintModeButton();
   paintModeloClaude();
+  paintEsforcoClaude();
+  paintLateral();
 }
 /** Esconde ou desabilita no <select> os modelos que o host não oferece (perfilNoMenu); host nunca sondado deixa liberados os de toda máquina. */
 function applyModelAvailability(select: HTMLSelectElement, host: string | null): void {
@@ -926,6 +960,7 @@ function detachTab(id: string): void {
   if (tab === undefined) return;
   tabs.delete(id);
   refreshTabBadges();
+  fecharCartaoConversa(tab.tabEl); // o cartão dela não fica solto na tela (a última aba não tem vizinha que o feche)
   tab.tabEl.remove();
   tab.messagesEl.remove();
 }
@@ -988,7 +1023,7 @@ function aplicarApagadas(): void {
 async function archive(id: string, archived: boolean): Promise<void> {
   const cur = index.get(id);
   if (archived) detachTab(id);
-  patchIndex(id, { archived, openAsTab: archived ? false : (cur?.openAsTab ?? false), updatedAt: cur?.updatedAt });
+  patchIndex(id, { archived, openAsTab: archived ? false : (cur?.openAsTab ?? false), updatedAt: cur?.updatedAt, ...(archived ? { pinnedAt: undefined } : {}) });
   await window.meuBot.archiveConversation(id, archived);
   if (archived) afterTabGone(id);
 }
@@ -1018,10 +1053,10 @@ async function duplicate(id: string): Promise<void> {
 async function branchFrom(id: string, messageIndex: number): Promise<void> {
   const view = await window.meuBot.branchConversation(id, messageIndex);
   if (view === null) { const t = tabs.get(id); if (t !== undefined) addNotice(t, "Não dá pra ramificar agora (resposta em andamento?).", "warn"); return; }
-  upsertIndex(view);
-  buildTab(view.id, view.model, view.host, view);
-  activate(view.id);
+  abrirCopia(view);
 }
+/** Uma conversa que o main acabou de copiar de outra: entra na lista, vira aba e fica na frente. */
+function abrirCopia(view: StoredConversationView): void { upsertIndex(view); buildTab(view.id, view.model, view.host, view); activate(view.id); }
 
 async function exportConversation(id: string, format: ExportFormat): Promise<void> {
   const result = await window.meuBot.exportConversation(id, format);
@@ -1029,10 +1064,45 @@ async function exportConversation(id: string, format: ExportFormat): Promise<voi
   if (tab !== null) addNotice(tab, result === null ? "Exportação cancelada." : `Exportado em ${result.path}`);
 }
 
+/** Abre o menu de ações da aba e devolve o que a pessoa escolheu (null = fechou sem escolher). */
+const pedirMenuDaAba = (tab: Tab, ponto?: { x: number; y: number }): Promise<TabMenuAction | null> => window.meuBot.showTabMenu(tab.id, estadoDoMenu(tab.id), ponto);
+
 async function showTabMenu(tab: Tab): Promise<void> {
-  const cur = index.get(tab.id);
-  const action: TabMenuAction | null = await window.meuBot.showTabMenu(tab.id, { busy: tab.busy, archived: cur?.archived ?? false });
-  await runTabAction(tab.id, action);
+  await runTabAction(tab.id, await pedirMenuDaAba(tab));
+}
+/** O que o menu da conversa precisa saber dela (aba ou linha da lista) para escolher os itens. */
+function estadoDoMenu(id: string): TabMenuState {
+  const cur = index.get(id);
+  return { busy: tabs.get(id)?.busy ?? false, archived: cur?.archived ?? false, pinned: cur?.pinnedAt !== undefined, unread: cur?.unread === true };
+}
+
+/** Fixa a conversa no grupo "Fixadas" do topo da lista, ou solta. Não mexe na data dela: fixar não é atividade. */
+function fixarConversa(id: string, fixada: boolean): void {
+  const cur = index.get(id);
+  if (cur === undefined || (cur.pinnedAt !== undefined) === fixada || (fixada && cur.archived)) return;
+  patchIndex(id, { pinnedAt: fixada ? new Date().toISOString() : undefined, updatedAt: cur.updatedAt });
+  void window.meuBot.pinConversation(id, fixada);
+}
+
+/**
+ * Não lida: o ponto na aba e na linha da lista. Acende quando chega resposta com a conversa fora da frente (envio.ts)
+ * ou pelo menu; apaga ao abrir a conversa. Fica gravado na conversa, então sobrevive a fechar e abrir o app.
+ */
+function marcarNaoLida(id: string, naoLida: boolean): void {
+  const cur = index.get(id);
+  const tab = tabs.get(id);
+  if (tab !== undefined) tab.dotEl.hidden = !naoLida;
+  if (cur === undefined || (cur.unread === true) === naoLida) return;
+  patchIndex(id, { unread: naoLida, updatedAt: cur.updatedAt });
+  void window.meuBot.markConversationUnread(id, naoLida);
+}
+
+/** "Copiar link": o endereço `<esquema>://app/v1/conversa?id=…` que reabre esta conversa neste app. */
+async function copiarLinkDaConversa(id: string): Promise<void> {
+  let link: string | null = null;
+  try { link = await window.meuBot.conversationLink(id); } catch { /* cai no aviso */ }
+  if (link === null) { sidebarNotice("✗ Não deu para copiar"); return; }
+  void navigator.clipboard.writeText(link).then(() => sidebarNotice("✓ Link copiado"), () => sidebarNotice("✗ Não deu para copiar"));
 }
 
 /** Linha discreta no topo da lateral por 1,5 s ("✓ ID copiado"). */
@@ -1041,14 +1111,50 @@ function sidebarNotice(text: string): void {
   sidebarList.prepend(n);
   window.setTimeout(() => n.remove(), 1500);
 }
-/** Copia e avisa; em erro de clipboard, avisa também (sem caixa). */
-function copyReference(text: string): void {
+/** Copia e avisa; em erro de clipboard, avisa também (sem caixa). `aoCopiar` roda só se copiou (o aviso de quem pediu). */
+function copyReference(text: string, aoCopiar?: () => void): void {
   void navigator.clipboard.writeText(text).then(() => {
     sidebarNotice("✓ ID copiado");
+    aoCopiar?.();
     // O ⓘ do item: na primeira cópia neste Mac, o balão explica o que o ID é; depois, só copia.
     let seen = false; try { seen = localStorage.getItem("idInfoSeen") === "1"; } catch { /* opcional */ }
     if (!seen) { infoBalloon(ID_INFO_TITLE, ID_INFO_TEXT); try { localStorage.setItem("idInfoSeen", "1"); } catch { /* opcional */ } }
   }, () => sidebarNotice("✗ Não deu para copiar"));
+}
+
+/** "Copiar ID" de uma conversa (menu da aba e cartão): a sessão do Claude Code (o .jsonl) vem guardada ou do backend; sem ela, plano B com o id do app. */
+async function copiarIdDaConversa(id: string, aoCopiar?: () => void): Promise<void> {
+  let claude = null;
+  try { claude = (await window.meuBot.conversationReference(id)).claude; } catch { /* plano B */ }
+  copyReference(conversationReferenceText(id, hostLabel(windowHost), claude, index.get(id)?.model ?? ""), aoCopiar);
+}
+
+/**
+ * Cartão da conversa (molde do Conductor): máquina, modo, datas, mensagens e origem, com renomear no nome, o menu de
+ * ações no ⋯ (que abre por cima, sem fechar o cartão) e o "Copiar ID". Abre no clique do título da aba que já está na
+ * frente e pela paleta.
+ */
+function abrirCartao(tab: Tab): void {
+  // Aba nova, ainda sem mensagem, pode não estar na lista: o cartão mostra o que a aba sabe (máquina e modo).
+  const vista = (): StoredConversationView => index.get(tab.id) ?? { id: tab.id, model: tab.model, host: tab.host, messages: [], createdAt: "", updatedAt: "", order: 0, archived: false, openAsTab: true };
+  abrirCartaoConversa(tab.tabEl, {
+    titulo: () => tab.titleEl.title || tab.titleEl.textContent || "Nova conversa",
+    linhas: () => linhasDoCartao({ ...vista(), model: tab.model }, { rotuloDaMaquina: hostLabel(tab.host), custo: caps.custoNaConversa, tituloDe: (id) => { const v = index.get(id); return v === undefined ? undefined : titleOf(v); } }),
+    aoRenomear: (valor) => aplicarNome(tab, valor),
+    // "Abrir em": só onde o app tem a ponte Este computador; o main confere a máquina e guarda o caminho.
+    pasta: () => (caps.ponteLocal ? window.meuBot.abrirEmListar() : Promise.resolve(null)),
+    aoAbrirEm: (id) => window.meuBot.abrirEmAbrir(id),
+    aoCopiarCaminho: (pasta, copiado) => { void navigator.clipboard.writeText(pasta).then(copiado, () => sidebarNotice("✗ Não deu para copiar")); },
+    // O cartão continua aberto por trás do menu: renomear e copiar acontecem nele; o resto é o menu do clique direito.
+    aoMenu: async (cartao, ponto) => {
+      const acao = await pedirMenuDaAba(tab, ponto);
+      if (acao === "rename" && cartao.renomear()) return;
+      if (acao === "copy-ref") { await copiarIdDaConversa(tab.id, cartao.copiado); return; }
+      await runTabAction(tab.id, acao);
+    },
+    aoCopiarId: (copiado) => { void copiarIdDaConversa(tab.id, copiado); },
+    sessao: async () => (await window.meuBot.conversationReference(tab.id)).claude,
+  });
 }
 
 async function runTabAction(id: string, action: TabMenuAction | null): Promise<void> {
@@ -1058,13 +1164,12 @@ async function runTabAction(id: string, action: TabMenuAction | null): Promise<v
     case "duplicate": await duplicate(id); break;
     case "export-md": await exportConversation(id, "md"); break;
     case "export-json": await exportConversation(id, "json"); break;
-    case "copy-ref": {
-      // A sessão do Claude Code (o .jsonl) vem guardada ou do backend; sem ela, plano B com o id do app.
-      let claude = null;
-      try { claude = (await window.meuBot.conversationReference(id)).claude; } catch { /* plano B */ }
-      copyReference(conversationReferenceText(id, hostLabel(windowHost), claude, index.get(id)?.model ?? ""));
-      break;
-    }
+    case "copy-ref": await copiarIdDaConversa(id); break;
+    case "copy-link": await copiarLinkDaConversa(id); break;
+    case "pin": fixarConversa(id, true); break;
+    case "unpin": fixarConversa(id, false); break;
+    case "mark-unread": marcarNaoLida(id, true); break;
+    case "mark-read": marcarNaoLida(id, false); break;
     case "archive": await archive(id, true); break;
     case "unarchive": await archive(id, false); break;
     case "close": await closeTab(id); break;
@@ -1098,14 +1203,16 @@ function paintSidebar(): void {
   const showArchived = sidebarArchived.checked;
   const rows: (SidebarConversation & { view: StoredConversationView })[] = [...index.values()]
     .filter((c) => c.messages.length > 0 && (showArchived || !c.archived))
-    .map((c) => ({ id: c.id, title: titleOf(c), updatedAt: c.updatedAt, archived: c.archived, text: c.messages.map((m) => m.content).join("\n"), view: c }))
+    .map((c) => ({ id: c.id, title: titleOf(c), updatedAt: c.updatedAt, archived: c.archived, pinnedAt: c.pinnedAt, text: c.messages.map((m) => m.content).join("\n"), view: c }))
     .filter((c) => matches(c, query));
   sidebarList.replaceChildren();
   if (rows.length === 0) { sidebarList.appendChild(el("div", "sidebar-empty", query ? "Nada encontrado." : "Nenhuma conversa ainda.")); return; }
-  for (const group of groupByDate(rows)) {
+  // As fixadas sobem para um grupo próprio, na ordem em que foram fixadas; o resto segue por data.
+  const { fixadas, resto } = separarFixadas(rows);
+  for (const group of [...(fixadas.length > 0 ? [{ label: "Fixadas", items: fixadas }] : []), ...groupByDate(resto)]) {
     sidebarList.appendChild(el("div", "sidebar-group", group.label));
     for (const row of group.items) {
-      const item = el("div", `sidebar-item${row.id === activeId ? " active" : ""}${row.archived ? " archived" : ""}`);
+      const item = el("div", `sidebar-item${row.id === activeId ? " active" : ""}${row.archived ? " archived" : ""}${row.view.unread === true ? " nao-lida" : ""}`);
       item.dataset["id"] = row.id;
       // Linha com rosto, como num app de mensagens: círculo, título com a data na ponta e uma linha de prévia embaixo.
       item.classList.add("si-rosto");
@@ -1113,6 +1220,7 @@ function paintSidebar(): void {
       if (row.view.fromWhatsapp !== undefined) { avatar.classList.add("wa"); avatar.append(icone("message-circle")); } else avatar.textContent = inicialDe(row.title ?? "");
       avatar.setAttribute("aria-hidden", "true");
       const corpo = el("div", "si-corpo"), linha1 = el("div", "si-linha1");
+      if (row.view.unread === true) { const ponto = el("span", "si-naolida"); ponto.title = "Não lida"; ponto.setAttribute("aria-label", "Não lida"); linha1.appendChild(ponto); }
       linha1.appendChild(el("span", "si-title", row.title));
       if (tabs.has(row.id)) linha1.appendChild(el("span", "si-tab", "aba"));
       linha1.appendChild(el("span", "si-date", shortDate(row.updatedAt)));
@@ -1123,7 +1231,7 @@ function paintSidebar(): void {
       menu.title = "Ações";
       menu.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        void window.meuBot.showTabMenu(row.id, { busy: tabs.get(row.id)?.busy ?? false, archived: row.archived }).then((a) => runTabAction(row.id, a));
+        void window.meuBot.showTabMenu(row.id, estadoDoMenu(row.id)).then((a) => runTabAction(row.id, a));
       });
       item.appendChild(menu);
       item.addEventListener("click", () => { void openFromIndex(row.id); });
@@ -1351,25 +1459,26 @@ function paintModeButton(): void {
   modeBtn.disabled = modelSelect.disabled;
 }
 function paintModeMenu(): void {
-  modeList.replaceChildren();
-  for (const opt of modelSelect.options) {
-    if (opt.hidden) continue;
-    const label = (opt.textContent ?? opt.value).replace(SEM_MODO_RE, "");
-    const [name, ...rest] = label.split(" · ");
-    const li = el("li", `mode-item${opt.disabled ? " off" : ""}${opt.value === modelSelect.value ? " current" : ""}`);
-    li.setAttribute("role", "option");
-    li.dataset["modo"] = opt.value;
-    // O ícone do modo (o do botão) e um ponto na cor dele (a da pílula da aba e da linha de uso), ao lado do nome.
-    const nome = el("span", "name");
-    const ponto = el("span", "ponto-modo"); ponto.style.setProperty("--hue", String(matizDoModelo(opt.value)));
-    nome.append(icone(iconeDoModo(opt.value), 14), document.createTextNode(name ?? opt.value), ponto);
-    li.append(el("span", "tick", opt.value === modelSelect.value ? "✓" : ""), nome, el("span", "desc", rest.join(" · ")));
-    if (!opt.disabled) li.addEventListener("click", () => { modelSelect.value = opt.value; modelSelect.dispatchEvent(new Event("change")); abrirMenuDeModos(false); paintModeButton(); });
-    modeList.appendChild(li);
-  }
+  const paginas = modulosPage?.naLateral() ?? [];
+  pintarMenuDeModos(modeList, modePadrao, {
+    opcoes: [...modelSelect.options].filter((o) => !o.hidden), atual: modelSelect.value, padrao: settings?.backendModelForHost ?? "agente",
+    grupos: gruposDeAgentes(account?.providers ?? null, modulosPage?.agentes() ?? [], paginas),
+    escolher: (modo) => { modelSelect.value = modo; modelSelect.dispatchEvent(new Event("change")); abrirMenuDeModos(false); paintModeButton(); },
+    abrirPagina: (id) => { abrirMenuDeModos(false); void modulosPage?.abrirDaLateral(id); },
+  });
 }
+modePadrao.addEventListener("click", () => {
+  modePadrao.disabled = true;
+  window.meuBot.setSettings({ backendModelForHost: modelSelect.value }).then((v) => { applySettings(v); })
+    .catch((err: unknown) => { const t = active(); if (t !== null) addNotice(t, `Não consegui mudar o modelo das conversas novas: ${ipcErrorText(err)}`, "warn"); })
+    .finally(() => { if (!modeMenu.hidden) paintModeMenu(); });
+});
 function abrirMenuDeModos(abrir: boolean): void {
-  if (abrir) paintModeMenu();
+  if (abrir) {
+    paintModeMenu();
+    // A pessoa pode ter acabado de entrar ou de marcar modelos na página de um agente: relê e repinta, se ainda aberto.
+    if ((modulosPage?.agentes() ?? []).length > 0) void window.meuBot.getAccountStatus().then((s) => { if (s === null) return; account = s; syncModelos(); if (!modeMenu.hidden) paintModeMenu(); }).catch(() => undefined);
+  }
   modeMenu.hidden = !abrir;
   modeBtn.setAttribute("aria-expanded", String(abrir));
 }
@@ -1584,6 +1693,7 @@ function buildPaletteItems(): PaletteItem[] {
   const add = (cru: PaletteItem, run: () => void | Promise<void>): void => { const item = cru.detail === undefined ? cru : { ...cru, detail: dica(cru.detail) }; if (!comandoDoApp(caps.semPaginas, item.id)) return; items.push(item); paletteActions.set(item.id, run); };
   const cur = active();
   add({ id: "a:new", kind: "action", label: "Nova conversa", detail: "Cmd+N" }, async () => { await newTab(); });
+  if (account?.lateral === true && active() !== null) add({ id: "a:lateral", kind: "action", label: "Perguntar ao lado", detail: "sem parar a conversa aberta (Cmd+Shift+L)", keywords: ["lateral", "lado", "pergunta"] }, () => abrirLateral());
   add({ id: "a:settings", kind: "action", label: "Configurações" }, () => settingsBtn.click());
   if (windowHost !== "" && windowHost !== "local") add({ id: "a:suporte", kind: "action", label: "Permitir suporte", detail: "quem dá suporte entra neste app; você confirma antes e desliga em Configurações › Suporte", keywords: ["suporte", "ajuda", "permitir", "remoto", "tela"] }, ligarSuportePelaPaleta);
   add({ id: "a:acervo", kind: "action", label: "Acervo: o que o seu bot sabe fazer", detail: ACERVO_SKILLS.length === 0 ? "vazio por enquanto" : `${ACERVO_SKILLS.length} skills; instalar é pedir a ele`, keywords: ["acervo", "skills", "biblioteca", "instalar"] }, () => openPage(acervoPage));
@@ -1620,6 +1730,11 @@ function buildPaletteItems(): PaletteItem[] {
   add({ id: "a:onboard", kind: "action", label: "Tour do meu-bot (rever onboarding)", detail: "começa agora nesta janela", keywords: ["tour", "onboarding", "ajuda"] }, () => restartTour());
   add({ id: "a:quick", kind: "action", label: "Entrada rápida: mostrar", detail: settings?.quickEntryShortcut ?? "" }, () => window.meuBot.toggleQuickEntry());
   if (cur !== null) {
+    add({ id: "a:info", kind: "action", label: "Informações da conversa atual", detail: "máquina, modo, datas e sessão", keywords: ["cartão", "detalhes", "info", "sobre"] }, () => abrirCartao(cur));
+    { const fixada = index.get(cur.id)?.pinnedAt !== undefined;
+      add({ id: "a:fixar", kind: "action", label: fixada ? "Desafixar a conversa atual" : "Fixar a conversa atual", detail: fixada ? "volta para a lista por data" : "fica no topo da lista, em Fixadas", keywords: ["fixar", "pin", "alfinete", "topo", "favorita"] }, () => fixarConversa(cur.id, !fixada)); }
+    add({ id: "a:nao-lida", kind: "action", label: "Marcar a conversa atual como não lida", detail: "o ponto fica até você abrir a conversa de novo", keywords: ["não lida", "nao lida", "unread", "lembrar", "depois"] }, () => marcarNaoLida(cur.id, true));
+    add({ id: "a:link", kind: "action", label: "Copiar o link da conversa atual", detail: "reabre esta conversa neste app", keywords: ["link", "endereço", "url", "compartilhar"] }, () => { void copiarLinkDaConversa(cur.id); });
     add({ id: "a:rename", kind: "action", label: "Renomear conversa atual" }, () => startRename(cur));
     add({ id: "a:export-md", kind: "action", label: "Exportar conversa atual em Markdown" }, () => exportConversation(cur.id, "md"));
     add({ id: "a:export-json", kind: "action", label: "Exportar conversa atual em JSON" }, () => exportConversation(cur.id, "json"));
@@ -1761,16 +1876,17 @@ function paintProviderLabel(node: HTMLElement, model: string, provider: string |
   if (fallback !== undefined) tag.title = fallback;
   node.appendChild(tag);
 }
-function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined; anexos?: readonly { nome: string }[] | undefined }): HTMLElement {
+function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined; anexos?: readonly { nome: string }[] | undefined; pelaWeb?: boolean | undefined; mexeu?: Mexeu | undefined }): HTMLElement {
   const node = el("div", role === "user" ? "msg msg-user" : "msg msg-assistant");
   node.dataset["index"] = String(indexInHistory);
-  if (role === "user") { node.textContent = content; if (meta?.anexos !== undefined && meta.anexos.length > 0) node.appendChild(anexosNaBolha(meta.anexos)); }
+  if (role === "user") { node.textContent = content; if (meta?.anexos !== undefined && meta.anexos.length > 0) node.appendChild(anexosNaBolha(meta.anexos)); if (meta?.pelaWeb === true) node.appendChild(el("span", "msg-pela-web", "pela web")); }
   else { renderAssistant(node, content); if (meta !== undefined) paintProviderLabel(node, tab.model, meta.provider, meta.fallback); }
   const actions = el("div", "msg-actions");
   const copy = iconButton("copy", "Copiar", ICON_COPY);
   const branch = iconButton("branch", "Ramificar daqui", ICON_BRANCH);
   actions.append(copy, branch);
   node.appendChild(actions);
+  if (meta?.mexeu !== undefined) porFaixa(tab.id, { ...meta.mexeu }, node, tab.messagesEl);
   tab.messagesEl.appendChild(node);
   return node;
 }
@@ -1801,6 +1917,8 @@ function patchIndex(id: string, patch: IndexPatch): void {
   if (patch.archived !== undefined) next.archived = patch.archived;
   if (patch.openAsTab !== undefined) next.openAsTab = patch.openAsTab;
   if (patch.model !== undefined) next.model = patch.model;
+  if (patch.unread !== undefined) { if (patch.unread) next.unread = true; else delete next.unread; }
+  if ("pinnedAt" in patch) { if (patch.pinnedAt === undefined) delete next.pinnedAt; else next.pinnedAt = patch.pinnedAt; }
   if ("title" in patch) { if (patch.title === undefined) delete next.title; else next.title = patch.title; }
   index.set(id, next);
   renderSidebar();
@@ -1811,7 +1929,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   tabCount += 1;
   const tabEl = el("div", "tab");
   const dotEl = el("span", "tab-dot");
-  dotEl.hidden = true;
+  dotEl.hidden = restored?.unread !== true;
   const titleEl = el("span", "tab-title", `Conversa ${tabCount}`);
   const modelEl = el("span", "tab-model", model); modelEl.style.setProperty("--hue", String(matizDoModelo(model)));
   const closeBtn = el("button", "tab-close", "×");
@@ -1832,8 +1950,8 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   if (restaurandoAbas) tabsEl.appendChild(tabEl); else { inserirAba(tabEl); persistOrder(); }
   refreshTabBadges();
   panelsEl.appendChild(messagesEl);
-  tabEl.addEventListener("click", () => activate(conversationId));
-  tabEl.addEventListener("dblclick", (ev) => { ev.preventDefault(); startRename(tab); });
+  // Clique na aba que já está na frente: o cartão da conversa. Aba de trás (ou com uma página na frente) só vem para a frente.
+  tabEl.addEventListener("click", () => { if (activeId === conversationId && tabEl.querySelector("input") === null) abrirCartao(tab); else activate(conversationId); });
   closeBtn.addEventListener("click", (ev) => { ev.stopPropagation(); void closeTab(conversationId); });
   tabEl.draggable = true;
   tabEl.addEventListener("dragstart", (ev) => {
@@ -1879,7 +1997,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
     const suporte = [...(restored.suporte ?? [])].sort((a, b) => a.depoisDe - b.depoisDe);
     restored.messages.forEach((m, i) => {
       while (suporte.length > 0 && suporte[0]!.depoisDe <= i) appendSuporte(tab, suporte.shift()!);
-      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback, anexos: m.anexos });
+      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback, anexos: m.anexos, pelaWeb: m.pelaWeb, mexeu: m.mexeu });
     });
     for (const s of suporte) appendSuporte(tab, s);
     const first = restored.messages.find((m) => m.role === "user");
@@ -1929,7 +2047,8 @@ async function restoreTabs(): Promise<void> {
   restaurandoAbas = true;
   try { for (const c of asTabs) buildTab(c.id, c.model, c.host, c); } finally { restaurandoAbas = false; }
   const latest = [...asTabs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-  activate(latest?.id ?? asTabs[asTabs.length - 1]!.id);
+  // A conversa mais recente volta para a frente, mas isso não é a pessoa abrindo: a não lida continua marcada.
+  activate(latest?.id ?? asTabs[asTabs.length - 1]!.id, { lida: false });
 }
 
 function applySettings(view: SettingsView): void {
@@ -2166,6 +2285,20 @@ window.meuBot.on("suporte:mensagem", ({ conversationId, mensagem, conversa }) =>
   appendSuporte(tab, mensagem);
   if (seguia) scrollToBottom(tab);
 });
+// O celular (Acesso pela web) criou uma conversa ou mandou uma mensagem: a janela mostra e acompanha a resposta.
+window.meuBot.on("chat:da-web", ({ conversationId, texto, conversa }) => {
+  if (caps.paginaUnica !== null) return;
+  upsertIndex(conversa);
+  if (texto === null || !tabsReady) return;
+  receberDaWeb(tabs.get(conversationId) ?? buildTab(conversa.id, conversa.model, conversa.host, conversa), texto);
+});
+window.meuBot.on("chat:da-web-apagou", ({ conversationId: id }) => {
+  if (!index.has(id) && !tabs.has(id)) return;
+  detachTab(id);
+  index.delete(id);
+  renderSidebar();
+  afterTabGone(id);
+});
 window.meuBot.on("chat:context", (c: ContextEvent) => {
   const tab = tabs.get(c.conversationId);
   if (tab === undefined) return;
@@ -2233,6 +2366,10 @@ ligarFila();
 // O adicional "Status line": a linha de uso embaixo da conversa acompanha o estado dele (comprado, Pro, troca de conta).
 aoMudarStatusline(() => paintContext(active()));
 ligarStatusline();
+ligarAcessoWeb($("acesso-web-line"), $("acesso-web-text"), () => modulosPage?.open());
+ligarMaisContas();
+// O adicional "Esforço do Claude": o botão do medidor (ligarEsforcoClaude) acompanha o estado dele.
+ligarEsforcoAdicional();
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
   if (ev.key === "Enter" && !ev.shiftKey) {
@@ -2274,6 +2411,7 @@ document.addEventListener("keydown", (ev) => {
     return;
   }
   if (mod && ev.key === "/") { ev.preventDefault(); abrirAtalhos(); return; }
+  if (mod && ev.shiftKey && ev.key.toLowerCase() === "l") { ev.preventDefault(); alternarLateral(); return; }
   // Esc fecha a busca mesmo com o foco fora do campo dela.
   if (ev.key === "Escape" && buscaAberta() && paletteEl.hidden) { ev.preventDefault(); pararBusca(); return; }
   // Barra de escrever recolhida e a pessoa começou a digitar fora de um campo: a barra volta e a tecla cai nela.
@@ -2321,6 +2459,10 @@ ligarCobrinhaGuia();
 ligarGmailGuia();
 ligarBackendFalta();
 ligarModeloClaude();
+ligarEsforcoClaude();
+ligarPlano();
+ligarLateral();
+ligarArquivos();
 let navAskedPro = false;
 let navAgent: BrowserAgentState = { on: false, state: "down", port: null };
 
@@ -2352,9 +2494,17 @@ const modulosAqui = (): { visivel: boolean; temProdutos: boolean } => paginaModu
  */
 const cobrinhaPossivel = (): boolean | null => (!aberturaPronta ? null : caps.paginaUnica === null && modulosPage !== null && paginaAbre("modulos"));
 /** O que a tela sem aba nenhuma mostra agora: a página Módulos (o padrão), a cobrinha (módulo ligado, ou app sem Módulos) ou nada ainda. */
-const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: settings === null ? null : settings.cobrinha, temModulos: cobrinhaPossivel() });
+const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: settings === null ? null : settings.cobrinha, temModulos: cobrinhaPossivel(), modulo: moduloDaTelaVazia() !== null });
+/** O módulo que a pessoa pôs na tela sem abas desta máquina ("Abrir ao fechar todas as abas", na ficha dele); null = nenhum. */
+const moduloDaTelaVazia = (): { id: string; rotulo: string } | null => modulosPage?.daTelaVazia() ?? null;
+const prepararTelaVazia = (): Promise<void> | null => modulosPage?.prepararTelaVazia() ?? null;
+/** Abre a página dele; se não dá (desligado, sem licença, máquina fora), o mesmo caminho da linha da lateral: a ficha ou a lista. */
+function abrirModuloDaTelaVazia(): void { const m = moduloDaTelaVazia(); if (m !== null) void modulosPage?.abrirDaLateral(m.id); }
 /** Liga ou desliga o módulo (cartão da página Módulos e tutorial 22); a escolha é do app e chega às outras janelas pelo settings:changed. */
-async function mudarCobrinha(ligar: boolean): Promise<void> { applySettings(await window.meuBot.setSettings({ cobrinha: ligar })); }
+async function mudarCobrinha(ligar: boolean): Promise<void> {
+  applySettings(await window.meuBot.setSettings({ cobrinha: ligar }));
+  if (ligar) modulosPage?.escolherTelaVazia(null); // a cobrinha toma o lugar do módulo que estava na tela sem abas
+}
 /** Traz a página Módulos para a frente; false = esta janela não a tem. */
 function abrirModulos(): boolean {
   if (modulosPage === null || !paginaAbre("modulos")) return false;
@@ -2394,6 +2544,8 @@ function paginasDaLicenca(): void {
   const sairam = ficam.filter((p) => !caps.semPaginas.includes(p));
   // A aba aberta de uma página que saiu fecha antes: o closePage ainda precisa vê-la como página do app.
   for (const id of sairam) { const pg = pages.get(id); if (pg !== undefined && pg.tabEl !== null) closePage(pg); }
+  // O guia aberto de um tutorial que saiu junto (o do Navegador, o do Gmail) também fecha.
+  for (const t of TUTORIAIS) { const pg = tutorialTemPagina(t, caps.tutoriais, ficam) ? undefined : pages.get(`tut-${t.id}`); if (pg !== undefined && pg.tabEl !== null) closePage(pg); }
   caps = { ...caps, semPaginas: ficam };
   const escondidas = new Set(linhasEscondidas(ficam));
   for (const linha of linhasEscondidas([...semPaginasDaFicha, ...(soAdicional ? PAGINAS_DE_ADICIONAL : [])])) document.getElementById(linha)?.toggleAttribute("data-sem-pagina", escondidas.has(linha));
@@ -2408,21 +2560,29 @@ function paintModulosLine(): void {
 }
 /**
  * Os módulos com "Mostrar na lateral" (ficha do módulo, modulos-lateral-core.ts): uma linha cada, logo abaixo de
- * Módulos, na ordem das escolhas. Só onde a página Módulos aparece; a linha abre a página do módulo ou a ficha.
+ * Módulos, na ordem das escolhas. Só onde a página Módulos aparece; a linha abre a página do módulo ou a ficha, e o ×
+ * ao lado (um botão irmão, sempre à vista: no toque não há hover) a tira daqui sem remover o módulo.
  */
 function pintarModulosNaLateral(lista: ModuloNaLateral[]): void {
-  for (const b of document.querySelectorAll(".modulo-lateral-line")) b.remove();
+  for (const b of document.querySelectorAll(".modulo-lateral-item")) b.remove();
   const base = $<HTMLButtonElement>("modulos-line");
   if (base.hidden || modulosPage === null) return;
   const pg = modulosPage;
   let depois: HTMLElement = base;
   for (const m of lista) {
+    const item = el("div", "modulo-lateral-item");
     const b = el("button", "wa-line acervo-line modulo-lateral-line"); b.type = "button"; b.id = idDaLinha(m.id);
-    b.title = `${m.rotulo}: abre a página do módulo (ou a ficha, se ele não tem página). Para tirar daqui, desmarque "Mostrar na lateral" na ficha.`;
+    b.title = `${m.rotulo}: abre a página do módulo (ou a ficha, se ele não tem página)`;
     b.append(el("span", "acervo-icon modulo-lateral-letra", (m.rotulo.trim()[0] ?? "?").toUpperCase()), el("span", "grow", m.rotulo));
     b.addEventListener("click", () => { void pg.abrirDaLateral(m.id); });
-    depois.after(b); depois = b;
+    const x = el("button", "modulo-lateral-x", "×"); x.type = "button";
+    x.title = 'Tirar da lateral. O módulo continua instalado; para voltar, marque "Mostrar na lateral" na ficha dele';
+    x.setAttribute("aria-label", `Tirar ${m.rotulo} da lateral`);
+    x.addEventListener("click", () => { pg.tirarDaLateral(m.id); base.focus({ preventScroll: true }); });
+    item.append(b, x);
+    depois.after(item); depois = item;
   }
+  pintarLinhaAtiva(); // as linhas são novas: o "você está aqui" volta para a da página na frente
 }
 ligarNavegador();
 ligarTerminal();
@@ -2631,11 +2791,12 @@ void (async () => {
     // App de página única ou de máquina fixa, com produto fixo: a página só tem os módulos dele (sem o CRM nem outros add-ons).
     const soDoProduto = produtoSoDoApp(caps);
     modulosPage = mountModulosPage({
-      panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, goToChat: goToChatFromGuide, soDoProduto,
-      maquinaCompartilhada: caps.maquinaFixa !== null,
+      panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, maquina: () => hostLabel(windowHost), goToChat: goToChatFromGuide, soDoProduto,
+      maquinaCompartilhada: caps.maquinaFixa !== null, gratuitos: soComAdicional(caps),
       temProdutos: () => modulosAqui().temProdutos,
       aoMudarLateral: (lista) => pintarModulosNaLateral(lista),
-      // O jogo da tela sem abas é um módulo do "Já incluído"; "Como funciona" abre o tutorial dele, se este app o mostra.
+      aoMudarTelaVazia: () => { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); },
+      // O jogo da tela sem abas é um módulo de "Módulos gratuitos" (ou do "Já incluído", num derivado); "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
         ligada: () => settings?.cobrinha === true,
         mudar: mudarCobrinha,
@@ -2650,6 +2811,15 @@ void (async () => {
       statusline: !caps.chat ? null : {
         estado: estadoDaStatusline, assinar: assinarStatusline, conferir: conferirStatusline, mudar: mudarStatusline,
         configurar: !caps.install ? null : () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); },
+      },
+      // Adicional "Mais contas do Claude" (bloco Adicionais): "Gerenciar contas" abre a lista, no tutorial 2, mesmo fora
+      // da lista de Tutoriais. No app de máquina fixa (o Compartilhado) não existe: lá a conta da pessoa vai para o rodízio.
+      acessoWeb: !temAcessoWeb(caps) ? null : { estado: estadoDoAcessoWeb, assinar: assinarAcessoWeb, conferir: conferirAcessoWeb, mudar: mudarAcessoWeb, detalhes: detalhesDoAcessoWeb },
+      // Adicional "Esforço do Claude" (bloco Adicionais): sem ele, onde está à venda, o medidor não aparece na conversa.
+      esforco: !caps.chat ? null : { estado: estadoDoEsforco, assinar: assinarEsforco, conferir: conferirEsforco, mudar: mudarEsforco },
+      maisContas: !caps.chat || caps.maquinaFixa !== null ? null : {
+        estado: estadoDasMaisContas, assinar: assinarMaisContas, conferir: conferirMaisContas, mudar: mudarMaisContas,
+        configurar: () => { const t = TUTORIAIS.find((x) => x.id === "contas-claude"); if (t !== undefined) openGuide(t); },
       },
       // Adicional "Controle externo (MCP)" (bloco Adicionais), no molde da Status line: ligar e escolher o que o cliente vê
       // ficam na seção de Configurações, que o "Escolher o que ele vê" abre.
@@ -2671,6 +2841,9 @@ void (async () => {
     aoMudarAnexos(() => modulosPage?.repintarLista());
     aoMudarFila(() => modulosPage?.repintarLista());
     aoMudarStatusline(() => modulosPage?.repintarLista());
+    aoMudarAcessoWeb(() => modulosPage?.repintarLista());
+    aoMudarMaisContas(() => modulosPage?.repintarLista());
+    aoMudarEsforco(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
     aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
@@ -2679,6 +2852,18 @@ void (async () => {
     window.meuBot.on("modulos:acao", (a) => {
       if (a.acao === "chat") void preencherChat(a.texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`);
       else if (a.acao === "planilha") modulosPage?.pedirPlanilha(a);
+      // Áudio: a caixa toca o mp3 aqui no app; o "Aprovado" dela leva o pedido ao chat, como a ação de cima.
+      // A página fica sabendo do clique (só dele) para mostrar na hora que o pedido foi ao chat.
+      else if (a.acao === "audio") abrirAudioDoModulo(a, (texto) => { void preencherChat(texto, `Sugerido pela página ${a.rotulo}: revise e envie quando quiser.`); modulosPage?.responderPagina(a.id, a.ref); });
+      // Aviso: o pedido da página não deu em nada (a pasta não abriu); o texto é do app, não da página.
+      else if (a.acao === "aviso") showTextToast(a.titulo, a.texto);
+      // Aba: outra tela da mesma página, numa aba nova do app (o detalhe de uma etapa), com o ID dela.
+      else if (a.acao === "aba") {
+        // a aba que não abre vira aviso na janela do app (a página do módulo não recebe resposta)
+        const r = modulosPage?.abrirAba(a);
+        if (r === "limite") showTextToast("Abas demais", `Feche uma das abas de ${a.rotulo} para abrir outra.`);
+        else if (r === "sem-pagina") showTextToast("A aba não abriu", `Abra a página de ${a.rotulo} de novo, em Módulos, e tente outra vez.`);
+      }
     });
     paintModulosLine();
   }

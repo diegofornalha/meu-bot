@@ -98,7 +98,7 @@ export function renderObjectiveSkill(container: HTMLElement): void {
     const lv = LEVEL_OPTIONS.find((l) => l.id === st.level);
     box.append(el("div", "hint", `🎯 ${st.objective.label}${st.objective.text !== "" ? `: ${st.objective.text}` : ""}`), el("div", "hint", `🔒 ${lv?.title ?? st.level}`));
   }
-  const save = el("button", "btn btn-primary btn-small", objectiveBusy ? "Salvando…" : st?.savedAt === null || st?.savedAt === undefined ? "Salvar como skill no Acervo" : "Salvar de novo"); save.type = "button";
+  const save = el("button", "btn btn-primary btn-small", objectiveBusy ? "Salvando…" : st?.savedAt === null || st?.savedAt === undefined ? "Salvar como skill" : "Salvar de novo"); save.type = "button";
   save.disabled = objectiveBusy || st?.objective === null || st?.level === null;
   save.addEventListener("click", () => { void objectiveDo(async () => { const r = await window.meuBot.saveObjectiveSkill(); objectiveMsg = { text: r.detail, bad: false }; return r; }, "skill salva"); });
   const row = el("div", "support-name"); row.append(save);

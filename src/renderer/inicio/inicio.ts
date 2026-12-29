@@ -122,9 +122,13 @@ async function onboardLeave(how: "done" | "skipped"): Promise<void> {
 let onboard: OnboardState | null = null;
 
 // ---- Tela vazia: sem aba e sem onboarding. O padrão é a página Módulos vir para a frente; com o módulo "Jogo da
-// cobrinha" ligado (modulos/modulos-cobrinha.ts), a cobrinha (snake.ts) ocupa o painel e já sai andando.
+// cobrinha" ligado (modulos/modulos-cobrinha.ts), a cobrinha (snake.ts) ocupa o painel e já sai andando; com um módulo
+// escolhido na ficha dele, é a página desse módulo que vem para a frente.
 export const restEl = $<HTMLElement>("rest");
-const rest = mountSnake($<HTMLCanvasElement>("rest-canvas"));
+const restCanvas = $<HTMLCanvasElement>("rest-canvas");
+const rest = mountSnake(restCanvas);
+const restAbrindo = $<HTMLElement>("rest-abrindo");
+let esperandoModulo = false;
 const tabPlus = $<HTMLButtonElement>("tab-plus");
 export function syncRest(): void {
   pintarCartao(); // toda troca de página passa por aqui
@@ -144,8 +148,21 @@ export function syncRest(): void {
     const lista = document.body.classList.contains(CLASSE_LISTA_NA_TELA);
     if (ctx.abrirModulos()) { if (lista) ctx.mostrarListaNoDuo(true); return; }
   }
+  // A página de um módulo escolhida na ficha dele ("Abrir ao fechar todas as abas"): na primeira vez a janela ainda lê
+  // os módulos da máquina; ao terminar, esta função decide de novo (a pessoa pode ter aberto outra coisa nesse meio tempo).
+  const lendo = tela === "modulo" && !ctx.splitOnAny() ? ctx.prepararTelaVazia() : null;
+  if (tela === "modulo" && !ctx.splitOnAny() && lendo === null) {
+    const lista = document.body.classList.contains(CLASSE_LISTA_NA_TELA);
+    ctx.abrirModuloDaTelaVazia();
+    if (lista) ctx.mostrarListaNoDuo(true);
+    return;
+  }
+  if (lendo !== null && !esperandoModulo) { esperandoModulo = true; void lendo.finally(() => { esperandoModulo = false; syncRest(); }); }
+  restAbrindo.hidden = lendo === null;
+  restAbrindo.textContent = lendo === null ? "" : `Abrindo ${ctx.moduloDaTelaVazia()?.rotulo ?? "o módulo"}…`;
   const show = tela === "cobrinha";
-  restEl.hidden = !show;
+  restCanvas.hidden = !show;
+  restEl.hidden = !show && lendo === null;
   // Sem nenhuma aba, o Novo é o botão da vez: cheio no destaque, parado (style.css, .btn-new.vez).
   ctx.newBtn.classList.toggle("vez", show);
   if (show) { rest.start(); cobrinhaApareceu(); } else rest.stop();

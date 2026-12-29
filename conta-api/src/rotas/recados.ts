@@ -1,6 +1,7 @@
 /**
  * Recados do meu-bot (regras puras em recados-core.ts):
  * - `GET /conta/recados`: os recados que a conta ainda não dispensou (não cancelados, não vencidos); marca a entrega.
+ *   Antes de ler, cria os avisos do fim da cortesia paga desta conta, se for a hora (cortesia-paga-aviso-core.ts).
  * - `POST /conta/recados/:id/(dispensado|clicado)`: a pessoa fechou o cartão, ou tocou no botão dele.
  * - `POST /admin/recados` {texto, botao?, alvo, dias?}: para uma conta (admin) ou para um segmento (só super). O
  *   segmento é resolvido agora: cada conta que entra ganha a sua linha em recados_entrega.
@@ -12,6 +13,8 @@ import type { Env } from "../tipos.js";
 import { auditar, contarLimite } from "../db.js";
 import { agoraIso, janelaMinuto, uuid } from "../sessao-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
+import { avisarFimDaCortesiaPaga } from "../cortesia-paga-db.js";
+import { addonsAVenda } from "./pagamentos.js";
 import { RECADO_ID_RE, ROTULOS_DOS_SEGMENTOS, SEGMENTOS, SEM_BACKEND_DIAS, SEM_BACKEND_PADROES, UUID_RE, alvoGravado, contasDoSegmento, lerSegmento, recadoApi, validaPedidoRecado, type Alvo, type ContaParaSegmento, type RecadoLinha } from "../recados-core.js";
 
 const SO_SUPER = "só o super admin manda recado para um segmento";
@@ -25,6 +28,9 @@ const LOTE = 50;
 export async function getRecados(auth: Autenticado, env: Env): Promise<Response> {
   if (await contarLimite(env.DB, `recados:${auth.conta.id}`, janelaMinuto()) > LEITURAS_POR_MIN) return json({ erro: "muitas tentativas; espere um minuto" }, 429);
   const agora = agoraIso();
+  // Os avisos do fim da cortesia paga nascem aqui, na busca do app. Falhar nisso não tira os outros recados da pessoa.
+  await avisarFimDaCortesiaPaga(env.DB, auth.conta, { addons: addonsAVenda(env), consoleOrigin: env.CONSOLE_ORIGIN, agora })
+    .catch((e: unknown) => { console.log(`[recados] aviso do fim da cortesia paga de ${auth.conta.id} falhou: ${e instanceof Error ? e.message : String(e)}`); });
   const r = await env.DB.prepare(
     "SELECT r.id, r.texto, r.botao_rotulo, r.botao_url, r.criado_em, r.expira_em FROM recados_entrega e JOIN recados r ON r.id = e.recado_id " +
     "WHERE e.conta_id = ?1 AND e.dispensado_em IS NULL AND r.cancelado_em IS NULL AND r.expira_em > ?2 ORDER BY r.criado_em DESC LIMIT 10",

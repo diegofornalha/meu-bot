@@ -6,6 +6,7 @@
 import { repoValido } from "../modulos/modulos-fonte-core";
 import { MODELO_PADRAO, nomeDeModeloValido } from "../../shared/modelos";
 import { ehModeloClaude, type ModeloClaude } from "../../shared/modelo-claude";
+import { ehEsforcoClaude, type EsforcoClaude } from "../../shared/esforco-claude";
 import type { AbaFixa, BackendModel, NavService, NavWorkspace, NavWorkspaces, Theme } from "../../shared/ipc";
 import { parseAccelerator } from "./accelerator";
 import { isZoomLevel } from "./zoom-core";
@@ -33,6 +34,8 @@ export interface SettingsFile {
   defaultModelByHost: Record<string, BackendModel>;
   /** Modelo do Claude escolhido por máquina (botão embaixo do balão); sem a chave = o modelo da conta da máquina. */
   claudeModelByHost: Record<string, ModeloClaude>;
+  /** Esforço do Claude por máquina; ausente = o padrão da conta dela. */
+  claudeEffortByHost: Record<string, EsforcoClaude>;
   /** Porta padrão do backend nas máquinas. */
   backendPort: number;
   /** Porta por máquina; vence a padrão (duas contas na mesma máquina não cabem na mesma porta). */
@@ -204,7 +207,7 @@ export const isValidHost = (host: string): boolean => HOST_RE.test(host) && host
 const validHost = (v: unknown): string | null => (typeof v === "string" && isValidHost(v) ? v : null);
 
 export const defaultSettings = (): SettingsFile => ({
-  version: 1, lastHost: null, backendModel: DEFAULT_MODEL, defaultModelByHost: {}, claudeModelByHost: {}, backendPort: DEFAULT_PORT, backendPortByHost: {}, zoomLevel: 0,
+  version: 1, lastHost: null, backendModel: DEFAULT_MODEL, defaultModelByHost: {}, claudeModelByHost: {}, claudeEffortByHost: {}, backendPort: DEFAULT_PORT, backendPortByHost: {}, zoomLevel: 0,
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
   quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", cobrinha: false, anexos: null, fila: null,
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
@@ -224,6 +227,11 @@ export function normalizeSettings(input: unknown): SettingsFile {
   if (rawClaudeByHost !== null && typeof rawClaudeByHost === "object") {
     for (const [h, m] of Object.entries(rawClaudeByHost as Record<string, unknown>)) if (isValidHost(h) && ehModeloClaude(m)) claudeByHost[h] = m;
   }
+  const esforcoByHost: Record<string, EsforcoClaude> = {};
+  const rawEsforcoByHost = p["claudeEffortByHost"];
+  if (rawEsforcoByHost !== null && typeof rawEsforcoByHost === "object") {
+    for (const [h, e] of Object.entries(rawEsforcoByHost as Record<string, unknown>)) if (isValidHost(h) && ehEsforcoClaude(e)) esforcoByHost[h] = e;
+  }
   const portByHost: Record<string, number> = {};
   const rawPortByHost = p["backendPortByHost"];
   if (rawPortByHost !== null && typeof rawPortByHost === "object") {
@@ -236,6 +244,7 @@ export function normalizeSettings(input: unknown): SettingsFile {
     backendModel: isBackendModel(p["backendModel"]) ? p["backendModel"] : DEFAULT_MODEL,
     defaultModelByHost: byHost,
     claudeModelByHost: claudeByHost,
+    claudeEffortByHost: esforcoByHost,
     backendPort: isPort(p["backendPort"]) ? p["backendPort"] : DEFAULT_PORT,
     backendPortByHost: portByHost,
     zoomLevel: isZoomLevel(p["zoomLevel"]) ? p["zoomLevel"] : 0,

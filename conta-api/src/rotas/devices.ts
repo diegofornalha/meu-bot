@@ -10,6 +10,7 @@
  *   por onde o suporte chega ao controle dele (máquina, porta e um token só desta sessão, 2 h no máximo). Vale com os
  *   dados de uso desligados: é um pedido explícito da pessoa. `DELETE` (com `?app=`) desliga.
  */
+import { encerrarSala } from "../remoto/acesso.js";
 import type { Env } from "../tipos.js";
 import { apagarSuporteRemoto, auditar, contarLimite, devicePor, gravarDiagnostico, gravarSuporteRemoto, limiteDeDevicesComExtras, papelAdmin, promoverDevicesPendentes, removerDevice } from "../db.js";
 import { validaDiagnostico } from "../diagnostico-core.js";
@@ -24,6 +25,7 @@ export async function deleteDeviceDaConta(auth: Autenticado, env: Env, deviceId:
   if (!DEVICE_ID_RE.test(deviceId)) return json({ erro: "id do device fora do formato" }, 400);
   if (await contarLimite(env.DB, `device:${auth.conta.id}`, janelaMinuto()) > LIMITE_POR_MIN) return json({ erro: "muitas tentativas; espere um minuto" }, 429);
   if (!(await removerDevice(env.DB, auth.conta.id, deviceId))) return json({ erro: "este Mac não está na sua conta" }, 404);
+  await encerrarSala(env, auth.conta.id, deviceId);
   await auditar(env.DB, auth.conta.email, "device.removido", auth.conta.id, `${deviceId} · pela própria pessoa`);
   // A vaga abriu: quem estava na fila entra, do pedido mais antigo para o mais novo.
   const papel = await papelAdmin(env.DB, auth.conta.email, env.ADMIN_BOOTSTRAP_EMAIL);

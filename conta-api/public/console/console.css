@@ -199,6 +199,7 @@ svg.ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColo
 .mk-resumo { color: var(--sub); font-size: 14px; margin: 4px 0 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .mk-preco { margin: 8px 0 0; font-size: 14px; }
 .mk-preco s { opacity: .6; }
+.mk-oferta { font-size: 13px; font-weight: 600; color: var(--texto); }
 .mk-voltar { display: inline-block; margin: 0 0 14px; color: var(--sub); text-decoration: none; }
 .mk-voltar:hover { color: var(--texto); }
 .mk-cabeca { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }

@@ -11,6 +11,8 @@ import { hostLabel } from "../lib/probe-text.js";
 import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
+import { adicionarNaLista, soComAsMaisContas } from "../lib/contas-claude-adicional-core.js";
+import { aoMudarMaisContas, estadoDasMaisContas } from "./contas-claude-adicional.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { fallbackOrderText, fallbackReserve, opcoesDePrimario, primarioNaCorrente } from "../lib/fallback.js";
 import { registrarPassos } from "../tutoriais/passos.js";
@@ -557,9 +559,17 @@ export function renderContasClaude(box: HTMLElement): void {
   const botaoAdd = botaoDeAdicionar({ ocupado: contasOcupado || adicionando, loginPendente: clState.running });
   const add = botaoComIcone("plus", compartilhado ? "Adicionar a minha conta ao rodízio" : "Adicionar conta", "btn btn-primary conta-adicionar"); add.disabled = botaoAdd.travado;
   add.title = compartilhado ? "Entra com uma conta do Claude sua e a põe no rodízio de todos" : "Cria uma conta isolada nesta máquina e abre o login dela";
-  add.hidden = compartilhado && avisoDoRodizio !== null;
+  // No plano gratuito, com a conta da pessoa já aqui: a oferta do adicional no lugar do botão.
+  const { oferta, aviso: avisoDoPlano } = adicionarNaLista(estadoDasMaisContas(), v, compartilhado);
+  add.hidden = (compartilhado && avisoDoRodizio !== null) || oferta !== null;
   add.addEventListener("click", () => { if (compartilhado) { avisoDoRodizio = { conta: null }; contasMsg = null; ctx.paintGuide(); } else void adicionarContaClaude(); });
   box.append(add);
+  if (oferta !== null) {
+    const o = el("div", "guide-note contas-oferta"); o.append(el("strong", "", oferta.titulo), el("div", "hint", oferta.texto));
+    const ver = el("button", "btn btn-primary btn-small", oferta.botao); ver.type = "button"; ver.addEventListener("click", () => { ctx.abrirModulos(); });
+    const acoes = el("div", "actions"); acoes.append(ver); o.append(acoes); box.append(o);
+  }
+  if (avisoDoPlano !== null) box.append(el("p", "hint", avisoDoPlano));
   if (!add.hidden && botaoAdd.dica !== null) box.append(el("p", "hint", botaoAdd.dica));
   if (contasMsg !== null && contasMsg.noTopo !== true) box.append(recado(contasMsg));
   if (ocultas.length > 0) box.append(areaDasOcultas(ocultas));
@@ -665,7 +675,7 @@ export function renderFallbackOrder(container: HTMLElement): void {
 /** Alguma conversa desta máquina já teve resposta do agente (o index só tem conversas do windowHost): tutorial 1, passo 3. */
 export const firstReplyOnHost = (): boolean => [...ctx.index.values()].some((c) => c.messages.some((m) => m.role === "assistant"));
 export function ligarContasAgente(): void {
-  registrarFonte("claude", () => ({ known: clAuth !== null, dados: { claude: { loggedIn: claudeResponde(clAuth), email: clAuth?.email ?? null, global: clAuth?.global === true, soContas: soPelasContas(clAuth) > 0, firstReply: firstReplyOnHost(), contasExtras: (contasClaudeView()?.contas ?? []).filter((c) => !c.padrao && c.global !== true && c.logada).length + (regrasDoRodizio(contasClaudeView())?.suas ?? 0), trocas: (contasClaudeView()?.eventos ?? []).length } } }));
+  registrarFonte("claude", () => ({ known: clAuth !== null, dados: { claude: { loggedIn: claudeResponde(clAuth), email: clAuth?.email ?? null, global: clAuth?.global === true, soContas: soPelasContas(clAuth) > 0, firstReply: firstReplyOnHost(), contasExtras: (contasClaudeView()?.contas ?? []).filter((c) => !c.padrao && c.global !== true && c.logada).length + (regrasDoRodizio(contasClaudeView())?.suas ?? 0), trocas: (contasClaudeView()?.eventos ?? []).length, umaConta: soComAsMaisContas(estadoDasMaisContas()) } } }));
   registrarFonte("fallback", () => ({ known: ctx.account !== null, dados: { fallback: { primary: ctx.settings?.backendModelForHost ?? null, chain: ctx.account?.providers ?? null } } }));
   registrarPassos({
     "claude-login": renderClaudeLoginPasso,
@@ -721,6 +731,8 @@ export function ligarContasAgente(): void {
   });
   // O papel da conta chega depois da janela (e muda quando a pessoa entra ou sai): a linha e o guia repintam com ele.
   aoMudarConta(() => { paintClaudeLine(); ctx.paintGuide(); });
+  // O direito a mais contas começou ou acabou: a leitura da lista é quem pausa ou solta as contas do plano.
+  aoMudarMaisContas((direitoMudou) => { if (direitoMudou) void refreshContasClaude(); else if (ctx.tutorialsReady) ctx.paintGuide(); });
   clLineBtn.addEventListener("click", (ev) => {
     ev.stopPropagation(); // o botão sair/entrar não abre o guia
     if (clAuth !== null && clAuth.loggedIn) {

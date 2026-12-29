@@ -213,7 +213,9 @@ test("promoção: o prazo e o preço escritos no site são os do PROMO_DIAS e do
   assert.equal([...toml.matchAll(/^PROMO_CUPOM = "([^"]*)"$/gm)].length, 2, "PROMO_CUPOM em produção e no staging");
   const preco = centavos[0] % 100 === 0 ? String(centavos[0] / 100) : (centavos[0] / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
   const pub = new URL("../public/", import.meta.url);
-  const arquivos = readdirSync(pub, { recursive: true }).filter((f) => /\.(html|txt|js)$/.test(String(f))).map((f) => String(f));
+  const arquivos = readdirSync(pub, { recursive: true }).filter((f) => /\.(html|txt|js)$/.test(String(f))).map((f) => String(f))
+    // A promoção mensal (28 a 3) é outra, com o preço dela: conferida em oferta-mensal.test.mjs.
+    .filter((f) => f !== "site/oferta.html");
   // O prazo da promoção ("N dias para assinar") é outra frase que não a do teste grátis; o preço vem sempre depois de "primeiro mês".
   const prazo = /(\d+) dias para assinar/g, valor = /primeiro mês(?: do Pro)?(?: sai)? por R\$ (\d+(?:,\d{2})?)/gi;
   const achados = {};
@@ -243,7 +245,8 @@ test("promoção: a página é noindex, para quem já testou, e nada no site a d
   for (const f of readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.(html|txt|js)$/.test(f) && f !== "promocao.html")) {
     const t = readFileSync(new URL(f, dir), "utf8");
     assert.doesNotMatch(t, /\/promocao/, `${f} não pode linkar a página da promoção`);
-    if (f !== "termos.html") assert.doesNotMatch(t, /primeiro mês(?: do Pro)?(?: sai)? por R\$|dias para assinar|data-promo/i, `${f} não pode citar a promoção`);
+    // A promoção mensal é pública: a página dela e a faixa da home (site.js) falam do primeiro mês, com o preço vindo do servidor.
+    if (!["termos.html", "oferta.html", "site.js"].includes(f)) assert.doesNotMatch(t, /primeiro mês(?: do Pro)?(?: sai)? por R\$|dias para assinar|data-promo/i, `${f} não pode citar a promoção`);
   }
   const worker = readFileSync(new URL("../src/novidades-core.ts", import.meta.url), "utf8");
   assert.doesNotMatch(worker, /promocao/, "fora do sitemap");

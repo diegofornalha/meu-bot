@@ -139,6 +139,36 @@ presentes no `sitemap.xml` e no `llms.txt`. Item novo: produto na AbacatePay (Mo
 catálogo dos dois ambientes e ficha; o teste `marketplace-core.test.mjs` recusa item de catálogo sem ficha. O passo a
 passo de um app dedicado, do preço à produção, é o checklist de [`docs/MARKETPLACE.md`](../docs/MARKETPLACE.md).
 
+**Cortesia paga.** A página de vendas do Claude Code Compartilhado (fora deste repositório) vende "3 dias por R$ 3,00".
+O botão dela abre `/cortesia` no site (`public/site/cortesia.html`, montada por `src/cortesia-paga-pagina.ts` com o
+preço e os dias de `ABACATEPAY_CORTESIA_PAGA`: `{produto, addon, dias, centavos}` e os opcionais `descontoPix` e
+`obrigado`; aceita `?email=` para vir preenchida). A pessoa digita o e-mail da conta Google, e `POST /cortesia/checkout`
+(`src/rotas/cortesia-paga.ts`, mesma origem, limite por IP) cria na AbacatePay um checkout só para ela, com o nosso
+`externalId`, guardado com o e-mail em `cortesia_paga_pedidos`. Quando o `checkout.completed` volta, o webhook acha o
+e-mail pelo `externalId` (`compraDeCortesia`, `src/cortesia-paga-core.ts`) e grava a cortesia do add-on na conta dele
+(`src/cortesia-paga-db.ts`, tabela `cortesias_pagas`). Os dias contam da liberação. Quem pagou antes de ter conta
+ganha no primeiro login com aquele e-mail (`POST /sessao`), até 30 dias depois; a auditoria `cortesia-paga.pendente`
+guarda o e-mail, e é por ela que o admin acha quem digitou um e-mail diferente do da conta (aí a cortesia é dada à
+mão, em "Dar cortesia"). Uma por pessoa: quem já usou, quem já pagou e ainda não entrou e quem já assina o add-on são
+avisados na página, antes de pagar, com a mesma frase nos três casos (a rota não tem login; o motivo fica no log). Valor abaixo do combinado não libera, vira revisão: pedido `pagamento.revisar` na
+conta do e-mail, quando ela existe, e auditoria sempre. **O link de pagamento fixo da AbacatePay não libera
+sozinho**: o aviso de cada venda dele chega com `status: "ACTIVE"`, `paidAmount: null` e `customer` vazio (só o nome e
+o CPF de quem pagou o Pix), então não há como saber de quem é. A venda por ele vira revisão ("venda pelo link fixo,
+que não diz quem pagou") e o admin libera à mão, achando o comprador no painel da AbacatePay. **Avisos do fim**
+(`src/cortesia-paga-aviso-core.ts`): quem comprou recebe dois recados no app, criados em `GET /conta/recados` (o site
+não tem tarefa agendada: o aviso nasce quando o app da pessoa busca os recados): nas últimas 24 h, "Sua cortesia…
+acaba em DD/MM, às HH:MM (horário de Brasília)"; depois do fim, por até 7 dias, "Sua cortesia… acabou". Os dois têm o
+botão "Assinar por R$ 249/mês" (o preço do catálogo), que abre a página do item no Marketplace do console. Um aviso
+substitui o anterior, o mesmo fim não avisa duas vezes (`cortesias_pagas.avisada_vespera` / `avisada_fim`), quem
+assina deixa de ver o aviso, e quem desligou os recados de oferta não recebe.
+
+**A segunda oferta: a primeira semana do meu-bot-video.** O mesmo caminho vende 7 dias do Vídeos por R$ 97,00 (R$ 96,03
+no Pix): `ABACATEPAY_CORTESIA_PAGA_VIDEO`, no mesmo formato, e a página `/cortesia/videos`, do mesmo modelo. As ofertas
+e as páginas delas estão em `OFERTAS_DE_CORTESIA` (`src/cortesia-paga-core.ts`). A página manda `oferta: "videos"` no
+`POST /cortesia/checkout` (sem o campo, vale a do Compartilhado) e o webhook reconhece a oferta pelo produto do
+checkout; pedido de um add-on com o checkout de outro vai para a revisão. O "uma por pessoa" e os avisos do fim são por
+add-on. Com a variável vazia, `/cortesia/videos` é a 404 do site e `/lp-meu-bot-video` vende só a assinatura.
+
 **Código por visita (lead do WhatsApp).** Na home, todo botão de WhatsApp para o nosso número leva no fim da mensagem
 pronta um código de seis símbolos ("cód: ABC234"), um por aba. No clique, o site grava o código por `POST /lead-ref`
 (host do site, sem login, limite por IP; `src/rotas/leads.ts`, regras em `src/lead-core.ts`, tabela `lead_ref`,
@@ -247,6 +277,34 @@ No dashboard da AbacatePay: produto de assinatura mensal (o `prod_...` vai em `A
 um webhook v2 para `https://conta[-staging].agentesgrok.com/pagamentos/abacatepay` com os eventos
 `subscription.completed`, `subscription.renewed`, `subscription.cancelled`, `subscription.payment_failed`,
 `checkout.refunded`, `checkout.disputed` e `checkout.lost`.
+
+## Acesso pela web (a sala que liga o celular ao computador)
+
+O plano está em `docs/planos/acesso-pela-web.md`. O servidor só repassa: o conteúdo chega cifrado entre o navegador e o
+app (`src/shared/acesso-web-cripto.ts`), e a sala não o lê, não o guarda e não o põe no log.
+
+- `POST /conta/remoto/passe` (Bearer) `{device, app, papel}`: um passe de uso único, de 60 s. Só para computador da
+  própria conta, liberado, com o adicional `meu-bot-acesso-web` em dia ou de super admin. O Pro não inclui. O papel
+  `computador` só sai para a sessão daquele computador.
+- `GET /conta/remoto/computadores` (Bearer): os computadores que já ligaram o acesso e, de cada app, se está no ar ou
+  quando foi visto. Sem o adicional, `liberado: false`.
+- `POST /conta/remoto/registro` (Bearer do computador): ligar, desligar, aprovar e remover, para a auditoria.
+- `GET /remoto/ws`: o WebSocket. O passe vai no subprotocolo (`meu-bot-remoto.v1, passe.<jwt>`), nunca na URL. O papel
+  `navegador` só entra vindo do console (`CONSOLE_ORIGIN`).
+- A sala (`src/remoto/sala.ts`) é um Durable Object por conta e computador, com hibernação: conexão parada não é cobrada
+  por tempo. Limites em `remoto-core.ts`: 5 navegadores, 64 mil caracteres por pacote e um teto de pacotes por minuto.
+- A cada 10 min ela confere de novo a conta, o computador e a assinatura. Tirar o computador da conta (ou apagar a
+  conta) derruba tudo na hora.
+- Fechamentos: 4000 (outra conexão tomou o lugar), 4003 (sem acesso), 4008 (pacotes demais), 4009 (fora do formato).
+  Antes de fechar vai um `{"t":"fim","codigo":…}`, porque o evento de fechamento pode demorar a chegar.
+
+A página do celular é `public/remoto/`, servida em `/remoto` no endereço do console, com o login dele e uma CSP mais
+dura (sem Analytics e sem imagem de fora). `cripto.js` e `vendor/` são gerados: depois de mudar
+`src/shared/acesso-web-cripto.ts` ou atualizar o marked e o DOMPurify, rode `node scripts/remoto-pagina.mjs` na raiz.
+
+A classe entra pela marca `v1` em `[[migrations]]` do `wrangler.toml`. O `wrangler rollback` não volta para uma versão
+anterior a uma marca dessas: se a conferência do site falhar justo na primeira publicação com a sala, a correção é
+publicar de novo, e não desfazer.
 
 ## Contas de teste no staging
 

@@ -69,12 +69,17 @@ const ehUmDosArquivos = (arquivos: readonly string[], caminho: string): boolean 
 /** O caminho pedido é o da página da promoção e ela está desligada? Vale para /promocao e para todas as formas do caminho do arquivo. */
 export const paginaDaPromoDesligada = (caminho: string, promoLigada: boolean): boolean => !promoLigada && ehUmDosArquivos(SO_COM_PROMO, caminho);
 
+/** A página da cortesia paga (/cortesia): só existe com a oferta ligada no ambiente (`cortesiaPagaLigada`). */
+export const SO_COM_CORTESIA_PAGA: readonly string[] = ["/site/cortesia.html"];
+/** O caminho pedido é o da página da cortesia paga e a oferta está desligada? Vale para todas as formas do caminho do arquivo. */
+export const paginaDaCortesiaDesligada = (caminho: string, ofertaLigada: boolean): boolean => !ofertaLigada && ehUmDosArquivos(SO_COM_CORTESIA_PAGA, caminho);
+
 /**
  * Arquivos de public/site/ que ficam no repositório mas nenhum ambiente serve (rascunhos); respondem a 404 do site.
  * Não há página só do staging: o staging mostra o que o cliente vai ver na produção, então um rascunho ou sai nos
  * dois ou em nenhum.
  */
-/** app.html é só o modelo das páginas de download por app (apps-pagina.ts): sozinho, não é página. */
-export const PAGINAS_FORA_DO_AR: readonly string[] = ["/site/suporte.html", "/site/app.html"];
+/** app.html é só o modelo das páginas de download por app (apps-pagina.ts): sozinho, não é página. lp-meu-bot-video.html também é modelo (video-pagina.ts). */
+export const PAGINAS_FORA_DO_AR: readonly string[] = ["/site/suporte.html", "/site/app.html", "/site/lp-meu-bot-video.html"];
 /** O caminho pedido é de uma página fora do ar? Vale para todas as formas do caminho do arquivo (`ehUmDosArquivos`). */
 export const paginaForaDoAr = (caminho: string): boolean => ehUmDosArquivos(PAGINAS_FORA_DO_AR, caminho);

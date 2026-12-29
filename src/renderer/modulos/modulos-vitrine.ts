@@ -8,7 +8,7 @@
 import { el } from "../lib/dom.js";
 import { icone, type NomeIcone } from "../lib/icones.js";
 import { cabecalho } from "../lib/pagina.js";
-import { FAIXA, GUIA_DE_CRIAR, PASSOS_DA_FAIXA, ROTULO_DO_GUIA, VISTOS_DE_IMPORTAR, pedacosDaOrigem, type AcaoDoPasso } from "./modulos-vitrine-core.js";
+import { FAIXA, GUIA_DE_CRIAR, PASSOS_DA_FAIXA, ROTULO_DO_GUIA, ROTULO_WHATSAPP, VISTOS_DE_IMPORTAR, pedacosDaOrigem, type AcaoDoPasso } from "./modulos-vitrine-core.js";
 
 /**
  * Botão com ícone e rótulo, na altura dos botões da vitrine. O rótulo fica em `.rot` (o `rotular` do lib/dom.ts troca o
@@ -79,11 +79,12 @@ export function faixaParaQuemCria(a: FaixaAcoes): HTMLElement {
     const li = el("li");
     const acao = p.acao;
     const item = acao === null ? el("div", "modulos-faixa-passo sem-acao") : el("button", "modulos-faixa-passo");
-    if (item instanceof HTMLButtonElement && acao !== null) { item.type = "button"; item.addEventListener("click", () => a.aoPasso(acao)); }
+    if (item instanceof HTMLButtonElement && acao !== null) { item.type = "button"; if (acao === "whatsapp") item.title = "Abre a conversa no WhatsApp"; item.addEventListener("click", () => a.aoPasso(acao)); }
     // O selo vai dentro do rótulo: em coluna estreita ele desce com o texto, em vez de espremer as palavras.
     const rotulo = el("span", "modulos-faixa-rotulo", p.rotulo);
     if (p.selo !== null) rotulo.append(el("span", "pill modulos-em-breve", p.selo));
     item.append(el("span", "modulos-faixa-n", String(i + 1)), rotulo);
+    if (acao === "whatsapp") item.append(icone("arrow-up-right", 14));
     li.append(item); passos.append(li);
   }
   faixa.append(corpo, ilustracao(), passos, fechar);
@@ -117,7 +118,7 @@ export function estadoVazio(texto: string): HTMLElement {
 }
 
 /** O guia "Como criar um módulo": os passos por extenso, com voltar e o atalho para o campo de importar. */
-export function guiaDeCriar(a: { aoVoltar(): void; aoImportar(): void }): HTMLElement {
+export function guiaDeCriar(a: { aoVoltar(): void; aoImportar(): void; aoWhatsapp(): void }): HTMLElement {
   const g = el("div", "modulo-ficha modulos-guia");
   const voltar = el("button", "btn btn-ghost btn-small modulo-voltar", "← Módulos"); voltar.type = "button";
   voltar.addEventListener("click", () => a.aoVoltar());
@@ -137,6 +138,11 @@ export function guiaDeCriar(a: { aoVoltar(): void; aoImportar(): void }): HTMLEl
     }
     if (p.codigo !== null) corpo.append(el("pre", "log modulos-guia-codigo", p.codigo));
     if (p.nota !== null) corpo.append(el("p", "hint", p.nota));
+    // O último passo (publicar e vender) termina na conversa do WhatsApp, como o passo 3 da faixa.
+    if (i === GUIA_DE_CRIAR.passos.length - 1) {
+      const zap = botaoComIcone("arrow-up-right", ROTULO_WHATSAPP, "btn-ghost", true); zap.addEventListener("click", () => a.aoWhatsapp());
+      const linha = el("div", "admin-actions"); linha.append(zap); corpo.append(linha);
+    }
     li.append(el("span", "modulos-faixa-n", String(i + 1)), corpo);
     ol.append(li);
   }

@@ -47,11 +47,15 @@ export interface EventoAssinatura {
   devMode: boolean;
   assinatura: { id: string; status: string; metodo: string | null; valor: number | null } | null;
   /** O nosso externalId (mb_...) e o bill_... do checkout. */
-  checkout: { id: string | null; ref: string | null; frequencia: string | null; /** Quanto entrou e a situação, no checkout avulso (não há bloco `payment`). */ pago: number | null; status: string } | null;
+  checkout: { id: string | null; ref: string | null; frequencia: string | null; /** Quanto entrou e a situação, no checkout avulso (não há bloco `payment`). */ pago: number | null; status: string; /** O valor da cobrança (`amount`): no link de pagamento é o que há, porque `paidAmount` vem null. */ valor: number | null } | null;
   /** A cobrança deste evento: card_.../char_..., quanto entrou e se está paga. */
   pagamento: { id: string; pago: number | null; status: string; quando: string | null } | null;
   /** O cliente da AbacatePay que pagou (cust_...), para pré-preencher as próximas compras; null se não veio. */
   cliente: string | null;
+  /** Os produtos do checkout (`checkout.items[].id`, prod_...); vazio quando o evento não os traz. */
+  itens: string[];
+  /** O e-mail de quem pagou (`customer.email`), minúsculo; só a cortesia paga (cortesia-paga-core.ts) o usa. */
+  email: string | null;
 }
 
 const obj = (x: unknown): Record<string, unknown> | null => (x !== null && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
@@ -69,9 +73,16 @@ export function lerEvento(bruto: unknown): EventoAssinatura | { erro: string } {
   if (data === null) return { erro: "sem data" };
   const s = obj(data.subscription), c = obj(data.checkout), p = obj(data.payment);
   const assinatura = s !== null && txt(s.id, 100) !== null ? { id: s.id as string, status: txt(s.status, 30) ?? "", metodo: txt(s.method, 20), valor: num(s.amount) } : null;
-  const checkout = c !== null ? { id: txt(c.id, 100), ref: txt(c.externalId, 100), frequencia: txt(c.frequency, 30), pago: num(c.paidAmount), status: txt(c.status, 30) ?? "" } : null;
+  const checkout = c !== null ? { id: txt(c.id, 100), ref: txt(c.externalId, 100), frequencia: txt(c.frequency, 30), pago: num(c.paidAmount), status: txt(c.status, 30) ?? "", valor: num(c.amount) } : null;
   const pagamento = p !== null && txt(p.id, 100) !== null ? { id: p.id as string, pago: num(p.paidAmount), status: txt(p.status, 30) ?? "", quando: txt(p.updatedAt, 40) } : null;
-  return { id, evento, devMode: e.devMode === true, assinatura, checkout, pagamento, cliente: clienteValido(obj(data.customer)?.id) ?? clienteValido(c?.customerId) };
+  const itens = (Array.isArray(c?.items) ? c.items : []).slice(0, 20).map((i) => obj(i)?.id).filter((i): i is string => typeof i === "string" && /^prod_[A-Za-z0-9]{1,60}$/.test(i));
+  return { id, evento, devMode: e.devMode === true, assinatura, checkout, pagamento, cliente: clienteValido(obj(data.customer)?.id) ?? clienteValido(c?.customerId), itens, email: emailDoCheckout(obj(data.customer)?.email) };
+}
+/** O e-mail do checkout como a conta o guarda: minúsculo, sem espaços nas pontas; o que não parece e-mail vira null. */
+export function emailDoCheckout(x: unknown): string | null {
+  if (typeof x !== "string") return null;
+  const e = x.trim().toLowerCase();
+  return e.length <= 254 && /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(e) ? e : null;
 }
 
 /** Id de cliente da AbacatePay (`cust_...`); outro formato vira null. */
@@ -243,7 +254,8 @@ export type TipoExtra = (typeof TIPOS_EXTRA)[number];
  * `meu-bot-*` dos add-ons, para nunca cair em `licenca.produtos`.
  */
 // `deCentavos` (opcional): o preço de tabela, quando a unidade é vendida por menos ("De R$ 97 por R$ 47"); só vale maior que `centavos`.
-export interface OfertaExtra { tipo: TipoExtra; nome: string; produto: string; centavos: number; rotulo: string; deCentavos?: number }
+// `renovaCentavos` (opcional): o preço antigo, menor, que as RENOVAÇÕES de quem assinou antes do reajuste continuam pagando.
+export interface OfertaExtra { tipo: TipoExtra; nome: string; produto: string; centavos: number; rotulo: string; deCentavos?: number; renovaCentavos?: number }
 export const nomeDoExtra = (tipo: TipoExtra): string => `extra-${tipo}`;
 /** O tipo de um produto de extra ("extra-maquina" → "maquina"); null para o Pro, add-on ou nome desconhecido. */
 export function tipoDoExtra(produto: string | null | undefined): TipoExtra | null {
@@ -264,8 +276,8 @@ export function lerExtras(bruto: string | undefined): OfertaExtra[] {
     if (a === null) continue;
     const produto = txt(a.produto, 80), centavos = num(a.centavos), rotulo = txt(a.rotulo, 40);
     if (produto === null || !/^prod_[A-Za-z0-9]{6,70}$/.test(produto) || centavos === null || centavos <= 0 || rotulo === null) continue;
-    const de = num(a.deCentavos);
-    out.push({ tipo, nome: nomeDoExtra(tipo), produto, centavos, rotulo, ...(de !== null && Number.isInteger(de) && de > centavos ? { deCentavos: de } : {}) });
+    const de = num(a.deCentavos), renova = num(a.renovaCentavos);
+    out.push({ tipo, nome: nomeDoExtra(tipo), produto, centavos, rotulo, ...(de !== null && Number.isInteger(de) && de > centavos ? { deCentavos: de } : {}), ...(renova !== null && renova > 0 && renova < centavos ? { renovaCentavos: renova } : {}) });
   }
   return out;
 }
@@ -396,14 +408,20 @@ export function pedidoDoCheckout(promo: { cupom: string } | null, metodos: reado
  * (`subscription.completed`) de um checkout do Pro criado com a promoção, numa conta que nunca tinha pago o Pro, exige
  * o preço da promoção. Renovação, add-on, checkout sem a marca da promoção e conta que já pagou antes (dois checkouts
  * da promoção abertos na mesma janela) continuam no preço cheio: pagos com menos, vão para a revisão do admin.
+ *
+ * O cupom gravado no checkout (`cupomCentavos`) vale em qualquer item, na primeira cobrança de quem nunca o assinou
+ * (`jaPagou`, do MESMO item do checkout): é o "Tenho um cupom" do Pro e a promoção mensal (oferta-core.ts). A renovação
+ * de uma unidade que subiu de preço aceita o antigo (`renovaCentavos`): a AbacatePay segue cobrando o que a pessoa assinou.
  */
-export function precoDaCobranca(p: { evento: string; checkout: { produto: string | null; promo: boolean; /** Quanto a primeira cobrança sai com o cupom digitado no console; null ou ausente = checkout sem cupom digitado. */ cupomCentavos?: number | null } | null; precoPro: number; addons: readonly OfertaAddon[]; extras?: readonly OfertaExtra[]; promoCentavos: number | null; jaPagouPro: boolean }): number {
+export function precoDaCobranca(p: { evento: string; checkout: { produto: string | null; promo: boolean; /** Quanto a primeira cobrança sai com o cupom digitado no console; null ou ausente = checkout sem cupom digitado. */ cupomCentavos?: number | null } | null; precoPro: number; addons: readonly OfertaAddon[]; extras?: readonly OfertaExtra[]; promoCentavos: number | null; jaPagou: boolean }): number {
   const cheio = precoExigido(p.checkout?.produto, p.precoPro, p.addons, p.extras ?? []);
-  const naPromo = p.checkout !== null && p.checkout.promo && (p.checkout.produto === null || p.checkout.produto === "") && p.evento === "subscription.completed" && !p.jaPagouPro && p.promoCentavos !== null && p.promoCentavos > 0;
+  if (p.evento === "subscription.renewed") return Math.min(cheio, (p.extras ?? []).find((x) => x.nome === p.checkout?.produto)?.renovaCentavos ?? cheio);
+  const naPromo = p.checkout !== null && p.checkout.promo && (p.checkout.produto === null || p.checkout.produto === "") && p.evento === "subscription.completed" && !p.jaPagou && p.promoCentavos !== null && p.promoCentavos > 0;
   if (naPromo) return Math.min(p.promoCentavos as number, cheio);
-  // Cupom digitado no console: a mesma exceção, com o valor calculado quando o checkout foi criado.
+  // Cupom do checkout: a mesma exceção, com o valor calculado quando o checkout foi criado. Item fora do catálogo não
+  // libera nem com cupom.
   const cupom = p.checkout?.cupomCentavos;
-  const comCupom = p.checkout !== null && (p.checkout.produto === null || p.checkout.produto === "") && p.evento === "subscription.completed" && !p.jaPagouPro && typeof cupom === "number" && Number.isInteger(cupom) && cupom > 0;
+  const comCupom = p.checkout !== null && cheio !== Number.MAX_SAFE_INTEGER && p.evento === "subscription.completed" && !p.jaPagou && typeof cupom === "number" && Number.isInteger(cupom) && cupom > 0;
   return comCupom ? Math.min(cupom, cheio) : cheio;
 }
 
@@ -513,7 +531,7 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
  * cortesia. O console só o lista como "de cortesia" onde ele não está à venda (`addonsCortesia`, index.ts).
  * O Acervo (19 dez 2026) entra só assim por enquanto: ainda não tem preço nem produto na AbacatePay.
  */
-export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente", "meu-bot-fila": "Fila de mensagens", "meu-bot-computador": "Computador", "meu-bot-google": "Google e E-mail", "meu-bot-crm-avulso": "CRM", "meu-bot-acervo": "Acervo", "meu-bot-statusline": "Status line", "meu-bot-controle-externo": "Controle externo (MCP)" };
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente", "meu-bot-fila": "Fila de mensagens", "meu-bot-computador": "Computador", "meu-bot-google": "Google e E-mail", "meu-bot-crm-avulso": "CRM", "meu-bot-acervo": "Acervo", "meu-bot-statusline": "Status line", "meu-bot-controle-externo": "Controle externo (MCP)", "meu-bot-contas-claude": "Mais contas do Claude", "meu-bot-acesso-web": "Acesso pela web", "meu-bot-esforco": "Esforço do Claude" };
 /**
  * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
  * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina
@@ -529,9 +547,9 @@ export const baseDoAdicional = (produto: string | null): string | null => (produ
  * do app, a status line, cuja linha de uso a janela mostra com a coleta que toda máquina já faz, e o controle externo
  * (MCP), que é o servidor do próprio app no computador da pessoa. Como o adicional, não abrem o pedido "Liberar na
  * máquina". Os nomes têm de bater com `ADDON_ANEXOS` (src/shared/anexos.ts), `ADDON_FILA` (src/shared/fila.ts),
- * `ADDON_STATUSLINE` (src/shared/statusline.ts) e `ADDON_CONTROLE_EXTERNO` (src/shared/controle-externo.ts), no app.
+ * `ADDON_CONTAS_CLAUDE` (src/shared/contas-claude-adicional.ts), `ADDON_ACESSO_WEB` (src/shared/acesso-web.ts, e aqui a sala: remoto/acesso.ts), `ADDON_ESFORCO` (src/shared/esforco-claude.ts), `ADDON_STATUSLINE` (src/shared/statusline.ts) e `ADDON_CONTROLE_EXTERNO` (src/shared/controle-externo.ts), no app.
  */
-export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos", "meu-bot-fila", "meu-bot-statusline", "meu-bot-controle-externo"];
+export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos", "meu-bot-fila", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude", "meu-bot-acesso-web", "meu-bot-esforco"];
 /** O pagamento deste produto não pede ao admin para liberar nada na máquina: adicional de outro app, ou add-on da conta. */
 export const semLiberarNaMaquina = (produto: string | null): boolean => produto !== null && (baseDoAdicional(produto) !== null || ADDONS_DA_CONTA.includes(produto));
 /** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */

@@ -4,6 +4,8 @@
  *   meu-bot · colima · ~/.claude/projects/-home-box-chat-workspace/<uuid>.jsonl
  *   whatsapp · colima · +5516992294486 · agent:main:whatsapp:direct:+5516992294486 · sessão <uuid>
  *   meu-bot · colima · conversa <id do app> (ainda sem transcrição na máquina: mande uma mensagem e copie de novo)
+ * E a página de um módulo (o clique na aba dela copia): de qual módulo é, de onde ele veio e em que tela está.
+ *   módulo · colima · video-flovatar · Estúdio Flovatar · v0.29.1 · dono/repo@c2cfb78 · porta 8884 · /
  */
 import type { BotChat, ClaudeSessionRef, WhatsappChat, WhatsappGroup } from "../../shared/ipc";
 
@@ -44,4 +46,42 @@ export function grupoReferenceText(g: Pick<WhatsappGroup, "jid" | "nome" | "sess
   if (g.sessionKey === null) return `${head} · (sem sessão do agente ainda: ele não recebeu nada deste grupo; no Hermes, confira se o grupo não está sendo recusado em ~/.hermes/whatsapp/bridge.log)`;
   const linha = `${head} · ${g.sessionKey}${g.sessionId === null ? "" : ` · sessão ${g.sessionId}`}`;
   return g.transcript === null ? linha : `${linha}\nwhatsapp · ${machine} · ${g.transcript}`;
+}
+
+/** O que a referência usa de um módulo (um recorte de ModuloVista, shared/ipc/modulos.ts). */
+export interface ModuloParaReferencia {
+  id: string;
+  versao: string;
+  estado: { versao: string | null };
+  pagina: { rotulo: string; porta: number; caminho: string } | null;
+  repo: { url: string; commit: string } | null;
+  origem: { repositorio: string; commit: string } | null;
+}
+/** "dono/nome" de uma URL do GitHub; outra URL fica inteira, sem usuário nem senha. */
+const repoCurto = (url: string): string => url.replace(/^(https?:\/\/)[^/@]*@/, "$1").replace(/^https?:\/\/github\.com\//, "").replace(/\.git$/, "");
+const commitCurto = (c: string): string => c.slice(0, 7);
+/**
+ * Onde a página está: caminho e fragmento do endereço do <webview>. A query fica de fora (pode levar dado da pessoa),
+ * e o host também (é a porta do túnel neste computador, que muda a cada abertura). Sem endereço, o caminho de entrada.
+ */
+export function caminhoDaPagina(endereco: string | null, entrada: string): string {
+  if (endereco === null || endereco === "") return entrada;
+  try { const u = new URL(endereco); return `${u.pathname}${u.hash}`; } catch { return entrada; }
+}
+/**
+ * Página de um módulo: id (a pasta e o manifesto dele), nome da aba, versão instalada, repositório e commit de onde
+ * veio (o importado pelo link, o `repo` de um agregador ou o repositório do produto, `fonte`), porta do serviço na
+ * máquina e a tela aberta. Uma linha, para colar numa IA e ela achar o código certo.
+ */
+export function moduloReferenceText(m: ModuloParaReferencia, machine: string, fonte: { repositorio: string; commit: string | null } | null, endereco: string | null): string {
+  const de = m.origem !== null ? `${m.origem.repositorio}@${commitCurto(m.origem.commit)}`
+    : m.repo !== null ? `${repoCurto(m.repo.url)}@${commitCurto(m.repo.commit)}`
+    : fonte !== null && fonte.repositorio !== "" ? `${fonte.repositorio}${fonte.commit !== null ? `@${commitCurto(fonte.commit)}` : ""}`
+    : null;
+  const partes = [`módulo`, machine, m.id];
+  if (m.pagina !== null) partes.push(m.pagina.rotulo);
+  partes.push(`v${m.estado.versao ?? m.versao}`);
+  if (de !== null) partes.push(de);
+  if (m.pagina !== null) partes.push(`porta ${m.pagina.porta}`, caminhoDaPagina(endereco, m.pagina.caminho));
+  return partes.join(" · ");
 }

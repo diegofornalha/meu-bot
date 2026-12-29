@@ -5,6 +5,7 @@
  *   ~/.local/share/meu-bot/modulos/<id>/ligado      (existe = ligado; o desinstalador apaga a pasta)
  *   ~/.local/share/meu-bot/modulos/<id>/turno.json  { produto, perfis: ["whatsapp"…],
  *                                                     mcp: { <nome>: <config do Claude Code> },
+ *                                                     mcpPorPerfil: { <perfil>: { <nome>: <config> } },
  *                                                     regras: "regras.md",
  *                                                     bloqueadas: ["Bash", "Write"…],
  *                                                     acao: { padroes: [regex…], maxTurns, adendo } }
@@ -17,7 +18,9 @@
  * (backend 1.18.13) são ferramentas do Claude Code que o módulo tira do turno: nomes inteiros ("Bash", "Write",
  * "mcp__servidor__ferramenta"), sem padrão com parênteses; somam-se às do nível do WhatsApp e vão em
  * `--disallowedTools`. Serve ao módulo cujo trabalho acontece fora desta máquina (o Claude Code Compartilhado age no
- * computador da pessoa por um MCP e não pode gravar aqui). Sem módulos, nada muda.
+ * computador da pessoa por um MCP e não pode gravar aqui). `mcpPorPerfil` (backend 1.18.40) é para o módulo em que
+ * cada MCP vale num lugar (um só no chat, outro só no WhatsApp): do objeto só entra a parte do perfil do turno. Os do
+ * WhatsApp só entram no nível "age": não há como saber se a ferramenta de um MCP qualquer só lê. Sem módulos, nada muda.
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -64,8 +67,9 @@ function regex(s) { try { return typeof s === 'string' && s.length <= 300 ? new 
  * `bloqueadas` é a união, sem repetição, do que cada módulo que entrou no turno pede (até MAX_BLOQUEADAS nomes por
  * módulo; o que não é nome de ferramenta fica de fora, como o resto do arquivo). Como a lista existe para restringir,
  * o que ficou de fora não some calado: `bloqueadasRecusadas` traz uma linha por módulo ("<id>: …") para o log do turno.
+ * `nivel` é o do WhatsApp (nivel-ferramentas.js); sem ele, o `mcpPorPerfil` do WhatsApp não entra.
  */
-function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF } = {}) {
+function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF, nivel = null } = {}) {
   const out = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
   let ids = [];
   try { ids = fs.readdirSync(base).filter((d) => ID_RE.test(d)).sort(); } catch (_) { return out; }
@@ -79,9 +83,13 @@ function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF } = {}) {
     if (!perfis.includes(perfil) && !perfis.includes('*')) continue;
     out.ids.push(id);
     const env = lerEnv(path.join(conf, `${id}.env`));
-    if (t.mcp !== null && typeof t.mcp === 'object') {
-      for (const [nome, cfg] of Object.entries(t.mcp)) if (NOME_MCP_RE.test(nome) && cfg !== null && typeof cfg === 'object') out.mcp[nome] = expandir(cfg, env);
-    }
+    const juntar = (mcp) => {
+      if (mcp === null || typeof mcp !== 'object') return;
+      for (const [nome, cfg] of Object.entries(mcp)) if (NOME_MCP_RE.test(nome) && cfg !== null && typeof cfg === 'object') out.mcp[nome] = expandir(cfg, env);
+    };
+    juntar(t.mcp);
+    const doPerfil = t.mcpPorPerfil;
+    if (doPerfil !== null && typeof doPerfil === 'object' && Object.prototype.hasOwnProperty.call(doPerfil, perfil) && (perfil !== 'whatsapp' || nivel === 'age')) juntar(doPerfil[perfil]);
     if (typeof t.regras === 'string' && /^[\w.-]+\.md$/.test(t.regras)) {
       try { const r = fs.readFileSync(path.join(dir, t.regras), 'utf8').trim(); if (r !== '') out.regras.push(r.slice(0, MAX_REGRAS)); } catch (_) { /* sem regras */ }
     }

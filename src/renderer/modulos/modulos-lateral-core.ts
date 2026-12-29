@@ -20,6 +20,16 @@ export const chaveDaLateral = (host: string): string => `modulos:lateral:${host}
 export const chaveDosDecididos = (host: string): string => `modulos:lateral-decididos:${host}`;
 /** O id da linha da lateral de um módulo; casa com a página dele (`modulo-<id>`) para o realce de "você está aqui". */
 export const idDaLinha = (id: string): string => `modulo-${id}-line`;
+/** Quantas abas a mais a página de um módulo pode ter abertas de uma vez (ação `aba`); a página não abre abas sem fim. */
+export const ABAS_POR_MODULO = 6;
+/**
+ * O id da página de uma aba que a página do módulo abriu (ação `aba`): `modulo-<id>@<tela>`. O mesmo caminho dá o
+ * mesmo id (pedir de novo traz a aba para a frente em vez de abrir outra); o `@` separa a tela do id do módulo, que
+ * nunca tem `@` (lib/casca.ts usa isso para realçar a linha do módulo).
+ */
+export const idDaAba = (id: string, caminho: string): string => `modulo-${id}@${caminho.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "inicio"}`;
+/** O nome da aba: o que a página pediu, e de qual página de módulo ela saiu (a página não escolhe o nome inteiro). */
+export const tituloDaAba = (titulo: string, rotuloDaPagina: string): string => `${titulo} · ${rotuloDaPagina}`;
 
 const limpo = (x: unknown): ModuloNaLateral | null => {
   if (typeof x !== "object" || x === null) return null;
@@ -50,11 +60,20 @@ export function marcarNaLateral(lista: readonly ModuloNaLateral[], m: { id: stri
 }
 
 /**
- * Acerta os nomes pelo que a máquina disse agora (o manifesto pode ter mudado o rótulo). Módulo que sumiu da máquina
- * (removido, outro produto) continua na lista: a linha abre a página Módulos, e a pessoa desmarca se quiser.
+ * Acerta os nomes pelo que a máquina disse agora (o manifesto pode ter mudado o rótulo). Módulo que não veio na lista
+ * continua na lateral, porque a máquina pode só não ter respondido por aquele produto: a linha abre a página Módulos, e
+ * a pessoa a tira no ×. Quem é removido pelo app sai na hora (esquecerModulo).
  */
 export function renomearNaLateral(lista: readonly ModuloNaLateral[], vistos: readonly { id: string; rotulo: string }[]): ModuloNaLateral[] {
   return lista.map((m) => { const v = vistos.find((x) => x.id === m.id); return v === undefined ? m : (limpo({ id: m.id, rotulo: v.rotulo }) ?? m); });
+}
+
+/**
+ * O módulo foi removido da máquina: a linha sai e a escolha também, para o padrão valer de novo se ele for instalado
+ * outra vez (ligado, volta para a lateral).
+ */
+export function esquecerModulo(lista: readonly ModuloNaLateral[], decididos: readonly string[], id: string): { lista: ModuloNaLateral[]; decididos: string[] } {
+  return { lista: lista.filter((m) => m.id !== id), decididos: decididos.filter((d) => d !== id) };
 }
 
 /** O que a linha faz ao ser clicada: a página do módulo, quando ele tem uma e ela pode abrir; senão a ficha. */
@@ -62,6 +81,9 @@ export function destinoDaLinha(m: { pagina: unknown; ligado: boolean } | null, p
   if (m === null) return "lista";
   return m.pagina !== null && m.ligado && podeAbrir ? "pagina" : "ficha";
 }
+
+/** Os módulos de agente ligados nesta máquina, como o app os viu por último: o menu de modos os mostra sem esperar a lista. */
+export const chaveDosAgentes = (host: string): string => `modulos:agentes:${host}`;
 
 /** Os ids já decididos: lista de ids válidos, sem repetir. */
 export function lerDecididos(raw: string | null): string[] {

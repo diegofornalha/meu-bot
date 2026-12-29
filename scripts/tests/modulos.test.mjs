@@ -68,7 +68,7 @@ test("backend: bloqueadas do turno.json viram a união dos módulos do perfil; o
 
 test("backend: o server.js une as bloqueadas do nível às dos módulos antes de chamar o Claude", () => {
   const src = readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8");
-  const iModulos = src.indexOf("modulos.paraPerfil(name");
+  const iModulos = src.indexOf("modulos.paraPerfil(profile.modulosDe || name");
   const iUniao = src.indexOf("const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas)");
   const iChamada = src.indexOf("const call = () => runClaude(");
   assert.ok(iModulos > 0 && iUniao > iModulos && iChamada > iUniao, "a união vem depois de paraPerfil e antes de runClaude");
@@ -232,13 +232,13 @@ test("página Módulos (renderer): abre com produto de módulos, em máquina por
 
 test("módulo Jogo da cobrinha (renderer): a tela sem abas é a página Módulos por padrão; a cobrinha só com o módulo ligado ou onde não há Módulos", async () => {
   const { telaVazia, cartaoCobrinha, COBRINHA } = await import("../../dist/renderer/modulos/modulos-cobrinha.js");
-  assert.equal(telaVazia({ cobrinha: false, temModulos: true }), "modulos", "o padrão: fechar todas as abas traz Módulos");
-  assert.equal(telaVazia({ cobrinha: true, temModulos: true }), "cobrinha", "a pessoa ligou o módulo");
-  assert.equal(telaVazia({ cobrinha: false, temModulos: false }), "cobrinha", "app sem a página Módulos: não há onde escolher, fica como sempre foi");
-  assert.equal(telaVazia({ cobrinha: true, temModulos: false }), "cobrinha");
-  assert.equal(telaVazia({ cobrinha: null, temModulos: true }), "nada", "configurações ainda não lidas: nem uma nem outra");
-  assert.equal(telaVazia({ cobrinha: false, temModulos: null }), "nada", "janela abrindo: ainda não se sabe se há Módulos");
-  assert.equal(telaVazia({ cobrinha: true, temModulos: null }), "cobrinha", "ligado, é a cobrinha com ou sem Módulos");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: true, modulo: false }), "modulos", "o padrão: fechar todas as abas traz Módulos");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: true, modulo: false }), "cobrinha", "a pessoa ligou o módulo");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: false, modulo: false }), "cobrinha", "app sem a página Módulos: não há onde escolher, fica como sempre foi");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: false, modulo: false }), "cobrinha");
+  assert.equal(telaVazia({ cobrinha: null, temModulos: true, modulo: false }), "nada", "configurações ainda não lidas: nem uma nem outra");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: null, modulo: false }), "nada", "janela abrindo: ainda não se sabe se há Módulos");
+  assert.equal(telaVazia({ cobrinha: true, temModulos: null, modulo: false }), "cobrinha", "ligado, é a cobrinha com ou sem Módulos");
   const off = cartaoCobrinha(false), on = cartaoCobrinha(true);
   assert.deepEqual(off.selo, { texto: "Desligado", classe: "" }); assert.deepEqual(off.acao, { rotulo: "Ligar", ligar: true }); assert.match(off.linha, /esta página \(o padrão\)/);
   assert.deepEqual(on.selo, { texto: "Ligado", classe: "pill-on" }); assert.deepEqual(on.acao, { rotulo: "Desligar", ligar: false }); assert.match(on.linha, /a cobrinha/);
@@ -246,13 +246,45 @@ test("módulo Jogo da cobrinha (renderer): a tela sem abas é a página Módulos
   assert.ok(TUTORIAIS.some((t) => t.id === COBRINHA.tutorial), "o \"Como funciona\" do cartão abre um tutorial que existe");
 });
 
+test("tela sem abas com a página de um módulo (renderer): a escolha da ficha vem antes da cobrinha e cai se o módulo for desligado", async () => {
+  const { telaVazia, cartaoCobrinha, chaveDaTelaVazia, lerTelaVazia, telaVaziaVale } = await import("../../dist/renderer/modulos/modulos-cobrinha.js");
+  for (const cobrinha of [false, true, null]) assert.equal(telaVazia({ cobrinha, temModulos: true, modulo: true }), "modulo");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: null, modulo: true }), "nada", "janela abrindo: espera");
+  assert.equal(telaVazia({ cobrinha: false, temModulos: false, modulo: true }), "cobrinha", "app sem a página Módulos: não abre módulo");
+  const jogo = { id: "mario-realism", rotulo: "Jogo" };
+  assert.deepEqual(lerTelaVazia(JSON.stringify([jogo])), jogo);
+  for (const ruim of [null, "", "{", "[]", '[{"id":"../x"}]']) assert.equal(lerTelaVazia(ruim), null);
+  assert.notEqual(chaveDaTelaVazia("a"), chaveDaTelaVazia("b"), "a escolha é por máquina");
+  assert.equal(telaVaziaVale(jogo, [{ id: jogo.id, ligado: true }]), true);
+  assert.equal(telaVaziaVale(jogo, [{ id: jogo.id, ligado: false }]), false, "desligado: a tela volta ao que era");
+  assert.equal(telaVaziaVale(jogo, []), true, "não veio na lista: a máquina pode só não ter respondido");
+  const c = cartaoCobrinha(true, "Jogo");
+  assert.match(c.linha, /Jogo/); assert.deepEqual(c.acao, { rotulo: "Ligar", ligar: true }, "ligar a cobrinha a põe no lugar do módulo");
+});
+
+test("abrir ao fechar todas as abas: marcado por padrão no módulo ligado pela primeira vez", async () => {
+  const { telaVaziaPadrao, telaVaziaEhPadrao, guardarTelaVazia, lerTelaVazia } = await import("../../dist/renderer/modulos/modulos-cobrinha.js");
+  const mod = (id, x = {}) => ({ id, rotulo: id.toUpperCase(), ligado: true, temPagina: true, ...x });
+  const e = { vistos: [], daPessoa: false, cobrinha: false, modulos: [mod("a")] };
+  assert.deepEqual(telaVaziaPadrao(e), { vistos: ["a"], marcar: { id: "a", rotulo: "A" } });
+  assert.deepEqual(telaVaziaPadrao({ ...e, vistos: ["a"] }), { vistos: ["a"], marcar: null }, "quem desmarcou não o vê voltar");
+  assert.deepEqual(telaVaziaPadrao({ ...e, vistos: null }), { vistos: ["a"], marcar: null }, "o que já estava ligado antes do padrão fica como está");
+  assert.deepEqual(telaVaziaPadrao({ ...e, vistos: ["a"], modulos: [mod("a"), mod("b")] }).marcar, { id: "b", rotulo: "B" }, "o mais novo troca o que era só o padrão");
+  assert.deepEqual(telaVaziaPadrao({ ...e, daPessoa: true }), { vistos: ["a"], marcar: null }, "a escolha da pessoa fica");
+  assert.equal(telaVaziaPadrao({ ...e, cobrinha: true }).marcar, null, "a cobrinha ligada fica");
+  for (const x of [{ ligado: false }, { temPagina: false }]) assert.deepEqual(telaVaziaPadrao({ ...e, modulos: [mod("a", x)] }), { vistos: [], marcar: null });
+  const m = { id: "a", rotulo: "A" };
+  assert.deepEqual(lerTelaVazia(guardarTelaVazia(m, true)), m);
+  assert.equal(telaVaziaEhPadrao(guardarTelaVazia(m, true)), true);
+  for (const raw of [guardarTelaVazia(m, false), JSON.stringify([m]), null, "{"]) assert.equal(telaVaziaEhPadrao(raw), false);
+});
+
 test("cartão do CRM em Já incluído (renderer): situação, plano, Este Mac e números", async () => {
-  const { cartaoCrm, CRM_SO_SSH } = await import("../../dist/renderer/modulos/modulos-crm.js");
+  const { cartaoCrm } = await import("../../dist/renderer/modulos/modulos-crm.js");
   const info = { available: true, installed: true, configured: false, streakKey: false, motor: null, pipelineKey: null, pipelineName: null, silencioMin: 10, criarSemPerguntar: false, savedAt: null };
   const base = { remoto: true, acesso: "ok", produto: "meu-bot", info, local: null, erroConsulta: null, instalando: false, log: [], erroInstalacao: null };
-  // Este Mac: só o aviso, sem selo e sem botão, mesmo que sobre estado de outra consulta.
-  assert.deepEqual(cartaoCrm({ ...base, remoto: false }), { selo: null, linhas: [], aviso: { texto: CRM_SO_SSH, ruim: false }, acoes: [], log: [] });
-  assert.equal(CRM_SO_SSH, "O CRM funciona nas máquinas por SSH.");
+  // Este Mac: o CRM não funciona aqui, então não há cartão, mesmo que sobre estado de outra consulta.
+  assert.equal(cartaoCrm({ ...base, remoto: false }), null);
   // Não instalado: oferece instalar, e só isso.
   const fora = cartaoCrm({ ...base, info: { ...info, installed: false } });
   assert.equal(fora.selo.texto, "Não instalado");
@@ -361,4 +393,59 @@ test("semCrSh: tira o CR dos scripts copiados do Windows, sem mexer em binário"
   assert.equal(spawnSync("sh", [join(dir, "instalar.sh")], { encoding: "utf8" }).stdout, "ok\n");
   assert.ok(core.semCrSh("~/.meu-bot-install/modulo-claude-code").startsWith("find ~/.meu-bot-install/modulo-claude-code "));
   assert.throws(() => core.semCrSh("~/x; rm -rf /"), /inválida/);
+});
+
+test("módulo do Pro (MCP): vale com o Pro em vigor, nunca pelo catálogo de add-ons", () => {
+  const lic = require("../../backend-colima/licenca.js");
+  const l = (x) => ({ plan: "pro", status: "active", produtos: [], ...x });
+  assert.deepEqual(lic.MODULOS_DO_PRO, ["meu-bot-mcp", "meu-bot-agenda", "meu-bot-conexoes"]);
+  assert.ok(!ADDONS.some((a) => lic.MODULOS_DO_PRO.includes(a.nome)), "não se compra avulso");
+  assert.equal(lic.moduloOk(l({}), "meu-bot-mcp"), true);
+  assert.equal(lic.moduloOk(l({ status: "trialing" }), "meu-bot-mcp"), true);
+  for (const x of [{ plan: "free", status: "free" }, { status: "expired" }, { expiresAt: "2020-01-01T00:00:00Z" }]) assert.equal(lic.moduloOk(l(x), "meu-bot-mcp"), false, JSON.stringify(x));
+  assert.equal(lic.moduloOk(l({}), "meu-bot-finance"), false, "o Pro não passa a liberar os outros módulos");
+});
+
+test("módulo Conexões: é do Pro, e o que ele grava chega só ao chat do agente, com o token do login no lugar da variável", () => {
+  const lic = require("../../backend-colima/licenca.js");
+  const l = (x) => ({ plan: "pro", status: "active", produtos: [], ...x });
+  assert.equal(lic.moduloOk(l({}), "meu-bot-conexoes"), true);
+  assert.equal(lic.moduloOk(l({ status: "trialing" }), "meu-bot-conexoes"), true);
+  assert.equal(lic.moduloOk(l({ plan: "free", status: "free" }), "meu-bot-conexoes"), false, "não é módulo livre");
+  assert.ok(!lic.MODULOS_LIVRES.includes("meu-bot-conexoes") && !ADDONS.some((a) => a.nome === "meu-bot-conexoes"));
+  // O formato do `turno()` do módulo (conexoes/servidores.mjs): só `mcp`, só o perfil `agente`, o token numa variável do .env.
+  const base = mkdtempSync(join(tmpdir(), "conexoes-"));
+  mkdirSync(join(base, "conexoes")); writeFileSync(join(base, "conexoes", "ligado"), "");
+  writeFileSync(join(base, "conexoes.env"), "C_0A1B=token-do-login\nC_2C3D=chave\n");
+  writeFileSync(join(base, "conexoes", "turno.json"), JSON.stringify({ produto: "meu-bot-conexoes", perfis: ["agente"], mcp: {
+    notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer ${C_0A1B}" } },
+    context7: { type: "http", url: "https://mcp.context7.com/mcp" },
+    exa: { type: "http", url: "https://mcp.exa.ai/mcp?${C_2C3D}" } } }));
+  const de = (perfil, produtoOk) => mb.paraPerfil(perfil, produtoOk, { base, conf: base, nivel: "age" }).mcp;
+  const pro = (nome) => lic.moduloOk(l({}), nome), gratis = (nome) => lic.moduloOk(l({ plan: "free", status: "free" }), nome);
+  assert.deepEqual(de("agente", pro), {
+    notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer token-do-login" } },
+    context7: { type: "http", url: "https://mcp.context7.com/mcp" },
+    exa: { type: "http", url: "https://mcp.exa.ai/mcp?chave" } });
+  assert.deepEqual(de("whatsapp", pro), {}, "nada no WhatsApp: quem escreve ali não é a pessoa");
+  assert.deepEqual(de("agente", gratis), {}, "sem o Pro, nada chega ao agente");
+});
+
+test("mcpPorPerfil: cada MCP só no lugar dele; no WhatsApp, só no nível \"age\"", () => {
+  const base = mkdtempSync(join(tmpdir(), "mcp-perfil-"));
+  mkdirSync(join(base, "mcp")); writeFileSync(join(base, "mcp", "ligado"), "");
+  writeFileSync(join(base, "mcp.env"), "M_1=segredo\n");
+  const c = { type: "http", url: "https://x", headers: { Authorization: "${M_1}" } };
+  writeFileSync(join(base, "mcp", "turno.json"), JSON.stringify({ produto: "meu-bot-mcp", perfis: ["agente", "whatsapp"], mcpPorPerfil: { agente: { a: c, dois: c }, whatsapp: { w: c, dois: c, "nome ruim": c } } }));
+  const nomes = (perfil, nivel, ok = true) => Object.keys(mb.paraPerfil(perfil, () => ok, { base, conf: base, nivel }).mcp);
+  assert.deepEqual(nomes("agente", "age"), ["a", "dois"]);
+  assert.deepEqual(nomes("whatsapp", "age"), ["w", "dois"]);
+  for (const n of ["consulta", "conversa", undefined]) assert.deepEqual(nomes("whatsapp", n), [], `WhatsApp, nível ${n}`);
+  assert.deepEqual(nomes("agente", "conversa"), ["a", "dois"], "o nível é só do WhatsApp");
+  assert.deepEqual(nomes("agente", "age", false), [], "sem o Pro, nada");
+  assert.deepEqual(nomes("claudecode", "age"), []);
+  assert.equal(mb.paraPerfil("agente", () => true, { base, conf: base }).mcp.a.headers.Authorization, "segredo");
+  writeFileSync(join(base, "mcp", "turno.json"), JSON.stringify({ produto: "meu-bot-mcp", perfis: ["*"], mcpPorPerfil: "torto" }));
+  assert.deepEqual(nomes("agente", "age"), []);
+  assert.match(readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8"), /modulos\.paraPerfil\(profile\.modulosDe \|\| name, .*\{ nivel: nivelTurno \}\)/);
 });
