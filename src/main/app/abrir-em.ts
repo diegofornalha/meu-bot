@@ -28,6 +28,11 @@ export async function abrirEm(id: unknown, pasta: string | null): Promise<void> 
   catch (e) {
     const reserva = como.reserva;
     if (reserva === undefined) throw new Error(`o ${achado.app.rotulo} não abriu: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
-    spawn(reserva.cmd, reserva.args, { cwd: reserva.cwd, detached: true, stdio: "ignore" }).unref();
+    // A reserva também pode não existir: sem ouvinte, o "error" do spawn viraria exceção solta no processo principal.
+    await new Promise<void>((ok, erro) => {
+      const filho = spawn(reserva.cmd, reserva.args, { cwd: reserva.cwd, detached: true, stdio: "ignore" });
+      filho.once("error", (x) => erro(new Error(`o ${achado.app.rotulo} não abriu: ${x.message.split("\n")[0]}`)));
+      filho.once("spawn", () => { filho.unref(); ok(); });
+    });
   }
 }

@@ -95,6 +95,8 @@ test("main: a janela manda só o id; a pasta é a da ponte, lida no main, e só 
   assert.match(ler("src/preload/preload.ts"), /abrirEmAbrir: \(id: string\) => ipcRenderer\.invoke\("abrir-em:abrir", \{ id \}\),/, "nenhum caminho sai da janela");
   const abrir = ler("src/main/app/abrir-em.ts");
   assert.match(abrir, /const achado = ehIdDeApp\(id\) \? appsInstalados\(process\.platform, os\.homedir\(\), existe\)\.find\(\(a\) => a\.app\.id === id\) : undefined;/, "o app tem de estar entre os instalados aqui");
+  assert.match(abrir, /filho\.once\("error", \(x\) => erro\(new Error\(`o \$\{achado\.app\.rotulo\} não abriu: /, "a reserva que não inicia vira erro com texto, não exceção solta no main");
+  assert.match(abrir, /filho\.once\("spawn", \(\) => \{ filho\.unref\(\); ok\(\); \}\);/);
 });
 
 test("cartão: a linha só aparece com pasta; a lista aberta fica com as teclas, e no Duo fechado os alvos crescem", () => {
