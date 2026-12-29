@@ -85,27 +85,27 @@ test("uso da conversa: a soma dos tokens, o custo só onde a ficha do app pede, 
   assert.equal(achar(buildSegments({ ...base, turn: { ms: 0, completion: 0 } }), "turn"), undefined, "turno sem duração não é resposta");
 });
 
-test("MCPs da última resposta: quantos estão ligados, o aviso só no que falhou e os nomes na dica", () => {
+test("MCPs do agente: quantos estão ligados, o aviso só no que falhou, e na dica os nomes e o clique", () => {
   const base = { model: "agente", ctx: null, turn: null, account: null, nowMs: NOW };
   const mcps = (...lista) => achar(buildSegments({ ...base, mcps: lista.map(([nome, estado = "connected"]) => ({ nome, estado })) }), "mcps");
   const bem = mcps(["plugin:ssh-mcp:ssh"], ["perssua"], ["claude.ai Google Docs"]);
   assert.deepEqual([bem.text, bem.valor, bem.extra, bem.nivel, bem.vazio], ["MCPs: 3", "3", undefined, undefined, undefined]);
-  assert.equal(bem.title, "MCPs da última resposta. Ligados: ssh, perssua e Google Docs", "sem o prefixo do plugin nem o dos conectores da conta");
+  assert.equal(bem.title, "Ligados: ssh, perssua e Google Docs. Clique para ver a lista", "sem o prefixo do plugin nem o dos conectores da conta");
   const umaFalha = mcps(["perssua"], ["claude.ai Notion", "failed"]);
   assert.deepEqual([umaFalha.text, umaFalha.valor, umaFalha.extra, umaFalha.nivel], ["MCPs: 1 · 1 falhou", "1", "1 falhou", "warn"]);
-  assert.equal(umaFalha.title, "MCPs da última resposta. Falhou: Notion. Ligado: perssua");
+  assert.equal(umaFalha.title, "Falhou: Notion. Ligado: perssua. Clique para ver a lista");
   assert.equal(umaFalha.tone, undefined, "a vista simples só mostra a linha com `tone`, e um MCP com falha não é caso para isso");
   // O que pede atenção vem primeiro na dica. Falta de login e qualquer outro estado da CLI não contam como ligado nem como falha.
   const misto = mcps(["d"], ["e", "disabled"], ["c", "pending"], ["salvy", "needs-auth"], ["a", "failed"], ["b", "failed"]);
   assert.deepEqual([misto.valor, misto.extra], ["1", "2 falharam"]);
-  assert.equal(misto.title, "MCPs da última resposta. Falharam: a e b. Pede login: salvy. Não ligou: c. Ligado: d. Desligado: e", "desligado pela pessoa não é o mesmo que não ligou");
+  assert.equal(misto.title, "Falharam: a e b. Pede login: salvy. Não ligou: c. Ligado: d. Desligado: e. Clique para ver a lista", "desligado pela pessoa não é o mesmo que não ligou");
   const semLogin = mcps(["salvy", "needs-auth"], ["searchata", "needs-auth"]);
-  assert.deepEqual([semLogin.text, semLogin.nivel, semLogin.title], ["MCPs: 0", undefined, "MCPs da última resposta. Pedem login: salvy e searchata"]);
-  // Zero é um dado; o traço é a falta dele, com o motivo.
-  assert.deepEqual([mcps().text, mcps().vazio, mcps().title], ["MCPs: 0", undefined, "Nenhum MCP ligado na última resposta"]);
+  assert.deepEqual([semLogin.text, semLogin.nivel, semLogin.title], ["MCPs: 0", undefined, "Pedem login: salvy e searchata. Clique para ver a lista"]);
+  // Zero é um dado; o traço é a falta dele, e o clique vai buscá-lo.
+  assert.deepEqual([mcps().text, mcps().vazio, mcps().title], ["MCPs: 0", undefined, "Nenhum MCP. Clique para ver a lista"]);
   const semDado = (turn) => { const s = achar(buildSegments({ ...base, turn }), "mcps"); return [s.text, s.vazio, s.title]; };
-  assert.deepEqual(semDado(null), ["—", true, "Aparece depois da próxima resposta"]);
-  assert.deepEqual(semDado({ ms: 1500, completion: 40 }), ["—", true, "Quem respondeu não informou os MCPs"], "backend antigo");
+  assert.deepEqual(semDado(null), ["—", true, "Clique para ver a lista"]);
+  assert.deepEqual(semDado({ ms: 1500, completion: 40 }), ["—", true, "Quem respondeu não informou os MCPs. Clique para ver a lista"], "backend antigo");
   assert.equal(achar(buildSegments({ ...base, model: "outro-motor", mcps: [{ nome: "perssua", estado: "connected" }] }), "mcps"), undefined, "só quem fala pela CLI do Claude tem MCP");
 });
 
@@ -245,24 +245,24 @@ test("linha de uso estreita: sobe um degrau de aperto de cada vez até caber, e 
   const { readFile } = await import("node:fs/promises");
   const css = await readFile(new URL("../../src/renderer/style.css", import.meta.url), "utf8");
   for (let i = 1; i <= APERTO_MAX; i += 1) assert.match(css, new RegExp(`\\.ctx-line\\.aperto-${i}\\b`), `degrau ${i} sem regra`);
-  assert.equal(APERTO_MAX, 9);
+  assert.equal(APERTO_MAX, 8);
   assert.doesNotMatch(css, /\.ctx-line\.aperto-\d\d/, "degrau no CSS que a tela nunca aplica");
   assert.doesNotMatch(css, /@media \((?:max|min)-width[^{]*\{\s*\.ctx-line/, "a linha tem a largura da conversa, não a da janela: nada de @media");
-  // A ordem é a da importância: a última resposta, a conta, os MCPs, os prazos, o uso, os medidores, a folga entre os
-  // grupos (que em 360 px salva o percentual do contexto) e por fim o contexto; o modelo e os percentuais dos limites,
-  // nunca.
+  // A ordem é a da importância: a última resposta, a conta, os prazos, o uso, os medidores, a folga entre os grupos (que
+  // em 360 px salva o percentual do contexto), os MCPs, que são o caminho para a lista deles, e por fim o contexto; o
+  // modelo e os percentuais dos limites, nunca.
   const degrau = (sel) => Number(css.match(new RegExp(`\\.ctx-line\\.aperto-(\\d) ${sel}`))[1]);
-  const ordem = ["\\.seg-turn", "\\.grp-conta", "\\.grp-mcps:not", "\\.seg-age", "\\.grp-uso", "\\.seg-medidor", "\\{ --grp-folga", "\\.grp-mcps \\{", "\\.grp-contexto"].map(degrau);
-  assert.deepEqual(ordem, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const ordem = ["\\.seg-turn", "\\.grp-conta", "\\.seg-age", "\\.grp-uso", "\\.seg-medidor", "\\{ --grp-folga", "\\.grp-mcps \\{", "\\.grp-contexto"].map(degrau);
+  assert.deepEqual(ordem, [1, 2, 3, 4, 5, 6, 7, 8]);
   assert.match(css, /\.ctx-line \.grp-val \{[^}]*gap: var\(--grp-folga\);/, "Sessão e Semanal também se aproximam: em 360 px, o negrito de um limite em aviso tirava o contexto");
   assert.doesNotMatch(css, /\.ctx-line\.aperto-\d[^{]*\.(seg-(pct|model|session|weekly)|grp-(modelo|limites))\b/, "modelo e percentuais ficam até o fim");
   // Espaço em aviso é o que a vista simples mostra: o último degrau só tira o que não está em aviso.
-  assert.match(css, /\.ctx-line\.aperto-7 \.grp-espaco:not\(:has\(\.seg-warn, \.seg-bad\)\)[^}]*\{ display: none; \}/);
-  // Um MCP com falha fica mais do que os outros (no degrau 7 sem a contagem, só "1 falhou"), e ainda assim sai antes do
-  // contexto: uma falha que não passa não pode deixar o celular sem ele.
-  assert.match(css, /\.ctx-line\.aperto-3 \.grp-mcps:not\(:has\(\.nivel-warn\)\) \{ display: none; \}/);
-  assert.match(css, /\.ctx-line\.aperto-7 \.seg-mcps \.seg-valor \{ display: none; \}/);
-  assert.match(css, /\.ctx-line:not\(\.aperto-7\) \.seg-mcps \.seg-extra::before \{ content: "· "; \}/, "sem a contagem, sem o ponto que a separa");
+  assert.match(css, /\.ctx-line\.aperto-6 \.grp-espaco:not\(:has\(\.seg-warn, \.seg-bad\)\)[^}]*\{ display: none; \}/);
+  // Apertado, dos MCPs ficam a tomada e o número: o "1 falhou" sai, e quem diz que há falha é a cor da tomada. Com falha ou
+  // sem, o grupo sai antes do contexto: uma falha que não passa não pode deixar o celular sem ele.
+  assert.match(css, /\.ctx-line\.aperto-6 \.seg-mcps \.seg-extra \{ display: none; \}/);
+  assert.match(css, /\.ctx-line \.seg-mcps svg \{[^}]*color: var\(--seg-cor, var\(--muted\)\)/);
+  assert.doesNotMatch(css, /\.ctx-line\.aperto-\d[^{]*\.seg-mcps (svg|\.seg-valor)/, "a tomada e o número ficam enquanto o grupo estiver na linha");
   assert.match(css, /body\.simples:not\(\.admin-mode\) \.ctx-line:not\(:has\(\.seg-warn, \.seg-bad\)\)/);
   const renderer = await readFile(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8");
   assert.match(renderer, /new ResizeObserver\(\(\) => apertarLinhaDeUso\(\)\)\.observe\(ctxLine\)/, "reajusta quando a conversa muda de largura");

@@ -5,6 +5,7 @@
  */
 import type { AccountStatus, StatusLineSegments } from "../../shared/ipc";
 import type { McpDoTurno } from "../../shared/mcps.js";
+import { SITUACOES, nomeDoMcp, situacaoDoMcp, type SituacaoDoMcp } from "./mcps-core.js";
 import { tam } from "./espaco.js";
 import { ehPerfilClaude } from "../../shared/modelos.js";
 import { fmtCustoUsd, fmtTokens, totalDeTokens, type UsoDaConversa } from "../../shared/uso-conversa.js";
@@ -60,7 +61,7 @@ export function pontosDoMedidor(pct: number, colunas: number, linhas: number = L
  * adivinhar pela largura da janela, a tela mede. Cada degrau de aperto tira peças menos importantes (o CSS diz quais,
  * `.ctx-line.aperto-N`); devolve o primeiro degrau em que a linha deixa de transbordar, ou o último.
  */
-export const APERTO_MAX = 9;
+export const APERTO_MAX = 8;
 export function apertoQueCabe(transborda: (aperto: number) => boolean, max: number = APERTO_MAX): number {
   let n = 0;
   while (n < max && transborda(n)) n += 1;
@@ -113,7 +114,7 @@ export interface StatusInput {
   uso?: UsoDaConversa | null;
   /** O app mostra o custo estimado (ficha `custoNaConversa`); sem isso, só os tokens. */
   custo?: boolean;
-  /** Os MCPs da última resposta, com o estado de cada um; null/ausente = ninguém informou ainda. */
+  /** Os MCPs do agente, da última resposta ou da lista que a pessoa abriu; null/ausente = ninguém informou ainda. */
   mcps?: readonly McpDoTurno[] | null;
   account: AccountStatus | null;
   nowMs?: number;
@@ -140,24 +141,21 @@ export function previewLine(segments: StatusLineSegments | null): string {
 const virgula = (n: number): string => n.toFixed(1).replace(".", ",");
 const lista = (partes: string[]): string => (partes.length <= 1 ? partes.join("") : `${partes.slice(0, -1).join(", ")} e ${partes.at(-1) ?? ""}`);
 
-/** O nome do MCP como a pessoa o conhece: sem o prefixo que a CLI põe nos que vêm de plugin e nos conectores da conta. */
-const nomeDoMcp = (nome: string): string => nome.replace(/^plugin:[^:]+:/, "").replace(/^claude\.ai /, "");
+const VER_MCPS = "Clique para ver a lista";
+/** Como a dica chama os MCPs em cada situação, um só ou vários. */
+const NOMES_DA_SITUACAO: Record<SituacaoDoMcp, readonly [string, string]> = { falhou: ["Falhou", "Falharam"], login: ["Pede login", "Pedem login"], "nao-ligou": ["Não ligou", "Não ligaram"], ligado: ["Ligado", "Ligados"], desligado: ["Desligado", "Desligados"] };
 /**
- * Os MCPs da última resposta: na linha, quantos estavam ligados e, se for o caso, quantos falharam (a única coisa que
- * acende o aviso); na dica, os nomes, do que pede atenção para o que está bem, e por último os que a pessoa desligou.
- * Qualquer outro estado da CLI (pending…) conta como não ligado.
+ * Os MCPs do agente: na linha, quantos estão ligados e, se for o caso, quantos falharam (a única coisa que acende o
+ * aviso); na dica, os nomes, na ordem da lista que o clique abre (conversa/mcps.ts).
  */
 function segmentoDosMcps(mcps: readonly McpDoTurno[] | null, respondeu: boolean): Segment {
   const base = { kind: "mcps", grupo: "mcps" } as const;
-  if (mcps === null) return { ...base, text: "—", vazio: true, title: respondeu ? "Quem respondeu não informou os MCPs" : "Aparece depois da próxima resposta" };
-  const nomes = (quais: (estado: string) => boolean): string[] => mcps.filter((m) => quais(m.estado)).map((m) => nomeDoMcp(m.nome));
-  const ligados = nomes((e) => e === "connected"), falhas = nomes((e) => e === "failed"), semLogin = nomes((e) => e === "needs-auth"), desligados = nomes((e) => e === "disabled");
-  const outros = nomes((e) => !["connected", "failed", "needs-auth", "disabled"].includes(e));
-  const partes = ([[falhas, "Falhou", "Falharam"], [semLogin, "Pede login", "Pedem login"], [outros, "Não ligou", "Não ligaram"], [ligados, "Ligado", "Ligados"], [desligados, "Desligado", "Desligados"]] as const)
-    .flatMap(([quem, um, varios]) => (quem.length === 0 ? [] : [`${quem.length === 1 ? um : varios}: ${lista(quem)}`]));
-  const valor = String(ligados.length);
-  const falhou = falhas.length === 0 ? null : falhas.length === 1 ? "1 falhou" : `${falhas.length} falharam`;
-  return { ...base, text: `MCPs: ${valor}${falhou !== null ? ` · ${falhou}` : ""}`, title: partes.length === 0 ? "Nenhum MCP ligado na última resposta" : `MCPs da última resposta. ${partes.join(". ")}`, valor, ...(falhou !== null ? { extra: falhou, nivel: "warn" as const } : {}) };
+  if (mcps === null) return { ...base, text: "—", vazio: true, title: `${respondeu ? "Quem respondeu não informou os MCPs. " : ""}${VER_MCPS}` };
+  const nomes = (s: SituacaoDoMcp): string[] => mcps.filter((m) => situacaoDoMcp(m.estado) === s).map((m) => nomeDoMcp(m.nome));
+  const partes = SITUACOES.flatMap((s) => { const quem = nomes(s), [um, varios] = NOMES_DA_SITUACAO[s]; return quem.length === 0 ? [] : [`${quem.length === 1 ? um : varios}: ${lista(quem)}`]; });
+  const valor = String(nomes("ligado").length), falhas = nomes("falhou").length;
+  const falhou = falhas === 0 ? null : falhas === 1 ? "1 falhou" : `${falhas} falharam`;
+  return { ...base, text: `MCPs: ${valor}${falhou !== null ? ` · ${falhou}` : ""}`, title: `${partes.length === 0 ? "Nenhum MCP" : partes.join(". ")}. ${VER_MCPS}`, valor, ...(falhou !== null ? { extra: falhou, nivel: "warn" as const } : {}) };
 }
 
 export function buildSegments(input: StatusInput): Segment[] {

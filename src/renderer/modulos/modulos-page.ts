@@ -139,7 +139,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; /** Os módulos de agente ligados, para o menu de modos. */ agentes: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; /** Os módulos de agente ligados, para o menu de modos. */ agentes: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; /** Pedidos de fora da página (a lista dos MCPs, conversa/mcps.ts). */ situacaoDoModulo: (id: string) => Promise<ModuloDoTema>; rotuloDoModulo: (id: string) => string | null; instalarPeloLink: (repositorio: string) => Promise<void>; abrirFichaDoModulo: (id: string, ligar: boolean) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -1262,6 +1262,28 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     abrirLista(); render();
   }
 
+  /* ---------- pedidos de fora da página (a lista dos MCPs, conversa/mcps.ts) ---------- */
+  const lidas = async (): Promise<void> => { while (lendo || baixando) await new Promise((r) => setTimeout(r, 150)); };
+  /** Um módulo nesta máquina. Sem a lista (ou com a máquina muda na última leitura), ela é lida agora, sem abrir a página. */
+  async function situacaoDoModulo(id: string): Promise<ModuloDoTema> {
+    const agora = moduloNaMaquina(id);
+    if (agora !== "lendo" && agora !== "sem-resposta") return agora;
+    if (!lendo && !baixando) await ler();
+    await lidas();
+    return moduloNaMaquina(id);
+  }
+  /** O nome do módulo: o do manifesto ou, antes de a lista ser lida, o que a lateral guardou. null = ninguém sabe ainda. */
+  const rotuloDoModulo = (id: string): string | null => listaDo(id)?.modulos.find((x) => x.id === id)?.rotulo ?? [...naLateral(), ...agentes()].find((x) => x.id === id)?.rotulo ?? null;
+  /** O mesmo "Instalar" de um cartão, com a página aberta antes: a prévia aparece em "Meus módulos", que só existe com a lista lida. */
+  async function instalarPeloLink(repositorio: string): Promise<void> {
+    aberto = null; guia = false; abrirLista(); render();
+    await lidas(); instalarDe(repositorio);
+  }
+  async function abrirFichaDoModulo(id: string, ligar: boolean): Promise<void> {
+    guia = false; abrirLista();
+    await lidas(); abrirFicha(id, ligar);
+  }
+
   return {
     pedirPlanilha,
     responderPagina,
@@ -1271,6 +1293,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     agentes,
     tirarDaLateral,
     abrirDaLateral,
+    situacaoDoModulo,
+    rotuloDoModulo,
+    instalarPeloLink,
+    abrirFichaDoModulo,
     daTelaVazia,
     escolherTelaVazia,
     prepararTelaVazia,

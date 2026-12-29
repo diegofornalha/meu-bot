@@ -109,7 +109,7 @@ entrar numa lista do código sem ganhar a linha dele aqui.
 | `meu-bot-muse` | Muse Code | Livre, em qualquer plano (`MODULOS_LIVRES`) | Bloco "Módulos gratuitos" do meu-bot |
 | `meu-bot-mcp` | MCP: os servidores que a pessoa cadastra para o agente | O Pro (`MODULOS_DO_PRO`): instalar é livre, mas sem o Pro em vigor nada dele chega ao agente | "Meus módulos", importado pelo link |
 | `meu-bot-agenda` | Agenda: o agente trabalha na hora marcada | O Pro (`MODULOS_DO_PRO`) | "Meus módulos", importado pelo link |
-| `meu-bot-conexoes` | Conexões: um catálogo de serviços por MCP, com login pelo navegador | O Pro (`MODULOS_DO_PRO`) | "Meus módulos", importado pelo link |
+| `meu-bot-conexoes` | Conexões: um catálogo de serviços por MCP, com login pelo navegador | O Pro (`MODULOS_DO_PRO`) | "Meus módulos", importado pelo link; a lista dos MCPs, na linha de uso, o sugere |
 | `meu-bot-tema` | Tema pelo chat (módulo `tema`): o agente propõe as cores, o contraste e a fonte do app | O adicional, pela licença da conta ou da máquina; nem o Pro nem o teste grátis o incluem. O `produto` do repositório é o próprio add-on, e é por ele que as regras do módulo chegam ao agente | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_TEMA`, `src/shared/tema.ts`); instalado, também em "Meus módulos" |
 | `meu-bot-sugestoes` | Sugestões (módulo `sugestoes`): quando falta uma decisão da pessoa, o agente pergunta com opções para clicar | O adicional, pela licença da conta ou da máquina; nem o Pro nem o teste grátis o incluem. Quem confere o direito é o app, a cada mensagem (`X-Meu-Bot-Perguntas`): o módulo só liga o recurso na máquina | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_SUGESTOES`, `src/shared/perguntas.ts`); instalado, também em "Meus módulos" |
 | `meu-bot-fila` | Fila de mensagens (módulo `fila`): o que se manda durante a resposta espera acima da caixa de escrever | O adicional, pela licença da conta; o Pro não o inclui, e o teste grátis inclui (`ADICIONAIS_DO_APP`). Quem confere o direito é o app: o módulo não grava nada, só liga a fila nas conversas daquela máquina | O cartão no bloco "Adicionais", que instala o módulo do repositório dele ([meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila)); instalado, também em "Meus módulos". O código da janela mora no mesmo repositório e entra como recurso |
@@ -256,7 +256,9 @@ do core. O primeiro produto foi o do Diego: o que é só dele está em [meu-bot-
 - **Módulo Conexões (backend 1.18.48):** o `conexoes` (repositório meu-bot-conexoes, porta 8893) guarda um catálogo de
   serviços recomendados por MCP (Notion, Linear, Sentry…), faz o login de cada um pelo navegador e importa o que a
   pessoa já tem no Claude Code, no Claude Desktop, no Cursor, no Codex e no OpenCode. Também vem com o Pro
-  (`MODULOS_DO_PRO`). São três coisas com "MCP" no nome, e nenhuma é a outra: no **Controle externo (MCP)** o app é o
+  (`MODULOS_DO_PRO`). A lista dos MCPs do agente (o contador da linha de uso) o sugere no rodapé, com o passo que falta
+  na máquina: instalar, ligar ou abrir (`sugestaoDoConexoes`, `src/renderer/lib/mcps-core.ts`).
+  São três coisas com "MCP" no nome, e nenhuma é a outra: no **Controle externo (MCP)** o app é o
   servidor e o Claude Code da pessoa é o cliente; no **módulo MCP** a pessoa cadastra à mão um servidor, por comando ou
   URL, para o chat ou o WhatsApp; no **Conexões** o agente é o cliente de serviços de terceiros, só por URL e só no chat
   (`perfis: ["agente"]`, `mcp` simples). O login OAuth é feito pelo módulo (descoberta, registro do cliente, PKCE e
