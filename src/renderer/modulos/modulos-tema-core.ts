@@ -1,6 +1,7 @@
 /**
  * O "Tema pelo chat" (add-on meu-bot-tema) na página Módulos: o cartão do bloco Adicionais, a parte pura (testada em
- * scripts/tests/modulos-tema.test.mjs). É o único adicional que é também um módulo com repositório próprio: assinado,
+ * scripts/tests/modulos-tema.test.mjs). É um adicional que é também um módulo com repositório próprio (como as Sugestões,
+ * modulos-sugestoes-core.ts): assinado,
  * falta instalar o módulo na máquina, e instalar já o deixa ligado. Por isso o cartão soma duas leituras: o adicional
  * (o estado do tema) e os módulos da máquina (a lista da página).
  */

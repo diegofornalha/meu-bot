@@ -55,6 +55,7 @@ const moduloTarefa = require('./modulo-tarefa');
 const lateral = require('./lateral');
 const desenhos = require('./desenhos.js');
 const esforcoClaude = require('./esforco-claude');
+const perguntas = require('./perguntas');
 
 const ROOT = __dirname;
 const ENV = loadEnv(path.join(ROOT, '.env'));
@@ -71,6 +72,16 @@ let CLAUDE_VERSION = '';
 try { require('node:child_process').execFile(CLAUDE_BIN, ['--version'], { timeout: 10000 }, (e, out) => { if (!e) CLAUDE_VERSION = String(out).trim(); }); } catch (_) { /* fica vazio: sem a flag */ }
 /** O nível que o app pediu, só nos turnos que são da pessoa: o WhatsApp e os textos dos módulos seguem o da conta. */
 const esforcoDoTurno = (profile, req) => (esforcoClaude.cliTemEsforco(CLAUDE_VERSION) && !profile.nivel && !profile.semFerramentas ? esforcoClaude.lerPedido(req.headers['x-meu-bot-claude-effort']) : null);
+/** Perguntas com opções (perguntas.js): as que esperam a pessoa agora, de todos os turnos em andamento. */
+const perguntasEsperando = perguntas.criarEspera();
+/** A CLI recusou as opções de duas vias: até o backend reiniciar, todo turno volta a ir em uma via. */
+let perguntasQuebradas = false;
+/**
+ * O turno roda em duas vias (o agente pode perguntar com opções)? O app pediu no cabeçalho (ele sabe desenhar o cartão
+ * e já conferiu o direito da conta), é uma conversa ao vivo do agente ou do Planejar, a CLI aceita o modo e o módulo
+ * Sugestões está ligado nesta máquina. Qualquer outro turno segue em uma via, como sempre.
+ */
+const perguntasNoTurno = (name, live, req) => !perguntasQuebradas && perguntas.pedido({ nome: name, live, cabecalho: req.headers['x-meu-bot-perguntas'], versao: CLAUDE_VERSION }) && modulos.perguntasLigadas(name, perguntas.PRODUTO);
 const WORKSPACE = ENV.WORKSPACE || path.join(os.homedir(), 'chat-workspace');
 /** Limites de um turno da CLI: silêncio (TURN_IDLE_MS, 15 min) e total (TURN_TIMEOUT_MS, 2 h). Veja limite-turno.js. */
 const LIMITES_TURNO = limiteTurno.limitesDoTurno(ENV);
@@ -614,13 +625,16 @@ function modelosParaOApp(conta, pedido) {
   return { lista: escada.lista(daConta, modelosVistos), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)), bloqueados: semModeloAvancado(conta) ? [modeloClaude.TOPO] : [] };
 }
 
-function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco, bifurcar, onSessao }) {
+function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco, bifurcar, onSessao, duasVias, onPergunta }) {
   return new Promise((resolve, reject) => {
     const contaId = conta ? conta.id : 'padrao';
     // Limite forçado (teste): a conta parece esgotada antes de a CLI subir.
     if (forcarLimite !== '' && forcarLimite === contaId && --forcarNa <= 0) { forcarLimite = ''; const e = new Error('limite de uso forçado (MEU_BOT_FORCAR_LIMITE)'); e.code = 'conta_limite'; e.resets = Math.floor(Date.now() / 1000) + 5 * 60; reject(e); return; }
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--max-turns', String(maxTurns)];
     args.push(...(bypass ? ['--dangerously-skip-permissions'] : ['--permission-mode', 'default']));
+    // Perguntas com opções (perguntas.js): a CLI em duas vias. O stdin fica aberto até o resultado, e o que a CLI
+    // precisar decidir (a pergunta à pessoa, uma permissão) chega pelo stdout como control_request.
+    if (duasVias) args.push(...perguntas.ARGS);
     // Pontes do app ligadas neste turno (Navegador, Gmail): os MCPs entram pela porta do túnel reverso de cada um (pontes.js).
     args.push(...pontes.pontesCliArgs({ browser, gmail, ferramentas, nodeBin: process.execPath, navegadorMcp: NAVEGADOR_MCP, gmailMcp: GMAIL_MCP, ferramentasMcp: FERRAMENTAS_MCP, snapshotOff: navegador.cliSupportsSnapshotOff(CLAUDE_VERSION) }));
     // Módulos de produto ligados para este perfil (modulos.js): os MCPs deles vêm de um arquivo 0600 do turno.
@@ -631,7 +645,8 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
     // Nenhuma ferramenta, MCP da conta ou skill; e a conversa não fica gravada na máquina.
     if (semFerramentas) args.push('--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence');
     // Planejar: nenhuma outra ferramenta existe no turno, nem as dos MCPs que a conta ou a máquina tenham.
-    if (soLeitura) args.push('--tools', esforcoClaude.SO_LEITURA, '--allowedTools', esforcoClaude.SO_LEITURA, '--strict-mcp-config');
+    // Em duas vias a pergunta à pessoa também existe, fora da lista das que rodam sem pedir: é o pedido dela que traz a pergunta.
+    if (soLeitura) args.push('--tools', duasVias ? `${esforcoClaude.SO_LEITURA},${perguntas.FERRAMENTA}` : esforcoClaude.SO_LEITURA, '--allowedTools', esforcoClaude.SO_LEITURA, '--strict-mcp-config');
     if (esforco) args.push('--effort', esforco);
     if (system) args.push('--append-system-prompt', system);
     if (resume) args.push('--resume', resume, ...(bifurcar ? ['--fork-session'] : []));
@@ -646,7 +661,21 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
     let limiteVisto = null; // último rate_limit_event (para o `ate` da conta)
     let resultText = null; let finished = false; let blockOpen = false; let sawTextBlock = false;
     const toolNames = new Map(); // tool_use_id → nome (o tool_result só traz o id)
-    const vigia = limiteTurno.vigiarTurno(LIMITES_TURNO, (qual) => fail('timeout', limiteTurno.mensagemDoLimite(qual, LIMITES_TURNO)));
+    // Perguntas deste turno que esperam a pessoa (id que o app recebeu → request_id da CLI).
+    const esperando = new Map();
+    const vigia = limiteTurno.vigiarTurno(LIMITES_TURNO, (qual) => fail('timeout', limiteTurno.mensagemDoLimite(qual, LIMITES_TURNO, esperando.size > 0)));
+    /** A pergunta já não espera (respondida, pulada, cancelada pela CLI ou o turno acabou): o relógio do silêncio volta e o app tira o cartão. */
+    function fimDaPergunta(idP) {
+      if (!esperando.delete(idP)) return;
+      if (esperando.size === 0) vigia.retomar();
+      if (onPergunta) onPergunta({ id: idP, fim: true });
+    }
+    function soltarPerguntas() { for (const idP of [...esperando.keys()]) { perguntasEsperando.soltar(idP); fimDaPergunta(idP); } }
+    /** Uma linha de controle para a CLI, pelo stdin (só em duas vias). Lança se a CLI já fechou. */
+    function escrever(linha) {
+      if (finished || child.stdin.destroyed || child.stdin.writableEnded) throw new Error('a CLI já fechou');
+      child.stdin.write(`${JSON.stringify(linha)}\n`);
+    }
     const onAbort = () => fail('aborted', 'cliente fechou a conexão');
     if (signal) { if (signal.aborted) onAbort(); else signal.addEventListener('abort', onAbort, { once: true }); }
 
@@ -657,7 +686,7 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
       fail('auth', conta && conta.home ? `Claude Code deslogado na conta "${conta.rotulo}": entre de novo` : 'Claude Code deslogado nesta máquina: rode `claude /login`');
     }
     function fail(code, msg, extra) {
-      if (finished) return; finished = true; vigia.parar();
+      if (finished) return; finished = true; vigia.parar(); soltarPerguntas();
       try { child.kill('SIGTERM'); } catch (_) {}
       setTimeout(() => { try { child.kill('SIGKILL'); } catch (_) {} }, 3000).unref();
       const e = new Error(msg); e.code = code; e.stderr = stderr.slice(-2000);
@@ -693,11 +722,36 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
     child.stderr.on('data', (d) => { stderr += d.toString('utf8'); });
     child.stdin.on('error', () => {});
     const notas = pontes.pontesTurnoNotas({ browser, gmail, ferramentas, browserNote: navegador.browserTurnNote, gmailNote: gmailPonte.gmailTurnNote, ferramentasNote: ferramentasPonte.ferramentasTurnNote });
-    child.stdin.end(notas.length > 0 ? `${notas.join('\n')}\n\n${prompt}` : prompt);
+    const entrada = notas.length > 0 ? `${notas.join('\n')}\n\n${prompt}` : prompt;
+    // Uma via: o pedido e fim. Duas vias: o pedido numa linha JSON, e o stdin segue aberto para as respostas até o resultado.
+    if (duasVias) child.stdin.write(perguntas.linhaDoUsuario(entrada)); else child.stdin.end(entrada);
+
+    /**
+     * Duas vias: a CLI pede uma decisão e espera a resposta pelo stdin. Só a pergunta com opções vai para a pessoa;
+     * permissão de outra ferramenta é recusada (em uma via a CLI já a recusava sozinha, sem perguntar a ninguém), e
+     * pedido que este backend não conhece ganha um erro, para a CLI não ficar esperando calada.
+     */
+    function pedidoDeControle(ev) {
+      const rid = ev.request_id;
+      const r = ev.request !== null && typeof ev.request === 'object' ? ev.request : {};
+      const responder = (linha) => { try { escrever(linha); } catch (_) { /* a CLI fechou: o fim do turno cuida */ } };
+      if (r.subtype !== 'can_use_tool') { responder(perguntas.erroDeControle(rid, `pedido de controle sem suporte: ${String(r.subtype)}`)); return; }
+      if (r.tool_name !== perguntas.FERRAMENTA || !onPergunta) { responder(perguntas.recusa(rid, perguntas.MSG_SEM_PERMISSAO)); return; }
+      let idP = null;
+      const p = perguntasEsperando.registrar(rid, r.input, (linha) => { escrever(linha); fimDaPergunta(idP); });
+      if (p === null) { responder(perguntas.recusa(rid, perguntas.MSG_INVALIDA)); return; }
+      idP = p.id; esperando.set(idP, rid);
+      release(); // o que o agente escreveu antes de perguntar aparece antes do cartão
+      vigia.pausar(); // esperar a pessoa não é silêncio da CLI
+      onPergunta(p);
+    }
 
     // O modelo que respondeu, pelo nome que a Anthropic devolve (só o turno principal: subagente pode usar outro).
     let modeloAnotado = false;
     function handle(ev) {
+      if (ev.type === 'control_request') { if (duasVias) pedidoDeControle(ev); return; }
+      // A CLI desistiu de um pedido que esperava resposta (o turno foi interrompido do lado dela): o cartão sai da tela.
+      if (ev.type === 'control_cancel_request') { for (const [idP, rid] of [...esperando]) if (rid === ev.request_id) { perguntasEsperando.soltar(idP); fimDaPergunta(idP); } return; }
       if (ev.session_id && !sessionId) sessionId = ev.session_id;
       if (!modeloAnotado && !ev.parent_tool_use_id) {
         const m = ev.type === 'assistant' ? ev.message : ev.type === 'stream_event' && ev.event && ev.event.type === 'message_start' ? ev.event.message : null;
@@ -726,6 +780,8 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
           blockOpen = false;
         }
       } else if (ev.type === 'result') {
+        // Duas vias: o turno acabou, e é o stdin fechado que faz a CLI sair (em uma via ele fechou no começo).
+        if (duasVias) { try { child.stdin.end(); } catch (_) { /* já fechado */ } }
         if (ev.session_id) sessionId = ev.session_id;
         // O custo que a CLI calcula viaja junto do usage: no fim do turno os dois saem em x_meu_bot.uso (uso-turno.js).
         usage = usoTurno.comCusto(ev.usage || null, ev.total_cost_usd);
@@ -757,7 +813,7 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
 
     child.on('error', (e) => fail('cli_failed', `não consegui iniciar a CLI: ${e.message}`));
     child.on('close', (code) => {
-      if (finished) return; finished = true; vigia.parar();
+      if (finished) return; finished = true; vigia.parar(); soltarPerguntas();
       if (signal) signal.removeEventListener('abort', onAbort);
       if (!deltas && resultText) { text = resultText; }
       if (LIMIT_RE.test(text.slice(0, 300))) { const e = new Error(text.trim().split('\n')[0].slice(0, 200)); e.code = 'model_limit'; return reject(e); }
@@ -925,6 +981,9 @@ async function chatCompletions(req, res) {
     // Atividade do agente (ferramentas): só no modo live, como chunk próprio; não conta como texto para o fallback.
     const onTool = live ? (t) => { usouFerramenta = true; startSse(); res.write(`data: ${JSON.stringify(toolEvents.toolChunk(id, created, used, t))}\n\n`); } : null;
 
+    // Pergunta com opções (perguntas.js): pedaço próprio, só no modo live; `fim` avisa que ela já não espera resposta.
+    const onPergunta = live ? (p) => { if (res.writableEnded || res.destroyed) return; startSse(); res.write(`data: ${JSON.stringify(perguntas.chunk(id, created, used, p))}\n\n`); } : null;
+
     /** Aviso de troca (provedor, modelo ou conta) no stream, ou guardado até abrir o SSE. */
     const avisar = (from, to, reason, tipo) => {
       const note = { from, to, reason, ...(tipo ? { tipo } : {}) };
@@ -1011,7 +1070,11 @@ async function chatCompletions(req, res) {
       let mcpModulos = null;
       if (Object.keys(doModulo.mcp).length > 0) { try { mcpModulos = modulos.arquivoMcp(doModulo.mcp); } catch (e) { log(`módulos: MCP do turno não gravado (${e.message})`); } }
       if (doModulo.ids.length > 0) log(`módulos no turno ${name}: ${doModulo.ids.join(', ')}${acao ? ' (ação)' : ''}${doModulo.bloqueadas.length > 0 ? ` (sem ${doModulo.bloqueadas.join(', ')})` : ''}`);
-      const call = () => runClaude({ ...withModel(plan), cwd, maxTurns, bifurcar: profile.lateral === true, onSessao, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true, soLeitura: profile.soLeitura === true, esforco: esforcoDoTurno(profile, req) });
+      // Perguntas com opções (módulo Sugestões): o turno vai em duas vias, sem o modo de plano da CLI (o do meu-bot é o
+      // perfil Planejar), e o agente fica sabendo do cartão. Lido a cada chamada: a rede de segurança abaixo desliga.
+      let duasVias = perguntasNoTurno(name, live, req);
+      const comPerguntas = (p) => (duasVias ? { ...p, system: `${p.system}\n\n${perguntas.REGRA}` } : p);
+      const call = () => runClaude({ ...comPerguntas(withModel(plan)), cwd, maxTurns, bifurcar: profile.lateral === true, onSessao, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas: duasVias ? modulos.unirBloqueadas(bloqueadas, perguntas.BLOQUEADAS) : bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true, soLeitura: profile.soLeitura === true, esforco: esforcoDoTurno(profile, req), duasVias, onPergunta: duasVias ? onPergunta : null });
       let out;
       try {
       for (let tries = 0; ; tries++) {
@@ -1022,6 +1085,13 @@ async function chatCompletions(req, res) {
             if (key) sessions.del(key);
             plan = { ...(profile.lateral ? doLado(lateral.preparar(messages, false)) : flatten(messages)), resume: null }; resumed = false;
             plan = { ...plan, system: plan.system ? `${identity}\n\n${plan.system}` : identity };
+            continue;
+          }
+          // A CLI recusou as opções de duas vias (uma versão que as mudou): o turno é refeito em uma via, e o modo fica
+          // desligado até o backend reiniciar. O agente volta a perguntar em texto; nada mais muda para a pessoa.
+          if (duasVias && !firstDeltaAt && !usouFerramenta && perguntas.recusouAsOpcoes(e)) {
+            duasVias = false; perguntasQuebradas = true;
+            log(`perguntas: a CLI recusou as duas vias (${String(e.stderr || e.message).replace(/\s+/g, ' ').trim().slice(-200)}); os turnos voltam a ir em uma via até o backend reiniciar`);
             continue;
           }
           // Conta com o login vencido (já marcada bloqueada): o mesmo turno segue na próxima conta logada.
@@ -1228,7 +1298,7 @@ const server = http.createServer(async (req, res) => {
     const pedidoStatus = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
     Promise.all([atualizarUsoPelaApi(c), c.global ? contas.atualizarRodizio() : null]).then(([why]) => {
       if (why !== lastLimitsWhy) { lastLimitsWhy = why; if (why !== 'fresh') log(`limites da conta ${c.id}: ${why}`); }
-      json(res, 200, { claude: c.global ? statusGlobal(c) : contas.porChave() ? statusChave() : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], lateral: true, providers: provedoresAgora().map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
+      json(res, 200, { claude: c.global ? statusGlobal(c) : contas.porChave() ? statusChave() : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], lateral: true, perguntas: !perguntasQuebradas && perguntas.cliTemPerguntas(CLAUDE_VERSION), providers: provedoresAgora().map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
     });
     return;
   }
@@ -1352,6 +1422,13 @@ const server = http.createServer(async (req, res) => {
       const dela = ['pedido', 'sumiu', 'ocupado'].includes(e.code); if (!dela) log(`desfazer: ${e.message}`);
       return json(res, 200, { erro: dela ? e.message : 'não deu para mexer nos arquivos agora' });
     }
+  }
+  // Resposta a uma pergunta com opções (perguntas.js): as escolhas da pessoa, ou `pular` quando ela fecha o cartão.
+  if (url.pathname === '/v1/meu-bot/pergunta' && req.method === 'POST') {
+    if (papelDe(req) !== 'app') return json(res, 403, { error: { message: 'só o app responde às perguntas', type: 'permission_error' } });
+    let p; try { p = JSON.parse(await readBody(req, 64 * 1024) || '{}'); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); }
+    // 200 com `erro`: o backendJson do app só lê o corpo de um 200, e a frase é para a pessoa.
+    return json(res, 200, perguntasEsperando.responder(p !== null && typeof p === 'object' ? p.id : null, p));
   }
   if (url.pathname === '/v1/meu-bot/alerts' && req.method === 'GET') return json(res, 200, alertPrefs());
   if (url.pathname === '/v1/meu-bot/alerts' && req.method === 'PUT') {

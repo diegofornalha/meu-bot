@@ -47,7 +47,7 @@ export const SHARED_CHANNELS = [
 export const CLIENT_CHANNELS = [
   // conversas com o agente
   "chat:send", "chat:cancel", "chat:retomada-cancelar", "chat:new", "chat:list", "chat:rename", "chat:set-model", "chat:reorder", "chat:close",
-  "chat:delete", "chat:apagadas", "chat:open", "chat:archive", "chat:pin", "chat:unread", "chat:link", "chat:duplicate", "chat:branch", "lateral:perguntar", "lateral:parar", "lateral:continuar", "arquivos:ver", "arquivos:diferenca", "arquivos:desfazer", "chat:export", "claude-import:listar", "claude-import:previa", "claude-import:importar", "claude-import:cancelar", "claude-import:apagar", "chat:reference", "anexos:estado", "anexos:conferir", "anexos:assinar", "anexos:escolher", "fila:estado", "fila:conferir", "fila:assinar", "ui:tab-menu", "ui:notify", "ui:notify-test", "alerts:get", "alerts:set", "license:get",
+  "chat:delete", "chat:apagadas", "chat:open", "chat:archive", "chat:pin", "chat:unread", "chat:link", "chat:duplicate", "chat:branch", "lateral:perguntar", "lateral:parar", "lateral:continuar", "arquivos:ver", "arquivos:diferenca", "arquivos:desfazer", "chat:pergunta-responder", "chat:pergunta-pendente", "chat:export", "claude-import:listar", "claude-import:previa", "claude-import:importar", "claude-import:cancelar", "claude-import:apagar", "chat:reference", "anexos:estado", "anexos:conferir", "anexos:assinar", "anexos:escolher", "fila:estado", "fila:conferir", "fila:assinar", "ui:tab-menu", "ui:notify", "ui:notify-test", "alerts:get", "alerts:set", "license:get",
   "backend:account",
   // entrada rápida (quickEntry.ts registra sozinho, e só sobe com caps.chat)
   "ui:quick-toggle", "quick:submit", "quick:hide", "quick:ack",
@@ -57,7 +57,7 @@ export const CLIENT_CHANNELS = [
   // logins
   "claude-login:start", "claude-login:code", "claude-login:logout", "claude-login:cancel",
   // várias contas do Claude na máquina (rodízio no limite de uso)
-  "contas-claude:listar", "contas-claude:criar", "contas-claude:adicional-estado", "contas-claude:adicional-conferir", "contas-claude:adicional-assinar", "esforco:estado", "esforco:conferir", "esforco:assinar", "tema:estado", "tema:conferir", "tema:assinar", "tema:definir", "tema:usar", "tema:desfazer", "contas-claude:entrar", "contas-claude:atualizar", "contas-claude:remover", "contas-claude:usar-agora", "contas-claude:conferir", "contas-claude:compartilhar", "contas-claude:rodizio-tirar", "contas-claude:rodizio-conferir", "contas-claude:limiares",
+  "contas-claude:listar", "contas-claude:criar", "contas-claude:adicional-estado", "contas-claude:adicional-conferir", "contas-claude:adicional-assinar", "esforco:estado", "esforco:conferir", "esforco:assinar", "tema:estado", "tema:conferir", "tema:assinar", "tema:definir", "tema:usar", "tema:desfazer", "perguntas:estado", "perguntas:conferir", "perguntas:assinar", "contas-claude:entrar", "contas-claude:atualizar", "contas-claude:remover", "contas-claude:usar-agora", "contas-claude:conferir", "contas-claude:compartilhar", "contas-claude:rodizio-tirar", "contas-claude:rodizio-conferir", "contas-claude:limiares",
   // modo grátis no Mac (tutorial 16): o Ollama do meu-bot
   "ollama:status", "ollama:prepare", "ollama:ligar", "ollama:remover",
   "contas:entrar", "contas:cancelar", "contas:sair", "contas:instalar-gh",

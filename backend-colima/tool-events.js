@@ -4,6 +4,7 @@
  * próprio (`x_meu_bot.tool`), que o app mostra na conversa e na aba "Agente · atividade". Puro, testável.
  */
 'use strict';
+const perguntas = require('./perguntas');
 
 const MAX_SUMMARY = 240;
 const MAX_RESULT_LINES = 20;
@@ -23,6 +24,8 @@ function summarize(name, input) {
     case 'WebSearch': return str('query') || '';
     case 'Task': return str('description') || str('prompt') || '';
     case 'TodoWrite': return Array.isArray(i.todos) ? `${i.todos.length} itens` : '';
+    // Pergunta com opções (perguntas.js): o que foi perguntado, uma pergunta atrás da outra.
+    case 'AskUserQuestion': return Array.isArray(i.questions) ? i.questions.map((q) => (q && typeof q.question === 'string' ? q.question : '')).filter(Boolean).join(' · ') : '';
     default: {
       if (name.startsWith('mcp__navegador__')) return navegadorSummary(name.slice('mcp__navegador__'.length), i);
       if (name.startsWith('mcp__gmail__')) return gmailSummary(name.slice('mcp__gmail__'.length), i);
@@ -86,6 +89,16 @@ function resultText(content) {
 }
 
 /**
+ * O que a pessoa respondeu num cartão de perguntas (o `tool_use_result` do evento, { questions, answers }), uma linha
+ * por pergunta: "Qual cor? → Verde". null = não é o resultado de uma pergunta respondida (o texto da CLI segue valendo).
+ */
+function respostasDaPergunta(r) {
+  if (!r || typeof r !== 'object' || !r.answers || typeof r.answers !== 'object') return null;
+  const linhas = Object.entries(r.answers).map(([p, v]) => `${p} → ${Array.isArray(v) ? v.join(', ') : String(v)}`);
+  return linhas.length > 0 ? linhas.join('\n') : null;
+}
+
+/**
  * Eventos de ferramenta de um evento do stream-json. `names` (Map tool_use_id → nome) é do chamador: o
  * tool_result não traz o nome, só o id. Devolve [] para eventos sem ferramenta.
  */
@@ -102,7 +115,13 @@ function toolEventsFrom(ev, names) {
     for (const b of ev.message.content) {
       if (!b || b.type !== 'tool_result') continue;
       const name = (typeof b.tool_use_id === 'string' && names.get(b.tool_use_id)) || null;
-      out.push({ kind: 'result', name, ok: b.is_error !== true, text: resultText(b.content) });
+      // Pergunta com opções: respondida, o que a pessoa escolheu; fechada (ou que não deu para mostrar), uma frase para
+      // ela no lugar da instrução que a recusa leva ao agente.
+      const texto = resultText(b.content);
+      const recusada = name === perguntas.FERRAMENTA && b.is_error === true ? perguntas.recusaParaAPessoa(texto) : null;
+      if (recusada !== null) { out.push({ kind: 'result', name, ok: recusada.ok, text: recusada.text }); continue; }
+      const respondido = name === perguntas.FERRAMENTA && b.is_error !== true ? respostasDaPergunta(ev.tool_use_result) : null;
+      out.push({ kind: 'result', name, ok: b.is_error !== true, text: respondido !== null ? resultText(respondido) : texto });
     }
   }
   return out;

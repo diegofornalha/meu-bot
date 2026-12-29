@@ -99,6 +99,8 @@ import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js"
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
 import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claude.js";
 import { ligarPlano, paintPlano } from "./conversa/planejar.js";
+import { esquecerPergunta, ligarPerguntas, paintPergunta } from "./conversa/perguntas.js";
+import { aoMudarSugestoes, assinarSugestoes, conferirSugestoes, estadoDasSugestoes, ligarSugestoes, mudarSugestoes } from "./conversa/perguntas-adicional.js";
 import { ligarArquivos, porFaixa } from "./conversa/arquivos.js";
 import { abrirLateral, alternarLateral, ligarLateral, paintLateral } from "./conversa/lateral.js";
 import { desenharTemas } from "./conversa/tema-bloco.js";
@@ -617,6 +619,7 @@ function syncComposer(): void {
   modelSelect.disabled = tab === null;
   syncModelos();
   paintPlano();
+  paintPergunta();
   paintLateral();
   keyPill.textContent = tab === null ? "modo" : `modo · ${tab.model}`;
   hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
@@ -962,6 +965,7 @@ function detachTab(id: string): void {
  *  automática): Novo, Cmd+N ou a lista lateral abrem a próxima. */
 function afterTabGone(id: string): void {
   limparAnexos(id);
+  esquecerPergunta(id);
   if (conversaAcompanhada === id) acompanhar(null); // fechou a que acompanhava: se outra tomar a frente, o activate avisa
   if (activeId !== id) { renderSidebar(); return; }
   const last = [...tabs.keys()].at(-1);
@@ -2368,6 +2372,8 @@ ligarAcessoWeb($("acesso-web-line"), $("acesso-web-text"), () => modulosPage?.op
 ligarMaisContas();
 // O adicional "Esforço do Claude": o botão do medidor (ligarEsforcoClaude) acompanha o estado dele.
 ligarEsforcoAdicional();
+// O adicional "Sugestões": o estado para o cartão da página Módulos (o cartão da conversa é o ligarPerguntas, abaixo).
+ligarSugestoes();
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
   if (ev.key === "Enter" && !ev.shiftKey) {
@@ -2467,6 +2473,7 @@ ligarBackendFalta();
 ligarModeloClaude();
 ligarEsforcoClaude();
 ligarPlano();
+ligarPerguntas();
 ligarLateral();
 ligarArquivos();
 let navAskedPro = false;
@@ -2881,6 +2888,9 @@ void (async () => {
       // Adicional "Tema pelo chat" (bloco Adicionais), que é também um módulo com repositório próprio: o cartão o instala e
       // liga nesta máquina, e "Personalizar" abre os campos dele em Configurações › Aparência.
       tema: !temTema(caps) ? null : { estado: estadoDoTema, assinar: assinarTema, conferir: conferirTema, mudar: mudarTema, configurar: () => abrirConfiguracoesEm("aparencia") },
+      // Adicional "Sugestões" (bloco Adicionais): o agente pergunta com opções para clicar; o cartão vende e leva ao módulo que
+      // liga o recurso na máquina. No app de máquina fixa (o Compartilhado) não existe: lá o turno não pede o cartão.
+      sugestoes: !caps.chat || caps.maquinaFixa !== null ? null : { estado: estadoDasSugestoes, assinar: assinarSugestoes, conferir: conferirSugestoes, mudar: mudarSugestoes },
       maisContas: !caps.chat || caps.maquinaFixa !== null ? null : {
         estado: estadoDasMaisContas, assinar: assinarMaisContas, conferir: conferirMaisContas, mudar: mudarMaisContas,
         configurar: () => { const t = TUTORIAIS.find((x) => x.id === "contas-claude"); if (t !== undefined) openGuide(t); },
@@ -2908,6 +2918,7 @@ void (async () => {
     aoMudarAcessoWeb(() => modulosPage?.repintarLista());
     aoMudarMaisContas(() => modulosPage?.repintarLista());
     aoMudarEsforco(() => modulosPage?.repintarLista());
+    aoMudarSugestoes(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
     aoMudarTema(() => { modulosPage?.repintarLista(); rethemeTerminals(); });
     aoAbrirModulos(() => modulosPage?.open());

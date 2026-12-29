@@ -21,6 +21,9 @@
  * computador da pessoa por um MCP e não pode gravar aqui). `mcpPorPerfil` (backend 1.18.40) é para o módulo em que
  * cada MCP vale num lugar (um só no chat, outro só no WhatsApp): do objeto só entra a parte do perfil do turno. Os do
  * WhatsApp só entram no nível "age": não há como saber se a ferramenta de um MCP qualquer só lê. Sem módulos, nada muda.
+ * `perguntas: true` (backend 1.18.55) só vale no módulo do produto das Sugestões (perguntas.js): com ele ligado, o turno
+ * do perfil roda em duas vias e o agente pergunta com opções para clicar. Aqui a licença da máquina não entra
+ * (`perguntasLigadas`): o direito quem confere é o app, que só manda o cabeçalho do turno para quem o tem.
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -110,6 +113,26 @@ function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF, nivel = null 
 }
 
 /**
+ * Há um módulo ligado, do produto `produto`, que pede `perguntas: true` para este perfil? Lido a cada turno, como o
+ * resto. Só o produto das Sugestões liga as perguntas: o `turno.json` de outro produto (um fork, um módulo importado
+ * pelo link) com o mesmo campo não liga nada.
+ */
+function perguntasLigadas(perfil, produto, { base = BASE } = {}) {
+  let ids = [];
+  try { ids = fs.readdirSync(base).filter((d) => ID_RE.test(d)).sort(); } catch (_) { return false; }
+  for (const id of ids) {
+    const dir = path.join(base, id);
+    if (!fs.existsSync(path.join(dir, 'ligado'))) continue;
+    let t;
+    try { t = JSON.parse(fs.readFileSync(path.join(dir, 'turno.json'), 'utf8')); } catch (_) { continue; }
+    if (t === null || typeof t !== 'object' || t.produto !== produto || t.perguntas !== true) continue;
+    const perfis = Array.isArray(t.perfis) ? t.perfis : [];
+    if (perfis.includes(perfil) || perfis.includes('*')) return true;
+  }
+  return false;
+}
+
+/**
  * Junta listas de ferramentas bloqueadas (a do nível do WhatsApp e a dos módulos) numa só, sem repetição e só com
  * nomes de ferramenta válidos; a ordem é a de chegada. O que não é lista ou não é nome fica de fora.
  */
@@ -173,4 +196,4 @@ function provedores(produtoOk, { base = BASE, conf = CONF } = {}) {
   return out;
 }
 
-module.exports = { BASE, CONF, lerEnv, expandir, paraPerfil, unirBloqueadas, ajusteDaAcao, arquivoMcp, provedores };
+module.exports = { BASE, CONF, lerEnv, expandir, paraPerfil, perguntasLigadas, unirBloqueadas, ajusteDaAcao, arquivoMcp, provedores };

@@ -17,6 +17,7 @@ import { lerProvedores, recuoDoTurno, tempoLimiteMs } from "../../shared/modelos
 import { CABECALHO_MODELO_CLAUDE, lerModelosClaude } from "../../shared/modelo-claude";
 import { CABECALHO_DESFAZER } from "../../shared/desfazer";
 import { CABECALHO_DESENHOS } from "../../shared/desenhos";
+import { CABECALHO_PERGUNTAS, lerPerguntaDoStream, type PerguntaDoStream } from "../../shared/perguntas";
 import { CABECALHO_ESFORCO_CLAUDE, lerEsforcos } from "../../shared/esforco-claude";
 import { alreadySeenPrefix, buildSummaryRequest, caminhosDosAnexos, estimateTokens, planContext, toWire, validateSummary, type OutgoingMessage } from "../conversa/context";
 import type { AnexoGuardado } from "../conversa/anexos-core";
@@ -24,6 +25,7 @@ import { applyOps, buildMemoryRequest, getMemory, memorySystemMessage, NOTAS_MAX
 import { getBackendModel, getBackendPort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
 import { esforcoParaOTurno } from "../conversa/esforco-adicional";
 import { notaDoTemaPara, ouvirTema } from "../tema/tema-adicional";
+import { perguntasParaOTurno, perguntasPendentes } from "../conversa/perguntas";
 import { ensureTunnel, execNaMaquina, markDegraded, TunnelFatalError } from "./tunnel";
 import { COMANDO_LOG_BACKEND, SEM_CONEXAO_PARA_O_LOG, classificarPreflight, conexaoConferida, detalheTentativa, deveDiagnosticar, dicaDoLog, erroFinal, logFoiLido, textoPreflight, type FalhaPreflight } from "./preflight-core";
 import { evento } from "../app/depuracao";
@@ -115,6 +117,8 @@ interface PostOptions {
   onNotice?: ((text: string, tipo?: string) => void) | undefined;
   /** Atividade do agente (ferramenta usada / resultado), chunk x_meu_bot.tool. */
   onTool?: ((tool: ToolEvent) => void) | undefined;
+  /** O agente perguntou com opções para clicar, ou uma pergunta deixou de esperar (chunk x_meu_bot.pergunta). */
+  onPergunta?: ((pergunta: NonNullable<PerguntaDoStream>) => void) | undefined;
   extraHeaders?: Record<string, string> | undefined;
 }
 
@@ -149,7 +153,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
             if (!line.startsWith("data:")) continue;
             const data = line.slice(5).trim();
             if (data === "[DONE]") return;
-            let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; error?: { message?: string }; x_meu_bot?: { fallback?: { from: string; to: string; reason: string; tipo?: string }; tool?: ToolEvent; erro?: unknown; uso?: unknown }; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+            let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; error?: { message?: string }; x_meu_bot?: { fallback?: { from: string; to: string; reason: string; tipo?: string }; tool?: ToolEvent; pergunta?: unknown; erro?: unknown; uso?: unknown }; usage?: { prompt_tokens?: number; completion_tokens?: number } };
             try { chunk = JSON.parse(data) as typeof chunk; } catch { continue; }
             const fb = chunk.x_meu_bot?.fallback;
             if (fb !== undefined) {
@@ -160,6 +164,8 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
             }
             const tool = chunk.x_meu_bot?.tool;
             if (tool !== undefined && (tool.kind === "use" || tool.kind === "result")) opts.onTool?.(tool);
+            const pergunta = lerPerguntaDoStream(chunk.x_meu_bot?.pergunta);
+            if (pergunta !== null) opts.onPergunta?.(pergunta);
             erro = lerErroDoTurno(chunk.x_meu_bot?.erro) ?? erro;
             const choice = chunk.choices?.[0];
             if (typeof choice?.delta?.content === "string" && choice.delta.content !== "") {
@@ -204,11 +210,11 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
 
 const IDLE_MS = 60_000;
 
-async function postWithReconnect(host: string, localPort: number, apiKey: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<HttpReply> {
+async function postWithReconnect(host: string, localPort: number, apiKey: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void, onPergunta?: (pergunta: NonNullable<PerguntaDoStream>) => void): Promise<HttpReply> {
   // Anexos: os caminhos também vão à parte, para o backend liberar a leitura das pastas deles (backend antigo ignora).
   const anexos = caminhosDosAnexos(messages);
   const body = JSON.stringify({ model, messages: toWire(messages), stream: true, ...(anexos.length === 0 ? {} : { x_meu_bot_anexos: anexos }) });
-  const opts: PostOptions = { overallMs: timeoutFor(model), idleMs: IDLE_MS, signal, onDelta, onNotice, onTool, extraHeaders };
+  const opts: PostOptions = { overallMs: timeoutFor(model), idleMs: IDLE_MS, signal, onDelta, onNotice, onTool, onPergunta, extraHeaders };
   const started = Date.now();
   try {
     return await httpPostStream(localPort, "/v1/chat/completions", apiKey, body, opts);
@@ -342,11 +348,11 @@ async function readyTunnel(host: string, out: Sender | null, signal?: AbortSigna
 }
 
 /** Uma chamada completa ao backend (túnel pronto + POST + parse). Reutilizada pelo chat e pelas tarefas de fundo. */
-export async function chatCompletion(host: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<{ text: string; finishReason: string; streamed: boolean; resumed: boolean; provider: string; usage?: UsoDoTurno | undefined; erro?: ErroDoTurno | undefined }> {
+export async function chatCompletion(host: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void, onPergunta?: (pergunta: NonNullable<PerguntaDoStream>) => void): Promise<{ text: string; finishReason: string; streamed: boolean; resumed: boolean; provider: string; usage?: UsoDoTurno | undefined; erro?: ErroDoTurno | undefined }> {
   const tunnel = await readyTunnel(host, out, signal);
   out?.send("backend:status", { host, state: "ready", detail: `túnel ativo · ${model}` });
   const t0 = Date.now();
-  const res = await postWithReconnect(host, tunnel.localPort, tunnel.apiKey, model, messages, out, signal, onDelta, extraHeaders, onNotice, onTool);
+  const res = await postWithReconnect(host, tunnel.localPort, tunnel.apiKey, model, messages, out, signal, onDelta, extraHeaders, onNotice, onTool, onPergunta);
   const streamed = res.body === "";
   const resumed = String(res.headers["x-session-resumed"] ?? "") === "true";
   // Quem respondeu de fato (X-Provider do backend): a prova é o cabeçalho, não o que o modelo diz de si.
@@ -717,8 +723,12 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     // inclusive quando outro provedor falha e a conversa cai no agente.
     const modeloClaude = getClaudeModel(host);
     // O esforço: a escolha da pessoa, ou Baixo quando o medidor é um adicional à venda que ela não tem (esforco-adicional.ts).
+    // Perguntas com opções (módulo Sugestões): só com o direito da conta e fora do celular (conversa/perguntas.ts). Lido
+    // junto do esforço, para um não segurar o outro.
+    const dasPerguntas = perguntasParaOTurno(host, pelaWeb);
     const esforcoClaude = await esforcoParaOTurno(host);
-    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", [CABECALHO_DESFAZER]: turnoId, ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
+    const comPerguntas = await dasPerguntas;
+    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", [CABECALHO_DESFAZER]: turnoId, ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...(comPerguntas ? { [CABECALHO_PERGUNTAS]: "1" } : {}), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
     log(`contexto ${conversationId}: modo=${plan.mode} enviadas=${plan.sentCount}/${conv.backendMessages.length}${memory === undefined ? "" : " +memória"} seen=${seen}`);
     let fallbackNote: string | undefined;
     // "Deixe o app rosa": o bloco ```tema vale assim que fecha, com a resposta ainda chegando.
@@ -738,7 +748,11 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
       if (cancelled()) return;
       out.send("chat:notice", { conversationId, text: `⚠ ${notice}` });
       if (tipo !== "conta" && tipo !== "espera") out.send("backend:status", { host, state: "degraded", detail: notice });
-    }, (tool) => { if (!cancelled()) out.send("chat:tool", { conversationId, tool }); });
+    }, (tool) => { if (!cancelled()) out.send("chat:tool", { conversationId, tool }); }, (p) => {
+      // Pergunta com opções: a janela mostra o cartão da vez; quando ele deixa de esperar, sai (ou entra o seguinte).
+      const daVez = p.tipo === "nova" ? perguntasPendentes.chegou(conversationId, p.pergunta) : perguntasPendentes.acabou(conversationId, p.id);
+      if (!cancelled()) out.send("chat:pergunta", { conversationId, pergunta: daVez });
+    });
     if (cancelled()) return null;
     // Quem respondeu fica na mensagem (a bolha mostra, o export leva, e sobrevive ao fechar/abrir).
     conv.backendMessages.push({ role: "assistant", content: text, provider, ...(fallbackNote === undefined ? {} : { fallback: fallbackNote }) });
@@ -798,6 +812,8 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     if (!cancelled()) out.send("chat:error", { conversationId, kind: "backend", message, ...(typeof backendCode === "string" ? { code: backendCode } : {}) });
   } finally {
     delete conv.abort;
+    // O turno acabou (bem, mal ou parado): nenhum cartão de pergunta fica na tela esperando.
+    if (perguntasPendentes.limpar(conversationId) && !cancelled()) out.send("chat:pergunta", { conversationId, pergunta: null });
     if (conv.pendingNote !== undefined && conv.backendMessages.includes(userMsg)) { delete conv.pendingNote; persistConversations(); }
     saveTranscript(conv);
     void avisarArquivos(out, conv, turnoId, userMsg);
