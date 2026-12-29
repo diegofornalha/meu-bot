@@ -40,13 +40,20 @@ function ler(): Guardado {
   return guardado;
 }
 function escrever(g: Guardado): void { gravar(ARQ(), JSON.stringify(g)); guardado = g; }
+/** Esquece tudo. A memória vem antes do disco: se a gravação falhar, a conexão cai do mesmo jeito. */
+function esquecer(): void { guardado = GUARDADO_VAZIO; try { escrever(GUARDADO_VAZIO); } catch (e) { log(`não apagou o que estava guardado: ${e instanceof Error ? e.message : String(e)}`); } }
+/** O que está guardado é de quem está na conta agora? De outra pessoa, nada vale. */
+function conferirDono(): void { const conta = contaView().conta; if (conta !== null && ler().conta !== null && ler().conta !== conta.id) esquecer(); }
 
-/** A chave fixa deste computador, cifrada pelo sistema. Uma que não abre é trocada, e com ela saem os navegadores aprovados. */
-async function identidade(): Promise<Identidade> {
+/**
+ * A chave fixa deste computador, cifrada pelo sistema. Uma que não abre pode ser só o Chaveiro ocupado ou negado agora:
+ * sozinho, o app tenta de novo depois. Só o clique em ligar (`trocar`) faz outra, e com ela saem os navegadores aprovados.
+ */
+async function identidade(trocar: boolean): Promise<Identidade> {
   if (!safeStorage.isEncryptionAvailable()) throw new Error("este computador não tem onde guardar a chave com segurança");
   if (fs.existsSync(ARQ_CHAVE())) {
     try { return await importarIdentidade(safeStorage.decryptString(fs.readFileSync(ARQ_CHAVE()))); }
-    catch (e) { log(`a chave guardada não abriu: ${e instanceof Error ? e.message : String(e)}`); escrever({ ...ler(), navegadores: [] }); }
+    catch (e) { if (!trocar) throw e; log(`a chave guardada não abriu, fiz outra: ${e instanceof Error ? e.message : String(e)}`); escrever({ ...ler(), navegadores: [] }); }
   }
   const nova = await novaIdentidade(true);
   gravar(ARQ_CHAVE(), safeStorage.encryptString(await exportarIdentidade(nova)));
@@ -63,18 +70,20 @@ async function perguntar(p: PedidoDeAprovacao): Promise<boolean> {
   const r = await dialog.showMessageBox(win, {
     type: "question", buttons: ["Permitir", "Não permitir"], defaultId: 1, cancelId: 1, noLink: true, signal: p.cancelado,
     message: "Permitir este navegador?",
-    detail: `${p.nome}\n\nCódigo: ${codigoLegivel(p.codigo)}\n\nPermita só se o mesmo código aparece agora no seu celular. Este navegador vai ler as suas conversas e dar ordens ao agente neste computador.`,
+    detail: `Código: ${codigoLegivel(p.codigo)}\n\n${p.nome}\n\nPermita só se o mesmo código aparece agora no seu celular. Este navegador vai ler as suas conversas e dar ordens ao agente neste computador.`,
   });
   const sim = r.response === 0 && !p.cancelado.aborted;
   if (sim) void registrarAcessoWeb("navegador-aprovado", p.nome);
   return sim;
 }
 
-async function ajustar(): Promise<void> {
+async function ajustar(trocarChave = false): Promise<void> {
+  clearTimeout(novaTentativa);
+  conferirDono();
   const minha = ++vez, deve = cabe() && ler().ligado && contaView().conta !== null;
   if (!deve) { ponta?.desligar(); ponta = null; ouvirHost(null); avisar(); return; }
   if (ponta !== null) { ponta.acordar(); return; }
-  const eu = await identidade();
+  const eu = await identidade(trocarChave);
   if (minha !== vez) return;
   const nova = new PontaDoComputador({
     lugar: `${deviceIdentidade().id}:${produto().nome}`, identidade: eu,
@@ -88,9 +97,11 @@ async function ajustar(): Promise<void> {
   nova.ligar();
   avisar();
 }
-const ajustarSemEsperar = (): void => { void ajustar().catch((e: unknown) => { log(`não ligou: ${e instanceof Error ? e.message : String(e)}`); }); };
+let novaTentativa: ReturnType<typeof setTimeout> | undefined;
+const ajustarSemEsperar = (): void => { void ajustar().catch((e: unknown) => { log(`não ligou, tento de novo em 1 min: ${e instanceof Error ? e.message : String(e)}`); novaTentativa = setTimeout(ajustarSemEsperar, 60_000); }); };
 
 export async function estadoDoAcessoWeb(): Promise<AcessoWebEstado> {
+  conferirDono();
   const conta = contaView().conta, incluido = conta?.licenca.semPrazo === true;
   const liberado = cabe() && conta !== null && (incluido || acessoAddonNaLicenca(licencaDaConta(), ADDON_ACESSO_WEB) === "ok");
   const dentro = ponta?.dentro ?? [];
@@ -117,8 +128,8 @@ export async function conferirAcessoWeb(): Promise<AcessoWebEstado> {
 }
 export async function mudarAcessoWeb(ligar: boolean): Promise<AcessoWebEstado> {
   if (ligar && !(await estadoDoAcessoWeb()).liberado) throw new Error("o Acesso pela web não está liberado para esta conta");
-  escrever({ ...ler(), ligado: ligar });
-  try { await ajustar(); } catch (e) { escrever({ ...ler(), ligado: false }); throw e; }
+  escrever({ ...ler(), conta: contaView().conta?.id ?? null, ligado: ligar });
+  try { await ajustar(ligar); } catch (e) { escrever({ ...ler(), ligado: false }); throw e; }
   void registrarAcessoWeb(ligar ? "ligado" : "desligado", null);
   return estadoDoAcessoWeb();
 }
@@ -131,12 +142,12 @@ export async function removerNavegador(chave: unknown): Promise<AcessoWebEstado>
 }
 
 /** O computador acordou ou a rede voltou: liga de novo sem esperar. */
-export const acordarAcessoWeb = (): void => { ponta?.acordar(); };
-export function encerrarAcessoWeb(): void { vez++; ponta?.desligar(); ponta = null; ouvirHost(null); }
+export const acordarAcessoWeb = (): void => { if (ponta !== null) ponta.acordar(); else if (ler().ligado) ajustarSemEsperar(); };
+export function encerrarAcessoWeb(): void { vez++; clearTimeout(novaTentativa); ponta?.desligar(); ponta = null; ouvirHost(null); }
 export function iniciarAcessoWeb(): void {
   if (!cabe()) return;
   // Saiu da conta: quem entrar depois não herda nem a chave de ligar nem os navegadores aprovados.
-  aoSair(() => { escrever(GUARDADO_VAZIO); ajustarSemEsperar(); });
+  aoSair(() => { esquecer(); ajustarSemEsperar(); });
   aoEntrar(ajustarSemEsperar);
   ajustarSemEsperar();
 }

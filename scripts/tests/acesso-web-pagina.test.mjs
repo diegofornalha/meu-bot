@@ -54,13 +54,26 @@ test("primeira vez: só pede acesso com o toque, mostra o mesmo código do compu
   void p.l.ligar(); await p.ate("pedir"); assert.equal(m.e.h1, 0, "nada de aperto de mão sem o toque");
   await assert.rejects(p.l.pedir("listar"), /sem conexão/);
   void p.l.pedirAcesso(); const s = await p.ate("codigo"); assert.equal(s.codigo, m.e.perguntas[0].codigo); assert.equal(m.e.perguntas[0].nome, "Safari no iPhone");
-  responder(true); await p.ate("dentro"); assert.equal(m.e.pinos.size, 1);
+  responder(true); assert.equal((await p.ate("confirmar")).codigo, s.codigo); assert.equal(m.e.pinos.size, 0, "a chave só fica depois que a pessoa confirma"); await assert.rejects(p.l.pedir("listar"), /sem conexão/); await p.l.confirmar(); await p.ate("dentro"); assert.equal(m.e.pinos.size, 1);
   assert.deepEqual(await p.l.pedir("listar"), { fiz: "listar" });
   await p.l.pedir("ler", { conversa: "x" }); m.ponta.aoVivo({ conversa: "x", s: "texto", texto: "oi" }); m.ponta.aoVivo({ conversa: "x", s: "fim", motivo: null }); await ate(() => p.sinais.length === 2, "sinais"); assert.deepEqual(p.sinais.map((x) => x.texto ?? x.s), ["oi", "fim"]);
   // De volta outro dia: entra direto. Removido no computador: cai na hora e não insiste.
   p.l.desligar(); const q = await m.pagina(eu); void q.l.ligar(); await q.ate("dentro"); assert.equal(m.e.perguntas.length, 1);
   m.ponta.remover(eu.publica); assert.equal((await q.ate("parou")).motivo, "sem-acesso"); const antes = m.e.conexoes; await respiro(40); assert.equal(m.e.conexoes, antes);
   m.ponta.desligar();
+});
+test("quem está no meio não entra dizendo que pode: sem código, para; com o código dele, espera a pessoa confirmar", async (t) => {
+  for (const espera of [false, true]) {
+    const mau = await c.novaIdentidade(), pinos = new Map(); let s, ap, ses, fila = Promise.resolve();
+    const l = new Ligacao({ lugar: LUGAR, nome: "Safari no iPhone", identidade: await nav.novaIdentidade(), pedirPasse: async () => ({ passe: "x" }), mudou() {}, aoVivo() {}, pinos: { ler: async (k) => pinos.get(k) ?? null, gravar: async (k, v) => { pinos.set(k, v); } },
+      abrir: () => { const diz = (m) => s.onmessage?.({ data: JSON.stringify(m) }); s = { close() {}, send: (x) => { fila = fila.then(async () => { const { d } = JSON.parse(x); if (ap === undefined) { ap = await c.apertoDoComputador(mau, LUGAR, d); diz({ t: "m", d: ap.h2 }); return; } if (ses === undefined) { ses = (await ap.receber(d)).sessao; for (const m of [...(espera ? [{ t: "espera", ateMs: 9 }] : []), { t: "pronto" }]) for (const p of await ses.cifrar(JSON.stringify(m))) diz({ t: "m", d: p }); } }); } }; setImmediate(() => diz({ t: "estado", computador: true })); return s; } });
+    t.after(() => { l.desligar(); }); void l.ligar(); await ate(() => l.estado.fase === "pedir", "pedir"); void l.pedirAcesso();
+    await ate(() => l.estado.fase === (espera ? "confirmar" : "parou"), JSON.stringify(l.estado)); assert.equal(pinos.size, 0); await assert.rejects(l.pedir("enviar", { conversa: "x", texto: "segredo" }), /sem conexão/);
+  }
+});
+test("removido enquanto estava fora: ao voltar fica sabendo, sem abrir pergunta no computador", async (t) => {
+  const m = await montar(t), eu = await nav.novaIdentidade(), a = await m.pagina(eu); void a.l.ligar(); await a.ate("pedir"); void a.l.pedirAcesso(); await a.ate("confirmar"); await a.l.confirmar(); a.l.desligar();
+  m.ponta.remover(eu.publica); const b = await m.pagina(eu); void b.l.ligar(); assert.equal((await b.ate("parou")).motivo, "removido"); assert.equal(m.e.perguntas.length, 1);
 });
 test("enquanto não aprovado, uma queda não gera outro código sozinha", async (t) => {
   const m = await montar(t, { perguntar: () => new Promise(() => {}) }), p = await m.pagina(await nav.novaIdentidade());
@@ -78,7 +91,7 @@ test("negado, login vencido, sem o adicional e chave trocada param e dizem por q
   void y.l.pedirAcesso(true); await ate(() => m.e.perguntas.length === 2, "a pessoa pediu de novo"); await ate(() => y.l.estado.motivo === "negado", "negado"); m.ponta.desligar();
 });
 test("computador fora do ar: diz quando foi visto e entra sozinha quando ele volta", async (t) => {
-  const m = await montar(t), eu = await nav.novaIdentidade(), a = await m.pagina(eu); void a.l.ligar(); await a.ate("pedir"); void a.l.pedirAcesso(); await a.ate("dentro"); a.l.desligar();
+  const m = await montar(t), eu = await nav.novaIdentidade(), a = await m.pagina(eu); void a.l.ligar(); await a.ate("pedir"); void a.l.pedirAcesso(); await a.ate("confirmar"); await a.l.confirmar(); a.l.desligar();
   m.e.noAr = false; const p = await m.pagina(eu); void p.l.ligar(); assert.equal((await p.ate("fora")).vistoEm, 5);
   [...m.navs.values()].at(-1).diz({ t: "estado", computador: true }); await p.ate("dentro"); p.l.desligar(); m.ponta.desligar();
 });
@@ -94,7 +107,7 @@ test("a conversa na página: ao vivo, mensagem escrita no computador, fim e erro
 });
 test("nomes, datas e a ordem dos computadores", () => {
   const ua = { "Safari no iPhone": "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Version/19.0 Mobile/15E148 Safari/604.1", "Chrome no iPhone": "Mozilla/5.0 (iPhone) CriOS/140 Mobile Safari/604.1", "Chrome no Android": "Mozilla/5.0 (Linux; Android 16) Chrome/140 Mobile Safari/537.36", "Edge no Windows": "Mozilla/5.0 (Windows NT 10.0) Chrome/140 Safari/537.36 Edg/140" };
-  for (const [nome, u] of Object.entries(ua)) { assert.equal(pg.nomeDoNavegador(u), nome); assert.equal(core.nomeDoNavegador(JSON.stringify({ c: "ola", nome })), nome); }
+  for (const [nome, u] of Object.entries(ua)) { assert.equal(pg.nomeDoNavegador(u), nome); assert.equal(core.lerOla(JSON.stringify({ c: "ola", nome })).nome, nome); }
   const agora = Date.parse("2026-12-29T15:00:00"); assert.equal(pg.quando(agora - 5000, agora), "agora há pouco"); assert.equal(pg.quando(agora - 12 * 60_000, agora), "há 12 min"); assert.match(pg.quando(agora - 86_400_000, agora), /^28\/12/);
   const l = pg.escolhas([{ device: "a", nome: "Velho", apps: [{ app: "meu-bot", noAr: false, vistoEm: 1 }] }, { device: "b", nome: "Mac", apps: [{ app: "meu-bot", noAr: false, vistoEm: 9 }, { app: "meu-bot-staging", noAr: true, vistoEm: null }] }]);
   assert.deepEqual(l.map((e) => [e.nome, e.detalhe]), [["Mac", "meu-bot-staging"], ["Mac", "meu-bot"], ["Velho", null]]);
@@ -102,7 +115,8 @@ test("nomes, datas e a ordem dos computadores", () => {
 test("a página só usa o que é nosso e limpa o texto do agente", () => {
   const html = ler("conta-api/public/remoto/index.html"), js = ler("conta-api/public/remoto/remoto.js");
   assert.doesNotMatch(html, /https?:|analytics|style=|<script>/); assert.match(js, /DOMPurify\.sanitize\(marked\.parse/); assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.write/);
-  for (const t of ["img", "form", "style"]) assert.match(js, new RegExp(`FORBID_TAGS: \\[[^\\]]*"${t}"`));
+  const lista = (n) => js.match(new RegExp(`${n}: \\[([^\\]]*)\\]`))[1]; assert.doesNotMatch(js, /USE_PROFILES:/);
+  for (const t of ["img", "form", "style", "button", "input"]) assert.ok(!lista("ALLOWED_TAGS").includes(`"${t}"`), t); for (const a of ["id", "class", "style", "name"]) assert.ok(!lista("ALLOWED_ATTR").includes(`"${a}"`), a);
 });
 
 const estado = (x = {}) => ({ liberado: true, ligado: true, incluido: true, logado: true, aVenda: null, conectado: true, endereco: "https://console.exemplo/remoto", navegadores: [], ...x });
@@ -118,9 +132,9 @@ test("o cartão: só para quem tem ou pode comprar, vem desligado, e o Pro não 
 test("onde existe, o que fica guardado e a leitura da conversa", () => {
   const app = { chat: true, maquinaFixa: null, paginaUnica: null }; assert.equal(temAcessoWeb(app), true);
   for (const x of [{ chat: false }, { maquinaFixa: "vm" }, { paginaUnica: "modulos" }]) assert.equal(temAcessoWeb({ ...app, ...x }), false, JSON.stringify(x));
-  assert.deepEqual(core.lerGuardado({ ligado: "sim", navegadores: [1] }), { ligado: false, navegadores: [] }); assert.deepEqual(core.lerGuardado(null), core.GUARDADO_VAZIO);
+  assert.deepEqual(core.lerGuardado({ conta: "u1", ligado: "sim", navegadores: [1] }), { conta: "u1", ligado: false, navegadores: [] }); assert.deepEqual(core.lerGuardado({ ligado: true, navegadores: [] }), core.GUARDADO_VAZIO, "sem dono não vale"); assert.deepEqual(core.lerGuardado(null), core.GUARDADO_VAZIO);
   const ms = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `m${i}` })), l = core.mensagensParaOCelular(ms, 20); assert.deepEqual([l.length, l[0].indice, l.at(-1).texto, l.at(-1).de], [20, 10, "m29", "agente"]);
   const grande = "a".repeat(core.LEITURA_MAX - 10); assert.equal(core.mensagensParaOCelular([{ role: "user", content: "b".repeat(50) }, { role: "assistant", content: grande }], 20).length, 1, "o que não cabe fica para trás");
   const g = core.mensagensParaOCelular([{ role: "assistant", content: grande + "a".repeat(99) }], 20)[0].texto; assert.match(g, /cortada: leia inteira no computador\)$/);
-  const glue = ler("src/main/acesso-web/acesso-web.ts"); assert.match(glue, /dialog\.showMessageBox/, "a pergunta é do sistema: o controle externo não a clica"); assert.match(glue, /aoSair\(\(\) => \{ escrever\(GUARDADO_VAZIO\)/);
+  const glue = ler("src/main/acesso-web/acesso-web.ts"); assert.match(glue, /dialog\.showMessageBox/, "a pergunta é do sistema: o controle externo não a clica"); assert.match(glue, /aoSair\(\(\) => \{ esquecer\(\)/);
 });

@@ -99,6 +99,7 @@ Até a etapa 4, só super admin usa, no staging.
 
 - **Cloudflare:** o plano grátis dá 100 mil requisições por dia; o pago inclui 1 milhão por mês. Na etapa 1, conferir qual é o plano da conta e medir uma conversa real. Texto ao vivo vai em blocos, não letra a letra. Se for preciso pagar, pergunto antes.
 - **Safari** pode apagar a chave depois de uns dias sem uso; aí é só aprovar de novo.
+- **Mesma origem do console:** a página usa o login do console, então um script malicioso no console (ele carrega o Google Analytics) poderia usar a chave deste navegador, sem copiá-la. A página `/remoto` não carrega nada de fora. Separar num subdomínio próprio fica para antes de vender em produção.
 - **PR 845** (Mais contas do Claude) mexe nas mesmas listas de adicionais. Espero ele entrar antes da etapa 4.
 
 ## Verificação

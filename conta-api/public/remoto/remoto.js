@@ -119,6 +119,7 @@ async function usar(e) {
 const PAROU = {
   "sem-acesso": "O acesso a este computador acabou: ele foi removido no computador, ou a assinatura venceu.",
   negado: "O computador não permitiu este navegador, ou passaram os 5 minutos.",
+  removido: "Este navegador foi removido no computador. Para voltar a usar, peça acesso de novo.",
   ocupado: "Outro navegador está pedindo acesso agora. Espere um pouco e peça de novo.",
   tentativas: "Muitos pedidos de acesso nesta hora. Por segurança, o computador só aceita navegador novo mais tarde.",
   caiu: "A conexão caiu antes de pedir o acesso.",
@@ -136,6 +137,7 @@ function pintarLigacao(s) {
   if (s.fase === "fora") { aviso({ sub: nome, texto: `${foraDoAr(s)} Esta página entra sozinha quando ele voltar.`, outra: TROCAR }); return; }
   if (s.fase === "pedir") { aviso({ sub: nome, texto: "É a primeira vez deste navegador. O computador vai perguntar se pode, com um código igual ao que aparece aqui.", acao: { rotulo: "Pedir acesso", fazer: () => l.pedirAcesso() }, outra: TROCAR }); return; }
   if (s.fase === "codigo") { aviso({ sub: nome, codigo: codigoLegivel(s.codigo), texto: "Confira se o mesmo código está na tela do computador e clique em Permitir lá. Vale 5 minutos.", outra: TROCAR }); return; }
+  if (s.fase === "confirmar") { aviso({ sub: nome, codigo: codigoLegivel(s.codigo), texto: "O computador mostrou este mesmo código e você clicou em Permitir? Se nada apareceu lá, ou o código era outro, não continue.", acao: { rotulo: "Sim, era este código", fazer: () => l.confirmar() }, outra: { rotulo: "Não", fazer: () => escolher(false) } }); return; }
   if (s.motivo === "login") { pedirLogin("Sua entrada venceu. Entre de novo para continuar."); return; }
   if (s.motivo === "chave") { aviso({ sub: nome, texto: "A chave deste computador mudou desde a última vez. Isso acontece se você reinstalou o meu-bot ou saiu da conta nele. Se não foi o caso, não continue.", acao: { rotulo: "Fui eu, pedir acesso de novo", fazer: () => l.pedirAcesso(true) }, outra: TROCAR }); return; }
   aviso({ sub: nome, texto: PAROU[s.motivo] ?? PAROU.falhou, acao: s.motivo === "sem-acesso" ? { rotulo: "Tentar de novo", fazer: () => l.ligar() } : { rotulo: "Pedir acesso de novo", fazer: () => l.pedirAcesso() }, outra: TROCAR });
@@ -193,7 +195,9 @@ function sinal(s) {
 }
 
 // O texto do agente é dele, não nosso: passa pela limpeza antes de virar página, sem imagem, formulário nem estilo.
-const LIMPEZA = { USE_PROFILES: { html: true }, FORBID_TAGS: ["style", "form", "input", "button", "textarea", "select", "img", "picture", "source", "video", "audio", "dialog"], ALLOWED_ATTR: ["href", "title", "start", "colspan", "rowspan", "target", "rel"], ALLOWED_URI_REGEXP: /^(?:https?|mailto):/i };
+// Lista fechada, sem `id` nem `class`: a resposta não se passa por um botão da página nem toma o lugar de um. Não usar
+// USE_PROFILES aqui: ele troca as duas listas pelas dele.
+const LIMPEZA = { ALLOWED_TAGS: ["#text", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "del", "s", "u", "sub", "sup", "code", "pre", "kbd", "blockquote", "ul", "ol", "li", "a", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "details", "summary"], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false, ALLOWED_ATTR: ["href", "title", "start", "colspan", "rowspan", "target", "rel"], ALLOWED_URI_REGEXP: /^(?:https?|mailto):/i };
 DOMPurify.addHook("afterSanitizeAttributes", (n) => { if (n.tagName === "A") { n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener noreferrer"); } });
 const paraHtml = (texto) => DOMPurify.sanitize(marked.parse(texto, { async: false, gfm: true, breaks: true }), { ...LIMPEZA, RETURN_DOM_FRAGMENT: true });
 const bolhaDoAgente = (texto) => { const d = el("div", "m m-agente"); d.append(paraHtml(texto)); return d; };

@@ -11,11 +11,11 @@ const VIVO_MS = 25_000, PEDIDO_MS = 30_000;
 /**
  * deps: { lugar, nome, identidade, pinos: { ler(lugar), gravar(lugar, chave|null) }, pedirPasse(), abrir(passe), mudou(estado), aoVivo(sinal) }.
  * pedirPasse devolve { passe } ou { fim: "login" | "sem-acesso" } ou null (sem rede agora).
- * estado: { fase: "ligando" | "fora" | "pedir" | "codigo" | "dentro" | "parou", ... }.
+ * estado: { fase: "ligando" | "fora" | "pedir" | "codigo" | "confirmar" | "dentro" | "parou", ... }.
  */
 export class Ligacao {
   #d; #ws = null; #vez = 0; #tentativa = 0; #religar; #pulso; #respondeu = true; #quer = false;
-  #sessao = null; #aperto = null; #codigo = ""; #outro = ""; #aprovado = false; #tocou = false; #n = 0; #pedidos = new Map(); #fila = Promise.resolve(); #saida = Promise.resolve();
+  #sessao = null; #aperto = null; #codigo = ""; #outro = ""; #aprovado = false; #tocou = false; #pediu = false; #fixada = null; #esperou = false; #n = 0; #pedidos = new Map(); #fila = Promise.resolve(); #saida = Promise.resolve();
   estado = { fase: "ligando" };
   constructor(deps) { this.#d = deps; }
 
@@ -26,6 +26,17 @@ export class Ligacao {
     this.#quer = true; this.#tocou = true;
     if (this.#ws !== null && this.estado.fase === "pedir") await this.#apertar(); else await this.#conectar();
   }
+  /**
+   * A pessoa viu o mesmo código no computador e permitiu lá. Só ela sabe disso: quem está no meio também consegue dizer
+   * "pronto", com a chave dele. Antes deste toque nada do que a pessoa escreve sai daqui.
+   */
+  async confirmar() {
+    const s = this.#sessao;
+    if (this.estado.fase !== "confirmar" || s === null) return;
+    await this.#d.pinos.gravar(this.#d.lugar, this.#outro);
+    if (this.#sessao === s) this.#entrar();
+  }
+  #entrar() { this.#aprovado = true; this.#mudar({ fase: "dentro" }); }
   desligar() { this.#quer = false; clearTimeout(this.#religar); this.#largar(); }
   /** A página voltou para a frente ou a rede voltou: confere se a conexão ainda responde. */
   acordar() {
@@ -107,7 +118,7 @@ export class Ligacao {
       this.#aperto = null; this.#sessao = a.sessao;
       this.#ws?.send(JSON.stringify({ d: a.h3 }));
       this.#codigo = a.codigo; this.#outro = a.outro;
-      this.#mandar({ c: "ola", nome: this.#d.nome });
+      this.#mandar({ c: "ola", nome: this.#d.nome, novo: this.#fixada === null, pediu: this.#pediu });
       return;
     }
     const claro = await this.#sessao.decifrar(m.d);
@@ -115,15 +126,23 @@ export class Ligacao {
   }
   async #apertar() {
     // O toque vale por um código só.
-    this.#tocou = false;
-    this.#aperto = await apertoDoNavegador(this.#d.identidade, this.#d.lugar, await this.#d.pinos.ler(this.#d.lugar));
+    this.#pediu = this.#tocou; this.#tocou = false; this.#esperou = false;
+    this.#fixada = await this.#d.pinos.ler(this.#d.lugar);
+    this.#aperto = await apertoDoNavegador(this.#d.identidade, this.#d.lugar, this.#fixada);
     if (this.estado.fase !== "ligando") this.#mudar({ fase: "ligando" });
     this.#ws?.send(JSON.stringify({ d: this.#aperto.h1 }));
   }
   async #tratar(m) {
-    if (m.t === "espera") { this.#mudar({ fase: "codigo", codigo: this.#codigo, ateMs: Date.now() + m.ateMs }); return; }
+    // Vai haver pergunta no computador: se a conexão cair agora, a próxima também espera o toque.
+    if (m.t === "espera") { this.#esperou = true; this.#aprovado = false; this.#mudar({ fase: "codigo", codigo: this.#codigo, ateMs: Date.now() + m.ateMs }); return; }
     if (m.t === "recusado") { await this.#d.pinos.gravar(this.#d.lugar, null); this.#aprovado = false; this.#parar(m.motivo); return; }
-    if (m.t === "pronto") { await this.#d.pinos.gravar(this.#d.lugar, this.#outro); this.#aprovado = true; this.#mudar({ fase: "dentro" }); return; }
+    if (m.t === "pronto") {
+      // Com a chave do computador já guardada, o aperto de mão provou que é ele.
+      if (this.#fixada !== null) { this.#entrar(); return; }
+      if (!this.#esperou) throw new Error("disse que pode sem mostrar o código");
+      if (this.estado.fase === "codigo") this.#mudar({ fase: "confirmar", codigo: this.#codigo });
+      return;
+    }
     if (m.t === "ao-vivo") { this.#d.aoVivo(m); return; }
     if (m.t !== "r") return;
     const p = this.#pedidos.get(m.id);
