@@ -81,6 +81,8 @@ export interface SettingsView {
   abaFixa: AbaFixa;
   /** Módulo "Jogo da cobrinha": com todas as abas fechadas, a cobrinha ocupa a tela; desligado (o padrão), quem aparece é a página Módulos. */
   cobrinha: boolean;
+  /** Módulo "Inspector" ligado: a linha Inspector em Páginas (shared/inspector-modulo.ts). Desligado é o padrão. */
+  inspector: boolean;
   /** Adicional "Anexos na conversa" ligado neste app; null = nunca escolhido (o padrão: ligado só para o super admin). O que vale é o `ligado` de AnexosEstado. */
   anexos: boolean | null;
   /** Adicional "Fila de mensagens" ligado neste app; null = nunca escolhido (o padrão: ligado só para o super admin). O que vale é o `ligado` de FilaEstado. */
@@ -89,7 +91,7 @@ export interface SettingsView {
   modulosRepo: string;
 }
 /**
- * Aba que fica na frente ao abrir: "padrao" = a do produto (Inspector no inspector-staging, Tutoriais nos outros, para
+ * Aba que fica na frente ao abrir: "padrao" = a do produto (a página que a ficha põe na frente, Tutoriais nos outros, para
  * quem chega leigo); "conversa" = sem alfinete, a última conversa; o resto é o id de uma página.
  */
 export type AbaFixa = "padrao" | "conversa" | "tutoriais" | "acervo" | "conta-google" | "gmail" | "computador" | "inspector" | "modulos" | "extensao" | "navegador" | "usuarios";
@@ -120,6 +122,7 @@ export interface SettingsUpdate {
   notificacaoSom?: boolean;
   recursosAvancados?: boolean;
   cobrinha?: boolean;
+  inspector?: boolean;
   anexos?: boolean;
   fila?: boolean;
   aceleracaoHardware?: boolean;
@@ -167,7 +170,7 @@ export type ClienteMcp = "claude-code" | "cursor";
  * e os staging. Tabela em src/main/variant-core.ts.
  */
 /** `"derivado"`: um app cuja ficha vem de fora do repositório (o produto.json do repositório dele, embutido no asar como produto-embutido.json; variant-core.ts `parseFichaExterna` e `FICHA_EMBUTIDA`). */
-export type AppVariant = "client" | "admin" | "client-staging" | "inspector-staging" | "admin-mac" | "derivado";
+export type AppVariant = "client" | "admin" | "client-staging" | "admin-mac" | "derivado";
 /** Canal do app: estável (só o aprovado) ou staging (o que está em teste), como VS Code e VS Code Insiders. */
 export type Canal = "estavel" | "staging";
 /**
@@ -196,7 +199,7 @@ export interface Capabilities {
   navegador: boolean;
   /** meu-bot-admin-mac: o app é só a janela das contas deste Mac (sem seletor de máquinas). */
   usuariosMac: boolean;
-  /** meu-bot-inspector-staging: botão e página Inspector (o MCP Inspector oficial ligado ao controle externo deste app). */
+  /** A ficha do app pediu a página Inspector sempre presente (o MCP Inspector oficial ligado ao controle externo deste app). Nos outros apps da pessoa ele é um módulo que se liga em Módulos (shared/inspector-modulo.ts), e isto fica false. */
   inspector: boolean;
   /**
    * Página própria de um app derivado (o campo `extensao` da ficha; contrato em src/shared/ipc/derivado.ts): o texto do

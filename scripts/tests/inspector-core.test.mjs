@@ -4,8 +4,8 @@ import { createRequire } from "node:module";
 const req = createRequire(import.meta.url);
 const { INSPECTOR_VERSAO, INSPECTOR_PACOTE, SERVIDOR_ID, PARTICAO_INSPECTOR, ERRO_SEM_NPX, argsNpx, ambienteNpx, sessaoJson, urlPagina, urlInspectorPermitida, mesmaOrigem, lerSaida, nodeServe, acharNpx, erroNodeAntigo, erroDaSubida } = req("../../dist/main/inspector/inspector-core.js");
 const { pedidoOk, urlMcp } = req("../../dist/main/controle-remoto/controle-remoto-core.js");
-const { PRODUTOS, produtoDe, capsFor, PAGINAS_INICIAIS, nomesReservados } = req("../../dist/main/app/variant-core.js");
-const { produtosDoCanal, produtosComInstalador } = await import("../release-core.mjs");
+const { PRODUTOS, capsFor, PAGINAS_INICIAIS, nomesReservados } = req("../../dist/main/app/variant-core.js");
+const { produtosDoCanal } = await import("../release-core.mjs");
 
 const TOKEN = "b".repeat(64);
 
@@ -102,39 +102,14 @@ test("erroDaSubida: sem rede, node antigo, porta ocupada, prazo e saída qualque
   assert.equal(erroDaSubida("Error: algo novo\n\n", 2), "O MCP Inspector parou ao subir (npx saiu com 2). (Error: algo novo)");
 });
 
-test("meu-bot-inspector-staging: produto do canal staging, fora do estável e do instalador, abrindo na página Inspector", () => {
-  const p = produtoDe("inspector-staging");
-  assert.deepEqual([p.nome, p.bundleId, p.icone, p.userData, p.herdaDe, p.canal, p.licenca, p.fundeDe, p.addon, p.instalador, p.abreEm], ["meu-bot-inspector-staging", "local.meu-bot-inspector.staging", "assets/icon-inspector-staging.icns", "meu-bot-inspector-staging", "meu-bot-staging", "staging", "meu-bot", null, null, false, "inspector"]);
-  assert.ok(PAGINAS_INICIAIS.includes(p.abreEm));
+test("o app meu-bot-inspector-staging saiu: nenhum produto na tabela nem na release, e o nome fica reservado", () => {
+  assert.equal(PRODUTOS.some((x) => /inspector/.test(`${x.nome} ${x.variant} ${x.bundleId} ${x.icone}`)), false, "nenhuma linha do Inspector");
   const nomes = (ps) => ps.map((x) => x.nome);
-  assert.ok(nomes(produtosDoCanal(PRODUTOS, "staging")).includes(p.nome), "sai na release staging");
-  assert.equal(nomes(produtosDoCanal(PRODUTOS, "estavel")).includes(p.nome), false, "não sai na estável");
-  assert.equal(PRODUTOS.some((x) => x.canal === "estavel" && /inspector/.test(`${x.nome} ${x.variant} ${x.bundleId}`)), false, "nenhuma linha estável do Inspector");
-  assert.equal(nomes(produtosComInstalador(PRODUTOS, "staging")).includes(p.nome), false, "sem .dmg");
-  assert.ok(nomesReservados().has(p.nome));
-});
-
-test("a capacidade inspector é só deste produto; o resto das capacidades é o do meu-bot", () => {
-  for (const x of PRODUTOS) assert.equal(capsFor(x.variant).inspector, x.variant === "inspector-staging", x.nome);
-  assert.deepEqual({ ...produtoDe("inspector-staging").caps, inspector: false }, produtoDe("client").caps);
-  assert.equal(capsFor("inspector-staging", "0.84.0").titulo, "meu-bot-inspector-staging 0.84.0");
-});
-
-test("nada colide com os outros produtos: nome, bundleId, ícone, pasta de dados, esquema e portas", () => {
-  const p = produtoDe("inspector-staging");
-  const outros = PRODUTOS.filter((x) => x !== p);
-  const unico = (campo, valor, de = outros.map((x) => x[campo])) => assert.equal(de.includes(valor), false, `${campo} ${valor} já é de outro produto`);
-  unico("nome", p.nome); unico("bundleId", p.bundleId); unico("icone", p.icone); unico("portaMcp", p.portaMcp);
-  // userData null = a pasta padrão "meu-bot": compara pelo nome efetivo da pasta.
-  unico("userData", p.userData, outros.map((x) => x.userData ?? "meu-bot"));
-  // Porta do backend local e a do Ollama do modo grátis (200 abaixo): só entre os apps da pessoa, que abrem juntos (o admin não sobe backend local).
-  const pessoa = outros.filter((x) => x.caps.chat);
-  unico("portaLocal", p.portaLocal, pessoa.map((x) => x.portaLocal));
-  unico("portaLocal", p.portaLocal - 200, pessoa.flatMap((x) => [x.portaLocal, x.portaLocal - 200, x.portaMcp]));
-  assert.deepEqual([p.portaLocal, p.portaMcp], [8793, 7835]);
-  // E a tabela inteira continua sem repetição (a regra vale para o próximo produto também).
-  for (const campo of ["nome", "bundleId", "icone", "portaMcp", "variant"]) { const vs = PRODUTOS.map((x) => x[campo]); assert.equal(new Set(vs).size, vs.length, `${campo} repetido na tabela`); }
-  const pastas = PRODUTOS.map((x) => x.userData ?? "meu-bot"); assert.equal(new Set(pastas).size, pastas.length, "pasta de dados repetida");
+  for (const canal of ["staging", "estavel"]) assert.equal(nomes(produtosDoCanal(PRODUTOS, canal)).some((n) => /inspector/.test(n)), false, `não sai na release ${canal}`);
+  assert.ok(nomesReservados().has("meu-bot-inspector-staging"), "ninguém reaproveita o nome: há instalações antigas com a pasta de dados dele");
+  // A capacidade `inspector` é o pedido da ficha de um derivado: nenhum app da tabela a tem (lá o Inspector é módulo).
+  for (const x of PRODUTOS) assert.equal(capsFor(x.variant).inspector, false, x.nome);
+  assert.ok(PAGINAS_INICIAIS.includes("inspector"), "uma ficha ainda pode abrir nele");
 });
 
 test("zoom da interface: cabe inteira em painel estreito, nunca abaixo de 0.5 nem acima de 1", async () => {

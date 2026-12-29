@@ -63,7 +63,7 @@ import { aoEntrar, aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirm
 ligarFumaca();
 
 // Cada produto além do meu-bot tem userData próprio (senão dividiria pasta e trava de instância). Antes de tudo.
-// O admin traz o pessoas.json antigo; um produto da pessoa (meu-bot-inspector-staging…) nasce como cópia do meu-bot dela.
+// O admin traz o pessoas.json antigo; um produto da pessoa (um derivado com `herdaDe`) nasce como cópia do meu-bot dela.
 { const ud = userDataName(); const de = produto().herdaDe; if (ud !== null) useVariantUserData(ud, caps().supportAdmin ? migrateAdminPessoas : de !== null ? herdarDe(de, produto().abreEm !== null) : undefined); }
 // O meu-bot adota a pasta do antigo meu-bot-crm (uma vez; a origem fica como backup). Depois de herdar, antes de ler qualquer coisa.
 { const fd = produto().fundeDe; if (fd !== null && !app.commandLine.hasSwitch("user-data-dir")) fundirDe(fd)(app.getPath("userData"), app.getPath("appData")); }

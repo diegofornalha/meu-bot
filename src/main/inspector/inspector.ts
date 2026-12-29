@@ -1,5 +1,5 @@
 /**
- * Inspector (meu-bot-inspector-staging): sobe sob demanda a interface oficial do MCP Inspector pelo `npx`, já apontada
+ * Inspector (módulo do app, shared/inspector-modulo.ts): sobe sob demanda a interface oficial do MCP Inspector pelo `npx`, já apontada
  * para o controle externo (MCP) deste app, e a encerra quando o app fecha. Um processo por app, dividido pelas
  * janelas. O que é decisão (versão, linha de comando, ambiente, leitura da saída, mensagens) está em
  * inspector-core.ts; aqui só o processo, a porta e os arquivos.

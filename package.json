@@ -30,8 +30,7 @@
     "icons": "npm run build:main && node scripts/icons.mjs",
     "assinatura": "node scripts/assinatura.mjs --criar",
     "chave-release": "node scripts/chave-release.mjs",
-    "chave-licenca": "node scripts/chave-licenca.mjs",
-    "dist:inspector-staging": "node scripts/dist.mjs --variant inspector-staging"
+    "chave-licenca": "node scripts/chave-licenca.mjs"
   },
   "devDependencies": {
     "@electron/fuses": "2.1.3",

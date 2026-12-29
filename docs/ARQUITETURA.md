@@ -108,7 +108,8 @@ Nome do exemplo abaixo: `meu-bot-fit`.
    `estavel` tem a versão estável ao lado da de teste.
 
 Linha em `PRODUTOS` e id em `AppVariant` **não** são o caminho de um produto novo: só se justificam quando o app muda
-o próprio core, como o `meu-bot-inspector-staging`.
+o próprio core. O último a ter linha própria foi o `meu-bot-inspector-staging`, que saiu em 29 dez 2026: o Inspector
+virou módulo do app.
 
 ## Como adicionar um tutorial
 

@@ -93,6 +93,8 @@ export interface SettingsFile {
   abaFixa: AbaFixa;
   /** Módulo "Jogo da cobrinha" ligado (página Módulos › Já incluído): a cobrinha na tela sem abas. Nasce desligado: a tela sem abas é a página Módulos. */
   cobrinha: boolean;
+  /** Módulo "Inspector" ligado (página Módulos): a linha Inspector em Páginas (shared/inspector-modulo.ts). Nasce desligado. */
+  inspector: boolean;
   /** Adicional "Anexos na conversa" ligado neste app (página Módulos › Adicionais). null = a pessoa nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
   anexos: boolean | null;
   /** Adicional "Fila de mensagens" ligado neste app (página Módulos › Adicionais). null = nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
@@ -209,7 +211,7 @@ const validHost = (v: unknown): string | null => (typeof v === "string" && isVal
 export const defaultSettings = (): SettingsFile => ({
   version: 1, lastHost: null, backendModel: DEFAULT_MODEL, defaultModelByHost: {}, claudeModelByHost: {}, claudeEffortByHost: {}, backendPort: DEFAULT_PORT, backendPortByHost: {}, zoomLevel: 0,
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
-  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", cobrinha: false, anexos: null, fila: null,
+  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", cobrinha: false, inspector: false, anexos: null, fila: null,
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
   mcpLigado: false, mcpRevisto: true, mcpExecucao: true, mcpPorta: null, mcpGrupos: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
 });
@@ -275,6 +277,7 @@ export function normalizeSettings(input: unknown): SettingsFile {
     instagramavel: p["instagramavel"] === true,
     abaFixa: isAbaFixa(p["abaFixa"]) ? p["abaFixa"] : "padrao",
     cobrinha: p["cobrinha"] === true,
+    inspector: p["inspector"] === true,
     anexos: p["anexos"] === true ? true : p["anexos"] === false ? false : null,
     fila: p["fila"] === true ? true : p["fila"] === false ? false : null,
     mcpLigado: p["mcpLigado"] === true,

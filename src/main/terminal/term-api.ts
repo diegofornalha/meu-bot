@@ -50,6 +50,7 @@ import { allMainWindows, broadcast, hostOfWindow, lastFocusedWindow, openMainWin
 import { isValidHost, setLastHost, settingsView, updateSettings } from "../app/settings";
 import { isTheme } from "../app/settings-normalize";
 import { appTitle, caps, produto } from "../app/variant";
+import { inspectorLigadoAgora } from "../inspector/ligado";
 import { hostsDoSeletor, maquinaUnicaDoApp } from "../maquina/so-este-mac-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { listSshHosts } from "../maquina/sshConfig";
@@ -238,7 +239,7 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
       if (pagina === undefined) throw new Error(`página desconhecida; use uma de: ${PAGINAS_APP.join(", ")}`);
       if (!paginaDoApp(caps().semPaginas, pagina)) throw new Error(`este app não tem a página "${pagina}"`);
       // E as que o app nem monta (Inspector, página própria, Computador sem a capacidade): a mesma lista do pagina_abrir.
-      if (!paginasDoControle(caps()).includes(pagina)) throw new Error(`este app não tem a página "${pagina}"`);
+      if (!paginasDoControle({ ...caps(), inspector: inspectorLigadoAgora() }).includes(pagina)) throw new Error(`este app não tem a página "${pagina}"`);
       const w = janela(b.maquina);
       sendWhenLoaded(w, "ui:abrir-pagina", { pagina });
       return { ok: true, pagina, maquina: hostOfWindow(w) };

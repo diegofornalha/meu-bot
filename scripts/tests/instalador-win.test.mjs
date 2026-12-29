@@ -59,7 +59,6 @@ test("Windows estável (9 dez 2026): o meu-bot sai para Windows com pasta própr
   const { pastaDoInstalador } = await import("../instalador-win.mjs");
   const estavel = PRODUTOS.find((p) => p.nome === "meu-bot"), teste = PRODUTOS.find((p) => p.nome === "meu-bot-staging");
   assert.equal(estavel.windows, true);
-  assert.equal(PRODUTOS.find((p) => p.nome === "meu-bot-inspector-staging").windows, false, "o inspector não herda o Windows do estável");
   assert.equal(pastaDoInstalador(teste), null, "o staging segue em Programs\\meu-bot (quem já instalou atualiza no mesmo lugar)");
   assert.equal(pastaDoInstalador(estavel), "meu-bot-estavel");
   const c = configDoInstalador(estavel, "1.5.0", "out/x");

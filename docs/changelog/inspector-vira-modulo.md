@@ -1,0 +1,3 @@
+### Inspector: sai o app à parte, entra o módulo
+#### Mudou
+- **O Inspector virou módulo do app.** Ele existia só num app de teste à parte, o meu-bot-inspector-staging, que deixou de ser publicado. Agora há o cartão **Inspector** na página Módulos, em Adicionais, logo depois do Controle externo (MCP), no macOS: clique em Ligar e a linha Inspector aparece em Páginas, com a interface oficial do MCP Inspector já conectada ao controle externo do app. Ele vem incluído para quem tem o adicional Controle externo (MCP) ou o Pro, e nasce desligado; Desligar tira a linha e encerra a interface. Quem ainda tem o meu-bot-inspector-staging instalado pode apagá-lo: ele não recebe mais atualização.

@@ -1,5 +1,5 @@
 /**
- * Inspector (meu-bot-inspector-staging), parte pura: como subir a interface oficial do MCP Inspector
+ * Inspector (módulo do app, shared/inspector-modulo.ts), parte pura: como subir a interface oficial do MCP Inspector
  * (`@modelcontextprotocol/inspector`, linha v2) com o `npx` e deixá-la já conectada ao controle externo (MCP) deste
  * app. Sem Electron: testável com node --test. Quem sobe o processo é o inspector.ts.
  *

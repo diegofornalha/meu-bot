@@ -113,7 +113,7 @@ test("canal staging: as linhas saem da estável (nome, bundle, ícone, dados, po
   assert.notEqual(st.portaLocal, produtoDe("client").portaLocal);
 });
 
-test("os apps que abrem juntos têm portas diferentes (meu-bot, staging, inspector-staging…)", () => {
+test("os apps que abrem juntos têm portas diferentes (meu-bot, staging…)", () => {
   const portas = PRODUTOS.filter((p) => p.caps.chat).map((p) => p.portaLocal);
   assert.equal(new Set(portas).size, portas.length);
   assert.equal(PRODUTOS.some((p) => /finance/.test(p.nome)), false, "o Finanças é módulo (#312): não há app próprio");

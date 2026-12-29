@@ -15,6 +15,7 @@ import type { ControleRemotoView } from "../../shared/ipc";
 import { registrarAcao } from "../app/depuracao";
 import { getControleRemoto, setControleRemoto } from "../app/settings";
 import { appTitle, caps, produto } from "../app/variant";
+import { inspectorLigadoAgora } from "../inspector/ligado";
 import { allMainWindows, hostOfWindow, sendWhenLoaded } from "../app/windows";
 import { log } from "../maquina/backend";
 import { navAberto, navAtender } from "../navegador/nav-api";
@@ -152,7 +153,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   try { msg = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); } catch { send(400, erroRpc(null, -32700, "JSON inválido")); return; }
   // O suporte age na interface (a pessoa confirmou isso ao ligar): as ferramentas de execução valem para ele.
   const dono = suporte ? DONO_SUPORTE : donoDe(req.headers["x-meu-bot-cliente"]);
-  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), app: { caps: { ...caps(), semPaginas: semPaginasDoControle() }, execucao: suporte || c.execucao, suporte, windows: process.platform === "win32", grupos: todas ? null : c.grupos } });
+  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), app: { caps: { ...caps(), semPaginas: semPaginasDoControle(), inspector: inspectorLigadoAgora() }, execucao: suporte || c.execucao, suporte, windows: process.platform === "win32", grupos: todas ? null : c.grupos } });
   if (r === null) { res.writeHead(202); res.end(); return; }
   send(200, r);
 }
