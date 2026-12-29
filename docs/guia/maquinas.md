@@ -452,6 +452,16 @@ meu-bot (`backend-colima`) é serviço nosso e tem pasta própria. Até aqui ele
     `claude-global.js`). O backend do usuário relê no máximo uma vez por minuto (`atualizarRodizio`, em
     `contas-claude.js`) e entrega a lista na conta `global` de `/v1/meu-bot/contas-claude` (campo `rodizio`) e o
     número de quem respondeu em `/v1/meu-bot/status` (campo `conta`).
+  - **Os limites da linha são os de quem respondeu (29 dez):** a conta, a sessão e a semana de `/v1/meu-bot/status`
+    saem juntas dessa lista (`limitesDeQuemRespondeu`, em `contas-claude.js`), e o cartão "Claude Code Global" de quem
+    não vê a lista usa os mesmos números. Antes a conta vinha da lista e os percentuais vinham do registro local
+    (`contas-claude-uso.json`), que anda pelo `rate_limit_event`: a CLI só põe o percentual ali quando avisa que a
+    conta está perto do limite (com `allowed` vem só a hora da virada; visto na 2.1.312). A linha guardava então o
+    último aviso, e ficou seis dias em 97% da sessão e 36% da semana. O registro local só vale sem a lista
+    (intermediário de antes). Janela que já virou não mostra número, e enquanto não se sabe quem respondeu (o
+    intermediário acabou de reiniciar) a linha mostra "—", até a próxima resposta. Ao fim de cada turno pela global a
+    lista é relida sem esperar o minuto (`rodizioMudou`). Pede só o backend do usuário (1.18.57); o intermediário não
+    muda.
   - Onde aparece: no cartão "Contas do Claude nesta máquina" (tutorial "Contas") e na linha embaixo da conversa
     ("Claude Code Global · Conta 2", no lugar do e-mail). Na lateral a lista saiu em 16 dez: repetia o cartão. No
     Claude Code Compartilhado o cartão mostra a lista inteira e os limiares de troca só ao super admin; o

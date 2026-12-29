@@ -296,6 +296,41 @@ test("Compartilhado: sem a conta própria no rodízio o turno para em conta_exig
   } finally { await s.parar(); falso.fechar(); }
 });
 
+test("Linha de uso no Global: os limites são os da conta do rodízio que respondeu, relidos a cada resposta", { timeout: 60_000 }, async () => {
+  const t = Math.floor(Date.now() / 1000);
+  const conta = (n, sessao, semanal, vistoEm, atual) => ({ n, estado: "ok", sessao: { pct: sessao, resets: t + 3600 }, semanal: { pct: semanal, resets: t + 86_400 }, vistoEm, atual });
+  const estado = { rodizio: { contas: [conta(7, 60, 87, t - 400, false), conta(19, 8, 42, t - 9000, true)] }, entrega: { status: 500, corpo: {} } };
+  const falso = await intermediarioFalso(estado);
+  const s = await subir();
+  try {
+    const base = path.join(s.home, ".local", "share", "meu-bot"); mkdirSync(base, { recursive: true });
+    writeFileSync(path.join(base, "claude-global.json"), JSON.stringify({ url: falso.url, chave: "g".repeat(48) }));
+    writeFileSync(path.join(s.fakeDir, "roteiro"), ""); // nenhuma chamada bate o limite
+    // O registro local como estava na máquina em 29 dez 2026: parado no último aviso da CLI, seis dias antes.
+    writeFileSync(path.join(base, "contas-claude-uso.json"), JSON.stringify({ global: { estado: "ok", sessao: { pct: 97, resets: t - 500_000 }, semanal: { pct: 36, resets: t - 30_000 }, vistoEm: t - 520_000 } }));
+    const linha = async () => { const { claude: c } = (await s.api("GET", "/v1/meu-bot/status")).json; return [c.assento, c.conta, c.sessionPct, c.weeklyPct, c.updated, c.email]; };
+    const leituras = () => falso.pedidos.filter((p) => p.url === "/meu-bot/rodizio").length;
+    assert.deepEqual(await linha(), ["global", "Conta 19", 8, 42, t - 9000, null], "ao abrir, os números de quem respondeu, e não os 97% e 36% de antes");
+    assert.equal(leituras(), 1);
+
+    // A resposta sai de outra conta. A lista foi lida há menos de um minuto, e a linha relê assim mesmo.
+    estado.rodizio = { contas: [conta(7, 61, 88, t, true), conta(19, 8, 42, t - 9000, false)] };
+    assert.equal((await linha())[1], "Conta 19"); assert.equal(leituras(), 1, "antes da resposta vale a lista guardada");
+    const r = await s.turno("limites1", [{ role: "user", content: "oi" }], 0);
+    assert.equal(r.status, 200); assert.match(r.texto, /olá da chamada 1/);
+    assert.deepEqual(await linha(), ["global", "Conta 7", 61, 88, t, null]);
+    assert.equal(leituras(), 2);
+    // A CLI anotou 42% da sessão no registro local durante o turno: ele não volta a valer por cima da lista.
+    assert.equal(JSON.parse(readFileSync(path.join(base, "contas-claude-uso.json"), "utf8")).global.sessao.pct, 42);
+
+    // O intermediário reiniciou e ainda não sabe quem respondeu: sem conta e sem número, até a próxima resposta.
+    estado.rodizio = { contas: [conta(7, 61, 88, t, false), conta(19, 8, 42, t - 9000, false)] };
+    await s.turno("limites1", [{ role: "user", content: "oi" }, { role: "assistant", content: r.texto }, { role: "user", content: "e aí?" }], 2);
+    assert.deepEqual(await linha(), ["global", null, null, null, null, null]);
+  } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; }
+  finally { await s.parar(); falso.fechar(); }
+});
+
 test("Super admin: tirar uma conta do rodízio pelo backend passa o pedido ao intermediário e devolve a lista relida", { timeout: 60_000 }, async () => {
   const estado = { rodizio: { contas: [{ n: 1, estado: "ok" }, { n: 3, estado: "bloqueada", tira: true }], aceitaContas: true, exige: false, emDia: true, suas: 0, cortesiaAte: null }, entrega: { status: 500, corpo: {} }, tirar: null };
   const falso = await intermediarioFalso(estado);

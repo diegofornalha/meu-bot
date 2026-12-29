@@ -376,6 +376,66 @@ test("atualizarRodizio: lê do intermediário com a chave do usuário, no máxim
   rmSync(home, { recursive: true, force: true });
 });
 
+test("limites do Global: rótulo e números são sempre da mesma conta, a do rodízio que respondeu por último", () => {
+  const { limitesDeQuemRespondeu } = contasClaude; const t = 1_800_000_000;
+  const conta = (n, mais = {}) => ({ n, rotulo: `Conta ${n}`, estado: "ok", sessao: { pct: 8, resets: t + 3600 }, semanal: { pct: 42, resets: t + 86_400 }, vistoEm: t - 9000, atual: false, ...mais });
+  const nada = { conta: null, sessao: null, semanal: null, vistoEm: null };
+  // O caso de 29 dez 2026: o registro local parou no último aviso da CLI, com as duas janelas já viradas.
+  const parado = { estado: "ok", sessao: { pct: 97, resets: t - 500_000 }, semanal: { pct: 36, resets: t - 30_000 }, vistoEm: t - 520_000 };
+  const valido = { estado: "ok", sessao: { pct: 55, resets: t + 60 }, semanal: { pct: 66, resets: t + 60 }, vistoEm: t - 60 };
+  const daConta19 = { conta: "Conta 19", sessao: { pct: 8, resets: t + 3600 }, semanal: { pct: 42, resets: t + 86_400 }, vistoEm: t - 9000 };
+  const lista = [conta(7, { sessao: { pct: 61, resets: t + 60 } }), conta(19, { atual: true })];
+  assert.deepEqual(limitesDeQuemRespondeu(lista, parado, t), daConta19);
+  assert.deepEqual(limitesDeQuemRespondeu(lista, valido, t), daConta19, "com a lista, o registro local não entra nem quando ainda vale");
+
+  // A lista não diz quem respondeu (o intermediário reiniciou, ou a conta saiu do rodízio): ninguém empresta o número.
+  assert.deepEqual(limitesDeQuemRespondeu([conta(7), conta(19)], valido, t), nada);
+  assert.deepEqual(limitesDeQuemRespondeu([], valido, t), nada);
+  // Quem respondeu ainda não teve o uso lido: o rótulo vai sozinho, sem número de outra conta.
+  assert.deepEqual(limitesDeQuemRespondeu([conta(7), conta(3, { sessao: null, semanal: null, vistoEm: null, atual: true })], valido, t), { ...nada, conta: "Conta 3" });
+
+  // Sem a lista (intermediário de antes), o registro local serve enquanto a janela dele não virou.
+  assert.deepEqual(limitesDeQuemRespondeu(null, valido, t), { conta: null, sessao: valido.sessao, semanal: valido.semanal, vistoEm: t - 60 });
+  assert.deepEqual(limitesDeQuemRespondeu(null, parado, t), nada, "é o 97% e 36% que a linha mostrava");
+  for (const vazio of [null, undefined, { estado: "desconhecida" }]) assert.deepEqual(limitesDeQuemRespondeu(null, vazio, t), nada);
+
+  // Cada janela vira na hora dela: a sessão some e a semana fica, com a hora da leitura.
+  const meia = limitesDeQuemRespondeu([conta(19, { atual: true, sessao: { pct: 97, resets: t } })], null, t);
+  assert.deepEqual(meia, { conta: "Conta 19", sessao: null, semanal: { pct: 42, resets: t + 86_400 }, vistoEm: t - 9000 });
+  // Leitura sem a hora da virada: vale pela duração da janela (5 h e 7 dias) desde que foi lida.
+  const semHora = (idade) => { const r = limitesDeQuemRespondeu([conta(19, { atual: true, sessao: { pct: 0, resets: null }, semanal: { pct: 15, resets: null }, vistoEm: t - idade })], null, t); return [r.sessao?.pct, r.semanal?.pct, r.vistoEm]; };
+  assert.deepEqual(semHora(5 * 3600 - 1), [0, 15, t - 5 * 3600 + 1]);
+  assert.deepEqual(semHora(5 * 3600), [undefined, 15, t - 5 * 3600]);
+  assert.deepEqual(semHora(7 * 86_400), [undefined, undefined, null]);
+});
+
+test("limites do Global: o cartão da conta diz o mesmo que a linha, e a leitura depois de uma resposta não espera o minuto", async () => {
+  const { home, reg, agoraS } = ambiente();
+  try {
+    const arq = path.join(home, ".local", "share", "meu-bot", "claude-global.json"); mkdirSync(path.dirname(arq), { recursive: true });
+    writeFileSync(arq, JSON.stringify({ url: "http://127.0.0.1:18780", chave: "D".repeat(40) }));
+    const t = agoraS(); let pedidos = 0;
+    let contas = [{ n: 7, estado: "ok", sessao: { pct: 61, resets: t + 600 }, semanal: { pct: 88, resets: t + 6000 }, vistoEm: t - 5 }, { n: 19, estado: "ok", sessao: { pct: 8, resets: t + 600 }, semanal: { pct: 42, resets: t + 6000 }, vistoEm: t - 50, atual: true }];
+    const dep = { agoraMs: () => t * 1000, fetch: async () => { pedidos += 1; return { status: 200, json: async () => ({ contas }) }; } };
+    reg.registrarUso("global", { sessao: { pct: 97, resets: t + 600 }, semanal: { pct: 36, resets: t + 6000 } });
+    const naTela = () => { const { uso } = reg.listar().contas[0]; return [reg.limitesDoGlobal().conta, uso.sessao.pct, uso.semanal.pct, uso.vistoEm]; };
+    assert.deepEqual(naTela(), [null, 97, 36, t], "sem a lista, o registro local, que ainda vale");
+    assert.equal(reg.listar().contas[0].uso.estado, "aviso", "o estado da conta segue o do registro local");
+    await reg.atualizarRodizio(dep);
+    assert.deepEqual(naTela(), ["Conta 19", 8, 42, t - 50]);
+    const { conta, ...janelas } = reg.limitesDoGlobal(); const { sessao, semanal, vistoEm } = reg.listar().contas[0].uso;
+    assert.deepEqual({ sessao, semanal, vistoEm }, janelas); assert.equal(conta, "Conta 19");
+
+    // Outra conta respondeu: a lista guardada vale por um minuto, menos quando o turno que acabou diz que ela mudou.
+    contas = contas.map((c) => ({ ...c, atual: c.n === 7 }));
+    await reg.atualizarRodizio(dep); assert.equal(pedidos, 1); assert.equal(naTela()[0], "Conta 19");
+    reg.rodizioMudou(); assert.equal(pedidos, 1, "só marca: quem relê é quem pergunta");
+    await reg.atualizarRodizio(dep); assert.equal(pedidos, 2);
+    assert.deepEqual(naTela(), ["Conta 7", 61, 88, t - 5]);
+    await reg.atualizarRodizio(dep); assert.equal(pedidos, 2, "e o minuto volta a valer");
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
 test("regras do rodízio: vêm com a lista e viajam na conta global; sem leitura, ninguém é exigido", async () => {
   assert.deepEqual(contasClaude.lerRegrasDoRodizio(null), { aceitaContas: false, exige: false, emDia: true, suas: 0, cortesiaAte: null });
   assert.deepEqual(contasClaude.lerRegrasDoRodizio({ aceitaContas: true, exige: true, emDia: false, suas: 1, cortesiaAte: "2026-12-18" }), { aceitaContas: true, exige: true, emDia: false, suas: 1, cortesiaAte: "2026-12-18" });

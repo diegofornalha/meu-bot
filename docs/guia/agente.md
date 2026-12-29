@@ -93,7 +93,9 @@
   "Linha de uso limpa" em [app.md](app.md).
 - Dados: `GET /v1/meu-bot/status` nos dois backends (`account-status.js`, cópia idêntica) lê
   `~/.cache/claude-statusline/{profile,ratelimits}.json`, que o statusline.sh do Claude Code interativo
-  mantém na máquina; `updated` vira "há N min". No backend do meu-bot o mesmo endpoint traz `providers`, a corrente
+  mantém na máquina; `updated` vira "há N min". Com o Claude Code Global os limites não saem desse cache: são os da
+  conta do rodízio que respondeu por último ("O rodízio visto pelo usuário", em [maquinas.md](maquinas.md)). No
+  backend do meu-bot o mesmo endpoint traz `providers`, a corrente
   da máquina: `{ name, type, available, reserva }` e, quando há, `rotulo` e `modulo` (o módulo que trouxe o
   provedor). O app busca no boot (`backend:account`) e depois de
   cada turno (`chat:account`). Tokens de contexto: `chat:context.tokens/budget` (estimativa do que foi

@@ -125,10 +125,30 @@ function janela(j) {
   return { pct: Math.max(0, Math.min(100, Math.round(pct))), resets: resets !== null && resets > 0 ? Math.floor(resets) : null };
 }
 
+/** Quanto dura cada janela do limite: é até quando vale a leitura que veio sem a hora da virada. */
+const DURA_S = { sessao: 5 * 3600, semanal: 7 * 86_400 };
+/**
+ * Os limites que a tela mostra na conta "global": {conta, sessao, semanal, vistoEm}. São os da conta do rodízio que
+ * respondeu por último a este usuário (`rodizio`, a lista do intermediário, que lê o uso em toda resposta da
+ * Anthropic), com o rótulo dela. Rótulo e números são sempre da mesma conta: se a lista não diz quem respondeu, não há
+ * número. O registro local (`uso`) só serve sem a lista (intermediário de antes): ele anda pelo rate_limit_event, e a
+ * CLI só põe o percentual ali quando avisa que a conta está perto do limite; entre um aviso e outro ele fica parado (a
+ * linha passou seis dias em 97% e 36%, até 29 dez 2026). Janela que já virou sai: o que se leu antes não vale mais.
+ */
+function limitesDeQuemRespondeu(rodizio, uso, t = agoraS()) {
+  const atual = Array.isArray(rodizio) ? rodizio.find((x) => x.atual) || null : null;
+  const fonte = Array.isArray(rodizio) ? atual : uso || null;
+  const vistoEm = (fonte && num(fonte.vistoEm)) || 0;
+  const valida = (nome) => { const j = fonte && janela(fonte[nome]); return j && (j.resets || vistoEm + DURA_S[nome]) > t ? j : null; };
+  const sessao = valida('sessao'); const semanal = valida('semanal');
+  return { conta: atual ? atual.rotulo : null, sessao, semanal, vistoEm: (sessao || semanal) && vistoEm > 0 ? vistoEm : null };
+}
+
 /**
  * Evento do stream-json com limite de uso: o Claude Code manda objetos com `rateLimitType` (five_hour, seven_day,
  * seven_day_opus…), `status` (allowed | allowed_warning | rejected), `utilization` (0..1 ou 0..100) e `resetsAt`
- * (epoch s ou ms). Procura em qualquer nível raso do evento. Devolve null se não há nada; senão
+ * (epoch s ou ms). O percentual só vem nos avisos: com `allowed` a CLI manda a hora da virada sem ele (visto na
+ * 2.1.312). Procura em qualquer nível raso do evento. Devolve null se não há nada; senão
  * {janelas: {sessao?, semanal?}, rejeitado, resets, tipo}. Só five_hour e seven_day viram pct; os demais tipos
  * (por modelo) só contam para `rejeitado`.
  */
@@ -228,6 +248,10 @@ function abrir(opts = {}) {
       .then(() => { rodizioLendo = null; return rodizio; });
     return rodizioLendo;
   }
+  /** Um turno acabou de sair pela global: quem respondeu e o uso dela mudaram, e a próxima leitura não espera o minuto. */
+  function rodizioMudou() { rodizioTentadoEm = 0; }
+  /** Os limites da conta global para a tela (a linha de uso e o cartão dela): limitesDeQuemRespondeu, agora. */
+  function limitesDoGlobal() { return limitesDeQuemRespondeu(rodizio, usoEfetivo('global'), agora()); }
 
   /**
    * Entrega ao rodízio do Claude Code Global a conta isolada `id`, que o usuário acabou de logar: manda o login dela ao
@@ -669,8 +693,9 @@ function abrir(opts = {}) {
   /** Como o app vê uma conta. */
   function vista(c) {
     const u = usoEfetivo(c.id);
+    const lim = c.global ? limitesDoGlobal() : u;
     // O e-mail vem do login de verdade (o registro só guarda o visto na criação; a padrão nem isso): a tela mostra quem está logado.
-    return { id: c.id, rotulo: c.rotulo, email: c.global ? null : emailDe(c) || c.email, ...(c.global ? { rodizio, regras: { ...regras } } : {}), ...(c.dono ? { dono: c.dono } : {}), ...(c.contaUuid ? { contaUuid: c.contaUuid } : {}), padrao: c.id === 'padrao', global: !!c.global, ...(c.numero !== undefined ? { numero: c.numero } : {}), home: c.home, ordem: c.ordem, ativa: c.ativa, ...(c.doPlano ? { doPlano: true } : {}), ...(c.pausada ? { pausada: true } : {}), logada: logada(c), uso: { sessao: u.sessao || null, semanal: u.semanal || null, estado: u.estado, motivo: u.motivo || null, ate: u.ate || null, vistoEm: u.vistoEm || null } };
+    return { id: c.id, rotulo: c.rotulo, email: c.global ? null : emailDe(c) || c.email, ...(c.global ? { rodizio, regras: { ...regras } } : {}), ...(c.dono ? { dono: c.dono } : {}), ...(c.contaUuid ? { contaUuid: c.contaUuid } : {}), padrao: c.id === 'padrao', global: !!c.global, ...(c.numero !== undefined ? { numero: c.numero } : {}), home: c.home, ordem: c.ordem, ativa: c.ativa, ...(c.doPlano ? { doPlano: true } : {}), ...(c.pausada ? { pausada: true } : {}), logada: logada(c), uso: { sessao: lim.sessao || null, semanal: lim.semanal || null, estado: u.estado, motivo: u.motivo || null, ate: u.ate || null, vistoEm: lim.vistoEm || null } };
   }
   function listar() {
     carregar();
@@ -701,7 +726,7 @@ function abrir(opts = {}) {
     } catch (_) { return []; }
   }
 
-  return { conta, configDir, porChave, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, conferirRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, pausar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
+  return { conta, configDir, porChave, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizioMudou, rodizio: () => rodizio, limitesDoGlobal, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, conferirRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, pausar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
 }
 
 /**
@@ -740,4 +765,4 @@ function analisarErroGlobal(texto, agoraMs = Date.now()) {
   return { tipo: 'limite', resets: Math.floor(d.getTime() / 1000) };
 }
 
-module.exports = { abrir, lerRodizio, lerRegrasDoRodizio, ROTA_RODIZIO, ROTA_CONTAS, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, MARGEM_FOLGA, MAX_NUMERO, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };
+module.exports = { abrir, lerRodizio, lerRegrasDoRodizio, limitesDeQuemRespondeu, ROTA_RODIZIO, ROTA_CONTAS, analisarRateLimit, analisarErroGlobal, pareceDeslogado, servicoKeychain, LIMIARES_PADRAO, MARGEM_FOLGA, MAX_NUMERO, DIRS_COMPARTILHADOS, ESGOTADA_PADRAO_S, GLOBAL_SEM_LOGIN_ESPERA_S };
