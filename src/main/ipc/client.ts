@@ -58,6 +58,7 @@ import {
   getStoredConversation, listConversationsForHost, openConversation, persistConversations, renameConversation, reorderConversations, setConversationModel,
   type Conversation,
 } from "../conversa/conversation";
+import { claudeApagar, claudeCancelar, claudeImportar, claudePrevia, claudeSessoes } from "../conversa/importar-claude";
 import { APAGADAS_FILE, conversasApagadas, parseApagadas } from "../conversa/apagadas-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { backendPresente, instalarBackendDaMaquina, notificacaoClicada } from "../maquina/picker";
@@ -881,6 +882,13 @@ export function registerClientIpc(): void {
     const index = (payload as { index?: unknown })?.index;
     return owned === null || typeof index !== "number" ? null : (branchConversation(owned.conv.id, index) ?? null);
   });
+  // Importar do Claude Code: quem pode é conferido em cada função (conversa/importar-claude.ts), não só na tela.
+  const hostDaJanela = (event: Parameters<typeof hostFromEvent>[0]): string => { const ctx = hostFromEvent(event); if (ctx === null) throw new Error("origem inválida"); return ctx.host; };
+  handleClient("claude-import:listar", (event) => claudeSessoes(hostDaJanela(event)));
+  handleClient("claude-import:previa", (event, payload: unknown) => claudePrevia(hostDaJanela(event), (payload as { id?: unknown })?.id));
+  handleClient("claude-import:importar", (event, payload: unknown) => claudeImportar(hostDaJanela(event), (payload as { previa?: unknown })?.previa));
+  handleClient("claude-import:apagar", (_event, payload: unknown) => claudeApagar((payload as { id?: unknown })?.id));
+  handleClient("claude-import:cancelar", (event) => { claudeCancelar(hostDaJanela(event)); });
   // Pergunta ao lado (conversa/lateral.ts): vale também com a conversa ocupada.
   handleClient("lateral:perguntar", async (event, payload: unknown) => {
     const owned = ownedConversation(event, payload), ctx = hostFromEvent(event), p = payload as { falas?: unknown; pergunta?: unknown };

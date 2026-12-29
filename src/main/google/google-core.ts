@@ -339,7 +339,7 @@ export function pacotesDadosAApagar(arquivos: readonly { id?: unknown; name?: un
 }
 
 /** Padrões de segredo que não podem ir num pacote sem cifra; o tipo é legível para a mensagem de erro. */
-const SEGREDOS: readonly { tipo: string; re: RegExp }[] = [
+export const SEGREDOS: readonly { tipo: string; re: RegExp }[] = [
   { tipo: "token JWT", re: /eyJ[A-Za-z0-9_-]{30,}/ },
   { tipo: "token do GitHub", re: /ghp_[A-Za-z0-9]{20,}/ },
   { tipo: "chave de API (sk-…)", re: /\bsk-[A-Za-z0-9_-]{20,}/ },

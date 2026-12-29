@@ -2,7 +2,7 @@ import type { FalaLateral } from "../../shared/lateral";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import type { ClaudeSessionRef, BackendModel, SuporteNaConversa, WhatsappOrigin, WhatsappThreadMessage } from "../../shared/ipc";
+import type { ClaudeSessionRef, BackendModel, OrigemClaudeCode, SuporteNaConversa, WhatsappOrigin, WhatsappThreadMessage } from "../../shared/ipc";
 import { getBackendModel, getLastHost, isBackendModel, isValidHost } from "../app/settings";
 import { trocaPendente } from "../../shared/modelos";
 import { retomarEmGuardado } from "../../shared/retomada";
@@ -53,6 +53,8 @@ export interface Conversation {
   branchedFrom?: { id: string; index: number };
   /** Trazida de uma conversa do WhatsApp ("Ramificar daqui" no espelho). */
   fromWhatsapp?: WhatsappOrigin;
+  /** Trazida de uma sessão do terminal (Importar do Claude Code). */
+  fromClaudeCode?: OrigemClaudeCode;
   /** Contexto trazido que ainda não foi ao backend; vira nota da próxima mensagem da pessoa. */
   pendingNote?: string;
   /** Sessão do Claude Code na máquina (o .jsonl), lida do backend depois de um turno; para "Copiar ID". */
@@ -102,6 +104,7 @@ export interface StoredConversation {
   openAsTab: boolean;
   branchedFrom?: { id: string; index: number };
   fromWhatsapp?: WhatsappOrigin;
+  fromClaudeCode?: OrigemClaudeCode;
   pendingNote?: string;
   claude?: ClaudeSessionRef;
   claudeAntigas?: string[];
@@ -128,6 +131,7 @@ const toStored = (c: Conversation): StoredConversation => ({
   archived: c.archived, openAsTab: c.openAsTab,
   ...(c.branchedFrom === undefined ? {} : { branchedFrom: c.branchedFrom }),
   ...(c.fromWhatsapp === undefined ? {} : { fromWhatsapp: c.fromWhatsapp }),
+  ...(c.fromClaudeCode === undefined ? {} : { fromClaudeCode: c.fromClaudeCode }),
   ...(c.pendingNote === undefined ? {} : { pendingNote: c.pendingNote }),
   ...(c.claude === undefined ? {} : { claude: c.claude }),
   ...(c.claudeAntigas === undefined ? {} : { claudeAntigas: c.claudeAntigas }),
@@ -191,6 +195,16 @@ function waMessages(v: unknown): { messages?: WhatsappThreadMessage[] } {
   return { messages };
 }
 
+/** A origem gravada de uma conversa trazida do Claude Code; fora do formato, a conversa fica sem a linha de origem. */
+function origemGuardada(v: unknown): { fromClaudeCode?: OrigemClaudeCode } {
+  const o = v as Partial<OrigemClaudeCode> | null | undefined;
+  if (o === null || typeof o !== "object" || typeof o.sessao !== "string" || typeof o.projeto !== "string" || typeof o.ate !== "string") return {};
+  return { fromClaudeCode: {
+    sessao: o.sessao, projeto: o.projeto, ate: o.ate, fora: typeof o.fora === "number" ? o.fora : 0,
+    ...(typeof o.branch === "string" ? { branch: o.branch } : {}), ...(typeof o.repo === "string" ? { repo: o.repo } : {}),
+  } };
+}
+
 /** Mensagens do suporte gravadas na conversa; as inválidas ficam de fora. */
 function suporteGuardado(v: unknown, length: number): SuporteNaConversa[] {
   if (!Array.isArray(v)) return [];
@@ -239,6 +253,7 @@ export function loadConversations(): void {
           return w !== undefined && w !== null && typeof w.number === "string" && typeof w.name === "string" && typeof w.count === "number" && typeof w.until === "string"
             ? { fromWhatsapp: { number: w.number, name: w.name, count: w.count, until: w.until, ...waMessages(w.messages) } } : {};
         })(),
+        ...origemGuardada(item.fromClaudeCode),
         ...(typeof item.pendingNote === "string" && item.pendingNote !== "" ? { pendingNote: item.pendingNote } : {}),
         ...((): { claude?: ClaudeSessionRef } => {
           const c = item.claude as Partial<ClaudeSessionRef> | undefined;
@@ -388,6 +403,17 @@ export function createFromWhatsapp(host: string, origin: WhatsappOrigin, note: s
   const conv = createConversation(host);
   conv.title = `WhatsApp: ${origin.name}`.slice(0, MAX_TITLE);
   conv.fromWhatsapp = origin;
+  conv.pendingNote = note;
+  persistConversations();
+  return toStored(conv);
+}
+
+/** Conversa nova com o texto de uma sessão do terminal. O histórico é do app: a máquina abre a sessão dela no primeiro envio. */
+export function createFromClaudeCode(host: string, title: string, origem: OrigemClaudeCode, messages: BackendMessage[], note: string): StoredConversation {
+  const conv = createConversation(host);
+  conv.title = title.slice(0, MAX_TITLE);
+  conv.fromClaudeCode = origem;
+  conv.backendMessages = messages.map((m) => ({ ...m }));
   conv.pendingNote = note;
   persistConversations();
   return toStored(conv);

@@ -194,7 +194,14 @@
             <button type="button" data-mode="bot" role="tab">meu-bot</button>
             <button type="button" data-mode="whatsapp" role="tab">WhatsApp</button>
           </div>
+          <div class="lateral-busca-linha">
           <label class="lateral-busca"><span class="lateral-busca-ic" data-icone="search"></span><input id="sidebar-search" type="search" placeholder="Buscar conversas…" aria-label="Buscar conversas" autocomplete="off" /></label>
+          <!-- "+": conversa nova; para quem pode importar, um menu (conversa/importar-claude.ts). -->
+          <div class="lateral-mais-wrap">
+            <button type="button" id="btn-lateral-mais" class="lateral-mais" title="Nova conversa" aria-label="Nova conversa"><span data-icone="plus" data-icone-tam="18"></span></button>
+            <div id="lateral-mais-menu" class="lateral-mais-menu" role="menu" aria-label="Nova conversa ou importar" hidden></div>
+          </div>
+          </div>
         </div>
         <!-- Só no trilho: as conversas ficam atrás deste ícone, que abre a lateral. -->
         <button type="button" id="trilho-historico" class="trilho-bt" title="Conversas: mostrar a lista" aria-label="Conversas: mostrar a lista"><span data-icone="history" data-icone-tam="18"></span></button>
@@ -457,6 +464,14 @@
         <button type="button" id="wa-close" class="btn btn-ghost">Fechar</button>
       </div>
     </div>
+  </dialog>
+  <!-- Importar do Claude Code: a lista das conversas do terminal deste computador e a prévia (conversa/importar-claude.ts). -->
+  <dialog id="importar-claude" class="importar-claude" aria-labelledby="importar-claude-titulo">
+    <div class="atalhos-folha-topo">
+      <h2 id="importar-claude-titulo">Importar do Claude Code</h2>
+      <button type="button" id="importar-claude-fechar" class="btn btn-ghost btn-small" aria-label="Fechar">✕</button>
+    </div>
+    <div id="importar-claude-corpo" class="importar-claude-corpo"></div>
   </dialog>
   <!-- Folha de atalhos (Cmd+/): escrita à mão em busca-core.ts, porque os atalhos nascem em quatro lugares diferentes. -->
   <dialog id="atalhos-folha" class="atalhos-folha">

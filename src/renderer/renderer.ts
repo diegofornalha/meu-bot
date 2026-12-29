@@ -129,6 +129,8 @@ import { alternarInstagramavel, instagramavelLigado, ligarInstagramavel } from "
 import { ligarCursorAgente } from "./depuracao/cursor-agente.js";
 import { aceleracaoInput, atualizarOciosoInput, avancadosInput, corretorInput, lastUpdate, ligarAtualizacao, notificacaoSomInput, notificacoesInput, paintUpdateState } from "./atualizacao/atualizacao.js";
 import { abrirAtalhos, abrirBusca, buscaAberta, ligarAlvoWebview, ligarBusca, pararBusca, type AlvoWebview } from "./busca/busca.js";
+import { abrirImportacao, ligarImportacao, pintarMais, podeImportar } from "./conversa/importar-claude.js";
+import { textoDaOrigem } from "./lib/importar-claude-core.js";
 import { dica, usarTeclaCmd } from "./lib/teclas.js";
 import { ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
 import { abrirConfiguracoesEm, ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
@@ -1218,7 +1220,7 @@ function paintSidebar(): void {
       // Linha com rosto, como num app de mensagens: círculo, título com a data na ponta e uma linha de prévia embaixo.
       item.classList.add("si-rosto");
       const avatar = el("span", "si-avatar");
-      if (row.view.fromWhatsapp !== undefined) { avatar.classList.add("wa"); avatar.append(icone("message-circle")); } else avatar.textContent = inicialDe(row.title ?? "");
+      if (row.view.fromWhatsapp !== undefined) { avatar.classList.add("wa"); avatar.append(icone("message-circle")); } else if (row.view.fromClaudeCode !== undefined) avatar.append(icone("terminal")); else avatar.textContent = inicialDe(row.title ?? "");
       avatar.setAttribute("aria-hidden", "true");
       const corpo = el("div", "si-corpo"), linha1 = el("div", "si-linha1");
       if (row.view.unread === true) { const ponto = el("span", "si-naolida"); ponto.title = "Não lida"; ponto.setAttribute("aria-label", "Não lida"); linha1.appendChild(ponto); }
@@ -1694,6 +1696,7 @@ function buildPaletteItems(): PaletteItem[] {
   const add = (cru: PaletteItem, run: () => void | Promise<void>): void => { const item = cru.detail === undefined ? cru : { ...cru, detail: dica(cru.detail) }; if (!comandoDoApp(caps.semPaginas, item.id)) return; items.push(item); paletteActions.set(item.id, run); };
   const cur = active();
   add({ id: "a:new", kind: "action", label: "Nova conversa", detail: "Cmd+N" }, async () => { await newTab(); });
+  if (podeImportar()) add({ id: "a:importar-claude", kind: "action", label: "Importar do Claude Code", detail: "Cmd+Shift+I · continua aqui uma conversa do terminal deste computador", keywords: ["importar", "claude code", "terminal", "sessão", "cli"] }, () => abrirImportacao());
   if (account?.lateral === true && active() !== null) add({ id: "a:lateral", kind: "action", label: "Perguntar ao lado", detail: "sem parar a conversa aberta (Cmd+Shift+L)", keywords: ["lateral", "lado", "pergunta"] }, () => abrirLateral());
   add({ id: "a:settings", kind: "action", label: "Configurações" }, () => settingsBtn.click());
   if (windowHost !== "" && windowHost !== "local") add({ id: "a:suporte", kind: "action", label: "Permitir suporte", detail: "quem dá suporte entra neste app; você confirma antes e desliga em Configurações › Suporte", keywords: ["suporte", "ajuda", "permitir", "remoto", "tela"] }, ligarSuportePelaPaleta);
@@ -1989,6 +1992,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
       addNote(tab, `Trazida do WhatsApp: ${w.name} · ${w.count} ${w.count === 1 ? "mensagem" : "mensagens"} até ${until}`);
     }
   }
+  if (restored?.fromClaudeCode !== undefined) addNote(tab, textoDaOrigem(restored.fromClaudeCode));
   if (restored !== undefined && restored.messages.length > 0) {
     if (restored.branchedFrom !== undefined) {
       const origin = index.get(restored.branchedFrom.id);
@@ -2419,6 +2423,7 @@ document.addEventListener("keydown", (ev) => {
   if (caps.paginaUnica === null && portaoAddon?.travado() !== true && composerHidden() && !mod && !ev.altKey && ev.key.length === 1 && (ev.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable], webview, dialog") == null) { setComposerHidden(false, { focar: true }); return; }
   if (!paletteEl.hidden) return;
   if (mod && ev.key === "n" && !ev.shiftKey) { ev.preventDefault(); void newTab(); } // Cmd+Shift+N é a janela nova (menu)
+  if (mod && ev.shiftKey && (ev.key === "i" || ev.key === "I") && podeImportar()) { ev.preventDefault(); void abrirImportacao(); return; }
   if (mod && ev.shiftKey && (ev.key === "b" || ev.key === "B")) { ev.preventDefault(); setInterfaceRecolhida(!interfaceRecolhida()); return; }
   // Cmd+B é o padrão único: recolhe tudo. Cmd+Shift+B (acima) continua valendo como atalho antigo, para a mesma coisa.
   if (mod && ev.key === "b") { ev.preventDefault(); if (duoFechado()) alternarLista(); else setInterfaceRecolhida(!interfaceRecolhida()); }
@@ -2434,6 +2439,13 @@ function pressNew(): void {
   setTimeout(() => newBtn.classList.remove("pressed"), 500);
 }
 newBtn.addEventListener("click", () => { pressNew(); void newTab(); });
+aoMudarConta(pintarMais);
+ligarImportacao({
+  novaConversa: () => { void newTab(); },
+  mostrar: (view) => { upsertIndex(view); buildTab(view.id, view.model, view.host, view); activate(view.id); },
+  abrirExistente: (id) => { void openFromIndex(id); },
+  maquina: () => (windowHost === "local" ? nesteComputador() : hostLabel(windowHost)),
+});
 
 /** Abre as Configurações (botão ou Cmd+,): sempre com as seções recolhidas e a memória recém-lida. */
 /**
