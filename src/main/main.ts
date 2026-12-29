@@ -3,6 +3,7 @@
  * energia. Os handlers IPC moram em ipc/ (comuns e do meu-bot normal) e admin/ (meu-bot-admin); aqui só se
  * compõe: registerIpc, initPicker e o que depende da variante (caps()).
  */
+import { retomarExclusoes } from "./conversa/excluir";
 import { ligarDepuracao } from "./app/depuracao";
 import { iniciarSuporteMensagens } from "./client/suporte-mensagens";
 import { aoConcluirFumaca, falharFumaca, fumacaAtalhosLigada, fumacaLigada, fumacaMolduraLigada, fumacaNavegadorLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
@@ -306,6 +307,7 @@ app.whenReady().then(() => {
 
   // Estado do túnel de cada máquina vai para a janela dela.
   onTunnelState((host, state, detail) => {
+    if (state === "ready") void retomarExclusoes(host);
     const mapped = state === "ready" ? "ready" : state === "error" ? "error" : state === "degraded" ? "degraded" : state === "connecting" ? "connecting" : "idle";
     sendToHost(host, "backend:status", { host, state: mapped, detail: state === "ready" ? "túnel ativo" : detail, ...(state === "error" && ehSemBackend(detail) ? { semBackend: true } : {}) });
   });

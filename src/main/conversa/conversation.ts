@@ -13,6 +13,7 @@ import { nextOrderAmong, reorderWithin } from "./order";
 import type { SummaryState } from "./context";
 import { lerMexeu, type Mexeu } from "../../shared/desfazer";
 import { anexosGuardados, type AnexoGuardado } from "./anexos-core";
+import { sessoesGuardadas } from "./sessoes-core";
 
 export interface BackendMessage {
   role: "user" | "assistant";
@@ -56,6 +57,8 @@ export interface Conversation {
   pendingNote?: string;
   /** Sessão do Claude Code na máquina (o .jsonl), lida do backend depois de um turno; para "Copiar ID". */
   claude?: ClaudeSessionRef;
+  /** Ids das sessões anteriores: o backend só lembra a sessão por horas e depois abre outra. Para apagar todas e abrir links antigos. */
+  claudeAntigas?: string[];
   /** A resposta parou no limite de uso: quando a janela retoma sozinha (epoch ms, src/shared/retomada.ts). */
   retomarEm?: number;
   /** A soma do que os turnos desta conversa gastaram (shared/uso-conversa.ts); ausente = nenhum turno informou uso. */
@@ -101,6 +104,7 @@ export interface StoredConversation {
   fromWhatsapp?: WhatsappOrigin;
   pendingNote?: string;
   claude?: ClaudeSessionRef;
+  claudeAntigas?: string[];
   retomarEm?: number;
   uso?: UsoDaConversa;
   pinnedAt?: string;
@@ -126,6 +130,7 @@ const toStored = (c: Conversation): StoredConversation => ({
   ...(c.fromWhatsapp === undefined ? {} : { fromWhatsapp: c.fromWhatsapp }),
   ...(c.pendingNote === undefined ? {} : { pendingNote: c.pendingNote }),
   ...(c.claude === undefined ? {} : { claude: c.claude }),
+  ...(c.claudeAntigas === undefined ? {} : { claudeAntigas: c.claudeAntigas }),
   ...(c.retomarEm === undefined ? {} : { retomarEm: c.retomarEm }),
   ...(c.uso === undefined ? {} : { uso: c.uso }),
   ...(c.pinnedAt === undefined ? {} : { pinnedAt: c.pinnedAt }),
@@ -239,6 +244,7 @@ export function loadConversations(): void {
           const c = item.claude as Partial<ClaudeSessionRef> | undefined;
           return c !== undefined && c !== null && typeof c.sessionId === "string" && typeof c.file === "string" && typeof c.profile === "string" ? { claude: { sessionId: c.sessionId, file: c.file, profile: c.profile } } : {};
         })(),
+        ...((): { claudeAntigas?: string[] } => { const ids = sessoesGuardadas(item.claudeAntigas); return ids.length === 0 ? {} : { claudeAntigas: ids }; })(),
         ...((): { retomarEm?: number } => { const em = retomarEmGuardado(item.retomarEm); return em === undefined ? {} : { retomarEm: em }; })(),
         ...((): { uso?: UsoDaConversa } => { const uso = usoGuardado(item.uso); return uso === undefined ? {} : { uso }; })(),
         // Arquivada não fica fixada (ela sai da lista); a marca de não lida só vale como `true`.

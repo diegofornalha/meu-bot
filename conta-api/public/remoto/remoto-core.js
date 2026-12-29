@@ -30,7 +30,7 @@ export const codigoLegivel = (c) => `${c.slice(0, 3)} ${c.slice(3)}`;
 /** O endereço de uma conversa: `/remoto/<id do .jsonl>`. Sem .jsonl ainda (ou com app antigo), vale o id da conversa. */
 export const enderecoDe = (c) => `/remoto/${encodeURIComponent(c.sessao ?? c.id)}`;
 export const doEndereco = (caminho) => /^\/remoto\/([\w-]{1,100})\/?$/.exec(caminho)?.[1] ?? null;
-export const acharConversa = (conversas, id) => conversas.find((c) => c.sessao === id || c.id === id) ?? null;
+export const acharConversa = (conversas, id) => conversas.find((c) => c.sessao === id || c.id === id || c.sessoesAntigas?.includes(id)) ?? null;
 
 /** Quanto esperar para ligar de novo: dobra até 30 s. */
 export const esperaMs = (tentativa) => Math.min(30_000, 1500 * 2 ** Math.min(tentativa, 5));
