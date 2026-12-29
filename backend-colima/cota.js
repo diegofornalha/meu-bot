@@ -48,6 +48,7 @@ const PASTAS = Object.freeze([
   { id: 'whatsapp', rotulo: 'WhatsApp (sessão e mídia)', dela: true, apagavel: false, rel: ['.hermes/whatsapp'] },
   { id: 'conversas', rotulo: 'conversas do meu-bot', dela: true, apagavel: false, rel: ['.claude/projects', '.hermes/sessions', '.local/share/meu-bot'] },
   { id: 'publico', rotulo: 'publicações no seu link', dela: true, apagavel: false, rel: ['publico'], seguirLink: true },
+  { id: 'desfazer', rotulo: 'cópias para desfazer (7 dias)', dela: true, apagavel: false, rel: ['.local/share/meu-bot-desfazer'] },
   { id: 'arquivos', rotulo: 'arquivos do agente', dela: true, apagavel: true, rel: ['agent-workspace', 'chat-workspace'] },
   { id: 'programas', rotulo: 'programas do agente (fixos)', dela: false, apagavel: false, rel: ['.hermes/tools', '.hermes/installs', '.hermes/cache/uv', '.hermes/cache/piper-voices', '.local/node', '.npm', '.cache'] },
 ]);

@@ -1,3 +1,4 @@
+import type { ArquivosDoTurno, Desfeito } from "../shared/desfazer";
 import type { FalaLateral } from "../shared/lateral";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import type { GrupoMcp } from "../shared/controle-externo";
@@ -9,6 +10,7 @@ const MAIN_EVENT_CHANNELS: readonly MainEventChannel[] = [
   "chat:delta",
   "chat:done",
   "lateral:delta",
+  "chat:arquivos",
   "chat:error",
   "backend:status",
   "settings:changed",
@@ -215,6 +217,9 @@ const clientApi: MeuBotClientApi = {
   duplicateConversation: (conversationId: string): Promise<StoredConversationView | null> => ipcRenderer.invoke("chat:duplicate", { conversationId }),
   branchConversation: (conversationId: string, index: number): Promise<StoredConversationView | null> => ipcRenderer.invoke("chat:branch", { conversationId, index }),
   lateralPerguntar: (conversationId: string, falas: readonly FalaLateral[], pergunta: string): Promise<string> => ipcRenderer.invoke("lateral:perguntar", { conversationId, falas, pergunta }),
+  verArquivos: (conversationId: string, turno: string): Promise<ArquivosDoTurno> => ipcRenderer.invoke("arquivos:ver", { conversationId, turno }),
+  diferencaDoArquivo: (conversationId: string, turno: string, caminho: string): Promise<{ texto: string; cortado: boolean }> => ipcRenderer.invoke("arquivos:diferenca", { conversationId, turno, caminho }),
+  desfazerArquivos: (conversationId: string, turno: string, refazer: boolean): Promise<Desfeito> => ipcRenderer.invoke("arquivos:desfazer", { conversationId, turno, refazer }),
   lateralParar: (conversationId: string): Promise<void> => ipcRenderer.invoke("lateral:parar", { conversationId }),
   lateralContinuar: (conversationId: string, falas: readonly FalaLateral[]): Promise<StoredConversationView | null> => ipcRenderer.invoke("lateral:continuar", { conversationId, falas }),
   exportConversation: (conversationId: string, format: ExportFormat): Promise<{ path: string } | null> => ipcRenderer.invoke("chat:export", { conversationId, format }),

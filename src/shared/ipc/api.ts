@@ -1,4 +1,5 @@
 /** Contrato IPC · A superfície exposta às telas (window.meuBot) e os eventos do main. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
+import type { ArquivosDoTurno, Desfeito, Mexeu } from "../desfazer";
 import type { FalaLateral } from "../lateral";
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./depuracao";
 import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, ConferenciaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
@@ -33,6 +34,8 @@ export interface MainEvents {
   "chat:done": DoneEvent;
   /** Um pedaço da resposta de uma pergunta ao lado; a resposta inteira volta no invoke. */
   "lateral:delta": ConversationRef & { text: string };
+  /** A resposta mudou arquivos: `indice` é o da mensagem (null: ela parou antes da primeira palavra). */
+  "chat:arquivos": ConversationRef & { indice: number | null; mexeu: Mexeu };
   "chat:error": ErrorEvent;
   "backend:status": BackendStatusEvent;
   /** Configurações mudaram em outra janela. */
@@ -383,6 +386,10 @@ export interface MeuBotClientApi {
   lateralParar(conversationId: string): Promise<void>;
   /** As falas do painel viram uma conversa nova, com a de origem por trás. */
   lateralContinuar(conversationId: string, falas: readonly FalaLateral[]): Promise<StoredConversationView | null>;
+  /** Os arquivos que uma resposta mudou, a diferença de um deles, e desfazer (ou refazer) a resposta inteira. */
+  verArquivos(conversationId: string, turno: string): Promise<ArquivosDoTurno>;
+  diferencaDoArquivo(conversationId: string, turno: string, caminho: string): Promise<{ texto: string; cortado: boolean }>;
+  desfazerArquivos(conversationId: string, turno: string, refazer: boolean): Promise<Desfeito>;
   /** Abre o diálogo de salvar; null se cancelado. */
   exportConversation(conversationId: string, format: ExportFormat): Promise<{ path: string } | null>;
   /** Sessão do Claude Code desta conversa (o .jsonl na máquina), para "Copiar ID"; null = ainda não há. */

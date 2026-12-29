@@ -4,6 +4,7 @@
  * stub que recusa (ipc/registry.ts): o admin só lê e usa as ações de suporte.
  */
 import { lerFalas, MAX_PERGUNTA } from "../../shared/lateral";
+import { desfazerArquivos, diferencaDoArquivo, turnoDaConversa, verArquivos } from "../conversa/arquivos";
 import { pararLateral, perguntarAoLado } from "../conversa/lateral";
 import { VOZES, isVozId } from "../whatsapp/vozes-core";
 import { app, dialog, Notification } from "electron";
@@ -49,6 +50,7 @@ import { cotaApagarItem, cotaMaiores, cotaStatus } from "../agente/espaco";
 import {
   archiveConversation, branchConversation, cancelarRetomada, closeTab, continuarLateral, createConversation, dropConversation, duplicateConversation, getConversation,
   getStoredConversation, listConversationsForHost, openConversation, persistConversations, renameConversation, reorderConversations, setConversationModel,
+  type Conversation,
 } from "../conversa/conversation";
 import { APAGADAS_FILE, conversasApagadas, parseApagadas } from "../conversa/apagadas-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
@@ -878,6 +880,22 @@ export function registerClientIpc(): void {
   handleClient("lateral:continuar", (event, payload: unknown) => {
     const owned = ownedConversation(event, payload), falas = lerFalas((payload as { falas?: unknown })?.falas);
     return owned === null || falas === null ? null : (continuarLateral(owned.conv.id, falas) ?? null);
+  });
+  // Arquivos que uma resposta mudou (conversa/arquivos.ts): só de um turno desta conversa.
+  const doTurno = (event: Parameters<typeof ownedConversation>[0], payload: unknown): { conv: Conversation; turno: string } => {
+    const owned = ownedConversation(event, payload), turno = (payload as { turno?: unknown })?.turno;
+    if (owned === null || !turnoDaConversa(owned.conv, turno)) throw new Error("Esta resposta não é desta conversa.");
+    return { conv: owned.conv, turno };
+  };
+  handleClient("arquivos:ver", (event, payload: unknown) => { const { conv, turno } = doTurno(event, payload); return verArquivos(conv, turno); });
+  handleClient("arquivos:diferenca", (event, payload: unknown) => {
+    const { conv, turno } = doTurno(event, payload), caminho = (payload as { caminho?: unknown }).caminho;
+    if (typeof caminho !== "string" || caminho === "" || caminho.length > 4096) throw new Error("Arquivo inválido.");
+    return diferencaDoArquivo(conv, turno, caminho);
+  });
+  handleClient("arquivos:desfazer", async (event, payload: unknown) => {
+    const { conv, turno } = doTurno(event, payload), r = await desfazerArquivos(conv, turno, (payload as { refazer?: unknown }).refazer === true);
+    persistConversations(); return r;
   });
   handleClient("chat:export", async (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);

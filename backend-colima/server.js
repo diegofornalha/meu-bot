@@ -75,6 +75,8 @@ const WORKSPACE = ENV.WORKSPACE || path.join(os.homedir(), 'chat-workspace');
 const LIMITES_TURNO = limiteTurno.limitesDoTurno(ENV);
 
 const AGENT_WORKSPACE = ENV.AGENT_WORKSPACE || path.join(os.homedir(), 'agent-workspace');
+/** Fotos da pasta de trabalho antes e depois de cada resposta (desfazer.js). */
+const arquivos = require('./desfazer').criar({ raiz: AGENT_WORKSPACE, casa: path.join(os.homedir(), '.local', 'share', 'meu-bot-desfazer'), log: (l) => log(l) });
 /**
  * Diário das conversas que não passam pelo Claude Code (outro provedor, Hermes): sem ele, elas só existiriam no app. Uma
  * conversa por arquivo, uma linha JSON por mensagem ({at, role, model, provider, text}). O meu-bot-admin lista e lê;
@@ -1157,8 +1159,16 @@ async function chatCompletions(req, res) {
   const lockKey = convId ? `${(MODELS[model] && MODELS[model].sessao) || model}:${convId}` : null;
   // A pergunta ao lado (lateral.js) precisa saber se a conversa está no meio de um turno.
   const rodar = convId ? async () => { aoLado.comecou(convId); try { return await run(); } finally { aoLado.terminou(convId); } } : run;
-  if (lockKey) return sessions.withLock(lockKey, rodar);
-  return rodar();
+  // Desfazer (desfazer.js): foto da pasta de trabalho antes e depois. Turno sem o pedido do app (WhatsApp, tarefa) só conta
+  // como "ao mesmo tempo": o que mudou enquanto ele rodava pode não ser da resposta.
+  const mexeNaPasta = attempts.some((n) => MODELS[n] && MODELS[n].bypass && MODELS[n].cwd === AGENT_WORKSPACE);
+  const comFoto = !mexeNaPasta ? rodar : async () => {
+    const fim = await arquivos.comecar(req.headers['x-meu-bot-desfazer'] || null);
+    // Parado pela pessoa: a CLI ainda grava por um instante ao fechar, e a foto de depois espera por isso.
+    try { if (res.destroyed) return; return await rodar(); } finally { if (res.writableEnded && !res.destroyed) fim(); else setTimeout(fim, 1500); }
+  };
+  if (lockKey) return sessions.withLock(lockKey, comFoto);
+  return comFoto();
 }
 
 /** Pedidos de chat em andamento: o app só reinstala o backend (que reinicia o serviço) com zero. */
@@ -1304,6 +1314,19 @@ const server = http.createServer(async (req, res) => {
       try { return json(res, 200, { ok: true, marcadas: cx.entregar(Array.isArray(b.ids) ? b.ids.slice(0, 200) : []) }); } catch (e) { return json(res, 500, { error: { message: e.message, type: 'server_error' } }); }
     }
     return json(res, 405, { error: { message: 'método não aceito', type: 'invalid_request_error' } });
+  }
+  // Desfazer o que uma resposta mexeu: GET diz o que mudou (ou a diferença de um arquivo), POST desfaz ou refaz.
+  if (url.pathname === '/v1/meu-bot/desfazer' && (req.method === 'GET' || req.method === 'POST')) {
+    if (papelDe(req) !== 'app') return json(res, 403, { error: { message: 'só o app desfaz', type: 'permission_error' } });
+    try {
+      if (req.method === 'GET') { const turno = url.searchParams.get('turno'), arquivo = url.searchParams.get('arquivo'); return json(res, 200, arquivo === null ? await arquivos.ver(turno) : await arquivos.diferenca(turno, arquivo)); }
+      let p; try { p = JSON.parse(await readBody(req, 16 * 1024) || '{}'); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); }
+      return json(res, 200, await arquivos.aplicar(p.turno, p.refazer === true));
+    } catch (e) {
+      // 200 com `erro`: o backendJson do app só lê o corpo de um 200, e a frase é para a pessoa.
+      const dela = ['pedido', 'sumiu', 'ocupado'].includes(e.code); if (!dela) log(`desfazer: ${e.message}`);
+      return json(res, 200, { erro: dela ? e.message : 'não deu para mexer nos arquivos agora' });
+    }
   }
   if (url.pathname === '/v1/meu-bot/alerts' && req.method === 'GET') return json(res, 200, alertPrefs());
   if (url.pathname === '/v1/meu-bot/alerts' && req.method === 'PUT') {
@@ -1485,6 +1508,7 @@ setInterval(lerSaude, 30_000).unref();
 setTimeout(() => { void lerCota(); }, 20_000).unref();
 setInterval(() => { void lerCota(); }, 10 * 60_000).unref();
 const faxinaDiaria = () => {
+  arquivos.limpar().then((l) => { if (l) log(`faxina: ${l}`); }, (e) => log(`faxina: ${e.message}`));
   for (const f of faxinar({ eventos: [contas.EVENTOS], logs: [path.join(__dirname, 'backend.log'), path.join(os.homedir(), '.cache', 'meu-bot', 'vigia-gateway.log')] })) log(`faxina: ${f}`);
 };
 setTimeout(faxinaDiaria, 60_000).unref();

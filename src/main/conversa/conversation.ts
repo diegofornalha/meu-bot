@@ -9,6 +9,7 @@ import { retomarEmGuardado } from "../../shared/retomada";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { nextOrderAmong, reorderWithin } from "./order";
 import type { SummaryState } from "./context";
+import { lerMexeu, type Mexeu } from "../../shared/desfazer";
 import { anexosGuardados, type AnexoGuardado } from "./anexos-core";
 
 export interface BackendMessage {
@@ -20,6 +21,8 @@ export interface BackendMessage {
   provider?: string;
   /** Aviso de fallback do backend neste turno, guardado para a tela. Não vai ao backend. */
   fallback?: string;
+  /** Arquivos que esta resposta mudou na pasta de trabalho, para Ver e Desfazer. Não vai ao backend. */
+  mexeu?: Mexeu;
   /** Arquivos anexados (add-on meu-bot-anexos): o caminho é o da máquina do bot; vai ao backend no fim do texto. */
   anexos?: AnexoGuardado[];
 }
@@ -191,6 +194,7 @@ export function loadConversations(): void {
         ...(typeof m.note === "string" ? { note: m.note } : {}),
         ...(typeof m.provider === "string" && m.provider !== "" ? { provider: m.provider } : {}),
         ...(typeof m.fallback === "string" && m.fallback !== "" ? { fallback: m.fallback } : {}),
+        ...((): { mexeu?: Mexeu } => { const x = lerMexeu(m.mexeu); return x === null ? {} : { mexeu: x }; })(),
         ...((): { anexos?: AnexoGuardado[] } => { const a = anexosGuardados(m.anexos); return a.length === 0 ? {} : { anexos: a }; })(),
       }));
       const now = new Date().toISOString();

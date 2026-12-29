@@ -1,4 +1,5 @@
 /** Contrato IPC · Conversas com o meu-bot: mensagens, eventos do chat, exportação. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
+import type { Mexeu } from "../desfazer";
 import type { BackendModel } from "./app";
 import type { WhatsappOrigin } from "./whatsapp";
 
@@ -68,6 +69,8 @@ export interface ChatMessage {
   provider?: string;
   /** Houve fallback de provedor neste turno: o aviso do backend, guardado ("agente falhou (…); respondendo com ollama-local"). */
   fallback?: string;
+  /** Arquivos que esta resposta mudou na pasta de trabalho do agente (Ver · Desfazer). */
+  mexeu?: Mexeu;
   /** Arquivos anexados (add-on meu-bot-anexos): o nome que a bolha mostra; o caminho é o da máquina do bot. */
   anexos?: { nome: string; caminho?: string }[];
 }
