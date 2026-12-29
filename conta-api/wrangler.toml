@@ -54,6 +54,15 @@ database_name = "conta"
 database_id = "f5468dd6-bd19-492c-be4b-3ba40e12f3c5"
 migrations_dir = "migrations"
 
+# As salas do "Acesso pela web" (src/remoto/sala.ts), uma por computador. A classe vem com armazenamento SQLite, o único
+# que existe também no plano grátis. A marca de migração só anda para a frente: uma nova vai embaixo, com outra tag.
+[[durable_objects.bindings]]
+name = "REMOTO"
+class_name = "SalaRemota"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SalaRemota"]
+
 [vars]
 CANAL = "producao"
 AUTH_ORIGIN = "https://auth.agentesgrok.com"
@@ -150,6 +159,14 @@ binding = "DB"
 database_name = "conta-staging"
 database_id = "609f1493-e49e-446e-a36b-fe98cbf91df1"
 migrations_dir = "migrations"
+# As salas do "Acesso pela web" (src/remoto/sala.ts), uma por computador. A classe vem com armazenamento SQLite, o único
+# que existe também no plano grátis. A marca de migração só anda para a frente: uma nova vai embaixo, com outra tag.
+[[env.staging.durable_objects.bindings]]
+name = "REMOTO"
+class_name = "SalaRemota"
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["SalaRemota"]
 [env.staging.vars]
 CANAL = "staging"
 # Produto "meu-bot Pro mensal" (R$ 97, mensal) da loja meu-bot no Modo Teste da AbacatePay. O de produção fica

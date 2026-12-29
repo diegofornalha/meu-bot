@@ -67,6 +67,8 @@ export interface Env {
    * Vazio ou ausente = passkey desligada (as rotas respondem 503 e as páginas não mostram os botões).
    */
   PASSKEY_RP_ID?: string;
+  /** As salas do "Acesso pela web" (remoto/sala.ts), uma por computador. Ausente = o recurso fica desligado (503). */
+  REMOTO?: DurableObjectNamespace;
 }
 
 export interface ContaLinha {
