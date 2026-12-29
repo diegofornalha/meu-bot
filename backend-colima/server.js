@@ -452,7 +452,7 @@ const MSG_CONTA_EXIGIDA = 'falta a sua conta do Claude no rodízio: entre com el
  * stream) que o uso de cada conta vem.
  */
 async function atualizarUsoPelaApi(c, maxAgeS) {
-  // Global: o token é do root e nunca chega aqui; o uso vem dos rate_limit_event que passam pelo intermediário.
+  // Global: o token é do root e nunca chega aqui; o uso vem do intermediário, na lista do rodízio (limitesDoGlobal).
   if (c && c.global) return 'global';
   // Chave de API da pessoa: o uso é cobrado na conta dela na Anthropic, sem as janelas da assinatura.
   if (contas.porChave()) return 'chave';
@@ -465,13 +465,12 @@ async function atualizarUsoPelaApi(c, maxAgeS) {
   return why;
 }
 /**
- * O /status da conta global: as janelas vistas nos rate_limit_event (sem ler o ~/.claude do usuário) e, quando o
- * intermediário conta, qual conta do rodízio respondeu por último ("Conta 2"). O e-mail é do root e não vem.
+ * O /status da conta global: qual conta do rodízio respondeu por último ("Conta 2") e os limites dela, como o
+ * intermediário os contou (sem ler o ~/.claude do usuário). O e-mail é do root e não vem.
  */
-function statusGlobal(c) {
-  const u = contas.usoEfetivo(c.id);
-  const atual = (contas.rodizio() || []).find((x) => x.atual) || null;
-  return { email: null, assento: 'global', conta: atual ? atual.rotulo : null, sessionPct: u.sessao ? u.sessao.pct : null, weeklyPct: u.semanal ? u.semanal.pct : null, sessionResets: u.sessao ? u.sessao.resets : null, weeklyResets: u.semanal ? u.semanal.resets : null, updated: u.vistoEm || null, segments: readClaudeStatus(os.homedir()).segments };
+function statusGlobal() {
+  const { conta, sessao, semanal, vistoEm } = contas.limitesDoGlobal();
+  return { email: null, assento: 'global', conta, sessionPct: sessao ? sessao.pct : null, weeklyPct: semanal ? semanal.pct : null, sessionResets: sessao ? sessao.resets : null, weeklyResets: semanal ? semanal.resets : null, updated: vistoEm, segments: readClaudeStatus(os.homedir()).segments };
 }
 /** O /status com a chave de API da pessoa: nem e-mail nem limites, que são os da assinatura e não valem aqui. */
 const statusChave = () => ({ email: null, assento: 'chave', sessionPct: null, weeklyPct: null, sessionResets: null, weeklyResets: null, updated: null, segments: readClaudeStatus(os.homedir()).segments });
@@ -1221,7 +1220,7 @@ async function chatCompletions(req, res) {
     // Um turno do WhatsApp respondido prova que o Claude voltou, sem esperar a sonda.
     if (model === 'whatsapp') semClaudeVoltou();
     if (usedKey && out.sessionId) sessions.put(usedKey, { sessionId: out.sessionId, cwd: usedProfile.cwd, sysHash: hash, seen: convoCount(messages) + 1, contaId: contaUsada ? contaUsada.id : 'padrao' });
-    if (contaUsada !== null) { ultimaConta = contaUsada.id; algumaRespondeu = true; }
+    if (contaUsada !== null) { ultimaConta = contaUsada.id; algumaRespondeu = true; if (contaUsada.global) contas.rodizioMudou(); }
     log(`${used}${used !== model ? ` (fallback de ${model})` : ''}${contaUsada ? ` conta=${contaUsada.id}` : ''} ${live ? 'live' : stream ? 'stream' : 'json'} resumed=${resumed} first_delta_ms=${firstDeltaAt ? firstDeltaAt - t0 : '-'} total_ms=${Date.now() - t0} chars=${out.text.length} deltas=${out.deltas}`);
     // Fora do Claude Code não há .jsonl: o diário é a transcrição desta conversa na máquina.
     if (!MODELS[used] && convId) appendAppTranscript(convId, messages, model, used, out.text);
@@ -1305,7 +1304,7 @@ const server = http.createServer(async (req, res) => {
     const pedidoStatus = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
     Promise.all([atualizarUsoPelaApi(c), c.global ? contas.atualizarRodizio() : null]).then(([why]) => {
       if (why !== lastLimitsWhy) { lastLimitsWhy = why; if (why !== 'fresh') log(`limites da conta ${c.id}: ${why}`); }
-      json(res, 200, { claude: c.global ? statusGlobal(c) : contas.porChave() ? statusChave() : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], lateral: true, perguntas: !perguntasQuebradas && perguntas.cliTemPerguntas(CLAUDE_VERSION), providers: provedoresAgora().map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
+      json(res, 200, { claude: c.global ? statusGlobal() : contas.porChave() ? statusChave() : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], lateral: true, perguntas: !perguntasQuebradas && perguntas.cliTemPerguntas(CLAUDE_VERSION), providers: provedoresAgora().map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
     });
     return;
   }
