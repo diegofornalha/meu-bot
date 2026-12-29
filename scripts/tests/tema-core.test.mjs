@@ -117,6 +117,16 @@ test("o CSS só leva cor #rrggbb, claro ou escuro e fonte da lista, com força p
   for (const nome of T.TOKENS_DO_TEMA) assert.ok(CLARO[nome] !== undefined, nome);
 });
 
+test("a fonte do tema chega a toda janela: o body de cada folha pega a família de --sans", () => {
+  // O tema troca a fonte por --sans. Folha com a família escrita à mão no body ficaria com a fonte de sempre, e a
+  // escolha "Serifa" ou "Mono" não mudaria nada nela (era o caso da janela principal e da entrada rápida).
+  for (const folha of ["style.css", "quick-entry.css", "picker.css", "relief.css"]) {
+    const m = /(?:^|\n)body\s*\{[^}]*?font:\s*([^;]+);/.exec(readFileSync(new URL(`../../src/renderer/${folha}`, import.meta.url), "utf8"));
+    assert.ok(m !== null, folha); assert.match(m[1], /var\(--sans\)$/, folha);
+  }
+  assert.match(css, /--sans:\s*-apple-system/, "a família de sempre continua em tokens.css");
+});
+
 test("só o meu-bot leva o tema: nem os apps de admin, nem o Claude Code Compartilhado, nem os de página única", () => {
   const app = { chat: true, maquinaFixa: null, paginaUnica: null };
   assert.ok(T.temTema(app));

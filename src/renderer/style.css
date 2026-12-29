@@ -5,7 +5,8 @@ body {
   /* A janela é uma moldura (--frame) com o conteúdo num cartão embutido (.body); as faixas de cima e de baixo ficam
      direto na moldura, sem linha de separação: quem separa é o degrau de fundo. */
   background: var(--frame); color: var(--fg);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  /* A família vem de --sans (tokens.css): é por ela que o tema da pessoa troca a fonte do app (shared/tema.ts). */
+  font: 14px/1.5 var(--sans);
   /* Linhas fixas por elemento: uma faixa escondida vira linha de altura zero, em vez de empurrar o 1fr para a
      faixa errada (com a barra recolhida e a update-bar visível, a update-bar ficava com o 1fr). */
   display: grid; grid-template-rows: auto auto auto auto auto 1fr auto auto auto; height: 100vh;
