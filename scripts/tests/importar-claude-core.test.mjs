@@ -67,7 +67,9 @@ test("segredos: escondidos nas mensagens, no título, no resumo e na nota; exemp
   assert.equal(c.mascararSegredos("ghp_" + "x".repeat(30)).ocultos, 0);
   assert.ok(!c.tituloLimpo(`usa ${gh}`).includes(gh));
   const nota = c.notaDaImportacao({ projeto: "p", branch: "main", repo: "eu/p", cwd: "/x/p", nesteMac: false, fora: 3, resumo: `chave ${gh}` });
-  assert.ok(!nota.includes(gh) && nota.includes("https://github.com/eu/p") && nota.includes("NÃO estão nesta máquina"));
+  assert.ok(!nota.includes(gh) && nota.includes("NÃO estão nesta máquina"));
+  // O endereço do repositório é conferido inteiro, na linha do projeto (e não como pedaço de texto em qualquer lugar).
+  assert.equal(nota.split("\n")[1], "Projeto: p, branch main, repositório https://github.com/eu/p.");
 });
 test("repoDoGithub: as formas de git, sem credencial; fora do GitHub, nada", () => {
   for (const u of ["https://github.com/eu/repo.git", "https://eu:tok123@github.com/eu/repo", "git@github.com:eu/repo.git", "ssh://git@github.com/eu/repo.git"]) assert.equal(c.repoDoGithub(u), "eu/repo", u);
