@@ -32,6 +32,8 @@ import { desenharBlocos } from "./lib/desenhos.js";
 import { renderMarkdown } from "./lib/markdown.js";
 import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-modelos.js";
 import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
+import { linhasDoCartao } from "./lib/cartao-conversa-core.js";
+import { abrirCartaoConversa, fecharCartaoConversa } from "./conversa/cartao.js";
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
@@ -773,6 +775,7 @@ function acompanhar(id: string | null): void {
 function activate(id: string): void {
   // App de página única: nenhuma conversa toma a frente (nem a de uma notificação).
   if (caps.paginaUnica !== null) return;
+  fecharCartaoConversa();
   deactivatePage();
   const prev = active();
   if (prev !== null) prev.draft = inputEl.value;
@@ -814,7 +817,24 @@ function applyCustomTitle(tab: Tab, title: string): void {
   tab.titleEl.title = title;
 }
 
-/** Dois cliques no título: campo de edição no lugar. Enter confirma, Esc cancela, vazio volta ao automático. */
+/** Grava o nome que a pessoa deu (já sem espaços sobrando): na aba, na máquina e na lista. Vazio volta ao título automático. */
+function aplicarNome(tab: Tab, value: string): void {
+  if (value === "") {
+    tab.customTitle = false;
+    tab.titled = false;
+    const firstUser = tab.messagesEl.querySelector(".msg-user");
+    if (firstUser !== null) setTitle(tab, firstUser.textContent ?? "");
+    // Sem mensagem ainda: a dica sai junto, senão ela (e o cartão, que lê o nome dela) continuaria com o nome apagado.
+    else { tab.titleEl.textContent = "Nova conversa"; tab.titleEl.title = ""; }
+  } else {
+    applyCustomTitle(tab, value);
+  }
+  void window.meuBot.renameConversation(tab.id, value);
+  const v = index.get(tab.id);
+  if (v !== undefined) patchIndex(tab.id, { title: value === "" ? undefined : value, updatedAt: v.updatedAt });
+}
+
+/** "Renomear" do menu e da paleta: campo de edição no lugar do título da aba. Enter confirma, Esc cancela, vazio volta ao automático. */
 function startRename(tab: Tab): void {
   if (tab.tabEl.querySelector("input") !== null) return;
   const input = el("input", "tab-rename");
@@ -829,20 +849,7 @@ function startRename(tab: Tab): void {
     if (finished) return;
     finished = true;
     input.replaceWith(tab.titleEl);
-    if (!commit) return;
-    const value = input.value.replace(/\s+/g, " ").trim();
-    if (value === "") {
-      tab.customTitle = false;
-      tab.titled = false;
-      const firstUser = tab.messagesEl.querySelector(".msg-user");
-      if (firstUser !== null) setTitle(tab, firstUser.textContent ?? "");
-      else tab.titleEl.textContent = "Nova conversa";
-    } else {
-      applyCustomTitle(tab, value);
-    }
-    void window.meuBot.renameConversation(tab.id, value);
-    const v = index.get(tab.id);
-    if (v !== undefined) patchIndex(tab.id, { title: value === "" ? undefined : value, updatedAt: v.updatedAt });
+    if (commit) aplicarNome(tab, input.value.replace(/\s+/g, " ").trim());
   };
   input.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter") { ev.preventDefault(); finish(true); }
@@ -1072,6 +1079,30 @@ function copyReference(text: string, aoCopiar?: () => void): void {
   }, () => sidebarNotice("✗ Não deu para copiar"));
 }
 
+/** "Copiar ID" de uma conversa (menu da aba e cartão): a sessão do Claude Code (o .jsonl) vem guardada ou do backend; sem ela, plano B com o id do app. */
+async function copiarIdDaConversa(id: string, aoCopiar?: () => void): Promise<void> {
+  let claude = null;
+  try { claude = (await window.meuBot.conversationReference(id)).claude; } catch { /* plano B */ }
+  copyReference(conversationReferenceText(id, hostLabel(windowHost), claude, index.get(id)?.model ?? ""), aoCopiar);
+}
+
+/**
+ * Cartão da conversa (molde do Conductor): máquina, modo, datas, mensagens e origem, com renomear no nome, o menu de
+ * ações no ⋯ e o "Copiar ID". Abre no clique do título da aba que já está na frente e pela paleta.
+ */
+function abrirCartao(tab: Tab): void {
+  // Aba nova, ainda sem mensagem, pode não estar na lista: o cartão mostra o que a aba sabe (máquina e modo).
+  const vista = (): StoredConversationView => index.get(tab.id) ?? { id: tab.id, model: tab.model, host: tab.host, messages: [], createdAt: "", updatedAt: "", order: 0, archived: false, openAsTab: true };
+  abrirCartaoConversa(tab.tabEl, {
+    titulo: () => tab.titleEl.title || tab.titleEl.textContent || "Nova conversa",
+    linhas: () => linhasDoCartao({ ...vista(), model: tab.model }, { rotuloDaMaquina: hostLabel(tab.host), tituloDe: (id) => { const v = index.get(id); return v === undefined ? undefined : titleOf(v); } }),
+    aoRenomear: (valor) => aplicarNome(tab, valor),
+    aoMenu: () => { void showTabMenu(tab); },
+    aoCopiarId: (copiado) => { void copiarIdDaConversa(tab.id, copiado); },
+    sessao: async () => (await window.meuBot.conversationReference(tab.id)).claude,
+  });
+}
+
 async function runTabAction(id: string, action: TabMenuAction | null): Promise<void> {
   const tab = tabs.get(id);
   switch (action) {
@@ -1079,13 +1110,7 @@ async function runTabAction(id: string, action: TabMenuAction | null): Promise<v
     case "duplicate": await duplicate(id); break;
     case "export-md": await exportConversation(id, "md"); break;
     case "export-json": await exportConversation(id, "json"); break;
-    case "copy-ref": {
-      // A sessão do Claude Code (o .jsonl) vem guardada ou do backend; sem ela, plano B com o id do app.
-      let claude = null;
-      try { claude = (await window.meuBot.conversationReference(id)).claude; } catch { /* plano B */ }
-      copyReference(conversationReferenceText(id, hostLabel(windowHost), claude, index.get(id)?.model ?? ""));
-      break;
-    }
+    case "copy-ref": await copiarIdDaConversa(id); break;
     case "archive": await archive(id, true); break;
     case "unarchive": await archive(id, false); break;
     case "close": await closeTab(id); break;
@@ -1643,6 +1668,7 @@ function buildPaletteItems(): PaletteItem[] {
   add({ id: "a:onboard", kind: "action", label: "Tour do meu-bot (rever onboarding)", detail: "começa agora nesta janela", keywords: ["tour", "onboarding", "ajuda"] }, () => restartTour());
   add({ id: "a:quick", kind: "action", label: "Entrada rápida: mostrar", detail: settings?.quickEntryShortcut ?? "" }, () => window.meuBot.toggleQuickEntry());
   if (cur !== null) {
+    add({ id: "a:info", kind: "action", label: "Informações da conversa atual", detail: "máquina, modo, datas e sessão", keywords: ["cartão", "detalhes", "info", "sobre"] }, () => abrirCartao(cur));
     add({ id: "a:rename", kind: "action", label: "Renomear conversa atual" }, () => startRename(cur));
     add({ id: "a:export-md", kind: "action", label: "Exportar conversa atual em Markdown" }, () => exportConversation(cur.id, "md"));
     add({ id: "a:export-json", kind: "action", label: "Exportar conversa atual em JSON" }, () => exportConversation(cur.id, "json"));
@@ -1856,8 +1882,8 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   if (restaurandoAbas) tabsEl.appendChild(tabEl); else { inserirAba(tabEl); persistOrder(); }
   refreshTabBadges();
   panelsEl.appendChild(messagesEl);
-  tabEl.addEventListener("click", () => activate(conversationId));
-  tabEl.addEventListener("dblclick", (ev) => { ev.preventDefault(); startRename(tab); });
+  // Clique na aba que já está na frente: o cartão da conversa. Aba de trás (ou com uma página na frente) só vem para a frente.
+  tabEl.addEventListener("click", () => { if (activeId === conversationId && tabEl.querySelector("input") === null) abrirCartao(tab); else activate(conversationId); });
   closeBtn.addEventListener("click", (ev) => { ev.stopPropagation(); void closeTab(conversationId); });
   tabEl.draggable = true;
   tabEl.addEventListener("dragstart", (ev) => {

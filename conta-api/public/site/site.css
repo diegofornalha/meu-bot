@@ -106,3 +106,4 @@ main.marketplace { max-width: 980px; }
 .marketplace .mk-busca input:focus-visible { border-color: var(--primario); outline: none; }
 .marketplace a.mk-cartao[hidden] { display: none; }
 .marketplace .mk-preco s { opacity: .6; }
+.marketplace .mk-oferta { font-size: 14px; }

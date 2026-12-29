@@ -8,7 +8,7 @@ import type { Env, SessaoLinha } from "../tipos.js";
 import { auditar, codigoPor, contaPorId, criarSessao, devicePor, devicesDaConta, gravarDevice, licencaDaConta, montarContaApi, papelAdmin, revogarFamilia, revogarSessao, sessaoPorHash, usarCodigo } from "../db.js";
 import { ACESSO_TTL_S, ESQUEMA_WEB, admitirDevice, agoraIso, assinarJwt, maisSegundos, pkceConfere, refreshTtlS, segredo, sha256Hex, uuid, validaPedidoToken } from "../sessao-core.js";
 import { json, lerJson } from "../http.js";
-import { catalogoAddons, promoLigada } from "./pagamentos.js";
+import { catalogoAddons, ofertaMensal, promoLigada } from "./pagamentos.js";
 import { limiteDoPapel, type Papel } from "../pagamento-core.js";
 
 async function emitir(env: Env, conta: { id: string; email: string }, s: Omit<SessaoLinha, "refresh_hash" | "revogada_em">, refresh: string, papel?: Papel): Promise<Response> {
@@ -41,7 +41,7 @@ export async function postToken(req: Request, env: Env): Promise<Response> {
       const agoraS = Math.floor(Date.now() / 1000);
       const acesso = await assinarJwt({ sub: conta.id, sid: `web:${uuid()}`, dev: null, adm, iat: agoraS, exp: agoraS + ACESSO_TTL_S }, env.SESSAO_HMAC_KEY);
       await auditar(env.DB, conta.email, "login.entrou", conta.id, "console web", agora);
-      return json({ acesso, expiraEm: maisSegundos(ACESSO_TTL_S), conta: await montarContaApi(env.DB, conta, adm, catalogoAddons(env), null, promoLigada(env)) });
+      return json({ acesso, expiraEm: maisSegundos(ACESSO_TTL_S), conta: await montarContaApi(env.DB, conta, adm, catalogoAddons(env), null, promoLigada(env), ofertaMensal(env)) });
     }
     // O device deste Mac: o ativo (conhecido pelo uuid ou pelo alias antigo) continua ativo; o novo e o pendente entram se cabem no limite da licença.
     const d = pedido.device;
