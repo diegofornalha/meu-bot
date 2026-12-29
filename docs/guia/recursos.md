@@ -12,8 +12,8 @@ Configurações › Recursos. O core fica com o encaixe e com o que serve a todo
 - **Não há plugin solto.** Os fuses (`scripts/fuses.mjs`) só deixam o app carregar código de dentro do asar, com a
   integridade conferida. Um recurso não é instalado com o app aberto: o que cada app leva é decidido ao empacotar.
 - **O nome é "recurso" de propósito.** "Extensão" já quer dizer três coisas aqui: a do Chrome no Navegador, as
-  embutidas (`extensao-crm`) e a página própria de um derivado (`ext:invoke`). Módulo é outra coisa também: script que
-  roda na máquina (`modulos.json`), fora do app.
+  embutidas (`extensao-crm`) e a página própria de um derivado (`ext:invoke`). Módulo é outra coisa também
+  ([modulos.md](modulos.md)): o de repositório é script que roda na máquina (`modulos.json`), fora do app.
 - **É o mesmo desenho da página própria de um derivado** ([derivados.md](derivados.md#página-própria-extensão)):
   pasta `codigo/`, compilada pelo core com o `tsc` dele, e uma API estreita entregue por argumento.
 
