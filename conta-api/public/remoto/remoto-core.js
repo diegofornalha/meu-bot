@@ -27,15 +27,20 @@ export const nomeDaMaquina = (m) => (m === "local" ? "Este computador" : m);
 export const porData = (conversas) => [...conversas].sort((a, b) => Date.parse(b.atualizadaEm) - Date.parse(a.atualizadaEm));
 export const codigoLegivel = (c) => `${c.slice(0, 3)} ${c.slice(3)}`;
 
+/** O endereço de uma conversa: `/remoto/<id do .jsonl>`. Sem .jsonl ainda (ou com app antigo), vale o id da conversa. */
+export const enderecoDe = (c) => `/remoto/${encodeURIComponent(c.sessao ?? c.id)}`;
+export const doEndereco = (caminho) => /^\/remoto\/([\w-]{1,100})\/?$/.exec(caminho)?.[1] ?? null;
+export const acharConversa = (conversas, id) => conversas.find((c) => c.sessao === id || c.id === id) ?? null;
+
 /** Quanto esperar para ligar de novo: dobra até 30 s. */
 export const esperaMs = (tentativa) => Math.min(30_000, 1500 * 2 ** Math.min(tentativa, 5));
 
 /** A conversa aberta: o que veio do computador, o que está chegando agora e os avisos deste turno. */
-export const conversaAberta = (id) => ({ id, titulo: "", mensagens: [], total: 0, ocupada: false, vivo: null, avisos: [], acabou: false });
+export const conversaAberta = (id) => ({ id, sessao: null, titulo: "", mensagens: [], total: 0, ocupada: false, vivo: null, avisos: [], acabou: false });
 export function comLeitura(c, lida) {
   // O computador avisa que a resposta acabou um instante antes de soltar a conversa: o aviso vale mais que a leitura.
   const ocupada = lida.ocupada && !c.acabou;
-  return { ...c, titulo: lida.titulo, mensagens: lida.ultimas, total: lida.mensagens, ocupada, vivo: ocupada ? c.vivo : null };
+  return { ...c, sessao: lida.sessao ?? c.sessao, titulo: lida.titulo, mensagens: lida.ultimas, total: lida.mensagens, ocupada, vivo: ocupada ? c.vivo : null };
 }
 /** Um sinal ao vivo. `reler` = a mensagem não saiu desta página, ou o turno acabou: vale pedir a conversa de novo. */
 export function comSinal(c, s, minha) {

@@ -37,6 +37,7 @@ Decisões já tomadas:
 | Computador desligado, dormindo ou sem internet | A página diz "Computador fora do ar" e quando foi visto |
 
 **O celular pode:** ver as conversas, ler, responder, criar e apagar conversa e parar o agente.
+**Endereço:** cada conversa abre em `/remoto/<id do .jsonl>` (a sessão do Claude Code na máquina). O link não dá acesso a ninguém: continua exigindo o login e o navegador aprovado.
 **Não pode nesta versão:** terminal, tela do Mac, arquivos, configurações, contas e módulos.
 
 ## Como funciona

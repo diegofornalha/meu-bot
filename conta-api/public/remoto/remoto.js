@@ -4,7 +4,7 @@ import { marked } from "./vendor/marked.js";
 import DOMPurify from "./vendor/purify.js";
 import { novaIdentidade } from "./cripto.js";
 import { Ligacao } from "./ligacao.js";
-import { codigoLegivel, comLeitura, comSinal, conversaAberta, escolhas, lugarDe, nomeDaMaquina, nomeDoNavegador, porData, quando } from "./remoto-core.js";
+import { acharConversa, codigoLegivel, comLeitura, comSinal, conversaAberta, doEndereco, enderecoDe, escolhas, lugarDe, nomeDaMaquina, nomeDoNavegador, porData, quando } from "./remoto-core.js";
 
 const cfg = window.MEU_BOT_CONTA;
 const $ = (id) => document.getElementById(id);
@@ -26,7 +26,7 @@ const b64url = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\
 const aleatorio = (n) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 async function entrar() {
   const verifier = aleatorio(48), state = aleatorio(32), challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
-  ls.set(CH_LOGIN, { state, verifier, em: Date.now() });
+  ls.set(CH_LOGIN, { state, verifier, em: Date.now(), conversa: pedida ?? doEndereco(location.pathname) });
   location.href = `${cfg.auth}/entrar?${new URLSearchParams({ esquema: "web", state, challenge, app: "meu-bot-console", retorno: `${cfg.console}/remoto` })}`;
 }
 /** A volta do login (#code&state). Devolve um erro para mostrar, ou null. */
@@ -35,7 +35,7 @@ async function voltarDoLogin() {
   if (code === null) return null;
   history.replaceState(null, "", "/remoto");
   const p = ls.get(CH_LOGIN);
-  ls.set(CH_LOGIN, null);
+  ls.set(CH_LOGIN, null); pedida ??= p?.conversa ?? null;
   if (p === null || p.state !== state || Date.now() - p.em > 600_000) return "Este login passou do prazo. Entre de novo.";
   const r = await api("POST", "/token", { grant: "web", code, verifier: p.verifier });
   if (r.status !== 200 || typeof r.corpo?.acesso !== "string") return r.corpo?.erro ?? "Não deu para entrar agora. Tente de novo.";
@@ -70,13 +70,15 @@ const TROCAR = { rotulo: "Escolher outro computador", fazer: () => escolher(fals
 const pedirLogin = (erro = null) => { aviso({ sub: "Use o seu meu-bot daqui.", texto: erro ?? "Entre com a mesma conta que você usa no computador.", acao: { rotulo: "Entrar com Google ou e-mail", fazer: entrar } }); };
 
 let ligacao = null, atual = null, conversas = [], maquinas = [], podeApagar = false, aberta = null, enviando = false, quantas = 20;
+/** A conversa do endereço (/remoto/<id>), à espera da lista do computador. Sobrevive ao login. */
+let pedida = null;
 
 function soltar() { ligacao?.desligar(); ligacao = null; }
-async function sair() { soltar(); await api("POST", "/sessao/sair", {}); ls.set(CH_SESSAO, null); ls.set(CH_ULTIMO, null); pedirLogin(); }
+async function sair() { soltar(); pedida = null; history.replaceState(null, "", "/remoto"); await api("POST", "/sessao/sair", {}); ls.set(CH_SESSAO, null); ls.set(CH_ULTIMO, null); pedirLogin(); }
 
 /** `direto`: abre sozinho o último computador usado, ou o único que existe. */
 async function escolher(direto) {
-  soltar(); fecharConversa(false);
+  soltar(); if (aberta !== null) history.replaceState(null, "", "/remoto"); fecharConversa(false);
   if (sessao() === null) { pedirLogin(); return; }
   aviso({ texto: "Procurando os seus computadores…" });
   const r = await api("GET", "/conta/remoto/computadores");
@@ -152,7 +154,8 @@ async function carregar() {
   try {
     const r = await ligacao.pedir("listar");
     conversas = porData(r.conversas); maquinas = r.maquinas; podeApagar = r.apaga === true; pintarLista();
-    if (aberta !== null) await reler();
+    if (pedida !== null) { const id = pedida; pedida = null; abrirPedida(id); }
+    else if (aberta !== null) await reler();
   } catch (e) { if (ligacao?.estado.fase === "dentro") faixa(e.message); }
 }
 function pintarLista() {
@@ -161,7 +164,7 @@ function pintarLista() {
     const li = el("li"), b = el("button", "linha"); b.type = "button";
     if (aberta?.id === c.id) b.setAttribute("aria-current", "true");
     b.append(el("strong", "", c.titulo), c.ocupada ? el("span", "viva", "respondendo…") : el("span", "", `${varias ? `${nomeDaMaquina(c.maquina)} · ` : ""}${quando(c.atualizadaEm)}`));
-    b.addEventListener("click", () => { abrirConversa(c.id, c.titulo); });
+    b.addEventListener("click", () => { abrirConversa(c); });
     li.append(b); if (podeApagar) li.append(lixeira(c)); return li;
   })));
 }
@@ -183,22 +186,32 @@ async function apagar(id) {
   conversas = conversas.filter((c) => c.id !== id); faixa(null);
   if (aberta?.id === id) { if (history.state?.conversa) history.back(); else fecharConversa(); } else pintarLista();
 }
-function abrirConversa(id, titulo) {
-  if (aberta?.id === id) return;
-  if (aberta === null) history.pushState({ conversa: true }, "", "/remoto");
-  aberta = { ...conversaAberta(id), titulo }; quantas = 20; enviando = false; $("texto").value = "";
+function abrirConversa(c) {
+  if (aberta?.id === c.id) return;
+  // Uma entrada só no histórico: trocar de conversa ou recarregar não faz o "voltar" passar por todas.
+  if (history.state?.conversa) history.replaceState({ conversa: true }, "", enderecoDe(c)); else history.pushState({ conversa: true }, "", enderecoDe(c));
+  aberta = { ...conversaAberta(c.id), sessao: c.sessao ?? null, titulo: c.titulo }; quantas = 20; enviando = false; $("texto").value = "";
   $("app").classList.add("aberta"); pintarLista(); pintarConversa(true); void reler(true);
 }
 function fecharConversa(relerLista = true) {
   aberta = null; $("app").classList.remove("aberta");
   if (relerLista) { pintarLista(); if (ligacao?.estado.fase === "dentro") void carregar(); }
 }
-window.addEventListener("popstate", () => { if (aberta !== null) fecharConversa(); });
+function abrirPedida(id) {
+  const c = acharConversa(conversas, id);
+  if (c !== null) { abrirConversa(c); return; }
+  history.replaceState(null, "", "/remoto"); if (aberta !== null) fecharConversa(false);
+  faixa("A conversa deste link não está neste computador. Ela pode ter sido apagada ou arquivada, ou ser de outro computador.");
+}
+window.addEventListener("popstate", () => {
+  const id = doEndereco(location.pathname);
+  if (id === null) { pedida = null; if (aberta !== null) fecharConversa(); } else if (ligacao?.estado.fase === "dentro") abrirPedida(id); else pedida = id;
+});
 
 async function reler(noFim = false) {
   const id = aberta?.id;
   if (id === undefined) return;
-  try { const r = await ligacao.pedir("ler", { conversa: id, ultimas: quantas }); if (aberta?.id === id) { aberta = comLeitura(aberta, r); pintarConversa(noFim); } }
+  try { const r = await ligacao.pedir("ler", { conversa: id, ultimas: quantas }); if (aberta?.id === id) { aberta = comLeitura(aberta, r); if (history.state?.conversa) history.replaceState({ conversa: true }, "", enderecoDe(aberta)); pintarConversa(noFim); } }
   catch (e) { if (aberta?.id === id && ligacao?.estado.fase === "dentro") faixa(e.message); }
 }
 let ultimoSinal = 0;
@@ -212,6 +225,8 @@ function sinal(s) {
   if (s.conversa === aberta.id && s.s !== "texto") enviando = false;
   agendarPintura();
   if (r.reler) void reler();
+  // O .jsonl de uma conversa nova só é conhecido um instante depois da primeira resposta.
+  if (s.s === "fim" && s.conversa === aberta.id && aberta.sessao === null) setTimeout(() => { void reler(); }, 3000);
 }
 
 // O texto do agente é dele, não nosso: passa pela limpeza antes de virar página, sem imagem, formulário nem estilo.
@@ -277,7 +292,7 @@ $("nova").addEventListener("click", () => {
 });
 async function criar(maquina) {
   $("nova").disabled = true;
-  try { const r = await ligacao.pedir("criar", { maquina }); abrirConversa(r.conversa, "Nova conversa"); caixa.focus(); }
+  try { const r = await ligacao.pedir("criar", { maquina }); abrirConversa({ id: r.conversa, titulo: "Nova conversa" }); caixa.focus(); }
   catch (e) { faixa(e.message); }
   $("nova").disabled = false;
 }
@@ -288,6 +303,7 @@ $("sair").addEventListener("click", () => { mostrar($("menu-pc"), false); void s
 document.addEventListener("visibilitychange", () => { if (!document.hidden) ligacao?.acordar(); });
 window.addEventListener("online", () => { ligacao?.acordar(); });
 
-history.replaceState(null, "", `/remoto${location.hash}`);
+pedida = doEndereco(location.pathname);
+if (pedida === null || !history.state?.conversa) history.replaceState(null, "", `/remoto${location.hash}`);
 const erroDoLogin = await voltarDoLogin();
 if (erroDoLogin !== null) pedirLogin(erroDoLogin); else await escolher(true);
