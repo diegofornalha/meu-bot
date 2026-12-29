@@ -1393,7 +1393,7 @@ const server = http.createServer(async (req, res) => {
     }
     try { fs.unlinkSync(appConvFile(convId)); removed++; } catch (_) { /* sem diário */ }
     if (removed) log(`conversa ${convId}: ${removed} transcrição(ões) apagada(s) a pedido do app`);
-    return json(res, 200, { removed });
+    return json(res, 200, { removed, pedidas: pedidas.length });
   }
   if (url.pathname === '/v1/chat/completions' && req.method === 'POST') {
     chatsAtivos += 1; res.once('close', () => { chatsAtivos -= 1; });
