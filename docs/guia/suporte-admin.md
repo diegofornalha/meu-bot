@@ -125,7 +125,7 @@ Para dar suporte a 2–3 pessoas sem servidor. Um projeto, dois apps: o **meu-bo
   real) transforma os eventos url/log/done em passos com estado, código do dispositivo em destaque e o que sobrar em
   "detalhes técnicos" recolhido; o main já não repassa "Connection to … closed". Nasceu para o login da xAI, que saiu
   do app em 24 nov (#518; virou o `entrar.sh` do módulo do Grok,
-  [meu-bot-diego.md](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026)). O arquivo ficou só com o Claude
+  [modulos.md](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026)). O arquivo ficou só com o Claude
   (`LoginProvider = "claude"`) e hoje nenhuma tela o usa: só o teste `login-steps.test.mjs` o importa.
 - xAI na saúde do admin (16 out): a linha `AdminHealth.xai` saiu em 24 nov (#518), com o `xaiLogin.ts`. O estado do
   Grok numa máquina é o do módulo: página Módulos, "Testar conexão".
@@ -539,7 +539,7 @@ Para dar suporte a 2–3 pessoas sem servidor. Um projeto, dois apps: o **meu-bo
   xAI pelo app e conferia a resposta do `grok-4`. Saiu em 24 nov (#518) com os canais `xai-login:*` e o instalador; o
   número 4 ficou vago, sem renumerar os outros. Os primeiros passos do módulo fazem esse papel (ligar, entrar pelo
   `entrar.sh`, testar a conexão):
-  [meu-bot-diego.md › Motor de IA trazido por módulo](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
+  [modulos.md › Motor de IA trazido por módulo](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
 - Selo da lateral com duas notificações (16 out): o **número** são as pendências (interruptor "avisar na
   lateral" desliga); o **pulso** é novidade — tutorial visível, pendente e nunca visto (`localStorage
   tutVisto:<host>`, só cresce; abrir Tutoriais marca tudo que está à vista). A novidade não obedece ao

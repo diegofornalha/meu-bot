@@ -177,7 +177,7 @@ conversa). Com a corrente só no `agente` não há para onde descer. Outro motor
 - modo grátis: o `install-ollama.sh` mescla a entrada `ollama-local` no `providers.json`; ou
 - módulo: o instalador grava `~/.local/share/meu-bot/modulos/<id>/provedores.json` e o backend o lê na subida. O Grok
   (xAI) é o módulo `grok` do complemento `meu-bot-grok`, com login pelo `entrar.sh` dele
-  (`docs/guia/meu-bot-diego.md` › "Motor de IA trazido por módulo").
+  (`docs/guia/modulos.md` › "Motor de IA trazido por módulo").
 ```bash
 cat ~/.local/share/meu-bot/backend/providers.json   # conferir (na pasta herdada: ~/.hermes/agente-rene/backend-sdk-claude)
 curl -s -H "Authorization: Bearer $K" localhost:8080/v1/meu-bot/status | grep -o '"providers":\[[^]]*\]'   # a corrente, com reserva e módulo

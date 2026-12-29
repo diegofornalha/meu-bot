@@ -13,7 +13,7 @@
   - **Módulo:** o instalador de um módulo grava `provedores.json` na pasta dele e o backend o junta aos da máquina
     na subida (`modulos.js › provedores`). O exemplo é o `grok-4` do módulo do Grok, com `rotulo: "Grok (xAI)"`.
     Contrato, chave e o que o módulo deixa na máquina:
-    [meu-bot-diego.md › Motor de IA trazido por módulo](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
+    [modulos.md › Motor de IA trazido por módulo](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
 - Módulo `providers.js` (cópia idêntica em `backend-colima/` e `backend-vm/services/`): `load(file, env, log, extras)`
   (`extras` = os provedores dos módulos), `chain(requested)`, `openaiCompletion` (SSE), `fallbackChunk`. Testes em
   `scripts/tests/providers.test.mjs` (mock HTTP incluso).
@@ -154,7 +154,7 @@
   (`claudeAuthInfo`: `claude auth status` + e-mail do `~/.claude.json`; "sair" = `claude auth logout`
   e já abre o login). A terceira linha, "xAI (Grok)", o modal "Entrar na xAI" e o `xaiLogin.ts` que os servia saíram em
   24 nov (#518): o login da xAI passou a ser o `entrar.sh` do módulo do Grok
-  ([meu-bot-diego.md](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026)).
+  ([modulos.md](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026)).
   Modais: um botão só (Cancelar enquanto roda, Fechar depois), "Começar" some ao concluir e vira
   "Tentar de novo" se falhar; fecham sozinhos no sucesso.
 - **"O Claude responde aqui?" é uma regra só (21 dez 2026):** login padrão (`~/.claude.json` com `oauthAccount`),
@@ -186,7 +186,7 @@
   login por `xaiLogin.ts` e o tutorial "Entrar na xAI (Grok)".
 - Agora o produto base só tem o Claude, e o Grok é o módulo `grok` do complemento `meu-bot-grok` (com licença). O que
   ele instala, o login (`entrar.sh` no terminal do app), a opção `reserva` e como desinstalar estão num lugar só:
-  [meu-bot-diego.md › Motor de IA trazido por módulo](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
+  [modulos.md › Motor de IA trazido por módulo](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
 - O que saiu do backend (#514, backend 1.18.8): o padrão `agente → grok-4` do `providers.json` e a reserva do Grok no
   OpenClaw (`oc_fallback_ensure`). O `install.sh` tira o `grok-4` e o proxy das máquinas sem o módulo
   (`tirar_grok_sem_modulo`).

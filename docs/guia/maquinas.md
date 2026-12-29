@@ -275,7 +275,7 @@ O sshd da `agente-br` aceita senha (`PasswordAuthentication yes` em `/etc/ssh/ss
   virou parte do módulo do Grok (24 nov), e o `instalar.sh` dele guarda as duas lições: reinicia o backend que existe
   (usuário → sistema via `sudo -n` → aviso para "Reinstalar backend") e usa a porta que a unidade desta conta já tem
   ou a primeira livre a partir de 8645. Ver
-  [meu-bot-diego.md › Motor de IA trazido por módulo](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
+  [modulos.md › Motor de IA trazido por módulo](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
 
 ## Backend do meu-bot agnóstico de agente (25 out)
 

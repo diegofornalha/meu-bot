@@ -1,0 +1,483 @@
+# Módulos: o que são, o catálogo e o contrato
+
+> Parte do diário técnico do meu-bot. Índice: [../GUIA.md](../GUIA.md).
+
+## O que é um módulo
+
+**Módulo é o que a pessoa liga e desliga na página Módulos.** O que foge do básico do meu-bot entra assim, e não como
+tela fixa do app ([../PRODUTO.md](../PRODUTO.md) › "Customizar é pelos módulos"). São dois tipos, e o que os separa é
+onde o código mora (decisão do dono, 29 dez 2026):
+
+- **Módulo de repositório.** Um repositório git próprio, com o `modulos.json` na raiz e a pasta do módulo com os
+  scripts `instalar.sh` e `desinstalar.sh` (e o `testar.sh`, do botão Testar conexão, que é opcional). O app baixa o
+  repositório com git e roda os scripts **na máquina do agente**; é lá que o módulo liga o que faz: um MCP, regras do turno, um motor de IA, um serviço com página
+  própria. Não há código dele neste repositório, então criar, mudar ou publicar um módulo assim não é PR aqui. É o que
+  a pessoa lê no app, em Módulos › Como criar um módulo: "Um módulo é um repositório do GitHub com uma ficha e os
+  scripts que ligam e desligam o que ele faz na máquina. Ele entra no meu-bot pelo link, sem passar por ninguém."
+  (`GUIA_DE_CRIAR.resumo`, `src/renderer/modulos/modulos-vitrine-core.ts`).
+- **Módulo do app.** O código mora neste repositório e a página Módulos mostra só o cartão de ligar e desligar: o jogo
+  da cobrinha, o Inspector e os cartões do bloco "Adicionais" (Anexos, Fila, Esforço, Mais contas, Status line,
+  Controle externo e Acesso pela web). É o caminho do que precisa mexer na janela do app, que um módulo de repositório
+  não alcança: a página dele roda num `<webview>` isolado e só fala com o app pelas ações da seção "Contrato do
+  `modulos.json`".
+
+Os dois tipos se somam num caso: o **Tema pelo chat** é código do app (o tema personalizado, em Configurações ›
+Aparência) mais um módulo de repositório (`meu-bot-tema`), que só grava na máquina as regras de como o agente propõe um
+tema. O cartão dele fica no bloco "Adicionais" e instala o módulo.
+
+Um módulo de repositório chega à máquina por um de dois caminhos:
+
+1. **Pelo link ou pela pasta**, em Módulos › Meus módulos: o repositório de **um** módulo só, de qualquer dono. Importar
+   é grátis e não registra nada aqui (seção "Importar um módulo pelo link ou pela pasta").
+2. **Por um produto de módulos**: o repositório `meu-bot-<nome>` com um ou mais módulos, que aparece na página Módulos
+   de quem tem o add-on de mesmo nome na licença da máquina (`ADDONS` com `modulos: true`; seção "Produto de módulos").
+
+## Vocabulário
+
+**Add-on, adicional, Pro e grátis dizem quem libera, nunca o que a coisa é.** Um módulo do app pode ser um adicional
+pago (a Fila) ou grátis (a cobrinha); um módulo de repositório pode vir de um add-on (Finanças), com o Pro (a Agenda)
+ou valer em qualquer plano (o Claude Code).
+
+| Termo | O que é | Como se reconhece |
+|---|---|---|
+| **Módulo de repositório** | Repositório próprio, que roda na máquina do agente e não muda este repositório | `modulos.json` na raiz e a pasta com `instalar.sh` e `desinstalar.sh` (o `testar.sh` é opcional) |
+| **Módulo do app** | Código neste repositório; a página Módulos mostra só o cartão de ligar | A cobrinha, o Inspector e o bloco "Adicionais" |
+| **Produto de módulos** | O repositório `meu-bot-<nome>` com os módulos de um add-on | `ADDONS` com `modulos: true` |
+| **Add-on** | Um nome `meu-bot-<nome>` na licença: a chave, não a coisa. No changelog e nos textos para quem usa, "complemento" | `ADDONS` (`src/main/app/variant-core.ts`), com a cópia dos nomes em `backend-colima/licenca.js` |
+| **Adicional** | O add-on que a pessoa assina à parte, por cima do plano | O bloco "Adicionais" da página Módulos e as páginas de adicional |
+| **Página de adicional** | Página nativa do app que só aparece com o Pro ou o adicional dela. Não é módulo: na página Módulos ela não se liga nem desliga, só a linha dela na lateral | `PAGINAS_DE_ADICIONAL` (`src/shared/paginas-de-adicional.ts`) |
+| **Pro** | O plano pago. Libera as páginas de adicional, parte dos adicionais e os módulos de `MODULOS_DO_PRO` | `proOk` (`backend-colima/licenca.js`) |
+| **Grátis** | Vale em qualquer plano: os módulos de `MODULOS_LIVRES` e a cobrinha | `moduloOk` (`backend-colima/licenca.js`) |
+
+O que parece módulo e é outro mecanismo, cada um com o guia dele:
+
+- **Recurso** (`recurso.json`): função opcional que entra no empacotamento do app ([recursos.md](recursos.md)).
+- **App derivado** (`produto.json`): outro app feito do mesmo código, com a ficha e os ícones num repositório próprio
+  ([derivados.md](derivados.md)). App novo só quando o dono disser que é um produto: o mapa dos apps está em
+  [../PRODUTO.md](../PRODUTO.md) › "Os apps que existem".
+- **Skill** (`SKILL.md`): o que o agente sabe fazer; aparece no Acervo, não na página Módulos.
+- **Ferramenta**: a conexão do agente com um app (Gmail, Notion…) por um conector já integrado, vendida uma a uma no
+  Marketplace (`conta-api/src/ferramentas-catalogo.ts`, [../planos/ferramentas.md](../planos/ferramentas.md)).
+- **Extensão** e **plugin**: peças internas, que ninguém liga na página Módulos. "Extensão" é a do Chrome no
+  Navegador, a embutida no app (`extensao-crm`) ou a página própria de um derivado ([recursos.md](recursos.md) separa
+  os três sentidos); "plugin" é o que o backend instala no motor do WhatsApp (o `meu-bot-crm` no OpenClaw, o
+  `meu-bot-pausa` no Hermes).
+
+A palavra aparece no repositório com outros alcances, e é o contexto que diz qual:
+
+- **No Marketplace** (o console da conta), a prateleira "Módulos" é a do que se vende avulso para ligar no app
+  (direção do dono, 19 dez 2026: o meu-bot fica enxuto e vende módulos avulsos). Entram nela os módulos do app que
+  são adicionais e também as páginas de adicional e o CRM (`IDS_DE_MODULO`,
+  `conta-api/public/console/vitrine-core.js`). É o nome de venda; aqui, o que decide se algo é módulo é a página
+  Módulos do app.
+- **"Módulo Pro"**, em comentários do código, quer dizer página ou função que o Pro libera (o Navegador, o CRM), não
+  um módulo.
+- **"Produto completo, com regras e fluxo próprios"** é a definição dos planos de antes dos dois tipos
+  (`docs/planos/ferramentas.md`, `docs/planos/marketplace-skills.md`): serve ao módulo de repositório de um produto, e
+  não cobre a cobrinha nem a Fila.
+- **O sentido técnico de sempre** (arquivo de código, módulo ES, módulos do Node, módulo nativo) aparece no código e
+  nos diários dos outros guias. Neste guia e no `docs/ARQUITETURA.md`, "módulo" é só o da página Módulos, e arquivo de
+  código é "arquivo".
+
+## Catálogo
+
+O que existe hoje e quem libera cada coisa. O teste `scripts/tests/vocabulario-modulos.test.mjs` reprova o nome que
+entrar numa lista do código sem ganhar a linha dele aqui.
+
+### Módulos de repositório
+
+| Produto | O que a pessoa vê | Quem libera | Onde aparece |
+|---|---|---|---|
+| `meu-bot-claude` | Claude Code | Livre, em qualquer plano (`MODULOS_LIVRES`) | Bloco "Módulos gratuitos" do meu-bot |
+| `meu-bot-codex` | Codex | Livre, em qualquer plano (`MODULOS_LIVRES`) | Bloco "Módulos gratuitos" do meu-bot |
+| `meu-bot-muse` | Muse Code | Livre, em qualquer plano (`MODULOS_LIVRES`) | Bloco "Módulos gratuitos" do meu-bot |
+| `meu-bot-mcp` | MCP: os servidores que a pessoa cadastra para o agente | O Pro (`MODULOS_DO_PRO`): instalar é livre, mas sem o Pro em vigor nada dele chega ao agente | "Meus módulos", importado pelo link |
+| `meu-bot-agenda` | Agenda: o agente trabalha na hora marcada | O Pro (`MODULOS_DO_PRO`) | "Meus módulos", importado pelo link |
+| `meu-bot-conexoes` | Conexões: um catálogo de serviços por MCP, com login pelo navegador | O Pro (`MODULOS_DO_PRO`) | "Meus módulos", importado pelo link |
+| `meu-bot-tema` | Tema pelo chat (módulo `tema`): o agente propõe as cores, o contraste e a fonte do app | O adicional, pela licença da conta ou da máquina; nem o Pro nem o teste grátis o incluem. O `produto` do repositório é o próprio add-on, e é por ele que as regras do módulo chegam ao agente | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_TEMA`, `src/shared/tema.ts`); instalado, também em "Meus módulos" |
+| `meu-bot-finance` | Finanças | O add-on, na licença da máquina | O cartão do produto |
+| `meu-bot-grok` | Grok (xAI): um motor de IA a mais | O add-on, na licença da máquina | O cartão do produto |
+| `meu-bot-diego` | Módulos do Diego | O cartão aparece com o add-on na licença; ligar não pede licença (`semLicenca`, `MODULOS_SEM_LICENCA`): a trava é o acesso git ao repositório privado | O cartão do produto ([meu-bot-diego.md](meu-bot-diego.md)) |
+| `meu-bot-video` | Vídeos | O add-on | O app Vídeos, que abre direto na página dele; nos outros apps, o cartão do produto |
+| `meu-bot-compartilhado` | Claude Code Compartilhado (módulo `claude-code`) | O add-on, assinado dentro do app | O app Claude Code Compartilhado; nos outros apps, o cartão do produto |
+| qualquer outro `meu-bot-<nome>` | O módulo que a pessoa importar | Importar é grátis; o que ele põe no turno do agente depende da licença (seção "Qual caminho para criar um") | "Meus módulos" |
+
+### Módulos do app
+
+| Módulo | Add-on | Quem libera | Onde aparece |
+|---|---|---|---|
+| Jogo da cobrinha | nenhum | Grátis | "Módulos gratuitos" no meu-bot; "Já incluído" nos outros apps com lateral |
+| Inspector | nenhum | Quem tem o Controle externo (MCP) | "Adicionais", logo depois do Controle externo |
+| Anexos na conversa | `meu-bot-anexos` | O adicional, pela licença da conta; o Pro não o inclui | "Adicionais" |
+| Fila de mensagens | `meu-bot-fila` | O adicional, pela licença da conta; o Pro não o inclui | "Adicionais" |
+| Esforço do Claude | `meu-bot-esforco` | O adicional; o Pro não o inclui | "Adicionais" |
+| Mais contas do Claude | `meu-bot-contas-claude` | O adicional ou o Pro | "Adicionais" |
+| Status line | `meu-bot-statusline` | O adicional ou o Pro | "Adicionais" |
+| Controle externo (MCP) | `meu-bot-controle-externo` | O adicional ou o Pro | "Adicionais" |
+| Acesso pela web | `meu-bot-acesso-web` | O adicional; o Pro não o inclui | "Adicionais" |
+
+O teste grátis do Pro conta como Pro e, enquanto dura, libera também os Anexos e a Fila (`testeOk`,
+`src/main/licenca/licenca.ts`).
+
+### O que tem add-on e não é módulo
+
+| Nome | Add-on | O que é | Quem libera | Onde aparece |
+|---|---|---|---|---|
+| Navegador | `meu-bot-navegador` | Página de adicional (`navegador`) | O adicional ou o Pro | A linha na lateral; na página Módulos, só a caixa de "Páginas na lateral" |
+| Conta Google e E-mail | `meu-bot-google` | Páginas de adicional (`conta-google` e `gmail`) | O adicional ou o Pro | Idem |
+| Computador | `meu-bot-computador` | Página de adicional (`computador`) | O adicional ou o Pro | Idem |
+| Acervo | `meu-bot-acervo` | Página de adicional (`acervo`) | O adicional ou o Pro | Idem |
+| CRM | `meu-bot-crm-avulso` | O CRM próprio da máquina. O cartão dele não liga nem desliga: instala, abre e configura (`modulos-crm.ts`) | O adicional ou o Pro | O cartão em "Já incluído", numa máquina por SSH |
+| Modelo mais avançado | `meu-bot-modelo-avancado` | Adicional do Claude Code Compartilhado: quem aplica é a máquina compartilhada | O adicional, que só se contrata com o `meu-bot-compartilhado` na conta (`ADICIONAIS`) | O botão de modelo do Compartilhado |
+
+Dois nomes aparecem em licenças e não são add-on: `meu-bot-admin` e `meu-bot-crm` (`NAO_ADDON`).
+
+No Marketplace as prateleiras são outras (`categoriaDoItem`, `conta-api/public/console/vitrine-core.js`): em
+**Módulos** ficam os adicionais avulsos de `IDS_DE_MODULO` (os módulos do app do bloco "Adicionais", o Tema pelo chat,
+os add-ons das páginas de adicional e o CRM); em **Apps**, os produtos com assinatura própria (Finanças, Vídeos,
+Claude Code Compartilhado); em **Adicionais**, só o que soma a um app que a pessoa já tem (o Modelo mais avançado).
+
+## Onde mora cada lista
+
+Cada lista decide uma coisa só. Lista nova cujo nome começa por `ADDONS`, `ADICIONA`, `MODULOS_`, `NAO_ADDON`,
+`PAGINAS_DE_ADICIONAL` ou `PAGINAS_DO_ADDON` precisa de uma linha aqui, com o arquivo onde ela é declarada: o teste
+`vocabulario-modulos` reprova sem a linha, e também quando a lista muda de arquivo e a linha fica para trás. Ele lê
+`src/`, `backend-colima/`, `conta-api/src/` e os `*-core.js` de `conta-api/public/`.
+
+| Lista | Arquivo | O que decide |
+|---|---|---|
+| `ADDONS` | `src/main/app/variant-core.ts`; os nomes têm cópia em `backend-colima/licenca.js` (o teste `produtos-alinhados` confere) | Os add-ons que existem: nome, rótulo, descrição, se chega como produto de módulos (`modulos`) e se dispensa a licença (`semLicenca`). Licença, admin e nomes reservados saem daqui |
+| `NAO_ADDON` | `src/main/app/variant-core.ts`, com cópia em `backend-colima/licenca.js` | Nomes que aparecem em licenças e não são add-on |
+| `ADDONS_DO_PERSONALIZADO` | `src/main/app/variant-core.ts`, com cópia em `backend-colima/licenca.js` | Os add-ons que o plano "personalizado" dava (removido em 22 out): quem o tinha vira Pro com eles |
+| `APPS_APOSENTADOS` | `src/main/app/variant-core.ts` | Nomes de app que saíram da tabela mas já foram instalados: não voltam para um app novo |
+| `PLANOS_ADDON` | `src/renderer/lib/conta-resumo.ts` | Os add-ons que valem como plano à parte no menu da conta, com a sigla que ele mostra (hoje, o Claude Code Compartilhado: "CCC") |
+| `MODULOS_SEM_LICENCA` | `backend-colima/licenca.js` | Produtos de módulos que a máquina aceita sem o add-on (cópia de `Addon.semLicenca`) |
+| `MODULOS_DO_PRO` | `backend-colima/licenca.js` | Módulos de repositório que só chegam ao agente com o Pro em vigor. Não são add-ons |
+| `MODULOS_LIVRES` | `backend-colima/licenca.js` | Módulos de repositório que valem em qualquer plano (um por agente de IA). Não são add-ons |
+| `MODULOS_GRATIS` | `src/renderer/modulos/modulos-gratis-core.ts` | Os cartões do bloco "Módulos gratuitos": rótulo, repositório e se já está publicado. Os produtos deles são os de `MODULOS_LIVRES` |
+| `ADICIONAL_DA_PAGINA`, `PAGINAS_DE_ADICIONAL` | `src/shared/paginas-de-adicional.ts` | Qual add-on libera cada página de adicional no meu-bot (o Pro libera todas) |
+| `PAGINAS_DO_ADDON` | `src/shared/sem-paginas.ts` | A página que a ficha de um app tirou e que volta com o add-on dela (o Navegador e o Acervo no Compartilhado) |
+| `ADDONS_DA_CONTA` | `conta-api/src/pagamento-core.ts` | Add-ons que valem pela licença da conta, sem o passo "Liberar na máquina" |
+| `ADDONS_SO_CORTESIA` | `conta-api/src/pagamento-core.ts` | Add-ons que o dono libera à mão mesmo sem estarem à venda no ambiente |
+| `ADICIONAIS` | `conta-api/src/pagamento-core.ts` | O add-on que só se contrata com outro (o `base`) valendo na conta: hoje, o Modelo mais avançado. É mais estreito que a palavra "adicional" da tela |
+| `FICHAS` | `conta-api/src/marketplace-core.ts` | O texto de cada item do Marketplace |
+| `IDS_DE_MODULO`, `MODULOS_PREVISTOS` | `conta-api/public/console/vitrine-core.js` | O que a vitrine do Marketplace põe na prateleira "Módulos", e os que aparecem lá como "Em breve" enquanto o ambiente não os vende |
+| `ABACATEPAY_ADDONS` | `conta-api/wrangler.toml`, um por ambiente | O que está à venda e por quanto |
+| `APPS_DO_SITE`, `TEXTOS_DOS_APPS` | `conta-api/src/release-github.ts` e `conta-api/src/apps-pagina.ts` | As páginas de download. São de app, não de módulo |
+
+O nome de cada add-on fica também numa constante `ADDON_<X>` ao lado da regra dele (`src/shared/sem-paginas.ts`,
+`src/shared/anexos.ts`, `src/shared/fila.ts`…).
+
+## Qual caminho para criar um
+
+A ordem inteira, com as perguntas a fazer antes, está na skill `novo-modulo` (`.claude/skills/novo-modulo/SKILL.md`).
+O padrão é o caminho mais leve que resolve (decisão do dono, 29 dez 2026):
+
+| Pedido | Caminho | O que muda neste repositório |
+|---|---|---|
+| "Cria um módulo" | **Módulo simples**: o repositório de um módulo só, criado do molde [meu-bot-modulos-modelo](https://github.com/diegofornalha/meu-bot-modulos-modelo) e importado pelo link ou pela pasta | Nada, se ele é um serviço com página. Se põe algo no turno do agente, o produto dele entra numa lista da máquina (abaixo) |
+| Precisa mexer na janela do app | **Módulo do app**: o código aqui e um cartão na página Módulos | Uma PR aqui |
+| "É um produto", "app dedicado" | **Produto com app próprio**: repositório de módulos, add-on e app derivado ([derivados.md](derivados.md)) | Uma PR aqui, o repositório do app e o site |
+
+**Chegar ao agente depende da licença.** Importar é grátis: o app instala, liga e abre a página de qualquer módulo de
+"Meus módulos", sem licença. Mas o que o módulo põe no turno do agente (o `turno.json`, com MCP, regras e ferramentas
+bloqueadas, e o `provedores.json`, com um motor de IA) só entra quando a licença da máquina libera o `produto` dele
+(`moduloOk`, `backend-colima/licenca.js`): o add-on na licença, ou o produto numa das listas `MODULOS_LIVRES`,
+`MODULOS_DO_PRO` e `MODULOS_SEM_LICENCA`. Fora delas o módulo liga, a página abre, o agente não recebe nada e o app não
+avisa (a página do módulo pode perguntar em `GET /v1/meu-bot/modulo-acesso`). Por isso o módulo simples que dá
+ferramenta ao agente pede uma PR pequena aqui, que põe o produto na lista certa e sobe a versão do backend (ou, se ele
+é vendido, o add-on com o mesmo nome do `produto`, como no Tema pelo chat). O módulo
+que é só um serviço com página, e fala com a conversa pelas ações da página, não depende de nada disso.
+
+Vender o módulo (um add-on em `ADDONS`, o texto em `FICHAS` e o preço em `ABACATEPAY_ADDONS`) e dar a ele um cartão em
+"Módulos gratuitos" (`MODULOS_GRATIS`) também são PRs aqui, e só quando o dono pedir.
+
+## Produto de módulos
+
+Um **produto** é um meu-bot para uma pessoa ou um nicho (`meu-bot-<nome>`, o add-on na licença). Cada produto tem um
+**repositório de módulos** (`https://github.com/diegofornalha/<produto>.git`, ou a URL de Configurações). Cada módulo traz
+o que liga o serviço no agente da máquina (MCP, regras do turno) e a **ficha** que a página Módulos mostra. O app não leva
+módulo nenhum dentro: baixa o repositório com git. Um nicho novo é um repositório de módulos novo e, só quando o dono
+disser que é um produto, um app derivado no repositório dele ([derivados.md](derivados.md)); nada disso entra na tabela
+do core. O primeiro produto foi o do Diego: o que é só dele está em [meu-bot-diego.md](meu-bot-diego.md).
+
+## Como o app pega os módulos (`src/main/modulos/`)
+
+- `modulos-fonte-core.ts` (puro): URL válida (só https, ssh:// e git@; nunca opção nem `ext::`/`file://`), `git clone
+  --depth 1` na primeira vez e `git pull --ff-only` depois, com as credenciais do usuário e sem prompt
+  (`ambienteGit`). Sem acesso, a página só diz "sem acesso aos módulos"; sem rede, mostra os já baixados.
+- `modulos.ts` (IO): a cópia fica em `<userData>/modulos-fonte/<produto>` e a origem em `<produto>.json`. Liga, desliga,
+  grava credenciais e opções na máquina por SSH (contrato abaixo), testa a conexão e guarda o último teste no Mac
+  (`<userData>/modulos-testes.json`, 0600). O seletor confere o repositório e reinstala os módulos ligados que
+  subiram de versão.
+- `backend-colima/modulos.js` (na máquina): monta os MCPs e as regras de cada turno a partir do `turno.json` de cada
+  módulo ligado, trocando `${VAR}` pelas credenciais só no arquivo do turno (0600).
+  O `turno.json` também aceita `bloqueadas` (backend 1.18.13): uma lista de nomes de ferramenta do Claude Code
+  (`"Bash"`, `"Write"`, `"mcp__servidor__ferramenta"`; nome inteiro, sem padrão com parênteses, até 40 por módulo)
+  que saem do turno dos perfis do módulo. O backend une as listas dos módulos ligados daquele perfil à do nível do
+  WhatsApp e passa tudo em `--disallowedTools`. É para o módulo cujo trabalho acontece fora da máquina (o
+  `claude-code` do meu-bot-compartilhado age no computador da pessoa por um MCP de SSH e não pode gravar na VPS).
+  E `mcpPorPerfil` (backend 1.18.40), `{ "agente": { … }, "whatsapp": { … } }`: cada MCP só entra no turno do lugar
+  dele; os do WhatsApp, só com o agente no nível "age". É o que o módulo `mcp` (repositório meu-bot-mcp) usa para os
+  servidores que a pessoa adiciona. Esse módulo vem com o Pro (`MODULOS_DO_PRO`, `licenca.js`): instalar é livre, mas
+  sem o Pro em vigor, período de teste incluído, nada dele chega ao agente. A página dele pergunta isso em
+  `GET /v1/meu-bot/modulo-acesso?produto=…`, com a chave do `modulos/backend.json`:
+  `{ liberado, teste, ate, nivelWhatsapp }`.
+- **Módulo Conexões (backend 1.18.48):** o `conexoes` (repositório meu-bot-conexoes, porta 8893) guarda um catálogo de
+  serviços recomendados por MCP (Notion, Linear, Sentry…), faz o login de cada um pelo navegador e importa o que a
+  pessoa já tem no Claude Code, no Claude Desktop, no Cursor, no Codex e no OpenCode. Também vem com o Pro
+  (`MODULOS_DO_PRO`). São três coisas com "MCP" no nome, e nenhuma é a outra: no **Controle externo (MCP)** o app é o
+  servidor e o Claude Code da pessoa é o cliente; no **módulo MCP** a pessoa cadastra à mão um servidor, por comando ou
+  URL, para o chat ou o WhatsApp; no **Conexões** o agente é o cliente de serviços de terceiros, só por URL e só no chat
+  (`perfis: ["agente"]`, `mcp` simples). O login OAuth é feito pelo módulo (descoberta, registro do cliente, PKCE e
+  renovação, `conexoes/oauth.mjs`), e não pelo `claude mcp login`: a CLI guarda o token por `CLAUDE_CONFIG_DIR`, e no
+  rodízio de contas cada conta tem a sua pasta, então o login valeria para uma só. O token fica no
+  `modulos/conexoes.env`, o `turno.json` o cita por `${VAR}`, e o módulo o renova antes de vencer; o backend lê os dois
+  no começo de cada turno, por isso um turno de mais de uma hora pode ver o token vencer no meio.
+- **Tarefa de um módulo (backend 1.18.42):** `POST /v1/meu-bot/tarefa`, com a mesma chave, `{ produto, tarefa, texto }` →
+  `{ texto }` (`backend-colima/modulo-tarefa.js`). É o módulo `agenda` (repositório meu-bot-agenda) que a usa: o turno
+  sai no perfil oculto `tarefa`, com os poderes e os módulos do agente, menos a própria agenda (`semModulo`), para uma
+  tarefa não criar outras. Só vale para o produto da Agenda, com o Pro ou o teste grátis em vigor, conferido a
+  cada execução, e uma tarefa por vez na máquina (`429 ocupado`). A resposta só chega no fim, e o turno pode levar até
+  2 h: quem chama não pode desistir antes (o `fetch` do Node desiste em 5 min). Fechar a conexão encerra o turno.
+- **Um módulo por agente (backend 1.18.46):** Claude Code (`meu-bot-claude`), Codex (`meu-bot-codex`) e Muse Code
+  (`meu-bot-muse`) valem em qualquer plano (`MODULOS_LIVRES`, `licenca.js`), com a conta ou a chave de API da própria
+  pessoa. Não são add-ons nem servem ao Compartilhado, onde a conta é do admin. O do Claude não tem `turno.json`: ele
+  põe a chave no `apiKeyHelper` do `~/.claude/settings.json`, e o backend a reconhece (`contas-claude.js › porChave`,
+  ver [agente.md](agente.md)). Os outros dois trazem um motor de IA, abaixo.
+- **Motor de IA de um módulo (24 nov):** um módulo pode trazer um modelo a mais para o agente. O contrato, a regra
+  da reserva, a chave e o exemplo do Grok estão na seção "Motor de IA trazido por módulo", abaixo.
+
+## Contrato do `modulos.json`
+
+`{ produto: "meu-bot-<nome>", modulos: [ … ] }`. Cada módulo:
+
+| campo | o que é |
+|---|---|
+| `id`, `rotulo`, `descricao`, `versao` (x.y.z) | identidade; subir a versão faz o seletor reinstalar onde está ligado |
+| `pasta`, `instalar`, `desinstalar` | scripts na pasta (padrão `instalar.sh`/`desinstalar.sh`), rodados na máquina com `MODULO_ID`, `MODULO_DIR`, `MODULO_ENV`, `MODULO_OPCOES`, `MODULO_PRODUTO`, `MODULO_VERSAO` |
+| `credenciais` | `{chave, rotulo, ajuda}`: coladas no app, gravadas em `~/.config/meu-bot/modulos/<id>.env` (0600), nunca voltam |
+| `opcoes` | `{chave, rotulo, tipo: texto|numero|booleano, padrao, ajuda}`: salvar com o módulo ligado roda o instalador de novo |
+| `gateways`, `requisitos` | só nesses motores do WhatsApp; avisos do que a máquina precisa |
+| `requer` | ids dos módulos que este usa (`["video-generativo"]`, até 10): ao ligar, o app liga antes os que estão desligados, na ordem; requerido que a máquina não tem, ou ciclo, é erro com a frase |
+| `repo`, `commit` (agregador) | no lugar de `pasta`: `{ "repo": "<url>", "commit"?: "<40 hex>", "id"?: "<id>" }`. O app baixa o repositório do módulo (o `modulos.json` dele com um módulo só) para `<userData>/modulos-fonte/repos/<dono-nome-commit>`, com o mesmo código do importar pelo link. A URL segue a regra das fontes (`repoValido`: https, ssh:// ou git@host:caminho; nunca `file://` nem pasta local). Sem `commit`, vale o último, conferido a cada "Atualizar módulos". Um produto pode misturar entradas com `pasta` e com `repo` |
+| `categoria`, `exemplos` | a ficha: categoria e os pedidos de "O que dá para pedir" (vão ao chat do agente) |
+| `guia` | `{ paraQue, cuidados: [], texto: [], completo }`: o link do guia completo só vale https |
+| `testar` | script de teste (`testar.sh`): imprime `ferramenta\t<nome>\t<descrição>` por ferramenta e termina com `teste=ok` ou `teste=erro <motivo>` |
+| `passos` | primeiros passos: `{ id, titulo, texto, conclui, botao, pergunta }`; `conclui` = `credenciais`, `ligado`, `testado`, `opcao:<chave>` ou `manual` |
+| `pagina` | página própria (opcional): `{ rotulo, porta, caminho }`. O instalador sobe um serviço web **só em `127.0.0.1:<porta>`** (1024–65535); o app abre um forward SSH até ela e mostra `<caminho>?token=<token>` num `<webview>` isolado (sem preload, sem IPC, só a origem do forward). Ao ligar, o app cria o token uma vez (0600) e passa o caminho do arquivo em `MODULO_PAGINA_TOKEN`; **o serviço recusa pedido sem o token** (pode guardá-lo num cookie `HttpOnly` depois do primeiro) |
+| tema da página | a página tem **tema claro e escuro por `prefers-color-scheme`**: claro como padrão e as cores do escuro em `@media (prefers-color-scheme: dark)` (com `color-scheme: light`/`dark` no `:root`, para os controles nativos acompanharem). O app faz esse valor seguir o tema escolhido nele (Configurações › tema: claro, escuro ou o do sistema) pelo `nativeTheme.themeSource`, que vale em todo `<webview>`, inclusive neste, e troca ao vivo, sem recarregar. Página com cores fixas (só escura, ou só clara) fica destoando do app; não há outro sinal do tema: a página não lê `data-theme`, parâmetro na URL nem mensagem do app |
+| ação da página | a página não fala com o app (sem preload nem IPC), exceto por `window.open("/__meu-bot/acao?acao=chat&texto=…")` na própria origem: o app só **preenche** a caixa do chat (até 4000 caracteres, `TEXTO_DO_CHAT_MAX`) e quem envia é a pessoa. Também `acao=planilha&link=…&aba=…&tipo=<a-z>`: o app mostra um cartão acima da página e **só com o clique da pessoa** lê a planilha com a Conta Google e entrega as células ao módulo em `POST /__meu-bot/planilha` (`Authorization: Bearer <token>`, corpo `{valores, fonte, tipo, simular}`); o módulo responde `{mensagem, linhas?, podeImportar}` (prévia com `simular`, e importa sem). Lista fechada (`lerAcao`, `modulos-pagina-core.ts`); outra ação é recusada. Também `acao=pasta&caminho=~/<pasta>`: o app abre no Finder (ou no Explorer) uma pasta que existe dentro da pasta pessoal deste computador, sem devolver nada à página (`pastaParaAbrir`). E `acao=audio&caminho=~/<arquivo>.mp3&titulo=…&texto=…&ref=…`: o app toca o mp3 numa caixa dele (`audioParaTocar`); o botão "Aprovado" da caixa põe o `texto` no chat e devolve só o `ref` à página, a única resposta que uma página recebe. Também `acao=aba&caminho=/<tela>&titulo=<nome>`: o app abre outra tela da mesma página numa **aba nova** (ex.: o detalhe de uma etapa ao lado do painel), com o ID dela ao clicar na aba. O caminho é da própria página (começa com `/`; só letras, números e `-_./`, sem query), o nome tem até 40 caracteres e a aba se chama "<nome> · <rótulo da página>"; o mesmo caminho pedido de novo traz a aba para a frente; no máximo 6 abas por módulo e uma abertura por segundo. A página sabe que o app tem esta ação pela marca `MeuBotAbas/1` no fim do `navigator.userAgent`; sem a marca (app antigo), ela navega na própria aba. |
+
+Tudo da ficha é texto puro, cortado nos limites: o repositório é de fora, então a página nunca o trata como HTML.
+
+### Importar um módulo pelo link ou pela pasta (Módulos › Meus módulos)
+
+O repositório de um módulo é este mesmo `modulos.json` com **um** módulo só, mais a pasta dele. Em Módulos › Meus
+módulos, cola-se o link (de qualquer dono: o fork de outra pessoa vale igual; também "dono/repo" e outros servidores
+git) ou o caminho de uma pasta deste computador. Este computador baixa o repositório e mostra a prévia (nome,
+descrição, requisitos, porta, versão, arquivos e commit); "Instalar" grava
+`~/.local/share/meu-bot/modulos/<id>/origem.json` (`url`, `commit`, `em`, `origem: "link"`) na máquina e liga o módulo
+pelo caminho de sempre, com as mesmas variáveis `MODULO_*`. Importar é grátis, sem licença; o que o módulo põe no turno
+do agente depende dela (seção "Qual caminho para criar um").
+
+- **Atualizar:** baixa de novo e mostra o commit novo antes de trocar.
+- **Remover:** roda o `desinstalar.sh`, apaga o `origem.json` e a cópia; opções, credenciais e os dados do produto
+  (`~/.local/share/<produto>`) ficam.
+- **Fork no lugar do original:** o mesmo `id` de um módulo que a máquina já tem (importado de outro repositório ou de um
+  produto) aparece como "substitui o módulo X"; com a confirmação, o `desinstalar.sh` do antigo roda, os dados ficam e o
+  `instalar.sh` do fork roda. O importado passa a valer no lugar do módulo do produto com o mesmo id.
+- **Recusa:** a porta da página de **outro** módulo da máquina (o motivo aparece na prévia), repositório com mais de um
+  módulo, sem o instalador, ou acima de 20000 arquivos ou 500 MB, sem contar a `.git` (`MODULO_MAX_ARQUIVOS` e
+  `MODULO_MAX_BYTES`, `modulos-importar-core.ts`).
+- **Atalhos (symlinks):** os internos passam, como `modelo/lib -> ../lib` ou `historias/001/vendor -> ../../vendor` (o
+  `meu-bot-video-biblia` tem 100 assim). Interno é relativo e, resolvido a partir da pasta do próprio atalho (passando
+  pelos outros atalhos do caminho), continua dentro da raiz do repositório e fora da `.git`. Recusados, com o nome do
+  atalho na frase: absoluto (`-> /Users/x/.ssh`), que escapa da raiz (`-> ../../..`, direto ou por outro atalho), em
+  círculo (inclusive para a pasta que o contém: a cópia por SSH segue atalhos e não terminaria) e quebrado. A regra é
+  `conferirAtalhos` (`modulos-importar-core.ts`) e roda no download (`garantirRepo`), então vale também para a entrada
+  `repo` de um agregador e para a cópia refeita de um módulo já importado. No download, repositório com mais de 20000
+  arquivos é recusado (`conferirCopia`): a lista para no limite e nenhum atalho pode ficar sem conferir. Neste Mac o
+  instalador roda na própria cópia (os atalhos ficam); por SSH o `scp -r` copia o conteúdo do alvo no lugar do atalho.
+  A importação de skill pelo link continua só com arquivos comuns (a conferência roda na máquina, em `find -type l`).
+- **Pasta local** (`/Users/…`, `~/…` ou `file:///…`): desde 29 dez 2026 o campo do link aceita também uma pasta deste
+  computador, para instalar um módulo antes de publicá-lo. Ela precisa ser um repositório git: o que se instala é o
+  último commit, com a mesma prévia, e a origem fica como `file:///…` no `origem.json` (`pastaLocal`,
+  `modulos-importar-core.ts`). A regra das fontes (`repoValido`) não mudou: a entrada `repo` de um agregador, a fonte
+  de um produto e as skills continuam sem pasta local nem transporte que o git executa.
+
+## Motor de IA trazido por módulo (24 nov 2026)
+
+No produto base só o Claude responde: a corrente de provedores da máquina (`providers.json`, ao lado do backend) nasce
+só com o `agente` (#514, backend 1.18.8). Outro motor de IA entra por um módulo, que a pessoa liga e desliga na página Módulos. É o
+lugar único desta regra; o mecanismo da corrente e do fallback está em [agente.md](agente.md).
+
+### Como o motor chega ao agente
+
+1. O instalador do módulo grava `provedores.json` na pasta do módulo na máquina
+   (`~/.local/share/meu-bot/modulos/<id>/`), ao lado do `turno.json`.
+2. Na subida do backend, `modulos.provedores` (`backend-colima/modulos.js`, backend 1.18.6 em diante) lê o
+   `provedores.json` de cada módulo que tem a marca `ligado` e cujo `produto` (do `turno.json`) a licença da máquina
+   libera (`licenca.moduloOk`). Até 8 entradas por módulo; cada uma ganha `modulo: <id>`.
+3. `providers.load` junta essas entradas às do `providers.json` (parâmetro `extras`). O provedor de módulo não
+   substitui um nome que a máquina já tem: o repetido é ignorado, com uma linha no log.
+4. O `GET /v1/meu-bot/status` informa a corrente em `providers` (`name`, `type`, `available`, `reserva` e, quando há,
+   `rotulo` e `modulo`). O app monta a lista de modelos a partir daí (`src/shared/modelos.ts`, #515): o motor aparece
+   no menu de modos e na paleta com o `rotulo` que o módulo deu. Nenhum nome de provedor está escrito no app.
+   No menu de modos os modelos ficam agrupados pelo `modulo` (`gruposDeAgentes`). O nome do grupo é o `rotulo` do
+   manifesto, e o módulo ligado com página e `categoria: "Agente de IA"` aparece mesmo sem modelo, para a pessoa entrar.
+   Com outro agente, o menu também escolhe o modelo das conversas novas da máquina (`padraoNoMenu`).
+5. Do backend 1.18.46 em diante os provedores dos módulos são relidos a cada uso (`provedoresAgora`, `server.js`):
+   ligar ou desligar um módulo vale na hora, e quem está respondendo termina. Antes disso eram lidos só na subida: por
+   isso o instalador do Grok marca `ligado` ele mesmo e reinicia o backend.
+   O motor servido em `127.0.0.1` recebe também o cabeçalho `X-Meu-Bot-Conversa` (o id da conversa do app), para
+   retomar a sessão dele; um endereço de fora nunca o recebe.
+6. Módulo desligado: o modelo some do status. Uma conversa que ainda o pede recebe `model_not_found` e o app refaz o
+   turno no modelo padrão da máquina (`recuoDoTurno`).
+
+### Contrato do `provedores.json`
+
+Uma lista no formato do `providers.json` do backend. Cada entrada:
+
+| campo | o que é |
+|---|---|
+| `name` | nome do modelo na máquina (`a-z`, `0-9` e hífen, até 41 caracteres); é o que a conversa pede e o que volta no `X-Provider` |
+| `type` | só `"openai"` (endpoint compatível com OpenAI). Entrada de outro tipo é ignorada: um módulo não redefine os perfis do Claude |
+| `base_url` | `http://` ou `https://`. Sem chave, o provedor só fica disponível se o endereço é local (`127.0.0.1`, `localhost`) |
+| `model` | id do modelo no endpoint (padrão: o `name`) |
+| `priority` | ordem na corrente (menor primeiro; padrão 100). O `agente` é 0 |
+| `rotulo` | nome que a pessoa lê, até 60 caracteres (opcional; sem ele vale o `name`) |
+| `reserva` | `true` = entra na corrente quando outro modelo falha. Ausente ou `false` = só responde quando escolhido |
+| `key_env` | nome de uma credencial do próprio módulo (opcional; ver "De onde vem a chave") |
+| `timeout_ms`, `description` | tempo sem resposta até desistir (padrão 120000) e texto livre |
+
+O `turno.json` do módulo precisa existir com o `produto`; `perfis: []` serve para um módulo que só traz o motor e não
+mexe no turno do agente.
+
+### A regra da `reserva`
+
+- Escolhido de propósito numa conversa, o motor do módulo responde sempre que está disponível.
+- Ele só responde no lugar de OUTRO modelo (o Claude que falhou antes de produzir texto) se a entrada diz
+  `reserva: true`. `providers.chain` monta a corrente com o modelo pedido e depois os disponíveis que aceitam ser
+  reserva, por prioridade.
+- A diferença para o `providers.json` da máquina: uma entrada de lá (o `ollama-local` do modo grátis, por exemplo)
+  vale como reserva por padrão, como sempre foi; a de módulo, não.
+- Reserva do tipo `openai` não tem as ferramentas do agente: o turno que cai nela é só texto.
+- Sem reserva na corrente, uma falha do Claude vai ao cliente como erro. No WhatsApp pelo Hermes o contato não recebe
+  o aviso de erro: o backend grava a marca `sem-claude.json`, avisa o dono e o plugin `meu-bot-pausa` (1.4.0) guarda
+  as mensagens até o Claude voltar (#512, contorno #8 em [contornos.md](contornos.md)).
+
+### De onde vem a chave
+
+- A chave de um provedor de módulo só vem das credenciais do próprio módulo: `key_env` nomeia uma linha do
+  `~/.config/meu-bot/modulos/<id>.env` (0600, gravado pelo app a partir das `credenciais` do `modulos.json`).
+- Chave literal (`key`) no `provedores.json` é descartada, e `key_env` nunca é procurado no ambiente da máquina nem no
+  `.env` do backend. Motivo: um módulo poderia nomear a variável de outro serviço e mandá-la no `Authorization` para o
+  endereço dele (#513).
+- Endpoint local dispensa chave. É o caso do Grok.
+
+### O exemplo: o módulo do Grok (xAI)
+
+Add-on `meu-bot-grok` (com licença; em `ADDONS`, `src/main/app/variant-core.ts`, com `modulos: true`, #516),
+repositório privado `diegofornalha/meu-bot-grok`, módulo `grok`. No meu-bot-admin o add-on é liberado por máquina
+em Suporte › Conta e licença. Com ele na licença, a página Módulos aparece no app e a pessoa liga o "Grok (xAI)".
+
+O `instalar.sh` do módulo:
+
+- confere a máquina: backend do meu-bot que lê `provedores.json`, systemd de usuário e python3. Faltando algo, sai
+  com código diferente de zero e uma frase dizendo o quê;
+- instala o Hermes 0.22.2 em `~/.local` se a máquina não o tem nessa versão;
+- escreve `~/.config/systemd/user/meu-bot-xai-proxy.service` (`hermes proxy start --provider xai`, só em 127.0.0.1),
+  na porta que o serviço já usa ou na primeira livre a partir de 8645, e liga o linger da conta;
+- só habilita e inicia o serviço **com a xAI já logada** (módulo 1.0.1). Sem login o proxy sai na hora e o
+  `Restart=always` viraria um laço de reinícios; o serviço fica parado e fora do boot até o login;
+- grava na pasta do módulo o `provedores.json` (uma entrada: `grok-4`, `type: "openai"`, `priority: 1`, `base_url`
+  no proxy local, `rotulo: "Grok (xAI)"`, `reserva` conforme a opção), o `turno.json`
+  (`{ "produto": "meu-bot-grok", "perfis": [] }`) e uma cópia do `entrar.sh`;
+- não reescreve o `providers.json` da máquina. Se houver nele um `grok-4` antigo (do instalador que vinha dentro do
+  meu-bot), tira só essa entrada, com cópia em `providers.json.antes-do-modulo-grok`; as outras ficam;
+- marca `ligado` e reinicia o backend.
+
+**Login na xAI:** o contrato dos módulos não tem passo interativo, então o login é um comando que a pessoa roda no
+terminal do app, na máquina: `bash ~/.local/share/meu-bot/modulos/grok/entrar.sh`. Ele mostra o link da xAI (código de
+dispositivo), espera a aprovação no navegador, remove as credenciais antigas da xAI no Hermes (uma vencida na frente
+derruba o proxy), anota a nova em `xai-credencial`, habilita o serviço e o liga. Nos primeiros passos do módulo, "Entrar
+na sua conta da xAI" é marcado à mão ("Já entrei") e "Testar a conexão" (`testar.sh`) é o que confere: xAI logada e
+proxy respondendo em `/v1/models`.
+
+**Reserva do Claude:** a opção `reserva` do módulo ("Usar o Grok como reserva do Claude"), desligada de início. Salvar
+a opção com o módulo ligado roda o instalador de novo, que regrava o `provedores.json` com `"reserva": true` e
+reinicia o backend. Sem ela, o Grok só responde na conversa em que foi escolhido.
+
+**O que o módulo deixa na máquina:**
+
+| onde | o quê |
+|---|---|
+| `~/.local/share/meu-bot/modulos/grok/` | `ligado`, `provedores.json`, `turno.json`, `entrar.sh`, `opcoes.json` e, depois do login, `xai-credencial` |
+| `~/.config/systemd/user/meu-bot-xai-proxy.service` | o proxy local da xAI (porta 8645 ou a primeira livre) |
+| `~/.local` | o Hermes 0.22.2, se não havia |
+| ao lado do `providers.json` do backend | `providers.json.antes-do-modulo-grok`, só se havia um `grok-4` antigo |
+| `~/.meu-bot-install/modulo-grok/` | o stage: a cópia dos scripts que o app mandou |
+
+**Desinstalar:** desligar o módulo na página Módulos roda o `desinstalar.sh`, que para e remove o serviço do proxy,
+apaga `provedores.json`, `turno.json`, `xai-credencial`, `entrar.sh` e o stage, e reinicia o backend (o `grok-4` sai da
+lista de modelos). Ficam: o Hermes (pode ser o motor do WhatsApp da conta), as opções do módulo e o `providers.json` da
+máquina. O login da xAI só sai quando foi o `entrar.sh` do módulo que o fez; outro login fica, e o script diz como sair
+(`hermes auth logout xai-oauth`).
+
+**Máquina que tinha o Grok de antes, sem o módulo (#514, backend 1.18.8):** a cada instalação ou atualização do backend, o
+`install.sh` (`tirar_grok_sem_modulo`) tira a entrada `grok-4` do `providers.json` (cópia em
+`providers.json.antes-de-tirar-o-grok`, as outras entradas ficam) e para e remove `meu-bot-xai-proxy.service` e a
+legada `hermes-xai-proxy.service`. Com `modulos/grok/ligado` na máquina, não toca em nada. O Hermes e a credencial da
+xAI não saem. A reserva `grok/<id>` que o app gravou no `openclaw.json` de uma máquina também não é desfeita.
+
+**Este Mac:** o módulo não cobre a máquina "Este Mac" (o `instalar.sh` exige systemd de usuário, numa máquina por
+SSH), e o app não sobe mais o proxy da xAI no Mac. O que o app antigo deixou no `providers.json` local sai na subida
+do backend local (`limparGrokHerdado`; detalhe em [agente.md](agente.md) › "Grok (xAI): virou módulo").
+
+## A página Módulos
+
+A lista tem estes blocos, nesta ordem (`src/renderer/modulos/modulos-page.ts`):
+
+1. a faixa **Para quem cria**, que abre o guia "Como criar um módulo";
+2. **Módulos gratuitos**, só no meu-bot: um cartão por agente de IA (`MODULOS_GRATIS`) e o jogo da cobrinha;
+3. **Já incluído**: o cartão do CRM, numa máquina por SSH, e a cobrinha nos apps sem o bloco dos gratuitos;
+4. **Adicionais**: os módulos do app que se assinam à parte, o Inspector logo depois do Controle externo (MCP) e o
+   Tema pelo chat, cujo cartão instala o módulo de repositório dele;
+5. **Páginas na lateral**: as páginas de adicional que a pessoa tem. A caixa só tira ou põe a linha na lateral: não
+   liga nem desliga nada, e por isso página de adicional não é módulo;
+6. um cartão por **produto de módulos** da máquina, com o repositório de onde vieram e um cartão por módulo;
+7. **Meus módulos**: o campo de importar pelo link ou pela pasta, e os importados.
+
+Lista em cartões (inicial, nome, categoria, situação) e, ao abrir um, a ficha: cabeçalho com a situação e **Testar
+conexão**; **O que dá para pedir**; abas **Visão geral** (configurar e ligar, a conexão e o guia em resumo),
+**Ferramentas** (do último teste), **Guia** e **Primeiros passos** (concluídos pelo estado ou à mão, por máquina); e a
+coluna **Detalhes** (situação, categoria, versão, acesso, onde roda, identificador e origem).
+
+Desde 19 dez 2026 (desenho do dono) a lista é uma vitrine: o topo com "Atualizar módulos" e "Ver o Marketplace" ao
+lado do título, a faixa **Para quem cria** (o convite, os três passos e o × que a fecha neste app, guardado em
+`localStorage`), cada produto e "Meus módulos" num cartão, o repositório e o commit em destaque na linha de origem, e o
+guia **Como criar um módulo**, uma vista no mesmo painel. As peças são `src/renderer/modulos/modulos-vitrine.ts`; os
+textos e as regras, `modulos-vitrine-core.ts` (o teste confere que o `modulos.json` de exemplo do guia passa no
+`moduloDoRepo`). A faixa só promete o que o app faz: publicar no Marketplace e vender suporte (fase 3 de
+`docs/planos/marketplace-skills.md`) aparece como "em breve", sem ação. As colunas abrem pela largura do **painel**
+(`@container modulos`), não da janela: uma coluna até 620 px, os três passos lado a lado a partir de 700 px e a arte
+da faixa a partir de 860 px.
+
+## Vocabulário, catálogo e o nome deste guia (29 dez 2026)
+
+- **Por quê:** duas sessões novas do Claude, perguntadas a frio ("o que é um módulo do meu-bot?" e "cria um módulo
+  simples com página própria"), acertaram, mas gastaram 11 e 17 chamadas de ferramenta. A definição não estava em
+  nenhum lugar que se lê primeiro; o contrato morava num guia com o nome de um produto; a skill `novo-modulo` e o
+  `docs/ARQUITETURA.md` ainda davam o app próprio como padrão; e o guia contradizia o código em três pontos.
+- **O que mudou:** este arquivo era o `meu-bot-diego.md`. Ganhou as seções do topo (o que é, vocabulário, catálogo,
+  onde mora cada lista e qual caminho para criar) e o nome novo; o do Diego ficou só com o que é do produto dele. O
+  `CLAUDE.md` ganhou o item "Módulo tem dois tipos", e a skill `novo-modulo` passou a começar pelo módulo simples.
+- **Corrigido contra o código:** a pasta local (o guia dizia que não era aceita), o limite da importação (dizia 5000
+  arquivos e 300 MB) e o texto que a página manda ao chat (dizia 500 caracteres).
+- **A regra que não estava escrita:** importar é grátis, mas o que o módulo põe no turno do agente só vale com o
+  `produto` dele liberado na máquina (`moduloOk`). Está em "Qual caminho para criar um".
+- **O que impede de envelhecer:** `scripts/tests/vocabulario-modulos.test.mjs` confere que os guias citados existem e
+  que os links com âncora apontam títulos que existem, que o `CLAUDE.md`, o índice e a skill apontam para cá, que todo
+  nome das listas tem linha no Catálogo, que toda lista está em "Onde mora cada lista" com o arquivo certo e que os
+  números daqui batem com as constantes do código.

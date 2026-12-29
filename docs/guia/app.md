@@ -1426,7 +1426,7 @@ linha **Inspector** aparece em Páginas. Nasce desligado.
 
 - No produto base o app só conhece o Claude. O Grok (xAI) é o módulo `grok` do complemento `meu-bot-grok`, ligado na
   página Módulos; o que ele instala e o login estão em
-  [meu-bot-diego.md › Motor de IA trazido por módulo](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
+  [modulos.md › Motor de IA trazido por módulo](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
 - Já no `main`: o complemento em `ADDONS` (`src/main/app/variant-core.ts`, #516) e a lista de modelos vinda da máquina
   (`src/shared/modelos.ts`, #515), sem nome de provedor escrito no app.
 - Saiu do app em 24 nov (#518): `src/main/agente/xai*`, os canais `xai-login:*`, a linha "xAI (Grok)" da lateral, o
