@@ -120,15 +120,15 @@ export function comNavegador(lista: readonly NavegadorAprovado[], n: NavegadorAp
 
 /** O que o app guarda: de qual conta é, a chave de ligar (vem desligada), os navegadores aprovados, "Manter acordado" e o que fazer ao encerrar. */
 export interface Guardado { conta: string | null; ligado: boolean; navegadores: NavegadorAprovado[]; acordado: boolean; encerrar: AoEncerrar }
-export const GUARDADO_VAZIO: Guardado = { conta: null, ligado: false, navegadores: [], acordado: false, encerrar: "fundo" };
+export const GUARDADO_VAZIO: Guardado = { conta: null, ligado: false, navegadores: [], acordado: true, encerrar: "fundo" };
 /** De fábrica, encerrar o app deixa o acesso em segundo plano (decisão do dono, 29 dez 2026). */
 export const lerAoEncerrar = (v: unknown): AoEncerrar => (v === "perguntar" || v === "tudo" ? v : "fundo");
 export function lerGuardado(raw: unknown): Guardado {
   const j = raw as { conta?: unknown; ligado?: unknown; navegadores?: unknown; acordado?: unknown; encerrar?: unknown } | null;
-  // `aoEncerrar`, da staging.12, não é lido: lá "perguntar" era o padrão, e não uma escolha.
+  // Arquivo da staging.12 (sem `encerrar`): "perguntar" e dormir eram o padrão, e não uma escolha. Valem os de agora.
   // Sem o dono não há como saber de quem é: não vale.
   return j === null || typeof j !== "object" || typeof j.conta !== "string" ? GUARDADO_VAZIO
-    : { conta: j.conta, ligado: j.ligado === true, navegadores: lerNavegadores(j.navegadores), acordado: j.acordado === true, encerrar: lerAoEncerrar(j.encerrar) };
+    : { conta: j.conta, ligado: j.ligado === true, navegadores: lerNavegadores(j.navegadores), acordado: j.encerrar === undefined || j.acordado !== false, encerrar: lerAoEncerrar(j.encerrar) };
 }
 /** Segurar o sono do computador: só com o acesso no ar e na tomada, para não gastar a bateria de ninguém. */
 export const deveFicarAcordado = (e: { noAr: boolean; acordado: boolean; naTomada: boolean }): boolean => e.noAr && e.acordado && e.naTomada;
