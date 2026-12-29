@@ -256,7 +256,8 @@ e não alcança a interface do app: o caminho é a própria conversa, nos dois s
   (`src/main/maquina/backend.ts`) com o tema que a pessoa está vendo e o formato do bloco. Só com o adicional e o módulo
   ligado na máquina da conversa (`notaDoTemaPara`), e só quando mudou desde a última nota que o modelo ainda vê no
   histórico: mexer em Configurações avisa o agente na mensagem seguinte, e "um pouco mais escuro" parte do valor novo.
-  Mensagem que começa com "/" vai sem nota.
+  Igual à última, ela ainda vai quando o agente respondeu com um tema depois dela: ele conta com o tema dele, e a pessoa
+  pode ter desfeito ou escolhido outro no cartão. Mensagem que começa com "/" vai sem nota.
 - **Agente → app:** a resposta traz um bloco ` ```tema ` com uma linha de JSON e só os campos que mudam
   (`{"padrao":true}` volta ao tema do app). `ouvirTema` (`src/main/tema/tema-adicional.ts`) relê o texto a cada pedaço
   que chega com uma cerca e aplica o **primeiro** bloco fechado que valha, uma vez por resposta, pelo mesmo portão das

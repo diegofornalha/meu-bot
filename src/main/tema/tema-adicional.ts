@@ -22,7 +22,7 @@ import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { assinarProduto, conferirCompra, ofertaDoProduto } from "../modulos/modulos-assinar";
 import { aplicarTema } from "./tema";
-import { comDireito, comMudanca, comUso, desfeito, direitoDaJanela, direitoDoApp, leituraDoAcesso, moduloLigadoNasListas, notaDoTema, temaEmUso, type DireitoDaJanela, type DireitoDoApp, type Leitura, type TemaGuardado } from "./tema-core";
+import { comDireito, comMudanca, comUso, desfeito, direitoDaJanela, direitoDoApp, leituraDoAcesso, moduloLigadoNasListas, notaDoTema, temaEmUso, type DireitoDaJanela, type DireitoDoApp, type Leitura, type MensagemDoHistorico, type TemaGuardado } from "./tema-core";
 
 export const ERRO_SEM_ADICIONAL = "O tema personalizado é do adicional Tema pelo chat: assine em Módulos › Adicionais.";
 export const ERRO_SEM_MODULO = "Ligue o módulo Tema pelo chat nesta máquina (Módulos › Adicionais) para mudar o tema por aqui.";
@@ -176,7 +176,7 @@ export async function temaDoAppEscolhido(): Promise<void> {
  * leu por último. Só com o adicional e o módulo ligado: sem eles o bloco não mudaria nada, e o agente prometeria o que o
  * app não faz.
  */
-export function notaDoTemaPara(host: string, mensagem: string, historico: readonly { note?: string }[]): string | undefined {
+export function notaDoTemaPara(host: string, mensagem: string, historico: readonly MensagemDoHistorico[]): string | undefined {
   if (!temTema(caps()) || !isTemaHost(host) || (lidos.get(host)?.origem ?? null) === null) return undefined;
   return notaDoTema(getTemaGuardado(), nativeTheme.shouldUseDarkColors, mensagem, historico);
 }

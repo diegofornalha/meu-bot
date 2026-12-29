@@ -111,6 +111,14 @@ test("a nota só vai quando o tema mudou desde a última que o modelo ainda vê"
   const claro = C.notaDoTema(C.SEM_TEMA, false, "oi", []);
   assert.equal(C.notaDoTema(C.SEM_TEMA, false, "oi", [{ note: claro }]), undefined);
   assert.equal(typeof C.notaDoTema(C.SEM_TEMA, true, "oi", [{ note: claro }]), "string");
+  // O agente pôs outro tema e a pessoa desfez no cartão: a tela voltou ao que a última nota dizia, mas o agente conta
+  // com o tema dele. A nota vai de novo, e depois dela (resposta sem tema) para outra vez.
+  const comTema = [...historico, { role: "user", content: "mais escuro" }, { role: "assistant", content: `${bloco('{"nome":"Rosa médio","fundo":"#fbdde7"}')}\n\nEscureci.` }];
+  assert.equal(C.notaDoTema(emUso, false, "um pouco mais claro", comTema), nota);
+  assert.equal(C.notaDoTema(emUso, false, "obrigado", [...comTema, { role: "user", content: "um pouco mais claro", note: nota }, { role: "assistant", content: "Pronto." }]), undefined);
+  // Exemplo de bloco dentro de uma cerca maior é código, não tema posto: não acorda a nota. Fala da pessoa também não.
+  const soExemplo = [...historico, { role: "assistant", content: `${F}${F}md\n${bloco("{}")}\n${F}${F}` }, { role: "user", content: bloco('{"fundo":"#000000"}') }];
+  assert.equal(C.notaDoTema(emUso, false, "e agora?", soExemplo), undefined);
   // Mensagem sem nota no histórico não atrapalha, e comando do agente chega limpo.
   assert.equal(C.notaDoTema(emUso, false, "oi", [{ role: "user", content: "sem nota" }, ...historico]), undefined);
   for (const comando of ["/compact", "  /clear"]) assert.equal(C.notaDoTema(emUso, false, comando, []), undefined, comando);

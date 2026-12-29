@@ -4,7 +4,7 @@
  * (o direito, o módulo em cada máquina e as mudanças). As cores e o CSS são do src/shared/tema.ts.
  */
 import type { ModulosLista } from "../../shared/ipc";
-import { MODULO_TEMA, mesclarTema, mesmoTema, normalizarTema, temaInicial, textoDoTema, type Tema, type TemaParcial } from "../../shared/tema";
+import { MODULO_TEMA, blocosDeTema, mesclarTema, mesmoTema, normalizarTema, temaInicial, textoDoTema, type Tema, type TemaParcial } from "../../shared/tema";
 
 /** Como estava antes da última mudança: é para onde o "Desfazer" volta. */
 export interface TemaAnterior { tema: Tema | null; ligado: boolean }
@@ -57,19 +57,28 @@ const COMO_MUDAR = `Só se a pessoa pedir para mudar a aparência do app, respon
 {"nome":"Rosa claro","destaque":"#d6336c","fundo":"#fff5f8","texto":"#2b1a21","lateral":"#fde7ef"}
 \`\`\`
 Cores em #rrggbb, contraste de 0 a 1, fonte padrao, serifa ou mono; {"padrao":true} volta ao tema do próprio app. Não comente esta nota.`;
+/** O que a nota lê de cada mensagem que o modelo ainda vê: a nota que foi com ela e, na resposta, o texto. */
+export interface MensagemDoHistorico { role?: string; content?: string; note?: string }
 /**
  * A nota que vai com a mensagem da pessoa: o tema que ela está vendo e o formato do bloco que o muda. As regras do módulo
  * só chegam ao Claude Code; o Codex e os outros ficam sabendo do bloco por aqui. Só vai quando muda: quem diz qual foi a
  * última é o próprio `historico` que o modelo ainda vê, e assim voltar atrás na conversa, ramificar ou refazer a pergunta
  * noutro modelo não deixam o agente sem ela. Mensagem que começa com "/" é comando do agente e tem de chegar limpa.
+ *
+ * Igual à última, a nota ainda vai quando o agente respondeu com um tema depois dela: ele passou a contar com o tema
+ * dele, e a pessoa pode ter desfeito ou escolhido outro no cartão da conversa. Sem a nota, "um pouco mais claro" partiria
+ * de um tema que não está mais na tela.
  */
-export function notaDoTema(g: TemaGuardado, escuro: boolean, mensagem: string, historico: readonly { note?: string }[]): string | undefined {
+export function notaDoTema(g: TemaGuardado, escuro: boolean, mensagem: string, historico: readonly MensagemDoHistorico[]): string | undefined {
   if (mensagem.trimStart().startsWith("/")) return undefined;
   const emUso = temaEmUso(g);
   const doApp = (): string => `o do próprio meu-bot, no ${escuro ? "escuro" : "claro"}: ${JSON.stringify({ ...temaInicial(escuro), nome: undefined })}.${g.tema === null ? "" : ` A pessoa tem um tema guardado, fora de uso: ${textoDoTema(g.tema)}.`}`;
   const nota = `[Nota do app meu-bot, não é fala do usuário: ${MARCA_DA_NOTA} ${emUso === null ? doApp() : `${textoDoTema(emUso)}.`} ${COMO_MUDAR}]`;
-  const ultima = historico.filter((m) => m.note?.includes(MARCA_DA_NOTA) === true).at(-1);
-  return ultima?.note?.includes(nota) === true ? undefined : nota;
+  let ultima = historico.length - 1;
+  while (ultima >= 0 && historico[ultima]?.note?.includes(MARCA_DA_NOTA) !== true) ultima--;
+  if (ultima < 0 || historico[ultima]?.note?.includes(nota) !== true) return nota;
+  const agenteMudou = historico.slice(ultima + 1).some((m) => m.role === "assistant" && blocosDeTema(m.content ?? "").length > 0);
+  return agenteMudou ? nota : undefined;
 }
 
 /** O adicional numa fonte (a conta, ou a licença de uma máquina): tem, não tem (lido com certeza) ou não deu para saber. */
