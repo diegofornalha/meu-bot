@@ -169,8 +169,10 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
 }
 .tab-close:hover { background: var(--line); color: var(--fg); }
 .tab.busy .tab-title::after { content: " …"; color: var(--muted); }
-/* O agente fez uma pergunta e espera a pessoa nesta conversa (conversa/perguntas.ts): o "?" no lugar das reticências. */
-.tab.pergunta .tab-title::after { content: " ?"; color: var(--warn); font-weight: 700; }
+/* O agente fez uma pergunta e espera a pessoa nesta conversa (conversa/perguntas.ts): o "?" no lugar das reticências.
+   Vem antes do título: depois dele, sumia no corte de um título comprido, que é o caso de toda aba que não está na frente. */
+.tab.pergunta .tab-title::before { content: "? "; color: var(--warn); font-weight: 700; }
+.tab.pergunta .tab-title::after { content: none; }
 
 /* Cartão da conversa (conversa/cartao.ts): o clique na aba que está na frente. iPhone Duo first: a regra de base é o
    popover sob a aba (Duo aberto e Mac largo); o Duo fechado, mais abaixo, troca por uma folha de baixo para cima. O
@@ -407,7 +409,9 @@ body.composer-hidden:has(#pergunta-cartao:not([hidden])) .composer { display: bl
 .pergunta-topo { display: flex; align-items: center; gap: var(--s-2); min-width: 0; flex: none; }
 .pergunta-selo { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px var(--s-2); border-radius: var(--r-pill); background: var(--accent-suave); color: var(--accent); font-size: var(--t-1); font-weight: 600; }
 .pergunta-posicao { flex: none; color: var(--muted); font-size: var(--t-1); font-variant-numeric: tabular-nums; }
-.pergunta-fechar { flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: var(--h-2); height: var(--h-2); padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); cursor: pointer; }
+.pergunta-fechar { position: relative; flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: var(--h-2); height: var(--h-2); padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); cursor: pointer; }
+/* O desenho fica com os 32 px da linha do cabeçalho; o toque vale em 44 px (o mesmo recurso da .chave). */
+.pergunta-fechar::before { content: ""; position: absolute; inset: -6px; }
 .pergunta-fechar:hover:not(:disabled) { color: var(--fg); background: var(--control-hover); }
 .pergunta-fechar:disabled { cursor: default; opacity: .5; }
 .pergunta-fechar:focus-visible, .pergunta-opcao:focus-visible, .pergunta-outro-marca:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

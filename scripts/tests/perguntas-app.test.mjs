@@ -223,7 +223,10 @@ test("a janela: o cartão mora em cima do campo, primeiro para o Duo fechado, e 
   assert.match(css, /\.pergunta-rolagem \{[^}]*overflow-y: auto/, "só a pergunta e as opções rolam");
   assert.match(css, /\.pergunta-opcao \{[^}]*min-height: 44px/, "cada opção é um alvo de toque inteiro");
   assert.match(css, /body\.composer-hidden:has\(#pergunta-cartao:not\(\[hidden\]\)\) \.composer \{ display: block; \}/, "com a barra recolhida, a pergunta não fica escondida");
-  assert.match(css, /\.tab\.pergunta \.tab-title::after \{ content: " \?";/);
+  assert.match(css, /\.pergunta-fechar \{ position: relative;[^}]*width: var\(--h-2\); height: var\(--h-2\);/);
+  assert.match(css, /\.pergunta-fechar::before \{ content: ""; position: absolute; inset: -6px; \}/, "o X desenha 32 px e aceita o toque em 44");
+  assert.match(css, /\.tab\.pergunta \.tab-title::before \{ content: "\? ";/, "a marca vem antes do título: no fim, o corte do título comprido a escondia");
+  assert.match(css, /\.tab\.pergunta \.tab-title::after \{ content: none; \}/, "e as reticências de ocupada saem");
   assert.ok(!/@media[^{]*(min|max)-width[^{]*\{[^}]*\.pergunta-/.test(css), "nenhuma regra de largura: a de base já é a do Duo fechado");
   const r = ler("src/renderer/renderer.ts");
   assert.match(r, /paintPlano\(\);\n {2}paintPergunta\(\);/, "a caixa repinta o cartão junto");
