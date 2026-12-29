@@ -55,7 +55,9 @@ export async function esforcoParaOTurno(host: string): Promise<EsforcoClaude | n
   const guardado = lido.get(host);
   let estado = guardado !== undefined && Date.now() - guardado.em < VALE_MS ? guardado.estado : null;
   if (estado === null) {
-    const novo = await Promise.race([estadoDoEsforco(host).catch(() => null), new Promise<null>((ok) => { setTimeout(() => ok(null), ESPERA_DO_TURNO_MS); })]);
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const novo = await Promise.race([estadoDoEsforco(host).catch(() => null), new Promise<null>((ok) => { espera = setTimeout(() => ok(null), ESPERA_DO_TURNO_MS); })]);
+    clearTimeout(espera); // o estado chegou antes: o timer não fica pendente
     estado = novo ?? guardado?.estado ?? null;
   }
   return esforcoDoTurno(estado, getClaudeEffort(host));
