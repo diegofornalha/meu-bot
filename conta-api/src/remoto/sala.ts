@@ -5,7 +5,7 @@
  */
 import type { Env } from "../tipos.js";
 import { acessoLiberado } from "./acesso.js";
-import { CONFERIR_MS, Contador, FECHOU, NAVEGADORES_MAX, NAVEGADOR_MAX_MS, PACOTE_MAX, PACOTES_POR_MIN, PROTOCOLO, doComputador, doNavegador, type Papel, type Passe } from "./remoto-core.js";
+import { CONFERIR_MS, Contador, FECHOU, NAVEGADORES_MAX, NAVEGADOR_MAX_MS, PACOTE_MAX, PACOTES_POR_MIN, PROTOCOLO, doComputador, doNavegador, type AppNaSala, type Papel, type Passe } from "./remoto-core.js";
 
 interface Ponta { id: string; papel: Papel; app: string; conta: string; device: string; desde: number }
 /** O passe já conferido, da rota para a sala. A sala não tem endereço público: só o Worker a chama. */
@@ -20,6 +20,7 @@ export class SalaRemota {
 
   async fetch(req: Request): Promise<Response> {
     if (new URL(req.url).pathname === "/encerrar") { this.#fecharTodos(FECHOU.semAcesso, "acesso encerrado"); return new Response(null, { status: 204 }); }
+    if (new URL(req.url).pathname === "/estado") return Response.json(await this.#apps());
     const p = JSON.parse(req.headers.get(CABECALHO_PASSE) ?? "null") as Passe | null;
     if (p === null) return new Response("passe ausente", { status: 401 });
     // Uso único: o segundo uso do mesmo passe é recusado, mesmo dentro do prazo.
@@ -87,6 +88,12 @@ export class SalaRemota {
     await this.state.storage.setAlarm(agora + CONFERIR_MS);
   }
 
+  /** Os apps deste computador que já se conectaram: no ar agora, ou quando foram vistos. */
+  async #apps(): Promise<AppNaSala[]> {
+    const vistos = new Map([...await this.state.storage.list<number>({ prefix: "visto:" })].map(([k, em]) => [k.slice(6), em]));
+    const noAr = new Set(this.#pontas("computador").map(([, p]) => p.app));
+    return [...new Set([...noAr, ...vistos.keys()])].sort().map((app) => ({ app, noAr: noAr.has(app), vistoEm: noAr.has(app) ? null : vistos.get(app) ?? null }));
+  }
   #pontas(papel: Papel, app?: string): [WebSocket, Ponta][] {
     return this.state.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN)
       .map((ws): [WebSocket, Ponta] => [ws, ws.deserializeAttachment() as Ponta])

@@ -76,6 +76,8 @@ export interface ChatMessage {
   mexeu?: Mexeu;
   /** Arquivos anexados (add-on meu-bot-anexos): o nome que a bolha mostra; o caminho é o da máquina do bot. */
   anexos?: { nome: string; caminho?: string }[];
+  /** Mandada pelo celular (Acesso pela web). */
+  pelaWeb?: true;
 }
 
 /** Um arquivo escolhido para anexar, ainda neste computador (o chip da barra de escrever). */
@@ -120,6 +122,15 @@ export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
  * `peloPro` = liberado pelo plano Pro da conta (o teste grátis conta); `incluido` = conta de super admin.
  */
 export type ControleExternoEstado = AnexosEstado & { peloPro: boolean };
+
+/**
+ * O "Acesso pela web" (add-on meu-bot-acesso-web): aqui `ligado` é a chave da pessoa, que vem desligada. `conectado` = este
+ * computador está no ar para a página (`endereco`); `dentro` = o navegador está usando agora. `acordado` = segurar o sono do
+ * computador enquanto ele está na tomada; `aoEncerrar` = o que acontece quando a pessoa encerra o app com o acesso ligado.
+ */
+export type AoEncerrar = "perguntar" | "fundo" | "tudo";
+export interface AcessoWebPreferencias { acordado?: boolean; aoEncerrar?: AoEncerrar }
+export type AcessoWebEstado = AnexosEstado & { conectado: boolean; endereco: string; acordado: boolean; naTomada: boolean; aoEncerrar: AoEncerrar; navegadores: { chave: string; nome: string; vistoEm: string; dentro: boolean }[] };
 
 /** Mensagem do Suporte Claude guardada na conversa (fora do histórico do agente, para não mexer na retomada da sessão). */
 export interface SuporteNaConversa {

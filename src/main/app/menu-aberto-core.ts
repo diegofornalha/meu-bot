@@ -25,3 +25,15 @@ export function acharItem(itens: readonly ItemPlano[], rotulo: string): ItemPlan
   if (!i.habilitado || i.clicar === null) throw new Error(`"${i.rotulo}" está desligado neste menu`);
   return i;
 }
+
+/**
+ * Onde abrir o menu, quando a página pede um lugar (o ⋯ do cartão da conversa, que fica aberto ao lado): o ponto vem em
+ * px da página e o menu nativo quer px da janela, que mudam com o zoom. Sem ponto válido, undefined: o menu abre onde
+ * o ponteiro está, como no clique direito.
+ */
+export function pontoDoMenu(bruto: unknown, zoom: number): { x: number; y: number } | undefined {
+  const p = bruto as { x?: unknown; y?: unknown } | null | undefined;
+  if (typeof p?.x !== "number" || typeof p.y !== "number" || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return undefined;
+  const z = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  return { x: Math.max(0, Math.round(p.x * z)), y: Math.max(0, Math.round(p.y * z)) };
+}

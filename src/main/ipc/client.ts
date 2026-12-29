@@ -11,6 +11,7 @@ import { app, dialog, Notification } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
+import { pontoDoMenu } from "../app/menu-aberto-core";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
 import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
@@ -20,6 +21,7 @@ import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, a
 import { caminhosDoPedido } from "../conversa/anexos-core";
 import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
 import { assinarFila, conferirFila, estadoDaFila } from "../conversa/fila";
+import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
 import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
 import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
@@ -456,6 +458,12 @@ export function registerClientIpc(): void {
     return writeSegments(h.host, payload);
   });
   // Status line como adicional (meu-bot-statusline): o estado pela conta, o checkout e a releitura depois da compra.
+  handleClient("acesso-web:estado", async () => estadoDoAcessoWeb());
+  handleClient("acesso-web:conferir", async () => conferirAcessoWeb());
+  handleClient("acesso-web:assinar", async () => assinarAcessoWeb());
+  handleClient("acesso-web:mudar", async (_event, payload: unknown) => mudarAcessoWeb((payload as { ligar?: unknown } | null)?.ligar === true));
+  handleClient("acesso-web:preferir", async (_event, payload: unknown) => preferirNoAcessoWeb(payload));
+  handleClient("acesso-web:remover", async (_event, payload: unknown) => removerNavegador((payload as { chave?: unknown } | null)?.chave));
   handleClient("statusline:estado", async () => estadoDaStatusline());
   handleClient("statusline:conferir", async () => conferirStatusline());
   handleClient("statusline:assinar", async () => assinarStatusline());
@@ -935,7 +943,7 @@ export function registerClientIpc(): void {
         item("Fechar aba", "close"),
         item("Excluir conversa…", "delete", !busy),
         // O callback de fechamento corre antes do click; o adiamento deixa o click vencer.
-      ], () => setTimeout(() => pick(null), 0));
+      ], () => setTimeout(() => pick(null), 0), pontoDoMenu((payload as { ponto?: unknown })?.ponto, event.sender.getZoomFactor()));
     });
   });
 

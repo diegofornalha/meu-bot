@@ -95,3 +95,13 @@ export const sessaoCurta = (sessionId: string): string => (sessionId.length > 8 
 export const FOLGA_DO_DUPLO_CLIQUE_MS = 400;
 /** O clique fora fecha o cartão? Não, se ele acabou de abrir: é a cauda do duplo clique de quem renomeava assim. */
 export const cliqueForaFecha = (abertoHaMs: number): boolean => abertoHaMs >= FOLGA_DO_DUPLO_CLIQUE_MS;
+
+/** Um retângulo na página (o que getBoundingClientRect devolve). */
+export interface Retangulo { left: number; top: number; right: number; bottom: number }
+/**
+ * Onde o menu do ⋯ abre, com o cartão aberto por trás: ao lado do cartão, na altura do botão, para não cobrir as
+ * linhas dele. Na folha do Duo fechado o cartão ocupa a largura toda e não há lado: o menu desce do próprio botão.
+ */
+export function pontoDoMenuDoCartao(cartao: Retangulo, botao: Retangulo, folha: boolean): { x: number; y: number } {
+  return folha ? { x: Math.round(botao.left), y: Math.round(botao.bottom + 4) } : { x: Math.round(cartao.right + 6), y: Math.round(botao.top) };
+}
