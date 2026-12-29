@@ -139,5 +139,7 @@ test("uso: o cartão pergunta à ficha se mostra o custo, e o ⓘ abre o aviso",
   assert.match(ler("src/renderer/renderer.ts"), /custo: caps\.custoNaConversa,/);
   const cartao = ler("src/renderer/conversa/cartao.ts");
   assert.match(cartao, /mais\.addEventListener\("click", \(\) => infoBalloon\(info\.titulo, info\.texto\)\);/);
-  assert.match(ler("src/renderer/style.css"), /body\.duo-fechado \.cc-info \{ width: var\(--h-1\); height: var\(--h-1\); \}/, "no Duo fechado o ⓘ tem alvo de toque");
+  assert.match(cartao, /rotulo\.append\(mais\);/, "o ⓘ fica no rótulo: os valores seguem alinhados à direita");
+  assert.match(cartao, /if \(document\.querySelector\("\.info-veil"\) !== null\) return;/, "com o balão aberto, o Esc fecha só o balão");
+  assert.match(ler("src/renderer/style.css"), /body\.duo-fechado \.cc-info \{ width: var\(--h-2\); height: var\(--h-2\); \}/, "no Duo fechado o ⓘ tem a altura da linha como alvo de toque");
 });

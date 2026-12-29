@@ -65,17 +65,16 @@ export function abrirCartaoConversa(ancora: HTMLElement, deps: CartaoDeps): void
   const grade = el("div", "cc-grade");
   for (const l of deps.linhas()) {
     const rotulo = el("span", "cc-rotulo"); rotulo.append(icone(l.icone, 14), el("span", "", l.rotulo));
-    const valor = el("span", "cc-valor");
-    const texto = el("span", "cc-valor-texto", l.valor);
-    if (l.dica !== "") texto.title = l.dica;
-    valor.append(texto);
+    // O ⓘ fica ao lado do rótulo (como o "Agent cost ⓘ" do Conductor): os valores seguem alinhados na coluna da direita.
     const info = l.info;
     if (info !== undefined) {
       const mais = el("button", "cc-info"); mais.type = "button"; mais.title = info.titulo; mais.setAttribute("aria-label", info.titulo);
       mais.append(icone("info", 13));
       mais.addEventListener("click", () => infoBalloon(info.titulo, info.texto));
-      valor.append(mais);
+      rotulo.append(mais);
     }
+    const valor = el("span", "cc-valor", l.valor);
+    if (l.dica !== "") valor.title = l.dica;
     grade.append(rotulo, valor);
   }
 
@@ -101,6 +100,8 @@ export function abrirCartaoConversa(ancora: HTMLElement, deps: CartaoDeps): void
   // O Esc dentro do campo do nome é dele (cancela só a edição); este ouvinte corre antes, na captura, e por isso o deixa passar.
   const onTecla = (ev: KeyboardEvent): void => {
     if (ev.key !== "Escape" || (ev.target instanceof HTMLElement && ev.target.classList.contains("cc-nome-campo"))) return;
+    // Com o balão do ⓘ aberto por cima, o Esc é dele: fecha só o balão, e o cartão fica.
+    if (document.querySelector(".info-veil") !== null) return;
     ev.stopPropagation(); ev.preventDefault(); fecharCartaoConversa();
   };
   const onResize = (): void => fecharCartaoConversa();
