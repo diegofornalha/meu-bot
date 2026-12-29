@@ -6,8 +6,8 @@
 import { app, BrowserWindow, systemPreferences } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import { localizacaoLiberadaNoMac } from "./localizacao-mac";
-import { avisoDoMac, decisaoGuardada, esquecer, estadoDaConsulta, guardar, nomeTipos, parsePermissoes, type Decisao, type PermissoesGuardadas, type TipoMidia } from "./nav-permissoes-core";
+import { autorizacaoDeLocalizacao } from "./localizacao-mac";
+import { avisoDoMac, decisaoGuardada, esquecer, estadoDaConsulta, guardar, nomeTipos, parsePermissoes, type Decisao, type MotivoDoMac, type PermissoesGuardadas, type TipoMidia } from "./nav-permissoes-core";
 
 const sanit = (s: string): string => s.replace(/[^A-Za-z0-9._-]/g, "_");
 const arquivo = (host: string): string => path.join(app.getPath("userData"), "Navegador", sanit(host), "permissoes.json");
@@ -19,18 +19,21 @@ const destaVez = new Set<string>();
 const pendentes = new Map<string, (d: Decisao | null) => void>();
 let seq = 0;
 
-/** O macOS deixa o meu-bot usar a câmera, o microfone ou a localização? Pergunta na primeira vez; false = bloqueado nos Ajustes. */
-async function liberadoNoMac(tipos: readonly TipoMidia[]): Promise<boolean> {
-  if (process.platform !== "darwin") return true;
+/**
+ * O macOS deixa o meu-bot usar a câmera, o microfone ou a localização? Pergunta na primeira vez. "bloqueado" = desligado
+ * nos Ajustes; "sem-localizacao" = este build não tem o módulo que pede a localização (não há o que ligar nos Ajustes).
+ */
+async function liberadoNoMac(tipos: readonly TipoMidia[]): Promise<MotivoDoMac | null> {
+  if (process.platform !== "darwin") return null;
   for (const t of tipos) {
-    if (t === "localizacao") { if (!(await localizacaoLiberadaNoMac())) return false; continue; }
+    if (t === "localizacao") { const a = await autorizacaoDeLocalizacao(); if (a !== "liberada") return a === "indisponivel" ? "sem-localizacao" : "bloqueado"; continue; }
     const m = t === "camera" ? "camera" : "microphone";
     const st = systemPreferences.getMediaAccessStatus(m);
     if (st === "granted") continue;
-    if (st === "not-determined") { if (!(await systemPreferences.askForMediaAccess(m))) return false; continue; }
-    return false;
+    if (st === "not-determined") { if (!(await systemPreferences.askForMediaAccess(m))) return "bloqueado"; continue; }
+    return "bloqueado";
   }
-  return true;
+  return null;
 }
 
 /** Já está liberado sem perguntar (para o check handler do Electron). */
@@ -60,8 +63,9 @@ export async function pedirPermissao(host: string, win: BrowserWindow | null, wc
   return liberar(win, origem, tipos);
 }
 async function liberar(win: BrowserWindow | null, origem: string, tipos: TipoMidia[]): Promise<boolean> {
-  if (await liberadoNoMac(tipos)) return true;
-  if (win !== null && !win.isDestroyed()) win.webContents.send("browser:permissao", { id: `m${++seq}`, origem, tipos, texto: avisoDoMac(tipos, app.getName()), aviso: true });
+  const motivo = await liberadoNoMac(tipos);
+  if (motivo === null) return true;
+  if (win !== null && !win.isDestroyed()) win.webContents.send("browser:permissao", { id: `m${++seq}`, origem, tipos, texto: avisoDoMac(tipos, app.getName(), motivo), aviso: true });
   return false;
 }
 /** A janela respondeu ao balão. */

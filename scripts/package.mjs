@@ -124,7 +124,7 @@ for (const p of paths) {
   const git = (args) => { try { return execFileSync("git", args, { encoding: "utf8" }).trim(); } catch { return ""; } };
   writeFileSync(join(res, "build.json"), `${JSON.stringify({ commit: git(["rev-parse", "--short", "HEAD"]), branch: git(["branch", "--show-current"]), em: new Date().toISOString(), origem: versao !== null ? "release" : "local" })}\n`);
   // Quem pede a autorização de localização ao macOS (o Electron não pede): Resources/localizacao.node, antes de assinar.
-  if (!win) compilarLocalizacao(join(res, "localizacao.node"), arch);
+  if (plataforma === "darwin") compilarLocalizacao(join(res, "localizacao.node"), arch);
   // Extensões embutidas (meu-bot-crm): Resources/<pasta da extensão>/ (manifest.json, content.js, popup.js, …).
   for (const e of produto.extensoes) cpSync(join("build", e), join(res, e), { recursive: true });
   // Client OAuth do Google (Google Contatos → CRM): config/google-oauth.json local, fora do git; sem ele o app só

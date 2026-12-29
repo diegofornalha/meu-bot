@@ -55,8 +55,11 @@ export function parsePermissoes(v: unknown): PermissoesGuardadas {
 const NOMES: Record<TipoMidia, string> = { camera: "a câmera", microfone: "o microfone", localizacao: "a sua localização" };
 /** Com o artigo, para as frases: "a câmera", "o microfone", "a câmera e o microfone", "a sua localização". */
 export const nomeTipos = (tipos: readonly TipoMidia[]): string => tipos.map((t) => NOMES[t]).join(" e ");
-/** O recado quando o macOS bloqueia: onde ligar o app nos Ajustes do Sistema. */
-export function avisoDoMac(tipos: readonly TipoMidia[], app: string): string {
+/** Por que o macOS não liberou: desligado nos Ajustes, ou este build sem o módulo que pede a localização. */
+export type MotivoDoMac = "bloqueado" | "sem-localizacao";
+/** O recado quando o macOS não libera: onde ligar o app nos Ajustes do Sistema, ou que este build não sabe pedir a localização. */
+export function avisoDoMac(tipos: readonly TipoMidia[], app: string, motivo: MotivoDoMac = "bloqueado"): string {
+  if (motivo === "sem-localizacao") return `Esta instalação do ${app} não consegue pedir a localização ao macOS: falta o componente de localização. Atualize ou reinstale o ${app} e recarregue a página.`;
   const [oQue, onde] = tipos.includes("localizacao") ? ["a localização", "Serviços de Localização"] : [nomeTipos(tipos), tipos.includes("camera") ? "Câmera" : "Microfone"];
   return `O macOS está bloqueando ${oQue} do ${app}. Abra Ajustes do Sistema › Privacidade e Segurança › ${onde}, ligue o ${app} e recarregue a página.`;
 }
