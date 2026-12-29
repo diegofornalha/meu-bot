@@ -8,6 +8,9 @@
  *    uma ferramenta só rodando, e o Bash da CLI não passa de 10 min. Por isso o padrão fica acima disso.
  *  - total (TURN_TIMEOUT_MS, padrão 2 h): teto para um turno que não para de produzir. Máquina que já tinha
  *    TURN_TIMEOUT_MS no .env continua com o valor dela.
+ *
+ * Com uma pergunta esperando a pessoa (perguntas.js), a CLI fica calada de propósito: o relógio do silêncio para
+ * (`pausar`) e volta quando a resposta chega (`retomar`). O teto total continua contando.
  */
 const MIN = 60 * 1000;
 const OCIOSO_PADRAO_MS = 15 * MIN;
@@ -30,8 +33,12 @@ function duracao(ms) {
   return resto === 0 ? `${h} h` : `${h} h ${resto} min`;
 }
 
-/** O texto do erro, que chega à conversa como `[erro agente: …]`. */
-function mensagemDoLimite(qual, limites) {
+/**
+ * O texto do erro, que chega à conversa como `[erro agente: …]`. `perguntaEsperando`: o teto venceu com uma pergunta
+ * na tela, sem resposta; a frase diz isso em vez de falar em trabalho longo.
+ */
+function mensagemDoLimite(qual, limites, perguntaEsperando = false) {
+  if (perguntaEsperando) return `a pergunta ficou sem resposta e a mensagem passou de ${duracao(limites.totalMs)}, então foi encerrada. Responda numa mensagem nova para eu continuar.`;
   const como = 'Mande "continua" para eu seguir de onde parei.';
   if (qual === 'ocioso') return `o Claude Code ficou ${duracao(limites.ociosoMs)} sem dar sinal e foi encerrado. ${como}`;
   return `o trabalho passou de ${duracao(limites.totalMs)} numa mensagem só e foi encerrado. ${como}`;
@@ -39,16 +46,19 @@ function mensagemDoLimite(qual, limites) {
 
 /**
  * Vigia um turno: chama `aoEstourar('ocioso' | 'total')` uma vez, no primeiro limite que vencer. `sinal()` a cada
- * dado que a CLI escreve zera o relógio do silêncio; `parar()` quando o turno acaba.
+ * dado que a CLI escreve zera o relógio do silêncio; `parar()` quando o turno acaba. `pausar()` desliga o relógio do
+ * silêncio enquanto o turno espera a pessoa (um `sinal()` nesse meio-tempo não o religa) e `retomar()` o zera de novo.
  */
 function vigiarTurno(limites, aoEstourar) {
-  let parado = false; let ocioso = null;
+  let parado = false; let pausado = false; let ocioso = null;
   const parar = () => { parado = true; clearTimeout(ocioso); clearTimeout(total); };
   const estourar = (qual) => { if (parado) return; parar(); aoEstourar(qual); };
   const total = setTimeout(() => estourar('total'), limites.totalMs);
-  const sinal = () => { if (parado) return; clearTimeout(ocioso); ocioso = setTimeout(() => estourar('ocioso'), limites.ociosoMs); };
+  const sinal = () => { if (parado || pausado) return; clearTimeout(ocioso); ocioso = setTimeout(() => estourar('ocioso'), limites.ociosoMs); };
+  const pausar = () => { if (parado) return; pausado = true; clearTimeout(ocioso); };
+  const retomar = () => { if (parado || !pausado) return; pausado = false; sinal(); };
   sinal();
-  return { sinal, parar };
+  return { sinal, parar, pausar, retomar };
 }
 
 module.exports = { OCIOSO_PADRAO_MS, TOTAL_PADRAO_MS, limitesDoTurno, duracao, mensagemDoLimite, vigiarTurno };

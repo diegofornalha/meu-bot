@@ -13,7 +13,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, AcessoWebEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista, TemaEstado } from "../../shared/ipc";
+import type { AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, AcessoWebEstado, PerguntasEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista, TemaEstado } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
@@ -32,6 +32,8 @@ import { DESCRICAO_MAIS_CONTAS, cartaoMaisContas } from "../lib/contas-claude-ad
 import { DESCRICAO_ESFORCO, cartaoEsforco } from "../lib/esforco-adicional-core.js";
 import { MODULO_TEMA, REPO_TEMA } from "../../shared/tema.js";
 import { DESCRICAO_TEMA, cartaoTema, type ModuloDoTema } from "./modulos-tema-core.js";
+import { MODULO_SUGESTOES, REPO_SUGESTOES } from "../../shared/perguntas.js";
+import { DESCRICAO_SUGESTOES, cartaoSugestoes } from "./modulos-sugestoes-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
@@ -99,11 +101,18 @@ export interface ModulosPageDeps {
   /** O adicional "Esforço do Claude" (lib/esforco-adicional-core.ts › cartaoEsforco), sem ligar e desligar: liberado, o medidor aparece na conversa. */
   esforco: { estado(): EsforcoEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<EsforcoEstado>; mudar(ligar: boolean): Promise<void> } | null;
   /**
-   * O adicional "Tema pelo chat" (modulos-tema-core.ts › cartaoTema), o único que é também um módulo com repositório
+   * O adicional "Tema pelo chat" (modulos-tema-core.ts › cartaoTema), que é também um módulo com repositório
    * próprio: assinado, o cartão instala, liga e abre a ficha dele. Só aparece para quem tem ou pode comprar. null = app
    * que não muda de tema (shared/tema.ts › temTema).
    */
   tema: { estado(): TemaEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<TemaEstado>; mudar(ligar: boolean): Promise<void>; /** "Personalizar": abre Configurações › Aparência. */ configurar: () => void } | null;
+  /**
+   * O adicional "Sugestões" (modulos-sugestoes-core.ts › cartaoSugestoes): o agente pergunta com opções para clicar.
+   * Como o Tema pelo chat, é também um módulo com repositório próprio: o direito é da conta e quem liga em cada máquina
+   * é o módulo, que o cartão instala, liga e abre. Só aparece para quem tem ou pode comprar; null no app sem conversa
+   * e no de máquina fixa.
+   */
+  sugestoes: { estado(): PerguntasEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<PerguntasEstado>; mudar(ligar: boolean): Promise<void> } | null;
   /** O bloco "Módulos gratuitos" (modulos-gratis-core.ts): só no meu-bot; nos derivados, quem escolhe os módulos é a ficha. */
   gratuitos: boolean;
   /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
@@ -714,7 +723,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
    * tela (ocupado, espera, erro) e desenha o cartão pela vista pura (cartaoAnexos, cartaoFila).
    */
   type DepAdicional = NonNullable<ModulosPageDeps["anexos"]>;
-  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug" | "users-round" | "smartphone" | "sparkles" | "palette"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
+  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug" | "users-round" | "smartphone" | "sparkles" | "palette" | "message-circle-question"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
   const novoAdicional = (rotulo: string, ic: Adicional["icone"], classe: string, descricao: string, vista: Adicional["vista"], dep: DepAdicional, configurar: (() => void) | null = null, area = "Conversa"): Adicional =>
     ({ rotulo, icone: ic, classe, descricao, vista, dep, configurar, area, ocupado: false, espera: null, erro: null, info: null, timer: null });
   const ax: Adicional | null = deps.anexos === null ? null : novoAdicional("Anexos na conversa", "paperclip", "modulo-cartao-anexos", DESCRICAO_ANEXOS, cartaoAnexos, deps.anexos);
@@ -729,12 +738,18 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   // A vista só é pedida com o cartão à mostra (acessoWebAparece), quando ela não é null.
   const wx: Adicional | null = deps.acessoWeb === null ? null : novoAdicional("Acesso pela web", "smartphone", "modulo-cartao-acesso-web", DESCRICAO_ACESSO_WEB, (e) => cartaoAcessoWeb(e as AcessoWebEstado)!, deps.acessoWeb, null, "Celular");
   const acessoWebAparece = (): boolean => { const e = deps.acessoWeb?.estado() ?? null; return e !== null && cartaoAcessoWeb(e) !== null; };
-  /** O módulo do tema nesta máquina; só com a lista lida e a máquina respondendo dá para dizer que falta instalar. */
-  const temaNaMaquina = (): ModuloDoTema => (listas === null ? (erro === null ? "lendo" : "sem-resposta")
-    : listas.some((l) => l.erroMaquina !== null) ? "sem-resposta" : listaDo(MODULO_TEMA)?.modulos.find((x) => x.id === MODULO_TEMA) ?? "fora");
+  /** Um módulo nesta máquina; só com a lista lida e a máquina respondendo dá para dizer que falta instalar. */
+  const moduloNaMaquina = (id: string): ModuloDoTema => (listas === null ? (erro === null ? "lendo" : "sem-resposta")
+    : listas.some((l) => l.erroMaquina !== null) ? "sem-resposta" : listaDo(id)?.modulos.find((x) => x.id === id) ?? "fora");
+  const temaNaMaquina = (): ModuloDoTema => moduloNaMaquina(MODULO_TEMA);
   // Como o do Acesso pela web: a vista só é pedida com o cartão à mostra (temaAparece), quando ela não é null.
   const tx: Adicional | null = deps.tema === null ? null : novoAdicional("Tema pelo chat", "palette", "modulo-cartao-tema", DESCRICAO_TEMA, (e) => cartaoTema(e as TemaEstado, temaNaMaquina())!, deps.tema, deps.tema.configurar, "Aparência");
   const temaAparece = (): boolean => { const e = deps.tema?.estado() ?? null; return e !== null && cartaoTema(e, temaNaMaquina()) !== null; };
+  // As Sugestões, como o Tema: o direito é da conta e o módulo liga em cada máquina. A vista só é pedida com o cartão à
+  // mostra (sugestoesAparece), quando ela não é null.
+  const sugestoesNaMaquina = (): ModuloDoTema => moduloNaMaquina(MODULO_SUGESTOES);
+  const gx: Adicional | null = deps.sugestoes === null ? null : novoAdicional("Sugestões", "message-circle-question", "modulo-cartao-sugestoes", DESCRICAO_SUGESTOES, (e) => cartaoSugestoes(e as PerguntasEstado, sugestoesNaMaquina())!, deps.sugestoes);
+  const sugestoesAparece = (): boolean => { const e = deps.sugestoes?.estado() ?? null; return e !== null && cartaoSugestoes(e, sugestoesNaMaquina()) !== null; };
   const pararAd = (ad: Adicional): void => { if (ad.timer !== null) clearTimeout(ad.timer); ad.timer = null; };
   async function adConferir(ad: Adicional, automatico: boolean): Promise<boolean> {
     if (!automatico) { ad.ocupado = true; ad.erro = null; ad.info = null; render(); }
@@ -760,6 +775,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // O do tema é também um módulo: instalar passa pela prévia (repositório, commit e arquivos), e ligar acontece na ficha.
     if (ad === tx && acao === "instalar") { instalarDe(REPO_TEMA); return; }
     if (ad === tx && (acao === "abrir" || acao === "ligar")) { abrirFicha(MODULO_TEMA, acao === "ligar"); return; }
+    // O das Sugestões segue o mesmo caminho, com o repositório e o módulo dele.
+    if (ad === gx && acao === "instalar") { instalarDe(REPO_SUGESTOES); return; }
+    if (ad === gx && (acao === "abrir" || acao === "ligar")) { abrirFicha(MODULO_SUGESTOES, acao === "ligar"); return; }
     ad.ocupado = true; ad.erro = null; ad.info = null; render();
     try {
       if (acao === "ligar" || acao === "desligar") await ad.dep.mudar(acao === "ligar");
@@ -781,7 +799,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
     c.append(topo, el("strong", "", ad.rotulo), el("span", "hint", ad.area), el("p", "hint modulo-cartao-desc", ad.descricao));
     if (ad.espera !== null && !e.liberado) {
-      c.append(el("p", "hint", textoDaEspera(ad.espera, ad.rotulo).replace("os módulos liberam aqui", ad === tx ? "o cartão passa a Instalar" : "o cartão passa a Ligar")));
+      c.append(el("p", "hint", textoDaEspera(ad.espera, ad.rotulo).replace("os módulos liberam aqui", ad === tx || ad === gx ? "o cartão passa a Instalar" : "o cartão passa a Ligar")));
       const a = el("div", "admin-actions");
       a.append(btn(ad.ocupado ? "Conferindo…" : "Já paguei, conferir", "btn-primary", () => { void adConferir(ad, false); }, ad.ocupado));
       a.append(btn("Voltar à oferta", "btn-ghost", () => { pararAd(ad); ad.espera = null; render(); }));
@@ -799,7 +817,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens e a status line). */
   function blocoAdicionais(): HTMLElement | null {
-    const lista = [ax, fx, ex, mx, sx, cx, temaAparece() ? tx : null, acessoWebAparece() ? wx : null].filter((a): a is Adicional => a !== null);
+    const lista = [ax, fx, ex, mx, sx, cx, temaAparece() ? tx : null, sugestoesAparece() ? gx : null, acessoWebAparece() ? wx : null].filter((a): a is Adicional => a !== null);
     if (lista.length === 0) return null;
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));

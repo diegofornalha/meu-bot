@@ -169,6 +169,10 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
 }
 .tab-close:hover { background: var(--line); color: var(--fg); }
 .tab.busy .tab-title::after { content: " …"; color: var(--muted); }
+/* O agente fez uma pergunta e espera a pessoa nesta conversa (conversa/perguntas.ts): o "?" no lugar das reticências.
+   Vem antes do título: depois dele, sumia no corte de um título comprido, que é o caso de toda aba que não está na frente. */
+.tab.pergunta .tab-title::before { content: "? "; color: var(--warn); font-weight: 700; }
+.tab.pergunta .tab-title::after { content: none; }
 
 /* Cartão da conversa (conversa/cartao.ts): o clique na aba que está na frente. iPhone Duo first: a regra de base é o
    popover sob a aba (Duo aberto e Mac largo); o Duo fechado, mais abaixo, troca por uma folha de baixo para cima. O
@@ -375,6 +379,8 @@ body.simples:not(.admin-mode) .si-rosto .si-tab { display: none; }
    cartão. Sem `overflow: hidden`: os menus de modo e de modelo abrem para cima, por fora dele. */
 .composer { padding: 2px var(--s-1) var(--s-2); position: relative; }
 body.composer-hidden .composer { display: none; }
+/* Pergunta do agente esperando: a barra recolhida volta enquanto o cartão está na tela, sem mudar a escolha da pessoa. */
+body.composer-hidden:has(#pergunta-cartao:not([hidden])) .composer { display: block; }
 /* O campo fica quase sempre focado (a conversa devolve o foco a ele): o foco só troca a cor da borda, sem anel. */
 .composer-caixa { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-4); transition: border-color var(--d-1); }
 .composer-caixa:has(#input:focus) { border-color: var(--accent); }
@@ -392,6 +398,59 @@ body.composer-hidden .composer { display: none; }
 .fila-texto { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fila-acao { flex: none; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 4px; font: inherit; }
 .fila-acao:hover { color: var(--fg); background: var(--line); }
+/* Pergunta do agente com opções para clicar (módulo Sugestões, conversa/perguntas.ts). iPhone Duo first: a regra de
+   base é a do Duo fechado e de 360 px, uma coluna e uma pergunta por vez; as janelas largas herdam o mesmo cartão. Só a
+   pergunta e as opções rolam: o X e o Enviar ficam sempre à vista. Enquanto o cartão espera, o campo de texto sai da
+   frente (o que a pessoa escrever agora é a resposta, e vai em "Outro…"). */
+.pergunta-cartao { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; max-height: min(56vh, 440px); padding: var(--s-3) var(--s-3) var(--s-1); }
+.pergunta-cartao[hidden] { display: none; }
+.composer-caixa.com-pergunta { border-color: var(--accent); }
+.composer-caixa.com-pergunta > textarea { display: none; }
+.pergunta-topo { display: flex; align-items: center; gap: var(--s-2); min-width: 0; flex: none; }
+.pergunta-selo { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px var(--s-2); border-radius: var(--r-pill); background: var(--accent-suave); color: var(--accent); font-size: var(--t-1); font-weight: 600; }
+.pergunta-posicao { flex: none; color: var(--muted); font-size: var(--t-1); font-variant-numeric: tabular-nums; }
+.pergunta-fechar { position: relative; flex: none; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: var(--h-2); height: var(--h-2); padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); cursor: pointer; }
+/* O desenho fica com os 32 px da linha do cabeçalho; o toque vale em 44 px (o mesmo recurso da .chave). */
+.pergunta-fechar::before { content: ""; position: absolute; inset: -6px; }
+.pergunta-fechar:hover:not(:disabled) { color: var(--fg); background: var(--control-hover); }
+.pergunta-fechar:disabled { cursor: default; opacity: .5; }
+.pergunta-fechar:focus-visible, .pergunta-opcao:focus-visible, .pergunta-outro-marca:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pergunta-rolagem { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; min-height: 0; flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 2px; margin: -2px; }
+.pergunta-texto { min-width: 0; font-size: var(--chat-font); font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.pergunta-texto p { margin: 0 0 var(--s-1); }
+.pergunta-texto > :first-child { margin-top: 0; }
+.pergunta-texto > :last-child { margin-bottom: 0; }
+.pergunta-opcoes { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
+/* Cada opção é um alvo de toque inteiro (44 px no mínimo): o número do atalho, a marca e o texto, que quebra linha. */
+.pergunta-opcao { font: inherit; text-align: left; display: flex; align-items: flex-start; gap: var(--s-2); width: 100%; min-width: 0; min-height: 44px; padding: 10px var(--s-3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--control); color: var(--fg); cursor: pointer; transition: border-color var(--d-1), background-color var(--d-1); }
+.pergunta-opcao:hover:not(:disabled, .on) { border-color: var(--line-strong); background: var(--control-hover); }
+.pergunta-opcao.on { border-color: var(--accent); background: var(--accent-suave); }
+.pergunta-opcao:disabled { cursor: default; opacity: .6; }
+.pergunta-num { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: var(--r-1); background: var(--tint); color: var(--muted); font: 600 11px/18px var(--mono); text-align: center; }
+.pergunta-num:empty { visibility: hidden; }
+/* A marca: redonda na escolha única, quadrada na múltipla; cheia do destaque quando escolhida. */
+.pergunta-marca { flex: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: 2px; border: 2px solid var(--muted); border-radius: 50%; display: grid; place-items: center; }
+.pergunta-marca.pergunta-caixa { border-radius: 4px; }
+.pergunta-opcao.on .pergunta-marca { border-color: var(--accent); }
+.pergunta-opcao.on .pergunta-marca::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.pergunta-opcao.on .pergunta-caixa::after { border-radius: 2px; }
+.pergunta-corpo { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.pergunta-corpo strong { font-size: var(--t-3); font-weight: 600; line-height: 1.35; }
+.pergunta-descricao { color: var(--muted); font-size: var(--t-2); line-height: 1.4; }
+/* "Outro…": o botão marca e o campo, ao lado, recebe a resposta escrita; a linha acende como as outras. */
+.pergunta-opcao.pergunta-outro { align-items: stretch; gap: 0; padding: 0; cursor: default; }
+.pergunta-outro:focus-within { border-color: var(--accent); }
+.pergunta-outro-marca { font: inherit; flex: none; display: inline-flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-2) 0 var(--s-3); border: 0; border-radius: var(--r-ctl); background: none; color: inherit; cursor: pointer; }
+.pergunta-outro-marca:disabled { cursor: default; }
+.pergunta-outro-marca .pergunta-num, .pergunta-outro-marca .pergunta-marca { margin-top: 0; }
+.pergunta-campo { flex: 1 1 auto; min-width: 0; min-height: 42px; padding: 0 var(--s-3) 0 0; border: 0; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: var(--t-3); }
+.pergunta-campo::placeholder { color: var(--muted); }
+.pergunta-erro { flex: none; margin: 0; }
+.pergunta-erro[hidden] { display: none; }
+.pergunta-rodape { display: flex; align-items: center; gap: var(--s-2); min-width: 0; flex: none; padding-bottom: var(--s-1); }
+.pergunta-dica { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: var(--t-1); }
+.pergunta-rodape .btn[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .pergunta-opcao { transition: none; } }
 /* O campo cresce com o texto, de duas a oito linhas; depois rola. */
 .composer textarea {
   display: block; width: 100%; min-width: 0; resize: none; font: inherit; font-size: var(--chat-font); line-height: 1.5;

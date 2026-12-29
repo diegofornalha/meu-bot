@@ -185,3 +185,19 @@ admin** (o super admin recebe o catálogo inteiro).
   admin sempre o tem.
 - **Compartilhado:** em `PAGINAS_DO_ADDON`, como o Navegador: a ficha de lá tira o Acervo, e ele volta para quem tem o
   adicional ou o Pro (o super admin, pela cortesia). A regra é a da página (`acessoDaPagina`).
+
+## Sugestões: o que foi feito (29 dez 2026)
+
+- **Adicional `meu-bot-sugestoes`** ("Sugestões", `modulos: false`): o agente pergunta com opções para clicar, num
+  cartão em cima da caixa de escrever (a ferramenta `AskUserQuestion` do Claude Code). Decisões do dono: módulo de
+  repositório à parte, R$ 97/mês, só para quem assina (o Pro e o teste grátis não incluem; o super admin sempre tem), e
+  o X do cartão pula a pergunta em vez de parar a resposta.
+- **Duas travas.** O direito é da conta ou da licença da máquina e é o app que o confere a cada mensagem
+  (`src/main/conversa/perguntas.ts`, no molde do Esforço do Claude); o módulo `sugestoes` (repositório
+  meu-bot-sugestoes, importado em Meus módulos) é o que liga o recurso em cada máquina, pelo campo `perguntas` do
+  `turno.json` (backend 1.18.56, `backend-colima/perguntas.js`). O contrato está em `docs/guia/modulos.md`.
+- **Onde vale:** modos Agente e Planejar do Claude, na conversa do app no computador. Ficam para depois: responder
+  pelo celular (Acesso pela web) e pelo WhatsApp, os outros agentes (Hermes, OpenClaw, Codex, Muse), os cartões de
+  permissão e de aprovação de plano (o mesmo canal permite) e o Claude Code Compartilhado, onde o turno não pede o cartão.
+- **Falta:** publicar o repositório do módulo (`SUGESTOES_PUBLICADO`, `src/renderer/lib/perguntas-core.ts`; até lá o
+  cartão de Módulos não oferece Instalar), a ficha e o "Em breve" no Marketplace (PR do site) e a venda no staging.

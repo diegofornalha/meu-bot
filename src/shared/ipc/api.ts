@@ -10,7 +10,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
 import type { PreviaClaudeCode, SessaoClaudeCode } from "./importar-claude";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
@@ -76,6 +76,8 @@ export interface MainEvents {
   "chat:tool": { conversationId: string; tool: ToolEvent };
   /** Os MCPs com que o Claude respondeu e o estado de cada um (linha de uso). Outra conta que continua a resposta manda a lista dela: vale a última. */
   "chat:mcps": { conversationId: string; mcps: McpDoTurno[] };
+  /** O agente perguntou com opções para clicar (módulo Sugestões): o cartão da vez desta conversa; null = nenhum espera mais. */
+  "chat:pergunta": { conversationId: string; pergunta: PerguntaDoAgente | null };
   /** Conta e limites do Claude na máquina, depois de cada turno. */
   "chat:account": { host: string; status: AccountStatus | null };
   /** Pareamento do WhatsApp do Hermes em andamento. */
@@ -409,6 +411,16 @@ export interface MeuBotClientApi {
   temaUsar(usar: boolean): Promise<TemaEstado>;
   /** Volta ao que era antes da última mudança do tema. */
   temaDesfazer(): Promise<TemaEstado>;
+  /** O adicional Sugestões nesta máquina: liberado (o agente pode perguntar com opções onde o módulo está ligado), ou a oferta. */
+  perguntasEstado(): Promise<PerguntasEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */
+  perguntasConferir(): Promise<PerguntasEstado>;
+  /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
+  perguntasAssinar(): Promise<ModuloAssinarResultado>;
+  /** Responde ao cartão de perguntas do agente: uma resposta por pergunta, na ordem; null = a pessoa fechou sem responder. */
+  perguntaResponder(conversationId: string, id: string, respostas: readonly RespostaDaPergunta[] | null): Promise<PerguntaResultado>;
+  /** O cartão que espera a pessoa nesta conversa (a janela reabriu no meio do turno); null = nenhum. */
+  perguntaPendente(conversationId: string): Promise<PerguntaDoAgente | null>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;
   /** Desmarca a retomada sozinha desta conversa (a resposta parou no limite de uso; src/shared/retomada.ts). */

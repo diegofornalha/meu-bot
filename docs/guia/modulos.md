@@ -21,9 +21,11 @@ onde o código mora (decisão do dono, 29 dez 2026):
   não alcança: a página dele roda num `<webview>` isolado e só fala com o app pelas ações da seção "Contrato do
   `modulos.json`".
 
-Os dois tipos se somam num caso: o **Tema pelo chat** é código do app (o tema personalizado, em Configurações ›
+Os dois tipos se somam em dois casos. O **Tema pelo chat** é código do app (o tema personalizado, em Configurações ›
 Aparência) mais um módulo de repositório (`meu-bot-tema`), que só grava na máquina as regras de como o agente propõe um
-tema. O cartão dele fica no bloco "Adicionais" e instala o módulo.
+tema. As **Sugestões** são código do app (o cartão de pergunta, em cima da caixa de escrever) e do backend (a CLI do
+Claude em duas vias) mais um módulo de repositório (`meu-bot-sugestoes`), que só liga o recurso naquela máquina. O
+cartão de cada um fica no bloco "Adicionais" e instala o módulo.
 
 Um módulo de repositório chega à máquina por um de dois caminhos:
 
@@ -97,6 +99,7 @@ entrar numa lista do código sem ganhar a linha dele aqui.
 | `meu-bot-agenda` | Agenda: o agente trabalha na hora marcada | O Pro (`MODULOS_DO_PRO`) | "Meus módulos", importado pelo link |
 | `meu-bot-conexoes` | Conexões: um catálogo de serviços por MCP, com login pelo navegador | O Pro (`MODULOS_DO_PRO`) | "Meus módulos", importado pelo link |
 | `meu-bot-tema` | Tema pelo chat (módulo `tema`): o agente propõe as cores, o contraste e a fonte do app | O adicional, pela licença da conta ou da máquina; nem o Pro nem o teste grátis o incluem. O `produto` do repositório é o próprio add-on, e é por ele que as regras do módulo chegam ao agente | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_TEMA`, `src/shared/tema.ts`); instalado, também em "Meus módulos" |
+| `meu-bot-sugestoes` | Sugestões (módulo `sugestoes`): quando falta uma decisão da pessoa, o agente pergunta com opções para clicar | O adicional, pela licença da conta ou da máquina; nem o Pro nem o teste grátis o incluem. Quem confere o direito é o app, a cada mensagem (`X-Meu-Bot-Perguntas`): o módulo só liga o recurso na máquina | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_SUGESTOES`, `src/shared/perguntas.ts`) depois de publicado (`SUGESTOES_PUBLICADO`); instalado, também em "Meus módulos" |
 | `meu-bot-finance` | Finanças | O add-on, na licença da máquina | O cartão do produto |
 | `meu-bot-grok` | Grok (xAI): um motor de IA a mais | O add-on, na licença da máquina | O cartão do produto |
 | `meu-bot-diego` | Módulos do Diego | O cartão aparece com o add-on na licença; ligar não pede licença (`semLicenca`, `MODULOS_SEM_LICENCA`): a trava é o acesso git ao repositório privado | O cartão do produto ([meu-bot-diego.md](meu-bot-diego.md)) |
@@ -189,7 +192,9 @@ bloqueadas, e o `provedores.json`, com um motor de IA) só entra quando a licen�
 avisa (a página do módulo pode perguntar em `GET /v1/meu-bot/modulo-acesso`). Por isso o módulo simples que dá
 ferramenta ao agente pede uma PR pequena aqui, que põe o produto na lista certa e sobe a versão do backend (ou, se ele
 é vendido, o add-on com o mesmo nome do `produto`, como no Tema pelo chat). O módulo
-que é só um serviço com página, e fala com a conversa pelas ações da página, não depende de nada disso.
+que é só um serviço com página, e fala com a conversa pelas ações da página, não depende de nada disso. A exceção é o
+campo `perguntas` das Sugestões: ele não olha a licença da máquina, porque o direito é conferido pelo app a cada
+mensagem (o motivo está em "Como o app pega os módulos", abaixo).
 
 Vender o módulo (um add-on em `ADDONS`, o texto em `FICHAS` e o preço em `ABACATEPAY_ADDONS`) e dar a ele um cartão em
 "Módulos gratuitos" (`MODULOS_GRATIS`) também são PRs aqui, e só quando o dono pedir.
@@ -225,6 +230,16 @@ do core. O primeiro produto foi o do Diego: o que é só dele está em [meu-bot-
   sem o Pro em vigor, período de teste incluído, nada dele chega ao agente. A página dele pergunta isso em
   `GET /v1/meu-bot/modulo-acesso?produto=…`, com a chave do `modulos/backend.json`:
   `{ liberado, teste, ate, nivelWhatsapp }`.
+  E `perguntas` (backend 1.18.56), `true` só no `turno.json` do produto `meu-bot-sugestoes` (repositório
+  meu-bot-sugestoes, módulo sem página): nos `perfis` citados (`agente`, `planejar`) o turno abre a CLI do Claude em
+  duas vias, e aí o agente ganha a ferramenta `AskUserQuestion`, que o app mostra como um cartão com opções para clicar
+  (`backend-colima/perguntas.js`; no app, `src/shared/perguntas.ts`). São duas travas, e o módulo é só uma: o direito
+  (add-on `meu-bot-sugestoes`, que o Pro não inclui) é conferido pelo app a cada mensagem e viaja no cabeçalho
+  `X-Meu-Bot-Perguntas: 1`, porque em Este Mac a licença da conta não chega ao backend local. Por isso este campo, ao
+  contrário de `mcp` e `regras`, não olha a licença da máquina. Noutro produto o campo não faz nada. Sem o cabeçalho,
+  sem o módulo ligado, com a CLI abaixo da 2.1.358, pelo celular, no WhatsApp ou numa tarefa agendada, o turno segue em
+  uma via e o agente pergunta em texto. Uma pergunta sem resposta segura a CLI daquela conversa até a pessoa responder,
+  fechar o cartão ou parar a resposta; o teto é o do turno (2 h).
 - **Módulo Conexões (backend 1.18.48):** o `conexoes` (repositório meu-bot-conexoes, porta 8893) guarda um catálogo de
   serviços recomendados por MCP (Notion, Linear, Sentry…), faz o login de cada um pelo navegador e importa o que a
   pessoa já tem no Claude Code, no Claude Desktop, no Cursor, no Codex e no OpenCode. Também vem com o Pro
@@ -444,8 +459,8 @@ A lista tem estes blocos, nesta ordem (`src/renderer/modulos/modulos-page.ts`):
 1. a faixa **Para quem cria**, que abre o guia "Como criar um módulo";
 2. **Módulos gratuitos**, só no meu-bot: um cartão por agente de IA (`MODULOS_GRATIS`) e o jogo da cobrinha;
 3. **Já incluído**: o cartão do CRM, numa máquina por SSH, e a cobrinha nos apps sem o bloco dos gratuitos;
-4. **Adicionais**: os módulos do app que se assinam à parte, o Inspector logo depois do Controle externo (MCP) e o
-   Tema pelo chat, cujo cartão instala o módulo de repositório dele;
+4. **Adicionais**: os módulos do app que se assinam à parte, o Inspector logo depois do Controle externo (MCP) e, por
+   fim, o Tema pelo chat e as Sugestões, cujos cartões instalam o módulo de repositório de cada um;
 5. **Páginas na lateral**: as páginas de adicional que a pessoa tem. A caixa só tira ou põe a linha na lateral: não
    liga nem desliga nada, e por isso página de adicional não é módulo;
 6. um cartão por **produto de módulos** da máquina, com o repositório de onde vieram e um cartão por módulo;

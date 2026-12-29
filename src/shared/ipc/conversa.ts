@@ -66,6 +66,23 @@ export type ToolEvent =
   | { kind: "use"; name: string; summary: string }
   | { kind: "result"; name: string | null; ok: boolean; text: string };
 
+/** Uma pergunta do agente com opções para clicar (módulo Sugestões; `x_meu_bot.pergunta` do backend, shared/perguntas.ts). */
+export interface PerguntaItem {
+  /** O texto inteiro da pergunta: a resposta volta ao agente presa a ele. */
+  pergunta: string;
+  /** Rótulo curto, de uma ou duas palavras ("Cor"); pode vir vazio. */
+  cabecalho: string;
+  opcoes: { rotulo: string; descricao: string }[];
+  /** Múltipla escolha: a resposta é uma lista. */
+  multipla: boolean;
+}
+/** O cartão que espera a pessoa: de 1 a 6 perguntas feitas de uma vez, respondidas juntas. */
+export interface PerguntaDoAgente { id: string; perguntas: PerguntaItem[] }
+/** A resposta de uma pergunta: o rótulo da opção ou o texto que a pessoa escreveu; na múltipla escolha, a lista. */
+export type RespostaDaPergunta = string | string[];
+/** O que a máquina disse da resposta; `erro` é uma frase para a pessoa. */
+export type PerguntaResultado = { ok: true } | { ok: false; erro: string };
+
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -123,6 +140,13 @@ export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
  * também com ele liberado: fora de venda não há trava nenhuma.
  */
 export type EsforcoEstado = AnexosEstado;
+
+/**
+ * As Sugestões como adicional (add-on meu-bot-sugestoes), no mesmo formato, pela conta ou pela licença da máquina da
+ * janela: liberado, o agente pode perguntar com opções para clicar nas máquinas em que o módulo dele está ligado. O Pro
+ * e o teste grátis não o incluem e não há ligar e desligar aqui (`ligado` acompanha `liberado`; quem liga é o módulo).
+ */
+export type PerguntasEstado = AnexosEstado & { pelaMaquina: boolean };
 
 /**
  * O Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), no mesmo formato: liberado, o cliente MCP

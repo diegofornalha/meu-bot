@@ -144,6 +144,8 @@ export const codigoLegivel = (c: string): string => `${c.slice(0, 3)} ${c.slice(
 
 /** Um sinal da conversa, como o celular recebe. */
 export type AoVivo = { conversa: string } & ({ s: "inicio" } | { s: "texto"; texto: string } | { s: "aviso"; texto: string } | { s: "erro"; texto: string } | { s: "fim"; motivo: string | null });
+/** O turno espera uma resposta que só o app do computador consegue dar: o celular diz isso em vez de parecer travado. */
+export const AVISO_DA_PERGUNTA = "O agente fez uma pergunta com opções e espera a resposta. Responda no meu-bot do computador para ele continuar.";
 /** Dos sinais que as janelas recebem, só os da resposta saem; estado da máquina, conta e arquivos ficam. */
 export function sinalAoVivo(canal: string, dados: unknown): AoVivo | null {
   const d = dados as Record<string, unknown> | null, conversa = d?.["conversationId"];
@@ -154,6 +156,8 @@ export function sinalAoVivo(canal: string, dados: unknown): AoVivo | null {
     case "chat:delta": return { conversa, s: "texto", texto: t(d["text"]) };
     case "chat:notice": return { conversa, s: "aviso", texto: t(d["text"]) };
     case "chat:error": return { conversa, s: "erro", texto: t(d["message"]) };
+    // Pergunta com opções (módulo Sugestões): o celular ainda não mostra o cartão; o aviso diz onde responder.
+    case "chat:pergunta": return d["pergunta"] === null || d["pergunta"] === undefined ? null : { conversa, s: "aviso", texto: AVISO_DA_PERGUNTA };
     case "chat:done": return { conversa, s: "fim", motivo: typeof d["stopReason"] === "string" ? d["stopReason"] : null };
     default: return null;
   }

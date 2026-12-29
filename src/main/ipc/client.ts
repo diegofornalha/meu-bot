@@ -26,6 +26,8 @@ import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb,
 import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
 import { assinarEsforco, conferirEsforco, estadoDoEsforco } from "../conversa/esforco-adicional";
 import { anotarModulosDoTema, assinarTema, conferirTema, definirTema, desfazerTema, estadoDoTema, moduloMudou, usarTema } from "../tema/tema-adicional";
+import { assinarPerguntas, conferirPerguntas, estadoDasPerguntas, perguntasPendentes, responderPergunta } from "../conversa/perguntas";
+import { lerRespostas } from "../../shared/perguntas";
 import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector, pararInspector } from "../inspector/inspector";
@@ -665,6 +667,10 @@ export function registerClientIpc(): void {
   handleClient("tema:definir", (event, p: unknown) => definirTema(ctxOf(event).host, p));
   handleClient("tema:usar", (event, p: unknown) => usarTema(ctxOf(event).host, (p as { usar?: unknown } | null)?.usar === true));
   handleClient("tema:desfazer", (event) => desfazerTema(ctxOf(event).host));
+  // As Sugestões como adicional (conversa/perguntas.ts): o estado para o cartão de Módulos, conferir depois da compra e assinar.
+  handleClient("perguntas:estado", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return estadoDasPerguntas(h.host); });
+  handleClient("perguntas:conferir", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return conferirPerguntas(h.host); });
+  handleClient("perguntas:assinar", async () => assinarPerguntas());
   handleClient("contas-claude:criar", async (event, payload: unknown) => {
     const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");
     const rotulo = String((payload as { rotulo?: unknown } | null)?.rotulo ?? "").slice(0, 60);
@@ -922,6 +928,18 @@ export function registerClientIpc(): void {
   handleClient("lateral:continuar", (event, payload: unknown) => {
     const owned = ownedConversation(event, payload), falas = lerFalas((payload as { falas?: unknown })?.falas);
     return owned === null || falas === null ? null : (continuarLateral(owned.conv.id, falas) ?? null);
+  });
+  // Perguntas com opções (conversa/perguntas.ts): o cartão que espera nesta conversa e a resposta da pessoa a ele.
+  handleClient("chat:pergunta-pendente", (event, payload: unknown) => { const owned = ownedConversation(event, payload); return owned === null ? null : perguntasPendentes.daVez(owned.conv.id); });
+  handleClient("chat:pergunta-responder", async (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload), p = payload as { id?: unknown; respostas?: unknown } | null;
+    if (owned === null || p === null || typeof p.id !== "string") throw new Error("Esta pergunta não é desta conversa.");
+    const cartao = perguntasPendentes.daVez(owned.conv.id);
+    if (cartao === null || cartao.id !== p.id) return { ok: false as const, erro: "essa pergunta já não espera resposta" };
+    // null = a pessoa fechou o cartão sem responder: o agente é avisado e segue.
+    if (p.respostas === null) return responderPergunta(owned.conv, p.id, null);
+    const respostas = lerRespostas(p.respostas, cartao);
+    return respostas === null ? { ok: false as const, erro: "escolha uma opção em cada pergunta" } : responderPergunta(owned.conv, p.id, respostas);
   });
   // Arquivos que uma resposta mudou (conversa/arquivos.ts): só de um turno desta conversa.
   const doTurno = (event: Parameters<typeof ownedConversation>[0], payload: unknown): { conv: Conversation; turno: string } => {

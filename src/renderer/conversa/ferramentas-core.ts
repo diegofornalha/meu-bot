@@ -7,10 +7,10 @@
  */
 
 /** Ícones de lib/icones.ts usados nas linhas (o renderer confere com `ehIcone`). */
-export type IconeDaFerramenta = "terminal" | "book-open" | "pencil" | "search" | "link" | "globe" | "mail" | "plug" | "blocks" | "sparkles" | "wrench";
+export type IconeDaFerramenta = "terminal" | "book-open" | "pencil" | "search" | "link" | "globe" | "mail" | "plug" | "blocks" | "sparkles" | "wrench" | "message-circle-question";
 
 /** Para o resumo do cabeçalho: o que contar junto. "interna" (buscar ferramentas) não entra no resumo. */
-export type CategoriaDaFerramenta = "leu" | "editou" | "buscou" | "comando" | "lote" | "ssh" | "web" | "pesquisa" | "navegador" | "gmail" | "crm" | "tarefa" | "interna" | "outra";
+export type CategoriaDaFerramenta = "leu" | "editou" | "buscou" | "comando" | "lote" | "ssh" | "web" | "pesquisa" | "navegador" | "gmail" | "crm" | "tarefa" | "pergunta" | "interna" | "outra";
 
 export interface RotuloDaFerramenta {
   icone: IconeDaFerramenta;
@@ -91,6 +91,8 @@ export function rotuloDaFerramenta(name: string, summaryCru: string): RotuloDaFe
     case "WebSearch": return { icone: "search", verbo: "Pesquisou na web", alvo: summary, categoria: "pesquisa", detalhe: det() };
     case "Task": case "Agent": return { icone: "sparkles", verbo: "Delegou uma tarefa", alvo: summary, categoria: "tarefa", detalhe: det() };
     case "TodoWrite": return { icone: "wrench", verbo: "Atualizou a lista de tarefas", alvo: summary, categoria: "interna", detalhe: det() };
+    // Pergunta com opções para clicar (módulo Sugestões): o resumo é o que foi perguntado; o resultado, o que a pessoa respondeu.
+    case "AskUserQuestion": return { icone: "message-circle-question", verbo: "Perguntou", alvo: summary, categoria: "pergunta", detalhe: det() };
     case "ToolSearch": {
       const q = texto(entrada(summary), "query") || summary;
       const nomes = q.replace(/^select:/, "").split(",").map((x) => x.trim().replace(/^mcp__.+?__/, "")).filter((x) => x !== "").join(", ");
@@ -122,6 +124,7 @@ const FRASE: Record<Exclude<CategoriaDaFerramenta, "interna">, (q: number) => st
   gmail: () => "usou o Gmail",
   crm: () => "usou o CRM",
   tarefa: (q) => n(q, "delegou 1 tarefa", "delegou N tarefas"),
+  pergunta: (q) => n(q, "fez 1 pergunta", "fez N perguntas"),
   outra: (q) => n(q, "usou 1 outra", "usou N outras"),
 };
 /** "leu 1 arquivo · conectou por SSH · rodou 5 lotes de comandos": por categoria, na ordem em que apareceram, até 3. */

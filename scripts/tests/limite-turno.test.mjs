@@ -44,6 +44,26 @@ test("o teto total vale mesmo com a CLI produzindo", async () => {
   v.parar();
 });
 
+test("esperando a pessoa responder: o silêncio para (um sinal da CLI não o religa) e volta do zero; o teto total segue", async () => {
+  const estouros = [];
+  const v = lt.vigiarTurno({ ociosoMs: 60, totalMs: 5000 }, (q) => estouros.push(q));
+  v.pausar(); await espera(100); v.sinal(); await espera(100);
+  assert.deepEqual(estouros, [], "pausado: nem o tempo nem um sinal estouram o silêncio");
+  v.retomar(); await espera(25);
+  assert.deepEqual(estouros, [], "retomado: o silêncio conta do zero");
+  await espera(110);
+  assert.deepEqual(estouros, ["ocioso"]);
+  v.pausar(); v.retomar(); v.parar();
+  const doTotal = [];
+  const w = lt.vigiarTurno({ ociosoMs: 1000, totalMs: 80 }, (q) => doTotal.push(q));
+  w.pausar(); await espera(160);
+  assert.deepEqual(doTotal, ["total"], "a pergunta parada não segura o turno para sempre");
+  w.retomar(); await espera(30); assert.deepEqual(doTotal, ["total"], "depois do estouro, retomar não arma mais nada");
+  const limites = lt.limitesDoTurno({});
+  assert.match(lt.mensagemDoLimite("total", limites, true), /a pergunta ficou sem resposta e a mensagem passou de 2 h/);
+  assert.doesNotMatch(lt.mensagemDoLimite("total", limites, true), /"continua"/, "não há trabalho pela metade a continuar: falta a resposta dela");
+});
+
 test("a mensagem do limite é para a pessoa: diz o tempo em minutos ou horas e como seguir", () => {
   const limites = lt.limitesDoTurno({});
   assert.match(lt.mensagemDoLimite("ocioso", limites), /15 min sem dar sinal/);
