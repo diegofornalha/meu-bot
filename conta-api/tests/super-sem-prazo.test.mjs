@@ -52,7 +52,7 @@ test("super admin com a licença gravada expirada: Pro ativo sem prazo no consol
     const catalogo = Object.keys(JSON.parse(env.ABACATEPAY_ADDONS));
     assert.equal(catalogo.length > 0, true, "o ambiente de teste tem add-ons no catálogo");
     // O que o super admin tem: o catálogo à venda e os add-ons só de cortesia (ADDONS_SO_CORTESIA), como o Compartilhado.
-    const todos = [...new Set([...catalogo, "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude", "meu-bot-acesso-web", "meu-bot-esforco"])];
+    const todos = [...new Set([...catalogo, "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude", "meu-bot-acesso-web", "meu-bot-esforco", "meu-bot-tema"])];
     let r = await chamar("GET", "/conta", undefined, ts);
     const l = r.corpo.licenca;
     assert.equal(r.status, 200);

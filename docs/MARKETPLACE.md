@@ -113,6 +113,16 @@ app. O checklist muda nisto:
   "Em breve" no Marketplace e o cartão de Módulos diz "Por enquanto, liberado para todos". Na compra de teste: com uma
   conta sem o adicional, o medidor some da conversa e o cartão mostra "Assinar · R$ 97/mês"; paga, o medidor volta sem
   reiniciar o app, com o nível que a pessoa tinha escolhido.
+- **Tema pelo chat** (`meu-bot-tema`, R$ 97, 29 dez 2026): as cores, o contraste e a fonte do app, em Configurações ›
+  Aparência. Vale pela licença da conta ou da máquina da janela, **o Pro não o inclui** e o teste grátis também não; o
+  super admin sempre tem. Diferente dos de cima, **traz um módulo**, que mora no repositório dele
+  (`meu-bot-modulos/meu-bot-tema`) e se instala pelo cartão: a seção de Configurações só aparece com ele ligado na
+  máquina da janela. Ele não entra em `ADDONS_DA_CONTA`, porque a licença da máquina também precisa levá-lo: é por ela
+  que o backend junta as regras do módulo às conversas. Publique o repositório antes do produto, senão "Instalar" não acha
+  nada. Falta criar o produto na AbacatePay: até lá, "Em breve" no Marketplace, e o cartão de Módulos só aparece para
+  quem já tem o adicional. Na compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Instalar"; instalado,
+  Configurações › Aparência ganha o "Tema personalizado" sem reiniciar o app; com uma conta Pro sem o adicional, continua
+  em "Assinar"; cancelada, o app volta ao tema dele e guarda o da pessoa.
 
 ## A compra de teste
 

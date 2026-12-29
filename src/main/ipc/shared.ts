@@ -2,7 +2,7 @@
  * Handlers IPC comuns ao meu-bot e ao meu-bot-admin: leituras da máquina (WhatsApp, logins) e o que é só
  * deste Mac (configurações, memória, abrir o seletor). Nada aqui escreve na máquina da pessoa.
  */
-import { app, BrowserWindow, dialog, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, dialog, shell } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
@@ -36,6 +36,8 @@ import { getMemory, NOTAS_MAX, PERFIL_MAX, setMemory } from "../conversa/memory"
 import { knownModels, mostrarSeletorOuEsteMac } from "../maquina/picker";
 import { alturaDaBarra } from "../app/moldura";
 import { broadcast, sendToHost } from "../app/windows";
+import { aplicarTema } from "../tema/tema";
+import { temaDoAppEscolhido } from "../tema/tema-adicional";
 import { adotarContaDoMac, contaConectar, contaDesconectar, contaStatus, garantirFotoPerfil, onContaDesconectada, onContaLoginTerminou } from "../google/conta-google";
 import { garantirClientesGoogle } from "../google/cliente-release";
 import { dispararDadosAoDrive, enviarDadosAoDrive, estadoDadosDrive, listarCopias, pastaBackupDados, restaurarDoDrive } from "../google/dados-drive";
@@ -56,6 +58,7 @@ import { abrirRecado, dispensarRecado, recadosAgora } from "../conta/recados";
 import { changeWindowZoom, currentZoom } from "../app/zoom";
 import { parseZoomAction } from "../app/zoom-core";
 import { caps, compilacao } from "../app/variant";
+import { pararInspector } from "../inspector/inspector";
 import { whatsappArchiveToCrm, whatsappGroupArchiveToCrm } from "../crm/whatsapp-crm";
 import { ADDON_REQUIRED_MSG, assertAddonDoApp, assertTerminalDoSuper, assertCrmProprio, assertGoogle } from "../licenca/acesso";
 import { waGroupAgente, waGroupDeleted, waGroupMenuTemplate, waMenuState, waMenuTemplate, type WaMenuCaps, type WaMenuEntry } from "../whatsapp/wa-menu";
@@ -591,6 +594,7 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
       ...(typeof u.notificacaoSom === "boolean" ? { notificacaoSom: u.notificacaoSom } : {}),
       ...(typeof u.recursosAvancados === "boolean" ? { recursosAvancados: u.recursosAvancados } : {}),
       ...(typeof u.cobrinha === "boolean" ? { cobrinha: u.cobrinha } : {}),
+      ...(typeof u.inspector === "boolean" ? { inspector: u.inspector } : {}),
       ...(typeof u.anexos === "boolean" ? { anexos: u.anexos } : {}),
       ...(typeof u.fila === "boolean" ? { fila: u.fila } : {}),
       ...(typeof u.aceleracaoHardware === "boolean" ? { aceleracaoHardware: u.aceleracaoHardware } : {}),
@@ -611,9 +615,12 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
       throw new Error("Há uma resposta em andamento. Espere terminar antes de trocar a porta.");
     }
     const view = updateSettings(clean, host);
+    // Módulo Inspector desligado: a interface dele (o processo do npx) não fica de pé sem a página.
+    if (clean.inspector === false) pararInspector();
     // A entrada rápida é do chat: o meu-bot-admin não registra o atalho global.
     if (caps().chat) { const qe = getQuickEntry(); applyQuickEntryShortcut(qe.enabled, qe.shortcut); }
-    nativeTheme.themeSource = view.theme;
+    // Escolher claro, escuro ou o do computador tira de uso o tema da pessoa (módulo Tema pelo chat), que fica guardado.
+    void (clean.theme !== undefined ? temaDoAppEscolhido() : aplicarTema());
     if (defaultPortChanges) closeTunnel(); else if (hostPortChanges) closeTunnel(host);
     // Outras janelas (fonte, tema, notificações…): cada uma recebe a visão com o modelo da sua máquina.
     broadcast("settings:changed", settingsView());
@@ -627,7 +634,7 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
   const mcpAvisar = (): ControleRemotoView => { const v = estadoControleRemoto(); broadcast("controle-remoto:changed", v); return v; };
   handleShared("controle-remoto:status", exigeCap("controleRemoto", () => estadoControleRemoto()));
   // Ligar é do adicional Controle externo (MCP): Pro, o adicional ou super admin (a seção já mostra a oferta; aqui é a
-  // defesa). Desligar vale sempre. O Inspector e os derivados não passam por aqui (chave interna).
+  // defesa). Desligar vale sempre. O Inspector e os derivados não passam por aqui (cada um tem a sua chave interna).
   handleShared("controle-remoto:ligar", exigeCap("controleRemoto", async (_event, payload: unknown) => {
     const ligado = (payload as { ligado?: unknown } | null)?.ligado === true;
     if (ligado) {

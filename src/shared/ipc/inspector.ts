@@ -1,4 +1,4 @@
-/** Contrato IPC · Inspector (o MCP Inspector oficial embutido no meu-bot-inspector-staging). Só tipos; reexportado por src/shared/ipc.ts. */
+/** Contrato IPC · Inspector (o MCP Inspector oficial embutido no app como módulo). Só tipos; reexportado por src/shared/ipc.ts. */
 
 /**
  * Resposta de `inspector:abrir`: a interface subiu (url já no deep link que conecta ao MCP deste app, a partição que

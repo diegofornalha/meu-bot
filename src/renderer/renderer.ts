@@ -49,6 +49,7 @@ import { pintarMenuDeModos } from "./conversa/menu-modos.js";
 import { CHAVE_FORA_DA_LATERAL, lerForaDaLateral, mudarForaDaLateral, PAGINAS_TIRAVEIS } from "./lib/paginas-na-lateral-core.js";
 import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
+import { inspectorLigado, ofereceInspector } from "../shared/inspector-modulo.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
 import { paginaModulos } from "./modulos/modulos-crm.js";
 import { mountContaGoogle } from "./conta-google/conta-google-page.js";
@@ -92,6 +93,7 @@ import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMais
 import { aoMudarEsforco, assinarEsforco, conferirEsforco, estadoDoEsforco, ligarEsforcoAdicional, mudarEsforco } from "./conversa/esforco-adicional.js";
 import { aoMudarAcessoWeb, assinarAcessoWeb, conferirAcessoWeb, detalhesDoAcessoWeb, estadoDoAcessoWeb, ligarAcessoWeb, mudarAcessoWeb } from "./conversa/acesso-web.js";
 import { temAcessoWeb } from "../shared/acesso-web.js";
+import { temTema } from "../shared/tema.js";
 import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
@@ -99,6 +101,7 @@ import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claud
 import { ligarPlano, paintPlano } from "./conversa/planejar.js";
 import { ligarArquivos, porFaixa } from "./conversa/arquivos.js";
 import { abrirLateral, alternarLateral, ligarLateral, paintLateral } from "./conversa/lateral.js";
+import { desenharTemas } from "./conversa/tema-bloco.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
 import { conferirFontes, montarGuideCtx } from "./tutoriais/fontes.js";
 import { abrirLinkDoChat, ligarNavegadorGuia, refreshNavInst } from "./navegador/navegador-guia.js";
@@ -135,6 +138,7 @@ import { textoDaOrigem } from "./lib/importar-claude-core.js";
 import { dica, usarTeclaCmd } from "./lib/teclas.js";
 import { ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
 import { abrirConfiguracoesEm, ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
+import { aoMudarTema, assinarTema, conferirTema, estadoDoTema, ligarTema, mudarTema, pintarEscolhaDoTema } from "./configuracoes/tema-personalizado.js";
 import { aoMudarControleExterno, assinarControleExterno, conferirControleExterno, estadoDoControleExterno, ligarControleExterno, mudarControleExterno } from "./configuracoes/controle-externo.js";
 import { aoMudarConta, contaAtual, ligarConta, papelDaConta } from "./conta/conta.js";
 import { ligarAvisoPlano } from "./lib/aviso-pagamento.js";
@@ -569,6 +573,7 @@ function renderAssistant(target: HTMLElement, text: string): void {
   target.classList.remove("typing");
   const pronto = renderMarkdown(text); desenharBlocos(pronto);
   body.replaceChildren(pronto);
+  desenharTemas(body);
 }
 
 /** Bolha do assistente recém-aberta, antes de qualquer texto: nasce "digitando". */
@@ -2048,12 +2053,17 @@ function applySettings(view: SettingsView): void {
   const anexosMudou = settings !== null && settings.anexos !== view.anexos;
   // A fila de mensagens também (a caixa e o cartão releem).
   const filaMudou = settings !== null && settings.fila !== view.fila;
+  // O módulo Inspector (nesta janela ou em outra): a linha em Páginas e o cartão acompanham.
+  const inspectorMudou = settings !== null && settings.inspector !== view.inspector;
   settings = view;
+  if (inspectorMudou) { sincronizarInspector(); modulosPage?.repintarLista(); }
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
   if (anexosMudou) void relerAnexos();
   if (filaMudou) void relerFila();
   setHostNicknames(view.hostNames);
   paintTopbarHost();
+  // Antes dos terminais, que leem o claro ou escuro da janela.
+  pintarEscolhaDoTema();
   rethemeTerminals();
   if (windowHost !== "" && caps.chat) document.title = `${caps.titulo} · ${hostLabel(windowHost)}`;
   if (tutorialsReady) paintTutCount(); // o tour concluído sai da contagem de ativos
@@ -2069,8 +2079,6 @@ function applySettings(view: SettingsView): void {
   // Sem aviso não há som para escolher.
   notificacaoSomInput.disabled = !view.notifications;
   applyZoomState({ level: view.zoomLevel, factor: Math.pow(1.2, view.zoomLevel), percent: Math.round(Math.pow(1.2, view.zoomLevel) * 100) }, false);
-  document.documentElement.dataset["theme"] = view.theme;
-  for (const b of document.querySelectorAll<HTMLButtonElement>("#tema-escolha button")) { const on = b.dataset["tema"] === view.theme; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
   pintarFixada();
   syncComposer();
 }
@@ -2469,8 +2477,31 @@ let gmailPage: ReturnType<typeof mountGmail> | null = null;
 let contaGooglePage: ReturnType<typeof mountContaGoogle> | null = null;
 /** Página Computador, para o controle remoto (`pagina_abrir`) alcançar como as outras. */
 let computadorPage: ReturnType<typeof mountComputador> | null = null;
-/** Só existe no produto com a capacidade `inspector` (meu-bot-inspector-staging). */
+/** A página Inspector: existe com o módulo ligado (página Módulos) ou na ficha que a põe na frente (shared/inspector-modulo.ts). */
 let inspectorPage: ReturnType<typeof mountInspector> | null = null;
+let inspectorComClique = false;
+/** A janela abriu com o Inspector fixado (📌) antes de a página existir: abre quando ela for montada. */
+let inspectorFixadoEsperando = false;
+/** A escolha (configurações) e a conta (o adicional Controle externo, de quem o Inspector depende), como chegaram até aqui. */
+const escolhaDoInspector = (): { ligado: boolean | null; liberado: boolean | null } => ({ ligado: settings === null ? null : settings.inspector, liberado: estadoDoControleExterno()?.liberado ?? null });
+/** O módulo Inspector foi ligado ou desligado (nesta janela ou em outra): a linha em Páginas acompanha; desligado, a aba dele fecha. */
+function sincronizarInspector(): void {
+  const ligado = inspectorLigado(caps, escolhaDoInspector());
+  const linha = $<HTMLButtonElement>("inspector-line");
+  if (ligado && inspectorPage === null) {
+    inspectorPage = mountInspector({ panelsEl, definePage, openPage, api: window.meuBot });
+    // A aba fixada era o Inspector e a conta só chegou depois de a janela abrir: ele vai para a frente agora.
+    if (inspectorFixadoEsperando) { inspectorFixadoEsperando = false; inspectorPage.open(); }
+  }
+  if (!inspectorComClique) { inspectorComClique = true; linha.addEventListener("click", () => inspectorPage?.open()); }
+  linha.hidden = !ligado;
+  if (!ligado && inspectorPage !== null) { const pg = pages.get("inspector"); if (pg !== undefined && pg.tabEl !== null) closePage(pg); inspectorPage.parar(); }
+}
+/** Lida por função: quem monta a página é sincronizarInspector, e o TypeScript não vê a atribuição de dentro de outra função. */
+const paginaDoInspector = (): ReturnType<typeof mountInspector> | null => inspectorPage;
+async function mudarInspector(ligar: boolean): Promise<void> {
+  applySettings(await window.meuBot.setSettings({ inspector: ligar }));
+}
 /** Página própria de um app derivado (`caps.extensao`); null nos apps da tabela e quando o código dela não carregou. */
 let extensaoPage: PaginaDeExtensao | null = null;
 let modulosPage: ReturnType<typeof mountModulosPage> | null = null;
@@ -2707,6 +2738,8 @@ void (async () => {
   $<HTMLElement>("mcp-group").hidden = !caps.controleRemoto;
   // O adicional Controle externo (MCP): a seção e o cartão em Módulos acompanham o estado dele pela conta.
   if (caps.controleRemoto) ligarControleExterno();
+  // O tema personalizado (módulo Tema pelo chat): a opção e o cartão em Aparência e o cartão em Módulos acompanham o estado.
+  if (temTema(caps)) ligarTema();
   // Fora do macOS: a barra não guarda a folga dos semáforos, e os atalhos escritos na tela dizem Ctrl em vez de ⌘.
   document.body.classList.toggle("sem-semaforo", !caps.semaforoNaBarra);
   document.body.classList.toggle("botoes-na-barra", caps.botoesNaBarra);
@@ -2822,6 +2855,8 @@ void (async () => {
         mudar: mudarPaginaNaLateral,
       },
       aoMudarTelaVazia: () => { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); },
+      // O Inspector é um módulo do app (bloco Adicionais, ao lado do Controle externo, de que ele depende): ligar põe a linha dele em Páginas.
+      inspector: !ofereceInspector(caps) ? null : { escolha: escolhaDoInspector, mudar: mudarInspector, abrir: () => inspectorPage?.open() },
       // O jogo da tela sem abas é um módulo de "Módulos gratuitos" (ou do "Já incluído", num derivado); "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
         ligada: () => settings?.cobrinha === true,
@@ -2843,6 +2878,9 @@ void (async () => {
       acessoWeb: !temAcessoWeb(caps) ? null : { estado: estadoDoAcessoWeb, assinar: assinarAcessoWeb, conferir: conferirAcessoWeb, mudar: mudarAcessoWeb, detalhes: detalhesDoAcessoWeb },
       // Adicional "Esforço do Claude" (bloco Adicionais): sem ele, onde está à venda, o medidor não aparece na conversa.
       esforco: !caps.chat ? null : { estado: estadoDoEsforco, assinar: assinarEsforco, conferir: conferirEsforco, mudar: mudarEsforco },
+      // Adicional "Tema pelo chat" (bloco Adicionais), que é também um módulo com repositório próprio: o cartão o instala e
+      // liga nesta máquina, e "Personalizar" abre os campos dele em Configurações › Aparência.
+      tema: !temTema(caps) ? null : { estado: estadoDoTema, assinar: assinarTema, conferir: conferirTema, mudar: mudarTema, configurar: () => abrirConfiguracoesEm("aparencia") },
       maisContas: !caps.chat || caps.maquinaFixa !== null ? null : {
         estado: estadoDasMaisContas, assinar: assinarMaisContas, conferir: conferirMaisContas, mudar: mudarMaisContas,
         configurar: () => { const t = TUTORIAIS.find((x) => x.id === "contas-claude"); if (t !== undefined) openGuide(t); },
@@ -2871,6 +2909,7 @@ void (async () => {
     aoMudarMaisContas(() => modulosPage?.repintarLista());
     aoMudarEsforco(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
+    aoMudarTema(() => { modulosPage?.repintarLista(); rethemeTerminals(); });
     aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.
@@ -2893,13 +2932,10 @@ void (async () => {
     });
     paintModulosLine();
   }
-  // Inspector: por capacidade (só o meu-bot-inspector-staging); nos outros produtos o botão fica escondido e a página nem é montada.
-  if (caps.inspector && caps.controleRemoto) {
-    inspectorPage = mountInspector({ panelsEl, definePage, openPage, api: window.meuBot });
-    const linha = $<HTMLButtonElement>("inspector-line");
-    linha.hidden = false;
-    linha.addEventListener("click", () => inspectorPage?.open());
-  }
+  // Inspector: módulo do app. Com ele desligado (o padrão) a linha fica escondida e a página nem é montada.
+  // A conta ganhar ou perder o Controle externo (de que ele depende) muda a resposta: a linha acompanha.
+  sincronizarInspector();
+  aoMudarControleExterno(sincronizarInspector);
   void window.meuBot.getAccountStatus().then((s) => { account = s; syncModelos(); paintContext(active()); checkSessionThreshold(); checkEspacoThreshold(); paintEspaco(s?.cota); paintGuide(); });
   void refreshStatusLine();
   void refreshWhatsapp();
@@ -2975,11 +3011,11 @@ void (async () => {
     }
   }
   // A aba fixada (📌) fica na frente depois de restaurar as conversas: Tutoriais por padrão (quem chega leigo começa
-  // pelo passo a passo), Inspector no inspector-staging; desafixar volta a abrir na conversa.
+  // pelo passo a passo), a página que a ficha põe na frente num derivado; desafixar volta a abrir na conversa.
   const fixa = abaFixaAtual();
   if (fixa === "tutoriais") openPage(tutoriaisPage);
   else if (fixa === "acervo") openPage(acervoPage);
-  else if (fixa === "inspector") inspectorPage?.open();
+  else if (fixa === "inspector") { const p = paginaDoInspector(); if (p !== null) p.open(); else inspectorFixadoEsperando = true; }
   else if (fixa === "extensao") extensaoPage?.open();
   else if (fixa === "modulos") modulosPage?.open();
   else if (fixa === "conta-google") contaGoogle.open();

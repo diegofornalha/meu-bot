@@ -13,6 +13,7 @@ import { isZoomLevel } from "./zoom-core";
 import { isPortaMcp, isToken } from "../controle-remoto/controle-remoto-core";
 import { ID_DE_RECURSO_RE } from "../recursos/recursos-core";
 import { normalizarGruposMcp, type GrupoMcp } from "../../shared/controle-externo";
+import { SEM_TEMA, normalizarTemaGuardado, type TemaGuardado } from "../tema/tema-core";
 
 /**
  * Modelo gravado: vale qualquer nome de provedor bem formado. Aqui não há máquina para perguntar o que ela tem; o
@@ -93,6 +94,8 @@ export interface SettingsFile {
   abaFixa: AbaFixa;
   /** Módulo "Jogo da cobrinha" ligado (página Módulos › Já incluído): a cobrinha na tela sem abas. Nasce desligado: a tela sem abas é a página Módulos. */
   cobrinha: boolean;
+  /** Módulo "Inspector" ligado (página Módulos): a linha Inspector em Páginas (shared/inspector-modulo.ts). Nasce desligado. */
+  inspector: boolean;
   /** Adicional "Anexos na conversa" ligado neste app (página Módulos › Adicionais). null = a pessoa nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
   anexos: boolean | null;
   /** Adicional "Fila de mensagens" ligado neste app (página Módulos › Adicionais). null = nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
@@ -118,6 +121,14 @@ export interface SettingsFile {
   mcpToken: string;
   /** URL do repositório de módulos escolhida em Configurações; "" = a padrão do produto (modulos-fonte-core.ts). */
   modulosRepo: string;
+  /**
+   * Tema personalizado (módulo "Tema pelo chat", add-on meu-bot-tema): o tema da pessoa, se ela escolheu usá-lo, como
+   * estava antes da última mudança (o Desfazer) e se a falta do adicional o suspendeu. Quem decide e aplica é o
+   * src/main/tema; aqui só fica guardado.
+   */
+  temaPersonalizado: TemaGuardado;
+  /** Máquinas em que o módulo Tema pelo chat está ligado: o main anota ao ler os módulos de cada uma, e é o que faz a seção aparecer em Configurações sem esperar a máquina. */
+  temaHosts: string[];
 }
 export const ABAS_FIXAVEIS: readonly AbaFixa[] = ["padrao", "conversa", "tutoriais", "acervo", "conta-google", "gmail", "computador", "inspector", "modulos", "extensao", "navegador", "usuarios"];
 export const isAbaFixa = (v: unknown): v is AbaFixa => typeof v === "string" && (ABAS_FIXAVEIS as readonly string[]).includes(v);
@@ -209,9 +220,10 @@ const validHost = (v: unknown): string | null => (typeof v === "string" && isVal
 export const defaultSettings = (): SettingsFile => ({
   version: 1, lastHost: null, backendModel: DEFAULT_MODEL, defaultModelByHost: {}, claudeModelByHost: {}, claudeEffortByHost: {}, backendPort: DEFAULT_PORT, backendPortByHost: {}, zoomLevel: 0,
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
-  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", cobrinha: false, anexos: null, fila: null,
+  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", cobrinha: false, inspector: false, anexos: null, fila: null,
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
   mcpLigado: false, mcpRevisto: true, mcpExecucao: true, mcpPorta: null, mcpGrupos: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
+  temaPersonalizado: { ...SEM_TEMA }, temaHosts: [],
 });
 
 /** Aceita qualquer JSON (inclusive o formato v2 com `sshHost`) e devolve um SettingsFile válido. */
@@ -275,6 +287,7 @@ export function normalizeSettings(input: unknown): SettingsFile {
     instagramavel: p["instagramavel"] === true,
     abaFixa: isAbaFixa(p["abaFixa"]) ? p["abaFixa"] : "padrao",
     cobrinha: p["cobrinha"] === true,
+    inspector: p["inspector"] === true,
     anexos: p["anexos"] === true ? true : p["anexos"] === false ? false : null,
     fila: p["fila"] === true ? true : p["fila"] === false ? false : null,
     mcpLigado: p["mcpLigado"] === true,
@@ -284,6 +297,8 @@ export function normalizeSettings(input: unknown): SettingsFile {
     mcpGrupos: normalizarGruposMcp(p["mcpGrupos"]),
     mcpToken: isToken(p["mcpToken"]) ? p["mcpToken"] : "",
     modulosRepo: repoValido(p["modulosRepo"]) ? p["modulosRepo"] : "",
+    temaPersonalizado: normalizarTemaGuardado(p["temaPersonalizado"]),
+    temaHosts: Array.isArray(p["temaHosts"]) ? [...new Set((p["temaHosts"] as unknown[]).filter((h): h is string => typeof h === "string" && isValidHost(h)))] : [],
   };
 }
 

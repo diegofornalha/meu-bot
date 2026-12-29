@@ -9,11 +9,12 @@ import { iniciarSuporteMensagens } from "./client/suporte-mensagens";
 import { aoConcluirFumaca, falharFumaca, fumacaAtalhosLigada, fumacaLigada, fumacaMolduraLigada, fumacaNavegadorLigada, fumacaPonteLigada, fumacaSuporteLigada, fumacaTelaLigada, fumacaWslLigada, ligarFumaca, segurarFumacaWsl } from "./app/fumaca";
 import { provaDaTela } from "./maquina/tela-prova";
 import { provaDosAtalhos } from "./app/shortcuts-prova";
-import { app, BrowserWindow, dialog, nativeTheme, powerMonitor } from "electron";
+import { app, BrowserWindow, dialog, powerMonitor } from "electron";
 import { onVersaoMinima } from "./maquina/backend";
 import { LOCAL_HOST } from "./maquina/localBackend";
 import { ponteArranque, ponteEncerrar } from "./ponte-local/ponte";
 import { ligarMoldura } from "./app/moldura";
+import { aplicarTema, ligarTema } from "./tema/tema";
 import { provaDaMoldura } from "./app/moldura-prova";
 import { provaDoNavegador } from "./navegador/nav-prova";
 import { encerrarSuporteRemoto, ligarSuporteRemoto, provaDoSuporte } from "./suporte-remoto/suporte-remoto";
@@ -21,7 +22,7 @@ import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
 import { TIQUE_MS, saltoDoRelogio, sonoFoiAvisado } from "./maquina/sono-core";
 import { getConversation, loadConversations } from "./conversa/conversation";
-import { getAceleracaoHardware, getLastHost, getQuickEntry, getTheme, loadSettings, setLastHost, setQuickEntryStatusProvider } from "./app/settings";
+import { getAceleracaoHardware, getLastHost, getQuickEntry, loadSettings, setLastHost, setQuickEntryStatusProvider } from "./app/settings";
 import { applyQuickEntryShortcut, disposeQuickEntry, initQuickEntry, quickEntryStatus } from "./app/quickEntry";
 import { loadMemory } from "./conversa/memory";
 import { caps, produto, userDataName } from "./app/variant";
@@ -35,7 +36,7 @@ import { checkNow as checkNetNow, disposeNet, initNet, onBackOnline } from "./ap
 import { installBrowserHooks } from "./navegador/browser";
 import { startTermApi } from "./terminal/term-api";
 import { startControleRemoto, stopControleRemoto } from "./controle-remoto/controle-remoto";
-import { limparSessaoAntiga, pararInspector } from "./inspector/inspector";
+import { limparSessaoAntiga, pararInspector, pararInspectorSemAcesso } from "./inspector/inspector";
 import { ativarExtensao, encerrarExtensao } from "./extensao/extensao";
 import { encerrarRecursos, iniciarRecursos } from "./recursos/recursos";
 import { getBackendPort, getControleRemoto, guardarAntesDeVoltar } from "./app/settings";
@@ -56,14 +57,14 @@ import { acordarAcessoWeb, encerrarAcessoWeb, iniciarAcessoWeb } from "./acesso-
 import { iniciarSegundoPlano, voltarDoFundo } from "./acesso-web/segundo-plano";
 import { iniciarDiagnostico } from "./conta/diagnostico";
 import { iniciarRecados } from "./conta/recados";
-import { aoEntrar, aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirmado } from "./conta/conta";
+import { aoEntrar, aoMudarConta, aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirmado } from "./conta/conta";
 
 // Modo de fumaça (MEU_BOT_FUMACA=<arquivo>, a prova automática do app empacotado): sem a variável não faz nada. Antes
 // de tudo, para um erro do arranque já entrar no relatório.
 ligarFumaca();
 
 // Cada produto além do meu-bot tem userData próprio (senão dividiria pasta e trava de instância). Antes de tudo.
-// O admin traz o pessoas.json antigo; um produto da pessoa (meu-bot-inspector-staging…) nasce como cópia do meu-bot dela.
+// O admin traz o pessoas.json antigo; um produto da pessoa (um derivado com `herdaDe`) nasce como cópia do meu-bot dela.
 { const ud = userDataName(); const de = produto().herdaDe; if (ud !== null) useVariantUserData(ud, caps().supportAdmin ? migrateAdminPessoas : de !== null ? herdarDe(de, produto().abreEm !== null) : undefined); }
 // O meu-bot adota a pasta do antigo meu-bot-crm (uma vez; a origem fica como backup). Depois de herdar, antes de ler qualquer coisa.
 { const fd = produto().fundeDe; if (fd !== null && !app.commandLine.hasSwitch("user-data-dir")) fundirDe(fd)(app.getPath("userData"), app.getPath("appData")); }
@@ -146,7 +147,9 @@ app.whenReady().then(() => {
   if (pastaDaProva !== null) segurarFumacaWsl(process.platform === "win32" ? provaDaPonteWindows(pastaDaProva) : Promise.resolve({ ok: false, estado: "sem-suporte", alias: "ponte", erro: "a prova da ponte do Windows só roda no Windows", log: [], ms: 0 }));
   else void iniciarWsl();
   loadSettings();
-  nativeTheme.themeSource = getTheme();
+  // O tema (o do app ou o da pessoa, módulo Tema pelo chat) entra antes da primeira janela, e cada janela nova o recebe.
+  ligarTema();
+  void aplicarTema();
   loadMemory();
   loadConversations();
   registerIpc({ person: personInfo });
@@ -216,7 +219,10 @@ app.whenReady().then(() => {
   // O socket do controle local é Unix: no Windows não existe, e o controle externo atende no próprio processo.
   if (controle && process.platform !== "win32") void startTermApi().catch((e: unknown) => { log(`[terminal] controle local não subiu: ${e instanceof Error ? e.message : String(e)}`); });
   // Controle remoto (MCP): só se a pessoa ligou em Configurações; porta ocupada fica como erro no estado, não derruba nada.
-  if (caps().inspector) limparSessaoAntiga(); // execução anterior que caiu: a chave do MCP não fica no disco
+  // Inspector (módulo): o arquivo de sessão de uma execução anterior que caiu não fica no disco, e a conta que perde o
+  // adicional Controle externo com a interface de pé a encerra (a chave dela também cai no portão do controle externo).
+  limparSessaoAntiga();
+  aoMudarConta(pararInspectorSemAcesso);
   // Página própria de um app derivado: ativa antes de qualquer janela abrir (só quando a ficha tem `extensao`; não lança).
   ativarExtensao();
   // Recursos do app (docs/guia/recursos.md): os que o pacote leva e a pessoa ligou; como a extensão, não lançam.

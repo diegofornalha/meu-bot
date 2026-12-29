@@ -10,6 +10,7 @@ import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { desenharBlocos } from "../lib/desenhos.js";
 import { renderMarkdown } from "../lib/markdown.js";
+import { desenharTemas } from "./tema-bloco.js";
 
 interface Lado { falas: FalaLateral[]; pergunta: string | null; parcial: string; erro: string; rascunho: string }
 const lados = new Map<string, Lado>();
@@ -28,7 +29,7 @@ function bolha(role: "user" | "assistant", texto: string): HTMLElement {
   if (role === "user") { b.textContent = texto; return b; }
   const corpo = el("div", "md-body");
   if (texto === "") { b.classList.add("typing"); b.setAttribute("aria-label", "respondendo"); corpo.append(el("span", "typing-dot"), el("span", "typing-dot"), el("span", "typing-dot")); } else { const pronto = renderMarkdown(texto); desenharBlocos(pronto); corpo.append(pronto); }
-  b.append(corpo); return b;
+  b.append(corpo); desenharTemas(corpo); return b;
 }
 function pintarFalas(): void {
   if (mostrada === null) return;

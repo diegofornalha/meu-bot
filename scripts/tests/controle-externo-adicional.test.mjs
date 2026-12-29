@@ -61,12 +61,15 @@ test("a entrada: sem o adicional, a chave certa da pessoa recebe a recusa clara 
   assert.deepEqual(cr.entradaDoControle(pedido(TOKEN), 7830, { ligado: true, token: TOKEN }, ""), { tipo: "pessoa" }, "sem dizer, vale como antes");
 });
 
-test("a chave interna (Inspector, derivados) entra sem a pessoa ter ligado e sem o adicional; o suporte segue intacto", () => {
+test("a chave interna (a página própria dos derivados) entra sem a pessoa ter ligado e sem o adicional; o suporte segue intacto", () => {
   const pessoaFree = { ligado: false, token: TOKEN, liberado: false };
   assert.deepEqual(cr.entradaDoControle(pedido(INTERNO), 7830, pessoaFree, "", INTERNO), { tipo: "interno" });
   assert.deepEqual(cr.entradaDoControle(pedido(INTERNO), 7830, { ...pessoaFree, ligado: true }, "", INTERNO), { tipo: "interno" });
   assert.equal(cr.entradaDoControle(pedido(INTERNO), 7830, pessoaFree, "", "").tipo, "recusa", "sem chave interna aberta, ela não vale");
-  assert.equal(cr.entradaDoControle(pedido(INTERNO, { host: "evil.com:7830" }), 7830, pessoaFree, "", INTERNO).tipo, "recusa", "a chave interna tem as mesmas defesas (Host no loopback)");
+  assert.equal(cr.entradaDoControle(pedido(INTERNO, { host: "evil.com:7830" }), 7830, pessoaFree, "", INTERNO).status, 421, "a chave interna tem as mesmas defesas (Host no loopback)");
+  // Quem traz a chave interna recebe a recusa do próprio pedido (o 405 do GET de SSE), não o "desligado" da pessoa.
+  assert.equal(cr.entradaDoControle({ ...pedido(INTERNO), method: "GET" }, 7830, pessoaFree, "", INTERNO).status, 405);
+  assert.equal(cr.entradaDoControle({ ...pedido(TOKEN), method: "GET" }, 7830, pessoaFree, "", INTERNO).status, 401);
   assert.equal(cr.entradaDoControle(pedido(TOKEN), 7830, pessoaFree, "", INTERNO).status, 401, "a chave da pessoa não vira interna");
   // O suporte: o -R chega de outra porta do loopback; vale com a pessoa Free e desligada.
   assert.deepEqual(cr.entradaDoControle(pedido(SUPORTE, { host: "127.0.0.1:51234" }), 7830, pessoaFree, SUPORTE, INTERNO), { tipo: "suporte" });
@@ -139,9 +142,10 @@ test("o main: o portão é lido a cada pedido; ligar pede o adicional; o Inspect
   const ligar = ipc.slice(ipc.indexOf('handleShared("controle-remoto:ligar"'), ipc.indexOf('handleShared("controle-remoto:grupos"'));
   assert.match(ligar, /if \(!controleExternoLiberado\(\)\) throw/);
   assert.match(ligar, /else desligarPelaPessoa\(\);/, "desligar vale sempre");
-  for (const f of ["src/main/controle-remoto/garantir.ts", "src/main/inspector/inspector.ts"]) {
+  // A página própria de um derivado usa a chave interna; o Inspector, a dele (scripts/tests/inspector-modulo.test.mjs).
+  for (const [f, abre] of [["src/main/controle-remoto/garantir.ts", /abrirParaUsoInterno\(\)/], ["src/main/inspector/inspector.ts", /abrirParaOInspector\(pararInspector\)/]]) {
     const t = ler(f);
-    assert.match(t, /abrirParaUsoInterno\(\)/, f);
+    assert.match(t, abre, f);
     assert.doesNotMatch(t, /setControleRemoto|getControleRemoto\(\)\.token/, `${f}: não grava ligado nem entrega a chave da pessoa`);
   }
   // A prova do "Permitir suporte" aceita a recusa do adicional numa conta sem ele.

@@ -13,7 +13,7 @@
   - **Módulo:** o instalador de um módulo grava `provedores.json` na pasta dele e o backend o junta aos da máquina
     na subida (`modulos.js › provedores`). O exemplo é o `grok-4` do módulo do Grok, com `rotulo: "Grok (xAI)"`.
     Contrato, chave e o que o módulo deixa na máquina:
-    [meu-bot-diego.md › Motor de IA trazido por módulo](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
+    [modulos.md › Motor de IA trazido por módulo](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
 - Módulo `providers.js` (cópia idêntica em `backend-colima/` e `backend-vm/services/`): `load(file, env, log, extras)`
   (`extras` = os provedores dos módulos), `chain(requested)`, `openaiCompletion` (SSE), `fallbackChunk`. Testes em
   `scripts/tests/providers.test.mjs` (mock HTTP incluso).
@@ -120,6 +120,15 @@
   (`session_pct`, `session_resets`, `weekly_pct`, `weekly_resets`, `updated`), só quando há dado. O semanal vai
   para o cache mesmo sem aparecer na barra do terminal; quem o mostra é o painel. Testado em
   `scripts/tests/statusline-cache.test.mjs` (HOME descartável, `security`/`curl` neutralizados no PATH).
+- **Barra do terminal sem cores (29 dez 2026, backend 1.18.53):** o script tinha uma cor fixa por segmento (modelo e
+  conta amarelos, Ctx e Sessão ciano, Semanal magenta). Agora a linha sai na cor do terminal e a cor é só aviso
+  (`com_aviso`): amarelo a partir de 80% e vermelho a partir de 95%, nos limiares do rodapé do app (`nivelDoPct`), em
+  Ctx, Sessão e Semanal, e só no segmento que passou. Aqui o Ctx avisa porque é a janela de contexto do próprio
+  Claude Code; no rodapé do app o contexto é o orçamento de envio do app e não vira aviso. A conta mostra só o plano
+  (Premium/Padrão, ou "Claude" se o cache antigo não tem o plano): o e-mail continua em `profile.json`, de onde o
+  backend o lê para a dica do app, e não vai para a barra. Chega às máquinas pela atualização do backend (`install.sh`
+  roda o `install-statusline.sh`). Testado em `scripts/tests/statusline-sh.test.mjs`, que lê a saída com as
+  sequências de cor.
 - `backend-colima/install-statusline.sh` copia para `~/.claude/statusline.sh`, injeta `statusLine` no
   `~/.claude/settings.json` preservando o resto (backup `.antes-do-meu-bot`, uma vez) e prova que o script roda.
   Idempotente. Se a máquina tem settings gerenciadas com `statusLine`, sai com 3 e explica: elas ganham do
@@ -149,7 +158,7 @@
   (`claudeAuthInfo`: `claude auth status` + e-mail do `~/.claude.json`; "sair" = `claude auth logout`
   e já abre o login). A terceira linha, "xAI (Grok)", o modal "Entrar na xAI" e o `xaiLogin.ts` que os servia saíram em
   24 nov (#518): o login da xAI passou a ser o `entrar.sh` do módulo do Grok
-  ([meu-bot-diego.md](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026)).
+  ([modulos.md](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026)).
   Modais: um botão só (Cancelar enquanto roda, Fechar depois), "Começar" some ao concluir e vira
   "Tentar de novo" se falhar; fecham sozinhos no sucesso.
 - **"O Claude responde aqui?" é uma regra só (21 dez 2026):** login padrão (`~/.claude.json` com `oauthAccount`),
@@ -181,7 +190,7 @@
   login por `xaiLogin.ts` e o tutorial "Entrar na xAI (Grok)".
 - Agora o produto base só tem o Claude, e o Grok é o módulo `grok` do complemento `meu-bot-grok` (com licença). O que
   ele instala, o login (`entrar.sh` no terminal do app), a opção `reserva` e como desinstalar estão num lugar só:
-  [meu-bot-diego.md › Motor de IA trazido por módulo](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
+  [modulos.md › Motor de IA trazido por módulo](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
 - O que saiu do backend (#514, backend 1.18.8): o padrão `agente → grok-4` do `providers.json` e a reserva do Grok no
   OpenClaw (`oc_fallback_ensure`). O `install.sh` tira o `grok-4` e o proxy das máquinas sem o módulo
   (`tirar_grok_sem_modulo`).
@@ -241,6 +250,34 @@
   pedido saiu.
 - O app avisa que sabe desenhar em `X-Meu-Bot-Desenhos: 1`; só então `backend-colima/desenhos.js` põe a regra na identidade
   do turno. App antigo e WhatsApp não mandam o cabeçalho, e o agente segue respondendo em texto.
+
+## O tema do app pela conversa (29 dez 2026)
+
+Módulo "Tema pelo chat" (adicional `meu-bot-tema`; o motor e a tela estão em [app.md](app.md)). O agente roda na máquina
+e não alcança a interface do app: o caminho é a própria conversa, nos dois sentidos, como nos gráficos.
+
+- **App → agente:** `notaDoTema` (`src/main/tema/tema-core.ts`) entra na lista `notes` do turno
+  (`src/main/maquina/backend.ts`) com o tema que a pessoa está vendo e o formato do bloco. Só com o adicional e o módulo
+  ligado na máquina da conversa (`notaDoTemaPara`), e só quando mudou desde a última nota que o modelo ainda vê no
+  histórico: mexer em Configurações avisa o agente na mensagem seguinte, e "um pouco mais escuro" parte do valor novo.
+  Igual à última, ela ainda vai quando o agente respondeu com um tema depois dela: ele conta com o tema dele, e a pessoa
+  pode ter desfeito ou escolhido outro no cartão. Mensagem que começa com "/" vai sem nota.
+- **Agente → app:** a resposta traz um bloco ` ```tema ` com uma linha de JSON e só os campos que mudam
+  (`{"padrao":true}` volta ao tema do app). `ouvirTema` (`src/main/tema/tema-adicional.ts`) relê o texto a cada pedaço
+  que chega com uma cerca e aplica o **primeiro** bloco fechado que valha, uma vez por resposta, pelo mesmo portão das
+  Configurações (`exigir`): o adicional e o módulo ligado. `blocosDeTema` (`src/shared/tema.ts`) anda linha a linha, como
+  a tela: exemplo dentro de uma cerca maior é código, não pedido. Só a resposta ao vivo muda o tema; conversa antiga,
+  reaberta, não muda nada sozinha.
+- **Por que bloco, e não ferramenta MCP do módulo:** regras e ferramentas de módulo só chegam ao Claude Code
+  (`backend-colima/server.js`); os outros modelos recebem só as mensagens. A nota leva o formato a qualquer um, e o bloco
+  é texto: vale também no modo Planejar.
+- **O cartão** (`src/renderer/conversa/tema-bloco.ts`; o que mostrar: `lib/tema-bloco-core.ts`): o bloco fechado vira a
+  prévia do app com aquelas cores, o nome, "Em uso" e o botão que cabe: "Desfazer", "Usar" nos temas antigos (a conversa
+  vira a lista de temas) ou "Ver em Módulos" sem o adicional ou com o módulo desligado. "Em uso" não é lembrança: é o
+  tema das janelas bater com tudo o que o bloco pede. Sem o adicional e fora de venda, o bloco continua código.
+- **Configurações › Aparência** mostra o que a conversa definiu (é o mesmo `temaPersonalizado`), e "Pedir na conversa"
+  leva ao chat com o começo do pedido, sem apagar o que já estava na caixa (`preencherChat` com `manterRascunho`).
+- **Testes:** `scripts/tests/tema-chat.test.mjs`.
 
 ## Pergunta ao lado (28 dez 2026, backend 1.18.43)
 

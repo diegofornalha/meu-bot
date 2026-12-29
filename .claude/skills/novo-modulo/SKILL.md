@@ -1,20 +1,147 @@
 ---
 name: novo-modulo
-description: Cria um produto de módulos novo do meu-bot do jeito padrão, igual ao meu-bot-video — repositório de módulos (meu-bot-<nome>), app derivado próprio (meu-bot-<nome>-app) com versão de teste e estável, Mac e Windows, add-on no catálogo, release automática e as duas páginas de download no site. Use quando o usuário disser "cria um módulo independente", "módulo novo igual ao vídeo", "quero um produto novo", "app dedicado novo", "novo add-on com app próprio", ou pedir um meu-bot-<alguma coisa> que ainda não existe.
+description: Cria um módulo novo do meu-bot pelo caminho mais leve que resolve. O padrão é o módulo simples (o repositório de um módulo só, criado do molde e importado pelo link ou pela pasta, sem app e sem add-on); módulo do app quando precisa mexer na janela; produto com app próprio (repositório de módulos, add-on, app derivado, release e as páginas de download no site) só quando o usuário disser que é um produto. Use quando o usuário disser "cria um módulo", "módulo novo", "módulo simples", "módulo independente", "módulo igual ao vídeo", "quero um produto novo", "app dedicado novo", "novo add-on", ou pedir um meu-bot-<alguma coisa> que ainda não existe.
 ---
 
-# Novo módulo: um produto de módulos, do pedido ao app instalado
+# Novo módulo: do pedido ao módulo ligado
 
 Esta skill é a **ordem única**. Os detalhes de cada peça continuam nos guias que ela aponta; se um guia e a skill
-discordarem, o guia da peça vale e a skill é corrigida na mesma PR.
+discordarem, o guia da peça vale e a skill é corrigida na mesma PR. O que é módulo, os dois tipos, o catálogo e o
+contrato do `modulos.json` estão em `docs/guia/modulos.md`.
 
-**Antes de tudo: é produto ou é módulo?** Desde 29 dez 2026 (decisão do usuário, `docs/PRODUTO.md`) app próprio é
-exceção, só para o que o usuário disser que é um **produto**, como o Vídeos. Um módulo comum não ganha app, ícone nem
-página de download: é o repositório de módulos mais o add-on com `modulos: true` no catálogo (aparece na página Módulos
-de qualquer app, pela licença), ou um repositório de um módulo só, importado pelo link em Módulos › Meus módulos. Na
-dúvida, pergunte no Passo 0 e, se for módulo, pule tudo o que fala de app derivado, release e site.
+## Qual dos três caminhos
 
-Para um produto, o padrão (decisão do usuário em 6 dez 2026) é **igual ao meu-bot**:
+O padrão é o mais leve que resolve (decisão do usuário em 29 dez 2026). App próprio é exceção, só para o que ele disser
+que é um **produto**, como o Vídeos (`docs/PRODUTO.md` › "Os apps que existem").
+
+| Pedido | Caminho | O que muda no core |
+|---|---|---|
+| "cria um módulo" | **A. Módulo simples**: o repositório de um módulo só, criado do molde e importado pelo link ou pela pasta em Módulos › Meus módulos | nada, se ele é um serviço com página; uma PR pequena, se põe algo no turno do agente |
+| precisa mexer na janela do app | **B. Módulo do app**: o código no core e um cartão na página Módulos | uma PR |
+| "é um produto", "app dedicado" | **C. Produto com app próprio**: repositório de módulos, add-on, app derivado, release e site | uma PR, o repositório do app e o site |
+
+Na dúvida entre A e C, é A: um módulo simples entra depois num produto sem ser refeito (uma entrada `repo` no
+`modulos.json` do produto).
+
+**Chegar ao agente depende da licença.** Importar é grátis: o app instala, liga e abre a página de qualquer módulo de
+"Meus módulos". Mas o que o módulo põe no turno do agente (o `turno.json`, com MCP e regras, e o `provedores.json`, com
+um motor de IA) só entra quando a licença da máquina libera o `produto` dele (`moduloOk`, `backend-colima/licenca.js`):
+um add-on na licença, ou o produto em `MODULOS_LIVRES` (vale em qualquer plano) ou `MODULOS_DO_PRO` (vem com o Pro).
+Fora disso o módulo liga, a página abre, o agente não recebe nada e o app não avisa. É o passo A5.
+
+## Passo 0: perguntar antes de criar qualquer coisa
+
+Pergunte de uma vez (AskUserQuestion) só o que o usuário sabe, mostre o resumo e espere o OK:
+
+1. **Nome**: `meu-bot-<nome>` (minúsculas, dígitos, hífen) e o rótulo curto ("Vídeos", "Finanças").
+2. **A frase**: para quem é e o que a pessoa ganha (vira `descricao` na ficha e, se for vendido, no catálogo e no site).
+3. **O que ele faz**: tem página própria? Dá ferramentas ou regras ao agente, ou traz um motor de IA? Precisa mexer na
+   janela do app (aí é o caminho B)? Num produto: quais são os módulos.
+4. **Quem libera**, só se ele fala com o agente ou vai ser vendido: vale em qualquer plano, vem com o Pro, ou é um
+   add-on vendido à parte (vai à venda no site agora?). Num produto de repositório privado pode ser `semLicenca`: a
+   trava é só o acesso git.
+5. **Onde o repositório fica**: só neste Mac por enquanto, público na organização `meu-bot-modulos`, ou privado (só
+   quem tem acesso git baixa).
+6. **É um produto?** Só quando o pedido falar em produto ou em app dedicado: confirme antes de seguir o caminho C.
+
+Crie o cartão no quadro (skill `quadro`, rascunho em "Claude trabalhando").
+
+## Caminho A: módulo simples
+
+### A1: a porta da página
+
+Só para o módulo com página. A porta é a próxima acima da maior em uso: o app recusa o módulo cuja porta já é de outro
+módulo da máquina. Liste as que estão em uso nos repositórios clonados em `~/Desktop` e nas fichas dos apps:
+
+```bash
+node -e '
+const fs = require("fs"), os = require("os"), path = require("path");
+const ler = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
+const mesa = path.join(os.homedir(), "Desktop"), usadas = new Map();
+const por = (porta, quem) => { if (Number.isInteger(porta)) usadas.set(porta, new Set([...(usadas.get(porta) ?? []), quem])); };
+for (const d of fs.readdirSync(mesa).filter((n) => n.startsWith("meu-bot-")))
+  for (const m of ler(path.join(mesa, d, "modulos.json"))?.modulos ?? []) por(m?.pagina?.porta, `página ${d}/${m.id}`);
+for (const x of ler(path.join(os.homedir(), "Library/Application Support/meu-bot-release/derivados.json")) ?? []) {
+  const f = ler(path.join(x.pasta, "produto.json")) ?? {};
+  for (const [k, v] of [...Object.entries(f), ...Object.entries(f.estavel ?? {})]) if (k.startsWith("porta")) por(v, `app ${f.nome}`);
+}
+for (const p of [...usadas.keys()].sort((a, b) => a - b)) console.log(p, [...usadas.get(p)].join(", "));
+console.log("próxima porta de página:", Math.max(...[...usadas].filter(([, q]) => [...q][0].startsWith("página")).map(([p]) => p)) + 1);
+'
+```
+
+Módulo publicado que você não tem clonado: `gh repo list meu-bot-modulos` e o `modulos.json` de cada um.
+
+### A2: o repositório, do molde
+
+```bash
+mkdir ~/Desktop/meu-bot-<nome> && cd ~/Desktop/meu-bot-<nome>
+gh api repos/diegofornalha/meu-bot-modulos-modelo/tarball | tar -xz --strip-components 1
+git init -b main
+```
+
+Siga o README do molde, na ordem dele, do passo do `modulos.json` até o de provar (o repositório você acabou de criar):
+`produto` do `modulos.json` = `meu-bot-<nome>`; renomeie a pasta `exemplo/` para o `id` do módulo; a porta do A1 no
+`modulos.json` e no `config.sh`; `EXIGE_LICENCA` fica desligado em `servico/servidor.mjs` (módulo simples não confere
+licença). Regras que não mudam: a
+página só escuta em `127.0.0.1` e recusa pedido sem o token; tem tema claro e escuro por `prefers-color-scheme`; os
+dados ficam em `~/.local/share/<produto>/` e o `desinstalar.sh` nunca os apaga; os scripts rodam em `sh`, no macOS e no
+Linux, quantas vezes for preciso; chave e senha entram por `credenciais` na ficha, nunca no repositório.
+
+### A3: provar
+
+`sh ferramentas/checar.sh` termina em `erros: 0`. Primeira versão no `modulos.json` e no `CHANGELOG.md` do módulo, e o
+commit: a pasta só se instala pelo último commit.
+
+### A4: ver no app
+
+Em Módulos › Meus módulos, cole o caminho da pasta (`~/Desktop/meu-bot-<nome>`), confira a prévia e clique em
+**Instalar**. **Testar conexão** termina em `teste=ok` e a página do módulo abre. Mande a captura ao usuário (skill
+`testar-no-app`). Mudou o módulo: commit e **Atualizar**.
+
+### A5: só se ele põe algo no turno do agente
+
+PR no core (skill `contribuir`, worktree próprio), pela resposta 4:
+
+| arquivo | o que entra |
+|---|---|
+| `backend-colima/licenca.js` › `MODULOS_LIVRES` ou `MODULOS_DO_PRO` | o `produto` do módulo; é componente da máquina: **sobe a versão** |
+| `docs/guia/modulos.md` › "Catálogo" | a linha do módulo (o teste `vocabulario-modulos` reprova sem ela) |
+| `src/renderer/modulos/modulos-gratis-core.ts` › `MODULOS_GRATIS` | só se ele ganha um cartão em "Módulos gratuitos" |
+| `docs/changelog/<branch>.md` | o item visível |
+
+Vai ser vendido: é um add-on, e o app procura o repositório do produto em `diegofornalha/meu-bot-<nome>` (`repoPadrao`,
+`src/main/modulos/modulos-fonte-core.ts`). Siga o passo C3 sem as linhas do app e das páginas de download.
+
+### A6: publicar, quando o usuário disser
+
+```bash
+gh repo create meu-bot-modulos/meu-bot-<nome> --public --source . --remote origin --push   # ou diegofornalha/… --private
+```
+
+Em Meus módulos, cole o link no lugar da pasta: o `id` é o mesmo, a prévia avisa da troca e os dados ficam.
+
+## Caminho B: módulo do app
+
+É uma PR comum no core (skill `contribuir`), desenhada primeiro para o iPhone Duo fechado (`CLAUDE.md`):
+
+1. **A regra, pura e com teste**, e a escolha da pessoa nas configurações do app (`settings`, `src/shared/ipc/app.ts`).
+   Moldes: o jogo da cobrinha (`src/renderer/modulos/modulos-cobrinha.ts`, grátis) e o Inspector
+   (`src/shared/inspector-modulo.ts`, que acompanha outro adicional).
+2. **O cartão** na página Módulos (`src/renderer/modulos/modulos-page.ts`): o que é grátis fica com a cobrinha; o que
+   se assina à parte entra no bloco "Adicionais" (molde: a Fila, em `src/shared/fila.ts`,
+   `src/renderer/lib/fila-core.ts` e `src/main/conversa/fila-core.ts`). Se ele também precisa ensinar o agente, o molde
+   é o Tema pelo chat: o cartão instala um módulo de repositório cujo `produto` é o próprio add-on (`src/shared/tema.ts`,
+   `src/renderer/modulos/modulos-tema-core.ts`).
+3. **Se é pago**, o add-on: `ADDONS` em `src/main/app/variant-core.ts` (`modulos: false`), a cópia em
+   `backend-colima/licenca.js` (sobe a versão do backend) e, no site, `ADDONS_DA_CONTA` quando vale pela conta,
+   `FICHAS` e `ABACATEPAY_ADDONS` (só no staging; produção é decisão do usuário).
+4. **A linha no Catálogo** de `docs/guia/modulos.md` e o item em `docs/changelog/<branch>.md`. Mostre na tela (skill
+   `ver-agora`).
+
+## Caminho C: produto com app próprio
+
+O padrão de um produto (decisão do usuário em 6 dez 2026) é **igual ao meu-bot**:
 
 | peça | onde | o que é |
 |---|---|---|
@@ -27,20 +154,7 @@ Para um produto, o padrão (decisão do usuário em 6 dez 2026) é **igual ao me
 
 Nunca é linha em `PRODUTOS` nem id em `AppVariant`: isso é só para app que muda o próprio core.
 
-## Passo 0: perguntar antes de criar qualquer coisa
-
-Pergunte de uma vez (AskUserQuestion) só o que o usuário sabe, mostre o resumo e espere o OK:
-
-1. **Nome**: `meu-bot-<nome>` (minúsculas, dígitos, hífen) e o rótulo curto ("Vídeos", "Finanças").
-2. **A frase**: para quem é e o que a pessoa ganha (vira `descricao` na ficha, no catálogo e no site).
-3. **Os módulos**: quais são e se cada um tem página própria.
-4. **Repositório de módulos**: público ou privado (privado = só quem tem acesso git baixa).
-5. **Licença**: precisa do add-on liberado, ou é `semLicenca` (a trava é só o acesso git)? Vai à venda no site agora?
-6. **Exceção**: dispensa o app próprio (os módulos aparecem só na página Módulos do meu-bot)? O padrão é ter o app.
-
-Crie o cartão no quadro (skill `quadro`, rascunho em "Claude trabalhando").
-
-## Passo 1: portas
+### C1: portas
 
 Um **bloco de dez por produto**, o mesmo N nos três papéis:
 
@@ -48,32 +162,30 @@ Um **bloco de dez por produto**, o mesmo N nos três papéis:
 |---|---|---|---|
 | app de teste | `88N0` | `23N0` | `78N0` |
 | app estável | `88N1` | `23N1` | `78N1` |
-| páginas dos módulos | `88N5`, `88N6`… (ou o bloco seguinte, se forem muitas) | | |
+| páginas dos módulos | a próxima acima da maior em uso (A1) | | |
 
-Ocupados em 6 dez 2026: `879x` (core e meu-bot-diego), `884x` (os modelos), `885x` e `886x` (vídeo), `887x` (meu-bot-compartilhado). Próximo livre:
-`888x`. **Confira de novo**, porque o core não acusa colisão entre derivados: leia o `produto.json` de cada pasta de
-`~/Library/Application Support/meu-bot-release/derivados.json` e o `modulos.json` dos produtos deles.
+O core não acusa colisão entre derivados: rode o comando do A1 e escolha um N cujas seis portas de app estejam livres.
 
-## Passo 2: repositório de módulos
+### C2: repositório de módulos
 
 ```bash
 gh repo create diegofornalha/meu-bot-<nome> --template diegofornalha/meu-bot-modulos-modelo --private --clone   # ou --public
 ```
 
 Siga o README do modelo, na ordem dele: `produto` do `modulos.json` = o nome do add-on; renomeie a pasta `exemplo/`;
-portas do passo 1 em `modulos.json` e `config.sh`; `EXIGE_LICENCA` em `servico/licenca.mjs` conforme a resposta 5.
-O contrato do manifesto está em `docs/guia/meu-bot-diego.md`. Regras que não mudam: a página só escuta em `127.0.0.1`
-e recusa pedido sem o token; os dados ficam em `~/.local/share/<produto>/` e o `desinstalar.sh` nunca os apaga.
+portas do C1 em `modulos.json` e `config.sh`; `EXIGE_LICENCA` em `servico/servidor.mjs` conforme a resposta 4. O
+contrato do manifesto está em `docs/guia/modulos.md`. As regras que não mudam são as do A2.
 
 Prove: `sh ferramentas/checar.sh` termina em `erros: 0` e `node --test tests/` passa. Primeira versão no
 `modulos.json` e no `CHANGELOG.md` do módulo, commit e a marca `<módulo>-v0.1.0`.
 
-## Passo 3: PR no core (skill `contribuir`, worktree próprio)
+### C3: PR no core (skill `contribuir`, worktree próprio)
 
 | arquivo | o que entra |
 |---|---|
-| `src/main/app/variant-core.ts` › `ADDONS` | a linha do add-on (`modulos: true`, `semLicenca` conforme a resposta 5) |
+| `src/main/app/variant-core.ts` › `ADDONS` | a linha do add-on (`modulos: true`, `semLicenca` conforme a resposta 4) |
 | `backend-colima/licenca.js` › `ADDONS` | a cópia (o teste `produtos-alinhados` acusa a diferença); é componente da máquina: **sobe a versão** |
+| `docs/guia/modulos.md` › "Catálogo" | a linha do add-on (o teste `vocabulario-modulos` reprova sem ela) |
 | `scripts/tests/derivado-core.test.mjs` | a ficha do app novo, se usar campo que nenhuma ficha guardada usa |
 | `scripts/tests/modulos.test.mjs`, `scripts/tests/produtos-core.test.mjs` | o nome novo nas listas de add-ons com módulos e de nomes reservados |
 | `conta-api/src/release-github.ts` › `APPS_DO_SITE` | duas linhas: `app("meu-bot-<nome>", "<repo do app>", "estavel")` e `app("meu-bot-<nome>-staging", "<repo do app>", "staging", true)` |
@@ -84,15 +196,14 @@ Prove: `sh ferramentas/checar.sh` termina em `erros: 0` e `node --test tests/` p
 
 `npm test` na raiz e em `conta-api/`. A PR entra sozinha; resolva as conversas da revisão.
 
-Add-ons no catálogo em 6 dez 2026: `meu-bot-finance`, `meu-bot-diego` (sem licença), `meu-bot-grok`, `meu-bot-video` e
-`meu-bot-compartilhado`. **O nome do add-on é reservado**: o app estável só pode se chamar `meu-bot-<nome>` se a ficha
-declarar `"addon": "meu-bot-<nome>"`. Produto que já tinha app publicado sem o campo (foi o caso do
-meu-bot-compartilhado) precisa ganhar o `addon` na ficha logo depois do merge desta PR: o core novo recusa a ficha
-antiga (`estavel: nome … já é de um add-on`) e o core antigo recusa a nova (`addon: null ou um destes`), então a
-ficha muda entre o merge e a staging seguinte, e o estável do derivado só volta a sair com a estável do core que
-conhece o add-on.
+Os add-ons que já existem estão no Catálogo de `docs/guia/modulos.md`. **O nome do add-on é reservado**: o app estável
+só pode se chamar `meu-bot-<nome>` se a ficha declarar `"addon": "meu-bot-<nome>"`. Produto que já tinha app publicado
+sem o campo (foi o caso do meu-bot-compartilhado) precisa ganhar o `addon` na ficha logo depois do merge desta PR: o
+core novo recusa a ficha antiga (`estavel: nome … já é de um add-on`) e o core antigo recusa a nova (`addon: null ou um
+destes`), então a ficha muda entre o merge e a staging seguinte, e o estável do derivado só volta a sair com a estável
+do core que conhece o add-on.
 
-## Passo 4: app derivado
+### C4: app derivado
 
 ```bash
 gh repo create diegofornalha/meu-bot-<nome>-app --template diegofornalha/meu-bot-derivado-modelo --public --clone
@@ -128,7 +239,7 @@ node scripts/package.mjs --produto <pasta> --canal estavel --plataforma darwin &
 Abra cada binário de `out/<nome>-darwin-arm64/` direto e confira no log (`~/Library/Application Support/<nome>/meu-bot.log`)
 `variante derivado, canal staging|estavel`, sem erro. Windows: workflow `Windows` com o input `derivado` (skill `windows`).
 
-## Passo 5: release automática
+### C5: release automática
 
 No Mac da release: clone do app em `~/Library/Application Support/meu-bot-release/derivados/meu-bot-<nome>-app` e a
 linha em `~/Library/Application Support/meu-bot-release/derivados.json`. Confira sem publicar:
@@ -139,10 +250,10 @@ node scripts/release-derivados.mjs --estavel --conferir --versao <X.Y.Z> --so di
 ```
 
 **Ordem que evita aviso de falha:** a ficha só entra na lista depois que a versão de teste do core que a aceita já
-saiu (a PR do passo 3 mesclada e a staging seguinte publicada). O app de teste sai na próxima staging do core; o
+saiu (a PR do C3 mesclada e a staging seguinte publicada). O app de teste sai na próxima staging do core; o
 estável, junto com a próxima estável do core (24 h de staging saudável, ou o "aprovado" do usuário).
 
-## Passo 6: conferir de ponta a ponta
+### C6: conferir de ponta a ponta
 
 1. A release do repositório do app tem `<nome>-<versão>-arm64.zip`, o `.dmg` quando houver, o `-x64-setup.exe` e os `.sig`.
 2. `site-staging.agentesgrok.com/meu-bot-<nome>-staging` e `/meu-bot-<nome>`: os dois botões e a linha da versão.
@@ -151,8 +262,8 @@ estável, junto com a próxima estável do core (24 h de staging saudável, ou o
 
 ## O que fica com o usuário (liste no fim, em cartões "Esperando você")
 
-- O segredo `CLAUDE_CODE_OAUTH_TOKEN` no repositório de módulos (a revisão automática das PRs de lá).
-- Liberar o add-on na licença de quem vai usar (admin › Suporte › Conta e licença), ou pôr à venda em produção.
-- Aprovar os ícones e o texto das páginas.
-- Aprovar a produção do site (skill `publicar-site`): as páginas novas só aparecem em agentesgrok.com depois disso.
-- Tirar o `foraDoGoogle` quando o app estiver pronto para o público.
+- O segredo `CLAUDE_CODE_OAUTH_TOKEN` no repositório do módulo publicado (a revisão automática das PRs de lá).
+- Publicar o módulo simples, quando ele ficou só neste Mac (A6).
+- Num add-on: liberar na licença de quem vai usar (admin › Suporte › Conta e licença), ou pôr à venda em produção.
+- Num produto: aprovar os ícones e o texto das páginas, aprovar a produção do site (skill `publicar-site`: as páginas
+  novas só aparecem em agentesgrok.com depois disso) e tirar o `foraDoGoogle` quando o app estiver pronto para o público.

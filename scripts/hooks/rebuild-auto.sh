@@ -40,7 +40,7 @@ mkdir -p "$ESTADO" "$(dirname "$LOG")" "$RAIZ/.claude"
 # (build/ e dist/ ficam de fora: são saída do empacotamento; vigiá-los faria o ciclo disparar a si mesmo)
 VIGIAR=(src scripts/tests scripts/package.mjs scripts/pacote-tmp.mjs scripts/dist.mjs scripts/fuses.mjs scripts/app-fechar.mjs scripts/app-fechar-core.mjs scripts/app-aberto.mjs scripts/vendor.mjs scripts/icons.mjs config assets extensao-crm/src extensao-crm/package.json package.json package-lock.json)
 # variante | app em ~/Applications | script npm
-# Os staging (meu-bot-staging, meu-bot-inspector-staging) não entram: vêm da release staging que a release automática
+# O staging (meu-bot-staging) não entra: vem da release staging que a release automática
 # (scripts/release-auto.mjs) solta a cada merge, e se atualizam pelo atualizador de verdade. Um build local saía com a
 # versão sem sufixo (0.80.0), mais nova que qualquer 0.80.0-staging.N, e nunca recebia a atualização.
 TABELA="admin|meu-bot-admin-gestao|dist:admin

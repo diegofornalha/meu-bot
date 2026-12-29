@@ -12,7 +12,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, AcessoWebEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
+import type { AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, AcessoWebEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista, TemaEstado } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
@@ -21,6 +21,7 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { moduloReferenceText } from "../lib/reference.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
+import { INSPECTOR, cartaoInspector, type EscolhaDoInspector } from "../../shared/inspector-modulo.js";
 import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, guardarTelaVazia, lerTelaVazia, telaVaziaEhPadrao, telaVaziaPadrao, telaVaziaVale } from "./modulos-cobrinha.js";
 import { DESCRICAO_ANEXOS, cartaoAnexos, type VistaCartaoAnexos } from "../lib/anexos-core.js";
 import { DESCRICAO_FILA, cartaoFila } from "../lib/fila-core.js";
@@ -28,6 +29,8 @@ import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicio
 import { DESCRICAO_ACESSO_WEB, cartaoAcessoWeb } from "../lib/acesso-web-core.js";
 import { DESCRICAO_MAIS_CONTAS, cartaoMaisContas } from "../lib/contas-claude-adicional-core.js";
 import { DESCRICAO_ESFORCO, cartaoEsforco } from "../lib/esforco-adicional-core.js";
+import { MODULO_TEMA, REPO_TEMA } from "../../shared/tema.js";
+import { DESCRICAO_TEMA, cartaoTema, type ModuloDoTema } from "./modulos-tema-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
@@ -72,6 +75,11 @@ export interface ModulosPageDeps {
    */
   cobrinha: { ligada(): boolean; mudar(ligar: boolean): Promise<void>; tutorial: (() => void) | null } | null;
   /**
+   * O módulo "Inspector" (shared/inspector-modulo.ts), no bloco Adicionais, ao lado do Controle externo, de que ele
+   * depende: ligar põe a linha Inspector em Páginas; a escolha é do app, gravada pelo renderer. null no app que não o oferece.
+   */
+  inspector: { escolha(): EscolhaDoInspector; mudar(ligar: boolean): Promise<void>; abrir(): void } | null;
+  /**
    * O adicional "Anexos na conversa" (bloco Adicionais, lib/anexos-core.ts › cartaoAnexos): sem a compra, Assinar;
    * comprado (ou incluído para o super admin), Ligar e Desligar. O estado é o do clipe (conversa/anexos.ts); null =
    * app sem conversa. Aparece também no app de um produto só (o Compartilhado), que não mostra o "Já incluído".
@@ -89,6 +97,12 @@ export interface ModulosPageDeps {
   maisContas: { estado(): MaisContasEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<MaisContasEstado>; mudar(ligar: boolean): Promise<void>; /** "Gerenciar contas": abre a lista, no tutorial das contas. */ configurar: () => void } | null;
   /** O adicional "Esforço do Claude" (lib/esforco-adicional-core.ts › cartaoEsforco), sem ligar e desligar: liberado, o medidor aparece na conversa. */
   esforco: { estado(): EsforcoEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<EsforcoEstado>; mudar(ligar: boolean): Promise<void> } | null;
+  /**
+   * O adicional "Tema pelo chat" (modulos-tema-core.ts › cartaoTema), o único que é também um módulo com repositório
+   * próprio: assinado, o cartão instala, liga e abre a ficha dele. Só aparece para quem tem ou pode comprar. null = app
+   * que não muda de tema (shared/tema.ts › temTema).
+   */
+  tema: { estado(): TemaEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<TemaEstado>; mudar(ligar: boolean): Promise<void>; /** "Personalizar": abre Configurações › Aparência. */ configurar: () => void } | null;
   /** O bloco "Módulos gratuitos" (modulos-gratis-core.ts): só no meu-bot; nos derivados, quem escolhe os módulos é a ficha. */
   gratuitos: boolean;
   /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
@@ -508,6 +522,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     catch (e) { imp.msg = { text: `✗ ${ipcErrorText(e)}`, bad: true }; }
     imp.lendo = false; render();
   }
+  /** "Instalar" num cartão: a prévia aparece em "Meus módulos", mais abaixo, e a tela vai até ela. */
+  const instalarDe = (repositorio: string): void => { focarImportar = true; void pedirPrevia(repositorio).then(() => { focarImportar = true; render(); }); };
+  /** A ficha de um módulo que já está na máquina; `ligar` = já pede para ligar, com o andamento à vista nela. */
+  const abrirFicha = (id: string, ligar = false): void => { aberto = id; aba = "geral"; if (ligar) void acao(id, () => deps.api.modulosLigar(id)); else render(); };
   async function instalarPrevia(p: ModuloPrevia): Promise<void> {
     imp.msg = null;
     await acao("importar", async () => {
@@ -649,6 +667,32 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     try { await cb.mudar(ligar); } catch (e) { cobrinhaErro = `Não deu para gravar a escolha: ${ipcErrorText(e)}`; }
     cobrinhaOcupada = false; render();
   }
+  /* ---------- o módulo "Inspector" (Adicionais, com o Controle externo): ligar e desligar gravam a escolha do app; ligado, a linha dele está em Páginas ---------- */
+  let inspectorOcupado = false;
+  let inspectorErro: string | null = null;
+  async function mudarInspector(ins: NonNullable<ModulosPageDeps["inspector"]>, ligar: boolean): Promise<void> {
+    if (inspectorOcupado) return;
+    inspectorOcupado = true; inspectorErro = null; render();
+    try { await ins.mudar(ligar); } catch (e) { inspectorErro = `Não deu para gravar a escolha: ${ipcErrorText(e)}`; }
+    inspectorOcupado = false; render();
+  }
+  function cartaoDoInspector(ins: NonNullable<ModulosPageDeps["inspector"]>): HTMLElement {
+    const v = cartaoInspector(ins.escolha());
+    const c = el("div", "modulo-cartao modulo-cartao-fixo modulo-cartao-inspector");
+    const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "I"), el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
+    c.append(topo, el("strong", "", INSPECTOR.rotulo), el("span", "hint", INSPECTOR.categoria), el("p", "hint modulo-cartao-desc", INSPECTOR.descricao), el("span", "", v.linha));
+    if (inspectorErro !== null) c.append(el("p", "hint bad-hint", inspectorErro));
+    const acao = v.acao;
+    if (acao !== null) {
+      const a = el("div", "admin-actions");
+      const b = btn(acao.rotulo, acao.ligar ? "btn-primary" : "btn-ghost", () => { void mudarInspector(ins, acao.ligar); }, inspectorOcupado);
+      b.setAttribute("aria-label", `${acao.rotulo} ${INSPECTOR.rotulo}`);
+      a.append(b);
+      if (v.abrir) a.append(btn("Abrir", "btn-ghost", () => ins.abrir()));
+      c.append(a);
+    }
+    return c;
+  }
   function cartaoDaCobrinha(cb: NonNullable<ModulosPageDeps["cobrinha"]>): HTMLElement {
     const v = cartaoCobrinha(cb.ligada(), daTelaVazia()?.rotulo ?? null);
     const c = el("div", "modulo-cartao modulo-cartao-fixo");
@@ -669,7 +713,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
    * tela (ocupado, espera, erro) e desenha o cartão pela vista pura (cartaoAnexos, cartaoFila).
    */
   type DepAdicional = NonNullable<ModulosPageDeps["anexos"]>;
-  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug" | "users-round" | "smartphone" | "sparkles"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
+  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug" | "users-round" | "smartphone" | "sparkles" | "palette"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
   const novoAdicional = (rotulo: string, ic: Adicional["icone"], classe: string, descricao: string, vista: Adicional["vista"], dep: DepAdicional, configurar: (() => void) | null = null, area = "Conversa"): Adicional =>
     ({ rotulo, icone: ic, classe, descricao, vista, dep, configurar, area, ocupado: false, espera: null, erro: null, info: null, timer: null });
   const ax: Adicional | null = deps.anexos === null ? null : novoAdicional("Anexos na conversa", "paperclip", "modulo-cartao-anexos", DESCRICAO_ANEXOS, cartaoAnexos, deps.anexos);
@@ -684,6 +728,12 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   // A vista só é pedida com o cartão à mostra (acessoWebAparece), quando ela não é null.
   const wx: Adicional | null = deps.acessoWeb === null ? null : novoAdicional("Acesso pela web", "smartphone", "modulo-cartao-acesso-web", DESCRICAO_ACESSO_WEB, (e) => cartaoAcessoWeb(e as AcessoWebEstado)!, deps.acessoWeb, null, "Celular");
   const acessoWebAparece = (): boolean => { const e = deps.acessoWeb?.estado() ?? null; return e !== null && cartaoAcessoWeb(e) !== null; };
+  /** O módulo do tema nesta máquina; só com a lista lida e a máquina respondendo dá para dizer que falta instalar. */
+  const temaNaMaquina = (): ModuloDoTema => (listas === null ? (erro === null ? "lendo" : "sem-resposta")
+    : listas.some((l) => l.erroMaquina !== null) ? "sem-resposta" : listaDo(MODULO_TEMA)?.modulos.find((x) => x.id === MODULO_TEMA) ?? "fora");
+  // Como o do Acesso pela web: a vista só é pedida com o cartão à mostra (temaAparece), quando ela não é null.
+  const tx: Adicional | null = deps.tema === null ? null : novoAdicional("Tema pelo chat", "palette", "modulo-cartao-tema", DESCRICAO_TEMA, (e) => cartaoTema(e as TemaEstado, temaNaMaquina())!, deps.tema, deps.tema.configurar, "Aparência");
+  const temaAparece = (): boolean => { const e = deps.tema?.estado() ?? null; return e !== null && cartaoTema(e, temaNaMaquina()) !== null; };
   const pararAd = (ad: Adicional): void => { if (ad.timer !== null) clearTimeout(ad.timer); ad.timer = null; };
   async function adConferir(ad: Adicional, automatico: boolean): Promise<boolean> {
     if (!automatico) { ad.ocupado = true; ad.erro = null; ad.info = null; render(); }
@@ -706,6 +756,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (acao === "marketplace") { abrirMarketplaceEm(b, caminho); return; }
     if (acao === "conferir") { await adConferir(ad, false); return; }
     if (acao === "configurar") { ad.configurar?.(); return; }
+    // O do tema é também um módulo: instalar passa pela prévia (repositório, commit e arquivos), e ligar acontece na ficha.
+    if (ad === tx && acao === "instalar") { instalarDe(REPO_TEMA); return; }
+    if (ad === tx && (acao === "abrir" || acao === "ligar")) { abrirFicha(MODULO_TEMA, acao === "ligar"); return; }
     ad.ocupado = true; ad.erro = null; ad.info = null; render();
     try {
       if (acao === "ligar" || acao === "desligar") await ad.dep.mudar(acao === "ligar");
@@ -727,7 +780,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
     c.append(topo, el("strong", "", ad.rotulo), el("span", "hint", ad.area), el("p", "hint modulo-cartao-desc", ad.descricao));
     if (ad.espera !== null && !e.liberado) {
-      c.append(el("p", "hint", textoDaEspera(ad.espera, ad.rotulo).replace("os módulos liberam aqui", "o cartão passa a Ligar")));
+      c.append(el("p", "hint", textoDaEspera(ad.espera, ad.rotulo).replace("os módulos liberam aqui", ad === tx ? "o cartão passa a Instalar" : "o cartão passa a Ligar")));
       const a = el("div", "admin-actions");
       a.append(btn(ad.ocupado ? "Conferindo…" : "Já paguei, conferir", "btn-primary", () => { void adConferir(ad, false); }, ad.ocupado));
       a.append(btn("Voltar à oferta", "btn-ghost", () => { pararAd(ad); ad.espera = null; render(); }));
@@ -745,12 +798,13 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens e a status line). */
   function blocoAdicionais(): HTMLElement | null {
-    const lista = [ax, fx, ex, mx, sx, cx, acessoWebAparece() ? wx : null].filter((a): a is Adicional => a !== null);
+    const lista = [ax, fx, ex, mx, sx, cx, temaAparece() ? tx : null, acessoWebAparece() ? wx : null].filter((a): a is Adicional => a !== null);
     if (lista.length === 0) return null;
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));
     const grade = el("div", "modulo-cartoes");
-    grade.append(...lista.map(cartaoDoAdicional));
+    // O Inspector vem logo depois do Controle externo (MCP), de que ele depende.
+    for (const a of lista) { grade.append(cartaoDoAdicional(a)); if (a === cx && deps.inspector !== null) grade.append(cartaoDoInspector(deps.inspector)); }
     box.append(grade);
     return box;
   }
@@ -803,9 +857,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       if (v.acao !== null) {
         const instala = v.acao.tipo === "instalar";
         const b = btn(v.acao.rotulo, instala ? "btn-primary" : "btn-ghost", () => {
-          if (!instala) { aberto = g.id; aba = "geral"; render(); return; }
-          // A prévia aparece em "Meus módulos", mais abaixo: a tela vai até ela.
-          focarImportar = true; void pedirPrevia(g.repositorio).then(() => { focarImportar = true; render(); });
+          if (instala) instalarDe(g.repositorio); else abrirFicha(g.id);
         }, instala && imp.lendo);
         b.setAttribute("aria-label", `${v.acao.rotulo} ${g.rotulo}`);
         const a = el("div", "admin-actions"); a.append(b); c.append(a);

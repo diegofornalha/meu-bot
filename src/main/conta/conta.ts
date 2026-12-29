@@ -91,10 +91,17 @@ function garantirFoto(s: SessaoGuardada): void {
     finally { fotoBuscando = null; }
   })();
 }
+const ouvintesMudanca = new Set<() => void>();
+/**
+ * Quem quer saber de toda mudança da conta guardada (entrou, saiu, a licença foi relida): o que só vale com um
+ * adicional confere se ainda vale (o Inspector encerra a interface dele quando a conta perde o Controle externo).
+ */
+export function aoMudarConta(cb: () => void): void { ouvintesMudanca.add(cb); }
 const avisar = (): ContaView => {
   const v = contaView(); broadcast("conta:changed", v); sendToPicker("conta:changed", v);
   // No Gestão a lista de pessoas depende do papel da conta (picker.ts): entrou, saiu ou o papel mudou → o seletor relê.
   if (caps().supportAdmin) refreshPickerIfOpen();
+  for (const cb of ouvintesMudanca) { try { cb(); } catch (e) { log(`[conta] ao mudar: ${e instanceof Error ? e.message : String(e)}`); } }
   return v;
 };
 /** Há sessão guardada neste Mac? É o portão: sem conta, o app só mostra o seletor com o cartão de login. */

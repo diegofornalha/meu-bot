@@ -148,6 +148,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["O medidor de esforço ao lado do modelo, na conversa", "Cinco níveis: Baixo, Médio, Alto, Muito alto e Máximo", "A escolha é por máquina e vale para as próximas mensagens", "Vale também para as perguntas ao lado da conversa"],
     exige: "Depois do pagamento, o medidor aparece sozinho na conversa, sem nada para instalar. Os níveis dependem do Claude Code da máquina: os mais altos só aparecem onde ele os aceita.",
   },
+  "meu-bot-tema": {
+    slug: "tema-pelo-chat", tipo: "app", nome: "Tema pelo chat",
+    resumo: "Mude as cores do app pedindo ao agente na conversa: \"deixe o app rosa\".",
+    descricao: "Escreva na conversa como quer o app (\"deixe rosa\", \"um tema claro com verde\", \"mais contraste\") e o agente monta as cores, que valem na hora, em todas as janelas. O mesmo tema aparece em Configurações › Aparência, para ajustar à mão: destaque, fundo, texto, barra lateral, contraste e fonte. Se uma combinação deixar o texto difícil de ler, o app a corrige sozinho. É uma assinatura mensal à parte: o plano Pro não inclui. Se você cancelar, o app volta ao tema de sempre e o seu fica guardado para quando voltar.",
+    inclui: ["Mudar o tema escrevendo na conversa, com Desfazer na resposta", "O tema em Configurações › Aparência, para ajustar à mão", "Destaque, fundo, texto, barra lateral, contraste e fonte", "Copiar o seu tema e colar em outro computador"],
+    exige: "Depois do pagamento, instale em Módulos › Tema pelo chat: o módulo já sai ligado. O tema vale no app meu-bot do computador; o Claude Code Compartilhado não o usa.",
+  },
   "meu-bot-acesso-web": {
     slug: "acesso-pela-web", tipo: "app", nome: "Acesso pela web",
     resumo: "Use o seu meu-bot pelo celular, numa página da web, sem instalar app.",

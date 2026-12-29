@@ -2,6 +2,40 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## Tema personalizado, do módulo "Tema pelo chat" (29 dez 2026)
+
+Adicional pago à parte (`meu-bot-tema`, R$ 97/mês; o Pro não o inclui, o super admin sempre tem). Só no meu-bot: o
+Claude Code Compartilhado, os apps de admin e os de página única ficam com o tema do app (`temTema`,
+`src/shared/tema.ts`).
+
+- **O tema** é um nome, quatro cores (`destaque`, `fundo`, `texto`, `lateral`), o `contraste` (0 a 1) e a `fonte`
+  (`padrao`, `serifa`, `mono`). `derivarTema` tira disso as 18 propriedades de `tokens.css` (`TOKENS_DO_TEMA`), em
+  OKLab, com os degraus medidos nas cores do próprio app: o tema inicial com contraste 0,5 fica praticamente igual ao
+  que já era. O fundo escolhido nunca muda. Texto, destaque e barra lateral andam só o quanto precisam para se ler (4,5
+  no texto, 3 no destaque e nos estados), e a tela conta o que o app ajustou (`fraseDosAjustes`). Cor nova em
+  `tokens.css` que deva seguir o tema entra em `TOKENS_DO_TEMA`.
+- **Nas janelas** (`src/main/tema/tema.ts`, o único lugar que decide o `nativeTheme.themeSource`): cada janela do app
+  recebe a paleta por `webContents.insertCSS`. O Chromium põe essa folha **antes** das folhas da página, então o seletor
+  é `:root:root`: um `:root` simples perderia para o `tokens.css` (medido no Electron 44). A folha morre com o documento e
+  volta a cada página que a janela carrega. O claro ou escuro sai do fundo do tema, e é só isso que as páginas de módulo
+  e o Navegador seguem.
+- **O que fica guardado:** um tema só, para todas as máquinas, em `temaPersonalizado` no `settings.json` do app, com o
+  estado anterior para o Desfazer. Voltar ao tema do app, ou escolher claro ou escuro, não apaga o da pessoa.
+- **Quem pode mudar** (`src/main/tema/tema-adicional.ts`): a janela com o adicional (na conta ou na licença da máquina)
+  **e** o módulo `tema` ligado na máquina dela (`temaHosts`, anotado quando o app lê, liga ou desliga os módulos). É por
+  isso que o cartão de Configurações nasce ao instalar, sem reiniciar. Voltar ao tema do app vale sempre. Sem o
+  adicional, lido com certeza em todas as janelas abertas, o app volta ao tema dele e guarda o da pessoa (`suspenso`);
+  uma falha de leitura não muda nada.
+- **A tela** é `configuracoes/tema-personalizado.ts` (o que mostrar em cada caso: `lib/tema-personalizado-core.ts`), e o
+  cartão de Módulos, `modulos/modulos-tema-core.ts`. Arrastar o seletor de cor manda dezenas de mudanças com o mesmo
+  `gesto`, que contam como uma só para o Desfazer.
+- **O módulo** mora no repositório dele (`meu-bot-modulos/meu-bot-tema`) e só grava, na máquina, as regras de como o
+  agente propõe um tema. Quem muda a tela é sempre o app.
+- **Pela conversa:** o agente pede o tema num bloco ` ```tema ` da resposta, e o app conta a ele o tema em uso numa
+  nota da mensagem. Está em [agente.md](agente.md), "O tema do app pela conversa".
+- **Testes:** `tema-core` (cores, leitura e uma grade de combinações em que tudo tem de se ler), `tema-estado` (Desfazer,
+  suspenso, direito), `tema-tela`, `modulos-tema`, `tema-nativo` e `tema-chat` (a conversa), em `scripts/tests/`.
+
 ## Tutoriais pelo plano e "Módulos gratuitos" (29 dez 2026)
 
 - **Tutoriais:** o campo `pagina` da ficha do tutorial (`lib/tutoriais.ts`) diz sem qual página ele não se faz: o 9
@@ -418,7 +452,7 @@ cliente (um `claude mcp add` ou um trecho de `mcp.json`); o app só gera o texto
   ferramenta que o app não tem responde na hora com o motivo ("não está disponível: este app não tem o Navegador"),
   sem tocar o app. A explicação da seção em Configurações segue a mesma conta (`renderer/lib/controle-texto.ts`).
 - **Configuração** (`settings.json`: `mcpLigado`, `mcpExecucao`, `mcpPorta` null = padrão da variante, `mcpToken`) e
-  porta por produto (`Produto.portaMcp`: 7830 meu-bot, 7831 staging, 7833 admin, 7834 admin-mac, 7835 inspector-staging;
+  porta por produto (`Produto.portaMcp`: 7830 meu-bot, 7831 staging, 7833 admin, 7834 admin-mac;
   fora da 7822 do Rambox). IPC `controle-remoto:status|ligar|execucao|porta|regenerar` (shared);
   `controle-remoto:changed` repinta as outras janelas.
 - **Tela** (`renderer/configuracoes/controle-remoto.ts`, grupo `#mcp-group`): os dois interruptores, status, chave
@@ -1362,12 +1396,27 @@ menu.
 interruptor era travado. Como a PR anterior destravou o interruptor na tela, ele salvava e a tela remarcava a caixa
 no primeiro repinte. Agora os dois leem o arquivo.
 
-## meu-bot-inspector-staging: o MCP Inspector dentro do app (15 nov 2026)
+## Inspector: o MCP Inspector dentro do app, como módulo (15 nov 2026; módulo desde 29 dez 2026)
 
-Um app de teste a mais, no molde do meu-bot-finance-staging (`staging(CLIENT, "inspector-staging", 8793, 7835)` em
-`variant-core.ts`): nome, ícone, dados e portas próprios, nasce como cópia dos dados do meu-bot-staging, só no canal
-staging (`.zip` + `.sig`, sem `.dmg`), nunca na estável nem no site. A diferença é a capacidade `inspector` (true só
-nele): a barra lateral ganha o botão **Inspector** e a janela abre nessa página (`abreEm: "inspector"`).
+Nasceu num app de teste próprio, o `meu-bot-inspector-staging`. Em 29 dez 2026 o dono decidiu que módulo não tem app:
+o app saiu da tabela de produtos e da release, e o Inspector passou a ser um **módulo do app**. Na página Módulos há o
+cartão **Inspector**, no bloco Adicionais, logo depois do "Controle externo (MCP)", com Ligar e Desligar; ligado, a
+linha **Inspector** aparece em Páginas. Nasce desligado.
+
+- **Onde existe** (`src/shared/inspector-modulo.ts`, pura e testada): em todo app da pessoa com lateral (o meu-bot, o
+  meu-bot-staging e os derivados, como o Compartilhado), com o controle externo rodando no próprio app e fora do Windows
+  (a interface sobe pelo npx deste computador, e isso só foi provado no macOS). App de uma página só não mostra o
+  cartão. A ficha de um derivado com `"inspector": true` tem a página sempre presente, sem cartão, como era no app antigo.
+- **Vem com o adicional Controle externo (MCP)** (ou o Pro; o super admin tem): sem ele o cartão explica e não tem
+  Ligar. O motivo é a chave da interface, abaixo: ela fica num arquivo da pasta de dados enquanto a interface está de
+  pé, e liberada a quem não tem o adicional seria um jeito de usar o controle externo sem ele.
+- **A escolha** é do app (`settings.inspector`), não da máquina. Desligar fecha a aba, esconde a linha e encerra a
+  interface (o processo, o arquivo de sessão e a chave dela); o main recusa `inspector:abrir` e o `<webview>` com o
+  módulo desligado (`inspector/ligado.ts`), e o `pagina_abrir` do controle externo deixa de listar a página.
+- **Quando o módulo deixa de valer com a interface de pé** (a conta saiu, ou perdeu o adicional: a licença também
+  vence pelo relógio, sem evento nenhum), a interface é encerrada do mesmo jeito: na mudança da conta
+  (`conta.ts › aoMudarConta`) e, de todo modo, no primeiro pedido que bate no controle externo, que lê o módulo a cada
+  pedido e recusa a chave da interface com 403 (`controle-remoto-core.ts › ERRO_INSPECTOR_DESLIGADO`).
 
 - **O que a página mostra:** a interface oficial do `@modelcontextprotocol/inspector` (linha v2), num `<webview>`,
   já conectada ao controle externo (MCP) do próprio app: lista e chama `app`, `nav_*`, `terminal_*`… O app aparece
@@ -1382,18 +1431,27 @@ nele): a barra lateral ganha o botão **Inspector** e a janela abre nessa págin
 - **Transporte e autenticação:** na v2 quem fala com o servidor MCP é o backend Node do Inspector (não há mais o proxy
   da v1), por streamable-http. O pedido chega ao app sem `Origin` e com `Host` de loopback: o `pedidoOk` não mudou. O
   `GET /mcp` (SSE) que o transporte tenta depois do `initialize` leva o 405 de sempre e a conexão segue só com `POST`.
+  Vale também no app em que a pessoa nunca ligou o controle externo dela: quem traz a chave da interface recebe a
+  recusa do próprio pedido (`controle-remoto-core.ts › entradaInterna`), e não o 401 de "desligado", que o Inspector
+  lê como falta de autenticação ("Re-authentication required").
   O `Authorization: Bearer` do app vai no campo `headers` do arquivo de sessão (0600), nunca na linha de comando. A
   interface conecta sozinha pelo deep link dela (`?serverUrl=…&transport=http&autoConnect=<token da API>`), que usa a
   linha `deep-link` do arquivo, cabeçalhos inclusive.
-- **Controle externo:** abrir a página liga o controle externo deste app se ele estava desligado (e grava "ligado").
-  Trocar a porta ou a chave em Configurações faz a próxima abertura da página subir o Inspector de novo.
+- **Controle externo:** abrir a página sobe o servidor do controle externo se ele não estava de pé, com uma chave só
+  do Inspector e só desta sessão (`controle-remoto.ts › abrirParaOInspector`): não grava "ligado" nem entrega a chave
+  da pessoa. Ela é a única chave que vai para o disco (o arquivo de sessão), e por isso tem vida curta: nasce quando a
+  interface sobe, só entra com o módulo valendo (ligado e com o adicional, lido a cada pedido) e deixa de existir
+  quando a interface para; o servidor desce junto se só ela o segurava. A página própria de um derivado usa outra
+  chave, que nunca sai da memória. Trocar a porta em Configurações faz a próxima abertura da página subir o Inspector
+  de novo.
 - **Quando não sobe:** a página mostra o que falta, em pt-BR, e "Tentar de novo": sem Node/npx neste Mac, Node mais
   antigo que o 22.19, sem internet na primeira vez (o npx baixa o pacote), porta do controle externo ocupada.
   `MEU_BOT_INSPECTOR_NPX=<caminho>` aponta outro npx.
 - **Cuidado (do README do Inspector):** quem consegue abrir a página da interface age por ela. Ela só escuta em
-  127.0.0.1, mas outra conta deste mesmo Mac alcança o loopback. É um app de teste; as ferramentas de execução
+  127.0.0.1, mas outra conta deste mesmo Mac alcança o loopback. É ferramenta de desenvolvimento, e por isso nasce
+  desligada; as ferramentas de execução
   (`terminal_digitar`, `nav_js`) seguem atrás do interruptor de Configurações.
-- **Empacotar à mão:** `npm run dist:inspector-staging` de dentro do worktree. Teste: `scripts/tests/inspector-core.test.mjs`.
+- **Testes:** `scripts/tests/inspector-core.test.mjs` (a subida) e `scripts/tests/inspector-modulo.test.mjs` (o módulo).
 
 ## Vigia do Grok Bot (22 nov 2026)
 
@@ -1416,7 +1474,7 @@ nele): a barra lateral ganha o botão **Inspector** e a janela abre nessa págin
 
 - No produto base o app só conhece o Claude. O Grok (xAI) é o módulo `grok` do complemento `meu-bot-grok`, ligado na
   página Módulos; o que ele instala e o login estão em
-  [meu-bot-diego.md › Motor de IA trazido por módulo](meu-bot-diego.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
+  [modulos.md › Motor de IA trazido por módulo](modulos.md#motor-de-ia-trazido-por-módulo-24-nov-2026).
 - Já no `main`: o complemento em `ADDONS` (`src/main/app/variant-core.ts`, #516) e a lista de modelos vinda da máquina
   (`src/shared/modelos.ts`, #515), sem nome de provedor escrito no app.
 - Saiu do app em 24 nov (#518): `src/main/agente/xai*`, os canais `xai-login:*`, a linha "xAI (Grok)" da lateral, o

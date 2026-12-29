@@ -13,6 +13,7 @@ import {
   type SettingsFile,
  normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem, ehDeAntesDaVistaSimples, desligaControleDeAntes } from "./settings-normalize";
 import { compareVersions } from "../atualizacao/updater-core";
+import type { TemaGuardado } from "../tema/tema-core";
 
 export { isBackendModel, isValidHost } from "./settings-normalize";
 
@@ -97,6 +98,22 @@ export function setBackendPortForHost(host: string, port: number): void {
   persist();
 }
 export const getTheme = (): Theme => file.theme;
+/** O tema personalizado guardado (módulo "Tema pelo chat"). Quem decide o que entra e aplica nas janelas é o src/main/tema. */
+export const getTemaGuardado = (): TemaGuardado => file.temaPersonalizado;
+export function setTemaGuardado(g: TemaGuardado): void {
+  if (g === file.temaPersonalizado) return;
+  file.temaPersonalizado = g;
+  persist();
+}
+/** O módulo Tema pelo chat está ligado nesta máquina, pela última vez que o app leu os módulos dela. */
+export const isTemaHost = (host: string): boolean => file.temaHosts.includes(host);
+/** Anota o que a máquina disse; devolve se mudou (quem anota avisa as janelas). */
+export function setTemaHost(host: string, ligado: boolean): boolean {
+  if (!isValidHost(host) || isTemaHost(host) === ligado) return false;
+  file.temaHosts = ligado ? [...file.temaHosts, host] : file.temaHosts.filter((h) => h !== host);
+  try { persist(); } catch { /* cortesia: a próxima leitura dos módulos anota de novo */ }
+  return true;
+}
 export const getContextBudget = (): number => file.contextBudgetTokens;
 export const getMemoryEveryTurns = (): number => file.memoryEveryTurns;
 /** Zoom da interface (nível -8..8, 0 = 100%); quem aplica nas janelas é zoom.ts. */
@@ -116,6 +133,8 @@ export function setDadosNoDrive(ligado: boolean): void { if (file.dadosNoDrive =
 /** URL do repositório de módulos escolhida em Configurações; "" = a padrão do produto. */
 export const getModulosRepo = (): string => file.modulosRepo;
 /** Adicional "Anexos na conversa": a escolha deste app na página Módulos (null = nunca escolheu). */
+/** O módulo "Inspector" está ligado (página Módulos)? */
+export const getInspectorModulo = (): boolean => file.inspector;
 export const getAnexosEscolha = (): boolean | null => file.anexos;
 /** Adicional "Fila de mensagens": a escolha deste app na página Módulos (null = nunca escolheu). */
 export const getFilaEscolha = (): boolean | null => file.fila;
@@ -283,6 +302,7 @@ export const settingsView = (host?: string): SettingsView => ({
   instagramavel: file.instagramavel,
   abaFixa: file.abaFixa,
   cobrinha: file.cobrinha,
+  inspector: file.inspector,
   anexos: file.anexos,
   fila: file.fila,
   modulosRepo: file.modulosRepo,
@@ -360,6 +380,7 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.recursosAvancados !== undefined) file.recursosAvancados = update.recursosAvancados === true;
   if (update.aceleracaoHardware !== undefined) file.aceleracaoHardware = update.aceleracaoHardware === true;
   if (update.cobrinha !== undefined) file.cobrinha = update.cobrinha === true;
+  if (update.inspector !== undefined) file.inspector = update.inspector === true;
   if (update.anexos !== undefined) file.anexos = update.anexos === true;
   if (update.fila !== undefined) file.fila = update.fila === true;
   if (update.modulosRepo !== undefined) {

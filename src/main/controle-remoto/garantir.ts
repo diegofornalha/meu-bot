@@ -1,9 +1,10 @@
 /**
  * "Preciso do controle externo (MCP) de pé": sobe o servidor se ainda não está e devolve como falar com ele (porta,
  * chave, endereço), ou o que falta, em pt-BR. É o que a página própria de um derivado recebe em
- * `api.controleRemoto.garantir` (src/main/extensao; o Vídeo de tela grava o app por ele). Como o Inspector
- * (inspector.ts › garantirControle), usa a chave interna da sessão (controle-remoto.ts › abrirParaUsoInterno): não grava
- * "ligado" nas configurações da pessoa, não entrega a chave dela e não depende do adicional nem dos grupos.
+ * `api.controleRemoto.garantir` (src/main/extensao; o Vídeo de tela grava o app por ele). Usa a chave interna da
+ * sessão (controle-remoto.ts › abrirParaUsoInterno), que nunca sai da memória: não grava "ligado" nas configurações da
+ * pessoa, não entrega a chave dela e não depende do adicional nem dos grupos. (O Inspector tem a chave dele, que vai
+ * num arquivo e por isso só vale com o módulo ligado: abrirParaOInspector.)
  */
 import type { ControleRemotoGarantido } from "../../shared/ipc";
 import { caps } from "../app/variant";
