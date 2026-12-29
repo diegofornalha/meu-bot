@@ -13,9 +13,9 @@ import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
 export interface ModuloGratis { id: string; rotulo: string; descricao: string; repositorio: string; publicado: boolean }
 /** Os produtos deles estão em MODULOS_LIVRES (backend-colima/licenca.js): a máquina os aceita sem licença. */
 export const MODULOS_GRATIS: readonly ModuloGratis[] = [
-  { id: "claude", rotulo: "Claude Code", descricao: "O agente da Anthropic, com a sua conta do Claude ou a sua chave de API.", repositorio: "https://github.com/meu-bot-modulos/meu-bot-claude", publicado: false },
-  { id: "codex", rotulo: "Codex", descricao: "O agente da OpenAI, com a sua conta do ChatGPT ou a sua chave de API.", repositorio: "https://github.com/meu-bot-modulos/meu-bot-codex", publicado: false },
-  { id: "muse", rotulo: "Muse Code", descricao: "O agente da Meta, com a sua conta da Meta ou a sua chave de API.", repositorio: "https://github.com/meu-bot-modulos/meu-bot-muse", publicado: false },
+  { id: "claude", rotulo: "Claude Code", descricao: "O agente da Anthropic, com a sua conta do Claude ou a sua chave de API.", repositorio: "https://github.com/meu-bot-modulos/meu-bot-claude", publicado: true },
+  { id: "codex", rotulo: "Codex", descricao: "O agente da OpenAI, com a sua conta do ChatGPT ou a sua chave de API.", repositorio: "https://github.com/meu-bot-modulos/meu-bot-codex", publicado: true },
+  { id: "muse", rotulo: "Muse Code", descricao: "O agente da Meta, com a sua conta da Meta ou a sua chave de API.", repositorio: "https://github.com/meu-bot-modulos/meu-bot-muse", publicado: true },
 ];
 export const CATEGORIA_GRATIS = CATEGORIA_DE_AGENTE;
 export const TITULO_GRATIS = "Módulos gratuitos";
