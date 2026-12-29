@@ -66,14 +66,14 @@ function regex(s) { try { return typeof s === 'string' && s.length <= 300 ? new 
 
 /**
  * Módulos ligados para `perfil`, já filtrados pela licença (`produtoOk(nome)`). Devolve
- * { mcp: {nome: config}, regras: [texto], acoes: [{ padroes: RegExp[], maxTurns, adendo }], bloqueadas: [nome], ids: [id] }.
+ * { mcp: {nome: config}, origens: {nome: id do módulo que o trouxe}, regras: [texto], acoes: [{ padroes: RegExp[], maxTurns, adendo }], bloqueadas: [nome], ids: [id] }.
  * `bloqueadas` é a união, sem repetição, do que cada módulo que entrou no turno pede (até MAX_BLOQUEADAS nomes por
  * módulo; o que não é nome de ferramenta fica de fora, como o resto do arquivo). Como a lista existe para restringir,
  * o que ficou de fora não some calado: `bloqueadasRecusadas` traz uma linha por módulo ("<id>: …") para o log do turno.
  * `nivel` é o do WhatsApp (nivel-ferramentas.js); sem ele, o `mcpPorPerfil` do WhatsApp não entra.
  */
 function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF, nivel = null } = {}) {
-  const out = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
+  const out = { mcp: {}, origens: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
   let ids = [];
   try { ids = fs.readdirSync(base).filter((d) => ID_RE.test(d)).sort(); } catch (_) { return out; }
   for (const id of ids) {
@@ -88,7 +88,7 @@ function paraPerfil(perfil, produtoOk, { base = BASE, conf = CONF, nivel = null 
     const env = lerEnv(path.join(conf, `${id}.env`));
     const juntar = (mcp) => {
       if (mcp === null || typeof mcp !== 'object') return;
-      for (const [nome, cfg] of Object.entries(mcp)) if (NOME_MCP_RE.test(nome) && cfg !== null && typeof cfg === 'object') out.mcp[nome] = expandir(cfg, env);
+      for (const [nome, cfg] of Object.entries(mcp)) if (NOME_MCP_RE.test(nome) && cfg !== null && typeof cfg === 'object') { out.mcp[nome] = expandir(cfg, env); out.origens[nome] = id; }
     };
     juntar(t.mcp);
     const doPerfil = t.mcpPorPerfil;

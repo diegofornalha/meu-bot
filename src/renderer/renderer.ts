@@ -33,9 +33,11 @@ import { renderMarkdown } from "./lib/markdown.js";
 import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-modelos.js";
 import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
 import { separarFixadas } from "../shared/conversa-marcas.js";
-import type { McpDoTurno } from "../shared/mcps.js";
+import { MODULO_CONEXOES, REPO_CONEXOES, juntarMcps, type McpDoTurno } from "../shared/mcps.js";
+import { rotuloDoId } from "./lib/mcps-core.js";
 import { linhasDoCartao } from "./lib/cartao-conversa-core.js";
 import { abrirCartaoConversa, fecharCartaoConversa } from "./conversa/cartao.js";
+import { abrirListaDeMcps, fecharListaDeMcps, listaDeMcpsAberta } from "./conversa/mcps.js";
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
 import { conversationReferenceText, grupoReferenceText, waReferenceText } from "./lib/reference.js";
 import { providerLabel } from "./lib/provider-label.js";
@@ -67,7 +69,7 @@ import { clampSplitRatio, maxColunas, minDireita, parseSplitPref, splitAdd, spli
 import { recorteOculto, recorteTitulo, recortesPara, parseRecortesPref, type Recorte, type RecortesPref } from "./lib/recortes.js";
 import { favLabel, favOf, favTitleFor } from "./lib/favoritos.js";
 import { rankPalette, type PaletteItem } from "./lib/palette-rank.js";
-import { AGORA, APERTO_MAX, ESPACO_THRESHOLDS, apertoQueCabe, buildSegments, gruposDaLinha, previewLine, segmentosPadrao, SL_TEST_COMMAND, thresholdToWarn, timeUntil } from "./lib/status-line.js";
+import { AGORA, APERTO_MAX, ESPACO_THRESHOLDS, apertoQueCabe, buildSegments, gruposDaLinha, isClaudeModel, previewLine, segmentosPadrao, SL_TEST_COMMAND, thresholdToWarn, timeUntil } from "./lib/status-line.js";
 import { advanceOnboard, FINAL_MESSAGE, SKIPPED_MESSAGE, TOUR_INVITE, initialOnboardState, pickFeedback, welcomeMessage, type Feedback, type OnboardEvent, type OnboardState } from "./lib/onboarding.js";
 import { firstReplyOnHost, FALLBACK_TUTORIAL, clAuth, enterClaude, ligarContasAgente, logoutClaude, navHostsIn, offerClaudeLogin, offerContaExigida, offerSkillFromTurn, refreshClaudeLine, refreshContasClaude, renderContasClaude, contasClaudeView } from "./agente/contas-agente.js";
 import { ctx, ehRemoto } from "./app/ctx.js";
@@ -513,7 +515,7 @@ export interface Tab {
   context: ContextEvent | null;
   /** Último turno concluído (status line). */
   lastTurn: { ms: number; completion: number } | null;
-  /** Os MCPs da última resposta (status line); null = nenhuma ainda, ou quem respondeu não os informa. */
+  /** Os MCPs do agente (status line), da última resposta ou da lista aberta no contador; null = ninguém informou ainda. */
   mcps: McpDoTurno[] | null;
   /** Mensagens escritas durante a resposta: saem sozinhas, na ordem, quando ela termina bem (lib/fila-core.ts). */
   fila: string[];
@@ -680,9 +682,8 @@ let warnedThreshold = 0;
 
 /**
  * A linha de uso nunca quebra nem corta um grupo no meio: se não cabe, sobe um degrau de aperto de cada vez (última
- * resposta e detalhe do contexto, conta, MCPs, idade e prazos, uso, medidores, folga entre grupos, MCPs com falha,
- * contexto) até caber. Medido na linha, não na janela: com a lista aberta ao lado a conversa é mais estreita que a
- * janela.
+ * resposta e detalhe do contexto, conta, idade e prazos, uso, medidores, folga entre grupos, MCPs, contexto) até caber.
+ * Medido na linha, não na janela: com a lista aberta ao lado a conversa é mais estreita que a janela.
  */
 function apertarLinhaDeUso(): void {
   const aplica = (n: number): void => { for (let i = 1; i <= APERTO_MAX; i += 1) ctxLine.classList.toggle(`aperto-${i}`, i <= n); };
@@ -722,9 +723,42 @@ function paintContext(tab: Tab | null): void {
   ctxLine.hidden = false;
   const nodes = gruposDaLinha(segs).map(noDoGrupo);
   if (zoomLevel !== 0) nodes.push(zoomSeg(true));
+  const comFoco = ctxLine.contains(document.activeElement);
   ctxLine.replaceChildren(...nodes);
   apertarLinhaDeUso();
+  // O contador dos MCPs é um botão, e a pintura o refaz: ele continua dizendo que a lista está aberta, e com o foco.
+  const contador = contadorDosMcps();
+  if (listaDeMcpsAberta()) contador?.setAttribute("aria-expanded", "true");
+  if (comFoco) contador?.focus({ preventScroll: true });
 }
+
+/** O contador dos MCPs na linha de uso; null = fora da tela (linha desligada ou recolhida, janela estreita demais, outro provedor). */
+function contadorDosMcps(): HTMLElement | null { const b = ctxLine.querySelector<HTMLElement>(".grp-mcps"); return b === null || b.offsetParent === null ? null : b; }
+/**
+ * A lista dos MCPs do agente desta conversa (conversa/mcps.ts): o clique no contador da linha de uso, ou a paleta. O que
+ * a máquina responde é do agente dela, e não só desta conversa: as outras abas com o mesmo modo acompanham.
+ */
+function abrirMcps(tab: Tab): void {
+  const modulos = modulosPage !== null && paginaAbre("modulos") ? modulosPage : null;
+  abrirListaDeMcps({
+    contador: contadorDosMcps, apoio: ctxLine.parentElement ?? inputEl,
+    lista: () => tab.mcps,
+    consultar: async () => {
+      const r = await window.meuBot.mcpsAgora(tab.id);
+      if ("mcps" in r) { for (const t of tabs.values()) if (t.model === tab.model) t.mcps = r.mcps; paintContext(active()); }
+      return r;
+    },
+    rotuloDoModulo: (id) => modulosPage?.rotuloDoModulo(id) ?? rotuloDoId(id),
+    abrirModulo: modulos === null ? null : (id) => { void modulos.abrirDaLateral(id); },
+    abrirNoTerminal: semTerminal() ? null : () => { void runInTerminal("claude /mcp", "bash", true, true); },
+    conexoes: modulos === null ? null : {
+      naMaquina: () => modulos.situacaoDoModulo(MODULO_CONEXOES), pro: () => proEmVigor(license?.license),
+      instalar: () => { void modulos.instalarPeloLink(REPO_CONEXOES); }, ligar: () => { void modulos.abrirFichaDoModulo(MODULO_CONEXOES, true); }, abrir: () => { void modulos.abrirDaLateral(MODULO_CONEXOES); },
+    },
+  });
+}
+// Os nós da linha são refeitos a cada pintura: o clique no contador é ouvido aqui.
+ctxLine.addEventListener("click", (ev) => { const tab = active(); if (tab !== null && ev.target instanceof Element && ev.target.closest(".grp-mcps") !== null) abrirMcps(tab); });
 
 /** Mesma regra do alerta do Hermes no WhatsApp: avisa ao cruzar 80, 90 e 95% da sessão de 5 h. */
 function checkSessionThreshold(): void {
@@ -780,7 +814,7 @@ function acompanhar(id: string | null): void {
 function activate(id: string, opts: { lida?: boolean } = {}): void {
   // App de página única: nenhuma conversa toma a frente (nem a de uma notificação).
   if (caps.paginaUnica !== null) return;
-  fecharCartaoConversa();
+  fecharCartaoConversa(); fecharListaDeMcps();
   deactivatePage();
   const prev = active();
   if (prev !== null) prev.draft = inputEl.value;
@@ -960,6 +994,7 @@ function detachTab(id: string): void {
   if (tab === undefined) return;
   tabs.delete(id);
   refreshTabBadges();
+  if (id === activeId) fecharListaDeMcps();
   fecharCartaoConversa(tab.tabEl); // o cartão dela não fica solto na tela (a última aba não tem vizinha que o feche)
   tab.tabEl.remove();
   tab.messagesEl.remove();
@@ -1733,6 +1768,8 @@ function buildPaletteItems(): PaletteItem[] {
   add({ id: "a:quick", kind: "action", label: "Entrada rápida: mostrar", detail: settings?.quickEntryShortcut ?? "" }, () => window.meuBot.toggleQuickEntry());
   if (cur !== null) {
     add({ id: "a:info", kind: "action", label: "Informações da conversa atual", detail: "máquina, modo, datas e sessão", keywords: ["cartão", "detalhes", "info", "sobre"] }, () => abrirCartao(cur));
+    // A lista é da linha de uso: mesmo com ela estreita demais para o contador, quem tem a linha chega aos MCPs por aqui.
+    if (comStatusline() && isClaudeModel(cur.model)) add({ id: "a:mcps", kind: "action", label: "MCPs do agente", detail: "quais são, as ferramentas de cada um e o que falhou", keywords: ["mcp", "mcps", "ferramentas", "conexões", "conectores", "servidores"] }, () => abrirMcps(cur));
     { const fixada = index.get(cur.id)?.pinnedAt !== undefined;
       add({ id: "a:fixar", kind: "action", label: fixada ? "Desafixar a conversa atual" : "Fixar a conversa atual", detail: fixada ? "volta para a lista por data" : "fica no topo da lista, em Fixadas", keywords: ["fixar", "pin", "alfinete", "topo", "favorita"] }, () => fixarConversa(cur.id, !fixada)); }
     add({ id: "a:nao-lida", kind: "action", label: "Marcar a conversa atual como não lida", detail: "o ponto fica até você abrir a conversa de novo", keywords: ["não lida", "nao lida", "unread", "lembrar", "depois"] }, () => marcarNaoLida(cur.id, true));
@@ -2315,7 +2352,7 @@ window.meuBot.on("chat:context", (c: ContextEvent) => {
 window.meuBot.on("chat:mcps", ({ conversationId, mcps }) => {
   const tab = tabs.get(conversationId);
   if (tab === undefined) return;
-  tab.mcps = mcps;
+  tab.mcps = juntarMcps(tab.mcps, mcps);
   if (tab.id === activeId) paintContext(tab);
 });
 // A memória não tem mais editor nas Configurações: o agente a preenche sozinho e a pessoa ajusta pelo chat.

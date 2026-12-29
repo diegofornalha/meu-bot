@@ -210,10 +210,11 @@ function lastTermLines(t: TermTab, n: number): string {
 
 /**
  * Integração B: "Rodar no terminal" digita o comando (bracketed paste) num terminal desta máquina. Por
- * padrão sem Enter (a pessoa confirma); `enter` só para comandos do próprio app, inofensivos e conhecidos.
+ * padrão sem Enter (a pessoa confirma); `enter` só para comandos do próprio app, inofensivos e conhecidos. `novo`: num
+ * terminal que nasce para isso, para o comando não cair dentro do que já roda no último aberto.
  */
-export async function runInTerminal(code: string, lang: string, enter = false): Promise<void> {
-  const t = await openTerminalTab("focus");
+export async function runInTerminal(code: string, lang: string, enter = false, novo = false): Promise<void> {
+  const t = await openTerminalTab(novo ? "new" : "focus");
   if (t === null || t.id === null) return;
   window.meuBot.termInput(t.id, shellBlockToPaste(code, lang));
   if (enter) window.meuBot.termInput(t.id, "\r");

@@ -2,9 +2,11 @@
  * Linha de uso embaixo da conversa, o desenho: cada grupo (Modelo, Contexto, Uso, MCPs, Limites, Conta, Espaço) é um
  * bloco de duas linhas, rótulo pequeno em cima e valor embaixo. O que entra em cada grupo quem decide é
  * `lib/status-line.ts` (puro, testado); aqui só nascem os nós, sem cor própria (a cor do modo fica na aba) e sem
- * estado. O renderer monta a linha em `paintContext` e mede o aperto em `apertarLinhaDeUso`.
+ * estado. O renderer monta a linha em `paintContext` e mede o aperto em `apertarLinhaDeUso`. O grupo dos MCPs é um botão:
+ * abre a lista deles (conversa/mcps.ts).
  */
 import { el } from "../lib/dom.js";
+import { icone } from "../lib/icones.js";
 import { pontosDoMedidor, type GrupoDeSegmentos, type Segment } from "../lib/status-line.js";
 
 /**
@@ -15,6 +17,7 @@ export function noDoSegmento(s: Segment): HTMLElement {
   const span = el("span", `seg seg-${s.kind}${s.vazio === true ? " seg-vazio" : ""}${s.tone !== undefined ? ` seg-${s.tone}` : ""}${s.nivel !== undefined ? ` nivel-${s.nivel}` : ""}`);
   if (s.title !== undefined) span.title = s.title;
   if (s.pct === undefined) {
+    if (s.kind === "mcps") span.append(icone("plug", 12));
     span.append(el("span", "seg-valor", s.valor ?? s.text));
     if (s.extra !== undefined) span.append(el("span", "seg-extra", s.extra));
     return span;
@@ -35,7 +38,8 @@ export function noDoSegmento(s: Segment): HTMLElement {
 
 /** Um grupo: o rótulo em cima (com o acessório dele, a última resposta ou a idade dos limites) e os segmentos embaixo. */
 export function noDoGrupo(g: GrupoDeSegmentos): HTMLElement {
-  const grupo = el("span", `grp grp-${g.chave}`);
+  const grupo = g.chave === "mcps" ? el("button", `grp grp-${g.chave}`) : el("span", `grp grp-${g.chave}`);
+  if (grupo instanceof HTMLButtonElement) { grupo.type = "button"; grupo.setAttribute("aria-haspopup", "dialog"); grupo.setAttribute("aria-expanded", "false"); }
   const rotulo = el("span", "grp-rot", g.rotulo);
   if (g.acessorio !== undefined) {
     const extra = el("span", `grp-extra seg-${g.acessorio.kind}`, g.acessorio.text);

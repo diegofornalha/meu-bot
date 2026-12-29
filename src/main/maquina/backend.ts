@@ -32,7 +32,7 @@ import { evento } from "../app/depuracao";
 import { netState, noteNetworkError } from "../app/net";
 import { browserAgentPort } from "../navegador/browser";
 import { lerErroDoTurno, planoDeRetomada, type ErroDoTurno } from "../../shared/retomada";
-import { lerMcps, type McpDoTurno } from "../../shared/mcps";
+import { lerMcps, lerMcpsAgora, type McpDoTurno, type McpsAgora } from "../../shared/mcps";
 import { somarUso, usoDoChunk, type UsoDoTurno } from "../../shared/uso-conversa";
 import { gmailAgentePort } from "../google/gmail-api";
 import { looksLikeOffline, offlineMessage } from "../app/net-core";
@@ -404,12 +404,12 @@ export async function deleteBackendSession(host: string, conversationId: string,
 }
 
 /** Pedido JSON ao backend desta máquina pelo túnel; null se não há túnel, a rota não existe ou falhou. */
-export async function backendJson<T>(host: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", pathname: string, body?: unknown, prazo = 8000): Promise<T | null> {
+export async function backendJson<T>(host: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", pathname: string, body?: unknown, prazo = 8000, cabecalhos: Readonly<Record<string, string>> = {}): Promise<T | null> {
   let tunnel: { localPort: number; apiKey: string };
   try { tunnel = await readyTunnel(host, null); } catch { return null; }
   const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), "utf8");
   return new Promise((resolve) => {
-    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: pathname, method, headers: { Authorization: `Bearer ${tunnel.apiKey}`, ...(payload === null ? {} : { "Content-Type": "application/json", "Content-Length": String(payload.length) }) }, timeout: prazo }, (res) => {
+    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: pathname, method, headers: { ...cabecalhos, Authorization: `Bearer ${tunnel.apiKey}`, ...(payload === null ? {} : { "Content-Type": "application/json", "Content-Length": String(payload.length) }) }, timeout: prazo }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () => {
@@ -430,6 +430,18 @@ export function deviceId(): string {
   const user = os.userInfo().username;
   return createHash("sha256").update(`${name}\n${user}`).digest("hex").slice(0, 12);
 }
+
+/**
+ * As pontes que o app entrega ao agente desta máquina (o Navegador e o e-mail), pela porta de cada uma no túnel. O turno
+ * e a lista dos MCPs mandam os mesmos cabeçalhos: o que um tem, a outra mostra.
+ */
+function cabecalhosDasPontes(host: string): Record<string, string> {
+  const navegador = browserAgentPort(host), gmail = gmailAgentePort(host);
+  return { ...(navegador === null ? {} : { "X-Meu-Bot-Browser-Port": String(navegador) }), ...(gmail === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmail) }) };
+}
+/** Os MCPs do agente agora: o backend pergunta à CLI, sem mensagem ao modelo. O prazo é maior que o dele (15 s) mais a vez na fila. */
+export const fetchMcps = async (host: string, perfil: BackendModel): Promise<McpsAgora> =>
+  lerMcpsAgora(await backendJson<unknown>(host, "GET", `/v1/meu-bot/mcps?perfil=${encodeURIComponent(perfil)}`, undefined, 25_000, cabecalhosDasPontes(host)));
 
 /** Licença e devices desta conta (plano, status, membro desde, máquinas); null = backend antigo/fora do ar. */
 export const fetchLicense = (host: string): Promise<LicenseView | null> => backendJson<LicenseView>(host, "GET", "/v1/meu-bot/license");
@@ -721,10 +733,9 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     const t0 = Date.now();
     // Retomada de sessão no backend: diz quantas mensagens do começo ele já conhece.
     const seen = alreadySeenPrefix(plan.outgoing, conv.serverSeen);
-    const browserPort = browserAgentPort(host);
-    const gmailPort = gmailAgentePort(host);
+    const pontes = cabecalhosDasPontes(host);
     // O rótulo da conversa (selo das abas do Navegador, auditoria do Gmail) vai com qualquer ponte ligada.
-    const rotulo = browserPort === null && gmailPort === null ? {} : { "X-Meu-Bot-Browser-Rotulo": Buffer.from((conv.title ?? "conversa do meu-bot").slice(0, 80), "utf8").toString("base64") };
+    const rotulo: Record<string, string> = Object.keys(pontes).length === 0 ? {} : { "X-Meu-Bot-Browser-Rotulo": Buffer.from((conv.title ?? "conversa do meu-bot").slice(0, 80), "utf8").toString("base64") };
     // Modelo do Claude escolhido para esta máquina (botão embaixo do balão): o backend só o usa nos turnos do Claude,
     // inclusive quando outro provedor falha e a conversa cai no agente.
     const modeloClaude = getClaudeModel(host);
@@ -734,7 +745,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     const dasPerguntas = perguntasParaOTurno(host, pelaWeb);
     const esforcoClaude = await esforcoParaOTurno(host);
     const comPerguntas = await dasPerguntas;
-    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", [CABECALHO_DESFAZER]: turnoId, ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...(comPerguntas ? { [CABECALHO_PERGUNTAS]: "1" } : {}), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
+    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", [CABECALHO_DESFAZER]: turnoId, ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...(comPerguntas ? { [CABECALHO_PERGUNTAS]: "1" } : {}), ...rotulo, ...pontes };
     log(`contexto ${conversationId}: modo=${plan.mode} enviadas=${plan.sentCount}/${conv.backendMessages.length}${memory === undefined ? "" : " +memória"} seen=${seen}`);
     let fallbackNote: string | undefined;
     // "Deixe o app rosa": o bloco ```tema vale assim que fecha, com a resposta ainda chegando.

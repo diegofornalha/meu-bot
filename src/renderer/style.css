@@ -256,6 +256,49 @@ body.duo-fechado .cc-abrir-tecla { display: none; }
 @keyframes cc-sobe { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.duo-fechado .cartao-conversa { animation: none; } }
 
+/* A lista dos MCPs do agente (conversa/mcps.ts): o véu e a caixa são os do cartão da conversa. O topo e a sugestão do
+   Conexões ficam parados, e a lista rola entre os dois. */
+.cartao-mcps { width: 340px; gap: 0; padding: 0; overflow: hidden; }
+.mcp-topo { flex: none; display: flex; align-items: flex-start; gap: var(--s-2); padding: var(--s-3) var(--s-3) var(--s-2) var(--s-4); }
+.mcp-titulos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mcp-atualizar:disabled { cursor: default; }
+.mcp-atualizar.girando svg { animation: mcp-gira .9s linear infinite; }
+@keyframes mcp-gira { to { transform: rotate(360deg); } }
+.mcp-lista { flex: 0 1 auto; min-height: 44px; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--s-2) var(--s-2); }
+.mcp-lista .carregando, .mcp-aviso { margin: 0; padding: var(--s-2); }
+.mcp-linha {
+  width: 100%; display: flex; align-items: center; gap: var(--s-1); min-height: 40px; padding: var(--s-1) var(--s-2) var(--s-1) var(--s-1);
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--fg); font: inherit; text-align: left;
+}
+button.mcp-linha { cursor: pointer; }
+button.mcp-linha:hover, button.mcp-linha:focus-visible { background: var(--control-hover); outline: none; }
+.mcp-seta { flex: none; width: 14px; display: grid; place-items: center; color: var(--muted); transition: transform var(--d-1); }
+.mcp-linha[aria-expanded="true"] .mcp-seta { transform: rotate(90deg); }
+.mcp-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mcp-nome-texto, .mcp-origem { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-origem { font-size: 11px; color: var(--muted); }
+.mcp-estado { flex: none; display: flex; align-items: center; gap: 5px; font-size: var(--t-1); color: var(--muted); }
+.mcp-ligado .mcp-estado svg { color: var(--ok); }
+.mcp-falhou .mcp-estado, .mcp-login .mcp-estado { color: var(--warn); }
+.mcp-desligado .mcp-nome-texto { color: var(--muted); }
+.mcp-detalhe { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: 2px var(--s-2) var(--s-3) 22px; font-size: var(--t-1); }
+.mcp-explica { margin: 0; color: var(--fg-2); overflow-wrap: anywhere; }
+.mcp-ferramentas { width: 100%; display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.mcp-ferramentas li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-ferramenta { font-family: var(--mono); font-size: 11px; color: var(--fg-2); }
+.mcp-descricao { color: var(--muted); }
+.mcp-ferramenta + .mcp-descricao { margin-left: var(--s-2); }
+.mcp-sugestao { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-top: 1px solid var(--line); }
+.mcp-sugestao[hidden] { display: none; }
+.mcp-sugestao-texto { display: flex; flex-direction: column; gap: 2px; font-size: var(--t-1); }
+/* Na folha do Duo fechado, alvos de toque, e a descrição de cada ferramenta inteira: sem o ponteiro não há dica. */
+body.duo-fechado .cartao-mcps { padding: 0 0 env(safe-area-inset-bottom, 0px); }
+body.duo-fechado .mcp-linha { min-height: 48px; }
+body.duo-fechado .mcp-ferramentas { gap: var(--s-2); }
+body.duo-fechado .mcp-ferramentas li { white-space: normal; overflow-wrap: anywhere; }
+body.duo-fechado .cartao-mcps .btn-small { min-height: var(--h-3); padding: 0 var(--s-3); }
+@media (prefers-reduced-motion: reduce) { .mcp-atualizar.girando svg { animation: none; opacity: .5; } .mcp-seta { transition: none; } }
+
 .panels { overflow: hidden; position: relative; }
 
 /* Lista lateral */
@@ -883,8 +926,15 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 .ctx-line .seg.nivel-bad, .ctx-line .seg-bad { --seg-cor: var(--bad); }
 .ctx-line .seg-pct { font-weight: 500; color: var(--seg-cor, inherit); }
 .ctx-line .seg:is(.nivel-warn, .nivel-bad, .seg-warn, .seg-bad) .seg-pct { font-weight: 600; }
-.ctx-line .seg-resto::before, .ctx-line:not(.aperto-7) .seg-mcps .seg-extra::before { content: "· "; }
+.ctx-line .seg-resto::before, .ctx-line .seg-mcps .seg-extra::before { content: "· "; }
 .ctx-line .seg-mcps .seg-extra { color: var(--seg-cor, var(--muted)); }
+/* O grupo dos MCPs é um botão, que abre a lista deles (conversa/mcps.ts). O alvo do clique vai até as bordas da linha. */
+.ctx-line .grp-mcps { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ctx-line .grp-mcps::after { content: ""; position: absolute; inset: calc(-1 * var(--s-1)) calc(-1 * var(--grp-folga) + 1px); border-radius: var(--r-1); }
+.ctx-line .grp-mcps:is(:hover, :focus-visible, [aria-expanded="true"])::after { background: var(--tint); }
+.ctx-line .grp-mcps:focus-visible { outline: none; }
+.ctx-line .seg-mcps { gap: 4px; }
+.ctx-line .seg-mcps svg { flex: none; color: var(--seg-cor, var(--muted)); }
 /* Medidor pontilhado: quadradinhos de 1,5 px a cada 3 px, em quatro linhas (LINHAS_DO_MEDIDOR), recortados por uma
    máscara. Enche ponto a ponto (`pontosDoMedidor`, lib/status-line.ts): as colunas cheias e depois os pontos da coluna
    seguinte, na cor do texto; o que falta fica a 15% dela. O renderer só passa as contas (--m-col, --m-cheias, --m-resto). */
@@ -896,20 +946,19 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 }
 /* Estreita: a tela mede a linha (apertarLinhaDeUso, renderer.ts) e sobe um degrau de cada vez até caber, do menos para
    o mais importante. Não é @media: a linha tem a largura da conversa, que no Duo aberto é a janela menos a lista. No
-   último degrau ficam o modelo e os percentuais dos limites (e o Espaço, quando está em aviso). O sétimo aproxima os
+   último degrau ficam o modelo e os percentuais dos limites (e o Espaço, quando está em aviso). O sexto aproxima os
    grupos e os dois limites: em 360 px é o que deixa o percentual do contexto na tela, também com um limite em aviso (o
-   negrito é mais largo). Um MCP com falha fica até quase o fim, mas sai antes do contexto: uma falha que não passa
-   deixaria o celular sem ele para sempre. */
+   negrito é mais largo). Os MCPs ficam até quase o fim, porque são o caminho para a lista deles; no sexto degrau, só a
+   tomada (âmbar quando um falhou) e o número. Saem antes do contexto. */
 .ctx-line.aperto-1 .seg-turn, .ctx-line.aperto-1 .seg-ctx .seg-resto { display: none; }
 .ctx-line.aperto-2 .grp-conta { display: none; }
-.ctx-line.aperto-3 .grp-mcps:not(:has(.nivel-warn)) { display: none; }
-.ctx-line.aperto-4 .seg-age, .ctx-line.aperto-4 .seg-resto { display: none; }
-.ctx-line.aperto-5 .grp-uso { display: none; }
-.ctx-line.aperto-6 .seg-medidor { display: none; }
-.ctx-line.aperto-7 { --grp-folga: var(--s-2); }
-.ctx-line.aperto-7 .grp-espaco:not(:has(.seg-warn, .seg-bad)), .ctx-line.aperto-7 .seg-mcps .seg-valor { display: none; }
-.ctx-line.aperto-8 .grp-mcps { display: none; }
-.ctx-line.aperto-9 .grp-contexto { display: none; }
+.ctx-line.aperto-3 .seg-age, .ctx-line.aperto-3 .seg-resto { display: none; }
+.ctx-line.aperto-4 .grp-uso { display: none; }
+.ctx-line.aperto-5 .seg-medidor { display: none; }
+.ctx-line.aperto-6 { --grp-folga: var(--s-2); }
+.ctx-line.aperto-6 .grp-espaco:not(:has(.seg-warn, .seg-bad)), .ctx-line.aperto-6 .seg-mcps .seg-extra { display: none; }
+.ctx-line.aperto-7 .grp-mcps { display: none; }
+.ctx-line.aperto-8 .grp-contexto { display: none; }
 /* Modo gravação (controle remoto ui_gravacao): o vídeo sai sem a conta (o e-mail está na dica dela) nem a prévia das conversas. */
 body.gravando .ctx-line .grp-conta { display: none; }
 body.gravando .si-previa { visibility: hidden; }

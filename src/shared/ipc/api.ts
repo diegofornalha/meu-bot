@@ -1,7 +1,7 @@
 /** Contrato IPC · A superfície exposta às telas (window.meuBot) e os eventos do main. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { ArquivosDoTurno, Desfeito, Mexeu } from "../desfazer";
 import type { FalaLateral } from "../lateral";
-import type { McpDoTurno } from "../mcps";
+import type { McpDoTurno, McpsAgora } from "../mcps";
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./depuracao";
 import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, ConferenciaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
 import type { AlertPrefs, BackendModel, ClienteMcp, ControleRemotoView, DonoInfo, NetState, SettingsUpdate, SettingsView, WindowInfo, ZoomAction, ZoomState } from "./app";
@@ -482,6 +482,8 @@ export interface MeuBotClientApi {
   quickAck(correlationId: string, ok: boolean, message?: string): void;
   /** Mostra/esconde a janela de entrada rápida (mesmo efeito do atalho global). */
   toggleQuickEntry(): Promise<void>;
+  /** Os MCPs do agente desta conversa agora, com as ferramentas e o motivo de quem não ligou (a máquina pergunta à CLI, sem gastar limite). */
+  mcpsAgora(conversationId: string): Promise<McpsAgora>;
   /** Conta e limites do Claude na máquina desta janela (null se o backend não tem o endpoint). */
   getAccountStatus(): Promise<AccountStatus | null>;
   /** Licença e devices desta conta (plano, status, membro desde, máquinas); null se o backend é antigo/fora do ar. */

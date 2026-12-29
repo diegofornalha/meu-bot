@@ -104,6 +104,13 @@
   (`system/init › mcp_servers`), com o estado de cada servidor. Como a tentativa ainda pode falhar (conta no limite,
   outro provedor), o backend guarda a lista e só a manda com a primeira coisa que ela responde: é sempre a de quem
   respondeu. Se outra conta continua uma resposta parada no meio, vem a lista dela também, e a janela fica com a última.
+- MCPs na hora: `GET /v1/meu-bot/mcps?perfil=` (backend 1.18.58, `mcps-agora.js`) é a lista que o contador da linha de
+  uso abre. Sobe a CLI com os MCPs, a permissão, a pasta e a conta de um turno daquele perfil (o mesmo código do turno,
+  `argsDosMcps` e `ambienteDaCli`) e pergunta pelo canal de controle (`initialize` e `mcp_status`). Não vai mensagem
+  nenhuma: sem turno, o modelo não é chamado e o limite da conta não anda. Volta `{ mcps, parcial }`, com a origem, as
+  ferramentas e o motivo de uma falha (sem as chaves que o erro às vezes repete), ou `{ erro }`: `sem_folga` (memória),
+  `sem_suporte` (CLI antiga), `prazo` ou `cli`. Uma consulta por vez, e duas iguais ao mesmo tempo são uma só. Só a chave
+  do app pergunta.
 - Aviso de sessão: ao cruzar 80, 90 e 95% da sessão de 5 h, um aviso amarelo na conversa ativa
   ("Sessão do Claude em 92% … renova em 1h35m"), uma vez por limiar; zera quando a sessão renova.
   Mesma regra do alerta do Hermes no WhatsApp da box, adaptada ao painel.

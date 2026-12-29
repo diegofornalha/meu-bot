@@ -134,12 +134,14 @@ barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio 
   passa números (`--m-col`, `--m-cheias`, `--m-resto`); o desenho é todo do CSS.
 - **Uso** é novo na linha: a soma de tokens da conversa (a mesma do cartão dela, `UsoDaConversa`) e, onde a ficha
   liga `custoNaConversa`, o custo estimado ao lado. Não entra na escolha de segmentos.
-- **MCPs** também é novo, só nos modos do Claude: quantos servidores estavam ligados na última resposta. Se algum
-  falhou, diz quantos, em âmbar ("3 · 1 falhou"). A dica traz os nomes, do que pede atenção para o que está bem:
-  Falhou, Pede login, Não ligou, Ligados e, no fim, Desligados (os que a pessoa desligou naquela pasta). Pedir login não
-  acende o aviso: é o normal de um conector da conta que a pessoa nunca ligou. A lista vem da própria CLI ("Dados", em [agente.md](agente.md)) e chega à janela por `chat:mcps`
-  (`src/shared/mcps.ts`). Com backend anterior ao 1.18.55, que não a manda, fica o traço. Quando outro provedor assume
-  a resposta, a lista sai (`chat:done`): ela era de uma resposta anterior. Não entra na escolha de segmentos.
+- **MCPs** também é novo, só nos modos do Claude: uma tomada e quantos servidores estão ligados. O grupo é um botão, que
+  abre a lista deles (seção seguinte). Se algum falhou, diz quantos, em âmbar ("3 · 1 falhou"). A dica traz os nomes, do
+  que pede atenção para o que está bem: Falhou, Pede login, Não ligou, Ligados e, no fim, Desligados (os que a pessoa
+  desligou naquela pasta). Pedir login não acende o aviso: é o normal de um conector da conta que a pessoa nunca ligou.
+  O número é o da última resposta ou o da última vez que a lista foi aberta. O da resposta vem da própria CLI ("Dados",
+  em [agente.md](agente.md)) e chega à janela por `chat:mcps` (`src/shared/mcps.ts`); com backend anterior ao 1.18.55,
+  que não o manda, fica o traço. Quando outro provedor assume a resposta, a lista sai (`chat:done`): ela era de uma
+  resposta anterior. Não entra na escolha de segmentos.
 - **Sem escolha gravada** (`segmentosPadrao`), a linha mostra tudo. O app cuja ficha liga `semSessaoNaLinha` começa sem a
   Sessão, só com o Semanal: pedido do usuário em 29 dez para o Claude Code Compartilhado ("apenas o do compartilhado").
   O guia "Escolher o que aparece" parte do mesmo padrão, e o que a pessoa grava ali vale mais. A barra do Claude Code
@@ -149,25 +151,49 @@ barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio 
 - **Conta sem e-mail**: a linha mostra o plano ("Premium", "Padrão", "Claude" quando não se sabe, "Chave de API",
   "Claude Code Global · Conta 2"); o e-mail fica só na dica. A linha aparece em captura de tela e em vídeo.
 - **Traço no lugar do vazio**: Contexto, Uso e MCPs antes da primeira mensagem, e Limites sem leitura, mostram "—" com
-  o motivo na dica (`vazio`), para a linha não mudar de forma quando o dado chega. Chave de API não tem o grupo
-  Limites (não há limite de assinatura para chegar).
+  o motivo na dica (`vazio`), para a linha não mudar de forma quando o dado chega. O traço dos MCPs também abre a lista.
+  Chave de API não tem o grupo Limites (não há limite de assinatura para chegar).
 - **Dicas**: todo segmento tem `title`. A do Contexto junta os tokens e como ele foi montado (`describeContext`,
   que antes era a dica da linha inteira); a do Uso abre entrada, saída e cache.
-- **Aperto em nove degraus** (`APERTO_MAX`, `.ctx-line.aperto-1` a `aperto-9`), medido na linha como antes: 1 última
-  resposta e detalhe do contexto, 2 conta, 3 MCPs sem falha, 4 idade e prazos, 5 uso, 6 medidores, 7 folga menor
-  (`--grp-folga`) entre grupos e entre os dois limites, Espaço sem aviso e a contagem de MCPs (sobra o "1 falhou"), 8
-  MCPs com falha, 9 contexto. O sétimo existe para o percentual do contexto caber em 360 px, onde a linha tem 296: um
+- **Aperto em oito degraus** (`APERTO_MAX`, `.ctx-line.aperto-1` a `aperto-8`), medido na linha como antes: 1 última
+  resposta e detalhe do contexto, 2 conta, 3 idade e prazos, 4 uso, 5 medidores, 6 folga menor (`--grp-folga`) entre
+  grupos e entre os dois limites, Espaço sem aviso e o "1 falhou" dos MCPs (ficam o número e a tomada, âmbar se há
+  falha), 7 MCPs, 8 contexto. O sexto existe para o percentual do contexto caber em 360 px, onde a linha tem 296: um
   limite em aviso fica em negrito e pede 1 px a mais, e sem a folga menor também entre Sessão e Semanal o contexto sumia
-  justo aí. Com um limite em 100% não cabe, e ele sai. A falha de um MCP dura mais que o uso e os medidores, mas sai
-  antes do contexto: uma que não passa deixaria o celular sem ele para sempre. Em 420 px as duas coisas cabem; em 360 e
-  400 px a falha sai. O traço entre grupos mora na folga à esquerda de cada grupo e a linha tem `overflow: hidden`: o do primeiro
-  grupo visível cai fora e é cortado, qualquer que seja o grupo que o aperto escondeu (sem `:first-child`, que erraria
-  com um grupo escondido).
+  justo aí. Com um limite em 100% não cabe, e ele sai. Os MCPs duram mais que o uso e os medidores, porque são o caminho
+  para a lista, mas saem antes do contexto, que muda a cada resposta. Com a Sessão e o Semanal na linha, o contador
+  aparece a partir de uns 405 px de janela; só com o Semanal (o Compartilhado), também em 360. O traço entre grupos
+  mora na folga à esquerda de cada grupo e a linha tem `overflow: hidden`: o do primeiro grupo visível cai fora e é
+  cortado, qualquer que seja o grupo que o aperto escondeu (sem `:first-child`, que erraria com um grupo escondido).
 - **Arquivos**: `lib/status-line.ts` (o que entra em cada grupo, puro), `conversa/linha-de-uso.ts` (os nós),
   `renderer.ts` (`paintContext`, `apertarLinhaDeUso`), `style.css` (`.ctx-line`). O zoom da janela, quando aparece
   ao lado dos grupos, vira um grupo "Zoom"; sozinho continua uma linha só.
 - **Conferir sem empacotar**: a linha não depende do resto do app. Uma página que carrega `tokens.css`,
   `style.css`, `lib/status-line.js` e `conversa/linha-de-uso.js` do `dist/` mostra todos os casos em várias larguras.
+
+## A lista dos MCPs, no contador da linha de uso (29 dez 2026)
+
+O contador dizia "MCPs 2", e nada na tela dizia quais. O clique nele abre a lista, com a lógica da do Conductor (lida do
+bundle do 0.107.2; o código é nosso). No Duo fechado é uma folha de baixo para cima; aberto ou no Mac largo, um popover
+em cima do contador.
+
+- **O que cada linha diz**: o nome, de onde o MCP é (um módulo, este app, um plugin do Claude Code, a conta do Claude, a
+  pasta de trabalho ou a configuração da máquina) e como está: quantas ferramentas, ou Falhou, Pede login, Não ligou,
+  Desligado. A ordem é a da dica do contador (`SITUACOES`). A linha abre e mostra as ferramentas ou o motivo, com o
+  caminho para resolver: "Abrir o módulo" ou, nos que não são de módulo, o `claude /mcp` num terminal novo, onde o app tem
+  terminal.
+- **Uma consulta por abertura**, e outra a cada Atualizar. A lista de antes fica à vista enquanto a máquina responde, e
+  continua se ela não responder, com o porquê embaixo. A consulta não manda mensagem ao modelo ("Dados", em
+  [agente.md](agente.md)). O que ela traz fica na aba (`tab.mcps`) e nas outras abas do mesmo modo; a resposta seguinte,
+  que só traz nome e estado, não apaga as ferramentas (`juntarMcps`, `src/shared/mcps.ts`).
+- **A sugestão do Conexões**, no rodapé (pedido do usuário): esse módulo tem uma lista de serviços para a pessoa escolher.
+  O botão é o passo que falta naquela máquina: "Instalar" (a prévia em "Meus módulos", como nos cartões que instalam),
+  "Ligar" ou "Abrir". Sem o Pro, o texto avisa antes que instalar é grátis e que o agente só usa com o Pro. Se a máquina
+  não respondeu, não há sugestão: não dá para dizer o que falta. Também não há onde a página Módulos não abre.
+- **Sem o contador à vista** (janela estreita, linha recolhida), a paleta abre a mesma lista: "MCPs do agente". Os dois
+  caminhos são da linha de uso, e só existem com o adicional Status line ou o Pro.
+- **Arquivos**: `lib/mcps-core.ts` (as linhas, os avisos e a sugestão, puro), `conversa/mcps.ts` (o desenho),
+  `renderer.ts` (`abrirMcps`), `style.css` (`.cartao-mcps`, `.mcp-*`) e o canal `chat:mcps-agora`.
 
 ## Janela de conversa: caixa em cartão, linha de uso em barras e depuração no rodapé (18 dez 2026)
 
