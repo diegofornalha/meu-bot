@@ -10,6 +10,7 @@ import { TUTORIAIS, tutorialTemPagina } from "../lib/tutoriais.js";
 import { mountSnake } from "../snake.js";
 import { paginaFecha, paginaPermitida } from "../lib/pagina-unica.js";
 import { paginaDoApp } from "../../shared/sem-paginas.js";
+import { fecharCartaoConversa } from "../conversa/cartao.js";
 import { ctx } from "./ctx.js";
 
 // ---- WhatsApp do agente da máquina (Hermes ou OpenClaw): linha no topo da lista de conversas e modal de pareamento por QR.
@@ -94,6 +95,7 @@ function pintarPaginaUnica(): void {
 
 export function activatePage(page: PageTab): void {
   if (!paginaAbre(page.id)) return;
+  fecharCartaoConversa(); // o cartão é da conversa que estava na frente
   if (splitOnAny() && !semRotaSplit && pageActive !== page) {
     // Janela estreita demais (direita recolhida): a página clicada não apareceria; sai da divisão e mostra a página.
     if (contentEl.classList.contains("split-collapsed")) splitOff();

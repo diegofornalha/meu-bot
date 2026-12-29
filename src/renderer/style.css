@@ -166,6 +166,60 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
 .tab-close:hover { background: var(--line); color: var(--fg); }
 .tab.busy .tab-title::after { content: " …"; color: var(--muted); }
 
+/* Cartão da conversa (conversa/cartao.ts): o clique na aba que está na frente. iPhone Duo first: a regra de base é o
+   popover sob a aba (Duo aberto e Mac largo); o Duo fechado, mais abaixo, troca por uma folha de baixo para cima. O
+   véu segura o clique de fora (que fecha o cartão) e só escurece na folha. */
+.cartao-conversa-veu { position: fixed; inset: 0; z-index: 60; }
+.cartao-conversa {
+  position: fixed; width: 320px; max-width: calc(100vw - 16px); max-height: min(560px, calc(100vh - 64px)); overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4);
+  border: 1px solid var(--line); border-radius: var(--r-3); background: var(--card); color: var(--fg);
+  box-shadow: var(--sombra-2); font-size: var(--t-2); outline: none;
+}
+.cc-topo { display: flex; align-items: flex-start; gap: var(--s-1); }
+.cc-nome {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 6px; margin: -3px -6px;
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--fg);
+  font: 600 var(--t-3)/1.35 var(--sans); text-align: left; cursor: text; overflow-wrap: anywhere;
+}
+.cc-nome:hover, .cc-nome:focus-visible { background: var(--control-hover); outline: none; }
+.cc-lapis { flex: none; display: grid; color: var(--muted); opacity: 0; }
+.cc-nome:hover .cc-lapis, .cc-nome:focus-visible .cc-lapis { opacity: 1; }
+.cc-nome-campo {
+  flex: 1; min-width: 0; height: var(--h-1); padding: 0 6px; border-radius: var(--r-1); border: 1px solid var(--accent);
+  background: var(--card); color: var(--fg); font: 600 var(--t-3) var(--sans); outline: none;
+}
+.cc-menu {
+  flex: none; width: var(--h-1); height: var(--h-1); display: grid; place-items: center; border: 0; border-radius: var(--r-1);
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.cc-menu:hover, .cc-menu:focus-visible { background: var(--control-hover); color: var(--fg); outline: none; }
+.cc-grade { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s-4); row-gap: 2px; font-size: var(--t-1); }
+.cc-rotulo { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; color: var(--muted); white-space: nowrap; }
+.cc-rotulo svg { flex: none; }
+.cc-valor { line-height: 24px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-rodape {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  margin: 0 calc(-1 * var(--s-4)) calc(-1 * var(--s-4)); padding: var(--s-2) var(--s-4) var(--s-3); border-top: 1px solid var(--line);
+}
+.cc-sessao { display: flex; align-items: center; gap: var(--s-2); min-width: 0; font-size: var(--t-1); color: var(--muted); }
+.cc-sessao-id { font-family: var(--mono); color: var(--fg-2); }
+.cc-copiar { flex: none; margin-left: auto; }
+body.duo-fechado .cartao-conversa-veu { background: var(--veu); }
+body.duo-fechado .cartao-conversa {
+  left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: 80vh;
+  border-width: 1px 0 0; border-radius: var(--r-4) var(--r-4) 0 0; padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  animation: cc-sobe var(--d-3) ease-out;
+}
+/* No toque não há "passar o mouse": o lápis fica à vista e os alvos crescem. */
+body.duo-fechado .cc-lapis { opacity: 1; }
+body.duo-fechado .cc-menu { width: var(--h-3); height: var(--h-3); }
+body.duo-fechado .cc-grade { font-size: var(--t-2); }
+body.duo-fechado .cc-rotulo { min-height: 32px; }
+body.duo-fechado .cc-valor { line-height: 32px; }
+@keyframes cc-sobe { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.duo-fechado .cartao-conversa { animation: none; } }
+
 .panels { overflow: hidden; position: relative; }
 
 /* Lista lateral */
