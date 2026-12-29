@@ -263,7 +263,8 @@ const iaTexto = (prompt, convId) => pedirTexto({ model: 'claudecode', messages: 
 const escreverParaModulo = moduloEscrever.criar({ gerar: (messages, sinal) => pedirTexto({ model: 'escritor', messages, sinal, minutos: 5 }), sortear: () => crypto.randomBytes(6).toString('hex'), log });
 /** POST /v1/meu-bot/tarefa: a tarefa que um módulo do Pro pede ao agente, na hora marcada (modulo-tarefa.js). */
 const tarefaDeModulo = moduloTarefa.criar({
-  liberado: (produto) => licenca.MODULOS_DO_PRO.includes(produto) && licenca.moduloOk(ensureLicense(), produto),
+  // Só a Agenda pede tarefas: outro módulo do Pro (o MCP) não ganha um turno com os poderes do agente.
+  liberado: (produto) => produto === MODELS.tarefa.semModulo && licenca.moduloOk(ensureLicense(), produto),
   // O prazo é o do turno (limite-turno.js), com folga: quem encerra e explica é ele.
   gerar: (messages, sinal) => pedirTexto({ model: 'tarefa', messages, sinal, minutos: Math.ceil(LIMITES_TURNO.totalMs / 60_000) + 2 }), log,
 });

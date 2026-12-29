@@ -4,7 +4,7 @@
  * marcada (o módulo Agenda). Diferente do /escrever, aqui o turno age: é o perfil `tarefa`, com os poderes do agente.
  *   pede:     { produto, tarefa, texto }   tarefa = o nome que a pessoa deu; texto = o pedido que ela escreveu
  *   responde: { texto }                    ou { error: { message, code } }
- * As travas: só produto que vem com o Pro (MODULOS_DO_PRO), com o Pro em vigor, conferido a cada execução; uma tarefa por
+ * As travas: só o produto da Agenda (server.js), com o Pro em vigor, conferido a cada execução; uma tarefa por
  * vez na máquina; e o turno não recebe o módulo que o pediu (server.js, `semModulo`): uma tarefa não cria outras.
  */
 const MAX_NOME = 80;
