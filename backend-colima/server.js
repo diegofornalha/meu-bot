@@ -56,6 +56,7 @@ const lateral = require('./lateral');
 const desenhos = require('./desenhos.js');
 const esforcoClaude = require('./esforco-claude');
 const perguntas = require('./perguntas');
+const mcpsAgora = require('./mcps-agora');
 
 const ROOT = __dirname;
 const ENV = loadEnv(path.join(ROOT, '.env'));
@@ -624,20 +625,36 @@ function modelosParaOApp(conta, pedido) {
   return { lista: escada.lista(daConta, modelosVistos), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)), bloqueados: semModeloAvancado(conta) ? [modeloClaude.TOPO] : [] };
 }
 
+/**
+ * O que decide quais MCPs a CLI liga e com que permissão, conta e pasta de casa ela roda. Um lugar só, para o turno
+ * (runClaude) e a lista do contador de MCPs do app (mcpsDoPerfil) nunca dizerem coisas diferentes.
+ */
+const permissaoDaCli = (bypass) => (bypass ? ['--dangerously-skip-permissions'] : ['--permission-mode', 'default']);
+const argsDosMcps = ({ browser, gmail, ferramentas, mcpModulos }) => [
+  // Pontes do app ligadas neste turno (Navegador, Gmail): os MCPs entram pela porta do túnel reverso de cada um (pontes.js).
+  ...pontes.pontesCliArgs({ browser, gmail, ferramentas, nodeBin: process.execPath, navegadorMcp: NAVEGADOR_MCP, gmailMcp: GMAIL_MCP, ferramentasMcp: FERRAMENTAS_MCP, snapshotOff: navegador.cliSupportsSnapshotOff(CLAUDE_VERSION) }),
+  // Módulos de produto ligados para este perfil (modulos.js): os MCPs deles vêm de um arquivo 0600 do turno.
+  ...(mcpModulos ? ['--mcp-config', mcpModulos] : []),
+];
+function ambienteDaCli(bypass, conta) {
+  // MEU_BOT_PORTEIRO=0: se CLAUDE_BIN for o porteiro (claude-porteiro.sh), ele passa direto; o rodízio aqui já escolheu a conta.
+  // Backend como root (VPS dedicada, ex.: meu-root): o Claude Code recusa --dangerously-skip-permissions como root, e
+  // todo turno do agente caía no provedor de reserva. IS_SANDBOX=1 é o jeito dele de aceitar numa máquina dedicada (28 out).
+  const sandbox = bypass && typeof process.getuid === 'function' && process.getuid() === 0 ? { IS_SANDBOX: '1' } : {};
+  return { ...process.env, HOME: os.homedir(), MEU_BOT_PORTEIRO: '0', ...sandbox, ...contas.ambiente(conta) };
+}
+
 function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, onMcps, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco, bifurcar, onSessao, duasVias, onPergunta }) {
   return new Promise((resolve, reject) => {
     const contaId = conta ? conta.id : 'padrao';
     // Limite forçado (teste): a conta parece esgotada antes de a CLI subir.
     if (forcarLimite !== '' && forcarLimite === contaId && --forcarNa <= 0) { forcarLimite = ''; const e = new Error('limite de uso forçado (MEU_BOT_FORCAR_LIMITE)'); e.code = 'conta_limite'; e.resets = Math.floor(Date.now() / 1000) + 5 * 60; reject(e); return; }
     const args = ['-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--max-turns', String(maxTurns)];
-    args.push(...(bypass ? ['--dangerously-skip-permissions'] : ['--permission-mode', 'default']));
+    args.push(...permissaoDaCli(bypass));
     // Perguntas com opções (perguntas.js): a CLI em duas vias. O stdin fica aberto até o resultado, e o que a CLI
     // precisar decidir (a pergunta à pessoa, uma permissão) chega pelo stdout como control_request.
     if (duasVias) args.push(...perguntas.ARGS);
-    // Pontes do app ligadas neste turno (Navegador, Gmail): os MCPs entram pela porta do túnel reverso de cada um (pontes.js).
-    args.push(...pontes.pontesCliArgs({ browser, gmail, ferramentas, nodeBin: process.execPath, navegadorMcp: NAVEGADOR_MCP, gmailMcp: GMAIL_MCP, ferramentasMcp: FERRAMENTAS_MCP, snapshotOff: navegador.cliSupportsSnapshotOff(CLAUDE_VERSION) }));
-    // Módulos de produto ligados para este perfil (modulos.js): os MCPs deles vêm de um arquivo 0600 do turno.
-    if (mcpModulos) args.push('--mcp-config', mcpModulos);
+    args.push(...argsDosMcps({ browser, gmail, ferramentas, mcpModulos }));
     if (Array.isArray(bloqueadas) && bloqueadas.length > 0) args.push('--disallowedTools', bloqueadas.join(','));
     // Anexos do app (anexos.js): uma regra Read(...) por arquivo, cada uma um argumento (o caminho pode ter espaço).
     if (Array.isArray(leituras) && leituras.length > 0) args.push('--allowedTools', ...leituras);
@@ -651,11 +668,7 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
     if (resume) args.push('--resume', resume, ...(bifurcar ? ['--fork-session'] : []));
     if (model) args.push('--model', model);
     fs.mkdirSync(cwd, { recursive: true });
-    // MEU_BOT_PORTEIRO=0: se CLAUDE_BIN for o porteiro (claude-porteiro.sh), ele passa direto; o rodízio aqui já escolheu a conta.
-    // Backend como root (VPS dedicada, ex.: meu-root): o Claude Code recusa --dangerously-skip-permissions como root, e
-    // todo turno do agente caía no provedor de reserva. IS_SANDBOX=1 é o jeito dele de aceitar numa máquina dedicada (28 out).
-    const sandbox = bypass && typeof process.getuid === 'function' && process.getuid() === 0 ? { IS_SANDBOX: '1' } : {};
-    const child = spawn(CLAUDE_BIN, args, { cwd, env: { ...process.env, HOME: os.homedir(), MEU_BOT_PORTEIRO: '0', ...sandbox, ...contas.ambiente(conta) }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(CLAUDE_BIN, args, { cwd, env: ambienteDaCli(bypass, conta), stdio: ['pipe', 'pipe', 'pipe'] });
     let text = ''; let deltas = 0; let usage = null; let sessionId = resume || null; let stderr = '';
     let limiteVisto = null; // último rate_limit_event (para o `ate` da conta)
     let resultText = null; let finished = false; let blockOpen = false; let sawTextBlock = false;
@@ -876,28 +889,11 @@ function usageObj(usage) {
 }
 
 const aoLado = lateral.criar({ sessions, log });
-async function chatCompletions(req, res) {
-  let body;
-  try { body = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: { message: `JSON inválido: ${e.message}`, type: 'invalid_request_error' } }); }
-  const model = String(body.model || 'claudecode');
-  // A lista deste turno: não muda no meio dele se um módulo for ligado ou desligado.
-  const provedores = provedoresAgora();
-  const openaiProvider = providers.byName(provedores, model);
-  if (!MODELS[model] && !(openaiProvider && openaiProvider.type === 'openai' && openaiProvider.available)) {
-    return json(res, 404, { error: { message: `modelo desconhecido: ${model}`, type: 'invalid_request_error', code: 'model_not_found' } });
-  }
-  let messages = Array.isArray(body.messages) ? body.messages.filter((m) => m && typeof m.role === 'string') : [];
-  // WhatsApp do Hermes: o passe do plugin meu-bot-navegador sai das mensagens aqui (o modelo nunca o vê); se vale, o turno ganha o Navegador mais abaixo.
-  const turnoWa = model === 'whatsapp' ? navWhatsapp.resolverTurno({ messages, dir: MEU_BOT_DIR, agoraMs: Date.now() }) : null;
-  if (turnoWa !== null) messages = turnoWa.messages;
-  if (!messages.some((m) => m.role === 'user')) return json(res, 400, { error: { message: 'messages precisa ter ao menos um user', type: 'invalid_request_error' } });
-  // Anexos do app: a leitura de cada arquivo anexado fica liberada neste turno (só nos perfis do Claude Code).
-  const leituras = regrasDosAnexos(body.x_meu_bot_anexos);
-  const stream = body.stream === true;
-  const live = stream && String(req.headers['x-stream-mode'] || '').toLowerCase() === 'live';
-  // Modelo do Claude que a pessoa escolheu no app (botão embaixo do balão): vale para os perfis do Claude deste turno.
-  const pedidoDeModelo = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
-
+/**
+ * As pontes do app que este pedido liga: a porta que o app mandou, a licença desta máquina e o conector instalado.
+ * `turnoWa` é o turno do WhatsApp (navegador-whatsapp.js), que traz o Navegador do dono por um passe; null fora dele.
+ */
+function pontesDoPedido(req, turnoWa) {
   // Navegador do agente (módulo Pro, ou o adicional dele): só com a porta válida, a licença que o libera
   // (licenca.navegadorOk) e o MCP instalado na máquina.
   let browser = null;
@@ -935,6 +931,65 @@ async function chatCompletions(req, res) {
     else if (!fs.existsSync(FERRAMENTAS_MCP)) log(`ferramentas pedidas, mas ${FERRAMENTAS_MCP} não existe; ignorado`);
     else ferramentas = { port: ferramentasPort };
   }
+  return { browser, gmail, ferramentas };
+}
+
+/** Os módulos ligados nesta máquina que entram no turno deste perfil, já com o que a licença libera (modulos.js › paraPerfil). */
+function modulosDoPerfil(nome, nivelDoTurno) {
+  const profile = MODELS[nome], lic = licenseView().license;
+  return modulos.paraPerfil(profile.modulosDe || nome, (produto) => produto !== profile.semModulo && licenca.moduloOk(lic, produto), { nivel: nivelDoTurno });
+}
+
+const filaDosMcps = mcpsAgora.criarFila();
+/**
+ * Os MCPs do agente agora (mcps-agora.js), para a lista que o app abre no contador da linha de uso: as pontes, os
+ * módulos, a pasta, a permissão e a conta de um turno deste perfil, sem mensagem nenhuma ao modelo.
+ */
+async function mcpsDoPerfil(req, nome) {
+  // Sem folga de memória, a CLI a mais atrapalharia as conversas em andamento: o app fica com a lista que já tem.
+  if (!filaDeFolga.folga(Date.now()).ok) throw Object.assign(new Error('a box está sem folga de memória'), { code: 'sem_folga' });
+  const profile = MODELS[nome];
+  const { browser, gmail, ferramentas } = pontesDoPedido(req, null);
+  const doModulo = modulosDoPerfil(nome, 'age');
+  const conta = contas.escolher({ permitirAviso: true, preferir: ultimaConta }) || contas.conta('padrao');
+  const chave = JSON.stringify([nome, browser, gmail, ferramentas, doModulo.mcp, conta ? conta.id : 'padrao']);
+  return filaDosMcps(chave, async () => {
+    const t0 = Date.now();
+    const mcpModulos = Object.keys(doModulo.mcp).length > 0 ? modulos.arquivoMcp(doModulo.mcp) : null;
+    try {
+      fs.mkdirSync(profile.cwd, { recursive: true });
+      const args = [...permissaoDaCli(profile.bypass), ...argsDosMcps({ browser, gmail, ferramentas, mcpModulos }), ...(profile.soLeitura ? ['--strict-mcp-config'] : [])];
+      const pontesLigadas = Object.entries({ navegador: browser, gmail, ferramentas }).filter(([, p]) => p !== null).map(([n]) => n);
+      const r = await mcpsAgora.perguntar({ bin: CLAUDE_BIN, args, cwd: profile.cwd, env: ambienteDaCli(profile.bypass, conta), origens: { modulos: doModulo.origens, pontes: pontesLigadas } });
+      log(`mcps do ${nome}: ${r.mcps.filter((m) => m.estado === 'connected').length} de ${r.mcps.length} ligados${r.parcial ? ' (algum ainda ligando)' : ''} em ${Date.now() - t0} ms`);
+      return r;
+    } finally { if (mcpModulos) fs.rm(mcpModulos, { force: true }, () => {}); }
+  });
+}
+
+async function chatCompletions(req, res) {
+  let body;
+  try { body = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: { message: `JSON inválido: ${e.message}`, type: 'invalid_request_error' } }); }
+  const model = String(body.model || 'claudecode');
+  // A lista deste turno: não muda no meio dele se um módulo for ligado ou desligado.
+  const provedores = provedoresAgora();
+  const openaiProvider = providers.byName(provedores, model);
+  if (!MODELS[model] && !(openaiProvider && openaiProvider.type === 'openai' && openaiProvider.available)) {
+    return json(res, 404, { error: { message: `modelo desconhecido: ${model}`, type: 'invalid_request_error', code: 'model_not_found' } });
+  }
+  let messages = Array.isArray(body.messages) ? body.messages.filter((m) => m && typeof m.role === 'string') : [];
+  // WhatsApp do Hermes: o passe do plugin meu-bot-navegador sai das mensagens aqui (o modelo nunca o vê); se vale, o turno ganha o Navegador mais abaixo.
+  const turnoWa = model === 'whatsapp' ? navWhatsapp.resolverTurno({ messages, dir: MEU_BOT_DIR, agoraMs: Date.now() }) : null;
+  if (turnoWa !== null) messages = turnoWa.messages;
+  if (!messages.some((m) => m.role === 'user')) return json(res, 400, { error: { message: 'messages precisa ter ao menos um user', type: 'invalid_request_error' } });
+  // Anexos do app: a leitura de cada arquivo anexado fica liberada neste turno (só nos perfis do Claude Code).
+  const leituras = regrasDosAnexos(body.x_meu_bot_anexos);
+  const stream = body.stream === true;
+  const live = stream && String(req.headers['x-stream-mode'] || '').toLowerCase() === 'live';
+  // Modelo do Claude que a pessoa escolheu no app (botão embaixo do balão): vale para os perfis do Claude deste turno.
+  const pedidoDeModelo = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
+
+  const { browser, gmail, ferramentas } = pontesDoPedido(req, turnoWa);
   const convRaw = req.headers['x-conversation-id'];
   const convId = typeof convRaw === 'string' && CONV_ID_RE.test(convRaw) ? convRaw : null;
   // Dono das abas que este turno abrir no Navegador (cada conversa trabalha nas próprias abas): id da conversa + título.
@@ -1025,7 +1080,7 @@ async function chatCompletions(req, res) {
       // de "ação" (mensagem que pede uma tarefa ganha mais passos e um adendo). Sem módulos, tudo como antes.
       let doModulo = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
       // O perfil sem ferramentas também não leva MCP nem regra de módulo.
-      if (profile.semFerramentas !== true) try { const lic = licenseView().license; doModulo = modulos.paraPerfil(profile.modulosDe || name, (produto) => produto !== profile.semModulo && licenca.moduloOk(lic, produto), { nivel: nivelTurno }); } catch (e) { log(`módulos: ${e.message}`); }
+      if (profile.semFerramentas !== true) try { doModulo = modulosDoPerfil(name, nivelTurno); } catch (e) { log(`módulos: ${e.message}`); }
       // Ferramentas fora do turno: as do nível (só o WhatsApp tem) mais as que os módulos deste perfil pedem
       // (turno.json `bloqueadas`), em qualquer perfil Claude. Vão juntas em --disallowedTools (runClaude).
       const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas);
@@ -1307,6 +1362,15 @@ const server = http.createServer(async (req, res) => {
       json(res, 200, { claude: c.global ? statusGlobal() : contas.porChave() ? statusChave() : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], lateral: true, perguntas: !perguntasQuebradas && perguntas.cliTemPerguntas(CLAUDE_VERSION), providers: provedoresAgora().map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
     });
     return;
+  }
+  // Os MCPs do agente agora (mcps-agora.js): a lista do contador da linha de uso do app. 200 com `erro`: o backendJson do
+  // app só lê o corpo de um 200, e ele fica com a lista da última resposta.
+  if (url.pathname === '/v1/meu-bot/mcps' && req.method === 'GET') {
+    if (papelDe(req) !== 'app') return json(res, 403, { error: { message: 'só o app pergunta pelos MCPs', type: 'permission_error' } });
+    const nome = url.searchParams.get('perfil') || 'agente';
+    if (!Object.prototype.hasOwnProperty.call(MODELS, nome) || MODELS[nome].oculto || MODELS[nome].nivel) return json(res, 404, { error: { message: `perfil desconhecido: ${nome}`, type: 'invalid_request_error', code: 'model_not_found' } });
+    try { return json(res, 200, await mcpsDoPerfil(req, nome)); }
+    catch (e) { log(`mcps do ${nome}: ${e.code || '?'} ${mcpsAgora.motivoLimpo(e.message)}`); return json(res, 200, { erro: e.code || 'cli' }); }
   }
   // Espaço da conta (Configurações › Espaço): a cota relida agora (`fresco=1` ignora o cache de 30 s, depois de apagar algo).
   if (url.pathname === '/v1/meu-bot/cota' && req.method === 'GET') { lerCota({ forcar: url.searchParams.get('fresco') === '1' }).then((c) => json(res, 200, { cota: c })); return; }
