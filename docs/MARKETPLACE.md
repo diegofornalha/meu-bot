@@ -131,12 +131,12 @@ app. O checklist muda nisto:
   sempre tem. Como o Tema, **traz um módulo**, que mora no repositório dele (`meu-bot-modulos/meu-bot-sugestoes`) e se
   instala pelo cartão: é ele que liga o recurso em cada máquina. Diferente do Tema, entra em `ADDONS_DA_CONTA`: quem
   confere o direito é o app, a cada mensagem (cabeçalho `X-Meu-Bot-Perguntas`), porque em Este Mac a licença da conta
-  não chega ao backend local; a compra não abre "Liberar na máquina". Publique o repositório antes do produto e vire
-  `SUGESTOES_PUBLICADO` (`src/renderer/modulos/modulos-sugestoes-core.ts`), senão o cartão fica em "Falta instalar", sem
-  o botão. Falta criar o produto na AbacatePay: até lá, "Em breve" no Marketplace, e o cartão de Módulos só aparece para
-  quem já tem o adicional. Na compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Instalar"; com o módulo
-  ligado, peça ao agente "me pergunte com opções qual cor eu prefiro" e o cartão aparece na conversa; com uma conta Pro
-  sem o adicional, continua em "Assinar"; cancelada, o agente volta a perguntar em texto.
+  não chega ao backend local; a compra não abre "Liberar na máquina". O repositório do módulo está no ar desde 29 dez
+  2026 (marca `sugestoes-v0.1.0`): o "Instalar" do cartão abre a prévia de Meus módulos com ele. Falta criar o produto
+  na AbacatePay: até lá, "Em breve" no Marketplace, e o cartão de Módulos só aparece para quem já tem o adicional. Na
+  compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Instalar"; com o módulo ligado, peça ao agente "me
+  pergunte com opções qual cor eu prefiro" e o cartão aparece na conversa; com uma conta Pro sem o adicional, continua
+  em "Assinar"; cancelada, o agente volta a perguntar em texto.
 
 ## A compra de teste
 

@@ -157,16 +157,14 @@ test("cartão de Módulos: a oferta para quem não tem; para quem tem, a situaç
   assert.deepEqual(desligado.acoes.map((a) => [a.acao, a.rotulo, a.principal]), [["ligar", "Ligar", true], ["abrir", "Abrir o módulo", false]]);
   assert.match(adicional.cartaoSugestoes({ ...tem, pelaMaquina: true }, modulo()).linha, /^Liberado pela licença desta máquina\./, "o direito que vem da máquina não vira \"assinado na sua conta\"");
   assert.equal(adicional.cartaoSugestoes(tem, modulo({ desatualizado: true })).selo.texto, "Atualização disponível (0.1.0)", "o selo é o da ficha do módulo");
-  // Falta instalar: com o repositório no ar, Instalar (a prévia de Meus módulos); antes disso, nenhum botão que falharia.
-  const instalar = adicional.cartaoSugestoes(tem, "fora", true);
-  assert.equal(instalar.selo.texto, "Falta instalar"); assert.deepEqual(instalar.acoes, [{ acao: "instalar", rotulo: "Instalar", principal: true }]);
-  const semRepo = adicional.cartaoSugestoes(tem, "fora", false);
-  assert.deepEqual(semRepo.acoes, []); assert.match(semRepo.linha, /ainda não foi publicado.*cola o caminho em Meus módulos/);
-  assert.deepEqual(adicional.cartaoSugestoes(tem, "fora"), adicional.cartaoSugestoes(tem, "fora", adicional.SUGESTOES_PUBLICADO));
+  // Falta instalar: o repositório do módulo está no ar, e o cartão oferece Instalar (a prévia de Meus módulos).
+  const instalar = adicional.cartaoSugestoes(tem, "fora");
+  assert.deepEqual(instalar.selo, { texto: "Falta instalar", classe: "" }); assert.deepEqual(instalar.acoes, [{ acao: "instalar", rotulo: "Instalar", principal: true }]);
+  assert.match(instalar.linha, /^Assinado na sua conta\. Instale nesta máquina: o módulo já sai ligado, e o agente passa a perguntar com opções\.$/);
   assert.match(regra.REPO_SUGESTOES, /^https:\/\/github\.com\/meu-bot-modulos\/meu-bot-sugestoes$/);
   // Sem a lista da máquina o cartão não inventa: nem "falta instalar", nem "ligado".
   for (const [como, frase] of [["lendo", /Vendo se o módulo já está nesta máquina…$/], ["sem-resposta", /Não consegui ver se o módulo está nesta máquina\.$/]]) {
-    const v = adicional.cartaoSugestoes(tem, como, true);
+    const v = adicional.cartaoSugestoes(tem, como);
     assert.equal(v.selo.texto, "Adicional"); assert.match(v.linha, frase); assert.deepEqual(v.acoes, []);
   }
   // Sem o direito: fora de venda o cartão nem aparece (não é "liberado para todos"); à venda, a oferta de R$ 97.

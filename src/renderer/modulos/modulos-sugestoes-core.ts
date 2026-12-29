@@ -11,8 +11,6 @@ import { situacao } from "./modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "./modulos-oferta-core.js";
 
 export const DESCRICAO_SUGESTOES = "Quando falta uma decisão sua, o agente mostra opções para clicar em cima da caixa de escrever, em vez de perguntar em texto corrido.";
-/** O repositório do módulo já está no ar? Enquanto não, o cartão não oferece um Instalar que falharia: diz como importar a pasta. */
-export const SUGESTOES_PUBLICADO = false;
 const ONDE = "Nesta máquina o agente já pergunta com opções, nos modos Agente e Planejar.";
 
 /** O módulo nesta máquina, pela lista da página. "sem-resposta": a máquina não respondeu, e não dá para dizer que falta instalar. */
@@ -22,16 +20,13 @@ export type ModuloDasSugestoes = Parameters<typeof situacao>[0] | "fora" | "lend
  * O cartão. null = não aparece: ninguém aqui tem o adicional e ele não está à venda neste canal. O módulo na máquina
  * não dá o direito: sem o adicional, o cartão é a oferta mesmo com o módulo ligado (e o agente pergunta em texto).
  */
-export function cartaoSugestoes(e: PerguntasEstado, naMaquina: ModuloDasSugestoes, publicado: boolean = SUGESTOES_PUBLICADO): VistaCartaoAnexos | null {
+export function cartaoSugestoes(e: PerguntasEstado, naMaquina: ModuloDasSugestoes): VistaCartaoAnexos | null {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_SUGESTOES);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : e.pelaMaquina ? "Liberado pela licença desta máquina." : "Assinado na sua conta.";
     const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
-    if (naMaquina === "fora") {
-      const selo = { texto: "Falta instalar", classe: "" as const };
-      if (publicado) return { selo, linha: `${origem} Instale nesta máquina: o módulo já sai ligado, e o agente passa a perguntar com opções.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
-      return { selo, linha: `${origem} O módulo ainda não foi publicado. Quem já tem a pasta dele cola o caminho em Meus módulos, mais abaixo.`, acoes: [], caminho };
-    }
+    // O Instalar abre a prévia de Meus módulos com o repositório do módulo (REPO_SUGESTOES, no ar desde 29 dez 2026).
+    if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina: o módulo já sai ligado, e o agente passa a perguntar com opções.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
     // Sem a lista da máquina, o cartão diz que não sabe: só o backend dela sabe se o módulo está ligado.
     if (naMaquina === "lendo" || naMaquina === "sem-resposta") return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
     return naMaquina.estado.ligado
