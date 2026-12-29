@@ -2,9 +2,10 @@
 # Claude Code status line
 # Displays model, context usage, plan limits, and account info.
 #
-# Origem: diegofornalha/claude-statusline (.claude/statusline.sh). A única diferença é o bloco
-# "meu-bot" mais abaixo, que persiste os limites em ~/.cache/claude-statusline/ratelimits.json
-# para o backend do meu-bot servir em /v1/meu-bot/status. Instalado por install-statusline.sh.
+# Origem: diegofornalha/claude-statusline (.claude/statusline.sh). O que muda aqui, sempre marcado com
+# "meu-bot": o bloco que persiste os limites em ~/.cache/claude-statusline/ratelimits.json para o backend
+# servir em /v1/meu-bot/status; a escolha de segmentos; a linha sem cor própria (cor só como aviso, a
+# partir de 80%); e a conta sem o e-mail. Instalado por install-statusline.sh.
 
 export LC_NUMERIC=C
 
@@ -141,9 +142,19 @@ add_seg() {
   seg_count=$((seg_count + 1))
 }
 
+# meu-bot: a linha sai na cor do terminal, sem cor por segmento. Cor só como aviso, nos limiares do rodapé do
+# app (lib/status-line.ts › nivelDoPct): amarelo a partir de 80%, vermelho a partir de 95%.
+# $1 = percentual inteiro, $2 = texto do segmento.
+com_aviso() {
+  if [ "${1:-0}" -ge 95 ] 2>/dev/null; then printf "\033[0;31m%s\033[0m" "$2"
+  elif [ "${1:-0}" -ge 80 ] 2>/dev/null; then printf "\033[0;33m%s\033[0m" "$2"
+  else printf "%s" "$2"
+  fi
+}
+
 # Model
 if [ -n "$model" ] && seg_on model; then
-  add_seg "$(printf "\033[0;33m%s\033[0m" "$model")" "$model"
+  add_seg "$model" "$model"
 fi
 
 # Context window
@@ -153,20 +164,20 @@ if seg_on ctx && [ "${ctx_int:-0}" -gt 0 ] 2>/dev/null; then
   [ "$divisor" -eq 0 ] 2>/dev/null && divisor=1
   [ "$ctx_total" -eq 0 ] 2>/dev/null && ctx_total=$((ctx_tokens * 100 / divisor))
   ctx_label="Ctx: ${ctx_int}% · $(fmt "${ctx_tokens:-0}")/$(fmt "${ctx_total:-0}")"
-  add_seg "$(printf "\033[0;36m%s\033[0m" "$ctx_label")" "$ctx_label"
+  add_seg "$(com_aviso "$ctx_int" "$ctx_label")" "$ctx_label"
 fi
 
-# Email + assento
+# meu-bot: a conta mostra só o plano (Premium/Padrão), como o rodapé do app. O e-mail continua no cache de
+# perfil (é ele que diz que o perfil foi lido), mas não vai para a barra.
 if [ -n "$email" ] && seg_on account; then
-  email_label="$email"
-  [ -n "$assento" ] && email_label="${email} (${assento})"
-  add_seg "$(printf "\033[0;33m%s\033[0m" "$email_label")" "$email_label"
+  conta_label="${assento:-Claude}"
+  add_seg "$conta_label" "$conta_label"
 fi
 
 # Session limit
-if seg_on session && [ -n "$session_str" ]; then add_seg "$(printf "\033[0;36m%s\033[0m" "$session_str")" "$session_str"; fi
-# Weekly limit (magenta)
-if seg_on weekly && [ -n "$weekly_str" ]; then add_seg "$(printf "\033[0;35m%s\033[0m" "$weekly_str")" "$weekly_str"; fi
+if seg_on session && [ -n "$session_str" ]; then add_seg "$(com_aviso "$session_int" "$session_str")" "$session_str"; fi
+# Weekly limit
+if seg_on weekly && [ -n "$weekly_str" ]; then add_seg "$(com_aviso "$weekly_int" "$weekly_str")" "$weekly_str"; fi
 
 
 # ─── Detect terminal width ───────────────────────────────────────────────────
