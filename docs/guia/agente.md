@@ -198,6 +198,35 @@
 - O que ficou no app é genérico: a lista de modelos vem da máquina (`src/shared/modelos.ts`) e o primário e a reserva
   saem da corrente que o backend informa (`lib/fallback.ts`), como descrito nas duas primeiras seções deste guia.
 
+## Gráficos e diagramas na resposta (28 dez 2026, backend 1.18.44)
+
+- Dois blocos de código viram desenho: ` ```grafico ` (JSON com barras, linhas ou pizza) e ` ```mermaid `. O
+  `renderMarkdown` marca com `data-inteiro` o bloco cuja cerca já fechou, e `desenharBlocos` (`src/renderer/lib/desenhos.ts`)
+  troca o miolo. Inválido, grande demais ou ainda chegando: fica o bloco de código. Vale na conversa e no painel ao lado; o
+  espelho do WhatsApp não desenha.
+- **Gráfico**: `lib/grafico-core.ts` confere o JSON e faz as contas; o SVG é montado nó a nó, na largura real do quadro. São
+  até 6 séries (as cores `--serie-N` de `tokens.css`). "Ver tabela" mostra os números e "Copiar" leva a tabela.
+- **Diagrama**: `vendor/mermaid.min.js` (2,7 MB, global `mermaid`) só é carregado no primeiro diagrama, em `securityLevel:
+  "strict"`, e o resultado entra como `<img src="data:…">`: dentro da imagem nada executa nem busca endereço. A CSP não
+  mudou. Prova com `<script>`, `onerror`, `javascript:`, `<iframe>` e `securityLevel: loose` no texto: nada rodou e nenhum
+  pedido saiu.
+- O app avisa que sabe desenhar em `X-Meu-Bot-Desenhos: 1`; só então `backend-colima/desenhos.js` põe a regra na identidade
+  do turno. App antigo e WhatsApp não mandam o cabeçalho, e o agente segue respondendo em texto.
+
+## Pergunta ao lado (28 dez 2026, backend 1.18.43)
+
+- O painel `#lateral` (`src/renderer/conversa/lateral.ts`) pergunta sobre a conversa aberta, mesmo com ela trabalhando.
+  O main (`src/main/conversa/lateral.ts`) manda o modelo `lateral` com `X-Meu-Bot-Lateral-De: <conversa>`, sem
+  `X-Conversation-Id`: nada disso fica no histórico, na memória nem nas sessões guardadas.
+- O backend (`backend-colima/lateral.js`) retoma a sessão da conversa com `--resume … --fork-session`, só com
+  ferramentas de leitura. A CLI copia o contexto e não escreve na sessão de origem; a cópia (`.jsonl`) é apagada no
+  fim. A sessão do turno em andamento fica em memória assim que a CLI diz o id (`onSessao`), porque no disco ela só
+  entra quando o turno termina.
+- Sem sessão (venceu em 6 h, ou outro provedor respondeu), vale a conversa em texto, que o app sempre manda numa
+  mensagem de sistema com `MARCA_LATERAL`. A marca é igual nos dois lados, e o teste confere.
+- Cada pergunta bifurca de novo, para enxergar o que a conversa já fez até ali; as falas anteriores do painel vão no
+  pedido. O botão só aparece quando o `/status` traz `lateral: true`.
+
 ## Esforço do Claude e modo Planejar (28 dez 2026, backend 1.18.41)
 
 - **Esforço.** As barrinhas ao lado do modelo (`src/renderer/conversa/esforco-claude.ts`, parte pura em

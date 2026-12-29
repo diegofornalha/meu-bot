@@ -34,6 +34,8 @@ export interface AccountStatus {
   modelos?: ModelosClaudeDaMaquina | null;
   /** Os níveis de esforço que esta máquina aceita; []/ausente = o backend ou o Claude Code dela não tem a opção. */
   esforcos?: EsforcoClaude[];
+  /** O backend da máquina responde a perguntas ao lado de uma conversa (1.18.43). */
+  lateral?: boolean;
   /** Contas do Claude na máquina: a que respondeu por último, quantas há e quantas estão fora (limite/bloqueio); null = backend antigo. */
   contas?: { atual: string | null; rotulo: string | null; total: number; esgotadas: number; proximaEm: number | null } | null;
   /** Cota de disco da conta na máquina; null = sem cota; ausente = backend antigo (antes do 1.9). */

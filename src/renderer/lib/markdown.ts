@@ -42,10 +42,12 @@ function highlight(code: string, lang: string): { html: string; language: string
 }
 
 const renderer = new marked.Renderer();
-renderer.code = ({ text, lang }: Tokens.Code): string => {
+renderer.code = ({ text, lang, raw }: Tokens.Code): string => {
   const { html, language } = highlight(text, lang ?? "");
   const run = isShellLang(lang ?? "") || isShellLang(language) ? `<button type="button" class="btn-copy btn-run" title="Digita o comando num terminal desta máquina; você confirma com Enter">Rodar no terminal</button>` : "";
-  return `<div class="code-block" data-lang="${escapeHtml(language)}"><div class="code-head"><span>${escapeHtml(language)}</span>${run}<button type="button" class="btn-copy">Copiar</button></div><pre><code class="hljs language-${escapeHtml(language)}">${html}</code></pre></div>\n`;
+  // Cerca fechada: o bloco chegou inteiro (durante a resposta, o último ainda está vindo). `desenhos.ts` só desenha esses.
+  const inteiro = /\n[ \t>]*(`{3,}|~{3,})[ \t]*\n*$/.test(raw) ? " data-inteiro" : "";
+  return `<div class="code-block" data-lang="${escapeHtml(language)}"${inteiro}><div class="code-head"><span>${escapeHtml(language)}</span>${run}<button type="button" class="btn-copy">Copiar</button></div><pre><code class="hljs language-${escapeHtml(language)}">${html}</code></pre></div>\n`;
 };
 marked.setOptions({ gfm: true, breaks: true, renderer });
 
