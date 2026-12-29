@@ -12,7 +12,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { AnexosEstado, FilaEstado, MaisContasEstado, AcessoWebEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
+import type { AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, AcessoWebEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
@@ -27,6 +27,7 @@ import { DESCRICAO_FILA, cartaoFila } from "../lib/fila-core.js";
 import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicional-core.js";
 import { DESCRICAO_ACESSO_WEB, cartaoAcessoWeb } from "../lib/acesso-web-core.js";
 import { DESCRICAO_MAIS_CONTAS, cartaoMaisContas } from "../lib/contas-claude-adicional-core.js";
+import { DESCRICAO_ESFORCO, cartaoEsforco } from "../lib/esforco-adicional-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
@@ -86,6 +87,8 @@ export interface ModulosPageDeps {
   acessoWeb: { estado(): AcessoWebEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<AcessoWebEstado>; mudar(ligar: boolean): Promise<void>; detalhes(): HTMLElement | null } | null;
   /** O adicional "Mais contas do Claude" (lib/contas-claude-adicional-core.ts › cartaoMaisContas), sem ligar e desligar; null no app de máquina fixa (o Compartilhado). */
   maisContas: { estado(): MaisContasEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<MaisContasEstado>; mudar(ligar: boolean): Promise<void>; /** "Gerenciar contas": abre a lista, no tutorial das contas. */ configurar: () => void } | null;
+  /** O adicional "Esforço do Claude" (lib/esforco-adicional-core.ts › cartaoEsforco), sem ligar e desligar: liberado, o medidor aparece na conversa. */
+  esforco: { estado(): EsforcoEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<EsforcoEstado>; mudar(ligar: boolean): Promise<void> } | null;
   /** O bloco "Módulos gratuitos" (modulos-gratis-core.ts): só no meu-bot; nos derivados, quem escolhe os módulos é a ficha. */
   gratuitos: boolean;
   /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
@@ -664,7 +667,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
    * tela (ocupado, espera, erro) e desenha o cartão pela vista pura (cartaoAnexos, cartaoFila).
    */
   type DepAdicional = NonNullable<ModulosPageDeps["anexos"]>;
-  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug" | "users-round" | "smartphone"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
+  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug" | "users-round" | "smartphone" | "sparkles"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
   const novoAdicional = (rotulo: string, ic: Adicional["icone"], classe: string, descricao: string, vista: Adicional["vista"], dep: DepAdicional, configurar: (() => void) | null = null, area = "Conversa"): Adicional =>
     ({ rotulo, icone: ic, classe, descricao, vista, dep, configurar, area, ocupado: false, espera: null, erro: null, info: null, timer: null });
   const ax: Adicional | null = deps.anexos === null ? null : novoAdicional("Anexos na conversa", "paperclip", "modulo-cartao-anexos", DESCRICAO_ANEXOS, cartaoAnexos, deps.anexos);
@@ -673,6 +676,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const sx: Adicional | null = deps.statusline === null ? null : novoAdicional("Status line", "sliders-horizontal", "modulo-cartao-statusline", DESCRICAO_STATUSLINE, (e) => cartaoStatusline({ peloPro: false, ...e }, deps.statusline?.configurar != null), deps.statusline, deps.statusline.configurar);
   // O do Controle externo lê o `peloPro` do estado dele, como a Status line; liberado, leva a Configurações.
   const cx: Adicional | null = deps.controleExterno === null ? null : novoAdicional("Controle externo (MCP)", "plug", "modulo-cartao-controle-externo", DESCRICAO_CONTROLE_EXTERNO, (e) => cartaoControleExterno({ peloPro: false, ...e }, true), deps.controleExterno, deps.controleExterno.configurar, "Claude Code e Cursor");
+  // O do esforço não tem o que configurar no cartão: liberado, a pessoa escolhe o nível no medidor da conversa.
+  const ex: Adicional | null = deps.esforco === null ? null : novoAdicional("Esforço do Claude", "sparkles", "modulo-cartao-esforco", DESCRICAO_ESFORCO, cartaoEsforco, deps.esforco);
   const mx: Adicional | null = deps.maisContas === null ? null : novoAdicional("Mais contas do Claude", "users-round", "modulo-cartao-mais-contas", DESCRICAO_MAIS_CONTAS, (e) => cartaoMaisContas({ peloPro: false, ...e }), deps.maisContas, deps.maisContas.configurar, "Agente");
   // A vista só é pedida com o cartão à mostra (acessoWebAparece), quando ela não é null.
   const wx: Adicional | null = deps.acessoWeb === null ? null : novoAdicional("Acesso pela web", "smartphone", "modulo-cartao-acesso-web", DESCRICAO_ACESSO_WEB, (e) => cartaoAcessoWeb(e as AcessoWebEstado)!, deps.acessoWeb, null, "Celular");
@@ -738,7 +743,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens e a status line). */
   function blocoAdicionais(): HTMLElement | null {
-    const lista = [ax, fx, mx, sx, cx, acessoWebAparece() ? wx : null].filter((a): a is Adicional => a !== null);
+    const lista = [ax, fx, ex, mx, sx, cx, acessoWebAparece() ? wx : null].filter((a): a is Adicional => a !== null);
     if (lista.length === 0) return null;
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));

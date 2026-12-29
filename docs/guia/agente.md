@@ -259,6 +259,13 @@
   `X-Meu-Bot-Claude-Effort` e vira `--effort`. "Padrão" não manda nada. O botão só existe quando o `/status` traz
   `esforcos`, e isso pede Claude Code 2.1.111 ou mais novo (`cliTemEsforco`): uma CLI que não conhece a opção
   recusaria o turno. Só vale nos turnos do app; WhatsApp e módulos seguem o padrão da conta.
+- **Esforço como adicional** (`meu-bot-esforco`, 29 dez 2026). Ver e escolher o nível é um produto à parte, que o Pro
+  não inclui (o super admin sempre tem). Onde ele está à venda no catálogo do canal, quem não o tem não vê as
+  barrinhas (sem cadeado: a oferta mora no cartão de Módulos › Adicionais) e todo turno do app vai em **Baixo**
+  (`esforcoDoTurno`, em `src/shared/esforco-claude.ts`; o main aplica em `src/main/conversa/esforco-adicional.ts ›
+  esforcoParaOTurno`, na conversa e na pergunta ao lado). A escolha guardada não se apaga: volta com a assinatura.
+  Fora de venda, ou com o catálogo sem resposta, tudo como antes. O direito vem da licença da conta ou da máquina da
+  janela, e o main guarda o estado de cada máquina por 5 min para o turno não esperar a rede a cada mensagem.
 - **Planejar** é um perfil do backend (`planejar`), só com ferramentas de leitura e web (`SO_LEITURA`, em `--tools`
   e `--allowedTools`), sem permissão total e sem MCP nenhum (`--strict-mcp-config`). **Não use
   `--permission-mode plan`**: no `-p`, o Claude Code 2.1.358 ainda gravou arquivo pelo Bash nesse modo.

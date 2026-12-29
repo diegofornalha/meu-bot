@@ -21,7 +21,8 @@ import { CABECALHO_ESFORCO_CLAUDE, lerEsforcos } from "../../shared/esforco-clau
 import { alreadySeenPrefix, buildSummaryRequest, caminhosDosAnexos, estimateTokens, planContext, toWire, validateSummary, type OutgoingMessage } from "../conversa/context";
 import type { AnexoGuardado } from "../conversa/anexos-core";
 import { applyOps, buildMemoryRequest, getMemory, memorySystemMessage, NOTAS_MAX, parseOps, PERFIL_MAX, setMemory } from "../conversa/memory";
-import { getBackendModel, getBackendPort, getClaudeEffort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
+import { getBackendModel, getBackendPort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
+import { esforcoParaOTurno } from "../conversa/esforco-adicional";
 import { ensureTunnel, execNaMaquina, markDegraded, TunnelFatalError } from "./tunnel";
 import { COMANDO_LOG_BACKEND, SEM_CONEXAO_PARA_O_LOG, classificarPreflight, conexaoConferida, detalheTentativa, deveDiagnosticar, dicaDoLog, erroFinal, logFoiLido, textoPreflight, type FalhaPreflight } from "./preflight-core";
 import { evento } from "../app/depuracao";
@@ -712,7 +713,8 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     // Modelo do Claude escolhido para esta máquina (botão embaixo do balão): o backend só o usa nos turnos do Claude,
     // inclusive quando outro provedor falha e a conversa cai no agente.
     const modeloClaude = getClaudeModel(host);
-    const esforcoClaude = getClaudeEffort(host);
+    // O esforço: a escolha da pessoa, ou Baixo quando o medidor é um adicional à venda que ela não tem (esforco-adicional.ts).
+    const esforcoClaude = await esforcoParaOTurno(host);
     const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", [CABECALHO_DESFAZER]: turnoId, ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
     log(`contexto ${conversationId}: modo=${plan.mode} enviadas=${plan.sentCount}/${conv.backendMessages.length}${memory === undefined ? "" : " +memória"} seen=${seen}`);
     let fallbackNote: string | undefined;

@@ -2,12 +2,16 @@
  * Botão "Esforço do Claude", ao lado do modelo: quanto o Claude pensa antes de responder nesta máquina. A escolha fica
  * nas preferências (por máquina) e vai em cada turno. Só aparece em conversa de um perfil do Claude e quando o /status
  * da máquina traz `esforcos`. A parte pura está em src/shared/esforco-claude.ts.
+ *
+ * Ver e escolher é o adicional meu-bot-esforco: onde ele está à venda, quem não o tem não vê o botão (sem cadeado; a
+ * oferta mora no cartão da página Módulos) e os turnos vão em Baixo, que o main aplica.
  */
-import { botaoDoEsforco, menuDeEsforco, type EsforcoClaude } from "../../shared/esforco-claude.js";
+import { botaoDoEsforco, menuDeEsforco, soComOEsforco, type EsforcoClaude } from "../../shared/esforco-claude.js";
 import { ehPerfilClaude } from "../../shared/modelos.js";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { ctx } from "../app/ctx.js";
+import { aoMudarEsforco, estadoDoEsforco } from "./esforco-adicional.js";
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const wrap = (): HTMLElement => $("claude-effort-wrap");
@@ -15,7 +19,8 @@ const btn = (): HTMLButtonElement => $<HTMLButtonElement>("claude-effort-btn");
 const menu = (): HTMLElement => $("claude-effort-menu");
 let salvando = false;
 
-const niveisAgora = (): EsforcoClaude[] => { const tab = ctx.active(); return tab === null || !ehPerfilClaude(tab.model) ? [] : ctx.account?.esforcos ?? []; };
+/** Os níveis que o botão oferece agora; [] = sem botão (outro perfil, máquina sem a opção, ou sem o adicional). */
+const niveisAgora = (): EsforcoClaude[] => { const tab = ctx.active(); return tab === null || !ehPerfilClaude(tab.model) || soComOEsforco(estadoDoEsforco()) ? [] : ctx.account?.esforcos ?? []; };
 const escolhaAgora = (): EsforcoClaude | null => ctx.settings?.claudeEffortForHost ?? null;
 function fechar(): void { menu().hidden = true; btn().setAttribute("aria-expanded", "false"); }
 
@@ -60,5 +65,7 @@ export function ligarEsforcoClaude(): void {
     itens[(i + (ev.key === "ArrowDown" ? 1 : -1) + itens.length) % itens.length]?.focus();
   });
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !menu().hidden) { ev.stopPropagation(); fechar(); btn().focus(); } }, true);
+  // Comprou, a assinatura acabou ou trocou de conta: o botão aparece ou some sem reabrir o app.
+  aoMudarEsforco(paintEsforcoClaude);
   paintEsforcoClaude();
 }
