@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { EM_BREVE, FAIXA, GUIA_DE_CRIAR, MANIFESTO_DE_EXEMPLO, PASSOS_DA_FAIXA, VISTOS_DE_IMPORTAR, fraseDoTopo, pedacosDaOrigem } from "../../dist/renderer/modulos/modulos-vitrine-core.js";
+import { FAIXA, GUIA_DE_CRIAR, MANIFESTO_DE_EXEMPLO, PASSOS_DA_FAIXA, WHATSAPP_PUBLICAR, VISTOS_DE_IMPORTAR, fraseDoTopo, pedacosDaOrigem } from "../../dist/renderer/modulos/modulos-vitrine-core.js";
 const req = createRequire(import.meta.url);
 const { parseManifesto } = req("../../dist/main/modulos/modulos-core.js");
 const { moduloDoRepo } = req("../../dist/main/modulos/modulos-importar-core.js");
@@ -15,9 +15,12 @@ test("frase do topo: o compartilhado, o meu-bot e a página sem produto de módu
   assert.equal(fraseDoTopo(false, true), fraseDoTopo(false, false));
 });
 
-test("faixa: só promete o que existe; publicar e vender suporte é 'em breve' e não tem ação", () => {
-  assert.deepEqual(PASSOS_DA_FAIXA.map((p) => p.acao), ["guia", "importar", null]);
-  assert.deepEqual(PASSOS_DA_FAIXA.map((p) => p.selo), [null, null, EM_BREVE]);
+test("faixa: só promete o que existe; publicar e vender suporte abre o WhatsApp", () => {
+  assert.deepEqual(PASSOS_DA_FAIXA.map((p) => p.acao), ["guia", "importar", "whatsapp"]);
+  assert.deepEqual(PASSOS_DA_FAIXA.map((p) => p.selo), [null, null, null]);
+  const u = new URL(WHATSAPP_PUBLICAR);
+  assert.deepEqual([u.protocol, u.host, u.pathname], ["https:", "wa.me", "/5521938182339"]);
+  assert.match(u.searchParams.get("text"), /publicar o meu módulo/);
   const promessa = `${FAIXA.titulo.join("")} ${FAIXA.texto}`;
   assert.doesNotMatch(promessa, /marketplace|suporte|vend/i, "a faixa não anuncia o que o app ainda não faz");
   assert.equal(VISTOS_DE_IMPORTAR.length, 3);
@@ -54,8 +57,8 @@ test("guia: o modulos.json de exemplo é o que o app aceita como o repositório 
   assert.deepEqual(criar.itens.map((i) => i.nome), ["modulos.json", mod.instalar, mod.desinstalar, mod.testar]);
 });
 
-test("guia: o passo de publicar é o único 'em breve', e é o último", () => {
+test("guia: nenhum passo é 'em breve', e publicar é o último", () => {
   const selos = GUIA_DE_CRIAR.passos.map((p) => p.selo);
-  assert.deepEqual(selos, [null, null, null, EM_BREVE]);
+  assert.deepEqual(selos, [null, null, null, null]);
   assert.equal(GUIA_DE_CRIAR.passos.at(-1).titulo, PASSOS_DA_FAIXA.at(-1).rotulo);
 });

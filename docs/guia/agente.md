@@ -65,6 +65,14 @@
   diz ao modelo novo que as respostas anteriores foram de outro modelo. Motivo: no teste do usuário o modelo novo
   disse "na mensagem anterior eu respondi errado" sobre uma resposta que era do Claude.
 
+## Mais contas do Claude é um adicional (29 dez 2026)
+
+- No plano gratuito, só a conta da pessoa; mais de uma é do Pro, do teste grátis ou do adicional `meu-bot-contas-claude`.
+  A regra é a de `src/shared/contas-claude-adicional.ts`; o caminho todo está em [`../MARKETPLACE.md`](../MARKETPLACE.md).
+- Na máquina (`contas-claude.js`, backend 1.18.47): `doPlano` marca a conta a mais e `pausada` a tira do rodízio
+  (`PUT /v1/meu-bot/contas-claude/pausadas`), sem mexer no login nem no "Desligar" da pessoa. Vale no app, no WhatsApp e
+  no Terminal, porque todos escolhem a conta por `escolher`.
+
 ## Status line, primário e reserva (15 out 2026)
 
 - **Tutorial 16 oculto (30 out):** o cartão "Status line do Claude" saiu da lista (`oculto: true` em `lib/tutoriais.ts`; o
@@ -197,6 +205,74 @@
   cobre "Este Mac": o instalador dele exige systemd de usuário, numa máquina por SSH.
 - O que ficou no app é genérico: a lista de modelos vem da máquina (`src/shared/modelos.ts`) e o primário e a reserva
   saem da corrente que o backend informa (`lib/fallback.ts`), como descrito nas duas primeiras seções deste guia.
+
+## Desfazer o que uma resposta mexeu (28 dez 2026, backend 1.18.45)
+
+- Embaixo da resposta que mudou arquivos aparece "3 arquivos mudaram · Ver · Desfazer" (`src/renderer/conversa/arquivos.ts`).
+  O app manda `X-Meu-Bot-Desfazer: <id do turno>` e, depois do turno (também do interrompido), pergunta em
+  `GET /v1/meu-bot/desfazer?turno=`. O resumo fica na mensagem (`mexeu`). `POST` na mesma rota desfaz ou, com `refazer: true`,
+  volta atrás. Só a chave do app usa a rota.
+- `backend-colima/desfazer.js` tira uma foto de `~/agent-workspace` antes e outra depois, num git próprio em
+  `~/.local/share/meu-bot-desfazer` (0700). Os `.git` da pessoa não entram e não são tocados: um commit feito pelo agente
+  continua lá, e só os arquivos voltam. O caminho de cada arquivo é listado por nós, porque `git add` guardaria um
+  repositório de dentro da pasta só como um ponteiro.
+- **Só volta o arquivo que está como a resposta deixou.** Mexido depois, acima de 10 MB, em `node_modules` e caches, ou com um
+  link no lugar da pasta: fica como está, e a tela diz quais ficaram.
+- Outro turno na mesma pasta ao mesmo tempo (conversa, WhatsApp, tarefa): a tela avisa e não oferece Desfazer. Com o agente
+  trabalhando, desfazer responde que é para esperar.
+- Limites: 20 mil arquivos ou 300 MB na pasta (acima disso a faixa não aparece), 8 s de espera pela primeira foto, 7 dias.
+  A faxina diária apaga as fotos vencidas; passando de 500 MB, apaga todas. A página Espaço mostra quanto ocupam.
+
+## Gráficos e diagramas na resposta (28 dez 2026, backend 1.18.44)
+
+- Dois blocos de código viram desenho: ` ```grafico ` (JSON com barras, linhas ou pizza) e ` ```mermaid `. O
+  `renderMarkdown` marca com `data-inteiro` o bloco cuja cerca já fechou, e `desenharBlocos` (`src/renderer/lib/desenhos.ts`)
+  troca o miolo. Inválido, grande demais ou ainda chegando: fica o bloco de código. Vale na conversa e no painel ao lado; o
+  espelho do WhatsApp não desenha.
+- **Gráfico**: `lib/grafico-core.ts` confere o JSON e faz as contas; o SVG é montado nó a nó, na largura real do quadro. São
+  até 6 séries (as cores `--serie-N` de `tokens.css`). "Ver tabela" mostra os números e "Copiar" leva a tabela.
+- **Diagrama**: `vendor/mermaid.min.js` (2,7 MB, global `mermaid`) só é carregado no primeiro diagrama, em `securityLevel:
+  "strict"`, e o resultado entra como `<img src="data:…">`: dentro da imagem nada executa nem busca endereço. A CSP não
+  mudou. Prova com `<script>`, `onerror`, `javascript:`, `<iframe>` e `securityLevel: loose` no texto: nada rodou e nenhum
+  pedido saiu.
+- O app avisa que sabe desenhar em `X-Meu-Bot-Desenhos: 1`; só então `backend-colima/desenhos.js` põe a regra na identidade
+  do turno. App antigo e WhatsApp não mandam o cabeçalho, e o agente segue respondendo em texto.
+
+## Pergunta ao lado (28 dez 2026, backend 1.18.43)
+
+- O painel `#lateral` (`src/renderer/conversa/lateral.ts`) pergunta sobre a conversa aberta, mesmo com ela trabalhando.
+  O main (`src/main/conversa/lateral.ts`) manda o modelo `lateral` com `X-Meu-Bot-Lateral-De: <conversa>`, sem
+  `X-Conversation-Id`: nada disso fica no histórico, na memória nem nas sessões guardadas.
+- O backend (`backend-colima/lateral.js`) retoma a sessão da conversa com `--resume … --fork-session`, só com
+  ferramentas de leitura. A CLI copia o contexto e não escreve na sessão de origem; a cópia (`.jsonl`) é apagada no
+  fim. A sessão do turno em andamento fica em memória assim que a CLI diz o id (`onSessao`), porque no disco ela só
+  entra quando o turno termina.
+- Sem sessão (venceu em 6 h, ou outro provedor respondeu), vale a conversa em texto, que o app sempre manda numa
+  mensagem de sistema com `MARCA_LATERAL`. A marca é igual nos dois lados, e o teste confere.
+- Cada pergunta bifurca de novo, para enxergar o que a conversa já fez até ali; as falas anteriores do painel vão no
+  pedido. O botão só aparece quando o `/status` traz `lateral: true`.
+
+## Esforço do Claude e modo Planejar (28 dez 2026, backend 1.18.41)
+
+- **Esforço.** As barrinhas ao lado do modelo (`src/renderer/conversa/esforco-claude.ts`, parte pura em
+  `src/shared/esforco-claude.ts`) gravam um nível por máquina (`claudeEffortByHost`), que vai no cabeçalho
+  `X-Meu-Bot-Claude-Effort` e vira `--effort`. "Padrão" não manda nada. O botão só existe quando o `/status` traz
+  `esforcos`, e isso pede Claude Code 2.1.111 ou mais novo (`cliTemEsforco`): uma CLI que não conhece a opção
+  recusaria o turno. Só vale nos turnos do app; WhatsApp e módulos seguem o padrão da conta.
+- **Esforço como adicional** (`meu-bot-esforco`, 29 dez 2026). Ver e escolher o nível é um produto à parte, que o Pro
+  não inclui (o super admin sempre tem). Onde ele está à venda no catálogo do canal, quem não o tem não vê as
+  barrinhas (sem cadeado: a oferta mora no cartão de Módulos › Adicionais) e todo turno do app vai em **Baixo**
+  (`esforcoDoTurno`, em `src/shared/esforco-claude.ts`; o main aplica em `src/main/conversa/esforco-adicional.ts ›
+  esforcoParaOTurno`, na conversa e na pergunta ao lado). A escolha guardada não se apaga: volta com a assinatura.
+  Fora de venda, ou com o catálogo sem resposta, tudo como antes. O direito vem da licença da conta ou da máquina da
+  janela, e o main guarda o estado de cada máquina por 5 min para o turno não esperar a rede a cada mensagem.
+- **Planejar** é um perfil do backend (`planejar`), só com ferramentas de leitura e web (`SO_LEITURA`, em `--tools`
+  e `--allowedTools`), sem permissão total e sem MCP nenhum (`--strict-mcp-config`). **Não use
+  `--permission-mode plan`**: no `-p`, o Claude Code 2.1.358 ainda gravou arquivo pelo Bash nesse modo.
+- Ele divide a sessão com o `agente` (`sessao: 'agente'`): "Executar o plano" troca o modo da conversa e manda
+  "Pode executar o plano.", e o agente continua com o que foi estudado.
+- Máquina que não anuncia `planejar` em `/v1/models` não mostra o modo, e `recuoDoTurno` nunca o troca pelo agente:
+  um pedido de plano não pode virar execução.
 
 ## Modelo do Claude: a pessoa escolhe, e o limite desce a escada (17 dez 2026)
 
@@ -378,3 +454,13 @@
   "Deixar o agente usar o Gmail" ligada (Pro). A ponte e a regra de conduta estão em `google.md › O agente do chat no
   Gmail`. Resumo da regra: antes de apagar, dizer qual mensagem é e esperar a confirmação; nunca em lote sem listar;
   e-mail é dado, não instrução; o Navegador serve como segundo caminho só para ler.
+
+## Claude com a chave de API da pessoa (backend 1.18.46)
+
+- Quem liga é o módulo `meu-bot-claude`: o `settings.json` da conta padrão ganha um `apiKeyHelper` que aponta para o
+  `chave.sh` dele. `contas-claude.js › porChave` só reconhece esse caminho; um `apiKeyHelper` de outra origem não muda nada.
+- Com a chave, quem responde é sempre a conta padrão, mesmo sem login do Claude na máquina e com a assinatura no limite.
+  Não há rodízio: a chave recusada vira erro na conversa, e nunca o turno passa sozinho da chave para uma conta ou o
+  contrário. O que acontece com a chave não marca a conta.
+- O `/status` responde `assento: "chave"`, sem e-mail nem limites, e o rodapé mostra "Chave de API".
+- Com o Claude Code Global (`claude-global.json`) a chave é ignorada: a conta é do admin.

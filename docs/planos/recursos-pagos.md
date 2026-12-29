@@ -22,7 +22,7 @@ O Pro (R$ 97/mês, `ABACATEPAY_PRECO_CENTAVOS` em `conta-api/wrangler.toml`) já
 - Computador (a tela da máquina ao vivo)
 
 Catálogo de referência, nos dois ambientes: Modelo mais avançado R$ 97; Máquina extra R$ 97; Device extra e Usuário de
-organização "de R$ 97 por R$ 47"; Claude Code Compartilhado R$ 249; Finanças, Vídeos e Módulos do Diego R$ 997.
+organização R$ 97 (era R$ 47 até 29 dez 2026); Claude Code Compartilhado R$ 249; Finanças, Vídeos e Módulos do Diego R$ 997.
 
 ## Candidatos
 

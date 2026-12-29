@@ -25,8 +25,7 @@ export interface CrmCartaoEstado {
 }
 export type CrmCartaoAcao = "instalar" | "gmail" | "configurar";
 export interface CrmCartaoVista {
-  /** null = sem selo (Este Mac). */
-  selo: { texto: string; classe: "" | "pill-on" | "pill-off" } | null;
+  selo: { texto: string; classe: "" | "pill-on" | "pill-off" };
   linhas: string[];
   aviso: { texto: string; ruim: boolean } | null;
   acoes: CrmCartaoAcao[];
@@ -45,7 +44,6 @@ export function paginaModulos(e: { produtoFixo: boolean; addonEmVigor: boolean; 
   return { visivel: temProdutos || e.remoto || e.cobrinha, temProdutos };
 }
 
-export const CRM_SO_SSH = "O CRM funciona nas máquinas por SSH.";
 const n = (q: number, um: string, varios: string): string => (q === 1 ? `1 ${um}` : `${q} ${varios}`);
 
 /** Sem o plano, o cartão diz por quê em vez de oferecer instalar (o main recusaria o crm:install do mesmo jeito). */
@@ -65,9 +63,10 @@ function numeros(info: CrmInfo, local: CrmLocal | null): string[] {
   return [padrao === null ? "Nenhum pipeline padrão: escolha um em Configurar." : `Pipeline padrão: ${padrao}`, `${n(local.pipelines.length, "pipeline", "pipelines")} · ${n(caixas, "caixa", "caixas")}`];
 }
 
-export function cartaoCrm(e: CrmCartaoEstado): CrmCartaoVista {
-  const v: CrmCartaoVista = { selo: null, linhas: [], aviso: null, acoes: [], log: [] };
-  if (!e.remoto) return { ...v, aviso: { texto: CRM_SO_SSH, ruim: false } };
+/** null em "Este Mac": o CRM só existe nas máquinas por SSH, e o cartão não aparece onde ele não funciona. */
+export function cartaoCrm(e: CrmCartaoEstado): CrmCartaoVista | null {
+  if (!e.remoto) return null;
+  const v: Omit<CrmCartaoVista, "selo"> = { linhas: [], aviso: null, acoes: [], log: [] };
   const instalado = e.info === null ? null : e.info.installed;
   const selo: CrmCartaoVista["selo"] = instalado === null ? { texto: "Verificando…", classe: "" } : instalado ? { texto: "Instalado", classe: "pill-on" } : { texto: "Não instalado", classe: "" };
   if (e.instalando) return { ...v, selo: { texto: "Instalando…", classe: "" }, log: [...e.log] };

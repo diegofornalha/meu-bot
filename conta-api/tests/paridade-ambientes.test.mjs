@@ -45,6 +45,7 @@ const TEMPORARIAS_DO_REPO = [
   { addon: "meu-bot-acervo", so: "staging", ate: "2027-01-31", motivo: "Acervo à venda só no staging até a compra de teste (docs/MARKETPLACE.md)", decidir: "com a compra de teste feita, ponha prod_ypTC34cTG3ZNaqmjHCTSfhCG em [vars] e tire esta linha, ou renove a validade com o motivo" },
   { addon: "meu-bot-statusline", so: "staging", ate: "2027-01-31", motivo: "Status line à venda só no staging até a compra de teste (docs/MARKETPLACE.md)", decidir: "com a compra de teste feita, ponha prod_UXzKypttKhPsQq4kjHdq0d2z em [vars] e tire esta linha, ou renove a validade com o motivo" },
   { addon: "meu-bot-controle-externo", so: "staging", ate: "2027-01-31", motivo: "Controle externo (MCP) à venda só no staging até a compra de teste (docs/MARKETPLACE.md)", decidir: "com a compra de teste feita, ponha prod_XrWaU3NQ50xBd3FZeX6WMfYM em [vars] e tire esta linha, ou renove a validade com o motivo" },
+  { addon: "meu-bot-contas-claude", so: "staging", ate: "2027-01-31", motivo: "Mais contas do Claude à venda só no staging até a compra de teste (docs/MARKETPLACE.md)", decidir: "com a compra de teste feita e a versão estável com a trava no ar, ponha prod_0rYpWEKNtTp4nj6D4100C0P0 em [vars] e tire esta linha, ou renove a validade com o motivo" },
 ];
 
 const OUTRO = { staging: "producao", producao: "staging" };

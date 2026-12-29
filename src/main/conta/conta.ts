@@ -165,6 +165,25 @@ export async function suporteRemotoNaConta(corpo: { app: string; maquina: string
   return "desligarApp" in corpo ? api("DELETE", `${rota}?app=${encodeURIComponent(corpo.desligarApp)}`, null, token) : api("POST", rota, corpo, token);
 }
 
+/** Acesso pela web (acesso-web/): a página do celular e o WebSocket deste canal. */
+export const enderecoDoAcessoWeb = (): { pagina: string; ws: string } => ({ pagina: `${urls().console}/remoto`, ws: `${urls().api.replace(/^http/, "ws")}/remoto/ws` });
+/** O passe de uso único deste computador. "sem-acesso" = o servidor negou; null = sem rede ou sem sessão agora. */
+export async function passeDoAcessoWeb(): Promise<string | "sem-acesso" | null> {
+  const token = lerSessao() === null ? null : await tokenDeAcesso();
+  if (token === null) return null;
+  const r = await api("POST", "/conta/remoto/passe", { device: deviceIdentidade().id, app: produto().nome, papel: "computador" }, token);
+  if (r.status === 403) return "sem-acesso";
+  const passe = (r.corpo as { passe?: unknown } | null)?.passe;
+  return r.status === 200 && typeof passe === "string" ? passe : null;
+}
+/** Conta à auditoria da conta o que aconteceu neste computador. É cortesia: falhar não muda nada aqui. */
+export async function registrarAcessoWeb(acao: "ligado" | "desligado" | "navegador-aprovado" | "navegador-removido", navegador: string | null): Promise<void> {
+  const token = lerSessao() === null ? null : await tokenDeAcesso();
+  if (token === null) return;
+  const r = await api("POST", "/conta/remoto/registro", { device: deviceIdentidade().id, app: produto().nome, acao, navegador }, token);
+  if (r.status !== 200) log(`[acesso-web] a auditoria não recebeu "${acao}" (${r.status})`);
+}
+
 /**
  * O acesso deste computador à máquina fixa do app (acesso-fixa.ts): `POST /conta/acesso` manda a chave pública e
  * `GET /conta/acesso` lê o estado. Os dois devolvem o corpo cru (o app confere com `lerEstadoDoAcesso`); null = sem

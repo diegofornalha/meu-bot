@@ -262,7 +262,7 @@ Para dar suporte a 2–3 pessoas sem servidor. Um projeto, dois apps: o **meu-bo
   `openclaw-workspace`, confirmado na agente-box). Passo 1 *Escolher o objetivo* (corpo `objective-choice`: cartões
   Atender clientes / Vender / Marcar horários / Dar suporte / Outro + frase; "Outro" exige a frase; "Salvar objetivo"
   → `objective:set`). Passo 2 *Dizer quanta liberdade* (`objective-level`: Só conversa / Consulta e organiza / Age
-  por mim, grava no clique). Passo 3 *Salvar como skill no Acervo* (`objective-skill` → `objective:save`: escreve o
+  por mim, grava no clique). Passo 3 *Salvar como skill do agente* (`objective-skill` → `objective:save`: escreve o
   SKILL.md com o objetivo e as regras do nível em português e aplica `tools.toolsBySender`: o dono conforme o nível
   (conversa = sem write/edit/exec/…, consulta = sem exec/process/cron/gateway, age = tudo) e `*` sempre sem as
   ferramentas que mudam a máquina; sem número pareado a trava fica para depois). Conclui quando `savedAt` existe e o

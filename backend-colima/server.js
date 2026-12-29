@@ -37,6 +37,7 @@ const BROWSER_MAX_TURNS = 100;
 const providers = require('./providers');
 const nivel = require('./nivel-ferramentas');
 const limiteTurno = require('./limite-turno');
+const usoTurno = require('./uso-turno');
 const semClaude = require('./sem-claude');
 const modulos = require('./modulos');
 const { readClaudeStatus, refreshRateLimits } = require('./account-status');
@@ -50,13 +51,17 @@ const { faxinar } = require('./faxina');
 const suporteMensagens = require('./suporte-mensagens');
 const { regrasDosAnexos } = require('./anexos');
 const moduloEscrever = require('./modulo-escrever');
+const moduloTarefa = require('./modulo-tarefa');
+const lateral = require('./lateral');
+const desenhos = require('./desenhos.js');
+const esforcoClaude = require('./esforco-claude');
 
 const ROOT = __dirname;
 const ENV = loadEnv(path.join(ROOT, '.env'));
 const KEY = ENV.OPENAI_COMPAT_KEY || process.env.OPENAI_COMPAT_KEY || '';
 /** Chave própria do agente do WhatsApp (CRM_AGENT_KEY): identifica quem chama; o CRM recusa exclusão vinda dela. */
 const AGENT_KEY = ENV.CRM_AGENT_KEY || process.env.CRM_AGENT_KEY || '';
-/** Chave dos módulos de produto (MODULOS_KEY): só abre /v1/meu-bot/avisar (modulos.js) e /v1/meu-bot/escrever (modulo-escrever.js). */
+/** Chave dos módulos de produto (MODULOS_KEY): só abre /v1/meu-bot/avisar (modulos.js), /v1/meu-bot/escrever (modulo-escrever.js), /v1/meu-bot/tarefa (modulo-tarefa.js) e /v1/meu-bot/modulo-acesso. */
 const MODULOS_KEY = ENV.MODULOS_KEY || process.env.MODULOS_KEY || '';
 const HOST = ENV.HOST || '127.0.0.1';
 const PORT = Number(ENV.PORT || 8080);
@@ -64,11 +69,15 @@ const CLAUDE_BIN = ENV.CLAUDE_BIN || path.join(os.homedir(), '.local', 'bin', 'c
 /** Versão da CLI (para saber se aceita --system-prompt-snapshot off); lida uma vez, em segundo plano. */
 let CLAUDE_VERSION = '';
 try { require('node:child_process').execFile(CLAUDE_BIN, ['--version'], { timeout: 10000 }, (e, out) => { if (!e) CLAUDE_VERSION = String(out).trim(); }); } catch (_) { /* fica vazio: sem a flag */ }
+/** O nível que o app pediu, só nos turnos que são da pessoa: o WhatsApp e os textos dos módulos seguem o da conta. */
+const esforcoDoTurno = (profile, req) => (esforcoClaude.cliTemEsforco(CLAUDE_VERSION) && !profile.nivel && !profile.semFerramentas ? esforcoClaude.lerPedido(req.headers['x-meu-bot-claude-effort']) : null);
 const WORKSPACE = ENV.WORKSPACE || path.join(os.homedir(), 'chat-workspace');
 /** Limites de um turno da CLI: silêncio (TURN_IDLE_MS, 15 min) e total (TURN_TIMEOUT_MS, 2 h). Veja limite-turno.js. */
 const LIMITES_TURNO = limiteTurno.limitesDoTurno(ENV);
 
 const AGENT_WORKSPACE = ENV.AGENT_WORKSPACE || path.join(os.homedir(), 'agent-workspace');
+/** Fotos da pasta de trabalho antes e depois de cada resposta (desfazer.js). */
+const arquivos = require('./desfazer').criar({ raiz: AGENT_WORKSPACE, casa: path.join(os.homedir(), '.local', 'share', 'meu-bot-desfazer'), log: (l) => log(l) });
 /**
  * Diário das conversas que não passam pelo Claude Code (outro provedor, Hermes): sem ele, elas só existiriam no app. Uma
  * conversa por arquivo, uma linha JSON por mensagem ({at, role, model, provider, text}). O meu-bot-admin lista e lê;
@@ -257,10 +266,17 @@ function pedirTexto({ model, messages, convId = null, sinal, minutos = 3 }) {
 const iaTexto = (prompt, convId) => pedirTexto({ model: 'claudecode', messages: [{ role: 'user', content: prompt }], convId });
 /** POST /v1/meu-bot/escrever: o texto que um módulo pede ao Claude desta máquina (modulo-escrever.js). */
 const escreverParaModulo = moduloEscrever.criar({ gerar: (messages, sinal) => pedirTexto({ model: 'escritor', messages, sinal, minutos: 5 }), sortear: () => crypto.randomBytes(6).toString('hex'), log });
-async function rotaEscrever(req, res) {
+/** POST /v1/meu-bot/tarefa: a tarefa que um módulo do Pro pede ao agente, na hora marcada (modulo-tarefa.js). */
+const tarefaDeModulo = moduloTarefa.criar({
+  // Só a Agenda pede tarefas: outro módulo do Pro (o MCP) não ganha um turno com os poderes do agente.
+  liberado: (produto) => produto === MODELS.tarefa.semModulo && licenca.moduloOk(ensureLicense(), produto),
+  // O prazo é o do turno (limite-turno.js), com folga: quem encerra e explica é ele.
+  gerar: (messages, sinal) => pedirTexto({ model: 'tarefa', messages, sinal, minutos: Math.ceil(LIMITES_TURNO.totalMs / 60_000) + 2 }), log,
+});
+async function rotaEscrever(req, res, atender = escreverParaModulo) {
   // O módulo desistiu (a pessoa clicou em Parar): o turno do Claude para junto.
   const abort = new AbortController(); res.on('close', () => { if (!res.writableFinished) abort.abort(); });
-  try { return json(res, 200, await escreverParaModulo(await readBody(req, moduloEscrever.MAX_CORPO), abort.signal)); }
+  try { return json(res, 200, await atender(await readBody(req, moduloEscrever.MAX_CORPO), abort.signal)); }
   catch (e) { if (!abort.signal.aborted) json(res, e.status || 503, { error: { message: e.message, type: e.status && e.status < 500 ? 'invalid_request_error' : 'server_error', code: e.code || 'cli_failed' } }); }
 }
 // ---- WhatsApp em silêncio quando o Claude está fora (sem-claude.js) ----
@@ -360,6 +376,15 @@ const MODELS = {
   // que não liga o BROWSER_MAX_TURNS. Com 30, uma leva de 9 Shorts (uns 10 passos cada) parou três vezes, uma delas
   // logo depois do clique em "Programar" (13 dez 2026). O que segura um turno sem fim é o limite-turno.js.
   agente: { maxTurns: 250, cwd: AGENT_WORKSPACE, bypass: true, description: 'agente com ferramentas, sem pedir permissão (--dangerously-skip-permissions), cwd ~/agent-workspace' },
+  // Planejar: o agente estuda e propõe, sem mexer em nada. A trava é a lista de ferramentas (só as que leem existem no
+  // turno), e não o `--permission-mode plan` da CLI, que ainda deixa o Bash gravar (prova de 28 dez 2026). `sessao`: usa
+  // a mesma sessão do agente, que ao executar o plano continua de onde o estudo parou.
+  planejar: { maxTurns: 80, cwd: AGENT_WORKSPACE, bypass: false, soLeitura: true, sessao: 'agente', description: 'estuda e propõe um plano, só com ferramentas de leitura; a conversa segue no agente' },
+  // Pergunta ao lado de uma conversa (lateral.js): lê, não age, e trabalha numa cópia da sessão dela.
+  lateral: { maxTurns: 30, cwd: AGENT_WORKSPACE, bypass: false, soLeitura: true, oculto: true, lateral: true, regra: lateral.REGRA, description: 'pergunta ao lado de uma conversa, só com ferramentas de leitura' },
+  // Só para /v1/meu-bot/tarefa (modulo-tarefa.js): o agente sem ninguém olhando. Os módulos são os do agente, menos o que
+  // pede as tarefas (`semModulo`): uma tarefa não agenda outras.
+  tarefa: { maxTurns: 250, cwd: AGENT_WORKSPACE, bypass: true, oculto: true, modulosDe: 'agente', semModulo: 'meu-bot-agenda', regra: moduloTarefa.REGRA, description: 'tarefa agendada: o agente, sem ninguém na conversa' },
   // O WhatsApp do Hermes chama este: o agente, com as ferramentas do nível do tutorial 7 (nivel-ferramentas.js).
   whatsapp: { maxTurns: 30, cwd: AGENT_WORKSPACE, bypass: true, nivel: true, description: 'agente do WhatsApp (Hermes): como o agente, com as ferramentas do nível de liberdade do tutorial 7' },
   // Só para /v1/meu-bot/escrever (modulo-escrever.js). Nenhuma ferramenta existe no turno, nem as que só leem arquivo: o
@@ -371,13 +396,19 @@ const CONV_ID_RE = /^[A-Za-z0-9._:-]{1,128}$/;
 
 /**
  * providers.json: a ordem de fallback e os provedores OpenAI-compatíveis da máquina, mais os que os módulos ligados
- * e liberados pela licença trazem (modulos.provedores). Lido na subida: mudou o arquivo ou o módulo, o backend reinicia.
+ * e liberados pela licença trazem (modulos.provedores). Os dos módulos são relidos a cada uso: ligar ou desligar um módulo vale na hora, sem reiniciar
+ * o backend e cortar quem está respondendo. O providers.json só é relido junto com eles ou na subida.
  */
 const provedoresDeModulos = () => { try { const lic = licenseView().license; return modulos.provedores((produto) => licenca.moduloOk(lic, produto)); } catch (e) { log(`provedores de módulos: ${e.message}`); return []; } };
-const PROVIDERS = providers.load(path.join(ROOT, 'providers.json'), { ...process.env, ...ENV }, log, provedoresDeModulos());
+let provedoresLidos = { marca: null, lista: [] };
+function provedoresAgora() {
+  const extras = provedoresDeModulos(), marca = JSON.stringify(extras);
+  if (marca !== provedoresLidos.marca) provedoresLidos = { marca, lista: providers.load(path.join(ROOT, 'providers.json'), { ...process.env, ...ENV }, log, extras) };
+  return provedoresLidos.lista;
+}
 const listedModels = () => [
   ...Object.entries(MODELS).filter(([, p]) => !p.oculto).map(([id, p]) => ({ id, object: 'model', created: 0, owned_by: 'meu-bot', description: p.description })),
-  ...providers.openaiModels(PROVIDERS).map((p) => ({ id: p.name, object: 'model', created: 0, owned_by: p.base_url, description: p.description })),
+  ...providers.openaiModels(provedoresAgora()).map((p) => ({ id: p.name, object: 'model', created: 0, owned_by: p.base_url, description: p.description })),
 ];
 
 function loadEnv(file) {
@@ -412,6 +443,8 @@ const MSG_CONTA_EXIGIDA = 'falta a sua conta do Claude no rodízio: entre com el
 async function atualizarUsoPelaApi(c, maxAgeS) {
   // Global: o token é do root e nunca chega aqui; o uso vem dos rate_limit_event que passam pelo intermediário.
   if (c && c.global) return 'global';
+  // Chave de API da pessoa: o uso é cobrado na conta dela na Anthropic, sem as janelas da assinatura.
+  if (contas.porChave()) return 'chave';
   const configDir = contas.configDir(c);
   const why = await refreshRateLimits(maxAgeS === undefined ? { configDir } : { configDir, maxAgeS });
   const s = readClaudeStatus(os.homedir(), configDir);
@@ -429,6 +462,8 @@ function statusGlobal(c) {
   const atual = (contas.rodizio() || []).find((x) => x.atual) || null;
   return { email: null, assento: 'global', conta: atual ? atual.rotulo : null, sessionPct: u.sessao ? u.sessao.pct : null, weeklyPct: u.semanal ? u.semanal.pct : null, sessionResets: u.sessao ? u.sessao.resets : null, weeklyResets: u.semanal ? u.semanal.resets : null, updated: u.vistoEm || null, segments: readClaudeStatus(os.homedir()).segments };
 }
+/** O /status com a chave de API da pessoa: nem e-mail nem limites, que são os da assinatura e não valem aqui. */
+const statusChave = () => ({ email: null, assento: 'chave', sessionPct: null, weeklyPct: null, sessionResets: null, weeklyResets: null, updated: null, segments: readClaudeStatus(os.homedir()).segments });
 /** "HH:MM" no fuso da máquina para um epoch em segundos. */
 const horaLocal = (epochS) => new Date(epochS * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: process.env.TZ || 'America/Sao_Paulo' });
 
@@ -440,7 +475,7 @@ function json(res, status, body, extraHeaders = {}) {
 
 /**
  * Quem está chamando, pela chave que usou: 'app' (OPENAI_COMPAT_KEY), 'agente' (CRM_AGENT_KEY) ou 'modulo'
- * (MODULOS_KEY, só as rotas de aviso e de escrita). null = inválida.
+ * (MODULOS_KEY, só as rotas de aviso, de escrita e de acesso). null = inválida.
  * É o servidor que carimba a identidade; nenhum cabeçalho do cliente eleva ninguém.
  */
 function papelDe(req) {
@@ -528,6 +563,8 @@ const LIMIT_HOLD_MS = Number(process.env.LIMIT_HOLD_MS) > 0 ? Number(process.env
 const CONTINUAR_TURNO = 'A resposta anterior parou no meio porque a conta bateu o limite de uso; a conversa segue agora em outra conta. Continue exatamente de onde parou, sem repetir o que já escreveu. Se havia um comando ou um ajudante (subagente) em andamento, confira o que ficou feito e refaça só o que faltar.';
 /** Degraus no limite, por conta (`<id da conta>:<degrau>` → {until, what}): o limite de uma conta não vaza para as outras. */
 const limiteModelo = new Map();
+/** De quem é o limite: o da assinatura não vale para a chave de API, nem o contrário. */
+const idDoLimite = (conta) => (contas.porChave() ? 'chave' : conta ? conta.id : 'padrao');
 const limiteModeloAtivo = (contaId, chave) => { const l = limiteModelo.get(`${contaId}:${chave}`); return !!l && Date.now() < l.until; };
 /**
  * Contas do Claude Code desta máquina (contas-claude.js): a padrão (~/.claude) e as isoladas, com rodízio ao bater
@@ -564,7 +601,7 @@ let avisouSemModeloEm = 0;
  * `recusado`: o intermediário acabou de recusar o topo neste turno (a regra lida aqui estava atrasada).
  */
 function planoDoModelo(conta, pedido, recusado = false) {
-  const contaId = conta ? conta.id : 'padrao';
+  const contaId = idDoLimite(conta);
   return escada.plano({ pedido, daConta: modeloDaConta(conta), limitado: (chave) => limiteModeloAtivo(contaId, chave), semTopo: semModeloAvancado(conta) || (recusado && !!conta && conta.global === true) });
 }
 /** Nome legível do modelo que responderia agora ("Fable 5.2"; o degrau de baixo durante o limite); null = a conta não diz. */
@@ -572,12 +609,12 @@ const rotuloDoTurno = (pm, conta) => escada.rotuloDoPlano(pm, modeloDaConta(cont
 const currentModelLabel = (conta, pedido) => rotuloDoTurno(planoDoModelo(conta, pedido), conta);
 /** Para o botão de modelo do app: os degraus, o da conta, o que responde agora, os que estão no limite e os que pedem o adicional (`bloqueados`). */
 function modelosParaOApp(conta, pedido) {
-  const contaId = conta ? conta.id : 'padrao';
+  const contaId = idDoLimite(conta);
   const daConta = modeloDaConta(conta);
   return { lista: escada.lista(daConta, modelosVistos), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)), bloqueados: semModeloAvancado(conta) ? [modeloClaude.TOPO] : [] };
 }
 
-function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas }) {
+function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco, bifurcar, onSessao }) {
   return new Promise((resolve, reject) => {
     const contaId = conta ? conta.id : 'padrao';
     // Limite forçado (teste): a conta parece esgotada antes de a CLI subir.
@@ -593,8 +630,11 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
     if (Array.isArray(leituras) && leituras.length > 0) args.push('--allowedTools', ...leituras);
     // Nenhuma ferramenta, MCP da conta ou skill; e a conversa não fica gravada na máquina.
     if (semFerramentas) args.push('--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence');
+    // Planejar: nenhuma outra ferramenta existe no turno, nem as dos MCPs que a conta ou a máquina tenham.
+    if (soLeitura) args.push('--tools', esforcoClaude.SO_LEITURA, '--allowedTools', esforcoClaude.SO_LEITURA, '--strict-mcp-config');
+    if (esforco) args.push('--effort', esforco);
     if (system) args.push('--append-system-prompt', system);
-    if (resume) args.push('--resume', resume);
+    if (resume) args.push('--resume', resume, ...(bifurcar ? ['--fork-session'] : []));
     if (model) args.push('--model', model);
     fs.mkdirSync(cwd, { recursive: true });
     // MEU_BOT_PORTEIRO=0: se CLAUDE_BIN for o porteiro (claude-porteiro.sh), ele passa direto; o rodízio aqui já escolheu a conta.
@@ -612,6 +652,7 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
 
     /** Login recusado: a conta sai de rotação (volta sozinha quando a pessoa entra de novo) e o erro é 'auth'. */
     function deslogada() {
+      if (contas.porChave()) { fail('auth', 'a Anthropic recusou a sua chave de API: confira na página Claude Code, em Módulos'); return; }
       contas.marcar(contaId, 'bloqueada', contaId === 'global' ? 'o Claude Code Global recusou: o admin precisa conferir' : 'login vencido: entre de novo nesta conta');
       fail('auth', conta && conta.home ? `Claude Code deslogado na conta "${conta.rotulo}": entre de novo` : 'Claude Code deslogado nesta máquina: rode `claude /login`');
     }
@@ -673,7 +714,7 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
         }
       }
       if (onTool && (ev.type === 'assistant' || ev.type === 'user')) { for (const t of toolEvents.toolEventsFrom(ev, toolNames)) onTool(t); }
-      if (ev.type === 'system' && ev.session_id) sessionId = ev.session_id;
+      if (ev.type === 'system' && ev.session_id) { sessionId = ev.session_id; if (onSessao) onSessao(sessionId); }
       if (ev.type === 'stream_event' && ev.event) {
         const e = ev.event;
         if (e.type === 'content_block_start' && e.content_block && e.content_block.type === 'text') {
@@ -686,7 +727,8 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
         }
       } else if (ev.type === 'result') {
         if (ev.session_id) sessionId = ev.session_id;
-        usage = ev.usage || null;
+        // O custo que a CLI calcula viaja junto do usage: no fim do turno os dois saem em x_meu_bot.uso (uso-turno.js).
+        usage = usoTurno.comCusto(ev.usage || null, ev.total_cost_usd);
         if (typeof ev.result === 'string') resultText = ev.result;
         if (resultText && LIMIT_RE.test(resultText) && !released) { fail('model_limit', resultText.trim().split('\n')[0].slice(0, 200)); return; }
         // Limite de passos desta mensagem: a resposta parava no meio sem dizer nada. Avisa e diz como seguir.
@@ -768,18 +810,23 @@ function chunk(id, created, model, delta, finish_reason = null) {
 }
 function usageChunk(id, created, model, usage) {
   const input = (usage && usage.input_tokens) || 0; const output = (usage && usage.output_tokens) || 0;
-  return { id, object: 'chat.completion.chunk', created, model, choices: [], usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output } };
+  // Tokens de cache e custo estimado (só o Claude Code informa): fora do `usage`, que os apps antigos leem como está.
+  const extra = usoTurno.usoExtra(usage);
+  return { id, object: 'chat.completion.chunk', created, model, choices: [], usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output }, ...(extra === null ? {} : { x_meu_bot: { uso: extra } }) };
 }
 function usageObj(usage) {
   const input = (usage && usage.input_tokens) || 0; const output = (usage && usage.output_tokens) || 0;
   return { prompt_tokens: input, completion_tokens: output, total_tokens: input + output };
 }
 
+const aoLado = lateral.criar({ sessions, log });
 async function chatCompletions(req, res) {
   let body;
   try { body = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: { message: `JSON inválido: ${e.message}`, type: 'invalid_request_error' } }); }
   const model = String(body.model || 'claudecode');
-  const openaiProvider = providers.byName(PROVIDERS, model);
+  // A lista deste turno: não muda no meio dele se um módulo for ligado ou desligado.
+  const provedores = provedoresAgora();
+  const openaiProvider = providers.byName(provedores, model);
   if (!MODELS[model] && !(openaiProvider && openaiProvider.type === 'openai' && openaiProvider.available)) {
     return json(res, 404, { error: { message: `modelo desconhecido: ${model}`, type: 'invalid_request_error', code: 'model_not_found' } });
   }
@@ -850,7 +897,7 @@ async function chatCompletions(req, res) {
   const t0 = Date.now();
   // Corrente: o pedido primeiro, depois os outros por prioridade. Fora do providers.json → só ele.
   // "whatsapp" segue a mesma corrente do "agente" (os provedores de reserva, se houver), começando por ele.
-  const attempts = model === 'whatsapp' ? ['whatsapp', ...providers.chain(PROVIDERS, 'agente').slice(1)] : providers.chain(PROVIDERS, model);
+  const attempts = model === 'whatsapp' ? ['whatsapp', ...providers.chain(provedores, 'agente').slice(1)] : providers.chain(provedores, model);
   if (attempts.length === 0) attempts.push(model);
   const env = { ...process.env, ...ENV };
 
@@ -892,8 +939,17 @@ async function chatCompletions(req, res) {
      */
     const runClaudeProvider = async (name) => {
       const profile = MODELS[name];
-      const key = convId ? `${name}:${convId}` : null;
-      let plan = planPrompt({ messages, convId, seenHdr: req.headers['x-conversation-seen'], key, cwd: profile.cwd, hash });
+      const key = convId && !profile.lateral ? `${profile.sessao || name}:${convId}` : null; // a cópia da pergunta ao lado some no fim: nunca vai ao session-map
+      // Pergunta ao lado: parte de uma cópia da sessão da conversa, que pode estar no meio de um turno (por isso sem fila).
+      const convDoLado = String(req.headers['x-meu-bot-lateral-de'] || '');
+      const origem = profile.lateral && CONV_ID_RE.test(convDoLado) ? aoLado.achar(convDoLado) : null;
+      const doTurno = profile.lateral ? lateral.preparar(messages, origem !== null) : messages;
+      const cwd = origem !== null ? origem.cwd : profile.cwd;
+      const copias = new Set();
+      const onSessao = profile.lateral ? (s) => copias.add(s) : convId && !profile.semFerramentas ? (s) => aoLado.anotar(convId, s, cwd) : null;
+      const avisoDoLado = profile.lateral && CONV_ID_RE.test(convDoLado) ? `\n\n${aoLado.aviso(convDoLado)}` : '';
+      const doLado = (ms) => { const f = flatten(ms); return { ...f, prompt: `${f.prompt}${avisoDoLado}` }; };
+      let plan = profile.lateral ? { ...doLado(doTurno), resume: origem !== null ? origem.sessionId : null } : planPrompt({ messages, convId, seenHdr: req.headers['x-conversation-seen'], key, cwd, hash });
       // WhatsApp do Hermes: o nível do tutorial 7, lido a cada turno (mudou no app, vale na próxima mensagem).
       const nivelTurno = profile.nivel ? nivel.nivelAtual() : 'age';
       const bloqueadasNivel = profile.nivel ? nivel.ferramentasBloqueadas(nivelTurno) : [];
@@ -904,7 +960,7 @@ async function chatCompletions(req, res) {
       // de "ação" (mensagem que pede uma tarefa ganha mais passos e um adendo). Sem módulos, tudo como antes.
       let doModulo = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
       // O perfil sem ferramentas também não leva MCP nem regra de módulo.
-      if (profile.semFerramentas !== true) try { const lic = licenseView().license; doModulo = modulos.paraPerfil(name, (produto) => licenca.moduloOk(lic, produto)); } catch (e) { log(`módulos: ${e.message}`); }
+      if (profile.semFerramentas !== true) try { const lic = licenseView().license; doModulo = modulos.paraPerfil(profile.modulosDe || name, (produto) => produto !== profile.semModulo && licenca.moduloOk(lic, produto), { nivel: nivelTurno }); } catch (e) { log(`módulos: ${e.message}`); }
       // Ferramentas fora do turno: as do nível (só o WhatsApp tem) mais as que os módulos deste perfil pedem
       // (turno.json `bloqueadas`), em qualquer perfil Claude. Vão juntas em --disallowedTools (runClaude).
       const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas);
@@ -913,7 +969,11 @@ async function chatCompletions(req, res) {
       const ultimaFala = [...messages].reverse().find((m) => m.role === 'user');
       const acao = modulos.ajusteDaAcao(doModulo.acoes, ultimaFala ? messageText(ultimaFala) : '');
       const regrasModulos = [...doModulo.regras, ...(acao && acao.adendo ? [acao.adendo] : [])].join('\n\n');
-      const identity = `Você responde dentro do meu-bot pelo Claude Code, perfil "${name}" (Anthropic). Se perguntarem qual modelo ou IA você é, diga exatamente isso.${browser ? `\n\n${navegador.BROWSER_RULE}${browser.dono && browser.dono.origem === 'whatsapp' ? `\n\n${navegador.NAV_WA_RULE}` : ''}` : ''}${gmail ? `\n\n${gmailPonte.GMAIL_RULE}` : ''}${ferramentas ? `\n\n${ferramentasPonte.FERRAMENTAS_RULE}` : ''}${avisoNivel ? `\n\n${avisoNivel}` : ''}${regrasModulos ? `\n\n${regrasModulos}` : ''}`;
+      let identity = `Você responde dentro do meu-bot pelo Claude Code, perfil "${name}" (Anthropic). Se perguntarem qual modelo ou IA você é, diga exatamente isso.${browser ? `\n\n${navegador.BROWSER_RULE}${browser.dono && browser.dono.origem === 'whatsapp' ? `\n\n${navegador.NAV_WA_RULE}` : ''}` : ''}${gmail ? `\n\n${gmailPonte.GMAIL_RULE}` : ''}${ferramentas ? `\n\n${ferramentasPonte.FERRAMENTAS_RULE}` : ''}${avisoNivel ? `\n\n${avisoNivel}` : ''}${regrasModulos ? `\n\n${regrasModulos}` : ''}`;
+      if (profile.regra) identity += `\n\n${profile.regra}`;
+      if (profile.soLeitura) identity += `\n\n${esforcoClaude.REGRA_PLANEJAR}`;
+      const regraDesenhos = desenhos.regraDoTurno(profile, req.headers['x-meu-bot-desenhos']);
+      if (regraDesenhos) identity += `\n\n${regraDesenhos}`;
       plan = { ...plan, system: plan.system ? `${identity}\n\n${plan.system}` : identity };
       resumed = Boolean(plan.resume);
       // Claude Code Compartilhado: quem precisa ter uma conta própria no rodízio e não tem não conversa pelo Claude.
@@ -951,7 +1011,7 @@ async function chatCompletions(req, res) {
       let mcpModulos = null;
       if (Object.keys(doModulo.mcp).length > 0) { try { mcpModulos = modulos.arquivoMcp(doModulo.mcp); } catch (e) { log(`módulos: MCP do turno não gravado (${e.message})`); } }
       if (doModulo.ids.length > 0) log(`módulos no turno ${name}: ${doModulo.ids.join(', ')}${acao ? ' (ação)' : ''}${doModulo.bloqueadas.length > 0 ? ` (sem ${doModulo.bloqueadas.join(', ')})` : ''}`);
-      const call = () => runClaude({ ...withModel(plan), cwd: profile.cwd, maxTurns, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true });
+      const call = () => runClaude({ ...withModel(plan), cwd, maxTurns, bifurcar: profile.lateral === true, onSessao, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true, soLeitura: profile.soLeitura === true, esforco: esforcoDoTurno(profile, req) });
       let out;
       try {
       for (let tries = 0; ; tries++) {
@@ -960,7 +1020,7 @@ async function chatCompletions(req, res) {
           if (e.code === 'resume_failed' && plan.resume && !headersSent && tries < 3) {
             log(`resume falhou para ${key}; refazendo sem resume`);
             if (key) sessions.del(key);
-            plan = { ...flatten(messages), resume: null }; resumed = false;
+            plan = { ...(profile.lateral ? doLado(lateral.preparar(messages, false)) : flatten(messages)), resume: null }; resumed = false;
             plan = { ...plan, system: plan.system ? `${identity}\n\n${plan.system}` : identity };
             continue;
           }
@@ -1018,7 +1078,7 @@ async function chatCompletions(req, res) {
             //    por LIMIT_HOLD_MS. O global recusando não tem reserva: o outro modelo passaria pelo mesmo intermediário.
             if (!e.semReserva) {
               const caiu = rotuloDoTurno(pm, conta) || (/your ([\w .-]{1,30}?) limit/i.exec(e.message) || [])[1] || 'modelo da conta';
-              limiteModelo.set(`${conta.id}:${pm.chave}`, { until: Date.now() + LIMIT_HOLD_MS, what: e.message });
+              limiteModelo.set(`${idDoLimite(conta)}:${pm.chave}`, { until: Date.now() + LIMIT_HOLD_MS, what: e.message });
               const novo = planoDoModelo(conta, pedidoDeModelo, recusouModelo);
               // Sem degrau livre abaixo (o Haiku também bateu): o erro segue, e quem chamou desce de provedor.
               if (!novo.semSaida) {
@@ -1037,7 +1097,7 @@ async function chatCompletions(req, res) {
           throw e;
         }
       }
-      } finally { if (mcpModulos) fs.rm(mcpModulos, { force: true }, () => {}); }
+      } finally { if (mcpModulos) fs.rm(mcpModulos, { force: true }, () => {}); if (profile.lateral) aoLado.limpar(copias, cwd, origem); }
       usedKey = key; usedProfile = profile; contaUsada = conta;
       return out;
     };
@@ -1052,7 +1112,7 @@ async function chatCompletions(req, res) {
         used = name;
         try {
           if (MODELS[name]) out = await runClaudeProvider(name);
-          else { resumed = false; usedKey = null; usedProfile = null; out = await providers.openaiCompletion({ provider: providers.byName(PROVIDERS, name), env, messages, signal: abort.signal, onDelta }); }
+          else { resumed = false; usedKey = null; usedProfile = null; out = await providers.openaiCompletion({ provider: providers.byName(provedores, name), env, messages, signal: abort.signal, onDelta, convId }); }
           break;
         } catch (e) {
           // Já saiu texto para o cliente, não há próximo, ou o agente foi cortado pelo limite do turno no meio do trabalho: o erro é definitivo.
@@ -1115,9 +1175,19 @@ async function chatCompletions(req, res) {
   };
 
   // Lock por conversa+modelo pedido: dois turnos da mesma conversa não correm em paralelo.
-  const lockKey = convId ? `${model}:${convId}` : null;
-  if (lockKey) return sessions.withLock(lockKey, run);
-  return run();
+  const lockKey = convId ? `${(MODELS[model] && MODELS[model].sessao) || model}:${convId}` : null;
+  // A pergunta ao lado (lateral.js) precisa saber se a conversa está no meio de um turno.
+  const rodar = convId ? async () => { aoLado.comecou(convId); try { return await run(); } finally { aoLado.terminou(convId); } } : run;
+  // Desfazer (desfazer.js): foto da pasta de trabalho antes e depois. Turno sem o pedido do app (WhatsApp, tarefa) só conta
+  // como "ao mesmo tempo": o que mudou enquanto ele rodava pode não ser da resposta.
+  const mexeNaPasta = attempts.some((n) => MODELS[n] && MODELS[n].bypass && MODELS[n].cwd === AGENT_WORKSPACE);
+  const comFoto = !mexeNaPasta ? rodar : async () => {
+    const fim = await arquivos.comecar(req.headers['x-meu-bot-desfazer'] || null);
+    // Parado pela pessoa: a CLI ainda grava por um instante ao fechar, e a foto de depois espera por isso.
+    try { if (res.destroyed) return; return await rodar(); } finally { if (res.writableEnded && !res.destroyed) fim(); else setTimeout(fim, 1500); }
+  };
+  if (lockKey) return sessions.withLock(lockKey, comFoto);
+  return comFoto();
 }
 
 /** Pedidos de chat em andamento: o app só reinstala o backend (que reinicia o serviço) com zero. */
@@ -1127,10 +1197,17 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/health' && req.method === 'GET') return json(res, 200, { ok: true, models: listedModels().map((m) => m.id), ativos: chatsAtivos, esperando: filaDeFolga.esperando, appMinima: appMinima(), ...(vigia.ultima ? { maquina: vigia.ultima } : {}), ...(vigiaCota.ultima ? { cota: vigiaCota.ultima } : {}) });
   if (!authOk(req)) return json(res, 401, { error: { message: 'chave inválida', type: 'authentication_error', code: 'invalid_api_key' } });
   if (url.pathname === '/v1/meu-bot/escrever' && req.method === 'POST' && papelDe(req) !== 'agente') return rotaEscrever(req, res);
+  if (url.pathname === '/v1/meu-bot/tarefa' && req.method === 'POST' && papelDe(req) !== 'agente') return rotaEscrever(req, res, tarefaDeModulo);
   // Módulos de produto (MODULOS_KEY): fora a escrita, só a rota de aviso. Manda texto (e um arquivo) pelo WhatsApp da máquina ao dono
   // ou a um número; quem decide o destino é a opção do módulo, gravada pela pessoa no app.
   if (papelDe(req) === 'modulo') {
-    if (url.pathname !== '/v1/meu-bot/avisar' || req.method !== 'POST') return json(res, 403, { error: { message: 'a chave dos módulos só abre /v1/meu-bot/avisar e /v1/meu-bot/escrever', type: 'permission_error' } });
+    // A página de um módulo pergunta se ele vale nesta máquina (só informa; quem trava é o turno) e o nível do WhatsApp.
+    if (url.pathname === '/v1/meu-bot/modulo-acesso' && req.method === 'GET') {
+      const lic = ensureLicense();
+      // `teste` e `ate`: a página avisa que o período de teste do Pro está valendo, ou que acabou.
+      return json(res, 200, { liberado: licenca.moduloOk(lic, String(url.searchParams.get('produto') || '')), teste: lic.status === 'trialing', ate: lic.expiresAt ?? lic.trialEnd, nivelWhatsapp: nivel.nivelAtual() });
+    }
+    if (url.pathname !== '/v1/meu-bot/avisar' || req.method !== 'POST') return json(res, 403, { error: { message: 'a chave dos módulos só abre /v1/meu-bot/avisar, /v1/meu-bot/escrever, /v1/meu-bot/tarefa e /v1/meu-bot/modulo-acesso', type: 'permission_error' } });
     let b; try { b = JSON.parse(await readBody(req, 64 * 1024)); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); }
     const texto = typeof b.texto === 'string' ? b.texto.trim().slice(0, 4000) : '';
     const para = typeof b.para === 'string' ? b.para.replace(/\D/g, '') : '';
@@ -1151,7 +1228,7 @@ const server = http.createServer(async (req, res) => {
     const pedidoStatus = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
     Promise.all([atualizarUsoPelaApi(c), c.global ? contas.atualizarRodizio() : null]).then(([why]) => {
       if (why !== lastLimitsWhy) { lastLimitsWhy = why; if (why !== 'fresh') log(`limites da conta ${c.id}: ${why}`); }
-      json(res, 200, { claude: c.global ? statusGlobal(c) : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), providers: PROVIDERS.map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
+      json(res, 200, { claude: c.global ? statusGlobal(c) : contas.porChave() ? statusChave() : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], lateral: true, providers: provedoresAgora().map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
     });
     return;
   }
@@ -1168,11 +1245,17 @@ const server = http.createServer(async (req, res) => {
     const erro = (e) => json(res, 400, { error: { message: e.message, type: 'invalid_request_error' } });
     try {
       if (url.pathname === '/v1/meu-bot/contas-claude' && req.method === 'POST') {
-        const c = contas.criar(typeof p.rotulo === 'string' ? p.rotulo : '');
+        const c = contas.criar(typeof p.rotulo === 'string' ? p.rotulo : '', { doPlano: p.doPlano === true });
         auditar('conta-claude.criada', c.rotulo);
         return json(res, 200, { conta: contas.vista(c), ...contas.listar() });
       }
       if (url.pathname === '/v1/meu-bot/contas-claude/limiares' && req.method === 'PUT') { contas.definirLimiares(p); return json(res, 200, contas.listar()); }
+      // As contas a mais do plano: o app diz quais ficam pausadas (o teste ou a assinatura acabou); as outras voltam.
+      if (url.pathname === '/v1/meu-bot/contas-claude/pausadas' && req.method === 'PUT') {
+        const n = contas.pausar(p.ids);
+        if (n > 0) auditar('conta-claude.plano', `${n} conta(s)`);
+        return json(res, 200, contas.listar());
+      }
       // A ordem manual acabou (responde sempre a conta com mais folga): o app de antes ainda chama, e recebe a lista como está.
       if (url.pathname === '/v1/meu-bot/contas-claude/ordem' && req.method === 'PUT') return json(res, 200, contas.listar());
       // O super admin tira uma conta do rodízio do Claude Code Global pelo número dela ("Conta 3"). Quem decide se
@@ -1257,6 +1340,19 @@ const server = http.createServer(async (req, res) => {
     }
     return json(res, 405, { error: { message: 'método não aceito', type: 'invalid_request_error' } });
   }
+  // Desfazer o que uma resposta mexeu: GET diz o que mudou (ou a diferença de um arquivo), POST desfaz ou refaz.
+  if (url.pathname === '/v1/meu-bot/desfazer' && (req.method === 'GET' || req.method === 'POST')) {
+    if (papelDe(req) !== 'app') return json(res, 403, { error: { message: 'só o app desfaz', type: 'permission_error' } });
+    try {
+      if (req.method === 'GET') { const turno = url.searchParams.get('turno'), arquivo = url.searchParams.get('arquivo'); return json(res, 200, arquivo === null ? await arquivos.ver(turno) : await arquivos.diferenca(turno, arquivo)); }
+      let p; try { p = JSON.parse(await readBody(req, 16 * 1024) || '{}'); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); }
+      return json(res, 200, await arquivos.aplicar(p.turno, p.refazer === true));
+    } catch (e) {
+      // 200 com `erro`: o backendJson do app só lê o corpo de um 200, e a frase é para a pessoa.
+      const dela = ['pedido', 'sumiu', 'ocupado'].includes(e.code); if (!dela) log(`desfazer: ${e.message}`);
+      return json(res, 200, { erro: dela ? e.message : 'não deu para mexer nos arquivos agora' });
+    }
+  }
   if (url.pathname === '/v1/meu-bot/alerts' && req.method === 'GET') return json(res, 200, alertPrefs());
   if (url.pathname === '/v1/meu-bot/alerts' && req.method === 'PUT') {
     let p;
@@ -1284,6 +1380,10 @@ const server = http.createServer(async (req, res) => {
     const convId = url.searchParams.get('conv') || '';
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(convId)) return json(res, 400, { error: { message: 'conv inválido', type: 'invalid_request_error' } });
     let removed = 0;
+    // O mapa só lembra a sessão por horas (TTL): o app manda as que guardou, e elas saem das pastas dos perfis.
+    const pedidas = (url.searchParams.get('sessoes') || '').split(',').filter((s) => /^[A-Za-z0-9-]{8,80}$/.test(s)).slice(-100);
+    const pastas = new Set(Object.values(MODELS).map((m) => m.cwd).filter(Boolean).map((c) => sessions.projectDir(c)));
+    for (const id of pedidas) for (const pasta of pastas) { try { fs.unlinkSync(path.join(pasta, `${id}.jsonl`)); removed++; } catch (_) { /* não é desta pasta */ } }
     for (const name of Object.keys(MODELS)) {
       const key = `${name}:${convId}`;
       const entry = sessions.get(key);
@@ -1293,7 +1393,7 @@ const server = http.createServer(async (req, res) => {
     }
     try { fs.unlinkSync(appConvFile(convId)); removed++; } catch (_) { /* sem diário */ }
     if (removed) log(`conversa ${convId}: ${removed} transcrição(ões) apagada(s) a pedido do app`);
-    return json(res, 200, { removed });
+    return json(res, 200, { removed, pedidas: pedidas.length });
   }
   if (url.pathname === '/v1/chat/completions' && req.method === 'POST') {
     chatsAtivos += 1; res.once('close', () => { chatsAtivos -= 1; });
@@ -1318,7 +1418,7 @@ server.requestTimeout = 0;
 try { ensureLicense(); } catch (e) { log(`licença: ${e.message}`); }
 // O backend reiniciou no meio de uma queda: a marca ainda vale, a sonda continua.
 if (semClaude.estado()) sondaSemClaude.ligar();
-server.listen(PORT, HOST, () => log(`ouvindo em http://${HOST}:${PORT} modelos=${listedModels().map((m) => m.id).join(',')} fallback=${PROVIDERS.map((p) => `${p.name}${p.available ? '' : '(indisponível)'}`).join('→')} claude=${CLAUDE_BIN} workspace=${WORKSPACE} auth=${KEY ? 'bearer' : 'DESLIGADA'}`));
+server.listen(PORT, HOST, () => log(`ouvindo em http://${HOST}:${PORT} modelos=${listedModels().map((m) => m.id).join(',')} fallback=${provedoresAgora().map((p) => `${p.name}${p.available ? '' : '(indisponível)'}`).join('→')} claude=${CLAUDE_BIN} workspace=${WORKSPACE} auth=${KEY ? 'bearer' : 'DESLIGADA'}`));
 
 /**
  * Vigia da máquina (saude-maquina.js): memória, swap, disco do HOME, atraso do event loop e a própria box (o cgroup
@@ -1437,6 +1537,7 @@ setInterval(lerSaude, 30_000).unref();
 setTimeout(() => { void lerCota(); }, 20_000).unref();
 setInterval(() => { void lerCota(); }, 10 * 60_000).unref();
 const faxinaDiaria = () => {
+  arquivos.limpar().then((l) => { if (l) log(`faxina: ${l}`); }, (e) => log(`faxina: ${e.message}`));
   for (const f of faxinar({ eventos: [contas.EVENTOS], logs: [path.join(__dirname, 'backend.log'), path.join(os.homedir(), '.cache', 'meu-bot', 'vigia-gateway.log')] })) log(`faxina: ${f}`);
 };
 setTimeout(faxinaDiaria, 60_000).unref();

@@ -47,7 +47,7 @@ export const SHARED_CHANNELS = [
 export const CLIENT_CHANNELS = [
   // conversas com o agente
   "chat:send", "chat:cancel", "chat:retomada-cancelar", "chat:new", "chat:list", "chat:rename", "chat:set-model", "chat:reorder", "chat:close",
-  "chat:delete", "chat:apagadas", "chat:open", "chat:archive", "chat:duplicate", "chat:branch", "chat:export", "chat:reference", "anexos:estado", "anexos:conferir", "anexos:assinar", "anexos:escolher", "fila:estado", "fila:conferir", "fila:assinar", "ui:tab-menu", "ui:notify", "ui:notify-test", "alerts:get", "alerts:set", "license:get",
+  "chat:delete", "chat:apagadas", "chat:open", "chat:archive", "chat:pin", "chat:unread", "chat:link", "chat:duplicate", "chat:branch", "lateral:perguntar", "lateral:parar", "lateral:continuar", "arquivos:ver", "arquivos:diferenca", "arquivos:desfazer", "chat:export", "chat:reference", "anexos:estado", "anexos:conferir", "anexos:assinar", "anexos:escolher", "fila:estado", "fila:conferir", "fila:assinar", "ui:tab-menu", "ui:notify", "ui:notify-test", "alerts:get", "alerts:set", "license:get",
   "backend:account",
   // entrada rápida (quickEntry.ts registra sozinho, e só sobe com caps.chat)
   "ui:quick-toggle", "quick:submit", "quick:hide", "quick:ack",
@@ -57,7 +57,7 @@ export const CLIENT_CHANNELS = [
   // logins
   "claude-login:start", "claude-login:code", "claude-login:logout", "claude-login:cancel",
   // várias contas do Claude na máquina (rodízio no limite de uso)
-  "contas-claude:listar", "contas-claude:criar", "contas-claude:entrar", "contas-claude:atualizar", "contas-claude:remover", "contas-claude:usar-agora", "contas-claude:conferir", "contas-claude:compartilhar", "contas-claude:rodizio-tirar", "contas-claude:rodizio-conferir", "contas-claude:limiares",
+  "contas-claude:listar", "contas-claude:criar", "contas-claude:adicional-estado", "contas-claude:adicional-conferir", "contas-claude:adicional-assinar", "esforco:estado", "esforco:conferir", "esforco:assinar", "contas-claude:entrar", "contas-claude:atualizar", "contas-claude:remover", "contas-claude:usar-agora", "contas-claude:conferir", "contas-claude:compartilhar", "contas-claude:rodizio-tirar", "contas-claude:rodizio-conferir", "contas-claude:limiares",
   // modo grátis no Mac (tutorial 16): o Ollama do meu-bot
   "ollama:status", "ollama:prepare", "ollama:ligar", "ollama:remover",
   "contas:entrar", "contas:cancelar", "contas:sair", "contas:instalar-gh",
@@ -68,7 +68,9 @@ export const CLIENT_CHANNELS = [
   // instalar e configurar a máquina
   "backend:presente", "backend:install",
   "statusline:status", "statusline:install", "statusline:segments", "statusline:set-segments", "statusline:uninstall", "statusline:estado", "statusline:conferir", "statusline:assinar",
-  "guarda:status", "guarda:install", "guarda:uninstall", "navegador:status", "navegador:install", "gmail:agent", "gmail:status", "gmail:install", "ponte:estado", "ponte:escolher-pasta", "ponte:ligar", "ponte:desligar", "ponte:acesso", "ponte:abrir-ajustes", "suporte-remoto:estado", "suporte-remoto:ligar", "suporte-remoto:desligar", "modulos:atualizar-fonte", "modulos:abrir-pagina", "modulos:planilha", "modulos:testar", "modulos:listar", "modulos:ligar", "modulos:desligar", "modulos:credenciais", "modulos:opcoes", "modulos:oferta", "modulos:assinar", "modulos:conferir-compra", "modulos:previa", "modulos:importar", "modulos:remover", "crm:info", "crm:local", "crm:pipeline-criar", "crm:pipeline-padrao", "crm:install", "crm:set", "crm:test", "crm:reset",
+  // Acesso pela web (add-on meu-bot-acesso-web)
+  "acesso-web:estado", "acesso-web:conferir", "acesso-web:assinar", "acesso-web:mudar", "acesso-web:preferir", "acesso-web:permitir", "acesso-web:remover",
+  "guarda:status", "guarda:install", "guarda:uninstall", "navegador:status", "navegador:install", "gmail:agent", "gmail:status", "gmail:install", "ponte:estado", "abrir-em:listar", "abrir-em:abrir", "ponte:escolher-pasta", "ponte:ligar", "ponte:desligar", "ponte:acesso", "ponte:abrir-ajustes", "suporte-remoto:estado", "suporte-remoto:ligar", "suporte-remoto:desligar", "modulos:atualizar-fonte", "modulos:abrir-pagina", "modulos:planilha", "modulos:testar", "modulos:listar", "modulos:ligar", "modulos:desligar", "modulos:credenciais", "modulos:opcoes", "modulos:oferta", "modulos:assinar", "modulos:conferir-compra", "modulos:previa", "modulos:importar", "modulos:remover", "crm:info", "crm:local", "crm:pipeline-criar", "crm:pipeline-padrao", "crm:install", "crm:set", "crm:test", "crm:reset",
   // aba Navegador (módulo Pro)
   "browser:open", "browser:permissao", "browser:permissoes-esquecer", "browser:agent-whatsapp", "browser:extensions", "browser:remove-extension", "browser:request-pro", "plano:avisar-pagamento", "plano:usar-da-conta", "plano:conferir-device", "plano:tirar-da-conta", "computador:status", "computador:acordar", "computador:instalar", "computador:url", "inspector:abrir", "browser:agent", "browser:active", "browser:conversa", "browser:favorite-add", "browser:favorite-remove", "browser:workspaces-set",
   // página própria de um app derivado: um canal só, genérico; o despacho por nome é do main (src/main/extensao)

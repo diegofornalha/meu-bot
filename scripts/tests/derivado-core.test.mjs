@@ -316,6 +316,19 @@ test("ficha de derivado: tutoriais é a lista dos tutoriais que o app mostra (nu
   assert.match(erro({ ...FICHA, paginaUnica: "modulos", tutoriais: ["claude-login"] }), /^tutoriais: não combina com paginaUnica/);
 });
 
+test("ficha de derivado: custoNaConversa liga o custo estimado no cartão da conversa; nos apps de casa fica desligado", () => {
+  assert.equal(parseFichaExterna(FICHA).produto.custoNaConversa, false);
+  for (const p of PRODUTOS) { assert.equal(p.custoNaConversa, false, p.nome); assert.equal(capsFor(p.variant, "1.0.0").custoNaConversa, false, p.nome); }
+  assert.equal(parseFichaExterna({ ...FICHA, custoNaConversa: false }).produto.custoNaConversa, false);
+  const r = parseFichaExterna({ ...FICHA, custoNaConversa: true });
+  assert.equal(r.ok, true, r.erro);
+  assert.equal(r.produto.custoNaConversa, true);
+  registrarDerivado(r.produto);
+  try { for (const plataforma of ["darwin", "win32", "linux"]) assert.equal(capsFor("derivado", "1.0.0", plataforma).custoNaConversa, true, plataforma); }
+  finally { registrarDerivado(null); }
+  for (const ruim of ["sim", 1, [], {}]) assert.match(erro({ ...FICHA, custoNaConversa: ruim }), /^custoNaConversa: true ou false$/, JSON.stringify(ruim));
+});
+
 test("ficha de derivado: ponteLocal liga a ponte para este computador, só com máquina fixa, no macOS e no Windows", () => {
   assert.equal(parseFichaExterna(FICHA).produto.ponteLocal, false);
   for (const p of PRODUTOS) { assert.equal(p.ponteLocal, false, p.nome); const c = capsFor(p.variant, "1.0.0"); assert.deepEqual([c.ponteLocal, c.ponteLocalPedida], [false, false], p.nome); }

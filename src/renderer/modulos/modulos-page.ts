@@ -1,7 +1,7 @@
 /**
  * Página "Módulos": o produto fixo do app (caps.modulos, como no meu-bot-diego-staging) e os add-ons com módulos na
  * licença da máquina. As vistas:
- * - a lista: o bloco "Já incluído" (o que é do próprio meu-bot: o CRM, um cartão com instalar, abrir e configurar, que
+ * - a lista: "Módulos gratuitos" (os agentes de IA e a cobrinha, modulos-gratis-core.ts) e o bloco "Já incluído" (o que é do próprio meu-bot: o CRM, um cartão com instalar, abrir e configurar, que
  *   não é um módulo, e o "Jogo da cobrinha", que a pessoa liga e desliga ali) e um bloco por produto, com de onde os módulos vieram (o repositório dele, baixado com git) e um cartão por módulo;
  * - "Meus módulos": importar pelo link do repositório de um módulo (de qualquer dono: o fork de alguém vale igual), com
  *   a prévia antes de instalar, e os importados com Atualizar e Remover;
@@ -12,7 +12,7 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { AnexosEstado, FilaEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
+import type { AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, AcessoWebEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
@@ -25,12 +25,17 @@ import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, 
 import { DESCRICAO_ANEXOS, cartaoAnexos, type VistaCartaoAnexos } from "../lib/anexos-core.js";
 import { DESCRICAO_FILA, cartaoFila } from "../lib/fila-core.js";
 import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicional-core.js";
+import { DESCRICAO_ACESSO_WEB, cartaoAcessoWeb } from "../lib/acesso-web-core.js";
+import { DESCRICAO_MAIS_CONTAS, cartaoMaisContas } from "../lib/contas-claude-adicional-core.js";
+import { DESCRICAO_ESFORCO, cartaoEsforco } from "../lib/esforco-adicional-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
-import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
+import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, WHATSAPP_PUBLICAR, fraseDoTopo } from "./modulos-vitrine-core.js";
+import { CATEGORIA_GRATIS, MODULOS_GRATIS, TEXTO_GRATIS, TITULO_GRATIS, cartaoGratis } from "./modulos-gratis-core.js";
 import { codigoDaResposta } from "./modulos-resposta-core.js";
-import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
 export interface ModulosPageDeps {
@@ -78,6 +83,14 @@ export interface ModulosPageDeps {
   statusline: { estado(): StatuslineEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<StatuslineEstado>; mudar(ligar: boolean): Promise<void>; /** "Escolher o que aparece": abre o guia statusline (fora da lista); null onde o app não instala na máquina. */ configurar: (() => void) | null } | null;
   /** O adicional "Controle externo (MCP)" (lib/controle-externo-core.ts › cartaoControleExterno), no molde da Status line; ligar e escolher ficam em Configurações. */
   controleExterno: { estado(): ControleExternoEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<ControleExternoEstado>; mudar(ligar: boolean): Promise<void>; /** "Escolher o que ele vê": abre Configurações › Controle externo (MCP). */ configurar: () => void } | null;
+  /** O adicional "Acesso pela web" (lib/acesso-web-core.ts › cartaoAcessoWeb): só aparece para quem tem ou pode comprar. `detalhes` = o endereço e os navegadores. */
+  acessoWeb: { estado(): AcessoWebEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<AcessoWebEstado>; mudar(ligar: boolean): Promise<void>; detalhes(): HTMLElement | null } | null;
+  /** O adicional "Mais contas do Claude" (lib/contas-claude-adicional-core.ts › cartaoMaisContas), sem ligar e desligar; null no app de máquina fixa (o Compartilhado). */
+  maisContas: { estado(): MaisContasEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<MaisContasEstado>; mudar(ligar: boolean): Promise<void>; /** "Gerenciar contas": abre a lista, no tutorial das contas. */ configurar: () => void } | null;
+  /** O adicional "Esforço do Claude" (lib/esforco-adicional-core.ts › cartaoEsforco), sem ligar e desligar: liberado, o medidor aparece na conversa. */
+  esforco: { estado(): EsforcoEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<EsforcoEstado>; mudar(ligar: boolean): Promise<void> } | null;
+  /** O bloco "Módulos gratuitos" (modulos-gratis-core.ts): só no meu-bot; nos derivados, quem escolhe os módulos é a ficha. */
+  gratuitos: boolean;
   /** App de máquina fixa (o Compartilhado): a frase do topo fala do "seu compartilhado". */
   maquinaCompartilhada: boolean;
   /** Os módulos marcados com "Mostrar na lateral" mudaram (ou os nomes deles): a lateral se repinta. */
@@ -95,7 +108,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; /** Os módulos de agente ligados, para o menu de modos. */ agentes: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -148,6 +161,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     try { localStorage.setItem(chaveDaLateral(deps.host()), JSON.stringify(lista)); } catch { /* opcional */ }
     deps.aoMudarLateral?.(lista);
   };
+  const agentes = (): ModuloNaLateral[] => { try { return lerDaLateral(localStorage.getItem(chaveDosAgentes(deps.host()))); } catch { return []; } };
   const decididos = (): string[] => { try { return lerDecididos(localStorage.getItem(chaveDosDecididos(deps.host()))); } catch { return []; } };
   const gravarDecididos = (ids: string[]): void => { try { localStorage.setItem(chaveDosDecididos(deps.host()), JSON.stringify(ids)); } catch { /* opcional */ } };
   /** A escolha da pessoa, na ficha ou no × da linha: fica decidida, e o padrão não volta a marcar. */
@@ -217,6 +231,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const tela = daTelaVazia();
     if (tela !== null && !telaVaziaVale(tela, listas.filter((l) => l.erroMaquina === null).flatMap((l) => l.modulos).map((m) => ({ id: m.id, ligado: m.estado.ligado })))) soltarDaTelaVazia(tela.id);
     marcarTelaVaziaPadrao(listas);
+    // Produto que a máquina não respondeu agora não muda nada: fica o que se sabia dele.
+    const mudos = new Set(listas.filter((l) => l.erroMaquina !== null).flatMap((l) => l.modulos).map((m) => m.id));
+    const ligados = todos.filter((m) => !mudos.has(m.id) && m.categoria === CATEGORIA_DE_AGENTE && m.estado.ligado && m.pagina !== null).map((m) => ({ id: m.id, rotulo: m.rotulo }));
+    try { localStorage.setItem(chaveDosAgentes(deps.host()), JSON.stringify([...ligados, ...agentes().filter((a) => mudos.has(a.id))])); } catch { /* opcional */ }
   };
 
   /* ---------- dados ---------- */
@@ -551,6 +569,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const faixaFechada = (): boolean => { try { return localStorage.getItem(CHAVE_FAIXA_FECHADA) === "1"; } catch { return false; } };
   const fecharFaixa = (): void => { try { localStorage.setItem(CHAVE_FAIXA_FECHADA, "1"); } catch { /* sem armazenamento: fecha só até repintar */ } render(); };
   const abrirGuia = (): void => { guia = true; render(); panel.scrollTop = 0; };
+  const abrirWhatsapp = (): void => { void deps.api.openExternal(WHATSAPP_PUBLICAR).catch((e: unknown) => { erro = `Não consegui abrir o WhatsApp: ${ipcErrorText(e)}`; render(); }); };
   /** Volta à lista (se o guia estava na frente) e leva o foco ao campo do link. */
   const irAoImportar = (): void => { guia = false; focarImportar = true; render(); };
 
@@ -562,11 +581,11 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // Com a faixa fechada, o guia continua a um clique daqui.
     if (faixaFechada()) { const g = botaoComIcone("book-open", ROTULO_DO_GUIA, "btn-ghost btn-small"); g.addEventListener("click", abrirGuia); topo.append(g); }
     box.append(topo);
-    box.append(el("p", "hint modulos-origem", "Cole o link do repositório de um módulo, seu, de outra pessoa ou um fork que você mudou."), vistosDeImportar());
+    box.append(el("p", "hint modulos-origem", "Cole o link do repositório de um módulo, seu, de outra pessoa ou um fork que você mudou. Vale também a pasta dele neste computador (o último commit dela)."), vistosDeImportar());
     const form = el("form", "modulo-importar");
     const caixa = el("label", "modulo-importar-campo");
     const campo = el("input"); campo.type = "text"; campo.placeholder = "https://github.com/dono/repositorio"; campo.value = imp.link; campo.spellcheck = false;
-    campo.setAttribute("aria-label", "Link do repositório do módulo"); campo.disabled = imp.lendo || ocupado !== null;
+    campo.setAttribute("aria-label", "Link do repositório do módulo ou pasta neste computador"); campo.disabled = imp.lendo || ocupado !== null;
     campo.addEventListener("input", () => { imp.link = campo.value; });
     caixa.append(icone("link", 14), campo);
     campoImportar = campo;
@@ -650,7 +669,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
    * tela (ocupado, espera, erro) e desenha o cartão pela vista pura (cartaoAnexos, cartaoFila).
    */
   type DepAdicional = NonNullable<ModulosPageDeps["anexos"]>;
-  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
+  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug" | "users-round" | "smartphone" | "sparkles"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
   const novoAdicional = (rotulo: string, ic: Adicional["icone"], classe: string, descricao: string, vista: Adicional["vista"], dep: DepAdicional, configurar: (() => void) | null = null, area = "Conversa"): Adicional =>
     ({ rotulo, icone: ic, classe, descricao, vista, dep, configurar, area, ocupado: false, espera: null, erro: null, info: null, timer: null });
   const ax: Adicional | null = deps.anexos === null ? null : novoAdicional("Anexos na conversa", "paperclip", "modulo-cartao-anexos", DESCRICAO_ANEXOS, cartaoAnexos, deps.anexos);
@@ -659,6 +678,12 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const sx: Adicional | null = deps.statusline === null ? null : novoAdicional("Status line", "sliders-horizontal", "modulo-cartao-statusline", DESCRICAO_STATUSLINE, (e) => cartaoStatusline({ peloPro: false, ...e }, deps.statusline?.configurar != null), deps.statusline, deps.statusline.configurar);
   // O do Controle externo lê o `peloPro` do estado dele, como a Status line; liberado, leva a Configurações.
   const cx: Adicional | null = deps.controleExterno === null ? null : novoAdicional("Controle externo (MCP)", "plug", "modulo-cartao-controle-externo", DESCRICAO_CONTROLE_EXTERNO, (e) => cartaoControleExterno({ peloPro: false, ...e }, true), deps.controleExterno, deps.controleExterno.configurar, "Claude Code e Cursor");
+  // O do esforço não tem o que configurar no cartão: liberado, a pessoa escolhe o nível no medidor da conversa.
+  const ex: Adicional | null = deps.esforco === null ? null : novoAdicional("Esforço do Claude", "sparkles", "modulo-cartao-esforco", DESCRICAO_ESFORCO, cartaoEsforco, deps.esforco);
+  const mx: Adicional | null = deps.maisContas === null ? null : novoAdicional("Mais contas do Claude", "users-round", "modulo-cartao-mais-contas", DESCRICAO_MAIS_CONTAS, (e) => cartaoMaisContas({ peloPro: false, ...e }), deps.maisContas, deps.maisContas.configurar, "Agente");
+  // A vista só é pedida com o cartão à mostra (acessoWebAparece), quando ela não é null.
+  const wx: Adicional | null = deps.acessoWeb === null ? null : novoAdicional("Acesso pela web", "smartphone", "modulo-cartao-acesso-web", DESCRICAO_ACESSO_WEB, (e) => cartaoAcessoWeb(e as AcessoWebEstado)!, deps.acessoWeb, null, "Celular");
+  const acessoWebAparece = (): boolean => { const e = deps.acessoWeb?.estado() ?? null; return e !== null && cartaoAcessoWeb(e) !== null; };
   const pararAd = (ad: Adicional): void => { if (ad.timer !== null) clearTimeout(ad.timer); ad.timer = null; };
   async function adConferir(ad: Adicional, automatico: boolean): Promise<boolean> {
     if (!automatico) { ad.ocupado = true; ad.erro = null; ad.info = null; render(); }
@@ -713,13 +738,14 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
       for (const x of v.acoes) { const b: HTMLButtonElement = btn(x.rotulo, x.principal ? "btn-primary" : "btn-ghost", () => { void adAcao(ad, x.acao, v.caminho, b); }, ad.ocupado); a.append(b); }
       c.append(a);
     }
+    if (ad === wx) { const d = deps.acessoWeb?.detalhes() ?? null; if (d !== null) c.append(d); }
     if (ad.erro !== null) c.append(el("p", "hint bad-hint", ad.erro));
     if (ad.info !== null) c.append(el("p", "hint", ad.info));
     return c;
   }
   /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens e a status line). */
   function blocoAdicionais(): HTMLElement | null {
-    const lista = [ax, fx, sx, cx].filter((a): a is Adicional => a !== null);
+    const lista = [ax, fx, ex, mx, sx, cx, acessoWebAparece() ? wx : null].filter((a): a is Adicional => a !== null);
     if (lista.length === 0) return null;
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));
@@ -746,24 +772,56 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
 
   /**
-   * "Já incluído": o que é do próprio meu-bot e não de um produto de módulos: o CRM e o jogo da cobrinha. Os cartões
+   * "Já incluído": o que é do próprio meu-bot e não de um produto de módulos: o CRM e, no app sem o bloco dos gratuitos,
+   * o jogo da cobrinha. Os cartões
    * não abrem ficha: o do CRM mostra a situação na máquina e leva a instalar, ao Gmail e ao guia do CRM; o da cobrinha
    * liga e desliga o jogo da tela sem abas.
    */
-  function blocoIncluido(): HTMLElement {
+  function blocoIncluido(): HTMLElement | null {
+    const jogo = deps.gratuitos ? null : deps.cobrinha;
+    const crm = deps.crm === null ? null : cartaoDoCrm(deps.crm);
+    if (crm === null && jogo === null) return null;
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Já incluído"), el("p", "hint modulos-origem", "Vem com o meu-bot: sem licença à parte e sem repositório para baixar."));
     const grade = el("div", "modulo-cartoes");
-    if (deps.crm !== null) grade.append(cartaoDoCrm(deps.crm));
+    if (crm !== null) grade.append(crm);
+    if (jogo !== null) grade.append(cartaoDaCobrinha(jogo));
+    box.append(grade);
+    return box;
+  }
+  /** "Módulos gratuitos": um cartão por agente de IA e o jogo da cobrinha; o que já está na máquina abre a ficha dele. */
+  function blocoGratuitos(): HTMLElement | null {
+    if (!deps.gratuitos) return null;
+    const box = el("div", "modulos-bloco");
+    box.append(el("h3", "", TITULO_GRATIS), el("p", "hint modulos-origem", TEXTO_GRATIS));
+    const grade = el("div", "modulo-cartoes");
+    for (const g of MODULOS_GRATIS) {
+      const v = cartaoGratis(g, listaDo(g.id)?.modulos.find((x) => x.id === g.id));
+      const c = el("div", "modulo-cartao modulo-cartao-fixo");
+      const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", g.rotulo[0]), el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
+      c.append(topo, el("strong", "", g.rotulo), el("span", "hint", CATEGORIA_GRATIS), el("p", "hint modulo-cartao-desc", g.descricao));
+      if (v.acao !== null) {
+        const instala = v.acao.tipo === "instalar";
+        const b = btn(v.acao.rotulo, instala ? "btn-primary" : "btn-ghost", () => {
+          if (!instala) { aberto = g.id; aba = "geral"; render(); return; }
+          // A prévia aparece em "Meus módulos", mais abaixo: a tela vai até ela.
+          focarImportar = true; void pedirPrevia(g.repositorio).then(() => { focarImportar = true; render(); });
+        }, instala && imp.lendo);
+        b.setAttribute("aria-label", `${v.acao.rotulo} ${g.rotulo}`);
+        const a = el("div", "admin-actions"); a.append(b); c.append(a);
+      }
+      grade.append(c);
+    }
     if (deps.cobrinha !== null) grade.append(cartaoDaCobrinha(deps.cobrinha));
     box.append(grade);
     return box;
   }
-  function cartaoDoCrm(crm: NonNullable<ModulosPageDeps["crm"]>): HTMLElement {
+  function cartaoDoCrm(crm: NonNullable<ModulosPageDeps["crm"]>): HTMLElement | null {
     const v = cartaoCrm(crm.estado());
+    if (v === null) return null;
     const c = el("div", "modulo-cartao modulo-cartao-fixo");
     const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "C"));
-    if (v.selo !== null) topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
+    topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
     c.append(topo, el("strong", "", "CRM"), el("span", "hint", "Vendas e atendimento"), el("p", "hint modulo-cartao-desc", "Pipelines e caixas dentro do Gmail; o agente anota as conversas do WhatsApp."));
     for (const l of v.linhas) c.append(el("span", "", l));
     if (v.aviso !== null) c.append(el("p", v.aviso.ruim ? "hint bad-hint" : "hint", v.aviso.texto));
@@ -1016,7 +1074,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     }
     aberto = null;
     panel.classList.toggle("modulos-lista", !guia);
-    if (guia) { panel.append(guiaDeCriar({ aoVoltar: () => { guia = false; render(); }, aoImportar: irAoImportar })); return; }
+    if (guia) { panel.append(guiaDeCriar({ aoVoltar: () => { guia = false; render(); }, aoImportar: irAoImportar, aoWhatsapp: abrirWhatsapp })); return; }
     // A página junta o que já vem no meu-bot e os produtos, e cada bloco leva o seu nome. Os botões do topo ficam ao lado
     // do título, no tamanho do texto (abaixo da frase quando a página é estreita).
     const temProdutos = deps.temProdutos();
@@ -1035,7 +1093,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     }
     acoes.push(mk);
     panel.append(topoDaLista("Módulos", fraseDoTopo(temProdutos, deps.maquinaCompartilhada), acoes));
-    const faixa = (): void => { if (!faixaFechada()) panel.append(faixaParaQuemCria({ aoPasso: (a) => { if (a === "guia") abrirGuia(); else irAoImportar(); }, aoMarketplace: (b) => abrirMarketplace(b, null), aoFechar: fecharFaixa })); };
+    const faixa = (): void => { if (!faixaFechada()) panel.append(faixaParaQuemCria({ aoPasso: (a) => { if (a === "guia") abrirGuia(); else if (a === "whatsapp") abrirWhatsapp(); else irAoImportar(); }, aoMarketplace: (b) => abrirMarketplace(b, null), aoFechar: fecharFaixa })); };
     const meus = (l: ModulosLista | undefined): void => {
       panel.append(blocoMeus(l));
       if (!focar) return;
@@ -1045,7 +1103,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // Sem produto de módulos nesta máquina: só o que já vem no meu-bot, sem "Atualizar módulos" e sem lista para ler.
     if (!temProdutos) {
       faixa();
-      if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
+      for (const b of [blocoGratuitos(), blocoIncluido()]) if (b !== null) panel.append(b);
     const adicionais = blocoAdicionais(); if (adicionais !== null) panel.append(adicionais);
     const paginas = blocoPaginas(); if (paginas !== null) panel.append(paginas);
       if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
@@ -1056,7 +1114,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (baixando) panel.append(carregando("Conferindo os repositórios dos módulos…"));
     if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
     faixa();
-    if (deps.crm !== null || deps.cobrinha !== null) panel.append(blocoIncluido());
+    for (const b of [blocoGratuitos(), blocoIncluido()]) if (b !== null) panel.append(b);
     const adicionais = blocoAdicionais(); if (adicionais !== null) panel.append(adicionais);
     const paginas = blocoPaginas(); if (paginas !== null) panel.append(paginas);
     if (listas === null) { if (lendo) panel.append(carregando("Lendo os módulos da máquina…")); return; }
@@ -1093,6 +1151,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     abrirAba,
     repintarLista,
     naLateral,
+    agentes,
     tirarDaLateral,
     abrirDaLateral,
     daTelaVazia,

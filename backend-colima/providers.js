@@ -149,9 +149,11 @@ function messageText(m) {
 
 /**
  * Chat completion num endpoint compatível com OpenAI, em stream. onDelta recebe texto incremental.
+ * `convId`: a conversa do app, só para o motor que um módulo serve nesta máquina (ele retoma a sessão da CLI dele por ela);
+ * um endereço de fora nunca a recebe.
  * Resolve {text, usage, deltas}. Rejeita com Error({code: 'upstream_<status>'|'upstream_conn'|'upstream_timeout'|'aborted'}).
  */
-function openaiCompletion({ provider, env = process.env, messages, signal, onDelta }) {
+function openaiCompletion({ provider, env = process.env, messages, signal, onDelta, convId = null }) {
   return new Promise((resolve, reject) => {
     const url = new URL(`${provider.base_url}/chat/completions`);
     const key = resolveKey(provider, env);
@@ -170,7 +172,7 @@ function openaiCompletion({ provider, env = process.env, messages, signal, onDel
     const bump = () => { if (idle) clearTimeout(idle); idle = setTimeout(() => fail('upstream_timeout', `${provider.name} ficou ${provider.timeout_ms / 1000}s sem responder`), provider.timeout_ms); };
     const req = mod.request(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'Content-Length': Buffer.byteLength(body), ...(key || isLocalUrl(provider.base_url) ? { Authorization: `Bearer ${key || 'local'}` } : {}) },
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream', 'Content-Length': Buffer.byteLength(body), ...(key || isLocalUrl(provider.base_url) ? { Authorization: `Bearer ${key || 'local'}` } : {}), ...(convId && provider.modulo && isLocalUrl(provider.base_url) ? { 'X-Meu-Bot-Conversa': convId } : {}) },
     }, (res) => {
       bump();
       if (res.statusCode < 200 || res.statusCode >= 300) {

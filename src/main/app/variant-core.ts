@@ -95,12 +95,18 @@ export interface Produto {
    */
   ponteLocal: boolean;
   /**
+   * O cartão da conversa mostra o custo estimado dela, em dólar, além dos tokens. O número é o que o Claude Code
+   * calcula a preço de API: serve onde as contas são divididas e interessa saber quanto cada conversa pesa; para quem
+   * usa a própria assinatura ele não é a fatura e confunde. Só um derivado pede (`custoNaConversa` da ficha).
+   */
+  custoNaConversa: boolean;
+  /**
    * Repositório do GitHub ("dono/nome") onde saem as releases deste app; null = o do core (UPDATE_REPO). Um derivado
    * publica no repositório dele, e é lá que o atualizador dele procura (updater-core.ts `releasesUrl`). A confiança
    * não muda: o que se baixa passa pela mesma assinatura Ed25519, pelo mesmo bundle id e pelo Developer ID do time.
    */
   repoReleases: string | null;
-  caps: Omit<Capabilities, "variant" | "produto" | "canal" | "nome" | "titulo" | "addon" | "abreEm" | "paginaUnica" | "soEsteMac" | "maquinaFixa" | "tutoriais" | "semPaginas" | "ponteLocal" | "ponteLocalPedida" | "addons" | CapDePlataforma>;
+  caps: Omit<Capabilities, "variant" | "produto" | "canal" | "nome" | "titulo" | "addon" | "abreEm" | "paginaUnica" | "soEsteMac" | "maquinaFixa" | "tutoriais" | "semPaginas" | "ponteLocal" | "ponteLocalPedida" | "custoNaConversa" | "addons" | CapDePlataforma>;
 }
 /**
  * Capacidades que saem da plataforma por cima das do produto (capsFor): o que nasceu só no macOS (backend local,
@@ -158,6 +164,9 @@ export const ADDONS: readonly Addon[] = [
   { nome: "meu-bot-computador", rotulo: "Computador", descricao: "O Computador avulso: a página Computador, com a tela do computador do bot ao vivo, em qualquer app da pessoa. O Pro também o libera. Não traz módulos nem app: quem libera é a licença da máquina (ADDON_COMPUTADOR, shared/sem-paginas.ts).", modulos: false, semLicenca: false },
   { nome: "meu-bot-controle-externo", rotulo: "Controle externo (MCP)", descricao: "O cliente MCP da pessoa (Claude Code, Cursor) usando o app por ela, com o que ele vê escolhido por grupo de ferramentas em Configurações › Controle externo (MCP). O Pro também o libera. O Permitir suporte, o Inspector e a página própria dos derivados usam o mesmo servidor com uma chave da sessão e continuam de todos. Não traz módulos nem app: vale pela licença da conta (ADDON_CONTROLE_EXTERNO, shared/controle-externo.ts).", modulos: false, semLicenca: false },
   { nome: "meu-bot-statusline", rotulo: "Status line", descricao: "A linha de uso embaixo da conversa (modelo, contexto, conta, sessão, semanal e espaço) e o tutorial Status line, que escolhe o que aparece. O Pro também a libera. A coleta na máquina (statusline.sh, o cache de limites e /v1/meu-bot/status) continua de todos: as Contas Claude e os avisos de limite dependem dela. Não traz módulos nem app: vale pela licença da conta ou da máquina (ADDON_STATUSLINE, shared/statusline.ts).", modulos: false, semLicenca: false },
+  { nome: "meu-bot-contas-claude", rotulo: "Mais contas do Claude", descricao: "Mais de uma conta do Claude na máquina da pessoa, com o agente alternando entre elas. O Pro também o libera. Sem ele, no plano gratuito, a pessoa usa só a conta dela; as contas que entraram pelo plano ficam pausadas quando ele acaba. O Claude Code Compartilhado não depende dele. Não traz módulos nem app: vale pela licença da conta ou da máquina (ADDON_CONTAS_CLAUDE, shared/contas-claude-adicional.ts).", modulos: false, semLicenca: false },
+  { nome: "meu-bot-esforco", rotulo: "Esforço do Claude", descricao: "O medidor de esforço da conversa: a pessoa vê e escolhe quanto o Claude pensa antes de responder (de Baixo a Máximo). O Pro NÃO o inclui; o super admin sempre tem. Sem ele, onde está à venda, o botão não aparece e todo turno vai no esforço Baixo, que é o que menos gasta o limite de uso. Não traz módulos nem app: vale pela licença da conta ou da máquina (ADDON_ESFORCO, shared/esforco-claude.ts).", modulos: false, semLicenca: false },
+  { nome: "meu-bot-acesso-web", rotulo: "Acesso pela web", descricao: "O meu-bot pelo celular, numa página da web, sem app para instalar: ler, responder, começar conversa e parar o agente, com a conversa cifrada até o computador da pessoa. O Pro NÃO o inclui; o super admin sempre tem. Não traz módulos nem app: vale pela licença da conta (ADDON_ACESSO_WEB, shared/acesso-web.ts), e o servidor confere de novo a cada conexão.", modulos: false, semLicenca: false },
   { nome: "meu-bot-acervo", rotulo: "Acervo", descricao: "O Acervo avulso: a página Acervo no meu-bot, com o que o bot sabe fazer (as skills), as que a pessoa criou e a biblioteca para pedir novas. O Pro também o libera. É só a página: as skills continuam com o bot sem ele. Não traz módulos nem app: quem libera é a licença da máquina (ADDON_ACERVO, shared/sem-paginas.ts).", modulos: false, semLicenca: false },
 ];
 /** Nomes na licença que não são add-on: o admin, e o meu-bot-crm (o CRM entrou no Pro em 22 out). */
@@ -179,7 +188,7 @@ const ADMIN: Produto["caps"] = {
 
 // meu-bot: o app da pessoa. Traz as duas extensões; o CRM próprio no Gmail abre pela licença da máquina (Pro ou superior,
 // ou o produto meu-bot-crm contratado), nunca por variante. Funde a pasta do antigo meu-bot-crm na primeira abertura.
-const CLIENT: Produto = { variant: "client", nome: "meu-bot", bundleId: "local.meu-bot", icone: "assets/icon.icns", userData: null, extensoes: ["extensao-crm", "extensao-autenticador"], recursos: ["baixar-midia"], canal: "estavel", licenca: "meu-bot", herdaDe: null, portaLocal: 8790, portaWsl: 2290, portaMcp: 7830, fundeDe: "meu-bot-crm", addon: null, instalador: true, windows: true, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, repoReleases: null, caps: PESSOA,
+const CLIENT: Produto = { variant: "client", nome: "meu-bot", bundleId: "local.meu-bot", icone: "assets/icon.icns", userData: null, extensoes: ["extensao-crm", "extensao-autenticador"], recursos: ["baixar-midia"], canal: "estavel", licenca: "meu-bot", herdaDe: null, portaLocal: 8790, portaWsl: 2290, portaMcp: 7830, fundeDe: "meu-bot-crm", addon: null, instalador: true, windows: true, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, custoNaConversa: false, repoReleases: null, caps: PESSOA,
   descricao: "O app da pessoa: chat e WhatsApp no plano Free; Navegador e CRM próprio no Pro; add-ons por cima, com ou sem o Pro." };
 
 /** A cópia staging de um app estável: "<nome>-staging", ícone com a faixa, dados próprios herdados dele, porta própria. */
@@ -192,14 +201,14 @@ export const PRODUTOS: readonly Produto[] = [
   CLIENT,
   // Até 4 nov chamava-se meu-bot-admin: a pasta de dados antiga é trazida na primeira abertura (admin/user-data.ts). A licença
   // continua "meu-bot-admin" (é o nome contratado, não o do app).
-  { variant: "admin", nome: "meu-bot-admin-gestao", bundleId: "local.meu-bot-admin-gestao", icone: "assets/icon-admin.icns", userData: "meu-bot-admin-gestao", extensoes: [], recursos: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2292, portaMcp: 7833, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, repoReleases: null, caps: ADMIN,
+  { variant: "admin", nome: "meu-bot-admin-gestao", bundleId: "local.meu-bot-admin-gestao", icone: "assets/icon-admin.icns", userData: "meu-bot-admin-gestao", extensoes: [], recursos: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2292, portaMcp: 7833, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, custoNaConversa: false, repoReleases: null, caps: ADMIN,
     descricao: "Este app: suporte, licenças, espelho das máquinas, auditoria e o registro de produtos (MVPs)." },
   // Windows nos dois canais desde 9 dez 2026 (decisão do dono): o instalador ainda sem assinatura Authenticode (o
   // SmartScreen avisa); a atualização é conferida pela assinatura Ed25519 da release (docs/planos/windows-producao.md).
   { ...staging(CLIENT, "client-staging", 8791, 2291, 7831), windows: true },
   // meu-bot-admin-mac: só as contas deste Mac (quem abre o meu-bot aqui; o bot de cada um roda numa VM, assunto do
   // meu-bot-admin). Sem seletor, sem chat; cria contas administrador com o meu-bot na mesa, muda o apelido e apaga.
-  { variant: "admin-mac", nome: "meu-bot-admin-mac", bundleId: "local.meu-bot-admin-mac", icone: "assets/icon-admin-mac.icns", userData: "meu-bot-admin-mac", extensoes: [], recursos: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2295, portaMcp: 7834, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, repoReleases: null, caps: { ...ADMIN, supportAdmin: false, usuariosMac: true },
+  { variant: "admin-mac", nome: "meu-bot-admin-mac", bundleId: "local.meu-bot-admin-mac", icone: "assets/icon-admin-mac.icns", userData: "meu-bot-admin-mac", extensoes: [], recursos: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2295, portaMcp: 7834, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, custoNaConversa: false, repoReleases: null, caps: { ...ADMIN, supportAdmin: false, usuariosMac: true },
     descricao: "As contas deste Mac: cria (administrador, senha mostrada uma vez, meu-bot na mesa), muda o apelido e apaga. O bot de cada pessoa roda numa VM." },
   // meu-bot-inspector-staging: o meu-bot em teste com o MCP Inspector na frente (abre na página Inspector, que sobe a
   // interface oficial do @modelcontextprotocol/inspector já ligada ao controle externo deste app). Nome, ícone, dados e portas próprios; nasce como cópia dos dados do meu-bot-staging. Só staging.
@@ -251,7 +260,7 @@ const MAQUINA_FIXA_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 const TUTORIAL_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** Teto folgado: o catálogo tem umas duas dezenas de tutoriais. */
 const TUTORIAIS_MAX = 40;
-const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "maquinaFixa", "tutoriais", "semPaginas", "ponteLocal", "modulos", "inspector", "extensao", "addon", "descricao", "releases", "windows", "estavel"] as const;
+const CAMPOS_DA_FICHA = ["nome", "bundleId", "canal", "portaLocal", "portaWsl", "portaMcp", "herdaDe", "abreEm", "paginaUnica", "soEsteMac", "maquinaFixa", "tutoriais", "semPaginas", "ponteLocal", "custoNaConversa", "modulos", "inspector", "extensao", "addon", "descricao", "releases", "windows", "estavel"] as const;
 /**
  * O nome é também a pasta de dados, o esquema do deep link e o nome do app no servidor de contas, que só aceita
  * `meu-bot` mais até 6 pedaços de letras e dígitos, com no máximo 30 caracteres depois de "meu-bot-"
@@ -378,6 +387,8 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   if (typeof ponteLocal !== "boolean") return nao("ponteLocal: true ou false");
   if (ponteLocal && maquinaFixa === null) return nao("ponteLocal: pede maquinaFixa (a ponte liga este computador à máquina remota do app)");
   if (ponteLocal && paginaUnica !== null) return nao("ponteLocal: não combina com paginaUnica (a linha da ponte fica na lateral, que o app de uma página só não tem)");
+  const custoNaConversa = o.custoNaConversa ?? false;
+  if (typeof custoNaConversa !== "boolean") return nao("custoNaConversa: true ou false");
   const inspector = o.inspector ?? false;
   if (typeof inspector !== "boolean") return nao("inspector: true ou false");
   // A página Inspector só é montada com a capacidade: um app só dela sem ela abriria em branco.
@@ -408,7 +419,7 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   return { ok: true, produto: {
     // Os recursos do app não passam para o derivado: ele leva o que a ficha dele pedir (ainda não há esse campo).
     ...CLIENT, recursos: [], variant: "derivado", nome, bundleId, icone: canal === "estavel" ? ICONE_DO_ESTAVEL : "assets/icon.icns", userData: nome, canal, herdaDe: herdaDe as string | null, portaLocal: portaLocal as number, portaWsl: portaWsl as number, portaMcp: portaMcp as number,
-    fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, maquinaFixa: maquinaFixa as string | null, tutoriais: tutoriais === null ? null : [...(tutoriais as string[])], semPaginas: semPaginas === null ? [] : [...(semPaginas as string[])], ponteLocal, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
+    fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, maquinaFixa: maquinaFixa as string | null, tutoriais: tutoriais === null ? null : [...(tutoriais as string[])], semPaginas: semPaginas === null ? [] : [...(semPaginas as string[])], ponteLocal, custoNaConversa, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
   } };
 }
 /** O ícone do app estável no repositório do derivado (o `assets/icon.icns` é o do app de teste, com a faixa). */
@@ -495,7 +506,7 @@ export function capsFor(variant: AppVariant, versao?: string, plataforma: NodeJS
   const p = produtoDe(variant);
   const tem = plataforma !== "win32";
   const ja = (k: (typeof CAPS_DE_PLATAFORMA)[number]): boolean => tem || CAPS_JA_NO_WINDOWS.includes(k);
-  return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, paginaUnica: p.paginaUnica, soEsteMac: p.soEsteMac, maquinaFixa: p.maquinaFixa, tutoriais: p.tutoriais === null ? null : [...p.tutoriais], semPaginas: [...p.semPaginas], ponteLocal: p.ponteLocal && (plataforma === "darwin" || plataforma === "win32"), ponteLocalPedida: p.ponteLocal, addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
+  return { variant, produto: p.licenca, canal: p.canal, nome: p.nome, titulo: titleFor(variant, versao), addon: p.addon, abreEm: p.abreEm, paginaUnica: p.paginaUnica, soEsteMac: p.soEsteMac, maquinaFixa: p.maquinaFixa, tutoriais: p.tutoriais === null ? null : [...p.tutoriais], semPaginas: [...p.semPaginas], ponteLocal: p.ponteLocal && (plataforma === "darwin" || plataforma === "win32"), ponteLocalPedida: p.ponteLocal, custoNaConversa: p.custoNaConversa, addons: ADDONS.map((a) => ({ nome: a.nome, rotulo: a.rotulo, modulos: a.modulos, semLicenca: a.semLicenca })), ...p.caps,
     hostLocal: tem, terminalLocal: tem, atalhosMesa: ja("atalhosMesa"), agenteNavegador: ja("agenteNavegador") && p.caps.navegador, controleRemoto: ja("controleRemoto"), telaComputador: ja("telaComputador") && p.caps.chat, semaforoNaBarra: tem, teclaCmd: tem,
     // O app de máquina fixa (o Compartilhado) abre direto na máquina remota: no Windows não há Linux local a preparar.
     hostWsl: !tem && p.caps.install && p.maquinaFixa === null,
