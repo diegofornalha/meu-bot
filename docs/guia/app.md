@@ -112,6 +112,50 @@ Módulos, desligado por padrão, e a tela de quando todas as abas fecham passou 
   aparece com o módulo ligado), passo 3 "Tirar o módulo e voltar ao padrão" (`cobrinha-tirar`; "Entendi"). Tirar o
   módulo não reabre o tutorial.
 
+## Linha de uso limpa, em grupos de duas linhas (29 dez 2026)
+
+O usuário achou a barra de status do Conductor mais limpa que a nossa, que era colorida (pílula do modo tingida,
+barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio da leitura do bundle do Conductor
+0.107.2; o código é nosso. Substitui o item "Linha de uso" da seção de 18 dez, logo abaixo.
+
+- **Grupos** (`gruposDaLinha`, `lib/status-line.ts`): Modelo | Contexto | Uso | Limites | Conta | Espaço, nesta ordem.
+  Cada um é um bloco de duas linhas: rótulo de 10 px apagado em cima (`.grp-rot`) e o valor embaixo (`.grp-val`,
+  12 px, `--fg-2`, números tabulares). Entre os grupos, um traço de 1 px (`.grp::before`). A linha fica uns 14 px
+  mais alta que a de antes (38 px), também no Duo fechado.
+- **Sem cor própria**: o modelo é texto neutro (a cor do modo continua na aba, `.tab-model`, e no ponto do menu). A
+  cor só entra como aviso: limite âmbar a partir de 80% e vermelho a partir de 95% (`nivel`, `nivelDoPct`), e o
+  Espaço (`tone`, que é também o que faz a vista simples mostrar a linha). Os tokens `--seg-model`, `--seg-ctx` e
+  `--seg-weekly` saíram.
+- **O contexto nunca vira aviso**: o app resume a conversa sozinho quando o orçamento enche (`planContext`), então
+  98% é o normal de uma conversa longa. O medidor dele fica sempre na cor do texto.
+- **Medidor pontilhado** (`.seg-medidor`): quadradinhos de 1,5 px a cada 3 px, em quatro linhas, recortados por uma
+  máscara (`conic-gradient`); 20 colunas no Contexto e 10 em cada limite (`COLUNAS_DO_MEDIDOR`). Enche ponto a ponto
+  (`pontosDoMedidor`): colunas cheias e depois os pontos da seguinte; o que falta fica a 15% da cor. O renderer só
+  passa números (`--m-col`, `--m-cheias`, `--m-resto`); o desenho é todo do CSS.
+- **Uso** é novo na linha: a soma de tokens da conversa (a mesma do cartão dela, `UsoDaConversa`) e, onde a ficha
+  liga `custoNaConversa`, o custo estimado ao lado. Não entra na escolha de segmentos.
+- **Acessório do rótulo**: a última resposta ("Uso · 6,3 s · 41 t/s") e a idade da leitura dos limites
+  ("Limites · há 12 min") ficam na linha de cima, apagados (`.grp-extra`), em vez de serem segmentos soltos.
+- **Conta sem e-mail**: a linha mostra o plano ("Premium", "Padrão", "Claude" quando não se sabe, "Chave de API",
+  "Claude Code Global · Conta 2"); o e-mail fica só na dica. A linha aparece em captura de tela e em vídeo.
+- **Traço no lugar do vazio**: Contexto e Uso antes da primeira mensagem, e Limites sem leitura, mostram "—" com
+  o motivo na dica (`vazio`), para a linha não mudar de forma quando o dado chega. Chave de API não tem o grupo
+  Limites (não há limite de assinatura para chegar).
+- **Dicas**: todo segmento tem `title`. A do Contexto junta os tokens e como ele foi montado (`describeContext`,
+  que antes era a dica da linha inteira); a do Uso abre entrada, saída e cache.
+- **Aperto em sete degraus** (`APERTO_MAX`, `.ctx-line.aperto-1` a `aperto-7`), medido na linha como antes: 1 última
+  resposta e detalhe do contexto, 2 conta, 3 idade e prazos, 4 uso, 5 medidores, 6 folga menor (`--grp-folga`) entre
+  grupos e entre os dois limites, e Espaço sem aviso, 7 contexto. O sexto existe para o percentual do contexto caber em
+  360 px, onde a linha tem 296: um limite em aviso fica em negrito e pede 1 px a mais, e sem a folga menor também entre
+  Sessão e Semanal o contexto sumia justo aí. Com um limite em 100% não cabe, e ele sai. O traço entre grupos mora na
+  folga à esquerda de cada grupo e a linha tem `overflow: hidden`: o do primeiro grupo visível cai fora e é cortado,
+  qualquer que seja o grupo que o aperto escondeu (sem `:first-child`, que erraria com um grupo escondido).
+- **Arquivos**: `lib/status-line.ts` (o que entra em cada grupo, puro), `conversa/linha-de-uso.ts` (os nós),
+  `renderer.ts` (`paintContext`, `apertarLinhaDeUso`), `style.css` (`.ctx-line`). O zoom da janela, quando aparece
+  ao lado dos grupos, vira um grupo "Zoom"; sozinho continua uma linha só.
+- **Conferir sem empacotar**: a linha não depende do resto do app. Uma página que carrega `tokens.css`,
+  `style.css`, `lib/status-line.js` e `conversa/linha-de-uso.js` do `dist/` mostra todos os casos em várias larguras.
+
 ## Janela de conversa: caixa em cartão, linha de uso em barras e depuração no rodapé (18 dez 2026)
 
 Primeira de duas PRs do desenho novo da janela de conversa (a partir de uma imagem do usuário; a segunda cuida da
@@ -128,7 +172,8 @@ barra do topo, da aba e da conversa vazia). Vale para o meu-bot e para os deriva
   do nome, no menu e no aviso.
 - **Rótulo com ícone** (`rotular`, `lib/dom.ts`): o texto de Novo e Enviar vive num `span.rot`. Quem troca o texto
   (Parar, "Enviando em 3") chama `rotular`; escrever no `textContent` do botão apagaria o ícone.
-- **Linha de uso** (`.ctx-row` embrulha `#ctx-line`): sem os `|`. O modo numa pílula tingida, a conta em fonte fixa,
+- **Linha de uso** (`.ctx-row` embrulha `#ctx-line`; o desenho deste item foi trocado em 29 dez, seção acima): sem
+  os `|`. O modo numa pílula tingida, a conta em fonte fixa,
   e sessão e semanal com rótulo, barra e percentual em negrito. `Segment` (`lib/status-line.ts`) ganhou `rotulo`,
   `pct`, `resto` e `nivel` (a barra fica âmbar a partir de 80% e vermelha a partir de 95%, `nivelDoPct`); `text`
   continua igual, para a prévia de Tutoriais e os testes. `nivel` não é `tone`: a vista simples só mostra a linha
@@ -218,8 +263,9 @@ Segunda parte do desenho novo da janela (a primeira é a seção acima).
   o menu da conta (`conta/conta.ts`) acha os dois botões por eles. `.topbar-host` em `--t-3` (14 px). Os degraus de
   largura (700 e 560 px; 840, 700 e 460 px com os botões da janela no Windows) escondem as mesmas peças de antes.
 - **Aba**: `.tab-model` é uma pílula tingida com `--hue` de `matizDoModelo` (`src/shared/modelos.ts`), posta em
-  `buildTab` e em `refreshTabBadges`; a fórmula de cor é a mesma de `.ctx-line .seg-model` (o teste compara as
-  duas). O modo gravação e a vista simples continuam achando a aba de conversa por `.tab-model`.
+  `buildTab` e em `refreshTabBadges`. Até 29 dez a linha de uso repetia a mesma pílula (`.ctx-line .seg-model`);
+  hoje a cor do modo fica só na aba. O modo gravação e a vista simples continuam achando a aba de conversa por
+  `.tab-model`.
 - **Conversa vazia**: `partesNovaConversa(bot, neste)` (`lib/casca.ts`) devolve a frase e o nome do bot;
   `textoNovaConversa` é montada a partir dela. `addNoticeNova` desenha `.notice.notice-nova` (ícone
   `message-square-more` + frase + o bot num `<code>`). O CSS só o centra e mostra o ícone enquanto ele é o único

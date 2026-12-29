@@ -804,34 +804,48 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 .onboard-count .n { color: var(--accent); font-weight: 700; font-size: 13px; }
 .onboard-lead { font-size: 12px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 8px; }
 .onboard-lead[hidden] { display: none; }
-/* Linha de uso: o modo numa pílula tingida da cor dele, a conta em fonte fixa, e cada limite com rótulo, barra e
-   percentual (sessão ciano, semanal magenta; a barra fica âmbar a partir de 80% e vermelha a partir de 95%). Uma linha
-   só: nunca quebra; quem cede largura primeiro é o e-mail, com reticências, até um mínimo legível. */
-.ctx-line { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--s-3); overflow: hidden; white-space: nowrap; }
+/* Linha de uso: grupos de duas linhas (rótulo pequeno e apagado em cima, valor embaixo) com um traço fino entre eles.
+   Tudo na cor do texto: a cor só entra como aviso (limite âmbar a partir de 80% e vermelho a partir de 95%, e o
+   Espaço). A cor do modo fica na aba, não aqui. Uma linha só de grupos: nunca quebra. */
+.ctx-line { --grp-folga: var(--s-3); display: flex; flex-wrap: nowrap; align-items: center; gap: calc(2 * var(--grp-folga) + 1px); overflow: hidden; white-space: nowrap; }
+.ctx-line .grp { position: relative; flex: none; display: flex; flex-direction: column; gap: 2px; }
+/* O traço entre grupos mora na folga à esquerda de cada um: o do primeiro grupo visível cai fora da linha e o
+   `overflow: hidden` o corta, qualquer que seja o grupo que o aperto escondeu. */
+.ctx-line .grp::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--grp-folga) - 1px); width: 1px; background: var(--line); }
+.ctx-line .grp-rot { height: 12px; font-size: 10px; line-height: 12px; }
+.ctx-line .grp-extra::before { content: " · "; }
+.ctx-line .grp-val { display: flex; align-items: center; gap: var(--grp-folga); height: 16px; font-size: var(--t-1); line-height: 16px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
 .ctx-line .seg { flex: none; display: inline-flex; align-items: center; gap: 6px; }
-.ctx-line .seg-model { padding: 1px var(--s-2); border-radius: var(--r-pill); font: 600 11px/1.5 var(--mono); background: hsl(var(--hue, 45) 85% 50% / .16); color: hsl(var(--hue, 45) 75% 27%); }
-@media (prefers-color-scheme: dark) { .ctx-line .seg-model { color: hsl(var(--hue, 45) 80% 76%); } }
-.ctx-line .seg-account { flex: 0 1 auto; min-width: 12ch; display: block; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); color: var(--fg-2); }
-.ctx-line .seg-session, .ctx-line .seg-ctx { --seg-cor: var(--seg-ctx); }
-.ctx-line .seg-weekly { --seg-cor: var(--seg-weekly); }
+.ctx-line .seg-rot, .ctx-line .seg-resto, .ctx-line .seg-extra, .ctx-line .seg-vazio { color: var(--muted); }
 .ctx-line .seg.nivel-warn, .ctx-line .seg-warn { --seg-cor: var(--warn); }
 .ctx-line .seg.nivel-bad, .ctx-line .seg-bad { --seg-cor: var(--bad); }
-.ctx-line .seg-barra { flex: none; width: 52px; height: 5px; border-radius: var(--r-pill); background: var(--tint); overflow: hidden; }
-.ctx-line .seg-barra i { display: block; height: 100%; min-width: 3px; border-radius: inherit; background: var(--seg-cor, var(--muted)); }
-.ctx-line .seg-pct { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--seg-cor, var(--fg-2)); }
+.ctx-line .seg-pct { font-weight: 500; color: var(--seg-cor, inherit); }
+.ctx-line .seg:is(.nivel-warn, .nivel-bad, .seg-warn, .seg-bad) .seg-pct { font-weight: 600; }
 .ctx-line .seg-resto::before { content: "· "; }
+/* Medidor pontilhado: quadradinhos de 1,5 px a cada 3 px, em quatro linhas (LINHAS_DO_MEDIDOR), recortados por uma
+   máscara. Enche ponto a ponto (`pontosDoMedidor`, lib/status-line.ts): as colunas cheias e depois os pontos da coluna
+   seguinte, na cor do texto; o que falta fica a 15% dela. O renderer só passa as contas (--m-col, --m-cheias, --m-resto). */
+.ctx-line .seg-medidor {
+  --m-passo: 3px; --m-ponto: 1.5px; --m-lin: 4; --m-furo: conic-gradient(from 270deg at var(--m-ponto) var(--m-ponto), #000 90deg, transparent 0) 0 0 / var(--m-passo) var(--m-passo);
+  flex: none; width: calc(var(--m-col) * var(--m-passo) - var(--m-passo) + var(--m-ponto)); height: calc(var(--m-lin) * var(--m-passo) - var(--m-passo) + var(--m-ponto)); color: var(--seg-cor, var(--fg-2));
+  background: linear-gradient(currentColor, currentColor) 0 0 / calc(var(--m-cheias) * var(--m-passo)) 100% no-repeat, linear-gradient(currentColor, currentColor) calc(var(--m-cheias) * var(--m-passo)) 0 / var(--m-passo) calc(var(--m-resto) * var(--m-passo)) no-repeat, color-mix(in srgb, currentColor 15%, transparent);
+  -webkit-mask: var(--m-furo); mask: var(--m-furo);
+}
 /* Estreita: a tela mede a linha (apertarLinhaDeUso, renderer.ts) e sobe um degrau de cada vez até caber, do menos para
    o mais importante. Não é @media: a linha tem a largura da conversa, que no Duo aberto é a janela menos a lista. No
-   último degrau ficam a pílula e os percentuais dos limites. */
+   último degrau ficam o modelo e os percentuais dos limites (e o Espaço, quando está em aviso). Antes de tirar o
+   contexto, o penúltimo aproxima os grupos e os dois limites: em 360 px é o que deixa o percentual dele na tela,
+   também com um limite em aviso (o negrito é mais largo). */
 .ctx-line.aperto-1 .seg-turn, .ctx-line.aperto-1 .seg-ctx .seg-resto { display: none; }
-.ctx-line.aperto-2 .seg-account { display: none; }
+.ctx-line.aperto-2 .grp-conta { display: none; }
 .ctx-line.aperto-3 .seg-age, .ctx-line.aperto-3 .seg-resto { display: none; }
-.ctx-line.aperto-4 .seg-ctx { display: none; }
-.ctx-line.aperto-5 .seg-barra { display: none; }
-.ctx-line.aperto-6 { gap: var(--s-2); }
-.ctx-line.aperto-6 .seg-espaco:not(.seg-warn, .seg-bad) { display: none; }
-/* Modo gravação (controle remoto ui_gravacao): o vídeo sai sem o e-mail da conta nem a prévia das conversas. */
-body.gravando .ctx-line .seg-account { display: none; }
+.ctx-line.aperto-4 .grp-uso { display: none; }
+.ctx-line.aperto-5 .seg-medidor { display: none; }
+.ctx-line.aperto-6 { --grp-folga: var(--s-2); }
+.ctx-line.aperto-6 .grp-espaco:not(:has(.seg-warn, .seg-bad)) { display: none; }
+.ctx-line.aperto-7 .grp-contexto { display: none; }
+/* Modo gravação (controle remoto ui_gravacao): o vídeo sai sem a conta (o e-mail está na dica dela) nem a prévia das conversas. */
+body.gravando .ctx-line .grp-conta { display: none; }
 body.gravando .si-previa { visibility: hidden; }
 body.gravando .gravando-pessoal { visibility: hidden !important; }
 /* O trecho do e-mail cortado do texto some sem deixar o espaço (senão a linha termina em "· …"). */
@@ -848,10 +862,6 @@ body.gravando #sidebar-list .si-avatar:not(.wa)::after { content: "C"; font-size
 /* A aba de conversa (as de página não têm .tab-model) também: o título que o agente deu à conversa vira "Conversa". */
 body.gravando .tab:has(.tab-model) .tab-title { font-size: 0; }
 body.gravando .tab:has(.tab-model) .tab-title::after { content: "Conversa"; font-size: var(--tab-fs); }
-.ctx-line .seg-turn, .ctx-line .seg-age { color: var(--muted); }
-.ctx-line .seg-espaco { color: var(--muted); }
-.ctx-line .seg-warn { color: var(--warn); font-weight: 600; }
-.ctx-line .seg-bad { color: var(--bad); font-weight: 600; }
 /* Configurações › Espaço: barra do medidor e a lista do que ocupa / do que dá para apagar. */
 .espaco-barra { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 6px 0; }
 .espaco-barra i { display: block; height: 100%; border-radius: 4px; background: var(--ok); }
