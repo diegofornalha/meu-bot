@@ -14,6 +14,7 @@ import {
  normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem, ehDeAntesDaVistaSimples, desligaControleDeAntes } from "./settings-normalize";
 import { compareVersions } from "../atualizacao/updater-core";
 import type { TemaGuardado } from "../tema/tema-core";
+import { MODULO_INSPECTOR, comMaquina, moduloDoAppEmAlguma, type MaquinasDosModulos } from "../../shared/modulos-do-app";
 
 export { isBackendModel, isValidHost } from "./settings-normalize";
 
@@ -114,6 +115,20 @@ export function setTemaHost(host: string, ligado: boolean): boolean {
   try { persist(); } catch { /* cortesia: a próxima leitura dos módulos anota de novo */ }
   return true;
 }
+/**
+ * Os módulos do app que se instalam (src/shared/modulos-do-app.ts): as máquinas em que cada um está ligado, pela última
+ * vez que o app leu os módulos de cada uma.
+ */
+export const getModulosDoAppHosts = (): MaquinasDosModulos => file.modulosDoAppHosts;
+/** Anota o que a máquina disse; devolve se mudou (quem anota avisa as janelas). */
+export function setModuloDoAppHost(modulo: string, host: string, ligado: boolean): boolean {
+  if (!isValidHost(host)) return false;
+  const depois = comMaquina(file.modulosDoAppHosts, modulo, host, ligado);
+  if (depois === file.modulosDoAppHosts) return false;
+  file.modulosDoAppHosts = Object.fromEntries(Object.entries(depois).map(([k, v]) => [k, [...v]]));
+  try { persist(); } catch { /* cortesia: a próxima leitura dos módulos anota de novo */ }
+  return true;
+}
 export const getContextBudget = (): number => file.contextBudgetTokens;
 export const getMemoryEveryTurns = (): number => file.memoryEveryTurns;
 /** Zoom da interface (nível -8..8, 0 = 100%); quem aplica nas janelas é zoom.ts. */
@@ -132,9 +147,9 @@ export function setDadosNoDrive(ligado: boolean): void { if (file.dadosNoDrive =
 /** Controle externo (MCP): ligado, execução (comandos/código) liberada, porta gravada (null = padrão da variante) e token; quem sobe o servidor é controle-remoto.ts. */
 /** URL do repositório de módulos escolhida em Configurações; "" = a padrão do produto. */
 export const getModulosRepo = (): string => file.modulosRepo;
+/** O módulo "Inspector" (importado pelo link, em Meus módulos) está ligado em alguma máquina deste app? */
+export const getInspectorModulo = (): boolean => moduloDoAppEmAlguma(file.modulosDoAppHosts, MODULO_INSPECTOR);
 /** Adicional "Anexos na conversa": a escolha deste app na página Módulos (null = nunca escolheu). */
-/** O módulo "Inspector" está ligado (página Módulos)? */
-export const getInspectorModulo = (): boolean => file.inspector;
 export const getAnexosEscolha = (): boolean | null => file.anexos;
 /** Adicional "Fila de mensagens": a escolha deste app na página Módulos (null = nunca escolheu). */
 export const getFilaEscolha = (): boolean | null => file.fila;
@@ -301,8 +316,7 @@ export const settingsView = (host?: string): SettingsView => ({
   depuracao: file.depuracao,
   instagramavel: file.instagramavel,
   abaFixa: file.abaFixa,
-  cobrinha: file.cobrinha,
-  inspector: file.inspector,
+  modulosDoApp: file.modulosDoAppHosts,
   anexos: file.anexos,
   fila: file.fila,
   modulosRepo: file.modulosRepo,
@@ -379,8 +393,6 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.notificacaoSom !== undefined) file.notificacaoSom = update.notificacaoSom === true;
   if (update.recursosAvancados !== undefined) file.recursosAvancados = update.recursosAvancados === true;
   if (update.aceleracaoHardware !== undefined) file.aceleracaoHardware = update.aceleracaoHardware === true;
-  if (update.cobrinha !== undefined) file.cobrinha = update.cobrinha === true;
-  if (update.inspector !== undefined) file.inspector = update.inspector === true;
   if (update.anexos !== undefined) file.anexos = update.anexos === true;
   if (update.fila !== undefined) file.fila = update.fila === true;
   if (update.modulosRepo !== undefined) {

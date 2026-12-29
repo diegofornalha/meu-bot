@@ -356,7 +356,7 @@ const SEM_INSPECTOR: ChaveDoInspector = { token: "", ligado: false };
  * perdeu o adicional, que também vence pelo relógio): sem isto, a chave que está no arquivo de sessão seria o controle
  * externo sem o adicional. No mesmo pedido o app encerra a interface e a chave deixa de existir.
  */
-export const ERRO_INSPECTOR_DESLIGADO = "o módulo Inspector não está ligado neste app, ou a conta deixou de ter o Controle externo (MCP): a chave da interface não vale mais. Ligue o módulo na página Módulos";
+export const ERRO_INSPECTOR_DESLIGADO = "o módulo Inspector não está ligado neste app, ou a conta deixou de ter o Controle externo (MCP): a chave da interface não vale mais. Ligue o módulo em Módulos › Meus módulos";
 /**
  * O servidor continua de pé sem o Inspector? Só se outro o segura: a pessoa ligou o controle externo num app que o
  * tem (`ficaDepoisDoSuporte`), o suporte está aberto ou a página própria de um derivado pediu a chave interna.

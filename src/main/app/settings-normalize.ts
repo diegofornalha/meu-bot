@@ -7,6 +7,7 @@ import { repoValido } from "../modulos/modulos-fonte-core";
 import { MODELO_PADRAO, nomeDeModeloValido } from "../../shared/modelos";
 import { ehModeloClaude, type ModeloClaude } from "../../shared/modelo-claude";
 import { ehEscolhaDeEsforco, type EscolhaDeEsforco } from "../../shared/esforco-claude";
+import { normalizarMaquinasDosModulos } from "../../shared/modulos-do-app";
 import type { AbaFixa, BackendModel, NavService, NavWorkspace, NavWorkspaces, Theme } from "../../shared/ipc";
 import { parseAccelerator } from "./accelerator";
 import { isZoomLevel } from "./zoom-core";
@@ -92,10 +93,6 @@ export interface SettingsFile {
   instagramavel: boolean;
   /** Aba fixada (📌) que fica na frente ao abrir; "padrao" até a pessoa escolher. */
   abaFixa: AbaFixa;
-  /** Módulo "Jogo da cobrinha" ligado (página Módulos › Já incluído): a cobrinha na tela sem abas. Nasce desligado: a tela sem abas é a página Módulos. */
-  cobrinha: boolean;
-  /** Módulo "Inspector" ligado (página Módulos): a linha Inspector em Páginas (shared/inspector-modulo.ts). Nasce desligado. */
-  inspector: boolean;
   /** Adicional "Anexos na conversa" ligado neste app (página Módulos › Adicionais). null = a pessoa nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
   anexos: boolean | null;
   /** Adicional "Fila de mensagens" ligado neste app (página Módulos › Adicionais). null = nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
@@ -129,6 +126,12 @@ export interface SettingsFile {
   temaPersonalizado: TemaGuardado;
   /** Máquinas em que o módulo Tema pelo chat está ligado: o main anota ao ler os módulos de cada uma, e é o que faz a seção aparecer em Configurações sem esperar a máquina. */
   temaHosts: string[];
+  /**
+   * Máquinas em que cada módulo do app que se instala (src/shared/modulos-do-app.ts: a cobrinha, o Inspector e o Acesso
+   * pela web) está ligado, pela chave do módulo: o main anota ao ler os módulos de cada máquina, e é o que faz o
+   * recurso valer na janela dela sem esperar a máquina responder. Módulo sem máquina nenhuma não tem chave.
+   */
+  modulosDoAppHosts: Record<string, string[]>;
 }
 export const ABAS_FIXAVEIS: readonly AbaFixa[] = ["padrao", "conversa", "tutoriais", "acervo", "conta-google", "gmail", "computador", "inspector", "modulos", "extensao", "navegador", "usuarios"];
 export const isAbaFixa = (v: unknown): v is AbaFixa => typeof v === "string" && (ABAS_FIXAVEIS as readonly string[]).includes(v);
@@ -220,10 +223,11 @@ const validHost = (v: unknown): string | null => (typeof v === "string" && isVal
 export const defaultSettings = (): SettingsFile => ({
   version: 1, lastHost: null, backendModel: DEFAULT_MODEL, defaultModelByHost: {}, claudeModelByHost: {}, claudeEffortByHost: {}, backendPort: DEFAULT_PORT, backendPortByHost: {}, zoomLevel: 0,
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
-  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", cobrinha: false, inspector: false, anexos: null, fila: null,
+  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", anexos: null, fila: null,
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
   mcpLigado: false, mcpRevisto: true, mcpExecucao: true, mcpPorta: null, mcpGrupos: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
   temaPersonalizado: { ...SEM_TEMA }, temaHosts: [],
+  modulosDoAppHosts: {},
 });
 
 /** Aceita qualquer JSON (inclusive o formato v2 com `sshHost`) e devolve um SettingsFile válido. */
@@ -286,8 +290,6 @@ export function normalizeSettings(input: unknown): SettingsFile {
     depuracao: p["depuracao"] === true ? true : p["depuracao"] === false ? false : null,
     instagramavel: p["instagramavel"] === true,
     abaFixa: isAbaFixa(p["abaFixa"]) ? p["abaFixa"] : "padrao",
-    cobrinha: p["cobrinha"] === true,
-    inspector: p["inspector"] === true,
     anexos: p["anexos"] === true ? true : p["anexos"] === false ? false : null,
     fila: p["fila"] === true ? true : p["fila"] === false ? false : null,
     mcpLigado: p["mcpLigado"] === true,
@@ -299,6 +301,7 @@ export function normalizeSettings(input: unknown): SettingsFile {
     modulosRepo: repoValido(p["modulosRepo"]) ? p["modulosRepo"] : "",
     temaPersonalizado: normalizarTemaGuardado(p["temaPersonalizado"]),
     temaHosts: Array.isArray(p["temaHosts"]) ? [...new Set((p["temaHosts"] as unknown[]).filter((h): h is string => typeof h === "string" && isValidHost(h)))] : [],
+    modulosDoAppHosts: normalizarMaquinasDosModulos(p["modulosDoAppHosts"], isValidHost),
   };
 }
 

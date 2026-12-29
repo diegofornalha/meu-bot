@@ -123,16 +123,23 @@ Em Meus módulos, cole o link no lugar da pasta: o `id` é o mesmo, a prévia av
 
 ## Caminho B: módulo do app
 
-É uma PR comum no core (skill `contribuir`), desenhada primeiro para o iPhone Duo fechado (`CLAUDE.md`):
+É uma PR comum no core (skill `contribuir`), desenhada primeiro para o iPhone Duo fechado (`CLAUDE.md`). **O padrão é
+instalar antes do recurso** (decisão do usuário em 29 dez 2026; `docs/guia/modulos.md` › "Instalar antes do recurso"):
+o código do recurso fica no core, e o que a pessoa instala é um módulo de repositório pequeno, sem página nem serviço
+(o caminho A, sem `turno.json` quando ele não ensina nada ao agente). O cartão começa em "Instalar", o módulo aparece
+em Meus módulos (Atualizar, Remover) e só então o cartão mostra o botão do recurso.
 
-1. **A regra, pura e com teste**, e a escolha da pessoa nas configurações do app (`settings`, `src/shared/ipc/app.ts`).
-   Moldes: o jogo da cobrinha (`src/renderer/modulos/modulos-cobrinha.ts`, grátis) e o Inspector
-   (`src/shared/inspector-modulo.ts`, que acompanha outro adicional).
-2. **O cartão** na página Módulos (`src/renderer/modulos/modulos-page.ts`): o que é grátis fica com a cobrinha; o que
-   se assina à parte entra no bloco "Adicionais" (molde: a Fila, em `src/shared/fila.ts`,
-   `src/renderer/lib/fila-core.ts` e `src/main/conversa/fila-core.ts`). Se ele também precisa ensinar o agente, o molde
-   é o Tema pelo chat: o cartão instala um módulo de repositório cujo `produto` é o próprio add-on (`src/shared/tema.ts`,
-   `src/renderer/modulos/modulos-tema-core.ts`).
+1. **A regra, pura e com teste**, e a linha do módulo em `MODULOS_DO_APP` (`src/shared/modulos-do-app.ts`): o `id` e
+   o repositório. O app anota sozinho em que máquina o módulo está ligado (`settings.modulosDoAppHosts`), e o recurso
+   vale na janela dessa máquina (`moduloDoAppNaMaquina`). Moldes: o jogo da cobrinha
+   (`src/renderer/modulos/modulos-cobrinha.ts`, grátis) e o Inspector (`src/shared/inspector-modulo.ts`, que acompanha
+   outro adicional e não tem cartão: entra só pelo link).
+2. **O cartão** na página Módulos (`src/renderer/modulos/modulos-page.ts`): o que é grátis fica com a cobrinha, em
+   "Módulos gratuitos"; o que se assina à parte entra no bloco "Adicionais" (molde: o Acesso pela web, em
+   `src/renderer/lib/acesso-web-core.ts`: assinado, Instalar; com o módulo ligado, o botão do recurso). Os adicionais
+   que ligam direto pelo cartão, como a Fila (`src/shared/fila.ts`), são de antes desse padrão. Se ele também precisa
+   ensinar o agente, o molde é o Tema pelo chat: o cartão instala um módulo de repositório cujo `produto` é o próprio
+   add-on (`src/shared/tema.ts`, `src/renderer/modulos/modulos-tema-core.ts`).
 3. **Se é pago**, o add-on: `ADDONS` em `src/main/app/variant-core.ts` (`modulos: false`), a cópia em
    `backend-colima/licenca.js` (sobe a versão do backend) e, no site, `ADDONS_DA_CONTA` quando vale pela conta,
    `FICHAS` e `ABACATEPAY_ADDONS` (só no staging; produção é decisão do usuário).

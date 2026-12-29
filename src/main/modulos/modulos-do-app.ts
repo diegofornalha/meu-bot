@@ -1,0 +1,40 @@
+/**
+ * Os módulos do app que se instalam (src/shared/modulos-do-app.ts: a cobrinha, o Inspector e o Acesso pela web), no
+ * processo principal: anota em que máquina cada um está ligado, a cada leitura dos módulos de uma máquina e a cada
+ * ligar, desligar ou remover, e avisa as janelas (a visão das configurações leva o mapa). É o que faz o recurso valer
+ * na janela da máquina sem esperar ela responder, como o `temaHosts` do Tema pelo chat.
+ *
+ * O que não tem janela segue "alguma máquina": o Inspector (a interface dele sobe neste computador) e o Acesso pela web
+ * (o servidor é do app). Quando o módulo sai da última máquina, o que estava de pé para.
+ */
+import type { ModulosLista } from "../../shared/ipc";
+import { MODULO_ACESSO_WEB, MODULO_INSPECTOR, ehModuloDoApp, moduloDoAppEmAlguma, modulosDoAppNasListas } from "../../shared/modulos-do-app";
+import { acessoWebSemModulo } from "../acesso-web/acesso-web";
+import { getModulosDoAppHosts, setModuloDoAppHost, settingsView } from "../app/settings";
+import { broadcast } from "../app/windows";
+import { pararInspector } from "../inspector/inspector";
+import { log } from "../maquina/tunnel";
+
+function anotar(host: string, estados: Readonly<Record<string, boolean>>): void {
+  const mudaram: string[] = [];
+  for (const [modulo, ligado] of Object.entries(estados)) {
+    if (!setModuloDoAppHost(modulo, host, ligado)) continue;
+    mudaram.push(modulo);
+    log(`[modulos-do-app] ${host}: módulo ${modulo} ${ligado ? "ligado" : "desligado"}`);
+  }
+  if (mudaram.length === 0) return;
+  const mapa = getModulosDoAppHosts();
+  // Sem o módulo em máquina nenhuma, a interface do Inspector (o processo do npx) não fica de pé sem a página.
+  if (mudaram.includes(MODULO_INSPECTOR) && !moduloDoAppEmAlguma(mapa, MODULO_INSPECTOR)) pararInspector();
+  // E o acesso pela web desliga: a pessoa tirou (ou desligou) o módulo que o instalava.
+  if (mudaram.includes(MODULO_ACESSO_WEB) && !moduloDoAppEmAlguma(mapa, MODULO_ACESSO_WEB)) void acessoWebSemModulo().catch((e: unknown) => { log(`[modulos-do-app] não desliguei o acesso pela web: ${e instanceof Error ? e.message : String(e)}`); });
+  broadcast("settings:changed", settingsView());
+}
+
+/** A listagem dos módulos da máquina: anota o que está ligado nela (máquina sem resposta não muda nada). */
+export function anotarModulosDoApp(host: string, listas: readonly ModulosLista[]): void {
+  const estados = modulosDoAppNasListas(listas);
+  if (estados !== null) anotar(host, estados);
+}
+/** Ligar, desligar ou remover um módulo deu certo: se é um módulo do app, as janelas acompanham na hora. */
+export function moduloDoAppMudou(host: string, id: string, ligado: boolean): void { if (ehModuloDoApp(id)) anotar(host, { [id]: ligado }); }

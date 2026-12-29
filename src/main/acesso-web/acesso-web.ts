@@ -10,7 +10,8 @@ import path from "node:path";
 import type { AcessoWebEstado, AoEncerrar, ModuloAssinarResultado } from "../../shared/ipc";
 import { exportarIdentidade, importarIdentidade, novaIdentidade, type Identidade } from "../../shared/acesso-web-cripto";
 import { ADDON_ACESSO_WEB, temAcessoWeb } from "../../shared/acesso-web";
-import { getLastHost } from "../app/settings";
+import { MODULO_ACESSO_WEB, moduloDoAppEmAlguma } from "../../shared/modulos-do-app";
+import { getLastHost, getModulosDoAppHosts } from "../app/settings";
 import { caps, produto } from "../app/variant";
 import { broadcast, getLastFocusedHost, lastFocusedWindow, openMainWindow, ouvirHost } from "../app/windows";
 import { aoEntrar, aoSair, atualizarConta, contaView, enderecoDoAcessoWeb, passeDoAcessoWeb, registrarAcessoWeb } from "../conta/conta";
@@ -141,8 +142,21 @@ export async function conferirAcessoWeb(): Promise<AcessoWebEstado> {
   ponta?.acordar();
   return estadoDoAcessoWeb();
 }
+/**
+ * O módulo do Acesso pela web (o que o cartão da página Módulos instala, shared/modulos-do-app.ts) está ligado em
+ * alguma máquina deste app? Sem ele não se liga o acesso; o que já estava ligado antes de o módulo existir continua.
+ */
+const temModulo = (): boolean => moduloDoAppEmAlguma(getModulosDoAppHosts(), MODULO_ACESSO_WEB);
+export const ERRO_SEM_MODULO = "falta instalar o módulo dele: na página Módulos, clique em Instalar no cartão Acesso pela web";
+/** O módulo saiu da última máquina (removido ou desligado): o acesso desliga, e as janelas ficam sabendo (o `ajustar` avisa). */
+export async function acessoWebSemModulo(): Promise<void> {
+  if (!ler().ligado) return;
+  log("o módulo saiu de todas as máquinas: desligando o acesso");
+  await mudarAcessoWeb(false);
+}
 export async function mudarAcessoWeb(ligar: boolean): Promise<AcessoWebEstado> {
   if (ligar && !(await estadoDoAcessoWeb()).liberado) throw new Error("o Acesso pela web não está liberado para esta conta");
+  if (ligar && !temModulo()) throw new Error(ERRO_SEM_MODULO);
   escrever({ ...ler(), conta: contaView().conta?.id ?? null, ligado: ligar });
   try { await ajustar(ligar); } catch (e) { escrever({ ...ler(), ligado: false }); throw e; }
   void registrarAcessoWeb(ligar ? "ligado" : "desligado", null);
@@ -154,6 +168,7 @@ export async function permitirAcessoWeb(win: BrowserWindow): Promise<AcessoWebEs
   const e = await estadoDoAcessoWeb();
   if (!e.liberado) throw new Error("ele não está liberado para esta conta");
   if (e.ligado) return e;
+  if (!temModulo()) throw new Error(ERRO_SEM_MODULO);
   if (confirmando) throw new Error("a confirmação já está aberta");
   confirmando = true;
   try {
