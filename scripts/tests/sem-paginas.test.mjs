@@ -177,7 +177,8 @@ test("modo grátis fora do app: sem linha do Ollama, sem a opção no menu de mo
   assert.match(guia, /export function enterOllama\(\): void \{ if \(!temModoGratis\(ctx\.caps\.semPaginas\)\) return;/);
   // Main: o turno nesse modelo é recusado, a conversa não muda para ele, e os pedidos do Ollama não passam.
   const main = fonte("main/ipc/client.ts");
-  const envio = main.slice(main.indexOf('handleClient("chat:send"'), main.indexOf('handleClient("chat:reference"'));
+  assert.match(main.slice(main.indexOf('handleClient("chat:send"'), main.indexOf('handleClient("chat:reference"')), /await mandarNaConversa\(conv, text, caminhos,/, "a janela manda pelo caminho único");
+  const envio = fonte("main/conversa/envio.ts");
   const recusa = envio.indexOf("if (!modeloDoApp(caps().semPaginas, conv.model)) {");
   assert.ok(recusa > 0 && recusa < envio.indexOf("runBackendTurn("), "a recusa vem antes do turno");
   assert.match(envio.slice(recusa, recusa + 260), /message: SEM_MODO_GRATIS_MSG \}\); return; \}/);

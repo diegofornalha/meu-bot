@@ -11,16 +11,14 @@ import { app, dialog, Notification } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
-import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
+import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
-import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
-import { getTunnelState } from "../maquina/tunnel";
+import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
-import { ehPerfilClaude } from "../../shared/modelos";
-import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
-import { assertAnexos, conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
+import { caminhosDoPedido } from "../conversa/anexos-core";
+import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
 import { assinarFila, conferirFila, estadoDaFila } from "../conversa/fila";
 import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
@@ -57,12 +55,7 @@ import { LOCAL_HOST } from "../maquina/localBackend";
 import { backendPresente, instalarBackendDaMaquina, notificacaoClicada } from "../maquina/picker";
 import { instalarPrerequisitosMac } from "../maquina/prerequisitos-mac";
 
-/** Depois de um turno, guarda a sessão do Claude Code desta conversa (o .jsonl): a referência vale mesmo depois do TTL do backend. */
-async function rememberClaudeSession(conv: { id: string; host: string; claude?: ClaudeSessionRef }): Promise<ClaudeSessionRef | null> {
-  const ref = await fetchBackendSession(conv.host, conv.id);
-  if (ref !== null && (conv.claude === undefined || conv.claude.sessionId !== ref.sessionId)) { conv.claude = ref; persistConversations(); }
-  return ref ?? conv.claude ?? null;
-}
+import { mandarNaConversa, rememberClaudeSession } from "../conversa/envio";
 import { getHostNames, getNotificacaoSom, isBackendModel } from "../app/settings";
 import { objectiveInfo, resetObjective, saveObjectiveSkill, setObjective } from "../agente/objetivo";
 import { skillInstalar, skillPrevia, skillRemover, skillsImportadas } from "../agente/skills-importar";
@@ -752,32 +745,7 @@ export function registerClientIpc(): void {
     // anexos é um erro do invoke (não um chat:error): a janela devolve a mensagem e os chips para a caixa.
     const caminhos = caminhosDoPedido(p?.anexos);
     if (ctx === null || (text === "" && caminhos.length === 0) || conv === undefined || conv.host !== ctx.host) return;
-    if (conv.busy) {
-      ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: "Espere a resposta atual terminar." });
-      return;
-    }
-    // App sem o modo grátis (ficha, `semPaginas`): a conversa que ficou nesse modelo não roda; a pessoa troca o modo.
-    if (!modeloDoApp(caps().semPaginas, conv.model)) { ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: SEM_MODO_GRATIS_MSG }); return; }
-    conv.busy = true;
-    try {
-      // Portão do add-on (app de produto pago com máquina fixa): sem a assinatura liberada na máquina, não há conversa.
-      try { await assertAddonDoApp(ctx.host); } catch { ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: ADDON_REQUIRED_MSG }); return; }
-      let anexos: AnexoGuardado[] = [];
-      if (caminhos.length > 0) {
-        assertAnexos();
-        if (!ehPerfilClaude(conv.model)) throw new Error(ANEXOS_SEM_CLAUDE_MSG);
-        if (ctx.host !== LOCAL_HOST) ctx.win.webContents.send("backend:status", { host: ctx.host, state: "connecting", detail: `mandando ${caminhos.length === 1 ? "o anexo" : `${caminhos.length} anexos`} para a máquina…` });
-        // Se o scp/ssh falhar, o erro volta ao invoke; a faixa não pode ficar em "mandando o anexo…": volta ao túnel.
-        try { anexos = await levarAnexos(ctx.host, conv.id, caminhos); } catch (e) {
-          if (ctx.host !== LOCAL_HOST) { const state = getTunnelState(ctx.host); ctx.win.webContents.send("backend:status", { host: ctx.host, state, detail: state === "ready" ? "túnel ativo" : "não deu para mandar o anexo" }); }
-          throw e;
-        }
-      }
-      await runBackendTurn(conv, text, anexos);
-    } finally {
-      conv.busy = false;
-    }
-    if (!conv.closed) void rememberClaudeSession(conv);
+    await mandarNaConversa(conv, text, caminhos, (canal, dados) => { if (!ctx.win.isDestroyed()) ctx.win.webContents.send(canal, dados); });
   });
   // Anexos na conversa (add-on meu-bot-anexos): o estado do clipe, o seletor de arquivos e a releitura depois da compra.
   handleClient("anexos:estado", async () => estadoDosAnexos());

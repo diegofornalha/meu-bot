@@ -278,6 +278,27 @@ um webhook v2 para `https://conta[-staging].agentesgrok.com/pagamentos/abacatepa
 `subscription.completed`, `subscription.renewed`, `subscription.cancelled`, `subscription.payment_failed`,
 `checkout.refunded`, `checkout.disputed` e `checkout.lost`.
 
+## Acesso pela web (a sala que liga o celular ao computador)
+
+O plano está em `docs/planos/acesso-pela-web.md`. O servidor só repassa: o conteúdo chega cifrado entre o navegador e o
+app (`src/shared/acesso-web-cripto.ts`), e a sala não o lê, não o guarda e não o põe no log.
+
+- `POST /conta/remoto/passe` (Bearer) `{device, app, papel}`: um passe de uso único, de 60 s. Só para computador da
+  própria conta, liberado, com o adicional `meu-bot-acesso-web` em dia ou de super admin. O Pro não inclui. O papel
+  `computador` só sai para a sessão daquele computador.
+- `GET /remoto/ws`: o WebSocket. O passe vai no subprotocolo (`meu-bot-remoto.v1, passe.<jwt>`), nunca na URL. O papel
+  `navegador` só entra vindo do console (`CONSOLE_ORIGIN`).
+- A sala (`src/remoto/sala.ts`) é um Durable Object por conta e computador, com hibernação: conexão parada não é cobrada
+  por tempo. Limites em `remoto-core.ts`: 5 navegadores, 64 mil caracteres por pacote e um teto de pacotes por minuto.
+- A cada 10 min ela confere de novo a conta, o computador e a assinatura. Tirar o computador da conta (ou apagar a
+  conta) derruba tudo na hora.
+- Fechamentos: 4000 (outra conexão tomou o lugar), 4003 (sem acesso), 4008 (pacotes demais), 4009 (fora do formato).
+  Antes de fechar vai um `{"t":"fim","codigo":…}`, porque o evento de fechamento pode demorar a chegar.
+
+A classe entra pela marca `v1` em `[[migrations]]` do `wrangler.toml`. O `wrangler rollback` não volta para uma versão
+anterior a uma marca dessas: se a conferência do site falhar justo na primeira publicação com a sala, a correção é
+publicar de novo, e não desfazer.
+
 ## Contas de teste no staging
 
 Para testar a promoção e o vencimento do teste sem passar pelo login, `scripts/conta-teste-staging.mjs` cria e remove

@@ -1,0 +1,90 @@
+/**
+ * "Acesso pela web", a parte pura do app: o que o celular pode pedir (lista fechada), os navegadores aprovados e os
+ * sinais ao vivo que saem. Não passa pelo controle externo (MCP) de propósito: ele alcança terminal, tela e arquivos.
+ */
+import { publicaValida } from "../../shared/acesso-web-cripto";
+
+export const TEXTO_MAX = 100_000;
+export const NAVEGADORES_GUARDADOS_MAX = 20;
+/** Quanto a pessoa tem para aprovar um navegador novo no computador. */
+export const APROVAR_MS = 5 * 60_000;
+
+export type Pedido =
+  | { id: number; c: "listar" }
+  | { id: number; c: "ler"; conversa: string; ultimas: number }
+  | { id: number; c: "enviar"; conversa: string; texto: string }
+  | { id: number; c: "criar"; maquina: string }
+  | { id: number; c: "parar"; conversa: string };
+
+const objeto = (texto: string): Record<string, unknown> | null => {
+  try { const j: unknown = JSON.parse(texto); return j !== null && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, unknown>) : null; } catch { return null; }
+};
+const curto = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
+
+/** Um pedido do celular; null = fora da lista ou do formato (e nada roda). */
+export function lerPedido(texto: string): Pedido | null {
+  const j = objeto(texto);
+  if (j === null) return null;
+  const id = j["id"];
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 0) return null;
+  switch (j["c"]) {
+    case "listar": return { id, c: "listar" };
+    case "ler": {
+      if (!curto(j["conversa"])) return null;
+      const n = j["ultimas"];
+      return { id, c: "ler", conversa: j["conversa"], ultimas: typeof n === "number" && Number.isInteger(n) && n > 0 ? Math.min(n, 100) : 20 };
+    }
+    case "enviar": {
+      const t = typeof j["texto"] === "string" ? j["texto"].trim() : "";
+      return curto(j["conversa"]) && t !== "" && t.length <= TEXTO_MAX ? { id, c: "enviar", conversa: j["conversa"], texto: t } : null;
+    }
+    case "criar": return curto(j["maquina"]) ? { id, c: "criar", maquina: j["maquina"] } : null;
+    case "parar": return curto(j["conversa"]) ? { id, c: "parar", conversa: j["conversa"] } : null;
+    default: return null;
+  }
+}
+
+/** O nome que o navegador diz ter ("Safari no iPhone"): vem de fora, vira texto curto de uma linha. */
+export function nomeDoNavegador(texto: string): string | null {
+  const j = objeto(texto);
+  if (j === null || j["c"] !== "ola" || typeof j["nome"] !== "string") return null;
+  return j["nome"].replace(/[^\p{L}\p{N} ._()-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "Navegador";
+}
+
+export interface NavegadorAprovado { chave: string; nome: string; aprovadoEm: string; vistoEm: string }
+/** A lista gravada; entrada fora do formato some, nunca vira acesso. */
+export function lerNavegadores(raw: unknown): NavegadorAprovado[] {
+  if (!Array.isArray(raw)) return [];
+  const data = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
+  const ok = (v: unknown): v is NavegadorAprovado => {
+    const n = v as Partial<NavegadorAprovado> | null;
+    return n !== null && typeof n === "object" && publicaValida(n.chave) && typeof n.nome === "string" && n.nome.length <= 40 && data(n.aprovadoEm) && data(n.vistoEm);
+  };
+  return raw.filter(ok).slice(0, NAVEGADORES_GUARDADOS_MAX).map((n) => ({ chave: n.chave, nome: n.nome, aprovadoEm: n.aprovadoEm, vistoEm: n.vistoEm }));
+}
+/** Guarda (ou atualiza) um aprovado; cheia a lista, sai o que ninguém usa há mais tempo. */
+export function comNavegador(lista: readonly NavegadorAprovado[], n: NavegadorAprovado): NavegadorAprovado[] {
+  return [n, ...lista.filter((x) => x.chave !== n.chave)].sort((a, b) => Date.parse(b.vistoEm) - Date.parse(a.vistoEm)).slice(0, NAVEGADORES_GUARDADOS_MAX);
+}
+
+/** Um sinal da conversa, como o celular recebe. */
+export type AoVivo = { conversa: string } & ({ s: "inicio" } | { s: "texto"; texto: string } | { s: "aviso"; texto: string } | { s: "erro"; texto: string } | { s: "fim"; motivo: string | null });
+/** Dos sinais que as janelas recebem, só os da resposta saem; estado da máquina, conta e arquivos ficam. */
+export function sinalAoVivo(canal: string, dados: unknown): AoVivo | null {
+  const d = dados as Record<string, unknown> | null, conversa = d?.["conversationId"];
+  if (d === null || typeof conversa !== "string") return null;
+  const t = (v: unknown): string => (typeof v === "string" ? v : "");
+  switch (canal) {
+    case "chat:assistant-start": return { conversa, s: "inicio" };
+    case "chat:delta": return { conversa, s: "texto", texto: t(d["text"]) };
+    case "chat:notice": return { conversa, s: "aviso", texto: t(d["text"]) };
+    case "chat:error": return { conversa, s: "erro", texto: t(d["message"]) };
+    case "chat:done": return { conversa, s: "fim", motivo: typeof d["stopReason"] === "string" ? d["stopReason"] : null };
+    default: return null;
+  }
+}
+
+/** Quanto esperar para ligar de novo: dobra até 1 min, com um pouco de sorte para nem todos voltarem juntos. */
+export const esperaMs = (tentativa: number, sorte: number): number => Math.round(Math.min(60_000, 2000 * 2 ** Math.min(tentativa, 5)) * (0.75 + sorte / 2));
+/** Sem direito (assinatura, computador removido): tenta de novo só de vez em quando, para voltar sozinho se renovar. */
+export const ESPERA_SEM_ACESSO_MS = 10 * 60_000;
