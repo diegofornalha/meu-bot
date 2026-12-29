@@ -1328,11 +1328,15 @@ linha **Inspector** aparece em Páginas. Nasce desligado.
   (a interface sobe pelo npx deste computador, e isso só foi provado no macOS). App de uma página só não mostra o
   cartão. A ficha de um derivado com `"inspector": true` tem a página sempre presente, sem cartão, como era no app antigo.
 - **Vem com o adicional Controle externo (MCP)** (ou o Pro; o super admin tem): sem ele o cartão explica e não tem
-  Ligar. O motivo é a chave interna, abaixo: ela fica num arquivo da pasta de dados enquanto a interface está de pé, e
-  liberada a quem não tem o adicional seria um jeito de usar o controle externo sem ele.
-- **A escolha** é do app (`settings.inspector`), não da máquina. Desligar fecha a aba, esconde a linha e encerra o
-  processo da interface; o main recusa `inspector:abrir` e o `<webview>` com o módulo desligado (`inspector/ligado.ts`),
-  e o `pagina_abrir` do controle externo deixa de listar a página.
+  Ligar. O motivo é a chave da interface, abaixo: ela fica num arquivo da pasta de dados enquanto a interface está de
+  pé, e liberada a quem não tem o adicional seria um jeito de usar o controle externo sem ele.
+- **A escolha** é do app (`settings.inspector`), não da máquina. Desligar fecha a aba, esconde a linha e encerra a
+  interface (o processo, o arquivo de sessão e a chave dela); o main recusa `inspector:abrir` e o `<webview>` com o
+  módulo desligado (`inspector/ligado.ts`), e o `pagina_abrir` do controle externo deixa de listar a página.
+- **Quando o módulo deixa de valer com a interface de pé** (a conta saiu, ou perdeu o adicional: a licença também
+  vence pelo relógio, sem evento nenhum), a interface é encerrada do mesmo jeito: na mudança da conta
+  (`conta.ts › aoMudarConta`) e, de todo modo, no primeiro pedido que bate no controle externo, que lê o módulo a cada
+  pedido e recusa a chave da interface com 403 (`controle-remoto-core.ts › ERRO_INSPECTOR_DESLIGADO`).
 
 - **O que a página mostra:** a interface oficial do `@modelcontextprotocol/inspector` (linha v2), num `<webview>`,
   já conectada ao controle externo (MCP) do próprio app: lista e chama `app`, `nav_*`, `terminal_*`… O app aparece
@@ -1347,12 +1351,19 @@ linha **Inspector** aparece em Páginas. Nasce desligado.
 - **Transporte e autenticação:** na v2 quem fala com o servidor MCP é o backend Node do Inspector (não há mais o proxy
   da v1), por streamable-http. O pedido chega ao app sem `Origin` e com `Host` de loopback: o `pedidoOk` não mudou. O
   `GET /mcp` (SSE) que o transporte tenta depois do `initialize` leva o 405 de sempre e a conexão segue só com `POST`.
+  Vale também no app em que a pessoa nunca ligou o controle externo dela: quem traz a chave da interface recebe a
+  recusa do próprio pedido (`controle-remoto-core.ts › entradaInterna`), e não o 401 de "desligado", que o Inspector
+  lê como falta de autenticação ("Re-authentication required").
   O `Authorization: Bearer` do app vai no campo `headers` do arquivo de sessão (0600), nunca na linha de comando. A
   interface conecta sozinha pelo deep link dela (`?serverUrl=…&transport=http&autoConnect=<token da API>`), que usa a
   linha `deep-link` do arquivo, cabeçalhos inclusive.
-- **Controle externo:** abrir a página sobe o servidor do controle externo se ele não estava de pé, com uma chave
-  interna só desta sessão: não grava "ligado" (quem tem o adicional é conferido antes, na hora de ligar o módulo). Trocar a porta ou a
-  chave em Configurações faz a próxima abertura da página subir o Inspector de novo.
+- **Controle externo:** abrir a página sobe o servidor do controle externo se ele não estava de pé, com uma chave só
+  do Inspector e só desta sessão (`controle-remoto.ts › abrirParaOInspector`): não grava "ligado" nem entrega a chave
+  da pessoa. Ela é a única chave que vai para o disco (o arquivo de sessão), e por isso tem vida curta: nasce quando a
+  interface sobe, só entra com o módulo valendo (ligado e com o adicional, lido a cada pedido) e deixa de existir
+  quando a interface para; o servidor desce junto se só ela o segurava. A página própria de um derivado usa outra
+  chave, que nunca sai da memória. Trocar a porta em Configurações faz a próxima abertura da página subir o Inspector
+  de novo.
 - **Quando não sobe:** a página mostra o que falta, em pt-BR, e "Tentar de novo": sem Node/npx neste Mac, Node mais
   antigo que o 22.19, sem internet na primeira vez (o npx baixa o pacote), porta do controle externo ocupada.
   `MEU_BOT_INSPECTOR_NPX=<caminho>` aponta outro npx.

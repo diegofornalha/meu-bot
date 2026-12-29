@@ -7,7 +7,9 @@
  * · `--web` sobe um servidor Node em 127.0.0.1:<CLIENT_PORT> que serve a interface e é ELE quem fala com o servidor
  *   MCP (não há mais o proxy separado da v1). O pedido ao app sai do Node, sem `Origin`, com `Host` de loopback: passa
  *   no `pedidoOk` sem mexer em nada. Depois do `initialize` o cliente tenta um `GET /mcp` (SSE); o 405 do app é
- *   aceito pelo transporte streamable-http e a conexão segue só com POST.
+ *   aceito pelo transporte streamable-http e a conexão segue só com POST. Um 401 ali ele lê como falta de
+ *   autenticação e para em "Re-authentication required": por isso quem traz a chave da interface recebe a recusa do
+ *   próprio pedido mesmo com o controle externo da pessoa desligado (controle-remoto-core.ts › entradaInterna).
  * · Cabeçalhos: a interface não recebe cabeçalho pela URL. Eles vêm do arquivo de sessão (`--config`, só leitura: o
  *   Inspector não escreve nele), no campo `headers` do servidor. Por isso o `Authorization: Bearer` do app vai num
  *   arquivo 0600 na pasta de dados, nunca na linha de comando (que qualquer conta deste Mac lê com `ps`).
@@ -119,6 +121,11 @@ export function acharNpx(node: string | null, existe: (caminho: string) => boole
   const npx = `${barra(node)}/npx`;
   return existe(npx) ? { npx, pasta: barra(node) } : { erro: ERRO_SEM_NPX };
 }
+
+/** Pediram a interface com o módulo sem valer: desligado no app, ou a conta sem o adicional Controle externo (shared/inspector-modulo.ts). */
+export const ERRO_MODULO_DESLIGADO = "o Inspector está desligado neste app: ligue o módulo Inspector na página Módulos (ele vem com o adicional Controle externo)";
+/** A subida foi interrompida: o módulo foi desligado, ou a conta deixou de ter o adicional, antes de a interface ficar no ar. */
+export const ERRO_PAROU_SUBINDO = "O Inspector foi desligado enquanto subia. Ligue o módulo Inspector na página Módulos e abra a página de novo.";
 
 /** Última linha com texto da saída (o motivo cru, para ir junto da frase em pt-BR). */
 const ultimaLinha = (saida: string): string => saida.split("\n").map((l) => l.trim()).filter((l) => l !== "").at(-1)?.slice(0, 300) ?? "";

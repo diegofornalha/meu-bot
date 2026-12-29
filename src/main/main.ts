@@ -35,7 +35,7 @@ import { checkNow as checkNetNow, disposeNet, initNet, onBackOnline } from "./ap
 import { installBrowserHooks } from "./navegador/browser";
 import { startTermApi } from "./terminal/term-api";
 import { startControleRemoto, stopControleRemoto } from "./controle-remoto/controle-remoto";
-import { limparSessaoAntiga, pararInspector } from "./inspector/inspector";
+import { limparSessaoAntiga, pararInspector, pararInspectorSemAcesso } from "./inspector/inspector";
 import { ativarExtensao, encerrarExtensao } from "./extensao/extensao";
 import { encerrarRecursos, iniciarRecursos } from "./recursos/recursos";
 import { getBackendPort, getControleRemoto, guardarAntesDeVoltar } from "./app/settings";
@@ -56,7 +56,7 @@ import { acordarAcessoWeb, encerrarAcessoWeb, iniciarAcessoWeb } from "./acesso-
 import { iniciarSegundoPlano, voltarDoFundo } from "./acesso-web/segundo-plano";
 import { iniciarDiagnostico } from "./conta/diagnostico";
 import { iniciarRecados } from "./conta/recados";
-import { aoEntrar, aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirmado } from "./conta/conta";
+import { aoEntrar, aoMudarConta, aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirmado } from "./conta/conta";
 
 // Modo de fumaça (MEU_BOT_FUMACA=<arquivo>, a prova automática do app empacotado): sem a variável não faz nada. Antes
 // de tudo, para um erro do arranque já entrar no relatório.
@@ -216,7 +216,10 @@ app.whenReady().then(() => {
   // O socket do controle local é Unix: no Windows não existe, e o controle externo atende no próprio processo.
   if (controle && process.platform !== "win32") void startTermApi().catch((e: unknown) => { log(`[terminal] controle local não subiu: ${e instanceof Error ? e.message : String(e)}`); });
   // Controle remoto (MCP): só se a pessoa ligou em Configurações; porta ocupada fica como erro no estado, não derruba nada.
-  if (caps().inspector) limparSessaoAntiga(); // execução anterior que caiu: a chave do MCP não fica no disco
+  // Inspector (módulo): o arquivo de sessão de uma execução anterior que caiu não fica no disco, e a conta que perde o
+  // adicional Controle externo com a interface de pé a encerra (a chave dela também cai no portão do controle externo).
+  limparSessaoAntiga();
+  aoMudarConta(pararInspectorSemAcesso);
   // Página própria de um app derivado: ativa antes de qualquer janela abrir (só quando a ficha tem `extensao`; não lança).
   ativarExtensao();
   // Recursos do app (docs/guia/recursos.md): os que o pacote leva e a pessoa ligou; como a extensão, não lançam.

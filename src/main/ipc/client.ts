@@ -27,7 +27,8 @@ import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisCont
 import { assinarEsforco, conferirEsforco, estadoDoEsforco } from "../conversa/esforco-adicional";
 import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
-import { abrirInspector } from "../inspector/inspector";
+import { abrirInspector, pararInspector } from "../inspector/inspector";
+import { ERRO_MODULO_DESLIGADO } from "../inspector/inspector-core";
 import { inspectorLigadoAgora } from "../inspector/ligado";
 import { despacharExtInvoke } from "../extensao/extensao-core";
 import { estadoDaExtensao } from "../extensao/registro";
@@ -368,7 +369,7 @@ export function registerClientIpc(): void {
   handleClient("computador:instalar", async (event) => { const host = await comp(event); const r = await installTela(host); void registrar(host, "computador.instalar", "", r.ok ? "ok" : `código ${r.codigo ?? "timeout"}`); return r; });
   handleClient("computador:url", async (event) => telaUrl(await comp(event)));
   // Inspector: só com o módulo ligado (página Módulos) ou na ficha que o põe na frente; senão o canal recusa.
-  handleClient("inspector:abrir", exigeCap("controleRemoto", async () => { if (!inspectorLigadoAgora()) throw new Error("o Inspector está desligado neste app: ligue o módulo Inspector na página Módulos (ele vem com o adicional Controle externo)"); return abrirInspector(); }));
+  handleClient("inspector:abrir", exigeCap("controleRemoto", async () => { if (!inspectorLigadoAgora()) { pararInspector(); throw new Error(ERRO_MODULO_DESLIGADO); } return abrirInspector(); }));
   // Página própria de um app derivado: o canal único por onde ela fala com o código do derivado no main. Só exige que
   // haja extensão (sem ela, ou com nome que ela não registrou, recusa); cada handler valida o que recebe.
   handleClient("ext:invoke", (_event, payload) => despacharExtInvoke(estadoDaExtensao(), payload));

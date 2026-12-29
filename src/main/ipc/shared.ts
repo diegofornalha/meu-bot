@@ -631,7 +631,7 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
   const mcpAvisar = (): ControleRemotoView => { const v = estadoControleRemoto(); broadcast("controle-remoto:changed", v); return v; };
   handleShared("controle-remoto:status", exigeCap("controleRemoto", () => estadoControleRemoto()));
   // Ligar é do adicional Controle externo (MCP): Pro, o adicional ou super admin (a seção já mostra a oferta; aqui é a
-  // defesa). Desligar vale sempre. O Inspector e os derivados não passam por aqui (chave interna).
+  // defesa). Desligar vale sempre. O Inspector e os derivados não passam por aqui (cada um tem a sua chave interna).
   handleShared("controle-remoto:ligar", exigeCap("controleRemoto", async (_event, payload: unknown) => {
     const ligado = (payload as { ligado?: unknown } | null)?.ligado === true;
     if (ligado) {
