@@ -75,7 +75,10 @@ app. O checklist muda nisto:
 - **Pré-requisitos:** o nome entra em `ADDONS` (`backend-colima/licenca.js` e `src/main/app/variant-core.ts`) e em
   `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`). Sem página de download.
 - **Não existe "Liberar na máquina":** a primeira cobrança não abre o pedido para o suporte (`semLiberarNaMaquina`).
-  O app relê a conta e libera o recurso (licença da conta, `licencaDaConta`).
+  O app relê a conta e libera o recurso (licença da conta, `licencaDaConta`). O console diz o mesmo: o item leva
+  `semLiberar` em `addons` do `config.js`, e com ele o painel "Contratar" e a mensagem da volta do pagamento mandam
+  olhar a página Módulos do app ("Já assinei: conferir"), sem falar em suporte (`situacaoDoApp` e `avisoAddonPago`,
+  `conta-api/public/console/plano-core.js`).
 - **Cortesia antes da venda:** está em `ADDONS_SO_CORTESIA`, então o dono pode liberá-lo por cortesia (e o super admin
   já o tem) antes de o produto existir na AbacatePay.
 - **A compra de teste** troca o passo 4 da lista abaixo por: o cartão "Anexos na conversa" da página Módulos passa de

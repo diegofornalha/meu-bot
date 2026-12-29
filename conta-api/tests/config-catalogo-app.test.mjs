@@ -40,6 +40,13 @@ test("config.js do console: pagamentos, add-ons (nome, rótulo, centavos) e o sl
     const slugs = Object.fromEntries(JSON.parse(cfg.marketplace).map((i) => [i.id, i.slug]));
     assert.equal(slugs["meu-bot-finance"], "financas");
     assert.match(slugs["meu-bot-video"], /^[a-z0-9-]{1,60}$/, "todo add-on à venda tem a página dele no Marketplace");
+    // O que vale pela conta, ou é adicional de outro app, leva `semLiberar` (a compra não abre pedido de liberação na
+    // máquina: semLiberarNaMaquina): o console troca o texto do "Contratar" e o da volta do pagamento. O app comum não
+    // leva a chave, e o app, que só lê nome, rótulo e centavos, ignora a chave a mais.
+    const daConta = JSON.parse((await ler({ ...env, ABACATEPAY_ADDONS: ADDONS.replace(/}$/, ',"meu-bot-fila":{"produto":"prod_filamsg1","centavos":9700,"rotulo":"Fila de mensagens"},"meu-bot-modelo-avancado":{"produto":"prod_modelo1","centavos":9700,"rotulo":"Modelo mais avançado"}}') })).addons);
+    assert.deepEqual(daConta.find((x) => x.nome === "meu-bot-fila"), { nome: "meu-bot-fila", rotulo: "Fila de mensagens", centavos: 9700, semLiberar: true });
+    assert.equal(daConta.find((x) => x.nome === "meu-bot-modelo-avancado").semLiberar, true);
+    assert.deepEqual(daConta.find((x) => x.nome === "meu-bot-finance"), { nome: "meu-bot-finance", rotulo: "Finanças", centavos: 99700 });
     // Pagamentos desligados: nada à venda (o app cai no aviso sem preço).
     const desligado = await ler({ ...env, ABACATEPAY_KEY: "" });
     assert.equal(desligado.pagamentos, "");
