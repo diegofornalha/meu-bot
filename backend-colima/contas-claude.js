@@ -371,7 +371,7 @@ function abrir(opts = {}) {
     const numero = num(c.numero);
     const dono = typeof c.dono === 'string' && DONO_RE.test(c.dono) ? c.dono : null;
     const contaUuid = typeof c.contaUuid === 'string' && UUID_RE.test(c.contaUuid) ? c.contaUuid : null;
-    return { id: c.id, rotulo: String(c.rotulo || c.id).slice(0, 60), home, ordem: num(c.ordem) ?? 100, ativa: c.ativa !== false, criadaEm: num(c.criadaEm) ?? agora(), email: typeof c.email === 'string' && c.email !== '' ? c.email : null, ...(numero !== null && Number.isInteger(numero) && numero >= 1 && numero <= MAX_NUMERO ? { numero } : {}), ...(dono !== null ? { dono } : {}), ...(contaUuid !== null ? { contaUuid } : {}) };
+    return { id: c.id, rotulo: String(c.rotulo || c.id).slice(0, 60), home, ordem: num(c.ordem) ?? 100, ativa: c.ativa !== false, criadaEm: num(c.criadaEm) ?? agora(), email: typeof c.email === 'string' && c.email !== '' ? c.email : null, ...(numero !== null && Number.isInteger(numero) && numero >= 1 && numero <= MAX_NUMERO ? { numero } : {}), ...(dono !== null ? { dono } : {}), ...(contaUuid !== null ? { contaUuid } : {}), ...(c.doPlano === true && c.id !== 'padrao' ? { doPlano: true, ...(c.pausada === true ? { pausada: true } : {}) } : {}) };
   }
   function sanearLimiares(l) {
     const t = l && typeof l === 'object' ? l : {};
@@ -534,11 +534,13 @@ function abrir(opts = {}) {
     });
   }
 
-  /** A melhor conta disponível: ativa, logada, fora de `excluir`, `ok|desconhecida` primeiro; `aviso` só com permitirAviso. Nunca esgotada/bloqueada. */
+  /** No rodízio: ligada pela pessoa e não pausada pelo fim do plano (`pausar`). */
+  const responde = (c) => c.ativa && c.pausada !== true;
+  /** A melhor conta disponível: ativa, sem pausa, logada, fora de `excluir`, `ok|desconhecida` primeiro; `aviso` só com permitirAviso. Nunca esgotada/bloqueada. */
   function escolher({ excluir = [], permitirAviso = false, preferir = null } = {}) {
     carregar();
     if (porChave()) return excluir.includes('padrao') ? null : conta('padrao');
-    const candidatas = ordenar(reg.contas.filter((c) => c.ativa && !excluir.includes(c.id) && logada(c)));
+    const candidatas = ordenar(reg.contas.filter((c) => responde(c) && !excluir.includes(c.id) && logada(c)));
     const est = (c) => usoEfetivo(c.id).estado;
     const boas = candidatas.filter((c) => est(c) === 'ok' || est(c) === 'desconhecida');
     if (boas.length === 0) return (permitirAviso ? candidatas.find((c) => est(c) === 'aviso') : undefined) || null;
@@ -552,7 +554,7 @@ function abrir(opts = {}) {
   function proximaDisponivelEm() {
     carregar();
     if (porChave()) return null;
-    const ts = reg.contas.filter((c) => c.ativa && logada(c)).map((c) => usoEfetivo(c.id)).filter((u) => u.estado === 'esgotada' && typeof u.ate === 'number').map((u) => u.ate);
+    const ts = reg.contas.filter((c) => responde(c) && logada(c)).map((c) => usoEfetivo(c.id)).filter((u) => u.estado === 'esgotada' && typeof u.ate === 'number').map((u) => u.ate);
     return ts.length ? Math.min(...ts) : null;
   }
 
@@ -579,7 +581,7 @@ function abrir(opts = {}) {
     try { writeJson(destino, mesclado); } catch (_) { try { writeJson(destino, { hasCompletedOnboarding: true }); } catch (_2) { /* sem .claude.json: o CLI cria */ } }
   }
 
-  /** `extra`: no registro do root, de quem é a conta que um usuário entregou ao rodízio (`dono`) e qual conta do Claude é (`contaUuid`). */
+  /** `extra`: no registro do root, de quem é a conta que um usuário entregou ao rodízio (`dono`) e qual conta do Claude é (`contaUuid`). `doPlano`: conta a mais, que só vale enquanto a pessoa tiver o plano (`pausar`). */
   function criar(rotulo, extra = {}) {
     carregar();
     if (reg.contas.length >= maxContas) throw new Error(`no máximo ${maxContas} contas por máquina`);
@@ -588,7 +590,7 @@ function abrir(opts = {}) {
     provisionar(home);
     const ordem = reg.contas.filter((c) => c.id !== 'padrao').reduce((m, c) => Math.max(m, c.ordem), 0) + 1;
     const nome = String(rotulo || '').trim().slice(0, 60) || `Claude · conta ${ordem}`;
-    const c = { id, rotulo: nome, home, ordem, ativa: true, criadaEm: agora(), email: null, numero: proximoNumero(new Set(reg.contas.map((o) => o.numero)), reg.ultimoNumero), ...(typeof extra.dono === 'string' && DONO_RE.test(extra.dono) ? { dono: extra.dono } : {}), ...(typeof extra.contaUuid === 'string' && UUID_RE.test(extra.contaUuid) ? { contaUuid: extra.contaUuid } : {}) };
+    const c = { id, rotulo: nome, home, ordem, ativa: true, criadaEm: agora(), email: null, numero: proximoNumero(new Set(reg.contas.map((o) => o.numero)), reg.ultimoNumero), ...(typeof extra.dono === 'string' && DONO_RE.test(extra.dono) ? { dono: extra.dono } : {}), ...(typeof extra.contaUuid === 'string' && UUID_RE.test(extra.contaUuid) ? { contaUuid: extra.contaUuid } : {}), ...(extra.doPlano === true ? { doPlano: true } : {}) };
     reg.ultimoNumero = Math.max(reg.ultimoNumero, c.numero);
     reg.contas.push(c); salvarReg();
     log(`conta ${id} criada (${nome}) em ${home}`);
@@ -610,6 +612,23 @@ function abrir(opts = {}) {
     if (num(p.ordem) !== null && id !== 'padrao') c.ordem = Math.max(1, Math.round(num(p.ordem)));
     salvarReg();
     return c;
+  }
+
+  /**
+   * As contas pausadas pelo fim do plano passam a ser as de `ids`; as outras voltam ao rodízio. Só mexe nas que entraram
+   * pelo plano (`doPlano`), e não toca no login nem no ligar e desligar da pessoa. Quem decide quais é o app.
+   */
+  function pausar(ids) {
+    carregar();
+    const quais = new Set(Array.isArray(ids) ? ids : []);
+    let mudou = 0;
+    for (const c of reg.contas) {
+      if (c.doPlano !== true || (c.pausada === true) === quais.has(c.id)) continue;
+      if (quais.has(c.id)) c.pausada = true; else delete c.pausada;
+      mudou++;
+    }
+    if (mudou > 0) salvarReg();
+    return mudou;
   }
 
   /** Remove a conta e a pasta dela. Desfaz os symlinks antes do rm: o histórico real (em ~/.claude) nunca é apagado. */
@@ -651,7 +670,7 @@ function abrir(opts = {}) {
   function vista(c) {
     const u = usoEfetivo(c.id);
     // O e-mail vem do login de verdade (o registro só guarda o visto na criação; a padrão nem isso): a tela mostra quem está logado.
-    return { id: c.id, rotulo: c.rotulo, email: c.global ? null : emailDe(c) || c.email, ...(c.global ? { rodizio, regras: { ...regras } } : {}), ...(c.dono ? { dono: c.dono } : {}), ...(c.contaUuid ? { contaUuid: c.contaUuid } : {}), padrao: c.id === 'padrao', global: !!c.global, ...(c.numero !== undefined ? { numero: c.numero } : {}), home: c.home, ordem: c.ordem, ativa: c.ativa, logada: logada(c), uso: { sessao: u.sessao || null, semanal: u.semanal || null, estado: u.estado, motivo: u.motivo || null, ate: u.ate || null, vistoEm: u.vistoEm || null } };
+    return { id: c.id, rotulo: c.rotulo, email: c.global ? null : emailDe(c) || c.email, ...(c.global ? { rodizio, regras: { ...regras } } : {}), ...(c.dono ? { dono: c.dono } : {}), ...(c.contaUuid ? { contaUuid: c.contaUuid } : {}), padrao: c.id === 'padrao', global: !!c.global, ...(c.numero !== undefined ? { numero: c.numero } : {}), home: c.home, ordem: c.ordem, ativa: c.ativa, ...(c.doPlano ? { doPlano: true } : {}), ...(c.pausada ? { pausada: true } : {}), logada: logada(c), uso: { sessao: u.sessao || null, semanal: u.semanal || null, estado: u.estado, motivo: u.motivo || null, ate: u.ate || null, vistoEm: u.vistoEm || null } };
   }
   function listar() {
     carregar();
@@ -662,7 +681,7 @@ function abrir(opts = {}) {
   function resumo(idAtual) {
     carregar();
     const c = conta(idAtual) || escolher({ permitirAviso: true });
-    const esgotadas = reg.contas.filter((o) => o.ativa && ['esgotada', 'bloqueada'].includes(usoEfetivo(o.id).estado)).length;
+    const esgotadas = reg.contas.filter((o) => responde(o) && ['esgotada', 'bloqueada'].includes(usoEfetivo(o.id).estado)).length;
     return { atual: c ? c.id : null, rotulo: c ? c.rotulo : null, total: reg.contas.length, esgotadas, proximaEm: c ? null : proximaDisponivelEm() };
   }
 
@@ -682,7 +701,7 @@ function abrir(opts = {}) {
     } catch (_) { return []; }
   }
 
-  return { conta, configDir, porChave, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, conferirRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
+  return { conta, configDir, porChave, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, conferirRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, pausar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
 }
 
 /**
