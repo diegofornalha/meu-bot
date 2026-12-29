@@ -373,6 +373,9 @@ export function receberDoSuporte(host: string, m: { id: string; conv: string; te
   return { conv, mensagem, jaTinha: false };
 }
 
+/** As máquinas que têm conversa neste app. */
+export const maquinasComConversa = (): string[] => [...new Set([...conversations.values()].map((c) => c.host))];
+
 /** Conversas de uma máquina, em ordem de aba e criação. */
 export function listConversationsForHost(host: string): StoredConversation[] {
   return [...conversations.values()].filter((c) => c.host === host)

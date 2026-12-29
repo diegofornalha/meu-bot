@@ -3,6 +3,7 @@
  * `PATCH /conta` (o perfil editável do console e o toggle de dados de uso), `DELETE /conta` (apagar a própria conta)
  * e `POST /conta/senha` (e-mail do Firebase para criar ou redefinir a senha).
  */
+import { encerrarSalasDaConta } from "../remoto/acesso.js";
 import type { ContaLinha, Env } from "../tipos.js";
 import { apagarConta, auditar, contarLimite, gravarPerfilConta, montarContaApi, orgsDaConta, papelAdmin } from "../db.js";
 import { janelaMinuto, validaPatchPerfil } from "../sessao-core.js";
@@ -41,6 +42,7 @@ export async function deleteConta(auth: Autenticado, env: Env): Promise<Response
   const { admin, donaDe } = await impedimentosDeApagar(env, auth.conta);
   if (admin) return json({ erro: "um admin não apaga a própria conta; peça ao super admin para remover seu perfil de acesso antes" }, 403);
   if (donaDe.length > 0) return json({ erro: `você é dona de ${donaDe.join(", ")}: promova outra dona ou apague a organização antes` }, 403);
+  await encerrarSalasDaConta(env, auth.conta.id);
   await apagarConta(env.DB, auth.conta);
   await auditar(env.DB, auth.conta.email, "conta.apagada", auth.conta.id, null);
   return json({ ok: true });

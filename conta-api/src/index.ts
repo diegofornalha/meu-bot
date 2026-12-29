@@ -46,6 +46,7 @@ import { itemPorSlug, nomesDosApps, selosDePlano } from "./marketplace-core.js";
 import { ADDONS_SO_CORTESIA } from "./pagamento-core.js";
 import { getAdminFerramentas, postAdminFerramentasLote, putAdminFerramenta } from "./rotas/admin-ferramentas.js";
 import { REVISAO_MARKETPLACE, llmsDoMarketplace, paginaDoMarketplace } from "./marketplace-pagina.js";
+import { getRemotoWs, postPasse } from "./rotas/remoto.js";
 import { deleteMembro, deleteOrg, getOrg, getOrgPublico, getOrgs, patchAdminOrg, patchMembro, patchOrg, postMembro, postOrg } from "./rotas/orgs.js";
 
 const SEGURANCA: Record<string, string> = {
@@ -140,13 +141,15 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
   else if (rota === "POST /sessao/passkey") res = await postLoginPasskey(req, env);
   else if (/^GET \/orgs\/[a-z0-9-]{1,40}\/publico$/.test(rota)) res = await getOrgPublico(env, rota.split("/")[2]!);
   else if (rota === "POST /token") res = await postToken(req, env);
+  // Acesso pela web: o passe no subprotocolo é a prova. Sai direto, porque refazer a resposta perderia o WebSocket.
+  else if (rota === "GET /remoto/ws") return await getRemotoWs(req, env);
   // Leads do site: sem login de conta (prova quem chama pelo LEADS_TOKEN) e sem CORS.
   else if (rota.startsWith("GET /leads/") || rota.startsWith("POST /leads/")) return comCabecalhos((await rotaLeads(rota, req, env)) ?? json({ erro: "rota desconhecida" }, 404), {});
   // Provisionador da máquina compartilhada: sem login de conta (prova quem chama pelo PROVISIONADOR_TOKEN) e sem CORS.
   else if (rota.startsWith("GET /provisionador/") || rota.startsWith("POST /provisionador/")) return comCabecalhos((await rotaProvisionador(rota, req, env, url)) ?? json({ erro: "rota desconhecida" }, 404), {});
   // Webhook da AbacatePay: sem login (prova a origem pelo secret e o corpo pela assinatura) e sem CORS.
   else if (rota === "POST /pagamentos/abacatepay") return comCabecalhos(await postWebhookAbacate(req, env, url, espera), {});
-  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^(GET|POST) \/conta\/recados(\/|$)/.test(rota) || /^POST \/conta\/devices\//.test(rota) || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
+  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^(GET|POST) \/conta\/recados(\/|$)/.test(rota) || /^POST \/conta\/devices\//.test(rota) || rota === "POST /conta/remoto/passe" || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
     const auth = await autenticar(req, env);
     const atender = /^POST \/admin\/pedidos\/([A-Za-z0-9-]{1,40})\/atender$/.exec(rota);
     const licenca = /^PATCH \/admin\/contas\/([A-Za-z0-9-]{1,40})\/licenca$/.exec(rota);
@@ -212,6 +215,7 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     else if (suporteRemoto !== null) res = suporteRemoto[1] === "POST" ? await postSuporteRemoto(auth, env, suporteRemoto[2]!, req) : await deleteSuporteRemoto(auth, env, suporteRemoto[2]!, url);
     else if (suporteRemotoAdmin !== null) res = await getSuporteRemotoDoDevice(auth, env, suporteRemotoAdmin[1]!, suporteRemotoAdmin[2]!);
     else if (maquinaVista !== null) res = maquinaVista[1] === "POST" ? await postMaquinaVista(auth, env, maquinaVista[2]!, req) : await deleteMaquinaVista(auth, env, maquinaVista[2]!);
+    else if (rota === "POST /conta/remoto/passe") res = await postPasse(auth, env, req);
     else if (rota === "GET /conta/passkeys") res = await getPasskeys(auth, env);
     else if (rota === "POST /conta/passkeys/opcoes") res = await postPasskeyOpcoes(auth, env);
     else if (rota === "POST /conta/passkeys") res = await postPasskey(auth, env, req);
@@ -409,6 +413,9 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   const robos = env.CANAL === "staging" ? { "x-robots-tag": "noindex, nofollow" } : {};
   return comCabecalhos(res, { "content-security-policy": cspDoSite(env), "cache-control": "no-cache", ...robos });
 }
+
+/** A sala do "Acesso pela web": o Worker precisa exportar a classe do Durable Object (wrangler.toml). */
+export { SalaRemota } from "./remoto/sala.js";
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
