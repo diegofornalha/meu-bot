@@ -5,13 +5,15 @@
  */
 
 /** Perfis do Claude Code no backend: existem em toda máquina e não dependem do providers.json. */
-export const PERFIS_CLAUDE: readonly string[] = ["claudecode", "agente", "rene-dm", "rene"];
+export const PERFIS_CLAUDE: readonly string[] = ["claudecode", "agente", "planejar", "rene-dm", "rene"];
 export const MODELO_PADRAO = "agente";
+/** O agente que só estuda e propõe (backend 1.18.41). Usa a mesma sessão do agente, que executa o plano depois. */
+export const MODELO_PLANEJAR = "planejar";
 /**
- * Perfis do Claude que só o backend de algumas máquinas tem (os do René, hoje só na grokbot-1): o menu de modos só os
+ * Perfis do Claude que só o backend de algumas máquinas tem (Planejar, do 1.18.41 em diante; os do René, só na grokbot-1): o menu de modos só os
  * mostra na janela da máquina que os anuncia em GET /v1/models. Quem decide é o que a máquina responde, não o nome dela.
  */
-export const PERFIS_SO_DE_QUEM_ANUNCIA: readonly string[] = ["rene-dm", "rene"];
+export const PERFIS_SO_DE_QUEM_ANUNCIA: readonly string[] = ["planejar", "rene-dm", "rene"];
 /** A mesma regra de nome de provedor do backend (NAME_RE em backend-colima/providers.js). */
 const NOME_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 
@@ -121,7 +123,7 @@ export function perfilNoMenu(nome: string, anunciados: readonly string[], atual:
 export const serveDeReserva = (p: { reserva?: boolean }): boolean => p.reserva !== false;
 
 /** Cores (matiz HSL) dos modos que vêm com o app; os outros ganham a sua pela regra de `matizDoModelo`. */
-const MATIZ_DO_APP: Readonly<Record<string, number>> = { agente: 145, claudecode: 220, "rene-dm": 330, rene: 270, "ollama-local": 190 };
+const MATIZ_DO_APP: Readonly<Record<string, number>> = { agente: 145, planejar: 35, claudecode: 220, "rene-dm": 330, rene: 270, "ollama-local": 190 };
 /** Matiz do modo (anel do botão, mascote do aviso de troca): fixa para os modos do app, derivada do nome para o resto. */
 export function matizDoModelo(nome: string): number {
   const fixa = MATIZ_DO_APP[nome];
@@ -163,6 +165,8 @@ export interface ErroDoTurno {
 }
 /** O turno deve ser refeito noutro modelo? Só quando a máquina disse que não tem o da conversa, uma vez por turno. */
 export function recuoDoTurno(e: ErroDoTurno): string | null {
+  // Planejar nunca recua: o modo de baixo é o agente, que executaria o que a pessoa pediu só para planejar.
+  if (e.modelo === MODELO_PLANEJAR) return null;
   if (e.jaRecuou || e.cancelado || e.codigo !== "model_not_found" || e.parcial.trim() !== "") return null;
   return modeloDeRecuo(e.modelo, e.padraoDaMaquina);
 }
@@ -175,6 +179,9 @@ export interface TrocaDeModelo { from: string; to: string }
  */
 export function trocaPendente(atual: string, novo: string, pendente: TrocaDeModelo | undefined, temHistorico: boolean): TrocaDeModelo | undefined {
   if (!temHistorico) return pendente;
+  // Planejar e Agente são o mesmo agente, na mesma sessão: passar de um ao outro não troca quem responde.
+  const daCasa = (m: string): string => (m === MODELO_PLANEJAR ? MODELO_PADRAO : m);
   const from = pendente?.from ?? atual;
+  if (daCasa(from) === daCasa(novo)) return undefined;
   return from === novo ? undefined : { from, to: novo };
 }

@@ -1,3 +1,4 @@
+import { paintPlano } from "./planejar.js";
 import type { DoneEvent, ErrorEvent, BackendStatusEvent, SettingsView } from "../../shared/ipc";
 import { TUTORIAIS } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
@@ -216,6 +217,7 @@ export function ligarEnvio(): void {
       const cur = ctx.index.get(tab.id);
       const had = ctx.firstReplyOnHost();
       ctx.patchIndex(tab.id, { messages: [...(cur?.messages ?? []), { role: "assistant", content: tab.pendingText, ...(done.provider === undefined ? {} : { provider: done.provider }), ...(done.fallback === undefined ? {} : { fallback: done.fallback }) }] });
+      paintPlano(); // só agora a resposta está no índice: o fimDoTurno, acima, pintou sem ela
       // Tutorial 1: a primeira resposta aconteceu; lembrar na flag, senão apagar as conversas "desfaz" o passo.
       if (!had && ctx.windowHost !== "" && done.provider !== "ollama-local") { const t1 = TUTORIAIS.find((x) => x.id === "claude-login"); if (t1 !== undefined && !ctx.loadGuideFlags(t1).claudeReplied) ctx.saveGuideFlag(t1, "claudeReplied"); }
       if (tab.currentAssistant !== null) ctx.paintProviderLabel(tab.currentAssistant, tab.model, done.provider, done.fallback);
@@ -276,7 +278,7 @@ export function ligarEnvio(): void {
   });
   window.meuBot.on("settings:changed", (view: SettingsView) => {
     // Outra janela salvou: fonte/tema/notificações valem para todas; o modelo padrão e o modelo do Claude são os desta máquina.
-    ctx.applySettings({ ...view, backendModelForHost: ctx.settings?.backendModelForHost ?? view.backendModelForHost, claudeModelForHost: ctx.settings !== null ? ctx.settings.claudeModelForHost : view.claudeModelForHost });
+    ctx.applySettings({ ...view, backendModelForHost: ctx.settings?.backendModelForHost ?? view.backendModelForHost, claudeModelForHost: ctx.settings !== null ? ctx.settings.claudeModelForHost : view.claudeModelForHost, claudeEffortForHost: ctx.settings !== null ? ctx.settings.claudeEffortForHost : view.claudeEffortForHost });
   });
   // Controle externo (conversa_enviar com id): o processo principal dispara este evento na página e lê a resposta no
   // `detail` (src/main/terminal/ui-acoes-core.ts). A mensagem vai à conversa pedida sem trocar a que está na frente.

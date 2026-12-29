@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PERFIS_SO_DE_QUEM_ANUNCIA, ehPerfilClaude, lerProvedores, matizDoModelo, modeloDeRecuo, modelosDaMaquina, nomeDeModeloValido, perfilNoMenu, recuoDoTurno, rotuloDoModelo, serveDeReserva, tempoLimiteMs, trocaPendente } from "../../dist/shared/modelos.js";
 
-const CLAUDE = ["claudecode", "agente", "rene-dm", "rene"];
+const CLAUDE = ["claudecode", "agente", "planejar", "rene-dm", "rene"];
 const nomes = (l) => l.map((m) => m.nome);
 
 test("lista por máquina: os perfis do Claude e depois os provedores que o backend informa, com o rótulo deles", () => {
@@ -112,10 +112,10 @@ test("modos do René: só no menu da máquina que os anuncia; a fixa do comparti
   // máquinas (backend-colima, o da meu-box-compartilhado inclusive) não.
   const grokbot1 = ["claudecode", "rene", "rene-dm", "agente", "rene-buffer"];
   const compartilhado = ["claudecode", "agente", "whatsapp", "ollama-local"];
-  assert.deepEqual([...PERFIS_SO_DE_QUEM_ANUNCIA], ["rene-dm", "rene"]);
+  assert.deepEqual([...PERFIS_SO_DE_QUEM_ANUNCIA], ["planejar", "rene-dm", "rene"]);
   const SIM = { mostrar: true, disponivel: true };
   const NAO = { mostrar: false, disponivel: false };
-  for (const rene of PERFIS_SO_DE_QUEM_ANUNCIA) {
+  for (const rene of ["rene-dm", "rene"]) {
     assert.deepEqual(perfilNoMenu(rene, grokbot1), SIM, `${rene} na grokbot-1`);
     assert.deepEqual(perfilNoMenu(rene, compartilhado), NAO, `${rene} na meu-box-compartilhado`);
     assert.deepEqual(perfilNoMenu(rene, ["claudecode", "agente"]), NAO, `${rene} noutra máquina`);

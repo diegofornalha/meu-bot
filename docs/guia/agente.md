@@ -198,6 +198,21 @@
 - O que ficou no app é genérico: a lista de modelos vem da máquina (`src/shared/modelos.ts`) e o primário e a reserva
   saem da corrente que o backend informa (`lib/fallback.ts`), como descrito nas duas primeiras seções deste guia.
 
+## Esforço do Claude e modo Planejar (28 dez 2026, backend 1.18.41)
+
+- **Esforço.** As barrinhas ao lado do modelo (`src/renderer/conversa/esforco-claude.ts`, parte pura em
+  `src/shared/esforco-claude.ts`) gravam um nível por máquina (`claudeEffortByHost`), que vai no cabeçalho
+  `X-Meu-Bot-Claude-Effort` e vira `--effort`. "Padrão" não manda nada. O botão só existe quando o `/status` traz
+  `esforcos`, e isso pede Claude Code 2.1.111 ou mais novo (`cliTemEsforco`): uma CLI que não conhece a opção
+  recusaria o turno. Só vale nos turnos do app; WhatsApp e módulos seguem o padrão da conta.
+- **Planejar** é um perfil do backend (`planejar`), só com ferramentas de leitura e web (`SO_LEITURA`, em `--tools`
+  e `--allowedTools`), sem permissão total e sem MCP nenhum (`--strict-mcp-config`). **Não use
+  `--permission-mode plan`**: no `-p`, o Claude Code 2.1.358 ainda gravou arquivo pelo Bash nesse modo.
+- Ele divide a sessão com o `agente` (`sessao: 'agente'`): "Executar o plano" troca o modo da conversa e manda
+  "Pode executar o plano.", e o agente continua com o que foi estudado.
+- Máquina que não anuncia `planejar` em `/v1/models` não mostra o modo, e `recuoDoTurno` nunca o troca pelo agente:
+  um pedido de plano não pode virar execução.
+
 ## Modelo do Claude: a pessoa escolhe, e o limite desce a escada (17 dez 2026)
 
 - **Escolha.** O botão embaixo do balão do modo (`src/renderer/conversa/modelo-claude.ts`, parte pura em
