@@ -14,7 +14,7 @@ import { abrirMenu } from "../app/menu-aberto";
 import { pontoDoMenu } from "../app/menu-aberto-core";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ExportFormat, LimiaresClaude, ModulosLista, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
-import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, fetchAccountStatus, fetchAlertPrefs, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
+import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, fetchAccountStatus, fetchAlertPrefs, fetchContasClaude, fetchMcps, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
@@ -823,6 +823,12 @@ export function registerClientIpc(): void {
     const owned = ownedConversation(event, payload);
     if (owned === null) throw new Error("origem inválida");
     return { claude: owned.conv.claude ?? await rememberClaudeSession(owned.conv) };
+  });
+  // A lista dos MCPs (o clique no contador da linha de uso): os do agente desta conversa, perguntados agora à máquina dela.
+  handleClient("chat:mcps-agora", async (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload);
+    if (owned === null) throw new Error("origem inválida");
+    return fetchMcps(owned.conv.host, owned.conv.model);
   });
   handleClient("chat:cancel", (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);

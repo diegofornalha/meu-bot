@@ -232,6 +232,7 @@ const clientApi: MeuBotClientApi = {
   perguntasConferir: () => ipcRenderer.invoke("perguntas:conferir", {}),
   perguntasAssinar: () => ipcRenderer.invoke("perguntas:assinar", {}),
   perguntaResponder: (conversationId: string, id: string, respostas: readonly (string | string[])[] | null) => ipcRenderer.invoke("chat:pergunta-responder", { conversationId, id, respostas }),
+  mcpsAgora: (conversationId: string) => ipcRenderer.invoke("chat:mcps-agora", { conversationId }),
   perguntaPendente: (conversationId: string) => ipcRenderer.invoke("chat:pergunta-pendente", { conversationId }),
   cancel: (conversationId: string) => ipcRenderer.invoke("chat:cancel", { conversationId }),
   cancelarRetomada: (conversationId: string): Promise<void> => ipcRenderer.invoke("chat:retomada-cancelar", { conversationId }),
