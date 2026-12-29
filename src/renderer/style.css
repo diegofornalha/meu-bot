@@ -197,7 +197,10 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
 .cc-grade { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s-4); row-gap: 2px; font-size: var(--t-1); }
 .cc-rotulo { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; color: var(--muted); white-space: nowrap; }
 .cc-rotulo svg { flex: none; }
-.cc-valor { line-height: 24px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-valor { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-1); min-width: 0; line-height: 24px; }
+.cc-valor-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-info { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--muted); cursor: pointer; }
+.cc-info:hover, .cc-info:focus-visible { background: var(--control-hover); color: var(--fg); outline: none; }
 .cc-rodape {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
   margin: 0 calc(-1 * var(--s-4)) calc(-1 * var(--s-4)); padding: var(--s-2) var(--s-4) var(--s-3); border-top: 1px solid var(--line);
@@ -217,6 +220,7 @@ body.duo-fechado .cc-menu { width: var(--h-3); height: var(--h-3); }
 body.duo-fechado .cc-grade { font-size: var(--t-2); }
 body.duo-fechado .cc-rotulo { min-height: 32px; }
 body.duo-fechado .cc-valor { line-height: 32px; }
+body.duo-fechado .cc-info { width: var(--h-1); height: var(--h-1); }
 @keyframes cc-sobe { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { body.duo-fechado .cartao-conversa { animation: none; } }
 

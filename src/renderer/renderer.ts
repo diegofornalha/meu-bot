@@ -434,7 +434,7 @@ let usuariosAdmin: { open: () => void } | null = null;
 let appVersion = "";
 /** Build deste app (`WindowInfo.build`): o cache só devolve o que este mesmo build gravou. */
 let appBuild = "";
-let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, ponteLocalPedida: false, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false, botoesNaBarra: false };
+let caps: Capabilities = { variant: "client", produto: "meu-bot", canal: "estavel", nome: "meu-bot", titulo: "meu-bot", chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false, navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null, addon: null, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, ponteLocalPedida: false, custoNaConversa: false, addons: [], hostLocal: true, terminalLocal: true, atalhosMesa: true, agenteNavegador: true, controleRemoto: true, telaComputador: true, semaforoNaBarra: true, teclaCmd: true, hostWsl: false, botoesNaBarra: false };
 /** Portão do add-on (licenca/portao-addon.ts): ligado quando as capacidades chegam; null até lá. */
 let portaoAddon: PortaoDoAddon | null = null;
 /** A releitura da licença da janela, com tudo o que repinta junto (definida no arranque, onde as páginas são montadas). */
@@ -1095,7 +1095,7 @@ function abrirCartao(tab: Tab): void {
   const vista = (): StoredConversationView => index.get(tab.id) ?? { id: tab.id, model: tab.model, host: tab.host, messages: [], createdAt: "", updatedAt: "", order: 0, archived: false, openAsTab: true };
   abrirCartaoConversa(tab.tabEl, {
     titulo: () => tab.titleEl.title || tab.titleEl.textContent || "Nova conversa",
-    linhas: () => linhasDoCartao({ ...vista(), model: tab.model }, { rotuloDaMaquina: hostLabel(tab.host), tituloDe: (id) => { const v = index.get(id); return v === undefined ? undefined : titleOf(v); } }),
+    linhas: () => linhasDoCartao({ ...vista(), model: tab.model }, { rotuloDaMaquina: hostLabel(tab.host), custo: caps.custoNaConversa, tituloDe: (id) => { const v = index.get(id); return v === undefined ? undefined : titleOf(v); } }),
     aoRenomear: (valor) => aplicarNome(tab, valor),
     aoMenu: () => { void showTabMenu(tab); },
     aoCopiarId: (copiado) => { void copiarIdDaConversa(tab.id, copiado); },

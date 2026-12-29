@@ -195,6 +195,8 @@ export function ligarEnvio(): void {
     markUnread(tab);
   });
   window.meuBot.on("chat:done", (done: DoneEvent) => {
+    // A soma do uso da conversa (cartão dela): vale também para a conversa cuja aba já foi fechada, e não mexe na data nem na lista.
+    if (done.uso !== undefined) { const v = ctx.index.get(done.conversationId); if (v !== undefined) ctx.index.set(done.conversationId, { ...v, uso: done.uso }); }
     const tab = ctx.tabs.get(done.conversationId);
     if (tab === undefined) return;
     // Resposta que parou no limite de uso não terminou bem: a fila pausa, e a retomada (se houver hora) a solta depois.

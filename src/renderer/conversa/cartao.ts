@@ -10,6 +10,7 @@
 import { el } from "../lib/dom.js";
 import { icone } from "../lib/icones.js";
 import { CLASSE_DUO_FECHADO } from "../lib/dobra.js";
+import { infoBalloon } from "../lib/info-balloon.js";
 import { cliqueForaFecha, sessaoCurta, type LinhaDoCartao } from "../lib/cartao-conversa-core.js";
 
 export interface CartaoDeps {
@@ -64,8 +65,17 @@ export function abrirCartaoConversa(ancora: HTMLElement, deps: CartaoDeps): void
   const grade = el("div", "cc-grade");
   for (const l of deps.linhas()) {
     const rotulo = el("span", "cc-rotulo"); rotulo.append(icone(l.icone, 14), el("span", "", l.rotulo));
-    const valor = el("span", "cc-valor", l.valor);
-    if (l.dica !== "") valor.title = l.dica;
+    const valor = el("span", "cc-valor");
+    const texto = el("span", "cc-valor-texto", l.valor);
+    if (l.dica !== "") texto.title = l.dica;
+    valor.append(texto);
+    const info = l.info;
+    if (info !== undefined) {
+      const mais = el("button", "cc-info"); mais.type = "button"; mais.title = info.titulo; mais.setAttribute("aria-label", info.titulo);
+      mais.append(icone("info", 13));
+      mais.addEventListener("click", () => infoBalloon(info.titulo, info.texto));
+      valor.append(mais);
+    }
     grade.append(rotulo, valor);
   }
 

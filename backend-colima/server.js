@@ -37,6 +37,7 @@ const BROWSER_MAX_TURNS = 100;
 const providers = require('./providers');
 const nivel = require('./nivel-ferramentas');
 const limiteTurno = require('./limite-turno');
+const usoTurno = require('./uso-turno');
 const semClaude = require('./sem-claude');
 const modulos = require('./modulos');
 const { readClaudeStatus, refreshRateLimits } = require('./account-status');
@@ -726,7 +727,8 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
         }
       } else if (ev.type === 'result') {
         if (ev.session_id) sessionId = ev.session_id;
-        usage = ev.usage || null;
+        // O custo que a CLI calcula viaja junto do usage: no fim do turno os dois saem em x_meu_bot.uso (uso-turno.js).
+        usage = usoTurno.comCusto(ev.usage || null, ev.total_cost_usd);
         if (typeof ev.result === 'string') resultText = ev.result;
         if (resultText && LIMIT_RE.test(resultText) && !released) { fail('model_limit', resultText.trim().split('\n')[0].slice(0, 200)); return; }
         // Limite de passos desta mensagem: a resposta parava no meio sem dizer nada. Avisa e diz como seguir.
@@ -808,7 +810,9 @@ function chunk(id, created, model, delta, finish_reason = null) {
 }
 function usageChunk(id, created, model, usage) {
   const input = (usage && usage.input_tokens) || 0; const output = (usage && usage.output_tokens) || 0;
-  return { id, object: 'chat.completion.chunk', created, model, choices: [], usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output } };
+  // Tokens de cache e custo estimado (só o Claude Code informa): fora do `usage`, que os apps antigos leem como está.
+  const extra = usoTurno.usoExtra(usage);
+  return { id, object: 'chat.completion.chunk', created, model, choices: [], usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output }, ...(extra === null ? {} : { x_meu_bot: { uso: extra } }) };
 }
 function usageObj(usage) {
   const input = (usage && usage.input_tokens) || 0; const output = (usage && usage.output_tokens) || 0;

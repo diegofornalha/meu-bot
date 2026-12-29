@@ -6,6 +6,7 @@ import type { ClaudeSessionRef, BackendModel, SuporteNaConversa, WhatsappOrigin,
 import { getBackendModel, getLastHost, isBackendModel, isValidHost } from "../app/settings";
 import { trocaPendente } from "../../shared/modelos";
 import { retomarEmGuardado } from "../../shared/retomada";
+import { usoGuardado, type UsoDaConversa } from "../../shared/uso-conversa";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { nextOrderAmong, reorderWithin } from "./order";
 import type { SummaryState } from "./context";
@@ -54,6 +55,8 @@ export interface Conversation {
   claude?: ClaudeSessionRef;
   /** A resposta parou no limite de uso: quando a janela retoma sozinha (epoch ms, src/shared/retomada.ts). */
   retomarEm?: number;
+  /** A soma do que os turnos desta conversa gastaram (shared/uso-conversa.ts); ausente = nenhum turno informou uso. */
+  uso?: UsoDaConversa;
   /** Quantas respostas seguidas pararam no limite (transitório: decide quando parar de insistir). */
   limitesSeguidos?: number;
   /** Mensagens do Suporte Claude (fora de backendMessages: o histórico do agente e os índices dele não mudam). */
@@ -92,6 +95,7 @@ export interface StoredConversation {
   pendingNote?: string;
   claude?: ClaudeSessionRef;
   retomarEm?: number;
+  uso?: UsoDaConversa;
   suporte?: SuporteNaConversa[];
   summary?: SummaryState;
   userTurnsSinceMemory?: number;
@@ -114,6 +118,7 @@ const toStored = (c: Conversation): StoredConversation => ({
   ...(c.pendingNote === undefined ? {} : { pendingNote: c.pendingNote }),
   ...(c.claude === undefined ? {} : { claude: c.claude }),
   ...(c.retomarEm === undefined ? {} : { retomarEm: c.retomarEm }),
+  ...(c.uso === undefined ? {} : { uso: c.uso }),
   ...(c.suporte === undefined || c.suporte.length === 0 ? {} : { suporte: c.suporte.map((m) => ({ ...m })) }),
   ...(c.summary === undefined ? {} : { summary: c.summary }),
   userTurnsSinceMemory: c.userTurnsSinceMemory,
@@ -223,6 +228,7 @@ export function loadConversations(): void {
           return c !== undefined && c !== null && typeof c.sessionId === "string" && typeof c.file === "string" && typeof c.profile === "string" ? { claude: { sessionId: c.sessionId, file: c.file, profile: c.profile } } : {};
         })(),
         ...((): { retomarEm?: number } => { const em = retomarEmGuardado(item.retomarEm); return em === undefined ? {} : { retomarEm: em }; })(),
+        ...((): { uso?: UsoDaConversa } => { const uso = usoGuardado(item.uso); return uso === undefined ? {} : { uso }; })(),
         ...((): { suporte?: SuporteNaConversa[] } => { const sp = suporteGuardado(item.suporte, messages.length); return sp.length === 0 ? {} : { suporte: sp }; })(),
         ...((): { summary?: SummaryState } => { const sm = validSummary(item.summary, messages.length); return sm === undefined ? {} : { summary: sm }; })(),
         userTurnsSinceMemory: typeof item.userTurnsSinceMemory === "number" ? item.userTurnsSinceMemory : 0,
