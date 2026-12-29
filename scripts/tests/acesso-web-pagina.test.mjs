@@ -112,6 +112,14 @@ test("nomes, datas e a ordem dos computadores", () => {
   const l = pg.escolhas([{ device: "a", nome: "Velho", apps: [{ app: "meu-bot", noAr: false, vistoEm: 1 }] }, { device: "b", nome: "Mac", apps: [{ app: "meu-bot", noAr: false, vistoEm: 9 }, { app: "meu-bot-staging", noAr: true, vistoEm: null }] }]);
   assert.deepEqual(l.map((e) => [e.nome, e.detalhe]), [["Mac", "meu-bot-staging"], ["Mac", "meu-bot"], ["Velho", null]]);
 });
+test("cada conversa tem endereço: o id do .jsonl, ou o da conversa enquanto ele não existe", () => {
+  const a = { id: "c-1", sessao: "0b1c2d3e-aaaa-4bbb-8ccc-1234567890ab" }, b = { id: "c-2" };
+  assert.equal(pg.enderecoDe(a), `/remoto/${a.sessao}`); assert.equal(pg.enderecoDe(b), "/remoto/c-2");
+  for (const c of [a, b]) assert.equal(pg.acharConversa([a, b], pg.doEndereco(pg.enderecoDe(c))), c);
+  assert.equal(pg.acharConversa([a, b], "c-1"), a, "o link de antes do .jsonl continua valendo"); assert.equal(pg.acharConversa([a, b], "zzz"), null);
+  for (const x of ["/remoto", "/remoto/", "/remoto/a/b", "/remoto/%3Cb%3E", "/remotos/a", "/remoto/remoto.js"]) assert.equal(pg.doEndereco(x), null, x);
+  const lida = { titulo: "t", ultimas: [], mensagens: 0, ocupada: false }; assert.equal(pg.comLeitura(pg.conversaAberta("c-2"), { ...lida, sessao: "s" }).sessao, "s"); assert.equal(pg.comLeitura({ ...pg.conversaAberta("c-2"), sessao: "s" }, lida).sessao, "s");
+});
 test("a página só usa o que é nosso e limpa o texto do agente", () => {
   const html = ler("conta-api/public/remoto/index.html"), js = ler("conta-api/public/remoto/remoto.js");
   assert.doesNotMatch(html, /https?:|analytics|style=|<script>/); assert.match(js, /DOMPurify\.sanitize\(marked\.parse/); assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.write/);

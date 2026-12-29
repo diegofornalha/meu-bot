@@ -145,8 +145,8 @@ test("a página /remoto tem regra própria: sem Analytics, sem imagem de fora, e
   const env = { API_ORIGIN: API, AUTH_ORIGIN: "https://auth-staging.agentesgrok.com", CONSOLE_ORIGIN: CONSOLE, SITE_ORIGIN: "https://site-staging.agentesgrok.com", CANAL: "staging", GA_ID: "G-ABCDEF1234", ASSETS: { fetch: async (r) => { pedidos.push(new URL(r.url).pathname); return new Response("ok"); } } };
   const csp = async (c) => (await w.fetch(new Request(CONSOLE + c), env, { waitUntil() {} })).headers.get("content-security-policy");
   const r = await csp("/remoto"); assert.match(r, /default-src 'none'/); assert.ok(r.includes(`connect-src ${API} wss://conta-staging.agentesgrok.com;`)); assert.match(r, /img-src 'self' data:;/); assert.doesNotMatch(r, /google/);
-  assert.equal(await csp("/remoto/remoto.js"), r); assert.match(await csp("/account/overview"), /google/); await csp("/remotos");
-  assert.deepEqual(pedidos, ["/remoto/index.html", "/remoto/remoto.js", "/console/index.html", "/console/index.html"]);
+  assert.equal(await csp("/remoto/remoto.js"), r); assert.match(await csp("/account/overview"), /google/); await csp("/remotos"); assert.equal(await csp("/remoto/0b1c2d3e-aaaa-4bbb-8ccc-1234567890ab"), r, "o link de uma conversa abre a mesma página");
+  assert.deepEqual(pedidos, ["/remoto/index.html", "/remoto/remoto.js", "/console/index.html", "/console/index.html", "/remoto/index.html"]);
 });
 test("no máximo cinco navegadores; tirar o computador da conta derruba todos", async () => {
   const pc = await ponta(ANA, "computador"), navs = []; for (let i = 0; i < 5; i++) navs.push(await ponta(ANA, "navegador"));
