@@ -88,7 +88,7 @@ test("de ponta a ponta: a conta vê, compra por R$ 9,70, não repete, e fora da 
     await DB.prepare("INSERT INTO contas (id, firebase_uid, email, email_verificado, criada_em, atualizada_em) VALUES (?1, 'u', 'ana@exemplo.com', 1, ?2, ?2)").bind(A, agora).run();
     await DB.prepare("INSERT INTO licencas (conta_id, plan, status, interval, member_since, expires_at, device_limit, produtos, updated_at, updated_by) VALUES (?1, 'pro', 'trialing', NULL, ?2, '2099-01-01T00:00:00.000Z', 1, '[]', ?2, 'system')").bind(A, agora).run();
     const em = async (t) => { Date.now = () => sp(t); const s = Math.floor(Date.now() / 1000); tok = await assinarJwt({ sub: A, sid: "s", dev: null, adm: null, iat: s, exp: s + 3600 }, HMAC); };
-    let tok = "", n = 0; const criados = [];
+    let tok = "", n = 0, idNaLoja = "PROMO90"; const criados = [];
     const chamar = async (metodo, caminho, corpo) => { const r = await worker.fetch(new Request("https://api.local" + caminho, { method: metodo, headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: corpo === undefined ? undefined : JSON.stringify(corpo) }), env, { waitUntil() {} }); return { status: r.status, corpo: await r.json().catch(() => ({})) }; };
     const comprar = (corpo) => { return DB.prepare("DELETE FROM limites").run().then(() => chamar("POST", "/conta/assinatura", corpo)); };
     const webhook = async (evento, ref, subs, pago) => {
@@ -99,7 +99,7 @@ test("de ponta a ponta: a conta vê, compra por R$ 9,70, não repete, e fora da 
     globalThis.fetch = async (url, init) => {
       const u = String(url);
       if (!u.startsWith("https://api.abacatepay.com/")) return fetchReal(url, init);
-      if (u.includes("/coupons/list")) return new Response(JSON.stringify({ data: [{ id: "PROMO90", status: "ACTIVE", discountKind: "PERCENTAGE", discount: 9000, maxRedeems: -1, redeemsCount: 0 }] }), { status: 200 });
+      if (u.includes("/coupons/list")) return new Response(JSON.stringify({ data: [{ id: idNaLoja, status: "ACTIVE", discountKind: "PERCENTAGE", discount: 9000, maxRedeems: -1, redeemsCount: 0 }] }), { status: 200 });
       if (u.includes("/subscriptions/create")) { criados.push(JSON.parse(init.body)); return new Response(JSON.stringify({ data: { id: `bill_c${criados.length}`, url: "https://app.abacatepay.com/pay/x" } }), { status: 200 }); }
       return new Response("{}", { status: 404 });
     };
@@ -109,7 +109,8 @@ test("de ponta a ponta: a conta vê, compra por R$ 9,70, não repete, e fora da 
     assert.equal((await chamar("GET", "/conta")).corpo.ofertaMensal, null);
     let r = await comprar({ produto: "meu-bot-statusline", oferta: true });
     assert.equal(r.status, 409); assert.equal(r.corpo.ofertaAcabou, true); assert.equal(criados.length, 0);
-    r = await comprar({ cupom: true }); assert.equal(r.status, 200); assert.deepEqual(criados.pop().coupons, ["PRIMEIROMES1"]);
+    // Com o id escrito de outro jeito na loja também não: o checkout normaliza o código antes de usar.
+    for (idNaLoja of [" promo90 ", "promo90", "PROMO90"]) { r = await comprar({ cupom: true }); assert.equal(r.status, 200); assert.deepEqual(criados.pop().coupons, ["PRIMEIROMES1"], JSON.stringify(idNaLoja)); }
 
     // Dentro: o adicional sai só no cartão, com o cupom, e R$ 9,70 libera; a assinatura vale R$ 97 por mês.
     await em("2026-12-29T12:00:00");

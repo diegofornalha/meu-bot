@@ -20,7 +20,7 @@ import { ASSENTOS_MAX, DEVICE_LIMITE_MAX, agoraIso, janelaMinuto, uuid, validaSl
 import { json, lerJson, type Autenticado } from "../http.js";
 import { gaIds } from "../analytics-core.js";
 import { fimDaOferta, lerOfertaMensal, precoNaOferta, type OfertaMensal } from "../oferta-core.js";
-import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, baseDoAdicional, catalogoComCortesia, semLiberarNaMaquina } from "../pagamento-core.js";
+import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, validaCupom, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, baseDoAdicional, catalogoComCortesia, semLiberarNaMaquina } from "../pagamento-core.js";
 import { MAQUINA_LIMITE_MAX } from "../licenca-core.js";
 import { compraDeCortesia, ofertaDosItens } from "../cortesia-paga-core.js";
 import { pedidoDeCortesia, receberCortesiaPaga } from "../cortesia-paga-db.js";
@@ -219,7 +219,7 @@ export async function postAssinatura(auth: Autenticado, env: Env, req: Request):
   if (corpo?.cupom === true) {
     if (item !== null) return json({ erro: "o cupom vale só para a assinatura do Pro" }, 400);
     if (await jaPagouPro(env.DB, auth.conta.id)) return json({ erro: "o cupom vale só na primeira assinatura do Pro desta conta" }, 409);
-    const aceitos = cuponsDoCheckout((await lerCuponsAtivos(env)).filter((c) => mensalAberta || mensal === null || (c as { id?: unknown } | null)?.id !== mensal.cupom), promoLigada(env), preco(env));
+    const aceitos = cuponsDoCheckout((await lerCuponsAtivos(env)).filter((c) => mensalAberta || mensal === null || validaCupom((c as { id?: unknown } | null)?.id) !== mensal.cupom), promoLigada(env), preco(env));
     if (aceitos === null) return json({ erro: "não há cupom disponível agora; assine pelo preço normal ou fale com a gente" }, 409);
     // O cupom da promoção mensal fica ativo o mês inteiro na AbacatePay: fora da janela, este servidor não o aceita.
     // No registro fica o cupom de menor preço e quantos mais o checkout aceita; a lista inteira vai só para a AbacatePay.
