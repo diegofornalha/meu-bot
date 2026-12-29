@@ -87,6 +87,10 @@
   `lib/status-line.ts` (`buildSegments`, `timeUntil`, `fmtK`, `thresholdToWarn`), testado.
   Desde 18 dez 2026 a janela não desenha mais os `|`: o modo vai numa pílula e os limites em barras (ver
   "Janela de conversa" em [app.md](app.md)); o texto de cada segmento continua o mesmo, com "agora" no lugar de "now".
+  Desde 29 dez 2026 a linha é limpa, no desenho da barra do Conductor: grupos de duas linhas (Modelo, Contexto, Uso,
+  Limites, Conta, Espaço), medidor pontilhado, sem cor própria (só o aviso de 80% e 95%), a conta sem o e-mail (que
+  fica na dica) e o uso de tokens da conversa. As cores citadas acima e o `fmtK` saíram; ver "Linha de uso limpa"
+  em [app.md](app.md).
 - Dados: `GET /v1/meu-bot/status` nos dois backends (`account-status.js`, cópia idêntica) lê
   `~/.cache/claude-statusline/{profile,ratelimits}.json`, que o statusline.sh do Claude Code interativo
   mantém na máquina; `updated` vira "há N min". No backend do meu-bot o mesmo endpoint traz `providers`, a corrente

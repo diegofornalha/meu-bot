@@ -176,12 +176,15 @@ test("barra do topo: os selos antes do Buscar, a conta no fim, depois de Configu
   assert.match(ler("style.css"), /\.topbar \.topbar-host \{[^}]*font-size: var\(--t-3\)/, "o nome da máquina em 14 px");
 });
 
-test("aba: o modo numa pílula tingida da cor dele, a mesma conta da pílula da linha de uso", () => {
+test("aba: o modo numa pílula tingida da cor dele; na linha de uso o modelo é texto neutro", () => {
   const css = ler("style.css");
   const tinta = (sel) => css.match(new RegExp(`${sel} \\{[^}]*background: (hsl\\([^;]+\\)); color: (hsl\\([^;]+\\));`));
-  const aba = tinta("\\.tab-model"), linha = tinta("\\.ctx-line \\.seg-model");
-  assert.ok(aba !== null && linha !== null);
-  assert.deepEqual([aba[1], aba[2]], [linha[1], linha[2]], "as duas pílulas usam a mesma fórmula de cor");
+  const aba = tinta("\\.tab-model");
+  assert.ok(aba !== null);
+  assert.match(aba[1], /var\(--hue/); assert.match(aba[2], /var\(--hue/);
+  // A linha de uso é limpa (29 dez 2026): a cor do modo fica só aqui na aba, e lá o modelo não tem pílula nem matiz.
+  assert.equal(tinta("\\.ctx-line \\.seg-model"), null);
+  assert.doesNotMatch(css.split("\n").filter((l) => l.includes(".ctx-line")).join("\n"), /--hue/);
   const renderer = ler("renderer.ts");
   assert.match(renderer, /el\("span", "tab-model", model\); modelEl\.style\.setProperty\("--hue", String\(matizDoModelo\(model\)\)\)/, "nasce com a cor do modo");
   assert.match(renderer, /t\.modelEl\.textContent = rotuloDoModelo\(t\.model, account\?\.providers \?\? null\); t\.modelEl\.style\.setProperty\("--hue", String\(matizDoModelo\(t\.model\)\)\)/, "trocou o modo, troca a cor");

@@ -65,7 +65,7 @@ import { clampSplitRatio, maxColunas, minDireita, parseSplitPref, splitAdd, spli
 import { recorteOculto, recorteTitulo, recortesPara, parseRecortesPref, type Recorte, type RecortesPref } from "./lib/recortes.js";
 import { favLabel, favOf, favTitleFor } from "./lib/favoritos.js";
 import { rankPalette, type PaletteItem } from "./lib/palette-rank.js";
-import { AGORA, APERTO_MAX, ESPACO_THRESHOLDS, apertoQueCabe, buildSegments, previewLine, SL_TEST_COMMAND, thresholdToWarn, timeUntil, type Segment } from "./lib/status-line.js";
+import { AGORA, APERTO_MAX, ESPACO_THRESHOLDS, apertoQueCabe, buildSegments, gruposDaLinha, previewLine, SL_TEST_COMMAND, thresholdToWarn, timeUntil } from "./lib/status-line.js";
 import { advanceOnboard, FINAL_MESSAGE, SKIPPED_MESSAGE, TOUR_INVITE, initialOnboardState, pickFeedback, welcomeMessage, type Feedback, type OnboardEvent, type OnboardState } from "./lib/onboarding.js";
 import { firstReplyOnHost, FALLBACK_TUTORIAL, clAuth, enterClaude, ligarContasAgente, logoutClaude, navHostsIn, offerClaudeLogin, offerContaExigida, offerSkillFromTurn, refreshClaudeLine, refreshContasClaude, renderContasClaude, contasClaudeView } from "./agente/contas-agente.js";
 import { ctx, ehRemoto } from "./app/ctx.js";
@@ -87,6 +87,7 @@ import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAn
 import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
 import { aoMudarFila, assinarFila, comFila, conferirFila, estadoDaFila, ligarFila, mudarFila, relerFila } from "./conversa/fila.js";
 import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
+import { noDoGrupo, noDoGrupoAvulso } from "./conversa/linha-de-uso.js";
 import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMaisContas, ligarMaisContas, mudarMaisContas } from "./agente/contas-claude-adicional.js";
 import { aoMudarEsforco, assinarEsforco, conferirEsforco, estadoDoEsforco, ligarEsforcoAdicional, mudarEsforco } from "./conversa/esforco-adicional.js";
 import { aoMudarAcessoWeb, assinarAcessoWeb, conferirAcessoWeb, detalhesDoAcessoWeb, estadoDoAcessoWeb, ligarAcessoWeb, mudarAcessoWeb } from "./conversa/acesso-web.js";
@@ -653,10 +654,11 @@ function paintFila(tab: Tab | null): void {
   filaEl.replaceChildren(topo, lista);
 }
 
+/** Como o contexto da conversa foi montado: vai na dica do grupo Contexto da linha de uso. */
 function describeContext(c: ContextEvent): string {
-  const base = c.mode === "full" ? `contexto: ${c.total} msgs inteiras`
-    : c.mode === "summary" ? `contexto: resumo + ${c.sent} de ${c.total} msgs`
-    : `contexto: ${c.sent} de ${c.total} msgs (sem resumo ainda)`;
+  const base = c.mode === "full" ? `${c.total} mensagens inteiras`
+    : c.mode === "summary" ? `resumo + ${c.sent} de ${c.total} mensagens`
+    : `${c.sent} de ${c.total} mensagens (sem resumo ainda)`;
   return c.summarizing ? `${base} · resumindo…` : base;
 }
 
@@ -666,29 +668,9 @@ let account: AccountStatus | null = null;
 let warnedThreshold = 0;
 
 /**
- * Um segmento da linha de uso. O modo vai numa pílula tingida da cor dele; o que tem percentual (contexto, sessão,
- * semanal, espaço) sai em partes: rótulo, barra (só os dois limites do Claude), número em negrito e o resto.
- */
-function noDoSegmento(s: Segment, modo: string): HTMLElement {
-  const span = el("span", `seg seg-${s.kind}${s.tone !== undefined ? ` seg-${s.tone}` : ""}${s.nivel !== undefined ? ` nivel-${s.nivel}` : ""}`);
-  if (s.title !== undefined) span.title = s.title;
-  if (s.kind === "model") span.style.setProperty("--hue", String(matizDoModelo(modo)));
-  if (s.rotulo === undefined || s.pct === undefined) { span.textContent = s.text; if (s.kind === "account" && s.title === undefined) span.title = s.text; return span; }
-  span.append(el("span", "seg-rot", s.rotulo));
-  if (s.kind === "session" || s.kind === "weekly") {
-    const barra = el("span", "seg-barra"); barra.setAttribute("aria-hidden", "true");
-    if (s.pct > 0) { const cheio = el("i"); cheio.style.width = `${Math.min(100, s.pct)}%`; barra.append(cheio); }
-    span.append(barra);
-  }
-  span.append(el("b", "seg-pct", `${s.pct}%`));
-  if (s.resto !== undefined) span.append(el("span", "seg-resto", s.resto));
-  return span;
-}
-
-/**
- * A linha de uso nunca quebra nem corta um segmento no meio: se não cabe, sobe um degrau de aperto de cada vez (turno e
- * detalhe do contexto, conta, idade e prazos, contexto, barras) até caber. Medido na linha, não na janela: com a lista
- * aberta ao lado a conversa é mais estreita que a janela.
+ * A linha de uso nunca quebra nem corta um grupo no meio: se não cabe, sobe um degrau de aperto de cada vez (última
+ * resposta e detalhe do contexto, conta, idade e prazos, uso, medidores, folga entre grupos, contexto) até caber. Medido na linha, não na
+ * janela: com a lista aberta ao lado a conversa é mais estreita que a janela.
  */
 function apertarLinhaDeUso(): void {
   const aplica = (n: number): void => { for (let i = 1; i <= APERTO_MAX; i += 1) ctxLine.classList.toggle(`aperto-${i}`, i <= n); };
@@ -699,14 +681,16 @@ new ResizeObserver(() => apertarLinhaDeUso()).observe(ctxLine);
 /** A linha de uso aparece? O adicional Status line pela conta (estado do main) ou pela licença da máquina desta janela. */
 const comStatusline = (): boolean => statuslineAtiva(estadoDaStatusline(), statuslineAccess(license, windowHost, caps.planoExigido, caps.produto));
 
-/** Linha de uso acima da caixa de escrever, com os segmentos do statusline.sh da box: modo, Ctx, conta, Sessão, Semanal. */
+/** Linha de uso acima da caixa de escrever, em grupos: Modelo, Contexto, Uso, Limites, Conta e Espaço. */
 function paintContext(tab: Tab | null): void {
   // Zoom da janela fora de 100%: um segmento no fim (clique volta ao tamanho real), como a entrada de status do Cursor.
-  const zoomSeg = (): HTMLElement => {
-    const span = el("span", "seg seg-zoom", `Zoom ${Math.round(Math.pow(1.2, zoomLevel) * 100)}%`);
+  // Sozinho ele é uma linha só ("Zoom 120%"); ao lado dos grupos vira mais um, com o rótulo em cima.
+  const zoomSeg = (emGrupo: boolean): HTMLElement => {
+    const pct = `${Math.round(Math.pow(1.2, zoomLevel) * 100)}%`;
+    const span = el("span", "seg seg-zoom", emGrupo ? pct : `Zoom ${pct}`);
     span.title = dica("Zoom da janela (Cmd+= / Cmd+-). Clique para voltar a 100%.");
     span.addEventListener("click", () => zoomWindow({ action: "reset" }));
-    return span;
+    return emGrupo ? noDoGrupoAvulso("zoom", "Zoom", span) : span;
   };
   // Só com uma conversa na frente, e só depois da abertura: antes disso a conversa restaurada acendia a linha e a aba
   // fixada (Tutoriais) a apagava logo em seguida.
@@ -716,17 +700,18 @@ function paintContext(tab: Tab | null): void {
   if (!comStatusline()) tab = null;
   if (tab === null) {
     if (zoomLevel === 0) { ctxLine.hidden = true; return; }
-    ctxLine.hidden = false; ctxLine.replaceChildren(zoomSeg()); ctxLine.title = ""; apertarLinhaDeUso(); return;
+    ctxLine.hidden = false; ctxLine.replaceChildren(zoomSeg(false)); apertarLinhaDeUso(); return;
   }
   const ctx = tab.context !== null && tab.context.tokens !== undefined && tab.context.budget !== undefined ? { tokens: tab.context.tokens, budget: tab.context.budget } : null;
-  const segs = buildSegments({ model: tab.model, ctx, turn: tab.lastTurn, account, segments: statusLineSegs ?? account?.segments ?? null });
+  const segs = buildSegments({
+    model: tab.model, ctx, ...(tab.context !== null && tab.context.total > 0 ? { ctxDica: describeContext(tab.context) } : {}),
+    turn: tab.lastTurn, uso: index.get(tab.id)?.uso ?? null, custo: caps.custoNaConversa, account, segments: statusLineSegs ?? account?.segments ?? null,
+  });
   ctxLine.hidden = false;
-  const modo = tab.model;
-  const nodes = segs.map((s) => noDoSegmento(s, modo));
-  if (zoomLevel !== 0) nodes.push(zoomSeg());
+  const nodes = gruposDaLinha(segs).map(noDoGrupo);
+  if (zoomLevel !== 0) nodes.push(zoomSeg(true));
   ctxLine.replaceChildren(...nodes);
   apertarLinhaDeUso();
-  if (tab.context !== null && tab.context.total > 0) ctxLine.title = describeContext(tab.context);
 }
 
 /** Mesma regra do alerta do Hermes no WhatsApp: avisa ao cruzar 80, 90 e 95% da sessão de 5 h. */
