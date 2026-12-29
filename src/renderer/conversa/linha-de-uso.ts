@@ -1,6 +1,6 @@
 /**
- * Linha de uso embaixo da conversa, o desenho: cada grupo (Modelo, Contexto, Uso, Limites, Conta, Espaço) é um bloco
- * de duas linhas, rótulo pequeno em cima e valor embaixo. O que entra em cada grupo quem decide é
+ * Linha de uso embaixo da conversa, o desenho: cada grupo (Modelo, Contexto, Uso, MCPs, Limites, Conta, Espaço) é um
+ * bloco de duas linhas, rótulo pequeno em cima e valor embaixo. O que entra em cada grupo quem decide é
  * `lib/status-line.ts` (puro, testado); aqui só nascem os nós, sem cor própria (a cor do modo fica na aba) e sem
  * estado. O renderer monta a linha em `paintContext` e mede o aperto em `apertarLinhaDeUso`.
  */
@@ -15,7 +15,7 @@ export function noDoSegmento(s: Segment): HTMLElement {
   const span = el("span", `seg seg-${s.kind}${s.vazio === true ? " seg-vazio" : ""}${s.tone !== undefined ? ` seg-${s.tone}` : ""}${s.nivel !== undefined ? ` nivel-${s.nivel}` : ""}`);
   if (s.title !== undefined) span.title = s.title;
   if (s.pct === undefined) {
-    span.textContent = s.valor ?? s.text;
+    span.append(el("span", "seg-valor", s.valor ?? s.text));
     if (s.extra !== undefined) span.append(el("span", "seg-extra", s.extra));
     return span;
   }

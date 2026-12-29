@@ -230,7 +230,7 @@ do core. O primeiro produto foi o do Diego: o que é só dele está em [meu-bot-
   sem o Pro em vigor, período de teste incluído, nada dele chega ao agente. A página dele pergunta isso em
   `GET /v1/meu-bot/modulo-acesso?produto=…`, com a chave do `modulos/backend.json`:
   `{ liberado, teste, ate, nivelWhatsapp }`.
-  E `perguntas` (backend 1.18.55), `true` só no `turno.json` do produto `meu-bot-sugestoes` (repositório
+  E `perguntas` (backend 1.18.56), `true` só no `turno.json` do produto `meu-bot-sugestoes` (repositório
   meu-bot-sugestoes, módulo sem página): nos `perfis` citados (`agente`, `planejar`) o turno abre a CLI do Claude em
   duas vias, e aí o agente ganha a ferramenta `AskUserQuestion`, que o app mostra como um cartão com opções para clicar
   (`backend-colima/perguntas.js`; no app, `src/shared/perguntas.ts`). São duas travas, e o módulo é só uma: o direito

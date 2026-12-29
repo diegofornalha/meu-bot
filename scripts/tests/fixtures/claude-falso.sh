@@ -5,7 +5,8 @@
 # 3 em diante → resposta normal com a mesma sessão. `--version` não conta.
 # $FAKE_DIR/roteiro troca esse roteiro: uma linha por chamada fora do normal, "N:antes" (o limite chega antes de
 # qualquer texto, como a 2ª do roteiro padrão) ou "N:meio" (sai um trecho da resposta e só então o limite).
-# O prompt de cada chamada (stdin) fica em $FAKE_DIR/prompt-N.
+# O prompt de cada chamada (stdin) fica em $FAKE_DIR/prompt-N. O init traz um MCP com o número da chamada
+# (mcp-da-chamada-N), para o teste ver de qual chamada veio a lista que chegou ao app.
 # Enquanto existir $FAKE_DIR/segura-N, a chamada N não responde (um turno em andamento, para o teste do freio).
 set -u
 if [ "${1:-}" = "--version" ]; then echo "2.1.310 (Claude Code)"; exit 0; fi
@@ -17,7 +18,7 @@ while [ -f "$FAKE_DIR/segura-$n" ]; do sleep 0.1; done
 S="sess-0001-aaaa"
 resets=$(( $(date +%s) + 3600 ))
 if [ -f "$FAKE_DIR/roteiro" ]; then passo=$(sed -n "s/^$n://p" "$FAKE_DIR/roteiro" | head -1); elif [ "$n" -eq 2 ]; then passo=antes; else passo=; fi
-echo "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"$S\"}"
+echo "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"$S\",\"mcp_servers\":[{\"name\":\"mcp-da-chamada-$n\",\"status\":\"connected\"}]}"
 if [ "$passo" = "meio" ]; then
   # A transcrição já existe quando o limite chega: é ela que o --resume da chamada seguinte acha.
   proj="$HOME/.claude/projects/$(printf '%s' "$PWD" | sed 's/[\/.]/-/g')"

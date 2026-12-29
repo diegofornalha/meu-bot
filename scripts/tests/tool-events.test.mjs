@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { toolEventsFrom, toolChunk, resultText } = createRequire(import.meta.url)("../../backend-colima/tool-events.js");
+const { toolEventsFrom, toolChunk, resultText, mcpsDoInicio, mcpsChunk } = createRequire(import.meta.url)("../../backend-colima/tool-events.js");
 
 test("atividade do agente: tool_use vira resumo por ferramenta; tool_result acha o nome pelo id", () => {
   const names = new Map();
@@ -33,6 +33,17 @@ test("resultado longo é cortado em 20 linhas; chunk SSE tem o formato OpenAI co
   assert.ok(r.endsWith("… (+10 linhas)") && r.split("\n").length === 21);
   const c = toolChunk("id1", 123, "agente", { kind: "use", name: "Bash", summary: "pwd" });
   assert.equal(c.object, "chat.completion.chunk"); assert.deepEqual(c.choices[0].delta, {}); assert.equal(c.x_meu_bot.tool.summary, "pwd");
+});
+
+test("MCPs do turno: saem do evento de abertura da CLI, com o estado como ela diz; o chunk leva a lista em x_meu_bot.mcps", () => {
+  const inicio = { type: "system", subtype: "init", session_id: "s1", mcp_servers: [{ name: "plugin:ssh-mcp:ssh", status: "connected", source: "plugin" }, { name: "salvy", status: "needs-auth" }, { name: "", status: "failed" }, { name: "sem estado" }, null] };
+  assert.deepEqual(mcpsDoInicio(inicio), [{ nome: "plugin:ssh-mcp:ssh", estado: "connected" }, { nome: "salvy", estado: "needs-auth" }]);
+  assert.deepEqual(mcpsDoInicio({ type: "system", subtype: "init", mcp_servers: [] }), [], "nenhum MCP é resposta, não falta de dado");
+  for (const ev of [null, { type: "system", subtype: "init" }, { type: "system", subtype: "status" }, { type: "assistant", mcp_servers: [] }]) assert.equal(mcpsDoInicio(ev), null);
+  assert.ok(mcpsDoInicio({ type: "system", mcp_servers: [{ name: "x".repeat(300), status: "failed" }] })[0].nome.length <= 81);
+  const c = mcpsChunk("id1", 123, "claudecode", [{ nome: "salvy", estado: "needs-auth" }]);
+  assert.equal(c.object, "chat.completion.chunk"); assert.deepEqual(c.choices[0], { index: 0, delta: {}, finish_reason: null });
+  assert.deepEqual(c.x_meu_bot, { mcps: [{ nome: "salvy", estado: "needs-auth" }] });
 });
 
 test("ações do navegador viram uma linha com 🌐; digitar nunca mostra o texto", () => {

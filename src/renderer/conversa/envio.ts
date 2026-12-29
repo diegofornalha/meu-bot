@@ -1,5 +1,6 @@
 import { paintPlano } from "./planejar.js";
 import type { DoneEvent, ErrorEvent, BackendStatusEvent, SettingsView } from "../../shared/ipc";
+import { ehPerfilClaude } from "../../shared/modelos.js";
 import { TUTORIAIS } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
@@ -234,6 +235,8 @@ export function ligarEnvio(): void {
     if (done.stopReason === "cancelled" || done.refusal !== undefined || noLimite) ctx.setSendPhase(tab, null);
     else { ctx.setSendPhase(tab, "done"); setTimeout(() => { if (ctx.sendPhase.get(tab.id) === "done") ctx.setSendPhase(tab, null); }, 900); }
     if (done.ms !== undefined) tab.lastTurn = { ms: done.ms, completion: done.usage?.completion ?? 0 };
+    // Outro provedor assumiu a resposta: a lista de MCPs guardada é a de uma resposta anterior do Claude, não a desta.
+    if (done.provider !== undefined && !ehPerfilClaude(done.provider)) tab.mcps = null;
     // A linha de uso mostra a última resposta e a soma da conversa: repinta quando chega qualquer um dos dois.
     if ((done.ms !== undefined || done.uso !== undefined) && tab.id === ctx.activeId) ctx.paintContext(tab);
     if (tab.renderTimer !== null) { clearTimeout(tab.renderTimer); ctx.flushRender(tab); }

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Perguntas com opções para clicar (módulo Sugestões, produto `meu-bot-sugestoes`; backend 1.18.55). A ferramenta
+ * Perguntas com opções para clicar (módulo Sugestões, produto `meu-bot-sugestoes`; backend 1.18.56). A ferramenta
  * AskUserQuestion do Claude Code só existe quando a CLI roda em duas vias: o stdin fica aberto, a pergunta sai pelo
  * stdout como `control_request` e a resposta entra pelo stdin como `control_response`. Em uma via (o prompt no stdin e
  * fim), que é como os outros turnos rodam, a ferramenta nem é oferecida ao agente, e ele pergunta em texto.

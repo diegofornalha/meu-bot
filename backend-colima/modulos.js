@@ -21,7 +21,7 @@
  * computador da pessoa por um MCP e não pode gravar aqui). `mcpPorPerfil` (backend 1.18.40) é para o módulo em que
  * cada MCP vale num lugar (um só no chat, outro só no WhatsApp): do objeto só entra a parte do perfil do turno. Os do
  * WhatsApp só entram no nível "age": não há como saber se a ferramenta de um MCP qualquer só lê. Sem módulos, nada muda.
- * `perguntas: true` (backend 1.18.55) só vale no módulo do produto das Sugestões (perguntas.js): com ele ligado, o turno
+ * `perguntas: true` (backend 1.18.56) só vale no módulo do produto das Sugestões (perguntas.js): com ele ligado, o turno
  * do perfil roda em duas vias e o agente pergunta com opções para clicar. Aqui a licença da máquina não entra
  * (`perguntasLigadas`): o direito quem confere é o app, que só manda o cabeçalho do turno para quem o tem.
  */
