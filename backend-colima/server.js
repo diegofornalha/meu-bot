@@ -51,6 +51,7 @@ const suporteMensagens = require('./suporte-mensagens');
 const { regrasDosAnexos } = require('./anexos');
 const moduloEscrever = require('./modulo-escrever');
 const moduloTarefa = require('./modulo-tarefa');
+const lateral = require('./lateral');
 const esforcoClaude = require('./esforco-claude');
 
 const ROOT = __dirname;
@@ -374,6 +375,8 @@ const MODELS = {
   // turno), e não o `--permission-mode plan` da CLI, que ainda deixa o Bash gravar (prova de 28 dez 2026). `sessao`: usa
   // a mesma sessão do agente, que ao executar o plano continua de onde o estudo parou.
   planejar: { maxTurns: 80, cwd: AGENT_WORKSPACE, bypass: false, soLeitura: true, sessao: 'agente', description: 'estuda e propõe um plano, só com ferramentas de leitura; a conversa segue no agente' },
+  // Pergunta ao lado de uma conversa (lateral.js): lê, não age, e trabalha numa cópia da sessão dela.
+  lateral: { maxTurns: 30, cwd: AGENT_WORKSPACE, bypass: false, soLeitura: true, oculto: true, lateral: true, regra: lateral.REGRA, description: 'pergunta ao lado de uma conversa, só com ferramentas de leitura' },
   // Só para /v1/meu-bot/tarefa (modulo-tarefa.js): o agente sem ninguém olhando. Os módulos são os do agente, menos o que
   // pede as tarefas (`semModulo`): uma tarefa não agenda outras.
   tarefa: { maxTurns: 250, cwd: AGENT_WORKSPACE, bypass: true, oculto: true, modulosDe: 'agente', semModulo: 'meu-bot-agenda', regra: moduloTarefa.REGRA, description: 'tarefa agendada: o agente, sem ninguém na conversa' },
@@ -594,7 +597,7 @@ function modelosParaOApp(conta, pedido) {
   return { lista: escada.lista(daConta, modelosVistos), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)), bloqueados: semModeloAvancado(conta) ? [modeloClaude.TOPO] : [] };
 }
 
-function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco }) {
+function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco, bifurcar, onSessao }) {
   return new Promise((resolve, reject) => {
     const contaId = conta ? conta.id : 'padrao';
     // Limite forçado (teste): a conta parece esgotada antes de a CLI subir.
@@ -614,7 +617,7 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
     if (soLeitura) args.push('--tools', esforcoClaude.SO_LEITURA, '--allowedTools', esforcoClaude.SO_LEITURA, '--strict-mcp-config');
     if (esforco) args.push('--effort', esforco);
     if (system) args.push('--append-system-prompt', system);
-    if (resume) args.push('--resume', resume);
+    if (resume) args.push('--resume', resume, ...(bifurcar ? ['--fork-session'] : []));
     if (model) args.push('--model', model);
     fs.mkdirSync(cwd, { recursive: true });
     // MEU_BOT_PORTEIRO=0: se CLAUDE_BIN for o porteiro (claude-porteiro.sh), ele passa direto; o rodízio aqui já escolheu a conta.
@@ -693,7 +696,7 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
         }
       }
       if (onTool && (ev.type === 'assistant' || ev.type === 'user')) { for (const t of toolEvents.toolEventsFrom(ev, toolNames)) onTool(t); }
-      if (ev.type === 'system' && ev.session_id) sessionId = ev.session_id;
+      if (ev.type === 'system' && ev.session_id) { sessionId = ev.session_id; if (onSessao) onSessao(sessionId); }
       if (ev.type === 'stream_event' && ev.event) {
         const e = ev.event;
         if (e.type === 'content_block_start' && e.content_block && e.content_block.type === 'text') {
@@ -795,6 +798,7 @@ function usageObj(usage) {
   return { prompt_tokens: input, completion_tokens: output, total_tokens: input + output };
 }
 
+const aoLado = lateral.criar({ sessions, log });
 async function chatCompletions(req, res) {
   let body;
   try { body = JSON.parse(await readBody(req) || '{}'); } catch (e) { return json(res, 400, { error: { message: `JSON inválido: ${e.message}`, type: 'invalid_request_error' } }); }
@@ -913,7 +917,16 @@ async function chatCompletions(req, res) {
     const runClaudeProvider = async (name) => {
       const profile = MODELS[name];
       const key = convId ? `${profile.sessao || name}:${convId}` : null;
-      let plan = planPrompt({ messages, convId, seenHdr: req.headers['x-conversation-seen'], key, cwd: profile.cwd, hash });
+      // Pergunta ao lado: parte de uma cópia da sessão da conversa, que pode estar no meio de um turno (por isso sem fila).
+      const convDoLado = String(req.headers['x-meu-bot-lateral-de'] || '');
+      const origem = profile.lateral && CONV_ID_RE.test(convDoLado) ? aoLado.achar(convDoLado) : null;
+      const doTurno = profile.lateral ? lateral.preparar(messages, origem !== null) : messages;
+      const cwd = origem !== null ? origem.cwd : profile.cwd;
+      const copias = new Set();
+      const onSessao = profile.lateral ? (s) => copias.add(s) : convId && !profile.semFerramentas ? (s) => aoLado.anotar(convId, s, cwd) : null;
+      const avisoDoLado = profile.lateral && CONV_ID_RE.test(convDoLado) ? `\n\n${aoLado.aviso(convDoLado)}` : '';
+      const doLado = (ms) => { const f = flatten(ms); return { ...f, prompt: `${f.prompt}${avisoDoLado}` }; };
+      let plan = profile.lateral ? { ...doLado(doTurno), resume: origem !== null ? origem.sessionId : null } : planPrompt({ messages, convId, seenHdr: req.headers['x-conversation-seen'], key, cwd, hash });
       // WhatsApp do Hermes: o nível do tutorial 7, lido a cada turno (mudou no app, vale na próxima mensagem).
       const nivelTurno = profile.nivel ? nivel.nivelAtual() : 'age';
       const bloqueadasNivel = profile.nivel ? nivel.ferramentasBloqueadas(nivelTurno) : [];
@@ -973,7 +986,7 @@ async function chatCompletions(req, res) {
       let mcpModulos = null;
       if (Object.keys(doModulo.mcp).length > 0) { try { mcpModulos = modulos.arquivoMcp(doModulo.mcp); } catch (e) { log(`módulos: MCP do turno não gravado (${e.message})`); } }
       if (doModulo.ids.length > 0) log(`módulos no turno ${name}: ${doModulo.ids.join(', ')}${acao ? ' (ação)' : ''}${doModulo.bloqueadas.length > 0 ? ` (sem ${doModulo.bloqueadas.join(', ')})` : ''}`);
-      const call = () => runClaude({ ...withModel(plan), cwd: profile.cwd, maxTurns, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true, soLeitura: profile.soLeitura === true, esforco: esforcoDoTurno(profile, req) });
+      const call = () => runClaude({ ...withModel(plan), cwd, maxTurns, bifurcar: profile.lateral === true, onSessao, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true, soLeitura: profile.soLeitura === true, esforco: esforcoDoTurno(profile, req) });
       let out;
       try {
       for (let tries = 0; ; tries++) {
@@ -982,7 +995,7 @@ async function chatCompletions(req, res) {
           if (e.code === 'resume_failed' && plan.resume && !headersSent && tries < 3) {
             log(`resume falhou para ${key}; refazendo sem resume`);
             if (key) sessions.del(key);
-            plan = { ...flatten(messages), resume: null }; resumed = false;
+            plan = { ...(profile.lateral ? doLado(lateral.preparar(messages, false)) : flatten(messages)), resume: null }; resumed = false;
             plan = { ...plan, system: plan.system ? `${identity}\n\n${plan.system}` : identity };
             continue;
           }
@@ -1059,7 +1072,7 @@ async function chatCompletions(req, res) {
           throw e;
         }
       }
-      } finally { if (mcpModulos) fs.rm(mcpModulos, { force: true }, () => {}); }
+      } finally { if (mcpModulos) fs.rm(mcpModulos, { force: true }, () => {}); if (profile.lateral) aoLado.limpar(copias, cwd, origem); }
       usedKey = key; usedProfile = profile; contaUsada = conta;
       return out;
     };
@@ -1138,8 +1151,10 @@ async function chatCompletions(req, res) {
 
   // Lock por conversa+modelo pedido: dois turnos da mesma conversa não correm em paralelo.
   const lockKey = convId ? `${(MODELS[model] && MODELS[model].sessao) || model}:${convId}` : null;
-  if (lockKey) return sessions.withLock(lockKey, run);
-  return run();
+  // A pergunta ao lado (lateral.js) precisa saber se a conversa está no meio de um turno.
+  const rodar = convId ? async () => { aoLado.comecou(convId); try { return await run(); } finally { aoLado.terminou(convId); } } : run;
+  if (lockKey) return sessions.withLock(lockKey, rodar);
+  return rodar();
 }
 
 /** Pedidos de chat em andamento: o app só reinstala o backend (que reinicia o serviço) com zero. */
@@ -1180,7 +1195,7 @@ const server = http.createServer(async (req, res) => {
     const pedidoStatus = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
     Promise.all([atualizarUsoPelaApi(c), c.global ? contas.atualizarRodizio() : null]).then(([why]) => {
       if (why !== lastLimitsWhy) { lastLimitsWhy = why; if (why !== 'fresh') log(`limites da conta ${c.id}: ${why}`); }
-      json(res, 200, { claude: c.global ? statusGlobal(c) : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], providers: PROVIDERS.map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
+      json(res, 200, { claude: c.global ? statusGlobal(c) : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], lateral: true, providers: PROVIDERS.map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
     });
     return;
   }

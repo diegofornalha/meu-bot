@@ -3,6 +3,8 @@
  * logins, instalar coisas na máquina, suporte do lado da pessoa. No meu-bot-admin cada canal daqui vira um
  * stub que recusa (ipc/registry.ts): o admin só lê e usa as ações de suporte.
  */
+import { lerFalas, MAX_PERGUNTA } from "../../shared/lateral";
+import { pararLateral, perguntarAoLado } from "../conversa/lateral";
 import { VOZES, isVozId } from "../whatsapp/vozes-core";
 import { app, dialog, Notification } from "electron";
 import fs from "node:fs";
@@ -45,7 +47,7 @@ import { isContaId } from "../agente/contas-cli-core";
 import { linkPublicoLista, linkPublicoNome, linkPublicoPublicar, linkPublicoRemover } from "../agente/link-publico";
 import { cotaApagarItem, cotaMaiores, cotaStatus } from "../agente/espaco";
 import {
-  archiveConversation, branchConversation, cancelarRetomada, closeTab, createConversation, dropConversation, duplicateConversation, getConversation,
+  archiveConversation, branchConversation, cancelarRetomada, closeTab, continuarLateral, createConversation, dropConversation, duplicateConversation, getConversation,
   getStoredConversation, listConversationsForHost, openConversation, persistConversations, renameConversation, reorderConversations, setConversationModel,
 } from "../conversa/conversation";
 import { APAGADAS_FILE, conversasApagadas, parseApagadas } from "../conversa/apagadas-core";
@@ -862,6 +864,20 @@ export function registerClientIpc(): void {
     const owned = ownedConversation(event, payload);
     const index = (payload as { index?: unknown })?.index;
     return owned === null || typeof index !== "number" ? null : (branchConversation(owned.conv.id, index) ?? null);
+  });
+  // Pergunta ao lado (conversa/lateral.ts): vale também com a conversa ocupada.
+  handleClient("lateral:perguntar", async (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload), ctx = hostFromEvent(event), p = payload as { falas?: unknown; pergunta?: unknown };
+    const pergunta = typeof p?.pergunta === "string" ? p.pergunta.trim() : "", falas = lerFalas(p?.falas);
+    if (owned === null || ctx === null) throw new Error("origem inválida");
+    if (pergunta === "" || pergunta.length > MAX_PERGUNTA || falas === null) throw new Error("Escreva uma pergunta mais curta.");
+    try { await assertAddonDoApp(ctx.host); } catch { throw new Error(ADDON_REQUIRED_MSG); }
+    return perguntarAoLado(owned.conv, falas, pergunta, (text) => { if (!ctx.win.isDestroyed()) ctx.win.webContents.send("lateral:delta", { conversationId: owned.conv.id, text }); });
+  });
+  handleClient("lateral:parar", (event, payload: unknown) => { const owned = ownedConversation(event, payload); if (owned !== null) pararLateral(owned.conv.id); });
+  handleClient("lateral:continuar", (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload), falas = lerFalas((payload as { falas?: unknown })?.falas);
+    return owned === null || falas === null ? null : (continuarLateral(owned.conv.id, falas) ?? null);
   });
   handleClient("chat:export", async (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);

@@ -558,7 +558,7 @@ export async function fetchAccountStatus(host: string): Promise<AccountStatus | 
       res.on("end", () => {
         if (res.statusCode !== 200) { resolve(null); return; }
         try {
-          const j = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { claude?: Partial<AccountStatus>; providers?: unknown; model?: unknown; modelos?: unknown; esforcos?: unknown; contas?: { atual?: unknown; rotulo?: unknown; total?: unknown; esgotadas?: unknown; proximaEm?: unknown } | null; cota?: unknown };
+          const j = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { claude?: Partial<AccountStatus>; providers?: unknown; model?: unknown; modelos?: unknown; esforcos?: unknown; lateral?: unknown; contas?: { atual?: unknown; rotulo?: unknown; total?: unknown; esgotadas?: unknown; proximaEm?: unknown } | null; cota?: unknown };
           const c = j.claude ?? {};
           const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
           const str = (v: unknown): string | null => (typeof v === "string" && v.length <= 80 ? v : null);
@@ -571,6 +571,7 @@ export async function fetchAccountStatus(host: string): Promise<AccountStatus | 
             modelName: typeof j.model === "string" && j.model.length <= 40 ? j.model : null,
             modelos: lerModelosClaude(j.modelos),
             esforcos: lerEsforcos(j.esforcos),
+            lateral: j.lateral === true,
             contas: ct && typeof ct === "object" ? { atual: str(ct.atual), rotulo: str(ct.rotulo), total: num(ct.total) ?? 1, esgotadas: num(ct.esgotadas) ?? 0, proximaEm: num(ct.proximaEm) } : null,
             providers: lerProvedores(j.providers),
             // Backend 1.9+: a cota de disco dela (null = sem cota); antes disso o campo não vem (a tela diz "backend antigo").

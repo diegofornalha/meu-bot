@@ -1,3 +1,4 @@
+import type { FalaLateral } from "../../shared/lateral";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -324,6 +325,15 @@ export function branchConversation(id: string, index: number): StoredConversatio
   if (conv === undefined || conv.busy) return undefined;
   if (!Number.isInteger(index) || index < 0 || index >= conv.backendMessages.length) return undefined;
   return toStored(cloneFrom(conv, conv.backendMessages.slice(0, index + 1), `Ramo de ${copyTitleBase(conv)}`, { id, index }));
+}
+
+/** "Continuar como conversa": a de origem e, em seguida, o que se falou ao lado. Vale com a de origem trabalhando. */
+export function continuarLateral(id: string, falas: readonly FalaLateral[]): StoredConversation | undefined {
+  const conv = conversations.get(id);
+  if (conv === undefined || falas.length === 0) return undefined;
+  // Um pedido ainda sem resposta fica resolvido no texto: o agente daqui não deve refazer o que o outro já está fazendo.
+  const aberta = conv.backendMessages.at(-1)?.role === "user" ? [{ role: "assistant" as const, content: "[a resposta a este pedido segue na conversa de origem]" }] : [];
+  return toStored(cloneFrom(conv, [...conv.backendMessages, ...aberta, ...falas], `Ao lado de ${copyTitleBase(conv)}`));
 }
 
 /** Conversa nova com um trecho do WhatsApp como contexto (vai como nota na primeira mensagem da pessoa). */

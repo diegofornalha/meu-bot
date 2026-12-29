@@ -198,6 +198,20 @@
 - O que ficou no app é genérico: a lista de modelos vem da máquina (`src/shared/modelos.ts`) e o primário e a reserva
   saem da corrente que o backend informa (`lib/fallback.ts`), como descrito nas duas primeiras seções deste guia.
 
+## Pergunta ao lado (28 dez 2026, backend 1.18.43)
+
+- O painel `#lateral` (`src/renderer/conversa/lateral.ts`) pergunta sobre a conversa aberta, mesmo com ela trabalhando.
+  O main (`src/main/conversa/lateral.ts`) manda o modelo `lateral` com `X-Meu-Bot-Lateral-De: <conversa>`, sem
+  `X-Conversation-Id`: nada disso fica no histórico, na memória nem nas sessões guardadas.
+- O backend (`backend-colima/lateral.js`) retoma a sessão da conversa com `--resume … --fork-session`, só com
+  ferramentas de leitura. A CLI copia o contexto e não escreve na sessão de origem; a cópia (`.jsonl`) é apagada no
+  fim. A sessão do turno em andamento fica em memória assim que a CLI diz o id (`onSessao`), porque no disco ela só
+  entra quando o turno termina.
+- Sem sessão (venceu em 6 h, ou outro provedor respondeu), vale a conversa em texto, que o app sempre manda numa
+  mensagem de sistema com `MARCA_LATERAL`. A marca é igual nos dois lados, e o teste confere.
+- Cada pergunta bifurca de novo, para enxergar o que a conversa já fez até ali; as falas anteriores do painel vão no
+  pedido. O botão só aparece quando o `/status` traz `lateral: true`.
+
 ## Esforço do Claude e modo Planejar (28 dez 2026, backend 1.18.41)
 
 - **Esforço.** As barrinhas ao lado do modelo (`src/renderer/conversa/esforco-claude.ts`, parte pura em

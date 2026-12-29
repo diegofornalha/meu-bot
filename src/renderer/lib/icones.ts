@@ -57,6 +57,7 @@ const TRACOS = {
   "check": [["path", {"d": "M20 6 9 17l-5-5"}]],
   "chevron-right": [["path", {"d": "m9 18 6-6-6-6"}]],
   "arrow-right": [["path", {"d": "M5 12h14"}], ["path", {"d": "m12 5 7 7-7 7"}]],
+  "message-square-plus": [["path", {"d": "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"}], ["path", {"d": "M12 7v6"}], ["path", {"d": "M9 10h6"}]],
   "message-square": [["path", {"d": "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"}]],
   "message-square-more": [["path", {"d": "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"}], ["path", {"d": "M8 10h.01"}], ["path", {"d": "M12 10h.01"}], ["path", {"d": "M16 10h.01"}]],
   "bot": [["path", {"d": "M12 8V4H8"}], ["rect", {"width": "16", "height": "12", "x": "4", "y": "8", "rx": "2"}], ["path", {"d": "M2 14h2"}], ["path", {"d": "M20 14h2"}], ["path", {"d": "M15 13v2"}], ["path", {"d": "M9 13v2"}]],

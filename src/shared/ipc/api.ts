@@ -1,4 +1,5 @@
 /** Contrato IPC · A superfície exposta às telas (window.meuBot) e os eventos do main. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
+import type { FalaLateral } from "../lateral";
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./depuracao";
 import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, ConferenciaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
 import type { AlertPrefs, BackendModel, ClienteMcp, ControleRemotoView, DonoInfo, NetState, SettingsUpdate, SettingsView, WindowInfo, ZoomAction, ZoomState } from "./app";
@@ -30,6 +31,8 @@ export interface MainEvents {
   "chat:assistant-start": ConversationRef;
   "chat:delta": ConversationRef & { text: string };
   "chat:done": DoneEvent;
+  /** Um pedaço da resposta de uma pergunta ao lado; a resposta inteira volta no invoke. */
+  "lateral:delta": ConversationRef & { text: string };
   "chat:error": ErrorEvent;
   "backend:status": BackendStatusEvent;
   /** Configurações mudaram em outra janela. */
@@ -375,6 +378,11 @@ export interface MeuBotClientApi {
   duplicateConversation(conversationId: string): Promise<StoredConversationView | null>;
   /** Nova conversa com o histórico até a mensagem de índice `index` (inclusive). */
   branchConversation(conversationId: string, index: number): Promise<StoredConversationView | null>;
+  /** Pergunta ao lado, sem entrar na conversa: `falas` é o que já se falou no painel. Devolve a resposta (ou o que veio antes de parar). */
+  lateralPerguntar(conversationId: string, falas: readonly FalaLateral[], pergunta: string): Promise<string>;
+  lateralParar(conversationId: string): Promise<void>;
+  /** As falas do painel viram uma conversa nova, com a de origem por trás. */
+  lateralContinuar(conversationId: string, falas: readonly FalaLateral[]): Promise<StoredConversationView | null>;
   /** Abre o diálogo de salvar; null se cancelado. */
   exportConversation(conversationId: string, format: ExportFormat): Promise<{ path: string } | null>;
   /** Sessão do Claude Code desta conversa (o .jsonl na máquina), para "Copiar ID"; null = ainda não há. */

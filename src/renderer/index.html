@@ -306,6 +306,14 @@
     </div>
   </div>
 
+  <aside id="lateral" class="lateral-painel" aria-labelledby="lateral-titulo" hidden>
+    <header><div><h2 id="lateral-titulo">Ao lado</h2><p id="lateral-de"></p></div><button type="button" id="lateral-fechar" class="mini-btn" title="Fechar (Esc)" aria-label="Fechar o painel ao lado"><span data-icone="x"></span></button></header>
+    <div id="lateral-falas" class="lateral-falas" role="log" aria-live="polite"></div>
+    <div class="lateral-pe">
+      <textarea id="lateral-input" rows="2" maxlength="8000" aria-label="Pergunta ao lado" placeholder="Pergunte sobre esta conversa…"></textarea>
+      <div class="lateral-acoes"><button type="button" id="lateral-continuar" class="btn btn-ghost btn-small" hidden>Continuar como conversa</button><button type="button" id="lateral-enviar" class="btn btn-primary btn-small">Perguntar</button></div>
+    </div>
+  </aside>
   <!-- Linha de uso (modo, conta e limites) e, no fim dela, a seta que recolhe a caixa de escrever (Cmd+B recolhe junto com
        a lateral e a barra de cima). A linha existe sempre que a caixa existe: com a linha de uso vazia ou com a caixa
        recolhida, a seta continua no mesmo lugar (recolhida, vira para cima e ganha o nome "Escrever"). -->
@@ -362,6 +370,8 @@
           <div id="claude-effort-list" class="mode-list" role="menu" aria-labelledby="claude-effort-titulo"></div>
         </div>
       </div>
+      <!-- Perguntar ao lado: abre o painel #lateral, que responde sem parar o trabalho da conversa (conversa/lateral.ts). -->
+      <button type="button" id="lateral-btn" class="mode-btn" title="Perguntar ao lado, sem parar esta conversa" aria-label="Perguntar ao lado, sem parar esta conversa" aria-expanded="false" aria-controls="lateral" hidden><span class="mode-icon" data-icone="message-square-plus" aria-hidden="true"></span></button>
       <!-- Atalho da lista lateral, para não precisar subir o mouse até o alternador do topo. -->
       <button type="button" id="list-mode-btn" class="mode-btn list-mode-btn" aria-label="Trocar a lista entre o meu-bot e o WhatsApp" hidden><span class="mode-icon" data-icone="message-circle" aria-hidden="true"></span></button>
     </div>
