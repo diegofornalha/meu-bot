@@ -1380,6 +1380,10 @@ const server = http.createServer(async (req, res) => {
     const convId = url.searchParams.get('conv') || '';
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(convId)) return json(res, 400, { error: { message: 'conv inválido', type: 'invalid_request_error' } });
     let removed = 0;
+    // O mapa só lembra a sessão por horas (TTL): o app manda as que guardou, e elas saem das pastas dos perfis.
+    const pedidas = (url.searchParams.get('sessoes') || '').split(',').filter((s) => /^[A-Za-z0-9-]{8,80}$/.test(s)).slice(-100);
+    const pastas = new Set(Object.values(MODELS).map((m) => m.cwd).filter(Boolean).map((c) => sessions.projectDir(c)));
+    for (const id of pedidas) for (const pasta of pastas) { try { fs.unlinkSync(path.join(pasta, `${id}.jsonl`)); removed++; } catch (_) { /* não é desta pasta */ } }
     for (const name of Object.keys(MODELS)) {
       const key = `${name}:${convId}`;
       const entry = sessions.get(key);

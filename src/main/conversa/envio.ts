@@ -13,12 +13,17 @@ import { getTunnelState } from "../maquina/tunnel";
 import { assertAnexos, levarAnexos } from "./anexos";
 import { ANEXOS_SEM_CLAUDE_MSG, type AnexoGuardado } from "./anexos-core";
 import { persistConversations, type Conversation } from "./conversation";
+import { comSessaoNova } from "./sessoes-core";
 import { modeloDoApp, SEM_MODO_GRATIS_MSG } from "../../shared/sem-paginas";
 
 /** Depois de um turno, guarda a sessão do Claude Code desta conversa (o .jsonl): a referência vale mesmo depois do TTL do backend. */
-export async function rememberClaudeSession(conv: { id: string; host: string; claude?: ClaudeSessionRef }): Promise<ClaudeSessionRef | null> {
+export async function rememberClaudeSession(conv: { id: string; host: string; claude?: ClaudeSessionRef; claudeAntigas?: string[] }): Promise<ClaudeSessionRef | null> {
   const ref = await fetchBackendSession(conv.host, conv.id);
-  if (ref !== null && (conv.claude === undefined || conv.claude.sessionId !== ref.sessionId)) { conv.claude = ref; persistConversations(); }
+  if (ref !== null && (conv.claude === undefined || conv.claude.sessionId !== ref.sessionId)) {
+    const antigas = comSessaoNova(conv.claudeAntigas, conv.claude?.sessionId, ref.sessionId);
+    if (antigas.length > 0) conv.claudeAntigas = antigas;
+    conv.claude = ref; persistConversations();
+  }
   return ref ?? conv.claude ?? null;
 }
 
