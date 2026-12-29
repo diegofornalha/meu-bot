@@ -17,6 +17,13 @@
 - **CRM só onde funciona:** em "Este Mac" o cartão do CRM não aparece (`cartaoCrm` devolve null), nem o "Já incluído"
   quando não sobra nada nele. Numa máquina por SSH, nada muda.
 
+## Importar um módulo de uma pasta deste computador (29 dez 2026)
+
+O campo do link em "Meus módulos" aceita também uma pasta (`/Users/…`, `~/…` ou `file:///…`), para instalar um módulo
+antes de publicá-lo. Ela precisa ser um repositório git: o que se instala é o último commit, com a mesma prévia. A
+origem fica como `file:///…` no origem.json (`pastaLocal`, `modulos-importar-core.ts`). `repoValido` não mudou: a
+entrada `repo` de um agregador, as fontes e as skills continuam sem pasta local.
+
 ## Ferramentas do agente num cartão "Usou N ferramentas", ao vivo numa linha (19 dez 2026)
 
 Antes, cada ferramenta que o agente usava virava uma linha solta na conversa ("rodou …", ou o nome cru com o JSON da

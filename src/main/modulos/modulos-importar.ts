@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ModuloPrevia, ModuloPreviaResultado, ModuloResultado } from "../../shared/ipc";
-import { MODULO_MAX_ARQUIVOS, conflito, linkDoModulo, montarPrevia, origemSh, removerOrigemSh } from "./modulos-importar-core";
+import { MODULO_MAX_ARQUIVOS, conflito, linkDoModulo, montarPrevia, pastaLocal, origemSh, removerOrigemSh } from "./modulos-importar-core";
 import { apagarCopia, arquivosDaCopia, fraseRepo, garantirRepo } from "./modulos-repos";
 import { IMPORTADOS, desligarModulo, esquecerImportados, ligarModulo, listarModulos, origemImportada } from "./modulos";
 import { runSsh } from "../whatsapp/whatsapp";
@@ -22,8 +22,13 @@ const PREVIA_VALE_MS = 30 * 60_000;
 
 export async function moduloPrevia(host: string, link: unknown): Promise<ModuloPreviaResultado> {
   const url = linkDoModulo(link);
-  if (url === null) return { ok: false, erro: "isso não parece o link de um repositório. Cole o endereço do repositório do módulo (https://github.com/dono/repositorio, de qualquer dono, ou outro servidor git) ou só dono/repositorio" };
+  if (url === null) return { ok: false, erro: "isso não parece o link de um repositório. Cole o endereço do repositório do módulo (https://github.com/dono/repositorio, de qualquer dono, ou outro servidor git), só dono/repositorio, ou a pasta dele neste computador (/Users/voce/meu-modulo)" };
   previas.delete(host);
+  const pasta = pastaLocal(url);
+  if (pasta !== null) {
+    if (!fs.existsSync(pasta)) return { ok: false, erro: `não achei a pasta ${pasta} neste computador` };
+    if (!fs.existsSync(path.join(pasta, ".git"))) return { ok: false, erro: `a pasta ${pasta} não é um repositório git: rode git init nela e faça um commit. O que é instalado é o último commit` };
+  }
   const b = await garantirRepo(url, null);
   if (!b.ok) return { ok: false, erro: fraseRepo(b) };
   let manifesto: string | null = null;

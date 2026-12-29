@@ -570,11 +570,11 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // Com a faixa fechada, o guia continua a um clique daqui.
     if (faixaFechada()) { const g = botaoComIcone("book-open", ROTULO_DO_GUIA, "btn-ghost btn-small"); g.addEventListener("click", abrirGuia); topo.append(g); }
     box.append(topo);
-    box.append(el("p", "hint modulos-origem", "Cole o link do repositório de um módulo, seu, de outra pessoa ou um fork que você mudou."), vistosDeImportar());
+    box.append(el("p", "hint modulos-origem", "Cole o link do repositório de um módulo, seu, de outra pessoa ou um fork que você mudou. Vale também a pasta dele neste computador (o último commit dela)."), vistosDeImportar());
     const form = el("form", "modulo-importar");
     const caixa = el("label", "modulo-importar-campo");
     const campo = el("input"); campo.type = "text"; campo.placeholder = "https://github.com/dono/repositorio"; campo.value = imp.link; campo.spellcheck = false;
-    campo.setAttribute("aria-label", "Link do repositório do módulo"); campo.disabled = imp.lendo || ocupado !== null;
+    campo.setAttribute("aria-label", "Link do repositório do módulo ou pasta neste computador"); campo.disabled = imp.lendo || ocupado !== null;
     campo.addEventListener("input", () => { imp.link = campo.value; });
     caixa.append(icone("link", 14), campo);
     campoImportar = campo;
