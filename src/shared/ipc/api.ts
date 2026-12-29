@@ -1,6 +1,7 @@
 /** Contrato IPC · A superfície exposta às telas (window.meuBot) e os eventos do main. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { ArquivosDoTurno, Desfeito, Mexeu } from "../desfazer";
 import type { FalaLateral } from "../lateral";
+import type { McpDoTurno } from "../mcps";
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./depuracao";
 import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, ConferenciaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
 import type { AlertPrefs, BackendModel, ClienteMcp, ControleRemotoView, DonoInfo, NetState, SettingsUpdate, SettingsView, WindowInfo, ZoomAction, ZoomState } from "./app";
@@ -73,6 +74,8 @@ export interface MainEvents {
   "chat:model": { conversationId: string; model: BackendModel };
   /** O agente usou uma ferramenta (modo agente): o que rodou/leu e o resultado resumido. */
   "chat:tool": { conversationId: string; tool: ToolEvent };
+  /** Os MCPs com que o Claude respondeu e o estado de cada um (linha de uso). Outra conta que continua a resposta manda a lista dela: vale a última. */
+  "chat:mcps": { conversationId: string; mcps: McpDoTurno[] };
   /** Conta e limites do Claude na máquina, depois de cada turno. */
   "chat:account": { host: string; status: AccountStatus | null };
   /** Pareamento do WhatsApp do Hermes em andamento. */

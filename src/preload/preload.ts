@@ -28,6 +28,7 @@ const MAIN_EVENT_CHANNELS: readonly MainEventChannel[] = [
   "chat:notice",
   "chat:model",
   "chat:tool",
+  "chat:mcps",
   "chat:account",
   "whatsapp:event",
   "statusline:progress",

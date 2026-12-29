@@ -30,6 +30,7 @@ import { evento } from "../app/depuracao";
 import { netState, noteNetworkError } from "../app/net";
 import { browserAgentPort } from "../navegador/browser";
 import { lerErroDoTurno, planoDeRetomada, type ErroDoTurno } from "../../shared/retomada";
+import { lerMcps, type McpDoTurno } from "../../shared/mcps";
 import { somarUso, usoDoChunk, type UsoDoTurno } from "../../shared/uso-conversa";
 import { gmailAgentePort } from "../google/gmail-api";
 import { looksLikeOffline, offlineMessage } from "../app/net-core";
@@ -115,6 +116,9 @@ interface PostOptions {
   onNotice?: ((text: string, tipo?: string) => void) | undefined;
   /** Atividade do agente (ferramenta usada / resultado), chunk x_meu_bot.tool. */
   onTool?: ((tool: ToolEvent) => void) | undefined;
+  /** Os MCPs de quem respondeu e o estado de cada um, chunk x_meu_bot.mcps (backend antigo não manda). Outra conta que
+   *  continua a resposta manda a lista dela: vale a última. */
+  onMcps?: ((mcps: McpDoTurno[]) => void) | undefined;
   extraHeaders?: Record<string, string> | undefined;
 }
 
@@ -149,7 +153,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
             if (!line.startsWith("data:")) continue;
             const data = line.slice(5).trim();
             if (data === "[DONE]") return;
-            let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; error?: { message?: string }; x_meu_bot?: { fallback?: { from: string; to: string; reason: string; tipo?: string }; tool?: ToolEvent; erro?: unknown; uso?: unknown }; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+            let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; error?: { message?: string }; x_meu_bot?: { fallback?: { from: string; to: string; reason: string; tipo?: string }; tool?: ToolEvent; mcps?: unknown; erro?: unknown; uso?: unknown }; usage?: { prompt_tokens?: number; completion_tokens?: number } };
             try { chunk = JSON.parse(data) as typeof chunk; } catch { continue; }
             const fb = chunk.x_meu_bot?.fallback;
             if (fb !== undefined) {
@@ -160,6 +164,8 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
             }
             const tool = chunk.x_meu_bot?.tool;
             if (tool !== undefined && (tool.kind === "use" || tool.kind === "result")) opts.onTool?.(tool);
+            const mcps = lerMcps(chunk.x_meu_bot?.mcps);
+            if (mcps !== undefined) opts.onMcps?.(mcps);
             erro = lerErroDoTurno(chunk.x_meu_bot?.erro) ?? erro;
             const choice = chunk.choices?.[0];
             if (typeof choice?.delta?.content === "string" && choice.delta.content !== "") {
@@ -204,11 +210,11 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
 
 const IDLE_MS = 60_000;
 
-async function postWithReconnect(host: string, localPort: number, apiKey: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<HttpReply> {
+async function postWithReconnect(host: string, localPort: number, apiKey: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void, onMcps?: (mcps: McpDoTurno[]) => void): Promise<HttpReply> {
   // Anexos: os caminhos também vão à parte, para o backend liberar a leitura das pastas deles (backend antigo ignora).
   const anexos = caminhosDosAnexos(messages);
   const body = JSON.stringify({ model, messages: toWire(messages), stream: true, ...(anexos.length === 0 ? {} : { x_meu_bot_anexos: anexos }) });
-  const opts: PostOptions = { overallMs: timeoutFor(model), idleMs: IDLE_MS, signal, onDelta, onNotice, onTool, extraHeaders };
+  const opts: PostOptions = { overallMs: timeoutFor(model), idleMs: IDLE_MS, signal, onDelta, onNotice, onTool, onMcps, extraHeaders };
   const started = Date.now();
   try {
     return await httpPostStream(localPort, "/v1/chat/completions", apiKey, body, opts);
@@ -342,11 +348,11 @@ async function readyTunnel(host: string, out: Sender | null, signal?: AbortSigna
 }
 
 /** Uma chamada completa ao backend (túnel pronto + POST + parse). Reutilizada pelo chat e pelas tarefas de fundo. */
-export async function chatCompletion(host: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<{ text: string; finishReason: string; streamed: boolean; resumed: boolean; provider: string; usage?: UsoDoTurno | undefined; erro?: ErroDoTurno | undefined }> {
+export async function chatCompletion(host: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void, onMcps?: (mcps: McpDoTurno[]) => void): Promise<{ text: string; finishReason: string; streamed: boolean; resumed: boolean; provider: string; usage?: UsoDoTurno | undefined; erro?: ErroDoTurno | undefined }> {
   const tunnel = await readyTunnel(host, out, signal);
   out?.send("backend:status", { host, state: "ready", detail: `túnel ativo · ${model}` });
   const t0 = Date.now();
-  const res = await postWithReconnect(host, tunnel.localPort, tunnel.apiKey, model, messages, out, signal, onDelta, extraHeaders, onNotice, onTool);
+  const res = await postWithReconnect(host, tunnel.localPort, tunnel.apiKey, model, messages, out, signal, onDelta, extraHeaders, onNotice, onTool, onMcps);
   const streamed = res.body === "";
   const resumed = String(res.headers["x-session-resumed"] ?? "") === "true";
   // Quem respondeu de fato (X-Provider do backend): a prova é o cabeçalho, não o que o modelo diz de si.
@@ -738,7 +744,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
       if (cancelled()) return;
       out.send("chat:notice", { conversationId, text: `⚠ ${notice}` });
       if (tipo !== "conta" && tipo !== "espera") out.send("backend:status", { host, state: "degraded", detail: notice });
-    }, (tool) => { if (!cancelled()) out.send("chat:tool", { conversationId, tool }); });
+    }, (tool) => { if (!cancelled()) out.send("chat:tool", { conversationId, tool }); }, (mcps) => { if (!cancelled()) out.send("chat:mcps", { conversationId, mcps }); });
     if (cancelled()) return null;
     // Quem respondeu fica na mensagem (a bolha mostra, o export leva, e sobrevive ao fechar/abrir).
     conv.backendMessages.push({ role: "assistant", content: text, provider, ...(fallbackNote === undefined ? {} : { fallback: fallbackNote }) });

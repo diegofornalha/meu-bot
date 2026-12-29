@@ -33,6 +33,7 @@ import { renderMarkdown } from "./lib/markdown.js";
 import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-modelos.js";
 import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
 import { separarFixadas } from "../shared/conversa-marcas.js";
+import type { McpDoTurno } from "../shared/mcps.js";
 import { linhasDoCartao } from "./lib/cartao-conversa-core.js";
 import { abrirCartaoConversa, fecharCartaoConversa } from "./conversa/cartao.js";
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
@@ -510,6 +511,8 @@ export interface Tab {
   context: ContextEvent | null;
   /** Último turno concluído (status line). */
   lastTurn: { ms: number; completion: number } | null;
+  /** Os MCPs da última resposta (status line); null = nenhuma ainda, ou quem respondeu não os informa. */
+  mcps: McpDoTurno[] | null;
   /** Mensagens escritas durante a resposta: saem sozinhas, na ordem, quando ela termina bem (lib/fila-core.ts). */
   fila: string[];
   /** Parar, recusa ou erro pausam a fila: as mensagens ficam e a pessoa manda quando quiser. */
@@ -674,8 +677,9 @@ let warnedThreshold = 0;
 
 /**
  * A linha de uso nunca quebra nem corta um grupo no meio: se não cabe, sobe um degrau de aperto de cada vez (última
- * resposta e detalhe do contexto, conta, idade e prazos, uso, medidores, folga entre grupos, contexto) até caber. Medido na linha, não na
- * janela: com a lista aberta ao lado a conversa é mais estreita que a janela.
+ * resposta e detalhe do contexto, conta, MCPs, idade e prazos, uso, medidores, folga entre grupos, MCPs com falha,
+ * contexto) até caber. Medido na linha, não na janela: com a lista aberta ao lado a conversa é mais estreita que a
+ * janela.
  */
 function apertarLinhaDeUso(): void {
   const aplica = (n: number): void => { for (let i = 1; i <= APERTO_MAX; i += 1) ctxLine.classList.toggle(`aperto-${i}`, i <= n); };
@@ -686,7 +690,7 @@ new ResizeObserver(() => apertarLinhaDeUso()).observe(ctxLine);
 /** A linha de uso aparece? O adicional Status line pela conta (estado do main) ou pela licença da máquina desta janela. */
 const comStatusline = (): boolean => statuslineAtiva(estadoDaStatusline(), statuslineAccess(license, windowHost, caps.planoExigido, caps.produto));
 
-/** Linha de uso acima da caixa de escrever, em grupos: Modelo, Contexto, Uso, Limites, Conta e Espaço. */
+/** Linha de uso acima da caixa de escrever, em grupos: Modelo, Contexto, Uso, MCPs, Limites, Conta e Espaço. */
 function paintContext(tab: Tab | null): void {
   // Zoom da janela fora de 100%: um segmento no fim (clique volta ao tamanho real), como a entrada de status do Cursor.
   // Sozinho ele é uma linha só ("Zoom 120%"); ao lado dos grupos vira mais um, com o rótulo em cima.
@@ -710,7 +714,7 @@ function paintContext(tab: Tab | null): void {
   const ctx = tab.context !== null && tab.context.tokens !== undefined && tab.context.budget !== undefined ? { tokens: tab.context.tokens, budget: tab.context.budget } : null;
   const segs = buildSegments({
     model: tab.model, ctx, ...(tab.context !== null && tab.context.total > 0 ? { ctxDica: describeContext(tab.context) } : {}),
-    turn: tab.lastTurn, uso: index.get(tab.id)?.uso ?? null, custo: caps.custoNaConversa, account, segments: statusLineSegs ?? account?.segments ?? null,
+    turn: tab.lastTurn, uso: index.get(tab.id)?.uso ?? null, custo: caps.custoNaConversa, mcps: tab.mcps, account, segments: statusLineSegs ?? account?.segments ?? null,
   });
   ctxLine.hidden = false;
   const nodes = gruposDaLinha(segs).map(noDoGrupo);
@@ -1936,7 +1940,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   messagesEl.addEventListener("scroll", () => { tab.followBottom = nearBottom(messagesEl); }, { passive: true });
   const tab: Tab = {
     id: conversationId, model, host, tabEl, titleEl, modelEl, dotEl, messagesEl, followBottom: true, currentAssistant: null,
-    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fila: [], filaPausada: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null,
+    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fila: [], filaPausada: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null, mcps: null,
     retomarEm: restored?.retomarEm ?? null, retomadaEl: null, retomando: false, retomadaTentativas: 0,
   };
   tabs.set(conversationId, tab);
@@ -2302,6 +2306,12 @@ window.meuBot.on("chat:context", (c: ContextEvent) => {
   if (tab === undefined) return;
   // "sent: 0" vem dos avisos de resumo; preserva a contagem do último envio.
   tab.context = { ...c, sent: c.sent === 0 && tab.context !== null ? tab.context.sent : c.sent };
+  if (tab.id === activeId) paintContext(tab);
+});
+window.meuBot.on("chat:mcps", ({ conversationId, mcps }) => {
+  const tab = tabs.get(conversationId);
+  if (tab === undefined) return;
+  tab.mcps = mcps;
   if (tab.id === activeId) paintContext(tab);
 });
 // A memória não tem mais editor nas Configurações: o agente a preenche sozinho e a pessoa ajusta pelo chat.
