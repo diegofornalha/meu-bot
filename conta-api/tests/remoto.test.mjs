@@ -129,6 +129,25 @@ test("pacote fora do formato, grande demais ou em excesso derruba só quem mando
   const afoito = await ponta(SUP, "navegador"); for (let i = 0; i < 121; i++) afoito.manda({ d: "a" }); assert.equal(await afoito.fechou(), 4008);
   pc.manda("ping"); await pc.quando((m) => m === "pong"); pc.ws.close();
 });
+test("a lista de computadores: só os que já ligaram o acesso, com o estado; sem o adicional, nada", async () => {
+  const lista = async (q) => chamar("GET", "/conta/remoto/computadores", await token(q));
+  assert.deepEqual((await lista(PRO)).corpo, { liberado: false, computadores: [] }); assert.equal((await chamar("GET", "/conta/remoto/computadores", "x")).status, 401);
+  const c0 = (await lista(ANA)).corpo.computadores; assert.deepEqual(c0.map((c) => [c.device, c.nome, c.apps.map((a) => a.app), c.apps.some((a) => a.noAr)]), [[PC[ANA], "mac", ["meu-bot", APP], false]]); assert.equal(typeof c0[0].apps[1].vistoEm, "number");
+  const pc = await ponta(ANA, "computador"); assert.deepEqual((await lista(ANA)).corpo.computadores[0].apps[1], { app: APP, noAr: true, vistoEm: null }); pc.ws.close(1000, "");
+});
+test("a auditoria: só o próprio computador conta, só ações da lista e sem conversa", async () => {
+  const manda = async (dev, x) => (await chamar("POST", "/conta/remoto/registro", await token(ANA, dev), { device: PC[ANA], app: APP, acao: "navegador-aprovado", navegador: "Safari no iPhone", ...x })).status;
+  assert.equal(await manda(PC[ANA], {}), 200); assert.equal(await manda(null, {}), 403); assert.equal(await manda(PC[ANA], { acao: "mensagem" }), 400); assert.equal(await manda(PC[ANA], { navegador: "<script>" }), 400);
+  const r = await DB.prepare("SELECT * FROM auditoria WHERE conta_id = ?1").bind(ANA).all(); const linha = r.results.map((x) => JSON.stringify(x)).filter((x) => x.includes("acesso-web.")); assert.equal(linha.length, 1); assert.match(linha[0], /navegador-aprovado.*Safari no iPhone/);
+});
+test("a página /remoto tem regra própria: sem Analytics, sem imagem de fora, e fala só com a nossa API", async () => {
+  const { default: w } = await import("../dist/index.js"), pedidos = [];
+  const env = { API_ORIGIN: API, AUTH_ORIGIN: "https://auth-staging.agentesgrok.com", CONSOLE_ORIGIN: CONSOLE, SITE_ORIGIN: "https://site-staging.agentesgrok.com", CANAL: "staging", GA_ID: "G-ABCDEF1234", ASSETS: { fetch: async (r) => { pedidos.push(new URL(r.url).pathname); return new Response("ok"); } } };
+  const csp = async (c) => (await w.fetch(new Request(CONSOLE + c), env, { waitUntil() {} })).headers.get("content-security-policy");
+  const r = await csp("/remoto"); assert.match(r, /default-src 'none'/); assert.ok(r.includes(`connect-src ${API} wss://conta-staging.agentesgrok.com;`)); assert.match(r, /img-src 'self' data:;/); assert.doesNotMatch(r, /google/);
+  assert.equal(await csp("/remoto/remoto.js"), r); assert.match(await csp("/account/overview"), /google/); await csp("/remotos");
+  assert.deepEqual(pedidos, ["/remoto/index.html", "/remoto/remoto.js", "/console/index.html", "/console/index.html"]);
+});
 test("no máximo cinco navegadores; tirar o computador da conta derruba todos", async () => {
   const pc = await ponta(ANA, "computador"), navs = []; for (let i = 0; i < 5; i++) navs.push(await ponta(ANA, "navegador"));
   const { passe } = (await pedir(ANA, "navegador")).corpo; assert.equal((await abrir(passe)).status, 429);

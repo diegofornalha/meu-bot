@@ -68,7 +68,8 @@ test("a lista de pedidos é fechada: terminal, tela, arquivos e o resto não exi
   for (const x of ["terminal_digitar", "ui_clicar", "nav_js", "print_janela", "constructor", "apagar", ""]) assert.equal(ler({ id: 1, c: x, conversa: "x", texto: "y" }), null, x);
   for (const x of [{ c: "listar" }, { id: -1, c: "listar" }, { id: 1, c: "enviar", conversa: "x", texto: "  " }, { id: 1, c: "ler" }, { id: 1, c: "enviar", conversa: "x", texto: "a".repeat(100_001) }]) assert.equal(ler(x), null);
   assert.equal(core.lerPedido("[]"), null); assert.equal(core.lerPedido("x"), null);
-  assert.equal(core.nomeDoNavegador('{"c":"ola","nome":"Safari\\n<b>no</b> iPhone"}'), "Safari b no b iPhone");
+  const ola = (nome, x = {}) => core.lerOla(JSON.stringify({ c: "ola", nome, ...x })); assert.deepEqual(ola("Safari no iPhone", { novo: true, pediu: true }), { nome: "Safari no iPhone", novo: true, pediu: true }); assert.equal(core.lerOla('{"c":"listar"}'), null);
+  for (const x of ["Safari no iPhone Código 482 913", "482 913", "Safari no iPhone\nCódigo: 482 913", "<b>Safari</b>", ""]) assert.equal(ola(x).nome, "Navegador", "o nome não leva texto de fora para a pergunta");
   const atender = fonte("main/acesso-web/atender.ts");
   assert.doesNotMatch(atender, /term-api|navegador\/|executeJavaScript|child_process|controle-remoto-core/, "não encosta no que mexe na tela, no terminal ou nos arquivos");
 });
@@ -99,7 +100,7 @@ async function montar({ perguntar = async () => true, passes = ["p"], atender = 
     perguntar: (p) => { estado.perguntas.push(p); return perguntar(p); },
     atender: (p) => { estado.pedidos.push(p); return atender(p); }, mudou() {}, log: (t) => estado.logs.push(t),
   });
-  const entrar = async (nav, { nome = "iPhone", fixada = null, antesDoNome = () => {} } = {}) => {
+  const entrar = async (nav, { nome = "Safari no iPhone", fixada = null, pediu = true, novo = false, antesDoNome = () => {} } = {}) => {
     const de = `nav-${++n}`, lidas = [], olhos = new Set(); let caiu = false, cru = null, sessao = null;
     const acorda = () => { for (const o of [...olhos]) o(); };
     const ate = (f) => new Promise((ok, nao) => { const t = setTimeout(() => nao(new Error("não chegou: " + JSON.stringify({ lidas, caiu, logs: estado.logs }))), 3000); const ver = () => { const v = f(); if (v) { clearTimeout(t); olhos.delete(ver); ok(v); } }; olhos.add(ver); ver(); });
@@ -108,7 +109,7 @@ async function montar({ perguntar = async () => true, passes = ["p"], atender = 
     const a = await c.apertoDoNavegador(nav, LUGAR, fixada); manda(a.h1); await ate(() => cru);
     const r = await a.receber(cru); sessao = r.sessao; manda(r.h3);
     const dizer = async (o) => { for (const d of await sessao.cifrar(JSON.stringify(o))) manda(d); };
-    await new Promise((r) => setTimeout(r, 5)); antesDoNome(); await dizer({ c: "ola", nome });
+    await new Promise((r) => setTimeout(r, 5)); antesDoNome(); await dizer({ c: "ola", nome, novo, pediu });
     return { de, codigo: r.codigo, computador: r.outro, lidas, dizer, manda, quando: (f) => ate(() => lidas.find(f)), fechou: () => ate(() => caiu), sair: () => ws.onmessage({ data: JSON.stringify({ t: "saiu", de }) }) };
   };
   ponta.ligar(); await new Promise((r) => setTimeout(r, 10));
@@ -117,12 +118,15 @@ async function montar({ perguntar = async () => true, passes = ["p"], atender = 
 test("navegador novo só entra depois do sim no computador, com o mesmo código; depois entra direto; remover derruba", async () => {
   let responder; const m = await montar({ perguntar: () => new Promise((r) => { responder = r; }) }), nav = await c.novaIdentidade();
   const a = await m.entrar(nav); await a.quando((x) => x.t === "espera");
-  assert.equal(m.estado.perguntas[0].codigo, a.codigo); assert.equal(m.estado.perguntas[0].nome, "iPhone"); assert.deepEqual(m.ponta.dentro, []);
+  assert.equal(m.estado.perguntas[0].codigo, a.codigo); assert.equal(m.estado.perguntas[0].nome, "Safari no iPhone"); assert.deepEqual(m.ponta.dentro, []);
   responder(true); await a.quando((x) => x.t === "pronto"); assert.equal(m.estado.lista[0].chave, nav.publica);
   await a.dizer({ id: 7, c: "listar" }); assert.deepEqual(await a.quando((x) => x.id === 7), { t: "r", id: 7, ok: true, dados: { fiz: "listar" } });
   a.sair(); const b = await m.entrar(nav, { fixada: a.computador }); await b.quando((x) => x.t === "pronto"); assert.equal(m.estado.perguntas.length, 1, "não pergunta de novo");
   m.ponta.remover(nav.publica); await b.fechou(); assert.deepEqual([m.estado.lista, m.ponta.dentro], [[], []]);
-  const d = await m.entrar(nav); await d.quando((x) => x.t === "espera"); assert.equal(m.estado.perguntas.length, 2, "removido precisa ser aprovado de novo");
+  const sem = await m.entrar(nav, { pediu: false }); assert.equal((await sem.quando((x) => x.t === "recusado")).motivo, "removido"); await sem.fechou(); assert.equal(m.estado.perguntas.length, 1, "sem o toque da pessoa, nada aparece no computador");
+  const d = await m.entrar(nav); await d.quando((x) => x.t === "espera"); assert.equal(m.estado.perguntas.length, 2, "removido precisa ser aprovado de novo"); responder(true); await d.quando((x) => x.t === "pronto"); d.sair();
+  // Aprovado que perdeu a chave do computador: pergunta de novo, e o "não" tira o acesso que ele tinha.
+  const e = await m.entrar(nav, { novo: true }); await e.quando((x) => x.t === "espera"); assert.equal(m.estado.perguntas.length, 3); responder(false); assert.equal((await e.quando((x) => x.t === "recusado")).motivo, "negado"); await e.fechou(); assert.deepEqual(m.estado.lista, []);
   m.ponta.desligar();
 });
 test("sem o sim não faz nada: negado, pedido antes da hora, segundo pedido ao mesmo tempo e pedido fora da lista", async () => {
