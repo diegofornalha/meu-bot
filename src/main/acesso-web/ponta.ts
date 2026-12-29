@@ -4,7 +4,7 @@
  * computador não pede nada. Sem Electron: o que é do app entra por `Dependencias`.
  */
 import { apertoDoComputador, type Aperto, type Identidade, type Sessao } from "../../shared/acesso-web-cripto";
-import { APROVAR_MS, ESPERA_SEM_ACESSO_MS, comNavegador, esperaMs, lerPedido, nomeDoNavegador, type AoVivo, type NavegadorAprovado, type Pedido } from "./acesso-web-core";
+import { APERTO_MS, APROVAR_MS, TetoDeApertos, type Tentativa, ESPERA_SEM_ACESSO_MS, comNavegador, esperaMs, lerPedido, nomeDoNavegador, type AoVivo, type NavegadorAprovado, type Pedido } from "./acesso-web-core";
 
 export interface Soquete { send(texto: string): void; close(): void; onopen: (() => void) | null; onmessage: ((e: { data: unknown }) => void) | null; onclose: (() => void) | null }
 export interface PedidoDeAprovacao { codigo: string; nome: string; /** Avisa quando não adianta mais responder (saiu ou passou do prazo). */ cancelado: AbortSignal }
@@ -20,7 +20,7 @@ export interface Dependencias {
   mudou(): void;
   log(texto: string): void;
 }
-interface Visita { aperto: Awaited<ReturnType<typeof apertoDoComputador>> | null; sessao: Sessao | null; codigo: string; chave: string; estado: "apertando" | "nome" | "espera" | "dentro"; assiste: string | null; fila: Promise<void>; saida: Promise<void>; fim: AbortController }
+interface Visita { tentativa: Tentativa | null; aperto: Awaited<ReturnType<typeof apertoDoComputador>> | null; sessao: Sessao | null; codigo: string; chave: string; estado: "apertando" | "nome" | "espera" | "dentro"; assiste: string | null; fila: Promise<void>; saida: Promise<void>; fim: AbortController }
 
 const VIVO_MS = 30_000, JUNTAR_MS = 250;
 const deu = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -30,6 +30,8 @@ export class PontaDoComputador {
   #ligada = false; #aberta = false; #tentativa = 0; #respondeu = true; #vez = 0;
   #religar: ReturnType<typeof setTimeout> | undefined; #pulso: ReturnType<typeof setInterval> | undefined;
   #perguntando = false;
+  /** Vive no computador, e não no servidor: é do servidor que ele protege. Cair e religar não zera. */
+  readonly #teto = new TetoDeApertos();
   readonly #visitas = new Map<string, Visita>();
   /** Texto ao vivo que ainda não saiu, por conversa: vai em blocos, não letra a letra. */
   readonly #juntando = new Map<string, { texto: string; timer: ReturnType<typeof setTimeout> }>();
@@ -116,7 +118,7 @@ export class PontaDoComputador {
   #chegou(de: string, pacote: string): void {
     let v = this.#visitas.get(de);
     if (v === undefined) {
-      v = { aperto: null, sessao: null, codigo: "", chave: "", estado: "apertando", assiste: null, fila: Promise.resolve(), saida: Promise.resolve(), fim: new AbortController() };
+      v = { tentativa: null, aperto: null, sessao: null, codigo: "", chave: "", estado: "apertando", assiste: null, fila: Promise.resolve(), saida: Promise.resolve(), fim: new AbortController() };
       this.#visitas.set(de, v);
     }
     const eu = v;
@@ -128,7 +130,10 @@ export class PontaDoComputador {
   }
   async #tratar(de: string, v: Visita, pacote: string): Promise<void> {
     if (v.estado === "apertando") {
-      if (v.aperto === null) { v.aperto = await apertoDoComputador(this.d.identidade, this.d.lugar, pacote); this.#cru({ para: de, d: v.aperto.h2 }); return; }
+      if (v.aperto === null) {
+        v.tentativa = this.#teto.gastar(Date.now());
+        if (v.tentativa === null) throw new Error("apertos de mão demais nesta hora");
+        v.aperto = await apertoDoComputador(this.d.identidade, this.d.lugar, pacote); this.#cru({ para: de, d: v.aperto.h2 }); return; }
       const a: Aperto = await v.aperto.receber(pacote);
       v.sessao = a.sessao; v.codigo = a.codigo; v.chave = a.outro; v.estado = "nome";
       return;
@@ -136,9 +141,14 @@ export class PontaDoComputador {
     const texto = await v.sessao!.decifrar(pacote);
     if (texto === null) return;
     if (v.estado === "nome") {
+      if (v.tentativa === null || Date.now() - v.tentativa.quando > APERTO_MS) throw new Error("demorou demais para se apresentar");
       const nome = nomeDoNavegador(texto);
       if (nome === null) throw new Error("não se apresentou");
-      if (this.d.aprovados.ler().some((n) => n.chave === v.chave)) { this.#entrar(de, v); return; }
+      if (this.d.aprovados.ler().some((n) => n.chave === v.chave)) { this.#teto.devolver(v.tentativa); this.#entrar(de, v); return; }
+      if (!this.#teto.aceitaNovo(Date.now())) {
+        this.d.log("navegador novo recusado: tentativas demais nesta hora");
+        this.#mandar(de, v, { t: "recusado", motivo: "tentativas" }); await v.saida; this.#expulsar(de); return;
+      }
       v.estado = "espera";
       // Sem segurar a fila: enquanto a pessoa decide, o que chegar deste navegador é tratado (e recusado) abaixo.
       void this.#aprovar(de, v, nome);

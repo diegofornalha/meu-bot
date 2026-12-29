@@ -7,6 +7,10 @@
 > conexão no app, a auditoria de aprovar e remover, a bolha da mensagem que veio do celular e a recusa no
 > Claude Code Compartilhado e no app de gestão.
 
+> **Cuidados que a etapa 2 precisa cumprir** (revisão de segurança de 29 dez 2026): a página não religa sozinha antes de
+> aprovada, porque cada religação daria um código novo a quem estivesse no meio; e sair da conta apaga os navegadores
+> aprovados naquele computador.
+
 ## Context
 
 O Conductor deixa controlar o Mac pelo iPhone, com um app próprio. A pessoa quer o mesmo no meu-bot, mas **pela web**: abre um endereço no celular, entra com o Google e usa. Sem app na Apple nem no Android.

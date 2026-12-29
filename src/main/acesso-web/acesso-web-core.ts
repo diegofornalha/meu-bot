@@ -9,6 +9,32 @@ export const NAVEGADORES_GUARDADOS_MAX = 20;
 /** Quanto a pessoa tem para aprovar um navegador novo no computador. */
 export const APROVAR_MS = 5 * 60_000;
 
+/**
+ * Quantos apertos de mão por hora podem ficar sem dar em um navegador já aprovado. Quem controla o servidor do meio vê o
+ * código assim que o computador responde e pode desistir em silêncio; sem este teto, repetiria até sair o mesmo código
+ * que está no celular. Passou do teto, navegador novo é recusado até a hora virar; os aprovados seguem entrando.
+ */
+export const APERTOS_NOVOS_POR_HORA = 10;
+/** Acima disto numa hora, nem responde: só um servidor hostil chega aqui. */
+export const APERTOS_POR_HORA_MAX = 500;
+/** Do primeiro pacote à apresentação. Sem prazo, daria para guardar apertos e usar um depois de a hora virar. */
+export const APERTO_MS = 60_000;
+export interface Tentativa { quando: number }
+export class TetoDeApertos {
+  #gastas: Tentativa[] = [];
+  #valendo(agoraMs: number): Tentativa[] { return (this.#gastas = this.#gastas.filter((t) => agoraMs - t.quando < 3_600_000)); }
+  /** Conta antes de responder: desistir no meio também gasta. null = não responda. */
+  gastar(agoraMs: number): Tentativa | null {
+    if (this.#valendo(agoraMs).length >= APERTOS_POR_HORA_MAX) return null;
+    const t = { quando: agoraMs };
+    this.#gastas.push(t);
+    return t;
+  }
+  /** Era um navegador aprovado: sai só a tentativa dele. As dos outros ficam, por mais que ele religue. */
+  devolver(t: Tentativa | null): void { this.#gastas = this.#gastas.filter((x) => x !== t); }
+  aceitaNovo(agoraMs: number): boolean { return this.#valendo(agoraMs).length <= APERTOS_NOVOS_POR_HORA; }
+}
+
 export type Pedido =
   | { id: number; c: "listar" }
   | { id: number; c: "ler"; conversa: string; ultimas: number }

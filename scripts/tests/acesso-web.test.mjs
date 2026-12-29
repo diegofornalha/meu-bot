@@ -99,7 +99,7 @@ async function montar({ perguntar = async () => true, passes = ["p"], atender = 
     perguntar: (p) => { estado.perguntas.push(p); return perguntar(p); },
     atender: (p) => { estado.pedidos.push(p); return atender(p); }, mudou() {}, log: (t) => estado.logs.push(t),
   });
-  const entrar = async (nav, { nome = "iPhone", fixada = null } = {}) => {
+  const entrar = async (nav, { nome = "iPhone", fixada = null, antesDoNome = () => {} } = {}) => {
     const de = `nav-${++n}`, lidas = [], olhos = new Set(); let caiu = false, cru = null, sessao = null;
     const acorda = () => { for (const o of [...olhos]) o(); };
     const ate = (f) => new Promise((ok, nao) => { const t = setTimeout(() => nao(new Error("não chegou: " + JSON.stringify({ lidas, caiu, logs: estado.logs }))), 3000); const ver = () => { const v = f(); if (v) { clearTimeout(t); olhos.delete(ver); ok(v); } }; olhos.add(ver); ver(); });
@@ -108,7 +108,7 @@ async function montar({ perguntar = async () => true, passes = ["p"], atender = 
     const a = await c.apertoDoNavegador(nav, LUGAR, fixada); manda(a.h1); await ate(() => cru);
     const r = await a.receber(cru); sessao = r.sessao; manda(r.h3);
     const dizer = async (o) => { for (const d of await sessao.cifrar(JSON.stringify(o))) manda(d); };
-    await dizer({ c: "ola", nome });
+    await new Promise((r) => setTimeout(r, 5)); antesDoNome(); await dizer({ c: "ola", nome });
     return { de, codigo: r.codigo, computador: r.outro, lidas, dizer, manda, quando: (f) => ate(() => lidas.find(f)), fechou: () => ate(() => caiu), sair: () => ws.onmessage({ data: JSON.stringify({ t: "saiu", de }) }) };
   };
   ponta.ligar(); await new Promise((r) => setTimeout(r, 10));
@@ -134,6 +134,29 @@ test("sem o sim não faz nada: negado, pedido antes da hora, segundo pedido ao m
   assert.equal(m.estado.perguntas[0].cancelado.aborted, true, "a pergunta some da tela"); assert.deepEqual(m.estado.pedidos, []); m.ponta.desligar();
   const s = await montar(), t = await s.entrar(await c.novaIdentidade()); await t.quando((y) => y.t === "pronto");
   await t.dizer({ id: 1, c: "terminal_digitar", texto: "rm" }); await t.fechou(); assert.deepEqual(s.estado.pedidos, []); s.ponta.desligar();
+});
+test("o servidor do meio não consegue sortear códigos até bater: o computador limita as tentativas, e os aprovados seguem entrando", async () => {
+  const m = await montar(), amigo = await c.novaIdentidade(), mau = await c.novaIdentidade();
+  const antes = await m.entrar(amigo); await antes.quando((x) => x.t === "pronto"); antes.sair();
+  // O ataque: aperto atrás de aperto com a mesma chave, desistindo em silêncio quando o código não serve.
+  for (let i = 0; i < 40; i++) { const a = await c.apertoDoNavegador(mau, LUGAR, null); m.ws().onmessage({ data: JSON.stringify({ t: "m", de: `mau-${i}`, d: a.h1 }) }); await new Promise((r) => setTimeout(r, 1)); m.ws().onmessage({ data: JSON.stringify({ t: "saiu", de: `mau-${i}` }) }); }
+  const perguntas = m.estado.perguntas.length, achou = await m.entrar(mau);
+  assert.equal((await achou.quando((x) => x.t === "recusado")).motivo, "tentativas"); await achou.fechou();
+  assert.equal(m.estado.perguntas.length, perguntas, "a pergunta nem aparece no computador");
+  // Cair e religar não zera a conta; o navegador já aprovado entra, quantas vezes precisar.
+  m.ponta.acordar(); await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await (await m.entrar(mau)).quando((x) => x.t === "recusado")).motivo, "tentativas");
+  for (let i = 0; i < 15; i++) { const b = await m.entrar(amigo); await b.quando((x) => x.t === "pronto"); b.sair(); }
+  assert.equal((await (await m.entrar(mau)).quando((x) => x.t === "recusado")).motivo, "tentativas", "forçar o aprovado a religar não devolve tentativas ao atacante");
+  m.ponta.desligar();
+  const t = new core.TetoDeApertos(); for (let i = 0; i < 10; i++) t.gastar(i); assert.equal(t.aceitaNovo(10), true); t.gastar(11); assert.equal(t.aceitaNovo(11), false); assert.equal(t.aceitaNovo(3_600_011), true, "a hora vira");
+  const n = new core.TetoDeApertos(); for (let i = 0; i < 50; i++) { n.devolver(n.gastar(i)); } n.gastar(60); assert.equal(n.aceitaNovo(60), true, "religar um aprovado não gasta");
+  const x = new core.TetoDeApertos(); for (let i = 0; i < core.APERTOS_POR_HORA_MAX; i++) assert.notEqual(x.gastar(0), null); assert.equal(x.gastar(1), null, "acima do máximo nem responde");
+});
+test("aperto de mão guardado para depois não vale", async (t) => {
+  const m = await montar(), agora = Date.now; t.after(() => { Date.now = agora; });
+  const x = await m.entrar(await c.novaIdentidade(), { antesDoNome: () => { Date.now = () => agora() + core.APERTO_MS + 1; } });
+  await x.fechou(); assert.deepEqual([m.estado.perguntas.length, m.estado.lista], [0, []]); m.ponta.desligar();
 });
 test("a resposta ao vivo vai em blocos, na ordem, só a quem está naquela conversa; erro do pedido volta como erro", async () => {
   const m = await montar({ atender: (p) => { if (p.c === "parar") throw new Error("não existe"); return {}; } });

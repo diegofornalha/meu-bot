@@ -7,7 +7,9 @@
  *  2. computador → `h2.`: a chave fixa dele, uma chave só desta conexão e um número sorteado.
  *  3. navegador → `h3.`: a chave fixa dele, a desta conexão e o número sorteado.
  * O código de 6 números sai do resumo dos três. Quem estiver no meio precisa se prender no passo 1 ou 2 sem conhecer o
- * sorteio do outro lado, então acerta o mesmo código nas duas telas uma vez em um milhão, e sem poder tentar de novo.
+ * sorteio do outro lado, então acerta o mesmo código nas duas telas uma vez em um milhão por tentativa. Isto só vale com
+ * poucas tentativas, e quem usa estas funções é que limita: no computador, `TetoDeApertos` (acesso-web-core.ts); na
+ * página, um código por toque da pessoa, sem tentar de novo sozinha enquanto o navegador não foi aprovado.
  * As chaves da conversa juntam três trocas ECDH P-256: a desta conexão (o que passou não se abre depois) e as duas
  * fixas (cada lado prova que é quem diz). Cada direção tem a sua chave AES-GCM e conta os pacotes: repetido, fora de
  * ordem, faltando ou mexido não abre, e a conexão cai.
