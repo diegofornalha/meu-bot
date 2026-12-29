@@ -13,7 +13,7 @@ import { avisoLimiteNoChat } from "../lib/contas-claude.js";
 import type { AnexoEscolhido } from "../../shared/ipc";
 import { podeEnviar } from "../lib/anexos-core.js";
 import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
-import { faseAoTerminar } from "../lib/envio-core.js";
+import { criarVoltaDoTurno, faseAoTerminar } from "../lib/envio-core.js";
 import type { FimDoTurno, ResultadoDoEnvio } from "../recursos/api.js";
 import { ganchos } from "./ganchos.js";
 import { ordemNaConversa } from "./acesso-web.js";
@@ -56,17 +56,30 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
     tab.retomando = false;
     fimDoTurno(tab, "erro");
   } finally {
-    turnoVoltou(tab);
+    // O main respondeu: ele já aceita outra mensagem. A conversa só é solta sabendo como o turno terminou.
+    volta.envioRespondeu(tab, ctx.tabs.has(tab.id), tab.fimDoTurno);
   }
 }
+
+/**
+ * Junta as duas notícias do fim do turno, que chegam do main por caminhos diferentes e às vezes trocadas: o aviso
+ * (chat:done ou chat:error) e a resposta do envio (lib/envio-core.ts › criarVoltaDoTurno). A conversa é solta quando
+ * as duas chegaram: assim o `conversa.aoLiberar` dos recursos vem sempre depois do `aoTerminarTurno` do mesmo turno.
+ */
+const volta = criarVoltaDoTurno<Tab>({
+  soltar: (tab) => { turnoVoltou(tab); },
+  agendar: (f, ms) => window.setTimeout(f, ms),
+  cancelar: (prazo) => { clearTimeout(prazo as number); },
+});
 
 /** O turno acabou no main (que já aceita outra mensagem): solta a aba e avisa os recursos que esperavam por isso. */
 function turnoVoltou(tab: Tab): void {
   if (ctx.tabs.has(tab.id)) {
     ctx.setBusy(tab, false);
     if (faseAoTerminar(true, ctx.sendPhase.get(tab.id)) === null) ctx.setSendPhase(tab, null);
-    // O chat:done/chat:error chegam antes da resposta do invoke: aqui já se sabe como o turno terminou. Quem guardou
-    // mensagens para depois da resposta (o recurso da Fila de mensagens) manda a próxima agora, ou pausa se não terminou bem.
+    // Aqui já se sabe como o turno terminou (`volta`, acima, esperou o aviso; null só quando ele não veio no prazo).
+    // Quem guardou mensagens para depois da resposta (o recurso da Fila de mensagens) manda a próxima agora, ou pausa
+    // se não terminou bem.
     ganchos.conversaLiberou(tab.id, tab.fimDoTurno);
   } else if (faseAoTerminar(false, ctx.sendPhase.get(tab.id)) === null) {
     // A aba foi fechada no meio da resposta: sem isto a fase "streaming" ficava guardada pelo id da conversa, e ela
@@ -77,6 +90,8 @@ function turnoVoltou(tab: Tab): void {
 
 /** Mensagem que a pessoa mandou pelo celular (Acesso pela web): o main já começou o turno; a aba mostra e acompanha. */
 export function receberDaWeb(tab: Tab, text: string): void {
+  // O turno anterior ainda esperava o aviso do fim para soltar a aba: este já começou no main, quem a solta é o fim dele.
+  volta.esquecer(tab);
   desmarcarRetomada(tab, null);
   const antes = ctx.index.get(tab.id)?.messages ?? [];
   ctx.appendMessage(tab, "user", text, antes.length, { pelaWeb: true });
@@ -261,6 +276,8 @@ export function ligarEnvio(): void {
     markUnread(tab);
     ctx.maybeNotify(tab, tab.pendingText);
     if (tab.navSitesTurn.size > 0) { ctx.offerSkillFromTurn(tab); tab.navSitesTurn = new Set(); }
+    // A resposta do envio chegou antes deste aviso: a conversa é solta agora, com a resposta já no lugar.
+    volta.fimTratado(tab);
   });
   // A máquina não tem mais o modelo desta conversa: o main já a passou para o de recuo; a aba acompanha.
   window.meuBot.on("chat:model", ({ conversationId, model }) => { const tab = ctx.tabs.get(conversationId); if (tab !== undefined) ctx.setTabModel(tab, model); });
@@ -290,6 +307,7 @@ export function ligarEnvio(): void {
     offerBackendInstall(tab, e.message);
     markUnread(tab);
     ctx.maybeNotify(tab, e.message);
+    volta.fimTratado(tab);
   });
   // As abas que voltaram do disco com retomada marcada ganham o aviso logo; depois, o relógio é conferido de tempo em tempo.
   setTimeout(conferirRetomadas, 3000);

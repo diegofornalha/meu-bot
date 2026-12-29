@@ -147,7 +147,7 @@ Desde o contrato 2, a **conversa** (`api.conversa`): as abas de conversa desta j
 | `aoMudar(ouvinte)` | A caixa de escrever foi repintada (outra conversa à frente, resposta que começou ou terminou): é a hora de redesenhar |
 | `aoMandarDuranteAResposta(dica, ficar)` | Fica com o que a pessoa manda enquanto a conversa responde: a caixa segue livre, mostra `dica` e entrega cada mensagem a `ficar(conversa, texto)` em vez de mandá-la. Só texto: com anexos, nada sai da caixa. Sem ninguém inscrito, a caixa trava até a resposta acabar |
 | `aoTerminarTurno(ouvinte)` | A resposta terminou: `"ok"`, `"cancelado"`, `"recusado"` ou `"erro"`. A conversa ainda está ocupada |
-| `aoLiberar(ouvinte)` | A conversa aceita outra mensagem; `fim` é como o turno terminou (`null` = não se soube) |
+| `aoLiberar(ouvinte)` | A conversa aceita outra mensagem; `fim` é como o turno terminou. Vem sempre depois do `aoTerminarTurno` do mesmo turno: o app espera o aviso do fim antes de soltar a conversa (`src/renderer/lib/envio-core.ts › criarVoltaDoTurno`). `null` = o turno acabou sem aviso (o pedido foi recusado antes de começar) |
 | `aoMandarAMao(ouvinte)` | Uma mensagem vai sair pela caixa, pela retomada depois do limite, pelo controle externo ou pelo `enviar` de um recurso |
 | `aoFechar(ouvinte)` | A conversa saiu das abas desta janela: o que o recurso guardava dela não serve mais |
 | `enviar(conversa, texto)` | Manda como um envio à mão, esteja a conversa à frente ou não; devolve `"ok"`, `"fechada"`, `"ocupada"` ou `"desconhecida"` |
