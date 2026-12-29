@@ -17,6 +17,8 @@
   --user: #e8f0ff; --assistant: #ffffff; --code: #f0f2f5; --chat-font: 14px;
   /* Cores com dono: a marca do WhatsApp, a do Claude Code e os segmentos da linha de status. */
   --whatsapp: #25d366; --claude-code: #d97757; --seg-model: #c9a227; --seg-ctx: #1f9fb0; --seg-weekly: #a85fc9; --estrela: #e8b400;
+  /* Séries dos gráficos da resposta, em ordem fixa, conferidas para daltonismo sobre o --card de cada tema. */
+  --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; --serie-4: #f2a600; --serie-5: #ee7fac; --serie-6: #008a17;
   /* Véu neutro (realce que serve aos dois temas), balão escuro (toast de modo), fundo atrás de diálogo, sombras. */
   --tint: rgba(127, 127, 127, .12); --tint-fraco: rgba(127, 127, 127, .08);
   --balao: #1a1d23; --balao-fg: #e8eaed; --balao-muted: #9aa3ad;
@@ -43,6 +45,7 @@
     --pro: #8fb2ff;
     --user: #1f2a44; --assistant: #1a1d23; --code: #0f1115;
     --balao: #2a2f37;
+    --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; --serie-4: #d28e05; --serie-5: #e24d8b; --serie-6: #0aac23;
   }
 }
 

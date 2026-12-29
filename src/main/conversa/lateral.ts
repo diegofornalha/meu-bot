@@ -2,6 +2,7 @@
  * Pergunta ao lado de uma conversa, enquanto ela trabalha ou não. Não entra na conversa, na lista nem na memória: as falas
  * vivem no painel da janela, e só viram conversa se a pessoa pedir (continuarLateral, conversation.ts).
  */
+import { CABECALHO_DESENHOS } from "../../shared/desenhos";
 import { CABECALHO_ESFORCO_CLAUDE } from "../../shared/esforco-claude";
 import { CABECALHO_LATERAL, MODELO_LATERAL, mensagensDaLateral, type FalaLateral } from "../../shared/lateral";
 import { CABECALHO_MODELO_CLAUDE } from "../../shared/modelo-claude";
@@ -20,7 +21,7 @@ export async function perguntarAoLado(conv: Conversation, falas: readonly FalaLa
   andando.set(conv.id, abort);
   try {
     const r = await chatCompletion(conv.host, MODELO_LATERAL, mensagensDaLateral(conv.backendMessages, falas, pergunta), null, abort.signal, (t) => { parcial += t; onDelta(t); }, {
-      [CABECALHO_LATERAL]: conv.id, ...(modelo === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modelo }), ...(esforco === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforco }),
+      [CABECALHO_LATERAL]: conv.id, [CABECALHO_DESENHOS]: "1", ...(modelo === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modelo }), ...(esforco === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforco }),
     });
     if (r.text.trim() === "") throw new Error("A resposta veio vazia. Tente de novo.");
     return r.text;

@@ -52,6 +52,7 @@ const { regrasDosAnexos } = require('./anexos');
 const moduloEscrever = require('./modulo-escrever');
 const moduloTarefa = require('./modulo-tarefa');
 const lateral = require('./lateral');
+const desenhos = require('./desenhos.js');
 const esforcoClaude = require('./esforco-claude');
 
 const ROOT = __dirname;
@@ -950,6 +951,8 @@ async function chatCompletions(req, res) {
       let identity = `Você responde dentro do meu-bot pelo Claude Code, perfil "${name}" (Anthropic). Se perguntarem qual modelo ou IA você é, diga exatamente isso.${browser ? `\n\n${navegador.BROWSER_RULE}${browser.dono && browser.dono.origem === 'whatsapp' ? `\n\n${navegador.NAV_WA_RULE}` : ''}` : ''}${gmail ? `\n\n${gmailPonte.GMAIL_RULE}` : ''}${ferramentas ? `\n\n${ferramentasPonte.FERRAMENTAS_RULE}` : ''}${avisoNivel ? `\n\n${avisoNivel}` : ''}${regrasModulos ? `\n\n${regrasModulos}` : ''}`;
       if (profile.regra) identity += `\n\n${profile.regra}`;
       if (profile.soLeitura) identity += `\n\n${esforcoClaude.REGRA_PLANEJAR}`;
+      const regraDesenhos = desenhos.regraDoTurno(profile, req.headers['x-meu-bot-desenhos']);
+      if (regraDesenhos) identity += `\n\n${regraDesenhos}`;
       plan = { ...plan, system: plan.system ? `${identity}\n\n${plan.system}` : identity };
       resumed = Boolean(plan.resume);
       // Claude Code Compartilhado: quem precisa ter uma conta própria no rodízio e não tem não conversa pelo Claude.

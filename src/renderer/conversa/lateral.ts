@@ -8,6 +8,7 @@ import { ehPerfilClaude } from "../../shared/modelos.js";
 import { ctx } from "../app/ctx.js";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { desenharBlocos } from "../lib/desenhos.js";
 import { renderMarkdown } from "../lib/markdown.js";
 
 interface Lado { falas: FalaLateral[]; pergunta: string | null; parcial: string; erro: string; rascunho: string }
@@ -26,7 +27,7 @@ function bolha(role: "user" | "assistant", texto: string): HTMLElement {
   const b = el("div", `msg msg-${role}`);
   if (role === "user") { b.textContent = texto; return b; }
   const corpo = el("div", "md-body");
-  if (texto === "") { b.classList.add("typing"); b.setAttribute("aria-label", "respondendo"); corpo.append(el("span", "typing-dot"), el("span", "typing-dot"), el("span", "typing-dot")); } else corpo.append(renderMarkdown(texto));
+  if (texto === "") { b.classList.add("typing"); b.setAttribute("aria-label", "respondendo"); corpo.append(el("span", "typing-dot"), el("span", "typing-dot"), el("span", "typing-dot")); } else { const pronto = renderMarkdown(texto); desenharBlocos(pronto); corpo.append(pronto); }
   b.append(corpo); return b;
 }
 function pintarFalas(): void {
