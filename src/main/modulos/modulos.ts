@@ -20,7 +20,7 @@ import { runSsh } from "../whatsapp/whatsapp";
 import { WA_MOTOR_SH } from "../whatsapp/whatsapp-capacidades";
 import { lerValoresPlanilha } from "../google/planilha";
 import { idDaPlanilha } from "../google/planilha-core";
-import { fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, origemForward, paginaStatusSh, parsePaginaStatus, particaoModulo, tokenSh, urlPagina } from "./modulos-pagina-core";
+import { type PaginaNoArIo, fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, origemForward, paginaStatusSh, parsePaginaStatus, particaoModulo, tokenSh, urlPagina } from "./modulos-pagina-core";
 import { ensureForwardExtra } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
@@ -328,14 +328,31 @@ function gravarTeste(host: string, id: string, t: ModuloTeste | null): void {
   fs.renameSync(tmp, arquivoTestes());
 }
 
+/** O mundo do `garantirPaginaNoAr` no app: o status lido na máquina e o instalador para religar o serviço parado. */
+function paginaIo(host: string, id: string, rotulo: string, porta: number, onLine?: (l: string) => void): PaginaNoArIo {
+  return {
+    ler: async () => {
+      const r = await runSsh(host, `${paginaStatusSh(id, porta)}\n`, 30_000);
+      const lido = r.code === 0 ? parsePaginaStatus(r.stdout) : null;
+      if (lido === null) throw new Error(`não consegui ler a página de ${rotulo} na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`);
+      return lido;
+    },
+    religar: () => { onLine?.(`a página de ${rotulo} estava parada: religando…`); return ligarModulo(host, id, onLine); },
+    esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+  };
+}
+
 /**
  * Testar conexão: roda o `testar` do módulo na máquina (com o ambiente do contrato, como o instalador), lê as
- * ferramentas e o resultado (`lerTeste`) e guarda no Mac. Só com o módulo ligado: o teste usa o que o instalador deixou.
+ * ferramentas e o resultado (`lerTeste`) e guarda no Mac. Módulo com página parada é religado antes. Só com o módulo ligado: o teste usa o que o instalador deixou.
  */
 export async function testarModulo(host: string, id: string, onLine?: (l: string) => void): Promise<ModuloTeste> {
   const { produto, m, pasta } = await localizarLendo(host, id, await lerLicenca(host).catch(() => null), true);
   if (m.testar === null) throw new Error(`${m.rotulo} não traz teste de conexão`);
   if (!fs.existsSync(path.join(pasta, m.testar))) throw new Error(`o repositório dos módulos não trouxe ${m.pasta}/${m.testar}`);
+  // Página parada com o módulo ligado (a máquina reiniciou, o serviço caiu): religa antes, como ao abrir a página.
+  // Sem conseguir, o teste roda do mesmo jeito e diz o que encontrou.
+  if (m.pagina !== null) await garantirPaginaNoAr(m.rotulo, paginaIo(host, id, m.rotulo, m.pagina.porta, onLine)).catch(() => undefined);
   const linhas: string[] = [];
   const r = await enviarModulo(host, id, pasta, `${ambienteSh(id, produto, m.versao)} && [ -f "${MODULOS_DIR}/${id}/ligado" ] || { echo "teste=erro ligue o módulo antes de testar"; exit 0; }; bash ./${m.testar}`, (l) => { linhas.push(l); if (!l.startsWith("ferramenta\t")) onLine?.(l); });
   const t = lerTeste(linhas.length > 0 ? linhas : r.log, new Date().toISOString());
@@ -458,16 +475,7 @@ export async function abrirPaginaModulo(host: string, id: string): Promise<Modul
   const { m } = await liberado(host, id);
   if (m.pagina === null) throw new Error(`${m.rotulo} não tem página própria`);
   const porta = m.pagina.porta;
-  const st = await garantirPaginaNoAr(m.rotulo, {
-    ler: async () => {
-      const r = await runSsh(host, `${paginaStatusSh(id, porta)}\n`, 30_000);
-      const lido = r.code === 0 ? parsePaginaStatus(r.stdout) : null;
-      if (lido === null) throw new Error(`não consegui ler a página de ${m.rotulo} na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`);
-      return lido;
-    },
-    religar: () => ligarModulo(host, id),
-    esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
-  });
+  const st = await garantirPaginaNoAr(m.rotulo, paginaIo(host, id, m.rotulo, porta));
   const local = host === LOCAL_HOST ? m.pagina.porta : await ensureForwardExtra(host, m.pagina.porta);
   const particao = particaoModulo(id, host);
   paginas.set(particao, { host, origem: origemForward(local), id, rotulo: m.rotulo, token: st.token });
