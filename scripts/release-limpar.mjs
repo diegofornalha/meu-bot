@@ -7,14 +7,19 @@
 //   node scripts/release-limpar.mjs --apagar     apaga
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { instaladoresAntigos, parseDerivados, VERSOES_NO_OUT } from "./release-core.mjs";
 
 const LISTA = process.env.MEU_BOT_DERIVADOS ?? join(homedir(), "Library", "Application Support", "meu-bot-release", "derivados.json");
-const sha256 = (arquivo) => createHash("sha256").update(readFileSync(arquivo)).digest("hex");
+// Em blocos: cada instalador tem até uns 130 MB, e ler um por um inteiro levava a limpeza a quase 1 GB de memória.
+const sha256 = (arquivo) => {
+  const h = createHash("sha256"), buf = Buffer.allocUnsafe(1 << 20), fd = openSync(arquivo, "r");
+  try { for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0;) h.update(buf.subarray(0, n)); } finally { closeSync(fd); }
+  return h.digest("hex");
+};
 export const emGB = (bytes) => `${(bytes / 1e9).toFixed(1).replace(".", ",")} GB`;
 
 /** Onde as releases saem: o repositório do core (null: o gh tira do origin) e o de cada derivado deste Mac. */

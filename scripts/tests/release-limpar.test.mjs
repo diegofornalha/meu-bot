@@ -64,6 +64,20 @@ test("limparOut: só sai o instalador antigo que está igual no GitHub, no repos
   } finally { rmSync(raiz, { recursive: true, force: true }); }
 });
 
+test("limparOut: o arquivo é lido em blocos, e o maior que um bloco é conferido até o último byte", () => {
+  const raiz = mkdtempSync(join(tmpdir(), "limpar-"));
+  try {
+    const out = join(raiz, "out"); mkdirSync(out);
+    for (const nome of ["1.0.0", "1.1.0", "1.2.0"].flatMap((v) => arquivos("meu-bot", v))) writeFileSync(join(out, nome), nome);
+    const [igual, mudado, ...outros] = arquivos("meu-bot", "1.0.0"), grande = Buffer.alloc(2.5 * 1024 * 1024, "instalador"), quase = Buffer.from(grande);
+    quase[quase.length - 1] ^= 1;
+    writeFileSync(join(out, igual), grande); writeFileSync(join(out, mudado), quase);
+    const assets = () => [igual, mudado].map((name) => ({ name, digest: digest(grande) }));
+    const { saem, ficam, bytes } = limparOut(raiz, { repos: [null], assets });
+    assert.deepEqual([saem, [...ficam].sort(), bytes], [[igual], [mudado, ...outros].sort(), grande.length]);
+  } finally { rmSync(raiz, { recursive: true, force: true }); }
+});
+
 test("limparOut: sem resposta do GitHub nada sai; sem nada antigo, nem pergunta; sem out/, não falha", () => {
   const raiz = mkdtempSync(join(tmpdir(), "limpar-"));
   try {
