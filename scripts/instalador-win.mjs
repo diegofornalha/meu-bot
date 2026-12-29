@@ -9,7 +9,8 @@
 // Roda neste Mac: o conjunto NSIS "1.2.1" do electron-builder é nativo em arm64 (o antigo é x86_64 e pede Rosetta).
 // Sem assinatura Authenticode: o SmartScreen avisa na instalação. A atualização é conferida pela assinatura Ed25519.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { Arch, Platform, build } from "electron-builder";
 import { empacotado, exigeWindows, icoOf, produtoFromArgv, versaoFromArgv } from "./produtos.mjs";
 
@@ -24,6 +25,9 @@ export const nomeDoInstalador = (nome, versao) => `${nome}-${versao}-x64-setup.e
  */
 export const pastaDoInstalador = (produto) => (produto.variant === "derivado" ? produto.nome : produto.canal === "estavel" ? `${produto.nome}-estavel` : null);
 
+/** O conjunto NSIS do electron-builder. */
+const NSIS = "1.2.1";
+
 /** Configuração do electron-builder para o instalador de um produto; pura, para o teste conferir. */
 export function configDoInstalador(produto, versao, saida) {
   const ico = icoOf(produto);
@@ -34,7 +38,7 @@ export function configDoInstalador(produto, versao, saida) {
     // tabela. Um derivado leva o nome dele, para não instalar por cima do app do core nem de outro derivado.
     extraMetadata: { version: versao, ...(pastaDoInstalador(produto) === null ? {} : { name: pastaDoInstalador(produto) }) },
     directories: { output: saida },
-    toolsets: { nsis: "1.2.1" },
+    toolsets: { nsis: NSIS },
     publish: null,
     win: { icon: ico, signAndEditExecutable: false, target: [{ target: "nsis", arch: ["x64"] }] },
     nsis: {
@@ -54,6 +58,14 @@ export function configDoInstalador(produto, versao, saida) {
   };
 }
 
+/**
+ * No Windows, o conjunto NSIS abre por um makensis.cmd, e o cross-spawn 7.1 (o que fecha a injeção de comando) dobra as
+ * aspas dos argumentos de um .cmd: o makensis lê `unterminated string` e o instalador não sai. Aqui o electron-builder
+ * recebe a pasta do makensis.exe do MESMO conjunto, já conferido por ele, e o chama direto (`Bin/makensis.exe`).
+ * Recebe o caminho do .cmd; devolve a pasta para ELECTRON_BUILDER_NSIS_DIR.
+ */
+export const pastaDoMakensisExe = (cmd) => join(dirname(cmd), "windows");
+
 if (import.meta.filename === resolve(process.argv[1] ?? "")) {
   const produto = produtoFromArgv();
   exigeWindows(produto, "win32");
@@ -67,6 +79,12 @@ if (import.meta.filename === resolve(process.argv[1] ?? "")) {
   rmSync(destino, { force: true });
   mkdirSync(saida, { recursive: true });
   try {
+    if (process.platform === "win32" && !process.env.ELECTRON_BUILDER_NSIS_DIR) {
+      const { getMakeNsisPath } = createRequire(import.meta.url)("app-builder-lib/out/toolsets/windows.js");
+      const pastaExe = pastaDoMakensisExe((await getMakeNsisPath(NSIS, null)).path);
+      if (!existsSync(join(pastaExe, "Bin", "makensis.exe"))) throw new Error(`falta Bin/makensis.exe em ${pastaExe}: o conjunto NSIS ${NSIS} mudou de forma`);
+      process.env.ELECTRON_BUILDER_NSIS_DIR = pastaExe;
+    }
     await build({ targets: Platform.WINDOWS.createTarget("nsis", Arch.x64), prepackaged: pasta, publish: "never", config: configDoInstalador(produto, versao, saida) });
   } catch (e) {
     console.error(`✗ o electron-builder não gerou o instalador: ${e instanceof Error ? e.message : String(e)}`);
