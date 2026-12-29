@@ -28,6 +28,9 @@ nunca sai sozinha: quando a estável sai com `conta-api/` diferente, o agente av
 (commit X)"; o dono confere e aprova (`--aprovar <sha>`) e aí sim `--producao`.
 
 - Ver a decisão da vez: `node scripts/release-auto.mjs --check`.
+- Espaço no disco: a cada rodada o agente tira de `../meu-bot-release/out` os instaladores que não são das 2 últimas
+  versões de cada app, e só os que estão iguais no GitHub. Num worktree de publicação manual, rode de dentro dele
+  `node scripts/release-limpar.mjs`: sem argumento, diz o que sairia; com `--apagar`, apaga.
 - Instalar o agente (e trocar os staging locais pelos da release): `node scripts/release-auto.mjs --instalar`;
   tirar: `--desinstalar`.
 - O PR garante o que a release exige: o CI roda `scripts/release-checar.mjs` (componente sem versão nova falha) e avisa

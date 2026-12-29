@@ -865,6 +865,11 @@ depois da estável. Os dois staging deste Mac deixaram de ser builds locais (`re
 porque um build local sai com a versão sem sufixo e nunca recebe a `-staging.N`. O CI (`scripts/release-checar.mjs`)
 recusa já no PR o componente da máquina que mudou sem subir a versão. Detalhes na skill `publicar`.
 
+A cada rodada o agente também limpa o `out/` do worktree dele (`scripts/release-limpar.mjs`), que cresce cerca de 1,1 GB
+por staging: ficam os instaladores das 2 últimas versões de cada app (`VERSOES_NO_OUT`), e só sai o arquivo que está
+igual no GitHub (o sha256 do asset). Nada os lê depois de publicados: o atualizador baixa do GitHub, e a promoção e os
+derivados empacotam de novo.
+
 ### Windows (x64, cliente remoto)
 
 Os produtos marcados `windows` em `src/main/app/variant-core.ts` (hoje só o `meu-bot-staging`) saem também para

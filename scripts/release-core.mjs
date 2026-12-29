@@ -697,3 +697,24 @@ export function decideDerivadosEstavel({ versao, conferiu, faltam, falhouNa = nu
 }
 /** A chave da release e o Developer ID só entram quando há o que publicar de verdade: na conferência ou com tudo em dia, o Chaveiro nem é tocado. */
 export const precisaDaChave = ({ conferir, faltam }) => !conferir && faltam > 0;
+
+/* ---------- limpeza do out/ da release (scripts/release-limpar.mjs) ---------- */
+
+/** Quantas versões de cada app ficam no out/ deste Mac: a última e a anterior. */
+export const VERSOES_NO_OUT = 2;
+// O que a release deixa em out/ e publica: o zip, o .dmg e o instalador do Windows, com o .sig de cada um. Os apps
+// montados, as notas, os clients do Google e o .dmg de suporte (que nunca vai para o GitHub) não casam.
+const INSTALADOR = /^(.+?)-(\d+\.\d+\.\d+(?:-staging\.\d+)?)-(?:(?:arm64|x64)\.(?:zip|dmg)|x64-setup\.exe)(?:\.sig)?$/;
+/** "1.17.0-staging.10" → [1, 17, 0, 10]; a estável X.Y.Z vale mais que qualquer staging dela. */
+const numerosDaVersao = (v) => { const [base, n = Infinity] = v.split("-staging."); return [...base.split("."), n].map(Number); };
+const maisNovaAntes = (a, b) => { const x = numerosDaVersao(a), y = numerosDaVersao(b), i = x.findIndex((n, j) => n !== y[j]); return i < 0 ? 0 : y[i] - x[i]; };
+/**
+ * Dos nomes de out/, os instaladores que não são das `manter` versões mais novas do app deles: `{ nome, app, versao }`.
+ * O app de teste e o estável têm nomes diferentes, então a estável no ar não sai por causa dos staging que vieram
+ * depois dela. Aqui só o nome decide; quem apaga (release-limpar.mjs) ainda confere cada arquivo com o do GitHub.
+ */
+export function instaladoresAntigos(nomes, manter = VERSOES_NO_OUT) {
+  const itens = nomes.map((nome) => INSTALADOR.exec(nome)).filter((m) => m !== null).map(([nome, app, versao]) => ({ nome, app, versao }));
+  const versoesDe = (app) => [...new Set(itens.filter((x) => x.app === app).map((x) => x.versao))].sort(maisNovaAntes);
+  return itens.filter(({ app, versao }) => versoesDe(app).indexOf(versao) >= manter);
+}
