@@ -204,4 +204,8 @@ admin** (o super admin recebe o catálogo inteiro).
   direito é o app. O passo a passo da venda está em `docs/MARKETPLACE.md`.
 - **O módulo:** publicado em 29 dez 2026 em `meu-bot-modulos/meu-bot-sugestoes` (marca `sugestoes-v0.1.0`); o cartão
   de Módulos de quem tem o adicional oferece Instalar, que abre a prévia de Meus módulos com esse repositório.
-- **Falta:** criar o produto na AbacatePay e a compra de teste no staging.
+- **A venda:** no staging desde 29 dez 2026, com o produto do Modo Teste (`ABACATEPAY_ADDONS` de `[env.staging.vars]`,
+  exceção com validade em `TEMPORARIAS_DO_REPO`). No canal de teste, o cartão de Módulos de quem não tem o adicional
+  passa a ser a oferta ("Assinar · R$ 97/mês").
+- **Falta:** a compra de teste no staging e, depois dela, o produto de produção e a PR da produção, com a versão
+  estável que tem o cartão de perguntas no ar.
