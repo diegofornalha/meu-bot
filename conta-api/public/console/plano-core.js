@@ -203,11 +203,16 @@ export function podeAdicionarMaquina(licenca, agoraMs = Date.now()) {
  *
  * `base`: o nome do app base, quando o add-on é um adicional de outro (`adicionalDe` do item do Marketplace). O
  * adicional não tem o segundo passo: vale no app base sozinho, e o painel só aparece na volta do pagamento.
+ *
+ * `semLiberar`: o add-on vale pela conta (`semLiberar` do item em `cfg.addons`; no servidor, `semLiberarNaMaquina`).
+ * A compra não abre pedido de liberação: é o app que o reconhece, ao reler a conta. O painel só aparece na volta do
+ * pagamento e diz onde olhar, sem falar em suporte nem em máquina.
  */
-export function avisoAddonPago(rotulo, nome, liberacoes, voltou, base = null) {
+export function avisoAddonPago(rotulo, nome, liberacoes, voltou, base = null, semLiberar = false) {
   const l = (Array.isArray(liberacoes) ? liberacoes : []).find((x) => x && x.produto === nome) ?? null;
   const pago = `Pagamento confirmado: o ${rotulo} está ativo nesta conta.`;
   if (typeof base === "string" && base !== "") return voltou === true ? { estado: "adicional", texto: `${pago} Ele passa a valer no ${base} em até 5 minutos, sem nada para instalar.` } : null;
+  if (semLiberar === true) return voltou === true ? { estado: "da-conta", texto: `${pago} Ele não depende de liberação do suporte: no app meu-bot, abra a página Módulos e, se o cartão dele ainda mostrar "Assinar", toque em "Já assinei: conferir".` } : null;
   if (l !== null && l.aberta === true) return { estado: "falta-maquina", texto: `${pago} Falta um passo para ele aparecer no app: a liberação na sua máquina. O pedido já está com o suporte. Quando for liberado, ele aparece na página Módulos do app.` };
   if (voltou !== true) return null;
   if (l !== null && l.aberta === false) return { estado: "liberado", texto: `${pago} O suporte já marcou a liberação na sua máquina como feita: ele deve aparecer na página Módulos do app. Se não aparecer, fale com o suporte.` };
@@ -294,9 +299,11 @@ export function situacaoDaUnidade(tipo, vagas, pendentes = 0) {
 /**
  * O texto do painel de contratar um app, na página do item: o que a ficha não diz (como paga, quando entra, como cancela).
  * `base`: o nome do app base, quando o item é um adicional dele (não há liberação na máquina da pessoa).
+ * `semLiberar`: o item vale pela conta (como em `avisoAddonPago`): o app o reconhece sozinho, sem pedido ao suporte.
  */
-export function situacaoDoApp(rotulo, base = null) {
+export function situacaoDoApp(rotulo, base = null, semLiberar = false) {
   if (typeof base === "string" && base !== "") return `Assinatura mensal, somada à do ${base}. O pagamento é feito na página segura da AbacatePay, e o ${rotulo} passa a valer no ${base} em até 5 minutos depois de confirmado, sem nada para instalar. Você cancela quando quiser e ele continua até o fim do mês pago.`;
+  if (semLiberar === true) return `Assinatura à parte do Pro. O pagamento é feito na página segura da AbacatePay, e o ${rotulo} entra nesta conta assim que o pagamento é confirmado. Ele não depende de liberação do suporte: o app meu-bot o reconhece pela sua conta, na página Módulos. Você cancela quando quiser e o acesso continua até o fim do mês pago.`;
   return `Assinatura à parte do Pro. O pagamento é feito na página segura da AbacatePay, e o ${rotulo} entra nesta conta assim que o pagamento é confirmado; para ele aparecer no app, o suporte ainda o libera na sua máquina. Você cancela quando quiser e o acesso continua até o fim do mês pago.`;
 }
 

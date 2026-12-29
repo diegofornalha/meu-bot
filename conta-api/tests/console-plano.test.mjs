@@ -498,6 +498,34 @@ test("console: o cartão Plano usa os selos nas duas telas e o admin vê a conta
   assert.ok(js.includes("NOMES_DOS_APPS[p] ?? p"), "add-on fora do catálogo do ambiente aparece pelo nome da ficha");
 });
 
+test("adicional que vale pela conta (semLiberar): o contratar e a volta do pagamento não falam em suporte liberar na máquina", async () => {
+  const { situacaoDoApp } = await import("../public/console/plano-core.js");
+  const FILA = "meu-bot-fila", PAGO = "Pagamento confirmado: o Fila de mensagens está ativo nesta conta.";
+  const contratar = situacaoDoApp("Fila de mensagens", null, true);
+  assert.match(contratar, /^Assinatura à parte do Pro\. O pagamento é feito na página segura da AbacatePay, e o Fila de mensagens entra nesta conta assim que o pagamento é confirmado\./);
+  assert.match(contratar, /não depende de liberação do suporte: o app meu-bot o reconhece pela sua conta, na página Módulos\./);
+  assert.match(contratar, /Você cancela quando quiser e o acesso continua até o fim do mês pago\.$/);
+  assert.doesNotMatch(contratar, /na sua máquina|o suporte ainda/);
+  // Na volta do pagamento: um passo só, e onde olhar no app. Nenhum pedido de liberação existe para ele.
+  const volta = avisoAddonPago("Fila de mensagens", FILA, [], true, null, true);
+  assert.deepEqual(volta, { estado: "da-conta", texto: `${PAGO} Ele não depende de liberação do suporte: no app meu-bot, abra a página Módulos e, se o cartão dele ainda mostrar "Assinar", toque em "Já assinei: conferir".` });
+  assert.doesNotMatch(volta.texto, /na sua máquina|fale com o suporte|automátic|minuto|hora|segundo|em breve|na hora|\bdia/i);
+  for (const l of [undefined, null, [], [{ produto: FILA, aberta: true }], [{ produto: FILA, aberta: false }]]) {
+    assert.equal(avisoAddonPago("Fila de mensagens", FILA, l, true, null, true).estado, "da-conta", "um pedido antigo não muda o texto");
+    assert.equal(avisoAddonPago("Fila de mensagens", FILA, l, false, null, true), null, "fora da volta do pagamento não há painel");
+  }
+  // O adicional de outro app continua com o texto dele, e o app comum não muda sem a marca.
+  assert.equal(avisoAddonPago("Modelo mais avançado", "meu-bot-modelo-avancado", [], true, "Claude Code Compartilhado", true).estado, "adicional");
+  assert.match(situacaoDoApp("Modelo mais avançado", "Claude Code Compartilhado", true), /^Assinatura mensal, somada à do Claude Code Compartilhado\./);
+  for (const marcaFalsa of [undefined, false, null, "1", 1]) assert.match(situacaoDoApp("Finanças", null, marcaFalsa), /o suporte ainda o libera na sua máquina/);
+  assert.equal(avisoAddonPago("Finanças", "meu-bot-finance", [], true, null, false).estado, "sem-pedido");
+  // O console passa a marca que veio no catálogo (`cfg.addons`) aos dois textos.
+  const { readFile } = await import("node:fs/promises");
+  const js = await readFile(new URL("../public/console/console.js", import.meta.url), "utf8");
+  assert.match(js, /avisoAddonPago\(a\.rotulo, a\.nome, liberacoes, voltouDe === a\.nome, base\?\.nome \?\? null, a\.semLiberar === true\)/);
+  assert.match(js, /situacaoDoApp\(a\.rotulo, base\?\.nome \?\? null, a\.semLiberar === true\)/);
+});
+
 test("adicional de outro app (modelo mais avançado): só é oferecido a quem tem o app base, e não fala em liberar na máquina", async () => {
   const { situacaoDoApp } = await import("../public/console/plano-core.js");
   const CCC = "meu-bot-compartilhado", MOD = "meu-bot-modelo-avancado";

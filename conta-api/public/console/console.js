@@ -1697,13 +1697,13 @@ function pintarAddons(l, voltouDe, liberacoes, caixaId = "pl-addons", lista = AD
     // O adicional de outro app (`adicionalDe`): sem o app base na conta não há o que contratar aqui (a ficha diz o que falta).
     const base = MKT.find((i) => i.id === a.nome)?.adicionalDe ?? null;
     if (!tem && base !== null && !l.produtos.includes(base.id)) continue;
-    const pago = tem ? avisoAddonPago(a.rotulo, a.nome, liberacoes, voltouDe === a.nome, base?.nome ?? null) : null;
+    const pago = tem ? avisoAddonPago(a.rotulo, a.nome, liberacoes, voltouDe === a.nome, base?.nome ?? null, a.semLiberar === true) : null;
     if (tem && pago === null) continue;
     const painel = el("div", "painel"); const aviso = el("p", "sub"); aviso.setAttribute("role", "status");
     // O painel fica abaixo da ficha do item, que já diz o nome, o que é e o preço: aqui só o que falta (plano-core.js).
     painel.append(el("h2", "", tem ? "Situação" : "Contratar"));
     if (pago !== null) { aviso.textContent = pago.texto; painel.append(aviso); caixa.append(painel); continue; }
-    painel.append(el("p", "", situacaoDoApp(a.rotulo, base?.nome ?? null)));
+    painel.append(el("p", "", situacaoDoApp(a.rotulo, base?.nome ?? null, a.semLiberar === true)));
     if (voltouDe === a.nome) aviso.textContent = `Recebemos você de volta. Assim que a AbacatePay confirmar o pagamento, o ${a.rotulo} aparece aqui (costuma levar alguns segundos).`;
     const of = ofertaDe(a.nome, a.centavos);
     const p = el("p"); const b = el("button", "btn btn-primary", of === null ? `Assinar por ${reais(a.centavos)}/mês` : textoDaOferta(of)); b.type = "button"; b.addEventListener("click", () => { void assinar(a.nome, b, aviso); }); p.append(b);
