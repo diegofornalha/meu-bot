@@ -199,6 +199,7 @@ test("linha de uso estreita: sobe um degrau de aperto de cada vez até caber, e 
   const degrau = (sel) => Number(css.match(new RegExp(`\\.ctx-line\\.aperto-(\\d) ${sel}`))[1]);
   const ordem = ["\\.seg-turn", "\\.grp-conta", "\\.seg-age", "\\.grp-uso", "\\.seg-medidor", "\\{ --grp-folga", "\\.grp-contexto"].map(degrau);
   assert.deepEqual(ordem, [1, 2, 3, 4, 5, 6, 7]);
+  assert.match(css, /\.ctx-line \.grp-val \{[^}]*gap: var\(--grp-folga\);/, "Sessão e Semanal também se aproximam: em 360 px, o negrito de um limite em aviso tirava o contexto");
   assert.doesNotMatch(css, /\.ctx-line\.aperto-\d[^{]*\.(seg-(pct|model|session|weekly)|grp-(modelo|limites))\b/, "modelo e percentuais ficam até o fim");
   // Espaço em aviso é o que a vista simples mostra: o último degrau só tira o que não está em aviso.
   assert.match(css, /\.ctx-line\.aperto-6 \.grp-espaco:not\(:has\(\.seg-warn, \.seg-bad\)\) \{ display: none; \}/);

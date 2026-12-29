@@ -795,7 +795,7 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 .ctx-line .grp::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(-1 * var(--grp-folga) - 1px); width: 1px; background: var(--line); }
 .ctx-line .grp-rot { height: 12px; font-size: 10px; line-height: 12px; }
 .ctx-line .grp-extra::before { content: " · "; }
-.ctx-line .grp-val { display: flex; align-items: center; gap: var(--s-3); height: 16px; font-size: var(--t-1); line-height: 16px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.ctx-line .grp-val { display: flex; align-items: center; gap: var(--grp-folga); height: 16px; font-size: var(--t-1); line-height: 16px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
 .ctx-line .seg { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .ctx-line .seg-rot, .ctx-line .seg-resto, .ctx-line .seg-extra, .ctx-line .seg-vazio { color: var(--muted); }
 .ctx-line .seg.nivel-warn, .ctx-line .seg-warn { --seg-cor: var(--warn); }
@@ -815,7 +815,8 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 /* Estreita: a tela mede a linha (apertarLinhaDeUso, renderer.ts) e sobe um degrau de cada vez até caber, do menos para
    o mais importante. Não é @media: a linha tem a largura da conversa, que no Duo aberto é a janela menos a lista. No
    último degrau ficam o modelo e os percentuais dos limites (e o Espaço, quando está em aviso). Antes de tirar o
-   contexto, o penúltimo aproxima os grupos: em 360 px é o que deixa o percentual dele na tela. */
+   contexto, o penúltimo aproxima os grupos e os dois limites: em 360 px é o que deixa o percentual dele na tela,
+   também com um limite em aviso (o negrito é mais largo). */
 .ctx-line.aperto-1 .seg-turn, .ctx-line.aperto-1 .seg-ctx .seg-resto { display: none; }
 .ctx-line.aperto-2 .grp-conta { display: none; }
 .ctx-line.aperto-3 .seg-age, .ctx-line.aperto-3 .seg-resto { display: none; }

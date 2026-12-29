@@ -110,8 +110,10 @@ barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio 
 - **Dicas**: todo segmento tem `title`. A do Contexto junta os tokens e como ele foi montado (`describeContext`,
   que antes era a dica da linha inteira); a do Uso abre entrada, saída e cache.
 - **Aperto em sete degraus** (`APERTO_MAX`, `.ctx-line.aperto-1` a `aperto-7`), medido na linha como antes: 1 última
-  resposta e detalhe do contexto, 2 conta, 3 idade e prazos, 4 uso, 5 medidores, 6 folga menor entre grupos e Espaço
-  sem aviso, 7 contexto. O sexto existe para o percentual do contexto caber em 360 px. O traço entre grupos mora na
+  resposta e detalhe do contexto, 2 conta, 3 idade e prazos, 4 uso, 5 medidores, 6 folga menor (`--grp-folga`) entre
+  grupos e entre os dois limites, e Espaço sem aviso, 7 contexto. O sexto existe para o percentual do contexto caber em
+  360 px, onde a linha tem 296: um limite em aviso fica em negrito e pede 1 px a mais, e sem a folga menor também entre
+  Sessão e Semanal o contexto sumia justo aí. Com um limite em 100% não cabe, e ele sai. O traço entre grupos mora na
   folga à esquerda de cada grupo e a linha tem `overflow: hidden`: o do primeiro grupo visível cai fora e é cortado,
   qualquer que seja o grupo que o aperto escondeu (sem `:first-child`, que erraria com um grupo escondido).
 - **Arquivos**: `lib/status-line.ts` (o que entra em cada grupo, puro), `conversa/linha-de-uso.ts` (os nós),
