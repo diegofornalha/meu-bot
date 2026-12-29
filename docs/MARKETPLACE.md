@@ -125,6 +125,18 @@ app. O checklist muda nisto:
   quem já tem o adicional. Na compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Instalar"; instalado,
   Configurações › Aparência ganha o "Tema personalizado" sem reiniciar o app; com uma conta Pro sem o adicional, continua
   em "Assinar"; cancelada, o app volta ao tema dele e guarda o da pessoa.
+- **Sugestões** (`meu-bot-sugestoes`, R$ 97, 29 dez 2026): quando falta uma decisão da pessoa, o agente mostra um cartão
+  com opções para clicar, em cima da caixa de escrever (a `AskUserQuestion` do Claude Code, com a CLI em duas vias).
+  Vale pela licença da conta ou da máquina da janela, **o Pro não o inclui** e o teste grátis também não; o super admin
+  sempre tem. Como o Tema, **traz um módulo**, que mora no repositório dele (`meu-bot-modulos/meu-bot-sugestoes`) e se
+  instala pelo cartão: é ele que liga o recurso em cada máquina. Diferente do Tema, entra em `ADDONS_DA_CONTA`: quem
+  confere o direito é o app, a cada mensagem (cabeçalho `X-Meu-Bot-Perguntas`), porque em Este Mac a licença da conta
+  não chega ao backend local; a compra não abre "Liberar na máquina". Publique o repositório antes do produto e vire
+  `SUGESTOES_PUBLICADO` (`src/renderer/modulos/modulos-sugestoes-core.ts`), senão o cartão fica em "Falta instalar", sem
+  o botão. Falta criar o produto na AbacatePay: até lá, "Em breve" no Marketplace, e o cartão de Módulos só aparece para
+  quem já tem o adicional. Na compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Instalar"; com o módulo
+  ligado, peça ao agente "me pergunte com opções qual cor eu prefiro" e o cartão aparece na conversa; com uma conta Pro
+  sem o adicional, continua em "Assinar"; cancelada, o agente volta a perguntar em texto.
 
 ## A compra de teste
 

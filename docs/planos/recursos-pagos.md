@@ -199,5 +199,9 @@ admin** (o super admin recebe o catálogo inteiro).
 - **Onde vale:** modos Agente e Planejar do Claude, na conversa do app no computador. Ficam para depois: responder
   pelo celular (Acesso pela web) e pelo WhatsApp, os outros agentes (Hermes, OpenClaw, Codex, Muse), os cartões de
   permissão e de aprovação de plano (o mesmo canal permite) e o Claude Code Compartilhado, onde o turno não pede o cartão.
-- **Falta:** publicar o repositório do módulo (`SUGESTOES_PUBLICADO`, `src/renderer/lib/perguntas-core.ts`; até lá o
-  cartão de Módulos não oferece Instalar), a ficha e o "Em breve" no Marketplace (PR do site) e a venda no staging.
+- **No site:** a ficha (`FICHAS`), o "Em breve" a R$ 97 na prateleira Módulos (`IDS_DE_MODULO`, `MODULOS_PREVISTOS`), a
+  cortesia (`ADDONS_SO_CORTESIA`) e `ADDONS_DA_CONTA`: a compra não abre "Liberar na máquina", porque quem confere o
+  direito é o app. O passo a passo da venda está em `docs/MARKETPLACE.md`.
+- **Falta:** publicar o repositório do módulo e virar `SUGESTOES_PUBLICADO`
+  (`src/renderer/modulos/modulos-sugestoes-core.ts`; até lá o cartão de Módulos não oferece Instalar), criar o produto
+  na AbacatePay e a compra de teste no staging.

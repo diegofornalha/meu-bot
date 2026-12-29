@@ -137,10 +137,10 @@ O teste grátis do Pro conta como Pro e, enquanto dura, libera também os Anexos
 
 Dois nomes aparecem em licenças e não são add-on: `meu-bot-admin` e `meu-bot-crm` (`NAO_ADDON`).
 
-No Marketplace as prateleiras são outras (`categoriaDoItem`, `conta-api/public/console/vitrine-core.js`): em
-**Módulos** ficam os adicionais avulsos de `IDS_DE_MODULO` (os módulos do app do bloco "Adicionais", o Tema pelo chat,
-os add-ons das páginas de adicional e o CRM); em **Apps**, os produtos com assinatura própria (Finanças, Vídeos,
-Claude Code Compartilhado); em **Adicionais**, só o que soma a um app que a pessoa já tem (o Modelo mais avançado).
+No Marketplace as prateleiras são outras (`categoriaDoItem`, `conta-api/public/console/vitrine-core.js`): em **Módulos**
+ficam os adicionais avulsos de `IDS_DE_MODULO` (os módulos do app do bloco "Adicionais", o Tema pelo chat, as Sugestões,
+os add-ons das páginas de adicional e o CRM); em **Apps**, os produtos com assinatura própria (Finanças, Vídeos, Claude
+Code Compartilhado); em **Adicionais**, só o que soma a um app que a pessoa já tem (o Modelo mais avançado).
 
 ## Onde mora cada lista
 

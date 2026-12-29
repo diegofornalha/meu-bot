@@ -155,6 +155,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Mudar o tema escrevendo na conversa, com Desfazer na resposta", "O tema em Configurações › Aparência, para ajustar à mão", "Destaque, fundo, texto, barra lateral, contraste e fonte", "Copiar o seu tema e colar em outro computador"],
     exige: "Depois do pagamento, instale em Módulos › Tema pelo chat: o módulo já sai ligado. O tema vale no app meu-bot do computador; o Claude Code Compartilhado não o usa.",
   },
+  "meu-bot-sugestoes": {
+    slug: "sugestoes", tipo: "app", nome: "Sugestões",
+    resumo: "Quando falta uma decisão sua, o agente mostra opções para clicar em vez de perguntar em texto.",
+    descricao: "Quando o agente precisa de uma decisão sua para continuar, ele mostra um cartão em cima da caixa de escrever, com as opções prontas: você clica numa, marca mais de uma quando a pergunta deixa, ou escreve a sua em \"Outro\". As teclas 1 a 9 escolhem e Enter envia. Se você fechar o cartão, o agente segue pelo caminho mais seguro e diz o que assumiu. Vale nos modos Agente e Planejar do Claude. É uma assinatura mensal à parte: o plano Pro não inclui. Se você cancelar, o agente volta a perguntar em texto, como antes.",
+    inclui: ["Cartão com opções para clicar, em cima da caixa de escrever", "Escolha única, múltipla escolha e \"Outro\" para escrever a sua", "Várias perguntas de uma vez, uma por tela", "Teclas 1 a 9 para escolher e Enter para enviar"],
+    exige: "Depois do pagamento, instale em Módulos › Sugestões: o módulo já sai ligado. A máquina do agente precisa do Claude Code 2.1.358 ou mais novo. Vale no app meu-bot do computador: pelo celular e no WhatsApp o agente continua perguntando em texto, e o Claude Code Compartilhado não o usa.",
+  },
   "meu-bot-acesso-web": {
     slug: "acesso-pela-web", tipo: "app", nome: "Acesso pela web",
     resumo: "Use o seu meu-bot pelo celular, numa página da web, sem instalar app.",
