@@ -13,6 +13,8 @@
 //                      origin/main → scripts/site-publicar.mjs --so-staging (desfaz se a conferência falhar)
 //   produção do site → NUNCA sai daqui. Quando sai estável nova com conta-api/ diferente, o agente só avisa que há o
 //                      que aprovar no staging; quem publica é o dono (site-publicar.mjs --aprovar <sha>, depois --producao)
+// E limpa o out/ do worktree (release-limpar.mjs): ficam as 2 últimas versões de cada app, e só sai o instalador que está
+// igual no GitHub. Cada staging deixa ali cerca de 1,1 GB.
 // Tudo roda no worktree fixo ../meu-bot-release (detached no commit da vez); o log fica em
 // ~/Library/Logs/meu-bot-release.log e o Mac avisa por notificação.
 //
@@ -31,7 +33,8 @@ import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commitNoAr, dataPorExtenso, decideRodada, decideSite, decideSiteStaging, dirDoEstado, estavelMaisNova, fecharChangelog, plistDoAgente, QUIETUDE_MS, quietudeMinDoAmbiente, proximaBase, SITE_NO_AR, stagingMaisNovo, travaOrfa, versaoDasTags, decideAvisoDerivado, decideDerivadosEstavel, derivadosQueFaltam, motivoDaFalhaDerivados } from "./release-core.mjs";
+import { commitNoAr, dataPorExtenso, decideRodada, decideSite, decideSiteStaging, dirDoEstado, estavelMaisNova, fecharChangelog, plistDoAgente, QUIETUDE_MS, quietudeMinDoAmbiente, proximaBase, SITE_NO_AR, stagingMaisNovo, travaOrfa, versaoDasTags, decideAvisoDerivado, decideDerivadosEstavel, derivadosQueFaltam, motivoDaFalhaDerivados, VERSOES_NO_OUT } from "./release-core.mjs";
+import { emGB, limparOut } from "./release-limpar.mjs";
 import { bundleDoStaging, saudeDesteMac } from "./release-saude.mjs";
 import { arquivosDeFragmento, lerFragmentos } from "./changelog-fragmentos.mjs";
 
@@ -300,6 +303,20 @@ function siteAcompanhaEstavel(sha) {
   gravarEstado({ ...lerEstado(), siteDe: ultimaEstavel, siteAviso: null });
 }
 
+/** Tira do out/ do worktree os instaladores antigos já publicados. Falha aqui não derruba a rodada: vai para o log, uma vez por motivo. */
+function limparInstaladores() {
+  let aviso = null;
+  try {
+    const { saem, ficam, bytes } = limparOut(WT, { apagar: true });
+    if (saem.length > 0) log(`limpeza do out/: ${saem.length} arquivo(s) de versões antigas saíram (${emGB(bytes)}); ficam as ${VERSOES_NO_OUT} últimas versões de cada app`);
+    if (ficam.length > 0) aviso = `limpeza do out/: ${ficam.length} arquivo(s) de versões antigas ficaram, sem cópia igual no GitHub ou sem resposta dele: ${ficam.slice(0, 3).join(", ")}${ficam.length > 3 ? ` e mais ${ficam.length - 3}` : ""}`;
+  } catch (e) { aviso = `limpeza do out/ falhou: ${e?.message ?? e}`; }
+  const estado = lerEstado();
+  if ((estado.limpezaAviso ?? null) === aviso) return;
+  if (aviso !== null) log(aviso);
+  gravarEstado({ ...estado, limpezaAviso: aviso });
+}
+
 const aberto = (app) => spawnSync("pgrep", ["-f", `/${app}.app/Contents/MacOS/`]).status === 0;
 
 const processoVivo = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === "EPERM"; } };
@@ -325,6 +342,8 @@ function rodada() {
     const { sha, base, tag, decisao } = olhar();
     // O agente roda deste worktree: mantê-lo no origin/main é o que atualiza o próprio agente na rodada seguinte.
     if (existsSync(join(WT, ".git")) && shOu("git", ["rev-parse", "HEAD"], WT) !== sha) rodar("git", ["checkout", "-q", "--detach", "-f", sha], WT);
+    // No começo: vale para toda rodada, também a que só aguarda, e abre espaço antes de empacotar.
+    limparInstaladores();
     // O staging antes do aviso: quando a estável sai, o aviso já diz o commit que está lá para conferir.
     if (existsSync(join(WT, "scripts", "site-publicar.mjs"))) { siteStagingAcompanhaMain(sha); siteAcompanhaEstavel(sha); }
     const estado = lerEstado();
@@ -422,6 +441,8 @@ else if (modo === "--check") {
   console.log(`decisão: ${decisao.acao} — ${decisao.motivo}`);
   if (motivoSegurar() !== null) console.log(`estável segurada: ${motivoSegurar()} (solte com --soltar)`);
   console.log(`site: staging no commit ${e.siteStagingDe ?? "ainda não anotado"} (acompanha a main)${e.siteFalhouEm ? ` · última publicação do staging falhou em ${new Date(e.siteFalhouEm).toLocaleString("pt-BR")}` : ""} · produção só com aprovação (site-publicar.mjs --aprovar <sha>, depois --producao; --conferir mostra os dois) · ${e.siteDe ? `última estável anotada: ${e.siteDe}` : "ainda não anotou a estável"}`);
+  const { saem, ficam, bytes } = limparOut(WT);
+  console.log(`out/: ${saem.length === 0 ? "nada a limpar" : `${saem.length} arquivo(s) de versões antigas saem na próxima rodada (${emGB(bytes)})`} · ficam as ${VERSOES_NO_OUT} últimas versões de cada app${ficam.length === 0 ? "" : ` e ${ficam.length} arquivo(s) antigos sem cópia igual no GitHub`}`);
   if (e.falhou) console.log(`última falha: ${e.falhou.chave} em ${new Date(e.falhou.em).toLocaleString("pt-BR")}: ${e.falhou.erro}`);
   console.log(`agente: ${existsSync(PLIST) ? "instalado" : "não instalado"} · worktree: ${WT}${existsSync(WT) ? "" : " (ainda não criado)"} · log: ${LOG}`);
 } else { console.error("uso: node scripts/release-auto.mjs --check | --run | --instalar | --religar | --desinstalar | --segurar \"motivo\" | --soltar"); process.exit(64); }
