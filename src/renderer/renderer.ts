@@ -1134,6 +1134,10 @@ function abrirCartao(tab: Tab): void {
     titulo: () => tab.titleEl.title || tab.titleEl.textContent || "Nova conversa",
     linhas: () => linhasDoCartao({ ...vista(), model: tab.model }, { rotuloDaMaquina: hostLabel(tab.host), custo: caps.custoNaConversa, tituloDe: (id) => { const v = index.get(id); return v === undefined ? undefined : titleOf(v); } }),
     aoRenomear: (valor) => aplicarNome(tab, valor),
+    // "Abrir em": só onde o app tem a ponte Este computador; o main confere a máquina e guarda o caminho.
+    pasta: () => (caps.ponteLocal ? window.meuBot.abrirEmListar() : Promise.resolve(null)),
+    aoAbrirEm: (id) => window.meuBot.abrirEmAbrir(id),
+    aoCopiarCaminho: (pasta, copiado) => { void navigator.clipboard.writeText(pasta).then(copiado, () => sidebarNotice("✗ Não deu para copiar")); },
     aoMenu: () => { void showTabMenu(tab); },
     aoCopiarId: (copiado) => { void copiarIdDaConversa(tab.id, copiado); },
     sessao: async () => (await window.meuBot.conversationReference(tab.id)).claude,

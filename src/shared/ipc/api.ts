@@ -13,6 +13,7 @@ import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, Status
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
+import type { AbrirEmEstado } from "../abrir-em";
 import type { SuporteRemotoEstado } from "../suporte-remoto";
 import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca";
 import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPreviaResultado, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
@@ -543,6 +544,10 @@ export interface MeuBotClientApi {
   ponteDefinirAcesso(nivel: "pasta" | "completo"): Promise<PonteEstado>;
   /** Abre os Ajustes do Sistema em Privacidade e Segurança › Arquivos e Pastas. */
   ponteAbrirAjustes(): Promise<void>;
+  /** "Abrir em": a pasta do Este computador e os apps daqui que a abrem; null = sem pasta escolhida ou app sem a ponte. */
+  abrirEmListar(): Promise<AbrirEmEstado | null>;
+  /** Abre a pasta do Este computador no app `id` (o caminho é o que o main guarda; a janela não o manda). */
+  abrirEmAbrir(id: string): Promise<void>;
   /** "Permitir suporte": o estado agora; as mudanças chegam em suporte-remoto:estado. */
   suporteRemotoEstado(): Promise<SuporteRemotoEstado>;
   /** Pede a confirmação numa janela do sistema e liga o suporte (sem prazo: até desligar ou fechar o app), pela máquina desta janela. */
