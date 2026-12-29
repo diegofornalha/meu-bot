@@ -1,5 +1,5 @@
 /**
- * Ações do agente no Navegador (módulo Pro). Em vez de expor o protocolo do Chrome (que exigiria emular o
+ * Ações do agente no Navegador (página de adicional: Pro ou o adicional dela). Em vez de expor o protocolo do Chrome (que exigiria emular o
  * puppeteer inteiro), o app serve meia dúzia de ações diretas nas abas do Navegador, num socket Unix 0700 só
  * nosso; o túnel SSH reverso leva esse socket até 127.0.0.1:<porta> da máquina, onde o `navegador-mcp.mjs`
  * (um arquivo, sem npm) apresenta as ações ao Claude como ferramentas e repassa para cá. Só as abas do

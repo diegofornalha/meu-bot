@@ -1,8 +1,8 @@
 /**
- * Módulos de produto (o add-on fixo de um app, como o meu-bot-video no meu-bot-video-staging, e os add-ons com módulos
- * na licença da máquina): o repositório do produto, que o app baixa com git
- * (src/main/modulos/modulos-fonte-core.ts), traz um modulos.json; o meu-bot só conhece este contrato. Ver
- * src/main/modulos/modulos-core.ts.
+ * Módulos de repositório (os do add-on fixo de um app, como o meu-bot-video no meu-bot-video-staging, os dos add-ons com
+ * módulos na licença da máquina e os que a pessoa importa pelo link ou pela pasta): o repositório, que o app baixa com
+ * git (src/main/modulos/modulos-fonte-core.ts), traz um modulos.json; o meu-bot só conhece este contrato, escrito em
+ * docs/guia/modulos.md (que também diz o que é módulo do app). Ver src/main/modulos/modulos-core.ts.
  */
 
 /** Uma credencial que a pessoa cola no app (vai para ~/.config/meu-bot/modulos/<id>.env, 0600; nunca volta ao app). */

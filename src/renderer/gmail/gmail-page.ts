@@ -133,7 +133,7 @@ export function mountGmail(deps: GmailDeps): { open: () => void; refresh: () => 
   function render(): void {
     panel.replaceChildren();
     panel.append(cabecalho("E-mail", status !== null ? `Seus e-mails da Conta Google da máquina ${status.maquina}. O que vai para a lixeira pode voltar por 30 dias.` : "Seus e-mails da Conta Google desta máquina."));
-    // Módulo Pro: sem o plano, a página é o bloqueio (como a Conta Google), com o pedido ao admin.
+    // Página de adicional (Pro ou o adicional Google): sem nenhum dos dois, a página é o bloqueio (como a Conta Google), com o pedido ao admin.
     if (!deps.licenseKnown()) { panel.append(carregando("Consultando a licença desta máquina…")); return; }
     const acesso = googleAccess(deps.license(), deps.host(), deps.planoExigido, deps.produto);
     if (acesso !== "ok") {

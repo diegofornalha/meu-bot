@@ -1,5 +1,5 @@
 /**
- * Aba "Navegador" (módulo Pro), feita como no Rambox: cada aba interna é um `<webview>` no DOM da janela
+ * Aba "Navegador" (página de adicional: Pro ou o adicional dela), feita como no Rambox: cada aba interna é um `<webview>` no DOM da janela
  * (nada de view nativa por cima: modais, paleta e lateral cobrem e empurram como qualquer elemento), todas na
  * mesma sessão da máquina (`persist:navegador-<host>`: cookies e extensões separados do app e de outras máquinas).
  * Aqui no main fica o que o DOM não faz: preparar a sessão (permissões fechadas, User-Agent sem a assinatura do

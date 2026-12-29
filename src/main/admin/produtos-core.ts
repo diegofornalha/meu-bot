@@ -2,7 +2,7 @@
  * Variante: admin. Registro de produtos derivados do meu-bot (MVPs de bots verticais: meu-bot-fit, meu-bot-vendas…),
  * parte pura: formato do produtos.json do admin, validação do que a tela manda, a definição exportável
  * (produto.json) e o checklist do que falta para virar um produto de verdade (add-on no catálogo, repositório de
- * módulos, app derivado, páginas no site: a ordem da skill novo-modulo). Testado.
+ * módulos, app derivado, páginas no site: a ordem do caminho C da skill novo-modulo). Testado.
  */
 import type { ProdutoMvp, ProdutoMvpPatch, ProdutoStatus } from "../../shared/ipc";
 import { nomesReservados } from "../app/variant-core";
@@ -91,6 +91,6 @@ export function checklist(p: ProdutoMvp): string[] {
     `App derivado em repositório próprio (${p.nome}-app), criado do modelo meu-bot-derivado-modelo: ficha com "windows" e o bloco "estavel", ícones de teste e estável`,
     `Páginas de download no site: ${p.nome}-staging e ${p.nome} em APPS_DO_SITE e TEXTOS_DOS_APPS (conta-api)`,
     `Liberar pela licença: o add-on ${p.nome} em Suporte › Conta e licença (com ou sem o Pro)`,
-    `Release automática: o clone do ${p.nome}-app na lista de derivados do Mac da release (skill novo-modulo, passo 5)`,
+    `Release automática: o clone do ${p.nome}-app na lista de derivados do Mac da release (skill novo-modulo, passo C5)`,
   ].filter((x) => x !== "");
 }

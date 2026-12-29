@@ -87,7 +87,7 @@ export function isActive(l: License, now: number = Date.now()): boolean {
 /** Ordem dos planos: cada um libera o que os de baixo liberam. */
 const RANK: Record<PlanName, number> = { free: 0, pro: 1 };
 export const planoLibera = (tem: PlanName, exige: PlanName): boolean => RANK[tem] >= RANK[exige];
-/** Módulos Pro do meu-bot (Navegador, CRM no Gmail e no WhatsApp): plano pro em vigor. */
+/** O que é do Pro no meu-bot (Navegador, CRM no Gmail e no WhatsApp): plano pro em vigor. */
 export const proOk = (l: License, now: number = Date.now()): boolean => planoLibera(l.plan, "pro") && isActive(l, now);
 /**
  * O teste grátis do Pro em vigor (a conta nova nasce com ele, TRIAL no conta-api): nele a pessoa testa com todos os
@@ -142,7 +142,7 @@ export function acessoAddonNaLicenca(view: LicenseView | null, produto: string, 
  */
 export const acessoModulos = (view: LicenseView | null, host: string, produto: string, now: number = Date.now()): AcessoProduto =>
   host === "local" ? acessoAddonNaLicenca(view, produto, now) : acessoAddon(view, host, produto, now);
-/** O app inteiro (caps.planoExigido): "free" nunca bloqueia (os módulos Pro têm o gate próprio); acima disso, o add-on `produto`. */
+/** O app inteiro (caps.planoExigido): "free" nunca bloqueia (o que é do Pro tem o gate próprio); acima disso, o add-on `produto`. */
 export const acessoProduto = (view: LicenseView | null, host: string, exige: PlanName, produto: string, now: number = Date.now()): AcessoProduto =>
   exige === "free" ? "ok" : acessoAddon(view, host, produto, now);
 

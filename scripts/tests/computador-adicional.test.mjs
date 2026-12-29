@@ -29,7 +29,7 @@ test("computadorAccess: o adicional libera como o Pro; sem ele, a regra do Pro d
   assert.equal(computadorAccess(lic({ plan: "pro", status: "active" }), h), "ok", "quem paga o Pro não perde nada");
   assert.equal(computadorAccess(lic({}), h), "free");
   assert.equal(computadorAccess(null, h), "unknown");
-  // Um adicional não abre o outro, e nenhum dos dois abre os outros módulos Pro.
+  // Um adicional não abre o outro, e nenhum dos dois abre o resto do que é do Pro.
   assert.equal(computadorAccess(lic({ produtos: [ADDON_NAVEGADOR] }), h), "free");
   assert.equal(navegadorAccess(lic({ produtos: [ADDON_COMPUTADOR] }), h), "free");
   assert.equal(browserAccess(lic({ produtos: [ADDON_COMPUTADOR] }), h), "free");
