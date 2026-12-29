@@ -90,12 +90,12 @@ export const lerModulosNaAbertura = criarLeituraDosModulos({
   ler: async (host, ids) => {
     const lido = await modulosLigados(host, ids);
     log(lido === null
-      ? `[adicional] ${host}: não li os módulos na abertura da janela (a máquina não respondeu); fica o que eu sabia`
-      : `[adicional] ${host}: módulos lidos na abertura da janela (${Object.entries(lido).map(([id, l]) => `${id}=${l ? "ligado" : "não"}`).join(", ") || "nenhum"})`);
+      ? `[adicional] ${host}: não li os módulos de adicional na máquina (ela não respondeu); fica o que eu sabia`
+      : `[adicional] ${host}: módulos de adicional lidos na máquina (${Object.entries(lido).map(([id, l]) => `${id}=${l ? "ligado" : "não"}`).join(", ") || "nenhum"})`);
     return lido;
   },
   agora: () => Date.now(),
-  erro: (host, e) => { log(`[adicional] ${host}: a leitura dos módulos na abertura falhou: ${e instanceof Error ? e.message : String(e)}`); },
+  erro: (host, e) => { log(`[adicional] ${host}: a leitura dos módulos de adicional falhou: ${e instanceof Error ? e.message : String(e)}`); },
 });
 /** O app acabou de ligar, desligar ou remover um módulo nesta máquina: se é o de um adicional, anota. Devolve se mudou. */
 export function moduloDoAdicionalMudou(host: string, id: string, ligado: boolean): boolean {
