@@ -201,7 +201,7 @@ function sinal(s) {
 // USE_PROFILES aqui: ele troca as duas listas pelas dele.
 const LIMPEZA = { ALLOWED_TAGS: ["#text", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "del", "s", "u", "sub", "sup", "code", "pre", "kbd", "blockquote", "ul", "ol", "li", "a", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "details", "summary"], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false, ADD_URI_SAFE_ATTR: ["start", "colspan", "rowspan"], ALLOWED_ATTR: ["href", "title", "start", "colspan", "rowspan", "target", "rel"], ALLOWED_URI_REGEXP: /^(?:https?|mailto):/i };
 DOMPurify.addHook("afterSanitizeAttributes", (n) => { if (n.tagName === "A") { n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener noreferrer"); } });
-const paraHtml = (texto) => DOMPurify.sanitize(marked.parse(texto, { async: false, gfm: true, breaks: true }), { ...LIMPEZA, RETURN_DOM_FRAGMENT: true });
+const paraHtml = (texto) => DOMPurify.sanitize(marked.parse(texto, { async: false, gfm: true, breaks: true }), { ...LIMPEZA, RETURN_DOM_FRAGMENT: true }) ?? texto; // null: não deu para limpar, vai como texto puro
 const bolhaDoAgente = (texto) => { const d = el("div", "m m-agente"); d.append(paraHtml(texto)); return d; };
 /** As bolhas prontas, para não refazer a conversa inteira a cada pedaço ao vivo. */
 let bolhas = new Map();
