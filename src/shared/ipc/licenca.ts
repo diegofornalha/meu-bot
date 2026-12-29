@@ -4,7 +4,7 @@
  * Licença da conta (a máquina da pessoa): plano, status, validade e limite de devices. Mora em licenca.json na
  * máquina; o admin é o dono e grava por SSH. Mesmo esquema do backend-colima/licenca.js e do src/main/licenca.ts.
  */
-/** Planos da licença: free (a base) e pro (Navegador e CRM). Módulos pagos à parte (meu-bot-finance…) são add-ons em `produtos`. */
+/** Planos da licença: free (a base) e pro (Navegador e CRM). O que se paga à parte (meu-bot-finance…) é add-on em `produtos`. */
 export type PlanName = "free" | "pro";
 /** Como pagar, gravado pelo admin (chave Pix, link, contato); aparece no aviso de plano. */
 export interface Pagamento {

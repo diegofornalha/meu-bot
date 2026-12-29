@@ -1,6 +1,6 @@
 /**
- * Um só ponto de gate dos módulos pagos no main (o renderer bloqueia na tela; na máquina o backend recusa de
- * novo: três camadas). Produto free (meu-bot): o módulo Pro exige o plano pro → "PRO_REQUIRED". Um app que exigisse
+ * Um só ponto de gate do que é pago no main (o renderer bloqueia na tela; na máquina o backend recusa de
+ * novo: três camadas). Produto free (meu-bot): o que é do Pro exige o plano pro → "PRO_REQUIRED". Um app que exigisse
  * mais que o free precisaria do add-on `caps().produto` contratado e em vigor → "ASSINATURA_REQUIRED". Nunca decide
  * por variante: só por caps().planoExigido e caps().produto.
  */
@@ -30,7 +30,7 @@ export async function assertAcesso(host: string): Promise<void> {
 
 /**
  * O Navegador (a aba e o agente): o adicional Navegador do agente na licença da máquina libera como o Pro; sem ele, a
- * regra dos módulos pagos (assertAcesso). Mesma regra do renderer (lib/pro.ts › navegadorAccess) e do backend
+ * regra do Pro (assertAcesso). Mesma regra do renderer (lib/pro.ts › navegadorAccess) e do backend
  * (licenca.js › navegadorOk).
  */
 export async function assertNavegador(host: string): Promise<void> {
@@ -41,7 +41,7 @@ export async function assertNavegador(host: string): Promise<void> {
 
 /**
  * Google e E-mail (as páginas Conta Google e E-mail e o Gmail do agente): o adicional na licença da máquina libera como o
- * Pro; sem ele, a regra dos módulos pagos (assertAcesso). Mesma regra do renderer (lib/pro.ts › googleAccess) e do
+ * Pro; sem ele, a regra do Pro (assertAcesso). Mesma regra do renderer (lib/pro.ts › googleAccess) e do
  * backend (licenca.js › googleOk).
  */
 export async function assertGoogle(host: string): Promise<void> {
@@ -51,7 +51,7 @@ export async function assertGoogle(host: string): Promise<void> {
 
 /**
  * O Computador (a tela do bot ao vivo): o adicional Computador na licença da máquina libera como o Pro; sem ele, a
- * regra dos módulos pagos (assertAcesso). Mesma regra do renderer (lib/pro.ts › computadorAccess).
+ * regra do Pro (assertAcesso). Mesma regra do renderer (lib/pro.ts › computadorAccess).
  */
 export async function assertComputador(host: string): Promise<void> {
   if (isValidHost(host) && acessoModulos(await lerLicenca(host), host, ADDON_COMPUTADOR) === "ok") return;
@@ -60,7 +60,7 @@ export async function assertComputador(host: string): Promise<void> {
 
 /**
  * O CRM (instalar, configurar e os pipelines pelo app): o adicional CRM na licença da máquina libera como o Pro; sem
- * ele, a regra dos módulos pagos (assertAcesso). Mesma regra do renderer (lib/pro.ts › crmAccess) e do backend (crmOk).
+ * ele, a regra do Pro (assertAcesso). Mesma regra do renderer (lib/pro.ts › crmAccess) e do backend (crmOk).
  */
 export async function assertCrm(host: string): Promise<void> {
   if (isValidHost(host) && acessoModulos(await lerLicenca(host), host, ADDON_CRM) === "ok") return;

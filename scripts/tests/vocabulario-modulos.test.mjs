@@ -2,7 +2,8 @@
 // e a skill novo-modulo apontam para lá. Este teste impede o guia de envelhecer: guia ou título citado que não existe,
 // nome numa lista do código sem linha no catálogo, lista nova (ou que mudou de arquivo) fora do mapa e número diferente
 // do código reprovam aqui, com a frase do que falta. Em 29 dez 2026 o guia dizia três coisas que o código já não fazia,
-// e o índice citava sete seções que não existiam mais.
+// e o índice citava sete seções que não existiam mais. As duas últimas regras seguram o vocabulário do lado do código:
+// ninguém volta a escrever "módulo Pro", e o passo da skill novo-modulo que o código cita tem de existir na skill.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -156,4 +157,36 @@ test("os limites que o guia diz são os do código", () => {
   const chat = /caixa do chat \(até (\d+) caracteres/.exec(guia);
   assert.ok(chat, `${GUIA}: não achei "caixa do chat (até N caracteres" no contrato`);
   assert.equal(Number(chat[1]), P.TEXTO_DO_CHAT_MAX, `${GUIA} diz ${chat[1]} caracteres; TEXTO_DO_CHAT_MAX é ${P.TEXTO_DO_CHAT_MAX}`);
+});
+
+// Este arquivo escreve os termos que as duas regras abaixo procuram, para explicá-los: fica de fora das duas buscas.
+const ESTE = "scripts/tests/vocabulario-modulos.test.mjs";
+
+test("o código do app, os scripts e o Worker não chamam de \"módulo Pro\" o que o Pro libera", () => {
+  // O Pro libera páginas de adicional, o CRM e módulos do app, e nenhum deles é "módulo Pro": até 29 dez 2026 eram 26
+  // comentários em src/ e 5 linhas nos testes, e quem lia concluía que o Navegador era um módulo. A quebra de linha do
+  // comentário pode cair no meio do termo, por isso a busca é no texto inteiro. O backend-colima/ entra aqui quando os
+  // comentários de lá forem trocados (mexer lá obriga a subir a versão do backend).
+  const termo = () => /m[óo]dulos?(?:[ \t]+|[ \t]*\r?\n[ \t]*(?:\*|\/\/|#)?[ \t]*)pro(?![\p{L}\p{N}_-])/giu;
+  for (const exemplo of ["Navegador (módulo Pro)", "a regra dos módulos\n * Pro (browserAccess)", "# MÓDULOS PRO"]) assert.ok(termo().test(exemplo), `a busca deixou de achar ${JSON.stringify(exemplo)}`);
+  for (const exemplo of ["os módulos do Pro", "o módulo produto", "o módulo provê a página"]) assert.ok(!termo().test(exemplo), `a busca passou a acusar ${JSON.stringify(exemplo)}`);
+  const fontes = [...arquivos("src", [".ts", ".mts", ".html", ".css"]), ...arquivos("scripts", [".mjs", ".cjs", ".sh", ".ts"]), ...arquivos("conta-api/src", [".ts"])].filter((rel) => rel !== ESTE);
+  assert.ok(fontes.length > 800, `o teste perdeu os arquivos: achou só ${fontes.length}`);
+  const achados = fontes.flatMap((rel) => { const txt = ler(rel); return [...txt.matchAll(termo())].map((m) => `${rel}:${txt.slice(0, m.index).split("\n").length} diz "${m[0].replace(/[\s*/#]+/g, " ")}"`); });
+  assert.deepEqual(achados, [], `"módulo Pro" não existe no vocabulário (${GUIA}): escreva o que a coisa é e quem libera, como "página de adicional: Pro ou o adicional dela", "pede o Pro ou o adicional CRM" ou "o que é do Pro". O módulo de repositório que vem com o Pro é "módulo do Pro" (MODULOS_DO_PRO)`);
+});
+
+test("o passo da skill novo-modulo que o código cita existe na skill", () => {
+  // Em 29 dez 2026 a skill ganhou três caminhos (A, B e C) e os passos mudaram de nome; o checklist de Produtos, no
+  // admin (src/main/admin/produtos-core.ts), continuou mandando para um "passo 5" que já não existia.
+  const SKILL = ".claude/skills/novo-modulo/SKILL.md";
+  const passos = new Set([...ler(SKILL).matchAll(/^#{2,3} (?:Passo )?([A-Z]?\d+):/gm)].map((m) => m[1]));
+  assert.ok(passos.has("0") && passos.has("A1") && passos.size >= 8, `o teste perdeu os passos de ${SKILL}: os títulos são "## Passo 0:", "### A1:", "### C1:"`);
+  const citacao = () => /skill `?novo-modulo`?,? (?:no )?passo ([A-Z]?\d+)|passo ([A-Z]?\d+) da skill `?novo-modulo/gi;
+  for (const exemplo of ["(skill novo-modulo, passo C5)", "a skill `novo-modulo`, passo 0", "o passo A3 da skill novo-modulo"]) assert.ok(citacao().test(exemplo), `a busca deixou de achar ${JSON.stringify(exemplo)}`);
+  const textos = ["CLAUDE.md", ...arquivos(".claude/skills", [".md"]), ...arquivos("src", [".ts"]), ...arquivos("scripts", [".mjs", ".sh"]), ...arquivos("conta-api/src", [".ts"])].filter((rel) => rel !== ESTE && rel !== SKILL);
+  for (const rel of textos) for (const m of ler(rel).matchAll(citacao())) {
+    const passo = (m[1] ?? m[2]).toUpperCase();
+    assert.ok(passos.has(passo), `${rel} cita o passo ${passo} da skill novo-modulo, e ${SKILL} não tem título "${passo}:" (os passos de hoje: ${[...passos].join(", ")}): acerte a citação`);
+  }
 });

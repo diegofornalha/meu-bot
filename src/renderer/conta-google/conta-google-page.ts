@@ -116,7 +116,7 @@ export function mountContaGoogle(deps: ContaGoogleDeps): { open: () => void; ref
     panel.replaceChildren();
     // Uma frase só; o resto da explicação (cada máquina com a sua conta, acesso só neste Mac) mora na seção "Sua conta".
     panel.append(cabecalho("Conta Google", "É por ela que o meu-bot lê o Gmail, a Agenda e as planilhas."));
-    // Módulo Pro: sem o plano, a página é o bloqueio (como a aba Navegador), com o pedido ao admin.
+    // Página de adicional (Pro ou o adicional Google): sem nenhum dos dois, a página é o bloqueio (como a aba Navegador), com o pedido ao admin.
     if (!deps.licenseKnown()) { panel.append(carregando("Consultando a licença desta máquina…")); return; }
     const acesso = googleAccess(deps.license(), deps.host(), deps.planoExigido, deps.produto);
     if (acesso !== "ok") {

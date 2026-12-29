@@ -45,7 +45,7 @@ test("pela máquina da janela: o adicional libera como o Pro; um não abre o out
   assert.equal(statuslineAccess(lic({}), h), "free");
   assert.equal(statuslineAccess(null, h), "unknown");
   assert.equal(statuslineAccess(lic({ produtos: ["meu-bot-crm-avulso"] }), h), "free");
-  assert.equal(crmAccess(lic({ produtos: ["meu-bot-statusline"] }), h), "free", "a Status line não abre os módulos Pro");
+  assert.equal(crmAccess(lic({ produtos: ["meu-bot-statusline"] }), h), "free", "a Status line não abre o que é do Pro");
 });
 
 const estado = (o = {}) => ({ liberado: false, ligado: false, incluido: false, peloPro: false, logado: true, aVenda: { rotulo: "Status line", centavos: 9700, slug: "statusline" }, ...o });

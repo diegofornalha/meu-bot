@@ -1,5 +1,5 @@
 /**
- * Acesso aos módulos Pro (aba Navegador, CRM pelo WhatsApp) a partir da licença da máquina. Puro, testado.
+ * Acesso ao que é do Pro (aba Navegador, CRM pelo WhatsApp) a partir da licença da máquina. Puro, testado.
  * Produto free (meu-bot), `exige === "free"`:
  * - "ok": plano pro em vigor;
  * - "free": plano grátis → a aba abre bloqueada, com "Assinar pelo site" (ou "Usar o meu Pro nesta máquina");
@@ -19,7 +19,7 @@ export type ProAccess = "ok" | "free" | "expired" | "unknown" | "assinatura";
 
 const RANK: Record<PlanName, number> = { free: 0, pro: 1 };
 export const planoLibera = (tem: PlanName, exige: PlanName): boolean => RANK[tem] >= RANK[exige];
-/** Plano que libera os módulos Pro. */
+/** Plano que libera o que é do Pro. */
 export const planoLiberaPro = (p: PlanName): boolean => planoLibera(p, "pro");
 const vencida = (l: LicenseView["license"], now: number): boolean => l.status === "expired" || (l.expiresAt !== null && !Number.isNaN(Date.parse(l.expiresAt)) && Date.parse(l.expiresAt) < now);
 /**
@@ -75,7 +75,7 @@ export const modulosNaLicenca = (view: LicenseView | null, host: string, addons:
 /**
  * Uma página de adicional do meu-bot (Acervo, Conta Google, E-mail, Computador, Navegador; `ADICIONAL_DA_PAGINA`,
  * shared/paginas-de-adicional.ts) existe para esta licença? O adicional da página libera como o Pro; sem ele, a regra
- * dos módulos Pro (browserAccess). `acessoModulos`, e não `acessoAddon`: em Este Mac a licença é a da conta, onde o
+ * do Pro (browserAccess). `acessoModulos`, e não `acessoAddon`: em Este Mac a licença é a da conta, onde o
  * adicional também vale. Decide o que a janela mostra; cada página segue com o próprio bloqueio.
  */
 export function acessoDaPagina(pagina: string, view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess {
@@ -93,31 +93,31 @@ export function browserAccess(view: LicenseView | null, host: string, exige: Pla
 }
 /**
  * O Navegador (a aba e o agente): o adicional Navegador do agente na licença da máquina libera como o Pro; sem ele, a
- * regra dos módulos Pro (browserAccess). Mesma regra do main (acesso.ts › assertNavegador) e do backend (navegadorOk).
+ * regra do Pro (browserAccess). Mesma regra do main (acesso.ts › assertNavegador) e do backend (navegadorOk).
  */
 export const navegadorAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
   acessoModulos(view, host, ADDON_NAVEGADOR, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
 /**
  * Google e E-mail (as páginas Conta Google e E-mail e o Gmail do agente): o adicional na licença da máquina libera como o
- * Pro; sem ele, a regra dos módulos Pro (browserAccess). Mesma regra do main (acesso.ts › assertGoogle) e do backend (googleOk).
+ * Pro; sem ele, a regra do Pro (browserAccess). Mesma regra do main (acesso.ts › assertGoogle) e do backend (googleOk).
  */
 export const googleAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
   acessoModulos(view, host, ADDON_GOOGLE, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
 /**
  * O Computador (a tela do bot ao vivo): o adicional Computador na licença da máquina libera como o Pro; sem ele, a regra
- * dos módulos Pro (browserAccess). Mesma regra do main (acesso.ts › assertComputador).
+ * do Pro (browserAccess). Mesma regra do main (acesso.ts › assertComputador).
  */
 export const computadorAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
   acessoModulos(view, host, ADDON_COMPUTADOR, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
 /**
  * O CRM (o próprio, no Gmail e no WhatsApp): o adicional CRM na licença da máquina libera como o Pro; sem ele, a regra
- * dos módulos Pro (browserAccess). Mesma regra do main (acesso.ts › assertCrm) e do backend (licenca.js › crmOk).
+ * do Pro (browserAccess). Mesma regra do main (acesso.ts › assertCrm) e do backend (licenca.js › crmOk).
  */
 export const crmAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>
   acessoModulos(view, host, ADDON_CRM, now) === "ok" ? "ok" : browserAccess(view, host, exige, produto, now);
 /**
  * A Status line (a linha de uso embaixo da conversa e o tutorial dela) pela licença da máquina desta janela: o adicional
- * libera como o Pro; sem ele, a regra dos módulos Pro (browserAccess). A conta soma o dela (statusline-adicional-core.ts,
+ * libera como o Pro; sem ele, a regra do Pro (browserAccess). A conta soma o dela (statusline-adicional-core.ts,
  * no renderer e no main). Mesma regra do main (agente/statusline-adicional.ts › assertStatusline).
  */
 export const statuslineAccess = (view: LicenseView | null, host: string, exige: PlanName = "free", produto: string = "meu-bot", now: number = Date.now()): ProAccess =>

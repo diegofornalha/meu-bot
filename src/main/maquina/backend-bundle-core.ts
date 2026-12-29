@@ -83,7 +83,7 @@ export const TELA_PLUGIN_FILES = ["tela.sh", "tela-agente.sh"];
 export const TELA_SKILL_FILES = ["SKILL.md"];
 export const CRM_FILES = ["install-crm.sh", "uninstall-crm.sh", "skill-streak-crm-api.md", "skill-crm-api.md", SKILLS_LIB];
 export const CRM_PLUGIN_FILES = ["index.js", "regras.mjs", "licenca-crm.mjs", "crm-job.mjs", "backend.mjs", "crm.mjs", "streak.mjs", "importar-streak.mjs", "package.json", "openclaw.plugin.json"];
-/** Navegador do agente (módulo Pro): o servidor MCP (um arquivo), o instalador e as skills semente dos sites. */
+/** Navegador do agente (pede o Pro ou o adicional Navegador): o servidor MCP (um arquivo), o instalador e as skills semente dos sites. */
 export const NAVEGADOR_FILES = ["navegador-mcp.mjs", "install-navegador-mcp.sh", "site-middleware.js", "skill-streak-crm-navegador.md", "skill-cloudflare-token.md", "skill-subir-site-cloudflare.md", "skill-google-2fa-autenticador.md", SKILLS_LIB];
 /** Voz das respostas (install-voz.sh): a skill voz-das-respostas vai dentro do script; a biblioteca vai ao lado. */
 export const VOZ_FILES = ["install-voz.sh", SKILLS_LIB];

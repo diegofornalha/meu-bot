@@ -51,7 +51,7 @@ test("acesso: o adicional da página libera como o Pro; o de uma página não ab
   }
   assert.equal(acesso("conta-google", lic({ produtos: ["meu-bot-google"] })), "ok");
   assert.equal(acesso("gmail", lic({ produtos: ["meu-bot-google"] })), "ok", "o mesmo adicional traz as duas páginas");
-  // O Navegador decide como sempre decidiu, e a página que não é de adicional segue a regra dos módulos Pro.
+  // O Navegador decide como sempre decidiu, e a página que não é de adicional segue a regra do Pro.
   for (const l of [lic({}), lic(pro), lic({ produtos: [ADDON_NAVEGADOR] }), lic({ produtos: [ADDON_NAVEGADOR], status: "expired" }), null]) assert.equal(acesso("navegador", l), navegadorAccess(l, "agente-box", "free", "meu-bot", now));
   for (const l of [lic({}), lic(pro), lic({ produtos: [ADDON_COMPUTADOR] }), null]) assert.equal(acesso("computador", l), computadorAccess(l, "agente-box", "free", "meu-bot", now), "a página some e abre pela mesma regra");
   for (const l of [lic({}), lic(pro), lic({ produtos: [ADDON_GOOGLE] }), null]) for (const p of ["conta-google", "gmail"]) assert.equal(acesso(p, l), googleAccess(l, "agente-box", "free", "meu-bot", now), `${p}: some e abre pela mesma regra`);

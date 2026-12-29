@@ -131,9 +131,12 @@ export const CAPS_SO_WINDOWS = ["hostWsl", "botoesNaBarra"] as const;
 export type CapDePlataforma = (typeof CAPS_DE_PLATAFORMA)[number] | (typeof CAPS_SO_WINDOWS)[number];
 
 /**
- * Módulos pagos à parte (add-ons): acumulativos por cima do plano, com ou sem o Pro, liberados por máquina na licença
- * (`licenca.produtos`). Única lista do app: licença, admin (rótulo, candidatos a incluir) e nomes reservados saem daqui.
- * O backend da máquina tem a cópia dele em backend-colima/licenca.js; o teste produtos-alinhados confere as duas.
+ * Add-ons: o que se paga à parte, acumulativo por cima do plano, com ou sem o Pro, liberado por máquina na licença
+ * (`licenca.produtos`). Add-on diz quem libera, não o que a coisa é (vocabulário e catálogo em docs/guia/modulos.md):
+ * uns trazem módulos de repositório (`modulos: true`); os outros liberam um módulo do app, uma página de adicional ou
+ * algo que não é nem um nem outro (o CRM, o modelo mais avançado do Compartilhado). Única lista do app: licença, admin
+ * (rótulo, candidatos a incluir) e nomes reservados saem daqui. O backend da máquina tem a cópia em
+ * backend-colima/licenca.js; o teste produtos-alinhados confere as duas.
  */
 /**
  * `modulos`: o add-on chega como módulos baixados do repositório dele (`github.com/diegofornalha/<nome>`, modulos-fonte-core.ts):

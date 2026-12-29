@@ -21,7 +21,7 @@ import { paginaDoApp } from "../../shared/sem-paginas.js";
 import { textoDaPlataforma } from "../lib/plataforma.js";
 import { dica } from "../lib/teclas.js";
 
-/* ---------- Navegador (módulo Pro), como no Rambox: abas internas são <webview> na partição da máquina ---------- */
+/* ---------- Navegador (página de adicional: Pro ou o adicional dela), como no Rambox: abas internas são <webview> na partição da máquina ---------- */
 /** O <webview> do Electron: só o que usamos (o renderer não tem os tipos do Electron). */
 interface WebviewEl extends HTMLElement {
   src: string; partition: string; allowpopups: boolean;

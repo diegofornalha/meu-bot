@@ -1,11 +1,12 @@
 /**
- * Módulos de produto, lado do app (puro, testado): o manifesto modulos.json do repositório do produto (baixado com git,
- * modulos-fonte-core.ts) e os scripts curtos que leem e gravam o estado na máquina. Além do que liga o módulo, o
- * manifesto traz a ficha dele (categoria, pedidos de exemplo, guia, teste de conexão e primeiros passos), que a página
- * Módulos desenha: tudo texto puro, cortado nos limites (o repositório é de fora; nada vira HTML). O contrato na máquina é o de
- * backend-colima/modulos.js: ~/.local/share/meu-bot/modulos/<id>/{ligado,VERSION,opcoes.json,turno.json} e as
- * credenciais em ~/.config/meu-bot/modulos/<id>.env (0600). As credenciais nunca voltam ao app: o estado só diz quais
- * chaves têm valor.
+ * Módulos de repositório, lado do app (puro, testado): o manifesto modulos.json do repositório, seja o de um produto de
+ * módulos ou o de um módulo só (baixado com git, modulos-fonte-core.ts), e os scripts curtos que leem e gravam o estado
+ * na máquina. O que é módulo, os dois tipos (de repositório e do app) e o contrato inteiro: docs/guia/modulos.md. Além
+ * do que liga o módulo, o manifesto traz a ficha dele (categoria, pedidos de exemplo, guia, teste de conexão e primeiros
+ * passos), que a página Módulos desenha: tudo texto puro, cortado nos limites (o repositório é de fora; nada vira HTML).
+ * O contrato na máquina é o de backend-colima/modulos.js:
+ * ~/.local/share/meu-bot/modulos/<id>/{ligado,VERSION,opcoes.json,turno.json} e as credenciais em
+ * ~/.config/meu-bot/modulos/<id>.env (0600). As credenciais nunca voltam ao app: o estado só diz quais chaves têm valor.
  */
 import { parsePagina } from "./modulos-pagina-core";
 import { repoValido } from "./modulos-fonte-core";

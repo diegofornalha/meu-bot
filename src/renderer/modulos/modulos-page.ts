@@ -1,6 +1,7 @@
 /**
  * Página "Módulos": o produto fixo do app (caps.modulos, como no meu-bot-video-staging) e os add-ons com módulos na
- * licença da máquina. As vistas:
+ * licença da máquina. É esta página que diz o que é módulo: o que a pessoa liga e desliga aqui, seja módulo de
+ * repositório ou módulo do app (vocabulário, catálogo e a ordem dos blocos em docs/guia/modulos.md). As vistas:
  * - a lista: "Módulos gratuitos" (os agentes de IA e a cobrinha, modulos-gratis-core.ts) e o bloco "Já incluído" (o que é do próprio meu-bot: o CRM, um cartão com instalar, abrir e configurar, que
  *   não é um módulo, e o "Jogo da cobrinha", que a pessoa liga e desliga ali) e um bloco por produto, com de onde os módulos vieram (o repositório dele, baixado com git) e um cartão por módulo;
  * - "Meus módulos": importar pelo link do repositório de um módulo (de qualquer dono: o fork de alguém vale igual), com
