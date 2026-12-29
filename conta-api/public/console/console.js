@@ -1,5 +1,5 @@
 import { ABAS_SISTEMA, blocosDoDiagnostico, seloDiagnostico, MOTIVOS_ENCERRAR, contaDoCaminho, ROTULO_ALVO, avisoDepoisDo404, contarPorSistema, naAba, rotuloSistema, cortesiasDaFicha, diaDaqui, estadoCortesia, fimDoDia, oQueACortesiaDa, pedeReleitura, rotuloMotivo, seloDoPlano, visaoVelha, pessoalAberto } from "./admin-core.js";
-import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, addonsSemSelo, selosDoPlano, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
+import { INFINITO, SEM_LIMITE, SEM_PRAZO, TODOS_ADDONS, situacaoDoAcesso, addonsSemSelo, selosDoPlano, avisoAddonPago, contagemRegressiva, addonsNaVisaoGeral, estadoAssinaturaPro, fase, linhasDeMaquinas, deParaDoExtra, ofertaDoItem, assinaturasDoItem, bloqueioDeOrg, assentoChegou, cortesiasNaTela, proPelaOrgTexto, estadoDoItem, itemGa, ofertaDoProAparece, orgsQueGerencia, usuariosDaOrg, situacaoDaUnidade, situacaoDoApp, resumoDeUso, semDevices, oQueAContaTem, pagoChegou, assinaturasAtivasDe, pedidoAssinar, podeAdicionarMaquina, promoNaTela, buscaDaVolta, reaisCurto, semPrazo, vagaDoAssinar, voltaDoPagamento, vagasDeDevice, vagasDeMaquina } from "./plano-core.js";
 import { SITUACOES, beneficiosDo, buscaComFiltro, categoriaDoItem, categoriasPresentes, comPrevistos, destaquesDa, filtroDaUrl, iconeDo, linhaDaDependencia, montarVitrine, situacaoDoItem } from "./vitrine-core.js";
 import { POR_PAGINA, estadoDoPaginador, fatiaDaPagina, prenderPagina } from "./paginas-core.js";
 import { LEGENDA_DO_USO, PERIODOS_DO_USO, colunasDaCurva, contasDoUso, estadoDoUso, linhasDoUso } from "./uso-core.js";
@@ -620,7 +620,9 @@ function pintarOrgUsuario(o, mostra) {
     aviso.textContent = chegou ? "Pagamento confirmado: o usuário novo já está na organização. Pode convidar." : "Recebemos você de volta. Assim que a AbacatePay confirmar o pagamento, o usuário novo aparece aqui (costuma levar alguns segundos).";
     if (!chegou && esperasAssento < 10) { esperasAssento++; setTimeout(() => { void orgCarregar(o.slug).then((o2) => { if (o2 && rota()?.secao === "org" && rota()?.slug === o.slug) { orgAtual = o2; pintarOrg(o2, rota().aba); } }).catch(() => undefined); }, 3000); }
   }
-  const b = el("button", "btn btn-primary", `Adicionar um usuário por ${reais(EXTRA_ASSENTO.centavos)}/mês`); b.type = "button";
+  const of = ofertaDe(EXTRA_ASSENTO.nome, EXTRA_ASSENTO.centavos);
+  const b = el("button", "btn btn-primary", of === null ? `Adicionar um usuário por ${reais(EXTRA_ASSENTO.centavos)}/mês` : textoDaOferta(of)); b.type = "button";
+  if (of !== null) painel.append(avisoDaOferta(of, EXTRA_ASSENTO.centavos, () => { void assinar(EXTRA_ASSENTO.nome, b, aviso, true, false, o); }));
   b.addEventListener("click", () => { void assinar(EXTRA_ASSENTO.nome, b, aviso, false, false, o); });
   const p = el("p"); p.append(b); painel.append(aviso, p); caixa.append(painel);
 }
@@ -1608,12 +1610,37 @@ async function copiarCupom(cupom) { try { await navigator.clipboard.writeText(cu
  * isso o aviso diz onde colar e tem o "Copiar cupom"; o "Assinar" tenta copiar o código também (nem todo navegador
  * deixa, então a tela não promete isso); quem prefere o Pix tem o caminho do preço normal.
  */
+/** A promoção mensal para um item nesta conta agora (null = preço normal). `id` é "pro" ou o nome do produto. */
+const ofertaDe = (id, centavos) => (conta === null ? null : ofertaDoItem(conta.ofertaMensal ?? null, id, centavos));
+const PRECO_PRO = MKT.find((x) => x.id === "pro")?.centavos ?? null;
+const diaCurto = (iso) => new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
+const textoDaOferta = (o) => `Assinar por ${reaisCurto(o.precoCentavos)} no primeiro mês`;
+/** O aviso da promoção mensal acima do botão de contratar; `noPix` abre o pagamento pelo preço normal. */
+function avisoDaOferta(o, centavos, noPix) {
+  const caixa = el("div", "promo"), regra = el("p"), passo = el("p"), rodape = el("p", "sub");
+  regra.append(el("strong", "", `Primeiro mês por ${reaisCurto(o.precoCentavos)} até ${diaCurto(o.ate)}.`), ` Depois, ${reaisCurto(centavos)} por mês. Só no cartão.`);
+  passo.append("Na página de pagamento, cole o cupom ", el("code", "", o.cupom), ` em "Código do cupom" e toque em Aplicar: o total cai para ${reaisCurto(o.precoCentavos)}. `);
+  const copiar = el("button", "btn btn-ghost btn-small", "Copiar cupom"); copiar.type = "button";
+  copiar.addEventListener("click", () => { void copiarCupom(o.cupom).then((ok) => { copiar.textContent = ok ? "✓ Cupom copiado" : "Selecione o código e copie"; }); });
+  const pix = el("button", "promo-link", `Prefiro pagar com Pix: ${reaisCurto(centavos)} por mês, sem o desconto`); pix.type = "button"; pix.addEventListener("click", noPix);
+  passo.append(copiar); rodape.append(pix);
+  if (typeof cfg.site === "string" && cfg.site !== "") { const a = el("a", "", "Ver as regras"); a.href = `${cfg.site}/oferta`; a.target = "_blank"; a.rel = "noopener"; rodape.append(" · ", a); }
+  caixa.append(regra, passo, rodape); return caixa;
+}
 function pintarPromo(c) {
   promoMostrada = semPrazo(c.licenca) ? null : promoNaTela(c.promo);
   const caixa = $("pl-promo"); caixa.hidden = promoMostrada === null; caixa.replaceChildren();
   // Com a promoção do primeiro mês já na tela, o cupom é o dela: o "Tenho um cupom" some para não haver dois caminhos.
-  $("pl-cupom-abrir").hidden = promoMostrada !== null; if (promoMostrada !== null) $("pl-cupom-escolha").hidden = true;
+  // Sem ela, a promoção mensal (28 a 3) ocupa o mesmo lugar.
+  const mensal = promoMostrada === null && !semPrazo(c.licenca) && PRECO_PRO !== null ? ofertaDoItem(c.ofertaMensal ?? null, "pro", PRECO_PRO) : null;
+  const comDesconto = promoMostrada !== null || mensal !== null;
+  $("pl-cupom-abrir").hidden = comDesconto; if (comDesconto) $("pl-cupom-escolha").hidden = true;
   $("pl-assinar-btn").textContent = promoMostrada === null ? ASSINAR_NORMAL : `Assinar por ${reaisCurto(promoMostrada.precoCentavos)} no primeiro mês`;
+  if (mensal !== null) {
+    $("pl-assinar-btn").textContent = textoDaOferta(mensal); caixa.hidden = false;
+    caixa.append(...avisoDaOferta(mensal, PRECO_PRO, () => { void assinar(null, $("pl-assinar-btn"), $("pl-assinar-aviso"), true); }).childNodes);
+    return;
+  }
   if (promoMostrada === null) return;
   const { precoCentavos, ate, cupom } = promoMostrada;
   // "R$ 97" é o preço do Pro que este painel já escreve no index.html.
@@ -1638,10 +1665,11 @@ function pintarPromo(c) {
 async function assinar(produto = null, btn = $("pl-assinar-btn"), aviso = $("pl-assinar-aviso"), semPromo = false, cupom = false, org = null) {
   const s = sessaoGuardada();
   if (s === null) { void entrar(); return; }
-  const pedido = pedidoAssinar(produto, promoMostrada, semPromo, cupom, org?.slug ?? null);
+  const mensal = ofertaDe(produto ?? "pro", produto === null ? PRECO_PRO : MKT.find((x) => x.id === produto)?.centavos);
+  const pedido = pedidoAssinar(produto, produto === null ? promoMostrada : null, semPromo, cupom, org?.slug ?? null, mensal);
   // Desabilita ANTES de copiar: a cópia pode demorar (o navegador pede permissão) e um segundo clique abriria outro checkout.
   btn.disabled = true;
-  const copiou = pedido.promo === true ? await copiarCupom(promoMostrada.cupom) : false;
+  const copiou = pedido.promo === true || pedido.oferta === true ? await copiarCupom(pedido.oferta === true ? mensal.cupom : promoMostrada.cupom) : false;
   aviso.textContent = copiou ? "Cupom copiado. Abrindo a página de pagamento…" : pedido.pix === true ? "Conferindo o cupom e abrindo o Pix…" : pedido.cupom === true ? "Abrindo a página de pagamento… Lá, digite o código em \"Código do cupom\" e toque em Aplicar." : "Abrindo a página de pagamento…";
   const v = typeof ga.visita === "function" ? await ga.visita() : { clientId: null, sessionId: null };
   const r = await api("POST", "/conta/assinatura", { gaClientId: v.clientId, gaSessionId: v.sessionId, ...pedido }, s.acesso);
@@ -1653,6 +1681,7 @@ async function assinar(produto = null, btn = $("pl-assinar-btn"), aviso = $("pl-
   btn.disabled = false;
   // O prazo acabou com a tela aberta: repinta o painel com o preço normal e mantém o aviso da API.
   if (pedido.promo === true && r.corpo && r.corpo.promoAcabou === true) { const c2 = await lerConta().catch(() => null); if (c2) pintarPlano(c2); }
+  if (pedido.oferta === true && r.corpo && r.corpo.ofertaAcabou === true) { const c2 = await lerConta().catch(() => null); if (c2) mostrarConsole(c2); mostrarErro(erroDe(r)); }
   aviso.textContent = erroDe(r);
 }
 /**
@@ -1676,7 +1705,9 @@ function pintarAddons(l, voltouDe, liberacoes, caixaId = "pl-addons", lista = AD
     if (pago !== null) { aviso.textContent = pago.texto; painel.append(aviso); caixa.append(painel); continue; }
     painel.append(el("p", "", situacaoDoApp(a.rotulo, base?.nome ?? null)));
     if (voltouDe === a.nome) aviso.textContent = `Recebemos você de volta. Assim que a AbacatePay confirmar o pagamento, o ${a.rotulo} aparece aqui (costuma levar alguns segundos).`;
-    const p = el("p"); const b = el("button", "btn btn-primary", `Assinar por ${reais(a.centavos)}/mês`); b.type = "button"; b.addEventListener("click", () => { void assinar(a.nome, b, aviso); }); p.append(b);
+    const of = ofertaDe(a.nome, a.centavos);
+    const p = el("p"); const b = el("button", "btn btn-primary", of === null ? `Assinar por ${reais(a.centavos)}/mês` : textoDaOferta(of)); b.type = "button"; b.addEventListener("click", () => { void assinar(a.nome, b, aviso); }); p.append(b);
+    if (of !== null) painel.append(avisoDaOferta(of, a.centavos, () => { void assinar(a.nome, b, aviso, true); }));
     painel.append(aviso, p); caixa.append(painel);
   }
 }
@@ -1694,7 +1725,8 @@ function pintarExtras(c, voltouDe, so = null) {
     const painel = el("div", "painel"); const aviso = el("p", "sub"); aviso.setAttribute("role", "status");
     painel.append(el("h2", "", "Contratar"), el("p", "", texto));
     if (voltouDe === x.nome) aviso.textContent = "Recebemos você de volta. Assim que a AbacatePay confirmar o pagamento, a vaga nova aparece aqui (costuma levar alguns segundos).";
-    const p = el("p"); const b = el("button", "btn btn-primary", botao); b.type = "button"; b.addEventListener("click", () => { void assinar(x.nome, b, aviso); }); p.append(b);
+    const p = el("p"); const of = ofertaDe(x.nome, x.centavos); const b = el("button", "btn btn-primary", of === null ? botao : textoDaOferta(of)); b.type = "button"; b.addEventListener("click", () => { void assinar(x.nome, b, aviso); }); p.append(b);
+    if (of !== null) painel.append(avisoDaOferta(of, x.centavos, () => { void assinar(x.nome, b, aviso, true); }));
     painel.append(aviso, p); caixa.append(painel);
   };
   if (EXTRA_MAQUINA !== null && (so === null || so === EXTRA_MAQUINA.nome)) painelDe(EXTRA_MAQUINA, situacaoDaUnidade("maquina", vagasDeMaquina(c.maquinaLimite, c.maquinaExtras, c.maquinaCortesias)), `Adicionar uma máquina por ${reais(EXTRA_MAQUINA.centavos)}/mês`);
@@ -1719,6 +1751,8 @@ const tipoDoItem = (x) => [x.adicionalDe ? "Adicional" : TIPO_ITEM[x.tipo] ?? ""
 function precoDoItem(item, classe) {
   const p = el("p", classe), dp = deParaDoExtra(item);
   if (dp !== null) p.append("De ", el("s", "", dp.de), " por ", el("strong", "", dp.por), " por mês"); else p.append(el("strong", "", reaisCurto(item.centavos)), " por mês");
+  const of = item.previsto === true || item.tipo === "ferramenta" ? null : ofertaDe(item.id, item.centavos);
+  if (of !== null) p.append(el("br"), el("span", "mk-oferta", `Primeiro mês por ${reaisCurto(of.precoCentavos)} até ${diaCurto(of.ate)}`));
   return p;
 }
 /** O cartão de um item na vitrine: ícone, selo, nome, tipo, resumo, até 3 benefícios, a dependência e o rodapé. */
