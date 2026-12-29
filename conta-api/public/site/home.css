@@ -12,6 +12,7 @@ html { scroll-behavior: smooth; }
 body { margin: 0; font: 16px/1.6 var(--sans); background: var(--bg); color: var(--tx); -webkit-font-smoothing: antialiased; }
 a { color: var(--tx); text-underline-offset: 3px; }
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.faixa-oferta { display: block; background: var(--pri); color: var(--bg); text-align: center; font-size: 14px; line-height: 1.4; padding: 9px 16px; text-decoration: underline; text-underline-offset: 3px; }
 .rasc { background: var(--warn); color: #000; text-align: center; font-size: 13px; padding: 6px; }
 
 /* Cabeçalho: marca à esquerda, menu discreto e o "Baixar" em pílula. */
