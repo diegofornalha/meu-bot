@@ -109,8 +109,13 @@ function aoPedirParaSair(e: Electron.Event): void {
 export function iniciarSegundoPlano(abrirApp: () => void): void {
   abrir = abrirApp;
   app.on("before-quit", aoPedirParaSair);
-  // O Mac desligando, reiniciando ou saindo da conta avisa antes de pedir para o app sair. Se desistirem, volta ao normal.
-  powerMonitor.on("shutdown", () => { sistemaSaindo = true; setTimeout(() => { sistemaSaindo = false; }, 120_000).unref(); });
+  // O computador desligando, reiniciando ou saindo da conta avisa antes de o app sair: no macOS e no Linux pelo sistema, no
+  // Windows por cada janela. Se desistirem, volta ao normal.
+  const sistema = (): void => { sistemaSaindo = true; setTimeout(() => { sistemaSaindo = false; }, 120_000).unref(); };
+  powerMonitor.on("shutdown", sistema);
+  const ouvir = (w: BrowserWindow): void => { w.on("query-session-end", sistema); w.on("session-end", sistema); };
+  BrowserWindow.getAllWindows().forEach(ouvir);
+  app.on("browser-window-created", (_e, w) => { ouvir(w); });
   // Uma janela do app veio para a frente por outro caminho (notificação, "Permitir este navegador?"): o ícone do Dock volta junto.
   app.on("browser-window-focus", (_e, w) => { if (bandeja !== null && w.isVisible() && (hostOfWindow(w) !== undefined || escondidas.includes(w))) sairDoFundo(); });
   // Saiu da conta: o acesso desliga e o seletor aparece.
