@@ -23,7 +23,7 @@ import { ACERVO_SKILLS, installPrompt } from "./lib/acervo.js";
 import { hostLabel, setHostNicknames } from "./lib/probe-text.js";
 import { shellBlockToPaste, xtermTheme } from "./lib/terminal.js";
 import { ID_INFO_TEXT, ID_INFO_TITLE, infoBalloon } from "./lib/info-balloon.js";
-import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, tutoriaisDoApp, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
+import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, tutoriaisDoApp, tutorialTemPagina, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
 import { REPLY_NOTE, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replyChoiceOf } from "./lib/whatsapp-resposta.js";
 import { GRUPOS_AVISO, GRUPOS_QUEM_NOTA, grupoAlvo, quemEscolhido } from "./lib/whatsapp-grupos.js";
 import { gruposDeAgentes, matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
@@ -2430,6 +2430,8 @@ function paginasDaLicenca(): void {
   const sairam = ficam.filter((p) => !caps.semPaginas.includes(p));
   // A aba aberta de uma página que saiu fecha antes: o closePage ainda precisa vê-la como página do app.
   for (const id of sairam) { const pg = pages.get(id); if (pg !== undefined && pg.tabEl !== null) closePage(pg); }
+  // O guia aberto de um tutorial que saiu junto (o do Navegador, o do Gmail) também fecha.
+  for (const t of TUTORIAIS) { const pg = tutorialTemPagina(t, caps.tutoriais, ficam) ? undefined : pages.get(`tut-${t.id}`); if (pg !== undefined && pg.tabEl !== null) closePage(pg); }
   caps = { ...caps, semPaginas: ficam };
   const escondidas = new Set(linhasEscondidas(ficam));
   for (const linha of linhasEscondidas([...semPaginasDaFicha, ...(soAdicional ? PAGINAS_DE_ADICIONAL : [])])) document.getElementById(linha)?.toggleAttribute("data-sem-pagina", escondidas.has(linha));
@@ -2676,11 +2678,11 @@ void (async () => {
     const soDoProduto = produtoSoDoApp(caps);
     modulosPage = mountModulosPage({
       panelsEl, definePage, openPage, armConfirm, api: window.meuBot, host: () => windowHost, maquina: () => hostLabel(windowHost), goToChat: goToChatFromGuide, soDoProduto,
-      maquinaCompartilhada: caps.maquinaFixa !== null,
+      maquinaCompartilhada: caps.maquinaFixa !== null, gratuitos: soComAdicional(caps),
       temProdutos: () => modulosAqui().temProdutos,
       aoMudarLateral: (lista) => pintarModulosNaLateral(lista),
       aoMudarTelaVazia: () => { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); },
-      // O jogo da tela sem abas é um módulo do "Já incluído"; "Como funciona" abre o tutorial dele, se este app o mostra.
+      // O jogo da tela sem abas é um módulo de "Módulos gratuitos" (ou do "Já incluído", num derivado); "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
         ligada: () => settings?.cobrinha === true,
         mudar: mudarCobrinha,

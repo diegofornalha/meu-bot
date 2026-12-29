@@ -32,7 +32,7 @@ function botoes(txt: HTMLElement, rotulos: { ligar: string; desligar: string }, 
   b.disabled = ocupado;
   b.addEventListener("click", () => mudar(!ligada));
   const m = el("button", "btn btn-ghost btn-small", "Abrir a página Módulos"); m.type = "button";
-  m.title = "O cartão \"Jogo da cobrinha\" fica no bloco \"Já incluído\"";
+  m.title = "O cartão \"Jogo da cobrinha\" fica na página Módulos";
   m.addEventListener("click", () => { ctx.abrirModulos(); });
   linha.append(b, m);
   txt.append(el("p", "hint", modulo !== null ? `Agora: fechar todas as abas mostra ${modulo.rotulo}. Ligar a cobrinha a põe no lugar dele.` : ligada ? "Agora: módulo ligado. Fechar todas as abas mostra a cobrinha." : "Agora: módulo desligado. Fechar todas as abas mostra a página Módulos (o padrão)."), linha);

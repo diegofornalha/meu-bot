@@ -2,6 +2,19 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## Tutoriais pelo plano e "Módulos gratuitos" (29 dez 2026)
+
+- **Tutoriais:** o campo `pagina` da ficha do tutorial (`lib/tutoriais.ts`) diz sem qual página ele não se faz: o 9
+  (Navegador) e o 11 (Conectar contas, porque o retorno do Cloudflare só chega pelo Navegador) pedem `navegador`; o 14
+  pede `gmail`. `visibleTutorials` os tira quando a página está em `caps.semPaginas`, então a lista, a contagem, o
+  próximo e a paleta acompanham a licença. O que a pessoa já fez continua gravado e volta com a página. Uma ficha que
+  pede o tutorial pelo nome (`tutoriais`) vence. O 7 (objetivo) funciona sem o Acervo e fica.
+- **Módulos gratuitos:** o primeiro bloco da página Módulos, só no meu-bot (`gratuitos: soComAdicional(caps)`), com um
+  cartão por agente de IA e o jogo da cobrinha, que saiu do "Já incluído" (nos derivados ela continua lá). Os dados
+  estão em `modulos/modulos-gratis-core.ts`: `publicado: false` mostra "Em breve"; ao publicar o repositório, troque
+  para `true` e o cartão passa a "Instalar", pela mesma prévia de "Meus módulos". O que já está na máquina mostra o
+  estado e "Abrir".
+
 ## Ferramentas do agente num cartão "Usou N ferramentas", ao vivo numa linha (19 dez 2026)
 
 Antes, cada ferramenta que o agente usava virava uma linha solta na conversa ("rodou …", ou o nome cru com o JSON da

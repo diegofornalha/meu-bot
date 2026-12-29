@@ -97,7 +97,7 @@ async function continuar(): Promise<void> {
 
 export function ligarLateral(): void {
   $("lateral-btn").addEventListener("click", alternarLateral);
-  $("lateral-fechar").addEventListener("click", () => fechar());
+  $("lateral-painel-fechar").addEventListener("click", () => fechar());
   $("lateral-enviar").addEventListener("click", () => void enviar());
   $("lateral-continuar").addEventListener("click", () => void continuar());
   $("lateral").addEventListener("keydown", (ev) => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); fechar(); } });
