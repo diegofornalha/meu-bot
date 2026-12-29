@@ -614,7 +614,7 @@ function modelosParaOApp(conta, pedido) {
   return { lista: escada.lista(daConta, modelosVistos), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)), bloqueados: semModeloAvancado(conta) ? [modeloClaude.TOPO] : [] };
 }
 
-function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco, bifurcar, onSessao }) {
+function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, onMcps, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco, bifurcar, onSessao }) {
   return new Promise((resolve, reject) => {
     const contaId = conta ? conta.id : 'padrao';
     // Limite forçado (teste): a conta parece esgotada antes de a CLI subir.
@@ -714,6 +714,7 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
         }
       }
       if (onTool && (ev.type === 'assistant' || ev.type === 'user')) { for (const t of toolEvents.toolEventsFrom(ev, toolNames)) onTool(t); }
+      if (onMcps) { const mcps = toolEvents.mcpsDoInicio(ev); if (mcps !== null) onMcps(mcps); }
       if (ev.type === 'system' && ev.session_id) { sessionId = ev.session_id; if (onSessao) onSessao(sessionId); }
       if (ev.type === 'stream_event' && ev.event) {
         const e = ev.event;
@@ -921,9 +922,15 @@ async function chatCompletions(req, res) {
       for (const n of pendingNotes.splice(0)) res.write(`data: ${JSON.stringify(providers.fallbackChunk(id, created, used, n.from, n.to, n.reason, n.tipo))}\n\n`);
       heartbeat = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 15000);
     };
-    const onDelta = live ? (t) => { if (!firstDeltaAt) firstDeltaAt = Date.now(); startSse(); res.write(`data: ${JSON.stringify(chunk(id, created, used, { content: t }))}\n\n`); } : null;
+    // Os MCPs do turno (x_meu_bot.mcps): a CLI diz a lista antes de responder, e a tentativa ainda pode falhar (sessão que
+    // sumiu, conta no limite, outro provedor). Fica guardada e só sai com a primeira coisa que a tentativa mandar: a lista
+    // é sempre a de quem respondeu, e ela sozinha não abre o SSE (depois de aberto, o turno não é mais refeito).
+    let mcpsGuardados = null;
+    const onMcps = live ? (mcps) => { mcpsGuardados = mcps; } : null;
+    const soltarMcps = () => { if (mcpsGuardados === null) return; res.write(`data: ${JSON.stringify(toolEvents.mcpsChunk(id, created, used, mcpsGuardados))}\n\n`); mcpsGuardados = null; };
+    const onDelta = live ? (t) => { if (!firstDeltaAt) firstDeltaAt = Date.now(); startSse(); soltarMcps(); res.write(`data: ${JSON.stringify(chunk(id, created, used, { content: t }))}\n\n`); } : null;
     // Atividade do agente (ferramentas): só no modo live, como chunk próprio; não conta como texto para o fallback.
-    const onTool = live ? (t) => { usouFerramenta = true; startSse(); res.write(`data: ${JSON.stringify(toolEvents.toolChunk(id, created, used, t))}\n\n`); } : null;
+    const onTool = live ? (t) => { usouFerramenta = true; startSse(); soltarMcps(); res.write(`data: ${JSON.stringify(toolEvents.toolChunk(id, created, used, t))}\n\n`); } : null;
 
     /** Aviso de troca (provedor, modelo ou conta) no stream, ou guardado até abrir o SSE. */
     const avisar = (from, to, reason, tipo) => {
@@ -1011,7 +1018,7 @@ async function chatCompletions(req, res) {
       let mcpModulos = null;
       if (Object.keys(doModulo.mcp).length > 0) { try { mcpModulos = modulos.arquivoMcp(doModulo.mcp); } catch (e) { log(`módulos: MCP do turno não gravado (${e.message})`); } }
       if (doModulo.ids.length > 0) log(`módulos no turno ${name}: ${doModulo.ids.join(', ')}${acao ? ' (ação)' : ''}${doModulo.bloqueadas.length > 0 ? ` (sem ${doModulo.bloqueadas.join(', ')})` : ''}`);
-      const call = () => runClaude({ ...withModel(plan), cwd, maxTurns, bifurcar: profile.lateral === true, onSessao, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true, soLeitura: profile.soLeitura === true, esforco: esforcoDoTurno(profile, req) });
+      const call = () => runClaude({ ...withModel(plan), cwd, maxTurns, bifurcar: profile.lateral === true, onSessao, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, onMcps, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true, soLeitura: profile.soLeitura === true, esforco: esforcoDoTurno(profile, req) });
       let out;
       try {
       for (let tries = 0; ; tries++) {
@@ -1109,7 +1116,7 @@ async function chatCompletions(req, res) {
       for (let i = 0; i < attempts.length; i++) {
         const name = attempts[i];
         const next = attempts[i + 1];
-        used = name;
+        used = name; mcpsGuardados = null;
         try {
           if (MODELS[name]) out = await runClaudeProvider(name);
           else { resumed = false; usedKey = null; usedProfile = null; out = await providers.openaiCompletion({ provider: providers.byName(provedores, name), env, messages, signal: abort.signal, onDelta, convId }); }
@@ -1150,7 +1157,7 @@ async function chatCompletions(req, res) {
     if (!MODELS[used] && convId) appendAppTranscript(convId, messages, model, used, out.text);
 
     if (live) {
-      startSse();
+      startSse(); soltarMcps();
       if (!out.deltas) res.write(`data: ${JSON.stringify(chunk(id, created, used, { content: out.text }))}\n\n`);
       clearInterval(heartbeat);
       res.write(`data: ${JSON.stringify(chunk(id, created, used, {}, 'stop'))}\n\n`);

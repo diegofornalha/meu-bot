@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildSegments, gruposDaLinha, pontosDoMedidor, timeUntil, ageText, thresholdToWarn, previewLine, nivelDoPct, apertoQueCabe, APERTO_MAX, COLUNAS_DO_MEDIDOR, ESPACO_THRESHOLDS, LINHAS_DO_MEDIDOR } from "../../dist/renderer/lib/status-line.js";
+import { lerMcps } from "../../dist/shared/mcps.js";
 
 const NOW = 1_792_037_681_000; // 2026-10-15 ~01:14 BRT em ms
 const account = { email: "m6@databutton.com.br", assento: "Premium", sessionPct: 37, weeklyPct: 37, sessionResets: 1_792_043_400, weeklyResets: 1_792_472_400, updated: 1_792_037_681, providers: [] };
@@ -17,10 +18,10 @@ test("timeUntil e ageText seguem o statusline.sh", () => {
   assert.equal(ageText(null, NOW), "");
 });
 
-test("segmentos para modelo Claude, na ordem dos grupos: modelo, contexto, uso, limites e conta", () => {
+test("segmentos para modelo Claude, na ordem dos grupos: modelo, contexto, uso, MCPs, limites e conta", () => {
   const segs = buildSegments({ model: "agente", ctx: { tokens: 3200, budget: 24000 }, turn: { ms: 6300, completion: 258 }, uso, account, nowMs: NOW });
-  assert.deepEqual(tipos(segs), ["model", "ctx", "uso", "turn", "session", "weekly", "age", "account"]);
-  assert.deepEqual(segs.map((s) => s.grupo), ["modelo", "contexto", "uso", "uso", "limites", "limites", "limites", "conta"]);
+  assert.deepEqual(tipos(segs), ["model", "ctx", "uso", "turn", "mcps", "session", "weekly", "age", "account"]);
+  assert.deepEqual(segs.map((s) => s.grupo), ["modelo", "contexto", "uso", "uso", "mcps", "limites", "limites", "limites", "conta"]);
   assert.equal(achar(segs, "ctx").text, "Contexto: 13% · 3,2 mil / 24 mil");
   assert.equal(achar(segs, "uso").text, "Uso: 136,6 mil");
   assert.equal(achar(segs, "turn").text, "6,3 s · 41 t/s", "na linha, com vírgula; os tokens da resposta ficam na dica");
@@ -59,7 +60,7 @@ test("outro-motor não mostra conta nem limites do Claude; sem dado, os grupos d
   const segs = buildSegments({ model: "outro-motor", ctx: null, turn: null, account, nowMs: NOW });
   assert.deepEqual(tipos(segs), ["model", "ctx", "uso"]);
   assert.deepEqual(segs.slice(1).map((s) => [s.text, s.vazio, s.title]), [["—", true, "Aparece depois da primeira mensagem"], ["—", true, "Aparece depois da próxima resposta"]]);
-  assert.deepEqual(tipos(buildSegments({ model: "agente", ctx: null, turn: null, account: null })), ["model", "ctx", "uso"], "sem a conta do Claude, nada de Limites nem de Conta");
+  assert.deepEqual(tipos(buildSegments({ model: "agente", ctx: null, turn: null, account: null })), ["model", "ctx", "uso", "mcps"], "sem a conta do Claude, nada de Limites nem de Conta");
   // A linha não muda de forma quando o dado chega: o traço vira o valor, no mesmo lugar.
   assert.deepEqual(tipos(buildSegments({ model: "outro-motor", ctx: { tokens: 10, budget: 100 }, turn: null, uso, account: null })), ["model", "ctx", "uso"]);
 });
@@ -82,6 +83,37 @@ test("uso da conversa: a soma dos tokens, o custo só onde a ficha do app pede, 
   assert.equal(achar(buildSegments({ ...base, turn: { ms: 0, completion: 0 } }), "turn"), undefined, "turno sem duração não é resposta");
 });
 
+test("MCPs da última resposta: quantos estão ligados, o aviso só no que falhou e os nomes na dica", () => {
+  const base = { model: "agente", ctx: null, turn: null, account: null, nowMs: NOW };
+  const mcps = (...lista) => achar(buildSegments({ ...base, mcps: lista.map(([nome, estado = "connected"]) => ({ nome, estado })) }), "mcps");
+  const bem = mcps(["plugin:ssh-mcp:ssh"], ["perssua"], ["claude.ai Google Docs"]);
+  assert.deepEqual([bem.text, bem.valor, bem.extra, bem.nivel, bem.vazio], ["MCPs: 3", "3", undefined, undefined, undefined]);
+  assert.equal(bem.title, "MCPs da última resposta. Ligados: ssh, perssua e Google Docs", "sem o prefixo do plugin nem o dos conectores da conta");
+  const umaFalha = mcps(["perssua"], ["claude.ai Notion", "failed"]);
+  assert.deepEqual([umaFalha.text, umaFalha.valor, umaFalha.extra, umaFalha.nivel], ["MCPs: 1 · 1 falhou", "1", "1 falhou", "warn"]);
+  assert.equal(umaFalha.title, "MCPs da última resposta. Falhou: Notion. Ligado: perssua");
+  assert.equal(umaFalha.tone, undefined, "a vista simples só mostra a linha com `tone`, e um MCP com falha não é caso para isso");
+  // O que pede atenção vem primeiro na dica. Falta de login e qualquer outro estado da CLI não contam como ligado nem como falha.
+  const misto = mcps(["d"], ["c", "pending"], ["salvy", "needs-auth"], ["a", "failed"], ["b", "failed"]);
+  assert.deepEqual([misto.valor, misto.extra], ["1", "2 falharam"]);
+  assert.equal(misto.title, "MCPs da última resposta. Falharam: a e b. Pede login: salvy. Não ligou: c. Ligado: d");
+  const semLogin = mcps(["salvy", "needs-auth"], ["searchata", "needs-auth"]);
+  assert.deepEqual([semLogin.text, semLogin.nivel, semLogin.title], ["MCPs: 0", undefined, "MCPs da última resposta. Pedem login: salvy e searchata"]);
+  // Zero é um dado; o traço é a falta dele, com o motivo.
+  assert.deepEqual([mcps().text, mcps().vazio, mcps().title], ["MCPs: 0", undefined, "Nenhum MCP ligado na última resposta"]);
+  const semDado = (turn) => { const s = achar(buildSegments({ ...base, turn }), "mcps"); return [s.text, s.vazio, s.title]; };
+  assert.deepEqual(semDado(null), ["—", true, "Aparece depois da próxima resposta"]);
+  assert.deepEqual(semDado({ ms: 1500, completion: 40 }), ["—", true, "Quem respondeu não informou os MCPs"], "backend antigo");
+  assert.equal(achar(buildSegments({ ...base, model: "outro-motor", mcps: [{ nome: "perssua", estado: "connected" }] }), "mcps"), undefined, "só quem fala pela CLI do Claude tem MCP");
+});
+
+test("lerMcps: só a lista combinada com o backend passa; sem ela, undefined (e não zero MCPs)", () => {
+  assert.deepEqual(lerMcps([{ nome: "perssua", estado: "connected", extra: 1 }]), [{ nome: "perssua", estado: "connected" }]);
+  assert.deepEqual(lerMcps([]), []);
+  assert.deepEqual(lerMcps([null, 7, {}, { nome: "", estado: "failed" }, { nome: "sem estado" }, { nome: "b", estado: "failed" }]), [{ nome: "b", estado: "failed" }]);
+  for (const v of [undefined, null, "perssua", 3, {}]) assert.equal(lerMcps(v), undefined);
+});
+
 test("conta: o plano na linha e o e-mail só na dica", () => {
   const conta = (a) => achar(buildSegments({ model: "agente", ctx: null, turn: null, account: a, nowMs: NOW }), "account");
   assert.deepEqual([conta(account).text, conta(account).title], ["Premium", "m6@databutton.com.br (Premium)"]);
@@ -95,12 +127,12 @@ test("conta: o plano na linha e o e-mail só na dica", () => {
 test("limites sem leitura ficam num traço; chave de API não tem o grupo", () => {
   const semLeitura = { ...account, sessionPct: null, weeklyPct: null, sessionResets: null, weeklyResets: null, updated: null };
   const segs = buildSegments({ model: "agente", ctx: null, turn: null, account: semLeitura, nowMs: NOW });
-  assert.deepEqual(tipos(segs), ["model", "ctx", "uso", "limites", "account"]);
+  assert.deepEqual(tipos(segs), ["model", "ctx", "uso", "mcps", "limites", "account"]);
   assert.deepEqual([achar(segs, "limites").text, achar(segs, "limites").vazio, achar(segs, "limites").grupo], ["—", true, "limites"]);
   assert.match(achar(segs, "limites").title, /depois que o Claude responder/);
-  assert.deepEqual(tipos(buildSegments({ model: "agente", ctx: null, turn: null, account: { ...semLeitura, email: null, assento: "chave" }, nowMs: NOW })), ["model", "ctx", "uso", "account"]);
+  assert.deepEqual(tipos(buildSegments({ model: "agente", ctx: null, turn: null, account: { ...semLeitura, email: null, assento: "chave" }, nowMs: NOW })), ["model", "ctx", "uso", "mcps", "account"]);
   // Só um dos dois chegou: ele aparece, sem traço para o outro.
-  assert.deepEqual(tipos(buildSegments({ model: "agente", ctx: null, turn: null, account: { ...account, weeklyPct: null }, nowMs: NOW })), ["model", "ctx", "uso", "session", "age", "account"]);
+  assert.deepEqual(tipos(buildSegments({ model: "agente", ctx: null, turn: null, account: { ...account, weeklyPct: null }, nowMs: NOW })), ["model", "ctx", "uso", "mcps", "session", "age", "account"]);
 });
 
 test("grupos da linha: rótulo em cima, a última resposta e a idade como acessório do rótulo", () => {
@@ -110,11 +142,12 @@ test("grupos da linha: rótulo em cima, a última resposta e a idade como acess�
     ["modelo", "Modelo", undefined, ["model"]],
     ["contexto", "Contexto", undefined, ["ctx"]],
     ["uso", "Uso", "turn", ["uso"]],
+    ["mcps", "MCPs", undefined, ["mcps"]],
     ["limites", "Limites", "age", ["session", "weekly"]],
     ["conta", "Conta", undefined, ["account"]],
     ["espaco", "Espaço", undefined, ["espaco"]],
   ]);
-  assert.equal(grupos[3].acessorio.text, "há 12 min");
+  assert.equal(grupos[4].acessorio.text, "há 12 min");
   assert.deepEqual(gruposDaLinha([]), []);
   assert.deepEqual(gruposDaLinha([{ kind: "age", grupo: "limites", text: "agora" }]), [], "acessório sem valor embaixo não vira grupo");
 });
@@ -138,14 +171,14 @@ test("thresholdToWarn avisa 80, 90 e 95 uma vez cada, na ordem", () => {
   assert.equal(thresholdToWarn(null, 0), null);
 });
 
-test("segmentos escolhidos filtram a linha (o uso e a idade dos limites ficam); prévia acompanha", () => {
+test("segmentos escolhidos filtram a linha (o uso, os MCPs e a idade dos limites ficam); prévia acompanha", () => {
   const base = { model: "agente", ctx: { tokens: 1000, budget: 24000 }, turn: { ms: 1500, completion: 300 }, uso, account, nowMs: NOW };
   const all = buildSegments(base).map((s) => s.kind);
-  assert.deepEqual(all, ["model", "ctx", "uso", "turn", "session", "weekly", "age", "account"]);
+  assert.deepEqual(all, ["model", "ctx", "uso", "turn", "mcps", "session", "weekly", "age", "account"]);
   const some = buildSegments({ ...base, segments: { model: true, ctx: false, account: false, session: true, weekly: false } }).map((s) => s.kind);
-  assert.deepEqual(some, ["model", "uso", "turn", "session", "age"]);
+  assert.deepEqual(some, ["model", "uso", "turn", "mcps", "session", "age"]);
   // Os dois limites desligados: o grupo some inteiro, sem idade solta nem traço.
-  assert.deepEqual(tipos(buildSegments({ ...base, segments: { model: true, ctx: true, account: true, session: false, weekly: false } })), ["model", "ctx", "uso", "turn", "account"]);
+  assert.deepEqual(tipos(buildSegments({ ...base, segments: { model: true, ctx: true, account: true, session: false, weekly: false } })), ["model", "ctx", "uso", "turn", "mcps", "account"]);
   assert.equal(previewLine(null), "Opus 4.8 | Ctx: 12% · 24.0k/200.0k | Premium | Sessão: 57% · 1h4m | Semanal: 12% · 3d | Espaço: 72%");
   assert.equal(previewLine({ model: true, ctx: false, account: false, session: false, weekly: true, espaco: false }), "Opus 4.8 | Semanal: 12% · 3d");
 });
@@ -179,7 +212,7 @@ test("Claude Code Global: a conta é do admin, então a linha diz qual conta do 
   assert.equal(conta({ ...global, contaDoGlobal: undefined, email: null }).text, "Claude Code Global");
   const todos = buildSegments({ model: "agente", ctx: null, turn: null, account: global, nowMs: NOW });
   assert.doesNotMatch(todos.map((s) => `${s.text} ${s.title ?? ""}`).join(" | "), /@/, "nem o e-mail que um backend de antes ainda manda");
-  assert.deepEqual(todos.map((s) => s.kind), ["model", "ctx", "uso", "session", "weekly", "age", "account"], "os limites seguem aparecendo");
+  assert.deepEqual(todos.map((s) => s.kind), ["model", "ctx", "uso", "mcps", "session", "weekly", "age", "account"], "os limites seguem aparecendo");
 });
 
 test("linha de uso estreita: sobe um degrau de aperto de cada vez até caber, e cada degrau tem a sua regra no CSS", async () => {
@@ -191,17 +224,23 @@ test("linha de uso estreita: sobe um degrau de aperto de cada vez até caber, e 
   const { readFile } = await import("node:fs/promises");
   const css = await readFile(new URL("../../src/renderer/style.css", import.meta.url), "utf8");
   for (let i = 1; i <= APERTO_MAX; i += 1) assert.match(css, new RegExp(`\\.ctx-line\\.aperto-${i}\\b`), `degrau ${i} sem regra`);
-  assert.equal(APERTO_MAX, 7);
-  assert.doesNotMatch(css, /\.ctx-line\.aperto-8\b/, "degrau no CSS que a tela nunca aplica");
+  assert.equal(APERTO_MAX, 9);
+  assert.doesNotMatch(css, /\.ctx-line\.aperto-\d\d/, "degrau no CSS que a tela nunca aplica");
   assert.doesNotMatch(css, /@media \((?:max|min)-width[^{]*\{\s*\.ctx-line/, "a linha tem a largura da conversa, não a da janela: nada de @media");
-  // A ordem é a da importância: a última resposta, a conta, os prazos, o uso, os medidores, a folga entre os grupos
-  // (que em 360 px salva o percentual do contexto) e por fim o contexto; o modelo e os percentuais dos limites, nunca.
+  // A ordem é a da importância: a última resposta, a conta, os MCPs, os prazos, o uso, os medidores, a folga entre os
+  // grupos (que em 360 px salva o percentual do contexto) e por fim o contexto; o modelo e os percentuais dos limites,
+  // nunca.
   const degrau = (sel) => Number(css.match(new RegExp(`\\.ctx-line\\.aperto-(\\d) ${sel}`))[1]);
-  const ordem = ["\\.seg-turn", "\\.grp-conta", "\\.seg-age", "\\.grp-uso", "\\.seg-medidor", "\\{ --grp-folga", "\\.grp-contexto"].map(degrau);
-  assert.deepEqual(ordem, [1, 2, 3, 4, 5, 6, 7]);
+  const ordem = ["\\.seg-turn", "\\.grp-conta", "\\.grp-mcps:not", "\\.seg-age", "\\.grp-uso", "\\.seg-medidor", "\\{ --grp-folga", "\\.grp-mcps \\{", "\\.grp-contexto"].map(degrau);
+  assert.deepEqual(ordem, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   assert.doesNotMatch(css, /\.ctx-line\.aperto-\d[^{]*\.(seg-(pct|model|session|weekly)|grp-(modelo|limites))\b/, "modelo e percentuais ficam até o fim");
   // Espaço em aviso é o que a vista simples mostra: o último degrau só tira o que não está em aviso.
-  assert.match(css, /\.ctx-line\.aperto-6 \.grp-espaco:not\(:has\(\.seg-warn, \.seg-bad\)\) \{ display: none; \}/);
+  assert.match(css, /\.ctx-line\.aperto-7 \.grp-espaco:not\(:has\(\.seg-warn, \.seg-bad\)\)[^}]*\{ display: none; \}/);
+  // Um MCP com falha fica mais do que os outros (no degrau 7 sem a contagem, só "1 falhou"), e ainda assim sai antes do
+  // contexto: uma falha que não passa não pode deixar o celular sem ele.
+  assert.match(css, /\.ctx-line\.aperto-3 \.grp-mcps:not\(:has\(\.nivel-warn\)\) \{ display: none; \}/);
+  assert.match(css, /\.ctx-line\.aperto-7 \.seg-mcps \.seg-valor \{ display: none; \}/);
+  assert.match(css, /\.ctx-line:not\(\.aperto-7\) \.seg-mcps \.seg-extra::before \{ content: "· "; \}/, "sem a contagem, sem o ponto que a separa");
   assert.match(css, /body\.simples:not\(\.admin-mode\) \.ctx-line:not\(:has\(\.seg-warn, \.seg-bad\)\)/);
   const renderer = await readFile(new URL("../../src/renderer/renderer.ts", import.meta.url), "utf8");
   assert.match(renderer, /new ResizeObserver\(\(\) => apertarLinhaDeUso\(\)\)\.observe\(ctxLine\)/, "reajusta quando a conversa muda de largura");

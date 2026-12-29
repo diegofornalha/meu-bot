@@ -802,7 +802,8 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 .ctx-line .seg.nivel-bad, .ctx-line .seg-bad { --seg-cor: var(--bad); }
 .ctx-line .seg-pct { font-weight: 500; color: var(--seg-cor, inherit); }
 .ctx-line .seg:is(.nivel-warn, .nivel-bad, .seg-warn, .seg-bad) .seg-pct { font-weight: 600; }
-.ctx-line .seg-resto::before { content: "· "; }
+.ctx-line .seg-resto::before, .ctx-line:not(.aperto-7) .seg-mcps .seg-extra::before { content: "· "; }
+.ctx-line .seg-mcps .seg-extra { color: var(--seg-cor, var(--muted)); }
 /* Medidor pontilhado: quadradinhos de 1,5 px a cada 3 px, em quatro linhas (LINHAS_DO_MEDIDOR), recortados por uma
    máscara. Enche ponto a ponto (`pontosDoMedidor`, lib/status-line.ts): as colunas cheias e depois os pontos da coluna
    seguinte, na cor do texto; o que falta fica a 15% dela. O renderer só passa as contas (--m-col, --m-cheias, --m-resto). */
@@ -814,16 +815,19 @@ body.app-enter > :not(.intro) { animation: app-settle .46s cubic-bezier(.2, .8, 
 }
 /* Estreita: a tela mede a linha (apertarLinhaDeUso, renderer.ts) e sobe um degrau de cada vez até caber, do menos para
    o mais importante. Não é @media: a linha tem a largura da conversa, que no Duo aberto é a janela menos a lista. No
-   último degrau ficam o modelo e os percentuais dos limites (e o Espaço, quando está em aviso). Antes de tirar o
-   contexto, o penúltimo aproxima os grupos: em 360 px é o que deixa o percentual dele na tela. */
+   último degrau ficam o modelo e os percentuais dos limites (e o Espaço, quando está em aviso). O sétimo aproxima os
+   grupos: em 360 px é o que deixa o percentual do contexto na tela. Um MCP com falha fica até quase o fim, mas sai
+   antes do contexto: uma falha que não passa deixaria o celular sem ele para sempre. */
 .ctx-line.aperto-1 .seg-turn, .ctx-line.aperto-1 .seg-ctx .seg-resto { display: none; }
 .ctx-line.aperto-2 .grp-conta { display: none; }
-.ctx-line.aperto-3 .seg-age, .ctx-line.aperto-3 .seg-resto { display: none; }
-.ctx-line.aperto-4 .grp-uso { display: none; }
-.ctx-line.aperto-5 .seg-medidor { display: none; }
-.ctx-line.aperto-6 { --grp-folga: var(--s-2); }
-.ctx-line.aperto-6 .grp-espaco:not(:has(.seg-warn, .seg-bad)) { display: none; }
-.ctx-line.aperto-7 .grp-contexto { display: none; }
+.ctx-line.aperto-3 .grp-mcps:not(:has(.nivel-warn)) { display: none; }
+.ctx-line.aperto-4 .seg-age, .ctx-line.aperto-4 .seg-resto { display: none; }
+.ctx-line.aperto-5 .grp-uso { display: none; }
+.ctx-line.aperto-6 .seg-medidor { display: none; }
+.ctx-line.aperto-7 { --grp-folga: var(--s-2); }
+.ctx-line.aperto-7 .grp-espaco:not(:has(.seg-warn, .seg-bad)), .ctx-line.aperto-7 .seg-mcps .seg-valor { display: none; }
+.ctx-line.aperto-8 .grp-mcps { display: none; }
+.ctx-line.aperto-9 .grp-contexto { display: none; }
 /* Modo gravação (controle remoto ui_gravacao): o vídeo sai sem a conta (o e-mail está na dica dela) nem a prévia das conversas. */
 body.gravando .ctx-line .grp-conta { display: none; }
 body.gravando .si-previa { visibility: hidden; }

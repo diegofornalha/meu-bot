@@ -1,7 +1,8 @@
 /**
  * tool-events.js — o que o agente está fazendo, a partir do stream-json da CLI do Claude: cada `tool_use`
  * (Bash: o comando; Read/Write/Edit: o arquivo…) e cada `tool_result` (primeiras linhas). Vira um chunk SSE
- * próprio (`x_meu_bot.tool`), que o app mostra na conversa e na aba "Agente · atividade". Puro, testável.
+ * próprio (`x_meu_bot.tool`), que o app mostra na conversa e na aba "Agente · atividade". Daqui sai também a lista
+ * dos MCPs do turno (`x_meu_bot.mcps`), para o contador da linha de uso. Puro, testável.
  */
 'use strict';
 
@@ -113,4 +114,21 @@ function toolChunk(id, created, model, tool) {
   return { id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta: {}, finish_reason: null }], x_meu_bot: { tool } };
 }
 
-module.exports = { toolEventsFrom, toolChunk, summarize, resultText };
+/**
+ * Os MCPs do turno, que a CLI lista no evento de abertura (system/init) com o estado de cada um (connected, failed,
+ * needs-auth…). O estado vai como a CLI disse: quem mostra decide o que é aviso. null = o evento não traz a lista;
+ * [] = o turno não tem nenhum MCP.
+ */
+function mcpsDoInicio(ev) {
+  if (!ev || ev.type !== 'system' || !Array.isArray(ev.mcp_servers)) return null;
+  return ev.mcp_servers
+    .filter((s) => s && typeof s.name === 'string' && s.name !== '' && typeof s.status === 'string')
+    .map((s) => ({ nome: clip(s.name, 80), estado: clip(s.status, 40) }));
+}
+
+/** Chunk SSE com a lista de MCPs do turno (delta vazio, como o das ferramentas). */
+function mcpsChunk(id, created, model, mcps) {
+  return { id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta: {}, finish_reason: null }], x_meu_bot: { mcps } };
+}
+
+module.exports = { toolEventsFrom, toolChunk, summarize, resultText, mcpsDoInicio, mcpsChunk };

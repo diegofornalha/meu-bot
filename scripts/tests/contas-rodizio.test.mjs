@@ -17,7 +17,8 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const BACKEND = path.join(AQUI, "..", "..", "backend-colima");
 const portaLivre = () => new Promise((resolve) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => resolve(p)); }); });
 
-async function subir() {
+/** `provedores`: o providers.json da máquina (sem ele vale o do backend, só com o agente). */
+async function subir({ provedores = null } = {}) {
   // realpath: no macOS /var/folders é link de /private/var; o `claude` falso usa $PWD (resolvido) para achar projects/.
   const home = realpathSync(mkdtempSync(path.join(tmpdir(), "meu-bot-rod-")));
   const root = path.join(home, "backend"); cpSync(BACKEND, root, { recursive: true });
@@ -27,6 +28,7 @@ async function subir() {
   writeFileSync(path.join(home, ".claude.json"), JSON.stringify({ oauthAccount: { emailAddress: "padrao@x.y" }, hasCompletedOnboarding: true }));
   const port = await portaLivre();
   writeFileSync(path.join(root, ".env"), `OPENAI_COMPAT_KEY=k\nPORT=${port}\nHOST=127.0.0.1\nCLAUDE_BIN=${fake}\nWORKSPACE=${path.join(home, "ws")}\nAGENT_WORKSPACE=${path.join(home, "ws-agente")}\n`);
+  if (provedores !== null) writeFileSync(path.join(root, "providers.json"), JSON.stringify(provedores));
   const child = spawn(process.execPath, [path.join(root, "server.js")], { cwd: root, env: { ...process.env, HOME: home, PYTHONDONTWRITEBYTECODE: "1", FAKE_DIR: fakeDir, OPENAI_COMPAT_SESSIONS_PATH: path.join(root, "data", "sessions.json") }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   let saida = "";
   child.stdout.on("data", (d) => { saida += d.toString(); }); child.stderr.on("data", (d) => { saida += d.toString(); });
@@ -37,10 +39,12 @@ async function subir() {
   });
   const base = `http://127.0.0.1:${port}`;
   const api = async (method, p, body) => { const r = await fetch(`${base}${p}`, { method, headers: { Authorization: "Bearer k", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, json: await r.json() }; };
-  const turno = async (conv, texto, seen) => {
-    const r = await fetch(`${base}/v1/chat/completions`, { method: "POST", headers: { Authorization: "Bearer k", "Content-Type": "application/json", "X-Stream-Mode": "live", "X-Conversation-Id": conv, "X-Conversation-Seen": String(seen) }, body: JSON.stringify({ model: "claudecode", stream: true, messages: texto }) });
+  const turno = async (conv, texto, seen, model = "claudecode") => {
+    const r = await fetch(`${base}/v1/chat/completions`, { method: "POST", headers: { Authorization: "Bearer k", "Content-Type": "application/json", "X-Stream-Mode": "live", "X-Conversation-Id": conv, "X-Conversation-Seen": String(seen) }, body: JSON.stringify({ model, stream: true, messages: texto }) });
     const linhas = (await r.text()).split("\n").filter((l) => l.startsWith("data: ") && l !== "data: [DONE]").map((l) => JSON.parse(l.slice(6)));
-    return { status: r.status, resumed: r.headers.get("x-session-resumed"), texto: linhas.map((c) => c.choices?.[0]?.delta?.content ?? "").join(""), avisos: linhas.filter((c) => c.x_meu_bot?.fallback).map((c) => c.x_meu_bot.fallback), erro: linhas.map((c) => c.x_meu_bot?.erro).find(Boolean) ?? null };
+    // O que chegou e em que ordem (trechos seguidos do mesmo tipo contam uma vez).
+    const ordem = linhas.map((c) => (c.x_meu_bot?.fallback ? "aviso" : c.x_meu_bot?.mcps ? "mcps" : c.choices?.[0]?.delta?.content ? "texto" : null)).filter((x) => x !== null).filter((x, i, l) => x !== l[i - 1]);
+    return { status: r.status, ordem, mcps: linhas.filter((c) => c.x_meu_bot?.mcps).map((c) => c.x_meu_bot.mcps), resumed: r.headers.get("x-session-resumed"), texto: linhas.map((c) => c.choices?.[0]?.delta?.content ?? "").join(""), avisos: linhas.filter((c) => c.x_meu_bot?.fallback).map((c) => c.x_meu_bot.fallback), erro: linhas.map((c) => c.x_meu_bot?.erro).find(Boolean) ?? null };
   };
   // Espera o processo sair antes de apagar a pasta: ele ainda grava (sessões, auditoria) ao receber o SIGTERM. O backend
   // roda no próprio grupo de processos (detached), e o sinal vai para o grupo inteiro: o `claude` falso que ele lançou
@@ -61,6 +65,9 @@ async function subir() {
   return { home, fakeDir, api, turno, parar, saida: () => saida };
 }
 
+/** A lista de MCPs que o `claude` falso põe no init da chamada n. */
+const mcpsDaChamada = (n) => [{ nome: `mcp-da-chamada-${n}`, estado: "connected" }];
+
 test("limite na conta isolada: o mesmo turno continua na padrão com --resume e o cliente recebe o aviso tipo conta", { timeout: 60_000 }, async () => {
   const s = await subir();
   try {
@@ -80,6 +87,7 @@ test("limite na conta isolada: o mesmo turno continua na padrão com --resume e 
     const t1 = await s.turno("conv1", msgs, 0);
     assert.equal(t1.status, 200); assert.equal(t1.resumed, "false"); assert.deepEqual(t1.avisos, []);
     assert.match(t1.texto, new RegExp(`chamada 1 em ${c.home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+    assert.deepEqual(t1.mcps, [mcpsDaChamada(1)]); assert.deepEqual(t1.ordem, ["mcps", "texto"], "a lista chega antes do texto");
     const depois1 = (await s.api("GET", "/v1/meu-bot/contas-claude")).json;
     assert.equal(depois1.contas[0].uso.sessao.pct, 42);
     const status1 = (await s.api("GET", "/v1/meu-bot/status")).json;
@@ -91,6 +99,8 @@ test("limite na conta isolada: o mesmo turno continua na padrão com --resume e 
     assert.equal(t2.status, 200);
     assert.match(t2.texto, /chamada 3 em padrao/);
     assert.deepEqual(t2.avisos.map((a) => [a.from, a.to, a.tipo]), [["Segunda", "Login padrão", "conta"]]);
+    // A 2ª chamada disse os MCPs dela e bateu o limite sem responder: a lista que chega é a da 3ª, que respondeu.
+    assert.deepEqual(t2.mcps, [mcpsDaChamada(3)]); assert.deepEqual(t2.ordem, ["aviso", "mcps", "texto"]);
     const log = readFileSync(path.join(s.fakeDir, "log"), "utf8").trim().split("\n");
     assert.equal(log.length, 3);
     assert.match(log[1], new RegExp(`^2\\|${c.home.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\|.*--resume sess-0001-aaaa`), "a 2ª chamada já retomava a sessão na isolada");
@@ -162,6 +172,8 @@ test("limite no meio da resposta, com outra conta livre: o mesmo turno segue nel
     assert.doesNotMatch(t1.texto, /\[erro/);
     assert.equal(t1.erro, null);
     assert.deepEqual(t1.avisos.map((a) => [a.from, a.to, a.tipo]), [["Segunda", "Login padrão", "conta"]]);
+    // As duas contas responderam: vem uma lista de cada, e o app fica com a última.
+    assert.deepEqual(t1.mcps, [mcpsDaChamada(1), mcpsDaChamada(2)]);
     const log = lerLog(s);
     assert.equal(log.length, 2);
     assert.doesNotMatch(log[0], /--resume/, "a 1ª chamada abre a sessão");
@@ -210,6 +222,21 @@ test("limite no meio da resposta, sem outra conta: o fim do turno diz o código 
     assert.equal(lerPrompt(s, 2), "continue");
     assert.equal(t2.erro, null);
   } finally { await s.parar(); }
+});
+
+test("Claude no limite, com outro provedor na reserva: a resposta dele não leva a lista de MCPs da tentativa do Claude", { timeout: 60_000 }, async () => {
+  const outro = http.createServer((req, res) => { req.resume(); res.writeHead(200, { "content-type": "text/event-stream" }); res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: "olá do outro" } }] })}\n\ndata: [DONE]\n\n`); });
+  await new Promise((ok) => outro.listen(0, "127.0.0.1", ok));
+  const s = await subir({ provedores: [{ name: "agente", type: "claude", priority: 0 }, { name: "outro", type: "openai", priority: 10, base_url: `http://127.0.0.1:${outro.address().port}/v1`, model: "m" }] });
+  try {
+    // O limite pega a conta em todos os modelos da escada, e só então vem o outro provedor.
+    writeFileSync(path.join(s.fakeDir, "roteiro"), Array.from({ length: 9 }, (_, i) => `${i + 1}:antes\n`).join(""));
+    const t = await s.turno("reserva1", [{ role: "user", content: "oi" }], 0, "agente");
+    assert.equal(t.status, 200); assert.equal(t.texto, "olá do outro");
+    assert.ok(lerLog(s).length > 0, "o Claude foi tentado antes, e o init dele trouxe a lista");
+    assert.deepEqual(t.mcps, []); assert.deepEqual(t.ordem, ["aviso", "texto"]);
+  } catch (e) { e.message += `\n--- saída do backend ---\n${s.saida().slice(-3000)}`; throw e; }
+  finally { await s.parar(); outro.closeAllConnections(); outro.close(); }
 });
 
 test("Compartilhado: sem a conta própria no rodízio o turno para em conta_exigida; entregue a conta, ela sai daqui", { timeout: 60_000 }, async () => {

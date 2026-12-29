@@ -88,16 +88,20 @@
   Desde 18 dez 2026 a janela não desenha mais os `|`: o modo vai numa pílula e os limites em barras (ver
   "Janela de conversa" em [app.md](app.md)); o texto de cada segmento continua o mesmo, com "agora" no lugar de "now".
   Desde 29 dez 2026 a linha é limpa, no desenho da barra do Conductor: grupos de duas linhas (Modelo, Contexto, Uso,
-  Limites, Conta, Espaço), medidor pontilhado, sem cor própria (só o aviso de 80% e 95%), a conta sem o e-mail (que
-  fica na dica) e o uso de tokens da conversa. As cores citadas acima e o `fmtK` saíram; ver "Linha de uso limpa"
-  em [app.md](app.md).
+  MCPs, Limites, Conta, Espaço), medidor pontilhado, sem cor própria (só o aviso de 80% e 95%), a conta sem o e-mail
+  (que fica na dica), o uso de tokens da conversa e o contador de MCPs. As cores citadas acima e o `fmtK` saíram; ver
+  "Linha de uso limpa" em [app.md](app.md).
 - Dados: `GET /v1/meu-bot/status` nos dois backends (`account-status.js`, cópia idêntica) lê
   `~/.cache/claude-statusline/{profile,ratelimits}.json`, que o statusline.sh do Claude Code interativo
   mantém na máquina; `updated` vira "há N min". No backend do meu-bot o mesmo endpoint traz `providers`, a corrente
   da máquina: `{ name, type, available, reserva }` e, quando há, `rotulo` e `modulo` (o módulo que trouxe o
   provedor). O app busca no boot (`backend:account`) e depois de
   cada turno (`chat:account`). Tokens de contexto: `chat:context.tokens/budget` (estimativa do que foi
-  enviado); turno: `chat:done.ms/usage` (usage vem do chunk final do SSE).
+  enviado); turno: `chat:done.ms/usage` (usage vem do chunk final do SSE). MCPs: `chat:mcps`, do chunk
+  `x_meu_bot.mcps` (backend 1.18.54, `tool-events.js › mcpsDoInicio`), a lista que a CLI do Claude diz ao abrir o turno
+  (`system/init › mcp_servers`), com o estado de cada servidor. Como a tentativa ainda pode falhar (conta no limite,
+  outro provedor), o backend guarda a lista e só a manda com a primeira coisa que ela responde: é sempre a de quem
+  respondeu. Se outra conta continua uma resposta parada no meio, vem a lista dela também, e a janela fica com a última.
 - Aviso de sessão: ao cruzar 80, 90 e 95% da sessão de 5 h, um aviso amarelo na conversa ativa
   ("Sessão do Claude em 92% … renova em 1h35m"), uma vez por limiar; zera quando a sessão renova.
   Mesma regra do alerta do Hermes no WhatsApp da box, adaptada ao painel.

@@ -84,8 +84,8 @@ O usuário achou a barra de status do Conductor mais limpa que a nossa, que era 
 barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio da leitura do bundle do Conductor
 0.107.2; o código é nosso. Substitui o item "Linha de uso" da seção de 18 dez, logo abaixo.
 
-- **Grupos** (`gruposDaLinha`, `lib/status-line.ts`): Modelo | Contexto | Uso | Limites | Conta | Espaço, nesta ordem.
-  Cada um é um bloco de duas linhas: rótulo de 10 px apagado em cima (`.grp-rot`) e o valor embaixo (`.grp-val`,
+- **Grupos** (`gruposDaLinha`, `lib/status-line.ts`): Modelo | Contexto | Uso | MCPs | Limites | Conta | Espaço, nesta
+  ordem. Cada um é um bloco de duas linhas: rótulo de 10 px apagado em cima (`.grp-rot`) e o valor embaixo (`.grp-val`,
   12 px, `--fg-2`, números tabulares). Entre os grupos, um traço de 1 px (`.grp::before`). A linha fica uns 14 px
   mais alta que a de antes (38 px), também no Duo fechado.
 - **Sem cor própria**: o modelo é texto neutro (a cor do modo continua na aba, `.tab-model`, e no ponto do menu). A
@@ -100,20 +100,29 @@ barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio 
   passa números (`--m-col`, `--m-cheias`, `--m-resto`); o desenho é todo do CSS.
 - **Uso** é novo na linha: a soma de tokens da conversa (a mesma do cartão dela, `UsoDaConversa`) e, onde a ficha
   liga `custoNaConversa`, o custo estimado ao lado. Não entra na escolha de segmentos.
+- **MCPs** também é novo, só nos modos do Claude: quantos servidores estavam ligados na última resposta. Se algum
+  falhou, diz quantos, em âmbar ("3 · 1 falhou"). A dica traz os nomes, do que pede atenção para o que está bem:
+  Falhou, Pede login, Não ligou, Ligados. Pedir login não acende o aviso: é o normal de um conector da conta que a
+  pessoa nunca ligou. A lista vem da própria CLI ("Dados", em [agente.md](agente.md)) e chega à janela por `chat:mcps`
+  (`src/shared/mcps.ts`). Com backend anterior ao 1.18.54, que não a manda, fica o traço. Quando outro provedor assume
+  a resposta, a lista sai (`chat:done`): ela era de uma resposta anterior. Não entra na escolha de segmentos.
 - **Acessório do rótulo**: a última resposta ("Uso · 6,3 s · 41 t/s") e a idade da leitura dos limites
   ("Limites · há 12 min") ficam na linha de cima, apagados (`.grp-extra`), em vez de serem segmentos soltos.
 - **Conta sem e-mail**: a linha mostra o plano ("Premium", "Padrão", "Claude" quando não se sabe, "Chave de API",
   "Claude Code Global · Conta 2"); o e-mail fica só na dica. A linha aparece em captura de tela e em vídeo.
-- **Traço no lugar do vazio**: Contexto e Uso antes da primeira mensagem, e Limites sem leitura, mostram "—" com
+- **Traço no lugar do vazio**: Contexto, Uso e MCPs antes da primeira mensagem, e Limites sem leitura, mostram "—" com
   o motivo na dica (`vazio`), para a linha não mudar de forma quando o dado chega. Chave de API não tem o grupo
   Limites (não há limite de assinatura para chegar).
 - **Dicas**: todo segmento tem `title`. A do Contexto junta os tokens e como ele foi montado (`describeContext`,
   que antes era a dica da linha inteira); a do Uso abre entrada, saída e cache.
-- **Aperto em sete degraus** (`APERTO_MAX`, `.ctx-line.aperto-1` a `aperto-7`), medido na linha como antes: 1 última
-  resposta e detalhe do contexto, 2 conta, 3 idade e prazos, 4 uso, 5 medidores, 6 folga menor entre grupos e Espaço
-  sem aviso, 7 contexto. O sexto existe para o percentual do contexto caber em 360 px. O traço entre grupos mora na
-  folga à esquerda de cada grupo e a linha tem `overflow: hidden`: o do primeiro grupo visível cai fora e é cortado,
-  qualquer que seja o grupo que o aperto escondeu (sem `:first-child`, que erraria com um grupo escondido).
+- **Aperto em nove degraus** (`APERTO_MAX`, `.ctx-line.aperto-1` a `aperto-9`), medido na linha como antes: 1 última
+  resposta e detalhe do contexto, 2 conta, 3 MCPs sem falha, 4 idade e prazos, 5 uso, 6 medidores, 7 folga menor entre
+  grupos, Espaço sem aviso e a contagem de MCPs (sobra o "1 falhou"), 8 MCPs com falha, 9 contexto. O sétimo existe
+  para o percentual do contexto caber em 360 px. A falha de um MCP dura mais que o uso e os medidores, mas sai antes do
+  contexto: uma que não passa deixaria o celular sem ele para sempre. Em 420 px as duas coisas cabem; em 360 e 400 px a
+  falha sai. O traço entre grupos mora na folga à esquerda de cada grupo e a linha tem `overflow: hidden`: o do primeiro
+  grupo visível cai fora e é cortado, qualquer que seja o grupo que o aperto escondeu (sem `:first-child`, que erraria
+  com um grupo escondido).
 - **Arquivos**: `lib/status-line.ts` (o que entra em cada grupo, puro), `conversa/linha-de-uso.ts` (os nós),
   `renderer.ts` (`paintContext`, `apertarLinhaDeUso`), `style.css` (`.ctx-line`). O zoom da janela, quando aparece
   ao lado dos grupos, vira um grupo "Zoom"; sozinho continua uma linha só.
