@@ -51,7 +51,7 @@ test("backend: o perfil whatsapp existe, passa --disallowedTools e segue a corre
   const src = fs.readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8");
   assert.match(src, /whatsapp: \{[^}]*nivel: true/);
   assert.match(src, /'--disallowedTools', bloqueadas\.join\(','\)/);
-  assert.match(src, /model === 'whatsapp' \? \['whatsapp', \.\.\.providers\.chain\(PROVIDERS, 'agente'\)\.slice\(1\)\]/);
+  assert.match(src, /model === 'whatsapp' \? \['whatsapp', \.\.\.providers\.chain\(provedores, 'agente'\)\.slice\(1\)\]/);
   const { BACKEND_RUNTIME_FILES } = require("../../dist/main/maquina/backend-bundle-core.js");
   assert.ok(BACKEND_RUNTIME_FILES.includes("nivel-ferramentas.js"), "a lista única do pacote leva o módulo para a máquina");
 });

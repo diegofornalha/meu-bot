@@ -39,7 +39,7 @@ export const tutorialDone = (t: Tutorial): boolean => tutState(t) === "done";
 /** Os tutoriais desta janela agora (pacote de suporte e trilha: o 2 só depois do 1 concluído). */
 /** Os tutoriais que este app conhece: todos, ou só os da ficha (`caps.tutoriais`). */
 const doApp = (): readonly Tutorial[] => tutoriaisDoApp(ctx.caps.tutoriais);
-export const visibleNow = (): Tutorial[] => visibleTutorials(ctx.guideCtx(), tutorialDone, ctx.caps.tutoriais);
+export const visibleNow = (): Tutorial[] => visibleTutorials(ctx.guideCtx(), tutorialDone, ctx.caps.tutoriais, ctx.caps.semPaginas);
 /**
  * Tutoriais já vistos nesta máquina (ids), só cresce: a pessoa "vê" ao abrir Tutoriais. Novidade = visível,
  * pendente e nunca visto (novo numa atualização, ou recém-destravado na trilha). Um que some e volta

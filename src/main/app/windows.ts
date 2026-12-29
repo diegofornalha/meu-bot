@@ -68,7 +68,13 @@ export function lastFocusedWindow(): BrowserWindow | null {
   return allMainWindows()[0] ?? null;
 }
 
+type OuvinteDoHost = <K extends MainEventChannel>(host: string, channel: K, payload: MainEvents[K]) => void;
+let ouvinteDoHost: OuvinteDoHost | null = null;
+/** O "Acesso pela web" ouve o mesmo que as janelas da máquina recebem, mesmo sem nenhuma aberta. null = ninguém ouve. */
+export function ouvirHost(cb: OuvinteDoHost | null): void { ouvinteDoHost = cb; }
+
 export function sendToHost<K extends MainEventChannel>(host: string, channel: K, payload: MainEvents[K]): void {
+  try { ouvinteDoHost?.(host, channel, payload); } catch (e) { log(`[acesso-web] sinal: ${e instanceof Error ? e.message : String(e)}`); }
   for (const e of byId.values()) if (e.host === host && !e.win.isDestroyed()) e.win.webContents.send(channel, payload);
 }
 

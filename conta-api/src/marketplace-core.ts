@@ -134,6 +134,27 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Instalar no Claude Code ou no Cursor com um clique", "Escolher o que o cliente vê, por grupo de ferramentas", "Liberar ou não comandos e código", "Cada ação aparece no app com o nome de quem fez"],
     exige: "Depois do pagamento, é só ligar em Configurações › Controle externo (MCP), sem nada para instalar na máquina.",
   },
+  "meu-bot-contas-claude": {
+    slug: "mais-contas-do-claude", tipo: "app", nome: "Mais contas do Claude",
+    resumo: "Entre com mais de uma conta do Claude e o agente alterna entre elas sozinho quando uma chega ao limite.",
+    descricao: "No plano gratuito, o agente responde pela sua conta do Claude. Com este adicional você entra com quantas contas suas quiser, e ele usa sempre a que tem mais folga: quando uma chega ao limite, a próxima assume sozinha e a conversa continua do ponto em que parou, no app, no WhatsApp e no Terminal. É uma assinatura mensal, para quem quer só mais contas; o plano Pro também a libera. Se você cancelar, a sua conta continua respondendo e as outras ficam pausadas, com o login guardado.",
+    inclui: ["Mais de uma conta do Claude na mesma máquina", "Troca automática quando uma chega ao limite", "Vale no app, no WhatsApp e no Terminal", "O uso de cada conta à vista: sessão e semana"],
+    exige: "Depois do pagamento, adicione as contas em Módulos › Mais contas do Claude, sem nada para instalar. Cada conta é uma assinatura sua do Claude, à parte.",
+  },
+  "meu-bot-esforco": {
+    slug: "esforco-do-claude", tipo: "app", nome: "Esforço do Claude",
+    resumo: "Escolha quanto o Claude pensa antes de responder, do Baixo ao Máximo, em cada máquina.",
+    descricao: "Sem este adicional, o agente responde no esforço Baixo: é o mais rápido e o que menos gasta o limite de uso da sua conta do Claude. Com ele, aparece ao lado do modelo, na conversa, o medidor de esforço: você vê o nível em uso e escolhe entre Baixo, Médio, Alto, Muito alto e Máximo, por máquina. Quanto mais alto, mais o Claude pensa antes de responder, e mais rápido o limite de uso é gasto. É uma assinatura mensal à parte: o plano Pro não inclui. Se você cancelar, as conversas voltam ao esforço Baixo e a sua escolha fica guardada para quando voltar.",
+    inclui: ["O medidor de esforço ao lado do modelo, na conversa", "Cinco níveis: Baixo, Médio, Alto, Muito alto e Máximo", "A escolha é por máquina e vale para as próximas mensagens", "Vale também para as perguntas ao lado da conversa"],
+    exige: "Depois do pagamento, o medidor aparece sozinho na conversa, sem nada para instalar. Os níveis dependem do Claude Code da máquina: os mais altos só aparecem onde ele os aceita.",
+  },
+  "meu-bot-acesso-web": {
+    slug: "acesso-pela-web", tipo: "app", nome: "Acesso pela web",
+    resumo: "Use o seu meu-bot pelo celular, numa página da web, sem instalar app.",
+    descricao: "Abra a página no celular, entre com a sua conta e continue de onde parou: leia as conversas, mande mensagem, comece uma nova e pare o agente, com a resposta chegando ao vivo. Quem trabalha é o seu computador, que precisa estar ligado, com o meu-bot aberto e o acesso ligado. Na primeira vez, ele pergunta se pode, com o mesmo código nas duas telas. O servidor no meio só repassa a conversa cifrada, sem conseguir lê-la. É uma assinatura mensal, à parte do plano: o Pro não a inclui.",
+    inclui: ["Ler, responder e parar o agente pelo celular", "Sem app para instalar: abre no navegador, com login do Google ou e-mail", "Conversa cifrada entre o celular e o computador", "Cada navegador aprovado por você, e removido quando quiser"],
+    exige: "Depois do pagamento, ligue em Módulos › Acesso pela web, no computador, e abra o endereço no celular.",
+  },
   "meu-bot-google": {
     slug: "google-e-email", tipo: "app", nome: "Google e E-mail",
     resumo: "A Conta Google no app: e-mails, Agenda e planilhas, com o agente fazendo por você.",
@@ -193,7 +214,7 @@ export const rotuloDoGrupo = (i: { grupo?: GrupoFerramenta | undefined }): strin
  * `adicionalDe`: só no app que é um adicional de outro (`ADICIONAIS`, pagamento-core.ts), o app base, com o nome da
  * ficha dele: o console só oferece o adicional a quem tem o base e não fala em "liberar na máquina".
  */
-export interface ItemMarketplace extends Ficha { id: string; centavos: number; deCentavos: number | null; adicionalDe?: { id: string; nome: string } }
+export interface ItemMarketplace extends Ficha { id: string; centavos: number; deCentavos: number | null; adicionalDe?: { id: string; nome: string }; /** A promoção mensal aberta agora (oferta-core.ts): quanto sai o primeiro mês e até quando. */ oferta?: { centavos: number; ate: string } }
 const adicionalDe = (id: string): { adicionalDe?: { id: string; nome: string } } => {
   const base = Object.hasOwn(ADICIONAIS, id) ? ADICIONAIS[id]!.base : null;
   return base === null ? {} : { adicionalDe: { id: base, nome: FICHAS[base]?.nome ?? base } };
