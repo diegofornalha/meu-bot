@@ -28,6 +28,7 @@ import { evento } from "../app/depuracao";
 import { netState, noteNetworkError } from "../app/net";
 import { browserAgentPort } from "../navegador/browser";
 import { lerErroDoTurno, planoDeRetomada, type ErroDoTurno } from "../../shared/retomada";
+import { somarUso, usoDoChunk, type UsoDoTurno } from "../../shared/uso-conversa";
 import { gmailAgentePort } from "../google/gmail-api";
 import { looksLikeOffline, offlineMessage } from "../app/net-core";
 import { broadcast, sendToHost } from "../app/windows";
@@ -92,8 +93,8 @@ interface HttpReply {
   status: number;
   /** Corpo JSON completo (resposta não-stream ou erro). Vazio quando veio SSE. */
   body: string;
-  /** Tokens informados pelo backend no chunk de usage (SSE ao vivo). */
-  usage?: { prompt: number; completion: number } | undefined;
+  /** O que o turno gastou, do chunk de usage (SSE ao vivo): tokens e, quando o Claude Code informa, cache e custo. */
+  usage?: UsoDoTurno | undefined;
   /** Texto acumulado dos deltas quando veio SSE. */
   streamed: string;
   finishReason: string | null;
@@ -133,7 +134,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
         let buffer = "";
         let streamed = "";
         let finishReason: string | null = null;
-        let usage: { prompt: number; completion: number } | undefined;
+        let usage: UsoDoTurno | undefined;
         let streamError: Error | null = null;
         let erro: ErroDoTurno | undefined;
         let idle: NodeJS.Timeout | null = null;
@@ -146,7 +147,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
             if (!line.startsWith("data:")) continue;
             const data = line.slice(5).trim();
             if (data === "[DONE]") return;
-            let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; error?: { message?: string }; x_meu_bot?: { fallback?: { from: string; to: string; reason: string; tipo?: string }; tool?: ToolEvent; erro?: unknown }; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+            let chunk: { choices?: { delta?: { content?: string }; finish_reason?: string | null }[]; error?: { message?: string }; x_meu_bot?: { fallback?: { from: string; to: string; reason: string; tipo?: string }; tool?: ToolEvent; erro?: unknown; uso?: unknown }; usage?: { prompt_tokens?: number; completion_tokens?: number } };
             try { chunk = JSON.parse(data) as typeof chunk; } catch { continue; }
             const fb = chunk.x_meu_bot?.fallback;
             if (fb !== undefined) {
@@ -164,7 +165,7 @@ function httpPostStream(port: number, pathName: string, apiKey: string, body: st
               opts.onDelta?.(choice.delta.content);
             }
             if (choice?.finish_reason) finishReason = choice.finish_reason;
-            if (chunk.usage !== undefined) usage = { prompt: chunk.usage.prompt_tokens ?? 0, completion: chunk.usage.completion_tokens ?? 0 };
+            if (chunk.usage !== undefined) usage = usoDoChunk(chunk.usage, chunk.x_meu_bot?.uso);
             if (chunk.error?.message) streamError = new Error(chunk.error.message);
           }
         };
@@ -339,7 +340,7 @@ async function readyTunnel(host: string, out: Sender | null, signal?: AbortSigna
 }
 
 /** Uma chamada completa ao backend (túnel pronto + POST + parse). Reutilizada pelo chat e pelas tarefas de fundo. */
-export async function chatCompletion(host: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<{ text: string; finishReason: string; streamed: boolean; resumed: boolean; provider: string; usage?: { prompt: number; completion: number } | undefined; erro?: ErroDoTurno | undefined }> {
+export async function chatCompletion(host: string, model: BackendModel, messages: OutgoingMessage[], out: Sender | null, signal?: AbortSignal, onDelta?: (text: string) => void, extraHeaders?: Record<string, string>, onNotice?: (text: string, tipo?: string) => void, onTool?: (tool: ToolEvent) => void): Promise<{ text: string; finishReason: string; streamed: boolean; resumed: boolean; provider: string; usage?: UsoDoTurno | undefined; erro?: ErroDoTurno | undefined }> {
   const tunnel = await readyTunnel(host, out, signal);
   out?.send("backend:status", { host, state: "ready", detail: `túnel ativo · ${model}` });
   const t0 = Date.now();
@@ -748,7 +749,9 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     } else {
       conv.limitesSeguidos = 0;
     }
-    out.send("chat:done", { conversationId, stopReason: finishReason, resumed, ms: Date.now() - t0, provider, ...(fallbackNote === undefined ? {} : { fallback: fallbackNote }), ...(usage === undefined ? {} : { usage }), ...(limite === undefined ? {} : { limite }) });
+    // O uso do turno entra na soma da conversa (o cartão dela mostra os tokens e, onde a ficha liga, o custo).
+    if (usage !== undefined) { const soma = somarUso(conv.uso, usage); if (soma !== undefined) conv.uso = soma; }
+    out.send("chat:done", { conversationId, stopReason: finishReason, resumed, ms: Date.now() - t0, provider, ...(fallbackNote === undefined ? {} : { fallback: fallbackNote }), ...(usage === undefined ? {} : { usage }), ...(conv.uso === undefined ? {} : { uso: conv.uso }), ...(limite === undefined ? {} : { limite }) });
     // Status line: conta e limites do Claude, atualizados depois de cada turno.
     void fetchAccountStatus(host).then((status) => { if (!cancelled()) out.send("chat:account", { host, status }); });
     if (provider !== model) log(`provedor ${conversationId}: pedido ${model}, respondeu ${provider}`);

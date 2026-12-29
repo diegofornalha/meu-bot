@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FOLGA_DO_DUPLO_CLIQUE_MS, cliqueForaFecha, dataCompleta, linhasDoCartao, pontoDoMenuDoCartao, sessaoCurta, tempoRelativo } from "../../dist/renderer/lib/cartao-conversa-core.js";
+import { AVISO_DO_CUSTO, FOLGA_DO_DUPLO_CLIQUE_MS, cliqueForaFecha, dataCompleta, linhasDoCartao, pontoDoMenuDoCartao, sessaoCurta, tempoRelativo } from "../../dist/renderer/lib/cartao-conversa-core.js";
 
 const ler = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const agora = new Date(2026, 11, 29, 15, 0, 0);
@@ -137,4 +137,38 @@ test("o menu do ⋯ abre ao lado do cartão, na altura do botão; na folha do Du
   const folha = { left: 0, top: 500, right: 360, bottom: 800 }, botaoDaFolha = { left: 304, top: 516, right: 344, bottom: 556 };
   assert.deepEqual(pontoDoMenuDoCartao(folha, botaoDaFolha, true), { x: 304, y: 560 }, "a folha ocupa a largura toda: não há lado");
   assert.match(ler("src/renderer/renderer.ts"), /const acao = await pedirMenuDaAba\(tab, ponto\);/);
+});
+
+test("uso: Tokens aparece nos dois apps depois do primeiro turno, com a divisão na dica", () => {
+  const opcoes = { rotuloDaMaquina: "este Mac", agora };
+  assert.ok(!chaves(linhasDoCartao(conversa(), opcoes)).includes("tokens"), "conversa antiga, sem histórico de uso: a linha não aparece");
+  const uso = { entrada: 20, saida: 1000, cache: 177_884, turnos: 2, custoUsd: 0.2764 };
+  const linhas = linhasDoCartao(conversa({ uso, messages: [{ role: "user", content: "oi" }, { role: "assistant", content: "olá" }] }), opcoes);
+  const tokens = linhas.find((l) => l.chave === "tokens");
+  assert.deepEqual([tokens.rotulo, tokens.valor, tokens.dica], ["Tokens", "178,9 mil", "20 de entrada, 1 mil de saída e 177,9 mil de cache, em 2 respostas"]);
+  assert.ok(!chaves(linhas).includes("custo"), "sem a ficha ligar, o custo não aparece (meu-bot: assinatura própria)");
+  assert.ok(chaves(linhas).indexOf("tokens") > chaves(linhas).indexOf("mensagens"), "logo depois das mensagens");
+  const semCache = linhasDoCartao(conversa({ uso: { entrada: 300, saida: 50, cache: 0, turnos: 1, custoUsd: 0 } }), opcoes).find((l) => l.chave === "tokens");
+  assert.deepEqual([semCache.valor, semCache.dica], ["350", "300 de entrada e 50 de saída, em 1 resposta"]);
+});
+
+test("uso: o custo estimado só onde a ficha liga, só quando houve custo, e sempre com o aviso", () => {
+  const opcoes = { rotuloDaMaquina: "este Mac", agora, custo: true };
+  const linhas = linhasDoCartao(conversa({ uso: { entrada: 20, saida: 1000, cache: 177_884, turnos: 2, custoUsd: 0.2764 } }), opcoes);
+  const custo = linhas.find((l) => l.chave === "custo");
+  assert.deepEqual([custo.rotulo, custo.valor], ["Custo estimado", "US$ 0,28"]);
+  assert.deepEqual(custo.info, { titulo: "Custo estimado da conversa", texto: AVISO_DO_CUSTO });
+  assert.match(AVISO_DO_CUSTO, /a preço de API/); assert.match(AVISO_DO_CUSTO, /não é a fatura/);
+  assert.deepEqual(chaves(linhas).slice(-2), ["tokens", "custo"]);
+  const semCusto = linhasDoCartao(conversa({ uso: { entrada: 300, saida: 50, cache: 0, turnos: 1, custoUsd: 0 } }), opcoes);
+  assert.ok(!chaves(semCusto).includes("custo"), "provedor que não informa custo: a linha some, como no Conductor");
+});
+
+test("uso: o cartão pergunta à ficha se mostra o custo, e o ⓘ abre o aviso", () => {
+  assert.match(ler("src/renderer/renderer.ts"), /custo: caps\.custoNaConversa,/);
+  const cartao = ler("src/renderer/conversa/cartao.ts");
+  assert.match(cartao, /mais\.addEventListener\("click", \(\) => infoBalloon\(info\.titulo, info\.texto\)\);/);
+  assert.match(cartao, /rotulo\.append\(mais\);/, "o ⓘ fica no rótulo: os valores seguem alinhados à direita");
+  assert.match(cartao, /if \(document\.querySelector\("\.info-veil"\) !== null\) return;/, "com o balão aberto, o Esc fecha só o balão");
+  assert.match(ler("src/renderer/style.css"), /body\.duo-fechado \.cc-info \{ width: var\(--h-2\); height: var\(--h-2\); \}/, "no Duo fechado o ⓘ tem a altura da linha como alvo de toque");
 });

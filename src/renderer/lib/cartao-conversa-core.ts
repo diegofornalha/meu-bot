@@ -5,15 +5,21 @@
  */
 import type { StoredConversationView } from "../../shared/ipc";
 import type { NomeIcone } from "./icones.js";
+import { fmtCustoUsd, fmtTokens, totalDeTokens } from "../../shared/uso-conversa.js";
 
 export interface LinhaDoCartao {
-  chave: "maquina" | "modo" | "criada" | "atividade" | "mensagens" | "origem";
+  chave: "maquina" | "modo" | "criada" | "atividade" | "mensagens" | "tokens" | "custo" | "origem";
   icone: NomeIcone;
   rotulo: string;
   valor: string;
   /** O detalhe que não cabe na linha (data inteira, caminho, contagem por autor); vazio = sem dica. */
   dica: string;
+  /** Explicação que a linha precisa ter à mão (o ⓘ ao lado do valor abre o balão); sem isso, só a dica. */
+  info?: { titulo: string; texto: string };
 }
+
+/** O aviso que acompanha o custo, como o do Conductor: o número é uma estimativa a preço de API, não a fatura. */
+export const AVISO_DO_CUSTO = "É quanto o Claude Code calcula que esta conversa gastou, a preço de API. Serve para comparar conversas e ver qual pesa mais; não é a fatura, principalmente em conta por assinatura.";
 
 const MIN = 60_000, HORA = 60 * MIN, DIA = 24 * HORA;
 const inicioDoDia = (d: Date): number => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -46,6 +52,8 @@ export interface OpcoesDoCartao {
   agora?: Date;
   /** O título de outra conversa pelo id (a de onde esta foi ramificada); undefined = não está mais na lista. */
   tituloDe?: (id: string) => string | undefined;
+  /** O app mostra o custo estimado (ficha `custoNaConversa`); sem isso, só os tokens. */
+  custo?: boolean;
 }
 
 /** As linhas do cartão, na ordem em que aparecem. */
@@ -63,6 +71,12 @@ export function linhasDoCartao(view: StoredConversationView, opcoes: OpcoesDoCar
   if (view.messages.length > 0) {
     const suas = view.messages.filter((m) => m.role === "user").length;
     linhas.push({ chave: "mensagens", icone: "message-square", rotulo: "Mensagens", valor: String(view.messages.length), dica: `${plural(suas, "sua", "suas")} e ${plural(view.messages.length - suas, "do bot", "do bot")}` });
+  }
+  if (view.uso !== undefined) {
+    const u = view.uso;
+    const partes = [`${fmtTokens(u.entrada)} de entrada`, `${fmtTokens(u.saida)} de saída`, ...(u.cache > 0 ? [`${fmtTokens(u.cache)} de cache`] : [])];
+    linhas.push({ chave: "tokens", icone: "cpu", rotulo: "Tokens", valor: fmtTokens(totalDeTokens(u)), dica: `${partes.slice(0, -1).join(", ")} e ${partes.at(-1) ?? ""}, em ${plural(u.turnos, "resposta", "respostas")}` });
+    if (opcoes.custo === true && u.custoUsd > 0) linhas.push({ chave: "custo", icone: "diamond", rotulo: "Custo estimado", valor: fmtCustoUsd(u.custoUsd), dica: "", info: { titulo: "Custo estimado da conversa", texto: AVISO_DO_CUSTO } });
   }
   if (view.fromWhatsapp !== undefined) {
     const w = view.fromWhatsapp;

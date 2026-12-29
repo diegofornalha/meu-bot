@@ -1,5 +1,6 @@
 /** Contrato IPC · Conversas com o meu-bot: mensagens, eventos do chat, exportação. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { Mexeu } from "../desfazer";
+import type { UsoDaConversa } from "../uso-conversa";
 import type { BackendModel } from "./app";
 import type { WhatsappOrigin } from "./whatsapp";
 
@@ -32,6 +33,8 @@ export interface DoneEvent {
   /** Duração do turno e tokens informados pelo backend (status line). */
   ms?: number;
   usage?: { prompt: number; completion: number };
+  /** A soma do que a conversa já gastou, com este turno incluído (o cartão dela mostra). */
+  uso?: UsoDaConversa;
   /** Quem respondeu de fato (X-Provider). */
   provider?: string;
   /** Houve fallback de provedor neste turno (aviso do backend), para ficar gravado na mensagem. */
@@ -159,6 +162,8 @@ export interface StoredConversationView {
   pendingNote?: string;
   /** A resposta parou no limite de uso: a janela retoma sozinha nesta hora (epoch ms). */
   retomarEm?: number;
+  /** A soma do que os turnos desta conversa gastaram (shared/uso-conversa.ts); ausente = nenhum turno informou uso. */
+  uso?: UsoDaConversa;
   /** Mensagens do Suporte Claude nesta conversa. */
   suporte?: SuporteNaConversa[];
 }
