@@ -824,7 +824,8 @@ function aplicarNome(tab: Tab, value: string): void {
     tab.titled = false;
     const firstUser = tab.messagesEl.querySelector(".msg-user");
     if (firstUser !== null) setTitle(tab, firstUser.textContent ?? "");
-    else tab.titleEl.textContent = "Nova conversa";
+    // Sem mensagem ainda: a dica sai junto, senão ela (e o cartão, que lê o nome dela) continuaria com o nome apagado.
+    else { tab.titleEl.textContent = "Nova conversa"; tab.titleEl.title = ""; }
   } else {
     applyCustomTitle(tab, value);
   }

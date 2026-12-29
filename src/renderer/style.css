@@ -176,7 +176,7 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
   border: 1px solid var(--line); border-radius: var(--r-3); background: var(--card); color: var(--fg);
   box-shadow: var(--sombra-2); font-size: var(--t-2); outline: none;
 }
-.cc-topo { display: flex; align-items: flex-start; gap: var(--s-1); }
+.cc-topo { display: flex; align-items: center; gap: var(--s-1); }
 .cc-nome {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 6px; margin: -3px -6px;
   border: 0; border-radius: var(--r-1); background: transparent; color: var(--fg);

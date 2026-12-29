@@ -103,3 +103,9 @@ test("iPhone Duo first: no Duo fechado o cartão é uma folha de baixo para cima
   assert.match(css, /body\.duo-fechado \.cartao-conversa \{\s*left: 0; right: 0; bottom: 0; top: auto; width: auto;/);
   assert.match(ler("src/renderer/conversa/cartao.ts"), /if \(!document\.body\.classList\.contains\(CLASSE_DUO_FECHADO\)\)/, "na folha, a posição é só do CSS");
 });
+
+test("apagar o nome de uma conversa sem mensagem: a dica do título sai junto, e o cartão não fica com o nome antigo", () => {
+  const r = ler("src/renderer/renderer.ts");
+  assert.match(r, /else \{ tab\.titleEl\.textContent = "Nova conversa"; tab\.titleEl\.title = ""; \}/);
+  assert.match(r, /titulo: \(\) => tab\.titleEl\.title \|\| tab\.titleEl\.textContent \|\| "Nova conversa"/, "o cartão lê o nome da aba");
+});
