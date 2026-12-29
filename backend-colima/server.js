@@ -50,6 +50,7 @@ const { faxinar } = require('./faxina');
 const suporteMensagens = require('./suporte-mensagens');
 const { regrasDosAnexos } = require('./anexos');
 const moduloEscrever = require('./modulo-escrever');
+const esforcoClaude = require('./esforco-claude');
 
 const ROOT = __dirname;
 const ENV = loadEnv(path.join(ROOT, '.env'));
@@ -64,6 +65,8 @@ const CLAUDE_BIN = ENV.CLAUDE_BIN || path.join(os.homedir(), '.local', 'bin', 'c
 /** Versão da CLI (para saber se aceita --system-prompt-snapshot off); lida uma vez, em segundo plano. */
 let CLAUDE_VERSION = '';
 try { require('node:child_process').execFile(CLAUDE_BIN, ['--version'], { timeout: 10000 }, (e, out) => { if (!e) CLAUDE_VERSION = String(out).trim(); }); } catch (_) { /* fica vazio: sem a flag */ }
+/** O nível que o app pediu, só nos turnos que são da pessoa: o WhatsApp e os textos dos módulos seguem o da conta. */
+const esforcoDoTurno = (profile, req) => (esforcoClaude.cliTemEsforco(CLAUDE_VERSION) && !profile.nivel && !profile.semFerramentas ? esforcoClaude.lerPedido(req.headers['x-meu-bot-claude-effort']) : null);
 const WORKSPACE = ENV.WORKSPACE || path.join(os.homedir(), 'chat-workspace');
 /** Limites de um turno da CLI: silêncio (TURN_IDLE_MS, 15 min) e total (TURN_TIMEOUT_MS, 2 h). Veja limite-turno.js. */
 const LIMITES_TURNO = limiteTurno.limitesDoTurno(ENV);
@@ -360,6 +363,10 @@ const MODELS = {
   // que não liga o BROWSER_MAX_TURNS. Com 30, uma leva de 9 Shorts (uns 10 passos cada) parou três vezes, uma delas
   // logo depois do clique em "Programar" (13 dez 2026). O que segura um turno sem fim é o limite-turno.js.
   agente: { maxTurns: 250, cwd: AGENT_WORKSPACE, bypass: true, description: 'agente com ferramentas, sem pedir permissão (--dangerously-skip-permissions), cwd ~/agent-workspace' },
+  // Planejar: o agente estuda e propõe, sem mexer em nada. A trava é a lista de ferramentas (só as que leem existem no
+  // turno), e não o `--permission-mode plan` da CLI, que ainda deixa o Bash gravar (prova de 28 dez 2026). `sessao`: usa
+  // a mesma sessão do agente, que ao executar o plano continua de onde o estudo parou.
+  planejar: { maxTurns: 80, cwd: AGENT_WORKSPACE, bypass: false, soLeitura: true, sessao: 'agente', description: 'estuda e propõe um plano, só com ferramentas de leitura; a conversa segue no agente' },
   // O WhatsApp do Hermes chama este: o agente, com as ferramentas do nível do tutorial 7 (nivel-ferramentas.js).
   whatsapp: { maxTurns: 30, cwd: AGENT_WORKSPACE, bypass: true, nivel: true, description: 'agente do WhatsApp (Hermes): como o agente, com as ferramentas do nível de liberdade do tutorial 7' },
   // Só para /v1/meu-bot/escrever (modulo-escrever.js). Nenhuma ferramenta existe no turno, nem as que só leem arquivo: o
@@ -577,7 +584,7 @@ function modelosParaOApp(conta, pedido) {
   return { lista: escada.lista(daConta, modelosVistos), padrao: modeloClaude.familia(daConta), emUso: planoDoModelo(conta, pedido).chave, limitados: escada.degraus.map((d) => d.chave).filter((k) => limiteModeloAtivo(contaId, k)), bloqueados: semModeloAvancado(conta) ? [modeloClaude.TOPO] : [] };
 }
 
-function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas }) {
+function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas, soLeitura, esforco }) {
   return new Promise((resolve, reject) => {
     const contaId = conta ? conta.id : 'padrao';
     // Limite forçado (teste): a conta parece esgotada antes de a CLI subir.
@@ -593,6 +600,9 @@ function runClaude({ prompt, system, cwd, maxTurns, bypass, resume, signal, onDe
     if (Array.isArray(leituras) && leituras.length > 0) args.push('--allowedTools', ...leituras);
     // Nenhuma ferramenta, MCP da conta ou skill; e a conversa não fica gravada na máquina.
     if (semFerramentas) args.push('--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence');
+    // Planejar: nenhuma outra ferramenta existe no turno, nem as dos MCPs que a conta ou a máquina tenham.
+    if (soLeitura) args.push('--tools', esforcoClaude.SO_LEITURA, '--allowedTools', esforcoClaude.SO_LEITURA, '--strict-mcp-config');
+    if (esforco) args.push('--effort', esforco);
     if (system) args.push('--append-system-prompt', system);
     if (resume) args.push('--resume', resume);
     if (model) args.push('--model', model);
@@ -892,7 +902,7 @@ async function chatCompletions(req, res) {
      */
     const runClaudeProvider = async (name) => {
       const profile = MODELS[name];
-      const key = convId ? `${name}:${convId}` : null;
+      const key = convId ? `${profile.sessao || name}:${convId}` : null;
       let plan = planPrompt({ messages, convId, seenHdr: req.headers['x-conversation-seen'], key, cwd: profile.cwd, hash });
       // WhatsApp do Hermes: o nível do tutorial 7, lido a cada turno (mudou no app, vale na próxima mensagem).
       const nivelTurno = profile.nivel ? nivel.nivelAtual() : 'age';
@@ -913,7 +923,8 @@ async function chatCompletions(req, res) {
       const ultimaFala = [...messages].reverse().find((m) => m.role === 'user');
       const acao = modulos.ajusteDaAcao(doModulo.acoes, ultimaFala ? messageText(ultimaFala) : '');
       const regrasModulos = [...doModulo.regras, ...(acao && acao.adendo ? [acao.adendo] : [])].join('\n\n');
-      const identity = `Você responde dentro do meu-bot pelo Claude Code, perfil "${name}" (Anthropic). Se perguntarem qual modelo ou IA você é, diga exatamente isso.${browser ? `\n\n${navegador.BROWSER_RULE}${browser.dono && browser.dono.origem === 'whatsapp' ? `\n\n${navegador.NAV_WA_RULE}` : ''}` : ''}${gmail ? `\n\n${gmailPonte.GMAIL_RULE}` : ''}${ferramentas ? `\n\n${ferramentasPonte.FERRAMENTAS_RULE}` : ''}${avisoNivel ? `\n\n${avisoNivel}` : ''}${regrasModulos ? `\n\n${regrasModulos}` : ''}`;
+      let identity = `Você responde dentro do meu-bot pelo Claude Code, perfil "${name}" (Anthropic). Se perguntarem qual modelo ou IA você é, diga exatamente isso.${browser ? `\n\n${navegador.BROWSER_RULE}${browser.dono && browser.dono.origem === 'whatsapp' ? `\n\n${navegador.NAV_WA_RULE}` : ''}` : ''}${gmail ? `\n\n${gmailPonte.GMAIL_RULE}` : ''}${ferramentas ? `\n\n${ferramentasPonte.FERRAMENTAS_RULE}` : ''}${avisoNivel ? `\n\n${avisoNivel}` : ''}${regrasModulos ? `\n\n${regrasModulos}` : ''}`;
+      if (profile.soLeitura) identity += `\n\n${esforcoClaude.REGRA_PLANEJAR}`;
       plan = { ...plan, system: plan.system ? `${identity}\n\n${plan.system}` : identity };
       resumed = Boolean(plan.resume);
       // Claude Code Compartilhado: quem precisa ter uma conta própria no rodízio e não tem não conversa pelo Claude.
@@ -951,7 +962,7 @@ async function chatCompletions(req, res) {
       let mcpModulos = null;
       if (Object.keys(doModulo.mcp).length > 0) { try { mcpModulos = modulos.arquivoMcp(doModulo.mcp); } catch (e) { log(`módulos: MCP do turno não gravado (${e.message})`); } }
       if (doModulo.ids.length > 0) log(`módulos no turno ${name}: ${doModulo.ids.join(', ')}${acao ? ' (ação)' : ''}${doModulo.bloqueadas.length > 0 ? ` (sem ${doModulo.bloqueadas.join(', ')})` : ''}`);
-      const call = () => runClaude({ ...withModel(plan), cwd: profile.cwd, maxTurns, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true });
+      const call = () => runClaude({ ...withModel(plan), cwd: profile.cwd, maxTurns, bypass: profile.bypass, signal: abort.signal, onDelta, onTool, browser, gmail, ferramentas, model, conta, bloqueadas, mcpModulos, leituras, semFerramentas: profile.semFerramentas === true, soLeitura: profile.soLeitura === true, esforco: esforcoDoTurno(profile, req) });
       let out;
       try {
       for (let tries = 0; ; tries++) {
@@ -1115,7 +1126,7 @@ async function chatCompletions(req, res) {
   };
 
   // Lock por conversa+modelo pedido: dois turnos da mesma conversa não correm em paralelo.
-  const lockKey = convId ? `${model}:${convId}` : null;
+  const lockKey = convId ? `${(MODELS[model] && MODELS[model].sessao) || model}:${convId}` : null;
   if (lockKey) return sessions.withLock(lockKey, run);
   return run();
 }
@@ -1157,7 +1168,7 @@ const server = http.createServer(async (req, res) => {
     const pedidoStatus = modeloClaude.lerPedido(req.headers['x-meu-bot-claude-model']);
     Promise.all([atualizarUsoPelaApi(c), c.global ? contas.atualizarRodizio() : null]).then(([why]) => {
       if (why !== lastLimitsWhy) { lastLimitsWhy = why; if (why !== 'fresh') log(`limites da conta ${c.id}: ${why}`); }
-      json(res, 200, { claude: c.global ? statusGlobal(c) : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), providers: PROVIDERS.map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
+      json(res, 200, { claude: c.global ? statusGlobal(c) : readClaudeStatus(os.homedir(), contas.configDir(c)), model: currentModelLabel(c, pedidoStatus), modelos: modelosParaOApp(c, pedidoStatus), esforcos: esforcoClaude.cliTemEsforco(CLAUDE_VERSION) ? esforcoClaude.NIVEIS : [], providers: PROVIDERS.map((p) => ({ name: p.name, type: p.type, available: p.available, reserva: p.reserva !== false, ...(p.rotulo ? { rotulo: p.rotulo } : {}), ...(p.modulo ? { modulo: p.modulo } : {}) })), contas: contas.resumo(c.id), cota: vigiaCota.ultima });
     });
     return;
   }

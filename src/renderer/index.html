@@ -321,6 +321,8 @@
     <div id="anexos-faixa" class="anexos-faixa" hidden></div>
     <!-- Fila: o que se escreve durante a resposta sai sozinho quando ela termina (paintFila, lib/fila-core.ts). -->
     <div id="fila" class="fila" aria-live="polite" hidden></div>
+    <!-- Modo Planejar: com o plano na tela, executar ou pedir um ajuste (conversa/planejar.ts). -->
+    <div id="plano-faixa" class="plano-faixa" role="group" aria-label="O que fazer com o plano" hidden><span class="plano-texto">Modo Planejar: nada foi mudado ainda.</span><button type="button" id="plano-ajustar" class="btn btn-ghost btn-small">Ajustar</button><button type="button" id="plano-executar" class="btn btn-primary btn-small">Executar o plano</button></div>
     <textarea id="input" rows="2" placeholder="Pergunte algo ou peça uma tarefa…"></textarea>
     <div class="composer-barra">
     <div class="composer-modos">
@@ -334,6 +336,8 @@
       <select id="model-select" class="model-select" title="Modelo desta conversa" hidden>
         <option value="claudecode">Conversa · só responde, sem mexer em nada</option>
         <option value="agente">Agente · faz as tarefas por você, sem pedir permissão a cada passo</option>
+        <!-- Só na máquina que o anuncia em /v1/models (backend 1.18.41): a de antes executaria o pedido. -->
+        <option value="planejar">Planejar · estuda e propõe um plano, sem mexer em nada</option>
         <!-- Os dois do René só aparecem na janela da máquina que os anuncia em /v1/models (perfilNoMenu, src/shared/modelos.ts). -->
         <option value="rene-dm">rene-dm · René com ferramentas, só na grokbot-1</option>
         <option value="rene">rene · René com MCP completo, só na grokbot-1</option>
@@ -348,6 +352,14 @@
           <div class="mode-title">Modelo do Claude nesta máquina</div>
           <ul id="claude-model-list" class="mode-list" role="listbox"></ul>
           <p class="mode-nota">No limite de uso, o bot desce sozinho para o modelo de baixo e avisa na conversa.</p>
+        </div>
+      </div>
+      <!-- Esforço do Claude nesta máquina: cinco barrinhas, como um medidor. Só quando o backend e o Claude Code dela aceitam. -->
+      <div class="claude-model-wrap" id="claude-effort-wrap" hidden>
+        <button type="button" id="claude-effort-btn" class="mode-btn" title="Esforço do Claude nesta máquina" aria-label="Esforço do Claude nesta máquina" aria-haspopup="menu" aria-expanded="false"><span id="claude-effort-barras" class="esforco-barras" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></button>
+        <div id="claude-effort-menu" class="mode-menu" hidden>
+          <div class="mode-title" id="claude-effort-titulo">Quanto o Claude pensa antes de responder</div>
+          <div id="claude-effort-list" class="mode-list" role="menu" aria-labelledby="claude-effort-titulo"></div>
         </div>
       </div>
       <!-- Atalho da lista lateral, para não precisar subir o mouse até o alternador do topo. -->

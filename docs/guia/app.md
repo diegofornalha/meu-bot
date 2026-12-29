@@ -63,7 +63,7 @@ barra do topo, da aba e da conversa vazia). Vale para o meu-bot e para os deriva
 
 - **Caixa de escrever** (`<footer class="composer">`): um cartão só (`.composer-caixa`). O campo em cima, sem borda
   própria, crescendo de duas a oito linhas (`field-sizing: content`); embaixo (`.composer-barra`), à esquerda o
-  trilho segmentado `.composer-modos` (modo, modelo do Claude, atalho da lista) e à direita "+ Novo" e "Enviar →".
+  trilho segmentado `.composer-modos` (modo, modelo do Claude, esforço, atalho da lista) e à direita "+ Novo" e "Enviar →".
   Os menus de modo e de modelo se ancoram no trilho, e não em cada botão: em 360 px o do modelo não passa da borda.
   O cartão não pode ganhar `overflow: hidden` (cortaria os menus, que abrem para cima).
 - **Ícone por modo** (`iconeDoModo`, `lib/casca.ts`): Conversa é o balão, Agente o robô, o modo grátis o processador,

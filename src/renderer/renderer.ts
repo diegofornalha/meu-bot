@@ -83,6 +83,8 @@ import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatu
 import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
+import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claude.js";
+import { ligarPlano, paintPlano } from "./conversa/planejar.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
 import { conferirFontes, montarGuideCtx } from "./tutoriais/fontes.js";
 import { abrirLinkDoChat, ligarNavegadorGuia, refreshNavInst } from "./navegador/navegador-guia.js";
@@ -589,6 +591,7 @@ function syncComposer(): void {
   sendBtn.classList.toggle("is-done", phase === "done");
   modelSelect.disabled = tab === null;
   syncModelos();
+  paintPlano();
   keyPill.textContent = tab === null ? "modo" : `modo · ${tab.model}`;
   hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
   paintStatus(windowHost);
@@ -887,6 +890,7 @@ function syncModelos(): void {
   if (tab !== null) modelSelect.value = tab.model;
   paintModeButton();
   paintModeloClaude();
+  paintEsforcoClaude();
 }
 /** Esconde ou desabilita no <select> os modelos que o host não oferece (perfilNoMenu); host nunca sondado deixa liberados os de toda máquina. */
 function applyModelAvailability(select: HTMLSelectElement, host: string | null): void {
@@ -2326,6 +2330,8 @@ ligarCobrinhaGuia();
 ligarGmailGuia();
 ligarBackendFalta();
 ligarModeloClaude();
+ligarEsforcoClaude();
+ligarPlano();
 let navAskedPro = false;
 let navAgent: BrowserAgentState = { on: false, state: "down", port: null };
 

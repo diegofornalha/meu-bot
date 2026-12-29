@@ -292,6 +292,9 @@ body.composer-hidden .composer { display: none; }
 .composer-caixa { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-4); transition: border-color var(--d-1); }
 .composer-caixa:has(#input:focus) { border-color: var(--accent); }
 /* Fila de mensagens (escritas durante a resposta): uma coluna acima do campo; uns três itens à vista, depois rola. */
+.plano-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3) 0; }
+.plano-faixa[hidden] { display: none; }
+.plano-texto { flex: 1 1 180px; min-width: 0; color: var(--muted); font-size: 0.85em; }
 .fila { padding: var(--s-2) var(--s-3) 0; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
 .fila[hidden] { display: none; }
 .fila-topo { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
@@ -1029,6 +1032,12 @@ body.topbar-hidden .topbar { display: none; }
    uso tirou o turno do modelo escolhido. */
 .claude-model-wrap { display: flex; }
 .claude-model-wrap[hidden] { display: none; }
+.esforco-barras { display: flex; align-items: flex-end; gap: 1.5px; height: 14px; }
+.esforco-barras i { width: 2.5px; border-radius: 1px; background: currentColor; opacity: .3; }
+.esforco-barras i:nth-child(1) { height: 4px; } .esforco-barras i:nth-child(2) { height: 6.5px; } .esforco-barras i:nth-child(3) { height: 9px; } .esforco-barras i:nth-child(4) { height: 11.5px; } .esforco-barras i:nth-child(5) { height: 14px; }
+.esforco-barras i.on { opacity: 1; background: var(--accent); }
+button.mode-item { width: 100%; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; }
+button.mode-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .claude-model-btn.no-limite { background: var(--warn-suave); }
 .claude-model-letter { font-size: var(--t-2); font-weight: 700; line-height: 1; }
 .claude-model-btn.no-limite .claude-model-letter { color: var(--warn); }
