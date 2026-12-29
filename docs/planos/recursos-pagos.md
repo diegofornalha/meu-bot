@@ -202,6 +202,6 @@ admin** (o super admin recebe o catálogo inteiro).
 - **No site:** a ficha (`FICHAS`), o "Em breve" a R$ 97 na prateleira Módulos (`IDS_DE_MODULO`, `MODULOS_PREVISTOS`), a
   cortesia (`ADDONS_SO_CORTESIA`) e `ADDONS_DA_CONTA`: a compra não abre "Liberar na máquina", porque quem confere o
   direito é o app. O passo a passo da venda está em `docs/MARKETPLACE.md`.
-- **Falta:** publicar o repositório do módulo e virar `SUGESTOES_PUBLICADO`
-  (`src/renderer/modulos/modulos-sugestoes-core.ts`; até lá o cartão de Módulos não oferece Instalar), criar o produto
-  na AbacatePay e a compra de teste no staging.
+- **O módulo:** publicado em 29 dez 2026 em `meu-bot-modulos/meu-bot-sugestoes` (marca `sugestoes-v0.1.0`); o cartão
+  de Módulos de quem tem o adicional oferece Instalar, que abre a prévia de Meus módulos com esse repositório.
+- **Falta:** criar o produto na AbacatePay e a compra de teste no staging.
