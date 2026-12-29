@@ -531,7 +531,7 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
  * cortesia. O console só o lista como "de cortesia" onde ele não está à venda (`addonsCortesia`, index.ts).
  * O Acervo (19 dez 2026) entra só assim por enquanto: ainda não tem preço nem produto na AbacatePay.
  */
-export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente", "meu-bot-fila": "Fila de mensagens", "meu-bot-computador": "Computador", "meu-bot-google": "Google e E-mail", "meu-bot-crm-avulso": "CRM", "meu-bot-acervo": "Acervo", "meu-bot-statusline": "Status line", "meu-bot-controle-externo": "Controle externo (MCP)", "meu-bot-contas-claude": "Mais contas do Claude", "meu-bot-acesso-web": "Acesso pela web", "meu-bot-esforco": "Esforço do Claude", "meu-bot-tema": "Tema pelo chat" };
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente", "meu-bot-fila": "Fila de mensagens", "meu-bot-computador": "Computador", "meu-bot-google": "Google e E-mail", "meu-bot-crm-avulso": "CRM", "meu-bot-acervo": "Acervo", "meu-bot-statusline": "Status line", "meu-bot-controle-externo": "Controle externo (MCP)", "meu-bot-contas-claude": "Mais contas do Claude", "meu-bot-acesso-web": "Acesso pela web", "meu-bot-esforco": "Esforço do Claude", "meu-bot-tema": "Tema pelo chat", "meu-bot-sugestoes": "Sugestões" };
 /**
  * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
  * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina
@@ -545,11 +545,12 @@ export const baseDoAdicional = (produto: string | null): string | null => (produ
  * Add-ons que o app aplica pela licença da conta, sem nada a gravar na máquina da pessoa (decisão do dono, 19 dez
  * 2026): os anexos da conversa, que o app leva sozinho até a máquina do bot, a fila de mensagens, que é só da janela
  * do app, a status line, cuja linha de uso a janela mostra com a coleta que toda máquina já faz, e o controle externo
- * (MCP), que é o servidor do próprio app no computador da pessoa. Como o adicional, não abrem o pedido "Liberar na
- * máquina". Os nomes têm de bater com `ADDON_ANEXOS` (src/shared/anexos.ts), `ADDON_FILA` (src/shared/fila.ts),
- * `ADDON_CONTAS_CLAUDE` (src/shared/contas-claude-adicional.ts), `ADDON_ACESSO_WEB` (src/shared/acesso-web.ts, e aqui a sala: remoto/acesso.ts), `ADDON_ESFORCO` (src/shared/esforco-claude.ts), `ADDON_STATUSLINE` (src/shared/statusline.ts) e `ADDON_CONTROLE_EXTERNO` (src/shared/controle-externo.ts), no app.
+ * (MCP), que é o servidor do próprio app no computador da pessoa. E as Sugestões (29 dez 2026): o módulo delas se
+ * instala na máquina, mas quem confere o direito é o app, a cada mensagem, sem licença gravada lá. Como o adicional,
+ * não abrem o pedido "Liberar na máquina". Os nomes têm de bater com `ADDON_ANEXOS` (src/shared/anexos.ts), `ADDON_FILA` (src/shared/fila.ts),
+ * `ADDON_CONTAS_CLAUDE` (src/shared/contas-claude-adicional.ts), `ADDON_ACESSO_WEB` (src/shared/acesso-web.ts, e aqui a sala: remoto/acesso.ts), `ADDON_ESFORCO` (src/shared/esforco-claude.ts), `ADDON_STATUSLINE` (src/shared/statusline.ts), `ADDON_CONTROLE_EXTERNO` (src/shared/controle-externo.ts) e `ADDON_SUGESTOES` (src/shared/perguntas.ts), no app.
  */
-export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos", "meu-bot-fila", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude", "meu-bot-acesso-web", "meu-bot-esforco"];
+export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos", "meu-bot-fila", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude", "meu-bot-acesso-web", "meu-bot-esforco", "meu-bot-sugestoes"];
 /** O pagamento deste produto não pede ao admin para liberar nada na máquina: adicional de outro app, ou add-on da conta. */
 export const semLiberarNaMaquina = (produto: string | null): boolean => produto !== null && (baseDoAdicional(produto) !== null || ADDONS_DA_CONTA.includes(produto));
 /** O catálogo de um ambiente: os add-ons à venda e os só de cortesia, sem repetir. */
