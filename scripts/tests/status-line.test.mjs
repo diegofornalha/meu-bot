@@ -146,7 +146,7 @@ test("segmentos escolhidos filtram a linha (o uso e a idade dos limites ficam); 
   assert.deepEqual(some, ["model", "uso", "turn", "session", "age"]);
   // Os dois limites desligados: o grupo some inteiro, sem idade solta nem traço.
   assert.deepEqual(tipos(buildSegments({ ...base, segments: { model: true, ctx: true, account: true, session: false, weekly: false } })), ["model", "ctx", "uso", "turn", "account"]);
-  assert.equal(previewLine(null), "Opus 4.8 | Ctx: 12% · 24.0k/200.0k | você@exemplo.com (Premium) | Sessão: 57% · 1h4m | Semanal: 12% · 3d | Espaço: 72%");
+  assert.equal(previewLine(null), "Opus 4.8 | Ctx: 12% · 24.0k/200.0k | Premium | Sessão: 57% · 1h4m | Semanal: 12% · 3d | Espaço: 72%");
   assert.equal(previewLine({ model: true, ctx: false, account: false, session: false, weekly: true, espaco: false }), "Opus 4.8 | Semanal: 12% · 3d");
 });
 

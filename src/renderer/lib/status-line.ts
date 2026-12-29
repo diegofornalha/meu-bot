@@ -123,7 +123,7 @@ export function previewLine(segments: StatusLineSegments | null): string {
   const parts: string[] = [];
   if (on("model")) parts.push("Opus 4.8");
   if (on("ctx")) parts.push("Ctx: 12% · 24.0k/200.0k");
-  if (on("account")) parts.push("você@exemplo.com (Premium)");
+  if (on("account")) parts.push("Premium");
   if (on("session")) parts.push("Sessão: 57% · 1h4m");
   if (on("weekly")) parts.push("Semanal: 12% · 3d");
   if (on("espaco")) parts.push("Espaço: 72%");
