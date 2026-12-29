@@ -1,8 +1,11 @@
 # "Acesso pela web": usar o meu-bot pelo celular, sem app de loja
 
 > Aprovado pelo dono em 29 dez 2026.
-> **Etapa 1 (este PR):** servidor, criptografia, ponta do computador e envio sem depender da janela, tudo testado. Nada
-> liga isto no app ainda.
+> **Etapa 1 (PR 848, no `main`):** servidor, criptografia, ponta do computador e envio sem depender da janela, tudo testado. Nada
+> ligava isto no app.
+> **Etapa 2:** a página do celular, o cartão em Módulos com a chave de ligar, a pergunta e a lista de navegadores.
+> A pergunta "Permitir este navegador?" é uma caixa do sistema, e não uma tela do app: o controle externo (MCP) clica no
+> que é da janela, e um agente não pode aprovar um navegador no lugar da pessoa.
 > **Passou para a etapa 2**, junto da chave de ligar: guardar a chave do computador e os navegadores aprovados, abrir a
 > conexão no app, a auditoria de aprovar e remover, a bolha da mensagem que veio do celular e a recusa no
 > Claude Code Compartilhado e no app de gestão.
@@ -96,6 +99,7 @@ Até a etapa 4, só super admin usa, no staging.
 
 - **Cloudflare:** o plano grátis dá 100 mil requisições por dia; o pago inclui 1 milhão por mês. Na etapa 1, conferir qual é o plano da conta e medir uma conversa real. Texto ao vivo vai em blocos, não letra a letra. Se for preciso pagar, pergunto antes.
 - **Safari** pode apagar a chave depois de uns dias sem uso; aí é só aprovar de novo.
+- **Mesma origem do console:** a página usa o login do console, então um script malicioso no console (ele carrega o Google Analytics) poderia usar a chave deste navegador, sem copiá-la. A página `/remoto` não carrega nada de fora. Separar num subdomínio próprio fica para antes de vender em produção.
 - **PR 845** (Mais contas do Claude) mexe nas mesmas listas de adicionais. Espero ele entrar antes da etapa 4.
 
 ## Verificação

@@ -23,7 +23,7 @@ export async function rememberClaudeSession(conv: { id: string; host: string; cl
 }
 
 /** `avisar`: por onde quem mandou recebe as recusas e o estado da máquina (a janela dela, ou todas as da máquina). */
-export async function mandarNaConversa(conv: Conversation, text: string, caminhos: readonly string[], avisar: <K extends MainEventChannel>(canal: K, dados: MainEvents[K]) => void): Promise<void> {
+export async function mandarNaConversa(conv: Conversation, text: string, caminhos: readonly string[], avisar: <K extends MainEventChannel>(canal: K, dados: MainEvents[K]) => void, pelaWeb = false): Promise<void> {
   if (conv.busy) {
     avisar("chat:error", { conversationId: conv.id, kind: "unknown", message: "Espere a resposta atual terminar." });
     return;
@@ -45,7 +45,7 @@ export async function mandarNaConversa(conv: Conversation, text: string, caminho
         throw e;
       }
     }
-    await runBackendTurn(conv, text, anexos);
+    await runBackendTurn(conv, text, anexos, pelaWeb);
   } finally {
     conv.busy = false;
   }

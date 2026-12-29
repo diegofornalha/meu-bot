@@ -286,6 +286,9 @@ app (`src/shared/acesso-web-cripto.ts`), e a sala não o lê, não o guarda e n�
 - `POST /conta/remoto/passe` (Bearer) `{device, app, papel}`: um passe de uso único, de 60 s. Só para computador da
   própria conta, liberado, com o adicional `meu-bot-acesso-web` em dia ou de super admin. O Pro não inclui. O papel
   `computador` só sai para a sessão daquele computador.
+- `GET /conta/remoto/computadores` (Bearer): os computadores que já ligaram o acesso e, de cada app, se está no ar ou
+  quando foi visto. Sem o adicional, `liberado: false`.
+- `POST /conta/remoto/registro` (Bearer do computador): ligar, desligar, aprovar e remover, para a auditoria.
 - `GET /remoto/ws`: o WebSocket. O passe vai no subprotocolo (`meu-bot-remoto.v1, passe.<jwt>`), nunca na URL. O papel
   `navegador` só entra vindo do console (`CONSOLE_ORIGIN`).
 - A sala (`src/remoto/sala.ts`) é um Durable Object por conta e computador, com hibernação: conexão parada não é cobrada
@@ -294,6 +297,10 @@ app (`src/shared/acesso-web-cripto.ts`), e a sala não o lê, não o guarda e n�
   conta) derruba tudo na hora.
 - Fechamentos: 4000 (outra conexão tomou o lugar), 4003 (sem acesso), 4008 (pacotes demais), 4009 (fora do formato).
   Antes de fechar vai um `{"t":"fim","codigo":…}`, porque o evento de fechamento pode demorar a chegar.
+
+A página do celular é `public/remoto/`, servida em `/remoto` no endereço do console, com o login dele e uma CSP mais
+dura (sem Analytics e sem imagem de fora). `cripto.js` e `vendor/` são gerados: depois de mudar
+`src/shared/acesso-web-cripto.ts` ou atualizar o marked e o DOMPurify, rode `node scripts/remoto-pagina.mjs` na raiz.
 
 A classe entra pela marca `v1` em `[[migrations]]` do `wrangler.toml`. O `wrangler rollback` não volta para uma versão
 anterior a uma marca dessas: se a conferência do site falhar justo na primeira publicação com a sala, a correção é
