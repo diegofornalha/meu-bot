@@ -62,6 +62,12 @@ export function renderMarkdown(text: string): DocumentFragment {
     FORBID_ATTR: ["style", "onerror", "onload"],
     ADD_ATTR: ["target"],
   });
+  // O DOMPurify devolve null quando não consegue limpar: a mensagem aparece como texto puro, sem HTML.
+  if (fragment === null) {
+    const puro = document.createDocumentFragment();
+    puro.append(text);
+    return puro;
+  }
   for (const a of fragment.querySelectorAll("a")) {
     const href = a.getAttribute("href") ?? "";
     if (!SAFE_HREF.test(href)) {
