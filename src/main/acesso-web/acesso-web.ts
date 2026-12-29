@@ -4,7 +4,7 @@
  * A pergunta é uma caixa do sistema de propósito: o controle externo (MCP) clica no que é da janela, e um agente não pode
  * aprovar um navegador no lugar da pessoa.
  */
-import { app, dialog, Notification, powerMonitor, powerSaveBlocker, safeStorage } from "electron";
+import { app, dialog, type BrowserWindow, Notification, powerMonitor, powerSaveBlocker, safeStorage } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import type { AcessoWebEstado, AoEncerrar, ModuloAssinarResultado } from "../../shared/ipc";
@@ -147,6 +147,22 @@ export async function mudarAcessoWeb(ligar: boolean): Promise<AcessoWebEstado> {
   try { await ajustar(ligar); } catch (e) { escrever({ ...ler(), ligado: false }); throw e; }
   void registrarAcessoWeb(ligar ? "ligado" : "desligado", null);
   return estadoDoAcessoWeb();
+}
+/** "Permitir acesso remoto" escrito na conversa: a confirmação é uma caixa do sistema, fora do alcance do controle externo (MCP). */
+let confirmando = false;
+export async function permitirAcessoWeb(win: BrowserWindow): Promise<AcessoWebEstado> {
+  const e = await estadoDoAcessoWeb();
+  if (!e.liberado) throw new Error("ele não está liberado para esta conta");
+  if (e.ligado || confirmando) return e;
+  confirmando = true;
+  try {
+    const r = await dialog.showMessageBox(win, {
+      type: "warning", buttons: ["Permitir acesso pela web", "Cancelar"], defaultId: 1, cancelId: 1, noLink: true,
+      message: "Permitir acesso pela web?",
+      detail: "Com ele ligado, um celular ou outro navegador com a sua conta, aprovado por você neste computador, lê as conversas e dá ordens ao agente.\n\nFica ligado até você desligar em Módulos › Acesso pela web, ou escrevendo \"desligar acesso remoto\" na conversa.",
+    });
+    return r.response === 0 ? await mudarAcessoWeb(true) : await estadoDoAcessoWeb();
+  } finally { confirmando = false; }
 }
 export async function removerNavegador(chave: unknown): Promise<AcessoWebEstado> {
   const n = ler().navegadores.find((x) => x.chave === chave);

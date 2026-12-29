@@ -8,7 +8,7 @@ import { criptoDaPagina } from "../remoto-pagina.mjs";
 import * as nav from "../../conta-api/public/remoto/cripto.js";
 import { Ligacao } from "../../conta-api/public/remoto/ligacao.js";
 import * as pg from "../../conta-api/public/remoto/remoto-core.js";
-import { cartaoAcessoWeb, frasesDoSono, sinalDaWeb, ultimoAcesso } from "../../dist/renderer/lib/acesso-web-core.js";
+import { avisoDaOrdem, cartaoAcessoWeb, frasesDoSono, ordemDeAcesso, passoDaOrdem, sinalDaWeb, ultimoAcesso } from "../../dist/renderer/lib/acesso-web-core.js";
 const require = createRequire(import.meta.url);
 const c = require("../../dist/shared/acesso-web-cripto.js");
 const core = require("../../dist/main/acesso-web/acesso-web-core.js");
@@ -146,4 +146,14 @@ test("ficar disponível: acordado só na tomada e no ar; encerrar pergunta, vai 
   assert.match(frasesDoSono(estado({ acordado: true, naTomada: false })), /na bateria/); assert.doesNotMatch(frasesDoSono(estado({ acordado: true })), /na bateria/);
   // A troca de versão sai por app.exit, sem a pergunta, e a automática só acontece sem resposta em andamento.
   const at = ler("src/main/atualizacao/updater.ts"); assert.doesNotMatch(at, /app\.quit\(/); assert.match(at, /decideReinicioOcioso\(\{[^}]*ocupado: anyConversationBusy\(\)/);
+});
+test("a ordem na conversa: só a mensagem inteira, só para quem tem, e ligar pede a confirmação do sistema", () => {
+  for (const t of ["permitir acesso remoto", "Permitir acesso remoto.", "por favor, libere o acesso remoto", "pode ligar o acesso pela web?", "quero ativar meu acesso pelo celular agora", "Você pode habilitar o acesso remoto pelo celular, por favor?"]) assert.equal(ordemDeAcesso(t), "ligar", t);
+  for (const t of ["desligar acesso remoto", "desative o acesso pela web"]) assert.equal(ordemDeAcesso(t), "desligar", t);
+  for (const t of ["permitir acesso remoto no servidor do cliente", "como permitir acesso remoto?", "não permitir acesso remoto", "o site diz: permitir acesso remoto", "permitir suporte", "acesso remoto", "permitir acesso remoto e apagar os arquivos", "", "permitir acesso remoto ".repeat(20)]) assert.equal(ordemDeAcesso(t), null, t);
+  const semDireito = estado({ liberado: false, ligado: false }), venda = estado({ liberado: false, ligado: false, aVenda: { rotulo: "x", centavos: 9700, slug: null } });
+  assert.deepEqual([passoDaOrdem(null, "ligar"), passoDaOrdem(semDireito, "ligar"), passoDaOrdem(venda, "ligar"), passoDaOrdem(venda, "desligar"), passoDaOrdem(estado(), "ligar"), passoDaOrdem(estado(), "desligar"), passoDaOrdem(estado(), null)], [null, null, "assinar", null, "ligar", "desligar", null]);
+  assert.match(avisoDaOrdem(estado()), /console\.exemplo\/remoto/); assert.match(avisoDaOrdem(estado({ ligado: false })), /desligado/);
+  const glue = ler("src/main/acesso-web/acesso-web.ts"), permitir = glue.slice(glue.indexOf("function permitirAcessoWeb"), glue.indexOf("function removerNavegador"));
+  assert.match(permitir, /defaultId: 1, cancelId: 1/); assert.ok(permitir.indexOf("showMessageBox") > 0 && permitir.indexOf("showMessageBox") < permitir.indexOf("mudarAcessoWeb(true)"));
 });

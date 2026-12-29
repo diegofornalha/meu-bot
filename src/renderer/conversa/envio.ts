@@ -14,6 +14,7 @@ import { podeEnviar } from "../lib/anexos-core.js";
 import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
 import { deveDespachar, enfileirar, faseAoTerminar, pausaAFila, pausaNaVolta, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
 import { comFila } from "./fila.js";
+import { ordemNaConversa } from "./acesso-web.js";
 import { TEXTO_RETOMADA, avisoDaNovaTentativa, avisoDaRetomada, novaTentativa, passoDaRetomada } from "../../shared/retomada.js";
 
 /** `anexos`: os chips da aba (add-on meu-bot-anexos); com eles a mensagem pode ir sem texto. */
@@ -175,6 +176,8 @@ export async function sendMessage(): Promise<void> {
   const text = ctx.inputEl.value;
   const anexos = anexosDaAba(tab.id);
   if (!podeEnviar(text, anexos.length)) return;
+  // "Permitir acesso remoto" é com o app, não com o agente: vale até com uma resposta em andamento.
+  if (anexos.length === 0 && ordemNaConversa(tab, text)) { ctx.inputEl.value = ""; tab.draft = ""; return; }
   // Resposta em andamento: com o adicional "Fila de mensagens" ligado, a mensagem entra na fila e sai quando ela
   // terminar; sem ele, nada sai até a resposta acabar (como antes da fila). A fila só leva texto: com anexos, texto e
   // chips ficam na caixa até a resposta acabar.

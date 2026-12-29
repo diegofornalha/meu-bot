@@ -3,9 +3,11 @@
  * cartão com o endereço e os navegadores aprovados. Quem conecta e quem pergunta "Permitir?" é o main (acesso-web/).
  */
 import type { AcessoWebEstado, AcessoWebPreferencias, AoEncerrar, ModuloAssinarResultado } from "../../shared/ipc";
+import type { Tab } from "../renderer.js";
+import { ctx } from "../app/ctx.js";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { AO_ENCERRAR, frasesDoSono, sinalDaWeb, ultimoAcesso } from "../lib/acesso-web-core.js";
+import { AO_ENCERRAR, avisoDaOrdem, frasesDoSono, ordemDeAcesso, passoDaOrdem, sinalDaWeb, ultimoAcesso } from "../lib/acesso-web-core.js";
 
 let estado: AcessoWebEstado | null = null;
 const ouvintes: (() => void)[] = [];
@@ -17,6 +19,20 @@ async function reler(): Promise<void> { try { mudou(await window.meuBot.acessoWe
 export const conferirAcessoWeb = async (): Promise<AcessoWebEstado> => mudou(await window.meuBot.acessoWebConferir());
 export const assinarAcessoWeb = (): Promise<ModuloAssinarResultado> => window.meuBot.acessoWebAssinar();
 export const mudarAcessoWeb = async (ligar: boolean): Promise<void> => { mudou(await window.meuBot.acessoWebMudar(ligar)); };
+
+/**
+ * A pessoa escreveu "permitir acesso remoto" na caixa: o app resolve aqui, sem gastar um turno do agente. Ligar passa
+ * pela confirmação do sistema (no main); desligar vale na hora. true = era a ordem, e a mensagem não segue.
+ */
+export function ordemNaConversa(tab: Tab, texto: string): boolean {
+  const passo = passoDaOrdem(estado, ordemDeAcesso(texto));
+  if (passo === null) return false;
+  if (passo === "assinar") { ctx.addNotice(tab, "O Acesso pela web é um adicional, à parte do plano. Para assinar: Módulos › Adicionais › Acesso pela web."); return true; }
+  void (passo === "ligar" ? window.meuBot.acessoWebPermitir() : window.meuBot.acessoWebMudar(false))
+    .then((e) => { ctx.addNotice(tab, avisoDaOrdem(mudou(e))); })
+    .catch((x: unknown) => { ctx.addNotice(tab, `Não deu para ${passo} o Acesso pela web: ${ipcErrorText(x)}`, "error"); });
+  return true;
+}
 
 /** Ficar disponível: segurar o sono do computador e o que fazer quando a pessoa encerra o app. */
 function preferencias(e: AcessoWebEstado): HTMLElement {
