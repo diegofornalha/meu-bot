@@ -18,7 +18,12 @@ export const REVISAO_MARKETPLACE = "2026-12-29";
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** "R$ 97" para valor redondo, "R$ 97,50" para o resto. */
 export const reais = (centavos: number): string => `R$ ${centavos % 100 === 0 ? String(centavos / 100) : (centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const precoHtml = (i: ItemMarketplace): string => (i.deCentavos !== null ? `De <s>${reais(i.deCentavos)}</s> por <strong>${reais(i.centavos)}</strong> por mês` : `<strong>${reais(i.centavos)}</strong> por mês`);
+/** "3 de janeiro", no dia de São Paulo. */
+export const diaPorExtenso = (iso: string): string => new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
+/** A linha da promoção mensal no preço de um item; "" fora dela. */
+const ofertaHtml = (i: ItemMarketplace): string => (i.oferta === undefined ? "" : `<br><span class="mk-oferta">Primeiro mês por <strong>${reais(i.oferta.centavos)}</strong> até ${diaPorExtenso(i.oferta.ate)}</span>`);
+const precoHtml = (i: ItemMarketplace): string => precoNormal(i) + ofertaHtml(i);
+const precoNormal = (i: ItemMarketplace): string => (i.deCentavos !== null ? `De <s>${reais(i.deCentavos)}</s> por <strong>${reais(i.centavos)}</strong> por mês` : `<strong>${reais(i.centavos)}</strong> por mês`);
 const TIPO = { plano: "Plano", app: "App", unidade: "Extra", ferramenta: "Ferramenta" } as const;
 /** "Ferramenta · Pronta para uso" nas ferramentas; nos outros itens, só o tipo. */
 /** O adicional de outro app (`adicionalDe`) não é um app: a etiqueta diz "Adicional". */
@@ -65,7 +70,7 @@ export function corpoDoItem(i: ItemMarketplace): string {
     <p><a class="btn btn-primary" href="${caminhoDeContratar(i)}" data-mk="contratar" data-item="${esc(i.id)}" data-nome="${esc(i.nome)}" data-tipo="${i.tipo}" data-valor="${(i.centavos / 100).toFixed(2)}">Contratar pelo console</a>${baixar}</p>
     <h2>Como funciona</h2>
     <p>${esc(i.descricao)}</p>${pedir}${inclui}${exige}
-    <p class="meta">Assinatura mensal, paga na página segura da AbacatePay. Você cancela quando quiser, pelo console da conta, e o acesso continua até o fim do mês pago.</p>`;
+    ${i.oferta === undefined ? "" : `<p class="meta">Promoção de primeiro mês: vale para quem ainda não assinou este item, no cartão. Depois, ${reais(i.centavos)} por mês. <a href="/oferta">Ver as regras</a>.</p>\n    `}<p class="meta">Assinatura mensal, paga na página segura da AbacatePay. Você cancela quando quiser, pelo console da conta, e o acesso continua até o fim do mês pago.</p>`;
 }
 
 const migalhas = (trilha: readonly { nome: string; caminho: string }[]): Record<string, unknown> => ({ "@type": "BreadcrumbList", itemListElement: trilha.map((t, n) => ({ "@type": "ListItem", position: n + 1, name: t.nome, item: `${SITE_CANONICO}${t.caminho}` })) });

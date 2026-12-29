@@ -7,10 +7,11 @@ import { acharItem, achatar, type ItemPlano } from "./menu-aberto-core";
 
 let aberto: { win: BrowserWindow; menu: Menu; itens: ItemPlano[] } | null = null;
 
-export function abrirMenu(win: BrowserWindow, molde: MenuItemConstructorOptions[], aoFechar: () => void): void {
+/** `ponto` (px da janela): onde o menu abre; sem ele, onde o ponteiro está. */
+export function abrirMenu(win: BrowserWindow, molde: MenuItemConstructorOptions[], aoFechar: () => void, ponto?: { x: number; y: number }): void {
   const menu = Menu.buildFromTemplate(molde);
   aberto = { win, menu, itens: achatar(molde) };
-  menu.popup({ window: win, callback: () => { if (aberto?.menu === menu) aberto = null; aoFechar(); } });
+  menu.popup({ window: win, ...(ponto ?? {}), callback: () => { if (aberto?.menu === menu) aberto = null; aoFechar(); } });
 }
 
 export const menuAberto = (): { rotulo: string; habilitado: boolean }[] | null => (aberto === null ? null : aberto.itens.map((i) => ({ rotulo: i.rotulo, habilitado: i.habilitado && i.clicar !== null })));

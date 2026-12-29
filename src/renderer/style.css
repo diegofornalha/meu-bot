@@ -196,7 +196,7 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
   flex: none; width: var(--h-1); height: var(--h-1); display: grid; place-items: center; border: 0; border-radius: var(--r-1);
   background: transparent; color: var(--muted); cursor: pointer;
 }
-.cc-menu:hover, .cc-menu:focus-visible { background: var(--control-hover); color: var(--fg); outline: none; }
+.cc-menu:hover, .cc-menu:focus-visible, .cc-menu.ativo { background: var(--control-hover); color: var(--fg); outline: none; }
 .cc-grade { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s-4); row-gap: 2px; font-size: var(--t-1); }
 .cc-rotulo { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; color: var(--muted); white-space: nowrap; }
 .cc-rotulo svg { flex: none; }
@@ -327,6 +327,7 @@ body.simples:not(.admin-mode) .si-rosto .si-tab { display: none; }
 .messages[hidden] { display: none; }
 .msg { max-width: 82%; padding: 10px 12px; border-radius: 12px; word-break: break-word; font-size: var(--chat-font); }
 .msg-user { align-self: flex-end; background: var(--user); white-space: pre-wrap; }
+.msg-pela-web { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); text-align: right; }
 .msg-assistant { align-self: flex-start; background: var(--assistant); border: 1px solid var(--line); }
 .msg-assistant:empty::after { content: "…"; color: var(--muted); }
 .notice { align-self: center; font-size: calc(var(--chat-font) - 2px); color: var(--muted); text-align: center; max-width: 90%; }
@@ -1965,6 +1966,19 @@ table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: var(--muted); }
 .modulos-bloco button.modulo-cartao:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Cartão que não abre ficha (o CRM, em "Já incluído"): os botões ficam dentro dele. */
 .modulo-cartao-fixo, .modulo-cartao-fixo:hover { cursor: default; border-color: var(--line); }
+/* Acesso pela web: o endereço para abrir no celular e os navegadores aprovados, no cartão; e o sinal na lateral. */
+.acesso-web { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.acesso-web-endereco { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.acesso-web-endereco code { font-size: 12px; overflow-wrap: anywhere; }
+.acesso-web-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.acesso-web-lista li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.acesso-web-lista li > div { display: flex; flex-direction: column; }
+.acesso-web-pref { display: flex; flex-direction: column; gap: 6px; }
+.acesso-web-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.acesso-web-linha > span { flex: 1 1 0; min-width: 9em; }
+.acesso-web-linha input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.acesso-web-linha select { font: inherit; max-width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); }
+.acesso-web-line { margin: 0 10px; flex: none; }
 .modulo-cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .modulo-cartao-desc { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .modulo-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; font-size: 18px; }

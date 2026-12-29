@@ -87,7 +87,10 @@ test("janela: a lista tem o grupo Fixadas, o ponto de não lida é o gravado, e 
   assert.match(r, /const \{ fixadas, resto \} = separarFixadas\(rows\);\n\s+for \(const group of \[\.\.\.\(fixadas\.length > 0 \? \[\{ label: "Fixadas", items: fixadas \}\] : \[\]\), \.\.\.groupByDate\(resto\)\]\) \{/);
   assert.match(r, /if \(row\.view\.unread === true\) \{ const ponto = el\("span", "si-naolida"\);/);
   assert.match(r, /dotEl\.hidden = restored\?\.unread !== true;/, "a aba restaurada já nasce com o ponto que estava gravado");
-  assert.match(r, /activeId = id;\n\s+\/\/[^\n]*\n\s+marcarNaoLida\(id, false\);/, "abrir é ler");
+  assert.match(r, /activeId = id;\n(\s+\/\/[^\n]*\n)+\s+if \(opts\.lida !== false\) marcarNaoLida\(id, false\);/, "abrir é ler");
+  assert.match(r, /activate\(latest\?\.id \?\? asTabs\[asTabs\.length - 1\]!\.id, \{ lida: false \}\);/, "a janela pôr a conversa na frente ao abrir não é a pessoa lendo: a marca fica");
+  assert.doesNotMatch(r, /if \(on\) t\.dotEl\.hidden = true;/, "o ponto da aba só apaga por marcarNaoLida");
+  assert.match(ler("src/renderer/conversa/envio.ts"), /desmarcarRetomada\(tab, null\);\n\s+\/\/[^\n]*\n\s+ctx\.marcarNaoLida\(tab\.id, false\);/, "quem escreve na conversa já a leu");
   assert.match(r, /patchIndex\(id, \{ unread: naoLida, updatedAt: cur\.updatedAt \}\);\n\s+void window\.meuBot\.markConversationUnread\(id, naoLida\);/, "sem mexer na data");
   assert.match(r, /patchIndex\(id, \{ pinnedAt: fixada \? new Date\(\)\.toISOString\(\) : undefined, updatedAt: cur\.updatedAt \}\);\n\s+void window\.meuBot\.pinConversation\(id, fixada\);/);
   assert.match(r, /\.\.\.\(archived \? \{ pinnedAt: undefined \} : \{\}\) \}\);/, "arquivar tira das Fixadas na hora");

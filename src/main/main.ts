@@ -51,6 +51,8 @@ import { allMainWindows, broadcast, disposeWindows, getLastFocusedHost, hostOfWi
 import { esquemaDe } from "./app/variant-core";
 import { aoReceberUrl, instalarOpenUrl, registrarEsquema, tratarArgv } from "./conta/deep-link";
 import { parseLinkConfiguracoes, parseLinkConversa } from "./conta/deep-link-core";
+import { acordarAcessoWeb, encerrarAcessoWeb, iniciarAcessoWeb } from "./acesso-web/acesso-web";
+import { iniciarSegundoPlano, voltarDoFundo } from "./acesso-web/segundo-plano";
 import { iniciarDiagnostico } from "./conta/diagnostico";
 import { iniciarRecados } from "./conta/recados";
 import { aoEntrar, aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirmado } from "./conta/conta";
@@ -87,7 +89,7 @@ if (!app.requestSingleInstanceLock()) {
   // Na fumaça, sair calado seria um relatório que nunca chega: o motivo vai para o arquivo e o app sai com 1.
   if (fumacaLigada()) falharFumaca("outra instância deste app já está aberta: a fumaça não subiu"); else app.quit();
 } else {
-  app.on("second-instance", (_event, argv) => { if (!tratarArgv(argv, ESQUEMA)) openFromArgs(argv); });
+  app.on("second-instance", (_event, argv) => { voltarDoFundo(); if (!tratarArgv(argv, ESQUEMA)) openFromArgs(argv); });
 }
 
 /**
@@ -218,12 +220,15 @@ app.whenReady().then(() => {
   ativarExtensao();
   // Recursos do app (docs/guia/recursos.md): os que o pacote leva e a pessoa ligou; como a extensão, não lançam.
   iniciarRecursos();
+  iniciarAcessoWeb();
+  iniciarSegundoPlano(() => { abrirAppOuSeletor(); });
   // Mensagens do Suporte Claude: o app da pessoa busca as que o admin deixou na máquina (client/suporte-mensagens.ts).
   iniciarSuporteMensagens();
   // Sobe com o que está gravado, com ou sem o adicional: sem ele, o servidor de pé é o que responde ao cliente da
   // pessoa que o Controle externo (MCP) agora é um adicional e onde assinar (o portão é por pedido, controle-remoto.ts).
   if (controle && getControleRemoto().ligado) void startControleRemoto().catch((e: unknown) => { log(`[mcp] não subiu: ${e instanceof Error ? e.message : String(e)}`); });
   onBackOnline(() => {
+    acordarAcessoWeb();
     markSuspect(); void revalidate();
     const hosts = new Set(allMainWindows().map((w) => hostOfWindow(w)).filter((h): h is string => h !== undefined && h !== LOCAL_HOST));
     // Só onde a janela usa túnel (o mesmo caps().tunnel do pré-aquecimento): no admin, reabrir aqui dava "túnel: erro"
@@ -297,7 +302,7 @@ app.whenReady().then(() => {
   ligarDepuracao(broadcast);
   // Clicar no app (Dock, Finder) abre o seletor, ou a conversa de quem tem um bot só; para ir direto a uma máquina existe o atalho dela. O clique numa
   // notificação também dispara `activate` no macOS: aí não (ele abre a janela da máquina e foca a conversa).
-  app.on("activate", () => { if (!seletorPodeAbrirAgora()) return; if (caps().usuariosMac) showUsuariosMac(); else abrirAppOuSeletor(); });
+  app.on("activate", () => { if (!seletorPodeAbrirAgora() || voltarDoFundo()) return; if (caps().usuariosMac) showUsuariosMac(); else abrirAppOuSeletor(); });
 
   // Estado do túnel de cada máquina vai para a janela dela.
   onTunnelState((host, state, detail) => {
@@ -313,7 +318,7 @@ app.whenReady().then(() => {
   };
   let suspensoEm: number | null = null;
   powerMonitor.on("suspend", () => { suspensoEm = Date.now(); markSuspect(); });
-  powerMonitor.on("resume", () => { scheduleRevalidate(); void checkNetNow(true); checkUpdateIfStale("acordou"); });
+  powerMonitor.on("resume", () => { acordarAcessoWeb(); scheduleRevalidate(); void checkNetNow(true); checkUpdateIfStale("acordou"); });
   powerMonitor.on("unlock-screen", () => { scheduleRevalidate(); void checkNetNow(true); checkUpdateIfStale("acordou"); });
   // Sono que o sistema não avisa (despertar curto do macOS, processo suspenso): o tique chega atrasado.
   let ultimoTique = Date.now();
@@ -335,7 +340,7 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-const encerrar = (): void => { encerrarSuporteRemoto(); ponteEncerrar(); pararWsl(); pararInspector(); encerrarExtensao(); encerrarRecursos(); stopControleRemoto(); disposeNet(); disposeUpdater(); disposeQuickEntry(); disposeWindows(); closeTunnel(); };
+const encerrar = (): void => { encerrarAcessoWeb(); encerrarSuporteRemoto(); ponteEncerrar(); pararWsl(); pararInspector(); encerrarExtensao(); encerrarRecursos(); stopControleRemoto(); disposeNet(); disposeUpdater(); disposeQuickEntry(); disposeWindows(); closeTunnel(); };
 app.on("will-quit", () => { encerrar(); applyStagedOnQuit(); });
 // A fumaça sai por app.exit (sem will-quit): a mesma limpeza, menos aplicar a atualização preparada.
 aoConcluirFumaca(encerrar);

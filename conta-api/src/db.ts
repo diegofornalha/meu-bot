@@ -1,5 +1,6 @@
 /** Acesso ao D1: consultas tipadas, uma função por intenção. O que sai do banco é dado; quem decide é a rota. */
-import type { AdminEncerramento, CortesiaDaConta, AdminAssinatura, AdminAuditoria, AdminRegistroPagina, AdminContaResumo, AdminVendaOculta, TipoVenda, AdminListaEspera, ContaAssinatura, AdminOrg, MaquinaApi, MaquinaVistaApi, AdminPagamento, AdminVendas, AdminPedido, AdminPerfil, AdminVisao, CodigoLinha, ContaApi, ContaLinha, DeviceApi, DeviceLinha, License, LicencaLinha, MaquinaLinha, MembroApi, MembroLinha, OrgApi, OrgLinha, OrgResumo, PapelOrg, PerfilApi, PromoApi, SessaoLinha } from "./tipos.js";
+import { fimDaOferta, precoNaOferta, type OfertaMensal } from "./oferta-core.js";
+import type { OfertaMensalApi, AdminEncerramento, CortesiaDaConta, AdminAssinatura, AdminAuditoria, AdminRegistroPagina, AdminContaResumo, AdminVendaOculta, TipoVenda, AdminListaEspera, ContaAssinatura, AdminOrg, MaquinaApi, MaquinaVistaApi, AdminPagamento, AdminVendas, AdminPedido, AdminPerfil, AdminVisao, CodigoLinha, ContaApi, ContaLinha, DeviceApi, DeviceLinha, License, LicencaLinha, MaquinaLinha, MembroApi, MembroLinha, OrgApi, OrgLinha, OrgResumo, PapelOrg, PerfilApi, PromoApi, SessaoLinha } from "./tipos.js";
 import { ASSENTOS_INCLUSOS, ASSENTOS_MAX, podeCriarOrg, DEVICE_LIMITE_MAX, agoraIso, ehAdminInicial, nomeExibicao, parseProvedores, provedoresDoLogin, unirProvedores, uuid, type MetodoLogin, type PatchLicenca, type PatchOrg, type PatchPerfil } from "./sessao-core.js";
 import type { UsuarioFirebase } from "./firebase.js";
 import { resumoParaGravar, type Diagnostico, type ResumoDiagnostico } from "./diagnostico-core.js";
@@ -562,15 +563,23 @@ export async function auditar(db: D1Database, quem: string, acao: string, contaI
 }
 
 /**
- * A conta já pagou o Pro alguma vez? Vale qualquer cobrança paga do Pro (`pagamentos`, produto NULL: uma linha por
- * cobrança que o webhook liberou) ou assinatura do Pro já criada (`assinaturas`, produto NULL). `fora` tira da conta a
- * cobrança e a assinatura do próprio evento em processamento, para a nova tentativa de um webhook não se contar.
- * Pro pago por fora da AbacatePay (liberado à mão pelo admin) não deixa registro aqui.
+ * A conta já pagou este item alguma vez (`produto` null = o Pro)? Vale qualquer cobrança paga dele (`pagamentos`: uma
+ * linha por cobrança que o webhook liberou) ou assinatura já criada (`assinaturas`). `fora` tira da conta a cobrança e a
+ * assinatura do próprio evento em processamento, para a nova tentativa de um webhook não se contar. O que foi pago por
+ * fora da AbacatePay (liberado à mão pelo admin) não deixa registro aqui.
  */
-export async function jaPagouPro(db: D1Database, contaId: string, fora: { pagamentoId: string; assinaturaId: string } | null = null): Promise<boolean> {
-  const r = await db.prepare("SELECT 1 AS x FROM pagamentos WHERE conta_id = ?1 AND produto IS NULL AND id != ?2 UNION ALL SELECT 1 AS x FROM assinaturas WHERE conta_id = ?1 AND produto IS NULL AND id != ?3 LIMIT 1")
-    .bind(contaId, fora?.pagamentoId ?? "", fora?.assinaturaId ?? "").first<{ x: number }>();
+export async function jaPagouItem(db: D1Database, contaId: string, produto: string | null, fora: { pagamentoId: string; assinaturaId: string } | null = null): Promise<boolean> {
+  const r = await db.prepare("SELECT 1 AS x FROM pagamentos WHERE conta_id = ?1 AND produto IS ?4 AND id != ?2 UNION ALL SELECT 1 AS x FROM assinaturas WHERE conta_id = ?1 AND produto IS ?4 AND id != ?3 LIMIT 1")
+    .bind(contaId, fora?.pagamentoId ?? "", fora?.assinaturaId ?? "", produto).first<{ x: number }>();
   return r !== null && r !== undefined;
+}
+export const jaPagouPro = (db: D1Database, contaId: string, fora: { pagamentoId: string; assinaturaId: string } | null = null): Promise<boolean> => jaPagouItem(db, contaId, null, fora);
+/** A promoção mensal como o console a mostra a esta conta, ou null (desligada, fora da janela, super admin). */
+export async function ofertaMensalDaConta(db: D1Database, contaId: string, oferta: OfertaMensal | null, papel: Papel, agoraMs = Date.now()): Promise<OfertaMensalApi | null> {
+  const ate = oferta === null || papel === "super" ? null : fimDaOferta(oferta, agoraMs), por = oferta === null ? null : precoNaOferta(oferta, oferta.preco);
+  if (oferta === null || ate === null || por === null) return null;
+  const r = await db.prepare("SELECT COALESCE(produto, 'pro') AS p FROM pagamentos WHERE conta_id = ?1 UNION SELECT COALESCE(produto, 'pro') AS p FROM assinaturas WHERE conta_id = ?1").bind(contaId).all<{ p: string }>();
+  return { cupom: oferta.cupom, preco: oferta.preco, precoCentavos: por, ate, jaAssinou: r.results.map((x) => x.p) };
 }
 /**
  * A promoção do primeiro mês para esta conta agora (direitoPromo), ou null. `promo` é a configuração do ambiente
@@ -594,7 +603,7 @@ function cortesiasParaAConta(cs: readonly Cortesia[], agoraMs: number): Cortesia
   return cs.filter((c) => Date.parse(c.encerradaEm ?? c.fim) > desde).map((c) => ({ id: c.id, tipo: c.tipo, produto: c.produto, orgId: c.orgId, quantidade: c.quantidade, inicio: c.inicio, fim: c.fim, encerradaEm: c.encerradaEm }));
 }
 /** A conta como o app a vê: licença, devices (com "este"), máquinas, pedidos e o papel de admin. `promo`: a configuração da promoção do primeiro mês no ambiente; só o console (`GET|PATCH /conta`) a passa. */
-export async function montarContaApi(db: D1Database, conta: ContaLinha, admin: Papel, catalogo: readonly string[], deviceAtual: string | null, promo: Promo | null = null): Promise<ContaApi> {
+export async function montarContaApi(db: D1Database, conta: ContaLinha, admin: Papel, catalogo: readonly string[], deviceAtual: string | null, promo: Promo | null = null, oferta: OfertaMensal | null = null): Promise<ContaApi> {
   const [criar, gravada, pagos, devices, maquinas, vistas, pedidos, liberacoes, orgs, limiteMaq, extras, ass, cs, cobertura] = await Promise.all([orgsParaCriar(db, conta.id), licencaGravada(db, conta), addonsPagos(db, conta.id), devicesDaConta(db, conta.id), maquinasDaConta(db, conta.id), maquinasVistasDaConta(db, conta.id, agoraIso(Date.now() - LICENCA_VALIDADE_MS)), pedidosAbertos(db, conta.id), liberacoesDaConta(db, conta.id), orgsDaConta(db, conta.id), limiteDeMaquinasComExtras(db, conta.id), extrasPagos(db, conta.id),
     db.prepare("SELECT id, produto, status, valor_centavos FROM assinaturas WHERE conta_id = ?1 ORDER BY criada_em DESC LIMIT 50").bind(conta.id).all<{ id: string; produto: string | null; status: string; valor_centavos: number | null }>(), cortesiasDaConta(db, conta.id), coberturaDaOrg(db, conta)]);
   // A mesma regra de licencaDaConta (comporLicenca). `comOrg !== comCortesia` diz que o Pro veio da organização, e
@@ -610,7 +619,7 @@ export async function montarContaApi(db: D1Database, conta: ContaLinha, admin: P
     try { const a: unknown = JSON.parse(d.apps); if (a !== null && typeof a === "object") apps = a as DeviceApi["apps"]; } catch { apps = {}; }
     return { id: d.id, alias: d.alias_legado, name: d.name ?? "", user: d.user ?? "", platform: d.platform ?? "", status: d.status === "pending" ? "pending" : "active", requestedAt: d.requested_at, firstSeen: d.first_seen, lastSeen: d.last_seen, apps, este: deviceAtual !== null && (d.id === deviceAtual || d.alias_legado === deviceAtual) };
   });
-  return { id: conta.id, email: conta.email, nome: nomeExibicao(conta), nomeLogin: conta.nome, foto: conta.foto, perfil: perfilDaLinha(conta), provedores: parseProvedores(conta.provedores), dadosUso: conta.dados_uso !== 0, recadosOfertas: conta.recados_ofertas !== 0, admin, licenca, devices: ds, maquinas: maquinas.map(maquinaApi), maquinasVistas: vistas, maquinaLimite: limiteMaq.limite, maquinaExtras: limiteMaq.extras, maquinaCortesias: limiteMaq.cortesias, deviceExtras, deviceCortesias, addonsAte: prazosDosAddons([...pagos, ...addonsDeCortesia(cs)], agora), pedidos, liberacoes, assinaturas, orgs, proPelaOrg: pelaOrg && cobertura !== null ? { slug: cobertura.slug, nome: cobertura.nome, ate: cobertura.ate } : null, origemDoPro: origemDoPro({ papel: admin, licenca, pelaOrg, porCortesia, pagou, agoraMs }), cortesias: cortesiasParaAConta(cs, agoraMs), orgCriar: { limite: criar.limite, donaDe: criar.donaDe, motivo: podeCriarOrg({ licenca: comCortesia, papel: admin, donaDe: criar.donaDe, limite: criar.limite, agoraMs })?.motivo ?? null }, promo: await promoDaConta(db, conta, promo, admin, Date.now(), gravada) };
+  return { id: conta.id, email: conta.email, nome: nomeExibicao(conta), nomeLogin: conta.nome, foto: conta.foto, perfil: perfilDaLinha(conta), provedores: parseProvedores(conta.provedores), dadosUso: conta.dados_uso !== 0, recadosOfertas: conta.recados_ofertas !== 0, admin, licenca, devices: ds, maquinas: maquinas.map(maquinaApi), maquinasVistas: vistas, maquinaLimite: limiteMaq.limite, maquinaExtras: limiteMaq.extras, maquinaCortesias: limiteMaq.cortesias, deviceExtras, deviceCortesias, addonsAte: prazosDosAddons([...pagos, ...addonsDeCortesia(cs)], agora), pedidos, liberacoes, assinaturas, orgs, proPelaOrg: pelaOrg && cobertura !== null ? { slug: cobertura.slug, nome: cobertura.nome, ate: cobertura.ate } : null, origemDoPro: origemDoPro({ papel: admin, licenca, pelaOrg, porCortesia, pagou, agoraMs }), cortesias: cortesiasParaAConta(cs, agoraMs), orgCriar: { limite: criar.limite, donaDe: criar.donaDe, motivo: podeCriarOrg({ licenca: comCortesia, papel: admin, donaDe: criar.donaDe, limite: criar.limite, agoraMs })?.motivo ?? null }, promo: await promoDaConta(db, conta, promo, admin, Date.now(), gravada), ofertaMensal: await ofertaMensalDaConta(db, conta.id, oferta, admin) };
 }
 
 // ---- Admin: a visão de todas as contas. `busca` filtra por e-mail ou nome (LIKE, escapado); até 500 contas.

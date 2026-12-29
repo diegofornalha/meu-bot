@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { AVISO_DO_CUSTO, FOLGA_DO_DUPLO_CLIQUE_MS, cliqueForaFecha, dataCompleta, linhasDoCartao, sessaoCurta, tempoRelativo } from "../../dist/renderer/lib/cartao-conversa-core.js";
+import { AVISO_DO_CUSTO, FOLGA_DO_DUPLO_CLIQUE_MS, cliqueForaFecha, dataCompleta, linhasDoCartao, pontoDoMenuDoCartao, sessaoCurta, tempoRelativo } from "../../dist/renderer/lib/cartao-conversa-core.js";
 
 const ler = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const agora = new Date(2026, 11, 29, 15, 0, 0);
@@ -94,7 +94,7 @@ test("a aba: o clique na que já está na frente abre o cartão, e o duplo cliqu
 });
 
 test("o cartão fecha quando outra aba ou uma página toma a frente", () => {
-  assert.match(ler("src/renderer/renderer.ts"), /function activate\(id: string\): void \{[\s\S]{0,220}fecharCartaoConversa\(\);/);
+  assert.match(ler("src/renderer/renderer.ts"), /function activate\(id: string, opts: \{ lida\?: boolean \} = \{\}\): void \{[\s\S]{0,220}fecharCartaoConversa\(\);/);
   assert.match(ler("src/renderer/app/paginas.ts"), /export function activatePage\(page: PageTab\): void \{[\s\S]{0,120}fecharCartaoConversa\(\);/);
 });
 
@@ -108,6 +108,35 @@ test("apagar o nome de uma conversa sem mensagem: a dica do título sai junto, e
   const r = ler("src/renderer/renderer.ts");
   assert.match(r, /else \{ tab\.titleEl\.textContent = "Nova conversa"; tab\.titleEl\.title = ""; \}/);
   assert.match(r, /titulo: \(\) => tab\.titleEl\.title \|\| tab\.titleEl\.textContent \|\| "Nova conversa"/, "o cartão lê o nome da aba");
+});
+
+test("o ⋯ abre o menu por cima e o cartão continua aberto", () => {
+  const c = ler("src/renderer/conversa/cartao.ts");
+  const clique = c.match(/menu\.addEventListener\("click", \(\) => \{[\s\S]*?\n  \}\);/)?.[0] ?? "";
+  assert.match(clique, /deps\.aoMenu\(cartaoAberto, ponto\)/);
+  assert.doesNotMatch(clique, /fecharCartaoConversa\(/, "o clique no ⋯ não fecha o cartão");
+  assert.match(clique, /if \(menuAberto\) return;/, "um segundo clique com o menu aberto não abre outro");
+  assert.match(ler("src/renderer/style.css"), /\.cc-menu:hover, \.cc-menu:focus-visible, \.cc-menu\.ativo \{/, "o ⋯ segue marcado enquanto o menu está aberto");
+});
+
+test("menu do ⋯: renomear e copiar o ID acontecem no cartão; o resto roda como no clique direito", () => {
+  const r = ler("src/renderer/renderer.ts");
+  assert.match(r, /if \(acao === "rename" && cartao\.renomear\(\)\) return;/);
+  assert.match(r, /if \(acao === "copy-ref"\) \{ await copiarIdDaConversa\(tab\.id, cartao\.copiado\); return; \}/);
+  assert.match(ler("src/renderer/conversa/cartao.ts"), /renomear: \(\) => \{ if \(aberto !== atual\) return false; editarNome\(\); return true; \}/, "cartão que já fechou devolve false e a aba renomeia do jeito dela");
+});
+
+test("a aba que sai da tela (fechar, arquivar, excluir) leva o cartão dela, mesmo sendo a última", () => {
+  assert.match(ler("src/renderer/renderer.ts"), /function detachTab\(id: string\): void \{[\s\S]{0,200}fecharCartaoConversa\(tab\.tabEl\);[^\n]*\n\s*tab\.tabEl\.remove\(\);/);
+  assert.match(ler("src/renderer/conversa/cartao.ts"), /if \(aberto === null \|\| \(ancora !== undefined && aberto\.ancora !== ancora\)\) return;/, "só fecha o cartão daquela aba");
+});
+
+test("o menu do ⋯ abre ao lado do cartão, na altura do botão; na folha do Duo fechado, desce do botão", () => {
+  const cartao = { left: 20, top: 80, right: 340, bottom: 400 }, botao = { left: 300, top: 96, right: 328, bottom: 124 };
+  assert.deepEqual(pontoDoMenuDoCartao(cartao, botao, false), { x: 346, y: 96 }, "à direita do cartão: as linhas dele ficam à vista");
+  const folha = { left: 0, top: 500, right: 360, bottom: 800 }, botaoDaFolha = { left: 304, top: 516, right: 344, bottom: 556 };
+  assert.deepEqual(pontoDoMenuDoCartao(folha, botaoDaFolha, true), { x: 304, y: 560 }, "a folha ocupa a largura toda: não há lado");
+  assert.match(ler("src/renderer/renderer.ts"), /const acao = await pedirMenuDaAba\(tab, ponto\);/);
 });
 
 test("uso: Tokens aparece nos dois apps depois do primeiro turno, com a divisão na dica", () => {

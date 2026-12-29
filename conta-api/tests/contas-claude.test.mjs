@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { varsDoWrangler } from "../../scripts/release-core.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -21,8 +22,10 @@ test("a ficha do Marketplace diz o que o Pro inclui e o que acontece ao cancelar
   assert.equal(item.centavos, 9700); assert.equal(item.adicionalDe, undefined);
 });
 
-test("ainda sem produto: fora dos catálogos e \"Em breve\" na vitrine, entre os módulos", async () => {
-  assert.doesNotMatch(readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8"), /meu-bot-contas-claude/);
+test("à venda só no staging, até a compra de teste; na produção, \"Em breve\" na vitrine, entre os módulos", async () => {
+  const v = varsDoWrangler(readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8"));
+  assert.equal(JSON.parse(v.staging.ABACATEPAY_ADDONS)[ID].centavos, 9700);
+  assert.equal(JSON.parse(v.producao.ABACATEPAY_ADDONS)[ID], undefined);
   const { categoriaDoItem, comPrevistos } = await import("../public/console/vitrine-core.js");
   assert.equal(categoriaDoItem({ id: ID, tipo: "app" }), "modulos");
   const p = comPrevistos([]).find((i) => i.id === ID);

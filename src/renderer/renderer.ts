@@ -81,12 +81,14 @@ import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agen
 import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
-import { despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
+import { receberDaWeb, despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
 import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
 import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
 import { aoMudarFila, assinarFila, comFila, conferirFila, estadoDaFila, ligarFila, mudarFila, relerFila } from "./conversa/fila.js";
 import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
 import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMaisContas, ligarMaisContas, mudarMaisContas } from "./agente/contas-claude-adicional.js";
+import { aoMudarAcessoWeb, assinarAcessoWeb, conferirAcessoWeb, detalhesDoAcessoWeb, estadoDoAcessoWeb, ligarAcessoWeb, mudarAcessoWeb } from "./conversa/acesso-web.js";
+import { temAcessoWeb } from "../shared/acesso-web.js";
 import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
@@ -774,7 +776,7 @@ function acompanhar(id: string | null): void {
   window.meuBot.browserConversa(id);
 }
 
-function activate(id: string): void {
+function activate(id: string, opts: { lida?: boolean } = {}): void {
   // App de página única: nenhuma conversa toma a frente (nem a de uma notificação).
   if (caps.paginaUnica !== null) return;
   fecharCartaoConversa();
@@ -785,11 +787,11 @@ function activate(id: string): void {
     const on = t.id === id;
     t.tabEl.classList.toggle("active", on);
     t.messagesEl.hidden = !on;
-    if (on) t.dotEl.hidden = true;
   }
   activeId = id;
   // Abrir a conversa é lê-la: a marca de não lida (da resposta que chegou por trás, ou posta à mão) sai e fica gravado.
-  marcarNaoLida(id, false);
+  // Menos quando quem a pôs na frente foi a janela ao abrir (restoreTabs): a pessoa ainda não viu, e a marca fica.
+  if (opts.lida !== false) marcarNaoLida(id, false);
   acompanhar(id);
   const tab = tabs.get(id);
   inputEl.value = tab?.draft ?? "";
@@ -957,6 +959,7 @@ function detachTab(id: string): void {
   if (tab === undefined) return;
   tabs.delete(id);
   refreshTabBadges();
+  fecharCartaoConversa(tab.tabEl); // o cartão dela não fica solto na tela (a última aba não tem vizinha que o feche)
   tab.tabEl.remove();
   tab.messagesEl.remove();
 }
@@ -1060,9 +1063,11 @@ async function exportConversation(id: string, format: ExportFormat): Promise<voi
   if (tab !== null) addNotice(tab, result === null ? "Exportação cancelada." : `Exportado em ${result.path}`);
 }
 
+/** Abre o menu de ações da aba e devolve o que a pessoa escolheu (null = fechou sem escolher). */
+const pedirMenuDaAba = (tab: Tab, ponto?: { x: number; y: number }): Promise<TabMenuAction | null> => window.meuBot.showTabMenu(tab.id, estadoDoMenu(tab.id), ponto);
+
 async function showTabMenu(tab: Tab): Promise<void> {
-  const action: TabMenuAction | null = await window.meuBot.showTabMenu(tab.id, estadoDoMenu(tab.id));
-  await runTabAction(tab.id, action);
+  await runTabAction(tab.id, await pedirMenuDaAba(tab));
 }
 /** O que o menu da conversa precisa saber dela (aba ou linha da lista) para escolher os itens. */
 function estadoDoMenu(id: string): TabMenuState {
@@ -1125,7 +1130,8 @@ async function copiarIdDaConversa(id: string, aoCopiar?: () => void): Promise<vo
 
 /**
  * Cartão da conversa (molde do Conductor): máquina, modo, datas, mensagens e origem, com renomear no nome, o menu de
- * ações no ⋯ e o "Copiar ID". Abre no clique do título da aba que já está na frente e pela paleta.
+ * ações no ⋯ (que abre por cima, sem fechar o cartão) e o "Copiar ID". Abre no clique do título da aba que já está na
+ * frente e pela paleta.
  */
 function abrirCartao(tab: Tab): void {
   // Aba nova, ainda sem mensagem, pode não estar na lista: o cartão mostra o que a aba sabe (máquina e modo).
@@ -1138,7 +1144,13 @@ function abrirCartao(tab: Tab): void {
     pasta: () => (caps.ponteLocal ? window.meuBot.abrirEmListar() : Promise.resolve(null)),
     aoAbrirEm: (id) => window.meuBot.abrirEmAbrir(id),
     aoCopiarCaminho: (pasta, copiado) => { void navigator.clipboard.writeText(pasta).then(copiado, () => sidebarNotice("✗ Não deu para copiar")); },
-    aoMenu: () => { void showTabMenu(tab); },
+    // O cartão continua aberto por trás do menu: renomear e copiar acontecem nele; o resto é o menu do clique direito.
+    aoMenu: async (cartao, ponto) => {
+      const acao = await pedirMenuDaAba(tab, ponto);
+      if (acao === "rename" && cartao.renomear()) return;
+      if (acao === "copy-ref") { await copiarIdDaConversa(tab.id, cartao.copiado); return; }
+      await runTabAction(tab.id, acao);
+    },
     aoCopiarId: (copiado) => { void copiarIdDaConversa(tab.id, copiado); },
     sessao: async () => (await window.meuBot.conversationReference(tab.id)).claude,
   });
@@ -1863,10 +1875,10 @@ function paintProviderLabel(node: HTMLElement, model: string, provider: string |
   if (fallback !== undefined) tag.title = fallback;
   node.appendChild(tag);
 }
-function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined; anexos?: readonly { nome: string }[] | undefined; mexeu?: Mexeu | undefined }): HTMLElement {
+function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined; anexos?: readonly { nome: string }[] | undefined; pelaWeb?: boolean | undefined; mexeu?: Mexeu | undefined }): HTMLElement {
   const node = el("div", role === "user" ? "msg msg-user" : "msg msg-assistant");
   node.dataset["index"] = String(indexInHistory);
-  if (role === "user") { node.textContent = content; if (meta?.anexos !== undefined && meta.anexos.length > 0) node.appendChild(anexosNaBolha(meta.anexos)); }
+  if (role === "user") { node.textContent = content; if (meta?.anexos !== undefined && meta.anexos.length > 0) node.appendChild(anexosNaBolha(meta.anexos)); if (meta?.pelaWeb === true) node.appendChild(el("span", "msg-pela-web", "pela web")); }
   else { renderAssistant(node, content); if (meta !== undefined) paintProviderLabel(node, tab.model, meta.provider, meta.fallback); }
   const actions = el("div", "msg-actions");
   const copy = iconButton("copy", "Copiar", ICON_COPY);
@@ -1984,7 +1996,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
     const suporte = [...(restored.suporte ?? [])].sort((a, b) => a.depoisDe - b.depoisDe);
     restored.messages.forEach((m, i) => {
       while (suporte.length > 0 && suporte[0]!.depoisDe <= i) appendSuporte(tab, suporte.shift()!);
-      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback, anexos: m.anexos, mexeu: m.mexeu });
+      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback, anexos: m.anexos, pelaWeb: m.pelaWeb, mexeu: m.mexeu });
     });
     for (const s of suporte) appendSuporte(tab, s);
     const first = restored.messages.find((m) => m.role === "user");
@@ -2034,7 +2046,8 @@ async function restoreTabs(): Promise<void> {
   restaurandoAbas = true;
   try { for (const c of asTabs) buildTab(c.id, c.model, c.host, c); } finally { restaurandoAbas = false; }
   const latest = [...asTabs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-  activate(latest?.id ?? asTabs[asTabs.length - 1]!.id);
+  // A conversa mais recente volta para a frente, mas isso não é a pessoa abrindo: a não lida continua marcada.
+  activate(latest?.id ?? asTabs[asTabs.length - 1]!.id, { lida: false });
 }
 
 function applySettings(view: SettingsView): void {
@@ -2271,6 +2284,13 @@ window.meuBot.on("suporte:mensagem", ({ conversationId, mensagem, conversa }) =>
   appendSuporte(tab, mensagem);
   if (seguia) scrollToBottom(tab);
 });
+// O celular (Acesso pela web) criou uma conversa ou mandou uma mensagem: a janela mostra e acompanha a resposta.
+window.meuBot.on("chat:da-web", ({ conversationId, texto, conversa }) => {
+  if (caps.paginaUnica !== null) return;
+  upsertIndex(conversa);
+  if (texto === null || !tabsReady) return;
+  receberDaWeb(tabs.get(conversationId) ?? buildTab(conversa.id, conversa.model, conversa.host, conversa), texto);
+});
 window.meuBot.on("chat:context", (c: ContextEvent) => {
   const tab = tabs.get(c.conversationId);
   if (tab === undefined) return;
@@ -2338,6 +2358,7 @@ ligarFila();
 // O adicional "Status line": a linha de uso embaixo da conversa acompanha o estado dele (comprado, Pro, troca de conta).
 aoMudarStatusline(() => paintContext(active()));
 ligarStatusline();
+ligarAcessoWeb($("acesso-web-line"), $("acesso-web-text"), () => modulosPage?.open());
 ligarMaisContas();
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
@@ -2783,6 +2804,7 @@ void (async () => {
       },
       // Adicional "Mais contas do Claude" (bloco Adicionais): "Gerenciar contas" abre a lista, no tutorial 2, mesmo fora
       // da lista de Tutoriais. No app de máquina fixa (o Compartilhado) não existe: lá a conta da pessoa vai para o rodízio.
+      acessoWeb: !temAcessoWeb(caps) ? null : { estado: estadoDoAcessoWeb, assinar: assinarAcessoWeb, conferir: conferirAcessoWeb, mudar: mudarAcessoWeb, detalhes: detalhesDoAcessoWeb },
       maisContas: !caps.chat || caps.maquinaFixa !== null ? null : {
         estado: estadoDasMaisContas, assinar: assinarMaisContas, conferir: conferirMaisContas, mudar: mudarMaisContas,
         configurar: () => { const t = TUTORIAIS.find((x) => x.id === "contas-claude"); if (t !== undefined) openGuide(t); },
@@ -2807,6 +2829,7 @@ void (async () => {
     aoMudarAnexos(() => modulosPage?.repintarLista());
     aoMudarFila(() => modulosPage?.repintarLista());
     aoMudarStatusline(() => modulosPage?.repintarLista());
+    aoMudarAcessoWeb(() => modulosPage?.repintarLista());
     aoMudarMaisContas(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
     aoAbrirModulos(() => modulosPage?.open());
