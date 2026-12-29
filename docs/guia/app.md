@@ -116,11 +116,13 @@ barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio 
 - **Dicas**: todo segmento tem `title`. A do Contexto junta os tokens e como ele foi montado (`describeContext`,
   que antes era a dica da linha inteira); a do Uso abre entrada, saída e cache.
 - **Aperto em nove degraus** (`APERTO_MAX`, `.ctx-line.aperto-1` a `aperto-9`), medido na linha como antes: 1 última
-  resposta e detalhe do contexto, 2 conta, 3 MCPs sem falha, 4 idade e prazos, 5 uso, 6 medidores, 7 folga menor entre
-  grupos, Espaço sem aviso e a contagem de MCPs (sobra o "1 falhou"), 8 MCPs com falha, 9 contexto. O sétimo existe
-  para o percentual do contexto caber em 360 px. A falha de um MCP dura mais que o uso e os medidores, mas sai antes do
-  contexto: uma que não passa deixaria o celular sem ele para sempre. Em 420 px as duas coisas cabem; em 360 e 400 px a
-  falha sai. O traço entre grupos mora na folga à esquerda de cada grupo e a linha tem `overflow: hidden`: o do primeiro
+  resposta e detalhe do contexto, 2 conta, 3 MCPs sem falha, 4 idade e prazos, 5 uso, 6 medidores, 7 folga menor
+  (`--grp-folga`) entre grupos e entre os dois limites, Espaço sem aviso e a contagem de MCPs (sobra o "1 falhou"), 8
+  MCPs com falha, 9 contexto. O sétimo existe para o percentual do contexto caber em 360 px, onde a linha tem 296: um
+  limite em aviso fica em negrito e pede 1 px a mais, e sem a folga menor também entre Sessão e Semanal o contexto sumia
+  justo aí. Com um limite em 100% não cabe, e ele sai. A falha de um MCP dura mais que o uso e os medidores, mas sai
+  antes do contexto: uma que não passa deixaria o celular sem ele para sempre. Em 420 px as duas coisas cabem; em 360 e
+  400 px a falha sai. O traço entre grupos mora na folga à esquerda de cada grupo e a linha tem `overflow: hidden`: o do primeiro
   grupo visível cai fora e é cortado, qualquer que seja o grupo que o aperto escondeu (sem `:first-child`, que erraria
   com um grupo escondido).
 - **Arquivos**: `lib/status-line.ts` (o que entra em cada grupo, puro), `conversa/linha-de-uso.ts` (os nós),
