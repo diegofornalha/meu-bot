@@ -2893,7 +2893,7 @@ void (async () => {
       // Adicional "Mais contas do Claude" (bloco Adicionais): "Gerenciar contas" abre a lista, no tutorial 2, mesmo fora
       // da lista de Tutoriais. No app de máquina fixa (o Compartilhado) não existe: lá a conta da pessoa vai para o rodízio.
       acessoWeb: !temAcessoWeb(caps) ? null : { estado: estadoDoAcessoWeb, assinar: assinarAcessoWeb, conferir: conferirAcessoWeb, mudar: mudarAcessoWeb, detalhes: detalhesDoAcessoWeb },
-      // Adicional "Esforço do Claude" (bloco Adicionais): sem ele, onde está à venda, o medidor não aparece na conversa.
+      // Adicional "Esforço do Claude" (bloco Adicionais): sem ele, o medidor não aparece na conversa (nem o cartão, antes da venda).
       esforco: !caps.chat ? null : { estado: estadoDoEsforco, assinar: assinarEsforco, conferir: conferirEsforco, mudar: mudarEsforco },
       // Adicional "Tema pelo chat" (bloco Adicionais), que é também um módulo com repositório próprio: o cartão o instala e
       // liga nesta máquina, e "Personalizar" abre os campos dele em Configurações › Aparência.

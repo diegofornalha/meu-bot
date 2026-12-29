@@ -5,7 +5,7 @@ import path from "node:path";
 import type { BackendModel, NavWorkspaces, QuickEntryStatus, SettingsUpdate, SettingsView, Theme } from "../../shared/ipc";
 import { parseAccelerator } from "./accelerator";
 import { ehModeloClaude, type ModeloClaude } from "../../shared/modelo-claude";
-import { ehEsforcoClaude, type EsforcoClaude } from "../../shared/esforco-claude";
+import { ehEscolhaDeEsforco, type EscolhaDeEsforco } from "../../shared/esforco-claude";
 import { clampZoom } from "./zoom-core";
 import { normalizarGruposMcp, type GrupoMcp } from "../../shared/controle-externo";
 import {
@@ -83,8 +83,8 @@ export function setLastHost(host: string | null): void {
 /** Modelo padrão para conversas novas: o da máquina, se definido; senão o global. */
 /** Modelo do Claude que a pessoa escolheu para a máquina; null = o da conta dela (o turno vai sem o cabeçalho). */
 export const getClaudeModel = (host?: string): ModeloClaude | null => (host !== undefined ? file.claudeModelByHost[host] : undefined) ?? null;
-/** Esforço do Claude escolhido para a máquina; null = o padrão da conta dela. */
-export const getClaudeEffort = (host?: string): EsforcoClaude | null => (host !== undefined ? file.claudeEffortByHost[host] : undefined) ?? null;
+/** O esforço do Claude guardado para a máquina: um nível ou o Padrão; null = a pessoa ainda não escolheu (o nível que vale sai de shared/esforco-claude.ts › escolhaQueVale). */
+export const getClaudeEffort = (host?: string): EscolhaDeEsforco | null => (host !== undefined ? file.claudeEffortByHost[host] : undefined) ?? null;
 export const getBackendModel = (host?: string): BackendModel => (host !== undefined ? file.defaultModelByHost[host] : undefined) ?? file.backendModel;
 /** Porta do backend: a da máquina, se definida; senão a padrão. */
 export const getBackendPort = (host?: string): number => (host !== undefined ? file.backendPortByHost[host] : undefined) ?? file.backendPort;
@@ -336,7 +336,7 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   }
   if (update.claudeEffortForHost !== undefined && host !== undefined) {
     if (update.claudeEffortForHost === null) delete file.claudeEffortByHost[host];
-    else if (!ehEsforcoClaude(update.claudeEffortForHost)) throw new Error("Esforço do Claude inválido.");
+    else if (!ehEscolhaDeEsforco(update.claudeEffortForHost)) throw new Error("Esforço do Claude inválido.");
     else file.claudeEffortByHost[host] = update.claudeEffortForHost;
   }
   if (update.backendPort !== undefined) {

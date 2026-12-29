@@ -3,10 +3,12 @@
  * nas preferências (por máquina) e vai em cada turno. Só aparece em conversa de um perfil do Claude e quando o /status
  * da máquina traz `esforcos`. A parte pura está em src/shared/esforco-claude.ts.
  *
- * Ver e escolher é o adicional meu-bot-esforco: onde ele está à venda, quem não o tem não vê o botão (sem cadeado; a
- * oferta mora no cartão da página Módulos) e os turnos vão em Baixo, que o main aplica.
+ * Ver e escolher é o adicional meu-bot-esforco: quem não o tem não vê o botão (sem cadeado; quando ele está à venda, a
+ * oferta mora no cartão da página Módulos) e os turnos vão em Baixo, que o main aplica. O botão só aparece com o estado
+ * lido, para não piscar em quem não o tem. Quem o tem e ainda não escolheu vê o nível em que a conta começa (Máximo no
+ * super admin, Baixo nas outras); "Padrão" é uma escolha como as outras, guardada como ESFORCO_PADRAO.
  */
-import { botaoDoEsforco, menuDeEsforco, soComOEsforco, type EsforcoClaude } from "../../shared/esforco-claude.js";
+import { ESFORCO_PADRAO, botaoDoEsforco, escolhaQueVale, menuDeEsforco, soComOEsforco, type EsforcoClaude } from "../../shared/esforco-claude.js";
 import { ehPerfilClaude } from "../../shared/modelos.js";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
@@ -21,7 +23,8 @@ let salvando = false;
 
 /** Os níveis que o botão oferece agora; [] = sem botão (outro perfil, máquina sem a opção, ou sem o adicional). */
 const niveisAgora = (): EsforcoClaude[] => { const tab = ctx.active(); return tab === null || !ehPerfilClaude(tab.model) || soComOEsforco(estadoDoEsforco()) ? [] : ctx.account?.esforcos ?? []; };
-const escolhaAgora = (): EsforcoClaude | null => ctx.settings?.claudeEffortForHost ?? null;
+/** O nível que vale agora (null = Padrão): o guardado para esta máquina, ou o nível em que a conta começa. */
+const escolhaAgora = (): EsforcoClaude | null => { const e = estadoDoEsforco(); return e === null ? null : escolhaQueVale(e, ctx.settings?.claudeEffortForHost ?? null); };
 function fechar(): void { menu().hidden = true; btn().setAttribute("aria-expanded", "false"); }
 
 export function paintEsforcoClaude(): void {
@@ -50,7 +53,7 @@ async function escolher(nivel: EsforcoClaude | null): Promise<void> {
   fechar(); btn().focus();
   if (salvando || nivel === escolhaAgora()) return;
   salvando = true; paintEsforcoClaude();
-  try { ctx.applySettings(await window.meuBot.setSettings({ claudeEffortForHost: nivel })); }
+  try { ctx.applySettings(await window.meuBot.setSettings({ claudeEffortForHost: nivel ?? ESFORCO_PADRAO })); }
   catch (err) { const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, `Não consegui trocar o esforço do Claude: ${ipcErrorText(err)}`, "warn"); }
   finally { salvando = false; paintEsforcoClaude(); }
 }
