@@ -22,6 +22,8 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
   if (!podeEnviar(text, anexos.length) || tab.busy) return;
   // Qualquer mensagem nova consome a retomada que estava marcada (o main faz o mesmo ao começar o turno).
   desmarcarRetomada(tab, null);
+  // Quem escreve na conversa já a leu: a marca de não lida (que a abertura da janela preserva) sai.
+  ctx.marcarNaoLida(tab.id, false);
   const cur = ctx.index.get(tab.id);
   const antes = cur?.messages ?? [];
   const userIndex = antes.length;

@@ -774,7 +774,7 @@ function acompanhar(id: string | null): void {
   window.meuBot.browserConversa(id);
 }
 
-function activate(id: string): void {
+function activate(id: string, opts: { lida?: boolean } = {}): void {
   // App de página única: nenhuma conversa toma a frente (nem a de uma notificação).
   if (caps.paginaUnica !== null) return;
   fecharCartaoConversa();
@@ -785,11 +785,11 @@ function activate(id: string): void {
     const on = t.id === id;
     t.tabEl.classList.toggle("active", on);
     t.messagesEl.hidden = !on;
-    if (on) t.dotEl.hidden = true;
   }
   activeId = id;
   // Abrir a conversa é lê-la: a marca de não lida (da resposta que chegou por trás, ou posta à mão) sai e fica gravado.
-  marcarNaoLida(id, false);
+  // Menos quando quem a pôs na frente foi a janela ao abrir (restoreTabs): a pessoa ainda não viu, e a marca fica.
+  if (opts.lida !== false) marcarNaoLida(id, false);
   acompanhar(id);
   const tab = tabs.get(id);
   inputEl.value = tab?.draft ?? "";
@@ -2030,7 +2030,8 @@ async function restoreTabs(): Promise<void> {
   restaurandoAbas = true;
   try { for (const c of asTabs) buildTab(c.id, c.model, c.host, c); } finally { restaurandoAbas = false; }
   const latest = [...asTabs].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-  activate(latest?.id ?? asTabs[asTabs.length - 1]!.id);
+  // A conversa mais recente volta para a frente, mas isso não é a pessoa abrindo: a não lida continua marcada.
+  activate(latest?.id ?? asTabs[asTabs.length - 1]!.id, { lida: false });
 }
 
 function applySettings(view: SettingsView): void {

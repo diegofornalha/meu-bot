@@ -94,7 +94,7 @@ test("a aba: o clique na que já está na frente abre o cartão, e o duplo cliqu
 });
 
 test("o cartão fecha quando outra aba ou uma página toma a frente", () => {
-  assert.match(ler("src/renderer/renderer.ts"), /function activate\(id: string\): void \{[\s\S]{0,220}fecharCartaoConversa\(\);/);
+  assert.match(ler("src/renderer/renderer.ts"), /function activate\(id: string, opts: \{ lida\?: boolean \} = \{\}\): void \{[\s\S]{0,220}fecharCartaoConversa\(\);/);
   assert.match(ler("src/renderer/app/paginas.ts"), /export function activatePage\(page: PageTab\): void \{[\s\S]{0,120}fecharCartaoConversa\(\);/);
 });
 
