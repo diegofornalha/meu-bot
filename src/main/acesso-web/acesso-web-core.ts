@@ -41,7 +41,8 @@ export type Pedido =
   | { id: number; c: "ler"; conversa: string; ultimas: number }
   | { id: number; c: "enviar"; conversa: string; texto: string }
   | { id: number; c: "criar"; maquina: string }
-  | { id: number; c: "parar"; conversa: string };
+  | { id: number; c: "parar"; conversa: string }
+  | { id: number; c: "apagar"; conversa: string };
 
 const objeto = (texto: string): Record<string, unknown> | null => {
   try { const j: unknown = JSON.parse(texto); return j !== null && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, unknown>) : null; } catch { return null; }
@@ -67,6 +68,7 @@ export function lerPedido(texto: string): Pedido | null {
     }
     case "criar": return curto(j["maquina"]) ? { id, c: "criar", maquina: j["maquina"] } : null;
     case "parar": return curto(j["conversa"]) ? { id, c: "parar", conversa: j["conversa"] } : null;
+    case "apagar": return curto(j["conversa"]) ? { id, c: "apagar", conversa: j["conversa"] } : null;
     default: return null;
   }
 }

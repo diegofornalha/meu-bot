@@ -49,6 +49,8 @@ export interface MainEvents {
   "chat:da-web": { conversationId: string; texto: string | null; conversa: StoredConversationView };
   /** O turno pedido pelo celular acabou, bem ou mal: a conversa está livre. */
   "chat:da-web-fim": ConversationRef;
+  /** O celular apagou a conversa: ela sai da lista e das abas. */
+  "chat:da-web-apagou": ConversationRef;
   /** A chave de ligar, a conexão ou os navegadores do Acesso pela web mudaram. */
   "acesso-web:mudou": AcessoWebEstado;
   "chat:context": ContextEvent;

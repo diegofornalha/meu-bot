@@ -69,7 +69,7 @@ const SAIR = { rotulo: "Sair da conta", fazer: sair };
 const TROCAR = { rotulo: "Escolher outro computador", fazer: () => escolher(false) };
 const pedirLogin = (erro = null) => { aviso({ sub: "Use o seu meu-bot daqui.", texto: erro ?? "Entre com a mesma conta que você usa no computador.", acao: { rotulo: "Entrar com Google ou e-mail", fazer: entrar } }); };
 
-let ligacao = null, atual = null, conversas = [], maquinas = [], aberta = null, enviando = false, quantas = 20;
+let ligacao = null, atual = null, conversas = [], maquinas = [], podeApagar = false, aberta = null, enviando = false, quantas = 20;
 
 function soltar() { ligacao?.desligar(); ligacao = null; }
 async function sair() { soltar(); await api("POST", "/sessao/sair", {}); ls.set(CH_SESSAO, null); ls.set(CH_ULTIMO, null); pedirLogin(); }
@@ -151,7 +151,7 @@ function faixa(texto) { for (const f of [$("faixa"), $("faixa-conversa")]) { mos
 async function carregar() {
   try {
     const r = await ligacao.pedir("listar");
-    conversas = porData(r.conversas); maquinas = r.maquinas; pintarLista();
+    conversas = porData(r.conversas); maquinas = r.maquinas; podeApagar = r.apaga === true; pintarLista();
     if (aberta !== null) await reler();
   } catch (e) { if (ligacao?.estado.fase === "dentro") faixa(e.message); }
 }
@@ -162,8 +162,26 @@ function pintarLista() {
     if (aberta?.id === c.id) b.setAttribute("aria-current", "true");
     b.append(el("strong", "", c.titulo), c.ocupada ? el("span", "viva", "respondendo…") : el("span", "", `${varias ? `${nomeDaMaquina(c.maquina)} · ` : ""}${quando(c.atualizadaEm)}`));
     b.addEventListener("click", () => { abrirConversa(c.id, c.titulo); });
-    li.append(b); return li;
+    li.append(b); if (podeApagar) li.append(lixeira(c)); return li;
   })));
+}
+/** O primeiro toque pergunta, o segundo (em até 4 s) apaga: no celular é fácil esbarrar, e apagar não tem volta. */
+function lixeira(c) {
+  const b = el("button", "lixeira"), rotulo = (t) => { b.setAttribute("aria-label", `${t}: ${c.titulo}`); };
+  b.type = "button"; b.append(document.importNode($("icone-lixeira").content, true)); rotulo("Apagar conversa");
+  let prazo = null;
+  const desarmar = () => { clearTimeout(prazo); prazo = null; b.classList.remove("armada"); b.replaceChildren(document.importNode($("icone-lixeira").content, true)); rotulo("Apagar conversa"); };
+  b.addEventListener("click", () => {
+    if (prazo === null) { b.classList.add("armada"); b.textContent = "Apagar?"; rotulo("Confirmar: apagar conversa"); prazo = setTimeout(desarmar, 4000); return; }
+    clearTimeout(prazo); b.disabled = true;
+    void apagar(c.id).catch((e) => { b.disabled = false; desarmar(); faixa(`Não apaguei: ${e.message}`); });
+  });
+  return b;
+}
+async function apagar(id) {
+  await ligacao.pedir("apagar", { conversa: id });
+  conversas = conversas.filter((c) => c.id !== id); faixa(null);
+  if (aberta?.id === id) { if (history.state?.conversa) history.back(); else fecharConversa(); } else pintarLista();
 }
 function abrirConversa(id, titulo) {
   if (aberta?.id === id) return;
