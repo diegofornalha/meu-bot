@@ -1,7 +1,8 @@
 /**
  * Deep link do meu-bot, a parte pura: ler a URL `<esquema>://auth?code=…&state=…` com que a página de login
  * (auth.agentesgrok.com) devolve a pessoa ao app, o `<esquema>://app/v1/settings?id=…` que abre uma seção das
- * Configurações (o mesmo formato do Grok Bot), e achá-la nos argumentos (Windows/Linux e segunda instância).
+ * Configurações (o mesmo formato do Grok Bot), o `<esquema>://app/v1/conversa?id=…` que abre uma conversa deste app
+ * ("Copiar link" no menu da conversa), e achá-la nos argumentos (Windows/Linux e segunda instância).
  * O esquema é o do produto (esquemaDe em app/variant-core.ts): `meu-bot://`, `meu-bot-staging://`… Vem de fora =
  * dado, nunca comando: qualquer app pode registrar o mesmo esquema e mandar o que quiser; o que protege o login é o
  * `state` (tem de bater com o login pendente deste processo) e o PKCE (o `code` é inútil sem o verifier).
@@ -55,6 +56,26 @@ export function parseLinkConfiguracoes(url: string, esquema: string): LinkConfig
   const id = (u.searchParams.get("id") ?? "").trim().toLowerCase().slice(0, 40);
   const grupo = (GRUPOS_CONFIG as readonly string[]).includes(id) ? (id as GrupoConfig) : APELIDOS_GRUPO[id] ?? null;
   return { grupo, id };
+}
+
+/** Id de conversa como o app gera (`2026-12-29T05-23-07-229Z-2`): letras, números, ponto, traço e sublinhado. */
+const ID_CONVERSA_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+/** O link de uma conversa deste app, para colar em outro lugar e voltar a ela com um clique. */
+export const linkDaConversa = (esquema: string, id: string): string => `${esquema}://app/v1/conversa?id=${encodeURIComponent(id)}`;
+/**
+ * `<esquema>://app/v1/conversa?id=<id>` (ou `<esquema>://conversa?id=<id>`): abrir aquela conversa. null = não é um
+ * link de conversa; `id: null` = é, mas o id não tem a forma de um id deste app (o app vem para a frente e mais nada).
+ * Só navega, e só para conversa que já existe neste computador: o id é procurado na lista local, nunca vira caminho
+ * nem comando.
+ */
+export function parseLinkConversa(url: string, esquema: string): { id: string | null } | null {
+  if (!ehUrlDoEsquema(url, esquema)) return null;
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  const caminho = `${u.host}${u.pathname}`.replace(/^\/+/, "").replace(/\/+$/, "").toLowerCase();
+  if (caminho !== "app/v1/conversa" && caminho !== "conversa") return null;
+  const id = (u.searchParams.get("id") ?? "").trim();
+  return { id: ID_CONVERSA_RE.test(id) ? id : null };
 }
 
 /** A URL deste esquema entre os argumentos do processo (primeira execução no Windows/Linux, ou segunda instância). */

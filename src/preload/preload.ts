@@ -2,7 +2,7 @@ import type { ArquivosDoTurno, Desfeito } from "../shared/desfazer";
 import type { FalaLateral } from "../shared/lateral";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import type { GrupoMcp } from "../shared/controle-externo";
-import type { CrmPipelineExtras, BackupRestauroPedido, ClienteMcp, AdminAction, AlertPrefs, AudioSetup, BackendModel, SupportProgress, SupportShare, ConversationRef, ExportFormat, FreedomLevel, LicensePatch, MainEventChannel, MainEvents, MemoryView, ObjectiveChoice, MeuBotApi, MeuBotAdminApi, MeuBotClientApi, MeuBotSharedApi, SettingsUpdate, SettingsView, StoredConversationView, TabMenuAction, WaMarkPatch, WhatsappGroupAgent, WhatsappGroupPatch, TypingChoice, UazapiAcao, UazapiEntrada, WindowInfo, StatusLineSegments, ContaId, ZoomAction, ZoomState, WhatsappAlvo, WhatsappSugestaoPedido } from "../shared/ipc";
+import type { CrmPipelineExtras, BackupRestauroPedido, ClienteMcp, AdminAction, AlertPrefs, AudioSetup, BackendModel, SupportProgress, SupportShare, ConversationRef, ExportFormat, FreedomLevel, LicensePatch, MainEventChannel, MainEvents, MemoryView, ObjectiveChoice, MeuBotApi, MeuBotAdminApi, MeuBotClientApi, MeuBotSharedApi, SettingsUpdate, SettingsView, StoredConversationView, TabMenuAction, TabMenuState, WaMarkPatch, WhatsappGroupAgent, WhatsappGroupPatch, TypingChoice, UazapiAcao, UazapiEntrada, WindowInfo, StatusLineSegments, ContaId, ZoomAction, ZoomState, WhatsappAlvo, WhatsappSugestaoPedido } from "../shared/ipc";
 
 // Preload roda em sandbox: não pode importar módulos do app, por isso a lista fica aqui.
 const MAIN_EVENT_CHANNELS: readonly MainEventChannel[] = [
@@ -217,6 +217,9 @@ const clientApi: MeuBotClientApi = {
   deleteConversation: (conversationId: string) => ipcRenderer.invoke("chat:delete", { conversationId }),
   syncApagadas: () => ipcRenderer.invoke("chat:apagadas", {}),
   archiveConversation: (conversationId: string, archived: boolean) => ipcRenderer.invoke("chat:archive", { conversationId, archived }),
+  pinConversation: (conversationId: string, pinned: boolean) => ipcRenderer.invoke("chat:pin", { conversationId, pinned }),
+  markConversationUnread: (conversationId: string, unread: boolean) => ipcRenderer.invoke("chat:unread", { conversationId, unread }),
+  conversationLink: (conversationId: string): Promise<string | null> => ipcRenderer.invoke("chat:link", { conversationId }),
   duplicateConversation: (conversationId: string): Promise<StoredConversationView | null> => ipcRenderer.invoke("chat:duplicate", { conversationId }),
   branchConversation: (conversationId: string, index: number): Promise<StoredConversationView | null> => ipcRenderer.invoke("chat:branch", { conversationId, index }),
   lateralPerguntar: (conversationId: string, falas: readonly FalaLateral[], pergunta: string): Promise<string> => ipcRenderer.invoke("lateral:perguntar", { conversationId, falas, pergunta }),
@@ -227,7 +230,7 @@ const clientApi: MeuBotClientApi = {
   lateralContinuar: (conversationId: string, falas: readonly FalaLateral[]): Promise<StoredConversationView | null> => ipcRenderer.invoke("lateral:continuar", { conversationId, falas }),
   exportConversation: (conversationId: string, format: ExportFormat): Promise<{ path: string } | null> => ipcRenderer.invoke("chat:export", { conversationId, format }),
   conversationReference: (conversationId: string) => ipcRenderer.invoke("chat:reference", { conversationId }),
-  showTabMenu: (conversationId: string, state: { busy: boolean; archived: boolean }): Promise<TabMenuAction | null> => ipcRenderer.invoke("ui:tab-menu", { conversationId, state }),
+  showTabMenu: (conversationId: string, state: TabMenuState): Promise<TabMenuAction | null> => ipcRenderer.invoke("ui:tab-menu", { conversationId, state }),
   notify: (conversationId: string, title: string, body: string) => ipcRenderer.invoke("ui:notify", { conversationId, title, body }),
   notifyTest: () => ipcRenderer.invoke("ui:notify-test", {}),
   alertPrefs: () => ipcRenderer.invoke("alerts:get", {}),

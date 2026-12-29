@@ -172,7 +172,8 @@ export async function sendMessage(): Promise<void> {
   await sendText(tab, text, anexos);
 }
 
-const markUnread = (tab: Tab): void => { if (tab.id !== ctx.activeId) tab.dotEl.hidden = false; };
+// Resposta que chega com a conversa fora da frente: o ponto acende na aba e na lista, e fica gravado (renderer.ts, marcarNaoLida).
+const markUnread = (tab: Tab): void => { if (tab.id !== ctx.activeId) ctx.marcarNaoLida(tab.id, true); };
 
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
 export function ligarEnvio(): void {

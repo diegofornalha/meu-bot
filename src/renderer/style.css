@@ -159,6 +159,9 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
 .tab-rename { font: inherit; width: 160px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--card); color: var(--fg); outline: none; }
 .tab-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex: none; }
 .tab-dot[hidden] { display: none; }
+/* Não lida na lista: o mesmo ponto da aba antes do título, e o título mais forte. */
+.si-naolida { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); }
+.sidebar-item.nao-lida .si-title { font-weight: 600; color: var(--fg); }
 .tab-close {
   flex: none; width: 18px; height: 18px; border-radius: 6px; border: none; background: transparent;
   color: var(--muted); font: 14px/1 inherit; cursor: pointer; display: grid; place-items: center;

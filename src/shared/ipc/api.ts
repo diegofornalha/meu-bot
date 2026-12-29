@@ -9,7 +9,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, StatuslineEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, StatuslineEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -384,6 +384,12 @@ export interface MeuBotClientApi {
   /** Tira daqui as conversas que o admin excluiu na máquina (conversas-apagadas.json); devolve os ids que saíram. */
   syncApagadas(): Promise<string[]>;
   archiveConversation(conversationId: string, archived: boolean): Promise<void>;
+  /** Fixa a conversa no topo da lista (grupo "Fixadas"), ou solta. */
+  pinConversation(conversationId: string, pinned: boolean): Promise<void>;
+  /** Marca a conversa como não lida, ou como lida; fica gravado. */
+  markConversationUnread(conversationId: string, unread: boolean): Promise<void>;
+  /** O link `<esquema>://app/v1/conversa?id=…` desta conversa; null = a conversa não é desta janela. */
+  conversationLink(conversationId: string): Promise<string | null>;
   duplicateConversation(conversationId: string): Promise<StoredConversationView | null>;
   /** Nova conversa com o histórico até a mensagem de índice `index` (inclusive). */
   branchConversation(conversationId: string, index: number): Promise<StoredConversationView | null>;
@@ -401,7 +407,7 @@ export interface MeuBotClientApi {
   /** Sessão do Claude Code desta conversa (o .jsonl na máquina), para "Copiar ID"; null = ainda não há. */
   conversationReference(conversationId: string): Promise<{ claude: ClaudeSessionRef | null }>;
   /** Menu de contexto nativo da aba; null se fechado sem escolher. */
-  showTabMenu(conversationId: string, state: { busy: boolean; archived: boolean }): Promise<TabMenuAction | null>;
+  showTabMenu(conversationId: string, state: TabMenuState): Promise<TabMenuAction | null>;
   notify(conversationId: string, title: string, body: string): Promise<void>;
   /** Notificação de teste do sistema ("as notificações estão funcionando"); o macOS pede a permissão junto, na primeira. */
   notifyTest(): Promise<void>;

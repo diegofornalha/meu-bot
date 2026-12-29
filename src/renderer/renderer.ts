@@ -1,5 +1,5 @@
 import type { Mexeu } from "../shared/desfazer.js";
-import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, SuporteNaConversa, TabMenuAction, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
+import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el, rotular } from "./lib/dom.js";
 import { icone, pintarIcones } from "./lib/icones.js";
@@ -32,6 +32,7 @@ import { desenharBlocos } from "./lib/desenhos.js";
 import { renderMarkdown } from "./lib/markdown.js";
 import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-modelos.js";
 import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
+import { separarFixadas } from "../shared/conversa-marcas.js";
 import { linhasDoCartao } from "./lib/cartao-conversa-core.js";
 import { abrirCartaoConversa, fecharCartaoConversa } from "./conversa/cartao.js";
 import { dropCache, readCache, writeCache, type CacheStore, type Cached } from "./lib/cache.js";
@@ -172,6 +173,7 @@ const ctxImpl = {
   get closePage() { return closePage; },
   get closePalette() { return closePalette; },
   get copyReference() { return copyReference; },
+  get marcarNaoLida() { return marcarNaoLida; },
   get crmAfterAgentKey() { return crmAfterAgentKey; },
   get crmKeyFromAgent() { return crmKeyFromAgent; }, set crmKeyFromAgent(v) { crmKeyFromAgent = v; },
   get crmLocalState() { return crmLocalState; },
@@ -786,6 +788,8 @@ function activate(id: string): void {
     if (on) t.dotEl.hidden = true;
   }
   activeId = id;
+  // Abrir a conversa é lê-la: a marca de não lida (da resposta que chegou por trás, ou posta à mão) sai e fica gravado.
+  marcarNaoLida(id, false);
   acompanhar(id);
   const tab = tabs.get(id);
   inputEl.value = tab?.draft ?? "";
@@ -1015,7 +1019,7 @@ function aplicarApagadas(): void {
 async function archive(id: string, archived: boolean): Promise<void> {
   const cur = index.get(id);
   if (archived) detachTab(id);
-  patchIndex(id, { archived, openAsTab: archived ? false : (cur?.openAsTab ?? false), updatedAt: cur?.updatedAt });
+  patchIndex(id, { archived, openAsTab: archived ? false : (cur?.openAsTab ?? false), updatedAt: cur?.updatedAt, ...(archived ? { pinnedAt: undefined } : {}) });
   await window.meuBot.archiveConversation(id, archived);
   if (archived) afterTabGone(id);
 }
@@ -1057,9 +1061,42 @@ async function exportConversation(id: string, format: ExportFormat): Promise<voi
 }
 
 async function showTabMenu(tab: Tab): Promise<void> {
-  const cur = index.get(tab.id);
-  const action: TabMenuAction | null = await window.meuBot.showTabMenu(tab.id, { busy: tab.busy, archived: cur?.archived ?? false });
+  const action: TabMenuAction | null = await window.meuBot.showTabMenu(tab.id, estadoDoMenu(tab.id));
   await runTabAction(tab.id, action);
+}
+/** O que o menu da conversa precisa saber dela (aba ou linha da lista) para escolher os itens. */
+function estadoDoMenu(id: string): TabMenuState {
+  const cur = index.get(id);
+  return { busy: tabs.get(id)?.busy ?? false, archived: cur?.archived ?? false, pinned: cur?.pinnedAt !== undefined, unread: cur?.unread === true };
+}
+
+/** Fixa a conversa no grupo "Fixadas" do topo da lista, ou solta. Não mexe na data dela: fixar não é atividade. */
+function fixarConversa(id: string, fixada: boolean): void {
+  const cur = index.get(id);
+  if (cur === undefined || (cur.pinnedAt !== undefined) === fixada || (fixada && cur.archived)) return;
+  patchIndex(id, { pinnedAt: fixada ? new Date().toISOString() : undefined, updatedAt: cur.updatedAt });
+  void window.meuBot.pinConversation(id, fixada);
+}
+
+/**
+ * Não lida: o ponto na aba e na linha da lista. Acende quando chega resposta com a conversa fora da frente (envio.ts)
+ * ou pelo menu; apaga ao abrir a conversa. Fica gravado na conversa, então sobrevive a fechar e abrir o app.
+ */
+function marcarNaoLida(id: string, naoLida: boolean): void {
+  const cur = index.get(id);
+  const tab = tabs.get(id);
+  if (tab !== undefined) tab.dotEl.hidden = !naoLida;
+  if (cur === undefined || (cur.unread === true) === naoLida) return;
+  patchIndex(id, { unread: naoLida, updatedAt: cur.updatedAt });
+  void window.meuBot.markConversationUnread(id, naoLida);
+}
+
+/** "Copiar link": o endereço `<esquema>://app/v1/conversa?id=…` que reabre esta conversa neste app. */
+async function copiarLinkDaConversa(id: string): Promise<void> {
+  let link: string | null = null;
+  try { link = await window.meuBot.conversationLink(id); } catch { /* cai no aviso */ }
+  if (link === null) { sidebarNotice("✗ Não deu para copiar"); return; }
+  void navigator.clipboard.writeText(link).then(() => sidebarNotice("✓ Link copiado"), () => sidebarNotice("✗ Não deu para copiar"));
 }
 
 /** Linha discreta no topo da lateral por 1,5 s ("✓ ID copiado"). */
@@ -1111,6 +1148,11 @@ async function runTabAction(id: string, action: TabMenuAction | null): Promise<v
     case "export-md": await exportConversation(id, "md"); break;
     case "export-json": await exportConversation(id, "json"); break;
     case "copy-ref": await copiarIdDaConversa(id); break;
+    case "copy-link": await copiarLinkDaConversa(id); break;
+    case "pin": fixarConversa(id, true); break;
+    case "unpin": fixarConversa(id, false); break;
+    case "mark-unread": marcarNaoLida(id, true); break;
+    case "mark-read": marcarNaoLida(id, false); break;
     case "archive": await archive(id, true); break;
     case "unarchive": await archive(id, false); break;
     case "close": await closeTab(id); break;
@@ -1144,14 +1186,16 @@ function paintSidebar(): void {
   const showArchived = sidebarArchived.checked;
   const rows: (SidebarConversation & { view: StoredConversationView })[] = [...index.values()]
     .filter((c) => c.messages.length > 0 && (showArchived || !c.archived))
-    .map((c) => ({ id: c.id, title: titleOf(c), updatedAt: c.updatedAt, archived: c.archived, text: c.messages.map((m) => m.content).join("\n"), view: c }))
+    .map((c) => ({ id: c.id, title: titleOf(c), updatedAt: c.updatedAt, archived: c.archived, pinnedAt: c.pinnedAt, text: c.messages.map((m) => m.content).join("\n"), view: c }))
     .filter((c) => matches(c, query));
   sidebarList.replaceChildren();
   if (rows.length === 0) { sidebarList.appendChild(el("div", "sidebar-empty", query ? "Nada encontrado." : "Nenhuma conversa ainda.")); return; }
-  for (const group of groupByDate(rows)) {
+  // As fixadas sobem para um grupo próprio, na ordem em que foram fixadas; o resto segue por data.
+  const { fixadas, resto } = separarFixadas(rows);
+  for (const group of [...(fixadas.length > 0 ? [{ label: "Fixadas", items: fixadas }] : []), ...groupByDate(resto)]) {
     sidebarList.appendChild(el("div", "sidebar-group", group.label));
     for (const row of group.items) {
-      const item = el("div", `sidebar-item${row.id === activeId ? " active" : ""}${row.archived ? " archived" : ""}`);
+      const item = el("div", `sidebar-item${row.id === activeId ? " active" : ""}${row.archived ? " archived" : ""}${row.view.unread === true ? " nao-lida" : ""}`);
       item.dataset["id"] = row.id;
       // Linha com rosto, como num app de mensagens: círculo, título com a data na ponta e uma linha de prévia embaixo.
       item.classList.add("si-rosto");
@@ -1159,6 +1203,7 @@ function paintSidebar(): void {
       if (row.view.fromWhatsapp !== undefined) { avatar.classList.add("wa"); avatar.append(icone("message-circle")); } else avatar.textContent = inicialDe(row.title ?? "");
       avatar.setAttribute("aria-hidden", "true");
       const corpo = el("div", "si-corpo"), linha1 = el("div", "si-linha1");
+      if (row.view.unread === true) { const ponto = el("span", "si-naolida"); ponto.title = "Não lida"; ponto.setAttribute("aria-label", "Não lida"); linha1.appendChild(ponto); }
       linha1.appendChild(el("span", "si-title", row.title));
       if (tabs.has(row.id)) linha1.appendChild(el("span", "si-tab", "aba"));
       linha1.appendChild(el("span", "si-date", shortDate(row.updatedAt)));
@@ -1169,7 +1214,7 @@ function paintSidebar(): void {
       menu.title = "Ações";
       menu.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        void window.meuBot.showTabMenu(row.id, { busy: tabs.get(row.id)?.busy ?? false, archived: row.archived }).then((a) => runTabAction(row.id, a));
+        void window.meuBot.showTabMenu(row.id, estadoDoMenu(row.id)).then((a) => runTabAction(row.id, a));
       });
       item.appendChild(menu);
       item.addEventListener("click", () => { void openFromIndex(row.id); });
@@ -1669,6 +1714,10 @@ function buildPaletteItems(): PaletteItem[] {
   add({ id: "a:quick", kind: "action", label: "Entrada rápida: mostrar", detail: settings?.quickEntryShortcut ?? "" }, () => window.meuBot.toggleQuickEntry());
   if (cur !== null) {
     add({ id: "a:info", kind: "action", label: "Informações da conversa atual", detail: "máquina, modo, datas e sessão", keywords: ["cartão", "detalhes", "info", "sobre"] }, () => abrirCartao(cur));
+    { const fixada = index.get(cur.id)?.pinnedAt !== undefined;
+      add({ id: "a:fixar", kind: "action", label: fixada ? "Desafixar a conversa atual" : "Fixar a conversa atual", detail: fixada ? "volta para a lista por data" : "fica no topo da lista, em Fixadas", keywords: ["fixar", "pin", "alfinete", "topo", "favorita"] }, () => fixarConversa(cur.id, !fixada)); }
+    add({ id: "a:nao-lida", kind: "action", label: "Marcar a conversa atual como não lida", detail: "o ponto fica até você abrir a conversa de novo", keywords: ["não lida", "nao lida", "unread", "lembrar", "depois"] }, () => marcarNaoLida(cur.id, true));
+    add({ id: "a:link", kind: "action", label: "Copiar o link da conversa atual", detail: "reabre esta conversa neste app", keywords: ["link", "endereço", "url", "compartilhar"] }, () => { void copiarLinkDaConversa(cur.id); });
     add({ id: "a:rename", kind: "action", label: "Renomear conversa atual" }, () => startRename(cur));
     add({ id: "a:export-md", kind: "action", label: "Exportar conversa atual em Markdown" }, () => exportConversation(cur.id, "md"));
     add({ id: "a:export-json", kind: "action", label: "Exportar conversa atual em JSON" }, () => exportConversation(cur.id, "json"));
@@ -1851,6 +1900,8 @@ function patchIndex(id: string, patch: IndexPatch): void {
   if (patch.archived !== undefined) next.archived = patch.archived;
   if (patch.openAsTab !== undefined) next.openAsTab = patch.openAsTab;
   if (patch.model !== undefined) next.model = patch.model;
+  if (patch.unread !== undefined) { if (patch.unread) next.unread = true; else delete next.unread; }
+  if ("pinnedAt" in patch) { if (patch.pinnedAt === undefined) delete next.pinnedAt; else next.pinnedAt = patch.pinnedAt; }
   if ("title" in patch) { if (patch.title === undefined) delete next.title; else next.title = patch.title; }
   index.set(id, next);
   renderSidebar();
@@ -1861,7 +1912,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   tabCount += 1;
   const tabEl = el("div", "tab");
   const dotEl = el("span", "tab-dot");
-  dotEl.hidden = true;
+  dotEl.hidden = restored?.unread !== true;
   const titleEl = el("span", "tab-title", `Conversa ${tabCount}`);
   const modelEl = el("span", "tab-model", model); modelEl.style.setProperty("--hue", String(matizDoModelo(model)));
   const closeBtn = el("button", "tab-close", "×");

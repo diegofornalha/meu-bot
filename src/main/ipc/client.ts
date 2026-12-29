@@ -31,7 +31,10 @@ import { esquecerPermissoes, responderPermissao } from "../navegador/nav-permiss
 import { navWhatsappInfo, setNavWhatsapp } from "../navegador/navegador-whatsapp";
 import { numerosOk } from "../navegador/navegador-whatsapp-hermes-core";
 import { crmCriarPipeline, crmDefinirPadrao, crmLocal } from "../crm/crm-local";
-import { caps } from "../app/variant";
+import { caps, produto } from "../app/variant";
+import { esquemaDe } from "../app/variant-core";
+import { linkDaConversa } from "../conta/deep-link-core";
+import { itensDeMarca } from "../../shared/conversa-marcas";
 import { papelConfirmado } from "../conta/conta";
 import { confereContasDoRodizio, contaDoClaudeTravada, SO_SUPER_CONFERE_CONTAS, SO_SUPER_TIRA_CONTA, tiraContaDoRodizio } from "../../shared/conta-claude-trava";
 import { eventoHook } from "../app/depuracao";
@@ -47,7 +50,7 @@ import { isContaId } from "../agente/contas-cli-core";
 import { linkPublicoLista, linkPublicoNome, linkPublicoPublicar, linkPublicoRemover } from "../agente/link-publico";
 import { cotaApagarItem, cotaMaiores, cotaStatus } from "../agente/espaco";
 import {
-  archiveConversation, branchConversation, cancelarRetomada, closeTab, continuarLateral, createConversation, dropConversation, duplicateConversation, getConversation,
+  archiveConversation, branchConversation, cancelarRetomada, closeTab, continuarLateral, createConversation, dropConversation, duplicateConversation, getConversation, markConversationUnread, pinConversation,
   getStoredConversation, listConversationsForHost, openConversation, persistConversations, renameConversation, reorderConversations, setConversationModel,
   type Conversation,
 } from "../conversa/conversation";
@@ -837,6 +840,20 @@ export function registerClientIpc(): void {
     const archived = (payload as { archived?: unknown })?.archived === true;
     if (owned !== null) archiveConversation(owned.conv.id, archived);
   });
+  // Marcas que a pessoa põe na conversa (molde do Conductor): fixar no topo da lista e não lida. Ficam gravadas.
+  handleClient("chat:pin", (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload);
+    if (owned !== null) pinConversation(owned.conv.id, (payload as { pinned?: unknown })?.pinned === true);
+  });
+  handleClient("chat:unread", (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload);
+    if (owned !== null) markConversationUnread(owned.conv.id, (payload as { unread?: unknown })?.unread === true);
+  });
+  // "Copiar link": o endereço da conversa no esquema deste app (main.ts abre a conversa quando o link volta).
+  handleClient("chat:link", (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload);
+    return owned === null ? null : linkDaConversa(esquemaDe(produto()), owned.conv.id);
+  });
   handleClient("chat:duplicate", (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);
     return owned === null ? null : (duplicateConversation(owned.conv.id) ?? null);
@@ -896,19 +913,23 @@ export function registerClientIpc(): void {
   handleClient("ui:tab-menu", (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);
     if (owned === null) return null;
-    const state = (payload as { state?: { busy?: unknown; archived?: unknown } })?.state ?? {};
+    const state = (payload as { state?: { busy?: unknown; archived?: unknown; pinned?: unknown; unread?: unknown } })?.state ?? {};
     const busy = state.busy === true;
     const archived = state.archived === true;
+    const marcas = itensDeMarca({ pinned: state.pinned === true, unread: state.unread === true, archived });
     return new Promise<TabMenuAction | null>((resolve) => {
       let settled = false;
       const pick = (action: TabMenuAction | null): void => { if (!settled) { settled = true; resolve(action); } };
       const item = (label: string, action: TabMenuAction, enabled = true): Electron.MenuItemConstructorOptions =>
         ({ label, enabled, click: () => pick(action) });
       abrirMenu(owned.win, [
+        ...marcas.map((m) => item(m.rotulo, m.acao, m.ligado)),
+        { type: "separator" },
         item("Renomear", "rename"),
         item("Duplicar", "duplicate", !busy),
         { label: "Exportar", submenu: [item("Markdown (.md)", "export-md"), item("JSON (.json)", "export-json")] },
         item("Copiar ID  ⓘ", "copy-ref"),
+        item("Copiar link", "copy-link"),
         archived ? item("Desarquivar", "unarchive") : item("Arquivar", "archive", !busy),
         { type: "separator" },
         item("Fechar aba", "close"),
