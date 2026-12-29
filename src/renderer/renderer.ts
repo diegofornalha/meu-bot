@@ -46,6 +46,7 @@ import { offlineBarText } from "./lib/offline-text.js";
 import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
 import { pintarMenuDeModos } from "./conversa/menu-modos.js";
+import { CHAVE_FORA_DA_LATERAL, lerForaDaLateral, mudarForaDaLateral, PAGINAS_TIRAVEIS } from "./lib/paginas-na-lateral-core.js";
 import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
@@ -2556,15 +2557,39 @@ function paintModulosLine(): void {
   $<HTMLButtonElement>("modulos-line").hidden = !m.visivel;
   $<HTMLElement>("modulos-count").textContent = caps.planoExigido === "free" && m.temProdutos ? "Custom" : "";
   pintarModulosNaLateral(modulosPage.naLateral());
+  pintarPaginasNaLateral();
   modulosPage.repintarLista();
 }
+/**
+ * As páginas de adicional que a pessoa tirou da lateral (lib/paginas-na-lateral-core.ts). Só vale onde a página Módulos
+ * aparece, porque é nela que a linha volta: sem ela não há × e nada fica escondido.
+ */
+const foraDaLateral = (): string[] => { try { return lerForaDaLateral(localStorage.getItem(CHAVE_FORA_DA_LATERAL)); } catch { return []; } };
+const linhaDePaginaPresente = (linha: string): boolean => { const l = document.getElementById(linha); return l !== null && !l.hidden && !l.hasAttribute("data-sem-pagina"); };
+function pintarPaginasNaLateral(): void {
+  const podeTirar = modulosPage !== null && !$<HTMLButtonElement>("modulos-line").hidden && paginaAbre("modulos") && !caps.supportAdmin;
+  const fora = podeTirar ? foraDaLateral() : [];
+  for (const p of PAGINAS_TIRAVEIS) {
+    const caixa = document.getElementById(p.linha)?.closest<HTMLElement>(".pagina-lateral");
+    caixa?.toggleAttribute("data-fora", fora.includes(p.id));
+    const x = caixa?.querySelector<HTMLButtonElement>(".modulo-lateral-x"); if (x != null) x.hidden = !podeTirar;
+  }
+}
+function mudarPaginaNaLateral(id: string, mostrar: boolean): void {
+  try { localStorage.setItem(CHAVE_FORA_DA_LATERAL, JSON.stringify(mudarForaDaLateral(foraDaLateral(), id, mostrar))); } catch { showTextToast("Não deu para guardar a escolha", "O armazenamento deste app não respondeu; tente de novo."); }
+  pintarPaginasNaLateral();
+  modulosPage?.repintarLista();
+}
+for (const x of document.querySelectorAll<HTMLButtonElement>("[data-tirar-pagina]")) x.addEventListener("click", () => { mudarPaginaNaLateral(x.dataset.tirarPagina ?? "", false); $<HTMLButtonElement>("modulos-line").focus({ preventScroll: true }); });
+// Outra janela do app (outra máquina) mudou a escolha: esta acompanha.
+window.addEventListener("storage", (e) => { if (e.key === CHAVE_FORA_DA_LATERAL) { pintarPaginasNaLateral(); modulosPage?.repintarLista(); } });
 /**
  * Os módulos com "Mostrar na lateral" (ficha do módulo, modulos-lateral-core.ts): uma linha cada, logo abaixo de
  * Módulos, na ordem das escolhas. Só onde a página Módulos aparece; a linha abre a página do módulo ou a ficha, e o ×
  * ao lado (um botão irmão, sempre à vista: no toque não há hover) a tira daqui sem remover o módulo.
  */
 function pintarModulosNaLateral(lista: ModuloNaLateral[]): void {
-  for (const b of document.querySelectorAll(".modulo-lateral-item")) b.remove();
+  for (const b of document.querySelectorAll(".modulo-lateral-item:not(.pagina-lateral)")) b.remove();
   const base = $<HTMLButtonElement>("modulos-line");
   if (base.hidden || modulosPage === null) return;
   const pg = modulosPage;
@@ -2795,6 +2820,10 @@ void (async () => {
       maquinaCompartilhada: caps.maquinaFixa !== null, gratuitos: soComAdicional(caps),
       temProdutos: () => modulosAqui().temProdutos,
       aoMudarLateral: (lista) => pintarModulosNaLateral(lista),
+      paginasNaLateral: {
+        lista: () => { const fora = foraDaLateral(); return caps.supportAdmin ? [] : PAGINAS_TIRAVEIS.filter((p) => linhaDePaginaPresente(p.linha)).map((p) => ({ ...p, mostrar: !fora.includes(p.id) })); },
+        mudar: mudarPaginaNaLateral,
+      },
       aoMudarTelaVazia: () => { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); },
       // O jogo da tela sem abas é um módulo de "Módulos gratuitos" (ou do "Já incluído", num derivado); "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
