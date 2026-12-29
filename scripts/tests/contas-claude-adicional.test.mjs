@@ -88,6 +88,8 @@ test("a rota: PUT pausadas pausa pelos ids, um corpo inválido não pausa nada, 
   assert.notEqual((await pedir("PUT", "/pausadas", { ids: [] }, "ag")).status, 200, "o agente não solta as contas");
   assert.deepEqual(pausadas(await pedir("GET", "")), [extra.id]);
   assert.deepEqual(pausadas(await pedir("PUT", "/pausadas", { ids: [] })), []);
+  // A auditoria é gravada por um processo à parte (auditoria.py), sem segurar a resposta: espera ela chegar ao disco.
+  for (let i = 0; aud() < 2 && i < 200; i++) await pausa(50);
   assert.equal(aud(), 2);
 });
 
