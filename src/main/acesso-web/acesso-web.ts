@@ -122,7 +122,7 @@ export async function estadoDoAcessoWeb(): Promise<AcessoWebEstado> {
     liberado, incluido, logado: conta !== null, ligado: liberado && ler().ligado,
     aVenda: liberado || !cabe() ? null : (await ofertaDoProduto(LOCAL_HOST, ADDON_ACESSO_WEB).catch(() => null))?.aVenda ?? null,
     conectado: ponta?.conectada ?? false, endereco: enderecoDoAcessoWeb().pagina,
-    acordado: ler().acordado, naTomada: naTomada(), aoEncerrar: ler().aoEncerrar,
+    acordado: ler().acordado, naTomada: naTomada(), aoEncerrar: ler().encerrar,
     navegadores: ler().navegadores.map((n) => ({ chave: n.chave, nome: n.nome, vistoEm: n.vistoEm, dentro: dentro.includes(n.chave) })),
   };
 }
@@ -175,12 +175,12 @@ export async function removerNavegador(chave: unknown): Promise<AcessoWebEstado>
 /** "Manter este computador acordado" e "Ao encerrar o app". Só o que veio no formato muda. */
 export async function preferirNoAcessoWeb(p: unknown): Promise<AcessoWebEstado> {
   const j = (p ?? {}) as { acordado?: unknown; aoEncerrar?: unknown };
-  escrever({ ...ler(), ...(typeof j.acordado === "boolean" ? { acordado: j.acordado } : {}), ...(typeof j.aoEncerrar === "string" ? { aoEncerrar: lerAoEncerrar(j.aoEncerrar) } : {}) });
+  escrever({ ...ler(), ...(typeof j.acordado === "boolean" ? { acordado: j.acordado } : {}), ...(typeof j.aoEncerrar === "string" ? { encerrar: lerAoEncerrar(j.aoEncerrar) } : {}) });
   avisar();
   return estadoDoAcessoWeb();
 }
 /** Para quem decide a saída do app (segundo-plano.ts): há acesso ligado, está conectado, e o que a pessoa escolheu. */
-export const situacaoDoAcessoWeb = (): { noAr: boolean; conectado: boolean; aoEncerrar: AoEncerrar } => ({ noAr: noAr(), conectado: ponta?.conectada ?? false, aoEncerrar: ler().aoEncerrar });
+export const situacaoDoAcessoWeb = (): { noAr: boolean; conectado: boolean; aoEncerrar: AoEncerrar } => ({ noAr: noAr(), conectado: ponta?.conectada ?? false, aoEncerrar: ler().encerrar });
 
 /** O computador acordou ou a rede voltou: liga de novo sem esperar. */
 export const acordarAcessoWeb = (): void => { if (ponta !== null) ponta.acordar(); else if (ler().ligado) ajustarSemEsperar(); };

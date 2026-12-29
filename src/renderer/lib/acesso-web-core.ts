@@ -31,7 +31,7 @@ export function cartaoAcessoWeb(e: AcessoWebEstado): VistaCartaoAnexos | null {
 
 /** "Manter acordado": o que vale agora. A tampa fechada dorme de qualquer jeito, e isso precisa estar dito. */
 export const frasesDoSono = (e: AcessoWebEstado): string => (e.acordado && !e.naTomada ? "Agora está na bateria: ele pode dormir. " : "") + "Só na tomada; a tela pode apagar. Com a tampa do notebook fechada, ele dorme.";
-export const AO_ENCERRAR: readonly [AoEncerrar, string][] = [["perguntar", "Perguntar"], ["fundo", "Continuar em segundo plano"], ["tudo", "Encerrar tudo"]];
+export const AO_ENCERRAR: readonly [AoEncerrar, string][] = [["fundo", "Continuar em segundo plano"], ["perguntar", "Perguntar"], ["tudo", "Encerrar tudo"]];
 
 /**
  * "Permitir acesso remoto" (ou desligar) escrito na conversa. Só vale a mensagem inteira ser a ordem: "permitir acesso
