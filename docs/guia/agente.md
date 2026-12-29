@@ -247,6 +247,34 @@
 - O app avisa que sabe desenhar em `X-Meu-Bot-Desenhos: 1`; só então `backend-colima/desenhos.js` põe a regra na identidade
   do turno. App antigo e WhatsApp não mandam o cabeçalho, e o agente segue respondendo em texto.
 
+## O tema do app pela conversa (29 dez 2026)
+
+Módulo "Tema pelo chat" (adicional `meu-bot-tema`; o motor e a tela estão em [app.md](app.md)). O agente roda na máquina
+e não alcança a interface do app: o caminho é a própria conversa, nos dois sentidos, como nos gráficos.
+
+- **App → agente:** `notaDoTema` (`src/main/tema/tema-core.ts`) entra na lista `notes` do turno
+  (`src/main/maquina/backend.ts`) com o tema que a pessoa está vendo e o formato do bloco. Só com o adicional e o módulo
+  ligado na máquina da conversa (`notaDoTemaPara`), e só quando mudou desde a última nota que o modelo ainda vê no
+  histórico: mexer em Configurações avisa o agente na mensagem seguinte, e "um pouco mais escuro" parte do valor novo.
+  Igual à última, ela ainda vai quando o agente respondeu com um tema depois dela: ele conta com o tema dele, e a pessoa
+  pode ter desfeito ou escolhido outro no cartão. Mensagem que começa com "/" vai sem nota.
+- **Agente → app:** a resposta traz um bloco ` ```tema ` com uma linha de JSON e só os campos que mudam
+  (`{"padrao":true}` volta ao tema do app). `ouvirTema` (`src/main/tema/tema-adicional.ts`) relê o texto a cada pedaço
+  que chega com uma cerca e aplica o **primeiro** bloco fechado que valha, uma vez por resposta, pelo mesmo portão das
+  Configurações (`exigir`): o adicional e o módulo ligado. `blocosDeTema` (`src/shared/tema.ts`) anda linha a linha, como
+  a tela: exemplo dentro de uma cerca maior é código, não pedido. Só a resposta ao vivo muda o tema; conversa antiga,
+  reaberta, não muda nada sozinha.
+- **Por que bloco, e não ferramenta MCP do módulo:** regras e ferramentas de módulo só chegam ao Claude Code
+  (`backend-colima/server.js`); os outros modelos recebem só as mensagens. A nota leva o formato a qualquer um, e o bloco
+  é texto: vale também no modo Planejar.
+- **O cartão** (`src/renderer/conversa/tema-bloco.ts`; o que mostrar: `lib/tema-bloco-core.ts`): o bloco fechado vira a
+  prévia do app com aquelas cores, o nome, "Em uso" e o botão que cabe: "Desfazer", "Usar" nos temas antigos (a conversa
+  vira a lista de temas) ou "Ver em Módulos" sem o adicional ou com o módulo desligado. "Em uso" não é lembrança: é o
+  tema das janelas bater com tudo o que o bloco pede. Sem o adicional e fora de venda, o bloco continua código.
+- **Configurações › Aparência** mostra o que a conversa definiu (é o mesmo `temaPersonalizado`), e "Pedir na conversa"
+  leva ao chat com o começo do pedido, sem apagar o que já estava na caixa (`preencherChat` com `manterRascunho`).
+- **Testes:** `scripts/tests/tema-chat.test.mjs`.
+
 ## Pergunta ao lado (28 dez 2026, backend 1.18.43)
 
 - O painel `#lateral` (`src/renderer/conversa/lateral.ts`) pergunta sobre a conversa aberta, mesmo com ela trabalhando.

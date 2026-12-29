@@ -71,13 +71,14 @@ export async function askAgentAbout(text: string): Promise<void> {
 }
 
 /**
- * Leva ao chat um texto pedido por fora (a página de um módulo): só preenche a caixa, com um aviso de onde veio; quem
- * envia é a pessoa. Diferente do goToChatFromGuide, não há envio automático.
+ * Leva ao chat um texto pedido por fora (a página de um módulo, as Configurações): só preenche a caixa, com um aviso de
+ * onde veio; quem envia é a pessoa. Diferente do goToChatFromGuide, não há envio automático. `manterRascunho`: o que ela
+ * já tinha escrito na caixa fica, e vai só o aviso.
  */
-export async function preencherChat(message: string, aviso: string): Promise<void> {
+export async function preencherChat(message: string, aviso: string, manterRascunho = false): Promise<void> {
   const tab = await backToChat();
   if (tab === null) return;
-  ctx.inputEl.value = message;
+  if (!manterRascunho || ctx.inputEl.value.trim() === "") ctx.inputEl.value = message;
   ctx.addNotice(tab, aviso);
   ctx.inputEl.focus(); ctx.inputEl.setSelectionRange(ctx.inputEl.value.length, ctx.inputEl.value.length);
   ctx.syncComposer();

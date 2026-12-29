@@ -1,12 +1,13 @@
 /**
  * O tema personalizado (módulo Tema pelo chat, add-on meu-bot-tema) na janela: o estado, que o cartão da página Módulos
- * também lê, a opção "Personalizado" e o cartão "Tema personalizado" de Configurações › Aparência, que nasce quando o
- * módulo é ligado nesta máquina. O que mostrar em cada caso é do lib/tema-personalizado-core.ts; quem confere o
- * adicional, guarda o tema e pinta as janelas é o main (src/main/tema/).
+ * e os da conversa (conversa/tema-bloco.ts) também leem, a opção "Personalizado" e o cartão "Tema personalizado" de
+ * Configurações › Aparência, que nasce quando o módulo é ligado nesta máquina. O que mostrar em cada caso é do
+ * lib/tema-personalizado-core.ts; quem confere o adicional, guarda o tema e pinta as janelas é o main (src/main/tema/).
  */
 import type { ModuloAssinarResultado, TemaEstado, TemaPedido } from "../../shared/ipc";
-import { CORES_DO_TEMA, FONTES_DO_TEMA, NOME_MAX, ROTULO_DA_COR, ROTULO_DA_FONTE, corValida, textoDoTema, type CorDoTema, type FonteDoTema, type TemaParcial } from "../../shared/tema.js";
+import { CORES_DO_TEMA, FONTES_DO_TEMA, NOME_MAX, ROTULO_DA_COR, ROTULO_DA_FONTE, corValida, textoDoTema, type CorDoTema, type FonteDoTema, type PedidoQueVale, type TemaParcial } from "../../shared/tema.js";
 import { ctx } from "../app/ctx.js";
+import { preencherChat } from "../conversa/ponte-chat.js";
 import { byId as $, el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { leiturasEmOrdem } from "../lib/leitura-mais-nova.js";
@@ -18,7 +19,7 @@ let estado: TemaEstado | null = null;
 const ouvintes: (() => void)[] = [];
 /** O estado lido por último (null = ainda não chegou, ou este app não muda de tema). */
 export const estadoDoTema = (): TemaEstado | null => estado;
-/** O cartão da página Módulos e os terminais abertos acompanham: compra conferida, módulo ligado, tema trocado. */
+/** O cartão da página Módulos, os da conversa e os terminais abertos acompanham: compra conferida, módulo ligado, tema trocado. */
 export function aoMudarTema(fn: () => void): void { ouvintes.push(fn); }
 
 const leituras = leiturasEmOrdem();
@@ -58,6 +59,9 @@ async function pedir(pedido: () => Promise<TemaEstado>): Promise<void> {
   dizer("");
   try { await perguntar(pedido); } catch (e) { dizer(ipcErrorText(e), true); }
 }
+/** "Usar" e "Desfazer" do cartão da conversa. Vão só os campos do bloco, como quando o agente o manda; o erro sai para quem chamou, que o mostra no cartão. */
+export const usarPedido = (p: PedidoQueVale): Promise<TemaEstado> => perguntar(() => (p.acao === "padrao" ? window.meuBot.temaUsar(false) : window.meuBot.temaDefinir({ parcial: p.parcial })));
+export const desfazerTema = (): Promise<TemaEstado> => perguntar(() => window.meuBot.temaDesfazer());
 
 /* ---------- A tela ---------- */
 interface Campos {
@@ -159,7 +163,12 @@ function montarCampos(): Campos {
   });
   const abrirColar = botao("Colar tema", "btn-ghost", () => { colar.hidden = false; texto.focus(); });
   const voltar = botao("Voltar ao padrão", "btn-ghost", () => { void usarTema(false); });
-  const acoes = el("div", "cfg-acoes"); acoes.append(desfazer, copiar, abrirColar, voltar);
+  // O outro jeito de mudar: a conversa, com o começo do pedido na caixa (o que já estava escrito nela fica).
+  const conversar = botao("Pedir na conversa", "btn-ghost", () => {
+    ctx.dialog.close();
+    void preencherChat("Mude o tema do app: ", "Diga como quer o app e envie: por exemplo, “um tema claro com rosa” ou “fundo azul-escuro e letra mono”.", true);
+  });
+  const acoes = el("div", "cfg-acoes"); acoes.append(conversar, desfazer, copiar, abrirColar, voltar);
   const frase = el("p", "hint"), ajustes = el("p", "hint"), recado = el("p", "hint"); recado.setAttribute("role", "status");
   const pe = el("div", "cfg-linha tema-pe"); pe.append(frase, ajustes, acoes, colar, recado);
   corpo.append(pe);
@@ -179,7 +188,7 @@ function pintarCampos(c: Campos, v: VistaDoTema): void {
   c.porcento.textContent = `${Math.round(v.tema.contraste * 100)}%`;
   for (const [f, b] of c.fontes) b.setAttribute("aria-pressed", String(f === v.tema.fonte));
   c.frase.textContent = v.frase; c.ajustes.textContent = v.ajustes;
-  c.desfazer.disabled = estado?.desfazer !== true;
+  c.desfazer.disabled = (estado?.desfazer ?? null) === null;
   c.voltar.hidden = !v.emUso;
 }
 /** Sem poder mudar por aqui: o que está guardado, onde se resolve e o caminho de volta ao tema do app. */

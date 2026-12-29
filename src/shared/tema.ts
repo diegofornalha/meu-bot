@@ -110,11 +110,25 @@ export const mesmoTema = (a: Tema | null, b: Tema | null): boolean => (a === nul
 /** O tema numa linha de JSON, com os campos sempre na mesma ordem: é o "Copiar tema" e o que o agente lê na nota. */
 export const textoDoTema = (t: Tema): string => JSON.stringify({ nome: t.nome, destaque: t.destaque, fundo: t.fundo, texto: t.texto, lateral: t.lateral, contraste: t.contraste, fonte: t.fonte });
 
-/** O conteúdo de cada bloco ```tema fechado de um texto, na ordem. Bloco ainda aberto (a resposta vem vindo) não conta. */
+/**
+ * O conteúdo de cada bloco ```tema fechado de um texto, na ordem. Anda linha a linha atrás da cerca aberta, como a tela
+ * faz ao desenhar a resposta: um exemplo dentro de uma cerca maior é código, não pedido. Bloco ainda aberto (a resposta
+ * vem vindo) não conta; a cerca que fecha na última linha já conta.
+ */
 export function blocosDeTema(texto: string): string[] {
   const out: string[] = [];
-  const re = /(?:^|\n)[ \t]*```tema[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```[ \t]*(?=\r?\n|$)/g;
-  for (let m = re.exec(texto); m !== null; m = re.exec(texto)) out.push(m[1] ?? "");
+  let aberta: { marca: string; tema: boolean; linhas: string[] } | null = null;
+  for (const linha of texto.split(/\r?\n/)) {
+    if (aberta === null) {
+      const m = /^[ \t]*(`{3,}|~{3,})([^`]*)$/.exec(linha);
+      if (m !== null) aberta = { marca: m[1] ?? "", tema: (m[2] ?? "").trim().toLowerCase() === "tema", linhas: [] };
+      continue;
+    }
+    const fecha: string | undefined = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(linha)?.[1];
+    if (fecha === undefined || fecha[0] !== aberta.marca[0] || fecha.length < aberta.marca.length) { aberta.linhas.push(linha); continue; }
+    if (aberta.tema) out.push(aberta.linhas.join("\n"));
+    aberta = null;
+  }
   return out;
 }
 /** O JSON de um bloco, ou do que a pessoa colou (com ou sem a cerca ```tema em volta). */
@@ -123,6 +137,28 @@ export function lerTemaDeTexto(texto: string): TemaLido {
   let raw: unknown;
   try { raw = JSON.parse(dentro.trim()); } catch { return { parcial: {}, padrao: false, erros: ["não é um JSON válido"] }; }
   return lerTema(raw);
+}
+
+/** O que um tema em texto pede. `erros`: o que ficou de fora; o que veio certo vale assim mesmo. */
+export type PedidoDeTema = { acao: "usar"; parcial: TemaParcial; erros: string[] } | { acao: "padrao" } | { acao: "nada"; erros: string[] };
+/**
+ * Decidido num lugar só, para o main que aplica o bloco da resposta, o cartão que o mostra na conversa e o "Colar tema"
+ * lerem o mesmo texto do mesmo jeito.
+ */
+export function pedidoDoTexto(texto: string): PedidoDeTema {
+  const { parcial, padrao, erros } = lerTemaDeTexto(texto);
+  if (padrao) return { acao: "padrao" };
+  return Object.keys(parcial).length === 0 ? { acao: "nada", erros } : { acao: "usar", parcial, erros };
+}
+/** Um pedido que muda alguma coisa: usar um tema ou voltar ao do app. */
+export type PedidoQueVale = Exclude<PedidoDeTema, { acao: "nada" }>;
+/**
+ * O primeiro bloco ```tema fechado de uma resposta que pede alguma coisa: é o que o app aplica sozinho, um por resposta.
+ * Bloco que não se lê (JSON quebrado, nenhum campo de tema) não gasta a vez: vale o seguinte.
+ */
+export function primeiroPedido(texto: string): PedidoQueVale | null {
+  for (const bloco of blocosDeTema(texto)) { const p = pedidoDoTexto(bloco); if (p.acao !== "nada") return p; }
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

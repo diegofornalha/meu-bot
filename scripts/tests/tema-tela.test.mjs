@@ -10,7 +10,7 @@ const V = await import("../../dist/renderer/lib/tema-personalizado-core.js");
 const ler = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), "utf8");
 
 const ROSA = { nome: "Rosa claro", destaque: "#d6336c", fundo: "#fff5f8", texto: "#2b1a21", lateral: "#fde7ef", contraste: 0.5, fonte: "padrao" };
-const estado = (o = {}) => ({ liberado: true, ligado: true, incluido: false, pelaMaquina: false, logado: true, aVenda: null, tema: null, escolhido: false, suspenso: false, desfazer: false, escuro: false, ...o });
+const estado = (o = {}) => ({ liberado: true, ligado: true, incluido: false, pelaMaquina: false, logado: true, aVenda: null, tema: null, escolhido: false, suspenso: false, desfazer: null, escuro: false, ...o });
 const EM_USO = estado({ tema: ROSA, escolhido: true });
 
 test("a seção aparece com o adicional e o módulo ligado, já com o tema da tela nos campos", () => {

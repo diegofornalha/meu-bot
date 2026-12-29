@@ -12,7 +12,7 @@ const { DESCRICAO_TEMA, cartaoTema } = await import("../../dist/renderer/modulos
 const ler = (rel) => readFileSync(new URL(`../../${rel}`, import.meta.url), "utf8");
 
 const OFERTA = { rotulo: "Tema pelo chat", centavos: 9700, slug: "tema-pelo-chat" };
-const estado = (o = {}) => ({ liberado: false, ligado: false, incluido: false, pelaMaquina: false, logado: true, aVenda: OFERTA, tema: null, escolhido: false, suspenso: false, desfazer: false, escuro: false, ...o });
+const estado = (o = {}) => ({ liberado: false, ligado: false, incluido: false, pelaMaquina: false, logado: true, aVenda: OFERTA, tema: null, escolhido: false, suspenso: false, desfazer: null, escuro: false, ...o });
 const modulo = (o = {}) => ({ estado: { ligado: true }, desatualizado: false, testar: "testar.sh", teste: null, versao: "0.1.0", ...o });
 const acoes = (v) => v.acoes.map((a) => [a.acao, a.rotulo, a.principal]);
 
