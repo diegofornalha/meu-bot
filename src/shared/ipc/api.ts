@@ -9,7 +9,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -365,6 +365,8 @@ export interface MeuBotClientApi {
   acessoWebConferir(): Promise<AcessoWebEstado>;
   acessoWebAssinar(): Promise<ModuloAssinarResultado>;
   acessoWebMudar(ligar: boolean): Promise<AcessoWebEstado>;
+  /** "Manter este computador acordado" e "Ao encerrar o app". */
+  acessoWebPreferir(p: AcessoWebPreferencias): Promise<AcessoWebEstado>;
   acessoWebRemover(chave: string): Promise<AcessoWebEstado>;
   statuslineEstado(): Promise<StatuslineEstado>;
   /** Relê a conta (depois da compra no Marketplace) e devolve o estado da status line. */

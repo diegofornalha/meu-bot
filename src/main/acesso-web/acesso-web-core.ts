@@ -3,6 +3,7 @@
  * sinais ao vivo que saem. Não passa pelo controle externo (MCP) de propósito: ele alcança terminal, tela e arquivos.
  */
 import { publicaValida } from "../../shared/acesso-web-cripto";
+import type { AoEncerrar } from "../../shared/ipc";
 
 export const TEXTO_MAX = 100_000;
 export const NAVEGADORES_GUARDADOS_MAX = 20;
@@ -117,13 +118,22 @@ export function comNavegador(lista: readonly NavegadorAprovado[], n: NavegadorAp
   return [n, ...lista.filter((x) => x.chave !== n.chave)].sort((a, b) => Date.parse(b.vistoEm) - Date.parse(a.vistoEm)).slice(0, NAVEGADORES_GUARDADOS_MAX);
 }
 
-/** O que o app guarda: de qual conta é, a chave de ligar (vem desligada) e os navegadores aprovados. */
-export interface Guardado { conta: string | null; ligado: boolean; navegadores: NavegadorAprovado[] }
-export const GUARDADO_VAZIO: Guardado = { conta: null, ligado: false, navegadores: [] };
+/** O que o app guarda: de qual conta é, a chave de ligar (vem desligada), os navegadores aprovados, "Manter acordado" e o que fazer ao encerrar. */
+export interface Guardado { conta: string | null; ligado: boolean; navegadores: NavegadorAprovado[]; acordado: boolean; aoEncerrar: AoEncerrar }
+export const GUARDADO_VAZIO: Guardado = { conta: null, ligado: false, navegadores: [], acordado: false, aoEncerrar: "perguntar" };
+export const lerAoEncerrar = (v: unknown): AoEncerrar => (v === "fundo" || v === "tudo" ? v : "perguntar");
 export function lerGuardado(raw: unknown): Guardado {
-  const j = raw as { conta?: unknown; ligado?: unknown; navegadores?: unknown } | null;
+  const j = raw as { conta?: unknown; ligado?: unknown; navegadores?: unknown; acordado?: unknown; aoEncerrar?: unknown } | null;
   // Sem o dono não há como saber de quem é: não vale.
-  return j === null || typeof j !== "object" || typeof j.conta !== "string" ? GUARDADO_VAZIO : { conta: j.conta, ligado: j.ligado === true, navegadores: lerNavegadores(j.navegadores) };
+  return j === null || typeof j !== "object" || typeof j.conta !== "string" ? GUARDADO_VAZIO
+    : { conta: j.conta, ligado: j.ligado === true, navegadores: lerNavegadores(j.navegadores), acordado: j.acordado === true, aoEncerrar: lerAoEncerrar(j.aoEncerrar) };
+}
+/** Segurar o sono do computador: só com o acesso no ar e na tomada, para não gastar a bateria de ninguém. */
+export const deveFicarAcordado = (e: { noAr: boolean; acordado: boolean; naTomada: boolean }): boolean => e.noAr && e.acordado && e.naTomada;
+/** O que fazer quando a pessoa encerra o app. O sistema desligando ou saindo da conta do Mac nunca espera por uma pergunta. */
+export function decidirSaida(e: { noAr: boolean; aoEncerrar: AoEncerrar; sistemaSaindo: boolean }): "sair" | "fundo" | "perguntar" {
+  if (!e.noAr || e.sistemaSaindo || e.aoEncerrar === "tudo") return "sair";
+  return e.aoEncerrar;
 }
 /** "123 456": mais fácil de comparar nas duas telas. */
 export const codigoLegivel = (c: string): string => `${c.slice(0, 3)} ${c.slice(3)}`;

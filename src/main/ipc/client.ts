@@ -20,7 +20,7 @@ import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, a
 import { caminhosDoPedido } from "../conversa/anexos-core";
 import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
 import { assinarFila, conferirFila, estadoDaFila } from "../conversa/fila";
-import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
+import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
 import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
 import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
@@ -458,6 +458,7 @@ export function registerClientIpc(): void {
   handleClient("acesso-web:conferir", async () => conferirAcessoWeb());
   handleClient("acesso-web:assinar", async () => assinarAcessoWeb());
   handleClient("acesso-web:mudar", async (_event, payload: unknown) => mudarAcessoWeb((payload as { ligar?: unknown } | null)?.ligar === true));
+  handleClient("acesso-web:preferir", async (_event, payload: unknown) => preferirNoAcessoWeb(payload));
   handleClient("acesso-web:remover", async (_event, payload: unknown) => removerNavegador((payload as { chave?: unknown } | null)?.chave));
   handleClient("statusline:estado", async () => estadoDaStatusline());
   handleClient("statusline:conferir", async () => conferirStatusline());

@@ -2,7 +2,7 @@
  * "Acesso pela web" (add-on meu-bot-acesso-web), a parte da janela sem DOM: o cartão da página Módulos (bloco
  * Adicionais), o sinal da lateral e as frases da lista de navegadores. Testável com node --test.
  */
-import type { AcessoWebEstado } from "../../shared/ipc";
+import type { AcessoWebEstado, AoEncerrar } from "../../shared/ipc";
 import { SLUG_ACESSO_WEB } from "../../shared/acesso-web.js";
 import type { VistaCartaoAnexos } from "./anexos-core.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
@@ -28,6 +28,10 @@ export function cartaoAcessoWeb(e: AcessoWebEstado): VistaCartaoAnexos | null {
     acoes: [{ acao: "assinar", rotulo: `Assinar · ${p}/mês`, principal: true }, { acao: "conferir", rotulo: "Já assinei: conferir", principal: false }], caminho,
   };
 }
+
+/** "Manter acordado": o que vale agora. A tampa fechada dorme de qualquer jeito, e isso precisa estar dito. */
+export const frasesDoSono = (e: AcessoWebEstado): string => (e.acordado && !e.naTomada ? "Agora está na bateria: ele pode dormir. " : "") + "Só na tomada; a tela pode apagar. Com a tampa do notebook fechada, ele dorme.";
+export const AO_ENCERRAR: readonly [AoEncerrar, string][] = [["perguntar", "Perguntar"], ["fundo", "Continuar em segundo plano"], ["tudo", "Encerrar tudo"]];
 
 /** O sinal da lateral, enquanto alguém usa este computador pelo celular; null = ninguém. */
 export function sinalDaWeb(e: AcessoWebEstado | null): string | null {

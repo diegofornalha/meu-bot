@@ -29,7 +29,7 @@ export class PontaDoComputador {
   #ws: Soquete | null = null;
   #ligada = false; #aberta = false; #tentativa = 0; #respondeu = true; #vez = 0;
   #religar: ReturnType<typeof setTimeout> | undefined; #pulso: ReturnType<typeof setInterval> | undefined;
-  #perguntando = false;
+  #perguntando = false; #negada = false;
   /** Vive no computador, e não no servidor: é do servidor que ele protege. Cair e religar não zera. */
   readonly #teto = new TetoDeApertos();
   readonly #visitas = new Map<string, Visita>();
@@ -42,6 +42,8 @@ export class PontaDoComputador {
   /** Depois de acordar ou de a rede voltar: não espera a próxima tentativa. */
   acordar(): void { if (!this.#ligada) return; clearTimeout(this.#religar); this.#largar(); this.#tentativa = 0; void this.#conectar(); }
   get conectada(): boolean { return this.#aberta; }
+  /** O servidor recusou este computador (assinatura vencida, computador removido): segue tentando, só que de longe em longe. */
+  get negada(): boolean { return this.#negada; }
   /** As chaves dos navegadores que estão dentro agora. */
   get dentro(): string[] { return [...this.#visitas.values()].filter((v) => v.estado === "dentro").map((v) => v.chave); }
 
@@ -70,6 +72,7 @@ export class PontaDoComputador {
   async #conectar(): Promise<void> {
     const vez = ++this.#vez, passe = await this.d.pedirPasse().catch(() => null);
     if (!this.#ligada || vez !== this.#vez) return;
+    if (passe !== null && this.#negada !== (passe === "sem-acesso")) { this.#negada = passe === "sem-acesso"; this.d.mudou(); }
     if (passe === null || passe === "sem-acesso") { this.#tentarDepois(passe === null ? null : ESPERA_SEM_ACESSO_MS); return; }
     let ws: Soquete;
     try { ws = this.d.abrir(passe); } catch (e) { this.d.log(`não abriu: ${deu(e)}`); this.#tentarDepois(null); return; }
@@ -85,7 +88,7 @@ export class PontaDoComputador {
       let m: { t?: unknown; de?: unknown; d?: unknown; codigo?: unknown };
       try { m = JSON.parse(e.data) as typeof m; } catch { return; }
       // 4000: outra cópia do app tomou o lugar; voltar na hora faria as duas brigarem.
-      if (m.t === "fim") { espera = m.codigo === 4003 ? ESPERA_SEM_ACESSO_MS : 60_000; caiu(); return; }
+      if (m.t === "fim") { if (m.codigo === 4003) this.#negada = true; espera = m.codigo === 4003 ? ESPERA_SEM_ACESSO_MS : 60_000; caiu(); return; }
       if (typeof m.de !== "string") return;
       if (m.t === "saiu") this.#esquecer(m.de);
       else if (m.t === "m" && typeof m.d === "string") this.#chegou(m.de, m.d);

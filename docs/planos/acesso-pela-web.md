@@ -77,6 +77,7 @@ O app abre uma conexão **de saída** com o nosso servidor na Cloudflare, e o ce
 
 - **"Manter este Mac acordado"**, só na tomada e com o acesso ligado (`powerSaveBlocker`). Não vale com a tampa fechada.
 - **Ao encerrar o app:** Perguntar, Continuar em segundo plano ou Encerrar tudo. Em segundo plano, a janela fecha e o app segue com ícone na barra de menus. É mais simples que o processo separado do Conductor.
+- Com o Mac desligando ou saindo da conta, nada pergunta nem segura a saída.
 - Atualização automática espera o agente terminar e o acesso volta sozinho.
 - Windows: a mesma escolha, com ícone perto do relógio.
 

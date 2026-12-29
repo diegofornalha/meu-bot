@@ -2,10 +2,10 @@
  * "Acesso pela web" na janela: o estado que o cartão da página Módulos e o sinal da lateral desenham, e a parte do
  * cartão com o endereço e os navegadores aprovados. Quem conecta e quem pergunta "Permitir?" é o main (acesso-web/).
  */
-import type { AcessoWebEstado, ModuloAssinarResultado } from "../../shared/ipc";
+import type { AcessoWebEstado, AcessoWebPreferencias, AoEncerrar, ModuloAssinarResultado } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
-import { sinalDaWeb, ultimoAcesso } from "../lib/acesso-web-core.js";
+import { AO_ENCERRAR, frasesDoSono, sinalDaWeb, ultimoAcesso } from "../lib/acesso-web-core.js";
 
 let estado: AcessoWebEstado | null = null;
 const ouvintes: (() => void)[] = [];
@@ -18,6 +18,24 @@ export const conferirAcessoWeb = async (): Promise<AcessoWebEstado> => mudou(awa
 export const assinarAcessoWeb = (): Promise<ModuloAssinarResultado> => window.meuBot.acessoWebAssinar();
 export const mudarAcessoWeb = async (ligar: boolean): Promise<void> => { mudou(await window.meuBot.acessoWebMudar(ligar)); };
 
+/** Ficar disponível: segurar o sono do computador e o que fazer quando a pessoa encerra o app. */
+function preferencias(e: AcessoWebEstado): HTMLElement {
+  const box = el("div", "acesso-web-pref"), acordado = el("label", "acesso-web-linha"), marca = el("input"), encerrar = el("label", "acesso-web-linha"), lista = el("select"), erro = el("p", "hint bad-hint");
+  erro.hidden = true;
+  const mudar = (p: AcessoWebPreferencias, voltar: () => void): void => {
+    void window.meuBot.acessoWebPreferir(p).then(mudou).catch((x: unknown) => { voltar(); erro.hidden = false; erro.textContent = `Não guardei: ${ipcErrorText(x)}`; });
+  };
+  marca.type = "checkbox"; marca.checked = e.acordado;
+  marca.addEventListener("change", () => { mudar({ acordado: marca.checked }, () => { marca.checked = e.acordado; }); });
+  acordado.append(el("span", "", "Manter este computador acordado"), marca);
+  for (const [valor, rotulo] of AO_ENCERRAR) { const o = el("option", "", rotulo); o.value = valor; lista.append(o); }
+  lista.value = e.aoEncerrar;
+  lista.addEventListener("change", () => { mudar({ aoEncerrar: lista.value as AoEncerrar }, () => { lista.value = e.aoEncerrar; }); });
+  encerrar.append(el("span", "", "Ao encerrar o app"), lista);
+  box.append(acordado, el("span", "hint", frasesDoSono(e)), encerrar, erro);
+  return box;
+}
+
 /** Com o acesso ligado, embaixo do cartão: o endereço para abrir no celular e quem já foi aprovado. */
 export function detalhesDoAcessoWeb(): HTMLElement | null {
   const e = estado;
@@ -29,7 +47,7 @@ export function detalhesDoAcessoWeb(): HTMLElement | null {
     copiar.setAttribute("aria-label", "Copiar o endereço da página");
     copiar.addEventListener("click", () => { void navigator.clipboard.writeText(e.endereco).then(() => { copiar.textContent = "Copiado"; setTimeout(() => { copiar.textContent = "Copiar"; }, 1500); }).catch(() => { copiar.textContent = "Não copiou"; }); });
     linha.append(el("code", "", e.endereco.replace(/^https:\/\//, "")), copiar);
-    box.append(linha);
+    box.append(linha, preferencias(e));
   }
   if (e.navegadores.length === 0) { box.append(el("p", "hint", "Nenhum navegador aprovado ainda.")); return box; }
   const lista = el("ul", "acesso-web-lista");

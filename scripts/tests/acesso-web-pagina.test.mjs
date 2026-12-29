@@ -8,7 +8,7 @@ import { criptoDaPagina } from "../remoto-pagina.mjs";
 import * as nav from "../../conta-api/public/remoto/cripto.js";
 import { Ligacao } from "../../conta-api/public/remoto/ligacao.js";
 import * as pg from "../../conta-api/public/remoto/remoto-core.js";
-import { cartaoAcessoWeb, sinalDaWeb, ultimoAcesso } from "../../dist/renderer/lib/acesso-web-core.js";
+import { cartaoAcessoWeb, frasesDoSono, sinalDaWeb, ultimoAcesso } from "../../dist/renderer/lib/acesso-web-core.js";
 const require = createRequire(import.meta.url);
 const c = require("../../dist/shared/acesso-web-cripto.js");
 const core = require("../../dist/main/acesso-web/acesso-web-core.js");
@@ -119,7 +119,7 @@ test("a página só usa o que é nosso e limpa o texto do agente", () => {
   for (const t of ["img", "form", "style", "button", "input"]) assert.ok(!lista("ALLOWED_TAGS").includes(`"${t}"`), t); for (const a of ["id", "class", "style", "name"]) assert.ok(!lista("ALLOWED_ATTR").includes(`"${a}"`), a);
 });
 
-const estado = (x = {}) => ({ liberado: true, ligado: true, incluido: true, logado: true, aVenda: null, conectado: true, endereco: "https://console.exemplo/remoto", navegadores: [], ...x });
+const estado = (x = {}) => ({ liberado: true, ligado: true, incluido: true, logado: true, aVenda: null, conectado: true, endereco: "https://console.exemplo/remoto", acordado: false, naTomada: true, aoEncerrar: "perguntar", navegadores: [], ...x });
 test("o cartão: só para quem tem ou pode comprar, vem desligado, e o Pro não libera", () => {
   assert.equal(cartaoAcessoWeb(estado({ liberado: false, ligado: false })), null, "sem o adicional e fora de venda, não aparece");
   assert.deepEqual(cartaoAcessoWeb(estado({ ligado: false })).acoes.map((a) => a.acao), ["ligar"]); assert.deepEqual(cartaoAcessoWeb(estado()).acoes.map((a) => a.acao), ["desligar"]);
@@ -132,9 +132,18 @@ test("o cartão: só para quem tem ou pode comprar, vem desligado, e o Pro não 
 test("onde existe, o que fica guardado e a leitura da conversa", () => {
   const app = { chat: true, maquinaFixa: null, paginaUnica: null }; assert.equal(temAcessoWeb(app), true);
   for (const x of [{ chat: false }, { maquinaFixa: "vm" }, { paginaUnica: "modulos" }]) assert.equal(temAcessoWeb({ ...app, ...x }), false, JSON.stringify(x));
-  assert.deepEqual(core.lerGuardado({ conta: "u1", ligado: "sim", navegadores: [1] }), { conta: "u1", ligado: false, navegadores: [] }); assert.deepEqual(core.lerGuardado({ ligado: true, navegadores: [] }), core.GUARDADO_VAZIO, "sem dono não vale"); assert.deepEqual(core.lerGuardado(null), core.GUARDADO_VAZIO);
+  assert.deepEqual(core.lerGuardado({ conta: "u1", ligado: "sim", navegadores: [1] }), { conta: "u1", ligado: false, navegadores: [], acordado: false, aoEncerrar: "perguntar" }); assert.equal(core.lerGuardado({ conta: "u1", aoEncerrar: "fundo" }).aoEncerrar, "fundo"); assert.equal(core.lerGuardado({ conta: "u1", aoEncerrar: "x" }).aoEncerrar, "perguntar"); assert.deepEqual(core.lerGuardado({ ligado: true, navegadores: [] }), core.GUARDADO_VAZIO, "sem dono não vale"); assert.deepEqual(core.lerGuardado(null), core.GUARDADO_VAZIO);
   const ms = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `m${i}` })), l = core.mensagensParaOCelular(ms, 20); assert.deepEqual([l.length, l[0].indice, l.at(-1).texto, l.at(-1).de], [20, 10, "m29", "agente"]);
   const grande = "a".repeat(core.LEITURA_MAX - 10); assert.equal(core.mensagensParaOCelular([{ role: "user", content: "b".repeat(50) }, { role: "assistant", content: grande }], 20).length, 1, "o que não cabe fica para trás");
   const g = core.mensagensParaOCelular([{ role: "assistant", content: grande + "a".repeat(99) }], 20)[0].texto; assert.match(g, /cortada: leia inteira no computador\)$/);
   const glue = ler("src/main/acesso-web/acesso-web.ts"); assert.match(glue, /dialog\.showMessageBox/, "a pergunta é do sistema: o controle externo não a clica"); assert.match(glue, /aoSair\(\(\) => \{ esquecer\(\)/);
+});
+test("ficar disponível: acordado só na tomada e no ar; encerrar pergunta, vai para o fundo ou sai; o sistema desligando nunca espera", () => {
+  for (const [noAr, acordado, naTomada] of [[false, true, true], [true, false, true], [true, true, false]]) assert.equal(core.deveFicarAcordado({ noAr, acordado, naTomada }), false);
+  assert.equal(core.deveFicarAcordado({ noAr: true, acordado: true, naTomada: true }), true);
+  const d = (x) => core.decidirSaida({ noAr: true, aoEncerrar: "perguntar", sistemaSaindo: false, ...x });
+  assert.deepEqual([d({}), d({ aoEncerrar: "fundo" }), d({ aoEncerrar: "tudo" }), d({ noAr: false, aoEncerrar: "fundo" }), d({ aoEncerrar: "fundo", sistemaSaindo: true })], ["perguntar", "fundo", "sair", "sair", "sair"]);
+  assert.match(frasesDoSono(estado({ acordado: true, naTomada: false })), /na bateria/); assert.doesNotMatch(frasesDoSono(estado({ acordado: true })), /na bateria/);
+  // A troca de versão sai por app.exit, sem a pergunta, e a automática só acontece sem resposta em andamento.
+  const at = ler("src/main/atualizacao/updater.ts"); assert.doesNotMatch(at, /app\.quit\(/); assert.match(at, /decideReinicioOcioso\(\{[^}]*ocupado: anyConversationBusy\(\)/);
 });
