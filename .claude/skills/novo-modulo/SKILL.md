@@ -8,7 +8,13 @@ description: Cria um produto de módulos novo do meu-bot do jeito padrão, igual
 Esta skill é a **ordem única**. Os detalhes de cada peça continuam nos guias que ela aponta; se um guia e a skill
 discordarem, o guia da peça vale e a skill é corrigida na mesma PR.
 
-O padrão (decisão do usuário em 6 dez 2026) é **igual ao meu-bot**:
+**Antes de tudo: é produto ou é módulo?** Desde 29 dez 2026 (decisão do usuário, `docs/PRODUTO.md`) app próprio é
+exceção, só para o que o usuário disser que é um **produto**, como o Vídeos. Um módulo comum não ganha app, ícone nem
+página de download: é o repositório de módulos mais o add-on com `modulos: true` no catálogo (aparece na página Módulos
+de qualquer app, pela licença), ou um repositório de um módulo só, importado pelo link em Módulos › Meus módulos. Na
+dúvida, pergunte no Passo 0 e, se for módulo, pule tudo o que fala de app derivado, release e site.
+
+Para um produto, o padrão (decisão do usuário em 6 dez 2026) é **igual ao meu-bot**:
 
 | peça | onde | o que é |
 |---|---|---|

@@ -1,5 +1,5 @@
 /**
- * Página "Módulos": o produto fixo do app (caps.modulos, como no meu-bot-diego-staging) e os add-ons com módulos na
+ * Página "Módulos": o produto fixo do app (caps.modulos, como no meu-bot-video-staging) e os add-ons com módulos na
  * licença da máquina. As vistas:
  * - a lista: "Módulos gratuitos" (os agentes de IA e a cobrinha, modulos-gratis-core.ts) e o bloco "Já incluído" (o que é do próprio meu-bot: o CRM, um cartão com instalar, abrir e configurar, que
  *   não é um módulo, e o "Jogo da cobrinha", que a pessoa liga e desliga ali) e um bloco por produto, com de onde os módulos vieram (o repositório dele, baixado com git) e um cartão por módulo;

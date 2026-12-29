@@ -27,6 +27,29 @@ mas não são o mesmo produto:
 | Para quem | Quem quer um agente próprio (Hermes ou OpenClaw) | Quem quer usar os tokens compartilhados, na dinâmica do rodízio de contas que já funciona |
 | O que aparece | O Free e os adicionais, abaixo | O que a ficha do app deixa (`semPaginas`) |
 
+**Os apps que existem: cinco, em três grupos** (decisão do dono, 29 dez 2026). O app já é modular o bastante para um
+módulo não precisar de app próprio. App novo só nasce quando é um produto; o resto entra pela página Módulos ou como
+adicional.
+
+| Grupo | App | O que é |
+|---|---|---|
+| Produtos | `meu-bot` | O instalador de agentes (acima) |
+| | `meu-bot-compartilhado` | O Claude Code Compartilhado (acima) |
+| | `meu-bot-video` | O estúdio de vídeos: os módulos de vídeo numa página só, rodando neste computador |
+| Administração | `meu-bot-admin-gestao` | Suporte, licenças, espelho das máquinas e auditoria |
+| | `meu-bot-admin-mac` | As contas deste Mac |
+
+- Cada um dos três produtos tem o canal de teste dele (`-staging`), instalado ao lado do estável. Canal de teste não é
+  outro app.
+- O Vídeos é app, e não só módulo, porque os módulos dele rodam neste computador: em Este Mac o meu-bot comum não lista
+  produto de módulos pela licença (só "Meus módulos"), e o app do produto abre direto na página dele.
+- **Aposentados:** `meu-bot-crm` (fundido no meu-bot), `meu-bot-finance-staging` (virou o módulo Finanças, 21
+  nov) e `meu-bot-diego-staging` (os Módulos do Diego entram pela licença em qualquer app, 29 dez). Os nomes seguem na
+  lista da auditoria (`src/main/auditoria/auditoria-core.ts`) só para as linhas antigas do registro continuarem legíveis.
+- **De saída:** `meu-bot-inspector-staging`, o último derivado ainda na tabela do core. Ele sai quando o Inspector tiver
+  casa no meu-bot; o Inspector não cabe no contrato de módulo de hoje (a página de um módulo não fala com o app, e ele
+  precisa da chave do controle externo deste computador).
+
 **O Free do meu-bot é curto de propósito.** Quem chega vê só o que resolve o começo: os **Tutoriais**, os **Módulos** e
 a **instalação do agente** (Hermes ou OpenClaw); o Terminal fica, porque o login do Claude Code passa por ele. O
 **Acervo**, a **Conta Google**, o **E-mail**, o **Computador** e o **Navegador** são adicionais: a página só existe na

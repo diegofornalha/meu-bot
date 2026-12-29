@@ -48,7 +48,7 @@ test("Módulos de um app de página única com produto fixo: só os módulos del
   // Quem filtra: o app de um produto só (página única ou máquina fixa) que tem produto de módulos fixo.
   assert.equal(produtoSoDoApp({ paginaUnica: "modulos", maquinaFixa: null, modulos: "meu-bot-video" }), "meu-bot-video");
   assert.equal(produtoSoDoApp({ paginaUnica: null, maquinaFixa: "meu-box-compartilhado", modulos: "meu-bot-compartilhado" }), "meu-bot-compartilhado", "máquina fixa com produto próprio (meu-bot-compartilhado-staging): sem o CRM nem outros add-ons");
-  assert.equal(produtoSoDoApp({ paginaUnica: null, maquinaFixa: null, modulos: "meu-bot-video" }), null, "derivado sem página única nem máquina fixa (meu-bot-diego-staging): a página de sempre");
+  assert.equal(produtoSoDoApp({ paginaUnica: null, maquinaFixa: null, modulos: "meu-bot-video" }), null, "derivado sem página única nem máquina fixa: a página de sempre");
   assert.equal(produtoSoDoApp({ paginaUnica: "modulos", maquinaFixa: null, modulos: null }), null, "sem produto fixo não há o que filtrar");
   assert.equal(produtoSoDoApp({ paginaUnica: null, maquinaFixa: "meu-box-compartilhado", modulos: null }), null, "máquina fixa sem produto fixo: a página de sempre");
   assert.equal(produtoSoDoApp({ paginaUnica: null, maquinaFixa: null, modulos: null }), null, "app da tabela");

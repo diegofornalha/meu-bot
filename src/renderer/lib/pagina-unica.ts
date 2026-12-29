@@ -20,7 +20,7 @@ export const paginaFecha = (unica: string | null, id: string): boolean => unica 
  * `paginaUnica`, em que a página é o app, ou `maquinaFixa`, em que o app abre direto na máquina do produto, como o
  * Claude Code Compartilhado): ela mostra só os módulos desse produto, sem o bloco "Já incluído" (o CRM do meu-bot) nem
  * os add-ons de outros produtos que a licença da máquina traga. null = a página de sempre (todo app da tabela, e
- * derivado com produto fixo que segue com a lista de máquinas, como o meu-bot-diego-staging).
+ * derivado com produto fixo que segue com a lista de máquinas).
  */
 export const produtoSoDoApp = (c: { paginaUnica: string | null; maquinaFixa: string | null; modulos: string | null }): string | null =>
   c.paginaUnica !== null || c.maquinaFixa !== null ? c.modulos : null;

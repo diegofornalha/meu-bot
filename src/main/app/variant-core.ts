@@ -151,7 +151,7 @@ export interface Addon {
 }
 export const ADDONS: readonly Addon[] = [
   { nome: "meu-bot-finance", rotulo: "Finanças", descricao: "O agente vira o financeiro da pessoa no WhatsApp e no chat; página Finanças e Curva ABC. É o módulo Finanças (página Módulos).", modulos: true, semLicenca: false },
-  { nome: "meu-bot-diego", rotulo: "Módulos do Diego", descricao: "Os módulos do produto meu-bot-diego (Salvy, Sendfy…), baixados do repositório dele e ligados um a um na página Módulos, cada um com o seu tutorial.", modulos: false, semLicenca: true },
+  { nome: "meu-bot-diego", rotulo: "Módulos do Diego", descricao: "Os módulos do produto meu-bot-diego (Salvy, Sendfy…), baixados do repositório dele e ligados um a um na página Módulos, cada um com o seu tutorial.", modulos: true, semLicenca: true },
   { nome: "meu-bot-grok", rotulo: "Grok (xAI)", descricao: "O Grok da xAI como mais um modelo do agente, com o login da conta xAI da pessoa e sem chave de API; pode servir de reserva quando o Claude falha. É o módulo Grok (xAI) (página Módulos).", modulos: true, semLicenca: false },
   { nome: "meu-bot-video", rotulo: "Vídeos", descricao: "Vídeos cartoon de divulgação: a pessoa conta a ideia numa frase, escolhe o estilo, e o agente escreve a história, monta o vídeo e pede o OK em cada etapa. É o módulo Vídeos (página Módulos) e o app meu-bot-video-staging.", modulos: true, semLicenca: false },
   { nome: "meu-bot-compartilhado", rotulo: "Claude Code Compartilhado", descricao: "O Claude Code numa máquina compartilhada (CCC): as contas do Claude são de todos, as do administrador e a que cada participante entra, num rodízio só. É o módulo Claude Code (página Módulos) e o app meu-bot-compartilhado-staging.", modulos: true, semLicenca: false },
@@ -245,7 +245,7 @@ export const esquemaDe = (p: Produto): string => p.nome;
  *
  * A linha da tabela com `herdaDe: "meu-bot-staging"` (o inspector) é o último derivado antigo, de saída para o
  * repositório dele; enquanto não sai, uma ficha externa pode repetir o nome e o bundle id dela. O meu-bot-diego-staging
- * já saiu: mora em github.com/diegofornalha/meu-bot-diego-app.
+ * foi aposentado em 29 dez 2026: os módulos dele entram pela licença (o add-on meu-bot-diego), em qualquer app.
  */
 const ehDerivadoDaTabela = (p: Produto): boolean => p.herdaDe === "meu-bot-staging";
 /** Os apps do core: a tabela sem os derivados antigos. */

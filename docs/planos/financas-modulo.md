@@ -58,7 +58,8 @@ Issue #312, cartão no quadro e este arquivo.
 - **Fica:** `meu-bot-finance` em `ADDONS` (app e backend) e no `conta-api`, porque é o que se compra e agora libera o módulo.
 
 ### 5. Arrumação
-- Remover o `meu-bot-finance-staging.app` instalado, com o OK do usuário.
+- Remover o `meu-bot-finance-staging.app` instalado, com o OK do usuário. **Feita em 29 dez 2026**: o app, a pasta de
+  dados e as preferências foram para a Lixeira deste Mac.
 - Fechar a #312.
 
 ## Verificação
