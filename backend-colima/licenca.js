@@ -175,10 +175,10 @@ const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-vid
  */
 const MODULOS_SEM_LICENCA = ['meu-bot-diego'];
 /**
- * Módulos que vêm com o Pro, sem adicional próprio (o MCP, decisão do dono em 28 dez 2026). Instalar é livre, pelo link;
+ * Módulos que vêm com o Pro, sem adicional próprio (o MCP e a Agenda, decisão do dono em 28 dez 2026). Instalar é livre, pelo link;
  * a trava é aqui: sem o Pro em vigor, nada deles chega ao agente. Não são add-ons, por isso ficam fora de ADDONS.
  */
-const MODULOS_DO_PRO = ['meu-bot-mcp'];
+const MODULOS_DO_PRO = ['meu-bot-mcp', 'meu-bot-agenda'];
 /** Os módulos de um produto valem nesta máquina (turno do agente): sem licença por desenho, do Pro, ou o add-on liberado. */
 const moduloOk = (license, nome, now = Date.now()) => MODULOS_SEM_LICENCA.includes(nome) || (MODULOS_DO_PRO.includes(nome) ? proOk(license, now) : produtoOk(license, nome, now));
 /** O financeiro: o add-on meu-bot-finance contratado (o Pro sozinho não libera). */

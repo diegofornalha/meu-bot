@@ -50,6 +50,7 @@ const { faxinar } = require('./faxina');
 const suporteMensagens = require('./suporte-mensagens');
 const { regrasDosAnexos } = require('./anexos');
 const moduloEscrever = require('./modulo-escrever');
+const moduloTarefa = require('./modulo-tarefa');
 const esforcoClaude = require('./esforco-claude');
 
 const ROOT = __dirname;
@@ -57,7 +58,7 @@ const ENV = loadEnv(path.join(ROOT, '.env'));
 const KEY = ENV.OPENAI_COMPAT_KEY || process.env.OPENAI_COMPAT_KEY || '';
 /** Chave própria do agente do WhatsApp (CRM_AGENT_KEY): identifica quem chama; o CRM recusa exclusão vinda dela. */
 const AGENT_KEY = ENV.CRM_AGENT_KEY || process.env.CRM_AGENT_KEY || '';
-/** Chave dos módulos de produto (MODULOS_KEY): só abre /v1/meu-bot/avisar (modulos.js), /v1/meu-bot/escrever (modulo-escrever.js) e /v1/meu-bot/modulo-acesso. */
+/** Chave dos módulos de produto (MODULOS_KEY): só abre /v1/meu-bot/avisar (modulos.js), /v1/meu-bot/escrever (modulo-escrever.js), /v1/meu-bot/tarefa (modulo-tarefa.js) e /v1/meu-bot/modulo-acesso. */
 const MODULOS_KEY = ENV.MODULOS_KEY || process.env.MODULOS_KEY || '';
 const HOST = ENV.HOST || '127.0.0.1';
 const PORT = Number(ENV.PORT || 8080);
@@ -260,10 +261,16 @@ function pedirTexto({ model, messages, convId = null, sinal, minutos = 3 }) {
 const iaTexto = (prompt, convId) => pedirTexto({ model: 'claudecode', messages: [{ role: 'user', content: prompt }], convId });
 /** POST /v1/meu-bot/escrever: o texto que um módulo pede ao Claude desta máquina (modulo-escrever.js). */
 const escreverParaModulo = moduloEscrever.criar({ gerar: (messages, sinal) => pedirTexto({ model: 'escritor', messages, sinal, minutos: 5 }), sortear: () => crypto.randomBytes(6).toString('hex'), log });
-async function rotaEscrever(req, res) {
+/** POST /v1/meu-bot/tarefa: a tarefa que um módulo do Pro pede ao agente, na hora marcada (modulo-tarefa.js). */
+const tarefaDeModulo = moduloTarefa.criar({
+  liberado: (produto) => licenca.MODULOS_DO_PRO.includes(produto) && licenca.moduloOk(ensureLicense(), produto),
+  // O prazo é o do turno (limite-turno.js), com folga: quem encerra e explica é ele.
+  gerar: (messages, sinal) => pedirTexto({ model: 'tarefa', messages, sinal, minutos: Math.ceil(LIMITES_TURNO.totalMs / 60_000) + 2 }), log,
+});
+async function rotaEscrever(req, res, atender = escreverParaModulo) {
   // O módulo desistiu (a pessoa clicou em Parar): o turno do Claude para junto.
   const abort = new AbortController(); res.on('close', () => { if (!res.writableFinished) abort.abort(); });
-  try { return json(res, 200, await escreverParaModulo(await readBody(req, moduloEscrever.MAX_CORPO), abort.signal)); }
+  try { return json(res, 200, await atender(await readBody(req, moduloEscrever.MAX_CORPO), abort.signal)); }
   catch (e) { if (!abort.signal.aborted) json(res, e.status || 503, { error: { message: e.message, type: e.status && e.status < 500 ? 'invalid_request_error' : 'server_error', code: e.code || 'cli_failed' } }); }
 }
 // ---- WhatsApp em silêncio quando o Claude está fora (sem-claude.js) ----
@@ -367,6 +374,9 @@ const MODELS = {
   // turno), e não o `--permission-mode plan` da CLI, que ainda deixa o Bash gravar (prova de 28 dez 2026). `sessao`: usa
   // a mesma sessão do agente, que ao executar o plano continua de onde o estudo parou.
   planejar: { maxTurns: 80, cwd: AGENT_WORKSPACE, bypass: false, soLeitura: true, sessao: 'agente', description: 'estuda e propõe um plano, só com ferramentas de leitura; a conversa segue no agente' },
+  // Só para /v1/meu-bot/tarefa (modulo-tarefa.js): o agente sem ninguém olhando. Os módulos são os do agente, menos o que
+  // pede as tarefas (`semModulo`): uma tarefa não agenda outras.
+  tarefa: { maxTurns: 250, cwd: AGENT_WORKSPACE, bypass: true, oculto: true, modulosDe: 'agente', semModulo: 'meu-bot-agenda', regra: moduloTarefa.REGRA, description: 'tarefa agendada: o agente, sem ninguém na conversa' },
   // O WhatsApp do Hermes chama este: o agente, com as ferramentas do nível do tutorial 7 (nivel-ferramentas.js).
   whatsapp: { maxTurns: 30, cwd: AGENT_WORKSPACE, bypass: true, nivel: true, description: 'agente do WhatsApp (Hermes): como o agente, com as ferramentas do nível de liberdade do tutorial 7' },
   // Só para /v1/meu-bot/escrever (modulo-escrever.js). Nenhuma ferramenta existe no turno, nem as que só leem arquivo: o
@@ -914,7 +924,7 @@ async function chatCompletions(req, res) {
       // de "ação" (mensagem que pede uma tarefa ganha mais passos e um adendo). Sem módulos, tudo como antes.
       let doModulo = { mcp: {}, regras: [], acoes: [], bloqueadas: [], bloqueadasRecusadas: [], ids: [] };
       // O perfil sem ferramentas também não leva MCP nem regra de módulo.
-      if (profile.semFerramentas !== true) try { const lic = licenseView().license; doModulo = modulos.paraPerfil(name, (produto) => licenca.moduloOk(lic, produto), { nivel: nivelTurno }); } catch (e) { log(`módulos: ${e.message}`); }
+      if (profile.semFerramentas !== true) try { const lic = licenseView().license; doModulo = modulos.paraPerfil(profile.modulosDe || name, (produto) => produto !== profile.semModulo && licenca.moduloOk(lic, produto), { nivel: nivelTurno }); } catch (e) { log(`módulos: ${e.message}`); }
       // Ferramentas fora do turno: as do nível (só o WhatsApp tem) mais as que os módulos deste perfil pedem
       // (turno.json `bloqueadas`), em qualquer perfil Claude. Vão juntas em --disallowedTools (runClaude).
       const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas);
@@ -924,6 +934,7 @@ async function chatCompletions(req, res) {
       const acao = modulos.ajusteDaAcao(doModulo.acoes, ultimaFala ? messageText(ultimaFala) : '');
       const regrasModulos = [...doModulo.regras, ...(acao && acao.adendo ? [acao.adendo] : [])].join('\n\n');
       let identity = `Você responde dentro do meu-bot pelo Claude Code, perfil "${name}" (Anthropic). Se perguntarem qual modelo ou IA você é, diga exatamente isso.${browser ? `\n\n${navegador.BROWSER_RULE}${browser.dono && browser.dono.origem === 'whatsapp' ? `\n\n${navegador.NAV_WA_RULE}` : ''}` : ''}${gmail ? `\n\n${gmailPonte.GMAIL_RULE}` : ''}${ferramentas ? `\n\n${ferramentasPonte.FERRAMENTAS_RULE}` : ''}${avisoNivel ? `\n\n${avisoNivel}` : ''}${regrasModulos ? `\n\n${regrasModulos}` : ''}`;
+      if (profile.regra) identity += `\n\n${profile.regra}`;
       if (profile.soLeitura) identity += `\n\n${esforcoClaude.REGRA_PLANEJAR}`;
       plan = { ...plan, system: plan.system ? `${identity}\n\n${plan.system}` : identity };
       resumed = Boolean(plan.resume);
@@ -1138,6 +1149,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/health' && req.method === 'GET') return json(res, 200, { ok: true, models: listedModels().map((m) => m.id), ativos: chatsAtivos, esperando: filaDeFolga.esperando, appMinima: appMinima(), ...(vigia.ultima ? { maquina: vigia.ultima } : {}), ...(vigiaCota.ultima ? { cota: vigiaCota.ultima } : {}) });
   if (!authOk(req)) return json(res, 401, { error: { message: 'chave inválida', type: 'authentication_error', code: 'invalid_api_key' } });
   if (url.pathname === '/v1/meu-bot/escrever' && req.method === 'POST' && papelDe(req) !== 'agente') return rotaEscrever(req, res);
+  if (url.pathname === '/v1/meu-bot/tarefa' && req.method === 'POST' && papelDe(req) !== 'agente') return rotaEscrever(req, res, tarefaDeModulo);
   // Módulos de produto (MODULOS_KEY): fora a escrita, só a rota de aviso. Manda texto (e um arquivo) pelo WhatsApp da máquina ao dono
   // ou a um número; quem decide o destino é a opção do módulo, gravada pela pessoa no app.
   if (papelDe(req) === 'modulo') {
@@ -1147,7 +1159,7 @@ const server = http.createServer(async (req, res) => {
       // `teste` e `ate`: a página avisa que o período de teste do Pro está valendo, ou que acabou.
       return json(res, 200, { liberado: licenca.moduloOk(lic, String(url.searchParams.get('produto') || '')), teste: lic.status === 'trialing', ate: lic.expiresAt ?? lic.trialEnd, nivelWhatsapp: nivel.nivelAtual() });
     }
-    if (url.pathname !== '/v1/meu-bot/avisar' || req.method !== 'POST') return json(res, 403, { error: { message: 'a chave dos módulos só abre /v1/meu-bot/avisar, /v1/meu-bot/escrever e /v1/meu-bot/modulo-acesso', type: 'permission_error' } });
+    if (url.pathname !== '/v1/meu-bot/avisar' || req.method !== 'POST') return json(res, 403, { error: { message: 'a chave dos módulos só abre /v1/meu-bot/avisar, /v1/meu-bot/escrever, /v1/meu-bot/tarefa e /v1/meu-bot/modulo-acesso', type: 'permission_error' } });
     let b; try { b = JSON.parse(await readBody(req, 64 * 1024)); } catch (_) { return json(res, 400, { error: { message: 'JSON inválido', type: 'invalid_request_error' } }); }
     const texto = typeof b.texto === 'string' ? b.texto.trim().slice(0, 4000) : '';
     const para = typeof b.para === 'string' ? b.para.replace(/\D/g, '') : '';
