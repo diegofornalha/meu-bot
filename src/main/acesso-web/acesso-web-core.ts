@@ -70,6 +70,22 @@ export function lerPedido(texto: string): Pedido | null {
   }
 }
 
+/** Quanto de conversa vai numa leitura, em caracteres: longe do teto da criptografia mesmo com acentos e escapes. */
+export const LEITURA_MAX = 300_000;
+export interface MensagemDoCelular { indice: number; de: "pessoa" | "agente"; texto: string }
+/** As últimas mensagens, das mais novas para as mais antigas até caber. Uma sozinha maior que o teto vai cortada, e diz isso. */
+export function mensagensParaOCelular(ms: readonly { role: string; content: string }[], ultimas: number): MensagemDoCelular[] {
+  const r: MensagemDoCelular[] = [];
+  let sobra = LEITURA_MAX;
+  for (let i = ms.length - 1; i >= 0 && r.length < ultimas; i--) {
+    const m = ms[i]!, cabe = m.content.length <= sobra;
+    if (!cabe && r.length > 0) break;
+    r.unshift({ indice: i, de: m.role === "user" ? "pessoa" : "agente", texto: cabe ? m.content : `${m.content.slice(0, sobra)}\n\n(cortada: leia inteira no computador)` });
+    sobra -= m.content.length;
+  }
+  return r;
+}
+
 /** O nome que o navegador diz ter ("Safari no iPhone"): vem de fora, vira texto curto de uma linha. */
 export function nomeDoNavegador(texto: string): string | null {
   const j = objeto(texto);
@@ -92,6 +108,16 @@ export function lerNavegadores(raw: unknown): NavegadorAprovado[] {
 export function comNavegador(lista: readonly NavegadorAprovado[], n: NavegadorAprovado): NavegadorAprovado[] {
   return [n, ...lista.filter((x) => x.chave !== n.chave)].sort((a, b) => Date.parse(b.vistoEm) - Date.parse(a.vistoEm)).slice(0, NAVEGADORES_GUARDADOS_MAX);
 }
+
+/** O que o app guarda: a chave de ligar (vem desligada) e os navegadores aprovados. */
+export interface Guardado { ligado: boolean; navegadores: NavegadorAprovado[] }
+export const GUARDADO_VAZIO: Guardado = { ligado: false, navegadores: [] };
+export function lerGuardado(raw: unknown): Guardado {
+  const j = raw as { ligado?: unknown; navegadores?: unknown } | null;
+  return j === null || typeof j !== "object" ? GUARDADO_VAZIO : { ligado: j.ligado === true, navegadores: lerNavegadores(j.navegadores) };
+}
+/** "123 456": mais fácil de comparar nas duas telas. */
+export const codigoLegivel = (c: string): string => `${c.slice(0, 3)} ${c.slice(3)}`;
 
 /** Um sinal da conversa, como o celular recebe. */
 export type AoVivo = { conversa: string } & ({ s: "inicio" } | { s: "texto"; texto: string } | { s: "aviso"; texto: string } | { s: "erro"; texto: string } | { s: "fim"; motivo: string | null });

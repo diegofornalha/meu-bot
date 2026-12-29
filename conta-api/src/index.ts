@@ -46,7 +46,7 @@ import { itemPorSlug, nomesDosApps, selosDePlano } from "./marketplace-core.js";
 import { ADDONS_SO_CORTESIA } from "./pagamento-core.js";
 import { getAdminFerramentas, postAdminFerramentasLote, putAdminFerramenta } from "./rotas/admin-ferramentas.js";
 import { REVISAO_MARKETPLACE, llmsDoMarketplace, paginaDoMarketplace } from "./marketplace-pagina.js";
-import { getRemotoWs, postPasse } from "./rotas/remoto.js";
+import { getComputadores, getRemotoWs, postPasse, postRegistro } from "./rotas/remoto.js";
 import { deleteMembro, deleteOrg, getOrg, getOrgPublico, getOrgs, patchAdminOrg, patchMembro, patchOrg, postMembro, postOrg } from "./rotas/orgs.js";
 
 const SEGURANCA: Record<string, string> = {
@@ -116,6 +116,11 @@ async function pagina(req: Request, env: Env, url: URL): Promise<Response> {
 /** O console não carrega Firebase: só o próprio JS e a API. */
 const cspDoConsole = (env: Env): string => ["default-src 'self'", `script-src 'self'${extraGa(env).script}`, `connect-src 'self' ${env.API_ORIGIN}${extraGa(env).connect}`, "img-src 'self' data: https:", "style-src 'self'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
 /**
+ * A página do "Acesso pela web" (/remoto): mostra texto que veio do agente, então a regra é mais dura que a do console.
+ * Sem Analytics e sem imagem de fora, que levaria pedaços da conversa num endereço.
+ */
+const cspDoRemoto = (env: Env): string => ["default-src 'none'", "script-src 'self'", `connect-src ${env.API_ORIGIN} ${env.API_ORIGIN.replace(/^http/, "ws")}`, "img-src 'self' data:", "style-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join("; ");
+/**
  * O console é uma página só: /account/*, /organizations/*, /enterprise/<slug> e qualquer outro caminho servem o
  * index.html (o JS escolhe a seção pelo caminho e manda o desconhecido para a visão geral); só o que tem extensão
  * de arquivo é asset de public/console/. Antes, um caminho desconhecido era um 404 vazio, que o navegador mostra
@@ -124,10 +129,11 @@ const cspDoConsole = (env: Env): string => ["default-src 'self'", `script-src 's
 async function consolePagina(req: Request, env: Env, url: URL): Promise<Response> {
   if (url.pathname === "/robots.txt") return comCabecalhos(robotsFechado(), {});
   if (url.pathname === "/config.js") return comCabecalhos(configJs({ api: env.API_ORIGIN, auth: env.AUTH_ORIGIN, console: env.CONSOLE_ORIGIN, site: env.SITE_ORIGIN, canal: env.CANAL, ga: gaDoEnv(env), passkey: passkeyLigada(env) ? "1" : "", pagamentos: pagamentosLigados(env) ? "1" : "", cupomPix: cupomPixLigado(env) ? "1" : "", nomesDosApps: JSON.stringify(nomesDosApps()), selosDePlano: JSON.stringify(selosDePlano()), addons: JSON.stringify(addonsAVenda(env).map((a) => ({ nome: a.nome, rotulo: a.rotulo, centavos: a.centavos }))), addonsCortesia: JSON.stringify(Object.entries(ADDONS_SO_CORTESIA).filter(([nome]) => !addonsAVenda(env).some((a) => a.nome === nome)).map(([nome, rotulo]) => ({ nome, rotulo }))), extras: JSON.stringify(extrasAVenda(env).map((x) => ({ tipo: x.tipo, nome: x.nome, rotulo: x.rotulo, centavos: x.centavos, ...(x.deCentavos === undefined ? {} : { deCentavos: x.deCentavos }) }))), marketplace: JSON.stringify(await marketplaceDoEnv(env)) }), {});
-  const caminho = /\.[a-z0-9]{1,8}$/i.test(url.pathname) && !url.pathname.endsWith(".html") ? url.pathname : "/console/index.html";
+  const remoto = /^\/remoto(?:\/|$)/.test(url.pathname);
+  const caminho = /\.[a-z0-9]{1,8}$/i.test(url.pathname) && !url.pathname.endsWith(".html") ? url.pathname : remoto ? "/remoto/index.html" : "/console/index.html";
   const res = await env.ASSETS.fetch(new Request(new URL(caminho, url.origin).toString(), { method: "GET", headers: req.headers }));
   // Tudo sem cache: o console muda junto com a API, e um JS velho de 5 min já mostrou tela errada depois de um deploy.
-  return comCabecalhos(res, { "content-security-policy": cspDoConsole(env), "cache-control": "no-store" });
+  return comCabecalhos(res, { "content-security-policy": remoto ? cspDoRemoto(env) : cspDoConsole(env), "cache-control": "no-store" });
 }
 
 async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown>) => void): Promise<Response> {
@@ -149,7 +155,7 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
   else if (rota.startsWith("GET /provisionador/") || rota.startsWith("POST /provisionador/")) return comCabecalhos((await rotaProvisionador(rota, req, env, url)) ?? json({ erro: "rota desconhecida" }, 404), {});
   // Webhook da AbacatePay: sem login (prova a origem pelo secret e o corpo pela assinatura) e sem CORS.
   else if (rota === "POST /pagamentos/abacatepay") return comCabecalhos(await postWebhookAbacate(req, env, url, espera), {});
-  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^(GET|POST) \/conta\/recados(\/|$)/.test(rota) || /^POST \/conta\/devices\//.test(rota) || rota === "POST /conta/remoto/passe" || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
+  else if (rota === "POST /sessao/sair" || rota === "POST /sessao/console" || rota === "GET /conta/passkeys" || rota === "POST /conta/passkeys" || rota === "POST /conta/passkeys/opcoes" || /^DELETE \/conta\/passkeys\/[A-Za-z0-9_-]{1,1400}$/.test(rota) || rota === "GET /conta" || rota === "PATCH /conta" || rota === "DELETE /conta" || rota === "POST /conta/senha" || rota === "POST /conta/assinatura" || rota === "GET /conta/acesso" || rota === "POST /conta/acesso" || rota === "POST /conta/assinatura/cancelar" || /^(POST|DELETE) \/conta\/maquinas(\/|$)/.test(rota) || /^DELETE \/conta\/devices\//.test(rota) || /^(GET|POST) \/conta\/recados(\/|$)/.test(rota) || /^POST \/conta\/devices\//.test(rota) || rota === "POST /conta/remoto/passe" || rota === "GET /conta/remoto/computadores" || rota === "POST /conta/remoto/registro" || /^(GET|POST|PATCH|DELETE) \/orgs(\/|$)/.test(rota) || rota.startsWith("GET /admin/") || rota.startsWith("POST /admin/") || rota.startsWith("PATCH /admin/") || rota.startsWith("PUT /admin/") || rota.startsWith("DELETE /admin/")) {
     const auth = await autenticar(req, env);
     const atender = /^POST \/admin\/pedidos\/([A-Za-z0-9-]{1,40})\/atender$/.exec(rota);
     const licenca = /^PATCH \/admin\/contas\/([A-Za-z0-9-]{1,40})\/licenca$/.exec(rota);
@@ -216,6 +222,8 @@ async function api(req: Request, env: Env, url: URL, espera: (p: Promise<unknown
     else if (suporteRemotoAdmin !== null) res = await getSuporteRemotoDoDevice(auth, env, suporteRemotoAdmin[1]!, suporteRemotoAdmin[2]!);
     else if (maquinaVista !== null) res = maquinaVista[1] === "POST" ? await postMaquinaVista(auth, env, maquinaVista[2]!, req) : await deleteMaquinaVista(auth, env, maquinaVista[2]!);
     else if (rota === "POST /conta/remoto/passe") res = await postPasse(auth, env, req);
+    else if (rota === "GET /conta/remoto/computadores") res = await getComputadores(auth, env);
+    else if (rota === "POST /conta/remoto/registro") res = await postRegistro(auth, env, req);
     else if (rota === "GET /conta/passkeys") res = await getPasskeys(auth, env);
     else if (rota === "POST /conta/passkeys/opcoes") res = await postPasskeyOpcoes(auth, env);
     else if (rota === "POST /conta/passkeys") res = await postPasskey(auth, env, req);

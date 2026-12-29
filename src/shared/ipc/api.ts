@@ -9,7 +9,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, StatuslineEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -44,6 +44,12 @@ export interface MainEvents {
   "ui:focus-conversation": ConversationRef;
   /** Chegou uma mensagem do Suporte Claude numa conversa desta máquina (`conversa` = como ela fica, para quem ainda não a tem). */
   "suporte:mensagem": { conversationId: string; mensagem: SuporteNaConversa; conversa: StoredConversationView };
+  /** Acesso pela web: o celular mandou `texto` (null = só criou a conversa); `conversa` = como ela estava antes. */
+  "chat:da-web": { conversationId: string; texto: string | null; conversa: StoredConversationView };
+  /** O turno pedido pelo celular acabou, bem ou mal: a conversa está livre. */
+  "chat:da-web-fim": ConversationRef;
+  /** A chave de ligar, a conexão ou os navegadores do Acesso pela web mudaram. */
+  "acesso-web:mudou": AcessoWebEstado;
   "chat:context": ContextEvent;
   "memory:changed": MemoryView;
   /** Texto vindo da janela de entrada rápida; responder com quickAck. */
@@ -354,6 +360,12 @@ export interface MeuBotClientApi {
   /** "Assinar" do cartão em Módulos: o checkout do adicional da fila no navegador. */
   filaAssinar(): Promise<ModuloAssinarResultado>;
   /** O adicional Status line: liberada (super admin, Pro ou o adicional na conta), ou a oferta. */
+  /** Acesso pela web (add-on meu-bot-acesso-web): o estado, a compra, a chave de ligar e "Remover acesso" de um navegador. */
+  acessoWebEstado(): Promise<AcessoWebEstado>;
+  acessoWebConferir(): Promise<AcessoWebEstado>;
+  acessoWebAssinar(): Promise<ModuloAssinarResultado>;
+  acessoWebMudar(ligar: boolean): Promise<AcessoWebEstado>;
+  acessoWebRemover(chave: string): Promise<AcessoWebEstado>;
   statuslineEstado(): Promise<StatuslineEstado>;
   /** Relê a conta (depois da compra no Marketplace) e devolve o estado da status line. */
   statuslineConferir(): Promise<StatuslineEstado>;

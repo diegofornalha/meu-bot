@@ -1,8 +1,11 @@
 # "Acesso pela web": usar o meu-bot pelo celular, sem app de loja
 
 > Aprovado pelo dono em 29 dez 2026.
-> **Etapa 1 (este PR):** servidor, criptografia, ponta do computador e envio sem depender da janela, tudo testado. Nada
-> liga isto no app ainda.
+> **Etapa 1 (PR 848, no `main`):** servidor, criptografia, ponta do computador e envio sem depender da janela, tudo testado. Nada
+> ligava isto no app.
+> **Etapa 2:** a página do celular, o cartão em Módulos com a chave de ligar, a pergunta e a lista de navegadores.
+> A pergunta "Permitir este navegador?" é uma caixa do sistema, e não uma tela do app: o controle externo (MCP) clica no
+> que é da janela, e um agente não pode aprovar um navegador no lugar da pessoa.
 > **Passou para a etapa 2**, junto da chave de ligar: guardar a chave do computador e os navegadores aprovados, abrir a
 > conexão no app, a auditoria de aprovar e remover, a bolha da mensagem que veio do celular e a recusa no
 > Claude Code Compartilhado e no app de gestão.
