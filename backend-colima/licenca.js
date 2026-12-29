@@ -175,10 +175,12 @@ const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-vid
  */
 const MODULOS_SEM_LICENCA = ['meu-bot-diego'];
 /**
- * Módulos que vêm com o Pro, sem adicional próprio (o MCP e a Agenda, decisão do dono em 28 dez 2026). Instalar é livre, pelo link;
- * a trava é aqui: sem o Pro em vigor, nada deles chega ao agente. Não são add-ons, por isso ficam fora de ADDONS.
+ * Módulos que vêm com o Pro, sem adicional próprio (o MCP e a Agenda, decisão do dono em 28 dez 2026; o Conexões, em 29 dez).
+ * Instalar é livre, pelo link; a trava é aqui: sem o Pro em vigor, nada deles chega ao agente. Não são add-ons, por isso
+ * ficam fora de ADDONS. O Conexões (catálogo de serviços por MCP, com login pelo navegador) não é o módulo MCP (servidores
+ * que a pessoa cadastra à mão) nem o Controle externo (MCP), em que o app é o servidor.
  */
-const MODULOS_DO_PRO = ['meu-bot-mcp', 'meu-bot-agenda'];
+const MODULOS_DO_PRO = ['meu-bot-mcp', 'meu-bot-agenda', 'meu-bot-conexoes'];
 /**
  * Módulos livres: um por agente de IA (decisão do dono em 28 dez 2026). Valem em qualquer plano, o grátis incluído, com
  * a conta ou a chave da própria pessoa. Não são add-ons, por isso ficam fora de ADDONS.
