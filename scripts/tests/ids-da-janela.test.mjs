@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 const ler = (p) => readFileSync(new URL(`../../src/renderer/${p}`, import.meta.url), "utf8");
 
 test("index.html: cada id aparece uma vez só", () => {
-  const ids = [...ler("index.html").replace(/<!--[\s\S]*?-->/g, "").matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  const ids = [...ler("index.html").matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(ids.length > 100);
   assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), []);
 });

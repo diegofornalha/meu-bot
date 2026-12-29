@@ -28,7 +28,7 @@ import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicio
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
-import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
+import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, WHATSAPP_PUBLICAR, fraseDoTopo } from "./modulos-vitrine-core.js";
 import { CATEGORIA_GRATIS, MODULOS_GRATIS, TEXTO_GRATIS, TITULO_GRATIS, cartaoGratis } from "./modulos-gratis-core.js";
 import { codigoDaResposta } from "./modulos-resposta-core.js";
 import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
@@ -558,6 +558,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const faixaFechada = (): boolean => { try { return localStorage.getItem(CHAVE_FAIXA_FECHADA) === "1"; } catch { return false; } };
   const fecharFaixa = (): void => { try { localStorage.setItem(CHAVE_FAIXA_FECHADA, "1"); } catch { /* sem armazenamento: fecha só até repintar */ } render(); };
   const abrirGuia = (): void => { guia = true; render(); panel.scrollTop = 0; };
+  const abrirWhatsapp = (): void => { void deps.api.openExternal(WHATSAPP_PUBLICAR).catch((e: unknown) => { erro = `Não consegui abrir o WhatsApp: ${ipcErrorText(e)}`; render(); }); };
   /** Volta à lista (se o guia estava na frente) e leva o foco ao campo do link. */
   const irAoImportar = (): void => { guia = false; focarImportar = true; render(); };
 
@@ -1037,7 +1038,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     }
     aberto = null;
     panel.classList.toggle("modulos-lista", !guia);
-    if (guia) { panel.append(guiaDeCriar({ aoVoltar: () => { guia = false; render(); }, aoImportar: irAoImportar })); return; }
+    if (guia) { panel.append(guiaDeCriar({ aoVoltar: () => { guia = false; render(); }, aoImportar: irAoImportar, aoWhatsapp: abrirWhatsapp })); return; }
     // A página junta o que já vem no meu-bot e os produtos, e cada bloco leva o seu nome. Os botões do topo ficam ao lado
     // do título, no tamanho do texto (abaixo da frase quando a página é estreita).
     const temProdutos = deps.temProdutos();
@@ -1056,7 +1057,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     }
     acoes.push(mk);
     panel.append(topoDaLista("Módulos", fraseDoTopo(temProdutos, deps.maquinaCompartilhada), acoes));
-    const faixa = (): void => { if (!faixaFechada()) panel.append(faixaParaQuemCria({ aoPasso: (a) => { if (a === "guia") abrirGuia(); else irAoImportar(); }, aoMarketplace: (b) => abrirMarketplace(b, null), aoFechar: fecharFaixa })); };
+    const faixa = (): void => { if (!faixaFechada()) panel.append(faixaParaQuemCria({ aoPasso: (a) => { if (a === "guia") abrirGuia(); else if (a === "whatsapp") abrirWhatsapp(); else irAoImportar(); }, aoMarketplace: (b) => abrirMarketplace(b, null), aoFechar: fecharFaixa })); };
     const meus = (l: ModulosLista | undefined): void => {
       panel.append(blocoMeus(l));
       if (!focar) return;
