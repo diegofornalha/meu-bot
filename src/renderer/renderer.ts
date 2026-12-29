@@ -1140,6 +1140,10 @@ function abrirCartao(tab: Tab): void {
     titulo: () => tab.titleEl.title || tab.titleEl.textContent || "Nova conversa",
     linhas: () => linhasDoCartao({ ...vista(), model: tab.model }, { rotuloDaMaquina: hostLabel(tab.host), custo: caps.custoNaConversa, tituloDe: (id) => { const v = index.get(id); return v === undefined ? undefined : titleOf(v); } }),
     aoRenomear: (valor) => aplicarNome(tab, valor),
+    // "Abrir em": só onde o app tem a ponte Este computador; o main confere a máquina e guarda o caminho.
+    pasta: () => (caps.ponteLocal ? window.meuBot.abrirEmListar() : Promise.resolve(null)),
+    aoAbrirEm: (id) => window.meuBot.abrirEmAbrir(id),
+    aoCopiarCaminho: (pasta, copiado) => { void navigator.clipboard.writeText(pasta).then(copiado, () => sidebarNotice("✗ Não deu para copiar")); },
     // O cartão continua aberto por trás do menu: renomear e copiar acontecem nele; o resto é o menu do clique direito.
     aoMenu: async (cartao, ponto) => {
       const acao = await pedirMenuDaAba(tab, ponto);
