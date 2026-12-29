@@ -122,9 +122,12 @@ export type ControleExternoEstado = AnexosEstado & { peloPro: boolean };
 
 /**
  * O "Acesso pela web" (add-on meu-bot-acesso-web): aqui `ligado` é a chave da pessoa, que vem desligada. `conectado` = este
- * computador está no ar para a página (`endereco`); `dentro` = o navegador está usando agora.
+ * computador está no ar para a página (`endereco`); `dentro` = o navegador está usando agora. `acordado` = segurar o sono do
+ * computador enquanto ele está na tomada; `aoEncerrar` = o que acontece quando a pessoa encerra o app com o acesso ligado.
  */
-export type AcessoWebEstado = AnexosEstado & { conectado: boolean; endereco: string; navegadores: { chave: string; nome: string; vistoEm: string; dentro: boolean }[] };
+export type AoEncerrar = "perguntar" | "fundo" | "tudo";
+export interface AcessoWebPreferencias { acordado?: boolean; aoEncerrar?: AoEncerrar }
+export type AcessoWebEstado = AnexosEstado & { conectado: boolean; endereco: string; acordado: boolean; naTomada: boolean; aoEncerrar: AoEncerrar; navegadores: { chave: string; nome: string; vistoEm: string; dentro: boolean }[] };
 
 /** Mensagem do Suporte Claude guardada na conversa (fora do histórico do agente, para não mexer na retomada da sessão). */
 export interface SuporteNaConversa {

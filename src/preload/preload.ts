@@ -206,6 +206,7 @@ const clientApi: MeuBotClientApi = {
   acessoWebConferir: () => ipcRenderer.invoke("acesso-web:conferir", {}),
   acessoWebAssinar: () => ipcRenderer.invoke("acesso-web:assinar", {}),
   acessoWebMudar: (ligar: boolean) => ipcRenderer.invoke("acesso-web:mudar", { ligar }),
+  acessoWebPreferir: (p) => ipcRenderer.invoke("acesso-web:preferir", p),
   acessoWebRemover: (chave: string) => ipcRenderer.invoke("acesso-web:remover", { chave }),
   statuslineEstado: () => ipcRenderer.invoke("statusline:estado", {}),
   statuslineConferir: () => ipcRenderer.invoke("statusline:conferir", {}),

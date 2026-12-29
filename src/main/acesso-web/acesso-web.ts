@@ -4,10 +4,10 @@
  * A pergunta é uma caixa do sistema de propósito: o controle externo (MCP) clica no que é da janela, e um agente não pode
  * aprovar um navegador no lugar da pessoa.
  */
-import { app, dialog, Notification, safeStorage } from "electron";
+import { app, dialog, Notification, powerMonitor, powerSaveBlocker, safeStorage } from "electron";
 import fs from "node:fs";
 import path from "node:path";
-import type { AcessoWebEstado, ModuloAssinarResultado } from "../../shared/ipc";
+import type { AcessoWebEstado, AoEncerrar, ModuloAssinarResultado } from "../../shared/ipc";
 import { exportarIdentidade, importarIdentidade, novaIdentidade, type Identidade } from "../../shared/acesso-web-cripto";
 import { ADDON_ACESSO_WEB, temAcessoWeb } from "../../shared/acesso-web";
 import { getLastHost } from "../app/settings";
@@ -21,7 +21,7 @@ import { licencaDaConta } from "../licenca/licenca-maquina";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log as logGeral } from "../maquina/tunnel";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { GUARDADO_VAZIO, codigoLegivel, lerGuardado, sinalAoVivo, type Guardado } from "./acesso-web-core";
+import { GUARDADO_VAZIO, codigoLegivel, deveFicarAcordado, lerAoEncerrar, lerGuardado, sinalAoVivo, type Guardado } from "./acesso-web-core";
 import { atenderPedido } from "./atender";
 import { PontaDoComputador, type PedidoDeAprovacao, type Soquete } from "./ponta";
 
@@ -77,6 +77,19 @@ async function perguntar(p: PedidoDeAprovacao): Promise<boolean> {
   return sim;
 }
 
+/** Ligado e com direito. Sem conexão agora ainda conta: a rede volta. */
+const noAr = (): boolean => ponta !== null && !ponta.negada;
+/** O bloqueio de sono do sistema, ligado e desligado conforme a tomada, a escolha da pessoa e a chave do acesso. A tela pode apagar. */
+let bloqueio: number | null = null;
+const naTomada = (): boolean => !powerMonitor.isOnBatteryPower();
+function ajustarSono(): void {
+  const deve = deveFicarAcordado({ noAr: noAr(), acordado: ler().acordado, naTomada: naTomada() });
+  if (deve === (bloqueio !== null)) return;
+  if (bloqueio === null) bloqueio = powerSaveBlocker.start("prevent-app-suspension");
+  else { powerSaveBlocker.stop(bloqueio); bloqueio = null; }
+  log(bloqueio === null ? "o computador pode dormir" : "segurando o sono do computador (na tomada)");
+}
+
 async function ajustar(trocarChave = false): Promise<void> {
   clearTimeout(novaTentativa);
   conferirDono();
@@ -109,12 +122,14 @@ export async function estadoDoAcessoWeb(): Promise<AcessoWebEstado> {
     liberado, incluido, logado: conta !== null, ligado: liberado && ler().ligado,
     aVenda: liberado || !cabe() ? null : (await ofertaDoProduto(LOCAL_HOST, ADDON_ACESSO_WEB).catch(() => null))?.aVenda ?? null,
     conectado: ponta?.conectada ?? false, endereco: enderecoDoAcessoWeb().pagina,
+    acordado: ler().acordado, naTomada: naTomada(), aoEncerrar: ler().aoEncerrar,
     navegadores: ler().navegadores.map((n) => ({ chave: n.chave, nome: n.nome, vistoEm: n.vistoEm, dentro: dentro.includes(n.chave) })),
   };
 }
 let avisando = false;
 /** Junta os avisos seguidos num só. */
 function avisar(): void {
+  ajustarSono();
   if (avisando) return;
   avisando = true;
   setTimeout(() => { avisando = false; void estadoDoAcessoWeb().then((e) => { broadcast("acesso-web:mudou", e); }).catch(() => { /* a janela relê ao abrir Módulos */ }); }, 50);
@@ -141,13 +156,25 @@ export async function removerNavegador(chave: unknown): Promise<AcessoWebEstado>
   return estadoDoAcessoWeb();
 }
 
+/** "Manter este computador acordado" e "Ao encerrar o app". Só o que veio no formato muda. */
+export async function preferirNoAcessoWeb(p: unknown): Promise<AcessoWebEstado> {
+  const j = (p ?? {}) as { acordado?: unknown; aoEncerrar?: unknown };
+  escrever({ ...ler(), ...(typeof j.acordado === "boolean" ? { acordado: j.acordado } : {}), ...(typeof j.aoEncerrar === "string" ? { aoEncerrar: lerAoEncerrar(j.aoEncerrar) } : {}) });
+  avisar();
+  return estadoDoAcessoWeb();
+}
+/** Para quem decide a saída do app (segundo-plano.ts): há acesso ligado, está conectado, e o que a pessoa escolheu. */
+export const situacaoDoAcessoWeb = (): { noAr: boolean; conectado: boolean; aoEncerrar: AoEncerrar } => ({ noAr: noAr(), conectado: ponta?.conectada ?? false, aoEncerrar: ler().aoEncerrar });
+
 /** O computador acordou ou a rede voltou: liga de novo sem esperar. */
 export const acordarAcessoWeb = (): void => { if (ponta !== null) ponta.acordar(); else if (ler().ligado) ajustarSemEsperar(); };
-export function encerrarAcessoWeb(): void { vez++; clearTimeout(novaTentativa); ponta?.desligar(); ponta = null; ouvirHost(null); }
+export function encerrarAcessoWeb(): void { vez++; clearTimeout(novaTentativa); ponta?.desligar(); ponta = null; ouvirHost(null); if (bloqueio !== null) { powerSaveBlocker.stop(bloqueio); bloqueio = null; } }
 export function iniciarAcessoWeb(): void {
   if (!cabe()) return;
   // Saiu da conta: quem entrar depois não herda nem a chave de ligar nem os navegadores aprovados.
   aoSair(() => { esquecer(); ajustarSemEsperar(); });
   aoEntrar(ajustarSemEsperar);
+  powerMonitor.on("on-ac", avisar);
+  powerMonitor.on("on-battery", avisar);
   ajustarSemEsperar();
 }

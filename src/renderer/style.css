@@ -1942,6 +1942,11 @@ table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: var(--muted); }
 .acesso-web-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .acesso-web-lista li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .acesso-web-lista li > div { display: flex; flex-direction: column; }
+.acesso-web-pref { display: flex; flex-direction: column; gap: 6px; }
+.acesso-web-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.acesso-web-linha > span { flex: 1 1 0; min-width: 9em; }
+.acesso-web-linha input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.acesso-web-linha select { font: inherit; max-width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); }
 .acesso-web-line { margin: 0 10px; flex: none; }
 .modulo-cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .modulo-cartao-desc { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
