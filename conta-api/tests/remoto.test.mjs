@@ -131,7 +131,8 @@ test("pacote fora do formato, grande demais ou em excesso derruba só quem mando
 });
 test("no máximo cinco navegadores; tirar o computador da conta derruba todos", async () => {
   const pc = await ponta(ANA, "computador"), navs = []; for (let i = 0; i < 5; i++) navs.push(await ponta(ANA, "navegador"));
-  assert.equal((await abrir((await pedir(ANA, "navegador")).corpo.passe)).status, 429);
+  const { passe } = (await pedir(ANA, "navegador")).corpo; assert.equal((await abrir(passe)).status, 429);
+  navs.pop().ws.close(1000, ""); await pc.quando((m) => m.t === "saiu"); const r = await abrir(passe); assert.equal(r.status, 101, "sala cheia não gasta o passe"); r.webSocket.accept();
   assert.equal((await chamar("DELETE", `/conta/devices/${PC[ANA]}`, await token(ANA))).status, 200);
   assert.equal(await pc.fechou(), 4003); for (const n of navs) assert.equal(await n.fechou(), 4003);
   assert.equal((await pedir(ANA, "navegador")).status, 403);

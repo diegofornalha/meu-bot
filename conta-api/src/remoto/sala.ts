@@ -25,9 +25,10 @@ export class SalaRemota {
     // Uso único: o segundo uso do mesmo passe é recusado, mesmo dentro do prazo.
     const usado = `passe:${p.jti}`;
     if (await this.state.storage.get(usado) !== undefined) return new Response("passe já usado", { status: 401 });
+    // Sala cheia não gasta o passe.
+    if (p.papel === "navegador" && this.#pontas("navegador").length >= NAVEGADORES_MAX) return new Response("navegadores demais ao mesmo tempo", { status: 429 });
     await this.state.storage.put(usado, p.exp);
 
-    if (p.papel === "navegador" && this.#pontas("navegador").length >= NAVEGADORES_MAX) return new Response("navegadores demais ao mesmo tempo", { status: 429 });
     if (p.papel === "computador") for (const [ws] of this.#pontas("computador", p.app)) fechar(ws, FECHOU.trocado, "outra conexão deste app");
     const { 0: cliente, 1: nosso } = new WebSocketPair();
     const eu: Ponta = { id: crypto.randomUUID(), papel: p.papel, app: p.app, conta: p.conta, device: p.device, desde: Date.now() };
