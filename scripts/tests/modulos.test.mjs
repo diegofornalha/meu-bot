@@ -398,12 +398,37 @@ test("semCrSh: tira o CR dos scripts copiados do Windows, sem mexer em binário"
 test("módulo do Pro (MCP): vale com o Pro em vigor, nunca pelo catálogo de add-ons", () => {
   const lic = require("../../backend-colima/licenca.js");
   const l = (x) => ({ plan: "pro", status: "active", produtos: [], ...x });
-  assert.deepEqual(lic.MODULOS_DO_PRO, ["meu-bot-mcp", "meu-bot-agenda"]);
+  assert.deepEqual(lic.MODULOS_DO_PRO, ["meu-bot-mcp", "meu-bot-agenda", "meu-bot-conexoes"]);
   assert.ok(!ADDONS.some((a) => lic.MODULOS_DO_PRO.includes(a.nome)), "não se compra avulso");
   assert.equal(lic.moduloOk(l({}), "meu-bot-mcp"), true);
   assert.equal(lic.moduloOk(l({ status: "trialing" }), "meu-bot-mcp"), true);
   for (const x of [{ plan: "free", status: "free" }, { status: "expired" }, { expiresAt: "2020-01-01T00:00:00Z" }]) assert.equal(lic.moduloOk(l(x), "meu-bot-mcp"), false, JSON.stringify(x));
   assert.equal(lic.moduloOk(l({}), "meu-bot-finance"), false, "o Pro não passa a liberar os outros módulos");
+});
+
+test("módulo Conexões: é do Pro, e o que ele grava chega só ao chat do agente, com o token do login no lugar da variável", () => {
+  const lic = require("../../backend-colima/licenca.js");
+  const l = (x) => ({ plan: "pro", status: "active", produtos: [], ...x });
+  assert.equal(lic.moduloOk(l({}), "meu-bot-conexoes"), true);
+  assert.equal(lic.moduloOk(l({ status: "trialing" }), "meu-bot-conexoes"), true);
+  assert.equal(lic.moduloOk(l({ plan: "free", status: "free" }), "meu-bot-conexoes"), false, "não é módulo livre");
+  assert.ok(!lic.MODULOS_LIVRES.includes("meu-bot-conexoes") && !ADDONS.some((a) => a.nome === "meu-bot-conexoes"));
+  // O formato do `turno()` do módulo (conexoes/servidores.mjs): só `mcp`, só o perfil `agente`, o token numa variável do .env.
+  const base = mkdtempSync(join(tmpdir(), "conexoes-"));
+  mkdirSync(join(base, "conexoes")); writeFileSync(join(base, "conexoes", "ligado"), "");
+  writeFileSync(join(base, "conexoes.env"), "C_0A1B=token-do-login\nC_2C3D=chave\n");
+  writeFileSync(join(base, "conexoes", "turno.json"), JSON.stringify({ produto: "meu-bot-conexoes", perfis: ["agente"], mcp: {
+    notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer ${C_0A1B}" } },
+    context7: { type: "http", url: "https://mcp.context7.com/mcp" },
+    exa: { type: "http", url: "https://mcp.exa.ai/mcp?${C_2C3D}" } } }));
+  const de = (perfil, produtoOk) => mb.paraPerfil(perfil, produtoOk, { base, conf: base, nivel: "age" }).mcp;
+  const pro = (nome) => lic.moduloOk(l({}), nome), gratis = (nome) => lic.moduloOk(l({ plan: "free", status: "free" }), nome);
+  assert.deepEqual(de("agente", pro), {
+    notion: { type: "http", url: "https://mcp.notion.com/mcp", headers: { Authorization: "Bearer token-do-login" } },
+    context7: { type: "http", url: "https://mcp.context7.com/mcp" },
+    exa: { type: "http", url: "https://mcp.exa.ai/mcp?chave" } });
+  assert.deepEqual(de("whatsapp", pro), {}, "nada no WhatsApp: quem escreve ali não é a pessoa");
+  assert.deepEqual(de("agente", gratis), {}, "sem o Pro, nada chega ao agente");
 });
 
 test("mcpPorPerfil: cada MCP só no lugar dele; no WhatsApp, só no nível \"age\"", () => {

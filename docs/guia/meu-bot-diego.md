@@ -36,6 +36,17 @@ core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-di
   sem o Pro em vigor, período de teste incluído, nada dele chega ao agente. A página dele pergunta isso em
   `GET /v1/meu-bot/modulo-acesso?produto=…`, com a chave do `modulos/backend.json`:
   `{ liberado, teste, ate, nivelWhatsapp }`.
+- **Módulo Conexões (backend 1.18.48):** o `conexoes` (repositório meu-bot-conexoes, porta 8893) guarda um catálogo de
+  serviços recomendados por MCP (Notion, Linear, Sentry…), faz o login de cada um pelo navegador e importa o que a
+  pessoa já tem no Claude Code, no Claude Desktop, no Cursor, no Codex e no OpenCode. Também vem com o Pro
+  (`MODULOS_DO_PRO`). São três coisas com "MCP" no nome, e nenhuma é a outra: no **Controle externo (MCP)** o app é o
+  servidor e o Claude Code da pessoa é o cliente; no **módulo MCP** a pessoa cadastra à mão um servidor, por comando ou
+  URL, para o chat ou o WhatsApp; no **Conexões** o agente é o cliente de serviços de terceiros, só por URL e só no chat
+  (`perfis: ["agente"]`, `mcp` simples). O login OAuth é feito pelo módulo (descoberta, registro do cliente, PKCE e
+  renovação, `conexoes/oauth.mjs`), e não pelo `claude mcp login`: a CLI guarda o token por `CLAUDE_CONFIG_DIR`, e no
+  rodízio de contas cada conta tem a sua pasta, então o login valeria para uma só. O token fica no
+  `modulos/conexoes.env`, o `turno.json` o cita por `${VAR}`, e o módulo o renova antes de vencer; o backend lê os dois
+  no começo de cada turno, por isso um turno de mais de uma hora pode ver o token vencer no meio.
 - **Tarefa de um módulo (backend 1.18.42):** `POST /v1/meu-bot/tarefa`, com a mesma chave, `{ produto, tarefa, texto }` →
   `{ texto }` (`backend-colima/modulo-tarefa.js`). É o módulo `agenda` (repositório meu-bot-agenda) que a usa: o turno
   sai no perfil oculto `tarefa`, com os poderes e os módulos do agente, menos a própria agenda (`semModulo`), para uma
