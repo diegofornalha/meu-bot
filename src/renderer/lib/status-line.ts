@@ -141,16 +141,16 @@ const lista = (partes: string[]): string => (partes.length <= 1 ? partes.join(""
 const nomeDoMcp = (nome: string): string => nome.replace(/^plugin:[^:]+:/, "").replace(/^claude\.ai /, "");
 /**
  * Os MCPs da última resposta: na linha, quantos estavam ligados e, se for o caso, quantos falharam (a única coisa que
- * acende o aviso); na dica, os nomes, do que pede atenção para o que está bem. Qualquer outro estado da CLI (pending,
- * disabled…) conta como não ligado.
+ * acende o aviso); na dica, os nomes, do que pede atenção para o que está bem, e por último os que a pessoa desligou.
+ * Qualquer outro estado da CLI (pending…) conta como não ligado.
  */
 function segmentoDosMcps(mcps: readonly McpDoTurno[] | null, respondeu: boolean): Segment {
   const base = { kind: "mcps", grupo: "mcps" } as const;
   if (mcps === null) return { ...base, text: "—", vazio: true, title: respondeu ? "Quem respondeu não informou os MCPs" : "Aparece depois da próxima resposta" };
   const nomes = (quais: (estado: string) => boolean): string[] => mcps.filter((m) => quais(m.estado)).map((m) => nomeDoMcp(m.nome));
-  const ligados = nomes((e) => e === "connected"), falhas = nomes((e) => e === "failed"), semLogin = nomes((e) => e === "needs-auth");
-  const outros = nomes((e) => !["connected", "failed", "needs-auth"].includes(e));
-  const partes = ([[falhas, "Falhou", "Falharam"], [semLogin, "Pede login", "Pedem login"], [outros, "Não ligou", "Não ligaram"], [ligados, "Ligado", "Ligados"]] as const)
+  const ligados = nomes((e) => e === "connected"), falhas = nomes((e) => e === "failed"), semLogin = nomes((e) => e === "needs-auth"), desligados = nomes((e) => e === "disabled");
+  const outros = nomes((e) => !["connected", "failed", "needs-auth", "disabled"].includes(e));
+  const partes = ([[falhas, "Falhou", "Falharam"], [semLogin, "Pede login", "Pedem login"], [outros, "Não ligou", "Não ligaram"], [ligados, "Ligado", "Ligados"], [desligados, "Desligado", "Desligados"]] as const)
     .flatMap(([quem, um, varios]) => (quem.length === 0 ? [] : [`${quem.length === 1 ? um : varios}: ${lista(quem)}`]));
   const valor = String(ligados.length);
   const falhou = falhas.length === 0 ? null : falhas.length === 1 ? "1 falhou" : `${falhas.length} falharam`;

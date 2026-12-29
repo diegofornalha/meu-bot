@@ -102,8 +102,8 @@ barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio 
   liga `custoNaConversa`, o custo estimado ao lado. Não entra na escolha de segmentos.
 - **MCPs** também é novo, só nos modos do Claude: quantos servidores estavam ligados na última resposta. Se algum
   falhou, diz quantos, em âmbar ("3 · 1 falhou"). A dica traz os nomes, do que pede atenção para o que está bem:
-  Falhou, Pede login, Não ligou, Ligados. Pedir login não acende o aviso: é o normal de um conector da conta que a
-  pessoa nunca ligou. A lista vem da própria CLI ("Dados", em [agente.md](agente.md)) e chega à janela por `chat:mcps`
+  Falhou, Pede login, Não ligou, Ligados e, no fim, Desligados (os que a pessoa desligou naquela pasta). Pedir login não
+  acende o aviso: é o normal de um conector da conta que a pessoa nunca ligou. A lista vem da própria CLI ("Dados", em [agente.md](agente.md)) e chega à janela por `chat:mcps`
   (`src/shared/mcps.ts`). Com backend anterior ao 1.18.54, que não a manda, fica o traço. Quando outro provedor assume
   a resposta, a lista sai (`chat:done`): ela era de uma resposta anterior. Não entra na escolha de segmentos.
 - **Acessório do rótulo**: a última resposta ("Uso · 6,3 s · 41 t/s") e a idade da leitura dos limites

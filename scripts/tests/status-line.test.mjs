@@ -94,9 +94,9 @@ test("MCPs da última resposta: quantos estão ligados, o aviso só no que falho
   assert.equal(umaFalha.title, "MCPs da última resposta. Falhou: Notion. Ligado: perssua");
   assert.equal(umaFalha.tone, undefined, "a vista simples só mostra a linha com `tone`, e um MCP com falha não é caso para isso");
   // O que pede atenção vem primeiro na dica. Falta de login e qualquer outro estado da CLI não contam como ligado nem como falha.
-  const misto = mcps(["d"], ["c", "pending"], ["salvy", "needs-auth"], ["a", "failed"], ["b", "failed"]);
+  const misto = mcps(["d"], ["e", "disabled"], ["c", "pending"], ["salvy", "needs-auth"], ["a", "failed"], ["b", "failed"]);
   assert.deepEqual([misto.valor, misto.extra], ["1", "2 falharam"]);
-  assert.equal(misto.title, "MCPs da última resposta. Falharam: a e b. Pede login: salvy. Não ligou: c. Ligado: d");
+  assert.equal(misto.title, "MCPs da última resposta. Falharam: a e b. Pede login: salvy. Não ligou: c. Ligado: d. Desligado: e", "desligado pela pessoa não é o mesmo que não ligou");
   const semLogin = mcps(["salvy", "needs-auth"], ["searchata", "needs-auth"]);
   assert.deepEqual([semLogin.text, semLogin.nivel, semLogin.title], ["MCPs: 0", undefined, "MCPs da última resposta. Pedem login: salvy e searchata"]);
   // Zero é um dado; o traço é a falta dele, com o motivo.
