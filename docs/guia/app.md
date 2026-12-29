@@ -31,8 +31,10 @@ Claude Code Compartilhado, os apps de admin e os de página única ficam com o t
   `gesto`, que contam como uma só para o Desfazer.
 - **O módulo** mora no repositório dele (`meu-bot-modulos/meu-bot-tema`) e só grava, na máquina, as regras de como o
   agente propõe um tema. Quem muda a tela é sempre o app.
+- **Pela conversa:** o agente pede o tema num bloco ` ```tema ` da resposta, e o app conta a ele o tema em uso numa
+  nota da mensagem. Está em [agente.md](agente.md), "O tema do app pela conversa".
 - **Testes:** `tema-core` (cores, leitura e uma grade de combinações em que tudo tem de se ler), `tema-estado` (Desfazer,
-  suspenso, direito), `tema-tela`, `modulos-tema` e `tema-nativo`, em `scripts/tests/`.
+  suspenso, direito), `tema-tela`, `modulos-tema`, `tema-nativo` e `tema-chat` (a conversa), em `scripts/tests/`.
 
 ## Tutoriais pelo plano e "Módulos gratuitos" (29 dez 2026)
 

@@ -100,6 +100,7 @@ import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claud
 import { ligarPlano, paintPlano } from "./conversa/planejar.js";
 import { ligarArquivos, porFaixa } from "./conversa/arquivos.js";
 import { abrirLateral, alternarLateral, ligarLateral, paintLateral } from "./conversa/lateral.js";
+import { desenharTemas } from "./conversa/tema-bloco.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
 import { conferirFontes, montarGuideCtx } from "./tutoriais/fontes.js";
 import { abrirLinkDoChat, ligarNavegadorGuia, refreshNavInst } from "./navegador/navegador-guia.js";
@@ -571,6 +572,7 @@ function renderAssistant(target: HTMLElement, text: string): void {
   target.classList.remove("typing");
   const pronto = renderMarkdown(text); desenharBlocos(pronto);
   body.replaceChildren(pronto);
+  desenharTemas(body);
 }
 
 /** Bolha do assistente recém-aberta, antes de qualquer texto: nasce "digitando". */

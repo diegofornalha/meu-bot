@@ -4,7 +4,7 @@
  * Quem desenha é o configuracoes/tema-personalizado.ts; o cartão da página Módulos é o modulos/modulos-tema-core.ts.
  */
 import type { TemaEstado, TemaPedido } from "../../shared/ipc";
-import { derivarTema, fraseDosAjustes, lerTemaDeTexto, mesclarTema, temaInicial, type Tema, type TemaParcial } from "../../shared/tema.js";
+import { derivarTema, fraseDosAjustes, mesclarTema, pedidoDoTexto, temaInicial, type Tema, type TemaParcial } from "../../shared/tema.js";
 
 export interface VistaDoTema {
   /** "Personalizado" aparece ao lado de claro, escuro e igual ao do computador. */
@@ -32,7 +32,7 @@ export function vistaDoTema(e: TemaEstado | null): VistaDoTema {
   if (e?.liberado === true && e.ligado) {
     return {
       opcao: true, emUso, cartao: "editar", tema, selo,
-      frase: emUso ? "Cada mudança vale na hora, em todas as janelas do app." : "Mude um campo, ou escolha Personalizado ali em cima, e o app passa a usar o seu tema.",
+      frase: emUso ? "Cada mudança vale na hora, em todas as janelas do app. Também dá para pedir na conversa: “deixe o app rosa”." : "Mude um campo, ou escolha Personalizado ali em cima, e o app passa a usar o seu tema.",
       ajustes: fraseDosAjustes(derivarTema(tema).ajustes),
     };
   }
@@ -61,8 +61,9 @@ export type Colado = { acao: "usar"; parcial: TemaParcial; aviso: string } | { a
 /** O que a pessoa pôs em "Colar tema": um tema copiado daqui, da conversa (com a cerca ```tema ou sem) ou de outro app. O que veio certo vale; o resto é dito. */
 export function lerColado(texto: string): Colado {
   if (texto.trim() === "") return { acao: "nada", aviso: "Cole um tema no campo acima." };
-  const lido = lerTemaDeTexto(texto), erros = lido.erros.join("; ");
-  if (lido.padrao) return { acao: "padrao" };
-  if (Object.keys(lido.parcial).length === 0) return { acao: "nada", aviso: erros === "" ? "Isto não tem nenhum campo de tema." : `Não deu para usar: ${erros}.` };
-  return { acao: "usar", parcial: lido.parcial, aviso: erros === "" ? "" : `Usei o que estava certo. Ficou de fora: ${erros}.` };
+  const p = pedidoDoTexto(texto);
+  if (p.acao === "padrao") return p;
+  const erros = p.erros.join("; ");
+  if (p.acao === "nada") return { acao: "nada", aviso: erros === "" ? "Isto não tem nenhum campo de tema." : `Não deu para usar: ${erros}.` };
+  return { acao: "usar", parcial: p.parcial, aviso: erros === "" ? "" : `Usei o que estava certo. Ficou de fora: ${erros}.` };
 }

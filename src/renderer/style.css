@@ -2541,6 +2541,19 @@ body.lateral-nova .sidebar.trilho .trilho-agente:hover { background: var(--card)
 .diagrama { overflow: auto; } .diagrama img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .desenho-grande { width: min(1100px, 94vw); max-height: 92vh; padding: 0; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-4); overflow: hidden; } .desenho-grande[open] { display: flex; flex-direction: column; } .desenho-grande::backdrop { background: rgb(0 0 0 / .45); }
 .desenho-grande .code-head { flex: none; padding: 8px 10px 8px 14px; } .desenho-grande .gr, .desenho-grande .diagrama { flex: 1; min-height: 0; overflow: auto; padding: 16px; } .desenho-grande .diagrama img { max-width: none; }
+/* O tema que veio na resposta (conversa/tema-bloco.ts): a prévia do app com aquelas cores, que são variáveis postas na
+   própria prévia, o nome, se está em uso e o botão. No estreito o botão desce, com a altura de toque. */
+.tema-bloco { max-width: 460px; background: var(--card); } .tema-bloco > [hidden] { display: none; }
+.tema-cartao { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); padding: var(--s-3); font-size: var(--t-3); }
+.tema-cartao-corpo { flex: 1 1 124px; min-width: 0; } .tema-cartao-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--s-2); } .tema-cartao-topo > b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.tema-cartao p { margin: 2px 0 0; color: var(--muted); font-size: var(--t-2); line-height: 1.45; } .tema-cartao p:empty { display: none; } .tema-cartao .tema-cartao-recado.bad { color: var(--bad); }
+.tema-cartao .btn { flex: none; min-height: var(--h-1); margin-left: auto; } .tema-cartao .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+body.duo-fechado .tema-cartao .btn { flex: 1 0 100%; min-height: var(--h-3); }
+.tema-previa { flex: none; display: flex; box-sizing: border-box; width: 84px; height: 60px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: var(--r-2); background: var(--bg); color: var(--fg); }
+.tema-previa > svg { display: none; margin: auto; color: var(--muted); } .tema-previa.sem-tema > svg { display: block; } .tema-previa.sem-tema > span { display: none; }
+.tema-previa-barra { flex: none; display: flex; flex-direction: column; gap: 5px; width: 22px; padding: 8px 5px; box-sizing: border-box; background: var(--frame); border-right: 1px solid var(--line); } .tema-previa-barra > i { height: 3px; border-radius: 2px; background: var(--muted); } .tema-previa-barra > i:last-child { width: 60%; }
+.tema-previa-tela { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 6px; } .tema-previa-tela > b { font-size: var(--t-2); font-weight: 600; line-height: 1; }
+.tema-previa-balao { align-self: flex-end; width: 70%; height: 11px; border-radius: 5px; background: var(--user); } .tema-previa-destaque { align-self: flex-end; width: 44%; height: 9px; border-radius: 4px; background: var(--accent); }
 /* "3 arquivos mudaram · Ver · Desfazer", embaixo da resposta (conversa/arquivos.ts). */
 .arq-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--code); color: var(--fg-2); font-size: var(--t-2); white-space: normal; }
 .messages > .arq-faixa { align-self: flex-start; } .arq-faixa > span { flex: 1 1 auto; min-width: 0; } .arq-faixa .arq-btn { min-height: 28px; padding: 2px 12px; font-size: var(--t-2); } .arq-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

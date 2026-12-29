@@ -18,8 +18,8 @@ export type TemaEstado = AnexosEstado & {
   escolhido: boolean;
   /** Escolhido, mas fora de uso: o adicional deixou de valer, o app voltou ao tema dele e guarda o da pessoa. */
   suspenso: boolean;
-  /** Há uma mudança para desfazer. */
-  desfazer: boolean;
+  /** Há uma mudança para desfazer: `tema` é o que volta às janelas (null = o tema do app). null = nada a desfazer. */
+  desfazer: { tema: Tema | null } | null;
   /** O tema do app está no escuro agora (o do computador, ou o escolhido): de onde parte um tema novo. */
   escuro: boolean;
 };

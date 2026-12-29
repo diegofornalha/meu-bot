@@ -1,8 +1,9 @@
 /**
- * O tema personalizado como adicional (add-on `meu-bot-tema`), lado do main: o estado que Configurações › Aparência e o
- * cartão da página Módulos leem, o "Assinar", e toda mudança do tema, que passa pelo portão daqui. Mudar pede duas
- * coisas na janela que pediu: o adicional (a conta meu-bot, por super admin ou pela compra, ou a licença da máquina; o
- * Pro não o inclui) e o módulo Tema pelo chat ligado na máquina dela. Voltar ao tema do app vale sempre.
+ * O tema personalizado como adicional (add-on `meu-bot-tema`), lado do main: o estado que Configurações › Aparência, o
+ * cartão da conversa e o da página Módulos leem, o "Assinar", e toda mudança do tema, venha da tela ou da resposta do
+ * agente: ela passa pelo portão daqui. Mudar pede duas coisas na janela que pediu: o adicional (a conta meu-bot, por
+ * super admin ou pela compra, ou a licença da máquina; o Pro não o inclui) e o módulo Tema pelo chat ligado na máquina
+ * dela. Voltar ao tema do app, pela tela, vale sempre.
  *
  * Sem o adicional, lido com certeza em todas as janelas abertas, o tema da pessoa fica suspenso: o app volta ao tema
  * dele e guarda o dela para quando a assinatura voltar. Falha de leitura nunca suspende. As regras puras estão no
@@ -10,7 +11,7 @@
  */
 import { nativeTheme } from "electron";
 import type { ModuloAssinarResultado, ModulosLista, TemaEstado } from "../../shared/ipc";
-import { ADDON_TEMA, MODULO_TEMA, lerTema, temTema } from "../../shared/tema";
+import { ADDON_TEMA, MODULO_TEMA, lerTema, primeiroPedido, temTema, type PedidoQueVale } from "../../shared/tema";
 import { getTemaGuardado, isTemaHost, isValidHost, setTemaGuardado, setTemaHost } from "../app/settings";
 import { caps } from "../app/variant";
 import { allMainWindows, broadcast, hostOfWindow } from "../app/windows";
@@ -21,7 +22,7 @@ import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { assinarProduto, conferirCompra, ofertaDoProduto } from "../modulos/modulos-assinar";
 import { aplicarTema } from "./tema";
-import { comDireito, comMudanca, comUso, desfeito, direitoDaJanela, direitoDoApp, leituraDoAcesso, moduloLigadoNasListas, type DireitoDaJanela, type DireitoDoApp, type Leitura, type TemaGuardado } from "./tema-core";
+import { comDireito, comMudanca, comUso, desfeito, direitoDaJanela, direitoDoApp, leituraDoAcesso, moduloLigadoNasListas, notaDoTema, temaEmUso, type DireitoDaJanela, type DireitoDoApp, type Leitura, type TemaGuardado } from "./tema-core";
 
 export const ERRO_SEM_ADICIONAL = "O tema personalizado é do adicional Tema pelo chat: assine em Módulos › Adicionais.";
 export const ERRO_SEM_MODULO = "Ligue o módulo Tema pelo chat nesta máquina (Módulos › Adicionais) para mudar o tema por aqui.";
@@ -85,13 +86,13 @@ const oferta = async (): Promise<TemaEstado["aVenda"]> => (await ofertaDoProduto
 /** `fresco`: relê a licença da máquina agora (a conta ou a licença mudou), em vez de usar a de até 5 min atrás. */
 export async function estadoDoTema(host: string, fresco = false): Promise<TemaEstado> {
   const logado = contaView().conta !== null;
-  if (!temTema(caps())) return { liberado: false, ligado: false, incluido: false, pelaMaquina: false, logado, aVenda: null, tema: null, escolhido: false, suspenso: false, desfazer: false, escuro: nativeTheme.shouldUseDarkColors };
+  if (!temTema(caps())) return { liberado: false, ligado: false, incluido: false, pelaMaquina: false, logado, aVenda: null, tema: null, escolhido: false, suspenso: false, desfazer: null, escuro: nativeTheme.shouldUseDarkColors };
   const [direito, aVenda] = await Promise.all([lerDireito(host, fresco), oferta()]);
   await anotarDireito(host, direito);
   const g = getTemaGuardado();
   return {
     liberado: direito.origem !== null, incluido: direito.origem === "super", pelaMaquina: direito.origem === "maquina", logado, aVenda, ligado: isTemaHost(host),
-    tema: g.tema, escolhido: g.ligado, suspenso: g.ligado && g.suspenso, desfazer: g.anterior !== null, escuro: nativeTheme.shouldUseDarkColors,
+    tema: g.tema, escolhido: g.ligado, suspenso: g.ligado && g.suspenso, desfazer: g.anterior === null ? null : { tema: temaEmUso(desfeito(g)) }, escuro: nativeTheme.shouldUseDarkColors,
   };
 }
 /** "Assinar": o checkout do adicional no navegador, o mesmo caminho dos outros. */
@@ -166,4 +167,41 @@ export async function temaDoAppEscolhido(): Promise<void> {
   if (depois !== antes) setTemaGuardado(depois);
   await aplicarTema();
   if (depois !== antes) broadcast("tema:changed", {});
+}
+
+/* ---------- Pelo chat (src/main/maquina/backend.ts, a cada turno) ---------- */
+
+/**
+ * A nota do tema para a mensagem que está saindo; undefined = nada a dizer. Não espera nada de fora: usa o que a janela
+ * leu por último. Só com o adicional e o módulo ligado: sem eles o bloco não mudaria nada, e o agente prometeria o que o
+ * app não faz.
+ */
+export function notaDoTemaPara(host: string, mensagem: string, historico: readonly { note?: string }[]): string | undefined {
+  if (!temTema(caps()) || !isTemaHost(host) || (lidos.get(host)?.origem ?? null) === null) return undefined;
+  return notaDoTema(getTemaGuardado(), nativeTheme.shouldUseDarkColors, mensagem, historico);
+}
+/** O que o agente pediu num bloco da resposta. Nunca lança: o turno segue, e o cartão da conversa mostra se entrou em uso. */
+async function aplicarDoChat(host: string, pedido: PedidoQueVale): Promise<void> {
+  try {
+    await exigir(host);
+    const g = getTemaGuardado(), escuro = nativeTheme.shouldUseDarkColors;
+    ultimoGesto = null;
+    await gravar(pedido.acao === "padrao" ? comUso(g, false, escuro) : comMudanca(g, pedido.parcial, escuro));
+    log(`[tema] ${host}: a conversa ${pedido.acao === "padrao" ? "voltou ao tema do app" : `mudou ${Object.keys(pedido.parcial).join(", ")}`}`);
+  } catch (e) { log(`[tema] ${host}: o bloco da conversa não mudou o tema: ${e instanceof Error ? e.message : String(e)}`); }
+}
+/**
+ * Acompanha a resposta de um turno: a função recebe o texto que já chegou e aplica o primeiro bloco ```tema que fechar
+ * com um tema que se use. É um por resposta: quando o agente mostra opções, ou o jeito de voltar atrás, o app não pula de
+ * um tema para o outro, e os demais ficam na conversa com o "Usar" (src/renderer/conversa/tema-bloco.ts).
+ */
+export function ouvirTema(host: string): (texto: string) => void {
+  let feito = !temTema(caps());
+  return (texto) => {
+    if (feito) return;
+    const pedido = primeiroPedido(texto);
+    if (pedido === null) return;
+    feito = true;
+    void aplicarDoChat(host, pedido);
+  };
 }
