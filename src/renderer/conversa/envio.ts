@@ -22,6 +22,8 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
   if (!podeEnviar(text, anexos.length) || tab.busy) return;
   // Qualquer mensagem nova consome a retomada que estava marcada (o main faz o mesmo ao começar o turno).
   desmarcarRetomada(tab, null);
+  // Quem escreve na conversa já a leu: a marca de não lida (que a abertura da janela preserva) sai.
+  ctx.marcarNaoLida(tab.id, false);
   const cur = ctx.index.get(tab.id);
   const antes = cur?.messages ?? [];
   const userIndex = antes.length;
@@ -192,7 +194,8 @@ export async function sendMessage(): Promise<void> {
   await sendText(tab, text, anexos);
 }
 
-const markUnread = (tab: Tab): void => { if (tab.id !== ctx.activeId) tab.dotEl.hidden = false; };
+// Resposta que chega com a conversa fora da frente: o ponto acende na aba e na lista, e fica gravado (renderer.ts, marcarNaoLida).
+const markUnread = (tab: Tab): void => { if (tab.id !== ctx.activeId) ctx.marcarNaoLida(tab.id, true); };
 
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
 export function ligarEnvio(): void {

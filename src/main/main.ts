@@ -19,7 +19,7 @@ import { encerrarSuporteRemoto, ligarSuporteRemoto, provaDoSuporte } from "./sup
 import { provaDaPonteWindows } from "./ponte-local/ponte-windows";
 import { closeTunnel, ehSemBackend, ensureTunnel, log, markSuspect, onTunnelState, revalidate } from "./maquina/tunnel";
 import { TIQUE_MS, saltoDoRelogio, sonoFoiAvisado } from "./maquina/sono-core";
-import { loadConversations } from "./conversa/conversation";
+import { getConversation, loadConversations } from "./conversa/conversation";
 import { getAceleracaoHardware, getLastHost, getQuickEntry, getTheme, loadSettings, setLastHost, setQuickEntryStatusProvider } from "./app/settings";
 import { applyQuickEntryShortcut, disposeQuickEntry, initQuickEntry, quickEntryStatus } from "./app/quickEntry";
 import { loadMemory } from "./conversa/memory";
@@ -50,7 +50,7 @@ import { aliasWsl, iniciarWsl, pararWsl, prepararWsl } from "./maquina/wsl";
 import { allMainWindows, broadcast, disposeWindows, getLastFocusedHost, hostOfWindow, lastFocusedWindow, openMainWindow, sendToHost, sendWhenLoaded } from "./app/windows";
 import { esquemaDe } from "./app/variant-core";
 import { aoReceberUrl, instalarOpenUrl, registrarEsquema, tratarArgv } from "./conta/deep-link";
-import { parseLinkConfiguracoes } from "./conta/deep-link-core";
+import { parseLinkConfiguracoes, parseLinkConversa } from "./conta/deep-link-core";
 import { acordarAcessoWeb, encerrarAcessoWeb, iniciarAcessoWeb } from "./acesso-web/acesso-web";
 import { iniciarSegundoPlano, voltarDoFundo } from "./acesso-web/segundo-plano";
 import { iniciarDiagnostico } from "./conta/diagnostico";
@@ -254,6 +254,24 @@ app.whenReady().then(() => {
   // `meu-bot://app/v1/settings?id=sobre` (molde do Grok Bot): abre as Configurações da janela em uso naquela seção;
   // sem janela de máquina, reabre a última; sem nenhuma, o seletor. Qualquer outra URL é o retorno do login.
   aoReceberUrl((url) => {
+    // `meu-bot://app/v1/conversa?id=…` ("Copiar link" no menu da conversa): abre a janela da máquina daquela conversa
+    // e a põe na frente. Só navega, e só para conversa que existe aqui; sem conta ou sem a conversa, o app só vem à frente.
+    const conversa = parseLinkConversa(url, ESQUEMA);
+    if (conversa !== null) {
+      const conv = conversa.id === null ? undefined : getConversation(conversa.id);
+      log(`[deep link] conversa: ${conversa.id === null ? "id fora do formato" : conv === undefined ? `"${conversa.id}" não existe neste computador` : `"${conv.id}" em ${conv.host}`}`);
+      if (conv === undefined || !caps().chat || !podeAbrirMaquina()) {
+        const w = lastFocusedWindow();
+        if (w !== null && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } else mostrarSeletorOuEsteMac();
+        app.focus({ steal: true });
+        return;
+      }
+      const win = openMainWindow(conv.host, "shortcut");
+      if (win.isMinimized()) win.restore();
+      win.show(); win.focus(); app.focus({ steal: true });
+      sendWhenLoaded(win, "ui:focus-conversation", { conversationId: conv.id });
+      return;
+    }
     const cfg = parseLinkConfiguracoes(url, ESQUEMA);
     if (cfg === null) { void aoRetornarAuth(url); return; }
     log(`[deep link] configurações: id "${cfg.id}" → ${cfg.grupo ?? "sem seção"}`);

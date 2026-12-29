@@ -7,6 +7,7 @@ import { getBackendModel, getLastHost, isBackendModel, isValidHost } from "../ap
 import { trocaPendente } from "../../shared/modelos";
 import { retomarEmGuardado } from "../../shared/retomada";
 import { usoGuardado, type UsoDaConversa } from "../../shared/uso-conversa";
+import { fixadaGuardada } from "../../shared/conversa-marcas";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { nextOrderAmong, reorderWithin } from "./order";
 import type { SummaryState } from "./context";
@@ -59,6 +60,10 @@ export interface Conversation {
   retomarEm?: number;
   /** A soma do que os turnos desta conversa gastaram (shared/uso-conversa.ts); ausente = nenhum turno informou uso. */
   uso?: UsoDaConversa;
+  /** Fixada no topo da lista desde esta data (shared/conversa-marcas.ts); ausente = não fixada. */
+  pinnedAt?: string;
+  /** Não lida: chegou resposta com a conversa fora da frente, ou a pessoa marcou à mão. Abrir a conversa apaga. */
+  unread?: boolean;
   /** Quantas respostas seguidas pararam no limite (transitório: decide quando parar de insistir). */
   limitesSeguidos?: number;
   /** Mensagens do Suporte Claude (fora de backendMessages: o histórico do agente e os índices dele não mudam). */
@@ -98,6 +103,8 @@ export interface StoredConversation {
   claude?: ClaudeSessionRef;
   retomarEm?: number;
   uso?: UsoDaConversa;
+  pinnedAt?: string;
+  unread?: boolean;
   suporte?: SuporteNaConversa[];
   summary?: SummaryState;
   userTurnsSinceMemory?: number;
@@ -121,6 +128,8 @@ const toStored = (c: Conversation): StoredConversation => ({
   ...(c.claude === undefined ? {} : { claude: c.claude }),
   ...(c.retomarEm === undefined ? {} : { retomarEm: c.retomarEm }),
   ...(c.uso === undefined ? {} : { uso: c.uso }),
+  ...(c.pinnedAt === undefined ? {} : { pinnedAt: c.pinnedAt }),
+  ...(c.unread === true ? { unread: true } : {}),
   ...(c.suporte === undefined || c.suporte.length === 0 ? {} : { suporte: c.suporte.map((m) => ({ ...m })) }),
   ...(c.summary === undefined ? {} : { summary: c.summary }),
   userTurnsSinceMemory: c.userTurnsSinceMemory,
@@ -232,6 +241,9 @@ export function loadConversations(): void {
         })(),
         ...((): { retomarEm?: number } => { const em = retomarEmGuardado(item.retomarEm); return em === undefined ? {} : { retomarEm: em }; })(),
         ...((): { uso?: UsoDaConversa } => { const uso = usoGuardado(item.uso); return uso === undefined ? {} : { uso }; })(),
+        // Arquivada não fica fixada (ela sai da lista); a marca de não lida só vale como `true`.
+        ...((): { pinnedAt?: string } => { const em = fixadaGuardada(item.pinnedAt); return em === undefined || item.archived === true ? {} : { pinnedAt: em }; })(),
+        ...(item.unread === true ? { unread: true } : {}),
         ...((): { suporte?: SuporteNaConversa[] } => { const sp = suporteGuardado(item.suporte, messages.length); return sp.length === 0 ? {} : { suporte: sp }; })(),
         ...((): { summary?: SummaryState } => { const sm = validSummary(item.summary, messages.length); return sm === undefined ? {} : { summary: sm }; })(),
         userTurnsSinceMemory: typeof item.userTurnsSinceMemory === "number" ? item.userTurnsSinceMemory : 0,
@@ -304,7 +316,23 @@ export function archiveConversation(id: string, archived: boolean): void {
   const conv = conversations.get(id);
   if (conv === undefined) return;
   conv.archived = archived;
-  if (archived) conv.openAsTab = false;
+  if (archived) { conv.openAsTab = false; delete conv.pinnedAt; }
+  persistConversations();
+}
+
+/** Fixa a conversa no topo da lista, ou solta. Fixar de novo não muda a data (a ordem das fixadas é a de quando entraram). */
+export function pinConversation(id: string, pinned: boolean): void {
+  const conv = conversations.get(id);
+  if (conv === undefined || (pinned && conv.archived)) return;
+  if (pinned) conv.pinnedAt ??= new Date().toISOString(); else delete conv.pinnedAt;
+  persistConversations();
+}
+
+/** Marca a conversa como não lida, ou como lida. Não mexe na data dela: marcar não é atividade. */
+export function markConversationUnread(id: string, unread: boolean): void {
+  const conv = conversations.get(id);
+  if (conv === undefined || (conv.unread === true) === unread) return;
+  if (unread) conv.unread = true; else delete conv.unread;
   persistConversations();
 }
 

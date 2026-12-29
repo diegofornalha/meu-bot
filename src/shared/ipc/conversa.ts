@@ -164,10 +164,16 @@ export interface StoredConversationView {
   retomarEm?: number;
   /** A soma do que os turnos desta conversa gastaram (shared/uso-conversa.ts); ausente = nenhum turno informou uso. */
   uso?: UsoDaConversa;
+  /** Fixada no topo da lista desde esta data (shared/conversa-marcas.ts); ausente = não fixada. */
+  pinnedAt?: string;
+  /** Não lida: chegou resposta com a conversa fora da frente, ou a pessoa marcou à mão. */
+  unread?: boolean;
   /** Mensagens do Suporte Claude nesta conversa. */
   suporte?: SuporteNaConversa[];
 }
-export type TabMenuAction = "rename" | "duplicate" | "export-md" | "export-json" | "copy-ref" | "archive" | "unarchive" | "close" | "delete";
+export type TabMenuAction = "rename" | "duplicate" | "export-md" | "export-json" | "copy-ref" | "copy-link" | "pin" | "unpin" | "mark-unread" | "mark-read" | "archive" | "unarchive" | "close" | "delete";
+/** O que o menu da conversa precisa saber dela para escolher os itens. */
+export interface TabMenuState { busy: boolean; archived: boolean; pinned: boolean; unread: boolean }
 /** Sessão do Claude Code por trás de uma conversa do app (vem do backend; é o .jsonl na máquina). */
 export interface ClaudeSessionRef { sessionId: string; file: string; profile: string }
 export type ExportFormat = "md" | "json";
