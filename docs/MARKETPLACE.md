@@ -97,6 +97,13 @@ app. O checklist muda nisto:
   (`agente/contas-claude-adicional.ts › ajustarAoPlano`): com o app fechado, a máquina segue como estava. O Claude Code
   Compartilhado não depende dele. Falta criar o produto na AbacatePay: até lá, "Em breve" no Marketplace. Na compra de
   teste: com uma conta gratuita, a segunda conta do Claude mostra a oferta e, paga, libera sem reiniciar o app.
+- **Acesso pela web** (`meu-bot-acesso-web`, R$ 97, 29 dez 2026): vale só pela licença da **conta** e **o Pro não o inclui**
+  (decisão do dono); o teste grátis também não. O super admin sempre tem. Depois de assinar, a pessoa liga em Módulos ›
+  Acesso pela web. Quem confere é o app e, a cada conexão e a cada 10 min, o servidor (`remoto/acesso.ts › contaPodeUsar`):
+  venceu, a página para. Falta criar o produto na AbacatePay: até lá, "Em breve" no Marketplace, e o cartão só aparece no
+  app para o super admin. Na compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Permitir acesso pela web", sem
+  reiniciar o app; com uma conta Pro sem o adicional, continua em "Assinar". Antes de vender em produção: separar a página
+  num subdomínio (`docs/planos/acesso-pela-web.md` › Custo e riscos).
 
 ## A compra de teste
 

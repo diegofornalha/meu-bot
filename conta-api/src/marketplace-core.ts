@@ -141,6 +141,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Mais de uma conta do Claude na mesma máquina", "Troca automática quando uma chega ao limite", "Vale no app, no WhatsApp e no Terminal", "O uso de cada conta à vista: sessão e semana"],
     exige: "Depois do pagamento, adicione as contas em Módulos › Mais contas do Claude, sem nada para instalar. Cada conta é uma assinatura sua do Claude, à parte.",
   },
+  "meu-bot-acesso-web": {
+    slug: "acesso-pela-web", tipo: "app", nome: "Acesso pela web",
+    resumo: "Use o seu meu-bot pelo celular, numa página da web, sem instalar app.",
+    descricao: "Abra a página no celular, entre com a sua conta e continue de onde parou: leia as conversas, mande mensagem, comece uma nova e pare o agente, com a resposta chegando ao vivo. Quem trabalha é o seu computador, que precisa estar ligado, com o meu-bot aberto e o acesso ligado. Na primeira vez, ele pergunta se pode, com o mesmo código nas duas telas. O servidor no meio só repassa a conversa cifrada, sem conseguir lê-la. É uma assinatura mensal, à parte do plano: o Pro não a inclui.",
+    inclui: ["Ler, responder e parar o agente pelo celular", "Sem app para instalar: abre no navegador, com login do Google ou e-mail", "Conversa cifrada entre o celular e o computador", "Cada navegador aprovado por você, e removido quando quiser"],
+    exige: "Depois do pagamento, ligue em Módulos › Acesso pela web, no computador, e abra o endereço no celular.",
+  },
   "meu-bot-google": {
     slug: "google-e-email", tipo: "app", nome: "Google e E-mail",
     resumo: "A Conta Google no app: e-mails, Agenda e planilhas, com o agente fazendo por você.",
