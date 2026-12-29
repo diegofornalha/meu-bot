@@ -1,5 +1,5 @@
 /**
- * Módulos de produto (o add-on fixo de um app, como o meu-bot-diego no meu-bot-diego-staging, e os add-ons com módulos
+ * Módulos de produto (o add-on fixo de um app, como o meu-bot-video no meu-bot-video-staging, e os add-ons com módulos
  * na licença da máquina): o repositório do produto, que o app baixa com git
  * (src/main/modulos/modulos-fonte-core.ts), traz um modulos.json; o meu-bot só conhece este contrato. Ver
  * src/main/modulos/modulos-core.ts.

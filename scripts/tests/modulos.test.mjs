@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 const core = require("../../dist/main/modulos/modulos-core.js");
 const mb = require("../../backend-colima/modulos.js");
 const { capsFor, parseFichaExterna, ADDONS } = require("../../dist/main/app/variant-core.js");
+const { produtosDeModulos } = require("../../dist/main/modulos/modulos-fonte-core.js");
 
 const MANIFESTO = {
   produto: "meu-bot-diego",
@@ -165,14 +166,19 @@ test("backend: provedores de um módulo só entram com o módulo ligado e libera
 
 test("produto de módulos fixo: nenhum app do core tem (é de app derivado, pela ficha); o add-on está no catálogo e na cópia do backend", () => {
   for (const v of ["client", "client-staging", "inspector-staging", "admin"]) assert.equal(capsFor(v).modulos, null, v);
-  // O meu-bot-diego-staging saiu do core: a ficha dele (github.com/diegofornalha/meu-bot-diego-app) é que liga os módulos.
+  // Uma ficha de fora liga o produto fixo. O exemplo é a do meu-bot-diego-staging, app aposentado em 29 dez 2026 (os
+  // módulos dele hoje entram pela licença); a ficha continua servindo de caso de teste.
   const diego = parseFichaExterna({ nome: "meu-bot-diego-staging", bundleId: "local.meu-bot-diego.staging", canal: "staging", portaLocal: 8794, portaWsl: 2294, portaMcp: 7836, herdaDe: "meu-bot-staging", abreEm: "modulos", modulos: "meu-bot-diego", addon: "meu-bot-diego" });
   assert.equal(diego.ok, true, diego.erro);
   assert.deepEqual([diego.produto.caps.modulos, diego.produto.abreEm], ["meu-bot-diego", "modulos"]);
   assert.ok(ADDONS.some((a) => a.nome === "meu-bot-diego"));
   // Add-ons com módulos por licença: o Financeiro, do repositório público meu-bot-finance (issue #312), e o Grok (xAI),
-  // do repositório privado meu-bot-grok (o Grok saiu do produto base e virou módulo opcional).
-  assert.deepEqual(ADDONS.filter((a) => a.modulos).map((a) => a.nome), ["meu-bot-finance", "meu-bot-grok", "meu-bot-video", "meu-bot-compartilhado"]);
+  // do repositório privado meu-bot-grok (o Grok saiu do produto base e virou módulo opcional). O meu-bot-diego também:
+  // com o add-on na licença, o Sendfy e o Salvy aparecem na página Módulos de qualquer app de cliente, sem o app derivado.
+  assert.deepEqual(ADDONS.filter((a) => a.modulos).map((a) => a.nome), ["meu-bot-finance", "meu-bot-diego", "meu-bot-grok", "meu-bot-video", "meu-bot-compartilhado"]);
+  assert.deepEqual(produtosDeModulos(null, ADDONS, (n) => n === "meu-bot-diego"), ["meu-bot-diego"], "no meu-bot comum (sem produto fixo), o add-on na licença basta");
+  assert.deepEqual(produtosDeModulos(null, ADDONS, () => false), [], "sem o add-on na licença, o produto não aparece");
+  assert.deepEqual(produtosDeModulos("meu-bot-compartilhado", ADDONS, (n) => n === "meu-bot-diego"), ["meu-bot-compartilhado", "meu-bot-diego"], "no Compartilhado, depois do produto fixo dele");
   for (const v of ["client", "client-staging"]) assert.deepEqual(capsFor(v).addons.map((a) => [a.nome, a.modulos]), ADDONS.map((a) => [a.nome, a.modulos]), v);
   assert.ok(require("../../backend-colima/licenca.js").produtoOk({ plan: "free", status: "active", produtos: ["meu-bot-diego"] }, "meu-bot-diego"));
 });

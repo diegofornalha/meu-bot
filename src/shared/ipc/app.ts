@@ -205,8 +205,8 @@ export interface Capabilities {
    */
   extensao: { rotulo: string; icone: string | null; dica: string | null } | null;
   /**
-   * Produto de módulos fixo deste app (o add-on cujo repositório o app baixa sempre, como o meu-bot-diego no
-   * meu-bot-diego-staging, um app derivado): a página "Módulos" fica sempre. null = sem produto fixo; os add-ons com `modulos` na licença
+   * Produto de módulos fixo deste app (o add-on cujo repositório o app baixa sempre, como o meu-bot-video no
+   * meu-bot-video-staging, um app derivado): a página "Módulos" fica sempre. null = sem produto fixo; os add-ons com `modulos` na licença
    * da máquina ainda trazem a página (src/main/modulos/modulos-fonte-core.ts, `produtosDeModulos`).
    */
   modulos: string | null;

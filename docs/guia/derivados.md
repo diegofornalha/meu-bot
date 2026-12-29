@@ -12,7 +12,10 @@ acrescenta linha na tabela `PRODUTOS`, membro em `AppVariant` nem ícone em `ass
   primeiro, para todos.
 - O que nascer num derivado e servir a todos sobe para o core, e o derivado passa a usar o do core.
 
-O `meu-bot-diego-staging` já saiu do core (`github.com/diegofornalha/meu-bot-diego-app`). O `meu-bot-inspector-staging`
+Os derivados de hoje são o `meu-bot-compartilhado` e o `meu-bot-video` (cada um com o `-staging` dele). O
+`meu-bot-diego-staging` foi o primeiro a sair do core (`github.com/diegofornalha/meu-bot-diego-app`) e foi aposentado em
+29 dez 2026: os módulos dele entram pela licença, em qualquer app ([meu-bot-diego.md](meu-bot-diego.md)). O mapa dos apps
+que existem está em [../PRODUTO.md](../PRODUTO.md). O `meu-bot-inspector-staging`
 ainda está na tabela: ele tem uma página própria. O ponto de extensão para isso já existe
 ([Página própria](#página-própria-extensão)); falta reescrever o Inspector em cima dele e levar o código para o
 repositório do derivado. Derivado novo nasce do modelo `github.com/diegofornalha/meu-bot-derivado-modelo`.

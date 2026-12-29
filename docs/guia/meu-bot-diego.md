@@ -10,9 +10,16 @@ o que liga o serviço no agente da máquina (MCP, regras do turno) e a **ficha**
 módulo nenhum dentro: baixa o repositório com git. Um nicho novo é um repositório de módulos novo e, se tiver app
 próprio, um app derivado no repositório dele ([derivados.md](derivados.md)); nada disso entra na tabela do core.
 
-Hoje há um produto, o `meu-bot-diego`, e um app, o `meu-bot-diego-staging`. O app é um **derivado**: a ficha e o ícone
-moram em `github.com/diegofornalha/meu-bot-diego-app` (público), as releases saem lá, automáticas, a cada staging do
-core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-diego` (privado).
+O produto `meu-bot-diego` nasceu com um app, o `meu-bot-diego-staging`, um **derivado** com a ficha e o ícone em
+`github.com/diegofornalha/meu-bot-diego-app`. O app foi **aposentado em 29 dez 2026** (decisão do dono: app próprio só
+para o que é produto, [../PRODUTO.md](../PRODUTO.md)); ele deixou de ser publicado e o repositório dele fica arquivado.
+Os módulos continuam no `meu-bot-diego` (privado). O que este arquivo conta do app, daqui para baixo, é história.
+
+O produto não depende mais desse app: o add-on `meu-bot-diego` está com `modulos: true` no catálogo
+(`ADDONS`, `src/main/app/variant-core.ts`), e com ele na licença da máquina o cartão "Módulos do Diego" aparece na
+página Módulos de qualquer app de cliente (meu-bot, meu-bot-staging e, depois do produto fixo, o Claude Code
+Compartilhado). O "Meus módulos" não serve para ele: o repositório tem dois módulos, e importar pelo link aceita um só.
+Quem vê o cartão sem acesso git ao repositório privado lê "sem acesso aos módulos".
 
 ## Como o app pega os módulos (`src/main/modulos/`)
 

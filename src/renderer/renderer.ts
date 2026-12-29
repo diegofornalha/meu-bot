@@ -2821,7 +2821,7 @@ void (async () => {
   computadorPage = computador;
   $<HTMLButtonElement>("computador-line").addEventListener("click", () => computador?.open());
   paintEtiquetasPro();
-  // Módulos de produto: o fixo do app (caps.modulos, como no meu-bot-diego-staging) e os add-ons com módulos na licença
+  // Módulos de produto: o fixo do app (caps.modulos, como no meu-bot-video-staging) e os add-ons com módulos na licença
   // da máquina; e, nas máquinas por SSH, o CRM que já vem no meu-bot. A página é montada no app que pode ter módulos ou
   // instalar numa máquina; o botão segue a licença e a máquina da janela (paintModulosLine).
   if (caps.modulos !== null || caps.addons.some((a) => a.modulos) || caps.install) {
