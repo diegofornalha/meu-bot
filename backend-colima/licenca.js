@@ -174,8 +174,13 @@ const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-vid
  * `Addon.semLicenca` em src/main/app/variant-core.ts; o teste produtos-alinhados confere).
  */
 const MODULOS_SEM_LICENCA = ['meu-bot-diego'];
-/** Os módulos de um produto valem nesta máquina (turno do agente): sem licença por desenho, ou o add-on liberado. */
-const moduloOk = (license, nome, now = Date.now()) => MODULOS_SEM_LICENCA.includes(nome) || produtoOk(license, nome, now);
+/**
+ * Módulos que vêm com o Pro, sem adicional próprio (o MCP e a Agenda, decisão do dono em 28 dez 2026). Instalar é livre, pelo link;
+ * a trava é aqui: sem o Pro em vigor, nada deles chega ao agente. Não são add-ons, por isso ficam fora de ADDONS.
+ */
+const MODULOS_DO_PRO = ['meu-bot-mcp', 'meu-bot-agenda'];
+/** Os módulos de um produto valem nesta máquina (turno do agente): sem licença por desenho, do Pro, ou o add-on liberado. */
+const moduloOk = (license, nome, now = Date.now()) => MODULOS_SEM_LICENCA.includes(nome) || (MODULOS_DO_PRO.includes(nome) ? proOk(license, now) : produtoOk(license, nome, now));
 /** O financeiro: o add-on meu-bot-finance contratado (o Pro sozinho não libera). */
 const financeOk = (license, now = Date.now()) => produtoOk(license, 'meu-bot-finance', now);
 /** O adicional Navegador do agente (cópia de ADDON_NAVEGADOR em src/shared/sem-paginas.ts; o teste produtos-alinhados confere). */
@@ -309,7 +314,7 @@ function licencaEmVigor(admin, rawConta, maquina, opts = {}) {
 
 module.exports = {
   LICENCA_PUBLIC_KEYS, DEVICE_ID_RE, UUID_RE, verificaLicencaAssinada, parsePayloadLicenca, parseLicencaAssinada, licencaEmVigor,
-  ADDONS, ADDONS_DO_PERSONALIZADO, NAO_ADDON: [...NAO_ADDON], MODULOS_SEM_LICENCA, moduloOk,
+  ADDONS, ADDONS_DO_PERSONALIZADO, NAO_ADDON: [...NAO_ADDON], MODULOS_SEM_LICENCA, MODULOS_DO_PRO, moduloOk,
   PLANS,
   isActive,
   proOk,

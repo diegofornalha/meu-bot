@@ -1,5 +1,6 @@
 /** Contrato IPC · Contas e ferramentas do agente: Claude, status line, objetivo, voz. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
 import type { ProvedorDaMaquina } from "../modelos";
+import type { EsforcoClaude } from "../esforco-claude";
 import type { ModelosClaudeDaMaquina } from "../modelo-claude";
 
 /** Segmentos da status line (barra do Claude Code na máquina e rodapé do app): ligar/desligar. `espaco` só existe no rodapé (o statusline.sh ignora). */
@@ -31,6 +32,10 @@ export interface AccountStatus {
   modelName?: string | null;
   /** Os modelos do Claude que dá para escolher nesta máquina e o que responde agora; null/ausente = backend sem o seletor. */
   modelos?: ModelosClaudeDaMaquina | null;
+  /** Os níveis de esforço que esta máquina aceita; []/ausente = o backend ou o Claude Code dela não tem a opção. */
+  esforcos?: EsforcoClaude[];
+  /** O backend da máquina responde a perguntas ao lado de uma conversa (1.18.43). */
+  lateral?: boolean;
   /** Contas do Claude na máquina: a que respondeu por último, quantas há e quantas estão fora (limite/bloqueio); null = backend antigo. */
   contas?: { atual: string | null; rotulo: string | null; total: number; esgotadas: number; proximaEm: number | null } | null;
   /** Cota de disco da conta na máquina; null = sem cota; ausente = backend antigo (antes do 1.9). */

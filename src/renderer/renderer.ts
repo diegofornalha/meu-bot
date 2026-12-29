@@ -27,6 +27,7 @@ import { REPLY_NOTE, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replyChoiceOf
 import { GRUPOS_AVISO, GRUPOS_QUEM_NOTA, grupoAlvo, quemEscolhido } from "./lib/whatsapp-grupos.js";
 import { matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
 import { LEVEL_OPTIONS, OBJECTIVE_OPTIONS } from "./lib/objetivo.js";
+import { desenharBlocos } from "./lib/desenhos.js";
 import { renderMarkdown } from "./lib/markdown.js";
 import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-modelos.js";
 import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
@@ -83,6 +84,9 @@ import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatu
 import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
+import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claude.js";
+import { ligarPlano, paintPlano } from "./conversa/planejar.js";
+import { abrirLateral, alternarLateral, ligarLateral, paintLateral } from "./conversa/lateral.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
 import { conferirFontes, montarGuideCtx } from "./tutoriais/fontes.js";
 import { abrirLinkDoChat, ligarNavegadorGuia, refreshNavInst } from "./navegador/navegador-guia.js";
@@ -131,6 +135,7 @@ import type { CotaInfo } from "../shared/ipc";
 // Getters preguiçosos: valem a partir do momento em que o nome já existiria aqui.
 const ctxImpl = {
   get abrirLinkDoChat() { return abrirLinkDoChat; },
+  get abrirCopia() { return abrirCopia; },
   get account() { return account; }, set account(v) { account = v; syncModelos(); },
   get acervoPage() { return acervoPage; },
   get activate() { return activate; },
@@ -548,7 +553,8 @@ function renderAssistant(target: HTMLElement, text: string): void {
   // Bolha à espera da primeira palavra: três pontinhos (como o "digitando…" do WhatsApp), não uma bolha vazia.
   if (text === "" && target.classList.contains("typing")) { body.replaceChildren(el("span", "typing-dot"), el("span", "typing-dot"), el("span", "typing-dot")); return; }
   target.classList.remove("typing");
-  body.replaceChildren(renderMarkdown(text));
+  const pronto = renderMarkdown(text); desenharBlocos(pronto);
+  body.replaceChildren(pronto);
 }
 
 /** Bolha do assistente recém-aberta, antes de qualquer texto: nasce "digitando". */
@@ -591,6 +597,8 @@ function syncComposer(): void {
   sendBtn.classList.toggle("is-done", phase === "done");
   modelSelect.disabled = tab === null;
   syncModelos();
+  paintPlano();
+  paintLateral();
   keyPill.textContent = tab === null ? "modo" : `modo · ${tab.model}`;
   hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
   paintStatus(windowHost);
@@ -889,6 +897,8 @@ function syncModelos(): void {
   if (tab !== null) modelSelect.value = tab.model;
   paintModeButton();
   paintModeloClaude();
+  paintEsforcoClaude();
+  paintLateral();
 }
 /** Esconde ou desabilita no <select> os modelos que o host não oferece (perfilNoMenu); host nunca sondado deixa liberados os de toda máquina. */
 function applyModelAvailability(select: HTMLSelectElement, host: string | null): void {
@@ -1024,10 +1034,10 @@ async function duplicate(id: string): Promise<void> {
 async function branchFrom(id: string, messageIndex: number): Promise<void> {
   const view = await window.meuBot.branchConversation(id, messageIndex);
   if (view === null) { const t = tabs.get(id); if (t !== undefined) addNotice(t, "Não dá pra ramificar agora (resposta em andamento?).", "warn"); return; }
-  upsertIndex(view);
-  buildTab(view.id, view.model, view.host, view);
-  activate(view.id);
+  abrirCopia(view);
 }
+/** Uma conversa que o main acabou de copiar de outra: entra na lista, vira aba e fica na frente. */
+function abrirCopia(view: StoredConversationView): void { upsertIndex(view); buildTab(view.id, view.model, view.host, view); activate(view.id); }
 
 async function exportConversation(id: string, format: ExportFormat): Promise<void> {
   const result = await window.meuBot.exportConversation(id, format);
@@ -1592,6 +1602,7 @@ function buildPaletteItems(): PaletteItem[] {
   const cur = active();
   add({ id: "a:new", kind: "action", label: "Nova conversa", detail: "Cmd+N" }, async () => { await newTab(); });
   if (podeImportar()) add({ id: "a:importar-claude", kind: "action", label: "Importar do Claude Code", detail: "Cmd+Shift+I · continua aqui uma conversa do terminal deste computador", keywords: ["importar", "claude code", "terminal", "sessão", "cli"] }, () => abrirImportacao());
+  if (account?.lateral === true && active() !== null) add({ id: "a:lateral", kind: "action", label: "Perguntar ao lado", detail: "sem parar a conversa aberta (Cmd+Shift+L)", keywords: ["lateral", "lado", "pergunta"] }, () => abrirLateral());
   add({ id: "a:settings", kind: "action", label: "Configurações" }, () => settingsBtn.click());
   if (windowHost !== "" && windowHost !== "local") add({ id: "a:suporte", kind: "action", label: "Permitir suporte", detail: "quem dá suporte entra neste app; você confirma antes e desliga em Configurações › Suporte", keywords: ["suporte", "ajuda", "permitir", "remoto", "tela"] }, ligarSuportePelaPaleta);
   add({ id: "a:acervo", kind: "action", label: "Acervo: o que o seu bot sabe fazer", detail: ACERVO_SKILLS.length === 0 ? "vazio por enquanto" : `${ACERVO_SKILLS.length} skills; instalar é pedir a ele`, keywords: ["acervo", "skills", "biblioteca", "instalar"] }, () => openPage(acervoPage));
@@ -2283,6 +2294,7 @@ document.addEventListener("keydown", (ev) => {
     return;
   }
   if (mod && ev.key === "/") { ev.preventDefault(); abrirAtalhos(); return; }
+  if (mod && ev.shiftKey && ev.key.toLowerCase() === "l") { ev.preventDefault(); alternarLateral(); return; }
   // Esc fecha a busca mesmo com o foco fora do campo dela.
   if (ev.key === "Escape" && buscaAberta() && paletteEl.hidden) { ev.preventDefault(); pararBusca(); return; }
   // Barra de escrever recolhida e a pessoa começou a digitar fora de um campo: a barra volta e a tecla cai nela.
@@ -2338,6 +2350,9 @@ ligarCobrinhaGuia();
 ligarGmailGuia();
 ligarBackendFalta();
 ligarModeloClaude();
+ligarEsforcoClaude();
+ligarPlano();
+ligarLateral();
 let navAskedPro = false;
 let navAgent: BrowserAgentState = { on: false, state: "down", port: null };
 

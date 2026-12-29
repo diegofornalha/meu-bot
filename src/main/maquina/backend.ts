@@ -14,10 +14,12 @@ import type { MainEventChannel, MainEvents } from "../../shared/ipc";
 import { persistConversations, saveTranscript, setConversationModel, type BackendMessage, type Conversation } from "../conversa/conversation";
 import { lerProvedores, recuoDoTurno, tempoLimiteMs } from "../../shared/modelos";
 import { CABECALHO_MODELO_CLAUDE, lerModelosClaude } from "../../shared/modelo-claude";
+import { CABECALHO_DESENHOS } from "../../shared/desenhos";
+import { CABECALHO_ESFORCO_CLAUDE, lerEsforcos } from "../../shared/esforco-claude";
 import { alreadySeenPrefix, buildSummaryRequest, caminhosDosAnexos, estimateTokens, planContext, toWire, validateSummary, type OutgoingMessage } from "../conversa/context";
 import type { AnexoGuardado } from "../conversa/anexos-core";
 import { applyOps, buildMemoryRequest, getMemory, memorySystemMessage, NOTAS_MAX, parseOps, PERFIL_MAX, setMemory } from "../conversa/memory";
-import { getBackendModel, getBackendPort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
+import { getBackendModel, getBackendPort, getClaudeEffort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
 import { ensureTunnel, execNaMaquina, markDegraded, TunnelFatalError } from "./tunnel";
 import { COMANDO_LOG_BACKEND, SEM_CONEXAO_PARA_O_LOG, classificarPreflight, conexaoConferida, detalheTentativa, deveDiagnosticar, dicaDoLog, erroFinal, logFoiLido, textoPreflight, type FalhaPreflight } from "./preflight-core";
 import { evento } from "../app/depuracao";
@@ -557,7 +559,7 @@ export async function fetchAccountStatus(host: string): Promise<AccountStatus | 
       res.on("end", () => {
         if (res.statusCode !== 200) { resolve(null); return; }
         try {
-          const j = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { claude?: Partial<AccountStatus>; providers?: unknown; model?: unknown; modelos?: unknown; contas?: { atual?: unknown; rotulo?: unknown; total?: unknown; esgotadas?: unknown; proximaEm?: unknown } | null; cota?: unknown };
+          const j = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { claude?: Partial<AccountStatus>; providers?: unknown; model?: unknown; modelos?: unknown; esforcos?: unknown; lateral?: unknown; contas?: { atual?: unknown; rotulo?: unknown; total?: unknown; esgotadas?: unknown; proximaEm?: unknown } | null; cota?: unknown };
           const c = j.claude ?? {};
           const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
           const str = (v: unknown): string | null => (typeof v === "string" && v.length <= 80 ? v : null);
@@ -569,6 +571,8 @@ export async function fetchAccountStatus(host: string): Promise<AccountStatus | 
             sessionPct: num(c.sessionPct), weeklyPct: num(c.weeklyPct), sessionResets: num(c.sessionResets), weeklyResets: num(c.weeklyResets), updated: num(c.updated),
             modelName: typeof j.model === "string" && j.model.length <= 40 ? j.model : null,
             modelos: lerModelosClaude(j.modelos),
+            esforcos: lerEsforcos(j.esforcos),
+            lateral: j.lateral === true,
             contas: ct && typeof ct === "object" ? { atual: str(ct.atual), rotulo: str(ct.rotulo), total: num(ct.total) ?? 1, esgotadas: num(ct.esgotadas) ?? 0, proximaEm: num(ct.proximaEm) } : null,
             providers: lerProvedores(j.providers),
             // Backend 1.9+: a cota de disco dela (null = sem cota); antes disso o campo não vem (a tela diz "backend antigo").
@@ -702,7 +706,8 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     // Modelo do Claude escolhido para esta máquina (botão embaixo do balão): o backend só o usa nos turnos do Claude,
     // inclusive quando outro provedor falha e a conversa cai no agente.
     const modeloClaude = getClaudeModel(host);
-    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
+    const esforcoClaude = getClaudeEffort(host);
+    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
     log(`contexto ${conversationId}: modo=${plan.mode} enviadas=${plan.sentCount}/${conv.backendMessages.length}${memory === undefined ? "" : " +memória"} seen=${seen}`);
     let fallbackNote: string | undefined;
     const { text, finishReason, streamed, resumed, provider, usage, erro } = await chatCompletion(host, model, outgoing, out, abort.signal, (delta) => {

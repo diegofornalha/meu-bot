@@ -30,6 +30,18 @@ core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-di
   que saem do turno dos perfis do módulo. O backend une as listas dos módulos ligados daquele perfil à do nível do
   WhatsApp e passa tudo em `--disallowedTools`. É para o módulo cujo trabalho acontece fora da máquina (o
   `claude-code` do meu-bot-compartilhado age no computador da pessoa por um MCP de SSH e não pode gravar na VPS).
+  E `mcpPorPerfil` (backend 1.18.40), `{ "agente": { … }, "whatsapp": { … } }`: cada MCP só entra no turno do lugar
+  dele; os do WhatsApp, só com o agente no nível "age". É o que o módulo `mcp` (repositório meu-bot-mcp) usa para os
+  servidores que a pessoa adiciona. Esse módulo vem com o Pro (`MODULOS_DO_PRO`, `licenca.js`): instalar é livre, mas
+  sem o Pro em vigor, período de teste incluído, nada dele chega ao agente. A página dele pergunta isso em
+  `GET /v1/meu-bot/modulo-acesso?produto=…`, com a chave do `modulos/backend.json`:
+  `{ liberado, teste, ate, nivelWhatsapp }`.
+- **Tarefa de um módulo (backend 1.18.42):** `POST /v1/meu-bot/tarefa`, com a mesma chave, `{ produto, tarefa, texto }` →
+  `{ texto }` (`backend-colima/modulo-tarefa.js`). É o módulo `agenda` (repositório meu-bot-agenda) que a usa: o turno
+  sai no perfil oculto `tarefa`, com os poderes e os módulos do agente, menos a própria agenda (`semModulo`), para uma
+  tarefa não criar outras. Só vale para o produto da Agenda, com o Pro ou o teste grátis em vigor, conferido a
+  cada execução, e uma tarefa por vez na máquina (`429 ocupado`). A resposta só chega no fim, e o turno pode levar até
+  2 h: quem chama não pode desistir antes (o `fetch` do Node desiste em 5 min). Fechar a conexão encerra o turno.
 - **Motor de IA de um módulo (24 nov):** um módulo pode trazer um modelo a mais para o agente. O contrato, a regra
   da reserva, a chave e o exemplo do Grok estão na seção "Motor de IA trazido por módulo", abaixo.
 
