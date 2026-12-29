@@ -41,7 +41,7 @@ export interface InspectorCartaoVista { selo: { texto: string; classe: string };
 /** O cartão do módulo na página Módulos: ligado, a linha diz onde ele está e há o atalho para abrir. */
 export function cartaoInspector(e: EscolhaDoInspector): InspectorCartaoVista {
   if (e.liberado === null) return { selo: { texto: "Conferindo", classe: "" }, linha: "Conferindo se a sua conta tem o Controle externo (MCP)…", acao: null, abrir: false };
-  if (!e.liberado) return { selo: { texto: "Com o Controle externo", classe: "" }, linha: "Vem com o adicional Controle externo (MCP), no cartão ao lado, ou com o Pro. Depois é só ligar aqui.", acao: null, abrir: false };
+  if (!e.liberado) return { selo: { texto: "Com o Controle externo", classe: "" }, linha: "Vem com o adicional Controle externo (MCP), o cartão antes deste, ou com o Pro. Depois é só ligar aqui.", acao: null, abrir: false };
   return e.ligado === true
     ? { selo: { texto: "Ligado", classe: "pill-on" }, linha: "Está em Páginas, na lateral. A interface sobe na primeira vez que você abre.", acao: { rotulo: "Desligar", ligar: false }, abrir: true }
     : { selo: { texto: "Desligado", classe: "" }, linha: "Incluído no seu Controle externo (MCP). Ligue para o Inspector aparecer em Páginas.", acao: { rotulo: "Ligar", ligar: true }, abrir: false };
