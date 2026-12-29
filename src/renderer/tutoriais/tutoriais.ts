@@ -160,6 +160,8 @@ let passoReaberto: { tut: string; step: string; marca: string } | null = null;
 const marcaDoPasso = (): string => { const c = ctx.guideCtx(); return JSON.stringify([c.grupos.alvo, c.grupos.info?.quemAciona ?? null, grupoAlvo(c.grupos.info, c.grupos.alvo)?.agente ?? null, ctx.waStatus?.escolha ?? null]); };
 /** Como o último "Gerar QR" do guia terminou sem conectar; fica no passo (os nós de progresso voltam ao modal). */
 let waGuidePairNote: string | null = null;
+/** O recado do guia ao levar à conversa. O app que começa sem a Sessão (`caps.semSessaoNaLinha`) não a promete. */
+const olheOsLimites = (): string => `Quando a resposta chegar, olhe o rodapé desta conversa: ${ctx.caps.semSessaoNaLinha ? "os limites da sua conta" : "Sessão e Semanal"} aparecem ali`;
 function runGuideAction(target: GuideTarget, t: Tutorial): void {
   if (target === "none") return;
   if (target === "chat") {
@@ -181,7 +183,7 @@ function runGuideAction(target: GuideTarget, t: Tutorial): void {
       void ctx.goToChatFromGuide("Oi! Me responde em uma linha: quem é você?", "A conversa muda para o ollama-local. Quando a resposta do modelo instalado na máquina chegar, a pill do túnel mostra \"respondeu ollama-local\" e o tutorial se conclui sozinho.", "ollama-local");
     }
     else if (t.id === "claude-login") void ctx.goToChatFromGuide("Oi! Você está aí? Me responde em uma linha.", "Quando a resposta chegar, o tutorial se conclui sozinho: é a sua conta do Claude respondendo nesta máquina.");
-    else void ctx.goToChatFromGuide("Oi! Me responde em uma linha, só para eu ver a status line aqui embaixo.", "Quando a resposta chegar, olhe o rodapé desta conversa: Sessão e Semanal aparecem ali, e o tutorial se conclui sozinho.");
+    else void ctx.goToChatFromGuide("Oi! Me responde em uma linha, só para eu ver a status line aqui embaixo.", `${olheOsLimites()}, e o tutorial se conclui sozinho.`);
     return;
   }
   if (ctx.waStatus === null || !ctx.waStatus.present) { void ctx.refreshWhatsapp(); const tab = ctx.active(); if (tab !== null) ctx.addNotice(tab, "Esta máquina não tem agente com WhatsApp (Hermes, OpenClaw ou PicoClaw).", "warn"); return; }
@@ -308,7 +310,7 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
       }
     }
     if (cur || reaberto) {
-      txt.append(el("p", "", step.text));
+      txt.append(el("p", "", (ctx.caps.semSessaoNaLinha ? step.textoSemSessao : undefined) ?? step.text));
       // O corpo do passo é de quem registrou o body (tutoriais/passos.ts); `false` = não desenhou, e o alvo ganha o botão.
       const desenhado = step.body !== undefined && renderPasso(step.body, txt, step, t);
       if (desenhado) {
@@ -362,7 +364,7 @@ function renderGuide(t: Tutorial, panel: HTMLElement): void {
       ctx.renderStatusLineTest(manage);
       manage.append(el("p", "hint strong-hint", "Onde aparece"));
       const go = el("button", "btn btn-ghost btn-small", GUIDE_ACTION_LABEL.chat); go.type = "button";
-      go.addEventListener("click", () => { void ctx.goToChatFromGuide("Oi! Me responde em uma linha, só para eu ver a status line aqui embaixo.", "Quando a resposta chegar, olhe o rodapé desta conversa: Sessão e Semanal aparecem ali."); });
+      go.addEventListener("click", () => { void ctx.goToChatFromGuide("Oi! Me responde em uma linha, só para eu ver a status line aqui embaixo.", `${olheOsLimites()}.`); });
       const where = el("div", "guide-note"); where.append("No rodapé de cada conversa do meu-bot, a cada resposta do agente. ", go);
       manage.append(where);
       panel.append(manage);

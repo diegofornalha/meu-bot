@@ -121,6 +121,9 @@ export interface StatusInput {
   segments?: StatusLineSegments | null;
 }
 
+/** O que a linha mostra para quem nunca escolheu: tudo, menos a Sessão no app cuja ficha pede (`semSessaoNaLinha`). */
+export const segmentosPadrao = (semSessao: boolean): StatusLineSegments => ({ model: true, ctx: true, account: true, session: !semSessao, weekly: true, espaco: true });
+
 /** Prévia do que a barra mostra com uma escolha de segmentos (texto de exemplo, como o do teste do script). */
 export function previewLine(segments: StatusLineSegments | null): string {
   const on = (k: keyof StatusLineSegments): boolean => segments === null || segments[k] !== false;

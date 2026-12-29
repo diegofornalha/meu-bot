@@ -264,6 +264,8 @@ export interface Capabilities {
   ponteLocalPedida: boolean;
   /** O cartão da conversa mostra o custo estimado dela (ficha `custoNaConversa`); sem isso, só os tokens. */
   custoNaConversa: boolean;
+  /** A linha de uso começa sem a Sessão, só com o Semanal (ficha `semSessaoNaLinha`), até a pessoa escolher. */
+  semSessaoNaLinha: boolean;
   /** Catálogo de add-ons (nome e rótulo para ler), para as telas não escreverem nomes à mão. */
   /** `modulos`: o add-on chega como módulos (página Módulos) quando está na licença da máquina. */
   addons: { nome: string; rotulo: string; modulos: boolean; semLicenca: boolean }[];

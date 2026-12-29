@@ -3,7 +3,7 @@ import { byId as $, el } from "../lib/dom.js";
 import { esperaOuFalha } from "../lib/carregando.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
 import { hostLabel } from "../lib/probe-text.js";
-import { previewLine, SL_TEST_COMMAND } from "../lib/status-line.js";
+import { previewLine, segmentosPadrao, SL_TEST_COMMAND } from "../lib/status-line.js";
 import { cartaoStatusline, statuslineAtiva } from "../lib/statusline-adicional-core.js";
 import { statuslineAccess } from "../lib/pro.js";
 import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../conversa/statusline.js";
@@ -51,7 +51,7 @@ const SEGMENT_LABELS: { key: keyof StatusLineSegments; label: string; hint: stri
 ];
 /** Passo "Escolher o que aparece": cinco interruptores, prévia da linha, gravação na máquina a cada troca. */
 export function renderStatusLineSegments(container: HTMLElement): void {
-  const cur: StatusLineSegments = ctx.statusLineSegs ?? { model: true, ctx: true, account: true, session: true, weekly: true, espaco: true };
+  const cur: StatusLineSegments = ctx.statusLineSegs ?? segmentosPadrao(ctx.caps.semSessaoNaLinha);
   const box = el("div", "audio-controls");
   box.append(el("code", "sl-preview", previewLine(cur) || "(nada ligado)"));
   const list = el("div", "sl-switches");

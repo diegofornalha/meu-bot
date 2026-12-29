@@ -141,6 +141,8 @@ export interface GuideStep {
   title: string;
   /** Instrução curta de uma ação. */
   text: string;
+  /** O texto no app que começa sem a Sessão na linha de uso (`caps.semSessaoNaLinha`), quando o normal a promete. */
+  textoSemSessao?: string;
   target: GuideTarget;
   /** Corpo especial do passo no guia: cartões de quem responder, áudio, suporte ou a status line. */
   body?: "agent-choice" | "reply-choice" | "support-name" | "support-switch" | "support-delivery" | "statusline-adicional" | "statusline-install" | "statusline-segments" | "statusline-test" | "claude-login" | "fallback-order" | "objective-choice" | "objective-level" | "objective-skill" | "guarda-install" | "digitando-escolher" | "navegador-pro" | "navegador-install" | "navegador-open" | "crm-pro" | "crm-install" | "crm-config" | "crm-test" | "crm-gmail" | "crm-importar" | "grupos-escolher" | "grupos-quem" | "grupos-modo" | "grupos-teste" | "crm-pipeline" | "cloudflare-entrar" | "conta-cloudflare" | "conta-github" | "link-publico-ver" | "link-publico-testar" | "link-publico-nome" | "quick-atalho" | "quick-testar" | "gmail-pro" | "gmail-conectar" | "gmail-ler" | "gmail-buscar" | "gmail-lixeira" | "ollama-check" | "ollama-prepare" | "ponte-pasta" | "ponte-ligar" | "ponte-completo" | "uazapi-instancia" | "uazapi-numero" | "uazapi-webhook" | "cobrinha-ligar" | "cobrinha-tirar";
@@ -792,6 +794,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       {
         id: "limites", title: "Ver os limites na conversa", target: "chat", lembrar: true,
         text: "Vá para a conversa e mande uma mensagem ao agente: quando a resposta chegar, o rodapé dela mostra Sessão e Semanal, os limites da sua conta do Claude nesta máquina.",
+        textoSemSessao: "Vá para a conversa e mande uma mensagem ao agente: quando a resposta chegar, o rodapé dela mostra os limites da sua conta do Claude nesta máquina.",
         done: (_st, _f, c) => c.statusLine.installed === true && c.statusLine.limits,
       },
     ],

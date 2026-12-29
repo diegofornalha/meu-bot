@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSegments, gruposDaLinha, pontosDoMedidor, timeUntil, ageText, thresholdToWarn, previewLine, nivelDoPct, apertoQueCabe, APERTO_MAX, COLUNAS_DO_MEDIDOR, ESPACO_THRESHOLDS, LINHAS_DO_MEDIDOR } from "../../dist/renderer/lib/status-line.js";
+import { buildSegments, gruposDaLinha, pontosDoMedidor, timeUntil, ageText, thresholdToWarn, previewLine, segmentosPadrao, nivelDoPct, apertoQueCabe, APERTO_MAX, COLUNAS_DO_MEDIDOR, ESPACO_THRESHOLDS, LINHAS_DO_MEDIDOR } from "../../dist/renderer/lib/status-line.js";
 import { lerMcps } from "../../dist/shared/mcps.js";
+import { TUTORIAIS } from "../../dist/renderer/lib/tutoriais.js";
+import { readFileSync } from "node:fs";
 
 const NOW = 1_792_037_681_000; // 2026-10-15 ~01:14 BRT em ms
 const account = { email: "m6@databutton.com.br", assento: "Premium", sessionPct: 37, weeklyPct: 37, sessionResets: 1_792_043_400, weeklyResets: 1_792_472_400, updated: 1_792_037_681, providers: [] };
@@ -181,6 +183,25 @@ test("segmentos escolhidos filtram a linha (o uso, os MCPs e a idade dos limites
   assert.deepEqual(tipos(buildSegments({ ...base, segments: { model: true, ctx: true, account: true, session: false, weekly: false } })), ["model", "ctx", "uso", "turn", "mcps", "account"]);
   assert.equal(previewLine(null), "Opus 4.8 | Ctx: 12% · 24.0k/200.0k | Premium | Sessão: 57% · 1h4m | Semanal: 12% · 3d | Espaço: 72%");
   assert.equal(previewLine({ model: true, ctx: false, account: false, session: false, weekly: true, espaco: false }), "Opus 4.8 | Semanal: 12% · 3d");
+});
+
+test("sem escolha gravada: a linha mostra tudo; no app da ficha semSessaoNaLinha, dos limites só o Semanal", () => {
+  const linha = (segments) => tipos(buildSegments({ model: "agente", ctx: { tokens: 1000, budget: 24000 }, turn: null, uso, account, nowMs: NOW, segments }));
+  assert.deepEqual(linha(segmentosPadrao(false)), linha(null), "no meu-bot, nunca ter escolhido continua sendo tudo ligado");
+  assert.deepEqual(linha(segmentosPadrao(true)), linha(null).filter((k) => k !== "session"));
+  const limites = gruposDaLinha(buildSegments({ model: "agente", ctx: null, turn: null, account: { ...account, sessionPct: 97 }, nowMs: NOW, segments: segmentosPadrao(true) })).find((g) => g.chave === "limites");
+  assert.deepEqual([limites.itens.map((s) => s.text), limites.acessorio.text], [["Semanal: 37% · 5d0h"], "agora"], "a idade da leitura fica");
+  // A linha e o guia "Escolher o que aparece" partem do mesmo padrão, e a escolha gravada vem antes dele.
+  const ler = (f) => readFileSync(new URL(`../../src/renderer/${f}`, import.meta.url), "utf8");
+  assert.match(ler("renderer.ts"), /segments: statusLineSegs \?\? account\?\.segments \?\? segmentosPadrao\(caps\.semSessaoNaLinha\),/);
+  assert.match(ler("tutoriais/guia-secoes.ts"), /ctx\.statusLineSegs \?\? segmentosPadrao\(ctx\.caps\.semSessaoNaLinha\);/);
+  // O tutorial é o mesmo nos dois apps: no meu-bot continua prometendo os dois limites; no app sem a Sessão, não a promete.
+  const passo = TUTORIAIS.find((t) => t.id === "statusline").steps.find((s) => s.id === "limites");
+  assert.match(passo.text, /mostra Sessão e Semanal,/);
+  assert.doesNotMatch(passo.textoSemSessao, /Sessão/);
+  const guia = ler("tutoriais/tutoriais.ts");
+  assert.match(guia, /\(ctx\.caps\.semSessaoNaLinha \? step\.textoSemSessao : undefined\) \?\? step\.text/);
+  assert.match(guia, /ctx\.caps\.semSessaoNaLinha \? "os limites da sua conta" : "Sessão e Semanal"\} aparecem ali/);
 });
 
 test("modelo: o nome que o backend informa vence o modo (Opus 5.5 durante o limite); grok e backend antigo mostram o modo", () => {
