@@ -6,7 +6,7 @@ import { navegadorAccess } from "../lib/pro.js";
 import { linhaDaPagina } from "../lib/casca.js";
 import { ehIcone, icone } from "../lib/icones.js";
 import { splitPrefPageIds, maxColunas, clampSplitRatio, SPLIT_MIN_PX, minDireita, splitLayout, splitAdd, parseSplitPref } from "../lib/split.js";
-import { TUTORIAIS } from "../lib/tutoriais.js";
+import { TUTORIAIS, tutorialTemPagina } from "../lib/tutoriais.js";
 import { mountSnake } from "../snake.js";
 import { paginaFecha, paginaPermitida } from "../lib/pagina-unica.js";
 import { paginaDoApp } from "../../shared/sem-paginas.js";
@@ -446,7 +446,7 @@ export async function restoreSplit(): Promise<void> {
       else if (id === "acervo") { openPage(ctx.acervoPage); splitOn(ctx.acervoPage); }
       // Páginas montadas na abertura (Computador, Conta Google, Gmail; Inspector só no produto dele; a página própria de um derivado): já estão registradas; elas mesmas conferem o plano.
       else if (id === "computador" || id === "conta-google" || id === "gmail" || id === "inspector" || id === "modulos" || id === "extensao") { const p = pages.get(id); if (p !== undefined) { openPage(p); splitOn(p); } }
-      else if (id.startsWith("tut-")) { const t = TUTORIAIS.find((x) => `tut-${x.id}` === id); if (t !== undefined) { ctx.openGuide(t); const g = pages.get(id); if (g !== undefined) splitOn(g); } }
+      else if (id.startsWith("tut-")) { const t = TUTORIAIS.find((x) => `tut-${x.id}` === id); if (t !== undefined && tutorialTemPagina(t, ctx.caps.tutoriais, ctx.caps.semPaginas)) { ctx.openGuide(t); const g = pages.get(id); if (g !== undefined) splitOn(g); } }
     } catch { /* essa página não abriu: segue com as outras */ }
   }
 }
