@@ -11,6 +11,7 @@ import { app, dialog, Notification } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
+import { pontoDoMenu } from "../app/menu-aberto-core";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
 import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
@@ -921,7 +922,7 @@ export function registerClientIpc(): void {
         item("Fechar aba", "close"),
         item("Excluir conversa…", "delete", !busy),
         // O callback de fechamento corre antes do click; o adiamento deixa o click vencer.
-      ], () => setTimeout(() => pick(null), 0));
+      ], () => setTimeout(() => pick(null), 0), pontoDoMenu((payload as { ponto?: unknown })?.ponto, event.sender.getZoomFactor()));
     });
   });
 

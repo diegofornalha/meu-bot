@@ -414,8 +414,8 @@ export interface MeuBotClientApi {
   exportConversation(conversationId: string, format: ExportFormat): Promise<{ path: string } | null>;
   /** Sessão do Claude Code desta conversa (o .jsonl na máquina), para "Copiar ID"; null = ainda não há. */
   conversationReference(conversationId: string): Promise<{ claude: ClaudeSessionRef | null }>;
-  /** Menu de contexto nativo da aba; null se fechado sem escolher. */
-  showTabMenu(conversationId: string, state: { busy: boolean; archived: boolean }): Promise<TabMenuAction | null>;
+  /** Menu de contexto nativo da aba; null se fechado sem escolher. `ponto` (px da página): onde abrir; sem ele, onde o ponteiro está. */
+  showTabMenu(conversationId: string, state: { busy: boolean; archived: boolean }, ponto?: { x: number; y: number }): Promise<TabMenuAction | null>;
   notify(conversationId: string, title: string, body: string): Promise<void>;
   /** Notificação de teste do sistema ("as notificações estão funcionando"); o macOS pede a permissão junto, na primeira. */
   notifyTest(): Promise<void>;
