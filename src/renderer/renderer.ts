@@ -955,6 +955,7 @@ function detachTab(id: string): void {
   if (tab === undefined) return;
   tabs.delete(id);
   refreshTabBadges();
+  fecharCartaoConversa(tab.tabEl); // o cartão dela não fica solto na tela (a última aba não tem vizinha que o feche)
   tab.tabEl.remove();
   tab.messagesEl.remove();
 }
@@ -1058,10 +1059,11 @@ async function exportConversation(id: string, format: ExportFormat): Promise<voi
   if (tab !== null) addNotice(tab, result === null ? "Exportação cancelada." : `Exportado em ${result.path}`);
 }
 
+/** Abre o menu de ações da aba e devolve o que a pessoa escolheu (null = fechou sem escolher). */
+const pedirMenuDaAba = (tab: Tab, ponto?: { x: number; y: number }): Promise<TabMenuAction | null> => window.meuBot.showTabMenu(tab.id, { busy: tab.busy, archived: index.get(tab.id)?.archived ?? false }, ponto);
+
 async function showTabMenu(tab: Tab): Promise<void> {
-  const cur = index.get(tab.id);
-  const action: TabMenuAction | null = await window.meuBot.showTabMenu(tab.id, { busy: tab.busy, archived: cur?.archived ?? false });
-  await runTabAction(tab.id, action);
+  await runTabAction(tab.id, await pedirMenuDaAba(tab));
 }
 
 /** Linha discreta no topo da lateral por 1,5 s ("✓ ID copiado"). */
@@ -1090,7 +1092,8 @@ async function copiarIdDaConversa(id: string, aoCopiar?: () => void): Promise<vo
 
 /**
  * Cartão da conversa (molde do Conductor): máquina, modo, datas, mensagens e origem, com renomear no nome, o menu de
- * ações no ⋯ e o "Copiar ID". Abre no clique do título da aba que já está na frente e pela paleta.
+ * ações no ⋯ (que abre por cima, sem fechar o cartão) e o "Copiar ID". Abre no clique do título da aba que já está na
+ * frente e pela paleta.
  */
 function abrirCartao(tab: Tab): void {
   // Aba nova, ainda sem mensagem, pode não estar na lista: o cartão mostra o que a aba sabe (máquina e modo).
@@ -1099,7 +1102,13 @@ function abrirCartao(tab: Tab): void {
     titulo: () => tab.titleEl.title || tab.titleEl.textContent || "Nova conversa",
     linhas: () => linhasDoCartao({ ...vista(), model: tab.model }, { rotuloDaMaquina: hostLabel(tab.host), tituloDe: (id) => { const v = index.get(id); return v === undefined ? undefined : titleOf(v); } }),
     aoRenomear: (valor) => aplicarNome(tab, valor),
-    aoMenu: () => { void showTabMenu(tab); },
+    // O cartão continua aberto por trás do menu: renomear e copiar acontecem nele; o resto é o menu do clique direito.
+    aoMenu: async (cartao, ponto) => {
+      const acao = await pedirMenuDaAba(tab, ponto);
+      if (acao === "rename" && cartao.renomear()) return;
+      if (acao === "copy-ref") { await copiarIdDaConversa(tab.id, cartao.copiado); return; }
+      await runTabAction(tab.id, acao);
+    },
     aoCopiarId: (copiado) => { void copiarIdDaConversa(tab.id, copiado); },
     sessao: async () => (await window.meuBot.conversationReference(tab.id)).claude,
   });
