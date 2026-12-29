@@ -2337,7 +2337,7 @@ body.lateral-nova .sidebar.trilho .trilho-agente:hover { background: var(--card)
 .lateral-painel[hidden] { display: none; }
 .lateral-painel header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-2); padding: var(--s-3) var(--s-3) var(--s-2); }
 .lateral-painel header > div { min-width: 0; } .lateral-painel h2 { margin: 0; font-size: 1em; } #lateral-de { margin: 0; color: var(--muted); font-size: .85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#lateral-fechar { flex: none; min-width: 32px; min-height: 32px; }
+#lateral-painel-fechar { flex: none; min-width: 32px; min-height: 32px; }
 .lateral-falas { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: var(--s-2) var(--s-3); }
 .lateral-falas .msg { max-width: 92%; } .lateral-vazio { color: var(--muted); margin: 0; } .lateral-erro { color: var(--warn); margin: 0; }
 .lateral-pe { padding: var(--s-2) var(--s-3) var(--s-3); border-top: 1px solid var(--line); }
