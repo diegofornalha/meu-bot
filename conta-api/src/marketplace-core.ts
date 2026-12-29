@@ -207,7 +207,7 @@ export const rotuloDoGrupo = (i: { grupo?: GrupoFerramenta | undefined }): strin
  * `adicionalDe`: só no app que é um adicional de outro (`ADICIONAIS`, pagamento-core.ts), o app base, com o nome da
  * ficha dele: o console só oferece o adicional a quem tem o base e não fala em "liberar na máquina".
  */
-export interface ItemMarketplace extends Ficha { id: string; centavos: number; deCentavos: number | null; adicionalDe?: { id: string; nome: string } }
+export interface ItemMarketplace extends Ficha { id: string; centavos: number; deCentavos: number | null; adicionalDe?: { id: string; nome: string }; /** A promoção mensal aberta agora (oferta-core.ts): quanto sai o primeiro mês e até quando. */ oferta?: { centavos: number; ate: string } }
 const adicionalDe = (id: string): { adicionalDe?: { id: string; nome: string } } => {
   const base = Object.hasOwn(ADICIONAIS, id) ? ADICIONAIS[id]!.base : null;
   return base === null ? {} : { adicionalDe: { id: base, nome: FICHAS[base]?.nome ?? base } };

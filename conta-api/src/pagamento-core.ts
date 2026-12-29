@@ -254,7 +254,8 @@ export type TipoExtra = (typeof TIPOS_EXTRA)[number];
  * `meu-bot-*` dos add-ons, para nunca cair em `licenca.produtos`.
  */
 // `deCentavos` (opcional): o preço de tabela, quando a unidade é vendida por menos ("De R$ 97 por R$ 47"); só vale maior que `centavos`.
-export interface OfertaExtra { tipo: TipoExtra; nome: string; produto: string; centavos: number; rotulo: string; deCentavos?: number }
+// `renovaCentavos` (opcional): o preço antigo, menor, que as RENOVAÇÕES de quem assinou antes do reajuste continuam pagando.
+export interface OfertaExtra { tipo: TipoExtra; nome: string; produto: string; centavos: number; rotulo: string; deCentavos?: number; renovaCentavos?: number }
 export const nomeDoExtra = (tipo: TipoExtra): string => `extra-${tipo}`;
 /** O tipo de um produto de extra ("extra-maquina" → "maquina"); null para o Pro, add-on ou nome desconhecido. */
 export function tipoDoExtra(produto: string | null | undefined): TipoExtra | null {
@@ -275,8 +276,8 @@ export function lerExtras(bruto: string | undefined): OfertaExtra[] {
     if (a === null) continue;
     const produto = txt(a.produto, 80), centavos = num(a.centavos), rotulo = txt(a.rotulo, 40);
     if (produto === null || !/^prod_[A-Za-z0-9]{6,70}$/.test(produto) || centavos === null || centavos <= 0 || rotulo === null) continue;
-    const de = num(a.deCentavos);
-    out.push({ tipo, nome: nomeDoExtra(tipo), produto, centavos, rotulo, ...(de !== null && Number.isInteger(de) && de > centavos ? { deCentavos: de } : {}) });
+    const de = num(a.deCentavos), renova = num(a.renovaCentavos);
+    out.push({ tipo, nome: nomeDoExtra(tipo), produto, centavos, rotulo, ...(de !== null && Number.isInteger(de) && de > centavos ? { deCentavos: de } : {}), ...(renova !== null && renova > 0 && renova < centavos ? { renovaCentavos: renova } : {}) });
   }
   return out;
 }
@@ -407,14 +408,20 @@ export function pedidoDoCheckout(promo: { cupom: string } | null, metodos: reado
  * (`subscription.completed`) de um checkout do Pro criado com a promoção, numa conta que nunca tinha pago o Pro, exige
  * o preço da promoção. Renovação, add-on, checkout sem a marca da promoção e conta que já pagou antes (dois checkouts
  * da promoção abertos na mesma janela) continuam no preço cheio: pagos com menos, vão para a revisão do admin.
+ *
+ * O cupom gravado no checkout (`cupomCentavos`) vale em qualquer item, na primeira cobrança de quem nunca o assinou
+ * (`jaPagou`, do MESMO item do checkout): é o "Tenho um cupom" do Pro e a promoção mensal (oferta-core.ts). A renovação
+ * de uma unidade que subiu de preço aceita o antigo (`renovaCentavos`): a AbacatePay segue cobrando o que a pessoa assinou.
  */
-export function precoDaCobranca(p: { evento: string; checkout: { produto: string | null; promo: boolean; /** Quanto a primeira cobrança sai com o cupom digitado no console; null ou ausente = checkout sem cupom digitado. */ cupomCentavos?: number | null } | null; precoPro: number; addons: readonly OfertaAddon[]; extras?: readonly OfertaExtra[]; promoCentavos: number | null; jaPagouPro: boolean }): number {
+export function precoDaCobranca(p: { evento: string; checkout: { produto: string | null; promo: boolean; /** Quanto a primeira cobrança sai com o cupom digitado no console; null ou ausente = checkout sem cupom digitado. */ cupomCentavos?: number | null } | null; precoPro: number; addons: readonly OfertaAddon[]; extras?: readonly OfertaExtra[]; promoCentavos: number | null; jaPagou: boolean }): number {
   const cheio = precoExigido(p.checkout?.produto, p.precoPro, p.addons, p.extras ?? []);
-  const naPromo = p.checkout !== null && p.checkout.promo && (p.checkout.produto === null || p.checkout.produto === "") && p.evento === "subscription.completed" && !p.jaPagouPro && p.promoCentavos !== null && p.promoCentavos > 0;
+  if (p.evento === "subscription.renewed") return Math.min(cheio, (p.extras ?? []).find((x) => x.nome === p.checkout?.produto)?.renovaCentavos ?? cheio);
+  const naPromo = p.checkout !== null && p.checkout.promo && (p.checkout.produto === null || p.checkout.produto === "") && p.evento === "subscription.completed" && !p.jaPagou && p.promoCentavos !== null && p.promoCentavos > 0;
   if (naPromo) return Math.min(p.promoCentavos as number, cheio);
-  // Cupom digitado no console: a mesma exceção, com o valor calculado quando o checkout foi criado.
+  // Cupom do checkout: a mesma exceção, com o valor calculado quando o checkout foi criado. Item fora do catálogo não
+  // libera nem com cupom.
   const cupom = p.checkout?.cupomCentavos;
-  const comCupom = p.checkout !== null && (p.checkout.produto === null || p.checkout.produto === "") && p.evento === "subscription.completed" && !p.jaPagouPro && typeof cupom === "number" && Number.isInteger(cupom) && cupom > 0;
+  const comCupom = p.checkout !== null && cheio !== Number.MAX_SAFE_INTEGER && p.evento === "subscription.completed" && !p.jaPagou && typeof cupom === "number" && Number.isInteger(cupom) && cupom > 0;
   return comCupom ? Math.min(cupom, cheio) : cheio;
 }
 

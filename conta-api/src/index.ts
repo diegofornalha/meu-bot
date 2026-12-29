@@ -41,7 +41,7 @@ import { getAcesso, getAdminAcessos, postAcesso, rotaProvisionador } from "./rot
 import { getAdminUsoCompartilhado } from "./rotas/uso.js";
 import { getAdminRecados, getPreviaSegmento, getRecados, postCancelarRecado, postMarcaRecado, postRecado } from "./rotas/recados.js";
 import { deleteMaquina, deleteMaquinaVista, postMaquina, postMaquinaVista, postRenovarLicenca } from "./rotas/maquinas.js";
-import { marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
+import { ofertaMensal, ofertaMensalAberta, marketplaceDoEnv, addonsAVenda, extrasAVenda, pagamentosLigados, cupomPixLigado, deleteAdminAssinatura, postAssinatura, postCancelarAssinatura, postWebhookAbacate, promoLigada } from "./rotas/pagamentos.js";
 import { itemPorSlug, nomesDosApps, selosDePlano } from "./marketplace-core.js";
 import { ADDONS_SO_CORTESIA } from "./pagamento-core.js";
 import { getAdminFerramentas, postAdminFerramentasLote, putAdminFerramenta } from "./rotas/admin-ferramentas.js";
@@ -293,7 +293,7 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   // "/baixar/" e afins, e "/index.html": 301 para o caminho canônico (o do sitemap e dos canonicals), com a query.
   const sem = caminhoCanonico(url.pathname);
   if (sem !== null) return comCabecalhos(Response.redirect(`${env.SITE_ORIGIN}${sem}${url.search}`, 301), {});
-  if (url.pathname === "/config.js") return comCabecalhos(configJs({ console: env.CONSOLE_ORIGIN, canal: env.CANAL, ga: gaDoEnv(env) }), {});
+  if (url.pathname === "/config.js") return comCabecalhos(configJs({ console: env.CONSOLE_ORIGIN, canal: env.CANAL, ga: gaDoEnv(env), oferta: JSON.stringify(ofertaMensalAberta(env)) }), {});
   // Lista de espera (hoje: quem chega de Windows): o único POST do site, na mesma origem das páginas.
   // Código por visita: o clique num botão de WhatsApp grava o código que vai na mensagem pronta.
   if (url.pathname === "/lead-ref") return comCabecalhos(req.method === "POST" ? await postLeadRef(req, env) : json({ erro: "use POST" }, 405), { "cache-control": "no-store" });
@@ -403,6 +403,8 @@ async function sitePagina(req: Request, env: Env, url: URL): Promise<Response> {
   // A página das regras da promoção do primeiro mês (noindex; só o console a linka, fora do sitemap e do llms.txt):
   // existe com a promoção ligada (PROMO_CUPOM preenchido e pagamentos ligados); desligada, /promocao cai na 404 do site.
   const promo = promoLigada(env) !== null;
+  // As regras da promoção mensal (oferta-core.ts): existe enquanto ela está configurada, dentro e fora da janela.
+  if (ofertaMensal(env) !== null) raiz["/oferta"] = "/site/oferta.html";
   if (promo) raiz["/promocao"] = "/site/promocao.html";
   const guia = /^\/guias\/([a-z0-9-]+)$/.exec(url.pathname)?.[1];
   if (guia && (GUIAS as readonly string[]).includes(guia)) raiz[url.pathname] = `/site/guias/${guia}.html`;
