@@ -123,9 +123,9 @@ export function acharNpx(node: string | null, existe: (caminho: string) => boole
 }
 
 /** Pediram a interface com o módulo sem valer: desligado no app, ou a conta sem o adicional Controle externo (shared/inspector-modulo.ts). */
-export const ERRO_MODULO_DESLIGADO = "o Inspector está desligado neste app: ligue o módulo Inspector na página Módulos (ele vem com o adicional Controle externo)";
+export const ERRO_MODULO_DESLIGADO = "o Inspector não está ligado neste app: importe o módulo Inspector pelo link, em Módulos › Meus módulos (ele vale para quem tem o adicional Controle externo)";
 /** A subida foi interrompida: o módulo foi desligado, ou a conta deixou de ter o adicional, antes de a interface ficar no ar. */
-export const ERRO_PAROU_SUBINDO = "O Inspector foi desligado enquanto subia. Ligue o módulo Inspector na página Módulos e abra a página de novo.";
+export const ERRO_PAROU_SUBINDO = "O Inspector foi desligado enquanto subia. Ligue o módulo Inspector de novo, em Módulos › Meus módulos, e abra a página outra vez.";
 
 /** Última linha com texto da saída (o motivo cru, para ir junto da frase em pt-BR). */
 const ultimaLinha = (saida: string): string => saida.split("\n").map((l) => l.trim()).filter((l) => l !== "").at(-1)?.slice(0, 300) ?? "";

@@ -5,26 +5,42 @@
 import type { AcessoWebEstado, AoEncerrar } from "../../shared/ipc";
 import { SLUG_ACESSO_WEB } from "../../shared/acesso-web.js";
 import type { VistaCartaoAnexos } from "./anexos-core.js";
+import { situacao } from "../modulos/modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
 export const DESCRICAO_ACESSO_WEB = "Use este meu-bot pelo celular, numa página da web, sem instalar app: leia, responda e pare o agente.";
 
-/** O cartão. null = não aparece: a conta não tem o adicional e ele não está à venda neste canal. */
-export function cartaoAcessoWeb(e: AcessoWebEstado): VistaCartaoAnexos | null {
+/** O módulo nesta máquina, pela lista da página. "sem-resposta": a máquina não respondeu, e não dá para dizer que falta instalar. */
+export type ModuloDoAcessoWeb = Parameters<typeof situacao>[0] | "fora" | "lendo" | "sem-resposta";
+
+/**
+ * O cartão. null = não aparece: a conta não tem o adicional e ele não está à venda neste canal. Como o Tema pelo chat,
+ * o adicional é também um módulo com repositório próprio (shared/modulos-do-app.ts): assinado, falta instalar o módulo
+ * na máquina, e só com ele instalado aparece o "Permitir acesso pela web". Instalar não liga o acesso: permitir é um
+ * passo à parte, com a confirmação do sistema. O acesso que já estava ligado antes de o módulo existir continua, com o Desligar.
+ */
+export function cartaoAcessoWeb(e: AcessoWebEstado, naMaquina: ModuloDoAcessoWeb): VistaCartaoAnexos | null {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_ACESSO_WEB);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : "Assinado na sua conta.";
-    if (!e.ligado) return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} Ligue para abrir este meu-bot no celular.`, acoes: [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }], caminho };
-    const linha = e.conectado
-      ? "No celular, abra o endereço abaixo e entre com esta mesma conta. Na primeira vez, este computador pergunta se pode."
-      : "Ligado, mas sem conexão com o servidor agora. O meu-bot tenta de novo sozinho.";
-    return { selo: { texto: e.conectado ? "Ligado" : "Sem conexão", classe: e.conectado ? "pill-on" : "" }, linha, acoes: [{ acao: "desligar", rotulo: "Desligar", principal: false }], caminho };
+    const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
+    const instalado = typeof naMaquina === "object";
+    if (e.ligado) {
+      const linha = e.conectado
+        ? "No celular, abra o endereço abaixo e entre com esta mesma conta. Na primeira vez, este computador pergunta se pode."
+        : "Ligado, mas sem conexão com o servidor agora. O meu-bot tenta de novo sozinho.";
+      return { selo: { texto: e.conectado ? "Ligado" : "Sem conexão", classe: e.conectado ? "pill-on" : "" }, linha, acoes: [{ acao: "desligar", rotulo: "Desligar", principal: false }, ...(instalado ? [abrir] : [])], caminho };
+    }
+    if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina; depois é só permitir o acesso aqui e abrir este meu-bot no celular.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
+    if (naMaquina === "lendo" || naMaquina === "sem-resposta") return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
+    if (!naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para poder permitir o acesso pela web.`, acoes: [{ acao: "ligar-modulo", rotulo: "Ligar", principal: true }, abrir], caminho };
+    return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} Permita para abrir este meu-bot no celular.`, acoes: [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }, abrir], caminho };
   }
   if (e.aVenda === null) return null;
   const p = reais(e.aVenda.centavos), selo = { texto: `${p}/mês`, classe: "" as const };
   if (!e.logado) return { selo, linha: "Entre na sua conta meu-bot para assinar.", acoes: [{ acao: "marketplace", rotulo: "Ver no Marketplace", principal: true }], caminho };
   return {
-    selo, linha: `Adicional de ${p} por mês, à parte do plano (o Pro não o inclui). O pagamento abre no navegador; assinou, é só ligar aqui.`,
+    selo, linha: `Adicional de ${p} por mês, à parte do plano (o Pro não o inclui). O pagamento abre no navegador; assinou, é só instalar aqui.`,
     acoes: [{ acao: "assinar", rotulo: `Assinar · ${p}/mês`, principal: true }, { acao: "conferir", rotulo: "Já assinei: conferir", principal: false }], caminho,
   };
 }
@@ -46,10 +62,14 @@ export function ordemDeAcesso(texto: string): "ligar" | "desligar" | null {
   const m = ORDEM.exec(texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
   return m === null ? null : m[1] !== undefined ? "ligar" : "desligar";
 }
-/** O que o app faz com a ordem. null = o recurso não existe para esta conta, e a mensagem segue para o agente. */
-export function passoDaOrdem(e: AcessoWebEstado | null, ordem: "ligar" | "desligar" | null): "ligar" | "desligar" | "assinar" | null {
+/**
+ * O que o app faz com a ordem. null = o recurso não existe para esta conta, e a mensagem segue para o agente.
+ * `temModulo`: o módulo dele está ligado em alguma máquina deste app (o que o main cobra para ligar); sem ele, a
+ * resposta é onde instalar, em vez de uma recusa.
+ */
+export function passoDaOrdem(e: AcessoWebEstado | null, ordem: "ligar" | "desligar" | null, temModulo: boolean): "ligar" | "desligar" | "assinar" | "instalar" | null {
   if (e === null || ordem === null) return null;
-  if (e.liberado) return ordem;
+  if (e.liberado) return ordem === "ligar" && !e.ligado && !temModulo ? "instalar" : ordem;
   return ordem === "ligar" && e.aVenda !== null ? "assinar" : null;
 }
 /** O que a conversa diz depois de "ligar": pode não ter ligado, se a pessoa cancelou a confirmação. */

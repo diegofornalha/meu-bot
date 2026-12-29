@@ -33,6 +33,7 @@ import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector, pararInspector } from "../inspector/inspector";
 import { ERRO_MODULO_DESLIGADO } from "../inspector/inspector-core";
 import { inspectorLigadoAgora } from "../inspector/ligado";
+import { anotarModulosDoApp, moduloDoAppMudou } from "../modulos/modulos-do-app";
 import { despacharExtInvoke } from "../extensao/extensao-core";
 import { estadoDaExtensao } from "../extensao/registro";
 import { despacharRecurso, ligarRecurso, recursosInfo } from "../recursos/recursos";
@@ -317,7 +318,10 @@ export function registerClientIpc(): void {
   const semModulos = (): void => { if (!temModulos()) throw new Error("este app não tem módulos"); };
   // Toda listagem conta ao tema (tema/tema-adicional.ts) se o módulo Tema pelo chat está ligado na máquina: é o que faz a
   // seção "Tema personalizado" aparecer em Configurações assim que a pessoa o liga, sem reiniciar.
-  const comTema = (host: string, listas: ModulosLista[]): ModulosLista[] => { anotarModulosDoTema(host, listas); return listas; };
+  const comTema = (host: string, listas: ModulosLista[]): ModulosLista[] => { anotarModulosDoTema(host, listas); anotarModulosDoApp(host, listas); return listas; };
+  // O app acabou de ligar, desligar ou remover um módulo: o tema e os módulos do app (a cobrinha, o Inspector e o
+  // Acesso pela web, modulos/modulos-do-app.ts) ficam sabendo sem esperar a listagem.
+  const mudouModulo = (host: string, id: string, ligado: boolean): void => { moduloMudou(host, id, ligado); moduloDoAppMudou(host, id, ligado); };
   handleClient("modulos:atualizar-fonte", async (event) => { semModulos(); const h = ctxOf(event); return comTema(h.host, await atualizarFontes(h.host)); });
   handleClient("modulos:abrir-pagina", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await abrirPaginaModulo(h.host, id); void registrar(h.host, "modulo.pagina", id); return r; });
   handleClient("modulos:planilha", async (event, p: unknown) => {
@@ -337,7 +341,7 @@ export function registerClientIpc(): void {
     const h = ctxOf(event); const o = (p ?? {}) as { commit?: unknown; substituir?: unknown };
     return moduloInstalar(h.host, o.commit, o.substituir, (line) => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id: "importar", line }); });
   });
-  handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await moduloRemover(h.host, id, progressoModulo(h, id)); if (r.ok) moduloMudou(h.host, id, false); return r; });
+  handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await moduloRemover(h.host, id, progressoModulo(h, id)); if (r.ok) mudouModulo(h.host, id, false); return r; });
   // Comprar o add-on de um produto de módulos (página Módulos, em Este Mac e nas máquinas por SSH): o produto tem de ser um add-on do catálogo do app.
   const prodModulos = (p: unknown): string => { const n = (p as { produto?: unknown } | null)?.produto; if (typeof n !== "string" || !caps().addons.some((a) => a.nome === n)) throw new Error("produto de módulos desconhecido"); return n; };
   handleClient("modulos:oferta", async (event, p: unknown) => { semModulos(); return ofertaDoProduto(ctxOf(event).host, prodModulos(p)); });
@@ -350,8 +354,8 @@ export function registerClientIpc(): void {
     if (r.mudou) { void registrar(h.host, "plano.conta", `usou a licença da conta nesta máquina (add-on ${n} pago)`, r.resultado.liberado ? "ok" : (r.resultado.problema?.erro ?? "não liberou")); if (!h.win.isDestroyed()) h.win.webContents.send("license:changed", {}); }
     return r.resultado;
   });
-  handleClient("modulos:ligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await ligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) { void registrar(h.host, "modulo.ligar", id); moduloMudou(h.host, id, true); } return r; });
-  handleClient("modulos:desligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await desligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) { void registrar(h.host, "modulo.desligar", id); moduloMudou(h.host, id, false); } return r; });
+  handleClient("modulos:ligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await ligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) { void registrar(h.host, "modulo.ligar", id); mudouModulo(h.host, id, true); } return r; });
+  handleClient("modulos:desligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await desligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) { void registrar(h.host, "modulo.desligar", id); mudouModulo(h.host, id, false); } return r; });
   handleClient("modulos:credenciais", async (event, p: unknown) => {
     const h = ctxOf(event); const id = await modIdAqui(h.host, p);
     const patch = (p as { patch?: unknown }).patch;
@@ -374,7 +378,7 @@ export function registerClientIpc(): void {
   handleClient("computador:acordar", async (event) => { const host = await comp(event); const st = await telaAcordar(host); log(`[computador] ${host}: acordar → ${st.erro ?? (st.rodando ? "no ar" : "parada")}`); return st; });
   handleClient("computador:instalar", async (event) => { const host = await comp(event); const r = await installTela(host); void registrar(host, "computador.instalar", "", r.ok ? "ok" : `código ${r.codigo ?? "timeout"}`); return r; });
   handleClient("computador:url", async (event) => telaUrl(await comp(event)));
-  // Inspector: só com o módulo ligado (página Módulos) ou na ficha que o põe na frente; senão o canal recusa.
+  // Inspector: só com o módulo ligado (importado pelo link, em Meus módulos) ou na ficha que o põe na frente; senão o canal recusa.
   handleClient("inspector:abrir", exigeCap("controleRemoto", async () => { if (!inspectorLigadoAgora()) { pararInspector(); throw new Error(ERRO_MODULO_DESLIGADO); } return abrirInspector(); }));
   // Página própria de um app derivado: o canal único por onde ela fala com o código do derivado no main. Só exige que
   // haja extensão (sem ela, ou com nome que ela não registrou, recusa); cada handler valida o que recebe.

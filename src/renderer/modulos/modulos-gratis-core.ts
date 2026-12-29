@@ -1,7 +1,8 @@
 /**
  * O bloco "Módulos gratuitos" da página Módulos, a parte pura (testada em scripts/tests/modulos-gratis.test.mjs): os
  * módulos que valem em qualquer plano, um por agente de IA. Decisão do dono em 29 dez 2026: a conta grátis precisa ver
- * logo o que pode usar sem pagar. O jogo da cobrinha, que também é grátis, aparece no mesmo bloco.
+ * logo o que pode usar sem pagar. O jogo da cobrinha, que também é grátis e também se instala (shared/modulos-do-app.ts),
+ * aparece no mesmo bloco, com o cartão dele (modulos-cobrinha.ts).
  *
  * O cartão só oferece instalar o que já está no ar: `publicado` falso mostra "Em breve", sem botão. Instalar passa pela
  * mesma prévia de "Meus módulos" (repositório, commit e arquivos antes do clique). Sem DOM.
@@ -20,6 +21,8 @@ export const MODULOS_GRATIS: readonly ModuloGratis[] = [
 export const CATEGORIA_GRATIS = CATEGORIA_DE_AGENTE;
 export const TITULO_GRATIS = "Módulos gratuitos";
 export const TEXTO_GRATIS = "Valem em qualquer plano. Nos agentes de IA, você entra com a sua própria conta ou chave de API.";
+/** O mesmo bloco no app que não oferece os agentes (um derivado): sobra o que não depende de conta nenhuma. */
+export const TEXTO_GRATIS_SEM_AGENTES = "Valem em qualquer plano.";
 
 export interface VistaGratis { selo: { texto: string; classe: "" | "pill-on" | "pill-off" }; acao: { tipo: "abrir" | "instalar"; rotulo: string } | null }
 /** `naMaquina`: o módulo já importado nesta máquina, venha de onde vier (publicado, ou de um link da pessoa). */

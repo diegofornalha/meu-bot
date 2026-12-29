@@ -85,8 +85,8 @@ export interface GuideContext {
    */
   produto: { planoExigido: "free" | "pro"; crmProprio: boolean; crmStreak: boolean };
   /**
-   * Tutorial 22 · Jogo da cobrinha: `possivel` = esta janela tem a página Módulos, onde o módulo se liga (false esconde
-   * o tutorial; null = a janela ainda está abrindo); `ligada` = o módulo está ligado neste app (null = não lido).
+   * Tutorial 22 · Jogo da cobrinha: `possivel` = esta janela tem a página Módulos, onde o módulo se instala (false esconde
+   * o tutorial; null = a janela ainda está abrindo); `ligada` = o módulo está ligado nesta máquina (null = não lido).
    */
   cobrinha: { possivel: boolean | null; ligada: boolean | null };
   /**
@@ -1017,14 +1017,14 @@ export const TUTORIAIS: readonly Tutorial[] = [
     needsCobrinha: true,
     title: "Jogo da cobrinha",
     short: "Cobrinha",
-    summary: "Um passatempo para quando todas as abas estão fechadas. O jogo é um módulo: você liga se quiser e tira quando cansar, e a página Módulos volta a ser a tela padrão.",
+    summary: "Um passatempo para quando todas as abas estão fechadas. O jogo é um módulo gratuito: você instala se quiser e remove quando cansar, e a página Módulos volta a ser a tela padrão.",
     minutes: 1,
     icon: "target",
     steps: [
       {
-        id: "ligar", title: "Ligar o módulo", target: "none", body: "cobrinha-ligar", lembrar: true, refazer: true,
-        resumo: (c) => (c.cobrinha.ligada === true ? "Módulo ligado" : "Agora: desligado (o padrão)"),
-        text: "O jogo já vem com o app, na página Módulos. Clique em \"Ligar o módulo\" abaixo, ou em \"Ligar\" no cartão \"Jogo da cobrinha\" da página Módulos: dá no mesmo.",
+        id: "ligar", title: "Instalar o módulo", target: "none", body: "cobrinha-ligar", lembrar: true, refazer: true,
+        resumo: (c) => (c.cobrinha.ligada === true ? "Módulo ligado" : "Agora: sem o módulo (o padrão)"),
+        text: "O jogo é um módulo gratuito. Na página Módulos, em \"Módulos gratuitos\", clique em \"Instalar\" no cartão \"Jogo da cobrinha\" e confirme a prévia, que aparece em \"Meus módulos\": ele já sai ligado.",
         done: (_st, _f, c) => c.cobrinha.ligada === true,
       },
       {
@@ -1034,7 +1034,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       },
       {
         id: "tirar", title: "Tirar o módulo e voltar ao padrão", target: "none", body: "cobrinha-tirar",
-        text: "Não quer mais o jogo? Desligue o módulo, aqui ou no cartão da página Módulos. Sem ele, fechar todas as abas volta a mostrar a página Módulos, que é a tela padrão. Para jogar de novo, é só ligar outra vez.",
+        text: "Não quer mais o jogo? Na página Módulos, em \"Meus módulos\", clique em \"Remover\" (ou desligue o módulo na ficha dele). Sem ele, fechar todas as abas volta a mostrar a página Módulos, que é a tela padrão. Para jogar de novo, é só instalar outra vez.",
         done: (_st, f) => f.cobrinhaVolta,
         manual: { label: "Entendi", flag: "cobrinhaVolta" },
       },

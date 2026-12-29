@@ -95,7 +95,9 @@ test("os canais e o aviso existem dos três lados, e ligar o módulo chega a Con
   for (const canal of ["tema:estado", "tema:conferir", "tema:assinar", "tema:definir", "tema:usar", "tema:desfazer"]) { assert.ok(politica.includes(`"${canal}"`), canal); assert.ok(preload.includes(`"${canal}"`), canal); assert.ok(cliente.includes(`handleClient("${canal}"`), canal); }
   assert.ok(preload.includes('"tema:changed"'));
   for (const canal of ["modulos:listar", "modulos:atualizar-fonte"]) assert.match(cliente, new RegExp(`handleClient\\("${canal}"[^\\n]*return comTema\\(h\\.host, `), canal);
-  for (const [canal, ligado] of [["ligar", "true"], ["desligar", "false"], ["remover", "false"]]) assert.match(cliente, new RegExp(`handleClient\\("modulos:${canal}"[^\\n]*if \\(r\\.ok\\)[^\\n]*moduloMudou\\(h\\.host, id, ${ligado}\\)`), canal);
+  // Ligar, desligar e remover avisam por `mudouModulo`, que chama o `moduloMudou` do tema (e o dos módulos do app).
+  for (const [canal, ligado] of [["ligar", "true"], ["desligar", "false"], ["remover", "false"]]) assert.match(cliente, new RegExp(`handleClient\\("modulos:${canal}"[^\\n]*if \\(r\\.ok\\)[^\\n]*mudouModulo\\(h\\.host, id, ${ligado}\\)`), canal);
+  assert.match(cliente, /const mudouModulo = \(host: string, id: string, ligado: boolean\): void => \{ moduloMudou\(host, id, ligado\);/);
   // Configurações não grava o tema da pessoa pelo canal comum: só os canais acima passam pelo portão.
   assert.doesNotMatch(ler("src/main/ipc/shared.ts"), /temaPersonalizado/);
 });

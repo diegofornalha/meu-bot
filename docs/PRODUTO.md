@@ -45,13 +45,14 @@ adicional.
   produto de módulos pela licença (só "Meus módulos"), e o app do produto abre direto na página dele.
 - **Aposentados:** `meu-bot-crm` (fundido no meu-bot), `meu-bot-finance-staging` (virou o módulo Finanças, 21
   nov), `meu-bot-diego-staging` (os Módulos do Diego entram pela licença em qualquer app, 29 dez) e
-  `meu-bot-inspector-staging` (o Inspector virou módulo do próprio meu-bot, que a pessoa liga na página Módulos, 29
-  dez). Os nomes seguem na lista da auditoria (`src/main/auditoria/auditoria-core.ts`) só para as linhas antigas do
+  `meu-bot-inspector-staging` (o Inspector virou módulo do próprio meu-bot, que entra pelo link em Módulos › Meus
+  módulos, 29 dez). Os nomes seguem na lista da auditoria (`src/main/auditoria/auditoria-core.ts`) só para as linhas antigas do
   registro continuarem legíveis.
 - A tabela do core não tem mais derivado antigo. O Inspector não coube no contrato de módulo de repositório (a página
   de um módulo não fala com o app, e ele precisa da chave do controle externo deste computador), então é um módulo do
-  app: cartão em Módulos › Adicionais, junto do Controle externo (MCP) e incluído nele, com Ligar e Desligar
-  (`src/shared/inspector-modulo.ts`).
+  app (`src/shared/inspector-modulo.ts`), incluído no Controle externo (MCP). Não tem cartão: quem o quer importa pelo
+  link o módulo de repositório dele, que só diz em que máquina a página vale, e o vê em Módulos › Meus módulos
+  ([guia/modulos.md](guia/modulos.md) › "Instalar antes do recurso").
 
 **O Free do meu-bot é curto de propósito.** Quem chega vê só o que resolve o começo: os **Tutoriais**, os **Módulos** e
 a **instalação do agente** (Hermes ou OpenClaw); o Terminal fica, porque o login do Claude Code passa por ele. O
