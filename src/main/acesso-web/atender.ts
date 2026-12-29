@@ -1,8 +1,9 @@
-/** O que o "Acesso pela web" faz nas conversas: ler, responder, criar e parar. Nada além disto. */
+/** O que o "Acesso pela web" faz nas conversas: ler, responder, criar, parar e apagar. Nada além disto. */
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { caps } from "../app/variant";
 import { sendToHost } from "../app/windows";
 import { createConversation, getConversation, getStoredConversation, maquinasComConversa } from "../conversa/conversation";
+import { excluirConversa } from "../conversa/excluir";
 import { mandarNaConversa } from "../conversa/envio";
 import { conversasDaMaquina } from "../controle-remoto/estado";
 import { log } from "../maquina/tunnel";
@@ -24,7 +25,8 @@ function avisarJanelas(c: { id: string; host: string }, texto: string | null): v
 export function atenderPedido(p: Pedido): unknown {
   if (!caps().chat) throw new Error("este app não tem conversas com o agente");
   switch (p.c) {
-    case "listar": return { maquinas: maquinas(), conversas: maquinasComConversa().flatMap((h) => conversasDaMaquina(h)).filter((c) => c["arquivada"] !== true) };
+    // `apaga`: a página é nova e o app pode ser antigo; sem isto ela não mostra a lixeira.
+    case "listar": return { apaga: true, maquinas: maquinas(), conversas: maquinasComConversa().flatMap((h) => conversasDaMaquina(h)).filter((c) => c["arquivada"] !== true) };
     case "ler": {
       const c = conversa(p.conversa);
       return { ...conversasDaMaquina(c.host).find((x) => x["id"] === c.id), ultimas: mensagensParaOCelular(c.backendMessages, p.ultimas) };
@@ -36,6 +38,13 @@ export function atenderPedido(p: Pedido): unknown {
       return { conversa: nova.id };
     }
     case "parar": { conversa(p.conversa).abort?.abort(); return { ok: true }; }
+    case "apagar": {
+      const c = conversa(p.conversa);
+      excluirConversa(c.host, c.id);
+      sendToHost(c.host, "chat:da-web-apagou", { conversationId: c.id });
+      log(`[acesso-web] conversa ${c.id} apagada pelo celular`);
+      return { ok: true };
+    }
     case "enviar": {
       const c = conversa(p.conversa);
       if (c.busy) throw new Error("o agente ainda está respondendo nesta conversa");

@@ -14,13 +14,14 @@ import { abrirMenu } from "../app/menu-aberto";
 import { pontoDoMenu } from "../app/menu-aberto-core";
 import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
-import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
+import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, fetchAccountStatus, fetchAlertPrefs, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
 import { caminhosDoPedido } from "../conversa/anexos-core";
 import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
 import { assinarFila, conferirFila, estadoDaFila } from "../conversa/fila";
+import { excluirConversa } from "../conversa/excluir";
 import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, permitirAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
 import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
 import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
@@ -841,10 +842,7 @@ export function registerClientIpc(): void {
   });
   handleClient("chat:delete", (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);
-    if (owned === null) return;
-    dropConversation(owned.conv.id);
-    // A transcrição do Claude Code na máquina vai junto (o admin também deixa de vê-la). Backend antigo: ignora.
-    void deleteBackendSession(owned.host, owned.conv.id).then((n) => { if (n !== null && n > 0) log(`[${owned.host}] conversa ${owned.conv.id}: ${n} transcrição(ões) apagada(s) na máquina`); });
+    if (owned !== null) excluirConversa(owned.host, owned.conv.id);
   });
   handleClient("chat:open", (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);

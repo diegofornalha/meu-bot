@@ -2291,6 +2291,13 @@ window.meuBot.on("chat:da-web", ({ conversationId, texto, conversa }) => {
   if (texto === null || !tabsReady) return;
   receberDaWeb(tabs.get(conversationId) ?? buildTab(conversa.id, conversa.model, conversa.host, conversa), texto);
 });
+window.meuBot.on("chat:da-web-apagou", ({ conversationId: id }) => {
+  if (!index.has(id) && !tabs.has(id)) return;
+  detachTab(id);
+  index.delete(id);
+  renderSidebar();
+  afterTabGone(id);
+});
 window.meuBot.on("chat:context", (c: ContextEvent) => {
   const tab = tabs.get(c.conversationId);
   if (tab === undefined) return;

@@ -65,8 +65,9 @@ test("a lista de pedidos é fechada: terminal, tela, arquivos e o resto não exi
   assert.deepEqual(ler({ id: 1, c: "listar" }), { id: 1, c: "listar" });
   assert.deepEqual(ler({ id: 1, c: "ler", conversa: "x", ultimas: 900 }), { id: 1, c: "ler", conversa: "x", ultimas: 100 });
   assert.deepEqual(ler({ id: 1, c: "enviar", conversa: "x", texto: " oi ", anexos: ["/etc/passwd"] }), { id: 1, c: "enviar", conversa: "x", texto: "oi" }, "caminho de arquivo não passa");
-  for (const x of ["terminal_digitar", "ui_clicar", "nav_js", "print_janela", "constructor", "apagar", ""]) assert.equal(ler({ id: 1, c: x, conversa: "x", texto: "y" }), null, x);
+  for (const x of ["terminal_digitar", "ui_clicar", "nav_js", "print_janela", "constructor", "apagar_tudo", ""]) assert.equal(ler({ id: 1, c: x, conversa: "x", texto: "y" }), null, x);
   for (const x of [{ c: "listar" }, { id: -1, c: "listar" }, { id: 1, c: "enviar", conversa: "x", texto: "  " }, { id: 1, c: "ler" }, { id: 1, c: "enviar", conversa: "x", texto: "a".repeat(100_001) }]) assert.equal(ler(x), null);
+  assert.deepEqual(ler({ id: 1, c: "apagar", conversa: "x", todas: true }), { id: 1, c: "apagar", conversa: "x" }, "uma por vez"); assert.equal(ler({ id: 1, c: "apagar" }), null);
   assert.equal(core.lerPedido("[]"), null); assert.equal(core.lerPedido("x"), null);
   const ola = (nome, x = {}) => core.lerOla(JSON.stringify({ c: "ola", nome, ...x })); assert.deepEqual(ola("Safari no iPhone", { novo: true, pediu: true }), { nome: "Safari no iPhone", novo: true, pediu: true }); assert.equal(core.lerOla('{"c":"listar"}'), null);
   for (const x of ["Safari no iPhone Código 482 913", "482 913", "Safari no iPhone\nCódigo: 482 913", "<b>Safari</b>", ""]) assert.equal(ola(x).nome, "Navegador", "o nome não leva texto de fora para a pergunta");
