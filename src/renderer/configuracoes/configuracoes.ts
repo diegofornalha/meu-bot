@@ -10,6 +10,7 @@ import { relerPlano } from "../lib/aviso-pagamento.js";
 import { ctx, ehRemoto } from "../app/ctx.js";
 import { paintEspaco } from "./espaco.js";
 import { carregarControleRemoto, ligarControleRemoto } from "./controle-remoto.js";
+import { usarTema } from "./tema-personalizado.js";
 import { aoMudarConta, cancelarEntrada, contaAtual, entrarNaConta, sairDaConta } from "../conta/conta.js";
 import { desenharSuaConta, type AcoesSuaConta, type DadosSuaConta } from "./sua-conta.js";
 
@@ -84,6 +85,7 @@ function montarNav(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>("#tema-escolha button")) {
     b.addEventListener("click", () => {
       const tema = b.dataset["tema"];
+      if (tema === "personalizado") { void usarTema(true); return; }
       if (tema !== "system" && tema !== "light" && tema !== "dark") return;
       window.meuBot.setSettings({ theme: tema }).then(ctx.applySettings, (err: unknown) => { ctx.settingsError.textContent = ipcErrorText(err); ctx.settingsError.hidden = false; });
     });

@@ -5,7 +5,7 @@
  */
 import { molduraDoApp, registrarMoldura } from "./moldura";
 import { observarErros } from "./erros-janela";
-import { BrowserWindow, Menu, nativeTheme, screen, session, shell } from "electron";
+import { BrowserWindow, Menu, screen, session, shell } from "electron";
 import os from "node:os";
 import path from "node:path";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
@@ -24,6 +24,7 @@ import { PREFIXO_PARTICAO_DE_EXTENSAO, navegacaoDeExtensaoPermitida } from "../e
 import { webviewDaExtensao } from "../extensao/registro";
 import { AVISO_PASTA, PARTICAO_MODULO, audioParaTocar, lerAcao, pedidoDePasta, urlNaOrigem, MARCA_DE_ABAS } from "../modulos/modulos-pagina-core";
 import { paginaRegistrada, particoesDaMaquina } from "../modulos/modulos";
+import { coresDaJanela } from "../tema/tema";
 
 export type OpenOrigin = "startup" | "picker" | "notify" | "quick" | "menu" | "shortcut";
 
@@ -47,10 +48,10 @@ export const LARGURA_PADRAO_JANELA = 640;
  */
 export const LARGURA_MIN_JANELA = 360;
 
-/** Cor de fundo igual ao --bg do CSS, para não piscar branco antes do primeiro paint. */
-export const backgroundColor = (): string => (nativeTheme.shouldUseDarkColors ? "#111317" : "#f5f6f8");
-/** Fundo da janela de uma máquina antes de o CSS chegar: a moldura (`--frame`, tokens.css), para não piscar outra cor. */
-export const corDaMoldura = (): string => (nativeTheme.shouldUseDarkColors ? "#0b0d10" : "#e9ecf0");
+/** Cor de fundo igual ao --bg do CSS (ou do tema da pessoa: tema/tema.ts), para não piscar branco antes do primeiro paint. */
+export const backgroundColor = (): string => coresDaJanela().fundo;
+/** Fundo da janela de uma máquina antes de o CSS chegar: a moldura (`--frame`), para não piscar outra cor. */
+export const corDaMoldura = (): string => coresDaJanela().moldura;
 
 export const windowForHost = (host: string): BrowserWindow | undefined => {
   for (const e of byId.values()) if (e.host === host && !e.win.isDestroyed()) return e.win;

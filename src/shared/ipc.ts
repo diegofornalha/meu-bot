@@ -18,6 +18,7 @@ export type * from "./ipc/computador";
 export type * from "./ipc/inspector";
 export type * from "./ipc/derivado";
 export type * from "./ipc/recurso";
+export type * from "./ipc/tema";
 export type * from "./ipc/seletor";
 export type * from "./ipc/depuracao";
 export type * from "./ipc/conta";
