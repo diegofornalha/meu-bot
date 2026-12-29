@@ -4,7 +4,7 @@
  * A pergunta é uma caixa do sistema de propósito: o controle externo (MCP) clica no que é da janela, e um agente não pode
  * aprovar um navegador no lugar da pessoa.
  */
-import { app, dialog, Notification, powerMonitor, powerSaveBlocker, safeStorage } from "electron";
+import { app, dialog, type BrowserWindow, Notification, powerMonitor, powerSaveBlocker, safeStorage } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import type { AcessoWebEstado, AoEncerrar, ModuloAssinarResultado } from "../../shared/ipc";
@@ -122,7 +122,7 @@ export async function estadoDoAcessoWeb(): Promise<AcessoWebEstado> {
     liberado, incluido, logado: conta !== null, ligado: liberado && ler().ligado,
     aVenda: liberado || !cabe() ? null : (await ofertaDoProduto(LOCAL_HOST, ADDON_ACESSO_WEB).catch(() => null))?.aVenda ?? null,
     conectado: ponta?.conectada ?? false, endereco: enderecoDoAcessoWeb().pagina,
-    acordado: ler().acordado, naTomada: naTomada(), aoEncerrar: ler().aoEncerrar,
+    acordado: ler().acordado, naTomada: naTomada(), aoEncerrar: ler().encerrar,
     navegadores: ler().navegadores.map((n) => ({ chave: n.chave, nome: n.nome, vistoEm: n.vistoEm, dentro: dentro.includes(n.chave) })),
   };
 }
@@ -148,6 +148,23 @@ export async function mudarAcessoWeb(ligar: boolean): Promise<AcessoWebEstado> {
   void registrarAcessoWeb(ligar ? "ligado" : "desligado", null);
   return estadoDoAcessoWeb();
 }
+/** "Permitir acesso remoto" escrito na conversa: a confirmação é uma caixa do sistema, fora do alcance do controle externo (MCP). */
+let confirmando = false;
+export async function permitirAcessoWeb(win: BrowserWindow): Promise<AcessoWebEstado> {
+  const e = await estadoDoAcessoWeb();
+  if (!e.liberado) throw new Error("ele não está liberado para esta conta");
+  if (e.ligado) return e;
+  if (confirmando) throw new Error("a confirmação já está aberta");
+  confirmando = true;
+  try {
+    const r = await dialog.showMessageBox(win, {
+      type: "warning", buttons: ["Permitir acesso pela web", "Cancelar"], defaultId: 1, cancelId: 1, noLink: true,
+      message: "Permitir acesso pela web?",
+      detail: "Com ele ligado, um celular ou outro navegador com a sua conta, aprovado por você neste computador, lê as conversas e dá ordens ao agente.\n\nFica ligado até você desligar em Módulos › Acesso pela web, ou escrevendo \"desligar acesso remoto\" na conversa.",
+    });
+    return r.response === 0 ? await mudarAcessoWeb(true) : await estadoDoAcessoWeb();
+  } finally { confirmando = false; }
+}
 export async function removerNavegador(chave: unknown): Promise<AcessoWebEstado> {
   const n = ler().navegadores.find((x) => x.chave === chave);
   if (n === undefined) return estadoDoAcessoWeb();
@@ -159,12 +176,12 @@ export async function removerNavegador(chave: unknown): Promise<AcessoWebEstado>
 /** "Manter este computador acordado" e "Ao encerrar o app". Só o que veio no formato muda. */
 export async function preferirNoAcessoWeb(p: unknown): Promise<AcessoWebEstado> {
   const j = (p ?? {}) as { acordado?: unknown; aoEncerrar?: unknown };
-  escrever({ ...ler(), ...(typeof j.acordado === "boolean" ? { acordado: j.acordado } : {}), ...(typeof j.aoEncerrar === "string" ? { aoEncerrar: lerAoEncerrar(j.aoEncerrar) } : {}) });
+  escrever({ ...ler(), ...(typeof j.acordado === "boolean" ? { acordado: j.acordado } : {}), ...(typeof j.aoEncerrar === "string" ? { encerrar: lerAoEncerrar(j.aoEncerrar) } : {}) });
   avisar();
   return estadoDoAcessoWeb();
 }
 /** Para quem decide a saída do app (segundo-plano.ts): há acesso ligado, está conectado, e o que a pessoa escolheu. */
-export const situacaoDoAcessoWeb = (): { noAr: boolean; conectado: boolean; aoEncerrar: AoEncerrar } => ({ noAr: noAr(), conectado: ponta?.conectada ?? false, aoEncerrar: ler().aoEncerrar });
+export const situacaoDoAcessoWeb = (): { noAr: boolean; conectado: boolean; aoEncerrar: AoEncerrar } => ({ noAr: noAr(), conectado: ponta?.conectada ?? false, aoEncerrar: ler().encerrar });
 
 /** O computador acordou ou a rede voltou: liga de novo sem esperar. */
 export const acordarAcessoWeb = (): void => { if (ponta !== null) ponta.acordar(); else if (ler().ligado) ajustarSemEsperar(); };

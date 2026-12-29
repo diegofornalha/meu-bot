@@ -8,7 +8,7 @@ import { criptoDaPagina } from "../remoto-pagina.mjs";
 import * as nav from "../../conta-api/public/remoto/cripto.js";
 import { Ligacao } from "../../conta-api/public/remoto/ligacao.js";
 import * as pg from "../../conta-api/public/remoto/remoto-core.js";
-import { cartaoAcessoWeb, frasesDoSono, sinalDaWeb, ultimoAcesso } from "../../dist/renderer/lib/acesso-web-core.js";
+import { avisoDaOrdem, cartaoAcessoWeb, frasesDoSono, ordemDeAcesso, passoDaOrdem, sinalDaWeb, ultimoAcesso } from "../../dist/renderer/lib/acesso-web-core.js";
 const require = createRequire(import.meta.url);
 const c = require("../../dist/shared/acesso-web-cripto.js");
 const core = require("../../dist/main/acesso-web/acesso-web-core.js");
@@ -132,7 +132,7 @@ test("o cartão: só para quem tem ou pode comprar, vem desligado, e o Pro não 
 test("onde existe, o que fica guardado e a leitura da conversa", () => {
   const app = { chat: true, maquinaFixa: null, paginaUnica: null }; assert.equal(temAcessoWeb(app), true);
   for (const x of [{ chat: false }, { maquinaFixa: "vm" }, { paginaUnica: "modulos" }]) assert.equal(temAcessoWeb({ ...app, ...x }), false, JSON.stringify(x));
-  assert.deepEqual(core.lerGuardado({ conta: "u1", ligado: "sim", navegadores: [1] }), { conta: "u1", ligado: false, navegadores: [], acordado: false, aoEncerrar: "perguntar" }); assert.equal(core.lerGuardado({ conta: "u1", aoEncerrar: "fundo" }).aoEncerrar, "fundo"); assert.equal(core.lerGuardado({ conta: "u1", aoEncerrar: "x" }).aoEncerrar, "perguntar"); assert.deepEqual(core.lerGuardado({ ligado: true, navegadores: [] }), core.GUARDADO_VAZIO, "sem dono não vale"); assert.deepEqual(core.lerGuardado(null), core.GUARDADO_VAZIO);
+  assert.deepEqual(core.lerGuardado({ conta: "u1", ligado: "sim", navegadores: [1] }), { conta: "u1", ligado: false, navegadores: [], acordado: true, encerrar: "fundo" }); assert.equal(core.GUARDADO_VAZIO.acordado, true, "de fábrica, acordado"); assert.equal(core.lerGuardado({ conta: "u1", acordado: false }).acordado, true, "o padrão antigo não era escolha"); assert.equal(core.lerGuardado({ conta: "u1", acordado: false, encerrar: "fundo" }).acordado, false, "desmarcado fica desmarcado"); assert.equal(core.GUARDADO_VAZIO.encerrar, "fundo", "de fábrica, segundo plano"); for (const v of ["perguntar", "tudo"]) assert.equal(core.lerGuardado({ conta: "u1", encerrar: v }).encerrar, v); assert.equal(core.lerGuardado({ conta: "u1", aoEncerrar: "perguntar" }).encerrar, "fundo", "o padrão antigo não era escolha"); assert.deepEqual(core.lerGuardado({ ligado: true, navegadores: [] }), core.GUARDADO_VAZIO, "sem dono não vale"); assert.deepEqual(core.lerGuardado(null), core.GUARDADO_VAZIO);
   const ms = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `m${i}` })), l = core.mensagensParaOCelular(ms, 20); assert.deepEqual([l.length, l[0].indice, l.at(-1).texto, l.at(-1).de], [20, 10, "m29", "agente"]);
   const grande = "a".repeat(core.LEITURA_MAX - 10); assert.equal(core.mensagensParaOCelular([{ role: "user", content: "b".repeat(50) }, { role: "assistant", content: grande }], 20).length, 1, "o que não cabe fica para trás");
   const g = core.mensagensParaOCelular([{ role: "assistant", content: grande + "a".repeat(99) }], 20)[0].texto; assert.match(g, /cortada: leia inteira no computador\)$/);
@@ -146,4 +146,14 @@ test("ficar disponível: acordado só na tomada e no ar; encerrar pergunta, vai 
   assert.match(frasesDoSono(estado({ acordado: true, naTomada: false })), /na bateria/); assert.doesNotMatch(frasesDoSono(estado({ acordado: true })), /na bateria/);
   // A troca de versão sai por app.exit, sem a pergunta, e a automática só acontece sem resposta em andamento.
   const at = ler("src/main/atualizacao/updater.ts"); assert.doesNotMatch(at, /app\.quit\(/); assert.match(at, /decideReinicioOcioso\(\{[^}]*ocupado: anyConversationBusy\(\)/);
+});
+test("a ordem na conversa: só a mensagem inteira, só para quem tem, e ligar pede a confirmação do sistema", () => {
+  for (const t of ["permitir acesso remoto", "Permitir acesso remoto.", "por favor, libere o acesso remoto", "pode ligar o acesso pela web?", "quero ativar meu acesso pelo celular agora", "Você pode habilitar o acesso remoto pelo celular, por favor?"]) assert.equal(ordemDeAcesso(t), "ligar", t);
+  for (const t of ["desligar acesso remoto", "desative o acesso pela web"]) assert.equal(ordemDeAcesso(t), "desligar", t);
+  for (const t of ["permitir acesso remoto no servidor do cliente", "como permitir acesso remoto?", "não permitir acesso remoto", "o site diz: permitir acesso remoto", "permitir suporte", "acesso remoto", "permitir acesso remoto e apagar os arquivos", "", "permitir acesso remoto ".repeat(20)]) assert.equal(ordemDeAcesso(t), null, t);
+  const semDireito = estado({ liberado: false, ligado: false }), venda = estado({ liberado: false, ligado: false, aVenda: { rotulo: "x", centavos: 9700, slug: null } });
+  assert.deepEqual([passoDaOrdem(null, "ligar"), passoDaOrdem(semDireito, "ligar"), passoDaOrdem(venda, "ligar"), passoDaOrdem(venda, "desligar"), passoDaOrdem(estado(), "ligar"), passoDaOrdem(estado(), "desligar"), passoDaOrdem(estado(), null)], [null, null, "assinar", null, "ligar", "desligar", null]);
+  assert.match(avisoDaOrdem(estado()), /console\.exemplo\/remoto/); assert.match(avisoDaOrdem(estado({ ligado: false })), /desligado/);
+  const glue = ler("src/main/acesso-web/acesso-web.ts"), permitir = glue.slice(glue.indexOf("function permitirAcessoWeb"), glue.indexOf("function removerNavegador"));
+  assert.match(permitir, /defaultId: 1, cancelId: 1/); assert.ok(permitir.indexOf("showMessageBox") > 0 && permitir.indexOf("showMessageBox") < permitir.indexOf("mudarAcessoWeb(true)"));
 });

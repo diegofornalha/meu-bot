@@ -3,7 +3,7 @@
  * as janelas somem (sem fechar: terminais e respostas seguem) e fica um ícone na barra de menus, ou perto do relógio no
  * Windows. Sem o acesso ligado nada muda. A troca de versão sai por `app.exit`, que não passa por aqui.
  */
-import { app, BrowserWindow, dialog, Menu, nativeImage, powerMonitor, Tray } from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeImage, Notification, powerMonitor, Tray } from "electron";
 import { produto } from "../app/variant";
 import { hostOfWindow, lastFocusedWindow } from "../app/windows";
 import { aoSair } from "../conta/conta";
@@ -43,6 +43,14 @@ function menu(): Menu {
 
 function encerrarTudo(): void { decidido = true; app.quit(); }
 
+/** A pessoa mandou encerrar e o app ficou: uma vez por abertura, diz onde ele está e como encerrar de vez. */
+let avisado = false;
+function avisarUmaVez(): void {
+  if (avisado || !Notification.isSupported()) return;
+  avisado = true;
+  new Notification({ title: `O ${produto().nome} continua em segundo plano`, body: `Ele segue atendendo o seu celular. Para encerrar tudo, use o ícone ${MAC ? "na barra de menus" : "perto do relógio"}.` }).show();
+}
+
 async function irParaOFundo(): Promise<void> {
   if (bandeja !== null) return;
   // O ícone vem antes de as janelas sumirem: sem ele não haveria por onde voltar.
@@ -56,6 +64,7 @@ async function irParaOFundo(): Promise<void> {
   for (const w of escondidas) w.hide();
   if (MAC) app.dock?.hide();
   log("as janelas saíram; o acesso pela web continua");
+  avisarUmaVez();
 }
 
 function sairDoFundo(): void {

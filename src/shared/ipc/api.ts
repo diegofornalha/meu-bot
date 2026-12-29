@@ -366,6 +366,8 @@ export interface MeuBotClientApi {
   acessoWebConferir(): Promise<AcessoWebEstado>;
   acessoWebAssinar(): Promise<ModuloAssinarResultado>;
   acessoWebMudar(ligar: boolean): Promise<AcessoWebEstado>;
+  /** A ordem escrita na conversa: pede a confirmação do sistema e liga. Cancelou = volta como estava. */
+  acessoWebPermitir(): Promise<AcessoWebEstado>;
   /** "Manter este computador acordado" e "Ao encerrar o app". */
   acessoWebPreferir(p: AcessoWebPreferencias): Promise<AcessoWebEstado>;
   acessoWebRemover(chave: string): Promise<AcessoWebEstado>;
