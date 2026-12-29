@@ -72,7 +72,7 @@ function montar(t, inicio = {}) {
     },
     "../app/windows": { broadcast: (canal, dados) => { e.avisos.push([canal, dados.modulosDoApp]); } },
     "../inspector/inspector": { pararInspector: () => { e.parou++; } },
-    "../maquina/tunnel": { log: (l) => { e.logs.push(l); } },
+    "../maquina/backend": { log: (l) => { e.logs.push(l); } },
   };
   const alvo = path.join(M, "modulos/modulos-do-app.js"), carregar = Module._load;
   Module._load = function (nome, pai, ...r) { return pai?.filename === alvo && Object.hasOwn(falsos, nome) ? falsos[nome] : carregar.call(this, nome, pai, ...r); };

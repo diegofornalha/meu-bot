@@ -13,7 +13,7 @@ import { acessoWebSemModulo } from "../acesso-web/acesso-web";
 import { getModulosDoAppHosts, setModuloDoAppHost, settingsView } from "../app/settings";
 import { broadcast } from "../app/windows";
 import { pararInspector } from "../inspector/inspector";
-import { log } from "../maquina/tunnel";
+import { log } from "../maquina/backend";
 
 function anotar(host: string, estados: Readonly<Record<string, boolean>>): void {
   const mudaram: string[] = [];
