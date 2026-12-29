@@ -19,7 +19,7 @@ const respiro = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 /** Espera a condição, com folga para máquina ocupada; o que não pode acontecer usa `respiro`. */
 const ate = async (f, oQue = "") => { for (let i = 0; i < 1500; i++) { const v = f(); if (v) return v; await respiro(5); } throw new Error(`não aconteceu: ${oQue}`); };
 
-test("a criptografia da página é a do app (se falhar: node scripts/remoto-pagina.mjs)", () => { assert.equal(ler("conta-api/public/remoto/cripto.js"), criptoDaPagina()); });
+test("a criptografia da página é a do app (se falhar: node scripts/remoto-pagina.mjs)", () => { const semEspaco = (t) => t.replace(/\s+/g, ""); /* o espaço no lugar do tipo muda entre versões do Node */ assert.equal(semEspaco(ler("conta-api/public/remoto/cripto.js")), semEspaco(criptoDaPagina())); });
 
 /** O computador de verdade e a sala de mentira; `pagina()` abre a página de um navegador. */
 async function montar(t, { perguntar = async () => true, atender = (p) => ({ fiz: p.c }) } = {}) {

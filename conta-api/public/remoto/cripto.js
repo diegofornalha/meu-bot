@@ -143,8 +143,6 @@ function criarSessao(ida , volta ) {
   };
 }
 
-                                                     
-
 /** O lado do navegador. `fixada`: a chave do computador guardada quando ele foi aprovado; outra chave é recusada. */
 export async function apertoDoNavegador(eu , lugar , fixada ) {
   const { vez, mostra } = await minhaMostra(eu), prometido = await compromisso(mostra);

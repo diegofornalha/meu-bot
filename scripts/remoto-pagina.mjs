@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pagina = path.join(raiz, "conta-api", "public", "remoto");
 export const criptoDaPagina = () => "// Gerado por scripts/remoto-pagina.mjs a partir de src/shared/acesso-web-cripto.ts: não edite aqui.\n"
-  + stripTypeScriptTypes(readFileSync(path.join(raiz, "src", "shared", "acesso-web-cripto.ts"), "utf8")).replace(/[ \t]+$/gm, "").replace(/(\S) {2,}/g, "$1 ").replace(/\n{3,}/g, "\n\n");
+  + stripTypeScriptTypes(readFileSync(path.join(raiz, "src", "shared", "acesso-web-cripto.ts"), "utf8")).replace(/[^\S\n]+$/gm, "").replace(/(\S)[^\S\n]{2,}/g, "$1 ").replace(/\n{3,}/g, "\n\n");
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(path.join(pagina, "vendor"), { recursive: true });
