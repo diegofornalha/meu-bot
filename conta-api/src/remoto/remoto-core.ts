@@ -34,6 +34,21 @@ export function validaPedidoPasse(raw: unknown): PedidoPasse | { erro: string } 
   return { device: r["device"], app: r["app"], papel: r["papel"] };
 }
 
+/** O que o computador conta à auditoria da conta: só o que aconteceu e o nome do navegador, nunca conversa. */
+export const ACOES = ["ligado", "desligado", "navegador-aprovado", "navegador-removido"] as const;
+export interface Acontecido { device: string; app: string; acao: (typeof ACOES)[number]; navegador: string | null }
+export function validaAcontecido(raw: unknown): Acontecido | { erro: string } {
+  const p = validaPedidoPasse(raw !== null && typeof raw === "object" ? { ...raw, papel: "computador" } : raw);
+  if ("erro" in p) return p;
+  const r = raw as Record<string, unknown>, acao = ACOES.find((a) => a === r["acao"]), n = r["navegador"] ?? null;
+  if (acao === undefined) return { erro: "ação fora da lista" };
+  if (n !== null && (typeof n !== "string" || !/^[\p{L}\p{N} ._()-]{1,40}$/u.test(n))) return { erro: "navegador fora do formato" };
+  return { device: p.device, app: p.app, acao, navegador: n };
+}
+
+/** O estado de cada app de um computador, como a sala conta à página. */
+export interface AppNaSala { app: string; noAr: boolean; vistoEm: number | null }
+
 /** O que o passe carrega. Sem `sub` nem `sid` de propósito: assim ele não serve de token de acesso em `autenticar`. */
 export interface Passe { conta: string; device: string; app: string; papel: Papel; jti: string; exp: number }
 const TIPO = "remoto-v1";

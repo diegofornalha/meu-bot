@@ -659,8 +659,8 @@ function maybeExtractMemory(out: Sender, conv: Conversation): void {
  * responde `model_not_found`), a conversa volta para o modelo padrão, avisa uma vez e a mesma pergunta é refeita
  * nele: a pessoa não fica presa num modelo que não responde.
  */
-export async function runBackendTurn(conv: Conversation, userText: string, anexos: readonly AnexoGuardado[] = []): Promise<void> {
-  const recuo = await turno(conv, userText, true, anexos);
+export async function runBackendTurn(conv: Conversation, userText: string, anexos: readonly AnexoGuardado[] = [], pelaWeb = false): Promise<void> {
+  const recuo = await turno(conv, userText, true, anexos, pelaWeb);
   if (recuo === null) return;
   const sumiu = conv.model;
   setConversationModel(conv.id, recuo);
@@ -668,11 +668,11 @@ export async function runBackendTurn(conv: Conversation, userText: string, anexo
   const out = new Sender(conv.host);
   out.send("chat:model", { conversationId: conv.id, model: recuo });
   out.send("chat:notice", { conversationId: conv.id, text: `⚠ O modelo ${sumiu} não existe mais nesta máquina. A conversa passou para o ${recuo}, que responde esta mensagem; para usar outro, troque no menu de modos.` });
-  await turno(conv, userText, false, anexos);
+  await turno(conv, userText, false, anexos, pelaWeb);
 }
 
 /** Devolve o modelo de recuo quando o turno parou porque a máquina não tem o modelo da conversa (só com `podeRecuar`); senão null. */
-async function turno(conv: Conversation, userText: string, podeRecuar: boolean, anexos: readonly AnexoGuardado[]): Promise<BackendModel | null> {
+async function turno(conv: Conversation, userText: string, podeRecuar: boolean, anexos: readonly AnexoGuardado[], pelaWeb: boolean): Promise<BackendModel | null> {
   const out = new Sender(conv.host);
   const host = conv.host;
   const model = conv.model;
@@ -690,7 +690,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
   const note = notes.length === 0 ? undefined : notes.join("\n\n");
   const troca = conv.pendingSwitch;
   delete conv.pendingSwitch;
-  const userMsg: BackendMessage = { role: "user", content: userText, ...(note === undefined ? {} : { note }), ...(anexos.length === 0 ? {} : { anexos: [...anexos] }) };
+  const userMsg: BackendMessage = { role: "user", content: userText, ...(note === undefined ? {} : { note }), ...(anexos.length === 0 ? {} : { anexos: [...anexos] }), ...(pelaWeb ? { pelaWeb: true } : {}) };
   conv.backendMessages.push(userMsg);
   // Qualquer mensagem nova (da pessoa ou da própria retomada) consome a retomada que estava marcada.
   if (conv.retomarEm !== undefined) { delete conv.retomarEm; persistConversations(); }

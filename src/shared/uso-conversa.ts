@@ -3,7 +3,7 @@
  * app liga, o custo estimado). Puro, usado pelo main (lê o que o backend manda e grava a soma) e pelo renderer.
  * Testado em scripts/tests/uso-conversa.test.mjs.
  *
- * O backend manda `usage` (entrada e saída) em todo turno; a partir do 1.18.49, quando quem respondeu foi o Claude
+ * O backend manda `usage` (entrada e saída) em todo turno; a partir do 1.18.50, quando quem respondeu foi o Claude
  * Code, manda também `x_meu_bot.uso`: os tokens de cache (que a CLI conta fora da entrada) e o custo que ela calcula.
  * Máquina com backend antigo, ou provedor fora do Claude Code: só entrada e saída, sem custo.
  */

@@ -26,6 +26,8 @@ export interface BackendMessage {
   mexeu?: Mexeu;
   /** Arquivos anexados (add-on meu-bot-anexos): o caminho é o da máquina do bot; vai ao backend no fim do texto. */
   anexos?: AnexoGuardado[];
+  /** Mandada pelo celular (Acesso pela web). Não vai ao backend. */
+  pelaWeb?: true;
 }
 
 export interface Conversation {
@@ -201,6 +203,7 @@ export function loadConversations(): void {
         ...(typeof m.fallback === "string" && m.fallback !== "" ? { fallback: m.fallback } : {}),
         ...((): { mexeu?: Mexeu } => { const x = lerMexeu(m.mexeu); return x === null ? {} : { mexeu: x }; })(),
         ...((): { anexos?: AnexoGuardado[] } => { const a = anexosGuardados(m.anexos); return a.length === 0 ? {} : { anexos: a }; })(),
+        ...(m.pelaWeb === true ? { pelaWeb: true as const } : {}),
       }));
       const now = new Date().toISOString();
       const host = typeof item.host === "string" && isValidHost(item.host) ? item.host : (getLastHost() ?? LOCAL_HOST);

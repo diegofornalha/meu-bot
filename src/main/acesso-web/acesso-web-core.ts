@@ -3,6 +3,7 @@
  * sinais ao vivo que saem. Não passa pelo controle externo (MCP) de propósito: ele alcança terminal, tela e arquivos.
  */
 import { publicaValida } from "../../shared/acesso-web-cripto";
+import type { AoEncerrar } from "../../shared/ipc";
 
 export const TEXTO_MAX = 100_000;
 export const NAVEGADORES_GUARDADOS_MAX = 20;
@@ -70,11 +71,35 @@ export function lerPedido(texto: string): Pedido | null {
   }
 }
 
-/** O nome que o navegador diz ter ("Safari no iPhone"): vem de fora, vira texto curto de uma linha. */
-export function nomeDoNavegador(texto: string): string | null {
+/** Quanto de conversa vai numa leitura, em caracteres: longe do teto da criptografia mesmo com acentos e escapes. */
+export const LEITURA_MAX = 300_000;
+export interface MensagemDoCelular { indice: number; de: "pessoa" | "agente"; texto: string }
+/** As últimas mensagens, das mais novas para as mais antigas até caber. Uma sozinha maior que o teto vai cortada, e diz isso. */
+export function mensagensParaOCelular(ms: readonly { role: string; content: string }[], ultimas: number): MensagemDoCelular[] {
+  const r: MensagemDoCelular[] = [];
+  let sobra = LEITURA_MAX;
+  for (let i = ms.length - 1; i >= 0 && r.length < ultimas; i--) {
+    const m = ms[i]!, cabe = m.content.length <= sobra;
+    if (!cabe && r.length > 0) break;
+    r.unshift({ indice: i, de: m.role === "user" ? "pessoa" : "agente", texto: cabe ? m.content : `${m.content.slice(0, sobra)}\n\n(cortada: leia inteira no computador)` });
+    sobra -= m.content.length;
+  }
+  return r;
+}
+
+/**
+ * O nome vai para a pergunta "Permitir este navegador?", ao lado do código, e vem de fora: só passam os que a página sabe
+ * escrever (remoto-core.js). Texto livre deixaria quem está no meio escrever ali o código que a pessoa espera ver.
+ */
+const NOME_ACEITO = /^(?:Safari|Chrome|Firefox|Edge|Opera|Samsung Internet|Navegador)(?: no (?:iPhone|iPad|Android|Mac|Windows|Linux))?$/;
+/**
+ * A apresentação do navegador; null = fora do formato. `novo` = ele não guarda a chave deste computador, e por isso precisa
+ * da pergunta mesmo se já foi aprovado. `pediu` = a pessoa tocou em "Pedir acesso": sem o toque, nada aparece no computador.
+ */
+export function lerOla(texto: string): { nome: string; novo: boolean; pediu: boolean } | null {
   const j = objeto(texto);
   if (j === null || j["c"] !== "ola" || typeof j["nome"] !== "string") return null;
-  return j["nome"].replace(/[^\p{L}\p{N} ._()-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "Navegador";
+  return { nome: NOME_ACEITO.test(j["nome"]) ? j["nome"] : "Navegador", novo: j["novo"] === true, pediu: j["pediu"] === true };
 }
 
 export interface NavegadorAprovado { chave: string; nome: string; aprovadoEm: string; vistoEm: string }
@@ -92,6 +117,26 @@ export function lerNavegadores(raw: unknown): NavegadorAprovado[] {
 export function comNavegador(lista: readonly NavegadorAprovado[], n: NavegadorAprovado): NavegadorAprovado[] {
   return [n, ...lista.filter((x) => x.chave !== n.chave)].sort((a, b) => Date.parse(b.vistoEm) - Date.parse(a.vistoEm)).slice(0, NAVEGADORES_GUARDADOS_MAX);
 }
+
+/** O que o app guarda: de qual conta é, a chave de ligar (vem desligada), os navegadores aprovados, "Manter acordado" e o que fazer ao encerrar. */
+export interface Guardado { conta: string | null; ligado: boolean; navegadores: NavegadorAprovado[]; acordado: boolean; aoEncerrar: AoEncerrar }
+export const GUARDADO_VAZIO: Guardado = { conta: null, ligado: false, navegadores: [], acordado: false, aoEncerrar: "perguntar" };
+export const lerAoEncerrar = (v: unknown): AoEncerrar => (v === "fundo" || v === "tudo" ? v : "perguntar");
+export function lerGuardado(raw: unknown): Guardado {
+  const j = raw as { conta?: unknown; ligado?: unknown; navegadores?: unknown; acordado?: unknown; aoEncerrar?: unknown } | null;
+  // Sem o dono não há como saber de quem é: não vale.
+  return j === null || typeof j !== "object" || typeof j.conta !== "string" ? GUARDADO_VAZIO
+    : { conta: j.conta, ligado: j.ligado === true, navegadores: lerNavegadores(j.navegadores), acordado: j.acordado === true, aoEncerrar: lerAoEncerrar(j.aoEncerrar) };
+}
+/** Segurar o sono do computador: só com o acesso no ar e na tomada, para não gastar a bateria de ninguém. */
+export const deveFicarAcordado = (e: { noAr: boolean; acordado: boolean; naTomada: boolean }): boolean => e.noAr && e.acordado && e.naTomada;
+/** O que fazer quando a pessoa encerra o app. O sistema desligando ou saindo da conta do Mac nunca espera por uma pergunta. */
+export function decidirSaida(e: { noAr: boolean; aoEncerrar: AoEncerrar; sistemaSaindo: boolean }): "sair" | "fundo" | "perguntar" {
+  if (!e.noAr || e.sistemaSaindo || e.aoEncerrar === "tudo") return "sair";
+  return e.aoEncerrar;
+}
+/** "123 456": mais fácil de comparar nas duas telas. */
+export const codigoLegivel = (c: string): string => `${c.slice(0, 3)} ${c.slice(3)}`;
 
 /** Um sinal da conversa, como o celular recebe. */
 export type AoVivo = { conversa: string } & ({ s: "inicio" } | { s: "texto"; texto: string } | { s: "aviso"; texto: string } | { s: "erro"; texto: string } | { s: "fim"; motivo: string | null });

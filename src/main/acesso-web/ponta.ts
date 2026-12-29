@@ -4,7 +4,7 @@
  * computador não pede nada. Sem Electron: o que é do app entra por `Dependencias`.
  */
 import { apertoDoComputador, type Aperto, type Identidade, type Sessao } from "../../shared/acesso-web-cripto";
-import { APERTO_MS, APROVAR_MS, TetoDeApertos, type Tentativa, ESPERA_SEM_ACESSO_MS, comNavegador, esperaMs, lerPedido, nomeDoNavegador, type AoVivo, type NavegadorAprovado, type Pedido } from "./acesso-web-core";
+import { APERTO_MS, APROVAR_MS, TetoDeApertos, type Tentativa, ESPERA_SEM_ACESSO_MS, comNavegador, esperaMs, lerOla, lerPedido, type AoVivo, type NavegadorAprovado, type Pedido } from "./acesso-web-core";
 
 export interface Soquete { send(texto: string): void; close(): void; onopen: (() => void) | null; onmessage: ((e: { data: unknown }) => void) | null; onclose: (() => void) | null }
 export interface PedidoDeAprovacao { codigo: string; nome: string; /** Avisa quando não adianta mais responder (saiu ou passou do prazo). */ cancelado: AbortSignal }
@@ -29,7 +29,7 @@ export class PontaDoComputador {
   #ws: Soquete | null = null;
   #ligada = false; #aberta = false; #tentativa = 0; #respondeu = true; #vez = 0;
   #religar: ReturnType<typeof setTimeout> | undefined; #pulso: ReturnType<typeof setInterval> | undefined;
-  #perguntando = false;
+  #perguntando = false; #negada = false;
   /** Vive no computador, e não no servidor: é do servidor que ele protege. Cair e religar não zera. */
   readonly #teto = new TetoDeApertos();
   readonly #visitas = new Map<string, Visita>();
@@ -42,13 +42,15 @@ export class PontaDoComputador {
   /** Depois de acordar ou de a rede voltar: não espera a próxima tentativa. */
   acordar(): void { if (!this.#ligada) return; clearTimeout(this.#religar); this.#largar(); this.#tentativa = 0; void this.#conectar(); }
   get conectada(): boolean { return this.#aberta; }
+  /** O servidor recusou este computador (assinatura vencida, computador removido): segue tentando, só que de longe em longe. */
+  get negada(): boolean { return this.#negada; }
   /** As chaves dos navegadores que estão dentro agora. */
   get dentro(): string[] { return [...this.#visitas.values()].filter((v) => v.estado === "dentro").map((v) => v.chave); }
 
-  /** "Remover acesso": esquece o navegador e o derruba na hora. */
-  remover(chave: string): void {
+  /** "Remover acesso": esquece o navegador e o derruba na hora. `menos` = a visita que ainda vai receber a recusa. */
+  remover(chave: string, menos?: string): void {
     this.d.aprovados.gravar(this.d.aprovados.ler().filter((n) => n.chave !== chave));
-    for (const [de, v] of this.#visitas) if (v.chave === chave) this.#expulsar(de);
+    for (const [de, v] of this.#visitas) if (v.chave === chave && de !== menos) this.#expulsar(de);
     this.d.mudou();
   }
 
@@ -70,6 +72,7 @@ export class PontaDoComputador {
   async #conectar(): Promise<void> {
     const vez = ++this.#vez, passe = await this.d.pedirPasse().catch(() => null);
     if (!this.#ligada || vez !== this.#vez) return;
+    if (passe !== null && this.#negada !== (passe === "sem-acesso")) { this.#negada = passe === "sem-acesso"; this.d.mudou(); }
     if (passe === null || passe === "sem-acesso") { this.#tentarDepois(passe === null ? null : ESPERA_SEM_ACESSO_MS); return; }
     let ws: Soquete;
     try { ws = this.d.abrir(passe); } catch (e) { this.d.log(`não abriu: ${deu(e)}`); this.#tentarDepois(null); return; }
@@ -85,7 +88,7 @@ export class PontaDoComputador {
       let m: { t?: unknown; de?: unknown; d?: unknown; codigo?: unknown };
       try { m = JSON.parse(e.data) as typeof m; } catch { return; }
       // 4000: outra cópia do app tomou o lugar; voltar na hora faria as duas brigarem.
-      if (m.t === "fim") { espera = m.codigo === 4003 ? ESPERA_SEM_ACESSO_MS : 60_000; caiu(); return; }
+      if (m.t === "fim") { if (m.codigo === 4003) this.#negada = true; espera = m.codigo === 4003 ? ESPERA_SEM_ACESSO_MS : 60_000; caiu(); return; }
       if (typeof m.de !== "string") return;
       if (m.t === "saiu") this.#esquecer(m.de);
       else if (m.t === "m" && typeof m.d === "string") this.#chegou(m.de, m.d);
@@ -142,16 +145,15 @@ export class PontaDoComputador {
     if (texto === null) return;
     if (v.estado === "nome") {
       if (v.tentativa === null || Date.now() - v.tentativa.quando > APERTO_MS) throw new Error("demorou demais para se apresentar");
-      const nome = nomeDoNavegador(texto);
-      if (nome === null) throw new Error("não se apresentou");
-      if (this.d.aprovados.ler().some((n) => n.chave === v.chave)) { this.#teto.devolver(v.tentativa); this.#entrar(de, v); return; }
-      if (!this.#teto.aceitaNovo(Date.now())) {
-        this.d.log("navegador novo recusado: tentativas demais nesta hora");
-        this.#mandar(de, v, { t: "recusado", motivo: "tentativas" }); await v.saida; this.#expulsar(de); return;
-      }
+      const ola = lerOla(texto);
+      if (ola === null) throw new Error("não se apresentou");
+      if (!ola.novo && this.d.aprovados.ler().some((n) => n.chave === v.chave)) { this.#teto.devolver(v.tentativa); this.#entrar(de, v); return; }
+      // Removido aqui, e a página ainda não sabia: ela fica sabendo, sem abrir pergunta nenhuma no computador.
+      if (!ola.pediu) { await this.#recusar(de, v, "removido"); return; }
+      if (!this.#teto.aceitaNovo(Date.now())) { this.d.log("navegador novo recusado: tentativas demais nesta hora"); await this.#recusar(de, v, "tentativas"); return; }
       v.estado = "espera";
       // Sem segurar a fila: enquanto a pessoa decide, o que chegar deste navegador é tratado (e recusado) abaixo.
-      void this.#aprovar(de, v, nome);
+      void this.#aprovar(de, v, ola.nome);
       return;
     }
     if (v.estado === "espera") throw new Error("pediu antes de ser aprovado");
@@ -165,9 +167,10 @@ export class PontaDoComputador {
     } catch (e) { r = { t: "r", id: p.id, ok: false, erro: deu(e) }; }
     this.#mandar(de, v, r);
   }
+  async #recusar(de: string, v: Visita, motivo: string): Promise<void> { this.#mandar(de, v, { t: "recusado", motivo }); await v.saida; this.#expulsar(de); }
   async #aprovar(de: string, v: Visita, nome: string): Promise<void> {
     // Uma pergunta por vez: ninguém enche a tela do computador de pedidos.
-    if (this.#perguntando) { this.#mandar(de, v, { t: "recusado", motivo: "ocupado" }); await v.saida; this.#expulsar(de); return; }
+    if (this.#perguntando) { await this.#recusar(de, v, "ocupado"); return; }
     this.#perguntando = true;
     const prazo = setTimeout(() => { v.fim.abort(); }, APROVAR_MS);
     try {
@@ -177,7 +180,11 @@ export class PontaDoComputador {
         new Promise<boolean>((ok) => { v.fim.signal.addEventListener("abort", () => { ok(false); }, { once: true }); }),
       ]).catch(() => false);
       if (this.#visitas.get(de) !== v) return;
-      if (!sim || v.fim.signal.aborted) { this.#mandar(de, v, { t: "recusado", motivo: "negado" }); await v.saida; this.#expulsar(de); return; }
+      if (!sim || v.fim.signal.aborted) {
+        // A pessoa disse não a um que já entrava (ele pediu de novo porque perdeu a chave do computador): sai da lista.
+        if (!v.fim.signal.aborted) this.remover(v.chave, de);
+        await this.#recusar(de, v, "negado"); return;
+      }
       const agora = new Date().toISOString();
       this.d.aprovados.gravar(comNavegador(this.d.aprovados.ler(), { chave: v.chave, nome, aprovadoEm: agora, vistoEm: agora }));
       this.#entrar(de, v);
