@@ -68,7 +68,7 @@ test("backend: bloqueadas do turno.json viram a união dos módulos do perfil; o
 
 test("backend: o server.js une as bloqueadas do nível às dos módulos antes de chamar o Claude", () => {
   const src = readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8");
-  const iModulos = src.indexOf("modulos.paraPerfil(name");
+  const iModulos = src.indexOf("modulos.paraPerfil(profile.modulosDe || name");
   const iUniao = src.indexOf("const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas)");
   const iChamada = src.indexOf("const call = () => runClaude(");
   assert.ok(iModulos > 0 && iUniao > iModulos && iChamada > iUniao, "a união vem depois de paraPerfil e antes de runClaude");
@@ -399,7 +399,7 @@ test("semCrSh: tira o CR dos scripts copiados do Windows, sem mexer em binário"
 test("módulo do Pro (MCP): vale com o Pro em vigor, nunca pelo catálogo de add-ons", () => {
   const lic = require("../../backend-colima/licenca.js");
   const l = (x) => ({ plan: "pro", status: "active", produtos: [], ...x });
-  assert.deepEqual(lic.MODULOS_DO_PRO, ["meu-bot-mcp"]);
+  assert.deepEqual(lic.MODULOS_DO_PRO, ["meu-bot-mcp", "meu-bot-agenda"]);
   assert.ok(!ADDONS.some((a) => lic.MODULOS_DO_PRO.includes(a.nome)), "não se compra avulso");
   assert.equal(lic.moduloOk(l({}), "meu-bot-mcp"), true);
   assert.equal(lic.moduloOk(l({ status: "trialing" }), "meu-bot-mcp"), true);
@@ -423,5 +423,5 @@ test("mcpPorPerfil: cada MCP só no lugar dele; no WhatsApp, só no nível \"age
   assert.equal(mb.paraPerfil("agente", () => true, { base, conf: base }).mcp.a.headers.Authorization, "segredo");
   writeFileSync(join(base, "mcp", "turno.json"), JSON.stringify({ produto: "meu-bot-mcp", perfis: ["*"], mcpPorPerfil: "torto" }));
   assert.deepEqual(nomes("agente", "age"), []);
-  assert.match(readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8"), /modulos\.paraPerfil\(name, .*\{ nivel: nivelTurno \}\)/);
+  assert.match(readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8"), /modulos\.paraPerfil\(profile\.modulosDe \|\| name, .*\{ nivel: nivelTurno \}\)/);
 });
