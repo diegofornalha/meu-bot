@@ -6,12 +6,41 @@
  * código resolve as entradas `repo` de um agregador. Aqui: o link, a pasta da cópia, a leitura do repositório, as
  * recusas (id ou porta de outro módulo), a ordem do `requer` e os scripts curtos do origem.json. Testável sem Electron.
  */
+import { homedir } from "node:os";
 import type { Modulo, ModuloOrigem, ModuloPrevia, ModuloPreviaResultado } from "../../shared/ipc";
 import { COMMIT_RE, MODULOS_DIR, parseManifesto } from "./modulos-core";
 import { linkDoRepo, repoValido, rotuloRepo } from "./modulos-fonte-core";
 
-/** O link colado → a URL do git: a mesma leitura do importar skill (`linkDoRepo`). */
-export const linkDoModulo = linkDoRepo;
+/**
+ * Uma pasta DESTE computador como origem de um módulo (pedido do dono, 29 dez 2026: instalar sem passar pelo GitHub,
+ * para quem está criando o módulo). Só vale no campo do link, que é a pessoa quem preenche, e no origem.json que ele
+ * grava: a entrada `repo` de um agregador e as fontes seguem em `repoValido`, sem pasta local. Guardada como
+ * file:///…, com tudo fora de [A-Za-z0-9._~/-] escapado: nunca vira opção do git nem texto do shell.
+ */
+const PASTA_RE = /^file:\/\/\/[A-Za-z0-9._~%/-]{1,900}$/;
+export function pastaLocal(url: unknown): string | null {
+  if (typeof url !== "string" || !PASTA_RE.test(url)) return null;
+  let p: string;
+  try { p = decodeURIComponent(url.slice("file://".length)); } catch { return null; }
+  return p.split("/").includes("..") || /[\u0000-\u001f]/.test(p) ? null : p;
+}
+/** O que a pessoa colou é um caminho ("/Users/…", "~/…", file:///…, com ou sem aspas)? → file:///…; null = não é. */
+function linkDaPasta(texto: unknown, casa: string): string | null {
+  if (typeof texto !== "string") return null;
+  let t = texto.trim().replace(/^(["'])(.*)\1$/, "$2");
+  if (t.startsWith("file:///")) { try { t = decodeURIComponent(t.slice("file://".length)); } catch { return null; } }
+  if (t.startsWith("~/")) t = casa + t.slice(1);
+  if (!t.startsWith("/") || t.startsWith("//") || t.length > 300) return null;
+  const limpo = t.replace(/\/+/g, "/").replace(/\/$/, "");
+  const url = `file://${limpo.split("/").map((s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)).join("/")}`;
+  return pastaLocal(url) === null ? null : url;
+}
+const origemValida = (url: unknown): url is string => repoValido(url) || pastaLocal(url) !== null;
+/** Como a origem aparece na tela: o repositório ("dono/nome") ou o caminho da pasta. */
+export const rotuloDaOrigem = (url: string): string => pastaLocal(url) ?? rotuloRepo(url);
+
+/** O link colado → a URL do git: a mesma leitura do importar skill (`linkDoRepo`), ou uma pasta deste computador. */
+export const linkDoModulo = (texto: unknown, casa: string = homedir()): string | null => linkDaPasta(texto, casa) ?? linkDoRepo(texto);
 
 const ID_RE = /^[a-z][a-z0-9-]{1,40}$/;
 /**
@@ -30,8 +59,8 @@ export const MODULO_MAX_BYTES = 500 * 1024 * 1024;
  * conviverem no mesmo Mac.
  */
 export function pastaDoRepo(url: string, commit: string): string {
-  if (!repoValido(url) || !COMMIT_RE.test(commit)) throw new Error("repositório inválido");
-  const nome = rotuloRepo(url).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 80) || "repo";
+  if (!origemValida(url) || !COMMIT_RE.test(commit)) throw new Error("repositório inválido");
+  const nome = rotuloDaOrigem(url).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(pastaLocal(url) === null ? 0 : -60).slice(0, 80).replace(/^[-.]+/, "") || "repo";
   return `${nome}-${commit}`;
 }
 
@@ -144,7 +173,7 @@ export function conferirAtalhos(arquivos: readonly ArquivoDoRepo[], completa = t
  * `atual`, `substitui` e `recusa` saem vazios: quem sabe o que a máquina tem é o `conflito`.
  */
 export function montarPrevia(i: { url: string; commit: string; data: string | null; manifesto: string | null; arquivos: readonly ArquivoDoRepo[] }): ModuloPreviaResultado {
-  if (!repoValido(i.url) || !COMMIT_RE.test(i.commit)) return { ok: false, erro: "não consegui ler o repositório neste computador" };
+  if (!origemValida(i.url) || !COMMIT_RE.test(i.commit)) return { ok: false, erro: "não consegui ler o repositório neste computador" };
   if (i.manifesto === null) return { ok: false, erro: "esse repositório não tem um modulos.json na raiz: não é um módulo do meu-bot" };
   let raw: unknown;
   try { raw = JSON.parse(i.manifesto); } catch (e) { return { ok: false, erro: `o modulos.json desse repositório não é um JSON válido (${e instanceof Error ? e.message : String(e)})` }; }
@@ -160,7 +189,7 @@ export function montarPrevia(i: { url: string; commit: string; data: string | nu
   const pasta = `${lido.modulo.pasta}/`;
   if (!i.arquivos.some((a) => a.caminho === `${pasta}${lido.modulo.instalar}`)) return { ok: false, erro: `o repositório não traz ${pasta}${lido.modulo.instalar}, o instalador do módulo` };
   const arquivos = i.arquivos.map((a) => a.caminho).sort().slice(0, 200).map((c) => c.slice(0, 200));
-  const previa: ModuloPrevia = { url: i.url, repositorio: rotuloRepo(i.url), commit: i.commit, data: i.data, produto: lido.produto, modulo: { ...lido.modulo, repo: { url: i.url, commit: i.commit } }, arquivos, total, bytes, atual: null, substitui: null, recusa: null };
+  const previa: ModuloPrevia = { url: i.url, repositorio: rotuloDaOrigem(i.url), commit: i.commit, data: i.data, produto: lido.produto, modulo: { ...lido.modulo, repo: { url: i.url, commit: i.commit } }, arquivos, total, bytes, atual: null, substitui: null, recusa: null };
   return { ok: true, previa };
 }
 
@@ -222,7 +251,7 @@ export const moduloUsavel = (appTemModulos: boolean, importadoAqui: boolean): bo
 const shq = (s: string): string => `'${s.replace(/'/g, "'\\''")}'`;
 /** Grava ~/.local/share/meu-bot/modulos/<id>/origem.json (url, commit, em, origem "link"). ERA=1: já havia (atualização). */
 export function origemSh(id: string, o: { url: string; commit: string; em: string }): string {
-  if (!ID_RE.test(id) || !repoValido(o.url) || !COMMIT_RE.test(o.commit) || !/^[0-9TZ:.+-]{10,40}$/.test(o.em)) throw new Error("pedido de instalação inválido");
+  if (!ID_RE.test(id) || !origemValida(o.url) || !COMMIT_RE.test(o.commit) || !/^[0-9TZ:.+-]{10,40}$/.test(o.em)) throw new Error("pedido de instalação inválido");
   const json = JSON.stringify({ url: o.url, commit: o.commit, em: o.em, origem: "link" });
   return `d="${MODULOS_DIR}/${id}"; mkdir -p "$d" || exit 1
 [ -f "$d/origem.json" ] && echo "ERA=1"
@@ -243,8 +272,8 @@ export function parseOrigens(out: string): Map<string, ModuloOrigem> {
     if (!ID_RE.test(id)) continue;
     let o: Record<string, unknown> | null = null;
     try { const v: unknown = JSON.parse(json); o = v !== null && typeof v === "object" ? (v as Record<string, unknown>) : null; } catch { /* origem.json estragado: fica de fora */ }
-    if (o === null || !repoValido(o.url) || typeof o.commit !== "string" || !COMMIT_RE.test(o.commit)) continue;
-    r.set(id, { url: o.url, repositorio: rotuloRepo(o.url), commit: o.commit, em: typeof o.em === "string" ? o.em : null });
+    if (o === null || !origemValida(o.url) || typeof o.commit !== "string" || !COMMIT_RE.test(o.commit)) continue;
+    r.set(id, { url: o.url, repositorio: rotuloDaOrigem(o.url), commit: o.commit, em: typeof o.em === "string" ? o.em : null });
   }
   return r;
 }

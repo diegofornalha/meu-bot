@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="robots" content="noindex">
+  <title>meu-bot pela web</title>
+  <script src="/remoto/tema.js"></script>
+  <link rel="stylesheet" href="/console/console.css">
+  <link rel="stylesheet" href="/remoto/remoto.css">
+  <script src="/config.js" defer></script>
+  <script type="module" src="/remoto/remoto.js"></script>
+</head>
+<body class="remoto">
+  <template id="icone-lixeira"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg></template>
+  <!-- Uma tela por vez no celular; na tela larga, a lista e a conversa ficam lado a lado. -->
+  <main class="entrada" id="aviso">
+    <section class="cartao" aria-live="polite">
+      <header class="topo"><div class="marca" aria-hidden="true">mb</div><div><h1 id="aviso-titulo">meu-bot pela web</h1><p class="sub" id="aviso-sub"></p></div></header>
+      <p class="codigo" id="aviso-codigo" hidden></p>
+      <p class="sub" id="aviso-texto">Abrindo…</p>
+      <ul class="escolhas" id="aviso-escolhas" hidden></ul>
+      <button type="button" class="btn btn-primary" id="aviso-acao" hidden></button>
+      <button type="button" class="btn btn-ghost" id="aviso-outra" hidden></button>
+    </section>
+  </main>
+
+  <div class="app" id="app" hidden>
+    <section class="lista" id="lista" aria-label="Conversas">
+      <header class="barra">
+        <button type="button" class="barra-pc" id="pc" title="Trocar de computador ou sair"><span class="ponto" id="ponto" aria-hidden="true"></span><span id="pc-nome"></span></button>
+        <button type="button" class="btn btn-primary" id="nova">Nova</button>
+      </header>
+      <div class="menu-pc" id="menu-pc" hidden>
+        <button type="button" class="btn btn-ghost" id="trocar">Trocar de computador</button>
+        <button type="button" class="btn btn-ghost" id="sair">Sair da conta</button>
+      </div>
+      <div class="menu-pc" id="menu-nova" hidden><p class="sub">Em qual máquina?</p><div id="maquinas"></div></div>
+      <p class="faixa" id="faixa" role="status" hidden></p>
+      <ul class="conversas" id="conversas"></ul>
+    </section>
+
+    <section class="conversa" id="conversa" aria-label="Conversa">
+      <header class="barra">
+        <button type="button" class="btn btn-ghost voltar" id="voltar" aria-label="Voltar às conversas">‹</button>
+        <h1 id="titulo"></h1>
+      </header>
+      <div class="mensagens" id="mensagens"></div>
+      <p class="faixa" id="faixa-conversa" role="status" hidden></p>
+      <form class="escrever" id="escrever">
+        <textarea id="texto" rows="1" placeholder="Escreva ao agente" aria-label="Mensagem para o agente" enterkeyhint="enter"></textarea>
+        <button type="submit" class="btn btn-primary" id="enviar">Enviar</button>
+        <button type="button" class="btn" id="parar" hidden>Parar</button>
+      </form>
+    </section>
+    <p class="vazia" id="vazia">Escolha uma conversa ao lado, ou comece uma nova.</p>
+  </div>
+</body>
+</html>

@@ -1,4 +1,5 @@
 /** Contrato IPC · A superfície exposta às telas (window.meuBot) e os eventos do main. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
+import type { ArquivosDoTurno, Desfeito, Mexeu } from "../desfazer";
 import type { FalaLateral } from "../lateral";
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./depuracao";
 import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, ConferenciaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
@@ -8,11 +9,12 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AnexosEstado, FilaEstado, StatuslineEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
 import type { PreviaClaudeCode, SessaoClaudeCode } from "./importar-claude";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
+import type { AbrirEmEstado } from "../abrir-em";
 import type { SuporteRemotoEstado } from "../suporte-remoto";
 import type { LicensePatch, LicenseView, PlanoDaContaResultado } from "./licenca";
 import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPaginaAberta, ModuloPreviaResultado, ModuloPlanilhaResultado, ModuloResultado, ModuloTeste, ModulosLista } from "./modulos";
@@ -34,6 +36,8 @@ export interface MainEvents {
   "chat:done": DoneEvent;
   /** Um pedaço da resposta de uma pergunta ao lado; a resposta inteira volta no invoke. */
   "lateral:delta": ConversationRef & { text: string };
+  /** A resposta mudou arquivos: `indice` é o da mensagem (null: ela parou antes da primeira palavra). */
+  "chat:arquivos": ConversationRef & { indice: number | null; mexeu: Mexeu };
   "chat:error": ErrorEvent;
   "backend:status": BackendStatusEvent;
   /** Configurações mudaram em outra janela. */
@@ -42,6 +46,14 @@ export interface MainEvents {
   "ui:focus-conversation": ConversationRef;
   /** Chegou uma mensagem do Suporte Claude numa conversa desta máquina (`conversa` = como ela fica, para quem ainda não a tem). */
   "suporte:mensagem": { conversationId: string; mensagem: SuporteNaConversa; conversa: StoredConversationView };
+  /** Acesso pela web: o celular mandou `texto` (null = só criou a conversa); `conversa` = como ela estava antes. */
+  "chat:da-web": { conversationId: string; texto: string | null; conversa: StoredConversationView };
+  /** O turno pedido pelo celular acabou, bem ou mal: a conversa está livre. */
+  "chat:da-web-fim": ConversationRef;
+  /** O celular apagou a conversa: ela sai da lista e das abas. */
+  "chat:da-web-apagou": ConversationRef;
+  /** A chave de ligar, a conexão ou os navegadores do Acesso pela web mudaram. */
+  "acesso-web:mudou": AcessoWebEstado;
   "chat:context": ContextEvent;
   "memory:changed": MemoryView;
   /** Texto vindo da janela de entrada rápida; responder com quickAck. */
@@ -352,11 +364,33 @@ export interface MeuBotClientApi {
   /** "Assinar" do cartão em Módulos: o checkout do adicional da fila no navegador. */
   filaAssinar(): Promise<ModuloAssinarResultado>;
   /** O adicional Status line: liberada (super admin, Pro ou o adicional na conta), ou a oferta. */
+  /** Acesso pela web (add-on meu-bot-acesso-web): o estado, a compra, a chave de ligar e "Remover acesso" de um navegador. */
+  acessoWebEstado(): Promise<AcessoWebEstado>;
+  acessoWebConferir(): Promise<AcessoWebEstado>;
+  acessoWebAssinar(): Promise<ModuloAssinarResultado>;
+  acessoWebMudar(ligar: boolean): Promise<AcessoWebEstado>;
+  /** A ordem escrita na conversa: pede a confirmação do sistema e liga. Cancelou = volta como estava. */
+  acessoWebPermitir(): Promise<AcessoWebEstado>;
+  /** "Manter este computador acordado" e "Ao encerrar o app". */
+  acessoWebPreferir(p: AcessoWebPreferencias): Promise<AcessoWebEstado>;
+  acessoWebRemover(chave: string): Promise<AcessoWebEstado>;
   statuslineEstado(): Promise<StatuslineEstado>;
   /** Relê a conta (depois da compra no Marketplace) e devolve o estado da status line. */
   statuslineConferir(): Promise<StatuslineEstado>;
   /** "Assinar" do cartão em Módulos e do tutorial: o checkout do adicional Status line no navegador. */
   statuslineAssinar(): Promise<ModuloAssinarResultado>;
+  /** O adicional Mais contas do Claude nesta máquina: liberado, ou a oferta. */
+  maisContasEstado(): Promise<MaisContasEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */
+  maisContasConferir(): Promise<MaisContasEstado>;
+  /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
+  maisContasAssinar(): Promise<ModuloAssinarResultado>;
+  /** O adicional Esforço do Claude nesta máquina: liberado (o medidor aparece na conversa), ou a oferta. */
+  esforcoEstado(): Promise<EsforcoEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */
+  esforcoConferir(): Promise<EsforcoEstado>;
+  /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
+  esforcoAssinar(): Promise<ModuloAssinarResultado>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;
   /** Desmarca a retomada sozinha desta conversa (a resposta parou no limite de uso; src/shared/retomada.ts). */
@@ -376,6 +410,12 @@ export interface MeuBotClientApi {
   /** Tira daqui as conversas que o admin excluiu na máquina (conversas-apagadas.json); devolve os ids que saíram. */
   syncApagadas(): Promise<string[]>;
   archiveConversation(conversationId: string, archived: boolean): Promise<void>;
+  /** Fixa a conversa no topo da lista (grupo "Fixadas"), ou solta. */
+  pinConversation(conversationId: string, pinned: boolean): Promise<void>;
+  /** Marca a conversa como não lida, ou como lida; fica gravado. */
+  markConversationUnread(conversationId: string, unread: boolean): Promise<void>;
+  /** O link `<esquema>://app/v1/conversa?id=…` desta conversa; null = a conversa não é desta janela. */
+  conversationLink(conversationId: string): Promise<string | null>;
   duplicateConversation(conversationId: string): Promise<StoredConversationView | null>;
   /** Nova conversa com o histórico até a mensagem de índice `index` (inclusive). */
   branchConversation(conversationId: string, index: number): Promise<StoredConversationView | null>;
@@ -393,12 +433,16 @@ export interface MeuBotClientApi {
   lateralParar(conversationId: string): Promise<void>;
   /** As falas do painel viram uma conversa nova, com a de origem por trás. */
   lateralContinuar(conversationId: string, falas: readonly FalaLateral[]): Promise<StoredConversationView | null>;
+  /** Os arquivos que uma resposta mudou, a diferença de um deles, e desfazer (ou refazer) a resposta inteira. */
+  verArquivos(conversationId: string, turno: string): Promise<ArquivosDoTurno>;
+  diferencaDoArquivo(conversationId: string, turno: string, caminho: string): Promise<{ texto: string; cortado: boolean }>;
+  desfazerArquivos(conversationId: string, turno: string, refazer: boolean): Promise<Desfeito>;
   /** Abre o diálogo de salvar; null se cancelado. */
   exportConversation(conversationId: string, format: ExportFormat): Promise<{ path: string } | null>;
   /** Sessão do Claude Code desta conversa (o .jsonl na máquina), para "Copiar ID"; null = ainda não há. */
   conversationReference(conversationId: string): Promise<{ claude: ClaudeSessionRef | null }>;
-  /** Menu de contexto nativo da aba; null se fechado sem escolher. */
-  showTabMenu(conversationId: string, state: { busy: boolean; archived: boolean }): Promise<TabMenuAction | null>;
+  /** Menu de contexto nativo da aba; null se fechado sem escolher. `ponto` (px da página): onde abrir; sem ele, onde o ponteiro está. */
+  showTabMenu(conversationId: string, state: TabMenuState, ponto?: { x: number; y: number }): Promise<TabMenuAction | null>;
   notify(conversationId: string, title: string, body: string): Promise<void>;
   /** Notificação de teste do sistema ("as notificações estão funcionando"); o macOS pede a permissão junto, na primeira. */
   notifyTest(): Promise<void>;
@@ -534,6 +578,10 @@ export interface MeuBotClientApi {
   ponteDefinirAcesso(nivel: "pasta" | "completo"): Promise<PonteEstado>;
   /** Abre os Ajustes do Sistema em Privacidade e Segurança › Arquivos e Pastas. */
   ponteAbrirAjustes(): Promise<void>;
+  /** "Abrir em": a pasta do Este computador e os apps daqui que a abrem; null = sem pasta escolhida ou app sem a ponte. */
+  abrirEmListar(): Promise<AbrirEmEstado | null>;
+  /** Abre a pasta do Este computador no app `id` (o caminho é o que o main guarda; a janela não o manda). */
+  abrirEmAbrir(id: string): Promise<void>;
   /** "Permitir suporte": o estado agora; as mudanças chegam em suporte-remoto:estado. */
   suporteRemotoEstado(): Promise<SuporteRemotoEstado>;
   /** Pede a confirmação numa janela do sistema e liga o suporte (sem prazo: até desligar ou fechar o app), pela máquina desta janela. */

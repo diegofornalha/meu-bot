@@ -6,10 +6,14 @@ import type { ClaudeSessionRef, BackendModel, OrigemClaudeCode, SuporteNaConvers
 import { getBackendModel, getLastHost, isBackendModel, isValidHost } from "../app/settings";
 import { trocaPendente } from "../../shared/modelos";
 import { retomarEmGuardado } from "../../shared/retomada";
+import { usoGuardado, type UsoDaConversa } from "../../shared/uso-conversa";
+import { fixadaGuardada } from "../../shared/conversa-marcas";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { nextOrderAmong, reorderWithin } from "./order";
 import type { SummaryState } from "./context";
+import { lerMexeu, type Mexeu } from "../../shared/desfazer";
 import { anexosGuardados, type AnexoGuardado } from "./anexos-core";
+import { sessoesGuardadas } from "./sessoes-core";
 
 export interface BackendMessage {
   role: "user" | "assistant";
@@ -20,8 +24,12 @@ export interface BackendMessage {
   provider?: string;
   /** Aviso de fallback do backend neste turno, guardado para a tela. Não vai ao backend. */
   fallback?: string;
+  /** Arquivos que esta resposta mudou na pasta de trabalho, para Ver e Desfazer. Não vai ao backend. */
+  mexeu?: Mexeu;
   /** Arquivos anexados (add-on meu-bot-anexos): o caminho é o da máquina do bot; vai ao backend no fim do texto. */
   anexos?: AnexoGuardado[];
+  /** Mandada pelo celular (Acesso pela web). Não vai ao backend. */
+  pelaWeb?: true;
 }
 
 export interface Conversation {
@@ -51,8 +59,16 @@ export interface Conversation {
   pendingNote?: string;
   /** Sessão do Claude Code na máquina (o .jsonl), lida do backend depois de um turno; para "Copiar ID". */
   claude?: ClaudeSessionRef;
+  /** Ids das sessões anteriores: o backend só lembra a sessão por horas e depois abre outra. Para apagar todas e abrir links antigos. */
+  claudeAntigas?: string[];
   /** A resposta parou no limite de uso: quando a janela retoma sozinha (epoch ms, src/shared/retomada.ts). */
   retomarEm?: number;
+  /** A soma do que os turnos desta conversa gastaram (shared/uso-conversa.ts); ausente = nenhum turno informou uso. */
+  uso?: UsoDaConversa;
+  /** Fixada no topo da lista desde esta data (shared/conversa-marcas.ts); ausente = não fixada. */
+  pinnedAt?: string;
+  /** Não lida: chegou resposta com a conversa fora da frente, ou a pessoa marcou à mão. Abrir a conversa apaga. */
+  unread?: boolean;
   /** Quantas respostas seguidas pararam no limite (transitório: decide quando parar de insistir). */
   limitesSeguidos?: number;
   /** Mensagens do Suporte Claude (fora de backendMessages: o histórico do agente e os índices dele não mudam). */
@@ -91,7 +107,11 @@ export interface StoredConversation {
   fromClaudeCode?: OrigemClaudeCode;
   pendingNote?: string;
   claude?: ClaudeSessionRef;
+  claudeAntigas?: string[];
   retomarEm?: number;
+  uso?: UsoDaConversa;
+  pinnedAt?: string;
+  unread?: boolean;
   suporte?: SuporteNaConversa[];
   summary?: SummaryState;
   userTurnsSinceMemory?: number;
@@ -114,7 +134,11 @@ const toStored = (c: Conversation): StoredConversation => ({
   ...(c.fromClaudeCode === undefined ? {} : { fromClaudeCode: c.fromClaudeCode }),
   ...(c.pendingNote === undefined ? {} : { pendingNote: c.pendingNote }),
   ...(c.claude === undefined ? {} : { claude: c.claude }),
+  ...(c.claudeAntigas === undefined ? {} : { claudeAntigas: c.claudeAntigas }),
   ...(c.retomarEm === undefined ? {} : { retomarEm: c.retomarEm }),
+  ...(c.uso === undefined ? {} : { uso: c.uso }),
+  ...(c.pinnedAt === undefined ? {} : { pinnedAt: c.pinnedAt }),
+  ...(c.unread === true ? { unread: true } : {}),
   ...(c.suporte === undefined || c.suporte.length === 0 ? {} : { suporte: c.suporte.map((m) => ({ ...m })) }),
   ...(c.summary === undefined ? {} : { summary: c.summary }),
   userTurnsSinceMemory: c.userTurnsSinceMemory,
@@ -205,7 +229,9 @@ export function loadConversations(): void {
         ...(typeof m.note === "string" ? { note: m.note } : {}),
         ...(typeof m.provider === "string" && m.provider !== "" ? { provider: m.provider } : {}),
         ...(typeof m.fallback === "string" && m.fallback !== "" ? { fallback: m.fallback } : {}),
+        ...((): { mexeu?: Mexeu } => { const x = lerMexeu(m.mexeu); return x === null ? {} : { mexeu: x }; })(),
         ...((): { anexos?: AnexoGuardado[] } => { const a = anexosGuardados(m.anexos); return a.length === 0 ? {} : { anexos: a }; })(),
+        ...(m.pelaWeb === true ? { pelaWeb: true as const } : {}),
       }));
       const now = new Date().toISOString();
       const host = typeof item.host === "string" && isValidHost(item.host) ? item.host : (getLastHost() ?? LOCAL_HOST);
@@ -233,7 +259,12 @@ export function loadConversations(): void {
           const c = item.claude as Partial<ClaudeSessionRef> | undefined;
           return c !== undefined && c !== null && typeof c.sessionId === "string" && typeof c.file === "string" && typeof c.profile === "string" ? { claude: { sessionId: c.sessionId, file: c.file, profile: c.profile } } : {};
         })(),
+        ...((): { claudeAntigas?: string[] } => { const ids = sessoesGuardadas(item.claudeAntigas); return ids.length === 0 ? {} : { claudeAntigas: ids }; })(),
         ...((): { retomarEm?: number } => { const em = retomarEmGuardado(item.retomarEm); return em === undefined ? {} : { retomarEm: em }; })(),
+        ...((): { uso?: UsoDaConversa } => { const uso = usoGuardado(item.uso); return uso === undefined ? {} : { uso }; })(),
+        // Arquivada não fica fixada (ela sai da lista); a marca de não lida só vale como `true`.
+        ...((): { pinnedAt?: string } => { const em = fixadaGuardada(item.pinnedAt); return em === undefined || item.archived === true ? {} : { pinnedAt: em }; })(),
+        ...(item.unread === true ? { unread: true } : {}),
         ...((): { suporte?: SuporteNaConversa[] } => { const sp = suporteGuardado(item.suporte, messages.length); return sp.length === 0 ? {} : { suporte: sp }; })(),
         ...((): { summary?: SummaryState } => { const sm = validSummary(item.summary, messages.length); return sm === undefined ? {} : { summary: sm }; })(),
         userTurnsSinceMemory: typeof item.userTurnsSinceMemory === "number" ? item.userTurnsSinceMemory : 0,
@@ -306,7 +337,23 @@ export function archiveConversation(id: string, archived: boolean): void {
   const conv = conversations.get(id);
   if (conv === undefined) return;
   conv.archived = archived;
-  if (archived) conv.openAsTab = false;
+  if (archived) { conv.openAsTab = false; delete conv.pinnedAt; }
+  persistConversations();
+}
+
+/** Fixa a conversa no topo da lista, ou solta. Fixar de novo não muda a data (a ordem das fixadas é a de quando entraram). */
+export function pinConversation(id: string, pinned: boolean): void {
+  const conv = conversations.get(id);
+  if (conv === undefined || (pinned && conv.archived)) return;
+  if (pinned) conv.pinnedAt ??= new Date().toISOString(); else delete conv.pinnedAt;
+  persistConversations();
+}
+
+/** Marca a conversa como não lida, ou como lida. Não mexe na data dela: marcar não é atividade. */
+export function markConversationUnread(id: string, unread: boolean): void {
+  const conv = conversations.get(id);
+  if (conv === undefined || (conv.unread === true) === unread) return;
+  if (unread) conv.unread = true; else delete conv.unread;
   persistConversations();
 }
 
@@ -394,6 +441,9 @@ export function receberDoSuporte(host: string, m: { id: string; conv: string; te
   touchConversation(conv);
   return { conv, mensagem, jaTinha: false };
 }
+
+/** As máquinas que têm conversa neste app. */
+export const maquinasComConversa = (): string[] => [...new Set([...conversations.values()].map((c) => c.host))];
 
 /** Conversas de uma máquina, em ordem de aba e criação. */
 export function listConversationsForHost(host: string): StoredConversation[] {

@@ -159,12 +159,97 @@ body:has(#sidebar:not([hidden]):not(.trilho)) .topbar .topbar-host { display: no
 .tab-rename { font: inherit; width: 160px; height: 22px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--card); color: var(--fg); outline: none; }
 .tab-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex: none; }
 .tab-dot[hidden] { display: none; }
+/* Não lida na lista: o mesmo ponto da aba antes do título, e o título mais forte. */
+.si-naolida { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); }
+.sidebar-item.nao-lida .si-title { font-weight: 600; color: var(--fg); }
 .tab-close {
   flex: none; width: 18px; height: 18px; border-radius: 6px; border: none; background: transparent;
   color: var(--muted); font: 14px/1 inherit; cursor: pointer; display: grid; place-items: center;
 }
 .tab-close:hover { background: var(--line); color: var(--fg); }
 .tab.busy .tab-title::after { content: " …"; color: var(--muted); }
+
+/* Cartão da conversa (conversa/cartao.ts): o clique na aba que está na frente. iPhone Duo first: a regra de base é o
+   popover sob a aba (Duo aberto e Mac largo); o Duo fechado, mais abaixo, troca por uma folha de baixo para cima. O
+   véu segura o clique de fora (que fecha o cartão) e só escurece na folha. */
+.cartao-conversa-veu { position: fixed; inset: 0; z-index: 60; }
+.cartao-conversa {
+  position: fixed; width: 320px; max-width: calc(100vw - 16px); max-height: min(560px, calc(100vh - 64px)); overflow-y: auto;
+  display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-4);
+  border: 1px solid var(--line); border-radius: var(--r-3); background: var(--card); color: var(--fg);
+  box-shadow: var(--sombra-2); font-size: var(--t-2); outline: none;
+}
+.cc-topo { display: flex; align-items: center; gap: var(--s-1); }
+.cc-nome {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 3px 6px; margin: -3px -6px;
+  border: 0; border-radius: var(--r-1); background: transparent; color: var(--fg);
+  font: 600 var(--t-3)/1.35 var(--sans); text-align: left; cursor: text; overflow-wrap: anywhere;
+}
+.cc-nome:hover, .cc-nome:focus-visible { background: var(--control-hover); outline: none; }
+.cc-lapis { flex: none; display: grid; color: var(--muted); opacity: 0; }
+.cc-nome:hover .cc-lapis, .cc-nome:focus-visible .cc-lapis { opacity: 1; }
+.cc-nome-campo {
+  flex: 1; min-width: 0; height: var(--h-1); padding: 0 6px; border-radius: var(--r-1); border: 1px solid var(--accent);
+  background: var(--card); color: var(--fg); font: 600 var(--t-3) var(--sans); outline: none;
+}
+.cc-menu {
+  flex: none; width: var(--h-1); height: var(--h-1); display: grid; place-items: center; border: 0; border-radius: var(--r-1);
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.cc-menu:hover, .cc-menu:focus-visible, .cc-menu.ativo { background: var(--control-hover); color: var(--fg); outline: none; }
+.cc-grade { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s-4); row-gap: 2px; font-size: var(--t-1); }
+.cc-rotulo { display: flex; align-items: center; gap: var(--s-2); min-height: 24px; color: var(--muted); white-space: nowrap; }
+.cc-rotulo svg { flex: none; }
+.cc-valor { line-height: 24px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-info { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-left: -2px; padding: 0; border: 0; border-radius: var(--r-1); background: transparent; color: var(--muted); cursor: pointer; }
+.cc-info:hover, .cc-info:focus-visible { background: var(--control-hover); color: var(--fg); outline: none; }
+/* "Abrir em": a pasta do Este computador, o botão dividido (abre no último app; a seta mostra a lista) e a lista. */
+.cc-pasta { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--line); font-size: var(--t-1); }
+.cc-pasta-caminho { display: flex; align-items: center; gap: var(--s-2); min-width: 0; color: var(--muted); }
+.cc-pasta-caminho svg { flex: none; }
+.cc-pasta-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 11px; }
+.cc-abrir { display: flex; flex: none; border: 1px solid var(--line); border-radius: var(--r-2); overflow: hidden; }
+.cc-abrir button { height: var(--h-1); border: 0; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+.cc-abrir-principal { padding: 0 var(--s-3); white-space: nowrap; }
+.cc-abrir-seta { display: grid; place-items: center; width: var(--h-1); border-left: 1px solid var(--line) !important; }
+.cc-abrir button:hover, .cc-abrir button:focus-visible { background: var(--control-hover); outline: none; }
+.cc-abrir-lista { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; padding: var(--s-1); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--bg); }
+.cc-abrir-lista[hidden] { display: none; }
+.cc-abrir-item { display: flex; align-items: center; gap: var(--s-2); height: var(--h-1); padding: 0 var(--s-2); border: 0; border-radius: var(--r-1); background: transparent; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.cc-abrir-item svg { flex: none; color: var(--muted); }
+.cc-abrir-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-abrir-tecla { flex: none; min-width: 16px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font: inherit; font-size: 10px; line-height: 14px; text-align: center; }
+.cc-abrir-item:hover, .cc-abrir-item:focus-visible { background: var(--control-hover); outline: none; }
+.cc-abrir-copiar { margin-top: var(--s-1); border-top: 1px solid var(--line); border-radius: 0 0 var(--r-1) var(--r-1); padding-top: 1px; }
+.cc-pasta-aviso { grid-column: 1 / -1; color: var(--warn); white-space: normal; }
+.cc-pasta-aviso[hidden] { display: none; }
+.cc-rodape {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
+  margin: 0 calc(-1 * var(--s-4)) calc(-1 * var(--s-4)); padding: var(--s-2) var(--s-4) var(--s-3); border-top: 1px solid var(--line);
+}
+.cc-sessao { display: flex; align-items: center; gap: var(--s-2); min-width: 0; font-size: var(--t-1); color: var(--muted); }
+.cc-sessao-id { font-family: var(--mono); color: var(--fg-2); }
+.cc-copiar { flex: none; margin-left: auto; }
+body.duo-fechado .cartao-conversa-veu { background: var(--veu); }
+body.duo-fechado .cartao-conversa {
+  left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: 80vh;
+  border-width: 1px 0 0; border-radius: var(--r-4) var(--r-4) 0 0; padding-bottom: calc(var(--s-4) + env(safe-area-inset-bottom, 0px));
+  animation: cc-sobe var(--d-3) ease-out;
+}
+/* No toque não há "passar o mouse": o lápis fica à vista e os alvos crescem. */
+body.duo-fechado .cc-lapis { opacity: 1; }
+body.duo-fechado .cc-menu { width: var(--h-3); height: var(--h-3); }
+body.duo-fechado .cc-grade { font-size: var(--t-2); }
+body.duo-fechado .cc-rotulo { min-height: 32px; }
+body.duo-fechado .cc-valor { line-height: 32px; }
+body.duo-fechado .cc-info { width: var(--h-2); height: var(--h-2); }
+/* Na folha do Duo fechado, alvos de toque: o botão dividido e os itens da lista crescem, e a tecla 1 a 9 some (não há teclado). */
+body.duo-fechado .cc-pasta { font-size: var(--t-2); }
+body.duo-fechado .cc-abrir button, body.duo-fechado .cc-abrir-item { height: var(--h-3); }
+body.duo-fechado .cc-abrir-seta { width: var(--h-3); }
+body.duo-fechado .cc-abrir-tecla { display: none; }
+@keyframes cc-sobe { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { body.duo-fechado .cartao-conversa { animation: none; } }
 
 .panels { overflow: hidden; position: relative; }
 
@@ -242,6 +327,7 @@ body.simples:not(.admin-mode) .si-rosto .si-tab { display: none; }
 .messages[hidden] { display: none; }
 .msg { max-width: 82%; padding: 10px 12px; border-radius: 12px; word-break: break-word; font-size: var(--chat-font); }
 .msg-user { align-self: flex-end; background: var(--user); white-space: pre-wrap; }
+.msg-pela-web { display: block; margin-top: 4px; font-size: 11px; color: var(--muted); text-align: right; }
 .msg-assistant { align-self: flex-start; background: var(--assistant); border: 1px solid var(--line); }
 .msg-assistant:empty::after { content: "…"; color: var(--muted); }
 .notice { align-self: center; font-size: calc(var(--chat-font) - 2px); color: var(--muted); text-align: center; max-width: 90%; }
@@ -1048,6 +1134,15 @@ button.mode-item:focus-visible { outline: 2px solid var(--accent); outline-offse
 .mode-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .mode-item { display: grid; grid-template-columns: 16px 1fr; column-gap: 8px; align-items: start; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
 .mode-item:hover { background: var(--bg); }
+/* Cada agente que um módulo traz é um grupo: o nome, a porta para a página dele (conta e modelos) e os modelos. */
+#mode-menu { max-height: min(70vh, 560px); overflow-y: auto; }
+.mode-grupo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 6px 10px 2px; border-top: 1px solid var(--line); font-size: 11px; font-weight: 600; color: var(--muted); }
+.mode-abrir, .mode-padrao { border: 0; border-radius: 6px; background: transparent; color: var(--accent); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.mode-abrir { padding: 5px 6px; margin-right: -6px; }
+.mode-padrao { position: sticky; bottom: -6px; background: var(--card); width: 100%; margin-top: 4px; padding: 9px 10px; border-top: 1px solid var(--line); border-radius: 0; text-align: left; }
+.mode-abrir:hover, .mode-padrao:hover:not(:disabled) { text-decoration: underline; }
+.mode-padrao:disabled { color: var(--muted); cursor: default; }
+.mode-abrir:focus-visible, .mode-padrao:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .mode-item .tick { color: var(--accent); font-size: 12px; line-height: 1.3; }
 .mode-item .name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
 .mode-item .name .icone { flex: none; color: var(--muted); }
@@ -1871,6 +1966,19 @@ table.fin-abc tr.fin-abc-C td.fin-abc-tag { color: var(--muted); }
 .modulos-bloco button.modulo-cartao:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Cartão que não abre ficha (o CRM, em "Já incluído"): os botões ficam dentro dele. */
 .modulo-cartao-fixo, .modulo-cartao-fixo:hover { cursor: default; border-color: var(--line); }
+/* Acesso pela web: o endereço para abrir no celular e os navegadores aprovados, no cartão; e o sinal na lateral. */
+.acesso-web { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.acesso-web-endereco { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.acesso-web-endereco code { font-size: 12px; overflow-wrap: anywhere; }
+.acesso-web-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.acesso-web-lista li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.acesso-web-lista li > div { display: flex; flex-direction: column; }
+.acesso-web-pref { display: flex; flex-direction: column; gap: 6px; }
+.acesso-web-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.acesso-web-linha > span { flex: 1 1 0; min-width: 9em; }
+.acesso-web-linha input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.acesso-web-linha select { font: inherit; max-width: 100%; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg); }
+.acesso-web-line { margin: 0 10px; flex: none; }
 .modulo-cartao-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .modulo-cartao-desc { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .modulo-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-weight: 700; font-size: 18px; }
@@ -2371,7 +2479,7 @@ body.lateral-nova .sidebar.trilho .trilho-agente:hover { background: var(--card)
 .lateral-painel[hidden] { display: none; }
 .lateral-painel header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-2); padding: var(--s-3) var(--s-3) var(--s-2); }
 .lateral-painel header > div { min-width: 0; } .lateral-painel h2 { margin: 0; font-size: 1em; } #lateral-de { margin: 0; color: var(--muted); font-size: .85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#lateral-fechar { flex: none; min-width: 32px; min-height: 32px; }
+#lateral-painel-fechar { flex: none; min-width: 32px; min-height: 32px; }
 .lateral-falas { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: var(--s-2) var(--s-3); }
 .lateral-falas .msg { max-width: 92%; } .lateral-vazio { color: var(--muted); margin: 0; } .lateral-erro { color: var(--warn); margin: 0; }
 .lateral-pe { padding: var(--s-2) var(--s-3) var(--s-3); border-top: 1px solid var(--line); }
@@ -2407,3 +2515,11 @@ body.lateral-nova .sidebar.trilho .trilho-agente:hover { background: var(--card)
 .diagrama { overflow: auto; } .diagrama img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
 .desenho-grande { width: min(1100px, 94vw); max-height: 92vh; padding: 0; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-4); overflow: hidden; } .desenho-grande[open] { display: flex; flex-direction: column; } .desenho-grande::backdrop { background: rgb(0 0 0 / .45); }
 .desenho-grande .code-head { flex: none; padding: 8px 10px 8px 14px; } .desenho-grande .gr, .desenho-grande .diagrama { flex: 1; min-height: 0; overflow: auto; padding: 16px; } .desenho-grande .diagrama img { max-width: none; }
+/* "3 arquivos mudaram · Ver · Desfazer", embaixo da resposta (conversa/arquivos.ts). */
+.arq-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--code); color: var(--fg-2); font-size: var(--t-2); white-space: normal; }
+.messages > .arq-faixa { align-self: flex-start; } .arq-faixa > span { flex: 1 1 auto; min-width: 0; } .arq-faixa .arq-btn { min-height: 28px; padding: 2px 12px; font-size: var(--t-2); } .arq-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.arq-detalhe { flex: 1 0 100%; margin: 0; color: var(--muted); font-size: var(--t-1); overflow-wrap: anywhere; }
+.arq-folha { width: min(760px, 94vw); } .arq-corpo { flex: 1; min-height: 0; overflow: auto; padding: 8px 14px 14px; font-size: var(--t-2); } .arq-corpo > .arq-detalhe { margin-top: 10px; }
+.arq-item { border-bottom: 1px solid var(--line); } .arq-item summary { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; } .arq-item code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: var(--t-1) var(--mono); }
+.arq-tipo { flex: none; color: var(--muted); font-size: var(--t-1); } .arq-tipo.criado { color: var(--ok); } .arq-tipo.apagado { color: var(--bad); }
+.arq-item pre { margin: 0 0 10px; padding: 8px 0; max-height: 45vh; overflow: auto; background: var(--code); border-radius: var(--r-2); font: var(--t-1) var(--mono); } .arq-item pre span { display: block; padding: 0 10px; white-space: pre; min-width: max-content; } .arq-item .mais { background: var(--ok-suave); } .arq-item .menos { background: var(--bad-suave); } .arq-item .onde { color: var(--muted); }

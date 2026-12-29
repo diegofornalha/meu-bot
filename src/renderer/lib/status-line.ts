@@ -115,6 +115,8 @@ export function buildSegments(input: StatusInput): Segment[] {
   if (a !== null && isClaudeModel(input.model)) {
     // Global do admin: a conta não é da pessoa, então nada de e-mail; só qual conta do rodízio respondeu, se a máquina contou.
     if (on("account") && a.assento === "global") out.push({ kind: "account", text: a.contaDoGlobal != null ? `Claude Code Global · ${a.contaDoGlobal}` : "Claude Code Global", title: "As contas do Claude Code Global são do admin desta máquina e respondem em rodízio" });
+    // Chave de API da pessoa (módulo Claude Code): não há e-mail nem limite de assinatura para mostrar.
+    else if (on("account") && a.assento === "chave") out.push({ kind: "account", text: "Chave de API", title: "O Claude desta máquina usa a sua chave de API; a Anthropic cobra por uso." });
     else if (on("account") && a.email !== null) out.push({ kind: "account", text: a.assento !== null ? `${a.email} (${a.assento})` : a.email });
     const limite = (kind: "session" | "weekly", rotulo: string, valor: number, resets: number | null, title: string): Segment => {
       const pct = Math.round(valor);

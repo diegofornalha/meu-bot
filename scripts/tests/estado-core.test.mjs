@@ -30,6 +30,7 @@ test("resumoDaConversa: título dado ou a primeira mensagem da pessoa; conta e e
   // A resposta parou no limite de uso: a lista diz quando o app retoma sozinho; sem retomada marcada, o campo não vem.
   assert.equal(resumoDaConversa({ ...conversa, retomarEm: Date.UTC(2026, 11, 21, 11, 21) }, false).retomaEm, "2026-12-21T11:21:00.000Z");
   assert.equal("retomaEm" in resumoDaConversa(conversa, false), false);
+  assert.equal(resumoDaConversa({ ...conversa, claude: { sessionId: "s1", file: "/x/s1.jsonl", profile: "p" } }, false).sessao, "s1");
 });
 
 test("ultimasMensagens: as últimas N com a posição, de quem é, e o corte marcado", () => {

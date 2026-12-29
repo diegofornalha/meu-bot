@@ -11,6 +11,16 @@
     const m = document.querySelector(".marca"); if (m) { const s = document.createElement("span"); s.className = "selo-canal"; s.textContent = "staging"; m.append(s); }
     document.title += " · staging";
   }
+  // A promoção mensal aberta agora (o servidor diz: fora da janela vem null): a faixa no topo da home.
+  if (location.pathname === "/") {
+    let o = null; try { o = JSON.parse(cfg.oferta || "null"); } catch { o = null; }
+    if (o !== null && Number.isInteger(o.precoCentavos) && Date.parse(o.ate) > Date.now()) {
+      const f = document.createElement("a"), dia = new Date(o.ate).toLocaleDateString("pt-BR", { day: "numeric", month: "long", timeZone: "America/Sao_Paulo" });
+      f.className = "faixa-oferta"; f.href = "/oferta";
+      f.textContent = `Primeiro mês por R$ ${(o.precoCentavos / 100).toFixed(2).replace(".", ",")} até ${dia}. Ver como funciona`;
+      document.body.prepend(f);
+    }
+  }
   const ga = window.meuBotGa || { pagina() {}, evento() {} };
   ga.pagina();
   // Quem chega de Windows (anúncio de Pesquisa não separa Mac de Windows) não baixa o app do Mac: o botão principal

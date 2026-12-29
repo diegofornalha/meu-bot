@@ -96,6 +96,40 @@ export function modelosDaMaquina(e: EntradaDeModelos): ModeloDaMaquina[] {
   return out;
 }
 
+/** Um módulo de agente ligado nesta máquina (categoria `CATEGORIA_DE_AGENTE` no manifesto). */
+export interface AgenteDeModulo { id: string; rotulo: string }
+/** A categoria com que o manifesto de um módulo diz que a página dele é a conta de um agente de IA. */
+export const CATEGORIA_DE_AGENTE = "Agente de IA";
+/** Um agente no menu de modos: o módulo e os modelos que ele põe no chat; sem nenhum, falta entrar ou escolher na página. */
+export interface GrupoDeAgente { id: string; rotulo: string; modelos: ModeloDaMaquina[] }
+/**
+ * O menu de modos agrupado por agente. Quem junta é o campo `modulo` do /status e quem dá o nome é o manifesto do módulo:
+ * nenhum agente tem nome escrito no app. Primeiro os que têm modelo, na ordem do backend; depois os ligados sem nenhum.
+ * `outros` só empresta o nome: um módulo que traz modelo sem ser da categoria (as linhas de módulo na lateral).
+ */
+export function gruposDeAgentes(provedores: readonly ProvedorDaMaquina[] | null, agentes: readonly AgenteDeModulo[], outros: readonly AgenteDeModulo[] = []): GrupoDeAgente[] {
+  const out: GrupoDeAgente[] = [];
+  const grupo = (id: string): GrupoDeAgente => {
+    let g = out.find((x) => x.id === id);
+    if (g === undefined) { g = { id, rotulo: [...agentes, ...outros].find((a) => a.id === id)?.rotulo ?? id, modelos: [] }; out.push(g); }
+    return g;
+  };
+  for (const p of provedores ?? []) if (p.type === "openai" && p.modulo !== undefined) grupo(p.modulo).modelos.push({ nome: p.name, rotulo: p.rotulo ?? p.name, claude: false, disponivel: p.available });
+  for (const a of agentes) grupo(a.id);
+  return out;
+}
+/**
+ * A linha do menu que escolhe o modelo das conversas novas desta máquina: "usar" (o da conversa pode virar o padrão),
+ * "ja-e" (já é ele) ou null (nem aparece). Só existe onde há agente além do Claude, ou para sair de um que era o padrão.
+ * Planejar não vira padrão: a conversa nova que só planeja pareceria parada.
+ */
+export function padraoNoMenu(atual: string, padrao: string, grupos: readonly GrupoDeAgente[]): "usar" | "ja-e" | null {
+  const deAgente = (m: string): boolean => grupos.some((g) => g.modelos.some((x) => x.nome === m));
+  if (!grupos.some((g) => g.modelos.length > 0) && ehPerfilClaude(padrao)) return null;
+  if (atual !== MODELO_PADRAO && atual !== "claudecode" && !deAgente(atual)) return null;
+  return atual === padrao ? "ja-e" : "usar";
+}
+
 /** Como um perfil do Claude (opção fixa do seletor) entra no menu de modos de uma janela. */
 export interface PerfilNoMenu {
   /** false = nem aparece na lista. */

@@ -1,0 +1,66 @@
+/* Acesso pela web. As cores e os botões são os do console (console.css). Desenhada em 360 px; larga, vira duas colunas. */
+.remoto { overscroll-behavior: none; }
+.remoto .entrada { min-height: 100dvh; }
+.remoto .cartao .btn + .btn { margin-top: 8px; }
+.codigo { margin: 8px 0; padding: 14px; border-radius: 12px; background: var(--codigo); border: 1px solid var(--borda); text-align: center; font: 700 34px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 2px; }
+.escolhas, .conversas { list-style: none; margin: 0; padding: 0; }
+.escolhas { margin-top: 12px; display: grid; gap: 8px; }
+.linha { display: grid; gap: 2px; width: 100%; min-height: 52px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 12px; background: var(--cartao); color: var(--texto); font: inherit; text-align: left; cursor: pointer; }
+.linha strong, .barra h1, .barra-pc span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha span { color: var(--sub); font-size: 13px; }
+.linha .viva { color: var(--ok); font-weight: 600; }
+.linha:focus-visible, .barra-pc:focus-visible, .btn:focus-visible, .escrever textarea:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+
+.app { display: grid; grid-template-columns: minmax(0, 1fr); height: 100dvh; }
+.lista, .conversa { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--fundo); }
+.app .conversa, .app .vazia { display: none; }
+.app.aberta .lista { display: none; }
+.app.aberta .conversa { display: flex; }
+.barra { display: flex; align-items: center; gap: 8px; min-height: 61px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--cartao); border-bottom: 1px solid var(--borda); }
+.barra h1 { font-size: 16px; flex: 1; min-width: 0; }
+.barra .btn { min-height: 44px; }
+.voltar { width: 44px; font-size: 24px; line-height: 1; padding: 0; }
+.barra-pc { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.ponto { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--sub); }
+.ponto.viva { background: var(--ok); }
+.menu-pc { display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid var(--borda); background: var(--cartao); }
+.menu-pc .sub { margin: 0; }
+#maquinas { display: grid; gap: 8px; }
+.faixa { margin: 0; padding: 8px 12px; font-size: 14px; color: var(--mau); background: var(--mau-fundo); }
+.conversas { flex: 1; overflow-y: auto; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 8px; align-content: start; }
+.conversas li { display: flex; gap: 8px; min-width: 0; }
+.conversas .linha { flex: 1; min-width: 0; }
+.lixeira { flex: none; display: grid; place-items: center; min-width: 44px; padding: 0 8px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--sub); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.lixeira:hover, .lixeira.armada { color: var(--perigo); border-color: var(--perigo); }
+.lixeira:disabled { opacity: .5; }
+.lixeira:focus-visible { outline: 2px solid var(--primario); outline-offset: 2px; }
+.nada { color: var(--sub); text-align: center; padding: 32px 12px; }
+
+.mensagens { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.m { max-width: 92%; padding: 10px 12px; border-radius: 14px; overflow-wrap: anywhere; }
+.m-pessoa { align-self: flex-end; background: var(--primario); color: var(--primario-texto); white-space: pre-wrap; }
+.m-agente { align-self: flex-start; background: var(--cartao); border: 1px solid var(--borda); }
+.m-agente > :first-child { margin-top: 0; } .m-agente > :last-child { margin-bottom: 0; }
+.m-agente pre { overflow-x: auto; padding: 10px; border-radius: 8px; background: var(--codigo); border: 1px solid var(--borda); }
+.m-agente pre code { padding: 0; border: 0; background: none; word-break: normal; }
+.m-agente table { display: block; overflow-x: auto; border-collapse: collapse; }
+.m-agente th, .m-agente td { border: 1px solid var(--borda); padding: 4px 8px; }
+.m-agente a { color: var(--primario); }
+.m-agente h1, .m-agente h2, .m-agente h3 { font-size: 16px; margin: 12px 0 6px; }
+.m-aviso { align-self: center; color: var(--sub); font-size: 13px; text-align: center; margin: 0; }
+.m-aviso.ruim { color: var(--mau); }
+.mensagens .btn { align-self: center; }
+.escrever { display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--cartao); border-top: 1px solid var(--borda); }
+/* 16 px: abaixo disso o Safari do iPhone aproxima a página ao tocar no campo. */
+.escrever textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 40dvh; resize: none; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 12px; background: var(--fundo); color: var(--texto); font-family: inherit; font-size: 16px; line-height: 1.4; }
+.escrever .btn { min-height: 44px; }
+
+@media (min-width: 800px) {
+  .app { grid-template-columns: 320px minmax(0, 1fr); }
+  .app .lista, .app.aberta .lista { display: flex; border-right: 1px solid var(--borda); }
+  .app:not(.aberta) .vazia { display: grid; place-items: center; margin: 0; color: var(--sub); }
+  .voltar { display: none; }
+  .mensagens { padding: 20px max(20px, calc((100% - 760px) / 2)); }
+  .escrever { padding-inline: max(20px, calc((100% - 760px) / 2)); }
+  .linha[aria-current="true"] { border-color: var(--primario); }
+}

@@ -38,6 +38,15 @@ export function promoNaTela(promo, agoraMs = Date.now()) {
   return { precoCentavos, ate, cupom };
 }
 
+/**
+ * A promoção mensal (`conta.ofertaMensal`) para um item ("pro" ou o nome do produto) que custa `centavos`: quanto sai o
+ * primeiro mês, até quando e o cupom. null quando não veio, fechou, o preço não é o dela ou a conta já assinou o item.
+ */
+export function ofertaDoItem(oferta, id, centavos, agoraMs = Date.now()) {
+  if (oferta === null || typeof oferta !== "object" || oferta.preco !== centavos || !Array.isArray(oferta.jaAssinou) || oferta.jaAssinou.includes(id)) return null;
+  return promoNaTela(oferta, agoraMs);
+}
+
 /** "R$ 1" para valor redondo, "R$ 1,50" para o resto: o preço como o site o escreve. */
 export const reaisCurto = (centavos) => `R$ ${centavos % 100 === 0 ? String(centavos / 100) : (centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -89,7 +98,10 @@ export function fase(l, agora = Date.now()) {
  * (se o prazo acabou, a API recusa em vez de abrir o preço cheio sem avisar), ou `semPromo: true` quando a pessoa
  * escolheu pagar por Pix, sem o desconto (o cupom só vale no cartão).
  */
-export function pedidoAssinar(produto, promoMostrada, semPromo = false, cupom = false, org = null) {
+export function pedidoAssinar(produto, promoMostrada, semPromo = false, cupom = false, org = null, oferta = null) {
+  // Promoção mensal na tela (`ofertaDoItem`): `oferta: true` junto do pedido normal; se ela acabou, a API recusa. Não vale
+  // com o "Tenho um cupom" nem quando a pessoa preferiu o Pix, e a promoção do primeiro mês do Pro, menor, vem antes.
+  if (oferta !== null && !semPromo && cupom === false && (promoMostrada ?? null) === null) return { ...pedidoAssinar(produto, null, false, false, org), oferta: true };
   // Usuário de organização: o pedido diz para qual organização é a vaga.
   if (produto !== null && produto !== undefined) return typeof org === "string" && org !== "" ? { produto, org } : { produto };
   // "Tenho um cupom" › Cartão (`true`): a pessoa vai direto à página de pagamento e digita o código lá.

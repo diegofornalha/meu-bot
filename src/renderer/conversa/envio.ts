@@ -14,6 +14,7 @@ import { podeEnviar } from "../lib/anexos-core.js";
 import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
 import { deveDespachar, enfileirar, faseAoTerminar, pausaAFila, pausaNaVolta, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
 import { comFila } from "./fila.js";
+import { ordemNaConversa } from "./acesso-web.js";
 import { TEXTO_RETOMADA, avisoDaNovaTentativa, avisoDaRetomada, novaTentativa, passoDaRetomada } from "../../shared/retomada.js";
 
 /** `anexos`: os chips da aba (add-on meu-bot-anexos); com eles a mensagem pode ir sem texto. */
@@ -22,6 +23,8 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
   if (!podeEnviar(text, anexos.length) || tab.busy) return;
   // Qualquer mensagem nova consome a retomada que estava marcada (o main faz o mesmo ao começar o turno).
   desmarcarRetomada(tab, null);
+  // Quem escreve na conversa já a leu: a marca de não lida (que a abertura da janela preserva) sai.
+  ctx.marcarNaoLida(tab.id, false);
   const cur = ctx.index.get(tab.id);
   const antes = cur?.messages ?? [];
   const userIndex = antes.length;
@@ -51,19 +54,39 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
     tab.retomando = false;
     fimDoTurno(tab, "erro");
   } finally {
-    if (ctx.tabs.has(tab.id)) {
-      // A pausa vem antes do setBusy(false), que repinta a fila: assim o "Enviar agora" já aparece.
-      if (pausaNaVolta(tab.fimDoTurno, tab.fila.length)) tab.filaPausada = true;
-      ctx.setBusy(tab, false);
-      if (faseAoTerminar(true, ctx.sendPhase.get(tab.id)) === null) ctx.setSendPhase(tab, null);
-      // O chat:done/chat:error chegam antes da resposta do invoke: aqui já se sabe como o turno terminou.
-      if (deveDespachar(tab.fimDoTurno, tab.filaPausada)) despacharFila(tab);
-    } else if (faseAoTerminar(false, ctx.sendPhase.get(tab.id)) === null) {
-      // A aba foi fechada no meio da resposta: sem isto a fase "streaming" ficava guardada pelo id da conversa, e ela
-      // reabria com o botão em "Parar" (o controle externo recusava mandar mensagem) até o app reiniciar.
-      ctx.sendPhase.delete(tab.id);
-    }
+    turnoVoltou(tab);
   }
+}
+
+/** O turno acabou no main (que já aceita outra mensagem): solta a aba e a fila dela. */
+function turnoVoltou(tab: Tab): void {
+  if (ctx.tabs.has(tab.id)) {
+    // A pausa vem antes do setBusy(false), que repinta a fila: assim o "Enviar agora" já aparece.
+    if (pausaNaVolta(tab.fimDoTurno, tab.fila.length)) tab.filaPausada = true;
+    ctx.setBusy(tab, false);
+    if (faseAoTerminar(true, ctx.sendPhase.get(tab.id)) === null) ctx.setSendPhase(tab, null);
+    // O chat:done/chat:error chegam antes da resposta do invoke: aqui já se sabe como o turno terminou.
+    if (deveDespachar(tab.fimDoTurno, tab.filaPausada)) despacharFila(tab);
+  } else if (faseAoTerminar(false, ctx.sendPhase.get(tab.id)) === null) {
+    // A aba foi fechada no meio da resposta: sem isto a fase "streaming" ficava guardada pelo id da conversa, e ela
+    // reabria com o botão em "Parar" (o controle externo recusava mandar mensagem) até o app reiniciar.
+    ctx.sendPhase.delete(tab.id);
+  }
+}
+
+/** Mensagem que a pessoa mandou pelo celular (Acesso pela web): o main já começou o turno; a aba mostra e acompanha. */
+export function receberDaWeb(tab: Tab, text: string): void {
+  desmarcarRetomada(tab, null);
+  const antes = ctx.index.get(tab.id)?.messages ?? [];
+  ctx.appendMessage(tab, "user", text, antes.length, { pelaWeb: true });
+  if (!tab.titled) ctx.setTitle(tab, text);
+  ctx.patchIndex(tab.id, { messages: [...antes, { role: "user", content: text, pelaWeb: true }], openAsTab: true });
+  ctx.scrollToBottom(tab, false);
+  tab.fimDoTurno = null;
+  ctx.setBusy(tab, true);
+  tab.currentAssistant = null;
+  tab.pendingText = "";
+  ctx.setSendPhase(tab, "sending");
 }
 
 /** Anota como o turno terminou; tudo que não terminou bem pausa a fila que houver (Parar mantém a fila). */
@@ -153,6 +176,8 @@ export async function sendMessage(): Promise<void> {
   const text = ctx.inputEl.value;
   const anexos = anexosDaAba(tab.id);
   if (!podeEnviar(text, anexos.length)) return;
+  // "Permitir acesso remoto" é com o app, não com o agente: vale até com uma resposta em andamento.
+  if (anexos.length === 0 && ordemNaConversa(tab, text)) { ctx.inputEl.value = ""; tab.draft = ""; return; }
   // Resposta em andamento: com o adicional "Fila de mensagens" ligado, a mensagem entra na fila e sai quando ela
   // terminar; sem ele, nada sai até a resposta acabar (como antes da fila). A fila só leva texto: com anexos, texto e
   // chips ficam na caixa até a resposta acabar.
@@ -172,7 +197,8 @@ export async function sendMessage(): Promise<void> {
   await sendText(tab, text, anexos);
 }
 
-const markUnread = (tab: Tab): void => { if (tab.id !== ctx.activeId) tab.dotEl.hidden = false; };
+// Resposta que chega com a conversa fora da frente: o ponto acende na aba e na lista, e fica gravado (renderer.ts, marcarNaoLida).
+const markUnread = (tab: Tab): void => { if (tab.id !== ctx.activeId) ctx.marcarNaoLida(tab.id, true); };
 
 /** Liga eventos e o estado inicial desta parte; o renderer.ts chama uma vez, no ponto em que isto rodava antes. */
 export function ligarEnvio(): void {
@@ -185,6 +211,7 @@ export function ligarEnvio(): void {
     tab.currentAssistant = ctx.startAssistantBubble(tab, conversationId);
     ctx.scrollToBottom(tab, false);
   });
+  window.meuBot.on("chat:da-web-fim", ({ conversationId }) => { const tab = ctx.tabs.get(conversationId); if (tab === undefined) ctx.sendPhase.delete(conversationId); else if (tab.busy) turnoVoltou(tab); });
   window.meuBot.on("chat:delta", ({ conversationId, text }) => {
     const tab = ctx.tabs.get(conversationId);
     if (tab === undefined) return;
@@ -195,6 +222,8 @@ export function ligarEnvio(): void {
     markUnread(tab);
   });
   window.meuBot.on("chat:done", (done: DoneEvent) => {
+    // A soma do uso da conversa (cartão dela): vale também para a conversa cuja aba já foi fechada, e não mexe na data nem na lista.
+    if (done.uso !== undefined) { const v = ctx.index.get(done.conversationId); if (v !== undefined) ctx.index.set(done.conversationId, { ...v, uso: done.uso }); }
     const tab = ctx.tabs.get(done.conversationId);
     if (tab === undefined) return;
     // Resposta que parou no limite de uso não terminou bem: a fila pausa, e a retomada (se houver hora) a solta depois.

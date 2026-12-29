@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PERFIS_SO_DE_QUEM_ANUNCIA, ehPerfilClaude, lerProvedores, matizDoModelo, modeloDeRecuo, modelosDaMaquina, nomeDeModeloValido, perfilNoMenu, recuoDoTurno, rotuloDoModelo, serveDeReserva, tempoLimiteMs, trocaPendente } from "../../dist/shared/modelos.js";
+import { PERFIS_SO_DE_QUEM_ANUNCIA, ehPerfilClaude, gruposDeAgentes, lerProvedores, matizDoModelo, modeloDeRecuo, modelosDaMaquina, nomeDeModeloValido, padraoNoMenu, perfilNoMenu, recuoDoTurno, rotuloDoModelo, serveDeReserva, tempoLimiteMs, trocaPendente } from "../../dist/shared/modelos.js";
 
 const CLAUDE = ["claudecode", "agente", "planejar", "rene-dm", "rene"];
 const nomes = (l) => l.map((m) => m.nome);
@@ -144,4 +144,28 @@ test("conversa já gravada num modo do René: o modo continua na lista dela, sem
   assert.ok(ehPerfilClaude("rene") && ehPerfilClaude("rene-dm"));
   assert.equal(modeloDeRecuo("rene", "agente"), "agente");
   assert.equal(recuoDoTurno({ codigo: "model_not_found", modelo: "rene", padraoDaMaquina: "agente", parcial: "", cancelado: false, jaRecuou: false }), "agente");
+});
+
+test("menu agrupado por agente: o módulo junta, o manifesto dá o nome e quem não tem modelo vem por último", () => {
+  const provedores = lerProvedores([
+    { name: "agente", type: "claude", available: true },
+    { name: "da-maquina", type: "openai", available: true },
+    { name: "b-1", type: "openai", available: true, rotulo: "B Um", modulo: "b" },
+    { name: "a-1", type: "openai", available: false, modulo: "a" },
+    { name: "b-2", type: "openai", available: true, rotulo: "B Dois", modulo: "b" },
+  ]);
+  const g = gruposDeAgentes(provedores, [{ id: "vazio", rotulo: "Sem Conta" }, { id: "b", rotulo: "Agente B" }], [{ id: "a", rotulo: "Outro A" }, { id: "sem-modelo", rotulo: "Não entra" }]);
+  assert.deepEqual(g.map((x) => [x.id, x.rotulo, x.modelos.map((m) => m.rotulo)]), [["b", "Agente B", ["B Um", "B Dois"]], ["a", "Outro A", ["a-1"]], ["vazio", "Sem Conta", []]]);
+  assert.equal(g[1].modelos[0].disponivel, false);
+  assert.deepEqual(gruposDeAgentes(null, []), [], "sem módulo de agente o menu fica como era");
+});
+
+test("modelo das conversas novas: a escolha só aparece com outro agente, ou para sair dele", () => {
+  const com = gruposDeAgentes(lerProvedores([{ name: "b-1", type: "openai", available: true, modulo: "b" }]), []), sem = gruposDeAgentes(null, [{ id: "b", rotulo: "B" }]);
+  assert.equal(padraoNoMenu("agente", "agente", []), null);
+  assert.equal(padraoNoMenu("agente", "agente", sem), null, "módulo ligado sem modelo ainda não dá escolha");
+  assert.equal(padraoNoMenu("b-1", "agente", com), "usar");
+  assert.equal(padraoNoMenu("b-1", "b-1", com), "ja-e");
+  assert.equal(padraoNoMenu("agente", "b-1", []), "usar", "o módulo saiu e o padrão ficou nele: dá para voltar");
+  assert.equal(padraoNoMenu("planejar", "agente", com), null);
 });

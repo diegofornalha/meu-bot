@@ -140,6 +140,10 @@ export interface ContaClaude {
   home: string | null;
   ordem: number;
   ativa: boolean;
+  /** Conta a mais, que entrou pelo plano (teste grátis, Pro ou o adicional): só vale enquanto ele durar. */
+  doPlano?: boolean;
+  /** Fora do rodízio porque o plano acabou; o login fica guardado e ela volta sozinha com a assinatura. */
+  pausada?: boolean;
   logada: boolean;
   uso: { sessao: ContaClaudeJanela | null; semanal: ContaClaudeJanela | null; estado: ContaClaudeEstado; motivo: string | null; ate: number | null; vistoEm: number | null };
 }

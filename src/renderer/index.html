@@ -207,6 +207,8 @@
         <button type="button" id="trilho-historico" class="trilho-bt" title="Conversas: mostrar a lista" aria-label="Conversas: mostrar a lista"><span data-icone="history" data-icone-tam="18"></span></button>
         <div id="sidebar-list" class="sidebar-list"></div>
       </div>
+      <!-- Só enquanto alguém usa este computador pelo celular (Acesso pela web); o clique abre Módulos, onde se remove o acesso. -->
+      <button type="button" id="acesso-web-line" class="wa-line on acesso-web-line" title="Abrir Módulos para ver ou remover o acesso" hidden><span class="dot"></span><span id="acesso-web-text" class="grow"></span></button>
       <div class="sidebar-foot">
         <label class="switch" title="Mostrar também as conversas arquivadas"><input id="sidebar-archived" type="checkbox" /><span class="track"></span><span class="switch-label">arquivadas</span></label>
       </div>
@@ -314,7 +316,7 @@
   </div>
 
   <aside id="lateral" class="lateral-painel" aria-labelledby="lateral-titulo" hidden>
-    <header><div><h2 id="lateral-titulo">Ao lado</h2><p id="lateral-de"></p></div><button type="button" id="lateral-fechar" class="mini-btn" title="Fechar (Esc)" aria-label="Fechar o painel ao lado"><span data-icone="x"></span></button></header>
+    <header><div><h2 id="lateral-titulo">Ao lado</h2><p id="lateral-de"></p></div><button type="button" id="lateral-painel-fechar" class="mini-btn" title="Fechar (Esc)" aria-label="Fechar o painel ao lado"><span data-icone="x"></span></button></header>
     <div id="lateral-falas" class="lateral-falas" role="log" aria-live="polite"></div>
     <div class="lateral-pe">
       <textarea id="lateral-input" rows="2" maxlength="8000" aria-label="Pergunta ao lado" placeholder="Pergunte sobre esta conversa…"></textarea>
@@ -347,6 +349,7 @@
       <div id="mode-menu" class="mode-menu" hidden>
         <div class="mode-title">Como o seu bot trabalha</div>
         <ul id="mode-list" class="mode-list" role="listbox"></ul>
+        <button type="button" id="mode-padrao" class="mode-padrao" hidden></button>
       </div>
       <select id="model-select" class="model-select" title="Modelo desta conversa" hidden>
         <option value="claudecode">Conversa · só responde, sem mexer em nada</option>
@@ -620,7 +623,7 @@
            ferramentas que executam comando e código têm interruptor próprio, desligado por padrão. -->
       <details class="group" data-group="mcp" id="mcp-group">
         <summary>Controle externo (MCP) <span class="sum-hint" id="mcp-sum">o Claude Code ou o Cursor usando este app por você</span></summary>
-        <p class="hint" id="mcp-oque">Um cliente MCP rodando neste computador (Claude Code, Cursor…) passa a ver e usar o app: abre janelas e páginas, lê os terminais e as abas do Navegador, clica, tira print e troca o tema. Só aceita conexões deste próprio computador, e cada ação aparece no app com o selo de quem a fez.</p>
+        <p class="hint" id="mcp-oque">Um cliente MCP rodando neste computador (Claude Code, Cursor…) passa a ver e usar o app: abre janelas e páginas, lê os terminais e as abas do Navegador, clica, tira print e troca o tema. Só aceita conexões deste próprio computador, e cada ação aparece no app com o selo de quem a fez. Para o agente usar serviços de fora (Notion, Linear, Sentry…), o caminho é outro: o módulo Conexões.</p>
         <!-- Sem o adicional Controle externo (MCP) nem o Pro: a oferta no lugar dos controles (configuracoes/controle-remoto.ts). -->
         <div id="mcp-oferta" class="mcp-oferta" hidden></div>
         <div id="mcp-controles">
