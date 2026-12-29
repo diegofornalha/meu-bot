@@ -322,6 +322,19 @@ test("ficha de derivado: custoNaConversa liga o custo estimado no cartão da con
   for (const ruim of ["sim", 1, [], {}]) assert.match(erro({ ...FICHA, custoNaConversa: ruim }), /^custoNaConversa: true ou false$/, JSON.stringify(ruim));
 });
 
+test("ficha de derivado: semSessaoNaLinha faz a linha de uso começar só com o Semanal; nos apps de casa fica desligado", () => {
+  assert.equal(parseFichaExterna(FICHA).produto.semSessaoNaLinha, false);
+  for (const p of PRODUTOS) { assert.equal(p.semSessaoNaLinha, false, p.nome); assert.equal(capsFor(p.variant, "1.0.0").semSessaoNaLinha, false, p.nome); }
+  assert.equal(parseFichaExterna({ ...FICHA, semSessaoNaLinha: false }).produto.semSessaoNaLinha, false);
+  const r = parseFichaExterna({ ...FICHA, semSessaoNaLinha: true });
+  assert.equal(r.ok, true, r.erro);
+  assert.equal(r.produto.semSessaoNaLinha, true);
+  registrarDerivado(r.produto);
+  try { for (const plataforma of ["darwin", "win32", "linux"]) assert.equal(capsFor("derivado", "1.0.0", plataforma).semSessaoNaLinha, true, plataforma); }
+  finally { registrarDerivado(null); }
+  for (const ruim of ["sim", 1, [], {}]) assert.match(erro({ ...FICHA, semSessaoNaLinha: ruim }), /^semSessaoNaLinha: true ou false$/, JSON.stringify(ruim));
+});
+
 test("ficha de derivado: ponteLocal liga a ponte para este computador, só com máquina fixa, no macOS e no Windows", () => {
   assert.equal(parseFichaExterna(FICHA).produto.ponteLocal, false);
   for (const p of PRODUTOS) { assert.equal(p.ponteLocal, false, p.nome); const c = capsFor(p.variant, "1.0.0"); assert.deepEqual([c.ponteLocal, c.ponteLocalPedida], [false, false], p.nome); }

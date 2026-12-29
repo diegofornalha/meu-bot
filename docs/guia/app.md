@@ -140,6 +140,9 @@ barras ciano e magenta, percentuais em negrito colorido). O desenho abaixo veio 
   acende o aviso: é o normal de um conector da conta que a pessoa nunca ligou. A lista vem da própria CLI ("Dados", em [agente.md](agente.md)) e chega à janela por `chat:mcps`
   (`src/shared/mcps.ts`). Com backend anterior ao 1.18.55, que não a manda, fica o traço. Quando outro provedor assume
   a resposta, a lista sai (`chat:done`): ela era de uma resposta anterior. Não entra na escolha de segmentos.
+- **Sem escolha gravada** (`segmentosPadrao`), a linha mostra tudo. O app cuja ficha liga `semSessaoNaLinha` começa sem a
+  Sessão, só com o Semanal: pedido do usuário em 29 dez para o Claude Code Compartilhado ("apenas o do compartilhado").
+  O guia "Escolher o que aparece" parte do mesmo padrão, e o que a pessoa grava ali vale mais.
 - **Acessório do rótulo**: a última resposta ("Uso · 6,3 s · 41 t/s") e a idade da leitura dos limites
   ("Limites · há 12 min") ficam na linha de cima, apagados (`.grp-extra`), em vez de serem segmentos soltos.
 - **Conta sem e-mail**: a linha mostra o plano ("Premium", "Padrão", "Claude" quando não se sabe, "Chave de API",
