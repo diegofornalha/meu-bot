@@ -26,7 +26,7 @@ import { ID_INFO_TEXT, ID_INFO_TITLE, infoBalloon } from "./lib/info-balloon.js"
 import { GUIDE_ACTION_LABEL, TUTORIAIS, emptyFlags, guideTabTitle, parseTutMemory, parseTutPulados, sidebarBadge, tutorialState, tutorialBadge, tutoriaisDoApp, visibleTutorials, type GuideContext, type GuideFlagName, type GuideFlags, type GuideTarget, type Tutorial, type TutorialState } from "./lib/tutoriais.js";
 import { REPLY_NOTE, REPLY_OPTIONS, listedNumbers, parseWaNumbers, replyChoiceOf } from "./lib/whatsapp-resposta.js";
 import { GRUPOS_AVISO, GRUPOS_QUEM_NOTA, grupoAlvo, quemEscolhido } from "./lib/whatsapp-grupos.js";
-import { matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
+import { gruposDeAgentes, matizDoModelo, modelosDaMaquina, perfilNoMenu, rotuloDoModelo } from "../shared/modelos.js";
 import { LEVEL_OPTIONS, OBJECTIVE_OPTIONS } from "./lib/objetivo.js";
 import { desenharBlocos } from "./lib/desenhos.js";
 import { renderMarkdown } from "./lib/markdown.js";
@@ -42,6 +42,7 @@ import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
 import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
+import { pintarMenuDeModos } from "./conversa/menu-modos.js";
 import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
@@ -453,6 +454,7 @@ const modeBtn = $<HTMLButtonElement>("mode-btn");
 const modeIcon = $<HTMLSpanElement>("mode-icon");
 const modeMenu = $<HTMLDivElement>("mode-menu");
 const modeList = $<HTMLUListElement>("mode-list");
+const modePadrao = $<HTMLButtonElement>("mode-padrao");
 const topbarMini = $<HTMLElement>("topbar-mini");
 const composerToggle = $<HTMLButtonElement>("composer-toggle");
 const miniText = $<HTMLSpanElement>("mini-text");
@@ -867,7 +869,7 @@ function setTabModel(tab: Tab, model: BackendModel): void {
 /** Badge da aba: o modelo; a máquina é a da janela inteira. */
 function refreshTabBadges(): void {
   for (const t of tabs.values()) {
-    t.modelEl.textContent = t.model; t.modelEl.style.setProperty("--hue", String(matizDoModelo(t.model)));
+    t.modelEl.textContent = rotuloDoModelo(t.model, account?.providers ?? null); t.modelEl.style.setProperty("--hue", String(matizDoModelo(t.model)));
     t.tabEl.title = `Bot: ${hostLabel(t.host)} · modo: ${t.model}`;
   }
 }
@@ -892,6 +894,7 @@ function syncProviderOptions(select: HTMLSelectElement, host: string | null): vo
 }
 /** A lista de modelos e o botão de modo acompanham a conversa ativa e a conta (os provedores chegam com o /status), sem mexer no foco. */
 function syncModelos(): void {
+  refreshTabBadges(); // o nome do modelo de um agente chega com o /status
   const tab = active();
   applyModelAvailability(modelSelect, tab === null ? null : tab.host);
   if (tab !== null) modelSelect.value = tab.model;
@@ -1368,25 +1371,26 @@ function paintModeButton(): void {
   modeBtn.disabled = modelSelect.disabled;
 }
 function paintModeMenu(): void {
-  modeList.replaceChildren();
-  for (const opt of modelSelect.options) {
-    if (opt.hidden) continue;
-    const label = (opt.textContent ?? opt.value).replace(SEM_MODO_RE, "");
-    const [name, ...rest] = label.split(" · ");
-    const li = el("li", `mode-item${opt.disabled ? " off" : ""}${opt.value === modelSelect.value ? " current" : ""}`);
-    li.setAttribute("role", "option");
-    li.dataset["modo"] = opt.value;
-    // O ícone do modo (o do botão) e um ponto na cor dele (a da pílula da aba e da linha de uso), ao lado do nome.
-    const nome = el("span", "name");
-    const ponto = el("span", "ponto-modo"); ponto.style.setProperty("--hue", String(matizDoModelo(opt.value)));
-    nome.append(icone(iconeDoModo(opt.value), 14), document.createTextNode(name ?? opt.value), ponto);
-    li.append(el("span", "tick", opt.value === modelSelect.value ? "✓" : ""), nome, el("span", "desc", rest.join(" · ")));
-    if (!opt.disabled) li.addEventListener("click", () => { modelSelect.value = opt.value; modelSelect.dispatchEvent(new Event("change")); abrirMenuDeModos(false); paintModeButton(); });
-    modeList.appendChild(li);
-  }
+  const paginas = modulosPage?.naLateral() ?? [];
+  pintarMenuDeModos(modeList, modePadrao, {
+    opcoes: [...modelSelect.options].filter((o) => !o.hidden), atual: modelSelect.value, padrao: settings?.backendModelForHost ?? "agente",
+    grupos: gruposDeAgentes(account?.providers ?? null, modulosPage?.agentes() ?? [], paginas),
+    escolher: (modo) => { modelSelect.value = modo; modelSelect.dispatchEvent(new Event("change")); abrirMenuDeModos(false); paintModeButton(); },
+    abrirPagina: (id) => { abrirMenuDeModos(false); void modulosPage?.abrirDaLateral(id); },
+  });
 }
+modePadrao.addEventListener("click", () => {
+  modePadrao.disabled = true;
+  window.meuBot.setSettings({ backendModelForHost: modelSelect.value }).then((v) => { applySettings(v); })
+    .catch((err: unknown) => { const t = active(); if (t !== null) addNotice(t, `Não consegui mudar o modelo das conversas novas: ${ipcErrorText(err)}`, "warn"); })
+    .finally(() => { if (!modeMenu.hidden) paintModeMenu(); });
+});
 function abrirMenuDeModos(abrir: boolean): void {
-  if (abrir) paintModeMenu();
+  if (abrir) {
+    paintModeMenu();
+    // A pessoa pode ter acabado de entrar ou de marcar modelos na página de um agente: relê e repinta, se ainda aberto.
+    if ((modulosPage?.agentes() ?? []).length > 0) void window.meuBot.getAccountStatus().then((s) => { if (s === null) return; account = s; syncModelos(); if (!modeMenu.hidden) paintModeMenu(); }).catch(() => undefined);
+  }
   modeMenu.hidden = !abrir;
   modeBtn.setAttribute("aria-expanded", String(abrir));
 }

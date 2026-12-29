@@ -1048,6 +1048,15 @@ button.mode-item:focus-visible { outline: 2px solid var(--accent); outline-offse
 .mode-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .mode-item { display: grid; grid-template-columns: 16px 1fr; column-gap: 8px; align-items: start; padding: 7px 10px; border-radius: 8px; cursor: pointer; }
 .mode-item:hover { background: var(--bg); }
+/* Cada agente que um módulo traz é um grupo: o nome, a porta para a página dele (conta e modelos) e os modelos. */
+#mode-menu { max-height: min(70vh, 560px); overflow-y: auto; }
+.mode-grupo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding: 6px 10px 2px; border-top: 1px solid var(--line); font-size: 11px; font-weight: 600; color: var(--muted); }
+.mode-abrir, .mode-padrao { border: 0; border-radius: 6px; background: transparent; color: var(--accent); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+.mode-abrir { padding: 5px 6px; margin-right: -6px; }
+.mode-padrao { position: sticky; bottom: -6px; background: var(--card); width: 100%; margin-top: 4px; padding: 9px 10px; border-top: 1px solid var(--line); border-radius: 0; text-align: left; }
+.mode-abrir:hover, .mode-padrao:hover:not(:disabled) { text-decoration: underline; }
+.mode-padrao:disabled { color: var(--muted); cursor: default; }
+.mode-abrir:focus-visible, .mode-padrao:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .mode-item .tick { color: var(--accent); font-size: 12px; line-height: 1.3; }
 .mode-item .name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
 .mode-item .name .icone { flex: none; color: var(--muted); }

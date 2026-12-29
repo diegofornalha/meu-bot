@@ -184,7 +184,7 @@ test("aba: o modo numa pílula tingida da cor dele, a mesma conta da pílula da 
   assert.deepEqual([aba[1], aba[2]], [linha[1], linha[2]], "as duas pílulas usam a mesma fórmula de cor");
   const renderer = ler("renderer.ts");
   assert.match(renderer, /el\("span", "tab-model", model\); modelEl\.style\.setProperty\("--hue", String\(matizDoModelo\(model\)\)\)/, "nasce com a cor do modo");
-  assert.match(renderer, /t\.modelEl\.textContent = t\.model; t\.modelEl\.style\.setProperty\("--hue", String\(matizDoModelo\(t\.model\)\)\)/, "trocou o modo, troca a cor");
+  assert.match(renderer, /t\.modelEl\.textContent = rotuloDoModelo\(t\.model, account\?\.providers \?\? null\); t\.modelEl\.style\.setProperty\("--hue", String\(matizDoModelo\(t\.model\)\)\)/, "trocou o modo, troca a cor");
   // O modo gravação e a vista simples seguem achando a aba de conversa por .tab-model.
   assert.match(css, /body\.gravando \.tab:has\(\.tab-model\) \.tab-title/);
 });
