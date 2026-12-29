@@ -52,7 +52,7 @@ echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"is_error\\":false,
     for (let i = 0; !/ouvindo em/.test(saida); i++) { if (i > 300 || child.exitCode !== null) throw new Error(`backend não subiu:\n${saida}`); await pausa(50); }
     const pedir = async (model, messages, h = {}) => { const r = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, { method: "POST", headers: { Authorization: "Bearer k", "Content-Type": "application/json", ...h }, body: JSON.stringify({ model, messages }) }), j = await r.json(); assert.equal(r.status, 200, JSON.stringify(j) + saida); return j.choices[0].message.content; };
     const ler = (f) => readFileSync(path.join(fakeDir, f), "utf8"), chamadas = () => (existsSync(path.join(fakeDir, "n")) ? Number(ler("n")) : 0), proj = path.join(home, ".claude", "projects", wa.replace(/[/.]/g, "-")), sessao = () => readFileSync(path.join(proj, "sess-0001-aaaa.jsonl"), "utf8");
-    const lado = (de, pergunta = "o que você está fazendo?") => pedir("lateral", mensagensDaLateral([u("texto da conversa")], [], pergunta), { [CABECALHO_LATERAL]: de });
+    const lado = (de, pergunta = "o que você está fazendo?") => pedir("lateral", mensagensDaLateral([u("texto da conversa")], [], pergunta), { [CABECALHO_LATERAL]: de, "X-Conversation-Id": "do-lado" });
 
     writeFileSync(path.join(fakeDir, "segura-1"), ""); let acabou = false;
     const principal = pedir("agente", [u("trabalho longo")], { "X-Conversation-Id": "c1", "X-Conversation-Seen": "0" }).then((t) => { acabou = true; return t; });
@@ -70,6 +70,7 @@ echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"is_error\\":false,
     assert.match(ler("prompt-4"), /não está trabalhando agora/); assert.ok(!ler("prompt-5").includes("Aviso do meu-bot"));
     writeFileSync(path.join(fakeDir, "falha-6"), ""); assert.equal(await lado("c1"), "resposta 7"); assert.ok(ler("args-7").includes("texto da conversa") && !ler("args-7").includes("--resume"), "a sessão não abriu: refaz com o texto");
     assert.equal(sessao().split("\n").length, 3, "só os dois turnos da conversa"); assert.deepEqual(readdirSync(proj), ["sess-0001-aaaa.jsonl"], "nenhuma pergunta deixou arquivo"); assert.equal(chamadas(), 7);
+    assert.ok(!readFileSync(path.join(home, "sessoes.json"), "utf8").includes("do-lado"), "a cópia não vai ao session-map");
     const h = { headers: { Authorization: "Bearer k" } }; assert.equal((await (await fetch(`http://127.0.0.1:${port}/v1/meu-bot/status`, h)).json()).lateral, true); assert.ok(!(await (await fetch(`http://127.0.0.1:${port}/v1/models`, h)).json()).data.some((m) => m.id === "lateral"));
   } finally {
     const sinal = (s) => { try { process.kill(-child.pid, s); } catch { /* já saiu */ } };
