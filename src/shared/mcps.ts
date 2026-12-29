@@ -1,6 +1,6 @@
 /**
  * Os MCPs de um turno: a CLI do Claude lista os servidores antes de responder, com o estado de cada um, e o backend
- * repassa (`x_meu_bot.mcps`, a partir do 1.18.54). O main lê o chunk com `lerMcps` e a linha de uso conta
+ * repassa (`x_meu_bot.mcps`, a partir do 1.18.55). O main lê o chunk com `lerMcps` e a linha de uso conta
  * (`buildSegments`, lib/status-line.ts). Puro: testável com node --test.
  */
 

@@ -98,7 +98,7 @@
   provedor). O app busca no boot (`backend:account`) e depois de
   cada turno (`chat:account`). Tokens de contexto: `chat:context.tokens/budget` (estimativa do que foi
   enviado); turno: `chat:done.ms/usage` (usage vem do chunk final do SSE). MCPs: `chat:mcps`, do chunk
-  `x_meu_bot.mcps` (backend 1.18.54, `tool-events.js › mcpsDoInicio`), a lista que a CLI do Claude diz ao abrir o turno
+  `x_meu_bot.mcps` (backend 1.18.55, `tool-events.js › mcpsDoInicio`), a lista que a CLI do Claude diz ao abrir o turno
   (`system/init › mcp_servers`), com o estado de cada servidor. Como a tentativa ainda pode falhar (conta no limite,
   outro provedor), o backend guarda a lista e só a manda com a primeira coisa que ela responde: é sempre a de quem
   respondeu. Se outra conta continua uma resposta parada no meio, vem a lista dela também, e a janela fica com a última.
