@@ -55,7 +55,7 @@ test("com o backend de pé: só produto do Pro com o Pro valendo, com os poderes
 
     const semPro = await tarefa(); assert.deepEqual([semPro.status, semPro.error.code, chamadas()], [403, "sem_pro", 0]);
     licenca({ status: "trialing", expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
-    assert.deepEqual([(await tarefa({}, "ka")).status, (await tarefa({}, "errada")).status, (await tarefa({ produto: "meu-bot-diego" })).status, chamadas()], [404, 401, 403, 0], "a chave do agente não roda tarefa; módulo fora do Pro também não");
+    assert.deepEqual([(await tarefa({}, "ka")).status, (await tarefa({}, "errada")).status, (await tarefa({ produto: "meu-bot-diego" })).status, (await tarefa({ produto: "meu-bot-mcp" })).status, chamadas()], [404, 401, 403, 403, 0], "a chave do agente não roda tarefa; outro módulo, mesmo do Pro, também não");
     const ok = await tarefa(); assert.equal(ok.status, 200, JSON.stringify(ok) + saida); assert.ok(ok.texto.length > 0);
     const linha = readFileSync(path.join(fakeDir, "log"), "utf8"); assert.ok(linha.includes("--dangerously-skip-permissions") && linha.includes("tarefa agendada") && !linha.includes("resuma as notícias"), "age, sabe que está só, e o pedido vai pelo stdin");
     assert.match(readFileSync(path.join(fakeDir, "prompt-1"), "utf8"), /Notícias[\s\S]*resuma as notícias/);
