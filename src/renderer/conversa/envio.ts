@@ -233,7 +233,9 @@ export function ligarEnvio(): void {
     if (!noLimite) tab.retomadaTentativas = 0;
     if (done.stopReason === "cancelled" || done.refusal !== undefined || noLimite) ctx.setSendPhase(tab, null);
     else { ctx.setSendPhase(tab, "done"); setTimeout(() => { if (ctx.sendPhase.get(tab.id) === "done") ctx.setSendPhase(tab, null); }, 900); }
-    if (done.ms !== undefined) { tab.lastTurn = { ms: done.ms, completion: done.usage?.completion ?? 0 }; if (tab.id === ctx.activeId) ctx.paintContext(tab); }
+    if (done.ms !== undefined) tab.lastTurn = { ms: done.ms, completion: done.usage?.completion ?? 0 };
+    // A linha de uso mostra a última resposta e a soma da conversa: repinta quando chega qualquer um dos dois.
+    if ((done.ms !== undefined || done.uso !== undefined) && tab.id === ctx.activeId) ctx.paintContext(tab);
     if (tab.renderTimer !== null) { clearTimeout(tab.renderTimer); ctx.flushRender(tab); }
     encerrarFerramentas(tab);
     if (tab.currentAssistant !== null && tab.pendingText === "") tab.currentAssistant.remove();

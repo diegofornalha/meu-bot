@@ -44,7 +44,7 @@ export async function refreshStatusLine(): Promise<void> {
 const SEGMENT_LABELS: { key: keyof StatusLineSegments; label: string; hint: string }[] = [
   { key: "model", label: "Modelo", hint: "qual modelo está respondendo" },
   { key: "ctx", label: "Contexto", hint: "quanto da janela de contexto já foi usado" },
-  { key: "account", label: "Conta", hint: "e-mail e plano (Premium/Padrão)" },
+  { key: "account", label: "Conta", hint: "o plano da conta (Premium/Padrão), sem o e-mail" },
   { key: "session", label: "Sessão", hint: "limite de 5 horas e quando reinicia" },
   { key: "weekly", label: "Semanal", hint: "limite de 7 dias e quando reinicia" },
   { key: "espaco", label: "Espaço", hint: "quanto do seu espaço na máquina já está usado (só no rodapé do meu-bot)" },

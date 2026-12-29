@@ -15,8 +15,8 @@
   --pro: #2f6fed;
   /* Conversa. */
   --user: #e8f0ff; --assistant: #ffffff; --code: #f0f2f5; --chat-font: 14px;
-  /* Cores com dono: a marca do WhatsApp, a do Claude Code e os segmentos da linha de status. */
-  --whatsapp: #25d366; --claude-code: #d97757; --seg-model: #c9a227; --seg-ctx: #1f9fb0; --seg-weekly: #a85fc9; --estrela: #e8b400;
+  /* Cores com dono: a marca do WhatsApp, a do Claude Code e a estrela dos favoritos. */
+  --whatsapp: #25d366; --claude-code: #d97757; --estrela: #e8b400;
   /* Séries dos gráficos da resposta, em ordem fixa, conferidas para daltonismo sobre o --card de cada tema. */
   --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; --serie-4: #f2a600; --serie-5: #ee7fac; --serie-6: #008a17;
   /* Véu neutro (realce que serve aos dois temas), balão escuro (toast de modo), fundo atrás de diálogo, sombras. */
