@@ -18,7 +18,7 @@ import { entregarSenha, recolherSenha } from "./porta-do-agente";
 import { addNavFavorito, isNavAgentHost, navEspacos, navFavoritos, removeNavFavorito, setNavAgentHost, setNavEspacos } from "../app/settings";
 import type { BrowserAgentState, DonoInfo } from "../../shared/ipc";
 import { esquecerAba, estadoDaPermissao, pedirPermissao, permissaoJaDada } from "./nav-permissoes";
-import { origemDe, tiposDe } from "./nav-permissoes-core";
+import { criarCapturasDoApp, origemDe, tiposDe } from "./nav-permissoes-core";
 import type { BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWorkspaces } from "../../shared/ipc";
 import { carregarExtensoes, extensaoEmbutida, sincronizarExtensaoCrm } from "../extensao-gmail/extensao";
 import { crmDaMaquinaOk, crmProprioOk, type LicencaDaMaquina } from "../licenca/licenca";
@@ -197,6 +197,7 @@ function workerForget(host: string, extId: string): void {
   workers.delete(workerKey(host, extId));
 }
 /** Sessão da máquina pronta (uma vez por sessão): permissões, UA e Web Store. */
+const capturasDoApp = criarCapturasDoApp();
 function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
   const part = partitionOf(host);
   const ses = session.fromPartition(part);
@@ -209,6 +210,7 @@ function prepareSession(host: string): { ses: Session; ready: Promise<void> } {
       if (allowed.has(permission)) return cb(true);
       const origem = origemDe(details.requestingUrl ?? wc.getURL());
       if ((permission !== "media" && permission !== "geolocation") || origem === null) return cb(false);
+      if (permission === "media" && capturasDoApp.consumir(wc.id, (details as { mediaTypes?: string[] }).mediaTypes, Date.now())) return cb(true); // o som da aba, pedido pelo app
       const tipos = permission === "geolocation" ? ["localizacao" as const] : tiposDe((details as { mediaTypes?: string[] }).mediaTypes);
       void pedirPermissao(host, janelaDe(wc), wc.id, origem, tipos).then(cb, () => cb(false));
     });
@@ -452,6 +454,13 @@ export const browserAgentPort = (host: string): number | null => {
 /** Aba ativa de cada host (o renderer avisa): as ações do agente sem `aba` caem nela. */
 const activeByHost = new Map<string, number>();
 export const browserSetActive = (host: string, wcId: number): void => { activeByHost.set(host, wcId); };
+/** A fonte de áudio de uma aba desta máquina, para o getUserMedia da janela que pediu (vale poucos segundos). */
+export function browserSomDaAba(host: string, wcId: number, janela: WebContents): string {
+  const v = views.get(wcId);
+  if (v === undefined || v.host !== host || v.wc.isDestroyed()) throw new Error("essa aba não está mais aberta");
+  capturasDoApp.esperar(wcId, Date.now());
+  return v.wc.getMediaSourceId(janela);
+}
 export const browserActiveWcId = (host: string): number | null => activeByHost.get(host) ?? null;
 /** A conversa que a pessoa acompanha em cada host (o renderer avisa; null = nenhuma): só ela abre aba na frente. */
 const conversaByHost = new Map<string, string | null>();

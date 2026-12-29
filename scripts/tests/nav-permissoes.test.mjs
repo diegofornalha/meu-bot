@@ -49,3 +49,13 @@ test("localização: pergunta por site, não herda a escolha do microfone e diz 
   assert.deepEqual(p.parsePermissoes(g), g); assert.equal(p.nomeTipos(["localizacao"]), "a sua localização");
   assert.match(p.avisoDoMac(["localizacao"], "meu-bot"), /bloqueando a localização do meu-bot.*Serviços de Localização/); assert.match(p.avisoDoMac(["camera"], "meu-bot"), /a câmera do meu-bot.*› Câmera/);
 });
+
+test("captura do app: passa uma vez, só na aba pedida e sem tipo; o pedido do site segue para o balão", () => {
+  const c = p.criarCapturasDoApp();
+  assert.equal(c.consumir(7, [], 0), false, "ninguém pediu");
+  c.esperar(7, 0);
+  assert.equal(c.consumir(7, ["audio"], 1), false, "pedido do site"); assert.equal(c.consumir(8, [], 1), false, "outra aba");
+  assert.equal(c.consumir(7, undefined, 1), false);
+  assert.equal(c.consumir(7, [], 1), true); assert.equal(c.consumir(7, [], 2), false, "uma vez só");
+  c.esperar(7, 0); assert.equal(c.consumir(7, [], p.PRAZO_DA_CAPTURA_MS + 1), false, "venceu");
+});

@@ -104,6 +104,8 @@ export interface RecursoMainApi {
   publicar(maquina: string, payload: unknown): void;
   /** Mostra no Finder (ou no Explorador) um arquivo que está em `pastaDownloads` ou em `pastaDados`; fora delas, lança. */
   mostrarArquivo(caminho: string): void;
+  /** Manda para a Lixeira um arquivo dessas mesmas duas pastas; fora delas, rejeita. */
+  jogarNaLixeira(caminho: string): Promise<void>;
   readonly navegador: {
     /** Acompanha as respostas desses tipos nas abas de página do Navegador, em todas as máquinas abertas. */
     aoResponder(tipos: readonly TipoDeResposta[], ouvinte: (r: RespostaDaAba) => void): void;

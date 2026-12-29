@@ -69,6 +69,11 @@ export function navegadorDoRecurso(id: string): RecursoPaginaApi["navegador"] {
     abaAtiva: () => (barra === null ? null : barra.abaAtiva()),
     aoMudarAba: (ouvinte) => { ouvintes.set(id, [...(ouvintes.get(id) ?? []), ouvinte]); },
     nota: (texto) => { barra?.nota(String(texto)); },
+    // O id da fonte vale por poucos segundos e só para esta janela: pede e usa em seguida. O `mandatory` é do Chromium.
+    somDaAba: async (aba) => {
+      const fonte = await window.meuBot.browserSomDaAba(aba);
+      return navigator.mediaDevices.getUserMedia({ audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: fonte } } as unknown as MediaTrackConstraints, video: false });
+    },
   };
 }
 

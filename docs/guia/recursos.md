@@ -50,13 +50,14 @@ cópia para o `tsc` dele). `ativar(api)` roda uma vez quando o recurso é ligado
 | `navegador.aoNavegar(ouvinte)`, `aoFechar(ouvinte)` | A aba foi para outra página; a aba fechou |
 | `navegador.aba(maquina, aba)` | Endereço e título de uma aba, ou `null` |
 | `navegador.buscar(maquina, url, opc)` | Pedido pela sessão do Navegador daquela máquina: os cookies dela e o Referer dentro da política do Chromium (`refererPara`). Corpo em pedaços, com cancelamento por `AbortSignal` |
-| `pastaDownloads`, `pastaDados`, `mostrarArquivo(caminho)`, `log(linha)` | Onde gravar; mostrar no Finder (só o que está nessas duas pastas); linha no log do app |
+| `pastaDownloads`, `pastaDados`, `mostrarArquivo(caminho)`, `jogarNaLixeira(caminho)`, `log(linha)` | Onde gravar; mostrar no Finder e mandar para a Lixeira (só o que está nessas duas pastas); linha no log do app |
 
 `canal` e as três inscrições do Navegador só valem durante o `ativar`. Nenhum objeto do Electron sai do core.
 
 **Janela** (`src/renderer/recursos/api.ts`). `montar(api)` roda em cada janela enquanto o recurso está ligado:
 `invocar(nome, payload)`, `aoEvento(ouvinte)` e, para a barra do Navegador, `navegador.botao()` (um botão e o menu
-suspenso dele, o mesmo `.nav-menu` do 🧩), `abaAtiva()`, `aoMudarAba(ouvinte)` e `nota(texto)`.
+suspenso dele, o mesmo `.nav-menu` do 🧩), `abaAtiva()`, `aoMudarAba(ouvinte)`,
+`somDaAba(aba)` (o som que a aba toca, como `MediaStream`; o microfone não entra) e `nota(texto)`.
 
 O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesma função, do mesmo módulo já carregado.
 

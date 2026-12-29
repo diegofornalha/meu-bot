@@ -34,6 +34,12 @@ export interface RecursoPaginaApi {
     abaAtiva(): number | null;
     /** Avisa quando a aba à frente muda ou a barra é repintada: é a hora de atualizar o botão. */
     aoMudarAba(ouvinte: () => void): void;
+    /**
+     * O som que a aba está tocando, como um MediaStream só de áudio (a aba continua se ouvindo normalmente; o microfone
+     * não entra). Quem pede para as faixas (`getTracks().forEach((t) => t.stop())`) quando terminar. Rejeita se a aba
+     * não é do Navegador desta máquina.
+     */
+    somDaAba(aba: number): Promise<MediaStream>;
     /** Uma linha de aviso na faixa de notas do Navegador (um erro que a pessoa precisa ler). */
     nota(texto: string): void;
   };
