@@ -2463,7 +2463,7 @@ ligarImportacao({
  * que o suporte fez aqui. Tudo vale na hora; depois de cada ação as duas telas repintam.
  */
 let supportState: SupportInfo | null = null;
-/** Segmentos escolhidos (arquivo na máquina); null = nunca escolheu (`segmentosPadrao`). O rodapé e a barra do terminal seguem a mesma escolha. */
+/** Segmentos escolhidos (arquivo na máquina); null = nunca escolheu (`segmentosPadrao`). O rodapé e a barra do terminal seguem a mesma escolha; sem ela, a do terminal mostra tudo. */
 let statusLineSegs: StatusLineSegments | null = null;
 ligarCrmGuia();
 /** O agente rodou o `chave-set`? Quando o resultado chegar, consulta o CRM e segue (teste da chave, pipeline único). */

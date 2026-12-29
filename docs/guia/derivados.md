@@ -319,6 +319,11 @@ A lista fica **fora do repositório do core**, em `~/Library/Application Support
 - **Uma mudança no core não quebra a ficha de um derivado calada:** `scripts/tests/derivado-core.test.mjs` guarda as
   fichas já publicadas e falha na PR do core que as recusaria. Ao publicar um derivado novo com um campo que nenhuma
   ficha guardada usa, acrescente a ficha dele a esse teste.
+- **Campo novo na ficha são duas PRs, nesta ordem:** a do core, com o campo, e só depois a da ficha. Quem valida a ficha
+  é o core compilado no worktree da release, e ele recusa campo que não conhece ("campo desconhecido"): a ficha que entra
+  antes deixa o derivado sem sair e avisa o dono. A da ficha espera em rascunho até a staging do core com o campo
+  começar (a linha `=== staging` do log, com o commit dele); entrando enquanto o core é empacotado, o derivado já sai
+  com o campo na mesma rodada.
 - Uma mudança só na ficha do derivado sai na próxima staging do core, ou à mão:
   `node scripts/release-derivados.mjs --versao <versão staging já publicada do core>` não republica a mesma tag, então
   espere a próxima.

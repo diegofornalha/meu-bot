@@ -214,7 +214,7 @@ test("app estável de um derivado: o que a ficha recusa", () => {
 test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a do estável", async () => {
   const { fichaEstavelDe, ADDONS, temPortaoDoAddon } = createRequire(import.meta.url)("../../dist/main/app/variant-core.js");
   const { produtoSoDoApp } = await import("../../dist/renderer/lib/pagina-unica.js");
-  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, maquinaFixa: "meu-box-compartilhado", ponteLocal: true, tutoriais: ["claude-login", "contas-claude", "este-computador", "acesso-completo"], semPaginas: ["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"], modulos: "meu-bot-compartilhado", addon: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot na máquina compartilhada, onde cada participante entra com uma conta do Claude e todos usam o rodízio de todas." };
+  const ficha = { nome: "meu-bot-compartilhado-staging", bundleId: "local.meu-bot-compartilhado.staging", canal: "staging", portaLocal: 8870, portaWsl: 2370, portaMcp: 7870, herdaDe: null, maquinaFixa: "meu-box-compartilhado", ponteLocal: true, custoNaConversa: true, semSessaoNaLinha: true, tutoriais: ["claude-login", "contas-claude", "este-computador", "acesso-completo"], semPaginas: ["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"], modulos: "meu-bot-compartilhado", addon: "meu-bot-compartilhado", releases: "diegofornalha/meu-bot-compartilhado-app", windows: true, estavel: { portaLocal: 8871, portaWsl: 2371, portaMcp: 7871 }, descricao: "Claude Code Compartilhado (CCC): o meu-bot na máquina compartilhada, onde cada participante entra com uma conta do Claude e todos usam o rodízio de todas." };
   const t = parseFichaExterna(ficha);
   assert.equal(t.ok, true, t.erro);
   const p = t.produto;
@@ -226,6 +226,7 @@ test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a d
   const SEM = ["computador", "gmail", "conta-google", "acervo", "whatsapp", "navegador", "modo-gratis"];
   assert.deepEqual(p.semPaginas, SEM);
   assert.equal(p.ponteLocal, true);
+  assert.deepEqual([p.custoNaConversa, p.semSessaoNaLinha], [true, true], "o custo no cartão da conversa; a linha de uso só com o Semanal");
   const { semPaginas: _s, ...comTodas } = ficha;
   assert.deepEqual(parseFichaExterna(comTodas).produto.semPaginas, [], "sem o campo, o app tem todas as páginas");
   // Sem a lista (a ficha como está publicada até o app ganhar o campo), o app mostra todos os tutoriais.
@@ -260,6 +261,7 @@ test("ficha do meu-bot-compartilhado: o core aceita a ficha publicada e gera a d
   const e = parseFichaExterna(fichaEstavelDe(ficha));
   assert.equal(e.ok, true, e.erro);
   const s = e.produto;
+  assert.deepEqual([s.custoNaConversa, s.semSessaoNaLinha], [true, true]);
   assert.deepEqual([s.nome, s.bundleId, s.canal, s.portaLocal, s.portaWsl, s.portaMcp], ["meu-bot-compartilhado", "local.meu-bot-compartilhado", "estavel", 8871, 2371, 7871]);
   assert.deepEqual([s.paginaUnica, s.abreEm, s.soEsteMac, s.maquinaFixa, s.caps.modulos, s.addon], [null, null, false, "meu-box-compartilhado", "meu-bot-compartilhado", "meu-bot-compartilhado"]);
   assert.deepEqual(s.tutoriais, TUTORIAIS, "o estável mostra os mesmos tutoriais");
