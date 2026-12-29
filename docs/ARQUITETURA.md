@@ -3,6 +3,9 @@
 O app é organizado por **domínio**: cada pasta é dona de um assunto, com as regras puras (`*-core.ts`, testadas com
 `node --test`) separadas do IO (SSH, Electron, rede). Ao mexer num assunto, comece pela pasta dele.
 
+Neste mapa, "módulo" é sempre o da página Módulos (o que é, os dois tipos e o catálogo: `docs/guia/modulos.md`).
+Arquivo de código é "arquivo".
+
 ## Processo principal (`src/main/`)
 
 | Pasta | Do que é dona |
@@ -18,17 +21,18 @@ O app é organizado por **domínio**: cada pasta é dona de um assunto, com as r
 | `whatsapp/` | WhatsApp do agente: a fachada `whatsapp.ts` monta os scripts por motor e despacha pelo contrato `MotorWhatsapp` (`whatsapp-motor.ts`); adaptadores `whatsapp-openclaw(-core)`, `whatsapp-hermes`, `whatsapp-picoclaw`; pareamento (`whatsapp-pair`), conversas, grupos, marcas, pausa, capacidades, áudio |
 | `crm/` | CRM pelo WhatsApp e CRM próprio (pelo túnel), guardar conversa no CRM |
 | `google/` | Conta Google por máquina (OAuth), Gmail/Agenda/Planilhas, Contatos do CRM, backup no Drive |
-| `licenca/` | Licença da máquina e os portões dos módulos pagos |
+| `licenca/` | Licença da máquina e os portões do Pro e dos add-ons |
 | `agente/` | Contas e ferramentas do agente na máquina: login do Claude Code, CLIs, modo grátis (Ollama), objetivo do WhatsApp, status line |
 | `auditoria/` | Registro de quem fez o quê em cada máquina |
 | `suporte/`, `client/`, `admin/` | Suporte: código de suporte; lado da pessoa; lado do meu-bot-admin |
 | `ipc/` | Registro dos canais (shared/client/admin) e a política de variante de cada canal |
 | `extensao-gmail/` | Extensões embutidas no Navegador (CRM no Gmail, autenticador) |
+| `tema/` | Tema do app: o único lugar que decide o claro ou escuro (`nativeTheme`), a paleta de cada janela e o adicional Tema pelo chat (`docs/guia/app.md`) |
 
 Regras:
 - **Dependência de fora para dentro:** `ipc/` e `main.ts` chamam os domínios; um domínio não importa `ipc/`.
 - **Regra pura em `*-core.ts`**, sem Electron: é ela que leva teste. O arquivo sem `-core` só faz IO.
-- **Um dono por formato:** quem lê/grava um arquivo na máquina é um módulo só (ex.: `whatsapp/whatsapp-marks.ts` para
+- **Um dono por formato:** quem lê/grava um arquivo na máquina é um só arquivo de código (ex.: `whatsapp/whatsapp-marks.ts` para
   `whatsapp-lista.json`); os outros usam as funções dele.
 - Caminho de arquivo compilado: `path.join(__dirname, "..", "..", <preload|renderer>, …)` a partir de um domínio.
 
@@ -58,11 +62,11 @@ Regras:
 Regras do renderer:
 - **Página não importa `renderer.ts` em tempo de execução.** O que ela usa da raiz vem por `ctx.<nome>` (`app/ctx.ts`):
   o `renderer.ts` registra getters no bloco `ctx:inicio…ctx:fim`. Tipos podem vir por `import type`.
-- **Nada de `ctx` no carregamento do módulo**: o `ctx` só vale depois que o `renderer.ts` começa a rodar. Eventos e
+- **Nada de `ctx` no carregamento do arquivo**: o `ctx` só vale depois que o `renderer.ts` começa a rodar. Eventos e
   estado inicial de cada página ficam numa função `ligar…()` que o `renderer.ts` chama.
 - Uma variável que outro arquivo grava fica com quem grava (ou ganha uma função para mudar); import não se grava.
 - **A tela de um passo de tutorial mora em `<domínio>/<x>-guia.ts`**, junto do estado e do `refresh…` que ela lê, e o
-  módulo registra os seus bodies no próprio `ligar<X>Guia()` (`registrarPassos`, de `tutoriais/passos.ts`). Em
+  arquivo registra os seus bodies no próprio `ligar<X>Guia()` (`registrarPassos`, de `tutoriais/passos.ts`). Em
   `tutoriais/` fica só o motor; em `renderer.ts`, só a chamada `ligar<X>Guia()`.
 - `backend-colima/` — o backend que roda em cada máquina (Node puro): `server.js` (rotas), `crm-*`
   (modelo puro + API) e o plugin `crm/`. O Financeiro não mora mais aqui: é o módulo Finanças, no repositório
@@ -71,22 +75,29 @@ Regras do renderer:
   que é o produto que o app derivado meu-bot-video-staging abre. E o Claude Code Compartilhado (CCC): add-on pago
   `meu-bot-compartilhado`, repositório `diegofornalha/meu-bot-compartilhado` (módulo `claude-code`), o produto do app
   meu-bot-compartilhado-staging. Como um módulo traz um motor de IA (`provedores.json`, `modulos.js › provedores`):
-  `docs/guia/meu-bot-diego.md` › "Motor de IA trazido por módulo".
-- `scripts/tests/` — um teste por módulo puro, importando de `dist/`.
+  `docs/guia/modulos.md` › "Motor de IA trazido por módulo".
+- `scripts/tests/` — um teste por arquivo de regra pura (`*-core.ts`), importando de `dist/`.
 - `docs/guia/` — o diário técnico por assunto (índice em `docs/GUIA.md`). Mudança nova: uma seção datada no fim do guia
   do assunto dela; `docs/guia/historia.md` é o começo (REA do Grok Bot, 13–14 out) e não recebe coisa nova.
 
 ## Como criar um MVP (produto novo derivado do meu-bot)
 > **Desde 17/11 (issue #312):** add-on novo chega como **módulos em repositório próprio** (página Módulos; add-on com
 > `modulos: true` em `ADDONS`), não como app nem como código neste repositório. O Finanças foi o primeiro a sair
-> (21/11): o repositório `meu-bot-finance` é o molde (`modulos.json`, `instalar.sh`, `desinstalar.sh`, `testar.sh`, o
-> serviço na máquina e a página que o app abre num `<webview>`).
+> (21/11). O molde de hoje é o `diegofornalha/meu-bot-modulos-modelo` (`modulos.json`, `instalar.sh`, `desinstalar.sh`,
+> `testar.sh`, o serviço na máquina e a página que o app abre num `<webview>`).
 
 **A ordem inteira, com as perguntas a fazer antes, está na skill `novo-modulo`** (`.claude/skills/novo-modulo/SKILL.md`):
-peça "cria um módulo independente" e ela conduz. O padrão é o do meu-bot-video: repositório de módulos + app derivado
-próprio, com versão de teste e estável, Mac e Windows, e as duas páginas no site. Abaixo, o resumo.
+peça "cria um módulo" e ela conduz. São três caminhos, e o padrão é o mais leve que resolve (decisão do dono, 29 dez
+2026; `docs/guia/modulos.md` › "Qual caminho para criar um"):
 
-Nome do exemplo abaixo: `meu-bot-fit`.
+- **Módulo simples (o padrão):** o repositório de um módulo só, importado pelo link ou pela pasta em Módulos › Meus
+  módulos. Não tem add-on nem app. Só pede PR aqui quando põe algo no turno do agente (o produto dele entra numa lista
+  de `backend-colima/licenca.js`).
+- **Módulo do app:** quando precisa mexer na janela (a cobrinha, o Inspector, os adicionais). O código aqui e um
+  cartão na página Módulos.
+- **Produto com app próprio:** só quando o dono disser que é um produto, como o Vídeos. É o roteiro abaixo.
+
+Abaixo, o resumo do terceiro caminho. Nome do exemplo: `meu-bot-fit`.
 
 1. **Registrar a ideia no meu-bot-admin** (janela Produtos: "◆ Produtos ↗" no seletor): pitch, público, módulos. O
    checklist dessa página é este mesmo roteiro (`src/main/admin/produtos-core.ts` › `checklist`).
@@ -103,7 +114,7 @@ Nome do exemplo abaixo: `meu-bot-fit`.
 5. **Liberar**: no meu-bot-admin, Suporte › Conta e licença › `＋ <rótulo>` na máquina da pessoa; a página Módulos
    aparece no app dela.
 
-6. **App próprio**: um **app derivado**, em repositório próprio criado do modelo `diegofornalha/meu-bot-derivado-modelo`
+6. **App próprio** (só para o que o dono disser que é um produto): um **app derivado**, em repositório próprio criado do modelo `diegofornalha/meu-bot-derivado-modelo`
    (só a ficha e os ícones; `docs/guia/derivados.md`). Com `"windows": true` sai também para Windows, e com o bloco
    `estavel` tem a versão estável ao lado da de teste.
 

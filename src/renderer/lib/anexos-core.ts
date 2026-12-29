@@ -63,8 +63,9 @@ export function avisoDoSoltar(e: AnexosEstado, v: "ligar" | "oferta"): AvisoDoSo
 }
 
 /** O cartão "Anexos na conversa" da página Módulos (bloco Adicionais). */
-export type AcaoDoCartao = "assinar" | "marketplace" | "conferir" | "ligar" | "desligar" | "configurar";
-export interface VistaCartaoAnexos { selo: { texto: string; classe: "" | "pill-on" }; linha: string; acoes: { acao: AcaoDoCartao; rotulo: string; principal: boolean }[]; caminho: string }
+/** "instalar" e "abrir" são do adicional que é também um módulo com repositório próprio (o Tema pelo chat, modulos-tema-core.ts). */
+export type AcaoDoCartao = "assinar" | "marketplace" | "conferir" | "ligar" | "desligar" | "configurar" | "instalar" | "abrir";
+export interface VistaCartaoAnexos { selo: { texto: string; classe: "" | "pill-on" | "pill-off" }; linha: string; acoes: { acao: AcaoDoCartao; rotulo: string; principal: boolean }[]; caminho: string }
 export function cartaoAnexos(e: AnexosEstado): VistaCartaoAnexos {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_ANEXOS);
   if (e.liberado) {

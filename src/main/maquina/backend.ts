@@ -23,6 +23,7 @@ import type { AnexoGuardado } from "../conversa/anexos-core";
 import { applyOps, buildMemoryRequest, getMemory, memorySystemMessage, NOTAS_MAX, parseOps, PERFIL_MAX, setMemory } from "../conversa/memory";
 import { getBackendModel, getBackendPort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
 import { esforcoParaOTurno } from "../conversa/esforco-adicional";
+import { notaDoTemaPara, ouvirTema } from "../tema/tema-adicional";
 import { ensureTunnel, execNaMaquina, markDegraded, TunnelFatalError } from "./tunnel";
 import { COMANDO_LOG_BACKEND, SEM_CONEXAO_PARA_O_LOG, classificarPreflight, conexaoConferida, detalheTentativa, deveDiagnosticar, dicaDoLog, erroFinal, logFoiLido, textoPreflight, type FalhaPreflight } from "./preflight-core";
 import { evento } from "../app/depuracao";
@@ -693,7 +694,8 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
 
   // Trocou de modelo no meio da conversa: o novo modelo recebe uma nota dizendo quem respondeu antes.
   // Trecho trazido do WhatsApp entra na primeira mensagem; só sai de pendente se a mensagem ficar no histórico.
-  const notes = [conv.pendingNote, conv.pendingSwitch === undefined ? undefined : switchNote(conv.pendingSwitch.from, conv.pendingSwitch.to)]
+  // O tema do app (módulo Tema pelo chat) vai quando mudou desde a última nota que o modelo ainda vê.
+  const notes = [conv.pendingNote, conv.pendingSwitch === undefined ? undefined : switchNote(conv.pendingSwitch.from, conv.pendingSwitch.to), notaDoTemaPara(host, userText, conv.backendMessages.slice(conv.summary?.coveredUntil ?? 0))]
     .filter((n): n is string => n !== undefined && n !== "");
   const note = notes.length === 0 ? undefined : notes.join("\n\n");
   const troca = conv.pendingSwitch;
@@ -725,9 +727,13 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", [CABECALHO_DESFAZER]: turnoId, ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
     log(`contexto ${conversationId}: modo=${plan.mode} enviadas=${plan.sentCount}/${conv.backendMessages.length}${memory === undefined ? "" : " +memória"} seen=${seen}`);
     let fallbackNote: string | undefined;
+    // "Deixe o app rosa": o bloco ```tema vale assim que fecha, com a resposta ainda chegando.
+    const temaDaResposta = ouvirTema(host);
     const { text, finishReason, streamed, resumed, provider, usage, erro } = await chatCompletion(host, model, outgoing, out, abort.signal, (delta) => {
       partial += delta;
-      if (!cancelled()) out.send("chat:delta", { conversationId, text: delta });
+      if (cancelled()) return;
+      out.send("chat:delta", { conversationId, text: delta });
+      if (delta.includes("`")) temaDaResposta(partial);
     }, headers, (notice, tipo) => {
       // Fallback de provedor no backend: aviso na conversa e no pill, sem interromper a resposta; fica gravado na mensagem.
       // Troca de conta do Claude (tipo "conta"): só o aviso na conversa; o serviço não está degradado.
@@ -745,6 +751,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     conv.serverSeen = conv.backendMessages.length;
     conv.lastResumed = resumed;
     if (!streamed) out.send("chat:delta", { conversationId, text });
+    temaDaResposta(text);
     // A conta bateu o limite no meio da resposta e não havia outra para seguir: a conversa guarda a hora de retomar
     // sozinha (a janela manda o "continue" quando ela chega). Uma resposta que termina bem zera a contagem.
     let limite: { retomarEm: number | null } | undefined;

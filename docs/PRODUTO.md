@@ -62,7 +62,8 @@ Navegador e o Acervo voltam do mesmo jeito, com o adicional deles ou o Pro. No c
 adicionais e os preços estão em [planos/recursos-pagos.md](planos/recursos-pagos.md).
 
 **Customizar é pelos módulos.** O que foge do básico entra como módulo, ligado um a um na página Módulos, e não como
-tela fixa do app. A dinâmica do Marketplace:
+tela fixa do app. O que é módulo, os dois tipos (de repositório e do app) e quem libera cada um estão em
+[guia/modulos.md](guia/modulos.md). A dinâmica do Marketplace:
 
 - a pessoa **instala e testa** o módulo;
 - para **continuar usando, paga**, e é esse pagamento que garante o **suporte**. É por isso que, no Compartilhado, quando
@@ -87,7 +88,7 @@ que cada máquina roda e se adapta pelo que ela sabe fazer (a tabela `capacidade
 - **Modelos intercambiáveis:** no produto base, só o Claude Code, com rodízio de contas, configurado no backend do
   meu-bot. Outro motor de IA entra pelo modo grátis (`ollama-local`) ou por um módulo com licença (o Grok, da xAI, é o
   complemento `meu-bot-grok`), e o de módulo só serve de reserva do Claude se a opção do módulo estiver ligada
-  (`docs/guia/meu-bot-diego.md` › "Motor de IA trazido por módulo").
+  (`docs/guia/modulos.md` › "Motor de IA trazido por módulo").
 - **Máquinas intercambiáveis:** VPS, VM local (Colima), TV box Android (FlowBox/Termux com PicoClaw) ou este Mac.
 
 As camadas abaixo são **escolhas de produto** (que gateway e que máquina oferecer a que público), não limites do código:

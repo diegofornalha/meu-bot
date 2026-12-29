@@ -94,6 +94,7 @@ import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMais
 import { aoMudarEsforco, assinarEsforco, conferirEsforco, estadoDoEsforco, ligarEsforcoAdicional, mudarEsforco } from "./conversa/esforco-adicional.js";
 import { aoMudarAcessoWeb, assinarAcessoWeb, conferirAcessoWeb, detalhesDoAcessoWeb, estadoDoAcessoWeb, ligarAcessoWeb, mudarAcessoWeb } from "./conversa/acesso-web.js";
 import { temAcessoWeb } from "../shared/acesso-web.js";
+import { temTema } from "../shared/tema.js";
 import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
@@ -101,6 +102,7 @@ import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claud
 import { ligarPlano, paintPlano } from "./conversa/planejar.js";
 import { ligarArquivos, porFaixa } from "./conversa/arquivos.js";
 import { abrirLateral, alternarLateral, ligarLateral, paintLateral } from "./conversa/lateral.js";
+import { desenharTemas } from "./conversa/tema-bloco.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
 import { conferirFontes, montarGuideCtx } from "./tutoriais/fontes.js";
 import { abrirLinkDoChat, ligarNavegadorGuia, refreshNavInst } from "./navegador/navegador-guia.js";
@@ -137,6 +139,7 @@ import { textoDaOrigem } from "./lib/importar-claude-core.js";
 import { dica, usarTeclaCmd } from "./lib/teclas.js";
 import { ehDoShell, temTeclaDoApp } from "./lib/teclas-core.js";
 import { abrirConfiguracoesEm, ligarConfiguracoes, maybeAskNotificationsOnce } from "./configuracoes/configuracoes.js";
+import { aoMudarTema, assinarTema, conferirTema, estadoDoTema, ligarTema, mudarTema, pintarEscolhaDoTema } from "./configuracoes/tema-personalizado.js";
 import { aoMudarControleExterno, assinarControleExterno, conferirControleExterno, estadoDoControleExterno, ligarControleExterno, mudarControleExterno } from "./configuracoes/controle-externo.js";
 import { aoMudarConta, contaAtual, ligarConta, papelDaConta } from "./conta/conta.js";
 import { ligarAvisoPlano } from "./lib/aviso-pagamento.js";
@@ -573,6 +576,7 @@ function renderAssistant(target: HTMLElement, text: string): void {
   target.classList.remove("typing");
   const pronto = renderMarkdown(text); desenharBlocos(pronto);
   body.replaceChildren(pronto);
+  desenharTemas(body);
 }
 
 /** Bolha do assistente recém-aberta, antes de qualquer texto: nasce "digitando". */
@@ -2062,6 +2066,8 @@ function applySettings(view: SettingsView): void {
   if (filaMudou) void relerFila();
   setHostNicknames(view.hostNames);
   paintTopbarHost();
+  // Antes dos terminais, que leem o claro ou escuro da janela.
+  pintarEscolhaDoTema();
   rethemeTerminals();
   if (windowHost !== "" && caps.chat) document.title = `${caps.titulo} · ${hostLabel(windowHost)}`;
   if (tutorialsReady) paintTutCount(); // o tour concluído sai da contagem de ativos
@@ -2077,8 +2083,6 @@ function applySettings(view: SettingsView): void {
   // Sem aviso não há som para escolher.
   notificacaoSomInput.disabled = !view.notifications;
   applyZoomState({ level: view.zoomLevel, factor: Math.pow(1.2, view.zoomLevel), percent: Math.round(Math.pow(1.2, view.zoomLevel) * 100) }, false);
-  document.documentElement.dataset["theme"] = view.theme;
-  for (const b of document.querySelectorAll<HTMLButtonElement>("#tema-escolha button")) { const on = b.dataset["tema"] === view.theme; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); }
   pintarFixada();
   syncComposer();
 }
@@ -2744,6 +2748,8 @@ void (async () => {
   $<HTMLElement>("mcp-group").hidden = !caps.controleRemoto;
   // O adicional Controle externo (MCP): a seção e o cartão em Módulos acompanham o estado dele pela conta.
   if (caps.controleRemoto) ligarControleExterno();
+  // O tema personalizado (módulo Tema pelo chat): a opção e o cartão em Aparência e o cartão em Módulos acompanham o estado.
+  if (temTema(caps)) ligarTema();
   // Fora do macOS: a barra não guarda a folga dos semáforos, e os atalhos escritos na tela dizem Ctrl em vez de ⌘.
   document.body.classList.toggle("sem-semaforo", !caps.semaforoNaBarra);
   document.body.classList.toggle("botoes-na-barra", caps.botoesNaBarra);
@@ -2882,6 +2888,9 @@ void (async () => {
       acessoWeb: !temAcessoWeb(caps) ? null : { estado: estadoDoAcessoWeb, assinar: assinarAcessoWeb, conferir: conferirAcessoWeb, mudar: mudarAcessoWeb, detalhes: detalhesDoAcessoWeb },
       // Adicional "Esforço do Claude" (bloco Adicionais): sem ele, onde está à venda, o medidor não aparece na conversa.
       esforco: !caps.chat ? null : { estado: estadoDoEsforco, assinar: assinarEsforco, conferir: conferirEsforco, mudar: mudarEsforco },
+      // Adicional "Tema pelo chat" (bloco Adicionais), que é também um módulo com repositório próprio: o cartão o instala e
+      // liga nesta máquina, e "Personalizar" abre os campos dele em Configurações › Aparência.
+      tema: !temTema(caps) ? null : { estado: estadoDoTema, assinar: assinarTema, conferir: conferirTema, mudar: mudarTema, configurar: () => abrirConfiguracoesEm("aparencia") },
       maisContas: !caps.chat || caps.maquinaFixa !== null ? null : {
         estado: estadoDasMaisContas, assinar: assinarMaisContas, conferir: conferirMaisContas, mudar: mudarMaisContas,
         configurar: () => { const t = TUTORIAIS.find((x) => x.id === "contas-claude"); if (t !== undefined) openGuide(t); },
@@ -2910,6 +2919,7 @@ void (async () => {
     aoMudarMaisContas(() => modulosPage?.repintarLista());
     aoMudarEsforco(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
+    aoMudarTema(() => { modulosPage?.repintarLista(); rethemeTerminals(); });
     aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.

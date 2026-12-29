@@ -531,7 +531,7 @@ export function prazosDosAddons(pagos: readonly { produto: string; expiresAt: st
  * cortesia. O console só o lista como "de cortesia" onde ele não está à venda (`addonsCortesia`, index.ts).
  * O Acervo (19 dez 2026) entra só assim por enquanto: ainda não tem preço nem produto na AbacatePay.
  */
-export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente", "meu-bot-fila": "Fila de mensagens", "meu-bot-computador": "Computador", "meu-bot-google": "Google e E-mail", "meu-bot-crm-avulso": "CRM", "meu-bot-acervo": "Acervo", "meu-bot-statusline": "Status line", "meu-bot-controle-externo": "Controle externo (MCP)", "meu-bot-contas-claude": "Mais contas do Claude", "meu-bot-acesso-web": "Acesso pela web", "meu-bot-esforco": "Esforço do Claude" };
+export const ADDONS_SO_CORTESIA: Readonly<Record<string, string>> = { "meu-bot-compartilhado": "Claude Code Compartilhado", "meu-bot-anexos": "Anexos na conversa", "meu-bot-navegador": "Navegador do agente", "meu-bot-fila": "Fila de mensagens", "meu-bot-computador": "Computador", "meu-bot-google": "Google e E-mail", "meu-bot-crm-avulso": "CRM", "meu-bot-acervo": "Acervo", "meu-bot-statusline": "Status line", "meu-bot-controle-externo": "Controle externo (MCP)", "meu-bot-contas-claude": "Mais contas do Claude", "meu-bot-acesso-web": "Acesso pela web", "meu-bot-esforco": "Esforço do Claude", "meu-bot-tema": "Tema pelo chat" };
 /**
  * Add-ons que são um adicional de outro (decisão do dono, 17 dez 2026): só se contrata com o add-on `base` valendo na
  * conta, e não existe o passo "Liberar na máquina" (não há nada a gravar na máquina da pessoa: quem aplica é a máquina

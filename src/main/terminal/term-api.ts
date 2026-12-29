@@ -43,11 +43,12 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, desktopCapturer, nativeTheme, powerMonitor, screen, systemPreferences, webContents, type WebContents } from "electron";
+import { app, BrowserWindow, desktopCapturer, powerMonitor, screen, systemPreferences, webContents, type WebContents } from "electron";
 import type { Theme } from "../../shared/ipc";
 import { controlDir } from "../app/control-dir";
 import { allMainWindows, broadcast, hostOfWindow, lastFocusedWindow, openMainWindow, sendWhenLoaded, windowForHost } from "../app/windows";
 import { isValidHost, setLastHost, settingsView, updateSettings } from "../app/settings";
+import { temaDoAppEscolhido } from "../tema/tema-adicional";
 import { isTheme } from "../app/settings-normalize";
 import { appTitle, caps, produto } from "../app/variant";
 import { inspectorLigadoAgora } from "../inspector/ligado";
@@ -247,7 +248,8 @@ async function act(route: string, b: Req, dono: Dono): Promise<unknown> {
     case "/tema": {
       if (!isTheme(b.tema)) throw new Error("tema inválido: system, light ou dark");
       const view = updateSettings({ theme: b.tema as Theme });
-      nativeTheme.themeSource = view.theme;
+      // O claro ou escuro pedido entra no lugar do tema da pessoa (módulo Tema pelo chat), que fica guardado.
+      await temaDoAppEscolhido();
       broadcast("settings:changed", settingsView());
       return { ok: true, tema: view.theme };
     }
