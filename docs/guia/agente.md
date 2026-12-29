@@ -198,6 +198,23 @@
 - O que ficou no app é genérico: a lista de modelos vem da máquina (`src/shared/modelos.ts`) e o primário e a reserva
   saem da corrente que o backend informa (`lib/fallback.ts`), como descrito nas duas primeiras seções deste guia.
 
+## Desfazer o que uma resposta mexeu (28 dez 2026, backend 1.18.45)
+
+- Embaixo da resposta que mudou arquivos aparece "3 arquivos mudaram · Ver · Desfazer" (`src/renderer/conversa/arquivos.ts`).
+  O app manda `X-Meu-Bot-Desfazer: <id do turno>` e, depois do turno (também do interrompido), pergunta em
+  `GET /v1/meu-bot/desfazer?turno=`. O resumo fica na mensagem (`mexeu`). `POST` na mesma rota desfaz ou, com `refazer: true`,
+  volta atrás. Só a chave do app usa a rota.
+- `backend-colima/desfazer.js` tira uma foto de `~/agent-workspace` antes e outra depois, num git próprio em
+  `~/.local/share/meu-bot-desfazer` (0700). Os `.git` da pessoa não entram e não são tocados: um commit feito pelo agente
+  continua lá, e só os arquivos voltam. O caminho de cada arquivo é listado por nós, porque `git add` guardaria um
+  repositório de dentro da pasta só como um ponteiro.
+- **Só volta o arquivo que está como a resposta deixou.** Mexido depois, acima de 10 MB, em `node_modules` e caches, ou com um
+  link no lugar da pasta: fica como está, e a tela diz quais ficaram.
+- Outro turno na mesma pasta ao mesmo tempo (conversa, WhatsApp, tarefa): a tela avisa e não oferece Desfazer. Com o agente
+  trabalhando, desfazer responde que é para esperar.
+- Limites: 20 mil arquivos ou 300 MB na pasta (acima disso a faixa não aparece), 8 s de espera pela primeira foto, 7 dias.
+  A faxina diária apaga as fotos vencidas; passando de 500 MB, apaga todas. A página Espaço mostra quanto ocupam.
+
 ## Gráficos e diagramas na resposta (28 dez 2026, backend 1.18.44)
 
 - Dois blocos de código viram desenho: ` ```grafico ` (JSON com barras, linhas ou pizza) e ` ```mermaid `. O

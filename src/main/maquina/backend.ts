@@ -1,7 +1,7 @@
 import { LOCAL_HOST } from "./localBackend";
 import { contaView } from "../conta/conta";
 import os from "node:os";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { appTitle } from "../app/variant";
 import { app } from "electron";
 import fs from "node:fs";
@@ -11,9 +11,11 @@ import { lerCotaJson } from "../agente/espaco-core";
 import type { AlertPrefs, AccountStatus, ClaudeSessionRef, BackendModel, ContaClaude, ConferenciaDoRodizio, ContasClaudeView, EntregaDeConta, LicenseView, LimiaresClaude, RetiradaDoRodizio, ToolEvent } from "../../shared/ipc";
 import { conferenciaDaResposta, entregaDaResposta, retiradaDaResposta } from "./contas-entrega-core";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
+import { oQueMexeu } from "../conversa/arquivos";
 import { persistConversations, saveTranscript, setConversationModel, type BackendMessage, type Conversation } from "../conversa/conversation";
 import { lerProvedores, recuoDoTurno, tempoLimiteMs } from "../../shared/modelos";
 import { CABECALHO_MODELO_CLAUDE, lerModelosClaude } from "../../shared/modelo-claude";
+import { CABECALHO_DESFAZER } from "../../shared/desfazer";
 import { CABECALHO_DESENHOS } from "../../shared/desenhos";
 import { CABECALHO_ESFORCO_CLAUDE, lerEsforcos } from "../../shared/esforco-claude";
 import { alreadySeenPrefix, buildSummaryRequest, caminhosDosAnexos, estimateTokens, planContext, toWire, validateSummary, type OutgoingMessage } from "../conversa/context";
@@ -386,12 +388,12 @@ export async function deleteBackendSession(host: string, conversationId: string)
 }
 
 /** Pedido JSON ao backend desta máquina pelo túnel; null se não há túnel, a rota não existe ou falhou. */
-export async function backendJson<T>(host: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", pathname: string, body?: unknown): Promise<T | null> {
+export async function backendJson<T>(host: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", pathname: string, body?: unknown, prazo = 8000): Promise<T | null> {
   let tunnel: { localPort: number; apiKey: string };
   try { tunnel = await readyTunnel(host, null); } catch { return null; }
   const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), "utf8");
   return new Promise((resolve) => {
-    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: pathname, method, headers: { Authorization: `Bearer ${tunnel.apiKey}`, ...(payload === null ? {} : { "Content-Type": "application/json", "Content-Length": String(payload.length) }) }, timeout: 8000 }, (res) => {
+    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: pathname, method, headers: { Authorization: `Bearer ${tunnel.apiKey}`, ...(payload === null ? {} : { "Content-Type": "application/json", "Content-Length": String(payload.length) }) }, timeout: prazo }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () => {
@@ -676,6 +678,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
   const abort = new AbortController();
   conv.abort = abort;
   let partial = "";
+  const turnoId = randomUUID();
 
   // Trocou de modelo no meio da conversa: o novo modelo recebe uma nota dizendo quem respondeu antes.
   // Trecho trazido do WhatsApp entra na primeira mensagem; só sai de pendente se a mensagem ficar no histórico.
@@ -707,7 +710,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     // inclusive quando outro provedor falha e a conversa cai no agente.
     const modeloClaude = getClaudeModel(host);
     const esforcoClaude = getClaudeEffort(host);
-    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
+    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", [CABECALHO_DESFAZER]: turnoId, ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
     log(`contexto ${conversationId}: modo=${plan.mode} enviadas=${plan.sentCount}/${conv.backendMessages.length}${memory === undefined ? "" : " +memória"} seen=${seen}`);
     let fallbackNote: string | undefined;
     const { text, finishReason, streamed, resumed, provider, usage, erro } = await chatCompletion(host, model, outgoing, out, abort.signal, (delta) => {
@@ -782,6 +785,16 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     delete conv.abort;
     if (conv.pendingNote !== undefined && conv.backendMessages.includes(userMsg)) { delete conv.pendingNote; persistConversations(); }
     saveTranscript(conv);
+    void avisarArquivos(out, conv, turnoId, userMsg);
   }
   return null;
+}
+
+/** Depois do turno, sem segurar a resposta: a máquina diz se arquivos mudaram, e a faixa "Ver · Desfazer" aparece. */
+async function avisarArquivos(out: Sender, conv: Conversation, turnoId: string, pergunta: BackendMessage): Promise<void> {
+  const seguinte = conv.backendMessages[conv.backendMessages.indexOf(pergunta) + 1], mensagem = conv.backendMessages.includes(pergunta) && seguinte?.role === "assistant" ? seguinte : null;
+  const mexeu = await oQueMexeu(conv, turnoId, mensagem);
+  if (mexeu === null || conv.closed) return;
+  if (mensagem !== null) persistConversations();
+  out.send("chat:arquivos", { conversationId: conv.id, indice: mensagem === null ? null : conv.backendMessages.indexOf(mensagem), mexeu });
 }

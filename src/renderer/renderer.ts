@@ -1,3 +1,4 @@
+import type { Mexeu } from "../shared/desfazer.js";
 import type { ZoomAction, ZoomState, BrowserAgentState, BrowserExtensionInfo, NavFavorito, NavService, NavWorkspace, NavWorkspaces, CrmInfo, CrmDiag, CrmLocal, LicenseView, NetState, UpdateState, AccountStatus, ClaudeAuthInfo, ClaudeLoginEvent, ContasClaudeView, ObjectiveChoice, ObjectiveInfo, WaMarkPatch, WhatsappChat, WhatsappEvent, WhatsappReplyChoice, WhatsappStatus, WhatsappThreadMessage, WhatsappMenuAction, WhatsappGroup, WhatsappGroups, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappOrigin, WhatsappArchive, AudioSetup, VoiceReplyMode, VozId, SupportInfo, SupportShare, Capabilities, ToolEvent, BackendModel, BackendStatusEvent, ContextEvent, DoneEvent, ErrorEvent, ExportFormat, MemoryView, SettingsView, StoredConversationView, SuporteNaConversa, TabMenuAction, Theme, StatusLineSegments, ContaEstado, ContaEvento, ContaId , DonoInfo } from "../shared/ipc";
 import { hostAccent } from "./lib/host-color.js";
 import { byId as $, el, rotular } from "./lib/dom.js";
@@ -86,6 +87,7 @@ import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js"
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
 import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claude.js";
 import { ligarPlano, paintPlano } from "./conversa/planejar.js";
+import { ligarArquivos, porFaixa } from "./conversa/arquivos.js";
 import { abrirLateral, alternarLateral, ligarLateral, paintLateral } from "./conversa/lateral.js";
 import { ligarGuiaSecoes, paintSupport, refreshStatusLine, refreshSupportState, renderStatusLineSegments, renderStatusLineTest, renderSupportParts, repaintSupport } from "./tutoriais/guia-secoes.js";
 import { conferirFontes, montarGuideCtx } from "./tutoriais/fontes.js";
@@ -1777,7 +1779,7 @@ function paintProviderLabel(node: HTMLElement, model: string, provider: string |
   if (fallback !== undefined) tag.title = fallback;
   node.appendChild(tag);
 }
-function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined; anexos?: readonly { nome: string }[] | undefined }): HTMLElement {
+function appendMessage(tab: Tab, role: "user" | "assistant", content: string, indexInHistory: number, meta?: { provider?: string | undefined; fallback?: string | undefined; anexos?: readonly { nome: string }[] | undefined; mexeu?: Mexeu | undefined }): HTMLElement {
   const node = el("div", role === "user" ? "msg msg-user" : "msg msg-assistant");
   node.dataset["index"] = String(indexInHistory);
   if (role === "user") { node.textContent = content; if (meta?.anexos !== undefined && meta.anexos.length > 0) node.appendChild(anexosNaBolha(meta.anexos)); }
@@ -1787,6 +1789,7 @@ function appendMessage(tab: Tab, role: "user" | "assistant", content: string, in
   const branch = iconButton("branch", "Ramificar daqui", ICON_BRANCH);
   actions.append(copy, branch);
   node.appendChild(actions);
+  if (meta?.mexeu !== undefined) porFaixa(tab.id, { ...meta.mexeu }, node, tab.messagesEl);
   tab.messagesEl.appendChild(node);
   return node;
 }
@@ -1895,7 +1898,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
     const suporte = [...(restored.suporte ?? [])].sort((a, b) => a.depoisDe - b.depoisDe);
     restored.messages.forEach((m, i) => {
       while (suporte.length > 0 && suporte[0]!.depoisDe <= i) appendSuporte(tab, suporte.shift()!);
-      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback, anexos: m.anexos });
+      appendMessage(tab, m.role, m.content, i, { provider: m.provider, fallback: m.fallback, anexos: m.anexos, mexeu: m.mexeu });
     });
     for (const s of suporte) appendSuporte(tab, s);
     const first = restored.messages.find((m) => m.role === "user");
@@ -2341,6 +2344,7 @@ ligarModeloClaude();
 ligarEsforcoClaude();
 ligarPlano();
 ligarLateral();
+ligarArquivos();
 let navAskedPro = false;
 let navAgent: BrowserAgentState = { on: false, state: "down", port: null };
 
