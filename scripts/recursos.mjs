@@ -5,6 +5,8 @@
 //
 // O repositório de um recurso tem `recurso.json` (id, api, rotulo, descricao, versao) e a pasta `codigo/`, com
 // `main.ts` (processo principal, exporta `ativar`), `pagina.ts` (janela, exporta `montar`) e, se quiser, `estilo.css`.
+// O de um adicional (`adicional` no `recurso.json`) leva também o módulo que o cartão instala na máquina: o
+// `modulos.json` com um módulo só e a pasta dele, conferidos aqui (`conferirModuloDoAdicional`).
 // O `recursos.json` da raiz deste repositório diz, para cada id, o repositório e o COMMIT aprovado: trocar de versão é
 // um PR que troca o hash. Este script busca esse commit (cópia guardada em build/recursos/), confere que o que está
 // na pasta é ele e compila com o mesmo compilador do código de um derivado (scripts/derivado-codigo.mjs) para
@@ -26,6 +28,7 @@ import { compilarCodigo } from "./derivado-codigo.mjs";
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LISTA = "recursos.json";
 const MANIFESTO = "recurso.json";
+const MODULOS = "modulos.json";
 const ESTILO = "estilo.css";
 /** Os dois arquivos de entrada de um recurso e o nome com que cada um importa (só `import type`) o contrato do core. */
 export const LADOS_DO_RECURSO = {
@@ -137,6 +140,26 @@ export function lerManifesto(pasta, raiz = RAIZ) {
 }
 
 /**
+ * O repositório de um adicional leva também o módulo que o cartão instala na máquina (docs/guia/recursos.md › "Recurso
+ * que é um adicional"): o `modulos.json`, lido pelo mesmo leitor do app, com um módulo só, do add-on e com o id da
+ * tabela do core, e os dois scripts na pasta dele. O código do módulo não entra no app: só é conferido. Lança com o motivo.
+ */
+function conferirModuloDoAdicional(pasta, manifesto, raiz = RAIZ) {
+  const arquivo = join(pasta, MODULOS);
+  if (!existsSync(arquivo)) throw new Error(`falta ${arquivo}: o repositório de um adicional leva também o módulo dele, que o cartão instala na máquina`);
+  let raw;
+  try { raw = JSON.parse(readFileSync(arquivo, "utf8")); } catch (e) { throw new Error(`não li ${arquivo}: ${e instanceof Error ? e.message : String(e)}`); }
+  const leitor = join(raiz, "dist", "main", "modulos", "modulos-core.js");
+  if (!existsSync(leitor)) throw new Error("falta dist/main/modulos/modulos-core.js: rode `npm run build:main` antes");
+  let lido;
+  try { lido = createRequire(import.meta.url)(leitor).parseManifesto(raw); } catch (e) { throw new Error(`${arquivo}: ${e instanceof Error ? e.message : String(e)}`); }
+  const erro = nucleo(raiz).erroNoModuloDoAdicional(manifesto.adicional, lido);
+  if (erro !== null) throw new Error(`${arquivo}: ${erro}`);
+  const m = lido.modulos[0];
+  for (const script of [m.instalar, m.desinstalar]) if (!existsSync(join(pasta, m.pasta, script))) throw new Error(`${arquivo}: falta ${m.pasta}/${script} (o script do módulo)`);
+}
+
+/**
  * Compila o recurso que está em `pasta` para dentro de `dist` e devolve o manifesto dele. `id`, quando dado, é o que
  * a lista espera: um repositório que diz outro id no `recurso.json` é recusado. Ou sai tudo (os dois lados, o
  * manifesto e o estilo), ou nada.
@@ -144,6 +167,7 @@ export function lerManifesto(pasta, raiz = RAIZ) {
 export function compilarRecurso({ pasta, id, dist = join(RAIZ, "dist"), raiz = RAIZ }) {
   const manifesto = lerManifesto(pasta, raiz);
   if (id !== undefined && manifesto.id !== id) throw new Error(`${join(pasta, MANIFESTO)} diz "${manifesto.id}", mas a lista pede "${id}"`);
+  if (manifesto.adicional != null) conferirModuloDoAdicional(pasta, manifesto, raiz);
   const base = destinosDosRecursos(dist);
   const destinos = { main: join(base.main, manifesto.id), renderer: join(base.renderer, manifesto.id) };
   try {

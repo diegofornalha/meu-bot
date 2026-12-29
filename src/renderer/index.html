@@ -336,8 +336,9 @@
     <div class="composer-caixa">
     <!-- Anexos da mensagem (add-on meu-bot-anexos): um chip por arquivo, numa linha só que rola de lado; some sem anexo. -->
     <div id="anexos-faixa" class="anexos-faixa" hidden></div>
-    <!-- Fila: o que se escreve durante a resposta sai sozinho quando ela termina (paintFila, lib/fila-core.ts). -->
-    <div id="fila" class="fila" aria-live="polite" hidden></div>
+    <!-- O espaço dos recursos do app acima do campo (conversa/ganchos.ts › acimaDaCaixa): cada recurso montado ganha um
+         bloco aqui e o desenha sozinho. Hoje, a Fila de mensagens (repositório meu-bot-fila). Vazio não ocupa lugar. -->
+    <div id="acima-da-caixa" class="acima-da-caixa"></div>
     <!-- Modo Planejar: com o plano na tela, executar ou pedir um ajuste (conversa/planejar.ts). -->
     <div id="plano-faixa" class="plano-faixa" role="group" aria-label="O que fazer com o plano" hidden><span class="plano-texto">Modo Planejar: nada foi mudado ainda.</span><button type="button" id="plano-ajustar" class="btn btn-ghost btn-small">Ajustar</button><button type="button" id="plano-executar" class="btn btn-primary btn-small">Executar o plano</button></div>
     <!-- Pergunta do agente com opções para clicar (módulo Sugestões, conversa/perguntas.ts): enquanto espera, toma o lugar do campo. -->

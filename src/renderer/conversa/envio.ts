@@ -13,8 +13,9 @@ import { avisoLimiteNoChat } from "../lib/contas-claude.js";
 import type { AnexoEscolhido } from "../../shared/ipc";
 import { podeEnviar } from "../lib/anexos-core.js";
 import { anexosDaAba, devolverAnexos, limparAnexos } from "./anexos.js";
-import { deveDespachar, enfileirar, faseAoTerminar, pausaAFila, pausaNaVolta, proximaDaFila, type FimDoTurno } from "../lib/fila-core.js";
-import { comFila } from "./fila.js";
+import { faseAoTerminar } from "../lib/envio-core.js";
+import type { FimDoTurno, ResultadoDoEnvio } from "../recursos/api.js";
+import { ganchos } from "./ganchos.js";
 import { ordemNaConversa } from "./acesso-web.js";
 import { TEXTO_RETOMADA, avisoDaNovaTentativa, avisoDaRetomada, novaTentativa, passoDaRetomada } from "../../shared/retomada.js";
 
@@ -59,15 +60,14 @@ export async function sendText(tab: Tab, raw: string, anexos: readonly AnexoEsco
   }
 }
 
-/** O turno acabou no main (que já aceita outra mensagem): solta a aba e a fila dela. */
+/** O turno acabou no main (que já aceita outra mensagem): solta a aba e avisa os recursos que esperavam por isso. */
 function turnoVoltou(tab: Tab): void {
   if (ctx.tabs.has(tab.id)) {
-    // A pausa vem antes do setBusy(false), que repinta a fila: assim o "Enviar agora" já aparece.
-    if (pausaNaVolta(tab.fimDoTurno, tab.fila.length)) tab.filaPausada = true;
     ctx.setBusy(tab, false);
     if (faseAoTerminar(true, ctx.sendPhase.get(tab.id)) === null) ctx.setSendPhase(tab, null);
-    // O chat:done/chat:error chegam antes da resposta do invoke: aqui já se sabe como o turno terminou.
-    if (deveDespachar(tab.fimDoTurno, tab.filaPausada)) despacharFila(tab);
+    // O chat:done/chat:error chegam antes da resposta do invoke: aqui já se sabe como o turno terminou. Quem guardou
+    // mensagens para depois da resposta (o recurso da Fila de mensagens) manda a próxima agora, ou pausa se não terminou bem.
+    ganchos.conversaLiberou(tab.id, tab.fimDoTurno);
   } else if (faseAoTerminar(false, ctx.sendPhase.get(tab.id)) === null) {
     // A aba foi fechada no meio da resposta: sem isto a fase "streaming" ficava guardada pelo id da conversa, e ela
     // reabria com o botão em "Parar" (o controle externo recusava mandar mensagem) até o app reiniciar.
@@ -90,10 +90,10 @@ export function receberDaWeb(tab: Tab, text: string): void {
   ctx.setSendPhase(tab, "sending");
 }
 
-/** Anota como o turno terminou; tudo que não terminou bem pausa a fila que houver (Parar mantém a fila). */
+/** Anota como o turno terminou e avisa os recursos (na Fila de mensagens, tudo que não terminou bem pausa a fila que houver). */
 function fimDoTurno(tab: Tab, fim: FimDoTurno): void {
   tab.fimDoTurno = fim;
-  if (pausaAFila(fim) && tab.fila.length > 0) { tab.filaPausada = true; if (tab.id === ctx.activeId) ctx.paintFila(tab); }
+  ganchos.turnoTerminou(tab.id, fim);
 }
 
 /* ---------- retomada sozinha depois do limite de uso (src/shared/retomada.ts) ---------- */
@@ -141,32 +141,23 @@ function conferirRetomadas(): void {
     desmarcarRetomada(tab, "O limite de uso voltou: retomei sozinho de onde parei.");
     tab.retomando = true;
     // A retomada vale como um envio à mão: a fila que o limite pausou volta a andar depois desta resposta.
-    tab.filaPausada = false;
+    ganchos.mandouAMao(tab.id);
     void sendText(tab, TEXTO_RETOMADA);
   }
 }
 
-/** Manda a primeira da fila (a resposta anterior terminou bem, ou a pessoa clicou "Enviar agora"). */
-export function despacharFila(tab: Tab): void {
-  if (tab.busy || !ctx.tabs.has(tab.id)) return;
-  const prox = proximaDaFila(tab.fila);
-  if (prox === null) return;
-  tab.fila = prox.resto;
-  tab.filaPausada = false;
-  void sendText(tab, prox.texto);
-}
-
 /**
  * Manda `texto` na conversa `id` pelo mesmo caminho de um envio à mão, esteja ela na frente ou não. Só conversa aberta
- * como aba e sem resposta em andamento; a recusa diz qual das duas faltou.
+ * como aba e sem resposta em andamento; a recusa diz qual das duas faltou. É o `conversa_enviar` do controle externo e
+ * o `conversa.enviar` dos recursos (a Fila de mensagens manda por aqui a próxima da fila).
  */
-function enviarPorId(id: string, texto: string): "ok" | "fechada" | "ocupada" | "desconhecida" {
+export function enviarPorId(id: string, texto: string): ResultadoDoEnvio {
   const tab = ctx.tabs.get(id);
   if (tab === undefined) return ctx.index.has(id) ? "fechada" : "desconhecida";
   if (tab.busy) return "ocupada";
   if (!podeEnviar(texto, 0)) return "desconhecida";
-  // Como no envio à mão: tira a pausa da fila, que volta a andar depois desta resposta.
-  tab.filaPausada = false;
+  // Como no envio à mão: a fila pausada volta a andar depois desta resposta.
+  ganchos.mandouAMao(tab.id);
   void sendText(tab, texto);
   return "ok";
 }
@@ -179,22 +170,21 @@ export async function sendMessage(): Promise<void> {
   if (!podeEnviar(text, anexos.length)) return;
   // "Permitir acesso remoto" é com o app, não com o agente: vale até com uma resposta em andamento.
   if (anexos.length === 0 && ordemNaConversa(tab, text)) { ctx.inputEl.value = ""; tab.draft = ""; return; }
-  // Resposta em andamento: com o adicional "Fila de mensagens" ligado, a mensagem entra na fila e sai quando ela
-  // terminar; sem ele, nada sai até a resposta acabar (como antes da fila). A fila só leva texto: com anexos, texto e
-  // chips ficam na caixa até a resposta acabar.
+  // Resposta em andamento: nada sai até ela acabar, a não ser que um recurso fique com a mensagem (o da Fila de
+  // mensagens a guarda acima da caixa e a manda quando a resposta terminar). Só texto: com anexos, texto e chips
+  // ficam na caixa até a resposta acabar. Se o recurso falhar ao ficar com ela, o texto também continua na caixa.
   if (tab.busy) {
-    if (anexos.length > 0 || !comFila()) return;
+    const fica = anexos.length > 0 ? null : ganchos.quemFica();
+    if (fica === null || !fica.ficar(tab.id, text)) return;
     ctx.inputEl.value = "";
     tab.draft = "";
-    tab.fila = enfileirar(tab.fila, text);
-    ctx.paintFila(tab);
     return;
   }
   ctx.inputEl.value = "";
   tab.draft = "";
   limparAnexos(tab.id);
-  // Mandar à mão tira a pausa: a fila volta a andar depois desta resposta.
-  tab.filaPausada = false;
+  // Mandar à mão tira a pausa de quem guarda mensagens: a fila volta a andar depois desta resposta.
+  ganchos.mandouAMao(tab.id);
   await sendText(tab, text, anexos);
 }
 

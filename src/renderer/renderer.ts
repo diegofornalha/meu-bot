@@ -84,10 +84,11 @@ import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agen
 import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
-import { receberDaWeb, despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
+import { receberDaWeb, enviarPorId, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
 import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
-import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
-import { aoMudarFila, assinarFila, comFila, conferirFila, estadoDaFila, ligarFila, mudarFila, relerFila } from "./conversa/fila.js";
+import { ganchos } from "./conversa/ganchos.js";
+import type { FimDoTurno } from "./recursos/api.js";
+import { adicionaisDeRecurso, aoMudarAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, ligarAdicionais } from "./recursos/adicionais.js";
 import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
 import { noDoGrupo, noDoGrupoAvulso } from "./conversa/linha-de-uso.js";
 import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMaisContas, ligarMaisContas, mudarMaisContas } from "./agente/contas-claude-adicional.js";
@@ -366,7 +367,6 @@ const ctxImpl = {
   get supportState() { return supportState; }, set supportState(v) { supportState = v; },
   get svgIcon() { return svgIcon; },
   get syncComposer() { return syncComposer; },
-  get paintFila() { return paintFila; },
   get syncRest() { return syncRest; },
   get tabs() { return tabs; },
   get tabsEl() { return tabsEl; },
@@ -417,7 +417,8 @@ Object.defineProperties(ctx, Object.getOwnPropertyDescriptors(ctxImpl));
 const tabsEl = $<HTMLElement>("tabs");
 const panelsEl = $<HTMLElement>("panels");
 const inputEl = $<HTMLTextAreaElement>("input");
-const filaEl = $<HTMLElement>("fila");
+/** O espaço dos recursos acima da caixa de escrever (conversa/ganchos.ts): cada recurso ganha um elemento dele aqui dentro. */
+const acimaDaCaixaEl = $<HTMLElement>("acima-da-caixa");
 const sendBtn = $<HTMLButtonElement>("btn-send");
 /** Contagem "Enviando em 3…" em andamento (startAutoSend); null fora dela. */
 let autoSend: { timer: number; tab: Tab } | null = null;
@@ -515,11 +516,10 @@ export interface Tab {
   lastTurn: { ms: number; completion: number } | null;
   /** Os MCPs da última resposta (status line); null = nenhuma ainda, ou quem respondeu não os informa. */
   mcps: McpDoTurno[] | null;
-  /** Mensagens escritas durante a resposta: saem sozinhas, na ordem, quando ela termina bem (lib/fila-core.ts). */
-  fila: string[];
-  /** Parar, recusa ou erro pausam a fila: as mensagens ficam e a pessoa manda quando quiser. */
-  filaPausada: boolean;
-  /** Como o último turno terminou (null enquanto roda ou sem aviso do main): decide se a fila anda. */
+  /**
+   * Como o último turno terminou (null enquanto roda ou sem aviso do main). Vai aos recursos quando a conversa é
+   * liberada (conversa/ganchos.ts): é o que decide se a fila de mensagens anda sozinha.
+   */
   fimDoTurno: FimDoTurno | null;
   /** A resposta parou no limite de uso: quando a janela manda o "continue" sozinha (epoch ms; conversa/envio.ts). */
   retomarEm: number | null;
@@ -604,13 +604,15 @@ function scheduleRender(tab: Tab): void {
 function syncComposer(): void {
   const tab = active();
   const busy = tab?.busy ?? true;
-  // Com o adicional "Fila de mensagens" ligado, a caixa segue livre durante a resposta: o que se manda entra na fila da
-  // conversa (paintFila). Sem ele, a caixa espera a resposta acabar, como antes da fila (conversa/fila.ts).
-  const fila = comFila();
-  inputEl.disabled = tab === null || (busy && !fila);
+  // Um recurso pode ficar com o que se manda durante a resposta (o da Fila de mensagens, que guarda acima da caixa e
+  // manda quando ela termina): aí a caixa segue livre e mostra a dica dele. Sem nenhum, a caixa espera a resposta
+  // acabar (conversa/ganchos.ts).
+  const fica = ganchos.quemFica();
+  inputEl.disabled = tab === null || (busy && fica === null);
   // O exemplo fala da máquina desta janela ("neste Mac" ou "na máquina"); "na VM" era mentira na janela local.
-  inputEl.placeholder = tab !== null && busy && fila ? "Escreva a próxima: Enter põe na fila…" : placeholderDaCaixa(windowHost, nesteComputador());
-  paintFila(tab);
+  inputEl.placeholder = tab !== null && busy && fica !== null ? fica.dica : placeholderDaCaixa(windowHost, nesteComputador());
+  // Os recursos repintam o que mostram da conversa à frente (o bloco da fila, acima da caixa).
+  ganchos.caixaMudou();
   // Enviar (shot "cred-button-loading-to-tick"): clique → ponto pulsando até a resposta começar; aí Parar; ao terminar, ✓.
   const phase = tab === null ? "idle" : (sendPhase.get(tab.id) ?? (busy ? "streaming" : "idle"));
   sendBtn.disabled = tab === null;
@@ -630,39 +632,6 @@ function syncComposer(): void {
   paintContext(tab);
   pintarAnexos();
   if (!busy) inputEl.focus();
-}
-
-/** Bloco da fila acima do campo: o que a conversa ativa vai mandar quando a resposta terminar. */
-function paintFila(tab: Tab | null): void {
-  const fila = tab?.fila ?? [];
-  filaEl.hidden = fila.length === 0;
-  if (tab === null || fila.length === 0) { filaEl.replaceChildren(); return; }
-  const topo = el("div", "fila-topo");
-  topo.append(el("span", "fila-titulo", tituloDaFila(fila.length, tab.filaPausada)));
-  if (tab.filaPausada && !tab.busy) {
-    const agora = el("button", "btn btn-ghost btn-small", "Enviar agora"); agora.type = "button";
-    agora.addEventListener("click", () => despacharFila(tab));
-    topo.append(agora);
-  }
-  const limpar = el("button", "btn btn-ghost btn-small", "Limpar"); limpar.type = "button";
-  limpar.addEventListener("click", () => { tab.fila = []; tab.filaPausada = false; paintFila(tab); inputEl.focus(); });
-  topo.append(limpar);
-  const lista = el("ol", "fila-lista");
-  fila.forEach((texto, i) => {
-    const item = el("li", "fila-item");
-    const t = el("span", "fila-texto", texto); t.title = texto;
-    const editar = el("button", "fila-acao", "✎"); editar.type = "button"; editar.title = "Editar: volta para a caixa"; editar.setAttribute("aria-label", "Editar esta mensagem da fila");
-    editar.addEventListener("click", () => {
-      tab.fila = removerDaFila(tab.fila, i);
-      inputEl.value = inputEl.value.trim() === "" ? texto : `${inputEl.value}\n${texto}`;
-      paintFila(tab); inputEl.focus();
-    });
-    const tirar = el("button", "fila-acao", "✕"); tirar.type = "button"; tirar.title = "Tirar da fila"; tirar.setAttribute("aria-label", "Tirar esta mensagem da fila");
-    tirar.addEventListener("click", () => { tab.fila = removerDaFila(tab.fila, i); paintFila(tab); inputEl.focus(); });
-    item.append(t, editar, tirar);
-    lista.append(item);
-  });
-  filaEl.replaceChildren(topo, lista);
 }
 
 /** Como o contexto da conversa foi montado: vai na dica do grupo Contexto da linha de uso. */
@@ -963,6 +932,8 @@ function detachTab(id: string): void {
   fecharCartaoConversa(tab.tabEl); // o cartão dela não fica solto na tela (a última aba não tem vizinha que o feche)
   tab.tabEl.remove();
   tab.messagesEl.remove();
+  // O que um recurso guardava desta conversa (a fila dela, no recurso da Fila de mensagens) não serve mais.
+  ganchos.conversaFechou(id);
 }
 
 /** Depois de fechar/arquivar/excluir: ativa a aba vizinha. Sem nenhuma, a tela fica vazia (sem aba
@@ -1944,7 +1915,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   messagesEl.addEventListener("scroll", () => { tab.followBottom = nearBottom(messagesEl); }, { passive: true });
   const tab: Tab = {
     id: conversationId, model, host, tabEl, titleEl, modelEl, dotEl, messagesEl, followBottom: true, currentAssistant: null,
-    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fila: [], filaPausada: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null, mcps: null,
+    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null, mcps: null,
     retomarEm: restored?.retomarEm ?? null, retomadaEl: null, retomando: false, retomadaTentativas: 0,
   };
   tabs.set(conversationId, tab);
@@ -2059,15 +2030,12 @@ function applySettings(view: SettingsView): void {
   const cobrinhaMudou = settings !== null && settings.cobrinha !== view.cobrinha;
   // Os anexos foram ligados ou desligados (nesta janela ou em outra): o clipe e o cartão releem o estado.
   const anexosMudou = settings !== null && settings.anexos !== view.anexos;
-  // A fila de mensagens também (a caixa e o cartão releem).
-  const filaMudou = settings !== null && settings.fila !== view.fila;
   // O módulo Inspector (nesta janela ou em outra): a linha em Páginas e o cartão acompanham.
   const inspectorMudou = settings !== null && settings.inspector !== view.inspector;
   settings = view;
   if (inspectorMudou) { sincronizarInspector(); modulosPage?.repintarLista(); }
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
   if (anexosMudou) void relerAnexos();
-  if (filaMudou) void relerFila();
   setHostNicknames(view.hostNames);
   paintTopbarHost();
   // Antes dos terminais, que leem o claro ou escuro da janela.
@@ -2372,9 +2340,9 @@ inputEl.addEventListener("input", () => cancelAutoSend());
 // Arrastar um arquivo ou pasta do Finder para a caixa escreve o endereço dele no texto, como no terminal.
 // Com o adicional de anexos, o arrastar vira chip (conversa/anexos.ts) e esta caixa sai da frente.
 ligarAnexos();
-// O adicional "Fila de mensagens": a caixa durante a resposta acompanha o estado dele (ligado, desligado, comprado).
-aoMudarFila(() => syncComposer());
-ligarFila();
+// Os adicionais que são recursos do app (a Fila de mensagens): o cartão de cada um na página Módulos acompanha a conta.
+// A caixa de escrever não lê este estado: quem a destrava durante a resposta é o recurso montado (conversa/ganchos.ts).
+if (caps.chat) ligarAdicionais();
 // O adicional "Status line": a linha de uso embaixo da conversa acompanha o estado dele (comprado, Pro, troca de conta).
 aoMudarStatusline(() => paintContext(active()));
 ligarStatusline();
@@ -2882,8 +2850,9 @@ void (async () => {
       },
       // Adicional "Anexos na conversa" (bloco Adicionais): o estado é o do clipe (conversa/anexos.ts), em todo app com conversa.
       anexos: !caps.chat ? null : { estado: estadoDosAnexos, assinar: assinarAnexos, conferir: conferirAnexos, mudar: mudarAnexos },
-      // Adicional "Fila de mensagens" (bloco Adicionais), no mesmo molde: o estado é o da caixa de escrever (conversa/fila.ts).
-      fila: !caps.chat ? null : { estado: estadoDaFila, assinar: assinarFila, conferir: conferirFila, mudar: mudarFila },
+      // Os adicionais que são recursos do app (bloco Adicionais; hoje, a Fila de mensagens): o cartão sai do recurso.json
+      // de cada um e do estado do add-on dele (recursos/adicionais.ts).
+      adicionaisDeRecurso: !caps.chat ? null : { lista: adicionaisDeRecurso, estado: estadoDoAdicional, assinar: assinarAdicional, conferir: conferirAdicional },
       // Adicional "Status line" (bloco Adicionais), no mesmo molde, sem ligar e desligar: o estado é o da linha de uso (conversa/statusline.ts).
       // "Escolher o que aparece" abre o guia statusline, que segue fora da lista (oculto), como o "Configurar" do CRM.
       statusline: !caps.chat ? null : {
@@ -2923,7 +2892,7 @@ void (async () => {
     });
     aoMudarCrm(() => modulosPage?.repintarLista());
     aoMudarAnexos(() => modulosPage?.repintarLista());
-    aoMudarFila(() => modulosPage?.repintarLista());
+    aoMudarAdicionais(() => modulosPage?.repintarLista());
     aoMudarStatusline(() => modulosPage?.repintarLista());
     aoMudarAcessoWeb(() => modulosPage?.repintarLista());
     aoMudarMaisContas(() => modulosPage?.repintarLista());
@@ -2996,13 +2965,37 @@ void (async () => {
   renderSidebar();
   tabsReady = true;
   // Recursos do app (docs/guia/recursos.md): só os apps da pessoa têm os canais (`caps.chat`, a mesma conta do
-  // handleClient; no admin eles recusam). Cada recurso monta quando está ligado em Configurações › Recursos, sem
-  // segurar a abertura (o que ele põe na tela chega depois, como o resto do Navegador).
+  // handleClient; no admin eles recusam). Cada recurso monta quando está ligado em Configurações › Recursos (ou, no
+  // adicional, liberado e ligado na página Módulos), sem segurar a abertura (o que ele põe na tela chega depois).
   if (caps.chat) {
+    // A conversa se apresenta aos recursos antes de o primeiro montar (conversa/ganchos.ts).
+    ganchos.ligar({
+      ativa: () => activeId,
+      ocupada: (conversa) => tabs.get(conversa)?.busy === true,
+      enviar: enviarPorId,
+      porNaCaixa: (conversa, texto) => {
+        const tab = tabs.get(conversa);
+        if (tab === undefined) return false;
+        // Numa linha nova depois do que já estiver escrito; a conversa fora da frente guarda no rascunho dela.
+        const junto = (antes: string): string => (antes.trim() === "" ? texto : `${antes}\n${texto}`);
+        if (conversa === activeId) inputEl.value = junto(inputEl.value); else tab.draft = junto(tab.draft);
+        return true;
+      },
+      focarCaixa: () => { inputEl.focus(); },
+      criarAcimaDaCaixa: (recurso) => {
+        const div = document.createElement("div");
+        div.dataset["recurso"] = recurso;
+        acimaDaCaixaEl.append(div);
+        return div;
+      },
+      repintarCaixa: () => { syncComposer(); },
+    });
     ligarRecursos({
       api: window.meuBot,
       navegador: navegadorDoRecurso,
       tirarDaBarra: tirarRecursoDaBarra,
+      conversa: ganchos.doRecurso,
+      soltarConversa: ganchos.soltar,
       ligarEstilo: (id) => {
         const link = document.createElement("link");
         link.rel = "stylesheet"; link.href = `recursos-codigo/${id}/estilo.css`; link.dataset["recurso"] = id;

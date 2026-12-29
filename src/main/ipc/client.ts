@@ -20,7 +20,7 @@ import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
 import { caminhosDoPedido } from "../conversa/anexos-core";
 import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
-import { assinarFila, conferirFila, estadoDaFila } from "../conversa/fila";
+import { anotarModulosDosAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, moduloDoAdicionalMudou } from "../licenca/adicional";
 import { excluirConversa } from "../conversa/excluir";
 import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, permitirAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
 import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
@@ -35,7 +35,7 @@ import { ERRO_MODULO_DESLIGADO } from "../inspector/inspector-core";
 import { inspectorLigadoAgora } from "../inspector/ligado";
 import { despacharExtInvoke } from "../extensao/extensao-core";
 import { estadoDaExtensao } from "../extensao/registro";
-import { despacharRecurso, ligarRecurso, recursosInfo } from "../recursos/recursos";
+import { despacharRecurso, ligarRecurso, reaplicarRecursos, recursosInfo } from "../recursos/recursos";
 import { esquecerPermissoes, responderPermissao } from "../navegador/nav-permissoes";
 import { navWhatsappInfo, setNavWhatsapp } from "../navegador/navegador-whatsapp";
 import { numerosOk } from "../navegador/navegador-whatsapp-hermes-core";
@@ -316,8 +316,12 @@ export function registerClientIpc(): void {
   // Os módulos vêm do repositório de cada produto, baixado com git neste Mac (atualizarFontes).
   const semModulos = (): void => { if (!temModulos()) throw new Error("este app não tem módulos"); };
   // Toda listagem conta ao tema (tema/tema-adicional.ts) se o módulo Tema pelo chat está ligado na máquina: é o que faz a
-  // seção "Tema personalizado" aparecer em Configurações assim que a pessoa o liga, sem reiniciar.
-  const comTema = (host: string, listas: ModulosLista[]): ModulosLista[] => { anotarModulosDoTema(host, listas); return listas; };
+  // seção "Tema personalizado" aparecer em Configurações assim que a pessoa o liga, sem reiniciar. E conta aos adicionais
+  // que seguem o mesmo padrão (licenca/adicional.ts) em que máquina o módulo de cada um está ligado: mudou, os recursos
+  // são conferidos de novo e a janela dessa máquina ganha (ou perde) o dela.
+  const comTema = (host: string, listas: ModulosLista[]): ModulosLista[] => { anotarModulosDoTema(host, listas); if (anotarModulosDosAdicionais(host, listas)) reaplicarRecursos(); return listas; };
+  // O app acabou de ligar, desligar ou remover um módulo: o tema e os adicionais ficam sabendo sem esperar a listagem.
+  const mudouModulo = (host: string, id: string, ligado: boolean): void => { moduloMudou(host, id, ligado); if (moduloDoAdicionalMudou(host, id, ligado)) reaplicarRecursos(); };
   handleClient("modulos:atualizar-fonte", async (event) => { semModulos(); const h = ctxOf(event); return comTema(h.host, await atualizarFontes(h.host)); });
   handleClient("modulos:abrir-pagina", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await abrirPaginaModulo(h.host, id); void registrar(h.host, "modulo.pagina", id); return r; });
   handleClient("modulos:planilha", async (event, p: unknown) => {
@@ -337,7 +341,7 @@ export function registerClientIpc(): void {
     const h = ctxOf(event); const o = (p ?? {}) as { commit?: unknown; substituir?: unknown };
     return moduloInstalar(h.host, o.commit, o.substituir, (line) => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id: "importar", line }); });
   });
-  handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await moduloRemover(h.host, id, progressoModulo(h, id)); if (r.ok) moduloMudou(h.host, id, false); return r; });
+  handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await moduloRemover(h.host, id, progressoModulo(h, id)); if (r.ok) mudouModulo(h.host, id, false); return r; });
   // Comprar o add-on de um produto de módulos (página Módulos, em Este Mac e nas máquinas por SSH): o produto tem de ser um add-on do catálogo do app.
   const prodModulos = (p: unknown): string => { const n = (p as { produto?: unknown } | null)?.produto; if (typeof n !== "string" || !caps().addons.some((a) => a.nome === n)) throw new Error("produto de módulos desconhecido"); return n; };
   handleClient("modulos:oferta", async (event, p: unknown) => { semModulos(); return ofertaDoProduto(ctxOf(event).host, prodModulos(p)); });
@@ -350,8 +354,8 @@ export function registerClientIpc(): void {
     if (r.mudou) { void registrar(h.host, "plano.conta", `usou a licença da conta nesta máquina (add-on ${n} pago)`, r.resultado.liberado ? "ok" : (r.resultado.problema?.erro ?? "não liberou")); if (!h.win.isDestroyed()) h.win.webContents.send("license:changed", {}); }
     return r.resultado;
   });
-  handleClient("modulos:ligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await ligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) { void registrar(h.host, "modulo.ligar", id); moduloMudou(h.host, id, true); } return r; });
-  handleClient("modulos:desligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await desligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) { void registrar(h.host, "modulo.desligar", id); moduloMudou(h.host, id, false); } return r; });
+  handleClient("modulos:ligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await ligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) { void registrar(h.host, "modulo.ligar", id); mudouModulo(h.host, id, true); } return r; });
+  handleClient("modulos:desligar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await desligarModulo(h.host, id, progressoModulo(h, id)); if (r.ok) { void registrar(h.host, "modulo.desligar", id); mudouModulo(h.host, id, false); } return r; });
   handleClient("modulos:credenciais", async (event, p: unknown) => {
     const h = ctxOf(event); const id = await modIdAqui(h.host, p);
     const patch = (p as { patch?: unknown }).patch;
@@ -379,9 +383,10 @@ export function registerClientIpc(): void {
   // Página própria de um app derivado: o canal único por onde ela fala com o código do derivado no main. Só exige que
   // haja extensão (sem ela, ou com nome que ela não registrou, recusa); cada handler valida o que recebe.
   handleClient("ext:invoke", (_event, payload) => despacharExtInvoke(estadoDaExtensao(), payload));
-  // Recursos do app: a máquina de um `recurso:invoke` é a da janela que chamou, nunca a que o payload disser.
-  handleClient("recursos:lista", () => recursosInfo());
-  handleClient("recursos:ligar", (_event, payload: unknown) => { const p = (payload ?? {}) as { id?: unknown; ligado?: unknown }; return ligarRecurso(p.id, p.ligado); });
+  // Recursos do app: a máquina é sempre a da janela que chamou, nunca a que o payload disser. Vale para o
+  // `recurso:invoke` e para a lista: o adicional só aparece ligado na janela da máquina que tem o módulo dele.
+  handleClient("recursos:lista", (event) => recursosInfo(ctxOf(event).host));
+  handleClient("recursos:ligar", (event, payload: unknown) => { const p = (payload ?? {}) as { id?: unknown; ligado?: unknown }; return ligarRecurso(p.id, p.ligado, ctxOf(event).host); });
   handleClient("recurso:invoke", (event, payload: unknown) => despacharRecurso(ctxOf(event).host, payload));
   // A própria pessoa leva a licença da conta dela (Pro e add-ons pagos) à máquina desta janela, e tira.
   const relerLicenca = (host: string) => async (): Promise<LicenseView | null> => { const lic = await lerLicencaDaMaquina(host); void browserSincronizarCrm(host, lic); void avisarMaquinaVista(host, lic.view?.origem); return lic.view; };
@@ -814,10 +819,13 @@ export function registerClientIpc(): void {
   handleClient("anexos:conferir", async () => conferirAnexos());
   handleClient("anexos:assinar", async () => assinarAnexos());
   handleClient("anexos:escolher", async (event) => { const ctx = hostFromEvent(event); return escolherAnexos(ctx?.win ?? null); });
-  // Fila de mensagens (add-on meu-bot-fila): a fila é da janela; aqui só o estado, o checkout e a releitura depois da compra.
-  handleClient("fila:estado", async () => estadoDaFila());
-  handleClient("fila:conferir", async () => conferirFila());
-  handleClient("fila:assinar", async () => assinarFila());
+  // Adicionais que seguem o padrão do Tema (src/shared/adicionais.ts; hoje, a Fila de mensagens): o código roda na
+  // janela, do repositório dele; aqui só o estado do cartão na máquina desta janela, o checkout e a releitura depois da
+  // compra, um caminho para todos. Instalar, ligar e desligar são do módulo (os canais `modulos:*`).
+  const addonDe = (payload: unknown): unknown => (payload as { addon?: unknown } | null)?.addon;
+  handleClient("adicional:estado", async (event, payload: unknown) => estadoDoAdicional(addonDe(payload), ctxOf(event).host));
+  handleClient("adicional:conferir", async (event, payload: unknown) => conferirAdicional(addonDe(payload), ctxOf(event).host));
+  handleClient("adicional:assinar", async (_event, payload: unknown) => assinarAdicional(addonDe(payload)));
   // "Copiar ID": a sessão do Claude Code (o .jsonl na máquina); guardada, ou lida agora do backend.
   handleClient("chat:reference", async (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);

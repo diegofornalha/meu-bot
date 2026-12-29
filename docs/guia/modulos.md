@@ -15,17 +15,25 @@ onde o código mora (decisão do dono, 29 dez 2026):
   a pessoa lê no app, em Módulos › Como criar um módulo: "Um módulo é um repositório do GitHub com uma ficha e os
   scripts que ligam e desligam o que ele faz na máquina. Ele entra no meu-bot pelo link, sem passar por ninguém."
   (`GUIA_DE_CRIAR.resumo`, `src/renderer/modulos/modulos-vitrine-core.ts`).
-- **Módulo do app.** O código mora neste repositório e a página Módulos mostra só o cartão de ligar e desligar: o jogo
-  da cobrinha, o Inspector e os cartões do bloco "Adicionais" (Anexos, Fila, Esforço, Mais contas, Status line,
-  Controle externo e Acesso pela web). É o caminho do que precisa mexer na janela do app, que um módulo de repositório
-  não alcança: a página dele roda num `<webview>` isolado e só fala com o app pelas ações da seção "Contrato do
-  `modulos.json`".
+- **Módulo do app.** O código faz parte do app e a página Módulos mostra só o cartão de ligar e desligar: o jogo
+  da cobrinha, o Inspector e os cartões do bloco "Adicionais" que ainda não têm repositório (Anexos, Esforço, Mais
+  contas, Status line, Controle externo e Acesso pela web). É o caminho do que precisa mexer na janela do app, que um
+  módulo de repositório não alcança: a página dele roda num `<webview>` isolado e só fala com o app pelas ações da
+  seção "Contrato do `modulos.json`".
 
-Os dois tipos se somam em dois casos. O **Tema pelo chat** é código do app (o tema personalizado, em Configurações ›
-Aparência) mais um módulo de repositório (`meu-bot-tema`), que só grava na máquina as regras de como o agente propõe um
-tema. As **Sugestões** são código do app (o cartão de pergunta, em cima da caixa de escrever) e do backend (a CLI do
-Claude em duas vias) mais um módulo de repositório (`meu-bot-sugestoes`), que só liga o recurso naquela máquina. O
-cartão de cada um fica no bloco "Adicionais" e instala o módulo.
+Os dois tipos se somam no **adicional com repositório**, o padrão do Tema pelo chat (decisão do dono, 29 dez 2026:
+"todos os outros devem seguir esse padrão"). O adicional tem um repositório próprio em `meu-bot-modulos`; o cartão
+dele, no bloco "Adicionais", **instala** o módulo desse repositório na máquina ("Falta instalar", Instalar, a prévia
+de Meus módulos); instalado, o módulo aparece em Meus módulos, onde se atualiza e se remove. Hoje são três:
+
+- O **Tema pelo chat** é código do app (o tema personalizado, em Configurações › Aparência) mais um módulo de
+  repositório (`meu-bot-tema`), que só grava na máquina as regras de como o agente propõe um tema.
+- As **Sugestões** são código do app (o cartão de pergunta, em cima da caixa de escrever) e do backend (a CLI do
+  Claude em duas vias) mais um módulo de repositório (`meu-bot-sugestoes`), que só liga o recurso naquela máquina.
+- A **Fila de mensagens** é código da janela mais um módulo de repositório (`meu-bot-fila`), que não grava nada na
+  máquina: ligado nela, ele liga a fila nas conversas dela. É o primeiro em que o código da janela também saiu deste
+  repositório: mora no mesmo repositório do módulo e entra no app no empacotamento, por um commit aprovado, como
+  [recurso](recursos.md#recurso-que-é-um-adicional-29-dez-2026). Os outros adicionais seguem um por PR.
 
 Um módulo de repositório chega à máquina por um de dois caminhos:
 
@@ -37,13 +45,14 @@ Um módulo de repositório chega à máquina por um de dois caminhos:
 ## Vocabulário
 
 **Add-on, adicional, Pro e grátis dizem quem libera, nunca o que a coisa é.** Um módulo do app pode ser um adicional
-pago (a Fila) ou grátis (a cobrinha); um módulo de repositório pode vir de um add-on (Finanças), com o Pro (a Agenda)
+pago (os Anexos) ou grátis (a cobrinha); um módulo de repositório pode vir de um add-on (Finanças), com o Pro (a Agenda)
 ou valer em qualquer plano (o Claude Code).
 
 | Termo | O que é | Como se reconhece |
 |---|---|---|
 | **Módulo de repositório** | Repositório próprio, que roda na máquina do agente e não muda este repositório | `modulos.json` na raiz e a pasta com `instalar.sh` e `desinstalar.sh` (o `testar.sh` é opcional) |
-| **Módulo do app** | Código neste repositório; a página Módulos mostra só o cartão de ligar | A cobrinha, o Inspector e o bloco "Adicionais" |
+| **Módulo do app** | Código do app; a página Módulos mostra só o cartão de ligar | A cobrinha, o Inspector e os cartões do bloco "Adicionais" que não têm repositório |
+| **Adicional com repositório** | O adicional no padrão do Tema: o cartão instala na máquina o módulo do repositório dele, e o módulo aparece em Meus módulos. O código da janela é do app: mora aqui ou, como recurso, no mesmo repositório do módulo | O Tema pelo chat, as Sugestões e os de `ADICIONAIS_DO_APP` (`src/shared/adicionais.ts`) |
 | **Produto de módulos** | O repositório `meu-bot-<nome>` com os módulos de um add-on | `ADDONS` com `modulos: true` |
 | **Add-on** | Um nome `meu-bot-<nome>` na licença: a chave, não a coisa. No changelog e nos textos para quem usa, "complemento" | `ADDONS` (`src/main/app/variant-core.ts`), com a cópia dos nomes em `backend-colima/licenca.js` |
 | **Adicional** | O add-on que a pessoa assina à parte, por cima do plano | O bloco "Adicionais" da página Módulos e as páginas de adicional |
@@ -53,7 +62,10 @@ ou valer em qualquer plano (o Claude Code).
 
 O que parece módulo e é outro mecanismo, cada um com o guia dele:
 
-- **Recurso** (`recurso.json`): função opcional que entra no empacotamento do app ([recursos.md](recursos.md)).
+- **Recurso** (`recurso.json`): função opcional que mora num repositório próprio e entra no empacotamento do app
+  ([recursos.md](recursos.md)). É o mecanismo, não o que a pessoa vê: o recurso comum liga em Configurações › Recursos
+  e não é módulo; o que é um adicional (a Fila de mensagens) é o código da janela desse adicional, e quem o liga é o
+  módulo do mesmo repositório, instalado pelo cartão dele na página Módulos.
 - **App derivado** (`produto.json`): outro app feito do mesmo código, com a ficha e os ícones num repositório próprio
   ([derivados.md](derivados.md)). App novo só quando o dono disser que é um produto: o mapa dos apps está em
   [../PRODUTO.md](../PRODUTO.md) › "Os apps que existem".
@@ -78,7 +90,7 @@ A palavra aparece no repositório com outros alcances, e é o contexto que diz q
   é e quem libera ("página de adicional: Pro ou o adicional dela", "o que é do Pro").
 - **"Produto completo, com regras e fluxo próprios"** é a definição dos planos de antes dos dois tipos
   (`docs/planos/ferramentas.md`, `docs/planos/marketplace-skills.md`): serve ao módulo de repositório de um produto, e
-  não cobre a cobrinha nem a Fila.
+  não cobre a cobrinha nem os Anexos.
 - **O sentido técnico de sempre** (arquivo de código, módulo ES, módulos do Node, módulo nativo) aparece no código e
   nos diários dos outros guias. Neste guia e no `docs/ARQUITETURA.md`, "módulo" é só o da página Módulos, e arquivo de
   código é "arquivo".
@@ -100,6 +112,7 @@ entrar numa lista do código sem ganhar a linha dele aqui.
 | `meu-bot-conexoes` | Conexões: um catálogo de serviços por MCP, com login pelo navegador | O Pro (`MODULOS_DO_PRO`) | "Meus módulos", importado pelo link |
 | `meu-bot-tema` | Tema pelo chat (módulo `tema`): o agente propõe as cores, o contraste e a fonte do app | O adicional, pela licença da conta ou da máquina; nem o Pro nem o teste grátis o incluem. O `produto` do repositório é o próprio add-on, e é por ele que as regras do módulo chegam ao agente | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_TEMA`, `src/shared/tema.ts`); instalado, também em "Meus módulos" |
 | `meu-bot-sugestoes` | Sugestões (módulo `sugestoes`): quando falta uma decisão da pessoa, o agente pergunta com opções para clicar | O adicional, pela licença da conta ou da máquina; nem o Pro nem o teste grátis o incluem. Quem confere o direito é o app, a cada mensagem (`X-Meu-Bot-Perguntas`): o módulo só liga o recurso na máquina | O cartão no bloco "Adicionais", que instala o módulo do repositório dele (`REPO_SUGESTOES`, `src/shared/perguntas.ts`); instalado, também em "Meus módulos" |
+| `meu-bot-fila` | Fila de mensagens (módulo `fila`): o que se manda durante a resposta espera acima da caixa de escrever | O adicional, pela licença da conta; o Pro não o inclui, e o teste grátis inclui (`ADICIONAIS_DO_APP`). Quem confere o direito é o app: o módulo não grava nada, só liga a fila nas conversas daquela máquina | O cartão no bloco "Adicionais", que instala o módulo do repositório dele ([meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila)); instalado, também em "Meus módulos". O código da janela mora no mesmo repositório e entra como recurso |
 | `meu-bot-finance` | Finanças | O add-on, na licença da máquina | O cartão do produto |
 | `meu-bot-grok` | Grok (xAI): um motor de IA a mais | O add-on, na licença da máquina | O cartão do produto |
 | `meu-bot-diego` | Módulos do Diego | O cartão aparece com o add-on na licença; ligar não pede licença (`semLicenca`, `MODULOS_SEM_LICENCA`): a trava é o acesso git ao repositório privado | O cartão do produto ([meu-bot-diego.md](meu-bot-diego.md)) |
@@ -114,7 +127,6 @@ entrar numa lista do código sem ganhar a linha dele aqui.
 | Jogo da cobrinha | nenhum | Grátis | "Módulos gratuitos" no meu-bot; "Já incluído" nos outros apps com lateral |
 | Inspector | nenhum | Quem tem o Controle externo (MCP) | "Adicionais", logo depois do Controle externo |
 | Anexos na conversa | `meu-bot-anexos` | O adicional, pela licença da conta; o Pro não o inclui | "Adicionais" |
-| Fila de mensagens | `meu-bot-fila` | O adicional, pela licença da conta; o Pro não o inclui | "Adicionais" |
 | Esforço do Claude | `meu-bot-esforco` | O adicional; o Pro não o inclui | "Adicionais", só para quem o tem ou com ele à venda |
 | Mais contas do Claude | `meu-bot-contas-claude` | O adicional ou o Pro | "Adicionais" |
 | Status line | `meu-bot-statusline` | O adicional ou o Pro | "Adicionais" |
@@ -138,7 +150,7 @@ O teste grátis do Pro conta como Pro e, enquanto dura, libera também os Anexos
 Dois nomes aparecem em licenças e não são add-on: `meu-bot-admin` e `meu-bot-crm` (`NAO_ADDON`).
 
 No Marketplace as prateleiras são outras (`categoriaDoItem`, `conta-api/public/console/vitrine-core.js`): em **Módulos**
-ficam os adicionais avulsos de `IDS_DE_MODULO` (os módulos do app do bloco "Adicionais", o Tema pelo chat, as Sugestões,
+ficam os adicionais avulsos de `IDS_DE_MODULO` (os módulos do app do bloco "Adicionais", o Tema pelo chat, as Sugestões, a Fila de mensagens,
 os add-ons das páginas de adicional e o CRM); em **Apps**, os produtos com assinatura própria (Finanças, Vídeos, Claude
 Code Compartilhado); em **Adicionais**, só o que soma a um app que a pessoa já tem (o Modelo mais avançado).
 
@@ -162,6 +174,7 @@ Cada lista decide uma coisa só. Lista nova cujo nome começa por `ADDONS`, `ADI
 | `MODULOS_GRATIS` | `src/renderer/modulos/modulos-gratis-core.ts` | Os cartões do bloco "Módulos gratuitos": rótulo, repositório e se já está publicado. Os produtos deles são os de `MODULOS_LIVRES` |
 | `ADICIONAL_DA_PAGINA`, `PAGINAS_DE_ADICIONAL` | `src/shared/paginas-de-adicional.ts` | Qual add-on libera cada página de adicional no meu-bot (o Pro libera todas) |
 | `PAGINAS_DO_ADDON` | `src/shared/sem-paginas.ts` | A página que a ficha de um app tirou e que volta com o add-on dela (o Navegador e o Acervo no Compartilhado) |
+| `ADICIONAIS_DO_APP` | `src/shared/adicionais.ts` | Os adicionais com repositório cujo código da janela já é um recurso (hoje, a Fila de mensagens): o add-on, o recurso que traz o código, o módulo e o repositório que o cartão instala, a página no Marketplace e se o teste grátis o inclui. Quem libera é esta tabela, nunca o repositório do adicional |
 | `ADDONS_DA_CONTA` | `conta-api/src/pagamento-core.ts` | Add-ons que valem pela licença da conta, sem o passo "Liberar na máquina" |
 | `ADDONS_SO_CORTESIA` | `conta-api/src/pagamento-core.ts` | Add-ons que o dono libera à mão mesmo sem estarem à venda no ambiente |
 | `ADICIONAIS` | `conta-api/src/pagamento-core.ts` | O add-on que só se contrata com outro (o `base`) valendo na conta: hoje, o Modelo mais avançado. É mais estreito que a palavra "adicional" da tela |
@@ -171,7 +184,7 @@ Cada lista decide uma coisa só. Lista nova cujo nome começa por `ADDONS`, `ADI
 | `APPS_DO_SITE`, `TEXTOS_DOS_APPS` | `conta-api/src/release-github.ts` e `conta-api/src/apps-pagina.ts` | As páginas de download. São de app, não de módulo |
 
 O nome de cada add-on fica também numa constante `ADDON_<X>` ao lado da regra dele (`src/shared/sem-paginas.ts`,
-`src/shared/anexos.ts`, `src/shared/fila.ts`…).
+`src/shared/anexos.ts`…); o do adicional que virou recurso fica na linha dele em `ADICIONAIS_DO_APP`.
 
 ## Qual caminho para criar um
 
@@ -181,7 +194,7 @@ O padrão é o caminho mais leve que resolve (decisão do dono, 29 dez 2026):
 | Pedido | Caminho | O que muda neste repositório |
 |---|---|---|
 | "Cria um módulo" | **Módulo simples**: o repositório de um módulo só, criado do molde [meu-bot-modulos-modelo](https://github.com/diegofornalha/meu-bot-modulos-modelo) e importado pelo link ou pela pasta | Nada, se ele é um serviço com página. Se põe algo no turno do agente, o produto dele entra numa lista da máquina (abaixo) |
-| Precisa mexer na janela do app | **Módulo do app**: o código aqui e um cartão na página Módulos | Uma PR aqui |
+| Precisa mexer na janela do app | **Adicional com repositório**: o repositório dele traz o módulo que o cartão instala e o código da janela, que entra como recurso ([recursos.md](recursos.md#recurso-que-é-um-adicional-29-dez-2026)); o que é grátis e pequeno, como a cobrinha, pode ficar aqui, como módulo do app | Uma PR aqui: a linha em `ADICIONAIS_DO_APP`, o commit em `recursos.json` e o encaixe que faltar |
 | "É um produto", "app dedicado" | **Produto com app próprio**: repositório de módulos, add-on e app derivado ([derivados.md](derivados.md)) | Uma PR aqui, o repositório do app e o site |
 
 **Chegar ao agente depende da licença.** Importar é grátis: o app instala, liga e abre a página de qualquer módulo de
@@ -459,8 +472,11 @@ A lista tem estes blocos, nesta ordem (`src/renderer/modulos/modulos-page.ts`):
 1. a faixa **Para quem cria**, que abre o guia "Como criar um módulo";
 2. **Módulos gratuitos**, só no meu-bot: um cartão por agente de IA (`MODULOS_GRATIS`) e o jogo da cobrinha;
 3. **Já incluído**: o cartão do CRM, numa máquina por SSH, e a cobrinha nos apps sem o bloco dos gratuitos;
-4. **Adicionais**: os módulos do app que se assinam à parte, o Inspector logo depois do Controle externo (MCP) e, por
-   fim, o Tema pelo chat e as Sugestões, cujos cartões instalam o módulo de repositório de cada um;
+4. **Adicionais**: os módulos do app que se assinam à parte, o Inspector logo depois do Controle externo (MCP) e os
+   adicionais com repositório, cujos cartões instalam o módulo de cada um: o Tema pelo chat e as Sugestões, no fim, e
+   a Fila de mensagens no lugar que sempre teve, depois dos Anexos. O cartão da Fila sai do `recurso.json` do
+   repositório dela (as frases) e da tabela do core (o módulo e o repositório que o Instalar importa); o app que não
+   leva o recurso não mostra o cartão, e sem o direito e fora de venda ele também não aparece;
 5. **Páginas na lateral**: as páginas de adicional que a pessoa tem. A caixa só tira ou põe a linha na lateral: não
    liga nem desliga nada, e por isso página de adicional não é módulo;
 6. um cartão por **produto de módulos** da máquina, com o repositório de onde vieram e um cartão por módulo;
@@ -505,3 +521,34 @@ da faixa a partir de 860 px.
   código do app, aos scripts nem ao Worker, e o passo da skill `novo-modulo` que o código cita tem de existir na skill
   (o checklist de Produtos, no admin, mandava para um "passo 5" que tinha virado C5). No `backend-colima/` os
   comentários ficam como estão até a próxima subida de versão dele.
+
+## Os adicionais ganham repositório próprio (29 dez 2026)
+
+- **Por quê:** o dono perguntou quais adicionais tinham repositório dedicado (só o Tema pelo chat, e só com as regras
+  do agente) e pediu um para cada, para o app ficar o mais enxuto possível sem perder função. Os nove que moravam aqui
+  somavam 6.688 linhas de 87.924 do app, e cada um repetia a mesma tubulação de "quem tem o adicional" (estado, oferta,
+  assinar, conferir): 24 canais para 8 adicionais.
+- **O padrão é o do Tema pelo chat.** No mesmo dia o dono disse que o cartão do Tema é o certo ("quando clico em
+  instalar, ele leva para importar") e que "todos os outros devem seguir esse padrão"; perguntado sobre a Fila, que é
+  só da janela, escolheu o mesmo: o repositório dela leva também o módulo, o cartão mostra "Falta instalar" e a Fila
+  passa a valer por máquina.
+- **O caminho:** o repositório do adicional, público, na organização `meu-bot-modulos`, com o nome do add-on, leva
+  duas partes ([recursos.md](recursos.md#recurso-que-é-um-adicional-29-dez-2026)). O **módulo** é o que o cartão
+  instala na máquina e o que aparece em Meus módulos. O **código da janela** é um recurso: entra no empacotamento pelo
+  commit aprovado em `recursos.json` e só roda com o direito na conta e o módulo ligado naquela máquina. Plugin solto
+  não é opção (os fuses), e módulo de repositório não alcança a janela.
+- **O que mudou no vocabulário:** entrou o "adicional com repositório", ao lado dos dois tipos. O Tema e as Sugestões
+  já eram assim, com o código da janela ainda aqui; a Fila é o primeiro em que esse código também saiu.
+- **O que mudou para quem usa a Fila:** o cartão passou de Ligar e Desligar a Instalar, e a Fila vale na máquina em
+  que o módulo está ligado. Quem já usava instala uma vez em cada máquina.
+- **Quem libera continua aqui:** a tabela `ADICIONAIS_DO_APP` (`src/shared/adicionais.ts`) e um portão só
+  (`src/main/licenca/adicional.ts`, canais `adicional:*`) no lugar dos três canais por adicional. Em que máquina o
+  módulo de cada um está ligado fica em `settings.adicionaisHosts`, anotado a cada listagem dos módulos.
+- **O piloto foi a Fila de mensagens** ([meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila)), a menor. A
+  ordem dos próximos, um por PR, com o que cada um pede a mais do encaixe: Anexos na conversa, Status line, Esforço
+  do Claude, Tema pelo chat (o motor vai para o repositório que já tem as regras), Sugestões, Inspector e Acesso pela
+  web. Mais contas do Claude e o Controle externo (MCP) ficam para o fim: o primeiro é só uma regra sobre o painel de
+  contas, e o servidor do segundo usa quase o app inteiro.
+- **O que o empacotamento passou a cobrar:** o repositório de um adicional sem o `modulos.json`, com mais de um
+  módulo, com outro `produto` ou com outro id de módulo é recusado com a frase do que falta
+  (`conferirModuloDoAdicional`, `scripts/recursos.mjs`).

@@ -2,8 +2,10 @@
  * Recursos do app (docs/guia/recursos.md), lado da janela: para cada recurso ligado, carrega o módulo que o
  * empacotamento compilou para dentro do asar (dist/renderer/recursos-codigo/<id>/pagina.js, de scripts/recursos.mjs)
  * e chama o `montar` dele com a API estreita do contrato (./api.ts); ao desligar, chama o `desmontar` e tira o que o
- * core pôs na tela por ele (o botão da barra do Navegador, a folha de estilo, os ouvintes). A lista vem do processo
- * principal (`recursos:lista`) e cada mudança chega por `recursos:mudou`, em todas as janelas.
+ * core pôs na tela por ele (o botão da barra do Navegador, o que ele pôs acima da caixa de escrever, a folha de estilo,
+ * os ouvintes). A lista vem do processo principal (`recursos:lista`) e cada mudança chega por `recursos:mudou`, em
+ * todas as janelas. "Ligado" é o que o processo principal diz: o interruptor de Configurações › Recursos ou, no
+ * recurso que é um adicional, o direito na conta e o módulo dele ligado na máquina desta janela.
  *
  * A janela nunca quebra por causa de um recurso: módulo que falta, que lança ao carregar ou ao montar fica no
  * console, e o app segue sem ele. Fábrica com dependências explícitas, como a página de um derivado
@@ -18,9 +20,12 @@ export interface RecursosDeps {
   /** O `api.navegador` do recurso e o que desfaz o que ele pôs na barra (../navegador/nav-recursos.ts). */
   navegador(id: string): RecursoPaginaApi["navegador"];
   tirarDaBarra(id: string): void;
+  /** O `api.conversa` do recurso e o que solta os ouvintes dele e tira o que ele pôs acima da caixa (../conversa/ganchos.ts). */
+  conversa(id: string): RecursoPaginaApi["conversa"];
+  soltarConversa(id: string): void;
   /** Liga a folha de estilo do recurso e devolve como tirá-la. */
   ligarEstilo(id: string): () => void;
-  /** A lista mudou (para Configurações › Recursos repintar). */
+  /** A lista mudou (para Configurações › Recursos repintar). Chega inteira: quem pinta separa os que são adicionais. */
   aoMudar(infos: RecursoInfo[]): void;
   /** Onde a falha fica registrada (o console da janela). */
   registrar(linha: string): void;
@@ -52,14 +57,15 @@ export function ligarRecursos(deps: RecursosDeps, importar: (id: string) => Prom
         invocar: (nome, payload) => deps.api.recursoInvocar(id, nome, payload).catch((e: unknown) => { throw new Error(ipcErrorText(e)); }),
         aoEvento: (ouvinte) => { eventos.set(id, [...(eventos.get(id) ?? []), ouvinte]); },
         navegador: deps.navegador(id),
+        conversa: deps.conversa(id),
       };
       const pagina: unknown = (f as (api: RecursoPaginaApi) => unknown)(api);
       const desmontar = typeof pagina === "object" && pagina !== null ? (pagina as { desmontar?: unknown }).desmontar : undefined;
       if (typeof desmontar !== "function") throw new Error("o montar não devolveu { desmontar }");
       montados.set(id, { pagina: { desmontar: () => { (desmontar as () => void).call(pagina); } }, tirarEstilo });
     } catch (e) {
-      // O `montar` pode ter posto o botão na barra antes de falhar: sai tudo o que o core pôs por ele.
-      eventos.delete(id); deps.tirarDaBarra(id); tirarEstilo?.();
+      // O `montar` pode ter posto o botão na barra ou se inscrito na conversa antes de falhar: sai tudo o que o core pôs por ele.
+      eventos.delete(id); deps.tirarDaBarra(id); deps.soltarConversa(id); tirarEstilo?.();
       deps.registrar(`[recurso ${id}] a página não carregou, o app segue sem ela: ${motivo(e)}`);
     }
   }
@@ -69,8 +75,10 @@ export function ligarRecursos(deps: RecursosDeps, importar: (id: string) => Prom
     if (m === undefined) return;
     montados.delete(id);
     eventos.delete(id);
+    // O `desmontar` ainda fala com a conversa (a Fila de mensagens devolve à caixa o que esperava); só depois os ouvintes saem.
     try { m.pagina.desmontar(); } catch (e) { deps.registrar(`[recurso ${id}] o desmontar falhou: ${motivo(e)}`); }
     deps.tirarDaBarra(id);
+    deps.soltarConversa(id);
     m.tirarEstilo?.();
   }
 

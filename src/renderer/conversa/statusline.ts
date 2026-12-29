@@ -1,7 +1,7 @@
 /**
  * Status line como adicional (add-on meu-bot-statusline), o estado na janela: a linha de uso embaixo da conversa
  * (renderer.ts › paintContext), o passo do tutorial e o cartão da página Módulos desenham a partir dele; o main confere
- * a conta (agente/statusline-adicional.ts). No molde de conversa/fila.ts.
+ * a conta (agente/statusline-adicional.ts). No molde de conversa/anexos.ts.
  */
 import type { ModuloAssinarResultado, StatuslineEstado } from "../../shared/ipc";
 

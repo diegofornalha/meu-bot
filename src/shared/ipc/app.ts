@@ -85,8 +85,6 @@ export interface SettingsView {
   inspector: boolean;
   /** Adicional "Anexos na conversa" ligado neste app; null = nunca escolhido (o padrão: ligado só para o super admin). O que vale é o `ligado` de AnexosEstado. */
   anexos: boolean | null;
-  /** Adicional "Fila de mensagens" ligado neste app; null = nunca escolhido (o padrão: ligado só para o super admin). O que vale é o `ligado` de FilaEstado. */
-  fila: boolean | null;
   /** Repositório de módulos (só nos apps com módulos); "" = o padrão do produto. */
   modulosRepo: string;
 }
@@ -124,7 +122,6 @@ export interface SettingsUpdate {
   cobrinha?: boolean;
   inspector?: boolean;
   anexos?: boolean;
-  fila?: boolean;
   aceleracaoHardware?: boolean;
   abaFixa?: AbaFixa;  /** Modo de depuração: true/false grava; null volta ao padrão da variante. */
   depuracao?: boolean | null;

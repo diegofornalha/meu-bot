@@ -25,7 +25,7 @@ export const ANEXOS_DESLIGADO_MSG = "Os anexos estão desligados neste app: ligu
  */
 export const anexosLigados = (escolha: boolean | null, incluido: boolean): boolean => escolha ?? incluido;
 
-/** O que o cartão da página Módulos e a caixa de escrever precisam saber dos anexos (molde: AcessoAFila, fila-core.ts). */
+/** O que o cartão da página Módulos e a caixa de escrever precisam saber dos anexos (o mesmo formato de AcessoAoAdicional, licenca/adicional-core.ts). */
 export interface AcessoAosAnexos { liberado: boolean; ligado: boolean; incluido: boolean; peloTeste?: true }
 /**
  * Quem tem os anexos neste app, pela licença da conta:
