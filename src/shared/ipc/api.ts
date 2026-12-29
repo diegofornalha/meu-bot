@@ -9,7 +9,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
 import type { PonteEstado } from "./ponte";
@@ -384,6 +384,12 @@ export interface MeuBotClientApi {
   maisContasConferir(): Promise<MaisContasEstado>;
   /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
   maisContasAssinar(): Promise<ModuloAssinarResultado>;
+  /** O adicional Esforço do Claude nesta máquina: liberado (o medidor aparece na conversa), ou a oferta. */
+  esforcoEstado(): Promise<EsforcoEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */
+  esforcoConferir(): Promise<EsforcoEstado>;
+  /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
+  esforcoAssinar(): Promise<ModuloAssinarResultado>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;
   /** Desmarca a retomada sozinha desta conversa (a resposta parou no limite de uso; src/shared/retomada.ts). */

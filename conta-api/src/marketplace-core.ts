@@ -141,6 +141,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Mais de uma conta do Claude na mesma máquina", "Troca automática quando uma chega ao limite", "Vale no app, no WhatsApp e no Terminal", "O uso de cada conta à vista: sessão e semana"],
     exige: "Depois do pagamento, adicione as contas em Módulos › Mais contas do Claude, sem nada para instalar. Cada conta é uma assinatura sua do Claude, à parte.",
   },
+  "meu-bot-esforco": {
+    slug: "esforco-do-claude", tipo: "app", nome: "Esforço do Claude",
+    resumo: "Escolha quanto o Claude pensa antes de responder, do Baixo ao Máximo, em cada máquina.",
+    descricao: "Sem este adicional, o agente responde no esforço Baixo: é o mais rápido e o que menos gasta o limite de uso da sua conta do Claude. Com ele, aparece ao lado do modelo, na conversa, o medidor de esforço: você vê o nível em uso e escolhe entre Baixo, Médio, Alto, Muito alto e Máximo, por máquina. Quanto mais alto, mais o Claude pensa antes de responder, e mais rápido o limite de uso é gasto. É uma assinatura mensal à parte: o plano Pro não inclui. Se você cancelar, as conversas voltam ao esforço Baixo e a sua escolha fica guardada para quando voltar.",
+    inclui: ["O medidor de esforço ao lado do modelo, na conversa", "Cinco níveis: Baixo, Médio, Alto, Muito alto e Máximo", "A escolha é por máquina e vale para as próximas mensagens", "Vale também para as perguntas ao lado da conversa"],
+    exige: "Depois do pagamento, o medidor aparece sozinho na conversa, sem nada para instalar. Os níveis dependem do Claude Code da máquina: os mais altos só aparecem onde ele os aceita.",
+  },
   "meu-bot-acesso-web": {
     slug: "acesso-pela-web", tipo: "app", nome: "Acesso pela web",
     resumo: "Use o seu meu-bot pelo celular, numa página da web, sem instalar app.",

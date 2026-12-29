@@ -117,6 +117,13 @@ export type StatuslineEstado = AnexosEstado & { peloPro: boolean };
 export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
 
 /**
+ * O medidor de esforço do Claude como adicional (add-on meu-bot-esforco), no mesmo formato, pela conta ou pela licença
+ * da máquina da janela. O Pro não o inclui e não há ligar e desligar (`ligado` acompanha `liberado`). `aVenda` vem
+ * também com ele liberado: fora de venda não há trava nenhuma.
+ */
+export type EsforcoEstado = AnexosEstado;
+
+/**
  * O Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), no mesmo formato: liberado, o cliente MCP
  * da pessoa entra com a chave dela (ligar e desligar continuam em Configurações: `ligado` acompanha `liberado`).
  * `peloPro` = liberado pelo plano Pro da conta (o teste grátis conta); `incluido` = conta de super admin.

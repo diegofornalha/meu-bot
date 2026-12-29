@@ -6,7 +6,8 @@ import { CABECALHO_DESENHOS } from "../../shared/desenhos";
 import { CABECALHO_ESFORCO_CLAUDE } from "../../shared/esforco-claude";
 import { CABECALHO_LATERAL, MODELO_LATERAL, mensagensDaLateral, type FalaLateral } from "../../shared/lateral";
 import { CABECALHO_MODELO_CLAUDE } from "../../shared/modelo-claude";
-import { getClaudeEffort, getClaudeModel } from "../app/settings";
+import { getClaudeModel } from "../app/settings";
+import { esforcoParaOTurno } from "./esforco-adicional";
 import { chatCompletion } from "../maquina/backend";
 import type { Conversation } from "./conversation";
 
@@ -16,10 +17,12 @@ export const pararLateral = (id: string): void => andando.get(id)?.abort();
 /** Devolve a resposta inteira; `onDelta` recebe os pedaços. Parada pela pessoa: o que já tinha vindo. */
 export async function perguntarAoLado(conv: Conversation, falas: readonly FalaLateral[], pergunta: string, onDelta: (texto: string) => void): Promise<string> {
   if (andando.has(conv.id)) throw new Error("Espere a resposta desta pergunta.");
-  const abort = new AbortController(), modelo = getClaudeModel(conv.host), esforco = getClaudeEffort(conv.host);
+  const abort = new AbortController(), modelo = getClaudeModel(conv.host);
   let parcial = "";
   andando.set(conv.id, abort);
   try {
+    // O mesmo esforço da conversa: a escolha da pessoa, ou Baixo sem o adicional (esforco-adicional.ts).
+    const esforco = await esforcoParaOTurno(conv.host);
     const r = await chatCompletion(conv.host, MODELO_LATERAL, mensagensDaLateral(conv.backendMessages, falas, pergunta), null, abort.signal, (t) => { parcial += t; onDelta(t); }, {
       [CABECALHO_LATERAL]: conv.id, [CABECALHO_DESENHOS]: "1", ...(modelo === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modelo }), ...(esforco === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforco }),
     });

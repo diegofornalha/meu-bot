@@ -104,6 +104,15 @@ app. O checklist muda nisto:
   app para o super admin. Na compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Permitir acesso pela web", sem
   reiniciar o app; com uma conta Pro sem o adicional, continua em "Assinar". Antes de vender em produção: separar a página
   num subdomínio (`docs/planos/acesso-pela-web.md` › Custo e riscos).
+- **Esforço do Claude** (`meu-bot-esforco`, R$ 97, 29 dez 2026): o medidor de esforço da conversa (quanto o Claude pensa
+  antes de responder). Vale pela licença da conta ou da máquina da janela, **o Pro não o inclui** e o teste grátis também
+  não (decisão do dono: esforço alto gasta mais o limite de uso); o super admin sempre tem. Não há Ligar. **A trava só
+  existe onde ele está à venda no catálogo do canal**: aí, quem não o tem não vê o medidor (sem cadeado) e todo turno do
+  app vai no esforço Baixo; antes disso, tudo como era. Pôr o produto em `ABACATEPAY_ADDONS` liga a trava para todos
+  daquele ambiente: dê a cortesia a quem deve manter o medidor sem pagar. Falta criar o produto na AbacatePay: até lá,
+  "Em breve" no Marketplace e o cartão de Módulos diz "Por enquanto, liberado para todos". Na compra de teste: com uma
+  conta sem o adicional, o medidor some da conversa e o cartão mostra "Assinar · R$ 97/mês"; paga, o medidor volta sem
+  reiniciar o app, com o nível que a pessoa tinha escolhido.
 
 ## A compra de teste
 
