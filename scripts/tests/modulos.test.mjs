@@ -280,12 +280,11 @@ test("abrir ao fechar todas as abas: marcado por padrão no módulo ligado pela 
 });
 
 test("cartão do CRM em Já incluído (renderer): situação, plano, Este Mac e números", async () => {
-  const { cartaoCrm, CRM_SO_SSH } = await import("../../dist/renderer/modulos/modulos-crm.js");
+  const { cartaoCrm } = await import("../../dist/renderer/modulos/modulos-crm.js");
   const info = { available: true, installed: true, configured: false, streakKey: false, motor: null, pipelineKey: null, pipelineName: null, silencioMin: 10, criarSemPerguntar: false, savedAt: null };
   const base = { remoto: true, acesso: "ok", produto: "meu-bot", info, local: null, erroConsulta: null, instalando: false, log: [], erroInstalacao: null };
-  // Este Mac: só o aviso, sem selo e sem botão, mesmo que sobre estado de outra consulta.
-  assert.deepEqual(cartaoCrm({ ...base, remoto: false }), { selo: null, linhas: [], aviso: { texto: CRM_SO_SSH, ruim: false }, acoes: [], log: [] });
-  assert.equal(CRM_SO_SSH, "O CRM funciona nas máquinas por SSH.");
+  // Este Mac: o CRM não funciona aqui, então não há cartão, mesmo que sobre estado de outra consulta.
+  assert.equal(cartaoCrm({ ...base, remoto: false }), null);
   // Não instalado: oferece instalar, e só isso.
   const fora = cartaoCrm({ ...base, info: { ...info, installed: false } });
   assert.equal(fora.selo.texto, "Não instalado");
