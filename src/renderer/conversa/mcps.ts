@@ -33,11 +33,11 @@ export interface McpsDeps {
 }
 
 const LARGURA = 340, MARGEM = 8, ALTURA_MAX = 520;
-let aberto: { veu: HTMLElement; deps: McpsDeps; soltar: () => void } | null = null;
+let aberto: { veu: HTMLElement; deps: McpsDeps; antes: Element | null; soltar: () => void } | null = null;
 
 export const listaDeMcpsAberta = (): boolean => aberto !== null;
 
-/** Fecha a lista. `foco`: devolve o foco ao contador (quem fechou com o teclado continua de onde estava). */
+/** Fecha a lista. `foco`: devolve o foco ao contador ou, sem ele à vista, a quem o tinha antes (a caixa de escrever). */
 export function fecharListaDeMcps(foco = false): void {
   if (aberto === null) return;
   const a = aberto;
@@ -46,7 +46,8 @@ export function fecharListaDeMcps(foco = false): void {
   a.veu.remove();
   const contador = a.deps.contador();
   contador?.setAttribute("aria-expanded", "false");
-  if (foco) contador?.focus({ preventScroll: true });
+  const volta = contador ?? a.antes;
+  if (foco && volta instanceof HTMLElement) volta.focus({ preventScroll: true });
 }
 
 const ICONE = { falhou: "triangle-alert", login: "user-round", "nao-ligou": "triangle-alert", ligado: "check", desligado: "x" } as const;
@@ -147,7 +148,7 @@ export function abrirListaDeMcps(deps: McpsDeps): void {
   const onTecla = (ev: KeyboardEvent): void => { if (ev.key === "Escape") { ev.stopPropagation(); ev.preventDefault(); fecharListaDeMcps(true); } };
   const onResize = (): void => fecharListaDeMcps();
   document.addEventListener("keydown", onTecla, true); window.addEventListener("resize", onResize);
-  const atual = { veu, deps, soltar: (): void => { document.removeEventListener("keydown", onTecla, true); window.removeEventListener("resize", onResize); } };
+  const atual = { veu, deps, antes: document.activeElement, soltar: (): void => { document.removeEventListener("keydown", onTecla, true); window.removeEventListener("resize", onResize); } };
   aberto = atual;
   deps.contador()?.setAttribute("aria-expanded", "true");
   veu.addEventListener("click", (ev) => { if (ev.target === veu && cliqueForaFecha(performance.now() - abertoEm)) fecharListaDeMcps(); });

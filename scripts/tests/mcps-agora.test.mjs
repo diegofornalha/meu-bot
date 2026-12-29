@@ -24,7 +24,7 @@ const portaLivre = () => new Promise((resolve) => { const s = net.createServer()
 test("o motivo da falha chega numa linha e sem as chaves que o servidor repete", () => {
   for (const comum of ["Connection closed", "ENOENT: no such file or directory, posix_spawn 'stdio'", "Invalid token: expired", "HTTP 401: password required", "getaddrinfo ENOTFOUND mcp.exemplo.com"]) assert.equal(ma.motivoLimpo(comum), comum, "o motivo que ajuda fica inteiro");
   assert.equal(ma.motivoLimpo("falhou\n  na  segunda linha\n"), "falhou na segunda linha");
-  const casos = [["GET https://x.com/mcp?api_key=abc123def&v=2 → 401", "abc123def"], ["https://ana:s3nh4@x.com/mcp", "s3nh4"], ["Authorization: Bearer eyJhbGciOi.J9.x", "eyJhbGciOi"], ['{"token":"9f8e7d6c5b4a"}', "9f8e7d6c5b4a"], ["faltou api_key=ABCDEFGHIJKLMNOPQRST", "ABCDEFGHIJKLMNOPQRST"], ["chave sk-ant-api03-abcdefghijkl recusada", "abcdefghijkl"], ["github_pat_11ABCDEFGHIJKL sem acesso", "11ABCDEFGHIJKL"], ["ntn_abcdefghij1234 inválido", "abcdefghij1234"]];
+  const casos = [["GET https://x.com/mcp?api_key=abc123def&v=2 → 401", "abc123def"], ["GET https://x.com/sse?v=2&k=9f8e7d6c → 401", "9f8e7d6c"], ["https://ana:s3nh4@x.com/mcp", "s3nh4"], ["Authorization: Bearer eyJhbGciOi.J9.x", "eyJhbGciOi"], ['{"token":"9f8e7d6c5b4a"}', "9f8e7d6c5b4a"], ["faltou api_key=ABCDEFGHIJKLMNOPQRST", "ABCDEFGHIJKLMNOPQRST"], ["chave sk-ant-api03-abcdefghijkl recusada", "abcdefghijkl"], ["github_pat_11ABCDEFGHIJKL sem acesso", "11ABCDEFGHIJKL"], ["ntn_abcdefghij1234 inválido", "abcdefghij1234"]];
   for (const [cru, segredo] of casos) { const limpo = ma.motivoLimpo(cru); assert.ok(!limpo.includes(segredo), `${cru} → ${limpo}`); assert.ok(limpo.includes("…"), limpo); }
   assert.equal(ma.motivoLimpo("x".repeat(900)).length, 300);
   for (const nada of [undefined, null, 3, "", "  \n "]) assert.equal(ma.motivoLimpo(nada), null);
@@ -106,13 +106,12 @@ test("sem resposta que sirva, a consulta falha com o código certo e a CLI não 
     cena({ modo: "cai" });
     await assert.rejects(c.perguntar(), (e) => { assert.equal(e.code, "cli"); assert.match(e.message, /saiu com código 2: Error: faltou token=…/); assert.ok(!e.message.includes("abc123456789")); return true; });
     await assert.rejects(c.perguntar({ bin: path.join(c.dir, "nao-existe") }), { code: "cli" });
+    // Não sai com o stdin fechado nem com o SIGTERM: o SIGKILL a leva (o arquivo de fim nem chega a ser escrito).
     cena({ modo: "teimosa" });
     await assert.rejects(c.perguntar({ prazoMs: 1200 }), { code: "prazo" });
-    // Não sai com o stdin fechado nem com o SIGTERM: o SIGKILL a leva (o arquivo de fim nem chega a ser escrito).
-    const n = c.ler("n"); await pausa(5500);
+    const n = c.ler("n"), { pid } = JSON.parse(c.ler(`chamada-${n}.json`)), sinal = (s) => { try { return process.kill(pid, s); } catch { return false; } };
+    try { assert.equal(sinal(0), true, "ainda de pé"); assert.equal(await esperar(() => !sinal(0)), true, "sem o SIGKILL ela ficaria"); } finally { sinal("SIGKILL"); }
     assert.equal(c.ler(`fim-${n}`), null);
-    const vivas = await new Promise((resolve) => { let t = ""; const ps = spawn("ps", ["-axo", "command"]); ps.stdout.on("data", (d) => { t += d; }); ps.on("close", () => resolve(t.split("\n").filter((l) => l.includes("claude-falso-mcps") && l.includes(c.dir)).length)); });
-    assert.equal(vivas, 0);
   } finally { c.limpar(); }
 });
 

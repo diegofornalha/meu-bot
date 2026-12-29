@@ -15,7 +15,7 @@ const cena = JSON.parse(readFileSync(arq("cena.json"), "utf8"));
 const diz = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 const valores = (flag) => args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []));
 const configs = valores("--mcp-config").map((v) => ({ arquivo: !v.startsWith("{"), servidores: JSON.parse(v.startsWith("{") ? v : readFileSync(v, "utf8")).mcpServers }));
-writeFileSync(arq(`chamada-${n}.json`), JSON.stringify({ args, configs, cwd: process.cwd(), porteiro: process.env.MEU_BOT_PORTEIRO, casa: process.env.HOME }));
+writeFileSync(arq(`chamada-${n}.json`), JSON.stringify({ pid: process.pid, args, configs, cwd: process.cwd(), porteiro: process.env.MEU_BOT_PORTEIRO, casa: process.env.HOME }));
 const fim = (como, codigo) => { writeFileSync(arq(`fim-${n}`), como); process.exit(codigo); };
 process.on("SIGTERM", () => { if (cena.modo !== "teimosa") fim("SIGTERM", 143); });
 
