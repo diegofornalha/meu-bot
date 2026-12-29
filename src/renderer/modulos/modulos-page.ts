@@ -745,11 +745,12 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
    */
   function blocoIncluido(): HTMLElement | null {
     const jogo = deps.gratuitos ? null : deps.cobrinha;
-    if (deps.crm === null && jogo === null) return null;
+    const crm = deps.crm === null ? null : cartaoDoCrm(deps.crm);
+    if (crm === null && jogo === null) return null;
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Já incluído"), el("p", "hint modulos-origem", "Vem com o meu-bot: sem licença à parte e sem repositório para baixar."));
     const grade = el("div", "modulo-cartoes");
-    if (deps.crm !== null) grade.append(cartaoDoCrm(deps.crm));
+    if (crm !== null) grade.append(crm);
     if (jogo !== null) grade.append(cartaoDaCobrinha(jogo));
     box.append(grade);
     return box;
@@ -781,11 +782,12 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     box.append(grade);
     return box;
   }
-  function cartaoDoCrm(crm: NonNullable<ModulosPageDeps["crm"]>): HTMLElement {
+  function cartaoDoCrm(crm: NonNullable<ModulosPageDeps["crm"]>): HTMLElement | null {
     const v = cartaoCrm(crm.estado());
+    if (v === null) return null;
     const c = el("div", "modulo-cartao modulo-cartao-fixo");
     const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "C"));
-    if (v.selo !== null) topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
+    topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
     c.append(topo, el("strong", "", "CRM"), el("span", "hint", "Vendas e atendimento"), el("p", "hint modulo-cartao-desc", "Pipelines e caixas dentro do Gmail; o agente anota as conversas do WhatsApp."));
     for (const l of v.linhas) c.append(el("span", "", l));
     if (v.aviso !== null) c.append(el("p", v.aviso.ruim ? "hint bad-hint" : "hint", v.aviso.texto));

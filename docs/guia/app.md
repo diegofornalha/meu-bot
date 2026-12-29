@@ -14,6 +14,8 @@
   estão em `modulos/modulos-gratis-core.ts`: `publicado: false` mostra "Em breve"; ao publicar o repositório, troque
   para `true` e o cartão passa a "Instalar", pela mesma prévia de "Meus módulos". O que já está na máquina mostra o
   estado e "Abrir".
+- **CRM só onde funciona:** em "Este Mac" o cartão do CRM não aparece (`cartaoCrm` devolve null), nem o "Já incluído"
+  quando não sobra nada nele. Numa máquina por SSH, nada muda.
 
 ## Ferramentas do agente num cartão "Usou N ferramentas", ao vivo numa linha (19 dez 2026)
 
