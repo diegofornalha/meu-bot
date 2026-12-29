@@ -116,6 +116,15 @@
   (`session_pct`, `session_resets`, `weekly_pct`, `weekly_resets`, `updated`), só quando há dado. O semanal vai
   para o cache mesmo sem aparecer na barra do terminal; quem o mostra é o painel. Testado em
   `scripts/tests/statusline-cache.test.mjs` (HOME descartável, `security`/`curl` neutralizados no PATH).
+- **Barra do terminal sem cores (29 dez 2026, backend 1.18.53):** o script tinha uma cor fixa por segmento (modelo e
+  conta amarelos, Ctx e Sessão ciano, Semanal magenta). Agora a linha sai na cor do terminal e a cor é só aviso
+  (`com_aviso`): amarelo a partir de 80% e vermelho a partir de 95%, nos limiares do rodapé do app (`nivelDoPct`), em
+  Ctx, Sessão e Semanal, e só no segmento que passou. Aqui o Ctx avisa porque é a janela de contexto do próprio
+  Claude Code; no rodapé do app o contexto é o orçamento de envio do app e não vira aviso. A conta mostra só o plano
+  (Premium/Padrão, ou "Claude" se o cache antigo não tem o plano): o e-mail continua em `profile.json`, de onde o
+  backend o lê para a dica do app, e não vai para a barra. Chega às máquinas pela atualização do backend (`install.sh`
+  roda o `install-statusline.sh`). Testado em `scripts/tests/statusline-sh.test.mjs`, que lê a saída com as
+  sequências de cor.
 - `backend-colima/install-statusline.sh` copia para `~/.claude/statusline.sh`, injeta `statusLine` no
   `~/.claude/settings.json` preservando o resto (backup `.antes-do-meu-bot`, uma vez) e prova que o script roda.
   Idempotente. Se a máquina tem settings gerenciadas com `statusLine`, sai com 3 e explica: elas ganham do
