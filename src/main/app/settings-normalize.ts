@@ -6,7 +6,7 @@
 import { repoValido } from "../modulos/modulos-fonte-core";
 import { MODELO_PADRAO, nomeDeModeloValido } from "../../shared/modelos";
 import { ehModeloClaude, type ModeloClaude } from "../../shared/modelo-claude";
-import { ehEsforcoClaude, type EsforcoClaude } from "../../shared/esforco-claude";
+import { ehEscolhaDeEsforco, type EscolhaDeEsforco } from "../../shared/esforco-claude";
 import type { AbaFixa, BackendModel, NavService, NavWorkspace, NavWorkspaces, Theme } from "../../shared/ipc";
 import { parseAccelerator } from "./accelerator";
 import { isZoomLevel } from "./zoom-core";
@@ -35,8 +35,8 @@ export interface SettingsFile {
   defaultModelByHost: Record<string, BackendModel>;
   /** Modelo do Claude escolhido por máquina (botão embaixo do balão); sem a chave = o modelo da conta da máquina. */
   claudeModelByHost: Record<string, ModeloClaude>;
-  /** Esforço do Claude por máquina; ausente = o padrão da conta dela. */
-  claudeEffortByHost: Record<string, EsforcoClaude>;
+  /** Esforço do Claude por máquina: um nível, ou "padrao" (o Padrão do menu); ausente = a pessoa ainda não escolheu, e vale o nível em que a conta dela começa. */
+  claudeEffortByHost: Record<string, EscolhaDeEsforco>;
   /** Porta padrão do backend nas máquinas. */
   backendPort: number;
   /** Porta por máquina; vence a padrão (duas contas na mesma máquina não cabem na mesma porta). */
@@ -239,10 +239,10 @@ export function normalizeSettings(input: unknown): SettingsFile {
   if (rawClaudeByHost !== null && typeof rawClaudeByHost === "object") {
     for (const [h, m] of Object.entries(rawClaudeByHost as Record<string, unknown>)) if (isValidHost(h) && ehModeloClaude(m)) claudeByHost[h] = m;
   }
-  const esforcoByHost: Record<string, EsforcoClaude> = {};
+  const esforcoByHost: Record<string, EscolhaDeEsforco> = {};
   const rawEsforcoByHost = p["claudeEffortByHost"];
   if (rawEsforcoByHost !== null && typeof rawEsforcoByHost === "object") {
-    for (const [h, e] of Object.entries(rawEsforcoByHost as Record<string, unknown>)) if (isValidHost(h) && ehEsforcoClaude(e)) esforcoByHost[h] = e;
+    for (const [h, e] of Object.entries(rawEsforcoByHost as Record<string, unknown>)) if (isValidHost(h) && ehEscolhaDeEsforco(e)) esforcoByHost[h] = e;
   }
   const portByHost: Record<string, number> = {};
   const rawPortByHost = p["backendPortByHost"];

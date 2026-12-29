@@ -115,7 +115,7 @@ entrar numa lista do código sem ganhar a linha dele aqui.
 | Inspector | nenhum | Quem tem o Controle externo (MCP) | "Adicionais", logo depois do Controle externo |
 | Anexos na conversa | `meu-bot-anexos` | O adicional, pela licença da conta; o Pro não o inclui | "Adicionais" |
 | Fila de mensagens | `meu-bot-fila` | O adicional, pela licença da conta; o Pro não o inclui | "Adicionais" |
-| Esforço do Claude | `meu-bot-esforco` | O adicional; o Pro não o inclui | "Adicionais" |
+| Esforço do Claude | `meu-bot-esforco` | O adicional; o Pro não o inclui | "Adicionais", só para quem o tem ou com ele à venda |
 | Mais contas do Claude | `meu-bot-contas-claude` | O adicional ou o Pro | "Adicionais" |
 | Status line | `meu-bot-statusline` | O adicional ou o Pro | "Adicionais" |
 | Controle externo (MCP) | `meu-bot-controle-externo` | O adicional ou o Pro | "Adicionais" |

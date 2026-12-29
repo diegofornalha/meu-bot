@@ -30,7 +30,7 @@ import { closeTunnel } from "../maquina/tunnel";
 import { anyConversationBusy } from "../conversa/conversation";
 import { getBackendPort, getQuickEntry, settingsView, updateSettings } from "../app/settings";
 import { ehModeloClaude } from "../../shared/modelo-claude";
-import { ehEsforcoClaude } from "../../shared/esforco-claude";
+import { ehEscolhaDeEsforco } from "../../shared/esforco-claude";
 import { applyQuickEntryShortcut } from "../app/quickEntry";
 import { getMemory, NOTAS_MAX, PERFIL_MAX, setMemory } from "../conversa/memory";
 import { knownModels, mostrarSeletorOuEsteMac } from "../maquina/picker";
@@ -583,7 +583,7 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
       ...(typeof u.backendModel === "string" ? { backendModel: u.backendModel } : {}),
       ...(typeof u.backendModelForHost === "string" ? { backendModelForHost: u.backendModelForHost } : {}),
       ...(u.claudeModelForHost === null || ehModeloClaude(u.claudeModelForHost) ? { claudeModelForHost: u.claudeModelForHost } : {}),
-      ...(u.claudeEffortForHost === null || ehEsforcoClaude(u.claudeEffortForHost) ? { claudeEffortForHost: u.claudeEffortForHost } : {}),
+      ...(u.claudeEffortForHost === null || ehEscolhaDeEsforco(u.claudeEffortForHost) ? { claudeEffortForHost: u.claudeEffortForHost } : {}),
       ...(typeof u.backendPort === "number" ? { backendPort: u.backendPort } : {}),
       ...(typeof u.backendPortForHost === "number" ? { backendPortForHost: u.backendPortForHost } : {}),
       ...(typeof u.theme === "string" ? { theme: u.theme } : {}),

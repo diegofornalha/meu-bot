@@ -300,17 +300,23 @@ e não alcança a interface do app: o caminho é a própria conversa, nos dois s
 ## Esforço do Claude e modo Planejar (28 dez 2026, backend 1.18.41)
 
 - **Esforço.** As barrinhas ao lado do modelo (`src/renderer/conversa/esforco-claude.ts`, parte pura em
-  `src/shared/esforco-claude.ts`) gravam um nível por máquina (`claudeEffortByHost`), que vai no cabeçalho
-  `X-Meu-Bot-Claude-Effort` e vira `--effort`. "Padrão" não manda nada. O botão só existe quando o `/status` traz
+  `src/shared/esforco-claude.ts`) gravam uma escolha por máquina (`claudeEffortByHost`): um nível, que vai no cabeçalho
+  `X-Meu-Bot-Claude-Effort` e vira `--effort`, ou `"padrao"`, o "Padrão" do menu, que não manda nada. Sem escolha
+  guardada vale o nível em que a conta começa (`esforcoInicial`: Máximo no super admin, Baixo nas outras; decisão do
+  dono, 29 dez 2026), e o medidor já o mostra aceso (`escolhaQueVale`). O botão só existe quando o `/status` traz
   `esforcos`, e isso pede Claude Code 2.1.111 ou mais novo (`cliTemEsforco`): uma CLI que não conhece a opção
   recusaria o turno. Só vale nos turnos do app; WhatsApp e módulos seguem o padrão da conta.
 - **Esforço como adicional** (`meu-bot-esforco`, 29 dez 2026). Ver e escolher o nível é um produto à parte, que o Pro
-  não inclui (o super admin sempre tem). Onde ele está à venda no catálogo do canal, quem não o tem não vê as
-  barrinhas (sem cadeado: a oferta mora no cartão de Módulos › Adicionais) e todo turno do app vai em **Baixo**
-  (`esforcoDoTurno`, em `src/shared/esforco-claude.ts`; o main aplica em `src/main/conversa/esforco-adicional.ts ›
-  esforcoParaOTurno`, na conversa e na pergunta ao lado). A escolha guardada não se apaga: volta com a assinatura.
-  Fora de venda, ou com o catálogo sem resposta, tudo como antes. O direito vem da licença da conta ou da máquina da
-  janela, e o main guarda o estado de cada máquina por 5 min para o turno não esperar a rede a cada mensagem.
+  não inclui (o super admin sempre tem). Quem não o tem não vê as barrinhas (sem cadeado) e todo turno do app vai em
+  **Baixo**, esteja o produto à venda ou não (`esforcoDoTurno`, em `src/shared/esforco-claude.ts`; o main aplica em
+  `src/main/conversa/esforco-adicional.ts › esforcoParaOTurno`, na conversa e na pergunta ao lado). Antes da venda só o
+  super admin e a cortesia o têm. O cartão de Módulos › Adicionais aparece para quem o tem ("Ligado") e, com o produto
+  à venda no catálogo do canal, como oferta; fora de venda, quem não o tem não vê o cartão (`cartaoEsforco` devolve
+  null, como o do Acesso pela web). A escolha guardada não se apaga: volta com a assinatura. O direito vem da licença
+  da conta, que responde sem rede (o super admin e quem assinou não esperam a máquina nem o catálogo), ou da licença
+  da máquina da janela: o main guarda por 5 min o que ela disse, para o turno não esperar a rede a cada mensagem, e
+  não segura o turno por mais de 3 s. Máquina sem resposta e nada sabido dela: o direito não está provado, e o turno
+  vai em Baixo.
 - **Planejar** é um perfil do backend (`planejar`), só com ferramentas de leitura e web (`SO_LEITURA`, em `--tools`
   e `--allowedTools`), sem permissão total e sem MCP nenhum (`--strict-mcp-config`). **Não use
   `--permission-mode plan`**: no `-p`, o Claude Code 2.1.358 ainda gravou arquivo pelo Bash nesse modo.

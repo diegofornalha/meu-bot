@@ -3,7 +3,7 @@ import type { Compilacao } from "./depuracao";
 import type { PlanName } from "./licenca";
 import type { NavWorkspaces } from "./navegador";
 import type { ModeloClaude } from "../modelo-claude";
-import type { EsforcoClaude } from "../esforco-claude";
+import type { EscolhaDeEsforco } from "../esforco-claude";
 import type { GrupoMcp } from "../controle-externo";
 
 /**
@@ -32,8 +32,8 @@ export interface SettingsView {
   backendModelForHost: BackendModel;
   /** Modelo do Claude escolhido para a máquina da janela (botão embaixo do balão); null = o da conta dela. */
   claudeModelForHost: ModeloClaude | null;
-  /** Esforço do Claude escolhido para a máquina da janela; null = o padrão da conta dela. */
-  claudeEffortForHost: EsforcoClaude | null;
+  /** Esforço do Claude guardado para a máquina da janela: um nível ou "padrao"; null = a pessoa ainda não escolheu (vale o nível em que a conta começa). */
+  claudeEffortForHost: EscolhaDeEsforco | null;
   /** Porta padrão do backend (máquinas sem porta própria). */
   backendPort: number;
   /** Porta já resolvida para a máquina da janela que pediu (por máquina vence a padrão). */
@@ -102,8 +102,8 @@ export interface SettingsUpdate {
   backendModelForHost?: BackendModel;
   /** Modelo do Claude só para a máquina da janela que salvou; null volta ao da conta dela. */
   claudeModelForHost?: ModeloClaude | null;
-  /** Esforço do Claude só para a máquina da janela que salvou; null volta ao padrão da conta dela. */
-  claudeEffortForHost?: EsforcoClaude | null;
+  /** Esforço do Claude só para a máquina da janela que salvou: um nível, ou "padrao" para o Padrão do menu; null apaga a escolha. */
+  claudeEffortForHost?: EscolhaDeEsforco | null;
   backendPort?: number;
   /** Porta só para a máquina da janela que salvou (igual à padrão tira a exceção). */
   backendPortForHost?: number;

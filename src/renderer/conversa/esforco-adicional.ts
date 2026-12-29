@@ -8,7 +8,7 @@ import type { EsforcoEstado, ModuloAssinarResultado } from "../../shared/ipc";
 let estado: EsforcoEstado | null = null;
 const ouvintes: (() => void)[] = [];
 
-/** O estado lido por último (null = ainda não chegou: até lá, sem trava). */
+/** O estado lido por último (null = ainda não chegou: até lá o medidor não aparece, e o nível do turno é o main que decide). */
 export const estadoDoEsforco = (): EsforcoEstado | null => estado;
 export function aoMudarEsforco(fn: () => void): void { ouvintes.push(fn); }
 
