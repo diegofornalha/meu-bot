@@ -132,11 +132,13 @@ app. O checklist muda nisto:
   instala pelo cartão: é ele que liga o recurso em cada máquina. Diferente do Tema, entra em `ADDONS_DA_CONTA`: quem
   confere o direito é o app, a cada mensagem (cabeçalho `X-Meu-Bot-Perguntas`), porque em Este Mac a licença da conta
   não chega ao backend local; a compra não abre "Liberar na máquina". O repositório do módulo está no ar desde 29 dez
-  2026 (marca `sugestoes-v0.1.0`): o "Instalar" do cartão abre a prévia de Meus módulos com ele. Falta criar o produto
-  na AbacatePay: até lá, "Em breve" no Marketplace, e o cartão de Módulos só aparece para quem já tem o adicional. Na
-  compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Instalar"; com o módulo ligado, peça ao agente "me
-  pergunte com opções qual cor eu prefiro" e o cartão aparece na conversa; com uma conta Pro sem o adicional, continua
-  em "Assinar"; cancelada, o agente volta a perguntar em texto.
+  2026 (marca `sugestoes-v0.1.0`): o "Instalar" do cartão abre a prévia de Meus módulos com ele. **À venda no staging**
+  desde 29 dez 2026, com o produto do Modo Teste ("meu-bot Sugestões mensal"); falta a compra de teste e, depois dela, o
+  produto de produção: até lá, em produção, "Em breve" no Marketplace, e o cartão de Módulos só aparece para quem já tem
+  o adicional. Na compra de teste: o cartão passa de "Assinar · R$ 97/mês" para "Instalar"; com o módulo ligado, peça ao
+  agente "me pergunte com opções qual cor eu prefiro" e o cartão aparece na conversa; com uma conta Pro sem o adicional,
+  continua em "Assinar"; cancelada, o agente volta a perguntar em texto. A produção espera também a versão estável que
+  tem o cartão de perguntas (o backend 1.18.56 chega às máquinas com ela).
 
 ## A compra de teste
 
