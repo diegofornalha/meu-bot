@@ -137,11 +137,13 @@ function pintarLigacao(s) {
   if (s.fase === "fora") { aviso({ sub: nome, texto: `${foraDoAr(s)} Esta página entra sozinha quando ele voltar.`, outra: TROCAR }); return; }
   if (s.fase === "pedir") { aviso({ sub: nome, texto: "É a primeira vez deste navegador. O computador vai perguntar se pode, com um código igual ao que aparece aqui.", acao: { rotulo: "Pedir acesso", fazer: () => l.pedirAcesso() }, outra: TROCAR }); return; }
   if (s.fase === "codigo") { aviso({ sub: nome, codigo: codigoLegivel(s.codigo), texto: "Confira se o mesmo código está na tela do computador e clique em Permitir lá. Vale 5 minutos.", outra: TROCAR }); return; }
-  if (s.fase === "confirmar") { aviso({ sub: nome, codigo: codigoLegivel(s.codigo), texto: "O computador mostrou este mesmo código e você clicou em Permitir? Se nada apareceu lá, ou o código era outro, não continue.", acao: { rotulo: "Sim, era este código", fazer: () => l.confirmar() }, outra: { rotulo: "Não", fazer: () => escolher(false) } }); return; }
+  if (s.fase === "confirmar") { aviso({ sub: nome, codigo: codigoLegivel(s.codigo), texto: "O computador mostrou este mesmo código e você clicou em Permitir? Se nada apareceu lá, ou o código era outro, não continue.", acao: { rotulo: "Sim, era este código", fazer: () => l.confirmar() }, outra: { rotulo: "Não", fazer: naoEraOCodigo } }); return; }
   if (s.motivo === "login") { pedirLogin("Sua entrada venceu. Entre de novo para continuar."); return; }
   if (s.motivo === "chave") { aviso({ sub: nome, texto: "A chave deste computador mudou desde a última vez. Isso acontece se você reinstalou o meu-bot ou saiu da conta nele. Se não foi o caso, não continue.", acao: { rotulo: "Fui eu, pedir acesso de novo", fazer: () => l.pedirAcesso(true) }, outra: TROCAR }); return; }
   aviso({ sub: nome, texto: PAROU[s.motivo] ?? PAROU.falhou, acao: s.motivo === "sem-acesso" ? { rotulo: "Tentar de novo", fazer: () => l.ligar() } : { rotulo: "Pedir acesso de novo", fazer: () => l.pedirAcesso() }, outra: TROCAR });
 }
+/** Se a pessoa permitiu lá um código que não era o daqui, quem entrou foi outro: só no computador dá para tirar. */
+function naoEraOCodigo() { soltar(); aviso({ texto: "Este navegador não vai usar o computador. Se você clicou em Permitir lá, abra Módulos › Acesso pela web no computador e toque em \"Remover acesso\" em todos os que não reconhecer.", acao: { rotulo: "Voltar aos computadores", fazer: () => escolher(false) } }); }
 const foraDoAr = (s) => `Computador fora do ar${s.vistoEm === null ? "" : `, visto ${quando(s.vistoEm)}`}. Ele pode estar desligado, dormindo ou sem internet.`;
 function faixa(texto) { for (const f of [$("faixa"), $("faixa-conversa")]) { mostrar(f, texto !== null); f.textContent = texto ?? ""; } }
 
@@ -197,7 +199,7 @@ function sinal(s) {
 // O texto do agente é dele, não nosso: passa pela limpeza antes de virar página, sem imagem, formulário nem estilo.
 // Lista fechada, sem `id` nem `class`: a resposta não se passa por um botão da página nem toma o lugar de um. Não usar
 // USE_PROFILES aqui: ele troca as duas listas pelas dele.
-const LIMPEZA = { ALLOWED_TAGS: ["#text", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "del", "s", "u", "sub", "sup", "code", "pre", "kbd", "blockquote", "ul", "ol", "li", "a", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "details", "summary"], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false, ALLOWED_ATTR: ["href", "title", "start", "colspan", "rowspan", "target", "rel"], ALLOWED_URI_REGEXP: /^(?:https?|mailto):/i };
+const LIMPEZA = { ALLOWED_TAGS: ["#text", "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "strong", "b", "em", "i", "del", "s", "u", "sub", "sup", "code", "pre", "kbd", "blockquote", "ul", "ol", "li", "a", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "details", "summary"], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false, ADD_URI_SAFE_ATTR: ["start", "colspan", "rowspan"], ALLOWED_ATTR: ["href", "title", "start", "colspan", "rowspan", "target", "rel"], ALLOWED_URI_REGEXP: /^(?:https?|mailto):/i };
 DOMPurify.addHook("afterSanitizeAttributes", (n) => { if (n.tagName === "A") { n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener noreferrer"); } });
 const paraHtml = (texto) => DOMPurify.sanitize(marked.parse(texto, { async: false, gfm: true, breaks: true }), { ...LIMPEZA, RETURN_DOM_FRAGMENT: true });
 const bolhaDoAgente = (texto) => { const d = el("div", "m m-agente"); d.append(paraHtml(texto)); return d; };
