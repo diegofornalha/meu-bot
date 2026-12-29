@@ -30,7 +30,8 @@ import { listasDoApp } from "../lib/pagina-unica.js";
 import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblema, vistaDaOferta, type EsperaCompra } from "./modulos-oferta-core.js";
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, fraseDoTopo } from "./modulos-vitrine-core.js";
 import { codigoDaResposta } from "./modulos-resposta-core.js";
-import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
 export interface ModulosPageDeps {
@@ -93,7 +94,7 @@ const tamanho = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1,
 /** A compra de um produto não liberado (Este Mac ou máquina por SSH): o que está em andamento, a espera do pagamento e o último recado. */
 interface Compra { ocupado: "assinando" | "conferindo" | null; espera: EsperaCompra | null; erro: string | null; info: string | null }
 
-export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
+export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; repintarLista: () => void; pedirPlanilha: (a: { id: string; rotulo: string; link: string; aba: string; tipo: string }) => void; responderPagina: (id: string, ref: string) => void; abrirAba: (a: { id: string; caminho: string; titulo: string }) => "aberta" | "limite" | "sem-pagina"; naLateral: () => ModuloNaLateral[]; /** Os módulos de agente ligados, para o menu de modos. */ agentes: () => ModuloNaLateral[]; tirarDaLateral: (id: string) => void; abrirDaLateral: (id: string) => Promise<void>; daTelaVazia: () => ModuloNaLateral | null; escolherTelaVazia: (m: ModuloNaLateral | null) => void; prepararTelaVazia: () => Promise<void> | null } {
   const panel = el("section", "acervo-panel modulos-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
   let page: PageTab | null = null;
@@ -146,6 +147,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     try { localStorage.setItem(chaveDaLateral(deps.host()), JSON.stringify(lista)); } catch { /* opcional */ }
     deps.aoMudarLateral?.(lista);
   };
+  const agentes = (): ModuloNaLateral[] => { try { return lerDaLateral(localStorage.getItem(chaveDosAgentes(deps.host()))); } catch { return []; } };
   const decididos = (): string[] => { try { return lerDecididos(localStorage.getItem(chaveDosDecididos(deps.host()))); } catch { return []; } };
   const gravarDecididos = (ids: string[]): void => { try { localStorage.setItem(chaveDosDecididos(deps.host()), JSON.stringify(ids)); } catch { /* opcional */ } };
   /** A escolha da pessoa, na ficha ou no × da linha: fica decidida, e o padrão não volta a marcar. */
@@ -215,6 +217,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const tela = daTelaVazia();
     if (tela !== null && !telaVaziaVale(tela, listas.filter((l) => l.erroMaquina === null).flatMap((l) => l.modulos).map((m) => ({ id: m.id, ligado: m.estado.ligado })))) soltarDaTelaVazia(tela.id);
     marcarTelaVaziaPadrao(listas);
+    // Produto que a máquina não respondeu agora não muda nada: fica o que se sabia dele.
+    const mudos = new Set(listas.filter((l) => l.erroMaquina !== null).flatMap((l) => l.modulos).map((m) => m.id));
+    const ligados = todos.filter((m) => !mudos.has(m.id) && m.categoria === CATEGORIA_DE_AGENTE && m.estado.ligado && m.pagina !== null).map((m) => ({ id: m.id, rotulo: m.rotulo }));
+    try { localStorage.setItem(chaveDosAgentes(deps.host()), JSON.stringify([...ligados, ...agentes().filter((a) => mudos.has(a.id))])); } catch { /* opcional */ }
   };
 
   /* ---------- dados ---------- */
@@ -1073,6 +1079,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     abrirAba,
     repintarLista,
     naLateral,
+    agentes,
     tirarDaLateral,
     abrirDaLateral,
     daTelaVazia,

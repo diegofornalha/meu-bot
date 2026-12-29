@@ -82,6 +82,9 @@ export function destinoDaLinha(m: { pagina: unknown; ligado: boolean } | null, p
   return m.pagina !== null && m.ligado && podeAbrir ? "pagina" : "ficha";
 }
 
+/** Os módulos de agente ligados nesta máquina, como o app os viu por último: o menu de modos os mostra sem esperar a lista. */
+export const chaveDosAgentes = (host: string): string => `modulos:agentes:${host}`;
+
 /** Os ids já decididos: lista de ids válidos, sem repetir. */
 export function lerDecididos(raw: string | null): string[] {
   let v: unknown;

@@ -121,6 +121,9 @@ lugar único desta regra; o mecanismo da corrente e do fallback está em [agente
 4. O `GET /v1/meu-bot/status` informa a corrente em `providers` (`name`, `type`, `available`, `reserva` e, quando há,
    `rotulo` e `modulo`). O app monta a lista de modelos a partir daí (`src/shared/modelos.ts`, #515): o motor aparece
    no menu de modos e na paleta com o `rotulo` que o módulo deu. Nenhum nome de provedor está escrito no app.
+   No menu de modos os modelos ficam agrupados pelo `modulo` (`gruposDeAgentes`). O nome do grupo é o `rotulo` do
+   manifesto, e o módulo ligado com página e `categoria: "Agente de IA"` aparece mesmo sem modelo, para a pessoa entrar.
+   Com outro agente, o menu também escolhe o modelo das conversas novas da máquina (`padraoNoMenu`).
 5. Do backend 1.18.46 em diante os provedores dos módulos são relidos a cada uso (`provedoresAgora`, `server.js`):
    ligar ou desligar um módulo vale na hora, e quem está respondendo termina. Antes disso eram lidos só na subida: por
    isso o instalador do Grok marca `ligado` ele mesmo e reinicia o backend.
