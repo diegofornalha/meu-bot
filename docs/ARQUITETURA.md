@@ -24,6 +24,7 @@ O app é organizado por **domínio**: cada pasta é dona de um assunto, com as r
 | `suporte/`, `client/`, `admin/` | Suporte: código de suporte; lado da pessoa; lado do meu-bot-admin |
 | `ipc/` | Registro dos canais (shared/client/admin) e a política de variante de cada canal |
 | `extensao-gmail/` | Extensões embutidas no Navegador (CRM no Gmail, autenticador) |
+| `tema/` | Tema do app: o único lugar que decide o claro ou escuro (`nativeTheme`), a paleta de cada janela e o adicional Tema pelo chat (`docs/guia/app.md`) |
 
 Regras:
 - **Dependência de fora para dentro:** `ipc/` e `main.ts` chamam os domínios; um domínio não importa `ipc/`.

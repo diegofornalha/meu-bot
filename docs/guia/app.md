@@ -2,6 +2,38 @@
 
 > Parte do diário técnico do meu-bot, dividido por assunto em 27 out 2026. Índice: [../GUIA.md](../GUIA.md). Mapa do código: [../ARQUITETURA.md](../ARQUITETURA.md).
 
+## Tema personalizado, do módulo "Tema pelo chat" (29 dez 2026)
+
+Adicional pago à parte (`meu-bot-tema`, R$ 97/mês; o Pro não o inclui, o super admin sempre tem). Só no meu-bot: o
+Claude Code Compartilhado, os apps de admin e os de página única ficam com o tema do app (`temTema`,
+`src/shared/tema.ts`).
+
+- **O tema** é um nome, quatro cores (`destaque`, `fundo`, `texto`, `lateral`), o `contraste` (0 a 1) e a `fonte`
+  (`padrao`, `serifa`, `mono`). `derivarTema` tira disso as 18 propriedades de `tokens.css` (`TOKENS_DO_TEMA`), em
+  OKLab, com os degraus medidos nas cores do próprio app: o tema inicial com contraste 0,5 fica praticamente igual ao
+  que já era. O fundo escolhido nunca muda. Texto, destaque e barra lateral andam só o quanto precisam para se ler (4,5
+  no texto, 3 no destaque e nos estados), e a tela conta o que o app ajustou (`fraseDosAjustes`). Cor nova em
+  `tokens.css` que deva seguir o tema entra em `TOKENS_DO_TEMA`.
+- **Nas janelas** (`src/main/tema/tema.ts`, o único lugar que decide o `nativeTheme.themeSource`): cada janela do app
+  recebe a paleta por `webContents.insertCSS`. O Chromium põe essa folha **antes** das folhas da página, então o seletor
+  é `:root:root`: um `:root` simples perderia para o `tokens.css` (medido no Electron 44). A folha morre com o documento e
+  volta a cada página que a janela carrega. O claro ou escuro sai do fundo do tema, e é só isso que as páginas de módulo
+  e o Navegador seguem.
+- **O que fica guardado:** um tema só, para todas as máquinas, em `temaPersonalizado` no `settings.json` do app, com o
+  estado anterior para o Desfazer. Voltar ao tema do app, ou escolher claro ou escuro, não apaga o da pessoa.
+- **Quem pode mudar** (`src/main/tema/tema-adicional.ts`): a janela com o adicional (na conta ou na licença da máquina)
+  **e** o módulo `tema` ligado na máquina dela (`temaHosts`, anotado quando o app lê, liga ou desliga os módulos). É por
+  isso que o cartão de Configurações nasce ao instalar, sem reiniciar. Voltar ao tema do app vale sempre. Sem o
+  adicional, lido com certeza em todas as janelas abertas, o app volta ao tema dele e guarda o da pessoa (`suspenso`);
+  uma falha de leitura não muda nada.
+- **A tela** é `configuracoes/tema-personalizado.ts` (o que mostrar em cada caso: `lib/tema-personalizado-core.ts`), e o
+  cartão de Módulos, `modulos/modulos-tema-core.ts`. Arrastar o seletor de cor manda dezenas de mudanças com o mesmo
+  `gesto`, que contam como uma só para o Desfazer.
+- **O módulo** mora no repositório dele (`meu-bot-modulos/meu-bot-tema`) e só grava, na máquina, as regras de como o
+  agente propõe um tema. Quem muda a tela é sempre o app.
+- **Testes:** `tema-core` (cores, leitura e uma grade de combinações em que tudo tem de se ler), `tema-estado` (Desfazer,
+  suspenso, direito), `tema-tela`, `modulos-tema` e `tema-nativo`, em `scripts/tests/`.
+
 ## Tutoriais pelo plano e "Módulos gratuitos" (29 dez 2026)
 
 - **Tutoriais:** o campo `pagina` da ficha do tutorial (`lib/tutoriais.ts`) diz sem qual página ele não se faz: o 9

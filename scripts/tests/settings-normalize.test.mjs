@@ -188,3 +188,13 @@ test("controle externo no Windows: arquivo de antes dele existir lá desliga uma
   assert.equal(normalizeSettings(antigo).mcpLigado, true, "normalizar não desliga: quem decide é o settings.ts, uma vez");
   for (const lixo of [null, undefined, "x", 3, []]) assert.equal(desligaControleDeAntes(lixo, "win32"), false);
 });
+
+test("tema personalizado: nasce sem nenhum; o que não confere cai fora, e as máquinas do módulo só entram válidas e uma vez", () => {
+  const vazio = { tema: null, ligado: false, anterior: null, suspenso: false };
+  assert.deepEqual(defaultSettings().temaPersonalizado, vazio); assert.deepEqual(defaultSettings().temaHosts, []);
+  const tema = { nome: "Rosa", destaque: "#d6336c", fundo: "#fff5f8", texto: "#2b1a21", lateral: "#fde7ef", contraste: 0.5, fonte: "padrao" };
+  assert.deepEqual(normalizeSettings({ temaPersonalizado: { tema, ligado: true } }).temaPersonalizado, { ...vazio, tema, ligado: true });
+  assert.deepEqual(normalizeSettings({ temaPersonalizado: { tema: { ...tema, fundo: "rosa" }, ligado: true } }).temaPersonalizado, vazio);
+  assert.deepEqual(normalizeSettings({ temaHosts: ["local", "x y", 7, "colima", "local"] }).temaHosts, ["local", "colima"]);
+  assert.deepEqual(normalizeSettings({ temaPersonalizado: "rosa", temaHosts: "local" }).temaHosts, []);
+});

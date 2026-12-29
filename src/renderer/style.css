@@ -560,6 +560,24 @@ body.duo-fechado #settings-dialog #tema-escolha { flex-basis: 100%; }
 #settings-dialog #tema-escolha button { flex: 1 1 auto; min-height: var(--h-1); font-size: var(--t-2); line-height: 1.25; }
 body.duo-fechado #settings-dialog #tema-escolha button { min-height: var(--h-2); padding: 4px 6px; }
 #settings-dialog #tema-escolha button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Com "Personalizado" (módulo Tema pelo chat) são quatro: no Duo fechado não cabem numa linha e ficam dois a dois. */
+body.duo-fechado #settings-dialog #tema-escolha:has([data-tema="personalizado"]:not([hidden])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Os campos do cartão "Tema personalizado" (configuracoes/tema-personalizado.ts), uma linha de ajuste cada: a cor com o
+   código dela ao lado, o contraste com a porcentagem. No Duo fechado crescem para o dedo. */
+.tema-cor, .tema-contraste { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+#settings-dialog .tema-nome, #settings-dialog .tema-cor > input { box-sizing: border-box; height: var(--h-2); font-size: var(--t-2); }
+#settings-dialog .tema-nome { flex: 0 1 240px; min-width: 0; }
+#settings-dialog .tema-cor > input.mono { flex: none; width: 92px; }
+#settings-dialog .tema-cor > input[type="color"] { flex: none; width: 48px; padding: 3px; cursor: pointer; }
+.tema-cor > input::-webkit-color-swatch-wrapper { padding: 0; }
+.tema-cor > input::-webkit-color-swatch { border: 0; border-radius: var(--r-1); }
+#settings-dialog .tema-contraste > input { width: 180px; min-width: 0; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.tema-contraste > .cfg-contagem { flex: none; min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+body.duo-fechado #settings-dialog .tema-nome, body.duo-fechado #settings-dialog .tema-cor > input { height: var(--h-3); }
+.tema-pe, .tema-colar { display: flex; flex-direction: column; gap: var(--s-3); }
+.tema-pe > .hint { max-width: 76ch; margin: 0; line-height: 1.45; }
+.tema-pe > .hint:empty, .tema-colar[hidden] { display: none; }
+.tema-pe > .hint.bad { color: var(--bad); }
 /* No admin a vista é sempre a completa: o interruptor não teria efeito. */
 body.admin-mode #recursos-avancados-linha { display: none; }
 body.admin-mode #recursos-avancados-linha + .cfg-ajuste { border-top: 0; }

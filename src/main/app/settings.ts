@@ -13,6 +13,7 @@ import {
   type SettingsFile,
  normalizeFavoritos, mesclarCamposPerdidos, type NavFavoritoItem, ehDeAntesDaVistaSimples, desligaControleDeAntes } from "./settings-normalize";
 import { compareVersions } from "../atualizacao/updater-core";
+import type { TemaGuardado } from "../tema/tema-core";
 
 export { isBackendModel, isValidHost } from "./settings-normalize";
 
@@ -97,6 +98,22 @@ export function setBackendPortForHost(host: string, port: number): void {
   persist();
 }
 export const getTheme = (): Theme => file.theme;
+/** O tema personalizado guardado (módulo "Tema pelo chat"). Quem decide o que entra e aplica nas janelas é o src/main/tema. */
+export const getTemaGuardado = (): TemaGuardado => file.temaPersonalizado;
+export function setTemaGuardado(g: TemaGuardado): void {
+  if (g === file.temaPersonalizado) return;
+  file.temaPersonalizado = g;
+  persist();
+}
+/** O módulo Tema pelo chat está ligado nesta máquina, pela última vez que o app leu os módulos dela. */
+export const isTemaHost = (host: string): boolean => file.temaHosts.includes(host);
+/** Anota o que a máquina disse; devolve se mudou (quem anota avisa as janelas). */
+export function setTemaHost(host: string, ligado: boolean): boolean {
+  if (!isValidHost(host) || isTemaHost(host) === ligado) return false;
+  file.temaHosts = ligado ? [...file.temaHosts, host] : file.temaHosts.filter((h) => h !== host);
+  try { persist(); } catch { /* cortesia: a próxima leitura dos módulos anota de novo */ }
+  return true;
+}
 export const getContextBudget = (): number => file.contextBudgetTokens;
 export const getMemoryEveryTurns = (): number => file.memoryEveryTurns;
 /** Zoom da interface (nível -8..8, 0 = 100%); quem aplica nas janelas é zoom.ts. */

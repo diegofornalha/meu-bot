@@ -21,6 +21,7 @@ import type { ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, Mod
 import type { BackendStatusEvent, InstallBackendResult, TailscaleSshResult } from "./maquina";
 import type { BrowserAgentState, BrowserExtensionInfo, BrowserOpenInfo, NavFavorito, NavWhatsappInfo, NavWorkspaces } from "./navegador";
 import type { RecursoEvento, RecursoInfo } from "./recurso";
+import type { TemaEstado, TemaPedido } from "./tema";
 import type { MotorNovoUsuario, AcessosVisao, AdminAction, AdminHealth, AtribuirMaquinaResultado, AuditoriaVisao, UsuariosVisao, MedidorVisao, ElasticaModo, PrepararId, PrepararVisao, BackupIndiceView, BackupRestauracao, BotChat, BotMenuAction, BotMessage, SuporteMensagem, ProdutoMvp, SupportInfo, SupportProgress, SupportShare, CgEstado, LpEstado, LpAviso } from "./suporte";
 import type { TypingChoice, WaMarkPatch, WhatsappAlvo, WhatsappArchive, WhatsappChat, WhatsappEvent, WhatsappGroupAgent, WhatsappGroupArchive, WhatsappGroupMenuAction, WhatsappGroupPatch, WhatsappGroups, WhatsappMenuAction, WhatsappAgente, WhatsappReplyChoice, WhatsappStatus, WhatsappSugestaoPedido, WhatsappSugestoes, WhatsappThreadMessage, UazapiAcao, UazapiEntrada, UazapiInfo } from "./whatsapp";
 
@@ -111,6 +112,8 @@ export interface MainEvents {
   "recados:mudou": RecadoApp[];
   /** A licença desta máquina mudou por baixo (a da conta foi renovada ou tirada): a janela relê. */
   "license:changed": Record<string, never>;
+  /** O tema personalizado mudou (o tema, o uso dele, o adicional ou o módulo numa máquina): cada janela relê o estado dela (`temaEstado`). */
+  "tema:changed": Record<string, never>;
   /** Terminal: bytes crus do shell (o xterm decodifica) e o fim da sessão. */
   "term:data": { id: string; data: Uint8Array };
   "term:exit": { id: string; code: number; detail: string | null };
@@ -391,6 +394,18 @@ export interface MeuBotClientApi {
   esforcoConferir(): Promise<EsforcoEstado>;
   /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
   esforcoAssinar(): Promise<ModuloAssinarResultado>;
+  /** O tema personalizado nesta janela: o adicional Tema pelo chat, o módulo na máquina dela e o tema guardado. `fresco`: relê a licença da máquina agora. */
+  temaEstado(fresco?: boolean): Promise<TemaEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */
+  temaConferir(): Promise<TemaEstado>;
+  /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
+  temaAssinar(): Promise<ModuloAssinarResultado>;
+  /** Muda campos do tema e passa a usá-lo, em todas as janelas. Só com o adicional e o módulo ligado na máquina da janela. */
+  temaDefinir(pedido: TemaPedido): Promise<TemaEstado>;
+  /** Usar o tema guardado (true; pede o adicional e o módulo) ou voltar ao tema do app (false; vale sempre). */
+  temaUsar(usar: boolean): Promise<TemaEstado>;
+  /** Volta ao que era antes da última mudança do tema. */
+  temaDesfazer(): Promise<TemaEstado>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;
   /** Desmarca a retomada sozinha desta conversa (a resposta parou no limite de uso; src/shared/retomada.ts). */

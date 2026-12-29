@@ -1,7 +1,8 @@
 /** Janela flutuante de entrada rápida, aberta por atalho global (ideia do Hermes Desktop). */
-import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme, screen } from "electron";
+import { app, BrowserWindow, globalShortcut, ipcMain, screen } from "electron";
 import path from "node:path";
 import { parseAccelerator } from "./accelerator";
+import { coresDaJanela } from "../tema/tema";
 import type { QuickEntryStatus } from "../../shared/ipc";
 
 let quickWin: BrowserWindow | null = null;
@@ -61,7 +62,7 @@ function createQuickWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 560, height: 132, show: false, frame: false, resizable: false, movable: true, minimizable: false, maximizable: false,
     alwaysOnTop: true, skipTaskbar: true, hiddenInMissionControl: true, type: "panel",
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#1a1d23" : "#ffffff",
+    backgroundColor: coresDaJanela().cartao,
     webPreferences: {
       preload: path.join(__dirname, "..", "..", "preload", "quick-entry-preload.js"),
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false,
