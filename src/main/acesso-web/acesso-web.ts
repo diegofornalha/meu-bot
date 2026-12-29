@@ -153,7 +153,8 @@ let confirmando = false;
 export async function permitirAcessoWeb(win: BrowserWindow): Promise<AcessoWebEstado> {
   const e = await estadoDoAcessoWeb();
   if (!e.liberado) throw new Error("ele não está liberado para esta conta");
-  if (e.ligado || confirmando) return e;
+  if (e.ligado) return e;
+  if (confirmando) throw new Error("a confirmação já está aberta");
   confirmando = true;
   try {
     const r = await dialog.showMessageBox(win, {
