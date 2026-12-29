@@ -545,7 +545,8 @@ da faixa a partir de 860 px.
   que o módulo está ligado. Quem já usava instala uma vez em cada máquina.
 - **Quem libera continua aqui:** a tabela `ADICIONAIS_DO_APP` (`src/shared/adicionais.ts`) e um portão só
   (`src/main/licenca/adicional.ts`, canais `adicional:*`) no lugar dos três canais por adicional. Em que máquina o
-  módulo de cada um está ligado fica em `settings.adicionaisHosts`, anotado a cada listagem dos módulos.
+  módulo de cada um está ligado fica em `settings.adicionaisHosts`, anotado a cada listagem dos módulos e numa leitura
+  só disso quando a janela da máquina abre (quem abre direto na conversa não passa pela página Módulos).
 - **O piloto foi a Fila de mensagens** ([meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila)), a menor. A
   ordem dos próximos, um por PR, com o que cada um pede a mais do encaixe: Anexos na conversa, Status line, Esforço
   do Claude, Tema pelo chat (o motor vai para o repositório que já tem as regras), Sugestões, Inspector e Acesso pela

@@ -36,6 +36,38 @@ export function moduloLigadoNasListas(listas: readonly Pick<ModulosLista, "erroM
   return listas.some((l) => l.modulos.some((m) => m.id === id && m.estado.ligado));
 }
 
+/** A leitura que deu certo vale por este tempo: depois dele, a próxima pergunta da janela lê a máquina de novo. */
+export const LEITURA_VALE_MS = 5 * 60_000;
+
+/**
+ * A leitura dos módulos de adicional de cada máquina fora da página Módulos. O app anota o módulo quando a página lista
+ * os módulos e quando ele mesmo liga, desliga ou remove um; mas a janela que abre direto na conversa não passa por lá,
+ * e o módulo instalado por outro computador (ou por outro app neste Mac, que guarda as configurações dele) deixava o
+ * adicional parado até a pessoa abrir a página. Então, na primeira pergunta da janela de uma máquina, o app lê nela só
+ * os módulos de `ids` (`ler`: um comando) e entrega o que ela disse de cada um (`entregar`).
+ *
+ * Uma leitura por máquina de cada vez; a que deu certo vale por LEITURA_VALE_MS (o módulo pode ter sido instalado ou
+ * removido por outro computador com este app aberto); a máquina que não respondeu (`null`, ou a leitura lançou) é
+ * lida de novo na próxima pergunta, sem intervalo: quem reconecta em seguida não espera. Não lança.
+ */
+export function criarLeituraDosModulos(dep: { ler(maquina: string, ids: readonly string[]): Promise<Record<string, boolean> | null>; agora(): number; erro(maquina: string, e: unknown): void }): (maquina: string, ids: readonly string[], entregar: (id: string, ligado: boolean) => void) => void {
+  const pes = new Map<string, "lendo" | { lidaEm: number }>();
+  return (maquina, ids, entregar) => {
+    const pe = pes.get(maquina);
+    if (pe === "lendo" || (pe !== undefined && dep.agora() - pe.lidaEm < LEITURA_VALE_MS)) return;
+    pes.set(maquina, "lendo");
+    void (async (): Promise<void> => {
+      let lido: Record<string, boolean> | null = null;
+      try { lido = await dep.ler(maquina, ids); } catch (e) { dep.erro(maquina, e); }
+      if (lido === null) { pes.delete(maquina); return; }
+      pes.set(maquina, { lidaEm: dep.agora() });
+      for (const [id, ligado] of Object.entries(lido)) {
+        try { entregar(id, ligado); } catch (e) { dep.erro(maquina, e); }
+      }
+    })();
+  };
+}
+
 /**
  * O recurso do adicional roda no processo principal? Com o direito e o módulo ligado em pelo menos uma máquina: o
  * processo é um só para todas as janelas, e sem máquina nenhuma com o módulo não há quem o use.

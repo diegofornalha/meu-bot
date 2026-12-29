@@ -5,17 +5,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 const { ADICIONAIS_DO_APP, regraDoAdicional, regraDoModulo } = require("../../dist/shared/adicionais.js");
-const { direitoAoAdicional, moduloLigadoNasListas, adicionalRodaNoApp, adicionalRodaNaMaquina } = require("../../dist/main/licenca/adicional-core.js");
+const { direitoAoAdicional, moduloLigadoNasListas, adicionalRodaNoApp, adicionalRodaNaMaquina, criarLeituraDosModulos, LEITURA_VALE_MS } = require("../../dist/main/licenca/adicional-core.js");
 const { acessoAddonNaLicenca } = require("../../dist/main/licenca/licenca.js");
 const { ADDONS } = require("../../dist/main/app/variant-core.js");
 const { ID_DE_RECURSO_RE } = require("../../dist/main/recursos/recursos-core.js");
 const { linkDoRepo } = require("../../dist/main/modulos/modulos-fonte-core.js");
-const { parseManifesto: parseModulos } = require("../../dist/main/modulos/modulos-core.js");
+const { parseManifesto: parseModulos, estadoSh, parseEstado, ligadosNoEstado } = require("../../dist/main/modulos/modulos-core.js");
 const { defaultSettings, normalizeSettings } = require("../../dist/main/app/settings-normalize.js");
 const { CLIENT_CHANNELS } = require("../../dist/main/ipc/ipc-policy.js");
 const { vistaDoAdicional } = await import("../../dist/renderer/recursos/adicional-core.js");
@@ -99,6 +101,87 @@ test("o módulo na máquina: ligado só com o módulo do adicional ligado na lis
   assert.equal(moduloLigadoNasListas([listaDe([modulo({ id: "tema" }), modulo({ id: "sugestoes" })])], "fila"), false, "o módulo de outro adicional não conta");
   assert.equal(moduloLigadoNasListas([listaDe([]), listaDe([modulo()])], "fila"), true, "em qualquer das listas da máquina (o produto e os importados)");
   assert.equal(moduloLigadoNasListas([listaDe([modulo()]), listaDe([], "a máquina não respondeu")], "fila"), null, "uma lista com erro: fica o que se sabia");
+});
+
+test("o pé dos módulos numa máquina: o roteiro de verdade numa pasta de mentira; o que ela não disse não vira desligado", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "adicional-home-"));
+  try {
+    const ler = (ids) => { const r = spawnSync("bash", ["-c", estadoSh(ids)], { env: { ...process.env, HOME: home }, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return ligadosNoEstado(parseEstado(r.stdout), ids); };
+    assert.deepEqual(ler(["tema", "fila"]), { tema: false, fila: false }, "máquina sem a pasta dos módulos: nenhum está ligado");
+    const pasta = (id) => path.join(home, ".local", "share", "meu-bot", "modulos", id);
+    fs.mkdirSync(pasta("fila"), { recursive: true });
+    fs.writeFileSync(path.join(pasta("fila"), "VERSION"), "0.1.0\n");
+    assert.deepEqual(ler(["tema", "fila"]), { tema: false, fila: false }, "instalado e desligado");
+    fs.writeFileSync(path.join(pasta("fila"), "ligado"), "");
+    assert.deepEqual(ler(["tema", "fila"]), { tema: false, fila: true });
+    assert.deepEqual(ler(["tema"]), { tema: false }, "só o que foi pedido");
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+  // A máquina que não disse nada de um módulo (saída cortada, linha estranha) não o dá por desligado.
+  assert.deepEqual(ligadosNoEstado(parseEstado("mod=fila ligado=1 versao=0.1.0 preenchidas= opcoes=\nlixo\n"), ["tema", "fila"]), { fila: true });
+  assert.deepEqual(ligadosNoEstado(parseEstado(""), ["tema", "fila"]), {});
+  assert.deepEqual(ligadosNoEstado({}, ["constructor", "__proto__", "toString"]), {});
+});
+
+test("a leitura na abertura da janela: uma por máquina de cada vez, vale por um tempo, e quem não respondeu é lida de novo", async () => {
+  let agora = 1_000_000;
+  const pedidos = [], erros = [], entregues = [];
+  let responder = [];
+  const ler = criarLeituraDosModulos({
+    ler: (maquina, ids) => { pedidos.push(`${maquina}:${ids.join("+")}`); return new Promise((resolve, reject) => { responder.push({ resolve, reject }); }); },
+    agora: () => agora,
+    erro: (maquina, e) => { erros.push(`${maquina}: ${e.message}`); },
+  });
+  const entregar = (maquina) => (id, ligado) => { entregues.push(`${maquina} ${id}=${ligado}`); };
+  const assentar = () => new Promise((r) => { setImmediate(r); });
+  const IDS = ["tema", "fila"];
+
+  // A janela pergunta três vezes ao abrir (o tema e cada adicional): uma leitura só.
+  ler("local", IDS, entregar("local")); ler("local", IDS, entregar("local")); ler("local", IDS, entregar("local"));
+  assert.deepEqual(pedidos, ["local:tema+fila"]);
+  // Outra máquina não espera a primeira.
+  ler("vps", IDS, entregar("vps"));
+  assert.deepEqual(pedidos, ["local:tema+fila", "vps:tema+fila"]);
+  assert.deepEqual(entregues, [], "nada é entregue antes de a máquina responder");
+
+  responder[0].resolve({ tema: false, fila: true });
+  await assentar();
+  assert.deepEqual(entregues, ["local tema=false", "local fila=true"]);
+
+  // Leu há pouco: as perguntas seguintes (a conta mudou, o cartão repintou) não leem de novo.
+  agora += LEITURA_VALE_MS - 1;
+  ler("local", IDS, entregar("local"));
+  assert.equal(pedidos.length, 2);
+  // Passado o prazo, a próxima pergunta lê: o módulo pode ter sido instalado ou removido por outro computador.
+  agora += 1;
+  ler("local", IDS, entregar("local"));
+  assert.deepEqual(pedidos.slice(2), ["local:tema+fila"]);
+  responder[2].resolve({ tema: false, fila: false });
+  await assentar();
+  assert.deepEqual(entregues.slice(2), ["local tema=false", "local fila=false"]);
+
+  // A máquina que não respondeu: nada é entregue (fica o que o app sabia) e a pergunta seguinte lê de novo, sem esperar.
+  responder[1].resolve(null);
+  await assentar();
+  assert.equal(entregues.filter((e) => e.startsWith("vps")).length, 0);
+  ler("vps", IDS, entregar("vps"));
+  assert.deepEqual(pedidos.slice(3), ["vps:tema+fila"]);
+  // A leitura que lança vale como sem resposta, e o erro vai para o registro.
+  responder[3].reject(new Error("ssh caiu"));
+  await assentar();
+  assert.deepEqual(erros, ["vps: ssh caiu"]);
+  ler("vps", IDS, entregar("vps"));
+  assert.equal(pedidos.length, 5);
+  // Quem recebe e lança num módulo não tira o seguinte nem deixa uma promessa rejeitada para trás.
+  responder[4].resolve({ tema: true, fila: true });
+  ler("vps", IDS, (id) => { throw new Error("não devia ser chamado: a leitura em curso é a da pergunta anterior"); });
+  await assentar();
+  assert.deepEqual(entregues.slice(4), ["vps tema=true", "vps fila=true"]);
+  agora += LEITURA_VALE_MS;
+  ler("vps", IDS, (id, ligado) => { if (id === "tema") throw new Error("não gravei"); entregues.push(`vps ${id}=${ligado}`); });
+  responder[5].resolve({ tema: true, fila: false });
+  await assentar();
+  assert.deepEqual(erros.slice(1), ["vps: não gravei"]);
+  assert.deepEqual(entregues.slice(6), ["vps fila=false"]);
 });
 
 test("onde o recurso roda: no processo, com o direito e alguma máquina; na janela, só na máquina com o módulo", () => {
@@ -236,13 +319,24 @@ test("a janela: sem recurso que fique com a mensagem, a caixa trava durante a re
 test("o main: a máquina é sempre a da janela, e toda leitura ou mudança de módulo reaplica os recursos", () => {
   const c = ler("src/main/ipc/client.ts");
   assert.match(c, /handleClient\("recursos:lista", \(event\) => recursosInfo\(ctxOf\(event\)\.host\)\);/);
-  assert.match(c, /handleClient\("adicional:estado", async \(event, payload: unknown\) => estadoDoAdicional\(addonDe\(payload\), ctxOf\(event\)\.host\)\);/);
+  assert.match(c, /handleClient\("adicional:estado", async \(event, payload: unknown\) => \{ const h = ctxOf\(event\)\.host; lerModulosDaJanela\(h\); return estadoDoAdicional\(addonDe\(payload\), h\); \}\);/);
   assert.match(c, /handleClient\("adicional:conferir", async \(event, payload: unknown\) => conferirAdicional\(addonDe\(payload\), ctxOf\(event\)\.host\)\);/);
   // A listagem (a página Módulos, a atualização das fontes) e o ligar, desligar e remover de um módulo.
   assert.match(c, /if \(anotarModulosDosAdicionais\(host, listas\)\) reaplicarRecursos\(\);/);
   assert.match(c, /if \(moduloDoAdicionalMudou\(host, id, ligado\)\) reaplicarRecursos\(\);/);
   assert.equal(c.split("mudouModulo(h.host, id, ").length - 1, 3, "ligar, desligar e remover avisam");
   assert.doesNotMatch(c.replace(/const mudouModulo = [^\n]*\n/, ""), /\bmoduloMudou\(h\.host/, "ninguém avisa só o tema");
+  // A janela que abre direto na conversa: a pergunta pelo tema ou por um adicional lê os módulos deles na máquina dela,
+  // e o que ela disser passa pelo mesmo aviso do ligar e do desligar (o tema e os adicionais).
+  assert.match(c, /const MODULOS_DE_ADICIONAL: readonly string\[\] = \[MODULO_TEMA, \.\.\.ADICIONAIS_DO_APP\.map\(\(r\) => r\.modulo\)\];/);
+  assert.match(c, /const lerModulosDaJanela = \(host: string\): void => \{ lerModulosNaAbertura\(host, MODULOS_DE_ADICIONAL, \(id, ligado\) => \{ mudouModulo\(host, id, ligado\); \}\); \};/);
+  assert.match(c, /handleClient\("tema:estado", \(event, p: unknown\) => \{ const h = ctxOf\(event\)\.host; lerModulosDaJanela\(h\); return estadoDoTema\(h, /);
+  const a = ler("src/main/licenca/adicional.ts");
+  assert.match(a, /export const lerModulosNaAbertura = criarLeituraDosModulos\(\{/);
+  assert.match(a, /const lido = await modulosLigados\(host, ids\);/);
+  // A leitura é um comando só na máquina: o pé dos módulos pedidos, sem a lista inteira (licença e fontes dos produtos).
+  const m = ler("src/main/modulos/modulos.ts");
+  assert.match(m, /export async function modulosLigados\(host: string, ids: readonly string\[\]\): Promise<Record<string, boolean> \| null> \{\n  const r = await runSsh\(host, `\$\{estadoSh\(ids\)\}\\n`, 15_000\);\n  return r\.code === 0 \? ligadosNoEstado\(parseEstado\(r\.stdout\), ids\) : null;\n\}/);
   // No carregador: cada janela recebe a lista da máquina dela, e o canal de um adicional não atende a máquina sem o módulo.
   const rec = ler("src/main/recursos/recursos.ts");
   assert.match(rec, /win\.webContents\.send\("recursos:mudou", recursosInfo\(maquina\)\);/);

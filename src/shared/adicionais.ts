@@ -22,7 +22,8 @@ export interface RegraDoAdicional {
   recurso: string;
   /**
    * O módulo dele na máquina: o `id` do `modulos.json` do repositório. É por ele que o app sabe em que máquina o
-   * adicional está ligado (a listagem dos módulos de cada uma), e é a ficha que o cartão abre.
+   * adicional está ligado (a listagem dos módulos de cada uma e a leitura na abertura da janela dela), e é a ficha que
+   * o cartão abre.
    */
   modulo: string;
   /**

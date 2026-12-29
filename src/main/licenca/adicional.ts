@@ -7,7 +7,8 @@
  *
  * O direito vale pela licença da conta (`licencaDaConta`), sem "Liberar na máquina". O módulo é da máquina: a pessoa
  * o importa do repositório do adicional (Módulos › Meus módulos, pelo "Instalar" do cartão), e o app anota o que cada
- * máquina disse na última listagem dos módulos dela, como faz com o Tema pelo chat (src/main/tema/tema-adicional.ts).
+ * máquina disse por último: na listagem dos módulos dela, como faz com o Tema pelo chat
+ * (src/main/tema/tema-adicional.ts), e numa leitura só disso quando a janela dela abre (`lerModulosNaAbertura`).
  */
 import type { AdicionalEstado, ModuloAssinarResultado, ModulosLista } from "../../shared/ipc";
 import { ADICIONAIS_DO_APP, regraDoAdicional, regraDoModulo, type RegraDoAdicional } from "../../shared/adicionais";
@@ -15,8 +16,9 @@ import { hostsDoAdicional, setAdicionalHost } from "../app/settings";
 import { atualizarConta, contaView } from "../conta/conta";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
+import { modulosLigados } from "../modulos/modulos";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { direitoAoAdicional, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
+import { criarLeituraDosModulos, direitoAoAdicional, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
 import { acessoAddonNaLicenca, testeOk } from "./licenca";
 import { licencaDaConta } from "./licenca-maquina";
 
@@ -77,6 +79,24 @@ export function anotarModulosDosAdicionais(host: string, listas: readonly Modulo
   }
   return mudou;
 }
+/**
+ * A janela desta máquina perguntou por um adicional (ou pelo tema): se o app ainda não leu os módulos dela, ou leu há
+ * mais de 5 minutos, lê agora, por trás (a resposta à janela não espera), e entrega o que ela disse de cada módulo de
+ * `ids`.
+ * Quem chama diz quais são e anota (`mudouModulo` no ipc/client.ts: o do Tema e os da tabela). As regras de quando
+ * ler estão em adicional-core.ts (`criarLeituraDosModulos`).
+ */
+export const lerModulosNaAbertura = criarLeituraDosModulos({
+  ler: async (host, ids) => {
+    const lido = await modulosLigados(host, ids);
+    log(lido === null
+      ? `[adicional] ${host}: não li os módulos na abertura da janela (a máquina não respondeu); fica o que eu sabia`
+      : `[adicional] ${host}: módulos lidos na abertura da janela (${Object.entries(lido).map(([id, l]) => `${id}=${l ? "ligado" : "não"}`).join(", ") || "nenhum"})`);
+    return lido;
+  },
+  agora: () => Date.now(),
+  erro: (host, e) => { log(`[adicional] ${host}: a leitura dos módulos na abertura falhou: ${e instanceof Error ? e.message : String(e)}`); },
+});
 /** O app acabou de ligar, desligar ou remover um módulo nesta máquina: se é o de um adicional, anota. Devolve se mudou. */
 export function moduloDoAdicionalMudou(host: string, id: string, ligado: boolean): boolean {
   const regra = regraDoModulo(id);

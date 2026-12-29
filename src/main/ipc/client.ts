@@ -3,7 +3,9 @@
  * logins, instalar coisas na máquina, suporte do lado da pessoa. No meu-bot-admin cada canal daqui vira um
  * stub que recusa (ipc/registry.ts): o admin só lê e usa as ações de suporte.
  */
+import { ADICIONAIS_DO_APP } from "../../shared/adicionais";
 import { lerFalas, MAX_PERGUNTA } from "../../shared/lateral";
+import { MODULO_TEMA } from "../../shared/tema";
 import { desfazerArquivos, diferencaDoArquivo, turnoDaConversa, verArquivos } from "../conversa/arquivos";
 import { pararLateral, perguntarAoLado } from "../conversa/lateral";
 import { VOZES, isVozId } from "../whatsapp/vozes-core";
@@ -20,7 +22,7 @@ import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
 import { caminhosDoPedido } from "../conversa/anexos-core";
 import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
-import { anotarModulosDosAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, moduloDoAdicionalMudou } from "../licenca/adicional";
+import { anotarModulosDosAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, lerModulosNaAbertura, moduloDoAdicionalMudou } from "../licenca/adicional";
 import { excluirConversa } from "../conversa/excluir";
 import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, permitirAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
 import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
@@ -322,6 +324,10 @@ export function registerClientIpc(): void {
   const comTema = (host: string, listas: ModulosLista[]): ModulosLista[] => { anotarModulosDoTema(host, listas); if (anotarModulosDosAdicionais(host, listas)) reaplicarRecursos(); return listas; };
   // O app acabou de ligar, desligar ou remover um módulo: o tema e os adicionais ficam sabendo sem esperar a listagem.
   const mudouModulo = (host: string, id: string, ligado: boolean): void => { moduloMudou(host, id, ligado); if (moduloDoAdicionalMudou(host, id, ligado)) reaplicarRecursos(); };
+  // A janela que abre direto na conversa não passa pela página Módulos: quando ela pergunta pelo tema ou por um
+  // adicional, o app lê na máquina dela só os módulos deles (licenca/adicional.ts) e anota como se tivesse listado.
+  const MODULOS_DE_ADICIONAL: readonly string[] = [MODULO_TEMA, ...ADICIONAIS_DO_APP.map((r) => r.modulo)];
+  const lerModulosDaJanela = (host: string): void => { lerModulosNaAbertura(host, MODULOS_DE_ADICIONAL, (id, ligado) => { mudouModulo(host, id, ligado); }); };
   handleClient("modulos:atualizar-fonte", async (event) => { semModulos(); const h = ctxOf(event); return comTema(h.host, await atualizarFontes(h.host)); });
   handleClient("modulos:abrir-pagina", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await abrirPaginaModulo(h.host, id); void registrar(h.host, "modulo.pagina", id); return r; });
   handleClient("modulos:planilha", async (event, p: unknown) => {
@@ -660,7 +666,7 @@ export function registerClientIpc(): void {
   handleClient("esforco:assinar", async () => assinarEsforco());
   // O tema personalizado (módulo Tema pelo chat, adicional meu-bot-tema): o estado nesta janela, a compra e as mudanças.
   // O portão (o adicional e o módulo ligado na máquina da janela) é do tema-adicional.ts; voltar ao tema do app vale sempre.
-  handleClient("tema:estado", (event, p: unknown) => estadoDoTema(ctxOf(event).host, (p as { fresco?: unknown } | null)?.fresco === true));
+  handleClient("tema:estado", (event, p: unknown) => { const h = ctxOf(event).host; lerModulosDaJanela(h); return estadoDoTema(h, (p as { fresco?: unknown } | null)?.fresco === true); });
   handleClient("tema:conferir", async (event) => {
     const h = ctxOf(event);
     const r = await conferirTema(h.host);
@@ -823,7 +829,7 @@ export function registerClientIpc(): void {
   // janela, do repositório dele; aqui só o estado do cartão na máquina desta janela, o checkout e a releitura depois da
   // compra, um caminho para todos. Instalar, ligar e desligar são do módulo (os canais `modulos:*`).
   const addonDe = (payload: unknown): unknown => (payload as { addon?: unknown } | null)?.addon;
-  handleClient("adicional:estado", async (event, payload: unknown) => estadoDoAdicional(addonDe(payload), ctxOf(event).host));
+  handleClient("adicional:estado", async (event, payload: unknown) => { const h = ctxOf(event).host; lerModulosDaJanela(h); return estadoDoAdicional(addonDe(payload), h); });
   handleClient("adicional:conferir", async (event, payload: unknown) => conferirAdicional(addonDe(payload), ctxOf(event).host));
   handleClient("adicional:assinar", async (_event, payload: unknown) => assinarAdicional(addonDe(payload)));
   // "Copiar ID": a sessão do Claude Code (o .jsonl na máquina); guardada, ou lida agora do backend.

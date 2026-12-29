@@ -183,10 +183,15 @@ O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesm
   quando o módulo muda: comprar, instalar, ligar, desligar, remover e o fim do teste grátis valem na hora, em todas
   as janelas. `RecursoInfo.adicional` traz o cartão.
 - **Em que máquina o módulo está ligado** fica em `settings.adicionaisHosts` (`{ <módulo>: [máquinas] }`, só os
-  módulos da tabela). O app anota a cada listagem dos módulos de uma máquina (`modulos:listar` e
-  `modulos:atualizar-fonte`; máquina sem resposta não muda nada) e a cada ligar, desligar e remover
-  (`anotarModulosDosAdicionais` e `moduloDoAdicionalMudou`), ao lado do que já fazia para o Tema (`temaHosts`). Como
-  fica guardado, o adicional vale desde a abertura do app, sem a pessoa passar pela página Módulos.
+  módulos da tabela), ao lado do que o app já fazia para o Tema (`temaHosts`). Ele anota em três momentos: a cada
+  listagem dos módulos de uma máquina (`modulos:listar` e `modulos:atualizar-fonte`; máquina sem resposta não muda
+  nada), a cada ligar, desligar e remover (`anotarModulosDosAdicionais` e `moduloDoAdicionalMudou`), e numa leitura
+  só disso quando a janela da máquina abre (`lerModulosNaAbertura`, `src/main/licenca/adicional.ts`): a primeira
+  pergunta `adicional:estado` ou `tema:estado` da janela dispara um comando na máquina (o `estadoSh` dos módulos
+  da tabela e do Tema, sem a lista inteira), e o que ela diz passa pelo mesmo aviso do ligar e do desligar. A leitura
+  vale por 5 minutos, e a máquina que não respondeu é lida de novo na pergunta seguinte. É ela que faz o adicional
+  valer para quem abre direto na conversa: sem ela, o módulo instalado por outro computador (ou por outro app deste
+  Mac, que guarda as configurações dele) só era percebido quando a pessoa passava pela página Módulos.
 - **Um caminho só para o cartão**: os canais `adicional:estado`, `adicional:assinar` e `adicional:conferir` recebem o
   add-on e recusam o que não está na tabela; a máquina é sempre a da janela que perguntou. Antes cada adicional tinha
   os três canais dele (`fila:estado`…) e uma chave de liga-e-desliga em `settings.json` (`fila`), que saiu. Na
