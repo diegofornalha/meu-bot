@@ -69,10 +69,10 @@ test("backend: bloqueadas do turno.json viram a união dos módulos do perfil; o
 
 test("backend: o server.js une as bloqueadas do nível às dos módulos antes de chamar o Claude", () => {
   const src = readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8");
-  const iModulos = src.indexOf("modulos.paraPerfil(profile.modulosDe || name");
+  const iModulos = src.indexOf("doModulo = modulosDoPerfil(name, nivelTurno)");
   const iUniao = src.indexOf("const bloqueadas = modulos.unirBloqueadas(bloqueadasNivel, doModulo.bloqueadas)");
   const iChamada = src.indexOf("const call = () => runClaude(");
-  assert.ok(iModulos > 0 && iUniao > iModulos && iChamada > iUniao, "a união vem depois de paraPerfil e antes de runClaude");
+  assert.ok(iModulos > 0 && iUniao > iModulos && iChamada > iUniao, "a união vem depois de modulosDoPerfil e antes de runClaude");
   assert.match(src.slice(iChamada, iChamada + 400), /\bbloqueadas\b/);
   assert.match(src, /args\.push\('--disallowedTools', bloqueadas\.join\(','\)\)/);
   assert.match(src, /bloqueadas recusadas no turno \$\{name\}: \$\{doModulo\.bloqueadasRecusadas\.join/, "o que foi recusado vai para o log");
@@ -453,5 +453,6 @@ test("mcpPorPerfil: cada MCP só no lugar dele; no WhatsApp, só no nível \"age
   assert.equal(mb.paraPerfil("agente", () => true, { base, conf: base }).mcp.a.headers.Authorization, "segredo");
   writeFileSync(join(base, "mcp", "turno.json"), JSON.stringify({ produto: "meu-bot-mcp", perfis: ["*"], mcpPorPerfil: "torto" }));
   assert.deepEqual(nomes("agente", "age"), []);
-  assert.match(readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8"), /modulos\.paraPerfil\(profile\.modulosDe \|\| name, .*\{ nivel: nivelTurno \}\)/);
+  const servidor = readFileSync(new URL("../../backend-colima/server.js", import.meta.url), "utf8");
+  assert.match(servidor, /modulos\.paraPerfil\(profile\.modulosDe \|\| nome, .*\{ nivel: nivelDoTurno \}\)/); assert.match(servidor, /doModulo = modulosDoPerfil\(name, nivelTurno\)/);
 });
