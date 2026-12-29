@@ -917,7 +917,7 @@ async function chatCompletions(req, res) {
      */
     const runClaudeProvider = async (name) => {
       const profile = MODELS[name];
-      const key = convId ? `${profile.sessao || name}:${convId}` : null;
+      const key = convId && !profile.lateral ? `${profile.sessao || name}:${convId}` : null; // a cópia da pergunta ao lado some no fim: nunca vai ao session-map
       // Pergunta ao lado: parte de uma cópia da sessão da conversa, que pode estar no meio de um turno (por isso sem fila).
       const convDoLado = String(req.headers['x-meu-bot-lateral-de'] || '');
       const origem = profile.lateral && CONV_ID_RE.test(convDoLado) ? aoLado.achar(convDoLado) : null;
