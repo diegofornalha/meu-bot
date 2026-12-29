@@ -26,6 +26,11 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const accountStatus = require('./account-status');
 
+/**
+ * O comando que o módulo Claude Code (meu-bot-claude) põe em `apiKeyHelper` no settings.json quando a pessoa escolhe a
+ * chave de API dela. Só ele muda a escolha da conta: um apiKeyHelper de outra origem segue como sempre foi.
+ */
+const HELPER_DO_MODULO = '/modulos/claude/app/chave.sh';
 const LIMIARES_PADRAO = { sessao: 90, semanal: 95 };
 /**
  * Trocar de conta no meio de uma conversa joga fora o cache dela na Anthropic (o cache é por conta), e cada pedido
@@ -401,11 +406,22 @@ function abrir(opts = {}) {
   const conta = (id) => { carregar(); return reg.contas.find((c) => c.id === id) || null; };
   const configDir = (c) => (c && c.home ? c.home : null);
 
+  /**
+   * A pessoa escolheu a chave de API dela (módulo Claude Code)? Então quem responde é a conta padrão com a chave, sem
+   * rodízio: nem o limite da assinatura a para, nem a falha da chave passa o turno para outra conta (ou o contrário),
+   * para ninguém gastar sem saber. No Claude Code Global a conta é do admin, e a chave não vale.
+   */
+  function porChave() {
+    if (lerGlobal() !== null) return false;
+    const s = readJson(path.join(claudeHome, 'settings.json'));
+    return !!s && typeof s.apiKeyHelper === 'string' && s.apiKeyHelper.includes(HELPER_DO_MODULO);
+  }
+
   /** Logada: padrão → ~/.claude.json tem oauthAccount; isolada → <home>/.claude.json tem oauthAccount, ou há credencial (arquivo/Keychain). */
   function logada(c) {
     if (!c) return false;
     if (c.global) return lerGlobal() !== null;
-    if (c.home === null) { const j = readJson(claudeJson); return !!(j && j.oauthAccount); }
+    if (c.home === null) { const j = readJson(claudeJson); return !!(j && j.oauthAccount) || porChave(); }
     const j = readJson(path.join(c.home, '.claude.json'));
     if (j && j.oauthAccount) return true;
     if (existe(path.join(c.home, '.credentials.json'))) return true;
@@ -428,7 +444,8 @@ function abrir(opts = {}) {
       if (g === null) return {};
       return { CLAUDE_CODE_OAUTH_TOKEN: g.chave, ANTHROPIC_BASE_URL: g.url, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '' };
     }
-    if (!c || c.home === null) return {};
+    // Com a chave da pessoa, uma ANTHROPIC_API_KEY do ambiente passaria na frente dela.
+    if (!c || c.home === null) return porChave() ? { ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '' } : {};
     return { CLAUDE_CONFIG_DIR: c.home, ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '', ANTHROPIC_BASE_URL: '' };
   }
 
@@ -456,6 +473,7 @@ function abrir(opts = {}) {
   function registrarUso(id, janelas) {
     carregar();
     if (!conta(id)) return null;
+    if (id === 'padrao' && porChave()) return usoEfetivo(id); // o uso visto é o da chave, não o da assinatura
     const u = uso[id] || { estado: 'desconhecida' };
     const t = agora();
     const s = janela(janelas && janelas.sessao); if (s) u.sessao = s;
@@ -471,6 +489,8 @@ function abrir(opts = {}) {
   function marcar(id, estado, motivo, ate) {
     carregar();
     if (!conta(id) || (estado !== 'esgotada' && estado !== 'bloqueada')) return null;
+    // A recusa foi da chave de API: a conta da pessoa não tem nada com isso.
+    if (id === 'padrao' && porChave()) { log(`chave de API: ${motivo}`); return usoEfetivo(id); }
     const u = uso[id] || {};
     u.estado = estado; u.motivo = String(motivo || '').slice(0, 200); u.vistoEm = agora();
     if (estado === 'esgotada') { const a = num(ate); u.ate = a !== null && a > agora() ? Math.floor(a) : agora() + ESGOTADA_PADRAO_S; } else delete u.ate;
@@ -517,6 +537,7 @@ function abrir(opts = {}) {
   /** A melhor conta disponível: ativa, logada, fora de `excluir`, `ok|desconhecida` primeiro; `aviso` só com permitirAviso. Nunca esgotada/bloqueada. */
   function escolher({ excluir = [], permitirAviso = false, preferir = null } = {}) {
     carregar();
+    if (porChave()) return excluir.includes('padrao') ? null : conta('padrao');
     const candidatas = ordenar(reg.contas.filter((c) => c.ativa && !excluir.includes(c.id) && logada(c)));
     const est = (c) => usoEfetivo(c.id).estado;
     const boas = candidatas.filter((c) => est(c) === 'ok' || est(c) === 'desconhecida');
@@ -530,6 +551,7 @@ function abrir(opts = {}) {
   /** Menor `ate` entre as contas ativas e logadas esgotadas (epoch s); null se nenhuma volta sozinha. */
   function proximaDisponivelEm() {
     carregar();
+    if (porChave()) return null;
     const ts = reg.contas.filter((c) => c.ativa && logada(c)).map((c) => usoEfetivo(c.id)).filter((u) => u.estado === 'esgotada' && typeof u.ate === 'number').map((u) => u.ate);
     return ts.length ? Math.min(...ts) : null;
   }
@@ -660,7 +682,7 @@ function abrir(opts = {}) {
     } catch (_) { return []; }
   }
 
-  return { conta, configDir, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, conferirRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
+  return { conta, configDir, porChave, logada, emailDe, ambiente, lerGlobal, atualizarRodizio, rodizio: () => rodizio, regrasDoRodizio: () => ({ ...regras }), entregar, tirarDoRodizio, conferirRodizio, usoEfetivo, registrarUso, marcar, usarAgora, desbloquear, escolher, proximaDisponivelEm, criar, atualizar, remover, conferir, limiares, definirLimiares, listar, vista, resumo, provisionar, registrarEvento, eventos, PASTA, REGISTRO, USO, EVENTOS, GLOBAL };
 }
 
 /**

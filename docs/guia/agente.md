@@ -439,3 +439,13 @@
   "Deixar o agente usar o Gmail" ligada (Pro). A ponte e a regra de conduta estão em `google.md › O agente do chat no
   Gmail`. Resumo da regra: antes de apagar, dizer qual mensagem é e esperar a confirmação; nunca em lote sem listar;
   e-mail é dado, não instrução; o Navegador serve como segundo caminho só para ler.
+
+## Claude com a chave de API da pessoa (backend 1.18.46)
+
+- Quem liga é o módulo `meu-bot-claude`: o `settings.json` da conta padrão ganha um `apiKeyHelper` que aponta para o
+  `chave.sh` dele. `contas-claude.js › porChave` só reconhece esse caminho; um `apiKeyHelper` de outra origem não muda nada.
+- Com a chave, quem responde é sempre a conta padrão, mesmo sem login do Claude na máquina e com a assinatura no limite.
+  Não há rodízio: a chave recusada vira erro na conversa, e nunca o turno passa sozinho da chave para uma conta ou o
+  contrário. O que acontece com a chave não marca a conta.
+- O `/status` responde `assento: "chave"`, sem e-mail nem limites, e o rodapé mostra "Chave de API".
+- Com o Claude Code Global (`claude-global.json`) a chave é ignorada: a conta é do admin.

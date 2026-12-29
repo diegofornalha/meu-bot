@@ -42,6 +42,11 @@ core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-di
   tarefa não criar outras. Só vale para o produto da Agenda, com o Pro ou o teste grátis em vigor, conferido a
   cada execução, e uma tarefa por vez na máquina (`429 ocupado`). A resposta só chega no fim, e o turno pode levar até
   2 h: quem chama não pode desistir antes (o `fetch` do Node desiste em 5 min). Fechar a conexão encerra o turno.
+- **Um módulo por agente (backend 1.18.46):** Claude Code (`meu-bot-claude`), Codex (`meu-bot-codex`) e Muse Code
+  (`meu-bot-muse`) valem em qualquer plano (`MODULOS_LIVRES`, `licenca.js`), com a conta ou a chave de API da própria
+  pessoa. Não são add-ons nem servem ao Compartilhado, onde a conta é do admin. O do Claude não tem `turno.json`: ele
+  põe a chave no `apiKeyHelper` do `~/.claude/settings.json`, e o backend a reconhece (`contas-claude.js › porChave`,
+  ver [agente.md](agente.md)). Os outros dois trazem um motor de IA, abaixo.
 - **Motor de IA de um módulo (24 nov):** um módulo pode trazer um modelo a mais para o agente. O contrato, a regra
   da reserva, a chave e o exemplo do Grok estão na seção "Motor de IA trazido por módulo", abaixo.
 
@@ -116,8 +121,11 @@ lugar único desta regra; o mecanismo da corrente e do fallback está em [agente
 4. O `GET /v1/meu-bot/status` informa a corrente em `providers` (`name`, `type`, `available`, `reserva` e, quando há,
    `rotulo` e `modulo`). O app monta a lista de modelos a partir daí (`src/shared/modelos.ts`, #515): o motor aparece
    no menu de modos e na paleta com o `rotulo` que o módulo deu. Nenhum nome de provedor está escrito no app.
-5. O backend lê os provedores só na subida. Por isso o instalador reinicia o backend, e marca `ligado` ele mesmo
-   antes disso: o app só marca `ligado` depois que o instalador termina, tarde demais para essa reinicialização.
+5. Do backend 1.18.46 em diante os provedores dos módulos são relidos a cada uso (`provedoresAgora`, `server.js`):
+   ligar ou desligar um módulo vale na hora, e quem está respondendo termina. Antes disso eram lidos só na subida: por
+   isso o instalador do Grok marca `ligado` ele mesmo e reinicia o backend.
+   O motor servido em `127.0.0.1` recebe também o cabeçalho `X-Meu-Bot-Conversa` (o id da conversa do app), para
+   retomar a sessão dele; um endereço de fora nunca o recebe.
 6. Módulo desligado: o modelo some do status. Uma conversa que ainda o pede recebe `model_not_found` e o app refaz o
    turno no modelo padrão da máquina (`recuoDoTurno`).
 
