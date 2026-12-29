@@ -89,6 +89,14 @@ app. O checklist muda nisto:
   coleta na máquina (`statusline.sh`, o cache de limites, `/v1/meu-bot/status`) continua de todos, porque as Contas
   Claude e os avisos de limite dependem dela. Na compra de teste, o cartão "Status line" de Módulos passa de "Assinar ·
   R$ 97/mês" para "Ligado" e a linha aparece embaixo da conversa, sem reiniciar o app.
+- **Mais contas do Claude** (`meu-bot-contas-claude`, 29 dez 2026): também do Pro (o teste grátis conta) e da licença da
+  máquina, sem Ligar. A trava só existe onde ele está à venda no catálogo do canal: antes disso, tudo como era. No plano
+  gratuito a pessoa usa só a conta dela. As que ela adiciona com o direito ficam marcadas (`doPlano`) e, quando o teste ou
+  a assinatura acaba, são **pausadas** (saem do rodízio, com o login guardado); assinando, voltam sozinhas. As de antes da
+  venda nunca são pausadas, e sempre sobra uma conta respondendo. Quem ajusta é o app, ao ler a lista
+  (`agente/contas-claude-adicional.ts › ajustarAoPlano`): com o app fechado, a máquina segue como estava. O Claude Code
+  Compartilhado não depende dele. Falta criar o produto na AbacatePay: até lá, "Em breve" no Marketplace. Na compra de
+  teste: com uma conta gratuita, a segunda conta do Claude mostra a oferta e, paga, libera sem reiniciar o app.
 
 ## A compra de teste
 

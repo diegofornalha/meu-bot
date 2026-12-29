@@ -26,7 +26,7 @@ export interface GuideContext {
    * `loggedIn` = a máquina tem uma sessão do Claude que responde: o login dela, o Claude Code Global ou alguma conta
    * adicionada pronta (`claudeResponde`). `soContas` = responde só pelas contas adicionadas, sem o login da máquina.
    */
-  claude: { loggedIn: boolean | null; email: string | null; soContas?: boolean; /** Responde pelo Claude Code Global do admin (a sessão já existe). */ global: boolean; firstReply: boolean; contasExtras: number; trocas: number };
+  claude: { loggedIn: boolean | null; email: string | null; soContas?: boolean; /** Responde pelo Claude Code Global do admin (a sessão já existe). */ global: boolean; firstReply: boolean; contasExtras: number; trocas: number; /** Plano gratuito com o adicional à venda: a pessoa usa só a conta dela. */ umaConta?: boolean };
   /** Guarda do WhatsApp: `possible` = o agente da máquina aceita a guarda (capacidade `guarda`; null = sem status ainda); `installed` = está lá? (null = não consultado). */
   guarda: { installed: boolean | null; possible: boolean | null };
   /** Tutorial 15: o agente da máquina aceita ligar/desligar o "digitando…" (capacidade `digitando`; null = sem status ainda). */
@@ -208,6 +208,8 @@ export interface Tutorial {
   needsDigitando?: true;
   /** Só onde o modo grátis existe (Mac com chip Apple ou máquina Linux x86_64), no canal que já o oferece (tutorial 16); null (não consultado) esconde. */
   needsOllama?: true;
+  /** Mais de uma conta do Claude: some de quem só pode usar a dela, menos se já tem outras para gerenciar (tutorial 2). A ficha que o pede pelo nome vence. */
+  needsMaisContas?: true;
   /** Só no app que tem a ponte local (ficha `ponteLocal`) e num Mac (tutorial 19); null (não consultado) esconde. */
   needsPonte?: true;
   /** Só onde o Hermes da máquina entrega o WhatsApp pela UAZAPI (tutorial 21); null (sem status ainda) esconde. */
@@ -339,6 +341,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
     // (a primeira vez que o limite bate). Vale para o app, o WhatsApp (porteiro do claude) e o Terminal.
     id: "contas-claude",
     number: 2,
+    needsMaisContas: true,
     needs: ["claude"],
     after: "claude-login",
     title: "Mais contas do Claude",
@@ -1130,6 +1133,7 @@ export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => b
     if (t.needsGuarda === true && ctx.guarda.possible !== true) return false;
     if (t.needsDigitando === true && ctx.digitando.possible !== true) return false;
     if (t.needsOllama === true && ctx.ollama.possible !== true) return false;
+    if (t.needsMaisContas === true && filtro === null && ctx.claude.umaConta === true && ctx.claude.contasExtras === 0) return false;
     if (t.needsPonte === true && ctx.ponte.possivel !== true) return false;
     if (t.needsUazapi === true && ctx.uazapi.possivel !== true) return false;
     if (t.needsCobrinha === true && ctx.cobrinha.possivel !== true) return false;

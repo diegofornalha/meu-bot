@@ -106,6 +106,12 @@ export type FilaEstado = AnexosEstado;
 export type StatuslineEstado = AnexosEstado & { peloPro: boolean };
 
 /**
+ * Mais contas do Claude como adicional (add-on meu-bot-contas-claude), no mesmo formato, pela conta ou pela licença da
+ * máquina da janela. Aqui `aVenda` vem também com ele liberado: fora de venda não há trava nenhuma.
+ */
+export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
+
+/**
  * O Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), no mesmo formato: liberado, o cliente MCP
  * da pessoa entra com a chave dela (ligar e desligar continuam em Configurações: `ligado` acompanha `liberado`).
  * `peloPro` = liberado pelo plano Pro da conta (o teste grátis conta); `incluido` = conta de super admin.

@@ -83,6 +83,7 @@ import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAn
 import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
 import { aoMudarFila, assinarFila, comFila, conferirFila, estadoDaFila, ligarFila, mudarFila, relerFila } from "./conversa/fila.js";
 import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
+import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMaisContas, ligarMaisContas, mudarMaisContas } from "./agente/contas-claude-adicional.js";
 import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
@@ -2256,6 +2257,7 @@ ligarFila();
 // O adicional "Status line": a linha de uso embaixo da conversa acompanha o estado dele (comprado, Pro, troca de conta).
 aoMudarStatusline(() => paintContext(active()));
 ligarStatusline();
+ligarMaisContas();
 inputEl.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && autoSend !== null) { ev.preventDefault(); cancelAutoSend(); return; }
   if (ev.key === "Enter" && !ev.shiftKey) {
@@ -2698,6 +2700,12 @@ void (async () => {
         estado: estadoDaStatusline, assinar: assinarStatusline, conferir: conferirStatusline, mudar: mudarStatusline,
         configurar: !caps.install ? null : () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); },
       },
+      // Adicional "Mais contas do Claude" (bloco Adicionais): "Gerenciar contas" abre a lista, no tutorial 2, mesmo fora
+      // da lista de Tutoriais. No app de máquina fixa (o Compartilhado) não existe: lá a conta da pessoa vai para o rodízio.
+      maisContas: !caps.chat || caps.maquinaFixa !== null ? null : {
+        estado: estadoDasMaisContas, assinar: assinarMaisContas, conferir: conferirMaisContas, mudar: mudarMaisContas,
+        configurar: () => { const t = TUTORIAIS.find((x) => x.id === "contas-claude"); if (t !== undefined) openGuide(t); },
+      },
       // Adicional "Controle externo (MCP)" (bloco Adicionais), no molde da Status line: ligar e escolher o que o cliente vê
       // ficam na seção de Configurações, que o "Escolher o que ele vê" abre.
       controleExterno: !caps.controleRemoto ? null : {
@@ -2718,6 +2726,7 @@ void (async () => {
     aoMudarAnexos(() => modulosPage?.repintarLista());
     aoMudarFila(() => modulosPage?.repintarLista());
     aoMudarStatusline(() => modulosPage?.repintarLista());
+    aoMudarMaisContas(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
     aoAbrirModulos(() => modulosPage?.open());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());

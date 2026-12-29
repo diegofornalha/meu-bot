@@ -422,7 +422,9 @@ export const fetchLicense = (host: string): Promise<LicenseView | null> => backe
 const CONTA_ID_RE = /^(padrao|c-[a-f0-9]{8})$/;
 const contaPath = (id: string, acao = ""): string => { if (!CONTA_ID_RE.test(id)) throw new Error("conta inválida"); return `/v1/meu-bot/contas-claude/${id}${acao}`; };
 export const fetchContasClaude = (host: string): Promise<ContasClaudeView | null> => backendJson<ContasClaudeView>(host, "GET", "/v1/meu-bot/contas-claude");
-export const criarContaClaude = (host: string, rotulo: string): Promise<(ContasClaudeView & { conta: ContaClaude }) | null> => backendJson(host, "POST", "/v1/meu-bot/contas-claude", { rotulo });
+export const criarContaClaude = (host: string, rotulo: string, doPlano: boolean): Promise<(ContasClaudeView & { conta: ContaClaude }) | null> => backendJson(host, "POST", "/v1/meu-bot/contas-claude", { rotulo, ...(doPlano ? { doPlano } : {}) });
+/** As contas a mais do plano que ficam pausadas; as outras do plano voltam ao rodízio. */
+export const pausarContasClaude = (host: string, ids: readonly string[]): Promise<ContasClaudeView | null> => backendJson(host, "PUT", "/v1/meu-bot/contas-claude/pausadas", { ids });
 export const atualizarContaClaude = (host: string, id: string, patch: { rotulo?: string; ativa?: boolean }): Promise<ContasClaudeView | null> => backendJson(host, "PATCH", contaPath(id), patch);
 export const removerContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "DELETE", contaPath(id));
 export const usarAgoraContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "POST", contaPath(id, "/usar-agora"), {});

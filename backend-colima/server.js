@@ -1241,11 +1241,17 @@ const server = http.createServer(async (req, res) => {
     const erro = (e) => json(res, 400, { error: { message: e.message, type: 'invalid_request_error' } });
     try {
       if (url.pathname === '/v1/meu-bot/contas-claude' && req.method === 'POST') {
-        const c = contas.criar(typeof p.rotulo === 'string' ? p.rotulo : '');
+        const c = contas.criar(typeof p.rotulo === 'string' ? p.rotulo : '', { doPlano: p.doPlano === true });
         auditar('conta-claude.criada', c.rotulo);
         return json(res, 200, { conta: contas.vista(c), ...contas.listar() });
       }
       if (url.pathname === '/v1/meu-bot/contas-claude/limiares' && req.method === 'PUT') { contas.definirLimiares(p); return json(res, 200, contas.listar()); }
+      // As contas a mais do plano: o app diz quais ficam pausadas (o teste ou a assinatura acabou); as outras voltam.
+      if (url.pathname === '/v1/meu-bot/contas-claude/pausadas' && req.method === 'PUT') {
+        const n = contas.pausar(p.ids);
+        if (n > 0) auditar('conta-claude.plano', `${n} conta(s)`);
+        return json(res, 200, contas.listar());
+      }
       // A ordem manual acabou (responde sempre a conta com mais folga): o app de antes ainda chama, e recebe a lista como está.
       if (url.pathname === '/v1/meu-bot/contas-claude/ordem' && req.method === 'PUT') return json(res, 200, contas.listar());
       // O super admin tira uma conta do rodízio do Claude Code Global pelo número dela ("Conta 3"). Quem decide se

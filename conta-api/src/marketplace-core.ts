@@ -134,6 +134,13 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     inclui: ["Instalar no Claude Code ou no Cursor com um clique", "Escolher o que o cliente vê, por grupo de ferramentas", "Liberar ou não comandos e código", "Cada ação aparece no app com o nome de quem fez"],
     exige: "Depois do pagamento, é só ligar em Configurações › Controle externo (MCP), sem nada para instalar na máquina.",
   },
+  "meu-bot-contas-claude": {
+    slug: "mais-contas-do-claude", tipo: "app", nome: "Mais contas do Claude",
+    resumo: "Entre com mais de uma conta do Claude e o agente alterna entre elas sozinho quando uma chega ao limite.",
+    descricao: "No plano gratuito, o agente responde pela sua conta do Claude. Com este adicional você entra com quantas contas suas quiser, e ele usa sempre a que tem mais folga: quando uma chega ao limite, a próxima assume sozinha e a conversa continua do ponto em que parou, no app, no WhatsApp e no Terminal. É uma assinatura mensal, para quem quer só mais contas; o plano Pro também a libera. Se você cancelar, a sua conta continua respondendo e as outras ficam pausadas, com o login guardado.",
+    inclui: ["Mais de uma conta do Claude na mesma máquina", "Troca automática quando uma chega ao limite", "Vale no app, no WhatsApp e no Terminal", "O uso de cada conta à vista: sessão e semana"],
+    exige: "Depois do pagamento, adicione as contas em Módulos › Mais contas do Claude, sem nada para instalar. Cada conta é uma assinatura sua do Claude, à parte.",
+  },
   "meu-bot-google": {
     slug: "google-e-email", tipo: "app", nome: "Google e E-mail",
     resumo: "A Conta Google no app: e-mails, Agenda e planilhas, com o agente fazendo por você.",

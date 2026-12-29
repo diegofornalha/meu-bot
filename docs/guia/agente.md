@@ -65,6 +65,14 @@
   diz ao modelo novo que as respostas anteriores foram de outro modelo. Motivo: no teste do usuário o modelo novo
   disse "na mensagem anterior eu respondi errado" sobre uma resposta que era do Claude.
 
+## Mais contas do Claude é um adicional (29 dez 2026)
+
+- No plano gratuito, só a conta da pessoa; mais de uma é do Pro, do teste grátis ou do adicional `meu-bot-contas-claude`.
+  A regra é a de `src/shared/contas-claude-adicional.ts`; o caminho todo está em [`../MARKETPLACE.md`](../MARKETPLACE.md).
+- Na máquina (`contas-claude.js`, backend 1.18.47): `doPlano` marca a conta a mais e `pausada` a tira do rodízio
+  (`PUT /v1/meu-bot/contas-claude/pausadas`), sem mexer no login nem no "Desligar" da pessoa. Vale no app, no WhatsApp e
+  no Terminal, porque todos escolhem a conta por `escolher`.
+
 ## Status line, primário e reserva (15 out 2026)
 
 - **Tutorial 16 oculto (30 out):** o cartão "Status line do Claude" saiu da lista (`oculto: true` em `lib/tutoriais.ts`; o
