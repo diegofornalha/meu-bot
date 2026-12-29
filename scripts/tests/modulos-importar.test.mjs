@@ -31,13 +31,13 @@ test("linkDoModulo: dono/repo, a página do GitHub e URLs git de qualquer dono o
   assert.equal(c.linkDoModulo("fulana-dev/colagem-do-jeito-dela"), "https://github.com/fulana-dev/colagem-do-jeito-dela.git");
   assert.equal(c.linkDoModulo("https://gitlab.com/fulana/modulo-x.git"), "https://gitlab.com/fulana/modulo-x.git");
   assert.equal(c.linkDoModulo("git@codeberg.org:fulana/modulo-x.git"), "git@codeberg.org:fulana/modulo-x.git");
-  // Pasta local e transportes que executam comando continuam fora (repoValido).
-  for (const ruim of ["", "file:///Users/x/modulo", "/Users/x/modulo", "~/modulo", "ext::sh -c id", "--upload-pack=x", "github.com/fulana", "a/../b", null]) assert.equal(c.linkDoModulo(ruim), null, String(ruim));
+  // Transportes que executam comando continuam fora (repoValido).
+  for (const ruim of ["", "file://servidor/x", "//servidor/x", "/a/../b", "./modulo", "ext::sh -c id", "--upload-pack=x", "github.com/fulana", "a/../b", null]) assert.equal(c.linkDoModulo(ruim), null, String(ruim));
 });
 
 test("linkDaSkill continua igual: é o mesmo linkDoRepo dos módulos", () => {
   assert.equal(skills.linkDaSkill, fonte.linkDoRepo);
-  assert.equal(c.linkDoModulo, fonte.linkDoRepo);
+  assert.equal(skills.linkDaSkill("/Users/x/skill"), null, "pasta local vale só para módulo");
   assert.equal(skills.linkDaSkill("http://www.github.com/fulano/minha-skill.git"), "https://github.com/fulano/minha-skill.git");
 });
 
@@ -61,7 +61,7 @@ test("montarPrevia: recusa o que não é o repositório de UM módulo", () => {
   assert.match(previa({ arquivos: arquivos([{ caminho: "colagem/x", bytes: 0, link: true, alvo: "/etc/passwd" }]) }).erro, /atalho colagem\/x .*absoluto/);
   assert.match(previa({ arquivos: arquivos().filter((a) => a.caminho !== "colagem/instalar.sh") }).erro, /não traz colagem\/instalar\.sh/);
   assert.match(previa({ arquivos: arquivos([{ caminho: "grande.bin", bytes: c.MODULO_MAX_BYTES + 1, link: false }]) }).erro, /limite de um módulo/);
-  assert.equal(previa({ url: "file:///tmp/x" }).ok, false);
+  assert.equal(previa({ url: "ext::sh -c id" }).ok, false);
   assert.equal(previa({ commit: "abc" }).ok, false);
 });
 
@@ -141,7 +141,7 @@ test("pastaDoRepo: uma pasta por repositório e commit; fork e original não se 
   assert.notEqual(a, c.pastaDoRepo("https://github.com/fulana-dev/meu-bot-video-colagem.git", SHA));
   assert.notEqual(a, c.pastaDoRepo("https://github.com/diegofornalha/meu-bot-video-colagem.git", SHA2));
   assert.equal(c.pastaDoRepo("git@gitlab.com:x/y.git", SHA), `gitlab.com-x-y-${SHA}`);
-  assert.throws(() => c.pastaDoRepo("file:///x", SHA));
+  assert.throws(() => c.pastaDoRepo("ext::sh -c id", SHA));
   assert.throws(() => c.pastaDoRepo("https://github.com/a/b.git", "abc"));
 });
 
@@ -176,7 +176,7 @@ test("origem.json: grava, marca a atualização, lista, entra no estado e sai se
   assert.equal(existsSync(join(dir, "opcoes.json")), true); assert.equal(existsSync(join(home, ".local/share/meu-bot-video/projetos")), true);
   assert.match(bash(home, c.removerOrigemSh("video-colagem")).stdout, /ERRO=ausente/);
   assert.throws(() => c.origemSh("../x", { url, commit: SHA, em: "2026-12-12T10:00:00Z" }));
-  assert.throws(() => c.origemSh("video-colagem", { url: "file:///x", commit: SHA, em: "2026-12-12T10:00:00Z" }));
+  assert.throws(() => c.origemSh("video-colagem", { url: "ext::sh -c id", commit: SHA, em: "2026-12-12T10:00:00Z" }));
   assert.throws(() => c.removerOrigemSh("a b"));
 });
 
@@ -311,4 +311,28 @@ test("moduloUsavel: sem produto de módulos, os canais só valem para o módulo 
   assert.equal(c.moduloUsavel(true, false), true, "app com produto: como sempre");
   assert.equal(c.moduloUsavel(false, true), true, "app sem produto: o importado vale");
   assert.equal(c.moduloUsavel(false, false), false, "app sem produto: nenhum outro id");
+});
+
+test("pasta deste computador: vale colada no link e no origem.json, nunca na entrada `repo` de um agregador", async () => {
+  const { execFileSync } = await import("node:child_process"); const fs = await import("node:fs"); const os = await import("node:os"); const path = await import("node:path");
+  const u = "file:///Users/ana/meu-modulo";
+  for (const t of ["/Users/ana/meu-modulo", "~/meu-modulo/", "'/Users/ana/meu-modulo'", u]) assert.equal(c.linkDoModulo(t, "/Users/ana"), u, t);
+  const estranha = c.linkDoModulo("/Users/ana/Meus módulos/$(id)'; x", "/Users/ana");
+  assert.match(estranha, /^file:\/\/\/[A-Za-z0-9._~%/-]+$/, "nada que o shell leia");
+  assert.equal(c.pastaLocal(estranha), "/Users/ana/Meus módulos/$(id)'; x");
+  for (const ruim of ["file:///a/../b", "file:///a/%2e%2e/b", "file:///a%0ab", "file:///a b", "/Users/ana"]) assert.equal(c.pastaLocal(ruim), null, ruim);
+  assert.equal(c.rotuloDaOrigem(u), "/Users/ana/meu-modulo");
+  assert.equal(c.pastaDoRepo(u, SHA), `users-ana-meu-modulo-${SHA}`);
+  const o = c.parseOrigens(`origem\tcolagem\t${JSON.stringify({ url: u, commit: SHA, em: "2026-12-29T00:00:00Z" })}\n`).get("colagem");
+  assert.deepEqual([o.url, o.repositorio], [u, "/Users/ana/meu-modulo"]);
+  assert.match(c.origemSh("colagem", { url: u, commit: SHA, em: "2026-12-29T00:00:00Z" }), /file:\/\/\/Users\/ana\/meu-modulo/);
+  assert.equal(fonte.repoValido(u), false);
+  // O git de verdade baixa dela, com espaço e acento no nome, e só o que está em commit.
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), "mod-")); const pasta = path.join(raiz, "Meu módulo"); fs.mkdirSync(pasta);
+  try {
+    const g = (...a) => execFileSync("git", ["-C", pasta, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...a], { stdio: "pipe" });
+    fs.writeFileSync(path.join(pasta, "modulos.json"), "{}"); g("init", "-q"); g("add", "."); g("commit", "-qm", "x"); fs.writeFileSync(path.join(pasta, "solto"), "");
+    execFileSync("git", fonte.cloneArgs(c.linkDoModulo(pasta), path.join(raiz, "copia")), { stdio: "pipe" });
+    assert.deepEqual(fs.readdirSync(path.join(raiz, "copia")).sort(), [".git", "modulos.json"]);
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });

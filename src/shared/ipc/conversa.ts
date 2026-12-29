@@ -1,4 +1,5 @@
 /** Contrato IPC · Conversas com o meu-bot: mensagens, eventos do chat, exportação. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
+import type { Mexeu } from "../desfazer";
 import type { BackendModel } from "./app";
 import type { WhatsappOrigin } from "./whatsapp";
 import type { OrigemClaudeCode } from "./importar-claude";
@@ -69,8 +70,12 @@ export interface ChatMessage {
   provider?: string;
   /** Houve fallback de provedor neste turno: o aviso do backend, guardado ("agente falhou (…); respondendo com ollama-local"). */
   fallback?: string;
+  /** Arquivos que esta resposta mudou na pasta de trabalho do agente (Ver · Desfazer). */
+  mexeu?: Mexeu;
   /** Arquivos anexados (add-on meu-bot-anexos): o nome que a bolha mostra; o caminho é o da máquina do bot. */
   anexos?: { nome: string; caminho?: string }[];
+  /** Mandada pelo celular (Acesso pela web). */
+  pelaWeb?: true;
 }
 
 /** Um arquivo escolhido para anexar, ainda neste computador (o chip da barra de escrever). */
@@ -104,11 +109,26 @@ export type FilaEstado = AnexosEstado;
 export type StatuslineEstado = AnexosEstado & { peloPro: boolean };
 
 /**
+ * Mais contas do Claude como adicional (add-on meu-bot-contas-claude), no mesmo formato, pela conta ou pela licença da
+ * máquina da janela. Aqui `aVenda` vem também com ele liberado: fora de venda não há trava nenhuma.
+ */
+export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
+
+/**
  * O Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), no mesmo formato: liberado, o cliente MCP
  * da pessoa entra com a chave dela (ligar e desligar continuam em Configurações: `ligado` acompanha `liberado`).
  * `peloPro` = liberado pelo plano Pro da conta (o teste grátis conta); `incluido` = conta de super admin.
  */
 export type ControleExternoEstado = AnexosEstado & { peloPro: boolean };
+
+/**
+ * O "Acesso pela web" (add-on meu-bot-acesso-web): aqui `ligado` é a chave da pessoa, que vem desligada. `conectado` = este
+ * computador está no ar para a página (`endereco`); `dentro` = o navegador está usando agora. `acordado` = segurar o sono do
+ * computador enquanto ele está na tomada; `aoEncerrar` = o que acontece quando a pessoa encerra o app com o acesso ligado.
+ */
+export type AoEncerrar = "perguntar" | "fundo" | "tudo";
+export interface AcessoWebPreferencias { acordado?: boolean; aoEncerrar?: AoEncerrar }
+export type AcessoWebEstado = AnexosEstado & { conectado: boolean; endereco: string; acordado: boolean; naTomada: boolean; aoEncerrar: AoEncerrar; navegadores: { chave: string; nome: string; vistoEm: string; dentro: boolean }[] };
 
 /** Mensagem do Suporte Claude guardada na conversa (fora do histórico do agente, para não mexer na retomada da sessão). */
 export interface SuporteNaConversa {

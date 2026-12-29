@@ -15,11 +15,12 @@
  * Liga só com ABACATEPAY_KEY, ABACATEPAY_WEBHOOK_SECRET e ABACATEPAY_PRODUTO; sem eles, as duas rotas respondem 503.
  */
 import type { Env, OrgLinha } from "../tipos.js";
-import { assentosDaOrg, donaComPro, membroPor, orgPorSlug, limiteDeDevicesComExtras, promoverDevicesPendentes, addonsPagos, auditar, contaPorId, contarLimite, jaPagouPro, licencaDaConta, licencaGravada, limiteDeMaquinas, papelAdmin, promoDaConta, removerAssinatura } from "../db.js";
+import { assentosDaOrg, donaComPro, membroPor, orgPorSlug, limiteDeDevicesComExtras, promoverDevicesPendentes, addonsPagos, auditar, contaPorId, contarLimite, jaPagouItem, jaPagouPro, licencaDaConta, licencaGravada, limiteDeMaquinas, papelAdmin, promoDaConta, removerAssinatura } from "../db.js";
 import { ASSENTOS_MAX, DEVICE_LIMITE_MAX, agoraIso, janelaMinuto, uuid, validaSlug } from "../sessao-core.js";
 import { json, lerJson, type Autenticado } from "../http.js";
 import { gaIds } from "../analytics-core.js";
-import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, baseDoAdicional, catalogoComCortesia, semLiberarNaMaquina } from "../pagamento-core.js";
+import { fimDaOferta, lerOfertaMensal, precoNaOferta, type OfertaMensal } from "../oferta-core.js";
+import { assinaturaIdValido, clientIdDeReserva, clientIdValido, compraGa4, decidir, detalheLiberar, lerAddons, lerEvento, lerExtras, lerPromo, metodosSemPix, itemIdGa, pedidoDoCheckout, cuponsDoCheckout, decidirAvulso, clienteNaoExiste, pedidoComCliente, ehCupomDaPromo, EVENTO_AVULSO, precoDaCobranca, voltaDoCheckout, refValida, validaCupom, resultadoCancelamento, sessionIdValido, validoAte, webhookConfere, tipoDoExtra, type Decisao, type OfertaAddon, type OfertaExtra, type Promo, baseDoAdicional, catalogoComCortesia, semLiberarNaMaquina } from "../pagamento-core.js";
 import { MAQUINA_LIMITE_MAX } from "../licenca-core.js";
 import { compraDeCortesia, ofertaDosItens } from "../cortesia-paga-core.js";
 import { pedidoDeCortesia, receberCortesiaPaga } from "../cortesia-paga-db.js";
@@ -73,8 +74,20 @@ export const addonsAVenda = (env: Env): OfertaAddon[] => (pagamentosLigados(env)
 export const extrasAVenda = (env: Env): OfertaExtra[] => (pagamentosLigados(env) ? lerExtras(env.ABACATEPAY_EXTRAS) : []);
 /** As ferramentas à venda neste ambiente: as que o super admin pôs à venda pelo console (ferramentas-ofertas-db.ts); vazio com os pagamentos desligados. */
 export const ferramentasAVenda = async (env: Env): Promise<OfertaFerramenta[]> => (pagamentosLigados(env) ? ofertasAVendaNoBanco(env.DB) : []);
+/** A promoção mensal configurada neste ambiente (oferta-core.ts), aberta ou não; null com OFERTA_MENSAL vazia ou os pagamentos desligados. */
+export const ofertaMensal = (env: Env): OfertaMensal | null => (pagamentosLigados(env) ? lerOfertaMensal(env.OFERTA_MENSAL) : null);
+/** O que o site público mostra da promoção aberta agora, sem saber de que conta se trata; null fora da janela. */
+export function ofertaMensalAberta(env: Env, agoraMs = Date.now()): { preco: number; precoCentavos: number; ate: string } | null {
+  const o = ofertaMensal(env), ate = o === null ? null : fimDaOferta(o, agoraMs), por = o === null ? null : precoNaOferta(o, o.preco);
+  return o === null || ate === null || por === null ? null : { preco: o.preco, precoCentavos: por, ate };
+}
 /** O Marketplace deste ambiente (marketplace-core.ts): o Pro e o que mais está à venda; vazio com os pagamentos desligados. */
-export const marketplaceDoEnv = async (env: Env): Promise<ItemMarketplace[]> => itensDoMarketplace({ precoPro: pagamentosLigados(env) ? preco(env) : null, addons: addonsAVenda(env), extras: extrasAVenda(env), ferramentas: await ferramentasAVenda(env) });
+export const marketplaceDoEnv = async (env: Env): Promise<ItemMarketplace[]> => {
+  const o = ofertaMensalAberta(env), itens = await itensSemOferta(env);
+  // Ferramenta se vende por outra tela, sem o caminho do cupom: não entra.
+  return o === null ? itens : itens.map((i) => (i.centavos === o.preco && i.tipo !== "ferramenta" ? { ...i, oferta: { centavos: o.precoCentavos, ate: o.ate } } : i));
+};
+const itensSemOferta = async (env: Env): Promise<ItemMarketplace[]> => itensDoMarketplace({ precoPro: pagamentosLigados(env) ? preco(env) : null, addons: addonsAVenda(env), extras: extrasAVenda(env), ferramentas: await ferramentasAVenda(env) });
 /** A promoção do primeiro mês do Pro neste ambiente; null sem cupom (PROMO_CUPOM vazio) ou com os pagamentos desligados. */
 export const promoLigada = (env: Env): Promo | null => (pagamentosLigados(env) ? lerPromo(env.PROMO_CUPOM, env.PROMO_PRECO_CENTAVOS, env.PROMO_DIAS, preco(env)) : null);
 /**
@@ -195,11 +208,20 @@ export async function postAssinatura(auth: Autenticado, env: Env, req: Request):
   // os cupons ativos da loja e o webhook exige o menor preço entre eles (cuponsDoCheckout).
   if (corpo?.cupom === true && corpo?.pix === true) return primeiroMesPorPix(auth, env, corpo, item !== null);
   let cupom: { codigo: string; codigos: string[]; centavos: number } | null = null;
+  const mensal = ofertaMensal(env), mensalAberta = mensal !== null && fimDaOferta(mensal, agoraMs) !== null;
+  // Promoção mensal (`oferta: true`, a tela a mostrou): qualquer item do preço dela, na primeira assinatura dele por esta
+  // conta. Fechou com a tela aberta, ou a conta já assinou o item: recusa, em vez de abrir o preço cheio sem avisar.
+  if (corpo?.oferta === true && corpo?.cupom !== true) {
+    const por = mensal === null || !mensalAberta ? null : precoNaOferta(mensal, item?.centavos ?? preco(env));
+    if (mensal === null || por === null || await jaPagouItem(env.DB, auth.conta.id, item?.nome ?? null)) return json({ erro: "a promoção não vale mais para este item nesta conta; ele sai pelo preço normal. Toque em Assinar de novo para continuar", ofertaAcabou: true }, 409);
+    cupom = { codigo: mensal.cupom, codigos: [mensal.cupom], centavos: por };
+  }
   if (corpo?.cupom === true) {
     if (item !== null) return json({ erro: "o cupom vale só para a assinatura do Pro" }, 400);
     if (await jaPagouPro(env.DB, auth.conta.id)) return json({ erro: "o cupom vale só na primeira assinatura do Pro desta conta" }, 409);
-    const aceitos = cuponsDoCheckout(await lerCuponsAtivos(env), promoLigada(env), preco(env));
+    const aceitos = cuponsDoCheckout((await lerCuponsAtivos(env)).filter((c) => mensalAberta || mensal === null || validaCupom((c as { id?: unknown } | null)?.id) !== mensal.cupom), promoLigada(env), preco(env));
     if (aceitos === null) return json({ erro: "não há cupom disponível agora; assine pelo preço normal ou fale com a gente" }, 409);
+    // O cupom da promoção mensal fica ativo o mês inteiro na AbacatePay: fora da janela, este servidor não o aceita.
     // No registro fica o cupom de menor preço e quantos mais o checkout aceita; a lista inteira vai só para a AbacatePay.
     cupom = { codigo: `${aceitos.codigos[0]!}${aceitos.codigos.length > 1 ? ` +${aceitos.codigos.length - 1}` : ""}`, codigos: aceitos.codigos, centavos: aceitos.centavos };
   }
@@ -245,7 +267,7 @@ export async function postAssinatura(auth: Autenticado, env: Env, req: Request):
     return json({ erro: cupom !== null ? "não deu para abrir o pagamento com este cupom agora; tente de novo ou fale com a gente" : promo === null ? "não deu para abrir o pagamento agora; tente de novo" : "a promoção não pôde ser aplicada agora; tente de novo ou fale com a gente" }, 502);
   }
   await env.DB.prepare("UPDATE pagamento_checkouts SET checkout_id = ?1 WHERE ref = ?2").bind(bill, ref).run();
-  await auditar(env.DB, auth.conta.email, "assinatura.checkout", auth.conta.id, item === null ? `${bill ?? "-"}${cupom !== null ? ` · cupom ${cupom.codigo} (primeira cobrança ${cupom.centavos} centavos)` : promo === null ? "" : " · promoção do primeiro mês"}` : `${item.nome} · ${bill ?? "-"}`);
+  await auditar(env.DB, auth.conta.email, "assinatura.checkout", auth.conta.id, item === null ? `${bill ?? "-"}${cupom !== null ? ` · cupom ${cupom.codigo} (primeira cobrança ${cupom.centavos} centavos)` : promo === null ? "" : " · promoção do primeiro mês"}` : `${item.nome} · ${bill ?? "-"}${cupom === null ? "" : ` · cupom ${cupom.codigo} (primeira cobrança ${cupom.centavos} centavos)`}`);
   return json({ url, promo: promo !== null, ...(cupom === null ? {} : { cupom: { codigo: cupom.codigo, centavos: cupom.centavos } }) });
 }
 
@@ -334,11 +356,11 @@ export async function postWebhookAbacate(req: Request, env: Env, url: URL, esper
   // sozinho (preço impossível de atingir): vai para a revisão do admin.
   const refEv = e.checkout?.ref ?? null;
   const doEvento = refValida(refEv) ? await checkoutPor(env, refEv) : null;
-  // Checkout criado com a promoção: a PRIMEIRA cobrança exige o preço da promoção, se a conta nunca pagou o Pro; as
+  // Checkout criado com desconto: a PRIMEIRA cobrança exige o preço com ele, se a conta nunca pagou aquele item; as
   // renovações e todo o resto, o preço cheio (precoDaCobranca). A consulta de "já pagou" só roda nesse caso.
-  const daPromo = doEvento !== null && (doEvento.promo === 1 || doEvento.cupom_centavos !== null) && doEvento.produto === null && e.evento === "subscription.completed";
-  const pagouAntes = daPromo ? await jaPagouPro(env.DB, doEvento.conta_id, { pagamentoId: e.pagamento?.id ?? "", assinaturaId: e.assinatura?.id ?? "" }) : false;
-  const exigido = precoDaCobranca({ evento: e.evento, checkout: doEvento === null ? null : { produto: doEvento.produto, promo: doEvento.promo === 1, cupomCentavos: doEvento.cupom_centavos }, precoPro: preco(env), addons: lerAddons(env.ABACATEPAY_ADDONS), extras: lerExtras(env.ABACATEPAY_EXTRAS), promoCentavos: promoLigada(env)?.precoCentavos ?? null, jaPagouPro: pagouAntes });
+  const daPromo = doEvento !== null && (doEvento.promo === 1 || doEvento.cupom_centavos !== null) && e.evento === "subscription.completed";
+  const pagouAntes = daPromo ? await jaPagouItem(env.DB, doEvento.conta_id, doEvento.produto, { pagamentoId: e.pagamento?.id ?? "", assinaturaId: e.assinatura?.id ?? "" }) : false;
+  const exigido = precoDaCobranca({ evento: e.evento, checkout: doEvento === null ? null : { produto: doEvento.produto, promo: doEvento.promo === 1, cupomCentavos: doEvento.cupom_centavos }, precoPro: preco(env), addons: lerAddons(env.ABACATEPAY_ADDONS), extras: lerExtras(env.ABACATEPAY_EXTRAS), promoCentavos: promoLigada(env)?.precoCentavos ?? null, jaPagou: pagouAntes });
   const canal = env.CANAL === "staging" ? "staging" : "producao";
   // Compra avulsa nossa (o primeiro mês por Pix): só aqui o `checkout.completed` vale; em checkout de assinatura ele
   // duplica o `subscription.completed` e `decidir` o ignora.
@@ -456,6 +478,15 @@ async function liberarPrimeiroMes(env: Env, ck: CheckoutLinha, d: Extract<Decisa
   return `Pro liberado até ${ate} (primeiro mês por Pix)`;
 }
 
+/**
+ * O valor do mês de uma assinatura de add-on ou unidade (`assinaturas.valor_centavos`, a tela e a receita leem dali): na
+ * primeira cobrança com cupom é o preço cheio do catálogo, que as renovações cobram; o que entrou está em `pagamentos`.
+ */
+function valorDoMes(env: Env, ck: CheckoutLinha, produto: string, d: Extract<Decisao, { acao: "liberar" }>): number {
+  if (ck.cupom_centavos === null || !d.primeira) return d.valor;
+  return Math.max(d.valor, [...lerAddons(env.ABACATEPAY_ADDONS), ...lerExtras(env.ABACATEPAY_EXTRAS)].find((x) => x.nome === produto)?.centavos ?? d.valor);
+}
+
 /** Cobrança paga de um add-on: renova o prazo dele (um mês mais a folga) sem tocar no plano da conta. */
 async function liberarAddon(env: Env, ck: CheckoutLinha, produto: string, d: Extract<Decisao, { acao: "liberar" }>, quem: string, agora: string, espera: (p: Promise<unknown>) => void): Promise<string> {
   // Add-on que o admin encerrou (reembolso ou disputa): a renovação da assinatura antiga não o devolve sozinha. Vira
@@ -473,7 +504,7 @@ async function liberarAddon(env: Env, ck: CheckoutLinha, produto: string, d: Ext
   await env.DB.prepare("INSERT INTO addons_pagos (conta_id, produto, assinatura_id, expires_at, atualizado_em) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(conta_id, produto) DO UPDATE SET assinatura_id = excluded.assinatura_id, expires_at = excluded.expires_at, atualizado_em = excluded.atualizado_em, encerrado_em = NULL")
     .bind(ck.conta_id, produto, d.assinaturaId, ate, agora).run();
   await env.DB.prepare("INSERT INTO assinaturas (id, conta_id, ref, status, metodo, valor_centavos, criada_em, atualizada_em, produto) VALUES (?1, ?2, ?3, 'ACTIVE', ?7, ?4, ?5, ?5, ?6) ON CONFLICT(id) DO UPDATE SET status = 'ACTIVE', metodo = COALESCE(excluded.metodo, assinaturas.metodo), atualizada_em = excluded.atualizada_em")
-    .bind(d.assinaturaId, ck.conta_id, ck.ref, d.valor, agora, produto, d.metodo).run();
+    .bind(d.assinaturaId, ck.conta_id, ck.ref, valorDoMes(env, ck, produto, d), agora, produto, d.metodo).run();
   await auditar(env.DB, quem, d.primeira ? "addon.pago" : "addon.renovado", ck.conta_id, `${produto} · ${d.pagamentoId} · ${d.valor} centavos · até ${ate}`);
   const rotulo = lerAddons(env.ABACATEPAY_ADDONS).find((a) => a.nome === produto)?.rotulo ?? produto;
   espera(enviarCompraGa(env, ck, d.pagamentoId, d.valor, d.primeira, { id: itemIdGa(produto), nome: `${rotulo} mensal` }));
@@ -501,7 +532,7 @@ async function liberarExtra(env: Env, ck: CheckoutLinha, produto: string, d: Ext
   await env.DB.prepare("INSERT INTO extras_pagos (assinatura_id, conta_id, tipo, expires_at, atualizado_em, org_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(assinatura_id) DO UPDATE SET expires_at = excluded.expires_at, atualizado_em = excluded.atualizado_em")
     .bind(d.assinaturaId, ck.conta_id, tipo, ate, agora, tipo === "assento" ? ck.org_id : null).run();
   await env.DB.prepare("INSERT INTO assinaturas (id, conta_id, ref, status, metodo, valor_centavos, criada_em, atualizada_em, produto) VALUES (?1, ?2, ?3, 'ACTIVE', ?7, ?4, ?5, ?5, ?6) ON CONFLICT(id) DO UPDATE SET status = 'ACTIVE', metodo = COALESCE(excluded.metodo, assinaturas.metodo), atualizada_em = excluded.atualizada_em")
-    .bind(d.assinaturaId, ck.conta_id, ck.ref, d.valor, agora, produto, d.metodo).run();
+    .bind(d.assinaturaId, ck.conta_id, ck.ref, valorDoMes(env, ck, produto, d), agora, produto, d.metodo).run();
   await auditar(env.DB, quem, d.primeira ? "extra.pago" : "extra.renovado", ck.conta_id, `${produto} · ${d.assinaturaId} · ${d.pagamentoId} · ${d.valor} centavos · até ${ate}`);
   // Device extra pago: o Mac que esperava na fila entra sozinho, o pedido mais antigo primeiro.
   if (tipo === "device") {

@@ -25,6 +25,10 @@ const copies = [
   ["node_modules/@xterm/addon-search/lib/addon-search.js", "xterm-addon-search.js"],
   ["node_modules/@xterm/addon-unicode11/lib/addon-unicode11.js", "xterm-addon-unicode11.js"],
   ["node_modules/@xterm/xterm/LICENSE", "LICENSES/xterm.txt"],
+  // Diagramas: um arquivo só (global `mermaid`), carregado por lib/desenhos.ts no primeiro que aparecer.
+  ["node_modules/mermaid/dist/mermaid.min.js", "mermaid.min.js"],
+  ["node_modules/mermaid/LICENSE", "LICENSES/mermaid.txt"],
+  ["node_modules/mermaid/THIRD_PARTY_NOTICES", "LICENSES/mermaid-terceiros.txt"],
 ];
 export const HLJS_LANGUAGES = ["bash", "shell", "javascript", "typescript", "json", "python", "markdown", "yaml", "sql", "diff"];
 for (const lang of HLJS_LANGUAGES) copies.push([`${cdn}/es/languages/${lang}.min.js`, `hljs/${lang}.js`]);

@@ -259,7 +259,7 @@ test("direitoPromo: teste estendido pelo admin (+30 dias) conta a janela a parti
 // Os quatro casos do webhook: o preço exigido sai de precoDaCobranca e vai para decidir.
 const cobranca = (ev, pago, promo, over = {}) => {
   const e = lerEvento(evento({ event: ev }, { payment: { id: "card_1", amount: pago, paidAmount: pago, status: "APPROVED" } }));
-  return decidir(e, "producao", precoDaCobranca({ evento: e.evento, checkout: { produto: null, promo }, precoPro: 9700, addons: [], promoCentavos: 100, jaPagouPro: false, ...over }));
+  return decidir(e, "producao", precoDaCobranca({ evento: e.evento, checkout: { produto: null, promo }, precoPro: 9700, addons: [], promoCentavos: 100, jaPagou: false, ...over }));
 };
 
 test("promoção no webhook: checkout com promo, primeira cobrança de R$ 1 libera, com o valor realmente pago", () => {
@@ -288,14 +288,14 @@ test("promoção no webhook: checkout com promo pago pelo preço cheio na primei
 
 test("precoDaCobranca: a promoção não vale para add-on, conta que já pagou, promoção desligada nem evento sem checkout", () => {
   const addons = lerAddons('{"meu-bot-finance":{"produto":"prod_abcdef12","centavos":99700,"rotulo":"Finanças"}}');
-  const base = { evento: "subscription.completed", checkout: { produto: null, promo: true }, precoPro: 9700, addons, promoCentavos: 100, jaPagouPro: false };
+  const base = { evento: "subscription.completed", checkout: { produto: null, promo: true }, precoPro: 9700, addons, promoCentavos: 100, jaPagou: false };
   assert.equal(precoDaCobranca(base), 100);
   assert.equal(precoDaCobranca({ ...base, checkout: { produto: "meu-bot-finance", promo: true } }), 99700, "add-on nunca entra na promoção");
-  assert.equal(precoDaCobranca({ ...base, jaPagouPro: true }), 9700, "segundo checkout da promoção na mesma conta");
+  assert.equal(precoDaCobranca({ ...base, jaPagou: true }), 9700, "segundo checkout da promoção na mesma conta");
   assert.equal(precoDaCobranca({ ...base, promoCentavos: null }), 9700, "cupom tirado da configuração");
   assert.equal(precoDaCobranca({ ...base, checkout: null }), 9700);
   assert.equal(precoDaCobranca({ ...base, promoCentavos: 20000 }), 9700, "nunca acima do preço cheio");
-  assert.equal(cobranca("subscription.completed", 100, true, { jaPagouPro: true }).acao, "revisar");
+  assert.equal(cobranca("subscription.completed", 100, true, { jaPagou: true }).acao, "revisar");
 });
 
 test("checkout: com o teste EM VIGOR não há promoção (preço cheio, métodos normais, sem cupom); só depois do trialEnd, por PROMO_DIAS", () => {
@@ -346,7 +346,7 @@ test("preço do extra: a máquina extra exige o preço do catálogo; fora do cat
   assert.equal(precoExigido("extra-maquina", 9700, [], extras), 9700);
   assert.equal(precoExigido("extra-maquina", 9700, [], []), Number.MAX_SAFE_INTEGER, "catálogo vazio: vai para a revisão do admin");
   assert.equal(precoExigido(null, 9700, [], extras), 9700);
-  const base = { evento: "subscription.completed", precoPro: 9700, addons: [], extras, promoCentavos: 100, jaPagouPro: false };
+  const base = { evento: "subscription.completed", precoPro: 9700, addons: [], extras, promoCentavos: 100, jaPagou: false };
   assert.equal(precoDaCobranca({ ...base, checkout: { produto: "extra-maquina", promo: true } }), 9700);
   assert.equal(decidir(lerEvento(evento()), "producao", precoDaCobranca({ ...base, checkout: { produto: "extra-maquina", promo: false } })).acao, "liberar");
   assert.equal(decidir(lerEvento(evento()), "producao", precoExigido("extra-maquina", 9700, [], [])).acao, "revisar", "extra fora do catálogo não libera sozinho");
@@ -437,9 +437,9 @@ test("tenho um cupom: código digitado, preço da primeira cobrança e o que o w
   assert.match(precoComCupom({ ...fixo, discountKind: "OUTRO" }, 9700).erro, /desconto/);
   assert.match(precoComCupom(null, 9700).erro, /não consegui ler/);
 
-  const base = { evento: "subscription.completed", checkout: { produto: null, promo: false, cupomCentavos: 8730 }, precoPro: 9700, addons: [], promoCentavos: 100, jaPagouPro: false };
+  const base = { evento: "subscription.completed", checkout: { produto: null, promo: false, cupomCentavos: 8730 }, precoPro: 9700, addons: [], promoCentavos: 100, jaPagou: false };
   assert.equal(precoDaCobranca(base), 8730, "primeira cobrança de quem nunca pagou: o valor com o cupom");
-  assert.equal(precoDaCobranca({ ...base, jaPagouPro: true }), 9700, "conta que já pagou o Pro: preço cheio");
+  assert.equal(precoDaCobranca({ ...base, jaPagou: true }), 9700, "conta que já pagou o Pro: preço cheio");
   assert.equal(precoDaCobranca({ ...base, evento: "subscription.renewed" }), 9700, "renovação: preço cheio");
   assert.equal(precoDaCobranca({ ...base, checkout: { produto: "meu-bot-finance", promo: false, cupomCentavos: 100 } }), Number.MAX_SAFE_INTEGER, "cupom não vale em add-on (fora do catálogo: inatingível)");
   assert.equal(precoDaCobranca({ ...base, checkout: { produto: null, promo: false, cupomCentavos: null } }), 9700);
@@ -476,15 +476,15 @@ test("prazosDosAddons: o prazo mais longo de cada add-on em vigor; vencido e dat
 
 test("catalogoComCortesia: o Compartilhado entra no catálogo (cortesia e super admin) sem estar à venda, sem repetir", async () => {
   const { catalogoComCortesia, ADDONS_SO_CORTESIA } = await import("../dist/pagamento-core.js");
-  assert.deepEqual(catalogoComCortesia(["meu-bot-finance"]), ["meu-bot-finance", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-compartilhado", "meu-bot-diego"]), ["meu-bot-compartilhado", "meu-bot-diego", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-finance"]), ["meu-bot-finance", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-compartilhado", "meu-bot-diego"]), ["meu-bot-compartilhado", "meu-bot-diego", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude"]);
   // Os adicionais avulsos (Navegador do agente, Fila, Computador, Google e E-mail, CRM): o super admin os tem mesmo com o catálogo do ambiente vazio, e sem repetir quando estão à venda.
-  assert.deepEqual(catalogoComCortesia([]), ["meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-navegador"]), ["meu-bot-navegador", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-fila"]), ["meu-bot-fila", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-computador"]), ["meu-bot-computador", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-google"]), ["meu-bot-google", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo"]);
-  assert.deepEqual(catalogoComCortesia(["meu-bot-crm-avulso"]), ["meu-bot-crm-avulso", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo"]);
+  assert.deepEqual(catalogoComCortesia([]), ["meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-navegador"]), ["meu-bot-navegador", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-fila"]), ["meu-bot-fila", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-computador", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-computador"]), ["meu-bot-computador", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-google", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-google"]), ["meu-bot-google", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-crm-avulso", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude"]);
+  assert.deepEqual(catalogoComCortesia(["meu-bot-crm-avulso"]), ["meu-bot-crm-avulso", "meu-bot-compartilhado", "meu-bot-anexos", "meu-bot-navegador", "meu-bot-fila", "meu-bot-computador", "meu-bot-google", "meu-bot-acervo", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude"]);
   assert.equal(ADDONS_SO_CORTESIA["meu-bot-compartilhado"], "Claude Code Compartilhado");
   // O super admin ganha o Compartilhado mesmo sem ele estar à venda: é o que dá a ele o acesso à máquina em produção.
   const sup = licencaDoSuper({ plan: "free", status: "free", interval: null, trialEnd: null, expiresAt: null, produtos: [] }, catalogoComCortesia(["meu-bot-finance"]));

@@ -41,6 +41,7 @@ export const ATALHOS: readonly GrupoAtalhos[] = [
     titulo: "Conversas e abas",
     atalhos: [
       { teclas: "⌘N", o_que: "Nova conversa" },
+      { teclas: "⌘⇧L", o_que: "Perguntar ao lado, sem parar a conversa" },
       { teclas: "⌘W", o_que: "Fechar a aba" },
       { teclas: "⌘\\", o_que: "Dividir a tela em duas" },
       { teclas: "⌘⇧N", o_que: "Nova janela em outra máquina" },

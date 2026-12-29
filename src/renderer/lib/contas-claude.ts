@@ -7,6 +7,7 @@ export const horaLocal = (epochS: number): string => new Date(epochS * 1000).toL
 
 /** Rótulo curto do estado da conta, como aparece na lista. */
 export function estadoTexto(c: ContaClaude, atual: string | null, nowMs = Date.now()): { text: string; tone: "ok" | "warn" | "err" | "muted" } {
+  if (c.pausada === true) return { text: "pausada", tone: "warn" };
   if (!c.ativa) return { text: "desligada", tone: "muted" };
   if (!c.logada) return { text: "não logada", tone: "err" };
   const u = c.uso;
@@ -308,11 +309,13 @@ export function cartoesDeConta(view: ContasClaudeView, p: { superAdmin: boolean;
     const isoladaDoRodizio = compartilhado && !c.padrao;
     const st = estadoTexto(c, view.atual, nowMs);
     const acoes: AcaoDaConta[] = [];
-    if (isoladaDoRodizio) acoes.push(c.logada ? "por-no-rodizio" : "entrar-no-rodizio");
+    // Pausada pelo fim do plano: não há o que ligar nem conferir; ela volta com a assinatura, ou sai.
+    if (c.pausada === true) { /* só o "remover", abaixo */ }
+    else if (isoladaDoRodizio) acoes.push(c.logada ? "por-no-rodizio" : "entrar-no-rodizio");
     else if (!c.logada || c.uso.estado === "bloqueada") acoes.push("entrar");
-    if (c.uso.estado === "esgotada") acoes.push("usar-agora");
-    acoes.push("conferir");
-    if (!isoladaDoRodizio) acoes.push(c.ativa ? "desligar" : "ligar");
+    if (c.uso.estado === "esgotada" && c.pausada !== true) acoes.push("usar-agora");
+    if (c.pausada !== true) acoes.push("conferir");
+    if (!isoladaDoRodizio && c.pausada !== true) acoes.push(c.ativa ? "desligar" : "ligar");
     if (c.padrao && c.logada && !p.travada) acoes.push("sair");
     if (!c.padrao && !p.travada) acoes.push("remover");
     out.proprias.push({
@@ -404,7 +407,7 @@ export function eventoTexto(ev: ContaClaudeEvento): string {
  */
 export function avisoSemConta(view: ContasClaudeView, reserva: string | null = null): string | null {
   if (view.atual !== null) return null;
-  if (view.contas.every((c) => !c.logada || !c.ativa)) return "Nenhuma conta logada e ligada: entre em uma conta para o agente responder pelo Claude.";
+  if (view.contas.every((c) => !c.logada || !c.ativa || c.pausada === true)) return "Nenhuma conta logada e ligada: entre em uma conta para o agente responder pelo Claude.";
   const ateLa = reserva !== null ? `até lá quem responde é a reserva (${reserva})` : "até lá o agente não responde";
   return view.proximaEm !== null ? `Todas as contas estão no limite de uso. A próxima volta às ${horaLocal(view.proximaEm)}; ${ateLa}.` : "Todas as contas estão no limite ou bloqueadas.";
 }
@@ -420,7 +423,7 @@ export function avisoLimiteNoChat(code: string | undefined): { title: string; te
   if (code !== "model_limit" && code !== "conta_limite") return null;
   return {
     title: "As contas do Claude desta máquina chegaram no limite de uso",
-    text: "Não é falha do meu-bot nem da máquina: o Claude limita o uso por conta e o reserva também esgotou. Dá para esperar a volta do limite, entrar com outra conta do Claude (tutorial 1, «Contas do Claude nesta máquina») ou pedir ao admin uma conta a mais.",
+    text: "Não é falha do meu-bot nem da máquina: o Claude limita o uso por conta e o reserva também esgotou. Dá para esperar a volta do limite, usar mais de uma conta do Claude (tutorial 2, «Mais contas do Claude»; no plano gratuito, pode pedir o adicional em Módulos) ou pedir ao admin uma conta a mais.",
   };
 }
 

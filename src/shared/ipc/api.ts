@@ -1,4 +1,6 @@
 /** Contrato IPC · A superfície exposta às telas (window.meuBot) e os eventos do main. Só tipos (nada é emitido); reexportado por src/shared/ipc.ts. */
+import type { ArquivosDoTurno, Desfeito, Mexeu } from "../desfazer";
+import type { FalaLateral } from "../lateral";
 import type { BatimentoDepuracao, EstadoDepuracao, EventoDepuracao } from "./depuracao";
 import type { AccountStatus, AudioSetup, ClaudeAuthInfo, ClaudeLoginEvent, ContaEstado, ContaEvento, ContaId, ContasClaudeView, EntregaDeConta, RetiradaDoRodizio, ConferenciaDoRodizio, LinkPublicoInfo, LinkPublicoStatus, CotaInfo, LinkPublicoLista, LinkPublicoPublicado, FreedomLevel, LimiaresClaude, ObjectiveChoice, ObjectiveInfo, OllamaEvento, OllamaStatus, SkillImportada, SkillInstalada, SkillPreviaResultado, StatusLineSegments } from "./agente";
 import type { AlertPrefs, BackendModel, ClienteMcp, ControleRemotoView, DonoInfo, NetState, SettingsUpdate, SettingsView, WindowInfo, ZoomAction, ZoomState } from "./app";
@@ -7,7 +9,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AnexosEstado, FilaEstado, StatuslineEstado, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AnexosEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, StoredConversationView, SuporteNaConversa, TabMenuAction, ToolEvent } from "./conversa";
 import type { PreviaClaudeCode, SessaoClaudeCode } from "./importar-claude";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
@@ -31,6 +33,10 @@ export interface MainEvents {
   "chat:assistant-start": ConversationRef;
   "chat:delta": ConversationRef & { text: string };
   "chat:done": DoneEvent;
+  /** Um pedaço da resposta de uma pergunta ao lado; a resposta inteira volta no invoke. */
+  "lateral:delta": ConversationRef & { text: string };
+  /** A resposta mudou arquivos: `indice` é o da mensagem (null: ela parou antes da primeira palavra). */
+  "chat:arquivos": ConversationRef & { indice: number | null; mexeu: Mexeu };
   "chat:error": ErrorEvent;
   "backend:status": BackendStatusEvent;
   /** Configurações mudaram em outra janela. */
@@ -39,6 +45,12 @@ export interface MainEvents {
   "ui:focus-conversation": ConversationRef;
   /** Chegou uma mensagem do Suporte Claude numa conversa desta máquina (`conversa` = como ela fica, para quem ainda não a tem). */
   "suporte:mensagem": { conversationId: string; mensagem: SuporteNaConversa; conversa: StoredConversationView };
+  /** Acesso pela web: o celular mandou `texto` (null = só criou a conversa); `conversa` = como ela estava antes. */
+  "chat:da-web": { conversationId: string; texto: string | null; conversa: StoredConversationView };
+  /** O turno pedido pelo celular acabou, bem ou mal: a conversa está livre. */
+  "chat:da-web-fim": ConversationRef;
+  /** A chave de ligar, a conexão ou os navegadores do Acesso pela web mudaram. */
+  "acesso-web:mudou": AcessoWebEstado;
   "chat:context": ContextEvent;
   "memory:changed": MemoryView;
   /** Texto vindo da janela de entrada rápida; responder com quickAck. */
@@ -349,11 +361,25 @@ export interface MeuBotClientApi {
   /** "Assinar" do cartão em Módulos: o checkout do adicional da fila no navegador. */
   filaAssinar(): Promise<ModuloAssinarResultado>;
   /** O adicional Status line: liberada (super admin, Pro ou o adicional na conta), ou a oferta. */
+  /** Acesso pela web (add-on meu-bot-acesso-web): o estado, a compra, a chave de ligar e "Remover acesso" de um navegador. */
+  acessoWebEstado(): Promise<AcessoWebEstado>;
+  acessoWebConferir(): Promise<AcessoWebEstado>;
+  acessoWebAssinar(): Promise<ModuloAssinarResultado>;
+  acessoWebMudar(ligar: boolean): Promise<AcessoWebEstado>;
+  /** "Manter este computador acordado" e "Ao encerrar o app". */
+  acessoWebPreferir(p: AcessoWebPreferencias): Promise<AcessoWebEstado>;
+  acessoWebRemover(chave: string): Promise<AcessoWebEstado>;
   statuslineEstado(): Promise<StatuslineEstado>;
   /** Relê a conta (depois da compra no Marketplace) e devolve o estado da status line. */
   statuslineConferir(): Promise<StatuslineEstado>;
   /** "Assinar" do cartão em Módulos e do tutorial: o checkout do adicional Status line no navegador. */
   statuslineAssinar(): Promise<ModuloAssinarResultado>;
+  /** O adicional Mais contas do Claude nesta máquina: liberado, ou a oferta. */
+  maisContasEstado(): Promise<MaisContasEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */
+  maisContasConferir(): Promise<MaisContasEstado>;
+  /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
+  maisContasAssinar(): Promise<ModuloAssinarResultado>;
   /** Interrompe a resposta em andamento desta conversa. */
   cancel(conversationId: string): Promise<void>;
   /** Desmarca a retomada sozinha desta conversa (a resposta parou no limite de uso; src/shared/retomada.ts). */
@@ -385,6 +411,15 @@ export interface MeuBotClientApi {
   claudeCancelar(): Promise<void>;
   /** Manda a sessão do terminal para a Lixeira deste computador; recusa a que está aberta no Claude Code. */
   claudeApagar(id: string): Promise<void>;
+  /** Pergunta ao lado, sem entrar na conversa: `falas` é o que já se falou no painel. Devolve a resposta (ou o que veio antes de parar). */
+  lateralPerguntar(conversationId: string, falas: readonly FalaLateral[], pergunta: string): Promise<string>;
+  lateralParar(conversationId: string): Promise<void>;
+  /** As falas do painel viram uma conversa nova, com a de origem por trás. */
+  lateralContinuar(conversationId: string, falas: readonly FalaLateral[]): Promise<StoredConversationView | null>;
+  /** Os arquivos que uma resposta mudou, a diferença de um deles, e desfazer (ou refazer) a resposta inteira. */
+  verArquivos(conversationId: string, turno: string): Promise<ArquivosDoTurno>;
+  diferencaDoArquivo(conversationId: string, turno: string, caminho: string): Promise<{ texto: string; cortado: boolean }>;
+  desfazerArquivos(conversationId: string, turno: string, refazer: boolean): Promise<Desfeito>;
   /** Abre o diálogo de salvar; null se cancelado. */
   exportConversation(conversationId: string, format: ExportFormat): Promise<{ path: string } | null>;
   /** Sessão do Claude Code desta conversa (o .jsonl na máquina), para "Copiar ID"; null = ainda não há. */

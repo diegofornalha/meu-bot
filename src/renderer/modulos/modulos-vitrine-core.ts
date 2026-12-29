@@ -4,7 +4,8 @@
  * módulo". Quem desenha é o modulos-vitrine.ts; testada em scripts/tests/modulos-vitrine.test.mjs.
  *
  * A faixa só promete o que o app já faz (decisão do dono no mesmo dia): criar o módulo e importar pelo link. Publicar
- * no Marketplace e vender suporte é a fase 3 de docs/planos/marketplace-skills.md: entra como "em breve", sem ação.
+ * no Marketplace e vender suporte é a fase 3 de docs/planos/marketplace-skills.md: até lá o passo abre uma conversa no
+ * WhatsApp com quem cuida do meu-bot (pedido do dono, 29 dez 2026), no lugar do "em breve" que não levava a nada.
  */
 
 /** A frase do cabeçalho: sem produto de módulos, a página é só o que já vem no meu-bot e "Meus módulos". */
@@ -25,13 +26,16 @@ export const FAIXA = {
   texto: "Transforme o que você já sabe fazer em um módulo: qualquer pessoa instala pelo link do repositório, de graça.",
 } as const;
 
-/** O que o clique num passo da faixa faz: abrir o guia, levar ao campo de importar, ou nada (ainda não existe). */
-export type AcaoDoPasso = "guia" | "importar" | null;
+/** O que o clique num passo da faixa faz: abrir o guia, levar ao campo de importar, abrir o WhatsApp, ou nada. */
+export type AcaoDoPasso = "guia" | "importar" | "whatsapp" | null;
+/** Para onde vai "Publique e venda o seu suporte": o WhatsApp do meu-bot, com a primeira mensagem já escrita. */
+export const WHATSAPP_PUBLICAR = `https://wa.me/5521938182339?text=${encodeURIComponent("Olá! Quero publicar o meu módulo e vender o meu suporte no meu-bot.")}`;
+export const ROTULO_WHATSAPP = "Falar no WhatsApp";
 export interface PassoDaFaixa { rotulo: string; acao: AcaoDoPasso; selo: string | null }
 export const PASSOS_DA_FAIXA: readonly PassoDaFaixa[] = [
   { rotulo: "Crie o módulo", acao: "guia", selo: null },
   { rotulo: "Importe pelo link", acao: "importar", selo: null },
-  { rotulo: "Publique e venda o seu suporte", acao: null, selo: EM_BREVE },
+  { rotulo: "Publique e venda o seu suporte", acao: "whatsapp", selo: null },
 ];
 
 /** Os três vistos acima do campo do link, em "Meus módulos". */
@@ -116,8 +120,8 @@ export const GUIA_DE_CRIAR: { titulo: string; resumo: string; passos: readonly P
     },
     {
       titulo: "Publique e venda o seu suporte",
-      selo: EM_BREVE,
-      texto: ["O Marketplace ainda não recebe módulos de quem cria. Por enquanto o seu módulo circula pelo link."],
+      selo: null,
+      texto: ["O Marketplace ainda não recebe módulos sozinho: chame no WhatsApp e combine a publicação do seu. Enquanto isso, ele circula pelo link."],
       itens: [],
       codigo: null,
       nota: null,

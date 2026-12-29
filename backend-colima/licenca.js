@@ -168,14 +168,26 @@ const crmOk = (license, now = Date.now()) => proOk(license, now) || produtoOk(li
  * Add-ons que este backend conhece (cópia de ADDONS em src/main/app/variant-core.ts; o teste produtos-alinhados confere).
  * O backend roda na máquina, sem acesso ao código do app: por isso a cópia.
  */
-const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-video', 'meu-bot-compartilhado', 'meu-bot-modelo-avancado', 'meu-bot-anexos', 'meu-bot-navegador', 'meu-bot-fila', 'meu-bot-computador', 'meu-bot-google', 'meu-bot-crm-avulso', 'meu-bot-acervo', 'meu-bot-statusline', 'meu-bot-controle-externo'];
+const ADDONS = ['meu-bot-finance', 'meu-bot-diego', 'meu-bot-grok', 'meu-bot-video', 'meu-bot-compartilhado', 'meu-bot-modelo-avancado', 'meu-bot-anexos', 'meu-bot-navegador', 'meu-bot-fila', 'meu-bot-computador', 'meu-bot-google', 'meu-bot-crm-avulso', 'meu-bot-acervo', 'meu-bot-statusline', 'meu-bot-controle-externo', 'meu-bot-contas-claude'];
 /**
  * Produtos de módulos que não pedem o add-on na licença: a trava é o acesso git ao repositório privado (cópia de
  * `Addon.semLicenca` em src/main/app/variant-core.ts; o teste produtos-alinhados confere).
  */
 const MODULOS_SEM_LICENCA = ['meu-bot-diego'];
-/** Os módulos de um produto valem nesta máquina (turno do agente): sem licença por desenho, ou o add-on liberado. */
-const moduloOk = (license, nome, now = Date.now()) => MODULOS_SEM_LICENCA.includes(nome) || produtoOk(license, nome, now);
+/**
+ * Módulos que vêm com o Pro, sem adicional próprio (o MCP e a Agenda, decisão do dono em 28 dez 2026; o Conexões, em 29 dez).
+ * Instalar é livre, pelo link; a trava é aqui: sem o Pro em vigor, nada deles chega ao agente. Não são add-ons, por isso
+ * ficam fora de ADDONS. O Conexões (catálogo de serviços por MCP, com login pelo navegador) não é o módulo MCP (servidores
+ * que a pessoa cadastra à mão) nem o Controle externo (MCP), em que o app é o servidor.
+ */
+const MODULOS_DO_PRO = ['meu-bot-mcp', 'meu-bot-agenda', 'meu-bot-conexoes'];
+/**
+ * Módulos livres: um por agente de IA (decisão do dono em 28 dez 2026). Valem em qualquer plano, o grátis incluído, com
+ * a conta ou a chave da própria pessoa. Não são add-ons, por isso ficam fora de ADDONS.
+ */
+const MODULOS_LIVRES = ['meu-bot-claude', 'meu-bot-codex', 'meu-bot-muse'];
+/** Os módulos de um produto valem nesta máquina (turno do agente): sem licença por desenho, livres, do Pro, ou o add-on liberado. */
+const moduloOk = (license, nome, now = Date.now()) => MODULOS_SEM_LICENCA.includes(nome) || MODULOS_LIVRES.includes(nome) || (MODULOS_DO_PRO.includes(nome) ? proOk(license, now) : produtoOk(license, nome, now));
 /** O financeiro: o add-on meu-bot-finance contratado (o Pro sozinho não libera). */
 const financeOk = (license, now = Date.now()) => produtoOk(license, 'meu-bot-finance', now);
 /** O adicional Navegador do agente (cópia de ADDON_NAVEGADOR em src/shared/sem-paginas.ts; o teste produtos-alinhados confere). */
@@ -309,7 +321,7 @@ function licencaEmVigor(admin, rawConta, maquina, opts = {}) {
 
 module.exports = {
   LICENCA_PUBLIC_KEYS, DEVICE_ID_RE, UUID_RE, verificaLicencaAssinada, parsePayloadLicenca, parseLicencaAssinada, licencaEmVigor,
-  ADDONS, ADDONS_DO_PERSONALIZADO, NAO_ADDON: [...NAO_ADDON], MODULOS_SEM_LICENCA, moduloOk,
+  ADDONS, ADDONS_DO_PERSONALIZADO, NAO_ADDON: [...NAO_ADDON], MODULOS_SEM_LICENCA, MODULOS_LIVRES, MODULOS_DO_PRO, moduloOk,
   PLANS,
   isActive,
   proOk,

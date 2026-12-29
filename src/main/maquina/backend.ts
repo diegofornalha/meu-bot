@@ -1,7 +1,7 @@
 import { LOCAL_HOST } from "./localBackend";
 import { contaView } from "../conta/conta";
 import os from "node:os";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { appTitle } from "../app/variant";
 import { app } from "electron";
 import fs from "node:fs";
@@ -11,13 +11,17 @@ import { lerCotaJson } from "../agente/espaco-core";
 import type { AlertPrefs, AccountStatus, ClaudeSessionRef, BackendModel, ContaClaude, ConferenciaDoRodizio, ContasClaudeView, EntregaDeConta, LicenseView, LimiaresClaude, RetiradaDoRodizio, ToolEvent } from "../../shared/ipc";
 import { conferenciaDaResposta, entregaDaResposta, retiradaDaResposta } from "./contas-entrega-core";
 import type { MainEventChannel, MainEvents } from "../../shared/ipc";
+import { oQueMexeu } from "../conversa/arquivos";
 import { persistConversations, saveTranscript, setConversationModel, type BackendMessage, type Conversation } from "../conversa/conversation";
 import { lerProvedores, recuoDoTurno, tempoLimiteMs } from "../../shared/modelos";
 import { CABECALHO_MODELO_CLAUDE, lerModelosClaude } from "../../shared/modelo-claude";
+import { CABECALHO_DESFAZER } from "../../shared/desfazer";
+import { CABECALHO_DESENHOS } from "../../shared/desenhos";
+import { CABECALHO_ESFORCO_CLAUDE, lerEsforcos } from "../../shared/esforco-claude";
 import { alreadySeenPrefix, buildSummaryRequest, caminhosDosAnexos, estimateTokens, planContext, toWire, validateSummary, type OutgoingMessage } from "../conversa/context";
 import type { AnexoGuardado } from "../conversa/anexos-core";
 import { applyOps, buildMemoryRequest, getMemory, memorySystemMessage, NOTAS_MAX, parseOps, PERFIL_MAX, setMemory } from "../conversa/memory";
-import { getBackendModel, getBackendPort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
+import { getBackendModel, getBackendPort, getClaudeEffort, getClaudeModel, getContextBudget, getMemoryEveryTurns } from "../app/settings";
 import { ensureTunnel, execNaMaquina, markDegraded, TunnelFatalError } from "./tunnel";
 import { COMANDO_LOG_BACKEND, SEM_CONEXAO_PARA_O_LOG, classificarPreflight, conexaoConferida, detalheTentativa, deveDiagnosticar, dicaDoLog, erroFinal, logFoiLido, textoPreflight, type FalhaPreflight } from "./preflight-core";
 import { evento } from "../app/depuracao";
@@ -384,12 +388,12 @@ export async function deleteBackendSession(host: string, conversationId: string)
 }
 
 /** Pedido JSON ao backend desta máquina pelo túnel; null se não há túnel, a rota não existe ou falhou. */
-export async function backendJson<T>(host: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", pathname: string, body?: unknown): Promise<T | null> {
+export async function backendJson<T>(host: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", pathname: string, body?: unknown, prazo = 8000): Promise<T | null> {
   let tunnel: { localPort: number; apiKey: string };
   try { tunnel = await readyTunnel(host, null); } catch { return null; }
   const payload = body === undefined ? null : Buffer.from(JSON.stringify(body), "utf8");
   return new Promise((resolve) => {
-    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: pathname, method, headers: { Authorization: `Bearer ${tunnel.apiKey}`, ...(payload === null ? {} : { "Content-Type": "application/json", "Content-Length": String(payload.length) }) }, timeout: 8000 }, (res) => {
+    const req = http.request({ host: "127.0.0.1", port: tunnel.localPort, path: pathname, method, headers: { Authorization: `Bearer ${tunnel.apiKey}`, ...(payload === null ? {} : { "Content-Type": "application/json", "Content-Length": String(payload.length) }) }, timeout: prazo }, (res) => {
       const chunks: Buffer[] = [];
       res.on("data", (c: Buffer) => chunks.push(c));
       res.on("end", () => {
@@ -418,7 +422,9 @@ export const fetchLicense = (host: string): Promise<LicenseView | null> => backe
 const CONTA_ID_RE = /^(padrao|c-[a-f0-9]{8})$/;
 const contaPath = (id: string, acao = ""): string => { if (!CONTA_ID_RE.test(id)) throw new Error("conta inválida"); return `/v1/meu-bot/contas-claude/${id}${acao}`; };
 export const fetchContasClaude = (host: string): Promise<ContasClaudeView | null> => backendJson<ContasClaudeView>(host, "GET", "/v1/meu-bot/contas-claude");
-export const criarContaClaude = (host: string, rotulo: string): Promise<(ContasClaudeView & { conta: ContaClaude }) | null> => backendJson(host, "POST", "/v1/meu-bot/contas-claude", { rotulo });
+export const criarContaClaude = (host: string, rotulo: string, doPlano: boolean): Promise<(ContasClaudeView & { conta: ContaClaude }) | null> => backendJson(host, "POST", "/v1/meu-bot/contas-claude", { rotulo, ...(doPlano ? { doPlano } : {}) });
+/** As contas a mais do plano que ficam pausadas; as outras do plano voltam ao rodízio. */
+export const pausarContasClaude = (host: string, ids: readonly string[]): Promise<ContasClaudeView | null> => backendJson(host, "PUT", "/v1/meu-bot/contas-claude/pausadas", { ids });
 export const atualizarContaClaude = (host: string, id: string, patch: { rotulo?: string; ativa?: boolean }): Promise<ContasClaudeView | null> => backendJson(host, "PATCH", contaPath(id), patch);
 export const removerContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "DELETE", contaPath(id));
 export const usarAgoraContaClaude = (host: string, id: string): Promise<ContasClaudeView | null> => backendJson(host, "POST", contaPath(id, "/usar-agora"), {});
@@ -557,7 +563,7 @@ export async function fetchAccountStatus(host: string): Promise<AccountStatus | 
       res.on("end", () => {
         if (res.statusCode !== 200) { resolve(null); return; }
         try {
-          const j = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { claude?: Partial<AccountStatus>; providers?: unknown; model?: unknown; modelos?: unknown; contas?: { atual?: unknown; rotulo?: unknown; total?: unknown; esgotadas?: unknown; proximaEm?: unknown } | null; cota?: unknown };
+          const j = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { claude?: Partial<AccountStatus>; providers?: unknown; model?: unknown; modelos?: unknown; esforcos?: unknown; lateral?: unknown; contas?: { atual?: unknown; rotulo?: unknown; total?: unknown; esgotadas?: unknown; proximaEm?: unknown } | null; cota?: unknown };
           const c = j.claude ?? {};
           const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
           const str = (v: unknown): string | null => (typeof v === "string" && v.length <= 80 ? v : null);
@@ -569,6 +575,8 @@ export async function fetchAccountStatus(host: string): Promise<AccountStatus | 
             sessionPct: num(c.sessionPct), weeklyPct: num(c.weeklyPct), sessionResets: num(c.sessionResets), weeklyResets: num(c.weeklyResets), updated: num(c.updated),
             modelName: typeof j.model === "string" && j.model.length <= 40 ? j.model : null,
             modelos: lerModelosClaude(j.modelos),
+            esforcos: lerEsforcos(j.esforcos),
+            lateral: j.lateral === true,
             contas: ct && typeof ct === "object" ? { atual: str(ct.atual), rotulo: str(ct.rotulo), total: num(ct.total) ?? 1, esgotadas: num(ct.esgotadas) ?? 0, proximaEm: num(ct.proximaEm) } : null,
             providers: lerProvedores(j.providers),
             // Backend 1.9+: a cota de disco dela (null = sem cota); antes disso o campo não vem (a tela diz "backend antigo").
@@ -650,8 +658,8 @@ function maybeExtractMemory(out: Sender, conv: Conversation): void {
  * responde `model_not_found`), a conversa volta para o modelo padrão, avisa uma vez e a mesma pergunta é refeita
  * nele: a pessoa não fica presa num modelo que não responde.
  */
-export async function runBackendTurn(conv: Conversation, userText: string, anexos: readonly AnexoGuardado[] = []): Promise<void> {
-  const recuo = await turno(conv, userText, true, anexos);
+export async function runBackendTurn(conv: Conversation, userText: string, anexos: readonly AnexoGuardado[] = [], pelaWeb = false): Promise<void> {
+  const recuo = await turno(conv, userText, true, anexos, pelaWeb);
   if (recuo === null) return;
   const sumiu = conv.model;
   setConversationModel(conv.id, recuo);
@@ -659,11 +667,11 @@ export async function runBackendTurn(conv: Conversation, userText: string, anexo
   const out = new Sender(conv.host);
   out.send("chat:model", { conversationId: conv.id, model: recuo });
   out.send("chat:notice", { conversationId: conv.id, text: `⚠ O modelo ${sumiu} não existe mais nesta máquina. A conversa passou para o ${recuo}, que responde esta mensagem; para usar outro, troque no menu de modos.` });
-  await turno(conv, userText, false, anexos);
+  await turno(conv, userText, false, anexos, pelaWeb);
 }
 
 /** Devolve o modelo de recuo quando o turno parou porque a máquina não tem o modelo da conversa (só com `podeRecuar`); senão null. */
-async function turno(conv: Conversation, userText: string, podeRecuar: boolean, anexos: readonly AnexoGuardado[]): Promise<BackendModel | null> {
+async function turno(conv: Conversation, userText: string, podeRecuar: boolean, anexos: readonly AnexoGuardado[], pelaWeb: boolean): Promise<BackendModel | null> {
   const out = new Sender(conv.host);
   const host = conv.host;
   const model = conv.model;
@@ -672,6 +680,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
   const abort = new AbortController();
   conv.abort = abort;
   let partial = "";
+  const turnoId = randomUUID();
 
   // Trocou de modelo no meio da conversa: o novo modelo recebe uma nota dizendo quem respondeu antes.
   // Trecho trazido do WhatsApp entra na primeira mensagem; só sai de pendente se a mensagem ficar no histórico.
@@ -680,7 +689,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
   const note = notes.length === 0 ? undefined : notes.join("\n\n");
   const troca = conv.pendingSwitch;
   delete conv.pendingSwitch;
-  const userMsg: BackendMessage = { role: "user", content: userText, ...(note === undefined ? {} : { note }), ...(anexos.length === 0 ? {} : { anexos: [...anexos] }) };
+  const userMsg: BackendMessage = { role: "user", content: userText, ...(note === undefined ? {} : { note }), ...(anexos.length === 0 ? {} : { anexos: [...anexos] }), ...(pelaWeb ? { pelaWeb: true } : {}) };
   conv.backendMessages.push(userMsg);
   // Qualquer mensagem nova (da pessoa ou da própria retomada) consome a retomada que estava marcada.
   if (conv.retomarEm !== undefined) { delete conv.retomarEm; persistConversations(); }
@@ -702,7 +711,8 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     // Modelo do Claude escolhido para esta máquina (botão embaixo do balão): o backend só o usa nos turnos do Claude,
     // inclusive quando outro provedor falha e a conversa cai no agente.
     const modeloClaude = getClaudeModel(host);
-    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
+    const esforcoClaude = getClaudeEffort(host);
+    const headers = { "X-Conversation-Id": conversationId, "X-Conversation-Seen": String(seen), "X-Device-Id": deviceId(), [CABECALHO_DESENHOS]: "1", [CABECALHO_DESFAZER]: turnoId, ...(modeloClaude === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modeloClaude }), ...(esforcoClaude === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforcoClaude }), ...rotulo, ...(browserPort === null ? {} : { "X-Meu-Bot-Browser-Port": String(browserPort) }), ...(gmailPort === null ? {} : { "X-Meu-Bot-Gmail-Port": String(gmailPort) }) };
     log(`contexto ${conversationId}: modo=${plan.mode} enviadas=${plan.sentCount}/${conv.backendMessages.length}${memory === undefined ? "" : " +memória"} seen=${seen}`);
     let fallbackNote: string | undefined;
     const { text, finishReason, streamed, resumed, provider, usage, erro } = await chatCompletion(host, model, outgoing, out, abort.signal, (delta) => {
@@ -777,6 +787,16 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     delete conv.abort;
     if (conv.pendingNote !== undefined && conv.backendMessages.includes(userMsg)) { delete conv.pendingNote; persistConversations(); }
     saveTranscript(conv);
+    void avisarArquivos(out, conv, turnoId, userMsg);
   }
   return null;
+}
+
+/** Depois do turno, sem segurar a resposta: a máquina diz se arquivos mudaram, e a faixa "Ver · Desfazer" aparece. */
+async function avisarArquivos(out: Sender, conv: Conversation, turnoId: string, pergunta: BackendMessage): Promise<void> {
+  const seguinte = conv.backendMessages[conv.backendMessages.indexOf(pergunta) + 1], mensagem = conv.backendMessages.includes(pergunta) && seguinte?.role === "assistant" ? seguinte : null;
+  const mexeu = await oQueMexeu(conv, turnoId, mensagem);
+  if (mexeu === null || conv.closed) return;
+  if (mensagem !== null) persistConversations();
+  out.send("chat:arquivos", { conversationId: conv.id, indice: mensagem === null ? null : conv.backendMessages.indexOf(mensagem), mexeu });
 }

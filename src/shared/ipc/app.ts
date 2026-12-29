@@ -3,6 +3,7 @@ import type { Compilacao } from "./depuracao";
 import type { PlanName } from "./licenca";
 import type { NavWorkspaces } from "./navegador";
 import type { ModeloClaude } from "../modelo-claude";
+import type { EsforcoClaude } from "../esforco-claude";
 import type { GrupoMcp } from "../controle-externo";
 
 /**
@@ -31,6 +32,8 @@ export interface SettingsView {
   backendModelForHost: BackendModel;
   /** Modelo do Claude escolhido para a máquina da janela (botão embaixo do balão); null = o da conta dela. */
   claudeModelForHost: ModeloClaude | null;
+  /** Esforço do Claude escolhido para a máquina da janela; null = o padrão da conta dela. */
+  claudeEffortForHost: EsforcoClaude | null;
   /** Porta padrão do backend (máquinas sem porta própria). */
   backendPort: number;
   /** Porta já resolvida para a máquina da janela que pediu (por máquina vence a padrão). */
@@ -97,6 +100,8 @@ export interface SettingsUpdate {
   backendModelForHost?: BackendModel;
   /** Modelo do Claude só para a máquina da janela que salvou; null volta ao da conta dela. */
   claudeModelForHost?: ModeloClaude | null;
+  /** Esforço do Claude só para a máquina da janela que salvou; null volta ao padrão da conta dela. */
+  claudeEffortForHost?: EsforcoClaude | null;
   backendPort?: number;
   /** Porta só para a máquina da janela que salvou (igual à padrão tira a exceção). */
   backendPortForHost?: number;

@@ -26,7 +26,7 @@ export interface GuideContext {
    * `loggedIn` = a máquina tem uma sessão do Claude que responde: o login dela, o Claude Code Global ou alguma conta
    * adicionada pronta (`claudeResponde`). `soContas` = responde só pelas contas adicionadas, sem o login da máquina.
    */
-  claude: { loggedIn: boolean | null; email: string | null; soContas?: boolean; /** Responde pelo Claude Code Global do admin (a sessão já existe). */ global: boolean; firstReply: boolean; contasExtras: number; trocas: number };
+  claude: { loggedIn: boolean | null; email: string | null; soContas?: boolean; /** Responde pelo Claude Code Global do admin (a sessão já existe). */ global: boolean; firstReply: boolean; contasExtras: number; trocas: number; /** Plano gratuito com o adicional à venda: a pessoa usa só a conta dela. */ umaConta?: boolean };
   /** Guarda do WhatsApp: `possible` = o agente da máquina aceita a guarda (capacidade `guarda`; null = sem status ainda); `installed` = está lá? (null = não consultado). */
   guarda: { installed: boolean | null; possible: boolean | null };
   /** Tutorial 15: o agente da máquina aceita ligar/desligar o "digitando…" (capacidade `digitando`; null = sem status ainda). */
@@ -208,12 +208,19 @@ export interface Tutorial {
   needsDigitando?: true;
   /** Só onde o modo grátis existe (Mac com chip Apple ou máquina Linux x86_64), no canal que já o oferece (tutorial 16); null (não consultado) esconde. */
   needsOllama?: true;
+  /** Mais de uma conta do Claude: some de quem só pode usar a dela, menos se já tem outras para gerenciar (tutorial 2). A ficha que o pede pelo nome vence. */
+  needsMaisContas?: true;
   /** Só no app que tem a ponte local (ficha `ponteLocal`) e num Mac (tutorial 19); null (não consultado) esconde. */
   needsPonte?: true;
   /** Só onde o Hermes da máquina entrega o WhatsApp pela UAZAPI (tutorial 21); null (sem status ainda) esconde. */
   needsUazapi?: true;
   /** Só na janela que tem a página Módulos, onde o módulo da cobrinha se liga (tutorial 22); null (janela abrindo) esconde. */
   needsCobrinha?: true;
+  /**
+   * A página sem a qual os passos não se fazem (id de sem-paginas.ts). No meu-bot, Navegador e E-mail só existem para
+   * quem tem o Pro ou o adicional: sem a página, o tutorial some; quando ela volta, ele volta como estava.
+   */
+  pagina?: "navegador" | "gmail";
   /** Trilha em ordem: só aparece depois que este tutorial (id) foi concluído. */
   after?: string;
   /** Fontes do contexto que os passos consultam; enquanto alguma não chegou, o tutorial está "verificando". */
@@ -334,6 +341,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
     // (a primeira vez que o limite bate). Vale para o app, o WhatsApp (porteiro do claude) e o Terminal.
     id: "contas-claude",
     number: 2,
+    needsMaisContas: true,
     needs: ["claude"],
     after: "claude-login",
     title: "Mais contas do Claude",
@@ -429,7 +437,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
     needs: ["objective"],
     title: "O que você quer resolver pelo WhatsApp?",
     short: "Objetivo",
-    summary: "Escolha um objetivo, diga quanta liberdade o agente tem e salve como skill no Acervo: o agente passa a trabalhar em cima disso.",
+    summary: "Escolha um objetivo, diga quanta liberdade o agente tem e salve como skill: o agente passa a trabalhar em cima disso.",
     minutes: 2,
     icon: "chat",
     reset: { what: "apaga a skill do objetivo no workspace do agente e devolve a liberdade total ao dono (os outros contatos continuam sem ferramentas)" },
@@ -445,8 +453,8 @@ export const TUTORIAIS: readonly Tutorial[] = [
         done: (_st, _f, c) => c.objective?.level !== null && c.objective?.level !== undefined,
       },
       {
-        id: "skill", title: "Salvar como skill no Acervo", target: "none", body: "objective-skill",
-        text: "Grava uma skill de verdade no workspace do agente (o OpenClaw carrega sozinho) e ajusta as ferramentas ao nível escolhido. Ela aparece no Acervo; salvar de novo substitui.",
+        id: "skill", title: "Salvar como skill do agente", target: "none", body: "objective-skill",
+        text: "Grava uma skill de verdade no workspace do agente (o OpenClaw carrega sozinho) e ajusta as ferramentas ao nível escolhido. Salvar de novo substitui.",
         done: (_st, _f, c) => c.objective?.savedAt !== null && c.objective?.savedAt !== undefined && c.objective.skillPresent,
       },
     ],
@@ -480,6 +488,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
   {
     id: "navegador",
     number: 9,
+    pagina: "navegador",
     needs: ["navegador"],
     after: "claude-login",
     title: "Navegador do agente (Pro)",
@@ -553,6 +562,8 @@ export const TUTORIAIS: readonly Tutorial[] = [
   {
     id: "contas-cli",
     number: 11,
+    // O retorno do login do Cloudflare só chega à máquina pelo Navegador do app.
+    pagina: "navegador",
     needs: ["contas"],
     after: "claude-login",
     title: "Conectar contas na máquina",
@@ -643,6 +654,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
   {
     id: "gmail",
     number: 14,
+    pagina: "gmail",
     needs: ["google"],
     after: "claude-login",
     title: "Gmail (Pro)",
@@ -1009,7 +1021,7 @@ export const TUTORIAIS: readonly Tutorial[] = [
       {
         id: "ligar", title: "Ligar o módulo", target: "none", body: "cobrinha-ligar", lembrar: true, refazer: true,
         resumo: (c) => (c.cobrinha.ligada === true ? "Módulo ligado" : "Agora: desligado (o padrão)"),
-        text: "O jogo já vem com o app, na página Módulos, no bloco \"Já incluído\". Clique em \"Ligar o módulo\" abaixo, ou em \"Ligar\" no cartão \"Jogo da cobrinha\" da página Módulos: dá no mesmo.",
+        text: "O jogo já vem com o app, na página Módulos. Clique em \"Ligar o módulo\" abaixo, ou em \"Ligar\" no cartão \"Jogo da cobrinha\" da página Módulos: dá no mesmo.",
         done: (_st, _f, c) => c.cobrinha.ligada === true,
       },
       {
@@ -1094,18 +1106,23 @@ export function guideView(t: Tutorial, status: WhatsappStatus | null, flags: Gui
   return { done, current, finished: current === -1 };
 }
 
+/** A página de que o tutorial depende existe nesta janela? A ficha que o pede pelo nome (`filtro`) vence. */
+export const tutorialTemPagina = (t: Tutorial, filtro: readonly string[] | null, semPaginas: readonly string[]): boolean => filtro !== null || t.pagina === undefined || !semPaginas.includes(t.pagina);
 /**
  * Os tutoriais desta janela: o do suporte só com o pacote de suporte disponível; o do fallback só onde a máquina tem
  * outro modelo além do Claude (corrente não lida = esconde); o da guarda só onde ela é possível (null = esconde); os da trilha (`after`) só depois que o anterior foi
  * concluído (`finished` é do chamador: concluir depende de flags e da máquina). Um `after` escondido esconde
  * quem depende dele. `filtro` = os tutoriais do app (`caps.tutoriais`, ficha de um derivado; null = todos): o que fica
- * de fora não existe para a janela, e um `after` que ficou de fora não segura quem a ficha pediu.
+ * de fora não existe para a janela, e um `after` que ficou de fora não segura quem a ficha pediu. `semPaginas` = as
+ * páginas que a janela não tem agora (`caps.semPaginas`): o tutorial que depende de uma delas (`pagina`) some, menos
+ * quando a ficha o pediu pelo nome.
  */
-export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => boolean = () => false, filtro: readonly string[] | null = null): Tutorial[] {
+export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => boolean = () => false, filtro: readonly string[] | null = null, semPaginas: readonly string[] = []): Tutorial[] {
   const doApp = tutoriaisDoApp(filtro);
   const visible = (t: Tutorial): boolean => {
     if (!doApp.includes(t)) return false;
     if (t.oculto === true) return false;
+    if (!tutorialTemPagina(t, filtro, semPaginas)) return false;
     if (t.needsSupport === true && ctx.support?.available !== true) return false;
     if (t.needsOutroModelo === true && !temOutroModelo(ctx.fallback.chain)) return false;
     if (t.needsLinkPublico === true && !ctx.linkPublicoPossivel) return false;
@@ -1116,6 +1133,7 @@ export function visibleTutorials(ctx: GuideContext, finished: (t: Tutorial) => b
     if (t.needsGuarda === true && ctx.guarda.possible !== true) return false;
     if (t.needsDigitando === true && ctx.digitando.possible !== true) return false;
     if (t.needsOllama === true && ctx.ollama.possible !== true) return false;
+    if (t.needsMaisContas === true && filtro === null && ctx.claude.umaConta === true && ctx.claude.contasExtras === 0) return false;
     if (t.needsPonte === true && ctx.ponte.possivel !== true) return false;
     if (t.needsUazapi === true && ctx.uazapi.possivel !== true) return false;
     if (t.needsCobrinha === true && ctx.cobrinha.possivel !== true) return false;

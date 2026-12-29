@@ -3,22 +3,25 @@
  * logins, instalar coisas na máquina, suporte do lado da pessoa. No meu-bot-admin cada canal daqui vira um
  * stub que recusa (ipc/registry.ts): o admin só lê e usa as ações de suporte.
  */
+import { lerFalas, MAX_PERGUNTA } from "../../shared/lateral";
+import { desfazerArquivos, diferencaDoArquivo, turnoDaConversa, verArquivos } from "../conversa/arquivos";
+import { pararLateral, perguntarAoLado } from "../conversa/lateral";
 import { VOZES, isVozId } from "../whatsapp/vozes-core";
 import { app, dialog, Notification } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { abrirMenu } from "../app/menu-aberto";
-import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ClaudeSessionRef, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
+import type { CrmPipelineExtras, AudioSetup, ClaudeLoginEvent, LicenseView, ExportFormat, LimiaresClaude, TabMenuAction, WhatsappEvent, WhatsappStatus, UazapiEntrada } from "../../shared/ipc";
 import { conversationToMarkdown, conversationTitle, slugify } from "../conversa/export";
-import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchBackendSession, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, runBackendTurn, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
-import { getTunnelState } from "../maquina/tunnel";
+import { atualizarContaClaude, compartilharContaClaude, tirarDoRodizioClaude, conferirRodizioClaude, conferirContaClaude, criarContaClaude, deleteBackendSession, fetchAccountStatus, fetchAlertPrefs, fetchContasClaude, limiaresContasClaude, log, reapresentarMachine, removerContaClaude, saveAlertPrefs, usarAgoraContaClaude } from "../maquina/backend";
 import { lerLicenca, lerLicencaDaMaquina } from "../licenca/licenca-maquina";
 import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta, usarProDaConta } from "../licenca/licenca-conta";
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
-import { ehPerfilClaude } from "../../shared/modelos";
-import { ANEXOS_SEM_CLAUDE_MSG, caminhosDoPedido, type AnexoGuardado } from "../conversa/anexos-core";
-import { assertAnexos, conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos, levarAnexos } from "../conversa/anexos";
+import { caminhosDoPedido } from "../conversa/anexos-core";
+import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
 import { assinarFila, conferirFila, estadoDaFila } from "../conversa/fila";
+import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
+import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
 import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector } from "../inspector/inspector";
@@ -45,8 +48,9 @@ import { isContaId } from "../agente/contas-cli-core";
 import { linkPublicoLista, linkPublicoNome, linkPublicoPublicar, linkPublicoRemover } from "../agente/link-publico";
 import { cotaApagarItem, cotaMaiores, cotaStatus } from "../agente/espaco";
 import {
-  archiveConversation, branchConversation, cancelarRetomada, closeTab, createConversation, dropConversation, duplicateConversation, getConversation,
+  archiveConversation, branchConversation, cancelarRetomada, closeTab, continuarLateral, createConversation, dropConversation, duplicateConversation, getConversation,
   getStoredConversation, listConversationsForHost, openConversation, persistConversations, renameConversation, reorderConversations, setConversationModel,
+  type Conversation,
 } from "../conversa/conversation";
 import { claudeApagar, claudeCancelar, claudeImportar, claudePrevia, claudeSessoes } from "../conversa/importar-claude";
 import { APAGADAS_FILE, conversasApagadas, parseApagadas } from "../conversa/apagadas-core";
@@ -54,12 +58,7 @@ import { LOCAL_HOST } from "../maquina/localBackend";
 import { backendPresente, instalarBackendDaMaquina, notificacaoClicada } from "../maquina/picker";
 import { instalarPrerequisitosMac } from "../maquina/prerequisitos-mac";
 
-/** Depois de um turno, guarda a sessão do Claude Code desta conversa (o .jsonl): a referência vale mesmo depois do TTL do backend. */
-async function rememberClaudeSession(conv: { id: string; host: string; claude?: ClaudeSessionRef }): Promise<ClaudeSessionRef | null> {
-  const ref = await fetchBackendSession(conv.host, conv.id);
-  if (ref !== null && (conv.claude === undefined || conv.claude.sessionId !== ref.sessionId)) { conv.claude = ref; persistConversations(); }
-  return ref ?? conv.claude ?? null;
-}
+import { mandarNaConversa, rememberClaudeSession } from "../conversa/envio";
 import { getHostNames, getNotificacaoSom, isBackendModel } from "../app/settings";
 import { objectiveInfo, resetObjective, saveObjectiveSkill, setObjective } from "../agente/objetivo";
 import { skillInstalar, skillPrevia, skillRemover, skillsImportadas } from "../agente/skills-importar";
@@ -456,6 +455,12 @@ export function registerClientIpc(): void {
     return writeSegments(h.host, payload);
   });
   // Status line como adicional (meu-bot-statusline): o estado pela conta, o checkout e a releitura depois da compra.
+  handleClient("acesso-web:estado", async () => estadoDoAcessoWeb());
+  handleClient("acesso-web:conferir", async () => conferirAcessoWeb());
+  handleClient("acesso-web:assinar", async () => assinarAcessoWeb());
+  handleClient("acesso-web:mudar", async (_event, payload: unknown) => mudarAcessoWeb((payload as { ligar?: unknown } | null)?.ligar === true));
+  handleClient("acesso-web:preferir", async (_event, payload: unknown) => preferirNoAcessoWeb(payload));
+  handleClient("acesso-web:remover", async (_event, payload: unknown) => removerNavegador((payload as { chave?: unknown } | null)?.chave));
   handleClient("statusline:estado", async () => estadoDaStatusline());
   handleClient("statusline:conferir", async () => conferirStatusline());
   handleClient("statusline:assinar", async () => assinarStatusline());
@@ -618,12 +623,22 @@ export function registerClientIpc(): void {
     await startClaudeLogin(h.host, send, conta.home ?? undefined);
     await conferirContaClaude(h.host, id); // o backend relê login, e-mail e uso
   };
-  handleClient("contas-claude:listar", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return fetchContasClaude(h.host); });
+  handleClient("contas-claude:listar", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return fetchContasClaude(h.host).then((v) => ajustarAoPlano(h.host, v)); });
+  // Mais contas do Claude como adicional (meu-bot-contas-claude): o estado nesta máquina, a releitura e o checkout.
+  handleClient("contas-claude:adicional-estado", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return estadoDasMaisContas(h.host); });
+  handleClient("contas-claude:adicional-conferir", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return conferirMaisContas(h.host); });
+  handleClient("contas-claude:adicional-assinar", async () => assinarMaisContas());
   handleClient("contas-claude:criar", async (event, payload: unknown) => {
     const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida");
     const rotulo = String((payload as { rotulo?: unknown } | null)?.rotulo ?? "").slice(0, 60);
-    const r = await criarContaClaude(h.host, rotulo);
+    const { doPlano } = await autorizarNovaConta(h.host, await fetchContasClaude(h.host));
+    const r = await criarContaClaude(h.host, rotulo, doPlano);
     if (r === null) throw new Error("o backend desta máquina não tem contas (atualize o backend no seletor)");
+    // Backend de antes do 1.18.47 ignora a marca, e a conta nunca seria pausada no fim do plano: desfaz e pede a atualização.
+    if (doPlano && r.conta.doPlano !== true) {
+      await removerContaClaude(h.host, r.conta.id);
+      throw new Error("para usar mais de uma conta, atualize o backend desta máquina no seletor");
+    }
     return r; // o renderer abre o login na conta nova (contas-claude:entrar); o backend registra na auditoria da máquina
   });
   handleClient("contas-claude:entrar", (event, payload: unknown) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return entrarNaConta(h, contaId(payload)); });
@@ -749,32 +764,7 @@ export function registerClientIpc(): void {
     // anexos é um erro do invoke (não um chat:error): a janela devolve a mensagem e os chips para a caixa.
     const caminhos = caminhosDoPedido(p?.anexos);
     if (ctx === null || (text === "" && caminhos.length === 0) || conv === undefined || conv.host !== ctx.host) return;
-    if (conv.busy) {
-      ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: "Espere a resposta atual terminar." });
-      return;
-    }
-    // App sem o modo grátis (ficha, `semPaginas`): a conversa que ficou nesse modelo não roda; a pessoa troca o modo.
-    if (!modeloDoApp(caps().semPaginas, conv.model)) { ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: SEM_MODO_GRATIS_MSG }); return; }
-    conv.busy = true;
-    try {
-      // Portão do add-on (app de produto pago com máquina fixa): sem a assinatura liberada na máquina, não há conversa.
-      try { await assertAddonDoApp(ctx.host); } catch { ctx.win.webContents.send("chat:error", { conversationId: conv.id, kind: "unknown", message: ADDON_REQUIRED_MSG }); return; }
-      let anexos: AnexoGuardado[] = [];
-      if (caminhos.length > 0) {
-        assertAnexos();
-        if (!ehPerfilClaude(conv.model)) throw new Error(ANEXOS_SEM_CLAUDE_MSG);
-        if (ctx.host !== LOCAL_HOST) ctx.win.webContents.send("backend:status", { host: ctx.host, state: "connecting", detail: `mandando ${caminhos.length === 1 ? "o anexo" : `${caminhos.length} anexos`} para a máquina…` });
-        // Se o scp/ssh falhar, o erro volta ao invoke; a faixa não pode ficar em "mandando o anexo…": volta ao túnel.
-        try { anexos = await levarAnexos(ctx.host, conv.id, caminhos); } catch (e) {
-          if (ctx.host !== LOCAL_HOST) { const state = getTunnelState(ctx.host); ctx.win.webContents.send("backend:status", { host: ctx.host, state, detail: state === "ready" ? "túnel ativo" : "não deu para mandar o anexo" }); }
-          throw e;
-        }
-      }
-      await runBackendTurn(conv, text, anexos);
-    } finally {
-      conv.busy = false;
-    }
-    if (!conv.closed) void rememberClaudeSession(conv);
+    await mandarNaConversa(conv, text, caminhos, (canal, dados) => { if (!ctx.win.isDestroyed()) ctx.win.webContents.send(canal, dados); });
   });
   // Anexos na conversa (add-on meu-bot-anexos): o estado do clipe, o seletor de arquivos e a releitura depois da compra.
   handleClient("anexos:estado", async () => estadoDosAnexos());
@@ -871,6 +861,36 @@ export function registerClientIpc(): void {
   handleClient("claude-import:importar", (event, payload: unknown) => claudeImportar(hostDaJanela(event), (payload as { previa?: unknown })?.previa));
   handleClient("claude-import:apagar", (_event, payload: unknown) => claudeApagar((payload as { id?: unknown })?.id));
   handleClient("claude-import:cancelar", (event) => { claudeCancelar(hostDaJanela(event)); });
+  // Pergunta ao lado (conversa/lateral.ts): vale também com a conversa ocupada.
+  handleClient("lateral:perguntar", async (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload), ctx = hostFromEvent(event), p = payload as { falas?: unknown; pergunta?: unknown };
+    const pergunta = typeof p?.pergunta === "string" ? p.pergunta.trim() : "", falas = lerFalas(p?.falas);
+    if (owned === null || ctx === null) throw new Error("origem inválida");
+    if (pergunta === "" || pergunta.length > MAX_PERGUNTA || falas === null) throw new Error("Escreva uma pergunta mais curta.");
+    try { await assertAddonDoApp(ctx.host); } catch { throw new Error(ADDON_REQUIRED_MSG); }
+    return perguntarAoLado(owned.conv, falas, pergunta, (text) => { if (!ctx.win.isDestroyed()) ctx.win.webContents.send("lateral:delta", { conversationId: owned.conv.id, text }); });
+  });
+  handleClient("lateral:parar", (event, payload: unknown) => { const owned = ownedConversation(event, payload); if (owned !== null) pararLateral(owned.conv.id); });
+  handleClient("lateral:continuar", (event, payload: unknown) => {
+    const owned = ownedConversation(event, payload), falas = lerFalas((payload as { falas?: unknown })?.falas);
+    return owned === null || falas === null ? null : (continuarLateral(owned.conv.id, falas) ?? null);
+  });
+  // Arquivos que uma resposta mudou (conversa/arquivos.ts): só de um turno desta conversa.
+  const doTurno = (event: Parameters<typeof ownedConversation>[0], payload: unknown): { conv: Conversation; turno: string } => {
+    const owned = ownedConversation(event, payload), turno = (payload as { turno?: unknown })?.turno;
+    if (owned === null || !turnoDaConversa(owned.conv, turno)) throw new Error("Esta resposta não é desta conversa.");
+    return { conv: owned.conv, turno };
+  };
+  handleClient("arquivos:ver", (event, payload: unknown) => { const { conv, turno } = doTurno(event, payload); return verArquivos(conv, turno); });
+  handleClient("arquivos:diferenca", (event, payload: unknown) => {
+    const { conv, turno } = doTurno(event, payload), caminho = (payload as { caminho?: unknown }).caminho;
+    if (typeof caminho !== "string" || caminho === "" || caminho.length > 4096) throw new Error("Arquivo inválido.");
+    return diferencaDoArquivo(conv, turno, caminho);
+  });
+  handleClient("arquivos:desfazer", async (event, payload: unknown) => {
+    const { conv, turno } = doTurno(event, payload), r = await desfazerArquivos(conv, turno, (payload as { refazer?: unknown }).refazer === true);
+    persistConversations(); return r;
+  });
   handleClient("chat:export", async (event, payload: unknown) => {
     const owned = ownedConversation(event, payload);
     const format = (payload as { format?: unknown })?.format;

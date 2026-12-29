@@ -1,3 +1,4 @@
+import type { FalaLateral } from "../../shared/lateral";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,6 +9,7 @@ import { retomarEmGuardado } from "../../shared/retomada";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { nextOrderAmong, reorderWithin } from "./order";
 import type { SummaryState } from "./context";
+import { lerMexeu, type Mexeu } from "../../shared/desfazer";
 import { anexosGuardados, type AnexoGuardado } from "./anexos-core";
 
 export interface BackendMessage {
@@ -19,8 +21,12 @@ export interface BackendMessage {
   provider?: string;
   /** Aviso de fallback do backend neste turno, guardado para a tela. Não vai ao backend. */
   fallback?: string;
+  /** Arquivos que esta resposta mudou na pasta de trabalho, para Ver e Desfazer. Não vai ao backend. */
+  mexeu?: Mexeu;
   /** Arquivos anexados (add-on meu-bot-anexos): o caminho é o da máquina do bot; vai ao backend no fim do texto. */
   anexos?: AnexoGuardado[];
+  /** Mandada pelo celular (Acesso pela web). Não vai ao backend. */
+  pelaWeb?: true;
 }
 
 export interface Conversation {
@@ -204,7 +210,9 @@ export function loadConversations(): void {
         ...(typeof m.note === "string" ? { note: m.note } : {}),
         ...(typeof m.provider === "string" && m.provider !== "" ? { provider: m.provider } : {}),
         ...(typeof m.fallback === "string" && m.fallback !== "" ? { fallback: m.fallback } : {}),
+        ...((): { mexeu?: Mexeu } => { const x = lerMexeu(m.mexeu); return x === null ? {} : { mexeu: x }; })(),
         ...((): { anexos?: AnexoGuardado[] } => { const a = anexosGuardados(m.anexos); return a.length === 0 ? {} : { anexos: a }; })(),
+        ...(m.pelaWeb === true ? { pelaWeb: true as const } : {}),
       }));
       const now = new Date().toISOString();
       const host = typeof item.host === "string" && isValidHost(item.host) ? item.host : (getLastHost() ?? LOCAL_HOST);
@@ -341,6 +349,15 @@ export function branchConversation(id: string, index: number): StoredConversatio
   return toStored(cloneFrom(conv, conv.backendMessages.slice(0, index + 1), `Ramo de ${copyTitleBase(conv)}`, { id, index }));
 }
 
+/** "Continuar como conversa": a de origem e, em seguida, o que se falou ao lado. Vale com a de origem trabalhando. */
+export function continuarLateral(id: string, falas: readonly FalaLateral[]): StoredConversation | undefined {
+  const conv = conversations.get(id);
+  if (conv === undefined || falas.length === 0) return undefined;
+  // Um pedido ainda sem resposta fica resolvido no texto: o agente daqui não deve refazer o que o outro já está fazendo.
+  const aberta = conv.backendMessages.at(-1)?.role === "user" ? [{ role: "assistant" as const, content: "[a resposta a este pedido segue na conversa de origem]" }] : [];
+  return toStored(cloneFrom(conv, [...conv.backendMessages, ...aberta, ...falas], `Ao lado de ${copyTitleBase(conv)}`));
+}
+
 /** Conversa nova com um trecho do WhatsApp como contexto (vai como nota na primeira mensagem da pessoa). */
 export function createFromWhatsapp(host: string, origin: WhatsappOrigin, note: string): StoredConversation {
   const conv = createConversation(host);
@@ -384,6 +401,9 @@ export function receberDoSuporte(host: string, m: { id: string; conv: string; te
   touchConversation(conv);
   return { conv, mensagem, jaTinha: false };
 }
+
+/** As máquinas que têm conversa neste app. */
+export const maquinasComConversa = (): string[] => [...new Set([...conversations.values()].map((c) => c.host))];
 
 /** Conversas de uma máquina, em ordem de aba e criação. */
 export function listConversationsForHost(host: string): StoredConversation[] {

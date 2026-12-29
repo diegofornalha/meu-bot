@@ -30,6 +30,34 @@ core, e o app instalado se atualiza de lá. Os módulos continuam no `meu-bot-di
   que saem do turno dos perfis do módulo. O backend une as listas dos módulos ligados daquele perfil à do nível do
   WhatsApp e passa tudo em `--disallowedTools`. É para o módulo cujo trabalho acontece fora da máquina (o
   `claude-code` do meu-bot-compartilhado age no computador da pessoa por um MCP de SSH e não pode gravar na VPS).
+  E `mcpPorPerfil` (backend 1.18.40), `{ "agente": { … }, "whatsapp": { … } }`: cada MCP só entra no turno do lugar
+  dele; os do WhatsApp, só com o agente no nível "age". É o que o módulo `mcp` (repositório meu-bot-mcp) usa para os
+  servidores que a pessoa adiciona. Esse módulo vem com o Pro (`MODULOS_DO_PRO`, `licenca.js`): instalar é livre, mas
+  sem o Pro em vigor, período de teste incluído, nada dele chega ao agente. A página dele pergunta isso em
+  `GET /v1/meu-bot/modulo-acesso?produto=…`, com a chave do `modulos/backend.json`:
+  `{ liberado, teste, ate, nivelWhatsapp }`.
+- **Módulo Conexões (backend 1.18.48):** o `conexoes` (repositório meu-bot-conexoes, porta 8893) guarda um catálogo de
+  serviços recomendados por MCP (Notion, Linear, Sentry…), faz o login de cada um pelo navegador e importa o que a
+  pessoa já tem no Claude Code, no Claude Desktop, no Cursor, no Codex e no OpenCode. Também vem com o Pro
+  (`MODULOS_DO_PRO`). São três coisas com "MCP" no nome, e nenhuma é a outra: no **Controle externo (MCP)** o app é o
+  servidor e o Claude Code da pessoa é o cliente; no **módulo MCP** a pessoa cadastra à mão um servidor, por comando ou
+  URL, para o chat ou o WhatsApp; no **Conexões** o agente é o cliente de serviços de terceiros, só por URL e só no chat
+  (`perfis: ["agente"]`, `mcp` simples). O login OAuth é feito pelo módulo (descoberta, registro do cliente, PKCE e
+  renovação, `conexoes/oauth.mjs`), e não pelo `claude mcp login`: a CLI guarda o token por `CLAUDE_CONFIG_DIR`, e no
+  rodízio de contas cada conta tem a sua pasta, então o login valeria para uma só. O token fica no
+  `modulos/conexoes.env`, o `turno.json` o cita por `${VAR}`, e o módulo o renova antes de vencer; o backend lê os dois
+  no começo de cada turno, por isso um turno de mais de uma hora pode ver o token vencer no meio.
+- **Tarefa de um módulo (backend 1.18.42):** `POST /v1/meu-bot/tarefa`, com a mesma chave, `{ produto, tarefa, texto }` →
+  `{ texto }` (`backend-colima/modulo-tarefa.js`). É o módulo `agenda` (repositório meu-bot-agenda) que a usa: o turno
+  sai no perfil oculto `tarefa`, com os poderes e os módulos do agente, menos a própria agenda (`semModulo`), para uma
+  tarefa não criar outras. Só vale para o produto da Agenda, com o Pro ou o teste grátis em vigor, conferido a
+  cada execução, e uma tarefa por vez na máquina (`429 ocupado`). A resposta só chega no fim, e o turno pode levar até
+  2 h: quem chama não pode desistir antes (o `fetch` do Node desiste em 5 min). Fechar a conexão encerra o turno.
+- **Um módulo por agente (backend 1.18.46):** Claude Code (`meu-bot-claude`), Codex (`meu-bot-codex`) e Muse Code
+  (`meu-bot-muse`) valem em qualquer plano (`MODULOS_LIVRES`, `licenca.js`), com a conta ou a chave de API da própria
+  pessoa. Não são add-ons nem servem ao Compartilhado, onde a conta é do admin. O do Claude não tem `turno.json`: ele
+  põe a chave no `apiKeyHelper` do `~/.claude/settings.json`, e o backend a reconhece (`contas-claude.js › porChave`,
+  ver [agente.md](agente.md)). Os outros dois trazem um motor de IA, abaixo.
 - **Motor de IA de um módulo (24 nov):** um módulo pode trazer um modelo a mais para o agente. O contrato, a regra
   da reserva, a chave e o exemplo do Grok estão na seção "Motor de IA trazido por módulo", abaixo.
 
@@ -104,8 +132,14 @@ lugar único desta regra; o mecanismo da corrente e do fallback está em [agente
 4. O `GET /v1/meu-bot/status` informa a corrente em `providers` (`name`, `type`, `available`, `reserva` e, quando há,
    `rotulo` e `modulo`). O app monta a lista de modelos a partir daí (`src/shared/modelos.ts`, #515): o motor aparece
    no menu de modos e na paleta com o `rotulo` que o módulo deu. Nenhum nome de provedor está escrito no app.
-5. O backend lê os provedores só na subida. Por isso o instalador reinicia o backend, e marca `ligado` ele mesmo
-   antes disso: o app só marca `ligado` depois que o instalador termina, tarde demais para essa reinicialização.
+   No menu de modos os modelos ficam agrupados pelo `modulo` (`gruposDeAgentes`). O nome do grupo é o `rotulo` do
+   manifesto, e o módulo ligado com página e `categoria: "Agente de IA"` aparece mesmo sem modelo, para a pessoa entrar.
+   Com outro agente, o menu também escolhe o modelo das conversas novas da máquina (`padraoNoMenu`).
+5. Do backend 1.18.46 em diante os provedores dos módulos são relidos a cada uso (`provedoresAgora`, `server.js`):
+   ligar ou desligar um módulo vale na hora, e quem está respondendo termina. Antes disso eram lidos só na subida: por
+   isso o instalador do Grok marca `ligado` ele mesmo e reinicia o backend.
+   O motor servido em `127.0.0.1` recebe também o cabeçalho `X-Meu-Bot-Conversa` (o id da conversa do app), para
+   retomar a sessão dele; um endereço de fora nunca o recebe.
 6. Módulo desligado: o modelo some do status. Uma conversa que ainda o pede recebe `model_not_found` e o app refaz o
    turno no modelo padrão da máquina (`recuoDoTurno`).
 
