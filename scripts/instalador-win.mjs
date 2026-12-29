@@ -8,7 +8,7 @@
 // administrador; `/S` instala em silêncio e `--updated --force-run` reabre o app depois (o caminho da atualização).
 // Roda neste Mac: o conjunto NSIS "1.2.1" do electron-builder é nativo em arm64 (o antigo é x86_64 e pede Rosetta).
 // Sem assinatura Authenticode: o SmartScreen avisa na instalação. A atualização é conferida pela assinatura Ed25519.
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { Arch, Platform, build } from "electron-builder";
@@ -83,6 +83,8 @@ if (import.meta.filename === resolve(process.argv[1] ?? "")) {
       const { getMakeNsisPath } = createRequire(import.meta.url)("app-builder-lib/out/toolsets/windows.js");
       const pastaExe = pastaDoMakensisExe((await getMakeNsisPath(NSIS, null)).path);
       if (!existsSync(join(pastaExe, "Bin", "makensis.exe"))) throw new Error(`falta Bin/makensis.exe em ${pastaExe}: o conjunto NSIS ${NSIS} mudou de forma`);
+      // O electron-builder procura o elevate.exe na mesma pasta; no conjunto ele fica um nível acima.
+      copyFileSync(join(dirname(pastaExe), "elevate.exe"), join(pastaExe, "elevate.exe"));
       process.env.ELECTRON_BUILDER_NSIS_DIR = pastaExe;
     }
     await build({ targets: Platform.WINDOWS.createTarget("nsis", Arch.x64), prepackaged: pasta, publish: "never", config: configDoInstalador(produto, versao, saida) });
