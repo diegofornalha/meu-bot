@@ -3,7 +3,7 @@
 O acompanhamento é pela issue #312 (quadro, Project #6). O plano foi aprovado em 17/11/2026.
 
 ## Por quê
-O padrão passa a ser um só. O repo `meu-bot` gera só o app meu-bot (e o inspector, por enquanto), e cada add-on vira
+O padrão passa a ser um só. O repo `meu-bot` gera só o app meu-bot (o app do inspector saiu em 29 dez 2026: virou módulo do app), e cada add-on vira
 **módulo em repo próprio**, como o `meu-bot-diego` (sendfy-mcp, salvy-mcp). O Finanças é o primeiro, porque é o add-on
 pago (`ABACATEPAY_ADDONS` no `conta-api`). Variante em branch longa está fora: foi assim que a `app-diego-staging` se
 perdeu. O inspector fica na main até terminarem os testes dele.

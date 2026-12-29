@@ -1,5 +1,5 @@
 /**
- * Página "Inspector" (meu-bot-inspector-staging): a interface oficial do MCP Inspector num <webview>, já conectada ao
+ * Página "Inspector" (módulo do app, shared/inspector-modulo.ts): a interface oficial do MCP Inspector num <webview>, já conectada ao
  * controle externo (MCP) deste app. O main sobe o Inspector pelo npx ao abrir a página (`inspector:abrir`) e devolve o
  * endereço e a partição; ele também recusa qualquer outra coisa no <webview>. Três estados: subindo, no ar e erro
  * (com o que falta, em pt-BR, e "Tentar de novo"). Fábrica com dependências explícitas, como computador-page.ts.
@@ -23,7 +23,7 @@ interface InspectorWebview extends HTMLElement { src: string; reload(): void; se
 
 type Fase = { kind: "parado" } | { kind: "subindo" } | { kind: "no-ar"; versao: string } | { kind: "erro"; texto: string };
 
-export function mountInspector(deps: InspectorDeps): { open: () => void } {
+export function mountInspector(deps: InspectorDeps): { open: () => void; parar: () => void } {
   // As classes do Computador servem: cabeçalho de estado em cima, o <webview> ocupando o resto do painel.
   const panel = el("section", "acervo-panel computador-panel inspector-panel"); panel.hidden = true;
   deps.panelsEl.append(panel);
@@ -97,5 +97,6 @@ export function mountInspector(deps: InspectorDeps): { open: () => void } {
   }
 
   const page = deps.definePage("inspector", "Inspector", panel, () => { render(); if (fase.kind === "parado") void subir(); });
-  return { open: () => deps.openPage(page) };
+  // O módulo foi desligado (o main já encerrou o processo): a página volta ao começo, para subir de novo se for religado.
+  return { open: () => deps.openPage(page), parar: () => { fechar(); fase = { kind: "parado" }; } };
 }

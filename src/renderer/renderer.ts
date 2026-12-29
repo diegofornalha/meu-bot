@@ -49,6 +49,7 @@ import { pintarMenuDeModos } from "./conversa/menu-modos.js";
 import { CHAVE_FORA_DA_LATERAL, lerForaDaLateral, mudarForaDaLateral, PAGINAS_TIRAVEIS } from "./lib/paginas-na-lateral-core.js";
 import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
+import { inspectorLigado, ofereceInspector } from "../shared/inspector-modulo.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
 import { paginaModulos } from "./modulos/modulos-crm.js";
 import { mountContaGoogle } from "./conta-google/conta-google-page.js";
@@ -2063,7 +2064,10 @@ function applySettings(view: SettingsView): void {
   const anexosMudou = settings !== null && settings.anexos !== view.anexos;
   // A fila de mensagens também (a caixa e o cartão releem).
   const filaMudou = settings !== null && settings.fila !== view.fila;
+  // O módulo Inspector (nesta janela ou em outra): a linha em Páginas e o cartão acompanham.
+  const inspectorMudou = settings !== null && settings.inspector !== view.inspector;
   settings = view;
+  if (inspectorMudou) { sincronizarInspector(); modulosPage?.repintarLista(); }
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
   if (anexosMudou) void relerAnexos();
   if (filaMudou) void relerFila();
@@ -2484,8 +2488,31 @@ let gmailPage: ReturnType<typeof mountGmail> | null = null;
 let contaGooglePage: ReturnType<typeof mountContaGoogle> | null = null;
 /** Página Computador, para o controle remoto (`pagina_abrir`) alcançar como as outras. */
 let computadorPage: ReturnType<typeof mountComputador> | null = null;
-/** Só existe no produto com a capacidade `inspector` (meu-bot-inspector-staging). */
+/** A página Inspector: existe com o módulo ligado (página Módulos) ou na ficha que a põe na frente (shared/inspector-modulo.ts). */
 let inspectorPage: ReturnType<typeof mountInspector> | null = null;
+let inspectorComClique = false;
+/** A janela abriu com o Inspector fixado (📌) antes de a página existir: abre quando ela for montada. */
+let inspectorFixadoEsperando = false;
+/** A escolha (configurações) e a conta (o adicional Controle externo, de quem o Inspector depende), como chegaram até aqui. */
+const escolhaDoInspector = (): { ligado: boolean | null; liberado: boolean | null } => ({ ligado: settings === null ? null : settings.inspector, liberado: estadoDoControleExterno()?.liberado ?? null });
+/** O módulo Inspector foi ligado ou desligado (nesta janela ou em outra): a linha em Páginas acompanha; desligado, a aba dele fecha. */
+function sincronizarInspector(): void {
+  const ligado = inspectorLigado(caps, escolhaDoInspector());
+  const linha = $<HTMLButtonElement>("inspector-line");
+  if (ligado && inspectorPage === null) {
+    inspectorPage = mountInspector({ panelsEl, definePage, openPage, api: window.meuBot });
+    // A aba fixada era o Inspector e a conta só chegou depois de a janela abrir: ele vai para a frente agora.
+    if (inspectorFixadoEsperando) { inspectorFixadoEsperando = false; inspectorPage.open(); }
+  }
+  if (!inspectorComClique) { inspectorComClique = true; linha.addEventListener("click", () => inspectorPage?.open()); }
+  linha.hidden = !ligado;
+  if (!ligado && inspectorPage !== null) { const pg = pages.get("inspector"); if (pg !== undefined && pg.tabEl !== null) closePage(pg); inspectorPage.parar(); }
+}
+/** Lida por função: quem monta a página é sincronizarInspector, e o TypeScript não vê a atribuição de dentro de outra função. */
+const paginaDoInspector = (): ReturnType<typeof mountInspector> | null => inspectorPage;
+async function mudarInspector(ligar: boolean): Promise<void> {
+  applySettings(await window.meuBot.setSettings({ inspector: ligar }));
+}
 /** Página própria de um app derivado (`caps.extensao`); null nos apps da tabela e quando o código dela não carregou. */
 let extensaoPage: PaginaDeExtensao | null = null;
 let modulosPage: ReturnType<typeof mountModulosPage> | null = null;
@@ -2837,6 +2864,8 @@ void (async () => {
         mudar: mudarPaginaNaLateral,
       },
       aoMudarTelaVazia: () => { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); },
+      // O Inspector é um módulo do app (bloco Adicionais, ao lado do Controle externo, de que ele depende): ligar põe a linha dele em Páginas.
+      inspector: !ofereceInspector(caps) ? null : { escolha: escolhaDoInspector, mudar: mudarInspector, abrir: () => inspectorPage?.open() },
       // O jogo da tela sem abas é um módulo de "Módulos gratuitos" (ou do "Já incluído", num derivado); "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
         ligada: () => settings?.cobrinha === true,
@@ -2908,13 +2937,10 @@ void (async () => {
     });
     paintModulosLine();
   }
-  // Inspector: por capacidade (só o meu-bot-inspector-staging); nos outros produtos o botão fica escondido e a página nem é montada.
-  if (caps.inspector && caps.controleRemoto) {
-    inspectorPage = mountInspector({ panelsEl, definePage, openPage, api: window.meuBot });
-    const linha = $<HTMLButtonElement>("inspector-line");
-    linha.hidden = false;
-    linha.addEventListener("click", () => inspectorPage?.open());
-  }
+  // Inspector: módulo do app. Com ele desligado (o padrão) a linha fica escondida e a página nem é montada.
+  // A conta ganhar ou perder o Controle externo (de que ele depende) muda a resposta: a linha acompanha.
+  sincronizarInspector();
+  aoMudarControleExterno(sincronizarInspector);
   void window.meuBot.getAccountStatus().then((s) => { account = s; syncModelos(); paintContext(active()); checkSessionThreshold(); checkEspacoThreshold(); paintEspaco(s?.cota); paintGuide(); });
   void refreshStatusLine();
   void refreshWhatsapp();
@@ -2990,11 +3016,11 @@ void (async () => {
     }
   }
   // A aba fixada (📌) fica na frente depois de restaurar as conversas: Tutoriais por padrão (quem chega leigo começa
-  // pelo passo a passo), Inspector no inspector-staging; desafixar volta a abrir na conversa.
+  // pelo passo a passo), a página que a ficha põe na frente num derivado; desafixar volta a abrir na conversa.
   const fixa = abaFixaAtual();
   if (fixa === "tutoriais") openPage(tutoriaisPage);
   else if (fixa === "acervo") openPage(acervoPage);
-  else if (fixa === "inspector") inspectorPage?.open();
+  else if (fixa === "inspector") { const p = paginaDoInspector(); if (p !== null) p.open(); else inspectorFixadoEsperando = true; }
   else if (fixa === "extensao") extensaoPage?.open();
   else if (fixa === "modulos") modulosPage?.open();
   else if (fixa === "conta-google") contaGoogle.open();

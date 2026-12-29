@@ -85,8 +85,8 @@ Na raiz do core, a lista do que pode entrar: `[{ "id", "repo", "commit" }]`, com
 GitHub e o **hash inteiro** do commit (tag e ramo podem mudar de lugar; o hash, não). Trocar a versão de um recurso é
 um PR que troca o hash: passa pela revisão, e o build do Windows no CI busca o mesmo commit.
 
-`Produto.recursos` (`src/main/app/variant-core.ts`) diz quais ids cada app leva: o meu-bot e os apps de teste
-dele (meu-bot-staging, meu-bot-inspector-staging) levam o `baixar-midia`; os de administração e os derivados, nenhum. Um teste cobra que todo id de produto esteja na lista. O `scripts/package.mjs` chama
+`Produto.recursos` (`src/main/app/variant-core.ts`) diz quais ids cada app leva: o meu-bot e o app de teste
+dele (meu-bot-staging) levam o `baixar-midia`; os de administração e os derivados, nenhum. Um teste cobra que todo id de produto esteja na lista. O `scripts/package.mjs` chama
 `prepararRecursos` (`scripts/recursos.mjs`): busca o commit com `git fetch` (o git confere o conteúdo pelo hash),
 guarda a cópia em `build/recursos/<id>-<commit>/` e só a reaproveita enquanto ela é exatamente o commit (nada mexido,
 acrescentado nem escondido por `.gitignore`); compila para `dist/main/recursos-codigo/<id>/` e

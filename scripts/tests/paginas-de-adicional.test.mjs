@@ -58,13 +58,12 @@ test("acesso: o adicional da página libera como o Pro; o de uma página não ab
   assert.equal(acesso("tutoriais", lic({ produtos: todos })), browserAccess(lic({ produtos: todos }), "agente-box", "free", "meu-bot", now));
 });
 
-test("só no meu-bot: o admin, o Inspector, o app de página única e os derivados seguem a ficha", () => {
+test("só no meu-bot: o admin, o app de página única e os derivados seguem a ficha", () => {
   const de = (variant) => capsFor(variant, "1.0.0");
   assert.equal(soComAdicional(de("client")), true);
   assert.equal(soComAdicional(de("client-staging")), true);
   assert.equal(soComAdicional(de("admin")), false);
   assert.equal(soComAdicional(de("admin-mac")), false);
-  assert.equal(soComAdicional(de("inspector-staging")), false, "o Inspector é ferramenta de desenvolvimento");
   assert.equal(soComAdicional({ ...de("client"), variant: "derivado" }), false, "o Claude Code Compartilhado, o Vídeos…");
   assert.equal(soComAdicional({ ...de("client"), paginaUnica: "modulos" }), false);
   for (const p of PRODUTOS) if (soComAdicional(capsFor(p.variant, "1.0.0"))) assert.match(p.nome, /^meu-bot(-staging)?$/, p.nome);

@@ -7,7 +7,7 @@ const T = Date.parse("2026-10-19T12:00:00.000Z");
 test("nomeValido: meu-bot-<slug> em minúsculas; os três produtos existentes são reservados", () => {
   assert.equal(nomeValido("meu-bot-fit"), true); assert.equal(nomeValido("meu-bot-imobiliaria-sp"), true);
   assert.equal(nomeValido("meu-bot"), false); assert.equal(nomeValido("meu-bot-crm"), false); assert.equal(nomeValido("meu-bot-Fit"), false); assert.equal(nomeValido("fit"), false); assert.equal(nomeValido("meu-bot--x"), false);
-  // Reservados saem da tabela de produtos (variant-core.ts): o inspector-staging escapava da lista escrita à mão.
+  // Reservados saem da tabela de produtos (variant-core.ts) e da lista dos aposentados: o inspector-staging saiu da tabela em 29 dez 2026 e o nome segue reservado.
   for (const n of ["meu-bot-finance", "meu-bot-grok", "meu-bot-video", "meu-bot-compartilhado", "meu-bot-inspector-staging", "meu-bot-staging", "meu-bot-admin", "meu-bot-crm-staging"]) assert.equal(nomeValido(n), false, n);
 });
 test("parseProdutoPatch: nome obrigatório; só o que veio entra; campos e etapas saneados", () => {

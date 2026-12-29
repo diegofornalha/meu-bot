@@ -165,7 +165,7 @@ test("backend: provedores de um módulo só entram com o módulo ligado e libera
 });
 
 test("produto de módulos fixo: nenhum app do core tem (é de app derivado, pela ficha); o add-on está no catálogo e na cópia do backend", () => {
-  for (const v of ["client", "client-staging", "inspector-staging", "admin"]) assert.equal(capsFor(v).modulos, null, v);
+  for (const v of ["client", "client-staging", "admin"]) assert.equal(capsFor(v).modulos, null, v);
   // Uma ficha de fora liga o produto fixo. O exemplo é a do meu-bot-diego-staging, app aposentado em 29 dez 2026 (os
   // módulos dele hoje entram pela licença); a ficha continua servindo de caso de teste.
   const diego = parseFichaExterna({ nome: "meu-bot-diego-staging", bundleId: "local.meu-bot-diego.staging", canal: "staging", portaLocal: 8794, portaWsl: 2294, portaMcp: 7836, herdaDe: "meu-bot-staging", abreEm: "modulos", modulos: "meu-bot-diego", addon: "meu-bot-diego" });

@@ -112,7 +112,7 @@ test("ferramentas do suporte: tela inteira, ponte e diagnóstico vão às rotas 
 test("o controle do app chega às rotas no próprio processo (sem socket Unix: também no Windows)", () => {
   const cr = readFileSync(join(raiz, "src", "main", "controle-remoto", "controle-remoto.ts"), "utf8");
   assert.match(cr, /if \(d\.alvo === "terminal"\) \{\n\s+const r = await atenderNoApp\(/);
-  assert.match(cr, /const entrada = entradaDoControle\(req, portaAtiva, c, tokenSuporte, tokenInterno\);/);
+  assert.match(cr, /const entrada = entradaDoControle\(req, portaAtiva, c, tokenSuporte, tokenInterno, inspector\);/);
 });
 
 test("depois do suporte o servidor só fica de pé onde subiria sozinho: a pessoa ligou e o app tem o controle externo", () => {
@@ -121,8 +121,9 @@ test("depois do suporte o servidor só fica de pé onde subiria sozinho: a pesso
   // Chave gravada num app sem o controle externo (o Windows de antes): a porta não fica aberta, e a chave não entra.
   assert.equal(ficaDepoisDoSuporte(true, false), false);
   const cr = readFileSync(join(raiz, "src", "main", "controle-remoto", "controle-remoto.ts"), "utf8");
-  // O Inspector ou um derivado usando o controle (chave interna) também o mantêm de pé.
-  assert.match(cr, /if \(!ficaDepoisDoSuporte\(getControleRemoto\(\)\.ligado, caps\(\)\.controleRemoto\) && tokenInterno === ""\) stopControleRemoto\(\);/);
+  // O Inspector ou um derivado usando o controle (cada um com a sua chave) também o mantêm de pé.
+  assert.match(cr, /const usoInterno = \(\): boolean => tokenInterno !== "" \|\| tokenInspector !== "";/);
+  assert.match(cr, /if \(!ficaDepoisDoSuporte\(getControleRemoto\(\)\.ligado, caps\(\)\.controleRemoto\) && !usoInterno\(\)\) stopControleRemoto\(\);/);
   assert.match(cr, /const c = \{ \.\.\.gravado, ligado: gravado\.ligado && caps\(\)\.controleRemoto, liberado: controleExternoLiberado\(\) \};/);
   // O socket Unix do controle local não sobe no Windows.
   const main = readFileSync(join(raiz, "src", "main", "main.ts"), "utf8");

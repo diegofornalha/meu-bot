@@ -123,7 +123,7 @@ export type CapsDoControle = Pick<Capabilities, "chat" | "navegador" | "agenteNa
 /**
  * Quem pergunta e em que app: `execucao` = as ferramentas de execução valem; `suporte` = sessão do "Permitir suporte";
  * `windows` = o app roda no Windows; `grupos` = os grupos que a pessoa deixou o cliente dela ver (null ou ausente =
- * todos: o suporte e a chave interna do Inspector e dos derivados não passam pela escolha).
+ * todos: o suporte e as chaves internas, a dos derivados e a do Inspector, não passam pela escolha).
  */
 export interface AppDoControle { caps: CapsDoControle; execucao: boolean; suporte: boolean; windows: boolean; grupos?: readonly string[] | null }
 
@@ -346,16 +346,49 @@ export type Entrada = { tipo: "vivo" } | { tipo: "suporte" } | { tipo: "interno"
  */
 export const ERRO_SEM_ADICIONAL = "o Controle externo (MCP) agora é um adicional: vale com o plano Pro ou com o adicional Controle externo (MCP), de R$ 97 por mês. Assine no app, em Configurações › Controle externo (MCP), ou no Marketplace da sua conta meu-bot; assinou, esta mesma chave volta a valer";
 /**
- * Quem está batendo no controle do app, e se entra. Com o suporte ligado: a sonda da máquina (GET na rota de vida) e
- * o suporte com o token da sessão. A chave interna (`tokenInterno`, só em memória: o Inspector e a página própria dos
- * derivados) entra como a da pessoa (`pedidoOk`), sem depender de ela ter ligado nem do adicional. Fora isso vale a
- * entrada de sempre, e só se a pessoa ligou o controle externo (com o servidor de pé só pelo suporte ou pela chave
- * interna, o token dela não abre nada) e a conta tem o adicional (`liberado`; ausente = tem).
+ * A chave do Inspector (controle-remoto.ts › abrirParaOInspector) e se o módulo dele vale agora (inspector/ligado.ts:
+ * ligado no app e com o adicional Controle externo na conta). `token` "" = a interface não está de pé.
  */
-export function entradaDoControle(req: PedidoHttp, porta: number, c: { ligado: boolean; token: string; liberado?: boolean }, tokenSuporte: string, tokenInterno = ""): Entrada {
+export interface ChaveDoInspector { token: string; ligado: boolean }
+const SEM_INSPECTOR: ChaveDoInspector = { token: "", ligado: false };
+/**
+ * O que a chave do Inspector recebe quando o módulo dele deixou de valer com a interface de pé (desligado, ou a conta
+ * perdeu o adicional, que também vence pelo relógio): sem isto, a chave que está no arquivo de sessão seria o controle
+ * externo sem o adicional. No mesmo pedido o app encerra a interface e a chave deixa de existir.
+ */
+export const ERRO_INSPECTOR_DESLIGADO = "o módulo Inspector não está ligado neste app, ou a conta deixou de ter o Controle externo (MCP): a chave da interface não vale mais. Ligue o módulo na página Módulos";
+/**
+ * O servidor continua de pé sem o Inspector? Só se outro o segura: a pessoa ligou o controle externo num app que o
+ * tem (`ficaDepoisDoSuporte`), o suporte está aberto ou a página própria de um derivado pediu a chave interna.
+ */
+export const ficaDepoisDoInspector = (ligado: boolean, temControle: boolean, suporteAberto: boolean, chaveInterna: boolean): boolean => ficaDepoisDoSuporte(ligado, temControle) || suporteAberto || chaveInterna;
+/** O `Authorization: Bearer` do pedido é esta chave? (em qualquer pedido: GET, outro caminho, outro Content-Type) */
+const trazAChave = (req: PedidoHttp, token: string): boolean => token !== "" && autorizado(req.headers["authorization"], token);
+/**
+ * A entrada de quem traz uma chave interna (a dos derivados ou a do Inspector): entra se o pedido serve; se não serve,
+ * a recusa é a do próprio pedido (`pedidoOk`: 405, 415, 421…). Não cai na entrada da pessoa: com o controle externo
+ * dela desligado (como nasce), a resposta seria 401, que o cliente lê como falta de autenticação. É o caso do `GET
+ * /mcp` (SSE) que o transporte streamable-http tenta depois do `initialize`: precisa do 405 para seguir só com POST;
+ * com 401, o Inspector parava em "Re-authentication required" no app de quem nunca ligou o controle externo.
+ */
+function entradaInterna(req: PedidoHttp, porta: number, token: string): Entrada {
+  const p = pedidoOk(req, porta, token);
+  return p.ok ? { tipo: "interno" } : { tipo: "recusa", status: p.status, erro: p.erro };
+}
+/**
+ * Quem está batendo no controle do app, e se entra. Com o suporte ligado: a sonda da máquina (GET na rota de vida) e
+ * o suporte com o token da sessão. A chave interna (`tokenInterno`, só em memória: a página própria dos derivados)
+ * entra como a da pessoa (`pedidoOk`), sem depender de ela ter ligado nem do adicional. A do Inspector é outra
+ * (`inspector`): é a única que vai para o disco, e por isso só entra com o módulo dele valendo agora; sem isso recebe
+ * ERRO_INSPECTOR_DESLIGADO. Quem traz uma dessas duas chaves nunca cai na entrada da pessoa (`entradaInterna`). Fora
+ * isso vale a entrada de sempre, e só se a pessoa ligou o controle externo (com o servidor de pé só pelo suporte ou
+ * por uma chave interna, o token dela não abre nada) e a conta tem o adicional (`liberado`; ausente = tem).
+ */
+export function entradaDoControle(req: PedidoHttp, porta: number, c: { ligado: boolean; token: string; liberado?: boolean }, tokenSuporte: string, tokenInterno = "", inspector: ChaveDoInspector = SEM_INSPECTOR): Entrada {
   if (tokenSuporte !== "" && req.method === "GET" && (req.url ?? "/").split("?")[0] === ROTA_SUPORTE_VIVO) return { tipo: "vivo" };
   if (pedidoDoSuporte(req, tokenSuporte)) return { tipo: "suporte" };
-  if (tokenInterno !== "" && pedidoOk(req, porta, tokenInterno).ok) return { tipo: "interno" };
+  if (trazAChave(req, tokenInterno)) return entradaInterna(req, porta, tokenInterno);
+  if (trazAChave(req, inspector.token)) return inspector.ligado ? entradaInterna(req, porta, inspector.token) : { tipo: "recusa", status: 403, erro: ERRO_INSPECTOR_DESLIGADO };
   if (!c.ligado) return { tipo: "recusa", status: 401, erro: "o controle externo está desligado neste app" };
   const p = pedidoOk(req, porta, c.token);
   if (!p.ok) return { tipo: "recusa", status: p.status, erro: p.erro };

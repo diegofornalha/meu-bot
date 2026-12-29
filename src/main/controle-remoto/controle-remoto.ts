@@ -7,7 +7,8 @@
  * Desligado até a pessoa ligar em Configurações; o token fica gravado ao desligar (religar não obriga a reconfigurar
  * os clientes; "Gerar outro" é o que invalida). O cliente da pessoa é o adicional Controle externo (MCP): sem ele (nem
  * o Pro), a chave dela é recusada com o aviso de onde assinar, e o que ela vê segue os grupos que escolheu. O "Permitir
- * suporte" e a chave interna (Inspector, página própria dos derivados) usam o mesmo servidor e não passam por isso.
+ * suporte" e as chaves internas (a da página própria dos derivados e a do Inspector, que só vale com o módulo dele
+ * ligado) usam o mesmo servidor e não passam por isso.
  */
 import { app, type BrowserWindow } from "electron";
 import http from "node:http";
@@ -15,13 +16,14 @@ import type { ControleRemotoView } from "../../shared/ipc";
 import { registrarAcao } from "../app/depuracao";
 import { getControleRemoto, setControleRemoto } from "../app/settings";
 import { appTitle, caps, produto } from "../app/variant";
+import { inspectorLigadoAgora } from "../inspector/ligado";
 import { allMainWindows, hostOfWindow, sendWhenLoaded } from "../app/windows";
 import { log } from "../maquina/backend";
 import { navAberto, navAtender } from "../navegador/nav-api";
 import { termSocketPath } from "../terminal/term-api";
 import { estadoClientes } from "./clientes-mcp";
 import { controleExternoLiberado, semPaginasDoControle } from "./controle-externo-adicional";
-import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, ficaDepoisDoSuporte, configCursor, decidirNavegador, donoDe, entradaDoControle, erroRpc, gerarToken, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
+import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, ficaDepoisDoInspector, ficaDepoisDoSuporte, configCursor, decidirNavegador, donoDe, entradaDoControle, erroRpc, gerarToken, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
 import { atenderNoApp } from "../terminal/term-api";
 
 let servidor: http.Server | null = null;
@@ -32,21 +34,59 @@ let tokenSuporte = "";
 /** O servidor subiu só por causa do suporte (a pessoa não ligou o controle externo): desce quando o suporte desliga. */
 let soParaSuporte = false;
 /**
- * Chave interna, só desta sessão do app (nunca gravada): o Inspector e a página própria dos derivados falam com o
+ * Chave interna, só desta sessão do app (nunca gravada, nem em arquivo): a página própria dos derivados fala com o
  * controle por ela, sem ligar o controle da pessoa nem depender do adicional. "" = ninguém pediu ainda.
  */
 let tokenInterno = "";
+/**
+ * Chave só do Inspector, desta sessão. É a única que vai para o disco (o arquivo de sessão da interface, 0600 na pasta
+ * de dados), e por isso tem vida curta: só entra com o módulo dele valendo (lido a cada pedido, em `handle`) e deixa
+ * de existir quando a interface para (`fecharParaOInspector`). "" = a interface não está de pé.
+ */
+let tokenInspector = "";
+/** O que encerra a interface do Inspector (inspector.ts › pararInspector), para o portão chamar quando o módulo deixa de valer. */
+let aoPerderInspector: (() => void) | null = null;
+/** O servidor está de pé (ou deve ficar) por uma chave interna: a da página própria de um derivado ou a do Inspector. */
+const usoInterno = (): boolean => tokenInterno !== "" || tokenInspector !== "";
 
 /**
- * O Inspector e a página própria de um derivado (garantir.ts) precisam do controle de pé: sobe o servidor se não está
- * (sem gravar "ligado" nas configurações da pessoa) e devolve a porta e a chave interna. Lança se o servidor não subiu.
- * Depois de aberto, o servidor fica de pé até o app fechar.
+ * A página própria de um derivado (garantir.ts) precisa do controle de pé: sobe o servidor se não está (sem gravar
+ * "ligado" nas configurações da pessoa) e devolve a porta e a chave interna. Lança se o servidor não subiu. Depois de
+ * aberto por ela, o servidor fica de pé até o app fechar.
  */
 export async function abrirParaUsoInterno(): Promise<{ porta: number; token: string }> {
   if (tokenInterno === "") tokenInterno = gerarToken();
   if (servidor === null) await startControleRemoto();
   if (servidor === null) throw new Error(erroAtual ?? "o controle do app não subiu");
   return { porta: portaAtiva, token: tokenInterno };
+}
+
+/**
+ * O Inspector vai subir (inspector.ts): o controle de pé e a chave dele, criada agora se a interface não estava no ar.
+ * `aoPerder` encerra a interface; o portão o chama no pedido em que vê o módulo desligado ou a conta sem o adicional.
+ * Lança se o servidor não subiu, ou se a interface foi parada enquanto ele subia.
+ */
+export async function abrirParaOInspector(aoPerder: () => void): Promise<{ porta: number; token: string }> {
+  if (tokenInspector === "") tokenInspector = gerarToken();
+  aoPerderInspector = aoPerder;
+  if (servidor === null) await startControleRemoto();
+  if (servidor === null) { fecharParaOInspector(); throw new Error(erroAtual ?? "o controle do app não subiu"); }
+  // Parado enquanto o servidor subia: a chave já foi embora, e o servidor que subiu só para ela não fica de pé.
+  if (tokenInspector === "") { descerSemInspector(); throw new Error("o Inspector foi desligado enquanto subia"); }
+  return { porta: portaAtiva, token: tokenInspector };
+}
+/**
+ * A interface do Inspector parou: a chave dela deixa de existir (quem a copiou do arquivo de sessão não entra mais) e
+ * o servidor desce se só ela o segurava.
+ */
+export function fecharParaOInspector(): void {
+  if (tokenInspector === "") return;
+  tokenInspector = ""; aoPerderInspector = null;
+  descerSemInspector();
+}
+/** Sem a chave do Inspector, o servidor só fica de pé se outro o segura (controle-remoto-core.ts › ficaDepoisDoInspector). */
+function descerSemInspector(): void {
+  if (!ficaDepoisDoInspector(getControleRemoto().ligado, caps().controleRemoto, tokenSuporte !== "", tokenInterno !== "")) stopControleRemoto();
 }
 
 /**
@@ -66,11 +106,11 @@ export async function abrirParaSuporte(token: string): Promise<number> {
  */
 export function fecharParaSuporte(): void {
   tokenSuporte = "";
-  if (soParaSuporte) { soParaSuporte = false; if (!ficaDepoisDoSuporte(getControleRemoto().ligado, caps().controleRemoto) && tokenInterno === "") stopControleRemoto(); }
+  if (soParaSuporte) { soParaSuporte = false; if (!ficaDepoisDoSuporte(getControleRemoto().ligado, caps().controleRemoto) && !usoInterno()) stopControleRemoto(); }
 }
 /** A pessoa desligou em Configurações: grava e derruba o servidor, menos se o Inspector ou um derivado o usam. */
 export function desligarPelaPessoa(): void {
-  if (tokenInterno === "") stopControleRemoto();
+  if (!usoInterno()) stopControleRemoto();
   setControleRemoto({ ligado: false });
 }
 
@@ -121,7 +161,7 @@ export function stopControleRemoto(): void {
 export async function reiniciarControleRemoto(): Promise<void> {
   stopControleRemoto();
   erroAtual = null;
-  if (getControleRemoto().ligado || tokenInterno !== "") await startControleRemoto();
+  if (getControleRemoto().ligado || usoInterno()) await startControleRemoto();
 }
 
 async function handle(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -132,7 +172,12 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   // sem ele, a chave certa recebe o aviso de onde assinar (ERRO_SEM_ADICIONAL), e nada do que está gravado muda.
   const gravado = getControleRemoto();
   const c = { ...gravado, ligado: gravado.ligado && caps().controleRemoto, liberado: controleExternoLiberado() };
-  const entrada = entradaDoControle(req, portaAtiva, c, tokenSuporte, tokenInterno);
+  // A chave do Inspector só entra com o módulo dele valendo agora. Com a interface de pé e o módulo sem valer (a pessoa
+  // desligou, ou a conta perdeu o adicional: a licença também vence pelo relógio, sem evento nenhum), este pedido, de
+  // quem for, encerra a interface, e a chave que está no arquivo de sessão deixa de existir.
+  const inspector = { token: tokenInspector, ligado: inspectorLigadoAgora() };
+  const entrada = entradaDoControle(req, portaAtiva, c, tokenSuporte, tokenInterno, inspector);
+  if (inspector.token !== "" && !inspector.ligado) { try { aoPerderInspector?.(); } catch (e) { log(`[mcp] não encerrei o Inspector: ${e instanceof Error ? e.message : String(e)}`); } }
   // A sonda da máquina (o -R do suporte chegou ao app): 200 vazio, sem registro.
   if (entrada.tipo === "vivo") { send(200, { ok: true }); return; }
   const suporte = entrada.tipo === "suporte";
@@ -152,7 +197,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
   try { msg = JSON.parse(Buffer.concat(chunks).toString("utf8") || "null"); } catch { send(400, erroRpc(null, -32700, "JSON inválido")); return; }
   // O suporte age na interface (a pessoa confirmou isso ao ligar): as ferramentas de execução valem para ele.
   const dono = suporte ? DONO_SUPORTE : donoDe(req.headers["x-meu-bot-cliente"]);
-  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), app: { caps: { ...caps(), semPaginas: semPaginasDoControle() }, execucao: suporte || c.execucao, suporte, windows: process.platform === "win32", grupos: todas ? null : c.grupos } });
+  const r = await responderJsonRpc(msg, (nome, args) => chamar(nome, args, dono), { nome: estadoControleRemoto().nome, versao: app.getVersion(), app: { caps: { ...caps(), semPaginas: semPaginasDoControle(), inspector: inspector.ligado }, execucao: suporte || c.execucao, suporte, windows: process.platform === "win32", grupos: todas ? null : c.grupos } });
   if (r === null) { res.writeHead(202); res.end(); return; }
   send(200, r);
 }

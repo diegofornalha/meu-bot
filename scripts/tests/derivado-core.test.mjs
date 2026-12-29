@@ -78,17 +78,10 @@ test("derivado ao abrir: a ficha embutida no pacote é registrada e dela saem t�
   } finally { registrarDerivado(null); }
 });
 
-test("o derivado antigo que resta na tabela já cabe numa ficha de fora (a saída dele do core não muda nome, bundle, dados nem portas)", () => {
-  const antigos = PRODUTOS.filter((p) => !produtosDoCore().includes(p));
-  assert.deepEqual(antigos.map((p) => p.nome).sort(), ["meu-bot-inspector-staging"], "o meu-bot-diego-staging saiu da tabela (e foi aposentado em 29 dez 2026)");
-  for (const a of antigos) {
-    const r = parseFichaExterna({ nome: a.nome, bundleId: a.bundleId, canal: a.canal, portaLocal: a.portaLocal, portaWsl: a.portaWsl, portaMcp: a.portaMcp, herdaDe: a.herdaDe, abreEm: a.abreEm, modulos: a.caps.modulos, inspector: a.caps.inspector, addon: a.addon, descricao: a.descricao });
-    assert.equal(r.ok, true, `${a.nome}: ${r.erro}`);
-    const p = r.produto;
-    for (const k of ["nome", "bundleId", "userData", "canal", "licenca", "herdaDe", "portaLocal", "portaWsl", "portaMcp", "fundeDe", "addon", "instalador", "windows", "abreEm", "descricao"]) assert.deepEqual(p[k], a[k], `${a.nome}.${k}`);
-    assert.deepEqual({ ...p.caps }, { ...a.caps }, `${a.nome}.caps`);
-    assert.deepEqual(p.extensoes, a.extensoes);
-  }
+test("a tabela não tem mais derivado antigo: o app do Inspector saiu (virou módulo) e o nome dele não volta numa ficha", () => {
+  assert.deepEqual(PRODUTOS.filter((p) => !produtosDoCore().includes(p)), []);
+  assert.equal(PRODUTOS.some((p) => /inspector/.test(`${p.nome} ${p.variant} ${p.bundleId} ${p.icone}`)), false);
+  assert.match(erro({ ...FICHA, nome: "meu-bot-inspector-staging", bundleId: "local.meu-bot-inspector.staging" }), /^nome: "meu-bot-inspector-staging" é de um app aposentado/);
 });
 
 test("releases do derivado: a ficha diz o repositório, e é nele que o atualizador procura; sem dizer, vale o do core", () => {
@@ -126,7 +119,7 @@ test("contrato da ficha: a ficha do modelo público e a de um derivado publicado
 test("página única e só Este Mac: a ficha aceita, recusa o que não é do contrato e leva até as capacidades", () => {
   // Padrão em todo app da tabela e em toda ficha que não pede: nenhum app existente muda de comportamento.
   for (const p of PRODUTOS) assert.deepEqual([p.paginaUnica, p.soEsteMac], [null, false], p.nome);
-  for (const v of ["client", "client-staging", "admin", "admin-mac", "inspector-staging"]) { const c = capsFor(v, "1.0.0", "darwin"); assert.deepEqual([c.paginaUnica, c.soEsteMac], [null, false], v); }
+  for (const v of ["client", "client-staging", "admin", "admin-mac"]) { const c = capsFor(v, "1.0.0", "darwin"); assert.deepEqual([c.paginaUnica, c.soEsteMac], [null, false], v); }
   assert.deepEqual([parseFichaExterna(FICHA).produto.paginaUnica, parseFichaExterna(FICHA).produto.soEsteMac], [null, false]);
 
   // O pedido do meu-bot-video-staging: só a página Módulos, e sem a lista de máquinas.

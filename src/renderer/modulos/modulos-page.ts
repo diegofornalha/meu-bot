@@ -21,6 +21,7 @@ import { ipcErrorText } from "../lib/ipc-error.js";
 import { moduloReferenceText } from "../lib/reference.js";
 import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
+import { INSPECTOR, cartaoInspector, type EscolhaDoInspector } from "../../shared/inspector-modulo.js";
 import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, guardarTelaVazia, lerTelaVazia, telaVaziaEhPadrao, telaVaziaPadrao, telaVaziaVale } from "./modulos-cobrinha.js";
 import { DESCRICAO_ANEXOS, cartaoAnexos, type VistaCartaoAnexos } from "../lib/anexos-core.js";
 import { DESCRICAO_FILA, cartaoFila } from "../lib/fila-core.js";
@@ -71,6 +72,11 @@ export interface ModulosPageDeps {
    * única, que não tem tela sem abas.
    */
   cobrinha: { ligada(): boolean; mudar(ligar: boolean): Promise<void>; tutorial: (() => void) | null } | null;
+  /**
+   * O módulo "Inspector" (shared/inspector-modulo.ts), no bloco Adicionais, ao lado do Controle externo, de que ele
+   * depende: ligar põe a linha Inspector em Páginas; a escolha é do app, gravada pelo renderer. null no app que não o oferece.
+   */
+  inspector: { escolha(): EscolhaDoInspector; mudar(ligar: boolean): Promise<void>; abrir(): void } | null;
   /**
    * O adicional "Anexos na conversa" (bloco Adicionais, lib/anexos-core.ts › cartaoAnexos): sem a compra, Assinar;
    * comprado (ou incluído para o super admin), Ligar e Desligar. O estado é o do clipe (conversa/anexos.ts); null =
@@ -649,6 +655,32 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     try { await cb.mudar(ligar); } catch (e) { cobrinhaErro = `Não deu para gravar a escolha: ${ipcErrorText(e)}`; }
     cobrinhaOcupada = false; render();
   }
+  /* ---------- o módulo "Inspector" (Adicionais, com o Controle externo): ligar e desligar gravam a escolha do app; ligado, a linha dele está em Páginas ---------- */
+  let inspectorOcupado = false;
+  let inspectorErro: string | null = null;
+  async function mudarInspector(ins: NonNullable<ModulosPageDeps["inspector"]>, ligar: boolean): Promise<void> {
+    if (inspectorOcupado) return;
+    inspectorOcupado = true; inspectorErro = null; render();
+    try { await ins.mudar(ligar); } catch (e) { inspectorErro = `Não deu para gravar a escolha: ${ipcErrorText(e)}`; }
+    inspectorOcupado = false; render();
+  }
+  function cartaoDoInspector(ins: NonNullable<ModulosPageDeps["inspector"]>): HTMLElement {
+    const v = cartaoInspector(ins.escolha());
+    const c = el("div", "modulo-cartao modulo-cartao-fixo modulo-cartao-inspector");
+    const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", "I"), el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
+    c.append(topo, el("strong", "", INSPECTOR.rotulo), el("span", "hint", INSPECTOR.categoria), el("p", "hint modulo-cartao-desc", INSPECTOR.descricao), el("span", "", v.linha));
+    if (inspectorErro !== null) c.append(el("p", "hint bad-hint", inspectorErro));
+    const acao = v.acao;
+    if (acao !== null) {
+      const a = el("div", "admin-actions");
+      const b = btn(acao.rotulo, acao.ligar ? "btn-primary" : "btn-ghost", () => { void mudarInspector(ins, acao.ligar); }, inspectorOcupado);
+      b.setAttribute("aria-label", `${acao.rotulo} ${INSPECTOR.rotulo}`);
+      a.append(b);
+      if (v.abrir) a.append(btn("Abrir", "btn-ghost", () => ins.abrir()));
+      c.append(a);
+    }
+    return c;
+  }
   function cartaoDaCobrinha(cb: NonNullable<ModulosPageDeps["cobrinha"]>): HTMLElement {
     const v = cartaoCobrinha(cb.ligada(), daTelaVazia()?.rotulo ?? null);
     const c = el("div", "modulo-cartao modulo-cartao-fixo");
@@ -750,7 +782,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));
     const grade = el("div", "modulo-cartoes");
-    grade.append(...lista.map(cartaoDoAdicional));
+    // O Inspector vem logo depois do Controle externo (MCP), de que ele depende.
+    for (const a of lista) { grade.append(cartaoDoAdicional(a)); if (a === cx && deps.inspector !== null) grade.append(cartaoDoInspector(deps.inspector)); }
     box.append(grade);
     return box;
   }

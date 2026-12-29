@@ -17,7 +17,7 @@ export const entradaHerdavel = (nome: string): boolean => !PULAR.some((re) => re
 /**
  * O settings.json herdado, para um produto que abre numa página própria (Produto.abreEm): a aba fixada volta ao padrão
  * do produto. A escolha da pessoa no app de origem ("abrir na conversa") foi feita para outro app; herdada, o
- * meu-bot-inspector-staging abria na conversa em vez do Inspector. JSON ilegível volta como veio.
+ * antigo meu-bot-inspector-staging abria na conversa em vez do Inspector. JSON ilegível volta como veio.
  */
 export function settingsHerdados(raw: string): string {
   try {

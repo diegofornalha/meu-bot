@@ -27,7 +27,9 @@ import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisCont
 import { assinarEsforco, conferirEsforco, estadoDoEsforco } from "../conversa/esforco-adicional";
 import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
-import { abrirInspector } from "../inspector/inspector";
+import { abrirInspector, pararInspector } from "../inspector/inspector";
+import { ERRO_MODULO_DESLIGADO } from "../inspector/inspector-core";
+import { inspectorLigadoAgora } from "../inspector/ligado";
 import { despacharExtInvoke } from "../extensao/extensao-core";
 import { estadoDaExtensao } from "../extensao/registro";
 import { despacharRecurso, ligarRecurso, recursosInfo } from "../recursos/recursos";
@@ -366,8 +368,8 @@ export function registerClientIpc(): void {
   handleClient("computador:acordar", async (event) => { const host = await comp(event); const st = await telaAcordar(host); log(`[computador] ${host}: acordar → ${st.erro ?? (st.rodando ? "no ar" : "parada")}`); return st; });
   handleClient("computador:instalar", async (event) => { const host = await comp(event); const r = await installTela(host); void registrar(host, "computador.instalar", "", r.ok ? "ok" : `código ${r.codigo ?? "timeout"}`); return r; });
   handleClient("computador:url", async (event) => telaUrl(await comp(event)));
-  // Inspector: só no produto que tem a capacidade (meu-bot-inspector-staging); nos outros o canal recusa.
-  handleClient("inspector:abrir", exigeCap("controleRemoto", async () => { if (!caps().inspector) throw new Error("o Inspector só existe no meu-bot-inspector-staging"); return abrirInspector(); }));
+  // Inspector: só com o módulo ligado (página Módulos) ou na ficha que o põe na frente; senão o canal recusa.
+  handleClient("inspector:abrir", exigeCap("controleRemoto", async () => { if (!inspectorLigadoAgora()) { pararInspector(); throw new Error(ERRO_MODULO_DESLIGADO); } return abrirInspector(); }));
   // Página própria de um app derivado: o canal único por onde ela fala com o código do derivado no main. Só exige que
   // haja extensão (sem ela, ou com nome que ela não registrou, recusa); cada handler valida o que recebe.
   handleClient("ext:invoke", (_event, payload) => despacharExtInvoke(estadoDaExtensao(), payload));

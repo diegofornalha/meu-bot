@@ -177,6 +177,8 @@ export const ADDONS_DO_PERSONALIZADO: readonly string[] = ["meu-bot-finance"];
 export const PAGINAS_INICIAIS = ["inspector", "modulos", "extensao"] as const;
 export type PaginaInicial = (typeof PAGINAS_INICIAIS)[number];
 
+// `inspector`: false nos apps da tabela, onde o Inspector é um módulo que a pessoa liga (shared/inspector-modulo.ts);
+// true só na ficha de um derivado que quer a página sempre presente.
 const PESSOA: Produto["caps"] = {
   chat: true, pair: true, login: true, manageWa: true, tunnel: true, install: true, supportClient: true, supportAdmin: false,
   navegador: true, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null,
@@ -210,18 +212,20 @@ export const PRODUTOS: readonly Produto[] = [
   // meu-bot-admin). Sem seletor, sem chat; cria contas administrador com o meu-bot na mesa, muda o apelido e apaga.
   { variant: "admin-mac", nome: "meu-bot-admin-mac", bundleId: "local.meu-bot-admin-mac", icone: "assets/icon-admin-mac.icns", userData: "meu-bot-admin-mac", extensoes: [], recursos: [], canal: "estavel", licenca: "meu-bot-admin", herdaDe: null, portaLocal: 8790, portaWsl: 2295, portaMcp: 7834, fundeDe: null, addon: null, instalador: false, windows: false, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, custoNaConversa: false, repoReleases: null, caps: { ...ADMIN, supportAdmin: false, usuariosMac: true },
     descricao: "As contas deste Mac: cria (administrador, senha mostrada uma vez, meu-bot na mesa), muda o apelido e apaga. O bot de cada pessoa roda numa VM." },
-  // meu-bot-inspector-staging: o meu-bot em teste com o MCP Inspector na frente (abre na página Inspector, que sobe a
-  // interface oficial do @modelcontextprotocol/inspector já ligada ao controle externo deste app). Nome, ícone, dados e portas próprios; nasce como cópia dos dados do meu-bot-staging. Só staging.
-  { ...staging(CLIENT, "inspector-staging", 8793, 2293, 7835), windows: false, nome: "meu-bot-inspector-staging", bundleId: "local.meu-bot-inspector.staging", icone: "assets/icon-inspector-staging.icns", userData: "meu-bot-inspector-staging", herdaDe: "meu-bot-staging", fundeDe: null, addon: null, instalador: false, abreEm: "inspector", caps: { ...PESSOA, inspector: true },
-    descricao: "O meu-bot em teste com o MCP Inspector na frente (abre na página Inspector): a interface oficial do Inspector ligada ao controle externo (MCP) do próprio app." },
 ];
 
 /**
- * Nomes que um MVP novo não pode usar: os apps da tabela (e o que eles herdam ou fundem), os nomes de licença e os
- * add-ons. Derivado, para um produto novo na tabela já entrar aqui sozinho.
+ * Apps que saíram da tabela mas já foram instalados: a pasta de dados e o bundle id deles existem em Macs por aí, então
+ * o nome não volta para um MVP nem para a ficha de um derivado. O meu-bot-inspector-staging saiu em 29 dez 2026 (o
+ * Inspector virou módulo do app, shared/inspector-modulo.ts).
+ */
+export const APPS_APOSENTADOS: readonly string[] = ["meu-bot-inspector-staging"];
+/**
+ * Nomes que um MVP novo não pode usar: os apps da tabela (e o que eles herdam ou fundem), os aposentados, os nomes de
+ * licença e os add-ons. Derivado, para um produto novo na tabela já entrar aqui sozinho.
  */
 export function nomesReservados(): Set<string> {
-  const r = new Set<string>([...ADDONS.map((a) => a.nome), ...NAO_ADDON]);
+  const r = new Set<string>([...ADDONS.map((a) => a.nome), ...NAO_ADDON, ...APPS_APOSENTADOS]);
   for (const p of PRODUTOS) for (const n of [p.nome, p.licenca, p.herdaDe, p.fundeDe]) if (n !== null) r.add(n);
   return r;
 }
@@ -243,13 +247,12 @@ export const esquemaDe = (p: Produto): string => p.nome;
  * (variant.ts) e passa a ser a variante "derivado". Assim um derivado novo não acrescenta linha nenhuma ao core
  * (docs/guia/derivados.md).
  *
- * A linha da tabela com `herdaDe: "meu-bot-staging"` (o inspector) é o último derivado antigo, de saída para o
- * repositório dele; enquanto não sai, uma ficha externa pode repetir o nome e o bundle id dela. O meu-bot-diego-staging
- * foi aposentado em 29 dez 2026: os módulos dele entram pela licença (o add-on meu-bot-diego), em qualquer app.
+ * A tabela não tem mais derivado antigo: o meu-bot-diego-staging foi aposentado em 29 dez 2026 (os módulos dele entram
+ * pela licença, em qualquer app) e o meu-bot-inspector-staging saiu no mesmo dia (o Inspector virou módulo do app,
+ * shared/inspector-modulo.ts).
  */
-const ehDerivadoDaTabela = (p: Produto): boolean => p.herdaDe === "meu-bot-staging";
-/** Os apps do core: a tabela sem os derivados antigos. */
-export const produtosDoCore = (): readonly Produto[] => PRODUTOS.filter((p) => !ehDerivadoDaTabela(p));
+/** Os apps do core: a tabela inteira. */
+export const produtosDoCore = (): readonly Produto[] => PRODUTOS;
 
 /** Campos que a ficha de um derivado aceita; qualquer outro é erro (um nome trocado não pode passar calado). */
 /** Alias de máquina como o ~/.ssh/config aceita num Host sem curinga. */
@@ -338,6 +341,7 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   // O app estável de um produto leva o nome do add-on que ele abre (meu-bot-video: o app, o add-on e a página do site).
   const ehOAddonDele = canal === "estavel" && nome === o.addon && ADDONS.some((a) => a.nome === nome);
   if (reservados.has(nome) && !ehOAddonDele) return nao(`nome: "${nome}" já é de um app do core, de uma licença ou de um add-on`);
+  if (APPS_APOSENTADOS.includes(nome)) return nao(`nome: "${nome}" é de um app aposentado (ainda há instalações com a pasta de dados dele)`);
   if (typeof bundleId !== "string" || !BUNDLE_RE.test(bundleId)) return nao("bundleId: use o formato local.meu-bot-<nome>");
   if (core.some((p) => p.bundleId === bundleId)) return nao(`bundleId: "${bundleId}" já é de um app do core`);
   // O repositório do derivado guarda UMA ficha, a do app de teste. A do estável é gerada dela (fichaEstavelDe, pelo

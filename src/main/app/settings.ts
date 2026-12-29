@@ -116,6 +116,8 @@ export function setDadosNoDrive(ligado: boolean): void { if (file.dadosNoDrive =
 /** URL do repositório de módulos escolhida em Configurações; "" = a padrão do produto. */
 export const getModulosRepo = (): string => file.modulosRepo;
 /** Adicional "Anexos na conversa": a escolha deste app na página Módulos (null = nunca escolheu). */
+/** O módulo "Inspector" está ligado (página Módulos)? */
+export const getInspectorModulo = (): boolean => file.inspector;
 export const getAnexosEscolha = (): boolean | null => file.anexos;
 /** Adicional "Fila de mensagens": a escolha deste app na página Módulos (null = nunca escolheu). */
 export const getFilaEscolha = (): boolean | null => file.fila;
@@ -283,6 +285,7 @@ export const settingsView = (host?: string): SettingsView => ({
   instagramavel: file.instagramavel,
   abaFixa: file.abaFixa,
   cobrinha: file.cobrinha,
+  inspector: file.inspector,
   anexos: file.anexos,
   fila: file.fila,
   modulosRepo: file.modulosRepo,
@@ -360,6 +363,7 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.recursosAvancados !== undefined) file.recursosAvancados = update.recursosAvancados === true;
   if (update.aceleracaoHardware !== undefined) file.aceleracaoHardware = update.aceleracaoHardware === true;
   if (update.cobrinha !== undefined) file.cobrinha = update.cobrinha === true;
+  if (update.inspector !== undefined) file.inspector = update.inspector === true;
   if (update.anexos !== undefined) file.anexos = update.anexos === true;
   if (update.fila !== undefined) file.fila = update.fila === true;
   if (update.modulosRepo !== undefined) {

@@ -535,7 +535,7 @@ export interface MeuBotClientApi {
   computadorInstalar(): Promise<TelaInstalacao>;
   /** Endereço local do noVNC (abre o forward); lança se a tela não está ligada. */
   computadorUrl(): Promise<TelaEndereco>;
-  /** Inspector (meu-bot-inspector-staging): sobe o MCP Inspector ligado ao controle externo deste app e devolve o endereço, ou o que falta. */
+  /** Inspector (com o módulo ligado): sobe o MCP Inspector ligado ao controle externo deste app e devolve o endereço, ou o que falta. */
   inspectorAbrir(): Promise<InspectorAbrir>;
   /**
    * Página própria de um app derivado: chama o canal `nome` que o código do derivado registrou no processo principal

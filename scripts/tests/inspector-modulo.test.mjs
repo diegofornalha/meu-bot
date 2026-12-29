@@ -1,0 +1,189 @@
+// O Inspector como módulo do app (decisão do dono, 29 dez 2026): sai o meu-bot-inspector-staging, entra o cartão
+// "Inspector" na página Módulos (bloco Adicionais, ao lado do Controle externo, de que ele depende).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { INSPECTOR, cartaoInspector, inspectorDaFicha, inspectorLigado, ofereceInspector } from "../../dist/shared/inspector-modulo.js";
+const require = createRequire(import.meta.url);
+const { capsFor, parseFichaExterna, fichaEmbutida, registrarDerivado } = require("../../dist/main/app/variant-core.js");
+const { normalizeSettings, defaultSettings } = require("../../dist/main/app/settings-normalize.js");
+const { ERRO_INSPECTOR_DESLIGADO, ERRO_SEM_ADICIONAL, entradaDoControle, ficaDepoisDoInspector, paginasDoControle } = require("../../dist/main/controle-remoto/controle-remoto-core.js");
+const { ERRO_MODULO_DESLIGADO, ERRO_PAROU_SUBINDO } = require("../../dist/main/inspector/inspector-core.js");
+const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
+const ler = (f) => fs.readFileSync(path.join(raiz, f), "utf8");
+const TUDO = { ligado: true, liberado: true };
+
+test("quem oferece o módulo: o app da pessoa com lateral, no macOS; admin, Windows e app de uma página só, não", () => {
+  for (const v of ["client", "client-staging"]) assert.equal(ofereceInspector(capsFor(v, "1.0.0", "darwin")), true, v);
+  for (const v of ["admin", "admin-mac"]) assert.equal(ofereceInspector(capsFor(v, "1.0.0", "darwin")), false, v);
+  assert.equal(ofereceInspector(capsFor("client", "1.0.0", "win32")), false, "a interface sobe pelo npx deste computador: só provado fora do Windows");
+  const mac = capsFor("client", "1.0.0", "darwin");
+  assert.equal(ofereceInspector({ ...mac, paginaUnica: "modulos" }), false, "sem lateral não há onde pôr a linha");
+  assert.equal(ofereceInspector({ ...mac, controleRemoto: false }), false, "sem o controle externo neste app o Inspector não tem com quem falar");
+  // Um derivado comum (o Compartilhado) é um app da pessoa: oferece como o meu-bot.
+  const ficha = { nome: "meu-bot-vendas-staging", bundleId: "local.meu-bot-vendas.staging", canal: "staging", portaLocal: 8840, portaWsl: 2340, portaMcp: 7840 };
+  assert.equal(parseFichaExterna(ficha).ok, true, parseFichaExterna(ficha).erro);
+  try { registrarDerivado(fichaEmbutida(ficha)); assert.equal(ofereceInspector(capsFor("derivado", "1.0.0", "darwin")), true); } finally { registrarDerivado(null); }
+});
+
+test("ligado: só com a escolha da pessoa E o adicional Controle externo; nasce desligado", () => {
+  const c = capsFor("client", "1.0.0", "darwin");
+  assert.equal(inspectorLigado(c, TUDO), true);
+  assert.equal(inspectorLigado(c, { ligado: false, liberado: true }), false);
+  assert.equal(inspectorLigado(c, { ligado: true, liberado: false }), false, "sem o adicional, a chave interna do Inspector seria um atalho para o controle externo");
+  for (const e of [{ ligado: null, liberado: true }, { ligado: true, liberado: null }, { ligado: null, liberado: null }]) assert.equal(inspectorLigado(c, e), false, "o que ainda não chegou não liga nada");
+  assert.equal(inspectorLigado(capsFor("admin", "1.0.0", "darwin"), TUDO), false);
+  assert.equal(inspectorLigado(capsFor("client", "1.0.0", "win32"), TUDO), false);
+  // A configuração: desligado até a pessoa ligar; só `true` liga.
+  assert.equal(defaultSettings().inspector, false);
+  assert.equal(normalizeSettings({}).inspector, false);
+  assert.equal(normalizeSettings({ inspector: true }).inspector, true);
+  assert.equal(normalizeSettings({ inspector: "sim" }).inspector, false);
+});
+
+test("a ficha de um derivado que pede o Inspector o tem sempre, sem cartão (como era no app antigo)", () => {
+  const daFicha = { ...capsFor("client", "1.0.0", "darwin"), inspector: true, paginaUnica: "inspector" };
+  assert.equal(inspectorDaFicha(daFicha), true);
+  assert.equal(ofereceInspector(daFicha), false, "não há o que ligar");
+  assert.equal(inspectorLigado(daFicha, { ligado: false, liberado: false }), true);
+  assert.equal(inspectorLigado({ ...daFicha, controleRemoto: false }, TUDO), false);
+});
+
+test("o cartão: conferindo, sem o adicional (sem botão), desligado (Ligar) e ligado (Desligar e Abrir)", () => {
+  assert.deepEqual(cartaoInspector({ ligado: false, liberado: null }).acao, null);
+  const sem = cartaoInspector({ ligado: true, liberado: false });
+  assert.equal(sem.acao, null, "sem o adicional não há Ligar, nem com a escolha gravada de antes"); assert.equal(sem.abrir, false);
+  assert.match(sem.linha, /adicional Controle externo \(MCP\).*ou com o Pro/);
+  const desligado = cartaoInspector({ ligado: false, liberado: true });
+  assert.deepEqual([desligado.selo.texto, desligado.acao, desligado.abrir], ["Desligado", { rotulo: "Ligar", ligar: true }, false]);
+  const ligado = cartaoInspector(TUDO);
+  assert.deepEqual([ligado.selo.texto, ligado.selo.classe, ligado.acao, ligado.abrir], ["Ligado", "pill-on", { rotulo: "Desligar", ligar: false }, true]);
+  assert.match(ligado.linha, /Páginas/);
+  assert.equal(INSPECTOR.rotulo, "Inspector");
+});
+
+test("o main obedece o módulo: abrir, anexar o <webview>, o pagina_abrir e o encerramento ao desligar", () => {
+  const ligado = ler("src/main/inspector/ligado.ts");
+  assert.match(ligado, /inspectorLigado\(caps\(\), \{ ligado: getInspectorModulo\(\), liberado: controleExternoLiberado\(\) \}\)/);
+  assert.match(ler("src/main/ipc/client.ts"), /handleClient\("inspector:abrir", exigeCap\("controleRemoto", async \(\) => \{ if \(!inspectorLigadoAgora\(\)\) \{ pararInspector\(\); throw new Error\(ERRO_MODULO_DESLIGADO\); \} return abrirInspector\(\); \}\)\);/);
+  assert.match(ERRO_MODULO_DESLIGADO, /página Módulos/);
+  const janelas = ler("src/main/app/windows.ts");
+  assert.match(janelas, /if \(!inspectorLigadoAgora\(\) \|\| params\.src === undefined \|\| !urlInspectorPermitida\(params\.src\)\) \{ event\.preventDefault\(\); return; \}/);
+  assert.match(janelas, /if \(inspectorLigadoAgora\(\) && guest\.session === session\.fromPartition\(PARTICAO_INSPECTOR\)\)/);
+  assert.doesNotMatch(janelas, /caps\(\)\.inspector/);
+  // O controle externo só lista e abre a página Inspector com o módulo ligado.
+  assert.match(ler("src/main/controle-remoto/controle-remoto.ts"), /const inspector = \{ token: tokenInspector, ligado: inspectorLigadoAgora\(\) \};/);
+  assert.match(ler("src/main/controle-remoto/controle-remoto.ts"), /caps: \{ \.\.\.caps\(\), semPaginas: semPaginasDoControle\(\), inspector: inspector\.ligado \}/);
+  assert.match(ler("src/main/terminal/term-api.ts"), /paginasDoControle\(\{ \.\.\.caps\(\), inspector: inspectorLigadoAgora\(\) \}\)/);
+  const c = capsFor("client", "1.0.0", "darwin");
+  assert.equal(paginasDoControle({ ...c, inspector: false }).includes("inspector"), false);
+  assert.equal(paginasDoControle({ ...c, inspector: true }).includes("inspector"), true);
+  // Desligar o módulo encerra a interface (o processo do npx, o arquivo de sessão e a chave dela).
+  assert.match(ler("src/main/ipc/shared.ts"), /if \(clean\.inspector === false\) pararInspector\(\);/);
+});
+
+const PESSOA = "p".repeat(64), CHAVE = "n".repeat(64), INTERNA = "i".repeat(64);
+const pedido = (token, h = {}) => ({ method: "POST", url: "/mcp", headers: { host: "127.0.0.1:7830", authorization: `Bearer ${token}`, "content-type": "application/json", ...h } });
+
+test("a chave do Inspector só entra com o módulo valendo: a conta perdeu o adicional (ou desligaram) com a interface de pé, ela é recusada", () => {
+  const semAdicional = { ligado: true, token: PESSOA, liberado: false };
+  const comAdicional = { ligado: true, token: PESSOA, liberado: true };
+  // Valendo: entra como chave interna, sem depender de a pessoa ter ligado o controle externo dela.
+  assert.deepEqual(entradaDoControle(pedido(CHAVE), 7830, comAdicional, "", "", { token: CHAVE, ligado: true }), { tipo: "interno" });
+  assert.deepEqual(entradaDoControle(pedido(CHAVE), 7830, { ...comAdicional, ligado: false }, "", "", { token: CHAVE, ligado: true }), { tipo: "interno" });
+  // A licença venceu (ou a conta saiu) com a interface de pé: a chave que está no arquivo de sessão não é o controle
+  // externo sem o adicional. Recusa própria, sem cair na entrada da pessoa (que diria "token inválido").
+  assert.deepEqual(entradaDoControle(pedido(CHAVE), 7830, semAdicional, "", "", { token: CHAVE, ligado: false }), { tipo: "recusa", status: 403, erro: ERRO_INSPECTOR_DESLIGADO });
+  assert.deepEqual(entradaDoControle(pedido(CHAVE), 7830, { ...semAdicional, ligado: false }, "", "", { token: CHAVE, ligado: false }), { tipo: "recusa", status: 403, erro: ERRO_INSPECTOR_DESLIGADO });
+  assert.match(ERRO_INSPECTOR_DESLIGADO, /módulo Inspector/);
+  // Interface parada: a chave deixou de existir, e quem a copiou do arquivo é um token errado como outro qualquer.
+  assert.equal(entradaDoControle(pedido(CHAVE), 7830, comAdicional, "", "", { token: "", ligado: true }).status, 401);
+  assert.equal(entradaDoControle(pedido(CHAVE), 7830, comAdicional, "", "").status, 401, "sem dizer, não há chave do Inspector");
+  assert.equal(entradaDoControle(pedido(""), 7830, comAdicional, "", "", { token: "", ligado: true }).status, 401, "chave vazia nunca casa com a ausência de chave");
+  // As mesmas defesas da chave da pessoa (Host no loopback, só POST /mcp).
+  assert.equal(entradaDoControle(pedido(CHAVE, { host: "evil.com:7830" }), 7830, comAdicional, "", "", { token: CHAVE, ligado: true }).tipo, "recusa");
+  assert.equal(entradaDoControle({ ...pedido(CHAVE), url: "/outra" }, 7830, comAdicional, "", "", { token: CHAVE, ligado: true }).status, 404);
+  // A chave interna da página própria de um derivado é outra: não vai para o disco e não depende do módulo.
+  assert.deepEqual(entradaDoControle(pedido(INTERNA), 7830, semAdicional, "", INTERNA, { token: CHAVE, ligado: false }), { tipo: "interno" });
+  // A chave da pessoa segue com o portão dela, com a interface de pé ou não.
+  assert.deepEqual(entradaDoControle(pedido(PESSOA), 7830, semAdicional, "", "", { token: CHAVE, ligado: true }), { tipo: "recusa", status: 403, erro: ERRO_SEM_ADICIONAL });
+  assert.deepEqual(entradaDoControle(pedido(PESSOA), 7830, comAdicional, "", "", { token: CHAVE, ligado: false }), { tipo: "pessoa" });
+});
+
+test("o GET de SSE do Inspector leva 405, e não o 401 do controle externo desligado: a interface conecta no app de quem nunca o ligou", () => {
+  // O transporte streamable-http tenta um GET /mcp depois do initialize e só segue com POST se receber 405. Com o
+  // controle externo da pessoa desligado (como nasce), a resposta era o 401 da entrada dela, e o Inspector parava em
+  // "Re-authentication required" (visto com o MCP Inspector 2.13.0 de verdade em 29 dez 2026).
+  const desligado = { ligado: false, token: PESSOA, liberado: true };
+  const get = (token) => ({ ...pedido(token), method: "GET" });
+  assert.deepEqual(entradaDoControle(get(CHAVE), 7830, desligado, "", "", { token: CHAVE, ligado: true }), { tipo: "recusa", status: 405, erro: "só POST (servidor sem sessão; GET/SSE não existe)" });
+  assert.equal(entradaDoControle(get(CHAVE), 7830, { ...desligado, ligado: true }, "", "", { token: CHAVE, ligado: true }).status, 405, "com o controle da pessoa ligado, o mesmo 405 de sempre");
+  assert.equal(entradaDoControle(get(INTERNA), 7830, desligado, "", INTERNA).status, 405, "a página própria de um derivado também recebe a recusa do próprio pedido");
+  assert.equal(entradaDoControle(pedido(CHAVE, { "content-type": "text/plain" }), 7830, desligado, "", "", { token: CHAVE, ligado: true }).status, 415);
+  assert.equal(entradaDoControle(pedido(CHAVE, { host: "evil.com:7830" }), 7830, desligado, "", "", { token: CHAVE, ligado: true }).status, 421);
+  // Quem não traz a chave segue recebendo o "desligado": não fica sabendo que há uma chave interna valendo.
+  for (const outra of ["x".repeat(64), PESSOA, ""]) assert.deepEqual(entradaDoControle(get(outra), 7830, desligado, "", INTERNA, { token: CHAVE, ligado: true }), { tipo: "recusa", status: 401, erro: "o controle externo está desligado neste app" }, outra.slice(0, 1));
+  // Com o módulo sem valer, a chave da interface é 403 em qualquer pedido, o GET inclusive.
+  assert.deepEqual(entradaDoControle(get(CHAVE), 7830, desligado, "", "", { token: CHAVE, ligado: false }), { tipo: "recusa", status: 403, erro: ERRO_INSPECTOR_DESLIGADO });
+});
+
+test("o main encerra a interface quando o módulo deixa de valer: no pedido que bate no portão, na mudança da conta e em toda subida que não termina no ar", () => {
+  const cr = ler("src/main/controle-remoto/controle-remoto.ts");
+  // O portão, a cada pedido: lê o módulo agora, decide a entrada e, com a interface de pé sem o módulo valer, a encerra.
+  assert.match(cr, /const inspector = \{ token: tokenInspector, ligado: inspectorLigadoAgora\(\) \};\n\s+const entrada = entradaDoControle\(req, portaAtiva, c, tokenSuporte, tokenInterno, inspector\);\n\s+if \(inspector\.token !== "" && !inspector\.ligado\) \{ try \{ aoPerderInspector\?\.\(\); \}/);
+  // A chave é só do Inspector, nasce com a interface e some com ela; o servidor não fica de pé só por ela.
+  assert.match(cr, /export async function abrirParaOInspector\(aoPerder: \(\) => void\)[^\n]+\n\s+if \(tokenInspector === ""\) tokenInspector = gerarToken\(\);\n\s+aoPerderInspector = aoPerder;/);
+  assert.match(cr, /export function fecharParaOInspector\(\): void \{\n\s+if \(tokenInspector === ""\) return;\n\s+tokenInspector = ""; aoPerderInspector = null;\n\s+descerSemInspector\(\);\n\}/);
+  assert.match(cr, /if \(!ficaDepoisDoInspector\(getControleRemoto\(\)\.ligado, caps\(\)\.controleRemoto, tokenSuporte !== "", tokenInterno !== ""\)\) stopControleRemoto\(\);/);
+  assert.equal(ficaDepoisDoInspector(false, true, false, false), false, "só o Inspector o segurava: o servidor desce");
+  assert.equal(ficaDepoisDoInspector(true, true, false, false), true, "a pessoa ligou o controle externo dela");
+  assert.equal(ficaDepoisDoInspector(true, false, false, false), false, "chave gravada num app sem o controle externo não segura a porta");
+  assert.equal(ficaDepoisDoInspector(false, true, true, false), true, "o suporte está aberto");
+  assert.equal(ficaDepoisDoInspector(false, true, false, true), true, "a página própria de um derivado pediu a chave interna");
+
+  const ins = ler("src/main/inspector/inspector.ts");
+  assert.doesNotMatch(ins, /abrirParaUsoInterno/, "a chave do Inspector não é a interna dos derivados");
+  assert.match(ins, /try \{ return await abrirParaOInspector\(pararInspector\); \}/);
+  // Parar é sempre o conjunto: o processo (no ar ou subindo), o arquivo de sessão e a chave.
+  assert.match(ins, /export function pararInspector\(\): void \{ paradas\+\+; derrubar\(\); fecharParaOInspector\(\); \}/);
+  assert.match(ins, /function derrubar\(\): void \{\n\s+if \(nascendo !== null\) \{ matar\(nascendo\); nascendo = null; \}\n\s+if \(vivo !== null\) \{ matar\(vivo\.child\); vivo = null;[^\n]+\n\s+apagarSessao\(\);\n\}/);
+  // A interface que cai sozinha não deixa a chave valendo.
+  assert.match(ins, /if \(vivo\?\.child === child\) \{ vivo = null; apagarSessao\(\); fecharParaOInspector\(\);/);
+  // Não sobe com o módulo sem valer, e a subida que não termina no ar (ou é parada no meio) não deixa nada para trás.
+  assert.match(ins, /if \(!inspectorLigadoAgora\(\)\) return \{ ok: false, erro: ERRO_MODULO_DESLIGADO \};/);
+  assert.match(ins, /\.then\(\(r\) => \{ if \(!r\.ok\) pararInspector\(\); return r; \}\)/);
+  assert.equal(ins.match(/if \(vez !== paradas\) return \{ ok: false, erro: ERRO_PAROU_SUBINDO \};/g)?.length, 2, "confere depois de cada espera, antes de gravar o arquivo de sessão");
+  assert.match(ins, /if \(decidido \|\| vez !== paradas\) return;/);
+  assert.match(ERRO_PAROU_SUBINDO, /desligado enquanto subia/);
+  // A conta mudou (saiu, a licença foi relida): confere na hora, sem esperar um pedido.
+  assert.match(ins, /export function pararInspectorSemAcesso\(\): void \{\n\s+if \(\(vivo !== null \|\| nascendo !== null \|\| subindo !== null\) && !inspectorLigadoAgora\(\)\) pararInspector\(\);\n\}/);
+  const main = ler("src/main/main.ts");
+  assert.match(main, /\n\s+limparSessaoAntiga\(\);\n\s+aoMudarConta\(pararInspectorSemAcesso\);/, "em todo app: o módulo existe sem a capacidade da ficha");
+  const conta = ler("src/main/conta/conta.ts");
+  assert.match(conta, /export function aoMudarConta\(cb: \(\) => void\): void \{ ouvintesMudanca\.add\(cb\); \}/);
+  const avisar = conta.slice(conta.indexOf("const avisar = (): ContaView => {"), conta.indexOf("export const contaEntrada"));
+  assert.match(avisar, /for \(const cb of ouvintesMudanca\) \{ try \{ cb\(\); \}/, "toda mudança da conta guardada avisa");
+});
+
+test("a janela: a linha em Páginas segue o módulo, e o cartão fica em Adicionais, logo depois do Controle externo", () => {
+  const r = ler("src/renderer/renderer.ts");
+  assert.match(r, /const ligado = inspectorLigado\(caps, escolhaDoInspector\(\)\);/);
+  assert.match(r, /linha\.hidden = !ligado;/);
+  assert.match(r, /if \(inspectorMudou\) \{ sincronizarInspector\(\); modulosPage\?\.repintarLista\(\); \}/);
+  assert.match(r, /aoMudarControleExterno\(sincronizarInspector\);/, "a conta ganhar ou perder o adicional muda a linha");
+  assert.match(r, /inspector: !ofereceInspector\(caps\) \? null : \{/);
+  assert.doesNotMatch(r, /caps\.inspector &&/, "a página não é mais montada pela capacidade do produto");
+  const pagina = ler("src/renderer/modulos/modulos-page.ts");
+  assert.match(pagina, /if \(a === cx && deps\.inspector !== null\) grade\.append\(cartaoDoInspector\(deps\.inspector\)\);/);
+});
+
+test("o app à parte não é mais empacotado nem publicado: sem atalho, sem ícone e fora da lista da release", () => {
+  const pkg = JSON.parse(ler("package.json"));
+  assert.equal(Object.keys(pkg.scripts).some((s) => /inspector/.test(s)), false);
+  for (const f of ["assets/icon-inspector-staging.icns", "assets/icon-inspector-staging.svg"]) assert.equal(fs.existsSync(path.join(raiz, f)), false, f);
+  assert.match(ler("scripts/release-auto.mjs"), /const STAGING_APPS = \["meu-bot-staging"\];/);
+  // O nome segue na auditoria, para as linhas antigas do registro continuarem legíveis.
+  assert.match(ler("src/main/auditoria/auditoria-core.ts"), /"meu-bot-inspector-staging"/);
+});

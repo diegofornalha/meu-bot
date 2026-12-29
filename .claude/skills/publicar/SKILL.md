@@ -55,8 +55,8 @@ Publique do checkout principal só se ele estiver limpo e no `origin/main`; sen�
      (`meu-bot-finance`): a versão dele sobe lá.
 3. **Commitar tudo**: o release exige árvore limpa e `gh` logado (`gh auth status`; se expirou, o usuário roda
    `! gh auth refresh -h github.com`).
-4. **`npm run release:staging`**: publica a pre-release `v<versão>-staging.N` com os apps staging (meu-bot-staging,
-   meu-bot-inspector-staging), cada zip com o `.sig`. Os staging instalados a partir de release atualizam calados ao fechar.
+4. **`npm run release:staging`**: publica a pre-release `v<versão>-staging.N` com o app staging (meu-bot-staging),
+   o zip com o `.sig`. O staging instalado a partir de release atualiza calado ao fechar.
    O app das pessoas (meu-bot, meu-bot-staging: campo `instalador` em `variant-core.ts`) sai também como instalador
    `.dmg` (`scripts/dmg.mjs`, Python do sistema; o ambiente fica em `build/.venv-dmg`), que é o que o site entrega; o
    atualizador segue no `.zip` + `.sig`.

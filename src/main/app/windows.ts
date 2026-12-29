@@ -19,6 +19,7 @@ import { closeTerminalsOfWindow } from "../terminal/terminal";
 import { browserForget } from "../navegador/browser";
 import { PARTICAO_COMPUTADOR, particaoComputador, urlTelaPermitida } from "../maquina/tela-core";
 import { PARTICAO_INSPECTOR, mesmaOrigem, urlInspectorPermitida } from "../inspector/inspector-core";
+import { inspectorLigadoAgora } from "../inspector/ligado";
 import { PREFIXO_PARTICAO_DE_EXTENSAO, navegacaoDeExtensaoPermitida } from "../extensao/extensao-core";
 import { webviewDaExtensao } from "../extensao/registro";
 import { AVISO_PASTA, PARTICAO_MODULO, audioParaTocar, lerAcao, pedidoDePasta, urlNaOrigem, MARCA_DE_ABAS } from "../modulos/modulos-pagina-core";
@@ -173,9 +174,9 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
   win.webContents.on("will-navigate", (event) => event.preventDefault());
   // Computador: o <webview> da tela do bot só carrega o noVNC do forward local, sem preload, e não navega para fora.
   win.webContents.on("will-attach-webview", (event, prefs, params) => {
-    // Inspector: o <webview> só existe no produto com a capacidade e só carrega a interface em 127.0.0.1, sem preload.
+    // Inspector: o <webview> só anexa com o módulo ligado e só carrega a interface em 127.0.0.1, sem preload.
     if (params.partition === PARTICAO_INSPECTOR) {
-      if (!caps().inspector || params.src === undefined || !urlInspectorPermitida(params.src)) { event.preventDefault(); return; }
+      if (!inspectorLigadoAgora() || params.src === undefined || !urlInspectorPermitida(params.src)) { event.preventDefault(); return; }
       delete prefs.preload;
       prefs.nodeIntegration = false; prefs.contextIsolation = true; prefs.sandbox = true; prefs.webSecurity = true;
       return;
@@ -207,7 +208,7 @@ export function openMainWindow(host: string, origin: OpenOrigin): BrowserWindow 
   });
   win.webContents.on("did-attach-webview", (_event, guest) => {
     // Inspector: a interface não sai da própria origem; links de fora (documentação) abrem no navegador do sistema.
-    if (caps().inspector && guest.session === session.fromPartition(PARTICAO_INSPECTOR)) {
+    if (inspectorLigadoAgora() && guest.session === session.fromPartition(PARTICAO_INSPECTOR)) {
       const dentro = (url: string): boolean => { const atual = guest.getURL(); return atual === "" ? urlInspectorPermitida(url) : mesmaOrigem(url, atual); };
       guest.on("will-navigate", (e, url) => { if (!dentro(url)) e.preventDefault(); });
       guest.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) void shell.openExternal(url); return { action: "deny" }; });
