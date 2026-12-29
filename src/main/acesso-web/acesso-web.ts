@@ -70,7 +70,7 @@ async function perguntar(p: PedidoDeAprovacao): Promise<boolean> {
   const r = await dialog.showMessageBox(win, {
     type: "question", buttons: ["Permitir", "Não permitir"], defaultId: 1, cancelId: 1, noLink: true, signal: p.cancelado,
     message: "Permitir este navegador?",
-    detail: `Código: ${codigoLegivel(p.codigo)}\n\n${p.nome}\n\nPermita só se o mesmo código aparece agora no seu celular. Este navegador vai ler as suas conversas e dar ordens ao agente neste computador.`,
+    detail: `Código: ${codigoLegivel(p.codigo)}\n\n${p.nome}\n\nPermita só se o mesmo código aparece agora no seu celular. Este navegador vai ler e apagar as suas conversas e dar ordens ao agente neste computador.`,
   });
   const sim = r.response === 0 && !p.cancelado.aborted;
   if (sim) void registrarAcessoWeb("navegador-aprovado", p.nome);
@@ -160,7 +160,7 @@ export async function permitirAcessoWeb(win: BrowserWindow): Promise<AcessoWebEs
     const r = await dialog.showMessageBox(win, {
       type: "warning", buttons: ["Permitir acesso pela web", "Cancelar"], defaultId: 1, cancelId: 1, noLink: true,
       message: "Permitir acesso pela web?",
-      detail: "Com ele ligado, um celular ou outro navegador com a sua conta, aprovado por você neste computador, lê as conversas e dá ordens ao agente.\n\nFica ligado até você desligar em Módulos › Acesso pela web, ou escrevendo \"desligar acesso remoto\" na conversa.",
+      detail: "Com ele ligado, um celular ou outro navegador com a sua conta, aprovado por você neste computador, lê e apaga as conversas e dá ordens ao agente.\n\nFica ligado até você desligar em Módulos › Acesso pela web, ou escrevendo \"desligar acesso remoto\" na conversa.",
     });
     return r.response === 0 ? await mudarAcessoWeb(true) : await estadoDoAcessoWeb();
   } finally { confirmando = false; }

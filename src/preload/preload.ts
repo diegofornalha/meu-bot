@@ -18,6 +18,7 @@ const MAIN_EVENT_CHANNELS: readonly MainEventChannel[] = [
   "suporte:mensagem",
   "chat:da-web",
   "chat:da-web-fim",
+  "chat:da-web-apagou",
   "acesso-web:mudou",
   "chat:context",
   "memory:changed",

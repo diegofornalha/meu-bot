@@ -36,7 +36,7 @@ Decisões já tomadas:
 | Assinatura venceu | O acesso cai; os navegadores ficam guardados para quando voltar |
 | Computador desligado, dormindo ou sem internet | A página diz "Computador fora do ar" e quando foi visto |
 
-**O celular pode:** ver as conversas, ler, responder, criar conversa e parar o agente.
+**O celular pode:** ver as conversas, ler, responder, criar e apagar conversa e parar o agente.
 **Não pode nesta versão:** terminal, tela do Mac, arquivos, configurações, contas e módulos.
 
 ## Como funciona
@@ -61,7 +61,7 @@ O app abre uma conexão **de saída** com o nosso servidor na Cloudflare, e o ce
 **App**
 - `src/shared/acesso-web.ts` e `src/main/acesso-web/`: conexão, criptografia, navegadores aprovados e comandos aceitos.
 - Chave do computador guardada com `safeStorage`.
-- **Lista fechada de comandos:** listar, ler, enviar, criar, parar. Qualquer outro é recusado. Não passa pelo controle externo (MCP), que alcança terminal e tela.
+- **Lista fechada de comandos:** listar, ler, enviar, criar, parar, apagar. Qualquer outro é recusado. Não passa pelo controle externo (MCP), que alcança terminal e tela.
 - Reusar `conversasDaMaquina` e `lerConversa` (`controle-remoto/estado.ts`) e `semSegredos` (`estado-core.ts`).
 - **Enviar sem depender da janela:** hoje o `chat:send` (`src/main/ipc/client.ts`) mistura regra e janela. Extrair a regra para uma função única, usada pela janela e pela web, com as mesmas travas de ocupada, modelo e assinatura.
 - Resposta ao vivo: a web recebe os mesmos sinais que a janela (`chat:delta` e os outros).
