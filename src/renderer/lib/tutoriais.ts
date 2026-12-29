@@ -37,7 +37,7 @@ export interface GuideContext {
    */
   uazapi: { possivel: boolean | null; info: UazapiInfo | null };
   /**
-   * Navegador (módulo Pro): `access` = acesso pela licença (null = não consultado); `installed` = lado da máquina
+   * Navegador (página de adicional: Pro ou o adicional dela): `access` = acesso pela licença (null = não consultado); `installed` = lado da máquina
    * (MCP + regra); `tabs` = abas abertas agora; `extensions` = extensões na sessão; `agentOn` = "agente pode usar".
    */
   navegador: { access: "ok" | "free" | "expired" | "unknown" | "assinatura" | null; installed: boolean | null; tabs: number; extensions: number; agentOn: boolean; /** Sites fixos no espaço de trabalho ativo. */ servicos: number; /** A extensão do CRM próprio (meu-bot-crm) está carregada na sessão. */ extensaoEmbutida: boolean };

@@ -214,7 +214,7 @@ export interface Capabilities {
    */
   modulos: string | null;
   /**
-   * Plano que a licença da máquina precisa ter para o app funcionar. "free" = app grátis com módulos Pro à parte
+   * Plano que a licença da máquina precisa ter para o app funcionar. "free" = app grátis, com o que é do Pro à parte
    * (etiqueta Pro, "pedir ao admin"); acima disso o app inteiro dependeria do add-on `produto` (hoje nenhum app usa).
    */
   planoExigido: PlanName;

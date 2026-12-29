@@ -1,5 +1,5 @@
 /**
- * Página "Computador" (módulo Pro, ou o adicional Computador): a tela da máquina do bot ao vivo, via noVNC num <webview> pelo túnel SSH.
+ * Página "Computador" (página de adicional: Pro ou o adicional Computador): a tela da máquina do bot ao vivo, via noVNC num <webview> pelo túnel SSH.
  * O estado (texto e ação) vem de lib/computador-core.ts; a url e a partição vêm do main (computador:url), que também
  * recusa qualquer outra coisa no <webview>. Sem consulta periódica: relê ao abrir, ao voltar o foco e ao tentar de novo.
  * Fábrica com dependências explícitas, como conta-google-page.ts.

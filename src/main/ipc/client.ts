@@ -259,7 +259,7 @@ export function registerClientIpc(): void {
     await assertStatusline(h.host);
     return installStatusLine(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("statusline:progress", { line }), eventoHook("statusline:progress", line)); });
   });
-  // Aba "Navegador" (módulo Pro): a sessão é da máquina da janela; abrir exige o Pro ou o adicional Navegador do agente
+  // Aba "Navegador" (página de adicional): a sessão é da máquina da janela; abrir exige o Pro ou o adicional Navegador do agente
   // (o renderer já bloqueia; aqui é a defesa). Os <webview> são do renderer; o main só prepara a sessão e cuida das extensões.
   const ctxOf = (event: Electron.IpcMainInvokeEvent) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return h; };
   handleClient("browser:open", async (event) => {
@@ -366,7 +366,7 @@ export function registerClientIpc(): void {
     void registrar(h.host, "modulo.opcoes", id);
     return r;
   });
-  // Computador (módulo Pro, ou o adicional Computador): a tela do bot ao vivo. O acesso é conferido aqui de novo, não só na tela.
+  // Computador (página de adicional: Pro ou o adicional Computador): a tela do bot ao vivo. O acesso é conferido aqui de novo, não só na tela.
   const comp = async (event: Electron.IpcMainInvokeEvent): Promise<string> => { if (!caps().telaComputador) throw new Error(SEM_CAPACIDADE_MSG); const h = ctxOf(event); await assertComputador(h.host); return h.host; };
   handleClient("computador:status", async (event) => telaStatus(await comp(event)));
   handleClient("computador:acordar", async (event) => { const host = await comp(event); const st = await telaAcordar(host); log(`[computador] ${host}: acordar → ${st.erro ?? (st.rodando ? "no ar" : "parada")}`); return st; });

@@ -40,7 +40,7 @@ test("navegadorAccess: o adicional libera como o Pro; sem ele, a regra do Pro de
   assert.equal(navegadorAccess(lic({ plan: "pro", status: "active" }), h), "ok");
   assert.equal(navegadorAccess(lic({}), h), "free");
   assert.equal(navegadorAccess(null, h), "unknown");
-  // Os outros módulos Pro (Computador, Conta Google, CRM) não abrem pelo adicional.
+  // O resto do que é do Pro (Computador, Conta Google, CRM) não abre pelo adicional.
   assert.equal(browserAccess(lic({ produtos: [ADDON_NAVEGADOR] }), h), "free");
 });
 
@@ -53,7 +53,7 @@ test("backend navegadorOk: Pro em vigor ou o adicional; nada mais", () => {
   assert.equal(be.crmOk({ plan: "free", status: "free", produtos: [ADDON_NAVEGADOR] }, t), false, "o adicional não traz o CRM");
 });
 
-test("as travas do Navegador usam a regra do adicional; as dos outros módulos Pro, não", () => {
+test("as travas do Navegador usam a regra do adicional; as do resto do que é do Pro, não", () => {
   const server = fonte("backend-colima/server.js");
   assert.equal(server.split("licenca.navegadorOk(lic)").length - 1, 2, "chat e WhatsApp");
   // O Gmail tem o adicional dele (googleOk, google-adicional.test.mjs); as Ferramentas seguem só com o Pro.

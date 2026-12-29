@@ -70,8 +70,10 @@ A palavra aparece no repositório com outros alcances, e é o contexto que diz q
   são adicionais e também as páginas de adicional e o CRM (`IDS_DE_MODULO`,
   `conta-api/public/console/vitrine-core.js`). É o nome de venda; aqui, o que decide se algo é módulo é a página
   Módulos do app.
-- **"Módulo Pro"**, em comentários do código, quer dizer página ou função que o Pro libera (o Navegador, o CRM), não
-  um módulo.
+- **"Módulo Pro"**, nos comentários do backend da máquina (`backend-colima/`) e nos diários dos outros guias, quer
+  dizer página ou função que o Pro libera (o Navegador, o CRM), não um módulo. No código do app, nos scripts e no
+  Worker o termo saiu em 29 dez 2026, e o teste `vocabulario-modulos` não o deixa voltar: lá se escreve o que a coisa
+  é e quem libera ("página de adicional: Pro ou o adicional dela", "o que é do Pro").
 - **"Produto completo, com regras e fluxo próprios"** é a definição dos planos de antes dos dois tipos
   (`docs/planos/ferramentas.md`, `docs/planos/marketplace-skills.md`): serve ao módulo de repositório de um produto, e
   não cobre a cobrinha nem a Fila.
@@ -481,3 +483,10 @@ da faixa a partir de 860 px.
   que os links com âncora apontam títulos que existem, que o `CLAUDE.md`, o índice e a skill apontam para cá, que todo
   nome das listas tem linha no Catálogo, que toda lista está em "Onde mora cada lista" com o arquivo certo e que os
   números daqui batem com as constantes do código.
+- **Os comentários do código (mesmo dia, na PR seguinte):** "módulo Pro" saiu de 31 linhas de `src/` e dos testes, e
+  "módulos pagos" das 7 que diziam a mesma coisa; cada uma passou a dizer o que a coisa é (página de adicional, o CRM
+  ou "o que é do Pro"). Os cabeçalhos de `modulos-core.ts`, `modulos-page.ts`, `shared/ipc/modulos.ts`,
+  `paginas-de-adicional.ts` e o da lista `ADDONS` apontam para cá. O teste ganhou duas regras: o termo não volta ao
+  código do app, aos scripts nem ao Worker, e o passo da skill `novo-modulo` que o código cita tem de existir na skill
+  (o checklist de Produtos, no admin, mandava para um "passo 5" que tinha virado C5). No `backend-colima/` os
+  comentários ficam como estão até a próxima subida de versão dele.

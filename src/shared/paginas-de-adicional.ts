@@ -7,6 +7,9 @@
  * `caps.semPaginas` que a janela recalcula a cada licença lida (paginasDaLicenca, renderer.ts). O super admin vê as
  * cinco sempre. Puro, com teste (scripts/tests/paginas-de-adicional.test.mjs).
  *
+ * Página de adicional não é módulo (vocabulário em docs/guia/modulos.md): ninguém a liga nem desliga na página Módulos;
+ * ela aparece com o Pro ou com o adicional dela.
+ *
  * Isto decide só o que a janela mostra. Usar o recurso continua travado onde já era: a página se bloqueia sozinha
  * (lib/pro.ts), o main recusa (licenca/acesso.ts) e a máquina também (backend-colima/licenca.js). E nada é apagado de
  * quem deixa de ter o acesso: as skills, a conta Google conectada e os dados ficam na máquina, e a página volta com ele.
