@@ -6,6 +6,7 @@ import { hostLabel } from "../lib/probe-text.js";
 import { previewLine, segmentosPadrao, SL_TEST_COMMAND } from "../lib/status-line.js";
 import { ADDON_STATUSLINE } from "../../shared/statusline.js";
 import { adicionalLigado, aoMudarAdicionais, estadoDoAdicional } from "../recursos/adicionais.js";
+import { temCartao } from "../recursos/adicional-core.js";
 import { ctx } from "../app/ctx.js";
 import { semTerminal } from "../terminal/terminal.js";
 import { SO_SUPER_ABRE_TERMINAL } from "../lib/pagina-unica.js";
@@ -101,13 +102,20 @@ export function renderStatusLineTest(container: HTMLElement): void {
 const statuslineLiberada = (): boolean | null => (adicionalLigado(ADDON_STATUSLINE) ? true : estadoDoAdicional(ADDON_STATUSLINE) === null ? null : false);
 /**
  * Passo "Ter a Status line": ligada nesta máquina, ou o que falta. Assinar e instalar são do cartão dela (Módulos ›
- * Adicionais), o caminho de todos os adicionais: o passo diz o que falta e leva até lá.
+ * Adicionais), o caminho de todos os adicionais: o passo diz o que falta e leva até lá. Sem o direito e com o adicional
+ * fora de venda neste app o cartão não existe (`temCartao`): aí o passo diz isso, sem o botão que levaria a uma lista
+ * que não o tem.
  */
 export function renderStatusLineAdicional(container: HTMLElement): void {
   const box = el("div", "audio-controls");
   if (statuslineLiberada() === true) { box.append(el("p", "audio-ok", "✓ Status line ligada nesta máquina")); container.append(box); return; }
   const e = estadoDoAdicional(ADDON_STATUSLINE);
   if (e === null) { box.append(el("p", "hint", "Vendo a sua conta…")); container.append(box); return; }
+  if (!temCartao(e)) {
+    box.append(el("p", "hint", "Você ainda não tem a Status line. Ela vem com o plano Pro ou com o adicional dela, e o cartão do adicional só aparece em Módulos › Adicionais quando ele está à venda neste app."));
+    container.append(box);
+    return;
+  }
   box.append(el("p", "hint", e.liberado
     ? "Você já tem a Status line: falta instalar (ou ligar) o módulo dela nesta máquina, pelo cartão Status line."
     : "Assine a Status line (ou o plano Pro, que a inclui) e instale o módulo dela nesta máquina, pelo cartão Status line."));

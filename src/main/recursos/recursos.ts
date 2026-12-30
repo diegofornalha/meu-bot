@@ -24,8 +24,8 @@ import { recursosLigados, setRecursoLigado } from "../app/settings";
 import { allMainWindows, hostOfWindow } from "../app/windows";
 import { aoMudarConta } from "../conta/conta";
 import { encerrarDoRetorno, ativarDoModulo } from "../extensao/extensao-core";
-import { aoMudarDireitoDaMaquina, direitoDoAdicional, direitoNaMaquina, maquinasComLicenca, maquinasDoAdicional } from "../licenca/adicional";
-import { adicionalRodaNaMaquina, adicionalRodaNoApp } from "../licenca/adicional-core";
+import { adicionalValeNaMaquina, aoMudarDireitoDaMaquina, aoPerguntarPeloRecurso, direitoDoAdicional, direitoNaMaquina, maquinasComLicenca, maquinasDoAdicional } from "../licenca/adicional";
+import { adicionalRodaNoApp } from "../licenca/adicional-core";
 import { log } from "../maquina/tunnel";
 import { paraJanelasDe } from "../navegador/browser";
 import { abaDoNavegador, buscarPelaSessao, inscreverGanchos, soltarGanchos } from "../navegador/nav-ganchos";
@@ -138,7 +138,7 @@ function adicionalRoda(addon: string): boolean {
 function valeNaMaquina(p: Presente, maquina: string): boolean {
   if (p.manifesto.adicional === undefined) return true;
   const regra = regraDoAdicional(p.manifesto.adicional.addon);
-  return regra !== null && adicionalRodaNaMaquina(direitoNaMaquina(regra, maquina), maquinasDoAdicional(regra), maquina);
+  return regra !== null && adicionalValeNaMaquina(regra, maquina);
 }
 
 /**
@@ -188,6 +188,9 @@ export function reaplicarRecursos(): void {
 /** Na abertura do app, antes das janelas: acha os recursos do pacote e ativa os que têm de rodar. Não lança. */
 export function iniciarRecursos(): void {
   achar();
+  // O que o core faz por um adicional (a linha de uso da Status line) só vale no app que leva o recurso dele: é daqui
+  // que a janela tira o cartão e o que ele liga, e o portão do processo principal responde pelo mesmo pacote.
+  aoPerguntarPeloRecurso((addon) => [...presentes.values()].some((p) => p.manifesto.adicional?.addon === addon));
   try { aplicar(); } catch (e) { log(`[recursos] não ativei os recursos: ${motivo(e)}`); }
   // Nenhuma janela abriu ainda: a que abrir lê a lista como ela está agora.
   anuncio.marcar();

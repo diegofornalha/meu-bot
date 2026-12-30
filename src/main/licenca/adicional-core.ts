@@ -53,6 +53,54 @@ export function direitoPelaMaquina(regra: Pick<RegraDoAdicional, "addon" | "pro"
 }
 
 /**
+ * O direito que a licença de cada máquina dá (a regra `maquina`), guardado como a licença que ela disse por último e
+ * não como sim ou não: a licença também vence pelo relógio, sem evento nenhum, e um "sim" guardado continuaria valendo
+ * depois da data, até alguém ler a máquina de novo. `chave` é de quem chama (o add-on e a máquina).
+ */
+export interface DireitosPelaMaquina<V> {
+  /** A máquina disse a licença dela. Quando `avaliar` devolve null (não deu para saber), fica o que se sabia. */
+  anotar(chave: string, vista: V): void;
+  /** A licença guardada dá o direito agora? Avaliada na hora da pergunta. */
+  tem(chave: string): boolean;
+  /** Quem tem o direito agora. */
+  chaves(): string[];
+  /**
+   * O que virou desde a última vez que isto foi perguntado: a licença lida que passou a dar (ou deixou de dar) o
+   * direito, e a que venceu pelo relógio. É o que quem avisa as janelas pergunta, depois de cada leitura e de tempos
+   * em tempos. A licença que venceu sai da lista: só volta a valer lida de novo.
+   */
+  mudancas(): { chave: string; tem: boolean }[];
+  /** Não há licença guardada: ninguém para vigiar. */
+  vazio(): boolean;
+}
+export function criarDireitosPelaMaquina<V>(avaliar: (chave: string, vista: V, agora: number) => boolean | null, agora: () => number): DireitosPelaMaquina<V> {
+  const vistas = new Map<string, V>();
+  /** Quem tinha o direito da última vez que `mudancas` respondeu. */
+  let ditas = new Set<string>();
+  const tem = (chave: string): boolean => { const v = vistas.get(chave); return v !== undefined && avaliar(chave, v, agora()) === true; };
+  return {
+    anotar(chave, vista) {
+      const d = avaliar(chave, vista, agora());
+      if (d === null) return;
+      if (d) vistas.set(chave, vista); else vistas.delete(chave);
+    },
+    tem,
+    chaves: () => [...vistas.keys()].filter(tem),
+    mudancas() {
+      for (const chave of [...vistas.keys()]) if (!tem(chave)) vistas.delete(chave);
+      const agoraTem = new Set(vistas.keys());
+      const viradas = [
+        ...[...agoraTem].filter((chave) => !ditas.has(chave)).map((chave) => ({ chave, tem: true })),
+        ...[...ditas].filter((chave) => !agoraTem.has(chave)).map((chave) => ({ chave, tem: false })),
+      ];
+      ditas = agoraTem;
+      return viradas;
+    },
+    vazio: () => vistas.size === 0,
+  };
+}
+
+/**
  * O módulo de um adicional está ligado na máquina, pelo que a listagem dos módulos dela devolveu (ele vem do
  * repositório do adicional, importado em "Meus módulos"). null = a máquina não respondeu: fica o que se sabia.
  */

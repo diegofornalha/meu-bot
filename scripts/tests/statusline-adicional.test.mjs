@@ -16,7 +16,7 @@ const { acessoAddonNaLicenca, proOk, testeOk } = require("../../dist/main/licenc
 const { ADDONS } = require("../../dist/main/app/variant-core.js");
 const { CLIENT_CHANNELS } = require("../../dist/main/ipc/ipc-policy.js");
 const be = require("../../backend-colima/licenca.js");
-const { vistaDoAdicional, comConfigurar } = await import("../../dist/renderer/recursos/adicional-core.js");
+const { vistaDoAdicional, comConfigurar, temCartao } = await import("../../dist/renderer/recursos/adicional-core.js");
 const pro = await import("../../dist/renderer/lib/pro.js");
 const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
 const ler = (rel) => fs.readFileSync(path.join(raiz, rel), "utf8");
@@ -84,13 +84,14 @@ test("pela licença da máquina da janela: o adicional ou o Pro aplicado nela; s
   const leitura = a.slice(a.indexOf("async function lerLicencaDaJanela("), a.indexOf("export async function assertAdicional("));
   assert.match(leitura, /if \(host === LOCAL_HOST \|\| !isValidHost\(host\)\) return;/);
   assert.match(leitura, /if \(!ADICIONAIS_DO_APP\.some\(\(r\) => r\.maquina === true && !direitoDoAdicional\(r\)\.liberado\)\) return;\n  return lerLicencaDe\(host, fresco\);/);
-  // O que a leitura anota: só as regras `maquina`, e a máquina que não respondeu não muda nada nem conta como lida.
+  // O que a leitura anota: a licença que a máquina disse, só para as regras `maquina`; a que não respondeu não muda
+  // nada nem conta como lida. Aqui é o encaixe: o comportamento está em adicional-por-maquina.test.mjs.
   const anota = a.slice(a.indexOf("const lerLicencaDe = criarLeituraDaLicenca({"), a.indexOf("async function lerLicencaDaJanela("));
-  assert.match(anota, /if \(regra\.maquina !== true\) continue;/);
-  assert.match(anota, /const d = direitoPelaMaquina\(regra, view, host, c\.planoExigido, c\.produto\);/);
-  assert.match(anota, /if \(d === null \|\| d === pelaMaquina\.has\(k\)\) continue;/, "sem leitura, fica o que se sabia");
-  assert.match(anota, /return view !== null;/);
-  assert.match(a, /return !d\.liberado && pelaMaquina\.has\(chaveDaMaquina\(regra, host\)\) \? \{ liberado: true, incluido: false, pelaMaquina: true \} : d;/, "o direito da conta vem antes");
+  assert.match(anota, /const view = await lerLicenca\(host\)\.catch\(\(\) => null\);\n    if \(view === null\) return false;/, "sem leitura, fica o que se sabia");
+  assert.match(anota, /for \(const regra of ADICIONAIS_DO_APP\) if \(regra\.maquina === true\) pelaMaquina\.anotar\(chaveDaMaquina\(regra, host\), view\);\n    conferirDireitosDasMaquinas\(\);\n    return true;/);
+  // O direito sai da licença guardada na hora de cada pergunta, com o relógio de agora: ela também vence pela data.
+  assert.match(a, /return regra === null \? false : direitoPelaMaquina\(regra, view, host, c\.planoExigido, c\.produto, now\);\n\}, \(\) => Date\.now\(\)\);/);
+  assert.match(a, /return !d\.liberado && pelaMaquina\.tem\(chaveDaMaquina\(regra, host\)\) \? \{ liberado: true, incluido: false, pelaMaquina: true \} : d;/, "o direito da conta vem antes");
 });
 
 test("quando ler a licença da máquina: uma leitura de cada vez, a de há pouco vale, e o pedido fresco não se serve da que já corria", async () => {
@@ -149,7 +150,8 @@ test("onde vale: o direito pela licença de uma máquina é só dela, e a linha 
   assert.equal(adicionalRodaNaMaquina({ liberado: true }, ["pod-a"], "pod-b"), false, "pela conta, mas sem o módulo nesta máquina");
   const r = ler("src/main/recursos/recursos.ts");
   assert.match(r, /return regra !== null && adicionalRodaNoApp\(\(maquina\) => direitoNaMaquina\(regra, maquina\), maquinasDoAdicional\(regra\)\);/);
-  assert.match(r, /return regra !== null && adicionalRodaNaMaquina\(direitoNaMaquina\(regra, maquina\), maquinasDoAdicional\(regra\), maquina\);/);
+  assert.match(r, /return regra !== null && adicionalValeNaMaquina\(regra, maquina\);/);
+  assert.match(ler("src/main/licenca/adicional.ts"), /export const adicionalValeNaMaquina = \(regra: RegraDoAdicional, host: string\): boolean => levaORecurso\(regra\.addon\) && adicionalRodaNaMaquina\(direitoNaMaquina\(regra, host\), maquinasDoAdicional\(regra\), host\);/);
   // O que a licença de uma máquina dá, e o que a conta dá, entram no retrato: mudou, as janelas ficam sabendo.
   assert.match(r, /@\$\{\[\.\.\.maquinasDoAdicional\(regra\)\]\.sort\(\)\.join\("\|"\)\}#\$\{\[\.\.\.maquinasComLicenca\(regra\)\]\.sort\(\)\.join\("\|"\)\}\$\$\{direitoDoAdicional\(regra\)\.liberado \? "conta" : ""\}/);
   assert.match(r, /\{ aoMudarConta\(reaplicarRecursos\); aoMudarDireitoDaMaquina\(reaplicarRecursos\); \}/);
@@ -226,6 +228,15 @@ test("a janela: a linha só com o adicional valendo nela; os avisos de limite e 
   for (const f of ["src/preload/preload.ts", "src/shared/ipc/api.ts", "src/renderer/renderer.ts"]) assert.doesNotMatch(ler(f), /statuslineEstado|statuslineConferir|statuslineAssinar|StatuslineEstado/, f);
 });
 
+test("temCartao: há cartão para quem tem o direito ou com o adicional à venda, igual ao que a vista devolve", () => {
+  const oferta = { rotulo: "Status line", centavos: 9700, slug: "statusline" };
+  for (const liberado of [true, false]) for (const aVenda of [oferta, null]) for (const logado of [true, false]) {
+    const e = { liberado, incluido: false, ligado: false, logado, aVenda };
+    for (const naMaquina of ["fora", "lendo", "sem-resposta"]) assert.equal(temCartao(e), vistaDoAdicional(e, naMaquina, A, SL) !== null, JSON.stringify({ liberado, logado, aVenda: aVenda !== null, naMaquina }));
+  }
+  assert.equal(temCartao({ liberado: false, aVenda: null }), false, "sem o direito e fora de venda neste app: quem manda \"pelo cartão\" deixaria a pessoa numa lista sem ele");
+});
+
 test("o tutorial: o passo \"Ter a Status line\" diz o que falta e leva ao cartão; quem vende e instala é o cartão", () => {
   const g = ler("src/renderer/tutoriais/guia-secoes.ts");
   assert.match(g, /const statuslineLiberada = \(\): boolean \| null => \(adicionalLigado\(ADDON_STATUSLINE\) \? true : estadoDoAdicional\(ADDON_STATUSLINE\) === null \? null : false\);/);
@@ -234,6 +245,9 @@ test("o tutorial: o passo \"Ter a Status line\" diz o que falta e leva ao cartã
   assert.match(passo, /Você já tem a Status line: falta instalar \(ou ligar\) o módulo dela nesta máquina/);
   assert.match(passo, /Assine a Status line \(ou o plano Pro, que a inclui\) e instale o módulo dela nesta máquina/);
   assert.match(passo, /ctx\.abrirModulosNaLista\(\);/, "abre na lista, onde está o cartão");
+  // Sem o direito e com o adicional fora de venda neste app não há cartão: o passo diz isso e sai antes do botão.
+  assert.match(passo, /if \(!temCartao\(e\)\) \{\n    box\.append\(el\("p", "hint", "Você ainda não tem a Status line\. Ela vem com o plano Pro ou com o adicional dela, e o cartão do adicional só aparece em Módulos › Adicionais quando ele está à venda neste app\."\)\);\n    container\.append\(box\);\n    return;\n  \}/);
+  assert.ok(passo.indexOf("if (!temCartao(e))") < passo.indexOf("Você já tem a Status line") && passo.indexOf("if (!temCartao(e))") < passo.indexOf("ctx.abrirModulosNaLista();"), "o botão não leva a uma lista sem o cartão");
   assert.doesNotMatch(passo, /assinar|conferir/i, "o passo não vende: o caminho é o do cartão");
   assert.match(g, /aoMudarAdicionais\(\(\) => ctx\.paintGuide\(\)\);/);
   assert.match(ler("src/renderer/renderer.ts"), /function abrirModulosNaLista\(\): boolean \{\n  if \(modulosPage === null \|\| !paginaAbre\("modulos"\)\) return false;\n  modulosPage\.abrirNaLista\(\);/);
@@ -249,7 +263,7 @@ test("o main: o tutorial instala e grava a escolha só com o adicional valendo n
   // O portão de todos: o direito (a conta, ou a licença da máquina lida agora) e, depois, o módulo ligado nela.
   const a = ler("src/main/licenca/adicional.ts");
   const portao = a.slice(a.indexOf("export async function assertAdicional("), a.indexOf("export const maquinasDoAdicional"));
-  assert.match(portao, /if \(regra === null\) throw new Error\(semDireito\);\n  if \(regra\.maquina === true && !direitoDoAdicional\(regra\)\.liberado\) await lerLicencaDaJanela\(host, false\);\n  if \(!direitoNaMaquina\(regra, host\)\.liberado\) throw new Error\(semDireito\);\n  if \(!maquinasDoAdicional\(regra\)\.includes\(host\)\) throw new Error\(semModulo\);/);
+  assert.match(portao, /if \(regra === null\) throw new Error\(semDireito\);\n  if \(!levaORecurso\(regra\.addon\)\) throw new Error\(SEM_ADICIONAL\);\n  if \(regra\.maquina === true && !direitoDoAdicional\(regra\)\.liberado\) await lerLicencaDaJanela\(host, false\);\n  if \(!direitoNaMaquina\(regra, host\)\.liberado\) throw new Error\(semDireito\);\n  if \(!maquinasDoAdicional\(regra\)\.includes\(host\)\) throw new Error\(semModulo\);/);
   assert.match(STATUSLINE_REQUIRED_MSG, /é um adicional: assine em Módulos › Adicionais \(o plano Pro também a inclui\)/);
   assert.match(STATUSLINE_SEM_MODULO_MSG, /não está ligada nesta máquina: instale ou ligue o módulo em Módulos › Adicionais › Status line/);
   // O estado do cartão espera a licença da máquina só na regra que a aceita, e só quando a conta não dá o direito.

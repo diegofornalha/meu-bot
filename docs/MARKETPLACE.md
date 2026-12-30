@@ -125,7 +125,7 @@ app. O checklist muda nisto:
   tinha escolhido (ou no Baixo, se nunca escolheu).
 - **Tema pelo chat** (`meu-bot-tema`, R$ 97, 29 dez 2026): as cores, o contraste e a fonte do app, em Configurações ›
   Aparência. Vale pela licença da conta ou da máquina da janela, **o Pro não o inclui** e o teste grátis também não; o
-  super admin sempre tem. Diferente dos de cima, **traz um módulo**, que mora no repositório dele
+  super admin sempre tem. Como os outros adicionais com repositório, **traz um módulo**, que mora no repositório dele
   (`meu-bot-modulos/meu-bot-tema`) e se instala pelo cartão: a seção de Configurações só aparece com ele ligado na
   máquina da janela. Ele não entra em `ADDONS_DA_CONTA`, porque a licença da máquina também precisa levá-lo: é por ela
   que o backend junta as regras do módulo às conversas. Publique o repositório antes do produto, senão "Instalar" não acha

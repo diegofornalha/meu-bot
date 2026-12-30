@@ -84,7 +84,7 @@ O app abre uma conexão **de saída** com o nosso servidor na Cloudflare, e o ce
 
 ## Etapa 4: vender (PR 4)
 
-- Adicional `meu-bot-acesso-web`, página `/acesso-pela-web`. Molde: `statusline-adicional*.ts`, **sem** a linha que libera pelo Pro.
+- Adicional `meu-bot-acesso-web`, página `/acesso-pela-web`. Molde: os arquivos `statusline-adicional*.ts` de então, **sem** a linha que libera pelo Pro (eles saíram em 30 dez 2026, quando a Status line virou adicional da tabela, `src/shared/adicionais.ts`).
 - Registro: `ADDONS` em `variant-core.ts` e a cópia em `backend-colima/licenca.js` (sobe `VERSION`); `marketplace-core.ts`, `pagamento-core.ts` e `vitrine-core.js`.
 - **Você** cria o produto de R$ 97/mês na AbacatePay, primeiro no Modo Teste, e me passa o `prod_…`.
 - Produção só depois do seu teste no celular e do seu "aprovado".
