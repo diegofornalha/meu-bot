@@ -28,7 +28,7 @@ import { adicionalRodaNaMaquina, adicionalRodaNoApp } from "../licenca/adicional
 import { log } from "../maquina/tunnel";
 import { paraJanelasDe } from "../navegador/browser";
 import { abaDoNavegador, buscarPelaSessao, inscreverGanchos, soltarGanchos } from "../navegador/nav-ganchos";
-import { ERRO_RECURSO_DESCONHECIDO, ERRO_RECURSO_E_ADICIONAL, criarRegistroDeRecurso, decidirRecursos, dentroDe, despacharRecursoInvoke, parseManifesto, recursosQueRodam, type EstadoDoRecurso, type RegistroDeRecurso } from "./recursos-core";
+import { ERRO_RECURSO_DESCONHECIDO, ERRO_RECURSO_E_ADICIONAL, criarAnuncio, criarRegistroDeRecurso, decidirRecursos, dentroDe, despacharRecursoInvoke, parseManifesto, recursosQueRodam, type EstadoDoRecurso, type RegistroDeRecurso } from "./recursos-core";
 
 /** Onde o empacotamento deixa o compilado dos recursos: ao lado desta pasta, uma subpasta por recurso (dentro do asar). */
 const PASTA = path.join(__dirname, "..", "recursos-codigo");
@@ -159,8 +159,11 @@ const retrato = (): string => [...presentes].map(([id, p]) => {
   const regra = regraDoAdicional(p.manifesto.adicional?.addon);
   return `${id}:${p.estado === undefined ? "desligado" : p.estado === "falhou" ? "falhou" : "ativo"}${regra === null ? "" : `@${[...maquinasDoAdicional(regra)].sort().join("|")}`}`;
 }).join(",");
+/** O que as janelas já receberam: o retrato da abertura do app e, depois, o de cada aviso (recursos-core.ts › criarAnuncio). */
+const anuncio = criarAnuncio(retrato);
 /** Cada janela recebe a lista como ela vale na máquina dela. */
 function avisarJanelas(): void {
+  anuncio.marcar();
   for (const win of allMainWindows()) {
     const maquina = hostOfWindow(win);
     if (maquina !== undefined) win.webContents.send("recursos:mudou", recursosInfo(maquina));
@@ -169,19 +172,22 @@ function avisarJanelas(): void {
 
 /**
  * A conta mudou (entrou, saiu, a licença foi relida) ou o módulo de um adicional foi ligado, desligado ou removido
- * numa máquina: os recursos são conferidos de novo, e as janelas só ficam sabendo quando algum mudou de pé. Não lança.
+ * numa máquina: os recursos são conferidos de novo, e as janelas só ficam sabendo quando o retrato é outro em relação
+ * ao último que receberam. Quem chama já anotou a mudança (a máquina com o módulo ligado): o retrato de antes desta
+ * conferência já a trazia, e é por isso que a comparação é com o do último aviso. Não lança.
  */
 export function reaplicarRecursos(): void {
   if (presentes.size === 0) return;
-  const antes = retrato();
   try { aplicar(); } catch (e) { log(`[recursos] não conferi os recursos de novo: ${motivo(e)}`); }
-  if (retrato() !== antes) avisarJanelas();
+  if (anuncio.mudou()) avisarJanelas();
 }
 
 /** Na abertura do app, antes das janelas: acha os recursos do pacote e ativa os que têm de rodar. Não lança. */
 export function iniciarRecursos(): void {
   achar();
   try { aplicar(); } catch (e) { log(`[recursos] não ativei os recursos: ${motivo(e)}`); }
+  // Nenhuma janela abriu ainda: a que abrir lê a lista como ela está agora.
+  anuncio.marcar();
   // Só o adicional depende da conta: sem nenhum no pacote, ninguém precisa ouvir as mudanças dela.
   if ([...presentes.values()].some((p) => p.manifesto.adicional !== undefined)) aoMudarConta(reaplicarRecursos);
 }

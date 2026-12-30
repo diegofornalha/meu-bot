@@ -2,6 +2,8 @@
 // código de um recurso declara no `ativar`, o despacho do canal `recurso:invoke` e quem ativar ou encerrar.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { createRequire } from "node:module";
 
 const m = createRequire(import.meta.url)("../../dist/main/recursos/recursos-core.js");
@@ -163,6 +165,38 @@ test("quem ativar e quem encerrar: só o que o app leva, e o que já foi tentado
   assert.deepEqual(m.decidirRecursos(["aa", "bb"], ["bb"], ["bb"]), { ativar: [], encerrar: [] }, "ativo ou falhou: fica como está");
   assert.deepEqual(m.decidirRecursos(["aa", "bb"], ["aa"], ["bb"]), { ativar: ["aa"], encerrar: ["bb"] });
   assert.deepEqual(m.decidirRecursos(["aa", "bb"], [], ["aa", "bb"]), { ativar: [], encerrar: ["aa", "bb"] });
+});
+
+test("o aviso às janelas compara com o último retrato avisado, não com o de um instante antes", () => {
+  // O adicional já roda por causa de uma máquina, e o módulo dele é ligado em outra. Quem anota a mudança mexe nas
+  // máquinas antes de pedir a conferência: o "antes" lido dentro dela era igual ao "depois", e a janela da segunda
+  // máquina ficava sem o recurso até ser reaberta.
+  const estado = { pe: "ativo", maquinas: ["pod-a"] };
+  const retrato = () => `fila:${estado.pe}@${[...estado.maquinas].sort().join("|")}`;
+  const anuncio = m.criarAnuncio(retrato);
+  assert.equal(anuncio.mudou(), true, "antes do primeiro aviso, qualquer retrato é novidade");
+  anuncio.marcar();
+  assert.equal(anuncio.mudou(), false, "a abertura do app não avisa ninguém");
+  estado.maquinas.push("pod-b");
+  const antes = retrato();
+  assert.equal(retrato(), antes, "o processo já estava ativo: o antes e o depois da conferência são iguais");
+  assert.equal(anuncio.mudou(), true, "mas as janelas ainda não receberam a segunda máquina");
+  anuncio.marcar();
+  assert.equal(anuncio.mudou(), false, "o mesmo retrato não avisa duas vezes");
+  estado.maquinas = ["pod-a"];
+  assert.equal(anuncio.mudou(), true, "desligado na segunda: a janela dela perde o recurso, com o processo ainda ativo");
+  anuncio.marcar();
+  estado.pe = "desligado"; estado.maquinas = [];
+  assert.equal(anuncio.mudou(), true);
+  // O carregador usa o anúncio: marca na abertura e a cada aviso, e a conferência não lê mais o "antes" dela mesma.
+  const fonte = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..", "src", "main", "recursos", "recursos.ts"), "utf8");
+  const conferencia = fonte.slice(fonte.indexOf("export function reaplicarRecursos("), fonte.indexOf("export function iniciarRecursos("));
+  assert.match(conferencia, /try \{ aplicar\(\); \} catch [^\n]*\n  if \(anuncio\.mudou\(\)\) avisarJanelas\(\);/);
+  assert.doesNotMatch(conferencia, /const antes = retrato\(\)/);
+  assert.match(fonte, /const anuncio = criarAnuncio\(retrato\);/);
+  assert.match(fonte, /function avisarJanelas\(\): void \{\n  anuncio\.marcar\(\);/);
+  const abertura = fonte.slice(fonte.indexOf("export function iniciarRecursos("), fonte.indexOf("export function recursosInfo("));
+  assert.match(abertura, /try \{ aplicar\(\); \} catch [^\n]*\n[^\n]*\n  anuncio\.marcar\(\);/);
 });
 
 test("mostrar arquivo: só o que está dentro das pastas do recurso", () => {
