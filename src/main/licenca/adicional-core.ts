@@ -40,26 +40,63 @@ export function moduloLigadoNasListas(listas: readonly Pick<ModulosLista, "erroM
 export const LEITURA_VALE_MS = 5 * 60_000;
 
 /**
- * A leitura, fora da página Módulos, dos módulos que se instalam em cada máquina. O app anota o módulo quando a página lista
- * os módulos e quando ele mesmo liga, desliga ou remove um; mas a janela que abre direto na conversa não passa por lá,
- * e o módulo instalado por outro computador (ou por outro app neste Mac, que guarda as configurações dele) deixava o
- * adicional parado até a pessoa abrir a página. Então, na primeira pergunta da janela de uma máquina, o app lê nela só
- * os módulos de `ids` (`ler`: um comando) e entrega o que ela disse de cada um (`entregar`).
+ * As importações de módulo em curso em cada máquina, e quantas já começaram nela. Importar no lugar de outro
+ * repositório (o fork no lugar do original) desliga o módulo antigo antes de instalar o novo: no meio da troca a
+ * máquina diz "desligado" de um módulo que a pessoa não tirou. Quem importa avisa o começo e chama, no fim, o que
+ * `comecar` devolveu; quem lê os módulos fora da página (a leitura abaixo) pergunta aqui se cruzou com uma.
+ */
+export interface ImportacoesDeModulo {
+  /** Começou uma importação nesta máquina. Devolve o aviso do fim (chamar duas vezes não conta duas). */
+  comecar(maquina: string): () => void;
+  emCurso(maquina: string): boolean;
+  /** Quantas importações já começaram nesta máquina: quem leu compara o antes e o depois. */
+  comecadas(maquina: string): number;
+}
+export function criarImportacoes(): ImportacoesDeModulo {
+  const emCurso = new Map<string, number>(), comecadas = new Map<string, number>();
+  return {
+    comecar(maquina) {
+      emCurso.set(maquina, (emCurso.get(maquina) ?? 0) + 1);
+      comecadas.set(maquina, (comecadas.get(maquina) ?? 0) + 1);
+      let aberta = true;
+      return () => {
+        if (!aberta) return;
+        aberta = false;
+        const n = (emCurso.get(maquina) ?? 1) - 1;
+        if (n > 0) emCurso.set(maquina, n); else emCurso.delete(maquina);
+      };
+    },
+    emCurso: (maquina) => emCurso.has(maquina),
+    comecadas: (maquina) => comecadas.get(maquina) ?? 0,
+  };
+}
+
+/**
+ * A leitura, fora da página Módulos, dos módulos que se instalam em cada máquina. O app anota o módulo quando a página
+ * lista os módulos e quando ele mesmo liga, desliga ou remove um; mas a janela que abre direto na conversa não passa
+ * por lá, e o módulo instalado por outro computador (ou por outro app neste Mac, que guarda as configurações dele)
+ * deixava o recurso parado até a pessoa abrir a página. Então, na primeira pergunta da janela de uma máquina, o app lê
+ * nela só os módulos de `ids` (`ler`: um comando) e entrega o que ela disse de cada um (`entregar`).
  *
  * Uma leitura por máquina de cada vez; a que deu certo vale por LEITURA_VALE_MS (o módulo pode ter sido instalado ou
  * removido por outro computador com este app aberto); a máquina que não respondeu (`null`, ou a leitura lançou) é
- * lida de novo na próxima pergunta, sem intervalo: quem reconecta em seguida não espera. Não lança.
+ * lida de novo na próxima pergunta, sem intervalo: quem reconecta em seguida não espera. A leitura que cruza com uma
+ * importação de módulo deste app na mesma máquina (`importacoes`) não vale: com uma em curso ela nem começa, e a que
+ * começou durante a leitura a descarta como se a máquina não tivesse respondido. Sem isso, o "desligado" do meio de uma
+ * troca de repositório desligaria o que depende do módulo (o Acesso pela web, na última máquina). Não lança.
  */
-export function criarLeituraDosModulos(dep: { ler(maquina: string, ids: readonly string[]): Promise<Record<string, boolean> | null>; agora(): number; erro(maquina: string, e: unknown): void }): (maquina: string, ids: readonly string[], entregar: (id: string, ligado: boolean) => void) => void {
+export function criarLeituraDosModulos(dep: { ler(maquina: string, ids: readonly string[]): Promise<Record<string, boolean> | null>; agora(): number; erro(maquina: string, e: unknown): void; importacoes: Pick<ImportacoesDeModulo, "emCurso" | "comecadas"> }): (maquina: string, ids: readonly string[], entregar: (id: string, ligado: boolean) => void) => void {
   const pes = new Map<string, "lendo" | { lidaEm: number }>();
   return (maquina, ids, entregar) => {
     const pe = pes.get(maquina);
     if (pe === "lendo" || (pe !== undefined && dep.agora() - pe.lidaEm < LEITURA_VALE_MS)) return;
+    if (dep.importacoes.emCurso(maquina)) return;
+    const comecadas = dep.importacoes.comecadas(maquina);
     pes.set(maquina, "lendo");
     void (async (): Promise<void> => {
       let lido: Record<string, boolean> | null = null;
       try { lido = await dep.ler(maquina, ids); } catch (e) { dep.erro(maquina, e); }
-      if (lido === null) { pes.delete(maquina); return; }
+      if (lido === null || dep.importacoes.comecadas(maquina) !== comecadas) { pes.delete(maquina); return; }
       pes.set(maquina, { lidaEm: dep.agora() });
       for (const [id, ligado] of Object.entries(lido)) {
         try { entregar(id, ligado); } catch (e) { dep.erro(maquina, e); }

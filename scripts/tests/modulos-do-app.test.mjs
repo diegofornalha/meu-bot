@@ -149,6 +149,28 @@ test("a leitura de quando a janela abre avisa módulo por módulo: quem nunca te
   assert.deepEqual(e.mapa, { cobrinha: ["local"] }); assert.equal(e.semModulo, 1);
 });
 
+test("a leitura de verdade com o main de mentira: a máquina muda não desliga nada, e a que diz desligado na última para os dois", async (t) => {
+  const { criarLeituraDosModulos, criarImportacoes } = require("../../dist/main/licenca/adicional-core.js");
+  const { e, m } = montar(t, { "acesso-web": ["vps"], inspector: ["vps"], cobrinha: ["vps", "local"] });
+  let resposta = null; const erros = [];
+  const ler = criarLeituraDosModulos({ ler: async () => resposta, agora: () => 1_000_000, erro: (maquina, x) => { erros.push(x); }, importacoes: criarImportacoes() });
+  const IDS = T.MODULOS_DO_APP.map((x) => x.modulo);
+  const naJanela = (host) => { ler(host, IDS, (id, ligado) => { m.moduloDoAppMudou(host, id, ligado); }); };
+  const assentar = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); };
+  // A máquina não respondeu (o túnel caiu, a senha venceu): fica o que o app sabia, e nada para.
+  naJanela("vps"); await assentar();
+  assert.deepEqual(e.mapa, { "acesso-web": ["vps"], inspector: ["vps"], cobrinha: ["vps", "local"] });
+  assert.equal(e.semModulo + e.parou + e.avisos.length, 0);
+  // Ela respondeu, e os módulos saíram de lá por outro computador: a cobrinha segue na outra máquina; o Inspector e o
+  // Acesso pela web estavam só nesta, e param.
+  resposta = { cobrinha: false, inspector: false, "acesso-web": false };
+  naJanela("vps"); await assentar();
+  assert.deepEqual(e.mapa, { cobrinha: ["local"] });
+  assert.equal(e.parou, 1, "a interface do Inspector não fica de pé sem o módulo");
+  assert.equal(e.semModulo, 1, "o acesso pela web desliga: o módulo saiu da última máquina");
+  assert.deepEqual(erros, []);
+});
+
 test("o encanamento: toda listagem e todo ligar, desligar e remover passam por aqui, e as configurações guardam o mapa", () => {
   const cliente = ler("src/main/ipc/client.ts");
   assert.match(cliente, /const comTema = \(host: string, listas: ModulosLista\[\]\): ModulosLista\[\] => \{ anotarModulosDoTema\(host, listas\); anotarModulosDoApp\(host, listas\); if \(anotarModulosDosAdicionais\(host, listas\)\) reaplicarRecursos\(\); return listas; \};/);

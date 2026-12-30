@@ -192,7 +192,11 @@ O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesm
   passa pelo mesmo aviso do ligar e do desligar. A leitura vale por 5 minutos, e a máquina que não respondeu é lida
   de novo na pergunta seguinte. É ela que faz o adicional valer para quem abre direto na conversa: sem ela, o módulo
   instalado por outro computador (ou por outro app deste Mac, que guarda as configurações dele) só era percebido
-  quando a pessoa passava pela página Módulos.
+  quando a pessoa passava pela página Módulos. A leitura que cruza com uma importação de módulo deste app na mesma
+  máquina não vale (`importacoesDeModulo`): importar no lugar de outro repositório desliga o módulo antigo antes de
+  instalar o novo, e o "desligado" do meio da troca desligaria o que depende dele (o Acesso pela web, na última
+  máquina). Com uma importação em curso a leitura nem começa; a que começou durante a leitura a descarta, e a máquina
+  é lida de novo na pergunta seguinte.
 - **Um caminho só para o cartão**: os canais `adicional:estado`, `adicional:assinar` e `adicional:conferir` recebem o
   add-on e recusam o que não está na tabela; a máquina é sempre a da janela que perguntou. Antes cada adicional tinha
   os três canais dele (`fila:estado`…) e uma chave de liga-e-desliga em `settings.json` (`fila`), que saiu. Na

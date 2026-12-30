@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 const { ADICIONAIS_DO_APP, regraDoAdicional, regraDoModulo } = require("../../dist/shared/adicionais.js");
-const { direitoAoAdicional, moduloLigadoNasListas, adicionalRodaNoApp, adicionalRodaNaMaquina, criarLeituraDosModulos, LEITURA_VALE_MS } = require("../../dist/main/licenca/adicional-core.js");
+const { direitoAoAdicional, moduloLigadoNasListas, adicionalRodaNoApp, adicionalRodaNaMaquina, criarLeituraDosModulos, criarImportacoes, LEITURA_VALE_MS } = require("../../dist/main/licenca/adicional-core.js");
 const { acessoAddonNaLicenca } = require("../../dist/main/licenca/licenca.js");
 const { ADDONS } = require("../../dist/main/app/variant-core.js");
 const { ID_DE_RECURSO_RE } = require("../../dist/main/recursos/recursos-core.js");
@@ -130,6 +130,7 @@ test("a leitura na abertura da janela: uma por máquina de cada vez, vale por um
     ler: (maquina, ids) => { pedidos.push(`${maquina}:${ids.join("+")}`); return new Promise((resolve, reject) => { responder.push({ resolve, reject }); }); },
     agora: () => agora,
     erro: (maquina, e) => { erros.push(`${maquina}: ${e.message}`); },
+    importacoes: criarImportacoes(),
   });
   const entregar = (maquina) => (id, ligado) => { entregues.push(`${maquina} ${id}=${ligado}`); };
   const assentar = () => new Promise((r) => { setImmediate(r); });
@@ -182,6 +183,49 @@ test("a leitura na abertura da janela: uma por máquina de cada vez, vale por um
   await assentar();
   assert.deepEqual(erros.slice(1), ["vps: não gravei"]);
   assert.deepEqual(entregues.slice(6), ["vps fila=false"]);
+});
+
+test("a leitura que cruza com uma importação de módulo não vale: o meio da troca de repositório não desliga nada", async () => {
+  // Importar no lugar de outro repositório desliga o módulo antigo antes de instalar o novo. Lida nesse intervalo, a
+  // máquina diz "desligado" de um módulo que a pessoa não tirou, e o aviso desligaria o que depende dele.
+  const importacoes = criarImportacoes();
+  const pedidos = [], entregues = []; let responder = [];
+  const ler = criarLeituraDosModulos({
+    ler: (maquina) => { pedidos.push(maquina); return new Promise((resolve) => { responder.push(resolve); }); },
+    agora: () => 1_000_000, erro: (maquina, e) => { throw e; }, importacoes,
+  });
+  const entregar = (id, ligado) => { entregues.push(`${id}=${ligado}`); };
+  const assentar = () => new Promise((r) => { setImmediate(r); });
+  const IDS = ["acesso-web"];
+
+  // Com uma importação em curso na máquina, a leitura nem começa; em outra máquina, sim.
+  const fim = importacoes.comecar("vps");
+  assert.equal(importacoes.emCurso("vps"), true); assert.equal(importacoes.emCurso("local"), false);
+  ler("vps", IDS, entregar); ler("local", IDS, entregar);
+  assert.deepEqual(pedidos, ["local"]);
+  responder[0]({ "acesso-web": true }); await assentar();
+  assert.deepEqual(entregues, ["acesso-web=true"]);
+  // Acabou (dizer o fim duas vezes não conta duas): a pergunta seguinte lê, sem esperar prazo nenhum.
+  fim(); fim();
+  assert.equal(importacoes.emCurso("vps"), false);
+  ler("vps", IDS, entregar);
+  assert.deepEqual(pedidos, ["local", "vps"]);
+
+  // A importação que começa com a leitura no ar: o que a máquina disse pode ser o meio da troca, e é descartado, mesmo
+  // que a importação já tenha acabado quando a resposta chega. A máquina é lida de novo na pergunta seguinte.
+  const fim2 = importacoes.comecar("vps"); fim2();
+  responder[1]({ "acesso-web": false }); await assentar();
+  assert.deepEqual(entregues, ["acesso-web=true"], "o desligado do meio da troca não chega a ninguém");
+  ler("vps", IDS, entregar);
+  assert.deepEqual(pedidos, ["local", "vps", "vps"]);
+  responder[2]({ "acesso-web": true }); await assentar();
+  assert.deepEqual(entregues, ["acesso-web=true", "acesso-web=true"]);
+
+  // Duas importações na mesma máquina (duas janelas): só o fim da última libera a leitura.
+  const a = importacoes.comecar("mini"), b = importacoes.comecar("mini");
+  a(); assert.equal(importacoes.emCurso("mini"), true);
+  b(); assert.equal(importacoes.emCurso("mini"), false);
+  assert.equal(importacoes.comecadas("mini"), 2); assert.equal(importacoes.comecadas("nunca"), 0);
 });
 
 test("onde o recurso roda: no processo, com o direito e alguma máquina; na janela, só na máquina com o módulo", () => {
@@ -334,7 +378,9 @@ test("o main: a máquina é sempre a da janela, e toda leitura ou mudança de m�
   assert.match(c, /const mudouModulo = \(host: string, id: string, ligado: boolean\): void => \{ moduloMudou\(host, id, ligado\); moduloDoAppMudou\(host, id, ligado\); if \(moduloDoAdicionalMudou\(host, id, ligado\)\) reaplicarRecursos\(\); \};/);
   assert.match(c, /handleClient\("tema:estado", \(event, p: unknown\) => \{ const h = ctxOf\(event\)\.host; lerModulosDaJanela\(h\); return estadoDoTema\(h, /);
   const a = ler("src/main/licenca/adicional.ts");
-  assert.match(a, /export const lerModulosNaAbertura = criarLeituraDosModulos\(\{/);
+  assert.match(a, /export const lerModulosNaAbertura = criarLeituraDosModulos\(\{\n  importacoes: importacoesDeModulo,/);
+  // Quem importa avisa o começo e o fim, também quando a importação falha.
+  assert.match(c, /const fim = importacoesDeModulo\.comecar\(h\.host\);\n    try \{ return await moduloInstalar\(h\.host, o\.commit, o\.substituir, [^\n]*\); \} finally \{ fim\(\); \}/);
   assert.match(a, /const lido = await modulosLigados\(host, ids\);/);
   // A leitura é um comando só na máquina: o pé dos módulos pedidos, sem a lista inteira (licença e fontes dos produtos).
   const m = ler("src/main/modulos/modulos.ts");

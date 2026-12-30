@@ -23,7 +23,7 @@ import { avisarMaquinaVista, avisoDaRenovacao, renovarSePreciso, tirarProDaConta
 import { ADDON_REQUIRED_MSG, assertAcesso, assertAddonDoApp, assertComputador, assertCrm, assertGoogle, assertNavegador } from "../licenca/acesso";
 import { caminhosDoPedido } from "../conversa/anexos-core";
 import { conferirAnexos, assinarAnexos, escolherAnexos, estadoDosAnexos } from "../conversa/anexos";
-import { anotarModulosDosAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, lerModulosNaAbertura, moduloDoAdicionalMudou } from "../licenca/adicional";
+import { anotarModulosDosAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, importacoesDeModulo, lerModulosNaAbertura, moduloDoAdicionalMudou } from "../licenca/adicional";
 import { excluirConversa } from "../conversa/excluir";
 import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, permitirAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
 import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
@@ -351,7 +351,10 @@ export function registerClientIpc(): void {
   handleClient("modulos:previa", async (event, p: unknown) => moduloPrevia(ctxOf(event).host, (p as { link?: unknown } | null)?.link));
   handleClient("modulos:importar", async (event, p: unknown) => {
     const h = ctxOf(event); const o = (p ?? {}) as { commit?: unknown; substituir?: unknown };
-    return moduloInstalar(h.host, o.commit, o.substituir, (line) => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id: "importar", line }); });
+    // Importar no lugar de outro repositório desliga o módulo antigo antes de instalar o novo: enquanto dura, a leitura
+    // de quando a janela abre não vale nesta máquina (licenca/adicional.ts › importacoesDeModulo).
+    const fim = importacoesDeModulo.comecar(h.host);
+    try { return await moduloInstalar(h.host, o.commit, o.substituir, (line) => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id: "importar", line }); }); } finally { fim(); }
   });
   handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await moduloRemover(h.host, id, progressoModulo(h, id)); if (r.ok) mudouModulo(h.host, id, false); return r; });
   // Comprar o add-on de um produto de módulos (página Módulos, em Este Mac e nas máquinas por SSH): o produto tem de ser um add-on do catálogo do app.

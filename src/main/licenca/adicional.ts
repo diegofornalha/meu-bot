@@ -18,7 +18,7 @@ import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { modulosLigados } from "../modulos/modulos";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { criarLeituraDosModulos, direitoAoAdicional, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
+import { criarImportacoes, criarLeituraDosModulos, direitoAoAdicional, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
 import { acessoAddonNaLicenca, testeOk } from "./licenca";
 import { licencaDaConta } from "./licenca-maquina";
 
@@ -80,6 +80,11 @@ export function anotarModulosDosAdicionais(host: string, listas: readonly Modulo
   return mudou;
 }
 /**
+ * As importações de módulo em curso, por máquina. Quem importa (ipc/client.ts › modulos:importar) avisa o começo e o
+ * fim; a leitura abaixo não lê a máquina no meio de uma, e descarta o que leu se uma começou enquanto lia.
+ */
+export const importacoesDeModulo = criarImportacoes();
+/**
  * A janela desta máquina perguntou por um adicional (ou pelo tema): se o app ainda não leu os módulos dela, ou leu há
  * mais de 5 minutos, lê agora, por trás (a resposta à janela não espera), e entrega o que ela disse de cada módulo de
  * `ids`.
@@ -87,6 +92,7 @@ export function anotarModulosDosAdicionais(host: string, listas: readonly Modulo
  * se instalam). As regras de quando ler estão em adicional-core.ts (`criarLeituraDosModulos`).
  */
 export const lerModulosNaAbertura = criarLeituraDosModulos({
+  importacoes: importacoesDeModulo,
   ler: async (host, ids) => {
     const lido = await modulosLigados(host, ids);
     log(lido === null
