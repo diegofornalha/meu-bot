@@ -34,7 +34,7 @@ import { MODULO_TEMA, REPO_TEMA } from "../../shared/tema.js";
 import { DESCRICAO_TEMA, cartaoTema, type ModuloDoTema } from "./modulos-tema-core.js";
 import { MODULO_SUGESTOES, REPO_SUGESTOES } from "../../shared/perguntas.js";
 import { MODULO_ACESSO_WEB, MODULO_COBRINHA, REPO_ACESSO_WEB, REPO_COBRINHA } from "../../shared/modulos-do-app.js";
-import { fraseSemImportados, moduloLigadoNaListagem, moduloNaJanela } from "../../shared/modulos-listagem.js";
+import { ehSemFicha, fraseSemImportados, moduloLigadoNaListagem, moduloNaJanela } from "../../shared/modulos-listagem.js";
 import { DESCRICAO_SUGESTOES, cartaoSugestoes } from "./modulos-sugestoes-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
@@ -42,7 +42,7 @@ import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblem
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, WHATSAPP_PUBLICAR, fraseDoTopo } from "./modulos-vitrine-core.js";
 import { CATEGORIA_GRATIS, MODULOS_GRATIS, TEXTO_GRATIS, TEXTO_GRATIS_SEM_AGENTES, TITULO_GRATIS, cartaoGratis } from "./modulos-gratis-core.js";
 import { codigoDaResposta } from "./modulos-resposta-core.js";
-import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, ganhaLinhaSozinho, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { ABAS_POR_MODULO, idDaAba, tituloDaAba, agentesParaGuardar, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, ganhaLinhaSozinho, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
@@ -282,10 +282,13 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (tela !== null && !telaVaziaVale(tela, listas.filter((l) => l.erroMaquina === null).flatMap((l) => l.modulos).map((m) => ({ id: m.id, ligado: m.estado.ligado })))) soltarDaTelaVazia(tela.id);
     cobrinhaChegou(listas);
     marcarTelaVaziaPadrao(listas);
-    // Produto que a máquina não respondeu agora não muda nada: fica o que se sabia dele.
+    // Fica o que se sabia do produto que a máquina não respondeu agora e do módulo que ela tem ligado e este computador
+    // não conseguiu mostrar (shared/modulos-listagem.ts): sem a ficha ele não vem em `todos`, e o agente sumia do menu
+    // de modos.
     const mudos = new Set(listas.filter((l) => l.erroMaquina !== null).flatMap((l) => l.modulos).map((m) => m.id));
+    const semFicha = listas.flatMap((l) => l.naoMostrados ?? []).filter((m) => m.ligado).map((m) => m.id);
     const ligados = todos.filter((m) => !mudos.has(m.id) && m.categoria === CATEGORIA_DE_AGENTE && m.estado.ligado && m.pagina !== null).map((m) => ({ id: m.id, rotulo: m.rotulo }));
-    try { localStorage.setItem(chaveDosAgentes(deps.host()), JSON.stringify([...ligados, ...agentes().filter((a) => mudos.has(a.id))])); } catch { /* opcional */ }
+    try { localStorage.setItem(chaveDosAgentes(deps.host()), JSON.stringify(agentesParaGuardar(agentes(), ligados, new Set([...mudos, ...semFicha])))); } catch { /* opcional */ }
   };
 
   /* ---------- dados ---------- */
@@ -920,7 +923,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     box.append(el("h3", "", TITULO_GRATIS), el("p", "hint modulos-origem", deps.gratuitos ? TEXTO_GRATIS : TEXTO_GRATIS_SEM_AGENTES));
     const grade = el("div", "modulo-cartoes");
     for (const g of deps.gratuitos ? MODULOS_GRATIS : []) {
-      const v = cartaoGratis(g, listaDo(g.id)?.modulos.find((x) => x.id === g.id));
+      // Sem a ficha neste computador, vale o que a máquina disse: o cartão não oferece instalar o que ela já tem.
+      const naMaquina = moduloNaMaquina(g.id);
+      const v = cartaoGratis(g, listaDo(g.id)?.modulos.find((x) => x.id === g.id) ?? (ehSemFicha(naMaquina) ? naMaquina : undefined));
       const c = el("div", "modulo-cartao modulo-cartao-fixo");
       const topo = el("div", "modulo-cartao-topo"); topo.append(el("span", "modulo-avatar", g.rotulo[0]), el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
       c.append(topo, el("strong", "", g.rotulo), el("span", "hint", CATEGORIA_GRATIS), el("p", "hint modulo-cartao-desc", g.descricao));
@@ -1269,7 +1274,11 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
 
   /* ---------- pedidos de fora da página (a lista dos MCPs, conversa/mcps.ts) ---------- */
   const lidas = async (): Promise<void> => { while (lendo || baixando) await new Promise((r) => setTimeout(r, 150)); };
-  /** Um módulo nesta máquina. Sem a lista (ou com a máquina muda na última leitura), ela é lida agora, sem abrir a página. */
+  /**
+   * Um módulo nesta máquina. Sem a lista (ou com a máquina muda na última leitura), ela é lida agora, sem abrir a
+   * página. O que a máquina tem e este computador não mostra volta na hora: reler não traria a ficha, e cada leitura
+   * tenta baixar de novo as cópias que faltam.
+   */
   async function situacaoDoModulo(id: string): Promise<ModuloDoTema> {
     const agora = moduloNaMaquina(id);
     if (agora !== "lendo" && agora !== "sem-resposta") return agora;

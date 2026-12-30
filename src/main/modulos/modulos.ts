@@ -217,12 +217,15 @@ export const esquecerImportados = (host: string): void => { importados.delete(ho
 /**
  * Acha o módulo pelo id entre os produtos da máquina, na ordem da página (um id repetido num produto seguinte é
  * ignorado, como na lista: o estado na máquina é por id). O importado pelo link vem antes de todos: um fork com o id
- * de um módulo de produto toma o lugar dele. `lista`: o produto
- * da lista, ou IMPORTADOS; `produto`: o que vai em MODULO_PRODUTO.
+ * de um módulo de produto toma o lugar dele, também quando este computador não consegue mostrá-lo (a cópia do
+ * repositório não está aqui): a ação falha com o motivo, em vez de rodar os roteiros do produto por cima do fork que
+ * está na máquina. `lista`: o produto da lista, ou IMPORTADOS; `produto`: o que vai em MODULO_PRODUTO.
  */
 function localizar(host: string, id: string, lic: LicenseView | null, todos = false): { produto: string; lista: string; m: Modulo; pasta: string } {
   const imp = importadoDe(host, id);
   if (imp !== null) return { produto: imp.produto, lista: IMPORTADOS, m: imp.m, pasta: imp.pasta };
+  const o = importados.get(host)?.get(id);
+  if (o !== undefined) throw new Error(`${id} está nesta máquina, importado pelo link (${o.repositorio}), e este computador não conseguiu mostrá-lo: o motivo está em Meus módulos`);
   for (const produto of produtosDe(host, lic, todos)) {
     let lista: Modulo[] | null = null;
     try { lista = modulosDe(produto); } catch { /* manifesto ruim: a lista mostra o aviso */ }
@@ -236,7 +239,11 @@ async function localizarLendo(host: string, id: string, lic: LicenseView | null,
   if (!importados.has(host)) await lerImportados(host).catch(() => undefined);
   // A cópia de um commit é deste Mac, compartilhada pelas máquinas; se outra máquina a removeu, baixa de novo aqui.
   const o = importados.get(host)?.get(id);
-  if (o !== undefined && !copiaExiste(o.url, o.commit)) await garantirRepo(o.url, o.commit);
+  if (o !== undefined && !copiaExiste(o.url, o.commit)) {
+    const b = await garantirRepo(o.url, o.commit);
+    // O mesmo motivo que a listagem põe em Meus módulos: quem age sem a cópia fica sabendo por que não deu.
+    if (!b.ok) throw new Error(`não baixei ${id} (${o.repositorio}): ${fraseRepo(b)}`);
+  }
   return localizar(host, id, lic, todos);
 }
 
@@ -270,21 +277,33 @@ export async function listarModulos(host: string): Promise<ModulosLista[]> {
   const imp = erroMaquina === null ? await lerImportados(host, r.stdout) : { origens: importados.get(host) ?? new Map<string, ModuloOrigem>(), avisos: [] };
   const meus: { m: Modulo; origem: ModuloOrigem }[] = [];
   for (const id of [...imp.origens.keys()].sort()) {
-    try { const x = importadoDe(host, id); if (x !== null) meus.push({ m: x.m, origem: x.origem }); }
-    catch (e) { imp.avisos.push(`${id}: ${e instanceof Error ? e.message : String(e)}`); }
+    try {
+      const x = importadoDe(host, id);
+      if (x !== null) { meus.push({ m: x.m, origem: x.origem }); continue; }
+      // A cópia está aqui e traz outro módulo nesse commit: sem este aviso ele ficava de fora sem motivo à vista.
+      const o = imp.origens.get(id);
+      if (o !== undefined && copiaExiste(o.url, o.commit)) imp.avisos.push(`${id}: ${o.repositorio} traz o módulo ${moduloDaCopia(o.url, o.commit).modulo.id} nesse commit, não o ${id}`);
+    } catch (e) { imp.avisos.push(`${id}: ${e instanceof Error ? e.message : String(e)}`); }
   }
   // Os importados que a máquina tem e este computador não conseguiu mostrar (a cópia do repositório não está aqui e
-  // não deu para baixar: `imp.avisos` diz por quê) seguem com o que a máquina disse deles. Sem isto, quem anota onde
-  // cada módulo está ligado (o Tema, os módulos do app, os adicionais) dava por desligado o que outro computador
-  // importou, e o que dependia dele parava.
+  // não deu para baixar, ou traz outro módulo: `imp.avisos` diz por quê) seguem com o que a máquina disse deles. Sem
+  // isto, quem anota onde cada módulo está ligado (o Tema, os módulos do app, os adicionais) dava por desligado o que
+  // outro computador importou, e o que dependia dele parava.
   const naoMostrados = erroMaquina === null ? importadosNaoMostrados([...imp.origens.keys()], meus.map((x) => x.m.id), estado) : [];
   const vistos = new Set<string>(meus.map((x) => x.m.id));
+  // O importado que este computador não conseguiu mostrar também toma o lugar do módulo de produto com o mesmo id: na
+  // máquina está o fork. Com a ficha do produto à mostra, o seletor (atualizarModulos) religava sozinho os roteiros
+  // do produto por cima do fork, e o Ligar e o Desligar da página faziam o mesmo. O aviso só entra com a máquina
+  // respondendo: é quando Meus módulos traz o motivo (sem resposta, a lista já diz que não leu a máquina).
+  const semFicha = new Set([...imp.origens.keys()].filter((id) => !vistos.has(id)));
   const partes = brutos.map(({ produto, modulos, avisos }) => {
     const trocados = modulos.filter((m) => vistos.has(m.id) && meus.some((x) => x.m.id === m.id));
     if (trocados.length > 0) avisos.push(`no lugar de ${trocados.map((m) => m.id).join(", ")} está o importado pelo link (Meus módulos)`);
+    const tomados = modulos.filter((m) => semFicha.has(m.id));
+    if (tomados.length > 0 && erroMaquina === null) avisos.push(`no lugar de ${tomados.map((m) => m.id).join(", ")} esta máquina tem o importado pelo link, que este computador não conseguiu mostrar (o motivo está em Meus módulos)`);
     const repetidos = modulos.filter((m) => vistos.has(m.id) && !trocados.includes(m));
     if (repetidos.length > 0) avisos.push(`ignorado(s) por repetir o id de um módulo de outro produto: ${repetidos.map((m) => m.id).join(", ")}`);
-    const ficam = modulos.filter((m) => !vistos.has(m.id));
+    const ficam = modulos.filter((m) => !vistos.has(m.id) && !semFicha.has(m.id));
     for (const m of ficam) vistos.add(m.id);
     return { produto, modulos: ficam, avisos };
   });
@@ -382,11 +401,17 @@ export async function ligarModulo(host: string, id: string, onLine?: (l: string)
   if (m.requer.length === 0) return ligarSo(host, id, onLine);
   const listas = await listarModulos(host);
   const todos = listas.flatMap((l) => l.modulos);
-  const ordem = ordemDeLigar(id, (x) => todos.find((y) => y.id === x) ?? null);
+  // O requerido que a máquina tem e este computador não conseguiu mostrar não é "a máquina não tem": ligado, serve
+  // como está; desligado, daqui não dá para ligar, e a frase diz isso.
+  const semFicha = listas.flatMap((l) => l.naoMostrados ?? []);
+  const ordem = ordemDeLigar(id, (x) => todos.find((y) => y.id === x) ?? (semFicha.some((y) => y.id === x) ? { id: x, rotulo: x, requer: [] } : null));
   if ("erro" in ordem) return { ok: false, log: [ordem.erro] };
   const log: string[] = [];
   for (const x of ordem.ordem.filter((y) => y !== id)) {
     if (todos.find((y) => y.id === x)?.estado.ligado === true) continue;
+    const s = semFicha.find((y) => y.id === x);
+    if (s?.ligado === true) continue;
+    if (s !== undefined) return { ok: false, log: [...log, `${m.rotulo} precisa do módulo ${x}, que está nesta máquina desligado e este computador não conseguiu mostrar para ligar: o motivo está em Meus módulos`] };
     onLine?.(`${m.rotulo} precisa de ${x}: ligando antes`);
     const r = await ligarSo(host, x, onLine);
     log.push(...r.log);

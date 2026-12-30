@@ -5,8 +5,8 @@
  * repositório, main/licenca/adicional.ts) e a página Módulos da janela (os cartões e a cobrinha).
  *
  * A regra é uma só: o importado que a máquina tem e este computador não conseguiu mostrar (`naoMostrados`: a cópia do
- * repositório não está aqui e não deu para baixar) conta pelo que a máquina disse dele. Não aparecer na lista não é
- * ter saído da máquina.
+ * repositório não está aqui e não deu para baixar, ou ela traz outro módulo) conta pelo que a máquina disse dele. Não
+ * aparecer na lista não é ter saído da máquina.
  *
  * Puro (main e janela usam), sem DOM nem Electron, com teste (scripts/tests/modulos-importado-sem-copia.test.mjs).
  */
@@ -31,17 +31,32 @@ export function moduloLigadoNaListagem(listas: readonly ListaDaMaquina[], id: st
 }
 
 /**
- * O módulo `id` para a página Módulos da janela, pela listagem que ela tem em mãos (`listas` null = ainda não chegou;
- * `comErro`: a leitura falhou). Devolve a entrada dele (a ficha que a página mostra), "fora" (a máquina respondeu e
- * não o tem), "lendo" ou "sem-resposta": não dá para dizer que falta instalar, porque a máquina não respondeu ou
- * porque ela o tem e este computador não conseguiu mostrá-lo. Com "sem-resposta" o cartão fica com o que o app já
- * sabia da máquina: não oferece "Instalar" para o que está instalado nem "Abrir o módulo" para a ficha que não há.
+ * O módulo que a máquina tem e este computador não conseguiu mostrar, pelo que ela disse dele. Não há ficha: o cartão
+ * não oferece "Instalar" (está instalado), nem "Abrir o módulo" ou "Ligar" (pedem a ficha).
  */
-export function moduloNaJanela<M extends { id: string }>(listas: readonly { erroMaquina: string | null; modulos: readonly M[]; naoMostrados?: readonly { id: string }[] }[] | null, comErro: boolean, id: string): M | "fora" | "lendo" | "sem-resposta" {
+export type SemFicha = "ligado-sem-ficha" | "desligado-sem-ficha";
+export const ehSemFicha = (x: unknown): x is SemFicha => x === "ligado-sem-ficha" || x === "desligado-sem-ficha";
+/**
+ * O que a página Módulos sabe de um módulo (moduloNaJanela): a ficha dele (`M`); "fora" = a máquina respondeu e não o
+ * tem; "lendo" = a lista ainda não chegou; "sem-resposta" = a máquina não respondeu, e o cartão fica com o que o app
+ * já sabia dela; ou ele está na máquina, sem ficha neste computador (SemFicha).
+ */
+export type NaJanela<M> = M | "fora" | "lendo" | "sem-resposta" | SemFicha;
+/** O que o cartão diz do módulo desligado na máquina e sem ficha aqui: deste computador não dá para ligar. */
+export const DESLIGADO_SEM_FICHA = "O módulo está nesta máquina, desligado. Este computador não conseguiu mostrá-lo: o motivo está em Meus módulos.";
+
+/**
+ * O módulo `id` para a página Módulos da janela, pela listagem que ela tem em mãos (`listas` null = ainda não chegou;
+ * `comErro`: a leitura falhou). O importado que a máquina tem e este computador não conseguiu mostrar não é "fora"
+ * (não falta instalar) nem "sem-resposta" (a máquina respondeu, e reler não muda nada): vem com o que ela disse dele.
+ */
+export function moduloNaJanela<M extends { id: string }>(listas: readonly { erroMaquina: string | null; modulos: readonly M[]; naoMostrados?: readonly { id: string; ligado: boolean }[] }[] | null, comErro: boolean, id: string): NaJanela<M> {
   if (listas === null) return comErro ? "sem-resposta" : "lendo";
   if (listas.some((l) => l.erroMaquina !== null)) return "sem-resposta";
   for (const l of listas) { const m = l.modulos.find((x) => x.id === id); if (m !== undefined) return m; }
-  return listas.some((l) => (l.naoMostrados ?? []).some((x) => x.id === id)) ? "sem-resposta" : "fora";
+  const semFicha = listas.flatMap((l) => l.naoMostrados ?? []).filter((x) => x.id === id);
+  if (semFicha.length === 0) return "fora";
+  return semFicha.some((x) => x.ligado) ? "ligado-sem-ficha" : "desligado-sem-ficha";
 }
 
 /**

@@ -96,6 +96,14 @@ export function destinoDaLinha(m: { pagina: unknown; ligado: boolean } | null, p
 
 /** Os módulos de agente ligados nesta máquina, como o app os viu por último: o menu de modos os mostra sem esperar a lista. */
 export const chaveDosAgentes = (host: string): string => `modulos:agentes:${host}`;
+/**
+ * O que se guarda depois de uma leitura da máquina: os agentes que ela mostrou ligados agora (`ligados`) e, do que se
+ * sabia (`antes`), os que não dá para dar por desligados (`ficam`): o produto deles não respondeu, ou a máquina os tem
+ * ligados e este computador não conseguiu mostrá-los (shared/modulos-listagem.ts). Sem repetir id.
+ */
+export function agentesParaGuardar(antes: readonly ModuloNaLateral[], ligados: readonly ModuloNaLateral[], ficam: ReadonlySet<string>): ModuloNaLateral[] {
+  return [...ligados, ...antes.filter((a) => ficam.has(a.id) && !ligados.some((l) => l.id === a.id))];
+}
 
 /** Os ids já decididos: lista de ids válidos, sem repetir. */
 export function lerDecididos(raw: string | null): string[] {

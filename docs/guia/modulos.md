@@ -336,12 +336,25 @@ do agente depende dela (seção "Qual caminho para criar um").
 - **Remover:** roda o `desinstalar.sh`, apaga o `origem.json` e a cópia; opções, credenciais e os dados do produto
   (`~/.local/share/<produto>`) ficam.
 - **Importado por outro computador:** a ficha é montada da cópia do repositório neste computador, no commit do
-  `origem.json`, e a listagem baixa a que falta. Quando não dá para baixar (este computador sem o git, ou sem rede até
-  o GitHub), o módulo fica fora de "Meus módulos", o motivo vira um aviso do bloco, e a listagem o devolve em
-  `naoMostrados` (`ModulosLista`: o id e se a máquina o tem ligado). Não aparecer na lista não é ter saído da máquina:
-  quem lê a listagem para saber onde um módulo está ligado (o Tema, os módulos do app, os adicionais) conta com o que
-  a máquina disse dele, e o cartão dele na página fica com o que o app já sabia, sem oferecer "Instalar"
-  (`src/shared/modulos-listagem.ts`). Atualizar, ligar, desligar e remover seguem pedindo a cópia.
+  `origem.json`, e a listagem baixa a que falta. Quando não dá para mostrar (este computador sem o git ou sem rede até
+  o GitHub, a pasta de onde ele foi importado só existe no outro computador, ou a cópia traz outro módulo), o módulo
+  fica fora de "Meus módulos", o motivo vira um aviso do bloco, e a listagem o devolve em `naoMostrados`
+  (`ModulosLista`: o id e se a máquina o tem ligado). Não aparecer na lista não é ter saído da máquina
+  (`src/shared/modulos-listagem.ts`):
+  - quem lê a listagem para saber onde um módulo está ligado (o Tema, os módulos do app, os adicionais) conta com o
+    que a máquina disse dele;
+  - o cartão dele na página diz o mesmo, "Ligado" ou "Desligado" (`moduloNaJanela` devolve `ligado-sem-ficha` ou
+    `desligado-sem-ficha`), sem "Instalar", "Ligar" nem "Abrir o módulo"; o Acesso pela web, com o módulo ligado na
+    máquina, segue oferecendo "Permitir acesso pela web";
+  - ele continua no lugar do módulo de produto com o mesmo `id`, que sai da lista do produto com um aviso: o seletor
+    não atualiza o do produto por cima dele;
+  - ligar, desligar e testar pedem a cópia: sem ela a ação falha com o motivo (o mesmo do aviso), e os roteiros do
+    produto não rodam por cima do fork. Enquanto ele não aparece, a página não tem os botões dele (Atualizar,
+    Remover).
+
+  O que ainda não avisa: importar pelo link outro repositório com o mesmo `id` de um módulo que não aparece entra
+  por cima dele sem a confirmação de "substitui" e sem rodar o `desinstalar.sh` do que estava (não há cópia de onde
+  rodá-lo).
 - **Fork no lugar do original:** o mesmo `id` de um módulo que a máquina já tem (importado de outro repositório ou de um
   produto) aparece como "substitui o módulo X"; com a confirmação, o `desinstalar.sh` do antigo roda, os dados ficam e o
   `instalar.sh` do fork roda. O importado passa a valer no lugar do módulo do produto com o mesmo id.
