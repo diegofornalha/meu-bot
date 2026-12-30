@@ -7,6 +7,10 @@
  * limite de uso é gasto). Quem não o tem não vê o botão e todo turno vai em Baixo, esteja ele à venda ou não: antes da
  * venda só o super admin e a cortesia o têm. A escolha guardada não se perde e volta com a assinatura. Quem o tem e
  * ainda não escolheu nesta máquina começa no nível da conta dela: Máximo no super admin, Baixo nas outras.
+ *
+ * Ele é um adicional com repositório (src/shared/adicionais.ts): além do direito, pede o módulo dele ligado na máquina
+ * da conversa. Onde não vale (sem o direito, ou sem o módulo ligado), não há medidor e o turno vai em Baixo
+ * (`direitoOndeVale`); a escolha guardada fica e volta quando o módulo liga.
  */
 export type EsforcoClaude = "low" | "medium" | "high" | "xhigh" | "max";
 /** Do menor para o maior: é a ordem do menu e a das barrinhas do botão. */
@@ -46,29 +50,31 @@ export function botaoDoEsforco(niveis: readonly EsforcoClaude[], escolha: Esforc
   return { barras: vale === null ? 0 : ESFORCOS.indexOf(vale) + 1, titulo: `Esforço do Claude nesta máquina: ${vale === null ? "Padrão" : NOME[vale]}` };
 }
 
-/** O add-on que libera o medidor de esforço (licença da conta ou da máquina; o Pro não o inclui). */
+/** O add-on que libera o medidor de esforço (licença da conta ou da máquina; o Pro não o inclui). A regra dele está na tabela dos adicionais (src/shared/adicionais.ts). */
 export const ADDON_ESFORCO = "meu-bot-esforco";
-/** A página dele no Marketplace (console da conta), quando o catálogo não traz o slug. */
-export const SLUG_ESFORCO = "esforco-do-claude";
-/** O nível de todo turno de quem não tem o adicional, e o de quem o tem e ainda não escolheu: o que menos gasta o limite de uso. */
+/** O nível de todo turno onde o adicional não vale, e o de quem o tem e ainda não escolheu: o que menos gasta o limite de uso. */
 export const ESFORCO_SEM_ADICIONAL: EsforcoClaude = "low";
 /** O nível em que o super admin começa em cada máquina, enquanto não escolhe outro (decisão do dono, 29 dez 2026). */
 export const ESFORCO_DO_SUPER: EsforcoClaude = "max";
 
-/** O que as regras leem do estado do adicional (EsforcoEstado, shared/ipc/conversa.ts): tem o medidor, e se é pela conta de super admin. */
+/** O que as regras leem do direito ao adicional (DireitoAoAdicional no main, AdicionalEstado na janela): tem o medidor, e se é pela conta de super admin. */
 export interface DireitoAoEsforco { liberado: boolean; incluido: boolean }
-/** De onde o direito vem: a conta de super admin, o adicional (na licença da conta ou da máquina), ou de lugar nenhum. */
-export type OrigemDoEsforco = "super" | "adicional" | null;
-export const direitoPelaOrigem = (o: OrigemDoEsforco): DireitoAoEsforco => ({ liberado: o !== null, incluido: o === "super" });
 
 /**
- * Só com o adicional: a pessoa não o tem, e por isso não há medidor e o turno vai em Baixo. Não depende de ele estar à
- * venda. Sem o estado lido (null) o direito não está provado, e vale o mesmo: o medidor só aparece para quem o tem.
+ * O direito de quem tem o medidor nesta máquina; null onde o adicional não vale. `vale` é o que o app diz da máquina
+ * da conversa: o direito e o módulo do adicional ligado nela (no main, `adicionalNoTurno`; na janela,
+ * `adicionalLigado`). É a mesma pergunta para o botão e para o turno: onde um some, o outro vai em Baixo. Sem o
+ * direito lido (null) ele não está provado, e vale o mesmo.
+ */
+export const direitoOndeVale = (d: DireitoAoEsforco | null, vale: boolean): DireitoAoEsforco | null => (vale && d !== null && d.liberado ? d : null);
+/**
+ * Só com o adicional: ele não vale aqui, e por isso não há medidor e o turno vai em Baixo. Não depende de ele estar à
+ * venda. Sem o direito lido (null) ele não está provado, e vale o mesmo: o medidor só aparece para quem o tem.
  */
 export const soComOEsforco = (e: DireitoAoEsforco | null): boolean => e === null || !e.liberado;
 /** O nível de quem tem o medidor e ainda não escolheu nesta máquina: Máximo no super admin, Baixo nas outras contas. */
 export const esforcoInicial = (e: DireitoAoEsforco): EsforcoClaude => (e.incluido ? ESFORCO_DO_SUPER : ESFORCO_SEM_ADICIONAL);
 /** O que o medidor mostra e o turno leva, para quem tem o adicional (null = Padrão): a escolha guardada, ou o nível inicial da conta. */
 export const escolhaQueVale = (e: DireitoAoEsforco, guardada: EscolhaDeEsforco | null): EsforcoClaude | null => (guardada === ESFORCO_PADRAO ? null : guardada ?? esforcoInicial(e));
-/** O nível que vai no turno (null = sem o cabeçalho, o Padrão): Baixo sem o adicional; com ele, a escolha que vale. */
+/** O nível que vai no turno (null = sem o cabeçalho, o Padrão): Baixo onde o adicional não vale (`e` null, de `direitoOndeVale`); onde vale, a escolha que vale. */
 export const esforcoDoTurno = (e: DireitoAoEsforco | null, guardada: EscolhaDeEsforco | null): EsforcoClaude | null => (e === null || soComOEsforco(e) ? ESFORCO_SEM_ADICIONAL : escolhaQueVale(e, guardada));

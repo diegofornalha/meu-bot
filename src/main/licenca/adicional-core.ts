@@ -163,6 +163,23 @@ export function criarLeituraDaLicenca(dep: { ler(maquina: string): Promise<boole
   };
 }
 
+/** Um turno não volta a perguntar pela licença da máquina que não respondeu antes deste tempo. */
+export const SEM_RESPOSTA_VALE_MS = 30_000;
+/**
+ * A vez de um turno perguntar pela licença da máquina: no máximo uma a cada `intervaloMs`, por máquina. A leitura que
+ * deu certo já vale por LEITURA_VALE_MS (criarLeituraDaLicenca); isto é para a máquina que não responde, que senão
+ * seria lida de novo, com a espera do turno, a cada mensagem.
+ */
+export function criarVezDoTurno(agora: () => number, intervaloMs: number = SEM_RESPOSTA_VALE_MS): (maquina: string) => boolean {
+  const perguntadaEm = new Map<string, number>();
+  return (maquina) => {
+    const t = agora(), ultima = perguntadaEm.get(maquina);
+    if (ultima !== undefined && t - ultima < intervaloMs) return false;
+    perguntadaEm.set(maquina, t);
+    return true;
+  };
+}
+
 /**
  * O recurso do adicional roda no processo principal? Com alguma máquina em que o módulo está ligado e há o direito: o
  * processo é um só para todas as janelas, e sem máquina nenhuma assim não há quem o use. `direitoEm`: o direito na

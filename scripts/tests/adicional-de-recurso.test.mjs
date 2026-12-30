@@ -37,6 +37,8 @@ test("a tabela: cada adicional é um add-on do app e da cópia do backend, vale 
     { addon: "meu-bot-anexos", recurso: "anexos", modulo: "anexos", repo: "https://github.com/meu-bot-modulos/meu-bot-anexos", slug: "anexos", teste: true },
     // A Status line: o Pro a inclui, e a licença da máquina também libera (scripts/tests/statusline-adicional.test.mjs).
     { addon: "meu-bot-statusline", recurso: "statusline", modulo: "statusline", repo: "https://github.com/meu-bot-modulos/meu-bot-statusline", slug: "statusline", teste: true, pro: true, maquina: true },
+    // O Esforço do Claude: nem o Pro nem o teste grátis o incluem, e a licença da máquina libera (scripts/tests/esforco-adicional.test.mjs).
+    { addon: "meu-bot-esforco", recurso: "esforco", modulo: "esforco", repo: "https://github.com/meu-bot-modulos/meu-bot-esforco", slug: "esforco-do-claude", teste: false, maquina: true },
   ]);
   const daConta = /export const ADDONS_DA_CONTA: readonly string\[\] = \[([^\]]*)\]/.exec(ler("conta-api/src/pagamento-core.ts"));
   assert.ok(daConta, "a lista ADDONS_DA_CONTA do Worker");
@@ -58,6 +60,7 @@ test("a tabela: cada adicional é um add-on do app e da cópia do backend, vale 
   assert.equal(ADDONS.find((x) => x.nome === "meu-bot-fila").rotulo, "Fila de mensagens");
   assert.equal(ADDONS.find((x) => x.nome === "meu-bot-anexos").rotulo, "Anexos na conversa");
   assert.equal(ADDONS.find((x) => x.nome === "meu-bot-statusline").rotulo, "Status line");
+  assert.equal(ADDONS.find((x) => x.nome === "meu-bot-esforco").rotulo, "Esforço do Claude");
 });
 
 test("regraDoAdicional e regraDoModulo: só o que está na tabela; o que vem da janela pode ser qualquer coisa", () => {
@@ -67,8 +70,8 @@ test("regraDoAdicional e regraDoModulo: só o que está na tabela; o que vem da 
   assert.equal(ANEXOS.modulo, "anexos");
   assert.equal(regraDoModulo("anexos"), ANEXOS);
   // Add-on de verdade que não segue este padrão (traz os próprios módulos, ou ainda tem o código no app) não é da tabela.
-  for (const torto of [undefined, null, 7, "", "fila", "anexos", "statusline", "meu-bot-finance", "meu-bot-esforco", "meu-bot", "__proto__", "constructor", ["meu-bot-fila"], { addon: "meu-bot-fila" }]) assert.equal(regraDoAdicional(torto), null, JSON.stringify(torto));
-  for (const torto of [undefined, null, 7, "", "meu-bot-fila", "meu-bot-anexos", "meu-bot-statusline", "tema", "sugestoes", "__proto__", ["fila"]]) assert.equal(regraDoModulo(torto), null, JSON.stringify(torto));
+  for (const torto of [undefined, null, 7, "", "fila", "anexos", "statusline", "esforco", "meu-bot-finance", "meu-bot-contas-claude", "meu-bot", "__proto__", "constructor", ["meu-bot-fila"], { addon: "meu-bot-fila" }]) assert.equal(regraDoAdicional(torto), null, JSON.stringify(torto));
+  for (const torto of [undefined, null, 7, "", "meu-bot-fila", "meu-bot-anexos", "meu-bot-statusline", "meu-bot-esforco", "tema", "sugestoes", "__proto__", ["fila"]]) assert.equal(regraDoModulo(torto), null, JSON.stringify(torto));
 });
 
 test("o direito: o add-on em dia na conta, o super admin e o teste grátis; a escolha antiga do settings não existe mais", () => {
@@ -360,7 +363,7 @@ test("a janela: sem recurso que fique com a mensagem, a caixa trava durante a re
   // Com anexos nada sai da caixa: a fila só leva texto.
   assert.match(ler("src/renderer/conversa/envio.ts"), /const fica = anexos\.length > 0 \? null : ganchos\.quemFica\(\);\n\s*if \(fica === null \|\| !fica\.ficar\(tab\.id, text\)\) return;/);
   const pagina = ler("src/renderer/modulos/modulos-page.ts");
-  assert.match(pagina, /const ax = lugarDe\("meu-bot-anexos"\), fx = lugarDe\("meu-bot-fila"\), sx = lugarDe\("meu-bot-statusline"\);\n\s*const lista = \[ax, fx, /, "o cartão da Fila continua logo depois do dos Anexos, os dois vindos da tabela");
+  assert.match(pagina, /const ax = lugarDe\("meu-bot-anexos"\), fx = lugarDe\("meu-bot-fila"\), ex = lugarDe\("meu-bot-esforco"\), sx = lugarDe\("meu-bot-statusline"\);\n\s*const lista = \[ax, fx, /, "o cartão da Fila continua logo depois do dos Anexos, os dois vindos da tabela");
   // O cartão soma o direito e o módulo na máquina, e os botões dele vão pelo módulo: a prévia de Meus módulos e a ficha.
   assert.match(pagina, /vistaDoAdicional\(e, moduloNaMaquina\(regra\.modulo\), a, regra\) !== null;/);
   assert.match(pagina, /ad\.modulo = \{ id: regra\.modulo, repo: regra\.repo \};/);

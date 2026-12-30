@@ -27,7 +27,6 @@ import { anotarModulosDosAdicionais, assinarAdicional, conferirAdicional, estado
 import { excluirConversa } from "../conversa/excluir";
 import { assinarAcessoWeb, conferirAcessoWeb, estadoDoAcessoWeb, mudarAcessoWeb, permitirAcessoWeb, preferirNoAcessoWeb, removerNavegador } from "../acesso-web/acesso-web";
 import { ajustarAoPlano, assinarMaisContas, autorizarNovaConta, conferirMaisContas, estadoDasMaisContas } from "../agente/contas-claude-adicional";
-import { assinarEsforco, conferirEsforco, estadoDoEsforco } from "../conversa/esforco-adicional";
 import { anotarModulosDoTema, assinarTema, conferirTema, definirTema, desfazerTema, estadoDoTema, moduloMudou, usarTema } from "../tema/tema-adicional";
 import { assinarPerguntas, conferirPerguntas, estadoDasPerguntas, perguntasPendentes, responderPergunta } from "../conversa/perguntas";
 import { lerRespostas } from "../../shared/perguntas";
@@ -664,10 +663,6 @@ export function registerClientIpc(): void {
   handleClient("contas-claude:adicional-estado", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return estadoDasMaisContas(h.host); });
   handleClient("contas-claude:adicional-conferir", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return conferirMaisContas(h.host); });
   handleClient("contas-claude:adicional-assinar", async () => assinarMaisContas());
-  // O medidor de esforço do Claude como adicional (meu-bot-esforco): o estado nesta máquina, a releitura e o checkout.
-  handleClient("esforco:estado", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return estadoDoEsforco(h.host); });
-  handleClient("esforco:conferir", (event) => { const h = hostFromEvent(event); if (h === null) throw new Error("origem inválida"); return conferirEsforco(h.host); });
-  handleClient("esforco:assinar", async () => assinarEsforco());
   // O tema personalizado (módulo Tema pelo chat, adicional meu-bot-tema): o estado nesta janela, a compra e as mudanças.
   // O portão (o adicional e o módulo ligado na máquina da janela) é do tema-adicional.ts; voltar ao tema do app vale sempre.
   handleClient("tema:estado", (event, p: unknown) => { const h = ctxOf(event).host; lerModulosDaJanela(h); return estadoDoTema(h, (p as { fresco?: unknown } | null)?.fresco === true); });

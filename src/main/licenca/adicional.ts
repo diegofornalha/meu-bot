@@ -20,7 +20,7 @@ import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { modulosLigados } from "../modulos/modulos";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { criarImportacoes, criarLeituraDaLicenca, criarLeituraDosModulos, direitoAoAdicional, direitoPelaMaquina, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
+import { adicionalRodaNaMaquina, criarImportacoes, criarLeituraDaLicenca, criarLeituraDosModulos, criarVezDoTurno, direitoAoAdicional, direitoPelaMaquina, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
 import { acessoAddonNaLicenca, proOk, testeOk } from "./licenca";
 import { lerLicenca, licencaDaConta } from "./licenca-maquina";
 
@@ -107,6 +107,28 @@ export async function assertAdicional(addon: string, host: string, semDireito: s
 
 /** As máquinas em que o módulo deste adicional está ligado, pelo que cada uma disse por último. */
 export const maquinasDoAdicional = (regra: RegraDoAdicional): readonly string[] => hostsDoAdicional(regra.modulo);
+
+/** A máquina que não respondeu a um turno não é perguntada de novo a cada mensagem (adicional-core.ts › criarVezDoTurno). */
+const vezDoTurno = criarVezDoTurno(() => Date.now());
+/**
+ * O adicional num turno desta máquina: o direito e `roda` (o direito e o módulo dele ligado nela). É a pergunta do que
+ * o core faz por um adicional a cada mensagem (o nível de esforço do Claude), e por isso não segura o turno: a conta e
+ * o módulo anotado respondem sem rede. Na regra que aceita a licença da máquina, e só quando a conta não dá o direito,
+ * vale a licença lida há pouco; a que envelheceu é lida de novo, por no máximo `esperaMs` (passou disso, fica o que se
+ * sabia dela, e a leitura termina por trás para o turno seguinte; sem nada sabido, o direito não está provado). O
+ * módulo é o que a máquina disse por último (a janela dela o relê quando abre). Não lança.
+ */
+export async function adicionalNoTurno(addon: string, host: string, esperaMs: number): Promise<DireitoAoAdicional & { roda: boolean }> {
+  const regra = regraDoAdicional(addon);
+  if (regra === null) return { liberado: false, incluido: false, roda: false };
+  if (regra.maquina === true && !direitoDoAdicional(regra).liberado && vezDoTurno(host)) {
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([lerLicencaDaJanela(host, false).catch(() => undefined), new Promise<void>((ok) => { espera = setTimeout(ok, esperaMs); })]);
+    clearTimeout(espera); // a licença chegou antes: o timer não fica pendente
+  }
+  const d = direitoNaMaquina(regra, host);
+  return { ...d, roda: adicionalRodaNaMaquina(d, maquinasDoAdicional(regra), host) };
+}
 
 /**
  * O cartão da página Módulos, na janela desta máquina: o direito, se o módulo estava ligado nela na última leitura

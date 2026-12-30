@@ -95,7 +95,6 @@ import type { FimDoTurno } from "./recursos/api.js";
 import { adicionaisDeRecurso, adicionalLigado, aoMudarAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, ligarAdicionais } from "./recursos/adicionais.js";
 import { noDoGrupo, noDoGrupoAvulso } from "./conversa/linha-de-uso.js";
 import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMaisContas, ligarMaisContas, mudarMaisContas } from "./agente/contas-claude-adicional.js";
-import { aoMudarEsforco, assinarEsforco, conferirEsforco, estadoDoEsforco, ligarEsforcoAdicional, mudarEsforco } from "./conversa/esforco-adicional.js";
 import { aoMudarAcessoWeb, assinarAcessoWeb, conferirAcessoWeb, detalhesDoAcessoWeb, estadoDoAcessoWeb, ligarAcessoWeb, mudarAcessoWeb } from "./conversa/acesso-web.js";
 import { temAcessoWeb } from "../shared/acesso-web.js";
 import { temTema } from "../shared/tema.js";
@@ -2387,8 +2386,6 @@ if (caps.chat) ligarAdicionais();
 aoMudarAdicionais(() => paintContext(active()));
 ligarAcessoWeb($("acesso-web-line"), $("acesso-web-text"), () => modulosPage?.open());
 ligarMaisContas();
-// O adicional "Esforço do Claude": o botão do medidor (ligarEsforcoClaude) acompanha o estado dele.
-ligarEsforcoAdicional();
 // O adicional "Sugestões": o estado para o cartão da página Módulos (o cartão da conversa é o ligarPerguntas, abaixo).
 ligarSugestoes();
 inputEl.addEventListener("keydown", (ev) => {
@@ -2896,7 +2893,6 @@ void (async () => {
       // da lista de Tutoriais. No app de máquina fixa (o Compartilhado) não existe: lá a conta da pessoa vai para o rodízio.
       acessoWeb: !temAcessoWeb(caps) ? null : { estado: estadoDoAcessoWeb, assinar: assinarAcessoWeb, conferir: conferirAcessoWeb, mudar: mudarAcessoWeb, detalhes: detalhesDoAcessoWeb },
       // Adicional "Esforço do Claude" (bloco Adicionais): sem ele, o medidor não aparece na conversa (nem o cartão, antes da venda).
-      esforco: !caps.chat ? null : { estado: estadoDoEsforco, assinar: assinarEsforco, conferir: conferirEsforco, mudar: mudarEsforco },
       // Adicional "Tema pelo chat" (bloco Adicionais), que é também um módulo com repositório próprio: o cartão o instala e
       // liga nesta máquina, e "Personalizar" abre os campos dele em Configurações › Aparência.
       tema: !temTema(caps) ? null : { estado: estadoDoTema, assinar: assinarTema, conferir: conferirTema, mudar: mudarTema, configurar: () => abrirConfiguracoesEm("aparencia") },
@@ -2927,7 +2923,6 @@ void (async () => {
     aoMudarAdicionais(() => modulosPage?.repintarLista());
     aoMudarAcessoWeb(() => modulosPage?.repintarLista());
     aoMudarMaisContas(() => modulosPage?.repintarLista());
-    aoMudarEsforco(() => modulosPage?.repintarLista());
     aoMudarSugestoes(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
     aoMudarTema(() => { modulosPage?.repintarLista(); rethemeTerminals(); });

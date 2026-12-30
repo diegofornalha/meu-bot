@@ -5,7 +5,7 @@
  *
  * O direito vem da conta meu-bot (super admin ou o adicional) ou da licença da máquina da janela; o Pro e o teste
  * grátis não o incluem. É o app que o confere porque em Este Mac a licença da conta não chega ao backend local. Quem
- * não tem o direito não manda o cabeçalho, e o agente segue perguntando em texto. No molde de esforco-adicional.ts.
+ * não tem o direito não manda o cabeçalho, e o agente segue perguntando em texto.
  */
 import type { ModuloAssinarResultado, PerguntaResultado, PerguntasEstado, RespostaDaPergunta } from "../../shared/ipc";
 import { ADDON_SUGESTOES, criarFilaDePerguntas } from "../../shared/perguntas";

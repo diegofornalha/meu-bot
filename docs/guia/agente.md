@@ -316,16 +316,20 @@ e não alcança a interface do app: o caminho é a própria conversa, nos dois s
   `esforcos`, e isso pede Claude Code 2.1.111 ou mais novo (`cliTemEsforco`): uma CLI que não conhece a opção
   recusaria o turno. Só vale nos turnos do app; WhatsApp e módulos seguem o padrão da conta.
 - **Esforço como adicional** (`meu-bot-esforco`, 29 dez 2026). Ver e escolher o nível é um produto à parte, que o Pro
-  não inclui (o super admin sempre tem). Quem não o tem não vê as barrinhas (sem cadeado) e todo turno do app vai em
+  não inclui (o super admin sempre tem). Onde ele não vale não há barrinhas (sem cadeado) e todo turno do app vai em
   **Baixo**, esteja o produto à venda ou não (`esforcoDoTurno`, em `src/shared/esforco-claude.ts`; o main aplica em
   `src/main/conversa/esforco-adicional.ts › esforcoParaOTurno`, na conversa e na pergunta ao lado). Antes da venda só o
-  super admin e a cortesia o têm. O cartão de Módulos › Adicionais aparece para quem o tem ("Ligado") e, com o produto
-  à venda no catálogo do canal, como oferta; fora de venda, quem não o tem não vê o cartão (`cartaoEsforco` devolve
-  null, como o do Acesso pela web). A escolha guardada não se apaga: volta com a assinatura. O direito vem da licença
-  da conta, que responde sem rede (o super admin e quem assinou não esperam a máquina nem o catálogo), ou da licença
-  da máquina da janela: o main guarda por 5 min o que ela disse, para o turno não esperar a rede a cada mensagem, e
-  não segura o turno por mais de 3 s. Máquina sem resposta e nada sabido dela: o direito não está provado, e o turno
-  vai em Baixo.
+  super admin e a cortesia o têm. A escolha guardada não se apaga: volta com a assinatura.
+- **É um adicional com repositório** desde 30 dez 2026 (`ADICIONAIS_DO_APP`, `src/shared/adicionais.ts`;
+  [recursos.md](recursos.md#o-segundo-assim-o-esforço-do-claude-e-a-pergunta-de-cada-turno)): além do direito, pede o
+  módulo dele ligado na máquina da conversa, que o cartão de Módulos › Adicionais instala. Sem o módulo ligado, a
+  máquina responde em Baixo, inclusive para o super admin (`direitoOndeVale`). O cartão é o de todo adicional da
+  tabela: "Falta instalar", Ligado, Desligado e, com o produto à venda no catálogo do canal, a oferta; fora de venda,
+  quem não o tem não vê o cartão. O direito vem da licença da conta, que responde sem rede (o super admin e quem
+  assinou não esperam a máquina nem o catálogo), ou da licença da máquina da janela: o main guarda por 5 min o que
+  ela disse, para o turno não esperar a rede a cada mensagem, não segura o turno por mais de 3 s e não pergunta de
+  novo, por 30 s, à máquina que não respondeu (`adicionalNoTurno`, `src/main/licenca/adicional.ts`). Máquina sem
+  resposta e nada sabido dela: o direito não está provado, e o turno vai em Baixo.
 - **Planejar** é um perfil do backend (`planejar`), só com ferramentas de leitura e web (`SO_LEITURA`, em `--tools`
   e `--allowedTools`), sem permissão total e sem MCP nenhum (`--strict-mcp-config`). **Não use
   `--permission-mode plan`**: no `-p`, o Claude Code 2.1.358 ainda gravou arquivo pelo Bash nesse modo.

@@ -10,7 +10,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AdicionalEstado, EsforcoEstado, MaisContasEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AdicionalEstado, MaisContasEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
 import type { PreviaClaudeCode, SessaoClaudeCode } from "./importar-claude";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
@@ -385,12 +385,6 @@ export interface MeuBotClientApi {
   maisContasConferir(): Promise<MaisContasEstado>;
   /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
   maisContasAssinar(): Promise<ModuloAssinarResultado>;
-  /** O adicional Esforço do Claude nesta máquina: liberado (o medidor aparece na conversa), ou a oferta. */
-  esforcoEstado(): Promise<EsforcoEstado>;
-  /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */
-  esforcoConferir(): Promise<EsforcoEstado>;
-  /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
-  esforcoAssinar(): Promise<ModuloAssinarResultado>;
   /** O tema personalizado nesta janela: o adicional Tema pelo chat, o módulo na máquina dela e o tema guardado. `fresco`: relê a licença da máquina agora. */
   temaEstado(fresco?: boolean): Promise<TemaEstado>;
   /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */

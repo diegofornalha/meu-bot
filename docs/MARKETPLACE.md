@@ -114,15 +114,19 @@ app. O checklist muda nisto:
   num subdomínio (`docs/planos/acesso-pela-web.md` › Custo e riscos).
 - **Esforço do Claude** (`meu-bot-esforco`, R$ 97, 29 dez 2026): o medidor de esforço da conversa (quanto o Claude pensa
   antes de responder). Vale pela licença da conta ou da máquina da janela, **o Pro não o inclui** e o teste grátis também
-  não (decisão do dono: esforço alto gasta mais o limite de uso); o super admin sempre tem. Não há Ligar. **A trava não
-  espera a venda** (decisão do dono, 29 dez 2026): quem não o tem não vê o medidor (sem cadeado) e todo turno do app vai
-  no esforço Baixo, esteja o produto no catálogo do canal ou não. O cartão de Módulos só aparece para quem o tem
-  ("Ligado") ou, com o produto à venda, como oferta; fora de venda, quem não o tem não vê cartão nenhum. Quem o tem e
-  ainda não escolheu um nível numa máquina começa no Baixo, e o super admin no Máximo (`esforcoInicial`, em
-  `src/shared/esforco-claude.ts`). Falta criar o produto na AbacatePay: até lá, "Em breve" no Marketplace, e quem deve
-  ter o medidor sem pagar recebe a cortesia. Na compra de teste: com uma conta sem o adicional, a conversa não tem o
-  medidor e o cartão mostra "Assinar · R$ 97/mês"; paga, o medidor aparece sem reiniciar o app, no nível que a pessoa
-  tinha escolhido (ou no Baixo, se nunca escolheu).
+  não (decisão do dono: esforço alto gasta mais o limite de uso); o super admin sempre tem. É a linha dele em
+  `ADICIONAIS_DO_APP`, com `maquina` e sem `pro` (`src/shared/adicionais.ts`), e adicional com repositório desde 30 dez
+  2026 (`docs/guia/recursos.md`, "Adicional sem código de janela"): o cartão instala o módulo dele, e o medidor vale
+  nas conversas da máquina em que ele está ligado. **A trava não espera a venda** (decisão do dono, 29 dez 2026): onde
+  o adicional não vale (sem o direito, ou sem o módulo ligado na máquina) não há medidor (sem cadeado) e todo turno do
+  app vai no esforço Baixo, esteja o produto no catálogo do canal ou não. O cartão de Módulos só aparece para quem o
+  tem ("Falta instalar", Ligado ou Desligado) ou, com o produto à venda, como oferta; fora de venda, quem não o tem não
+  vê cartão nenhum. Quem o tem e ainda não escolheu um nível numa máquina começa no Baixo, e o super admin no Máximo
+  (`esforcoInicial`, em `src/shared/esforco-claude.ts`). Falta criar o produto na AbacatePay: até lá, "Em breve" no
+  Marketplace, e quem deve ter o medidor sem pagar recebe a cortesia. Na compra de teste: com uma conta sem o
+  adicional, a conversa não tem o medidor e o cartão mostra "Assinar · R$ 97/mês"; paga, o cartão passa a "Falta
+  instalar", com o botão Instalar, sem reiniciar o app; com o módulo instalado na máquina, o medidor aparece no nível
+  que a pessoa tinha escolhido (ou no Baixo, se nunca escolheu).
 - **Tema pelo chat** (`meu-bot-tema`, R$ 97, 29 dez 2026): as cores, o contraste e a fonte do app, em Configurações ›
   Aparência. Vale pela licença da conta ou da máquina da janela, **o Pro não o inclui** e o teste grátis também não; o
   super admin sempre tem. Diferente dos de cima, **traz um módulo**, que mora no repositório dele

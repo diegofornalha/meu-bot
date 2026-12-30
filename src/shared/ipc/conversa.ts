@@ -141,14 +141,6 @@ export interface AdicionalEstado extends Omit<AnexosEstado, "ligado"> {
 export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
 
 /**
- * O medidor de esforço do Claude como adicional (add-on meu-bot-esforco), no mesmo formato, pela conta ou pela licença
- * da máquina da janela. O Pro não o inclui e não há ligar e desligar (`ligado` acompanha `liberado`). Sem `liberado`
- * não há medidor e o turno vai em Baixo, esteja ele à venda ou não; `aVenda` só diz se o cartão tem o que oferecer, e
- * vem null para quem já o tem pela conta (o main não espera o catálogo). `incluido` (super admin) decide o nível inicial.
- */
-export type EsforcoEstado = AnexosEstado;
-
-/**
  * As Sugestões como adicional (add-on meu-bot-sugestoes), no mesmo formato, pela conta ou pela licença da máquina da
  * janela: liberado, o agente pode perguntar com opções para clicar nas máquinas em que o módulo dele está ligado. O Pro
  * e o teste grátis não o incluem e não há ligar e desligar aqui (`ligado` acompanha `liberado`; quem liga é o módulo).

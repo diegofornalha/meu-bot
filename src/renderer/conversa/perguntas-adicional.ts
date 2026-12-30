@@ -2,7 +2,7 @@
  * As Sugestões como adicional (add-on meu-bot-sugestoes), o estado na janela: o cartão da página Módulos desenha a
  * partir dele (modulos/modulos-sugestoes-core.ts › cartaoSugestoes); o main confere a conta e a licença da máquina
  * (main/conversa/perguntas.ts). O cartão que o agente abre na conversa é outro arquivo (conversa/perguntas.ts). No
- * molde de conversa/esforco-adicional.ts.
+ * molde de agente/contas-claude-adicional.ts.
  */
 import type { ModuloAssinarResultado, PerguntasEstado } from "../../shared/ipc";
 

@@ -157,7 +157,7 @@ test("main: o portão do envio é o do adicional na máquina da conversa, e o cl
 test("Módulos: o bloco Adicionais aparece também no app de um produto só (o Compartilhado), e o cartão dos anexos sai da tabela", () => {
   const pg = ler("src/renderer/modulos/modulos-page.ts");
   assert.equal((pg.match(/const adicionais = blocoAdicionais\(\); if \(adicionais !== null\) panel\.append\(adicionais\);/g) ?? []).length, 2, "com e sem produtos de módulos, fora da condição do Já incluído");
-  assert.match(pg, /const ax = lugarDe\("meu-bot-anexos"\), fx = lugarDe\("meu-bot-fila"\), sx = lugarDe\("meu-bot-statusline"\);\n\s*const lista = \[ax, fx, /, "o cartão dos Anexos continua o primeiro, com o da Fila logo depois");
+  assert.match(pg, /const ax = lugarDe\("meu-bot-anexos"\), fx = lugarDe\("meu-bot-fila"\), ex = lugarDe\("meu-bot-esforco"\), sx = lugarDe\("meu-bot-statusline"\);\n\s*const lista = \[ax, fx, /, "o cartão dos Anexos continua o primeiro, com o da Fila logo depois");
   assert.doesNotMatch(pg, /deps\.anexos\b|cartaoAnexos|DESCRICAO_ANEXOS/, "o cartão escrito à mão saiu");
   const r = ler("src/renderer/renderer.ts");
   assert.match(r, /adicionaisDeRecurso: !caps\.chat \? null : \{/);
