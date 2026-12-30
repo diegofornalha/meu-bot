@@ -52,7 +52,8 @@ import { pintarMenuDeModos } from "./conversa/menu-modos.js";
 import { CHAVE_FORA_DA_LATERAL, lerForaDaLateral, mudarForaDaLateral, PAGINAS_TIRAVEIS } from "./lib/paginas-na-lateral-core.js";
 import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
-import { inspectorLigado, ofereceInspector } from "../shared/inspector-modulo.js";
+import { inspectorLigado } from "../shared/inspector-modulo.js";
+import { MODULO_COBRINHA, MODULO_INSPECTOR, moduloDoAppNaMaquina } from "../shared/modulos-do-app.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
 import { paginaModulos } from "./modulos/modulos-crm.js";
 import { mountContaGoogle } from "./conta-google/conta-google-page.js";
@@ -205,7 +206,7 @@ const ctxImpl = {
   get ehVazia() { return ehVazia; },
   get telaVazia() { return telaVaziaAgora; },
   get cobrinhaPossivel() { return cobrinhaPossivel; },
-  get mudarCobrinha() { return mudarCobrinha; },
+  get cobrinhaLigada() { return cobrinhaLigada; },
   get moduloDaTelaVazia() { return moduloDaTelaVazia; },
   get prepararTelaVazia() { return prepararTelaVazia; },
   get abrirModuloDaTelaVazia() { return abrirModuloDaTelaVazia; },
@@ -2063,14 +2064,14 @@ async function restoreTabs(): Promise<void> {
 }
 
 function applySettings(view: SettingsView): void {
-  // O módulo da cobrinha mudou (nesta janela ou em outra): a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
-  const cobrinhaMudou = settings !== null && settings.cobrinha !== view.cobrinha;
+  // O módulo da cobrinha foi instalado, ligado, desligado ou removido nesta máquina: a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
+  const cobrinhaMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_COBRINHA, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_COBRINHA, windowHost);
   // Os anexos foram ligados ou desligados (nesta janela ou em outra): o clipe e o cartão releem o estado.
   const anexosMudou = settings !== null && settings.anexos !== view.anexos;
-  // O módulo Inspector (nesta janela ou em outra): a linha em Páginas e o cartão acompanham.
-  const inspectorMudou = settings !== null && settings.inspector !== view.inspector;
+  // O módulo Inspector (importado, ligado, desligado ou removido nesta máquina): a linha em Páginas acompanha.
+  const inspectorMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_INSPECTOR, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_INSPECTOR, windowHost);
   settings = view;
-  if (inspectorMudou) { sincronizarInspector(); modulosPage?.repintarLista(); }
+  if (inspectorMudou) sincronizarInspector();
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
   if (anexosMudou) void relerAnexos();
   setHostNicknames(view.hostNames);
@@ -2499,14 +2500,14 @@ let gmailPage: ReturnType<typeof mountGmail> | null = null;
 let contaGooglePage: ReturnType<typeof mountContaGoogle> | null = null;
 /** Página Computador, para o controle remoto (`pagina_abrir`) alcançar como as outras. */
 let computadorPage: ReturnType<typeof mountComputador> | null = null;
-/** A página Inspector: existe com o módulo ligado (página Módulos) ou na ficha que a põe na frente (shared/inspector-modulo.ts). */
+/** A página Inspector: existe com o módulo ligado (importado pelo link, em Meus módulos) ou na ficha que a põe na frente (shared/inspector-modulo.ts). */
 let inspectorPage: ReturnType<typeof mountInspector> | null = null;
 let inspectorComClique = false;
 /** A janela abriu com o Inspector fixado (📌) antes de a página existir: abre quando ela for montada. */
 let inspectorFixadoEsperando = false;
-/** A escolha (configurações) e a conta (o adicional Controle externo, de quem o Inspector depende), como chegaram até aqui. */
-const escolhaDoInspector = (): { ligado: boolean | null; liberado: boolean | null } => ({ ligado: settings === null ? null : settings.inspector, liberado: estadoDoControleExterno()?.liberado ?? null });
-/** O módulo Inspector foi ligado ou desligado (nesta janela ou em outra): a linha em Páginas acompanha; desligado, a aba dele fecha. */
+/** O módulo (ligado na máquina desta janela) e a conta (o adicional Controle externo, de quem o Inspector depende), como chegaram até aqui. */
+const escolhaDoInspector = (): { ligado: boolean | null; liberado: boolean | null } => ({ ligado: settings === null ? null : moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_INSPECTOR, windowHost), liberado: estadoDoControleExterno()?.liberado ?? null });
+/** O módulo Inspector foi ligado, desligado ou removido (nesta janela ou em outra): a linha em Páginas acompanha; sem ele, a aba dele fecha. */
 function sincronizarInspector(): void {
   const ligado = inspectorLigado(caps, escolhaDoInspector());
   const linha = $<HTMLButtonElement>("inspector-line");
@@ -2521,9 +2522,6 @@ function sincronizarInspector(): void {
 }
 /** Lida por função: quem monta a página é sincronizarInspector, e o TypeScript não vê a atribuição de dentro de outra função. */
 const paginaDoInspector = (): ReturnType<typeof mountInspector> | null => inspectorPage;
-async function mudarInspector(ligar: boolean): Promise<void> {
-  applySettings(await window.meuBot.setSettings({ inspector: ligar }));
-}
 /** Página própria de um app derivado (`caps.extensao`); null nos apps da tabela e quando o código dela não carregou. */
 let extensaoPage: PaginaDeExtensao | null = null;
 let modulosPage: ReturnType<typeof mountModulosPage> | null = null;
@@ -2545,17 +2543,14 @@ const modulosAqui = (): { visivel: boolean; temProdutos: boolean } => paginaModu
  */
 const cobrinhaPossivel = (): boolean | null => (!aberturaPronta ? null : caps.paginaUnica === null && modulosPage !== null && paginaAbre("modulos"));
 /** O que a tela sem aba nenhuma mostra agora: a página Módulos (o padrão), a cobrinha (módulo ligado, ou app sem Módulos) ou nada ainda. */
-const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: settings === null ? null : settings.cobrinha, temModulos: cobrinhaPossivel(), modulo: moduloDaTelaVazia() !== null });
+const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: cobrinhaLigada(), temModulos: cobrinhaPossivel(), modulo: moduloDaTelaVazia() !== null });
+/** O módulo da cobrinha está ligado na máquina desta janela, pela última vez que o app leu os módulos dela? null = as configurações ainda não chegaram. */
+const cobrinhaLigada = (): boolean | null => (settings === null ? null : moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_COBRINHA, windowHost));
 /** O módulo que a pessoa pôs na tela sem abas desta máquina ("Abrir ao fechar todas as abas", na ficha dele); null = nenhum. */
 const moduloDaTelaVazia = (): { id: string; rotulo: string } | null => modulosPage?.daTelaVazia() ?? null;
 const prepararTelaVazia = (): Promise<void> | null => modulosPage?.prepararTelaVazia() ?? null;
 /** Abre a página dele; se não dá (desligado, sem licença, máquina fora), o mesmo caminho da linha da lateral: a ficha ou a lista. */
 function abrirModuloDaTelaVazia(): void { const m = moduloDaTelaVazia(); if (m !== null) void modulosPage?.abrirDaLateral(m.id); }
-/** Liga ou desliga o módulo (cartão da página Módulos e tutorial 22); a escolha é do app e chega às outras janelas pelo settings:changed. */
-async function mudarCobrinha(ligar: boolean): Promise<void> {
-  applySettings(await window.meuBot.setSettings({ cobrinha: ligar }));
-  if (ligar) modulosPage?.escolherTelaVazia(null); // a cobrinha toma o lugar do módulo que estava na tela sem abas
-}
 /** Traz a página Módulos para a frente; false = esta janela não a tem. */
 function abrirModulos(): boolean {
   if (modulosPage === null || !paginaAbre("modulos")) return false;
@@ -2877,12 +2872,9 @@ void (async () => {
         mudar: mudarPaginaNaLateral,
       },
       aoMudarTelaVazia: () => { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); },
-      // O Inspector é um módulo do app (bloco Adicionais, ao lado do Controle externo, de que ele depende): ligar põe a linha dele em Páginas.
-      inspector: !ofereceInspector(caps) ? null : { escolha: escolhaDoInspector, mudar: mudarInspector, abrir: () => inspectorPage?.open() },
-      // O jogo da tela sem abas é um módulo de "Módulos gratuitos" (ou do "Já incluído", num derivado); "Como funciona" abre o tutorial dele, se este app o mostra.
+      // O jogo da tela sem abas é um módulo de "Módulos gratuitos", que se instala pelo cartão dele; "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
-        ligada: () => settings?.cobrinha === true,
-        mudar: mudarCobrinha,
+        ligada: () => cobrinhaLigada() === true,
         tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
       },
       // Adicional "Anexos na conversa" (bloco Adicionais): o estado é o do clipe (conversa/anexos.ts), em todo app com conversa.

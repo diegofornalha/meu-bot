@@ -7,6 +7,7 @@ import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
 import { el } from "../lib/dom.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
+import { MODULO_ACESSO_WEB, moduloDoAppEmAlguma } from "../../shared/modulos-do-app.js";
 import { AO_ENCERRAR, avisoDaOrdem, frasesDoSono, ordemDeAcesso, passoDaOrdem, sinalDaWeb, ultimoAcesso } from "../lib/acesso-web-core.js";
 
 let estado: AcessoWebEstado | null = null;
@@ -25,9 +26,10 @@ export const mudarAcessoWeb = async (ligar: boolean): Promise<void> => { mudou(a
  * pela confirmação do sistema (no main); desligar vale na hora. true = era a ordem, e a mensagem não segue.
  */
 export function ordemNaConversa(tab: Tab, texto: string): boolean {
-  const passo = passoDaOrdem(estado, ordemDeAcesso(texto));
+  const passo = passoDaOrdem(estado, ordemDeAcesso(texto), moduloDoAppEmAlguma(ctx.settings?.modulosDoApp, MODULO_ACESSO_WEB));
   if (passo === null) return false;
   if (passo === "assinar") { ctx.addNotice(tab, "O Acesso pela web é um adicional, à parte do plano. Para assinar: Módulos › Adicionais › Acesso pela web."); return true; }
+  if (passo === "instalar") { ctx.addNotice(tab, "Falta instalar o módulo do Acesso pela web: em Módulos › Adicionais › Acesso pela web, clique em Instalar. Depois é só pedir de novo."); return true; }
   void (passo === "ligar" ? window.meuBot.acessoWebPermitir() : window.meuBot.acessoWebMudar(false))
     .then((e) => { ctx.addNotice(tab, avisoDaOrdem(mudou(e))); })
     .catch((x: unknown) => { ctx.addNotice(tab, `Não deu para ${passo} o Acesso pela web: ${ipcErrorText(x)}`, "error"); });

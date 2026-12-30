@@ -35,6 +35,7 @@ import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector, pararInspector } from "../inspector/inspector";
 import { ERRO_MODULO_DESLIGADO } from "../inspector/inspector-core";
 import { inspectorLigadoAgora } from "../inspector/ligado";
+import { anotarModulosDoApp, moduloDoAppMudou } from "../modulos/modulos-do-app";
 import { despacharExtInvoke } from "../extensao/extensao-core";
 import { estadoDaExtensao } from "../extensao/registro";
 import { despacharRecurso, ligarRecurso, reaplicarRecursos, recursosInfo } from "../recursos/recursos";
@@ -318,12 +319,14 @@ export function registerClientIpc(): void {
   // Os módulos vêm do repositório de cada produto, baixado com git neste Mac (atualizarFontes).
   const semModulos = (): void => { if (!temModulos()) throw new Error("este app não tem módulos"); };
   // Toda listagem conta ao tema (tema/tema-adicional.ts) se o módulo Tema pelo chat está ligado na máquina: é o que faz a
-  // seção "Tema personalizado" aparecer em Configurações assim que a pessoa o liga, sem reiniciar. E conta aos adicionais
-  // que seguem o mesmo padrão (licenca/adicional.ts) em que máquina o módulo de cada um está ligado: mudou, os recursos
-  // são conferidos de novo e a janela dessa máquina ganha (ou perde) o dela.
-  const comTema = (host: string, listas: ModulosLista[]): ModulosLista[] => { anotarModulosDoTema(host, listas); if (anotarModulosDosAdicionais(host, listas)) reaplicarRecursos(); return listas; };
-  // O app acabou de ligar, desligar ou remover um módulo: o tema e os adicionais ficam sabendo sem esperar a listagem.
-  const mudouModulo = (host: string, id: string, ligado: boolean): void => { moduloMudou(host, id, ligado); if (moduloDoAdicionalMudou(host, id, ligado)) reaplicarRecursos(); };
+  // seção "Tema personalizado" aparecer em Configurações assim que a pessoa o liga, sem reiniciar. Conta também aos
+  // módulos do app que se instalam (a cobrinha, o Inspector e o Acesso pela web, modulos/modulos-do-app.ts) e aos
+  // adicionais com repositório (licenca/adicional.ts) em que máquina o módulo de cada um está ligado: quando o de um
+  // adicional muda, os recursos são conferidos de novo e a janela dessa máquina ganha (ou perde) o dela.
+  const comTema = (host: string, listas: ModulosLista[]): ModulosLista[] => { anotarModulosDoTema(host, listas); anotarModulosDoApp(host, listas); if (anotarModulosDosAdicionais(host, listas)) reaplicarRecursos(); return listas; };
+  // O app acabou de ligar, desligar ou remover um módulo: o tema, os módulos do app e os adicionais ficam sabendo sem
+  // esperar a listagem.
+  const mudouModulo = (host: string, id: string, ligado: boolean): void => { moduloMudou(host, id, ligado); moduloDoAppMudou(host, id, ligado); if (moduloDoAdicionalMudou(host, id, ligado)) reaplicarRecursos(); };
   // A janela que abre direto na conversa não passa pela página Módulos: quando ela pergunta pelo tema ou por um
   // adicional, o app lê na máquina dela só os módulos deles (licenca/adicional.ts) e anota como se tivesse listado.
   const MODULOS_DE_ADICIONAL: readonly string[] = [MODULO_TEMA, ...ADICIONAIS_DO_APP.map((r) => r.modulo)];
@@ -384,7 +387,7 @@ export function registerClientIpc(): void {
   handleClient("computador:acordar", async (event) => { const host = await comp(event); const st = await telaAcordar(host); log(`[computador] ${host}: acordar → ${st.erro ?? (st.rodando ? "no ar" : "parada")}`); return st; });
   handleClient("computador:instalar", async (event) => { const host = await comp(event); const r = await installTela(host); void registrar(host, "computador.instalar", "", r.ok ? "ok" : `código ${r.codigo ?? "timeout"}`); return r; });
   handleClient("computador:url", async (event) => telaUrl(await comp(event)));
-  // Inspector: só com o módulo ligado (página Módulos) ou na ficha que o põe na frente; senão o canal recusa.
+  // Inspector: só com o módulo ligado (importado pelo link, em Meus módulos) ou na ficha que o põe na frente; senão o canal recusa.
   handleClient("inspector:abrir", exigeCap("controleRemoto", async () => { if (!inspectorLigadoAgora()) { pararInspector(); throw new Error(ERRO_MODULO_DESLIGADO); } return abrirInspector(); }));
   // Página própria de um app derivado: o canal único por onde ela fala com o código do derivado no main. Só exige que
   // haja extensão (sem ela, ou com nome que ela não registrou, recusa); cada handler valida o que recebe.

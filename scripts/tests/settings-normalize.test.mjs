@@ -44,11 +44,15 @@ test("openDirect: true por padrão, respeita false", () => {
   assert.equal(normalizeSettings({ openDirect: "x" }).openDirect, true);
 });
 
-test("cobrinha: o módulo nasce desligado (a tela sem abas é a página Módulos); só true liga", () => {
-  assert.equal(defaultSettings().cobrinha, false);
-  assert.equal(normalizeSettings({}).cobrinha, false);
-  assert.equal(normalizeSettings({ cobrinha: true }).cobrinha, true);
-  for (const v of ["sim", 1, null]) assert.equal(normalizeSettings({ cobrinha: v }).cobrinha, false);
+test("módulos do app que se instalam: nascem sem máquina nenhuma (a tela sem abas é a página Módulos); só o que o main anotou vale", () => {
+  assert.deepEqual(defaultSettings().modulosDoAppHosts, {});
+  assert.deepEqual(normalizeSettings({}).modulosDoAppHosts, {});
+  // Só os módulos da tabela, com máquinas válidas e sem repetir; o que sobra vazio some.
+  assert.deepEqual(normalizeSettings({ modulosDoAppHosts: { cobrinha: ["local", "local", "vm-1", "", 7, "tem espaço"], inspector: [], "acesso-web": "local", outro: ["local"] } }).modulosDoAppHosts, { cobrinha: ["local", "vm-1"] });
+  for (const v of ["sim", 1, null, [], ["cobrinha"]]) assert.deepEqual(normalizeSettings({ modulosDoAppHosts: v }).modulosDoAppHosts, {});
+  // As escolhas de antes (o Ligar do cartão) não viram módulo instalado: quem tinha a cobrinha ou o Inspector ligados instala uma vez.
+  const antigo = normalizeSettings({ cobrinha: true, inspector: true });
+  assert.equal("cobrinha" in antigo, false); assert.equal("inspector" in antigo, false); assert.deepEqual(antigo.modulosDoAppHosts, {});
 });
 
 test("abaFixa: padrão até escolher (Tutoriais ou a do produto); conversa desafixa; lixo volta ao padrão", () => {

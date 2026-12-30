@@ -1,13 +1,16 @@
 /**
- * O módulo "Jogo da cobrinha" (bloco "Já incluído" da página Módulos), a parte pura (testada): o que a tela sem aba
+ * O módulo "Jogo da cobrinha" (bloco "Módulos gratuitos" da página Módulos), a parte pura (testada): o que a tela sem aba
  * nenhuma mostra e o que o cartão do módulo diz. Decisão do dono em 19 dez 2026: a cobrinha deixou de ser a tela
- * vazia de todo mundo e virou um módulo que a pessoa liga se quiser; desligado (o padrão), fechar todas as abas traz a
- * página Módulos. A escolha é do app (settings `cobrinha`), não da máquina: a cobrinha roda neste computador. Sem DOM.
+ * vazia de todo mundo e virou um módulo que a pessoa põe se quiser; sem ele (o padrão), fechar todas as abas traz a
+ * página Módulos. Desde 29 dez 2026 o módulo se instala (shared/modulos-do-app.ts): o cartão começa em "Instalar", o
+ * módulo aparece em Meus módulos (Atualizar, Remover) e a cobrinha vale na máquina em que ele está ligado. O jogo em
+ * si continua no app (snake.ts). Sem DOM.
  *
  * Desde 26 dez 2026 a pessoa também pode pôr ali a página de um módulo (um jogo importado pelo link, por exemplo): "Abrir
  * ao fechar todas as abas", na ficha dele. Essa escolha é por máquina, neste computador, e vem antes da cobrinha.
  * Desde 28 dez 2026 a caixa já vem marcada no módulo com página que é ligado pela primeira vez (telaVaziaPadrao).
  */
+import { situacao } from "./modulos-ficha.js";
 import { lerDaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 
 /** O que ocupa a tela quando todas as abas fecham; "nada" = a janela ainda está abrindo (não se sabe o que vale). */
@@ -41,8 +44,8 @@ export function telaVaziaPadrao(e: { vistos: readonly string[] | null; daPessoa:
 }
 
 /**
- * `cobrinha`: o módulo está ligado? (null = as configurações ainda não chegaram.) `temModulos`: esta janela tem a página
- * Módulos? (null = a janela ainda está montando as páginas.) App sem a página Módulos não tem onde ligar nem desligar
+ * `cobrinha`: o módulo está ligado nesta máquina? (null = as configurações ainda não chegaram.) `temModulos`: esta janela tem a página
+ * Módulos? (null = a janela ainda está montando as páginas.) App sem a página Módulos não tem onde instalar nem tirar
  * o módulo: lá a cobrinha continua sendo a tela vazia, como sempre foi. `modulo`: há a página de um módulo escolhida?
  */
 export function telaVazia(e: { cobrinha: boolean | null; temModulos: boolean | null; modulo: boolean }): TelaVazia {
@@ -60,18 +63,36 @@ export const COBRINHA = {
   tutorial: "cobrinha",
 } as const;
 
+/** O módulo nesta máquina, pela lista da página. "sem-resposta": a máquina não respondeu, e não dá para dizer que falta instalar. */
+export type ModuloDaCobrinha = Parameters<typeof situacao>[0] | "fora" | "lendo" | "sem-resposta";
+
 export interface CobrinhaCartaoVista {
-  selo: { texto: string; classe: "" | "pill-on" };
-  /** O que acontece hoje ao fechar todas as abas. */
+  selo: { texto: string; classe: "" | "pill-on" | "pill-off" };
+  /** O que acontece hoje ao fechar todas as abas, ou o que falta para a cobrinha valer. */
   linha: string;
-  /** O botão do cartão: liga (principal) ou desliga (discreto). */
-  acao: { rotulo: string; ligar: boolean };
+  /**
+   * Os botões: "instalar" abre a prévia de Meus módulos com o repositório dele; "ligar" e "abrir" levam à ficha do
+   * módulo (é lá que se desliga; remover é em Meus módulos); "usar" põe a cobrinha no lugar do módulo que está na tela sem abas.
+   */
+  acoes: readonly { acao: "instalar" | "ligar" | "abrir" | "usar"; rotulo: string; principal: boolean }[];
 }
 
-/** `modulo`: o nome do módulo que está na tela sem abas no lugar dela (null = nenhum). Ligar a cobrinha o tira de lá. */
-export function cartaoCobrinha(ligada: boolean, modulo: string | null = null): CobrinhaCartaoVista {
-  if (modulo !== null) return { selo: { texto: "Desligado", classe: "" }, linha: `Ao fechar todas as abas: ${modulo}.`, acao: { rotulo: "Ligar", ligar: true } };
-  return ligada
-    ? { selo: { texto: "Ligado", classe: "pill-on" }, linha: "Ao fechar todas as abas: a cobrinha.", acao: { rotulo: "Desligar", ligar: false } }
-    : { selo: { texto: "Desligado", classe: "" }, linha: "Ao fechar todas as abas: esta página (o padrão).", acao: { rotulo: "Ligar", ligar: true } };
+/**
+ * O cartão. `sabia`: o app já tinha visto o módulo ligado nesta máquina (vale enquanto a lista dela não chega).
+ * `noLugar`: o nome do módulo que está na tela sem abas no lugar da cobrinha (null = nenhum).
+ */
+export function cartaoCobrinha(naMaquina: ModuloDaCobrinha, sabia: boolean, noLugar: string | null = null): CobrinhaCartaoVista {
+  // O que a tela sem abas mostra sem a cobrinha, e com ela.
+  const sem = noLugar !== null ? `Ao fechar todas as abas: ${noLugar}.` : "Ao fechar todas as abas: esta página (o padrão).";
+  const com = noLugar !== null ? `Ao fechar todas as abas: ${noLugar}.` : "Ao fechar todas as abas: a cobrinha.";
+  if (naMaquina === "fora") return { selo: { texto: "Grátis", classe: "" }, linha: `${sem} Instale para a cobrinha ocupar a tela: o módulo já sai ligado.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }] };
+  if (naMaquina === "lendo" || naMaquina === "sem-resposta") {
+    // Sem a lista da máquina, vale o que o app já sabia dela; o que ele não sabe, diz que não sabe.
+    if (sabia) return { selo: { texto: "Ligado", classe: "pill-on" }, linha: com, acoes: [] };
+    return { selo: { texto: "Grátis", classe: "" }, linha: naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina.", acoes: [] };
+  }
+  const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
+  if (!naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${sem} Ligue o módulo para a cobrinha ocupar a tela.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, abrir] };
+  if (noLugar !== null) return { selo: situacao(naMaquina), linha: `${com} Foi escolhido na ficha dele.`, acoes: [{ acao: "usar", rotulo: "Usar a cobrinha", principal: true }, abrir] };
+  return { selo: situacao(naMaquina), linha: `${com} Para tirar, remova em Meus módulos.`, acoes: [abrir] };
 }

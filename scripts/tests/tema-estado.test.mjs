@@ -96,7 +96,7 @@ test("os canais e o aviso existem dos três lados, e ligar o módulo chega a Con
   assert.ok(preload.includes('"tema:changed"'));
   for (const canal of ["modulos:listar", "modulos:atualizar-fonte"]) assert.match(cliente, new RegExp(`handleClient\\("${canal}"[^\\n]*return comTema\\(h\\.host, `), canal);
   // Os três avisam por um lugar só (mudouModulo), e a primeira coisa que ele faz é contar ao Tema: quem mais depende
-  // de um módulo ligado na máquina (os adicionais com repositório) entra depois, na mesma linha.
+  // de um módulo ligado na máquina (os módulos do app e os adicionais com repositório) entra depois, na mesma linha.
   assert.match(cliente, /const mudouModulo = \(host: string, id: string, ligado: boolean\): void => \{ moduloMudou\(host, id, ligado\);/, "o aviso ao Tema");
   for (const [canal, ligado] of [["ligar", "true"], ["desligar", "false"], ["remover", "false"]]) assert.match(cliente, new RegExp(`handleClient\\("modulos:${canal}"[^\\n]*if \\(r\\.ok\\)[^\\n]*mudouModulo\\(h\\.host, id, ${ligado}\\)`), canal);
   // Configurações não grava o tema da pessoa pelo canal comum: só os canais acima passam pelo portão.

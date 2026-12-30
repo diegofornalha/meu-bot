@@ -79,10 +79,11 @@ export interface SettingsView {
   instagramavel: boolean;
   /** Aba fixada (📌) que fica na frente ao abrir a janela. */
   abaFixa: AbaFixa;
-  /** Módulo "Jogo da cobrinha": com todas as abas fechadas, a cobrinha ocupa a tela; desligado (o padrão), quem aparece é a página Módulos. */
-  cobrinha: boolean;
-  /** Módulo "Inspector" ligado: a linha Inspector em Páginas (shared/inspector-modulo.ts). Desligado é o padrão. */
-  inspector: boolean;
+  /**
+   * Os módulos do app que se instalam (shared/modulos-do-app.ts: a cobrinha, o Inspector e o Acesso pela web): as
+   * máquinas em que cada um está ligado, pela última vez que o app leu os módulos de cada uma. Só o main escreve.
+   */
+  modulosDoApp: Readonly<Record<string, readonly string[]>>;
   /** Adicional "Anexos na conversa" ligado neste app; null = nunca escolhido (o padrão: ligado só para o super admin). O que vale é o `ligado` de AnexosEstado. */
   anexos: boolean | null;
   /** Repositório de módulos (só nos apps com módulos); "" = o padrão do produto. */
@@ -119,8 +120,6 @@ export interface SettingsUpdate {
   corretorOrtografico?: boolean;
   notificacaoSom?: boolean;
   recursosAvancados?: boolean;
-  cobrinha?: boolean;
-  inspector?: boolean;
   anexos?: boolean;
   aceleracaoHardware?: boolean;
   abaFixa?: AbaFixa;  /** Modo de depuração: true/false grava; null volta ao padrão da variante. */

@@ -1,6 +1,7 @@
 /**
  * O módulo Inspector está ligado neste app agora? A regra é shared/inspector-modulo.ts (a mesma da janela); aqui só
- * se juntam as capacidades do app, a escolha gravada nas configurações e a conta (o adicional Controle externo).
+ * se juntam as capacidades do app, o módulo (importado pelo link e ligado em alguma máquina deste app, settings ›
+ * modulosDoAppHosts) e a conta (o adicional Controle externo).
  */
 import { inspectorLigado } from "../../shared/inspector-modulo";
 import { getInspectorModulo } from "../app/settings";
