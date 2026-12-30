@@ -14,6 +14,7 @@ const { capsFor, parseFichaExterna, fichaEmbutida, registrarDerivado } = require
 const { normalizeSettings, defaultSettings } = require("../../dist/main/app/settings-normalize.js");
 const { ERRO_INSPECTOR_DESLIGADO, ERRO_SEM_ADICIONAL, entradaDoControle, ficaDepoisDoInspector, paginasDoControle } = require("../../dist/main/controle-remoto/controle-remoto-core.js");
 const { ERRO_MODULO_DESLIGADO, ERRO_PAROU_SUBINDO } = require("../../dist/main/inspector/inspector-core.js");
+const { ADICIONAIS_DO_APP, regraDoModulo } = require("../../dist/shared/adicionais.js");
 const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
 const ler = (f) => fs.readFileSync(path.join(raiz, f), "utf8");
 const TUDO = { ligado: true, liberado: true };
@@ -68,6 +69,27 @@ test("não há cartão do Inspector na página Módulos: ele entra só pelo link
   // O módulo que se importa: o id do modulos.json do repositório dele é o que o app reconhece.
   assert.equal(MODULO_INSPECTOR, "inspector"); assert.equal(REPO_INSPECTOR, "https://github.com/meu-bot-modulos/meu-bot-inspector");
   assert.ok(MODULOS_DO_APP.some((m) => m.modulo === MODULO_INSPECTOR && m.repo === REPO_INSPECTOR));
+});
+
+test("o Inspector não volta para Módulos › Adicionais pela tabela dos adicionais com repositório", () => {
+  // O dono repetiu no mesmo dia, com a Fila já nesse padrão: "Inspector não deve estar mais em Adicionais". Cada linha
+  // de ADICIONAIS_DO_APP (shared/adicionais.ts) vira um cartão em Adicionais sozinha: a página lista todo recurso que
+  // se diz adicional (modulos-page.ts › blocoAdicionais), e um recurso só pode se dizer adicional de um add-on dessa
+  // tabela (recursos-core.ts › parseAdicional). O código do Inspector pode ir para o repositório dele; o cartão não volta.
+  for (const r of ADICIONAIS_DO_APP) {
+    assert.notEqual(r.modulo, MODULO_INSPECTOR, `${r.addon}: o módulo do Inspector não é de um adicional`);
+    assert.notEqual(r.repo, REPO_INSPECTOR, `${r.addon}: o repositório do Inspector não é de um adicional`);
+    assert.doesNotMatch(`${r.addon} ${r.recurso} ${r.slug}`, /inspector/i, "o Inspector não é um adicional com cartão");
+  }
+  assert.equal(regraDoModulo(MODULO_INSPECTOR), null);
+  assert.match(ler("src/main/recursos/recursos-core.ts"), /const regra = regraDoAdicional\(a\["addon"\]\);/, "o manifesto de um recurso só cita add-on da tabela");
+  // O bloco Adicionais da página: a função inteira, do nome até a chave que a fecha.
+  const pagina = ler("src/renderer/modulos/modulos-page.ts");
+  const ini = pagina.indexOf("  function blocoAdicionais()"), fim = pagina.indexOf("\n  }\n", ini);
+  assert.ok(ini > 0 && fim > ini, "o bloco Adicionais da página foi achado");
+  const bloco = pagina.slice(ini, fim);
+  assert.match(bloco, /el\("h3", "", "Adicionais"\)/);
+  assert.doesNotMatch(bloco, /inspector/i, "o bloco Adicionais não cita o Inspector");
 });
 
 test("o main obedece o módulo: abrir, anexar o <webview>, o pagina_abrir e o encerramento quando ele sai da última máquina", () => {
