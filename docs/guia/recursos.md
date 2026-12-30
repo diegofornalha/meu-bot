@@ -53,16 +53,20 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   para sempre. O código do módulo não entra no app; só é conferido.
 
 O primeiro é a **Fila de mensagens**: [meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila), na organização
-`meu-bot-modulos`, com o nome do add-on. Os outros seguem a mesma receita, um por PR:
+`meu-bot-modulos`, com o nome do add-on. O segundo são os **Anexos na conversa**:
+[meu-bot-anexos](https://github.com/meu-bot-modulos/meu-bot-anexos), que pediu o contrato 3 (os arquivos das
+mensagens). Os outros seguem a mesma receita, um por PR:
 
 1. Repositório novo do molde da Fila: `modulos.json` e a pasta do módulo (um só, `produto` igual ao add-on),
-   `recurso.json` com `api: 2` e `adicional`, `codigo/`, `contrato/` e `tests/`. Público, em `meu-bot-modulos`,
-   com o nome do add-on.
+   `recurso.json` com `adicional` e a `api` que o código usa (`2`, ou `3` se ele mexe nos arquivos das mensagens),
+   `codigo/`, `contrato/` e `tests/`. Público, em `meu-bot-modulos`, com o nome do add-on.
 2. Uma linha em `ADICIONAIS_DO_APP`, com a regra que o adicional já tinha (o teste inclui?) e o módulo e o repositório
    dele.
 3. O código e os testes dele saem daqui e vão para lá. O que ele precisa do app e a API ainda não dá entra no
    contrato, **para todos**: nada de atalho só para um recurso. A chave de liga-e-desliga dele em `settings.json`
-   sai: quem liga é o módulo, por máquina.
+   sai: quem liga é o módulo, por máquina. Contrato que muda (uma função nova, ou só um comentário) pede a cópia nova
+   em `contrato/` de **cada repositório já publicado**: o CI de cada um compara a cópia dele com os dois arquivos
+   daqui e fica vermelho na rodada seguinte ao merge.
 4. O hash do commit em `recursos.json`, com o mesmo repositório da tabela, e a prova na tela: o cartão em "Falta
    instalar", a prévia, o módulo em Meus módulos, a função na máquina que tem o módulo e a falta dela na que não tem.
 5. No changelog, a frase para quem já usava: instalar uma vez em cada máquina onde quer o adicional.
@@ -84,12 +88,13 @@ modulos.json        só no de um adicional: a ficha do módulo que o cartão ins
 ```
 
 `recurso.json`: `id` (minúsculas, dígitos e hífen, 2 a 31 caracteres; vira pasta no asar e chave em settings.json),
-`api` (a versão do contrato: `1` ou `2`), `rotulo` (até 60 caracteres, o texto do interruptor ou o nome do cartão),
+`api` (a versão do contrato: `1`, `2` ou `3`), `rotulo` (até 60 caracteres, o texto do interruptor ou o nome do cartão),
 `descricao` (até 300, a frase embaixo dele) e `versao`. Quem lê e recusa é um só, `parseManifesto`
 (`src/main/recursos/recursos-core.ts`), usado pelo empacotamento e pelo app aberto.
 
 O contrato **2** só acrescenta (o recurso que fala 1 segue valendo, sem mudar nada): a `conversa` na janela e, no
-manifesto, o campo `adicional`, que só vale com `"api": 2`:
+manifesto, o campo `adicional`, que pede `"api": 2` ou mais. O **3** acrescenta à `conversa` os arquivos das
+mensagens e o aviso (seção "O contrato"); o manifesto é o mesmo:
 
 ```json
 "adicional": {
@@ -154,6 +159,8 @@ Desde o contrato 2, a **conversa** (`api.conversa`): as abas de conversa desta j
 | `porNaCaixa(conversa, texto)` | Põe o texto na caixa da conversa (no rascunho dela, se não está à frente), numa linha nova |
 | `focarCaixa()` | Devolve o foco à caixa, depois do clique num botão do recurso |
 | `acimaDaCaixa()` | O espaço do recurso acima do campo de escrever, dentro do cartão dele: um elemento vazio, um por recurso |
+| `cuidarDosArquivos(quem)` (contrato 3) | Fica com os arquivos das mensagens: guarda, por conversa, os que vão com a próxima. O app traz os arquivos (o clipe ao lado do Novo e o arrastar para a caixa) e os entrega a `quem.chegaram(conversa, arquivos, pastas)`; pergunta `quem.daVez(conversa)` quando a mensagem sai, chama `quem.sairam(conversa)` quando ela saiu e `quem.voltaram(conversa, arquivos)` quando o app a recusou antes de o agente receber. Devolve os limites que o processo principal cobra (`{ porMensagem, bytesPorArquivo }`), para o recurso avisar antes. Sem ninguém inscrito, o clipe não existe e o arquivo solto na caixa vira um aviso que leva à página Módulos |
+| `avisar(conversa, texto)` (contrato 3) | Uma linha de aviso na conversa, no tom de atenção: o que a pessoa precisa ler sobre algo que o recurso deixou de fazer. `false` = a conversa não está aberta nesta janela |
 
 Ao desmontar, o core chama o `desmontar` do recurso (que ainda fala com a conversa: a Fila devolve à caixa o que
 esperava), solta os ouvintes dele e tira o que ele pôs acima da caixa. Para desenhar, o recurso usa os tokens do app
@@ -208,7 +215,19 @@ O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesm
   avisam a cada passo (caixa repintada, fim do turno, conversa liberada, envio à mão, conversa fechada) e os ganchos
   repartem para quem se inscreveu. Ouvinte que lança fica no console e os outros seguem; o recurso que lança ao ficar
   com uma mensagem não a engole (ela continua na caixa). O `<div id="acima-da-caixa">` do `index.html` é o espaço
-  genérico acima do campo: cada recurso ganha um bloco dele ali dentro.
+  genérico acima do campo: cada recurso ganha um bloco dele ali dentro, em ordem do id do recurso
+  (`lugarAcimaDaCaixa`), para o desenho não depender de qual módulo a pessoa instalou primeiro: os arquivos que
+  esperam (anexos) ficam acima da fila de mensagens (fila), como antes de cada um ter repositório.
+- **Os arquivos das mensagens** ficam repartidos assim: o app traz o arquivo (o clipe `#btn-attach`, o seletor do
+  sistema pelo canal `anexos:escolher` e o arrastar para a caixa, `src/renderer/conversa/anexos.ts`), leva cada um até
+  a máquina do agente e escreve os nomes na bolha; o recurso guarda a lista de cada conversa e a desenha. O que o
+  recurso devolve em `daVez` passa por `arquivosConferidos` (`ganchos.ts`: só entrada bem formada, sem repetir o
+  caminho, até o limite por mensagem), e o processo principal confere tudo de novo: `assertAnexos(host)`
+  (`src/main/conversa/anexos.ts`) só deixa a mensagem com arquivos sair para a máquina em que o adicional roda (o
+  direito na conta e o módulo ligado nela, pela tabela), e `arquivoDe` relê cada arquivo no disco. Recurso que lança
+  num desses quatro passos fica no console, e a mensagem sai sem arquivo ou não sai: a conversa não quebra. O clipe
+  só aparece com alguém inscrito (`pintarClipe`), e a caixa responde ao arrastar sempre com `dropEffect = "copy"`:
+  com `"none"` o Chromium não entrega o `drop`, e o aviso de quem não tem o adicional nunca apareceria.
 - **O core é dono dos ganchos do Navegador** (`src/main/navegador/nav-ganchos.ts`). O Electron aceita um
   `onResponseStarted` só por sessão: o core registra esse um, filtrado na união dos tipos pedidos, e reparte para os
   inscritos. Sem inscrito, a sessão não escuta nada. Encerrar o recurso solta as inscrições antes de chamar o
@@ -266,19 +285,22 @@ quem ativar e quem roda), `nav-ganchos-core.test.mjs` (Referer, tipos da escuta)
 desmontar, falhas, ordem das mudanças, a conversa de cada recurso, Configurações sem os adicionais),
 `recurso-empacotar.test.mjs` (lista, quem leva o quê, o repositório do adicional igual ao da tabela, busca do commit
 num repositório git temporário, cópia mexida, compilação, recusas, o adicional sem o módulo dele e o recurso adicional
-de exemplo rodando sobre os ganchos), `ganchos-conversa.test.mjs` (o encaixe da conversa) e
-`adicional-de-recurso.test.mjs` (a tabela, o direito, o módulo por máquina e o cartão, estado por estado, comparado
-com o do Tema e o das Sugestões). A regra, a tela e o módulo da Fila são testados no repositório dela.
+de exemplo rodando sobre os ganchos), `ganchos-conversa.test.mjs` (o encaixe da conversa, com quem cuida dos arquivos
+e o aviso do contrato 3), `adicional-de-recurso.test.mjs` (a tabela, o direito, o módulo por máquina e o cartão,
+estado por estado, comparado com o do Tema e o das Sugestões) e `anexos.test.mjs` (o que ficou no app dos arquivos
+das mensagens: o transporte, o portão do envio, o clipe, o arrastar e o aviso de quem solta um arquivo sem o
+adicional). A regra, a tela e o módulo da Fila e dos Anexos são testados no repositório de cada um.
 
 ## O que ficou de fora
 
 - Recurso escolhido pela ficha de um app derivado: o derivado leva os que são adicionais e nenhum outro.
 - Repositório de recurso privado: o CI do Windows precisaria de credencial.
-- Adicional que o Pro inclui: a tabela ainda não tem o campo (a Fila não é do Pro), e o cartão diz "o Pro não inclui";
-  entra com o primeiro que precisar.
-- Adicional liberado pela licença da máquina: a tabela só olha a conta, como a Fila sempre fez. O Tema e as Sugestões
-  aceitam as duas; quando o código deles vier para o repositório de cada um, o campo entra.
-- O código dos outros adicionais ainda mora aqui: Anexos, Status line, Esforço do Claude, Inspector e Acesso pela web,
+- Adicional que o Pro inclui: a tabela ainda não tem o campo (a Fila e os Anexos não são do Pro), e o cartão diz "o
+  Pro não inclui"; entra com o primeiro que precisar (a Status line).
+- Adicional liberado pela licença da máquina: a tabela só olha a conta, como a Fila e os Anexos sempre fizeram. O
+  Tema e as Sugestões aceitam as duas; quando o código deles vier para o repositório de cada um, o campo entra.
+- Arquivo pela entrada rápida e pelo `conversa_enviar` do controle externo: os dois seguem só com texto.
+- O código dos outros adicionais ainda mora aqui: Status line, Esforço do Claude, Inspector e Acesso pela web,
   e também o do Tema pelo chat e o das Sugestões, que já têm o módulo no repositório deles. Cada um é uma PR própria,
   pela receita acima. Mais contas do Claude (uma regra sobre o painel de contas, que é de todos) e o Controle externo
   (o servidor usa quase o app inteiro) ficam para o fim, com os números dos anteriores na mão.
@@ -295,3 +317,26 @@ A fila em si é a mesma: o mesmo bloco acima da caixa, os mesmos botões. Muda c
   escrever de cada conversa. Antes, com a Fila desligada, as que já estavam na fila continuavam saindo.
 - **A pausa é da fila, não da conversa**: esvaziar à mão uma fila pausada (com o ✕) não deixa a pausa para a próxima
   mensagem que entrar.
+
+## O que mudou para quem usa os Anexos (29 dez 2026)
+
+O clipe, as etiquetas acima da caixa e os limites (10 arquivos por mensagem, 30 MB cada) são os mesmos. Muda como o
+adicional se liga, e três bordas:
+
+- **Instalar, por máquina.** O cartão deixou de ter Ligar e Desligar direto: com o adicional na conta ele mostra
+  "Falta instalar", e Instalar importa o módulo do repositório dos Anexos, que aparece em Meus módulos. O clipe e o
+  arrastar valem nas conversas da máquina em que o módulo está ligado. Quem já usava instala uma vez em cada máquina
+  onde os quer: a escolha antiga (a chave `anexos` de `settings.json`) não é mais lida, e até instalar o clipe não
+  aparece. Vale também para o super admin, que antes nascia com eles ligados.
+- **O aviso de quem solta um arquivo sem o adicional agora aparece.** A caixa respondia ao arrastar com
+  `dropEffect = "none"` quando os anexos não valiam, e com isso o Chromium nem entrega o `drop`: o aviso com o preço
+  e "Abrir Módulos", escrito desde 19 dez, não aparecia num arrastar de verdade (medido no app pelo protocolo
+  DevTools: com `none` a caixa recebe `dragenter`, `dragover` e `dragleave`; com `copy`, o `drop` com o arquivo). A
+  caixa passa a aceitar sempre e, sem ninguém cuidando dos arquivos, mostra o aviso: a oferta para quem não tem o
+  adicional, e "falta o módulo nesta máquina" para quem tem.
+- **Desligar ou remover o módulo com arquivos esperando** (ou perder o adicional) tira as etiquetas: aqueles arquivos
+  não vão com a mensagem seguinte. O texto que estava na caixa continua lá.
+- **A mensagem com arquivos é conferida por máquina** no processo principal: sair para uma máquina sem o módulo é
+  recusado com a frase que manda instalar, o texto volta para a caixa e os arquivos voltam para a lista (enquanto o
+  recurso está montado na janela). Só acontece numa corrida, com o módulo desligado entre o anexar e o enviar: na
+  janela de uma máquina sem o módulo não há clipe.

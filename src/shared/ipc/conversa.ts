@@ -98,13 +98,17 @@ export interface ChatMessage {
   pelaWeb?: true;
 }
 
-/** Um arquivo escolhido para anexar, ainda neste computador (o chip da barra de escrever). */
+/** Um arquivo escolhido para anexar, ainda neste computador (o `ArquivoDaMensagem` do contrato do recurso, src/renderer/recursos/api.ts). */
 export interface AnexoEscolhido { caminho: string; nome: string; bytes: number }
-/** O clipe da barra de escrever: a conta tem o add-on, ou a oferta do catálogo (null = não está à venda pelo app agora). */
+/**
+ * O estado de um adicional com liga-e-desliga no cartão: a conta tem o add-on, ou a oferta do catálogo (null = não
+ * está à venda pelo app agora). O nome vem do primeiro que teve cartão, os Anexos na conversa, que hoje seguem a
+ * tabela (`AdicionalEstado`, abaixo); os outros estados continuam com este formato.
+ */
 export interface AnexosEstado {
   /** A conta tem o adicional (comprado, ou incluído para o super admin). */
   liberado: boolean;
-  /** Ligado neste app (página Módulos): só liberado e ligado, o clipe aparece e o arrastar vira anexo. */
+  /** Ligado neste app (página Módulos). */
   ligado: boolean;
   /** Conta de super admin: o adicional vem incluído (sem preço, sem Assinar). */
   incluido: boolean;

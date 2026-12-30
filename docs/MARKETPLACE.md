@@ -82,10 +82,12 @@ app. O checklist muda nisto:
 - **Cortesia antes da venda:** está em `ADDONS_SO_CORTESIA`, então o dono pode liberá-lo por cortesia (e o super admin
   já o tem) antes de o produto existir na AbacatePay.
 - **A compra de teste** troca o passo 4 da lista abaixo por: o cartão "Anexos na conversa" da página Módulos passa de
-  "Assinar · R$ 97/mês" para "Ligar", sem reiniciar o app; ligado, o clipe aparece ao lado do Novo. Na fila, o cartão
-  "Fila de mensagens" faz o mesmo e, ligada, a caixa de escrever segue livre durante a resposta (Enter põe na fila).
-- **Super admin:** recebe os dois ligados por padrão, sem pagar; a fila não depende nem do catálogo (o app a dá a toda
-  conta sem prazo), então um ambiente sem o produto não a tira dele.
+  "Assinar · R$ 97/mês" para "Falta instalar", com o botão Instalar, sem reiniciar o app; com o módulo dele instalado
+  na máquina, o clipe aparece ao lado do Novo. Na fila, o cartão "Fila de mensagens" faz o mesmo e, com o módulo
+  ligado, a caixa de escrever segue livre durante a resposta (Enter põe na fila). Os dois são adicionais com
+  repositório desde 29 dez 2026 (`docs/guia/recursos.md`): o direito é da conta, e o módulo liga em cada máquina.
+- **Super admin:** tem o direito aos dois sem pagar e instala o módulo de cada um, como todo mundo; a fila não depende
+  nem do catálogo (o app a dá a toda conta sem prazo), então um ambiente sem o produto não a tira dele.
 - **Status line:** diferente dos dois, o Pro também a libera, e não há Ligar: liberada, a linha de uso aparece embaixo da
   conversa. Vale pela conta (super admin, Pro ou o adicional; `agente/statusline-adicional.ts`) ou pela licença da
   máquina da janela (o Pro ou o adicional; `statuslineAccess`). O que se vende é a linha e o tutorial Status line; a

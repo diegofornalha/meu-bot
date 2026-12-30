@@ -41,10 +41,11 @@ test("recursos.json: a lista deste checkout é válida, e cada recusa diz o que 
   const aprovados = lerLista().map((r) => r.id);
   for (const p of PRODUTOS) for (const id of p.recursos) assert.ok(aprovados.includes(id), `o ${p.nome} leva o recurso "${id}", que precisa estar em recursos.json`);
   assert.deepEqual(produtoDe("client-staging").recursos, produtoDe("client").recursos, "o staging leva os recursos do estável");
-  // Os recursos que são adicionais (a Fila de mensagens) vão em todo app com conversa: o meu-bot e os derivados, que
-  // sempre tiveram a fila. Os de administração não têm conversa. O recurso comum do meu-bot não passa para o derivado.
+  // Os recursos que são adicionais (a Fila de mensagens, os Anexos na conversa) vão em todo app com conversa: o
+  // meu-bot e os derivados, que sempre tiveram os dois. Os de administração não têm conversa. O recurso comum do
+  // meu-bot não passa para o derivado.
   const deAdicional = ADICIONAIS_DO_APP.map((r) => r.recurso);
-  assert.deepEqual(deAdicional, ["fila"]);
+  assert.deepEqual(deAdicional, ["fila", "anexos"]);
   // O repositório do adicional é um só: o commit aprovado do código (recursos.json) e o módulo que o cartão instala
   // (a tabela) saem do mesmo endereço.
   for (const r of ADICIONAIS_DO_APP) assert.equal(lerLista().find((x) => x.id === r.recurso)?.repo, r.repo, `o recurso "${r.recurso}" vem do repositório do adicional ${r.addon}`);
@@ -167,7 +168,7 @@ test("recurso recusado: manifesto torto, id que não é o da lista, pasta codigo
   const dist = tmp("dist");
   const casos = [
     [(d) => rmSync(join(d, "recurso.json")), undefined, /não li .*recurso\.json/],
-    [(d) => writeFileSync(join(d, "recurso.json"), JSON.stringify({ id: "exemplo", api: 3, rotulo: "x", descricao: "y", versao: "1" })), undefined, /"api" tem de ser 1 ou 2/],
+    [(d) => writeFileSync(join(d, "recurso.json"), JSON.stringify({ id: "exemplo", api: 4, rotulo: "x", descricao: "y", versao: "1" })), undefined, /"api" tem de ser 1 ou 2 ou 3/],
     // O recurso de exemplo não é o da Fila: dizer-se o adicional dela é recusado já no empacotamento.
     [(d) => writeFileSync(join(d, "recurso.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(FIXTURE_ADICIONAL, "recurso.json"), "utf8")), id: "exemplo" })), undefined, /o adicional meu-bot-fila é do recurso "fila".*este se chama "exemplo"/],
     [() => {}, "baixar-midia", /recurso\.json diz "exemplo", mas a lista pede "baixar-midia"/],

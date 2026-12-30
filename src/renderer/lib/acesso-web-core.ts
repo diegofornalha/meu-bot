@@ -4,7 +4,7 @@
  */
 import type { AcessoWebEstado, AoEncerrar } from "../../shared/ipc";
 import { SLUG_ACESSO_WEB } from "../../shared/acesso-web.js";
-import type { VistaCartaoAnexos } from "./anexos-core.js";
+import type { VistaDoCartao } from "./cartao-adicional.js";
 import { situacao } from "../modulos/modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
@@ -19,7 +19,7 @@ export type ModuloDoAcessoWeb = Parameters<typeof situacao>[0] | "fora" | "lendo
  * na máquina, e só com ele instalado aparece o "Permitir acesso pela web". Instalar não liga o acesso: permitir é um
  * passo à parte, com a confirmação do sistema. O acesso que já estava ligado antes de o módulo existir continua, com o Desligar.
  */
-export function cartaoAcessoWeb(e: AcessoWebEstado, naMaquina: ModuloDoAcessoWeb): VistaCartaoAnexos | null {
+export function cartaoAcessoWeb(e: AcessoWebEstado, naMaquina: ModuloDoAcessoWeb): VistaDoCartao | null {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_ACESSO_WEB);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : "Assinado na sua conta.";

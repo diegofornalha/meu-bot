@@ -149,8 +149,6 @@ export function setDadosNoDrive(ligado: boolean): void { if (file.dadosNoDrive =
 export const getModulosRepo = (): string => file.modulosRepo;
 /** O módulo "Inspector" (importado pelo link, em Meus módulos) está ligado em alguma máquina deste app? */
 export const getInspectorModulo = (): boolean => moduloDoAppEmAlguma(file.modulosDoAppHosts, MODULO_INSPECTOR);
-/** Adicional "Anexos na conversa": a escolha deste app na página Módulos (null = nunca escolheu). */
-export const getAnexosEscolha = (): boolean | null => file.anexos;
 /**
  * Um adicional que segue o padrão do Tema (src/shared/adicionais.ts; hoje, a Fila de mensagens): as máquinas em que o
  * módulo dele está ligado, pela última vez que o app leu os módulos de cada uma.
@@ -332,7 +330,6 @@ export const settingsView = (host?: string): SettingsView => ({
   instagramavel: file.instagramavel,
   abaFixa: file.abaFixa,
   modulosDoApp: file.modulosDoAppHosts,
-  anexos: file.anexos,
   modulosRepo: file.modulosRepo,
 });
 /**
@@ -407,7 +404,6 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.notificacaoSom !== undefined) file.notificacaoSom = update.notificacaoSom === true;
   if (update.recursosAvancados !== undefined) file.recursosAvancados = update.recursosAvancados === true;
   if (update.aceleracaoHardware !== undefined) file.aceleracaoHardware = update.aceleracaoHardware === true;
-  if (update.anexos !== undefined) file.anexos = update.anexos === true;
   if (update.modulosRepo !== undefined) {
     const url = typeof update.modulosRepo === "string" ? update.modulosRepo.trim() : "";
     if (url !== "" && !repoValido(url)) throw new Error("Endereço do repositório inválido: use https://…, ssh://… ou git@servidor:dono/nome.git.");

@@ -4,7 +4,7 @@
  */
 import type { ContasClaudeView, MaisContasEstado } from "../../shared/ipc";
 import { SLUG_CONTAS_CLAUDE, vereditoDaNovaConta } from "../../shared/contas-claude-adicional.js";
-import type { VistaCartaoAnexos } from "./anexos-core.js";
+import type { VistaDoCartao } from "./cartao-adicional.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
 export const DESCRICAO_MAIS_CONTAS = "Entre com mais de uma conta do Claude e o agente alterna entre elas sozinho quando uma chega ao limite.";
@@ -12,7 +12,7 @@ export const DESCRICAO_MAIS_CONTAS = "Entre com mais de uma conta do Claude e o 
 export const soComAsMaisContas = (e: MaisContasEstado | null): boolean => e !== null && !e.liberado && e.aVenda !== null;
 
 /** O cartão "Mais contas do Claude" da página Módulos (bloco Adicionais): liberado, ainda sem venda, ou a oferta. */
-export function cartaoMaisContas(e: MaisContasEstado): VistaCartaoAnexos {
+export function cartaoMaisContas(e: MaisContasEstado): VistaDoCartao {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_CONTAS_CLAUDE);
   const gerenciar = { acao: "configurar" as const, rotulo: "Gerenciar contas", principal: false };
   if (e.liberado) {

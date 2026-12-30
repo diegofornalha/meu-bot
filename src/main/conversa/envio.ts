@@ -41,7 +41,7 @@ export async function mandarNaConversa(conv: Conversation, text: string, caminho
     try { await assertAddonDoApp(conv.host); } catch { avisar("chat:error", { conversationId: conv.id, kind: "unknown", message: ADDON_REQUIRED_MSG }); return; }
     let anexos: AnexoGuardado[] = [];
     if (caminhos.length > 0) {
-      assertAnexos();
+      assertAnexos(conv.host);
       if (!ehPerfilClaude(conv.model)) throw new Error(ANEXOS_SEM_CLAUDE_MSG);
       if (conv.host !== LOCAL_HOST) avisar("backend:status", { host: conv.host, state: "connecting", detail: `mandando ${caminhos.length === 1 ? "o anexo" : `${caminhos.length} anexos`} para a máquina…` });
       // Se o scp/ssh falhar, o erro volta ao invoke; a faixa não pode ficar em "mandando o anexo…": volta ao túnel.

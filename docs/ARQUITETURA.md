@@ -95,11 +95,11 @@ peça "cria um módulo" e ela conduz. São três caminhos, e o padrão é o mais
   de `backend-colima/licenca.js`).
 - **Módulo do app:** quando precisa mexer na janela (a cobrinha, o Inspector, os adicionais). O código faz parte do
   app, com um cartão na página Módulos. Nos que se instalam (a cobrinha, o Acesso pela web, o Tema pelo chat, as
-  Sugestões, a Fila de mensagens), o cartão começa em "Instalar": o que se instala é um módulo de repositório pequeno,
+  Sugestões, a Fila de mensagens, os Anexos na conversa), o cartão começa em "Instalar": o que se instala é um módulo de repositório pequeno,
   que aparece em Meus módulos. O Inspector não tem cartão e entra só pelo link (docs/guia/modulos.md › "Instalar antes
   do recurso"). O adicional novo nasce com o repositório dele, que leva também o código da janela: esse código entra
-  no empacotamento como recurso, e a Fila é o primeiro (docs/guia/modulos.md › "Os adicionais ganham repositório
-  próprio").
+  no empacotamento como recurso; a Fila e os Anexos já são assim (docs/guia/modulos.md › "Os adicionais ganham
+  repositório próprio").
 - **Produto com app próprio:** só quando o dono disser que é um produto, como o Vídeos. É o roteiro abaixo.
 
 Abaixo, o resumo do terceiro caminho. Nome do exemplo: `meu-bot-fit`.

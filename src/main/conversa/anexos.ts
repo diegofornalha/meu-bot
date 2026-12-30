@@ -1,7 +1,11 @@
 /**
- * Anexos na conversa (add-on `meu-bot-anexos`), lado de I/O; a regra pura está em anexos-core.ts.
- * - O add-on vale pela licença da conta meu-bot (`licencaDaConta`), não pela da máquina: quem faz o trabalho é o app,
- *   e não há o passo "Liberar na máquina". Comprou no Marketplace, o app relê a conta e o clipe passa a anexar.
+ * Os arquivos da mensagem (adicional Anexos na conversa, add-on `meu-bot-anexos`), lado de I/O do que é de todos: o
+ * portão do envio, o seletor de arquivos e a cópia até a máquina do bot. A regra pura está em anexos-core.ts. A lista
+ * de cada conversa (as etiquetas acima da caixa) e os avisos do que fica de fora moram no repositório do adicional
+ * (meu-bot-modulos/meu-bot-anexos) e entram no app como recurso (docs/guia/recursos.md); o clipe é da caixa e só
+ * aparece com esse recurso montado.
+ * - O adicional segue a tabela (src/shared/adicionais.ts): o direito vale pela licença da conta meu-bot, e o módulo
+ *   dele liga em cada máquina. A mensagem com arquivos só sai para a máquina em que os dois valem.
  * - Bot neste computador: o caminho do arquivo vai como está. Bot em outra máquina: o arquivo vai por scp para uma pasta
  *   de passagem lá (`ANEXOS_DIR/<conversa>/<lote>`), apagada depois de `ANEXOS_DIAS` dias, e o caminho de lá vai no texto.
  *
@@ -11,51 +15,26 @@
 import { dialog, type BrowserWindow } from "electron";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
-import type { AnexoEscolhido, AnexosEstado } from "../../shared/ipc";
+import type { AnexoEscolhido } from "../../shared/ipc";
+import { regraDoAdicional } from "../../shared/adicionais";
+import { direitoDoAdicional, maquinasDoAdicional } from "../licenca/adicional";
+import { adicionalRodaNaMaquina } from "../licenca/adicional-core";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
-import { atualizarConta, contaView } from "../conta/conta";
-import { acessoAddonNaLicenca, testeOk } from "../licenca/licenca";
-import { licencaDaConta } from "../licenca/licenca-maquina";
-import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { getAnexosEscolha } from "../app/settings";
 import { runSsh, scpPara } from "../whatsapp/whatsapp";
-import type { ModuloAssinarResultado } from "../../shared/ipc";
-import { ADDON_ANEXOS, ANEXO_MAX_BYTES, ANEXOS_DESLIGADO_MSG, ANEXOS_MAX, ANEXOS_REQUIRED_MSG, acessoAosAnexos, homeDoLote, nomeDoCaminho, nomeNaMaquina, nomesSemRepetir, pastaDoLote, scriptDoLote, type AnexoGuardado } from "./anexos-core";
+import { ADDON_ANEXOS, ANEXO_MAX_BYTES, ANEXOS_MAX, ANEXOS_REQUIRED_MSG, ANEXOS_SEM_MODULO_MSG, homeDoLote, nomeDoCaminho, nomeNaMaquina, nomesSemRepetir, pastaDoLote, scriptDoLote, type AnexoGuardado } from "./anexos-core";
 
 /**
- * Os anexos nesta conta (a regra pura em anexos-core.ts › acessoAosAnexos): o add-on em dia, o teste grátis do Pro
- * (licenca.ts › testeOk) e o super admin (o Pro sem prazo), pela cópia da licença que o app tem (`atualizarConta` a relê).
+ * Segunda camada (a janela só mostra o clipe com o recurso do adicional montado): a mensagem com arquivos só sai para
+ * a máquina em que o adicional roda, pela mesma conta do carregador dos recursos (src/main/recursos/recursos.ts): o
+ * direito na conta e o módulo dele ligado nela.
  */
-function acessoAqui(): ReturnType<typeof acessoAosAnexos> {
-  const l = licencaDaConta();
-  return acessoAosAnexos(acessoAddonNaLicenca(l, ADDON_ANEXOS), contaView().conta?.licenca.semPrazo === true, getAnexosEscolha(), l !== null && testeOk(l.license));
-}
-export const anexosLiberados = (): boolean => acessoAqui().liberado;
-
-/** Segunda camada (a janela só mostra o clipe com o adicional ligado): sem ele, a mensagem com anexos não sai. */
-export function assertAnexos(): void {
-  const a = acessoAqui();
-  if (!a.liberado) throw new Error(ANEXOS_REQUIRED_MSG);
-  if (!a.ligado) throw new Error(ANEXOS_DESLIGADO_MSG);
-}
-
-/** O cartão da página Módulos e a caixa de escrever: liberado e ligado, ou a oferta do catálogo (preço e página do Marketplace). */
-export async function estadoDosAnexos(): Promise<AnexosEstado> {
-  const logado = contaView().conta !== null;
-  const a = acessoAqui();
-  if (a.liberado) return { ...a, logado, aVenda: null };
-  const o = await ofertaDoProduto(LOCAL_HOST, ADDON_ANEXOS).catch(() => null);
-  return { liberado: false, ligado: false, incluido: false, logado, aVenda: o?.aVenda ?? null };
-}
-
-/** "Assinar" do cartão: o checkout do adicional no navegador, o mesmo caminho do "Assinar" dos módulos. */
-export const assinarAnexos = (): Promise<ModuloAssinarResultado> => assinarProduto(ADDON_ANEXOS);
-
-/** "Já assinei, conferir" (e a volta do foco à janela): relê a conta na API e diz o estado de novo. */
-export async function conferirAnexos(): Promise<AnexosEstado> {
-  await atualizarConta().catch((e: unknown) => { log(`[anexos] não reli a conta: ${e instanceof Error ? e.message : String(e)}`); });
-  return estadoDosAnexos();
+export function assertAnexos(host: string): void {
+  const regra = regraDoAdicional(ADDON_ANEXOS);
+  if (regra === null) throw new Error(ANEXOS_REQUIRED_MSG);
+  const direito = direitoDoAdicional(regra);
+  if (!direito.liberado) throw new Error(ANEXOS_REQUIRED_MSG);
+  if (!adicionalRodaNaMaquina(direito, maquinasDoAdicional(regra), host)) throw new Error(ANEXOS_SEM_MODULO_MSG);
 }
 
 /** Nome e tamanho de um arquivo deste computador; recusa o que não é arquivo comum ou passa do limite. */
@@ -68,9 +47,9 @@ async function arquivoDe(caminho: string): Promise<AnexoEscolhido> {
   return { caminho, nome: nomeDoCaminho(caminho), bytes: st.size };
 }
 
-/** O clipe: o seletor de arquivos do sistema (vários de uma vez). Lista vazia = cancelou. */
-export async function escolherAnexos(win: BrowserWindow | null): Promise<AnexoEscolhido[]> {
-  assertAnexos();
+/** O clipe: o seletor de arquivos do sistema (vários de uma vez), na janela de `host`. Lista vazia = cancelou. */
+export async function escolherAnexos(win: BrowserWindow | null, host: string): Promise<AnexoEscolhido[]> {
+  assertAnexos(host);
   const opts: Electron.OpenDialogOptions = { title: "Anexar à conversa", buttonLabel: "Anexar", properties: ["openFile", "multiSelections"] };
   const r = win === null ? await dialog.showOpenDialog(opts) : await dialog.showOpenDialog(win, opts);
   if (r.canceled) return [];

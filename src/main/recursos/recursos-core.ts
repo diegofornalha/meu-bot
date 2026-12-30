@@ -9,7 +9,7 @@ import { ADICIONAIS_DO_APP, regraDoAdicional } from "../../shared/adicionais";
 import { NOME_DE_CANAL_RE } from "../extensao/extensao-core";
 
 /** As versões do contrato que este core fala (amarradas ao tipo `RecursoApiVersao`): nenhuma tirou nada da anterior. */
-export const APIS_DE_RECURSO: readonly RecursoApiVersao[] = [1, 2];
+export const APIS_DE_RECURSO: readonly RecursoApiVersao[] = [1, 2, 3];
 /** A primeira versão em que o recurso pode ser um adicional (o campo `adicional` do manifesto). */
 const API_DO_ADICIONAL: RecursoApiVersao = 2;
 /** Id de um recurso: vira nome de pasta dentro do asar, chave em settings.json e parte do nome de um canal. */

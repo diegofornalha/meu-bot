@@ -4,7 +4,7 @@
  */
 import type { StatuslineEstado } from "../../shared/ipc";
 import { SLUG_STATUSLINE } from "../../shared/statusline.js";
-import type { VistaCartaoAnexos } from "./anexos-core.js";
+import type { VistaDoCartao } from "./cartao-adicional.js";
 import type { ProAccess } from "./pro.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
@@ -22,7 +22,7 @@ export const DESCRICAO_STATUSLINE = "A linha de uso embaixo da conversa: modelo,
  * `podeEscolher` (o app instala na máquina, caps.install) põe "Escolher o que aparece", que abre o guia statusline: ele
  * está fora da lista de Tutoriais, e é o caminho de quem comprou até a escolha que a ficha do Marketplace promete.
  */
-export function cartaoStatusline(e: StatuslineEstado, podeEscolher = false): VistaCartaoAnexos {
+export function cartaoStatusline(e: StatuslineEstado, podeEscolher = false): VistaDoCartao {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_STATUSLINE);
   if (e.liberado) {
     const origem = e.incluido ? "Incluída na sua conta de super admin." : e.peloPro ? "Incluída no seu plano Pro." : "Assinada na sua conta.";

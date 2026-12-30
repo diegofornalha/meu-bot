@@ -27,10 +27,48 @@ export type FimDoTurno = "ok" | "cancelado" | "recusado" | "erro";
  */
 export type ResultadoDoEnvio = "ok" | "fechada" | "ocupada" | "desconhecida";
 
+/** Um arquivo deste computador que vai junto com uma mensagem (`api` 3). */
+export interface ArquivoDaMensagem {
+  /** O caminho do arquivo neste computador. */
+  caminho: string;
+  /** O nome que a pessoa vê. */
+  nome: string;
+  bytes: number;
+}
+
+/** O que o processo principal aceita numa mensagem: quem recusa de verdade é ele; o recurso usa para avisar antes. */
+export interface LimitesDosArquivos {
+  /** Quantos arquivos cabem numa mensagem. */
+  porMensagem: number;
+  /** O tamanho de cada arquivo. */
+  bytesPorArquivo: number;
+}
+
 /**
- * A conversa do app (as abas de conversa desta janela e a caixa de escrever), para um recurso. Desde a `api` 2. Todo
- * `conversa` é o id de uma conversa; o recurso guarda o que quiser por id e esquece no `aoFechar`. Os ouvintes só
- * valem enquanto o recurso está montado: ao desmontar, o core solta todos e tira o que ele pôs acima da caixa.
+ * Quem cuida dos arquivos das mensagens (`api` 3): guarda, por conversa, os que vão com a próxima mensagem. O core
+ * traz os arquivos (o clipe ao lado do Novo e o arrastar para a caixa), pergunta quais vão quando a mensagem sai, leva
+ * cada um até a máquina do agente e mostra os nomes na bolha. A lista de cada conversa, o que fica de fora e o desenho
+ * dos que esperam são do recurso.
+ */
+export interface CuidaDosArquivos {
+  /**
+   * A pessoa trouxe arquivos para esta conversa: escolheu pelo clipe ou soltou na caixa. `pastas`: quantas pastas
+   * vieram junto e ficaram de fora (pasta não vai como arquivo).
+   */
+  chegaram(conversa: string, arquivos: readonly ArquivoDaMensagem[], pastas: number): void;
+  /** Os que vão com a próxima mensagem desta conversa. O core pergunta ao enviar: com algum, a mensagem pode ir sem texto. */
+  daVez(conversa: string): readonly ArquivoDaMensagem[];
+  /** A mensagem saiu com eles: a lista da conversa esvazia. */
+  sairam(conversa: string): void;
+  /** O app recusou a mensagem antes de o agente a receber (arquivo que sumiu, cópia que falhou): os arquivos voltam. */
+  voltaram(conversa: string, arquivos: readonly ArquivoDaMensagem[]): void;
+}
+
+/**
+ * A conversa do app (as abas de conversa desta janela e a caixa de escrever), para um recurso. Desde a `api` 2; o
+ * que entrou na 3 diz isso. Todo `conversa` é o id de uma conversa; o recurso guarda o que quiser por id e esquece no
+ * `aoFechar`. Os ouvintes só valem enquanto o recurso está montado: ao desmontar, o core solta todos e tira o que
+ * ele pôs acima da caixa.
  */
 export interface ConversaDoRecurso {
   /** A conversa à frente nesta janela, ou null sem nenhuma aberta. */
@@ -45,8 +83,8 @@ export interface ConversaDoRecurso {
   /**
    * Fica com o que a pessoa manda enquanto a conversa responde. Sem ninguém inscrito, a caixa de escrever trava até a
    * resposta acabar. Com um recurso inscrito ela segue livre, mostra `dica` no lugar do exemplo e entrega a `ficar`
-   * cada mensagem mandada nesse tempo, em vez de mandá-la: só texto (com anexos, nada sai da caixa), como a pessoa
-   * escreveu. Um recurso se inscreve uma vez; com mais de um inscrito no app, vale o primeiro.
+   * cada mensagem mandada nesse tempo, em vez de mandá-la: só texto (com arquivos esperando, nada sai da caixa), como
+   * a pessoa escreveu. Um recurso se inscreve uma vez; com mais de um inscrito no app, vale o primeiro.
    */
   aoMandarDuranteAResposta(dica: string, ficar: (conversa: string, texto: string) => void): void;
   /**
@@ -81,6 +119,19 @@ export interface ConversaDoRecurso {
    * chamada (um por recurso) e tirado pelo core ao desmontar. As classes, o `hidden` e o conteúdo são do recurso.
    */
   acimaDaCaixa(): HTMLElement;
+  /**
+   * Fica com os arquivos das mensagens (`api` 3). Com um recurso inscrito, o core mostra o clipe ao lado do Novo,
+   * aceita arquivos arrastados para a caixa e entrega uns e outros a `quem.chegaram`. Sem ninguém inscrito, o clipe
+   * não existe e o arquivo solto na caixa vira um aviso que leva à página Módulos. Devolve os limites que o processo
+   * principal cobra. Um recurso se inscreve uma vez; com mais de um inscrito no app, vale o primeiro. Ao desmontar, o
+   * que ele guardava deixa de valer: nenhuma mensagem leva mais arquivo.
+   */
+  cuidarDosArquivos(quem: CuidaDosArquivos): LimitesDosArquivos;
+  /**
+   * Uma linha de aviso na conversa (`api` 3), no tom de atenção: o que a pessoa precisa ler sobre algo que o recurso
+   * deixou de fazer. false = a conversa não está aberta nesta janela.
+   */
+  avisar(conversa: string, texto: string): boolean;
 }
 
 /** O que o core entrega a `montar`, na janela. Estreito de propósito: o que faltar entra no core, para todos. */
@@ -102,7 +153,7 @@ export interface RecursoPaginaApi {
     /** Uma linha de aviso na faixa de notas do Navegador (um erro que a pessoa precisa ler). */
     nota(texto: string): void;
   };
-  /** A conversa e a caixa de escrever (`api` 2). */
+  /** A conversa e a caixa de escrever (desde a `api` 2). */
   readonly conversa: ConversaDoRecurso;
 }
 

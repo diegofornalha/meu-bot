@@ -1,46 +1,24 @@
 /**
- * Anexos na conversa (add-on `meu-bot-anexos`): a regra pura. O anexo é a referência ao arquivo, como no Claude Code:
- * o caminho vai no texto da mensagem e o Claude Code da máquina lê o arquivo com a ferramenta Read (imagem, PDF,
- * texto). No bot deste computador o caminho vai como está; no bot de outra máquina o main copia o arquivo antes para
- * uma pasta de passagem lá (`ANEXOS_DIR`) e manda o caminho de lá. Puro: testável com node --test.
+ * Os arquivos da mensagem (adicional Anexos na conversa, add-on `meu-bot-anexos`): a regra pura do que é de todos. O
+ * anexo é a referência ao arquivo, como no Claude Code: o caminho vai no texto da mensagem e o Claude Code da máquina
+ * lê o arquivo com a ferramenta Read (imagem, PDF, texto). No bot deste computador o caminho vai como está; no bot de
+ * outra máquina o main copia o arquivo antes para uma pasta de passagem lá (`ANEXOS_DIR`) e manda o caminho de lá.
+ * Quem tem o adicional, e em que máquina ele roda, quem diz é a tabela dos adicionais (src/shared/adicionais.ts) e o
+ * portão dela (src/main/licenca/adicional.ts). Puro: testável com node --test.
  */
 
 import { ANEXOS_MAX } from "../../shared/anexos";
-import type { AcessoProduto } from "../licenca/licenca";
-export { ADDON_ANEXOS, ANEXOS_MAX, ANEXO_MAX_BYTES, SLUG_ANEXOS } from "../../shared/anexos";
+export { ADDON_ANEXOS, ANEXOS_MAX, ANEXO_MAX_BYTES } from "../../shared/anexos";
 
 /** Pasta de passagem na máquina, relativa ao home dela: `<conversa>/<lote>/<arquivo>`. */
 export const ANEXOS_DIR = ".local/share/meu-bot/anexos";
 /** Lotes mais velhos que isso são apagados no envio seguinte para a mesma máquina. */
 export const ANEXOS_DIAS = 7;
 
-/** O recado do main quando a conta não tem o add-on (a janela só mostra o clipe com ele ligado). */
-export const ANEXOS_REQUIRED_MSG = "Anexar arquivos é o adicional \"Anexos na conversa\": assine na página Módulos (lateral › Módulos) e a mensagem segue com os arquivos.";
-/** Comprado, mas desligado neste app. */
-export const ANEXOS_DESLIGADO_MSG = "Os anexos estão desligados neste app: ligue em Módulos › Anexos na conversa e envie de novo.";
-
-/**
- * Ligado neste app: a escolha da pessoa na página Módulos; sem escolha ainda, o padrão. O padrão é desligado (quem
- * compra liga), menos para o super admin, que já tem o adicional incluído e o recebe ligado.
- */
-export const anexosLigados = (escolha: boolean | null, incluido: boolean): boolean => escolha ?? incluido;
-
-/** O que o cartão da página Módulos e a caixa de escrever precisam saber dos anexos (o mesmo formato de AcessoAoAdicional, licenca/adicional-core.ts). */
-export interface AcessoAosAnexos { liberado: boolean; ligado: boolean; incluido: boolean; peloTeste?: true }
-/**
- * Quem tem os anexos neste app, pela licença da conta:
- * - o add-on em dia ("ok"): liberado, e ligado só quando a pessoa liga na página Módulos (quem compra liga);
- * - sem o add-on, no teste grátis do Pro (`teste`, licenca.ts › testeOk): liberado e, sem escolha, ligado, para a pessoa
- *   testar com todos os recursos; acabou o teste, sai junto;
- * - super admin: incluído e, sem escolha, ligado. O que o libera continua sendo o add-on, que a API dá a ele com o
- *   catálogo inteiro;
- * - o resto (ausente, vencido, sem licença lida): a oferta.
- */
-export function acessoAosAnexos(addon: AcessoProduto, superAdmin: boolean, escolha: boolean | null, teste: boolean): AcessoAosAnexos {
-  const peloTeste = addon !== "ok" && teste;
-  if (addon !== "ok" && !peloTeste) return { liberado: false, ligado: false, incluido: false };
-  return { liberado: true, ligado: anexosLigados(escolha, superAdmin || peloTeste), incluido: superAdmin, ...(peloTeste && !superAdmin ? { peloTeste: true as const } : {}) };
-}
+/** O recado do main quando a conta não tem o add-on (a janela só mostra o clipe com o adicional rodando nela). */
+export const ANEXOS_REQUIRED_MSG = "Anexar arquivos é o adicional \"Anexos na conversa\": assine na página Módulos (lateral › Módulos), instale o módulo nesta máquina e a mensagem segue com os arquivos.";
+/** A conta tem o adicional, mas o módulo dele não está ligado nesta máquina. */
+export const ANEXOS_SEM_MODULO_MSG = "Os anexos não estão ligados nesta máquina: instale ou ligue o módulo em Módulos › Anexos na conversa e envie de novo.";
 /** O modo grátis (Ollama) não lê arquivos: não tem a ferramenta Read do Claude Code. */
 export const ANEXOS_SEM_CLAUDE_MSG = "O modo grátis não lê arquivos. Troque para Conversa ou Agente (botão redondo, à esquerda da caixa) e envie de novo.";
 

@@ -84,8 +84,6 @@ export interface SettingsView {
    * máquinas em que cada um está ligado, pela última vez que o app leu os módulos de cada uma. Só o main escreve.
    */
   modulosDoApp: Readonly<Record<string, readonly string[]>>;
-  /** Adicional "Anexos na conversa" ligado neste app; null = nunca escolhido (o padrão: ligado só para o super admin). O que vale é o `ligado` de AnexosEstado. */
-  anexos: boolean | null;
   /** Repositório de módulos (só nos apps com módulos); "" = o padrão do produto. */
   modulosRepo: string;
 }
@@ -120,7 +118,6 @@ export interface SettingsUpdate {
   corretorOrtografico?: boolean;
   notificacaoSom?: boolean;
   recursosAvancados?: boolean;
-  anexos?: boolean;
   aceleracaoHardware?: boolean;
   abaFixa?: AbaFixa;  /** Modo de depuração: true/false grava; null volta ao padrão da variante. */
   depuracao?: boolean | null;

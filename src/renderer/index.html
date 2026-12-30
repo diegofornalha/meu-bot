@@ -334,10 +334,9 @@
     <!-- Um cartão só: o campo em cima, sem borda própria; embaixo, à esquerda o controle segmentado (modo do agente,
          modelo do Claude, atalho da lista) e à direita Novo e Enviar. -->
     <div class="composer-caixa">
-    <!-- Anexos da mensagem (add-on meu-bot-anexos): um chip por arquivo, numa linha só que rola de lado; some sem anexo. -->
-    <div id="anexos-faixa" class="anexos-faixa" hidden></div>
     <!-- O espaço dos recursos do app acima do campo (conversa/ganchos.ts › acimaDaCaixa): cada recurso montado ganha um
-         bloco aqui e o desenha sozinho. Hoje, a Fila de mensagens (repositório meu-bot-fila). Vazio não ocupa lugar. -->
+         bloco aqui e o desenha sozinho. Hoje, a Fila de mensagens (repositório meu-bot-fila) e os arquivos que esperam a
+         próxima mensagem (Anexos na conversa, repositório meu-bot-anexos). Vazio não ocupa lugar. -->
     <div id="acima-da-caixa" class="acima-da-caixa"></div>
     <!-- Modo Planejar: com o plano na tela, executar ou pedir um ajuste (conversa/planejar.ts). -->
     <div id="plano-faixa" class="plano-faixa" role="group" aria-label="O que fazer com o plano" hidden><span class="plano-texto">Modo Planejar: nada foi mudado ainda.</span><button type="button" id="plano-ajustar" class="btn btn-ghost btn-small">Ajustar</button><button type="button" id="plano-executar" class="btn btn-primary btn-small">Executar o plano</button></div>
@@ -391,7 +390,8 @@
     <!-- Novo antes de Enviar: a ação principal fica no canto, onde a mão (e o Tab) termina. O rótulo de cada um vive
          num span próprio, para trocar o texto (Parar, "Enviando em 3") sem apagar o ícone. -->
     <div class="composer-acoes">
-      <!-- Clipe ao lado do Novo: anexa arquivos à mensagem (com o adicional); sem ele, abre a oferta na conversa. -->
+      <!-- Clipe ao lado do Novo: escolhe arquivos para a mensagem. Só aparece com um recurso cuidando dos arquivos
+           (o dos Anexos na conversa, conversa/anexos.ts › pintarClipe). -->
       <button id="btn-attach" class="btn btn-ghost btn-attach" type="button" hidden title="Anexar arquivos" aria-label="Anexar arquivos"><span data-icone="paperclip"></span></button>
       <button id="btn-new" class="btn btn-ghost btn-new" type="button" title="Nova conversa" aria-label="Nova conversa"><span data-icone="plus"></span><span class="rot">Novo</span></button>
       <button id="btn-send" class="btn btn-primary" type="button"><span class="rot">Enviar</span><span class="seta" data-icone="arrow-right"></span></button>

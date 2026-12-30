@@ -6,7 +6,7 @@
  */
 import type { PerguntasEstado } from "../../shared/ipc";
 import { SLUG_SUGESTOES } from "../../shared/perguntas.js";
-import type { VistaCartaoAnexos } from "../lib/anexos-core.js";
+import type { VistaDoCartao } from "../lib/cartao-adicional.js";
 import { situacao } from "./modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "./modulos-oferta-core.js";
 
@@ -20,7 +20,7 @@ export type ModuloDasSugestoes = Parameters<typeof situacao>[0] | "fora" | "lend
  * O cartão. null = não aparece: ninguém aqui tem o adicional e ele não está à venda neste canal. O módulo na máquina
  * não dá o direito: sem o adicional, o cartão é a oferta mesmo com o módulo ligado (e o agente pergunta em texto).
  */
-export function cartaoSugestoes(e: PerguntasEstado, naMaquina: ModuloDasSugestoes): VistaCartaoAnexos | null {
+export function cartaoSugestoes(e: PerguntasEstado, naMaquina: ModuloDasSugestoes): VistaDoCartao | null {
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_SUGESTOES);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : e.pelaMaquina ? "Liberado pela licença desta máquina." : "Assinado na sua conta.";

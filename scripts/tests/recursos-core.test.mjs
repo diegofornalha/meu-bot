@@ -13,7 +13,7 @@ test("recurso.json: aceita o manifesto inteiro e diz o que falta em cada recusa"
   const casos = [
     [null, /tem de ser um objeto/], [[], /tem de ser um objeto/], ["x", /tem de ser um objeto/],
     [{ ...MANIFESTO, id: "Baixar" }, /"id" em minúsculas/], [{ ...MANIFESTO, id: "a" }, /"id" em minúsculas/], [{ ...MANIFESTO, id: "../fora" }, /"id" em minúsculas/], [{ ...MANIFESTO, id: 7 }, /"id" em minúsculas/],
-    [{ ...MANIFESTO, api: 3 }, /"api" tem de ser 1 ou 2 .* veio 3/], [{ ...MANIFESTO, api: "1" }, /"api" tem de ser 1 ou 2/], [{ ...MANIFESTO, api: undefined }, /"api" tem de ser 1 ou 2/], [{ ...MANIFESTO, api: 0 }, /"api" tem de ser 1 ou 2/],
+    [{ ...MANIFESTO, api: 4 }, /"api" tem de ser 1 ou 2 ou 3 .* veio 4/], [{ ...MANIFESTO, api: "1" }, /"api" tem de ser 1 ou 2/], [{ ...MANIFESTO, api: undefined }, /"api" tem de ser 1 ou 2/], [{ ...MANIFESTO, api: 0 }, /"api" tem de ser 1 ou 2/],
     [{ ...MANIFESTO, rotulo: "" }, /falta "rotulo"/], [{ ...MANIFESTO, rotulo: "x".repeat(61) }, /falta "rotulo"/],
     [{ ...MANIFESTO, descricao: "   " }, /falta "descricao"/], [{ ...MANIFESTO, descricao: "x".repeat(301) }, /falta "descricao"/],
     [{ ...MANIFESTO, versao: 1 }, /falta "versao"/],
@@ -23,13 +23,15 @@ test("recurso.json: aceita o manifesto inteiro e diz o que falta em cada recusa"
   const comum2 = m.parseManifesto({ ...MANIFESTO, api: 2 });
   assert.deepEqual(comum2, { ok: true, manifesto: { ...MANIFESTO, api: 2 } });
   assert.equal(Object.hasOwn(comum2.manifesto, "adicional"), false);
+  // O 3 também (os arquivos das mensagens e o aviso na conversa): quem fala 1 ou 2 segue valendo.
+  assert.deepEqual(m.parseManifesto({ ...MANIFESTO, api: 3 }), { ok: true, manifesto: { ...MANIFESTO, api: 3 } });
 });
 
 const ADICIONAL = { addon: "meu-bot-fila", icone: "message-square-more", area: "Conversa", genero: "a", falta: "Instale nesta máquina: o módulo já sai ligado, e o que você manda durante a resposta espera acima da caixa.", ligado: "Nesta máquina, o que você manda enquanto o agente responde espera acima da caixa.", desligado: "Ligue o módulo para escrever a próxima mensagem sem esperar.", venda: "Com o adicional, você escreve a próxima mensagem sem esperar a resposta acabar." };
 const DA_FILA = { id: "fila", api: 2, rotulo: "Fila de mensagens", descricao: "As próximas mensagens entram na fila.", versao: "0.1.0", adicional: ADICIONAL };
 
 test("recurso.json de um adicional: o add-on é da tabela do core, o recurso é o dela, e o cartão vem conferido", () => {
-  assert.deepEqual(m.APIS_DE_RECURSO, [1, 2]);
+  assert.deepEqual(m.APIS_DE_RECURSO, [1, 2, 3]);
   assert.deepEqual(m.parseManifesto({ ...DA_FILA, adicional: { ...ADICIONAL, area: "  Conversa ", preco: 1, liberado: true } }), { ok: true, manifesto: DA_FILA }, "apara os textos e larga o que não conhece: o manifesto não diz preço nem quem tem");
   const casos = [
     [{ ...DA_FILA, api: 1 }, /"adicional" pede "api": 2 \(o manifesto diz 1\)/],
@@ -37,7 +39,9 @@ test("recurso.json de um adicional: o add-on é da tabela do core, o recurso é 
     [{ ...DA_FILA, adicional: "meu-bot-fila" }, /"adicional": tem de ser um objeto/], [{ ...DA_FILA, adicional: [ADICIONAL] }, /"adicional": tem de ser um objeto/],
     // Quem libera é o core: add-on que a tabela dele não tem não vira adicional, nem o Pro nem um add-on de verdade de outra coisa.
     [{ ...DA_FILA, adicional: { ...ADICIONAL, addon: "meu-bot-inventado" } }, /"addon" tem de ser um adicional da tabela do core \(src\/shared\/adicionais\.ts: .*meu-bot-fila.*\); veio "meu-bot-inventado"/],
-    [{ ...DA_FILA, adicional: { ...ADICIONAL, addon: "meu-bot-anexos" } }, /"addon" tem de ser um adicional da tabela do core/],
+    [{ ...DA_FILA, adicional: { ...ADICIONAL, addon: "meu-bot-finance" } }, /"addon" tem de ser um adicional da tabela do core/],
+    // Nem o add-on de outro adicional da tabela: o dos Anexos é do recurso "anexos".
+    [{ ...DA_FILA, adicional: { ...ADICIONAL, addon: "meu-bot-anexos" } }, /o adicional meu-bot-anexos é do recurso "anexos" \(src\/shared\/adicionais\.ts\); este se chama "fila"/],
     [{ ...DA_FILA, adicional: { ...ADICIONAL, addon: undefined } }, /"addon" tem de ser um adicional da tabela do core/], [{ ...DA_FILA, adicional: { ...ADICIONAL, addon: 7 } }, /"addon" tem de ser um adicional da tabela do core/],
     // Outro recurso não se passa pelo da Fila para ganhar o cartão e o portão dela.
     [{ ...DA_FILA, id: "baixar-midia" }, /o adicional meu-bot-fila é do recurso "fila" \(src\/shared\/adicionais\.ts\); este se chama "baixar-midia"/],
@@ -51,6 +55,9 @@ test("recurso.json de um adicional: o add-on é da tabela do core, o recurso é 
     [{ ...DA_FILA, adicional: { ...ADICIONAL, venda: "" } }, /falta "venda" \(até 300 caracteres: o que muda para quem assina, antes do preço\)/], [{ ...DA_FILA, adicional: { ...ADICIONAL, venda: "x".repeat(301) } }, /falta "venda"/],
   ];
   for (const [raw, frase] of casos) { const r = m.parseManifesto(raw); assert.equal(r.ok, false, JSON.stringify(raw)); assert.match(r.erro, frase); }
+  // O dos Anexos, no contrato 3, com o add-on e o recurso dele.
+  const DOS_ANEXOS = { id: "anexos", api: 3, rotulo: "Anexos na conversa", descricao: "Anexe arquivos à conversa.", versao: "0.1.0", adicional: { ...ADICIONAL, addon: "meu-bot-anexos", icone: "paperclip", genero: "o" } };
+  assert.deepEqual(m.parseManifesto(DOS_ANEXOS), { ok: true, manifesto: DOS_ANEXOS });
 });
 
 test("o módulo do adicional: o repositório leva um só, do add-on e com o id que a tabela do core espera", () => {

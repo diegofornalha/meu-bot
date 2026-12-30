@@ -20,12 +20,13 @@
 /**
  * Versão deste contrato. O `recurso.json` diz qual o recurso fala (`api`); o core recusa a que ele não conhece.
  * 1: o recurso da barra do Navegador. 2: acrescenta o `adicional` do manifesto e a `conversa` da janela
- * (src/renderer/recursos/api.ts); nada do 1 mudou, e quem fala 1 segue valendo.
+ * (src/renderer/recursos/api.ts). 3: acrescenta, na `conversa`, os arquivos da mensagem (`cuidarDosArquivos`) e o
+ * aviso (`avisar`). Nenhuma versão tirou nada da anterior: quem fala 1 ou 2 segue valendo.
  */
-export type RecursoApiVersao = 1 | 2;
+export type RecursoApiVersao = 1 | 2 | 3;
 
 /**
- * O recurso que é um adicional (`api` 2): o cartão dele no bloco "Adicionais" da página Módulos. O nome e a
+ * O recurso que é um adicional (desde a `api` 2): o cartão dele no bloco "Adicionais" da página Módulos. O nome e a
  * descrição do cartão são o `rotulo` e a `descricao` do manifesto; o selo, a origem ("Assinada na sua conta."), o
  * preço e os botões são do core, iguais para todos. As quatro frases daqui são inteiras, com ponto final.
  */
@@ -58,7 +59,7 @@ export interface RecursoManifesto {
   /** Uma ou duas frases, para a pessoa decidir se liga. */
   descricao: string;
   versao: string;
-  /** Só com `api` 2: este recurso é um adicional. Ausente = recurso comum, com o interruptor em Configurações. */
+  /** Desde a `api` 2: este recurso é um adicional. Ausente = recurso comum, com o interruptor em Configurações. */
   adicional?: AdicionalDoRecurso;
 }
 
