@@ -196,8 +196,11 @@ test("a página Módulos: a cobrinha e o Acesso pela web começam em Instalar, p
   // O cartão lê o módulo na lista da máquina (o mesmo caminho do Tema pelo chat), e a cobrinha recém-instalada toma a tela sem abas.
   assert.match(pagina, /const v = cartaoCobrinha\(moduloNaMaquina\(MODULO_COBRINHA\), cb\.ligada\(\), daTelaVazia\(\)\?\.rotulo \?\? null\);/);
   assert.match(pagina, /if \(cobrinhaAntes === false && agora\) escolherTelaVazia\(null\);/);
-  // Nenhum dos três ganha linha na lateral sozinho: não têm página, e o Inspector já tem a dele em Páginas.
-  assert.match(pagina, /incluirLigados\(renomearNaLateral\(antes, todos\), decididos\(\), todos\.filter\(\(m\) => !ehModuloDoApp\(m\.id\)\)\.map\(/);
+  // Nenhum dos três ganha linha na lateral sozinho: não têm página, e o Inspector já tem a dele em Páginas. A regra é
+  // uma só, com o módulo dos adicionais da tabela (modulos-lateral-core.ts › ganhaLinhaSozinho; o teste dela está em
+  // modulos-lateral.test.mjs).
+  assert.match(pagina, /incluirLigados\(renomearNaLateral\(antes, todos\), decididos\(\), todos\.filter\(\(m\) => ganhaLinhaSozinho\(m\.id\)\)\.map\(/);
+  assert.match(ler("src/renderer/modulos/modulos-lateral-core.ts"), /export const ganhaLinhaSozinho = \(id: string\): boolean => !ehModuloDoApp\(id\) && regraDoModulo\(id\) === null;/);
   // O jogo é grátis e tem repositório: fica sempre em "Módulos gratuitos", também no app que não oferece os agentes.
   const gratis = pagina.slice(pagina.indexOf("function blocoGratuitos()"), pagina.indexOf("function cartaoDoCrm("));
   assert.match(gratis, /if \(!deps\.gratuitos && deps\.cobrinha === null\) return null;/);

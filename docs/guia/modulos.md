@@ -606,6 +606,10 @@ da faixa a partir de 860 px.
   o Acesso pela web, que já têm o módulo de cada um (seção acima) e ainda guardam o código aqui. Mais contas do
   Claude e o Controle externo (MCP) ficam para o fim: o primeiro é só uma regra sobre o painel de contas, e o
   servidor do segundo usa quase o app inteiro.
+- **Sem linha própria em Páginas:** ligado, o módulo de um adicional da tabela não entra sozinho na lateral, como os
+  módulos do app que se instalam (`ganhaLinhaSozinho`, `src/renderer/modulos/modulos-lateral-core.ts`): ele não tem
+  página, e o recurso aparece em outro lugar (a Fila, acima da caixa de escrever). "Mostrar na lateral", na ficha,
+  segue valendo. O Tema pelo chat e as Sugestões ainda ganham a linha deles, como antes.
 - **O que o empacotamento passou a cobrar:** o repositório de um adicional sem o `modulos.json`, com mais de um
   módulo, com outro `produto` ou com outro id de módulo é recusado com a frase do que falta
   (`conferirModuloDoAdicional`, `scripts/recursos.mjs`).

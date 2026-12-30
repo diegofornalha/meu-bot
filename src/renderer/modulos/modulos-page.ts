@@ -33,7 +33,7 @@ import { DESCRICAO_ESFORCO, cartaoEsforco } from "../lib/esforco-adicional-core.
 import { MODULO_TEMA, REPO_TEMA } from "../../shared/tema.js";
 import { DESCRICAO_TEMA, cartaoTema, type ModuloDoTema } from "./modulos-tema-core.js";
 import { MODULO_SUGESTOES, REPO_SUGESTOES } from "../../shared/perguntas.js";
-import { MODULO_ACESSO_WEB, MODULO_COBRINHA, REPO_ACESSO_WEB, REPO_COBRINHA, ehModuloDoApp } from "../../shared/modulos-do-app.js";
+import { MODULO_ACESSO_WEB, MODULO_COBRINHA, REPO_ACESSO_WEB, REPO_COBRINHA } from "../../shared/modulos-do-app.js";
 import { DESCRICAO_SUGESTOES, cartaoSugestoes } from "./modulos-sugestoes-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
@@ -41,7 +41,7 @@ import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblem
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, WHATSAPP_PUBLICAR, fraseDoTopo } from "./modulos-vitrine-core.js";
 import { CATEGORIA_GRATIS, MODULOS_GRATIS, TEXTO_GRATIS, TEXTO_GRATIS_SEM_AGENTES, TITULO_GRATIS, cartaoGratis } from "./modulos-gratis-core.js";
 import { codigoDaResposta } from "./modulos-resposta-core.js";
-import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, ganhaLinhaSozinho, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
@@ -266,10 +266,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (listas === null) return;
     const todos = listas.flatMap((l) => l.modulos);
     const antes = naLateral();
-    // Os módulos do app que se instalam (a cobrinha, o Inspector e o Acesso pela web) não ganham linha sozinhos: não têm
-    // página, e o recurso de cada um aparece em outro lugar (a tela sem abas, a linha Inspector, o cartão). Com a linha
-    // do módulo, o Inspector ficaria duas vezes em Páginas. "Mostrar na lateral", na ficha, segue valendo para quem quiser.
-    const padrao = incluirLigados(renomearNaLateral(antes, todos), decididos(), todos.filter((m) => !ehModuloDoApp(m.id)).map((m) => ({ id: m.id, rotulo: m.rotulo, ligado: m.estado.ligado })));
+    // Os módulos do app que se instalam (a cobrinha, o Inspector e o Acesso pela web) e o módulo de um adicional da
+    // tabela (a Fila de mensagens) não ganham linha sozinhos: não têm página, e o recurso de cada um aparece em outro
+    // lugar (modulos-lateral-core.ts › ganhaLinhaSozinho). "Mostrar na lateral", na ficha, segue valendo para quem quiser.
+    const padrao = incluirLigados(renomearNaLateral(antes, todos), decididos(), todos.filter((m) => ganhaLinhaSozinho(m.id)).map((m) => ({ id: m.id, rotulo: m.rotulo, ligado: m.estado.ligado })));
     if (padrao.mudou) gravarDecididos(padrao.decididos);
     if (JSON.stringify(antes) !== JSON.stringify(padrao.lista)) gravarLateral(padrao.lista);
     // Desligado (com a máquina respondendo): sai da tela sem abas, que volta ao que era.
