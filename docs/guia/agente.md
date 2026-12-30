@@ -327,9 +327,10 @@ e não alcança a interface do app: o caminho é a própria conversa, nos dois s
   tabela: "Falta instalar", Ligado, Desligado e, com o produto à venda no catálogo do canal, a oferta; fora de venda,
   quem não o tem não vê o cartão. O direito vem da licença da conta, que responde sem rede (o super admin e quem
   assinou não esperam a máquina nem o catálogo), ou da licença da máquina da janela: o main guarda por 5 min o que
-  ela disse, para o turno não esperar a rede a cada mensagem, não segura o turno por mais de 3 s e não pergunta de
-  novo, por 30 s, à máquina que não respondeu (`adicionalNoTurno`, `src/main/licenca/adicional.ts`). Máquina sem
-  resposta e nada sabido dela: o direito não está provado, e o turno vai em Baixo.
+  ela disse, para o turno não esperar a rede a cada mensagem, não segura o turno por mais de 3 s e, depois de uma
+  espera sem resposta, não espera de novo por 30 s (`adicionalNoTurno`, `src/main/licenca/adicional.ts`); dois turnos
+  juntos esperam a mesma leitura, e onde o módulo não está ligado o turno nem espera a licença. Máquina sem resposta
+  e nada sabido dela: o direito não está provado, e o turno vai em Baixo.
 - **Planejar** é um perfil do backend (`planejar`), só com ferramentas de leitura e web (`SO_LEITURA`, em `--tools`
   e `--allowedTools`), sem permissão total e sem MCP nenhum (`--strict-mcp-config`). **Não use
   `--permission-mode plan`**: no `-p`, o Claude Code 2.1.358 ainda gravou arquivo pelo Bash nesse modo.

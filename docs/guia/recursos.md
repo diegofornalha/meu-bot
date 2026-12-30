@@ -147,11 +147,14 @@ nada não pode morar num repositório de fora. Então o repositório dele també
 - **Na janela**, o botão só aparece com `adicionalLigado(ADDON_ESFORCO)` e o estado lido (é o `incluido` dele que diz
   o nível em que a conta começa).
 - **No processo principal**, `adicionalNoTurno(addon, máquina, esperaMs)` (`src/main/licenca/adicional.ts`): a
-  pergunta de cada mensagem, que devolve o direito e `roda` (o direito e o módulo ligado naquela máquina). Ela não
-  segura o turno: a conta e o módulo anotado respondem sem rede. A licença da máquina, só para quem não tem o direito
-  pela conta, é a lida há pouco, ou relida por no máximo `esperaMs` (3 s no esforço; passou disso, fica o que se
-  sabia, e a leitura termina por trás). A máquina que não respondeu não é perguntada de novo a cada mensagem
-  (`criarVezDoTurno`, 30 s).
+  pergunta de cada mensagem, que devolve o direito e `roda` (o adicional vale naquela máquina: o recurso no pacote, o
+  direito e o módulo ligado nela). Ela não segura o turno: a conta e o módulo anotado respondem sem rede, e sem o
+  módulo ligado na máquina a resposta já é "não roda", sem esperar licença nenhuma. A licença da máquina, só para quem
+  não tem o direito pela conta, é a lida há pouco, ou relida por no máximo `esperaMs` (3 s no esforço; passou disso,
+  fica o que se sabia, e a leitura termina por trás). Dois turnos juntos esperam a mesma leitura; depois de uma espera
+  sem resposta (o teto estourou, ou a leitura falhou), os turnos seguintes não esperam nem leem de novo por 30 s
+  (`criarEsperaDoTurno`). A marca é da resposta que faltou, não da pergunta: marcada na pergunta, o segundo turno
+  seguia em Baixo enquanto o primeiro ainda lia a licença.
 
 As duas perguntas dão na mesma regra pura, `direitoOndeVale` (`src/shared/esforco-claude.ts`): onde o adicional não
 vale, sem o direito ou sem o módulo ligado na máquina, não há botão e o turno vai em Baixo. A escolha guardada fica, e
@@ -383,7 +386,9 @@ conferência de minuto em minuto) e a janela com um `window.meuBot` de mentira (
 conta e a releitura da licença, que só pede a leitura fresca quando ela veio diferente). O carregador
 (`recursos.ts`) só carrega dentro do Electron: dele o teste confere o encaixe pelo texto.
 `esforco-adicional.test.mjs` segura o Esforço do Claude: a regra (nem o Pro nem o teste grátis, a licença da máquina
-sim), onde ele vale, o nível de cada turno com e sem o módulo, a vez de perguntar à máquina, o botão e o cartão.
+sim), onde ele vale, o nível de cada turno com e sem o módulo, a espera do turno pela licença, o botão e o cartão; o
+caminho inteiro de cada turno, da licença da máquina ao nível que vai na mensagem, roda em
+`adicional-por-maquina.test.mjs`, em cima do mesmo `adicional.ts` de mentira.
 
 ## O que ficou de fora
 

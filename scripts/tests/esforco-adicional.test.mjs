@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 
 const regra = require("../../dist/shared/esforco-claude.js");
 const { ADICIONAIS_DO_APP, regraDoAdicional, regraDoModulo } = require("../../dist/shared/adicionais.js");
-const { direitoAoAdicional, direitoPelaMaquina, adicionalRodaNaMaquina, criarVezDoTurno, SEM_RESPOSTA_VALE_MS } = require("../../dist/main/licenca/adicional-core.js");
+const { direitoAoAdicional, direitoPelaMaquina, adicionalRodaNaMaquina, criarEsperaDoTurno, criarLeituraDaLicenca, LEITURA_VALE_MS, SEM_RESPOSTA_VALE_MS } = require("../../dist/main/licenca/adicional-core.js");
 const { acessoAddonNaLicenca, proOk, testeOk } = require("../../dist/main/licenca/licenca.js");
 const { ADDONS } = require("../../dist/main/app/variant-core.js");
 const { CLIENT_CHANNELS } = require("../../dist/main/ipc/ipc-policy.js");
@@ -136,23 +136,121 @@ test("o main aplica o nível na conversa e na pergunta ao lado, pelo mesmo camin
   const a = ler("src/main/licenca/adicional.ts");
   const noTurno = a.slice(a.indexOf("export async function adicionalNoTurno("), a.indexOf("export async function estadoDoAdicional("));
   assert.match(noTurno, /if \(regra === null\) return \{ liberado: false, incluido: false, roda: false \};/);
-  assert.match(noTurno, /if \(regra\.maquina === true && !direitoDoAdicional\(regra\)\.liberado && vezDoTurno\(host\)\) \{/, "quem tem o direito pela conta não espera a rede");
-  assert.match(noTurno, /await Promise\.race\(\[lerLicencaDaJanela\(host, false\)\.catch\(\(\) => undefined\), new Promise<void>\(\(ok\) => \{ espera = setTimeout\(ok, esperaMs\); \}\)\]\);\n\s*clearTimeout\(espera\);/, "o turno não fica esperando a rede");
-  assert.match(noTurno, /const d = direitoNaMaquina\(regra, host\);\n\s*return \{ \.\.\.d, roda: adicionalRodaNaMaquina\(d, maquinasDoAdicional\(regra\), host\) \};/);
+  assert.match(noTurno, /if \(!levaORecurso\(regra\.addon\) \|\| !maquinasDoAdicional\(regra\)\.includes\(host\)\) return \{ \.\.\.direitoNaMaquina\(regra, host\), roda: false \};/, "sem o recurso no pacote ou sem o módulo nesta máquina, o turno nem espera a licença");
+  assert.match(noTurno, /if \(regra\.maquina === true && !direitoDoAdicional\(regra\)\.liberado\) await esperaDoTurno\(host, esperaMs\);/, "quem tem o direito pela conta não espera a rede");
+  assert.match(noTurno, /return \{ \.\.\.direitoNaMaquina\(regra, host\), roda: adicionalValeNaMaquina\(regra, host\) \};/);
+  assert.match(a, /const esperaDoTurno = criarEsperaDoTurno\(\{\n  agora: \(\) => Date\.now\(\),\n  ler: \(host\) => lerLicencaDaJanela\(host, false\),\n  dormir: \(ms\) => \{ let t: ReturnType<typeof setTimeout> \| undefined; return \{ fim: new Promise<void>\(\(ok\) => \{ t = setTimeout\(ok, ms\); \}\), parar: \(\) => \{ clearTimeout\(t\); \} \}; \},\n\}\);/, "o turno não fica esperando a rede: o teto é um timer, parado quando a licença chega");
+  // O cabeçalho: só com nível (o Padrão vai sem ele), na conversa e na pergunta ao lado. O caminho inteiro, da
+  // licença da máquina ao nível do turno, roda por comportamento em adicional-por-maquina.test.mjs.
+  assert.match(ler("src/main/maquina/backend.ts"), /\.\.\.\(esforcoClaude === null \? \{\} : \{ \[CABECALHO_ESFORCO_CLAUDE\]: esforcoClaude \}\)/);
+  assert.match(ler("src/main/conversa/lateral.ts"), /\.\.\.\(esforco === null \? \{\} : \{ \[CABECALHO_ESFORCO_CLAUDE\]: esforco \}\)/);
 });
 
-test("a máquina que não responde não é perguntada de novo a cada mensagem", () => {
+/** A espera do turno com o relógio, o teto e a leitura de mentira: cada leitura pedida e cada teto ficam na mão do teste. */
+function esperaDeMentira(intervalo) {
+  const st = { agora: 1_000_000, lidas: [], tetos: [] };
+  const espera = criarEsperaDoTurno({
+    agora: () => st.agora,
+    ler: (maquina) => new Promise((ok, erro) => { st.lidas.push({ maquina, responder: ok, lancar: erro }); }),
+    dormir: (ms) => { const teto = { ms, parado: false, estourar: () => undefined }; const fim = new Promise((ok) => { teto.estourar = ok; }); st.tetos.push(teto); return { fim, parar: () => { teto.parado = true; } }; },
+  }, ...(intervalo === undefined ? [] : [intervalo]));
+  return { st, espera };
+}
+const vez = () => new Promise((ok) => { setImmediate(ok); });
+/**
+ * Espera o que tem de terminar sem depender de mais ninguém: a leitura já foi respondida, o teto já estourou, ou o
+ * turno nem devia esperar. Se não termina em poucas voltas do laço, o teste falha aqui, com o motivo, em vez de ficar
+ * pendurado até o limite de tempo da suíte.
+ */
+async function logo(promessa, oQue) {
+  let fim = false;
+  const p = promessa.then((v) => { fim = true; return v; }, (e) => { fim = true; throw e; });
+  p.catch(() => undefined);
+  for (let i = 0; i < 5 && !fim; i++) await vez();
+  assert.equal(fim, true, `ficou esperando: ${oQue}`);
+  return p;
+}
+
+test("a leitura da licença diz se leu: a deste pedido, a que já corria ou a de há pouco; a máquina que não respondeu, não", async () => {
+  let agora = 1_000_000;
+  const lidas = [];
+  const leitura = criarLeituraDaLicenca({ ler: (maquina) => new Promise((ok) => { lidas.push({ maquina, responder: ok }); }), agora: () => agora });
+  const a = leitura("pod", false), b = leitura("pod", false); await vez();
+  assert.equal(lidas.length, 1);
+  lidas[0].responder(true);
+  assert.deepEqual(await logo(Promise.all([a, b]), "a leitura respondeu"), [true, true], "quem esperou a leitura em curso recebe o que ela deu");
+  assert.equal(await logo(leitura("pod", false), "a leitura de há pouco responde na hora"), true, "a de há pouco vale");
+  assert.equal(lidas.length, 1);
+  agora += LEITURA_VALE_MS;
+  const c = leitura("pod", false), d = leitura("pod", false); await vez();
+  assert.equal(lidas.length, 2);
+  lidas[1].responder(false);
+  assert.deepEqual(await logo(Promise.all([c, d]), "a leitura respondeu que não leu"), [false, false], "a máquina não respondeu: quem espera pela licença fica sabendo");
+  const lanca = criarLeituraDaLicenca({ ler: () => Promise.reject(new Error("ssh")), agora: () => agora });
+  assert.equal(await logo(lanca("pod", false), "a leitura lançou"), false);
+});
+
+test("a espera do turno: dois turnos juntos esperam a mesma licença, e o timer do teto não fica pendente", async () => {
   assert.equal(SEM_RESPOSTA_VALE_MS, 30_000);
-  let t = 1_000_000;
-  const vez = criarVezDoTurno(() => t);
-  assert.equal(vez("a"), true, "a primeira pergunta de cada máquina vale");
-  assert.equal(vez("a"), false, "o turno seguinte não espera a licença outra vez");
-  assert.equal(vez("b"), true, "cada máquina tem a vez dela");
-  t += SEM_RESPOSTA_VALE_MS - 1; assert.equal(vez("a"), false);
-  t += 1; assert.equal(vez("a"), true, "passado o intervalo, pergunta de novo");
-  assert.equal(vez("a"), false);
-  const curto = criarVezDoTurno(() => t, 10);
-  assert.equal(curto("a"), true); t += 10; assert.equal(curto("a"), true, "o intervalo é de quem cria");
+  const { st, espera } = esperaDeMentira();
+  // O turno A pergunta; o B chega com a leitura ainda correndo e espera também. Marcada na pergunta, a vez de A deixava
+  // B seguir sem a licença que A ainda lia: B ia em Baixo, e A, quando a licença chegava, no nível escolhido.
+  let fimA = false, fimB = false;
+  const A = espera("pod", 3000).then(() => { fimA = true; }); await vez();
+  const B = espera("pod", 3000).then(() => { fimB = true; }); await vez();
+  assert.equal(st.lidas.length, 2, "os dois pedem a leitura (quem lê junta os pedidos numa só)");
+  assert.deepEqual([fimA, fimB], [false, false]);
+  st.lidas[0].responder(true); st.lidas[1].responder(true); await logo(Promise.all([A, B]), "a licença chegou para os dois turnos");
+  assert.deepEqual(st.tetos.map((t) => [t.ms, t.parado]), [[3000, true], [3000, true]], "a licença chegou antes do teto");
+  // Lida: o turno seguinte pergunta de novo (quem lê responde na hora com a de há pouco).
+  const C = espera("pod", 3000); await vez();
+  assert.equal(st.lidas.length, 3);
+  st.lidas[2].responder(true); await logo(C, "a leitura respondeu");
+});
+
+test("a espera do turno: a máquina que não respondeu não é esperada de novo a cada mensagem", async () => {
+  const { st, espera } = esperaDeMentira();
+  const semEsperar = (maquina) => logo(espera(maquina, 3000), `a máquina ${maquina} está marcada: o turno não lê nem espera`);
+  // O teto estoura com a leitura ainda correndo: o turno segue com o que se sabia, e a máquina fica marcada.
+  const A = espera("pod", 3000); await vez();
+  st.tetos[0].estourar(); await logo(A, "o teto estourou");
+  assert.equal(st.tetos[0].parado, true);
+  await semEsperar("pod"); await semEsperar("pod");
+  assert.equal(st.lidas.length, 1, "os turnos seguintes não leem nem esperam");
+  assert.equal(st.tetos.length, 1);
+  // Cada máquina tem a marca dela.
+  const outra = espera("pod-b", 3000); await vez();
+  assert.equal(st.lidas.length, 2); assert.equal(st.lidas[1].maquina, "pod-b");
+  st.lidas[1].responder(true); await logo(outra, "a leitura respondeu");
+  // Passado o intervalo, pergunta de novo; a leitura que falha, ou que lança, também marca.
+  st.agora += SEM_RESPOSTA_VALE_MS - 1; await semEsperar("pod"); assert.equal(st.lidas.length, 2);
+  st.agora += 1;
+  const D = espera("pod", 3000); await vez();
+  assert.equal(st.lidas.length, 3);
+  st.lidas[2].responder(false); await logo(D, "a leitura respondeu que não leu");
+  await semEsperar("pod"); assert.equal(st.lidas.length, 3, "a máquina respondeu que não leu: marcada de novo");
+  st.agora += SEM_RESPOSTA_VALE_MS;
+  const F = espera("pod", 3000); await vez();
+  st.lidas[3].lancar(new Error("ssh")); await logo(F, "a leitura lançou");
+  await semEsperar("pod"); assert.equal(st.lidas.length, 4, "a leitura que lança não derruba o turno e marca igual");
+  // A leitura que dá certo limpa a marca, mesmo a que outro turno acabou de pôr: o teto de G estoura (a máquina fica
+  // marcada), a licença chega para H, que ainda esperava, e o turno seguinte volta a perguntar em vez de seguir sem ler.
+  st.agora += SEM_RESPOSTA_VALE_MS;
+  const G = espera("pod", 3000); await vez();
+  const H = espera("pod", 3000); await vez();
+  assert.equal(st.lidas.length, 6);
+  st.tetos.at(-2).estourar(); await logo(G, "o teto estourou");
+  st.lidas[4].responder(true); st.lidas[5].responder(true); await logo(H, "a leitura respondeu");
+  const K = espera("pod", 3000); await vez();
+  assert.equal(st.lidas.length, 7, "a licença chegou: a marca do turno que desistiu não vale mais");
+  st.lidas[6].responder(true); await logo(K, "a leitura respondeu");
+  // O intervalo é de quem cria.
+  const curto = esperaDeMentira(10);
+  const I = curto.espera("pod", 5); await vez(); curto.st.tetos[0].estourar(); await logo(I, "o teto estourou");
+  await logo(curto.espera("pod", 5), "a máquina está marcada: o turno não lê nem espera"); assert.equal(curto.st.lidas.length, 1);
+  curto.st.agora += 10;
+  const J = curto.espera("pod", 5); await vez(); assert.equal(curto.st.lidas.length, 2);
+  curto.st.lidas[1].responder(true); await logo(J, "a leitura respondeu");
 });
 
 test("a janela: onde o adicional não vale o botão some (sem cadeado), e volta quando o estado muda", () => {

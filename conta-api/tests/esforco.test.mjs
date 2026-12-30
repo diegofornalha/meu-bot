@@ -22,6 +22,9 @@ test("a ficha diz o que vale sem o adicional, que o Pro não inclui e o que acon
   assert.match(f.exige, /instale em Módulos › Esforço do Claude: o módulo já sai ligado e o medidor aparece na conversa\. Instale uma vez em cada máquina/);
   assert.match(f.exige, /sem o módulo ligado, a máquina responde no esforço Baixo/);
   assert.doesNotMatch(f.exige, /sem nada para instalar/);
+  // A máquina anuncia os cinco níveis ou nenhum (backend-colima/esforco-claude.js › cliTemEsforco): não há "só os mais altos".
+  assert.match(f.exige, /O medidor depende do Claude Code da máquina: numa versão antiga dele \(antes da 2\.1\.111\), ele não aparece\./);
+  assert.doesNotMatch(f.exige, /os mais altos só aparecem/);
   const item = itensDoMarketplace({ precoPro: 9700, addons: [{ nome: ID, produto: "prod_x", centavos: 9700, rotulo: "Esforço do Claude" }], extras: [] }).find((i) => i.id === ID);
   assert.equal(item.centavos, 9700); assert.equal(item.adicionalDe, undefined);
 });

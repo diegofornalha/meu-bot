@@ -4,7 +4,8 @@
 // regras puras têm os testes delas em statusline-adicional.test.mjs; aqui é o caminho que elas não cobrem: a licença
 // da máquina lida vira direito só na janela dela, o carregador fica sabendo, o portão faz a mesma conta, a janela
 // segue o que a lista dos recursos diz, e a licença que vence pelo relógio com o app aberto deixa de valer sem ninguém
-// ler a máquina de novo.
+// ler a máquina de novo. E a pergunta de cada turno (o Esforço do Claude): da licença da máquina ao nível que vai na
+// mensagem, com o src/main/conversa/esforco-adicional.ts em cima do mesmo adicional.js de mentira.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -43,7 +44,8 @@ function montar(t, { conta = null, licencas = {}, carregador = true } = {}) {
     "../modulos/modulos": { modulosLigados: async () => null },
     "../modulos/modulos-assinar": { assinarProduto: async () => ({ ok: true }), ofertaDoProduto: async () => ({ aVenda: null }) },
     "./licenca-maquina": {
-      lerLicenca: async (h) => { st.leituras.push(h); const v = st.licencas[h]; if (v === undefined || v === null) throw new Error("a máquina não respondeu"); return v; },
+      // Uma função no lugar da vista é a máquina que demora: o teste solta a resposta quando quer.
+      lerLicenca: async (h) => { st.leituras.push(h); const v = st.licencas[h]; if (v === undefined || v === null) throw new Error("a máquina não respondeu"); return typeof v === "function" ? v() : v; },
       licencaDaConta: () => (st.conta === null ? null : { license: st.conta.licenca, devices: [] }),
     },
   };
@@ -238,12 +240,134 @@ test("o encaixe: o carregador pergunta por máquina, e a conferência do vencime
 });
 
 /*
+ * ---------- a pergunta de cada turno (o Esforço do Claude) ----------
+ * O nível que vai em cada mensagem sai de src/main/conversa/esforco-adicional.ts, que pergunta ao adicional.ts se o
+ * adicional roda na máquina da conversa. Aqui os dois rodam juntos: a escolha guardada por máquina é `st.escolhas`.
+ */
+const ESFORCO = "meu-bot-esforco", COM_ESFORCO = { produtos: [ESFORCO] };
+const quieto = () => new Promise((ok) => setImmediate(ok));
+/**
+ * Espera o que tem de terminar sem depender de mais ninguém (a licença já chegou, ou o teto já estourou). Se não
+ * termina em poucas voltas do laço, o teste falha aqui, com o motivo, em vez de ficar pendurado até o limite da suíte.
+ */
+async function logo(promessa, oQue) {
+  let fim = false;
+  const p = promessa.then((v) => { fim = true; return v; }, (e) => { fim = true; throw e; });
+  p.catch(() => undefined);
+  for (let i = 0; i < 5 && !fim; i++) await quieto();
+  assert.equal(fim, true, `ficou esperando: ${oQue}`);
+  return p;
+}
+function turnoDoEsforco(t, opcoes) {
+  const { a, st } = montar(t, opcoes);
+  st.escolhas = {};
+  const alvo = path.join(M, "conversa/esforco-adicional.js"), carregar = Module._load;
+  const falsos = { "../app/settings": { getClaudeEffort: (h) => st.escolhas[h] ?? null }, "../licenca/adicional": a };
+  Module._load = function (nome, pai, ...r) { return pai?.filename === alvo && Object.hasOwn(falsos, nome) ? falsos[nome] : carregar.call(this, nome, pai, ...r); };
+  delete require.cache[alvo];
+  let e;
+  try { e = require(alvo); } finally { Module._load = carregar; }
+  t.after(() => { delete require.cache[alvo]; });
+  return { a, st, nivel: (h) => e.esforcoParaOTurno(h), ligar: (h, ligado = true) => a.moduloDoAdicionalMudou(h, "esforco", ligado) };
+}
+
+test("o turno: só o add-on na licença da máquina, com o módulo ligado nela, leva a escolha guardada", async (t) => {
+  const { a, st, nivel, ligar } = turnoDoEsforco(t, { conta: contaCom({}), licencas: { M1: lic(COM_ESFORCO), M2: lic(PRO), M3: lic(COM_ESFORCO) } });
+  st.escolhas = { M1: "high", M2: "high", M3: "high" };
+  // Sem o módulo ligado na máquina o turno vai em Baixo, e nem espera a licença dela: a resposta já é essa.
+  assert.equal(await nivel("M1"), "low");
+  assert.deepEqual(st.leituras, [], "a máquina nem é lida");
+  ligar("M1"); ligar("M2");
+  assert.equal(await nivel("M1"), "high", "a licença dela, lida agora, dá o direito: vale a escolha guardada");
+  assert.equal(await nivel("M2"), "low", "o Pro aplicado na máquina não inclui o Esforço");
+  assert.equal(await nivel("M3"), "low", "o módulo ligado em outras máquinas não vale nesta");
+  assert.deepEqual(st.leituras, ["M1", "M2"]);
+  // A resposta que o turno recebe do adicional: roda só onde há o direito e o módulo ligado.
+  assert.deepEqual(await a.adicionalNoTurno(ESFORCO, "M1", 3000), { liberado: true, incluido: false, pelaMaquina: true, roda: true });
+  assert.equal((await a.adicionalNoTurno(ESFORCO, "M2", 3000)).roda, false, "o módulo ligado sem o direito não roda");
+  assert.equal((await a.adicionalNoTurno(ESFORCO, "M3", 3000)).roda, false, "sem o módulo nesta máquina não roda");
+  assert.deepEqual(await a.adicionalNoTurno("meu-bot-outra-coisa", "M1", 3000), { liberado: false, incluido: false, roda: false }, "o que não é adicional da tabela");
+  // A leitura de há pouco vale: o turno seguinte não lê a máquina de novo.
+  st.escolhas.M1 = "padrao";
+  assert.equal(await nivel("M1"), null, "o Padrão vai sem o cabeçalho");
+  delete st.escolhas.M1;
+  assert.equal(await nivel("M1"), "low", "quem ainda não escolheu começa no Baixo");
+  assert.deepEqual(st.leituras, ["M1", "M2"]);
+  ligar("M1", false);
+  st.escolhas.M1 = "max";
+  assert.equal(await nivel("M1"), "low", "desligou o módulo: Baixo, e a escolha fica guardada");
+});
+
+test("o turno: pela conta não se lê máquina nenhuma; o super admin começa no Máximo, e sem o módulo vai em Baixo", async (t) => {
+  const assinante = turnoDoEsforco(t, { conta: contaCom(COM_ESFORCO), licencas: { M1: lic({}) } });
+  assinante.st.escolhas = { M1: "xhigh", local: "medium" };
+  assinante.ligar("M1"); assinante.ligar("local");
+  assert.equal(await assinante.nivel("M1"), "xhigh");
+  assert.equal(await assinante.nivel("local"), "medium", "em Este Mac vale a conta");
+  assert.equal(await assinante.nivel("M2"), "low", "sem o módulo nesta máquina");
+  assert.deepEqual(assinante.st.leituras, []);
+  const dono = turnoDoEsforco(t, { conta: contaCom({ semPrazo: true }) });
+  assert.equal(await dono.nivel("M1"), "low", "nem o super admin: sem o módulo ligado, Baixo");
+  dono.ligar("M1");
+  assert.equal(await dono.nivel("M1"), "max");
+  dono.st.escolhas.M1 = "medium";
+  assert.equal(await dono.nivel("M1"), "medium");
+  // O app que não leva o recurso não tem o botão: o turno responde igual, com o módulo anotado e tudo.
+  dono.st.noPacote = false;
+  assert.equal(await dono.nivel("M1"), "low");
+  // Sem conta e em Este Mac, nada dá o direito, e nada é lido.
+  const semConta = turnoDoEsforco(t, { licencas: { local: lic(COM_ESFORCO) } });
+  semConta.ligar("local"); semConta.st.escolhas.local = "high";
+  assert.equal(await semConta.nivel("local"), "low");
+  assert.deepEqual(semConta.st.leituras, []);
+});
+
+test("o turno: dois seguidos esperam a mesma leitura da licença, e os dois levam a escolha", async (t) => {
+  let soltar = () => undefined;
+  const { st, nivel, ligar } = turnoDoEsforco(t, { conta: contaCom({}), licencas: { M1: () => new Promise((ok) => { soltar = () => { ok(lic(COM_ESFORCO)); }; }) } });
+  ligar("M1"); st.escolhas.M1 = "high";
+  const A = nivel("M1"); await quieto();
+  const B = nivel("M1"); await quieto();
+  assert.deepEqual(st.leituras, ["M1"], "uma leitura só, para os dois");
+  soltar();
+  assert.deepEqual(await logo(Promise.all([A, B]), "a licença chegou para os dois turnos"), ["high", "high"], "o segundo não segue em Baixo enquanto o primeiro ainda lê");
+});
+
+test("o turno: a máquina que não responde vai em Baixo sem ser lida de novo a cada mensagem", async (t) => {
+  const { st, nivel, ligar } = turnoDoEsforco(t, { conta: contaCom({}) });
+  ligar("M1"); st.escolhas.M1 = "high";
+  assert.equal(await nivel("M1"), "low", "sem nada sabido, o direito não está provado");
+  assert.equal(await nivel("M1"), "low");
+  assert.deepEqual(st.leituras, ["M1"], "a mensagem seguinte não tenta de novo");
+  st.agora += 30_000;
+  st.licencas.M1 = lic(COM_ESFORCO);
+  assert.equal(await nivel("M1"), "high", "passados 30 s, pergunta de novo, e ela respondeu");
+  assert.deepEqual(st.leituras, ["M1", "M1"]);
+});
+
+test("o turno: a licença que demora não segura a mensagem além do teto, e vale na seguinte", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let soltar = () => undefined;
+  const { st, nivel, ligar } = turnoDoEsforco(t, { conta: contaCom({}), licencas: { M1: () => new Promise((ok) => { soltar = () => { ok(lic(COM_ESFORCO)); }; }) } });
+  ligar("M1"); st.escolhas.M1 = "high";
+  let saiu = null;
+  const A = nivel("M1").then((n) => { saiu = n; }); await quieto();
+  t.mock.timers.tick(2999); await quieto();
+  assert.equal(saiu, null, "ainda dentro da espera");
+  t.mock.timers.tick(1); await logo(A, "o teto de 3 s estourou");
+  assert.equal(saiu, "low", "3 s sem resposta: a mensagem vai com o que se sabia");
+  // A leitura termina por trás, e a mensagem seguinte (que não espera de novo) já leva a escolha.
+  soltar(); await quieto();
+  assert.equal(await logo(nivel("M1"), "a licença já foi lida: a mensagem seguinte não espera"), "high");
+  assert.deepEqual(st.leituras, ["M1"]);
+});
+
+/*
  * ---------- a janela ----------
  * O estado de src/renderer/recursos/adicionais.ts é do módulo: cada caso o carrega de novo, com um window.meuBot de
  * mentira que guarda os ouvintes, os pedidos de estado e a resposta da primeira lista (que o teste solta quando quer).
  */
 let caso = 0;
-const quieto = () => new Promise((ok) => setImmediate(ok));
 const info = (ligado) => ({ id: "statusline", rotulo: "Status line", descricao: "", versao: "0.1.0", ligado, falhou: false, estilo: false, adicional: { addon: ADDON } });
 const COMUM = { id: "baixar-midia", rotulo: "Baixar mídia", descricao: "", versao: "1.0.0", ligado: true, falhou: false, estilo: false, adicional: null };
 async function janela(t, estados = {}) {

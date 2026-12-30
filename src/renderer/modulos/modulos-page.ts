@@ -837,7 +837,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (ad.info !== null) c.append(el("p", "hint", ad.info));
     return c;
   }
-  /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens e a status line). */
+  /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens, a status line e o esforço do Claude). */
   function blocoAdicionais(): HTMLElement | null {
     // Os adicionais que são recursos: cada um no lugar que o cartão dele tinha quando o código morava aqui (os Anexos
     // na conversa, depois deles a Fila de mensagens e o Esforço do Claude, e a Status line depois do Mais contas); o

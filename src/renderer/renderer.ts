@@ -2377,9 +2377,9 @@ inputEl.addEventListener("input", () => cancelAutoSend());
 // O clipe e o arrastar de arquivos para a caixa (conversa/anexos.ts): quem guarda os arquivos de cada conversa é o
 // recurso dos Anexos na conversa; sem ele ligado nesta máquina, o arquivo solto vira o aviso que leva a Módulos.
 ligarAnexos();
-// Os adicionais que são recursos do app (os Anexos na conversa, a Fila de mensagens): o cartão de cada um na página
-// Módulos acompanha a conta. A caixa de escrever não lê este estado: quem a destrava durante a resposta e quem faz o
-// clipe aparecer é o recurso montado (conversa/ganchos.ts).
+// Os adicionais que são recursos do app (os Anexos na conversa, a Fila de mensagens, a Status line e o Esforço do
+// Claude): o cartão de cada um na página Módulos acompanha a conta. A caixa de escrever não lê este estado: quem a
+// destrava durante a resposta e quem faz o clipe aparecer é o recurso montado (conversa/ganchos.ts).
 if (caps.chat) ligarAdicionais();
 // O adicional "Status line": a linha de uso embaixo da conversa acompanha o adicional (comprado, Pro, troca de conta, o
 // módulo dele ligado ou desligado nesta máquina).
@@ -2881,8 +2881,9 @@ void (async () => {
         ligada: () => cobrinhaLigada() === true,
         tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
       },
-      // Os adicionais que são recursos do app (bloco Adicionais: os Anexos na conversa, a Fila de mensagens e a Status line): o cartão sai do recurso.json
-      // de cada um e do estado do add-on dele (recursos/adicionais.ts).
+      // Os adicionais que são recursos do app (bloco Adicionais: os Anexos na conversa, a Fila de mensagens, a Status
+      // line e o Esforço do Claude): o cartão sai do recurso.json de cada um e do estado do add-on dele
+      // (recursos/adicionais.ts).
       // O que o core oferece a mais no cartão de um deles: na Status line ligada, "Escolher o que aparece" abre o guia
       // statusline, que segue fora da lista (oculto), como o "Configurar" do CRM; só onde o app instala na máquina.
       adicionaisDeRecurso: !caps.chat ? null : {
@@ -2892,7 +2893,6 @@ void (async () => {
       // Adicional "Mais contas do Claude" (bloco Adicionais): "Gerenciar contas" abre a lista, no tutorial 2, mesmo fora
       // da lista de Tutoriais. No app de máquina fixa (o Compartilhado) não existe: lá a conta da pessoa vai para o rodízio.
       acessoWeb: !temAcessoWeb(caps) ? null : { estado: estadoDoAcessoWeb, assinar: assinarAcessoWeb, conferir: conferirAcessoWeb, mudar: mudarAcessoWeb, detalhes: detalhesDoAcessoWeb },
-      // Adicional "Esforço do Claude" (bloco Adicionais): sem ele, o medidor não aparece na conversa (nem o cartão, antes da venda).
       // Adicional "Tema pelo chat" (bloco Adicionais), que é também um módulo com repositório próprio: o cartão o instala e
       // liga nesta máquina, e "Personalizar" abre os campos dele em Configurações › Aparência.
       tema: !temTema(caps) ? null : { estado: estadoDoTema, assinar: assinarTema, conferir: conferirTema, mudar: mudarTema, configurar: () => abrirConfiguracoesEm("aparencia") },

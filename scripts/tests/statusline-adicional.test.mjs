@@ -82,8 +82,8 @@ test("pela licença da máquina da janela: o adicional ou o Pro aplicado nela; s
   // Quem lê é o processo principal, só na máquina por SSH e só quando a conta não dá o direito a algum deles.
   const a = ler("src/main/licenca/adicional.ts");
   const leitura = a.slice(a.indexOf("async function lerLicencaDaJanela("), a.indexOf("export async function assertAdicional("));
-  assert.match(leitura, /if \(host === LOCAL_HOST \|\| !isValidHost\(host\)\) return;/);
-  assert.match(leitura, /if \(!ADICIONAIS_DO_APP\.some\(\(r\) => r\.maquina === true && !direitoDoAdicional\(r\)\.liberado\)\) return;\n  return lerLicencaDe\(host, fresco\);/);
+  assert.match(leitura, /if \(host === LOCAL_HOST \|\| !isValidHost\(host\)\) return true;/);
+  assert.match(leitura, /if \(!ADICIONAIS_DO_APP\.some\(\(r\) => r\.maquina === true && !direitoDoAdicional\(r\)\.liberado\)\) return true;\n  return lerLicencaDe\(host, fresco\);/);
   // O que a leitura anota: a licença que a máquina disse, só para as regras `maquina`; a que não respondeu não muda
   // nada nem conta como lida. Aqui é o encaixe: o comportamento está em adicional-por-maquina.test.mjs.
   const anota = a.slice(a.indexOf("const lerLicencaDe = criarLeituraDaLicenca({"), a.indexOf("async function lerLicencaDaJanela("));
