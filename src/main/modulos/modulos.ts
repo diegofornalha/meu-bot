@@ -15,6 +15,7 @@ import { caps } from "../app/variant";
 import { getModulosRepo } from "../app/settings";
 import { lerLicenca } from "../licenca/licenca-maquina";
 import { acessoAddon, acessoModulos } from "../licenca/licenca";
+import { log } from "../maquina/backend";
 import { enviarModulo } from "../maquina/hostProbe";
 import { runSsh } from "../whatsapp/whatsapp";
 import { WA_MOTOR_SH } from "../whatsapp/whatsapp-capacidades";
@@ -23,6 +24,7 @@ import { idDaPlanilha } from "../google/planilha-core";
 import { fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, origemForward, paginaStatusSh, parsePaginaStatus, particaoModulo, tokenSh, urlPagina } from "./modulos-pagina-core";
 import { ensureForwardExtra } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
+import { umaPorVez } from "../maquina/uma-por-vez";
 import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, ligadosNoEstado, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
 import { apagarPasta, trocarPasta } from "./pasta-teimosa";
 import { type SaidaGit, appTemModulos, cloneArgs, commitArgs, estadoDepois, lerResultado, montarFonte, parseFonteGravada, produtosDeModulos, pullArgs, repoEfetivo, repoPadrao, rotuloRepo } from "./modulos-fonte-core";
@@ -346,9 +348,9 @@ export async function testarModulo(host: string, id: string, onLine?: (l: string
   const { produto, m, pasta } = await localizarLendo(host, id, await lerLicenca(host).catch(() => null), true);
   if (m.testar === null) throw new Error(`${m.rotulo} não traz teste de conexão`);
   if (!fs.existsSync(path.join(pasta, m.testar))) throw new Error(`o repositório dos módulos não trouxe ${m.pasta}/${m.testar}`);
-  const linhas: string[] = [];
-  const r = await enviarModulo(host, id, pasta, `${ambienteSh(id, produto, m.versao)} && [ -f "${MODULOS_DIR}/${id}/ligado" ] || { echo "teste=erro ligue o módulo antes de testar"; exit 0; }; bash ./${m.testar}`, (l) => { linhas.push(l); if (!l.startsWith("ferramenta\t")) onLine?.(l); });
-  const t = lerTeste(linhas.length > 0 ? linhas : r.log, new Date().toISOString());
+  const r = await enviarModulo(host, id, pasta, `${ambienteSh(id, produto, m.versao)} && [ -f "${MODULOS_DIR}/${id}/ligado" ] || { echo "teste=erro ligue o módulo antes de testar"; exit 0; }; bash ./${m.testar}`, (l) => { if (!l.startsWith("ferramenta\t")) onLine?.(l); });
+  // O log do resultado, e não as linhas ouvidas: quem acompanha um teste já em andamento perdeu o começo dele.
+  const t = lerTeste(r.log, new Date().toISOString());
   gravarTeste(host, id, t);
   return t;
 }
@@ -463,8 +465,12 @@ export const particoesDaMaquina = (host: string): string[] => [...paginas].filte
  * Abre a página própria do módulo: confere a licença, lê na máquina o token e se o serviço responde, abre o forward
  * até a porta dele e registra a partição com a origem do forward (o windows.ts só deixa o <webview> carregar dali).
  * Neste Mac o serviço já está em 127.0.0.1:<porta>: sem forward, a origem é a própria porta (mesmo token).
+ * Uma abertura de cada vez por página: pedida de novo enquanto abre (a tela sem abas faz isso cada vez que a última
+ * aba fecha), espera a mesma. Religar leva uns 20 s, e um segundo religar derrubaria a página que acabou de subir.
  */
-export async function abrirPaginaModulo(host: string, id: string): Promise<ModuloPaginaAberta> {
+export const abrirPaginaModulo = (host: string, id: string): Promise<ModuloPaginaAberta> => paginaUmaPorVez(`${host}\n${id}`, "", undefined, () => abrirPaginaAgora(host, id));
+const paginaUmaPorVez = umaPorVez<ModuloPaginaAberta>("", "");
+async function abrirPaginaAgora(host: string, id: string): Promise<ModuloPaginaAberta> {
   const { m } = await liberado(host, id);
   if (m.pagina === null) throw new Error(`${m.rotulo} não tem página própria`);
   const porta = m.pagina.porta;
@@ -475,13 +481,27 @@ export async function abrirPaginaModulo(host: string, id: string): Promise<Modul
       if (lido === null) throw new Error(`não consegui ler a página de ${m.rotulo} na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`);
       return lido;
     },
-    religar: () => ligarModulo(host, id),
+    religar: () => religarPagina(host, id),
     esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
   });
   const local = host === LOCAL_HOST ? m.pagina.porta : await ensureForwardExtra(host, m.pagina.porta);
   const particao = particaoModulo(id, host);
   paginas.set(particao, { host, origem: origemForward(local), id, rotulo: m.rotulo, token: st.token });
   return { url: urlPagina(local, m.pagina.caminho, st.token), particao };
+}
+
+/**
+ * Religa o serviço da página, com uma linha no log ao começar e outra com o resultado. Só o fim da falha vai ao log, e
+ * nunca o que o módulo escreveu (isso a tela mostra): os erros do meu-bot.log seguem no diagnóstico (conta/diagnostico.ts).
+ */
+async function religarPagina(host: string, id: string): Promise<ModuloResultado> {
+  const inicio = Date.now();
+  log(`[modulos] ${host}: a página de ${id} tinha parado; religando`);
+  try {
+    const r = await ligarModulo(host, id);
+    log(`[modulos] ${host}: ${id} ${r.ok ? `religado em ${Math.round((Date.now() - inicio) / 1000)} s` : `não religou: ${r.log.at(-1) ?? "sem motivo"}`}`);
+    return r;
+  } catch (e) { log(`[modulos] ${host}: ${id} não religou: ${e instanceof Error ? e.message : String(e)}`); throw e; }
 }
 
 /**

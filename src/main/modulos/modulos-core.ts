@@ -8,7 +8,7 @@
  * ~/.local/share/meu-bot/modulos/<id>/{ligado,VERSION,opcoes.json,turno.json} e as credenciais em
  * ~/.config/meu-bot/modulos/<id>.env (0600). As credenciais nunca voltam ao app: o estado só diz quais chaves têm valor.
  */
-import { parsePagina } from "./modulos-pagina-core";
+import { fraseDaFalha, parsePagina } from "./modulos-pagina-core";
 import { repoValido } from "./modulos-fonte-core";
 import type { Modulo, ModuloRepoRef, ModuloCredencial, ModuloEstado, ModuloFerramenta, ModuloGateway, ModuloGuia, ModuloOpcao, ModuloPasso, ModuloTeste } from "../../shared/ipc";
 
@@ -270,6 +270,13 @@ export function ambienteSh(id: string, produto: string, versao: string): string 
 }
 
 /**
+ * Um passo do módulo dentro da pasta dele, com a saída de erro junto. As chaves são o que faz isso valer: sem elas o
+ * `2>&1` pega só o último comando do passo, e o erro do instalador se perde (só sobrava "saiu com código 127"). As de
+ * dentro mantêm o passo inteiro depois do `cd`: o teste de conexão tem um `||`, que senão responderia por ele.
+ */
+export const passoNaPastaSh = (pasta: string, comando: string): string => `{ cd ${pasta} && { ${comando}; }; } 2>&1`;
+
+/**
  * Um passo do módulo (instalar, desinstalar, testar) neste Mac: o mesmo `comando` que vai por SSH, rodando dentro da
  * pasta do módulo. Por SSH o app copia a pasta para o stage da máquina (~/.meu-bot-install/modulo-<id>/) e roda lá;
  * neste Mac não há o que copiar, e o passo roda na própria pasta do módulo da cópia baixada do repositório (um módulo
@@ -279,7 +286,7 @@ export function ambienteSh(id: string, produto: string, versao: string): string 
  */
 export function passoLocalSh(pasta: string, comando: string): string {
   if (!pasta.startsWith("/") || /[\u0000-\u001f\u007f]/.test(pasta)) throw new Error("pasta do módulo inválida");
-  return `cd '${pasta.replace(/'/g, "'\\''")}' && ${comando} 2>&1`;
+  return passoNaPastaSh(`'${pasta.replace(/'/g, "'\\''")}'`, comando);
 }
 
 /**
@@ -295,6 +302,7 @@ export function lerTeste(linhas: readonly string[], em: string): ModuloTeste {
     else if (/^teste=/.test(l)) fim = l;
   }
   if (fim === "teste=ok") return { ok: true, em, ferramentas, erro: null };
-  const motivo = fim !== null ? fim.replace(/^teste=erro\s*/, "").slice(0, 300) : (linhas.filter((l) => !l.startsWith("ferramenta\t")).at(-1) ?? "o teste não terminou");
+  const ditas = linhas.filter((l) => !l.startsWith("ferramenta\t"));
+  const motivo = fim !== null ? fim.replace(/^teste=erro\s*/, "").slice(0, 300) : (ditas.length > 0 ? fraseDaFalha(ditas) : "o teste não terminou");
   return { ok: false, em, ferramentas, erro: motivo || "o teste falhou" };
 }
