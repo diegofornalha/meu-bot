@@ -9,6 +9,8 @@
  * Puro (main e janela usam), sem DOM nem Electron, com teste (scripts/tests/modulos-do-app.test.mjs).
  */
 
+import { type ListaDaMaquina, moduloLigadoNaListagem } from "./modulos-listagem.js";
+
 /** O jogo da tela sem abas (renderer/modulos/modulos-cobrinha.ts). Grátis: o cartão fica em "Módulos gratuitos". */
 export const MODULO_COBRINHA = "cobrinha";
 export const REPO_COBRINHA = "https://github.com/meu-bot-modulos/meu-bot-cobrinha";
@@ -35,17 +37,15 @@ export const MODULOS_DO_APP: readonly ModuloDoApp[] = [
 ];
 export const ehModuloDoApp = (id: unknown): id is string => typeof id === "string" && MODULOS_DO_APP.some((m) => m.modulo === id);
 
-/** O que a listagem dos módulos de uma máquina traz de cada um (o bastante para saber quem está ligado). */
-interface ListaDaMaquina { erroMaquina: string | null; modulos: readonly { id: string; estado: { ligado: boolean } }[] }
-
 /**
- * Quais módulos do app estão ligados na máquina, pelo que a listagem dela devolveu (um por id da tabela).
+ * Quais módulos do app estão ligados na máquina, pelo que a listagem dela devolveu (um por id da tabela; o importado
+ * que este computador não conseguiu mostrar conta pelo que a máquina disse dele, shared/modulos-listagem.ts).
  * null = a máquina não respondeu: fica o que se sabia.
  */
 export function modulosDoAppNasListas(listas: readonly ListaDaMaquina[]): Record<string, boolean> | null {
   if (listas.some((l) => l.erroMaquina !== null)) return null;
   const out: Record<string, boolean> = {};
-  for (const { modulo } of MODULOS_DO_APP) out[modulo] = listas.some((l) => l.modulos.some((m) => m.id === modulo && m.estado.ligado));
+  for (const { modulo } of MODULOS_DO_APP) out[modulo] = moduloLigadoNaListagem(listas, modulo) === true;
   return out;
 }
 

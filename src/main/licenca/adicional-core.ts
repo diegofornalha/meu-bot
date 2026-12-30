@@ -6,6 +6,7 @@
  */
 import type { RegraDoAdicional } from "../../shared/adicionais";
 import type { ModulosLista } from "../../shared/ipc";
+import { moduloLigadoNaListagem } from "../../shared/modulos-listagem";
 import type { AcessoProduto } from "./licenca";
 
 /** O direito ao adicional. Sem ele, o módulo ligado na máquina não faz nada, e o cartão é a oferta. */
@@ -29,11 +30,11 @@ export function direitoAoAdicional(regra: Pick<RegraDoAdicional, "teste">, addon
 
 /**
  * O módulo de um adicional está ligado na máquina, pelo que a listagem dos módulos dela devolveu (ele vem do
- * repositório do adicional, importado em "Meus módulos"). null = a máquina não respondeu: fica o que se sabia.
+ * repositório do adicional, importado em "Meus módulos"; o que este computador não conseguiu mostrar conta pelo que a
+ * máquina disse dele). null = a máquina não respondeu: fica o que se sabia.
  */
-export function moduloLigadoNasListas(listas: readonly Pick<ModulosLista, "erroMaquina" | "modulos">[], id: string): boolean | null {
-  if (listas.some((l) => l.erroMaquina !== null)) return null;
-  return listas.some((l) => l.modulos.some((m) => m.id === id && m.estado.ligado));
+export function moduloLigadoNasListas(listas: readonly Pick<ModulosLista, "erroMaquina" | "modulos" | "naoMostrados">[], id: string): boolean | null {
+  return moduloLigadoNaListagem(listas, id);
 }
 
 /** A leitura que deu certo vale por este tempo: depois dele, a próxima pergunta da janela lê a máquina de novo. */

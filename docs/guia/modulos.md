@@ -335,6 +335,13 @@ do agente depende dela (seção "Qual caminho para criar um").
 - **Atualizar:** baixa de novo e mostra o commit novo antes de trocar.
 - **Remover:** roda o `desinstalar.sh`, apaga o `origem.json` e a cópia; opções, credenciais e os dados do produto
   (`~/.local/share/<produto>`) ficam.
+- **Importado por outro computador:** a ficha é montada da cópia do repositório neste computador, no commit do
+  `origem.json`, e a listagem baixa a que falta. Quando não dá para baixar (este computador sem o git, ou sem rede até
+  o GitHub), o módulo fica fora de "Meus módulos", o motivo vira um aviso do bloco, e a listagem o devolve em
+  `naoMostrados` (`ModulosLista`: o id e se a máquina o tem ligado). Não aparecer na lista não é ter saído da máquina:
+  quem lê a listagem para saber onde um módulo está ligado (o Tema, os módulos do app, os adicionais) conta com o que
+  a máquina disse dele, e o cartão dele na página fica com o que o app já sabia, sem oferecer "Instalar"
+  (`src/shared/modulos-listagem.ts`). Atualizar, ligar, desligar e remover seguem pedindo a cópia.
 - **Fork no lugar do original:** o mesmo `id` de um módulo que a máquina já tem (importado de outro repositório ou de um
   produto) aparece como "substitui o módulo X"; com a confirmação, o `desinstalar.sh` do antigo roda, os dados ficam e o
   `instalar.sh` do fork roda. O importado passa a valer no lugar do módulo do produto com o mesmo id.
@@ -561,7 +568,8 @@ da faixa a partir de 860 px.
   `settings.modulosDoAppHosts`, e avisa as janelas pelo `settings:changed`. A janela lê a
   máquina dela (`moduloDoAppNaMaquina`): a cobrinha na tela sem abas e a linha Inspector em Páginas. Onde não há
   janela vale "alguma máquina" (`moduloDoAppEmAlguma`): a interface do Inspector, que sobe neste computador, e o
-  servidor do Acesso pela web. Máquina que não respondeu não muda nada: fica o que se sabia.
+  servidor do Acesso pela web. Máquina que não respondeu não muda nada: fica o que se sabia. O importado que este
+  computador não conseguiu mostrar conta pelo que a máquina disse dele (`src/shared/modulos-listagem.ts`).
 - **As escolhas antigas saíram** das configurações (`cobrinha` e `inspector`, e os dois campos do `settings:set`).
   Quem tinha a cobrinha ligada instala o módulo uma vez; quem tinha o Inspector ligado importa pelo link.
 - **O Acesso pela web não desliga na atualização.** Ligar (o cartão, o canal e a ordem escrita na conversa) exige o

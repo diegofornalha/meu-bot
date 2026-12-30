@@ -34,6 +34,7 @@ import { MODULO_TEMA, REPO_TEMA } from "../../shared/tema.js";
 import { DESCRICAO_TEMA, cartaoTema, type ModuloDoTema } from "./modulos-tema-core.js";
 import { MODULO_SUGESTOES, REPO_SUGESTOES } from "../../shared/perguntas.js";
 import { MODULO_ACESSO_WEB, MODULO_COBRINHA, REPO_ACESSO_WEB, REPO_COBRINHA } from "../../shared/modulos-do-app.js";
+import { fraseSemImportados, moduloLigadoNaListagem, moduloNaJanela } from "../../shared/modulos-listagem.js";
 import { DESCRICAO_SUGESTOES, cartaoSugestoes } from "./modulos-sugestoes-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
@@ -233,8 +234,12 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (vistos === null || r.vistos.length !== vistos.length) gravarVistosNaTelaVazia(r.vistos);
     if (r.marcar !== null) escolherTelaVazia(r.marcar, true);
   }
-  /** O módulo da cobrinha está ligado nesta máquina, pelo que ela acabou de responder. */
-  const cobrinhaNasListas = (ls: ModulosLista[]): boolean => ls.some((l) => l.modulos.some((m) => m.id === MODULO_COBRINHA && m.estado.ligado));
+  /**
+   * O módulo da cobrinha está ligado nesta máquina, pelo que ela acabou de responder. Conta também quando este
+   * computador não conseguiu mostrá-lo (shared/modulos-listagem.ts): senão a cobrinha "chegaria" de novo no dia em
+   * que a cópia do repositório baixasse, e tomaria a tela sem abas do módulo que a pessoa pôs lá.
+   */
+  const cobrinhaNasListas = (ls: ModulosLista[]): boolean => moduloLigadoNaListagem(ls, MODULO_COBRINHA) === true;
   /** Como a cobrinha estava na leitura anterior desta página (null = ainda não li): instalada ou ligada agora, ela toma a tela sem abas. */
   let cobrinhaAntes: boolean | null = null;
   function cobrinhaChegou(ls: ModulosLista[]): void {
@@ -651,7 +656,8 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (lg !== undefined && lg.linhas.length > 0) { const pre = el("pre", lg.ruim ? "modulo-log bad-hint" : "modulo-log hint"); pre.textContent = lg.linhas.join("\n"); box.append(pre); }
     if (l === undefined) return box;
     for (const a of l.avisos) box.append(el("p", "hint bad-hint", a));
-    if (l.modulos.length === 0) { box.append(estadoVazio("Nenhum módulo importado nesta máquina ainda.")); return box; }
+    // Lista vazia não é máquina sem módulo: o que ela tem e este computador não conseguiu mostrar entra na frase.
+    if (l.modulos.length === 0) { box.append(estadoVazio(fraseSemImportados(l.naoMostrados?.length ?? 0))); return box; }
     const grade = el("div", "modulo-cartoes");
     for (const m of l.modulos) {
       const item = el("div", "modulo-meu");
@@ -766,9 +772,11 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const esforcoAparece = (): boolean => { const e = deps.esforco?.estado() ?? null; return e !== null && cartaoEsforco(e) !== null; };
   const mx: Adicional | null = deps.maisContas === null ? null : novoAdicional("Mais contas do Claude", "users-round", "modulo-cartao-mais-contas", DESCRICAO_MAIS_CONTAS, (e) => cartaoMaisContas({ peloPro: false, ...e }), deps.maisContas, deps.maisContas.configurar, "Agente");
   // A vista só é pedida com o cartão à mostra (acessoWebAparece), quando ela não é null.
-  /** Um módulo nesta máquina; só com a lista lida e a máquina respondendo dá para dizer que falta instalar. */
-  const moduloNaMaquina = (id: string): ModuloDoTema => (listas === null ? (erro === null ? "lendo" : "sem-resposta")
-    : listas.some((l) => l.erroMaquina !== null) ? "sem-resposta" : listaDo(id)?.modulos.find((x) => x.id === id) ?? "fora");
+  /**
+   * Um módulo nesta máquina; só com a lista lida e a máquina respondendo dá para dizer que falta instalar. O importado
+   * que a máquina tem e este computador não conseguiu mostrar também não "falta instalar" (shared/modulos-listagem.ts).
+   */
+  const moduloNaMaquina = (id: string): ModuloDoTema => moduloNaJanela(listas, erro !== null, id);
   // O do Acesso pela web, como o Tema: o direito é da conta e o módulo se instala na máquina; só então há o que permitir.
   const acessoWebNaMaquina = (): ModuloDoTema => moduloNaMaquina(MODULO_ACESSO_WEB);
   const wx: Adicional | null = deps.acessoWeb === null ? null : novoAdicional("Acesso pela web", "smartphone", "modulo-cartao-acesso-web", DESCRICAO_ACESSO_WEB, (e) => cartaoAcessoWeb(e as AcessoWebEstado, acessoWebNaMaquina())!, deps.acessoWeb, null, "Celular");

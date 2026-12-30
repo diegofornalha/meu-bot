@@ -7,7 +7,7 @@
  * recusas (id ou porta de outro módulo), a ordem do `requer` e os scripts curtos do origem.json. Testável sem Electron.
  */
 import { homedir } from "node:os";
-import type { Modulo, ModuloOrigem, ModuloPrevia, ModuloPreviaResultado } from "../../shared/ipc";
+import type { Modulo, ModuloEstado, ModuloNaoMostrado, ModuloOrigem, ModuloPrevia, ModuloPreviaResultado } from "../../shared/ipc";
 import { COMMIT_RE, MODULOS_DIR, parseManifesto } from "./modulos-core";
 import { linkDoRepo, repoValido, rotuloRepo } from "./modulos-fonte-core";
 
@@ -263,6 +263,15 @@ export function origensSh(): string {
   [ -f "$f" ] || continue
   printf 'origem\\t%s\\t%s\\n' "$(basename "$(dirname "$f")")" "$(head -c 2000 "$f" | tr -d '\\n\\t')"
 done`;
+}
+/**
+ * Os importados que estão na máquina (`naMaquina`: os ids dos origem.json dela) e que a listagem não mostra
+ * (`mostrados`: a cópia do repositório não está neste computador, ou o manifesto dela não se lê), cada um com o que a
+ * máquina disse dele (`estado`; sem linha de estado, desligado).
+ */
+export function importadosNaoMostrados(naMaquina: readonly string[], mostrados: readonly string[], estado: Readonly<Record<string, Pick<ModuloEstado, "ligado">>>): ModuloNaoMostrado[] {
+  const vistos = new Set(mostrados);
+  return [...new Set(naMaquina)].filter((id) => !vistos.has(id)).sort().map((id) => ({ id, ligado: estado[id]?.ligado === true }));
 }
 export function parseOrigens(out: string): Map<string, ModuloOrigem> {
   const r = new Map<string, ModuloOrigem>();

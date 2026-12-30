@@ -28,7 +28,7 @@ import { umaPorVez } from "../maquina/uma-por-vez";
 import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, ligadosNoEstado, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
 import { apagarPasta, trocarPasta } from "./pasta-teimosa";
 import { type SaidaGit, appTemModulos, cloneArgs, commitArgs, estadoDepois, lerResultado, montarFonte, parseFonteGravada, produtosDeModulos, pullArgs, repoEfetivo, repoPadrao, rotuloRepo } from "./modulos-fonte-core";
-import { ordemDeLigar, origensSh, parseOrigens } from "./modulos-importar-core";
+import { importadosNaoMostrados, ordemDeLigar, origensSh, parseOrigens } from "./modulos-importar-core";
 import { copiaExiste, fraseRepo, garantirRepo, git, moduloDaCopia, pastaRepo, ultimaLinha } from "./modulos-repos";
 
 /** Onde o app guarda os repositórios de módulos baixados: uma pasta por produto e, ao lado, o <produto>.json da origem. */
@@ -273,6 +273,11 @@ export async function listarModulos(host: string): Promise<ModulosLista[]> {
     try { const x = importadoDe(host, id); if (x !== null) meus.push({ m: x.m, origem: x.origem }); }
     catch (e) { imp.avisos.push(`${id}: ${e instanceof Error ? e.message : String(e)}`); }
   }
+  // Os importados que a máquina tem e este computador não conseguiu mostrar (a cópia do repositório não está aqui e
+  // não deu para baixar: `imp.avisos` diz por quê) seguem com o que a máquina disse deles. Sem isto, quem anota onde
+  // cada módulo está ligado (o Tema, os módulos do app, os adicionais) dava por desligado o que outro computador
+  // importou, e o que dependia dele parava.
+  const naoMostrados = erroMaquina === null ? importadosNaoMostrados([...imp.origens.keys()], meus.map((x) => x.m.id), estado) : [];
   const vistos = new Set<string>(meus.map((x) => x.m.id));
   const partes = brutos.map(({ produto, modulos, avisos }) => {
     const trocados = modulos.filter((m) => vistos.has(m.id) && meus.some((x) => x.m.id === m.id));
@@ -304,6 +309,7 @@ export async function listarModulos(host: string): Promise<ModulosLista[]> {
     produto: IMPORTADOS, rotulo: "Meus módulos", liberado: true, gateway, erroMaquina, avisos: imp.avisos,
     fonte: { repositorio: "", url: "", estado: "em-dia", commit: null, atualizadoEm: null, baixados: true, visiveis: true, linha: "Importados pelo link, cada um fixado no commit que você viu na prévia.", mensagem: "" },
     modulos: meus.map((x) => vista(x.m, x.origem)),
+    naoMostrados,
   });
   return listas;
 }

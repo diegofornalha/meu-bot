@@ -29,6 +29,7 @@ const { enviarModulo } = require("../../dist/main/maquina/hostProbe.js");
 Module._load = carregar;
 const core = require("../../dist/main/modulos/modulos-core.js");
 const pagina = require("../../dist/main/modulos/modulos-pagina-core.js");
+const { importadosNaoMostrados } = require("../../dist/main/modulos/modulos-importar-core.js");
 test.after(() => rmSync(raiz, { recursive: true, force: true }));
 
 /** Um módulo com os scripts dados e mais quatro arquivos, que o scp leva depois deles. */
@@ -128,7 +129,7 @@ function comModulo(t, { enviarModulo: enviar, noAr = () => true, log = () => {} 
     "../licenca/licenca-maquina": { lerLicenca: async () => null }, "../maquina/backend": { log }, "../maquina/tunnel": { ensureForwardExtra: async () => 50001 },
     "../google/planilha": {}, "../whatsapp/whatsapp": { runSsh: async (_h, sh) => ({ code: 0, stdout: responder(sh), stderr: "" }) }, "../maquina/hostProbe": { enviarModulo: enviar },
     "./modulos-repos": { copiaExiste: () => true, garantirRepo: async () => ({ ok: true }), moduloDaCopia: () => ({ produto: "meu-bot-admin", modulo: m }), pastaRepo: () => copia, fraseRepo: () => "", git: async () => ({}), ultimaLinha: () => "" },
-    "./modulos-importar-core": { ordemDeLigar: () => ({ ordem: [m.id] }), origensSh: () => "origens", parseOrigens: () => new Map([[m.id, { ...origem, repositorio: "dono/meu-bot-admin" }]]) },
+    "./modulos-importar-core": { importadosNaoMostrados, ordemDeLigar: () => ({ ordem: [m.id] }), origensSh: () => "origens", parseOrigens: () => new Map([[m.id, { ...origem, repositorio: "dono/meu-bot-admin" }]]) },
   };
   const alvo = require.resolve("../../dist/main/modulos/modulos.js");
   Module._load = function (nome, pai, ...r) { return nome === "electron" ? electron : pai?.filename === alvo && Object.hasOwn(falsos, nome) ? falsos[nome] : carregar.call(this, nome, pai, ...r); };
