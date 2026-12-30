@@ -83,19 +83,19 @@ export function anotarModulosDosAdicionais(host: string, listas: readonly Modulo
  * A janela desta máquina perguntou por um adicional (ou pelo tema): se o app ainda não leu os módulos dela, ou leu há
  * mais de 5 minutos, lê agora, por trás (a resposta à janela não espera), e entrega o que ela disse de cada módulo de
  * `ids`.
- * Quem chama diz quais são e anota (`mudouModulo` no ipc/client.ts: o do Tema e os da tabela). As regras de quando
- * ler estão em adicional-core.ts (`criarLeituraDosModulos`).
+ * Quem chama diz quais são e anota (`mudouModulo` no ipc/client.ts: o do Tema, os da tabela e os módulos do app que
+ * se instalam). As regras de quando ler estão em adicional-core.ts (`criarLeituraDosModulos`).
  */
 export const lerModulosNaAbertura = criarLeituraDosModulos({
   ler: async (host, ids) => {
     const lido = await modulosLigados(host, ids);
     log(lido === null
-      ? `[adicional] ${host}: não li os módulos de adicional na máquina (ela não respondeu); fica o que eu sabia`
-      : `[adicional] ${host}: módulos de adicional lidos na máquina (${Object.entries(lido).map(([id, l]) => `${id}=${l ? "ligado" : "não"}`).join(", ") || "nenhum"})`);
+      ? `[adicional] ${host}: não li na máquina os módulos que se instalam (ela não respondeu); fica o que eu sabia`
+      : `[adicional] ${host}: módulos que se instalam, lidos na máquina (${Object.entries(lido).map(([id, l]) => `${id}=${l ? "ligado" : "não"}`).join(", ") || "nenhum"})`);
     return lido;
   },
   agora: () => Date.now(),
-  erro: (host, e) => { log(`[adicional] ${host}: a leitura dos módulos de adicional falhou: ${e instanceof Error ? e.message : String(e)}`); },
+  erro: (host, e) => { log(`[adicional] ${host}: a leitura dos módulos que se instalam falhou: ${e instanceof Error ? e.message : String(e)}`); },
 });
 /** O app acabou de ligar, desligar ou remover um módulo nesta máquina: se é o de um adicional, anota. Devolve se mudou. */
 export function moduloDoAdicionalMudou(host: string, id: string, ligado: boolean): boolean {

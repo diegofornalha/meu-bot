@@ -40,7 +40,7 @@ export function moduloLigadoNasListas(listas: readonly Pick<ModulosLista, "erroM
 export const LEITURA_VALE_MS = 5 * 60_000;
 
 /**
- * A leitura dos módulos de adicional de cada máquina fora da página Módulos. O app anota o módulo quando a página lista
+ * A leitura, fora da página Módulos, dos módulos que se instalam em cada máquina. O app anota o módulo quando a página lista
  * os módulos e quando ele mesmo liga, desliga ou remove um; mas a janela que abre direto na conversa não passa por lá,
  * e o módulo instalado por outro computador (ou por outro app neste Mac, que guarda as configurações dele) deixava o
  * adicional parado até a pessoa abrir a página. Então, na primeira pergunta da janela de uma máquina, o app lê nela só

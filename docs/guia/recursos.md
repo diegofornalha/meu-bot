@@ -188,10 +188,11 @@ O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesm
   nada), a cada ligar, desligar e remover (`anotarModulosDosAdicionais` e `moduloDoAdicionalMudou`), e numa leitura
   só disso quando a janela da máquina abre (`lerModulosNaAbertura`, `src/main/licenca/adicional.ts`): a primeira
   pergunta `adicional:estado` ou `tema:estado` da janela dispara um comando na máquina (o `estadoSh` dos módulos
-  da tabela e do Tema, sem a lista inteira), e o que ela diz passa pelo mesmo aviso do ligar e do desligar. A leitura
-  vale por 5 minutos, e a máquina que não respondeu é lida de novo na pergunta seguinte. É ela que faz o adicional
-  valer para quem abre direto na conversa: sem ela, o módulo instalado por outro computador (ou por outro app deste
-  Mac, que guarda as configurações dele) só era percebido quando a pessoa passava pela página Módulos.
+  da tabela, do Tema e dos módulos do app que se instalam, `MODULOS_DO_APP`, sem a lista inteira), e o que ela diz
+  passa pelo mesmo aviso do ligar e do desligar. A leitura vale por 5 minutos, e a máquina que não respondeu é lida
+  de novo na pergunta seguinte. É ela que faz o adicional valer para quem abre direto na conversa: sem ela, o módulo
+  instalado por outro computador (ou por outro app deste Mac, que guarda as configurações dele) só era percebido
+  quando a pessoa passava pela página Módulos.
 - **Um caminho só para o cartão**: os canais `adicional:estado`, `adicional:assinar` e `adicional:conferir` recebem o
   add-on e recusam o que não está na tabela; a máquina é sempre a da janela que perguntou. Antes cada adicional tinha
   os três canais dele (`fila:estado`…) e uma chave de liga-e-desliga em `settings.json` (`fila`), que saiu. Na

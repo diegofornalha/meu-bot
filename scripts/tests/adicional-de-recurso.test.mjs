@@ -326,10 +326,12 @@ test("o main: a máquina é sempre a da janela, e toda leitura ou mudança de m�
   assert.match(c, /if \(moduloDoAdicionalMudou\(host, id, ligado\)\) reaplicarRecursos\(\);/);
   assert.equal(c.split("mudouModulo(h.host, id, ").length - 1, 3, "ligar, desligar e remover avisam");
   assert.doesNotMatch(c.replace(/const mudouModulo = [^\n]*\n/, ""), /\bmoduloMudou\(h\.host/, "ninguém avisa só o tema");
-  // A janela que abre direto na conversa: a pergunta pelo tema ou por um adicional lê os módulos deles na máquina dela,
-  // e o que ela disser passa pelo mesmo aviso do ligar e do desligar (o tema e os adicionais).
-  assert.match(c, /const MODULOS_DE_ADICIONAL: readonly string\[\] = \[MODULO_TEMA, \.\.\.ADICIONAIS_DO_APP\.map\(\(r\) => r\.modulo\)\];/);
-  assert.match(c, /const lerModulosDaJanela = \(host: string\): void => \{ lerModulosNaAbertura\(host, MODULOS_DE_ADICIONAL, \(id, ligado\) => \{ mudouModulo\(host, id, ligado\); \}\); \};/);
+  // A janela que abre direto na conversa: a pergunta pelo tema ou por um adicional lê na máquina dela os módulos que se
+  // instalam (o do Tema, os dos adicionais e os módulos do app: a cobrinha, o Inspector e o Acesso pela web), e o que
+  // ela disser passa pelo mesmo aviso do ligar e do desligar, que conta aos três.
+  assert.match(c, /const MODULOS_QUE_SE_INSTALAM: readonly string\[\] = \[MODULO_TEMA, \.\.\.ADICIONAIS_DO_APP\.map\(\(r\) => r\.modulo\), \.\.\.MODULOS_DO_APP\.map\(\(m\) => m\.modulo\)\];/);
+  assert.match(c, /const lerModulosDaJanela = \(host: string\): void => \{ lerModulosNaAbertura\(host, MODULOS_QUE_SE_INSTALAM, \(id, ligado\) => \{ mudouModulo\(host, id, ligado\); \}\); \};/);
+  assert.match(c, /const mudouModulo = \(host: string, id: string, ligado: boolean\): void => \{ moduloMudou\(host, id, ligado\); moduloDoAppMudou\(host, id, ligado\); if \(moduloDoAdicionalMudou\(host, id, ligado\)\) reaplicarRecursos\(\); \};/);
   assert.match(c, /handleClient\("tema:estado", \(event, p: unknown\) => \{ const h = ctxOf\(event\)\.host; lerModulosDaJanela\(h\); return estadoDoTema\(h, /);
   const a = ler("src/main/licenca/adicional.ts");
   assert.match(a, /export const lerModulosNaAbertura = criarLeituraDosModulos\(\{/);

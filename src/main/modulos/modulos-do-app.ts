@@ -1,8 +1,9 @@
 /**
  * Os módulos do app que se instalam (src/shared/modulos-do-app.ts: a cobrinha, o Inspector e o Acesso pela web), no
- * processo principal: anota em que máquina cada um está ligado, a cada leitura dos módulos de uma máquina e a cada
- * ligar, desligar ou remover, e avisa as janelas (a visão das configurações leva o mapa). É o que faz o recurso valer
- * na janela da máquina sem esperar ela responder, como o `temaHosts` do Tema pelo chat.
+ * processo principal: anota em que máquina cada um está ligado, a cada leitura dos módulos de uma máquina (a listagem
+ * da página Módulos e a leitura de quando a janela abre, licenca/adicional.ts › lerModulosNaAbertura) e a cada ligar,
+ * desligar ou remover, e avisa as janelas (a visão das configurações leva o mapa). É o que faz o recurso valer na
+ * janela da máquina sem esperar ela responder, como o `temaHosts` do Tema pelo chat.
  *
  * O que não tem janela segue "alguma máquina": o Inspector (a interface dele sobe neste computador) e o Acesso pela web
  * (o servidor é do app). Quando o módulo sai da última máquina, o que estava de pé para.

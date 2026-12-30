@@ -132,6 +132,23 @@ test("quem ligou o Acesso pela web antes de o módulo existir não é desligado 
   assert.equal(e.semModulo, 0); assert.equal(e.parou, 0); assert.equal(e.avisos.length, 0);
 });
 
+test("a leitura de quando a janela abre avisa módulo por módulo: quem nunca teve não perde nada, e o que saiu por fora sai", async (t) => {
+  // licenca/adicional.ts › lerModulosNaAbertura entrega o que a máquina disse de cada módulo pedido (ligado ou não) pelo
+  // mesmo aviso do ligar e do desligar (ipc/client.ts › mudouModulo). Para o módulo ausente isso é um "desligado".
+  const { e, m } = montar(t);
+  for (const { modulo } of T.MODULOS_DO_APP) m.moduloDoAppMudou("local", modulo, false);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(e.mapa, {}); assert.equal(e.avisos.length, 0);
+  assert.equal(e.semModulo + e.parou, 0, "o Acesso pela web ligado de antes de o módulo existir continua ligado");
+  // Instalado por outro computador (ou por outro app deste Mac): a abertura da janela traz, sem passar pela página Módulos.
+  m.moduloDoAppMudou("local", "cobrinha", true); m.moduloDoAppMudou("local", "acesso-web", true);
+  assert.deepEqual(e.mapa, { cobrinha: ["local"], "acesso-web": ["local"] }); assert.equal(e.avisos.length, 2);
+  // Removido por fora: a leitura seguinte tira, e o acesso desliga porque era a última máquina.
+  m.moduloDoAppMudou("local", "acesso-web", false);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(e.mapa, { cobrinha: ["local"] }); assert.equal(e.semModulo, 1);
+});
+
 test("o encanamento: toda listagem e todo ligar, desligar e remover passam por aqui, e as configurações guardam o mapa", () => {
   const cliente = ler("src/main/ipc/client.ts");
   assert.match(cliente, /const comTema = \(host: string, listas: ModulosLista\[\]\): ModulosLista\[\] => \{ anotarModulosDoTema\(host, listas\); anotarModulosDoApp\(host, listas\); if \(anotarModulosDosAdicionais\(host, listas\)\) reaplicarRecursos\(\); return listas; \};/);

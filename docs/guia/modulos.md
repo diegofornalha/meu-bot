@@ -556,7 +556,8 @@ da faixa a partir de 860 px.
 - **A cobrinha, o Inspector e o Acesso pela web** entraram nele com uma tabela só, `MODULOS_DO_APP`
   (`src/shared/modulos-do-app.ts`). O main anota em que máquina cada módulo está ligado
   (`src/main/modulos/modulos-do-app.ts`: `anotarModulosDoApp` a cada listagem, `moduloDoAppMudou` a cada ligar,
-  desligar e remover) em `settings.modulosDoAppHosts`, e avisa as janelas pelo `settings:changed`. A janela lê a
+  desligar e remover, e também na leitura de quando a janela da máquina abre, seção abaixo) em
+  `settings.modulosDoAppHosts`, e avisa as janelas pelo `settings:changed`. A janela lê a
   máquina dela (`moduloDoAppNaMaquina`): a cobrinha na tela sem abas e a linha Inspector em Páginas. Onde não há
   janela vale "alguma máquina" (`moduloDoAppEmAlguma`): a interface do Inspector, que sobe neste computador, e o
   servidor do Acesso pela web. Máquina que não respondeu não muda nada: fica o que se sabia.
@@ -597,7 +598,8 @@ da faixa a partir de 860 px.
 - **Quem libera continua aqui:** a tabela `ADICIONAIS_DO_APP` (`src/shared/adicionais.ts`) e um portão só
   (`src/main/licenca/adicional.ts`, canais `adicional:*`) no lugar dos três canais por adicional. Em que máquina o
   módulo de cada um está ligado fica em `settings.adicionaisHosts`, anotado a cada listagem dos módulos e numa leitura
-  só disso quando a janela da máquina abre (quem abre direto na conversa não passa pela página Módulos).
+  só disso quando a janela da máquina abre (quem abre direto na conversa não passa pela página Módulos). A mesma
+  leitura traz o módulo do Tema e os de `MODULOS_DO_APP`: um comando na máquina para todos os que se instalam.
 - **O piloto foi a Fila de mensagens** ([meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila)), a menor. A
   ordem dos próximos, um por PR, com o que cada um pede a mais do encaixe: Anexos na conversa, Status line, Esforço
   do Claude, Tema pelo chat (o motor vai para o repositório que já tem as regras), Sugestões e, depois, o Inspector e

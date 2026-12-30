@@ -4,6 +4,7 @@
  * stub que recusa (ipc/registry.ts): o admin só lê e usa as ações de suporte.
  */
 import { ADICIONAIS_DO_APP } from "../../shared/adicionais";
+import { MODULOS_DO_APP } from "../../shared/modulos-do-app";
 import { lerFalas, MAX_PERGUNTA } from "../../shared/lateral";
 import { MODULO_TEMA } from "../../shared/tema";
 import { desfazerArquivos, diferencaDoArquivo, turnoDaConversa, verArquivos } from "../conversa/arquivos";
@@ -328,9 +329,11 @@ export function registerClientIpc(): void {
   // esperar a listagem.
   const mudouModulo = (host: string, id: string, ligado: boolean): void => { moduloMudou(host, id, ligado); moduloDoAppMudou(host, id, ligado); if (moduloDoAdicionalMudou(host, id, ligado)) reaplicarRecursos(); };
   // A janela que abre direto na conversa não passa pela página Módulos: quando ela pergunta pelo tema ou por um
-  // adicional, o app lê na máquina dela só os módulos deles (licenca/adicional.ts) e anota como se tivesse listado.
-  const MODULOS_DE_ADICIONAL: readonly string[] = [MODULO_TEMA, ...ADICIONAIS_DO_APP.map((r) => r.modulo)];
-  const lerModulosDaJanela = (host: string): void => { lerModulosNaAbertura(host, MODULOS_DE_ADICIONAL, (id, ligado) => { mudouModulo(host, id, ligado); }); };
+  // adicional, o app lê na máquina dela só os módulos que se instalam (licenca/adicional.ts) e anota como se tivesse
+  // listado: o do Tema, os dos adicionais com repositório e os módulos do app (a cobrinha, o Inspector e o Acesso pela
+  // web). O que a máquina diz de cada um passa pelo mesmo aviso do ligar e do desligar.
+  const MODULOS_QUE_SE_INSTALAM: readonly string[] = [MODULO_TEMA, ...ADICIONAIS_DO_APP.map((r) => r.modulo), ...MODULOS_DO_APP.map((m) => m.modulo)];
+  const lerModulosDaJanela = (host: string): void => { lerModulosNaAbertura(host, MODULOS_QUE_SE_INSTALAM, (id, ligado) => { mudouModulo(host, id, ligado); }); };
   handleClient("modulos:atualizar-fonte", async (event) => { semModulos(); const h = ctxOf(event); return comTema(h.host, await atualizarFontes(h.host)); });
   handleClient("modulos:abrir-pagina", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await abrirPaginaModulo(h.host, id); void registrar(h.host, "modulo.pagina", id); return r; });
   handleClient("modulos:planilha", async (event, p: unknown) => {
