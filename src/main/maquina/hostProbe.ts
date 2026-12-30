@@ -15,7 +15,7 @@ import { hermesPausaPluginSh, lerPausaPlugin, versaoDoPluginYaml, type PausaPlug
 import { HERMES_PIPER_VOICE, HERMES_PY_SH, HERMES_RESTART_SH, HERMES_VENV_PY_SH, HERMES_VOZ_ID_SH, hermesAudioPatch, hermesAudioMarcaSh, hermesConfigSetSh, hermesPmExtraSh, hermesSttLigarSh, hermesVozLocalSh } from "../whatsapp/whatsapp-hermes-core";
 import { sshHostInfo } from "./sshConfig";
 import { scriptLocal } from "../whatsapp/whatsapp-local-core";
-import { passoLocalSh, semCrSh } from "../modulos/modulos-core";
+import { passoLocalSh, passoNaPastaSh, semCrSh } from "../modulos/modulos-core";
 import { STATUSLINE_SH } from "./statusline-probe-core";
 import { memDisponivelMb, swapMb } from "./medidas-local-core";
 import { spawn, spawnSync } from "node:child_process";
@@ -319,11 +319,21 @@ function probeLocal(port: number): HostProbe {
  * stage da máquina (`~/.meu-bot-install/modulo-<id>/`, limpo antes; mesmo molde de installCrm). Neste Mac não há o que
  * copiar: o mesmo comando roda em `bash` aqui, na pasta do módulo da cópia baixada (passoLocalSh), com o prelúdio do
  * macOS (PATH do Homebrew; app de GUI tem PATH mínimo). Só no macOS: os scripts dos módulos são de shell.
+ * Uma ação por módulo de cada vez em cada máquina, porque todas usam o mesmo stage (uma-por-vez.ts). O mesmo passo
+ * pedido de novo acompanha o que está rodando; outro (testar enquanto liga) espera a vez. Antes, a segunda tentativa
+ * apagava o stage no meio da primeira, que saía com código 127 (abrir duas vezes uma página que tinha parado).
  */
 export async function enviarModulo(host: string, id: string, pastaLocal: string, comando: string, onLine?: (line: string) => void): Promise<InstallBackendResult> {
   if (!/^[a-z][a-z0-9-]{1,40}$/.test(id)) return { ok: false, log: ["módulo inválido"] };
+  return moduloUmaPorVez(`${host}\n${id}`, `${pastaLocal}\n${comando}`, onLine, (dizer) => enviarModuloAgora(host, id, pastaLocal, comando, dizer));
+}
+const moduloUmaPorVez = umaPorVez<InstallBackendResult>(
+  "esta ação do módulo já está em andamento nesta máquina: acompanhando a mesma…",
+  "há outra ação deste módulo em andamento nesta máquina: esta começa quando ela terminar…",
+);
+async function enviarModuloAgora(host: string, id: string, pastaLocal: string, comando: string, onLine: (line: string) => void): Promise<InstallBackendResult> {
   const lines: string[] = [];
-  const say = (l: string): void => { lines.push(l); onLine?.(l); };
+  const say = (l: string): void => { lines.push(l); onLine(l); };
   let r: RunResult;
   if (host === LOCAL_HOST) {
     if (process.platform === "win32") return { ok: false, log: ["neste computador os módulos ainda não rodam: só numa máquina por SSH ou no Mac"] };
@@ -338,7 +348,7 @@ export async function enviarModulo(host: string, id: string, pastaLocal: string,
     if (scp.code !== 0) return { ok: false, log: [...lines, `scp falhou: ${lastLine(scp.stderr)}`] };
     // No Windows a cópia do repositório vem com CRLF (Git for Windows): o sh da máquina recusaria os scripts.
     const semCr = process.platform === "win32" ? `${semCrSh(stage)} && ` : "";
-    r = await run("ssh", [...sshBase(host), "--", host, `${semCr}cd ${stage} && ${comando} 2>&1`], 15 * 60_000, say);
+    r = await run("ssh", [...sshBase(host), "--", host, `${semCr}${passoNaPastaSh(stage, comando)}`], 15 * 60_000, say);
   }
   if (r.code !== 0) return { ok: false, log: [...lines, r.code === null ? "o instalador do módulo não terminou em 15 min" : `o instalador do módulo saiu com código ${r.code}`] };
   return { ok: true, log: lines };

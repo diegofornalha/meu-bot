@@ -1324,9 +1324,15 @@ esquerda dela; a Produtos cola à esquerda do seletor. A memória de posição p
 O app manda os instaladores para a máquina por scp antes de rodar. Antes ia tudo solto em `~/.meu-bot-install/` (36
 arquivos misturados); agora cada um vai para a própria subpasta, com os arquivos que ele lê da pasta dele:
 `backend/` (o install.sh encadeia status line e porteiro), `audio/`, `navegador/`, `crm/` (+ `crm/` do
-plugin), `financeiro/` (+ `finance/`), `guarda/` (+ `guarda/` e `skills/whatsapp-grupos/`) e `statusline/`. A cada
-envio a subpasta do componente recomeça do zero e o jeito antigo é varrido (`stageDe`/`limparStage` em
-src/main/maquina/hostProbe.ts). As desinstalações criam a subpasta se faltar; a do CRM ainda tenta o caminho antigo.
+plugin), `financeiro/` (+ `finance/`), `guarda/` (+ `guarda/` e `skills/whatsapp-grupos/`), `statusline/` e
+`modulo-<id>/` (uma por módulo de repositório). A cada envio a subpasta do componente recomeça do zero e o jeito antigo
+é varrido (`stageDe`/`limparStage` em src/main/maquina/hostProbe.ts). As desinstalações criam a subpasta se faltar; a do
+CRM ainda tenta o caminho antigo.
+
+Como a subpasta recomeça do zero, duas ações do mesmo componente ao mesmo tempo se atropelam: a segunda apaga os
+arquivos da primeira, que sai com **código 127** (não achou o script). Por isso o backend e os módulos passam por
+`umaPorVez` (src/main/maquina/uma-por-vez.ts): o mesmo pedido acompanha o que está rodando, outro espera a vez. A trava
+é de cada app aberto; dois apps na mesma máquina ainda dividem a subpasta.
 
 ## Atualização: quatro falhas caladas (4 nov)
 Vieram de uma leitura do atualizador ao lado do Grok Bot 0.78.4 (REA do `app.asar` dele mais o changelog público).

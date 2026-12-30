@@ -65,6 +65,16 @@ export function parsePaginaStatus(stdout: string): PaginaStatus | null {
   return { token: TOKEN_RE.test(m[1]!) ? m[1]! : null, rodando: m[2] === "1", ligado: m[3] === "1" };
 }
 
+/**
+ * A falha de uma ação do módulo em uma frase, para onde o log inteiro não cabe (a aba da página, o meu-bot.log): a
+ * última linha e, quando ela só traz o código de saída, o que o script disse antes de sair, que é o motivo.
+ */
+export function fraseDaFalha(log: readonly string[]): string {
+  const linhas = log.map((l) => l.trim()).filter((l) => l !== "");
+  const fim = linhas.at(-1) ?? "o instalador falhou", antes = linhas.at(-2);
+  return antes !== undefined && /saiu com código \d+$/.test(fim) ? `${antes.slice(0, 300)} (${fim})` : fim;
+}
+
 /** O que `garantirPaginaNoAr` precisa do mundo (no app, o SSH e o instalador; nos testes, falsos). */
 export interface PaginaNoArIo {
   ler: () => Promise<PaginaStatus>;
@@ -83,7 +93,7 @@ export async function garantirPaginaNoAr(rotulo: string, io: PaginaNoArIo, tenta
   if (!st.rodando) {
     if (!st.ligado) throw new Error(`${rotulo} está desligado: ligue o módulo para abrir a página dele.`);
     const religado = await io.religar();
-    if (!religado.ok) throw new Error(`a página de ${rotulo} tinha parado na máquina e não consegui religar: ${religado.log.at(-1) ?? "o instalador falhou"}`);
+    if (!religado.ok) throw new Error(`a página de ${rotulo} tinha parado na máquina e não consegui religar: ${fraseDaFalha(religado.log)}`);
     for (let i = 0; i < tentativas && !st.rodando; i++) {
       await io.esperar(1_000);
       st = await io.ler();
