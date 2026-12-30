@@ -16,7 +16,9 @@
 //
 // Os casos do fim vieram da segunda revisão independente: a leitura velha da máquina (outro computador importa o fork
 // depois da última listagem daqui), a ação que vem antes de qualquer leitura, o agente sem ficha numa leitura sem
-// resposta, a porta que a prévia de importar deixava de contar e a pasta de outro computador.
+// resposta, a porta que a prévia de importar deixava de contar e a pasta de outro computador. Os da terceira: remover
+// (ou trocar) o módulo ligado que este computador não mostra, duas leituras da máquina ao mesmo tempo, o `requer` do
+// fork ao ligar com a leitura velha, a página com o serviço parado e a pasta que existe aqui sem ser repositório.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -51,31 +53,66 @@ const PRODUTO = "meu-bot-produto";
 const umModulo = (id, pasta, versao, requer, extra = {}) => ({ id, rotulo: `Módulo ${id}`, descricao: "Um módulo de teste.", versao, pasta, instalar: "instalar.sh", desinstalar: "desinstalar.sh", ...(requer === undefined ? {} : { requer }), ...extra });
 const manifesto = (id, requer, extra) => ({ produto: `meu-bot-${id}`, modulos: [umModulo(id, "modulo", "0.1.0", requer, extra)] });
 
+/** Uma resposta que o teste solta quando quiser: é como um git ou uma ida à máquina ficam "a caminho". */
+function adiado() { let soltar; const p = new Promise((ok) => { soltar = ok; }); return { p, soltar }; }
+/** Deixa o que está pendente andar até `chegou()` valer (sem contar tempo: cada volta esvazia a fila de promessas). */
+async function ate(chegou, oQue) {
+  for (let i = 0; i < 500 && !chegou(); i++) await new Promise((ok) => setImmediate(ok));
+  assert.ok(chegou(), `não chegou: ${oQue}`);
+}
+/** O resultado de uma ação sem lançar: { ok: o valor } ou { erro: o que ela lançou }. */
+const tentar = (p) => p.then((ok) => ({ ok }), (erro) => ({ erro }));
+/** Carrega um módulo do main de verdade com as dependências de mentira (só para ele; o carregador volta ao que era). */
+function carregarCom(t, alvo, falsos) {
+  const carregar = Module._load;
+  Module._load = function (nome, pai, ...r) { return pai?.filename === alvo && Object.hasOwn(falsos, nome) ? falsos[nome] : carregar.call(this, nome, pai, ...r); };
+  delete require.cache[alvo];
+  t.after(() => { delete require.cache[alvo]; });
+  try { return require(alvo); } finally { Module._load = carregar; }
+}
+
 /**
  * A listagem de verdade com a máquina numa pasta temporária. `naMaquina`: os módulos que estão nela, por id, com
  * `ligado`, o `commit` de cada um (importado pelo link; sem `commit`, está só instalado, como o de um produto), a
  * `url` de onde veio (sem ela, o repositório de teste do id), o que ele `requer` e o que mais o manifesto dele traz
- * (`extra`: a página, a categoria). `produto`: os módulos (id, versão e `extra`) do produto de módulos deste app, já
- * baixado neste computador.
+ * (`extra`: a página, a categoria). `produto`: os módulos (id, versão, `requer` e `extra`) do produto de módulos deste
+ * app, já baixado neste computador.
  * `st.copias` são os commits cuja cópia está neste computador; `st.git` é o que o git deste computador responde ao
- * baixar uma que falta; `st.outroId` e `st.ilegiveis` estragam a cópia de um commit; `st.fora` deixa a máquina sem
- * responder; `st.semOrigens` faz falhar esse tanto de leituras só dos importados (a que a ação faz antes de agir);
- * `st.enviados` guarda cada roteiro que o app mandou rodar na máquina. `importarDeFora` faz o que outro computador
- * faria: grava o origem.json na máquina, sem este app ficar sabendo.
+ * baixar uma que falta, e `st.gitDe[commit]` segura a resposta de um commit até o teste soltar (`adiado`);
+ * `st.outroId` e `st.ilegiveis` estragam a cópia de um commit; `st.fora` deixa a máquina sem responder;
+ * `st.semOrigens` e `st.semListagem` fazem falhar esse tanto de leituras só dos importados (a que a ação faz antes de
+ * agir) ou de listagens; `st.licenca` é a leitura da licença, uma ida à máquina que o teste pode segurar;
+ * `st.aoResponder` roda depois de a máquina responder e antes de o app receber (a resposta fica a caminho);
+ * `st.pagina` é o que a máquina diz do serviço da página de um módulo. `st.ssh` anota o tipo de cada comando que foi à
+ * máquina, `st.enviados` cada roteiro que o app mandou rodar nela e `st.roteiros` qual foi (instalar, desinstalar ou
+ * testar). `importarDeFora` faz o que outro computador faria: grava o origem.json na máquina, sem este app ficar
+ * sabendo. `criarCopia` deixa aqui a cópia de um commit com o modulos.json dela, como o git faz para a prévia de
+ * importar. `importar()` carrega o importar e o remover de verdade (modulos-importar.js) por cima desta listagem, e
+ * `maquina(id)` diz o que ficou na máquina (o commit do origem.json e a marca de ligado).
  */
 function montar(t, naMaquina, produto = null) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "importado-sem-copia-"));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const st = { copias: new Set(), git: { ok: false, resultado: "sem-git", detalhe: "" }, pedidos: [], fora: false, semOrigens: 0, outroId: {}, ilegiveis: new Set(), enviados: [], gravados: [] };
+  const st = { copias: new Set(), git: { ok: false, resultado: "sem-git", detalhe: "" }, gitDe: {}, ultimo: {}, pedidos: [], apagadas: [], fora: false, semOrigens: 0, semListagem: 0, outroId: {}, ilegiveis: new Set(), licenca: async () => null, aoResponder: null, pagina: null, ssh: [], enviados: [], roteiros: [], gravados: [] };
   const SEM_SSH = { code: 255, stdout: "", stderr: "ssh: connect to host maquina-de-teste: Operation timed out" };
   const pastaRepo = (commit) => path.join(home, "copias", commit);
   const pastaNaMaquina = (id) => path.join(home, ".local", "share", "meu-bot", "modulos", id);
-  const importarDeFora = (id, commit, url = REPO(id)) => {
-    naMaquina[id] = { ...naMaquina[id], commit };
+  // O que a cópia de cada commit traz: a de um commit antigo segue legível depois que a máquina passa para outro.
+  const porCommit = new Map();
+  const copiaDe = (id, commit, mais) => {
+    porCommit.set(commit, { id, requer: mais.requer ?? naMaquina[id]?.requer, extra: mais.extra ?? naMaquina[id]?.extra });
+    fs.mkdirSync(path.join(pastaRepo(commit), "modulo"), { recursive: true });
+    for (const roteiro of ["instalar.sh", "testar.sh"]) fs.writeFileSync(path.join(pastaRepo(commit), "modulo", roteiro), "#!/bin/bash\n");
+  };
+  const importarDeFora = (id, commit, url = REPO(id), mais = {}) => {
+    copiaDe(id, commit, mais);
     fs.mkdirSync(pastaNaMaquina(id), { recursive: true });
     fs.writeFileSync(path.join(pastaNaMaquina(id), "origem.json"), JSON.stringify({ url, commit, em: "2026-12-29T12:00:00Z" }));
-    fs.mkdirSync(path.join(pastaRepo(commit), "modulo"), { recursive: true });
-    fs.writeFileSync(path.join(pastaRepo(commit), "modulo", "instalar.sh"), "#!/bin/bash\n");
+  };
+  const criarCopia = (id, commit, mais = {}) => {
+    copiaDe(id, commit, mais);
+    fs.writeFileSync(path.join(pastaRepo(commit), "modulos.json"), JSON.stringify(manifesto(id, mais.requer, mais.extra)));
+    st.copias.add(commit); st.ultimo[REPO(id)] = commit;
   };
   for (const [id, m] of Object.entries(naMaquina)) {
     fs.mkdirSync(pastaNaMaquina(id), { recursive: true });
@@ -89,19 +126,21 @@ function montar(t, naMaquina, produto = null) {
       fs.mkdirSync(path.join(fonte, PRODUTO, m.id), { recursive: true });
       for (const roteiro of ["instalar.sh", ...(m.extra?.testar === undefined ? [] : [m.extra.testar])]) fs.writeFileSync(path.join(fonte, PRODUTO, m.id, roteiro), "#!/bin/bash\n");
     }
-    fs.writeFileSync(path.join(fonte, PRODUTO, "modulos.json"), JSON.stringify({ produto: PRODUTO, modulos: produto.map((m) => umModulo(m.id, m.id, m.versao, undefined, m.extra)) }));
+    fs.writeFileSync(path.join(fonte, PRODUTO, "modulos.json"), JSON.stringify({ produto: PRODUTO, modulos: produto.map((m) => umModulo(m.id, m.id, m.versao, m.requer, m.extra)) }));
     fs.writeFileSync(path.join(fonte, `${PRODUTO}.json`), JSON.stringify({ url: repoPadrao(PRODUTO), commit: "abc1234", em: "2026-12-29T12:00:00Z" }));
   }
-  const idDoCommit = (commit) => Object.entries(naMaquina).find(([, m]) => m.commit === commit)?.[0];
   const nada = () => undefined;
+  const tipoDe = (script) => (script.endsWith("echo FIM=1\n") ? "origens" : /cred=ok/.test(script) ? "cred" : /opcoes=ok/.test(script) ? "opcoes" : /pagina token=/.test(script) ? "pagina" : /gw=/.test(script) ? "listagem" : "outro");
+  const roteiroDe = (cmd) => (/ desligado"$/.test(cmd) ? "desinstalar" : / ligado \(/.test(cmd) ? "instalar" : "testar");
+  const arquivos = (dir, rel = "") => fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? arquivos(dir, path.join(rel, e.name)) : [{ caminho: path.join(rel, e.name), bytes: 1, link: false }]));
   const falsos = {
     electron: { app: { getPath: () => home } },
     "../app/variant": { caps: () => ({ modulos: produto === null ? null : PRODUTO, addons: produto === null ? [] : [{ nome: PRODUTO, rotulo: "Produto de teste", modulos: true, semLicenca: true }], ponteLocal: false, ponteLocalPedida: false }) },
     "../app/settings": { getModulosRepo: () => "" },
-    "../licenca/licenca-maquina": { lerLicenca: async () => null },
+    "../licenca/licenca-maquina": { lerLicenca: (host) => st.licenca(host) },
     "../licenca/licenca": { acessoAddon: () => "sem", acessoModulos: () => "sem" },
     "../maquina/backend": { log: nada },
-    "../maquina/hostProbe": { enviarModulo: async (_host, id, pasta) => { st.enviados.push({ id, pasta }); return { ok: true, log: [`✓ ${id}`] }; } },
+    "../maquina/hostProbe": { enviarModulo: async (_host, id, pasta, cmd) => { st.enviados.push({ id, pasta }); st.roteiros.push(roteiroDe(cmd)); return { ok: true, log: [`✓ ${id}`] }; } },
     "../maquina/tunnel": { ensureForwardExtra: async () => null },
     "../maquina/localBackend": { LOCAL_HOST: "local" },
     "../google/planilha": { lerValoresPlanilha: async () => null },
@@ -109,39 +148,51 @@ function montar(t, naMaquina, produto = null) {
     // chaves ou opções não roda: fica anotado em `st.gravados`, com a resposta de quem gravou.
     "../whatsapp/whatsapp": {
       runSsh: async (_host, script) => {
+        const tipo = tipoDe(script);
+        st.ssh.push(tipo);
         if (st.fora) return SEM_SSH;
         // Só a leitura dos importados, a que a ação faz antes de agir, termina assim (a listagem lê tudo de uma vez).
-        if (script.endsWith("echo FIM=1\n") && st.semOrigens > 0) { st.semOrigens--; return SEM_SSH; }
-        const gravou = /cred=ok/.test(script) ? "cred" : /opcoes=ok/.test(script) ? "opcoes" : null;
-        if (gravou !== null) { st.gravados.push(gravou); return { code: 0, stdout: `${gravou}=ok\n`, stderr: "" }; }
-        const r = spawnSync("bash", ["-c", script], { env: { ...process.env, HOME: home }, encoding: "utf8" });
-        return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+        if (tipo === "origens" && st.semOrigens > 0) { st.semOrigens--; return SEM_SSH; }
+        if (tipo === "listagem" && st.semListagem > 0) { st.semListagem--; return SEM_SSH; }
+        let r;
+        if (tipo === "cred" || tipo === "opcoes") { st.gravados.push(tipo); r = { code: 0, stdout: `${tipo}=ok\n`, stderr: "" }; }
+        else if (tipo === "pagina" && st.pagina !== null) r = { code: 0, stdout: `${st.pagina}\n`, stderr: "" };
+        else { const x = spawnSync("bash", ["-c", script], { env: { ...process.env, HOME: home }, encoding: "utf8" }); r = { code: x.status, stdout: x.stdout, stderr: x.stderr }; }
+        // A máquina já respondeu (o comando rodou nela); `st.aoResponder` segura a resposta a caminho deste computador.
+        if (st.aoResponder !== null) await st.aoResponder(tipo);
+        return r;
       },
     },
     "../whatsapp/whatsapp-capacidades": { WA_MOTOR_SH: "MOTOR=" },
     "./modulos-repos": {
       copiaExiste: (_url, commit) => st.copias.has(commit),
-      garantirRepo: async (_url, commit) => { st.pedidos.push(commit); if (st.git.ok) st.copias.add(commit); return st.git; },
+      // Como o de verdade: a cópia que já está aqui serve, e a que falta é pedida ao git (`st.gitDe` segura a resposta
+      // dele). Sem commit, é o último do repositório (o que a prévia de importar pede).
+      garantirRepo: (url, pedido) => {
+        const commit = pedido ?? st.ultimo[url.replace(/\.git$/, "")];
+        st.pedidos.push(commit);
+        const p = st.gitDe[commit]?.p ?? Promise.resolve(st.copias.has(commit) ? { ok: true, dir: pastaRepo(commit), commit, data: null } : st.git);
+        return p.then((r) => { if (r.ok) st.copias.add(commit); return r; });
+      },
       fraseRepo: (r) => `o git respondeu ${r.resultado}`,
       moduloDaCopia: (url, commit) => {
         if (st.ilegiveis.has(commit)) throw new Error("não li o modulos.json da cópia");
-        const id = idDoCommit(commit), r = moduloDoRepo(manifesto(st.outroId[commit] ?? id, naMaquina[id].requer, naMaquina[id].extra));
+        const x = porCommit.get(commit), r = moduloDoRepo(manifesto(st.outroId[commit] ?? x.id, x.requer, x.extra));
         return { produto: r.produto, modulo: { ...r.modulo, repo: { url, commit } } };
       },
       pastaRepo: (_url, commit) => pastaRepo(commit),
+      apagarCopia: async (_url, commit) => { st.apagadas.push(commit); st.copias.delete(commit); },
+      arquivosDaCopia: (dir) => arquivos(dir),
       // O git deste computador não alcança o repositório do produto: a cópia que já está aqui continua valendo.
       git: async () => ({ code: 1, stdout: "", stderr: "" }),
       ultimaLinha: (s) => s,
     },
   };
-  const alvo = path.join(M, "modulos/modulos.js"), carregar = Module._load;
-  Module._load = function (nome, pai, ...r) { return pai?.filename === alvo && Object.hasOwn(falsos, nome) ? falsos[nome] : carregar.call(this, nome, pai, ...r); };
-  delete require.cache[alvo];
-  let m;
-  try { m = require(alvo); } finally { Module._load = carregar; }
-  t.after(() => { delete require.cache[alvo]; });
+  const m = carregarCom(t, path.join(M, "modulos/modulos.js"), falsos);
+  const importar = () => carregarCom(t, path.join(M, "modulos/modulos-importar.js"), { "./modulos": m, "./modulos-repos": falsos["./modulos-repos"], "../whatsapp/whatsapp": falsos["../whatsapp/whatsapp"], "../maquina/backend": falsos["../maquina/backend"], "../auditoria/auditoria": { registrar: async () => undefined } });
+  const maquina = (id) => { const origem = path.join(pastaNaMaquina(id), "origem.json"); return { commit: fs.existsSync(origem) ? JSON.parse(fs.readFileSync(origem, "utf8")).commit : null, ligado: fs.existsSync(path.join(pastaNaMaquina(id), "ligado")) }; };
   const lista = async (chave) => (await m.listarModulos(HOST)).find((l) => l.produto === chave);
-  return { m, st, home, importarDeFora, meus: () => lista("importados"), doProduto: () => lista(PRODUTO), listar: () => m.listarModulos(HOST) };
+  return { m, st, home, importarDeFora, criarCopia, importar, maquina, pastaDoProduto: (id) => path.join(home, "modulos-fonte", PRODUTO, id), pastaDaCopia: (commit) => path.join(pastaRepo(commit), "modulo"), meus: () => lista("importados"), doProduto: () => lista(PRODUTO), listar: () => m.listarModulos(HOST) };
 }
 
 /** Quem anota os módulos do app, de verdade (dist/main/modulos/modulos-do-app.js), com as configurações, as janelas e os dois recursos de mentira. */
@@ -441,8 +492,14 @@ test("o importado de uma pasta de outro computador: o motivo é a pasta que não
   assert.deepEqual((await meus()).avisos, [semPasta]);
   await assert.rejects(m.desligarModulo(HOST, "painel"), recusaCom(semPasta), "a ação que relê a máquina");
   await assert.rejects(m.ligarModulo(HOST, "painel"), recusaCom(semPasta), "e a que segue pelo que o app leu");
-  // A pasta que existe aqui e o git não leu: aí a frase é a dele.
+  // A pasta que existe aqui e não é repositório git (outra pasta no mesmo caminho): o git responde igual, e a frase
+  // também não é a do repositório privado.
   fs.mkdirSync(pasta);
+  const semRepositorio = `não baixei painel (${pasta}): a pasta que existe neste computador não é um repositório git (a importada é de outro computador, ou o .git saiu dela)`;
+  assert.deepEqual((await meus()).avisos, [semRepositorio]);
+  await assert.rejects(m.desligarModulo(HOST, "painel"), recusaCom(semRepositorio));
+  // Com o .git, é um repositório que o git não conseguiu ler: aí a frase é a dele.
+  fs.mkdirSync(path.join(pasta, ".git"));
   assert.deepEqual((await meus()).avisos, [`não baixei painel (${pasta}): o git respondeu sem-acesso`]);
   await assert.rejects(m.desligarModulo(HOST, "painel"), recusaCom(`não baixei painel (${pasta}): o git respondeu sem-acesso`));
   assert.deepEqual(st.enviados, []);
@@ -469,6 +526,287 @@ test("a porta do importado sem ficha: a prévia de importar conta a do módulo d
   assert.deepEqual(conhecidosNaListagem(duas, "painel"), [{ id: "fila", rotulo: "Fila", porta: null, origem: null }, { id: "crm", rotulo: "CRM", porta: 8700, origem }, { id: "estudio", rotulo: "estudio", porta: 8890, origem: null }]);
   assert.equal(conflito(previa("painel", 8700), conhecidosNaListagem(duas, "painel")).recusa, "a porta 8700 já é do módulo CRM (crm); os dois não podem ficar na mesma máquina. Troque a porta da página no modulos.json do módulo", "com a ficha, o nome e o id, como sempre");
   assert.match(IMPORTAR, /const previa: ModuloPrevia = \{ \.\.\.res\.previa, \.\.\.conflito\(res\.previa, conhecidosNaListagem\(listas, res\.previa\.modulo\.id\)\) \};/, "a prévia usa a regra");
+});
+
+/* ---------- remover e trocar: quem decide é o que a máquina tem agora, com a ficha aqui ou sem ela ---------- */
+const SEM_RESPOSTA = /^Error: não consegui ler os módulos na máquina: ssh: connect to host maquina-de-teste: Operation timed out$/;
+
+test("remover o importado ligado que este computador não mostra: sem rodar o desinstalar.sh dele, nada sai da máquina", async (t) => {
+  const recusa = { ok: false, log: ["não removi painel, ligado nesta máquina: o desinstalar.sh dele não rodou (não baixei painel (meu-bot-modulos/meu-bot-painel): o git respondeu sem-git); o módulo continua importado"] };
+  const painelLigado = () => montar(t, { painel: { ligado: true, commit: COMMIT(1) } });
+  // O que este computador nunca conseguiu mostrar: o canal do remover aceita o id, e o módulo era dado por desligado.
+  // O origem.json e a marca de ligado saíam da máquina, e os serviços dele ficavam no ar.
+  const nunca = painelLigado();
+  assert.deepEqual((await nunca.meus()).naoMostrados, [{ id: "painel", ligado: true }]);
+  assert.deepEqual(await nunca.importar().moduloRemover(HOST, "painel"), recusa);
+  assert.deepEqual([nunca.st.roteiros, nunca.maquina("painel"), nunca.st.apagadas], [[], { commit: COMMIT(1), ligado: true }, []]);
+  // A página velha: ela mostrava o Painel (a cópia do commit 1 está aqui) quando outro computador o atualizou para o
+  // commit 3, que este não baixa. O "Remover" ainda está na tela.
+  const velha = painelLigado();
+  velha.st.copias.add(COMMIT(1));
+  assert.deepEqual((await velha.meus()).modulos.map((x) => [x.id, x.origem.commit]), [["painel", COMMIT(1)]]);
+  velha.importarDeFora("painel", COMMIT(3));
+  assert.deepEqual(await velha.importar().moduloRemover(HOST, "painel"), recusa);
+  assert.deepEqual([velha.st.roteiros, velha.maquina("painel"), velha.st.apagadas], [[], { commit: COMMIT(3), ligado: true }, []], "nem a cópia do commit antigo é apagada");
+  // Com o git aqui, a cópia do commit de agora chega: roda o desinstalar.sh dela, e é ela que sai deste computador.
+  const comGit = painelLigado();
+  comGit.st.copias.add(COMMIT(1));
+  await comGit.meus();
+  comGit.importarDeFora("painel", COMMIT(3));
+  comGit.st.git = { ok: true, dir: "", commit: COMMIT(3), data: null };
+  const removido = await comGit.importar().moduloRemover(HOST, "painel");
+  assert.deepEqual([removido.ok, removido.log.at(-1)], [true, "✓ Módulo painel removido desta máquina. Os dados dele ficam; importar de novo volta com eles."]);
+  assert.deepEqual([comGit.st.roteiros, comGit.st.enviados.map((e) => e.pasta), comGit.maquina("painel"), comGit.st.apagadas], [["desinstalar"], [comGit.pastaDaCopia(COMMIT(3))], { commit: null, ligado: false }, [COMMIT(3)]]);
+  // Desligado na máquina e sem ficha aqui: não há o que desinstalar, e ele sai (sem a ficha, o nome que se tem é o id).
+  const desligado = montar(t, { painel: { ligado: false, commit: COMMIT(1) } });
+  assert.deepEqual(await desligado.importar().moduloRemover(HOST, "painel"), { ok: true, log: ["✓ painel removido desta máquina. Os dados dele ficam; importar de novo volta com eles."] });
+  assert.deepEqual([desligado.st.roteiros, desligado.maquina("painel")], [[], { commit: null, ligado: false }]);
+  // A máquina não responde à listagem e volta logo depois: sem saber se ele está ligado, nada é removido. O remover
+  // seguia pelo que o app sabia (a ficha, sem o estado), e tirava o módulo ligado sem o desinstalar.sh.
+  const muda = painelLigado();
+  muda.st.copias.add(COMMIT(1));
+  await muda.meus();
+  muda.st.semListagem = 1;
+  await assert.rejects(muda.importar().moduloRemover(HOST, "painel"), SEM_RESPOSTA);
+  assert.deepEqual([muda.st.roteiros, muda.maquina("painel")], [[], { commit: COMMIT(1), ligado: true }]);
+});
+
+test("importar no lugar de outro: o fork que chegou depois da prévia, ligado e sem ficha aqui, não é trocado sem o desinstalar.sh dele", async (t) => {
+  // A máquina tem a Fila do produto, ligada. A prévia do fork (commit 1) diz que ele entra no lugar dela.
+  const comPrevia = async () => {
+    const a = montar(t, { fila: { ligado: true } }, [{ id: "fila", versao: "0.2.0" }]);
+    a.criarCopia("fila", COMMIT(1));
+    const imp = a.importar(), p = await imp.moduloPrevia(HOST, REPO("fila"));
+    assert.deepEqual([p.ok, p.previa?.substitui, p.previa?.recusa], [true, { id: "fila", rotulo: "Módulo fila", repositorio: null }, null]);
+    return { ...a, imp };
+  };
+  // O caminho de sempre: o desinstalar.sh do produto roda, e o fork é instalado no lugar.
+  const sempre = await comPrevia();
+  const r = await sempre.imp.moduloInstalar(HOST, COMMIT(1), true);
+  assert.equal(r.ok, true, r.log.join(" | "));
+  assert.deepEqual([sempre.st.roteiros, sempre.st.enviados.map((e) => e.pasta), sempre.maquina("fila")], [["desinstalar", "instalar"], [sempre.pastaDoProduto("fila"), sempre.pastaDaCopia(COMMIT(1))], { commit: COMMIT(1), ligado: true }]);
+  // Entre a prévia e o Instalar, outro computador põe no lugar um fork de outro repositório (commit 5), que este não
+  // mostra. Ele era dado por desligado: o origem.json era trocado e o instalador novo rodava por cima do que estava lá.
+  const depois = await comPrevia();
+  depois.importarDeFora("fila", COMMIT(5), "https://github.com/outra-pessoa/meu-bot-fila");
+  assert.deepEqual(await depois.imp.moduloInstalar(HOST, COMMIT(1), true), { ok: false, log: ["não desinstalei Módulo fila (não baixei fila (outra-pessoa/meu-bot-fila): o git respondeu sem-git); nada foi trocado"] });
+  assert.deepEqual([depois.st.roteiros, depois.maquina("fila")], [[], { commit: COMMIT(5), ligado: true }], "o fork do outro computador fica como estava");
+  // A máquina não responde à listagem da troca e volta logo depois: sem saber o que está ligado, nada é trocado.
+  const muda = await comPrevia();
+  muda.st.semListagem = 1;
+  await assert.rejects(muda.imp.moduloInstalar(HOST, COMMIT(1), true), SEM_RESPOSTA);
+  assert.deepEqual([muda.st.roteiros, muda.maquina("fila")], [[], { commit: null, ligado: true }]);
+  // O que ainda não avisa (docs/guia/modulos.md): com o módulo já sem ficha quando a prévia é pedida, ela não diz
+  // "substitui", e o Instalar entra por cima sem rodar o desinstalar.sh do que estava. O que entrou tem ficha e pode
+  // ser removido: é por aí que sai deste computador um módulo ligado cuja cópia não vem mais.
+  const preso = montar(t, { painel: { ligado: true, commit: COMMIT(4) } });
+  preso.criarCopia("painel", COMMIT(6));
+  const imp = preso.importar(), previa = (await imp.moduloPrevia(HOST, REPO("painel"))).previa;
+  assert.deepEqual([previa?.atual, previa?.substitui, previa?.recusa], [null, null, null]);
+  assert.equal((await imp.moduloInstalar(HOST, COMMIT(6), false)).ok, true);
+  assert.deepEqual([preso.st.roteiros, preso.st.enviados.map((e) => e.pasta), preso.maquina("painel")], [["instalar"], [preso.pastaDaCopia(COMMIT(6))], { commit: COMMIT(6), ligado: true }]);
+  assert.equal((await imp.moduloRemover(HOST, "painel")).ok, true);
+  assert.deepEqual([preso.st.roteiros, preso.maquina("painel")], [["instalar", "desinstalar"], { commit: null, ligado: false }]);
+});
+
+test("ligar com a leitura velha: o que o módulo requer é o do fork que está na máquina, e sem resposta a frase é a do erro", async (t) => {
+  // O app leu a Fila do produto, que não requer nada. Depois outro computador importou o fork dela, que requer a Base
+  // (desligada, com a cópia aqui), e a cópia do fork chegou a este computador.
+  const a = montar(t, { fila: { ligado: false }, base: { ligado: false, commit: COMMIT(2) } }, [{ id: "fila", versao: "0.2.0" }]);
+  a.st.copias.add(COMMIT(2));
+  await a.listar();
+  a.importarDeFora("fila", COMMIT(1), undefined, { requer: ["base"] });
+  a.st.copias.add(COMMIT(1));
+  assert.equal((await a.m.ligarModulo(HOST, "fila")).ok, true);
+  assert.deepEqual(a.st.enviados.map((e) => e.id), ["base", "fila"], "a Base é ligada antes: era pulada, pelo `requer` do módulo do produto");
+  // Listar antes não custa uma ida a mais: o módulo que não requer nenhum outro é ligado com uma listagem só, e a
+  // licença é lida na máquina duas vezes, pela listagem e pela procura do módulo (eram três: ele era procurado uma vez
+  // para ler o `requer` e outra para ligar).
+  const simples = montar(t, { fila: { ligado: false } }, [{ id: "fila", versao: "0.2.0" }]);
+  let licencas = 0;
+  simples.st.licenca = async () => { licencas++; return null; };
+  assert.equal((await simples.m.ligarModulo(HOST, "fila")).ok, true);
+  assert.deepEqual([simples.st.ssh, licencas, simples.st.enviados.map((e) => e.id)], [["listagem"], 2, ["fila"]]);
+  // Numa cadeia, cada módulo é ligado com a listagem dele antes de ser procurado: o fork da Base que outro computador
+  // importa depois da primeira listagem do ligar (aqui, enquanto a licença do Painel é lida) não recebe o instalador
+  // da Base do produto.
+  const cadeia = montar(t, { painel: { ligado: false }, base: { ligado: false } }, [{ id: "painel", versao: "0.2.0", requer: ["base"] }, { id: "base", versao: "0.2.0" }]);
+  let lidas = 0;
+  cadeia.st.licenca = async () => { if (++lidas === 2) cadeia.importarDeFora("base", COMMIT(7)); return null; };
+  await assert.rejects(cadeia.m.ligarModulo(HOST, "painel"), /^Error: não baixei base \(meu-bot-modulos\/meu-bot-base\): o git respondeu sem-git$/);
+  assert.deepEqual([cadeia.st.enviados, cadeia.maquina("base")], [[], { commit: COMMIT(7), ligado: false }]);
+  // A máquina sem responder e um requerido sem ficha aqui: a frase dizia que a máquina não tinha a Base.
+  const muda = montar(t, { painel: { ligado: false, commit: COMMIT(1), requer: ["base"] }, base: { ligado: true, commit: COMMIT(2) } });
+  muda.st.copias.add(COMMIT(1));
+  await muda.listar();
+  muda.st.fora = true;
+  assert.deepEqual(await muda.m.ligarModulo(HOST, "painel"), { ok: false, log: ["não consegui ler os módulos na máquina: ssh: connect to host maquina-de-teste: Operation timed out"] });
+});
+
+test("abrir a página com o serviço parado: o religar lê a máquina antes, e o instalador do produto não roda por cima do fork", async (t) => {
+  // Abrir a página segue pelo que o app leu por último, mas não "só lê a máquina": com o serviço parado ela religa o
+  // módulo. Vale desde que o ligar lista antes de procurar o módulo; faltava o teste por este caminho.
+  // O app leu a Fila do produto, que tem página. Depois outro computador importou o fork dela (sem a cópia aqui).
+  const a = montar(t, { fila: { ligado: true } }, [{ id: "fila", versao: "0.2.0", extra: { pagina: { rotulo: "Página", porta: 8890, caminho: "/" } } }]);
+  await a.listar();
+  a.importarDeFora("fila", COMMIT(1));
+  // O serviço da página parou (a máquina reiniciou) com o módulo ligado: abrir a página religa o módulo.
+  a.st.pagina = `pagina token=${"t".repeat(48)} rodando=0 ligado=1`;
+  await assert.rejects(a.m.abrirPaginaModulo(HOST, "fila"), NAO_BAIXEI_FILA);
+  assert.deepEqual([a.st.ssh.includes("pagina"), a.st.enviados], [true, []]);
+});
+
+/* ---------- duas leituras da máquina ao mesmo tempo: fica a que foi pedida por último ---------- */
+test("a listagem antiga que termina no meio de uma ação não põe a leitura dela por cima: quem age é o fork", async (t) => {
+  const SEM_REDE = { ok: false, resultado: "sem-rede", detalhe: "" };
+  // A máquina: a Fila do produto (com teste de conexão e uma chave) e o Tema, importado por outro computador, sem a
+  // cópia aqui. Uma listagem lê a máquina e fica esperando o git do Tema (sem rede, são minutos). Enquanto isso outro
+  // computador importa o fork da Fila, e a pessoa age nela: a ação lê a máquina de novo e espera a cópia do fork.
+  const comChave = [{ id: "fila", versao: "0.2.0", extra: { testar: "testar.sh", credenciais: [{ chave: "TOKEN", rotulo: "Token" }] } }];
+  const semListar = { desligar: (m) => m.desligarModulo(HOST, "fila"), testar: (m) => m.testarModulo(HOST, "fila"), "salvar as chaves": (m) => m.salvarCredenciais(HOST, "fila", { TOKEN: "x" }) };
+  for (const [nome, agir] of Object.entries(semListar)) {
+    const a = montar(t, { fila: { ligado: true }, tema: { ligado: true, commit: COMMIT(2) } }, comChave), { st, m } = a;
+    await a.listar();
+    st.gitDe[COMMIT(2)] = adiado(); st.pedidos.length = 0;
+    const antiga = m.listarModulos(HOST);
+    await ate(() => st.pedidos.includes(COMMIT(2)), "a listagem antiga leu a máquina e espera o git do Tema");
+    a.importarDeFora("fila", COMMIT(1), undefined, { extra: { testar: "testar.sh" } });
+    st.gitDe[COMMIT(1)] = adiado();
+    const acao = tentar(agir(m));
+    await ate(() => st.pedidos.includes(COMMIT(1)), `${nome}: a ação leu a máquina de novo e espera a cópia do fork`);
+    // O git do Tema desiste e a listagem antiga termina, com a leitura em que a Fila ainda era a do produto.
+    st.gitDe[COMMIT(2)].soltar(SEM_REDE);
+    await antiga;
+    st.gitDe[COMMIT(1)].soltar({ ok: true, dir: "", commit: COMMIT(1), data: null });
+    const r = await acao;
+    // O fork não tem a chave do produto: salvar as chaves recusa, em vez de gravar pelo manifesto do produto.
+    if (nome === "salvar as chaves") assert.match(String(r.erro), /^Error: credencial desconhecida: TOKEN$/);
+    else assert.deepEqual([r.erro, st.enviados], [undefined, [{ id: "fila", pasta: a.pastaDaCopia(COMMIT(1)) }]], `${nome}: o roteiro é o do fork`);
+    assert.deepEqual(st.gravados, [], nome);
+  }
+  // Ligar e salvar as opções listam a máquina antes de procurar o módulo, e a licença (outra ida à máquina) é lida
+  // entre uma coisa e outra: a listagem antiga pode terminar bem aí.
+  const comOpcao = [{ id: "fila", versao: "0.2.0", extra: { opcoes: [{ chave: "modo", rotulo: "Modo", tipo: "texto", padrao: "a" }] } }];
+  const listando = { ligar: (m) => m.ligarModulo(HOST, "fila"), "salvar as opções": (m) => m.salvarOpcoes(HOST, "fila", { modo: "x" }) };
+  for (const [nome, agir] of Object.entries(listando)) {
+    const a = montar(t, { fila: { ligado: false }, tema: { ligado: true, commit: COMMIT(2) } }, comOpcao), { st, m } = a;
+    await a.listar();
+    st.gitDe[COMMIT(2)] = adiado(); st.pedidos.length = 0;
+    const antiga = m.listarModulos(HOST);
+    await ate(() => st.pedidos.includes(COMMIT(2)), "a listagem antiga leu a máquina e espera o git do Tema");
+    // Outro computador importa o fork da Fila (a cópia chega aqui) e atualiza o Tema: a listagem da ação não espera
+    // o git do commit antigo do Tema, e termina antes da antiga.
+    a.importarDeFora("fila", COMMIT(1)); st.copias.add(COMMIT(1));
+    a.importarDeFora("tema", COMMIT(3));
+    // A primeira leitura da licença depois de a listagem da ação ir à máquina fica a caminho.
+    const licenca = adiado(), base = st.ssh.length; let depois = 0;
+    st.licenca = async () => { if (st.ssh.slice(base).includes("listagem") && ++depois === 1) await licenca.p; return null; };
+    const acao = tentar(agir(m));
+    await ate(() => depois === 1, `${nome}: a ação listou a máquina e espera a licença`);
+    st.gitDe[COMMIT(2)].soltar(SEM_REDE);
+    await antiga;
+    licenca.soltar();
+    const r = await acao;
+    // O fork não tem a opção do produto: salvar as opções recusa, em vez de gravar pelo manifesto do produto.
+    if (nome === "salvar as opções") assert.match(String(r.erro), /^Error: opção desconhecida: modo$/);
+    else assert.deepEqual([r.erro, r.ok?.ok, st.enviados], [undefined, true, [{ id: "fila", pasta: a.pastaDaCopia(COMMIT(1)) }]], `${nome}: o instalador é o do fork`);
+    assert.deepEqual(st.gravados, [], nome);
+  }
+});
+
+test("a leitura que foi à máquina antes e voltou depois não fica guardada no lugar da mais nova", async (t) => {
+  // Uma listagem lê a máquina (a Fila é a do produto) e a resposta demora a chegar. Nesse meio-tempo outro computador
+  // importa o fork, e outra listagem, pedida depois, lê e termina.
+  const a = montar(t, { fila: { ligado: true } }, PRODUTO_FILA);
+  const resposta = adiado(); let segurar = true;
+  a.st.aoResponder = async (tipo) => { if (tipo === "listagem" && segurar) { segurar = false; await resposta.p; } };
+  const antiga = a.m.listarModulos(HOST);
+  await ate(() => !segurar, "a listagem antiga já leu a máquina");
+  a.importarDeFora("fila", COMMIT(1)); a.st.copias.add(COMMIT(1));
+  assert.deepEqual((await a.meus()).modulos.map((x) => x.id), ["fila"], "a listagem nova mostra o fork");
+  resposta.soltar();
+  assert.deepEqual((await antiga).find((l) => l.produto === PRODUTO).modulos.map((x) => x.id), ["fila"], "a antiga devolve o que leu: a Fila do produto");
+  assert.equal((await a.m.origemImportada(HOST, "fila"))?.commit, COMMIT(1), "o que fica guardado é a leitura mais nova");
+  // A leitura que a ação faz antes de agir também: a do desligar demora a voltar, e uma listagem pedida depois, que
+  // já vê o fork, termina antes. A ação segue pela mais nova, e é ela que fica guardada.
+  const b = montar(t, { fila: { ligado: true } }, PRODUTO_FILA);
+  await b.listar();
+  const volta = adiado(); let primeira = true;
+  b.st.aoResponder = async (tipo) => { if (tipo === "origens" && primeira) { primeira = false; await volta.p; } };
+  const acao = b.m.desligarModulo(HOST, "fila");
+  await ate(() => !primeira, "a ação já leu os importados da máquina");
+  b.importarDeFora("fila", COMMIT(1)); b.st.copias.add(COMMIT(1));
+  await b.listar();
+  volta.soltar();
+  await acao;
+  assert.deepEqual(b.st.enviados, [{ id: "fila", pasta: b.pastaDaCopia(COMMIT(1)) }], "o desinstalar é o do fork");
+  assert.equal((await b.m.origemImportada(HOST, "fila"))?.commit, COMMIT(1));
+});
+
+test("esquecer a leitura no meio do caminho: a ação segue pela que fez, e a listagem antiga não traz de volta o que foi removido", async (t) => {
+  // O importar e o remover mandam esquecer a leitura da máquina ao terminar. Aqui, enquanto o desligar da Fila espera
+  // a cópia do fork dela: sem a leitura guardada, ele não pode cair no módulo do produto.
+  const a = montar(t, { fila: { ligado: true } }, PRODUTO_FILA);
+  await a.listar();
+  a.importarDeFora("fila", COMMIT(1));
+  a.st.gitDe[COMMIT(1)] = adiado();
+  const acao = a.m.desligarModulo(HOST, "fila");
+  await ate(() => a.st.pedidos.includes(COMMIT(1)), "a ação leu o fork e espera a cópia dele");
+  a.m.esquecerImportados(HOST);
+  a.st.gitDe[COMMIT(1)].soltar({ ok: true, dir: "", commit: COMMIT(1), data: null });
+  await acao;
+  assert.deepEqual(a.st.enviados, [{ id: "fila", pasta: a.pastaDaCopia(COMMIT(1)) }]);
+  // E enquanto a leitura da própria ação ainda está a caminho: ela não fica guardada, mas é por ela que a ação segue,
+  // também para baixar a cópia que falta (outro computador atualizou o fork depois da última listagem daqui).
+  const b = montar(t, { fila: { ligado: true, commit: COMMIT(1) } }, PRODUTO_FILA);
+  b.st.copias.add(COMMIT(1));
+  await b.listar();
+  b.importarDeFora("fila", COMMIT(3));
+  b.st.git = { ok: true, dir: "", commit: COMMIT(3), data: null };
+  const volta = adiado(); let primeira = true;
+  b.st.aoResponder = async (tipo) => { if (tipo === "origens" && primeira) { primeira = false; await volta.p; } };
+  const outra = b.m.desligarModulo(HOST, "fila");
+  await ate(() => !primeira, "a ação já leu os importados da máquina");
+  b.m.esquecerImportados(HOST);
+  volta.soltar();
+  await outra;
+  assert.deepEqual(b.st.enviados, [{ id: "fila", pasta: b.pastaDaCopia(COMMIT(3)) }], "pela leitura que a ação acabou de fazer, e não pelo módulo do produto");
+  // O remover de verdade. Outra listagem, pedida enquanto ele ainda lia a máquina e que volta depois dele, leu o
+  // Painel importado: essa leitura não fica guardada no lugar da que ele mandou esquecer.
+  const c = montar(t, { painel: { ligado: false, commit: COMMIT(1) } });
+  c.st.copias.add(COMMIT(1));
+  const voltas = [adiado(), adiado()]; let lidas = 0;
+  c.st.aoResponder = async (tipo) => { if (tipo === "listagem" && lidas < 2) await voltas[lidas++].p; };
+  const remover = c.importar().moduloRemover(HOST, "painel");
+  await ate(() => lidas === 1, "o remover leu a máquina");
+  const outraListagem = c.m.listarModulos(HOST);
+  await ate(() => lidas === 2, "a outra listagem também leu, com o Painel ainda importado");
+  voltas[0].soltar();
+  assert.equal((await remover).ok, true);
+  voltas[1].soltar();
+  await outraListagem;
+  assert.equal(await c.m.origemImportada(HOST, "painel"), null, "o que o app guarda não volta a ter o Painel");
+  // A listagem que estava a caminho quando mandaram esquecer devolve o que ela leu: o módulo segue com a ficha dele
+  // (pela leitura guardada, que não existe mais, ele iria para os que este computador não mostra).
+  const d = montar(t, { painel: { ligado: true, commit: COMMIT(1) } });
+  d.st.copias.add(COMMIT(1));
+  const chegada = adiado(); let segurar = true;
+  d.st.aoResponder = async (tipo) => { if (tipo === "listagem" && segurar) { segurar = false; await chegada.p; } };
+  const aCaminho = d.m.listarModulos(HOST);
+  await ate(() => !segurar, "a listagem já leu a máquina");
+  d.m.esquecerImportados(HOST);
+  chegada.soltar();
+  const vista = (await aCaminho).find((l) => l.produto === "importados");
+  assert.deepEqual([vista.modulos.map((x) => x.id), vista.naoMostrados], [["painel"], []]);
+  // Essa leitura não ficou guardada: quem pergunta a origem lê a máquina, e responde pelo que leu mesmo que mandem
+  // esquecer de novo com a leitura dela a caminho (não vira "esse módulo não foi importado").
+  const ida = adiado(); let aSegurar = true; const idas = d.st.ssh.length;
+  d.st.aoResponder = async (tipo) => { if (tipo === "origens" && aSegurar) { aSegurar = false; await ida.p; } };
+  const origem = d.m.origemImportada(HOST, "painel");
+  await ate(() => !aSegurar, "a pergunta pela origem foi à máquina");
+  d.m.esquecerImportados(HOST);
+  ida.soltar();
+  assert.deepEqual([(await origem)?.commit, d.st.ssh.slice(idas)], [COMMIT(1), ["origens"]]);
 });
 
 /* ---------- a janela: o que a página Módulos diz de um módulo, pela listagem que ela tem em mãos ---------- */
@@ -644,4 +982,7 @@ test("a página usa a leitura da janela: nos cartões, na cobrinha que chega, no
   // O cartão da cobrinha recebe o módulo que está na tela sem abas: é o que dá o "Usar a cobrinha" também sem a ficha.
   assert.match(PAGINA, /const v = cartaoCobrinha\(moduloNaMaquina\(MODULO_COBRINHA\), cb\.ligada\(\), daTelaVazia\(\)\?\.rotulo \?\? null\);/);
   assert.match(PAGINA, /else if \(x\.acao === "usar"\) \{ escolherTelaVazia\(null\); render\(\); \}/);
+  // Sem produto de módulos a página também diz o erro da máquina que não respondeu, logo acima de Meus módulos: é o
+  // que a frase "A máquina não respondeu" supõe à vista (e o que explica os botões parados nos cartões).
+  assert.match(PAGINA, /const semResposta = listas\?\.find\(\(x\) => x\.erroMaquina !== null\)\?\.erroMaquina \?\? null;\n\s*if \(semResposta !== null\) panel\.append\(el\("p", "hint bad-hint", semResposta\)\);\n\s*meus\(listas\?\.find\(\(x\) => x\.produto === IMPORTADOS\)\);/);
 });

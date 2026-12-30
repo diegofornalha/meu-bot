@@ -1232,6 +1232,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     const paginas = blocoPaginas(); if (paginas !== null) panel.append(paginas);
       if (erro !== null) panel.append(el("p", "hint bad-hint", erro));
       if (listas === null && lendo) panel.append(carregando("Lendo os módulos da máquina…"));
+      // A máquina que não respondeu: o motivo aparece aqui também, acima de Meus módulos (os botões ficam parados).
+      const semResposta = listas?.find((x) => x.erroMaquina !== null)?.erroMaquina ?? null;
+      if (semResposta !== null) panel.append(el("p", "hint bad-hint", semResposta));
       meus(listas?.find((x) => x.produto === IMPORTADOS));
       return;
     }

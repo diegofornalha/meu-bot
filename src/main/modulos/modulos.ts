@@ -178,16 +178,36 @@ function modulosDe(produto: string, avisos: string[] = []): Modulo[] | null {
 
 /** A lista "Meus módulos" (importados pelo link) usa esta chave no lugar do nome de um produto (que é sempre meu-bot-…). */
 export const IMPORTADOS = "importados";
-/** Os módulos importados de cada máquina (os origem.json dela), relidos a cada listagem. */
+/** Os módulos importados de cada máquina (os origem.json dela), pela leitura mais nova que este app guardou. */
 const importados = new Map<string, Map<string, ModuloOrigem>>();
 /**
+ * A ordem das leituras dos origem.json. Cada uma pega o número dela antes de ir à máquina (`novaLeitura`) e só fica
+ * guardada se nenhuma pedida depois já ficou (`guardarImportados`); esquecer também avança o número, e a leitura que
+ * estava a caminho não volta a valer. A listagem espera o git das cópias que faltam (minutos, sem rede) entre ler a
+ * máquina e guardar: sem a ordem, ela punha a leitura velha dela por cima da que uma ação acabara de fazer, e a ação
+ * seguia pelo módulo de produto por cima do fork que outro computador importou nesse meio-tempo.
+ */
+let leituras = 0;
+const guardada = new Map<string, number>();
+const novaLeitura = (): number => ++leituras;
+function guardarImportados(host: string, n: number, origens: Map<string, ModuloOrigem>): void {
+  if ((guardada.get(host) ?? 0) > n) return;
+  guardada.set(host, n);
+  importados.set(host, origens);
+}
+/**
  * Por que a cópia de um importado não veio para este computador, como a listagem e as ações dizem. A pasta que não
- * existe aqui (é de outro computador, ou saiu deste) não é repositório privado: o git responde "sem acesso", e a frase
- * dele mandaria a pessoa mudar a visibilidade de um repositório no GitHub.
+ * existe aqui (é de outro computador, ou saiu deste) e a que existe sem ser repositório git (outra pasta no mesmo
+ * caminho) não são repositório privado: o git responde "sem acesso" às duas, e a frase dele mandaria a pessoa mudar a
+ * visibilidade de um repositório no GitHub.
  */
 const naoBaixei = (id: string, o: ModuloOrigem, b: Parameters<typeof fraseRepo>[0]): string => {
   const pasta = pastaLocal(o.url);
-  return `não baixei ${id} (${o.repositorio}): ${pasta !== null && !fs.existsSync(pasta) ? "a pasta não existe neste computador (é de outro computador, ou foi apagada ou movida daqui)" : fraseRepo(b)}`;
+  const daPasta = pasta === null ? null
+    : !fs.existsSync(pasta) ? "a pasta não existe neste computador (é de outro computador, ou foi apagada ou movida daqui)"
+    : !fs.existsSync(path.join(pasta, ".git")) ? "a pasta que existe neste computador não é um repositório git (a importada é de outro computador, ou o .git saiu dela)"
+    : null;
+  return `não baixei ${id} (${o.repositorio}): ${daPasta ?? fraseRepo(b)}`;
 };
 /** Os origem.json da máquina, lidos agora, num comando; sem resposta, lança com o motivo. */
 async function lerOrigens(host: string): Promise<Map<string, ModuloOrigem>> {
@@ -195,47 +215,57 @@ async function lerOrigens(host: string): Promise<Map<string, ModuloOrigem>> {
   if (!r.stdout.includes("FIM=1")) throw new Error(`não consegui ler os módulos importados na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`);
   return parseOrigens(r.stdout);
 }
-/** Lê os origem.json da máquina e baixa as cópias que faltam neste computador (a máquina pode ter sido importada de outro Mac). */
-async function lerImportados(host: string, out?: string): Promise<{ origens: Map<string, ModuloOrigem>; avisos: string[] }> {
-  const origens = out === undefined ? await lerOrigens(host) : parseOrigens(out);
+/**
+ * Lê os origem.json da máquina e baixa as cópias que faltam neste computador (a máquina pode ter sido importada de
+ * outro Mac). `lida`: a listagem já os leu, no comando dela (a saída, e o número que essa leitura pegou antes de ir).
+ */
+async function lerImportados(host: string, lida?: { out: string; n: number }): Promise<{ origens: Map<string, ModuloOrigem>; avisos: string[] }> {
+  const n = lida?.n ?? novaLeitura();
+  const origens = lida === undefined ? await lerOrigens(host) : parseOrigens(lida.out);
   const avisos: string[] = [];
   await Promise.all([...origens].map(async ([id, o]) => {
     if (copiaExiste(o.url, o.commit)) return;
     const b = await garantirRepo(o.url, o.commit);
     if (!b.ok) avisos.push(naoBaixei(id, o, b));
   }));
-  importados.set(host, origens);
+  guardarImportados(host, n, origens);
   return { origens, avisos };
 }
-/** O módulo importado na máquina (da cópia no commit fixado); null = não é importado ou a cópia não está aqui. */
-function importadoDe(host: string, id: string): { produto: string; m: Modulo; pasta: string; origem: ModuloOrigem } | null {
-  const o = importados.get(host)?.get(id);
+/**
+ * O módulo importado na máquina (da cópia no commit fixado), por uma leitura dos origem.json dela; null = não é
+ * importado ou a cópia não está aqui. Quem chama diz qual leitura: a listagem, a dela; a ação, a que tem em mãos.
+ */
+function importadoDe(origens: ReadonlyMap<string, ModuloOrigem> | undefined, id: string): { produto: string; m: Modulo; pasta: string; origem: ModuloOrigem } | null {
+  const o = origens?.get(id);
   if (o === undefined || !copiaExiste(o.url, o.commit)) return null;
   const { produto, modulo } = moduloDaCopia(o.url, o.commit);
   if (modulo.id !== id) return null;
   return { produto, m: modulo, pasta: path.join(pastaRepo(o.url, o.commit), modulo.pasta), origem: o };
 }
-/** A origem do módulo importado (lida da máquina se esta sessão ainda não leu). */
+/** A origem do módulo importado (lida da máquina se esta sessão ainda não leu, ou se mandaram esquecer). */
 export async function origemImportada(host: string, id: string): Promise<ModuloOrigem | null> {
-  if (!importados.has(host)) await lerImportados(host);
-  return importados.get(host)?.get(id) ?? null;
+  const origens = importados.get(host) ?? (await lerImportados(host)).origens;
+  return origens.get(id) ?? null;
 }
-/** Esquece a leitura da máquina (depois de importar ou remover): a próxima ação relê os origem.json. */
-export const esquecerImportados = (host: string): void => { importados.delete(host); };
+/**
+ * Esquece a leitura da máquina (depois de importar ou remover): a próxima ação relê os origem.json, e a leitura que
+ * estava a caminho (uma listagem ainda esperando o git) não fica guardada no lugar.
+ */
+export const esquecerImportados = (host: string): void => { importados.delete(host); guardada.set(host, novaLeitura()); };
 
 /**
  * Acha o módulo pelo id entre os produtos da máquina, na ordem da página (um id repetido num produto seguinte é
  * ignorado, como na lista: o estado na máquina é por id). O importado pelo link vem antes de todos: um fork com o id
  * de um módulo de produto toma o lugar dele, também quando este computador não consegue mostrá-lo (a cópia do
  * repositório não está aqui): a ação falha com o motivo, em vez de rodar os roteiros do produto por cima do fork que
- * está na máquina. Vale pelos origem.json que este app leu por último (`importados`): a ação que roda roteiro ou
- * grava na máquina os lê de novo antes de chegar aqui (`localizarLendo` com `deNovo`, ou a listagem que ela mesma
- * faz). `lista`: o produto da lista, ou IMPORTADOS; `produto`: o que vai em MODULO_PRODUTO.
+ * está na máquina. Vale pelos origem.json da leitura que a ação tem em mãos (`origens`): a que roda roteiro ou grava
+ * na máquina os lê de novo antes de chegar aqui (`localizarLendo` com `deNovo`, ou a listagem que ela mesma faz).
+ * `lista`: o produto da lista, ou IMPORTADOS; `produto`: o que vai em MODULO_PRODUTO.
  */
-function localizar(host: string, id: string, lic: LicenseView | null, todos = false): { produto: string; lista: string; m: Modulo; pasta: string } {
-  const imp = importadoDe(host, id);
+function localizar(origens: ReadonlyMap<string, ModuloOrigem> | undefined, host: string, id: string, lic: LicenseView | null, todos = false): { produto: string; lista: string; m: Modulo; pasta: string } {
+  const imp = importadoDe(origens, id);
   if (imp !== null) return { produto: imp.produto, lista: IMPORTADOS, m: imp.m, pasta: imp.pasta };
-  const o = importados.get(host)?.get(id);
+  const o = origens?.get(id);
   if (o !== undefined) throw new Error(`${id} está nesta máquina, importado pelo link (${o.repositorio}), e este computador não conseguiu mostrá-lo: o motivo está em Meus módulos`);
   for (const produto of produtosDe(host, lic, todos)) {
     let lista: Modulo[] | null = null;
@@ -252,18 +282,27 @@ function localizar(host: string, id: string, lic: LicenseView | null, todos = fa
  * última leitura daqui: pelo que este app sabia, a ação rodaria os roteiros do produto por cima dele. Sem conseguir
  * ler, ela falha com o motivo, em vez de seguir com o que sabia. É um comando a mais na máquina, e só a cópia do
  * módulo da ação é baixada: as outras que faltam ficam para a listagem (cada tentativa do git pode levar minutos).
+ * A ação segue até o fim pela leitura que pegou aqui (`origens`), também depois de esperar o git: o que outra leitura
+ * guardar ou mandar esquecer nesse meio-tempo não troca o módulo debaixo dela.
  */
 async function localizarLendo(host: string, id: string, lic: LicenseView | null, todos = false, deNovo = false): Promise<ReturnType<typeof localizar>> {
-  if (deNovo) importados.set(host, await lerOrigens(host));
-  else if (!importados.has(host)) await lerImportados(host).catch(() => undefined);
+  let origens: Map<string, ModuloOrigem> | undefined;
+  if (deNovo) {
+    const n = novaLeitura();
+    const lidas = await lerOrigens(host);
+    guardarImportados(host, n, lidas);
+    // Se outra leitura, pedida depois desta, voltou antes e ficou guardada, a ação segue por ela, que é a mais nova;
+    // se mandaram esquecer enquanto esta ia à máquina, segue pela que acabou de fazer.
+    origens = importados.get(host) ?? lidas;
+  } else origens = importados.get(host) ?? (await lerImportados(host).catch(() => undefined))?.origens;
   // A cópia de um commit é deste Mac, compartilhada pelas máquinas; se outra máquina a removeu, baixa de novo aqui.
-  const o = importados.get(host)?.get(id);
+  const o = origens?.get(id);
   if (o !== undefined && !copiaExiste(o.url, o.commit)) {
     const b = await garantirRepo(o.url, o.commit);
     // O mesmo motivo que a listagem põe em Meus módulos: quem age sem a cópia fica sabendo por que não deu.
     if (!b.ok) throw new Error(naoBaixei(id, o, b));
   }
-  return localizar(host, id, lic, todos);
+  return localizar(origens, host, id, lic, todos);
 }
 
 // O motor pela regra única (WA_MOTOR_SH); os módulos só conhecem Hermes e OpenClaw (PicoClaw sai vazio, como antes).
@@ -289,15 +328,18 @@ export async function listarModulos(host: string): Promise<ModulosLista[]> {
     return { produto, modulos, avisos };
   });
   const ids = brutos.flatMap((b) => b.modulos.map((m) => m.id));
+  // O número desta leitura sai antes de o comando ir à máquina: a que for pedida depois vale mais (guardarImportados).
+  const n = novaLeitura();
   const r = await runSsh(host, `${origensSh()}\n${estadoSh(ids, true)}\n${GATEWAY_SH}\n`, 30_000);
   const erroMaquina = r.code === 0 ? null : `não consegui ler os módulos na máquina: ${r.stderr.trim().split("\n").pop() || "ssh falhou"}`;
   const estado = erroMaquina === null ? parseEstado(r.stdout) : {};
   // Os importados pelo link vêm antes dos produtos: um fork importado com o id de um módulo de produto toma o lugar dele.
-  const imp = erroMaquina === null ? await lerImportados(host, r.stdout) : { origens: importados.get(host) ?? new Map<string, ModuloOrigem>(), avisos: [] };
+  const imp = erroMaquina === null ? await lerImportados(host, { out: r.stdout, n }) : { origens: importados.get(host) ?? new Map<string, ModuloOrigem>(), avisos: [] };
   const meus: { m: Modulo; origem: ModuloOrigem }[] = [];
   for (const id of [...imp.origens.keys()].sort()) {
     try {
-      const x = importadoDe(host, id);
+      // Pela leitura desta listagem, e não pela guardada: uma mais nova pode ter chegado enquanto esta esperava o git.
+      const x = importadoDe(imp.origens, id);
       if (x !== null) { meus.push({ m: x.m, origem: x.origem }); continue; }
       // A cópia está aqui e traz outro módulo nesse commit: sem este aviso ele ficava de fora sem motivo à vista.
       const o = imp.origens.get(id);
@@ -420,9 +462,15 @@ async function liberado(host: string, id: string, deNovo = false): Promise<Retur
  * sucesso, marca VERSION e `ligado` (é o que o backend lê).
  */
 export async function ligarModulo(host: string, id: string, onLine?: (l: string) => void): Promise<ModuloResultado> {
-  const { m } = await liberado(host, id);
-  if (m.requer.length === 0) return ligarSo(host, id, onLine);
+  // A listagem vem antes de procurar o módulo, como no ligarSo: o `requer` é o do módulo que está na máquina agora, e
+  // não o do que este app leu por último (o fork que outro computador importou depois pode requerer outros módulos).
   const listas = await listarModulos(host);
+  // Sem resposta, a listagem não diz o que a máquina tem: a frase é a do erro, não "esta máquina não tem" o requerido.
+  const erroMaquina = listas.find((l) => l.erroMaquina !== null)?.erroMaquina ?? null;
+  if (erroMaquina !== null) return { ok: false, log: [erroMaquina] };
+  const achado = await liberado(host, id);
+  const { m } = achado;
+  if (m.requer.length === 0) return ligarSo(host, id, onLine, { listas, achado });
   const todos = listas.flatMap((l) => l.modulos);
   // O requerido que a máquina tem e este computador não conseguiu mostrar não é "a máquina não tem": ligado, serve
   // como está; desligado, daqui não dá para ligar, e a frase diz isso.
@@ -449,11 +497,12 @@ export async function ligarModulo(host: string, id: string, onLine?: (l: string)
   const r = await ligarSo(host, id, onLine);
   return { ok: r.ok, log: [...log, ...r.log] };
 }
-async function ligarSo(host: string, id: string, onLine?: (l: string) => void): Promise<ModuloResultado> {
+async function ligarSo(host: string, id: string, onLine?: (l: string) => void, lido?: { listas: ModulosLista[]; achado: ReturnType<typeof localizar> }): Promise<ModuloResultado> {
   // A listagem vem antes de procurar o módulo: ela relê os origem.json da máquina, e o fork que outro computador
   // importou depois da última leitura daqui toma o lugar do módulo de produto antes de qualquer roteiro rodar.
-  const listas = await listarModulos(host);
-  const { produto, lista: chave, m, pasta } = await liberado(host, id);
+  // `lido`: quem chama acabou de listar e de achar este módulo (o ligarModulo, para o que não requer nenhum outro).
+  const listas = lido?.listas ?? await listarModulos(host);
+  const { produto, lista: chave, m, pasta } = lido?.achado ?? await liberado(host, id);
   const lista = listas.find((l) => l.produto === chave);
   if (lista === undefined) return { ok: false, log: [`módulo desconhecido: ${id}`] };
   if (lista.erroMaquina !== null) return { ok: false, log: [lista.erroMaquina] };
