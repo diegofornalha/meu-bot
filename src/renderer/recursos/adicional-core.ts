@@ -53,6 +53,13 @@ export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdiciona
 }
 
 /**
+ * Há cartão deste adicional na página Módulos? Só para quem tem o direito, ou com ele à venda neste canal: no resto
+ * `vistaDoAdicional` devolve null. É a pergunta de quem manda a pessoa "pelo cartão" (o passo "Ter a Status line" do
+ * tutorial): sem cartão, o botão a deixaria numa lista que não o tem.
+ */
+export const temCartao = (e: Pick<AdicionalEstado, "liberado" | "aVenda">): boolean => e.liberado || e.aVenda !== null;
+
+/**
  * O que o core oferece a mais no cartão de um adicional que vale nesta máquina (na Status line, "Escolher o que
  * aparece", que abre o guia dela): entra antes do "Abrir o módulo". Sem o direito, ou sem o módulo ligado aqui, não há
  * o que configurar, e o cartão fica como é. `rotulo` null = o core não tem nada a oferecer neste adicional.

@@ -11,7 +11,7 @@
  * máquina disse por último: na listagem dos módulos dela, como faz com o Tema pelo chat
  * (src/main/tema/tema-adicional.ts), e numa leitura só disso quando a janela dela abre (`lerModulosNaAbertura`).
  */
-import type { AdicionalEstado, ModuloAssinarResultado, ModulosLista } from "../../shared/ipc";
+import type { AdicionalEstado, LicenseView, ModuloAssinarResultado, ModulosLista } from "../../shared/ipc";
 import { ADICIONAIS_DO_APP, regraDoAdicional, regraDoModulo, type RegraDoAdicional } from "../../shared/adicionais";
 import { hostsDoAdicional, isValidHost, setAdicionalHost } from "../app/settings";
 import { caps } from "../app/variant";
@@ -20,16 +20,26 @@ import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { modulosLigados } from "../modulos/modulos";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { adicionalRodaNaMaquina, criarImportacoes, criarLeituraDaLicenca, criarLeituraDosModulos, criarVezDoTurno, direitoAoAdicional, direitoPelaMaquina, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
+import { adicionalRodaNaMaquina, criarDireitosPelaMaquina, criarImportacoes, criarLeituraDaLicenca, criarLeituraDosModulos, criarVezDoTurno, direitoAoAdicional, direitoPelaMaquina, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
 import { acessoAddonNaLicenca, proOk, testeOk } from "./licenca";
 import { lerLicenca, licencaDaConta } from "./licenca-maquina";
 
+const SEM_ADICIONAL = "este app não tem esse adicional";
 /** A regra do add-on que a janela pediu; o que não é um adicional da tabela é recusado (o payload vem da janela). */
 function regraOuRecusa(addon: unknown): RegraDoAdicional {
   const regra = regraDoAdicional(addon);
-  if (regra === null) throw new Error("este app não tem esse adicional");
+  if (regra === null) throw new Error(SEM_ADICIONAL);
   return regra;
 }
+
+/**
+ * Este app leva o recurso deste adicional? Quem sabe é o carregador (recursos/recursos.ts), que acha os recursos do
+ * pacote na abertura e responde por aqui. Sem o recurso a janela não tem o cartão nem o que ele liga, e o que o core
+ * faz pelo adicional também não vale: os dois lados respondem pelo mesmo pacote. Enquanto o carregador não disse, o
+ * app não leva nenhum.
+ */
+let levaORecurso: (addon: string) => boolean = () => false;
+export function aoPerguntarPeloRecurso(fn: (addon: string) => boolean): void { levaORecurso = fn; }
 
 /** O direito pela conta guardada neste Mac: sem rede e sem esperar (o carregador dos recursos o consulta a cada mudança). */
 export function direitoDoAdicional(regra: RegraDoAdicional): DireitoAoAdicional {
@@ -42,43 +52,59 @@ export function direitoDoAdicional(regra: RegraDoAdicional): DireitoAoAdicional 
  * Quem recebeu o plano do admin, máquina por máquina, não tem o adicional na conta: tem na licença da máquina. O app a
  * lê quando a janela dela pergunta pelo adicional, guarda o que ela disse, e o direito de cada janela soma os dois.
  */
-/** Quem tem o direito pela licença da máquina, pelo que ela disse por último: `add-on\nmáquina`. */
-const pelaMaquina = new Set<string>();
 const chaveDaMaquina = (regra: RegraDoAdicional, host: string): string => `${regra.addon}\n${host}`;
+const partesDaChave = (chave: string): [addon: string, host: string] => { const i = chave.indexOf("\n"); return [chave.slice(0, i), chave.slice(i + 1)]; };
+/**
+ * Quem tem o direito pela licença da máquina: a licença que cada uma disse por último, por `add-on\nmáquina`. O que
+ * fica guardado é a licença, e o direito sai dela na hora de cada pergunta: ela também vence pelo relógio, sem evento
+ * nenhum, e um "sim" guardado seguiria valendo depois da data (adicional-core.ts › criarDireitosPelaMaquina).
+ */
+const pelaMaquina = criarDireitosPelaMaquina<LicenseView>((chave, view, now) => {
+  const [addon, host] = partesDaChave(chave), regra = regraDoAdicional(addon), c = caps();
+  return regra === null ? false : direitoPelaMaquina(regra, view, host, c.planoExigido, c.produto, now);
+}, () => Date.now());
 /** Quem confere os recursos de novo quando a licença de uma máquina muda o direito de alguém (o carregador: recursos.ts). */
 let aoMudarDireito: () => void = () => undefined;
 export function aoMudarDireitoDaMaquina(fn: () => void): void { aoMudarDireito = fn; }
 
-/** O direito na janela desta máquina: o da conta, que vale em todas, ou o que a licença dela deu por último. */
+/** O direito na janela desta máquina: o da conta, que vale em todas, ou o que a licença que ela disse por último dá agora. */
 export function direitoNaMaquina(regra: RegraDoAdicional, host: string): DireitoAoAdicional {
   const d = direitoDoAdicional(regra);
-  return !d.liberado && pelaMaquina.has(chaveDaMaquina(regra, host)) ? { liberado: true, incluido: false, pelaMaquina: true } : d;
+  return !d.liberado && pelaMaquina.tem(chaveDaMaquina(regra, host)) ? { liberado: true, incluido: false, pelaMaquina: true } : d;
 }
-/** As máquinas em que a licença delas dá o direito a este adicional (para o carregador notar a mudança). */
-export const maquinasComLicenca = (regra: RegraDoAdicional): readonly string[] => [...pelaMaquina].filter((k) => k.startsWith(`${regra.addon}\n`)).map((k) => k.slice(regra.addon.length + 1));
+/** As máquinas em que a licença delas dá o direito a este adicional agora (para o carregador notar a mudança). */
+export const maquinasComLicenca = (regra: RegraDoAdicional): readonly string[] => pelaMaquina.chaves().map(partesDaChave).filter(([addon]) => addon === regra.addon).map(([, host]) => host);
+
+/** De quanto em quanto tempo o app confere se a licença de alguma máquina venceu pelo relógio: ela não avisa. */
+const CONFERE_VENCIMENTO_MS = 60_000;
+let vigia: ReturnType<typeof setInterval> | null = null;
+/**
+ * Avisa o carregador do que virou desde o último aviso: a licença lida que passou a dar (ou deixou de dar) o direito,
+ * e a que venceu pelo relógio com o app aberto. Roda depois de cada leitura e, enquanto a licença de alguma máquina dá
+ * o direito, de minuto em minuto (sem nenhuma, a conferência para). Não lança.
+ */
+export function conferirDireitosDasMaquinas(): void {
+  const viradas = pelaMaquina.mudancas();
+  for (const v of viradas) { const [addon, host] = partesDaChave(v.chave); log(`[adicional ${addon}] ${host}: a licença da máquina ${v.tem ? "dá" : "não dá mais"} o direito`); }
+  if (pelaMaquina.vazio()) { if (vigia !== null) { clearInterval(vigia); vigia = null; } }
+  else if (vigia === null) { vigia = setInterval(conferirDireitosDasMaquinas, CONFERE_VENCIMENTO_MS); vigia.unref(); }
+  if (viradas.length === 0) return;
+  try { aoMudarDireito(); } catch (e) { log(`[adicional] não conferi os recursos depois de a licença de uma máquina mudar: ${e instanceof Error ? e.message : String(e)}`); }
+}
 
 /**
- * A leitura da licença de uma máquina: anota, de cada adicional de regra `maquina`, se ela dá o direito, e avisa o
- * carregador quando algo mudou. A máquina que não respondeu não muda nada. Quando ler (uma leitura de cada vez, a de
+ * A leitura da licença de uma máquina: guarda o que ela disse para cada adicional de regra `maquina` e avisa o
+ * carregador quando o direito de alguém mudou. A máquina que não respondeu não muda nada. Quando ler (uma leitura de cada vez, a de
  * há pouco vale, o pedido fresco) é regra pura: adicional-core.ts › criarLeituraDaLicenca.
  */
 const lerLicencaDe = criarLeituraDaLicenca({
   agora: () => Date.now(),
   ler: async (host) => {
     const view = await lerLicenca(host).catch(() => null);
-    const c = caps();
-    let mudou = false;
-    for (const regra of ADICIONAIS_DO_APP) {
-      if (regra.maquina !== true) continue;
-      const d = direitoPelaMaquina(regra, view, host, c.planoExigido, c.produto);
-      const k = chaveDaMaquina(regra, host);
-      if (d === null || d === pelaMaquina.has(k)) continue;
-      if (d) pelaMaquina.add(k); else pelaMaquina.delete(k);
-      log(`[adicional ${regra.addon}] ${host}: a licença da máquina ${d ? "dá" : "não dá mais"} o direito`);
-      mudou = true;
-    }
-    if (mudou) { try { aoMudarDireito(); } catch (e) { log(`[adicional] ${host}: não conferi os recursos depois de ler a licença: ${e instanceof Error ? e.message : String(e)}`); } }
-    return view !== null;
+    if (view === null) return false;
+    for (const regra of ADICIONAIS_DO_APP) if (regra.maquina === true) pelaMaquina.anotar(chaveDaMaquina(regra, host), view);
+    conferirDireitosDasMaquinas();
+    return true;
   },
 });
 /**
@@ -94,12 +120,13 @@ async function lerLicencaDaJanela(host: string, fresco: boolean): Promise<void> 
 
 /**
  * O portão do que o core faz por um adicional na máquina de uma janela (a janela já esconde; aqui é a defesa): o
- * direito, da conta ou da licença da máquina (lida agora, se a conta não dá), e o módulo ligado nela. As duas frases
- * são de quem chama: cada adicional diz o que falta com as palavras dele.
+ * recurso no pacote deste app, o direito, da conta ou da licença da máquina (lida agora, se a conta não dá), e o
+ * módulo ligado nela. As duas frases são de quem chama: cada adicional diz o que falta com as palavras dele.
  */
 export async function assertAdicional(addon: string, host: string, semDireito: string, semModulo: string): Promise<void> {
   const regra = regraDoAdicional(addon);
   if (regra === null) throw new Error(semDireito);
+  if (!levaORecurso(regra.addon)) throw new Error(SEM_ADICIONAL);
   if (regra.maquina === true && !direitoDoAdicional(regra).liberado) await lerLicencaDaJanela(host, false);
   if (!direitoNaMaquina(regra, host).liberado) throw new Error(semDireito);
   if (!maquinasDoAdicional(regra).includes(host)) throw new Error(semModulo);
@@ -107,6 +134,11 @@ export async function assertAdicional(addon: string, host: string, semDireito: s
 
 /** As máquinas em que o módulo deste adicional está ligado, pelo que cada uma disse por último. */
 export const maquinasDoAdicional = (regra: RegraDoAdicional): readonly string[] => hostsDoAdicional(regra.modulo);
+/**
+ * O adicional vale na janela desta máquina agora? O recurso dele no pacote deste app, o direito nela (o da conta, ou o
+ * da licença dela) e o módulo dele ligado nela.
+ */
+export const adicionalValeNaMaquina = (regra: RegraDoAdicional, host: string): boolean => levaORecurso(regra.addon) && adicionalRodaNaMaquina(direitoNaMaquina(regra, host), maquinasDoAdicional(regra), host);
 
 /** A máquina que não respondeu a um turno não é perguntada de novo a cada mensagem (adicional-core.ts › criarVezDoTurno). */
 const vezDoTurno = criarVezDoTurno(() => Date.now());

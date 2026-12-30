@@ -12,12 +12,12 @@
   {
     "id": "anexos",
     "repo": "https://github.com/meu-bot-modulos/meu-bot-anexos",
-    "commit": "cdc91f8163d0b98382f11d867d8009485f7f288e"
+    "commit": "4a1177c20765acdcfae974c2e81bcba5035ec9fd"
   },
   {
     "id": "statusline",
     "repo": "https://github.com/meu-bot-modulos/meu-bot-statusline",
-    "commit": "5d3723fe6ef1c773df06343a6e171bafc9401302"
+    "commit": "7ec68ffa278a9e44529dd82aab989f6423947124"
   },
   {
     "id": "esforco",

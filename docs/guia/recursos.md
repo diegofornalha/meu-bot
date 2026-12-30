@@ -39,6 +39,11 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   aparece), com os estados do cartão do Tema: sem o direito, a oferta (Assinar e a espera do pagamento); com o direito
   e sem o módulo na máquina, "Falta instalar" e **Instalar**, que abre a prévia de Meus módulos com o repositório dele;
   instalado e ligado, o selo do módulo e "Abrir o módulo"; desligado, **Ligar**.
+- **Instalar usa o git deste computador**: a prévia de Meus módulos baixa o repositório do GitHub com o git de quem
+  está no app (`src/main/modulos/modulos-repos.ts`) e leva o módulo à máquina. Sem o git (no Windows, o Git for
+  Windows; no Mac, as ferramentas de linha de comando) ou sem rede até o GitHub, a prévia diz o que faltou, e o
+  adicional não se instala a partir daquele computador. Quem usava o adicional sem instalar nada passa a depender
+  disso, e a frase do changelog diz.
 - **Roda só com as duas coisas**: o direito (o add-on na conta, o super admin ou o teste grátis) e o módulo ligado
   **naquela máquina**. A janela de uma máquina sem o módulo não monta o código. Na regra que diz `pro`, o Pro em vigor
   na conta também dá o direito; na que diz `maquina`, a licença da máquina da janela também (o add-on aplicado nela ou,
@@ -76,7 +81,8 @@ outros seguem a mesma receita, um por PR:
    daqui e fica vermelho na rodada seguinte ao merge.
 4. O hash do commit em `recursos.json`, com o mesmo repositório da tabela, e a prova na tela: o cartão em "Falta
    instalar", a prévia, o módulo em Meus módulos, a função na máquina que tem o módulo e a falta dela na que não tem.
-5. No changelog, a frase para quem já usava: instalar uma vez em cada máquina onde quer o adicional.
+5. No changelog, a frase para quem já usava: instalar uma vez em cada máquina onde quer o adicional, e que instalar
+   pede o git e o acesso ao GitHub no computador de quem instala.
 
 O que **não** vai para o repositório: o que é de todos (a conversa, o envio, a página Módulos, o portão das
 licenças). O adicional que é uma regra sobre algo que divide o lugar com o que é de todos leva para lá o módulo e o
@@ -104,7 +110,11 @@ O core pergunta se o adicional vale e faz o resto:
   (`comStatusline`), o passo "Ter a Status line" do tutorial e a entrada "MCPs do agente" da busca leem daí.
 - **No processo principal**, `assertAdicional(addon, máquina, semDireito, semMódulo)` (`src/main/licenca/adicional.ts`):
   o portão do que o core grava na máquina por um adicional (na Status line, instalar pelo tutorial e escolher o que
-  aparece). As duas frases são de quem chama.
+  aparece). As duas frases são de quem chama. A pergunta sem frase é `adicionalValeNaMaquina(regra, máquina)`, a mesma
+  que o carregador faz para a lista de cada janela.
+- **Os dois lados respondem pelo mesmo pacote.** O carregador diz ao portão que recursos o app leva
+  (`aoPerguntarPeloRecurso`, em `iniciarRecursos`): no app sem o recurso do adicional (em dev, sem compilar os
+  recursos) a janela não tem o cartão nem a linha, e o portão recusa com "este app não tem esse adicional".
 - **No cartão**, o core pode oferecer uma ação a mais quando o adicional vale naquela máquina (`comConfigurar`,
   `src/renderer/recursos/adicional-core.ts`): na Status line, "Escolher o que aparece", que abre o guia dela.
 
@@ -116,6 +126,14 @@ conta), só quando a conta não dá o direito, com validade de 5 minutos e de no
 (`license:changed`, "Já assinei: conferir" e a releitura da janela). O direito pela licença de uma máquina vale só
 na janela dela (`direitoNaMaquina`); o da conta vale em todas. No app de um produto, o que vale no lugar do Pro é o
 produto em dia na máquina, como em todo portão do Pro.
+
+**A licença da máquina também vence pela data, sem evento nenhum.** Por isso o que fica guardado de cada leitura é a
+licença, e não um "tem o direito": o direito sai dela na hora de cada pergunta, com o relógio de agora
+(`criarDireitosPelaMaquina`, em `adicional-core.ts`). O portão e a lista de cada janela deixam de valer no instante do
+vencimento; e, enquanto a licença de alguma máquina dá o direito, o app confere de minuto em minuto
+(`conferirDireitosDasMaquinas`) para o carregador avisar as janelas, que tiram a linha sem ninguém reler a máquina. A
+licença que venceu só volta a valer lida de novo. A máquina que não respondeu não tira o direito: fica a última
+licença que ela disse, até vencer.
 
 ### O segundo assim: o Esforço do Claude, e a pergunta de cada turno
 
@@ -336,8 +354,9 @@ adicional que usa a conversa é o `scripts/tests/fixtures/recurso-adicional/`.
 
 **Em dev, sem compilar os recursos o app abre sem eles**: o `npm run build` apaga `dist/`, e a Fila de mensagens (como
 qualquer adicional que virou recurso) só existe depois de `node scripts/recursos.mjs` (todos os da lista, do commit
-aprovado) ou `--pasta`. O cartão dela some da página Módulos e a caixa espera a resposta acabar. No app empacotado
-isso não acontece: o `package.mjs` sempre compila os do produto.
+aprovado) ou `--pasta`. O cartão dela some da página Módulos e a caixa espera a resposta acabar; o que o core faz por
+um adicional sem código de janela (a linha de uso da Status line) também não vale, porque o portão responde pelo mesmo
+pacote. No app empacotado isso não acontece: o `package.mjs` sempre compila os do produto.
 
 **Para ver um adicional funcionando, falta o módulo dele na máquina.** Antes de o repositório ser publicado, importe-o
 da pasta: em Módulos › Meus módulos, cole o caminho dela no campo do link (precisa ser um repositório git; vale o
@@ -357,6 +376,12 @@ das mensagens: o transporte, o portão do envio, o clipe, o arrastar e o aviso d
 adicional). A regra, a tela e o módulo da Fila e dos Anexos são testados no repositório de cada um.
 `statusline-adicional.test.mjs` segura a Status line: a regra com `pro` e `maquina` (comparada com a que a janela
 aplicava antes), o cartão com cada origem do direito, "Escolher o que aparece", a linha e o portão do tutorial.
+`adicional-por-maquina.test.mjs` roda o caminho inteiro do adicional que vale por máquina, por comportamento: o
+`adicional.ts` do processo principal com dependências de mentira e relógio (a licença da máquina lida vira direito só
+na janela dela, o carregador é avisado uma vez, o portão, o app sem o recurso, a licença que vence pelo relógio e a
+conferência de minuto em minuto) e a janela com um `window.meuBot` de mentira (a lista, o `recursos:mudou`, a troca de
+conta e a releitura da licença, que só pede a leitura fresca quando ela veio diferente). O carregador
+(`recursos.ts`) só carrega dentro do Electron: dele o teste confere o encaixe pelo texto.
 `esforco-adicional.test.mjs` segura o Esforço do Claude: a regra (nem o Pro nem o teste grátis, a licença da máquina
 sim), onde ele vale, o nível de cada turno com e sem o módulo, a vez de perguntar à máquina, o botão e o cartão.
 
@@ -415,12 +440,15 @@ A linha é a mesma: os mesmos grupos, a mesma escolha do que aparece, a mesma co
 - **Instalar, por máquina.** Quem tem a Status line (pelo Pro, pelo adicional, pelo teste grátis ou pela licença da
   máquina) encontra o cartão em "Falta instalar": Instalar importa o módulo do repositório dela, que aparece em Meus
   módulos, e a linha passa a aparecer nas conversas daquela máquina. **Vale também para quem tem o Pro**: até
-  instalar, a linha não aparece. Desligar o módulo tira a linha daquela máquina e deixa o resto como está.
+  instalar, a linha não aparece. Desligar o módulo tira a linha daquela máquina e deixa o resto como está. Instalar
+  usa o git do computador de quem está no app e o GitHub ("Instalar usa o git deste computador", acima): quem via a
+  linha sem instalar nada passa a depender disso.
 - **O cartão é o de todo adicional com repositório**: a oferta, "Falta instalar", Ligado e Desligado, com a origem do
   direito escrita ("Incluída no seu plano Pro.", "Liberada pela licença desta máquina."). Sem o direito e sem o
   adicional à venda no canal, o cartão não aparece (antes ele mandava ver no Marketplace).
 - **O passo "Ter a Status line" do tutorial não vende mais**: diz o que falta (assinar, ou instalar o módulo) e
-  abre a página Módulos na lista. Com a linha ligada na máquina, o tutorial continua sozinho.
+  abre a página Módulos na lista. Com a linha ligada na máquina, o tutorial continua sozinho. Sem o direito e com o
+  adicional fora de venda no canal não há cartão (`temCartao`): o passo diz isso e não mostra o botão.
 - **O portão do tutorial confere a máquina**: instalar pelo tutorial e gravar a escolha do que aparece pedem o direito
   e o módulo ligado naquela máquina, com a frase do que falta.
 - **No app de um produto com máquina fixa** (o Claude Code Compartilhado) vale o mesmo: o módulo fica no usuário de
