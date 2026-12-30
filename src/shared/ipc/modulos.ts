@@ -128,8 +128,12 @@ export interface ModulosLista {
    */
   naoMostrados?: ModuloNaoMostrado[];
 }
-/** Um módulo importado que a máquina tem e a listagem não mostra: o id e se a máquina o tem ligado. */
-export interface ModuloNaoMostrado { id: string; ligado: boolean }
+/**
+ * Um módulo importado que a máquina tem e a listagem não mostra: o id e se a máquina o tem ligado. `porta`: a da página
+ * do módulo de produto com o mesmo id, quando este app traz um (sem ficha, é a única que se conhece dele; a prévia de
+ * importar a conta como ocupada). Sem a chave = não se sabe.
+ */
+export interface ModuloNaoMostrado { id: string; ligado: boolean; porta?: number }
 
 /** A última tentativa de baixar o repositório dos módulos (nunca, atualizado, em dia, ou o motivo de não ter dado). */
 export type EstadoFonte = "nunca" | "atualizado" | "em-dia" | "sem-acesso" | "sem-rede" | "sem-git" | "erro";

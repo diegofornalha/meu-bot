@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ModuloPrevia, ModuloPreviaResultado, ModuloResultado } from "../../shared/ipc";
-import { MODULO_MAX_ARQUIVOS, conflito, linkDoModulo, montarPrevia, pastaLocal, origemSh, removerOrigemSh } from "./modulos-importar-core";
+import { MODULO_MAX_ARQUIVOS, conflito, conhecidosNaListagem, linkDoModulo, montarPrevia, pastaLocal, origemSh, removerOrigemSh } from "./modulos-importar-core";
 import { apagarCopia, arquivosDaCopia, fraseRepo, garantirRepo } from "./modulos-repos";
 import { IMPORTADOS, desligarModulo, esquecerImportados, ligarModulo, listarModulos, origemImportada } from "./modulos";
 import { runSsh } from "../whatsapp/whatsapp";
@@ -39,8 +39,7 @@ export async function moduloPrevia(host: string, link: unknown): Promise<ModuloP
   const listas = await listarModulos(host);
   const erroMaquina = listas.find((l) => l.erroMaquina !== null)?.erroMaquina ?? null;
   if (erroMaquina !== null) return { ok: false, erro: erroMaquina };
-  const conhecidos = listas.flatMap((l) => l.modulos.map((m) => ({ id: m.id, rotulo: m.rotulo, porta: m.pagina?.porta ?? null, origem: m.origem })));
-  const previa: ModuloPrevia = { ...res.previa, ...conflito(res.previa, conhecidos) };
+  const previa: ModuloPrevia = { ...res.previa, ...conflito(res.previa, conhecidosNaListagem(listas, res.previa.modulo.id)) };
   if (previa.recusa === null) previas.set(host, { previa, em: Date.now() });
   return { ok: true, previa };
 }

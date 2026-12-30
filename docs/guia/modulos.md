@@ -339,22 +339,35 @@ do agente depende dela (seção "Qual caminho para criar um").
   `origem.json`, e a listagem baixa a que falta. Quando não dá para mostrar (este computador sem o git ou sem rede até
   o GitHub, a pasta de onde ele foi importado só existe no outro computador, ou a cópia traz outro módulo), o módulo
   fica fora de "Meus módulos", o motivo vira um aviso do bloco, e a listagem o devolve em `naoMostrados`
-  (`ModulosLista`: o id e se a máquina o tem ligado). Não aparecer na lista não é ter saído da máquina
-  (`src/shared/modulos-listagem.ts`):
+  (`ModulosLista`: o id, se a máquina o tem ligado e, quando um produto deste app traz um módulo com o mesmo id e
+  página própria, a porta dela). Não aparecer na lista não é ter saído da máquina (`src/shared/modulos-listagem.ts`):
   - quem lê a listagem para saber onde um módulo está ligado (o Tema, os módulos do app, os adicionais) conta com o
     que a máquina disse dele;
   - o cartão dele na página diz o mesmo, "Ligado" ou "Desligado" (`moduloNaJanela` devolve `ligado-sem-ficha` ou
-    `desligado-sem-ficha`), sem "Instalar", "Ligar" nem "Abrir o módulo"; o Acesso pela web, com o módulo ligado na
-    máquina, segue oferecendo "Permitir acesso pela web";
+    `desligado-sem-ficha`), sem "Instalar", "Ligar" nem "Abrir o módulo". Fica o que é escolha deste computador: o
+    Acesso pela web, com o módulo ligado na máquina, segue oferecendo "Permitir acesso pela web", e a cobrinha, com
+    outro módulo na tela sem abas, "Usar a cobrinha";
+  - o agente de IA que o app já tinha visto ligado continua no menu de modos, também na leitura em que a máquina não
+    responde (`agentesDepoisDaListagem`, `src/renderer/modulos/modulos-lateral-core.ts`);
   - ele continua no lugar do módulo de produto com o mesmo `id`, que sai da lista do produto com um aviso: o seletor
     não atualiza o do produto por cima dele;
-  - ligar, desligar e testar pedem a cópia: sem ela a ação falha com o motivo (o mesmo do aviso), e os roteiros do
-    produto não rodam por cima do fork. Enquanto ele não aparece, a página não tem os botões dele (Atualizar,
-    Remover).
+  - toda ação nele pede a cópia: ligar, desligar, testar, abrir a página e salvar chaves ou opções falham com o motivo
+    (o mesmo do aviso), e os roteiros do produto não rodam por cima do fork. Ligar um módulo que o requer serve
+    quando ele está ligado na máquina; desligado, a recusa vem antes de qualquer requerido ser ligado. Enquanto ele
+    não aparece, a página não tem os botões dele (Atualizar, Remover);
+  - a ficha chega sozinha: cada listagem tenta baixar de novo a cópia que falta (a página lista ao abrir pela
+    primeira vez, em "Atualizar módulos" e depois de uma ação nela).
+
+  A leitura que o app tem em mãos pode estar velha: outro computador importou, atualizou ou removeu um módulo depois
+  dela. Por isso o que roda um roteiro do módulo ou grava na máquina lê os `origem.json` de novo antes de agir:
+  desligar, testar e salvar as chaves num comando só (`localizarLendo` com `deNovo`; das cópias que faltam, baixa só
+  a do módulo da ação), e ligar e salvar as opções pela listagem que já fazem. Sem conseguir ler, a ação falha com o
+  motivo. Abrir a página do módulo segue pelo que o app leu por último (ela só lê a máquina).
 
   O que ainda não avisa: importar pelo link outro repositório com o mesmo `id` de um módulo que não aparece entra
   por cima dele sem a confirmação de "substitui" e sem rodar o `desinstalar.sh` do que estava (não há cópia de onde
-  rodá-lo).
+  rodá-lo). E a porta de um módulo que não aparece só entra na recusa da prévia quando um produto deste app traz um
+  módulo com o mesmo `id`: a de um importado sem esse gêmeo não se conhece daqui.
 - **Fork no lugar do original:** o mesmo `id` de um módulo que a máquina já tem (importado de outro repositório ou de um
   produto) aparece como "substitui o módulo X"; com a confirmação, o `desinstalar.sh` do antigo roda, os dados ficam e o
   `instalar.sh` do fork roda. O importado passa a valer no lugar do módulo do produto com o mesmo id.

@@ -42,8 +42,7 @@ import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblem
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, WHATSAPP_PUBLICAR, fraseDoTopo } from "./modulos-vitrine-core.js";
 import { CATEGORIA_GRATIS, MODULOS_GRATIS, TEXTO_GRATIS, TEXTO_GRATIS_SEM_AGENTES, TITULO_GRATIS, cartaoGratis } from "./modulos-gratis-core.js";
 import { codigoDaResposta } from "./modulos-resposta-core.js";
-import { ABAS_POR_MODULO, idDaAba, tituloDaAba, agentesParaGuardar, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, ganhaLinhaSozinho, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
-import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
+import { ABAS_POR_MODULO, idDaAba, tituloDaAba, agentesDepoisDaListagem, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, ganhaLinhaSozinho, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
 export interface ModulosPageDeps {
@@ -282,13 +281,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (tela !== null && !telaVaziaVale(tela, listas.filter((l) => l.erroMaquina === null).flatMap((l) => l.modulos).map((m) => ({ id: m.id, ligado: m.estado.ligado })))) soltarDaTelaVazia(tela.id);
     cobrinhaChegou(listas);
     marcarTelaVaziaPadrao(listas);
-    // Fica o que se sabia do produto que a máquina não respondeu agora e do módulo que ela tem ligado e este computador
-    // não conseguiu mostrar (shared/modulos-listagem.ts): sem a ficha ele não vem em `todos`, e o agente sumia do menu
-    // de modos.
-    const mudos = new Set(listas.filter((l) => l.erroMaquina !== null).flatMap((l) => l.modulos).map((m) => m.id));
-    const semFicha = listas.flatMap((l) => l.naoMostrados ?? []).filter((m) => m.ligado).map((m) => m.id);
-    const ligados = todos.filter((m) => !mudos.has(m.id) && m.categoria === CATEGORIA_DE_AGENTE && m.estado.ligado && m.pagina !== null).map((m) => ({ id: m.id, rotulo: m.rotulo }));
-    try { localStorage.setItem(chaveDosAgentes(deps.host()), JSON.stringify(agentesParaGuardar(agentes(), ligados, new Set([...mudos, ...semFicha])))); } catch { /* opcional */ }
+    // Os agentes do menu de modos: os que a máquina mostrou ligados agora e, do que se sabia, o que esta leitura não
+    // desmente (a máquina não respondeu, ou tem o módulo ligado e este computador não conseguiu mostrá-lo). A regra,
+    // com os casos, está em modulos-lateral-core.ts.
+    try { localStorage.setItem(chaveDosAgentes(deps.host()), JSON.stringify(agentesDepoisDaListagem(agentes(), listas))); } catch { /* opcional */ }
   };
 
   /* ---------- dados ---------- */
@@ -659,8 +655,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (lg !== undefined && lg.linhas.length > 0) { const pre = el("pre", lg.ruim ? "modulo-log bad-hint" : "modulo-log hint"); pre.textContent = lg.linhas.join("\n"); box.append(pre); }
     if (l === undefined) return box;
     for (const a of l.avisos) box.append(el("p", "hint bad-hint", a));
-    // Lista vazia não é máquina sem módulo: o que ela tem e este computador não conseguiu mostrar entra na frase.
-    if (l.modulos.length === 0) { box.append(estadoVazio(fraseSemImportados(l.naoMostrados?.length ?? 0))); return box; }
+    // Lista vazia não é máquina sem módulo: o que ela tem e este computador não conseguiu mostrar entra na frase, e a
+    // máquina que não respondeu não é dada por vazia.
+    if (l.modulos.length === 0) { box.append(estadoVazio(fraseSemImportados(l.naoMostrados?.length ?? 0, l.erroMaquina !== null))); return box; }
     const grade = el("div", "modulo-cartoes");
     for (const m of l.modulos) {
       const item = el("div", "modulo-meu");
@@ -1276,8 +1273,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const lidas = async (): Promise<void> => { while (lendo || baixando) await new Promise((r) => setTimeout(r, 150)); };
   /**
    * Um módulo nesta máquina. Sem a lista (ou com a máquina muda na última leitura), ela é lida agora, sem abrir a
-   * página. O que a máquina tem e este computador não mostra volta na hora: reler não traria a ficha, e cada leitura
-   * tenta baixar de novo as cópias que faltam.
+   * página. O que a máquina tem e este computador não mostra volta na hora, como o que está fora: é o que a última
+   * leitura disse. A lista dos MCPs pergunta a cada abertura, e cada leitura tenta baixar de novo as cópias que
+   * faltam; a ficha chega na leitura seguinte da página (ao abri-la pela primeira vez, em "Atualizar módulos" ou
+   * depois de uma ação nela).
    */
   async function situacaoDoModulo(id: string): Promise<ModuloDoTema> {
     const agora = moduloNaMaquina(id);

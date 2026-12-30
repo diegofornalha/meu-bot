@@ -7,7 +7,7 @@
  * recusas (id ou porta de outro módulo), a ordem do `requer` e os scripts curtos do origem.json. Testável sem Electron.
  */
 import { homedir } from "node:os";
-import type { Modulo, ModuloEstado, ModuloNaoMostrado, ModuloOrigem, ModuloPrevia, ModuloPreviaResultado } from "../../shared/ipc";
+import type { Modulo, ModuloEstado, ModuloNaoMostrado, ModuloOrigem, ModuloPrevia, ModuloPreviaResultado, ModulosLista } from "../../shared/ipc";
 import { COMMIT_RE, MODULOS_DIR, parseManifesto } from "./modulos-core";
 import { linkDoRepo, repoValido, rotuloRepo } from "./modulos-fonte-core";
 
@@ -216,8 +216,22 @@ export function conflito(previa: Pick<ModuloPrevia, "url" | "modulo">, conhecido
   }
   const porta = m.pagina?.porta ?? null;
   const dono = porta === null ? undefined : conhecidos.find((c) => c.id !== m.id && c.porta === porta);
-  if (dono !== undefined) return { atual, substitui, recusa: `a porta ${porta} já é do módulo ${dono.rotulo} (${dono.id}); os dois não podem ficar na mesma máquina. Troque a porta da página no modulos.json do módulo` };
+  // Sem ficha neste computador, o nome que se tem do módulo é o id: não se repete entre parênteses.
+  if (dono !== undefined) return { atual, substitui, recusa: `a porta ${porta} já é do módulo ${dono.rotulo}${dono.rotulo === dono.id ? "" : ` (${dono.id})`}; os dois não podem ficar na mesma máquina. Troque a porta da página no modulos.json do módulo` };
   return { atual, substitui, recusa: null };
+}
+
+/**
+ * O que a prévia de importar conta como já na máquina: as fichas da listagem e, dos importados que este computador não
+ * conseguiu mostrar, a porta que se conhece de cada um (a do módulo de produto com o mesmo id, `naoMostrados[].porta`):
+ * a ficha do produto saiu da lista, mas a porta segue ocupada na máquina. O sem ficha com o id do módulo da prévia
+ * fica de fora: sem a cópia dele não há como dizer "atualiza" ou "substitui", nem rodar o desinstalar.sh dele
+ * (docs/guia/modulos.md, "O que ainda não avisa").
+ */
+export function conhecidosNaListagem(listas: readonly Pick<ModulosLista, "modulos" | "naoMostrados">[], idDaPrevia: string): ModuloConhecido[] {
+  const fichas = listas.flatMap((l) => l.modulos.map((m) => ({ id: m.id, rotulo: m.rotulo, porta: m.pagina?.porta ?? null, origem: m.origem })));
+  const semFicha = listas.flatMap((l) => l.naoMostrados ?? []).filter((x) => x.porta !== undefined && x.id !== idDaPrevia).map((x) => ({ id: x.id, rotulo: x.id, porta: x.porta ?? null, origem: null }));
+  return [...fichas, ...semFicha];
 }
 
 /**
@@ -267,11 +281,15 @@ done`;
 /**
  * Os importados que estão na máquina (`naMaquina`: os ids dos origem.json dela) e que a listagem não mostra
  * (`mostrados`: a cópia do repositório não está neste computador, ou o manifesto dela não se lê), cada um com o que a
- * máquina disse dele (`estado`; sem linha de estado, desligado).
+ * máquina disse dele (`estado`; sem linha de estado, desligado). `doProduto`: os módulos dos produtos deste app; o
+ * que tem o id de um não mostrado e página própria empresta a porta dele (sem ficha, é a única que se conhece).
  */
-export function importadosNaoMostrados(naMaquina: readonly string[], mostrados: readonly string[], estado: Readonly<Record<string, Pick<ModuloEstado, "ligado">>>): ModuloNaoMostrado[] {
+export function importadosNaoMostrados(naMaquina: readonly string[], mostrados: readonly string[], estado: Readonly<Record<string, Pick<ModuloEstado, "ligado">>>, doProduto: readonly Pick<Modulo, "id" | "pagina">[] = []): ModuloNaoMostrado[] {
   const vistos = new Set(mostrados);
-  return [...new Set(naMaquina)].filter((id) => !vistos.has(id)).sort().map((id) => ({ id, ligado: estado[id]?.ligado === true }));
+  return [...new Set(naMaquina)].filter((id) => !vistos.has(id)).sort().map((id) => {
+    const porta = doProduto.find((p) => p.id === id)?.pagina?.porta;
+    return { id, ligado: estado[id]?.ligado === true, ...(porta === undefined ? {} : { porta }) };
+  });
 }
 export function parseOrigens(out: string): Map<string, ModuloOrigem> {
   const r = new Map<string, ModuloOrigem>();

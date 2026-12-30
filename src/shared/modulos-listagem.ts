@@ -48,7 +48,8 @@ export const DESLIGADO_SEM_FICHA = "O módulo está nesta máquina, desligado. E
 /**
  * O módulo `id` para a página Módulos da janela, pela listagem que ela tem em mãos (`listas` null = ainda não chegou;
  * `comErro`: a leitura falhou). O importado que a máquina tem e este computador não conseguiu mostrar não é "fora"
- * (não falta instalar) nem "sem-resposta" (a máquina respondeu, e reler não muda nada): vem com o que ela disse dele.
+ * (não falta instalar) nem "sem-resposta" (a máquina respondeu; o que falta é a cópia neste computador, que a listagem
+ * seguinte tenta baixar de novo): vem com o que ela disse dele.
  */
 export function moduloNaJanela<M extends { id: string }>(listas: readonly { erroMaquina: string | null; modulos: readonly M[]; naoMostrados?: readonly { id: string; ligado: boolean }[] }[] | null, comErro: boolean, id: string): NaJanela<M> {
   if (listas === null) return comErro ? "sem-resposta" : "lendo";
@@ -62,8 +63,10 @@ export function moduloNaJanela<M extends { id: string }>(listas: readonly { erro
 /**
  * O que "Meus módulos" diz quando não tem nenhum módulo para mostrar. `naoMostrados`: quantos a máquina tem e ficaram
  * de fora da lista; o motivo de cada um é um aviso da listagem, que a página põe logo acima desta frase.
+ * `semResposta`: a máquina não respondeu nesta leitura (a página já diz o erro): não se afirma que ela está vazia.
  */
-export function fraseSemImportados(naoMostrados: number): string {
+export function fraseSemImportados(naoMostrados: number, semResposta = false): string {
+  if (semResposta) return "A máquina não respondeu: não deu para ver os módulos importados dela.";
   if (naoMostrados <= 0) return "Nenhum módulo importado nesta máquina ainda.";
   return naoMostrados === 1
     ? "Esta máquina tem 1 módulo importado que este computador não conseguiu mostrar. O motivo está logo acima."
