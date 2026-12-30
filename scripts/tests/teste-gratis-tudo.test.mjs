@@ -8,8 +8,11 @@ const require = createRequire(import.meta.url);
 // Teste grátis do meu-bot (decisão do dono, 19 dez 2026): nos 3 dias a pessoa testa com todos os recursos, inclusive
 // os adicionais que o Pro não traz (Anexos, Fila de mensagens); acabou o teste, volta ao Free.
 const { testeOk, proOk } = require("../../dist/main/licenca/licenca.js");
-const fila = require("../../dist/main/conversa/fila-core.js");
-const janelaFila = await import("../../dist/renderer/lib/fila-core.js");
+// A Fila de mensagens tem repositório próprio (o módulo e o código da janela): quem dá o direito é o portão dos adicionais do app.
+const { direitoAoAdicional } = require("../../dist/main/licenca/adicional-core.js");
+const { regraDoAdicional } = require("../../dist/shared/adicionais.js");
+const { vistaDoAdicional } = await import("../../dist/renderer/recursos/adicional-core.js");
+const FILA = regraDoAdicional("meu-bot-fila");
 const janelaAnexos = await import("../../dist/renderer/lib/anexos-core.js");
 const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
 const ler = (rel) => fs.readFileSync(path.join(raiz, rel), "utf8");
@@ -31,18 +34,21 @@ test("testeOk: só o Pro em teste, dentro do prazo", () => {
   assert.equal(proOk(lic({ expiresAt: ONTEM, trialEnd: ONTEM }), HOJE), false);
 });
 
-test("Fila de mensagens: no teste, liberada e ligada sem escolha; fora dele, como antes", () => {
-  assert.deepEqual(fila.acessoAFila("ausente", false, null, true), { liberado: true, ligado: true, incluido: false, peloTeste: true });
-  assert.deepEqual(fila.acessoAFila("ausente", false, false, true), { liberado: true, ligado: false, incluido: false, peloTeste: true }, "desligar à mão vale");
-  assert.deepEqual(fila.acessoAFila("ausente", false, true), { liberado: false, ligado: false, incluido: false }, "teste acabou: sai");
-  assert.deepEqual(fila.acessoAFila("ok", false, null, true), { liberado: true, ligado: false, incluido: false }, "comprou no teste: vale o adicional");
-  assert.deepEqual(fila.acessoAFila("ausente", true, null, true), { liberado: true, ligado: true, incluido: true }, "super admin como antes");
+test("Fila de mensagens: no teste, o direito vem junto (falta só instalar o módulo na máquina); fora dele, como antes", () => {
+  assert.equal(FILA.teste, true, "a regra da Fila diz que o teste a inclui");
+  assert.deepEqual(direitoAoAdicional(FILA, "ausente", false, true), { liberado: true, incluido: false, peloTeste: true });
+  assert.deepEqual(direitoAoAdicional(FILA, "ausente", false, false), { liberado: false, incluido: false }, "teste acabou: sai");
+  assert.deepEqual(direitoAoAdicional(FILA, "ok", false, true), { liberado: true, incluido: false }, "comprou no teste: vale o adicional");
+  assert.deepEqual(direitoAoAdicional(FILA, "ausente", true, true), { liberado: true, incluido: true }, "super admin como antes");
 });
 
 const estado = (o = {}) => ({ liberado: true, ligado: true, incluido: false, logado: true, aVenda: null, ...o });
 
 test("cartões de Módulos dizem que veio do teste", () => {
-  assert.match(janelaFila.cartaoFila(estado({ peloTeste: true })).linha, /^Incluída no seu teste grátis\./);
+  // O cartão da Fila, com o módulo ainda fora da máquina e com ele ligado: a origem é o teste nos dois.
+  const daFila = { genero: "a", falta: "Instale.", ligado: "Ligada.", desligado: "Desligada.", venda: "Assine." };
+  assert.equal(vistaDoAdicional(estado({ peloTeste: true }), "fora", daFila, FILA.slug).linha, "Incluída no seu teste grátis. Instale.");
+  assert.equal(vistaDoAdicional(estado({ peloTeste: true }), { id: FILA.modulo, estado: { ligado: true }, desatualizado: false, teste: null, testar: null, versao: "0.1.0" }, daFila, FILA.slug).linha, "Incluída no seu teste grátis. Ligada.");
   assert.match(janelaAnexos.cartaoAnexos(estado({ peloTeste: true })).linha, /^Incluído no seu teste grátis\./);
   assert.match(janelaAnexos.cartaoAnexos(estado({})).linha, /^Assinado na sua conta\./);
 });

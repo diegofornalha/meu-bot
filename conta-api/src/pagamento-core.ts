@@ -547,7 +547,7 @@ export const baseDoAdicional = (produto: string | null): string | null => (produ
  * do app, a status line, cuja linha de uso a janela mostra com a coleta que toda máquina já faz, e o controle externo
  * (MCP), que é o servidor do próprio app no computador da pessoa. E as Sugestões (29 dez 2026): o módulo delas se
  * instala na máquina, mas quem confere o direito é o app, a cada mensagem, sem licença gravada lá. Como o adicional,
- * não abrem o pedido "Liberar na máquina". Os nomes têm de bater com `ADDON_ANEXOS` (src/shared/anexos.ts), `ADDON_FILA` (src/shared/fila.ts),
+ * não abrem o pedido "Liberar na máquina". Os nomes têm de bater com `ADDON_ANEXOS` (src/shared/anexos.ts), a linha da Fila em `ADICIONAIS_DO_APP` (src/shared/adicionais.ts),
  * `ADDON_CONTAS_CLAUDE` (src/shared/contas-claude-adicional.ts), `ADDON_ACESSO_WEB` (src/shared/acesso-web.ts, e aqui a sala: remoto/acesso.ts), `ADDON_ESFORCO` (src/shared/esforco-claude.ts), `ADDON_STATUSLINE` (src/shared/statusline.ts), `ADDON_CONTROLE_EXTERNO` (src/shared/controle-externo.ts) e `ADDON_SUGESTOES` (src/shared/perguntas.ts), no app.
  */
 export const ADDONS_DA_CONTA: readonly string[] = ["meu-bot-anexos", "meu-bot-fila", "meu-bot-statusline", "meu-bot-controle-externo", "meu-bot-contas-claude", "meu-bot-acesso-web", "meu-bot-esforco", "meu-bot-sugestoes"];

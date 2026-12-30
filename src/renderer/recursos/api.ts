@@ -18,6 +18,71 @@ export interface BotaoDaBarra {
   aoAbrirMenu(pintar: () => void): void;
 }
 
+/** Como a resposta de uma conversa terminou. Só "ok" é a resposta que chegou ao fim. */
+export type FimDoTurno = "ok" | "cancelado" | "recusado" | "erro";
+
+/**
+ * O que `conversa.enviar` devolve. "ok": a mensagem saiu. "fechada": a conversa existe, mas não está aberta nesta
+ * janela. "ocupada": há uma resposta em andamento. "desconhecida": a conversa não existe, ou o texto é vazio.
+ */
+export type ResultadoDoEnvio = "ok" | "fechada" | "ocupada" | "desconhecida";
+
+/**
+ * A conversa do app (as abas de conversa desta janela e a caixa de escrever), para um recurso. Desde a `api` 2. Todo
+ * `conversa` é o id de uma conversa; o recurso guarda o que quiser por id e esquece no `aoFechar`. Os ouvintes só
+ * valem enquanto o recurso está montado: ao desmontar, o core solta todos e tira o que ele pôs acima da caixa.
+ */
+export interface ConversaDoRecurso {
+  /** A conversa à frente nesta janela, ou null sem nenhuma aberta. */
+  ativa(): string | null;
+  /** A conversa está aberta nesta janela, com uma resposta em andamento? */
+  ocupada(conversa: string): boolean;
+  /**
+   * A caixa de escrever foi repintada: outra conversa veio para a frente, uma resposta começou ou terminou. É a hora
+   * de o recurso redesenhar o que mostra da conversa à frente.
+   */
+  aoMudar(ouvinte: () => void): void;
+  /**
+   * Fica com o que a pessoa manda enquanto a conversa responde. Sem ninguém inscrito, a caixa de escrever trava até a
+   * resposta acabar. Com um recurso inscrito ela segue livre, mostra `dica` no lugar do exemplo e entrega a `ficar`
+   * cada mensagem mandada nesse tempo, em vez de mandá-la: só texto (com anexos, nada sai da caixa), como a pessoa
+   * escreveu. Um recurso se inscreve uma vez; com mais de um inscrito no app, vale o primeiro.
+   */
+  aoMandarDuranteAResposta(dica: string, ficar: (conversa: string, texto: string) => void): void;
+  /**
+   * A resposta de uma conversa aberta terminou: chegou ao fim, foi parada, recusada ou deu erro. Chega antes de a
+   * conversa ser liberada: ela ainda está ocupada.
+   */
+  aoTerminarTurno(ouvinte: (conversa: string, fim: FimDoTurno) => void): void;
+  /**
+   * A conversa foi liberada e aceita outra mensagem. `fim` é como o turno terminou; null = não se soube (o aviso do
+   * fim não chegou).
+   */
+  aoLiberar(ouvinte: (conversa: string, fim: FimDoTurno | null) => void): void;
+  /**
+   * A pessoa mandou uma mensagem nesta conversa pela caixa de escrever, ou algo mandou por ela: a retomada depois do
+   * limite de uso, o controle externo, o `enviar` de um recurso (inclusive o deste). Chega antes de a mensagem sair.
+   * Não avisa a mensagem que chega pela entrada rápida nem a que o Acervo manda numa conversa nova.
+   */
+  aoMandarAMao(ouvinte: (conversa: string) => void): void;
+  /** A conversa saiu das abas desta janela (fechada, arquivada ou excluída): o que o recurso guardava dela não serve mais. */
+  aoFechar(ouvinte: (conversa: string) => void): void;
+  /** Manda `texto` na conversa, como um envio à mão, esteja ela à frente ou não. Só conversa aberta e livre. */
+  enviar(conversa: string, texto: string): ResultadoDoEnvio;
+  /**
+   * Põe `texto` na caixa de escrever da conversa (no rascunho dela, se não está à frente), numa linha nova depois do
+   * que já estiver escrito. false = a conversa não está aberta nesta janela.
+   */
+  porNaCaixa(conversa: string, texto: string): boolean;
+  /** Devolve o foco à caixa de escrever (depois do clique num botão do recurso). */
+  focarCaixa(): void;
+  /**
+   * O espaço do recurso acima da caixa de escrever, dentro do cartão dela: um elemento vazio, criado na primeira
+   * chamada (um por recurso) e tirado pelo core ao desmontar. As classes, o `hidden` e o conteúdo são do recurso.
+   */
+  acimaDaCaixa(): HTMLElement;
+}
+
 /** O que o core entrega a `montar`, na janela. Estreito de propósito: o que faltar entra no core, para todos. */
 export interface RecursoPaginaApi {
   /**
@@ -37,6 +102,8 @@ export interface RecursoPaginaApi {
     /** Uma linha de aviso na faixa de notas do Navegador (um erro que a pessoa precisa ler). */
     nota(texto: string): void;
   };
+  /** A conversa e a caixa de escrever (`api` 2). */
+  readonly conversa: ConversaDoRecurso;
 }
 
 /** O que `montar` devolve: o core chama `desmontar` quando a pessoa desliga o recurso (timers e ouvintes do recurso). */

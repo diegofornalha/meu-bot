@@ -3,5 +3,10 @@
     "id": "baixar-midia",
     "repo": "https://github.com/diegofornalha/meu-bot-recurso-baixar-midia",
     "commit": "e70bf4db092bfa193eace3eedfd5b903593af475"
+  },
+  {
+    "id": "fila",
+    "repo": "https://github.com/meu-bot-modulos/meu-bot-fila",
+    "commit": "df1487a52dcdfebb5dfca99d9776ad1b0e3aeb7d"
   }
 ]

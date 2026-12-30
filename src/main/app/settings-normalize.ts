@@ -15,6 +15,7 @@ import { isPortaMcp, isToken } from "../controle-remoto/controle-remoto-core";
 import { ID_DE_RECURSO_RE } from "../recursos/recursos-core";
 import { normalizarGruposMcp, type GrupoMcp } from "../../shared/controle-externo";
 import { SEM_TEMA, normalizarTemaGuardado, type TemaGuardado } from "../tema/tema-core";
+import { ADICIONAIS_DO_APP } from "../../shared/adicionais";
 
 /**
  * Modelo gravado: vale qualquer nome de provedor bem formado. Aqui não há máquina para perguntar o que ela tem; o
@@ -95,8 +96,6 @@ export interface SettingsFile {
   abaFixa: AbaFixa;
   /** Adicional "Anexos na conversa" ligado neste app (página Módulos › Adicionais). null = a pessoa nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
   anexos: boolean | null;
-  /** Adicional "Fila de mensagens" ligado neste app (página Módulos › Adicionais). null = nunca escolheu: vale o padrão (ligado só para o super admin, que já tem o adicional incluído). */
-  fila: boolean | null;
   /**
    * Controle externo (MCP): servidor em 127.0.0.1 para um cliente MCP deste computador controlar o app. Desde que virou
    * adicional (20 dez 2026), instalação nova nasce desligada como qualquer arquivo sem a chave; quem já estava ligado
@@ -126,6 +125,12 @@ export interface SettingsFile {
   temaPersonalizado: TemaGuardado;
   /** Máquinas em que o módulo Tema pelo chat está ligado: o main anota ao ler os módulos de cada uma, e é o que faz a seção aparecer em Configurações sem esperar a máquina. */
   temaHosts: string[];
+  /**
+   * Máquinas em que o módulo de cada adicional que segue o padrão do Tema (src/shared/adicionais.ts) está ligado, pela
+   * chave do módulo ("fila"): o main anota ao ler os módulos de cada máquina, e é o que faz o recurso do adicional
+   * rodar na janela dela sem esperar a máquina responder. Adicional sem máquina nenhuma não tem chave.
+   */
+  adicionaisHosts: Record<string, string[]>;
   /**
    * Máquinas em que cada módulo do app que se instala (src/shared/modulos-do-app.ts: a cobrinha, o Inspector e o Acesso
    * pela web) está ligado, pela chave do módulo: o main anota ao ler os módulos de cada máquina, e é o que faz o
@@ -223,10 +228,10 @@ const validHost = (v: unknown): string | null => (typeof v === "string" && isVal
 export const defaultSettings = (): SettingsFile => ({
   version: 1, lastHost: null, backendModel: DEFAULT_MODEL, defaultModelByHost: {}, claudeModelByHost: {}, claudeEffortByHost: {}, backendPort: DEFAULT_PORT, backendPortByHost: {}, zoomLevel: 0,
   theme: "system", notifications: true, contextBudgetTokens: DEFAULT_BUDGET, memoryEveryTurns: DEFAULT_MEMORY_EVERY,
-  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", anexos: null, fila: null,
+  quickEntryEnabled: true, dadosNoDrive: true, recursosAvancados: false, quickEntryShortcut: DEFAULT_SHORTCUT, podHosts: [], navAgentHosts: [], navAgentDesligados: [], gmailAgentDesligados: [], navFavoritos: {}, onboarding: "pending", openDirect: true, hostNames: {}, navEspacos: {}, atualizarOcioso: true, corretorOrtografico: true, notificacaoSom: true, aceleracaoHardware: true, depuracao: null, instagramavel: false, abaFixa: "padrao", anexos: null,
   // "Executar comandos e código" vem ligado (7 nov): o controle externo só existe com mcpLigado, e quem o liga quer o cliente agindo.
   mcpLigado: false, mcpRevisto: true, mcpExecucao: true, mcpPorta: null, mcpGrupos: null, mcpToken: "", modulosRepo: "", recursosLigados: [],
-  temaPersonalizado: { ...SEM_TEMA }, temaHosts: [],
+  temaPersonalizado: { ...SEM_TEMA }, temaHosts: [], adicionaisHosts: {},
   modulosDoAppHosts: {},
 });
 
@@ -291,7 +296,6 @@ export function normalizeSettings(input: unknown): SettingsFile {
     instagramavel: p["instagramavel"] === true,
     abaFixa: isAbaFixa(p["abaFixa"]) ? p["abaFixa"] : "padrao",
     anexos: p["anexos"] === true ? true : p["anexos"] === false ? false : null,
-    fila: p["fila"] === true ? true : p["fila"] === false ? false : null,
     mcpLigado: p["mcpLigado"] === true,
     mcpRevisto: true,
     mcpExecucao: typeof p["mcpExecucao"] === "boolean" ? p["mcpExecucao"] : true,
@@ -301,8 +305,20 @@ export function normalizeSettings(input: unknown): SettingsFile {
     modulosRepo: repoValido(p["modulosRepo"]) ? p["modulosRepo"] : "",
     temaPersonalizado: normalizarTemaGuardado(p["temaPersonalizado"]),
     temaHosts: Array.isArray(p["temaHosts"]) ? [...new Set((p["temaHosts"] as unknown[]).filter((h): h is string => typeof h === "string" && isValidHost(h)))] : [],
+    adicionaisHosts: normalizarAdicionaisHosts(p["adicionaisHosts"]),
     modulosDoAppHosts: normalizarMaquinasDosModulos(p["modulosDoAppHosts"], isValidHost),
   };
+}
+/** Só os módulos dos adicionais da tabela, cada um com as máquinas válidas, sem repetir; o que sobra vazio sai. */
+function normalizarAdicionaisHosts(v: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return out;
+  for (const { modulo } of ADICIONAIS_DO_APP) {
+    const lista = (v as Record<string, unknown>)[modulo];
+    const hosts = Array.isArray(lista) ? [...new Set(lista.filter((h): h is string => typeof h === "string" && isValidHost(h)))] : [];
+    if (hosts.length > 0) out[modulo] = hosts;
+  }
+  return out;
 }
 
 /** Apelidos válidos: chave = host SSH válido; valor = texto de 1 a 40 caracteres, sem quebras. */

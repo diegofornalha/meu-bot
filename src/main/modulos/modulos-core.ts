@@ -201,6 +201,16 @@ export function parseEstado(stdout: string): Record<string, ModuloEstado> {
 }
 
 /**
+ * De um estado lido (`parseEstado`), só se cada módulo pedido está ligado. O que a máquina não disse fica de fora:
+ * quem lê não toma "sem resposta" por "desligado".
+ */
+export function ligadosNoEstado(estado: Readonly<Record<string, Pick<ModuloEstado, "ligado">>>, ids: readonly string[]): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  for (const id of ids) if (Object.hasOwn(estado, id)) out[id] = estado[id]!.ligado;
+  return out;
+}
+
+/**
  * Grava credenciais no .env do módulo (0600, tmp + mv), uma `CHAVE=valor` cru por linha (sem aspas: quem lê pega
  * tudo depois do primeiro "="; módulos não fazem `source` dele). Valor vazio apaga a chave; as outras ficam. Os
  * valores vão em base64 dentro do script e nunca são impressos. Só chaves declaradas no manifesto. Imprime `cred=ok`.

@@ -4,32 +4,83 @@
  * `recurso:invoke` e a conta de quem ativar e encerrar quando a pessoa liga ou desliga. Sem Electron: testável com
  * node --test. Quem carrega o código é o recursos.ts; o contrato está em src/shared/ipc/recurso.ts.
  */
-import type { IdDaAba, RecursoApiVersao, RecursoHandler, RecursoManifesto, RespostaDaAba, TipoDeResposta } from "../../shared/ipc";
+import type { AdicionalDoRecurso, IdDaAba, RecursoApiVersao, RecursoHandler, RecursoManifesto, RespostaDaAba, TipoDeResposta } from "../../shared/ipc";
+import { ADICIONAIS_DO_APP, regraDoAdicional } from "../../shared/adicionais";
 import { NOME_DE_CANAL_RE } from "../extensao/extensao-core";
 
-/** A versão do contrato que este core fala (amarrada ao tipo `RecursoApiVersao`). */
-export const RECURSO_API: RecursoApiVersao = 1;
+/** As versões do contrato que este core fala (amarradas ao tipo `RecursoApiVersao`): nenhuma tirou nada da anterior. */
+export const APIS_DE_RECURSO: readonly RecursoApiVersao[] = [1, 2];
+/** A primeira versão em que o recurso pode ser um adicional (o campo `adicional` do manifesto). */
+const API_DO_ADICIONAL: RecursoApiVersao = 2;
 /** Id de um recurso: vira nome de pasta dentro do asar, chave em settings.json e parte do nome de um canal. */
 export const ID_DE_RECURSO_RE = /^[a-z][a-z0-9-]{1,30}$/;
+/** O nome de um ícone do app (src/renderer/lib/icones.ts). Se a lista de lá tem esse nome, quem confere é a janela. */
+const NOME_DE_ICONE_RE = /^[a-z][a-z0-9-]{0,40}$/;
 export const TIPOS_DE_RESPOSTA: readonly TipoDeResposta[] = ["media", "xhr"];
 
 export const ERRO_RECURSO_DESCONHECIDO = "este app não tem esse recurso";
 export const ERRO_RECURSO_DESLIGADO = "esse recurso está desligado (Configurações › Recursos)";
 export const ERRO_RECURSO_NAO_CARREGOU = "esse recurso não carregou (veja o log do app)";
+export const ERRO_RECURSO_E_ADICIONAL = "esse recurso é um adicional: instala, liga e desliga no cartão dele, na página Módulos";
 
 const texto = (v: unknown, max: number): string | null => (typeof v === "string" && v.trim() !== "" && v.length <= max ? v.trim() : null);
+
+/**
+ * O campo `adicional` do `recurso.json`: o add-on tem de ser um da tabela do core, que é quem diz quem o tem, e o
+ * recurso (`id`) tem de ser o que a tabela dá a esse add-on: outro recurso não se passa por ele.
+ */
+function parseAdicional(raw: unknown, id: string): { ok: true; adicional: AdicionalDoRecurso } | { ok: false; erro: string } {
+  const onde = 'recurso.json, "adicional"';
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false, erro: `${onde}: tem de ser um objeto com addon, icone, area, genero, falta, ligado, desligado e venda` };
+  const a = raw as Record<string, unknown>;
+  const regra = regraDoAdicional(a["addon"]);
+  if (regra === null) return { ok: false, erro: `${onde}: "addon" tem de ser um adicional da tabela do core (src/shared/adicionais.ts: ${ADICIONAIS_DO_APP.map((r) => r.addon).join(", ")}); veio ${JSON.stringify(a["addon"])}` };
+  if (regra.recurso !== id) return { ok: false, erro: `${onde}: o adicional ${regra.addon} é do recurso "${regra.recurso}" (src/shared/adicionais.ts); este se chama "${id}"` };
+  if (typeof a["icone"] !== "string" || !NOME_DE_ICONE_RE.test(a["icone"])) return { ok: false, erro: `${onde}: "icone" é o nome de um ícone do app, em minúsculas, dígitos e hífen` };
+  const area = texto(a["area"], 40), falta = texto(a["falta"], 200), ligado = texto(a["ligado"], 200), desligado = texto(a["desligado"], 200), venda = texto(a["venda"], 300);
+  if (area === null) return { ok: false, erro: `${onde}: falta "area" (até 40 caracteres: onde o adicional age, como "Conversa")` };
+  if (a["genero"] !== "o" && a["genero"] !== "a") return { ok: false, erro: `${onde}: "genero" é "o" ou "a" (a concordância de "Incluído" e "Assinado" no cartão)` };
+  if (falta === null) return { ok: false, erro: `${onde}: falta "falta" (até 200 caracteres: a frase do cartão quando o módulo ainda não está na máquina)` };
+  if (ligado === null) return { ok: false, erro: `${onde}: falta "ligado" (até 200 caracteres: a frase do cartão com o módulo ligado na máquina)` };
+  if (desligado === null) return { ok: false, erro: `${onde}: falta "desligado" (até 200 caracteres: a frase do cartão com o módulo desligado)` };
+  if (venda === null) return { ok: false, erro: `${onde}: falta "venda" (até 300 caracteres: o que muda para quem assina, antes do preço)` };
+  return { ok: true, adicional: { addon: regra.addon, icone: a["icone"], area, genero: a["genero"], falta, ligado, desligado, venda } };
+}
 
 /** Lê um `recurso.json` (qualquer JSON): o manifesto conferido, ou o que está errado nele. */
 export function parseManifesto(raw: unknown): { ok: true; manifesto: RecursoManifesto } | { ok: false; erro: string } {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false, erro: "recurso.json tem de ser um objeto" };
   const o = raw as Record<string, unknown>;
   if (typeof o["id"] !== "string" || !ID_DE_RECURSO_RE.test(o["id"])) return { ok: false, erro: 'recurso.json: "id" em minúsculas, dígitos e hífen, começando por letra (2 a 31 caracteres)' };
-  if (o["api"] !== RECURSO_API) return { ok: false, erro: `recurso.json: "api" tem de ser ${RECURSO_API} (a versão do contrato deste core); veio ${JSON.stringify(o["api"])}` };
+  const api = APIS_DE_RECURSO.find((v) => v === o["api"]);
+  if (api === undefined) return { ok: false, erro: `recurso.json: "api" tem de ser ${APIS_DE_RECURSO.join(" ou ")} (as versões do contrato deste core); veio ${JSON.stringify(o["api"])}` };
   const rotulo = texto(o["rotulo"], 60), descricao = texto(o["descricao"], 300), versao = texto(o["versao"], 40);
   if (rotulo === null) return { ok: false, erro: 'recurso.json: falta "rotulo" (até 60 caracteres)' };
   if (descricao === null) return { ok: false, erro: 'recurso.json: falta "descricao" (até 300 caracteres)' };
   if (versao === null) return { ok: false, erro: 'recurso.json: falta "versao"' };
-  return { ok: true, manifesto: { id: o["id"], api: RECURSO_API, rotulo, descricao, versao } };
+  const manifesto: RecursoManifesto = { id: o["id"], api, rotulo, descricao, versao };
+  if (o["adicional"] === undefined) return { ok: true, manifesto };
+  // Calado, o campo viraria um recurso comum, com interruptor em Configurações e sem o portão do add-on: recusa.
+  if (api < API_DO_ADICIONAL) return { ok: false, erro: `recurso.json: "adicional" pede "api": ${API_DO_ADICIONAL} (o manifesto diz ${api})` };
+  const a = parseAdicional(o["adicional"], manifesto.id);
+  return a.ok ? { ok: true, manifesto: { ...manifesto, adicional: a.adicional } } : a;
+}
+
+/**
+ * O repositório de um adicional leva também o módulo dele (o padrão do Tema, 29 dez 2026): um `modulos.json` com um
+ * módulo só, de `produto` igual ao add-on e com o id que a tabela do core espera. O cartão instala esse módulo pelo
+ * link do repositório e depois procura esse id na máquina: com outro id, ele diria "Falta instalar" para sempre.
+ * `modulos` é o `modulos.json` já lido pelo leitor do app (modulos-core.ts › parseManifesto). Devolve o que está
+ * errado, ou null. Quem chama é o empacotamento (scripts/recursos.mjs): o app aberto não vê o repositório.
+ */
+export function erroNoModuloDoAdicional(adicional: Pick<AdicionalDoRecurso, "addon">, modulos: { produto: string; modulos: readonly { id: string }[]; repos: readonly unknown[] }): string | null {
+  const regra = regraDoAdicional(adicional.addon);
+  if (regra === null) return `o adicional ${adicional.addon} não está na tabela do core (src/shared/adicionais.ts)`;
+  if (modulos.repos.length > 0 || modulos.modulos.length !== 1) return "o repositório de um adicional leva um módulo só, com a pasta dele (é o que o importar pelo link aceita)";
+  if (modulos.produto !== regra.addon) return `"produto" tem de ser o add-on do adicional, ${regra.addon}; veio ${JSON.stringify(modulos.produto)}`;
+  const id = modulos.modulos[0]!.id;
+  if (id !== regra.modulo) return `o módulo do adicional ${regra.addon} se chama "${regra.modulo}" (src/shared/adicionais.ts); este se chama "${id}"`;
+  return null;
 }
 
 /** O que um recurso declarou no `ativar`. */
@@ -109,6 +160,16 @@ export async function despacharRecursoInvoke(estadoDe: (id: string) => EstadoDoR
   const handler = estado.registro.handler(nome);
   if (handler === undefined) throw new Error(`recurso:invoke: o recurso ${recurso} não tem o canal "${nome}"`);
   return handler({ maquina }, payload);
+}
+
+/**
+ * Os recursos que têm de estar rodando no processo principal. O comum, quando a pessoa o ligou em Configurações ›
+ * Recursos. O que é um adicional, quando a conta tem o add-on dele e o módulo está ligado em alguma máquina (`ativo`,
+ * src/main/licenca/adicional-core.ts › adicionalRodaNoApp): a lista de Configurações não o liga nem desliga, nem com
+ * o id dele escrito à mão no settings.json. Em que janela ele roda é outra pergunta, de cada máquina.
+ */
+export function recursosQueRodam(presentes: readonly Pick<RecursoManifesto, "id" | "adicional">[], ligadosEmConfiguracoes: readonly string[], ativo: (addon: string) => boolean): string[] {
+  return presentes.filter((m) => (m.adicional === undefined ? ligadosEmConfiguracoes.includes(m.id) : ativo(m.adicional.addon))).map((m) => m.id);
 }
 
 /**

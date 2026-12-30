@@ -23,7 +23,7 @@ import { idDaPlanilha } from "../google/planilha-core";
 import { fraseSemRespostaDoModulo, garantirPaginaNoAr, lerRespostaPlanilha, origemForward, paginaStatusSh, parsePaginaStatus, particaoModulo, tokenSh, urlPagina } from "./modulos-pagina-core";
 import { ensureForwardExtra } from "../maquina/tunnel";
 import { LOCAL_HOST } from "../maquina/localBackend";
-import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
+import { MODULOS_DIR, ambienteSh, credenciaisSh, desatualizado, estadoSh, indisponivelAqui, lerTeste, ligadosNoEstado, mesclarOpcoes, opcoesSh, parseEstado, parseManifesto } from "./modulos-core";
 import { apagarPasta, trocarPasta } from "./pasta-teimosa";
 import { type SaidaGit, appTemModulos, cloneArgs, commitArgs, estadoDepois, lerResultado, montarFonte, parseFonteGravada, produtosDeModulos, pullArgs, repoEfetivo, repoPadrao, rotuloRepo } from "./modulos-fonte-core";
 import { ordemDeLigar, origensSh, parseOrigens } from "./modulos-importar-core";
@@ -304,6 +304,16 @@ export async function listarModulos(host: string): Promise<ModulosLista[]> {
     modulos: meus.map((x) => vista(x.m, x.origem)),
   });
   return listas;
+}
+
+/**
+ * Só o pé de alguns módulos na máquina (ligado ou não), num comando: é como o app fica sabendo dos módulos dos
+ * adicionais quando a janela de uma máquina abre (licenca/adicional.ts), sem a lista inteira, que confere a licença e
+ * baixa as fontes dos produtos. Só voltam os ids que a máquina respondeu; null = ela não respondeu.
+ */
+export async function modulosLigados(host: string, ids: readonly string[]): Promise<Record<string, boolean> | null> {
+  const r = await runSsh(host, `${estadoSh(ids)}\n`, 15_000);
+  return r.code === 0 ? ligadosNoEstado(parseEstado(r.stdout), ids) : null;
 }
 
 /** Atualizar módulos (página): confere o repositório de cada produto da máquina (pull) e relê tudo. */

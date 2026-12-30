@@ -1,6 +1,6 @@
 /**
  * Status line (add-on `meu-bot-statusline`), lado do main: o estado que a linha de uso, o tutorial e o cartão da página
- * Módulos leem, o "Assinar" e a releitura da conta depois da compra, no molde da Fila de mensagens (conversa/fila.ts).
+ * Módulos leem, o "Assinar" e a releitura da conta depois da compra, no molde dos adicionais que são recursos (licenca/adicional.ts).
  * Vale pela licença da conta (`licencaDaConta`), sem "Liberar na máquina": a coleta na máquina já é de todos.
  */
 import type { ModuloAssinarResultado, StatuslineEstado } from "../../shared/ipc";

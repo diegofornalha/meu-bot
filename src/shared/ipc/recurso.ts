@@ -8,21 +8,58 @@
  * empacotamento, do commit escrito em `recursos.json`, e o código vai dentro do asar (scripts/recursos.mjs). Cada
  * app leva os recursos da lista do produto (`Produto.recursos`); quem liga e desliga é a pessoa, em Configurações.
  * Do core, o código só faz `import type` deste contrato: o que precisa chega por argumento.
+ *
+ * Desde a versão 2 um recurso pode ser um **adicional** (campo `adicional` do `recurso.json`): em vez do interruptor
+ * de Configurações, ele ganha o cartão do bloco "Adicionais" da página Módulos, no padrão do Tema pelo chat: o mesmo
+ * repositório traz o módulo (`modulos.json`) que a pessoa instala em cada máquina pelo "Instalar" do cartão, e o
+ * recurso só roda na janela da máquina em que o módulo está ligado, para quem tem o add-on. Quem libera (preço, teste
+ * grátis, super admin), qual é o módulo e qual é o repositório, tudo isso é do core, numa tabela dele
+ * (src/shared/adicionais.ts): o repositório do recurso diz o add-on, nunca a regra.
  */
 
-/** Versão deste contrato. O `recurso.json` diz qual o recurso fala (`api`); o core recusa o que pede outra. */
-export type RecursoApiVersao = 1;
+/**
+ * Versão deste contrato. O `recurso.json` diz qual o recurso fala (`api`); o core recusa a que ele não conhece.
+ * 1: o recurso da barra do Navegador. 2: acrescenta o `adicional` do manifesto e a `conversa` da janela
+ * (src/renderer/recursos/api.ts); nada do 1 mudou, e quem fala 1 segue valendo.
+ */
+export type RecursoApiVersao = 1 | 2;
+
+/**
+ * O recurso que é um adicional (`api` 2): o cartão dele no bloco "Adicionais" da página Módulos. O nome e a
+ * descrição do cartão são o `rotulo` e a `descricao` do manifesto; o selo, a origem ("Assinada na sua conta."), o
+ * preço e os botões são do core, iguais para todos. As quatro frases daqui são inteiras, com ponto final.
+ */
+export interface AdicionalDoRecurso {
+  /** O add-on que libera (`meu-bot-<nome>`). Tem de estar na tabela do core (src/shared/adicionais.ts). */
+  addon: string;
+  /** O ícone do cartão: um nome da lista do core (src/renderer/lib/icones.ts); o que ela não tem vira o ícone padrão. */
+  icone: string;
+  /** Onde ele age, embaixo do nome no cartão ("Conversa"). Até 40 caracteres. */
+  area: string;
+  /** A concordância de "Incluído"/"Incluída" e "Assinado"/"Assinada" na frase do cartão: "o" ou "a". */
+  genero: "o" | "a";
+  /** Com o direito e sem o módulo nesta máquina ("Falta instalar"), depois da origem: o que instalar muda. Até 200 caracteres. */
+  falta: string;
+  /** Com o módulo ligado nesta máquina, depois da origem: onde a pessoa vê o adicional agindo. Até 200 caracteres. */
+  ligado: string;
+  /** Com o módulo na máquina, desligado: o que a pessoa ganha ao ligar. Até 200 caracteres. */
+  desligado: string;
+  /** Sem o direito, antes do preço: o que muda para quem assina. Até 300 caracteres. */
+  venda: string;
+}
 
 /** O `recurso.json` do repositório do recurso. */
 export interface RecursoManifesto {
   /** `^[a-z][a-z0-9-]{1,30}$`: o nome da pasta do compilado, da chave em Configurações e dos canais. */
   id: string;
   api: RecursoApiVersao;
-  /** Nome do recurso em Configurações › Recursos. */
+  /** Nome do recurso em Configurações › Recursos (ou no cartão dele, quando é um adicional). */
   rotulo: string;
   /** Uma ou duas frases, para a pessoa decidir se liga. */
   descricao: string;
   versao: string;
+  /** Só com `api` 2: este recurso é um adicional. Ausente = recurso comum, com o interruptor em Configurações. */
+  adicional?: AdicionalDoRecurso;
 }
 
 /** O recurso como a janela o vê (Configurações e o carregador da janela). */
@@ -31,9 +68,15 @@ export interface RecursoInfo {
   rotulo: string;
   descricao: string;
   versao: string;
+  /**
+   * Rodando na janela que perguntou: a pessoa ligou em Configurações ou, no adicional, a conta tem o add-on e o
+   * módulo dele está ligado na máquina desta janela (em outra máquina a resposta pode ser outra).
+   */
   ligado: boolean;
   /** Ligado, mas o código não carregou ou o `ativar` lançou (o motivo está no log do app). */
   falhou: boolean;
+  /** O recurso é um adicional (o cartão dele fica na página Módulos, não em Configurações); null = recurso comum. */
+  adicional: AdicionalDoRecurso | null;
   /** O recurso traz `codigo/estilo.css`: a janela liga a folha ao montar e tira ao desmontar. */
   estilo: boolean;
 }

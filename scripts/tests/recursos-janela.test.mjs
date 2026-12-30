@@ -4,8 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const { ligarRecursos } = await import("../../dist/renderer/recursos/recursos.js");
-const { linhaDoRecurso } = await import("../../dist/renderer/recursos/recursos-config.js");
-const info = (id, extra = {}) => ({ id, rotulo: id, descricao: `o ${id}.`, versao: "1", ligado: true, falhou: false, estilo: false, ...extra });
+const { linhaDoRecurso, recursosDeConfiguracoes } = await import("../../dist/renderer/recursos/recursos-config.js");
+const info = (id, extra = {}) => ({ id, rotulo: id, descricao: `o ${id}.`, versao: "1", ligado: true, falhou: false, adicional: null, estilo: false, ...extra });
 
 /** Uma janela de mentira: anota o que o carregador fez e deixa o teste disparar os eventos do processo principal. */
 function janela(modulos, lista = []) {
@@ -18,6 +18,8 @@ function janela(modulos, lista = []) {
     },
     navegador: (id) => ({ dono: id }),
     tirarDaBarra: (id) => { feito.push(`barra-${id}`); },
+    conversa: (id) => ({ dono: id }),
+    soltarConversa: (id) => { feito.push(`conversa-${id}`); },
     ligarEstilo: (id) => { feito.push(`estilo+${id}`); return () => { feito.push(`estilo-${id}`); }; },
     aoMudar: (infos) => { feito.push(`pintou:${infos.map((i) => `${i.id}${i.ligado ? "+" : "-"}`).join(",")}`); },
     registrar: (linha) => { feito.push(`log:${linha}`); },
@@ -33,6 +35,7 @@ test("monta o recurso ligado com a API dele, entrega os eventos pelo id e desmon
   await j.sincronizar([info("aa", { estilo: true }), info("bb", { ligado: false })]);
   assert.deepEqual(visto, ["montou"]);
   assert.deepEqual(api.navegador, { dono: "aa" });
+  assert.deepEqual(api.conversa, { dono: "aa" }, "a conversa que o recurso recebe é a dele: os ouvintes ficam pelo id");
   assert.equal(await api.invocar("baixar", 7), "ok");
   assert.deepEqual(j.invocado, [["aa", "baixar", 7]], "o id do recurso é o do carregador, não o que o código disser");
   await assert.rejects(() => api.invocar("recusa", null), (e) => { assert.equal(e.message, "essa mídia não está mais na lista", "só a frase do handler, sem o prefixo do Electron"); return true; });
@@ -48,7 +51,7 @@ test("monta o recurso ligado com a API dele, entrega os eventos pelo id e desmon
   assert.deepEqual(visto, ["montou", "evento:x", "desmontou"]);
   j.ouvintes["recurso:evento"]({ recurso: "aa", payload: "tarde" });
   assert.deepEqual(visto, ["montou", "evento:x", "desmontou"], "desligado não recebe mais evento");
-  assert.deepEqual(j.feito.filter((f) => !f.startsWith("pintou")), ["estilo+aa", "barra-aa", "estilo-aa"]);
+  assert.deepEqual(j.feito.filter((f) => !f.startsWith("pintou")), ["estilo+aa", "barra-aa", "conversa-aa", "estilo-aa"]);
   assert.equal(j.feito.filter((f) => f.startsWith("pintou")).at(-1), "pintou:aa-,bb-");
 });
 
@@ -69,6 +72,8 @@ test("recurso que não carrega, não exporta montar, lança ou não devolve desm
   assert.match(logs[3], /\[recurso semdesmontar\].*não devolveu \{ desmontar \}/);
   // O que o core pôs por ele sai (o montar pode ter criado o botão antes de falhar), inclusive o estilo já ligado.
   assert.deepEqual(j.feito.filter((f) => /^(barra|estilo)/.test(f)), ["barra-falta", "barra-semmontar", "estilo+lanca", "barra-lanca", "estilo-lanca", "barra-semdesmontar"]);
+  // O mesmo com a conversa: o montar pode ter se inscrito nela (e ficado com as mensagens da resposta) antes de falhar.
+  assert.deepEqual(j.feito.filter((f) => f.startsWith("conversa")), ["conversa-falta", "conversa-semmontar", "conversa-lanca", "conversa-semdesmontar"]);
   assert.ok(j.feito.includes("pintou:falta+,semmontar+,lanca+,semdesmontar+,bom+,naoveio+"), "Configurações pinta a lista mesmo assim");
 });
 
@@ -86,6 +91,14 @@ test("desmontar que lança e ouvinte de evento que lança não param os outros",
   assert.match(logs[0], /\[recurso aa\] aoEvento lançou: ouvinte quebrou/);
   assert.match(logs[1], /\[recurso aa\] o desmontar falhou: desmontar quebrou/);
   assert.deepEqual(j.feito.filter((f) => f.startsWith("barra")), ["barra-aa", "barra-bb"], "o botão sai mesmo quando o desmontar falha");
+  assert.deepEqual(j.feito.filter((f) => f.startsWith("conversa")), ["conversa-aa", "conversa-bb"], "e os ouvintes da conversa também");
+});
+
+test("ao desligar, o desmontar do recurso roda antes de a conversa ser solta: ele ainda devolve à caixa o que guardava", async () => {
+  const j = janela({ fila: { montar: () => ({ desmontar: () => { j.feito.push("desmontou-fila"); } }) } });
+  await j.sincronizar([info("fila")]);
+  await j.sincronizar([info("fila", { ligado: false })]);
+  assert.deepEqual(j.feito.filter((f) => !f.startsWith("pintou")), ["desmontou-fila", "barra-fila", "conversa-fila"]);
 });
 
 test("ligar e desligar depressa: as mudanças são aplicadas uma de cada vez, na ordem", async () => {
@@ -95,7 +108,7 @@ test("ligar e desligar depressa: as mudanças são aplicadas uma de cada vez, na
   const feito = [];
   const r = ligarRecursos({
     api: { recursosLista: async () => [], recursoInvocar: async () => null, on: () => () => {} },
-    navegador: () => ({}), tirarDaBarra: () => {}, ligarEstilo: () => () => {}, aoMudar: () => {}, registrar: (l) => feito.push(l),
+    navegador: () => ({}), tirarDaBarra: () => {}, conversa: () => ({}), soltarConversa: () => {}, ligarEstilo: () => () => {}, aoMudar: () => {}, registrar: (l) => feito.push(l),
   }, async () => { await espera; return { montar: () => { visto.push("montou"); return { desmontar: () => { visto.push("desmontou"); } }; } }; });
   const a = r.sincronizar([info("aa")]);
   const b = r.sincronizar([info("aa", { ligado: false })]);
@@ -125,4 +138,11 @@ test("Configurações › Recursos: a linha diz quando o recurso ligado não car
   assert.equal(linhaDoRecurso({ descricao: "Um ⬇ na barra.", ligado: true, falhou: false }), "Um ⬇ na barra.");
   assert.match(linhaDoRecurso({ descricao: "Um ⬇ na barra.", ligado: true, falhou: true }), /^Um ⬇ na barra\. Não carregou nesta abertura: desligue e ligue de novo/);
   assert.equal(linhaDoRecurso({ descricao: "Um ⬇ na barra.", ligado: false, falhou: true }), "Um ⬇ na barra.");
+});
+
+test("Configurações › Recursos não lista o recurso que é um adicional: quem o instala e liga é o cartão da página Módulos", () => {
+  const adicional = { addon: "meu-bot-fila", icone: "message-square-more", area: "Conversa", genero: "a", falta: "Instale.", ligado: "Ligada.", desligado: "Desligada.", venda: "Assine." };
+  const infos = [info("baixar-midia", { ligado: false }), info("fila", { adicional }), info("outro")];
+  assert.deepEqual(recursosDeConfiguracoes(infos).map((i) => i.id), ["baixar-midia", "outro"]);
+  assert.deepEqual(recursosDeConfiguracoes([info("fila", { adicional })]), [], "só com adicionais, o grupo Recursos nem aparece");
 });

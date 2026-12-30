@@ -593,7 +593,6 @@ export function registerSharedIpc(deps: SharedIpcDeps): void {
       ...(typeof u.notificacaoSom === "boolean" ? { notificacaoSom: u.notificacaoSom } : {}),
       ...(typeof u.recursosAvancados === "boolean" ? { recursosAvancados: u.recursosAvancados } : {}),
       ...(typeof u.anexos === "boolean" ? { anexos: u.anexos } : {}),
-      ...(typeof u.fila === "boolean" ? { fila: u.fila } : {}),
       ...(typeof u.aceleracaoHardware === "boolean" ? { aceleracaoHardware: u.aceleracaoHardware } : {}),
       ...(typeof u.instagramavel === "boolean" ? { instagramavel: u.instagramavel } : {}),
       ...(typeof u.abaFixa === "string" ? { abaFixa: u.abaFixa as NonNullable<SettingsUpdate["abaFixa"]> } : {}),

@@ -12,6 +12,7 @@
  */
 import type { AppVariant, Canal, Capabilities, DerivadoApiVersao, PlanName } from "../../shared/ipc";
 import { conferirSemPaginas } from "../../shared/sem-paginas";
+import { ADICIONAIS_DO_APP } from "../../shared/adicionais";
 
 export type { AppVariant, Canal, Capabilities };
 
@@ -29,7 +30,8 @@ export interface Produto {
   /**
    * Recursos do app que este produto leva (docs/guia/recursos.md): ids da lista `recursos.json`, que o empacotamento
    * busca e compila para dentro do asar (scripts/recursos.mjs). Só o empacotamento lê este campo: o app aberto mostra
-   * o que veio no pacote. Levar não é ligar: cada pessoa liga em Configurações › Recursos.
+   * o que veio no pacote. Levar não é ligar: o recurso comum cada pessoa liga em Configurações › Recursos; o que é um
+   * adicional (RECURSOS_DE_ADICIONAL) só roda para quem tem o add-on dele, e liga no cartão da página Módulos.
    */
   recursos: readonly string[];
   canal: Canal;
@@ -199,9 +201,16 @@ const ADMIN: Produto["caps"] = {
   navegador: false, planoExigido: "free", usuariosMac: false, inspector: false, modulos: null, extensao: null,
 };
 
+/**
+ * Os recursos que são adicionais (src/shared/adicionais.ts; o primeiro é a Fila de mensagens): funções da conversa
+ * que moraram neste repositório e hoje vêm cada uma do repositório dela. Todo app com conversa os leva, o meu-bot e
+ * os derivados; os de administração não têm conversa e não levam.
+ */
+const RECURSOS_DE_ADICIONAL: readonly string[] = ADICIONAIS_DO_APP.map((r) => r.recurso);
+
 // meu-bot: o app da pessoa. Traz as duas extensões; o CRM próprio no Gmail abre pela licença da máquina (Pro ou superior,
 // ou o produto meu-bot-crm contratado), nunca por variante. Funde a pasta do antigo meu-bot-crm na primeira abertura.
-const CLIENT: Produto = { variant: "client", nome: "meu-bot", bundleId: "local.meu-bot", icone: "assets/icon.icns", userData: null, extensoes: ["extensao-crm", "extensao-autenticador"], recursos: ["baixar-midia"], canal: "estavel", licenca: "meu-bot", herdaDe: null, portaLocal: 8790, portaWsl: 2290, portaMcp: 7830, fundeDe: "meu-bot-crm", addon: null, instalador: true, windows: true, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, custoNaConversa: false, semSessaoNaLinha: false, repoReleases: null, caps: PESSOA,
+const CLIENT: Produto = { variant: "client", nome: "meu-bot", bundleId: "local.meu-bot", icone: "assets/icon.icns", userData: null, extensoes: ["extensao-crm", "extensao-autenticador"], recursos: ["baixar-midia", ...RECURSOS_DE_ADICIONAL], canal: "estavel", licenca: "meu-bot", herdaDe: null, portaLocal: 8790, portaWsl: 2290, portaMcp: 7830, fundeDe: "meu-bot-crm", addon: null, instalador: true, windows: true, abreEm: null, paginaUnica: null, soEsteMac: false, maquinaFixa: null, tutoriais: null, semPaginas: [], ponteLocal: false, custoNaConversa: false, semSessaoNaLinha: false, repoReleases: null, caps: PESSOA,
   descricao: "O app da pessoa: chat e WhatsApp no plano Free; Navegador e CRM próprio no Pro; add-ons por cima, com ou sem o Pro." };
 
 /** A cópia staging de um app estável: "<nome>-staging", ícone com a faixa, dados próprios herdados dele, porta própria. */
@@ -434,8 +443,9 @@ export function parseFichaExterna(raw: unknown): FichaExterna {
   const windows = o.windows ?? false;
   if (typeof windows !== "boolean") return nao("windows: true ou false");
   return { ok: true, produto: {
-    // Os recursos do app não passam para o derivado: ele leva o que a ficha dele pedir (ainda não há esse campo).
-    ...CLIENT, recursos: [], variant: "derivado", nome, bundleId, icone: canal === "estavel" ? ICONE_DO_ESTAVEL : "assets/icon.icns", userData: nome, canal, herdaDe: herdaDe as string | null, portaLocal: portaLocal as number, portaWsl: portaWsl as number, portaMcp: portaMcp as number,
+    // Dos recursos do app, o derivado leva os que são adicionais (funções da conversa que todo app com conversa sempre
+    // teve, como a Fila de mensagens); os outros, só quando a ficha dele pedir (ainda não há esse campo).
+    ...CLIENT, recursos: RECURSOS_DE_ADICIONAL, variant: "derivado", nome, bundleId, icone: canal === "estavel" ? ICONE_DO_ESTAVEL : "assets/icon.icns", userData: nome, canal, herdaDe: herdaDe as string | null, portaLocal: portaLocal as number, portaWsl: portaWsl as number, portaMcp: portaMcp as number,
     fundeDe: null, descricao, addon: addon as string | null, instalador: false, windows, abreEm: abreEm as PaginaInicial | null, paginaUnica: paginaUnica as PaginaInicial | null, soEsteMac, maquinaFixa: maquinaFixa as string | null, tutoriais: tutoriais === null ? null : [...(tutoriais as string[])], semPaginas: semPaginas === null ? [] : [...(semPaginas as string[])], ponteLocal, custoNaConversa, semSessaoNaLinha, repoReleases: releases, caps: { ...PESSOA, inspector, modulos: modulos as string | null, extensao: ext.extensao },
   } };
 }

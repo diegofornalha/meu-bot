@@ -13,9 +13,9 @@
  * Tudo o que a ficha mostra vem do modulos.json do repositório (modulos-core.ts): é texto puro, desenhado com `el`,
  * nunca HTML. O estado mora na máquina (main › modulos/modulos.ts); aqui só se mostra e se pede.
  */
-import type { AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, AcessoWebEstado, PerguntasEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista, TemaEstado } from "../../shared/ipc";
+import type { AdicionalEstado, AnexosEstado, EsforcoEstado, MaisContasEstado, AcessoWebEstado, PerguntasEstado, StatuslineEstado, ControleExternoEstado, MeuBotApi, ModuloAssinarResultado, ModuloConferirResultado, ModuloOferta, ModuloPasso, ModuloPrevia, ModuloVista, ModulosLista, RecursoInfo, TemaEstado } from "../../shared/ipc";
 import { el } from "../lib/dom.js";
-import { icone } from "../lib/icones.js";
+import { ehIcone, icone, type NomeIcone } from "../lib/icones.js";
 import { carregando } from "../lib/carregando.js";
 import type { PageTab } from "../lib/pages-types.js";
 import { ipcErrorText } from "../lib/ipc-error.js";
@@ -24,7 +24,8 @@ import { passoFeito, situacao, tempoDesde } from "./modulos-ficha.js";
 import { cartaoCrm, type CrmCartaoEstado } from "./modulos-crm.js";
 import { COBRINHA, cartaoCobrinha, chaveDaTelaVazia, chaveDosVistosNaTelaVazia, guardarTelaVazia, lerTelaVazia, telaVaziaEhPadrao, telaVaziaPadrao, telaVaziaVale } from "./modulos-cobrinha.js";
 import { DESCRICAO_ANEXOS, cartaoAnexos, type VistaCartaoAnexos } from "../lib/anexos-core.js";
-import { DESCRICAO_FILA, cartaoFila } from "../lib/fila-core.js";
+import { regraDoAdicional } from "../../shared/adicionais.js";
+import { vistaDoAdicional } from "../recursos/adicional-core.js";
 import { DESCRICAO_STATUSLINE, cartaoStatusline } from "../lib/statusline-adicional-core.js";
 import { DESCRICAO_ACESSO_WEB, cartaoAcessoWeb } from "../lib/acesso-web-core.js";
 import { DESCRICAO_MAIS_CONTAS, cartaoMaisContas } from "../lib/contas-claude-adicional-core.js";
@@ -32,7 +33,7 @@ import { DESCRICAO_ESFORCO, cartaoEsforco } from "../lib/esforco-adicional-core.
 import { MODULO_TEMA, REPO_TEMA } from "../../shared/tema.js";
 import { DESCRICAO_TEMA, cartaoTema, type ModuloDoTema } from "./modulos-tema-core.js";
 import { MODULO_SUGESTOES, REPO_SUGESTOES } from "../../shared/perguntas.js";
-import { MODULO_ACESSO_WEB, MODULO_COBRINHA, REPO_ACESSO_WEB, REPO_COBRINHA, ehModuloDoApp } from "../../shared/modulos-do-app.js";
+import { MODULO_ACESSO_WEB, MODULO_COBRINHA, REPO_ACESSO_WEB, REPO_COBRINHA } from "../../shared/modulos-do-app.js";
 import { DESCRICAO_SUGESTOES, cartaoSugestoes } from "./modulos-sugestoes-core.js";
 import { DESCRICAO_CONTROLE_EXTERNO, cartaoControleExterno } from "../lib/controle-externo-core.js";
 import { listasDoApp } from "../lib/pagina-unica.js";
@@ -40,7 +41,7 @@ import { caminhoDoMarketplace, proximaConferencia, textoDaEspera, textoDoProblem
 import { CHAVE_FAIXA_FECHADA, ROTULO_DO_GUIA, WHATSAPP_PUBLICAR, fraseDoTopo } from "./modulos-vitrine-core.js";
 import { CATEGORIA_GRATIS, MODULOS_GRATIS, TEXTO_GRATIS, TEXTO_GRATIS_SEM_AGENTES, TITULO_GRATIS, cartaoGratis } from "./modulos-gratis-core.js";
 import { codigoDaResposta } from "./modulos-resposta-core.js";
-import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
+import { ABAS_POR_MODULO, idDaAba, tituloDaAba, chaveDaLateral, chaveDosAgentes, chaveDosDecididos, destinoDaLinha, esquecerModulo, estaNaLateral, ganhaLinhaSozinho, incluirLigados, lerDaLateral, lerDecididos, marcarNaLateral, renomearNaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
 import { botaoComIcone, estadoVazio, faixaParaQuemCria, guiaDeCriar, linhaDeOrigem, topoDaLista, vistosDeImportar } from "./modulos-vitrine.js";
 
@@ -84,8 +85,14 @@ export interface ModulosPageDeps {
    * app sem conversa. Aparece também no app de um produto só (o Compartilhado), que não mostra o "Já incluído".
    */
   anexos: { estado(): AnexosEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<AnexosEstado>; mudar(ligar: boolean): Promise<void> } | null;
-  /** O adicional "Fila de mensagens" (lib/fila-core.ts › cartaoFila), no mesmo molde; o estado é o da caixa (conversa/fila.ts). */
-  fila: { estado(): FilaEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<FilaEstado>; mudar(ligar: boolean): Promise<void> } | null;
+  /**
+   * Os adicionais que são recursos do app (src/shared/adicionais.ts; o primeiro é a "Fila de mensagens"): o código de
+   * cada um mora no repositório dele, e o cartão sai do `recurso.json` de lá e da lista de módulos desta página
+   * (recursos/adicional-core.ts › vistaDoAdicional), no molde do cartão do Tema: instala o módulo do repositório, em
+   * vez de ligar e desligar. `lista` são os que este app leva; o direito de cada um é o da conta
+   * (recursos/adicionais.ts). null = app sem conversa.
+   */
+  adicionaisDeRecurso: { lista(): readonly RecursoInfo[]; estado(addon: string): AdicionalEstado | null; assinar(addon: string): Promise<ModuloAssinarResultado>; conferir(addon: string): Promise<AdicionalEstado> } | null;
   /** O adicional "Status line" (lib/statusline-adicional-core.ts › cartaoStatusline), sem ligar e desligar; o estado é o da linha de uso. */
   statusline: { estado(): StatuslineEstado | null; assinar(): Promise<ModuloAssinarResultado>; conferir(): Promise<StatuslineEstado>; mudar(ligar: boolean): Promise<void>; /** "Escolher o que aparece": abre o guia statusline (fora da lista); null onde o app não instala na máquina. */ configurar: (() => void) | null } | null;
   /** O adicional "Controle externo (MCP)" (lib/controle-externo-core.ts › cartaoControleExterno), no molde da Status line; ligar e escolher ficam em Configurações. */
@@ -259,10 +266,10 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     if (listas === null) return;
     const todos = listas.flatMap((l) => l.modulos);
     const antes = naLateral();
-    // Os módulos do app que se instalam (a cobrinha, o Inspector e o Acesso pela web) não ganham linha sozinhos: não têm
-    // página, e o recurso de cada um aparece em outro lugar (a tela sem abas, a linha Inspector, o cartão). Com a linha
-    // do módulo, o Inspector ficaria duas vezes em Páginas. "Mostrar na lateral", na ficha, segue valendo para quem quiser.
-    const padrao = incluirLigados(renomearNaLateral(antes, todos), decididos(), todos.filter((m) => !ehModuloDoApp(m.id)).map((m) => ({ id: m.id, rotulo: m.rotulo, ligado: m.estado.ligado })));
+    // Os módulos do app que se instalam (a cobrinha, o Inspector e o Acesso pela web) e o módulo de um adicional da
+    // tabela (a Fila de mensagens) não ganham linha sozinhos: não têm página, e o recurso de cada um aparece em outro
+    // lugar (modulos-lateral-core.ts › ganhaLinhaSozinho). "Mostrar na lateral", na ficha, segue valendo para quem quiser.
+    const padrao = incluirLigados(renomearNaLateral(antes, todos), decididos(), todos.filter((m) => ganhaLinhaSozinho(m.id)).map((m) => ({ id: m.id, rotulo: m.rotulo, ligado: m.estado.ligado })));
     if (padrao.mudou) gravarDecididos(padrao.decididos);
     if (JSON.stringify(antes) !== JSON.stringify(padrao.lista)) gravarLateral(padrao.lista);
     // Desligado (com a máquina respondendo): sai da tela sem abas, que volta ao que era.
@@ -711,16 +718,44 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
 
   /*
-   * ---------- os adicionais (Adicionais): "Anexos na conversa", "Fila de mensagens" e "Status line" ----------
-   * Os dois seguem o mesmo caminho: assinar, a espera do pagamento, ligar e desligar. Cada um guarda o seu estado de
-   * tela (ocupado, espera, erro) e desenha o cartão pela vista pura (cartaoAnexos, cartaoFila).
+   * ---------- os adicionais (Adicionais): "Anexos na conversa", "Fila de mensagens", "Status line"… ----------
+   * Todos seguem o mesmo caminho na compra: assinar e a espera do pagamento. Depois, o módulo do app liga e desliga
+   * no cartão, e o adicional com repositório (o Tema, as Sugestões e os da tabela, como a Fila de mensagens) instala
+   * o módulo dele. Cada um guarda o seu estado de tela (ocupado, espera, erro) e desenha o cartão pela vista pura dele
+   * (cartaoAnexos…). O adicional da tabela não tem vista própria aqui: o cartão sai do `recurso.json` dele
+   * (vistaDoAdicional).
    */
   type DepAdicional = NonNullable<ModulosPageDeps["anexos"]>;
-  interface Adicional { rotulo: string; icone: "paperclip" | "message-square-more" | "sliders-horizontal" | "plug" | "users-round" | "smartphone" | "sparkles" | "palette" | "message-circle-question"; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
+  interface Adicional { rotulo: string; icone: NomeIcone; classe: string; descricao: string; vista(e: AnexosEstado): VistaCartaoAnexos; dep: DepAdicional; configurar: (() => void) | null; /** Onde ele age, embaixo do nome ("Conversa"). */ area: string; /** O adicional que é também um módulo, pela tabela (src/shared/adicionais.ts): o módulo na máquina e o repositório que o Instalar importa. null = os que têm o caminho escrito à mão (o Tema, as Sugestões) e os que não são módulo. */ modulo: { id: string; repo: string } | null; ocupado: boolean; espera: EsperaCompra | null; erro: string | null; info: string | null; timer: ReturnType<typeof setTimeout> | null }
   const novoAdicional = (rotulo: string, ic: Adicional["icone"], classe: string, descricao: string, vista: Adicional["vista"], dep: DepAdicional, configurar: (() => void) | null = null, area = "Conversa"): Adicional =>
-    ({ rotulo, icone: ic, classe, descricao, vista, dep, configurar, area, ocupado: false, espera: null, erro: null, info: null, timer: null });
+    ({ rotulo, icone: ic, classe, descricao, vista, dep, configurar, area, modulo: null, ocupado: false, espera: null, erro: null, info: null, timer: null });
   const ax: Adicional | null = deps.anexos === null ? null : novoAdicional("Anexos na conversa", "paperclip", "modulo-cartao-anexos", DESCRICAO_ANEXOS, cartaoAnexos, deps.anexos);
-  const fx: Adicional | null = deps.fila === null ? null : novoAdicional("Fila de mensagens", "message-square-more", "modulo-cartao-fila", DESCRICAO_FILA, cartaoFila, deps.fila);
+  /**
+   * Os cartões dos adicionais que são recursos, pelo add-on. Seguem o padrão do Tema e das Sugestões (o direito é da
+   * conta e o módulo liga em cada máquina), com o módulo e o repositório vindos da tabela (src/shared/adicionais.ts) em
+   * vez de escritos aqui. A lista chega depois de a página montar e muda com o app aberto (`recursos:mudou`); o estado
+   * de tela de cada cartão (a espera do pagamento, o erro) fica guardado aqui.
+   */
+  const dosRecursos = new Map<string, Adicional>();
+  function adicionalDoRecurso(info: RecursoInfo): Adicional | null {
+    const dep = deps.adicionaisDeRecurso; const a = info.adicional; const regra = regraDoAdicional(a?.addon);
+    if (dep === null || a === null || regra === null) return null;
+    const pronto = dosRecursos.get(regra.addon);
+    if (pronto !== undefined) return pronto;
+    const addon = regra.addon;
+    // A vista só é pedida com o cartão à mostra (adicionalAparece), quando ela não é null. Ligar e desligar são do
+    // módulo, na ficha dele: o `mudar` do cartão não tem o que fazer.
+    const ad = novoAdicional(info.rotulo, ehIcone(a.icone) ? a.icone : "blocks", `modulo-cartao-${info.id}`, info.descricao, (e) => vistaDoAdicional(e, moduloNaMaquina(regra.modulo), a, regra.slug)!,
+      { estado: () => dep.estado(addon), assinar: () => dep.assinar(addon), conferir: () => dep.conferir(addon), mudar: () => Promise.resolve() }, null, a.area);
+    ad.modulo = { id: regra.modulo, repo: regra.repo };
+    dosRecursos.set(addon, ad);
+    return ad;
+  }
+  /** O cartão de um adicional que é recurso aparece? Com o estado lido e, sem o direito, só com ele à venda neste canal (como o do Tema). */
+  function adicionalAparece(info: RecursoInfo): boolean {
+    const a = info.adicional; const regra = regraDoAdicional(a?.addon); const e = regra === null ? null : deps.adicionaisDeRecurso?.estado(regra.addon) ?? null;
+    return a !== null && regra !== null && e !== null && vistaDoAdicional(e, moduloNaMaquina(regra.modulo), a, regra.slug) !== null;
+  }
   // A vista da Status line lê o `peloPro` do estado dela; o main sempre o manda (StatuslineEstado).
   const sx: Adicional | null = deps.statusline === null ? null : novoAdicional("Status line", "sliders-horizontal", "modulo-cartao-statusline", DESCRICAO_STATUSLINE, (e) => cartaoStatusline({ peloPro: false, ...e }, deps.statusline?.configurar != null), deps.statusline, deps.statusline.configurar);
   // O do Controle externo lê o `peloPro` do estado dele, como a Status line; liberado, leva a Configurações.
@@ -775,6 +810,9 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     // O das Sugestões segue o mesmo caminho, com o repositório e o módulo dele.
     if (ad === gx && acao === "instalar") { instalarDe(REPO_SUGESTOES); return; }
     if (ad === gx && (acao === "abrir" || acao === "ligar")) { abrirFicha(MODULO_SUGESTOES, acao === "ligar"); return; }
+    // E os adicionais da tabela (hoje, a Fila de mensagens), cada um com o módulo e o repositório da regra dele.
+    if (ad.modulo !== null && acao === "instalar") { instalarDe(ad.modulo.repo); return; }
+    if (ad.modulo !== null && (acao === "abrir" || acao === "ligar")) { abrirFicha(ad.modulo.id, acao === "ligar"); return; }
     // O do Acesso pela web também se instala; nele "ligar" é permitir o acesso (segue abaixo), e ligar o módulo tem nome próprio.
     if (ad === wx && acao === "instalar") { instalarDe(REPO_ACESSO_WEB); return; }
     if (ad === wx && (acao === "abrir" || acao === "ligar-modulo")) { abrirFicha(MODULO_ACESSO_WEB, acao === "ligar-modulo"); return; }
@@ -799,7 +837,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     topo.append(el("span", `pill modulo-selo ${v.selo.classe}`, v.selo.texto));
     c.append(topo, el("strong", "", ad.rotulo), el("span", "hint", ad.area), el("p", "hint modulo-cartao-desc", ad.descricao));
     if (ad.espera !== null && !e.liberado) {
-      c.append(el("p", "hint", textoDaEspera(ad.espera, ad.rotulo).replace("os módulos liberam aqui", ad === tx || ad === gx || ad === wx ? "o cartão passa a Instalar" : "o cartão passa a Ligar")));
+      c.append(el("p", "hint", textoDaEspera(ad.espera, ad.rotulo).replace("os módulos liberam aqui", ad === tx || ad === gx || ad === wx || ad.modulo !== null ? "o cartão passa a Instalar" : "o cartão passa a Ligar")));
       const a = el("div", "admin-actions");
       a.append(btn(ad.ocupado ? "Conferindo…" : "Já paguei, conferir", "btn-primary", () => { void adConferir(ad, false); }, ad.ocupado));
       a.append(btn("Voltar à oferta", "btn-ghost", () => { pararAd(ad); ad.espera = null; render(); }));
@@ -817,7 +855,13 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   /** "Adicionais": o que se assina à parte e vale em qualquer app com conversa (os anexos, a fila de mensagens e a status line). */
   function blocoAdicionais(): HTMLElement | null {
-    const lista = [ax, fx, esforcoAparece() ? ex : null, mx, sx, cx, temaAparece() ? tx : null, sugestoesAparece() ? gx : null, acessoWebAparece() ? wx : null].filter((a): a is Adicional => a !== null);
+    // Os adicionais que são recursos: cada um no lugar que o cartão dele tinha quando o código morava aqui (a Fila de
+    // mensagens, depois dos Anexos); o que não tem lugar marcado vai para o fim.
+    const recursos = new Map<string, Adicional>();
+    for (const info of deps.adicionaisDeRecurso?.lista() ?? []) { const ad = adicionalAparece(info) ? adicionalDoRecurso(info) : null; if (ad !== null && info.adicional !== null) recursos.set(info.adicional.addon, ad); }
+    const lugarDe = (addon: string): Adicional | null => { const ad = recursos.get(addon) ?? null; recursos.delete(addon); return ad; };
+    const fx = lugarDe("meu-bot-fila");
+    const lista = [ax, fx, esforcoAparece() ? ex : null, mx, sx, cx, temaAparece() ? tx : null, sugestoesAparece() ? gx : null, acessoWebAparece() ? wx : null, ...recursos.values()].filter((a): a is Adicional => a !== null);
     if (lista.length === 0) return null;
     const box = el("div", "modulos-bloco");
     box.append(el("h3", "", "Adicionais"), el("p", "hint modulos-origem", "Assinados à parte, na sua conta meu-bot; depois de assinar, é só ligar aqui."));

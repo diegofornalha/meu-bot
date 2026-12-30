@@ -151,8 +151,23 @@ export const getModulosRepo = (): string => file.modulosRepo;
 export const getInspectorModulo = (): boolean => moduloDoAppEmAlguma(file.modulosDoAppHosts, MODULO_INSPECTOR);
 /** Adicional "Anexos na conversa": a escolha deste app na página Módulos (null = nunca escolheu). */
 export const getAnexosEscolha = (): boolean | null => file.anexos;
-/** Adicional "Fila de mensagens": a escolha deste app na página Módulos (null = nunca escolheu). */
-export const getFilaEscolha = (): boolean | null => file.fila;
+/**
+ * Um adicional que segue o padrão do Tema (src/shared/adicionais.ts; hoje, a Fila de mensagens): as máquinas em que o
+ * módulo dele está ligado, pela última vez que o app leu os módulos de cada uma.
+ */
+export const hostsDoAdicional = (modulo: string): readonly string[] => file.adicionaisHosts[modulo] ?? [];
+/** Anota o que a máquina disse; devolve se mudou (quem anota confere os recursos de novo e avisa as janelas). */
+export function setAdicionalHost(modulo: string, host: string, ligado: boolean): boolean {
+  const antes = hostsDoAdicional(modulo);
+  if (!isValidHost(host) || antes.includes(host) === ligado) return false;
+  const depois = ligado ? [...antes, host] : antes.filter((h) => h !== host);
+  const novo: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries(file.adicionaisHosts)) if (k !== modulo) novo[k] = v;
+  if (depois.length > 0) novo[modulo] = depois;
+  file.adicionaisHosts = novo;
+  try { persist(); } catch { /* cortesia: a próxima leitura dos módulos anota de novo */ }
+  return true;
+}
 export const getControleRemoto = (): { ligado: boolean; execucao: boolean; porta: number | null; grupos: GrupoMcp[] | null; token: string } => ({ ligado: file.mcpLigado, execucao: file.mcpExecucao, porta: file.mcpPorta, grupos: file.mcpGrupos, token: file.mcpToken });
 export function setControleRemoto(patch: { ligado?: boolean; execucao?: boolean; porta?: number | null; grupos?: GrupoMcp[] | null; token?: string }): void {
   if (patch.ligado !== undefined) file.mcpLigado = patch.ligado;
@@ -318,7 +333,6 @@ export const settingsView = (host?: string): SettingsView => ({
   abaFixa: file.abaFixa,
   modulosDoApp: file.modulosDoAppHosts,
   anexos: file.anexos,
-  fila: file.fila,
   modulosRepo: file.modulosRepo,
 });
 /**
@@ -394,7 +408,6 @@ export function updateSettings(update: SettingsUpdate, host?: string): SettingsV
   if (update.recursosAvancados !== undefined) file.recursosAvancados = update.recursosAvancados === true;
   if (update.aceleracaoHardware !== undefined) file.aceleracaoHardware = update.aceleracaoHardware === true;
   if (update.anexos !== undefined) file.anexos = update.anexos === true;
-  if (update.fila !== undefined) file.fila = update.fila === true;
   if (update.modulosRepo !== undefined) {
     const url = typeof update.modulosRepo === "string" ? update.modulosRepo.trim() : "";
     if (url !== "" && !repoValido(url)) throw new Error("Endereço do repositório inválido: use https://…, ssh://… ou git@servidor:dono/nome.git.");

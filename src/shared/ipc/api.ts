@@ -10,7 +10,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AnexosEstado, EsforcoEstado, FilaEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AdicionalEstado, AnexosEstado, EsforcoEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
 import type { PreviaClaudeCode, SessaoClaudeCode } from "./importar-claude";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
@@ -365,12 +365,16 @@ export interface MeuBotClientApi {
   /** "Assinar" do cartão em Módulos: o checkout do adicional de anexos no navegador. */
   anexosAssinar(): Promise<ModuloAssinarResultado>;
   anexosEscolher(): Promise<AnexoEscolhido[]>;
-  /** O adicional da fila de mensagens: liberada e ligada (escrever durante a resposta), ou a oferta. */
-  filaEstado(): Promise<FilaEstado>;
-  /** Relê a conta (depois da compra no Marketplace) e devolve o estado da fila. */
-  filaConferir(): Promise<FilaEstado>;
-  /** "Assinar" do cartão em Módulos: o checkout do adicional da fila no navegador. */
-  filaAssinar(): Promise<ModuloAssinarResultado>;
+  /**
+   * Um adicional com repositório (src/shared/adicionais.ts; hoje, a Fila de mensagens), pelo add-on: o direito, se o
+   * módulo dele estava ligado na máquina desta janela e, sem o direito, a oferta. O add-on que não é um adicional da
+   * tabela é recusado.
+   */
+  adicionalEstado(addon: string): Promise<AdicionalEstado>;
+  /** Relê a conta (depois da compra no Marketplace) e devolve o estado do adicional. */
+  adicionalConferir(addon: string): Promise<AdicionalEstado>;
+  /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
+  adicionalAssinar(addon: string): Promise<ModuloAssinarResultado>;
   /** O adicional Status line: liberada (super admin, Pro ou o adicional na conta), ou a oferta. */
   /** Acesso pela web (add-on meu-bot-acesso-web): o estado, a compra, a chave de ligar e "Remover acesso" de um navegador. */
   acessoWebEstado(): Promise<AcessoWebEstado>;

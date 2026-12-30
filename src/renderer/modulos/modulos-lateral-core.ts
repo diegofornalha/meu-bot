@@ -7,7 +7,19 @@
  * A escolha é por máquina, neste computador (localStorage da janela, chave por host): cada máquina tem os seus módulos.
  * Guarda o id e o nome, para a linha aparecer ao abrir a janela sem esperar a lista de módulos da máquina.
  */
+import { regraDoModulo } from "../../shared/adicionais.js";
+import { ehModuloDoApp } from "../../shared/modulos-do-app.js";
+
 export interface ModuloNaLateral { id: string; rotulo: string }
+
+/**
+ * O módulo ligado ganha linha sozinho em Páginas? Não o que só liga, nesta máquina, um recurso que aparece em outro
+ * lugar do app: os módulos do app que se instalam (a cobrinha na tela sem abas, a linha Inspector, o cartão do Acesso
+ * pela web) e o módulo de um adicional da tabela (a Fila de mensagens, acima da caixa de escrever). Não têm página, e
+ * com a linha do módulo o Inspector ficaria duas vezes em Páginas. "Mostrar na lateral", na ficha, segue valendo para
+ * quem quiser a linha (ela abre a ficha).
+ */
+export const ganhaLinhaSozinho = (id: string): boolean => !ehModuloDoApp(id) && regraDoModulo(id) === null;
 
 /** O mesmo formato de id que o main aceita num manifesto (modulos-core.ts): vira pedaço de id de elemento. */
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;

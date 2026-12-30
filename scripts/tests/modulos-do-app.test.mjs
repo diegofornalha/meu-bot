@@ -132,10 +132,49 @@ test("quem ligou o Acesso pela web antes de o módulo existir não é desligado 
   assert.equal(e.semModulo, 0); assert.equal(e.parou, 0); assert.equal(e.avisos.length, 0);
 });
 
+test("a leitura de quando a janela abre avisa módulo por módulo: quem nunca teve não perde nada, e o que saiu por fora sai", async (t) => {
+  // licenca/adicional.ts › lerModulosNaAbertura entrega o que a máquina disse de cada módulo pedido (ligado ou não) pelo
+  // mesmo aviso do ligar e do desligar (ipc/client.ts › mudouModulo). Para o módulo ausente isso é um "desligado".
+  const { e, m } = montar(t);
+  for (const { modulo } of T.MODULOS_DO_APP) m.moduloDoAppMudou("local", modulo, false);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(e.mapa, {}); assert.equal(e.avisos.length, 0);
+  assert.equal(e.semModulo + e.parou, 0, "o Acesso pela web ligado de antes de o módulo existir continua ligado");
+  // Instalado por outro computador (ou por outro app deste Mac): a abertura da janela traz, sem passar pela página Módulos.
+  m.moduloDoAppMudou("local", "cobrinha", true); m.moduloDoAppMudou("local", "acesso-web", true);
+  assert.deepEqual(e.mapa, { cobrinha: ["local"], "acesso-web": ["local"] }); assert.equal(e.avisos.length, 2);
+  // Removido por fora: a leitura seguinte tira, e o acesso desliga porque era a última máquina.
+  m.moduloDoAppMudou("local", "acesso-web", false);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(e.mapa, { cobrinha: ["local"] }); assert.equal(e.semModulo, 1);
+});
+
+test("a leitura de verdade com o main de mentira: a máquina muda não desliga nada, e a que diz desligado na última para os dois", async (t) => {
+  const { criarLeituraDosModulos, criarImportacoes } = require("../../dist/main/licenca/adicional-core.js");
+  const { e, m } = montar(t, { "acesso-web": ["vps"], inspector: ["vps"], cobrinha: ["vps", "local"] });
+  let resposta = null; const erros = [];
+  const ler = criarLeituraDosModulos({ ler: async () => resposta, agora: () => 1_000_000, erro: (maquina, x) => { erros.push(x); }, importacoes: criarImportacoes() });
+  const IDS = T.MODULOS_DO_APP.map((x) => x.modulo);
+  const naJanela = (host) => { ler(host, IDS, (id, ligado) => { m.moduloDoAppMudou(host, id, ligado); }); };
+  const assentar = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); };
+  // A máquina não respondeu (o túnel caiu, a senha venceu): fica o que o app sabia, e nada para.
+  naJanela("vps"); await assentar();
+  assert.deepEqual(e.mapa, { "acesso-web": ["vps"], inspector: ["vps"], cobrinha: ["vps", "local"] });
+  assert.equal(e.semModulo + e.parou + e.avisos.length, 0);
+  // Ela respondeu, e os módulos saíram de lá por outro computador: a cobrinha segue na outra máquina; o Inspector e o
+  // Acesso pela web estavam só nesta, e param.
+  resposta = { cobrinha: false, inspector: false, "acesso-web": false };
+  naJanela("vps"); await assentar();
+  assert.deepEqual(e.mapa, { cobrinha: ["local"] });
+  assert.equal(e.parou, 1, "a interface do Inspector não fica de pé sem o módulo");
+  assert.equal(e.semModulo, 1, "o acesso pela web desliga: o módulo saiu da última máquina");
+  assert.deepEqual(erros, []);
+});
+
 test("o encanamento: toda listagem e todo ligar, desligar e remover passam por aqui, e as configurações guardam o mapa", () => {
   const cliente = ler("src/main/ipc/client.ts");
-  assert.match(cliente, /const comTema = \(host: string, listas: ModulosLista\[\]\): ModulosLista\[\] => \{ anotarModulosDoTema\(host, listas\); anotarModulosDoApp\(host, listas\); return listas; \};/);
-  assert.match(cliente, /const mudouModulo = \(host: string, id: string, ligado: boolean\): void => \{ moduloMudou\(host, id, ligado\); moduloDoAppMudou\(host, id, ligado\); \};/);
+  assert.match(cliente, /const comTema = \(host: string, listas: ModulosLista\[\]\): ModulosLista\[\] => \{ anotarModulosDoTema\(host, listas\); anotarModulosDoApp\(host, listas\); if \(anotarModulosDosAdicionais\(host, listas\)\) reaplicarRecursos\(\); return listas; \};/);
+  assert.match(cliente, /const mudouModulo = \(host: string, id: string, ligado: boolean\): void => \{ moduloMudou\(host, id, ligado\); moduloDoAppMudou\(host, id, ligado\); if \(moduloDoAdicionalMudou\(host, id, ligado\)\) reaplicarRecursos\(\); \};/);
   for (const [canal, ligado] of [["ligar", "true"], ["desligar", "false"], ["remover", "false"]]) assert.match(cliente, new RegExp(`handleClient\\("modulos:${canal}"[^\\n]*if \\(r\\.ok\\)[^\\n]*mudouModulo\\(h\\.host, id, ${ligado}\\)`), canal);
   const guardado = ler("src/main/app/settings.ts");
   assert.match(guardado, /export const getModulosDoAppHosts = \(\): MaquinasDosModulos => file\.modulosDoAppHosts;/);
@@ -157,8 +196,11 @@ test("a página Módulos: a cobrinha e o Acesso pela web começam em Instalar, p
   // O cartão lê o módulo na lista da máquina (o mesmo caminho do Tema pelo chat), e a cobrinha recém-instalada toma a tela sem abas.
   assert.match(pagina, /const v = cartaoCobrinha\(moduloNaMaquina\(MODULO_COBRINHA\), cb\.ligada\(\), daTelaVazia\(\)\?\.rotulo \?\? null\);/);
   assert.match(pagina, /if \(cobrinhaAntes === false && agora\) escolherTelaVazia\(null\);/);
-  // Nenhum dos três ganha linha na lateral sozinho: não têm página, e o Inspector já tem a dele em Páginas.
-  assert.match(pagina, /incluirLigados\(renomearNaLateral\(antes, todos\), decididos\(\), todos\.filter\(\(m\) => !ehModuloDoApp\(m\.id\)\)\.map\(/);
+  // Nenhum dos três ganha linha na lateral sozinho: não têm página, e o Inspector já tem a dele em Páginas. A regra é
+  // uma só, com o módulo dos adicionais da tabela (modulos-lateral-core.ts › ganhaLinhaSozinho; o teste dela está em
+  // modulos-lateral.test.mjs).
+  assert.match(pagina, /incluirLigados\(renomearNaLateral\(antes, todos\), decididos\(\), todos\.filter\(\(m\) => ganhaLinhaSozinho\(m\.id\)\)\.map\(/);
+  assert.match(ler("src/renderer/modulos/modulos-lateral-core.ts"), /export const ganhaLinhaSozinho = \(id: string\): boolean => !ehModuloDoApp\(id\) && regraDoModulo\(id\) === null;/);
   // O jogo é grátis e tem repositório: fica sempre em "Módulos gratuitos", também no app que não oferece os agentes.
   const gratis = pagina.slice(pagina.indexOf("function blocoGratuitos()"), pagina.indexOf("function cartaoDoCrm("));
   assert.match(gratis, /if \(!deps\.gratuitos && deps\.cobrinha === null\) return null;/);

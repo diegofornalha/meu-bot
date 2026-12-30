@@ -17,6 +17,60 @@ Configurações › Recursos. O core fica com o encaixe e com o que serve a todo
 - **É o mesmo desenho da página própria de um derivado** ([derivados.md](derivados.md#página-própria-extensão)):
   pasta `codigo/`, compilada pelo core com o `tsc` dele, e uma API estreita entregue por argumento.
 
+## Recurso que é um adicional (29 dez 2026)
+
+Os adicionais da página Módulos (Fila de mensagens, Anexos na conversa, Status line…) nasceram com o código dentro
+deste repositório. A decisão do usuário em 29 dez 2026 é dar a cada um o **repositório dele**, para o app ficar com o
+encaixe e com o que serve a todos, sem a pessoa perder função nenhuma. E o padrão é o do Tema pelo chat (palavras
+dele, no mesmo dia: "todos os outros devem seguir esse padrão"): o cartão do adicional **instala** um módulo do
+repositório dele, e o módulo passa a aparecer em Meus módulos, onde se atualiza e se remove.
+
+Por isso o repositório de um adicional leva **duas partes**:
+
+- **O módulo** (`modulos.json` e a pasta dele, [modulos.md](modulos.md)): o que a pessoa instala em cada máquina. É
+  ele estar ligado numa máquina que liga o adicional nas janelas dela.
+- **O recurso** (`recurso.json` e `codigo/`): o código da janela. É o único jeito de código de janela morar fora do
+  `meu-bot` (o módulo de repositório roda na máquina do agente e não alcança a janela; plugin solto, os fuses não
+  deixam). Entra no empacotamento, do commit aprovado, como todo recurso.
+
+O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, contrato 2) e muda em quatro pontos:
+
+- **O cartão dele fica no bloco "Adicionais" da página Módulos**, não em Configurações › Recursos (onde ele nem
+  aparece), com os estados do cartão do Tema: sem o direito, a oferta (Assinar e a espera do pagamento); com o direito
+  e sem o módulo na máquina, "Falta instalar" e **Instalar**, que abre a prévia de Meus módulos com o repositório dele;
+  instalado e ligado, o selo do módulo e "Abrir o módulo"; desligado, **Ligar**.
+- **Roda só com as duas coisas**: o direito (o add-on na conta, o super admin ou o teste grátis) e o módulo ligado
+  **naquela máquina**. A janela de uma máquina sem o módulo não monta o código.
+- **Quem libera fica no core**, na tabela `ADICIONAIS_DO_APP` (`src/shared/adicionais.ts`): o add-on, o recurso que
+  traz o código, o módulo e o repositório que o cartão instala, a página no Marketplace e se o teste grátis inclui. O
+  repositório do adicional não decide a própria licença: o manifesto só cita o add-on, e `parseManifesto` recusa o
+  add-on que a tabela não tem e o recurso que não é o dela (outro recurso não se passa pela Fila). Importar o módulo
+  sem ter o adicional não libera nada: o módulo liga, e o cartão segue sendo a oferta. O preço mora no catálogo da
+  conta, como antes.
+- **O empacotamento confere o módulo** (`conferirModuloDoAdicional`, `scripts/recursos.mjs`): o repositório tem de
+  trazer o `modulos.json`, lido pelo leitor do app, com um módulo só, de `produto` igual ao add-on e com o id da
+  tabela, e os dois scripts na pasta dele. O cartão procura esse id na máquina: com outro, ele diria "Falta instalar"
+  para sempre. O código do módulo não entra no app; só é conferido.
+
+O primeiro é a **Fila de mensagens**: [meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila), na organização
+`meu-bot-modulos`, com o nome do add-on. Os outros seguem a mesma receita, um por PR:
+
+1. Repositório novo do molde da Fila: `modulos.json` e a pasta do módulo (um só, `produto` igual ao add-on),
+   `recurso.json` com `api: 2` e `adicional`, `codigo/`, `contrato/` e `tests/`. Público, em `meu-bot-modulos`,
+   com o nome do add-on.
+2. Uma linha em `ADICIONAIS_DO_APP`, com a regra que o adicional já tinha (o teste inclui?) e o módulo e o repositório
+   dele.
+3. O código e os testes dele saem daqui e vão para lá. O que ele precisa do app e a API ainda não dá entra no
+   contrato, **para todos**: nada de atalho só para um recurso. A chave de liga-e-desliga dele em `settings.json`
+   sai: quem liga é o módulo, por máquina.
+4. O hash do commit em `recursos.json`, com o mesmo repositório da tabela, e a prova na tela: o cartão em "Falta
+   instalar", a prévia, o módulo em Meus módulos, a função na máquina que tem o módulo e a falta dela na que não tem.
+5. No changelog, a frase para quem já usava: instalar uma vez em cada máquina onde quer o adicional.
+
+O que **não** vira recurso: o que é de todos (a conversa, o envio, a página Módulos, o portão das licenças) e o
+adicional que é só uma regra sobre algo de todos. O custo fica escrito: mudar o código de um adicional passa a ser um
+commit no repositório dele mais um PR aqui trocando o hash.
+
 ## O que o repositório de um recurso tem
 
 ```
@@ -25,12 +79,38 @@ codigo/main.ts      processo principal: exporta `ativar(api)` e devolve `{ encer
 codigo/pagina.ts    janela: exporta `montar(api)` e devolve `{ desmontar }`
 codigo/estilo.css   opcional: o estilo do que a página põe na tela
 codigo/…            os arquivos que esses dois importam
+modulos.json        só no de um adicional: a ficha do módulo que o cartão instala (um só, `produto` igual ao add-on)
+<pasta do módulo>/  só no de um adicional: `instalar.sh` e `desinstalar.sh`, rodados na máquina (modulos.md)
 ```
 
 `recurso.json`: `id` (minúsculas, dígitos e hífen, 2 a 31 caracteres; vira pasta no asar e chave em settings.json),
-`api` (a versão do contrato, hoje `1`), `rotulo` (até 60 caracteres, o texto do interruptor), `descricao` (até 300, a
-frase embaixo dele) e `versao`. Quem lê e recusa é um só, `parseManifesto` (`src/main/recursos/recursos-core.ts`),
-usado pelo empacotamento e pelo app aberto.
+`api` (a versão do contrato: `1` ou `2`), `rotulo` (até 60 caracteres, o texto do interruptor ou o nome do cartão),
+`descricao` (até 300, a frase embaixo dele) e `versao`. Quem lê e recusa é um só, `parseManifesto`
+(`src/main/recursos/recursos-core.ts`), usado pelo empacotamento e pelo app aberto.
+
+O contrato **2** só acrescenta (o recurso que fala 1 segue valendo, sem mudar nada): a `conversa` na janela e, no
+manifesto, o campo `adicional`, que só vale com `"api": 2`:
+
+```json
+"adicional": {
+  "addon": "meu-bot-fila",
+  "icone": "message-square-more",
+  "area": "Conversa",
+  "genero": "a",
+  "falta": "Instale nesta máquina: o módulo já sai ligado, e o que você mandar durante a resposta entra na fila acima da caixa.",
+  "ligado": "Nesta máquina, o que você manda enquanto o agente responde entra na fila acima da caixa.",
+  "desligado": "Ligue o módulo para escrever a próxima mensagem sem esperar a resposta acabar.",
+  "venda": "Sem o adicional, a caixa de escrever espera o agente terminar. Com ele, você escreve as próximas mensagens durante a resposta e elas seguem sozinhas, uma de cada vez."
+}
+```
+
+`addon` é o add-on que libera (tem de estar em `ADICIONAIS_DO_APP`, para este recurso); `icone`, um nome da lista do
+app (`src/renderer/lib/icones.ts`; o que ela não tem vira o ícone padrão); `area`, onde ele age, embaixo do nome no
+cartão (até 40 caracteres); `genero`, `"o"` ou `"a"`, a concordância de "Incluído" e "Assinado"; `falta`, `ligado`
+e `desligado`, a frase do cartão com o módulo fora da máquina, ligado nela e desligado (até 200 cada); `venda`, o
+que muda para quem assina, antes do preço (até 300). O selo, a origem ("Assinada na sua conta."), o preço e os botões
+são do core, iguais para todos e iguais aos do cartão do Tema (`vistaDoAdicional`,
+`src/renderer/recursos/adicional-core.ts`).
 
 O código segue as regras do derivado (`importProibido`, `scripts/derivado-codigo.mjs`): só `import type` do contrato
 (`meu-bot/recurso-main`, `meu-bot/recurso-pagina`), os arquivos da própria `codigo/` e, no processo principal, os
@@ -58,6 +138,29 @@ cópia para o `tsc` dele). `ativar(api)` roda uma vez quando o recurso é ligado
 `invocar(nome, payload)`, `aoEvento(ouvinte)` e, para a barra do Navegador, `navegador.botao()` (um botão e o menu
 suspenso dele, o mesmo `.nav-menu` do 🧩), `abaAtiva()`, `aoMudarAba(ouvinte)` e `nota(texto)`.
 
+Desde o contrato 2, a **conversa** (`api.conversa`): as abas de conversa desta janela e a caixa de escrever. Todo
+`conversa` é o id de uma conversa; o recurso guarda o que quiser por id.
+
+| `api.conversa.` | Para quê |
+|---|---|
+| `ativa()`, `ocupada(conversa)` | A conversa à frente (ou `null`); se ela está aberta com uma resposta em andamento |
+| `aoMudar(ouvinte)` | A caixa de escrever foi repintada (outra conversa à frente, resposta que começou ou terminou): é a hora de redesenhar |
+| `aoMandarDuranteAResposta(dica, ficar)` | Fica com o que a pessoa manda enquanto a conversa responde: a caixa segue livre, mostra `dica` e entrega cada mensagem a `ficar(conversa, texto)` em vez de mandá-la. Só texto: com anexos, nada sai da caixa. Sem ninguém inscrito, a caixa trava até a resposta acabar |
+| `aoTerminarTurno(ouvinte)` | A resposta terminou: `"ok"`, `"cancelado"`, `"recusado"` ou `"erro"`. A conversa ainda está ocupada |
+| `aoLiberar(ouvinte)` | A conversa aceita outra mensagem; `fim` é como o turno terminou. Vem sempre depois do `aoTerminarTurno` do mesmo turno: o app espera o aviso do fim antes de soltar a conversa (`src/renderer/lib/envio-core.ts › criarVoltaDoTurno`). `null` = o turno acabou sem aviso (o pedido foi recusado antes de começar) |
+| `aoMandarAMao(ouvinte)` | Uma mensagem vai sair pela caixa, pela retomada depois do limite, pelo controle externo ou pelo `enviar` de um recurso |
+| `aoFechar(ouvinte)` | A conversa saiu das abas desta janela: o que o recurso guardava dela não serve mais |
+| `enviar(conversa, texto)` | Manda como um envio à mão, esteja a conversa à frente ou não; devolve `"ok"`, `"fechada"`, `"ocupada"` ou `"desconhecida"` |
+| `porNaCaixa(conversa, texto)` | Põe o texto na caixa da conversa (no rascunho dela, se não está à frente), numa linha nova |
+| `focarCaixa()` | Devolve o foco à caixa, depois do clique num botão do recurso |
+| `acimaDaCaixa()` | O espaço do recurso acima do campo de escrever, dentro do cartão dele: um elemento vazio, um por recurso |
+
+Ao desmontar, o core chama o `desmontar` do recurso (que ainda fala com a conversa: a Fila devolve à caixa o que
+esperava), solta os ouvintes dele e tira o que ele pôs acima da caixa. Para desenhar, o recurso usa os tokens do app
+(`src/renderer/tokens.css`: `--s-*`, `--r-*`, `--fg`, `--muted`, `--line`, `--accent`…) e as classes de botão e de texto
+(`btn btn-ghost btn-small`, `hint`), que valem no claro e no escuro; o resto vai no `estilo.css` dele, pensado
+primeiro para o iPhone Duo fechado e para 360 px.
+
 O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesma função, do mesmo módulo já carregado.
 
 ## Como o core encaixa
@@ -66,10 +169,46 @@ O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesm
   `recurso:evento`. `despacharRecursoInvoke` recusa o recurso que o app não tem, o desligado, o que não carregou e o
   canal que ninguém registrou. Ligar e listar: `recursos:lista`, `recursos:ligar`, e `recursos:mudou` para todas as
   janelas.
-- **Quem liga** é `settings.recursosLigados` (lista de ids, padrão vazia). `src/main/recursos/recursos.ts` lê o que veio
+- **Quem liga** o recurso comum é `settings.recursosLigados` (lista de ids, padrão vazia). `src/main/recursos/recursos.ts` lê o que veio
   no pacote (`dist/main/recursos-codigo/<id>/`), ativa os ligados e, a cada mudança, ativa ou encerra na hora, sem
   reabrir o app (`decidirRecursos`). Recurso que falha ao carregar fica no log e o app segue; a linha em Configurações
   diz que ele não carregou, e desligar e ligar tenta de novo.
+- **O recurso que é um adicional** roda com o direito e o módulo (`recursosQueRodam`). A regra pura é
+  `direitoAoAdicional`, `adicionalRodaNoApp` e `adicionalRodaNaMaquina` (`src/main/licenca/adicional-core.ts`), e
+  quem lê a conta e as máquinas é `src/main/licenca/adicional.ts`. No processo principal ele é ativado quando há o
+  direito e o módulo ligado em pelo menos uma máquina (o processo é um só para todas as janelas). Em cada janela,
+  `RecursoInfo.ligado` só é verdadeiro na da máquina que tem o módulo (`recursosInfo(maquina)`), e o `recurso:invoke`
+  vindo de outra é recusado como desligado. A lista de Configurações não o liga nem com o id escrito à mão no
+  `settings.json`, e `recursos:ligar` o recusa. O core confere de novo (`reaplicarRecursos`) quando a conta muda e
+  quando o módulo muda: comprar, instalar, ligar, desligar, remover e o fim do teste grátis valem na hora, em todas
+  as janelas. `RecursoInfo.adicional` traz o cartão.
+- **Em que máquina o módulo está ligado** fica em `settings.adicionaisHosts` (`{ <módulo>: [máquinas] }`, só os
+  módulos da tabela), ao lado do que o app já fazia para o Tema (`temaHosts`). Ele anota em três momentos: a cada
+  listagem dos módulos de uma máquina (`modulos:listar` e `modulos:atualizar-fonte`; máquina sem resposta não muda
+  nada), a cada ligar, desligar e remover (`anotarModulosDosAdicionais` e `moduloDoAdicionalMudou`), e numa leitura
+  só disso quando a janela da máquina abre (`lerModulosNaAbertura`, `src/main/licenca/adicional.ts`): a primeira
+  pergunta `adicional:estado` ou `tema:estado` da janela dispara um comando na máquina (o `estadoSh` dos módulos
+  da tabela, do Tema e dos módulos do app que se instalam, `MODULOS_DO_APP`, sem a lista inteira), e o que ela diz
+  passa pelo mesmo aviso do ligar e do desligar. A leitura vale por 5 minutos, e a máquina que não respondeu é lida
+  de novo na pergunta seguinte. É ela que faz o adicional valer para quem abre direto na conversa: sem ela, o módulo
+  instalado por outro computador (ou por outro app deste Mac, que guarda as configurações dele) só era percebido
+  quando a pessoa passava pela página Módulos. A leitura que cruza com uma importação de módulo deste app na mesma
+  máquina não vale (`importacoesDeModulo`): importar no lugar de outro repositório desliga o módulo antigo antes de
+  instalar o novo, e o "desligado" do meio da troca desligaria o que depende dele (o Acesso pela web, na última
+  máquina). Com uma importação em curso a leitura nem começa; a que começou durante a leitura a descarta, e a máquina
+  é lida de novo na pergunta seguinte.
+- **Um caminho só para o cartão**: os canais `adicional:estado`, `adicional:assinar` e `adicional:conferir` recebem o
+  add-on e recusam o que não está na tabela; a máquina é sempre a da janela que perguntou. Antes cada adicional tinha
+  os três canais dele (`fila:estado`…) e uma chave de liga-e-desliga em `settings.json` (`fila`), que saiu. Na
+  janela, `src/renderer/recursos/adicionais.ts` guarda o estado de cada um, e `vistaDoAdicional`
+  (`src/renderer/recursos/adicional-core.ts`) monta o cartão somando duas leituras: o direito e a lista de módulos
+  da própria página. A página Módulos o desenha pelo mesmo `novoAdicional` dos outros, no lugar que o cartão tinha;
+  o Instalar, o Ligar e o "Abrir o módulo" são os de Meus módulos (`instalarDe`, `abrirFicha`).
+- **A conversa se apresenta aos recursos** em `src/renderer/conversa/ganchos.ts`: o `renderer.ts` e o `envio.ts`
+  avisam a cada passo (caixa repintada, fim do turno, conversa liberada, envio à mão, conversa fechada) e os ganchos
+  repartem para quem se inscreveu. Ouvinte que lança fica no console e os outros seguem; o recurso que lança ao ficar
+  com uma mensagem não a engole (ela continua na caixa). O `<div id="acima-da-caixa">` do `index.html` é o espaço
+  genérico acima do campo: cada recurso ganha um bloco dele ali dentro.
 - **O core é dono dos ganchos do Navegador** (`src/main/navegador/nav-ganchos.ts`). O Electron aceita um
   `onResponseStarted` só por sessão: o core registra esse um, filtrado na união dos tipos pedidos, e reparte para os
   inscritos. Sem inscrito, a sessão não escuta nada. Encerrar o recurso solta as inscrições antes de chamar o
@@ -86,7 +225,11 @@ GitHub e o **hash inteiro** do commit (tag e ramo podem mudar de lugar; o hash, 
 um PR que troca o hash: passa pela revisão, e o build do Windows no CI busca o mesmo commit.
 
 `Produto.recursos` (`src/main/app/variant-core.ts`) diz quais ids cada app leva: o meu-bot e o app de teste
-dele (meu-bot-staging) levam o `baixar-midia`; os de administração e os derivados, nenhum. Um teste cobra que todo id de produto esteja na lista. O `scripts/package.mjs` chama
+dele (meu-bot-staging) levam o `baixar-midia` e os recursos que são adicionais (`RECURSOS_DE_ADICIONAL`, tirado de
+`ADICIONAIS_DO_APP`); os derivados levam só os que são adicionais, porque todo app com conversa sempre teve essas
+funções (o Compartilhado tem a Fila); os de administração não têm conversa e não levam nenhum. Um teste cobra que todo
+id de produto esteja na lista e que a entrada de um adicional aponte o repositório da linha dele em
+`ADICIONAIS_DO_APP`: o código da janela e o módulo que o cartão instala saem do mesmo endereço. O `scripts/package.mjs` chama
 `prepararRecursos` (`scripts/recursos.mjs`): busca o commit com `git fetch` (o git confere o conteúdo pelo hash),
 guarda a cópia em `build/recursos/<id>-<commit>/` e só a reaproveita enquanto ela é exatamente o commit (nada mexido,
 acrescentado nem escondido por `.gitignore`); compila para `dist/main/recursos-codigo/<id>/` e
@@ -104,15 +247,51 @@ node scripts/package.mjs --variant client-staging --recurso ../meu-bot-recurso-x
 
 `--recurso <pasta>` leva a pasta local no lugar do commit da lista (ou um recurso que ainda não está nela). Numa release
 (`--versao`) é recusado: o que é assinado e distribuído sai só do commit aprovado. O recurso de exemplo dos testes
-(`scripts/tests/fixtures/recurso-exemplo/`, um contador de respostas na barra) serve de ponto de partida.
+(`scripts/tests/fixtures/recurso-exemplo/`, um contador de respostas na barra) serve de ponto de partida; o de um
+adicional que usa a conversa é o `scripts/tests/fixtures/recurso-adicional/`.
+
+**Em dev, sem compilar os recursos o app abre sem eles**: o `npm run build` apaga `dist/`, e a Fila de mensagens (como
+qualquer adicional que virou recurso) só existe depois de `node scripts/recursos.mjs` (todos os da lista, do commit
+aprovado) ou `--pasta`. O cartão dela some da página Módulos e a caixa espera a resposta acabar. No app empacotado
+isso não acontece: o `package.mjs` sempre compila os do produto.
+
+**Para ver um adicional funcionando, falta o módulo dele na máquina.** Antes de o repositório ser publicado, importe-o
+da pasta: em Módulos › Meus módulos, cole o caminho dela no campo do link (precisa ser um repositório git; vale o
+último commit). Com o repositório publicado, o Instalar do cartão faz isso.
 
 ## Testes
 
-`recursos-core.test.mjs` (manifesto, registro, despacho, quem ativar), `nav-ganchos-core.test.mjs` (Referer, tipos da
-escuta), `recursos-janela.test.mjs` (montar, desmontar, falhas, ordem das mudanças) e `recurso-empacotar.test.mjs`
-(lista, busca do commit num repositório git temporário, cópia mexida, compilação e recusas).
+`recursos-core.test.mjs` (manifesto, o `adicional` com as quatro frases, o módulo do adicional, registro, despacho,
+quem ativar e quem roda), `nav-ganchos-core.test.mjs` (Referer, tipos da escuta), `recursos-janela.test.mjs` (montar,
+desmontar, falhas, ordem das mudanças, a conversa de cada recurso, Configurações sem os adicionais),
+`recurso-empacotar.test.mjs` (lista, quem leva o quê, o repositório do adicional igual ao da tabela, busca do commit
+num repositório git temporário, cópia mexida, compilação, recusas, o adicional sem o módulo dele e o recurso adicional
+de exemplo rodando sobre os ganchos), `ganchos-conversa.test.mjs` (o encaixe da conversa) e
+`adicional-de-recurso.test.mjs` (a tabela, o direito, o módulo por máquina e o cartão, estado por estado, comparado
+com o do Tema e o das Sugestões). A regra, a tela e o módulo da Fila são testados no repositório dela.
 
 ## O que ficou de fora
 
-- Recurso escolhido pela ficha de um app derivado: o derivado ainda não leva nenhum (`recursos: []`).
+- Recurso escolhido pela ficha de um app derivado: o derivado leva os que são adicionais e nenhum outro.
 - Repositório de recurso privado: o CI do Windows precisaria de credencial.
+- Adicional que o Pro inclui: a tabela ainda não tem o campo (a Fila não é do Pro), e o cartão diz "o Pro não inclui";
+  entra com o primeiro que precisar.
+- Adicional liberado pela licença da máquina: a tabela só olha a conta, como a Fila sempre fez. O Tema e as Sugestões
+  aceitam as duas; quando o código deles vier para o repositório de cada um, o campo entra.
+- O código dos outros adicionais ainda mora aqui: Anexos, Status line, Esforço do Claude, Inspector e Acesso pela web,
+  e também o do Tema pelo chat e o das Sugestões, que já têm o módulo no repositório deles. Cada um é uma PR própria,
+  pela receita acima. Mais contas do Claude (uma regra sobre o painel de contas, que é de todos) e o Controle externo
+  (o servidor usa quase o app inteiro) ficam para o fim, com os números dos anteriores na mão.
+
+## O que mudou para quem usa a Fila (29 dez 2026)
+
+A fila em si é a mesma: o mesmo bloco acima da caixa, os mesmos botões. Muda como ela se liga, e duas bordas:
+
+- **Instalar, por máquina.** O cartão deixou de ter Ligar e Desligar direto: com o adicional na conta ele mostra
+  "Falta instalar", e Instalar importa o módulo do repositório da Fila, que aparece em Meus módulos. A fila vale nas
+  conversas da máquina em que o módulo está ligado. Quem já usava instala uma vez em cada máquina onde a quer: a
+  escolha antiga (a chave `fila` de `settings.json`) não é mais lida, e até instalar a caixa espera a resposta acabar.
+- **Desligar ou remover o módulo com mensagens esperando** (ou perder o adicional) devolve as mensagens à caixa de
+  escrever de cada conversa. Antes, com a Fila desligada, as que já estavam na fila continuavam saindo.
+- **A pausa é da fila, não da conversa**: esvaziar à mão uma fila pausada (com o ✕) não deixa a pausa para a próxima
+  mensagem que entrar.
