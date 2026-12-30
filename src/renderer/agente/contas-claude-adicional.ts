@@ -1,7 +1,6 @@
 /**
  * Mais contas do Claude como adicional (add-on meu-bot-contas-claude), o estado na janela: a lista de contas, o tutorial
- * e o cartão da página Módulos desenham a partir dele; o main confere a conta (agente/contas-claude-adicional.ts). No
- * molde de conversa/statusline.ts.
+ * e o cartão da página Módulos desenham a partir dele; o main confere a conta (agente/contas-claude-adicional.ts).
  */
 import type { MaisContasEstado, ModuloAssinarResultado } from "../../shared/ipc";
 

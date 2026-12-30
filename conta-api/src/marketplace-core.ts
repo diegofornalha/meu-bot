@@ -125,7 +125,7 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     resumo: "A linha de uso embaixo da conversa: modelo, contexto, sessão, semana e espaço, sempre à vista.",
     descricao: "Embaixo de cada conversa, uma linha mostra o modelo que está respondendo, quanto do contexto já foi usado, a conta do Claude, quanto da sessão de 5 horas e da semana você já gastou e o espaço da máquina. Você escolhe o que aparece, e a mesma linha vale no Claude Code do terminal da máquina. Os avisos de limite continuam para todo mundo; o adicional é a linha sempre à vista. É uma assinatura mensal, para quem quer só a Status line; o plano Pro também a libera.",
     inclui: ["A linha de uso embaixo de cada conversa", "Modelo, contexto, conta, sessão (5 h), semana (7 dias) e espaço", "Escolher o que aparece, no app e no terminal da máquina"],
-    exige: "Depois do pagamento, a linha aparece embaixo da conversa, sem nada para instalar.",
+    exige: "Depois do pagamento, instale em Módulos › Status line: o módulo já sai ligado e a linha aparece embaixo da conversa. Instale uma vez em cada máquina em que quiser a linha.",
   },
   "meu-bot-controle-externo": {
     slug: "controle-externo", tipo: "app", nome: "Controle externo (MCP)",

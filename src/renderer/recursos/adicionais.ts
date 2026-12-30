@@ -1,5 +1,5 @@
 /**
- * Adicionais que seguem o padrão do Tema pelo chat (src/shared/adicionais.ts; hoje, a Fila de mensagens), o estado
+ * Adicionais que seguem o padrão do Tema pelo chat (a tabela de src/shared/adicionais.ts), o estado
  * deles nesta janela: quais recursos deste app são adicionais e, de cada um, o direito da conta e se o módulo estava
  * ligado nesta máquina, ou a oferta. O cartão de cada um na página Módulos (bloco Adicionais) desenha a partir daqui e
  * da lista de módulos da própria página; o main confere a conta e anota os módulos de cada máquina
@@ -21,6 +21,12 @@ const ouvintes: (() => void)[] = [];
 export const adicionaisDeRecurso = (): readonly RecursoInfo[] => recursos;
 /** O estado lido por último (null = ainda não chegou: o cartão espera para aparecer). */
 export const estadoDoAdicional = (addon: string): AdicionalEstado | null => estados.get(addon) ?? null;
+/**
+ * O adicional vale nesta janela agora? É o que o processo principal diz na lista dos recursos: o direito (da conta ou
+ * da licença desta máquina) e o módulo dele ligado nela. É a pergunta do que o core faz por um adicional sem código de
+ * janela para levar (a linha de uso da Status line). Antes de a lista chegar, não vale.
+ */
+export const adicionalLigado = (addon: string): boolean => recursos.some((r) => r.adicional?.addon === addon && r.ligado);
 /** O cartão da página Módulos repinta quando a lista ou um estado muda (compra conferida, módulo ligado, troca de conta). */
 export function aoMudarAdicionais(fn: () => void): void { ouvintes.push(fn); }
 
@@ -28,9 +34,9 @@ function avisar(): void {
   for (const fn of ouvintes) fn();
 }
 
-/** Lê o estado de novo (sem reler a conta na API). */
-export async function relerAdicional(addon: string): Promise<AdicionalEstado | null> {
-  try { estados.set(addon, await window.meuBot.adicionalEstado(addon)); avisar(); } catch { /* sem resposta: fica o último */ }
+/** Lê o estado de novo (sem reler a conta na API). `fresco`: a licença desta máquina acabou de mudar. */
+export async function relerAdicional(addon: string, fresco = false): Promise<AdicionalEstado | null> {
+  try { estados.set(addon, await window.meuBot.adicionalEstado(addon, fresco)); avisar(); } catch { /* sem resposta: fica o último */ }
   return estadoDoAdicional(addon);
 }
 /** "Já assinei: conferir" e a espera do pagamento: relê a conta na API. */
@@ -42,7 +48,13 @@ export async function conferirAdicional(addon: string): Promise<AdicionalEstado>
 }
 export const assinarAdicional = (addon: string): Promise<ModuloAssinarResultado> => window.meuBot.adicionalAssinar(addon);
 
-const relerTodos = (): void => { for (const r of recursos) if (r.adicional !== null) void relerAdicional(r.adicional.addon); };
+const relerTodos = (fresco = false): void => { for (const r of recursos) if (r.adicional !== null) void relerAdicional(r.adicional.addon, fresco); };
+/**
+ * A janela releu a licença desta máquina e ela veio diferente (o admin aplicou ou tirou o plano com o app aberto): os
+ * adicionais que valem por ela são lidos de novo, na máquina. `fresco` = false na primeira leitura da janela, que não
+ * é mudança: vale o que o processo principal leu há pouco. Quem chama é a releitura da licença (licenca/licenca.ts).
+ */
+export function licencaDaMaquinaMudou(fresco = true): void { relerTodos(fresco); }
 
 /**
  * A lista chegou (na abertura, ou porque algo mudou: a conta, ou o módulo de um adicional ligado, desligado ou
@@ -58,7 +70,8 @@ function guardar(infos: readonly RecursoInfo[]): void {
 /** Liga a leitura da lista e as releituras do estado; o renderer.ts chama uma vez, só no app com conversa. */
 export function ligarAdicionais(): void {
   window.meuBot.on("recursos:mudou", guardar);
-  window.meuBot.on("conta:changed", relerTodos);
-  window.meuBot.on("license:changed", relerTodos);
+  window.meuBot.on("conta:changed", () => { relerTodos(); });
+  // A licença desta máquina mudou: o adicional que vale por ela (a regra `maquina`) é lido de novo na máquina.
+  window.meuBot.on("license:changed", () => { relerTodos(true); });
   void window.meuBot.recursosLista().then((infos) => { if (!chegou) guardar(infos); }).catch(() => { /* sem a lista: o bloco Adicionais segue sem os cartões dos recursos */ });
 }

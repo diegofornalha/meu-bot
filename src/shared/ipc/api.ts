@@ -10,7 +10,7 @@ import type { ContaView, RecadoApp } from "./conta";
 import type { TelaEndereco, TelaInstalacao, TelaStatus } from "./computador";
 import type { InspectorAbrir } from "./inspector";
 import type { GrupoMcp } from "../controle-externo";
-import type { AnexoEscolhido, AdicionalEstado, EsforcoEstado, MaisContasEstado, StatuslineEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
+import type { AnexoEscolhido, AdicionalEstado, EsforcoEstado, MaisContasEstado, AcessoWebEstado, AcessoWebPreferencias, ControleExternoEstado, ClaudeSessionRef, ContextEvent, ConversationRef, DoneEvent, ErrorEvent, ExportFormat, MemoryView, PerguntaDoAgente, PerguntaResultado, PerguntasEstado, RespostaDaPergunta, StoredConversationView, SuporteNaConversa, TabMenuAction, TabMenuState, ToolEvent } from "./conversa";
 import type { PreviaClaudeCode, SessaoClaudeCode } from "./importar-claude";
 import type { CrmDiag, CrmInfo, CrmLocal, CrmPipelineExtras } from "./crm";
 import type { AgendaEvento, BackupCopiasView, BackupDadosProgresso, BackupDadosView, BackupRestauroPedido, BackupRestauroProgresso, BackupRestauroResultado, GmailAgenteState, GmailApagado, GmailDetalhe, GmailLista, GoogleContaStatus, PlanilhaLeitura } from "./google";
@@ -360,16 +360,15 @@ export interface MeuBotClientApi {
   /** O clipe: o seletor de arquivos do sistema, para anexar; lista vazia = cancelou. Recusa na máquina em que o adicional de anexos não roda. */
   anexosEscolher(): Promise<AnexoEscolhido[]>;
   /**
-   * Um adicional com repositório (src/shared/adicionais.ts; hoje, a Fila de mensagens), pelo add-on: o direito, se o
+   * Um adicional com repositório (a tabela de src/shared/adicionais.ts), pelo add-on: o direito, se o
    * módulo dele estava ligado na máquina desta janela e, sem o direito, a oferta. O add-on que não é um adicional da
-   * tabela é recusado.
+   * tabela é recusado. `fresco`: a licença desta máquina acabou de mudar, e o que o app leu dela há pouco não serve.
    */
-  adicionalEstado(addon: string): Promise<AdicionalEstado>;
+  adicionalEstado(addon: string, fresco?: boolean): Promise<AdicionalEstado>;
   /** Relê a conta (depois da compra no Marketplace) e devolve o estado do adicional. */
   adicionalConferir(addon: string): Promise<AdicionalEstado>;
   /** "Assinar" do cartão em Módulos: o checkout do adicional no navegador. */
   adicionalAssinar(addon: string): Promise<ModuloAssinarResultado>;
-  /** O adicional Status line: liberada (super admin, Pro ou o adicional na conta), ou a oferta. */
   /** Acesso pela web (add-on meu-bot-acesso-web): o estado, a compra, a chave de ligar e "Remover acesso" de um navegador. */
   acessoWebEstado(): Promise<AcessoWebEstado>;
   acessoWebConferir(): Promise<AcessoWebEstado>;
@@ -380,11 +379,6 @@ export interface MeuBotClientApi {
   /** "Manter este computador acordado" e "Ao encerrar o app". */
   acessoWebPreferir(p: AcessoWebPreferencias): Promise<AcessoWebEstado>;
   acessoWebRemover(chave: string): Promise<AcessoWebEstado>;
-  statuslineEstado(): Promise<StatuslineEstado>;
-  /** Relê a conta (depois da compra no Marketplace) e devolve o estado da status line. */
-  statuslineConferir(): Promise<StatuslineEstado>;
-  /** "Assinar" do cartão em Módulos e do tutorial: o checkout do adicional Status line no navegador. */
-  statuslineAssinar(): Promise<ModuloAssinarResultado>;
   /** O adicional Mais contas do Claude nesta máquina: liberado, ou a oferta. */
   maisContasEstado(): Promise<MaisContasEstado>;
   /** Relê a conta (depois da compra no Marketplace) e devolve o estado. */

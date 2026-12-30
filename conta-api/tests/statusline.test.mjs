@@ -24,6 +24,9 @@ test("a ficha do Marketplace: app próprio, com a página /statusline e o Pro ci
   assert.equal(f.nome, "Status line");
   assert.match(f.descricao, /o plano Pro também a libera/);
   assert.match(f.descricao, /Os avisos de limite continuam para todo mundo/);
+  // Desde 30 dez 2026 a Status line se instala: o módulo dela liga a linha em cada máquina (docs/guia/recursos.md).
+  assert.match(f.exige, /instale em Módulos › Status line: o módulo já sai ligado e a linha aparece embaixo da conversa\. Instale uma vez em cada máquina/);
+  assert.doesNotMatch(f.exige, /sem nada para instalar/);
   const [, item] = itensDoMarketplace({ precoPro: 9700, addons: [{ nome: "meu-bot-statusline", produto: "prod_x", centavos: 9700, rotulo: "Status line" }], extras: [] });
   assert.equal(item.id, "meu-bot-statusline");
   assert.equal(item.centavos, 9700);

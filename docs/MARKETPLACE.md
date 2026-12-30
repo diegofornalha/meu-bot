@@ -88,12 +88,15 @@ app. O checklist muda nisto:
   repositório desde 29 dez 2026 (`docs/guia/recursos.md`): o direito é da conta, e o módulo liga em cada máquina.
 - **Super admin:** tem o direito aos dois sem pagar e instala o módulo de cada um, como todo mundo; a fila não depende
   nem do catálogo (o app a dá a toda conta sem prazo), então um ambiente sem o produto não a tira dele.
-- **Status line:** diferente dos dois, o Pro também a libera, e não há Ligar: liberada, a linha de uso aparece embaixo da
-  conversa. Vale pela conta (super admin, Pro ou o adicional; `agente/statusline-adicional.ts`) ou pela licença da
-  máquina da janela (o Pro ou o adicional; `statuslineAccess`). O que se vende é a linha e o tutorial Status line; a
-  coleta na máquina (`statusline.sh`, o cache de limites, `/v1/meu-bot/status`) continua de todos, porque as Contas
-  Claude e os avisos de limite dependem dela. Na compra de teste, o cartão "Status line" de Módulos passa de "Assinar ·
-  R$ 97/mês" para "Ligado" e a linha aparece embaixo da conversa, sem reiniciar o app.
+- **Status line:** diferente dos dois, o Pro também a inclui. Vale pela conta (super admin, Pro ou o adicional) ou
+  pela licença da máquina da janela (o Pro ou o adicional aplicado nela): é a linha dela em `ADICIONAIS_DO_APP`, com
+  `pro` e `maquina` (`src/shared/adicionais.ts`). É adicional com repositório desde 30 dez 2026
+  (`docs/guia/recursos.md`, "Adicional sem código de janela"): o cartão instala o módulo dela, e a linha de uso
+  aparece embaixo das conversas da máquina em que ele está ligado. O que se vende é a linha e o tutorial Status
+  line; a coleta na máquina (`statusline.sh`, o cache de limites, `/v1/meu-bot/status`) continua de todos, porque as
+  Contas Claude e os avisos de limite dependem dela. Na compra de teste, o cartão "Status line" de Módulos passa de
+  "Assinar · R$ 97/mês" para "Falta instalar", com o botão Instalar, sem reiniciar o app; com o módulo instalado na
+  máquina, a linha aparece embaixo da conversa.
 - **Mais contas do Claude** (`meu-bot-contas-claude`, 29 dez 2026): também do Pro (o teste grátis conta) e da licença da
   máquina, sem Ligar. A trava só existe onde ele está à venda no catálogo do canal: antes disso, tudo como era. No plano
   gratuito a pessoa usa só a conta dela. As que ela adiciona com o direito ficam marcadas (`doPlano`) e, quando o teste ou

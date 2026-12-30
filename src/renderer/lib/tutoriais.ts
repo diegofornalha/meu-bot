@@ -769,10 +769,10 @@ export const TUTORIAIS: readonly Tutorial[] = [
     reset: { what: "desinstala a status line desta máquina (o settings.json anterior volta) e apaga a escolha de segmentos" },
     steps: [
       {
-        // O que se vende é a linha de uso e este tutorial (adicional meu-bot-statusline, ou o Pro): sem eles, o passo é a
-        // oferta, no molde do cartão da Fila em Módulos (preço, Assinar, Já assinei).
+        // O que se vende é a linha de uso e este tutorial (adicional meu-bot-statusline, ou o Pro), e o módulo dela liga
+        // em cada máquina: sem os dois, o passo diz o que falta e leva ao cartão dela em Módulos › Adicionais.
         id: "adicional", title: "Ter a Status line", target: "none", body: "statusline-adicional",
-        text: "A linha de uso embaixo da conversa é um adicional da conta (o plano Pro também a libera). Assinou, o tutorial continua sozinho.",
+        text: "A linha de uso embaixo da conversa é um adicional (o plano Pro também a inclui), e o módulo dela se instala em cada máquina, pelo cartão Status line em Módulos › Adicionais. Com ela ligada nesta máquina, o tutorial continua sozinho.",
         done: (_st, _f, c) => c.statusLine.liberado === true,
       },
       {

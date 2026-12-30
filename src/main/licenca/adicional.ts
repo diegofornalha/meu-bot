@@ -5,22 +5,24 @@
  * está ligado. Um caminho só para todos: antes cada adicional tinha os três canais dele (`fila:estado`,
  * `fila:assinar`, `fila:conferir`). A regra pura está em adicional-core.ts.
  *
- * O direito vale pela licença da conta (`licencaDaConta`), sem "Liberar na máquina". O módulo é da máquina: a pessoa
+ * O direito vale pela licença da conta (`licencaDaConta`), sem "Liberar na máquina"; a regra que diz `maquina`
+ * aceita também a licença da máquina da janela, lida quando ela pergunta. O módulo é da máquina: a pessoa
  * o importa do repositório do adicional (Módulos › Meus módulos, pelo "Instalar" do cartão), e o app anota o que cada
  * máquina disse por último: na listagem dos módulos dela, como faz com o Tema pelo chat
  * (src/main/tema/tema-adicional.ts), e numa leitura só disso quando a janela dela abre (`lerModulosNaAbertura`).
  */
 import type { AdicionalEstado, ModuloAssinarResultado, ModulosLista } from "../../shared/ipc";
 import { ADICIONAIS_DO_APP, regraDoAdicional, regraDoModulo, type RegraDoAdicional } from "../../shared/adicionais";
-import { hostsDoAdicional, setAdicionalHost } from "../app/settings";
+import { hostsDoAdicional, isValidHost, setAdicionalHost } from "../app/settings";
+import { caps } from "../app/variant";
 import { atualizarConta, contaView } from "../conta/conta";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { modulosLigados } from "../modulos/modulos";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { criarImportacoes, criarLeituraDosModulos, direitoAoAdicional, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
-import { acessoAddonNaLicenca, testeOk } from "./licenca";
-import { licencaDaConta } from "./licenca-maquina";
+import { criarImportacoes, criarLeituraDaLicenca, criarLeituraDosModulos, direitoAoAdicional, direitoPelaMaquina, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
+import { acessoAddonNaLicenca, proOk, testeOk } from "./licenca";
+import { lerLicenca, licencaDaConta } from "./licenca-maquina";
 
 /** A regra do add-on que a janela pediu; o que não é um adicional da tabela é recusado (o payload vem da janela). */
 function regraOuRecusa(addon: unknown): RegraDoAdicional {
@@ -29,10 +31,78 @@ function regraOuRecusa(addon: unknown): RegraDoAdicional {
   return regra;
 }
 
-/** O direito agora, com a conta guardada neste Mac: sem rede e sem esperar (o carregador dos recursos o consulta a cada mudança). */
+/** O direito pela conta guardada neste Mac: sem rede e sem esperar (o carregador dos recursos o consulta a cada mudança). */
 export function direitoDoAdicional(regra: RegraDoAdicional): DireitoAoAdicional {
   const conta = contaView().conta, lic = licencaDaConta();
-  return direitoAoAdicional(regra, acessoAddonNaLicenca(lic, regra.addon), conta?.licenca.semPrazo === true, lic !== null && testeOk(lic.license));
+  return direitoAoAdicional(regra, acessoAddonNaLicenca(lic, regra.addon), conta?.licenca.semPrazo === true, lic !== null && testeOk(lic.license), lic !== null && proOk(lic.license));
+}
+
+/*
+ * ---------- a licença da máquina (regra `maquina`) ----------
+ * Quem recebeu o plano do admin, máquina por máquina, não tem o adicional na conta: tem na licença da máquina. O app a
+ * lê quando a janela dela pergunta pelo adicional, guarda o que ela disse, e o direito de cada janela soma os dois.
+ */
+/** Quem tem o direito pela licença da máquina, pelo que ela disse por último: `add-on\nmáquina`. */
+const pelaMaquina = new Set<string>();
+const chaveDaMaquina = (regra: RegraDoAdicional, host: string): string => `${regra.addon}\n${host}`;
+/** Quem confere os recursos de novo quando a licença de uma máquina muda o direito de alguém (o carregador: recursos.ts). */
+let aoMudarDireito: () => void = () => undefined;
+export function aoMudarDireitoDaMaquina(fn: () => void): void { aoMudarDireito = fn; }
+
+/** O direito na janela desta máquina: o da conta, que vale em todas, ou o que a licença dela deu por último. */
+export function direitoNaMaquina(regra: RegraDoAdicional, host: string): DireitoAoAdicional {
+  const d = direitoDoAdicional(regra);
+  return !d.liberado && pelaMaquina.has(chaveDaMaquina(regra, host)) ? { liberado: true, incluido: false, pelaMaquina: true } : d;
+}
+/** As máquinas em que a licença delas dá o direito a este adicional (para o carregador notar a mudança). */
+export const maquinasComLicenca = (regra: RegraDoAdicional): readonly string[] => [...pelaMaquina].filter((k) => k.startsWith(`${regra.addon}\n`)).map((k) => k.slice(regra.addon.length + 1));
+
+/**
+ * A leitura da licença de uma máquina: anota, de cada adicional de regra `maquina`, se ela dá o direito, e avisa o
+ * carregador quando algo mudou. A máquina que não respondeu não muda nada. Quando ler (uma leitura de cada vez, a de
+ * há pouco vale, o pedido fresco) é regra pura: adicional-core.ts › criarLeituraDaLicenca.
+ */
+const lerLicencaDe = criarLeituraDaLicenca({
+  agora: () => Date.now(),
+  ler: async (host) => {
+    const view = await lerLicenca(host).catch(() => null);
+    const c = caps();
+    let mudou = false;
+    for (const regra of ADICIONAIS_DO_APP) {
+      if (regra.maquina !== true) continue;
+      const d = direitoPelaMaquina(regra, view, host, c.planoExigido, c.produto);
+      const k = chaveDaMaquina(regra, host);
+      if (d === null || d === pelaMaquina.has(k)) continue;
+      if (d) pelaMaquina.add(k); else pelaMaquina.delete(k);
+      log(`[adicional ${regra.addon}] ${host}: a licença da máquina ${d ? "dá" : "não dá mais"} o direito`);
+      mudou = true;
+    }
+    if (mudou) { try { aoMudarDireito(); } catch (e) { log(`[adicional] ${host}: não conferi os recursos depois de ler a licença: ${e instanceof Error ? e.message : String(e)}`); } }
+    return view !== null;
+  },
+});
+/**
+ * A janela desta máquina perguntou por um adicional de regra `maquina`: lê a licença dela. Só na máquina por SSH (em
+ * Este Mac a licença é a da conta) e só quando alguém depende disso (algum adicional que a conta não dá). `fresco`: a
+ * licença acabou de mudar, e a leitura de há pouco não serve. Não lança.
+ */
+async function lerLicencaDaJanela(host: string, fresco: boolean): Promise<void> {
+  if (host === LOCAL_HOST || !isValidHost(host)) return;
+  if (!ADICIONAIS_DO_APP.some((r) => r.maquina === true && !direitoDoAdicional(r).liberado)) return;
+  return lerLicencaDe(host, fresco);
+}
+
+/**
+ * O portão do que o core faz por um adicional na máquina de uma janela (a janela já esconde; aqui é a defesa): o
+ * direito, da conta ou da licença da máquina (lida agora, se a conta não dá), e o módulo ligado nela. As duas frases
+ * são de quem chama: cada adicional diz o que falta com as palavras dele.
+ */
+export async function assertAdicional(addon: string, host: string, semDireito: string, semModulo: string): Promise<void> {
+  const regra = regraDoAdicional(addon);
+  if (regra === null) throw new Error(semDireito);
+  if (regra.maquina === true && !direitoDoAdicional(regra).liberado) await lerLicencaDaJanela(host, false);
+  if (!direitoNaMaquina(regra, host).liberado) throw new Error(semDireito);
+  if (!maquinasDoAdicional(regra).includes(host)) throw new Error(semModulo);
 }
 
 /** As máquinas em que o módulo deste adicional está ligado, pelo que cada uma disse por último. */
@@ -41,10 +111,13 @@ export const maquinasDoAdicional = (regra: RegraDoAdicional): readonly string[] 
 /**
  * O cartão da página Módulos, na janela desta máquina: o direito, se o módulo estava ligado nela na última leitura
  * (a lista da própria página diz o de agora) e, sem o direito, a oferta do catálogo (preço e página do Marketplace).
+ * Na regra que aceita a licença da máquina, e só quando a conta não dá o direito, a resposta espera a leitura dela
+ * (`fresco`: a licença acabou de mudar).
  */
-export async function estadoDoAdicional(addon: unknown, host: string): Promise<AdicionalEstado> {
+export async function estadoDoAdicional(addon: unknown, host: string, fresco = false): Promise<AdicionalEstado> {
   const regra = regraOuRecusa(addon);
-  const d = direitoDoAdicional(regra);
+  if (regra.maquina === true && !direitoDoAdicional(regra).liberado) await lerLicencaDaJanela(host, fresco);
+  const d = direitoNaMaquina(regra, host);
   const ligado = maquinasDoAdicional(regra).includes(host);
   const logado = contaView().conta !== null;
   if (d.liberado) return { ...d, ligado, logado, aVenda: null };
@@ -59,7 +132,7 @@ export const assinarAdicional = (addon: unknown): Promise<ModuloAssinarResultado
 export async function conferirAdicional(addon: unknown, host: string): Promise<AdicionalEstado> {
   const regra = regraOuRecusa(addon);
   await atualizarConta().catch((e: unknown) => { log(`[adicional ${regra.addon}] não reli a conta: ${e instanceof Error ? e.message : String(e)}`); });
-  return estadoDoAdicional(regra.addon, host);
+  return estadoDoAdicional(regra.addon, host, true);
 }
 
 function anotar(regra: RegraDoAdicional, host: string, ligado: boolean): boolean {

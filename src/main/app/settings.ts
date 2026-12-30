@@ -150,7 +150,7 @@ export const getModulosRepo = (): string => file.modulosRepo;
 /** O módulo "Inspector" (importado pelo link, em Meus módulos) está ligado em alguma máquina deste app? */
 export const getInspectorModulo = (): boolean => moduloDoAppEmAlguma(file.modulosDoAppHosts, MODULO_INSPECTOR);
 /**
- * Um adicional que segue o padrão do Tema (src/shared/adicionais.ts; hoje, a Fila de mensagens): as máquinas em que o
+ * Um adicional que segue o padrão do Tema (a tabela de src/shared/adicionais.ts): as máquinas em que o
  * módulo dele está ligado, pela última vez que o app leu os módulos de cada uma.
  */
 export const hostsDoAdicional = (modulo: string): readonly string[] => file.adicionaisHosts[modulo] ?? [];

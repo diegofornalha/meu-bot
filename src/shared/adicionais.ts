@@ -9,7 +9,12 @@
  * Quem libera fica aqui, no core: o repositório de um adicional não decide a própria licença, e um manifesto que cite
  * um add-on fora desta tabela é recusado (`parseManifesto`, src/main/recursos/recursos-core.ts). O direito vale pela
  * licença da conta meu-bot (`licencaDaConta`), sem o passo "Liberar na máquina"; o módulo na máquina não dá o direito.
+ * A regra que diz `maquina` aceita também a licença da máquina da janela (o plano que o admin aplicou nela).
  * A regra pura está em src/main/licenca/adicional-core.ts, e o estado que o cartão lê, em src/main/licenca/adicional.ts.
+ *
+ * Nem todo adicional tem código de janela para levar. A Status line é uma linha que divide o lugar com o que é de
+ * todos (o Zoom, a lista dos MCPs), e o desenho dela fica no core: o repositório dela traz o módulo e o cartão, e o
+ * core pergunta se o adicional vale na janela (`adicionalLigado`, src/renderer/recursos/adicionais.ts).
  */
 
 export interface RegraDoAdicional {
@@ -35,12 +40,17 @@ export interface RegraDoAdicional {
   slug: string;
   /** O teste grátis do Pro libera? Acabou o teste, sai junto (o módulo fica na máquina, sem efeito). */
   teste: boolean;
+  /** O Pro em vigor inclui este adicional: quem tem o plano não assina à parte. */
+  pro?: true;
+  /**
+   * A licença da máquina da janela também libera, sem o adicional estar na conta: o add-on aplicado nela e, na regra
+   * que o Pro inclui, o Pro dela (no app de um produto, o produto em dia). É o caso de quem recebeu o plano do admin,
+   * máquina por máquina. Vale só na janela daquela máquina; o direito da conta vale em todas.
+   */
+  maquina?: true;
 }
 
-/**
- * Os adicionais que seguem o padrão. O Pro não inclui nenhum deles: adicional que o Pro inclui ganha o campo quando o
- * primeiro vier para cá.
- */
+/** Os adicionais que seguem o padrão. O Pro só inclui o que diz `pro`. */
 export const ADICIONAIS_DO_APP: readonly RegraDoAdicional[] = [
   // Fila de mensagens: o que se escreve durante a resposta espera acima da caixa.
   { addon: "meu-bot-fila", recurso: "fila", modulo: "fila", repo: "https://github.com/meu-bot-modulos/meu-bot-fila", slug: "fila", teste: true },
@@ -48,6 +58,10 @@ export const ADICIONAIS_DO_APP: readonly RegraDoAdicional[] = [
   // arquivo à máquina do agente e mostrar o nome na bolha continuam no core (src/main/conversa/anexos.ts): a mensagem
   // com arquivos só sai para a máquina em que este adicional roda (`assertAnexos`).
   { addon: "meu-bot-anexos", recurso: "anexos", modulo: "anexos", repo: "https://github.com/meu-bot-modulos/meu-bot-anexos", slug: "anexos", teste: true },
+  // Status line: a linha de uso embaixo da conversa e o tutorial Status line. O Pro a inclui, e a licença da máquina
+  // também libera. O desenho da linha (renderer.ts › paintContext) e a coleta na máquina (statusline.sh, o cache de
+  // limites) continuam no core: a coleta é de todos, e a linha divide o lugar com o Zoom e com a lista dos MCPs.
+  { addon: "meu-bot-statusline", recurso: "statusline", modulo: "statusline", repo: "https://github.com/meu-bot-modulos/meu-bot-statusline", slug: "statusline", teste: true, pro: true, maquina: true },
 ];
 
 /** A regra do add-on; null para o que não é um adicional desta tabela. */

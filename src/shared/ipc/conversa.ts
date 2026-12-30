@@ -128,14 +128,11 @@ export interface AnexosEstado {
 export interface AdicionalEstado extends Omit<AnexosEstado, "ligado"> {
   /** O módulo do adicional estava ligado nesta máquina na última vez que o app leu os módulos dela (a lista da página Módulos diz o de agora). */
   ligado: boolean;
+  /** Liberado pelo plano Pro em vigor na conta (a regra do adicional diz `pro`), com ou sem o add-on à parte. */
+  peloPro?: true;
+  /** Liberado pela licença da máquina desta janela (a regra diz `maquina`), sem estar na conta: vale só nela. */
+  pelaMaquina?: true;
 }
-
-/**
- * A status line como adicional (add-on meu-bot-statusline), no formato do estado dos anexos: liberada, a linha de uso
- * aparece embaixo da conversa (não há ligar e desligar: `ligado` acompanha `liberado`). `peloPro` = liberada pelo plano
- * Pro da conta; `incluido` = conta de super admin.
- */
-export type StatuslineEstado = AnexosEstado & { peloPro: boolean };
 
 /**
  * Mais contas do Claude como adicional (add-on meu-bot-contas-claude), no mesmo formato, pela conta ou pela licença da

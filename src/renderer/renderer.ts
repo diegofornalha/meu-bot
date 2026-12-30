@@ -34,6 +34,7 @@ import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-mode
 import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
 import { separarFixadas } from "../shared/conversa-marcas.js";
 import { MODULO_CONEXOES, REPO_CONEXOES, juntarMcps, type McpDoTurno } from "../shared/mcps.js";
+import { ADDON_STATUSLINE } from "../shared/statusline.js";
 import { rotuloDoId } from "./lib/mcps-core.js";
 import { linhasDoCartao } from "./lib/cartao-conversa-core.js";
 import { abrirCartaoConversa, fecharCartaoConversa } from "./conversa/cartao.js";
@@ -46,7 +47,7 @@ import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
-import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
+import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
 import { pintarMenuDeModos } from "./conversa/menu-modos.js";
 import { CHAVE_FORA_DA_LATERAL, lerForaDaLateral, mudarForaDaLateral, PAGINAS_TIRAVEIS } from "./lib/paginas-na-lateral-core.js";
@@ -91,15 +92,13 @@ import { receberDaWeb, enviarPorId, ligarEnvio, sendMessage, sendText } from "./
 import { anexosNaBolha, aoAbrirModulos, ligarAnexos, pintarClipe } from "./conversa/anexos.js";
 import { ganchos, lugarAcimaDaCaixa } from "./conversa/ganchos.js";
 import type { FimDoTurno } from "./recursos/api.js";
-import { adicionaisDeRecurso, aoMudarAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, ligarAdicionais } from "./recursos/adicionais.js";
-import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
+import { adicionaisDeRecurso, adicionalLigado, aoMudarAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, ligarAdicionais } from "./recursos/adicionais.js";
 import { noDoGrupo, noDoGrupoAvulso } from "./conversa/linha-de-uso.js";
 import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMaisContas, ligarMaisContas, mudarMaisContas } from "./agente/contas-claude-adicional.js";
 import { aoMudarEsforco, assinarEsforco, conferirEsforco, estadoDoEsforco, ligarEsforcoAdicional, mudarEsforco } from "./conversa/esforco-adicional.js";
 import { aoMudarAcessoWeb, assinarAcessoWeb, conferirAcessoWeb, detalhesDoAcessoWeb, estadoDoAcessoWeb, ligarAcessoWeb, mudarAcessoWeb } from "./conversa/acesso-web.js";
 import { temAcessoWeb } from "../shared/acesso-web.js";
 import { temTema } from "../shared/tema.js";
-import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
 import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claude.js";
@@ -211,6 +210,7 @@ const ctxImpl = {
   get prepararTelaVazia() { return prepararTelaVazia; },
   get abrirModuloDaTelaVazia() { return abrirModuloDaTelaVazia; },
   get abrirModulos() { return abrirModulos; },
+  get abrirModulosNaLista() { return abrirModulosNaLista; },
   get mostrarListaNoDuo() { return mostrarListaNoDuo; },
   get enterClaude() { return enterClaude; },
   get enterOllama() { return enterOllama; },
@@ -661,8 +661,12 @@ function apertarLinhaDeUso(): void {
 }
 new ResizeObserver(() => apertarLinhaDeUso()).observe(ctxLine);
 
-/** A linha de uso aparece? O adicional Status line pela conta (estado do main) ou pela licença da máquina desta janela. */
-const comStatusline = (): boolean => statuslineAtiva(estadoDaStatusline(), statuslineAccess(license, windowHost, caps.planoExigido, caps.produto));
+/**
+ * A linha de uso aparece? Com o adicional Status line valendo nesta janela: o direito (a conta, com o Pro incluindo, ou
+ * a licença desta máquina) e o módulo dele ligado nela. Quem confere é o processo principal, pelo caminho de todos os
+ * adicionais (recursos/adicionais.ts › adicionalLigado).
+ */
+const comStatusline = (): boolean => adicionalLigado(ADDON_STATUSLINE);
 
 /** Linha de uso acima da caixa de escrever, em grupos: Modelo, Contexto, Uso, MCPs, Limites, Conta e Espaço. */
 function paintContext(tab: Tab | null): void {
@@ -678,7 +682,7 @@ function paintContext(tab: Tab | null): void {
   // Só com uma conversa na frente, e só depois da abertura: antes disso a conversa restaurada acendia a linha e a aba
   // fixada (Tutoriais) a apagava logo em seguida.
   if (!aberturaPronta) tab = null;
-  // A linha é o adicional Status line (Pro ou o adicional): sem ele, fica só o zoom. Os avisos de limite
+  // A linha é o adicional Status line (o direito e o módulo dele nesta máquina): sem ele, fica só o zoom. Os avisos de limite
   // (checkSessionThreshold) e as Contas Claude leem a conta do Claude por conta própria e continuam para todos.
   if (!comStatusline()) tab = null;
   if (tab === null) {
@@ -2378,9 +2382,9 @@ ligarAnexos();
 // Módulos acompanha a conta. A caixa de escrever não lê este estado: quem a destrava durante a resposta e quem faz o
 // clipe aparecer é o recurso montado (conversa/ganchos.ts).
 if (caps.chat) ligarAdicionais();
-// O adicional "Status line": a linha de uso embaixo da conversa acompanha o estado dele (comprado, Pro, troca de conta).
-aoMudarStatusline(() => paintContext(active()));
-ligarStatusline();
+// O adicional "Status line": a linha de uso embaixo da conversa acompanha o adicional (comprado, Pro, troca de conta, o
+// módulo dele ligado ou desligado nesta máquina).
+aoMudarAdicionais(() => paintContext(active()));
 ligarAcessoWeb($("acesso-web-line"), $("acesso-web-text"), () => modulosPage?.open());
 ligarMaisContas();
 // O adicional "Esforço do Claude": o botão do medidor (ligarEsforcoClaude) acompanha o estado dele.
@@ -2552,6 +2556,12 @@ function abrirModuloDaTelaVazia(): void { const m = moduloDaTelaVazia(); if (m !
 function abrirModulos(): boolean {
   if (modulosPage === null || !paginaAbre("modulos")) return false;
   modulosPage.open();
+  return pageActive?.id === "modulos";
+}
+/** A página Módulos na lista dos cartões, mesmo que tenha ficado na ficha de um módulo: para quem manda procurar um cartão dela. */
+function abrirModulosNaLista(): boolean {
+  if (modulosPage === null || !paginaAbre("modulos")) return false;
+  modulosPage.abrirNaLista();
   return pageActive?.id === "modulos";
 }
 /** Botão "Módulos" da lateral. A etiqueta "Custom" é dos produtos sob medida: quem só tem o CRM (do Pro) não a vê. */
@@ -2874,14 +2884,13 @@ void (async () => {
         ligada: () => cobrinhaLigada() === true,
         tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
       },
-      // Os adicionais que são recursos do app (bloco Adicionais: os Anexos na conversa e a Fila de mensagens): o cartão sai do recurso.json
+      // Os adicionais que são recursos do app (bloco Adicionais: os Anexos na conversa, a Fila de mensagens e a Status line): o cartão sai do recurso.json
       // de cada um e do estado do add-on dele (recursos/adicionais.ts).
-      adicionaisDeRecurso: !caps.chat ? null : { lista: adicionaisDeRecurso, estado: estadoDoAdicional, assinar: assinarAdicional, conferir: conferirAdicional },
-      // Adicional "Status line" (bloco Adicionais), no mesmo molde, sem ligar e desligar: o estado é o da linha de uso (conversa/statusline.ts).
-      // "Escolher o que aparece" abre o guia statusline, que segue fora da lista (oculto), como o "Configurar" do CRM.
-      statusline: !caps.chat ? null : {
-        estado: estadoDaStatusline, assinar: assinarStatusline, conferir: conferirStatusline, mudar: mudarStatusline,
-        configurar: !caps.install ? null : () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); },
+      // O que o core oferece a mais no cartão de um deles: na Status line ligada, "Escolher o que aparece" abre o guia
+      // statusline, que segue fora da lista (oculto), como o "Configurar" do CRM; só onde o app instala na máquina.
+      adicionaisDeRecurso: !caps.chat ? null : {
+        lista: adicionaisDeRecurso, estado: estadoDoAdicional, assinar: assinarAdicional, conferir: conferirAdicional,
+        configurar: (addon) => (addon !== ADDON_STATUSLINE || !caps.install ? null : { rotulo: "Escolher o que aparece", abrir: () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); } }),
       },
       // Adicional "Mais contas do Claude" (bloco Adicionais): "Gerenciar contas" abre a lista, no tutorial 2, mesmo fora
       // da lista de Tutoriais. No app de máquina fixa (o Compartilhado) não existe: lá a conta da pessoa vai para o rodízio.
@@ -2898,7 +2907,7 @@ void (async () => {
         estado: estadoDasMaisContas, assinar: assinarMaisContas, conferir: conferirMaisContas, mudar: mudarMaisContas,
         configurar: () => { const t = TUTORIAIS.find((x) => x.id === "contas-claude"); if (t !== undefined) openGuide(t); },
       },
-      // Adicional "Controle externo (MCP)" (bloco Adicionais), no molde da Status line: ligar e escolher o que o cliente vê
+      // Adicional "Controle externo (MCP)" (bloco Adicionais): ligar e escolher o que o cliente vê
       // ficam na seção de Configurações, que o "Escolher o que ele vê" abre.
       controleExterno: !caps.controleRemoto ? null : {
         estado: estadoDoControleExterno, assinar: assinarControleExterno, conferir: conferirControleExterno, mudar: mudarControleExterno,
@@ -2916,7 +2925,6 @@ void (async () => {
     });
     aoMudarCrm(() => modulosPage?.repintarLista());
     aoMudarAdicionais(() => modulosPage?.repintarLista());
-    aoMudarStatusline(() => modulosPage?.repintarLista());
     aoMudarAcessoWeb(() => modulosPage?.repintarLista());
     aoMudarMaisContas(() => modulosPage?.repintarLista());
     aoMudarEsforco(() => modulosPage?.repintarLista());

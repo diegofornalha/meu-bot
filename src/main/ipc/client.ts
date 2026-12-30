@@ -31,7 +31,6 @@ import { assinarEsforco, conferirEsforco, estadoDoEsforco } from "../conversa/es
 import { anotarModulosDoTema, assinarTema, conferirTema, definirTema, desfazerTema, estadoDoTema, moduloMudou, usarTema } from "../tema/tema-adicional";
 import { assinarPerguntas, conferirPerguntas, estadoDasPerguntas, perguntasPendentes, responderPergunta } from "../conversa/perguntas";
 import { lerRespostas } from "../../shared/perguntas";
-import { assertStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline } from "../agente/statusline-adicional";
 import { telaAcordar, telaStatus, telaUrl } from "../maquina/tela";
 import { abrirInspector, pararInspector } from "../inspector/inspector";
 import { ERRO_MODULO_DESLIGADO } from "../inspector/inspector-core";
@@ -84,7 +83,7 @@ import { gmailAgente, gmailAgenteInfo, gmailAgenteReligar } from "../google/gmai
 import { ponteAbrirAjustes, ponteDefinirAcesso, ponteDesligar, ponteEscolherPasta, ponteEstado, ponteLigar } from "../ponte-local/ponte";
 import { abrirEm, abrirEmEstado } from "../app/abrir-em";
 import { desligarSuporteRemoto, ligarSuporteRemoto, suporteRemotoEstado } from "../suporte-remoto/suporte-remoto";
-import { readSegments, writeSegments } from "../agente/statusLine";
+import { assertStatusline, readSegments, writeSegments } from "../agente/statusLine";
 import { deliverNow, reportSupportProgress, resetSupport, setSupport, setSupportNameOnly, setSupportShare, supportCodeText, supportInfo } from "../client/support";
 import { openMainWindow, sendWhenLoaded } from "../app/windows";
 import { hostFromEvent, ownedConversation, waNumber } from "./context";
@@ -258,7 +257,7 @@ export function registerClientIpc(): void {
     if (h.host === LOCAL_HOST) return instalarPrerequisitosMac(progresso);
     return instalarBackendDaMaquina(h.host, (line) => { if (!h.win.isDestroyed()) (h.win.webContents.send("backend:install-progress", { line }), eventoHook("backend:install-progress", line)); });
   });
-  // Instalar pelo tutorial é do adicional Status line (Pro ou o adicional); o seletor e o admin instalam por outro caminho.
+  // Instalar pelo tutorial é do adicional Status line (o direito e o módulo dele ligado nesta máquina); o seletor e o admin instalam por outro caminho.
   handleClient("statusline:install", async (event) => {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");
@@ -494,7 +493,6 @@ export function registerClientIpc(): void {
     await assertStatusline(h.host);
     return writeSegments(h.host, payload);
   });
-  // Status line como adicional (meu-bot-statusline): o estado pela conta, o checkout e a releitura depois da compra.
   handleClient("acesso-web:estado", async () => estadoDoAcessoWeb());
   handleClient("acesso-web:conferir", async () => conferirAcessoWeb());
   handleClient("acesso-web:assinar", async () => assinarAcessoWeb());
@@ -502,9 +500,6 @@ export function registerClientIpc(): void {
   handleClient("acesso-web:permitir", async (event) => permitirAcessoWeb(ctxOf(event).win));
   handleClient("acesso-web:preferir", async (_event, payload: unknown) => preferirNoAcessoWeb(payload));
   handleClient("acesso-web:remover", async (_event, payload: unknown) => removerNavegador((payload as { chave?: unknown } | null)?.chave));
-  handleClient("statusline:estado", async () => estadoDaStatusline());
-  handleClient("statusline:conferir", async () => conferirStatusline());
-  handleClient("statusline:assinar", async () => assinarStatusline());
   handleClient("statusline:uninstall", (event) => {
     const h = hostFromEvent(event);
     if (h === null) throw new Error("origem inválida");
@@ -832,11 +827,11 @@ export function registerClientIpc(): void {
   // Anexos na conversa (add-on meu-bot-anexos): o seletor de arquivos do clipe, na janela de uma máquina em que o
   // adicional roda. O estado, o Assinar e a releitura depois da compra são os de todos os adicionais (logo abaixo).
   handleClient("anexos:escolher", async (event) => { const ctx = hostFromEvent(event); if (ctx === null) throw new Error("janela sem máquina"); return escolherAnexos(ctx.win, ctx.host); });
-  // Adicionais que seguem o padrão do Tema (src/shared/adicionais.ts; hoje, a Fila de mensagens): o código roda na
-  // janela, do repositório dele; aqui só o estado do cartão na máquina desta janela, o checkout e a releitura depois da
+  // Adicionais que seguem o padrão do Tema (a tabela de src/shared/adicionais.ts): o código da janela, quando há, vem
+  // do repositório dele; aqui só o estado do cartão na máquina desta janela, o checkout e a releitura depois da
   // compra, um caminho para todos. Instalar, ligar e desligar são do módulo (os canais `modulos:*`).
   const addonDe = (payload: unknown): unknown => (payload as { addon?: unknown } | null)?.addon;
-  handleClient("adicional:estado", async (event, payload: unknown) => { const h = ctxOf(event).host; lerModulosDaJanela(h); return estadoDoAdicional(addonDe(payload), h); });
+  handleClient("adicional:estado", async (event, payload: unknown) => { const h = ctxOf(event).host; lerModulosDaJanela(h); return estadoDoAdicional(addonDe(payload), h, (payload as { fresco?: unknown } | null)?.fresco === true); });
   handleClient("adicional:conferir", async (event, payload: unknown) => conferirAdicional(addonDe(payload), ctxOf(event).host));
   handleClient("adicional:assinar", async (_event, payload: unknown) => assinarAdicional(addonDe(payload)));
   // "Copiar ID": a sessão do Claude Code (o .jsonl na máquina); guardada, ou lida agora do backend.

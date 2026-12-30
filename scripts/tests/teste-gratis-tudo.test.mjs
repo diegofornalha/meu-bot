@@ -46,12 +46,12 @@ const estado = (o = {}) => ({ liberado: true, ligado: true, incluido: false, log
 test("cartões de Módulos dizem que veio do teste", () => {
   // O cartão da Fila, com o módulo ainda fora da máquina e com ele ligado: a origem é o teste nos dois.
   const daFila = { genero: "a", falta: "Instale.", ligado: "Ligada.", desligado: "Desligada.", venda: "Assine." };
-  assert.equal(vistaDoAdicional(estado({ peloTeste: true }), "fora", daFila, FILA.slug).linha, "Incluída no seu teste grátis. Instale.");
-  assert.equal(vistaDoAdicional(estado({ peloTeste: true }), { id: FILA.modulo, estado: { ligado: true }, desatualizado: false, teste: null, testar: null, versao: "0.1.0" }, daFila, FILA.slug).linha, "Incluída no seu teste grátis. Ligada.");
+  assert.equal(vistaDoAdicional(estado({ peloTeste: true }), "fora", daFila, FILA).linha, "Incluída no seu teste grátis. Instale.");
+  assert.equal(vistaDoAdicional(estado({ peloTeste: true }), { id: FILA.modulo, estado: { ligado: true }, desatualizado: false, teste: null, testar: null, versao: "0.1.0" }, daFila, FILA).linha, "Incluída no seu teste grátis. Ligada.");
   // O dos Anexos é o mesmo cartão, no masculino.
   const dosAnexos = { genero: "o", falta: "Instale.", ligado: "Ligado.", desligado: "Desligado.", venda: "Assine." };
-  assert.equal(vistaDoAdicional(estado({ peloTeste: true }), "fora", dosAnexos, ANEXOS.slug).linha, "Incluído no seu teste grátis. Instale.");
-  assert.equal(vistaDoAdicional(estado({}), "fora", dosAnexos, ANEXOS.slug).linha, "Assinado na sua conta. Instale.");
+  assert.equal(vistaDoAdicional(estado({ peloTeste: true }), "fora", dosAnexos, ANEXOS).linha, "Incluído no seu teste grátis. Instale.");
+  assert.equal(vistaDoAdicional(estado({}), "fora", dosAnexos, ANEXOS).linha, "Assinado na sua conta. Instale.");
 });
 
 test("Anexos na conversa: no teste, o direito vem junto (falta só instalar o módulo na máquina); fora dele, como antes", () => {

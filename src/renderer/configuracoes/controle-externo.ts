@@ -1,7 +1,7 @@
 /**
  * Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), o estado na janela: a seção de Configurações
  * (controle-remoto.ts) e o cartão da página Módulos desenham a partir dele; o main confere a conta
- * (controle-remoto/controle-externo-adicional.ts). No molde de conversa/statusline.ts.
+ * (controle-remoto/controle-externo-adicional.ts).
  */
 import type { ControleExternoEstado, ModuloAssinarResultado } from "../../shared/ipc";
 

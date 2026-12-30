@@ -1,6 +1,6 @@
 /**
  * Controle externo (MCP) como adicional (add-on meu-bot-controle-externo), na janela: o cartão da página Módulos (bloco
- * Adicionais, no molde do cartão da Status line), a oferta que a seção de Configurações mostra no lugar dos controles e
+ * Adicionais), a oferta que a seção de Configurações mostra no lugar dos controles e
  * os grupos que a seção oferece neste app. Sem DOM: testável com node --test.
  */
 import type { Capabilities, ControleExternoEstado } from "../../shared/ipc";
