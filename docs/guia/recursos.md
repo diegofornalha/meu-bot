@@ -39,6 +39,11 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   aparece), com os estados do cartão do Tema: sem o direito, a oferta (Assinar e a espera do pagamento); com o direito
   e sem o módulo na máquina, "Falta instalar" e **Instalar**, que abre a prévia de Meus módulos com o repositório dele;
   instalado e ligado, o selo do módulo e "Abrir o módulo"; desligado, **Ligar**.
+- **Instalar usa o git deste computador**: a prévia de Meus módulos baixa o repositório do GitHub com o git de quem
+  está no app (`src/main/modulos/modulos-repos.ts`) e leva o módulo à máquina. Sem o git (no Windows, o Git for
+  Windows; no Mac, as ferramentas de linha de comando) ou sem rede até o GitHub, a prévia diz o que faltou, e o
+  adicional não se instala a partir daquele computador. Quem usava o adicional sem instalar nada passa a depender
+  disso, e a frase do changelog diz.
 - **Roda só com as duas coisas**: o direito (o add-on na conta, o super admin ou o teste grátis) e o módulo ligado
   **naquela máquina**. A janela de uma máquina sem o módulo não monta o código.
 - **Quem libera fica no core**, na tabela `ADICIONAIS_DO_APP` (`src/shared/adicionais.ts`): o add-on, o recurso que
@@ -69,7 +74,8 @@ mensagens). Os outros seguem a mesma receita, um por PR:
    daqui e fica vermelho na rodada seguinte ao merge.
 4. O hash do commit em `recursos.json`, com o mesmo repositório da tabela, e a prova na tela: o cartão em "Falta
    instalar", a prévia, o módulo em Meus módulos, a função na máquina que tem o módulo e a falta dela na que não tem.
-5. No changelog, a frase para quem já usava: instalar uma vez em cada máquina onde quer o adicional.
+5. No changelog, a frase para quem já usava: instalar uma vez em cada máquina onde quer o adicional, e que instalar
+   pede o git e o acesso ao GitHub no computador de quem instala.
 
 O que **não** vira recurso: o que é de todos (a conversa, o envio, a página Módulos, o portão das licenças) e o
 adicional que é só uma regra sobre algo de todos. O custo fica escrito: mudar o código de um adicional passa a ser um
