@@ -76,7 +76,7 @@ Módulo publicado que você não tem clonado: `gh repo list meu-bot-modulos` e o
 
 ```bash
 mkdir ~/Desktop/meu-bot-<nome> && cd ~/Desktop/meu-bot-<nome>
-gh api repos/diegofornalha/meu-bot-modulos-modelo/tarball | tar -xz --strip-components 1
+gh api repos/meu-bot-modulos/meu-bot-modulos-modelo/tarball | tar -xz --strip-components 1
 git init -b main
 ```
 
@@ -217,7 +217,7 @@ O core não acusa colisão entre derivados: rode o comando do A1 e escolha um N 
 ### C2: repositório de módulos
 
 ```bash
-gh repo create diegofornalha/meu-bot-<nome> --template diegofornalha/meu-bot-modulos-modelo --private --clone   # ou --public
+gh repo create diegofornalha/meu-bot-<nome> --template meu-bot-modulos/meu-bot-modulos-modelo --private --clone   # ou --public
 ```
 
 Siga o README do modelo, na ordem dele: `produto` do `modulos.json` = o nome do add-on; renomeie a pasta `exemplo/`;
