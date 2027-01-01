@@ -684,7 +684,7 @@ da faixa a partir de 860 px.
   assinar, conferir): 24 canais para 8 adicionais.
 - **O padrão é o do Tema pelo chat.** No mesmo dia o dono disse que o cartão do Tema é o certo ("quando clico em
   instalar, ele leva para importar") e que "todos os outros devem seguir esse padrão"; perguntado sobre a Fila, que é
-  só da janela, escolheu o mesmo: o repositório dela leva também o módulo, o cartão mostra "Falta instalar" e a Fila
+  só da janela, escolheu o mesmo: o repositório dela leva também o módulo, o cartão mostra "Desligado" e a Fila
   passa a valer por máquina.
 - **O caminho:** o repositório do adicional, público, na organização `meu-bot-modulos`, com o nome do add-on, leva
   duas partes ([recursos.md](recursos.md#recurso-que-é-um-adicional-29-dez-2026)). O **módulo** é o que o cartão

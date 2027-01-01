@@ -37,11 +37,12 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
 
 - **O cartão dele fica no bloco "Adicionais" da página Módulos**, não em Configurações › Recursos (onde ele nem
   aparece), com os estados do cartão do Tema: sem o direito, a oferta (Assinar e a espera do pagamento); com o direito
-  e sem o módulo na máquina, "Falta instalar" e **Instalar**, que abre a prévia de Meus módulos com o repositório dele;
+  e sem o módulo na máquina, "Desligado" e **Instalar**, que abre a prévia de Meus módulos com o repositório dele;
   instalado e ligado, o selo do módulo, **Desligar** e "Abrir o módulo"; desligado, **Ligar**.
 - **A regra dos botões é uma só, para todo cartão de "Adicionais"** (decisão do dono em 31 dez 2026, depois de tentar
   desligar e achar um jeito em cada cartão): o módulo **ligado** nesta máquina tem **Desligar**; **desligado** tem
-  **Ligar**; **fora da máquina** tem **Instalar**. "Desligar", "Ligar" e "Instalar" querem dizer sempre o módulo, e
+  **Ligar**; **fora da máquina** também é
+  **desligado**, e tem **Instalar** (decisão do dono em 1 jan 2027: "ou fica ligada ou fica desligada"). "Desligar", "Ligar" e "Instalar" querem dizer sempre o módulo, e
   o Desligar é o mesmo da ficha: pede "Confirmar desligar?" no próprio botão, mostra "Desligando na máquina…" e vale
   só para a máquina da janela. O botão é um só (`DESLIGAR_MODULO`, `src/renderer/lib/cartao-adicional.ts`), os estados
   e a oferta são escritos uma vez só (`estadoDoModulo` e `ofertaDoCartao`, `src/renderer/modulos/cartao-do-modulo.ts`:
@@ -77,7 +78,7 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   conta, como antes.
 - **O empacotamento confere o módulo** (`conferirModuloDoAdicional`, `scripts/recursos.mjs`): o repositório tem de
   trazer o `modulos.json`, lido pelo leitor do app, com um módulo só, de `produto` igual ao add-on e com o id da
-  tabela, e os dois scripts na pasta dele. O cartão procura esse id na máquina: com outro, ele diria "Falta instalar"
+  tabela, e os dois scripts na pasta dele. O cartão procura esse id na máquina: com outro, ele diria "Desligado"
   para sempre. O código do módulo não entra no app; só é conferido.
 
 O primeiro é a **Fila de mensagens**: [meu-bot-fila](https://github.com/meu-bot-modulos/meu-bot-fila), na organização
@@ -430,7 +431,7 @@ caminho inteiro de cada turno, da licença da máquina ao nível que vai na mens
 A fila em si é a mesma: o mesmo bloco acima da caixa, os mesmos botões. Muda como ela se liga, e duas bordas:
 
 - **Instalar, por máquina.** O cartão deixou de ter Ligar e Desligar direto: com o adicional na conta ele mostra
-  "Falta instalar", e Instalar importa o módulo do repositório da Fila, que aparece em Meus módulos. A fila vale nas
+  "Desligado", e Instalar importa o módulo do repositório da Fila, que aparece em Meus módulos. A fila vale nas
   conversas da máquina em que o módulo está ligado. Quem já usava instala uma vez em cada máquina onde a quer: a
   escolha antiga (a chave `fila` de `settings.json`) não é mais lida, e até instalar a caixa espera a resposta acabar.
 - **Desligar ou remover o módulo com mensagens esperando** (ou perder o adicional) devolve as mensagens à caixa de
@@ -444,7 +445,7 @@ O clipe, as etiquetas acima da caixa e os limites (10 arquivos por mensagem, 30 
 adicional se liga, e três bordas:
 
 - **Instalar, por máquina.** O cartão deixou de ter Ligar e Desligar direto: com o adicional na conta ele mostra
-  "Falta instalar", e Instalar importa o módulo do repositório dos Anexos, que aparece em Meus módulos. O clipe e o
+  "Desligado", e Instalar importa o módulo do repositório dos Anexos, que aparece em Meus módulos. O clipe e o
   arrastar valem nas conversas da máquina em que o módulo está ligado. Quem já usava instala uma vez em cada máquina
   onde os quer: a escolha antiga (a chave `anexos` de `settings.json`) não é mais lida, e até instalar o clipe não
   aparece. Vale também para o super admin, que antes nascia com eles ligados.
@@ -466,12 +467,12 @@ adicional se liga, e três bordas:
 A linha é a mesma: os mesmos grupos, a mesma escolha do que aparece, a mesma coleta na máquina. Muda como ela se liga:
 
 - **Instalar, por máquina.** Quem tem a Status line (pelo Pro, pelo adicional, pelo teste grátis ou pela licença da
-  máquina) encontra o cartão em "Falta instalar": Instalar importa o módulo do repositório dela, que aparece em Meus
+  máquina) encontra o cartão em "Desligado": Instalar importa o módulo do repositório dela, que aparece em Meus
   módulos, e a linha passa a aparecer nas conversas daquela máquina. **Vale também para quem tem o Pro**: até
   instalar, a linha não aparece. Desligar o módulo tira a linha daquela máquina e deixa o resto como está. Instalar
   usa o git do computador de quem está no app e o GitHub ("Instalar usa o git deste computador", acima): quem via a
   linha sem instalar nada passa a depender disso.
-- **O cartão é o de todo adicional com repositório**: a oferta, "Falta instalar", Ligado e Desligado, com a origem do
+- **O cartão é o de todo adicional com repositório**: a oferta, Ligado e Desligado, com a origem do
   direito escrita ("Incluída no seu plano Pro.", "Liberada pela licença desta máquina."). Sem o direito e sem o
   adicional à venda no canal, o cartão não aparece (antes ele mandava ver no Marketplace).
 - **O passo "Ter a Status line" do tutorial não vende mais**: diz o que falta (assinar, ou instalar o módulo) e
@@ -489,13 +490,13 @@ O medidor é o mesmo: os mesmos níveis, o "Padrão", a escolha por máquina, o 
 como ele se liga:
 
 - **Instalar, por máquina.** Quem tem o Esforço do Claude (o super admin, o adicional na conta, ou na licença da
-  máquina) encontra o cartão em "Falta instalar": Instalar importa o módulo do repositório dele, que aparece em Meus
+  máquina) encontra o cartão em "Desligado": Instalar importa o módulo do repositório dele, que aparece em Meus
   módulos, e o medidor passa a aparecer nas conversas daquela máquina.
 - **Sem o módulo ligado, o esforço é o Baixo.** Na máquina em que o módulo não está ligado, as conversas respondem em
   Baixo, como para quem não tem o adicional. **Vale também para o super admin**, que antes começava no Máximo em toda
   máquina: até instalar o módulo em cada uma, as conversas dela respondem em Baixo. A escolha guardada não se perde:
   volta quando o módulo liga. Desligar ou remover o módulo faz o mesmo caminho de volta.
-- **O cartão é o de todo adicional com repositório**: a oferta (onde ele está à venda), "Falta instalar", Ligado e
+- **O cartão é o de todo adicional com repositório**: a oferta (onde ele está à venda), Ligado e
   Desligado, com a origem do direito escrita ("Incluído na sua conta de super admin.", "Liberado pela licença desta
   máquina."). Com o módulo na máquina, o cartão traz "Abrir o módulo". Sem o direito e fora de venda, continua sem
   cartão.

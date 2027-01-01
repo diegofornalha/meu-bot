@@ -276,11 +276,11 @@ const DA_FILA = {
 const vista = (e, naMaquina = "fora", a = DA_FILA) => vistaDoAdicional(e, naMaquina, a, FILA);
 const caminho = vista(estado()).caminho;
 
-test("o cartão, com o direito: Falta instalar, Ligado, Desligado e o que a máquina ainda não disse", () => {
+test("o cartão, com o direito: Ligado, Desligado (com Instalar ou Ligar) e o que a máquina ainda não disse", () => {
   assert.match(caminho, /fila/);
   // Cada vista inteira, palavra por palavra.
   assert.deepEqual(vista(comDireito(), "fora"), {
-    selo: { texto: "Falta instalar", classe: "" },
+    selo: { texto: "Desligado", classe: "" },
     linha: "Assinada na sua conta. Instale nesta máquina: o módulo já sai ligado, e o que você mandar durante a resposta entra na fila acima da caixa.",
     acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }],
     caminho,

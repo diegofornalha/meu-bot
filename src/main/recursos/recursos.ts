@@ -156,7 +156,7 @@ function aplicar(): void {
  * Em que pé cada recurso está, numa linha: é o que diz se uma mudança da conta, dos módulos ou da licença de uma
  * máquina mexeu no que alguma janela recebe. No adicional entram as máquinas com o módulo ligado (`@`), as que têm o
  * direito pela licença delas (`#`) e se a conta dá o direito (`$`): o processo pode seguir ativo e uma janela ganhar ou
- * perder o recurso, ou o cartão dela passar da oferta ao "Falta instalar".
+ * perder o recurso, ou o cartão dela passar da oferta ao "Desligado".
  */
 const retrato = (): string => [...presentes].map(([id, p]) => {
   const regra = regraDoAdicional(p.manifesto.adicional?.addon);

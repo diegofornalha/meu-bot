@@ -1615,7 +1615,7 @@ agente e o portão do envio. Os itens abaixo já estão escritos para esse desen
   `ADICIONAIS_DO_APP` e do `recurso.json` do repositório dele (`vistaDoAdicional`,
   `src/renderer/recursos/adicional-core.ts`), como o da Fila. Sem a compra: "Assinar · R$ 97/mês" (o checkout no
   navegador, canal `adicional:assinar`) e "Já assinei: conferir", com a espera de 5 s por 10 min da própria página.
-  Comprado: "Falta instalar" e Instalar, que importa o módulo do repositório; depois disso o Ligar e o Desligar são
+  Comprado: "Desligado" e Instalar, que importa o módulo do repositório; depois disso o Ligar e o Desligar são
   os do módulo, em cada máquina. A chave `anexos` de `settings.json` saiu (até 29 dez o cartão ligava direto, e o
   super admin nascia com os anexos ligados).
 - **O clipe só existe com alguém cuidando dos arquivos** (`pintarClipe`, `src/renderer/conversa/anexos.ts`): o

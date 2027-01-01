@@ -38,7 +38,7 @@ test("sem o adicional: a oferta, a conta que falta, e nada onde ele não está �
 test("com o adicional: instalar, ligar e personalizar, conforme o módulo nesta máquina", () => {
   const tem = (o, m) => cartaoTema(estado({ liberado: true, ...o }), m);
   const fora = tem({}, "fora");
-  assert.equal(fora.selo.texto, "Falta instalar"); assert.deepEqual(acoes(fora), [["instalar", "Instalar", true]]); assert.match(fora.linha, /o módulo já sai ligado, e Configurações › Aparência ganha a seção do tema/);
+  assert.equal(fora.selo.texto, "Desligado"); assert.deepEqual(acoes(fora), [["instalar", "Instalar", true]]); assert.match(fora.linha, /o módulo já sai ligado, e Configurações › Aparência ganha a seção do tema/);
   const desligado = tem({}, modulo({ estado: { ligado: false } }));
   assert.equal(desligado.selo.texto, "Desligado"); assert.deepEqual(acoes(desligado), [["ligar", "Ligar", true], ["abrir", "Abrir o módulo", false]]);
   const ligado = tem({ ligado: true }, modulo());

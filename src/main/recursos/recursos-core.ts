@@ -69,7 +69,7 @@ export function parseManifesto(raw: unknown): { ok: true; manifesto: RecursoMani
 /**
  * O repositório de um adicional leva também o módulo dele (o padrão do Tema, 29 dez 2026): um `modulos.json` com um
  * módulo só, de `produto` igual ao add-on e com o id que a tabela do core espera. O cartão instala esse módulo pelo
- * link do repositório e depois procura esse id na máquina: com outro id, ele diria "Falta instalar" para sempre.
+ * link do repositório e depois procura esse id na máquina: com outro id, ele diria "Desligado" para sempre.
  * `modulos` é o `modulos.json` já lido pelo leitor do app (modulos-core.ts › parseManifesto). Devolve o que está
  * errado, ou null. Quem chama é o empacotamento (scripts/recursos.mjs): o app aberto não vê o repositório.
  */
