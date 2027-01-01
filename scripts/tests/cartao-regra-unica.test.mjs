@@ -233,3 +233,17 @@ test("toda vista de cartão do app está nesta tabela", () => {
   const conhecidas = new Set([...Object.keys(VISTAS), ...Object.keys(SEM_MODULO_AINDA), "comConfigurar"]);
   assert.deepEqual([...achadas].sort(), [...conhecidas].sort(), "vista nova de cartão: ponha-a em VISTAS, com os estados do módulo, para a regra única valer nela");
 });
+
+test("os estados e a oferta são escritos uma vez só: as vistas usam o montador (modulos/cartao-do-modulo.ts)", () => {
+  // Frases que só o montador escreve. Um cartão que as repete refez os estados à mão, e é assim que eles se separam.
+  const SO_DO_MONTADOR = [/"Falta instalar"/, /"Abrir o módulo"/, /rotulo: "Instalar"/, /rotulo: "Ligar"/, /"Já assinei: conferir"/, /`Assinar · \$\{/, /Vendo se o módulo já está nesta máquina/];
+  const MONTADOR = "src/renderer/modulos/cartao-do-modulo.ts";
+  const VISTAS_EM = ["src/renderer/recursos/adicional-core.ts", "src/renderer/modulos/modulos-tema-core.ts", "src/renderer/modulos/modulos-sugestoes-core.ts", "src/renderer/modulos/modulos-cobrinha.ts", "src/renderer/lib/acesso-web-core.ts", "src/renderer/lib/controle-externo-core.ts", "src/renderer/lib/contas-claude-adicional-core.ts"];
+  const ler = (rel) => readFileSync(path.join(raiz, rel), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
+  for (const r of SO_DO_MONTADOR) assert.match(ler(MONTADOR), r, `o montador escreve ${r}`);
+  for (const rel of VISTAS_EM) {
+    const codigo = ler(rel);
+    assert.match(codigo, /estadoDoModulo(<[^(]*>)?\(naMaquina, /, `${rel} monta os estados pelo montador`);
+    for (const r of SO_DO_MONTADOR) assert.doesNotMatch(codigo, r, `${rel}: ${r} é do montador`);
+  }
+});

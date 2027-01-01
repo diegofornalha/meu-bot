@@ -5,14 +5,13 @@
 import type { AcessoWebEstado, AoEncerrar } from "../../shared/ipc";
 import { SLUG_ACESSO_WEB } from "../../shared/acesso-web.js";
 import { DESLIGAR_MODULO, type VistaDoCartao } from "./cartao-adicional.js";
-import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
-import { situacao } from "../modulos/modulos-ficha.js";
-import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
+import { ABRIR_MODULO, estadoDoModulo, ofertaDoCartao, type ModuloDoCartao } from "../modulos/cartao-do-modulo.js";
+import { caminhoDoMarketplace } from "../modulos/modulos-oferta-core.js";
 
 export const DESCRICAO_ACESSO_WEB = "Use este meu-bot pelo celular, numa página da web, sem instalar app: leia, responda e pare o agente.";
 
 /** O módulo nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
-export type ModuloDoAcessoWeb = NaJanela<Parameters<typeof situacao>[0]>;
+export type ModuloDoAcessoWeb = ModuloDoCartao;
 
 /**
  * O cartão. null = não aparece: a conta não tem o adicional e ele não está à venda neste canal. Como o Tema pelo chat,
@@ -28,34 +27,26 @@ export function cartaoAcessoWeb(e: AcessoWebEstado, naMaquina: ModuloDoAcessoWeb
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_ACESSO_WEB);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : "Assinado na sua conta.";
-    const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
     const instalado = typeof naMaquina === "object", ligadoAqui = instalado && naMaquina.estado.ligado;
     if (e.ligado) {
       const linha = e.conectado
         ? "No celular, abra o endereço abaixo e entre com esta mesma conta. Na primeira vez, este computador pergunta se pode."
         : "Permitido, mas sem conexão com o servidor agora. O meu-bot tenta de novo sozinho.";
       const texto = !e.conectado ? "Sem conexão" : ligadoAqui || naMaquina === "ligado-sem-ficha" ? "Ligado" : "Acesso permitido";
-      return { selo: { texto, classe: e.conectado ? "pill-on" : "" }, linha, acoes: [{ acao: "desligar", rotulo: "Bloquear acesso pela web", principal: false }, ...(ligadoAqui ? [DESLIGAR_MODULO] : []), ...(instalado ? [abrir] : [])], caminho };
+      return { selo: { texto, classe: e.conectado ? "pill-on" : "" }, linha, acoes: [{ acao: "desligar", rotulo: "Bloquear acesso pela web", principal: false }, ...(ligadoAqui ? [DESLIGAR_MODULO] : []), ...(instalado ? [ABRIR_MODULO] : [])], caminho };
     }
-    if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina; depois é só permitir o acesso aqui e abrir este meu-bot no celular.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
-    if (naMaquina === "lendo" || naMaquina === "sem-resposta") return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
-    // Na máquina e sem ficha neste computador: vale o que ela disse. Desligado, daqui não dá para ligar; ligado, só
-    // falta permitir (o main cobra o módulo ligado em alguma máquina, e a listagem anotou esta), sem a ficha para abrir.
-    if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
-    if (naMaquina !== "ligado-sem-ficha" && !naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para poder permitir o acesso pela web.`, acoes: [{ acao: "ligar-modulo", rotulo: "Ligar", principal: true }, abrir], caminho };
     // O módulo está ligado e o acesso, bloqueado: o selo é o do módulo, e a linha diz do acesso.
     return {
-      selo: naMaquina === "ligado-sem-ficha" ? { texto: "Ligado", classe: "pill-on" } : situacao(naMaquina), linha: `${origem} O acesso está bloqueado: permita para abrir este meu-bot no celular.`,
-      acoes: [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }, ...(naMaquina === "ligado-sem-ficha" ? [] : [DESLIGAR_MODULO, abrir])], caminho,
+      ...estadoDoModulo(naMaquina, {
+        origem, ligar: "ligar-modulo", doRecurso: [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }],
+        falta: "Instale nesta máquina; depois é só permitir o acesso aqui e abrir este meu-bot no celular.",
+        ligado: "O acesso está bloqueado: permita para abrir este meu-bot no celular.",
+        desligado: "Ligue o módulo para poder permitir o acesso pela web.",
+      }), caminho,
     };
   }
   if (e.aVenda === null) return null;
-  const p = reais(e.aVenda.centavos), selo = { texto: `${p}/mês`, classe: "" as const };
-  if (!e.logado) return { selo, linha: "Entre na sua conta meu-bot para assinar.", acoes: [{ acao: "marketplace", rotulo: "Ver no Marketplace", principal: true }], caminho };
-  return {
-    selo, linha: `Adicional de ${p} por mês, à parte do plano (o Pro não o inclui). O pagamento abre no navegador; assinou, é só instalar aqui.`,
-    acoes: [{ acao: "assinar", rotulo: `Assinar · ${p}/mês`, principal: true }, { acao: "conferir", rotulo: "Já assinei: conferir", principal: false }], caminho,
-  };
+  return { ...ofertaDoCartao(e, e.aVenda.centavos, (p) => `Adicional de ${p} por mês, à parte do plano (o Pro não o inclui). O pagamento abre no navegador; assinou, é só instalar aqui.`), caminho };
 }
 
 /** "Manter acordado": o que vale agora. A tampa fechada dorme de qualquer jeito, e isso precisa estar dito. */

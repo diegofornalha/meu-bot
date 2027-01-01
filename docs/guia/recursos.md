@@ -43,7 +43,9 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   desligar e achar um jeito em cada cartão): o módulo **ligado** nesta máquina tem **Desligar**; **desligado** tem
   **Ligar**; **fora da máquina** tem **Instalar**. "Desligar", "Ligar" e "Instalar" querem dizer sempre o módulo, e
   o Desligar é o mesmo da ficha: pede "Confirmar desligar?" no próprio botão, mostra "Desligando na máquina…" e vale
-  só para a máquina da janela. O botão é um só (`DESLIGAR_MODULO`, `src/renderer/lib/cartao-adicional.ts`), e o que
+  só para a máquina da janela. O botão é um só (`DESLIGAR_MODULO`, `src/renderer/lib/cartao-adicional.ts`), os estados
+  e a oferta são escritos uma vez só (`estadoDoModulo` e `ofertaDoCartao`, `src/renderer/modulos/cartao-do-modulo.ts`:
+  cartão novo entra com as frases e o botão próprio dele, e não refaz os estados), e o que
   um recurso liga e desliga por conta própria leva outro nome: no Acesso pela web, "Permitir acesso pela web" e
   "Bloquear acesso pela web". Quem cobra é `scripts/tests/cartao-regra-unica.test.mjs`, que percorre todas as vistas
   em todos os estados e recusa a vista nova que não entrar na tabela dele. Exceções, escritas no teste: o
