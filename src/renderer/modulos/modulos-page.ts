@@ -304,13 +304,13 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   }
   /** O módulo que um cartão está desligando agora (o cartão diz "Desligando na máquina…"); null = nenhum. */
   let desligando: string | null = null;
+  /** O que não deu ao desligar um módulo de "Meus módulos" pelo botão do item; some quando se tenta de novo. */
+  const erroDoImportado = new Map<string, string>();
   /**
    * O "Desligar" de um cartão da lista, depois da confirmação no botão (o armConfirm mora no clique de cada cartão,
    * como o da ficha): o mesmo caminho do Desligar da ficha, o `desinstalar.sh` na máquina da janela, sem sair da
    * lista. `falhou` recebe a última linha quando não deu, e null ao começar.
    */
-  /** O que não deu ao desligar um módulo de "Meus módulos" pelo botão do item; some quando se tenta de novo. */
-  const erroDoImportado = new Map<string, string>();
   function desligarPeloCartao(id: string, falhou: (linha: string | null) => void): void {
     desligando = id; falhou(null);
     void acao(id, () => deps.api.modulosDesligar(id)).finally(() => { desligando = null; const l = logs.get(id); if (l?.ruim === true) falhou(l.linhas.at(-1) ?? "Não deu para desligar o módulo."); render(); });
