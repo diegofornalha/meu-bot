@@ -43,6 +43,8 @@ export interface Modulo {
    * caminho do computador.
    */
   precisaPonte: boolean;
+  /** O módulo pode avisar (`GET /__meu-bot/avisos` do serviço da página); só para quem marca "Avisar neste computador". */
+  avisos: boolean;
   /** Ids dos módulos que este usa (folhas → generativo): o app liga cada um antes dele. */
   requer: string[];
   /**

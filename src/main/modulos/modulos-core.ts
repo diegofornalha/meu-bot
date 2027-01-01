@@ -139,7 +139,7 @@ export function parseManifesto(raw: unknown): { produto: string; modulos: Modulo
     const testar = str(m.testar, 61) || null;
     if (testar !== null && !SCRIPT_RE.test(testar)) throw new Error(`${onde}: testar precisa ser <nome>.sh dentro da pasta`);
     modulos.push({ id, rotulo: str(m.rotulo, 80) || id, descricao: str(m.descricao, 600), versao, pasta, instalar, desinstalar, credenciais, opcoes, gateways, requisitos: lista(m.requisitos).map((r) => str(r, 200)).filter(Boolean) ,
-      categoria: str(m.categoria, 40), exemplos: lista(m.exemplos).map((e) => str(e, 200)).filter(Boolean).slice(0, 6), guia: guia(m.guia), testar, passos: passos(m.passos, opcoes), pagina: parsePagina(m.pagina, onde), precisaPonte: m.precisaPonte === true,
+      categoria: str(m.categoria, 40), exemplos: lista(m.exemplos).map((e) => str(e, 200)).filter(Boolean).slice(0, 6), guia: guia(m.guia), testar, passos: passos(m.passos, opcoes), pagina: parsePagina(m.pagina, onde), precisaPonte: m.precisaPonte === true, avisos: m.avisos === true && m.pagina !== undefined && m.pagina !== null,
       requer: requer(m.requer, id, onde), repo: null });
   }
   if (modulos.length === 0 && repos.length === 0) throw new Error("modulos.json: nenhum módulo");

@@ -96,6 +96,7 @@ import { assinarProduto, conferirCompra, ofertaDoProduto } from "../modulos/modu
 import { moduloInstalar, moduloPrevia, moduloRemover } from "../modulos/modulos-importar";
 import { moduloUsavel } from "../modulos/modulos-importar-core";
 import { abrirPaginaModulo, origemImportada, atualizarFontes, planilhaParaModulo, desligarModulo, ligarModulo, listarModulos, salvarCredenciais, salvarOpcoes, temModulos, testarModulo } from "../modulos/modulos";
+import { avisarDoModulo, avisosAgora, esquecerAvisos, paginaVista } from "../modulos/modulos-avisos";
 
 /**
  * Padrão do app: máquina cujo agente transcreve áudio (capacidade `audio`) entende áudios sem a pessoa fazer nada. Liga
@@ -334,6 +335,9 @@ export function registerClientIpc(): void {
   const lerModulosDaJanela = (host: string): void => { lerModulosNaAbertura(host, MODULOS_QUE_SE_INSTALAM, (id, ligado) => { mudouModulo(host, id, ligado); }); };
   handleClient("modulos:atualizar-fonte", async (event) => { semModulos(); const h = ctxOf(event); return comTema(h.host, await atualizarFontes(h.host)); });
   handleClient("modulos:abrir-pagina", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await abrirPaginaModulo(h.host, id); void registrar(h.host, "modulo.pagina", id); return r; });
+  handleClient("modulos:avisos-estado", (event) => avisosAgora(ctxOf(event).host));
+  handleClient("modulos:avisar", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); return avisarDoModulo(h.host, id, (p as { ligar?: unknown }).ligar === true); });
+  handleClient("modulos:avisos-vistos", (event, p: unknown) => paginaVista(ctxOf(event).host, modId(p)));
   handleClient("modulos:planilha", async (event, p: unknown) => {
     const h = ctxOf(event); const id = await modIdAqui(h.host, p);
     const o = p as { link?: unknown; aba?: unknown; tipo?: unknown; simular?: unknown };
@@ -354,7 +358,7 @@ export function registerClientIpc(): void {
     const fim = importacoesDeModulo.comecar(h.host);
     try { return await moduloInstalar(h.host, o.commit, o.substituir, (line) => { if (!h.win.isDestroyed()) h.win.webContents.send("modulos:progress", { id: "importar", line }); }); } finally { fim(); }
   });
-  handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await moduloRemover(h.host, id, progressoModulo(h, id)); if (r.ok) mudouModulo(h.host, id, false); return r; });
+  handleClient("modulos:remover", async (event, p: unknown) => { const h = ctxOf(event); const id = await modIdAqui(h.host, p); const r = await moduloRemover(h.host, id, progressoModulo(h, id)); if (r.ok) { mudouModulo(h.host, id, false); esquecerAvisos(h.host, id); } return r; });
   // Comprar o add-on de um produto de módulos (página Módulos, em Este Mac e nas máquinas por SSH): o produto tem de ser um add-on do catálogo do app.
   const prodModulos = (p: unknown): string => { const n = (p as { produto?: unknown } | null)?.produto; if (typeof n !== "string" || !caps().addons.some((a) => a.nome === n)) throw new Error("produto de módulos desconhecido"); return n; };
   handleClient("modulos:oferta", async (event, p: unknown) => { semModulos(); return ofertaDoProduto(ctxOf(event).host, prodModulos(p)); });

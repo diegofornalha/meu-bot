@@ -57,6 +57,7 @@ import { acordarAcessoWeb, encerrarAcessoWeb, iniciarAcessoWeb } from "./acesso-
 import { iniciarSegundoPlano, voltarDoFundo } from "./acesso-web/segundo-plano";
 import { iniciarDiagnostico } from "./conta/diagnostico";
 import { iniciarRecados } from "./conta/recados";
+import { iniciarAvisosDeModulos } from "./modulos/modulos-avisos";
 import { aoEntrar, aoMudarConta, aoRetornarAuth, aoRetorno, aoSair, contaEntrada, papelConfirmado } from "./conta/conta";
 
 // Modo de fumaça (MEU_BOT_FUMACA=<arquivo>, a prova automática do app empacotado): sem a variável não faz nada. Antes
@@ -193,6 +194,7 @@ app.whenReady().then(() => {
   initUpdater();
   iniciarDiagnostico();
   iniciarRecados();
+  iniciarAvisosDeModulos();
   // A troca sai por app.exit (sem will-quit): o backend local e o Ollama do modo grátis deste Mac fecham antes, senão ficam
   // órfãos segurando a porta e o app reaberto não sobe os dele.
   onAntesDeRelancar(() => { ponteEncerrar(); closeTunnel(); });
