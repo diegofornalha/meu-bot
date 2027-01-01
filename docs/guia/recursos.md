@@ -55,8 +55,8 @@ O recurso que é um adicional diz isso no `recurso.json` (campo `adicional`, con
   módulo, abaixo. O Controle externo (MCP) entrou na regra em jan 2027: o cartão instala o módulo
   dele, "Desligar" é o módulo, e ligar o controle continua em Configurações ("Escolher o que ele vê" leva até lá); só
   no app que não pede o módulo (o de administração, ou sem a página Módulos) ele segue "Liberado", sem interruptor. O Mais contas do Claude
-  entrou junto, e vale por máquina: desligado, as contas a mais dali ficam pausadas; fora de venda no canal, ele é
-  "Liberado" para todos, sem interruptor. **Os itens de "Meus módulos" seguem a mesma
+  entrou junto, e vale por máquina: desligado, as contas a mais dali ficam pausadas, esteja
+  ele à venda ou não; só na máquina do root, cujas contas atendem os outros usuários, ele segue "Liberado". **Os itens de "Meus módulos" seguem a mesma
   regra** (pedido do dono em 1 jan 2027: "o que tem botão de ligado precisa ter botão de desligado"): embaixo do
   cartão do módulo importado vêm Desligar ou Ligar, e depois Atualizar e Remover (`acoesDoImportado`). O Ligar dali
   liga direto só quando a ficha deixaria (`ligaDireto`); faltando uma credencial, ele abre a ficha, que diz o que falta.

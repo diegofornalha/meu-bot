@@ -138,7 +138,7 @@ export interface AdicionalEstado extends Omit<AnexosEstado, "ligado"> {
  * Mais contas do Claude como adicional (add-on meu-bot-contas-claude), no mesmo formato, pela conta ou pela licença da
  * máquina da janela. Aqui `aVenda` vem também com ele liberado: fora de venda não há trava nenhuma.
  */
-export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
+export type MaisContasEstado = AnexosEstado & { peloPro: boolean; /** O módulo manda nas contas desta máquina; false no root (as contas atendem os outros usuários), no Compartilhado e em backend de antes. */ pedeModulo: boolean };
 
 /**
  * As Sugestões como adicional (add-on meu-bot-sugestoes), no mesmo formato, pela conta ou pela licença da máquina da

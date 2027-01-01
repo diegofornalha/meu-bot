@@ -64,18 +64,18 @@ const VISTAS = {
   ],
   // O controle (o interruptor de Configurações) ligado ou não, com e sem a seção neste app: o Desligar é sempre o do módulo.
   cartaoControleExterno: (naMaquina, conta) => [false, true].flatMap((ligado) => [false, true].map((pode) => [`controle ligado=${ligado} seção=${pode}`, cartaoControleExterno({ ...conta, ligado: conta.liberado && ligado, peloPro: false, pedeModulo: true }, naMaquina, pode)])),
-  cartaoMaisContas: (naMaquina, conta) => [["", cartaoMaisContas({ ...conta, peloPro: false }, naMaquina)]],
+  cartaoMaisContas: (naMaquina, conta) => [["", cartaoMaisContas({ ...conta, peloPro: false, pedeModulo: true }, naMaquina)], ...(conta.liberado ? [["fora de venda", cartaoMaisContas({ ...conta, peloPro: false, pedeModulo: true, aVenda: null }, naMaquina)]] : [])],
   // A cobrinha é grátis: não depende da conta.
   cartaoCobrinha: (naMaquina) => [false, true].flatMap((sabia) => [null, "Outro módulo"].map((noLugar) => [`sabia=${sabia} noLugar=${noLugar}`, { caminho: "", ...cartaoCobrinha(naMaquina, sabia, noLugar) }])),
 };
 /**
  * Os cartões no estado em que não há módulo: só o rótulo é cobrado. O do Controle externo, no app que não pede o
  * módulo (o de administração, ou sem a página Módulos), continua "Liberado" e leva a Configurações; o do Mais contas,
- * com o adicional fora de venda no canal, é "Liberado" para todos, sem trava. Desde jan 2027 todo cartão tem módulo.
+ * na máquina do root (as contas atendem os outros usuários) ou com o backend de antes, também. Desde jan 2027 todo cartão tem módulo.
  */
 const SEM_MODULO_AINDA = {
   cartaoControleExterno: (conta) => [false, true].flatMap((ligado) => [false, true].flatMap((pode) => ESTADOS.map(([, naMaquina]) => cartaoControleExterno({ ...conta, ligado, peloPro: false, pedeModulo: false }, naMaquina, pode)))),
-  cartaoMaisContas: (conta) => ESTADOS.map(([, naMaquina]) => cartaoMaisContas({ ...conta, peloPro: false, aVenda: null }, naMaquina)),
+  cartaoMaisContas: (conta) => ESTADOS.map(([, naMaquina]) => cartaoMaisContas({ ...conta, peloPro: false, pedeModulo: false, aVenda: null }, naMaquina)),
 };
 
 const SELO_LIGADO = /^(Ligado|Conectado|Falhou no teste|Atualização disponível)/;

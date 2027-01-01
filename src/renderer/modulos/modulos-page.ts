@@ -790,7 +790,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
   const cx: Adicional | null = deps.controleExterno === null ? null : novoAdicional("Controle externo (MCP)", "plug", "modulo-cartao-controle-externo", DESCRICAO_CONTROLE_EXTERNO, (e) => cartaoControleExterno({ peloPro: false, pedeModulo: true, ...e }, moduloNaMaquina(MODULO_CONTROLE_EXTERNO), true), deps.controleExterno, deps.controleExterno.configurar, "Claude Code e Cursor");
   if (cx !== null) cx.modulo = { id: MODULO_CONTROLE_EXTERNO, repo: REPO_CONTROLE_EXTERNO };
   // O do Mais contas também instala um módulo (shared/modulos-do-app.ts), pelo caminho comum do `ad.modulo`; "Gerenciar contas" abre a lista.
-  const mx: Adicional | null = deps.maisContas === null ? null : novoAdicional("Mais contas do Claude", "users-round", "modulo-cartao-mais-contas", DESCRICAO_MAIS_CONTAS, (e) => cartaoMaisContas({ peloPro: false, ...e }, moduloNaMaquina(MODULO_CONTAS_CLAUDE)), deps.maisContas, deps.maisContas.configurar, "Agente");
+  const mx: Adicional | null = deps.maisContas === null ? null : novoAdicional("Mais contas do Claude", "users-round", "modulo-cartao-mais-contas", DESCRICAO_MAIS_CONTAS, (e) => cartaoMaisContas({ pedeModulo: false, peloPro: false, ...e }, moduloNaMaquina(MODULO_CONTAS_CLAUDE)), deps.maisContas, deps.maisContas.configurar, "Agente");
   if (mx !== null) mx.modulo = { id: MODULO_CONTAS_CLAUDE, repo: REPO_CONTAS_CLAUDE };
   // A vista só é pedida com o cartão à mostra (acessoWebAparece), quando ela não é null.
   /**
