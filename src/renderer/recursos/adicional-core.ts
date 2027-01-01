@@ -8,11 +8,12 @@
  */
 import type { AdicionalDoRecurso, AdicionalEstado } from "../../shared/ipc";
 import type { VistaDoCartao } from "../lib/cartao-adicional.js";
+import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { situacao } from "../modulos/modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
-/** O módulo do adicional nesta máquina, pela lista da página. "sem-resposta": a máquina não respondeu, e não dá para dizer que falta instalar. */
-export type ModuloDoAdicional = Parameters<typeof situacao>[0] | "fora" | "lendo" | "sem-resposta";
+/** O módulo do adicional nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
+export type ModuloDoAdicional = NaJanela<Parameters<typeof situacao>[0]>;
 
 /**
  * O cartão. null = não aparece: ninguém aqui tem o adicional e ele não está à venda neste canal. O módulo na máquina
@@ -26,9 +27,11 @@ export function vistaDoAdicional(e: AdicionalEstado, naMaquina: ModuloDoAdiciona
     const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
     // O Instalar abre a prévia de Meus módulos com o repositório do adicional (o `repo` da regra dele).
     if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} ${a.falta}`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
-    if (naMaquina === "lendo" || naMaquina === "sem-resposta") {
+    // Na máquina e sem ficha neste computador: vale o que ela disse. Não há o que abrir nem como ligar daqui.
+    if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
+    if (typeof naMaquina === "string") {
       // Sem a lista da máquina, vale o que o app já sabia dela; o que ele não sabe, diz que não sabe.
-      if (e.ligado) return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${origem} ${a.ligado}`, acoes: [], caminho };
+      if (naMaquina === "ligado-sem-ficha" || e.ligado) return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${origem} ${a.ligado}`, acoes: [], caminho };
       return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
     }
     return naMaquina.estado.ligado
