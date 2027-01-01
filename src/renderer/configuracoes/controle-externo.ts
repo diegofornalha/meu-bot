@@ -37,5 +37,7 @@ export const mudarControleExterno = async (): Promise<void> => undefined;
 export function ligarControleExterno(): void {
   window.meuBot.on("conta:changed", () => { void relerControleExterno(); });
   window.meuBot.on("license:changed", () => { void relerControleExterno(); });
+  // O cartão diz se o controle já está ligado: ligar e desligar (em Configurações, ou o módulo saindo da última máquina) repintam.
+  window.meuBot.on("controle-remoto:changed", () => { void relerControleExterno(); });
   void relerControleExterno();
 }

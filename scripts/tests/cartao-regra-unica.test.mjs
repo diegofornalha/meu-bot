@@ -62,12 +62,18 @@ const VISTAS = {
     ["acesso permitido", cartaoAcessoWeb({ ...conta, ligado: true, conectado: true }, naMaquina)],
     ["acesso permitido, sem conexão", cartaoAcessoWeb({ ...conta, ligado: true, conectado: false }, naMaquina)],
   ],
+  // O controle (o interruptor de Configurações) ligado ou não, com e sem a seção neste app: o Desligar é sempre o do módulo.
+  cartaoControleExterno: (naMaquina, conta) => [false, true].flatMap((ligado) => [false, true].map((pode) => [`controle ligado=${ligado} seção=${pode}`, cartaoControleExterno({ ...conta, ligado: conta.liberado && ligado, peloPro: false, pedeModulo: true }, naMaquina, pode)])),
   // A cobrinha é grátis: não depende da conta.
   cartaoCobrinha: (naMaquina) => [false, true].flatMap((sabia) => [null, "Outro módulo"].map((noLugar) => [`sabia=${sabia} noLugar=${noLugar}`, { caminho: "", ...cartaoCobrinha(naMaquina, sabia, noLugar) }])),
 };
-/** Os cartões de adicional que ainda não têm módulo de repositório (a etapa seguinte do plano os traz): só o rótulo é cobrado. */
+/**
+ * Os cartões de adicional que ainda não têm módulo de repositório (a etapa seguinte do plano os traz): só o rótulo é
+ * cobrado. O do Controle externo entra aqui só no app que não pede o módulo (o de administração, ou sem a página
+ * Módulos), onde ele continua "Liberado" e leva a Configurações.
+ */
 const SEM_MODULO_AINDA = {
-  cartaoControleExterno: (conta) => [false, true].flatMap((ligado) => [false, true].map((pode) => cartaoControleExterno({ ...conta, ligado, peloPro: false }, pode))),
+  cartaoControleExterno: (conta) => [false, true].flatMap((ligado) => [false, true].flatMap((pode) => ESTADOS.map(([, naMaquina]) => cartaoControleExterno({ ...conta, ligado, peloPro: false, pedeModulo: false }, naMaquina, pode)))),
   cartaoMaisContas: (conta) => [cartaoMaisContas({ ...conta, peloPro: false })],
 };
 

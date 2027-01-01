@@ -17,12 +17,12 @@ import { registrarAcao } from "../app/depuracao";
 import { getControleRemoto, setControleRemoto } from "../app/settings";
 import { appTitle, caps, produto } from "../app/variant";
 import { inspectorLigadoAgora } from "../inspector/ligado";
-import { allMainWindows, hostOfWindow, sendWhenLoaded } from "../app/windows";
+import { allMainWindows, broadcast, hostOfWindow, sendWhenLoaded } from "../app/windows";
 import { log } from "../maquina/backend";
 import { navAberto, navAtender } from "../navegador/nav-api";
 import { termSocketPath } from "../terminal/term-api";
 import { estadoClientes } from "./clientes-mcp";
-import { controleExternoLiberado, semPaginasDoControle } from "./controle-externo-adicional";
+import { controleExternoLiberado, pedeModulo, semPaginasDoControle } from "./controle-externo-adicional";
 import { DONO_SUPORTE, MAX_CORPO, configClaudeCode, ficaDepoisDoInspector, ficaDepoisDoSuporte, configCursor, decidirNavegador, donoDe, entradaDoControle, erroRpc, gerarToken, responderJsonRpc, roteador, urlMcp } from "./controle-remoto-core";
 import { atenderNoApp } from "../terminal/term-api";
 
@@ -112,6 +112,17 @@ export function fecharParaSuporte(): void {
 export function desligarPelaPessoa(): void {
   if (!usoInterno()) stopControleRemoto();
   setControleRemoto({ ligado: false });
+}
+/**
+ * O módulo do Controle externo saiu da última máquina deste app (a pessoa o desligou ou removeu): o controle dela
+ * desliga, como se ela o desligasse em Configurações (a chave fica guardada), e as janelas ficam sabendo. É o que o
+ * "Desligar" do cartão quer dizer. No app que não pede o módulo, nada muda.
+ */
+export function desligarSemModulo(): void {
+  if (!pedeModulo() || !getControleRemoto().ligado) return;
+  log("[mcp] o módulo saiu de todas as máquinas: desligando o controle externo");
+  desligarPelaPessoa();
+  broadcast("controle-remoto:changed", estadoControleRemoto());
 }
 
 /** Porta em uso (ou a que vai ser usada): a gravada, senão a padrão da variante. */

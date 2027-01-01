@@ -138,7 +138,8 @@ function pintarAdicional(): void {
   if (avisoTimer !== null) clearTimeout(avisoTimer);
   avisoTimer = null; avisoEl.hidden = true;
   if (e === null) { ofertaEl.replaceChildren(el("p", "hint", "Vendo a sua conta…")); return; }
-  const v = cartaoControleExterno(e);
+  // Aqui só a oferta (sem o direito): o módulo da máquina não entra na conta.
+  const v = cartaoControleExterno(e, "fora");
   const partes: HTMLElement[] = [el("p", "hint", ofertaDaSecao(e))];
   if (view?.ligado === true) partes.push(el("p", "hint", AVISO_DE_QUEM_ESTAVA_LIGADO));
   const acoes = el("div", "mcp-oferta-acoes");

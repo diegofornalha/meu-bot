@@ -14,7 +14,9 @@ import { acessoAddonNaLicenca, proOk } from "../licenca/licenca";
 import { licencaDaConta } from "../licenca/licenca-maquina";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
 import { caps } from "../app/variant";
-import { ADDON_CONTROLE_EXTERNO, origemDoControleExterno, type OrigemDoControleExterno } from "./controle-externo-adicional-core";
+import { getControleRemoto, getModulosDoAppHosts } from "../app/settings";
+import { MODULO_CONTROLE_EXTERNO, moduloDoAppEmAlguma } from "../../shared/modulos-do-app";
+import { ADDON_CONTROLE_EXTERNO, origemDoControleExterno, pedeModuloDoControle, type OrigemDoControleExterno } from "./controle-externo-adicional-core";
 
 /**
  * A origem pela conta meu-bot: super admin, Pro ou o adicional. O meu-bot-admin conta como super admin: é a ferramenta
@@ -40,12 +42,24 @@ export function semPaginasDoControle(): string[] {
     && origemDoControleExterno(acessoAddonNaLicenca(lic, ADDON_NAVEGADOR), lic !== null && proOk(lic.license), conta?.licenca.semPrazo === true) !== null);
 }
 
-/** A seção de Configurações e o cartão da página Módulos: liberado (e por quê), ou a oferta do catálogo. */
+/** Este app pede o módulo para ligar o controle (controle-externo-adicional-core.ts › pedeModuloDoControle)? */
+export const pedeModulo = (): boolean => pedeModuloDoControle(caps());
+/**
+ * Falta o módulo para ligar o controle? O módulo (o que o cartão da página Módulos instala, shared/modulos-do-app.ts)
+ * tem de estar ligado em alguma máquina deste app. Só o "ligar" pergunta: o que já estava ligado antes de o módulo
+ * existir continua, e o servidor não confere isto a cada pedido.
+ */
+export const faltaOModulo = (): boolean => pedeModulo() && !moduloDoAppEmAlguma(getModulosDoAppHosts(), MODULO_CONTROLE_EXTERNO);
+
+/**
+ * A seção de Configurações e o cartão da página Módulos: liberado (e por quê), ou a oferta do catálogo. `ligado` é o
+ * interruptor da pessoa (Configurações), para o cartão dizer se o controle já está valendo.
+ */
 export async function estadoDoControleExterno(): Promise<ControleExternoEstado> {
   const origem = origemPelaConta(), logado = contaView().conta !== null;
-  if (origem !== null) return { liberado: true, ligado: true, incluido: origem === "super", peloPro: origem === "pro", logado, aVenda: null };
+  if (origem !== null) return { liberado: true, ligado: getControleRemoto().ligado && caps().controleRemoto, incluido: origem === "super", peloPro: origem === "pro", pedeModulo: pedeModulo(), logado, aVenda: null };
   const o = await ofertaDoProduto(LOCAL_HOST, ADDON_CONTROLE_EXTERNO).catch(() => null);
-  return { liberado: false, ligado: false, incluido: false, peloPro: false, logado, aVenda: o?.aVenda ?? null };
+  return { liberado: false, ligado: false, incluido: false, peloPro: false, pedeModulo: pedeModulo(), logado, aVenda: o?.aVenda ?? null };
 }
 
 /** "Assinar" da seção e do cartão: o checkout do adicional no navegador, o mesmo caminho do "Assinar" dos módulos. */
