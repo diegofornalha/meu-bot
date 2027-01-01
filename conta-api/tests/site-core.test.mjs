@@ -315,7 +315,7 @@ test("site: /mbp é a página do protocolo dos módulos, igual nos dois canais, 
   const { REVISAO_PAGINAS } = await import("../dist/novidades-core.js");
   assert.equal(`${m[3]}-${String(MESES.indexOf(m[2]) + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`, REVISAO_PAGINAS["/mbp"]);
   assert.ok(pagina.includes(`"dateModified": "${REVISAO_PAGINAS["/mbp"]}"`));
-  assert.ok(readFileSync(new URL("../public/site/llms.txt", import.meta.url), "utf8").includes("https://agentesgrok.com/mbp"));
+  assert.match(readFileSync(new URL("../public/site/llms.txt", import.meta.url), "utf8"), /^- \[MBP, o protocolo dos módulos\]\(https:\/\/agentesgrok\.com\/mbp\): /m, "a linha da página no llms.txt");
 });
 
 test("site: o atalho da conversa aberto no navegador (app antigo) cai na página que manda atualizar, não na 404", async () => {
