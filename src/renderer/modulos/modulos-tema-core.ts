@@ -8,7 +8,7 @@
 import type { TemaEstado } from "../../shared/ipc";
 import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { SLUG_TEMA } from "../../shared/tema.js";
-import type { VistaDoCartao } from "../lib/cartao-adicional.js";
+import { DESLIGAR_MODULO, type VistaDoCartao } from "../lib/cartao-adicional.js";
 import { situacao } from "./modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "./modulos-oferta-core.js";
 
@@ -33,7 +33,7 @@ export function cartaoTema(e: TemaEstado, naMaquina: ModuloDoTema): VistaDoCarta
       return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
     }
     return naMaquina.estado.ligado
-      ? { selo: situacao(naMaquina), linha: `${origem} ${ONDE}`, acoes: [personalizar, abrir], caminho }
+      ? { selo: situacao(naMaquina), linha: `${origem} ${ONDE}`, acoes: [personalizar, DESLIGAR_MODULO, abrir], caminho }
       : { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para pedir na conversa e ajustar em Configurações › Aparência.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, abrir], caminho };
   }
   if (e.aVenda === null) return null;

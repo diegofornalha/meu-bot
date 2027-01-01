@@ -151,7 +151,7 @@ test("cartão de Módulos: a oferta para quem não tem; para quem tem, a situaç
   const modulo = (o = {}) => ({ estado: { ligado: true }, desatualizado: false, teste: null, testar: null, versao: "0.1.0", ...o });
   const ligado = adicional.cartaoSugestoes({ ...tem, incluido: true }, modulo());
   assert.deepEqual(ligado.selo, { texto: "Ligado", classe: "pill-on" }); assert.match(ligado.linha, /^Incluído na sua conta de super admin\. Nesta máquina o agente já pergunta com opções/);
-  assert.deepEqual(ligado.acoes, [{ acao: "abrir", rotulo: "Abrir o módulo", principal: false }]);
+  assert.deepEqual(ligado.acoes, [{ acao: "desligar-modulo", rotulo: "Desligar", principal: false }, { acao: "abrir", rotulo: "Abrir o módulo", principal: false }]);
   const desligado = adicional.cartaoSugestoes(tem, modulo({ estado: { ligado: false } }));
   assert.equal(desligado.selo.texto, "Desligado"); assert.match(desligado.linha, /^Assinado na sua conta\. Ligue o módulo para o agente perguntar com opções nesta máquina\.$/);
   assert.deepEqual(desligado.acoes.map((a) => [a.acao, a.rotulo, a.principal]), [["ligar", "Ligar", true], ["abrir", "Abrir o módulo", false]]);
