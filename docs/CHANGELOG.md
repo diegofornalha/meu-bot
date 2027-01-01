@@ -19,6 +19,319 @@ e entra aqui na seção da versão quando ela vira estável.
 
 ---
 
+## 30 de dezembro de 2026 · v1.17.0
+
+### Acesso pela web: ficar disponível (em teste, só super admin no staging)
+#### Novo
+- **Manter este computador acordado.** No cartão do Acesso pela web, uma opção que segura o sono enquanto ele está na tomada e o acesso está ligado. Vem desligada, e não vale com a tampa do notebook fechada.
+- **Encerrar sem perder o celular.** Com o acesso ligado, encerrar o app pergunta: continuar em segundo plano ou encerrar tudo. Em segundo plano, as janelas somem e fica um ícone na barra de menus (perto do relógio, no Windows). Dá para lembrar a escolha e mudar depois no cartão.
+
+### Acesso pela web: cada conversa com o seu link (em teste, só super admin no staging)
+#### Novo
+- **O endereço da conversa leva o id do `.jsonl` dela:** `/remoto/<id>`. Dá para recarregar, guardar nos favoritos ou abrir direto naquela conversa. O link sozinho não dá acesso: continua exigindo a sua conta e um navegador aprovado.
+
+### Acesso pela web: apagar conversa pelo celular (em teste, só super admin no staging)
+#### Novo
+- **Lixeira em cada conversa da lista do celular.** O primeiro toque pergunta, o segundo apaga. A conversa some também do computador, e não tem volta. Precisa do app desta versão: com um app mais antigo, a lixeira não aparece.
+
+### Acesso pela web: ligar escrevendo na conversa (em teste, só super admin no staging)
+#### Novo
+- **Escreva "permitir acesso remoto" na conversa** e o app pede a sua confirmação, liga o Acesso pela web e mostra o endereço para abrir no celular. "Desligar acesso remoto" desliga na hora.
+#### Mudou
+- **Ao encerrar o app** com o Acesso pela web ligado, ele agora continua em segundo plano, sem perguntar, e um aviso diz onde fica o ícone. Para encerrar de vez, use "Encerrar tudo" nesse ícone, ou troque a opção no cartão.
+- **Manter este computador acordado** já vem marcado com o Acesso pela web ligado. Continua valendo só na tomada, e dá para desmarcar no cartão.
+
+### Acesso pela web (em teste, só super admin no staging)
+#### Novo
+- **Use o meu-bot pelo celular, sem instalar app.** Em Módulos › Adicionais, ligue "Permitir acesso pela web", abra o endereço no celular e entre com a mesma conta. Dá para ler as conversas, mandar mensagem, começar uma nova e parar o agente.
+- Na primeira vez, este computador pergunta "Permitir este navegador?" com um código igual ao do celular, e o celular confirma que era o mesmo. A lista de navegadores aprovados fica no cartão, com "Remover acesso", que derruba na hora.
+- A mensagem que veio do celular aparece na conversa com a marca "pela web", e a lateral avisa enquanto alguém está usando.
+
+### Acesso pela web no Marketplace, como "Em breve"
+#### Novo
+- **Acesso pela web** aparece no Marketplace como "Em breve": o meu-bot pelo celular, sem instalar app, por R$ 97 por mês. É à parte do plano: o Pro não inclui.
+
+### Tarefas agendadas (preparação)
+#### Novo
+- O meu-bot da máquina já sabe fazer uma tarefa sozinho, na hora marcada, quando o módulo **Agenda** pedir. A Agenda vem com o Pro e com o teste grátis dele.
+
+### Módulos: textos escritos pelo Claude da máquina
+#### Novo
+- Os módulos instalados na máquina podem pedir um texto ao Claude que já está ligado nela, como título e descrição de um vídeo. O pedido usa a mesma conta das conversas, um de cada vez, e o Claude só escreve: não abre arquivos nem usa ferramentas.
+
+### Conversa: clicar no título da aba abre um cartão com as informações dela
+#### Novo
+- Clique no título da conversa que está na frente para ver o cartão dela: a máquina, o modo, quando foi criada, a última atividade, quantas mensagens tem e de onde veio (WhatsApp ou outra conversa). No iPhone Duo fechado e em janela estreita, o cartão sobe de baixo, na largura da tela.
+- No cartão, clique no nome para renomear, use o "⋯" para as ações da conversa (duplicar, exportar, arquivar, excluir) e o "Copiar ID" para pegar o endereço dela na máquina. A paleta de comandos também abre o cartão, em "Informações da conversa atual".
+#### Mudou
+- Dois cliques no título da aba não renomeiam mais: abrem o cartão. Renomear fica no nome dentro do cartão e no menu do clique direito.
+
+### Cartão da conversa: o "⋯" abre o menu sem fechar o cartão
+#### Corrigido
+- Clicar no "⋯" do cartão da conversa fechava o cartão antes de abrir o menu. Agora o cartão continua ali e o menu abre ao lado dele, na altura do "⋯"; "Renomear" põe o nome em edição no próprio cartão e "Copiar ID" confirma no botão dele.
+- Fechar, arquivar ou excluir a última aba com o cartão aberto deixava o cartão solto na tela. Agora ele sai junto com a aba.
+
+### Admin: a lista do que falta num produto aponta o passo certo
+#### Corrigido
+- Em Produtos, no admin, o item "Release automática" da lista do que falta mandava para o "passo 5" da skill novo-modulo. A skill passou a ter três caminhos, e o passo agora é o C5.
+
+### Claude Code Compartilhado: a linha de uso começa só com o limite semanal
+#### Mudou
+- No Claude Code Compartilhado, a linha de uso embaixo da conversa mostra só o limite Semanal. Para ver também a Sessão, ligue em Módulos › Status line › "Escolher o que aparece". Quem já escolheu o que aparece continua com a sua escolha. A barra do Claude Code no terminal e o meu-bot continuam como estavam.
+
+### Mais contas do Claude vira um adicional
+#### Novo
+- **Mais contas do Claude** ganhou um cartão em Módulos › Adicionais e a página dele no Marketplace, por enquanto como "Em breve".
+#### Mudou
+- Quando ele estiver à venda (R$ 97 por mês), o plano gratuito passa a usar só a sua conta do Claude. O Pro e o teste grátis incluem mais de uma.
+- As contas adicionadas no teste grátis ficam pausadas quando ele acaba, com o login guardado, e voltam sozinhas se você assinar. Quem já tinha mais de uma conta antes da venda não perde nenhuma.
+
+### Claude Code Compartilhado: o seu Claude Code também usa o Navegador
+#### Corrigido
+- Com o Navegador do agente liberado, o Controle externo (MCP) do Claude Code Compartilhado não oferecia as ferramentas das abas (ler, abrir, clicar), embora a página estivesse na lateral. Agora oferece.
+
+### Este computador: abrir a pasta no Finder, no Terminal ou no editor, direto do cartão da conversa
+#### Novo
+- Nos apps com o Este computador (o meu-bot-compartilhado), o cartão da conversa mostra a pasta escolhida e um botão para abri-la: no Finder, no Terminal ou no editor que você tiver instalado (Cursor, VS Code, Zed). O botão lembra o último que você usou; a seta mostra a lista, e com ela aberta as teclas 1 a 9 escolhem. "Copiar caminho" fica no fim da lista.
+
+### Excluir conversa apaga também a transcrição na máquina
+#### Corrigido
+- **Excluir uma conversa parada há mais de 6 horas deixava o arquivo dela na máquina.** Agora a transcrição sai junto, inclusive as anteriores da mesma conversa. Com a máquina fora do ar, o app apaga quando ela voltar. Vale para o computador e para o celular.
+#### Melhorado
+- **Acesso pela web:** o link de uma conversa continua valendo quando o Claude Code abre outra sessão para ela.
+
+### Conversa: fixar, marcar como não lida e copiar o link
+#### Novo
+- Fixe as conversas que você mais usa: no menu da conversa (clique direito na aba, o "…" da linha na lista ou o "⋯" do cartão), "Fixar" leva a conversa para o grupo "Fixadas", no topo da lista. Elas ficam na ordem em que você fixou, e "Desafixar" devolve para a lista por data.
+- "Marcar como não lida" deixa o ponto na conversa para você voltar depois; some quando você a abre de novo ou escreve nela. O ponto de resposta nova, que antes se perdia ao fechar o app, agora fica guardado.
+- "Copiar link" copia o endereço da conversa (por exemplo `meu-bot://app/v1/conversa?id=…`). Colado em qualquer lugar deste computador, o clique abre o app direto nela.
+- As três ações também estão na paleta de comandos, para a conversa atual.
+
+### Perguntar ao lado
+#### Novo
+- **Perguntar ao lado**: o balão com um + na barra de escrever (ou ⌘⇧L) abre um painel que responde sobre a conversa aberta **sem parar o trabalho dela**. Serve para "o que você está fazendo agora?" ou "por que escolheu isso?" no meio de uma tarefa longa.
+- Nada do painel entra na conversa. Se a resposta render, **Continuar como conversa** abre uma nova a partir dali.
+
+### Conversa comprida: a linha "Usou N ferramentas" não vira mais um risco
+#### Corrigido
+- Numa conversa mais comprida que a janela, a linha que resume as ferramentas usadas pelo agente ficava espremida num risco fino, sem dar para ler nem abrir. Agora ela mantém o tamanho, como o resto da conversa.
+
+### O cartão do CRM só aparece onde o CRM funciona
+#### Mudou
+- Em Módulos, o cartão do CRM deixou de aparecer em "Este Mac", onde ele não funciona. Nas máquinas por SSH continua igual.
+
+### Dependências atualizadas por segurança
+#### Corrigido
+- O componente que limpa o texto das conversas antes de mostrar foi atualizado. Se ele não conseguir limpar uma mensagem, ela aparece como texto puro, sem formatação.
+- As ferramentas que montam os instaladores e publicam o site também foram atualizadas, para fechar falhas conhecidas.
+
+### Desfazer o que o bot mexeu
+#### Novo
+- Quando uma resposta muda arquivos da pasta de trabalho do agente, aparece embaixo dela **"3 arquivos mudaram · Ver · Desfazer"**. **Ver** mostra o que mudou em cada um; **Desfazer** devolve os arquivos ao que eram, e dá para **Refazer**.
+- Arquivo que você mexeu depois da resposta não é tocado, e a tela diz quais ficaram. Vale por 7 dias e só para essa pasta: e-mails enviados, publicações e programas instalados não voltam.
+
+### Esforço do Claude vira um adicional
+#### Novo
+- **Esforço do Claude** ganhou um cartão em Módulos › Adicionais e a página dele no Marketplace, por enquanto como "Em breve". É o medidor ao lado do modelo, que escolhe quanto o Claude pensa antes de responder.
+#### Mudou
+- Quando ele estiver à venda (R$ 97 por mês, à parte do plano: o Pro não inclui), o medidor só aparece para quem assinar. Sem o adicional, as conversas do app respondem no esforço Baixo, o que menos gasta o limite de uso.
+- O nível que você já tinha escolhido fica guardado e volta sozinho se você assinar.
+
+### Modo Planejar e medidor de esforço
+#### Novo
+- Modo **Planejar**, no botão que diz como o bot trabalha: ele estuda o pedido, lê arquivos, pesquisa na web e propõe um plano, sem mudar nada. Gostou? **Executar o plano** passa para o Agente, que continua do mesmo ponto. Quer mudar algo? **Ajustar**.
+- **Esforço do Claude**, nas barrinhas ao lado do modelo: escolha quanto ele pensa antes de responder, de Baixo a Máximo. Os níveis mais altos gastam o limite de uso mais rápido.
+
+### Esforço do Claude: só para quem tem o adicional, e cada conta começa no seu nível
+#### Mudou
+- O medidor de esforço (as barrinhas ao lado do modelo) e o cartão dele em Módulos › Adicionais agora só aparecem para quem tem o adicional. Enquanto a venda não começa, isso é a conta de super admin e quem recebeu a cortesia.
+- Sem o adicional, as conversas do app respondem no esforço **Baixo**, o que menos gasta o limite de uso, mesmo antes de a venda começar. O nível que você tinha escolhido fica guardado e volta com o adicional.
+- Quem tem o medidor e ainda não escolheu um nível numa máquina começa no **Baixo**; a conta de super admin começa no **Máximo**. A escolha que você já fez continua valendo.
+- **Padrão** continua no menu e agora fica guardado como escolha: o Claude usa o que o Claude Code da máquina já usa.
+
+### Fila de mensagens: agora se instala pelo cartão, em cada máquina
+#### Mudou
+- **A Fila de mensagens passou a se instalar, como o Tema pelo chat.** Em Módulos › Adicionais, o cartão dela mostra "Falta instalar": Instalar traz o módulo do repositório dela (`meu-bot-modulos/meu-bot-fila`), e ele passa a aparecer em Meus módulos, onde se atualiza e se remove. A fila vale nas conversas da máquina em que o módulo está ligado. **Se você já usava a Fila, instale uma vez em cada máquina onde a quer**: até lá, a caixa de escrever espera a resposta acabar.
+- **Desligar ou remover a Fila com mensagens esperando não as manda mais.** Elas voltam para a caixa de escrever de cada conversa, e você decide o que fazer com elas. O mesmo acontece quando o adicional deixa de valer na conta. Antes, as que já estavam na fila continuavam saindo.
+#### Corrigido
+- **O que você instalou vale assim que a janela da máquina abre.** O app só percebia que um módulo estava ligado numa máquina quando você passava pela página Módulos: instalado por outro computador, o Tema pelo chat, a Fila, a cobrinha ou a página Inspector ficavam parados até lá. Agora o app confere isso ao abrir a janela.
+- **A fila não fica mais "Pausada" sozinha depois de uma resposta que terminou bem.** Em respostas curtas, o app às vezes soltava a conversa sem saber como a resposta tinha terminado e, na dúvida, pausava a fila: as mensagens ficavam esperando o "Enviar agora". Agora ele espera saber, e a próxima mensagem sai.
+
+### Gráficos e diagramas na resposta
+#### Novo
+- O bot agora pode responder com **gráficos** (barras, linhas e pizza) e **diagramas** (fluxos e esquemas), desenhados dentro da conversa. Peça "faça um gráfico disso" ou "desenhe esse processo".
+- **Ver tabela** mostra os números do gráfico, **Copiar** leva a tabela pronta para colar numa planilha e **Ampliar** abre o desenho grande.
+
+### Botão "+" ao lado da busca de conversas
+#### Novo
+- Um "+" ao lado de "Buscar conversas" começa uma conversa nova, sem precisar descer até a caixa de escrever.
+- Importar do Claude Code (em teste, só para o administrador da casa): o "+" também traz uma conversa do terminal deste computador, com as mensagens e o endereço do projeto no GitHub, para continuar com o seu bot. Senhas e chaves conhecidas são escondidas, e importar não muda o arquivo do terminal. A lixeira ao lado de cada conversa manda o arquivo dela para a Lixeira deste computador.
+
+### Inspector: sai o app à parte, entra o módulo
+#### Mudou
+- **O Inspector virou módulo do app.** Ele existia só num app de teste à parte, o meu-bot-inspector-staging, que deixou de ser publicado. Agora há o cartão **Inspector** na página Módulos, em Adicionais, logo depois do Controle externo (MCP), no macOS: clique em Ligar e a linha Inspector aparece em Páginas, com a interface oficial do MCP Inspector já conectada ao controle externo do app. Ele vem incluído para quem tem o adicional Controle externo (MCP) ou o Pro, e nasce desligado; Desligar tira a linha e encerra a interface. Quem ainda tem o meu-bot-inspector-staging instalado pode apagá-lo: ele não recebe mais atualização.
+
+### Módulos: a cobrinha, o Acesso pela web e o Inspector passam a ser instalados
+#### Mudou
+- O cartão **Jogo da cobrinha**, em Módulos › Módulos gratuitos, agora começa em **Instalar**, no lugar de "Ligar". Instalado, o jogo aparece em **Meus módulos**, onde você atualiza e remove. Se a cobrinha já estava ligada, instale uma vez para ela voltar à tela sem abas.
+- No cartão **Acesso pela web**, quem tem o adicional encontra primeiro o botão **Instalar**. Só depois de instalado aparece o **Permitir acesso pela web**. O acesso que já estava ligado continua ligado; ao remover o módulo, ele desliga.
+- O **Inspector** saiu da lista de Adicionais. Quem tem o Controle externo (MCP) e quer a página Inspector importa o módulo dele pelo link, em Módulos › Meus módulos. Se ele estava ligado, importe uma vez para a linha Inspector voltar a Páginas.
+- Nos apps em que a cobrinha ficava em "Já incluído", o cartão dela passou para "Módulos gratuitos".
+
+### Lateral só com o que você usa
+#### Novo
+- Acervo, Conta Google, E-mail, Computador e Navegador agora têm um × na lateral: clique para tirar a página dali. Para trazer de volta, marque-a em Módulos › Páginas na lateral. Tirar não apaga nada e não muda a sua assinatura.
+
+### meu-bot-video: a primeira semana por R$ 97 está à venda
+#### Novo
+- A página do meu-bot-video passa a vender 7 dias por R$ 97 (R$ 96,03 no Pix), num pagamento único. A pessoa digita o e-mail da conta Google, paga, e o módulo Vídeos libera sozinho. Nada é cobrado depois.
+
+### Claude Code Global: a linha de uso mostra os limites da conta que respondeu
+#### Corrigido
+- Nas máquinas com o Claude Code Global (como as do Claude Code Compartilhado), a linha de uso podia ficar dias com o mesmo percentual da sessão e da semana. Agora os números são os da conta que acabou de responder e mudam a cada resposta.
+- Um limite que já renovou não aparece mais com o valor de antes: sem leitura nova, a linha mostra "—" até a próxima resposta. O aviso de sessão perto do limite, que usava o mesmo número, também deixa de aparecer sem motivo.
+
+### Site: a página do meu-bot-video sem a legenda embaixo do vídeo do topo
+#### Mudado
+- Saiu a frase que ficava embaixo do vídeo do topo da página de vendas do meu-bot-video.
+
+### Site: a página do meu-bot-video abre pela primeira semana por R$ 97
+#### Mudou
+- Com a oferta da primeira semana à venda, a página do meu-bot-video mostra os R$ 97 já no título, e o botão de começar fica logo abaixo do preço. O valor da assinatura continua escrito no mesmo cartão: R$ 997 por mês, só se você assinar.
+
+### Módulos: servidores MCP só no chat, só no WhatsApp ou nos dois
+#### Novo
+- A máquina passa a aceitar o módulo MCP, que vem com o Pro: cada servidor MCP adicionado pode valer só no chat, só no WhatsApp ou nos dois. No WhatsApp, eles só entram quando o agente está no nível "Age por mim". No teste grátis do Pro o módulo funciona inteiro; quando o teste ou o Pro acaba, os servidores param de chegar ao agente e continuam guardados na máquina.
+
+### Status line: clique em "MCPs" para ver quais são
+#### Novo
+- Clique no contador "MCPs" da linha de uso e veja a lista: o nome de cada um, de onde ele é e quantas ferramentas tem. Clique num deles para ver as ferramentas ou, se ele falhou, o motivo e o caminho para resolver. No iPhone Duo fechado e em janela estreita, a lista sobe de baixo.
+- No fim da lista, a sugestão do módulo Conexões, que traz mais MCPs para você escolher (Notion, Linear, Sentry e outros). O botão instala, liga ou abre o módulo, conforme o que falta na sua máquina.
+- A lista é conferida na hora em que você abre e não gasta o limite da sua conta. Em janela muito estreita, o contador pode não caber: abra a mesma lista pela paleta de comandos, em "MCPs do agente".
+
+### Modelos de vários agentes no mesmo menu
+#### Novo
+- O menu "Como o seu bot trabalha" passa a **agrupar os modelos por agente**. Cada módulo de agente ligado (Claude Code, Codex, Muse Code) tem o seu grupo, com um atalho para a página da conta e dos modelos dele.
+- Com outro agente ligado, o menu ganha **"Começar as conversas novas neste modelo"**: a escolha vale para esta máquina.
+#### Melhorias
+- A aba da conversa mostra o nome do modelo do agente, e não mais o id interno.
+
+### Módulos: Conexões, os serviços recomendados para o agente usar
+#### Novo
+- A máquina passa a aceitar o módulo Conexões, que vem com o Pro: uma lista de serviços recomendados (Notion, Linear, Sentry, Stripe, Supabase e outros) que o agente passa a usar no chat. Você escolhe o serviço, faz o login no navegador e pronto; quem já tem serviços conectados no Claude Code, no Claude Desktop ou no Cursor pode trazê-los de lá. No teste grátis do Pro o módulo funciona inteiro; quando o teste ou o Pro acaba, as conexões param de chegar ao agente e continuam guardadas na máquina.
+- Configurações › Controle externo (MCP) agora diz que ele não serve para isso: lá é o Claude Code ou o Cursor usando o app; para o agente usar serviços de fora, o caminho é o módulo Conexões.
+
+### Importar um módulo de uma pasta deste computador
+#### Novo
+- Em Módulos › Meus módulos, o campo do link aceita também a pasta do módulo neste computador, sem precisar publicar no GitHub. Vale o último commit dela.
+
+### O módulo novo já abre quando você fecha todas as abas
+#### Mudou
+- "Abrir ao fechar todas as abas", na ficha do módulo, já vem marcado quando você liga pela primeira vez um módulo com página própria. O que você escolheu antes continua valendo, e quem desmarcar não vê a caixa voltar.
+
+### Um módulo seu no lugar da tela sem abas
+#### Novo
+- Na ficha de um módulo com página própria (um jogo importado pelo link, por exemplo), marque "Abrir ao fechar todas as abas": é a página dele que aparece quando você fecha tudo, no lugar de Módulos ou do jogo da cobrinha. Fechar a aba não recomeça o jogo: ele volta de onde estava.
+
+### Tema pelo chat: o app com as suas cores
+#### Novo
+- **Tema personalizado**, em Configurações › Aparência: escolha as cores do app (destaque, fundo, texto e barra lateral), o contraste e a fonte, e dê um nome ao tema. Cada mudança vale na hora, em todas as janelas. Dá para desfazer a última, copiar o tema, colar um que alguém mandou e voltar ao tema do app.
+- Se uma cor deixaria o texto difícil de ler, o app a acerta e conta o que ajustou.
+- Quem abre a seção é o módulo **Tema pelo chat**, que ganhou um cartão em Módulos › Adicionais e a página dele no Marketplace, por enquanto como "Em breve". Instalou o módulo, o cartão "Tema personalizado" aparece em Configurações, sem reiniciar o app. É um adicional à parte, de R$ 97 por mês (o Pro não inclui).
+- Se a assinatura acabar, o app volta ao tema dele e guarda o seu, que volta sozinho com ela.
+
+### Módulos do Diego na página Módulos de qualquer app
+#### Mudou
+- Quem tem o adicional "Módulos do Diego" passa a ver o Sendfy e o Salvy na página Módulos do meu-bot e do Claude Code Compartilhado. Antes eles só apareciam no app meu-bot-diego-staging.
+
+### Módulos gratuitos para instalar
+#### Novo
+- Claude Code, Codex e Muse Code já podem ser instalados em **Módulos gratuitos**: clique em Instalar, confira o que vem dentro e entre com a sua conta ou a sua chave de API.
+
+### Módulos gratuitos e tutoriais que combinam com o plano
+#### Novo
+- A página Módulos ganhou o espaço **Módulos gratuitos**, no alto: Claude Code, Codex e Muse Code (em breve) e o Jogo da cobrinha.
+#### Mudou
+- Em Módulos, "Publique e venda o seu suporte" deixou de ser "em breve": o clique abre a conversa no WhatsApp.
+- Os tutoriais do Navegador, do Gmail e de conectar contas só aparecem para quem tem essas páginas. Com o Pro ou o adicional eles voltam, com o que você já tinha feito.
+#### Corrigido
+- O X do painel **Ao lado** volta a fechar o painel.
+
+### Um módulo por agente, na conta grátis
+#### Novo
+- O meu-bot passa a aceitar um módulo para cada agente de IA: **Claude Code**, **Codex** e **Muse Code**. Eles valem em qualquer plano, com a sua conta ou a sua chave de API.
+- Com a **sua chave de API do Claude**, o chat funciona mesmo sem uma conta do Claude na máquina ou com ela no limite. O rodapé mostra "Chave de API". O meu-bot nunca troca sozinho entre a conta e a chave.
+- Ligar ou desligar um módulo que traz outro modelo vale na hora, sem interromper as respostas em andamento.
+
+### Navegador: sites podem pedir a sua localização
+#### Novo
+- Quando um site pede a sua localização (mapas, formulários como o do GitHub Education), o Navegador pergunta, como já faz com o microfone e a câmera: permitir sempre neste site, desta vez ou não permitir. Antes ele negava sem perguntar. Na primeira vez, o macOS também pergunta se o meu-bot pode usar a localização.
+
+### Navegador: a voz do Claude e outros sites voltam a pedir o microfone
+#### Corrigido
+- Sites que conferem a permissão antes de pedir (como a conversa por voz do claude.ai) diziam "O acesso ao microfone não foi concedido" sem o meu-bot perguntar nada. Agora o balão "Permitir sempre neste site" aparece. Vale também para a câmera.
+
+### Sugestões: o agente pergunta com opções para clicar
+#### Novo
+- **Sugestões** é um adicional novo (R$ 97 por mês, à parte do plano: o Pro não inclui), por enquanto como "Em breve". Com ele, quando falta uma decisão sua, o agente mostra um cartão em cima da caixa de escrever: você clica numa opção, marca mais de uma quando a pergunta deixa, ou escreve em "Outro…".
+- Vale nos modos Agente e Planejar do Claude, na máquina em que o módulo Sugestões estiver ligado. As teclas 1 a 9 escolhem, 0 vai para o "Outro…" e Enter envia. Fechar no X avisa o agente de que você não respondeu, e ele segue pelo caminho mais seguro.
+- Enquanto a pergunta espera, a aba da conversa ganha um "?" e, se você estiver em outra conversa ou em outra janela, chega a notificação.
+#### Mudou
+- Sem o adicional, ou com o módulo desligado, nada muda: o agente continua perguntando em texto. Pelo celular (Acesso pela web) e no WhatsApp também.
+
+### Promoção do fim do mês e preço único de R$ 97
+#### Novo
+- Todo mês, do dia 28 ao dia 3, o que custa R$ 97 sai por **R$ 9,70 no primeiro mês**, no cartão, para quem ainda não assinou aquele item. O console mostra o preço e o cupom PROMO90, e as regras ficam em agentesgrok.com/oferta.
+
+#### Mudou
+- O device extra e o usuário de organização passam de R$ 47 para R$ 97 por mês. Quem já assina por R$ 47 continua pagando R$ 47.
+
+#### Interno
+- Mais contas do Claude à venda no staging, até a compra de teste.
+
+### Página de módulo que tinha parado: abrir de novo não derruba mais a primeira tentativa
+#### Corrigido
+- Depois que a máquina reinicia, a página de um módulo (a do Admin dos módulos, por exemplo) leva uns segundos para voltar, e pedi-la outra vez nesse meio-tempo dava "o instalador do módulo saiu com código 127". Agora o segundo pedido acompanha o primeiro e as duas abas abrem.
+- Quando ligar um módulo não dá certo, a mensagem traz o motivo que o instalador deu, e não só o código de saída.
+
+### Status line: linha de uso limpa, em grupos
+#### Mudou
+- A linha de uso embaixo da conversa ficou limpa: cada informação num grupo de duas linhas (o nome pequeno em cima, o valor embaixo), com um traço fino entre os grupos e medidores pontilhados no lugar das barras coloridas. A cor só aparece como aviso, quando um limite passa de 80% (âmbar) ou de 95% (vermelho).
+- O modelo aparece como texto simples; a cor do modo continua na aba da conversa.
+- A conta mostra o plano (Premium, Padrão, Chave de API) e não mais o e-mail, que fica na dica ao passar o mouse.
+- A linha ficou um pouco mais alta, também na janela estreita, e continua tirando o que é menos importante quando falta largura.
+#### Novo
+- Grupo "Uso": quantos tokens a conversa já gastou, com a duração da última resposta ao lado do nome.
+- Antes da primeira mensagem, Contexto e Uso mostram um traço em vez de sumir, e a linha não muda de forma quando os números chegam.
+
+### Status line: contador de MCPs na linha de uso
+#### Novo
+- Grupo "MCPs" na linha de uso: quantos MCPs estavam ligados na última resposta do Claude, com os nomes na dica ao passar o mouse.
+- Quando um MCP falha, a linha avisa em âmbar ("1 falhou"), e a dica diz qual foi e quais estão pedindo login.
+
+### Status line: a barra do terminal sem cores
+#### Mudou
+- A barra do Claude Code no terminal da máquina sai na cor do próprio terminal, sem uma cor para cada parte. A cor só aparece como aviso: amarelo quando o contexto, a sessão ou a semana passam de 80%, e vermelho a partir de 95%.
+- A conta mostra o plano (Premium ou Padrão) e não mais o e-mail.
+
+### Sugestões: o cartão instala o módulo com um clique
+#### Mudou
+- Quem tem as Sugestões na conta encontra o botão **Instalar** no cartão Sugestões, em Módulos › Adicionais: o módulo vem do repositório dele e já sai ligado. Antes o cartão dizia "Falta instalar", sem botão, e era preciso colar o caminho da pasta em Meus módulos.
+
+### Tema pelo chat: peça na conversa e o app muda
+#### Novo
+- Com o módulo **Tema pelo chat** ligado, é só pedir ao agente: "deixe o app rosa", "um pouco mais escuro", "volta ao padrão". O app muda na hora, em todas as janelas, assim que a resposta chega.
+- A resposta mostra um cartão com a prévia do tema e o botão **Desfazer**. Nos temas mais antigos da conversa o botão é **Usar**: a conversa vira a sua lista de temas.
+- O que a conversa definiu aparece em Configurações › Aparência. O que você muda lá, ou desfaz no cartão, o agente fica sabendo na mensagem seguinte: "um pouco mais escuro" parte do tema que está na tela.
+- Em Configurações › Aparência, **Pedir na conversa** leva você ao chat com o começo do pedido.
+
+### Conversa: o cartão mostra quantos tokens ela gastou
+#### Novo
+- O cartão da conversa (clique no título da aba que está na frente) ganhou a linha "Tokens": o total que as respostas dela consumiram, com a divisão entre entrada, saída e cache ao passar o mouse. A contagem começa na primeira resposta depois desta versão; conversa antiga mostra a linha a partir da próxima resposta.
+- Nos apps que ligam a opção (o meu-bot-compartilhado), o cartão mostra também o "Custo estimado" da conversa em dólar, com um "ⓘ" que explica: é a conta que o Claude Code faz a preço de API, boa para comparar conversas, e não a fatura.
+
+---
+
 ## 25 de dezembro de 2026 · v1.16.0
 
 ### Módulos: clicar na aba da página de um módulo copia o ID dela
