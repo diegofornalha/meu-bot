@@ -278,7 +278,9 @@ O estado fica dentro do `ativar`/`montar`: desligar e ligar chama de novo a mesm
 - **Em que máquina o módulo está ligado** fica em `settings.adicionaisHosts` (`{ <módulo>: [máquinas] }`, só os
   módulos da tabela), ao lado do que o app já fazia para o Tema (`temaHosts`). Ele anota em três momentos: a cada
   listagem dos módulos de uma máquina (`modulos:listar` e `modulos:atualizar-fonte`; máquina sem resposta não muda
-  nada), a cada ligar, desligar e remover (`anotarModulosDosAdicionais` e `moduloDoAdicionalMudou`), e numa leitura
+  nada, e o módulo que este computador não conseguiu mostrar, por não ter a cópia do repositório nem conseguir
+  baixá-la, conta pelo que a máquina disse dele: `naoMostrados`, `src/shared/modulos-listagem.ts`), a cada ligar,
+  desligar e remover (`anotarModulosDosAdicionais` e `moduloDoAdicionalMudou`), e numa leitura
   só disso quando a janela da máquina abre (`lerModulosNaAbertura`, `src/main/licenca/adicional.ts`): a primeira
   pergunta `adicional:estado` ou `tema:estado` da janela dispara um comando na máquina (o `estadoSh` dos módulos
   da tabela, do Tema e dos módulos do app que se instalam, `MODULOS_DO_APP`, sem a lista inteira), e o que ela diz

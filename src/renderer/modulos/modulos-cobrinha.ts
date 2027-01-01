@@ -10,6 +10,7 @@
  * ao fechar todas as abas", na ficha dele. Essa escolha é por máquina, neste computador, e vem antes da cobrinha.
  * Desde 28 dez 2026 a caixa já vem marcada no módulo com página que é ligado pela primeira vez (telaVaziaPadrao).
  */
+import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { situacao } from "./modulos-ficha.js";
 import { lerDaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 
@@ -63,8 +64,8 @@ export const COBRINHA = {
   tutorial: "cobrinha",
 } as const;
 
-/** O módulo nesta máquina, pela lista da página. "sem-resposta": a máquina não respondeu, e não dá para dizer que falta instalar. */
-export type ModuloDaCobrinha = Parameters<typeof situacao>[0] | "fora" | "lendo" | "sem-resposta";
+/** O módulo nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
+export type ModuloDaCobrinha = NaJanela<Parameters<typeof situacao>[0]>;
 
 export interface CobrinhaCartaoVista {
   selo: { texto: string; classe: "" | "pill-on" | "pill-off" };
@@ -86,13 +87,19 @@ export function cartaoCobrinha(naMaquina: ModuloDaCobrinha, sabia: boolean, noLu
   const sem = noLugar !== null ? `Ao fechar todas as abas: ${noLugar}.` : "Ao fechar todas as abas: esta página (o padrão).";
   const com = noLugar !== null ? `Ao fechar todas as abas: ${noLugar}.` : "Ao fechar todas as abas: a cobrinha.";
   if (naMaquina === "fora") return { selo: { texto: "Grátis", classe: "" }, linha: `${sem} Instale para a cobrinha ocupar a tela: o módulo já sai ligado.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }] };
-  if (naMaquina === "lendo" || naMaquina === "sem-resposta") {
+  // Na máquina e sem ficha neste computador: vale o que ela disse. Não há o que abrir nem como ligar daqui.
+  if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${sem} ${DESLIGADO_SEM_FICHA}`, acoes: [] };
+  const usar = { acao: "usar", rotulo: "Usar a cobrinha", principal: true } as const;
+  // Ligado e sem ficha: trocar o módulo que está na tela sem abas pela cobrinha é escolha deste computador, e não
+  // pede a ficha.
+  if (naMaquina === "ligado-sem-ficha") return { selo: { texto: "Ligado", classe: "pill-on" }, linha: noLugar !== null ? `${com} Foi escolhido na ficha dele.` : com, acoes: noLugar !== null ? [usar] : [] };
+  if (typeof naMaquina === "string") {
     // Sem a lista da máquina, vale o que o app já sabia dela; o que ele não sabe, diz que não sabe.
     if (sabia) return { selo: { texto: "Ligado", classe: "pill-on" }, linha: com, acoes: [] };
     return { selo: { texto: "Grátis", classe: "" }, linha: naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina.", acoes: [] };
   }
   const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
   if (!naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${sem} Ligue o módulo para a cobrinha ocupar a tela.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, abrir] };
-  if (noLugar !== null) return { selo: situacao(naMaquina), linha: `${com} Foi escolhido na ficha dele.`, acoes: [{ acao: "usar", rotulo: "Usar a cobrinha", principal: true }, abrir] };
+  if (noLugar !== null) return { selo: situacao(naMaquina), linha: `${com} Foi escolhido na ficha dele.`, acoes: [usar, abrir] };
   return { selo: situacao(naMaquina), linha: `${com} Para tirar, remova em Meus módulos.`, acoes: [abrir] };
 }

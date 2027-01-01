@@ -10,6 +10,7 @@
 import { EM_BREVE } from "./modulos-vitrine-core.js";
 import { situacao } from "./modulos-ficha.js";
 import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
+import type { SemFicha } from "../../shared/modulos-listagem.js";
 
 export interface ModuloGratis { id: string; rotulo: string; descricao: string; repositorio: string; publicado: boolean }
 /** Os produtos deles estão em MODULOS_LIVRES (backend-colima/licenca.js): a máquina os aceita sem licença. */
@@ -25,8 +26,14 @@ export const TEXTO_GRATIS = "Valem em qualquer plano. Nos agentes de IA, você e
 export const TEXTO_GRATIS_SEM_AGENTES = "Valem em qualquer plano.";
 
 export interface VistaGratis { selo: { texto: string; classe: "" | "pill-on" | "pill-off" }; acao: { tipo: "abrir" | "instalar"; rotulo: string } | null }
-/** `naMaquina`: o módulo já importado nesta máquina, venha de onde vier (publicado, ou de um link da pessoa). */
-export function cartaoGratis(m: ModuloGratis, naMaquina: Parameters<typeof situacao>[0] | undefined): VistaGratis {
+/**
+ * `naMaquina`: o módulo já importado nesta máquina, venha de onde vier (publicado, ou de um link da pessoa): a ficha
+ * dele ou, sem ela neste computador, o que a máquina disse (SemFicha). Sem a ficha não há o que abrir, e o cartão não
+ * oferece instalar o que está instalado.
+ */
+export function cartaoGratis(m: ModuloGratis, naMaquina: Parameters<typeof situacao>[0] | SemFicha | undefined): VistaGratis {
+  if (naMaquina === "ligado-sem-ficha") return { selo: { texto: "Ligado", classe: "pill-on" }, acao: null };
+  if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, acao: null };
   if (naMaquina !== undefined) return { selo: situacao(naMaquina), acao: { tipo: "abrir", rotulo: "Abrir" } };
   return m.publicado ? { selo: { texto: "Grátis", classe: "" }, acao: { tipo: "instalar", rotulo: "Instalar" } } : { selo: { texto: EM_BREVE.replace(/^e/, "E"), classe: "" }, acao: null };
 }

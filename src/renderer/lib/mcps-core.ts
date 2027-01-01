@@ -4,6 +4,7 @@
  * (sem DOM), testado em scripts/tests/mcps-lista.test.mjs.
  */
 import type { FerramentaDoMcp, McpDoTurno } from "../../shared/mcps.js";
+import { ehSemFicha, type NaJanela } from "../../shared/modulos-listagem.js";
 
 /** Como um MCP está. A ordem é a da lista e a da dica do contador: primeiro o que pede atenção, por último o que a pessoa desligou. */
 export const SITUACOES = ["falhou", "login", "nao-ligou", "ligado", "desligado"] as const;
@@ -84,8 +85,8 @@ export function avisoDaConsulta(r: { parcial: boolean } | { erro: string }, temL
   return `${porque} ${temLista ? "Esta é a última lista que ela informou." : r.erro === "sem_suporte" ? "Atualize-o para ver a lista." : "Tente de novo daqui a pouco."}`;
 }
 
-/** O módulo Conexões nesta máquina: a ficha dele, ou por que não dá para dizer. */
-export type ConexoesNaMaquina = { estado: { ligado: boolean } } | "fora" | "lendo" | "sem-resposta";
+/** O módulo Conexões nesta máquina: a ficha dele, ou por que não dá para dizer (shared/modulos-listagem.ts › moduloNaJanela). */
+export type ConexoesNaMaquina = NaJanela<{ estado: { ligado: boolean } }>;
 export interface SugestaoDoConexoes { titulo: string; texto: string; botao: { acao: "instalar" | "ligar" | "abrir"; rotulo: string } | null }
 /**
  * A sugestão no rodapé: o Conexões tem uma lista de MCPs para a pessoa escolher. O botão é o passo que falta nesta
@@ -98,6 +99,8 @@ export function sugestaoDoConexoes(naMaquina: ConexoesNaMaquina, pro: boolean): 
   const oferta = "O módulo Conexões traz uma lista para você escolher, como Notion, Linear e Sentry, e entrar com a sua conta pelo navegador.";
   if (naMaquina === "lendo") return { titulo, texto: `${oferta} Vendo se ele já está nesta máquina…`, botao: null };
   if (naMaquina === "fora") return { titulo, texto: `${oferta}${pro ? "" : " Instalar é grátis; o agente usa com o Pro."}`, botao: { acao: "instalar", rotulo: "Instalar o Conexões" } };
+  // Na máquina e sem ficha neste computador: não há lista para abrir nem como ligar daqui; a página Módulos diz por quê.
+  if (ehSemFicha(naMaquina)) return { titulo, texto: `O módulo Conexões está nesta máquina${naMaquina === "desligado-sem-ficha" ? ", desligado" : ""}, mas este computador não conseguiu mostrá-lo. O motivo está na página Módulos, em Meus módulos.`, botao: null };
   const doPro = pro ? "" : " O agente usa com o Pro.";
   return naMaquina.estado.ligado
     ? { titulo, texto: `Escolha na lista do módulo Conexões, como Notion, Linear e Sentry, e entre com a sua conta pelo navegador.${doPro}`, botao: { acao: "abrir", rotulo: "Abrir o Conexões" } }

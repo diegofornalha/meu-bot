@@ -5,13 +5,14 @@
 import type { AcessoWebEstado, AoEncerrar } from "../../shared/ipc";
 import { SLUG_ACESSO_WEB } from "../../shared/acesso-web.js";
 import type { VistaDoCartao } from "./cartao-adicional.js";
+import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { situacao } from "../modulos/modulos-ficha.js";
 import { caminhoDoMarketplace, reais } from "../modulos/modulos-oferta-core.js";
 
 export const DESCRICAO_ACESSO_WEB = "Use este meu-bot pelo celular, numa página da web, sem instalar app: leia, responda e pare o agente.";
 
-/** O módulo nesta máquina, pela lista da página. "sem-resposta": a máquina não respondeu, e não dá para dizer que falta instalar. */
-export type ModuloDoAcessoWeb = Parameters<typeof situacao>[0] | "fora" | "lendo" | "sem-resposta";
+/** O módulo nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
+export type ModuloDoAcessoWeb = NaJanela<Parameters<typeof situacao>[0]>;
 
 /**
  * O cartão. null = não aparece: a conta não tem o adicional e ele não está à venda neste canal. Como o Tema pelo chat,
@@ -33,8 +34,11 @@ export function cartaoAcessoWeb(e: AcessoWebEstado, naMaquina: ModuloDoAcessoWeb
     }
     if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina; depois é só permitir o acesso aqui e abrir este meu-bot no celular.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
     if (naMaquina === "lendo" || naMaquina === "sem-resposta") return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
-    if (!naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para poder permitir o acesso pela web.`, acoes: [{ acao: "ligar-modulo", rotulo: "Ligar", principal: true }, abrir], caminho };
-    return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} Permita para abrir este meu-bot no celular.`, acoes: [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }, abrir], caminho };
+    // Na máquina e sem ficha neste computador: vale o que ela disse. Desligado, daqui não dá para ligar; ligado, só
+    // falta permitir (o main cobra o módulo ligado em alguma máquina, e a listagem anotou esta), sem a ficha para abrir.
+    if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
+    if (naMaquina !== "ligado-sem-ficha" && !naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${origem} Ligue o módulo para poder permitir o acesso pela web.`, acoes: [{ acao: "ligar-modulo", rotulo: "Ligar", principal: true }, abrir], caminho };
+    return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} Permita para abrir este meu-bot no celular.`, acoes: [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }, ...(instalado ? [abrir] : [])], caminho };
   }
   if (e.aVenda === null) return null;
   const p = reais(e.aVenda.centavos), selo = { texto: `${p}/mês`, classe: "" as const };

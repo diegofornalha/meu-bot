@@ -7,8 +7,9 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import type { ModuloPrevia, ModuloPreviaResultado, ModuloResultado } from "../../shared/ipc";
-import { MODULO_MAX_ARQUIVOS, conflito, linkDoModulo, montarPrevia, pastaLocal, origemSh, removerOrigemSh } from "./modulos-importar-core";
+import type { ModuloPrevia, ModuloPreviaResultado, ModuloResultado, ModulosLista } from "../../shared/ipc";
+import { moduloLigadoNaListagem } from "../../shared/modulos-listagem";
+import { MODULO_MAX_ARQUIVOS, conflito, conhecidosNaListagem, linkDoModulo, montarPrevia, pastaLocal, origemSh, removerOrigemSh } from "./modulos-importar-core";
 import { apagarCopia, arquivosDaCopia, fraseRepo, garantirRepo } from "./modulos-repos";
 import { IMPORTADOS, desligarModulo, esquecerImportados, ligarModulo, listarModulos, origemImportada } from "./modulos";
 import { runSsh } from "../whatsapp/whatsapp";
@@ -16,6 +17,18 @@ import { log } from "../maquina/backend";
 import { registrar } from "../auditoria/auditoria";
 
 const lastLine = (r: { stdout: string; stderr: string }): string => (r.stderr.trim() || r.stdout.trim()).split("\n").pop() || "sem resposta da máquina";
+const motivo = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+/**
+ * A listagem de agora, para quem remove um módulo ou põe outro no lugar: ela relê a máquina (os origem.json e o que
+ * está ligado), e a decisão sai do que está nela agora, não da página ou da prévia que a pessoa tinha aberta. Sem
+ * resposta, lança com o erro da máquina: nada é removido nem trocado às cegas.
+ */
+async function listarAgora(host: string): Promise<ModulosLista[]> {
+  const listas = await listarModulos(host);
+  const erro = listas.find((l) => l.erroMaquina !== null)?.erroMaquina ?? null;
+  if (erro !== null) throw new Error(erro);
+  return listas;
+}
 /** A última prévia de cada máquina e quando foi pedida: é ela que o "Instalar" instala. */
 const previas = new Map<string, { previa: ModuloPrevia; em: number }>();
 const PREVIA_VALE_MS = 30 * 60_000;
@@ -39,8 +52,7 @@ export async function moduloPrevia(host: string, link: unknown): Promise<ModuloP
   const listas = await listarModulos(host);
   const erroMaquina = listas.find((l) => l.erroMaquina !== null)?.erroMaquina ?? null;
   if (erroMaquina !== null) return { ok: false, erro: erroMaquina };
-  const conhecidos = listas.flatMap((l) => l.modulos.map((m) => ({ id: m.id, rotulo: m.rotulo, porta: m.pagina?.porta ?? null, origem: m.origem })));
-  const previa: ModuloPrevia = { ...res.previa, ...conflito(res.previa, conhecidos) };
+  const previa: ModuloPrevia = { ...res.previa, ...conflito(res.previa, conhecidosNaListagem(listas, res.previa.modulo.id)) };
   if (previa.recusa === null) previas.set(host, { previa, em: Date.now() });
   return { ok: true, previa };
 }
@@ -60,9 +72,12 @@ export async function moduloInstalar(host: string, commit: unknown, substituir: 
   const log1: string[] = [];
   if (v.substitui !== null) {
     onLine?.(`desinstalando ${v.substitui.rotulo}${v.substitui.repositorio !== null ? ` (de ${v.substitui.repositorio})` : ""}; os dados ficam`);
-    const antigo = (await listarModulos(host)).flatMap((l) => l.modulos).find((m) => m.id === id);
-    if (antigo?.estado.ligado === true) {
-      const r = await desligarModulo(host, id, onLine);
+    // O que a máquina tem com este id agora, com a ficha neste computador ou sem ela (outro computador pode ter posto
+    // um fork no lugar depois da prévia): ligado, o desinstalar.sh dele roda antes. Sem ele rodar, nada é trocado.
+    if (moduloLigadoNaListagem(await listarAgora(host), id) === true) {
+      let r: ModuloResultado;
+      try { r = await desligarModulo(host, id, onLine); }
+      catch (e) { return { ok: false, log: [`não desinstalei ${v.substitui.rotulo} (${motivo(e)}); nada foi trocado`] }; }
       log1.push(...r.log);
       if (!r.ok) return { ok: false, log: [...log1, `não desinstalei ${v.substitui.rotulo}; nada foi trocado`] };
     }
@@ -92,12 +107,20 @@ export async function moduloInstalar(host: string, commit: unknown, substituir: 
 
 /** Remove o módulo importado: desinstalar.sh (se ligado), o origem.json e a cópia neste computador. Os dados ficam. */
 export async function moduloRemover(host: string, id: string, onLine?: (l: string) => void): Promise<ModuloResultado> {
+  // A listagem vem antes de tudo: a origem e o "ligado" são os que a máquina tem agora, e não os da página que a
+  // pessoa tinha aberta (outro computador pode ter atualizado ou religado o módulo depois).
+  const listas = await listarAgora(host);
   const o = await origemImportada(host, id);
   if (o === null) throw new Error("esse módulo não foi importado pelo link nesta máquina");
-  const vista = (await listarModulos(host)).find((l) => l.produto === IMPORTADOS)?.modulos.find((m) => m.id === id);
+  const vista = listas.find((l) => l.produto === IMPORTADOS)?.modulos.find((m) => m.id === id);
   const out: string[] = [];
-  if (vista?.estado.ligado === true) {
-    const r = await desligarModulo(host, id, onLine);
+  // Ligado na máquina, com a ficha neste computador ou sem ela (a cópia do repositório não está aqui): o desinstalar.sh
+  // roda antes. Sem conseguir rodá-lo, o módulo fica como está: o sem ficha era dado por desligado, e saía da máquina
+  // com os serviços dele no ar.
+  if (moduloLigadoNaListagem(listas, id) === true) {
+    let r: ModuloResultado;
+    try { r = await desligarModulo(host, id, onLine); }
+    catch (e) { return { ok: false, log: [`não removi ${vista?.rotulo ?? id}, ligado nesta máquina: o desinstalar.sh dele não rodou (${motivo(e)}); o módulo continua importado`] }; }
     out.push(...r.log);
     if (!r.ok) return { ok: false, log: [...out, "o desinstalar.sh falhou; o módulo continua importado"] };
   }
