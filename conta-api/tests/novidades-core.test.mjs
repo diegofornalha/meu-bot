@@ -35,11 +35,11 @@ test("novidadesHtml: um artigo por release com data em pt-BR; sem releases, o li
   assert.match(novidadesHtml([]), /github\.com\/diegofornalha\/meu-bot\/releases/);
 });
 
-test("sitemapXml: dezesseis URLs, lastmod da release na home, /meu-bot e /novidades, a data própria de cada página, sem changefreq/priority/hreflang", () => {
+test("sitemapXml: dezessete URLs, lastmod da release na home, /meu-bot e /novidades, a data própria de cada página, sem changefreq/priority/hreflang", () => {
   const revisoes = { "/grok-no-whatsapp": "2026-11-10", "/perguntas": "2026-11-11", "/termos": "2026-11-05", "/guias/ia-que-le-seu-gmail": "2026-11-08" };
   const xml = sitemapXml("https://agentesgrok.com", "2026-11-09T10:00:00Z", revisoes);
-  assert.equal((xml.match(/<url>/g) || []).length, 16);
-  assert.equal((xml.match(/<loc>/g) || []).length, 16);
+  assert.equal((xml.match(/<url>/g) || []).length, 17);
+  assert.equal((xml.match(/<loc>/g) || []).length, 17);
   assert.doesNotMatch(xml, /changefreq|priority|xhtml|hreflang/);
   assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/<\/loc>\s*<lastmod>2026-11-09<\/lastmod>/);
   assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/meu-bot<\/loc>\s*<lastmod>2026-11-09<\/lastmod>/);
@@ -51,13 +51,14 @@ test("sitemapXml: dezesseis URLs, lastmod da release na home, /meu-bot e /novida
   // Página sem data no mapa: sai sem lastmod, em vez de herdar a de outra.
   assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/parceria-xai<\/loc>\s*<\/url>/);
   assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/grok-bot-e-meu-bot<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/agentesgrok\.com\/mbp<\/loc>/);
   const sem = sitemapXml("https://agentesgrok.com", null, {});
   assert.match(sem, /<loc>https:\/\/agentesgrok\.com\/<\/loc>\s*<\/url>/);
 });
 
 test("sitemapXml: o mapa padrão (REVISAO_PAGINAS) dá lastmod a todas as páginas de texto", () => {
   const xml = sitemapXml("https://agentesgrok.com", "2026-11-09T10:00:00Z");
-  assert.equal((xml.match(/<lastmod>/g) || []).length, 16);
+  assert.equal((xml.match(/<lastmod>/g) || []).length, 17);
   for (const [caminho, data] of Object.entries(REVISAO_PAGINAS)) assert.match(xml, new RegExp(`<loc>https://agentesgrok\\.com${caminho}</loc>\\s*<lastmod>${data}</lastmod>`), caminho);
 });
 

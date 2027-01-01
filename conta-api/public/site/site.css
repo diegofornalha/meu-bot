@@ -78,6 +78,15 @@ h2 { font-size: 20px; margin: 0 0 12px; }
 .legal th { color: var(--sub); font-weight: 600; }
 .legal td:first-child { font-weight: 600; }
 
+/* Código nas páginas de texto (MBP): o nome de arquivo no meio da frase e o bloco de comandos, que rola de lado no celular. */
+.legal code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--ghost); padding: 1px 5px; border-radius: 5px; }
+.legal pre { background: var(--ghost); border: 1px solid var(--borda); border-radius: 12px; padding: 14px 16px; overflow-x: auto; margin: 12px 0; }
+.legal pre code { background: none; padding: 0; font-size: 13px; line-height: 1.6; white-space: pre; }
+.legal ol { padding-left: 22px; }
+/* Tabela de duas colunas (MBP): cabe no celular sem rolar de lado. */
+.legal .tabela.cabe table { min-width: 0; }
+.legal .tabela.cabe td:first-child { white-space: nowrap; }
+
 /* Lista de espera (visitante de Windows): um campo e um botão na mesma linha, quebrando no celular. */
 .lista-form { margin-top: 14px; }
 .lista-rotulo { display: block; font-size: 14px; color: var(--sub); margin-bottom: 6px; }
