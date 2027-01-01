@@ -88,10 +88,25 @@ página só escuta em `127.0.0.1` e recusa pedido sem o token; tem tema claro e 
 dados ficam em `~/.local/share/<produto>/` e o `desinstalar.sh` nunca os apaga; os scripts rodam em `sh`, no macOS e no
 Linux, quantas vezes for preciso; chave e senha entram por `credenciais` na ficha, nunca no repositório.
 
+O contrato que o módulo segue tem nome: **MBP 1** (meu-bot-protocol, `github.com/meu-bot-modulos/meu-bot-protocol`). O
+`modulos.json` diz `"mbp": 1` no começo. Para quem escreve o módulo, o `MBP.md` de lá é a regra (o que **tem de**, o
+que **deveria**, a segurança da página, o que Desligar e Remover preservam), o `GUIA.md` é o passo a passo e o
+`ERROS.md` explica cada frase do validador.
+
 ### A3: provar
 
 `sh ferramentas/checar.sh` termina em `erros: 0`. Primeira versão no `modulos.json` e no `CHANGELOG.md` do módulo, e o
-commit: a pasta só se instala pelo último commit.
+commit: a pasta só se instala pelo último commit. Depois, as duas provas do MBP (a cópia do validador mora neste
+repositório, em `scripts/mbp/validar.mjs`; o `ciclo.mjs` vem do repositório do protocolo):
+
+```bash
+node ~/Desktop/meu-bot/scripts/mbp/validar.mjs .     # termina em "✓ MBP 1"; leia cada aviso
+git clone -q https://github.com/meu-bot-modulos/meu-bot-protocol /tmp/mbp && node /tmp/mbp/ciclo.mjs .
+```
+
+O `ciclo.mjs` roda os scripts do módulo numa pasta pessoal de mentira: instalar duas vezes, testar, desinstalar duas
+vezes e instalar de novo. Módulo com página sobe o serviço de verdade na porta dele: rode com a porta livre. Todo
+módulo que liga também desliga, e desligar não apaga credenciais, opções nem o que a pessoa produziu.
 
 ### A4: ver no app
 
@@ -119,7 +134,14 @@ Vai ser vendido: é um add-on, e o app procura o repositório do produto em `die
 gh repo create meu-bot-modulos/meu-bot-<nome> --public --source . --remote origin --push   # ou diegofornalha/… --private
 ```
 
-Em Meus módulos, cole o link no lugar da pasta: o `id` é o mesmo, a prévia avisa da troca e os dados ficam.
+Antes do push, o selo e o CI do MBP, como em todo repositório de `meu-bot-modulos`: a linha do selo logo abaixo do
+título do README e o arquivo `.github/workflows/mbp.yml` (os dois estão no README do `meu-bot-protocol`; com
+`with: { ciclo: true }` o CI roda também a prova do ciclo, para módulo cujo instalar não depende de serviço de fora).
+A conta cria no máximo 5 repositórios a cada 24 h corridas: confira as vagas antes
+(`GH_TOKEN="$(gh auth token --user meu-bot-modulos)" gh repo list meu-bot-modulos --json name,createdAt`).
+
+Em Meus módulos, cole o link no lugar da pasta: o `id` é o mesmo, a prévia avisa da troca (e mostra "Protocolo · MBP
+1") e os dados ficam. O item aparece com Desligar (ou Ligar), Atualizar e Remover.
 
 ## Caminho B: módulo do app
 

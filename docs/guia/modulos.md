@@ -324,7 +324,11 @@ do core. O primeiro produto foi o do Diego: o que é só dele está em [meu-bot-
 **O contrato tem nome e versão: MBP 1, o meu-bot-protocol** (decisão do dono em 31 dez 2026, "igual MCP"). A
 especificação pública, o validador e os esquemas moram em
 [meu-bot-modulos/meu-bot-protocol](https://github.com/meu-bot-modulos/meu-bot-protocol): é para lá que se manda quem
-escreve um módulo de fora, e `node validar.mjs <pasta>` diz em frases o que falta. Este guia segue valendo como a
+escreve um módulo de fora, e `node validar.mjs <pasta>` diz em frases o que falta. Lá também estão o `GUIA.md` (o
+primeiro módulo, do repositório vazio ao Importar pelo link), o `ERROS.md` (cada frase do validador, com a causa e o
+conserto), o `ciclo.mjs` (roda os scripts como o app roda e prova que o módulo instala, testa, desliga e liga de novo)
+e as seções de segurança e de dados. Todo repositório de `meu-bot-modulos` leva o selo "MBP 1" no README, `"mbp": 1`
+no `modulos.json` e o workflow `mbp.yml`, que chama o validador do protocolo a cada commit. Este guia segue valendo como a
 explicação de dentro (onde cada coisa mora no código). Três regras seguram os dois juntos:
 
 - **Quem manda é o leitor do app** (`parseManifesto`, `src/main/modulos/modulos-core.ts`). O validador é uma cópia
