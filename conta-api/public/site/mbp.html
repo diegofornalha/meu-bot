@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MBP: o protocolo dos módulos do meu-bot | meu-bot</title>
+  <meta name="description" content="O MBP (meu-bot-protocol) é o contrato aberto dos módulos do meu-bot: o que um repositório precisa ter para a pessoa instalar, ligar e desligar pelo app.">
+  <link rel="canonical" href="https://agentesgrok.com/mbp">
+  <link rel="icon" href="/site/icone.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="meu-bot">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:url" content="https://agentesgrok.com/mbp">
+  <meta property="og:title" content="MBP: o protocolo dos módulos do meu-bot | meu-bot">
+  <meta property="og:description" content="O MBP (meu-bot-protocol) é o contrato aberto dos módulos do meu-bot: o que um repositório precisa ter para a pessoa instalar, ligar e desligar pelo app.">
+  <meta property="og:image" content="https://agentesgrok.com/site/capa-v2.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MBP, o protocolo dos módulos do meu-bot">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://agentesgrok.com/site/capa-v2.jpg">
+  <link rel="stylesheet" href="/site/site.css">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "@id": "https://agentesgrok.com/mbp", "url": "https://agentesgrok.com/mbp", "name": "MBP: o protocolo dos módulos do meu-bot", "description": "O MBP (meu-bot-protocol) é o contrato aberto dos módulos do meu-bot: o que um repositório precisa ter para a pessoa instalar, ligar e desligar pelo app.", "inLanguage": "pt-BR", "isPartOf": {"@id": "https://agentesgrok.com/#website"}, "publisher": {"@id": "https://agentesgrok.com/#coflow"}, "dateModified": "2026-12-31"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Início", "item": "https://agentesgrok.com/"}, {"@type": "ListItem", "position": 2, "name": "MBP", "item": "https://agentesgrok.com/mbp"}]}]}</script>
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="/"><span class="logo" aria-hidden="true">mb</span><span>meu-bot</span></a>
+    <nav class="links">
+      <a href="/meu-bot">Baixar</a>
+      <a href="/grok-no-whatsapp">Grok no WhatsApp</a>
+      <a href="/perguntas">Perguntas</a>
+      <a href="/novidades">Novidades</a>
+      <a id="link-console" href="/console">Console da conta</a>
+    </nav>
+  </header>
+
+  <main class="legal">
+    <p class="meta"><a href="/">Início</a> › MBP</p>
+    <h1>MBP: o protocolo dos módulos do meu-bot</h1>
+    <p class="meta">MBP 1 · atualizado em 31 de dezembro de 2026.</p>
+    <p>O meu-bot cresce por módulos. Cada módulo é um repositório que a pessoa instala pelo link, na página Módulos do app, e que liga e desliga quando quiser. O <strong>MBP</strong> (meu-bot-protocol) é o contrato que esse repositório segue: o que ele precisa ter, o que os scripts dele podem fazer e o que o app garante a quem instala.</p>
+    <p>É para os módulos o que o MCP é para as ferramentas de IA: um padrão aberto, com especificação, guia e validador. Tudo está em <a href="https://github.com/meu-bot-modulos/meu-bot-protocol" rel="noopener">github.com/meu-bot-modulos/meu-bot-protocol</a>, sob a licença MIT.</p>
+
+    <h2>O que o selo MBP 1 diz a quem instala</h2>
+    <ul>
+      <li><strong>O que liga também desliga.</strong> Na página Módulos, o que está "Ligado" tem o botão Desligar e o que está "Desligado" tem Ligar, em todo cartão.</li>
+      <li><strong>Desligar não apaga nada seu.</strong> As credenciais, as opções e o que o módulo produziu continuam na máquina. Quem desliga hoje e liga amanhã não digita nada de novo.</li>
+      <li><strong>Quem libera é a licença, nunca o módulo.</strong> O código é aberto. O que é pago, o app confere na conta.</li>
+    </ul>
+    <p>O selo diz que o repositório segue o formato. Ele não diz que alguém revisou o código: um módulo é código de fora rodando na sua máquina, e o app avisa isso antes de instalar. Instale o que vem de quem você confia.</p>
+
+    <h2>O que é um módulo</h2>
+    <p>Um repositório git com uma ficha e dois scripts. Ele roda na máquina do agente, que pode ser o seu computador ou outro, conectado ao app.</p>
+    <div class="tabela cabe"><table>
+      <thead><tr><th>Arquivo</th><th>Para que serve</th></tr></thead>
+      <tbody>
+        <tr><td><code>modulos.json</code></td><td>A ficha: nome, versão, o que o módulo pede (credenciais e opções) e os scripts dele.</td></tr>
+        <tr><td><code>instalar.sh</code></td><td>Liga o que o módulo faz na máquina. Rodar duas vezes dá no mesmo.</td></tr>
+        <tr><td><code>desinstalar.sh</code></td><td>Desfaz só o que o instalar fez, e funciona mesmo se ele parou no meio.</td></tr>
+        <tr><td><code>testar.sh</code></td><td>Opcional: é o botão "Testar conexão" da ficha.</td></tr>
+      </tbody>
+    </table></div>
+    <p>O módulo também pode ter uma página própria, que abre numa aba do app, isolada do resto.</p>
+
+    <h2>O ciclo</h2>
+    <div class="tabela cabe"><table>
+      <thead><tr><th>Botão</th><th>O que o app faz</th></tr></thead>
+      <tbody>
+        <tr><td>Instalar</td><td>Baixa o repositório e mostra a prévia (nome, versão, arquivos e commit) antes de você confirmar.</td></tr>
+        <tr><td>Ligar</td><td>Grava as opções e roda o <code>instalar.sh</code>.</td></tr>
+        <tr><td>Desligar</td><td>Roda o <code>desinstalar.sh</code>. Credenciais, opções e dados ficam.</td></tr>
+        <tr><td>Testar conexão</td><td>Roda o <code>testar.sh</code>, com o módulo ligado, e diz se passou.</td></tr>
+        <tr><td>Atualizar</td><td>Baixa de novo, mostra o commit novo e roda o instalador.</td></tr>
+        <tr><td>Remover</td><td>Desliga e apaga a cópia do repositório. O que é seu fica.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2>Escrever o seu primeiro módulo</h2>
+    <ol>
+      <li>Copie a pasta <code>exemplo/</code> do repositório do protocolo: é o menor módulo que segue o MBP.</li>
+      <li>Escreva a ficha, o <code>modulos.json</code>, com <code>"mbp": 1</code>.</li>
+      <li>Escreva o <code>instalar.sh</code> e o <code>desinstalar.sh</code>.</li>
+      <li>Escreva o <code>testar.sh</code>, se o módulo fala com algum serviço.</li>
+      <li>Confira com o validador e com a prova do ciclo (abaixo).</li>
+      <li>No meu-bot, abra Módulos › Meus módulos e cole o link do repositório.</li>
+    </ol>
+    <p>O passo a passo, com os arquivos prontos para copiar, está no <a href="https://github.com/meu-bot-modulos/meu-bot-protocol/blob/main/GUIA.md" rel="noopener">guia</a>. A regra completa está na <a href="https://github.com/meu-bot-modulos/meu-bot-protocol/blob/main/MBP.md" rel="noopener">especificação</a>.</p>
+
+    <h2>Conferir</h2>
+    <p>O validador lê o repositório como o app lê e diz, em frases, o que falta. A prova do ciclo roda os scripts numa pasta de mentira: instala, testa, desliga e liga de novo. Os dois rodam só com o Node, sem dependências.</p>
+<pre><code>git clone https://github.com/meu-bot-modulos/meu-bot-protocol
+node meu-bot-protocol/validar.mjs caminho/do/seu-modulo
+node meu-bot-protocol/ciclo.mjs caminho/do/seu-modulo</code></pre>
+    <p>Cada frase do validador tem a causa e o conserto na <a href="https://github.com/meu-bot-modulos/meu-bot-protocol/blob/main/ERROS.md" rel="noopener">tabela de erros</a>. Para conferir a cada commit, o repositório do protocolo tem um workflow pronto para o GitHub Actions: o seu módulo só precisa de um arquivo curto que o chama (está no README de lá, com o selo).</p>
+
+    <h2>Segurança e dados</h2>
+    <ul>
+      <li>As credenciais que você cola ficam na máquina do agente, num arquivo que só o seu usuário lê, e não voltam ao app.</li>
+      <li>A página de um módulo abre numa área isolada, sem acesso ao app, ao disco nem às outras abas.</li>
+      <li>Os scripts rodam com as suas permissões, sem senha de administrador.</li>
+      <li>O que um módulo entrega ao agente de IA só entra quando a licença libera.</li>
+      <li>O módulo deveria dizer no README o que guarda, onde, e o que manda para fora da máquina.</li>
+    </ul>
+
+    <h2>Perguntas frequentes</h2>
+    <div class="faq">
+      <h3>MBP é o mesmo que MCP?</h3>
+      <p>Não. O MCP liga ferramentas a uma IA. O MBP diz como um módulo se instala, se liga e se desliga no meu-bot. Um módulo pode, entre outras coisas, entregar um servidor MCP ao agente.</p>
+      <h3>Onde ficam os módulos que já seguem o MBP?</h3>
+      <p>Em <a href="https://github.com/meu-bot-modulos" rel="noopener">github.com/meu-bot-modulos</a>. Procure o selo "MBP 1" no README: ele leva ao protocolo, e o validador roda a cada commit do módulo.</p>
+      <h3>O módulo decide quem pode usar um recurso pago?</h3>
+      <p>Não. O módulo ligado diz em que máquina o recurso vale. Quem tem o recurso é a licença da conta, que o app confere.</p>
+      <h3>O que muda quando sair o MBP 2?</h3>
+      <p>O módulo diz na ficha a versão que segue. O app que só conhece o MBP 1 recusa um módulo do MBP 2 com o aviso para atualizar o app, em vez de instalar pela metade.</p>
+    </div>
+  </main>
+
+  <footer class="rodape">
+    <span>meu-bot é um produto da Coflow · CNPJ 41.490.672/0001-00</span>
+    <span><a href="/guias">Guias</a> · <a href="/privacidade">Privacidade</a> · <a href="/termos">Termos de uso</a> · <a href="https://github.com/diegofornalha/meu-bot" rel="noopener">GitHub</a></span>
+  </footer>
+  <script src="/config.js"></script>
+  <script src="/analytics.js"></script>
+  <script src="/site/site.js"></script>
+</body>
+</html>

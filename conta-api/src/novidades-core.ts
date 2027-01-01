@@ -78,6 +78,7 @@ export const REVISAO_PAGINAS: Readonly<Record<string, string>> = {
   "/parceria-xai": "2026-11-12",
   "/perguntas": "2026-11-17",
   "/grok-bot-e-meu-bot": "2026-11-12",
+  "/mbp": "2026-12-31",
   "/guias": "2026-11-13",
   "/guias/ia-para-pequena-empresa": "2026-11-12",
   "/guias/responder-clientes-whatsapp-fora-do-horario": "2026-11-12",
@@ -108,6 +109,7 @@ ${pagina("/grok-no-whatsapp")}
 ${pagina("/parceria-xai")}
 ${pagina("/perguntas")}
 ${pagina("/grok-bot-e-meu-bot")}
+${pagina("/mbp")}
 ${pagina("/guias")}
 ${GUIAS.map((g) => pagina(`/guias/${g}`)).join("\n")}
 ${marketplace === null || marketplace.slugs.length === 0 ? "" : `${[url("/marketplace", marketplace.revisao), ...marketplace.slugs.map((x) => url(`/marketplace/${x}`, marketplace.revisao))].join("\n")}\n`}${pagina("/privacidade")}

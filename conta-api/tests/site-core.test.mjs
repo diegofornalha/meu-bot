@@ -291,6 +291,33 @@ test("site: o rascunho /suporte responde a 404 do site nos dois canais, também 
   }
 });
 
+test("site: /mbp é a página do protocolo dos módulos, igual nos dois canais, na versão que o app lê", async () => {
+  const { pedir } = await siteDosDoisCanais();
+  const pagina = readFileSync(new URL("../public/site/mbp.html", import.meta.url), "utf8");
+  for (const canal of ["producao", "staging"]) {
+    const r = await pedir(canal, "/mbp");
+    assert.deepEqual([r.status, r.corpo === pagina], [200, true], canal);
+  }
+  // A versão da página é a do validador que o app carrega (scripts/mbp/validar.mjs): MBP novo muda a página junto.
+  const { MBP } = await import("../../scripts/mbp/validar.mjs");
+  assert.match(pagina, new RegExp(`<p class="meta">MBP ${MBP} · atualizado em `));
+  assert.ok(pagina.includes(`<code>"mbp": ${MBP}</code>`) && pagina.includes(`O que o selo MBP ${MBP} diz a quem instala`));
+  assert.ok(pagina.includes('<link rel="canonical" href="https://agentesgrok.com/mbp">'));
+  // As três regras que a pessoa vê, e o aviso de que o selo não é revisão de código.
+  for (const frase of ["O que liga também desliga.", "Desligar não apaga nada seu.", "Quem libera é a licença, nunca o módulo.", "Ele não diz que alguém revisou o código"]) assert.ok(pagina.includes(frase), frase);
+  // Os links do protocolo: o repositório e os três documentos, todos na conta dos módulos.
+  const links = [...pagina.matchAll(/href="(https:\/\/github\.com\/[^"]+)"/g)].map((m) => m[1]);
+  for (const doc of ["GUIA.md", "MBP.md", "ERROS.md"]) assert.ok(links.includes(`https://github.com/meu-bot-modulos/meu-bot-protocol/blob/main/${doc}`), doc);
+  assert.deepEqual(links.filter((l) => !l.startsWith("https://github.com/meu-bot-modulos") && l !== "https://github.com/diegofornalha/meu-bot"), []);
+  // A data que a página diz é a do sitemap (REVISAO_PAGINAS), e o llms.txt a cita.
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const m = /atualizado em (\d{1,2}) de ([a-zç]+) de (\d{4})\./.exec(pagina);
+  const { REVISAO_PAGINAS } = await import("../dist/novidades-core.js");
+  assert.equal(`${m[3]}-${String(MESES.indexOf(m[2]) + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`, REVISAO_PAGINAS["/mbp"]);
+  assert.ok(pagina.includes(`"dateModified": "${REVISAO_PAGINAS["/mbp"]}"`));
+  assert.match(readFileSync(new URL("../public/site/llms.txt", import.meta.url), "utf8"), /^- \[MBP, o protocolo dos módulos\]\(https:\/\/agentesgrok\.com\/mbp\): /m, "a linha da página no llms.txt");
+});
+
 test("site: o atalho da conversa aberto no navegador (app antigo) cai na página que manda atualizar, não na 404", async () => {
   const { pedir } = await siteDosDoisCanais();
   const pagina = readFileSync(new URL("../public/site/link-do-app.html", import.meta.url), "utf8");
