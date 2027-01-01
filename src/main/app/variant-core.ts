@@ -147,7 +147,7 @@ export type CapDePlataforma = (typeof CAPS_DE_PLATAFORMA)[number] | (typeof CAPS
  * backend-colima/licenca.js; o teste produtos-alinhados confere as duas.
  */
 /**
- * `modulos`: o add-on chega como módulos baixados do repositório dele (`github.com/diegofornalha/<nome>`, modulos-fonte-core.ts):
+ * `modulos`: o add-on chega como módulos baixados do repositório dele (`github.com/diegofornalha/<nome>`, ou `meu-bot-modulos/<nome>` para os já migrados: modulos-fonte-core.ts):
  * com ele na licença da máquina, a página Módulos aparece em qualquer app de cliente, com os módulos dele. É o whitelabel:
  * quem decide o que a pessoa vê é a licença, não o app. Liga-se quando o repositório existe e foi testado.
  */

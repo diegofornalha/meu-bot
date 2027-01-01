@@ -10,6 +10,13 @@ test("fonte dos módulos: URLs aceitas e recusadas (nada que o git leia como op�
   for (const u of ["-u", "ext::sh -c x", "file:///etc", "/Users/x/repo", "https://github.com/../x", "http://github.com/x/y", "", null]) assert.equal(F.repoValido(u), false, String(u));
   assert.equal(F.repoEfetivo("", "meu-bot-diego"), "https://github.com/diegofornalha/meu-bot-diego.git");
   assert.equal(F.repoEfetivo("ext::sh", "meu-bot-diego"), "https://github.com/diegofornalha/meu-bot-diego.git", "inválida volta à padrão");
+  // O Finanças mudou de conta e o repositório antigo foi apagado: o app o baixa do endereço novo, e a cópia que veio do
+  // antigo não passa por cópia do novo (sem isso o app ficaria no pull de um endereço que responde "Repository not found").
+  assert.equal(F.repoPadrao("meu-bot-finance"), "https://github.com/meu-bot-modulos/meu-bot-finance.git");
+  assert.equal(F.repoEfetivo("", "meu-bot-finance"), "https://github.com/meu-bot-modulos/meu-bot-finance.git");
+  for (const p of F.MIGRADOS) assert.match(p, /^meu-bot-[a-z0-9-]+$/, p);
+  const daAntiga = F.montarFonte({ url: F.repoPadrao("meu-bot-finance"), gravada: { url: "https://github.com/diegofornalha/meu-bot-finance.git", commit: "85499fd", em: "2026-12-01T00:00:00Z" }, temManifesto: true, estado: "nunca", agora: Date.now() });
+  assert.deepEqual([daAntiga.baixados, daAntiga.repositorio, daAntiga.commit], [false, "meu-bot-modulos/meu-bot-finance", null]);
   assert.equal(F.mesmoRepo("https://github.com/A/B.git", "https://github.com/a/b/"), true);
   assert.equal(F.rotuloRepo("https://user:senha@github.com/a/b.git"), "a/b", "nunca mostra usuário e senha");
   assert.equal(F.rotuloRepo("git@gitlab.com:a/b.git"), "gitlab.com/a/b");
