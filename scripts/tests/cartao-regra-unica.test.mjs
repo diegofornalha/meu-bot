@@ -78,7 +78,7 @@ const SEM_MODULO_AINDA = {
   cartaoMaisContas: (conta) => ESTADOS.map(([, naMaquina]) => cartaoMaisContas({ ...conta, peloPro: false, pedeModulo: false, aVenda: null }, naMaquina)),
 };
 
-const SELO_LIGADO = /^(Ligado|Conectado|Falhou no teste|Atualização disponível)/;
+const SELO_LIGADO = /^(Ligado$|Falhou no teste$|Atualização disponível)/;
 const acoesDe = (v, acao) => v.acoes.filter((x) => x.acao === acao);
 const LIGAR = new Set(["ligar", "ligar-modulo"]);
 /** Toda combinação, com um nome que diz qual quebrou. */

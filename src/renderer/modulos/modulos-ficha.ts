@@ -5,13 +5,16 @@
 import type { ModuloPasso, ModuloVista } from "../../shared/ipc";
 import { DESLIGAR_MODULO } from "../lib/cartao-adicional.js";
 
-/** O selo do cabeçalho e do cartão: desligado; ligado (com atualização ou não); e o último teste, quando houver. */
+/**
+ * O selo do cabeçalho e do cartão: Ligado ou Desligado (decisão do dono em 1 jan 2027). Só o que pede uma ação da
+ * pessoa muda o texto do ligado: uma atualização, ou o último teste que falhou. Teste que passou ou que ninguém fez
+ * não é outro estado: "Conectado" ao lado de "Ligado" parecia uma terceira coisa.
+ */
 export function situacao(m: Pick<ModuloVista, "estado" | "desatualizado" | "teste" | "testar" | "versao">): { texto: string; classe: "" | "pill-on" | "pill-off" } {
   if (!m.estado.ligado) return { texto: "Desligado", classe: "" };
   if (m.desatualizado) return { texto: `Atualização disponível (${m.versao})`, classe: "pill-off" };
-  if (m.testar === null) return { texto: "Ligado", classe: "pill-on" };
-  if (m.teste === null) return { texto: "Ligado · não testado", classe: "" };
-  return m.teste.ok ? { texto: "Conectado", classe: "pill-on" } : { texto: "Falhou no teste", classe: "pill-off" };
+  if (m.testar !== null && m.teste?.ok === false) return { texto: "Falhou no teste", classe: "pill-off" };
+  return { texto: "Ligado", classe: "pill-on" };
 }
 
 /**
