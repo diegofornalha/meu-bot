@@ -11,6 +11,7 @@
  * Desde 28 dez 2026 a caixa já vem marcada no módulo com página que é ligado pela primeira vez (telaVaziaPadrao).
  */
 import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
+import { DESLIGAR_MODULO } from "../lib/cartao-adicional.js";
 import { situacao } from "./modulos-ficha.js";
 import { lerDaLateral, type ModuloNaLateral } from "./modulos-lateral-core.js";
 
@@ -73,9 +74,11 @@ export interface CobrinhaCartaoVista {
   linha: string;
   /**
    * Os botões: "instalar" abre a prévia de Meus módulos com o repositório dele; "ligar" e "abrir" levam à ficha do
-   * módulo (é lá que se desliga; remover é em Meus módulos); "usar" põe a cobrinha no lugar do módulo que está na tela sem abas.
+   * módulo; "desligar-modulo" desliga o módulo nesta máquina sem sair da lista, como em todo cartão
+   * (lib/cartao-adicional.ts › DESLIGAR_MODULO; remover é em Meus módulos); "usar" põe a cobrinha no lugar do módulo
+   * que está na tela sem abas.
    */
-  acoes: readonly { acao: "instalar" | "ligar" | "abrir" | "usar"; rotulo: string; principal: boolean }[];
+  acoes: readonly { acao: "instalar" | "ligar" | "abrir" | "usar" | "desligar-modulo"; rotulo: string; principal: boolean }[];
 }
 
 /**
@@ -100,6 +103,6 @@ export function cartaoCobrinha(naMaquina: ModuloDaCobrinha, sabia: boolean, noLu
   }
   const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
   if (!naMaquina.estado.ligado) return { selo: situacao(naMaquina), linha: `${sem} Ligue o módulo para a cobrinha ocupar a tela.`, acoes: [{ acao: "ligar", rotulo: "Ligar", principal: true }, abrir] };
-  if (noLugar !== null) return { selo: situacao(naMaquina), linha: `${com} Foi escolhido na ficha dele.`, acoes: [usar, abrir] };
-  return { selo: situacao(naMaquina), linha: `${com} Para tirar, remova em Meus módulos.`, acoes: [abrir] };
+  if (noLugar !== null) return { selo: situacao(naMaquina), linha: `${com} Foi escolhido na ficha dele.`, acoes: [usar, DESLIGAR_MODULO, abrir] };
+  return { selo: situacao(naMaquina), linha: `${com} Para tirar, desligue aqui ou remova em Meus módulos.`, acoes: [DESLIGAR_MODULO, abrir] };
 }

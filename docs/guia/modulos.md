@@ -60,7 +60,8 @@ Tema pelo chat (o dono, no mesmo dia: "todos os outros devem seguir esse padrão
   `src/shared/modulos-do-app.ts`): o módulo de repositório de cada um não grava nada para o agente. O app anota em que
   máquina ele está ligado (`settings.modulosDoAppHosts`), a cada leitura dos módulos e a cada ligar, desligar ou
   remover, e o recurso vale na janela dessa máquina. O cartão da cobrinha fica em "Módulos gratuitos"; o do Acesso
-  pela web, em "Adicionais", e só com o módulo ligado ele mostra "Permitir acesso pela web"; o Inspector não tem
+  pela web, em "Adicionais", e só com o módulo ligado ele mostra "Permitir acesso pela web" (o par é "Bloquear acesso
+  pela web"; "Desligar", ali como em todo cartão, é o módulo); o Inspector não tem
   cartão: a pessoa cola o link do repositório dele em "Meus módulos", e a página só aparece para quem tem o Controle
   externo (MCP).
 
@@ -318,7 +319,25 @@ do core. O primeiro produto foi o do Diego: o que é só dele está em [meu-bot-
 
 ## Contrato do `modulos.json`
 
-`{ produto: "meu-bot-<nome>", modulos: [ … ] }`. Cada módulo:
+**O contrato tem nome e versão: MBP 1, o meu-bot-protocol** (decisão do dono em 31 dez 2026, "igual MCP"). A
+especificação pública, o validador e os esquemas moram em
+[meu-bot-modulos/meu-bot-protocol](https://github.com/meu-bot-modulos/meu-bot-protocol): é para lá que se manda quem
+escreve um módulo de fora, e `node validar.mjs <pasta>` diz em frases o que falta. Este guia segue valendo como a
+explicação de dentro (onde cada coisa mora no código). Três regras seguram os dois juntos:
+
+- **Quem manda é o leitor do app** (`parseManifesto`, `src/main/modulos/modulos-core.ts`). O validador é uma cópia
+  das regras dele, e a cópia publicada fica em `scripts/mbp/validar.mjs`, com o commit e o hash em
+  `scripts/mbp/ORIGEM.json`. `scripts/tests/mbp-validador.test.mjs` cobra que a cópia seja a publicada e que ela
+  responda igual ao leitor do app, com a mesma frase, num corpo de manifestos escritos à mão e em 6000 estragados ao
+  acaso. Mudou o leitor? O teste cai; a mudança entra no repositório do protocolo, e a cópia e o hash vêm de lá.
+- **O campo `mbp`** do `modulos.json` diz a versão do protocolo que o repositório segue (`"mbp": 1`). É opcional:
+  sem ele vale 1. O app recusa a versão que não conhece ("este módulo pede o MBP 2 e este app conhece o MBP 1;
+  atualize o app"), e a prévia de Meus módulos mostra "Protocolo: MBP 1". O app de antes deste campo o ignora.
+- **O empacotamento roda o validador** no repositório de cada adicional (`conferirModuloDoAdicional`,
+  `scripts/recursos.mjs`): o que a prévia do importar recusaria na pasta (atalho que sai dela, `testar` sem o
+  script) não chega ao pacote.
+
+`{ mbp: 1, produto: "meu-bot-<nome>", modulos: [ … ] }`. Cada módulo:
 
 | campo | o que é |
 |---|---|
@@ -362,7 +381,7 @@ do agente depende dela (seção "Qual caminho para criar um").
   - quem lê a listagem para saber onde um módulo está ligado (o Tema, os módulos do app, os adicionais) conta com o
     que a máquina disse dele;
   - o cartão dele na página diz o mesmo, "Ligado" ou "Desligado" (`moduloNaJanela` devolve `ligado-sem-ficha` ou
-    `desligado-sem-ficha`), sem "Instalar", "Ligar" nem "Abrir o módulo". Fica o que é escolha deste computador: o
+    `desligado-sem-ficha`), sem "Instalar", "Ligar", "Desligar" nem "Abrir o módulo". Fica o que é escolha deste computador: o
     Acesso pela web, com o módulo ligado na máquina, segue oferecendo "Permitir acesso pela web", e a cobrinha, com
     outro módulo na tela sem abas, "Usar a cobrinha";
   - o agente de IA que o app já tinha visto ligado continua no menu de modos, também na leitura em que a máquina não

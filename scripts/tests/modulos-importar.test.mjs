@@ -50,6 +50,11 @@ test("montarPrevia: nome, descrição, requisitos, porta, versão, arquivos e co
   assert.deepEqual(p.modulo.repo, { url: "https://github.com/diegofornalha/meu-bot-video-colagem.git", commit: SHA }, "o commit visto é o que fica fixado");
   assert.deepEqual(p.arquivos, ["colagem/desinstalar.sh", "colagem/instalar.sh", "modulos.json"]);
   assert.deepEqual([p.atual, p.substitui, p.recusa], [null, null, null]);
+  // O protocolo (MBP): o repositório que não diz a versão segue a 1, e a que o app não conhece é recusada com a frase.
+  assert.equal(p.mbp, 1);
+  const com = (mbp) => previa({ manifesto: JSON.stringify({ ...JSON.parse(manifesto([MODULO])), mbp }) });
+  assert.equal(com(1).previa.mbp, 1);
+  assert.equal(com(2).erro, "modulos.json: este módulo pede o MBP 2 e este app conhece o MBP 1; atualize o app");
 });
 
 test("montarPrevia: recusa o que não é o repositório de UM módulo", () => {

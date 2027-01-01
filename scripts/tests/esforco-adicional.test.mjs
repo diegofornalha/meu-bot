@@ -271,7 +271,7 @@ const modulo = (ligado) => ({ id: "esforco", estado: { ligado }, desatualizado: 
 test("o cartão da página Módulos: instala o módulo para quem tem o direito, oferta onde está à venda, e nada antes da venda", () => {
   const sup = vistaDoAdicional(E({ liberado: true, incluido: true, aVenda: null }), modulo(true), A, ESF);
   assert.equal(sup.selo.texto, "Ligado"); assert.match(sup.linha, /^Incluído na sua conta de super admin\. Nesta máquina, o medidor fica ao lado do modelo\.$/);
-  assert.deepEqual(sup.acoes.map((a) => a.acao), ["abrir"]);
+  assert.deepEqual(sup.acoes.map((a) => a.acao), ["desligar-modulo", "abrir"]);
   assert.equal(sup.caminho.endsWith("esforco-do-claude"), true, "sem a oferta do catálogo, o caminho do Marketplace é o da regra");
   const falta = vistaDoAdicional(E({ liberado: true, incluido: true, aVenda: null }), "fora", A, ESF);
   assert.equal(falta.selo.texto, "Falta instalar");

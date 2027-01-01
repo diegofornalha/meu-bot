@@ -850,7 +850,7 @@ test("os cartões num computador sem o git: dizem o que a máquina disse, sem \"
   const fila = vistaDoAdicional({ ...COM_DIREITO, ligado: false }, na("fila"), FRASES, "fila");
   assert.deepEqual([fila.selo, acoes(fila), fila.linha], [LIGADO, [], "Assinada na sua conta. Está valendo nesta máquina."]);
   assert.deepEqual(acoes(vistaDoAdicional({ ...COM_DIREITO, ligado: true }, "fora", FRASES, "fila")), ["instalar"], "era o que o cartão oferecia antes");
-  assert.deepEqual(acoes(vistaDoAdicional({ ...COM_DIREITO, ligado: true }, vistaDe("fila"), FRASES, "fila")), ["abrir"], "com a ficha, o Abrir o módulo");
+  assert.deepEqual(acoes(vistaDoAdicional({ ...COM_DIREITO, ligado: true }, vistaDe("fila"), FRASES, "fila")), ["desligar-modulo", "abrir"], "com a ficha, o Desligar e o Abrir o módulo");
   // Desligado na máquina: o que o app sabia (`ligado: true`) não vale mais, e daqui não dá para ligar.
   const filaDesligada = vistaDoAdicional({ ...COM_DIREITO, ligado: true }, "desligado-sem-ficha", FRASES, "fila");
   assert.deepEqual([filaDesligada.selo, acoes(filaDesligada), filaDesligada.linha], [DESLIGADO, [], `Assinada na sua conta. ${DESLIGADO_SEM_FICHA}`]);
@@ -871,18 +871,19 @@ test("os cartões num computador sem o git: dizem o que a máquina disse, sem \"
   const USAR = { acao: "usar", rotulo: "Usar a cobrinha", principal: true };
   const cobrinhaNoLugar = cartaoCobrinha(na("cobrinha"), false, "Estúdio");
   assert.deepEqual([cobrinhaNoLugar.selo, cobrinhaNoLugar.acoes, cobrinhaNoLugar.linha], [LIGADO, [USAR], "Ao fechar todas as abas: Estúdio. Foi escolhido na ficha dele."]);
-  assert.deepEqual(cartaoCobrinha(vistaDe("cobrinha"), false, "Estúdio").acoes, [USAR, { acao: "abrir", rotulo: "Abrir o módulo", principal: false }], "com a ficha, o mesmo Usar e o Abrir o módulo");
+  assert.deepEqual(cartaoCobrinha(vistaDe("cobrinha"), false, "Estúdio").acoes, [USAR, { acao: "desligar-modulo", rotulo: "Desligar", principal: false }, { acao: "abrir", rotulo: "Abrir o módulo", principal: false }], "com a ficha, o mesmo Usar, o Desligar e o Abrir o módulo");
   assert.deepEqual(cartaoCobrinha("desligado-sem-ficha", true, "Estúdio").acoes, [], "desligada na máquina, não há cobrinha para pôr no lugar");
 
   // O Acesso pela web: com o módulo ligado na máquina só falta permitir, e o cartão oferece isso sem a ficha. É o
   // cartão de quem tem a ficha (o selo e a frase), sem o Abrir o módulo.
   const web = (ligado, naMaquina) => cartaoAcessoWeb({ ...COM_DIREITO, incluido: true, ligado, conectado: true, endereco: "https://console.exemplo/remoto", acordado: false, naTomada: true, aoEncerrar: "perguntar", navegadores: [] }, naMaquina);
   const webSemFicha = web(false, na("acesso-web")), webComFicha = web(false, vistaDe("acesso-web"));
-  assert.deepEqual([webSemFicha.selo, webSemFicha.linha, webSemFicha.acoes], [DESLIGADO, "Incluído na sua conta de super admin. Permita para abrir este meu-bot no celular.", [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }]]);
-  assert.deepEqual([webComFicha.selo, webComFicha.linha, acoes(webComFicha)], [webSemFicha.selo, webSemFicha.linha, ["ligar", "abrir"]], "com a ficha, o mesmo Permitir e o Abrir o módulo");
+  // O selo é o do módulo (ligado na máquina), e a linha diz do acesso, que está bloqueado.
+  assert.deepEqual([webSemFicha.selo, webSemFicha.linha, webSemFicha.acoes], [LIGADO, "Incluído na sua conta de super admin. O acesso está bloqueado: permita para abrir este meu-bot no celular.", [{ acao: "ligar", rotulo: "Permitir acesso pela web", principal: true }]]);
+  assert.deepEqual([webComFicha.selo, webComFicha.linha, acoes(webComFicha)], [webSemFicha.selo, webSemFicha.linha, ["ligar", "desligar-modulo", "abrir"]], "com a ficha, o mesmo Permitir, o Desligar do módulo e o Abrir o módulo");
   const webPermitido = web(true, na("acesso-web"));
   assert.deepEqual([webPermitido.selo, acoes(webPermitido)], [LIGADO, ["desligar"]]); assert.match(webPermitido.linha, /^No celular, abra o endereço abaixo/);
-  assert.deepEqual(acoes(web(true, vistaDe("acesso-web"))), ["desligar", "abrir"]);
+  assert.deepEqual(acoes(web(true, vistaDe("acesso-web"))), ["desligar", "desligar-modulo", "abrir"]);
   const webDesligado = web(false, "desligado-sem-ficha");
   assert.deepEqual([webDesligado.selo, acoes(webDesligado)], [DESLIGADO, []]); assert.ok(webDesligado.linha.endsWith(DESLIGADO_SEM_FICHA));
   assert.deepEqual(acoes(web(false, vistaDe("acesso-web", false))), ["ligar-modulo", "abrir"], "desligado e com a ficha, dá para ligar daqui");

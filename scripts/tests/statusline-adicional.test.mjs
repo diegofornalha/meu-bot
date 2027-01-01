@@ -185,9 +185,9 @@ test("\"Escolher o que aparece\": só com o direito e o módulo ligado nesta má
   const ROTULO = "Escolher o que aparece";
   const com = (e, naMaquina, rotulo = ROTULO) => comConfigurar(vistaDoAdicional(e, naMaquina, A, SL), e, naMaquina, rotulo).acoes.map((a) => a.acao);
   const tem = E({ liberado: true, aVenda: null });
-  assert.deepEqual(com(tem, modulo(true)), ["configurar", "abrir"]);
+  assert.deepEqual(com(tem, modulo(true)), ["configurar", "desligar-modulo", "abrir"]);
   assert.deepEqual(comConfigurar(vistaDoAdicional(tem, modulo(true), A, SL), tem, modulo(true), ROTULO).acoes[0], { acao: "configurar", rotulo: ROTULO, principal: false });
-  assert.deepEqual(com(tem, modulo(true), null), ["abrir"], "o core não tem o que oferecer (app sem caps.install)");
+  assert.deepEqual(com(tem, modulo(true), null), ["desligar-modulo", "abrir"], "o core não tem o que oferecer (app sem caps.install)");
   assert.deepEqual(com(tem, modulo(false)), ["ligar", "abrir"], "módulo desligado: não há o que escolher");
   assert.deepEqual(com(tem, "fora"), ["instalar"]);
   assert.deepEqual(com(E({ liberado: true, ligado: true, aVenda: null }), "lendo"), [], "sem a lista da máquina, só o que o app já sabia");
