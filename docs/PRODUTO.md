@@ -31,6 +31,11 @@ mas não são o mesmo produto:
 módulo não precisar de app próprio. App novo só nasce quando é um produto; o resto entra pela página Módulos ou como
 adicional.
 
+**O que se instala segue um protocolo com nome: o MBP** (meu-bot-protocol, decisão do dono em 31 dez 2026). Módulo e
+adicional moram em `github.com/meu-bot-modulos`, entram pelo link e seguem a mesma regra na tela: o que está "Ligado"
+tem Desligar, o que está "Desligado" tem Ligar, e desligar nunca apaga o que é da pessoa. O código é aberto; quem tem
+cada recurso pago é a licença da conta, do lado do app (`docs/guia/modulos.md`, "Contrato do `modulos.json`").
+
 | Grupo | App | O que é |
 |---|---|---|
 | Produtos | `meu-bot` | O instalador de agentes (acima) |
