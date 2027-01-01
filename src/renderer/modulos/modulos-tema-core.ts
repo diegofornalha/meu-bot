@@ -23,7 +23,7 @@ export function cartaoTema(e: TemaEstado, naMaquina: ModuloDoTema): VistaDoCarta
   const caminho = caminhoDoMarketplace(e.aVenda?.slug ?? SLUG_TEMA);
   if (e.liberado) {
     const origem = e.incluido ? "Incluído na sua conta de super admin." : e.pelaMaquina ? "Liberado pela licença desta máquina." : "Assinado na sua conta.";
-    const personalizar = { acao: "configurar", rotulo: "Personalizar", principal: true } as const, abrir = { acao: "abrir", rotulo: "Abrir", principal: false } as const;
+    const personalizar = { acao: "configurar", rotulo: "Personalizar", principal: true } as const, abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
     if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina: o módulo já sai ligado, e Configurações › Aparência ganha a seção do tema.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
     // Na máquina e sem ficha neste computador: vale o que ela disse. Não há o que abrir nem como ligar daqui.
     if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };

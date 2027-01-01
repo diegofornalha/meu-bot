@@ -131,6 +131,8 @@ test("os rótulos não mentem: Desligar, Ligar e Instalar são sempre do módulo
       if (x.rotulo === "Ligar") assert.ok(LIGAR.has(x.acao) && typeof naMaquina === "object" && !naMaquina.estado.ligado, `${onde}: Ligar fora do módulo desligado`);
       if (x.acao === "desligar-modulo") assert.ok(typeof naMaquina === "object" && naMaquina.estado.ligado, `${onde}: Desligar sem o módulo ligado aqui`);
       if (x.acao === "instalar") assert.equal(naMaquina, "fora", `${onde}: Instalar com o módulo na máquina`);
+      // O botão que leva à ficha do módulo tem um nome só (o do Tema dizia "Abrir").
+      if (x.acao === "abrir") assert.equal(x.rotulo, "Abrir o módulo", `${onde}: o botão da ficha se chama "${x.rotulo}"`);
     }
   }
 });
