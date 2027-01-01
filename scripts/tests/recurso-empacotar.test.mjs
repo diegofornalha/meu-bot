@@ -8,19 +8,22 @@ import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, 
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const { buscarRecurso, compilarRecurso, destinosDosRecursos, lerLista, parseLista, prepararRecursos } = await import("../recursos.mjs");
 const { importProibido } = await import("../derivado-codigo.mjs");
 const require = createRequire(import.meta.url);
 const { ID_DE_RECURSO_RE, criarRegistroDeRecurso } = require("../../dist/main/recursos/recursos-core.js");
-const { PRODUTOS, produtoDe } = require("../../dist/main/app/variant-core.js");
+const { PRODUTOS, parseFichaExterna, produtoDe } = require("../../dist/main/app/variant-core.js");
+const { ADICIONAIS_DO_APP } = require("../../dist/shared/adicionais.js");
 const FIXTURE = fileURLToPath(new URL("./fixtures/recurso-exemplo", import.meta.url));
+/** Um recurso que é um adicional e usa a conversa (o contrato 2): a Fila de mensagens reduzida ao que exercita o contrato. */
+const FIXTURE_ADICIONAL = fileURLToPath(new URL("./fixtures/recurso-adicional", import.meta.url));
 const HASH = "0123456789abcdef0123456789abcdef01234567";
 
 const tmp = (nome) => mkdtempSync(join(tmpdir(), `meu-bot-recurso-${nome}-`));
-/** Uma cópia do recurso de exemplo numa pasta temporária, mexida por `mexer`. */
-function copia(mexer = () => {}) { const d = tmp("copia"); cpSync(FIXTURE, d, { recursive: true }); mexer(d); return d; }
+/** Uma cópia do recurso de exemplo (ou de `de`) numa pasta temporária, mexida por `mexer`. */
+function copia(mexer = () => {}, de = FIXTURE) { const d = tmp("copia"); cpSync(de, d, { recursive: true }); mexer(d); return d; }
 function git(cwd, ...args) {
   const r = spawnSync("git", ["-c", "user.name=teste", "-c", "user.email=teste@exemplo.invalid", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
   assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
@@ -38,6 +41,20 @@ test("recursos.json: a lista deste checkout é válida, e cada recusa diz o que 
   const aprovados = lerLista().map((r) => r.id);
   for (const p of PRODUTOS) for (const id of p.recursos) assert.ok(aprovados.includes(id), `o ${p.nome} leva o recurso "${id}", que precisa estar em recursos.json`);
   assert.deepEqual(produtoDe("client-staging").recursos, produtoDe("client").recursos, "o staging leva os recursos do estável");
+  // Os recursos que são adicionais (a Fila de mensagens, os Anexos na conversa, a Status line e o Esforço do Claude)
+  // vão em todo app com conversa: o meu-bot e os derivados, que sempre tiveram os quatro. Os de administração não têm
+  // conversa. O recurso comum do meu-bot não passa para o derivado.
+  const deAdicional = ADICIONAIS_DO_APP.map((r) => r.recurso);
+  assert.deepEqual(deAdicional, ["fila", "anexos", "statusline", "esforco"]);
+  // O repositório do adicional é um só: o commit aprovado do código (recursos.json) e o módulo que o cartão instala
+  // (a tabela) saem do mesmo endereço.
+  for (const r of ADICIONAIS_DO_APP) assert.equal(lerLista().find((x) => x.id === r.recurso)?.repo, r.repo, `o recurso "${r.recurso}" vem do repositório do adicional ${r.addon}`);
+  assert.deepEqual(produtoDe("client").recursos, ["baixar-midia", ...deAdicional]);
+  for (const v of ["admin", "admin-mac"]) { assert.deepEqual(produtoDe(v).recursos, []); assert.equal(produtoDe(v).caps.chat, false); }
+  const derivado = parseFichaExterna({ nome: "meu-bot-vendas-staging", bundleId: "local.meu-bot-vendas.staging", canal: "staging", portaLocal: 8840, portaWsl: 2340, portaMcp: 7840 });
+  assert.equal(derivado.ok, true, derivado.erro);
+  assert.deepEqual(derivado.produto.recursos, deAdicional);
+  assert.equal(derivado.produto.caps.chat, true);
   const item = { id: "baixar-midia", repo: "https://github.com/dono/meu-bot-recurso-baixar-midia", commit: HASH };
   assert.deepEqual(parseLista([], ID_DE_RECURSO_RE), { ok: true, lista: [] });
   assert.deepEqual(parseLista([{ ...item, nota: "a v0.1.0" }], ID_DE_RECURSO_RE), { ok: true, lista: [item] });
@@ -84,11 +101,76 @@ test("compila o recurso de exemplo: os dois lados, o manifesto conferido e o est
   } finally { rmSync(dist, { recursive: true, force: true }); }
 });
 
+test("compila um recurso que é um adicional e usa a conversa: o manifesto guardado traz o cartão conferido, e a página roda sobre a conversa do contrato", async () => {
+  const dist = tmp("dist");
+  try {
+    const manifesto = compilarRecurso({ pasta: FIXTURE_ADICIONAL, id: "fila", dist });
+    assert.equal(manifesto.api, 2);
+    assert.deepEqual(manifesto.adicional, { addon: "meu-bot-fila", icone: "message-square-more", area: "Conversa", genero: "a", falta: "Instale nesta máquina: o módulo já sai ligado, e o que você manda durante a resposta espera acima da caixa.", ligado: "Nesta máquina, o que você manda enquanto o agente responde espera acima da caixa.", desligado: "Ligue o módulo para escrever a próxima mensagem sem esperar.", venda: "Com o adicional, você escreve a próxima mensagem sem esperar a resposta acabar." });
+    const d = destinosDosRecursos(dist);
+    assert.deepEqual(arquivos(d.main), ["fila", "fila/index.js", "fila/recurso.json"]);
+    assert.deepEqual(arquivos(d.renderer), ["fila", "fila/pagina.js"]);
+    // O app aberto lê este manifesto para saber que o recurso é um adicional: o campo vai conferido, não o texto do repositório.
+    assert.deepEqual(JSON.parse(readFileSync(join(d.main, "fila", "recurso.json"), "utf8")), manifesto);
+    // A página compilada, montada como o app monta: sobre os ganchos da conversa do core e uma conversa de mentira.
+    writeFileSync(join(d.renderer, "package.json"), '{ "type": "module" }\n');
+    const { montar } = await import(pathToFileURL(join(d.renderer, "fila", "pagina.js")).href);
+    const { criarGanchosDaConversa } = await import("../../dist/renderer/conversa/ganchos.js");
+    const erros = [], enviados = [], caixas = new Map(), ocupadas = new Set(["c1"]);
+    const acima = { hidden: false, textContent: "", remove() { acima.fora = true; } };
+    const g = criarGanchosDaConversa((linha) => erros.push(linha));
+    g.ligar({ ativa: () => "c1", ocupada: (c) => ocupadas.has(c), enviar: (c, texto) => { g.mandouAMao(c); enviados.push(`${c}: ${texto}`); ocupadas.add(c); return "ok"; }, porNaCaixa: (c, texto) => { caixas.set(c, texto); return true; }, focarCaixa: () => { caixas.set("foco", "sim"); }, criarAcimaDaCaixa: () => acima, repintarCaixa: () => {} });
+    const pagina = montar({ invocar: async () => null, aoEvento: () => {}, navegador: {}, conversa: g.doRecurso("fila") });
+    assert.equal(g.quemFica().dica, "Exemplo: Enter guarda…");
+    assert.equal(g.quemFica().ficar("c1", "a próxima"), true);
+    assert.equal(g.quemFica().ficar("c1", "e mais uma"), true);
+    assert.equal(acima.textContent, "2 esperando");
+    g.turnoTerminou("c1", "ok"); ocupadas.delete("c1"); g.caixaMudou(); g.conversaLiberou("c1", "ok");
+    assert.deepEqual(enviados, ["c1: a próxima"]);
+    assert.equal(acima.textContent, "1 esperando · ok · ok");
+    pagina.desmontar(); g.soltar("fila");
+    assert.deepEqual([...caixas], [["c1", "e mais uma"], ["foco", "sim"]], "o desmontar ainda fala com a conversa");
+    assert.equal(acima.fora, true, "o que o recurso pôs acima da caixa sai com ele");
+    assert.equal(g.quemFica(), null);
+    assert.deepEqual(erros, []);
+  } finally { rmSync(dist, { recursive: true, force: true }); }
+});
+
+test("adicional recusado: o repositório dele leva o módulo que o cartão instala, um só, do add-on, com o id da tabela e os dois scripts", () => {
+  const dist = tmp("dist");
+  const mexer = (f) => (d) => { const j = JSON.parse(readFileSync(join(d, "modulos.json"), "utf8")); f(j); writeFileSync(join(d, "modulos.json"), JSON.stringify(j)); };
+  const casos = [
+    [(d) => rmSync(join(d, "modulos.json")), /falta .*modulos\.json: o repositório de um adicional leva também o módulo dele, que o cartão instala na máquina/],
+    [(d) => writeFileSync(join(d, "modulos.json"), "{"), /não li .*modulos\.json/],
+    // O leitor é o do app (modulos-core.ts): o que a página Módulos recusaria, o empacotamento recusa antes.
+    [mexer((j) => { j.produto = "fila"; }), /modulos\.json: `produto` precisa ser meu-bot-<nome>/],
+    [mexer((j) => { j.modulos[0].versao = "1"; }), /modulos\.json: módulo 1 \(fila\): versao precisa ser x\.y\.z/],
+    [mexer((j) => { j.produto = "meu-bot-anexos"; }), /modulos\.json: "produto" tem de ser o add-on do adicional, meu-bot-fila; veio "meu-bot-anexos"/],
+    [mexer((j) => { j.modulos[0].id = "filas"; }), /modulos\.json: o módulo do adicional meu-bot-fila se chama "fila" .*; este se chama "filas"/],
+    [mexer((j) => { j.modulos.push({ ...j.modulos[0], id: "outro" }); }), /modulos\.json: o repositório de um adicional leva um módulo só/],
+    [mexer((j) => { j.modulos = [{ repo: "https://github.com/dono/nome" }]; }), /modulos\.json: o repositório de um adicional leva um módulo só/],
+    [(d) => rmSync(join(d, "modulo", "instalar.sh")), /modulos\.json: falta modulo\/instalar\.sh \(o script do módulo\)/],
+    [(d) => rmSync(join(d, "modulo", "desinstalar.sh")), /modulos\.json: falta modulo\/desinstalar\.sh \(o script do módulo\)/],
+  ];
+  try {
+    for (const [mexe, frase] of casos) {
+      const d = copia(mexe, FIXTURE_ADICIONAL);
+      try { assert.throws(() => compilarRecurso({ pasta: d, id: "fila", dist }), (e) => { assert.match(e.message, frase); return true; }); } finally { rmSync(d, { recursive: true, force: true }); }
+      assert.deepEqual([...arquivos(destinosDosRecursos(dist).main), ...arquivos(destinosDosRecursos(dist).renderer)].filter((f) => f.includes("/")), [], String(frase));
+    }
+    // O recurso comum não é um adicional: dele nenhum módulo é pedido (o de exemplo não tem modulos.json).
+    assert.equal(existsSync(join(FIXTURE, "modulos.json")), false);
+    assert.equal(compilarRecurso({ pasta: FIXTURE, id: "exemplo", dist }).adicional, undefined);
+  } finally { rmSync(dist, { recursive: true, force: true }); }
+});
+
 test("recurso recusado: manifesto torto, id que não é o da lista, pasta codigo/ fora das regras e código que não compila; nada fica em dist", () => {
   const dist = tmp("dist");
   const casos = [
     [(d) => rmSync(join(d, "recurso.json")), undefined, /não li .*recurso\.json/],
-    [(d) => writeFileSync(join(d, "recurso.json"), JSON.stringify({ id: "exemplo", api: 2, rotulo: "x", descricao: "y", versao: "1" })), undefined, /"api" tem de ser 1/],
+    [(d) => writeFileSync(join(d, "recurso.json"), JSON.stringify({ id: "exemplo", api: 4, rotulo: "x", descricao: "y", versao: "1" })), undefined, /"api" tem de ser 1 ou 2 ou 3/],
+    // O recurso de exemplo não é o da Fila: dizer-se o adicional dela é recusado já no empacotamento.
+    [(d) => writeFileSync(join(d, "recurso.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(FIXTURE_ADICIONAL, "recurso.json"), "utf8")), id: "exemplo" })), undefined, /o adicional meu-bot-fila é do recurso "fila".*este se chama "exemplo"/],
     [() => {}, "baixar-midia", /recurso\.json diz "exemplo", mas a lista pede "baixar-midia"/],
     [(d) => rmSync(join(d, "codigo"), { recursive: true }), "exemplo", /recurso exemplo: falta a pasta codigo\/ \(com main\.ts e pagina\.ts\)/],
     [(d) => rmSync(join(d, "codigo", "pagina.ts")), "exemplo", /recurso exemplo: falta codigo\/pagina\.ts/],

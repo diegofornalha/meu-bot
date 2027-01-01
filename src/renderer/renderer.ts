@@ -34,6 +34,7 @@ import { MODELOS_PIPELINE, etapasDoTexto, validarPipeline } from "./lib/crm-mode
 import { groupByDate, inicialDe, matches, normalize, previaDaConversa, shortDate, type SidebarConversation } from "./lib/sidebar.js";
 import { separarFixadas } from "../shared/conversa-marcas.js";
 import { MODULO_CONEXOES, REPO_CONEXOES, juntarMcps, type McpDoTurno } from "../shared/mcps.js";
+import { ADDON_STATUSLINE } from "../shared/statusline.js";
 import { rotuloDoId } from "./lib/mcps-core.js";
 import { linhasDoCartao } from "./lib/cartao-conversa-core.js";
 import { abrirCartaoConversa, fecharCartaoConversa } from "./conversa/cartao.js";
@@ -46,13 +47,14 @@ import { nesteComputador } from "./lib/plataforma.js";
 import { textosDaPagina } from "./lib/textos-da-pagina.js";
 import { updateBlockerText, updateStateText } from "./lib/update-text.js";
 import { offlineBarText } from "./lib/offline-text.js";
-import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, statuslineAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
+import { acessoDaPagina, acessoModulos, navegadorAccess, crmAccess, browserAccess, displayUrl, proBlockText, proEmVigor, tabLabel, type ProAccess, crmProprioOk, modulosNaLicenca } from "./lib/pro.js";
 import { mountModulosPage } from "./modulos/modulos-page.js";
 import { pintarMenuDeModos } from "./conversa/menu-modos.js";
 import { CHAVE_FORA_DA_LATERAL, lerForaDaLateral, mudarForaDaLateral, PAGINAS_TIRAVEIS } from "./lib/paginas-na-lateral-core.js";
 import { idDaLinha, type ModuloNaLateral } from "./modulos/modulos-lateral-core.js";
 import { COBRINHA, telaVazia, type TelaVazia } from "./modulos/modulos-cobrinha.js";
-import { inspectorLigado, ofereceInspector } from "../shared/inspector-modulo.js";
+import { inspectorLigado } from "../shared/inspector-modulo.js";
+import { MODULO_COBRINHA, MODULO_INSPECTOR, moduloDoAppNaMaquina } from "../shared/modulos-do-app.js";
 import { ligarCobrinhaGuia } from "./modulos/cobrinha-guia.js";
 import { paginaModulos } from "./modulos/modulos-crm.js";
 import { mountContaGoogle } from "./conta-google/conta-google-page.js";
@@ -86,18 +88,16 @@ import { iniciarPonteLocal, ligarPonteLocal, trocarAcessoPeloLink } from "./agen
 import { iniciarSuporteRemoto, ligarSuportePelaPaleta, ligarSuportePeloLink } from "./agente/suporte-remoto.js";
 import { OLLAMA_TUTORIAL, enterOllama, ligarOllama, ollamaNoMenu, refreshOllamaLine, removerOllama } from "./agente/ollama-guia.js";
 import { ligarInicio, onboardEvent, playIntro, prefersReducedMotion, restEl, restartTour, showAiChoice, showTourWelcome, syncRest } from "./inicio/inicio.js";
-import { receberDaWeb, despacharFila, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
-import { anexosNaBolha, aoAbrirModulos, aoMudarAnexos, assinarAnexos, conferirAnexos, estadoDosAnexos, ligarAnexos, limparAnexos, mudarAnexos, pintarAnexos, relerAnexos } from "./conversa/anexos.js";
-import { removerDaFila, tituloDaFila, type FimDoTurno } from "./lib/fila-core.js";
-import { aoMudarFila, assinarFila, comFila, conferirFila, estadoDaFila, ligarFila, mudarFila, relerFila } from "./conversa/fila.js";
-import { aoMudarStatusline, assinarStatusline, conferirStatusline, estadoDaStatusline, ligarStatusline, mudarStatusline } from "./conversa/statusline.js";
+import { receberDaWeb, enviarPorId, ligarEnvio, sendMessage, sendText } from "./conversa/envio.js";
+import { anexosNaBolha, aoAbrirModulos, ligarAnexos, pintarClipe } from "./conversa/anexos.js";
+import { ganchos, lugarAcimaDaCaixa } from "./conversa/ganchos.js";
+import type { FimDoTurno } from "./recursos/api.js";
+import { adicionaisDeRecurso, adicionalLigado, aoMudarAdicionais, assinarAdicional, conferirAdicional, estadoDoAdicional, ligarAdicionais } from "./recursos/adicionais.js";
 import { noDoGrupo, noDoGrupoAvulso } from "./conversa/linha-de-uso.js";
 import { aoMudarMaisContas, assinarMaisContas, conferirMaisContas, estadoDasMaisContas, ligarMaisContas, mudarMaisContas } from "./agente/contas-claude-adicional.js";
-import { aoMudarEsforco, assinarEsforco, conferirEsforco, estadoDoEsforco, ligarEsforcoAdicional, mudarEsforco } from "./conversa/esforco-adicional.js";
 import { aoMudarAcessoWeb, assinarAcessoWeb, conferirAcessoWeb, detalhesDoAcessoWeb, estadoDoAcessoWeb, ligarAcessoWeb, mudarAcessoWeb } from "./conversa/acesso-web.js";
 import { temAcessoWeb } from "../shared/acesso-web.js";
 import { temTema } from "../shared/tema.js";
-import { statuslineAtiva } from "./lib/statusline-adicional-core.js";
 import { conferirBackend, ligarBackendFalta } from "./conversa/backend-falta.js";
 import { ligarModeloClaude, paintModeloClaude } from "./conversa/modelo-claude.js";
 import { ligarEsforcoClaude, paintEsforcoClaude } from "./conversa/esforco-claude.js";
@@ -204,11 +204,12 @@ const ctxImpl = {
   get ehVazia() { return ehVazia; },
   get telaVazia() { return telaVaziaAgora; },
   get cobrinhaPossivel() { return cobrinhaPossivel; },
-  get mudarCobrinha() { return mudarCobrinha; },
+  get cobrinhaLigada() { return cobrinhaLigada; },
   get moduloDaTelaVazia() { return moduloDaTelaVazia; },
   get prepararTelaVazia() { return prepararTelaVazia; },
   get abrirModuloDaTelaVazia() { return abrirModuloDaTelaVazia; },
   get abrirModulos() { return abrirModulos; },
+  get abrirModulosNaLista() { return abrirModulosNaLista; },
   get mostrarListaNoDuo() { return mostrarListaNoDuo; },
   get enterClaude() { return enterClaude; },
   get enterOllama() { return enterOllama; },
@@ -368,7 +369,6 @@ const ctxImpl = {
   get supportState() { return supportState; }, set supportState(v) { supportState = v; },
   get svgIcon() { return svgIcon; },
   get syncComposer() { return syncComposer; },
-  get paintFila() { return paintFila; },
   get syncRest() { return syncRest; },
   get tabs() { return tabs; },
   get tabsEl() { return tabsEl; },
@@ -419,7 +419,8 @@ Object.defineProperties(ctx, Object.getOwnPropertyDescriptors(ctxImpl));
 const tabsEl = $<HTMLElement>("tabs");
 const panelsEl = $<HTMLElement>("panels");
 const inputEl = $<HTMLTextAreaElement>("input");
-const filaEl = $<HTMLElement>("fila");
+/** O espaço dos recursos acima da caixa de escrever (conversa/ganchos.ts): cada recurso ganha um elemento dele aqui dentro. */
+const acimaDaCaixaEl = $<HTMLElement>("acima-da-caixa");
 const sendBtn = $<HTMLButtonElement>("btn-send");
 /** Contagem "Enviando em 3…" em andamento (startAutoSend); null fora dela. */
 let autoSend: { timer: number; tab: Tab } | null = null;
@@ -517,11 +518,10 @@ export interface Tab {
   lastTurn: { ms: number; completion: number } | null;
   /** Os MCPs do agente (status line), da última resposta ou da lista aberta no contador; null = ninguém informou ainda. */
   mcps: McpDoTurno[] | null;
-  /** Mensagens escritas durante a resposta: saem sozinhas, na ordem, quando ela termina bem (lib/fila-core.ts). */
-  fila: string[];
-  /** Parar, recusa ou erro pausam a fila: as mensagens ficam e a pessoa manda quando quiser. */
-  filaPausada: boolean;
-  /** Como o último turno terminou (null enquanto roda ou sem aviso do main): decide se a fila anda. */
+  /**
+   * Como o último turno terminou (null enquanto roda ou sem aviso do main). Vai aos recursos quando a conversa é
+   * liberada (conversa/ganchos.ts): é o que decide se a fila de mensagens anda sozinha.
+   */
   fimDoTurno: FimDoTurno | null;
   /** A resposta parou no limite de uso: quando a janela manda o "continue" sozinha (epoch ms; conversa/envio.ts). */
   retomarEm: number | null;
@@ -606,13 +606,15 @@ function scheduleRender(tab: Tab): void {
 function syncComposer(): void {
   const tab = active();
   const busy = tab?.busy ?? true;
-  // Com o adicional "Fila de mensagens" ligado, a caixa segue livre durante a resposta: o que se manda entra na fila da
-  // conversa (paintFila). Sem ele, a caixa espera a resposta acabar, como antes da fila (conversa/fila.ts).
-  const fila = comFila();
-  inputEl.disabled = tab === null || (busy && !fila);
+  // Um recurso pode ficar com o que se manda durante a resposta (o da Fila de mensagens, que guarda acima da caixa e
+  // manda quando ela termina): aí a caixa segue livre e mostra a dica dele. Sem nenhum, a caixa espera a resposta
+  // acabar (conversa/ganchos.ts).
+  const fica = ganchos.quemFica();
+  inputEl.disabled = tab === null || (busy && fica === null);
   // O exemplo fala da máquina desta janela ("neste Mac" ou "na máquina"); "na VM" era mentira na janela local.
-  inputEl.placeholder = tab !== null && busy && fila ? "Escreva a próxima: Enter põe na fila…" : placeholderDaCaixa(windowHost, nesteComputador());
-  paintFila(tab);
+  inputEl.placeholder = tab !== null && busy && fica !== null ? fica.dica : placeholderDaCaixa(windowHost, nesteComputador());
+  // Os recursos repintam o que mostram da conversa à frente (o bloco da fila, acima da caixa).
+  ganchos.caixaMudou();
   // Enviar (shot "cred-button-loading-to-tick"): clique → ponto pulsando até a resposta começar; aí Parar; ao terminar, ✓.
   const phase = tab === null ? "idle" : (sendPhase.get(tab.id) ?? (busy ? "streaming" : "idle"));
   sendBtn.disabled = tab === null;
@@ -630,41 +632,8 @@ function syncComposer(): void {
   hostPill.textContent = `bot: ${hostLabel(windowHost)}`;
   paintStatus(windowHost);
   paintContext(tab);
-  pintarAnexos();
+  pintarClipe();
   if (!busy) inputEl.focus();
-}
-
-/** Bloco da fila acima do campo: o que a conversa ativa vai mandar quando a resposta terminar. */
-function paintFila(tab: Tab | null): void {
-  const fila = tab?.fila ?? [];
-  filaEl.hidden = fila.length === 0;
-  if (tab === null || fila.length === 0) { filaEl.replaceChildren(); return; }
-  const topo = el("div", "fila-topo");
-  topo.append(el("span", "fila-titulo", tituloDaFila(fila.length, tab.filaPausada)));
-  if (tab.filaPausada && !tab.busy) {
-    const agora = el("button", "btn btn-ghost btn-small", "Enviar agora"); agora.type = "button";
-    agora.addEventListener("click", () => despacharFila(tab));
-    topo.append(agora);
-  }
-  const limpar = el("button", "btn btn-ghost btn-small", "Limpar"); limpar.type = "button";
-  limpar.addEventListener("click", () => { tab.fila = []; tab.filaPausada = false; paintFila(tab); inputEl.focus(); });
-  topo.append(limpar);
-  const lista = el("ol", "fila-lista");
-  fila.forEach((texto, i) => {
-    const item = el("li", "fila-item");
-    const t = el("span", "fila-texto", texto); t.title = texto;
-    const editar = el("button", "fila-acao", "✎"); editar.type = "button"; editar.title = "Editar: volta para a caixa"; editar.setAttribute("aria-label", "Editar esta mensagem da fila");
-    editar.addEventListener("click", () => {
-      tab.fila = removerDaFila(tab.fila, i);
-      inputEl.value = inputEl.value.trim() === "" ? texto : `${inputEl.value}\n${texto}`;
-      paintFila(tab); inputEl.focus();
-    });
-    const tirar = el("button", "fila-acao", "✕"); tirar.type = "button"; tirar.title = "Tirar da fila"; tirar.setAttribute("aria-label", "Tirar esta mensagem da fila");
-    tirar.addEventListener("click", () => { tab.fila = removerDaFila(tab.fila, i); paintFila(tab); inputEl.focus(); });
-    item.append(t, editar, tirar);
-    lista.append(item);
-  });
-  filaEl.replaceChildren(topo, lista);
 }
 
 /** Como o contexto da conversa foi montado: vai na dica do grupo Contexto da linha de uso. */
@@ -691,8 +660,12 @@ function apertarLinhaDeUso(): void {
 }
 new ResizeObserver(() => apertarLinhaDeUso()).observe(ctxLine);
 
-/** A linha de uso aparece? O adicional Status line pela conta (estado do main) ou pela licença da máquina desta janela. */
-const comStatusline = (): boolean => statuslineAtiva(estadoDaStatusline(), statuslineAccess(license, windowHost, caps.planoExigido, caps.produto));
+/**
+ * A linha de uso aparece? Com o adicional Status line valendo nesta janela: o direito (a conta, com o Pro incluindo, ou
+ * a licença desta máquina) e o módulo dele ligado nela. Quem confere é o processo principal, pelo caminho de todos os
+ * adicionais (recursos/adicionais.ts › adicionalLigado).
+ */
+const comStatusline = (): boolean => adicionalLigado(ADDON_STATUSLINE);
 
 /** Linha de uso acima da caixa de escrever, em grupos: Modelo, Contexto, Uso, MCPs, Limites, Conta e Espaço. */
 function paintContext(tab: Tab | null): void {
@@ -708,7 +681,7 @@ function paintContext(tab: Tab | null): void {
   // Só com uma conversa na frente, e só depois da abertura: antes disso a conversa restaurada acendia a linha e a aba
   // fixada (Tutoriais) a apagava logo em seguida.
   if (!aberturaPronta) tab = null;
-  // A linha é o adicional Status line (Pro ou o adicional): sem ele, fica só o zoom. Os avisos de limite
+  // A linha é o adicional Status line (o direito e o módulo dele nesta máquina): sem ele, fica só o zoom. Os avisos de limite
   // (checkSessionThreshold) e as Contas Claude leem a conta do Claude por conta própria e continuam para todos.
   if (!comStatusline()) tab = null;
   if (tab === null) {
@@ -998,12 +971,13 @@ function detachTab(id: string): void {
   fecharCartaoConversa(tab.tabEl); // o cartão dela não fica solto na tela (a última aba não tem vizinha que o feche)
   tab.tabEl.remove();
   tab.messagesEl.remove();
+  // O que um recurso guardava desta conversa (a fila dela, no recurso da Fila de mensagens) não serve mais.
+  ganchos.conversaFechou(id);
 }
 
 /** Depois de fechar/arquivar/excluir: ativa a aba vizinha. Sem nenhuma, a tela fica vazia (sem aba
  *  automática): Novo, Cmd+N ou a lista lateral abrem a próxima. */
 function afterTabGone(id: string): void {
-  limparAnexos(id);
   esquecerPergunta(id);
   if (conversaAcompanhada === id) acompanhar(null); // fechou a que acompanhava: se outra tomar a frente, o activate avisa
   if (activeId !== id) { renderSidebar(); return; }
@@ -1981,7 +1955,7 @@ function buildTab(conversationId: string, model: BackendModel, host: string, res
   messagesEl.addEventListener("scroll", () => { tab.followBottom = nearBottom(messagesEl); }, { passive: true });
   const tab: Tab = {
     id: conversationId, model, host, tabEl, titleEl, modelEl, dotEl, messagesEl, followBottom: true, currentAssistant: null,
-    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fila: [], filaPausada: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null, mcps: null,
+    pendingText: "", navSitesTurn: new Set(), renderTimer: null, busy: false, fimDoTurno: null, draft: "", titled: false, customTitle: false, context: null, lastTurn: null, mcps: null,
     retomarEm: restored?.retomarEm ?? null, retomadaEl: null, retomando: false, retomadaTentativas: 0,
   };
   tabs.set(conversationId, tab);
@@ -2092,19 +2066,13 @@ async function restoreTabs(): Promise<void> {
 }
 
 function applySettings(view: SettingsView): void {
-  // O módulo da cobrinha mudou (nesta janela ou em outra): a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
-  const cobrinhaMudou = settings !== null && settings.cobrinha !== view.cobrinha;
-  // Os anexos foram ligados ou desligados (nesta janela ou em outra): o clipe e o cartão releem o estado.
-  const anexosMudou = settings !== null && settings.anexos !== view.anexos;
-  // A fila de mensagens também (a caixa e o cartão releem).
-  const filaMudou = settings !== null && settings.fila !== view.fila;
-  // O módulo Inspector (nesta janela ou em outra): a linha em Páginas e o cartão acompanham.
-  const inspectorMudou = settings !== null && settings.inspector !== view.inspector;
+  // O módulo da cobrinha foi instalado, ligado, desligado ou removido nesta máquina: a tela sem abas, as colunas vazias, o cartão e o guia acompanham.
+  const cobrinhaMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_COBRINHA, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_COBRINHA, windowHost);
+  // O módulo Inspector (importado, ligado, desligado ou removido nesta máquina): a linha em Páginas acompanha.
+  const inspectorMudou = settings !== null && moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_INSPECTOR, windowHost) !== moduloDoAppNaMaquina(view.modulosDoApp, MODULO_INSPECTOR, windowHost);
   settings = view;
-  if (inspectorMudou) { sincronizarInspector(); modulosPage?.repintarLista(); }
+  if (inspectorMudou) sincronizarInspector();
   if (cobrinhaMudou) { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); }
-  if (anexosMudou) void relerAnexos();
-  if (filaMudou) void relerFila();
   setHostNicknames(view.hostNames);
   paintTopbarHost();
   // Antes dos terminais, que leem o claro ou escuro da janela.
@@ -2406,19 +2374,18 @@ sendBtn.addEventListener("click", () => {
   void sendMessage();
 });
 inputEl.addEventListener("input", () => cancelAutoSend());
-// Arrastar um arquivo ou pasta do Finder para a caixa escreve o endereço dele no texto, como no terminal.
-// Com o adicional de anexos, o arrastar vira chip (conversa/anexos.ts) e esta caixa sai da frente.
+// O clipe e o arrastar de arquivos para a caixa (conversa/anexos.ts): quem guarda os arquivos de cada conversa é o
+// recurso dos Anexos na conversa; sem ele ligado nesta máquina, o arquivo solto vira o aviso que leva a Módulos.
 ligarAnexos();
-// O adicional "Fila de mensagens": a caixa durante a resposta acompanha o estado dele (ligado, desligado, comprado).
-aoMudarFila(() => syncComposer());
-ligarFila();
-// O adicional "Status line": a linha de uso embaixo da conversa acompanha o estado dele (comprado, Pro, troca de conta).
-aoMudarStatusline(() => paintContext(active()));
-ligarStatusline();
+// Os adicionais que são recursos do app (os Anexos na conversa, a Fila de mensagens, a Status line e o Esforço do
+// Claude): o cartão de cada um na página Módulos acompanha a conta. A caixa de escrever não lê este estado: quem a
+// destrava durante a resposta e quem faz o clipe aparecer é o recurso montado (conversa/ganchos.ts).
+if (caps.chat) ligarAdicionais();
+// O adicional "Status line": a linha de uso embaixo da conversa acompanha o adicional (comprado, Pro, troca de conta, o
+// módulo dele ligado ou desligado nesta máquina).
+aoMudarAdicionais(() => paintContext(active()));
 ligarAcessoWeb($("acesso-web-line"), $("acesso-web-text"), () => modulosPage?.open());
 ligarMaisContas();
-// O adicional "Esforço do Claude": o botão do medidor (ligarEsforcoClaude) acompanha o estado dele.
-ligarEsforcoAdicional();
 // O adicional "Sugestões": o estado para o cartão da página Módulos (o cartão da conversa é o ligarPerguntas, abaixo).
 ligarSugestoes();
 inputEl.addEventListener("keydown", (ev) => {
@@ -2531,14 +2498,14 @@ let gmailPage: ReturnType<typeof mountGmail> | null = null;
 let contaGooglePage: ReturnType<typeof mountContaGoogle> | null = null;
 /** Página Computador, para o controle remoto (`pagina_abrir`) alcançar como as outras. */
 let computadorPage: ReturnType<typeof mountComputador> | null = null;
-/** A página Inspector: existe com o módulo ligado (página Módulos) ou na ficha que a põe na frente (shared/inspector-modulo.ts). */
+/** A página Inspector: existe com o módulo ligado (importado pelo link, em Meus módulos) ou na ficha que a põe na frente (shared/inspector-modulo.ts). */
 let inspectorPage: ReturnType<typeof mountInspector> | null = null;
 let inspectorComClique = false;
 /** A janela abriu com o Inspector fixado (📌) antes de a página existir: abre quando ela for montada. */
 let inspectorFixadoEsperando = false;
-/** A escolha (configurações) e a conta (o adicional Controle externo, de quem o Inspector depende), como chegaram até aqui. */
-const escolhaDoInspector = (): { ligado: boolean | null; liberado: boolean | null } => ({ ligado: settings === null ? null : settings.inspector, liberado: estadoDoControleExterno()?.liberado ?? null });
-/** O módulo Inspector foi ligado ou desligado (nesta janela ou em outra): a linha em Páginas acompanha; desligado, a aba dele fecha. */
+/** O módulo (ligado na máquina desta janela) e a conta (o adicional Controle externo, de quem o Inspector depende), como chegaram até aqui. */
+const escolhaDoInspector = (): { ligado: boolean | null; liberado: boolean | null } => ({ ligado: settings === null ? null : moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_INSPECTOR, windowHost), liberado: estadoDoControleExterno()?.liberado ?? null });
+/** O módulo Inspector foi ligado, desligado ou removido (nesta janela ou em outra): a linha em Páginas acompanha; sem ele, a aba dele fecha. */
 function sincronizarInspector(): void {
   const ligado = inspectorLigado(caps, escolhaDoInspector());
   const linha = $<HTMLButtonElement>("inspector-line");
@@ -2553,9 +2520,6 @@ function sincronizarInspector(): void {
 }
 /** Lida por função: quem monta a página é sincronizarInspector, e o TypeScript não vê a atribuição de dentro de outra função. */
 const paginaDoInspector = (): ReturnType<typeof mountInspector> | null => inspectorPage;
-async function mudarInspector(ligar: boolean): Promise<void> {
-  applySettings(await window.meuBot.setSettings({ inspector: ligar }));
-}
 /** Página própria de um app derivado (`caps.extensao`); null nos apps da tabela e quando o código dela não carregou. */
 let extensaoPage: PaginaDeExtensao | null = null;
 let modulosPage: ReturnType<typeof mountModulosPage> | null = null;
@@ -2577,21 +2541,24 @@ const modulosAqui = (): { visivel: boolean; temProdutos: boolean } => paginaModu
  */
 const cobrinhaPossivel = (): boolean | null => (!aberturaPronta ? null : caps.paginaUnica === null && modulosPage !== null && paginaAbre("modulos"));
 /** O que a tela sem aba nenhuma mostra agora: a página Módulos (o padrão), a cobrinha (módulo ligado, ou app sem Módulos) ou nada ainda. */
-const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: settings === null ? null : settings.cobrinha, temModulos: cobrinhaPossivel(), modulo: moduloDaTelaVazia() !== null });
+const telaVaziaAgora = (): TelaVazia => telaVazia({ cobrinha: cobrinhaLigada(), temModulos: cobrinhaPossivel(), modulo: moduloDaTelaVazia() !== null });
+/** O módulo da cobrinha está ligado na máquina desta janela, pela última vez que o app leu os módulos dela? null = as configurações ainda não chegaram. */
+const cobrinhaLigada = (): boolean | null => (settings === null ? null : moduloDoAppNaMaquina(settings.modulosDoApp, MODULO_COBRINHA, windowHost));
 /** O módulo que a pessoa pôs na tela sem abas desta máquina ("Abrir ao fechar todas as abas", na ficha dele); null = nenhum. */
 const moduloDaTelaVazia = (): { id: string; rotulo: string } | null => modulosPage?.daTelaVazia() ?? null;
 const prepararTelaVazia = (): Promise<void> | null => modulosPage?.prepararTelaVazia() ?? null;
 /** Abre a página dele; se não dá (desligado, sem licença, máquina fora), o mesmo caminho da linha da lateral: a ficha ou a lista. */
 function abrirModuloDaTelaVazia(): void { const m = moduloDaTelaVazia(); if (m !== null) void modulosPage?.abrirDaLateral(m.id); }
-/** Liga ou desliga o módulo (cartão da página Módulos e tutorial 22); a escolha é do app e chega às outras janelas pelo settings:changed. */
-async function mudarCobrinha(ligar: boolean): Promise<void> {
-  applySettings(await window.meuBot.setSettings({ cobrinha: ligar }));
-  if (ligar) modulosPage?.escolherTelaVazia(null); // a cobrinha toma o lugar do módulo que estava na tela sem abas
-}
 /** Traz a página Módulos para a frente; false = esta janela não a tem. */
 function abrirModulos(): boolean {
   if (modulosPage === null || !paginaAbre("modulos")) return false;
   modulosPage.open();
+  return pageActive?.id === "modulos";
+}
+/** A página Módulos na lista dos cartões, mesmo que tenha ficado na ficha de um módulo: para quem manda procurar um cartão dela. */
+function abrirModulosNaLista(): boolean {
+  if (modulosPage === null || !paginaAbre("modulos")) return false;
+  modulosPage.abrirNaLista();
   return pageActive?.id === "modulos";
 }
 /** Botão "Módulos" da lateral. A etiqueta "Custom" é dos produtos sob medida: quem só tem o CRM (do Pro) não a vê. */
@@ -2909,29 +2876,23 @@ void (async () => {
         mudar: mudarPaginaNaLateral,
       },
       aoMudarTelaVazia: () => { pintarVazias(); syncRest(); modulosPage?.repintarLista(); paintGuide(); },
-      // O Inspector é um módulo do app (bloco Adicionais, ao lado do Controle externo, de que ele depende): ligar põe a linha dele em Páginas.
-      inspector: !ofereceInspector(caps) ? null : { escolha: escolhaDoInspector, mudar: mudarInspector, abrir: () => inspectorPage?.open() },
-      // O jogo da tela sem abas é um módulo de "Módulos gratuitos" (ou do "Já incluído", num derivado); "Como funciona" abre o tutorial dele, se este app o mostra.
+      // O jogo da tela sem abas é um módulo de "Módulos gratuitos", que se instala pelo cartão dele; "Como funciona" abre o tutorial dele, se este app o mostra.
       cobrinha: caps.paginaUnica !== null ? null : {
-        ligada: () => settings?.cobrinha === true,
-        mudar: mudarCobrinha,
+        ligada: () => cobrinhaLigada() === true,
         tutorial: ((): (() => void) | null => { const t = tutoriaisDoApp(caps.tutoriais).find((x) => x.id === COBRINHA.tutorial); return t === undefined ? null : () => openGuide(t); })(),
       },
-      // Adicional "Anexos na conversa" (bloco Adicionais): o estado é o do clipe (conversa/anexos.ts), em todo app com conversa.
-      anexos: !caps.chat ? null : { estado: estadoDosAnexos, assinar: assinarAnexos, conferir: conferirAnexos, mudar: mudarAnexos },
-      // Adicional "Fila de mensagens" (bloco Adicionais), no mesmo molde: o estado é o da caixa de escrever (conversa/fila.ts).
-      fila: !caps.chat ? null : { estado: estadoDaFila, assinar: assinarFila, conferir: conferirFila, mudar: mudarFila },
-      // Adicional "Status line" (bloco Adicionais), no mesmo molde, sem ligar e desligar: o estado é o da linha de uso (conversa/statusline.ts).
-      // "Escolher o que aparece" abre o guia statusline, que segue fora da lista (oculto), como o "Configurar" do CRM.
-      statusline: !caps.chat ? null : {
-        estado: estadoDaStatusline, assinar: assinarStatusline, conferir: conferirStatusline, mudar: mudarStatusline,
-        configurar: !caps.install ? null : () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); },
+      // Os adicionais que são recursos do app (bloco Adicionais: os Anexos na conversa, a Fila de mensagens, a Status
+      // line e o Esforço do Claude): o cartão sai do recurso.json de cada um e do estado do add-on dele
+      // (recursos/adicionais.ts).
+      // O que o core oferece a mais no cartão de um deles: na Status line ligada, "Escolher o que aparece" abre o guia
+      // statusline, que segue fora da lista (oculto), como o "Configurar" do CRM; só onde o app instala na máquina.
+      adicionaisDeRecurso: !caps.chat ? null : {
+        lista: adicionaisDeRecurso, estado: estadoDoAdicional, assinar: assinarAdicional, conferir: conferirAdicional,
+        configurar: (addon) => (addon !== ADDON_STATUSLINE || !caps.install ? null : { rotulo: "Escolher o que aparece", abrir: () => { const t = TUTORIAIS.find((x) => x.id === "statusline"); if (t !== undefined) openGuide(t); } }),
       },
       // Adicional "Mais contas do Claude" (bloco Adicionais): "Gerenciar contas" abre a lista, no tutorial 2, mesmo fora
       // da lista de Tutoriais. No app de máquina fixa (o Compartilhado) não existe: lá a conta da pessoa vai para o rodízio.
       acessoWeb: !temAcessoWeb(caps) ? null : { estado: estadoDoAcessoWeb, assinar: assinarAcessoWeb, conferir: conferirAcessoWeb, mudar: mudarAcessoWeb, detalhes: detalhesDoAcessoWeb },
-      // Adicional "Esforço do Claude" (bloco Adicionais): sem ele, o medidor não aparece na conversa (nem o cartão, antes da venda).
-      esforco: !caps.chat ? null : { estado: estadoDoEsforco, assinar: assinarEsforco, conferir: conferirEsforco, mudar: mudarEsforco },
       // Adicional "Tema pelo chat" (bloco Adicionais), que é também um módulo com repositório próprio: o cartão o instala e
       // liga nesta máquina, e "Personalizar" abre os campos dele em Configurações › Aparência.
       tema: !temTema(caps) ? null : { estado: estadoDoTema, assinar: assinarTema, conferir: conferirTema, mudar: mudarTema, configurar: () => abrirConfiguracoesEm("aparencia") },
@@ -2942,7 +2903,7 @@ void (async () => {
         estado: estadoDasMaisContas, assinar: assinarMaisContas, conferir: conferirMaisContas, mudar: mudarMaisContas,
         configurar: () => { const t = TUTORIAIS.find((x) => x.id === "contas-claude"); if (t !== undefined) openGuide(t); },
       },
-      // Adicional "Controle externo (MCP)" (bloco Adicionais), no molde da Status line: ligar e escolher o que o cliente vê
+      // Adicional "Controle externo (MCP)" (bloco Adicionais): ligar e escolher o que o cliente vê
       // ficam na seção de Configurações, que o "Escolher o que ele vê" abre.
       controleExterno: !caps.controleRemoto ? null : {
         estado: estadoDoControleExterno, assinar: assinarControleExterno, conferir: conferirControleExterno, mudar: mudarControleExterno,
@@ -2959,16 +2920,14 @@ void (async () => {
       },
     });
     aoMudarCrm(() => modulosPage?.repintarLista());
-    aoMudarAnexos(() => modulosPage?.repintarLista());
-    aoMudarFila(() => modulosPage?.repintarLista());
-    aoMudarStatusline(() => modulosPage?.repintarLista());
+    aoMudarAdicionais(() => modulosPage?.repintarLista());
     aoMudarAcessoWeb(() => modulosPage?.repintarLista());
     aoMudarMaisContas(() => modulosPage?.repintarLista());
-    aoMudarEsforco(() => modulosPage?.repintarLista());
     aoMudarSugestoes(() => modulosPage?.repintarLista());
     aoMudarControleExterno(() => modulosPage?.repintarLista());
     aoMudarTema(() => { modulosPage?.repintarLista(); rethemeTerminals(); });
-    aoAbrirModulos(() => modulosPage?.open());
+    // O aviso manda procurar o cartão "Anexos na conversa": a página abre na lista, e não na ficha em que tinha ficado.
+    aoAbrirModulos(() => modulosPage?.abrirNaLista());
     $<HTMLButtonElement>("modulos-line").addEventListener("click", () => modulosPage?.open());
     // A página de um módulo pediu para levar um texto ao chat: só preenche; quem envia é a pessoa.
     // Planilha: só um cartão de confirmação acima da página do módulo (nada é lido sem a pessoa clicar).
@@ -3033,13 +2992,45 @@ void (async () => {
   renderSidebar();
   tabsReady = true;
   // Recursos do app (docs/guia/recursos.md): só os apps da pessoa têm os canais (`caps.chat`, a mesma conta do
-  // handleClient; no admin eles recusam). Cada recurso monta quando está ligado em Configurações › Recursos, sem
-  // segurar a abertura (o que ele põe na tela chega depois, como o resto do Navegador).
+  // handleClient; no admin eles recusam). Cada recurso monta quando está ligado em Configurações › Recursos (ou, no
+  // adicional, liberado e ligado na página Módulos), sem segurar a abertura (o que ele põe na tela chega depois).
   if (caps.chat) {
+    // A conversa se apresenta aos recursos antes de o primeiro montar (conversa/ganchos.ts).
+    ganchos.ligar({
+      ativa: () => activeId,
+      ocupada: (conversa) => tabs.get(conversa)?.busy === true,
+      enviar: enviarPorId,
+      porNaCaixa: (conversa, texto) => {
+        const tab = tabs.get(conversa);
+        if (tab === undefined) return false;
+        // Numa linha nova depois do que já estiver escrito; a conversa fora da frente guarda no rascunho dela.
+        const junto = (antes: string): string => (antes.trim() === "" ? texto : `${antes}\n${texto}`);
+        if (conversa === activeId) inputEl.value = junto(inputEl.value); else tab.draft = junto(tab.draft);
+        return true;
+      },
+      focarCaixa: () => { inputEl.focus(); },
+      criarAcimaDaCaixa: (recurso) => {
+        const div = document.createElement("div");
+        div.dataset["recurso"] = recurso;
+        // Em ordem do id do recurso: o desenho não muda com a ordem em que os módulos foram instalados.
+        const blocos = [...acimaDaCaixaEl.children].filter((b): b is HTMLElement => b instanceof HTMLElement);
+        acimaDaCaixaEl.insertBefore(div, blocos[lugarAcimaDaCaixa(blocos.map((b) => b.dataset["recurso"] ?? ""), recurso)] ?? null);
+        return div;
+      },
+      repintarCaixa: () => { syncComposer(); },
+      avisar: (conversa, texto) => {
+        const tab = tabs.get(conversa);
+        if (tab === undefined) return false;
+        addNotice(tab, texto, "warn");
+        return true;
+      },
+    });
     ligarRecursos({
       api: window.meuBot,
       navegador: navegadorDoRecurso,
       tirarDaBarra: tirarRecursoDaBarra,
+      conversa: ganchos.doRecurso,
+      soltarConversa: ganchos.soltar,
       ligarEstilo: (id) => {
         const link = document.createElement("link");
         link.rel = "stylesheet"; link.href = `recursos-codigo/${id}/estilo.css`; link.dataset["recurso"] = id;

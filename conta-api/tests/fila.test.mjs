@@ -23,7 +23,8 @@ test("a ficha do Marketplace: app próprio, com a página /fila e o texto combin
   assert.equal(f.tipo, "app");
   assert.equal(f.nome, "Fila de mensagens");
   assert.match(f.resumo, /entram na fila e seguem sozinhas, uma de cada vez/);
-  assert.match(f.exige, /Módulos › Fila de mensagens/);
+  assert.match(f.exige, /instale em Módulos › Fila de mensagens: o módulo já sai ligado\. Instale uma vez em cada máquina/);
+  assert.doesNotMatch(f.exige, /sem nada para instalar/);
   const [, item] = itensDoMarketplace({ precoPro: 9700, addons: [{ nome: "meu-bot-fila", produto: "prod_x", centavos: 9700, rotulo: "Fila de mensagens" }], extras: [] });
   assert.equal(item.id, "meu-bot-fila");
   assert.equal(item.centavos, 9700);

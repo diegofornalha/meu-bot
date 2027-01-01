@@ -245,9 +245,21 @@ test("módulo Jogo da cobrinha (renderer): a tela sem abas é a página Módulos
   assert.equal(telaVazia({ cobrinha: null, temModulos: true, modulo: false }), "nada", "configurações ainda não lidas: nem uma nem outra");
   assert.equal(telaVazia({ cobrinha: false, temModulos: null, modulo: false }), "nada", "janela abrindo: ainda não se sabe se há Módulos");
   assert.equal(telaVazia({ cobrinha: true, temModulos: null, modulo: false }), "cobrinha", "ligado, é a cobrinha com ou sem Módulos");
-  const off = cartaoCobrinha(false), on = cartaoCobrinha(true);
-  assert.deepEqual(off.selo, { texto: "Desligado", classe: "" }); assert.deepEqual(off.acao, { rotulo: "Ligar", ligar: true }); assert.match(off.linha, /esta página \(o padrão\)/);
-  assert.deepEqual(on.selo, { texto: "Ligado", classe: "pill-on" }); assert.deepEqual(on.acao, { rotulo: "Desligar", ligar: false }); assert.match(on.linha, /a cobrinha/);
+  // O cartão começa em Instalar (o módulo se instala, como o Tema pelo chat); instalado, a ficha liga e desliga e "Meus módulos" remove.
+  const mod = (o = {}) => ({ estado: { ligado: true }, desatualizado: false, testar: null, teste: null, versao: "0.1.0", ...o });
+  const acoes = (v) => v.acoes.map((a) => [a.acao, a.rotulo, a.principal]);
+  const fora = cartaoCobrinha("fora", false);
+  assert.deepEqual(fora.selo, { texto: "Grátis", classe: "" }); assert.deepEqual(acoes(fora), [["instalar", "Instalar", true]]);
+  assert.match(fora.linha, /esta página \(o padrão\)/); assert.match(fora.linha, /o módulo já sai ligado/);
+  const on = cartaoCobrinha(mod(), true);
+  assert.deepEqual(on.selo, { texto: "Ligado", classe: "pill-on" }); assert.deepEqual(acoes(on), [["abrir", "Abrir o módulo", false]]);
+  assert.match(on.linha, /a cobrinha/); assert.match(on.linha, /remova em Meus módulos/);
+  const off = cartaoCobrinha(mod({ estado: { ligado: false } }), false);
+  assert.deepEqual(off.selo, { texto: "Desligado", classe: "" }); assert.deepEqual(acoes(off), [["ligar", "Ligar", true], ["abrir", "Abrir o módulo", false]]); assert.match(off.linha, /esta página \(o padrão\)/);
+  assert.equal(cartaoCobrinha(mod({ desatualizado: true, versao: "0.2.0" }), true).selo.texto, "Atualização disponível (0.2.0)");
+  // Sem a lista da máquina vale o que o app já sabia; o que ele não sabe, não oferece instalar por cima.
+  for (const m of ["lendo", "sem-resposta"]) { assert.deepEqual(cartaoCobrinha(m, false).acoes, [], m); assert.deepEqual(cartaoCobrinha(m, true).selo, { texto: "Ligado", classe: "pill-on" }, m); assert.deepEqual(cartaoCobrinha(m, true).acoes, [], m); }
+  assert.match(cartaoCobrinha("lendo", false).linha, /Vendo se o módulo já está nesta máquina/); assert.match(cartaoCobrinha("sem-resposta", false).linha, /Não consegui ver/);
   const { TUTORIAIS } = await import("../../dist/renderer/lib/tutoriais.js");
   assert.ok(TUTORIAIS.some((t) => t.id === COBRINHA.tutorial), "o \"Como funciona\" do cartão abre um tutorial que existe");
 });
@@ -264,8 +276,11 @@ test("tela sem abas com a página de um módulo (renderer): a escolha da ficha v
   assert.equal(telaVaziaVale(jogo, [{ id: jogo.id, ligado: true }]), true);
   assert.equal(telaVaziaVale(jogo, [{ id: jogo.id, ligado: false }]), false, "desligado: a tela volta ao que era");
   assert.equal(telaVaziaVale(jogo, []), true, "não veio na lista: a máquina pode só não ter respondido");
-  const c = cartaoCobrinha(true, "Jogo");
-  assert.match(c.linha, /Jogo/); assert.deepEqual(c.acao, { rotulo: "Ligar", ligar: true }, "ligar a cobrinha a põe no lugar do módulo");
+  const instalado = { estado: { ligado: true }, desatualizado: false, testar: null, teste: null, versao: "0.1.0" };
+  const c = cartaoCobrinha(instalado, true, "Jogo");
+  assert.match(c.linha, /Jogo/); assert.deepEqual(c.acoes.map((a) => [a.acao, a.rotulo, a.principal]), [["usar", "Usar a cobrinha", true], ["abrir", "Abrir o módulo", false]], "com a cobrinha instalada, um clique a põe no lugar do módulo");
+  const semEla = cartaoCobrinha("fora", false, "Jogo");
+  assert.match(semEla.linha, /Ao fechar todas as abas: Jogo\./); assert.deepEqual(semEla.acoes.map((a) => a.acao), ["instalar"], "sem o módulo, o cartão segue em Instalar e diz o que a tela mostra hoje");
 });
 
 test("abrir ao fechar todas as abas: marcado por padrão no módulo ligado pela primeira vez", async () => {

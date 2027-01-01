@@ -228,7 +228,7 @@ test("a janela: o cartão mora em cima do campo, primeiro para o Duo fechado, e 
   assert.ok(!/@media[^{]*(min|max)-width[^{]*\{[^}]*\.pergunta-/.test(css), "nenhuma regra de largura: a de base já é a do Duo fechado");
   const r = ler("src/renderer/renderer.ts");
   assert.match(r, /paintPlano\(\);\n {2}paintPergunta\(\);/, "a caixa repinta o cartão junto");
-  assert.match(r, /limparAnexos\(id\);\n {2}esquecerPergunta\(id\);/);
+  assert.match(r, /function afterTabGone\(id: string\): void \{\n {2}esquecerPergunta\(id\);/);
   assert.match(r, /\nligarPerguntas\(\);\n/); assert.match(r, /\nligarSugestoes\(\);\n/);
   assert.match(r, /sugestoes: !caps\.chat \|\| caps\.maquinaFixa !== null \? null : \{ estado: estadoDasSugestoes,/);
   const t = ler("src/renderer/conversa/perguntas.ts");

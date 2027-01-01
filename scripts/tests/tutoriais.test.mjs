@@ -490,16 +490,16 @@ test("tutorial 12 (link público): só na conta que pode ter link; ligado pelo a
   assert.equal(tutorialKnown(t, emptyContext()), false, "sem a consulta, verificando");
 });
 
-test("tutorial 22 (jogo da cobrinha): só onde há a página Módulos; ligar segue o estado e fica lembrado; jogar se marca sozinho; tirar é opcional", () => {
+test("tutorial 22 (jogo da cobrinha): só onde há a página Módulos; instalar segue o estado e fica lembrado; jogar se marca sozinho; tirar é opcional", () => {
   const t = TUTORIAIS.find((x) => x.id === "cobrinha");
   assert.equal(t.number, 22); assert.equal(t.needsCobrinha, true); assert.equal(t.after, undefined); assert.deepEqual(t.needs, ["cobrinha"]);
   const c = (possivel, ligada) => ({ ...emptyContext(), cobrinha: { possivel, ligada }, known: { ...emptyContext().known, cobrinha: possivel !== null && ligada !== null } });
   const tem = (ctx) => visibleTutorials(ctx).some((x) => x.id === "cobrinha");
   assert.equal(tem(c(true, false)), true);
-  assert.equal(tem(c(false, false)), false, "app sem a página Módulos: não há onde ligar");
+  assert.equal(tem(c(false, false)), false, "app sem a página Módulos: não há onde instalar");
   assert.equal(tem(c(null, null)), false, "janela ainda abrindo: o cartão não aparece para sumir depois");
   assert.equal(tutorialKnown(t, c(null, null)), false);
-  assert.equal(guideView(t, null, emptyFlags(), c(true, false)).current, 0, "desligado é o padrão: passo 1");
+  assert.equal(guideView(t, null, emptyFlags(), c(true, false)).current, 0, "sem o módulo é o padrão: passo 1");
   assert.equal(guideView(t, null, emptyFlags(), c(true, true)).current, 1, "ligado: fechar as abas e jogar");
   assert.equal(guideView(t, null, { ...emptyFlags(), cobrinhaJogou: true }, c(true, true)).current, 2, "a cobrinha apareceu: resta saber como tirar");
   assert.equal(guideView(t, null, { ...emptyFlags(), cobrinhaJogou: true, cobrinhaVolta: true }, c(true, true)).finished, true);
@@ -507,7 +507,10 @@ test("tutorial 22 (jogo da cobrinha): só onde há a página Módulos; ligar seg
   assert.equal(guideView(t, null, { ...emptyFlags(), cobrinhaJogou: true, cobrinhaVolta: true }, c(true, false)).current, 0, "sem a lembrança, voltaria ao passo 1");
   assert.equal(guideView(t, null, { ...emptyFlags(), cobrinhaJogou: true, cobrinhaVolta: true, feitos: ["ligar"] }, c(true, false)).finished, true);
   assert.equal(t.steps[0].lembrar, true); assert.equal(t.steps[0].refazer, true);
-  assert.equal(t.steps[0].resumo(c(true, true)), "Módulo ligado"); assert.equal(t.steps[0].resumo(c(true, false)), "Agora: desligado (o padrão)");
+  assert.equal(t.steps[0].resumo(c(true, true)), "Módulo ligado"); assert.equal(t.steps[0].resumo(c(true, false)), "Agora: sem o módulo (o padrão)");
+  // O módulo se instala pelo cartão (a prévia de Meus módulos) e se tira em Meus módulos: o guia não liga nem desliga sozinho.
+  assert.equal(t.steps[0].title, "Instalar o módulo"); assert.match(t.steps[0].text, /clique em "Instalar" no cartão "Jogo da cobrinha"/); assert.match(t.steps[0].text, /Meus módulos/);
+  assert.match(t.steps[2].text, /em "Meus módulos", clique em "Remover"/); assert.match(t.summary, /você instala se quiser e remove quando cansar/);
   assert.equal(t.steps[1].manual, undefined, "o passo de jogar não tem botão: quem marca é o app, quando a cobrinha aparece");
   assert.match(t.steps[2].text, /página Módulos, que é a tela padrão/);
 });

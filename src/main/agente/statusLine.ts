@@ -7,9 +7,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { StatusLineSegments } from "../../shared/ipc";
+import { ADDON_STATUSLINE, STATUSLINE_REQUIRED_MSG, STATUSLINE_SEM_MODULO_MSG } from "../../shared/statusline";
 import { LOCAL_HOST } from "../maquina/localBackend";
 import { isValidHost } from "../app/settings";
+import { assertAdicional } from "../licenca/adicional";
 import { runSsh } from "../whatsapp/whatsapp";
+
+/**
+ * Os canais do tutorial que gravam na máquina (instalar e escolher o que aparece) são do adicional Status line: pedem
+ * o direito (a conta, ou a licença da máquina) e o módulo dele ligado nela, pelo portão de todos os adicionais. A
+ * janela já esconde; aqui é a defesa. A instalação pelo seletor e pelo admin não passa por aqui: a coleta é de todos.
+ */
+export const assertStatusline = (host: string): Promise<void> => assertAdicional(ADDON_STATUSLINE, host, STATUSLINE_REQUIRED_MSG, STATUSLINE_SEM_MODULO_MSG);
 
 export const SEGMENT_KEYS = ["model", "ctx", "account", "session", "weekly", "espaco"] as const;
 const REMOTE_FILE = "$HOME/.claude/statusline-segments.json";

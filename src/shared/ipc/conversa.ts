@@ -98,13 +98,17 @@ export interface ChatMessage {
   pelaWeb?: true;
 }
 
-/** Um arquivo escolhido para anexar, ainda neste computador (o chip da barra de escrever). */
+/** Um arquivo escolhido para anexar, ainda neste computador (o `ArquivoDaMensagem` do contrato do recurso, src/renderer/recursos/api.ts). */
 export interface AnexoEscolhido { caminho: string; nome: string; bytes: number }
-/** O clipe da barra de escrever: a conta tem o add-on, ou a oferta do catálogo (null = não está à venda pelo app agora). */
+/**
+ * O estado de um adicional com liga-e-desliga no cartão: a conta tem o add-on, ou a oferta do catálogo (null = não
+ * está à venda pelo app agora). O nome vem do primeiro que teve cartão, os Anexos na conversa, que hoje seguem a
+ * tabela (`AdicionalEstado`, abaixo); os outros estados continuam com este formato.
+ */
 export interface AnexosEstado {
   /** A conta tem o adicional (comprado, ou incluído para o super admin). */
   liberado: boolean;
-  /** Ligado neste app (página Módulos): só liberado e ligado, o clipe aparece e o arrastar vira anexo. */
+  /** Ligado neste app (página Módulos). */
   ligado: boolean;
   /** Conta de super admin: o adicional vem incluído (sem preço, sem Assinar). */
   incluido: boolean;
@@ -116,31 +120,25 @@ export interface AnexosEstado {
 }
 
 /**
- * A fila de mensagens (add-on meu-bot-fila): o mesmo formato do estado dos anexos. Liberada e ligada, o que se escreve
- * durante a resposta entra na fila; fora disso, a caixa espera a resposta terminar, como antes da fila.
+ * Um adicional que segue o padrão do Tema pelo chat (src/shared/adicionais.ts; o primeiro é a Fila de mensagens), na
+ * janela de uma máquina. O direito é da conta, e quem liga é o módulo dele nessa máquina: com os dois, o recurso roda
+ * na janela; com o direito e sem o módulo, o cartão da página Módulos diz "Falta instalar"; sem o direito, mostra a
+ * oferta. O formato é o do estado dos anexos, e só o `ligado` quer dizer outra coisa.
  */
-export type FilaEstado = AnexosEstado;
-
-/**
- * A status line como adicional (add-on meu-bot-statusline), no formato do estado dos anexos: liberada, a linha de uso
- * aparece embaixo da conversa (não há ligar e desligar: `ligado` acompanha `liberado`). `peloPro` = liberada pelo plano
- * Pro da conta; `incluido` = conta de super admin.
- */
-export type StatuslineEstado = AnexosEstado & { peloPro: boolean };
+export interface AdicionalEstado extends Omit<AnexosEstado, "ligado"> {
+  /** O módulo do adicional estava ligado nesta máquina na última vez que o app leu os módulos dela (a lista da página Módulos diz o de agora). */
+  ligado: boolean;
+  /** Liberado pelo plano Pro em vigor na conta (a regra do adicional diz `pro`), com ou sem o add-on à parte. */
+  peloPro?: true;
+  /** Liberado pela licença da máquina desta janela (a regra diz `maquina`), sem estar na conta: vale só nela. */
+  pelaMaquina?: true;
+}
 
 /**
  * Mais contas do Claude como adicional (add-on meu-bot-contas-claude), no mesmo formato, pela conta ou pela licença da
  * máquina da janela. Aqui `aVenda` vem também com ele liberado: fora de venda não há trava nenhuma.
  */
 export type MaisContasEstado = AnexosEstado & { peloPro: boolean };
-
-/**
- * O medidor de esforço do Claude como adicional (add-on meu-bot-esforco), no mesmo formato, pela conta ou pela licença
- * da máquina da janela. O Pro não o inclui e não há ligar e desligar (`ligado` acompanha `liberado`). Sem `liberado`
- * não há medidor e o turno vai em Baixo, esteja ele à venda ou não; `aVenda` só diz se o cartão tem o que oferecer, e
- * vem null para quem já o tem pela conta (o main não espera o catálogo). `incluido` (super admin) decide o nível inicial.
- */
-export type EsforcoEstado = AnexosEstado;
 
 /**
  * As Sugestões como adicional (add-on meu-bot-sugestoes), no mesmo formato, pela conta ou pela licença da máquina da

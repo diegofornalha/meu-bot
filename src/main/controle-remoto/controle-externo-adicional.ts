@@ -1,8 +1,8 @@
 /**
  * Controle externo (MCP) como adicional (add-on `meu-bot-controle-externo`), lado do main: se o cliente da pessoa
  * entra (lido a cada pedido pelo servidor, controle-remoto.ts), o estado que a seção de Configurações e o cartão da
- * página Módulos leem, o "Assinar" e a releitura da conta depois da compra, no molde da Status line
- * (agente/statusline-adicional.ts). Vale pela licença da conta guardada no app (`licencaDaConta`): sem internet, vale a
+ * página Módulos leem, o "Assinar" e a releitura da conta depois da compra. Vale pela licença da conta guardada no
+ * app (`licencaDaConta`): sem internet, vale a
  * última lida, e não há consulta a cada pedido.
  */
 import type { ControleExternoEstado, ModuloAssinarResultado } from "../../shared/ipc";

@@ -191,7 +191,8 @@ em cima do contador.
   "Ligar" ou "Abrir". Sem o Pro, o texto avisa antes que instalar é grátis e que o agente só usa com o Pro. Se a máquina
   não respondeu, não há sugestão: não dá para dizer o que falta. Também não há onde a página Módulos não abre.
 - **Sem o contador à vista** (janela estreita, linha recolhida), a paleta abre a mesma lista: "MCPs do agente". Os dois
-  caminhos são da linha de uso, e só existem com o adicional Status line ou o Pro.
+  caminhos são da linha de uso, e só existem com a Status line ligada naquela máquina: o adicional ou o Pro, e o
+  módulo dela instalado.
 - **Arquivos**: `lib/mcps-core.ts` (as linhas, os avisos e a sugestão, puro), `conversa/mcps.ts` (o desenho),
   `renderer.ts` (`abrirMcps`), `style.css` (`.cartao-mcps`, `.mcp-*`) e o canal `chat:mcps-agora`.
 
@@ -1324,9 +1325,15 @@ esquerda dela; a Produtos cola à esquerda do seletor. A memória de posição p
 O app manda os instaladores para a máquina por scp antes de rodar. Antes ia tudo solto em `~/.meu-bot-install/` (36
 arquivos misturados); agora cada um vai para a própria subpasta, com os arquivos que ele lê da pasta dele:
 `backend/` (o install.sh encadeia status line e porteiro), `audio/`, `navegador/`, `crm/` (+ `crm/` do
-plugin), `financeiro/` (+ `finance/`), `guarda/` (+ `guarda/` e `skills/whatsapp-grupos/`) e `statusline/`. A cada
-envio a subpasta do componente recomeça do zero e o jeito antigo é varrido (`stageDe`/`limparStage` em
-src/main/maquina/hostProbe.ts). As desinstalações criam a subpasta se faltar; a do CRM ainda tenta o caminho antigo.
+plugin), `financeiro/` (+ `finance/`), `guarda/` (+ `guarda/` e `skills/whatsapp-grupos/`), `statusline/` e
+`modulo-<id>/` (uma por módulo de repositório). A cada envio a subpasta do componente recomeça do zero e o jeito antigo
+é varrido (`stageDe`/`limparStage` em src/main/maquina/hostProbe.ts). As desinstalações criam a subpasta se faltar; a do
+CRM ainda tenta o caminho antigo.
+
+Como a subpasta recomeça do zero, duas ações do mesmo componente ao mesmo tempo se atropelam: a segunda apaga os
+arquivos da primeira, que sai com **código 127** (não achou o script). Por isso o backend e os módulos passam por
+`umaPorVez` (src/main/maquina/uma-por-vez.ts): o mesmo pedido acompanha o que está rodando, outro espera a vez. A trava
+é de cada app aberto; dois apps na mesma máquina ainda dividem a subpasta.
 
 ## Atualização: quatro falhas caladas (4 nov)
 Vieram de uma leitura do atualizador ao lado do Grok Bot 0.78.4 (REA do `app.asar` dele mais o changelog público).
@@ -1580,9 +1587,15 @@ mesma peça, `linhaDeAjuste` (`configuracoes/pecas-config.ts`). As classes `conf
 
 ## Anexos na conversa: o clipe, o arrastar e o cartão em Módulos (19 dez 2026)
 
-Adicional pago à parte (`meu-bot-anexos`, R$ 97/mês, decisão do dono), no molde do "Modelo mais avançado": não traz
-módulos nem app, vale pela **licença da conta** em qualquer app com conversa (o meu-bot-compartilhado incluído) e não
-tem o passo "Liberar na máquina".
+Adicional pago à parte (`meu-bot-anexos`, R$ 97/mês, decisão do dono): o direito vale pela **licença da conta** em
+qualquer app com conversa (o meu-bot-compartilhado incluído) e não tem o passo "Liberar na máquina".
+
+**Desde 29 dez 2026 é um adicional com repositório**
+([recursos.md](recursos.md#o-que-mudou-para-quem-usa-os-anexos-29-dez-2026)): a lista de cada conversa, as
+etiquetas acima da caixa e os avisos do que fica de fora moram em
+[meu-bot-anexos](https://github.com/meu-bot-modulos/meu-bot-anexos) e entram no app como recurso; o módulo de lá
+liga o adicional em cada máquina. Aqui fica o que é de todos: o clipe, o arrastar, o transporte até a máquina do
+agente e o portão do envio. Os itens abaixo já estão escritos para esse desenho.
 
 - **O anexo é a referência ao arquivo, como no Claude Code.** O caminho vai no fim do texto da mensagem
   (`blocoDosAnexos`, `src/main/conversa/anexos-core.ts`) e o Claude Code da máquina lê o arquivo com a ferramenta Read.
@@ -1597,23 +1610,29 @@ tem o passo "Liberar na máquina".
   passa igual, no Conversa o Claude Code pede permissão e responde que não conseguiu ler.
 - **Limites:** até 10 arquivos por mensagem, até 30 MB cada (`src/shared/anexos.ts`). Pasta não entra como anexo. O
   modo grátis (Ollama) recusa anexo, porque não tem a ferramenta Read.
-- **Ligar em Módulos:** a página Módulos tem o bloco "Adicionais" com o cartão "Anexos na conversa"
-  (`cartaoAnexos`, `src/renderer/lib/anexos-core.ts`), em todo app com conversa, também no de um produto só (o
-  Compartilhado, que não mostra o "Já incluído"). Sem a compra: "Assinar · R$ 97/mês" (o checkout no navegador, canal
-  `anexos:assinar` → `assinarProduto`) e "Já assinei: conferir", com a espera de 5 s por 10 min da própria página.
-  Comprado: Ligar/Desligar, gravado no setting `anexos` do app (null = nunca escolheu). O padrão é desligado, menos
-  para o super admin: a licença dele já traz o adicional (`ADDONS_SO_CORTESIA`) e, sem escolha, nasce ligado
-  (`anexosLigados`, `src/main/conversa/anexos-core.ts`, pelo `semPrazo` da conta).
-- **O clipe só existe comprado e ligado** (`clipeVisivel`); fora disso a caixa fica como antes.
-- **Três camadas:** a janela (sem clipe e sem arrastar sem o adicional ligado), o main (`assertAnexos` no `chat:send`,
-  pela licença da conta e pelo setting) e o checkout do site. A recusa do main é erro do invoke, não `chat:error`: a janela tira a bolha e
-  devolve o texto e os chips para a caixa.
-- **Canais:** `anexos:estado`, `anexos:conferir`, `anexos:assinar` e `anexos:escolher`. Os canais `modulos:*` não
-  servem: exigem app com módulos.
+- **Instalar em Módulos:** a página Módulos tem o bloco "Adicionais" com o cartão "Anexos na conversa", em todo app
+  com conversa, também no de um produto só (o Compartilhado, que não mostra o "Já incluído"). O cartão sai da tabela
+  `ADICIONAIS_DO_APP` e do `recurso.json` do repositório dele (`vistaDoAdicional`,
+  `src/renderer/recursos/adicional-core.ts`), como o da Fila. Sem a compra: "Assinar · R$ 97/mês" (o checkout no
+  navegador, canal `adicional:assinar`) e "Já assinei: conferir", com a espera de 5 s por 10 min da própria página.
+  Comprado: "Falta instalar" e Instalar, que importa o módulo do repositório; depois disso o Ligar e o Desligar são
+  os do módulo, em cada máquina. A chave `anexos` de `settings.json` saiu (até 29 dez o cartão ligava direto, e o
+  super admin nascia com os anexos ligados).
+- **O clipe só existe com alguém cuidando dos arquivos** (`pintarClipe`, `src/renderer/conversa/anexos.ts`): o
+  recurso do adicional montado nesta janela, o que pede o direito na conta e o módulo ligado na máquina dela. Fora
+  disso a caixa fica como antes.
+- **Três camadas:** a janela (sem o recurso montado não há clipe, e o arquivo solto vira aviso), o main
+  (`assertAnexos(host)` no `chat:send` e no seletor de arquivos: o direito na conta e o módulo ligado na máquina da
+  conversa, pela tabela) e o checkout do site. A recusa do main é erro do invoke, não `chat:error`: a janela tira a
+  bolha, devolve o texto à caixa e os arquivos ao recurso (`voltaram`).
+- **Canais:** só `anexos:escolher` (o seletor de arquivos do sistema). O estado, o assinar e o conferir são os
+  `adicional:*`, os mesmos de todo adicional da tabela; `anexos:estado`, `anexos:conferir` e `anexos:assinar` saíram.
 - **Arrastar é do adicional** (decisão do dono, 19 dez 2026): o "arrastar escreve o caminho" da #549
-  (`lib/soltar-caminho.ts`) saiu. Ligado, o arquivo solto vira chip e a caixa fica com a borda tracejada enquanto ele
-  passa; sem o adicional, aparece na conversa o aviso com o preço e "Abrir Módulos"; comprado e desligado, o aviso
-  pede para ligar (`vistaDoSoltar`, `avisoDoSoltar`).
+  (`lib/soltar-caminho.ts`) saiu. Com o recurso montado, o arquivo solto vira etiqueta e a caixa fica com a borda
+  tracejada enquanto ele passa; sem o adicional, aparece na conversa o aviso com o preço e "Abrir Módulos"; com o
+  adicional e sem o módulo na máquina, o aviso pede para instalar ou ligar o módulo (`avisoDoSoltar`,
+  `src/renderer/lib/anexos-core.ts`). A caixa responde ao arrastar sempre com `dropEffect = "copy"`: com `"none"`,
+  como era, o Chromium não entrega o `drop`, e o aviso nunca aparecia num arrastar de verdade.
 - **No site:** `meu-bot-anexos` está em `ADDONS_SO_CORTESIA` (dá para liberar por cortesia antes de estar à venda) e
   em `ADDONS_DA_CONTA` (`conta-api/src/pagamento-core.ts`): o pagamento não abre o pedido "Liberar na máquina".
 - **Fora por enquanto:** anexo pela entrada rápida e pelo MCP `conversa_enviar` (só texto), e o meu-bot-video, que é

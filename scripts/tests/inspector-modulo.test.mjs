@@ -1,21 +1,25 @@
-// O Inspector como módulo do app (decisão do dono, 29 dez 2026): sai o meu-bot-inspector-staging, entra o cartão
-// "Inspector" na página Módulos (bloco Adicionais, ao lado do Controle externo, de que ele depende).
+// O Inspector como módulo do app (decisão do dono, 29 dez 2026): sai o meu-bot-inspector-staging, e a página passa a
+// valer em todo app da pessoa com lateral. No mesmo dia o cartão dele saiu da página Módulos: o módulo entra só pelo
+// link, em Módulos › Meus módulos (shared/modulos-do-app.ts), e continua valendo só para quem tem o Controle externo.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { INSPECTOR, cartaoInspector, inspectorDaFicha, inspectorLigado, ofereceInspector } from "../../dist/shared/inspector-modulo.js";
+import * as regra from "../../dist/shared/inspector-modulo.js";
+import { MODULOS_DO_APP, MODULO_INSPECTOR, REPO_INSPECTOR, moduloDoAppEmAlguma, moduloDoAppNaMaquina } from "../../dist/shared/modulos-do-app.js";
+const { inspectorDaFicha, inspectorLigado, ofereceInspector } = regra;
 const require = createRequire(import.meta.url);
 const { capsFor, parseFichaExterna, fichaEmbutida, registrarDerivado } = require("../../dist/main/app/variant-core.js");
 const { normalizeSettings, defaultSettings } = require("../../dist/main/app/settings-normalize.js");
 const { ERRO_INSPECTOR_DESLIGADO, ERRO_SEM_ADICIONAL, entradaDoControle, ficaDepoisDoInspector, paginasDoControle } = require("../../dist/main/controle-remoto/controle-remoto-core.js");
 const { ERRO_MODULO_DESLIGADO, ERRO_PAROU_SUBINDO } = require("../../dist/main/inspector/inspector-core.js");
+const { ADICIONAIS_DO_APP, regraDoModulo } = require("../../dist/shared/adicionais.js");
 const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "..");
 const ler = (f) => fs.readFileSync(path.join(raiz, f), "utf8");
 const TUDO = { ligado: true, liberado: true };
 
-test("quem oferece o módulo: o app da pessoa com lateral, no macOS; admin, Windows e app de uma página só, não", () => {
+test("quem aceita o módulo: o app da pessoa com lateral, no macOS; admin, Windows e app de uma página só, não", () => {
   for (const v of ["client", "client-staging"]) assert.equal(ofereceInspector(capsFor(v, "1.0.0", "darwin")), true, v);
   for (const v of ["admin", "admin-mac"]) assert.equal(ofereceInspector(capsFor(v, "1.0.0", "darwin")), false, v);
   assert.equal(ofereceInspector(capsFor("client", "1.0.0", "win32")), false, "a interface sobe pelo npx deste computador: só provado fora do Windows");
@@ -28,7 +32,7 @@ test("quem oferece o módulo: o app da pessoa com lateral, no macOS; admin, Wind
   try { registrarDerivado(fichaEmbutida(ficha)); assert.equal(ofereceInspector(capsFor("derivado", "1.0.0", "darwin")), true); } finally { registrarDerivado(null); }
 });
 
-test("ligado: só com a escolha da pessoa E o adicional Controle externo; nasce desligado", () => {
+test("ligado: só com o módulo ligado E o adicional Controle externo; sem o módulo importado, não existe", () => {
   const c = capsFor("client", "1.0.0", "darwin");
   assert.equal(inspectorLigado(c, TUDO), true);
   assert.equal(inspectorLigado(c, { ligado: false, liberado: true }), false);
@@ -36,11 +40,15 @@ test("ligado: só com a escolha da pessoa E o adicional Controle externo; nasce 
   for (const e of [{ ligado: null, liberado: true }, { ligado: true, liberado: null }, { ligado: null, liberado: null }]) assert.equal(inspectorLigado(c, e), false, "o que ainda não chegou não liga nada");
   assert.equal(inspectorLigado(capsFor("admin", "1.0.0", "darwin"), TUDO), false);
   assert.equal(inspectorLigado(capsFor("client", "1.0.0", "win32"), TUDO), false);
-  // A configuração: desligado até a pessoa ligar; só `true` liga.
-  assert.equal(defaultSettings().inspector, false);
-  assert.equal(normalizeSettings({}).inspector, false);
-  assert.equal(normalizeSettings({ inspector: true }).inspector, true);
-  assert.equal(normalizeSettings({ inspector: "sim" }).inspector, false);
+  // O que o app guarda: as máquinas em que o módulo está ligado (quem escreve é o main, ao ler os módulos de cada uma).
+  assert.deepEqual(defaultSettings().modulosDoAppHosts, {});
+  assert.equal(moduloDoAppEmAlguma(normalizeSettings({}).modulosDoAppHosts, MODULO_INSPECTOR), false, "nasce sem o módulo");
+  const guardado = normalizeSettings({ modulosDoAppHosts: { inspector: ["local"] } }).modulosDoAppHosts;
+  assert.equal(moduloDoAppNaMaquina(guardado, MODULO_INSPECTOR, "local"), true);
+  assert.equal(moduloDoAppNaMaquina(guardado, MODULO_INSPECTOR, "vm-1"), false, "a linha em Páginas é da janela da máquina que tem o módulo");
+  // A chave antiga (o Ligar do cartão que saiu) não liga mais nada: quem a tinha importa o módulo pelo link.
+  const antigo = normalizeSettings({ inspector: true });
+  assert.equal("inspector" in antigo, false); assert.equal(moduloDoAppEmAlguma(antigo.modulosDoAppHosts, MODULO_INSPECTOR), false);
 });
 
 test("a ficha de um derivado que pede o Inspector o tem sempre, sem cartão (como era no app antigo)", () => {
@@ -51,24 +59,46 @@ test("a ficha de um derivado que pede o Inspector o tem sempre, sem cartão (com
   assert.equal(inspectorLigado({ ...daFicha, controleRemoto: false }, TUDO), false);
 });
 
-test("o cartão: conferindo, sem o adicional (sem botão), desligado (Ligar) e ligado (Desligar e Abrir)", () => {
-  assert.deepEqual(cartaoInspector({ ligado: false, liberado: null }).acao, null);
-  const sem = cartaoInspector({ ligado: true, liberado: false });
-  assert.equal(sem.acao, null, "sem o adicional não há Ligar, nem com a escolha gravada de antes"); assert.equal(sem.abrir, false);
-  assert.match(sem.linha, /adicional Controle externo \(MCP\).*ou com o Pro/);
-  const desligado = cartaoInspector({ ligado: false, liberado: true });
-  assert.deepEqual([desligado.selo.texto, desligado.acao, desligado.abrir], ["Desligado", { rotulo: "Ligar", ligar: true }, false]);
-  const ligado = cartaoInspector(TUDO);
-  assert.deepEqual([ligado.selo.texto, ligado.selo.classe, ligado.acao, ligado.abrir], ["Ligado", "pill-on", { rotulo: "Desligar", ligar: false }, true]);
-  assert.match(ligado.linha, /Páginas/);
-  assert.equal(INSPECTOR.rotulo, "Inspector");
+test("não há cartão do Inspector na página Módulos: ele entra só pelo link, em Meus módulos", () => {
+  // Pedido do dono (29 dez 2026): "pode remover ele da lista Adicionais", "ele não deve aparecer mais lá".
+  for (const sumiu of ["INSPECTOR", "cartaoInspector"]) assert.equal(sumiu in regra, false, `${sumiu} era o cartão`);
+  const pagina = ler("src/renderer/modulos/modulos-page.ts");
+  assert.doesNotMatch(pagina, /cartaoDoInspector|deps\.inspector|mudarInspector/);
+  assert.doesNotMatch(pagina, /instalarDe\(REPO_INSPECTOR\)|import \{[^}]*REPO_INSPECTOR/, "nenhum cartão o instala: é o link que a pessoa cola");
+  assert.doesNotMatch(ler("src/renderer/renderer.ts"), /inspector: !ofereceInspector\(caps\)|mudarInspector/);
+  // O módulo que se importa: o id do modulos.json do repositório dele é o que o app reconhece.
+  assert.equal(MODULO_INSPECTOR, "inspector"); assert.equal(REPO_INSPECTOR, "https://github.com/meu-bot-modulos/meu-bot-inspector");
+  assert.ok(MODULOS_DO_APP.some((m) => m.modulo === MODULO_INSPECTOR && m.repo === REPO_INSPECTOR));
 });
 
-test("o main obedece o módulo: abrir, anexar o <webview>, o pagina_abrir e o encerramento ao desligar", () => {
+test("o Inspector não volta para Módulos › Adicionais pela tabela dos adicionais com repositório", () => {
+  // O dono repetiu no mesmo dia, com a Fila já nesse padrão: "Inspector não deve estar mais em Adicionais". Cada linha
+  // de ADICIONAIS_DO_APP (shared/adicionais.ts) vira um cartão em Adicionais sozinha: a página lista todo recurso que
+  // se diz adicional (modulos-page.ts › blocoAdicionais), e um recurso só pode se dizer adicional de um add-on dessa
+  // tabela (recursos-core.ts › parseAdicional). O código do Inspector pode ir para o repositório dele; o cartão não volta.
+  for (const r of ADICIONAIS_DO_APP) {
+    assert.notEqual(r.modulo, MODULO_INSPECTOR, `${r.addon}: o módulo do Inspector não é de um adicional`);
+    assert.notEqual(r.repo, REPO_INSPECTOR, `${r.addon}: o repositório do Inspector não é de um adicional`);
+    assert.doesNotMatch(`${r.addon} ${r.recurso} ${r.slug}`, /inspector/i, "o Inspector não é um adicional com cartão");
+  }
+  assert.equal(regraDoModulo(MODULO_INSPECTOR), null);
+  assert.match(ler("src/main/recursos/recursos-core.ts"), /const regra = regraDoAdicional\(a\["addon"\]\);/, "o manifesto de um recurso só cita add-on da tabela");
+  // O bloco Adicionais da página: a função inteira, do nome até a chave que a fecha.
+  const pagina = ler("src/renderer/modulos/modulos-page.ts");
+  const ini = pagina.indexOf("  function blocoAdicionais()"), fim = pagina.indexOf("\n  }\n", ini);
+  assert.ok(ini > 0 && fim > ini, "o bloco Adicionais da página foi achado");
+  const bloco = pagina.slice(ini, fim);
+  assert.match(bloco, /el\("h3", "", "Adicionais"\)/);
+  assert.doesNotMatch(bloco, /inspector/i, "o bloco Adicionais não cita o Inspector");
+});
+
+test("o main obedece o módulo: abrir, anexar o <webview>, o pagina_abrir e o encerramento quando ele sai da última máquina", () => {
   const ligado = ler("src/main/inspector/ligado.ts");
   assert.match(ligado, /inspectorLigado\(caps\(\), \{ ligado: getInspectorModulo\(\), liberado: controleExternoLiberado\(\) \}\)/);
   assert.match(ler("src/main/ipc/client.ts"), /handleClient\("inspector:abrir", exigeCap\("controleRemoto", async \(\) => \{ if \(!inspectorLigadoAgora\(\)\) \{ pararInspector\(\); throw new Error\(ERRO_MODULO_DESLIGADO\); \} return abrirInspector\(\); \}\)\);/);
-  assert.match(ERRO_MODULO_DESLIGADO, /página Módulos/);
+  assert.match(ERRO_MODULO_DESLIGADO, /importe o módulo Inspector pelo link, em Módulos › Meus módulos/);
+  // No processo principal não há janela: vale o módulo ligado em alguma máquina deste app.
+  assert.match(ler("src/main/app/settings.ts"), /export const getInspectorModulo = \(\): boolean => moduloDoAppEmAlguma\(file\.modulosDoAppHosts, MODULO_INSPECTOR\);/);
   const janelas = ler("src/main/app/windows.ts");
   assert.match(janelas, /if \(!inspectorLigadoAgora\(\) \|\| params\.src === undefined \|\| !urlInspectorPermitida\(params\.src\)\) \{ event\.preventDefault\(\); return; \}/);
   assert.match(janelas, /if \(inspectorLigadoAgora\(\) && guest\.session === session\.fromPartition\(PARTICAO_INSPECTOR\)\)/);
@@ -80,8 +110,11 @@ test("o main obedece o módulo: abrir, anexar o <webview>, o pagina_abrir e o en
   const c = capsFor("client", "1.0.0", "darwin");
   assert.equal(paginasDoControle({ ...c, inspector: false }).includes("inspector"), false);
   assert.equal(paginasDoControle({ ...c, inspector: true }).includes("inspector"), true);
-  // Desligar o módulo encerra a interface (o processo do npx, o arquivo de sessão e a chave dela).
-  assert.match(ler("src/main/ipc/shared.ts"), /if \(clean\.inspector === false\) pararInspector\(\);/);
+  // O módulo saiu da última máquina (desligado ou removido): a interface encerra (o processo do npx, o arquivo de sessão e a chave dela).
+  assert.match(ler("src/main/modulos/modulos-do-app.ts"), /if \(mudaram\.includes\(MODULO_INSPECTOR\) && !moduloDoAppEmAlguma\(mapa, MODULO_INSPECTOR\)\) pararInspector\(\);/);
+  // E as configurações não aceitam mais a escolha antiga: quem liga e desliga é o módulo, em Meus módulos.
+  const ipc = ler("src/main/ipc/shared.ts");
+  assert.doesNotMatch(ipc, /u\.inspector|clean\.inspector|u\.cobrinha/);
 });
 
 const PESSOA = "p".repeat(64), CHAVE = "n".repeat(64), INTERNA = "i".repeat(64);
@@ -156,7 +189,7 @@ test("o main encerra a interface quando o módulo deixa de valer: no pedido que 
   assert.match(ins, /\.then\(\(r\) => \{ if \(!r\.ok\) pararInspector\(\); return r; \}\)/);
   assert.equal(ins.match(/if \(vez !== paradas\) return \{ ok: false, erro: ERRO_PAROU_SUBINDO \};/g)?.length, 2, "confere depois de cada espera, antes de gravar o arquivo de sessão");
   assert.match(ins, /if \(decidido \|\| vez !== paradas\) return;/);
-  assert.match(ERRO_PAROU_SUBINDO, /desligado enquanto subia/);
+  assert.match(ERRO_PAROU_SUBINDO, /desligado enquanto subia/); assert.match(ERRO_PAROU_SUBINDO, /Meus módulos/);
   // A conta mudou (saiu, a licença foi relida): confere na hora, sem esperar um pedido.
   assert.match(ins, /export function pararInspectorSemAcesso\(\): void \{\n\s+if \(\(vivo !== null \|\| nascendo !== null \|\| subindo !== null\) && !inspectorLigadoAgora\(\)\) pararInspector\(\);\n\}/);
   const main = ler("src/main/main.ts");
@@ -167,16 +200,16 @@ test("o main encerra a interface quando o módulo deixa de valer: no pedido que 
   assert.match(avisar, /for \(const cb of ouvintesMudanca\) \{ try \{ cb\(\); \}/, "toda mudança da conta guardada avisa");
 });
 
-test("a janela: a linha em Páginas segue o módulo, e o cartão fica em Adicionais, logo depois do Controle externo", () => {
+test("a janela: a linha em Páginas segue o módulo ligado na máquina dela, e a conta", () => {
   const r = ler("src/renderer/renderer.ts");
   assert.match(r, /const ligado = inspectorLigado\(caps, escolhaDoInspector\(\)\);/);
   assert.match(r, /linha\.hidden = !ligado;/);
-  assert.match(r, /if \(inspectorMudou\) \{ sincronizarInspector\(\); modulosPage\?\.repintarLista\(\); \}/);
+  assert.match(r, /ligado: settings === null \? null : moduloDoAppNaMaquina\(settings\.modulosDoApp, MODULO_INSPECTOR, windowHost\)/);
+  // Importar, ligar, desligar ou remover o módulo chega pelo settings:changed, que o main manda ao anotar a máquina.
+  assert.match(r, /const inspectorMudou = settings !== null && moduloDoAppNaMaquina\(settings\.modulosDoApp, MODULO_INSPECTOR, windowHost\) !== moduloDoAppNaMaquina\(view\.modulosDoApp, MODULO_INSPECTOR, windowHost\);/);
+  assert.match(r, /if \(inspectorMudou\) sincronizarInspector\(\);/);
   assert.match(r, /aoMudarControleExterno\(sincronizarInspector\);/, "a conta ganhar ou perder o adicional muda a linha");
-  assert.match(r, /inspector: !ofereceInspector\(caps\) \? null : \{/);
   assert.doesNotMatch(r, /caps\.inspector &&/, "a página não é mais montada pela capacidade do produto");
-  const pagina = ler("src/renderer/modulos/modulos-page.ts");
-  assert.match(pagina, /if \(a === cx && deps\.inspector !== null\) grade\.append\(cartaoDoInspector\(deps\.inspector\)\);/);
 });
 
 test("o app à parte não é mais empacotado nem publicado: sem atalho, sem ícone e fora da lista da release", () => {

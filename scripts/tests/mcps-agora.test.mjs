@@ -118,6 +118,9 @@ test("sem resposta que sirva, a consulta falha com o código certo e a CLI não 
 describe("com o server.js de pé", { timeout: 120_000 }, () => {
   let home, fakeDir, port, child, saida = "";
   const modulos = () => path.join(home, ".local", "share", "meu-bot", "modulos"), arq = (f) => path.join(fakeDir, f);
+  // O backend apaga o arquivo do turno depois de responder, sem esperar o disco (fs.rm com callback): quem olha a pasta
+  // logo depois da resposta pode ainda vê-lo. Com o runner carregado, isso derrubava o teste de vez em quando.
+  const semTurnos = async () => { const ver = () => readdirSync(path.join(modulos(), ".turnos")); await esperar(() => ver().length === 0); return ver(); };
   const cena = (o) => writeFileSync(arq("cena.json"), JSON.stringify(o)), n = () => (existsSync(arq("n")) ? Number(readFileSync(arq("n"), "utf8")) : 0);
   const chamada = (i = n()) => JSON.parse(readFileSync(arq(`chamada-${i}.json`), "utf8"));
   const pedir = (rota = "/v1/meu-bot/mcps?perfil=agente", h = {}, corpo) => fetch(`http://127.0.0.1:${port}${rota}`, { method: corpo ? "POST" : "GET", headers: { Authorization: "Bearer k", "Content-Type": "application/json", ...h }, ...(corpo ? { body: JSON.stringify(corpo) } : {}) });
@@ -161,7 +164,7 @@ describe("com o server.js de pé", { timeout: 120_000 }, () => {
     assert.ok(entrada.length >= 2 && entrada.every((l) => l.type === "control_request"), "só o canal de controle: sem mensagem não há turno, e o limite da conta não anda");
     assert.ok(chamada(i).args.includes("--no-session-persistence"), "não deixa sessão na máquina");
     assert.ok(!JSON.stringify(r).includes("segredo-do-modulo"));
-    assert.deepEqual(readdirSync(path.join(modulos(), ".turnos")), [], "o arquivo com as credenciais do módulo sai junto");
+    assert.deepEqual(await semTurnos(), [], "o arquivo com as credenciais do módulo sai junto");
     assert.match(saida, /mcps do agente: 1 de 3 ligados em \d+ ms/); assert.ok(!saida.includes("abc123def"));
   });
 
@@ -195,6 +198,6 @@ describe("com o server.js de pé", { timeout: 120_000 }, () => {
     cena({ modo: "recusa" }); assert.deepEqual(await perguntar(), { erro: "sem_suporte" });
     cena({ modo: "cai" }); assert.deepEqual(await perguntar(), { erro: "cli" });
     assert.match(saida, /mcps do agente: cli a CLI saiu com código 2: Error: faltou token=… no arquivo/); assert.ok(!saida.includes("abc123456789"));
-    assert.deepEqual(readdirSync(path.join(modulos(), ".turnos")), []);
+    assert.deepEqual(await semTurnos(), []);
   });
 });

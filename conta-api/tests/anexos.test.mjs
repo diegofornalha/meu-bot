@@ -21,6 +21,9 @@ test("a ficha do Marketplace: app próprio (não adicional de outro), com a pág
   const f = FICHAS["meu-bot-anexos"];
   assert.equal(f.slug, "anexos");
   assert.equal(f.tipo, "app");
+  // O adicional se instala pelo cartão, em cada máquina (o módulo vem do repositório dele): a ficha não promete o contrário.
+  assert.match(f.exige, /instale em Módulos › Anexos na conversa: o módulo já sai ligado\. Instale uma vez em cada máquina/);
+  assert.doesNotMatch(f.exige, /sem nada para instalar/);
   const [, item] = itensDoMarketplace({ precoPro: 9700, addons: [{ nome: "meu-bot-anexos", produto: "prod_x", centavos: 9700, rotulo: "Anexos na conversa" }], extras: [] });
   assert.equal(item.id, "meu-bot-anexos");
   assert.equal(item.centavos, 9700);

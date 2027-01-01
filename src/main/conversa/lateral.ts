@@ -21,7 +21,7 @@ export async function perguntarAoLado(conv: Conversation, falas: readonly FalaLa
   let parcial = "";
   andando.set(conv.id, abort);
   try {
-    // O mesmo esforço da conversa: Baixo sem o adicional; com ele, a escolha da pessoa ou o nível em que a conta começa (esforco-adicional.ts).
+    // O mesmo esforço da conversa: Baixo onde o adicional não vale; onde vale, a escolha da pessoa ou o nível em que a conta começa (esforco-adicional.ts).
     const esforco = await esforcoParaOTurno(conv.host);
     const r = await chatCompletion(conv.host, MODELO_LATERAL, mensagensDaLateral(conv.backendMessages, falas, pergunta), null, abort.signal, (t) => { parcial += t; onDelta(t); }, {
       [CABECALHO_LATERAL]: conv.id, [CABECALHO_DESENHOS]: "1", ...(modelo === null ? {} : { [CABECALHO_MODELO_CLAUDE]: modelo }), ...(esforco === null ? {} : { [CABECALHO_ESFORCO_CLAUDE]: esforco }),

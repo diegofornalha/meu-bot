@@ -3,5 +3,25 @@
     "id": "baixar-midia",
     "repo": "https://github.com/diegofornalha/meu-bot-recurso-baixar-midia",
     "commit": "e70bf4db092bfa193eace3eedfd5b903593af475"
+  },
+  {
+    "id": "fila",
+    "repo": "https://github.com/meu-bot-modulos/meu-bot-fila",
+    "commit": "df1487a52dcdfebb5dfca99d9776ad1b0e3aeb7d"
+  },
+  {
+    "id": "anexos",
+    "repo": "https://github.com/meu-bot-modulos/meu-bot-anexos",
+    "commit": "4a1177c20765acdcfae974c2e81bcba5035ec9fd"
+  },
+  {
+    "id": "statusline",
+    "repo": "https://github.com/meu-bot-modulos/meu-bot-statusline",
+    "commit": "7ec68ffa278a9e44529dd82aab989f6423947124"
+  },
+  {
+    "id": "esforco",
+    "repo": "https://github.com/meu-bot-modulos/meu-bot-esforco",
+    "commit": "002d82a1409b46f5d56b686566513beb0e2a710c"
   }
 ]

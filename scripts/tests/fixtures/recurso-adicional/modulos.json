@@ -1,0 +1,13 @@
+{
+  "produto": "meu-bot-fila",
+  "modulos": [
+    {
+      "id": "fila",
+      "rotulo": "Fila de mensagens (exemplo)",
+      "descricao": "Módulo de exemplo dos testes do core, no lugar do da Fila de mensagens: ligado numa máquina, a fila de exemplo vale nas conversas dela.",
+      "versao": "0.0.1",
+      "pasta": "modulo",
+      "categoria": "Conversa"
+    }
+  ]
+}

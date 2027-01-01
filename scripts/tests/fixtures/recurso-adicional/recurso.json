@@ -1,0 +1,17 @@
+{
+  "id": "fila",
+  "api": 2,
+  "rotulo": "Fila de mensagens (exemplo)",
+  "descricao": "Recurso de exemplo dos testes do core, no lugar da Fila de mensagens: guarda o que se manda durante a resposta e manda quando ela termina bem.",
+  "versao": "0.0.1",
+  "adicional": {
+    "addon": "meu-bot-fila",
+    "icone": "message-square-more",
+    "area": "Conversa",
+    "genero": "a",
+    "falta": "Instale nesta máquina: o módulo já sai ligado, e o que você manda durante a resposta espera acima da caixa.",
+    "ligado": "Nesta máquina, o que você manda enquanto o agente responde espera acima da caixa.",
+    "desligado": "Ligue o módulo para escrever a próxima mensagem sem esperar.",
+    "venda": "Com o adicional, você escreve a próxima mensagem sem esperar a resposta acabar."
+  }
+}

@@ -430,20 +430,12 @@ body.composer-hidden:has(#pergunta-cartao:not([hidden])) .composer { display: bl
 /* O campo fica quase sempre focado (a conversa devolve o foco a ele): o foco só troca a cor da borda, sem anel. */
 .composer-caixa { display: flex; flex-direction: column; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-4); transition: border-color var(--d-1); }
 .composer-caixa:has(#input:focus) { border-color: var(--accent); }
-/* Fila de mensagens (escritas durante a resposta): uma coluna acima do campo; uns três itens à vista, depois rola. */
+/* O espaço dos recursos do app acima do campo (conversa/ganchos.ts): o bloco de cada recurso entra na coluna do cartão
+   como se fosse filho dele; o desenho de cada bloco é do `estilo.css` do recurso (a Fila de mensagens, meu-bot-fila). */
+.acima-da-caixa { display: contents; }
 .plano-faixa { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3) 0; }
 .plano-faixa[hidden] { display: none; }
 .plano-texto { flex: 1 1 180px; min-width: 0; color: var(--muted); font-size: 0.85em; }
-.fila { padding: var(--s-2) var(--s-3) 0; display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
-.fila[hidden] { display: none; }
-.fila-topo { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
-.fila-topo .btn { flex: none; }
-.fila-titulo { flex: 1 1 auto; min-width: 0; color: var(--muted); font-size: 0.85em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fila-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 7.5em; overflow-y: auto; }
-.fila-item { display: flex; align-items: center; gap: var(--s-1); min-width: 0; padding: 2px var(--s-2); border: 1px dashed var(--line); border-radius: var(--r-1); }
-.fila-texto { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fila-acao { flex: none; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 4px; font: inherit; }
-.fila-acao:hover { color: var(--fg); background: var(--line); }
 /* Pergunta do agente com opções para clicar (módulo Sugestões, conversa/perguntas.ts). iPhone Duo first: a regra de
    base é a do Duo fechado e de 360 px, uma coluna e uma pergunta por vez; as janelas largas herdam o mesmo cartão. Só a
    pergunta e as opções rolam: o X e o Enviar ficam sempre à vista. Enquanto o cartão espera, o campo de texto sai da
@@ -535,21 +527,13 @@ body.pagina-na-frente.composer-hidden .composer-toggle { display: none; }
 @media (prefers-reduced-motion: reduce) { .composer .btn-new.pressed { animation: none; } }
 /* Janela estreita (Duo fechado, 360 px): o Novo fica só com o ícone; o nome continua no title e no aria-label. */
 @media (max-width: 420px) { .composer #btn-new { width: var(--h-3); padding: 0; } .composer #btn-new .rot { display: none; } }
-/* Anexos (add-on meu-bot-anexos). O clipe é só o ícone, do tamanho do Novo estreito, ao lado dele, em qualquer largura. */
+/* Arquivos da mensagem (adicional Anexos na conversa). O clipe é só o ícone, do tamanho do Novo estreito, ao lado
+   dele, em qualquer largura. Os chips dos arquivos que esperam são do recurso (repositório meu-bot-anexos). */
 .composer .btn-attach { width: var(--h-3); padding: 0; color: var(--muted); }
 .composer .btn-attach:hover { background: var(--control-hover); color: var(--fg); }
-/* Sem o adicional ligado (página Módulos) o clipe não existe: a caixa fica como antes. */
+/* Sem o recurso dos anexos ligado nesta máquina (página Módulos) o clipe não existe: a caixa fica como antes. */
 .composer .btn-attach[hidden] { display: none; }
-/* Os chips em cima do campo: uma linha só, que rola de lado (no Duo fechado e em 360 px não come a conversa). */
-.anexos-faixa { display: flex; gap: 6px; overflow-x: auto; padding: var(--s-2) var(--s-3) 0; scrollbar-width: thin; }
-.anexos-faixa[hidden] { display: none; }
-.anexo-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 220px; height: 28px; padding: 0 2px 0 8px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--tint-fraco); font-size: 12px; }
-.anexo-chip > span { display: inline-flex; flex: none; color: var(--muted); }
-.anexo-chip .anexo-nome { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
-.anexo-chip-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); cursor: pointer; }
-.anexo-chip-x:hover { color: var(--bad); background: var(--control-hover); }
-.anexo-chip-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* Arrastando arquivos sobre a caixa (com o adicional): borda tracejada no destaque, como a tela dividida. */
+/* Arrastando arquivos sobre a caixa (com o recurso dos anexos): borda tracejada no destaque, como a tela dividida. */
 .composer-caixa.soltando { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
 /* Na bolha da pessoa: os arquivos que foram com a mensagem. */
 .msg-anexos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }

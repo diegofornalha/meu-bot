@@ -739,7 +739,7 @@ async function turno(conv: Conversation, userText: string, podeRecuar: boolean, 
     // Modelo do Claude escolhido para esta máquina (botão embaixo do balão): o backend só o usa nos turnos do Claude,
     // inclusive quando outro provedor falha e a conversa cai no agente.
     const modeloClaude = getClaudeModel(host);
-    // O esforço: Baixo para quem não tem o adicional do medidor; para quem tem, a escolha dela ou o nível em que a conta começa (esforco-adicional.ts).
+    // O esforço: Baixo onde o adicional do medidor não vale (sem o direito, ou sem o módulo dele ligado nesta máquina); onde vale, a escolha da pessoa ou o nível em que a conta começa (esforco-adicional.ts).
     // Perguntas com opções (módulo Sugestões): só com o direito da conta e fora do celular (conversa/perguntas.ts). Lido
     // junto do esforço, para um não segurar o outro.
     const dasPerguntas = perguntasParaOTurno(host, pelaWeb);

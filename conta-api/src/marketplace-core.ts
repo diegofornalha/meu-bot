@@ -97,7 +97,7 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     resumo: "Imagens, PDFs e qualquer arquivo na conversa com o agente, pelo clipe ou arrastando para a caixa.",
     descricao: "Anexe imagens, PDFs, textos e qualquer outro arquivo à conversa, pelo clipe ao lado do Novo ou arrastando para a caixa de escrever. O agente lê cada arquivo antes de responder, no computador onde ele roda: se for outra máquina, o app leva o arquivo até lá. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
     inclui: ["Liga e desliga na página Módulos do app", "O clipe ao lado do Novo e o arrastar para a caixa", "Até 10 arquivos de até 30 MB por mensagem", "Imagens, PDFs e textos lidos direto; outros formatos, o agente abre com as ferramentas dele"],
-    exige: "Depois do pagamento, é só ligar em Módulos › Anexos na conversa, sem nada para instalar.",
+    exige: "Depois do pagamento, instale em Módulos › Anexos na conversa: o módulo já sai ligado. Instale uma vez em cada máquina em que for anexar arquivos.",
   },
   "meu-bot-acervo": {
     slug: "acervo", tipo: "app", nome: "Acervo",
@@ -118,14 +118,14 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     resumo: "Escreva as próximas mensagens enquanto o agente ainda responde; elas entram na fila e seguem sozinhas, uma de cada vez.",
     descricao: "Sem a fila, a caixa de escrever espera o agente terminar de responder. Com ela, você continua escrevendo: cada mensagem entra numa fila acima da caixa e segue sozinha, na ordem, quando a resposta termina. Dá para editar ou tirar uma mensagem da fila antes de ela sair, e parar a resposta pausa a fila em vez de mandar a próxima. Vale em todos os apps com conversa, inclusive o Claude Code Compartilhado. É uma assinatura mensal, à parte do plano do agente.",
     inclui: ["Liga e desliga na página Módulos do app", "Escrever a próxima mensagem sem esperar a resposta acabar", "As mensagens saem sozinhas, uma de cada vez, na ordem", "Editar, tirar ou limpar o que está na fila; parar a resposta pausa a fila"],
-    exige: "Depois do pagamento, é só ligar em Módulos › Fila de mensagens, sem nada para instalar.",
+    exige: "Depois do pagamento, instale em Módulos › Fila de mensagens: o módulo já sai ligado. Instale uma vez em cada máquina em que quiser a fila.",
   },
   "meu-bot-statusline": {
     slug: "statusline", tipo: "app", nome: "Status line",
     resumo: "A linha de uso embaixo da conversa: modelo, contexto, sessão, semana e espaço, sempre à vista.",
     descricao: "Embaixo de cada conversa, uma linha mostra o modelo que está respondendo, quanto do contexto já foi usado, a conta do Claude, quanto da sessão de 5 horas e da semana você já gastou e o espaço da máquina. Você escolhe o que aparece, e a mesma linha vale no Claude Code do terminal da máquina. Os avisos de limite continuam para todo mundo; o adicional é a linha sempre à vista. É uma assinatura mensal, para quem quer só a Status line; o plano Pro também a libera.",
     inclui: ["A linha de uso embaixo de cada conversa", "Modelo, contexto, conta, sessão (5 h), semana (7 dias) e espaço", "Escolher o que aparece, no app e no terminal da máquina"],
-    exige: "Depois do pagamento, a linha aparece embaixo da conversa, sem nada para instalar.",
+    exige: "Depois do pagamento, instale em Módulos › Status line: o módulo já sai ligado e a linha aparece embaixo da conversa. Instale uma vez em cada máquina em que quiser a linha.",
   },
   "meu-bot-controle-externo": {
     slug: "controle-externo", tipo: "app", nome: "Controle externo (MCP)",
@@ -146,7 +146,7 @@ export const FICHAS: Readonly<Record<string, Ficha>> = {
     resumo: "Escolha quanto o Claude pensa antes de responder, do Baixo ao Máximo, em cada máquina.",
     descricao: "Sem este adicional, o agente responde no esforço Baixo: é o mais rápido e o que menos gasta o limite de uso da sua conta do Claude. Com ele, aparece ao lado do modelo, na conversa, o medidor de esforço: você vê o nível em uso e escolhe entre Baixo, Médio, Alto, Muito alto e Máximo, por máquina. Quanto mais alto, mais o Claude pensa antes de responder, e mais rápido o limite de uso é gasto. É uma assinatura mensal à parte: o plano Pro não inclui. Se você cancelar, as conversas voltam ao esforço Baixo e a sua escolha fica guardada para quando voltar.",
     inclui: ["O medidor de esforço ao lado do modelo, na conversa", "Cinco níveis: Baixo, Médio, Alto, Muito alto e Máximo", "A escolha é por máquina e vale para as próximas mensagens", "Vale também para as perguntas ao lado da conversa"],
-    exige: "Depois do pagamento, o medidor aparece sozinho na conversa, sem nada para instalar. Os níveis dependem do Claude Code da máquina: os mais altos só aparecem onde ele os aceita.",
+    exige: "Depois do pagamento, instale em Módulos › Esforço do Claude: o módulo já sai ligado e o medidor aparece na conversa. Instale uma vez em cada máquina em que quiser o medidor: sem o módulo ligado, a máquina responde no esforço Baixo. O medidor depende do Claude Code da máquina: numa versão antiga dele (antes da 2.1.111), ele não aparece.",
   },
   "meu-bot-tema": {
     slug: "tema-pelo-chat", tipo: "app", nome: "Tema pelo chat",
