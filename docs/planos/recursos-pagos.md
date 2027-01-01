@@ -193,7 +193,7 @@ admin** (o super admin recebe o catálogo inteiro).
   repositório à parte, R$ 97/mês, só para quem assina (o Pro e o teste grátis não incluem; o super admin sempre tem), e
   o X do cartão pula a pergunta em vez de parar a resposta.
 - **Duas travas.** O direito é da conta ou da licença da máquina e é o app que o confere a cada mensagem
-  (`src/main/conversa/perguntas.ts`, no molde do Esforço do Claude); o módulo `sugestoes` (repositório
+  (`src/main/conversa/perguntas.ts`); o módulo `sugestoes` (repositório
   meu-bot-sugestoes, importado em Meus módulos) é o que liga o recurso em cada máquina, pelo campo `perguntas` do
   `turno.json` (backend 1.18.56, `backend-colima/perguntas.js`). O contrato está em `docs/guia/modulos.md`.
 - **Onde vale:** modos Agente e Planejar do Claude, na conversa do app no computador. Ficam para depois: responder

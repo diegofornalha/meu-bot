@@ -14,7 +14,10 @@
  *
  * Nem todo adicional tem código de janela para levar. A Status line é uma linha que divide o lugar com o que é de
  * todos (o Zoom, a lista dos MCPs), e o desenho dela fica no core: o repositório dela traz o módulo e o cartão, e o
- * core pergunta se o adicional vale na janela (`adicionalLigado`, src/renderer/recursos/adicionais.ts).
+ * core pergunta se o adicional vale na janela (`adicionalLigado`, src/renderer/recursos/adicionais.ts). O Esforço do
+ * Claude é o mesmo caso: o medidor mora ao lado do seletor de modelo, e o nível de cada turno é o processo principal
+ * que manda, depois de perguntar se o adicional vale na máquina da conversa (`adicionalNoTurno`,
+ * src/main/licenca/adicional.ts).
  */
 
 export interface RegraDoAdicional {
@@ -62,6 +65,11 @@ export const ADICIONAIS_DO_APP: readonly RegraDoAdicional[] = [
   // também libera. O desenho da linha (renderer.ts › paintContext) e a coleta na máquina (statusline.sh, o cache de
   // limites) continuam no core: a coleta é de todos, e a linha divide o lugar com o Zoom e com a lista dos MCPs.
   { addon: "meu-bot-statusline", recurso: "statusline", modulo: "statusline", repo: "https://github.com/meu-bot-modulos/meu-bot-statusline", slug: "statusline", teste: true, pro: true, maquina: true },
+  // Esforço do Claude: o medidor ao lado do modelo e o nível que vai em cada turno. O Pro não o inclui, o teste grátis
+  // também não, e a licença da máquina libera. O desenho do medidor (renderer/conversa/esforco-claude.ts) e o nível do
+  // turno (main/conversa/esforco-adicional.ts) continuam no core: a escolha mora nas preferências, por máquina, e onde
+  // o adicional não vale o turno vai em Baixo, regra que um repositório de fora não decide.
+  { addon: "meu-bot-esforco", recurso: "esforco", modulo: "esforco", repo: "https://github.com/meu-bot-modulos/meu-bot-esforco", slug: "esforco-do-claude", teste: false, maquina: true },
 ];
 
 /** A regra do add-on; null para o que não é um adicional desta tabela. */

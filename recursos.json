@@ -18,5 +18,10 @@
     "id": "statusline",
     "repo": "https://github.com/meu-bot-modulos/meu-bot-statusline",
     "commit": "7ec68ffa278a9e44529dd82aab989f6423947124"
+  },
+  {
+    "id": "esforco",
+    "repo": "https://github.com/meu-bot-modulos/meu-bot-esforco",
+    "commit": "002d82a1409b46f5d56b686566513beb0e2a710c"
   }
 ]

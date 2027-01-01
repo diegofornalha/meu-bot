@@ -65,7 +65,9 @@ O primeiro é a **Fila de mensagens**: [meu-bot-fila](https://github.com/meu-bot
 [meu-bot-anexos](https://github.com/meu-bot-modulos/meu-bot-anexos), que pediu o contrato 3 (os arquivos das
 mensagens). O terceiro é a **Status line**: [meu-bot-statusline](https://github.com/meu-bot-modulos/meu-bot-statusline),
 o primeiro sem código de janela para levar (seção "Adicional sem código de janela") e o que trouxe os campos `pro` e
-`maquina`. Os outros seguem a mesma receita, um por PR:
+`maquina`. O quarto é o **Esforço do Claude**: [meu-bot-esforco](https://github.com/meu-bot-modulos/meu-bot-esforco),
+também sem código de janela, e o primeiro em que o core pergunta pelo adicional a cada turno (`adicionalNoTurno`). Os
+outros seguem a mesma receita, um por PR:
 
 1. Repositório novo do molde da Fila: `modulos.json` e a pasta do módulo (um só, `produto` igual ao add-on),
    `recurso.json` com `adicional` e a `api` que o código usa (`2`, ou `3` se ele mexe nos arquivos das mensagens),
@@ -132,6 +134,32 @@ vencimento; e, enquanto a licença de alguma máquina dá o direito, o app confe
 (`conferirDireitosDasMaquinas`) para o carregador avisar as janelas, que tiram a linha sem ninguém reler a máquina. A
 licença que venceu só volta a valer lida de novo. A máquina que não respondeu não tira o direito: fica a última
 licença que ela disse, até vencer.
+
+### O segundo assim: o Esforço do Claude, e a pergunta de cada turno
+
+O medidor de esforço (`src/renderer/conversa/esforco-claude.ts`) mora ao lado do seletor de modelo e depende do que é
+de todos: o perfil da conversa (só as do Claude têm esforço) e os níveis que o Claude Code da máquina aceita
+(`/status`). A escolha mora nas preferências do app, por máquina, e é o processo principal que a manda em cada turno
+(`X-Meu-Bot-Claude-Effort`). E quem não tem o adicional responde em Baixo: uma regra que vale para quem nunca instalou
+nada não pode morar num repositório de fora. Então o repositório dele também leva só o módulo, o cartão e o
+`codigo/` sem função, e o core pergunta em dois lugares:
+
+- **Na janela**, o botão só aparece com `adicionalLigado(ADDON_ESFORCO)` e o estado lido (é o `incluido` dele que diz
+  o nível em que a conta começa).
+- **No processo principal**, `adicionalNoTurno(addon, máquina, esperaMs)` (`src/main/licenca/adicional.ts`): a
+  pergunta de cada mensagem, que devolve o direito e `roda` (o adicional vale naquela máquina: o recurso no pacote, o
+  direito e o módulo ligado nela). Ela não segura o turno: a conta e o módulo anotado respondem sem rede, e sem o
+  módulo ligado na máquina a resposta já é "não roda", sem esperar licença nenhuma. A licença da máquina, só para quem
+  não tem o direito pela conta, é a lida há pouco, ou relida por no máximo `esperaMs` (3 s no esforço; passou disso,
+  fica o que se sabia, e a leitura termina por trás). Dois turnos juntos esperam a mesma leitura; depois de uma espera
+  sem resposta (o teto estourou, ou a leitura falhou), os turnos seguintes não esperam nem leem de novo por 30 s
+  (`criarEsperaDoTurno`). A marca é da resposta que faltou, não da pergunta: marcada na pergunta, o segundo turno
+  seguia em Baixo enquanto o primeiro ainda lia a licença.
+
+As duas perguntas dão na mesma regra pura, `direitoOndeVale` (`src/shared/esforco-claude.ts`): onde o adicional não
+vale, sem o direito ou sem o módulo ligado na máquina, não há botão e o turno vai em Baixo. A escolha guardada fica, e
+volta quando o módulo liga. O módulo é o que a máquina disse por último: o app o anota quando a janela dela abre e
+quando a página Módulos lista, liga ou remove. O módulo instalado por outro computador só vale depois dessa leitura.
 
 ## O que o repositório de um recurso tem
 
@@ -359,6 +387,10 @@ na janela dela, o carregador é avisado uma vez, o portão, o app sem o recurso,
 conferência de minuto em minuto) e a janela com um `window.meuBot` de mentira (a lista, o `recursos:mudou`, a troca de
 conta e a releitura da licença, que só pede a leitura fresca quando ela veio diferente). O carregador
 (`recursos.ts`) só carrega dentro do Electron: dele o teste confere o encaixe pelo texto.
+`esforco-adicional.test.mjs` segura o Esforço do Claude: a regra (nem o Pro nem o teste grátis, a licença da máquina
+sim), onde ele vale, o nível de cada turno com e sem o módulo, a espera do turno pela licença, o botão e o cartão; o
+caminho inteiro de cada turno, da licença da máquina ao nível que vai na mensagem, roda em
+`adicional-por-maquina.test.mjs`, em cima do mesmo `adicional.ts` de mentira.
 
 ## O que ficou de fora
 
@@ -367,7 +399,7 @@ conta e a releitura da licença, que só pede a leitura fresca quando ela veio d
 - O Tema e as Sugestões ainda têm o cartão e o portão escritos à mão: quando o código deles vier para o repositório
   de cada um, passam a usar a tabela (os dois aceitam a licença da máquina: o campo `maquina` já existe).
 - Arquivo pela entrada rápida e pelo `conversa_enviar` do controle externo: os dois seguem só com texto.
-- O código dos outros adicionais ainda mora aqui: Esforço do Claude, Inspector e Acesso pela web,
+- O código dos outros adicionais ainda mora aqui: Inspector e Acesso pela web,
   e também o do Tema pelo chat e o das Sugestões, que já têm o módulo no repositório deles. Cada um é uma PR própria,
   pela receita acima. Mais contas do Claude (uma regra sobre o painel de contas, que é de todos) e o Controle externo
   (o servidor usa quase o app inteiro) ficam para o fim, com os números dos anteriores na mão.
@@ -429,3 +461,27 @@ A linha é a mesma: os mesmos grupos, a mesma escolha do que aparece, a mesma co
 - **No app de um produto com máquina fixa** (o Claude Code Compartilhado) vale o mesmo: o módulo fica no usuário de
   cada pessoa naquela máquina (`~/.local/share/meu-bot/modulos`, a box dela), e é ela que instala, pelo cartão. Até
   lá, a linha de uso não aparece na janela dela.
+
+## O que mudou para quem usa o Esforço do Claude (30 dez 2026)
+
+O medidor é o mesmo: os mesmos níveis, o "Padrão", a escolha por máquina, o nível em que cada conta começa. Muda
+como ele se liga:
+
+- **Instalar, por máquina.** Quem tem o Esforço do Claude (o super admin, o adicional na conta, ou na licença da
+  máquina) encontra o cartão em "Falta instalar": Instalar importa o módulo do repositório dele, que aparece em Meus
+  módulos, e o medidor passa a aparecer nas conversas daquela máquina.
+- **Sem o módulo ligado, o esforço é o Baixo.** Na máquina em que o módulo não está ligado, as conversas respondem em
+  Baixo, como para quem não tem o adicional. **Vale também para o super admin**, que antes começava no Máximo em toda
+  máquina: até instalar o módulo em cada uma, as conversas dela respondem em Baixo. A escolha guardada não se perde:
+  volta quando o módulo liga. Desligar ou remover o módulo faz o mesmo caminho de volta.
+- **O cartão é o de todo adicional com repositório**: a oferta (onde ele está à venda), "Falta instalar", Ligado e
+  Desligado, com a origem do direito escrita ("Incluído na sua conta de super admin.", "Liberado pela licença desta
+  máquina."). Com o módulo na máquina, o cartão traz "Abrir o módulo". Sem o direito e fora de venda, continua sem
+  cartão.
+- **O que não mudou:** nem o Pro nem o teste grátis o incluem; o medidor só aparece em conversa do Claude e onde o
+  Claude Code da máquina aceita a opção; o nível vai na conversa e na pergunta ao lado, e o que chega ao agente sem
+  passar pelo app segue o padrão da máquina.
+- **O módulo instalado por outro computador** só vale depois que este app lê os módulos da máquina, o que ele faz
+  quando a janela dela abre: uma mensagem mandada antes dessa leitura ainda vai em Baixo.
+- **No app de um produto com máquina fixa** (o Claude Code Compartilhado) vale o mesmo: o módulo fica no usuário de
+  cada pessoa naquela máquina, e é ela que instala, pelo cartão.

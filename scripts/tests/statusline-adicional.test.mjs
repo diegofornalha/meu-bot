@@ -33,7 +33,7 @@ test("o add-on e a regra: adicional da tabela, que o Pro inclui e que a licença
   assert.equal(regraDoModulo("statusline"), SL);
   // Só ela: os outros adicionais da tabela não vêm com o Pro nem valem pela licença da máquina.
   assert.deepEqual(ADICIONAIS_DO_APP.filter((r) => r.pro === true).map((r) => r.addon), ["meu-bot-statusline"]);
-  assert.deepEqual(ADICIONAIS_DO_APP.filter((r) => r.maquina === true).map((r) => r.addon), ["meu-bot-statusline"]);
+  assert.deepEqual(ADICIONAIS_DO_APP.filter((r) => r.maquina === true).map((r) => r.addon), ["meu-bot-statusline", "meu-bot-esforco"]);
   assert.ok(ADDONS.some((a) => a.nome === "meu-bot-statusline" && a.rotulo === "Status line" && a.modulos === false && a.semLicenca === false));
   assert.ok(be.ADDONS.includes("meu-bot-statusline"));
   assert.deepEqual(be.parseProdutos(["meu-bot-statusline"]), ["meu-bot-statusline"]);
@@ -82,8 +82,8 @@ test("pela licença da máquina da janela: o adicional ou o Pro aplicado nela; s
   // Quem lê é o processo principal, só na máquina por SSH e só quando a conta não dá o direito a algum deles.
   const a = ler("src/main/licenca/adicional.ts");
   const leitura = a.slice(a.indexOf("async function lerLicencaDaJanela("), a.indexOf("export async function assertAdicional("));
-  assert.match(leitura, /if \(host === LOCAL_HOST \|\| !isValidHost\(host\)\) return;/);
-  assert.match(leitura, /if \(!ADICIONAIS_DO_APP\.some\(\(r\) => r\.maquina === true && !direitoDoAdicional\(r\)\.liberado\)\) return;\n  return lerLicencaDe\(host, fresco\);/);
+  assert.match(leitura, /if \(host === LOCAL_HOST \|\| !isValidHost\(host\)\) return true;/);
+  assert.match(leitura, /if \(!ADICIONAIS_DO_APP\.some\(\(r\) => r\.maquina === true && !direitoDoAdicional\(r\)\.liberado\)\) return true;\n  return lerLicencaDe\(host, fresco\);/);
   // O que a leitura anota: a licença que a máquina disse, só para as regras `maquina`; a que não respondeu não muda
   // nada nem conta como lida. Aqui é o encaixe: o comportamento está em adicional-por-maquina.test.mjs.
   const anota = a.slice(a.indexOf("const lerLicencaDe = criarLeituraDaLicenca({"), a.indexOf("async function lerLicencaDaJanela("));
@@ -220,7 +220,7 @@ test("a janela: a linha só com o adicional valendo nela; os avisos de limite e 
   // O cartão é o de todos os adicionais com repositório, no lugar que a Status line tinha na lista.
   const p = ler("src/renderer/modulos/modulos-page.ts");
   assert.match(p, /sx = lugarDe\("meu-bot-statusline"\);/);
-  assert.match(p, /const lista = \[ax, fx, esforcoAparece\(\) \? ex : null, mx, sx, cx,/);
+  assert.match(p, /const lista = \[ax, fx, ex, mx, sx, cx,/);
   // O encanamento próprio saiu: os arquivos, os três canais e a regra que a janela aplicava sozinha.
   for (const arquivo of ["src/main/agente/statusline-adicional.ts", "src/main/agente/statusline-adicional-core.ts", "src/renderer/conversa/statusline.ts", "src/renderer/lib/statusline-adicional-core.ts"]) assert.equal(fs.existsSync(path.join(raiz, arquivo)), false, arquivo);
   for (const canal of ["statusline:estado", "statusline:conferir", "statusline:assinar"]) assert.equal(CLIENT_CHANNELS.includes(canal), false, canal);

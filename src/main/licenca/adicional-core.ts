@@ -184,31 +184,55 @@ export function criarLeituraDosModulos(dep: { ler(maquina: string, ids: readonly
  * máquina; a que deu certo vale por LEITURA_VALE_MS, e a máquina que não respondeu (`ler` devolve false, ou lança) é
  * lida de novo na próxima pergunta. `fresco`: a licença acabou de mudar, e não serve a leitura de há pouco nem a que
  * já corria quando o pedido chegou (ela pode ter lido a licença de antes): espera por ela e lê de novo. Dois pedidos
- * frescos que chegam juntos dividem a mesma leitura nova. Não lança.
+ * frescos que chegam juntos dividem a mesma leitura nova. Resolve se a licença está lida: `true` pela leitura que deu
+ * certo (a deste pedido, a que já corria ou a de há pouco), `false` quando a máquina não respondeu. Não lança.
  */
-export function criarLeituraDaLicenca(dep: { ler(maquina: string): Promise<boolean>; agora(): number }): (maquina: string, fresco: boolean) => Promise<void> {
+export function criarLeituraDaLicenca(dep: { ler(maquina: string): Promise<boolean>; agora(): number }): (maquina: string, fresco: boolean) => Promise<boolean> {
   const lidaEm = new Map<string, number>();
-  /** A leitura em curso de cada máquina, com a vez em que começou. */
-  const emCurso = new Map<string, { vez: number; fim: Promise<void> }>();
+  /** A leitura em curso de cada máquina, com a vez em que começou; `fim` resolve se ela leu. */
+  const emCurso = new Map<string, { vez: number; fim: Promise<boolean> }>();
   /** Pedidos e leituras tiram a vez do mesmo contador: a leitura de vez maior que a do pedido começou depois dele. */
   let vez = 0;
   return async (maquina, fresco) => {
     const pedido = ++vez;
     for (let c = emCurso.get(maquina); c !== undefined; c = emCurso.get(maquina)) {
-      await c.fim;
-      if (!fresco || c.vez > pedido) return;
+      const leu = await c.fim;
+      if (!fresco || c.vez > pedido) return leu;
     }
     const lida = lidaEm.get(maquina);
-    if (!fresco && lida !== undefined && dep.agora() - lida < LEITURA_VALE_MS) return;
-    const minha: { vez: number; fim: Promise<void> } = { vez: ++vez, fim: Promise.resolve() };
+    if (!fresco && lida !== undefined && dep.agora() - lida < LEITURA_VALE_MS) return true;
+    const minha: { vez: number; fim: Promise<boolean> } = { vez: ++vez, fim: Promise.resolve(false) };
     emCurso.set(maquina, minha);
-    minha.fim = (async (): Promise<void> => {
+    minha.fim = (async (): Promise<boolean> => {
       let leu = false;
       try { leu = await dep.ler(maquina); } catch { /* a máquina não respondeu: fica o que se sabia */ }
       if (leu) lidaEm.set(maquina, dep.agora());
       if (emCurso.get(maquina) === minha) emCurso.delete(maquina);
+      return leu;
     })();
     return minha.fim;
+  };
+}
+
+/** Depois de uma espera sem resposta, os turnos seguintes não esperam por esta máquina (nem a leem) durante este tempo. */
+export const SEM_RESPOSTA_VALE_MS = 30_000;
+/**
+ * A espera de um turno pela licença da máquina: no máximo `esperaMs` pela leitura (`ler` resolve se a licença está
+ * lida; a leitura que já corre serve, e dois turnos juntos esperam a mesma). A máquina que não respondeu a tempo, ou
+ * cuja leitura falhou, fica marcada por `intervaloMs`: nesse tempo os turnos seguintes seguem sem esperar nem ler,
+ * para a mensagem não pagar a espera inteira a cada vez. A marca é da resposta que faltou, não da pergunta: enquanto a
+ * primeira leitura corre, o turno que chega espera por ela também (marcada na pergunta, o segundo turno seguia sem
+ * esperar a licença que o primeiro ainda lia). `dormir(ms)` é o timer do teto, com o `parar` dele. Não lança.
+ */
+export function criarEsperaDoTurno(dep: { ler(maquina: string): Promise<boolean>; agora(): number; dormir(ms: number): { fim: Promise<void>; parar(): void } }, intervaloMs: number = SEM_RESPOSTA_VALE_MS): (maquina: string, esperaMs: number) => Promise<void> {
+  const semRespostaEm = new Map<string, number>();
+  return async (maquina, esperaMs) => {
+    const marca = semRespostaEm.get(maquina);
+    if (marca !== undefined && dep.agora() - marca < intervaloMs) return;
+    const teto = dep.dormir(esperaMs);
+    let leu: boolean | null = null;
+    try { leu = await Promise.race([Promise.resolve().then(() => dep.ler(maquina)).catch(() => false), teto.fim.then(() => null)]); } finally { teto.parar(); }
+    if (leu === true) semRespostaEm.delete(maquina); else semRespostaEm.set(maquina, dep.agora());
   };
 }
 

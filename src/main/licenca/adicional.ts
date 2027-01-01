@@ -20,7 +20,7 @@ import { LOCAL_HOST } from "../maquina/localBackend";
 import { log } from "../maquina/tunnel";
 import { modulosLigados } from "../modulos/modulos";
 import { assinarProduto, ofertaDoProduto } from "../modulos/modulos-assinar";
-import { adicionalRodaNaMaquina, criarDireitosPelaMaquina, criarImportacoes, criarLeituraDaLicenca, criarLeituraDosModulos, direitoAoAdicional, direitoPelaMaquina, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
+import { adicionalRodaNaMaquina, criarDireitosPelaMaquina, criarEsperaDoTurno, criarImportacoes, criarLeituraDaLicenca, criarLeituraDosModulos, direitoAoAdicional, direitoPelaMaquina, moduloLigadoNasListas, type DireitoAoAdicional } from "./adicional-core";
 import { acessoAddonNaLicenca, proOk, testeOk } from "./licenca";
 import { lerLicenca, licencaDaConta } from "./licenca-maquina";
 
@@ -110,11 +110,12 @@ const lerLicencaDe = criarLeituraDaLicenca({
 /**
  * A janela desta máquina perguntou por um adicional de regra `maquina`: lê a licença dela. Só na máquina por SSH (em
  * Este Mac a licença é a da conta) e só quando alguém depende disso (algum adicional que a conta não dá). `fresco`: a
- * licença acabou de mudar, e a leitura de há pouco não serve. Não lança.
+ * licença acabou de mudar, e a leitura de há pouco não serve. Resolve se a licença está lida (onde não há o que ler,
+ * está). Não lança.
  */
-async function lerLicencaDaJanela(host: string, fresco: boolean): Promise<void> {
-  if (host === LOCAL_HOST || !isValidHost(host)) return;
-  if (!ADICIONAIS_DO_APP.some((r) => r.maquina === true && !direitoDoAdicional(r).liberado)) return;
+async function lerLicencaDaJanela(host: string, fresco: boolean): Promise<boolean> {
+  if (host === LOCAL_HOST || !isValidHost(host)) return true;
+  if (!ADICIONAIS_DO_APP.some((r) => r.maquina === true && !direitoDoAdicional(r).liberado)) return true;
   return lerLicencaDe(host, fresco);
 }
 
@@ -139,6 +140,34 @@ export const maquinasDoAdicional = (regra: RegraDoAdicional): readonly string[] 
  * da licença dela) e o módulo dele ligado nela.
  */
 export const adicionalValeNaMaquina = (regra: RegraDoAdicional, host: string): boolean => levaORecurso(regra.addon) && adicionalRodaNaMaquina(direitoNaMaquina(regra, host), maquinasDoAdicional(regra), host);
+
+/**
+ * A espera de um turno pela licença da máquina: até o teto, a mesma leitura para os turnos que chegam juntos, e sem
+ * repetir a espera a cada mensagem com a máquina que não respondeu (adicional-core.ts › criarEsperaDoTurno).
+ */
+const esperaDoTurno = criarEsperaDoTurno({
+  agora: () => Date.now(),
+  ler: (host) => lerLicencaDaJanela(host, false),
+  dormir: (ms) => { let t: ReturnType<typeof setTimeout> | undefined; return { fim: new Promise<void>((ok) => { t = setTimeout(ok, ms); }), parar: () => { clearTimeout(t); } }; },
+});
+/**
+ * O adicional num turno desta máquina: o direito e `roda` (o adicional vale nela: o recurso no pacote, o direito e o
+ * módulo dele ligado). É a pergunta do que o core faz por um adicional a cada mensagem (o nível de esforço do Claude),
+ * e por isso não segura o turno: a conta e o módulo anotado respondem sem rede. Sem o recurso no pacote ou sem o módulo
+ * ligado nesta máquina a resposta já é "não roda", e o turno nem espera a licença (o direito que vai junto é o que se
+ * sabia). Na regra que aceita a licença da máquina, e só quando a conta não dá o direito, vale a licença lida há pouco;
+ * a que envelheceu é lida de novo, por no máximo `esperaMs` (passou disso, fica o que se sabia dela, e a leitura
+ * termina por trás para o turno seguinte; sem nada sabido, o direito não está provado). Dois turnos juntos esperam a
+ * mesma leitura; depois de uma espera sem resposta, os seguintes não esperam de novo por 30 s. O módulo é o que a
+ * máquina disse por último (a janela dela o relê quando abre). Não lança.
+ */
+export async function adicionalNoTurno(addon: string, host: string, esperaMs: number): Promise<DireitoAoAdicional & { roda: boolean }> {
+  const regra = regraDoAdicional(addon);
+  if (regra === null) return { liberado: false, incluido: false, roda: false };
+  if (!levaORecurso(regra.addon) || !maquinasDoAdicional(regra).includes(host)) return { ...direitoNaMaquina(regra, host), roda: false };
+  if (regra.maquina === true && !direitoDoAdicional(regra).liberado) await esperaDoTurno(host, esperaMs);
+  return { ...direitoNaMaquina(regra, host), roda: adicionalValeNaMaquina(regra, host) };
+}
 
 /**
  * O cartão da página Módulos, na janela desta máquina: o direito, se o módulo estava ligado nela na última leitura

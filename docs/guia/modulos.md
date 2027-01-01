@@ -19,7 +19,8 @@ onde o código mora (decisão do dono, 29 dez 2026):
   cartões do bloco "Adicionais" (Anexos, Fila, Esforço, Mais contas, Status line, Controle externo e Acesso pela
   web). O Inspector também é módulo do app, sem cartão: entra pelo link. O código mora neste repositório ou, no
   adicional que já ganhou o repositório dele (a Fila, os Anexos), lá, de onde entra no empacotamento como
-  [recurso](recursos.md); o repositório da Status line leva o módulo e o cartão, e o desenho da linha ficou aqui. É
+  [recurso](recursos.md); o repositório da Status line e o do Esforço do Claude levam o módulo e o cartão, e o desenho
+  da linha e o do medidor ficaram aqui. É
   o caminho do que precisa mexer na janela do app, que um módulo de repositório não
   alcança: a página dele roda num `<webview>` isolado e só fala com o app pelas ações da seção "Contrato do
   `modulos.json`".
@@ -30,7 +31,7 @@ repositório pequeno, sem página nem serviço, que diz em que máquina o recurs
 prévia de "Meus módulos"); instalado, o módulo aparece em "Meus módulos", com Atualizar e Remover, e só então o cartão
 mostra o botão do recurso. Quando o que se instala é um adicional, ele é um **adicional com repositório**, o padrão do
 Tema pelo chat (o dono, no mesmo dia: "todos os outros devem seguir esse padrão"): o repositório dele fica em
-`meu-bot-modulos` e, além do módulo, pode levar o código da janela. São oito:
+`meu-bot-modulos` e, além do módulo, pode levar o código da janela. São nove:
 
 - O **Tema pelo chat** é código do app (o tema personalizado, em Configurações › Aparência) mais um módulo de
   repositório (`meu-bot-tema`), que só grava na máquina as regras de como o agente propõe um tema.
@@ -50,6 +51,11 @@ Tema pelo chat (o dono, no mesmo dia: "todos os outros devem seguir esse padrão
   coleta na máquina são de todos e ficaram aqui
   ([recursos.md](recursos.md#adicional-sem-código-de-janela-a-status-line-30-dez-2026)). É também a primeira que o
   Pro inclui e que a licença da máquina libera.
+- O **Esforço do Claude** é o quarto (`meu-bot-esforco`), também sem código de janela: o módulo não grava nada na
+  máquina e, ligado nela, põe o medidor ao lado do modelo e faz valer o nível escolhido nas conversas dela. No
+  repositório ficam o módulo e o cartão; o medidor, a escolha guardada e o nível de cada turno são do app. Sem o
+  módulo ligado, a máquina responde no esforço Baixo, como para quem não tem o adicional
+  ([recursos.md](recursos.md#o-segundo-assim-o-esforço-do-claude-e-a-pergunta-de-cada-turno)).
 - O **Jogo da cobrinha**, o **Inspector** e o **Acesso pela web** (a lista `MODULOS_DO_APP`,
   `src/shared/modulos-do-app.ts`): o módulo de repositório de cada um não grava nada para o agente. O app anota em que
   máquina ele está ligado (`settings.modulosDoAppHosts`), a cada leitura dos módulos e a cada ligar, desligar ou
@@ -58,8 +64,8 @@ Tema pelo chat (o dono, no mesmo dia: "todos os outros devem seguir esse padrão
   cartão: a pessoa cola o link do repositório dele em "Meus módulos", e a página só aparece para quem tem o Controle
   externo (MCP).
 
-O cartão do Tema, o das Sugestões, o da Fila, o dos Anexos e o da Status line ficam no bloco "Adicionais" e instalam
-o módulo de cada um.
+O cartão do Tema, o das Sugestões, o da Fila, o dos Anexos, o da Status line e o do Esforço do Claude ficam no bloco
+"Adicionais" e instalam o módulo de cada um.
 
 Um módulo de repositório chega à máquina por um de dois caminhos:
 
@@ -156,7 +162,7 @@ entrar numa lista do código sem ganhar a linha dele aqui.
 | Jogo da cobrinha | nenhum | Grátis | "Módulos gratuitos", em todo app com tela sem abas: o cartão instala o módulo de repositório dele |
 | Inspector | nenhum | Quem tem o Controle externo (MCP) | Sem cartão (saiu de "Adicionais" em 29 dez 2026): entra pelo link do repositório dele, em "Meus módulos"; ligado, a linha Inspector aparece em Páginas |
 | Anexos na conversa | `meu-bot-anexos` | O adicional, pela licença da conta; o Pro não o inclui | "Adicionais": o cartão instala o módulo de repositório dele e, com ele ligado, o clipe aparece nas conversas daquela máquina |
-| Esforço do Claude | `meu-bot-esforco` | O adicional; o Pro não o inclui | "Adicionais", só para quem o tem ou com ele à venda |
+| Esforço do Claude | `meu-bot-esforco` | O adicional, pela licença da conta ou da máquina da janela (`ADICIONAIS_DO_APP`); nem o Pro nem o teste grátis o incluem | "Adicionais", só para quem o tem ou com ele à venda: o cartão instala o módulo de repositório dele ([meu-bot-esforco](https://github.com/meu-bot-modulos/meu-bot-esforco)) e, com ele ligado, o medidor aparece nas conversas daquela máquina. Sem o módulo ligado, ela responde no esforço Baixo. O desenho do medidor é do app |
 | Mais contas do Claude | `meu-bot-contas-claude` | O adicional ou o Pro | "Adicionais" |
 | Status line | `meu-bot-statusline` | O adicional ou o Pro, pela licença da conta ou da máquina da janela (`ADICIONAIS_DO_APP`) | "Adicionais": o cartão instala o módulo de repositório dela ([meu-bot-statusline](https://github.com/meu-bot-modulos/meu-bot-statusline)) e, com ele ligado, a linha de uso aparece nas conversas daquela máquina. O desenho da linha é do app |
 | Controle externo (MCP) | `meu-bot-controle-externo` | O adicional ou o Pro | "Adicionais" |
@@ -204,7 +210,7 @@ Cada lista decide uma coisa só. Lista nova cujo nome começa por `ADDONS`, `ADI
 | `MODULOS_DO_APP` | `src/shared/modulos-do-app.ts` | Os módulos do app que se instalam sem pôr nada no turno do agente (a cobrinha, o Inspector e o Acesso pela web): o `id` do módulo de repositório de cada um e o link que o "Instalar" importa. O app anota em que máquina cada um está ligado (`settings.modulosDoAppHosts`) |
 | `ADICIONAL_DA_PAGINA`, `PAGINAS_DE_ADICIONAL` | `src/shared/paginas-de-adicional.ts` | Qual add-on libera cada página de adicional no meu-bot (o Pro libera todas) |
 | `PAGINAS_DO_ADDON` | `src/shared/sem-paginas.ts` | A página que a ficha de um app tirou e que volta com o add-on dela (o Navegador e o Acervo no Compartilhado) |
-| `ADICIONAIS_DO_APP` | `src/shared/adicionais.ts` | Os adicionais com repositório que já entram como recurso (a Fila de mensagens, os Anexos na conversa e a Status line): o add-on, o recurso que traz o código (ou só o cartão), o módulo e o repositório que o cartão instala, a página no Marketplace, se o teste grátis o inclui, se o Pro o inclui (`pro`) e se a licença da máquina da janela também libera (`maquina`). Quem libera é esta tabela, nunca o repositório do adicional |
+| `ADICIONAIS_DO_APP` | `src/shared/adicionais.ts` | Os adicionais com repositório que já entram como recurso (a Fila de mensagens, os Anexos na conversa, a Status line e o Esforço do Claude): o add-on, o recurso que traz o código (ou só o cartão), o módulo e o repositório que o cartão instala, a página no Marketplace, se o teste grátis o inclui, se o Pro o inclui (`pro`) e se a licença da máquina da janela também libera (`maquina`). Quem libera é esta tabela, nunca o repositório do adicional |
 | `ADDONS_DA_CONTA` | `conta-api/src/pagamento-core.ts` | Add-ons que valem pela licença da conta, sem o passo "Liberar na máquina" |
 | `ADDONS_SO_CORTESIA` | `conta-api/src/pagamento-core.ts` | Add-ons que o dono libera à mão mesmo sem estarem à venda no ambiente |
 | `ADICIONAIS` | `conta-api/src/pagamento-core.ts` | O add-on que só se contrata com outro (o `base`) valendo na conta: hoje, o Modelo mais avançado. É mais estreito que a palavra "adicional" da tela |
@@ -669,6 +675,10 @@ da faixa a partir de 860 px.
   só aparece na máquina que tem o módulo, **também para quem tem o Pro** e para quem a recebe pela licença da
   máquina. No app de um produto com máquina fixa (o Claude Code Compartilhado), cada pessoa instala na box dela
   ([recursos.md](recursos.md#o-que-mudou-para-quem-usa-a-status-line-30-dez-2026)).
+- **O que mudou para quem usa o Esforço do Claude** (o quarto, em 30 dez): o cartão passou a instalar, e o medidor só
+  vale na máquina que tem o módulo. Sem ele, a máquina responde no esforço Baixo, **também para o super admin**, que
+  antes começava no Máximo em toda máquina; a escolha guardada volta quando o módulo liga
+  ([recursos.md](recursos.md#o-que-mudou-para-quem-usa-o-esforço-do-claude-30-dez-2026)).
 - **Quem libera continua aqui:** a tabela `ADICIONAIS_DO_APP` (`src/shared/adicionais.ts`) e um portão só
   (`src/main/licenca/adicional.ts`, canais `adicional:*`) no lugar dos três canais por adicional. Em que máquina o
   módulo de cada um está ligado fica em `settings.adicionaisHosts`, anotado a cada listagem dos módulos e numa leitura
@@ -680,15 +690,17 @@ da faixa a partir de 860 px.
   segundo foram os Anexos na conversa ([meu-bot-anexos](https://github.com/meu-bot-modulos/meu-bot-anexos)), que
   pediram ao encaixe os arquivos das mensagens (o contrato 3). A terceira foi a Status line
   ([meu-bot-statusline](https://github.com/meu-bot-modulos/meu-bot-statusline)), que levou só o módulo e o cartão e
-  trouxe à tabela o Pro e a licença da máquina. A ordem dos próximos, um por PR: Esforço
-  do Claude, Tema pelo chat (o motor vai para o repositório que já tem as regras), Sugestões e, depois, o Inspector e
+  trouxe à tabela o Pro e a licença da máquina. O quarto foi o Esforço do Claude
+  ([meu-bot-esforco](https://github.com/meu-bot-modulos/meu-bot-esforco)), também só com o módulo e o cartão, e o
+  primeiro que o core consulta a cada turno. A ordem dos próximos, um por PR:
+  Tema pelo chat (o motor vai para o repositório que já tem as regras), Sugestões e, depois, o Inspector e
   o Acesso pela web, que já têm o módulo de cada um (seção acima) e ainda guardam o código aqui. Mais contas do
   Claude e o Controle externo (MCP) ficam para o fim: o primeiro é só uma regra sobre o painel de contas, e o
   servidor do segundo usa quase o app inteiro.
 - **Sem linha própria em Páginas:** ligado, o módulo de um adicional da tabela não entra sozinho na lateral, como os
   módulos do app que se instalam (`ganhaLinhaSozinho`, `src/renderer/modulos/modulos-lateral-core.ts`): ele não tem
   página, e o recurso aparece em outro lugar (a Fila e os Anexos, na caixa de escrever; a Status line, embaixo da
-  conversa). "Mostrar na lateral", na ficha,
+  conversa; o Esforço do Claude, ao lado do modelo). "Mostrar na lateral", na ficha,
   segue valendo. O Tema pelo chat e as Sugestões ainda ganham a linha deles, como antes.
 - **O que o empacotamento passou a cobrar:** o repositório de um adicional sem o `modulos.json`, com mais de um
   módulo, com outro `produto` ou com outro id de módulo é recusado com a frase do que falta
