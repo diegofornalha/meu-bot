@@ -183,6 +183,24 @@ export function decidirRecursos(presentes: readonly string[], ligados: readonly 
   return { ativar: presentes.filter((id) => quer.has(id) && !ja.has(id)), encerrar: presentes.filter((id) => !quer.has(id) && ja.has(id)) };
 }
 
+/**
+ * O que as janelas já sabem dos recursos: o retrato do último aviso (`marcar`), e se o de agora é outro (`mudou`).
+ * Compara com o que foi avisado, e não com o estado de um instante antes: quem anota a mudança (o módulo de um
+ * adicional ligado numa máquina) mexe no estado antes de pedir a conferência, e o "antes" lido dentro dela já vinha
+ * com a mudança que a provocou. Com o adicional ativo por causa de uma máquina, a janela de outra ficava sem saber
+ * que o módulo dele tinha sido ligado ou desligado nela, até ser reaberta.
+ */
+export interface AnuncioDosRecursos {
+  /** O retrato de agora é diferente do que as janelas receberam por último? */
+  mudou(): boolean;
+  /** As janelas estão recebendo o retrato de agora (ou o app acabou de abrir: a janela que abrir lê a lista). */
+  marcar(): void;
+}
+export function criarAnuncio(retrato: () => string): AnuncioDosRecursos {
+  let avisado: string | null = null;
+  return { mudou: () => retrato() !== avisado, marcar: () => { avisado = retrato(); } };
+}
+
 /** `caminho` está dentro de uma das `pastas`? (Os caminhos já vêm resolvidos, com o separador da plataforma.) */
 export function dentroDe(caminho: string, pastas: readonly string[], sep: string): boolean {
   return pastas.some((p) => p !== "" && caminho.startsWith(p.endsWith(sep) ? p : p + sep));
