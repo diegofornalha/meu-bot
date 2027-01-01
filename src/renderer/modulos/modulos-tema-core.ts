@@ -6,6 +6,7 @@
  * (o estado do tema) e os módulos da máquina (a lista da página).
  */
 import type { TemaEstado } from "../../shared/ipc";
+import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { SLUG_TEMA } from "../../shared/tema.js";
 import type { VistaDoCartao } from "../lib/cartao-adicional.js";
 import { situacao } from "./modulos-ficha.js";
@@ -14,8 +15,8 @@ import { caminhoDoMarketplace, reais } from "./modulos-oferta-core.js";
 export const DESCRICAO_TEMA = "Mude as cores, o contraste e a fonte do app pedindo na conversa: \"deixe o app rosa\".";
 const ONDE = "Peça na conversa, ou ajuste à mão em Configurações › Aparência.";
 
-/** O módulo nesta máquina, pela lista da página. "sem-resposta": a máquina não respondeu, e não dá para dizer que falta instalar. */
-export type ModuloDoTema = Parameters<typeof situacao>[0] | "fora" | "lendo" | "sem-resposta";
+/** O módulo nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
+export type ModuloDoTema = NaJanela<Parameters<typeof situacao>[0]>;
 
 /** O cartão. null = não aparece: ninguém aqui tem o adicional e ele não está à venda neste canal. */
 export function cartaoTema(e: TemaEstado, naMaquina: ModuloDoTema): VistaDoCartao | null {
@@ -24,9 +25,11 @@ export function cartaoTema(e: TemaEstado, naMaquina: ModuloDoTema): VistaDoCarta
     const origem = e.incluido ? "Incluído na sua conta de super admin." : e.pelaMaquina ? "Liberado pela licença desta máquina." : "Assinado na sua conta.";
     const personalizar = { acao: "configurar", rotulo: "Personalizar", principal: true } as const, abrir = { acao: "abrir", rotulo: "Abrir", principal: false } as const;
     if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina: o módulo já sai ligado, e Configurações › Aparência ganha a seção do tema.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
-    if (naMaquina === "lendo" || naMaquina === "sem-resposta") {
+    // Na máquina e sem ficha neste computador: vale o que ela disse. Não há o que abrir nem como ligar daqui.
+    if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
+    if (typeof naMaquina === "string") {
       // Sem a lista da máquina, vale o que o app já sabia dela; o que ele não sabe, diz que não sabe.
-      if (e.ligado) return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${origem} ${ONDE}`, acoes: [personalizar], caminho };
+      if (naMaquina === "ligado-sem-ficha" || e.ligado) return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${origem} ${ONDE}`, acoes: [personalizar], caminho };
       return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
     }
     return naMaquina.estado.ligado

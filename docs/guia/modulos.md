@@ -347,6 +347,58 @@ do agente depende dela (seção "Qual caminho para criar um").
 - **Atualizar:** baixa de novo e mostra o commit novo antes de trocar.
 - **Remover:** roda o `desinstalar.sh`, apaga o `origem.json` e a cópia; opções, credenciais e os dados do produto
   (`~/.local/share/<produto>`) ficam.
+- **Importado por outro computador:** a ficha é montada da cópia do repositório neste computador, no commit do
+  `origem.json`, e a listagem baixa a que falta. Quando não dá para mostrar (este computador sem o git ou sem rede até
+  o GitHub, a pasta de onde ele foi importado só existe no outro computador, ou a cópia traz outro módulo), o módulo
+  fica fora de "Meus módulos", o motivo vira um aviso do bloco, e a listagem o devolve em `naoMostrados`
+  (`ModulosLista`: o id, se a máquina o tem ligado e, quando um produto deste app traz um módulo com o mesmo id e
+  página própria, a porta dela). Não aparecer na lista não é ter saído da máquina (`src/shared/modulos-listagem.ts`):
+  - quem lê a listagem para saber onde um módulo está ligado (o Tema, os módulos do app, os adicionais) conta com o
+    que a máquina disse dele;
+  - o cartão dele na página diz o mesmo, "Ligado" ou "Desligado" (`moduloNaJanela` devolve `ligado-sem-ficha` ou
+    `desligado-sem-ficha`), sem "Instalar", "Ligar" nem "Abrir o módulo". Fica o que é escolha deste computador: o
+    Acesso pela web, com o módulo ligado na máquina, segue oferecendo "Permitir acesso pela web", e a cobrinha, com
+    outro módulo na tela sem abas, "Usar a cobrinha";
+  - o agente de IA que o app já tinha visto ligado continua no menu de modos, também na leitura em que a máquina não
+    responde (`agentesDepoisDaListagem`, `src/renderer/modulos/modulos-lateral-core.ts`);
+  - ele continua no lugar do módulo de produto com o mesmo `id`, que sai da lista do produto com um aviso: o seletor
+    não atualiza o do produto por cima dele;
+  - toda ação nele pede a cópia: ligar, desligar, testar, abrir a página e salvar chaves ou opções falham com o motivo
+    (o mesmo do aviso), e os roteiros do produto não rodam por cima do fork. Ligar um módulo que o requer serve
+    quando ele está ligado na máquina; desligado, a recusa vem antes de qualquer requerido ser ligado. Enquanto ele
+    não aparece, a página não tem os botões dele (Atualizar, Remover);
+  - remover e trocar seguem a mesma regra. O "Remover" pode ainda estar na tela (a página foi lida antes de outro
+    computador atualizar o módulo), e o Instalar no lugar de outro módulo (a prévia que diz "substitui") vale por 30
+    minutos depois dela: os dois listam a máquina antes. Ligado nela, o `desinstalar.sh` dele roda primeiro, e sem a
+    cópia de onde rodá-lo (ou sem resposta da máquina) nada é removido nem trocado; desligado, ele sai sem roteiro;
+  - a ficha chega sozinha: cada listagem tenta baixar de novo a cópia que falta (a página lista ao abrir pela
+    primeira vez, em "Atualizar módulos" e depois de uma ação nela).
+
+  A leitura que o app tem em mãos pode estar velha: outro computador importou, atualizou ou removeu um módulo depois
+  dela. Por isso o que roda um roteiro do módulo ou grava na máquina lê os `origem.json` de novo antes de agir:
+  desligar, testar e salvar as chaves num comando só (`localizarLendo` com `deNovo`; das cópias que faltam, baixa só
+  a do módulo da ação), e ligar, salvar as opções, remover e trocar pela listagem que já fazem (no ligar ela vem
+  antes de tudo: o `requer` é o do módulo que está na máquina agora). Sem conseguir ler, a ação falha com o motivo.
+
+  Duas leituras podem estar a caminho ao mesmo tempo: a listagem espera o git das cópias que faltam (minutos, sem
+  rede) entre ler a máquina e guardar o que leu. Fica guardada a que foi pedida por último, e não a que voltou por
+  último (`guardarImportados`); a ação segue até o fim pela leitura que pegou, também se outra chegar no meio ou se
+  um importar ou um remover mandar esquecer a guardada.
+
+  Abrir a página do módulo segue pelo que o app leu por último. Com o serviço no ar, ela só lê a máquina. Com ele
+  parado e o módulo ligado, ela religa o módulo, e o religar lista a máquina antes: roda o instalador do que está
+  nela agora, ou recusa com o motivo. A porta conferida ainda é a da leitura antiga: se o fork que outro computador
+  importou mudou a porta, essa abertura religa, espera 10 s e falha com "Tente abrir de novo em instantes"; a
+  seguinte abre, pela leitura que o religar fez.
+
+  O que ainda não avisa: importar pelo link outro repositório com o mesmo `id` de um módulo que não aparece entra
+  por cima dele sem a confirmação de "substitui" e sem rodar o `desinstalar.sh` do que estava (não há cópia de onde
+  rodá-lo). Vale para o módulo que já não aparecia quando a prévia foi pedida e para o que outro computador pôs na
+  máquina depois de uma prévia sem "substitui" (a de um módulo novo ou de uma atualização): o Instalar só lista a
+  máquina de novo quando a prévia dizia "substitui". É por aí que se tira, deste computador, um módulo ligado cuja
+  cópia não vem mais (o repositório saiu do ar, ou a pasta era de outro computador): importar outro por cima e
+  remover o que entrou. E a porta de um módulo que não aparece só entra na recusa da prévia quando um produto deste
+  app traz um módulo com o mesmo `id`: a de um importado sem esse gêmeo não se conhece daqui.
 - **Fork no lugar do original:** o mesmo `id` de um módulo que a máquina já tem (importado de outro repositório ou de um
   produto) aparece como "substitui o módulo X"; com a confirmação, o `desinstalar.sh` do antigo roda, os dados ficam e o
   `instalar.sh` do fork roda. O importado passa a valer no lugar do módulo do produto com o mesmo id.
@@ -574,7 +626,8 @@ da faixa a partir de 860 px.
   `settings.modulosDoAppHosts`, e avisa as janelas pelo `settings:changed`. A janela lê a
   máquina dela (`moduloDoAppNaMaquina`): a cobrinha na tela sem abas e a linha Inspector em Páginas. Onde não há
   janela vale "alguma máquina" (`moduloDoAppEmAlguma`): a interface do Inspector, que sobe neste computador, e o
-  servidor do Acesso pela web. Máquina que não respondeu não muda nada: fica o que se sabia.
+  servidor do Acesso pela web. Máquina que não respondeu não muda nada: fica o que se sabia. O importado que este
+  computador não conseguiu mostrar conta pelo que a máquina disse dele (`src/shared/modulos-listagem.ts`).
 - **As escolhas antigas saíram** das configurações (`cobrinha` e `inspector`, e os dois campos do `settings:set`).
   Quem tinha a cobrinha ligada instala o módulo uma vez; quem tinha o Inspector ligado importa pelo link.
 - **O Acesso pela web não desliga na atualização.** Ligar (o cartão, o canal e a ordem escrita na conversa) exige o
