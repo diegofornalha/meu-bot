@@ -272,7 +272,8 @@ describe("com o server.js de pé e a CLI de mentira em duas vias", { timeout: 12
     const parar = new AbortController(); let id = null;
     await assert.rejects(turno({ signal: parar.signal, aoPerguntar: async (p) => { id = p.id; parar.abort(); } }), { name: "AbortError" });
     const n = chamada();
-    for (let i = 0; i < 100 && !existsSync(arq(`fim-${n}`)); i++) await pausa(50);
+    // A CLI de mentira cria o arquivo e só depois escreve o sinal: com o runner carregado, dava para lê-lo ainda vazio.
+    for (let i = 0; i < 100 && (!existsSync(arq(`fim-${n}`)) || ler(`fim-${n}`) === ""); i++) await pausa(50);
     assert.equal(ler(`fim-${n}`), "SIGTERM");
     assert.deepEqual(await responder({ id, ...BOA }), { erro: pg.MSG_JA_NAO_ESPERA });
   });
