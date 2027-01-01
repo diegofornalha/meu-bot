@@ -590,6 +590,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
     linha("Repositório", p.repositorio);
     linha("Commit", `${p.commit.slice(0, 7)}${p.data !== null ? ` · ${new Date(p.data).toLocaleDateString()}` : ""}`);
     linha("Identificador", m.id);
+    linha("Protocolo", `MBP ${p.mbp}`);
     if (m.pagina !== null) linha("Porta", String(m.pagina.porta));
     if (m.requisitos.length > 0) linha("Requisitos", m.requisitos.join(" · "));
     if (m.requer.length > 0) linha("Usa os módulos", m.requer.join(", "));

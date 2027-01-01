@@ -61,11 +61,12 @@ export interface ModuloOrigem { url: string; repositorio: string; commit: string
  * (fixado); `arquivos` vem cortado em 200, `total` é a contagem inteira. `atual`: o commit já importado do mesmo
  * repositório nesta máquina (a prévia é uma atualização). `substitui`: o módulo com o mesmo id que este troca (um fork
  * no lugar do original, ou o módulo de um produto); `repositorio` null = veio de um produto. Instalar pede confirmação.
- * `recusa`: por que não dá para instalar aqui (a porta de outro módulo).
+ * `recusa`: por que não dá para instalar aqui (a porta de outro módulo). `mbp`: a versão do protocolo (meu-bot-protocol)
+ * que o `modulos.json` segue; o repositório que não diz segue a 1.
  */
 export interface ModuloPrevia {
   url: string; repositorio: string; commit: string; data: string | null;
-  produto: string; modulo: Modulo;
+  produto: string; mbp: number; modulo: Modulo;
   arquivos: string[]; total: number; bytes: number;
   atual: string | null;
   substitui: { id: string; rotulo: string; repositorio: string | null } | null;

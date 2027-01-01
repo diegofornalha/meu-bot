@@ -24,6 +24,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { compilarCodigo } from "./derivado-codigo.mjs";
+import { validar as validarNoMbp } from "./mbp/validar.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LISTA = "recursos.json";
@@ -157,6 +158,10 @@ function conferirModuloDoAdicional(pasta, manifesto, raiz = RAIZ) {
   if (erro !== null) throw new Error(`${arquivo}: ${erro}`);
   const m = lido.modulos[0];
   for (const script of [m.instalar, m.desinstalar]) if (!existsSync(join(pasta, m.pasta, script))) throw new Error(`${arquivo}: falta ${m.pasta}/${script} (o script do módulo)`);
+  // O cartão instala este repositório pelo link: o que o validador público do MBP recusa (atalho que sai da pasta,
+  // `testar` sem o script, `recurso.json` e `modulos.json` que não se casam) a prévia do app também recusaria.
+  const mbp = validarNoMbp(pasta);
+  if (!mbp.ok) throw new Error(`${pasta} está fora do MBP ${mbp.mbp} (scripts/mbp/validar.mjs): ${mbp.erros.join("; ")}`);
 }
 
 /**

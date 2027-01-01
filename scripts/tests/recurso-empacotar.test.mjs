@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -151,6 +151,10 @@ test("adicional recusado: o repositório dele leva o módulo que o cartão insta
     [mexer((j) => { j.modulos = [{ repo: "https://github.com/dono/nome" }]; }), /modulos\.json: o repositório de um adicional leva um módulo só/],
     [(d) => rmSync(join(d, "modulo", "instalar.sh")), /modulos\.json: falta modulo\/instalar\.sh \(o script do módulo\)/],
     [(d) => rmSync(join(d, "modulo", "desinstalar.sh")), /modulos\.json: falta modulo\/desinstalar\.sh \(o script do módulo\)/],
+    // O validador público do MBP (scripts/mbp/validar.mjs) roda por último: pega o que a prévia do importar recusaria na pasta.
+    [(d) => symlinkSync("/etc/hosts", join(d, "modulo", "atalho")), /está fora do MBP 1 \(scripts\/mbp\/validar\.mjs\): atalho absoluto: modulo\/atalho -> \/etc\/hosts/],
+    [mexer((j) => { j.modulos[0].testar = "testar.sh"; }), /está fora do MBP 1 .*módulo fila: falta modulo\/testar\.sh \(o script de testar\)/],
+    [mexer((j) => { j.mbp = 2; }), /modulos\.json: este módulo pede o MBP 2 e este app conhece o MBP 1; atualize o app/],
   ];
   try {
     for (const [mexe, frase] of casos) {
