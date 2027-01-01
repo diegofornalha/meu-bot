@@ -679,7 +679,7 @@ export function mountModulosPage(deps: ModulosPageDeps): { open: () => void; rep
         for (const x of acoesDoImportado(m)) {
           if (x.acao === "desligar-modulo") { const d: HTMLButtonElement = btn(x.rotulo, "btn-ghost", () => { deps.armConfirm(d, "Confirmar desligar?", () => { desligarPeloCartao(m.id, naoDeu); }); }, l.erroMaquina !== null || saindo); d.title = "Desliga o módulo nesta máquina; ele continua em Meus módulos, e Ligar o traz de volta"; acoes.append(d); }
           // Ligar daqui só quando a ficha deixaria: faltando uma credencial ou o motor dela, o clique abre a ficha, que diz o que falta.
-          else if (x.acao === "ligar") acoes.append(btn(x.rotulo, "btn-primary", () => { erroDoImportado.delete(m.id); abrirFicha(m.id, ligaDireto(m, l, gwOk)); }, l.erroMaquina !== null));
+          else if (x.acao === "ligar") acoes.append(btn(x.rotulo, "btn-primary", () => { erroDoImportado.delete(m.id); abrirFicha(m.id, ligaDireto(m, l, gwOk)); }, l.erroMaquina !== null || saindo));
           else if (x.acao === "atualizar") { const up = btn(x.rotulo, "btn-ghost", () => { if (m.origem !== null) void pedirPrevia(m.origem.url); }, m.origem === null || imp.lendo || saindo); up.title = "Baixa o repositório de novo e mostra o commit novo antes de trocar"; acoes.append(up); }
           else acoes.append(btn(x.rotulo, "btn-ghost", () => { imp.removendo = m.id; render(); }, l.erroMaquina !== null || saindo));
         }
