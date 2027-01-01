@@ -8,6 +8,7 @@
  * Guarda o id e o nome, para a linha aparecer ao abrir a janela sem esperar a lista de módulos da máquina.
  */
 import { regraDoModulo } from "../../shared/adicionais.js";
+import { CATEGORIA_DE_AGENTE } from "../../shared/modelos.js";
 import { ehModuloDoApp } from "../../shared/modulos-do-app.js";
 
 export interface ModuloNaLateral { id: string; rotulo: string }
@@ -96,6 +97,27 @@ export function destinoDaLinha(m: { pagina: unknown; ligado: boolean } | null, p
 
 /** Os módulos de agente ligados nesta máquina, como o app os viu por último: o menu de modos os mostra sem esperar a lista. */
 export const chaveDosAgentes = (host: string): string => `modulos:agentes:${host}`;
+/** O que a regra dos agentes lê de cada lista da página Módulos (ipc/modulos.ts › ModulosLista). */
+export interface ListaComAgentes {
+  erroMaquina: string | null;
+  modulos: readonly { id: string; rotulo: string; categoria: string; estado: { ligado: boolean }; pagina: unknown }[];
+  naoMostrados?: readonly { id: string; ligado: boolean }[];
+}
+/**
+ * Os agentes a guardar depois de uma leitura da máquina (`listas`), a partir dos que se guardavam (`antes`): os que
+ * ela mostrou ligados agora (com página própria, nas listas que responderam) e, dos que se guardavam e ela não
+ * mostrou, os que não dá para dar por desligados. São dois casos: a máquina os tem ligados e este computador não
+ * conseguiu mostrá-los (shared/modulos-listagem.ts), ou alguma lista veio sem resposta. A leitura sem resposta não diz
+ * nada de módulo nenhum: sem a segunda regra, o agente sem ficha saía do menu de modos na primeira leitura em que a
+ * máquina não respondia e não voltava, porque nenhuma leitura seguinte o mostra.
+ */
+export function agentesDepoisDaListagem(antes: readonly ModuloNaLateral[], listas: readonly ListaComAgentes[]): ModuloNaLateral[] {
+  const mostrados = listas.filter((l) => l.erroMaquina === null).flatMap((l) => l.modulos);
+  const ligados = mostrados.filter((m) => m.categoria === CATEGORIA_DE_AGENTE && m.estado.ligado && m.pagina !== null).map((m) => ({ id: m.id, rotulo: m.rotulo }));
+  const semFicha = listas.flatMap((l) => l.naoMostrados ?? []).filter((m) => m.ligado).map((m) => m.id);
+  const semResposta = listas.some((l) => l.erroMaquina !== null);
+  return [...ligados, ...antes.filter((a) => !mostrados.some((m) => m.id === a.id) && (semResposta || semFicha.includes(a.id)))];
+}
 
 /** Os ids já decididos: lista de ids válidos, sem repetir. */
 export function lerDecididos(raw: string | null): string[] {

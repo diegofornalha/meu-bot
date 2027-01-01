@@ -5,6 +5,7 @@
  * cartão soma as duas leituras: o adicional (o estado das perguntas) e os módulos da máquina (a lista da página).
  */
 import type { PerguntasEstado } from "../../shared/ipc";
+import { DESLIGADO_SEM_FICHA, type NaJanela } from "../../shared/modulos-listagem.js";
 import { SLUG_SUGESTOES } from "../../shared/perguntas.js";
 import type { VistaCartaoAnexos } from "../lib/anexos-core.js";
 import { situacao } from "./modulos-ficha.js";
@@ -13,8 +14,8 @@ import { caminhoDoMarketplace, reais } from "./modulos-oferta-core.js";
 export const DESCRICAO_SUGESTOES = "Quando falta uma decisão sua, o agente mostra opções para clicar em cima da caixa de escrever, em vez de perguntar em texto corrido.";
 const ONDE = "Nesta máquina o agente já pergunta com opções, nos modos Agente e Planejar.";
 
-/** O módulo nesta máquina, pela lista da página. "sem-resposta": a máquina não respondeu, e não dá para dizer que falta instalar. */
-export type ModuloDasSugestoes = Parameters<typeof situacao>[0] | "fora" | "lendo" | "sem-resposta";
+/** O módulo nesta máquina, pela lista da página (shared/modulos-listagem.ts › moduloNaJanela). */
+export type ModuloDasSugestoes = NaJanela<Parameters<typeof situacao>[0]>;
 
 /**
  * O cartão. null = não aparece: ninguém aqui tem o adicional e ele não está à venda neste canal. O módulo na máquina
@@ -27,6 +28,9 @@ export function cartaoSugestoes(e: PerguntasEstado, naMaquina: ModuloDasSugestoe
     const abrir = { acao: "abrir", rotulo: "Abrir o módulo", principal: false } as const;
     // O Instalar abre a prévia de Meus módulos com o repositório do módulo (REPO_SUGESTOES, no ar desde 29 dez 2026).
     if (naMaquina === "fora") return { selo: { texto: "Falta instalar", classe: "" }, linha: `${origem} Instale nesta máquina: o módulo já sai ligado, e o agente passa a perguntar com opções.`, acoes: [{ acao: "instalar", rotulo: "Instalar", principal: true }], caminho };
+    // Na máquina e sem ficha neste computador: vale o que ela disse. Não há o que abrir nem como ligar daqui.
+    if (naMaquina === "ligado-sem-ficha") return { selo: { texto: "Ligado", classe: "pill-on" }, linha: `${origem} ${ONDE}`, acoes: [], caminho };
+    if (naMaquina === "desligado-sem-ficha") return { selo: { texto: "Desligado", classe: "" }, linha: `${origem} ${DESLIGADO_SEM_FICHA}`, acoes: [], caminho };
     // Sem a lista da máquina, o cartão diz que não sabe: só o backend dela sabe se o módulo está ligado.
     if (naMaquina === "lendo" || naMaquina === "sem-resposta") return { selo: { texto: "Adicional", classe: "" }, linha: `${origem} ${naMaquina === "lendo" ? "Vendo se o módulo já está nesta máquina…" : "Não consegui ver se o módulo está nesta máquina."}`, acoes: [], caminho };
     return naMaquina.estado.ligado

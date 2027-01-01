@@ -4,6 +4,7 @@
  * (o direito, o módulo em cada máquina e as mudanças). As cores e o CSS são do src/shared/tema.ts.
  */
 import type { ModulosLista } from "../../shared/ipc";
+import { moduloLigadoNaListagem } from "../../shared/modulos-listagem";
 import { MODULO_TEMA, blocosDeTema, mesclarTema, mesmoTema, normalizarTema, temaInicial, textoDoTema, type Tema, type TemaParcial } from "../../shared/tema";
 
 /** Como estava antes da última mudança: é para onde o "Desfazer" volta. */
@@ -118,11 +119,11 @@ export function comDireito(g: TemaGuardado, d: DireitoDoApp): TemaGuardado {
 
 /**
  * O módulo Tema pelo chat está ligado na máquina, pelo que a listagem dos módulos dela devolveu (o módulo vem do
- * repositório dele, importado em "Meus módulos"). null = a máquina não respondeu: fica o que se sabia.
+ * repositório dele, importado em "Meus módulos"; o que este computador não conseguiu mostrar conta pelo que a máquina
+ * disse dele). null = a máquina não respondeu: fica o que se sabia.
  */
-export function moduloLigadoNasListas(listas: readonly Pick<ModulosLista, "erroMaquina" | "modulos">[]): boolean | null {
-  if (listas.some((l) => l.erroMaquina !== null)) return null;
-  return listas.some((l) => l.modulos.some((m) => m.id === MODULO_TEMA && m.estado.ligado));
+export function moduloLigadoNasListas(listas: readonly Pick<ModulosLista, "erroMaquina" | "modulos" | "naoMostrados">[]): boolean | null {
+  return moduloLigadoNaListagem(listas, MODULO_TEMA);
 }
 
 /** O fundo de cada janela do app antes de o CSS chegar: a moldura (janela de máquina), o cartão (entrada rápida) ou a tela. */
