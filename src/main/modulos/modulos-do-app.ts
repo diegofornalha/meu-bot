@@ -1,6 +1,6 @@
 /**
- * Os módulos do app que se instalam (src/shared/modulos-do-app.ts: a cobrinha, o Inspector, o Acesso pela web e o
- * Controle externo), no
+ * Os módulos do app que se instalam (src/shared/modulos-do-app.ts: a cobrinha, o Inspector, o Acesso pela web, o
+ * Controle externo e o Mais contas do Claude), no
  * processo principal: anota em que máquina cada um está ligado, a cada leitura dos módulos de uma máquina (a listagem
  * da página Módulos e a leitura de quando a janela abre, licenca/adicional.ts › lerModulosNaAbertura) e a cada ligar,
  * desligar ou remover, e avisa as janelas (a visão das configurações leva o mapa). É o que faz o recurso valer na

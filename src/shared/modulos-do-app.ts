@@ -30,6 +30,12 @@ export const REPO_ACESSO_WEB = "https://github.com/meu-bot-modulos/meu-bot-acess
  */
 export const MODULO_CONTROLE_EXTERNO = "controle-externo";
 export const REPO_CONTROLE_EXTERNO = "https://github.com/meu-bot-modulos/meu-bot-controle-externo";
+/**
+ * O adicional Mais contas do Claude (shared/contas-claude-adicional.ts): o cartão dele, no bloco Adicionais, instala
+ * este módulo. Vale por máquina: as contas a mais só entram no rodízio da máquina em que ele está ligado.
+ */
+export const MODULO_CONTAS_CLAUDE = "contas-claude";
+export const REPO_CONTAS_CLAUDE = "https://github.com/meu-bot-modulos/meu-bot-contas-claude";
 
 export interface ModuloDoApp {
   /** O `id` do módulo no `modulos.json` do repositório dele (a pasta em ~/.local/share/meu-bot/modulos/). */
@@ -42,6 +48,7 @@ export const MODULOS_DO_APP: readonly ModuloDoApp[] = [
   { modulo: MODULO_INSPECTOR, repo: REPO_INSPECTOR },
   { modulo: MODULO_ACESSO_WEB, repo: REPO_ACESSO_WEB },
   { modulo: MODULO_CONTROLE_EXTERNO, repo: REPO_CONTROLE_EXTERNO },
+  { modulo: MODULO_CONTAS_CLAUDE, repo: REPO_CONTAS_CLAUDE },
 ];
 export const ehModuloDoApp = (id: unknown): id is string => typeof id === "string" && MODULOS_DO_APP.some((m) => m.modulo === id);
 

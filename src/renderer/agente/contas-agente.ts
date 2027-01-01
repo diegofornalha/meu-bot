@@ -12,6 +12,7 @@ import { TUTORIAIS, type Tutorial } from "../lib/tutoriais.js";
 import type { Tab } from "../renderer.js";
 import { ctx } from "../app/ctx.js";
 import { adicionarNaLista, soComAsMaisContas } from "../lib/contas-claude-adicional-core.js";
+import { MODULO_CONTAS_CLAUDE, moduloDoAppNaMaquina } from "../../shared/modulos-do-app.js";
 import { aoMudarMaisContas, estadoDasMaisContas } from "./contas-claude-adicional.js";
 import { registrarFonte } from "../tutoriais/fontes.js";
 import { fallbackOrderText, fallbackReserve, opcoesDePrimario, primarioNaCorrente } from "../lib/fallback.js";
@@ -560,7 +561,7 @@ export function renderContasClaude(box: HTMLElement): void {
   const add = botaoComIcone("plus", compartilhado ? "Adicionar a minha conta ao rodízio" : "Adicionar conta", "btn btn-primary conta-adicionar"); add.disabled = botaoAdd.travado;
   add.title = compartilhado ? "Entra com uma conta do Claude sua e a põe no rodízio de todos" : "Cria uma conta isolada nesta máquina e abre o login dela";
   // No plano gratuito, com a conta da pessoa já aqui: a oferta do adicional no lugar do botão.
-  const { oferta, aviso: avisoDoPlano } = adicionarNaLista(estadoDasMaisContas(), v, compartilhado);
+  const { oferta, aviso: avisoDoPlano } = adicionarNaLista(estadoDasMaisContas(), v, compartilhado, moduloDoAppNaMaquina(ctx.settings?.modulosDoApp, MODULO_CONTAS_CLAUDE, ctx.windowHost));
   add.hidden = (compartilhado && avisoDoRodizio !== null) || oferta !== null;
   add.addEventListener("click", () => { if (compartilhado) { avisoDoRodizio = { conta: null }; contasMsg = null; ctx.paintGuide(); } else void adicionarContaClaude(); });
   box.append(add);

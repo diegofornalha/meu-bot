@@ -72,6 +72,11 @@
 - Na máquina (`contas-claude.js`, backend 1.18.47): `doPlano` marca a conta a mais e `pausada` a tira do rodízio
   (`PUT /v1/meu-bot/contas-claude/pausadas`), sem mexer no login nem no "Desligar" da pessoa. Vale no app, no WhatsApp e
   no Terminal, porque todos escolhem a conta por `escolher`.
+- **Vale na máquina em que o módulo dele está ligado** (jan 2027; repositório `meu-bot-modulos/meu-bot-contas-claude`):
+  com o direito e sem o módulo, as contas `doPlano` daquela máquina ficam pausadas e a da pessoa continua respondendo.
+  O app olha primeiro o que anotou dela; só pausa ou recusa conta nova depois de a máquina dizer, na hora, que o módulo
+  não está ligado (`valeNaMaquina`, `src/main/agente/contas-claude-adicional.ts`). Sem resposta, nada muda. O
+  Compartilhado, o app de administração e o canal com o adicional fora de venda não pedem o módulo.
 
 ## Status line, primário e reserva (15 out 2026)
 
