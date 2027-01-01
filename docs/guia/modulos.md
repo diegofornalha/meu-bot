@@ -252,7 +252,9 @@ Vender o módulo (um add-on em `ADDONS`, o texto em `FICHAS` e o preço em `ABAC
 ## Produto de módulos
 
 Um **produto** é um meu-bot para uma pessoa ou um nicho (`meu-bot-<nome>`, o add-on na licença). Cada produto tem um
-**repositório de módulos** (`https://github.com/diegofornalha/<produto>.git`, ou a URL de Configurações). Cada módulo traz
+**repositório de módulos** (`https://github.com/diegofornalha/<produto>.git`, ou a URL de Configurações; os que já
+mudaram de conta, como o `meu-bot-finance`, ficam em `meu-bot-modulos/<produto>`: lista `MIGRADOS` em
+`src/main/modulos/modulos-fonte-core.ts`, e o produto entra nela antes de o repositório antigo ser apagado). Cada módulo traz
 o que liga o serviço no agente da máquina (MCP, regras do turno) e a **ficha** que a página Módulos mostra. O app não leva
 módulo nenhum dentro: baixa o repositório com git. Um nicho novo é um repositório de módulos novo e, só quando o dono
 disser que é um produto, um app derivado no repositório dele ([derivados.md](derivados.md)); nada disso entra na tabela

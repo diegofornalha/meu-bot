@@ -1,6 +1,7 @@
 /**
  * Módulos de produto, a fonte (puro): o app não leva módulo nenhum dentro; baixa com git o repositório do produto
- * (`https://github.com/diegofornalha/<produto>.git`, ou a URL de Configurações) para <userData>/modulos-fonte/<produto>.
+ * (`https://github.com/diegofornalha/<produto>.git`, ou `meu-bot-modulos/<produto>` para os que já mudaram de conta:
+ * `MIGRADOS`; ou a URL de Configurações) para <userData>/modulos-fonte/<produto>.
  * Aqui: validar a URL, os argumentos do git, o ambiente sem prompt, ler o resultado e montar o que a página mostra.
  * O I/O é o modulos.ts. Sem Electron: testável com node --test.
  */
@@ -8,7 +9,15 @@ import type { EstadoFonte, FonteModulos } from "../../shared/ipc";
 
 /** Dono dos repositórios de módulos no GitHub (a URL padrão sai do nome do produto). */
 export const DONO_PADRAO = "diegofornalha";
-export const repoPadrao = (produto: string): string => `https://github.com/${DONO_PADRAO}/${produto}.git`;
+/**
+ * Os repositórios de módulos estão mudando de conta, um a um. O produto entra em `MIGRADOS` quando o repositório dele
+ * passa a existir só em `meu-bot-modulos` (o antigo foi apagado, e o GitHub responde "Repository not found" a quem
+ * ainda o procura): daí em diante o app o baixa de lá. A cópia baixada do endereço antigo deixa de valer (`montarFonte`:
+ * a cópia só vale para a URL de onde veio) e é trocada pela do endereço novo na atualização seguinte.
+ */
+export const DONO_NOVO = "meu-bot-modulos";
+export const MIGRADOS: readonly string[] = ["meu-bot-finance"];
+export const repoPadrao = (produto: string): string => `https://github.com/${MIGRADOS.includes(produto) ? DONO_NOVO : DONO_PADRAO}/${produto}.git`;
 
 /**
  * Os produtos de módulos de uma máquina, na ordem da página: o fixo do app (`caps.modulos`, sempre, mesmo sem licença: a
